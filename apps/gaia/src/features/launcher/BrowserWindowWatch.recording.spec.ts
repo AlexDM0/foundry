@@ -40,14 +40,11 @@ const POLL_TRIES = 150;
 const VERSION_TIMEOUT_MILLISECONDS = 10_000;
 const EXAMPLE_GAIA_PORT = 4790;
 const SPLASH_PAGE_PATH_IN_REPOSITORY = 'resources/page/loading.html';
-/**
- * Under the run's scratch home the browser finds no keychain of the account and waits on it, and its windows answer no navigation; the
- * browser's own switch for a test keeps its secrets in memory instead. Gaia's launch runs under the account's home and needs no switch.
- */
-const SCRATCH_HOME_BROWSER_ARGUMENTS = ['--use-mock-keychain'];
 /** The file a browser writes into its profile when it opens a debugging port. */
 const DEBUGGING_PORT_FILE_NAME = 'DevToolsActivePort';
 const ADDRESS_THE_BROWSER_REFUSES = 'not an address';
+/** A web address outside Gaia, as a link in a ticket's document opens. */
+const OUTSIDE_ADDRESS = 'https://example.com/';
 const OTHER_WINDOW_ADDRESS = 'about:blank';
 
 let browser: FoundBrowser;
@@ -104,7 +101,7 @@ describe('the window of a browser started as the launcher starts it', () => {
     const splashAddress = LaunchAddressUtil.splashAddressOf(splashPagePath(), EXAMPLE_GAIA_PORT, 'dark');
     const browserStart  = realProcessRun(environmentCopy).startOwned({
       program:          browser.program,
-      programArguments: [...LaunchAddressUtil.browserArgumentsOf(splashAddress, profileFolder), ...SCRATCH_HOME_BROWSER_ARGUMENTS],
+      programArguments: LaunchAddressUtil.browserArgumentsOf(splashAddress, profileFolder),
       workingDirectory: profileFolder,
       withChannel:      true,
     });
@@ -141,6 +138,24 @@ describe('the window of a browser started as the launcher starts it', () => {
     const targetsAnswer = await watch.pageTargets();
     expect(targetsAnswer).toEqual({ verdict: 'listed', pageTargets: [expect.objectContaining({ targetId: splashTarget.targetId })] });
     record('navigation-refused', 'page targets', targetsAnswer);
+  });
+
+  test('lists a window opened at an outside address beside the splash, and closes it when asked', async () => {
+    await rawProtocol.ask('Target.createTarget', { url: OUTSIDE_ADDRESS, newWindow: true });
+    const targetsAnswer = await untilAnswered(
+      () => watch.pageTargets(),
+      (answer) => answer.verdict === 'listed' && answer.pageTargets.some((pageTarget) => pageTarget.url === OUTSIDE_ADDRESS),
+    );
+    if (targetsAnswer.verdict !== 'listed') throw new Error('The browser listed no window.');
+    expect(targetsAnswer.pageTargets.map((pageTarget) => pageTarget.targetId).sort()).toEqual([splashTarget.targetId, expect.any(String)].sort());
+    record('outside-window-open', 'page targets', targetsAnswer);
+    const outsideTarget = targetsAnswer.pageTargets.find((pageTarget) => pageTarget.url === OUTSIDE_ADDRESS);
+    if (outsideTarget === undefined) throw new Error('The browser listed no window at the outside address.');
+    const closing = await watch.closeWindow(outsideTarget);
+    expect(closing).toEqual({ verdict: 'closed' });
+    record('outside-window-open', 'close window', closing);
+    const afterClose = await untilAnswered(() => watch.pageTargets(), (answer) => answer.verdict === 'listed' && answer.pageTargets.length === 1);
+    expect(afterClose).toEqual({ verdict: 'listed', pageTargets: [expect.objectContaining({ targetId: splashTarget.targetId })] });
   });
 
   test('lists only the other window on the profile once the splash\'s window is closed', async () => {

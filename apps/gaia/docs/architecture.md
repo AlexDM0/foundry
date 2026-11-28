@@ -132,7 +132,7 @@ with a code, since a program's arguments are readable by every account on the Ma
 buys a one-time code at `POST /api/session-codes`, and moves the window to Gaia's page with the code in the fragment; the page spends it
 at `POST /api/session` for an `HttpOnly`, `SameSite=Strict` cookie.
 
-Two decisions hold these guards together:
+Three decisions hold these guards together:
 
 - **The window is followed over the browser's debugging pipe, not a port.** The browser starts with `--remote-debugging-pipe` and speaks
   its DevTools protocol over descriptors 3 and 4, which only the launcher holds (`lib/process-run/` hands them over). A debugging port on
@@ -141,6 +141,11 @@ Two decisions hold these guards together:
 - **The session cookie stays host-only on `127.0.0.1`.** Cookies ignore ports, so a request the same browser makes to a forge's API, served
   on another port of `127.0.0.1`, carries Gaia's cookie. The only program that receives Gaia's cookie this way is a local forge, which
   Gaia already trusts with that forge's token.
+- **Gaia's profile keeps no secret, so it never reads the keychain.** The browser starts with `--use-mock-keychain`, since the read of the
+  account's keychain at the window's first cookie can hold the window. The session cookie is worth nothing outside the server that issued
+  it, and a window that leaves Gaia for an outside web address, as a link in a document opens, is closed by the launcher at its next look
+  and its address handed to the default browser: the browser's own program without Gaia's profile when that is the browser Gaia runs in,
+  else `open`. Nothing is signed in to on Gaia's profile.
 
 ## Errors
 

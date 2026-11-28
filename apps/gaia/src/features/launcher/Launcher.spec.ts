@@ -11,14 +11,19 @@ import {
   test
 } from 'bun:test';
 
-import type { AppBundleInfoReading }                                                from '../../adapters/app-bundle/AppBundleInfoFile.ts';
-import type { GaiaServerClient, HealthReading }                                     from '../../adapters/gaia-server/GaiaServerClient.ts';
-import type { ForgeCounts }                                                         from '../../adapters/gaia-server/HealthDocument.ts';
-import { homeDirectory }                                                            from '../../services/Environment.ts';
-import { GAIA_INSTALL_VERSION }                                                     from '../../shared/constants/InstallVersion.ts';
-import { manualTimers, type ManualTimers }                                          from '../../testing/ManualTimers.ts';
-import { detachedStartCallShapeOf, ownedStartCallShapeOf, type RecordedProcessRun } from '../../testing/RecordedRuns.ts';
-import type { FoundBrowser }                                                        from './BrowserFinder.ts';
+import type { AppBundleInfoReading }            from '../../adapters/app-bundle/AppBundleInfoFile.ts';
+import type { GaiaServerClient, HealthReading } from '../../adapters/gaia-server/GaiaServerClient.ts';
+import type { ForgeCounts }                     from '../../adapters/gaia-server/HealthDocument.ts';
+import { homeDirectory }                        from '../../services/Environment.ts';
+import { GAIA_INSTALL_VERSION }                 from '../../shared/constants/InstallVersion.ts';
+import { manualTimers, type ManualTimers }      from '../../testing/ManualTimers.ts';
+import {
+  detachedStartCallShapeOf,
+  ownedStartCallShapeOf,
+  runCallShapeOf,
+  type RecordedProcessRun,
+} from '../../testing/RecordedRuns.ts';
+import type { FoundBrowser } from './BrowserFinder.ts';
 import {
   createLauncher,
   launchMessageOf,
@@ -36,6 +41,7 @@ import {
   EXAMPLE_SPLASH_PAGE_PATH,
   EXAMPLE_THEME,
   recordedLauncherProgramsOf,
+  recordedLauncherRunsOf,
   type LaunchSituation,
 } from './testing/RecordedLauncherPrograms.ts';
 import { LaunchAddressUtil } from './utils/LaunchAddressUtil.ts';
@@ -59,6 +65,17 @@ const PAGE_ADDRESS = `http://127.0.0.1:${EXAMPLE_PORT}/#session=${EXAMPLE_SESSIO
 const SPLASH_BROWSER_SHAPE = ownedStartCallShapeOf(EXAMPLE_BROWSER.program, LaunchAddressUtil.browserArgumentsOf(SPLASH_ADDRESS, EXAMPLE_PROFILE_FOLDER));
 const OPENING_SPLASH_ADDRESS = LaunchAddressUtil.splashStepAddressOf(SPLASH_ADDRESS, 'opening', null);
 const BESIDE_BROWSER_SHAPE = ownedStartCallShapeOf(EXAMPLE_BROWSER.program, LaunchAddressUtil.browserArgumentsOf(OPENING_SPLASH_ADDRESS, EXAMPLE_PROFILE_FOLDER));
+const OUTSIDE_ADDRESS = 'https://example.com/';
+const DEFAULT_APPLICATION_QUERY = LaunchAddressUtil.defaultApplicationQueryOf(OUTSIDE_ADDRESS);
+const DEFAULT_APPLICATION_QUERY_SHAPE = runCallShapeOf(DEFAULT_APPLICATION_QUERY.program, DEFAULT_APPLICATION_QUERY.programArguments);
+
+/** The hand-off the recorded default application calls for: the Mac that recorded it names its own default browser. */
+function recordedHandOffShape(): string {
+  const queryRun = recordedLauncherRunsOf('server-up').find(({ callShape }) => callShape === DEFAULT_APPLICATION_QUERY_SHAPE);
+  const defaultApplicationPath = queryRun?.answer.verdict === 'finished' ? queryRun.answer.standardOutput.trim() : '';
+  const handOffRun = LaunchAddressUtil.handOffRunOf(OUTSIDE_ADDRESS, defaultApplicationPath, EXAMPLE_BROWSER);
+  return detachedStartCallShapeOf(handOffRun.program, handOffRun.programArguments);
+}
 
 interface LaunchInFlight {
   readonly verdict:       Promise<LaunchVerdict>;
@@ -393,6 +410,18 @@ describe('a launch with Gaia already up', () => {
     expect(await launch.verdict).toEqual({ verdict: 'closed', serverWasStarted: false });
     expect(launch.processRun.ownedChildrenStopped()).toEqual([BESIDE_BROWSER_SHAPE]);
     expect(launch.healthAsked()).toBe(1);
+  });
+
+  test('closes a window that opens at an outside address and hands the address to the default browser, once, keeping Gaia\'s window', async () => {
+    const launch = launchIn('server-up', gaiaAnswering({ forgesRegistered: 5, forgesAnswered: 5 }), 'window-open');
+    await afterTheNextWait(launch, WAITS.pollIntervalMilliseconds);
+    await afterTheNextWait(launch, WAITS.windowWatchIntervalMilliseconds, () => launch.window.enterSituation('outside-window-open'));
+    await afterTheNextWait(launch, WAITS.windowWatchIntervalMilliseconds, () => launch.window.enterSituation('window-open'));
+    await launch.timers.untilPending(WAITS.windowWatchIntervalMilliseconds);
+    expect(launch.window.closedWindows()).toEqual([OUTSIDE_ADDRESS]);
+    expect(launch.processRun.callShapesAnswered()).toEqual([BESIDE_BROWSER_SHAPE, DEFAULT_APPLICATION_QUERY_SHAPE, recordedHandOffShape()]);
+    launch.requestStop();
+    expect(await launch.verdict).toEqual({ verdict: 'closed', serverWasStarted: false });
   });
 
   test('puts no session code in the browser\'s arguments, where every account on the Mac could read it', async () => {

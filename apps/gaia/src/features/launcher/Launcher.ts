@@ -1,18 +1,18 @@
 /**
- * `gaia launch` (`docs/architecture.md`, "Processes"): starts `gaia serve` and the splash when nothing answers on the port, moves the window to
- * Gaia's page once it exists, and stops what it started when no window of Gaia's is left, whatever other window shows on Gaia's profile. Every
- * wait is bounded and every refusal a dialog; a Gaia.app of another install version refuses before it starts anything.
+ * `gaia launch` (`docs/architecture.md`, "Processes"): starts `gaia serve` and the splash when nothing answers, moves the window to Gaia's page,
+ * hands a window that leaves Gaia to the default browser, and stops what it started once no window of Gaia's is left. Every wait is bounded and
+ * every refusal a dialog; a Gaia.app of another install version refuses before it starts anything.
  */
-import { appBundleFolderName, type AppBundleInfoReading } from '../../adapters/app-bundle/AppBundleInfoFile.ts';
-import type { GaiaServerClient, HealthReading }           from '../../adapters/gaia-server/GaiaServerClient.ts';
-import type { ForgeCounts }                               from '../../adapters/gaia-server/HealthDocument.ts';
-import type { ChildChannel, OwnedChild, ProcessRun }      from '../../lib/process-run/ProcessRun.ts';
-import type { ClockTimers }                               from '../../services/Clock.ts';
-import type { ThemeChoice }                               from '../../shared/@types/GaiaSettings.ts';
-import { GAIA_INSTALL_VERSION }                           from '../../shared/constants/InstallVersion.ts';
-import type { FoundBrowser }                              from './BrowserFinder.ts';
-import type { BrowserWindowWatch, PageTarget }            from './BrowserWindowWatch.ts';
-import { LaunchAddressUtil }                              from './utils/LaunchAddressUtil.ts';
+import { appBundleFolderName, type AppBundleInfoReading }         from '../../adapters/app-bundle/AppBundleInfoFile.ts';
+import type { GaiaServerClient, HealthReading }                   from '../../adapters/gaia-server/GaiaServerClient.ts';
+import type { ForgeCounts }                                       from '../../adapters/gaia-server/HealthDocument.ts';
+import type { ChildChannel, OwnedChild, ProcessRun }              from '../../lib/process-run/ProcessRun.ts';
+import type { ClockTimers }                                       from '../../services/Clock.ts';
+import type { ThemeChoice }                                       from '../../shared/@types/GaiaSettings.ts';
+import { GAIA_INSTALL_VERSION }                                   from '../../shared/constants/InstallVersion.ts';
+import type { FoundBrowser }                                      from './BrowserFinder.ts';
+import type { BrowserWindowWatch, PageTarget, PageTargetsAnswer } from './BrowserWindowWatch.ts';
+import { LaunchAddressUtil }                                      from './utils/LaunchAddressUtil.ts';
 
 export interface ProgramToStart {
   readonly program:          string;
@@ -88,6 +88,9 @@ export interface Launcher {
 
 const BROWSER_NAMES = 'Google Chrome or Microsoft Edge';
 
+/** `osascript` answers from LaunchServices at once; one that takes longer hands the address to Gaia's own browser program. */
+const DEFAULT_APPLICATION_QUERY_TIMEOUT_MILLISECONDS = 5_000;
+
 /**
  * The sentence a dialog and the terminal show for each refusal and failure. Only the bundle's refusal names a command: `gaia install-app`
  * is the one way the bundle is installed, so it is also the way to install it again.
@@ -159,6 +162,12 @@ function followedChildOf(child: OwnedChild): FollowedChild {
     childHasEnded = true;
   });
   return { child, hasEnded: () => childHasEnded };
+}
+
+interface WindowAbsence {
+  readonly windowIsGone:   () => Promise<boolean>;
+  /** The same count over a listing already made. */
+  readonly windowIsGoneIn: (targetsAnswer: PageTargetsAnswer) => boolean;
 }
 
 interface StartedBrowser {
@@ -242,14 +251,37 @@ export function createLauncher(options: LauncherOptions): Launcher {
   }
 
   /** Counts listings in a row that hold no window of Gaia's: a browser lists none for a moment while one window replaces another. */
-  function windowAbsenceOf(windowWatch: BrowserWindowWatch, openedTarget: PageTarget): { readonly windowIsGone: () => Promise<boolean> } {
+  function windowAbsenceOf(windowWatch: BrowserWindowWatch, openedTarget: PageTarget): WindowAbsence {
     let listingsWithoutWindow = 0;
-    return {
-      windowIsGone: async () => {
-        listingsWithoutWindow = await gaiaWindowIsListed(windowWatch, openedTarget) ? 0 : listingsWithoutWindow + 1;
-        return listingsWithoutWindow >= waits.windowGonePolls;
-      },
+    const windowIsGoneIn = (targetsAnswer: PageTargetsAnswer): boolean => {
+      const windowIsListed = targetsAnswer.verdict === 'listed' && LaunchAddressUtil.gaiaWindowIsAmong(targetsAnswer.pageTargets, openedTarget, options.port);
+      listingsWithoutWindow = windowIsListed ? 0 : listingsWithoutWindow + 1;
+      return listingsWithoutWindow >= waits.windowGonePolls;
     };
+    return { windowIsGone: async () => windowIsGoneIn(await windowWatch.pageTargets()), windowIsGoneIn };
+  }
+
+  /** The application macOS opens the address with, or `''` when it named none in time. */
+  async function defaultApplicationPathFor(address: string): Promise<string> {
+    const answer = await options.processRun.run({
+      ...LaunchAddressUtil.defaultApplicationQueryOf(address),
+      workingDirectory:    options.workingDirectory,
+      timeoutMilliseconds: DEFAULT_APPLICATION_QUERY_TIMEOUT_MILLISECONDS,
+    });
+    return answer.verdict === 'finished' && answer.exitCode === 0 ? answer.standardOutput.trim() : '';
+  }
+
+  /**
+   * Closes each window that left Gaia for an outside address before anything is signed in there, and opens the address in the default browser.
+   * A window the browser no longer closes was closed already, and is not handed on a second time.
+   */
+  async function handOffOutsideWindows(windowWatch: BrowserWindowWatch, targetsAnswer: PageTargetsAnswer, foundBrowser: FoundBrowser): Promise<void> {
+    if (targetsAnswer.verdict !== 'listed') return;
+    for (const outsideWindow of LaunchAddressUtil.outsideWindowsAmong(targetsAnswer.pageTargets, options.port)) {
+      if ((await windowWatch.closeWindow(outsideWindow)).verdict !== 'closed') continue;
+      const handOffRun = LaunchAddressUtil.handOffRunOf(outsideWindow.url, await defaultApplicationPathFor(outsideWindow.url), foundBrowser);
+      options.processRun.startDetached({ ...handOffRun, workingDirectory: options.workingDirectory });
+    }
   }
 
   /** Follows Gaia's window until it is gone, the launcher is asked to end, or the server the launch started has ended. */
@@ -257,12 +289,15 @@ export function createLauncher(options: LauncherOptions): Launcher {
     windowWatch: BrowserWindowWatch,
     openedTarget: PageTarget,
     ownedServer: FollowedChild | null,
+    foundBrowser: FoundBrowser,
   ): Promise<QuietEnding | 'server-stopped'> {
     const windowAbsence = windowAbsenceOf(windowWatch, openedTarget);
     for (;;) {
       if (await latch.afterDelay(waits.windowWatchIntervalMilliseconds) === 'stop-requested') return 'stop-requested';
       if (ownedServer?.hasEnded() === true) return 'server-stopped';
-      if (await windowAbsence.windowIsGone()) return 'window-closed';
+      const targetsAnswer = await windowWatch.pageTargets();
+      await handOffOutsideWindows(windowWatch, targetsAnswer, foundBrowser);
+      if (windowAbsence.windowIsGoneIn(targetsAnswer)) return 'window-closed';
     }
   }
 
@@ -300,7 +335,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     const pageOpening = await pageOpenedIn(browser.windowWatch, splashTarget, sessionCode);
     if (pageOpening !== 'opened') return closedAfter(pageOpening, browser, null);
 
-    return closedAfter(await untilWindowCloses(browser.windowWatch, splashTarget, null), browser, null);
+    return closedAfter(await untilWindowCloses(browser.windowWatch, splashTarget, null, foundBrowser), browser, null);
   }
 
   /** The server's first Gaia answer, or why there is none: the server ended, the tries ran out, the window closed, or a stop was asked. */
@@ -375,7 +410,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     const pageOpening = await pageOpenedIn(browser.windowWatch, splashTarget, sessionCode);
     if (pageOpening !== 'opened') return closedAfter(pageOpening, browser, server);
 
-    return closedAfter(await untilWindowCloses(browser.windowWatch, splashTarget, server), browser, server);
+    return closedAfter(await untilWindowCloses(browser.windowWatch, splashTarget, server, foundBrowser), browser, server);
   }
 
   /** A plist that holds no install version reads as another version's: the launch fails closed. */
