@@ -72,7 +72,9 @@ with changed tracked files or commits of its own, fast-forwards it, and runs for
 dependencies and compiles the installed `forge` command again; setup exits 0 after a failed step, so a printed failure mark reads as
 failed. Once the clone has moved, the button reads "Restart Gaia": the launcher that Gaia.app started passes the bundle to `gaia serve`
 and is its parent, so the server starts a detached shell that stops the launcher as a quit does, waits for its end, and opens Gaia.app as
-a new instance. A Gaia started from a terminal cannot restart itself and says to quit and open it again. The brand bar's menu
+a new instance. The browser starts with `--disable-backgrounding-occluded-windows`: macOS can report the window a relaunch opens as
+covered while it is on screen, and the browser would then stop drawing it while the page still runs. A Gaia started from a terminal
+cannot restart itself and says to quit and open it again. The brand bar's menu
 offers Reboot Gaia (`gaia-reboot`), the same relaunch at any time but while an update or a restart is on its way, and Quit Gaia
 (`gaia-quit`), which at the same times stops the launcher as a quit does, or, for a Gaia started from a terminal, the server itself. After the restart, a forge
 whose Hephaestus runs older code than the installed program offers Update forge (`forge update`) in its row.

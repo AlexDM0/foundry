@@ -28,6 +28,9 @@ const WINDOW_SIZE = '1440,1016';
  */
 const KEYCHAIN_FREE_ARGUMENT = '--use-mock-keychain';
 
+/** Keeps Gaia's window drawn when macOS reports it covered, which a window opened by a restart can be reported as while on screen. */
+const ALWAYS_DRAWN_ARGUMENT = '--disable-backgrounding-occluded-windows';
+
 /** `osascript` and `open` at their places on every Mac, since a Finder launch has a bare `PATH`. */
 const OSASCRIPT_PROGRAM = '/usr/bin/osascript';
 const OPEN_PROGRAM = '/usr/bin/open';
@@ -80,6 +83,7 @@ function browserArgumentsOf(startAddress: string, profileFolder: string): readon
     '--no-default-browser-check',
     `--window-size=${WINDOW_SIZE}`,
     KEYCHAIN_FREE_ARGUMENT,
+    ALWAYS_DRAWN_ARGUMENT,
     DEBUGGING_PIPE_ARGUMENT,
   ];
 }
