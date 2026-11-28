@@ -1,7 +1,7 @@
 /**
- * Gaia's own update (`docs/architecture.md`, "Gaia's own update"): it checks the clone Gaia runs from against origin's main at its start,
- * every hour and when asked; an update fast-forwards the clone and runs forge's setup, which compiles the forge command again; a restart
- * quits Gaia.app and opens it again on the new code, and a reboot does so at any time but during an update. The status rides on every fleet document.
+ * Gaia's own update (`docs/architecture.md`, "Gaia's own update"): it checks the clone against origin's main at its start, hourly and when
+ * asked; an update fast-forwards the clone and runs forge's setup; a restart quits Gaia.app and opens it on the new code, and a reboot does
+ * so, as a quit closes Gaia, at any time but during an update. The status rides on every fleet document.
  */
 import type { FastForwardVerdict, GaiaCheckout, UpstreamReading }    from '../../adapters/gaia-checkout/GaiaCheckout.ts';
 import type { DetachedStartRequest, ProcessRun }                     from '../../lib/process-run/ProcessRun.ts';
@@ -23,6 +23,10 @@ export interface GaiaUpdateOptions {
   readonly relaunchTarget:             GaiaRelaunchTarget | null;
   /** Where the relaunch runs: a folder that exists. */
   readonly workingDirectory:           string;
+  /** This server's own process, which a quit stops where no launcher runs it. */
+  readonly serverProcessId:            number;
+  /** Sends a process the stop a quit sends, `SIGTERM`. */
+  readonly stopProcess:                (processId: number) => void;
   readonly timers:                     ClockTimers;
   readonly onStatusChanged:            () => void;
   readonly checkIntervalMilliseconds?: number;
@@ -40,7 +44,7 @@ export interface GaiaUpdate {
 
 const CHECK_INTERVAL_MILLISECONDS = 3_600_000;
 
-const GAIA_UPDATE_COMMAND_KINDS: ReadonlySet<GaiaCommand['kind']> = new Set(['gaia-update-check', 'gaia-update', 'gaia-restart', 'gaia-reboot']);
+const GAIA_UPDATE_COMMAND_KINDS: ReadonlySet<GaiaCommand['kind']> = new Set(['gaia-update-check', 'gaia-update', 'gaia-restart', 'gaia-reboot', 'gaia-quit']);
 
 export function isGaiaUpdateCommand(command: GaiaCommand): command is GaiaUpdateCommand {
   return GAIA_UPDATE_COMMAND_KINDS.has(command.kind);
@@ -49,8 +53,8 @@ export function isGaiaUpdateCommand(command: GaiaCommand): command is GaiaUpdate
 /** The states a check may start from: no check, update or restart is on its way, and no update waits for its restart. */
 const STATES_A_CHECK_STARTS_FROM: ReadonlySet<GaiaUpdateState> = new Set(['up-to-date', 'available', 'not-known']);
 
-/** A reboot waits for an update to finish, so the clone and the forge command are never left halfway. */
-const STATES_A_REBOOT_STARTS_FROM: ReadonlySet<GaiaUpdateState> = new Set(['checking', 'up-to-date', 'available', 'not-known', 'restart-needed']);
+/** A reboot and a quit wait for an update to finish, so the clone and the forge command are never left halfway. */
+const STATES_A_REBOOT_OR_QUIT_STARTS_FROM: ReadonlySet<GaiaUpdateState> = new Set(['checking', 'up-to-date', 'available', 'not-known', 'restart-needed']);
 
 const SHELL_PROGRAM = '/bin/sh';
 const OPEN_PROGRAM = '/usr/bin/open';
@@ -143,6 +147,12 @@ export function createGaiaUpdate(options: GaiaUpdateOptions): GaiaUpdate {
     return { verdict: 'done' };
   }
 
+  /** The launcher closes the window and this server as a quit does; a Gaia started from a terminal stops only its server. */
+  function quit(): CommandVerdict {
+    options.stopProcess(options.relaunchTarget?.launcherProcessId ?? options.serverProcessId);
+    return { verdict: 'done' };
+  }
+
   function startWork(work: () => Promise<void>): void {
     workOnItsWay = work();
   }
@@ -170,8 +180,11 @@ export function createGaiaUpdate(options: GaiaUpdateOptions): GaiaUpdate {
         if (status.state !== 'restart-needed') return { verdict: 'nothing-to-do' };
         return restart();
       case 'gaia-reboot':
-        if (!STATES_A_REBOOT_STARTS_FROM.has(status.state)) return { verdict: 'nothing-to-do' };
+        if (!STATES_A_REBOOT_OR_QUIT_STARTS_FROM.has(status.state)) return { verdict: 'nothing-to-do' };
         return restart();
+      case 'gaia-quit':
+        if (!STATES_A_REBOOT_OR_QUIT_STARTS_FROM.has(status.state)) return { verdict: 'nothing-to-do' };
+        return quit();
     }
   }
 

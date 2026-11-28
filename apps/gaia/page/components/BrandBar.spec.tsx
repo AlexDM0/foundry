@@ -1,7 +1,7 @@
 /**
  * The brand bar: the home link is one link named "Gaia, Attention"; the fleet's pill is the orange pulsing badge while a forge runs and the
  * neutral ringed one when dormant, then its sentence, neither before Gaia knows the fleet; the update button with its note, the theme
- * button and Gaia's menu with Reboot Gaia show only when given, in that order, and hand their presses on.
+ * button and Gaia's menu with Reboot Gaia and Quit Gaia show only when given, in that order, and hand their presses on.
  */
 import { describe, expect, test } from 'bun:test';
 import {
@@ -86,7 +86,9 @@ describe('the brand bar', () => {
       note:          'Gaia could not reach its origin.',
       noteIsFailure: true,
     } as const;
-    const menu = { rebootIsOff: false, rebootTitle: null, onReboot: () => undefined };
+    const menu = {
+      rebootIsOff: false, rebootTitle: null, onReboot: () => undefined, quitIsOff: false, onQuit: () => undefined
+    };
     const unfolded = ReactElementTree.unfolded(
       <BrandBar status={RUNNING} themeButton={{ choice: 'auto', onCycle: () => undefined }} updateButton={updateButton} menu={menu} />,
     );
@@ -102,21 +104,29 @@ describe('the brand bar', () => {
     expect(presses).toBe(1);
   });
 
-  test('the menu holds Reboot Gaia, off with its reason when Gaia cannot reopen itself, and a choice reaches the bar\'s handler', () => {
+  test('the menu holds Reboot Gaia, off with its reason when Gaia cannot reopen itself, then Quit Gaia, and each choice reaches its handler', () => {
     let reboots = 0;
+    let quits = 0;
     const unfolded = ReactElementTree.unfolded(<BrandBar status={RUNNING} themeButton={null} menu={{
       rebootIsOff: true,
       rebootTitle: 'An example reason',
       onReboot:    () => {
         reboots += 1;
       },
+      quitIsOff: false,
+      onQuit:    () => {
+        quits += 1;
+      },
     }} />);
     const gaiaMenu = ReactElementTree.onlyOfComponent(unfolded, Menu);
     expect([gaiaMenu.props['triggerName'], gaiaMenu.props['align'], gaiaMenu.props['trigger']]).toEqual(['Gaia menu', 'end', 'icon']);
-    const reboot = ReactElementTree.onlyOfComponent(unfolded, MenuItem);
-    expect([reboot.props['label'], reboot.props['disabled'], reboot.props['title']]).toEqual(['Reboot Gaia', true, 'An example reason']);
+    const [reboot, quit] = ReactElementTree.hostElementsIn(unfolded, ReactElementTree.withComponent(MenuItem));
+    expect([reboot?.props['label'], reboot?.props['disabled'], reboot?.props['title']]).toEqual(['Reboot Gaia', true, 'An example reason']);
+    expect([quit?.props['label'], quit?.props['disabled']]).toEqual(['Quit Gaia', false]);
+    if (reboot === undefined || quit === undefined) throw new Error('The menu lacks an item.');
     ReactElementTree.dispatch(reboot, 'onChoose');
-    expect(reboots).toBe(1);
+    ReactElementTree.dispatch(quit, 'onChoose');
+    expect([reboots, quits]).toEqual([1, 1]);
   });
 
   test('without an update button or a menu the bar draws neither, and no note', () => {

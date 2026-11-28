@@ -41,12 +41,13 @@ export type FleetCommand =
   | { readonly kind: 'settings-set'; readonly change: SettingsChange }
   | { readonly kind: 'path-choose'; readonly what: PathChoiceTarget };
 
-/** A command about Gaia's own update: check origin again, update the clone and the forge program, restart on the update, or reboot. */
+/** A command about Gaia's own update: check origin again, update the clone and the forge program, restart on the update, reboot, or quit. */
 export type GaiaUpdateCommand =
   | { readonly kind: 'gaia-update-check' }
   | { readonly kind: 'gaia-update' }
   | { readonly kind: 'gaia-restart' }
-  | { readonly kind: 'gaia-reboot' };
+  | { readonly kind: 'gaia-reboot' }
+  | { readonly kind: 'gaia-quit' };
 
 /** What forge-control carries: every command but Gaia's own update. */
 export type ForgeOrFleetCommand = ForgeCommand | FleetCommand;

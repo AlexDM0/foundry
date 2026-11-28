@@ -1,6 +1,6 @@
 /**
  * The brand bar's update button and menu for each state of Gaia's update: what the button reads, its glyph, whether it is the bar's
- * primary or busy, what a press sends, the count and the note beside it; and when the menu's Reboot Gaia is off.
+ * primary or busy, what a press sends, the count and the note beside it; and when the menu's Reboot Gaia and Quit Gaia are off.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -91,5 +91,14 @@ describe('the menu', () => {
     expect(GaiaUpdateButtonModel.menuOf({ ...UP_TO_DATE, state: 'checking' }, () => undefined)?.rebootIsOff).toBe(false);
     const fromATerminal = GaiaUpdateButtonModel.menuOf({ ...UP_TO_DATE, restartIsPossible: false }, () => undefined);
     expect([fromATerminal?.rebootIsOff, typeof fromATerminal?.rebootTitle]).toEqual([true, 'string']);
+  });
+
+  test('its Quit Gaia sends the quit, off only while an update or a restart is on its way, even where Gaia cannot reopen itself', () => {
+    const sent: CommandBody[] = [];
+    const fromATerminal = GaiaUpdateButtonModel.menuOf({ ...UP_TO_DATE, restartIsPossible: false }, (command) => sent.push(command));
+    fromATerminal?.onQuit();
+    expect([fromATerminal?.quitIsOff, sent]).toEqual([false, [{ kind: 'gaia-quit' }]]);
+    expect(GaiaUpdateButtonModel.menuOf({ ...UP_TO_DATE, state: 'updating' }, () => undefined)?.quitIsOff).toBe(true);
+    expect(GaiaUpdateButtonModel.menuOf({ ...UP_TO_DATE, state: 'restarting' }, () => undefined)?.quitIsOff).toBe(true);
   });
 });

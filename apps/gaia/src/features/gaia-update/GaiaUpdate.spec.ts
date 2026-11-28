@@ -1,7 +1,7 @@
 /**
  * Gaia's own update over the recorded checkout and relaunch: what a check, an update and a restart leave in the status, that a failure
  * names its step and a fast-forwarded clone still waits for its restart, that the hourly check passes over an update on its way or done,
- * and that a Gaia no Gaia.app started cannot restart.
+ * that a Gaia no Gaia.app started cannot restart, and what a quit stops.
  */
 import { join }                   from 'node:path';
 import { describe, expect, test } from 'bun:test';
@@ -31,25 +31,34 @@ interface UpdateUnderTest {
   readonly timers:        ManualTimers;
   readonly relaunchRun:   ProcessRun;
   readonly statusChanges: () => number;
+  /** Every process a quit stopped, in order. */
+  readonly stopped:       () => readonly number[];
 }
+
+const EXAMPLE_SERVER_PROCESS_ID = 4343;
 
 function updateOver(situation: GaiaCheckoutSituation, relaunchTarget: GaiaRelaunchTarget | null = EXAMPLE_RELAUNCH_TARGET): UpdateUnderTest {
   const timers = manualTimers();
   const relaunchRun = recordedGaiaRelaunchRun();
   let statusChanges = 0;
+  const stopped: number[] = [];
   const gaiaUpdate = createGaiaUpdate({
     checkout:         createGaiaCheckout({ processRun: recordedGaiaCheckoutRunOf(situation), checkoutFolder: monorepoRoot(), bunProgram: EXAMPLE_BUN_PROGRAM }),
     processRun:       relaunchRun,
     relaunchTarget,
     workingDirectory: monorepoRoot(),
+    serverProcessId:  EXAMPLE_SERVER_PROCESS_ID,
+    stopProcess:      (processId) => {
+      stopped.push(processId);
+    },
     timers,
-    onStatusChanged:  () => {
+    onStatusChanged: () => {
       statusChanges += 1;
     },
     checkIntervalMilliseconds: CHECK_INTERVAL_MILLISECONDS,
   });
   return {
-    gaiaUpdate, timers, relaunchRun, statusChanges: () => statusChanges
+    gaiaUpdate, timers, relaunchRun, statusChanges: () => statusChanges, stopped: () => stopped
   };
 }
 
@@ -212,6 +221,32 @@ describe('the reboot', () => {
   });
 });
 
+describe('the quit', () => {
+  test('stops the launcher Gaia.app started, and a Gaia started from a terminal stops its own server', async () => {
+    const fromTheApp = updateOver('up-to-date');
+    await startedAndChecked(fromTheApp);
+    expect(await fromTheApp.gaiaUpdate.carry({ kind: 'gaia-quit' })).toEqual({ verdict: 'done' });
+    expect(fromTheApp.stopped()).toEqual([EXAMPLE_RELAUNCH_TARGET.launcherProcessId]);
+    fromTheApp.gaiaUpdate.stop();
+
+    const fromATerminal = updateOver('up-to-date', null);
+    await startedAndChecked(fromATerminal);
+    expect(await fromATerminal.gaiaUpdate.carry({ kind: 'gaia-quit' })).toEqual({ verdict: 'done' });
+    expect(fromATerminal.stopped()).toEqual([EXAMPLE_SERVER_PROCESS_ID]);
+    fromATerminal.gaiaUpdate.stop();
+  });
+
+  test('waits while an update is on its way', async () => {
+    const updating = updateOver('behind');
+    await startedAndChecked(updating);
+    await updating.gaiaUpdate.carry({ kind: 'gaia-update' });
+    expect(await updating.gaiaUpdate.carry({ kind: 'gaia-quit' })).toEqual({ verdict: 'nothing-to-do' });
+    expect(updating.stopped()).toEqual([]);
+    await updating.gaiaUpdate.untilSettled();
+    updating.gaiaUpdate.stop();
+  });
+});
+
 describe('the update commands', () => {
   test('are told apart from every forge and fleet command', () => {
     expect([
@@ -219,8 +254,9 @@ describe('the update commands', () => {
       isGaiaUpdateCommand({ kind: 'gaia-update' }),
       isGaiaUpdateCommand({ kind: 'gaia-restart' }),
       isGaiaUpdateCommand({ kind: 'gaia-reboot' }),
+      isGaiaUpdateCommand({ kind: 'gaia-quit' }),
       isGaiaUpdateCommand({ kind: 'fleet-look-again' }),
       isGaiaUpdateCommand({ kind: 'forge-update', trackerId: 'example-storefront' }),
-    ]).toEqual([true, true, true, true, false, false]);
+    ]).toEqual([true, true, true, true, true, false, false]);
   });
 });
