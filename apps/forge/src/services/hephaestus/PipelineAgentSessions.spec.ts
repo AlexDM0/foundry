@@ -13,28 +13,31 @@ import {
   test
 } from 'bun:test';
 
-import { SnapshotStartIngestion }                                   from '../../adapters/snapshot-start/SnapshotStartIngestion.ts';
-import { createSnapshotStartWriter }                                from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
-import type { Board }                                               from '../../domain/tracker-model/Board.ts';
-import { REAL_WORKTREE_REMOVAL_PRIMITIVES, WORKTREE_REMOVAL_TRIES } from '../../lib/git/GitWorktrees.ts';
-import { branchNamesOf }                                            from '../../shared/BranchNames.ts';
-import { PRODUCT_NAMES }                                            from '../../shared/constants/ProductNames.ts';
-import { boardFixture }                                             from '../../testing/BoardFixtures.ts';
-import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT }       from '../../testing/ExamplePipelineAgent.ts';
-import { fakeAgentAdapter }                                         from '../../testing/FakeAgentAdapter.ts';
-import { detailsLoggerOf }                                          from '../../testing/LoggedDetails.ts';
-import type { RecordedGitStep }                                     from '../../testing/RecordedGit.ts';
-import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit }   from '../../testing/RecordedGit.ts';
-import { PIPELINE_AGENT_SNAPSHOT_FOLDER_NAME }                      from '../../testing/RecordedGitScenarioCalls.ts';
-import { GIT_SCENARIOS }                                            from '../../testing/RecordedGitScenarios.ts';
-import { createScratchDirectory, removeScratchDirectory }           from '../../testing/ScratchWorkspace.ts';
-import { testWhenGitIsRecorded }                                    from '../../testing/ToolGuard.ts';
-import { launchSnapshotOf }                                         from '../lifecycle/CustomsLaunchSnapshot.ts';
-import type { BoardTransaction }                                    from '../tracker/BoardTransaction.ts';
-import type { Workspace }                                           from '../tracker/Workspace.ts';
-import { jobFolderIn }                                              from './HephaestusFiles.ts';
-import { CONSTITUTION_DEFAULT_PATH }                                from './InstructionFiles.ts';
-import { PIPELINE_AGENT_SNAPSHOT_FOLDER, PipelineAgentSessions }    from './PipelineAgentSessions.ts';
+import { SnapshotStartIngestion }                                                           from '../../adapters/snapshot-start/SnapshotStartIngestion.ts';
+import { createSnapshotStartWriter }                                                        from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
+import type { EventLogEntry }                                                               from '../../domain/talos/EventLog.ts';
+import { clientEntryLineOf }                                                                from '../../domain/talos/TalosFrames.ts';
+import type { Board }                                                                       from '../../domain/tracker-model/Board.ts';
+import { REAL_WORKTREE_REMOVAL_PRIMITIVES, WORKTREE_REMOVAL_TRIES }                         from '../../lib/git/GitWorktrees.ts';
+import { branchNamesOf }                                                                    from '../../shared/BranchNames.ts';
+import { PRODUCT_NAMES }                                                                    from '../../shared/constants/ProductNames.ts';
+import { boardFixture }                                                                     from '../../testing/BoardFixtures.ts';
+import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT }                               from '../../testing/ExamplePipelineAgent.ts';
+import { fakeAgentAdapter, fakeResultLine }                                                 from '../../testing/FakeAgentAdapter.ts';
+import { detailsLoggerOf }                                                                  from '../../testing/LoggedDetails.ts';
+import type { RecordedGitStep }                                                             from '../../testing/RecordedGit.ts';
+import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit }                           from '../../testing/RecordedGit.ts';
+import { PIPELINE_AGENT_SNAPSHOT_FOLDER_NAME }                                              from '../../testing/RecordedGitScenarioCalls.ts';
+import { GIT_SCENARIOS }                                                                    from '../../testing/RecordedGitScenarios.ts';
+import { createScratchDirectory, removeScratchDirectory }                                   from '../../testing/ScratchWorkspace.ts';
+import { testWhenGitIsRecorded }                                                            from '../../testing/ToolGuard.ts';
+import { launchSnapshotOf }                                                                 from '../lifecycle/CustomsLaunchSnapshot.ts';
+import type { BoardTransaction }                                                            from '../tracker/BoardTransaction.ts';
+import type { Workspace }                                                                   from '../tracker/Workspace.ts';
+import type { BoardChildren }                                                               from './BoardChildren.ts';
+import { jobFolderIn }                                                                      from './HephaestusFiles.ts';
+import { CONSTITUTION_DEFAULT_PATH }                                                        from './InstructionFiles.ts';
+import { PIPELINE_AGENT_SNAPSHOT_FOLDER, type PipelineAgentReading, PipelineAgentSessions } from './PipelineAgentSessions.ts';
 
 const AT = '2026-10-31T12:00:00+01:00';
 const SNAPSHOT_START_FILE = 'pipeline-agent-start.json';
@@ -413,4 +416,64 @@ testWhenGitIsRecorded('a snapshot no open record holds is removed once with no a
 
   expect(logged).toEqual([expect.stringContaining(`The pipeline agent snapshot ${discardedSnapshot} is a leftover: git worktree remove`)]);
   expect(existsSync(join(repositoryDirectory, PIPELINE_AGENT_SNAPSHOT_FOLDER_NAME))).toBe(true);
+});
+
+function idleReadingOf(jobId: string, chats: number, results: number, instance = 1): PipelineAgentReading {
+  return {
+    jobId, instance, chats, results
+  };
+}
+
+test('an agent that finished every turn it was given, with no message waiting, is stopped so it spends nothing while it waits', () => {
+  const { board, jobId } = boardWithSetupAgent();
+
+  PipelineAgentSessions.closeInputWhenIdle(board, [idleReadingOf(jobId, 1, 1)], trackerDirectory, AT);
+
+  expect(board.jobById(jobId)?.state).toBe('stopping');
+});
+
+test('an agent mid-turn, one whose first line was not taken, and a reading of an earlier instance all keep running', () => {
+  for (const reading of [idleReadingOf('', 2, 1), idleReadingOf('', 0, 0), idleReadingOf('', 1, 1, 0)]) {
+    const { board, jobId } = boardWithSetupAgent();
+
+    PipelineAgentSessions.closeInputWhenIdle(board, [{ ...reading, jobId }], trackerDirectory, AT);
+
+    expect(board.jobById(jobId)?.state).toBe('running');
+  }
+});
+
+test('an idle agent with a message its session has not taken yet keeps running to take it', () => {
+  const { board, jobId } = boardWithSetupAgent();
+  board.messageJob(jobId, 'Why this gate?', [], AT);
+
+  PipelineAgentSessions.closeInputWhenIdle(board, [idleReadingOf(jobId, 1, 1)], trackerDirectory, AT);
+
+  expect(board.jobById(jobId)?.state).toBe('running');
+});
+
+test('an agent stopped while idle ends closed, and the next question opens the same job again', () => {
+  const { board, jobId } = boardWithSetupAgent();
+  PipelineAgentSessions.closeInputWhenIdle(board, [idleReadingOf(jobId, 1, 1)], trackerDirectory, AT);
+  board.endJob(jobId, { outcome: 'closed' }, AT);
+
+  board.messageJob(jobId, 'Why this gate?', [], AT);
+  PipelineAgentSessions.closeInputWhenIdle(board, [idleReadingOf(jobId, 1, 1)], trackerDirectory, AT);
+
+  expect([board.jobById(jobId)?.state, board.jobById(jobId)?.childInstance]).toEqual(['running', 2]);
+});
+
+test('a reading counts the chat lines the session took and the turns it finished in the current instance', () => {
+  const { board, jobId } = boardWithSetupAgent();
+  const adapter = fakeAgentAdapter();
+  const chatEntry = clientEntryLineOf({ act: 'write-line', line: adapter.chatLineOf('Research the repository.', []) });
+  const entries: EventLogEntry[] = [
+    { sequence: 1, origin: 'client', line: chatEntry },
+    { sequence: 2, origin: 'agent', line: fakeResultLine(null) },
+    { sequence: 3, origin: 'client', line: chatEntry },
+  ];
+  const children = { jobFolderOf: (id: string) => id, eventsAfter: () => entries } as unknown as BoardChildren;
+
+  expect(PipelineAgentSessions.readingsOf(children, adapter, board.jobs())).toEqual([{
+    jobId, instance: 1, chats: 2, results: 1
+  }]);
 });
