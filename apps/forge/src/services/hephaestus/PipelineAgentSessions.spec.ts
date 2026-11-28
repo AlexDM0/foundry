@@ -477,3 +477,41 @@ test('a reading counts the chat lines the session took and the turns it finished
     jobId, instance: 1, chats: 2, results: 1
   }]);
 });
+
+test('an agent whose session a restart, a forge stop or a crash ended between turns ends closed, never resumed into a turn with no work', () => {
+  for (const cause of ['talos-paused', 'lease-ended', 'agent-crashed', 'talos-lost', 'reboot', 'forge-stopped'] as const) {
+    const { board, jobId } = boardWithSetupAgent();
+    board.interruptJob(jobId, cause, AT);
+
+    PipelineAgentSessions.closeAgentsInterruptedWhileIdle(board, [idleReadingOf(jobId, 1, 1)], trackerDirectory, AT);
+
+    expect([cause, board.jobById(jobId), board.endedJobOutcomeOf(jobId)?.outcome]).toEqual([cause, undefined, 'closed']);
+  }
+});
+
+test('an agent cut short mid-turn, or by a usage limit, an outage or an answer to deliver, keeps its resume', () => {
+  const cases = [
+    { cause: 'talos-paused', reading: idleReadingOf('', 2, 1) },
+    { cause: 'usage-limit', reading: idleReadingOf('', 1, 1) },
+    { cause: 'network-outage', reading: idleReadingOf('', 1, 1) },
+    { cause: 'answer-delivery', reading: idleReadingOf('', 1, 1) },
+  ] as const;
+  for (const { cause, reading } of cases) {
+    const { board, jobId } = boardWithSetupAgent();
+    board.interruptJob(jobId, cause, AT);
+
+    PipelineAgentSessions.closeAgentsInterruptedWhileIdle(board, [{ ...reading, jobId }], trackerDirectory, AT);
+
+    expect([cause, board.jobById(jobId)?.state]).toEqual([cause, 'interrupted']);
+  }
+});
+
+test('an agent interrupted between turns with a message its session has not taken keeps its resume, which takes the message', () => {
+  const { board, jobId } = boardWithSetupAgent();
+  board.messageJob(jobId, 'Why this gate?', [], AT);
+  board.interruptJob(jobId, 'talos-paused', AT);
+
+  PipelineAgentSessions.closeAgentsInterruptedWhileIdle(board, [idleReadingOf(jobId, 1, 1)], trackerDirectory, AT);
+
+  expect(board.jobById(jobId)?.state).toBe('interrupted');
+});
