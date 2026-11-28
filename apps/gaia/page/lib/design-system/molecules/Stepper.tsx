@@ -1,9 +1,9 @@
 /**
  * The steps of a process in order, in a row or a column: each a circle with its number or, once done, a check, its label and an optional detail.
  * A done or recheck step with an `href` links back through its label or an `actionLabel` action at the row's end. A compact stepper draws no
- * circles: a check for done, a dot for current, and the label alone for the rest.
+ * circles: a check for done, a dot for current, and the label alone for the rest. A step with `onOpen` also opens on a double-click of its row.
  */
-import { useId, type ReactNode } from 'react';
+import { useId, type MouseEvent, type ReactNode } from 'react';
 
 import { Icon } from '../atoms/Icon.tsx';
 
@@ -18,6 +18,8 @@ export interface StepperStep {
   readonly href?:        string;
   /** The words of the reopening link at the row's end, such as "Open"; without it the label is the link. */
   readonly actionLabel?: string;
+  /** Opens the step on a double-click of its row, whatever its status; the host passes it only for a step it can open. */
+  readonly onOpen?:      () => void;
 }
 
 export interface StepperProps {
@@ -50,6 +52,11 @@ function StepMarker({ step, number, isCompact }: Omit<StepperRowProps, 'isLast'>
   return step.status === 'current' ? <span className="design-system-stepper-circle" aria-hidden="true" /> : null;
 }
 
+/** A double-click opens the step, so its second press selects no word. */
+function preventWordSelectionOnDoubleClick(event: MouseEvent) {
+  if (event.detail > 1) event.preventDefault();
+}
+
 function StepperRow({
   step, number, isLast, isCompact
 }: StepperRowProps) {
@@ -57,7 +64,13 @@ function StepperRow({
   const linksThroughAction = reopens(step) && step.actionLabel !== undefined;
   const linksThroughLabel = reopens(step) && step.actionLabel === undefined;
   return (
-    <li className="design-system-stepper-step" data-status={step.status} aria-current={step.status === 'current' ? 'step' : undefined}>
+    <li
+      className="design-system-stepper-step"
+      data-status={step.status}
+      aria-current={step.status === 'current' ? 'step' : undefined}
+      onDoubleClick={step.onOpen}
+      onMouseDown={step.onOpen === undefined ? undefined : preventWordSelectionOnDoubleClick}
+    >
       <StepMarker step={step} number={number} isCompact={isCompact} />
       <span className="design-system-stepper-body">
         {linksThroughLabel
