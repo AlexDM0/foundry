@@ -321,8 +321,8 @@ owner answers how the system behaves; the run decides the migration: where code 
 formats, recordings, rule files and branches. The run may change anything in this monorepo, the rule files a
 person owned included, with no approval gate for a rule file.</li>
 <li>An agent that ends on a network outage, a provider overload after the retries are spent included, leaves its job
-waiting, never counted as a failure or a crash, and Gaia alerts the user. One control in Gaia, always clickable,
-resumes every job that ended this way across all forges; a job that ends on an outage again waits again.</li>
+waiting, never counted as a failure or a crash, and Gaia alerts the user. One control in Gaia, shown while any job
+waits this way, resumes every job that ended this way across all forges; a job that ends on an outage again waits again.</li>
 <li>An install line is stopped after 15 minutes and ends as a bounded gate does. Every line&#39;s run time is recorded, in
 the measure the bound uses, and shown in the pipeline overview.</li>
 <li>The 15-minute bound of a gate line or an install line does not count a sleep.</li>
@@ -1285,7 +1285,7 @@ Below are each Hephaestus API, the registry file and the forge CLI.</figcaption>
 </tr>
 <tr>
 <td>Alert that agents ended on a network outage, and resume them</td>
-<td>The job&#39;s ending, as Talos reported it, in the read API. One control, always clickable, sends a resume of every job that ended this way to every forge</td>
+<td>The job&#39;s ending, as Talos reported it, in the read API. One control, shown while any job waits this way, sends a resume of every job that ended this way to every forge</td>
 </tr>
 <tr>
 <td>Open a forge&#39;s board</td>

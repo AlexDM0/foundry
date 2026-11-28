@@ -135,8 +135,8 @@ packages/system-versions/   version comparison, for both apps and the contract
     formats, recordings, rule files and branches. The run may change anything in this monorepo, the rule files a
     person owned included, with no approval gate for a rule file.
 35. An agent that ends on a network outage, a provider overload after the retries are spent included, leaves its job
-    waiting, never counted as a failure or a crash, and Gaia alerts the user. One control in Gaia, always clickable,
-    resumes every job that ended this way across all forges; a job that ends on an outage again waits again.
+    waiting, never counted as a failure or a crash, and Gaia alerts the user. One control in Gaia, shown while any job
+    waits this way, resumes every job that ended this way across all forges; a job that ends on an outage again waits again.
 36. An install line is stopped after 15 minutes and ends as a bounded gate does. Every line's run time is recorded, in
     the measure the bound uses, and shown in the pipeline overview.
 37. The 15-minute bound of a gate line or an install line does not count a sleep.
@@ -556,7 +556,7 @@ Below are each Hephaestus API, the registry file and the forge CLI.](figures/hep
 | Start or stop a forge, set the machine limit | Through the CLI, as today: `forge start` starts Hephaestus. A facilitation |
 | Alert that a forge crashed or is down, and what is interrupted | Watches presence. It alerts, with the crash log after a crash or a crash suspected before a reboot, and offers to start the forge; it never restarts one by itself |
 | Show that a forge stopped supervising its agents | The lease ran out on a Hephaestus that is gone or hung; the agents wait for the user's resume |
-| Alert that agents ended on a network outage, and resume them | The job's ending, as Talos reported it, in the read API. One control, always clickable, sends a resume of every job that ended this way to every forge |
+| Alert that agents ended on a network outage, and resume them | The job's ending, as Talos reported it, in the read API. One control, shown while any job waits this way, sends a resume of every job that ended this way to every forge |
 | Open a forge's board | The user opens Gaia and picks the forge; no forge command opens it |
 | Show the running and the newest version of Hephaestus and of Talos, and restart each cleanly | The versions come from the read API and the installed program. A clean restart of Hephaestus is a Baton pass; of Talos, a clean quit with automatic resume |
 

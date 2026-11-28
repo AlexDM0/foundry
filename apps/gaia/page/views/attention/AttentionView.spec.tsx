@@ -137,11 +137,11 @@ function pageTitleFiguresIn(markup: string, fleetDocument: FleetDocument): strin
 }
 
 describe('the page title and the clock', () => {
-  test('A1\'s page title carries the title, the lead, the six figures stacked, the waiting one marked, and the outage resume as its button', () => {
+  test('A1\'s page title carries the title, the lead, the six figures stacked and the waiting one marked, and no outage resume with no agent stopped', () => {
     const fleet = renderToStaticMarkup(appAt(sourceHolding(FLEET_FIVE_FORGES)));
     const { parts } = ShellMarkup.viewPageHeadAt('#attention', FLEET_FIVE_FORGES);
     expect([parts.title, parts.lead]).toEqual(['Attention', 'What waits on you across every forge, and the forges that need a look.']);
-    expect(parts.actions).toEqual(<OutageResumeButton />);
+    expect(parts.actions).toBeNull();
     expect(pageTitleFiguresIn(fleet, FLEET_FIVE_FORGES)).toEqual([
       '5 waiting on you (waits on you)',
       '10 / 12 agents',
@@ -201,11 +201,19 @@ describe('the outage resume in the page title', () => {
     return { ...fleetDocument, forges };
   }
 
-  test('is drawn enabled with no ending, one, many, and while a forge is down', () => {
-    const fleets = [FLEET_FIVE_FORGES, withEndings([0, 1]), FLEET_OUTAGE_ENDINGS, forgeDown(FLEET_FIVE_FORGES), forgeDown(FLEET_OUTAGE_ENDINGS)];
-    for (const fleetDocument of fleets) {
-      const { markup } = ShellMarkup.viewPageHeadAt('#attention', fleetDocument);
+  test('is drawn enabled with one ending, many, and while a forge is down', () => {
+    for (const fleetDocument of [withEndings([0, 1]), FLEET_OUTAGE_ENDINGS, forgeDown(FLEET_OUTAGE_ENDINGS)]) {
+      const { parts, markup } = ShellMarkup.viewPageHeadAt('#attention', fleetDocument);
+      expect(parts.actions).toEqual(<OutageResumeButton />);
       expect(markup).toContain(ENABLED_CONTROL);
+    }
+  });
+
+  test('is absent while no agent is stopped on an outage, a forge down included', () => {
+    for (const fleetDocument of [FLEET_FIVE_FORGES, withEndings([0, 0]), forgeDown(FLEET_FIVE_FORGES)]) {
+      const { parts, markup } = ShellMarkup.viewPageHeadAt('#attention', fleetDocument);
+      expect(parts.actions).toBeNull();
+      expect(markup).not.toContain(OUTAGE_RESUME_LABEL);
     }
   });
 
