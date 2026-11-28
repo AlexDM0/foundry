@@ -230,9 +230,9 @@ recording with the forge's install and code versions, and verify lists it as not
 
 The browser's recordings (`browser-window-watch`, `launcher-programs`) are taken from the Chrome or Edge in
 `/Applications`, which opens visible windows and dismisses its own dialogs, and are stamped with that browser's version;
-verify lists them as not checked, since the browser updates itself. A recording spec that starts the browser under the
-scratch home passes `--use-mock-keychain`: without it the browser waits on the account's keychain and its windows answer
-no navigation.
+verify lists them as not checked, since the browser updates itself. The browser always starts with `--use-mock-keychain`
+(`apps/gaia/docs/architecture.md`, "Guards and sessions"); without it a browser under the scratch home waits on the
+account's keychain and its windows answer no navigation.
 
 `gaia install-app` generates `~/Applications/Gaia.app` from `apps/gaia/resources/app-bundle/`; nothing it generates
 lives in the repository. Its launch script names the bundle (`gaia launch --app-bundle <path>`), and the launcher

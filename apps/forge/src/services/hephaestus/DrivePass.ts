@@ -520,6 +520,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           childEventFacts,
         );
         RefusedForcedStops.settle(change.board, observation.childObservations, request.decisionWordingOf, change.at);
+        PipelineAgentSessions.closeAgentsInterruptedWhileIdle(change.board, observation.pipelineAgentReadings, request.workspace.trackerDirectory, change.at);
         const livenessOf = (job: Readonly<Job>): ChildLiveness => observation.childObservations
           .find((childObservation) => childObservation.jobId === job.id && childObservation.instance === job.childInstance)?.liveness
           ?? request.boardChildren.livenessOf(request.boardChildren.jobFolderOf(job.id), job.childInstance);
