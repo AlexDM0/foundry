@@ -28,3 +28,17 @@ type Story = StoryObj<typeof meta>;
 export const Horizontal: Story = {};
 export const Vertical: Story = { args: { orientation: 'vertical' } };
 export const Compact: Story = { args: { compact: true } };
+export const OpensOnDoubleClick: Story = {
+  args: {
+    orientation: 'vertical',
+    steps:       [
+      {
+        key: 'first', label: 'Example research', status: 'done', href: '#example/research', actionLabel: 'Open', onOpen: () => {}
+      },
+      {
+        key: 'second', label: 'Example review', status: 'current', onOpen: () => {}
+      },
+      { key: 'third', label: 'Example apply', status: 'upcoming' },
+    ],
+  },
+};

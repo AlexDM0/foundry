@@ -45,7 +45,8 @@ function StepDetail({ step }: { readonly step: ResumeStep }) {
   );
 }
 
-function stepperStepOf(step: ResumeStep, hrefOf: (route: BoardRoute) => string): StepperStep {
+function stepperStepOf(step: ResumeStep, hrefOf: (route: BoardRoute) => string, navigateTo: (route: BoardRoute) => void): StepperStep {
+  const { stepRoute } = step;
   const hasDetail = step.recheck || step.summary !== null || step.chips.length > 0;
   return {
     key:    step.step,
@@ -53,6 +54,7 @@ function stepperStepOf(step: ResumeStep, hrefOf: (route: BoardRoute) => string):
     status: step.status,
     ...(hasDetail ? { detail: <StepDetail step={step} /> } : {}),
     ...(step.openRoute === null ? {} : { href: hrefOf(step.openRoute), actionLabel: 'Open' }),
+    ...(stepRoute === null ? {} : { onOpen: () => navigateTo(stepRoute) }),
   };
 }
 
@@ -74,7 +76,11 @@ export function ResumeSummary({ setup, jobs }: ResumeSummaryProps) {
           <PageHead titleElement="h2" title="Pick up where you left off" lead={ResumeSummaryModel.leadTextOf(setup, sessionState)} />
         </View>
         <div className="board-pipeline-resume-steps">
-          <Stepper label="Setup steps" orientation="vertical" steps={ResumeSummaryModel.resumeStepsOf(setup, sessionState).map((step) => stepperStepOf(step, hrefOf))} />
+          <Stepper
+            label="Setup steps"
+            orientation="vertical"
+            steps={ResumeSummaryModel.resumeStepsOf(setup, sessionState).map((step) => stepperStepOf(step, hrefOf, navigateTo))}
+          />
         </div>
         {mainMovedText === null ? null : <Text muted element="p">{mainMovedText}</Text>}
       </div>

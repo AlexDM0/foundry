@@ -3,7 +3,12 @@
  * done or recheck step with an `href` links back through its label or a described action, never a current or upcoming one; lines follow each
  * step's status; and a compact stepper draws only a check or a dot.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen
+} from '@testing-library/react';
 import {
   afterEach,
   describe,
@@ -92,6 +97,28 @@ describe('the stepper', () => {
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(document.querySelector('.design-system-stepper-detail')?.textContent).toBe('Subscription');
     expect(document.querySelector('.design-system-stepper')?.getAttribute('data-orientation')).toBe('vertical');
+  });
+
+  test('a step with onOpen opens on a double-click of its row, whatever its status; a step without it ignores one', () => {
+    const openedSteps: string[] = [];
+    const { container } = render(
+      <Stepper
+        label="Setup steps"
+        orientation="vertical"
+        steps={[
+          {
+            key: 'billing', label: 'Billing', status: 'done', onOpen: () => openedSteps.push('billing')
+          },
+          {
+            key: 'research', label: 'Research', status: 'current', onOpen: () => openedSteps.push('research')
+          },
+          { key: 'apply', label: 'Apply', status: 'upcoming' },
+        ]}
+      />,
+    );
+    const rows = [...container.querySelectorAll('.design-system-stepper-step')];
+    rows.forEach((row) => fireEvent.doubleClick(row));
+    expect(openedSteps).toEqual(['billing', 'research']);
   });
 
   test('every step but the last draws a line to the next, in its own status', () => {

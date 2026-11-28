@@ -30,6 +30,8 @@ export interface ResumeStep {
   readonly chips:     readonly ResumeChip[];
   /** Where Open reopens a done or recheck step. */
   readonly openRoute: BoardRoute | null;
+  /** Where a double-click on the row goes: any step reached, the current one included. */
+  readonly stepRoute: BoardRoute | null;
 }
 
 const JOB_STATE_WORDS: Readonly<Record<BoardJobState, string>> = {
@@ -134,6 +136,7 @@ function resumeStepsOf(facts: BoardPipelineSetupDocument, sessionState: AgentSes
       summary:   summaryOf(facts, step),
       chips:     status === 'current' ? currentChipsOf(facts, sessionState) : [],
       openRoute: reopens ? PipelineViewModel.setupStepRouteOf(step) : null,
+      stepRoute: status === 'upcoming' ? null : PipelineViewModel.setupStepRouteOf(step),
     };
   });
 }

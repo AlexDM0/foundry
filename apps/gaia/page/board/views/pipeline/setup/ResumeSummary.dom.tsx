@@ -55,6 +55,17 @@ describe('the resume summary', () => {
     expect(within(rows[4] as HTMLElement).queryByRole('link', { name: 'Open' })).toBeNull();
   });
 
+  test('a double-click on a reached step\'s row goes to that step, the current one included; an upcoming row stays', () => {
+    renderResume('A0b-running');
+    const rows = stepRows();
+    fireEvent.doubleClick(rows[5] as HTMLElement);
+    expect(window.location.hash).toBe('');
+    fireEvent.doubleClick(rows[4] as HTMLElement);
+    expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/design');
+    fireEvent.doubleClick(rows[1] as HTMLElement);
+    expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/billing');
+  });
+
   test('a step that needs a recheck says so', () => {
     renderResume('A0b-recheck');
     expect(stepRows()[3]?.querySelector('.board-pipeline-resume-recheck')?.textContent).toBe('recheck');
