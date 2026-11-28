@@ -30,6 +30,8 @@ button:not(:disabled):active, [role="button"]:active { filter: brightness(0.94);
 :root { -webkit-user-select: none; user-select: none; }
 input, textarea, select, [contenteditable]:not([contenteditable="false"]) { -webkit-user-select: text; user-select: text; }
 button, [role="button"], [role="tab"], [role="menuitem"], summary { -webkit-user-select: none; user-select: none; }
+/* Nothing drags out of the window, as in a native app: a button given an href is a link, and the web view drags links and images. */
+a, img, svg { -webkit-user-drag: none; }
 
 @media (prefers-reduced-motion: reduce) {
   :focus-visible { animation: none; }
