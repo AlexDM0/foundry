@@ -106,7 +106,6 @@ export interface CreateTicketInput {
   type:      TicketType;
   /** Written only when given, so a ticket filed without one reads as normal exactly like a ticket filed before priorities existed. */
   priority?: TicketPriority;
-  group?:    string;
   /** Given the id the store assigns, so a body that names its own ticket cannot name another. */
   bodyFor:   (ticketId: string) => string;
   /** The timestamp the ticket records as both `filed` and `updated`; the caller owns the clock. */

@@ -10,6 +10,7 @@ import type {
   BoardCommandDocument,
   BoardCommandDocumentKind,
   BoardPictureReferenceDocument,
+  BoardTicketLineChoiceDocument,
   BoardTrackerClearScope,
 } from '../../../page/@types/board/BoardCommandDocument.ts';
 import type {
@@ -23,6 +24,7 @@ import type {
   BoardPipelineReviewDocument,
   BoardPipelineStepDocument,
   BoardStepsDraftEditDocument,
+  BoardTrackDraftEditDocument,
 } from '../../../page/@types/board/BoardPipelineDocuments.ts';
 import {
   BOARD_AGENT_EFFORTS,
@@ -40,6 +42,7 @@ import {
   type BoardProposalMode,
   type BoardSetupStep,
   type BoardTicketPriority,
+  type BoardTrackKind,
 } from '../../../page/@types/board/BoardVocabulary.ts';
 import type {
   BoardColumnRangeDocument,
@@ -61,6 +64,7 @@ import type {
   BoardCommand,
   BoardPictureReference,
   BoardResumeTarget,
+  BoardTicketLineChoice,
 } from '../../shared/@types/board/BoardCommand.ts';
 import type {
   BoardAgentStepSettings,
@@ -73,6 +77,7 @@ import type {
   BoardPipelineReview,
   BoardPipelineStep,
   BoardStepsDraftEdit,
+  BoardTrackDraftEdit,
 } from '../../shared/@types/board/BoardPipeline.ts';
 import type { BoardCommentAnchor }        from '../../shared/@types/board/TicketDocuments.ts';
 import { BOARD_COMMAND_BODY_BOUND_BYTES } from '../../shared/constants/Limits.ts';
@@ -111,6 +116,7 @@ const ENTITY_KINDS = { app: true, package: true, root: true } as const satisfies
 const JOB_STOP_MODES = { 'stop': true, 'wind-down': true } as const satisfies Record<BoardJobStopMode, true>;
 const TICKET_PRIORITIES = { low: true, normal: true, high: true } as const satisfies Record<BoardTicketPriority, true>;
 const TRACKER_CLEAR_SCOPES = { 'tasks-and-log': true, 'everything': true } as const satisfies Record<BoardTrackerClearScope, true>;
+const TRACK_KINDS = { normal: true, proto: true } as const satisfies Record<BoardTrackKind, true>;
 const PROPOSAL_MODES = { 'ask-first': true, 'auto-apply': true } as const satisfies Record<BoardProposalMode, true>;
 const COMMENT_VIEWS = { preview: true, code: true } as const satisfies Record<BoardCommentView, true>;
 const SETUP_STEPS = {
@@ -179,17 +185,21 @@ const PIPELINE_AGENT_RULE: FieldRule = {
 
 const TOOL_REQUESTS_RULE: FieldRule = { nullable: { listOf: { name: 'text', path: NULLABLE_TEXT } as const satisfies ShapeOf<BoardToolRequestDocument> } };
 
+const GATE_DRAFT_EDIT_SHAPE = {
+  target: { oneOf: ['gate'] },
+  name:   'text',
+  value:  { nullable: { object: GATE_SHAPE } },
+} as const satisfies ShapeOf<EditDocumentOf<BoardStepsDraftEditDocument, 'gate'>>;
+
+const PHASE_ORDER_DRAFT_EDIT_SHAPE = {
+  target: { oneOf: ['phase-order'] },
+  phase:  { oneOf: BOARD_GATE_PHASES },
+  names:  'text-list',
+} as const satisfies ShapeOf<EditDocumentOf<BoardStepsDraftEditDocument, 'phase-order'>>;
+
 const STEPS_DRAFT_EDIT_SHAPES: readonly DocumentShape[] = [
-  {
-    target: { oneOf: ['gate'] },
-    name:   'text',
-    value:  { nullable: { object: GATE_SHAPE } },
-  } as const satisfies ShapeOf<EditDocumentOf<BoardStepsDraftEditDocument, 'gate'>>,
-  {
-    target: { oneOf: ['phase-order'] },
-    phase:  { oneOf: BOARD_GATE_PHASES },
-    names:  'text-list',
-  } as const satisfies ShapeOf<EditDocumentOf<BoardStepsDraftEditDocument, 'phase-order'>>,
+  GATE_DRAFT_EDIT_SHAPE,
+  PHASE_ORDER_DRAFT_EDIT_SHAPE,
   {
     target: { oneOf: ['prepare'] },
     name:   'text',
@@ -246,6 +256,25 @@ const DRAFT_EDIT_RULE: FieldRule = {
       entityKey: 'text',
       edit:      ENTITY_DRAFT_EDIT_RULE,
     } as const satisfies ShapeOf<EditDocumentOf<BoardDraftEditDocument, 'within-entity'>>,
+    {
+      target:  { oneOf: ['within-track'] },
+      epicKey: 'text',
+      edit:    { anyShapeOf: [GATE_DRAFT_EDIT_SHAPE, PHASE_ORDER_DRAFT_EDIT_SHAPE] },
+    } as const satisfies ShapeOf<EditDocumentOf<BoardDraftEditDocument, 'within-track'>>,
+  ],
+};
+
+const TICKET_LINE_CHOICE_RULE: FieldRule = {
+  anyShapeOf: [
+    { kind: { oneOf: ['main-line'] } } as const satisfies ShapeOf<Extract<BoardTicketLineChoiceDocument, { kind: 'main-line' }>>,
+    { kind: { oneOf: ['track'] }, epicKey: 'text' } as const satisfies ShapeOf<Extract<BoardTicketLineChoiceDocument, { kind: 'track' }>>,
+    {
+      kind:      { oneOf: ['new-track'] },
+      epicKey:   'text',
+      title:     'text',
+      trackKind: oneOfRecord(TRACK_KINDS),
+      reason:    NULLABLE_TEXT,
+    } as const satisfies ShapeOf<Extract<BoardTicketLineChoiceDocument, { kind: 'new-track' }>>,
   ],
 };
 
@@ -320,6 +349,7 @@ const COMMAND_SHAPES = {
     gateName: 'text',
     phase:    { oneOf: BOARD_GATE_PHASES },
     entity:   NULLABLE_TEXT,
+    track:    NULLABLE_TEXT,
   },
   'gate-profile-stop': { ...PASSED_OVER_HEAD, profileRunId: 'text' },
   'intake-close':      { ...PASSED_OVER_HEAD, jobId: NULLABLE_TEXT, proposedDraftSets: { eachOf: 'text-list' } },
@@ -335,7 +365,7 @@ const COMMAND_SHAPES = {
   'job-stop':              { ...PASSED_OVER_HEAD, jobId: 'text', mode: oneOfRecord(JOB_STOP_MODES) },
   'merge-accept':          { ...PASSED_OVER_HEAD, ticketId: 'text' },
   'merge-update':          { ...PASSED_OVER_HEAD, ticketId: 'text' },
-  'pipeline-agent-advise': { ...PASSED_OVER_HEAD, entity: NULLABLE_TEXT },
+  'pipeline-agent-advise': { ...PASSED_OVER_HEAD, entity: NULLABLE_TEXT, track: NULLABLE_TEXT },
   'pipeline-apply':        {
     ...PASSED_OVER_HEAD,
     setupId:       'text',
@@ -383,7 +413,7 @@ const COMMAND_SHAPES = {
     step:    oneOfRecord(SETUP_STEPS),
     move:    { oneOf: ['continue'] },
   },
-  'pipeline-update-start':  { ...PASSED_OVER_HEAD, entity: NULLABLE_TEXT },
+  'pipeline-update-start':  { ...PASSED_OVER_HEAD, entity: NULLABLE_TEXT, track: NULLABLE_TEXT },
   'ticket-deliver-by-hand': {
     ...PASSED_OVER_HEAD,
     ticketId: 'text',
@@ -398,11 +428,21 @@ const COMMAND_SHAPES = {
     reason:     'text',
     incidentId: NULLABLE_TEXT,
   },
-  'ticket-priority':      { ...PASSED_OVER_HEAD, ticketId: 'text', priority: oneOfRecord(TICKET_PRIORITIES) },
-  'ticket-ready':         { ...PASSED_OVER_HEAD, ticketIds: 'text-list' },
-  'ticket-unhold':        { ...PASSED_OVER_HEAD, ticketId: 'text' },
-  'tracker-clear':        { ...PASSED_OVER_HEAD, scope: oneOfRecord(TRACKER_CLEAR_SCOPES) },
-  'ticket-document-save': {
+  'ticket-priority':     { ...PASSED_OVER_HEAD, ticketId: 'text', priority: oneOfRecord(TICKET_PRIORITIES) },
+  'ticket-ready':        { ...PASSED_OVER_HEAD, ticketIds: 'text-list' },
+  'ticket-track-set':    { ...PASSED_OVER_HEAD, ticketIds: 'text-list', line: TICKET_LINE_CHOICE_RULE },
+  'ticket-unhold':       { ...PASSED_OVER_HEAD, ticketId: 'text' },
+  'track-bring-main-in': { ...PASSED_OVER_HEAD, epicKey: 'text' },
+  'track-kind-set':      {
+    ...PASSED_OVER_HEAD,
+    epicKey:       'text',
+    trackKind:     oneOfRecord(TRACK_KINDS),
+    afterTicketId: NULLABLE_TEXT,
+  },
+  'track-kind-switch-cancel': { ...PASSED_OVER_HEAD, epicKey: 'text' },
+  'track-merge-to-main':      { ...PASSED_OVER_HEAD, epicKey: 'text' },
+  'tracker-clear':            { ...PASSED_OVER_HEAD, scope: oneOfRecord(TRACKER_CLEAR_SCOPES) },
+  'ticket-document-save':     {
     ...TICKET_DOCUMENT_HEAD,
     baseVersion: { nullable: 'whole-number' },
     markdown:    'text',
@@ -545,6 +585,15 @@ function stepsDraftEditIn(edit: BoardStepsDraftEditDocument): BoardStepsDraftEdi
   }
 }
 
+function trackDraftEditIn(edit: BoardTrackDraftEditDocument): BoardTrackDraftEdit {
+  switch (edit.target) {
+    case 'gate':
+      return { target: 'gate', name: edit.name, value: edit.value === null ? null : gateIn(edit.value) };
+    case 'phase-order':
+      return { target: 'phase-order', phase: edit.phase, names: edit.names };
+  }
+}
+
 function entityDraftEditIn(edit: BoardEntityDraftEditDocument): BoardEntityDraftEdit {
   switch (edit.target) {
     case 'role':
@@ -588,8 +637,27 @@ function draftEditIn(edit: BoardDraftEditDocument): BoardDraftEdit {
       };
     case 'within-entity':
       return { target: 'within-entity', entityKey: edit.entityKey, edit: entityDraftEditIn(edit.edit) };
+    case 'within-track':
+      return { target: 'within-track', epicKey: edit.epicKey, edit: trackDraftEditIn(edit.edit) };
     default:
       return stepsDraftEditIn(edit);
+  }
+}
+
+function ticketLineChoiceIn(line: BoardTicketLineChoiceDocument): BoardTicketLineChoice {
+  switch (line.kind) {
+    case 'main-line':
+      return { kind: 'main-line' };
+    case 'track':
+      return { kind: 'track', epicKey: line.epicKey };
+    case 'new-track':
+      return {
+        kind:      'new-track',
+        epicKey:   line.epicKey,
+        title:     line.title,
+        trackKind: line.trackKind,
+        reason:    line.reason,
+      };
   }
 }
 
@@ -626,6 +694,7 @@ function commandIn(document: Exclude<BoardCommandDocument, { readonly kind: 'int
         gateName: document.gateName,
         phase:    document.phase,
         entity:   document.entity,
+        track:    document.track,
       };
     case 'gate-profile-stop':
       return { kind: document.kind, profileRunId: document.profileRunId };
@@ -651,7 +720,7 @@ function commandIn(document: Exclude<BoardCommandDocument, { readonly kind: 'int
       return { kind: document.kind, ticketId: document.ticketId };
     case 'pipeline-agent-advise':
     case 'pipeline-update-start':
-      return { kind: document.kind, entity: document.entity };
+      return { kind: document.kind, entity: document.entity, track: document.track };
     case 'pipeline-apply':
       return {
         kind:          document.kind,
@@ -733,6 +802,19 @@ function commandIn(document: Exclude<BoardCommandDocument, { readonly kind: 'int
       return { kind: document.kind, ticketId: document.ticketId, priority: document.priority };
     case 'ticket-ready':
       return { kind: document.kind, ticketIds: document.ticketIds };
+    case 'ticket-track-set':
+      return { kind: document.kind, ticketIds: document.ticketIds, line: ticketLineChoiceIn(document.line) };
+    case 'track-bring-main-in':
+    case 'track-kind-switch-cancel':
+    case 'track-merge-to-main':
+      return { kind: document.kind, epicKey: document.epicKey };
+    case 'track-kind-set':
+      return {
+        kind:          document.kind,
+        epicKey:       document.epicKey,
+        trackKind:     document.trackKind,
+        afterTicketId: document.afterTicketId,
+      };
     case 'tracker-clear':
       return { kind: document.kind, scope: document.scope };
     case 'ticket-document-save':

@@ -60,6 +60,8 @@ export const DRAFT_EDIT_SAMPLES: readonly PipelineDraftEditDocument[] = [
   { target: 'within-entity', entityKey: 'web', edit: { target: 'reach', value: ['/bun.lock'] } },
   { target: 'within-entity', entityKey: 'web', edit: { target: 'depends-on', value: null } },
   { target: 'within-entity', entityKey: 'web', edit: { target: 'concurrency', value: 2 } },
+  { target: 'within-track', epicKey: 'checkout-redesign', edit: { target: 'gate', name: 'test', value: { name: 'test', run: 'bun test --bail' } } },
+  { target: 'within-track', epicKey: 'checkout-redesign', edit: { target: 'phase-order', phase: 'merge', names: [] } },
 ];
 
 export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
@@ -134,11 +136,24 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
   'ticket-park':    {
     kind: 'ticket-park', ticketReference: '7', reason: 'Blocked by the example vendor.', incidentId: 'I1'
   },
-  'ticket-priority':      { kind: 'ticket-priority', ticketReference: '7', priority: 'high' },
-  'ticket-ready':         { kind: 'ticket-ready', ticketReferences: ['7', '8'] },
-  'ticket-unhold':        { kind: 'ticket-unhold', ticketReference: '7' },
-  'tracker-clear':        { kind: 'tracker-clear', scope: 'tasks-and-log' },
-  'ticket-document-save': {
+  'ticket-priority':  { kind: 'ticket-priority', ticketReference: '7', priority: 'high' },
+  'ticket-ready':     { kind: 'ticket-ready', ticketReferences: ['7', '8'] },
+  'ticket-unhold':    { kind: 'ticket-unhold', ticketReference: '7' },
+  'ticket-track-set': {
+    kind:             'ticket-track-set',
+    ticketReferences: ['7', '8'],
+    line:             {
+      kind: 'new-track', epicKey: 'checkout-redesign', title: 'Checkout redesign', trackKind: 'proto', reason: 'The new checkout lands as one.'
+    },
+  },
+  'track-bring-main-in': { kind: 'track-bring-main-in', epicKey: 'checkout-redesign' },
+  'track-kind-set':      {
+    kind: 'track-kind-set', epicKey: 'checkout-redesign', trackKind: 'normal', afterTicketReference: '7'
+  },
+  'track-kind-switch-cancel': { kind: 'track-kind-switch-cancel', epicKey: 'checkout-redesign' },
+  'track-merge-to-main':      { kind: 'track-merge-to-main', epicKey: 'checkout-redesign' },
+  'tracker-clear':            { kind: 'tracker-clear', scope: 'tasks-and-log' },
+  'ticket-document-save':     {
     kind: 'ticket-document-save', ticketReference: '7', document: 'spec', baseVersion: 4, markdown: '# Example spec\n\n## Outcome\n'
   },
   'ticket-document-comment': {

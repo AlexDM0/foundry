@@ -13,9 +13,10 @@ import type {
   PipelineSetupStep,
   SetupQuestionReply
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { EntityRefusal }       from '../../domain/tracker-model/utils/EntityValidationUtil.ts';
-import type { PipelineFieldValue }  from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
-import type { EffectReadingSource } from './EffectReading.ts';
+import type { EntityRefusal }           from '../../domain/tracker-model/utils/EntityValidationUtil.ts';
+import type { PipelineFieldValue }      from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
+import type { EffectReadingSource }     from './EffectReading.ts';
+import type { TrackMergeTicketWording } from './TrackMergeTicketWording.ts';
 
 /** One field a draft move changed, with the value the draft holds now; `null` when the draft holds none there. */
 export interface DraftFieldValue {
@@ -66,19 +67,21 @@ export interface LiveHephaestus {
 }
 
 export interface ControlContext {
-  setupMessageWordingOf: (message: SetupMessage) => string;
+  setupMessageWordingOf:    (message: SetupMessage) => string;
   /**
    * Main's `CONSTITUTION.md` in the repository at `rootDirectory`, as git answers for it on the main line; with a project path, that file
    * instead, an entity's constitution.
    */
-  mainConstitutionOf:    (rootDirectory: string, constitutionPath?: string) => MainConstitutionReading;
+  mainConstitutionOf:       (rootDirectory: string, constitutionPath?: string) => MainConstitutionReading;
   /**
    * The live Hephaestus that owns the lifecycle of the board in this data folder; `null` where the applier runs inside it, which applies its
    * own commands in its own hold.
    */
-  liveHephaestusOf:      (dataFolder: string) => LiveHephaestus | null;
+  liveHephaestusOf:         (dataFolder: string) => LiveHephaestus | null;
   /** The ways a vendor's agent bills, through this process's agent adapter: a billing and an agent change are judged by it. */
-  offeredBillingModesOf: OfferedBillingModesOf;
+  offeredBillingModesOf:    OfferedBillingModesOf;
   /** The live Hephaestus's effect readings, which an effect read asks for; absent outside it, where an effect read is refused. */
-  effectReadings?:       EffectReadingSource;
+  effectReadings?:          EffectReadingSource;
+  /** Words the ticket a track's Merge to main or Bring main in files; absent where no track command applies (a relayed request). */
+  trackMergeTicketWording?: TrackMergeTicketWording;
 }

@@ -1,7 +1,7 @@
 /**
  * The Pipeline tab: the screen `PipelineViewModel.screenOf` picks from the board's pipeline facts and the route, drawn as a setup step, the
- * Focus layout of the flow, or one level's page in monorepo mode. One modal dialog is open at a time, and an Apply sent from this view
- * shows its toast once the facts carry the version it made.
+ * Focus layout of the flow, or one level's page in monorepo mode or beside a proto-track. One modal dialog is open at a time, and an Apply
+ * sent from this view shows its toast once the facts carry the version it made.
  */
 import { useEffect, useState }                                        from 'react';
 import type { BoardPipelineFlowDocument, BoardPipelineSetupDocument } from '../../../@types/board/BoardPipelineDocuments.ts';
@@ -56,6 +56,9 @@ import { EntitiesStep }                                                   from '
 import { ResearchStep }                                                   from './setup/ResearchStep.tsx';
 import { ResumeSummary }                                                  from './setup/ResumeSummary.tsx';
 import { SetupWelcome }                                                   from './setup/SetupWelcome.tsx';
+import { TrackLevelPage }                                                 from './tracks/TrackLevelPage.tsx';
+import { TrackLevelSwitch }                                               from './tracks/TrackLevelSwitch.tsx';
+import { TrackLevelSwitchModel }                                          from './tracks/TrackLevelSwitchModel.ts';
 
 export interface PipelineViewProps {
   readonly facts:            LivePipelineFacts;
@@ -269,15 +272,95 @@ function MonorepoEditingFlow({
   );
 }
 
+interface TrackLevelFlowProps {
+  readonly facts:            LivePipelineFacts;
+  readonly flow:             BoardPipelineFlowDocument;
+  readonly epicKey:          string;
+  readonly followTranscript: TranscriptFollower;
+  readonly clock:            BoardClock;
+  readonly onApplySent:      (resumesBoard: boolean) => void;
+}
+
+/**
+ * A proto-track's level: its phase tables, and the agent scoped to the track, in the live activity panel or, while an update is open, in
+ * the editing panel beside the editing bar.
+ */
+function TrackLevelFlow({
+  facts, flow, epicKey, followTranscript, clock, onApplySent
+}: TrackLevelFlowProps) {
+  const now = useTickingNow(clock, false);
+  const { setup } = facts.pipeline;
+  const selection = useFlowSelection(setup?.applyState === null || setup === null ? null : setup.record.setupId);
+  const boardHrefOf = useBoardHrefOf();
+  const levelHrefOf = (target: PipelineLevel): string => boardHrefOf(target.kind === 'forge' ? PipelineViewModel.liveRoute : PipelineLevelModel.routeAtLevel(target, null));
+  const applyChangesIsAsked = setup !== null && selection.applyIsAskedFor(setup.record.setupId);
+  const editing = setup === null || flow.toolbarStage !== 'editing'
+    ? null
+    : {
+      aside: (
+        <EditingAside
+          facts={facts}
+          setup={setup}
+          followTranscript={followTranscript}
+          clock={clock}
+          levelShown={{ level: PipelineLevelModel.trackLevelOf(epicKey), hrefOf: levelHrefOf }}
+        />
+      ),
+      footer: (
+        <EditingFooter
+          facts={facts}
+          setupId={setup.record.setupId}
+          minimal={false}
+          applyIsAsked={applyChangesIsAsked}
+          onApplyAsked={() => selection.askApply(setup.record.setupId)}
+          byLevel
+        />
+      ),
+    };
+  return (
+    <>
+      <TrackLevelPage
+        facts={facts}
+        epicKey={epicKey}
+        selection={selection}
+        boardLevelHref={levelHrefOf(FORGE_LEVEL)}
+        editing={editing}
+        liveAside={flow.toolbarStage === 'live'
+          ? <FlowActivityPanel facts={facts} stampFormat={stampFormatOf(facts, now)} clock={clock} level={PipelineLevelModel.trackLevelOf(epicKey)} />
+          : null}
+      />
+      {applyChangesIsAsked && setup !== null
+        ? (
+          <ApplyChangesDialog
+            setup={setup}
+            flow={flow}
+            pipeline={facts.pipeline.applied}
+            onClose={selection.closeApply}
+            onApplySent={() => onApplySent(false)}
+            tickets={EntityWorkModel.ticketsOf(facts)}
+          />
+        )
+        : null}
+    </>
+  );
+}
+
 function FlowScreen({
   facts, route, followTranscript, clock, onApplySent
 }: FlowScreenProps) {
   const now = useTickingNow(clock, false);
   const { setup } = facts.pipeline;
   const selection = useFlowSelection(setup?.applyState === null || setup === null ? null : setup.record.setupId);
+  const hrefOf = useBoardHrefOf();
   const applyChangesIsAsked = setup !== null && selection.applyIsAskedFor(setup.record.setupId);
   const { flow } = facts.pipeline;
   if (flow === null) return null;
+  const trackKey = PipelineViewModel.trackLevelShownOf(facts, route);
+  if (trackKey !== null) {
+    // Each level is its own page: an open dialog never follows the owner to another level.
+    return <TrackLevelFlow key={trackKey} facts={facts} flow={flow} epicKey={trackKey} followTranscript={followTranscript} clock={clock} onApplySent={onApplySent} />;
+  }
+  const trackLevelSwitch = <TrackLevelSwitch options={TrackLevelSwitchModel.levelOptionsOf(facts, null)} />;
   const minimal = MinimalPipelineNoteModel.noteIsShownFor(flow);
   const words = PipelineViewModel.flowPageWordsOf(flow.toolbarStage, flow, ApplyChangesDialogModel.appliedRevisionOf(facts.pipeline.applied));
   const minimalNote = minimal ? <MinimalPipelineNote flow={flow} /> : null;
@@ -297,6 +380,7 @@ function FlowScreen({
         lead={words.lead}
         aside={<FlowActivityPanel facts={facts} stampFormat={stampFormat} clock={clock} />}
         footer={footer === null ? null : <LiveFooter footer={footer} />}
+        breadcrumb={trackLevelSwitch}
       />
     );
   }
@@ -318,8 +402,10 @@ function FlowScreen({
     );
   }
   if (flow.toolbarStage !== 'editing' || setup === null) {
-    return <FlowWorkspace facts={facts} selection={selection} title={words.title} lead={words.lead} aside={minimalNote} footer={null} />;
+    return <FlowWorkspace facts={facts} selection={selection} title={words.title} lead={words.lead} aside={minimalNote} footer={null} breadcrumb={trackLevelSwitch} />;
   }
+  const boardHrefOf = (target: PipelineLevel): string => hrefOf(target.kind === 'forge' ? PipelineViewModel.liveRoute : PipelineLevelModel.routeAtLevel(target, null));
+  const levelsMode = PipelineViewModel.levelsModeOf(facts);
   return (
     <>
       <FlowWorkspace
@@ -327,7 +413,15 @@ function FlowScreen({
         selection={selection}
         title={words.title}
         lead={words.lead}
-        aside={minimalNote ?? <EditingAside facts={facts} setup={setup} followTranscript={followTranscript} clock={clock} />}
+        aside={minimalNote ?? (
+          <EditingAside
+            facts={facts}
+            setup={setup}
+            followTranscript={followTranscript}
+            clock={clock}
+            levelShown={levelsMode ? { level: FORGE_LEVEL, hrefOf: boardHrefOf } : null}
+          />
+        )}
         footer={(
           <EditingFooter
             facts={facts}
@@ -335,8 +429,10 @@ function FlowScreen({
             minimal={minimal}
             applyIsAsked={applyChangesIsAsked}
             onApplyAsked={() => selection.askApply(setup.record.setupId)}
+            byLevel={levelsMode}
           />
         )}
+        breadcrumb={trackLevelSwitch}
       />
       {applyChangesIsAsked
         ? (

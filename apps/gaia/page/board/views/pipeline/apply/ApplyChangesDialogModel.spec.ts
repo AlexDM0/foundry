@@ -1,11 +1,11 @@
 /**
  * The model of Apply changes against the editing fixture: the counts, the version line, each row's place and kind, the in-flight words,
- * and a command that never resumes the board.
+ * a command that never resumes the board, and an edited proto-track's changes in a level of their own with its own tickets in flight.
  */
-import { describe, expect, test }         from 'bun:test';
-import type { BoardPipelineFlowDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
-import { pipelineBoardStateOf }           from '../../../testing/PipelineFixture.ts';
-import { ApplyChangesDialogModel }        from './ApplyChangesDialogModel.ts';
+import { describe, expect, test }                        from 'bun:test';
+import type { BoardPipelineFlowDocument }                from '../../../../@types/board/BoardPipelineDocuments.ts';
+import { PROTO_TRACK_FIXTURE_KEY, pipelineBoardStateOf } from '../../../testing/PipelineFixture.ts';
+import { ApplyChangesDialogModel }                       from './ApplyChangesDialogModel.ts';
 
 function editing() {
   const board = pipelineBoardStateOf('A6b');
@@ -71,5 +71,25 @@ describe('the in-flight words and the command', () => {
     expect(ApplyChangesDialogModel.applyCommandOf(editing().setup.record)).toEqual({
       boardCommandVersion: 3, kind: 'pipeline-apply', setupId: 'S2', draftRevision: 7, resumesBoard: false,
     });
+  });
+});
+
+describe('an edited proto-track', () => {
+  const board = pipelineBoardStateOf('proto-track-editing');
+  const changeList = board.pipeline.flow?.changeList ?? [];
+  const record = board.pipeline.setup?.record;
+  if (record === undefined) throw new Error('the fixture proto-track-editing has no record');
+
+  test('groups the changes by level in single mode, the track\'s in a level of its own', () => {
+    expect(ApplyChangesDialogModel.levelGroupsOf(changeList, { record, pipeline: board.pipeline.applied })?.map((group) => group.level)).toEqual([
+      { kind: 'track', key: PROTO_TRACK_FIXTURE_KEY },
+    ]);
+    expect(ApplyChangesDialogModel.levelGroupsOf([], { record, pipeline: board.pipeline.applied })).toBeNull();
+  });
+
+  test('names the track\'s own tickets in flight, which its new set regates', () => {
+    const [track] = ApplyChangesDialogModel.trackInFlightOf(changeList, board.pipeline.applied);
+    expect(track?.ticketIds).toEqual(['14']);
+    expect(track === undefined ? null : ApplyChangesDialogModel.trackInFlightLeadOf(track)).toBe('On Example search track, 1 ticket is in flight.');
   });
 });

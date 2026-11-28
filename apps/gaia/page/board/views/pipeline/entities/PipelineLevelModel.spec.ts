@@ -1,12 +1,15 @@
 /**
- * The level a monorepo route holds: `#pipeline/forge/<item>` and `#pipeline/entity/<key>/<item>` read and write back the same, an
- * entity named `forge` keeps its level, a single-mode item reads unchanged, and a draft field belongs to the entity its scope names.
+ * The level a route holds: `#pipeline/forge/<item>`, `#pipeline/entity/<key>/<item>` and `#pipeline/track/<key>/<item>` read and write
+ * back the same, an entity named `forge` keeps its level, a single-mode item reads unchanged, and a draft field belongs to the entity or
+ * track its scope names.
  */
 import { describe, expect, test } from 'bun:test';
 
 import { FORGE_LEVEL, PipelineLevelModel } from './PipelineLevelModel.ts';
 
 const WEB_LEVEL = PipelineLevelModel.entityLevelOf('web');
+
+const SEARCH_TRACK_LEVEL = PipelineLevelModel.trackLevelOf('search');
 
 describe('a level in the route', () => {
   test('the forge and an entity lead the item, and the screen\'s own item follows', () => {
@@ -27,8 +30,14 @@ describe('a level in the route', () => {
     expect(PipelineLevelModel.itemWithinLevelOf('edit/constitution')).toBe('edit/constitution');
   });
 
+  test('a proto-track leads the item as a track, never as an entity of the same key', () => {
+    expect(PipelineLevelModel.leveledItemOf('track/search')).toEqual({ level: SEARCH_TRACK_LEVEL, item: null });
+    expect(PipelineLevelModel.levelsAreEqual(SEARCH_TRACK_LEVEL, PipelineLevelModel.entityLevelOf('search'))).toBe(false);
+    expect(PipelineLevelModel.routeAtLevel(SEARCH_TRACK_LEVEL, null)).toEqual({ tab: 'pipeline', item: 'track/search' });
+  });
+
   test('a written level reads back as itself', () => {
-    for (const level of [FORGE_LEVEL, WEB_LEVEL]) {
+    for (const level of [FORGE_LEVEL, WEB_LEVEL, SEARCH_TRACK_LEVEL]) {
       for (const item of [null, 'setup/design']) {
         expect(PipelineLevelModel.leveledItemOf(PipelineLevelModel.itemAtLevel(level, item))).toEqual({ level, item });
       }
@@ -57,6 +66,12 @@ describe('the level of a draft field', () => {
     expect(PipelineLevelModel.levelOfField('entity:web')).toEqual(WEB_LEVEL);
     expect(PipelineLevelModel.levelOfField('approval:merge')).toEqual(FORGE_LEVEL);
     expect(PipelineLevelModel.levelOfField('gate:lint')).toEqual(FORGE_LEVEL);
+  });
+
+  test('a track-scoped field is its track\'s, and reads inside the track as the field it edits', () => {
+    expect(PipelineLevelModel.levelOfField('track:search/gate:lint')).toEqual(SEARCH_TRACK_LEVEL);
+    expect(PipelineLevelModel.levelOfField('track:search/phase-order:merge')).toEqual(SEARCH_TRACK_LEVEL);
+    expect(PipelineLevelModel.fieldWithinEntityOf('track:search/phase-order:merge')).toBe('phase-order:merge');
   });
 
   test('the field inside its entity, none for a definition, and a forge field as it is', () => {

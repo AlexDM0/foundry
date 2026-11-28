@@ -23,7 +23,10 @@ function boardOf(status: TicketStatus, holdState: HoldState) {
   return ticketInStatusFixture(status, holdState === 'held' ? HOLD : null).board;
 }
 
-/** Each kind as its control applies it to the Board; `ticket-priority` moves to the given priority, the merge kinds refuse with approval off. */
+/**
+ * Each kind as its control applies it to the Board; `ticket-priority` moves to the given priority, `ticket-track-set` puts the ticket on the
+ * main line, and the merge kinds refuse with approval off.
+ */
 function applyKind(status: TicketStatus, holdState: HoldState, kind: TicketOfferKind, priority: TicketPriority): boolean {
   const board = boardOf(status, holdState);
   try {
@@ -45,6 +48,9 @@ function applyKind(status: TicketStatus, holdState: HoldState, kind: TicketOffer
         break;
       case 'ticket-priority':
         board.setTicketPriority('001', priority, AT);
+        break;
+      case 'ticket-track-set':
+        board.setTicketLine(['001'], { kind: 'main-line' }, AT);
         break;
       case 'ticket-deliver-by-hand':
         if (board.liveJobOfTicket('001') !== undefined) return false;

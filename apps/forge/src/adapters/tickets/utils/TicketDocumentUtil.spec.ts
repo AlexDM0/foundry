@@ -22,8 +22,8 @@ const FULL_TICKET = [
   'finished: null',
   'delivered: null',
   'abandonedAt: null',
-  'group: "export-dialog"',
   'branch: "ticket/export-dialog"',
+  'commit: "4f2a9c1"',
   'task: 17',
   '---',
   '# 003 — Fix: the export dialog forgets the folder',
@@ -63,9 +63,8 @@ describe('parsedTicketDocumentOf', () => {
     expect(frontmatter.finished).toBeNull();
     expect(frontmatter.delivered).toBeNull();
     expect(frontmatter.abandonedAt).toBeNull();
-    expect(frontmatter.group).toBe('export-dialog');
     expect(frontmatter.branch).toBe('ticket/export-dialog');
-    expect(frontmatter.commit).toBeUndefined();
+    expect(frontmatter.commit).toBe('4f2a9c1');
     expect(frontmatter.task).toBe(17);
     expect(frontmatter.extra).toEqual([]);
     expect(body.startsWith('# 003 — Fix:')).toBe(true);
@@ -140,7 +139,7 @@ describe('parsedTicketDocumentOf', () => {
   test('an unquoted all-digit value keeps its text, leading zeros included, and only the task is read as a number', () => {
     const handEdited = FULL_TICKET
       .replace('title: "Fix: the export dialog forgets the folder"', 'title: 0042')
-      .replace('branch: "ticket/export-dialog"', 'branch: "ticket/export-dialog"\ncommit: 0123456')
+      .replace('commit: "4f2a9c1"', 'commit: 0123456')
       .replace('task: 17', 'task: 7');
     const { frontmatter, body } = parsedDocument(handEdited);
 
@@ -260,7 +259,7 @@ describe('parsedTicketDocumentOf', () => {
   });
 
   test('an indented line is a nested structure this subset does not have, and is refused', () => {
-    const nested = FULL_TICKET.replace('group: "export-dialog"', '  nested: true');
+    const nested = FULL_TICKET.replace('branch: "ticket/export-dialog"', '  nested: true');
 
     expect(wordedParsingOf(nested))
       .toEqual({ verdict: 'malformed', reason: '`  nested: true` is indented, and this frontmatter has no nested structure', line: 12 });
@@ -277,7 +276,7 @@ describe('parsedTicketDocumentOf', () => {
 
   // A single indented hash is not a heading, and must not slip through as a comment either.
   test('an indented single-hash line is refused as indented rather than kept as a comment', () => {
-    const indentedHash = FULL_TICKET.replace('group: "export-dialog"', '  # filed while pairing');
+    const indentedHash = FULL_TICKET.replace('branch: "ticket/export-dialog"', '  # filed while pairing');
 
     expect(wordedParsingOf(indentedHash)).toEqual({
       verdict: 'malformed',
@@ -287,46 +286,77 @@ describe('parsedTicketDocumentOf', () => {
   });
 
   test('a comment in column 0 is still kept, its text trimmed', () => {
-    const commented = FULL_TICKET.replace('group: "export-dialog"', '#   filed while pairing  ');
+    const commented = FULL_TICKET.replace('branch: "ticket/export-dialog"', '#   filed while pairing  ');
 
     expect(parsedDocument(commented).frontmatter.extra).toEqual([['#', 'filed while pairing']]);
   });
 });
 
-describe('releasesGroup', () => {
-  const MARKED_TICKET = FULL_TICKET.replace('branch: "ticket/export-dialog"\n', 'branch: "ticket/export-dialog"\nreleasesGroup: true\n');
+describe('the retired group keys', () => {
+  test.each([
+    ['group: "export-dialog"', '`group` is a retired key: groups became tracks; delete the line, on a delivered or abandoned ticket too'],
+    ['group: null', '`group` is a retired key: groups became tracks; delete the line, on a delivered or abandoned ticket too'],
+    ['releasesGroup: true', '`releasesGroup` is a retired key: tracks replaced release tickets; delete the line, on a delivered or abandoned ticket too'],
+    ['releasesGroup: null', '`releasesGroup` is a retired key: tracks replaced release tickets; delete the line, on a delivered or abandoned ticket too'],
+  ])('a stored `%s` is malformed at its line, never kept as an unknown key', (retiredLine, reason) => {
+    const stored = FULL_TICKET.replace('commit: "4f2a9c1"\n', `commit: "4f2a9c1"\n${retiredLine}\n`);
 
-  test('a marked ticket reads as the release ticket and writes back byte for byte', () => {
-    const { frontmatter, body, lineEnding } = parsedDocument(MARKED_TICKET);
+    expect(wordedParsingOf(stored)).toEqual({ verdict: 'malformed', reason, line: 14 });
+  });
+});
 
-    expect(frontmatter.releasesGroup).toBe(true);
-    expect(TicketDocumentUtil.ticketDocumentTextOf(frontmatter, body, lineEnding)).toBe(MARKED_TICKET);
+describe('the track keys', () => {
+  const MERGE_TICKET = FULL_TICKET.replace('type: "bug"\n', 'type: "ticket"\ntrackMerge: "merge-to-main"\n')
+    .replace('commit: "4f2a9c1"\n', 'commit: "4f2a9c1"\nepics: "checkout-redesign"\n');
+  const PROPOSING_TICKET = FULL_TICKET.replace('commit: "4f2a9c1"\n', [
+    'commit: "4f2a9c1"',
+    'epics: "export-dialog"',
+    'proposedTrack: "checkout-redesign"',
+    'proposedTrackTitle: "Checkout redesign"',
+    'proposedTrackKind: "proto"',
+    'proposedTrackReason: "The new checkout lands as one."',
+    '',
+  ].join('\n'));
+
+  test('a track-merge ticket reads its kind and writes it back after the type, byte for byte', () => {
+    const { frontmatter, body, lineEnding } = parsedDocument(MERGE_TICKET);
+
+    expect(frontmatter.trackMerge).toBe('merge-to-main');
+    expect(TicketDocumentUtil.ticketDocumentTextOf(frontmatter, body, lineEnding)).toBe(MERGE_TICKET);
   });
 
-  test('a later transition rewrites the marked ticket with the mark on the line it stood', () => {
-    const { frontmatter, body, lineEnding } = parsedDocument(MARKED_TICKET);
-    frontmatter.status   = 'in-review';
-    frontmatter.updated  = '2026-09-18T21:00:00+02:00';
-    frontmatter.finished = '2026-09-18T21:00:00+02:00';
+  test('a proposal reads its four keys and writes them back after the epics, byte for byte', () => {
+    const { frontmatter, body, lineEnding } = parsedDocument(PROPOSING_TICKET);
 
-    const expected = MARKED_TICKET
-      .replace('status: "in-progress"', 'status: "in-review"')
-      .replace('updated: "2026-09-18T20:40:00+02:00"', 'updated: "2026-09-18T21:00:00+02:00"')
-      .replace('finished: null', 'finished: "2026-09-18T21:00:00+02:00"');
-    expect(TicketDocumentUtil.ticketDocumentTextOf(frontmatter, body, lineEnding)).toBe(expected);
+    expect(frontmatter.trackProposal).toEqual({
+      epicKey: 'checkout-redesign', title: 'Checkout redesign', kind: 'proto', reason: 'The new checkout lands as one.'
+    });
+    expect(TicketDocumentUtil.ticketDocumentTextOf(frontmatter, body, lineEnding)).toBe(PROPOSING_TICKET);
   });
 
-  test('clearing the mark leaves the file byte-identical to one that never had it', () => {
-    const { frontmatter, body, lineEnding } = parsedDocument(MARKED_TICKET);
-    delete frontmatter.releasesGroup;
+  test('a proposal without a reason writes no reason line, and clearing it removes every proposal key', () => {
+    const withoutReason = PROPOSING_TICKET.replace('proposedTrackReason: "The new checkout lands as one."\n', '');
+    const { frontmatter, body, lineEnding } = parsedDocument(withoutReason);
 
-    expect(TicketDocumentUtil.ticketDocumentTextOf(frontmatter, body, lineEnding)).toBe(FULL_TICKET);
+    expect(frontmatter.trackProposal?.reason).toBeUndefined();
+    expect(TicketDocumentUtil.ticketDocumentTextOf(frontmatter, body, lineEnding)).toBe(withoutReason);
+    delete frontmatter.trackProposal;
+    expect(TicketDocumentUtil.ticketDocumentTextOf(frontmatter, body, lineEnding)).not.toContain('proposedTrack');
   });
 
-  test('null reads as not marked, and any value but true is malformed at its line', () => {
-    expect(parsedDocument(MARKED_TICKET.replace('releasesGroup: true', 'releasesGroup: null')).frontmatter.releasesGroup).toBeUndefined();
-    expect(wordedParsingOf(MARKED_TICKET.replace('releasesGroup: true', 'releasesGroup: yes')))
-      .toEqual({ verdict: 'malformed', reason: '`releasesGroup` is neither true nor null: yes', line: 14 });
+  test.each([
+    ['proposedTrackTitle: "Checkout redesign"\n', '', 'a proposed track needs `proposedTrackTitle` beside the keys it has', 15],
+    ['proposedTrack: "checkout-redesign"', 'proposedTrack: "Checkout Redesign"', '`proposedTrack` is not an epic key: Checkout Redesign', 15],
+    ['proposedTrackKind: "proto"', 'proposedTrackKind: "fast"', '`proposedTrackKind` is neither `normal` nor `proto`: fast', 17],
+  ])('a proposal with %j written as %j is malformed at its line', (storedLine, writtenLine, reason, line) => {
+    expect(wordedParsingOf(PROPOSING_TICKET.replace(storedLine, writtenLine))).toEqual({ verdict: 'malformed', reason, line });
+  });
+
+  test('a track merge of an unknown kind is malformed at its line', () => {
+    const unknownKind = MERGE_TICKET.replace('trackMerge: "merge-to-main"', 'trackMerge: "release"');
+    const reason      = '`trackMerge` is neither `merge-to-main` nor `bring-main-in`: release';
+
+    expect(wordedParsingOf(unknownKind)).toEqual({ verdict: 'malformed', reason, line: 5 });
   });
 });
 
@@ -542,9 +572,9 @@ describe('ticketDocumentTextOf', () => {
 
   test('an optional key that was cleared is omitted rather than written as null', () => {
     const { frontmatter, body } = parsedDocument(FULL_TICKET);
-    delete frontmatter.group;
+    delete frontmatter.branch;
 
-    expect(TicketDocumentUtil.ticketDocumentTextOf(frontmatter, body)).not.toContain('group:');
+    expect(TicketDocumentUtil.ticketDocumentTextOf(frontmatter, body)).not.toContain('branch:');
   });
 
   test('a dependency list is written padded and comma-separated, after the optional keys and before the row', () => {
@@ -553,7 +583,7 @@ describe('ticketDocumentTextOf', () => {
 
     const written = TicketDocumentUtil.ticketDocumentTextOf(frontmatter, body);
 
-    expect(written).toContain('branch: "ticket/export-dialog"\ndependsOn: "001, 002"\ntask: 17');
+    expect(written).toContain('commit: "4f2a9c1"\ndependsOn: "001, 002"\ntask: 17');
     expect(parsedDocument(written).frontmatter.dependsOn).toEqual(['001', '002']);
   });
 

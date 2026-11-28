@@ -1,7 +1,7 @@
 /**
- * The control contexts commands apply with: the pipeline agent's setup messages filled with this agent adapter's names, main's `CONSTITUTION.md`
- * and the adapter's billing ways. The command line reads the live Hephaestus from the newest lock; inside Hephaestus no other Hephaestus owns the
- * board.
+ * The control contexts commands apply with: the pipeline agent's setup messages filled with this agent adapter's names, main's
+ * `CONSTITUTION.md`, the adapter's billing ways and the words of a track-merge ticket. The command line reads the live Hephaestus from the
+ * newest lock; inside Hephaestus no other Hephaestus owns the board.
  */
 import type { AgentAdapter }                   from '../src/lib/agent-launch/AgentAdapter.ts';
 import { AgentBillingUtil }                    from '../src/lib/agent-launch/utils/AgentBillingUtil.ts';
@@ -13,13 +13,15 @@ import { mainLineOf }                          from '../src/services/lifecycle/M
 import type { ControlContext, LiveHephaestus } from '../src/shared/@types/ControlContext.ts';
 import { agentAdapterOfThisProcess }           from './CommandContext.ts';
 import { PipelineAgentWording }                from './PipelineAgentWording.ts';
+import { TRACK_MERGE_TICKET_WORDS }            from './TrackMergeTicketWords.ts';
 
 function controlContextWith(liveHephaestusOf: ControlContext['liveHephaestusOf'], agentAdapter: AgentAdapter): ControlContext {
   return Object.freeze<ControlContext>({
-    setupMessageWordingOf: (message) => PipelineAgentWording.setupMessageWordingOf(message, agentAdapterOfThisProcess().promptFills),
-    mainConstitutionOf:    (rootDirectory: string, constitutionPath?: string) => InstructionFiles.mainConstitutionOf(rootDirectory, mainLineOf(rootDirectory), constitutionPath),
+    setupMessageWordingOf:   (message) => PipelineAgentWording.setupMessageWordingOf(message, agentAdapterOfThisProcess().promptFills),
+    mainConstitutionOf:      (rootDirectory: string, constitutionPath?: string) => InstructionFiles.mainConstitutionOf(rootDirectory, mainLineOf(rootDirectory), constitutionPath),
     liveHephaestusOf,
-    offeredBillingModesOf: (vendor: string) => AgentBillingUtil.offeredModesOf(agentAdapter, vendor),
+    offeredBillingModesOf:   (vendor: string) => AgentBillingUtil.offeredModesOf(agentAdapter, vendor),
+    trackMergeTicketWording: TRACK_MERGE_TICKET_WORDS,
   });
 }
 

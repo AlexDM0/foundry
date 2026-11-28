@@ -88,4 +88,5 @@ export type ProgressFileProblem =
   | StoredFileProblem<'log-kept-in-document'> & { readonly field: 'log'; readonly documentVersion: number }
   | StoredFileProblem<'malformed-option-note'> & { readonly field: string; readonly noteField: string; readonly noteProblem: OptionNotesProblem }
   | StoredFileProblem<'malformed-option-facts'> & { readonly field: string }
-  | StoredFileProblem<'document-without-anchor'> & { readonly field: string };
+  | StoredFileProblem<'document-without-anchor'> & { readonly field: string }
+  | StoredFileProblem<'ticketless-merge-refused-decision'> & { readonly field: string };

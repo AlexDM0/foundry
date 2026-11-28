@@ -3,11 +3,11 @@
  * unheld. An interruption, resume, `replaced`, `stopped`, usage limit or a review that resumes the builder is never one. Once the ticket
  * crosses into a package, passes count per entity and stage.
  */
-import type { JobKind, JobOutcome }      from '../@types/Job.ts';
-import type { LogRecord, LogRecordKind } from '../@types/LogRecord.ts';
-import { TICKET_STAGE_NUMBERS }          from '../constants/TicketStages.ts';
+import type { LoggedJobKind, LoggedJobOutcome } from '../@types/Job.ts';
+import type { LogRecord, LogRecordKind }        from '../@types/LogRecord.ts';
+import { TICKET_STAGE_NUMBERS }                 from '../constants/TicketStages.ts';
 
-const FAILED_PASS_OUTCOMES: readonly JobOutcome[] = ['failed', 'does-not-hold'];
+const FAILED_PASS_OUTCOMES: readonly LoggedJobOutcome[] = ['failed', 'does-not-hold'];
 
 /** The stages only a crossing ticket runs: a launch into one of them shows the ticket crossed into a package. */
 const CROSSING_STAGE_NUMBERS: readonly number[] = [TICKET_STAGE_NUMBERS['package-build'], TICKET_STAGE_NUMBERS['package-review'], TICKET_STAGE_NUMBERS['adapt']];
@@ -24,7 +24,7 @@ const STATUS_MOVE_KINDS: readonly LogRecordKind[] = [
   'ticket-abandoned',
 ];
 
-function outcomeIsAFailedPass(outcome: JobOutcome): boolean {
+function outcomeIsAFailedPass(outcome: LoggedJobOutcome): boolean {
   return FAILED_PASS_OUTCOMES.includes(outcome);
 }
 
@@ -40,7 +40,7 @@ function stageKeyOf(launch: Readonly<{ entity?: string; stage?: number }>): stri
  */
 function failedPassesByStageOf(ticketId: string, logRecords: readonly LogRecord[]): ReadonlyMap<string, number> {
   const stageKeyByJobId     = new Map<string, string>();
-  const jobKindsOfTheTicket = new Map<string, JobKind>();
+  const jobKindsOfTheTicket = new Map<string, LoggedJobKind>();
   const failedPassesByStage = new Map<string, number>();
   let currentStage: number | undefined;
   let ticketHasCrossed      = false;

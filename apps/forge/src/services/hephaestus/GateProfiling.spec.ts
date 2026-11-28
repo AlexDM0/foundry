@@ -1,6 +1,7 @@
 /**
  * Hephaestus's gate profiles, on recorded git, a fake line runner and a stand-in for the gate lines: how a queued run runs, ends and is
- * stopped, what queues none, and the notes a run of the open setup or of an entity's gate leaves.
+ * stopped, what queues none, and the notes a run of the open setup or of an entity's gate leaves. A gate of a proto-track's set runs on the
+ * track branch's tip, and its notes read the draft's track set.
  */
 import {
   existsSync,
@@ -24,6 +25,7 @@ import type { Pipeline, PipelineEntity }                  from '../../domain/tra
 import type { ResearchFinding }                           from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                     from '../../domain/tracker-model/Board.ts';
 import type { ControlCommand }                            from '../../shared/@types/ControlCommand.ts';
+import { branchNamesOf }                                  from '../../shared/BranchNames.ts';
 import { WorktreesFolder }                                from '../../shared/WorktreesFolder.ts';
 import { boardFixture }                                   from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                         from '../../testing/EchoedControlContext.ts';
@@ -51,6 +53,8 @@ import {
 const CHANGED_AT = '2026-11-12T10:00:00+01:00';
 const MAIN_LINE = 'main';
 const PROFILED_MILLISECONDS = 4200;
+const TRACK_KEY = 'example-proto';
+const TRACK_BRANCH = branchNamesOf(null).trackBranchOf(TRACK_KEY);
 
 const recordedGit = useRecordedGit();
 
@@ -106,10 +110,11 @@ function worktreeOf(profileRunId: string): string {
   return join(WorktreesFolder.worktreesRootOf(repository), GATE_PROFILE_WORKTREES_FOLDER, profileRunId);
 }
 
-function worktreeAddAndRemoveOf(profileRunId: string): Parameters<typeof recordedGit.playStage>[0] {
+/** The profile's worktree added at the tip of `snapshotBranch`, main unless named, and removed after its run. */
+function worktreeAddAndRemoveOf(profileRunId: string, snapshotBranch = MAIN_LINE): Parameters<typeof recordedGit.playStage>[0] {
   const worktree = worktreeOf(profileRunId);
   return [
-    { gitArguments: ['worktree', 'add', '--quiet', '--detach', worktree, MAIN_LINE], answeredAs: GIT_CALL_SHAPES.WORKTREE_ADD_DETACHED, leavesFolder: worktree },
+    { gitArguments: ['worktree', 'add', '--quiet', '--detach', worktree, snapshotBranch], answeredAs: GIT_CALL_SHAPES.WORKTREE_ADD_DETACHED, leavesFolder: worktree },
     { gitArguments: ['worktree', 'remove', '--force', worktree], answeredAs: GIT_CALL_SHAPES.WORKTREE_REMOVE_OF_A_LINKED, removesFolder: worktree },
   ];
 }
@@ -184,6 +189,7 @@ function profilingWith(
     workspace,
     worktreesRoot: WorktreesFolder.worktreesRootOf(repository),
     mainLine:      MAIN_LINE,
+    trackBranchOf: branchNamesOf(null).trackBranchOf,
     platformPorts: { shellLine: native.shellLine },
     gateSlots:     {
       tryAcquireAfterRealGates: (holder) => {
@@ -336,6 +342,27 @@ describe('a queued run', () => {
     expect(loggedStepRuns()).toEqual([{
       stepKind: 'gate', stepName: 'tests', phase: 'build', entity: 'web', runMilliseconds: PROFILED_MILLISECONDS, ending: 'passed'
     }]);
+  });
+
+  testWhenGitIsRecorded('of a proto-track\'s gate runs in a fresh worktree of the track branch\'s tip, and ends kept by its track', async () => {
+    await writeTracker({
+      lockTaker: LIVE_HOLDERS_LOCK_TAKER,
+      workspace,
+      at:        CHANGED_AT,
+      now,
+      mutate:    (change) => change.board.queueGateProfile({
+        setupId: null, track: TRACK_KEY, phase: 'build', gate: { name: 'track-tests', run: 'bun test' }, prepare: []
+      }, change.at),
+    });
+    const profiling = profilingWith(() => Promise.resolve(passedRun()));
+
+    await recordedGit.playStage(worktreeAddAndRemoveOf('P1', TRACK_BRANCH), async () => {
+      profiling.followRuns(await storedBoard());
+      await profiling.idle();
+    });
+
+    expect(lineRequests[0]).toMatchObject({ directory: worktreeOf('P1'), gates: [{ name: 'track-tests', run: 'bun test' }] });
+    expect((await storedBoard()).gateProfileRuns()).toMatchObject([{ profileRunId: 'P1', track: TRACK_KEY, state: 'passed' }]);
   });
 
   testWhenGitIsRecorded('a red gate ends red with its time', async () => {
@@ -513,4 +540,32 @@ testWhenGitIsRecorded('runs of two entities that share a slow gate\'s name each 
   expect(setup?.findings).toEqual([]);
   expect(setup?.entities?.['web']?.findings).toEqual([noteOf('F1')]);
   expect(setup?.entities?.['api']?.findings).toEqual([noteOf('F2')]);
+});
+
+testWhenGitIsRecorded('a run of a proto-track\'s gate judges the gates of the draft\'s track set, its notes in the board\'s part of the record', async () => {
+  const pipeline: Pipeline = {
+    version: 5,
+    prepare: [],
+    gates:   [],
+    phases:  { build: [], review: [], merge: [] },
+    tracks:  { [TRACK_KEY]: { gates: [{ name: 'track-tests', run: 'bun test' }], phases: { build: ['track-tests'], review: [], merge: [] } } },
+  };
+  const { board } = boardFixture({ pipeline });
+  board.openSetup({
+    mode: 'update', billing: { mode: 'subscription' }, agent: null, replacesUnreadablePipeline: false, mainConstitution: null, storedAnnotations: []
+  }, CHANGED_AT);
+  board.queueGateProfile({
+    setupId: 'S1', track: TRACK_KEY, phase: 'build', gate: { name: 'track-tests', run: 'bun test' }, prepare: []
+  }, CHANGED_AT);
+  writeFileSync(join(repository, 'turbo.json'), JSON.stringify({ cacheDir: '/example-cache', tasks: {} }));
+  const profiling = profilingWith(() => Promise.resolve(passedRun()), (mutate) => Promise.resolve(mutate({ board, at: CHANGED_AT })));
+
+  await recordedGit.playStage(worktreeAddAndRemoveOf('P1', TRACK_BRANCH), async () => {
+    profiling.followRuns(board);
+    await profiling.idle();
+  });
+
+  expect(board.pipelineSetup()?.findings).toEqual([{
+    findingId: 'F1', topic: 'note', label: 'gate-not-through-turbo', value: 'track-tests', sourcePaths: [], script: null, needsRecheck: false
+  }]);
 });

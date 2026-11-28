@@ -56,11 +56,14 @@ import { PIPELINE_SUBCOMMAND_NAMES }                                            
 import { createCapturedCommandContext, type CapturedCommandContext }                                 from './testing/CapturedCommandContext.ts';
 import { createInitializedRecordedGitRepository }                                                    from './testing/InitializedScratchRepository.ts';
 import { TICKET_SUBCOMMAND_NAMES }                                                                   from './tickets/TicketCommand.ts';
+import { TRACK_SUBCOMMAND_NAMES }                                                                    from './tracks/TrackCommand.ts';
 import { WORKTREE_SUBCOMMAND_NAMES }                                                                 from './worktrees/WorktreeCommand.ts';
 
 const SPEC_CLOCK = (): Date => new Date('2026-09-18T20:11:03Z');
 
 const CONSTITUTION_TEXT = '# Example Agency\n\n- Keep the basket page fast.\n';
+
+const FINDER_BODY_TEXT = '## Acceptance\n\nA1. The basket keeps its items.\n\n## Brief\n\nWork belongs in: the basket page.\n';
 
 const NEED_BODY_TEXT = '## Acceptance\n\nA1. The web app reads the basket total.\n\n## Brief\n\nAlex Example needs the total.\n';
 
@@ -79,7 +82,7 @@ const ARGUMENTS_OF_KIND: { readonly [Kind in RelayedControlCommandKind]: readonl
   'incident-escalate':          ['incident', 'escalate', 'I1'],
   'ticket-network':             ['ticket', 'network', '1', 'api.example.com'],
   'ticket-entity':              ['ticket', 'entity', '1', 'web', '--reason', 'The basket page is the web app\'s'],
-  'ticket-group':               ['ticket', 'group', '1', 'checkout-redesign'],
+  'ticket-track-set':           ['ticket', 'track', '1', '--main-line'],
   'ticket-hold':                ['ticket', 'hold', '1', '--reason', 'waiting on Alex Example'],
   'ticket-unhold':              ['ticket', 'unhold', '1'],
   'epic-add':                   ['epic', 'add', 'search', 'Search'],
@@ -163,6 +166,8 @@ const ARGUMENTS_OF_READ_ONLY_VERB: Readonly<Record<string, readonly string[]>> =
   'ticket list':        ['ticket', 'list'],
   'epic show':          ['epic', 'show', 'checkout'],
   'epic list':          ['epic', 'list'],
+  'track show':         ['track', 'show', 'storefront'],
+  'track list':         ['track', 'list'],
   'draft show':         ['draft', 'show', 'D1'],
   'draft list':         ['draft', 'list'],
   'hook bash-domains':  ['hook', 'bash-domains', '--allow', 'registry.example.com'],
@@ -208,6 +213,8 @@ beforeAll(async () => {
     ['ticket', 'add', 'Export dialog', '--type', 'ticket'],
     ['epic', 'add', 'checkout', 'Checkout'],
     ['draft', 'open', 'Intake', '--owner', 'Alex Example'],
+    ['ticket', 'add', 'Example storefront work', '--type', 'ticket', '--new-track', 'storefront', '--track-title', 'Example storefront', '--body', FINDER_BODY_TEXT],
+    ['ticket', 'ready', '2'],
   ]) {
     const context = createCapturedCommandContext({ currentDirectory: repositoryDirectory, now: SPEC_CLOCK });
     expect(await runCommandLine(setupArguments, context), context.errorText()).toBe(0);
@@ -248,6 +255,7 @@ function everyVerb(): string[] {
   return COMMAND_NAMES.flatMap((command) => {
     if (command === 'ticket') return TICKET_SUBCOMMAND_NAMES.map((subcommand) => `ticket ${subcommand}`);
     if (command === 'epic') return EPIC_SUBCOMMAND_NAMES.map((subcommand) => `epic ${subcommand}`);
+    if (command === 'track') return TRACK_SUBCOMMAND_NAMES.map((subcommand) => `track ${subcommand}`);
     if (command === 'draft') return DRAFT_SUBCOMMAND_NAMES.map((subcommand) => `draft ${subcommand}`);
     if (command === 'hook') return [command, 'hook bash-domains', 'hook session-start', 'hook stage-edits'];
     if (command === 'job') return JOB_SUBCOMMAND_NAMES.map((subcommand) => `job ${subcommand}`);
@@ -383,9 +391,9 @@ describeWhenGitIsRecorded('the reply of Hephaestus', () => {
 });
 
 describeWhenGitIsRecorded('Hephaestus applying an admitted filing', () => {
-  test('the admission stamps filedByJob, waits the finding on its finder and puts it in the finder\'s group', async () => {
+  test('the admission stamps filedByJob, waits the finding on its finder and puts it on the finder\'s track', async () => {
     const directContext = createCapturedCommandContext({ currentDirectory: repositoryDirectory, now: SPEC_CLOCK });
-    expect(await runCommandLine(['ticket', 'add', 'Example finder', '--type', 'ticket', '--group', 'checkout', '--json'], directContext)).toBe(0);
+    expect(await runCommandLine(['ticket', 'add', 'Example finder', '--type', 'ticket', '--track', 'storefront', '--json'], directContext)).toBe(0);
     const finder  = JSON.parse(directContext.outputText()) as { id: string };
     const context = jobContext();
     expect(await runCommandLine(ARGUMENTS_OF_KIND['ticket-add'], context)).toBe(0);
@@ -408,7 +416,7 @@ describeWhenGitIsRecorded('Hephaestus applying an admitted filing', () => {
     const text  = readFileSync(listTickets(workspace).ticketLocations.get(filed.ticket.frontmatter.id) ?? '', 'utf8');
     // The body has no numbered Acceptance, so the filing's own submit leaves it a draft.
     expect(text).toContain('status: "draft"');
-    expect(text).toContain('group: "checkout"');
+    expect(text).toContain('epics: "storefront"');
     expect(text).toContain(`dependsOn: "${finder.id}"`);
     expect(text).toContain('filedByJob: "J7"\n');
   });

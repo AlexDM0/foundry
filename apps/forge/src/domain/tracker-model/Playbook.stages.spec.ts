@@ -86,7 +86,7 @@ function entityFacts(overrides: Parameters<typeof factsWith>[0] = {}): ReturnTyp
 
 function packageBuildOf(ticketId: string, attempt: number = 1): PlaybookStep {
   return {
-    kind: 'launch-build', ticketId, attempt, base: 'main', entity: UI_KIT.key, stage: 2
+    kind: 'launch-build', ticketId, attempt, base: 'main', target: 'main', entity: UI_KIT.key, stage: 2
   };
 }
 
@@ -216,7 +216,7 @@ const CLAIMS: StageClaim[] = [
         kind: 'launch-review', ticketId: '001', round: 1, target: 'main', entity: SHOP.key, stage: 5
       },
       {
-        kind: 'launch-build', ticketId: '002', attempt: 1, base: 'main', entity: SHOP.key, stage: 1
+        kind: 'launch-build', ticketId: '002', attempt: 1, base: 'main', target: 'main', entity: SHOP.key, stage: 1
       },
     ]),
     mutant: policyLine('ownEntityLaunchStageOf(ticket, facts, \'review\')', 'ownEntityLaunchStageOf(ticket, facts, \'build\')'),
@@ -244,16 +244,16 @@ const CLAIMS: StageClaim[] = [
   {
     name:  'a forge without entities launches exactly as today, naming no entity or stage',
     holds: (policy) => launchesExactly(policy, factsWith({ tickets: [ticketOf('001', 'committed', { entity: SHOP.key })] }), [{
-      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main'
+      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main', target: 'main'
     }]),
     mutant: policyLine('  if (!facts.pipelineHasEntities || ticket.entity === undefined) return {};\n', '  if (ticket.entity === undefined) return {};\n'),
   },
   {
     name:  'a forge without entities ignores a stored stage and rebuilds by the status, as today',
     holds: (policy) => launchesExactly(policy, factsWith({ tickets: [ticketOf('001', 'in-progress', { stage: PACKAGE_BUILD })], logRecords: HOME_BUILT }), [{
-      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main'
+      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main', target: 'main'
     }]),
-    mutant: policyLine('  if (facts.pipelineHasEntities && ticket.stage !== undefined', '  if (ticket.stage !== undefined'),
+    mutant: policyLine('  if (buildsInAnEntity && ticket.stage !== undefined', '  if (ticket.stage !== undefined'),
   },
   {
     name:  'E70: a stage\'s running job holds one slot and a ticket between stages none, so the slot left launches it',
@@ -371,7 +371,7 @@ const CLAIMS: StageClaim[] = [
         endedRecord('J4', 'wound-down'),
       ],
     }), [{
-      kind: 'launch-build', ticketId: '001', attempt: 2, base: 'main', entity: SHOP.key, stage: 4
+      kind: 'launch-build', ticketId: '001', attempt: 2, base: 'main', target: 'main', entity: SHOP.key, stage: 4
     }]),
     mutant: policyLine('ticket.stage !== undefined && ticket.status !== \'committed\') return', 'false) return'),
   },
@@ -388,7 +388,7 @@ const CLAIMS: StageClaim[] = [
       return launchedTicketIdsOf(policy.nextStepsOf(withoutAnEntity, FIXTURE_LIMITS)).length === 0
         && Bun.deepEquals(launchedTicketIdsOf(policy.nextStepsOf(withAnEntity, FIXTURE_LIMITS)), ['002'], true);
     },
-    mutant: policyLine('if (facts.pipelineHasEntities && ticket.entity === undefined) return null;', ''),
+    mutant: policyLine('if (buildsInAnEntity && ticket.entity === undefined) return null;', ''),
   },
   {
     name:  'E94: a forge without entities still launches a committed ticket without an entity',

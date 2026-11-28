@@ -1,11 +1,13 @@
 /**
- * The Merge queue detail's model: per target, the Airlock holder, the waiting candidates, their predicted conflicts and why landings wait.
- * It orders and decides nothing itself: the order, the predictions and the reasons arrive as served facts.
+ * The Merge queue detail's model: per target, the Airlock holder, the waiting candidates, their predicted conflicts and why landings wait,
+ * a track's branch a target as the forge names it and a track's merge to main marked on its line. It orders and decides nothing itself:
+ * the order, the predictions and the reasons arrive as served facts.
  */
 import type { BoardLimitsDocument, BoardNoticeDocument }                     from '../../../@types/board/BoardFactDocuments.ts';
 import type { BoardMergeCandidateDocument, BoardMergeQueueDocument }         from '../../../@types/board/BoardJobDocuments.ts';
 import type { BoardMergeTargetDocument }                                     from '../../../@types/board/BoardJobDocuments.ts';
 import type { BoardAppliedPipelineDocument }                                 from '../../../@types/board/BoardPipelineDocuments.ts';
+import type { BoardEpicDocument, BoardTicketDocument }                       from '../../../@types/board/BoardTicketDocuments.ts';
 import type { BoardDisplayState, BoardMergePrediction, BoardTicketPriority } from '../../../@types/board/BoardVocabulary.ts';
 import { CountTextUtil }                                                     from '../../../shared/utils/CountTextUtil.ts';
 
@@ -46,10 +48,18 @@ export interface ForecastFacts {
 }
 
 export interface MergeQueueLine extends ForecastFacts {
-  readonly position:   number;
-  readonly ticketId:   string;
-  readonly priority:   BoardTicketPriority;
-  readonly causesText: string | null;
+  readonly position:        number;
+  readonly ticketId:        string;
+  readonly priority:        BoardTicketPriority;
+  readonly causesText:      string | null;
+  /** "merges track-x": the candidate is its track's merge to main; `null` for every other ticket. */
+  readonly mergesTrackText: string | null;
+}
+
+/** What marks a candidate as a track's merge to main: the board's tickets, and its epics, whose tracks name their branch. */
+export interface MergeTicketSources {
+  readonly tickets: readonly Pick<BoardTicketDocument, 'id' | 'track' | 'trackMerge'>[];
+  readonly epics:   readonly Pick<BoardEpicDocument, 'key' | 'track'>[];
 }
 
 /** A ticket that waits for User's accept, apart from the queue: it is not a candidate until accepted. */
@@ -96,7 +106,14 @@ function waitingLinesOf(facts: BoardMergeTargetDocument): Pick<MergeQueueTarget,
   return { waitingLines: facts.waitingForMerge.map((entry) => ({ ...forecastFactsOf(entry), ticketId: entry.ticketId, priority: entry.priority })) };
 }
 
-function targetOf(facts: BoardMergeTargetDocument, notices: readonly BoardNoticeDocument[]): MergeQueueTarget {
+function mergesTrackTextOf(ticketId: string, sources: MergeTicketSources): string | null {
+  const ticket = sources.tickets.find((candidate) => candidate.id === ticketId);
+  if (ticket?.trackMerge !== 'merge-to-main') return null;
+  const branch = sources.epics.find((epic) => epic.key === ticket.track)?.track?.branch ?? ticket.track;
+  return branch === null ? null : `merges ${branch}`;
+}
+
+function targetOf(facts: BoardMergeTargetDocument, notices: readonly BoardNoticeDocument[], sources: MergeTicketSources): MergeQueueTarget {
   return {
     ...waitingLinesOf(facts),
     target:     facts.target,
@@ -104,10 +121,11 @@ function targetOf(facts: BoardMergeTargetDocument, notices: readonly BoardNotice
     phase:      facts.holder?.phase ?? null,
     lines:      facts.order.map((entry, index) => ({
       ...forecastFactsOf(entry),
-      position:   index + 1,
-      ticketId:   entry.ticketId,
-      priority:   entry.priority,
-      causesText: entry.conflictsCaused === 0 ? null : `would conflict with ${CountTextUtil.countedPhrase(entry.conflictsCaused, 'clean candidate', 'clean candidates')}`,
+      position:        index + 1,
+      ticketId:        entry.ticketId,
+      priority:        entry.priority,
+      causesText:      entry.conflictsCaused === 0 ? null : `would conflict with ${CountTextUtil.countedPhrase(entry.conflictsCaused, 'clean candidate', 'clean candidates')}`,
+      mergesTrackText: mergesTrackTextOf(entry.ticketId, sources),
     })),
     pairwiseTexts:  facts.pairwiseConflicts.map(([first, second]) => `#${first} and #${second} conflict with each other`),
     waitingReasons: [
@@ -124,7 +142,7 @@ function orderTextOf(applied: BoardAppliedPipelineDocument, defaults: Pick<Board
 }
 
 /** Every target the forge reported, plus one a holding notice names that has nothing queued. */
-function mergeQueueModelOf(mergeQueue: Pick<BoardMergeQueueDocument, 'targets'>, notices: readonly BoardNoticeDocument[]): MergeQueueTarget[] {
+function mergeQueueModelOf(mergeQueue: Pick<BoardMergeQueueDocument, 'targets'>, notices: readonly BoardNoticeDocument[], sources: MergeTicketSources): MergeQueueTarget[] {
   const reported = mergeQueue.targets;
   const noticeOnly = notices
     .flatMap((notice) => heldTargetOf(notice) ?? [])
@@ -132,7 +150,7 @@ function mergeQueueModelOf(mergeQueue: Pick<BoardMergeQueueDocument, 'targets'>,
     .map((target): BoardMergeTargetDocument => ({
       target, holder: null, order: [], waitingForMerge: [], pairwiseConflicts: [], targetMovedDecisionIds: []
     }));
-  return [...reported, ...noticeOnly].map((facts) => targetOf(facts, notices));
+  return [...reported, ...noticeOnly].map((facts) => targetOf(facts, notices, sources));
 }
 
 export const MergeQueueModel = Object.freeze({ mergeQueueModelOf, forecastFactsOf, orderTextOf });

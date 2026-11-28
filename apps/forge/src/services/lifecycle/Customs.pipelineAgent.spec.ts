@@ -51,7 +51,7 @@ function pipelineAgentSubject(): CustomsSubject {
     logRecords:          [],
     launchSnapshot,
     refMovesAllowed:     {
-      ownBranch: '', otherJobBranches: [], loggedJobBranches: [], recordedLandings: [], removedAfterLandings: [], airlockWorktreeHeads: []
+      ownBranch: '', otherJobBranches: [], loggedJobBranches: [], recordedLandings: [], removedAfterLandings: [], madeTrackBranches: [], airlockWorktreeHeads: []
     },
     agentNaming: fakeAgentAdapter(),
   };

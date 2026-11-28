@@ -38,7 +38,7 @@ export interface RepositoryLandingFiles {
 
 export interface RepositoryLanding {
   trackerId:   string;
-  /** The branch the landing moved, as the tracker names it: `main`, or a group branch in the tracker's namespace. */
+  /** The branch the landing moved, as the tracker names it: `main`, or a track branch in the tracker's namespace. */
   target:      string;
   previousTip: string;
   commit:      string;

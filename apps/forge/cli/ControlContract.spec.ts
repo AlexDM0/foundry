@@ -30,6 +30,7 @@ import { MERGE_SUBCOMMAND_NAMES }    from './merges/MergeCommand.ts';
 import { NEED_SUBCOMMAND_NAMES }     from './needs/NeedCommand.ts';
 import { PIPELINE_SUBCOMMAND_NAMES } from './pipeline/PipelineCommand.ts';
 import { TICKET_SUBCOMMAND_NAMES }   from './tickets/TicketCommand.ts';
+import { TRACK_SUBCOMMAND_NAMES }    from './tracks/TrackCommand.ts';
 import { WORKTREE_SUBCOMMAND_NAMES } from './worktrees/WorktreeCommand.ts';
 
 /** True only when each type is assignable to the other, so a member added on one side alone fails the typecheck. */
@@ -79,6 +80,7 @@ function tableVerbsOf(commandNames: readonly string[]): string[] {
     // `ticket deliver` answers only with --by-hand, the one record-only lifecycle verb.
     if (command === 'ticket') return subcommandVerbsOf(command, TICKET_SUBCOMMAND_NAMES).map((verb) => (verb === 'ticket deliver' ? 'ticket deliver --by-hand' : verb));
     if (command === 'epic') return subcommandVerbsOf(command, EPIC_SUBCOMMAND_NAMES);
+    if (command === 'track') return subcommandVerbsOf(command, TRACK_SUBCOMMAND_NAMES);
     if (command === 'draft') return subcommandVerbsOf(command, DRAFT_SUBCOMMAND_NAMES);
     if (command === 'job') return subcommandVerbsOf(command, JOB_SUBCOMMAND_NAMES);
     if (command === 'incident') return subcommandVerbsOf(command, INCIDENT_SUBCOMMAND_NAMES);

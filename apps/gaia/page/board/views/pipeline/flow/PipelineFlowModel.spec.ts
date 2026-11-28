@@ -193,9 +193,9 @@ describe('change markers', () => {
     });
   });
 
-  test('a gate pill carries the cache mark of its gate\'s newest run in the step\'s phase, and none from another phase', () => {
+  test('a gate pill carries the cache mark of its gate\'s newest run in the step\'s phase, and none from another phase or a proto-track', () => {
     const markOf = (phase: BoardGatePhase, cacheReport: BoardGateCacheMarkDocument['cacheReport']): BoardGateCacheMarkDocument => ({
-      entity: null, gateName: 'typecheck', phase, cacheReport
+      entity: null, track: null, gateName: 'typecheck', phase, cacheReport
     });
     const pillsOf = (gateCacheMarks: readonly BoardGateCacheMarkDocument[]) => PipelineFlowModel.nodeViewsOf(flowOf('A2'), WORDING, gateCacheMarks)
       .find((view) => view.nodeId === 'gates-build')?.gatePills[0]?.text;
@@ -205,8 +205,9 @@ describe('change markers', () => {
       pillsOf([markOf('build', 'partial')]),
       pillsOf([markOf('build', 'miss')]),
       pillsOf([markOf('merge', 'hit')]),
+      pillsOf([{ ...markOf('build', 'hit'), track: 'example-track' }]),
       pillsOf([]),
-    ]).toEqual(['typecheck · cached', 'typecheck · partly cached', 'typecheck', 'typecheck', 'typecheck']);
+    ]).toEqual(['typecheck · cached', 'typecheck · partly cached', 'typecheck', 'typecheck', 'typecheck', 'typecheck']);
   });
 
   test('a changed switch says the way it turned; a new or removed step says its word', () => {

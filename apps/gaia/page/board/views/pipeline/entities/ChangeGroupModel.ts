@@ -1,6 +1,7 @@
 /**
- * The Changes list grouped by level, pure: the forge first, then each entity in the rail's order. The edits sharing a `batch` stand as one
- * row whose undo takes back the copy's edits at that level only; a change inside an entity is worded as the same field of a single pipeline.
+ * The Changes list grouped by level, pure: the forge first, then each entity in the rail's order, then each proto-track a change names. The
+ * edits sharing a `batch` stand as one row whose undo takes back the copy's edits at that level only; a change inside an entity or a track
+ * is worded as the same field of a single pipeline.
  */
 import { PAGE_CONTRACT_VERSIONS }                                   from '../../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardCommandDocument }                                from '../../../../@types/board/BoardCommandDocument.ts';
@@ -117,14 +118,23 @@ function itemsOf(changes: readonly BoardPipelineChangeDocument[], edits: readonl
   return items;
 }
 
-/** The levels in their order: the forge, then the entities in the rail's order, then any other entity a change names, as first named. */
-function levelsInOrderOf(changes: readonly BoardPipelineChangeDocument[], entityKeysInOrder: readonly string[]): PipelineLevel[] {
-  const namedKeys = changes.flatMap((change) => {
+/** The keys of the levels of one kind the changes name, as first named. */
+function namedKeysOf(changes: readonly BoardPipelineChangeDocument[], kind: 'entity' | 'track'): string[] {
+  return [...new Set(changes.flatMap((change) => {
     const level = PipelineLevelModel.levelOfField(change.field);
-    return level.kind === 'entity' ? [level.key] : [];
-  });
+    return level.kind === kind ? [level.key] : [];
+  }))];
+}
+
+/**
+ * The levels in their order: the forge, then the entities in the rail's order, then any other entity a change names, as first named, then
+ * each track a change names in key order.
+ */
+function levelsInOrderOf(changes: readonly BoardPipelineChangeDocument[], entityKeysInOrder: readonly string[]): PipelineLevel[] {
+  const namedKeys = namedKeysOf(changes, 'entity');
   const keys = [...new Set([...entityKeysInOrder.filter((key) => namedKeys.includes(key)), ...namedKeys])];
-  return [FORGE_LEVEL, ...keys.map((key) => PipelineLevelModel.entityLevelOf(key))];
+  const trackKeys = namedKeysOf(changes, 'track').sort();
+  return [FORGE_LEVEL, ...keys.map((key) => PipelineLevelModel.entityLevelOf(key)), ...trackKeys.map((key) => PipelineLevelModel.trackLevelOf(key))];
 }
 
 function groupsOf(changes: readonly BoardPipelineChangeDocument[], edits: readonly BoardSetupEditDocument[], entityKeysInOrder: readonly string[]): ChangeGroupView[] {

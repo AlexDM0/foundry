@@ -14,7 +14,7 @@ Write each prepare and gate line in the grammar it runs in on this machine: {{li
 
 ## The setup record
 
-{{setupFacts}}
+{{setupFacts}}{{trackLevel}}
 
 ## Your step
 

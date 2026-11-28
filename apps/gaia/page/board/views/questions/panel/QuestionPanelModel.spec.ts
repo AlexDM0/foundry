@@ -197,7 +197,9 @@ describe('QuestionPanelModel.questionPanelModelOf', () => {
   test('the ticket block reads the first ticket\'s epics, held count, the asking job\'s calls, and its Wanted, Brief and Acceptance as served', () => {
     const { ticket } = modelOf(exampleQuestionPanelBoard({ decisions: [{ ...DARK_MODE_QUESTION, ticketIds: ['004', '005'] }] }), 'E7');
     expect(ticket?.ticketId).toBe('004');
-    expect(ticket?.epics).toEqual([{ key: 'customer-account', title: 'Customer account', slot: 2 }]);
+    expect(ticket?.epics).toEqual([{
+      key: 'customer-account', title: 'Customer account', slot: 2, trackKind: null
+    }]);
     expect(ticket?.heldCount).toBe(2);
     expect(ticket?.callsText).toBe('J4, call 38 / 150');
     expect(ticket?.wantedText).toBe('The account pages follow the system colour scheme. An override is remembered per browser.');

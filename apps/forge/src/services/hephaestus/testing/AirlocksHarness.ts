@@ -6,16 +6,22 @@
 import { mkdirSync } from 'node:fs';
 import { join }      from 'node:path';
 
-import { ConstitutionCommitProblemWording }                  from '../../../adapters/ConstitutionCommitProblemWording.ts';
-import { MergeDecisionWording }                              from '../../../adapters/MergeDecisionWording.ts';
-import type { KeptAirlockFacts }                             from '../../../adapters/airlock-facts/AirlockFactsIngestion.ts';
-import type { MergedTreeGate }                               from '../../../adapters/gate-outcome/@types/MergedTreeGate.ts';
-import { RepositoryLandings }                                from '../../../adapters/repository-landings/RepositoryLandings.ts';
-import type { GatePhase }                                    from '../../../domain/tracker-model/@types/GatePhase.ts';
-import type { GateRunCacheReports, GateRunStepRuns, Job }    from '../../../domain/tracker-model/@types/Job.ts';
-import type { EntityKey, Pipeline, PipelineAirlock }         from '../../../domain/tracker-model/@types/Pipeline.ts';
+import { ConstitutionCommitProblemWording }               from '../../../adapters/ConstitutionCommitProblemWording.ts';
+import { MergeDecisionWording }                           from '../../../adapters/MergeDecisionWording.ts';
+import type { KeptAirlockFacts }                          from '../../../adapters/airlock-facts/AirlockFactsIngestion.ts';
+import type { MergedTreeGate }                            from '../../../adapters/gate-outcome/@types/MergedTreeGate.ts';
+import { RepositoryLandings }                             from '../../../adapters/repository-landings/RepositoryLandings.ts';
+import type { GatePhase }                                 from '../../../domain/tracker-model/@types/GatePhase.ts';
+import type { GateRunCacheReports, GateRunStepRuns, Job } from '../../../domain/tracker-model/@types/Job.ts';
+import type {
+  EntityKey,
+  Pipeline,
+  PipelineAirlock,
+  PipelineTrackGates
+} from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { MainConstitutionReading }                      from '../../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { TicketPriority }                               from '../../../domain/tracker-model/@types/Ticket.ts';
+import type { TrackMergeKind }                               from '../../../domain/tracker-model/@types/Track.ts';
 import type { Board }                                        from '../../../domain/tracker-model/Board.ts';
 import { PipelineUtil }                                      from '../../../domain/tracker-model/utils/PipelineUtil.ts';
 import { branchNamesOf }                                     from '../../../shared/BranchNames.ts';
@@ -31,7 +37,7 @@ import type { ProjectScope }                                 from '../../lifecyc
 import type { SharedRepositoryLanding }                      from '../../lifecycle/Landing.ts';
 import type { Airlocks, DeclinedCleanup, MergeAgentReading } from '../@types/Airlocks.ts';
 import { createAirlocks }                                    from '../Airlocks.ts';
-import { GroupWorktrees }                                    from '../GroupWorktrees.ts';
+import { TrackWorktrees }                                    from '../TrackWorktrees.ts';
 
 export const HARNESS_AT = '2026-10-28T10:00:00+01:00';
 
@@ -42,20 +48,20 @@ export const HARNESS_TRACKER_ID = 'tracker-example-forge';
 export const ACCOUNTED_BODY = '## Acceptance\n\nA1. Example cart totals add up.\n\n## Review\n\n- A1 holds — Example probe.\n';
 
 export interface HarnessTicket {
-  id:             string;
-  priority?:      TicketPriority;
-  body?:          string;
-  /** A group ticket's branch forks off `group-<group>`, whose worktree folder the harness makes. */
-  group?:         string;
-  releasesGroup?: true;
-  dependsOn?:     string[];
+  id:          string;
+  priority?:   TicketPriority;
+  body?:       string;
+  /** A track ticket's branch forks off `track-<track>`, whose worktree folder the harness makes; its epic is a normal track unless set. */
+  track?:      string;
+  trackMerge?: TrackMergeKind;
+  dependsOn?:  string[];
   /**
-   * `in-review` and queued unless set; a ticket of the bundle already integrated is `reviewed`; a `committed` one is not built yet, and an
+   * `in-review` and queued unless set; a ticket landed on its track already is `reviewed`; a `committed` one is not built yet, and an
    * `in-progress` one is still in its build.
    */
-  status?:        'committed' | 'in-progress' | 'in-review' | 'reviewed';
+  status?:     'committed' | 'in-progress' | 'in-review' | 'reviewed';
   /** The ticket's entity on a pipeline with entities, whose review green queues it. */
-  entity?:        EntityKey;
+  entity?:     EntityKey;
 }
 
 export interface AirlocksHarness {
@@ -69,6 +75,8 @@ export interface AirlocksHarness {
   gatedPhases:          GatePhase[];
   /** The entities whose gates each gated tree was to run, in the order of `gatedTrees`; `undefined` where the Airlocks named none. */
   gatedEntities:        (readonly EntityKey[] | undefined)[];
+  /** The proto-track whose set each gated tree was gated with, in the order of `gatedTrees`; `null` for the board's. */
+  gatedProtoTrackKeys:  (string | null)[];
   /** The tree of each gate outcome the Airlocks settled and let go, in settle order. */
   settledGateTrees:     string[];
   /** The worktree of each stop of its merged-tree gates as an Airlock freed its slot, in order. */
@@ -76,7 +84,7 @@ export interface AirlocksHarness {
   stopped:              string[];
   /** The landing the tracker shares with its siblings, in the repository's `.git` folder; `null` for a tracker at the root. */
   sharedRepository:     SharedRepositoryLanding | null;
-  /** Every removal git declined after a refresh or a release, as Hephaestus was told. */
+  /** Every removal git declined after a track's Merge to main, as Hephaestus was told. */
   declinedCleanups:     DeclinedCleanup[];
   /** The facts each merge job's Airlock incident left for the agent it launches, by merge job id. */
   keptAirlockFacts:     Map<string, KeptAirlockFacts>;
@@ -125,21 +133,26 @@ export interface AirlocksHarness {
 export const RECORDED_AIRLOCK_IDS = {
   MAIN_TIP:    '1'.repeat(40),
   TICKET_TIP:  '3'.repeat(40),
-  GROUP_TIP:   '5'.repeat(40),
+  TRACK_TIP:   '5'.repeat(40),
   MERGED_TIP:  '7'.repeat(40),
   TICKET_TREE: 'a'.repeat(40),
   MERGED_TREE: 'b'.repeat(40),
 } as const;
 
-/** The branch a planted ticket, the main line or a group stands at. */
+/** The branch a planted ticket, the main line or a track stands at. */
 function plantedTipOf(branch: string): string {
-  if (branch.startsWith('group-')) return RECORDED_AIRLOCK_IDS.GROUP_TIP;
+  if (branch.startsWith('track-')) return RECORDED_AIRLOCK_IDS.TRACK_TIP;
   return branch === 'main' ? RECORDED_AIRLOCK_IDS.MAIN_TIP : RECORDED_AIRLOCK_IDS.TICKET_TIP;
+}
+
+/** Where a harness ticket lands: its track's branch, but the main line for a merge-to-main ticket and a ticket on no track. */
+function landingTargetOf(ticket: HarnessTicket): string {
+  return ticket.track === undefined || ticket.trackMerge === 'merge-to-main' ? 'main' : `track-${ticket.track}`;
 }
 
 /**
  * The harness on folders with no git: every ticket's branch stands at `RECORDED_AIRLOCK_IDS.TICKET_TIP`, the main line at `MAIN_TIP` and a
- * group branch at `GROUP_TIP`, and the spec answers each git call the Airlocks ask from recorded answers. `besideSiblings` puts the tracker
+ * track branch at `TRACK_TIP`, and the spec answers each git call the Airlocks ask from recorded answers. `besideSiblings` puts the tracker
  * in a project folder sharing landings with its siblings, and `projectScope` holds a conflict resolution to that folder and its reach.
  */
 export function createRecordedAirlocksHarness(
@@ -150,6 +163,7 @@ export function createRecordedAirlocksHarness(
   besideSiblings = false,
   projectScope: ProjectScope | null = null,
   entities: Pipeline['entities'] | null = null,
+  protoTracks: Readonly<Record<string, PipelineTrackGates>> = {},
 ): AirlocksHarness {
   const repository = createPlantedRepository('airlocks');
   const sharedRepository: SharedRepositoryLanding | null = besideSiblings ? {
@@ -161,8 +175,9 @@ export function createRecordedAirlocksHarness(
   const worktreesRoot = `${repository}-worktrees`;
   for (const ticket of tickets) {
     mkdirSync(join(worktreesRoot, `ticket-${ticket.id}`), { recursive: true });
-    if (ticket.group !== undefined) mkdirSync(GroupWorktrees.groupWorktreeOf(worktreesRoot, `group-${ticket.group}`), { recursive: true });
+    if (ticket.track !== undefined) mkdirSync(TrackWorktrees.trackWorktreeOf(worktreesRoot, `track-${ticket.track}`), { recursive: true });
   }
+  const trackKeys = [...new Set([...tickets.flatMap((ticket) => (ticket.track === undefined ? [] : [ticket.track])), ...Object.keys(protoTracks)])];
   const branchTreeOf = (_ticketId: string): string => RECORDED_AIRLOCK_IDS.TICKET_TREE;
   const worktreeOf = (ticketId: string): string => join(worktreesRoot, `ticket-${ticketId}`);
   const { board } = boardFixture({
@@ -175,14 +190,21 @@ export function createRecordedAirlocksHarness(
       ...airlock === null ? {} : { airlock },
       ...projectScope === null ? {} : { reach: [...projectScope.reach] },
       ...entities === null ? {} : { entities },
+      ...Object.keys(protoTracks).length === 0 ? {} : { tracks: { ...protoTracks } },
     },
+    epics: trackKeys.map((key, index) => ({
+      frontmatter: {
+        key, title: `Example track ${key}`, slot: index + 1, track: { kind: Object.hasOwn(protoTracks, key) ? 'proto' : 'normal' }, extra: [],
+      },
+      body: '',
+    })),
     tickets: tickets.map((ticket) => ({
       ...ticketFixture({
         id:     ticket.id,
         status: ticket.status ?? 'in-review',
         ...(ticket.priority === undefined ? {} : { priority: ticket.priority }),
-        ...(ticket.group === undefined ? {} : { group: ticket.group }),
-        ...(ticket.releasesGroup === undefined ? {} : { releasesGroup: ticket.releasesGroup }),
+        ...(ticket.track === undefined ? {} : { epics: [ticket.track] }),
+        ...(ticket.trackMerge === undefined ? {} : { trackMerge: ticket.trackMerge }),
         ...(ticket.dependsOn === undefined ? {} : { dependsOn: ticket.dependsOn }),
         ...(ticket.entity === undefined ? {} : { entity: ticket.entity }),
       }),
@@ -195,13 +217,14 @@ export function createRecordedAirlocksHarness(
       const reviewStamp = PipelineUtil.entitiesGateRunStampOf(pipeline, 'review', ticket.entity === undefined ? [] : [ticket.entity]);
       board.recordPipelineJudgedBy(ticket.id, branchTreeOf(ticket.id), reviewStamp, HARNESS_AT);
       board.queueTicketForMerge(ticket.id, 'main', branchTreeOf(ticket.id), HARNESS_AT);
-    } else queueOnCurrentGreen(board, ticket.id, 'main', HARNESS_AT, branchTreeOf(ticket.id));
+    } else queueOnCurrentGreen(board, ticket.id, landingTargetOf(ticket), HARNESS_AT, branchTreeOf(ticket.id));
   }
 
   const phases: string[] = [];
   const gatedTrees: string[] = [];
   const gatedPhases: GatePhase[] = [];
   const gatedEntities: (readonly EntityKey[] | undefined)[] = [];
+  const gatedProtoTrackKeys: (string | null)[] = [];
   const settledGateTrees: string[] = [];
   const gateStopsInWorktrees: string[] = [];
   const stopped: string[] = [];
@@ -245,13 +268,16 @@ export function createRecordedAirlocksHarness(
       if (phase !== undefined && phases.at(-1) !== phase) phases.push(phase);
       return Promise.resolve(result);
     },
-    mergedTreeGateOf: (worktreePath, treeId, phase, entityKeys) => {
+    mergedTreeGateOf: (worktreePath, treeId, phase, entityKeys, _ownerJobId, protoTrackKey) => {
       gatedTrees.push(treeId);
       gatedPhases.push(phase);
       gatedEntities.push(entityKeys);
+      gatedProtoTrackKeys.push(protoTrackKey);
       if (settings.gateIsRunningIn(worktreePath)) return 'running';
       const pipeline = board.pipeline();
-      const stamp = pipeline?.entities === undefined ? board.gateRunStampOf(phase) : PipelineUtil.entitiesGateRunStampOf(pipeline, phase, entityKeys ?? []);
+      const stamp = pipeline === null ? null : pipeline.entities === undefined
+        ? PipelineUtil.gateRunStampOf(PipelineUtil.trackPipelineOf(pipeline, protoTrackKey), phase)
+        : PipelineUtil.entitiesGateRunStampOf(pipeline, phase, entityKeys ?? []);
       settings.beforeGate();
       return {
         outcome: settings.gateOutcome,
@@ -309,6 +335,7 @@ export function createRecordedAirlocksHarness(
     gatedTrees,
     gatedPhases,
     gatedEntities,
+    gatedProtoTrackKeys,
     settledGateTrees,
     gateStopsInWorktrees,
     stopped,

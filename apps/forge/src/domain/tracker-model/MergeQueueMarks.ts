@@ -23,7 +23,11 @@ function entityGreensAreCurrent(pipeline: Readonly<Pipeline>, row: Readonly<Task
 }
 
 export class MergeQueueMarks {
-  constructor(private readonly records: BoardRecords) {}
+  constructor(
+    private readonly records: BoardRecords,
+    /** The proto-track whose gate set the ticket runs, null for the board's: a green counts against the set its line runs now. */
+    private readonly protoTrackKeyOf: (ticketId: string) => string | null,
+  ) {}
 
   /** Queuing is refused outside in-review; clearing never is, so a refused landing can always take the mark back. */
   setTicketMergeQueued(ticketId: string, queued: boolean, at: string): Readonly<Task> | null {
@@ -89,15 +93,16 @@ export class MergeQueueMarks {
   }
 
   /**
-   * Whether Hephaestus gated exactly `headTree` under the gates `phase` runs now: `greenTree` and `pipelineHash` match, and on a pipeline
-   * with entities `pipelineHashes` holds each named entity's current hash and names each of `entitiesItMustName`. A row without
+   * Whether Hephaestus gated exactly `headTree` under the gates `phase` runs now on the ticket's line: `greenTree` and `pipelineHash` match,
+   * and with entities `pipelineHashes` holds each named entity's current hash and names each of `entitiesItMustName`. A row without
    * `greenPhase`, or a `null` phase, is never current.
    */
   greenIsCurrent(ticketId: string, headTree: string | null, phase: GatePhase | null, entitiesItMustName: readonly EntityKey[] = []): boolean {
     const row          = this.rowOf(ticketId);
     const { pipeline } = this.records;
     return headTree !== null && phase !== null && pipeline !== null && row?.greenPhase !== undefined && row.greenTree === headTree
-      && row.pipelineHash === PipelineUtil.phaseHashOf(pipeline, phase) && entityGreensAreCurrent(pipeline, row, phase, entitiesItMustName);
+      && row.pipelineHash === PipelineUtil.phaseHashOf(PipelineUtil.trackPipelineOf(pipeline, this.protoTrackKeyOf(ticketId)), phase)
+      && entityGreensAreCurrent(pipeline, row, phase, entitiesItMustName);
   }
 
   /** The phase whose gates the row's `pipelineHash` hashes; `null` before its first gate run, and on a row stored without one. */

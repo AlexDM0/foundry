@@ -357,11 +357,12 @@ function changeTextOf(node: BoardFlowNodeDocument, change: FlowChange | null): s
   return CHANGE_WORDS[change];
 }
 
+/** The flow draws the board's or an entity's gates, never a proto-track's own. */
 function gatePillsOf(node: BoardFlowNodeDocument, gateCacheMarks: readonly BoardGateCacheMarkDocument[]): FlowGatePillView[] {
   const { phase } = node;
   return node.gateChips.map((chip) => ({
     gateName: chip.gateName,
-    text:     GateCacheMarkModel.withCacheWordOf(chip.gateName, phase === null ? null : GateCacheMarkModel.gateCacheReportOf(gateCacheMarks, chip.gateName, phase)),
+    text:     GateCacheMarkModel.withCacheWordOf(chip.gateName, phase === null ? null : GateCacheMarkModel.gateCacheReportOf(gateCacheMarks, chip.gateName, phase, null)),
     change:   changeOfMark(chip.mark),
   }));
 }

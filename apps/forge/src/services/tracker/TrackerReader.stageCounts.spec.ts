@@ -56,7 +56,7 @@ const LIMITS: LifecycleLimits = {
 
 const OBSERVATIONS: PlaybookObservations = {
   mainLine:                     'main',
-  groupTargetPrefix:            'group-',
+  trackBranchPrefix:            'track-',
   installVersionChanged:        false,
   ticketIdsTouchingAgentConfig: [],
   closedDeliveryTurns:          [],

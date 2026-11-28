@@ -57,7 +57,7 @@ export class TrackerChanges {
     return { logged: [this.records.logger.log({ kind: 'hephaestus-set', fields: { state } }, at)], previousState };
   }
 
-  /** A ticket of each dependent that the crossing ticket's package change breaks was filed in the crossing ticket's group. */
+  /** A ticket of each dependent that the crossing ticket's package change breaks was filed on the crossing ticket's track. */
   recordDependentFixFiled(ticketId: string, fix: LogRecordFieldsOf<'dependent-fix-filed'>, at: string): Logged {
     this.records.requireTicket(ticketId);
     return { logged: [this.records.logger.log({ kind: 'dependent-fix-filed', ticketId, fields: { entity: fix.entity, fixTicketIds: [...fix.fixTicketIds] } }, at)] };
@@ -276,14 +276,14 @@ export class TrackerChanges {
    */
   recordGateRan(fields: LogRecordFieldsOf<'gate-ran'>, at: string): Logged {
     const {
-      tree, outcome, cached, cacheReports
+      tree, outcome, cached, cacheReports, track
     } = fields;
     const keepsCacheReports = cacheReports !== undefined && (cacheReports.gates.some((gate) => gate.cacheReport !== null) || this.logHoldsGateCacheReports());
     return {
       logged: [this.records.logger.log({
         kind:   'gate-ran',
         fields: {
-          tree, outcome, cached, ...(keepsCacheReports ? { cacheReports } : {})
+          tree, outcome, cached, ...(keepsCacheReports ? { cacheReports } : {}), ...(track === undefined ? {} : { track })
         }
       }, at)]
     };

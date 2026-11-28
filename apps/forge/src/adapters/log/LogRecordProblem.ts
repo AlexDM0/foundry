@@ -19,6 +19,8 @@ import {
   JOB_KINDS,
   JOB_OUTCOMES,
   JOB_ROLES,
+  RETIRED_JOB_KINDS,
+  RETIRED_JOB_OUTCOMES,
   HEPHAESTUS_STOP_REASONS,
   JOB_STOP_MODES,
   PIPELINE_STEP_ENDINGS,
@@ -39,17 +41,22 @@ import {
   PIPELINE_SETUP_STEP_STATES,
   PIPELINE_SETUP_STEPS
 } from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
-import { FIRST_REPEAT_REVIEW_ROUND, FIRST_REVIEW_BAR_ROUND } from '../../domain/tracker-model/constants/ReviewRounds.ts';
-import { ENTITY_ASSIGNERS, TICKET_PRIORITIES, TICKET_SIZES } from '../../domain/tracker-model/constants/TicketFields.ts';
-import { BoardSettingsUtil }                                 from '../../domain/tracker-model/utils/BoardSettingsUtil.ts';
-import { VocabularyUtil }                                    from '../../domain/tracker-model/utils/VocabularyUtil.ts';
-import { JsonRecordUtil }                                    from '../../lib/json-record/JsonRecordUtil.ts';
-import type { LogListItems, LogRecordProblem }               from '../../shared/@types/LogFileProblem.ts';
-import { StoredValueUtil }                                   from '../utils/StoredValueUtil.ts';
-import { LogRecordMappingUtil }                              from './utils/LogRecordMappingUtil.ts';
-import { ReviewRecordFieldsUtil }                            from './utils/ReviewRecordFieldsUtil.ts';
+import { FIRST_REPEAT_REVIEW_ROUND, FIRST_REVIEW_BAR_ROUND }         from '../../domain/tracker-model/constants/ReviewRounds.ts';
+import { ENTITY_ASSIGNERS, TICKET_PRIORITIES, TICKET_SIZES }         from '../../domain/tracker-model/constants/TicketFields.ts';
+import { TRACK_KIND_PENDING_CAUSES, TRACK_KINDS, TRACK_MERGE_KINDS } from '../../domain/tracker-model/constants/TrackFields.ts';
+import { BoardSettingsUtil }                                         from '../../domain/tracker-model/utils/BoardSettingsUtil.ts';
+import { VocabularyUtil }                                            from '../../domain/tracker-model/utils/VocabularyUtil.ts';
+import { JsonRecordUtil }                                            from '../../lib/json-record/JsonRecordUtil.ts';
+import type { LogListItems, LogRecordProblem }                       from '../../shared/@types/LogFileProblem.ts';
+import { StoredValueUtil }                                           from '../utils/StoredValueUtil.ts';
+import { LogRecordMappingUtil }                                      from './utils/LogRecordMappingUtil.ts';
+import { ReviewRecordFieldsUtil }                                    from './utils/ReviewRecordFieldsUtil.ts';
 
 type UnknownObject = Record<string, unknown>;
+
+/** The log is append-only, so a kind or outcome a log from before tracks holds still reads, though nothing logs it any more. */
+const LOGGED_JOB_KINDS:    readonly string[] = [...JOB_KINDS, ...RETIRED_JOB_KINDS];
+const LOGGED_JOB_OUTCOMES: readonly string[] = [...JOB_OUTCOMES, ...RETIRED_JOB_OUTCOMES];
 
 /** `path` is the field as the problem names it, `fields.<name>`. */
 type FieldShapeCheck = (value: unknown, path: string) => LogRecordProblem | null;
@@ -188,9 +195,9 @@ const CHECK_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, FieldShapeCheck>> = 
   'review-claims':            ReviewRecordFieldsUtil.claimsProblem,
   'review-findings':          ReviewRecordFieldsUtil.findingsProblem,
   'nullable-text':            (value, path) => (value === null ? null : textProblem(value, path)),
-  'job-kind':                 (value, path) => vocabularyProblem(LogRecordMappingUtil.currentJobNameOf(value), path, JOB_KINDS),
+  'job-kind':                 (value, path) => vocabularyProblem(LogRecordMappingUtil.currentJobNameOf(value), path, LOGGED_JOB_KINDS),
   'job-role':                 (value, path) => (value === null ? null : vocabularyProblem(LogRecordMappingUtil.currentJobNameOf(value), path, JOB_ROLES)),
-  'job-outcome':              (value, path) => vocabularyProblem(value, path, JOB_OUTCOMES),
+  'job-outcome':              (value, path) => vocabularyProblem(value, path, LOGGED_JOB_OUTCOMES),
   'interruption-cause':       (value, path) => vocabularyProblem(value, path, INTERRUPTION_CAUSES),
   'child-instance':           (value, path) => wholeNumberAtLeastProblem(value, path, FIRST_CHILD_INSTANCE),
   'permission-names':         (value, path) => listOfTextProblem(value, path, 'permission-names'),
@@ -232,6 +239,10 @@ const CHECK_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, FieldShapeCheck>> = 
   'flint-brain-starter':      (value, path) => vocabularyProblem(value, path, FLINT_BRAIN_STARTERS),
   'flint-brain-ended-reason': (value, path) => vocabularyProblem(value, path, FLINT_BRAIN_ENDED_REASONS),
   'entity-assigner':          (value, path) => vocabularyProblem(value, path, ENTITY_ASSIGNERS),
+  'track-kind':               (value, path) => vocabularyProblem(value, path, TRACK_KINDS),
+  'optional-track-kind':      (value, path) => (value === undefined ? null : vocabularyProblem(value, path, TRACK_KINDS)),
+  'track-merge-kind':         (value, path) => vocabularyProblem(value, path, TRACK_MERGE_KINDS),
+  'track-kind-pending-cause': (value, path) => vocabularyProblem(value, path, TRACK_KIND_PENDING_CAUSES),
 };
 
 function kindIsKnown(kind: unknown): kind is LogRecordKind {

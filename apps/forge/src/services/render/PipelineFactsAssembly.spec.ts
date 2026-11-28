@@ -652,6 +652,46 @@ describe('the choices, profile runs and history', () => {
       ]);
     });
 
+    test('keep a proto-track\'s profile run and its job\'s gate run off the board\'s gate of the same name, and the board\'s off the track\'s', () => {
+      const boardReading = profilesReadingOf('verify', 'build', 'partial');
+      const boardRuns = boardReading.verdict === 'readable' ? boardReading.profiles.runs : [];
+      const trackRun: GateProfileRun = {
+        profileRunId:        'P2',
+        setupId:             null,
+        track:               'example-proto',
+        phase:               'build',
+        gate:                { name: 'verify', run: 'bun run verify' },
+        gateHash:            'h',
+        prepare:             [],
+        state:               'passed',
+        stopRequested:       false,
+        elapsedMilliseconds: 400,
+        cacheReport:         'hit',
+      };
+      const gateProfilesReading: GateProfilesReading = {
+        verdict:  'readable',
+        profiles: {
+          formatVersion: 1, nextRunNumber: 3, runs: [...boardRuns, trackRun], extra: []
+        },
+      };
+      const trackJobRun: LogRecord = {
+        kind:   'gate-ran',
+        at:     AT,
+        fields: {
+          tree: 'example-tree', outcome: 'passed', cached: false, cacheReports: { phase: 'build', gates: [{ gateName: 'verify', cacheReport: 'miss' }] }, track: 'example-proto'
+        }
+      };
+      const facts = pipelineFactsOf(inputOf({ gateProfilesReading, logRecords: [trackJobRun] }));
+
+      expect(facts.profileRuns.map((run) => [run.profileRunId, run.track])).toEqual([['P1', undefined], ['P2', 'example-proto']]);
+      expect(facts.gateCacheMarks).toEqual([
+        { gateName: 'verify', phase: 'build', cacheReport: 'partial' },
+        {
+          track: 'example-proto', gateName: 'verify', phase: 'build', cacheReport: 'miss'
+        },
+      ]);
+    });
+
     test('mark nothing on a board whose gates never reported', () => {
       const unreported: LogRecord = { kind: 'gate-ran', at: AT, fields: { tree: 'example-tree', outcome: 'passed', cached: false } };
       expect(pipelineFactsOf(inputOf({ logRecords: [unreported], gateProfilesReading: profilesReadingOf('verify', 'build', null) })).gateCacheMarks).toEqual([]);

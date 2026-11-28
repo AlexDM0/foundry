@@ -18,12 +18,13 @@ import type {
   LogRecordFieldsOf,
   RetiredDispatcherState
 } from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { ViewRange }                          from '../../domain/tracker-model/@types/TrackerProgress.ts';
-import { TokenCountUtil }                          from '../../lib/token-count/TokenCountUtil.ts';
-import type { IdentifiedLogEntry, WordedLogEntry } from '../../shared/@types/WordedLogEntry.ts';
-import type { MovedToStatus }                      from './StatusWordingUtil.ts';
-import { StatusWordingUtil }                       from './StatusWordingUtil.ts';
-import { TicketPhraseUtil }                        from './TicketPhraseUtil.ts';
+import type { TrackKind, TrackKindPendingCause, TrackMergeKind } from '../../domain/tracker-model/@types/Track.ts';
+import type { ViewRange }                                        from '../../domain/tracker-model/@types/TrackerProgress.ts';
+import { TokenCountUtil }                                        from '../../lib/token-count/TokenCountUtil.ts';
+import type { IdentifiedLogEntry, WordedLogEntry }               from '../../shared/@types/WordedLogEntry.ts';
+import type { MovedToStatus }                                    from './StatusWordingUtil.ts';
+import { StatusWordingUtil }                                     from './StatusWordingUtil.ts';
+import { TicketPhraseUtil }                                      from './TicketPhraseUtil.ts';
 
 type TicketMoveKind = 'ticket-reopened' | 'ticket-started' | 'ticket-finished' | 'ticket-approved' | 'ticket-delivered';
 
@@ -34,6 +35,33 @@ const STATUS_REACHED_BY_MOVE_KIND: Readonly<Record<TicketMoveKind, MovedToStatus
   'ticket-approved':  'reviewed',
   'ticket-delivered': 'delivered',
 };
+
+const TRACK_KIND_TEXT: Readonly<Record<TrackKind, string>> = {
+  normal: 'a normal track',
+  proto:  'a proto-track',
+};
+
+const TRACK_MERGE_TEXT: Readonly<Record<TrackMergeKind, string>> = {
+  'merge-to-main': 'to merge it to main',
+  'bring-main-in': 'to bring main in',
+};
+
+const TRACK_KIND_PENDING_CAUSE_TEXT: Readonly<Record<TrackKindPendingCause, string>> = {
+  'user':                        'User cancelled it',
+  'ticket-left-the-track':       'its ticket left the track',
+  'ticket-abandoned':            'its ticket was abandoned',
+  'ticket-settled-by-hand':      'its ticket was settled by hand',
+  'proto-track-beside-entities': 'the board holds entities now',
+  'track-merged':                'the track merges to main',
+};
+
+function trackProposalTextOf(ticketId: string, proposal: LogRecordFieldsOf<'ticket-track-proposal-set'>): string {
+  if (proposal.epicKey === undefined) return `Ticket #${ticketId} proposes no new track`;
+  const kindText   = proposal.trackKind === undefined ? '' : ` as ${TRACK_KIND_TEXT[proposal.trackKind]}`;
+  const titleText  = proposal.title === undefined ? '' : ` (${proposal.title})`;
+  const reasonText = proposal.reason === undefined ? '' : `: ${proposal.reason}`;
+  return `Ticket #${ticketId} proposes the new track ${proposal.epicKey}${titleText}${kindText}${reasonText}`;
+}
 
 function retiredDispatcherStateTextOf(state: RetiredDispatcherState, runId: string | null): string {
   return runId === null ? state : `${state} (run ${runId})`;
@@ -141,12 +169,15 @@ function sentenceOf(record: LogRecordContent): string {
       return `Ticket #${record.ticketId} no longer held ${record.fields.hold}, as User asked to resume it`;
     case 'ticket-content-restored':
       return `Ticket #${record.ticketId} title and body restored to the content kept at its commit`;
+    // The three retired kinds below are read in an older log and never logged: groups and release tickets became tracks.
     case 'ticket-release-marked':
       return `Ticket #${record.ticketId} marked as the release ticket of group ${record.fields.group}`;
     case 'ticket-release-cleared':
       return `Ticket #${record.ticketId} no longer marked as its group's release ticket`;
     case 'ticket-grouped':
       return `Ticket #${record.ticketId} in group ${record.fields.group}`;
+    case 'ticket-track-proposal-set':
+      return trackProposalTextOf(record.ticketId, record.fields);
     case 'ticket-epics-set':
       return `Ticket #${record.ticketId} belongs to ${epicsText(record.fields.epics)}`;
     case 'ticket-network-set':
@@ -158,7 +189,7 @@ function sentenceOf(record: LogRecordContent): string {
     case 'need-declared':
       return `Ticket #${record.ticketId} needs work in entity ${record.fields.entity}, declared by job ${record.fields.byJob}: ${record.fields.title}`;
     case 'dependent-fix-filed':
-      return `Ticket #${record.ticketId} breaks entity ${record.fields.entity}: ${TicketPhraseUtil.ticketReferencesText(record.fields.fixTicketIds)} filed in its group to fix it`;
+      return `Ticket #${record.ticketId} breaks entity ${record.fields.entity}: ${TicketPhraseUtil.ticketReferencesText(record.fields.fixTicketIds)} filed on its track to fix it`;
     case 'ticket-documents-opened':
       return `Ticket #${record.ticketId} opened its spec and plan`;
     case 'ticket-document-versioned':
@@ -197,6 +228,20 @@ function sentenceOf(record: LogRecordContent): string {
       return `Epic ${record.epicKey} edited: ${record.fields.title}`;
     case 'epic-removed':
       return `Epic ${record.epicKey} removed`;
+    case 'epic-track-marked':
+      return `Epic ${record.epicKey} became ${TRACK_KIND_TEXT[record.fields.trackKind]} as #${record.fields.byTicketId} was made ready`;
+    case 'track-kind-set':
+      return record.fields.afterTicketId === undefined
+        ? `Track ${record.epicKey} became ${TRACK_KIND_TEXT[record.fields.trackKind]}`
+        : `Track ${record.epicKey} became ${TRACK_KIND_TEXT[record.fields.trackKind]} as #${record.fields.afterTicketId} landed on it`;
+    case 'track-kind-pending-set':
+      return `Track ${record.epicKey} becomes ${TRACK_KIND_TEXT[record.fields.trackKind]} once #${record.fields.afterTicketId} lands on it`;
+    case 'track-kind-pending-cleared':
+      return `Track ${record.epicKey} keeps its kind: the waiting switch went, as ${TRACK_KIND_PENDING_CAUSE_TEXT[record.fields.cause]}`;
+    case 'track-merge-filed':
+      return `Track ${record.epicKey} filed #${record.fields.ticketId} ${TRACK_MERGE_TEXT[record.fields.trackMerge]}`;
+    case 'track-merged-to-main':
+      return `Track ${record.epicKey} merged to main at ${record.fields.commit}, delivering ${TicketPhraseUtil.ticketReferencesText(record.fields.ticketIds)}`;
     case 'draft-opened':
       return `Draft ${record.draftId} opened by ${record.fields.owner}: ${record.fields.title}`;
     case 'draft-claimed':
@@ -507,6 +552,11 @@ function ticketIdsConcernedBy(record: LogRecordContent): string[] {
   if (record.kind === 'draft-closed' || record.kind === 'job-launched' || record.kind === 'decision-opened' || record.kind === 'incident-opened') {
     return [...record.fields.ticketIds];
   }
+  if (record.kind === 'track-merged-to-main') return [...record.fields.ticketIds];
+  if (record.kind === 'track-merge-filed') return [record.fields.ticketId];
+  if (record.kind === 'epic-track-marked') return [record.fields.byTicketId];
+  if (record.kind === 'track-kind-pending-set') return [record.fields.afterTicketId];
+  if (record.kind === 'track-kind-set' && record.fields.afterTicketId !== undefined) return [record.fields.afterTicketId];
   return 'ticketId' in record ? [record.ticketId] : [];
 }
 

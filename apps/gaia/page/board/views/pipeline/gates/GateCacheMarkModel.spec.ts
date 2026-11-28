@@ -1,6 +1,6 @@
 /**
  * The cache mark. What matters: a full hit reads "cached" and a partial one "partly cached", while a miss and no report have no mark and
- * leave the text alone; and a gate's report is its own mark in that phase, never the mark of another gate or phase.
+ * leave the text alone; and a gate's report is its own mark in that phase at its level, never the mark of another gate, phase or level.
  */
 import { describe, expect, test }          from 'bun:test';
 import type { BoardGateCacheMarkDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
@@ -18,14 +18,24 @@ describe('the cache mark', () => {
 
   test('takes a gate\'s report from its own mark in the phase, never another gate\'s or another phase\'s', () => {
     const marks: BoardGateCacheMarkDocument[] = [{
-      entity: null, gateName: 'lint', phase: 'build', cacheReport: 'hit'
+      entity: null, track: null, gateName: 'lint', phase: 'build', cacheReport: 'hit'
     }, {
-      entity: null, gateName: 'tests', phase: 'merge', cacheReport: 'partial'
+      entity: null, track: null, gateName: 'tests', phase: 'merge', cacheReport: 'partial'
     }];
     expect([
-      GateCacheMarkModel.gateCacheReportOf(marks, 'lint', 'build'),
-      GateCacheMarkModel.gateCacheReportOf(marks, 'tests', 'build'),
-      GateCacheMarkModel.gateCacheReportOf(marks, 'lint', 'merge'),
+      GateCacheMarkModel.gateCacheReportOf(marks, 'lint', 'build', null),
+      GateCacheMarkModel.gateCacheReportOf(marks, 'tests', 'build', null),
+      GateCacheMarkModel.gateCacheReportOf(marks, 'lint', 'merge', null),
     ]).toEqual(['hit', null, null]);
+  });
+
+  test('takes a proto-track\'s mark only at the track, never at the board\'s gate of the same name', () => {
+    const marks: BoardGateCacheMarkDocument[] = [{
+      entity: null, track: 'example-track', gateName: 'lint', phase: 'build', cacheReport: 'hit'
+    }];
+    expect([
+      GateCacheMarkModel.gateCacheReportOf(marks, 'lint', 'build', null),
+      GateCacheMarkModel.gateCacheReportOf(marks, 'lint', 'build', 'example-track'),
+    ]).toEqual([null, 'hit']);
   });
 });

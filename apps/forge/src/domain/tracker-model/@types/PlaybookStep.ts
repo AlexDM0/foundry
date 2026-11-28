@@ -42,7 +42,8 @@ export interface PlaybookLaunchStage {
 }
 
 export type PlaybookStep =
-  | { kind: 'launch-build'; ticketId: string; attempt: number; base: string } & PlaybookLaunchStage
+  // `base` is where a fresh worktree forks off, `target` where the ticket lands: they differ only for a merge-to-main ticket.
+  | { kind: 'launch-build'; ticketId: string; attempt: number; base: string; target: string } & PlaybookLaunchStage
   | { kind: 'launch-review'; ticketId: string; round: number; target: string } & PlaybookLaunchStage
   // `instructed`: User's resume, or an answer to the job's question, came after its newest interruption; it sets `crashResumes` back to 0.
   | { kind: 'resume-job'; jobId: string; instructed: boolean }
@@ -73,8 +74,8 @@ export type PlaybookStep =
 /** What Hephaestus saw outside the board, passed in as values so the policy reaches no git, process or file. */
 export interface PlaybookObservations {
   mainLine:                     string;
-  /** A group ticket's work goes to this prefix followed by its group's name. */
-  groupTargetPrefix:            string;
+  /** A track ticket's work goes to this prefix followed by its track's epic key. */
+  trackBranchPrefix:            string;
   installVersionChanged:        boolean;
   /** The tickets whose branch changed agent configuration. */
   ticketIdsTouchingAgentConfig: readonly string[];

@@ -131,7 +131,19 @@ function dependentsOfThePackageOf(pipeline: Readonly<Pipeline> | null, job: Read
   return EntityOwnershipUtil.dependentsOf(pipeline.entities, [job.entity]);
 }
 
+/**
+ * The pipeline a worktree job's gates read before any Board is at hand: its proto-track's set on a track target, the board's on the main
+ * line. Every write keeps `tracks` exactly in step with the proto-track marks, so it reads the set `Board.lineGatePipelineOf` resolves.
+ */
+function lineGatePipelineOfJob(pipeline: Readonly<Pipeline> | null, job: Readonly<Pick<Job, 'target'>>, trackBranchPrefix: string): Readonly<Pipeline> | null {
+  const target = job.target ?? '';
+  if (pipeline === null || !target.startsWith(trackBranchPrefix)) return pipeline;
+  const epicKey = target.slice(trackBranchPrefix.length);
+  return pipeline.tracks !== undefined && Object.hasOwn(pipeline.tracks, epicKey) ? PipelineUtil.trackPipelineOf(pipeline, epicKey) : pipeline;
+}
+
 export const JobPipelines = Object.freeze({
+  lineGatePipelineOfJob,
   entityHomesOf,
   projectScopeOf,
   stepsPipelineOf,

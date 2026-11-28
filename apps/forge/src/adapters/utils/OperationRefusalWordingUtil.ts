@@ -6,6 +6,7 @@ import type { JobMoveTarget }                                from '../../domain/
 import type { NeedGap }                                      from '../../domain/tracker-model/@types/Need.ts';
 import type { TaskStatus }                                   from '../../domain/tracker-model/@types/Task.ts';
 import type { IncompleteTicket, ReadinessGap, TicketStatus } from '../../domain/tracker-model/@types/Ticket.ts';
+import type { TrackKind }                                    from '../../domain/tracker-model/@types/Track.ts';
 import type { BoardRefusalDetail }                           from '../../domain/tracker-model/BoardRefusal.ts';
 import { LEGAL_SOURCE_STATES_FOR_JOB_MOVE }                  from '../../domain/tracker-model/constants/JobMoveLegality.ts';
 import { TICKET_STATUSES_WITH_EDITABLE_CONTENT }             from '../../domain/tracker-model/constants/Statuses.ts';
@@ -132,7 +133,130 @@ function ticketMoveArgumentsFor(ticketId: string, targetStatus: TaskStatus): str
   return STATUSES_A_TICKET_VERB_REACHES.has(targetStatus) ? `${StatusWordingUtil.verbFor(targetStatus)} ${ticketId}` : `status ${ticketId} ${targetStatus}`;
 }
 
+/** The refusals a track's rules give; their API sentence is also what a client shows on a command it cannot press. */
+const TRACK_REFUSAL_REASONS = [
+  'ticket-on-two-tracks',
+  'track-of-a-started-ticket',
+  'not-a-track',
+  'track-is-merging-to-main',
+  'track-has-unsettled-tickets',
+  'track-has-nothing-landed',
+  'bring-main-in-already-open',
+  'track-already-of-that-kind',
+  'proto-track-beside-entities',
+  'proto-track-without-a-pipeline',
+  'switch-after-a-ticket-off-the-track',
+  'switch-after-a-settled-ticket',
+  'no-pending-track-kind-switch',
+  'track-proposal-names-a-track',
+  'track-proposal-of-a-former-track',
+  'track-mark-over-open-tickets',
+  'track-merge-ticket-line-fixed',
+  'epic-is-a-track',
+  'claim-after-a-ticket-off-its-track',
+  'track-level-of-a-normal-track',
+  'track-gates-moved',
+  'track-edits-of-a-normal-track',
+  'entities-beside-proto-tracks',
+  'track-is-landing',
+  'track-merge-ticket-closed',
+  'track-ticket-awaits-its-merge',
+  'track-merge-ticket-by-hand',
+  'job-of-a-retired-kind',
+] as const satisfies readonly BoardRefusalDetail['reason'][];
+
+type TrackRefusalDetail = Extract<BoardRefusalDetail, { reason: (typeof TRACK_REFUSAL_REASONS)[number] }>;
+
+const TRACK_KIND_NAME: Readonly<Record<TrackKind, string>> = { normal: 'normal track', proto: 'proto-track' };
+
+function detailIsATrackRefusal(detail: BoardRefusalDetail): detail is TrackRefusalDetail {
+  return (TRACK_REFUSAL_REASONS as readonly string[]).includes(detail.reason);
+}
+
+/** `#227 and #233`, `#227, #230 and #233`: the ids with "and" before the last. */
+function ticketsJoinedText(ticketIds: readonly string[]): string {
+  return wordsJoinedText(ticketIds.map((ticketId) => `#${ticketId}`));
+}
+
+function wordsJoinedText(words: readonly string[]): string {
+  if (words.length <= 1) return words.join('');
+  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1] ?? ''}`;
+}
+
+/** The sentence the API serves; the command line adds what to run where a verb helps, and that nothing was written. */
+function trackRefusalApiSentenceOf(detail: TrackRefusalDetail): string {
+  switch (detail.reason) {
+    case 'ticket-on-two-tracks':
+      return `Ticket #${detail.ticketId} would be on two tracks, ${wordsJoinedText(detail.epicKeys)}; a ticket is on one track at most.`;
+    case 'track-of-a-started-ticket':
+      return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)}: its line is fixed once an agent picks it up.`;
+    case 'not-a-track':                    return `Epic ${detail.epicKey} is not a track.`;
+    case 'track-is-merging-to-main':
+      return `Track ${detail.epicKey} is merging to main with #${detail.mergeTicketId}: nothing joins, reopens or lands on it until that ends.`;
+    case 'track-has-unsettled-tickets':    return `Waits on ${ticketsJoinedText(detail.ticketIds)}.`;
+    case 'track-has-nothing-landed':       return `No ticket has landed on track ${detail.epicKey} yet.`;
+    case 'bring-main-in-already-open':     return `Track ${detail.epicKey} already brings main in with #${detail.ticketId}.`;
+    case 'track-already-of-that-kind':     return `Track ${detail.epicKey} is a ${TRACK_KIND_NAME[detail.trackKind]} already.`;
+    case 'proto-track-beside-entities':    return `A ${PRODUCT_NAMES.PROGRAM} with entities runs normal tracks only.`;
+    case 'proto-track-without-a-pipeline': return 'A proto-track copies the board\'s gates, and this board has no pipeline yet.';
+    case 'switch-after-a-ticket-off-the-track': return `Ticket #${detail.ticketId} is not on track ${detail.epicKey}.`;
+    case 'switch-after-a-settled-ticket':
+      return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)}: it lands on the track no more.`;
+    case 'no-pending-track-kind-switch':   return `Track ${detail.epicKey} has no switch waiting.`;
+    case 'track-proposal-names-a-track':   return `${detail.epicKey} is a track already: put the ticket on it.`;
+    case 'track-proposal-of-a-former-track':
+      return `Epic ${detail.epicKey} was a track and merged to main; it cannot be a track again yet.`;
+    case 'track-mark-over-open-tickets':
+      return `Epic ${detail.epicKey} has started tickets (${TicketPhraseUtil.ticketReferencesText(detail.ticketIds)}): `
+        + 'it becomes a track only while its tickets are drafts or wait for review.';
+    case 'track-merge-ticket-line-fixed':  return `Ticket #${detail.ticketId} merges its track: its line cannot change.`;
+    case 'epic-is-a-track':                return `Epic ${detail.epicKey} is a track: merge it to main before removing it.`;
+    case 'claim-after-a-ticket-off-its-track':
+      return `Ticket #${detail.ticketId} and #${detail.afterTicketId} are not on one track, so one agent cannot work them in a row.`;
+    case 'track-level-of-a-normal-track':
+      return `Track ${detail.epicKey} runs the board's gates; switch it to a proto-track to edit its own.`;
+    case 'track-gates-moved':              return `The gates of track ${detail.epicKey} changed since this draft first edited them.`;
+    case 'track-edits-of-a-normal-track':
+      return `The draft edits tracks that run the board's gates now: ${detail.epicKeys.join(', ')}. Undo those edits first.`;
+    case 'entities-beside-proto-tracks':
+      return `The draft adds entities, and ${detail.epicKeys.join(', ')} run their own gates: `
+        + `a ${PRODUCT_NAMES.PROGRAM} with entities runs normal tracks only. Switch them to normal tracks first.`;
+    case 'track-is-landing':               return `Track ${detail.epicKey} is landing #${detail.ticketId} now; try again once it has landed.`;
+    case 'track-merge-ticket-closed':
+      return `Ticket #${detail.ticketId} merged its track and is ${StatusWordingUtil.statusTextFor(detail.status)}: `
+        + 'press Merge to main or Bring main in again instead.';
+    case 'track-ticket-awaits-its-merge':
+      return `Ticket #${detail.ticketId} has landed on track ${detail.epicKey}: it is delivered when the track merges to main.`;
+    case 'track-merge-ticket-by-hand':     return `Ticket #${detail.ticketId} merges its track: only its Airlock lands it.`;
+    case 'job-of-a-retired-kind':          return `Job ${detail.jobId} was a ${detail.kind} job, a kind this ${PRODUCT_NAMES.PROGRAM} no longer runs.`;
+  }
+}
+
+/** The command line's advice beside a track refusal, where a verb helps; empty where the sentence says all there is. */
+function trackRefusalCommandLineAdviceOf(detail: TrackRefusalDetail): string {
+  switch (detail.reason) {
+    case 'not-a-track':
+      return `Run \`${PRODUCT_NAMES.PROGRAM} track list\` to see the tracks.`;
+    case 'track-has-unsettled-tickets':
+      return `Track ${detail.epicKey} merges to main once each of them is reviewed, delivered or abandoned.`;
+    case 'no-pending-track-kind-switch':
+      return `\`${PRODUCT_NAMES.PROGRAM} track show ${detail.epicKey}\` shows the track.`;
+    default:
+      return '';
+  }
+}
+
+function trackRefusalSentenceOf(detail: TrackRefusalDetail, channel: RefusalChannel): string {
+  if (channel === 'api') return trackRefusalApiSentenceOf(detail);
+  if (detail.reason === 'track-merge-ticket-closed') {
+    return `Ticket #${detail.ticketId} merged its track and is ${StatusWordingUtil.statusTextFor(detail.status)}: run `
+      + `\`${PRODUCT_NAMES.PROGRAM} track merge <key>\` or \`${PRODUCT_NAMES.PROGRAM} track bring-main-in <key>\` again instead. ${NOTHING_WAS_WRITTEN}`;
+  }
+  return sentencesOf(trackRefusalApiSentenceOf(detail), trackRefusalCommandLineAdviceOf(detail), NOTHING_WAS_WRITTEN);
+}
+
 function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChannel): string {
+  if (detailIsATrackRefusal(detail)) return trackRefusalSentenceOf(detail, channel);
   switch (detail.reason) {
     case 'unknown-task':
       return sentencesOf(`There is no task #${detail.taskId}.`, adviceFor(channel, `Run \`${PRODUCT_NAMES.PROGRAM} status\` to see the rows this tracker holds.`, ''));
@@ -257,9 +381,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'claim-after-a-ticket-not-in-review':
       return `Ticket #${detail.ticketId} was not claimed after #${detail.afterTicketId}: #${detail.afterTicketId} is ${StatusWordingUtil.statusTextFor(detail.status)}, `
         + `and ${adviceFor(channel, '--after names', 'a claim after another ticket takes')} a predecessor that is in-review. ${NOTHING_WAS_WRITTEN}`;
-    case 'claim-after-a-ticket-outside-the-bundle':
-      return `Ticket #${detail.ticketId} was not claimed after #${detail.afterTicketId}: `
-        + `the two are not in one release bundle of the same group. ${NOTHING_WAS_WRITTEN}`;
     case 'claim-after-a-ticket-it-does-not-wait-on':
       return `Ticket #${detail.ticketId} was not claimed after #${detail.afterTicketId}: `
         + `it does not wait on #${detail.afterTicketId}. ${NOTHING_WAS_WRITTEN}`;
@@ -287,17 +408,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'malformed-epic-key':
       return `"${detail.epicKey}" is not a usable epic key: a key is lower-case letters and digits, in words joined by single hyphens, `
         + `such as \`checkout-redesign\`, and not a device name Windows reserves (con, prn, aux, nul, com1-9, lpt1-9). ${NOTHING_WAS_WRITTEN}`;
-    case 'malformed-group-name':
-      return `"${detail.group}" is not a usable group name: a group is lower-case letters and digits, in words joined by single hyphens, `
-        + `such as \`checkout-redesign\`, on every OS. ${NOTHING_WAS_WRITTEN}`;
-    case 'group-name-case-twin':
-      return `Group "${detail.group}" differs from the existing group "${detail.existingGroup}" only in case, and a case-insensitive `
-        + `file system gives both one branch and one worktree. ${NOTHING_WAS_WRITTEN}`;
-    case 'group-of-a-settled-ticket':
-      return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)}, and it was not put into a group: `
-        + `no agent will work it again. ${NOTHING_WAS_WRITTEN}`;
-    case 'ticket-already-in-a-group':
-      return `Ticket #${detail.ticketId} is already in group ${detail.group}, and a ticket stays in the group it is in. ${NOTHING_WAS_WRITTEN}`;
     case 'epic-already-exists':
       return `There is already an epic ${detail.epicKey}. Nothing was written; `
         + `${adviceFor(channel, `\`${PRODUCT_NAMES.PROGRAM} epic edit ${detail.epicKey}\` changes it`, 'edit that epic to change it')}.`;
@@ -509,6 +619,11 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         + `it changed since it was read. ${NOTHING_WAS_WRITTEN} Read it again, then edit.`;
     case 'no-draft-edits':
       return `The edit of pipeline setup ${detail.setupId} names no change. ${NOTHING_WAS_WRITTEN}`;
+    case 'agent-draft-edit-outside-its-level':
+      return detail.openedAtTrack === null
+        ? `Pipeline setup ${detail.setupId} was not opened at a track, and its agent proposed ${detail.field}, a track's field. ${NOTHING_WAS_WRITTEN}`
+        : `Pipeline setup ${detail.setupId} was opened at track ${detail.openedAtTrack}, and its agent proposed ${detail.field}, outside that track. `
+          + NOTHING_WAS_WRITTEN;
     case 'draft-edit-name-mismatch':
       return `The edit of ${detail.field} names ${detail.name}: a gate or prepare step keeps the name its field gives it. ${NOTHING_WAS_WRITTEN}`;
     case 'prepare-order-not-a-reorder':
@@ -596,24 +711,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `Ticket #${detail.ticketId} is not held. ${NOTHING_WAS_WRITTEN}`;
     case 'ticket-not-interrupted':
       return `Ticket #${detail.ticketId} has no interrupted job and no hold an interruption put on, so there is nothing of it to resume. ${NOTHING_WAS_WRITTEN}`;
-    case 'release-mark-of-a-settled-ticket':
-      return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)}, and its release mark was not ${detail.action === 'mark' ? 'set' : 'cleared'}: `
-        + `no agent will work it again. ${NOTHING_WAS_WRITTEN}`;
-    case 'release-mark-of-an-ungrouped-ticket':
-      return `Ticket #${detail.ticketId} belongs to no group, so it cannot be a group's release ticket. ${NOTHING_WAS_WRITTEN}`;
-    case 'group-already-has-a-release-ticket':
-      return detail.releaseTicketId === detail.ticketId
-        ? `Ticket #${detail.ticketId} is already the release ticket of group ${detail.group}. ${NOTHING_WAS_WRITTEN}`
-        : `Group ${detail.group} already has its release ticket, #${detail.releaseTicketId}: `
-          + `clear ${adviceFor(channel, `it with \`${PRODUCT_NAMES.PROGRAM} ticket release-of ${detail.releaseTicketId} --clear\``, 'its release mark')} `
-          + `first. ${NOTHING_WAS_WRITTEN}`;
-    case 'ticket-is-not-a-release-ticket':
-      return `Ticket #${detail.ticketId} is not its group's release ticket. ${NOTHING_WAS_WRITTEN}`;
-    case 'reopen-beside-an-open-release-ticket':
-      return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)} `
-        + `and carries the release mark of group ${detail.group}, so it was not moved to ${detail.targetStatus}: `
-        + `the group already has its open release ticket, #${detail.releaseTicketId}, and a group has one. `
-        + `Clear that mark${adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} ticket release-of ${detail.releaseTicketId} --clear\``, '')} first. ${NOTHING_WAS_WRITTEN}`;
     case 'unknown-job':
       return `There is no job ${detail.jobId}. ${NOTHING_WAS_WRITTEN}`;
     case 'job-finished':
@@ -657,8 +754,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'higher-priority-queued':
       return `Ticket #${detail.ticketId} waits: ${TicketPhraseUtil.ticketReferencesText(detail.queuedTicketIds)} of a higher priority `
         + `queued to merge first. ${NOTHING_WAS_WRITTEN}`;
-    case 'refresh-beside-a-queued-release':
-      return `Group ${detail.group} is not refreshed: its release ticket #${detail.releaseTicketId} is queued to merge main itself. ${NOTHING_WAS_WRITTEN}`;
     case 'unknown-decision':
       return `There is no decision ${detail.decisionId}. ${NOTHING_WAS_WRITTEN}`;
     case 'decision-already-answered':
@@ -1096,7 +1191,7 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
 const ROLE_COMMAND_REFUSAL_TEXT: Readonly<Record<RoleCommandRefusalReason, string>> = {
   'hatch-identity-mismatch':           'a request may not name a job, a role or an admission; the Hatch folder says who sent it',
   'command-not-allowed-for-role':      'this job\'s role may not run it',
-  'worker-filing-flag':                'a worker files only a low finding, with --priority low and the flags a finding takes, and no group or dependency',
+  'worker-filing-flag':                'a worker files only a low finding, with --priority low and the flags a finding takes, and no track or dependency',
   'worker-filing-limit':               'this job has already filed as many findings as one job may',
   'not-own-draft':                     'it changes only a draft ticket this job filed',
   'not-own-draft-or-unclaimed-ticket': 'it sets the entity only of a draft ticket this job filed, or of a ticket ready for review or committed',

@@ -211,7 +211,7 @@ describe('profiling', () => {
     const lintRow = screen.getByRole('group', { name: /^Open the lint / });
     await clickSettled(within(lintRow).getByRole('button', { name: /not measured/ }));
     expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: 'S1', gateName: 'lint', phase: 'build', entity: null
+      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: 'S1', gateName: 'lint', phase: 'build', entity: null, track: null
     }]);
   });
 });
@@ -283,7 +283,7 @@ describe('monorepo mode', () => {
     const typecheckRow = screen.getByRole('group', { name: /^Open the typecheck / });
     await clickSettled(within(typecheckRow).getByRole('button', { name: /not measured/ }));
     expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: 'S1', gateName: 'typecheck', phase: 'build', entity: 'web'
+      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: 'S1', gateName: 'typecheck', phase: 'build', entity: 'web', track: null
     }]);
   });
 

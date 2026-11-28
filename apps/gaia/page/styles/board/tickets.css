@@ -46,7 +46,7 @@
 .board-tickets-table td:last-child { padding-right: 14px; }
 .board-tickets-table th { height: 32px; white-space: nowrap; font-size: var(--fs-micro); font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-4); }
 .board-tickets-column-id { width: 64px; }
-.board-tickets-column-track { width: 220px; }
+.board-tickets-column-stage-line { width: 220px; }
 .board-tickets-column-what { width: 280px; }
 .board-tickets-column-action { width: 136px; }
 .board-tickets-column-since { width: 112px; }
@@ -78,13 +78,16 @@
 .board-tickets-epic { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; font-size: var(--fs-small); color: var(--ink-muted); }
 .board-tickets-epic .board-epic-swatch { flex: none; width: 8px; height: 8px; }
 
+/* A draft's track chip leads its line, the plain epic after it. */
+.board-tickets-line-marks { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 3px; }
+
 /* An agent: its dot, its job id in mono, its role in small capitals in its state's ink, its tokens. */
 .board-tickets-agent { display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
 .board-tickets-job { font: 600 var(--fs-small)/1 var(--font-mono); color: var(--ink); }
 .board-tickets-role { font: 700 var(--fs-micro)/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--s-ink, var(--ink-muted)); }
 
-/* A draft's stage track: a bar over each stage's name, done in ink, User's in the waiting orange dashed, an agent's in orange. */
-.board-draft-track { display: flex; gap: 6px; }
+/* A draft's stage line: a bar over each stage's name, done in ink, User's in the waiting orange dashed, an agent's in orange. */
+.board-draft-stage-line { display: flex; gap: 6px; }
 .board-draft-step { display: flex; flex: 1 1 0; flex-direction: column; gap: 4px; min-width: 0; }
 .board-draft-step-bar { display: block; height: 3px; border-radius: var(--r-pill); background: var(--line-strong); }
 .board-draft-step-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-micro); line-height: 14px; color: var(--ink-4); }

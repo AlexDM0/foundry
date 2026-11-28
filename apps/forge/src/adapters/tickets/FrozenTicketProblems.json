@@ -110,9 +110,39 @@
     "sentence": "`effort` is not a known agent effort: extreme"
   },
   {
-    "case": "releasesGroup neither true nor null",
-    "stored": "---\nid: \"004\"\ntitle: \"Fix the export dialog\"\ntype: \"bug\"\nstatus: \"committed\"\nfiled: \"2026-09-18T09:00:00+02:00\"\nupdated: \"2026-09-18T09:00:00+02:00\"\nstarted: null\nfinished: null\ndelivered: null\nabandonedAt: null\ntask: null\nreleasesGroup: yes\n---\n# 004 — Fix the export dialog\n",
-    "sentence": "`releasesGroup` is neither true nor null: yes"
+    "case": "a stored releasesGroup key (retired)",
+    "stored": "---\nid: \"004\"\ntitle: \"Fix the export dialog\"\ntype: \"bug\"\nstatus: \"committed\"\nfiled: \"2026-09-18T09:00:00+02:00\"\nupdated: \"2026-09-18T09:00:00+02:00\"\nstarted: null\nfinished: null\ndelivered: null\nabandonedAt: null\ntask: null\nreleasesGroup: true\n---\n# 004 — Fix the export dialog\n",
+    "sentence": "`releasesGroup` is a retired key: tracks replaced release tickets; delete the line, on a delivered or abandoned ticket too"
+  },
+  {
+    "case": "a stored group key (retired)",
+    "stored": "---\nid: \"004\"\ntitle: \"Fix the export dialog\"\ntype: \"bug\"\nstatus: \"committed\"\nfiled: \"2026-09-18T09:00:00+02:00\"\nupdated: \"2026-09-18T09:00:00+02:00\"\nstarted: null\nfinished: null\ndelivered: null\nabandonedAt: null\ntask: null\ngroup: \"checkout\"\n---\n# 004 — Fix the export dialog\n",
+    "sentence": "`group` is a retired key: groups became tracks; delete the line, on a delivered or abandoned ticket too"
+  },
+  {
+    "case": "a stored group: null (retired)",
+    "stored": "---\nid: \"004\"\ntitle: \"Fix the export dialog\"\ntype: \"bug\"\nstatus: \"committed\"\nfiled: \"2026-09-18T09:00:00+02:00\"\nupdated: \"2026-09-18T09:00:00+02:00\"\nstarted: null\nfinished: null\ndelivered: null\nabandonedAt: null\ntask: null\ngroup: null\n---\n# 004 — Fix the export dialog\n",
+    "sentence": "`group` is a retired key: groups became tracks; delete the line, on a delivered or abandoned ticket too"
+  },
+  {
+    "case": "a proposed track that is not an epic key",
+    "stored": "---\nid: \"004\"\ntitle: \"Fix the export dialog\"\ntype: \"bug\"\nstatus: \"committed\"\nfiled: \"2026-09-18T09:00:00+02:00\"\nupdated: \"2026-09-18T09:00:00+02:00\"\nstarted: null\nfinished: null\ndelivered: null\nabandonedAt: null\ntask: null\nproposedTrack: \"Checkout Redesign\"\nproposedTrackTitle: \"Checkout redesign\"\nproposedTrackKind: \"normal\"\n---\n# 004 — Fix the export dialog\n",
+    "sentence": "`proposedTrack` is not an epic key: Checkout Redesign"
+  },
+  {
+    "case": "a proposed track without its title and kind",
+    "stored": "---\nid: \"004\"\ntitle: \"Fix the export dialog\"\ntype: \"bug\"\nstatus: \"committed\"\nfiled: \"2026-09-18T09:00:00+02:00\"\nupdated: \"2026-09-18T09:00:00+02:00\"\nstarted: null\nfinished: null\ndelivered: null\nabandonedAt: null\ntask: null\nproposedTrack: \"checkout-redesign\"\n---\n# 004 — Fix the export dialog\n",
+    "sentence": "a proposed track needs `proposedTrackTitle` and `proposedTrackKind` beside the keys it has"
+  },
+  {
+    "case": "a proposed track kind that is no track kind",
+    "stored": "---\nid: \"004\"\ntitle: \"Fix the export dialog\"\ntype: \"bug\"\nstatus: \"committed\"\nfiled: \"2026-09-18T09:00:00+02:00\"\nupdated: \"2026-09-18T09:00:00+02:00\"\nstarted: null\nfinished: null\ndelivered: null\nabandonedAt: null\ntask: null\nproposedTrack: \"checkout-redesign\"\nproposedTrackTitle: \"Checkout redesign\"\nproposedTrackKind: \"experimental\"\n---\n# 004 — Fix the export dialog\n",
+    "sentence": "`proposedTrackKind` is neither `normal` nor `proto`: experimental"
+  },
+  {
+    "case": "a track merge that is no track-merge kind",
+    "stored": "---\nid: \"004\"\ntitle: \"Fix the export dialog\"\ntype: \"bug\"\nstatus: \"committed\"\nfiled: \"2026-09-18T09:00:00+02:00\"\nupdated: \"2026-09-18T09:00:00+02:00\"\nstarted: null\nfinished: null\ndelivered: null\nabandonedAt: null\ntask: null\ntrackMerge: \"release\"\n---\n# 004 — Fix the export dialog\n",
+    "sentence": "`trackMerge` is neither `merge-to-main` nor `bring-main-in`: release"
   },
   {
     "case": "dependsOn names something that is not a ticket number",

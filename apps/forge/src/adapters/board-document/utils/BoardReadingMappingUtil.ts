@@ -16,6 +16,7 @@ import type {
 
 import type { PipelineAgentRole }                                                                              from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { Task }                                                                                           from '../../../domain/tracker-model/@types/Task.ts';
+import type { TicketLine }                                                                                     from '../../../domain/tracker-model/@types/Track.ts';
 import type { JobOffers, TicketOffers }                                                                        from '../../../domain/tracker-model/MoveOffers.ts';
 import { CONCURRENCY_LIMIT_CEILING_AGENTS, DEFAULT_CONCURRENCY_LIMIT_AGENTS, LOWEST_CONCURRENCY_LIMIT_AGENTS } from '../../../domain/tracker-model/constants/ConcurrencyLimits.ts';
 import { jobStopHoldOf }                                                                                       from '../../../domain/tracker-model/constants/JobStopHolds.ts';
@@ -28,23 +29,20 @@ import {
   FIXED_DOCUMENTS_OF_ROLE,
   RE_REVIEW_THRESHOLD_STEP_LINES
 } from '../../../domain/tracker-model/constants/PipelineDefaults.ts';
-import { FIRST_REPEAT_REVIEW_ROUND }         from '../../../domain/tracker-model/constants/ReviewRounds.ts';
-import {
-  TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP,
-  TICKET_STATUSES_THAT_CLOSE_A_TICKET,
-  TICKET_STATUSES_THAT_SETTLE_A_DEPENDENCY
-} from '../../../domain/tracker-model/constants/Statuses.ts';
-import { DEFAULT_TICKET_PRIORITY }                                 from '../../../domain/tracker-model/constants/TicketFields.ts';
-import { TicketDefaultsUtil }                                      from '../../../domain/tracker-model/utils/TicketDefaultsUtil.ts';
-import type { PageTicket, PageTicketFacts }                        from '../../../shared/@types/PagePayload.ts';
-import { DISPATCH_PROTOCOL }                                       from '../../../shared/constants/DispatchProtocol.ts';
-import { DEFAULT_AGENT_PAIR_OF_ROLE, WORKER_EFFORT, WORKER_MODEL } from '../../../shared/constants/HephaestusLimits.ts';
-import type { AttentionEntry }                                     from '../../../shared/monitor/AttentionEntries.ts';
-import type { TodayFigures }                                       from '../../../shared/monitor/TodayFigures.ts';
-import { type HeaderWarningFacts, NoticeWordingUtil }              from '../../../shared/monitor/utils/NoticeWordingUtil.ts';
-import { RefusalDocumentUtil }                                     from '../../utils/RefusalDocumentUtil.ts';
-import { UnreadableFileProblemWordingUtil }                        from '../../utils/UnreadableFileProblemWordingUtil.ts';
-import { BoardPipelineMappingUtil }                                from './BoardPipelineMappingUtil.ts';
+import { FIRST_REPEAT_REVIEW_ROUND }                                                   from '../../../domain/tracker-model/constants/ReviewRounds.ts';
+import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP, TICKET_STATUSES_THAT_CLOSE_A_TICKET } from '../../../domain/tracker-model/constants/Statuses.ts';
+import { DEFAULT_TICKET_PRIORITY }                                                     from '../../../domain/tracker-model/constants/TicketFields.ts';
+import { TicketDefaultsUtil }                                                          from '../../../domain/tracker-model/utils/TicketDefaultsUtil.ts';
+import { TicketDependencyUtil }                                                        from '../../../domain/tracker-model/utils/TicketDependencyUtil.ts';
+import type { PageTicket, PageTicketFacts }                                            from '../../../shared/@types/PagePayload.ts';
+import { DISPATCH_PROTOCOL }                                                           from '../../../shared/constants/DispatchProtocol.ts';
+import { DEFAULT_AGENT_PAIR_OF_ROLE, WORKER_EFFORT, WORKER_MODEL }                     from '../../../shared/constants/HephaestusLimits.ts';
+import type { AttentionEntry }                                                         from '../../../shared/monitor/AttentionEntries.ts';
+import type { TodayFigures }                                                           from '../../../shared/monitor/TodayFigures.ts';
+import { type HeaderWarningFacts, NoticeWordingUtil }                                  from '../../../shared/monitor/utils/NoticeWordingUtil.ts';
+import { RefusalDocumentUtil }                                                         from '../../utils/RefusalDocumentUtil.ts';
+import { UnreadableFileProblemWordingUtil }                                            from '../../utils/UnreadableFileProblemWordingUtil.ts';
+import { BoardPipelineMappingUtil }                                                    from './BoardPipelineMappingUtil.ts';
 
 /** The limits forge's rules apply, beside the page's figures in `limits`. */
 export type BoardRuleLimitsDocument = Pick<BoardLimitsDocument,
@@ -111,18 +109,22 @@ function todayOf(calendarDate: string, figures: TodayFigures): BoardTodayDocumen
 }
 
 /**
- * What a view would derive from the ticket's status, priority and own row: the status classes the Board's rules single out, and the round
- * of a repeat review, which the views read as the first repeat round while the row counts none.
+ * What a view would derive from the ticket's status, priority, line and own row: the status classes the Board's rules single out, and the
+ * round of a repeat review, which the views read as the first repeat round while the row counts none.
  */
-function ticketFactsOf(ticket: PageTicket, boardFacts: PageTicketFacts | undefined, ownRow: Readonly<Task> | undefined): BoardTicketFactsDocument {
+function ticketFactsOf(ticket: PageTicket, boardFacts: PageTicketFacts | undefined, ownRow: Readonly<Task> | undefined, line: TicketLine): BoardTicketFactsDocument {
   const { status } = ticket;
   const isRepeatReview = boardFacts?.displayState === REPEAT_REVIEW_DISPLAY_STATE;
+  const standing = { status, line };
+  // A track ticket settles every other line as it settles the main line; a main-line ticket settles every line alike.
+  const anotherLine: TicketLine = line.kind === 'main-line' ? line : { kind: 'main-line' };
   return {
-    resolvedPriority:     TicketDefaultsUtil.ticketPriorityOf(ticket),
-    settlesADependency:   TICKET_STATUSES_THAT_SETTLE_A_DEPENDENCY.includes(status),
-    isClosed:             TICKET_STATUSES_THAT_CLOSE_A_TICKET.includes(status),
-    noAgentHasPickedItUp: TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status),
-    reviewRound:          ownRow?.reviewRound ?? (isRepeatReview ? FIRST_REPEAT_REVIEW_ROUND : null),
+    resolvedPriority:                TicketDefaultsUtil.ticketPriorityOf(ticket),
+    settlesADependency:              TicketDependencyUtil.dependencySettlesFor(standing, line),
+    settlesADependencyOnAnotherLine: TicketDependencyUtil.dependencySettlesFor(standing, anotherLine),
+    isClosed:                        TICKET_STATUSES_THAT_CLOSE_A_TICKET.includes(status),
+    noAgentHasPickedItUp:            TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status),
+    reviewRound:                     ownRow?.reviewRound ?? (isRepeatReview ? FIRST_REPEAT_REVIEW_ROUND : null),
     isRepeatReview,
   };
 }

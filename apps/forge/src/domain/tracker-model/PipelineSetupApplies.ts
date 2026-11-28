@@ -1,10 +1,10 @@
 /**
- * The setup record's Apply: the request checks the record and, while main lacks the draft's constitution, waits for its commit; the finish
- * stores pipeline, sources and settings, logs and closes the record, idempotent by setup and draft revision so a retry never refuses its own
- * pipeline. A draft over entities has no forge constitution: each entity's drafted text is committed, and one without adopts main's file.
+ * The setup record's Apply: the request checks the record and waits for main to hold the draft's constitution; the finish stores pipeline,
+ * sources and settings, logs and closes the record, idempotent by setup and draft revision. Over entities, each entity's drafted text is
+ * committed and one without adopts main's file. A proto-track's set is taken from the draft only where the draft edited it.
  */
 import type { Logged, PipelineApplyChanged, PipelineSetupChanged } from './@types/BoardChanges.ts';
-import type { EntityKey, Pipeline }                                from './@types/Pipeline.ts';
+import type { EntityKey, Pipeline, PipelineTrackGates }            from './@types/Pipeline.ts';
 import type {
   StoredConstitutionSources,
   ApplyFinishing,
@@ -15,7 +15,8 @@ import type {
   ConstitutionDraft,
   EntityChangeRefusalReason,
   MainConstitution,
-  PipelineSetup
+  PipelineSetup,
+  TrackChangeRefusalReason
 } from './@types/PipelineSetup.ts';
 import type { TicketStatus }                     from './@types/Ticket.ts';
 import type { BoardRecords }                     from './BoardRecords.ts';
@@ -30,7 +31,8 @@ import {
   ENTITY_CHANGE_REFUSAL_REASONS,
   INTERRUPTED_APPLY_REASON,
   PENDING_APPLY_REQUEST_STATES,
-  PIPELINE_SETUP_STEPS
+  PIPELINE_SETUP_STEPS,
+  TRACK_CHANGE_REFUSAL_REASONS
 } from './constants/PipelineSetupVocabulary.ts';
 import { PipelineChangeUtil } from './utils/PipelineChangeUtil.ts';
 import { PipelineSetupUtil }  from './utils/PipelineSetupUtil.ts';
@@ -39,6 +41,31 @@ import { PipelineUtil }       from './utils/PipelineUtil.ts';
 function isEntityChangeRefusalReason(reason: string): reason is EntityChangeRefusalReason {
   const reasons: readonly string[] = ENTITY_CHANGE_REFUSAL_REASONS;
   return reasons.includes(reason);
+}
+
+function isTrackChangeRefusalReason(reason: string): reason is TrackChangeRefusalReason {
+  const reasons: readonly string[] = TRACK_CHANGE_REFUSAL_REASONS;
+  return reasons.includes(reason);
+}
+
+/** The proto-tracks the draft edited, by the base hashes its first edit of each recorded, in key order. */
+function editedTrackKeysOf(setup: Readonly<PipelineSetup>): string[] {
+  return Object.keys(setup.trackBaseContentHashes ?? {}).sort((a, b) => (a < b ? -1 : Number(a > b)));
+}
+
+/** The stored sets with the draft's set in place for each track the draft edited; absent when that leaves none. */
+function appliedTracksOf(stored: Readonly<Pipeline> | null, setup: Readonly<PipelineSetup>): Record<string, PipelineTrackGates> | undefined {
+  const tracks: [string, PipelineTrackGates][] = Object.entries(structuredClone(stored?.tracks ?? {}));
+  const draftTracks = setup.draft?.tracks ?? {};
+  for (const epicKey of editedTrackKeysOf(setup)) {
+    const draftSet = Object.hasOwn(draftTracks, epicKey) ? draftTracks[epicKey] : undefined;
+    if (draftSet === undefined) continue;
+    const index = tracks.findIndex(([key]) => key === epicKey);
+    const entry: [string, PipelineTrackGates] = [epicKey, structuredClone(draftSet)];
+    if (index === -1) tracks.push(entry);
+    else tracks[index] = entry;
+  }
+  return tracks.length === 0 ? undefined : Object.fromEntries(tracks);
 }
 
 /** A draft's text, or `null` when it holds none, which main matches only by holding no file either. */
@@ -159,6 +186,7 @@ export class PipelineSetupApplies {
     }
     this.refuseTextMissingOnMain(setup, finishing);
     this.refuseEntityChanges(setup);
+    this.refuseTrackChanges(setup);
     const applied = this.appliedPipelineOf(setup, finishing);
     this.refuseMovedPipeline(setup, applied);
 
@@ -308,6 +336,17 @@ export class PipelineSetupApplies {
     }
   }
 
+  /** The track refusal stage 2 would give, as the reason its request is refused with; `null` when it gives none. */
+  trackChangeRefusalOf(setupId: string): TrackChangeRefusalReason | null {
+    try {
+      this.refuseTrackChanges(this.setupRecord.requireOpenSetup(setupId));
+      return null;
+    } catch (refusal) {
+      if (refusal instanceof BoardRefusal && isTrackChangeRefusalReason(refusal.detail.reason)) return refusal.detail.reason;
+      throw refusal;
+    }
+  }
+
   /**
    * Clears a committing, held or refused request; the record is back at the design step, in progress and editable, Apply is not reached,
    * and its pipeline is not stored.
@@ -351,6 +390,7 @@ export class PipelineSetupApplies {
     }
     this.refuseUnappliable(setup, requesting.draftRevision);
     this.refuseEntityChanges(setup);
+    this.refuseTrackChanges(setup);
     if (!draftHasEntities(setup)) {
       this.refuseMovedConstitution(setup, requesting.mainConstitution, mainHoldsTheDraftText(setup, requesting.mainConstitution));
     }
@@ -413,6 +453,28 @@ export class PipelineSetupApplies {
     if (ticketIds.length > 0) throw new BoardRefusal({ reason: 'entities-while-tickets-in-flight', setupId, ticketIds });
   }
 
+  /**
+   * `entities-beside-proto-tracks`: the draft adds entities while a track runs or will run its own set. `track-edits-of-a-normal-track`:
+   * an edited track runs the board's gates now. `track-gates-moved`: an edited track's stored set changed since the draft first edited it.
+   * `track-is-landing`: an edited track's Airlock is landing a ticket whose green its set judged.
+   */
+  private refuseTrackChanges(setup: Readonly<PipelineSetup>): void {
+    const protoTrackKeys = this.setupRecord.protoTrackKeysNowOrPending();
+    if (setup.draft?.entities !== undefined && protoTrackKeys.length > 0) {
+      throw new BoardRefusal({ reason: 'entities-beside-proto-tracks', epicKeys: protoTrackKeys });
+    }
+    const editedTrackKeys = editedTrackKeysOf(setup);
+    const normalTrackKeys = editedTrackKeys.filter((epicKey) => this.setupRecord.trackKindOf(epicKey) !== 'proto');
+    if (normalTrackKeys.length > 0) throw new BoardRefusal({ reason: 'track-edits-of-a-normal-track', epicKeys: normalTrackKeys });
+    const base   = this.records.pipeline ?? PipelineUtil.minimalPipelineOf();
+    const hashes = setup.trackBaseContentHashes ?? {};
+    for (const epicKey of editedTrackKeys) {
+      if (PipelineUtil.trackContentHashOf(base, epicKey) !== hashes[epicKey]) throw new BoardRefusal({ reason: 'track-gates-moved', epicKey });
+      const ticketId = this.setupRecord.landingTicketIdOnTrack(epicKey);
+      if (ticketId !== null) throw new BoardRefusal({ reason: 'track-is-landing', epicKey, ticketId });
+    }
+  }
+
   /** Stage 2 finds every draft's text on main: the forge's own, or each entity's, naming the first entity whose file differs. */
   private refuseTextMissingOnMain(setup: Readonly<PipelineSetup>, reading: ApplyMainReading): void {
     const { setupId } = setup;
@@ -457,6 +519,10 @@ export class PipelineSetupApplies {
    */
   private appliedPipelineOf(setup: Readonly<PipelineSetup>, reading: ApplyMainReading): Pipeline {
     const applied = structuredClone(setup.draft ?? this.setupRecord.basePipeline()) as Pipeline;
+    const tracks  = appliedTracksOf(this.records.pipeline, setup);
+    // The entity check already refused every live proto-track, so a set left beside entities is stale and would make the file unreadable.
+    if (tracks === undefined || applied.entities !== undefined) Reflect.deleteProperty(applied, 'tracks');
+    else applied.tracks = tracks;
     if (setup.agent !== null) applied.agent = PipelineSetupUtil.agentCopyOf(setup.agent);
     // A record with no billing chosen keeps the draft's, the stored pipeline's for an update, so Apply writes no billing nobody chose.
     if (setup.billing !== null) applied.billing = PipelineSetupUtil.billingCopyOf(setup.billing);

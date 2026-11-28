@@ -12,19 +12,21 @@ import type {
   BoardDisplayState,
   BoardTicketPriority,
   BoardTicketSize,
-  BoardTicketType
+  BoardTicketType,
+  BoardTrackKind
 } from '../../../@types/board/BoardVocabulary.ts';
-import { CountTextUtil }                              from '../../../shared/utils/CountTextUtil.ts';
-import type { DependencyGraph }                       from '../../@types/DependencyGraph.ts';
-import { ChipFilterUtil }                             from '../../chips/ChipFilterUtil.ts';
-import { DependencyGraphUtil }                        from '../../utils/DependencyGraphUtil.ts';
-import { DisplayStateWordingUtil }                    from '../../utils/DisplayStateWordingUtil.ts';
-import type { FinishedWorkChoice }                    from '../../utils/FinishedWorkUtil.ts';
-import { FinishedWorkUtil }                           from '../../utils/FinishedWorkUtil.ts';
-import { HeldCountUtil }                              from '../../utils/HeldCountUtil.ts';
-import type { KanbanBoard }                           from './@types/KanbanBoard.ts';
-import type { KanbanCardStamp, KanbanCardTextFormat } from './KanbanCardTextUtil.ts';
-import { KanbanCardTextUtil }                         from './KanbanCardTextUtil.ts';
+import { CountTextUtil }                                           from '../../../shared/utils/CountTextUtil.ts';
+import type { DependencyGraph }                                    from '../../@types/DependencyGraph.ts';
+import { ChipFilterUtil }                                          from '../../chips/ChipFilterUtil.ts';
+import { EpicChipUtil, type EpicMark }                             from '../../chips/EpicChipUtil.ts';
+import { DependencyGraphUtil }                                     from '../../utils/DependencyGraphUtil.ts';
+import { AWAITING_MERGE_WITH_MAIN_LABEL, DisplayStateWordingUtil } from '../../utils/DisplayStateWordingUtil.ts';
+import type { FinishedWorkChoice }                                 from '../../utils/FinishedWorkUtil.ts';
+import { FinishedWorkUtil }                                        from '../../utils/FinishedWorkUtil.ts';
+import { HeldCountUtil }                                           from '../../utils/HeldCountUtil.ts';
+import type { KanbanBoard }                                        from './@types/KanbanBoard.ts';
+import type { KanbanCardStamp, KanbanCardTextFormat }              from './KanbanCardTextUtil.ts';
+import { KanbanCardTextUtil }                                      from './KanbanCardTextUtil.ts';
 import {
   DEFAULT_KANBAN_SWIMLANES,
   KanbanEntityFilterModel,
@@ -126,12 +128,6 @@ const LANE_DESIGN: Readonly<Record<KanbanLaneKey, LaneDesign>> = {
 /** The word a closed lane's empty text uses for its closing, as its stamps do. */
 const CLOSED_LANE_VERB: Readonly<Record<KanbanClosedLaneKey, string>> = { done: 'done', abandoned: 'abandoned' };
 
-export interface KanbanEpicChip {
-  readonly key:   string;
-  readonly title: string;
-  readonly slot:  number;
-}
-
 /** `↦ N`: how many open tickets wait on an unfinished one, directly or further down the chain. */
 export interface KanbanHeldCount {
   readonly count:   number;
@@ -159,7 +155,7 @@ export interface KanbanCardModel {
   /** Bug or research; a plain ticket shows no type. */
   readonly ticketType:         Exclude<BoardTicketType, 'ticket'> | null;
   readonly tokensText:         string | null;
-  readonly epics:              readonly KanbanEpicChip[];
+  readonly epics:              readonly EpicMark[];
   readonly waitingOnTicketIds: readonly string[];
   readonly heldTitle:          string | null;
   /** A Ready ticket with no row yet: why it has none. */
@@ -324,9 +320,11 @@ export interface KanbanDependencyArrowLink {
 }
 
 export interface KanbanFilterChipModel {
-  readonly value: string;
-  readonly label: string;
-  readonly slot?: number;
+  readonly value:      string;
+  readonly label:      string;
+  readonly slot?:      number;
+  /** Present on a track epic's row, which draws the branch mark of its track chip in place of the epic's square. */
+  readonly trackKind?: BoardTrackKind;
 }
 
 export interface KanbanViewModel {
@@ -365,7 +363,9 @@ function priorityOf(ticket: BoardTicketDocument): BoardTicketPriority {
   return ticket.facts.resolvedPriority;
 }
 
+/** A track's ticket landed on its track is done here, waiting for its track's merge to main, never the Merge queue. */
 function laneOf(ticket: BoardTicketDocument, queuedTicketIds: ReadonlySet<string>): KanbanLaneKey {
+  if (DisplayStateWordingUtil.awaitsMergeWithMain(ticket.status, ticket)) return 'done';
   if (queuedTicketIds.has(ticket.id)) return 'merge-queue';
   switch (ticket.status) {
     case 'committed':
@@ -422,7 +422,7 @@ function displayStateOf(ticket: BoardTicketDocument, sources: CardSources): Boar
 
 function ariaLabelOf(ticket: BoardTicketDocument, displayState: BoardDisplayState, firstRepeatReviewRound: number): string {
   const reviewRound = ticket.facts.reviewRound ?? firstRepeatReviewRound;
-  return `#${ticket.id} ${ticket.title}, ${DisplayStateWordingUtil.stateLabelOf(displayState, reviewRound)}, ${priorityOf(ticket)} priority`;
+  return `#${ticket.id} ${ticket.title}, ${DisplayStateWordingUtil.ticketStateLabelOf(displayState, reviewRound, ticket)}, ${priorityOf(ticket)} priority`;
 }
 
 function ticketCardOf(ticket: BoardTicketDocument, lane: KanbanLaneKey, sources: CardSources): KanbanCardModel {
@@ -453,13 +453,15 @@ function ticketCardOf(ticket: BoardTicketDocument, lane: KanbanLaneKey, sources:
     tokensText: tokens === null ? null : `${CountTextUtil.shortCountTextOf(tokens)} tokens`,
     epics:      ticket.epics.flatMap((key) => {
       const epic = sources.epicByKey.get(key);
-      return epic === undefined ? [] : [{ key: epic.key, title: epic.title, slot: epic.slot }];
+      return epic === undefined ? [] : [EpicChipUtil.markOf(epic)];
     }),
     waitingOnTicketIds: facts?.waitingOnTicketIds ?? [],
     heldTitle:          heldTitleOf(ticket.hold),
     noRowTitle:         lane === 'ready' && ownRow === null ? NO_ROW_TITLE : null,
-    note:               KanbanCardTextUtil.cardNoteOf(textSource, sources.textFormat),
-    reviewedTitle:      lane === 'done' && ownRow !== null && sources.rowCountsAsReviewed(ownRowPosition)
+    note:               DisplayStateWordingUtil.awaitsMergeWithMain(displayState, ticket)
+      ? AWAITING_MERGE_WITH_MAIN_LABEL
+      : KanbanCardTextUtil.cardNoteOf(textSource, sources.textFormat),
+    reviewedTitle: lane === 'done' && ownRow !== null && sources.rowCountsAsReviewed(ownRowPosition)
       ? KanbanCardTextUtil.reviewedTitleOf(ownRow, sources.textFormat)
       : null,
     stamp:              KanbanCardTextUtil.cardStampOf(textSource, sources.textFormat, lane === 'merge-queue'),
@@ -697,7 +699,11 @@ function epicChipModelsOf(board: KanbanBoard): KanbanFilterChipModel[] {
   const openEpicKeys = new Set(openTickets.flatMap((ticket) => ticket.epics));
   const epicChips = board.page.facts.epics
     .filter((epic) => openEpicKeys.has(epic.key))
-    .map((epic): KanbanFilterChipModel => ({ value: epic.key, label: epic.title, slot: epic.slot }));
+    .map((epic): KanbanFilterChipModel => (epic.track === null
+      ? { value: epic.key, label: epic.title, slot: epic.slot }
+      : {
+        value: epic.key, label: epic.title, slot: epic.slot, trackKind: epic.track.kind
+      }));
   return epicChips.length === 0 ? [] : [...epicChips, { value: NO_EPIC_CHIP, label: NO_EPIC_CHIP_LABEL }];
 }
 

@@ -11,7 +11,7 @@ export const ENTITY_DECISION_ANSWERS = {
   turnItIntoANeed:               'Turn it into a need',
   finishUnderTheOldWhitelist:    'Finish under the old whitelist',
   turnThePackageChangeIntoANeed: 'Turn the package change into a need',
-  /** Followed by the key of the dependent entity whose fix ticket is filed in the crossing ticket's group. */
+  /** Followed by the key of the dependent entity whose fix ticket is filed on the crossing ticket's track. */
   fileAFixTicketForPrefix:       'File a fix ticket for ',
 } as const;
 

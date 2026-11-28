@@ -43,4 +43,6 @@ export type PipelineProblem =
   | { readonly code: 'step-and-gate-share-a-name'; readonly name: string }
   | { readonly code: 'entities-refused'; readonly refusal: EntityRefusal }
   | { readonly code: 'newer-format'; readonly field: 'version'; readonly storedVersion: number; readonly readVersion: number }
-  | { readonly code: 'entities-in-a-folder'; readonly projectPrefix: string };
+  | { readonly code: 'entities-in-a-folder'; readonly projectPrefix: string }
+  | { readonly code: 'tracks-beside-entities' }
+  | { readonly code: 'track-key-not-an-epic-key'; readonly key: string };

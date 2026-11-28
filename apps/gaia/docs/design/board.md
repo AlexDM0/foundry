@@ -62,8 +62,8 @@ Held by: `page/board/views/kanban/KanbanModel.spec.ts`.
 | Ready | `committed` | `committed` | "Nothing waiting to start." | – |
 | Building | `in-progress` | `in-progress` | "Nothing being built." | – |
 | In review | `reviewing` | `in-review` | "Nothing in review." | – |
-| Merge queue | `reviewed` | `reviewed`, and any ticket queued for the merge | "Nothing awaiting merge." | "by priority" |
-| Done | `delivered` | `delivered` | "Nothing done yet." | "newest first" |
+| Merge queue | `reviewed` | `reviewed` on the main line, and any ticket queued for the merge | "Nothing awaiting merge." | "by priority" |
+| Done | `delivered` | `delivered`, and a track's ticket landed on its track (`reviewed`), its note "Awaiting merge with main" | "Nothing done yet." | "newest first" |
 | Abandoned | `abandoned` | `abandoned` | "Nothing abandoned." | "newest first" |
 
 A card waits for a person in the states `paused`, `in-review` and `abandoned`, and is drawn dashed. A card in `in-progress`, `reviewing` or `re-review` pulses while the board is live.
@@ -76,8 +76,9 @@ the forge's, served in the board's ready tickets; a wave says only what stands i
 Built in: `page/board/utils/DependencyGraphUtil.ts`, `page/board/@types/DependencyGraph.ts`.
 Held by: `page/board/utils/DependencyGraphUtil.spec.ts`.
 
-- **Settled.** A ticket whose forge fact `settlesADependency` is true no longer holds its dependents back. An abandoned ticket
-  leaves the graph.
+- **Settled.** A ticket whose forge fact `settlesADependency` is true no longer holds back a dependent on its own line (both on the
+  main line, or on one track); for a dependent on any other line `settlesADependencyOnAnotherLine` decides, so a ticket landed on
+  its track holds the main line's dependents until the track merges to main. An abandoned ticket leaves the graph.
 - **Open.** Any other ticket of the graph. An open ticket enters the waves unless it is a `draft`, a `ready-for-review` ticket or
   a `committed` ticket whose resolved priority is `low`. A ticket left out of the waves is drawn in no wave, yet still holds its
   dependents back.
@@ -95,6 +96,55 @@ Held by: `page/board/utils/DependencyGraphUtil.spec.ts`.
 - **Cross-epic link.** A dependency whose two tickets have different primary epics; a ticket's primary epic is its first.
 - **Slots.** The board's concurrency limit, passed in and shown as is.
 - A cycle is cut where it closes, an unknown id is ignored, and an empty board gives an empty graph; none of them throws.
+
+## Tracks
+
+A track is an epic whose tickets land on its own branch and reach main together through Merge to main. Every fact of a track is the
+forge's: its branch as git names it (the namespace included), its kind, its state, its tickets still to settle, how far it stands
+from main, and whether each of its four commands is offered or refused with the forge's own sentence. Gaia words them and sends the
+commands; it decides none.
+
+Built in: `page/board/chips/TrackChip.tsx`, `TrackChipUtil.ts`, `page/board/views/epics/` (`TracksSection.tsx`, `TrackCard.tsx`,
+`TrackCardModel.ts`, `TrackPage.tsx`, `TrackPageModel.ts`, `TrackKindSwitch.tsx`, `TrackTicketsTable.tsx`, `TrackMergeSteps.tsx`,
+`TrackMergeStepsModel.ts`, `TrackGatesSummary.tsx`), `page/board/views/detail-panel/DetailFactsModel.ts` (`trackLandingOf`).
+Held by: `TrackChipUtil.spec.ts`, `TrackCardModel.spec.ts`, `TrackPageModel.spec.ts`, `TrackMergeStepsModel.spec.ts`,
+`TrackPage.dom.tsx`, `DetailFactsModel.spec.ts`, `KanbanModel.spec.ts`, `DisplayStateWordingUtil.spec.ts`.
+
+| Where | Shows |
+| --- | --- |
+| A chip | A track's chip is solid, with the branch mark in the epic's colour, and links to the track's page; a proposed track's chip is dashed, since it waits on User's review, and links nowhere. A plain epic keeps its square chip. Wherever an item's epics show as chips, a track epic is drawn once, as its track chip. |
+| The Epics tab | The Tracks section first, one card per track: its title linking to its page, its kind ("Track" or "Proto-track"), "2 of 5 landed", its branch, the roll-up meter and legend ("Awaiting merge with main" for its landed tickets), "3 ahead of main · 1 behind · main last in 09:00", a merge under way or a waiting switch, then Merge to main (the primary), Bring main in and, for a proto-track, Gates. Then the epics; a former track's card says "Was a track; merged to main <time>". |
+| A track's page | `#epics/track/<key>`: the card's facts as the lead; its kind and the switch to the other kind, now or after one of its unsettled tickets lands ("Becomes a normal track after #226 lands", with Change and Remove), the tickets a switch regates listed first; its tickets, each with the gate set its newest green ran ("the track's gates" or "the board's gates" by its kind, "an earlier gate set: regates", "not gated yet"); each delivered dependency the track has not brought in; Merge to main as three steps; its gates. |
+| The detail's facts | Track: the branch, and "lands there; delivered when the track merges to main", "landed; …", or, while the merge runs, "delivered when #240 merges the track to main"; the merge ticket "merges the track into main", the bring-main-in ticket "brings main into the track". Next words `integrate` as "It lands on track-x" and `await-merge-with-main` as "It waits for its track's merge to main." |
+| A state | A track's ticket stored `reviewed` reads "Awaiting merge with main" wherever its state is worded; a main-line one stays "Awaiting merge". |
+| The merge queue | A track's branch is a target like main, named as the forge names it; a merge-to-main ticket's line says "merges track-x". |
+
+A command the forge refuses stays disabled with the forge's sentence beside it, verbatim ("Waits on #227 and #233."). The Merge to
+main steps stand where the merge ticket's status is: committed or in progress at "Bring main in and resolve", in review at "Review",
+reviewed at "Main's gates and fast-forward".
+
+### A proto-track's level of the pipeline
+
+On a forge without entities, a proto-track runs its own gate set. The pipeline page shows a level switch, Board then each
+proto-track marked Proto, over the board's page and the track's (`#pipeline/track/<key>`). A track's level draws its three phase
+tables instead of the flow, the strip "The merge to main runs the board's merge gates.", the editing bar, and the pipeline agent's
+panel scoped to the track; on a live board Edit gates, or a first edit, opens an update at the track. Its gate dialog names the track,
+shows the board's value with Use the board's, profiles on the track's branch, and offers Turn off on this track; every gate and phase
+edit goes inside the track (`within-track`). The Changes and Apply lists put a track's changes in a level of their own, and Apply
+lists the track's tickets in flight.
+
+Built in: `page/board/views/pipeline/tracks/`, `entities/PipelineLevelModel.ts` (`track/<key>`, `track:` fields),
+`PipelineViewModel.ts` (`levelsModeOf`, `trackLevelShownOf`), `dialogs/GateDialogModel.ts`, `apply/ApplyChangesDialogModel.ts`.
+Held by: `TrackGateMarkModel.spec.ts`, `TrackLevelSwitchModel.spec.ts`, `TrackLevelPage.dom.tsx`, `PipelineLevelModel.spec.ts`,
+`PipelineViewModel.levels.spec.ts`, `GateDialogModel.spec.ts`, `ChangeGroupModel.spec.ts`, `ApplyChangesDialogModel.spec.ts`.
+
+| Mark | A gate in this phase of the track |
+| --- | --- |
+| the board's | runs here as the board runs it |
+| changed | runs here with another definition than the board's |
+| this track | runs here, and the board does not run it in this phase |
+| off | the board runs it in this phase, the track does not |
+| draft | the open draft changes it, or whether it runs here, since the stored set |
 
 ## Agent-written HTML in a sandboxed frame
 
@@ -225,7 +275,6 @@ that has. The copy intent of a job is the first row that matches:
 | state `running`, kind `product-owner` | `interview` |
 | state `running`, kind `pipeline-agent` | `survey` |
 | state `running`, kind `merge` or `merge-agent` | `merge` |
-| state `running`, kind `refresh` | `fasten` |
 | state `running`, kind `assistant` | `research` |
 
 `strike-spark` and `wind-down` are one actions: each shows one time for a job, through its cue, and the copy then takes the next

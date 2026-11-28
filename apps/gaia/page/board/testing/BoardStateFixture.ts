@@ -45,8 +45,9 @@ export function exampleTicket(changes: Partial<BoardTicketDocument> & Pick<Board
     size:            null,
     hold:            null,
     epics:           [],
-    group:           null,
-    releasesGroup:   false,
+    track:           null,
+    trackMerge:      null,
+    trackProposal:   null,
     dependsOn:       [],
     branch:          null,
     commit:          null,
@@ -68,7 +69,13 @@ export function exampleTicket(changes: Partial<BoardTicketDocument> & Pick<Board
     sections:        [],
     acceptanceItems: [],
     facts:           {
-      resolvedPriority: 'normal', settlesADependency: false, isClosed: false, noAgentHasPickedItUp: true, reviewRound: null, isRepeatReview: false
+      resolvedPriority:                'normal',
+      settlesADependency:              false,
+      settlesADependencyOnAnotherLine: false,
+      isClosed:                        false,
+      noAgentHasPickedItUp:            true,
+      reviewRound:                     null,
+      isRepeatReview:                  false,
     },
     offers: { kinds: [], priorityChoices: [] },
     ...changes,
@@ -83,7 +90,13 @@ export const FIXTURE_TICKETS: readonly BoardTicketDocument[] = [
     updated:   '2026-10-20T10:00:00',
     delivered: '2026-10-20T10:00:00',
     facts:     {
-      resolvedPriority: 'normal', settlesADependency: true, isClosed: true, noAgentHasPickedItUp: false, reviewRound: 1, isRepeatReview: false
+      resolvedPriority:                'normal',
+      settlesADependency:              true,
+      settlesADependencyOnAnotherLine: true,
+      isClosed:                        true,
+      noAgentHasPickedItUp:            false,
+      reviewRound:                     1,
+      isRepeatReview:                  false,
     },
   }),
   exampleTicket({
@@ -93,7 +106,13 @@ export const FIXTURE_TICKETS: readonly BoardTicketDocument[] = [
     updated:   '2026-10-29T09:00:00',
     delivered: '2026-10-29T09:00:00',
     facts:     {
-      resolvedPriority: 'normal', settlesADependency: true, isClosed: true, noAgentHasPickedItUp: false, reviewRound: 1, isRepeatReview: false
+      resolvedPriority:                'normal',
+      settlesADependency:              true,
+      settlesADependencyOnAnotherLine: true,
+      isClosed:                        true,
+      noAgentHasPickedItUp:            false,
+      reviewRound:                     1,
+      isRepeatReview:                  false,
     },
   }),
   exampleTicket({
@@ -109,7 +128,13 @@ export const FIXTURE_TICKETS: readonly BoardTicketDocument[] = [
     updated:     '2026-10-28T20:00:00',
     abandonedAt: '2026-10-28T20:00:00',
     facts:       {
-      resolvedPriority: 'normal', settlesADependency: false, isClosed: true, noAgentHasPickedItUp: false, reviewRound: null, isRepeatReview: false
+      resolvedPriority:                'normal',
+      settlesADependency:              false,
+      settlesADependencyOnAnotherLine: false,
+      isClosed:                        true,
+      noAgentHasPickedItUp:            false,
+      reviewRound:                     null,
+      isRepeatReview:                  false,
     },
   }),
 ];
@@ -122,6 +147,8 @@ export const OPEN_EPIC: BoardEpicDocument = {
   ticketCountByStatus: ticketCountByStatusOf({ 'delivered': 1, 'in-progress': 1, 'committed': 1 }),
   tokens:              12_400,
   span:                { start: '2026-10-28T08:00:00', end: null },
+  track:               null,
+  mergedToMainAt:      null,
 };
 
 export const FINISHED_EPIC: BoardEpicDocument = {
@@ -132,6 +159,8 @@ export const FINISHED_EPIC: BoardEpicDocument = {
   ticketCountByStatus: ticketCountByStatusOf({ delivered: 1 }),
   tokens:              800,
   span:                { start: '2026-10-19T08:00:00', end: '2026-10-20T10:00:00' },
+  track:               null,
+  mergedToMainAt:      null,
 };
 
 export const PLANTED_DESCRIPTION_HTML = '<p>Example summary</p><img src=x onerror="window.plantedRan = true"><script>window.plantedRan = true</script>'
@@ -280,7 +309,7 @@ export function examplePageTicketFacts(ticket: Pick<BoardTicketDocument, 'id' | 
 
 export function boardStateFixture(changes: Partial<BoardDocument> = {}): BoardDocument {
   return {
-    boardVersion: 3,
+    boardVersion: 4,
     trackerId:    FIXTURE_TRACKER_ID,
     project:      'Example Agency',
     hephaestus:   { state: 'serving', paused: false, codeVersion: 'code-1' },

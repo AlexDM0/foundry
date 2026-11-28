@@ -101,7 +101,6 @@ const ROLE_MARKS: Readonly<Record<string, RoleMark>> = {
 /** The drawing of each roleless job kind; any other role or kind takes `UNKNOWN_ROLE_ICON`. */
 const ROLELESS_KIND_ICONS: Readonly<Record<string, IconName>> = {
   'merge':               'merge',
-  'refresh':             'cycle',
   'constitution-commit': 'document',
 };
 
@@ -113,7 +112,7 @@ function openDecisionOf<Decision extends JobDecisionDocument>(decisions: readonl
   return decisions.find((decision) => decision.jobId === jobId) ?? null;
 }
 
-/** A session is an intake, Assistant or pipeline agent job; every other job, a roleless merge or refresh among them, is worker work. */
+/** A session is an intake, Assistant or pipeline agent job; every other job, a roleless merge among them, is worker work. */
 function groupOf(job: GroupedJob): AgentsGroup {
   return job.role !== null && SESSION_ROLES.has(job.role) ? 'sessions' : 'workers';
 }

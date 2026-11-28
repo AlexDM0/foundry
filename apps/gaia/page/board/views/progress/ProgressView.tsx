@@ -203,7 +203,9 @@ function GroupHeadRow({ head, onToggle }: { readonly head: EpicGroupHeadModel; r
     >
       <div className="board-progress-name">
         <FoldChevron />
-        {head.slot === null ? head.label : <EpicChips epics={[{ key: head.key, title: head.label, slot: head.slot }]} />}
+        {head.slot === null ? head.label : <EpicChips epics={[{
+          key: head.key, title: head.label, slot: head.slot, trackKind: head.trackKind
+        }]} />}
         <span className="board-progress-epic-count">{rowCountTextOf(head.memberCount)}</span>
         {head.sharedMemberCount === 0
           ? null

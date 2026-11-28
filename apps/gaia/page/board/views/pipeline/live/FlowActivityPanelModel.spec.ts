@@ -127,13 +127,13 @@ describe('profileActivityRowsOf', () => {
   test('only a queued or running profile is a row, naming its entity and linking to its level', () => {
     const runs: readonly BoardGateProfileRunDocument[] = [
       {
-        profileRunId: 'P1', entity: 'web', gateName: 'typecheck', phase: 'build', state: 'running', elapsedMilliseconds: 6000, cacheReport: null,
+        profileRunId: 'P1', entity: 'web', track: null, gateName: 'typecheck', phase: 'build', state: 'running', elapsedMilliseconds: 6000, cacheReport: null,
       },
       {
-        profileRunId: 'P2', entity: null, gateName: 'lint', phase: 'review', state: 'queued', elapsedMilliseconds: null, cacheReport: null,
+        profileRunId: 'P2', entity: null, track: null, gateName: 'lint', phase: 'review', state: 'queued', elapsedMilliseconds: null, cacheReport: null,
       },
       {
-        profileRunId: 'P3', entity: 'web', gateName: 'test', phase: 'build', state: 'passed', elapsedMilliseconds: 9000, cacheReport: 'miss',
+        profileRunId: 'P3', entity: 'web', track: null, gateName: 'test', phase: 'build', state: 'passed', elapsedMilliseconds: 9000, cacheReport: 'miss',
       },
     ];
     expect(FlowActivityPanelModel.profileActivityRowsOf(runs)).toEqual([

@@ -241,8 +241,23 @@ function entityChangesOf(base: Readonly<Pipeline>, draft: Readonly<Pipeline>): P
 }
 
 /**
+ * The gates and phase orders of each proto-track whose set the draft holds, in key order, against the base's set or the base board's
+ * gates where the base stores none. A set only the base holds is no change of the draft's: an Apply keeps the stored one.
+ */
+function trackChangesOf(base: Readonly<Pipeline>, draft: Readonly<Pipeline>): PipelineChange[] {
+  const epicKeys = Object.keys(draft.tracks ?? {}).sort((a, b) => (a < b ? -1 : Number(a > b)));
+  return epicKeys.flatMap((epicKey) => {
+    const baseSet  = PipelineUtil.trackPipelineOf(base, epicKey);
+    const draftSet = PipelineUtil.trackPipelineOf(draft, epicKey);
+    return [...gateChangesOf(baseSet, draftSet), ...phaseOrderChangesOf(baseSet, draftSet)]
+      .map((change) => ({ ...change, field: `track:${epicKey}/${change.field}` as const }));
+  });
+}
+
+/**
  * Every field the draft changes, in the flow's order: prepare steps, gates, phase orders, review, merge train, roles, approvals, the
- * ticket writing route, the constitution, then each entity. Billing is never a change row, as it is no part of the content hash.
+ * ticket writing route, the constitution, then each entity and each proto-track. Billing is never a change row, as it is no part of the
+ * content hash.
  */
 function changesBetween(base: Readonly<Pipeline>, draft: Readonly<Pipeline>, constitutionTextChanged: boolean): PipelineChange[] {
   return [
@@ -256,6 +271,7 @@ function changesBetween(base: Readonly<Pipeline>, draft: Readonly<Pipeline>, con
     ...ticketWritingChangesOf(base, draft),
     ...constitutionChangesOf(base, draft, constitutionTextChanged),
     ...entityChangesOf(base, draft),
+    ...trackChangesOf(base, draft),
   ];
 }
 

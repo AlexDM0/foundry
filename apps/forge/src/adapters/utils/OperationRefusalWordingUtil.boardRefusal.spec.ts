@@ -392,81 +392,9 @@ const MESSAGE_FOR_REFUSAL: readonly (readonly [BoardRefusalDetail, string])[] = 
     'Ticket #001 has no interrupted job and no hold an interruption put on, so there is nothing of it to resume. Nothing was written.',
   ],
   [
-    {
-      reason:   'release-mark-of-a-settled-ticket',
-      ticketId: '004',
-      status:   'abandoned',
-      action:   'mark',
-    },
-    'Ticket #004 is abandoned, and its release mark was not set: no agent will work it again. Nothing was written.',
-  ],
-  [
-    {
-      reason:   'release-mark-of-a-settled-ticket',
-      ticketId: '004',
-      status:   'delivered',
-      action:   'clear',
-    },
-    'Ticket #004 is delivered, and its release mark was not cleared: no agent will work it again. Nothing was written.',
-  ],
-  [
-    { reason: 'release-mark-of-an-ungrouped-ticket', ticketId: '001' },
-    'Ticket #001 belongs to no group, so it cannot be a group\'s release ticket. Nothing was written.',
-  ],
-  [
-    {
-      reason:          'group-already-has-a-release-ticket',
-      ticketId:        '003',
-      group:           'example-shop',
-      releaseTicketId: '002',
-    },
-    'Group example-shop already has its release ticket, #002: clear it with `agent-progress ticket release-of 002 --clear` first. Nothing was written.',
-  ],
-  [
-    {
-      reason:          'group-already-has-a-release-ticket',
-      ticketId:        '002',
-      group:           'example-shop',
-      releaseTicketId: '002',
-    },
-    'Ticket #002 is already the release ticket of group example-shop. Nothing was written.',
-  ],
-  [{ reason: 'ticket-is-not-a-release-ticket', ticketId: '001' }, 'Ticket #001 is not its group\'s release ticket. Nothing was written.'],
-  [
-    {
-      reason:          'reopen-beside-an-open-release-ticket',
-      ticketId:        '001',
-      status:          'abandoned',
-      targetStatus:    'committed',
-      group:           'example-shop',
-      releaseTicketId: '002',
-    },
-    'Ticket #001 is abandoned and carries the release mark of group example-shop, so it was not moved to committed: '
-      + 'the group already has its open release ticket, #002, and a group has one. '
-      + 'Clear that mark with `agent-progress ticket release-of 002 --clear` first. Nothing was written.',
-  ],
-  [
     { reason: 'malformed-epic-key', epicKey: 'Checkout_Redesign' },
     '"Checkout_Redesign" is not a usable epic key: a key is lower-case letters and digits, in words joined by single hyphens, '
     + 'such as `checkout-redesign`, and not a device name Windows reserves (con, prn, aux, nul, com1-9, lpt1-9). Nothing was written.',
-  ],
-  [
-    { reason: 'malformed-group-name', group: 'Example_Shop' },
-    '"Example_Shop" is not a usable group name: a group is lower-case letters and digits, in words joined by single hyphens, '
-    + 'such as `checkout-redesign`, on every OS. Nothing was written.',
-  ],
-  [
-    { reason: 'group-name-case-twin', group: 'example-shop', existingGroup: 'Example-Shop' },
-    'Group "example-shop" differs from the existing group "Example-Shop" only in case, and a case-insensitive '
-    + 'file system gives both one branch and one worktree. Nothing was written.',
-  ],
-  [
-    { reason: 'group-of-a-settled-ticket', ticketId: '001', status: 'abandoned' },
-    'Ticket #001 is abandoned, and it was not put into a group: no agent will work it again. Nothing was written.',
-  ],
-  [
-    { reason: 'ticket-already-in-a-group', ticketId: '001', group: 'example-shop' },
-    'Ticket #001 is already in group example-shop, and a ticket stays in the group it is in. Nothing was written.',
   ],
   [
     { reason: 'epic-already-exists', epicKey: 'checkout-redesign' },
@@ -492,7 +420,7 @@ const MESSAGE_FOR_REFUSAL: readonly (readonly [BoardRefusalDetail, string])[] = 
   ],
 ];
 
-const REFUSAL_REASON_COUNT = 66;
+const REFUSAL_REASON_COUNT = 57;
 
 test('every reason words as the refusal the command printed before the Board refused for it', () => {
   expect(new Set(MESSAGE_FOR_REFUSAL.map(([detail]) => detail.reason)).size, 'the table covers every reason').toBe(REFUSAL_REASON_COUNT);
@@ -649,6 +577,18 @@ test.each<[BoardRefusalDetail, string]>([
   ],
   [{ reason: 'no-draft-edits', setupId: 'S1' }, 'The edit of pipeline setup S1 names no change. Nothing was written.'],
   [
+    {
+      reason: 'agent-draft-edit-outside-its-level', setupId: 'S1', field: 'track:checkout/gate:test', openedAtTrack: null
+    },
+    'Pipeline setup S1 was not opened at a track, and its agent proposed track:checkout/gate:test, a track\'s field. Nothing was written.',
+  ],
+  [
+    {
+      reason: 'agent-draft-edit-outside-its-level', setupId: 'S1', field: 'gate:test', openedAtTrack: 'checkout'
+    },
+    'Pipeline setup S1 was opened at track checkout, and its agent proposed gate:test, outside that track. Nothing was written.',
+  ],
+  [
     { reason: 'draft-edit-name-mismatch', field: 'gate:test', name: 'lint' },
     'The edit of gate:test names lint: a gate or prepare step keeps the name its field gives it. Nothing was written.',
   ],
@@ -692,6 +632,57 @@ const ENTITY_APPLY_REFUSALS: readonly (readonly [BoardRefusalDetail, string, str
 
 test.each(ENTITY_APPLY_REFUSALS)('the entity Apply refusal %o words as its sentence on the command line and through the API', (detail, message, apiMessage) => {
   expect(messageOf(detail)).toBe(message);
+  expect(OperationRefusalWordingUtil.apiMessageOf(new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal: detail }))).toBe(apiMessage);
+});
+
+// A track refusal's API sentence is what a client shows on a command it cannot press; the command line adds a verb where one helps.
+test.each<[BoardRefusalDetail, string, string]>([
+  [
+    { reason: 'track-has-unsettled-tickets', epicKey: 'checkout-redesign', ticketIds: ['227', '230', '233'] },
+    'Waits on #227, #230 and #233. Track checkout-redesign merges to main once each of them is reviewed, delivered or abandoned. '
+      + 'Nothing was written.',
+    'Waits on #227, #230 and #233.',
+  ],
+  [
+    { reason: 'ticket-on-two-tracks', ticketId: '004', epicKeys: ['checkout-redesign', 'search'] },
+    'Ticket #004 would be on two tracks, checkout-redesign and search; a ticket is on one track at most. Nothing was written.',
+    'Ticket #004 would be on two tracks, checkout-redesign and search; a ticket is on one track at most.',
+  ],
+  [
+    { reason: 'not-a-track', epicKey: 'search' },
+    'Epic search is not a track. Run `agent-progress track list` to see the tracks. Nothing was written.',
+    'Epic search is not a track.',
+  ],
+  [
+    { reason: 'track-already-of-that-kind', epicKey: 'search', trackKind: 'proto' },
+    'Track search is a proto-track already. Nothing was written.',
+    'Track search is a proto-track already.',
+  ],
+  [
+    { reason: 'track-merge-ticket-closed', ticketId: '240', status: 'abandoned' },
+    'Ticket #240 merged its track and is abandoned: run `agent-progress track merge <key>` or `agent-progress track bring-main-in <key>` '
+      + 'again instead. Nothing was written.',
+    'Ticket #240 merged its track and is abandoned: press Merge to main or Bring main in again instead.',
+  ],
+  [
+    { reason: 'proto-track-beside-entities', epicKey: 'search' },
+    'A forge with entities runs normal tracks only. Nothing was written.',
+    'A forge with entities runs normal tracks only.',
+  ],
+  [
+    { reason: 'entities-beside-proto-tracks', epicKeys: ['checkout-redesign', 'search'] },
+    'The draft adds entities, and checkout-redesign, search run their own gates: a forge with entities runs normal tracks only. '
+      + 'Switch them to normal tracks first. Nothing was written.',
+    'The draft adds entities, and checkout-redesign, search run their own gates: a forge with entities runs normal tracks only. '
+      + 'Switch them to normal tracks first.',
+  ],
+  [
+    { reason: 'job-of-a-retired-kind', jobId: 'J9', kind: 'refresh' },
+    'Job J9 was a refresh job, a kind this forge no longer runs. Nothing was written.',
+    'Job J9 was a refresh job, a kind this forge no longer runs.',
+  ],
+])('the track refusal %o words as its sentence on the command line and through the API', (detail, message, apiMessage) => {
+  expect(messageOf(detail)).toBe(namingThisProgram(message));
   expect(OperationRefusalWordingUtil.apiMessageOf(new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal: detail }))).toBe(apiMessage);
 });
 

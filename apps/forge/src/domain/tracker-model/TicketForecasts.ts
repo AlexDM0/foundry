@@ -7,6 +7,7 @@ import type { Job, JobState }                                       from './@typ
 import type { Pipeline }                                            from './@types/Pipeline.ts';
 import type { TicketFrontmatter, TicketStatus }                     from './@types/Ticket.ts';
 import type { TicketDependent, TicketForecast, TicketForecastStep } from './@types/TicketForecast.ts';
+import type { TicketLine }                                          from './@types/Track.ts';
 import type { MergeTargetOf }                                       from './AirlockClaims.ts';
 import type { BoardRecords }                                        from './BoardRecords.ts';
 import type { Jobs }                                                from './Jobs.ts';
@@ -14,9 +15,11 @@ import type { MergeQueueMarks }                                     from './Merg
 import type { NextLaunchNumbers }                                   from './Playbook.ts';
 import { Playbook }                                                 from './Playbook.ts';
 import { PipelineUtil }                                             from './utils/PipelineUtil.ts';
+import type { DependencyStanding }                                  from './utils/TicketDependencyUtil.ts';
 import { TicketDependencyUtil }                                     from './utils/TicketDependencyUtil.ts';
+import { TicketLineUtil }                                           from './utils/TicketLineUtil.ts';
 
-/** The statuses whose work still lies ahead under Hephaestus: every other ticket is unready, landed or closed. */
+/** The statuses whose work still lies ahead under Hephaestus: every other ticket is unready, landed or closed, but a track's `reviewed`. */
 const FORECAST_TICKET_STATUSES: readonly TicketStatus[] = ['committed', 'in-progress', 'in-review'];
 
 /** A filed ticket no builder can take yet, which can neither start nor be said to wait. */
@@ -35,9 +38,10 @@ interface ForecastSteps {
 
 /** What every ticket's forecast reads alike: the pipeline, the merge targets and the Playbook's launch numbers. */
 interface ForecastReading {
-  pipeline:      Readonly<Pipeline>;
-  targetOf:      MergeTargetOf | null;
-  launchNumbers: ReadonlyMap<string, NextLaunchNumbers>;
+  pipeline:        Readonly<Pipeline>;
+  targetOf:        MergeTargetOf | null;
+  protoTrackKeyOf: (ticketId: string) => string | null;
+  launchNumbers:   ReadonlyMap<string, NextLaunchNumbers>;
 }
 
 export class TicketForecasts {
@@ -47,31 +51,40 @@ export class TicketForecasts {
     private readonly mergeQueueMarks: MergeQueueMarks,
   ) {}
 
-  /** In board order, one per committed, in-progress or in-review ticket; none while no pipeline is set, since nothing launches then. */
-  ticketForecastsOf(targetOf: MergeTargetOf | null): TicketForecast[] {
+  /**
+   * In board order, one per committed, in-progress or in-review ticket and per ticket landed on its track; none while no pipeline is set,
+   * since nothing launches then.
+   */
+  ticketForecastsOf(targetOf: MergeTargetOf | null, protoTrackKeyOf: (ticketId: string) => string | null): TicketForecast[] {
     const { pipeline } = this.records;
     if (pipeline === null) return [];
-    const tickets         = this.records.ticketRecords.map((ticket) => ticket.frontmatter);
-    const forecastTickets = tickets.filter((ticket) => FORECAST_TICKET_STATUSES.includes(ticket.status));
+    const trackEpicKeys   = this.records.trackEpicKeys();
+    const tickets         = this.records.ticketRecords.map((ticket) => ({ ...ticket.frontmatter, line: TicketLineUtil.lineOfTicket(ticket.frontmatter, trackEpicKeys) }));
+    const forecastTickets = tickets.filter((ticket) => FORECAST_TICKET_STATUSES.includes(ticket.status) || (ticket.status === 'reviewed' && ticket.line.kind === 'track'));
     const logRecords      = [...this.records.storedLogRecords, ...this.records.loggedRecords];
-    const reading: ForecastReading = { pipeline, targetOf, launchNumbers: Playbook.nextLaunchNumbersOf(forecastTickets, logRecords) };
-    const statusById      = this.records.ticketStatusById();
+    const reading: ForecastReading = {
+      pipeline, targetOf, protoTrackKeyOf, launchNumbers: Playbook.nextLaunchNumbersOf(forecastTickets, logRecords)
+    };
+    const standingById    = this.records.dependencyStandingById();
     return forecastTickets.map((ticket) => ({
       ticketId:   ticket.id,
-      ...this.stepsOf(ticket, reading),
-      dependents: dependentsOf(ticket.id, tickets, statusById),
+      ...this.stepsOf(ticket, ticket.line, reading),
+      dependents: dependentsOf(ticket.id, tickets, standingById),
     }));
   }
 
-  private stepsOf(ticket: Readonly<TicketFrontmatter>, reading: ForecastReading): ForecastSteps {
+  private stepsOf(ticket: Readonly<TicketFrontmatter>, line: TicketLine, reading: ForecastReading): ForecastSteps {
+    if (line.kind === 'track' && ticket.status === 'reviewed') return { steps: [{ kind: 'await-merge-with-main', track: line.epicKey }], currentStepIndex: null };
     const launchNumbers = reading.launchNumbers.get(ticket.id) ?? { buildAttempt: 1, reviewRound: FIRST_REVIEW_ROUND };
-    const gateNames     = PipelineUtil.gatesOfPhase(PipelineUtil.ticketPipelineOf(reading.pipeline, ticket.entity), 'build').map((gate) => gate.name);
-    const reviewIsSet   = PipelineUtil.ticketReviewIsSet(reading.pipeline, ticket.entity);
-    const target        = reading.targetOf === null ? null : reading.targetOf(ticket);
-    const approvalSteps: TicketForecastStep[] = reading.pipeline.approvals?.merge === true && !this.mergeQueueMarks.ticketIsMergeAccepted(ticket.id)
+    const linePipeline  = PipelineUtil.ticketPipelineOf(reading.pipeline, ticket.entity, reading.protoTrackKeyOf(ticket.id));
+    const gateNames     = PipelineUtil.gatesOfPhase(linePipeline, 'build').map((gate) => gate.name);
+    const reviewIsSet   = PipelineUtil.ticketReviewOf(reading.pipeline, ticket.entity, ticket.trackMerge) !== null;
+    const target        = reading.targetOf === null ? null : reading.targetOf(line);
+    const landsOnMain   = line.kind === 'main-line' || line.merge === 'merge-to-main';
+    const approvalSteps: TicketForecastStep[] = landsOnMain && reading.pipeline.approvals?.merge === true && !this.mergeQueueMarks.ticketIsMergeAccepted(ticket.id)
       ? [{ kind: 'merge-approval', target }]
       : [];
-    const landingSteps    = [...approvalSteps, landingStepOf(ticket, target)];
+    const landingSteps    = [...approvalSteps, ...landingStepsOf(line, target)];
     const reviewStepsOf   = (round: number): TicketForecastStep[] => (reviewIsSet ? [{ kind: 'review', round, jobId: null }] : []);
     const afterBuildSteps = [...reviewStepsOf(FIRST_REVIEW_ROUND), ...landingSteps];
     const liveJob         = this.liveJobOf(ticket.id);
@@ -86,7 +99,7 @@ export class TicketForecasts {
         return { steps: [{ kind: 'review', round: liveJob.attempt, jobId: liveJob.id }, ...landingSteps], currentStepIndex: 0 };
       case 'merge':
       case 'merge-agent':
-        return { steps: [landingStepOf(ticket, target)], currentStepIndex: 0 };
+        return { steps: landingStepsOf(line, target), currentStepIndex: 0 };
       default:
         break;
     }
@@ -107,18 +120,22 @@ export class TicketForecasts {
   }
 }
 
-/** A group's ticket integrates into its group's branch; its release ticket, and a ticket of no group, land on the main line. */
-function landingStepOf(ticket: Readonly<TicketFrontmatter>, target: string | null): TicketForecastStep {
-  if (ticket.group !== undefined && ticket.releasesGroup !== true) return { kind: 'integrate', target, group: ticket.group };
-  return { kind: 'land', target };
+/** A track's ticket integrates into the track's branch and waits for the track's merge to main; the merge-to-main ticket lands on main. */
+function landingStepsOf(line: TicketLine, target: string | null): TicketForecastStep[] {
+  if (line.kind === 'main-line' || line.merge === 'merge-to-main') return [{ kind: 'land', target }];
+  return [{ kind: 'integrate', target, track: line.epicKey }, { kind: 'await-merge-with-main', track: line.epicKey }];
 }
 
 /** Every ticket a builder can take or has taken whose unsettled dependencies name the ticket, in board order. */
-function dependentsOf(ticketId: string, tickets: readonly Readonly<TicketFrontmatter>[], statusById: ReadonlyMap<string, TicketStatus>): TicketDependent[] {
+function dependentsOf(
+  ticketId:     string,
+  tickets:      readonly Readonly<TicketFrontmatter & { line: TicketLine }>[],
+  standingById: ReadonlyMap<string, DependencyStanding>,
+): TicketDependent[] {
   return tickets
     .filter((candidate) => !UNREADY_TICKET_STATUSES.includes(candidate.status))
     .flatMap((candidate) => {
-      const waitingOn = TicketDependencyUtil.waitingOnOf(candidate, statusById);
+      const waitingOn = TicketDependencyUtil.waitingOnOf(candidate, standingById, candidate.line);
       if (!waitingOn.includes(ticketId)) return [];
       return [{ ticketId: candidate.id, stillWaitingOnTicketIds: waitingOn.filter((dependencyId) => dependencyId !== ticketId) }];
     });

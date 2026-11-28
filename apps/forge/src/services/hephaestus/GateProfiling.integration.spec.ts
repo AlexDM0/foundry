@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect } from 'bun:test';
 import { TurboConfigurationProblemWording }                                       from '../../adapters/turbo-configuration/TurboConfigurationProblemWording.ts';
 import type { Board }                                                             from '../../domain/tracker-model/Board.ts';
 import type { ControlCommand }                                                    from '../../shared/@types/ControlCommand.ts';
+import { branchNamesOf }                                                          from '../../shared/BranchNames.ts';
 import { environmentCopy }                                                        from '../../shared/Environment.ts';
 import { WorktreesFolder }                                                        from '../../shared/WorktreesFolder.ts';
 import { ECHOED_CONTROL_CONTEXT }                                                 from '../../testing/EchoedControlContext.ts';
@@ -89,6 +90,7 @@ function realProfiling(): ReturnType<typeof GateProfiling.createGateProfiling> {
     workspace,
     worktreesRoot:   WorktreesFolder.worktreesRootOf(repository),
     mainLine:        MAIN_LINE,
+    trackBranchOf:   branchNamesOf(null).trackBranchOf,
     platformPorts:   nativePlatformPorts(),
     gateSlots:       { tryAcquireAfterRealGates: () => true, release: () => undefined },
     gateEnvironment: environmentCopy,

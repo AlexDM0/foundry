@@ -17,7 +17,21 @@ import type {
   BoardTicketStage,
   BoardTicketStatus,
   BoardTicketType,
+  BoardTrackCommandKind,
 } from './BoardVocabulary.ts';
+
+export type BoardTrackKind      = 'normal' | 'proto';
+export type BoardTrackMergeKind = 'merge-to-main' | 'bring-main-in';
+export type BoardTrackState     = 'open' | 'merging-to-main';
+export type BoardTicketGateSet  = 'current' | 'an-earlier-set' | 'none-yet';
+
+/** A filer's proposed new track, present until the ticket is made ready. */
+export interface BoardTrackProposal {
+  readonly epicKey: string;
+  readonly title:   string;
+  readonly kind:    BoardTrackKind;
+  readonly reason:  string | null;
+}
 
 /** A `##` section of a ticket body as source text, shown escaped. */
 export interface BoardTicketSection {
@@ -33,12 +47,14 @@ export interface BoardAcceptanceItem {
 
 /** What the forge serves in place of a view's own rule over a ticket's status, priority and row. */
 export interface BoardTicketFacts {
-  readonly resolvedPriority:     BoardTicketPriority;
-  readonly settlesADependency:   boolean;
-  readonly isClosed:             boolean;
-  readonly noAgentHasPickedItUp: boolean;
-  readonly reviewRound:          number | null;
-  readonly isRepeatReview:       boolean;
+  readonly resolvedPriority:                BoardTicketPriority;
+  /** For a dependent on the ticket's own line; `settlesADependencyOnAnotherLine` for a dependent on any other line. */
+  readonly settlesADependency:              boolean;
+  readonly settlesADependencyOnAnotherLine: boolean;
+  readonly isClosed:                        boolean;
+  readonly noAgentHasPickedItUp:            boolean;
+  readonly reviewRound:                     number | null;
+  readonly isRepeatReview:                  boolean;
 }
 
 /** The command kinds the ticket accepts now, and the priorities it may move to. */
@@ -89,8 +105,11 @@ export interface BoardTicket {
   /** The hold's reason, empty when none was given; `null` while no hold holds the ticket. */
   readonly hold:            string | null;
   readonly epics:           readonly string[];
-  readonly group:           string | null;
-  readonly releasesGroup:   boolean;
+  /** The key of the track epic the ticket lands on; `null` on the main line. */
+  readonly track:           string | null;
+  /** Present only on a ticket a track's Merge to main or Bring main in filed. */
+  readonly trackMerge:      BoardTrackMergeKind | null;
+  readonly trackProposal:   BoardTrackProposal | null;
   readonly dependsOn:       readonly string[];
   readonly branch:          string | null;
   readonly commit:          string | null;
@@ -188,6 +207,37 @@ export interface BoardPageTicketFacts {
   readonly stage:              BoardTicketStageFacts | null;
 }
 
+export interface BoardTrackOffer {
+  readonly kind:        BoardTrackCommandKind;
+  readonly offered:     boolean;
+  /** The forge's own sentence, shown verbatim; `null` when offered. */
+  readonly refusalText: string | null;
+}
+
+/** A track ticket whose dependency on another line was delivered after main last came into the track: the track lacks that code. */
+export interface BoardTrackDependencyNotBroughtIn {
+  readonly ticketId:           string;
+  readonly dependencyTicketId: string;
+}
+
+export interface BoardTrack {
+  readonly kind:                     BoardTrackKind;
+  /** The branch as git names it, the board's namespace included. */
+  readonly branch:                   string;
+  readonly pendingKindSwitch:        { readonly kind: BoardTrackKind; readonly afterTicketId: string } | null;
+  readonly state:                    BoardTrackState;
+  readonly mergeTicketId:            string | null;
+  readonly bringMainInTicketId:      string | null;
+  readonly unsettledTicketIds:       readonly string[];
+  /** Commits on the track and not on main, and the reverse; `null` while the branch is not made or git cannot count. */
+  readonly aheadOfMain:              number | null;
+  readonly behindMain:               number | null;
+  readonly mainLastInAt:             string;
+  readonly ticketGateSets:           readonly { readonly ticketId: string; readonly gateSet: BoardTicketGateSet }[];
+  readonly dependenciesNotBroughtIn: readonly BoardTrackDependencyNotBroughtIn[];
+  readonly offers:                   readonly BoardTrackOffer[];
+}
+
 export interface BoardEpicSpan {
   readonly start: string;
   readonly end:   string | null;
@@ -201,6 +251,10 @@ export interface BoardEpic {
   readonly ticketCountByStatus: Readonly<Record<BoardTicketStatus, number>>;
   readonly tokens:              number;
   readonly span:                BoardEpicSpan | null;
+  /** `null` on a plain epic. */
+  readonly track:               BoardTrack | null;
+  /** When the epic's track merged to main; it is a plain epic since. */
+  readonly mergedToMainAt:      string | null;
 }
 
 export interface BoardEpicDescription {

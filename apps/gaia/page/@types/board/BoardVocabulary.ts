@@ -167,8 +167,27 @@ export type BoardOfferedCommandKind =
   | 'ticket-park'
   | 'ticket-priority'
   | 'ticket-ready'
+  | 'ticket-track-set'
   | 'ticket-unhold'
+  | 'track-bring-main-in'
+  | 'track-kind-set'
+  | 'track-kind-switch-cancel'
+  | 'track-merge-to-main'
   | 'tracker-clear';
+
+/** `normal` runs the board's gates; `proto` runs the track's own gate set. */
+export type BoardTrackKind = 'normal' | 'proto';
+
+export type BoardTrackMergeKind = 'merge-to-main' | 'bring-main-in';
+
+/** `merging-to-main`: an open merge-to-main ticket freezes the track. */
+export type BoardTrackState = 'open' | 'merging-to-main';
+
+/** Whether a ticket's newest green was judged by the gate set its track runs now. */
+export type BoardTicketGateSet = 'current' | 'an-earlier-set' | 'none-yet';
+
+/** The commands a track offers, each offered or refused with the forge's sentence. */
+export type BoardTrackCommandKind = 'track-merge-to-main' | 'track-bring-main-in' | 'track-kind-set' | 'track-kind-switch-cancel';
 
 export type BoardPipelineApproval = 'tickets' | 'merge' | 'spec' | 'plan';
 
@@ -225,7 +244,11 @@ export type BoardApplyRequestReason =
   | 'constitution-moved'
   | 'pipeline-moved'
   | 'entity-named-by-tickets'
-  | 'entities-while-tickets-in-flight';
+  | 'entities-while-tickets-in-flight'
+  | 'track-gates-moved'
+  | 'track-edits-of-a-normal-track'
+  | 'entities-beside-proto-tracks'
+  | 'track-is-landing';
 
 export type BoardCheckState = 'queued' | 'running' | 'checked' | 'cannot-run' | 'stopped';
 

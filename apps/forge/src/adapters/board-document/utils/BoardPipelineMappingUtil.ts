@@ -16,6 +16,7 @@ import type {
   BoardPipelineHistoryEntryDocument,
   BoardPipelineSetupDocument,
   BoardPipelineStepRunTimeDocument,
+  BoardPipelineTrackLevelDocument,
   ConstitutionDraftDocument,
   InstructionEntryDocument,
   PipelineAirlockDocument,
@@ -35,6 +36,7 @@ import type {
   PipelineSetupRecordDocument,
   PipelineSetupSummaryDocument,
   PipelineStepDocument,
+  PipelineTrackGatesDocument,
   ResearchFindingDocument,
   ResolvedSourceAnnotationDocument,
   SetupQuestionDocument,
@@ -57,7 +59,8 @@ import {
   type PipelineGate,
   type PipelinePhaseOrders,
   type PipelineReview,
-  type PipelineStep
+  type PipelineStep,
+  type PipelineTrackGates
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type {
   AppliedPipelineFacts,
@@ -76,6 +79,7 @@ import type {
   PipelineSetupFacts,
   PipelineSetupSummary,
   PipelineStepRunTimeFacts,
+  PipelineTrackLevelFacts,
   ResolvedSourceAnnotation
 } from '../../../domain/tracker-model/@types/PipelineFacts.ts';
 import type {
@@ -220,6 +224,20 @@ function pipelineDefinitionOf(pipeline: Pipeline): PipelineDefinitionDocument {
     ...(pipeline.ticketWriting === undefined ? {} : { ticketWriting: pipeline.ticketWriting }),
     ...(pipeline.agent === undefined ? {} : { agent: BoardAgentMappingUtil.pipelineAgentOf(pipeline.agent) }),
     ...(pipeline.tools === undefined ? {} : { tools: pipeline.tools.map(BoardAgentMappingUtil.pipelineToolOf) }),
+    ...(pipeline.tracks === undefined ? {} : { tracks: byEntityOf(pipeline.tracks, trackGatesOf) }),
+  };
+}
+
+function trackGatesOf(trackGates: PipelineTrackGates): PipelineTrackGatesDocument {
+  return { gates: trackGates.gates.map(gateOf), phases: phasesOf(trackGates.phases) };
+}
+
+function trackLevelOf(level: PipelineTrackLevelFacts): BoardPipelineTrackLevelDocument {
+  return {
+    epicKey:           level.epicKey,
+    title:             level.title,
+    gates:             trackGatesOf(level.gates),
+    inFlightTicketIds: [...level.inFlightTicketIds],
   };
 }
 
@@ -252,6 +270,7 @@ function appliedPipelineOf(applied: AppliedPipelineFacts): BoardAppliedPipelineD
           constitutionCommit: applied.application.constitutionCommit,
         },
         entityPipelines: entityPipelinesOf(applied.pipeline),
+        trackLevels:     applied.trackLevels.map(trackLevelOf),
       };
   }
 }
@@ -394,6 +413,8 @@ function setupRecordOf(record: PipelineSetup, tools: readonly ToolFacts[]): Pipe
     check:                      checkOf(record.check),
     ...(record.entities === undefined ? {} : { entities: byEntityOf(record.entities, setupEntityOf) }),
     ...(record.openedAtEntity === undefined ? {} : { openedAtEntity: record.openedAtEntity }),
+    ...(record.openedAtTrack === undefined ? {} : { openedAtTrack: record.openedAtTrack }),
+    ...(record.tracks === undefined ? {} : { tracks: byEntityOf(record.tracks, (track) => ({ check: checkOf(track.check) })) }),
   };
 }
 
@@ -544,6 +565,7 @@ function profileRunOf(run: GateProfileRunFacts): BoardGateProfileRunDocument {
   return {
     profileRunId:        run.profileRunId,
     ...(run.entity === undefined ? {} : { entity: run.entity }),
+    ...(run.track === undefined ? {} : { track: run.track }),
     gateName:            run.gateName,
     phase:               run.phase,
     state:               run.state,
@@ -554,7 +576,11 @@ function profileRunOf(run: GateProfileRunFacts): BoardGateProfileRunDocument {
 
 function gateCacheMarkOf(mark: GateCacheMarkFacts): BoardGateCacheMarkDocument {
   return {
-    ...(mark.entity === undefined ? {} : { entity: mark.entity }), gateName: mark.gateName, phase: mark.phase, cacheReport: mark.cacheReport
+    ...(mark.entity === undefined ? {} : { entity: mark.entity }),
+    ...(mark.track === undefined ? {} : { track: mark.track }),
+    gateName:    mark.gateName,
+    phase:       mark.phase,
+    cacheReport: mark.cacheReport,
   };
 }
 

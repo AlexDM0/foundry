@@ -30,6 +30,7 @@ import type { AgentLaunchRequest }                              from '../../lib/
 import type { AgentQuestion }                                   from '../../lib/agent-launch/AgentSessionEvent.ts';
 import type { WorkerProfile }                                   from '../../lib/agent-launch/WorkerProfile.ts';
 import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
+import { branchNamesOf }                                        from '../../shared/BranchNames.ts';
 import { refusalIsOperationRefusal }                            from '../../shared/OperationRefusal.ts';
 import { WorktreesFolder }                                      from '../../shared/WorktreesFolder.ts';
 import { FORCED_STOP_TRIES_BEFORE_BLOCKING }                    from '../../shared/constants/HephaestusLimits.ts';
@@ -195,6 +196,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a gate profile running when i
       workspace,
       worktreesRoot:   WorktreesFolder.worktreesRootOf(workspace.rootDirectory),
       mainLine:        RECORDED_FLOW_MAIN_LINE,
+      trackBranchOf:   branchNamesOf(null).trackBranchOf,
       platformPorts:   nativePlatformPorts(),
       gateSlots:       { tryAcquireAfterRealGates: () => true, release: () => undefined },
       gateEnvironment: () => ({}),
@@ -1441,7 +1443,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the product-owner bound row',
   const at = '2026-09-18T22:11:03+02:00';
   const observations = {
     mainLine:                     'main',
-    groupTargetPrefix:            'group-',
+    trackBranchPrefix:            'track-',
     installVersionChanged:        false,
     ticketIdsTouchingAgentConfig: [],
     closedDeliveryTurns:          [],

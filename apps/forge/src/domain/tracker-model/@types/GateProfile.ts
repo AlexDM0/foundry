@@ -41,6 +41,8 @@ export interface GateProfileRun {
    * entities, and stored only once set. With the gate name and the phase, what the run is kept by.
    */
   entity?:             EntityKey;
+  /** The proto-track whose own gate set the gate came from; absent for the board's gates. With the gate name and the phase, what the run is kept by. */
+  track?:              string;
   phase:               GatePhase;
   gate:                ProfiledGate;
   /** The content hash of the gate's `run`, `in` and `network`: with the phase and the gate name, what the run is kept by. */
@@ -76,6 +78,8 @@ export type GateProfilesReading =
 export interface GateProfileRequest {
   setupId: string | null;
   entity?: EntityKey;
+  /** The proto-track whose set the gate is read from; absent for the board's gates. */
+  track?:  string;
   phase:   GatePhase;
   gate:    ProfiledGate;
   prepare: readonly PipelineStep[];

@@ -331,7 +331,6 @@ function committedFromADraftFixture(): BoardFixture {
         status:    'draft',
         task:      null,
         priority:  'high',
-        group:     'example-shop',
         epics:     ['example-checkout'],
         dependsOn: ['001'],
         hold:      'waiting on Example Agency',
@@ -354,7 +353,6 @@ describe('back into draft', () => {
       updated:   STARTED_AT,
       task:      null,
       priority:  'high',
-      group:     'example-shop',
       epics:     ['example-checkout'],
       dependsOn: ['001'],
       hold:      'waiting on Example Agency',
@@ -553,9 +551,9 @@ describe('the moves a ticket offers', () => {
 
   /** Merge approval is off on these boards, so neither merge move is ever offered; a held ticket swaps the hold for the unhold. */
   const KINDS_OFFERED_UNHELD: Readonly<Record<TicketStatus, readonly TicketOfferKind[]>> = {
-    'draft':            ['ticket-ready', 'ticket-hold', 'ticket-park', 'ticket-network', 'ticket-priority'],
-    'ready-for-review': ['ticket-ready', 'ticket-hold', 'ticket-park', 'ticket-network', 'ticket-priority'],
-    'committed':        ['ticket-hold', 'ticket-park', 'ticket-network', 'ticket-priority', 'ticket-deliver-by-hand'],
+    'draft':            ['ticket-ready', 'ticket-hold', 'ticket-park', 'ticket-network', 'ticket-priority', 'ticket-track-set'],
+    'ready-for-review': ['ticket-ready', 'ticket-hold', 'ticket-park', 'ticket-network', 'ticket-priority', 'ticket-track-set'],
+    'committed':        ['ticket-hold', 'ticket-park', 'ticket-network', 'ticket-priority', 'ticket-track-set', 'ticket-deliver-by-hand'],
     'in-progress':      ['ticket-hold', 'ticket-park', 'ticket-priority', 'ticket-deliver-by-hand'],
     'in-review':        ['ticket-hold', 'ticket-park', 'ticket-priority', 'ticket-deliver-by-hand'],
     'reviewed':         ['ticket-hold', 'ticket-park', 'ticket-priority', 'ticket-deliver-by-hand'],

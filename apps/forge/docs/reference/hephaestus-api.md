@@ -107,7 +107,7 @@ client that reads 401 reads the file again.
 
 ## Commands
 
-`POST /api/commands` takes one `ControlCommand` as JSON, `{kind, ...}`. `CONTROL_COMMAND_KINDS` holds 76 kinds. Three
+`POST /api/commands` takes one `ControlCommand` as JSON, `{kind, ...}`. `CONTROL_COMMAND_KINDS` holds 81 kinds. Three
 of them are a client's controls for verbs that once needed a terminal: `chart-range-set` (`range`), `tracker-clear`
 (`clear`) and `ticket-deliver-by-hand` (`ticket deliver --by-hand`). They are [board commands](#board-commands) of the
 contract from forge 1.21.
@@ -120,6 +120,7 @@ each does:
 | `pipeline-setup-start`, `pipeline-update-start`, `pipeline-setup-billing`, `pipeline-setup-step`, `pipeline-setup-answer`, `pipeline-constitution-edit`, `pipeline-draft-edit`, `pipeline-draft-undo`, `pipeline-draft-discard`, `pipeline-check`, `pipeline-setup-start-over`, `pipeline-setup-resume`, `pipeline-apply`, `pipeline-apply-cancel` | The `pipeline` verbs of [Pipeline setup](../cli.md#pipeline-setup) |
 | `gate-profile-start`, `gate-profile-stop` | `pipeline profile`, `pipeline profile-stop` ([Gate profiles](../cli.md#gate-profiles)) |
 | `pipeline-agent-advise` | `advise` |
+| `ticket-track-set`, `track-merge-to-main`, `track-bring-main-in`, `track-kind-set`, `track-kind-switch-cancel` | `ticket track`, `track merge`, `track bring-main-in`, `track kind`, `track cancel-switch` ([Tracks](../cli.md#tracks)) |
 | `interrupted-work-resume` | `resume` ([Jobs and sessions](../cli.md#resume)) |
 | `pipeline-prepare-step-set`, `pipeline-gate-add`, `pipeline-gate-order`, `pipeline-gates-none`, `pipeline-gate-remove`, `pipeline-approval-set` | The `gate` writes of [Concurrency and gates](../cli.md#concurrency-and-gates) |
 | `pipeline-finding-record`, `pipeline-question-ask`, `pipeline-constitution-draft`, `pipeline-draft-propose`, `pipeline-step-ready` | The [pipeline agent's verbs](../cli.md#the-pipeline-agents-verbs), relayed through its job's Hatch |
@@ -207,7 +208,7 @@ client sends it only to a forge that new or newer.
 
 From forge 1.21 the contract also names the board's commands, the kinds a view sends: `ForgeBoardCommand` in
 `forge-contracts/BoardCommand`, listed as `BOARD_COMMAND_CONTRACT_KINDS` in `src/shared/constants/HephaestusApiContracts.ts`.
-They are part of the contract under `controlVersion` 3, with the answers of control contract 3. The 39 kinds are
+They are part of the contract under `controlVersion` 3, with the answers of control contract 3. The 44 kinds are
 `agent-look-again` (from forge 4.1: the forge runs its agent's program once again, so the views read whether it runs,
 and launches every job that stood not launched, the `gate look-again` verb), `chart-range-set`, `decision-answer`, `gate-profile-start`, `gate-profile-stop`, `intake-close`, `intake-start`,
 `job-fresh`, `job-message`, `job-stop`, `merge-accept`, `merge-update`, `pipeline-agent-advise`, `pipeline-agent-set`
@@ -220,7 +221,14 @@ and launches every job that stood not launched, the `gate look-again` verb), `ch
 billing optional from forge 4.3), `pipeline-setup-start-over`, `pipeline-setup-step`,
 `pipeline-tools-set` (from forge 4.1, `{ tools }`, each `{ name, path? }` or `null`, the `gate tools` verb),
 `pipeline-update-start`, `ticket-deliver-by-hand`, `ticket-hold`, `ticket-network`, `ticket-park`, `ticket-priority`,
-`ticket-ready`, `ticket-unhold` and `tracker-clear`. A kind in neither list may change without raising the system
+`ticket-ready`, `ticket-track-set` (from forge 5.0, `{ ticketReferences, line }`, `line` the main line
+`{ kind: 'main-line' }`, a track `{ kind: 'track', epicKey }` or a new track `{ kind: 'new-track', epicKey, title,
+trackKind, reason? }`, the `ticket track` verb), `ticket-unhold`,
+`track-bring-main-in` and `track-merge-to-main` (from forge 5.0, `{ epicKey }`, the `track bring-main-in` and `track
+merge` verbs), `track-kind-set` (from forge 5.0, `{ epicKey, trackKind, afterTicketReference }`, the `track kind`
+verb), `track-kind-switch-cancel` (from forge 5.0, `{ epicKey }`) and `tracker-clear`. From forge 5.0
+`pipeline-update-start`, `pipeline-agent-advise` and `gate-profile-start` take an optional `track`, the epic key of a
+proto-track, beside `entity` and never with it. A kind in neither list may change without raising the system
 version.
 
 From forge 4.2 the list also holds User's nine moves on a ticket's documents, `ForgeTicketDocumentCommand` in
@@ -254,7 +262,8 @@ registered forge's repository or this forge's worktrees, answers 409 `tool-refus
 `{name, value}`, `phase-order` `{phase, names}`, `prepare` `{name, value}`, `prepare-order` `{names}`, `review`,
 `constitution`, `airlock` and, from forge 4.1, `tools` `{value}`, `role` `{role, value}`, `approval` `{approval, value}`, `entity`
 `{entityKey, value}` (an entity's kind, homes and summary) and `within-entity` `{entityKey, edit}`, whose `edit` is a
-steps edit, `role` of an entity's own role, `whitelist`, `reach`, `depends-on` or `concurrency` `{value}`. A `null`
+steps edit, `role` of an entity's own role, `whitelist`, `reach`, `depends-on` or `concurrency` `{value}`, and from
+forge 5.0 `within-track` `{epicKey, edit}`, whose `edit` is a `gate` or `phase-order` edit of a proto-track's set. A `null`
 value removes what the edit names. An edit written as a field string, `{field, value}`, is no typed edit: the route
 answers 400. Only the pipeline agent's `pipeline-draft-propose` names fields.
 `cli/hephaestus/routes/CommandRoute.boardContract.spec.ts` pins the list against the package's union.
@@ -477,7 +486,7 @@ Where an occupant stands, on the first of its nodes the flow draws:
 | A claimed filing draft, and a draft ticket a live product owner filed | `ticket-creation`, as `draft` and `ticket` occupants |
 | A ticket queued for a merge that no job holds | `human-code-review` with merge approval on, else `ready-for-airlock` |
 
-A refresh, a merge agent (its parent job stands for it), a session and the constitution commit job are no occupant: the
+A merge agent (its parent job stands for it), a session and the constitution commit job are no occupant: the
 constitution commit shows as `pipelineSetup.applyState`. `since` is the job's newest launch, the draft's claim or the
 ticket's newest `merge-queued` record; it is only shown.
 
@@ -506,9 +515,10 @@ decides nothing. `src/domain/tracker-model/Playbook.forecast.spec.ts` holds its 
 | `build` | `attempt`, `jobId` | A build, its attempt as the Playbook's `launch-build` carries it; `jobId` `null` until a builder takes it |
 | `customs-and-gates` | `gateNames`, `jobId` | Customs checks the handoff and runs the build gates of the ticket's pipeline, its entity's on a pipeline with `entities`; `jobId` names the build job while it is `in-customs` or `gating` |
 | `review` | `round`, `jobId` | Only with a review phase set; skipped for a ticket queued to land |
-| `merge-approval` | `target` | Only with merge approval on, until User accepted the ticket |
-| `land` | `target` | A ticket of no group, or a group's release ticket, onto the main line |
-| `integrate` | `target`, `group` | Any other ticket of a group, onto its group's branch |
+| `merge-approval` | `target` | Only with merge approval on and a target on the main line, until User accepted the ticket |
+| `land` | `target` | A ticket on the main line, or a track's merge-to-main ticket, onto the main line |
+| `integrate` | `target`, `track` | A ticket of a track, onto its track's branch; `await-merge-with-main` follows it |
+| `await-merge-with-main` | `track` | A ticket of a track that has landed on its track: it is delivered when the track merges to main. A `reviewed` track ticket's forecast is this one step, with `currentStepIndex` `null` |
 
 Every `target` is `null` when the reading carries no merge forecasting.
 
@@ -630,7 +640,7 @@ session's last line from the board document.
 `GET /api/versions` answers `{current, minimumSupported}`, each `{major, minor}`: forge's system version, and the oldest
 forge version a client may have been built for and still be served. Both are `FORGE_SYSTEM_VERSIONS` in
 `packages/forge-contracts`. The path is never versioned and never removed, it needs no token, and it answers at every
-moment the server answers, while Hephaestus starts too. This forge answers `4.5` and `4.0`.
+moment the server answers, while Hephaestus starts too. This forge answers `5.0` and `5.0`.
 
 Forge 2.0 is the headless forge: it serves an API and no page. Against forge 1 it has no page, no browser
 session and no one-time code for one, no contract for a framed page and no record of framing origins; the monitor and
@@ -703,6 +713,23 @@ board-wide file of forge's own that Hephaestus cannot read, with its `file` and 
 restarts. It adds the incident kind `system-file-unreadable`: a file that Hephaestus keeps for one job cannot be read,
 with its `file` and `reason` as facts. No endpoint changes its version.
 
+Forge 5.0 runs tracks: an epic with a track mark whose tickets build off and land on its own branch, and reach the
+main line together through Merge to main ([the CLI reference](../cli.md#tracks)). Against forge 4, a ticket on the
+board document no longer carries `group` or `releasesGroup`, and the forecast step `integrate` names its `track` in
+place of `group`. It adds the ticket's `track`, `trackMerge` and `trackProposal`; the ticket reading's
+`settlesADependencyOnAnotherLine` beside `settlesADependency`, which now settles a dependent on the ticket's own line;
+the epic roll-up's `track` (a `BoardTrackDocument`: kind, branch, waiting kind switch, state, merge tickets, unsettled
+tickets, commits ahead of and behind main, `mainLastInAt`, each ticket's gate set, the dependencies not brought in, and
+the `offers` of the four track commands, each refused one with its reason and sentence) and `mergedToMainAt`; the
+forecast step `await-merge-with-main`; the pipeline's `tracks` and the applied pipeline's `trackLevels`; the draft field
+`track:<key>/gate:<name>` and `track:<key>/phase-order:<phase>` and the draft edit `within-track`; the setup record's
+`openedAtTrack` and `tracks`; the board commands `ticket-track-set`, `track-merge-to-main`, `track-bring-main-in`,
+`track-kind-set` and `track-kind-switch-cancel`, and `track` on `pipeline-update-start`, `pipeline-agent-advise` and
+`gate-profile-start`; and the refusal codes of tracks ([Refusals](refusals.md#tracks)), while the group and release
+refusal codes go. The notice `cleanup-declined` is `{cleanup: 'track-merged', trackBranch, problem}`. The board
+endpoint is served at v5 and v4 no more; `commands` stays at v3, since its kinds and fields are only added. The minimum
+is 5.0 too: no client built for forge 4 is served.
+
 The system version is set by interoperability, never by a package's version:
 
 - A change that only adds, such as a key, a route, a command kind, a message kind or an event, raises the minor. Every
@@ -737,7 +764,7 @@ id check are the same. An answer carries no endpoint version. A version or an en
 | commands | `POST /api/v3/commands`, from 3.0 |
 | presence | `GET /api/v1/presence`, from 1.20 |
 | crash log | `GET /api/v1/crash-log?number=<n>`, from 1.20 |
-| board | `GET /api/v4/board`, from 4.0 |
+| board | `GET /api/v5/board`, from 5.0 |
 | events | `GET /api/v4/events`, from 4.0 |
 | jobs/{jobId}/stream | `GET /api/v1/jobs/<J>/stream?after=<cursor>`, from 1.22 |
 | profiles/{profileRunId}/stream | `GET /api/v1/profiles/<P>/stream?after=<line>`, from 1.22 |
@@ -747,7 +774,7 @@ id check are the same. An answer carries no endpoint version. A version or an en
 
 Forge 4.0 serves the summary, the monitor, its stream, the board and the board's event stream, whose `board` event
 carries the board's state, at their next version and the older one no more: `/api/v2/summary`, `/api/v4/monitor`,
-`/api/v3/board` and `/api/v3/events` are 404. The unversioned paths are no compatibility path: they are the routes
+`/api/v3/board` and `/api/v3/events` are 404. Forge 5.0 serves the board at v5, and `/api/v4/board` is 404. The unversioned paths are no compatibility path: they are the routes
 themselves, which a versioned path is turned into, and forge's own command line reaches its Hephaestus through them
 (`cli/HephaestusRemote.ts`, and the nudge after a write). `GET /api/state` is the command line's own reading and
 has no versioned path.
@@ -898,6 +925,8 @@ The document serves as finished facts what a view would otherwise recompute with
 | From forge 4.4, on a spec or plan agent's question only: the document, the anchor as asked and its lines on the head now | `decisions[].document`, `decisions[].anchor`, `decisions[].placement` | a reader |
 | The hold each stop mode leaves, and the stop modes, fresh agent and message each job takes | `jobs[].stopHolds`, `jobs[].offers` | forge (the holds); a reader (the offers) |
 | Each entity's pipeline as it runs; each draft entity's effective pipeline and its transitive dependents | `pipeline.entityPipelines`, `pipelineSetup.draftEntities` | a reader |
+| From forge 5.0, each track: its facts, its branch with the commits ahead of and behind main, and the four track commands each offered or refused with the refusal's reason and sentence | `page.epics[].track` | forge (the refusals); a reader |
+| From forge 5.0, each proto-track's level: its stored set and the track's tickets in flight that an Apply or a switch gates again | `pipeline.trackLevels`, on a readable pipeline | a reader |
 | The refusal an Apply of the current draft meets now, as `POST /api/v3/commands` would answer it | `pipelineSetup.applyRefusal` | forge |
 | The forge's agent: the vendors with whether each can be chosen, the choice, this machine's program, the program a launch starts, where the installers put it (each found or not), whether it ran since Hephaestus started (`runs` with its version, or why not, worded), and the tools with where each was found, whether the forge's list holds it and which prepare step or gate runs it | `agent` | forge (the sentence of a program that does not run) |
 | Why a job stands not launched: its cause, the program the forge named and the sentence | `jobs[].notLaunched` | forge |

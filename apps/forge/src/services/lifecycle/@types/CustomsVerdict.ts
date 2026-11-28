@@ -3,7 +3,7 @@ import type { ReportProblem } from '../../../adapters/reports/@types/ReportProbl
 import type { CustomsSubject } from './CustomsSubject.ts';
 
 export type VerificationCheck =
-  | 'V1' | 'V2' | 'V3' | 'V4' | 'V5' | 'V6' | 'V7' | 'V8' | 'V9' | 'V10' | 'V11' | 'V12' | 'V13' | 'V14' | 'V15' | 'V16' | 'V17' | 'V18';
+  | 'V1' | 'V2' | 'V3' | 'V4' | 'V5' | 'V6' | 'V7' | 'V8' | 'V9' | 'V10' | 'V11' | 'V12' | 'V13' | 'V14' | 'V15' | 'V16' | 'V17' | 'V18' | 'V19';
 
 export type VerificationRefusalReason =
   | 'report-invalid'
@@ -29,6 +29,7 @@ export type VerificationRefusalReason =
   | 'foreign-ref-moved'
   | 'gate-unclaimed'
   | 'head-moved'
+  | 'main-not-merged-in'
   | 'git-failed';
 
 /** `facts` name what failed: paths, commits or labels, never words; an invalid report's `reportProblems` are worded where they are shown. */

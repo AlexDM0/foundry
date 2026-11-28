@@ -1,4 +1,4 @@
-/** The by-hand ticket kinds: the settings, moves and marks User sets on a ticket outside a job, as the `ticket` verbs did in place. */
+/** The by-hand ticket kinds: the settings and moves User sets on a ticket outside a job, as the `ticket` verbs did in place. */
 import { TicketBodyUtil }                         from '../../adapters/utils/TicketBodyUtil.ts';
 import type { AgentAssignment, ReviewBarStarted } from '../../domain/tracker-model/@types/BoardChanges.ts';
 import type { Ticket, TicketStatus }              from '../../domain/tracker-model/@types/Ticket.ts';
@@ -26,11 +26,6 @@ function setAgents(command: CommandOf<'ticket-agent'>, change: BoardTransaction)
     ...(model === undefined ? {} : { model }),
     ...(effort === undefined ? {} : { effort }),
   }, change.at);
-}
-
-function markOrClearRelease(command: CommandOf<'ticket-release-of'>, change: BoardTransaction) {
-  const ticketId = ticketIdOfReference(change, command.ticketReference);
-  return command.clears ? change.board.clearReleaseTicket(ticketId, change.at) : change.board.markReleaseTicket(ticketId, change.at);
 }
 
 function rereview(command: CommandOf<'ticket-rereview'>, change: BoardTransaction) {
@@ -66,7 +61,6 @@ export const TICKET_BY_HAND_CONTROLS = {
     command.causeTicketId,
     change.at,
   ),
-  'ticket-release-of': markOrClearRelease,
   'ticket-rereview':   rereview,
   'ticket-reopen':     (command: CommandOf<'ticket-reopen'>, change: BoardTransaction) => moveTicket(command, 'committed', true, change),
   'ticket-status-set': (command: CommandOf<'ticket-status-set'>, change: BoardTransaction) => moveTicket(command, command.status, false, change),

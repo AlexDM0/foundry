@@ -114,6 +114,7 @@ function factsWith(pipelineAgent: Partial<PipelineAgentFacts>, confinement: JobL
       firstLine:             SKILL_LINE,
       setup:                 null,
       entity:                null,
+      track:                 null,
       storedPipeline:        null,
       installedConstitution: null,
       gateHistory:           [],
@@ -284,4 +285,12 @@ test('a fresh session in place of a replaced one gets the same first message, af
   const replaced = firstMessageOf({ ...facts, earlierSessionReplaced: true });
 
   expect(replaced.endsWith(`\n\n${firstMessageOf(facts)}`)).toBe(true);
+});
+
+test('a session opened at a proto-track is told to propose only that track\'s fields, and one at the board is told nothing of tracks', () => {
+  const atTheTrack = firstMessageOf(factsWith({ track: { epicKey: 'checkout-redesign', title: 'Example checkout redesign' } }));
+  expect(atTheTrack).toContain('This session opened at the proto-track `checkout-redesign` (Example checkout redesign).');
+  expect(atTheTrack).toContain('`track:checkout-redesign/gate:<name>`');
+  expect(atTheTrack).not.toContain('{{');
+  expect(firstMessageOf(factsWith({}))).not.toContain('proto-track');
 });

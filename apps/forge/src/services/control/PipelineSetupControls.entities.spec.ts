@@ -5,14 +5,14 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Pipeline }                         from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineDraftEdit, PipelineSetup } from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { Ticket }                           from '../../domain/tracker-model/@types/Ticket.ts';
-import { BoardRefusal }                          from '../../domain/tracker-model/BoardRefusal.ts';
-import type { ControlCommand }                   from '../../shared/@types/ControlCommand.ts';
-import type { ControlContext }                   from '../../shared/@types/ControlContext.ts';
-import { OperationRefusal }                      from '../../shared/OperationRefusal.ts';
-import { PRODUCT_NAMES }                         from '../../shared/constants/ProductNames.ts';
+import type { Pipeline }                                                 from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDraftEdit, PipelineSetup, PipelineSetupLevelAway } from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { Ticket }                                                   from '../../domain/tracker-model/@types/Ticket.ts';
+import { BoardRefusal }                                                  from '../../domain/tracker-model/BoardRefusal.ts';
+import type { ControlCommand }                                           from '../../shared/@types/ControlCommand.ts';
+import type { ControlContext }                                           from '../../shared/@types/ControlContext.ts';
+import { OperationRefusal }                                              from '../../shared/OperationRefusal.ts';
+import { PRODUCT_NAMES }                                                 from '../../shared/constants/ProductNames.ts';
 import {
   boardFixture,
   entityPipelineFixture,
@@ -32,6 +32,8 @@ const CHANGED_AT = '2026-11-12T10:00:00+01:00';
 const WORKSPACE = workspacePathsFor('/example-agency/storefront');
 
 const WEB_TEST_GATE = { name: 'test', run: 'bun test' };
+
+const WEB_LEVEL: PipelineSetupLevelAway = { kind: 'entity', entityKey: 'web' };
 
 function changeOf(fixture: BoardFixture): BoardTransaction {
   return {
@@ -298,7 +300,7 @@ describe('the session that hears a move', () => {
     const fixture = boardFixture({ pipeline: entityPipelineFixture() });
     apply(fixture, { kind: 'pipeline-agent-advise' });
     setupOf(fixture).draft = withWebTestGate(entityPipelineFixture());
-    fixture.board.startPipelineAgent(CHANGED_AT, 'web');
+    fixture.board.startPipelineAgent(CHANGED_AT, WEB_LEVEL);
     fixture.board.attachSetupAgent('S1', 'J2', null, 'web');
     fixture.records.length = 0;
 
@@ -324,7 +326,7 @@ describe('the pipeline check per entity', () => {
     const fixture = boardFixture({ pipeline: entityPipelineFixture() });
     apply(fixture, { kind: 'pipeline-update-start' });
     setupOf(fixture).draft = withWebTestGate(entityPipelineFixture());
-    fixture.board.startPipelineAgent(CHANGED_AT, 'web');
+    fixture.board.startPipelineAgent(CHANGED_AT, WEB_LEVEL);
     fixture.board.attachSetupAgent('S1', 'J1', null, 'web');
     fixture.records.length = 0;
     return fixture;
@@ -341,7 +343,7 @@ describe('the pipeline check per entity', () => {
       draftRevision: 0, gateNames: ['test'], state: 'queued', result: null, reason: null
     });
     expect(Object.keys(setup.entities ?? {})).toEqual(['web']);
-    expect(fixture.board.queuedPipelineCheckLevels()).toEqual(['web']);
+    expect(fixture.board.queuedPipelineCheckLevels()).toEqual([WEB_LEVEL]);
     expect(messagesOf(fixture)).toEqual([{
       jobId:   'J1',
       message: {
@@ -354,7 +356,7 @@ describe('the pipeline check per entity', () => {
     const fixture = updateWithWebGate();
     apply(fixture, { kind: 'pipeline-check', setupId: 'S1' });
 
-    expect(fixture.board.startPipelineCheck('S1', 'web')).toEqual({
+    expect(fixture.board.startPipelineCheck('S1', WEB_LEVEL)).toEqual({
       draftRevision: 0, prepare: [], gates: [WEB_TEST_GATE], entityHome: '/apps/web'
     });
     expect(refusalOf(() => apply(fixture, { kind: 'pipeline-check', setupId: 'S1' }))).toEqual({ reason: 'pipeline-check-running', setupId: 'S1' });

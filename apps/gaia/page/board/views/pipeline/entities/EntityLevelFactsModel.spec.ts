@@ -28,14 +28,14 @@ function monorepoFacts(): PipelineViewFacts {
       },
       profileRuns: [
         {
-          profileRunId: 'P1', entity: 'web', gateName: 'typecheck', phase: 'build', state: 'passed', elapsedMilliseconds: 1, cacheReport: null,
+          profileRunId: 'P1', entity: 'web', track: null, gateName: 'typecheck', phase: 'build', state: 'passed', elapsedMilliseconds: 1, cacheReport: null,
         },
         {
-          profileRunId: 'P2', entity: 'design-system', gateName: 'typecheck', phase: 'build', state: 'passed', elapsedMilliseconds: 1, cacheReport: null,
+          profileRunId: 'P2', entity: 'design-system', track: null, gateName: 'typecheck', phase: 'build', state: 'passed', elapsedMilliseconds: 1, cacheReport: null,
         },
       ],
       gateCacheMarks: [{
-        entity: 'design-system', gateName: 'typecheck', phase: 'build', cacheReport: 'hit'
+        entity: 'design-system', track: null, gateName: 'typecheck', phase: 'build', cacheReport: 'hit'
       }],
     },
   };

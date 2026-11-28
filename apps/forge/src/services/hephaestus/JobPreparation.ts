@@ -1,5 +1,5 @@
 /**
- * Preparing a worktree job before its session: the ticket's worktree made from its target, dropped first for a ticket moved to another
+ * Preparing a worktree job before its session: the ticket's worktree made from its fork point, dropped first for a ticket moved to another
  * entity, and its install steps run in order.
  */
 import { existsSync, mkdirSync }                   from 'node:fs';
@@ -10,7 +10,7 @@ import type { Job, PipelineStepRun }               from '../../domain/tracker-mo
 import type { LogRecord }                          from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { EntityKey, Pipeline, PipelineStep }  from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                              from '../../domain/tracker-model/Board.ts';
-import { GroupNameUtil }                           from '../../domain/tracker-model/utils/GroupNameUtil.ts';
+import { TicketLineUtil }                          from '../../domain/tracker-model/utils/TicketLineUtil.ts';
 import { writeFileAtomically }                     from '../../lib/atomic-file/AtomicFile.ts';
 import type { GitRunFailure }                      from '../../lib/git/@types/GitProblem.ts';
 import { GitProcess }                              from '../../lib/git/GitProcess.ts';
@@ -20,9 +20,9 @@ import { WorktreesFolder }                         from '../../shared/WorktreesF
 import { GateRun }                                 from '../lifecycle/GateRun.ts';
 import type { BuildJobObservation, SetupProgress } from './@types/BuildJobObservation.ts';
 import type { JobLaunchContext }                   from './@types/JobLaunchContext.ts';
-import { GroupWorktrees }                          from './GroupWorktrees.ts';
 import { JobLines }                                from './JobLines.ts';
 import { JobPipelines }                            from './JobPipelines.ts';
+import { TrackWorktrees }                          from './TrackWorktrees.ts';
 import { JOB_FILES, WorktreeJobs }                 from './WorktreeJobs.ts';
 
 export const INSTALL_CHILD_FOLDER = 'install';
@@ -63,31 +63,33 @@ function recordAnUnnormalisedCheckout(context: JobLaunchContext, job: Readonly<J
   context.log({ kind: 'fresh-worktree-differs', jobId: job.id, changedFileCount: changedPaths.length });
 }
 
-/** A group ticket's branch forks off the group's tip, so the group's worktree is created from the main line's tip at its first launch. */
-function createWorktree(context: JobLaunchContext, job: Readonly<Job>): void {
+/**
+ * A ticket's branch forks off its fork point's branch ref: the main line, or its track's branch, which is made at the main line's tip when
+ * the track has none yet. Only a track's fork point asks git for the track's branch.
+ */
+function createWorktree(context: JobLaunchContext, board: Board, job: Readonly<Job>): void {
   const { rootDirectory } = context.workspace;
   const { repositoryRoot } = WorktreeJobs.projectLocationOfContext(context);
-  const worktree = WorktreeJobs.worktreeOf(context.workspace, job);
-  const target = job.target ?? context.mainLine;
-  const { groupTargetPrefix } = context.branchNames;
-  const groupName = target.startsWith(groupTargetPrefix) ? target.slice(groupTargetPrefix.length) : null;
-  if (groupName !== null && !GroupNameUtil.groupNameIsWellFormed(groupName)) {
-    recordWorktreeFailure(context, job, { code: 'group-name-not-portable', groupName });
-    return;
+  const worktree  = WorktreeJobs.worktreeOf(context.workspace, job);
+  const line      = board.ticketLineOf(WorktreeJobs.ticketIdOf(job));
+  const forkPoint = TicketLineUtil.baseBranchOf(line, { mainLine: context.mainLine, trackBranchPrefix: context.branchNames.trackBranchPrefix });
+  if (line.kind === 'track') {
+    const track = TrackWorktrees.makeTrackBranch(repositoryRoot, WorktreesFolder.worktreesRootOf(rootDirectory), forkPoint, context.mainLine);
+    if (track.verdict === 'git-failed') {
+      recordWorktreeFailure(context, job, track.problem);
+      return;
+    }
+    if (track.verdict === 'made') context.log({ kind: 'track-branch-made', trackBranch: forkPoint, commit: track.commit });
   }
-  const group = groupName !== null
-    ? GroupWorktrees.prepareGroupWorktree(repositoryRoot, WorktreesFolder.worktreesRootOf(rootDirectory), target, context.mainLine)
-    : null;
   const branchExists = GitProcess.resolvedCommitOf(repositoryRoot, `refs/heads/${WorktreeJobs.branchOf(context, job)}`) !== null;
-  const run = group?.verdict === 'git-failed' ? null : GitProcess.run(repositoryRoot, branchExists
+  const run = GitProcess.run(repositoryRoot, branchExists
     ? ['worktree', 'add', worktree, WorktreeJobs.branchOf(context, job)]
-    : ['worktree', 'add', '-b', WorktreeJobs.branchOf(context, job), worktree, target]);
+    : ['worktree', 'add', '-b', WorktreeJobs.branchOf(context, job), worktree, forkPoint]);
   if (GitProcess.succeeded(run)) {
     recordAnUnnormalisedCheckout(context, job, worktree);
     return;
   }
-  if (group?.verdict === 'git-failed') recordWorktreeFailure(context, job, group.problem);
-  else recordWorktreeFailure(context, job, run === null ? { code: 'git-did-not-run' } : { code: 'worktree-add-refused', gitMessage: run.standardError.trim() });
+  recordWorktreeFailure(context, job, run === null ? { code: 'git-did-not-run' } : { code: 'worktree-add-refused', gitMessage: run.standardError.trim() });
 }
 
 function recordWorktreeFailure(context: JobLaunchContext, job: Readonly<Job>, failure: WorktreeCreationFailure): void {
@@ -146,13 +148,13 @@ function startAfreshInTheNewEntity(context: JobLaunchContext, board: Board, job:
 }
 
 /** Created when absent; a leftover folder that git does not read as a checkout of the repository is a failure, never reused. */
-function prepareWorktree(context: JobLaunchContext, job: Readonly<Job>, jobFolder: string): boolean {
+function prepareWorktree(context: JobLaunchContext, board: Board, job: Readonly<Job>, jobFolder: string): boolean {
   const worktree = WorktreeJobs.worktreeOf(context.workspace, job);
   if (existsSync(join(jobFolder, JOB_FILES.worktreeFailure))) return false;
   const { repositoryRoot } = WorktreeJobs.projectLocationOfContext(context);
   const state = GitWorktrees.worktreeStateOf(repositoryRoot, worktree);
   if (state === 'leftover') recordWorktreeFailure(context, job, { code: 'leftover-not-a-checkout', path: worktree });
-  if (state === 'absent') createWorktree(context, job);
+  if (state === 'absent') createWorktree(context, board, job);
   return GitWorktrees.worktreeIsCheckoutOf(repositoryRoot, worktree);
 }
 

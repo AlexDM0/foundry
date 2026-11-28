@@ -1,7 +1,7 @@
 /**
- * Hephaestus's gate profiles: each run User queued is one gate in one phase, run once in a fresh detached worktree of main, holding a gate
- * run slot that no waiting real gate wants. Its lines run under Talos outside the hold; the hold is taken only to record `running` and the
- * end. At a Hephaestus's start, the lines an earlier Hephaestus left are stopped before their worktrees go.
+ * Hephaestus's gate profiles: each queued run is one gate in one phase, run once in a fresh detached worktree of main (of a proto-track's
+ * gate: its track branch's tip) on a gate run slot no real gate wants. Its lines run under Talos outside the hold, taken only to record
+ * `running` and the end. At a Hephaestus's start, the lines an earlier Hephaestus left are stopped before their worktrees go.
  */
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join }                               from 'node:path';
@@ -57,6 +57,8 @@ export interface GateProfilingContext {
   workspace:          Workspace;
   worktreesRoot:      string;
   mainLine:           string;
+  /** A profile of a proto-track's gate runs on the tip of the branch this names. */
+  trackBranchOf:      (epicKey: string) => string;
   platformPorts:      Pick<PlatformPorts, 'shellLine'>;
   gateSlots:          Pick<GateRunSlots, 'tryAcquireAfterRealGates' | 'release'>;
   /** The environment a profile's lines run in, whose search path holds the tools its steps run. */
@@ -115,9 +117,10 @@ function sameFinding(recording: ResearchFindingRecording, other: ResearchFinding
     && JSON.stringify(recording.sourcePaths) === JSON.stringify(other.sourcePaths);
 }
 
-/** The draft's gates, or the gates of the run's entity, read through its single pipeline. */
+/** The draft's gates, the gates of the run's entity read through its single pipeline, or the gates of the run's proto-track set. */
 function draftGatesOf(draft: Readonly<Pipeline> | null, run: Readonly<GateProfileRun>): readonly PipelineGate[] {
   if (draft === null) return [];
+  if (run.track !== undefined) return PipelineUtil.trackPipelineOf(draft, run.track).gates;
   if (run.entity === undefined) return draft.gates;
   return PipelineUtil.pipelineOfEntity(draft, run.entity)?.gates ?? [];
 }
@@ -131,9 +134,9 @@ function recordedFindingsOf(setup: Readonly<PipelineSetup> | null, entityKey: En
 }
 
 /**
- * The caching checks over every time the profiles of the run's setup, and of its entity, recorded so far, each new suggestion a finding of
- * the record, in the entity's part for an entity's run. A record that takes no move now, such as one whose Apply waits, gets none: the
- * profile's end is recorded all the same.
+ * The caching checks over every time the profiles of the run's setup, and of its entity or track, recorded so far, each new suggestion a
+ * finding of the record, in the entity's part for an entity's run and in the board's for a track's, whose part holds no findings. A
+ * record that takes no move now, such as one whose Apply waits, gets none: the profile's end is recorded all the same.
  */
 function recordCachingFindings(
   board: Board, repositoryRoot: string, run: Readonly<GateProfileRun>, at: string, findingSentenceOf: GateProfilingContext['findingSentenceOf'],
@@ -141,7 +144,7 @@ function recordCachingFindings(
   const setup = board.pipelineSetup();
   if (setup === null || run.setupId !== setup.setupId) return;
   const recordedTimes: RecordedGateTime[] = board.gateProfileRuns()
-    .filter((profiled) => profiled.setupId === setup.setupId && profiled.entity === run.entity && profiled.elapsedMilliseconds !== null)
+    .filter((profiled) => profiled.setupId === setup.setupId && profiled.entity === run.entity && profiled.track === run.track && profiled.elapsedMilliseconds !== null)
     .map((profiled) => ({ name: profiled.gate.name, milliseconds: profiled.elapsedMilliseconds ?? 0 }));
   const gates = draftGatesOf(setup.draft, run);
   for (const suggestion of CachingChecks.cachingSuggestionsOf(repositoryRoot, gates, recordedTimes)) {
@@ -208,7 +211,8 @@ function createGateProfiling(context: GateProfilingContext): GateProfiling {
       if (marked.changed === false) return;
       mkdirSync(worktreesFolder, { recursive: true });
       mkdirSync(outputFolder, { recursive: true });
-      const added = GitProcess.run(repositoryRoot, ['worktree', 'add', '--quiet', '--detach', worktreePath, context.mainLine]);
+      const snapshotBranch = run.track === undefined ? context.mainLine : context.trackBranchOf(run.track);
+      const added = GitProcess.run(repositoryRoot, ['worktree', 'add', '--quiet', '--detach', worktreePath, snapshotBranch]);
       const lines = GitProcess.succeeded(added)
         ? await context.runGateLines({
           shellLine:      platformPorts.shellLine,

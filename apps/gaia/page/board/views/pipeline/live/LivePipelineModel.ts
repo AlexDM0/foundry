@@ -43,7 +43,9 @@ export interface LiveToastView {
   readonly text:  string;
 }
 
-const ADVISE_COMMAND: BoardCommandDocument = Object.freeze({ boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-agent-advise', entity: null });
+const ADVISE_COMMAND: BoardCommandDocument = Object.freeze({
+  boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-agent-advise', entity: null, track: null
+});
 
 /** "Version 2 · applied 10:30 by User"; the time is left out when the page carries no stamp slices. */
 function versionTextOf(application: BoardPipelineApplicationDocument | null, stampFormat: StampFormat | null): string {
@@ -159,9 +161,16 @@ function levelPageWordsOf(level: PipelineLevel, pipeline: BoardAppliedPipelineDo
   return { title: level.key, lead: sentences.join(' ') };
 }
 
-/** The pipeline agent asked at an entity reads that entity; at the forge, the forge. */
+/** The pipeline agent asked at an entity reads that entity, at a proto-track that track's set; at the forge, the forge. */
 function adviseCommandOf(level: PipelineLevel): BoardCommandDocument {
-  return level.kind === 'entity' ? { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-agent-advise', entity: level.key } : ADVISE_COMMAND;
+  const { gaiaBoardCommand } = PAGE_CONTRACT_VERSIONS;
+  if (level.kind === 'entity') return {
+    boardCommandVersion: gaiaBoardCommand, kind: 'pipeline-agent-advise', entity: level.key, track: null
+  };
+  if (level.kind === 'track') return {
+    boardCommandVersion: gaiaBoardCommand, kind: 'pipeline-agent-advise', entity: null, track: level.key
+  };
+  return ADVISE_COMMAND;
 }
 
 /** "Pipeline agent · web". */

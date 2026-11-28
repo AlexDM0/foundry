@@ -138,8 +138,8 @@ fast-forwards and the ticket has landed; if it moved, nothing lands and the tick
 
 Done means merged. Through Hephaestus, the only route to [`delivered`](../glossary.md#delivered) is a landing on the
 main line. `ticket deliver --by-hand` and the `ticket status` override record the status without checking git: see
-[the CLI reference](../cli.md). A ticket in a [group](../glossary.md#group) lands `reviewed` on its group branch, and
-its [release](../glossary.md#release-bundle) delivers the bundle.
+[the CLI reference](../cli.md). A ticket on a [track](../glossary.md#track) lands `reviewed` on its track branch, and
+the track's [Merge to main](../glossary.md#merge-to-main) delivers every ticket of the track.
 
 > **Careful.** The merged-tree gate runs beside the Pass, its lines under Talos, so a landing never holds a Pass. A
 > Hephaestus death loses the result, and the next Hephaestus gates the tree again.

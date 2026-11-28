@@ -179,7 +179,7 @@ function phasesOf(task: BoardTaskDocument, ticket: BoardTicketDocument | null, d
 }
 
 function rowTicketOf(board: BoardDocument, ticket: BoardTicketDocument, format: DetailFormat): RowTicketModel {
-  const { tickets, facts } = board.page;
+  const { facts } = board.page;
   return {
     ticketId:    ticket.id,
     idText:      `#${ticket.id}`,
@@ -189,7 +189,7 @@ function rowTicketOf(board: BoardDocument, ticket: BoardTicketDocument, format: 
     statusLabel: DisplayStateWordingUtil.labelOf(ticket.status),
     facts:       [
       ...DetailFactsModel.epicFactsOf(ticket, facts.epics),
-      ...DetailFactsModel.integrationFactsOf(ticket, tickets, 'ticket-row'),
+      ...DetailFactsModel.trackLandingFactsOf(ticket, facts.epics, 'ticket-row'),
       ...DetailFactsModel.stampFactsOf([
         ['filed', ticket.filed],
         ['started', ticket.started],

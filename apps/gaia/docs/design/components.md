@@ -296,8 +296,9 @@ The board's views under `page/board/` are styled by `page/styles/board/*.css` an
 board's tokens together, at 4.5:1 in both themes: the refusal's `--err-ink` on `--bg` and `--surface`; a chip's, a card's and a
 chat bubble's `--ink`, `--ink-muted` and `--ink-4` on `--surface` and on `--wash` over `--surface`; `--link` on `--surface` and on
 `--link-tint` over `--surface`, and `--ink` on that tint; each of the six epic slots' ink on its tint over `--surface`; a warning
-card's `--warn-ink` and a failed tool call's `--err-ink` on their tints over `--surface`. The board's other style checks are in
-`page/testing/BoardStyleChecks.ts`.
+card's `--warn-ink` and a failed tool call's `--err-ink` on their tints over `--surface`. A track chip reads `--ink` on `--surface`, a
+proposed one `--ink-muted` on the page's ground, and its branch mark takes the epic's fill, a mark beside a word, never text, so the
+track chip adds no token and no pair. The board's other style checks are in `page/testing/BoardStyleChecks.ts`.
 
 ### 4.4 What else the style contract holds
 

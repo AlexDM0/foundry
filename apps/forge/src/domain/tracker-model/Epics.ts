@@ -1,6 +1,6 @@
 /**
  * Epics as records and as what tickets belong to: an epic added, edited and removed, a ticket's epic list set, added to and removed from,
- * and each epic's roll-up over its tickets. Nothing here touches dispatch: an epic only groups tickets for reading.
+ * and each epic's roll-up over its tickets. A plain epic only labels tickets; a track epic's rules are `Tracks`'.
  */
 import type { EpicChanged, EpicEdited, TicketEpicsChanged } from './@types/BoardChanges.ts';
 import type {
@@ -14,12 +14,14 @@ import type { BoardRecords }   from './BoardRecords.ts';
 import { BoardRefusal }        from './BoardRefusal.ts';
 import type { DisplayQueries } from './DisplayQueries.ts';
 import { editedBodyOf }        from './MarkdownBodyEdit.ts';
+import type { Tracks }         from './Tracks.ts';
 import { EpicUtil }            from './utils/EpicUtil.ts';
 
 export class Epics {
   constructor(
     private readonly records: BoardRecords,
     private readonly displayQueries: DisplayQueries,
+    private readonly tracks: Tracks,
   ) {}
 
   addEpic(addition: EpicAddition, at: string): EpicChanged {
@@ -55,6 +57,7 @@ export class Epics {
   /** Refused while any ticket names the epic, whatever its status, so no ticket is left naming an epic that is gone. */
   removeEpic(epicKey: string, at: string): EpicChanged {
     const epic      = this.requireEpic(epicKey);
+    this.tracks.refuseRemovingATrack(epicKey);
     const ticketIds = this.ticketIdsNaming(epicKey);
     if (ticketIds.length > 0) throw new BoardRefusal({ reason: 'epic-still-named', epicKey, ticketIds });
 
@@ -74,11 +77,13 @@ export class Epics {
     const previousEpics  = ticket.frontmatter.epics ?? [];
     this.refuseUnknownEpicKeys(epicKeys.filter((epicKey) => !previousEpics.includes(epicKey)));
     const epics          = [...new Set(epicKeys)];
+    this.tracks.refuseAnEpicListChange(ticket, epics);
     if (epics.length === 0) delete ticket.frontmatter.epics;
     else ticket.frontmatter.epics = epics;
     this.records.markChanged(ticket);
+    const epicsSet = this.records.logger.log({ kind: 'ticket-epics-set', ticketId, fields: { epics } }, at);
     return {
-      logged:          [this.records.logger.log({ kind: 'ticket-epics-set', ticketId, fields: { epics } }, at)],
+      logged:          [epicsSet, ...this.tracks.clearSwitchesOfTicketsOffTheirTrack(ticketId, at)],
       ticket,
       addedEpicKeys:   epics.filter((epicKey) => !previousEpics.includes(epicKey)),
       droppedEpicKeys: previousEpics.filter((epicKey) => !epics.includes(epicKey)),
@@ -116,8 +121,10 @@ export class Epics {
       slot,
       ticketIds,
       ticketCountByStatus,
-      tokens: rows.reduce((total, row) => total + (row.tokens ?? 0), 0),
-      span:   EpicUtil.spanOf(rows),
+      tokens:         rows.reduce((total, row) => total + (row.tokens ?? 0), 0),
+      span:           EpicUtil.spanOf(rows),
+      track:          this.tracks.trackFactsOf(key),
+      mergedToMainAt: epic.frontmatter.mergedToMainAt ?? null,
     };
   }
 

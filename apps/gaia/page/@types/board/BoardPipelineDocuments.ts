@@ -128,6 +128,12 @@ export interface BoardPipelineEntityDocument {
   readonly concurrency:      number | null;
 }
 
+/** A proto-track's own gates and the order each phase runs them in; every other part of the pipeline stays the board's. */
+export interface BoardPipelineTrackGatesDocument {
+  readonly gates:  readonly BoardPipelineGateDocument[];
+  readonly phases: BoardPhaseOrdersDocument;
+}
+
 /** A pipeline as the forge holds it; the forge's rules for what it leaves out stay the forge's, so absent stays absent here. */
 export interface BoardPipelineDefinitionDocument {
   readonly version:          number;
@@ -147,6 +153,8 @@ export interface BoardPipelineDefinitionDocument {
   readonly reach:            readonly string[];
   /** `null` for a forge over no entities. */
   readonly entities:         Readonly<Record<string, BoardPipelineEntityDocument>> | null;
+  /** The gate sets of the proto-tracks, by epic key; `null` when none, and never beside entities. */
+  readonly tracks:           Readonly<Record<string, BoardPipelineTrackGatesDocument>> | null;
   /** Absent is `one-ticket`. */
   readonly ticketWriting?:   BoardTicketWritingRoute;
 }
@@ -169,7 +177,18 @@ export type BoardAppliedPipelineDocument =
     readonly application:     BoardPipelineApplicationDocument | null;
     /** Each entity's pipeline as it runs, as the forge joined it; empty without entities. */
     readonly entityPipelines: Readonly<Record<string, BoardPipelineDefinitionDocument>>;
+    /** One per proto-track, in epic key order; empty when none. The open draft's sets are its `draft.tracks`. */
+    readonly trackLevels:     readonly BoardPipelineTrackLevelDocument[];
   };
+
+export interface BoardPipelineTrackLevelDocument {
+  readonly epicKey:           string;
+  readonly title:             string;
+  /** The stored set; the board's copy for a proto-track with none stored. */
+  readonly gates:             BoardPipelineTrackGatesDocument;
+  /** The track's tickets in progress, in review or queued for merge: what an Apply or a switch regates. */
+  readonly inFlightTicketIds: readonly string[];
+}
 
 export type BoardSetupStepStatesDocument = Readonly<Record<Exclude<BoardSetupStep, 'entities'>, BoardSetupStepState>> & {
   /** `null` until the record walks the step. */
@@ -234,7 +253,7 @@ export interface BoardConstitutionDraftDocument {
 export interface BoardSetupEditDocument {
   readonly editId:  string;
   readonly by:      BoardEditAuthor;
-  /** The draft field the forge names, such as `gate:unit` or `entity:web/reach`. */
+  /** The draft field the forge names, such as `gate:unit`, `entity:web/reach` or `track:example-track/gate:unit`. */
   readonly field:   string;
   readonly summary: string;
   readonly undone:  boolean;
@@ -270,6 +289,12 @@ export interface BoardSetupEntityDocument {
   readonly check:        BoardPipelineCheckDocument | null;
 }
 
+/** One proto-track's part of the setup record. */
+export interface BoardSetupTrackDocument {
+  /** `null` until a check of this track's set ran. */
+  readonly check: BoardPipelineCheckDocument | null;
+}
+
 export interface BoardSetupRecordDocument {
   readonly setupId:                    string;
   readonly mode:                       BoardSetupMode;
@@ -294,6 +319,10 @@ export interface BoardSetupRecordDocument {
   readonly check:                      BoardPipelineCheckDocument | null;
   /** `null` on a forge over no entities. */
   readonly entities:                   Readonly<Record<string, BoardSetupEntityDocument>> | null;
+  /** An update or advise opened at a proto-track: its epic key; `null` at the board or an entity. */
+  readonly openedAtTrack:              string | null;
+  /** Each proto-track the draft edited, by its key; `null` when it edited none. */
+  readonly tracks:                     Readonly<Record<string, BoardSetupTrackDocument>> | null;
 }
 
 export interface BoardSetupEntitySummaryDocument {
@@ -358,6 +387,9 @@ export type BoardEntityDraftEditDocument =
   | { readonly target: 'whitelist' | 'reach' | 'depends-on'; readonly value: readonly string[] | null }
   | { readonly target: 'concurrency'; readonly value: number | null };
 
+/** An edit inside one proto-track's set; a `null` gate value removes the gate from the track. */
+export type BoardTrackDraftEditDocument = Extract<BoardStepsDraftEditDocument, { readonly target: 'gate' | 'phase-order' }>;
+
 /** One typed edit of the draft, as a refusal's fix carries it; a `null` value removes what it names. */
 export type BoardDraftEditDocument =
   | BoardStepsDraftEditDocument
@@ -368,7 +400,8 @@ export type BoardDraftEditDocument =
   | { readonly target: 'approval'; readonly approval: BoardPipelineApproval; readonly value: boolean | null }
   | { readonly target: 'ticket-writing'; readonly value: BoardTicketWritingRoute | null }
   | { readonly target: 'entity'; readonly entityKey: string; readonly value: BoardPipelineEntityDefinitionDocument | null }
-  | { readonly target: 'within-entity'; readonly entityKey: string; readonly edit: BoardEntityDraftEditDocument };
+  | { readonly target: 'within-entity'; readonly entityKey: string; readonly edit: BoardEntityDraftEditDocument }
+  | { readonly target: 'within-track'; readonly epicKey: string; readonly edit: BoardTrackDraftEditDocument };
 
 /** The one gesture that resolves a refusal; its label is the forge's. */
 export interface BoardEntityRefusalFixDocument {
@@ -496,6 +529,8 @@ export interface BoardPipelineFlowDocument extends BoardEntityFlowDocument {
 export interface BoardGateProfileRunDocument {
   readonly profileRunId:        string;
   readonly entity:              string | null;
+  /** The proto-track whose own gate it is; `null` for the board's gates. */
+  readonly track:               string | null;
   readonly gateName:            string;
   readonly phase:               BoardGatePhase;
   readonly state:               BoardProfileRunState;
@@ -505,6 +540,8 @@ export interface BoardGateProfileRunDocument {
 
 export interface BoardGateCacheMarkDocument {
   readonly entity:      string | null;
+  /** The proto-track whose own gate it is; `null` for the board's gates. */
+  readonly track:       string | null;
   readonly gateName:    string;
   readonly phase:       BoardGatePhase;
   readonly cacheReport: BoardCacheReport;

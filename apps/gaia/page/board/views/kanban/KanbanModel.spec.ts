@@ -1,7 +1,7 @@
 /**
  * The Kanban's view model against small synthetic boards: each ticket's lane, no draft on the board (`docs/design/board-menu.md`), what
  * leads each lane and in which order, the card's marks, the filter menu's epic rows, the Ready lane by wave, a closed lane's pages and
- * the Abandoned fold, and the asks pill.
+ * the Abandoned fold, the asks pill, and a track's ticket landed on its track, which is done here and never in the Merge queue.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -74,6 +74,19 @@ describe('the lanes', () => {
     });
   });
 
+  test('a track\'s ticket landed on its track sits in Done awaiting the merge with main; a main-line reviewed one in the Merge queue', () => {
+    const board = exampleBoard({
+      tickets: [
+        exampleTicket('020', { status: 'reviewed', track: 'example-checkout', epics: ['example-checkout'] }),
+        exampleTicket('021', { status: 'reviewed' }),
+      ],
+    });
+    expect(laneIdsOf(board)).toMatchObject({ 'merge-queue': ['#021'], 'done': ['#020'] });
+    const landed = laneNamed(modelOf(board), 'done')?.cards.find((card) => card.idText === '#020');
+    expect(landed?.note).toBe('Awaiting merge with main');
+    expect(landed?.ariaLabel).toContain('Awaiting merge with main');
+  });
+
   test('a draft ticket, a ticket for review and a filing draft are on no lane, nor counted, in either Ready order', () => {
     const board = exampleBoard({
       tickets: [
@@ -139,19 +152,21 @@ describe('the card', () => {
     });
     const [card] = modelOf(board, []).lanes.find((lane) => lane.key === 'ready')?.cards ?? [];
     expect(card).toEqual({
-      key:                'ticket:040',
-      ticketId:           '040',
-      idText:             '#040',
-      title:              'Example ticket 040',
-      stateToken:         'committed',
-      hasRow:             true,
-      isLive:             false,
-      isDashed:           false,
-      size:               'L',
-      priority:           'high',
-      ticketType:         'bug',
-      tokensText:         '12.3k tokens',
-      epics:              [{ key: 'billing', title: 'Example billing', slot: 4 }],
+      key:        'ticket:040',
+      ticketId:   '040',
+      idText:     '#040',
+      title:      'Example ticket 040',
+      stateToken: 'committed',
+      hasRow:     true,
+      isLive:     false,
+      isDashed:   false,
+      size:       'L',
+      priority:   'high',
+      ticketType: 'bug',
+      tokensText: '12.3k tokens',
+      epics:      [{
+        key: 'billing', title: 'Example billing', slot: 4, trackKind: null
+      }],
       waitingOnTicketIds: ['039'],
       heldTitle:          'Held',
       noRowTitle:         null,

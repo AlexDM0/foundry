@@ -1,9 +1,13 @@
 /** Which of an item's epics show as chips on a card or a line, and what the "+N" for the rest reads. */
+import type { BoardEpicDocument } from '../../@types/board/BoardTicketDocuments.ts';
+import type { BoardTrackKind }    from '../../@types/board/BoardVocabulary.ts';
 
 export interface EpicMark {
-  readonly key:   string;
-  readonly title: string;
-  readonly slot:  number;
+  readonly key:       string;
+  readonly title:     string;
+  readonly slot:      number;
+  /** The kind of track the epic is, drawn as its track chip; `null` for a plain epic. */
+  readonly trackKind: BoardTrackKind | null;
 }
 
 /** A Kanban card and a table line show this many epic chips, then "+N" for the rest. */
@@ -23,8 +27,14 @@ function epicChipsOf(epics: readonly EpicMark[], limit: number = Number.POSITIVE
   };
 }
 
+function markOf(epic: Pick<BoardEpicDocument, 'key' | 'title' | 'slot' | 'track'>): EpicMark {
+  return {
+    key: epic.key, title: epic.title, slot: epic.slot, trackKind: epic.track?.kind ?? null
+  };
+}
+
 function chipTitleOf(epic: Pick<EpicMark, 'title'>): string {
   return `Epic: ${epic.title}`;
 }
 
-export const EpicChipUtil = Object.freeze({ epicChipsOf, chipTitleOf });
+export const EpicChipUtil = Object.freeze({ epicChipsOf, markOf, chipTitleOf });

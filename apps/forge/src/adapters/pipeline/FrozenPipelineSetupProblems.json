@@ -252,7 +252,7 @@
   {
     "case": "the apply request reason is outside the vocabulary",
     "stored": "{\"formatVersion\":4,\"setupId\":\"S1\",\"mode\":\"setup\",\"baseContentHash\":null,\"stepStates\":{\"agent\":\"not-started\",\"billing\":\"not-started\",\"research\":\"not-started\",\"constitution\":\"not-started\",\"design\":\"not-started\",\"apply\":\"not-started\"},\"currentStep\":\"agent\",\"billing\":null,\"agent\":null,\"agentJobId\":null,\"snapshotCommit\":null,\"readyToContinue\":[],\"findings\":[],\"questions\":[],\"constitution\":null,\"draft\":null,\"draftRevision\":0,\"edits\":[],\"replacesUnreadablePipeline\":false,\"applyRequest\":{\"draftRevision\":0,\"resumesBoard\":false,\"commitJobId\":null,\"state\":\"committing\",\"reason\":\"whim\"},\"nextNumbers\":{\"finding\":1,\"question\":1,\"edit\":1}}",
-    "sentence": "applyRequest.reason is \"whim\", which is not one of interrupted, not-on-target-branch, dirty-checkout, target-file-held, git-failed, constitution-commit-unsigned, constitution-commit-unexpected-paths, constitution-moved, pipeline-moved, entity-named-by-tickets, entities-while-tickets-in-flight"
+    "sentence": "applyRequest.reason is \"whim\", which is not one of interrupted, not-on-target-branch, dirty-checkout, target-file-held, git-failed, constitution-commit-unsigned, constitution-commit-unexpected-paths, constitution-moved, pipeline-moved, entity-named-by-tickets, entities-while-tickets-in-flight, track-gates-moved, track-edits-of-a-normal-track, entities-beside-proto-tracks, track-is-landing"
   },
   {
     "case": "the apply request state is outside the vocabulary",
@@ -323,5 +323,25 @@
     "case": "openedAtEntity is not an entity key",
     "stored": "{\"formatVersion\":4,\"setupId\":\"S1\",\"mode\":\"setup\",\"baseContentHash\":null,\"stepStates\":{\"agent\":\"not-started\",\"billing\":\"not-started\",\"research\":\"not-started\",\"constitution\":\"not-started\",\"design\":\"not-started\",\"apply\":\"not-started\"},\"currentStep\":\"agent\",\"billing\":null,\"agent\":null,\"agentJobId\":null,\"snapshotCommit\":null,\"readyToContinue\":[],\"findings\":[],\"questions\":[],\"constitution\":null,\"draft\":null,\"draftRevision\":0,\"edits\":[],\"replacesUnreadablePipeline\":false,\"applyRequest\":null,\"nextNumbers\":{\"finding\":1,\"question\":1,\"edit\":1},\"openedAtEntity\":\"\"}",
     "sentence": "openedAtEntity is not an entity key"
+  },
+  {
+    "case": "openedAtTrack is not an epic key",
+    "stored": "{\"formatVersion\":4,\"setupId\":\"S1\",\"mode\":\"setup\",\"baseContentHash\":null,\"stepStates\":{\"agent\":\"not-started\",\"billing\":\"not-started\",\"research\":\"not-started\",\"constitution\":\"not-started\",\"design\":\"not-started\",\"apply\":\"not-started\"},\"currentStep\":\"agent\",\"billing\":null,\"agent\":null,\"agentJobId\":null,\"snapshotCommit\":null,\"readyToContinue\":[],\"findings\":[],\"questions\":[],\"constitution\":null,\"draft\":null,\"draftRevision\":0,\"edits\":[],\"replacesUnreadablePipeline\":false,\"applyRequest\":null,\"nextNumbers\":{\"finding\":1,\"question\":1,\"edit\":1},\"openedAtTrack\":\"Checkout Redesign\"}",
+    "sentence": "openedAtTrack is \"Checkout Redesign\", and it has to be an epic key"
+  },
+  {
+    "case": "openedAtTrack beside openedAtEntity",
+    "stored": "{\"formatVersion\":4,\"setupId\":\"S1\",\"mode\":\"setup\",\"baseContentHash\":null,\"stepStates\":{\"agent\":\"not-started\",\"billing\":\"not-started\",\"research\":\"not-started\",\"constitution\":\"not-started\",\"design\":\"not-started\",\"apply\":\"not-started\"},\"currentStep\":\"agent\",\"billing\":null,\"agent\":null,\"agentJobId\":null,\"snapshotCommit\":null,\"readyToContinue\":[],\"findings\":[],\"questions\":[],\"constitution\":null,\"draft\":null,\"draftRevision\":0,\"edits\":[],\"replacesUnreadablePipeline\":false,\"applyRequest\":null,\"nextNumbers\":{\"finding\":1,\"question\":1,\"edit\":1},\"openedAtEntity\":\"web\",\"openedAtTrack\":\"checkout-redesign\"}",
+    "sentence": "openedAtTrack stands beside openedAtEntity, and a record opens at one level"
+  },
+  {
+    "case": "a track's base hash is not a content hash",
+    "stored": "{\"formatVersion\":4,\"setupId\":\"S1\",\"mode\":\"setup\",\"baseContentHash\":null,\"stepStates\":{\"agent\":\"not-started\",\"billing\":\"not-started\",\"research\":\"not-started\",\"constitution\":\"not-started\",\"design\":\"not-started\",\"apply\":\"not-started\"},\"currentStep\":\"agent\",\"billing\":null,\"agent\":null,\"agentJobId\":null,\"snapshotCommit\":null,\"readyToContinue\":[],\"findings\":[],\"questions\":[],\"constitution\":null,\"draft\":null,\"draftRevision\":0,\"edits\":[],\"replacesUnreadablePipeline\":false,\"applyRequest\":null,\"nextNumbers\":{\"finding\":1,\"question\":1,\"edit\":1},\"trackBaseContentHashes\":{\"checkout-redesign\":\"abc\"}}",
+    "sentence": "trackBaseContentHashes.checkout-redesign is not a content hash of sixteen hex digits"
+  },
+  {
+    "case": "an edit names a field of a track that is no field of its gates",
+    "stored": "{\"formatVersion\":4,\"setupId\":\"S1\",\"mode\":\"setup\",\"baseContentHash\":null,\"stepStates\":{\"agent\":\"not-started\",\"billing\":\"not-started\",\"research\":\"not-started\",\"constitution\":\"not-started\",\"design\":\"not-started\",\"apply\":\"not-started\"},\"currentStep\":\"agent\",\"billing\":null,\"agent\":null,\"agentJobId\":null,\"snapshotCommit\":null,\"readyToContinue\":[],\"findings\":[],\"questions\":[],\"constitution\":null,\"draft\":null,\"draftRevision\":0,\"edits\":[{\"editId\":\"E1\",\"by\":\"user\",\"field\":\"track:checkout-redesign/prepare:install\",\"summary\":\"Install first.\",\"undone\":false}],\"replacesUnreadablePipeline\":false,\"applyRequest\":null,\"nextNumbers\":{\"finding\":1,\"question\":1,\"edit\":1}}",
+    "sentence": "\"track:checkout-redesign/prepare:install\" is not a field of a track's gates"
   }
 ]

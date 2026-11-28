@@ -7,20 +7,25 @@ import type { Draft }                                            from './@types/
 import type { Epic }                                             from './@types/Epic.ts';
 import type { GateProfilesReading }                              from './@types/GateProfile.ts';
 import type { Incident }                                         from './@types/Incident.ts';
+import type { Job }                                              from './@types/Job.ts';
 import type { LogRecord }                                        from './@types/LogRecord.ts';
 import type { Pipeline }                                         from './@types/Pipeline.ts';
 import type { ConstitutionSourcesReading, PipelineSetupReading } from './@types/PipelineSetup.ts';
 import type { Task, TaskStatus }                                 from './@types/Task.ts';
 import type { Ticket, TicketStatus }                             from './@types/Ticket.ts';
 import type { LoadedTicketDocumentRecord }                       from './@types/TicketDocument.ts';
+import type { TicketLine }                                       from './@types/Track.ts';
 import type { TrackerProgress }                                  from './@types/TrackerProgress.ts';
 import { BoardRefusal }                                          from './BoardRefusal.ts';
 import type { Logger }                                           from './Logger.ts';
 import { REQUEST_ID_FACT }                                       from './constants/DecisionAndIncidentVocabulary.ts';
+import { SETTLED_TICKET_STATUSES }                               from './constants/Statuses.ts';
 import type { TaskFiling }                                       from './utils/TaskRecordUtil.ts';
 import { TaskRecordUtil }                                        from './utils/TaskRecordUtil.ts';
 import { TicketChartUtil }                                       from './utils/TicketChartUtil.ts';
+import type { DependencyStanding }                               from './utils/TicketDependencyUtil.ts';
 import { TicketIdUtil }                                          from './utils/TicketIdUtil.ts';
+import { TicketLineUtil }                                        from './utils/TicketLineUtil.ts';
 
 export type QuestionRequestStanding =
   | { standing: 'answered' }
@@ -146,6 +151,46 @@ export class BoardRecords {
     return new Map(this.ticketRecords.map((candidate) => [candidate.frontmatter.id, candidate.frontmatter.status]));
   }
 
+  /** The keys of the epics that carry a track mark now. */
+  trackEpicKeys(): Set<string> {
+    return new Set(this.epicRecords.flatMap((epic) => (epic.frontmatter.track === undefined ? [] : [epic.frontmatter.key])));
+  }
+
+  lineOfTicket(ticket: Readonly<Ticket>): TicketLine {
+    return TicketLineUtil.lineOfTicket(ticket.frontmatter, this.trackEpicKeys());
+  }
+
+  /** Each ticket's status and line, as the dependency rule reads them. */
+  dependencyStandingById(): Map<string, DependencyStanding> {
+    const trackEpicKeys = this.trackEpicKeys();
+    return new Map(this.ticketRecords.map((candidate) => [
+      candidate.frontmatter.id,
+      { status: candidate.frontmatter.status, line: TicketLineUtil.lineOfTicket(candidate.frontmatter, trackEpicKeys) },
+    ]));
+  }
+
+  /** The track's merge-to-main ticket while it is neither delivered nor abandoned: the one record that the track is frozen. */
+  openMergeToMainTicketIdOf(epicKey: string): string | null {
+    const trackEpicKeys = this.trackEpicKeys();
+    if (!trackEpicKeys.has(epicKey)) return null;
+    const mergeTicket = this.ticketRecords.find(({ frontmatter }) => {
+      const line = TicketLineUtil.lineOfTicket(frontmatter, trackEpicKeys);
+      return line.kind === 'track' && line.epicKey === epicKey && line.merge === 'merge-to-main' && !SETTLED_TICKET_STATUSES.includes(frontmatter.status);
+    });
+    return mergeTicket?.frontmatter.id ?? null;
+  }
+
+  /** The track's merge job between the merged-tree pass that moved its Airlock slot to landing and its landing hold. */
+  landingMergeJobOfTrack(epicKey: string, jobs: readonly Readonly<Job>[]): Readonly<Job> | undefined {
+    const trackEpicKeys = this.trackEpicKeys();
+    return jobs.find((job) => job.kind === 'merge' && job.airlock?.phase === 'landing' && job.ticketIds.some((ticketId) => {
+      const ticket = this.ticketRecordById(ticketId);
+      if (ticket === undefined) return false;
+      const line = TicketLineUtil.lineOfTicket(ticket.frontmatter, trackEpicKeys);
+      return line.kind === 'track' && line.epicKey === epicKey && line.merge !== 'merge-to-main';
+    }));
+  }
+
   /**
    * Where an agent's question request already stands, matched by its id against the job's answered requests and the open decisions and
    * incidents, so a replayed request is never asked twice; `null` when it was never asked.
@@ -173,6 +218,11 @@ export class BoardRecords {
   /** Without an `approvals.merge` key, merge approval is off. */
   mergeApprovalIsOn(): boolean {
     return this.pipeline?.approvals?.merge === true;
+  }
+
+  /** Merge approval holds only landings on the main line: nothing reaches main from a track but through its Merge to main. */
+  mergeApprovalAppliesTo(target: string, mainLine: string): boolean {
+    return this.mergeApprovalIsOn() && target === mainLine;
   }
 
   /** Without an `approvals.tickets` key, ticket review is on. */

@@ -153,9 +153,10 @@ function settle(jobId: string, reviewerReport: Record<string, unknown>) {
     jobFolder,
     limits:            LIFECYCLE_LIMITS,
     decisionWordingOf: (_draft: DecisionDraft) => WORDING,
+    mainLine:          'main',
   };
   // As Hephaestus's hold does once the gate passed on the tree.
-  board.recordPipelineJudgedBy('001', GATED_TREE, board.gateRunStampOf('review'), AT);
+  board.recordPipelineJudgedBy('001', GATED_TREE, board.gateRunStampOf('review', null), AT);
   return ReviewOutcome.settleReviewPass(request);
 }
 
@@ -170,7 +171,7 @@ function recordsOfKind<Kind extends LogRecord['kind']>(kind: Kind): Extract<LogR
 function followThePlaybook(): ReturnType<Board['followPlaybook']> {
   return board.followPlaybook({ ...LIFECYCLE_LIMITS, now: AT, usageResetsAt: null }, {
     mainLine:                     target,
-    groupTargetPrefix:            'group-',
+    trackBranchPrefix:            'track-',
     installVersionChanged:        false,
     ticketIdsTouchingAgentConfig: [],
     closedDeliveryTurns:          [],
@@ -269,7 +270,7 @@ describeWhenGitIsRecorded('a review pass settled by code', () => {
     expect(recordsOfKind('job-ended').map((record) => record.fields.outcome)).toEqual(['round-granted']);
     const advanced = board.followPlaybook({ ...LIFECYCLE_LIMITS, now: AT, usageResetsAt: null }, {
       mainLine:                     target,
-      groupTargetPrefix:            'group-',
+      trackBranchPrefix:            'track-',
       installVersionChanged:        false,
       ticketIdsTouchingAgentConfig: [],
       closedDeliveryTurns:          [],

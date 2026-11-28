@@ -6,7 +6,7 @@
 import type { SettledTargetMerge }                    from '../../adapters/merge-settlement/MergeSettlementIngestion.ts';
 import type { MergeSides }                            from '../../adapters/merge-sides/MergeSidesIngestion.ts';
 import type { ReportProblem }                         from '../../adapters/reports/@types/ReportProblem.ts';
-import type { Job, Airlock }                          from '../../domain/tracker-model/@types/Job.ts';
+import type { Airlock }                               from '../../domain/tracker-model/@types/Job.ts';
 import type { EntityKey }                             from '../../domain/tracker-model/@types/Pipeline.ts';
 import { EntityOwnershipUtil, type PipelineEntities } from '../../domain/tracker-model/utils/EntityOwnershipUtil.ts';
 import { readMergeResolutionDiff }                    from '../../lib/git/BranchDiffs.ts';
@@ -27,11 +27,9 @@ import { CHECKS_OF_ROLE, CUSTOMS_CHECKS }                    from './Customs.ts'
 const DIFF_FILE_HEADER = /^(?:\+\+\+|---) /;
 const CHANGED_LINE     = /^[+-]/;
 
-/** A ticket's merge starts from its branch and merges the target in; a group refresh starts from the group's tip and merges main's in. */
-function sidesOf(job: Readonly<Pick<Job, 'kind'>>, slot: Readonly<Airlock>): MergeSides {
-  return job.kind === 'refresh'
-    ? { startTip: slot.targetTip, mergedTip: slot.branchTip }
-    : { startTip: slot.branchTip, mergedTip: slot.targetTip };
+/** A ticket's merge starts from its branch and merges the target in. */
+function sidesOf(slot: Readonly<Airlock>): MergeSides {
+  return { startTip: slot.branchTip, mergedTip: slot.targetTip };
 }
 
 function mergeIsInProgress(worktreePath: string): boolean {

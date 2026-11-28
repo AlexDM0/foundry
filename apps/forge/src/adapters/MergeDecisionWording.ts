@@ -1,11 +1,11 @@
 /** The words of a problem that a merge-refused decision's stored note names: git's failure, or an invalid report's problem. */
 import type { GitProblem }           from '../lib/git/@types/GitProblem.ts';
-import type { GroupWorktreeProblem } from '../shared/@types/GroupWorktreeProblem.ts';
+import type { TrackWorktreeProblem } from '../shared/@types/TrackWorktreeProblem.ts';
 import { GitProblemWording }         from './GitProblemWording.ts';
 import type { ReportProblem }        from './reports/@types/ReportProblem.ts';
 import { ReportProblemWording }      from './reports/ReportProblemWording.ts';
 
-export type MergeDecisionProblem = GitProblem | GroupWorktreeProblem | ReportProblem;
+export type MergeDecisionProblem = GitProblem | TrackWorktreeProblem | ReportProblem;
 
 const IS_REPORT_PROBLEM_CODE: Readonly<Record<ReportProblem['code'], true>> = {
   'required':                 true,

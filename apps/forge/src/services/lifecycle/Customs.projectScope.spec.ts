@@ -122,8 +122,8 @@ describe('a tracker at its repository\'s root reads every path as before', () =>
       ownBranch:                    'ticket-001',
       otherJobBranches:             [],
       ticketBranchOf:               (ticketId: string) => `ticket-${ticketId}`,
-      releasedGroupBranchOf:        () => null,
-      refreshWorktreeOf:            () => '',
+      mergedTrackBranchOf:          () => null,
+      trackBranches:                [],
       constitutionCommitWorktreeOf: () => '',
     };
     expect(CustomsRefMovesCheck.refMovesAllowedOf([], naming)).toEqual(CustomsRefMovesCheck.refMovesAllowedOf([], naming, { journaledLandings: [], watchedRefs: null }));
@@ -237,6 +237,7 @@ describe('a project tracker\'s refs', () => {
     loggedJobBranches:    [],
     recordedLandings:     [],
     removedAfterLandings: [],
+    madeTrackBranches:    [],
     airlockWorktreeHeads: [],
     ...(watchedRefs === undefined ? {} : { watchedRefs }),
   };
@@ -246,16 +247,16 @@ describe('a project tracker\'s refs', () => {
   });
 
   test('watches the main line, its own namespace\'s branches and its own worktrees\' HEADs, and lets every other ref move', () => {
-    const ownGroup = `refs/heads/${ownBranchNames.groupTargetPrefix}example`;
-    const ownRefreshHead = `HEAD:${worktreesRoot}/refresh-group-example`;
+    const ownTrackBranch = `refs/heads/${ownBranchNames.trackBranchPrefix}example`;
+    const ownCommitWorktreeHead = `HEAD:${worktreesRoot}/constitution-commits/C1`;
     const launchRefs = {
-      'refs/heads/main':                                                      'commit-before',
-      [ownGroup]:                                                             'commit-before',
-      [ownRefreshHead]:                                                       'commit-before',
-      [`refs/heads/${branchNamesOf(FORGE.namespace).ticketBranchOf('001')}`]: 'commit-before',
-      'refs/heads/person':                                                    'commit-before',
-      'HEAD:/example/repository/apps/forge/.forge-worktrees/refresh-group-x': 'commit-before',
-      'refs/remotes/origin/main':                                             'commit-before',
+      'refs/heads/main':                                                              'commit-before',
+      [ownTrackBranch]:                                                               'commit-before',
+      [ownCommitWorktreeHead]:                                                        'commit-before',
+      [`refs/heads/${branchNamesOf(FORGE.namespace).ticketBranchOf('001')}`]:         'commit-before',
+      'refs/heads/person':                                                            'commit-before',
+      'HEAD:/example/repository/apps/forge/.forge-worktrees/constitution-commits/C9': 'commit-before',
+      'refs/remotes/origin/main':                                                     'commit-before',
     };
     const nowRefs = {
       ...Object.fromEntries(Object.keys(launchRefs).map((ref) => [ref, 'commit-after'])),
@@ -264,7 +265,7 @@ describe('a project tracker\'s refs', () => {
       'refs/heads/forge-notes': 'commit-after',
     };
     expect(CustomsRefMovesCheck.foreignRefsMovedOf(LINUX_STYLE, { launchRefs, nowRefs }, allowed, `${worktreesRoot}/ticket-001`))
-      .toEqual([ownRefreshHead, ownGroup, 'refs/heads/main']);
+      .toEqual([ownCommitWorktreeHead, ownTrackBranch, 'refs/heads/main']);
   });
 
   test('without watched refs, every one of those moves still refuses, as for a tracker with bare branch names', () => {
@@ -320,8 +321,8 @@ function forgeRefMovesAllowed(sharedRepository: { journaledLandings: { target: s
     ownBranch:                    ticketBranchOfProject(FORGE),
     otherJobBranches:             [],
     ticketBranchOf:               () => ticketBranchOfProject(FORGE),
-    releasedGroupBranchOf:        () => null,
-    refreshWorktreeOf:            () => '',
+    mergedTrackBranchOf:          () => null,
+    trackBranches:                [],
     constitutionCommitWorktreeOf: () => '',
   }, sharedRepository);
 }

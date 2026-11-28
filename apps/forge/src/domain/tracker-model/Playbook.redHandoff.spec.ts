@@ -82,7 +82,7 @@ describe('a red handoff whose session could not be resumed', () => {
     const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: replacedAfterRed }), FIXTURE_LIMITS);
 
     expect(steps).toEqual([{
-      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main'
+      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main', target: 'main'
     }]);
   });
 
@@ -107,7 +107,7 @@ describe('a red handoff whose session could not be resumed', () => {
     const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: replacedAfterCrash }), FIXTURE_LIMITS);
 
     expect(steps).toEqual([{
-      kind: 'launch-build', ticketId: '001', attempt: 2, base: 'main'
+      kind: 'launch-build', ticketId: '001', attempt: 2, base: 'main', target: 'main'
     }]);
   });
 });

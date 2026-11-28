@@ -304,25 +304,25 @@ describe('whether a ticket is reviewed', () => {
   const MIXED_REVIEWS: Pipeline = { ...ENTITIES_PIPELINE, review: { name: 'review' }, entities: { 'example': EXAMPLE_APP_ENTITY, 'shared': SHARED_WITHOUT_REVIEW } };
 
   test('is its entity\'s review on a pipeline with entities, whatever the forge\'s own', () => {
-    expect(PipelineUtil.ticketReviewIsSet(ENTITIES_PIPELINE, 'example')).toBe(true);
+    expect(PipelineUtil.ticketReviewOf(ENTITIES_PIPELINE, 'example', undefined)).not.toBeNull();
     expect(ENTITIES_PIPELINE.review).toBeUndefined();
-    expect(PipelineUtil.ticketReviewIsSet(MIXED_REVIEWS, 'shared')).toBe(false);
-    expect(PipelineUtil.ticketReviewIsSet(MIXED_REVIEWS, 'unknown')).toBe(false);
+    expect(PipelineUtil.ticketReviewOf(MIXED_REVIEWS, 'shared', undefined)).toBeNull();
+    expect(PipelineUtil.ticketReviewOf(MIXED_REVIEWS, 'unknown', undefined)).toBeNull();
   });
 
   test('is the pipeline\'s own review for a pipeline without entities, a ticket with no entity, and none without a pipeline', () => {
-    expect(PipelineUtil.ticketReviewIsSet(FULL_PIPELINE, undefined)).toBe(true);
-    expect(PipelineUtil.ticketReviewIsSet(FULL_PIPELINE, 'example')).toBe(true);
-    expect(PipelineUtil.ticketReviewIsSet(FROZEN_PHASE_AND_CONTENT_HASHES[0]?.[1] ?? null, undefined)).toBe(false);
-    expect(PipelineUtil.ticketReviewIsSet(MIXED_REVIEWS, undefined)).toBe(true);
-    expect(PipelineUtil.ticketReviewIsSet(ENTITIES_PIPELINE, undefined)).toBe(false);
-    expect(PipelineUtil.ticketReviewIsSet(null, 'example')).toBe(false);
+    expect(PipelineUtil.ticketReviewOf(FULL_PIPELINE, undefined, undefined)).not.toBeNull();
+    expect(PipelineUtil.ticketReviewOf(FULL_PIPELINE, 'example', undefined)).not.toBeNull();
+    expect(PipelineUtil.ticketReviewOf(FROZEN_PHASE_AND_CONTENT_HASHES[0]?.[1] ?? null, undefined, undefined)).toBeNull();
+    expect(PipelineUtil.ticketReviewOf(MIXED_REVIEWS, undefined, undefined)).not.toBeNull();
+    expect(PipelineUtil.ticketReviewOf(ENTITIES_PIPELINE, undefined, undefined)).toBeNull();
+    expect(PipelineUtil.ticketReviewOf(null, 'example', undefined)).toBeNull();
   });
 });
 
 describe('the pipeline a ticket\'s own work reads', () => {
   test('is its entity\'s on a pipeline with entities: its gates, prepare steps and review, not the empty top level', () => {
-    const ticketPipeline = PipelineUtil.ticketPipelineOf(ENTITIES_PIPELINE, 'example');
+    const ticketPipeline = PipelineUtil.ticketPipelineOf(ENTITIES_PIPELINE, 'example', null);
     expect(ticketPipeline).toEqual(PipelineUtil.pipelineOfEntity(ENTITIES_PIPELINE, 'example') ?? ENTITIES_PIPELINE);
     expect(ticketPipeline).not.toBe(ENTITIES_PIPELINE);
     expect(PipelineUtil.gatesOfPhase(ticketPipeline, 'build').map((gate) => gate.name)).toEqual(['verify']);
@@ -331,13 +331,13 @@ describe('the pipeline a ticket\'s own work reads', () => {
   });
 
   test('is the top level for a ticket of no entity or of one the pipeline does not hold', () => {
-    expect(PipelineUtil.ticketPipelineOf(ENTITIES_PIPELINE, undefined)).toBe(ENTITIES_PIPELINE);
-    expect(PipelineUtil.ticketPipelineOf(ENTITIES_PIPELINE, 'unknown')).toBe(ENTITIES_PIPELINE);
+    expect(PipelineUtil.ticketPipelineOf(ENTITIES_PIPELINE, undefined, null)).toBe(ENTITIES_PIPELINE);
+    expect(PipelineUtil.ticketPipelineOf(ENTITIES_PIPELINE, 'unknown', null)).toBe(ENTITIES_PIPELINE);
   });
 
   test('is the pipeline itself on a pipeline without entities, whatever entity the ticket names', () => {
-    expect(PipelineUtil.ticketPipelineOf(FULL_PIPELINE, undefined)).toBe(FULL_PIPELINE);
-    expect(PipelineUtil.ticketPipelineOf(FULL_PIPELINE, 'example')).toBe(FULL_PIPELINE);
+    expect(PipelineUtil.ticketPipelineOf(FULL_PIPELINE, undefined, null)).toBe(FULL_PIPELINE);
+    expect(PipelineUtil.ticketPipelineOf(FULL_PIPELINE, 'example', null)).toBe(FULL_PIPELINE);
   });
 });
 

@@ -1,7 +1,7 @@
 /**
- * The board mapper against its own contract, on parts the recorded board does not hold: absent fields read as `null` or empty, every
- * forecast step keeps its kind, an interrupted job keeps its cause and takes its wait from presence, a refusal keeps the forge's values, and
- * the spec-then-plan board keeps each ticket's documents summary, each draft's stage and a spec agent's question.
+ * The board mapper against its own contract, on parts the recorded board does not hold: absent fields read as `null` or empty, every forecast
+ * step keeps its kind, a track keeps every fact and an offer's refusal its forge sentence, a job and a refusal keep their values, and the
+ * spec-then-plan board keeps each ticket's documents summary, each draft's stage and a spec agent's question.
  */
 import { describe, expect, test }  from 'bun:test';
 import type { ForgeBoardDocument } from 'forge-contracts/ForgeBoardDocument';
@@ -34,15 +34,87 @@ describe('boardOf', () => {
     const [recordedTicket] = document.page.tickets;
     if (recordedTicket === undefined) throw new Error('The recorded board holds a ticket.');
     const named = {
-      ...recordedTicket, priority: 'high', hold: '', epics: ['example-epic'], releasesGroup: true, introducedBy: '009'
+      ...recordedTicket, priority: 'high', hold: '', epics: ['example-track', 'example-epic'], track: 'example-track', trackMerge: 'bring-main-in', introducedBy: '009'
     } as const;
     const mapped = boardOf({ ...document, page: { ...document.page, tickets: [recordedTicket, named] } }).page.tickets;
     expect(mapped[0]).toMatchObject({
-      priority: null, size: null, hold: null, epics: [], releasesGroup: false, dependsOn: [], entity: null, crosses: []
+      priority: null, size: null, hold: null, epics: [], track: null, trackMerge: null, trackProposal: null, dependsOn: [], entity: null, crosses: []
     });
     expect(mapped[0]).toMatchObject({ introducedBy: null, foundInReview: null });
     expect(mapped[1]).toMatchObject({
-      priority: 'high', hold: '', epics: ['example-epic'], releasesGroup: true, introducedBy: '009'
+      priority: 'high', hold: '', epics: ['example-track', 'example-epic'], track: 'example-track', trackMerge: 'bring-main-in', introducedBy: '009'
+    });
+  });
+
+  test('keeps a track proposal, an absent reason as `null`, and whether the ticket settles a dependent on another line', async () => {
+    const document = await recordedDocument();
+    const [recordedTicket] = document.page.tickets;
+    if (recordedTicket === undefined) throw new Error('The recorded board holds a ticket.');
+    const proposing = {
+      ...recordedTicket,
+      trackProposal: { epicKey: 'example-track', title: 'Example track', kind: 'proto' },
+      facts:         { ...recordedTicket.facts, settlesADependency: true, settlesADependencyOnAnotherLine: false },
+    } as const;
+    const reasoned = {
+      ...recordedTicket,
+      trackProposal: {
+        epicKey: 'example-track', title: 'Example track', kind: 'normal', reason: 'The checkout lands together.'
+      }
+    } as const;
+    const [mappedProposing, mappedReasoned] = boardOf({ ...document, page: { ...document.page, tickets: [proposing, reasoned] } }).page.tickets;
+    expect(mappedProposing?.trackProposal).toEqual({
+      epicKey: 'example-track', title: 'Example track', kind: 'proto', reason: null
+    });
+    expect(mappedProposing?.facts).toMatchObject({ settlesADependency: true, settlesADependencyOnAnotherLine: false });
+    expect(mappedReasoned?.trackProposal?.reason).toBe('The checkout lands together.');
+  });
+
+  test('keeps a track epic\'s every fact, an offer\'s refusal as the forge\'s sentence, and `null` for a plain epic', async () => {
+    const document = await recordedDocument();
+    const plainEpic = {
+      key:                 'example-epic',
+      title:               'Example epic',
+      slot:                0,
+      ticketIds:           ['001'],
+      ticketCountByStatus: {
+        'draft': 0, 'ready-for-review': 0, 'committed': 1, 'in-progress': 0, 'in-review': 0, 'reviewed': 0, 'delivered': 0, 'abandoned': 0
+      },
+      tokens:         0,
+      span:           null,
+      track:          null,
+      mergedToMainAt: '2026-11-21T01:00:00+01:00',
+    } as const;
+    const refusal = { reason: 'track-has-unsettled-tickets', text: 'Waits on #227 and #233.' };
+    const trackEpic = {
+      ...plainEpic,
+      key:            'example-track',
+      mergedToMainAt: null,
+      track:          {
+        kind:                     'proto',
+        branch:                   'example/track-example-track',
+        pendingKindSwitch:        { kind: 'normal', afterTicketId: '226' },
+        state:                    'open',
+        mergeTicketId:            null,
+        bringMainInTicketId:      '230',
+        unsettledTicketIds:       ['227', '233'],
+        aheadOfMain:              4,
+        behindMain:               null,
+        mainLastInAt:             '2026-11-20T09:00:00+01:00',
+        ticketGateSets:           [{ ticketId: '227', gateSet: 'an-earlier-set' }, { ticketId: '233', gateSet: 'none-yet' }],
+        dependenciesNotBroughtIn: [{ ticketId: '228', dependencyTicketId: '219' }],
+        offers:                   [{ kind: 'track-merge-to-main', offered: false, refusal }, { kind: 'track-bring-main-in', offered: true }],
+      },
+    } as const;
+    const payload = { ...document.page.payload, boardFacts: { ...document.page.payload.boardFacts, epics: [plainEpic, trackEpic] } };
+    const [mappedPlain, mappedTrack] = boardOf({ ...document, page: { ...document.page, payload } }).page.facts.epics;
+    expect(mappedPlain).toMatchObject({ key: 'example-epic', track: null, mergedToMainAt: '2026-11-21T01:00:00+01:00' });
+    expect(mappedTrack?.mergedToMainAt).toBeNull();
+    expect(mappedTrack?.track).toEqual({
+      ...trackEpic.track,
+      offers: [
+        { kind: 'track-merge-to-main', offered: false, refusalText: 'Waits on #227 and #233.' },
+        { kind: 'track-bring-main-in', offered: true, refusalText: null },
+      ],
     });
   });
 
@@ -79,7 +151,8 @@ describe('boardOf', () => {
       { kind: 'review', round: 1, jobId: null },
       { kind: 'merge-approval', target: 'main' },
       { kind: 'land', target: null },
-      { kind: 'integrate', target: 'main', group: 'example-group' },
+      { kind: 'integrate', target: 'example/track-example-track', track: 'example-track' },
+      { kind: 'await-merge-with-main', track: 'example-track' },
     ] as const;
     const forecast = {
       ticketId: '002', steps, currentStepIndex: 0, dependents: [{ ticketId: '003', stillWaitingOnTicketIds: ['002'] }]

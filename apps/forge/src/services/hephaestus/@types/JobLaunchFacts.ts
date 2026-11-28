@@ -28,12 +28,17 @@ export interface JobLaunchFacts {
   gates:                  readonly Readonly<PipelineGate>[] | null;
   /** The tracker's project folder from the worktree's root where the session starts; absent when the session starts in the project's folder. */
   projectFolder?:         string;
-  /** The board's merge approval: on, a reviewer merges its target into the branch as its review's last step. Absent reads as off. */
+  /**
+   * The board's merge approval applies to the job's landing target, the main line only: a reviewer then merges its target into the branch
+   * as its review's last step. Absent reads as off.
+   */
   mergeApprovalIsOn?:     boolean;
   /** The job's work was last held by a session ended `replaced`, whose uncommitted changes are in the worktree it inherits. */
   earlierSessionReplaced: boolean;
   /** The red handoff a fresh session takes over from the session it replaces, which could not be resumed; `null` otherwise. */
   redHandoff?:            RedHandoffFacts | null;
+  /** A track-merge ticket's build whose line merge conflicted: the builder merges the main tip itself first; absent for every other job. */
+  lineMergeConflict?:     LineMergeConflictFacts | null;
   /** What a builder its review sent back is resumed with, in place of its build prompt; `null` for every other job. */
   reviewFindings?:        ReviewFindingsFacts | null;
   /** What a build that runs its stage again after the needs it declared are settled is told; `null` for every other job. */
@@ -58,6 +63,14 @@ export interface JobLaunchFacts {
   instructions:           string;
   /** What the session runs under on this platform, the one fact its settings and its prompt's confinement claims both come from. */
   confinement:            AgentConfinement;
+}
+
+/** What the builder of a track-merge ticket is told when Hephaestus's merge of the main line into its branch conflicted. */
+export interface LineMergeConflictFacts {
+  mainLine:        string;
+  mainTip:         string;
+  trackBranch:     string;
+  conflictedFiles: readonly string[];
 }
 
 /** The review that did not hold, and which resume of the builder's handoff cycle this is. */

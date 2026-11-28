@@ -75,7 +75,7 @@ function ticketDetailModelOf(board: BoardDocument, ticketId: string, section: Ti
     idText:        `#${ticket.id}`,
     title:         ticket.title,
     stateToken:    displayState,
-    stateLabel:    DisplayStateWordingUtil.stateLabelOf(displayState, ticket.facts.reviewRound ?? format.limits.firstRepeatReviewRound),
+    stateLabel:    DisplayStateWordingUtil.ticketStateLabelOf(displayState, ticket.facts.reviewRound ?? format.limits.firstRepeatReviewRound, ticket),
     reviewedTitle: ownRow !== null && ownRowFacts?.deliveredRowCountsAsReviewed === true ? reviewedTitleOf(ownRow.reviewed, format) : null,
     priority:      ticket.facts.resolvedPriority,
     ticketType:    ticket.type,

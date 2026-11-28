@@ -111,7 +111,8 @@ function creditJobsTheLogEndedUncredited(board: Board, context: EndedJobTokensCo
   const endedJobIds = new Set(logRecords.flatMap((record) => (record.kind === 'job-ended' ? [record.jobId] : [])));
   const examinedJobIds: string[] = [];
   for (const record of logRecords) {
-    if (record.kind !== 'job-launched' || record.fields.ticketIds.length === 0) continue;
+    // A retired kind's job, a refresh's, worked no session to credit.
+    if (record.kind !== 'job-launched' || record.fields.ticketIds.length === 0 || record.fields.kind === 'refresh') continue;
     const { jobId } = record;
     if (!endedJobIds.has(jobId) || creditedJobIds.has(jobId) || jobIdsAlreadyExamined.has(jobId)) continue;
     const job = {

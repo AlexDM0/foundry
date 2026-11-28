@@ -996,6 +996,8 @@ summary.board-pipeline-research-layer-head:focus-visible { outline: 2px solid va
 .board-pipeline-dialog-switch { display: inline-flex; flex: none; }
 
 .board-pipeline-dialog-switch-line { display: flex; align-items: center; gap: 10px; height: 36px; }
+/* At a proto-track's level, the board's value of the gate and the press that takes it. */
+.board-pipeline-dialog-board-value { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-family: var(--font-mono); }
 
 .board-pipeline-dialog-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
 
@@ -1356,3 +1358,28 @@ summary.board-pipeline-research-layer-head:focus-visible { outline: 2px solid va
   .board-forge-settings-columns { grid-template-columns: minmax(0, 1fr); }
 }
 .board-agent-program-choose { padding-left: var(--sp-4); }
+
+/* Beside proto-tracks: the level switch over the page, the strip saying the merge to main runs the board's merge gates, and a track's
+   three phase tables, each gate's mark against the board's: changed in ink, this track's own in the link colour, off struck, a draft dashed. */
+.board-pipeline-track-levels { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: var(--sp-2); font-size: var(--fs-small); }
+.board-pipeline-track-level { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-muted); }
+.board-pipeline-track-level:hover { color: var(--ink); }
+.board-pipeline-track-level[aria-current="page"] { font-weight: 600; color: var(--ink); }
+.board-pipeline-track-level:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.board-pipeline-track-strip { margin: 0; padding: 8px 12px; font-size: var(--fs-small); color: var(--ink); background: var(--wash); border: 1px solid var(--line); border-radius: var(--r-2); }
+.board-pipeline-track-phases { display: flex; flex-direction: column; gap: var(--sp-3); }
+.board-pipeline-track-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
+.board-pipeline-track-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.board-pipeline-track-gate { padding: 0; font: 600 var(--fs-small)/1.4 var(--font-mono); color: var(--ink); background: none; border: 0; cursor: pointer; }
+.board-pipeline-track-gate:hover { text-decoration: underline; text-underline-offset: 3px; }
+.board-pipeline-track-gate:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.board-pipeline-track-run { font-family: var(--font-mono); color: var(--ink-muted); }
+.board-pipeline-track-mark { display: inline-flex; padding: 1px 7px; font: 600 var(--fs-micro)/1.4 var(--font-mono); color: var(--ink-muted); border: 1px solid var(--line); border-radius: var(--r-pill); }
+.board-pipeline-track-mark[data-mark="changed-from-the-board"] { color: var(--ink); border-color: var(--line-strong); }
+.board-pipeline-track-mark[data-mark="only-on-this-track"] { color: var(--link); border-color: var(--accent-edge); }
+.board-pipeline-track-mark[data-mark="off-on-this-track"] { text-decoration: line-through; }
+.board-pipeline-track-mark[data-mark="drafted"] { color: var(--link); border-style: dashed; border-color: var(--accent-edge); }
+.board-pipeline-track-table tr[data-mark="off-on-this-track"] .board-pipeline-track-run { text-decoration: line-through; }
+.board-pipeline-track-add { margin-top: 6px; padding: 0; font: 500 var(--fs-small)/1.4 var(--font-ui); color: var(--link); background: none; border: 0; cursor: pointer; }
+.board-pipeline-track-add:hover { text-decoration: underline; }
+.board-pipeline-track-add:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }

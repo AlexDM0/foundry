@@ -1,17 +1,17 @@
 /**
  * Reads the board without a lock into Hephaestus's `BoardState`, its `status --json --full` part built as `status` builds it.
  */
-import type { HephaestusFacts, UsageFacts } from '../../../src/adapters/@types/BoardStateParts.ts';
-import { UsageMarkerFile }                  from '../../../src/adapters/usage-marker/UsageMarkerFile.ts';
-import { UsageWindowsFile }                 from '../../../src/adapters/usage-marker/UsageWindowsFile.ts';
-import { LogUtil }                          from '../../../src/adapters/utils/LogUtil.ts';
-import type { LogRecord }                   from '../../../src/domain/tracker-model/@types/LogRecord.ts';
-import type { Board }                       from '../../../src/domain/tracker-model/Board.ts';
-import { GitProcess }                       from '../../../src/lib/git/GitProcess.ts';
-import { predictMerges }                    from '../../../src/lib/git/MergeTree.ts';
-import { AgentFactsReading }                from '../../../src/services/hephaestus/AgentFactsReading.ts';
-import type { AgentProgramChecks }          from '../../../src/services/hephaestus/AgentProgramChecks.ts';
-import type { BoardChildren }               from '../../../src/services/hephaestus/BoardChildren.ts';
+import type { HephaestusFacts, TrackBranchFactsByEpicKey, UsageFacts } from '../../../src/adapters/@types/BoardStateParts.ts';
+import { UsageMarkerFile }                                             from '../../../src/adapters/usage-marker/UsageMarkerFile.ts';
+import { UsageWindowsFile }                                            from '../../../src/adapters/usage-marker/UsageWindowsFile.ts';
+import { LogUtil }                                                     from '../../../src/adapters/utils/LogUtil.ts';
+import type { LogRecord }                                              from '../../../src/domain/tracker-model/@types/LogRecord.ts';
+import type { Board }                                                  from '../../../src/domain/tracker-model/Board.ts';
+import { GitProcess }                                                  from '../../../src/lib/git/GitProcess.ts';
+import { commitCountAheadOf, predictMerges }                           from '../../../src/lib/git/MergeTree.ts';
+import { AgentFactsReading }                                           from '../../../src/services/hephaestus/AgentFactsReading.ts';
+import type { AgentProgramChecks }                                     from '../../../src/services/hephaestus/AgentProgramChecks.ts';
+import type { BoardChildren }                                          from '../../../src/services/hephaestus/BoardChildren.ts';
 import {
   BoardStateAssembly,
   type BoardState,
@@ -102,7 +102,7 @@ export function mergeForecastingIn(
     return { againstTarget, pairwiseConflicts: pairs.filter((_pair, index) => pairPredictions[index]?.verdict !== 'clean') };
   };
   return {
-    targetOf:     mergeTargetRuleOf(mainLine, branchNames.groupTargetPrefix),
+    targetOf:     mergeTargetRuleOf(mainLine, branchNames.trackBranchPrefix),
     branchTreeOf: (ticketId) => {
       const treeRun = GitProcess.run(repositoryRoot, ['rev-parse', '--verify', '--quiet', `refs/heads/${ticketBranchOf(ticketId)}^{tree}`]);
       return GitProcess.succeeded(treeRun) ? treeRun.standardOutput.trim() : null;
@@ -115,6 +115,23 @@ export function mergeForecastingIn(
   };
 }
 
+/**
+ * Each track's branch with how far it and the main line stand apart, counted in the main checkout. Git is asked only for a board with
+ * tracks and a known main line; a branch not made yet, or a count git cannot give, reads `null`.
+ */
+function trackBranchFactsOf(repositoryRoot: string, mainLine: string | null, board: Board): TrackBranchFactsByEpicKey {
+  const branchNames = branchNamesOf(board.branchNamespace());
+  return Object.fromEntries(board.trackEpics().map((epic) => {
+    const branch    = branchNames.trackBranchOf(epic.frontmatter.key);
+    const branchRef = `refs/heads/${branch}`;
+    const counts    = mainLine === null ? null : {
+      aheadOfMain: commitCountAheadOf(repositoryRoot, mainLine, branchRef),
+      behindMain:  commitCountAheadOf(repositoryRoot, branchRef, mainLine),
+    };
+    return [epic.frontmatter.key, { branch, aheadOfMain: counts?.aheadOfMain ?? null, behindMain: counts?.behindMain ?? null }];
+  }));
+}
+
 function usageOf(context: CommandContext, apiBilling: boolean): UsageFacts {
   const monitorFolder = context.platformPorts.dataFolders.monitorFolderOf(context.homeDirectory);
   return UsageLimits.usageFactsOf(UsageMarkerFile.read(monitorFolder), UsageWindowsFile.read(monitorFolder), apiBilling);
@@ -122,11 +139,13 @@ function usageOf(context: CommandContext, apiBilling: boolean): UsageFacts {
 
 /** The state, and the Board and the log records it was read from, which the monitor snapshot reads beside it. */
 export interface BoardStateRead {
-  state:          BoardState;
-  project:        string;
-  readyTicketIds: string[];
-  board:          Board;
-  logRecords:     readonly LogRecord[];
+  state:            BoardState;
+  project:          string;
+  readyTicketIds:   string[];
+  board:            Board;
+  logRecords:       readonly LogRecord[];
+  /** What git tells of each track's branch, which the board document maps beside the Board's facts of the track. */
+  trackBranchFacts: TrackBranchFactsByEpicKey;
 }
 
 export function readBoardState(source: BoardStateSource): BoardStateRead {
@@ -186,10 +205,11 @@ export function readBoardState(source: BoardStateSource): BoardStateRead {
     },
   });
   return {
-    state:          assembledState,
-    project:        progress.project,
-    readyTicketIds: board.readyTicketEntries().map((ready) => ready.id),
+    state:            assembledState,
+    project:          progress.project,
+    readyTicketIds:   board.readyTicketEntries().map((ready) => ready.id),
     board,
-    logRecords:     storedLog.records,
+    logRecords:       storedLog.records,
+    trackBranchFacts: trackBranchFactsOf(workspace.rootDirectory, source.mainLine ?? null, board),
   };
 }

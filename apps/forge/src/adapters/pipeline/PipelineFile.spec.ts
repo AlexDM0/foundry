@@ -114,6 +114,27 @@ describe('a readable pipeline', () => {
     expect(readingOfText(contents)).toEqual({ verdict: 'readable', pipeline: MINIMAL_PIPELINE });
   });
 
+  test('the gate sets of the proto-tracks read back whole and are written last, byte for byte', () => {
+    const withTracks: Pipeline = {
+      ...MINIMAL_PIPELINE,
+      tracks: { 'checkout-redesign': { gates: [{ name: 'test', run: 'bun test' }], phases: { build: ['test'], review: [], merge: ['test'] } } },
+    };
+    const contents = PipelineFile.contentsOf(withTracks);
+
+    expect(Object.keys(JSON.parse(contents) as object)).toEqual(['version', 'prepare', 'gates', 'phases', 'tracks']);
+    expect(readingOfText(contents)).toEqual({ verdict: 'readable', pipeline: withTracks });
+  });
+
+  test('a draft may hold tracks beside entities, which only a stored pipeline refuses', () => {
+    const entity = {
+      kind: 'root' as const, home: ['/'], prepare: [], gates: [], phases: NO_PHASES
+    };
+    const document = { ...MINIMAL_PIPELINE, entities: { root: entity }, tracks: { 'checkout-redesign': { gates: [], phases: NO_PHASES } } };
+
+    expect(PipelineFile.draftReadingOf(document).verdict).toBe('readable');
+    expect(PipelineFile.documentReadingOf(document)).toEqual({ verdict: 'malformed', problem: { code: 'tracks-beside-entities' } });
+  });
+
   test('keys written in another order are read and written back in the format\'s order', () => {
     const reordered = {
       assistant: true, phases: NO_PHASES, approvals: { merge: true }, gates: [], prepare: [], version: 5
@@ -165,7 +186,7 @@ describe('a malformed file', () => {
   test('an unknown key at every level is refused with a reason naming it', () => {
     expect(reasonOf(minimalWith({ checks: 'bun test' })))
       .toBe('"checks" is not a pipeline key; the keys are version, prepare, gates, phases, review, airlock, constitution, agents, approvals, billing, reach, '
-        + 'entities, assistant, agent, tools, ticketWriting');
+        + 'entities, assistant, agent, tools, ticketWriting, tracks');
     expect(reasonOf(withTestGateAnd({ gates: [{ ...TEST_GATE, cache: true }] }))).toContain('gates[0]."cache" is not a pipeline key');
     expect(reasonOf(minimalWith({ prepare: [{ name: 'install', run: 'bun install', network: [] }] }))).toContain('prepare[0]."network" is not a pipeline key');
     expect(reasonOf(minimalWith({ phases: { ...NO_PHASES, deploy: [] } }))).toContain('phases."deploy" is not a pipeline key');

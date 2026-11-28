@@ -75,6 +75,16 @@ describe('a press', () => {
     expect(Object.hasOwn(board.gateProfileRuns()[1] ?? {}, 'entity')).toBe(false);
   });
 
+  test('keeps a run by its track too: a proto-track\'s gate and phase queue beside the board\'s, and refuse only their own while unfinished', () => {
+    const { board } = boardFixture();
+    board.queueGateProfile(request({ track: 'example-track' }), AT);
+    board.queueGateProfile(request(), AT);
+
+    expect(refusalOf(() => board.queueGateProfile(request({ track: 'example-track' }), AT))).toMatchObject({ reason: 'gate-profile-running' });
+    expect(board.gateProfileRuns().map((run) => [run.profileRunId, run.track])).toEqual([['P1', 'example-track'], ['P2', undefined]]);
+    expect(Object.hasOwn(board.gateProfileRuns()[1] ?? {}, 'track')).toBe(false);
+  });
+
   test('after a run ended, a new press replaces it, and its id is never used again', () => {
     const { board } = boardFixture();
     board.queueGateProfile(request(), AT);

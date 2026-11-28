@@ -1,4 +1,4 @@
-/* The chips a board view filters with, an item's epic chips, and the marks a ticket carries wherever it shows. */
+/* The chips a board view filters with, an item's epic and track chips, and the marks a ticket carries wherever it shows. */
 .board-chips {
   display: flex;
   flex-wrap: wrap;
@@ -103,6 +103,56 @@
 }
 
 .board-epic-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+
+/* A track: solid, the branch mark in its epic's colour; a proposed track waits on User's review, so it is dashed. */
+.board-track-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: min(200px, 100%);
+  min-width: 0;
+  height: 20px;
+  padding: 0 8px;
+  font: 500 var(--fs-pill)/1 var(--font-mono);
+  color: var(--ink);
+  white-space: nowrap;
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+}
+
+.board-track-chip[data-form="track"] { cursor: pointer; }
+
+.board-track-chip[data-form="track"]:hover {
+  color: var(--ink);
+  border-color: var(--ink-muted);
+  text-decoration: none;
+}
+
+.board-track-chip:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
+
+.board-track-chip[data-form="proposed"] {
+  color: var(--ink-muted);
+  background: var(--see-through);
+  border-style: dashed;
+}
+
+.board-track-chip-mark {
+  --icon-size: 11px;
+  flex: none;
+  display: inline-flex;
+  color: var(--epic-fill, var(--ink-muted));
+}
+
+.board-track-chip-text {
   overflow: hidden;
   text-overflow: ellipsis;
   line-height: 1.3;

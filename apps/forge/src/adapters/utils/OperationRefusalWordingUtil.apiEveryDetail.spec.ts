@@ -95,7 +95,6 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'claim-after-a-ticket-not-in-review': {
     reason: 'claim-after-a-ticket-not-in-review', ticketId: '004', afterTicketId: '003', status: 'committed'
   },
-  'claim-after-a-ticket-outside-the-bundle':  { reason: 'claim-after-a-ticket-outside-the-bundle', ticketId: '004', afterTicketId: '003' },
   'claim-after-a-ticket-it-does-not-wait-on': { reason: 'claim-after-a-ticket-it-does-not-wait-on', ticketId: '004', afterTicketId: '003' },
   'concurrency-limit-reached':                {
     reason: 'concurrency-limit-reached', ticketIds: ['004'], agentsInFlight: 2, inProgressRowCount: 2, limit: 2
@@ -139,25 +138,40 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'hold-of-a-settled-ticket': {
     reason: 'hold-of-a-settled-ticket', ticketId: '004', status: 'delivered', action: 'hold'
   },
-  'ticket-already-held':              { reason: 'ticket-already-held', ticketId: '004' },
-  'ticket-not-held':                  { reason: 'ticket-not-held', ticketId: '004' },
-  'ticket-not-interrupted':           { reason: 'ticket-not-interrupted', ticketId: '004' },
-  'release-mark-of-a-settled-ticket': {
-    reason: 'release-mark-of-a-settled-ticket', ticketId: '004', status: 'delivered', action: 'mark'
+  'ticket-already-held':                 { reason: 'ticket-already-held', ticketId: '004' },
+  'ticket-not-held':                     { reason: 'ticket-not-held', ticketId: '004' },
+  'ticket-not-interrupted':              { reason: 'ticket-not-interrupted', ticketId: '004' },
+  'claim-after-a-ticket-off-its-track':  { reason: 'claim-after-a-ticket-off-its-track', ticketId: '004', afterTicketId: '003' },
+  'ticket-on-two-tracks':                { reason: 'ticket-on-two-tracks', ticketId: '004', epicKeys: ['checkout-redesign', 'search'] },
+  'track-of-a-started-ticket':           { reason: 'track-of-a-started-ticket', ticketId: '004', status: 'in-progress' },
+  'not-a-track':                         { reason: 'not-a-track', epicKey: 'checkout-redesign' },
+  'track-is-merging-to-main':            { reason: 'track-is-merging-to-main', epicKey: 'checkout-redesign', mergeTicketId: '240' },
+  'track-has-unsettled-tickets':         { reason: 'track-has-unsettled-tickets', epicKey: 'checkout-redesign', ticketIds: ['227', '233'] },
+  'track-has-nothing-landed':            { reason: 'track-has-nothing-landed', epicKey: 'checkout-redesign' },
+  'bring-main-in-already-open':          { reason: 'bring-main-in-already-open', epicKey: 'checkout-redesign', ticketId: '241' },
+  'track-already-of-that-kind':          { reason: 'track-already-of-that-kind', epicKey: 'checkout-redesign', trackKind: 'proto' },
+  'proto-track-beside-entities':         { reason: 'proto-track-beside-entities', epicKey: 'checkout-redesign' },
+  'proto-track-without-a-pipeline':      { reason: 'proto-track-without-a-pipeline', epicKey: 'checkout-redesign' },
+  'switch-after-a-ticket-off-the-track': { reason: 'switch-after-a-ticket-off-the-track', epicKey: 'checkout-redesign', ticketId: '004' },
+  'switch-after-a-settled-ticket':       {
+    reason: 'switch-after-a-settled-ticket', epicKey: 'checkout-redesign', ticketId: '004', status: 'reviewed'
   },
-  'release-mark-of-an-ungrouped-ticket': { reason: 'release-mark-of-an-ungrouped-ticket', ticketId: '004' },
-  'group-already-has-a-release-ticket':  {
-    reason: 'group-already-has-a-release-ticket', ticketId: '004', group: 'checkout-redesign', releaseTicketId: '005'
-  },
-  'ticket-is-not-a-release-ticket':       { reason: 'ticket-is-not-a-release-ticket', ticketId: '004' },
-  'reopen-beside-an-open-release-ticket': {
-    reason: 'reopen-beside-an-open-release-ticket', ticketId: '004', status: 'delivered', targetStatus: 'committed', group: 'checkout-redesign', releaseTicketId: '005'
-  },
+  'no-pending-track-kind-switch':      { reason: 'no-pending-track-kind-switch', epicKey: 'checkout-redesign' },
+  'track-proposal-names-a-track':      { reason: 'track-proposal-names-a-track', ticketId: '004', epicKey: 'checkout-redesign' },
+  'track-proposal-of-a-former-track':  { reason: 'track-proposal-of-a-former-track', epicKey: 'checkout-redesign', mergedToMainAt: '2026-11-28T10:00:00+01:00' },
+  'track-mark-over-open-tickets':      { reason: 'track-mark-over-open-tickets', epicKey: 'checkout-redesign', ticketIds: ['226'] },
+  'track-merge-ticket-line-fixed':     { reason: 'track-merge-ticket-line-fixed', ticketId: '240' },
+  'epic-is-a-track':                   { reason: 'epic-is-a-track', epicKey: 'checkout-redesign' },
+  'track-level-of-a-normal-track':     { reason: 'track-level-of-a-normal-track', epicKey: 'checkout-redesign' },
+  'track-gates-moved':                 { reason: 'track-gates-moved', epicKey: 'checkout-redesign' },
+  'track-edits-of-a-normal-track':     { reason: 'track-edits-of-a-normal-track', epicKeys: ['checkout-redesign'] },
+  'entities-beside-proto-tracks':      { reason: 'entities-beside-proto-tracks', epicKeys: ['checkout-redesign'] },
+  'track-is-landing':                  { reason: 'track-is-landing', epicKey: 'checkout-redesign', ticketId: '226' },
+  'track-merge-ticket-closed':         { reason: 'track-merge-ticket-closed', ticketId: '240', status: 'abandoned' },
+  'track-ticket-awaits-its-merge':     { reason: 'track-ticket-awaits-its-merge', ticketId: '226', epicKey: 'checkout-redesign' },
+  'track-merge-ticket-by-hand':        { reason: 'track-merge-ticket-by-hand', ticketId: '240' },
+  'job-of-a-retired-kind':             { reason: 'job-of-a-retired-kind', jobId: 'J9', kind: 'refresh' },
   'malformed-epic-key':                { reason: 'malformed-epic-key', epicKey: 'Checkout Redesign' },
-  'malformed-group-name':              { reason: 'malformed-group-name', group: 'Checkout Redesign' },
-  'group-name-case-twin':              { reason: 'group-name-case-twin', group: 'Checkout', existingGroup: 'checkout' },
-  'group-of-a-settled-ticket':         { reason: 'group-of-a-settled-ticket', ticketId: '004', status: 'delivered' },
-  'ticket-already-in-a-group':         { reason: 'ticket-already-in-a-group', ticketId: '004', group: 'checkout-redesign' },
   'epic-already-exists':               { reason: 'epic-already-exists', epicKey: 'checkout-redesign' },
   'unknown-epic':                      { reason: 'unknown-epic', missingEpicKeys: ['checkout-redesign'] },
   'epic-still-named':                  { reason: 'epic-still-named', epicKey: 'checkout-redesign', ticketIds: ['004'] },
@@ -204,7 +218,6 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'airlock-held':                          { reason: 'airlock-held', target: 'main', jobId: 'J3' },
   'merge-candidate-not-queued':            { reason: 'merge-candidate-not-queued', ticketId: '004', target: 'main' },
   'higher-priority-queued':                { reason: 'higher-priority-queued', ticketId: '004', queuedTicketIds: ['005'] },
-  'refresh-beside-a-queued-release':       { reason: 'refresh-beside-a-queued-release', group: 'checkout-redesign', releaseTicketId: '005' },
   'unknown-decision':                      { reason: 'unknown-decision', decisionId: 'E9' },
   'decision-already-answered':             { reason: 'decision-already-answered', decisionId: 'E7' },
   'decision-answer-count':                 {
@@ -291,7 +304,10 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'pipeline-draft-stale': {
     reason: 'pipeline-draft-stale', setupId: 'S1', revision: 2, currentRevision: 3
   },
-  'no-draft-edits':              { reason: 'no-draft-edits', setupId: 'S1' },
+  'no-draft-edits':                     { reason: 'no-draft-edits', setupId: 'S1' },
+  'agent-draft-edit-outside-its-level': {
+    reason: 'agent-draft-edit-outside-its-level', setupId: 'S1', field: 'track:checkout-redesign/gate:test', openedAtTrack: null
+  },
   'draft-edit-name-mismatch':    { reason: 'draft-edit-name-mismatch', field: 'gates.verify', name: 'lint' },
   'prepare-order-not-a-reorder': { reason: 'prepare-order-not-a-reorder', names: ['install'], prepareNames: ['install', 'build'] },
   'unknown-setup-edit':          { reason: 'unknown-setup-edit', setupId: 'S1', editId: 'E9' },

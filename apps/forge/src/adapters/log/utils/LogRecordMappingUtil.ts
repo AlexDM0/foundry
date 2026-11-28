@@ -119,6 +119,10 @@ const COPY_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, (value: unknown) => u
   'flint-brain-ended-reason': sameValue,
   'entity-assigner':          sameValue,
   'customs-checks':           listCopyOf,
+  'track-kind':               sameValue,
+  'optional-track-kind':      sameValue,
+  'track-merge-kind':         sameValue,
+  'track-kind-pending-cause': sameValue,
 };
 
 const OPTIONAL_FIELD_SHAPES: readonly LogFieldShape[] = [
@@ -133,6 +137,7 @@ const OPTIONAL_FIELD_SHAPES: readonly LogFieldShape[] = [
   'optional-refusal-detail',
   'optional-cache-reports',
   'optional-gate-phase',
+  'optional-track-kind',
 ];
 
 /** Copies into `target` each value `shapes` names, in the schema's order, leaving out an optional one that is absent. */

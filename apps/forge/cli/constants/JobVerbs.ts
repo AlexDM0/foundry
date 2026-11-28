@@ -13,6 +13,8 @@ export const READ_ONLY_VERBS_UNDER_A_JOB: readonly string[] = [
   'ticket list',
   'epic show',
   'epic list',
+  'track show',
+  'track list',
   'draft show',
   'draft list',
   'hook bash-domains',
@@ -47,6 +49,11 @@ export const UNRELAYED_VERB_OF_CONTROL_KIND = {
   'pipeline-agent-set':        'gate agent',
   'pipeline-tools-set':        'gate tools',
   'agent-look-again':          'gate look-again',
+  // A track's merge, its main brought in and its kind are User's calls on what reaches main and which gates run, never a session's.
+  'track-merge-to-main':       'track merge',
+  'track-bring-main-in':       'track bring-main-in',
+  'track-kind-set':            'track kind',
+  'track-kind-switch-cancel':  'track cancel-switch',
 } as const satisfies Partial<Record<ControlCommandKind, string>>;
 
 /**
@@ -64,7 +71,6 @@ export const BY_HAND_VERB_OF_CONTROL_KIND = {
   'ticket-size':          'ticket size',
   'ticket-agent':         'ticket agent',
   'ticket-introduced-by': 'ticket introduced-by',
-  'ticket-release-of':    'ticket release-of',
   'ticket-rereview':      'ticket rereview',
   'ticket-reopen':        'ticket reopen',
   'ticket-status-set':    'ticket status',
@@ -113,7 +119,7 @@ export const RELAYED_VERB_OF_CONTROL_KIND: Readonly<Record<RelayedControlCommand
   'incident-escalate':                 'incident escalate',
   'ticket-network':                    'ticket network',
   'ticket-entity':                     'ticket entity',
-  'ticket-group':                      'ticket group',
+  'ticket-track-set':                  'ticket track',
   'ticket-hold':                       'ticket hold',
   'ticket-unhold':                     'ticket unhold',
   'epic-add':                          'epic add',

@@ -19,7 +19,7 @@ export const PLANTED_EPIC_DESCRIPTION_HTML = '<p>Example summary</p><img src="x"
 
 /** A delivered ticket's facts as the forge serves them: closed, settling what depends on it. */
 const DELIVERED_TICKET_FACTS: BoardTicketDocument['facts'] = {
-  resolvedPriority: 'normal', settlesADependency: true, isClosed: true, noAgentHasPickedItUp: false, reviewRound: null, isRepeatReview: false
+  resolvedPriority: 'normal', settlesADependency: true, settlesADependencyOnAnotherLine: true, isClosed: true, noAgentHasPickedItUp: false, reviewRound: null, isRepeatReview: false
 };
 
 const EPICS_FIXTURE_TICKETS: readonly BoardTicketDocument[] = [
@@ -48,7 +48,13 @@ const EPICS_FIXTURE_TICKETS: readonly BoardTicketDocument[] = [
     updated: '2026-10-29T08:00:00',
     epics:   ['checkout'],
     facts:   {
-      resolvedPriority: 'normal', settlesADependency: false, isClosed: false, noAgentHasPickedItUp: false, reviewRound: 3, isRepeatReview: false
+      resolvedPriority:                'normal',
+      settlesADependency:              false,
+      settlesADependencyOnAnotherLine: false,
+      isClosed:                        false,
+      noAgentHasPickedItUp:            false,
+      reviewRound:                     3,
+      isRepeatReview:                  false,
     },
   }),
   exampleTicket({
@@ -67,6 +73,8 @@ export const OPEN_FIXTURE_EPIC: BoardEpicDocument = {
   ticketCountByStatus: ticketCountByStatusOf({ 'delivered': 1, 'in-progress': 1, 'committed': 1 }),
   tokens:              12_400,
   span:                { start: '2026-10-28T08:00:00', end: null },
+  track:               null,
+  mergedToMainAt:      null,
 };
 
 const BILLING_FIXTURE_EPIC: BoardEpicDocument = {
@@ -77,6 +85,8 @@ const BILLING_FIXTURE_EPIC: BoardEpicDocument = {
   ticketCountByStatus: ticketCountByStatusOf({ committed: 2 }),
   tokens:              0,
   span:                null,
+  track:               null,
+  mergedToMainAt:      null,
 };
 
 export const SETTLED_FIXTURE_EPIC: BoardEpicDocument = {
@@ -87,6 +97,8 @@ export const SETTLED_FIXTURE_EPIC: BoardEpicDocument = {
   ticketCountByStatus: ticketCountByStatusOf({ delivered: 1 }),
   tokens:              800,
   span:                { start: '2026-10-19T08:00:00', end: '2026-10-20T10:00:00' },
+  track:               null,
+  mergedToMainAt:      null,
 };
 
 export function epicsBoardFixture(epics: readonly BoardEpicDocument[] = [SETTLED_FIXTURE_EPIC, OPEN_FIXTURE_EPIC, BILLING_FIXTURE_EPIC]): BoardDocument {

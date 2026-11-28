@@ -9,6 +9,7 @@ import type { EntityKey }                             from '../../domain/tracker
 import type { Board }                                 from '../../domain/tracker-model/Board.ts';
 import { PARKED_HOLD_PREFIX }                         from '../../domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts';
 import { EntityOwnershipUtil, type PipelineEntities } from '../../domain/tracker-model/utils/EntityOwnershipUtil.ts';
+import { PipelineUtil }                               from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { MergeRun, type RedGateOwner }                from '../lifecycle/MergeRun.ts';
 import type {
   AirlockAgents,
@@ -17,13 +18,16 @@ import type {
   StaleGreenRed,
   StaleGreenRegates
 } from './@types/AirlockParts.ts';
-import type { AirlockHold, AirlocksContext } from './@types/Airlocks.ts';
-import { AirlockReadings }                   from './AirlockReadings.ts';
-import { MERGE_REFUSED_CAUSES }              from './constants/AirlockCauses.ts';
+import type { AirlockHold, AirlocksContext }    from './@types/Airlocks.ts';
+import { AirlockReadings }                      from './AirlockReadings.ts';
+import { MERGE_REFUSED_CAUSES, REQUEUE_CAUSES } from './constants/AirlockCauses.ts';
 
-export function gateRanFieldsOf(tree: string, outcome: GateOutcome, cacheReports: GateRunCacheReports | undefined): LogRecordFieldsOf<'gate-ran'> {
+/** A merged tree's gate run; `protoTrackKey` names the proto-track whose set it ran, null for the board's. */
+export function gateRanFieldsOf(
+  tree: string, outcome: GateOutcome, cacheReports: GateRunCacheReports | undefined, protoTrackKey: string | null
+): LogRecordFieldsOf<'gate-ran'> {
   return {
-    tree, outcome, cached: false, ...(cacheReports === undefined ? {} : { cacheReports })
+    tree, outcome, cached: false, ...(cacheReports === undefined ? {} : { cacheReports }), ...(protoTrackKey === null ? {} : { track: protoTrackKey })
   };
 }
 
@@ -35,7 +39,7 @@ export function recordStepRuns(hold: AirlockHold, gate: MergedTreeGate): void {
 /** A red gate goes back to the ticket's agent; a gate that could not run and a failed prepare step are the incidents a build job opens too. */
 export const MERGE_GATE_INCIDENT_KINDS = { 'cannot-run': 'gate-cannot-run', 'setup-failed': 'setup-failed', 'sandbox-unavailable': 'sandbox-unavailable' } as const;
 
-/** A ticket's merged tree that is its branch tip's own tree: the merge-in changed nothing. A refresh has no branch of its own. */
+/** A ticket's merged tree that is its branch tip's own tree: the merge-in changed nothing. */
 function mergedTreeIsTheBranchTree(worktree: string, job: Readonly<Job>, treeId: string): boolean {
   const branchTip = job.airlock?.branchTip;
   return job.ticketIds.length > 0 && branchTip !== undefined && AirlockReadings.treeOfCommit(worktree, branchTip) === treeId;
@@ -44,7 +48,7 @@ function mergedTreeIsTheBranchTree(worktree: string, job: Readonly<Job>, treeId:
 /**
  * The merged tree is the branch's own tree, the newest gate run on it passed, and the ticket's row holds it as a green current in the merge
  * phase: the merge changed nothing the gates judged, and the gates that passed it are the merge phase's. On a pipeline with entities that
- * green also names every entity of the landing's gate set. A refresh has no row, so its merged tree is always gated.
+ * green also names every entity of the landing's gate set.
  */
 function mergedTreeWasLastPassed(
   board: Board, job: Readonly<Job>, treeId: string, isTheBranchTree: boolean, landingGatedEntities: readonly EntityKey[] = []
@@ -56,6 +60,16 @@ function mergedTreeWasLastPassed(
     && board.greenIsCurrent(ticketId, treeId, 'merge', landingGatedEntities);
 }
 
+/**
+ * A pass on a track judged by a gate set the track no longer runs: a kind switch or an Apply moved it while the run ran. A pipeline with
+ * entities runs no proto-track, so its tracks keep the board's set.
+ */
+function gateSetChangedWhileItRan(board: Board, ticketId: string, gate: MergedTreeGate): boolean {
+  const pipeline = board.lineGatePipelineOf(ticketId);
+  if (pipeline === null || pipeline.entities !== undefined || gate.stamp === null) return false;
+  return gate.stamp.phaseHash !== PipelineUtil.phaseHashOf(pipeline, 'merge');
+}
+
 /** The parked hold a merged tree leaves when it is still red after the agent's resumes. */
 const MERGE_GATE_RED_PARK_CAUSE = 'merge-gate-red';
 
@@ -65,13 +79,14 @@ const RED_GATE_RETURN_CAUSES = { package: 'package-gate-red', home: 'home-gate-r
 /** What a merged tree's gate leaves the Airlock to do outside its hold. */
 type RedMergedTreeSettlement =
   | { verdict: 'settled' }
+  | { verdict: 'gate-set-changed' }
   | { verdict: 'park' }
   | { verdict: 'return-to-owner'; owner: RedGateOwner; homeEntity: EntityKey };
 
 /**
- * The landing's gate set: the entities the fast-forward to the merged tree changes and their consumers. On a group's branch only the
- * entities it changes: their consumers run at the group's release, which lands all of it on the main line. When git cannot name the
- * paths, or a group's landing changes no entity's paths, every entity's gates run.
+ * The landing's gate set: the entities the fast-forward to the merged tree changes and their consumers. On a track's branch only the
+ * entities it changes: their consumers run at the track's Merge to main, which lands all of it on the main line. When git cannot name the
+ * paths, or a track's landing changes no entity's paths, every entity's gates run.
  */
 function landingGatedEntitiesOf(entities: PipelineEntities, worktree: string, targetTip: string, landsOnTheMainLine: boolean): readonly EntityKey[] {
   const changedPaths = AirlockReadings.pathsTheFastForwardChangesOf(worktree, targetTip);
@@ -102,24 +117,28 @@ export function createMergedTreeGating(
       return true;
     }
     const isTheBranchTree = mergedTreeIsTheBranchTree(worktree, job, treeId);
+    const landsOnTheMainLine = AirlockReadings.slotOf(job).target === mainLine;
     const admission = await context.hold((hold) => {
       const entities = hold.board.pipeline()?.entities ?? null;
+      // The main line always runs the board's merge gates, a merge-to-main ticket's included.
+      const protoTrackKey = landsOnTheMainLine ? null : hold.board.protoTrackKeyOf(AirlockReadings.ticketIdOf(job));
       // With entities, whether the green covers the landing waits for the gate set, which git names outside the hold.
-      if (entities !== null || !mergedTreeWasLastPassed(hold.board, job, treeId, isTheBranchTree)) return { landsUngated: false, entities };
+      if (entities !== null || !mergedTreeWasLastPassed(hold.board, job, treeId, isTheBranchTree)) return { landsUngated: false, entities, protoTrackKey };
       setPhase(hold, job, 'landing');
-      return { landsUngated: true, entities };
+      return { landsUngated: true, entities, protoTrackKey };
     });
     if (admission.landsUngated) return true;
     // Only a pipeline with entities asks git which paths the landing changes.
     const gatedEntities = admission.entities === null
       ? undefined
-      : landingGatedEntitiesOf(admission.entities, worktree, AirlockReadings.slotOf(job).targetTip, AirlockReadings.slotOf(job).target === mainLine);
+      : landingGatedEntitiesOf(admission.entities, worktree, AirlockReadings.slotOf(job).targetTip, landsOnTheMainLine);
     if (gatedEntities !== undefined && isTheBranchTree && await context.hold((hold) => {
       if (!mergedTreeWasLastPassed(hold.board, job, treeId, isTheBranchTree, gatedEntities)) return false;
       setPhase(hold, job, 'landing');
       return true;
     })) return true;
-    const gate = context.mergedTreeGateOf(worktree, treeId, 'merge', gatedEntities, job.id);
+    const { protoTrackKey } = admission;
+    const gate = context.mergedTreeGateOf(worktree, treeId, 'merge', gatedEntities, job.id, protoTrackKey);
     // The job stays in `gating` and the sweep goes on with the next target; the run's end wakes the pass that settles it.
     if (gate === 'running') return false;
     const {
@@ -127,8 +146,11 @@ export function createMergedTreeGating(
     } = gate;
     const settled = await context.hold((hold): RedMergedTreeSettlement => {
       recordStepRuns(hold, gate);
-      if (outcome !== 'setup-failed' && outcome !== 'sandbox-unavailable') hold.board.recordGateRan(gateRanFieldsOf(treeId, outcome, cacheReports), hold.at);
+      if (outcome !== 'setup-failed' && outcome !== 'sandbox-unavailable') hold.board.recordGateRan(gateRanFieldsOf(treeId, outcome, cacheReports, protoTrackKey), hold.at);
       const agent = AirlockReadings.mergeAgentOf(hold.board, job);
+      if (outcome === 'passed' && !landsOnTheMainLine && gateSetChangedWhileItRan(hold.board, AirlockReadings.ticketIdOf(job), gate)) {
+        return { verdict: 'gate-set-changed' };
+      }
       if (outcome === 'passed') {
         // Only the branch's own tree is the row's: a merged tree with a merge commit goes back to the branch tip when the slot frees.
         if (isTheBranchTree) hold.board.recordPipelineJudgedBy(AirlockReadings.ticketIdOf(job), treeId, stamp, hold.at);
@@ -137,7 +159,6 @@ export function createMergedTreeGating(
         return { verdict: 'settled' };
       }
       if (outcome === 'failed') {
-        if (AirlockReadings.isRefresh(job)) return { verdict: 'park' };
         const landing = AirlockReadings.crossingLandingOf(hold.board, AirlockReadings.ticketIdOf(job));
         if (landing !== null) return { verdict: 'return-to-owner', owner: MergeRun.redGateOwnerOf(landing, entity), homeEntity: landing.homeEntity };
         const resumesSpent = resumeOrSpendTheAgent(hold, job, agent, {
@@ -154,7 +175,8 @@ export function createMergedTreeGating(
       }, hold.at);
       return { verdict: 'settled' };
     });
-    context.mergedTreeGateSettled(worktree, treeId, 'merge', gatedEntities, gate);
+    context.mergedTreeGateSettled(worktree, treeId, 'merge', gatedEntities, gate, protoTrackKey);
+    if (settled.verdict === 'gate-set-changed') await freeSlot(job, { outcome: 'stopped', cause: REQUEUE_CAUSES.gateSetChanged });
     if (settled.verdict === 'park') await abortAndPark(job, AirlockReadings.tailOf(output, context.limits.CHECK_OUTPUT_TAIL_LINES));
     if (settled.verdict === 'return-to-owner') {
       await returnRedMergedTreeToItsOwner(job, settled, {
@@ -175,13 +197,9 @@ export function createMergedTreeGating(
     });
   }
 
-  /** The merge aborts, the slot frees and the ticket is held `parked:merge-gate-red` with a `parked` decision; a refresh asks User. */
+  /** The merge aborts, the slot frees and the ticket is held `parked:merge-gate-red` with a `parked` decision. */
   async function abortAndPark(job: Readonly<Job>, notes: string): Promise<boolean> {
     const cause = MERGE_GATE_RED_PARK_CAUSE;
-    if (AirlockReadings.isRefresh(job)) {
-      await refuseMerge(job, cause, notes);
-      return true;
-    }
     const ticketId = AirlockReadings.ticketIdOf(job);
     await freeSlot(job, { outcome: 'failed', cause }, (hold) => {
       hold.board.setTicketMergeQueued(ticketId, false, hold.at);

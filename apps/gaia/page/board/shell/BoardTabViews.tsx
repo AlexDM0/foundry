@@ -6,6 +6,7 @@ import { AgentsView }                                from '../views/agents/Agent
 import { AssistantView }                             from '../views/assistant/AssistantView.tsx';
 import { TicketDocumentsView }                       from '../views/documents/TicketDocumentsView.tsx';
 import { EpicsView }                                 from '../views/epics/EpicsView.tsx';
+import { TrackPage }                                 from '../views/epics/TrackPage.tsx';
 import { IntakeView }                                from '../views/intake/IntakeView.tsx';
 import { PipelineView }                              from '../views/pipeline/PipelineView.tsx';
 import { ProgressTabView }                           from '../views/progress/ProgressTabView.tsx';
@@ -35,11 +36,15 @@ function PipelineTabView({
 }
 
 export const BOARD_TAB_VIEWS: BoardTabViewTable = {
-  tickets:   ({ board, route, boardStore }) => <TicketsView board={board} boardStore={boardStore} routeItem={route.item} />,
-  kanban:    KanbanTabView,
-  waves:     WavesTabView,
-  gantt:     ProgressTabView,
-  epics:     ({ board, route, connection }) => <EpicsView board={board} pointedEpicKey={DetailRoute.pointedEpicKeyOf(route)} connection={connection} />,
+  tickets: ({ board, route, boardStore }) => <TicketsView board={board} boardStore={boardStore} routeItem={route.item} />,
+  kanban:  KanbanTabView,
+  waves:   WavesTabView,
+  gantt:   ProgressTabView,
+  epics:   ({ board, route, connection }) => {
+    const trackKey = DetailRoute.trackKeyOfRoute(route);
+    if (trackKey !== null) return <TrackPage board={board} queuedTicketIds={board.mergeQueue.queuedTicketIds} epicKey={trackKey} />;
+    return <EpicsView board={board} pointedEpicKey={DetailRoute.pointedEpicKeyOf(route)} connection={connection} />;
+  },
   questions: QuestionsTabView,
   agents:    ({ board, route, services }) => (
     <AgentsView

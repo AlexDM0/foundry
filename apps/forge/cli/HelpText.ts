@@ -107,7 +107,7 @@ never carries it.
                               were readied, then lowest id first. Priority only orders them: it
                               never keeps a ticket from being ready. Beside it, \`readyTickets\` lists the same
                               tickets in the same order as {id, priority, model, effort}, the
-                              defaults resolved, plus an optional group and held: true on a held
+                              defaults resolved, plus an optional track and held: true on a held
                               one, so a reader derives none of them itself.
                               Both carry \`epics\`, every epic with its roll-up as \`epic list
                               --json\` prints it, and each ticket's \`epics\`, empty when it has none,
@@ -222,8 +222,11 @@ never carries it.
       [--size XS|S|M|L|XL|XXL]
       [--model <m>]
       [--effort <e>]
-      [--group <name>]        its own frontmatter, as a draft ticket with no Gantt row until
-                              \`ticket ready\` readies it. The body comes from
+      [--track <key>]         its own frontmatter, as a draft ticket with no Gantt row until
+      [--new-track <key>]     \`ticket ready\` readies it. The body comes from
+      [--track-title "<title>"]
+      [--track-kind normal|proto]
+      [--track-reason <text>]
       [--depends-on <ids>]    the template, from --body, or from --body-file (\`-\` reads standard
       [--epic <keys>]         input); an empty body falls back to the template, and afterwards the
       [--network <domains>]
@@ -239,9 +242,13 @@ never carries it.
                               whose review found this one, a ticket that must exist. --network
                               sets its network line, as \`ticket network\` does. --entity files it
                               in an entity the pipeline names, as \`ticket entity\` does, logging
-                              no reason. A worker's
-                              relayed low finding waits on the worker's ticket and joins its
-                              group, and is submitted at once, as \`ticket submit\` does. --priority
+                              no reason. --track files it on an existing track, its primary epic;
+                              --new-track proposes a new track with --track-title, --track-kind
+                              (normal, the default, or proto) and a one-sentence --track-reason,
+                              made only when the ticket is readied, as \`ticket track --new\` does.
+                              A worker's relayed low finding waits on the worker's ticket and joins
+                              its track when every finder is on that one track and it is not
+                              merging to main, and is submitted at once, as \`ticket submit\` does. --priority
                               defaults to normal and only orders the ready tickets, low last.
                               --model (haiku, sonnet, opus, fable)
                               and --effort (low, medium, high, xhigh, max) name what the agents
@@ -298,14 +305,6 @@ never carries it.
                               Hephaestus never takes a paused row over. Refused at exit 1 on a
                               delivered or abandoned ticket and on one not held.
 
-  ticket release-of <id> [--clear] [--at <when>]
-                              Mark a ticket as its group's release ticket: the group's release is
-                              that ticket plus every ticket of the group it depends on, directly or
-                              not. Stored as \`releasesGroup: true\`; --clear removes it. One log
-                              line. Refused at exit 1 on a ticket with no group, when the group
-                              already has a release ticket, on a delivered or abandoned ticket,
-                              and with --clear on a ticket that is not marked.
-
   ticket priority <id> low|normal|high [--at <when>]
                               Change a ticket's priority, with one log line. Lowering to low is
                               refused unless the ticket is a draft ticket or committed, and keeps
@@ -339,12 +338,15 @@ never carries it.
                               a draft ticket, ready for review or committed, with a blank reason,
                               and when nothing would change.
 
-  ticket group <id> <name> [--at <when>] [--json]
-                              Put a ticket that has no group into one, a started ticket too: its
-                              next landing goes to the group's branch, and the group's release
-                              takes it to the main line. One log line. Refused at exit 1, writing
-                              nothing, on a ticket already in a group, on a delivered or abandoned
-                              ticket, and on a name \`ticket add --group\` refuses.
+  ticket track <id> [<id>...] --main-line | --on <key> | --new <key> --title "<title>"
+      [--kind normal|proto] [--reason <text>] [--at <when>] [--json]
+                              Set where tickets no agent has picked up land: --main-line takes
+                              them off their track, --on puts them on an existing track, its epic
+                              first, and --new proposes a new track, made when each is readied.
+                              All or nothing, with the log lines of each. Refused at exit 1,
+                              writing nothing, on a started ticket, a track-merge ticket, a track
+                              merging to main, and a key that is no track for --on or one already
+                              a track for --new.
 
   ticket ready <id> [<id>...] [--at <when>] [--json]
                               Ready draft tickets to build, all or nothing: each becomes committed
@@ -457,8 +459,8 @@ never carries it.
                               are refused beside bare keys or together, as for \`ticket depends\`.
                               An epic that does not exist is refused at exit 1 with nothing
                               written. One log line; \`updated\` is not stamped. --json carries the
-                              ticket with \`added\` and \`dropped\`. Epics never affect dispatch,
-                              claiming, concurrency or release: that is \`--group\`.
+                              ticket with \`added\` and \`dropped\`. A track epic decides where the
+                              ticket lands; every other epic only labels it.
 
   ticket introduced-by <id> [<cause id>] [--at <when>] [--json]
                               Name the delivered ticket whose change introduced a bug, stored as
@@ -489,7 +491,36 @@ never carries it.
                               null before any starts). An epic has no status of its own.
   epic show <key> [--json]    One epic: its roll-up and its description.
   epic remove <key> [--at <when>] [--json]
-                              Delete an epic's file. Refused at exit 1 while any ticket names it.
+                              Delete an epic's file. Refused at exit 1 while any ticket names it,
+                              and for a track, which merges to main first.
+
+  track list [--json]         Every track: its key, title, kind (a normal track runs the board's
+                              gates, a proto-track its own), branch, state and the tickets it
+                              still waits on. --json prints {tracks}, each with the track's facts.
+  track show <key> [--json]   One track: its kind, branch, waiting kind switch, tickets, unsettled
+                              tickets, when main last came in, and the tickets whose dependency on
+                              another line reached main after that.
+  track merge <key> [--at <when>] [--json]
+                              Merge to main: file the track's merge-to-main ticket, committed at
+                              once, and print its id (--json {ticketId}). It brings main in,
+                              runs the board's gates and a review, and lands on the main line;
+                              then every ticket of the track is delivered and the epic is a plain
+                              epic again. While it is open the track is frozen: nothing joins,
+                              reopens or lands on it. Refused at exit 1 on an epic that is no
+                              track, a frozen track, a track with unsettled tickets and one
+                              where nothing landed yet.
+  track bring-main-in <key> [--at <when>] [--json]
+                              Bring main in: file a ticket, committed at once, that merges the
+                              main line into the track and lands on the track; it prints its id.
+                              Refused at exit 1 on a frozen track and while one is open.
+  track kind <key> normal|proto [--after <id>] [--at <when>] [--json]
+                              Switch a track's kind now, or with --after inside the landing of
+                              that ticket on the track. A proto-track starts with a copy of the
+                              board's gates; a board with entities runs normal tracks only.
+                              Refused at exit 1 on a frozen track, the kind it has, a track that
+                              is landing now (no --after), and a ticket off the track or settled.
+  track cancel-switch <key> [--at <when>] [--json]
+                              Drop the waiting kind switch; refused at exit 1 when none waits.
 
   draft open "<title>"        Open a filing draft, the working record a filing session builds tickets
       --owner <who>           from: \`${PRODUCT_NAMES.DATA_FOLDER}/filing-cabinet/D<n>.json\` holding its title,
@@ -536,7 +567,7 @@ never carries it.
 
   concurrency [<n>] [--json]  Print the concurrency limit: how many agents may be in flight at once.
                               A slot is a build or review job, in any state; merge, merge-agent,
-                              refresh, session and pipeline agent jobs take none, and no row takes one.
+                              session and pipeline agent jobs take none, and no row takes one.
                               With <n>, store a new one for every worktree, a whole number from 1
                               to 10: any other is refused at exit 1 with nothing written, and one
                               above 10 an older tracker stored reads as 10. A tracker that never
@@ -644,8 +675,8 @@ never carries it.
 
   namespace [<name>] [--json] Print the board's branch namespace. With <name>, store it as
                               branchNamespace: the board's ticket branches become
-                              ${PRODUCT_NAMES.PROGRAM}/<name>/ticket-<id> and its group branches
-                              ${PRODUCT_NAMES.PROGRAM}/<name>/group-<group>, so boards that share a repository
+                              ${PRODUCT_NAMES.PROGRAM}/<name>/ticket-<id> and its track branches
+                              ${PRODUCT_NAMES.PROGRAM}/<name>/track-<key>, so boards that share a repository
                               never name the same branch. Lower-case letters, digits and inner
                               dashes. Refused at exit 1 with nothing written while a Hephaestus
                               serves the board, a job that works on a branch is on it (the
@@ -869,16 +900,18 @@ never carries it.
                               a later title replaces it (job-not-intake for another kind of job).
                               Under the product owner's own job it names no job.
 
-  advise [--json]             Open an advise record on the stored pipeline and record its pipeline
+  advise [--track <key>] [--json]
+                              Open an advise record on the stored pipeline and record its pipeline
                               agent job (no ticket, no build slot), which Hephaestus launches as
                               a session on a main-line snapshot: it reads the repository and the
                               gate history, never writes it, and proposes edits of the record's
                               draft. Nothing starts one by itself; job stop closes it and job
-                              message opens it again.
+                              message opens it again. --track opens it at a proto-track, whose
+                              own gates and phase orders are all it proposes.
 
   pipeline setup --agent machine|<path> [--billing subscription|api] [--max-budget-usd <n>]
                  [--replace-unreadable] [--json]
-  pipeline update [--json]
+  pipeline update [--track <key>] [--json]
   pipeline billing <S> subscription|api [--max-budget-usd <n>] [--json]
   pipeline agent <S> machine|<path> [--json]
   pipeline continue <S> <step> [--json]
@@ -897,7 +930,9 @@ never carries it.
                               program, the machine's or a path, run once first, at the billing
                               step, or with --billing past it with its pipeline agent started
                               (--replace-unreadable lets its Apply write over an unreadable
-                              pipeline.json), update one on the stored pipeline. billing chooses
+                              pipeline.json), update one on the stored pipeline, with --track at a
+                              proto-track, whose fields are track:<key>/gate:<name> and
+                              track:<key>/phase-order:<phase>. billing chooses
                               one of the ways the record's agent bills; agent changes the program
                               the record's pipeline agent runs, and asks the billing again when
                               the new agent does not bill that way; continue completes the
@@ -924,7 +959,7 @@ never carries it.
                               once main holds its constitution as CONSTITUTION.md (--resume also
                               resumes the board), and closes the record; until then the request
                               waits for the constitution commit, and apply-cancel clears it.
-  pipeline profile <gate> build|review|merge [<S>] [--json]
+  pipeline profile <gate> build|review|merge [<S>] [--track <key>] [--json]
   pipeline profile-stop <P> [--json]
                               Profile one gate in one phase, once, from setup <S>'s draft or with
                               no <S> the stored pipeline: Hephaestus runs the prepare steps and
@@ -932,6 +967,8 @@ never carries it.
                               and records the time in <data>/gate-profiles.json. It only informs:
                               no green, no gate-ran. gate-profile-running while that gate and
                               phase have a run not ended. profile-stop ends the run, no result.
+                              --track profiles a gate of a proto-track's own set, on a snapshot of
+                              the track's branch.
 
   await [--json] [--after <n>]
                               Wait until the log holds a decision-opened or incident-escalated

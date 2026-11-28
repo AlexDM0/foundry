@@ -25,12 +25,14 @@ import { ProductOwnerAtWork }                   from './ProductOwnerAtWork.tsx';
 import { SentPicture }                          from './SentPicture.tsx';
 
 export interface IntakeChatPaneProps {
-  readonly session:           IntakeSession;
-  readonly followTranscript:  TranscriptFollower;
-  readonly pictureLimits:     BoardPictureLimitsDocument | null;
-  readonly todayCalendarDate: string;
+  readonly session:             IntakeSession;
+  readonly followTranscript:    TranscriptFollower;
+  readonly pictureLimits:       BoardPictureLimitsDocument | null;
+  readonly todayCalendarDate:   string;
   /** The board's open filing drafts. */
-  readonly filingDrafts:      readonly CuedDraft[];
+  readonly filingDrafts:        readonly CuedDraft[];
+  /** Only a forge with a readable pipeline and no entities runs a proto-track. */
+  readonly protoTrackIsOffered: boolean;
 }
 
 const PRODUCT_OWNER_LABEL = 'Product owner';
@@ -49,7 +51,7 @@ function DockedDecision({ decision }: { readonly decision: BoardDecisionDocument
 }
 
 export function IntakeChatPane({
-  session, followTranscript, pictureLimits, todayCalendarDate, filingDrafts
+  session, followTranscript, pictureLimits, todayCalendarDate, filingDrafts, protoTrackIsOffered
 }: IntakeChatPaneProps) {
   const { jobId } = session;
   const { entries, historyKey } = useTranscript(jobId, followTranscript);
@@ -117,7 +119,7 @@ export function IntakeChatPane({
               </ChatCard>
             </div>
           )}
-        <IntakeAside session={session} pictures={IntakeModelUtil.picturesInChatOf(entries)} />
+        <IntakeAside session={session} pictures={IntakeModelUtil.picturesInChatOf(entries)} protoTrackIsOffered={protoTrackIsOffered} />
       </div>
     </IntakePane>
   );

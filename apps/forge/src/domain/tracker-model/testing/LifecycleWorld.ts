@@ -2,6 +2,7 @@
  * A seeded, clock-free world around one Board: each turn advances the lifecycle, checks the invariants against what the pass derived and
  * left, then lets a fake agent or user act at random on a live job or an open decision. It returns every invariant it saw broken.
  */
+import type { Epic } from '../@types/Epic.ts';
 import type {
   InterruptionCause,
   Job,
@@ -17,6 +18,7 @@ import type { BranchTreeOf, MergeTargetOf }                 from '../AirlockClai
 import { Board }                                            from '../Board.ts';
 import { BoardRefusal }                                     from '../BoardRefusal.ts';
 import { createLogger }                                     from '../Logger.ts';
+import { TicketLineUtil }                                   from '../utils/TicketLineUtil.ts';
 import { FIXTURE_AT, FIXTURE_LIMITS, FIXTURE_OBSERVATIONS } from './LifecycleFixtures.ts';
 
 const WORLD_CONCURRENCY_LIMIT = 2;
@@ -40,20 +42,20 @@ export const GIT_IDLE_STATES: readonly JobState[] = ['launching', 'interrupted',
 
 const CRASH_CAUSES: readonly string[] = ['talos-lost', 'agent-crashed'];
 
-const WORLD_TARGETS: readonly string[] = ['main', 'group-example'];
+const WORLD_TRACK_KEY = 'example';
 
-/** How often an allocation that finds nothing queued on the group claims a refresh: rare enough that the release still reaches its slot. */
-const WORLD_REFRESH_CHANCE = 0.2;
+const WORLD_BRANCHES = { mainLine: 'main', trackBranchPrefix: 'track-' } as const;
+
+const WORLD_TARGETS: readonly string[] = [WORLD_BRANCHES.mainLine, `${WORLD_BRANCHES.trackBranchPrefix}${WORLD_TRACK_KEY}`];
+
+/** The id the world's merge-to-main ticket is filed under, past every ticket the world starts with. */
+const WORLD_MERGE_TICKET_ID = '008';
 
 /** How often User resumes an interrupted job: a reboot and a crash past the bound wait for it. */
 const WORLD_RESUME_CHANCE = 0.5;
 
-function worldTargetOf(group: string | undefined): string {
-  return group === undefined ? 'main' : `group-${group}`;
-}
-
-/** A group's release ticket merges into the main line; every other ticket of a group into the group's branch. */
-const worldMergeTargetOf: MergeTargetOf = (ticket) => (ticket.releasesGroup === true ? 'main' : worldTargetOf(ticket.group));
+/** A track's ticket lands on the track's branch, its merge-to-main ticket and every ticket of no track on the main line. */
+const worldMergeTargetOf: MergeTargetOf = (line) => TicketLineUtil.targetBranchOf(line, WORLD_BRANCHES);
 
 /** The world's branches never move after a review, so each ticket's HEAD tree is fixed. */
 const worldBranchTreeOf: BranchTreeOf = (ticketId) => `tree-${ticketId}`;
@@ -113,12 +115,18 @@ export class LifecycleWorld {
     worldTicket('001'),
     worldTicket('002', { priority: 'low' }),
     worldTicket('003', { dependsOn: ['001'] }),
-    worldTicket('004', { group: 'example' }),
-    worldTicket('005', { group: 'example', dependsOn: ['004'] }),
+    worldTicket('004', { epics: [WORLD_TRACK_KEY] }),
+    worldTicket('005', { epics: [WORLD_TRACK_KEY], dependsOn: ['004'] }),
     worldTicket('006', { priority: 'high' }),
-    // A release with no dependency, so seeds reach its main-line merge while the group still refreshes.
-    worldTicket('007', { group: 'example', releasesGroup: true }),
+    worldTicket('007', { epics: [WORLD_TRACK_KEY] }),
   ];
+
+  private readonly epics: Epic[] = [{
+    frontmatter: {
+      key: WORLD_TRACK_KEY, title: 'Example track', slot: 1, track: { kind: 'normal' }, extra: []
+    },
+    body: ''
+  }];
 
   private readonly progress: TrackerProgress = {
     trackerId:        'example-world',
@@ -158,7 +166,7 @@ export class LifecycleWorld {
     this.board       = new Board({
       progress: this.progress,
       tickets:  this.tickets,
-      epics:    [],
+      epics:    this.epics,
       logger:   createLogger((record) => this.logRecords.push(record)),
       pipeline: {
         version:   5,
@@ -321,13 +329,8 @@ export class LifecycleWorld {
     const target = this.pick(WORLD_TARGETS) ?? 'main';
     const tip = `tip-${this.logRecords.length}`;
     try {
+      this.pressMergeToMainOnceTheTrackSettled();
       const candidate = this.pick(this.board.mergeCandidatesOf(target, worldMergeTargetOf, worldBranchTreeOf));
-      // With nothing queued on the group, Hephaestus's refresh may be due.
-      if (candidate === undefined && target !== 'main' && this.random() < WORLD_REFRESH_CHANCE) {
-        this.board.claimRefreshSlot({
-          group: 'example', target, targetTip: tip, mainTip: `main-${tip}`
-        }, FIXTURE_AT);
-      }
       if (candidate === undefined) return;
       this.board.claimAirlock({
         ticketId: candidate.ticketId, target, targetTip: tip, branchTip: `branch-${candidate.ticketId}`, predictedConflictFiles: []
@@ -337,9 +340,17 @@ export class LifecycleWorld {
     }
   }
 
+  /** User's Merge to main, pressed once: refused until every ticket on the track settled and one landed on it. */
+  private pressMergeToMainOnceTheTrackSettled(): void {
+    if (this.board.trackFactsOf(WORLD_TRACK_KEY) === null || this.board.trackCommandRefusalOf(WORLD_TRACK_KEY, 'track-merge-to-main') !== null) return;
+    if (this.tickets.some((ticket) => ticket.frontmatter.id === WORLD_MERGE_TICKET_ID)) return;
+    const mergeTicket = worldTicket(WORLD_MERGE_TICKET_ID, { status: 'draft', title: 'Merge track-example into main' });
+    this.board.fileTrackMergeTicket(WORLD_TRACK_KEY, 'merge-to-main', mergeTicket, FIXTURE_AT);
+  }
+
   /**
-   * Lands only on a tree it gated first, or frees the slot as a moved target does, leaving the ticket queued. A group's ticket is integrated
-   * and approved, a release delivers its bundle, and a refresh lands on its group's branch.
+   * Lands only on a tree it gated first, or frees the slot as a moved target does, leaving the ticket queued. A track's ticket lands on
+   * the track and waits, and the merge-to-main ticket delivers the track's tickets with it.
    */
   private actOnMerge(job: Readonly<Job>): void {
     const ticketId = job.ticketIds[0] ?? '';
@@ -350,25 +361,21 @@ export class LifecycleWorld {
     const tree = `tree-${job.id}`;
     const target = job.target ?? 'main';
     this.board.recordGateRan({ tree, outcome: 'passed', cached: false }, FIXTURE_AT);
-    this.board.recordMergeLanded(job.id, { target, commit: tree, kind: target === 'main' ? 'landed' : 'integrated' }, FIXTURE_AT);
-    if (job.kind === 'refresh') {
-      this.board.endJob(job.id, { outcome: 'refreshed', commit: tree }, FIXTURE_AT);
-      return;
-    }
-    this.board.endJob(job.id, { outcome: target === 'main' ? 'landed' : 'integrated', commit: tree }, FIXTURE_AT);
     this.board.setTicketMergeQueued(ticketId, false, FIXTURE_AT);
-    if (target !== 'main') {
-      this.moveTicketWhenBuilt(ticketId, 'in-review', 'reviewed');
-      return;
+    const line = this.board.ticketLineOf(ticketId);
+    if (line.kind === 'track' && line.merge === 'merge-to-main') {
+      this.board.deliverTrack(line.epicKey, ticketId, { branch: `ticket-${ticketId}`, commit: tree }, FIXTURE_AT);
+    } else if (target !== WORLD_BRANCHES.mainLine) {
+      this.board.landTicketOnTrack(ticketId, FIXTURE_AT);
+    } else {
+      this.moveTicketWhenBuilt(ticketId, 'in-review', 'delivered');
     }
-    const group = this.groupOf(ticketId);
-    const bundle = group === undefined ? [] : this.board.releaseBundleTicketIdsOf(group);
-    bundle.forEach((bundleTicketId) => this.moveTicketWhenBuilt(bundleTicketId, 'reviewed', 'delivered'));
-    this.moveTicketWhenBuilt(ticketId, 'in-review', 'delivered');
+    this.board.recordMergeLanded(job.id, { target, commit: tree, kind: target === WORLD_BRANCHES.mainLine ? 'landed' : 'integrated' }, FIXTURE_AT);
+    this.board.endJob(job.id, { outcome: target === WORLD_BRANCHES.mainLine ? 'landed' : 'integrated', commit: tree }, FIXTURE_AT);
   }
 
   private actOn(job: Readonly<Job>): void {
-    if (job.kind === 'merge' || job.kind === 'refresh') {
+    if (job.kind === 'merge') {
       this.actOnMerge(job);
       return;
     }
@@ -403,8 +410,8 @@ export class LifecycleWorld {
     if (ticketId === undefined) return;
     if (outcome === 'built') this.moveTicketWhenBuilt(ticketId, 'in-progress', 'in-review');
     if (outcome === 'reviewed' && this.ticketStatusOf(ticketId) === 'in-review') {
-      this.board.recordPipelineJudgedBy(ticketId, worldBranchTreeOf(ticketId), this.board.gateRunStampOf('review'), FIXTURE_AT);
-      this.board.queueTicketForMerge(ticketId, worldTargetOf(this.groupOf(ticketId)), worldBranchTreeOf(ticketId), FIXTURE_AT);
+      this.board.recordPipelineJudgedBy(ticketId, worldBranchTreeOf(ticketId), this.board.gateRunStampOf('review', ticketId), FIXTURE_AT);
+      this.board.queueTicketForMerge(ticketId, worldMergeTargetOf(this.board.ticketLineOf(ticketId)), worldBranchTreeOf(ticketId), FIXTURE_AT);
     }
     if (outcome === 'does-not-hold') this.moveTicketWhenBuilt(ticketId, 'in-review', 'in-progress');
   }
@@ -413,26 +420,20 @@ export class LifecycleWorld {
     return this.tickets.find((candidate) => candidate.frontmatter.id === ticketId)?.frontmatter.status;
   }
 
-  private releasesItsGroup(ticketId: string): boolean {
-    return this.tickets.find((candidate) => candidate.frontmatter.id === ticketId)?.frontmatter.releasesGroup === true;
-  }
-
-  private groupOf(ticketId: string): string | undefined {
-    return this.tickets.find((candidate) => candidate.frontmatter.id === ticketId)?.frontmatter.group;
-  }
-
   /**
-   * At most one merge or refresh per target, so never two refreshes; never a refresh beside its group's release merging main; a target
-   * moving only to a tree gated first; no ticket slotted again before its last merge job ended.
+   * At most one merge per target; the track's Airlock lands nothing while it merges to main; a target moving only to a tree gated first; no
+   * ticket slotted again before its last merge job ended.
    */
   private checkMergeInvariants(turn: number): void {
     const jobs = this.board.jobs();
     for (const target of WORLD_TARGETS) {
-      const holders = jobs.filter((job) => (job.kind === 'merge' || job.kind === 'refresh') && job.target === target).length;
+      const holders = jobs.filter((job) => job.kind === 'merge' && job.target === target).length;
       if (holders > 1) this.violations.push(`turn ${turn}: ${holders} merge jobs hold ${target}`);
     }
-    const releaseIsMerging = jobs.some((job) => job.kind === 'merge' && job.ticketIds.some((ticketId) => this.releasesItsGroup(ticketId)));
-    if (releaseIsMerging && jobs.some((job) => job.kind === 'refresh')) this.violations.push(`turn ${turn}: a refresh runs beside its group's release`);
+    const trackTarget = WORLD_TARGETS[1];
+    if (this.board.trackIsFrozen(WORLD_TRACK_KEY) && jobs.some((job) => job.kind === 'merge' && job.target === trackTarget)) {
+      this.violations.push(`turn ${turn}: the track's Airlock holds a merge while the track merges to main`);
+    }
     const gatedTrees = new Set<string>();
     const openMergeJobByTicketId = new Map<string, string>();
     for (const record of this.logRecords) {

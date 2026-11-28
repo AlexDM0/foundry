@@ -61,7 +61,8 @@ describe('builder and reviewer', () => {
     ['normal priority', { priority: 'normal' }],
     ['a model', { model: 'opus' }],
     ['an effort', { effort: 'high' }],
-    ['a group', { group: 'export-dialog' }],
+    ['a track', { track: 'export-dialog' }],
+    ['a track proposal', { trackProposal: { epicKey: 'export-dialog', title: 'Export dialog', kind: 'normal' } }],
     ['dependencies', { dependsOn: ['004'] }],
     ['epics', { epics: ['checkout'] }],
     ['network', { network: ['example.com'] }],
@@ -377,6 +378,44 @@ describe('ticket review', () => {
 });
 
 // Their verbs are refused under a job before anything relays; a request file written by hand must meet the same wall at Hephaestus.
+describe('a ticket\'s line', () => {
+  const MOVE_TO_THE_MAIN_LINE: ControlCommandOf<'ticket-track-set'> = { kind: 'ticket-track-set', ticketReferences: ['7', '#8'], line: { kind: 'main-line' } };
+
+  test('a product owner changes the line of its own drafts, every one the command names', () => {
+    const ownDrafts = jobOf('product-owner', { filedTickets: [{ id: '007', status: 'draft' }, { id: '008', status: 'draft' }] });
+    expect(Bouncer.verdictOf(ownDrafts, MOVE_TO_THE_MAIN_LINE)).toEqual({ verdict: 'admitted', command: MOVE_TO_THE_MAIN_LINE });
+  });
+
+  test('one ticket that is not its own draft refuses the whole move not-own-draft', () => {
+    const oneOwnDraft = jobOf('product-owner', { filedTickets: [{ id: '007', status: 'draft' }, { id: '008', status: 'ready-for-review' }] });
+    expect(Bouncer.verdictOf(oneOwnDraft, MOVE_TO_THE_MAIN_LINE)).toEqual({ verdict: 'refused', reason: 'not-own-draft' });
+    expect(Bouncer.verdictOf(oneOwnDraft, { ...MOVE_TO_THE_MAIN_LINE, ticketReferences: [] })).toEqual({ verdict: 'refused', reason: 'not-own-draft' });
+  });
+
+  test('a worker and a pipeline agent never change a line', () => {
+    for (const role of ['builder', 'reviewer', 'pipeline-agent'] as const) {
+      expect(Bouncer.verdictOf(jobOf(role, { setupId: 'S1' }), MOVE_TO_THE_MAIN_LINE).verdict, role).toBe('refused');
+    }
+  });
+
+  test('no Hephaestus-launched session relays a track\'s own command, Merge to main among them', () => {
+    const commands: ControlCommand[] = [
+      { kind: 'track-merge-to-main', epicKey: 'checkout' },
+      { kind: 'track-bring-main-in', epicKey: 'checkout' },
+      {
+        kind: 'track-kind-set', epicKey: 'checkout', trackKind: 'proto', afterTicketReference: null
+      },
+      { kind: 'track-kind-switch-cancel', epicKey: 'checkout' },
+    ];
+    for (const role of [...JOB_ROLES, null]) {
+      const job = jobOf(role, { setupId: 'S1', filedTickets: [{ id: '007', status: 'draft' }] });
+      for (const command of commands) {
+        expect(Bouncer.verdictOf(job, command).verdict, `${String(role)} ${command.kind}`).toBe('refused');
+      }
+    }
+  });
+});
+
 describe('the kinds only User\'s own surfaces send', () => {
   const ROLES: readonly (JobRole | null)[] = ['builder', 'reviewer', 'product-owner', 'assistant', 'pipeline-agent', null];
   const SYSTEM_QUESTION_ON_TICKET_7: RelayingJob['deliveredIncidents'][number] = {

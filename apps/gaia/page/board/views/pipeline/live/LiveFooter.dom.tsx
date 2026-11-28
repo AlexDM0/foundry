@@ -54,7 +54,9 @@ describe('the live footer', () => {
     await clickSettled(screen.getByRole('button', { name: 'Update pipeline' }));
     expect(window.location.hash).toBe('');
     await clickSettled(screen.getByRole('button', { name: 'Update pipeline' }));
-    const updateStart = { ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null } as const;
+    const updateStart = {
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
+    } as const;
     expect(controls.sent).toEqual([updateStart, updateStart]);
     expect(window.location.hash).toBe('#forge/example-tracker/pipeline/edit');
   });

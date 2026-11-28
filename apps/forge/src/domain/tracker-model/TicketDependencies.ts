@@ -20,7 +20,7 @@ export class TicketDependencies {
       ticket,
       addedTicketIds:            dependsOn.filter((dependencyId) => !previousDependsOn.includes(dependencyId)),
       droppedTicketIds,
-      droppedUnsettledTicketIds: TicketDependencyUtil.unsettledDependenciesOf(droppedTicketIds, this.records.ticketStatusById()),
+      droppedUnsettledTicketIds: TicketDependencyUtil.unsettledDependenciesOf(droppedTicketIds, this.records.dependencyStandingById(), this.records.lineOfTicket(ticket)),
     };
   }
 

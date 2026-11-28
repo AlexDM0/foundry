@@ -52,7 +52,7 @@
   {
     "case": "a run has a key it does not know",
     "stored": "{\"formatVersion\":1,\"nextRunNumber\":2,\"runs\":[{\"profileRunId\":\"P1\",\"setupId\":\"S1\",\"phase\":\"build\",\"gate\":{\"name\":\"build\",\"run\":\"bun run build\"},\"gateHash\":\"abc\",\"prepare\":[],\"state\":\"passed\",\"stopRequested\":false,\"elapsedMilliseconds\":10,\"colour\":\"red\"}]}",
-    "sentence": "runs[0].colour is not a key of runs[0]; the keys are profileRunId, setupId, entity, phase, gate, gateHash, prepare, state, stopRequested, elapsedMilliseconds, cacheReport"
+    "sentence": "runs[0].colour is not a key of runs[0]; the keys are profileRunId, setupId, entity, track, phase, gate, gateHash, prepare, state, stopRequested, elapsedMilliseconds, cacheReport"
   },
   {
     "case": "a run lacks a required key",

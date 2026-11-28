@@ -48,7 +48,7 @@ type StatusDocument = WordedProgressDocument & {
     inProgressTicketIds:   string[];
     inProgressReviewOfIds: string[];
   };
-  readyTickets:         Array<{ id: string; priority: string; model: string; effort: string; group?: string }>;
+  readyTickets:         Array<{ id: string; priority: string; model: string; effort: string; track?: string }>;
   reviewWaitingTickets: Array<{ id: string; model: string; effort: string }>;
   pausedBuilds:         Array<{ id: string; note: string; priority: string; model: string; effort: string }>;
   ticketRows:           Array<{
@@ -520,20 +520,18 @@ describeWhenGitIsRecorded('the concurrency block both --json documents carry', (
     expect(working.readyTickets.map((ready) => ready.id)).toEqual(working.concurrency.readyTicketIds);
   });
 
-  // The group run reads the group off the entry; a whole-board run must not take a ticket of a group awaiting its release.
-  test('readyTickets carries a grouped ticket\'s group, and leaves a group out while it has a release ticket', async () => {
-    await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Show the role history', '--group', 'example-group']);
-    await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the roles', '--group', 'example-group']);
+  // A ticket on a track is as ready as one on the main line; the entry names its track, so a reader derives no line itself.
+  test('readyTickets carries a track ticket\'s track and lists it beside the main line\'s', async () => {
+    await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Show the role history', '--new-track', 'example-track', '--track-title', 'Example track']);
+    await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the roles', '--track', 'example-track']);
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Import the roles']);
 
-    const beforeTheMark = JSON.parse((await run(['status', '--json'])).outputText()) as StatusDocument;
-    await run(['ticket', 'release-of', '3']);
-    const afterTheMark = JSON.parse((await run(['status', '--json', '--full'])).outputText()) as StatusDocument;
+    const working = JSON.parse((await run(['status', '--json'])).outputText()) as StatusDocument;
+    const full    = JSON.parse((await run(['status', '--json', '--full'])).outputText()) as StatusDocument;
 
-    expect(beforeTheMark.readyTickets.map((ready) => [ready.id, ready.group ?? null])).toEqual([['002', 'example-group'], ['003', 'example-group'], ['004', null]]);
-    expect(Object.keys(beforeTheMark.readyTickets[2] ?? {})).not.toContain('group');
-    expect(afterTheMark.readyTickets.map((ready) => ready.id)).toEqual(['004']);
-    expect(afterTheMark.concurrency.readyTicketIds).toEqual(['004']);
+    expect(working.readyTickets.map((ready) => [ready.id, ready.track ?? null])).toEqual([['002', 'example-track'], ['003', 'example-track'], ['004', null]]);
+    expect(Object.keys(working.readyTickets[2] ?? {})).not.toContain('track');
+    expect(full.concurrency.readyTicketIds).toEqual(['002', '003', '004']);
   });
 
   test('readyTickets is empty exactly when nothing is ready', async () => {

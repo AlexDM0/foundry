@@ -228,7 +228,7 @@ function launchedMergeOf(scene: MergingMainScene, lineFolder: string): ChildLaun
 }
 
 function recordGreenOn(scene: MergingMainScene, tree: string, phase: 'build' | 'review'): void {
-  scene.board.recordPipelineJudgedBy('001', tree, scene.board.gateRunStampOf(phase), AT);
+  scene.board.recordPipelineJudgedBy('001', tree, scene.board.gateRunStampOf(phase, null), AT);
 }
 
 /** The branch behind the target, its merge launched by one pass and ended clean, and the pass that asks for the merged tree's gates. */
@@ -351,7 +351,7 @@ testWhenGitIsRecorded('a reviewer back from a resume merging-main sent it on goe
   }, AT);
   board.interruptJob(scene.jobId, 'handoff-red', AT);
   for (const state of ['running', 'in-customs', 'gating'] as const) board.moveJob(scene.jobId, state, AT);
-  const stamp = board.gateRunStampOf('review');
+  const stamp = board.gateRunStampOf('review', null);
   if (stamp === null) throw new Error('The scene stores no pipeline.');
   BuildJobPass.applyBuildJobObservations({ board, at: AT } as unknown as BoardTransaction, context, [{
     jobId:           scene.jobId,
@@ -373,6 +373,7 @@ testWhenGitIsRecorded('a reviewer back from a resume merging-main sent it on goe
     },
     sandboxRefusal:   null,
     targetCatchUp:    { verdict: 'not-checked' },
+    lineMerge:        { verdict: 'not-started' },
     mainMerge:        null,
     conflictReReview: null,
   }]);
@@ -389,7 +390,7 @@ testWhenGitIsRecorded('with no review step a green build waits in merging-main, 
   }, AT).job;
   board.endJob(scene.jobId, { outcome: 'replaced' }, AT);
   for (const state of ['preparing', 'running', 'in-customs', 'gating'] as const) board.moveJob(gating.id, state, AT);
-  const stamp = board.gateRunStampOf('build');
+  const stamp = board.gateRunStampOf('build', null);
   if (stamp === null) throw new Error('The scene stores no pipeline.');
   const manifest = { ...stamp, prepare: [], gates: [{ name: 'tests', run: 'bun test' }] };
   BuildJobPass.applyBuildJobObservations({ board, at: AT } as unknown as BoardTransaction, context, [{
@@ -404,6 +405,7 @@ testWhenGitIsRecorded('with no review step a green build waits in merging-main, 
     },
     sandboxRefusal:   null,
     targetCatchUp:    { verdict: 'not-checked' },
+    lineMerge:        { verdict: 'not-started' },
     mainMerge:        null,
     conflictReReview: null,
   }]);
@@ -511,6 +513,7 @@ testWhenGitIsRecorded('a re-reviewer in Customs whose verdict cannot be read is 
     gate:             { verdict: 'pending' },
     sandboxRefusal:   null,
     targetCatchUp:    { verdict: 'not-checked' },
+    lineMerge:        { verdict: 'not-started' },
     mainMerge:        { step: { verdict: 're-reviewing' }, resolution: null },
     conflictReReview: {
       jobId: reReviewer.id, calls: 1, sessionEnded: true, verdict
@@ -556,6 +559,7 @@ testWhenGitIsRecorded('a re-review that holds ends the re-reviewer reviewed, and
       gate:             { verdict: 'pending' },
       sandboxRefusal:   null,
       targetCatchUp:    { verdict: 'not-checked' },
+      lineMerge:        { verdict: 'not-started' },
       mainMerge:        { step: { verdict: 're-reviewing' }, resolution: null },
       conflictReReview: {
         jobId: reReviewer.id, calls: 1, sessionEnded: true, verdict

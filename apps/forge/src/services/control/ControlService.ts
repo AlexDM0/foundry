@@ -26,6 +26,7 @@ import { TASK_CONTROLS }                                             from './Tas
 import { TICKET_BY_HAND_CONTROLS }                                   from './TicketByHandControls.ts';
 import { TICKET_CONTROLS }                                           from './TicketControls.ts';
 import { TICKET_DOCUMENT_CONTROLS }                                  from './TicketDocumentControls.ts';
+import { TRACK_CONTROLS }                                            from './TrackControls.ts';
 
 const CONTROL_APPLIERS = {
   ...TICKET_CONTROLS,
@@ -39,6 +40,7 @@ const CONTROL_APPLIERS = {
   ...SETTING_CONTROLS,
   ...AGENT_CONTROLS,
   ...AIRLOCK_CONTROLS,
+  ...TRACK_CONTROLS,
   ...PIPELINE_SETUP_CONTROLS,
   ...GATE_PROFILE_CONTROLS,
   ...PIPELINE_AGENT_CONTROLS,

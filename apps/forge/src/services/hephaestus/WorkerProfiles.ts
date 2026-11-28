@@ -39,7 +39,7 @@ export interface SandboxFacts {
   worktree:                      string;
   /** The repository's shared `.git`, which a linked worktree's sandbox may write except where denied. */
   commonGitDirectory:            string;
-  /** The main line and every live `group-<name>` branch: the refs only a Hephaestus landing moves. */
+  /** The main line and every live `track-<key>` branch: the refs only a Hephaestus landing moves. */
   targetBranches:                readonly string[];
   /** Every ticket branch of the board but the job's own, and on a namespaced board every branch of another namespace. */
   otherTicketBranches:           readonly string[];
@@ -542,7 +542,7 @@ function sandboxFactsOf(request: SandboxFactsRequest, gpgDirectories: GpgDirecto
     homeDirectory:                 request.homeDirectory,
     worktree:                      request.worktree,
     commonGitDirectory,
-    targetBranches:                [request.mainLine, ...branches.filter((branch) => branch.startsWith(branchNames.groupTargetPrefix))],
+    targetBranches:                [request.mainLine, ...branches.filter((branch) => branch.startsWith(branchNames.trackBranchPrefix))],
     otherTicketBranches:           request.sandboxDenyShape === 'path-rules' ? ticketBranches : liveBranchesOf(ticketBranches, worktreeListing),
     otherWorktreeAdminFolders:     adminFolders,
     hatchDirectory:                request.hatchDirectory,

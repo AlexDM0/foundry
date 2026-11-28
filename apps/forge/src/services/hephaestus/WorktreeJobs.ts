@@ -26,6 +26,8 @@ export const JOB_FILES = {
   targetMerge:            'target-merge.json',
   targetMergeSettlement:  'target-merge-settlement.json',
   targetConflict:         'target-conflict.json',
+  lineMerge:              'line-merge.json',
+  lineMergeSettlement:    'line-merge-settlement.json',
   freshBranchStarted:     'fresh-branch-started',
 } as const;
 

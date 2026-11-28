@@ -27,6 +27,7 @@ import { routedOnTab }                                  from '../../testing/Deta
 import { EXAMPLE_NOW_EPOCH_MILLISECONDS }               from '../../testing/KanbanBoardFixture.ts';
 import { exampleBoard, exampleTicket }                  from '../../testing/KanbanBoardFixture.ts';
 import { EXAMPLE_PAGE_LIMITS }                          from '../../testing/TimestampSlicesFixture.ts';
+import { exampleTrack }                                 from '../../testing/TrackBoardFixture.ts';
 import { useKanbanFilterChoices }                       from './KanbanFilterChoices.ts';
 import { KanbanFilterSections }                         from './KanbanFilterSections.tsx';
 import { KanbanModel }                                  from './KanbanModel.ts';
@@ -54,7 +55,15 @@ const BOARD = exampleBoard({
 });
 
 const CHECKOUT_ROLLUP: BoardEpicDocument = {
-  key: 'checkout', title: 'Example checkout', slot: 2, ticketIds: ['001'], ticketCountByStatus: ticketCountByStatusOf({ committed: 1 }), tokens: 1_200, span: null,
+  key:                 'checkout',
+  title:               'Example checkout',
+  slot:                2,
+  ticketIds:           ['001'],
+  ticketCountByStatus: ticketCountByStatusOf({ committed: 1 }),
+  tokens:              1_200,
+  span:                null,
+  track:               null,
+  mergedToMainAt:      null,
 };
 
 function storeOver(storage: Map<string, string>): PreferenceStore {
@@ -65,7 +74,11 @@ function storeOver(storage: Map<string, string>): PreferenceStore {
   }));
 }
 
-function KanbanWithFilters({ board, store }: { readonly board: BoardDocument; readonly store: PreferenceStore }) {
+function KanbanWithFilters({ board, store, epicRollups }: {
+  readonly board:       BoardDocument;
+  readonly store:       PreferenceStore;
+  readonly epicRollups: readonly BoardEpicDocument[];
+}) {
   const [choice, choose] = useFinishedWorkChoice(store);
   const choices = useKanbanFilterChoices(store);
   const {
@@ -85,7 +98,7 @@ function KanbanWithFilters({ board, store }: { readonly board: BoardDocument; re
         counted={{ noun: 'ticket', finishedMoments: [] }}
         nowEpochMilliseconds={EXAMPLE_NOW_EPOCH_MILLISECONDS}
         durationUnits={EXAMPLE_PAGE_LIMITS}
-        tabSections={<KanbanFilterSections filters={filters} choices={choices} epicRollups={[CHECKOUT_ROLLUP]} />}
+        tabSections={<KanbanFilterSections filters={filters} choices={choices} epicRollups={epicRollups} />}
         lineEpic={filters.lineEpic}
         onResetTabFilters={choices.reset}
       />
@@ -104,9 +117,9 @@ function KanbanWithFilters({ board, store }: { readonly board: BoardDocument; re
   )).element;
 }
 
-function renderKanbanWithFilters(board: BoardDocument = BOARD): Map<string, string> {
+function renderKanbanWithFilters(board: BoardDocument = BOARD, epicRollups: readonly BoardEpicDocument[] = [CHECKOUT_ROLLUP]): Map<string, string> {
   const storage = new Map<string, string>();
-  render(<KanbanWithFilters board={board} store={storeOver(storage)} />);
+  render(<KanbanWithFilters board={board} store={storeOver(storage)} epicRollups={epicRollups} />);
   act(() => {
     fireEvent.click(document.querySelector('.board-filter-line') ?? document.body);
   });
@@ -137,6 +150,18 @@ describe('the Epic section', () => {
     expect(storage.get(EPICS_KEY)).toBe('["checkout"]');
     expect(document.querySelector('.board-epic-strip-rollup')?.textContent).toBe('0 of 1 done · 1.2k tokensExample checkout details');
     expect(document.querySelector('.board-filter-epic-name')?.textContent).toBe('Example checkout');
+  });
+
+  test('a roll-up\'s details link to the epic on the Epics tab, and a track\'s to the track\'s own page', () => {
+    const detailsHrefOf = (epicRollups: readonly BoardEpicDocument[]): string | null => {
+      renderKanbanWithFilters(BOARD, epicRollups);
+      clicked(within(screen.getByRole('group', { name: 'Epic' })).getByRole('button', { name: /Example checkout/u }));
+      const href = screen.getByRole('link', { name: 'Example checkout details' }).getAttribute('href');
+      cleanup();
+      return href;
+    };
+    expect(detailsHrefOf([CHECKOUT_ROLLUP])).toBe('#forge/example-tracker/epics/epic/checkout');
+    expect(detailsHrefOf([{ ...CHECKOUT_ROLLUP, track: exampleTrack() }])).toBe('#forge/example-tracker/epics/track/checkout');
   });
 });
 

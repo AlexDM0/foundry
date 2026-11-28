@@ -75,10 +75,10 @@ function logLinesText(count: number): string {
 }
 
 function SectionTabs({ model }: { readonly model: TicketDetailModel }) {
-  const { tab } = useDetailRouting();
+  const { tab, pageItem } = useDetailRouting();
   const hrefOf = useBoardHrefOf();
   const navigate = useBoardNavigation();
-  const routeOf = (section: TicketSection) => DetailRoute.sectionRouteOf(tab, model.ticketId, section);
+  const routeOf = (section: TicketSection) => DetailRoute.sectionRouteOf(tab, model.ticketId, section, pageItem);
   const items = model.tabs.map((sectionTab): LinkTabItem<TicketSection> => ({
     key:   sectionTab.section,
     label: sectionTab.label,

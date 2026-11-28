@@ -160,7 +160,9 @@ describe('the form', () => {
   test('on a live board a Save opens the update first', async () => {
     const { controls } = renderDialog('A5', TYPECHECK_REQUEST);
     await clickSettled(button('Save gate'));
-    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null }]);
+    expect(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
+    }]);
   });
 });
 
@@ -170,7 +172,7 @@ describe('the profile box', () => {
     expect(within(dialog()).getByText('Passed in 94 s')).toBeDefined();
     await clickSettled(button('Profile again'));
     expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: 'S1', gateName: 'browser-tests', phase: 'merge', entity: null
+      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: 'S1', gateName: 'browser-tests', phase: 'merge', entity: null, track: null
     }]);
     expect(dialog().querySelector('.board-pipeline-profile')?.getAttribute('data-state')).toBe('result');
     showFacts('profile-running');

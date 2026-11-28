@@ -35,14 +35,15 @@ import {
   exampleStampAt,
   exampleTicketForecast
 } from '../../testing/DetailBoardFixture.ts';
-import { routedOnTab }               from '../../testing/DetailRoutingFixture.ts';
-import { fakeControlSurroundingsOf } from '../../testing/FakeControlSurroundings.ts';
-import { DetailPanel }               from './DetailPanel.tsx';
+import { routedOnTab }                    from '../../testing/DetailRoutingFixture.ts';
+import { fakeControlSurroundingsOf }      from '../../testing/FakeControlSurroundings.ts';
+import { exampleTrack, exampleTrackEpic } from '../../testing/TrackBoardFixture.ts';
+import { DetailPanel }                    from './DetailPanel.tsx';
 
 const BOARD = exampleDetailBoard({
   tickets: [
     exampleDetailTicket('004', {
-      title: 'Example account pages', status: 'in-progress', started: exampleStampAt('12:41'), task: 4, group: 'account', branch: 'ticket-004'
+      title: 'Example account pages', status: 'in-progress', started: exampleStampAt('12:41'), task: 4, epics: ['account'], track: 'account', branch: 'ticket-004'
     }),
     exampleDetailTicket('005', { title: 'Example delivery ETA', dependsOn: ['004'] }),
     exampleDetailTicket('013', { status: 'draft' }),
@@ -53,9 +54,10 @@ const BOARD = exampleDetailBoard({
   rows: [exampleDetailRow(4, {
     ticket: '004', status: 'in-progress', start: exampleStampAt('12:41'), history: [{ status: 'in-progress', at: exampleStampAt('12:41') }]
   })],
-  jobs:      [exampleDetailJob('J4', '004')],
-  incidents: [exampleDetailIncident('I6', '004')],
-  log:       [
+  jobs:       [exampleDetailJob('J4', '004')],
+  incidents:  [exampleDetailIncident('I6', '004')],
+  trackEpics: [exampleTrackEpic({ key: 'account', title: 'Example account', track: exampleTrack({ branch: 'track-account' }) })],
+  log:        [
     {
       at: exampleStampAt('12:41'), text: 'Task #4 started', taskIds: [4], ticketIds: ['004']
     },
@@ -71,7 +73,8 @@ const BOARD = exampleDetailBoard({
       { kind: 'build', attempt: 1, jobId: 'J4' },
       { kind: 'customs-and-gates', gateNames: ['tests'], jobId: null },
       { kind: 'review', round: 1, jobId: null },
-      { kind: 'integrate', target: 'group-account', group: 'account' },
+      { kind: 'integrate', target: 'track-account', track: 'account' },
+      { kind: 'await-merge-with-main', track: 'account' },
     ],
     currentStepIndex: 0,
     dependents:       [{ ticketId: '005', stillWaitingOnTicketIds: [] }],
@@ -392,8 +395,9 @@ describe('the Overview', () => {
   test('Next lists the forecast\'s steps with exactly one current, its ticket links opening the ticket form on the same tab', () => {
     renderTicket(BUILDING);
     const steps = region('Next').getAllByRole('listitem');
-    expect(steps.map((step) => step.hasAttribute('data-current'))).toEqual([true, false, false, false]);
-    expect(steps.at(-1)?.textContent).toBe('It integrates into group-account; #005 Example delivery ETA can start.');
+    expect(steps.map((step) => step.hasAttribute('data-current'))).toEqual([true, false, false, false, false]);
+    expect(steps.at(-2)?.textContent).toBe('It lands on track-account; #005 Example delivery ETA can start.');
+    expect(steps.at(-1)?.textContent).toBe('It waits for its track\'s merge to main.');
     expect(region('Next').getByRole('link', { name: '#005' }).getAttribute('href')).toBe(boardHrefOf('progress/gantt/ticket/005'));
   });
 
@@ -402,12 +406,12 @@ describe('the Overview', () => {
     expect(blockTitles()).toEqual(['Other moves', 'Facts']);
   });
 
-  test('Facts is a grid, the branch as Integration\'s value with where it lands under it, and the attempt under Started', () => {
+  test('Facts is a grid, the track\'s branch as Track\'s value with when it is delivered under it, and the attempt under Started', () => {
     renderTicket(BUILDING);
     const facts = region('Facts');
     expect(document.querySelector('.design-system-facts')?.getAttribute('data-layout')).toBe('grid');
     const valueOf = (label: string) => facts.getByText(label).nextElementSibling?.textContent;
-    expect(valueOf('integration')).toBe('group-accountlands together, no release ticket yet');
+    expect(valueOf('track')).toBe('track-accountlands there; delivered when the track merges to main');
     expect(valueOf('started')).toBe('12:41attempt 1');
     expect(valueOf('task')).toBe('#004row of this ticket');
   });

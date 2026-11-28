@@ -239,10 +239,10 @@ is `target-moved`, a decision per tip, parked after two moves (`Landing.ts:84-93
 
 - **Branch namespace:** each tracker gets a `branchNamespace` in `progress.json`, set by `init --namespace` or `namespace`:
   `forge/<namespace>/ticket-<id>`,
-  `…/group-<name>`. A tracker without the field keeps today's bare names; a tracker whose prefix is not `''` must have one. The names are
+  `…/track-<key>`. A tracker without the field keeps today's bare names; a tracker whose prefix is not `''` must have one. The names are
   spelled in the sandbox's ref denies (`WorkerProfiles.ts:336,351`), the wording, merge forecasting and the installed prompts and briefs,
   so the change raises forge's install version and every tracker runs `update`. No namespace may equal an existing branch name.
-- **Foreign-ref check:** scoped to the tracker's own namespace (or `ticket-*` and `group-*` for a bare-name tracker), its group branches,
+- **Foreign-ref check:** scoped to the tracker's own namespace (or `ticket-*` and `track-*` for a bare-name tracker), its track branches,
   the main line, the job's own worktree HEAD and the detached HEADs under its own worktrees root. Every other branch, `refs/stash`,
   `refs/tags`, `refs/remotes`, and detached HEADs elsewhere are ignored. This is needed with one tracker, since people work beside it.
 - **Shared landing journal** in the git common directory, `<common>/forge/landings.jsonl`, versioned, appended atomically by each

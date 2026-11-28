@@ -18,8 +18,9 @@ import {
   exampleStampAt,
   exampleTicketForecast
 } from '../../testing/DetailBoardFixture.ts';
-import { DetailControlsModelUtil } from './DetailControlsModel.ts';
-import { DetailFactsModel }        from './DetailFactsModel.ts';
+import { exampleTrack, exampleTrackEpic } from '../../testing/TrackBoardFixture.ts';
+import { DetailControlsModelUtil }        from './DetailControlsModel.ts';
+import { DetailFactsModel }               from './DetailFactsModel.ts';
 import {
   TicketOverviewModelUtil,
   type NextStepModel,
@@ -28,8 +29,10 @@ import {
 } from './TicketOverviewModel.ts';
 
 const BUILDING = exampleDetailTicket('004', {
-  status: 'in-progress', started: exampleStampAt('12:41'), task: 4, group: 'account', branch: 'ticket-004'
+  status: 'in-progress', started: exampleStampAt('12:41'), task: 4, epics: ['account'], track: 'account', branch: 'ticket-004'
 });
+
+const ACCOUNT_TRACK = exampleTrackEpic({ key: 'account', title: 'Example account', track: exampleTrack({ branch: 'track-account' }) });
 
 const BUILDING_ROW = exampleDetailRow(4, {
   ticket: '004', status: 'in-progress', start: exampleStampAt('12:41'), history: [{ status: 'in-progress', at: exampleStampAt('13:35') }]
@@ -273,6 +276,13 @@ describe('a ticket with no job', () => {
     expect(['013', '015', '020', '017'].map(leadOf)).toEqual(['ready', 'unhold', 'merge-accept', null]);
   });
 
+  test('a ticket whose line User still chooses is readied by Where it lands alone, so no Ready leads or waits among the other moves', () => {
+    const offers = { kinds: ['ticket-ready', 'ticket-track-set', 'ticket-hold'], priorityChoices: [] } as const;
+    const board = exampleDetailBoard({ tickets: [exampleDetailTicket('014', { status: 'ready-for-review', offers })] });
+    const overview = overviewOf(board, '014');
+    expect([overview.whereItLands?.readies, overview.lead, overview.otherMoves.map((move) => move.move)]).toEqual([true, null, ['hold']]);
+  });
+
   test('Accept is sendable only while the forge offers it, and only a conflicting prediction lists its files', () => {
     const clean = overviewOf(WAITING_BOARD, '020');
     const conflicting = overviewOf(WAITING_BOARD, '021');
@@ -351,7 +361,8 @@ describe('Next', () => {
         { kind: 'build', attempt: 1, jobId: 'J4' },
         { kind: 'customs-and-gates', gateNames: ['tests'], jobId: null },
         { kind: 'review', round: 1, jobId: null },
-        { kind: 'integrate', target: 'group-account', group: 'account' },
+        { kind: 'integrate', target: 'track-account', track: 'account' },
+        { kind: 'await-merge-with-main', track: 'account' },
       ],
       currentStepIndex: 0,
       dependents:       [{ ticketId: '005', stillWaitingOnTicketIds: [] }, { ticketId: '012', stillWaitingOnTicketIds: ['001', '011'] }],
@@ -361,10 +372,11 @@ describe('Next', () => {
       'J4 builds #004, attempt 1, and reports its handoff.',
       'Customs checks J4\'s handoff and runs the gate.',
       'A reviewer takes #004, review round 1.',
-      'It integrates into group-account; #005 Example delivery ETA can start, and #012 still waits on #001 and #011.',
+      'It lands on track-account; #005 Example delivery ETA can start, and #012 still waits on #001 and #011.',
+      'It waits for its track\'s merge to main.',
     ]);
-    expect(steps?.map((step) => step.current)).toEqual([true, false, false, false]);
-    const links = steps?.at(-1)?.parts.flatMap((part) => (part.kind === 'link' ? [part.link] : []));
+    expect(steps?.map((step) => step.current)).toEqual([true, false, false, false, false]);
+    const links = steps?.at(-2)?.parts.flatMap((part) => (part.kind === 'link' ? [part.link] : []));
     expect(links).toEqual([{ text: '#005', item: { form: 'ticket', ticketId: '005' } }, { text: '#012', item: { form: 'ticket', ticketId: '012' } }]);
   });
 
@@ -395,14 +407,16 @@ describe('Next', () => {
 
 describe('the facts', () => {
   test('carry their second lines: the build\'s attempt under Started and the row under Task; the branch in figures', () => {
-    const { facts } = overviewOf(exampleDetailBoard({ tickets: [BUILDING], rows: [BUILDING_ROW], jobs: [exampleDetailJob('J4', '004')] }), '004');
+    const { facts } = overviewOf(exampleDetailBoard({
+      tickets: [BUILDING], rows: [BUILDING_ROW], jobs: [exampleDetailJob('J4', '004')], trackEpics: [ACCOUNT_TRACK]
+    }), '004');
     const factLabelled = (label: string) => facts.find((fact) => fact.label === label);
     expect(factLabelled('started')?.secondaryText).toBe('attempt 1');
     expect(factLabelled('task')?.secondaryText).toBe('row of this ticket');
     expect(factLabelled('branch')).toEqual({
       kind: 'text', label: 'branch', text: 'ticket-004', figure: true
     });
-    expect(factLabelled('integration')).toEqual({ kind: 'integration', label: 'integration', integration: { branch: 'group-account', relation: 'lands-together', links: [] } });
+    expect(factLabelled('track')).toEqual({ kind: 'track-landing', label: 'track', trackLanding: { branch: 'track-account', relation: 'lands-on-track', links: [] } });
   });
 
   test('Started has no second line with no build at work', () => {

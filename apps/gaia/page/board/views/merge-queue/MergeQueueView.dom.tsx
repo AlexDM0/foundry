@@ -34,8 +34,10 @@ const WAITING_TARGET = {
 
 const ORDER_TEXT = 'Ordered by an example order.';
 
+const NO_MERGE_TICKETS = { tickets: [], epics: [] } as const;
+
 function renderedTarget(target: typeof QUEUED_TARGET): void {
-  render(routedOnTab('kanban', <MergeQueueView targets={MergeQueueModel.mergeQueueModelOf({ targets: [target] }, [])} orderText={ORDER_TEXT} />).element);
+  render(routedOnTab('kanban', <MergeQueueView targets={MergeQueueModel.mergeQueueModelOf({ targets: [target] }, [], NO_MERGE_TICKETS)} orderText={ORDER_TEXT} />).element);
 }
 
 /** A line's parts as shown: its id, its priority mark when not normal, its forecast pill, then its files or what it would cause. */

@@ -5,6 +5,7 @@
 import type { LogRecord } from '../domain/tracker-model/@types/LogRecord.ts';
 import type { Board }     from '../domain/tracker-model/Board.ts';
 import { PipelineUtil }   from '../domain/tracker-model/utils/PipelineUtil.ts';
+import { TicketLineUtil } from '../domain/tracker-model/utils/TicketLineUtil.ts';
 import {
   boardFixture,
   entityPipelineFixture,
@@ -152,11 +153,45 @@ function crossingStageRecordsOf(at: string): LogRecord[] {
   return records;
 }
 
+/** The kinds only a track's moves log; the moves of tickets they make along the way are logged by the main scenario already. */
+const TRACK_RECORD_KINDS: readonly LogRecord['kind'][] = [
+  'ticket-track-proposal-set', 'epic-track-marked', 'track-kind-pending-set', 'track-kind-pending-cleared', 'track-kind-set', 'track-merge-filed', 'track-merged-to-main',
+];
+
+/**
+ * A proposal realised into a track on a board of its own, its kind switched pending, cancelled and now, its ticket landed on it and the
+ * track merged to main; the first record of each track kind is kept.
+ */
+function everyTrackRecordOf(at: string): LogRecord[] {
+  const { board, records } = boardFixture({
+    tickets:  [ticketFixture({ id: '010', title: 'Example track work', status: 'draft' })],
+    pipeline: PipelineUtil.minimalPipelineOf(),
+  });
+  board.setTicketLine(['010'], {
+    kind:     'new-track',
+    proposal: {
+      epicKey: 'shop', title: 'Shop', kind: 'normal', reason: 'At once'
+    }
+  }, at);
+  board.readyDraftTickets(['010'], () => [], at);
+  board.setTrackKind('shop', 'proto', '010', at);
+  board.cancelPendingTrackKindSwitch('shop', at);
+  board.setTrackKind('shop', 'proto', null, at);
+  board.moveTicket('010', 'in-progress', { checksLegality: true }, at);
+  board.moveTicket('010', 'in-review', { checksLegality: true }, at);
+  board.landTicketOnTrack('010', at);
+  board.fileTrackMergeTicket('shop', 'merge-to-main', ticketFixture({ id: '011', title: 'Merge track-shop into main', status: 'draft' }), at);
+  board.moveTicket('011', 'in-progress', { checksLegality: true }, at);
+  board.moveTicket('011', 'in-review', { checksLegality: true }, at);
+  board.deliverTrack('shop', '011', { branch: 'ticket-011', commit: 'e5f6071' }, at);
+  return records.filter((record, i) => TRACK_RECORD_KINDS.includes(record.kind) && records.findIndex((earlier) => earlier.kind === record.kind) === i);
+}
+
 export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   const { board, records } = boardFixture({
     tickets: [
       ticketFixture({ id: '001', title: 'Example checkout page' }),
-      ticketFixture({ id: '002', title: 'Example cart', group: 'example-shop' }),
+      ticketFixture({ id: '002', title: 'Example cart' }),
       ticketFixture({
         id: '004', title: 'Example cart total is wrong', type: 'bug', hold: 'interrupted:merge'
       }),
@@ -178,9 +213,6 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   board.unholdTicket('001', at);
   board.liftInterruptedHold('004', at);
   board.recordWorktreeRepaired('001', { step: 'prune', patchPath: null }, at);
-  board.markReleaseTicket('002', at);
-  board.clearReleaseTicket('002', at);
-  board.setTicketGroup('004', 'example-shop', at);
   board.recordDependentFixFiled('004', { entity: 'web', fixTicketIds: ['002'] }, at);
   board.addEpic({ key: 'example-checkout', title: 'Example checkout redesign', body: '' }, at);
   board.editEpic('example-checkout', { title: 'Example checkout overhaul' }, at);
@@ -264,7 +296,7 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
     targetTip:              'b2c3d4e5f60718293a4b5c6d7e8f901234567890',
     branchTip:              'c3d4e5f60718293a4b5c6d7e8f90123456789012',
     predictedConflictFiles: ['src/example/ExampleCheckout.ts'],
-  }, (ticket) => (ticket.group === undefined ? 'main' : `group-${ticket.group}`), () => EXAMPLE_GREEN_TREE, at);
+  }, (line) => TicketLineUtil.targetBranchOf(line, { mainLine: 'main', trackBranchPrefix: 'track-' }), () => EXAMPLE_GREEN_TREE, at);
   board.recordMergeLanded(merge.job.id, { target: 'main', commit: 'd4e5f60718293a4b5c6d7e8f9012345678901234', kind: 'landed' }, at);
   board.endJob(merge.job.id, { outcome: 'landed', commit: 'd4e5f60718293a4b5c6d7e8f9012345678901234' }, at);
   board.rereviewTicket('001', at);
@@ -360,6 +392,7 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   logEverySetupRecordKind(board, at);
   logEveryGateProfileRecordKind(board, at);
   records.push(...everyTicketDocumentRecordOf(at));
+  records.push(...everyTrackRecordOf(at));
   board.clearTracker({ ticketsSurvive: true }, at);
   return records;
 }

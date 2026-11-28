@@ -1,13 +1,14 @@
 /**
  * The Pipeline view's level in monorepo mode: monorepo mode is a fact of the record or the stored pipeline, never of the route; every
  * screen opens at the level the owner was on, and the entities shown are the draft's while a record holds one, else the stored pipeline's.
+ * Beside a proto-track the board is in levels mode too: the route opens the track's level, and only a key that names a proto-track.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardRoute }                 from '../../../shared/BoardRouter.ts';
-import { pipelineBoardStateOf }            from '../../testing/PipelineFixture.ts';
-import { PipelineViewModel }               from './PipelineViewModel.ts';
-import { FORGE_LEVEL, PipelineLevelModel } from './entities/PipelineLevelModel.ts';
+import type { BoardRoute }                               from '../../../shared/BoardRouter.ts';
+import { PROTO_TRACK_FIXTURE_KEY, pipelineBoardStateOf } from '../../testing/PipelineFixture.ts';
+import { PipelineViewModel }                             from './PipelineViewModel.ts';
+import { FORGE_LEVEL, PipelineLevelModel }               from './entities/PipelineLevelModel.ts';
 
 const WEB_LEVEL = PipelineLevelModel.entityLevelOf('web');
 
@@ -60,5 +61,22 @@ describe('monorepo mode and its level', () => {
     expect(Object.keys(PipelineViewModel.entitiesShownOf(pipelineBoardStateOf('mono-design')))).toEqual(['web', 'design-system', 'root']);
     expect(Object.keys(PipelineViewModel.entitiesShownOf(pipelineBoardStateOf('mono-live')))).toEqual(['web', 'design-system', 'root']);
     expect(PipelineViewModel.entitiesShownOf(pipelineBoardStateOf('A5'))).toEqual({});
+  });
+});
+
+describe('levels mode beside a proto-track', () => {
+  test('a proto-track puts a single-mode board in levels mode, never in monorepo mode', () => {
+    const state = pipelineBoardStateOf('proto-track-live');
+    expect([PipelineViewModel.levelsModeOf(state), PipelineViewModel.monorepoModeOf(state)]).toEqual([true, false]);
+    expect(PipelineViewModel.levelsModeOf(pipelineBoardStateOf('A5'))).toBe(false);
+    expect(PipelineViewModel.protoTrackKeysOf(pipelineBoardStateOf('proto-track-editing'))).toEqual([PROTO_TRACK_FIXTURE_KEY]);
+  });
+
+  test('the route opens a proto-track\'s level; a key that names none, and the board\'s own route, open the board', () => {
+    const state = pipelineBoardStateOf('proto-track-live');
+    expect(PipelineViewModel.trackLevelShownOf(state, pipelineRoute(`track/${PROTO_TRACK_FIXTURE_KEY}`))).toBe(PROTO_TRACK_FIXTURE_KEY);
+    expect(PipelineViewModel.trackLevelShownOf(state, pipelineRoute('track/example-unknown'))).toBeNull();
+    expect(PipelineViewModel.trackLevelShownOf(state, pipelineRoute(null))).toBeNull();
+    expect(PipelineViewModel.levelShownOf(state, pipelineRoute(`track/${PROTO_TRACK_FIXTURE_KEY}`))).toBeNull();
   });
 });

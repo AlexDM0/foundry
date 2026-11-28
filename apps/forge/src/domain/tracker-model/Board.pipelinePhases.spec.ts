@@ -1,7 +1,7 @@
 /**
  * The gate writes for which phases a gate runs in and their order: with no phases a new gate runs in every phase and a replaced one keeps
  * its own, so the verbs typed before phases existed mean the same; a reorder takes only the phase's gates, each once; a refusal writes and
- * logs nothing.
+ * logs nothing. The verbs act on the board's level only, a proto-track's stored set left as it is.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -73,6 +73,18 @@ describe('adding a gate', () => {
     expect(board.pipeline()).toEqual(pipeline);
     expect(board.pipelineChanged()).toBe(false);
     expect(records).toEqual([]);
+  });
+});
+
+describe('the board level only', () => {
+  test('a gate added and a phase ordered leave a proto-track\'s stored set as it is', () => {
+    const trackSet = { gates: [TEST_GATE], phases: { build: ['test'], review: [], merge: ['test'] } };
+    const { board } = boardFixture({ pipeline: { ...pipelineWith({ build: ['types'], review: ['types'], merge: ['types'] }), tracks: { 'checkout-flow': trackSet } } });
+
+    board.addGate({ name: 'e2e', run: 'bun run e2e' }, CHANGED_AT, ['merge']);
+    board.orderPhaseGates('merge', ['e2e', 'types'], CHANGED_AT);
+
+    expect(board.pipeline()?.tracks).toEqual({ 'checkout-flow': trackSet });
   });
 });
 

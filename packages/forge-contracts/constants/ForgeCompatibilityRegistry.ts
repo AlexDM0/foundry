@@ -20,6 +20,8 @@ const HEPHAESTUS_FORGE: SystemVersion = { major: 3, minor: 0 };
 const RESTARTING_FORGE: SystemVersion = { major: 4, minor: 0 };
 /** The forge that serves a ticket's spec and plan in the spec-then-plan route, and the pipeline's defaults in the board's limits. */
 const TICKET_DOCUMENTS_FORGE: SystemVersion = { major: 4, minor: 2 };
+/** The forge that runs tracks: the board names a ticket's line and an epic's track, and no longer its group. */
+const TRACKS_FORGE: SystemVersion = { major: 5, minor: 0 };
 
 function endpointAddedIn(endpoint: string, version: number, introducedIn: SystemVersion): ForgeCompatibilityEntry {
   return {
@@ -44,7 +46,7 @@ export const FORGE_COMPATIBILITY_REGISTRY: readonly ForgeCompatibilityEntry[] = 
   endpointAddedIn('commands', 3, HEPHAESTUS_FORGE),
   endpointAddedIn('presence', 1, PRESENCE_ADDED_IN),
   endpointAddedIn('crash-log', 1, PRESENCE_ADDED_IN),
-  endpointAddedIn('board', 4, RESTARTING_FORGE),
+  endpointAddedIn('board', 5, TRACKS_FORGE),
   endpointAddedIn('events', 4, RESTARTING_FORGE),
   endpointAddedIn('jobs/{jobId}/stream', 1, VERSIONED_STREAMS_AND_PICTURES_ADDED_IN),
   endpointAddedIn('profiles/{profileRunId}/stream', 1, VERSIONED_STREAMS_AND_PICTURES_ADDED_IN),

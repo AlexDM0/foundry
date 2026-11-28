@@ -26,9 +26,11 @@ import type {
   PipelineSetupRecordDocument,
   PipelineStepDocument,
   PipelineStepsDraftEditDocument,
+  PipelineTrackGatesDocument,
   ResearchFindingDocument,
   SetupQuestionDocument,
   SourceAnnotationDocument,
+  TrackDraftEditDocument,
 } from 'forge-contracts/BoardPipelineDocuments';
 import type { DocumentReadingRule } from 'forge-contracts/BoardVocabulary';
 import type { ForgeBoardDocument }  from 'forge-contracts/ForgeBoardDocument';
@@ -55,12 +57,14 @@ import type {
   BoardPipelineReview,
   BoardPipelineSetup,
   BoardPipelineStep,
+  BoardPipelineTrackGates,
   BoardResearchFinding,
   BoardSetupEntitySummary,
   BoardSetupQuestion,
   BoardSetupRecord,
   BoardSourceAnnotation,
   BoardStepsDraftEdit,
+  BoardTrackDraftEdit,
 } from '../../../shared/@types/board/BoardPipeline.ts';
 import { BoardAgentMapUtil } from './BoardAgentMapUtil.ts';
 import { BoardMapUtil }      from './BoardMapUtil.ts';
@@ -68,8 +72,8 @@ import { VocabularyMapUtil } from './VocabularyMapUtil.ts';
 
 const VOCABULARIES = VocabularyMapUtil.vocabularies;
 
-/** An object keyed by entity keys, each value mapped; `undefined` maps to `null`. */
-function entityRecordOf<ForgeValue, GaiaValue>(
+/** An object keyed by entity or epic keys, each value mapped; `undefined` maps to `null`. */
+function recordByKeyOf<ForgeValue, GaiaValue>(
   record: Readonly<Record<string, ForgeValue>> | undefined, gaiaValueOfEntry: (forgeValue: ForgeValue) => GaiaValue,
 ): Readonly<Record<string, GaiaValue>> | null {
   if (record === undefined) return null;
@@ -146,6 +150,10 @@ function pipelineEntityOf(entity: PipelineEntityDocument): BoardPipelineEntity {
   };
 }
 
+function trackGatesOf(trackGates: PipelineTrackGatesDocument): BoardPipelineTrackGates {
+  return { gates: trackGates.gates.map(gateOf), phases: phaseOrdersOf(trackGates.phases) };
+}
+
 function pipelineDefinitionOf(pipeline: PipelineDefinitionDocument): BoardPipelineDefinition {
   return {
     version:          pipeline.version,
@@ -161,7 +169,8 @@ function pipelineDefinitionOf(pipeline: PipelineDefinitionDocument): BoardPipeli
     agent:            pipeline.agent === undefined ? null : BoardAgentMapUtil.pipelineAgentOf(pipeline.agent),
     tools:            pipeline.tools === undefined ? null : pipeline.tools.map((tool) => ({ name: tool.name, path: tool.path })),
     reach:            pipeline.reach ?? [],
-    entities:         entityRecordOf(pipeline.entities, pipelineEntityOf),
+    entities:         recordByKeyOf(pipeline.entities, pipelineEntityOf),
+    tracks:           recordByKeyOf(pipeline.tracks, trackGatesOf),
     ...pipeline.ticketWriting === undefined ? {} : { ticketWriting: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.ticketWritingRoute, pipeline.ticketWriting) },
   };
 }
@@ -185,7 +194,13 @@ function appliedPipelineOf(applied: BoardAppliedPipelineDocument): BoardAppliedP
           appliedAt:          applied.application.appliedAt,
           constitutionCommit: applied.application.constitutionCommit,
         },
-        entityPipelines: entityRecordOf(applied.entityPipelines, pipelineDefinitionOf) ?? {},
+        entityPipelines: recordByKeyOf(applied.entityPipelines, pipelineDefinitionOf) ?? {},
+        trackLevels:     applied.trackLevels.map((level) => ({
+          epicKey:           level.epicKey,
+          title:             level.title,
+          gates:             trackGatesOf(level.gates),
+          inFlightTicketIds: level.inFlightTicketIds,
+        })),
       };
   }
 }
@@ -304,13 +319,15 @@ function setupRecordOf(record: PipelineSetupRecordDocument): BoardSetupRecord {
     })),
     replacesUnreadablePipeline: record.replacesUnreadablePipeline,
     check:                      checkOf(record.check),
-    entities:                   entityRecordOf(record.entities, (entity) => ({
+    entities:                   recordByKeyOf(record.entities, (entity) => ({
       agentJobId:   entity.agentJobId,
       findings:     entity.findings.map(researchFindingOf),
       questions:    entity.questions.map(setupQuestionOf),
       constitution: constitutionDraftOf(entity.constitution),
       check:        checkOf(entity.check),
     })),
+    openedAtTrack: record.openedAtTrack ?? null,
+    tracks:        recordByKeyOf(record.tracks, (track) => ({ check: checkOf(track.check) })),
   };
 }
 
@@ -338,6 +355,15 @@ function stepsDraftEditOf(edit: PipelineStepsDraftEditDocument): BoardStepsDraft
       return { target: 'review', value: edit.value === null ? null : reviewOf(edit.value) };
     case 'constitution':
       return { target: 'constitution', constitutionPath: edit.value?.path ?? null };
+  }
+}
+
+function trackDraftEditOf(edit: TrackDraftEditDocument): BoardTrackDraftEdit {
+  switch (edit.target) {
+    case 'gate':
+      return { target: 'gate', name: edit.name, value: edit.value === null ? null : gateOf(edit.value) };
+    case 'phase-order':
+      return { target: 'phase-order', phase: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.gatePhase, edit.phase), names: edit.names };
   }
 }
 
@@ -391,6 +417,8 @@ function draftEditOf(edit: PipelineDraftEditDocument): BoardDraftEdit {
       };
     case 'within-entity':
       return { target: 'within-entity', entityKey: edit.entityKey, edit: entityDraftEditOf(edit.edit) };
+    case 'within-track':
+      return { target: 'within-track', epicKey: edit.epicKey, edit: trackDraftEditOf(edit.edit) };
     default:
       return stepsDraftEditOf(edit);
   }
@@ -426,7 +454,7 @@ function pipelineSetupOf(setup: BoardPipelineSetupDocument | null): BoardPipelin
       blockingFiles:       setup.applyState.blockingFiles,
       ticketIdHoldingMain: setup.applyState.ticketIdHoldingMain,
     },
-    entities: entityRecordOf(setup.entities, (facts) => ({
+    entities: recordByKeyOf(setup.entities, (facts) => ({
       summary:              setupEntitySummaryOf(facts.summary),
       openQuestionCount:    facts.openQuestionCount,
       agentJobState:        VocabularyMapUtil.nullableGaiaValueOf(VOCABULARIES.jobState, facts.agentJobState),
@@ -435,7 +463,7 @@ function pipelineSetupOf(setup: BoardPipelineSetupDocument | null): BoardPipelin
       annotations:          facts.annotations.map(sourceAnnotationOf),
       readByRoles:          VocabularyMapUtil.gaiaValuesOf(VOCABULARIES.entityAgentRole, facts.readByRoles),
     })),
-    draftEntities: entityRecordOf(setup.draftEntities, (facts) => ({
+    draftEntities: recordByKeyOf(setup.draftEntities, (facts) => ({
       effectivePipeline:   pipelineDefinitionOf(facts.effectivePipeline),
       dependentEntityKeys: facts.dependentEntityKeys,
     })) ?? {},
@@ -516,7 +544,7 @@ function pipelineFlowOf(flow: BoardPipelineFlowDocument | null): BoardPipelineFl
     })),
     ticketIdsInFlight: flow.ticketIdsInFlight,
     toolbarStage:      VocabularyMapUtil.gaiaValueOf(VOCABULARIES.flowStage, flow.toolbarStage),
-    entityFlows:       entityRecordOf(flow.entityFlows, entityFlowOf),
+    entityFlows:       recordByKeyOf(flow.entityFlows, entityFlowOf),
   };
 }
 
@@ -568,6 +596,7 @@ function pipelineFactsOf(document: ForgeBoardDocument): BoardPipelineFacts {
     profileRuns: document.profileRuns.map((run) => ({
       profileRunId:        run.profileRunId,
       entity:              run.entity ?? null,
+      track:               run.track ?? null,
       gateName:            run.gateName,
       phase:               VocabularyMapUtil.gaiaValueOf(VOCABULARIES.gatePhase, run.phase),
       state:               VocabularyMapUtil.gaiaValueOf(VOCABULARIES.profileRunState, run.state),
@@ -576,6 +605,7 @@ function pipelineFactsOf(document: ForgeBoardDocument): BoardPipelineFacts {
     })),
     gateCacheMarks: document.gateCacheMarks.map((mark) => ({
       entity:      mark.entity ?? null,
+      track:       mark.track ?? null,
       gateName:    mark.gateName,
       phase:       VocabularyMapUtil.gaiaValueOf(VOCABULARIES.gatePhase, mark.phase),
       cacheReport: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.cacheReport, mark.cacheReport),

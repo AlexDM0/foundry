@@ -17,7 +17,11 @@ import type {
   JobOutcome,
   JobState,
   JobStopMode,
+  LoggedJobKind,
+  LoggedJobOutcome,
   LostLineKind,
+  RetiredJobKind,
+  RetiredJobOutcome,
   Airlock,
   HephaestusStopReason,
   PictureReference
@@ -36,7 +40,9 @@ import {
   FIRST_CHILD_INSTANCE,
   FIRST_JOB_NUMBER,
   FORCED_STOP_REFUSED_INTERRUPTION,
-  JOB_ID_PREFIX
+  JOB_ID_PREFIX,
+  RETIRED_JOB_KINDS,
+  RETIRED_JOB_OUTCOMES
 }                                   from './constants/JobStates.ts';
 import { DocumentAgentJobUtil }      from './utils/DocumentAgentJobUtil.ts';
 import { JobControlRuleUtil }        from './utils/JobControlRuleUtil.ts';
@@ -243,7 +249,11 @@ export class Jobs {
     const launched = records.find((record) => record.kind === 'job-launched' && record.jobId === jobId);
     const ended    = records.findLast((record) => record.kind === 'job-ended' && record.jobId === jobId);
     if (launched?.kind !== 'job-launched' || ended?.kind !== 'job-ended') return undefined;
-    return { kind: launched.fields.kind, outcome: ended.fields.outcome };
+    const { kind } = launched.fields;
+    const { outcome } = ended.fields;
+    // A job of a kind this forge no longer runs is history only: nothing acts on how it ended.
+    if (jobKindIsRetired(kind) || jobOutcomeIsRetired(outcome)) return undefined;
+    return { kind, outcome };
   }
 
   /**
@@ -273,13 +283,15 @@ export class Jobs {
     if (launched?.kind !== 'job-launched' || this.jobById(jobId) !== undefined) {
       return this.recordMessage(jobId, { text: reopening.text, pictures: reopening.pictures, sender: reopening.sender }, at);
     }
+    const launchedKind = launched.fields.kind;
+    if (jobKindIsRetired(launchedKind)) throw new BoardRefusal({ reason: 'job-of-a-retired-kind', jobId, kind: launchedKind });
     const lastChildInstance = records.reduce((highest, record) => (
       (record.kind === 'job-resumed' || record.kind === 'job-interrupted' || record.kind === 'job-reopened') ? Math.max(highest, record.fields.childInstance) : highest
     ), FIRST_CHILD_INSTANCE);
     const childInstance = lastChildInstance + 1;
     const job: Job = {
       id:                 jobId,
-      kind:               launched.fields.kind,
+      kind:               launchedKind,
       role:               launched.fields.role,
       ticketIds:          [...launched.fields.ticketIds],
       parentJobId:        launched.fields.parentJobId,
@@ -508,4 +520,12 @@ export class Jobs {
     this.records.progress.nextJobId = allocated + 1;
     return `${JOB_ID_PREFIX}${allocated}`;
   }
+}
+
+function jobKindIsRetired(kind: LoggedJobKind): kind is RetiredJobKind {
+  return (RETIRED_JOB_KINDS as readonly LoggedJobKind[]).includes(kind);
+}
+
+function jobOutcomeIsRetired(outcome: LoggedJobOutcome): outcome is RetiredJobOutcome {
+  return (RETIRED_JOB_OUTCOMES as readonly LoggedJobOutcome[]).includes(outcome);
 }

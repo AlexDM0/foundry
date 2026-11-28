@@ -1,8 +1,13 @@
-/** The parts the Tickets segments draw alike: a row that opens its ticket, a row's epic, an agent at work, a draft's stage track, an empty line. */
+/**
+ * The parts the Tickets segments draw alike: a row that opens its ticket, a row's epic and track chip, an agent at work, a draft's stage
+ * line, an empty line.
+ */
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 
 import type { BoardDisplayState } from '../../../@types/board/BoardVocabulary.ts';
 import { StateDot }               from '../../../lib/design-system/DesignSystemInterface.ts';
+import { TrackChip }              from '../../chips/TrackChip.tsx';
+import type { TrackChipModel }    from '../../chips/TrackChipUtil.ts';
 import { useDetailRouting }       from '../../shared/routing/DetailRouting.ts';
 import type { DraftStep }         from '../../shared/tickets/DraftRowsModel.ts';
 import type { RowEpic }           from '../../shared/tickets/TicketRowFactsUtil.ts';
@@ -15,6 +20,23 @@ export function RowEpicMark({ epic, originText = null }: { readonly epic: RowEpi
     <span className="board-tickets-epic" data-epic-slot={epic === null ? undefined : String(epic.slot)}>
       {epic === null ? null : <span className="board-epic-swatch" aria-hidden="true" />}
       {words}
+    </span>
+  );
+}
+
+export interface RowLineMarksProps {
+  readonly trackChip:  TrackChipModel | null;
+  readonly epic:       RowEpic | null;
+  readonly originText: string | null;
+}
+
+/** A draft row's line under its title: its track chip, solid or dashed for a proposal, then its plain epic and who filed it. */
+export function RowLineMarks({ trackChip, epic, originText }: RowLineMarksProps) {
+  if (trackChip === null) return <RowEpicMark epic={epic} originText={originText} />;
+  return (
+    <span className="board-tickets-line-marks">
+      <TrackChip chip={trackChip} />
+      <RowEpicMark epic={epic} originText={originText} />
     </span>
   );
 }
@@ -42,9 +64,9 @@ export function AgentMark({
 }
 
 /** Each stage as a bar over its name: done, waiting on User, written by an agent, or not reached. */
-export function DraftTrack({ steps }: { readonly steps: readonly DraftStep[] }) {
+export function DraftStageLine({ steps }: { readonly steps: readonly DraftStep[] }) {
   return (
-    <span className="board-draft-track">
+    <span className="board-draft-stage-line">
       {steps.map((step) => (
         <span key={step.label} className="board-draft-step" data-status={step.status}>
           <span className="board-draft-step-bar" aria-hidden="true" />

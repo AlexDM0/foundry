@@ -97,14 +97,18 @@ describe('boardOf, on the board of a forge at work', () => {
     const board = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument()));
     const draftTicket = board.page.tickets.find((ticket) => ticket.id === '001');
     expect(draftTicket?.facts).toEqual({
-      resolvedPriority:     'normal',
-      settlesADependency:   false,
-      isClosed:             false,
-      noAgentHasPickedItUp: true,
-      reviewRound:          null,
-      isRepeatReview:       false,
+      resolvedPriority:                'normal',
+      settlesADependency:              false,
+      settlesADependencyOnAnotherLine: false,
+      isClosed:                        false,
+      noAgentHasPickedItUp:            true,
+      reviewRound:                     null,
+      isRepeatReview:                  false,
     });
-    expect(draftTicket?.offers).toEqual({ kinds: ['ticket-hold', 'ticket-park', 'ticket-network', 'ticket-priority'], priorityChoices: ['high', 'low'] });
+    const draftOfferKinds = ['ticket-hold', 'ticket-park', 'ticket-network', 'ticket-priority', 'ticket-track-set'];
+    expect(draftTicket?.offers.kinds).toHaveLength(draftOfferKinds.length);
+    expect(draftTicket?.offers).toEqual({ kinds: expect.arrayContaining(draftOfferKinds), priorityChoices: ['high', 'low'] });
+    expect(draftTicket).toMatchObject({ track: null, trackMerge: null, trackProposal: null });
     expect(draftTicket?.priority).toBeNull();
     expect(board.page.facts.readyTickets).toEqual([{ id: '002', isHeld: false }]);
   });

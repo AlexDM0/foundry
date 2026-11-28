@@ -231,7 +231,7 @@ function senderFactsOf(logRecords: readonly LogRecord[], trackerDirectory: strin
       for (const picture of record.fields.pictures ?? []) pictureNamesById.set(picture.pictureId, picture.name);
     }
     if (record.kind === 'job-launched') {
-      isAssistant = AssistantBoot.isAssistantJob({ kind: record.fields.kind });
+      isAssistant = record.fields.kind !== 'refresh' && AssistantBoot.isAssistantJob({ kind: record.fields.kind });
       for (const picture of record.fields.intakePictures ?? []) pictureNamesById.set(picture.pictureId, picture.name);
     }
   }

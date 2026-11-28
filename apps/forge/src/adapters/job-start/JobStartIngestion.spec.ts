@@ -29,7 +29,7 @@ const PACKAGE_BUILD_START: JobStart = {
   documentVersionsAtLaunch: 'spec:hash-1',
   launchSnapshot:           { refs: { 'refs/heads/main': 'a1b2c3' }, hooksFolderDigest: null },
   homeEntity:               'app',
-  dependentsFixedInGroup:   ['tool'],
+  dependentsFixedOnTrack:   ['tool'],
 };
 
 function storeDocument(document: Record<string, unknown>): void {
@@ -76,7 +76,7 @@ test.each<[string, Record<string, unknown>, JobStartProblem]>([
   ['contentHashAtLaunch', { contentHashAtLaunch: null }, { code: 'field-is-not', field: 'contentHashAtLaunch', expected: 'text' }],
   ['documentVersionsAtLaunch', { documentVersionsAtLaunch: [] }, { code: 'field-is-not', field: 'documentVersionsAtLaunch', expected: 'text' }],
   ['homeEntity', { homeEntity: 1 }, { code: 'field-is-not', field: 'homeEntity', expected: 'an-entity-key' }],
-  ['dependentsFixedInGroup', { dependentsFixedInGroup: ['tool', 2] }, { code: 'field-is-not', field: 'dependentsFixedInGroup', expected: 'a-list-of-entity-keys' }],
+  ['dependentsFixedOnTrack', { dependentsFixedOnTrack: ['tool', 2] }, { code: 'field-is-not', field: 'dependentsFixedOnTrack', expected: 'a-list-of-entity-keys' }],
   ['launchSnapshot', { launchSnapshot: [] }, { code: 'field-is-not', field: 'launchSnapshot', expected: 'an-object' }],
   [
     'launchSnapshot.refs',

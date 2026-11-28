@@ -250,11 +250,11 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
 
   /**
    * What stage 2 would refuse, checked before the commit lands so that a refused Apply leaves main as it was: the stored pipeline moved,
-   * or a ticket started or took an entity the draft removes while the request waited.
+   * a ticket started or took an entity the draft removes while the request waited, or a track the draft edits changed or is landing.
    */
   function stageTwoRefusalOf(hold: AirlockHold, setupId: string, mainReading: ApplyMainReading): ApplyRequestReason | null {
     if (hold.board.storedPipelineMovedSince(setupId, mainReading)) return 'pipeline-moved';
-    return hold.board.entityChangeRefusalOf(setupId);
+    return hold.board.entityChangeRefusalOf(setupId) ?? hold.board.trackChangeRefusalOf(setupId);
   }
 
   /** Stage 2 at once, with no commit, when main already holds every draft's text: the commit landed, or User committed it by hand. */

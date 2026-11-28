@@ -316,10 +316,13 @@ interface LevelPart {
   readonly findings:      readonly BoardResearchFindingDocument[];
 }
 
-/** The forge's part is the record's own; an entity's is its part of the record, with no job and no question until it has one. */
+/**
+ * The forge's part is the record's own, and so is a proto-track's: its agent works in the board's record, scoped to the track. An entity's
+ * is its part of the record, with no job and no question until it has one.
+ */
 function levelPartOf(setup: LevelSessionFacts, level: PipelineLevel | null): LevelPart {
   const { record } = setup;
-  if (level === null || PipelineLevelModel.isForgeLevel(level)) {
+  if (level === null || level.kind !== 'entity') {
     return {
       agentJobId: record.agentJobId, agentJobState: setup.agentJobState, questions: record.questions, findings: record.findings
     };

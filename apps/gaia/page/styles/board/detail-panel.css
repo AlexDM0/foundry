@@ -24,9 +24,9 @@
 
 .board-detail-state-card .board-detail-figure { color: var(--ink); }
 
-.board-integration { font-family: var(--font-mono); font-size: var(--fs-micro); color: var(--ink-muted); }
+.board-track-landing { font-family: var(--font-mono); font-size: var(--fs-micro); color: var(--ink-muted); }
 
-.board-integration .board-integration-branch { font-weight: 500; color: var(--ink); }
+.board-track-landing .board-track-landing-branch { font-weight: 500; color: var(--ink); }
 
 .board-detail-ticket-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2); }
 
@@ -266,3 +266,17 @@ b.board-detail-figure { font-weight: 500; color: var(--ink); }
 .board-detail-job-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
 
 .board-detail-job-controls > .board-detail-input { height: 36px; padding: 0 10px; font-size: var(--fs-body); }
+
+/* Where a ticket no agent has picked up lands: the product owner's proposal in a dashed box, as it waits on User; then the choices. */
+.board-track-proposal { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px dashed var(--line-strong); border-radius: var(--r-2); }
+.board-track-proposal-head { margin: 0; font-size: var(--fs-small); color: var(--ink); }
+.board-track-proposal-key { margin-left: 8px; font-family: var(--font-mono); color: var(--ink-muted); }
+.board-track-proposal-reason { margin: 0; font-size: var(--fs-small); color: var(--ink-muted); }
+.board-track-proposal-siblings { margin: 0; font: var(--fs-small)/1.4 var(--font-mono); color: var(--ink-muted); }
+.board-where-it-lands-track { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.board-where-it-lands-label { font-size: var(--fs-micro); font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-4); }
+.board-where-it-lands-select { height: 30px; padding: 0 8px; font: var(--fs-small)/1 var(--font-ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-2); }
+.board-where-it-lands-select:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.board-where-it-lands-new { display: flex; flex-direction: column; gap: 8px; }
+.board-where-it-lands-branch { margin: 0; font: var(--fs-small)/1.4 var(--font-mono); color: var(--ink-muted); }
+.board-where-it-lands-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

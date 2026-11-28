@@ -1,7 +1,7 @@
 /**
- * The board model mapped out to the page's board contract, on a scratch forge's recorded board: every value reaches its page field, a
- * refusal as the forge's sentence byte for byte, a command-naming notice in Gaia's words; lists keep the forge's order; and the Markdown an
- * agent wrote reaches the page as HTML rendered here, its raw HTML escaped and a script-scheme link dropped.
+ * The board model mapped out to the page's board contract, on a scratch forge's recorded board: every value reaches its page field, a track's
+ * among them, a refusal as the forge's sentence byte for byte, a command-naming notice in Gaia's words; lists keep the forge's order; and an
+ * agent's Markdown reaches the page as HTML rendered here, its raw HTML escaped and a script-scheme link dropped.
  */
 import { describe, expect, test } from 'bun:test';
 import {
@@ -19,6 +19,8 @@ import {
 } from '../../../page/@types/board/BoardVocabulary.ts';
 import { createMarkdownRenderer }                          from '../../lib/markdown-render/MarkdownRenderer.ts';
 import type { BoardTranscriptEntry }                       from '../../shared/@types/board/BoardConversation.ts';
+import type { BoardPipelineTrackGates }                    from '../../shared/@types/board/BoardPipeline.ts';
+import type { BoardEpic, BoardTrack }                      from '../../shared/@types/board/BoardTicket.ts';
 import type { ForgeBoard }                                 from '../../shared/@types/board/ForgeBoard.ts';
 import { PAGE_CONTRACT_VERSIONS }                          from '../../shared/constants/PageContractVersions.ts';
 import { CommandAnswerIngestion }                          from '../forge-api/CommandAnswerIngestion.ts';
@@ -294,6 +296,97 @@ describe('the conversation documents', () => {
   test('pass over a key the model entry carries that the contract does not name', () => {
     const entryWithAnExtraKey = { ...EXAMPLE_TRANSCRIPT_ENTRY, exampleExtraKey: 'not in the contract' } as BoardTranscriptEntry;
     expect(BoardDocumentMapUtil.messageDocumentOf(entryWithAnExtraKey)).toEqual(BoardDocumentMapUtil.messageDocumentOf(EXAMPLE_TRANSCRIPT_ENTRY));
+  });
+});
+
+const EXAMPLE_TRACK: BoardTrack = {
+  kind:                     'proto',
+  branch:                   'example/track-example-track',
+  pendingKindSwitch:        { kind: 'normal', afterTicketId: '226' },
+  state:                    'merging-to-main',
+  mergeTicketId:            '240',
+  bringMainInTicketId:      null,
+  unsettledTicketIds:       [],
+  aheadOfMain:              4,
+  behindMain:               null,
+  mainLastInAt:             '2026-11-20T09:00:00+01:00',
+  ticketGateSets:           [{ ticketId: '227', gateSet: 'current' }],
+  dependenciesNotBroughtIn: [{ ticketId: '228', dependencyTicketId: '219' }],
+  offers:                   [
+    { kind: 'track-merge-to-main', offered: false, refusalText: 'Track example-track is merging to main with #240.' },
+    { kind: 'track-kind-switch-cancel', offered: true, refusalText: null },
+  ],
+};
+
+const EXAMPLE_TRACK_GATES: BoardPipelineTrackGates = {
+  gates: [{
+    name: 'smoke', run: 'bun run smoke', fix: null, runsIn: null, network: [], writes: []
+  }],
+  phases: { build: ['smoke'], review: [], merge: [] },
+};
+
+function boardWithTracks(board: ForgeBoard): ForgeBoard {
+  const [firstTicket, secondTicket, ...otherTickets] = board.page.tickets;
+  if (firstTicket === undefined || secondTicket === undefined) throw new Error('The recorded board holds two tickets.');
+  const trackEpic: BoardEpic = {
+    key:                 'example-track',
+    title:               'Example track',
+    slot:                3,
+    ticketIds:           [firstTicket.id],
+    ticketCountByStatus: {
+      'draft': 0, 'ready-for-review': 0, 'committed': 1, 'in-progress': 0, 'in-review': 0, 'reviewed': 0, 'delivered': 0, 'abandoned': 0
+    },
+    tokens:         0,
+    span:           null,
+    track:          EXAMPLE_TRACK,
+    mergedToMainAt: null,
+  };
+  const formerTrack: BoardEpic = {
+    ...trackEpic, key: 'former-track', track: null, mergedToMainAt: '2026-11-21T01:00:00+01:00'
+  };
+  const tickets = [
+    { ...firstTicket, track: 'example-track', trackMerge: 'merge-to-main' },
+    {
+      ...secondTicket,
+      trackProposal: {
+        epicKey: 'proposed-track', title: 'Proposed track', kind: 'normal', reason: null
+      }
+    },
+    ...otherTickets,
+  ] as const;
+  const forecasts = [{
+    ticketId:         firstTicket.id,
+    steps:            [{ kind: 'integrate', target: 'example/track-example-track', track: 'example-track' }, { kind: 'await-merge-with-main', track: 'example-track' }],
+    currentStepIndex: null,
+    dependents:       [],
+  }] as const;
+  const { applied, setup } = board.pipeline;
+  if (applied.readingVerdict !== 'readable' || setup === null) throw new Error('The recorded board holds a readable pipeline and an open setup.');
+  return {
+    ...board,
+    page:            { ...board.page, tickets, facts: { ...board.page.facts, epics: [trackEpic, formerTrack] } },
+    ticketForecasts: forecasts,
+    pipeline:        {
+      ...board.pipeline,
+      applied: {
+        ...applied,
+        pipeline:    { ...applied.pipeline, tracks: { 'example-track': EXAMPLE_TRACK_GATES } },
+        trackLevels: [{
+          epicKey: 'example-track', title: 'Example track', gates: EXAMPLE_TRACK_GATES, inFlightTicketIds: ['227']
+        }],
+      },
+      setup: { ...setup, record: { ...setup.record, openedAtTrack: 'example-track', tracks: { 'example-track': { check: null } } } },
+    },
+  };
+}
+
+describe('boardDocumentOf, on a board with tracks', () => {
+  test('carries every value of a track, a ticket\'s line and proposal, the track forecast steps and a proto-track\'s gates to the page', async () => {
+    const board = boardWithTracks(await recordedBoardModel());
+    const document = BoardDocumentMapUtil.boardDocumentOf(board, markdownLeftAsWritten);
+    expect(Object.fromEntries(pageLeavesOf(document))).toEqual(Object.fromEntries(modelLeavesOf(board)));
+    expect(document.page.facts.epics[0]?.track?.offers[0]?.refusalText).toBe('Track example-track is merging to main with #240.');
+    expect(document.page.facts.epics[1]).toMatchObject({ track: null, mergedToMainAt: '2026-11-21T01:00:00+01:00' });
   });
 });
 

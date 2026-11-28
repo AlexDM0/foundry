@@ -1,13 +1,18 @@
 import type { LineEnding, TicketStatus } from './Ticket.ts';
+import type { TrackFacts, TrackMark }    from './Track.ts';
 
 /** An epic has no lifecycle of its own: everything about its progress is derived from the tickets naming it. */
 export interface EpicFrontmatter {
-  key:   string;
-  title: string;
+  key:             string;
+  title:           string;
   /** The epic's colour, from 1 to `EPIC_COLOUR_SLOT_COUNT`, assigned once when it is added. */
-  slot:  number;
+  slot:            number;
+  /** Present while the epic is a track. */
+  track?:          TrackMark;
+  /** When the track's Merge to main landed; the epic is a plain epic since. */
+  mergedToMainAt?: string;
   /** Every frontmatter line the model does not own, in original order, so a rewrite does not eat it. */
-  extra: Array<[key: string, rawValue: string]>;
+  extra:           Array<[key: string, rawValue: string]>;
 }
 
 export interface Epic {
@@ -45,4 +50,6 @@ export interface EpicRollup {
   tokens:              number;
   /** Null while none of those rows has started. */
   span:                EpicSpan | null;
+  track:               TrackFacts | null;
+  mergedToMainAt:      string | null;
 }

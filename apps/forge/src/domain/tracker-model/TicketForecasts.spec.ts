@@ -1,22 +1,23 @@
 /**
- * The ticket forecast Hephaestus serves: only a committed, in-progress or in-review ticket with a pipeline has one, starting at the step
- * under way or the next; its steps follow the pipeline's gates, review, merge approval and group with the Playbook's own attempt and round,
- * and on a pipeline with entities Customs names the ticket's own entity's gates.
+ * The ticket forecast Hephaestus serves: only a committed, in-progress or in-review ticket with a pipeline has one, and a ticket landed on
+ * its track, starting at the step under way or the next; its steps follow the pipeline's gates, review, merge approval and line with the
+ * Playbook's own attempt and round, and on a pipeline with entities Customs names the ticket's own entity's gates.
  */
 import { describe, expect, test } from 'bun:test';
 
-import { boardFixture, ticketFixture }             from '../../testing/BoardFixtures.ts';
-import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen } from '../../testing/GreenQueue.ts';
-import type { JobLaunch }                          from './@types/Job.ts';
-import type { Pipeline, PipelineEntity }           from './@types/Pipeline.ts';
-import type { Ticket, TicketStatus }               from './@types/Ticket.ts';
-import type { TicketForecast }                     from './@types/TicketForecast.ts';
-import type { MergeTargetOf }                      from './AirlockClaims.ts';
-import type { Board }                              from './Board.ts';
+import { boardFixture, epicFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen }  from '../../testing/GreenQueue.ts';
+import type { JobLaunch }                           from './@types/Job.ts';
+import type { Pipeline, PipelineEntity }            from './@types/Pipeline.ts';
+import type { Ticket, TicketStatus }                from './@types/Ticket.ts';
+import type { TicketForecast }                      from './@types/TicketForecast.ts';
+import type { MergeTargetOf }                       from './AirlockClaims.ts';
+import type { Board }                               from './Board.ts';
+import { TicketLineUtil }                           from './utils/TicketLineUtil.ts';
 
 const AT = '2026-11-10T10:00:00+01:00';
 
-const targetOf: MergeTargetOf = (ticket) => (ticket.group === undefined || ticket.releasesGroup === true ? 'main' : `group-${ticket.group}`);
+const targetOf: MergeTargetOf = (line) => TicketLineUtil.targetBranchOf(line, { mainLine: 'main', trackBranchPrefix: 'track-' });
 
 const PIPELINE_WITH_REVIEW: Pipeline = {
   version: 5,
@@ -37,7 +38,7 @@ function launchOf(kind: 'build' | 'review', ticketId: string, attempt: number): 
 }
 
 function boardOf(tickets: Ticket[], pipeline: Pipeline | null = PIPELINE_WITH_REVIEW): Board {
-  return boardFixture({ tickets, ...(pipeline === null ? {} : { pipeline }) }).board;
+  return boardFixture({ tickets, epics: [epicFixture({ key: 'account', track: { kind: 'normal' } })], ...(pipeline === null ? {} : { pipeline }) }).board;
 }
 
 function forecastOf(board: Board, ticketId: string, rule: MergeTargetOf | null = targetOf): TicketForecast | undefined {
@@ -186,25 +187,35 @@ describe('what the pipeline and the targets add', () => {
     expect(forecastOf(board, '002')?.steps).toEqual([{ kind: 'land', target: 'main' }]);
   });
 
-  test('a group\'s ticket integrates into its group\'s branch, and its release ticket lands', () => {
+  test('a track\'s ticket integrates into its track\'s branch and then waits for the track\'s merge to main; its merge-to-main ticket lands', () => {
     const board = boardOf([
-      ticketFixture({ id: '001', status: 'committed', group: 'account' }),
+      ticketFixture({ id: '001', status: 'committed', epics: ['account'] }),
       ticketFixture({
-        id: '002', status: 'committed', group: 'account', releasesGroup: true
+        id: '002', status: 'committed', epics: ['account'], trackMerge: 'merge-to-main'
       }),
     ]);
-    expect(forecastOf(board, '001')?.steps.at(-1)).toEqual({ kind: 'integrate', target: 'group-account', group: 'account' });
+    expect(forecastOf(board, '001')?.steps.slice(-2)).toEqual([
+      { kind: 'integrate', target: 'track-account', track: 'account' },
+      { kind: 'await-merge-with-main', track: 'account' },
+    ]);
     expect(forecastOf(board, '002')?.steps.at(-1)).toEqual({ kind: 'land', target: 'main' });
   });
 
-  test('without a target rule every target is null', () => {
-    const board = boardOf([ticketFixture({ id: '001', status: 'committed', group: 'account' }), ticketFixture({ id: '002', status: 'committed' })]);
+  test('a ticket landed on its track has a forecast of its wait for the track\'s merge to main alone', () => {
+    const board = boardOf([ticketFixture({ id: '001', status: 'reviewed', epics: ['account'] }), ticketFixture({ id: '002', status: 'reviewed' })]);
+    expect(forecastOf(board, '001')).toMatchObject({ steps: [{ kind: 'await-merge-with-main', track: 'account' }], currentStepIndex: null });
+    expect(forecastOf(board, '002')).toBeUndefined();
+  });
+
+  test('without a target rule every target is null, and merge approval adds its step on the main line only', () => {
+    const board = boardOf([ticketFixture({ id: '001', status: 'committed', epics: ['account'] }), ticketFixture({ id: '002', status: 'committed' })]);
     board.setApproval('merge', true, AT);
-    expect(forecastOf(board, '001', null)?.steps.slice(-2)).toEqual([
-      { kind: 'merge-approval', target: null },
-      { kind: 'integrate', target: null, group: 'account' },
+    expect(forecastOf(board, '001', null)?.steps.slice(-3)).toEqual([
+      { kind: 'review', round: 1, jobId: null },
+      { kind: 'integrate', target: null, track: 'account' },
+      { kind: 'await-merge-with-main', track: 'account' },
     ]);
-    expect(forecastOf(board, '002', null)?.steps.at(-1)).toEqual({ kind: 'land', target: null });
+    expect(forecastOf(board, '002', null)?.steps.slice(-2)).toEqual([{ kind: 'merge-approval', target: null }, { kind: 'land', target: null }]);
   });
 });
 

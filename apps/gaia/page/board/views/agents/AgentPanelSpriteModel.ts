@@ -81,7 +81,6 @@ const COPY_ROWS: readonly CopyRow[] = Object.freeze([
   { intent: 'interview', matches: runningAs('product-owner') },
   { intent: 'survey', matches: runningAs('pipeline-agent') },
   { intent: 'merge', matches: (job) => runningAs('merge')(job) || runningAs('merge-agent')(job) },
-  { intent: 'fasten', matches: runningAs('refresh') },
   { intent: 'research', matches: runningAs('assistant') },
 ] satisfies CopyRow[]);
 

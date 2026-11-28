@@ -37,9 +37,6 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-unheld","ticketId":"001","fields":{}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-interrupted-hold-lifted","ticketId":"004","fields":{"hold":"interrupted:merge"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"worktree-repaired","ticketId":"001","fields":{"step":"prune","patchPath":null}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-release-marked","ticketId":"002","fields":{"group":"example-shop"}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-release-cleared","ticketId":"002","fields":{}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-grouped","ticketId":"004","fields":{"group":"example-shop"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"dependent-fix-filed","ticketId":"004","fields":{"entity":"web","fixTicketIds":["002"]}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"epic-added","epicKey":"example-checkout","fields":{"title":"Example checkout redesign"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"epic-edited","epicKey":"example-checkout","fields":{"title":"Example checkout overhaul"}}',
@@ -188,6 +185,13 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-approved","ticketId":"004","fields":{"document":"spec","number":1,"by":"person"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-mode-set","ticketId":"004","fields":{"document":"plan","mode":"auto-apply"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-snapshot-touched","ticketId":"004","fields":{"document":"plan","jobId":"J9","checks":["V16"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-track-proposal-set","ticketId":"010","fields":{"epicKey":"shop","title":"Shop","trackKind":"normal","reason":"At once"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"epic-track-marked","epicKey":"shop","fields":{"trackKind":"normal","byTicketId":"010"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"track-kind-pending-set","epicKey":"shop","fields":{"trackKind":"proto","afterTicketId":"010"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"track-kind-pending-cleared","epicKey":"shop","fields":{"cause":"user"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"track-kind-set","epicKey":"shop","fields":{"trackKind":"proto"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"track-merge-filed","epicKey":"shop","fields":{"ticketId":"011","trackMerge":"merge-to-main"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"track-merged-to-main","epicKey":"shop","fields":{"commit":"e5f6071","ticketIds":["011","010"]}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"tracker-cleared","fields":{}}',
 ];
 

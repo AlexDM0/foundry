@@ -7,12 +7,32 @@ import { describe, expect, test } from 'bun:test';
 import { BOARD_COMMAND_SAMPLES, DRAFT_EDIT_SAMPLES } from '../../../testing/BoardCommandSamples.ts';
 import { BoardCommandMappingUtil }                   from './BoardCommandMappingUtil.ts';
 
+/** The one kind whose fields the model shapes differently: a new track's choice holds the model's track proposal. */
+const KINDS_THE_MODEL_RESHAPES: readonly string[] = ['ticket-track-set'];
+
 describe('a board command', () => {
-  for (const command of Object.values(BOARD_COMMAND_SAMPLES)) {
+  for (const command of Object.values(BOARD_COMMAND_SAMPLES).filter((sample) => !KINDS_THE_MODEL_RESHAPES.includes(sample.kind))) {
     test(`${command.kind} maps to forge's command of the same kind with equal fields`, () => {
       expect<unknown>(BoardCommandMappingUtil.controlCommandOf(command)).toEqual(command);
     });
   }
+
+  test('a line choice of a new track maps to the model\'s proposal, and the other choices as sent', () => {
+    expect(BoardCommandMappingUtil.controlCommandOf(BOARD_COMMAND_SAMPLES['ticket-track-set'])).toEqual({
+      kind:             'ticket-track-set',
+      ticketReferences: ['7', '8'],
+      line:             {
+        kind:     'new-track',
+        proposal: {
+          epicKey: 'checkout-redesign', title: 'Checkout redesign', kind: 'proto', reason: 'The new checkout lands as one.'
+        }
+      },
+    });
+    expect(BoardCommandMappingUtil.controlCommandOf({ kind: 'ticket-track-set', ticketReferences: ['7'], line: { kind: 'main-line' } }))
+      .toEqual({ kind: 'ticket-track-set', ticketReferences: ['7'], line: { kind: 'main-line' } });
+    expect(BoardCommandMappingUtil.controlCommandOf({ kind: 'ticket-track-set', ticketReferences: ['7'], line: { kind: 'track', epicKey: 'search' } }))
+      .toEqual({ kind: 'ticket-track-set', ticketReferences: ['7'], line: { kind: 'track', epicKey: 'search' } });
+  });
 
   test('an optional field the body did not send stays absent', () => {
     const mapped = BoardCommandMappingUtil.controlCommandOf({ kind: 'job-fresh', jobId: 'J1' });

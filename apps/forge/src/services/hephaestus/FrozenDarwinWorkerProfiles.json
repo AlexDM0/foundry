@@ -7,7 +7,7 @@
       "/example/repository/.forge-worktrees/ticket-007/.claude",
       "/example/repository/.git/packed-refs",
       "/example/repository/.git/refs/heads/main",
-      "/example/repository/.git/refs/heads/group-example",
+      "/example/repository/.git/refs/heads/track-example",
       "/example/repository/.git/refs/heads/ticket-003",
       "/example/repository/.git/refs/heads/ticket-009",
       "/example/repository/.git/worktrees/ticket-003"
@@ -131,7 +131,7 @@
       "/example/repository/.forge-worktrees/ticket-007/.claude",
       "/example/repository/.git/packed-refs",
       "/example/repository/.git/refs/heads/main",
-      "/example/repository/.git/refs/heads/group-example",
+      "/example/repository/.git/refs/heads/track-example",
       "/example/repository/.git/refs/heads/ticket-003",
       "/example/repository/.git/refs/heads/ticket-009",
       "/example/repository/.git/worktrees/ticket-003"
@@ -255,7 +255,7 @@
       "/example/repository/.forge-worktrees/ticket-007/.claude",
       "/example/repository/.git/packed-refs",
       "/example/repository/.git/refs/heads/main",
-      "/example/repository/.git/refs/heads/group-example",
+      "/example/repository/.git/refs/heads/track-example",
       "/example/repository/.git/refs/heads/ticket-003",
       "/example/repository/.git/refs/heads/ticket-009",
       "/example/repository/.git/worktrees/ticket-003"
@@ -291,7 +291,7 @@
       "/example/repository/.forge-worktrees/ticket-007/.claude",
       "/example/repository/.git/packed-refs",
       "/example/repository/.git/refs/heads/main",
-      "/example/repository/.git/refs/heads/group-example",
+      "/example/repository/.git/refs/heads/track-example",
       "/example/repository/.git/refs/heads/ticket-003",
       "/example/repository/.git/refs/heads/ticket-009",
       "/example/repository/.git/worktrees/ticket-003"
@@ -327,7 +327,7 @@
       "/example/repository/.forge-worktrees/ticket-007/.claude",
       "/example/repository/.git/packed-refs",
       "/example/repository/.git/refs/heads/main",
-      "/example/repository/.git/refs/heads/group-example",
+      "/example/repository/.git/refs/heads/track-example",
       "/example/repository/.git/refs/heads/ticket-003",
       "/example/repository/.git/refs/heads/ticket-009",
       "/example/repository/.git/worktrees/ticket-003"
@@ -454,7 +454,7 @@
       "/example/repository/.forge-worktrees/ticket-007/.claude",
       "/example/repository/.git/packed-refs",
       "/example/repository/.git/refs/heads/main",
-      "/example/repository/.git/refs/heads/group-example",
+      "/example/repository/.git/refs/heads/track-example",
       "/example/repository/.git/refs/heads/ticket-003",
       "/example/repository/.git/refs/heads/ticket-009",
       "/example/repository/.git/worktrees/ticket-003"
@@ -581,7 +581,7 @@
       "/example/repository/.forge-worktrees/ticket-007/.claude",
       "/example/repository/.git/packed-refs",
       "/example/repository/.git/refs/heads/main",
-      "/example/repository/.git/refs/heads/group-example",
+      "/example/repository/.git/refs/heads/track-example",
       "/example/repository/.git/refs/heads/ticket-003",
       "/example/repository/.git/refs/heads/ticket-009",
       "/example/repository/.git/worktrees/ticket-003"
@@ -620,7 +620,7 @@
       "/example/repository/.forge-worktrees/ticket-007/.claude",
       "/example/repository/.git/packed-refs",
       "/example/repository/.git/refs/heads/main",
-      "/example/repository/.git/refs/heads/group-example",
+      "/example/repository/.git/refs/heads/track-example",
       "/example/repository/.git/refs/heads/ticket-003",
       "/example/repository/.git/refs/heads/ticket-009",
       "/example/repository/.git/worktrees/ticket-003"

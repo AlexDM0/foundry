@@ -120,7 +120,7 @@ in a folder:
   ([platform status](development/platform-status.md)). It protects `.claude/`, `.mcp.json` and any `<data>/` at any
   depth;
 - may change its own folder and the paths of `reach` (`gate reach`), which Customs holds;
-- watches only its own refs: its namespace, its main line, its group branches and its own worktrees. Another tracker's
+- watches only its own refs: its namespace, its main line, its track branches and its own worktrees. Another tracker's
   branch, a person's checkout, a stash or a tag fails none of its jobs;
 - holds a held main line only while the paths a fast-forward changes are dirty in the main checkout.
 
@@ -129,14 +129,15 @@ The trackers of a repository meet in `<git common dir>/forge/`, which every work
 | file | holds |
 |---|---|
 | `trackers.json` | `{ version: 1, trackers: { <trackerId>: { prefix, branchNamespace } } }`: each tracker in a folder or with a namespace, which `init` and `namespace` write and check. A bare tracker at the root is not listed. |
-| `landings.jsonl` | One line per landing, `{ version: 1, trackerId, target, previousTip, commit }`, appended by each tracker in a folder. A sibling's journaled move of the target requeues a merge silently, as the tracker's own recorded landing does, and never counts toward parking; a move that no line names is `target-moved` as before. A landing a stop cut off between its fast-forward and its line gets the line when its rerun finds the commit already landed. |
+| `landings.jsonl` | One line per landing, `{ version: 1, trackerId, target, previousTip, commit }`, `target` the main line or a track branch (`track-<key>`, with the namespace), appended by each tracker in a folder. A sibling's journaled move of the target requeues a merge silently, as the tracker's own recorded landing does, and never counts toward parking; a move that no line names is `target-moved` as before. A landing a stop cut off between its fast-forward and its line gets the line when its rerun finds the commit already landed. |
 | `landings.lock` | The lock folder a landing holds only around its tip check, fast-forward and journal line, and `init` around a change of the list. A landing that finds it held is refused `landing-lock-held`, keeps its slot and tries again on a later sweep. |
 
 ### Locking
 
 Every mutating command takes the tracker's lock. It reads, changes and writes in one hold, in this order:
 `progress.json`, `pipeline.json` when it changed, `constitution-sources.json` when an Apply stored the constitution's
-sources, the tickets, each changed ticket's documents (every version's text before the record naming it), the epics,
+sources, the tickets, each changed ticket's documents (every version's text before the record naming it), the epics
+(after `pipeline.json`, so a track's gate set is stored before its mark),
 the filing drafts, `gate-profiles.json` when a profile move changed it, `log.jsonl`
 when it logged something, then `pipeline-setup.json` when a setup move changed or removed it. A ticket file is
 therefore never ahead of the progress file, a log line never describes a change that was not stored, and an Apply
@@ -468,7 +469,7 @@ priority resolved to their defaults.
 | `tasks` | The rows: the unsettled ones, or every one under `--full`. |
 | `log` | The worded log, directly after `tasks`. |
 | `tickets` | The tickets: the unsettled ones, or every one under `--full`. Each carries `epics`, its list in order, empty when it has none. |
-| `epics` | Every epic with its roll-up (see [Epics](#epics)). |
+| `epics` | Every epic with its roll-up (see [Epics](#epics)), its `track` and `mergedToMainAt` included. |
 | `drafts` | Every open filing draft (see [Drafts](#drafts)). |
 | `concurrency` | `limit`, `agentsInFlight`, `freeSlots`, `readyTicketIds`, `hephaestusState`, `heldTicketIds`, then `inProgressTicketIds` and `inProgressReviewOfIds`. |
 | `concurrency.inProgressTicketIds` | The `ticket` of every `in-progress` row that has one. |
@@ -478,8 +479,8 @@ priority resolved to their defaults.
 | `confinementSource` | Whose probe gave `confinement`: `hephaestus` when a live Hephaestus answered its `/api/state` with the Hephaestus lock's token, so a sandboxed caller prints Hephaestus's word; `this-process` when none answered and this process probed itself. |
 | `pipelineIsSet` | `true` when `<data>/pipeline.json` reads as a pipeline; `false` when none is stored, or it is older or malformed. Only Apply or a `gate` verb writes it. |
 | `omitted` | Working view only: `settledTasks`, `settledTickets`, `olderLogEntries`, and `freeStandingTasks` under `--tickets-only`. |
-| `reviewWaitingTickets` | `{ id, model, effort }` for every `in-review` ticket whose id is not in `inProgressReviewOfIds`, a held one included; `heldTicketIds` says which are held. A group awaiting its release is left out. |
-| `pausedBuilds` | `{ id, note, priority, model, effort }` for every `in-progress` ticket whose row is `paused`, `note` being that row's note, whoever paused it. A group awaiting its release is left out. |
+| `reviewWaitingTickets` | `{ id, model, effort }` for every `in-review` ticket whose id is not in `inProgressReviewOfIds`, a held one included; `heldTicketIds` says which are held. |
+| `pausedBuilds` | `{ id, note, priority, model, effort }` for every `in-progress` ticket whose row is `paused`, `note` being that row's note, whoever paused it. |
 | `ticketRows` | `{ id, row, reviewBars }` for each ticket the document lists, in its order, so the working view covers only the unsettled tickets. `row` is `{ id, status, note }` of the row the ticket's `task` names, or `null`. `reviewBars` are `{ id, status, round }` of the rows whose `reviewOf` is the ticket, one another ticket owns included, as `inProgressReviewOfIds` reads them, oldest filed first, `round` being the stored `reviewBarRound` and absent where the bar stores none. |
 | `tokensByOwner` | The human output's breakdown over every row, whatever the flags: `{ owners: [{ owner, tokens, rows }], withoutOwner: { tokens, rows }, withoutTokens: { rows } }`, whose owner and `withoutOwner` tokens add up to the reported total. |
 | `ticketCountByStatus` | Every ticket on the board counted per status, settled ones included, every status present, zero or not, so a reader totalling the board needs no `--full`. |
@@ -490,8 +491,9 @@ priority resolved to their defaults.
 
 #### Ready tickets
 
-A ticket is ready when it is committed and every ticket it depends on is reviewed or delivered; priority never keeps a
-ticket from being ready, it only orders them.
+A ticket is ready when it is committed and every ticket it depends on is settled for it: reviewed or delivered when
+the dependency is on the main line or on the ticket's own track, delivered when it is on another track
+([Tracks](#tracks)). Priority never keeps a ticket from being ready, it only orders them.
 
 - `readyTicketIds` orders them high priority first, then normal, then low.
 - Within a priority they go by readiness: the log position of the ticket's latest `ticket-committed` or
@@ -500,18 +502,8 @@ ticket from being ready, it only orders them.
 - Then lowest id first.
 
 `readyTickets` lists the same tickets in the same order as `{ id, priority, model, effort }` with the defaults resolved,
-plus `group` on a ticket that has one (absent otherwise, as in `tickets`) and `held: true` on a held one, so a reader
-derives none of them itself.
-
-#### A group awaiting its release
-
-While a [group](glossary.md#group) has a release ticket (see `ticket release-of`) that is neither delivered nor
-abandoned, every ticket of that group is left out of `readyTicketIds`, `readyTickets`, `reviewWaitingTickets` and
-`pausedBuilds`, though Hephaestus still builds them. Once the release ticket is delivered or abandoned, the group has
-no release ticket, so its remaining open tickets list as any other. A group with no release ticket lists as ungrouped
-tickets do.
-
-> **As built.** Group tickets missing from the ready ids.
+plus `track`, the key of its track's epic, on a ticket on a track (absent on the main line) and `held: true` on a
+held one, so a reader derives none of them itself. A track ticket lists as any other.
 
 ### Tasks
 
@@ -553,7 +545,7 @@ model and effort are stored and shown, and no launch reads them.
 
 | command | what it does |
 |---|---|
-| `ticket add "<title>" --type ticket\|bug\|research [--priority low\|normal\|high] [--size XS\|S\|M\|L\|XL\|XXL] [--model <m>] [--effort <e>] [--group <name>] [--depends-on <ids>] [--epic <keys>] [--network <domains>] [--entity <key>] [--introduced-by <id>] [--found-in-review <id>] [--body <markdown>] [--body-file <path\|->] [--at <when>]` | File a draft ticket, status `draft`, with no row at any priority and no task id spent: `ticket ready` makes it `committed` and files its row. [Its options and refusals](#ticket-add) are below. |
+| `ticket add "<title>" --type ticket\|bug\|research [--priority low\|normal\|high] [--size XS\|S\|M\|L\|XL\|XXL] [--model <m>] [--effort <e>] [--track <key> \| --new-track <key> --track-title "<title>" [--track-kind normal\|proto] [--track-reason <text>]] [--depends-on <ids>] [--epic <keys>] [--network <domains>] [--entity <key>] [--introduced-by <id>] [--found-in-review <id>] [--body <markdown>] [--body-file <path\|->] [--at <when>]` | File a draft ticket, status `draft`, with no row at any priority and no task id spent: `ticket ready` makes it `committed` and files its row. [Its options and refusals](#ticket-add) are below. |
 | `ticket edit <id> [--title "<title>"] [--append] [--body <markdown>] [--body-file <path\|->] [--at <when>] [--json]` | Rename a ticket with `--title`, replace its body with `--body` or `--body-file` (`-` reads standard input), or with `--append` add to its end. Only a draft or a ticket in `ready-for-review` is edited: a committed ticket's content is fixed; [the rules](#ticket-edit) are below. |
 | `ticket ready <id> [<id>...] [--at <when>] [--json]` | Ready draft tickets, or tickets in `ready-for-review`, to build, all or nothing in one lock hold: each becomes `committed` with a `committed` row at any priority, and one `ticket-committed` line is logged per ticket. [Its refusals](#ticket-ready) are below. |
 | `ticket unready <id> [--at <when>] [--json]` | Put a committed ticket no job has taken back into `draft` in one lock hold, to edit it there: its row and its kept content go, everything else stays, and one `ticket-unreadied` line is logged. [Its refusals](#ticket-unready) are below. |
@@ -564,11 +556,10 @@ model and effort are stored and shown, and no launch reads them.
 | `ticket size <id> XS\|S\|M\|L\|XL\|XXL [--at <when>]` | Change a ticket's size, in any status, with one `ticket-size-changed` log line. A size outside the list, in capitals only, and an unchanged size are refused at exit 1 with nothing written. |
 | `ticket network <id> <domain>... \| --clear [--at <when>] [--json]` | Set the public domains the ticket's agents may reach, comma- or space-separated, stored lower case and once each as the frontmatter key `network`; `--clear` removes the key. One `ticket-network-set` log line, `updated` not stamped; [its refusals](#ticket-network) are below. |
 | `ticket entity <id> <key> --reason <text> [--at <when>] [--json]` | In a forge with entities, name the entity whose pipeline builds the ticket, stored as the frontmatter key `entity`, and say why. One `entity-assigned` log line holds the reason and who assigned it; `updated` is not stamped. [Who runs it and its refusals](#ticket-entity) are below. |
-| `ticket group <id> <name> [--at <when>] [--json]` | Put a ticket that has no group into one, a started ticket too, stored as the frontmatter key `group`: its next landing goes to `group-<name>`, and the group's release takes it to the main line. One `ticket-grouped` log line; `updated` is not stamped. Refused at exit 1, writing nothing, on a ticket already in a group (`ticket-already-in-a-group`), on a delivered or abandoned ticket (`group-of-a-settled-ticket`), and on a name `ticket add --group` refuses (`malformed-group-name`, `group-name-case-twin`). `--json` prints the ticket. No role an agent runs under may relay it. |
+| `ticket track <id> [<id>...] --main-line \| --on <key> \| --new <key> --title "<title>" [--kind normal\|proto] [--reason <text>] [--at <when>] [--json]` | Set where tickets no agent has picked up land: the main line, a [track](#tracks), or a proposed new track. [Its rules and refusals](#ticket-track) are below. |
 | `ticket hold <id> [--reason <text>] [--at <when>]` | Pause a ticket between build and review, or between review rounds, without pausing Hephaestus. While the frontmatter's `hold` key is set (to the reason, empty without one) Hephaestus launches no builder or reviewer for it, and `status --json` lists it in `concurrency.heldTicketIds` and marks its `readyTickets` entry `held: true`. An agent already running is never interrupted. One log line; refused at exit 1 on a delivered or abandoned ticket and on one already held. |
 | `ticket unhold <id> [--at <when>]` | Lift the hold, with one log line; the step it held starts at Hephaestus's next [Pass](glossary.md#pass). On a ticket in progress whose row is paused, a last line says to resume it with `task start <row>`, since Hephaestus never takes a paused row over. Refused at exit 1 on a delivered or abandoned ticket and on one not held. |
-| `ticket release-of <id> [--clear] [--at <when>] [--json]` | Mark a ticket as its group's release ticket, the one whose release takes the group's work to the main line, or with `--clear` remove the mark. [The rules](#ticket-release-of) are below. |
-| `ticket epic <id> [<key>...] \| --add <keys> \| --remove <keys> [--at <when>] [--json]` | Set the epics a ticket belongs to, in order: the first is its primary epic. Bare keys replace its list and no keys clears it; `--add` appends (a key already there keeps its place), `--remove` takes keys out. Either beside bare keys, or the two together, is refused as ambiguous at exit 1, and a key naming no epic is refused at exit 1 with nothing written. One log line, `Ticket #003 belongs to epics checkout-redesign, search`; `updated` is not stamped. `--json` prints the ticket with `added` and `dropped`. Epics never affect launching, concurrency or release: that is `group`. |
+| `ticket epic <id> [<key>...] \| --add <keys> \| --remove <keys> [--at <when>] [--json]` | Set the epics a ticket belongs to, in order: the first is its primary epic. Bare keys replace its list and no keys clears it; `--add` appends (a key already there keeps its place), `--remove` takes keys out. Either beside bare keys, or the two together, is refused as ambiguous at exit 1, and a key naming no epic is refused at exit 1 with nothing written. One log line, `Ticket #003 belongs to epics checkout-redesign, search`; `updated` is not stamped. `--json` prints the ticket with `added` and `dropped`. A track epic decides where the ticket lands; every other epic only labels it. A list naming two track epics is refused (`ticket-on-two-tracks`), and adding or removing a track epic is refused as `ticket track` refuses a change of line. |
 | `ticket introduced-by <id> [<cause id>] [--at <when>] [--json]` | Name the delivered ticket whose change introduced a bug, stored as its `introducedBy`; no cause, or an empty one, removes the key. Refused at exit 1 with nothing written when the ticket is not a bug, or the cause does not exist, is the ticket itself or is not delivered. One log line, `Ticket #007 introduced by #005`; `updated` is not stamped, and every other line of the file is kept. `--json` prints the ticket. |
 | `ticket depends <id> [<id>...] \| --add <ids> \| --remove <ids> [--json]` | Set the tickets this one waits on: bare ids replace its list, no ids clears it, `--add 3,4` appends and `--remove 3,4` takes ids out. [The output and refusals](#ticket-depends) are below. |
 | `ticket link <ticketId> <taskId> [--force]` | Point a ticket at an existing row instead of the one it filed. Refused when that row already belongs to another ticket, unless `--force`, which unlinks it there first. |
@@ -585,12 +576,18 @@ model and effort are stored and shown, and no launch reads them.
   edit everything below the frontmatter freely.
 - A draft ticket is edited without `--force`.
 - `--depends-on 3,4` files it already waiting on those tickets.
-- `--group checkout-redesign` files it in that group. A group name is lower-case letters and digits in words joined by
-  single hyphens, the same rule on every OS, since it names the branch and folder `group-<name>`; any other name, or
-  one that differs from an existing group only in case, is refused at exit 1 with nothing written. A stored group
-  that breaks the rule is never migrated: launching its job fails with advice to file its tickets again.
-- `--epic checkout-redesign,search` files it in those epics, the first its primary one. An epic that does not exist is
-  refused at exit 1 with nothing written.
+- `--track checkout-redesign` files it on that [track](#tracks): the track's epic goes first in `epics`. An epic that
+  is not a track (`not-a-track`) or a track that merges to main (`track-is-merging-to-main`) is refused at exit 1 with
+  nothing written.
+- `--new-track checkout-redesign --track-title "Checkout redesign"` files it with a track proposal, stored as the
+  `proposedTrack` keys and realised when the ticket moves to `committed`; no epic is made at filing. `--track-kind
+  proto` proposes a proto-track (`normal` by default), and `--track-reason` says why in one sentence. Refused at exit 1
+  with nothing written: a malformed key (`malformed-epic-key`), a key that is a track already
+  (`track-proposal-names-a-track`), the key of a former track (`track-proposal-of-a-former-track`), and an `--epic`
+  that names a track (`ticket-on-two-tracks`). `--track` and `--new-track` together, or `--track-title`, `--track-kind`
+  or `--track-reason` without `--new-track`, are refused by the usage.
+- `--epic checkout-redesign,search` files it in those epics, the first its primary one. An epic that does not exist, or
+  a second track epic, is refused at exit 1 with nothing written.
 - `--introduced-by 5` stores `introducedBy`, refused at exit 1 with nothing written as `ticket introduced-by` refuses
   it.
 - `--found-in-review 5` stores `foundInReview`, the ticket whose review found this one, refused at exit 1 with nothing
@@ -602,8 +599,9 @@ model and effort are stored and shown, and no launch reads them.
   (`unknown-entity`).
 - `--size M` stores `size`, the expected change in code lines, comments and docs not counted: XS ≤ 20, S ≤ 100, M ≤ 300,
   L ≤ 750, XL ≤ 1500, XXL beyond.
-- A worker's low finding relayed under a job gets the tickets of that job in `dependsOn` and, when one of them has a
-  group, that group. Then it is submitted at once, as `ticket submit` does.
+- A worker's low finding relayed under a job gets the tickets of that job in `dependsOn`, and their track when all of
+  them are on that one track, it is not frozen and none is a merge-to-main ticket. Then it is submitted at once, as
+  `ticket submit` does. A worker names neither `--track` nor `--new-track`.
 
 A model, effort or size outside the lists, or `--body` and `--body-file` together, is refused at exit 1 with nothing
 written.
@@ -667,8 +665,9 @@ prints the ticket, or with several ids the list.
 
 Puts a committed ticket back into `draft`, where its title and body are edited; it is the only way back, since `ticket
 status` refuses a move to `draft` (`move-to-draft`). The ticket loses its row and its `contentHash`, its `updated` is
-stamped, and `Ticket #003 unreadied` is logged; its priority, entity, group, epics, dependencies and hold stay. It
-prints `Ticket #003 is a draft again` and how to edit and commit it; `--json` prints the ticket. It is committed again
+stamped, and `Ticket #003 unreadied` is logged; its priority, entity, epics, track proposal, dependencies and hold stay.
+It prints `Ticket #003 is a draft again` and how to edit and commit it; `--json` prints the ticket. It is committed
+again
 as any draft is: User's `ticket ready`, which is itself the review, or a filer's `ticket submit`, which stops at
 `ready-for-review` while ticket review is on. Refused at exit 1 with nothing written:
 
@@ -707,22 +706,28 @@ reads `Ticket #003 belongs to entity web: <reason>`, its record `{entity, reason
 - under a product owner's job, a ticket that is neither its own draft ticket nor ready for review or committed
   (`not-own-draft-or-unclaimed-ticket`).
 
-#### `ticket release-of`
+#### `ticket track`
 
-Only an open marked ticket, neither delivered nor abandoned, is the group's release ticket: a settled one's mark is
-history, so the group has none, and no release bundle, until another is marked.
+Sets the line of each ticket named, all or nothing in one hold: the main line, a track, or a proposed new
+[track](#tracks).
 
-- Its **release bundle** is the ticket plus every ticket of the same group it depends on, transitively, following no
-  dependency outside the group. The group's other tickets are not in it.
-- The mark is stored as the frontmatter's `releasesGroup: true` on that ticket alone. `--clear` removes the key, leaving
-  the file as though it had never been set. One log line either way.
-- Refused at exit 1, writing nothing: a ticket with no `group`; another open ticket of the group, or this one, already
-  its release ticket; a delivered or abandoned ticket; and `--clear` on a ticket not marked.
-- A delivered or abandoned ticket keeps its mark. A move that takes it back to an open status (`ticket reopen`, or
-  `ticket status`, which skips the move matrix but not this rule) is refused at exit 1, writing nothing, while another
-  open ticket of its group carries the mark. With none, the move is made and the ticket is the group's release ticket
-  again.
-- `--json` prints the ticket.
+- `--main-line` takes the track epic out of `epics` and drops a track proposal.
+- `--on <key>` puts the track's epic first in `epics` and drops a track proposal.
+- `--new <key> --title "<title>" [--kind normal|proto] [--reason <text>]` takes the track epic out and stores the
+  proposal, refused as `ticket add --new-track` refuses one. The proposal is realised when the ticket moves to
+  `committed`.
+
+One `ticket-track-proposal-set` line for each ticket whose proposal changed and one `ticket-epics-set` line for each
+ticket whose epics changed; `updated` is not stamped. A waiting kind switch that names a ticket that leaves its track is
+cleared (`track-kind-pending-cleared`, cause `ticket-left-the-track`). Refused at exit 1 with nothing written:
+
+- a ticket an agent picked up: past `committed`, or `committed` with a build launched for it before, as a reopened
+  ticket whose branch already forked off its line (`track-of-a-started-ticket`);
+- a track-merge ticket (`track-merge-ticket-line-fixed`);
+- with `--on`, a key that names no epic (`unknown-epic`), an epic that is not a track (`not-a-track`), or a track that
+  merges to main (`track-is-merging-to-main`).
+
+The product owner runs it on its own drafts only, every ticket it names checked. `--json` prints the tickets.
 
 #### `ticket depends`
 
@@ -789,16 +794,17 @@ documents is judged by them ever after, whatever the route becomes. User moves t
 ### Epics
 
 An [epic](glossary.md#epic) is a larger feature tickets are grouped under, for reading: it has no lifecycle, and its
-progress is its tickets'. It never affects launching, concurrency or release; `group` is the integration mechanism. A
-ticket belongs to any number of epics through `ticket epic` or `ticket add --epic`.
+progress is its tickets'. An epic with a track mark is a [track](#tracks): it decides where its tickets land, and
+every other epic only labels its tickets. A ticket belongs to any number of epics through `ticket epic` or `ticket add
+--epic`.
 
 | command | what it does |
 |---|---|
 | `epic add <key> "<title>" [--body <markdown>] [--body-file <path\|->] [--at <when>] [--json]` | Write `<data>/epics/<key>.md` with the key, the title and an [epic colour slot](glossary.md#epic-colour-slot), 1 to 6, then the description from `--body` or `--body-file` (`-` reads standard input), kept byte for byte. One log line; [the rules](#epic-add) are below. |
 | `epic edit <key> [--title "<title>"] [--append] [--body <markdown>] [--body-file <path\|->] [--at <when>] [--json]` | Change the title, replace the description, or with `--append` add to its end as `ticket edit` does. One log line; an edit that changes nothing writes and logs nothing and exits 0; an empty replacement or `--title`, none of `--title`, `--body` and `--body-file`, or both body options are refused at exit 1. |
-| `epic list [--json]` | Every epic, ordered by key, with its roll-up. |
-| `epic show <key> [--json]` | One epic: its roll-up and its description. |
-| `epic remove <key> [--at <when>] [--json]` | Delete the epic's file, with one log line. Refused at exit 1 while any ticket, of any status, names it. |
+| `epic list [--json]` | Every epic, ordered by key, with its roll-up and whether it is a track. |
+| `epic show <key> [--json]` | One epic: its roll-up, its track and its description. |
+| `epic remove <key> [--at <when>] [--json]` | Delete the epic's file, with one log line. Refused at exit 1 while any ticket, of any status, names it, and for a track (`epic-is-a-track`): merge it to main first. |
 
 #### `epic add`
 
@@ -812,7 +818,7 @@ reassigned.
 #### The roll-up
 
 The Board computes it, and it is the same in `epic list --json`, `epic show --json`, `status --json`'s `epics` and the
-served board facts: `{ key, title, slot, ticketIds, ticketCountByStatus, tokens, span }`.
+served board facts: `{ key, title, slot, ticketIds, ticketCountByStatus, tokens, span, track, mergedToMainAt }`.
 
 | key | value |
 |---|---|
@@ -820,6 +826,120 @@ served board facts: `{ key, title, slot, ticketIds, ticketCountByStatus, tokens,
 | `ticketCountByStatus` | Those tickets per ticket status, every status present. |
 | `tokens` | Each ticket's own row and its review rows added up, a row without a figure counting nothing. |
 | `span` | `{ start, end }` over the same rows, from the earliest start to the latest end, ordered by instant and printed as stored. `end` is null while one of them that started has not ended, and `span` itself null while none has started. |
+| `track` | `null` on a plain epic. On a track: `kind`, `pendingKindSwitch` (`{ kind, afterTicketId }` or `null`), `state` (`open` or `merging-to-main`), `ticketIds` (every ticket on the track, the track-merge tickets included), `unsettledTicketIds` (those neither reviewed, delivered nor abandoned), `mergeTicketId` and `bringMainInTicketId` (the open ones, or `null`), `mainLastInAt` (when the epic got its mark, or the newest bring-main-in landing, whichever is later), `ticketGateSets` (`{ ticketId, gateSet }`, `gateSet` `current`, `an-earlier-set` or `none-yet`) and `dependenciesNotBroughtIn` (`{ ticketId, dependencyTicketId }`). |
+| `mergedToMainAt` | When the track's Merge to main landed, or `null`. |
+
+### Tracks
+
+A [track](glossary.md#track) is an epic with a track mark. Its tickets build off the track's branch and land on it,
+and they reach the main line together when User merges the track to main. A ticket on no track is on the main line. A
+ticket's line is derived, never stored: the first track epic in its `epics`, else the main line. A ticket is on one
+track at most; a write that would put it on two is refused (`ticket-on-two-tracks`), and so is a change of the line of
+a ticket an agent picked up (`track-of-a-started-ticket`).
+
+**The branch.** A track's branch is `track-<key>`, or `<program>/<namespace>/track-<key>` on a board with a namespace,
+and its worktree is `<worktrees>/track-<key>/`. Hephaestus makes the branch at the main line's tip on its first pass
+after the epic got its mark (Hephaestus log `track-branch-made`); a job preparation or a landing that finds it missing
+makes it too. A ticket's worktree forks off the track branch, and the track's [Airlock](#the-airlocks) lands it there.
+
+**Kinds.** A `normal` track runs the board's gates. A `proto` track, a proto-track, runs a gate set of its own: its
+`gates` and `phases` in `pipeline.json` under `tracks.<key>`, copied from the board's when the track becomes a
+proto-track. Every other part of the pipeline stays the board's. A forge with entities runs normal tracks only, and a
+proto-track needs a stored pipeline. `pipeline update --track <key>` and `advise --track <key>` open the setup record
+at the proto-track's level.
+
+**How a track begins.** The product owner proposes one on its drafts (`ticket add --new-track`, `ticket track --new`),
+and User keeps the proposal, or puts the ticket on the main line or on another track, in review. A ticket with a
+proposal that moves to `committed` (`ticket ready`, `ticket submit` with ticket review off, `intake close`, a document
+approval) realises it in the same write:
+
+1. With no epic of the key, the epic is added (`epic-added`) and marked.
+2. With a track of the key, the ticket joins it.
+3. A plain epic of the key is marked. This is refused for a former track (`track-proposal-of-a-former-track`), while
+   another ticket naming it is committed, in progress, in review or reviewed (`track-mark-over-open-tickets`), and while
+   a ticket naming it names another track epic or carries a proposal of another key (`ticket-on-two-tracks`).
+4. A proto mark is refused in a forge with entities (`proto-track-beside-entities`) and on a board with no pipeline
+   (`proto-track-without-a-pipeline`); else the board's gates and phases are copied into `tracks.<key>`. The mark logs
+   `epic-track-marked`.
+5. The key goes first in the ticket's `epics`, and the proposal keys go (`ticket-track-proposal-set` with no fields).
+   Every other draft or ticket ready for review with a proposal of the same key joins the track in the same write.
+
+**Landing on a track.** The track's Airlock lands a ticket on the track branch, landing kind `integrated`, and moves it
+to `reviewed`: done, and awaiting merge with main. It is delivered when its track merges to main. Merge approval never
+applies on a track. A ticket landed on its track is not delivered, abandoned, reopened or moved by `ticket status` by
+hand (`track-ticket-awaits-its-merge`).
+
+**Dependencies.** A dependency settles for a dependent by the line of each:
+
+| dependency | dependent | settles at |
+|---|---|---|
+| on the main line | any | `reviewed` or `delivered` |
+| on track `t` | on track `t` | `reviewed` or `delivered` |
+| on track `t` | on the main line or another track | `delivered` |
+| abandoned | any | never |
+
+A dependent on another line is ready at its dependency's delivery to main, although its own track holds that code only
+after its next Bring main in; a track ticket's dependency on the main line likewise. The track's
+`dependenciesNotBroughtIn` lists each such pair whose dependency was delivered after the track's `mainLastInAt`. A need
+settles by the same rule. `claim --after` pipelines two tickets of one track only
+(`claim-after-a-ticket-off-its-track`).
+
+**Merge to main.** `track merge <key>` files the track's merge-to-main ticket: type `ticket`, priority `high`,
+`committed` at once with its row, `epics` the track, `trackMerge: merge-to-main`, no entity, its title and body from
+forge's own text. It is refused on a plain epic (`not-a-track`), while the track merges already
+(`track-is-merging-to-main`), while a ticket of the track is neither reviewed, delivered nor abandoned
+(`track-has-unsettled-tickets`) and while no ticket landed on it (`track-has-nothing-landed`). A waiting kind switch is
+cleared (`track-merged`), and `track-merge-filed` is logged. Its worktree forks off the track branch, and Hephaestus
+merges the main line's tip into it when it prepares the worktree (the line merge). A clean line merge is committed;
+a conflicted one is aborted, and the builder's first message names the conflicted files to resolve. Customs refuses its
+build while its HEAD lacks the main tip the line merge recorded (`main-not-merged-in`). The ticket runs the board's
+gates, never a proto-track's set; it is always reviewed, under `Track merge review` when the pipeline has no review;
+the reviewer reads the whole track's diff against the main line. It queues on the main line and, with merge approval
+on, waits for `merge accept`. The main line's Airlock refuses its merge while its branch lacks the track's tip
+(`merge-behind-track`), and gates the merged tree with the board's merge phase. When it lands, the same hold delivers
+it and every reviewed ticket of the track, removes the mark, sets `mergedToMainAt`, deletes `tracks.<key>` and logs
+`track-merged-to-main`. After the hold the track's worktree is removed and its branch deleted (`git branch -d`); a
+decline shows the `cleanup-declined` notice, and the next start tries again. The epic is a plain epic again, a former
+track, and cannot be a track again. Abandoning the merge ticket opens the track again; a closed merge ticket never
+reopens (`track-merge-ticket-closed`), so User merges again with a fresh press, which checks the track afresh.
+
+**Frozen.** While its merge-to-main ticket is open, a track is frozen: filing a ticket onto it, putting a ticket on it,
+readying a draft onto it, any by-hand move of a ticket of it but its merge ticket, a landing on its Airlock, Bring main
+in and a kind switch are refused (`track-is-merging-to-main`). A finding or a need of one of its tickets goes to the
+main line.
+
+**Bring main in.** `track bring-main-in <key>` files the track's bring-main-in ticket (`trackMerge: bring-main-in`),
+as `track merge` files its ticket. It is refused on a plain epic, on a frozen track and while one is open
+(`bring-main-in-already-open`), never for unsettled tickets: until it lands, Merge to main waits on it. It builds with
+the line merge and `main-not-merged-in` under the track's gates, and lands on the track as any track ticket does. The
+main line never flows into a track otherwise.
+
+**Kind switch.** `track kind <key> normal|proto` switches the kind now: to `proto` copies the board's set into
+`tracks.<key>`, to `normal` deletes it (`track-kind-set`). It is refused for the kind the track has
+(`track-already-of-that-kind`), for `proto` as a proposal's mark is, on a frozen track, and while the track's Airlock
+lands a ticket (`track-is-landing`). With `--after <id>` the switch waits on the epic (`pendingTrackKind`,
+`pendingTrackKindAfter`, logged `track-kind-pending-set`) and is made in the hold that lands that ticket on the track,
+so no green of the other set lands; the ticket must be on the track (`switch-after-a-ticket-off-the-track`) and
+unsettled (`switch-after-a-settled-ticket`). `track cancel-switch <key>` drops a waiting switch
+(`no-pending-track-kind-switch` without one). A waiting switch is also cleared when its ticket leaves the track, is
+abandoned or is settled by hand, when a switch to `proto` meets entities at the landing, and at Merge to main; each
+clearing logs `track-kind-pending-cleared` with its cause. A switch between two different sets makes the track's greens
+stale, and they are gated again; a switch between equal sets keeps them.
+
+**Findings.** A worker's finding goes on its finders' track when every finder is on that one track, the track is not
+frozen and no finder is a merge-to-main ticket; else it goes on the main line.
+
+| command | what it does |
+|---|---|
+| `track list [--json]` | Every track, by key, with its title, kind, branch and facts. `--json` prints `{ tracks }`, one row per track with `key`, `title`, `kind`, `branch` and the epic roll-up's `track` facts. Read-only, no lock. |
+| `track show <key> [--json]` | One track: its facts, its tickets with the gate set each newest green ran under (`current`, `an-earlier-set` or `none-yet`), and its dependencies delivered after main last came in. Read-only, no lock. A key that names no track is refused `not-a-track`. |
+| `track merge <key> [--at <when>] [--json]` | File the track's merge-to-main ticket, as above, and print its id; `--json` prints `{ ticketId }`. |
+| `track bring-main-in <key> [--at <when>] [--json]` | File the track's bring-main-in ticket, as above, and print its id; `--json` prints `{ ticketId }`. |
+| `track kind <key> normal\|proto [--after <id>] [--at <when>] [--json]` | Switch the track's kind now, or in the hold that lands ticket `<id>` on the track. |
+| `track cancel-switch <key> [--at <when>] [--json]` | Drop the track's waiting kind switch, logged `track-kind-pending-cleared` with cause `user`. |
+
+Only User runs `track merge`, `track bring-main-in`, `track kind` and `track cancel-switch`: no role an agent runs under
+may relay them. `track list` and `track show` are read-only verbs under a job.
 
 ### Drafts
 
@@ -931,7 +1051,7 @@ before the first listing is out of reach, as it is on POSIX.
 | `gate remove <name> [--json]` | Remove the gate `<name>` from the gates and from every phase, with one log line (`Gate <name> removed`, kind `pipeline-gate-removed`); an unknown name is refused at exit 1 with nothing written (`unknown-gate`). |
 | `gate approval tickets on\|off [--json]` | Switch ticket review, stored as `approvals.tickets` in `pipeline.json`, with one log line (`Approval tickets set off`, kind `pipeline-approval-set`). On, as with no `approvals` key, a filer's closed draft waits in `ready-for-review` until User runs `ticket ready`; off, `ticket submit` and `intake close` make a complete draft `committed` at once. Any other approval or switch word is refused at exit 1 with nothing written, and so is a board with no `pipeline.json` (`approval-without-pipeline`), since a file holding only the switch would read as no gates on purpose. No role an agent runs under may relay it. |
 | `gate approval spec\|plan on\|off [--json]` | Switch User's review of a [ticket document](#ticket-documents), stored as `approvals.spec` or `approvals.plan` in `pipeline.json`, with one log line of kind `pipeline-approval-set`. On, as with no key, User approves the document; off, the pipeline approves it at its agent's ready, and User reads it and talks to its agent but does not edit it. `gate list` prints both switches in the spec-then-plan route. Refused as `gate approval tickets` is. |
-| `gate approval merge on\|off [--json]` | Switch merge approval, stored as `approvals.merge` in `pipeline.json`, with one log line of kind `pipeline-approval-set`. Off, as with no key, the Airlocks work as without it. On, on every target (the main line, each group integration and the group release), a ticket in review done waits for merge until User runs `merge accept`: see [Merge approval](#merge-approval). Refused as `gate approval tickets` is. |
+| `gate approval merge on\|off [--json]` | Switch merge approval, stored as `approvals.merge` in `pipeline.json`, with one log line of kind `pipeline-approval-set`. Off, as with no key, the Airlocks work as without it. On, for a landing on the main line (a ticket on no track and a merge-to-main ticket; never a landing on a track), a ticket in review done waits for merge until User runs `merge accept`: see [Merge approval](#merge-approval). Refused as `gate approval tickets` is. |
 | `gate assistant on\|off [--json]` | Switch the board's [Assistant](#the-assistant), stored as `assistant: true` in `pipeline.json` while on and as no key while off, with one log line (`Assistant set on`, kind `pipeline-assistant-set`). A new board has it off. On, the next pass boots an Assistant. Off, no pass boots one; a live one is asked to wind down in the same hold (`job-stop-requested`, mode `wind-down`), finishes its turn and ends `closed`, and every open incident takes its default with the cause `assistant-off`, one delivered in a turn still open once that turn closes. A wind-down once asked stands when the switch goes on again: that Assistant ends, and the next pass boots a fresh one. One that is interrupted or quiet while it winds down ends `closed` too, never a failed boot. Where the `assistant` key leaves `pipeline.json` another way, the next pass asks a live Assistant to wind down the same way. Any other switch word is refused at exit 1 with nothing written, and so is a board with no `pipeline.json` (`assistant-without-pipeline`). A pipeline with entities takes it. It prints what `gate approval` prints. No role an agent runs under may relay it. |
 | `gate reach <path>…\|none [--json]` | Store the repository paths besides the project that a ticket may change as `reach` in `pipeline.json`, with one log line (`Reach set to <paths>`, kind `pipeline-reach-set`). Each path starts with `/`, the repository's root, and holds no `..` or backslash; `none` clears the list. A path named twice is refused at exit 1 with nothing written, and so is a board with no `pipeline.json` (`reach-without-pipeline`). No role an agent runs under may relay it. |
 | `gate agent machine\|<path> [--billing subscription\|api] [--max-budget-usd <n>] [--json]` | Set the board's agent, stored as `agent` in `pipeline.json` (`pipeline-agent-set`), with one log line (`Agent set to <vendor>, the machine's program`, kind `pipeline-agent-set`): `machine` follows this machine's program of the agent (`machine agent`), and a path pins that program to this board. The program runs once first, as `machine agent <path>` runs it, and one that does not run is refused `agent-program-does-not-run` at exit 1 with nothing written. `--billing`, one of the ways the agent's vendor bills with an optional cap as `pipeline billing` takes them, is stored as `billing` with the agent; a way the vendor does not bill is refused `billing-not-offered`. Without it, a stored `billing`, or the `billing` of an open update or advise record, that the new agent's vendor does not bill by is refused `billing-not-offered` at exit 1 with nothing written, since the billing is User's choice. An open setup record takes the same agent; an update or advise record takes the billing sent too, and a first setup's record clears a billing the new vendor does not bill by and asks its billing step again. With no `pipeline.json`, an open setup record alone takes it, and the billing sent as `pipeline billing` would; with neither it is refused `agent-without-pipeline`. Every job that [stood not launched](#a-launch-that-is-not-launched) launches again. No role an agent runs under may run it. |
@@ -1045,7 +1165,7 @@ runs unconfined by design in its working directory, the same answer `GateConfine
 
 `status`, the Next line, `concurrency`, the served board state and Hephaestus's launch gate read one count: the live
 `build` and `review` jobs (`LaunchSlotUtil`). A job keeps its launch slot in every state, waiting for an answer and
-interrupted included. Merge, merge-agent, refresh, Assistant, product-owner and pipeline agent jobs take none, and the
+interrupted included. Merge, merge-agent, Assistant, product-owner and pipeline agent jobs take none, and the
 kind decides, never the role: a merge agent runs as its ticket's last worker or as a conflict re-reviewer and still
 takes none. No row takes a launch slot: a `task add --start` row or a review bar with no live job counts nothing.
 
@@ -1065,7 +1185,7 @@ question and edit id is read in either case (`s1`, `S1`).
 | command | what it does |
 |---|---|
 | `pipeline setup --agent machine\|<path> [--billing subscription\|api] [--max-budget-usd <n>] [--replace-unreadable] [--json]` | Open the record of a first setup (`pipeline-setup-start`), logged `pipeline-setup-opened`. The agent's program comes first, since the agent's vendor decides how it can bill: `machine` follows this machine's program, a path pins one to this forge, and the program runs once first, as `pipeline agent` runs it. With the agent alone the record opens at the billing step with the agent step done and its `billing` `null`; no pipeline agent launches before the billing step is done, and its Continue launches the record's [pipeline agent](#advise) in the same hold, `launching`, billed as the record says, and the record names it as `agentJobId`. With `--billing` too, one of the ways the agent's vendor bills (its agent adapter's `billingOptions`), with an optional cap, the record opens at the research step with both steps done, and its pipeline agent launches at once; a way the vendor does not bill is refused `billing-not-offered`. `--replace-unreadable` lets its Apply write over a `pipeline.json` the board cannot read. When main holds a `CONSTITUTION.md`, the record's constitution starts from it byte for byte, its `baseBlob` main's blob id of that file, with the sources of [`constitution-sources.json`](#dataconstitution-sourcesjson) only when they were stored for that same blob; a main whose `CONSTITUTION.md` git cannot read is refused `main-constitution-unreadable` at exit 2. Refused `setup-in-progress` beside an open record. No role an agent runs under may run it. |
-| `pipeline update [--json]` | Open an update record on the stored pipeline (`pipeline-update-start`): its draft is the stored pipeline, billed as it is (the record's `billing` is the stored one, `null` when the pipeline stores none), at the design step, with no agent until `pipeline resume` asks for one. Its constitution starts from main's `CONSTITUTION.md` byte for byte (empty when main holds none, as a main line with no commit yet does), its `baseBlob` main's blob id of that file, with the sources of [`constitution-sources.json`](#dataconstitution-sourcesjson) only when they were stored for that same blob. An older or malformed `pipeline.json` is refused with its own reason, and no pipeline as `no-pipeline-to-update`; a main whose `CONSTITUTION.md` git cannot read is refused `main-constitution-unreadable` at exit 2. |
+| `pipeline update [--track <key>] [--json]` | Open an update record on the stored pipeline (`pipeline-update-start`), with `--track` at that proto-track's level (refused `track-level-of-a-normal-track` for a normal track): its draft is the stored pipeline, billed as it is (the record's `billing` is the stored one, `null` when the pipeline stores none), at the design step, with no agent until `pipeline resume` asks for one. Its constitution starts from main's `CONSTITUTION.md` byte for byte (empty when main holds none, as a main line with no commit yet does), its `baseBlob` main's blob id of that file, with the sources of [`constitution-sources.json`](#dataconstitution-sourcesjson) only when they were stored for that same blob. An older or malformed `pipeline.json` is refused with its own reason, and no pipeline as `no-pipeline-to-update`; a main whose `CONSTITUTION.md` git cannot read is refused `main-constitution-unreadable` at exit 2. |
 | `pipeline billing <S> subscription\|api [--max-budget-usd <n>] [--json]` | Choose the record's billing (`pipeline-setup-billing`), which bills its pipeline agent and which Apply stores in `pipeline.json` beside the agent, so every job after Apply launches billed that way; a record whose `billing` is `null` leaves the stored billing as it is at Apply, logged `pipeline-setup-billing-set`: one of the ways the record's agent's vendor bills, as its agent adapter names them, else refused `billing-not-offered`. A record that names no agent, an update over a pipeline without one, is refused `setup-billing-before-agent`. A cap of 0 or below is refused `billing-cap-not-positive`. It moves no step. |
 | `pipeline agent <S> machine\|<path> [--json]` | Choose the agent the record's pipeline agent runs on and Apply stores (`pipeline-setup-agent`), logged `pipeline-setup-agent-set`: `machine` follows this machine's program, a path pins one to this forge. The program runs once first, as `machine agent <path>` runs it; one that does not run is refused `agent-program-does-not-run` at exit 1 with nothing written. It moves no step, but when the new agent's vendor does not bill by the record's billing, the billing is cleared to `null` and the billing step is asked again: reopened when the record stands past it, every later done step then `needs-recheck`; a billing the vendor bills by is kept, cap and all. Every job that stood not launched launches again. No role an agent runs under may run it, nor `pipeline setup`. |
 | `pipeline continue <S> <step> [--json]` | User's Continue (`pipeline-setup-step`): the current step is done and the next opens, logged `pipeline-setup-step-moved`. On a step that needs a recheck it is the only way out. A first setup opens past the agent step, so `agent` is current only in a record a reopen left there; its Continue is refused `setup-agent-not-chosen` while the record holds no agent. The `billing` step's Continue is refused `setup-billing-not-chosen` while the record's `billing` is `null`, and launches the record's pipeline agent. Another step than the current one is refused `setup-step-not-current`, and `apply` as `setup-step-not-continued`. While the draft's entities hold a refusal of the entity validator, every Continue is refused `entity-refusals-stand`, naming the reasons. |
@@ -1074,9 +1194,9 @@ question and edit id is read in either case (`s1`, `S1`).
 | `pipeline edit <S> --revision <n> --set <field>=<JSON value>... [--json]` | Set fields of the draft pipeline in one move (`pipeline-draft-edit`), logged `pipeline-draft-edited`, each a User edit with its own id. The field is one of those [the record names](#datapipeline-setupjson); the value is JSON as `pipeline.json` holds it, and `null` removes a gate, prepare step, review or merge train, or writes a default back. Each field and value are read into the typed edit the command carries (`target` and its keys, as [the Hephaestus API](reference/hephaestus-api.md#board-commands) names them); a value of the wrong shape is refused `malformed-setup-command`, naming the field, before anything is written. `--revision` is the draft revision User read (`pipeline-draft-stale`). A draft that `pipeline.json`'s validator would refuse, such as a gate in no phase, is refused `pipeline-draft-invalid` with its reason: send a gate and its phase order in one move. Entities the validator refuses together, such as two on one home, are kept: the draft holds them until User resolves them, and Continue and Apply wait (`entity-refusals-stand`). |
 | `pipeline undo <S> <E> [--json]` | Write the base pipeline's value of that edit's field back (`pipeline-draft-undo`), logged `pipeline-draft-undone`; the edit stays, marked undone. An Undo that would leave a draft the validator refuses is refused `pipeline-draft-invalid`, but for the entities' refusals, which are kept as an edit keeps them. |
 | `pipeline discard <S> [--json]` | Drop every proposed change (`pipeline-draft-discard`), logged `pipeline-draft-discarded`: the draft is the base pipeline again and every edit is undone. |
-| `pipeline check <S> [--json]` | Ask Hephaestus to [check](#pipeline-checks) the gates the draft changes or adds (`pipeline-check`), logged `pipeline-check-requested`: the record's `check` is `queued` with those gate names and the draft revision. A draft that changes or adds no gate is refused `no-gate-to-check`, and a second press while the check is `queued` or `running` `pipeline-check-running`. |
+| `pipeline check <S> [--json]` | Ask Hephaestus to [check](#pipeline-checks) the gates the draft changes or adds (`pipeline-check`), logged `pipeline-check-requested`: the record's `check` is `queued` with those gate names and the draft revision. It checks every level the draft touched, each proto-track the draft edited among them, that track's set on the track branch's tip. A draft that changes or adds no gate is refused `no-gate-to-check`, and a second press while the check is `queued` or `running` `pipeline-check-running`. |
 | `pipeline start-over <S> [--json]` | Remove the record (`pipeline-setup-start-over`), logged `pipeline-setup-discarded`, and stop its live agent in the same hold. The setup id is not used again. |
-| `pipeline profile <gate> build\|review\|merge [<S>] [--json]` | Queue a [gate profile](#gate-profiles) (`gate-profile-start`), logged `gate-profile-requested`: that one gate in that one phase, once, as setup `<S>`'s draft defines it, or with no `<S>` as the stored pipeline does. `--json` prints `{ run, logged }`. A gate the source does not define is refused `unknown-gate`, a setup that is not the open one `no-setup-open`, and a second press while that gate and phase have a run `queued` or `running` `gate-profile-running`. |
+| `pipeline profile <gate> build\|review\|merge [<S>] [--track <key>] [--json]` | Queue a [gate profile](#gate-profiles) (`gate-profile-start`), logged `gate-profile-requested`: that one gate in that one phase, once, as setup `<S>`'s draft defines it, or with no `<S>` as the stored pipeline does; with `--track`, as that proto-track's set defines it, on a snapshot of the track branch's tip. `--json` prints `{ run, logged }`. A gate the source does not define is refused `unknown-gate`, a setup that is not the open one `no-setup-open`, and a second press while that gate and phase have a run `queued` or `running` `gate-profile-running`. |
 | `pipeline profile-stop <P> [--json]` | Stop a gate profile (`gate-profile-stop`): a queued run is `stopped` at once, logged `gate-profile-stopped`; a running one is marked, and Hephaestus ends its process tree and records it `stopped`, with no duration. An ended run is left as it is. An unknown id is refused `unknown-profile-run`. |
 | `pipeline apply <S> --revision <n> [--resume] [--json]` | Apply the draft at revision `n` (`pipeline-apply`) in [two stages](#apply). With `--resume` the board resumes once the pipeline is stored. `--json` prints `{ outcome, setup, logged }`: `outcome` is `committing` while the request waits for the constitution commit, `applied` once the pipeline is stored and the record closed, or `already-applied` for a revision an earlier Apply of the record already stored. |
 | `pipeline apply-cancel <S> [--json]` | Clear the record's Apply request (`pipeline-apply-cancel`), committing, held or refused, logged `pipeline-apply-cancelled`: the record is back at the design step, `in-progress` and editable, the apply step is `not-started` again, and the stored pipeline stays as it was. With no request it is refused `no-apply-pending`. |
@@ -1100,8 +1220,11 @@ snapshot. Hephaestus stamps a session's entity on each move it relays, so its fi
 to its entity's part. `pipeline-agent-advise` and `pipeline-update-start` take an optional `entity`, the level they open
 at, which the record names as `openedAtEntity` (absent at the forge): an advise at an entity launches that entity's
 session alone, and an update at an entity holds that entity's part, whose session a resume opens without one at the
-forge. `pipeline-constitution-edit` takes the same `entity` for that entity's constitution. An entity the pipeline does
-not hold is refused `setup-entity-unknown`. Each move messages the session of the level it changes and no other: an
+forge. `pipeline-constitution-edit` takes the same `entity` for that entity's constitution. The two opening kinds
+take a `track` instead, the epic key of a proto-track, which the record names as `openedAtTrack`: the session at a
+track level proposes only the `track:<key>/` fields of that track, and works in the forge's part of the record. An
+entity the pipeline does not hold is refused `setup-entity-unknown`. Each move messages the session of the level it
+changes and no other: an
 answer the session whose part holds the question, a draft edit, Undo or discard each entity's session with only the
 fields inside that entity, and the forge's session with the rest; a Continue and a resume reach every session. A resume
 opens the level the record opened at and each entity whose part a session served, never an entity whose part only a
@@ -1121,21 +1244,21 @@ starts one: `pipeline profile`, the time chip of a gate row, Profile again in th
 merge phase" on a new gate's change card. A proposal, an Apply, a draft edit and a Hephaestus start queue none, there is
 no "profile all", and the pipeline agent may not relay `gate-profile-start`.
 
-Hephaestus takes the queued runs in order. A run takes one of the machine's gate run slots, and only when no gate run
-of a job or an Airlock of this Hephaestus waits for one: a running profile is not cut short, but when it ends, a waiting
-real gate takes the slot first. The run gets a fresh detached worktree of main at `<worktrees>/gate-profiles/<P>`, which
-needs no setup record, and runs the phase's prepare steps and then the gate in it, once, under the confinement of
-Hephaestus's own gate runs. A profile may write only inside its worktree and the temporary folder: the gate's `writes`
-folders are not granted, so a gate that needs one ends `red` or `cannot-run`. The process runs outside the hold;
-Hephaestus takes the hold only to record `running` and the end (`passed`, `red`, `cannot-run`), with the duration, which
-is only recorded and shown. Its output is appended, as it arrives, to `<data>/gate-profile-runs/<P>.ndjson`, one
-`{"version": 1, "text": …}` line per piece, and the Hephaestus API streams it at `GET /api/profiles/<P>/stream`; the
-board's event stream carries no output line. A profile never records a green or a `gate-ran` record, and Apply never
-waits on one. When a run of the open setup ends, the caching checks run over the times its profiles recorded so far, and
-each new suggestion becomes a finding of topic `note` (its `label` the suggestion's kind). A `turbo.json` the checks
-cannot read is one such finding, `turbo-configuration-unreadable`, naming the file and why, and nothing else is
-suggested from it. The pipeline agent's first proposal records, the same way, what the snapshot's tree cannot hold on
-every OS, read from git's index.
+Hephaestus takes the queued runs in order. A run takes one of the machine's gate run slots, and only when no gate run of
+a job or an Airlock of this Hephaestus waits for one: a running profile is not cut short, but when it ends, a waiting
+real gate takes the slot first. The run gets a fresh detached worktree of main at `<worktrees>/gate-profiles/<P>`, or of
+the track branch's tip for a gate of a proto-track's set, which needs no setup record, and runs the phase's prepare
+steps and then the gate in it, once, under the confinement of Hephaestus's own gate runs. A profile may write only
+inside its worktree and the temporary folder: the gate's `writes` folders are not granted, so a gate that needs one ends
+`red` or `cannot-run`. The process runs outside the hold; Hephaestus takes the hold only to record `running` and the end
+(`passed`, `red`, `cannot-run`), with the duration, which is only recorded and shown. Its output is appended, as it
+arrives, to `<data>/gate-profile-runs/<P>.ndjson`, one `{"version": 1, "text": …}` line per piece, and the Hephaestus
+API streams it at `GET /api/profiles/<P>/stream`; the board's event stream carries no output line. A profile never
+records a green or a `gate-ran` record, and Apply never waits on one. When a run of the open setup ends, the caching
+checks run over the times its profiles recorded so far, and each new suggestion becomes a finding of topic `note` (its
+`label` the suggestion's kind). A `turbo.json` the checks cannot read is one such finding,
+`turbo-configuration-unreadable`, naming the file and why, and nothing else is suggested from it. The pipeline agent's
+first proposal records, the same way, what the snapshot's tree cannot hold on every OS, read from git's index.
 
 On a forge over entities, a start names the entity whose gate it profiles. The gate and the prepare steps come from that
 entity's pipeline, and each folder is taken from the repository's root through the entity's first home. A run is kept
@@ -1157,7 +1280,9 @@ own scripts do.
 A gate profile keeps its gate's report with its end (`cacheReport` in `gate-profiles.json`). A job's gate run keeps
 each gate's report in the gate's verdict in the job folder, and its `gate-ran` record carries them all with the run's
 phase (`cacheReports`) once a gate of the run reported, or once the log holds a run whose gates did, so a later run
-that reported nothing clears the mark; a board whose gates never report logs `gate-ran` as before. The Pipeline view
+that reported nothing clears the mark; a board whose gates never report logs `gate-ran` as before. A run or profile of
+a proto-track's own set names the track (`track`), and its mark and profile stay at the track's level: a track's run
+never marks the board's gate of the same name, nor the board's the track's. The Pipeline view
 marks a run whose gate reported `hit` "cached" and `partial` "partly cached": on the time chip of the gate row and in
 the Gate dialog's profile box (the profile run's), and on the gate's pill of its phase's gates step (the newest run of
 that gate in that phase, a job's or a profile's, in log order). A miss or no report has no mark. A report decides
@@ -1708,10 +1833,11 @@ On a pipeline with entities the Playbook then:
   status and its counters; a forge without entities still waits only with a `committed` ticket;
 - runs a need's ticket at the highest priority of itself and the open tickets that wait on it, also through a need of
   a need, read at each pass, so raising a waiting ticket raises its needs;
-- runs the stage that declared the needs again once each need's ticket is delivered, in the same attempt (a `reviewed`
-  need is not on the main line yet, so it still holds the waiting ticket): the build resumes the declaring session, or a
-  fresh session starts on the same branch, and either is told each need with its ticket and status and merges the main
-  line in before it continues, where the needs landed, also when its own target is a group branch;
+- runs the stage that declared the needs again once each need's ticket settles for it as a dependency does
+  ([Tracks](#tracks)), in the same attempt: a need on the declaring ticket's own track settles at `reviewed`, a need on
+  another track at `delivered`. The build resumes the declaring session, or a fresh session starts on the same branch,
+  and either is told each need with its ticket and status and merges its own landing target in before it continues,
+  where the needs landed: the main line, or the track branch of a track ticket;
 - drops a need's ticket that was abandoned from the waiting ticket's `dependsOn` and opens `need-abandoned` on it.
 
 An open `need-for-root`, `need-closes-circle`, `need-abandoned` or `work-in-other-entity` decision holds the tickets it
@@ -1745,7 +1871,7 @@ nothing, so the ticket runs again as it stood.
 | `resume --all [--json]` | Resume every job that waits for an instruction and lift every `interrupted:` hold, in one hold; nothing waiting is nothing to do, exit 0. |
 | `resume --network-outage [--json]` | Resume every job that ended on a network outage, in one hold; nothing waiting is nothing to do, exit 0. |
 | `intake -- <text> [--json]` | Record a `product-owner` job with no ticket and no launch slot, `launching`, with Hephaestus up or down; several may run at once. Hephaestus launches it in `<worktrees>/sessions/<J>/`, its first line `/<agent-po skill> <text>`, skills on, WebFetch and WebSearch allowed and Bash `allowedDomains: []`; it files draft tickets through its Hatch folder and never readies one. Follow-ups are `job message` turns. |
-| `advise [--json]` | Record a [pipeline agent](glossary.md#pipeline-agent) job with no ticket, no target and no launch slot, `launching`, with Hephaestus up or down; its mode is `setup` with no pipeline and `advise` with one. Besides `pipeline setup`, it is the only thing that starts one. [Where it runs and what it writes](#advise) is below. |
+| `advise [--track <key>] [--json]` | Record a [pipeline agent](glossary.md#pipeline-agent) job with no ticket, no target and no launch slot, `launching`, with Hephaestus up or down; its mode is `setup` with no pipeline and `advise` with one. `--track` opens the advise record at a proto-track's level. Besides `pipeline setup`, it is the only thing that starts one. [Where it runs and what it writes](#advise) is below. |
 | `intake close <J> [--set <id,id>]... [--json]` | Close the [product owner](glossary.md#product-owner)'s input (`job-not-intake` for another kind of job, `job-finished` once closed). Under the product owner's own job it names no job: Hephaestus stamps its own. [What follows](#intake-close) is below. |
 | `intake title <J> -- <title> [--json]` | Give the intake a short title, kept on the job as `intake.title` and logged `intake-titled`, with Hephaestus up or down; a later title replaces it. Refused `job-not-intake` for another kind of job and `intake-title-empty` for a blank title. Under the product owner's own job it names no job: Hephaestus stamps its own. [Who runs it](#intake-title) is below. |
 
@@ -1934,7 +2060,7 @@ agent whose session ended waits or closes only once those requests were settled.
 |---|---|
 | `range --from <when> --to <when> [--tick <15m\|1h\|1d>]` | Store the default axis of the chart, with one log line. `--tick` takes any positive whole number of minutes, hours or days (`15m`, `2h`, `1d`), or a bare number of minutes. Besides a `<when>`, a bound may be `start`, the earliest visible row. A relative bound is stored as written, so `--from -2h` keeps meaning "the last two hours" on every refresh. A pair that is not in order is refused at exit 1 when both are timestamps or both are relative to now; a pair naming `start` or mixing the two is not judged. A client may override it for its own view, and sends a range as the control command `chart-range-set`, Fit as the automatic span. |
 | `range --auto` | Reset the axis to the automatic span. It takes no `--from`, `--to` or `--tick`; any of them beside it is refused at exit 1. |
-| `namespace [<name>] [--json]` | Print the board's branch namespace, or store `<name>` as `branchNamespace` in `progress.json`, with one log line (`Branch namespace set to <name>`, kind `branch-namespace-set`). A board with a namespace names its ticket branches `<program>/<name>/ticket-<id>` and its group branches `<program>/<name>/group-<group>`; one without keeps the bare `ticket-<id>` and `group-<group>`. A name is lower-case letters and digits, with dashes only between them, at most 40 characters. Refused at exit 1 with nothing written while a Hephaestus serves the board, while a job that works on a branch is on it (the Assistant and the product owner work on none, and a Hephaestus's stop leaves its Assistant on the board), while a branch is left under its current names, while a branch named as the program or as `<program>/<name>` blocks the new names, while the namespace already holds branches, and while another tracker of the repository's tracker list holds it; the board's entry in that list follows the name. `--json` prints `{ branchNamespace }`, `null` for bare names. |
+| `namespace [<name>] [--json]` | Print the board's branch namespace, or store `<name>` as `branchNamespace` in `progress.json`, with one log line (`Branch namespace set to <name>`, kind `branch-namespace-set`). A board with a namespace names its ticket branches `<program>/<name>/ticket-<id>` and its track branches `<program>/<name>/track-<key>`; one without keeps the bare `ticket-<id>` and `track-<key>`. A name is lower-case letters and digits, with dashes only between them, at most 40 characters. Refused at exit 1 with nothing written while a Hephaestus serves the board, while a job that works on a branch is on it (the Assistant and the product owner work on none, and a Hephaestus's stop leaves its Assistant on the board), while a branch is left under its current names, while a branch named as the program or as `<program>/<name>` blocks the new names, while the namespace already holds branches, and while another tracker of the repository's tracker list holds it; the board's entry in that list follows the name. `--json` prints `{ branchNamespace }`, `null` for bare names. |
 | `clear [--all] [--yes]` | Throw away every task row and the log, restart the clock and reset the stored axis to automatic, leaving one `Tracker cleared` log line, and keep the tickets. `--all` deletes the tickets, every epic and `<data>/pictures/` too. `--yes` skips the confirmation, and is required when standard input is not a terminal. Refused at exit 1, writing nothing, while a job other than the Assistant is live (`tracker-has-live-jobs`). The Progress tab's Clear… asks first, then sends the control command `tracker-clear` with `scope` `tasks-and-log` or `everything` (`--all`); [what survives](#clear) is below. |
 
 #### `clear`
@@ -1964,8 +2090,10 @@ memory: a session whose quit was not taken when Hephaestus stopped runs on after
 
 A readied ticket's [build job](glossary.md#build-job) moves through `launching`, `preparing`, `running`, `in-customs`
 and `gating`, one state to a [Pass](glossary.md#pass). Hephaestus adds `<worktrees>/ticket-<id>/` on branch
-`ticket-<id>`, runs the install line, and launches the [builder](glossary.md#builder) with the ticket and every gate it
-must pass. A builder ends by reporting; it never edits its ticket file.
+`ticket-<id>`, forked off the main line, or off the track branch for a ticket on a [track](#tracks), and for a
+track-merge ticket merges the main line's tip in (the line merge). It runs the install line, and launches the
+[builder](glossary.md#builder) with the ticket and every gate it must pass. A builder ends by reporting; it never edits
+its ticket file.
 
 [Customs](glossary.md#customs) verifies the report, the gates run, and when they pass Hephaestus replaces the ticket's
 `## Handoff` with the report's handoff and Acceptance evidence and moves the ticket `in-review`.
@@ -2011,16 +2139,17 @@ ticket starts a stage again; review rounds are kept when the ticket returns to a
   nothing (no V3), and no package stage accounts for the ticket's Acceptance (no V8). Its report must also state
   `exposedSurfaceChanged`, else it fails `no-report`. Its gate run checks the package's gates, then the gates of each
   entity that consumes the package but the home entity, each from its own first home and named `<entity>: <gate>`; a
-  red one is the package builder's red handoff. A consumer that a ticket of the crossing ticket's group belongs to, one
-  not abandoned, is left out too: the group's release gates it (E26). A consumer's gate still red once the red
-  handoff's resumes are spent opens `dependent-broken`, which names the gate and holds the ticket; the job ends
+  red one is the package builder's red handoff. A consumer with an unabandoned fix ticket on the crossing ticket's
+  track is left out too: the track's Merge to main gates it on the main line (E26). A consumer's gate still red once the
+  red handoff's resumes are spent opens `dependent-broken`, which names the gate and holds the ticket; the job ends
   `failed` with cause `gate-failed`. The decision offers `File a fix ticket for <entity>` and `Abandon`, which
-  Hephaestus acts on at its next pass. A fix puts the ticket into the group `ticket-<id>` when it has none, logging
-  `ticket-grouped`, and files a ticket of that consumer in the group that waits on the crossing ticket, submitted at
-  once, logging `dependent-fix-filed`. The fix ticket becomes the group's release ticket when the group has none open,
-  and takes the mark from a crossing ticket that carries it; any other release ticket waits on it. A consumer with a
-  ticket in the group already gets no second one. The ticket's next package build leaves the consumer's gates out.
-  Gated green, it ends `built`, keeps the statement in its job folder as `stage-statement.json` (`"version": 1`; one
+  Hephaestus acts on at its next pass. A fix puts the crossing ticket on a new normal track when it is on no
+  track, keyed `crossing-<id>`, or `crossing-<id>-<n>` with the lowest `n` from 2 when an epic of that key exists, and
+  titled `Crossing of #<id>`. It files a ticket of that consumer on the crossing ticket's track that waits on the
+  crossing ticket, submitted at once, logging `dependent-fix-filed`. A consumer with an unabandoned fix ticket on the
+  track already gets no second one. User merges the track to main like any other. The ticket's next package build leaves
+  the consumer's gates out. Gated green, it ends `built`, keeps the statement in its job folder as
+  `stage-statement.json` (`"version": 1`; one
   that cannot be read opens `system-file-unreadable` on the job that reads it, which takes no step on it), and
   the row moves to the `package-review`. A package builder whose constitution forbids the
   change reports `refused` with its `refusedReason` (E22): the job ends `refused`, its branch and commits kept, and the
@@ -2091,9 +2220,9 @@ a package review whose conflict is only in its package's files back to its `pack
 second return opening `second-return`. A catch-up that conflicts in a package's and the home's files, or a package
 review's catch-up that conflicts in home files, parks the ticket `parked:conflict-without-one-owner` with a `parked`
 decision whose `context` lists the conflicted files, at its stage. This park is the handling of a catch-up conflict with
-no single owner, kept on purpose (E66): no one entity's stage can resolve the conflict, so User resolves it. A group's
-landing gates only the entities it changes; the entities that consume them are gated when the release lands on the main
-line.
+no single owner, kept on purpose (E66): no one entity's stage can resolve the conflict, so User resolves it. A landing
+on a track gates only the entities it changes; a merge-to-main ticket's landing gates every entity it changes and their
+consumers on the main line.
 
 | what happens | what shows | moves for User or the Assistant |
 | --- | --- | --- |
@@ -2120,15 +2249,20 @@ unwrapped in its job worktree.
 
 ### The Airlocks
 
-After each Pass Hephaestus sweeps one [Airlock](glossary.md#airlock) per target: the main line and each `group-<name>`
-with an open ticket. A queued ticket merges in a `merge` job, whose record carries
-`airlock: {target, targetTip, branchTip, phase}`. An Apply waiting for its commit goes before every ticket of the main
+After each Pass Hephaestus sweeps one [Airlock](glossary.md#airlock) per target: the main line and each track branch
+with a ticket that targets it and is neither delivered nor abandoned. A queued ticket merges in a `merge` job, whose
+record carries `airlock: {target, targetTip, branchTip, phase}`. An Apply waiting for its commit goes before every
+ticket of the main
 line, in a `constitution-commit` job ([The constitution commit](#the-constitution-commit)).
 
 The merged tree is gated with the merge phase's gates, unless it is the branch's own tree, that tree last passed and the
 row's green is current in the merge phase; a pass on the branch's own tree records the row's green in the merge phase.
-It is then landed by a compare-and-swap fast-forward, logging `merge-landed`. A group ticket lands on `group-<name>` of
-kind `integrated` and moves to `reviewed`; the group's release ticket lands its whole bundle on the main line.
+It is then landed by a compare-and-swap fast-forward, logging `merge-landed`. A track ticket lands on its track branch,
+of kind `integrated`, and moves to `reviewed`; its merged tree runs the merge phase of its track's gates. A
+merge-to-main ticket lands on the main line, and its landing delivers the track ([Tracks](#tracks)). The Airlock of a
+frozen track
+lands nothing. When the gate set of a track ticket's line changed while its merged tree was gated, the ticket is
+requeued (`gate-set-changed`) and gated again under the set it runs now.
 The gate runs beside Hephaestus's pass, so no pass waits for its lines: the job stays in phase `gating`, and the first
 sweep after the run ended settles the job from the outcome the run kept in `<data>/merge-gates/<hash>/outcome.json`
 (`{formatVersion: 1, gate}`), written once at its end. The folder's hash covers the worktree, the tree, the phase, the
@@ -2154,7 +2288,7 @@ branch back at its own tip. With `airlock.reReview` absent no conflict re-review
 | the merged tree fails its gate | the same agent is resumed with the red handoff message, the conflict re-reviewer after a re-review, on the red handoff ladder (`RED_HANDOFF_RESUMES_BEFORE_PARKING`, `RED_HANDOFF_RESUME_CALL_BUDGET`) | none |
 | the merged tree still fails its gate after the resumes | the merge aborts, the Airlock slot frees and the ticket parks `parked:merge-gate-red` with a `parked` decision | answer the decision |
 | the agent's session cannot be resumed | a fresh agent of the same role starts on the same worktree with the ticket's Handoff and Review, as the same attempt | none |
-| a group refresh's merge-in conflicts | the refresh aborts, the Airlock slot frees and the `merge-refused` decision opens | answer the decision |
+| a merge-to-main ticket's branch lacks its track's tip | the merge is refused `merge-behind-track`, the Airlock slot frees and the `merge-refused` decision opens | answer the decision |
 | a merged tree's gate cannot run | incident `gate-cannot-run`; the Airlock slot waits | `gate retry`, `worktree repair`, `ticket park` |
 | a merged tree's line is refused because confinement is `unavailable` | incident `sandbox-unavailable`; the Airlock slot waits | `gate retry`, `ticket park` |
 | a merged tree's prepare step fails or changes a tracked file | incident `setup-failed`, its `gate` fact naming the step; the Airlock slot waits | `worktree repair`, `ticket park` |
@@ -2213,7 +2347,8 @@ detached HEAD and the landing of a job ended `committed`.
 
 #### Merge approval
 
-With `approvals.merge` on (`gate approval merge on`), a green review does not queue at once. The review job moves
+With `approvals.merge` on (`gate approval merge on`), a green review of a ticket that lands on the main line does not
+queue at once; a ticket that lands on a track queues as with approval off. The review job moves
 to `merging-main`: Hephaestus brings the ticket's worktree up to the target's tip before User reviews the code. With
 no review phase, a green build does the same, before its Handoff is written and its ticket moves `in-review`. Each
 round of `merging-main` is one child instance of the job, and keeps its files in the job folder suffixed like a gate
@@ -2334,8 +2469,9 @@ A session Hephaestus launched cannot write the data folder; its Hatch folder is 
 counts as under a job with both `FORGE_JOB_ID` and `FORGE_HATCH_DIRECTORY` set ([Environment
 variables](#environment-variables)).
 
-- **Direct:** `help`, `status`, `usage`, `review-stats`, `ticket show|list`, `epic show|list`, `draft show|list`,
-  `hook bash-domains`, `hook session-start`, `hook stage-edits`, `version`, `status`, `decisions`, `incidents`,
+- **Direct:** `help`, `status`, `usage`, `review-stats`, `ticket show|list`, `epic show|list`, `track show|list`, `draft
+  show|list`, `hook bash-domains`, `hook session-start`, `hook stage-edits`, `version`, `status`, `decisions`,
+  `incidents`,
   `merges`, `jobs`, `job show|attach`, `gate list` and `concurrency` with no argument, which only reads, run as usual.
 - **Relayed:** a verb of a control command parses its arguments as usual, then, before any install-version check, writes
   `<hatch>/requests/<requestId>.json` atomically, `{hatchFormatVersion: 1, requestId, command, bodyText?}`, and waits
@@ -2357,9 +2493,10 @@ variables](#environment-variables)).
 > terminal.
 
 **Findings.** A builder's, reviewer's or merge-gate fixer's finding is that relayed low ticket. Hephaestus puts the
-tickets of the filing job (the finders) in its `dependsOn` and, when a finder has a group, the finding in that group;
-the worker cannot set either. The filing is then submitted as `ticket submit` does: with ticket review off a complete
-finding is `committed` and builds only once its finders are `reviewed` or `delivered`; with it on it is
+tickets of the filing job (the finders) in its `dependsOn` and, when every finder is on one track that is not frozen and
+none is a merge-to-main ticket, the finding on that track, else on the main line; the worker cannot set either. The
+filing is then submitted as `ticket submit` does: with ticket review off a complete finding is `committed` and builds
+only once its finders are `reviewed` or `delivered`; with it on it is
 `ready-for-review`. A worker names no entity: in a forge with entities Hephaestus files its finding for the entity
 that owns every path its Brief's `Work belongs in:` line names, so a builder's or a reviewer's finding about a package's
 file is that package's (E83, E53). A line that names no path, or paths of several entities, leaves the finding in the
@@ -2590,12 +2727,12 @@ The board's state. The example shows the shape; the tables below give each key's
 | key | optional | value |
 |---|---|---|
 | `id` | no | `J<n>`. |
-| `kind` | no | `build`, `review`, `merge`, `merge-agent`, `refresh`, `constitution-commit`, `assistant`, `product-owner`, `pipeline-agent`, `document-agent` or `effect-reading`. |
-| `role` | no | `builder`, `reviewer`, `re-reviewer`, `conflict-re-reviewer`, `assistant`, `product-owner`, `pipeline-agent`, `spec-agent`, `plan-agent` or `effect-reader`, or null for a merge, refresh or constitution commit job. A `document-agent` job's role names its document, `spec-agent` or `plan-agent`; an `effect-reading` job's is `effect-reader`. A review job past its first round has `re-reviewer`. A `merge-agent` job has the role of its ticket's last worker, `builder`, `reviewer` or `re-reviewer`, or `conflict-re-reviewer`. A job whose kind or role an earlier release named, such as `onboarder`, is refused with the older-format advice. |
+| `kind` | no | `build`, `review`, `merge`, `merge-agent`, `constitution-commit`, `assistant`, `product-owner`, `pipeline-agent`, `document-agent` or `effect-reading`. A stored job of the retired kind `refresh`, or of the retired outcome `refreshed`, makes the file malformed. |
+| `role` | no | `builder`, `reviewer`, `re-reviewer`, `conflict-re-reviewer`, `assistant`, `product-owner`, `pipeline-agent`, `spec-agent`, `plan-agent` or `effect-reader`, or null for a merge or constitution commit job. A `document-agent` job's role names its document, `spec-agent` or `plan-agent`; an `effect-reading` job's is `effect-reader`. A review job past its first round has `re-reviewer`. A `merge-agent` job has the role of its ticket's last worker, `builder`, `reviewer` or `re-reviewer`, or `conflict-re-reviewer`. A job whose kind or role an earlier release named, such as `onboarder`, is refused with the older-format advice. |
 | `ticketIds` | no | The job's tickets. |
-| `parentJobId` | no | A merge agent's merge or refresh job, or the build or review job in `merging-main` a conflict re-reviewer works under, else null. |
+| `parentJobId` | no | A merge agent's merge job, or the build or review job in `merging-main` a conflict re-reviewer works under, else null. |
 | `attempt` | no | From 1. |
-| `target` | no | The main line or `group-<name>`, or null for a session. |
+| `target` | no | Where the job's ticket lands: the main line or a track branch, and the main line for a merge-to-main ticket, whose worktree forks off its track; null for a session. The fork point is derived, never stored. |
 | `state` | no | `launching`, `preparing`, `running`, `waiting-for-answer`, `interrupted`, `awaiting-answer`, `in-customs`, `gating`, `merging-main`, `merging`, `landing` or `stopping`. |
 | `interruption` | yes | Why it was last interrupted: `talos-lost` (its child was lost: no end was recorded for it, as when its Talos died; a Talos that failed, such as on a full disk, first writes `talos failed: <cause>` to its `talos-<n>.log`), `agent-crashed`, `reboot`, `answer-delivery`, `usage-limit`, `handoff-red`, `forced-stop-refused` (its lost child's tree refused the forced stop: never resumed, the stop tried again each sweep), `authentication-failed` (the API refused the key under API billing: resumed once the `api-authentication-failed` decision is answered), `talos-paused` (a clean quit of Talos ended the session at its turn end: resumed by itself, as after a reboot), `lease-ended` (Talos stopped the agent at its turn end because Hephaestus stopped renewing its lease), `network-outage` (the agent ended on a network outage or a provider overload its retries did not outlast), `forge-stopped` (the agent ended with a stop of the forge on purpose, found gone at the next start) or `forge-crashed` (the agent was gone with a crash of the forge, Hephaestus or Talos, found gone at the next start). `lease-ended`, `network-outage`, `forge-stopped` and `forge-crashed` wait for User's resume: nothing resumes or replaces the job by itself, and none counts as a crash. The resume policy of every cause is `RESUME_POLICY_OF_CAUSE` (`src/domain/tracker-model/constants/ResumePolicy.ts`). |
 | `childInstance` | no | The newest child instance launched or to launch, from 1. |
@@ -2618,9 +2755,9 @@ The board's state. The example shows the shape; the tables below give each key's
 | key | on | value |
 |---|---|---|
 | `id` | both | `E<n>` or `I<n>`. |
-| `kind` | decision | `agent-question`, `parked`, `waiver`, `landing-refused`, `merge-refused`, `checks-not-set`, `target-moved`, `branch-touches-agent-config`, `outage`, `quiet-job`, `leftover-worktree`, `forced-stop-refused` (a job ended `blocked` after its child tree refused the forced stop three times; its `context` holds the tree's process ids, and it holds the job's tickets), `pipeline-proposal` (retired: a stored open one is withdrawn at the next pass), `api-key-not-set`, `api-authentication-failed` (the API refused a session's key; no agent starts while it is open) `budget-reached` (a session stopped at `maxBudgetUsd` and its job ended `blocked`; it holds the job's tickets), `need-for-root` (a declared need is for the `root` entity and `root` has no gates; the owner makes the change or declines), `need-closes-circle` (a declared need would close a circle in `dependsOn`; it is refused), `need-abandoned` (the ticket filed for a need was abandoned; the waiting ticket continues without it or is abandoned), `work-in-other-entity` (all the work of a ticket belongs to another entity; the ticket moves there or is abandoned), `whitelist-removed-mid-crossing` (a package left the whitelist while a ticket crossed into it; the ticket finishes under the old whitelist or the package change becomes a need), `package-refused` (a package build refused the package change its constitution forbids; its `context` holds the reason; the package change is dropped, becomes a need, or the ticket is abandoned), `second-return` (a crossing ticket would return to a package build a second time; the owner agreed to one way back, so the ticket stays at its stage; its `context` names the package) or `dependent-broken` (a dependent entity's gate is still red in a package build once the red handoff's resumes are spent, so the package change breaks that dependent; the job ends `failed` with cause `gate-failed`, its `context` names the gate, and the ticket of the dependent is filed in the ticket's group, or the ticket is abandoned). `package-refused`, `second-return`, `dependent-broken` and `whitelist-removed-mid-crossing` hold the tickets they name. Each offers its choices as options; Hephaestus acts on the answer to `work-in-other-entity`, `package-refused`, `whitelist-removed-mid-crossing` and `dependent-broken` (see [`need declare`](#need-declare) and the stages of a crossing ticket), and the others release the ticket. |
+| `kind` | decision | `agent-question`, `parked`, `waiver`, `landing-refused`, `merge-refused`, `checks-not-set`, `target-moved`, `branch-touches-agent-config`, `outage`, `quiet-job`, `leftover-worktree`, `forced-stop-refused` (a job ended `blocked` after its child tree refused the forced stop three times; its `context` holds the tree's process ids, and it holds the job's tickets), `pipeline-proposal` (retired: a stored open one is withdrawn at the next pass), `api-key-not-set`, `api-authentication-failed` (the API refused a session's key; no agent starts while it is open) `budget-reached` (a session stopped at `maxBudgetUsd` and its job ended `blocked`; it holds the job's tickets), `need-for-root` (a declared need is for the `root` entity and `root` has no gates; the owner makes the change or declines), `need-closes-circle` (a declared need would close a circle in `dependsOn`; it is refused), `need-abandoned` (the ticket filed for a need was abandoned; the waiting ticket continues without it or is abandoned), `work-in-other-entity` (all the work of a ticket belongs to another entity; the ticket moves there or is abandoned), `whitelist-removed-mid-crossing` (a package left the whitelist while a ticket crossed into it; the ticket finishes under the old whitelist or the package change becomes a need), `package-refused` (a package build refused the package change its constitution forbids; its `context` holds the reason; the package change is dropped, becomes a need, or the ticket is abandoned), `second-return` (a crossing ticket would return to a package build a second time; the owner agreed to one way back, so the ticket stays at its stage; its `context` names the package) or `dependent-broken` (a dependent entity's gate is still red in a package build once the red handoff's resumes are spent, so the package change breaks that dependent; the job ends `failed` with cause `gate-failed`, its `context` names the gate, and the ticket of the dependent is filed on the ticket's track, or the ticket is abandoned). `package-refused`, `second-return`, `dependent-broken` and `whitelist-removed-mid-crossing` hold the tickets they name. Each offers its choices as options; Hephaestus acts on the answer to `work-in-other-entity`, `package-refused`, `whitelist-removed-mid-crossing` and `dependent-broken` (see [`need declare`](#need-declare) and the stages of a crossing ticket), and the others release the ticket. |
 | `kind` | incident | `system-question`, `malformed-ticket`, `setup-failed`, `out-of-calls`, `blocked`, `job-lost`, `resume-failed`, `gate-cannot-run`, `sandbox-unavailable`, `quiet-job`, `setup-snapshot-touched`, `document-snapshot-touched` or `system-file-unreadable`. |
-| `ticketIds` | both | The tickets it names. |
+| `ticketIds` | both | The tickets it names. An open `merge-refused` decision with none, which only a retired refresh job opened, makes the file malformed (`ticketless-merge-refused-decision`). |
 | `jobId` | both | The job, or null. |
 | `askedBy` | decision | A job role, `hephaestus` or `assistant`. |
 | `requestId` | decision | The question request it was opened for, or null for one code opened. |
@@ -2762,6 +2899,7 @@ is refused at exit 1 with nothing written, and a stored one reads as malformed, 
 | `agent` | no | The agent every job of the forge runs: `{ "vendor": "<vendor>", "program": { "follows": "machine" } }`, this machine's program of that vendor in `<monitor>/config.json`, or `{ "program": { "pinned": "<absolute path>" } }`, a program for this forge alone, kept as found. An Apply stores the setup record's; `gate agent` sets it. Absent, no agent is chosen and no job launches: each [stands not launched](#a-launch-that-is-not-launched). Any other shape makes the file malformed. It is not part of `pipelineHash`. |
 | `tools` | no | The programs whose folders an agent's search path holds, `[{ "name": "bun", "path": "/Users/x/.bun/bin/bun" }]`, each name once, each path absolute and kept as found. Absent, the tools follow the pipeline: each program its prepare steps and gates run (a gate's `fix` too) is found at each launch in the places `gate tools` names. `git` is always one. A launch gives the agent exactly the folders of the tools that were found, then the agent program's own folder, then the system's (`/usr/bin`, `/bin`, `/usr/sbin`, `/sbin`), and nothing else of Hephaestus's own search path; a gate, a prepare step and a fix get the same tools' folders, then the system's. A tool kept inside a registered forge's repository or this forge's worktrees is left off, and the launch logs why. Only User sets the list: a pipeline agent's proposal that edits it is refused `tools-set-by-user-only`. The list is no security boundary; the sandbox is. It is not part of `pipelineHash`. |
 | `reach` | no | the repository paths besides the project that a ticket may change, each starting with `/` and named once, never `/` alone, as `gate reach` writes them; absent reaches none. It is not part of `pipelineHash`. |
+| `tracks` | no | the gate set of each proto-track, by its epic key: `gates` and `phases`, read as the top level's are (every phase names gates the set defines). It exists for an epic exactly while the epic is a proto-track: a proto-track with none runs a copy of the board's gates, and a set whose epic is no proto-track is ignored. A key that is not an epic key makes the file malformed (`track-key-not-an-epic-key`), and so does `tracks` beside `entities` (`tracks-beside-entities`). It is not part of `contentHash`; each set has its own hash. |
 | `entities` | no | each entity by its key, with `kind` (`app`, `package` or `root`, at most one `root`), `home` (repository folders, each starting with `/`; `/` alone only for the root entity), its own `prepare`, `gates` and `phases`, and optional `summary`, `constitution`, `review`, `agents` (`builder`, `reviewer`, `reReviewer`, `conflictReReviewer`), `whitelist`, `reach`, `dependsOn` and `concurrency`. Beside it the pipeline's own `prepare`, `gates`, `constitution` and `reach` stay empty. Two equal homes, a `whitelist` or `dependsOn` naming no entity, a whitelisted entity that is not a `package` with a `review`, or a circle in `dependsOn` makes the file malformed. A ticket of an entity that whitelists a package can cross into it by stages. |
 
 A file with no `version`, or a version below 5, is older: an earlier release wrote it, and no release converts it. The
@@ -2873,6 +3011,16 @@ On a forge over entities the record also holds, each written only once set:
 }
 ```
 
+On a forge with proto-tracks the record also holds, each written only once set:
+
+```jsonc
+{
+  "openedAtTrack": "checkout-redesign",         // an update or advise opened at a proto-track; absent elsewhere
+  "trackBaseContentHashes": { "checkout-redesign": "5f1d3c9a0b7e2468" }, // each edited track's set when first edited
+  "tracks": { "checkout-redesign": { "check": null } } // each edited track's part; "check" once a check ran
+}
+```
+
 - The constitution's `markdown` is the whole text, as `CONSTITUTION.md` will hold it, kept byte for byte. Its sources
   are `annotations` beside it, never in the text: each names one whole line (`lineText`, without its line ending), its
   `occurrence` among equal lines (from 1), a `kind` (`contributing`, `research` or `installed-default`) and a `path` or
@@ -2885,8 +3033,15 @@ On a forge over entities the record also holds, each written only once set:
   also `entity:<key>`, an entity's `kind`, `home` and `summary`, and `entity:<key>/<field>`, a field inside that entity:
   one of `gate:<name>`, `phase-order:<phase>`, `prepare:<name>`, `prepare-order`, `review`, `constitution`,
   `role:<role>` (`builder`, `reviewer`, `reReviewer`, `conflictReReviewer`), `whitelist`, `reach`, `depends-on` and
-  `concurrency`. Undo writes the base pipeline's value of that field back: the stored pipeline's, or the minimal one's
-  for a first setup.
+  `concurrency`. On a forge with proto-tracks also `track:<key>/gate:<name>` and `track:<key>/phase-order:<phase>`, a
+  field of that track's set; a `null` gate removes the gate from the track. Undo writes the base pipeline's value of
+  that field back: the stored pipeline's, or the minimal one's for a first setup, and for a track field the stored
+  set's.
+- An edit of a track's set seeds the draft's set from the stored one, or from the board's copy, and records
+  `trackBaseContentHashes[<key>]`. Apply is refused when a stored set changed since (`track-gates-moved`), when an
+  edited track runs the board's gates now (`track-edits-of-a-normal-track`), when the draft adds entities while a track
+  is or will be a proto-track (`entities-beside-proto-tracks`), and while an edited track's Airlock lands a ticket
+  (`track-is-landing`). `openedAtTrack` beside `openedAtEntity` makes the file malformed.
 - An edit's `batch` is written only by a copy of one entity's settings to other entities: a `pipeline-draft-edit` sent
   with `isACopy`, whose edits each take the set's `batch`, the first of their edit ids. A copy on a draft without
   entities, or with an edit of a field outside an entity, is refused `draft-copy-outside-entities`, so a forge without
@@ -3024,7 +3179,7 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 | kind | ids | fields |
 |---|---|---|
 | `ticket-filed` | `ticketId` | `title`; for a ticket a job filed also `status`, `priority` and `filedByJob` as filed |
-| `ticket-committed`, `ticket-submitted-for-review`, `ticket-unreadied`, `ticket-reopened`, `ticket-started`, `ticket-finished`, `ticket-approved`, `ticket-unheld`, `ticket-release-cleared` | `ticketId` | none |
+| `ticket-committed`, `ticket-submitted-for-review`, `ticket-unreadied`, `ticket-reopened`, `ticket-started`, `ticket-finished`, `ticket-approved`, `ticket-unheld` | `ticketId` | none |
 | `ticket-delivered` | `ticketId` | `byHand`: `true`, only when `ticket deliver --by-hand` recorded it |
 | `ticket-abandoned`, `ticket-held` | `ticketId` | `reason` |
 | `ticket-interrupted-hold-lifted` | `ticketId` | `hold`: the `interrupted:` hold that `resume` lifted, logged in place of `ticket-unheld`, so no count resets |
@@ -3044,9 +3199,10 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 | `seal-set` | `ticketId` | `entity`: the sealed package; `seal`: the hash the row stores |
 | `seal-lifted` | `ticketId` | `entity`: the package whose seal a package return lifted |
 | `package-return` | `ticketId` | `entity`: the package the ticket returned to; `fromStage`: `adapt` or `review`; `returns`: the row's `packageReturns` after it |
-| `ticket-release-marked` | `ticketId` | `group` |
-| `ticket-grouped` | `ticketId` | `group`: the group `ticket group`, or Hephaestus's act on `dependent-broken`, put the ticket into |
-| `dependent-fix-filed` | `ticketId` | `entity`: the dependent the crossing ticket's package change breaks; `fixTicketIds`: the tickets filed in its group to fix it |
+| `ticket-track-proposal-set` | `ticketId` | `epicKey`, `title`, `trackKind` and `reason`, each optional: the ticket's track proposal; all absent is the proposal cleared or realised |
+| `ticket-grouped`, `ticket-release-marked` | `ticketId` | `group`; retired: still read, never logged |
+| `ticket-release-cleared` | `ticketId` | none; retired: still read, never logged |
+| `dependent-fix-filed` | `ticketId` | `entity`: the dependent the crossing ticket's package change breaks; `fixTicketIds`: the tickets filed on its track to fix it |
 | `ticket-check-command-restamped` | `ticketId` | `command` (the line stamped on its row, or `null`); retired: still read, never logged |
 | `ticket-documents-opened` | `ticketId` | none |
 | `ticket-document-versioned` | `ticketId` | `document`: `spec` or `plan`; `number`; `author`: `person` or `agent` |
@@ -3063,6 +3219,12 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 |---|---|---|
 | `epic-added`, `epic-edited` | `epicKey` | `title` |
 | `epic-removed` | `epicKey` | none |
+| `epic-track-marked` | `epicKey` | `trackKind`, `byTicketId`: the ticket whose move to committed marked the epic |
+| `track-kind-set` | `epicKey` | `trackKind`; `afterTicketId` only when a waiting switch fired |
+| `track-kind-pending-set` | `epicKey` | `trackKind`, `afterTicketId` |
+| `track-kind-pending-cleared` | `epicKey` | `cause`: `user`, `ticket-left-the-track`, `ticket-abandoned`, `ticket-settled-by-hand`, `proto-track-beside-entities` or `track-merged` |
+| `track-merge-filed` | `epicKey` | `ticketId`, `trackMerge`: `merge-to-main` or `bring-main-in` |
+| `track-merged-to-main` | `epicKey` | `commit`, `ticketIds`: the tickets the landing delivered |
 
 #### Filing-draft records
 
@@ -3138,7 +3300,7 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 | `checks-definition-files-set` | none | `patterns` (empty when cleared); retired: still read, never logged |
 | `gate-key-command-set` | none | `command` (or `null` when cleared); retired: still read, never logged |
 | `gate-cache-paths-set` | none | `paths` (empty when cleared); retired: still read, never logged |
-| `gate-ran` | none | `tree` (the gated tree's object id), `outcome` (`passed`, `failed`, `cannot-run`), `cached` (false, since no gate result is kept; true only in older logs), and `cacheReports` only once a gate reported: `{phase, gates}`, each gate run `{gateName, cacheReport}` (`hit`, `partial`, `miss` or `null`), in run order |
+| `gate-ran` | none | `tree` (the gated tree's object id), `outcome` (`passed`, `failed`, `cannot-run`), `cached` (false, since no gate result is kept; true only in older logs), and `cacheReports` only once a gate reported: `{phase, gates}`, each gate run `{gateName, cacheReport}` (`hit`, `partial`, `miss` or `null`), in run order; `track` (the proto-track's epic key) only when a proto-track's own set ran |
 | `pipeline-step-ran` | none | One step line that ran, recorded and shown only: `stepKind` (`prepare` or `gate`), `stepName`, `phase` (the gate run's phase; absent for a job's install step), `entity` (absent on a forge without entities), `runMilliseconds` (awake time, a sleep not counted), `ending` (`passed`, `failed` or `time-bound`). Written in the hold that consumes the step: a job's install as it leaves `preparing`, a gate run of a job or a merged tree at its settlement, a gate profile's gate at its end; a pipeline check writes none |
 
 #### Hephaestus records
@@ -3156,13 +3318,13 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 
 | kind | ids | fields |
 |---|---|---|
-| `job-launched` | `jobId` | `kind`, `role` (or `null`), `ticketIds`, `attempt`, `target` and `parentJobId` (each or `null`), and on a product-owner launch only `intakeText`: User's request, and `intakePictures` (`[{pictureId, name}]`) only when it came with pictures; on a forge with entities only, `entity` and `stage`: the entity and the ticket's stage the job runs, which scope its red handoffs and failed passes; and only on the product owner the first Apply over entities starts, `entitiesToAssign`: the committed tickets it gives an entity. A `kind` or `role` `onboarder`, which an earlier release logged, reads as `pipeline-agent`; the file is not rewritten |
+| `job-launched` | `jobId` | `kind`, `role` (or `null`), `ticketIds`, `attempt`, `target` and `parentJobId` (each or `null`), and on a product-owner launch only `intakeText`: User's request, and `intakePictures` (`[{pictureId, name}]`) only when it came with pictures; on a forge with entities only, `entity` and `stage`: the entity and the ticket's stage the job runs, which scope its red handoffs and failed passes; and only on the product owner the first Apply over entities starts, `entitiesToAssign`: the committed tickets it gives an entity. A `kind` or `role` `onboarder`, which an earlier release logged, reads as `pipeline-agent`; the file is not rewritten. A `kind` `refresh`, from a log before tracks, reads and is never logged |
 | `job-interrupted` | `jobId` | `cause`, `childInstance`: the instance that was lost |
 | `job-resumed` | `jobId` | `childInstance`: the instance spawned, `cause`: the interruption it resumes from, and `instructed` (`true`) only when User instructed the resume, directly or by answering the job's question: it sets `crashResumes` back to 0 |
 | `job-resume-instructed` | `jobId` | `childInstance`: the job's instance when User asked to resume it |
 | `job-line-lost` | `jobId` | `line` (`gate` or `install`), `cause`: a start after a crash, a reboot or a stop found the job's line gone with no end of its own; the job keeps its state, is never judged red, and the line runs again once User resumes the job |
 | `usage-limit-hit` | `jobId` | `window` (as the vendor names it, such as `five_hour`), `resetsAt` (ISO): the vendor refused the job's requests, and nothing launches or resumes before `resetsAt` |
-| `job-ended` | `jobId` | `outcome`, `cause` and `commit` each only when named, `deniedPermissions` |
+| `job-ended` | `jobId` | `outcome`, `cause` and `commit` each only when named, `deniedPermissions`; an `outcome` `refreshed`, from a log before tracks, reads and is never logged |
 | `job-stop-requested` | `jobId` | `mode`: `stop`, `wind-down` or `fresh`, User's `job stop`, `job wind-down` or `job fresh` |
 | `job-not-launched` | `jobId` | `cause`, `programPath` (`null` when none was named): the launch was refused for the agent's program |
 | `job-launch-retried` | `jobId` | none: the agent's program changed, or User looked again |
@@ -3180,7 +3342,7 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 | `merge-acceptance-set` | `ticketId` | `state`: `accepted` by `merge accept`, or `cleared` when the ticket's queue mark went |
 | `merge-updated` | `ticketId` | `target`, `outcome`: `merged` or `conflicted`, from `merge update` |
 | `merge-started` | `jobId` | `target`, `targetTip`, `branchTip`, `predictedConflictFiles` (empty for a clean prediction): the merge job took the target's Airlock slot |
-| `merge-landed` | `jobId` | `target`, `commit`, `kind` (`landed` on the main line, a constitution commit's included, `integrated` on a group branch): Hephaestus's list of tips it landed |
+| `merge-landed` | `jobId` | `target`, `commit`, `kind` (`landed` on the main line, a constitution commit's included, `integrated` on a track branch): Hephaestus's list of tips it landed |
 | `worktree-repaired` | `ticketId` | `step`, `patchPath`: where `recreate` saved the changes, or `null` |
 
 #### Decision records
@@ -3487,11 +3649,9 @@ started: "2026-09-18T20:40:00+02:00"
 finished: null
 delivered: null
 abandonedAt: null
-group: "role-editor"
 branch: "ticket/role-editor"
 commit: "0a1b2c3"
 reason: "…"
-releasesGroup: true
 dependsOn: "001, 002"
 epics: "loyalty-programme, checkout-redesign"
 network: "api.example.com, cdn.example.com"
@@ -3513,10 +3673,12 @@ task: 17
 | `priority`, `size`, `model`, `effort` | only once named | `priority`: low, normal, high. `size`: XS, S, M, L, XL, XXL, in capitals. `model`: haiku, sonnet, opus, fable. `effort`: low, medium, high, xhigh, max. Absent reads as normal, as no size, and as opus and medium, so an older ticket is never rewritten to gain them. |
 | `hold` | only while held | the hold's reason, empty without one; any value but `null`, a bare `hold:` included, is held. Set and remove it with `ticket hold` and `unhold`. |
 | `started`, `finished`, `delivered`, `abandonedAt` | always | a timestamp or `null`; an absent one reads as `null` |
-| `group`, `branch`, `commit`, `reason` | when given | text; `reason` is dropped by `reopen`. Set `group` with `ticket add --group` or `ticket group`. |
-| `releasesGroup` | only on a group's release ticket | `true`; absent or `null` is not the release ticket, any other value makes the file malformed. Set and remove it with `ticket release-of`. |
+| `trackMerge` | only on a track-merge ticket, written after `type` | `merge-to-main` or `bring-main-in`, set only by the track's Merge to main or Bring main in; any other value makes the file malformed. |
+| `branch`, `commit`, `reason` | when given | text; `reason` is dropped by `reopen`. |
 | `dependsOn` | when non-empty | ticket ids, written `"001, 002"`, read from any mix of commas and spaces with or without `#` or padding. Set it with `ticket depends`, which refuses a missing id or a circle; bare ids replace the list, `--add` and `--remove` change it. |
-| `epics` | when non-empty | epic keys, written `"loyalty-programme, checkout-redesign"` and read like `dependsOn`, in order: the first is the primary epic. A part that is not an epic key makes the file malformed; a key whose epic is gone is kept. Set it with `ticket epic`, which refuses an epic that does not exist. |
+| `epics` | when non-empty | epic keys, written `"loyalty-programme, checkout-redesign"` and read like `dependsOn`, in order: the first is the primary epic. A part that is not an epic key makes the file malformed; a key whose epic is gone is kept. Set it with `ticket epic`, which refuses an epic that does not exist. An epic with a track mark is the ticket's track, first in the list; no write lets a list name two. |
+| `proposedTrack`, `proposedTrackTitle`, `proposedTrackKind`, `proposedTrackReason` | only on a ticket that carries a track proposal, a draft or one ready for review, written in this order after `epics` | the proposed track's epic key, its title, `normal` or `proto`, and the reason when given, each quoted text. The first three come together, or the file is malformed (`track-proposal-incomplete`), and so is a key that is not an epic key or a kind outside the two. Set with `ticket add --new-track` or `ticket track --new`; removed together when the proposal is realised at the move to committed, or cleared. |
+| `group`, `releasesGroup` | never | retired keys: a file that holds either, whatever its value, `null` included, is malformed (`retired-key`). Tracks replaced groups and release tickets. |
 | `network` | only once set | the public domains the ticket's agents may reach, written `"api.example.com, cdn.example.com"` and read like `epics`, lower case, in order. A domain that is not public makes the file malformed. Set it with `ticket add --network` or `ticket network`, only while the ticket is a draft or committed; `--clear` removes it. |
 | `entity` | only once assigned | the key of the entity whose pipeline builds the ticket, in a forge with entities, written `"web"`; a blank one makes the file malformed. Set it with `ticket add --entity` or `ticket entity`, only while the ticket is a draft, ready for review or committed; the reason goes to the `entity-assigned` log record, never the file. In a forge with entities a ticket without one never becomes `committed`. |
 | `crosses` | only once set | the keys of the whitelisted packages intake expects the ticket to cross into, written `"design-system, contracts"` and read like `epics`: a forecast for the board, never what decides the stages. No verb sets it. |
@@ -3574,13 +3736,16 @@ never ready, and its build is held.
 ### `<data>/epics/checkout-redesign.md`
 
 The file name is the key, and an epic is known by it: a file whose `key` says otherwise is listed as ignored. The CLI
-writes, unknown lines after its three:
+writes its keys in this order, unknown lines after them:
 
 ```text
 ---
 key: "checkout-redesign"
 title: "Checkout redesign"
 slot: 2
+track: "proto"
+pendingTrackKind: "normal"
+pendingTrackKindAfter: "226"
 ---
 The description, kept byte for byte.
 ```
@@ -3590,9 +3755,13 @@ The description, kept byte for byte.
 | `key` | always; required | lower-case letters and digits in words joined by single hyphens, the file name without `.md` |
 | `title` | always; required | text |
 | `slot` | always; required | the epic colour slot, a whole number from 1 to 6 written without quotes, assigned once by `epic add` |
+| `track` | while the epic is a [track](#tracks) | `normal` or `proto`; any other value makes the file malformed (`not-a-track-kind`) |
+| `pendingTrackKind`, `pendingTrackKindAfter` | while a kind switch waits | the kind, `normal` or `proto`, and the ticket id written `"226"` whose landing on the track makes the switch. One without the other is malformed (`pending-switch-incomplete`), and so are both without `track` (`pending-switch-without-a-track`) |
+| `mergedToMainAt` | once the track's Merge to main landed | a timestamp; the epic is a plain epic since, and the file is malformed with `track` beside it (`track-beside-merged-to-main`) |
 
 The frontmatter follows the ticket file's subset: a quoted value is a JSON string, an unquoted one is kept as text, and
-unknown keys, comments and blank lines are kept and written back after the CLI's three. Unlike a ticket's, every line
+unknown keys, comments and blank lines are kept and written back after the CLI's own. Only the track's own moves write
+the track keys and `mergedToMainAt`; the branch name is never stored. Unlike a ticket's, every line
 starting with `#` is a comment, two or more hashes included. The closing fence is the first later `---` line, and a
 description edit leaves the frontmatter's bytes as they are.
 
@@ -3664,11 +3833,11 @@ skips it. **its row** is the status stored; **pill** is what that row then reads
 | a build job prepares its worktree, or a review finds an item that does not hold | committed; in-review | in-progress | `in-progress`; created for a ticket without one | `In progress` | `started` if null; the row's end cleared | `Ticket #003 started` |
 | a build job passes its gate | in-progress | in-review | `in-review` | `Awaiting review`; `Reviewing` while a review bar of the ticket is in progress | `finished` if null | `Ticket #003 in review` |
 | a review job launches | in-review | in-review, unchanged | `in-review`, plus an in-progress review row for the job's round | `Reviewing` | — | `Review row #18 started: <name>` |
-| a group ticket's merge lands on its group branch | in-review | reviewed | `reviewed`, its `reviewed` stamp set if unset | `Awaiting merge` | `finished` if null | `Ticket #003 reviewed` |
-| a merge lands on the main line | in-review; reviewed for a release bundle's ticket landed with its group's release ticket | reviewed (unless already), then delivered | `delivered`; in-progress review rows delivered | `Done` | `finished` and `delivered` if null; `branch`, `commit` | the reviewed and delivered lines, and one per review row closed |
-| `ticket deliver --by-hand` | anything but draft, while no Hephaestus is live and no job of the ticket is | delivered | `delivered` | `Done` | `delivered` if null | `Ticket #003 delivered` |
-| `ticket abandon` | anything but delivered, abandoned | abandoned | `abandoned`; none created for a ticket without one | `Abandoned` | `abandonedAt`, always; the row's end if it had started | `Ticket #003 abandoned: <reason>` |
-| `ticket reopen` | anything but draft and committed; a group's release ticket only while no other release ticket of its group is open | committed | `committed`, its start, end, `reviewed` and `reviewRound` cleared | `To do` | all four cleared; `reason` dropped | `Ticket #003 reopened` |
+| a ticket on a track: its merge lands on the track branch | in-review | reviewed | `reviewed`, its `reviewed` stamp set if unset | `Awaiting merge with main` | `finished` if null | `Ticket #003 reviewed` |
+| a merge lands on the main line | in-review; reviewed for every ticket of a track whose Merge to main lands | reviewed (unless already), then delivered | `delivered`; in-progress review rows delivered | `Done` | `finished` and `delivered` if null; `branch`, `commit` | the reviewed and delivered lines, and one per review row closed |
+| `ticket deliver --by-hand` | anything but draft, while no Hephaestus is live and no job of the ticket is; not a ticket that has landed on its track (`reviewed` there): it is delivered when the track merges to main; a track-merge ticket reaches reviewed or delivered only through its Airlock | delivered | `delivered` | `Done` | `delivered` if null | `Ticket #003 delivered` |
+| `ticket abandon` | anything but delivered, abandoned; not a ticket that has landed on its track (`reviewed` there) | abandoned | `abandoned`; none created for a ticket without one | `Abandoned` | `abandonedAt`, always; the row's end if it had started | `Ticket #003 abandoned: <reason>` |
+| `ticket reopen` | anything but draft and committed; a ticket on a track while its Merge to main runs is refused, and a closed track-merge ticket never reopens | committed | `committed`, its start, end, `reviewed` and `reviewRound` cleared | `To do` | all four cleared; `reason` dropped | `Ticket #003 reopened` |
 | `ticket unready` | committed, while no job of the ticket is on the board | draft | removed | `Draft` | — | `Ticket #003 unreadied` |
 | `ticket priority … low` | draft, committed | unchanged | kept | — | — | `Ticket #003 priority normal → low` |
 | `ticket priority` from low | any | unchanged | created when it has none and is not a draft: `committed` while the ticket is committed, else seeded from its stamps | per status | — | `Ticket #003 priority low → normal` |

@@ -106,6 +106,7 @@ function reviewerSubject(findings: readonly Record<string, unknown>[], logRecord
       loggedJobBranches:    [],
       recordedLandings:     [],
       removedAfterLandings: [],
+      madeTrackBranches:    [],
       airlockWorktreeHeads: [],
     },
   };
@@ -131,10 +132,10 @@ function jobEndedRecord(jobId: string, outcome: 'landed' | 'refreshed' | 'commit
 const OWN_BUILD_JOB_ID = 'J9';
 
 /**
- * A live build job whose exemptions are read from Hephaestus's records: a release ticket releases `group-example`, and a constitution
- * commit job commits in `commitWorktree`.
+ * A live build job whose exemptions are read from Hephaestus's records: the merged ticket of the scenario merges `track-example` to main,
+ * a constitution commit job commits in `commitWorktree`, and Hephaestus makes the branches of `trackBranches`.
  */
-function buildJobAcross(logRecords: readonly LogRecord[], refreshWorktree = '', commitWorktree = ''): CustomsSubject {
+function buildJobAcross(logRecords: readonly LogRecord[], commitWorktree = '', trackBranches: readonly string[] = []): CustomsSubject {
   return {
     ...reviewerSubject([]),
     role:            'builder',
@@ -143,8 +144,8 @@ function buildJobAcross(logRecords: readonly LogRecord[], refreshWorktree = '', 
       ownBranch,
       otherJobBranches:             [],
       ticketBranchOf:               (ticketId) => `ticket-${ticketId}`,
-      releasedGroupBranchOf:        (ticketId) => (ticketId === '378' ? 'group-example' : null),
-      refreshWorktreeOf:            (groupBranch) => (groupBranch === 'group-example' ? refreshWorktree : ''),
+      mergedTrackBranchOf:          (ticketId) => (ticketId === '378' ? 'track-example' : null),
+      trackBranches,
       constitutionCommitWorktreeOf: (jobId) => (jobId === 'C1' ? commitWorktree : ''),
     }),
   };
@@ -335,6 +336,7 @@ describeWhenGitIsRecorded('V14: no foreign ref moved', () => {
         loggedJobBranches:    [],
         recordedLandings:     [{ ref: 'refs/heads/example-target', commit: START_COMMIT }],
         removedAfterLandings: [],
+        madeTrackBranches:    [],
         airlockWorktreeHeads: [],
       },
     })).toBeNull();
@@ -348,40 +350,32 @@ describeWhenGitIsRecorded('V14: no foreign ref moved', () => {
     expect(refusal('V14', withoutSnapshot)?.reason).toBe('foreign-ref-moved');
   });
 
-  test('a group release landing on the main line while a build job is live, its cleanup deleting the group and ticket branches, passes', () => {
+  test('a merge to main landing on the main line while a build job is live, its cleanup deleting the track and ticket branches, passes', () => {
     ownBranch = 'ticket-020';
-    launchIn(GIT_SCENARIOS.GROUP_RELEASE_LAUNCHED);
-    enter(GIT_SCENARIOS.GROUP_RELEASE_LANDED);
-    const release = [jobLaunchedRecord('M1', { kind: 'merge', ticketIds: ['378'], target: MAIN_LINE }), jobEndedRecord('M1', 'landed', LANDED_COMMIT)];
-    expect(refusal('V14', buildJobAcross(release))).toBeNull();
-    expect(refusal('V14', buildJobAcross([]))?.facts).toEqual(['refs/heads/group-example', `refs/heads/${MAIN_LINE}`, 'refs/heads/ticket-378']);
+    launchIn(GIT_SCENARIOS.TRACK_MERGE_LAUNCHED);
+    enter(GIT_SCENARIOS.TRACK_MERGE_LANDED);
+    const mergeToMain = [jobLaunchedRecord('M1', { kind: 'merge', ticketIds: ['378'], target: MAIN_LINE }), jobEndedRecord('M1', 'landed', LANDED_COMMIT)];
+    expect(refusal('V14', buildJobAcross(mergeToMain))).toBeNull();
+    expect(refusal('V14', buildJobAcross([]))?.facts).toEqual([`refs/heads/${MAIN_LINE}`, 'refs/heads/ticket-378', 'refs/heads/track-example']);
   });
 
-  test('a refresh worktree added, merged into and removed while a build job is live passes at every step', () => {
-    ownBranch = 'ticket-020';
-    const refreshRecords = [jobLaunchedRecord('R1', { kind: 'refresh', ticketIds: [], target: 'group-example' })];
-    enter(GIT_SCENARIOS.REFRESH_WORKTREE_ADDED);
-    const refreshHead = Object.keys(launchSnapshotOf(repositoryDirectory)?.refs ?? {}).find((ref) => ref.startsWith('HEAD:')) ?? '';
-    const listedRefreshWorktree = refreshHead.slice('HEAD:'.length);
-    expect(refusal('V14', buildJobAcross(refreshRecords, listedRefreshWorktree))).toBeNull();
-    enter(GIT_SCENARIOS.REFRESH_WORKTREE_MERGED_INTO);
-    expect(refusal('V14', buildJobAcross(refreshRecords, listedRefreshWorktree))).toBeNull();
-    expect(refusal('V14', buildJobAcross([], listedRefreshWorktree))?.facts).toEqual([refreshHead]);
-    enter(GIT_SCENARIOS.REFRESH_WORKTREE_REMOVED);
-    expect(refusal('V14', buildJobAcross(refreshRecords, listedRefreshWorktree))).toBeNull();
+  test('a track branch Hephaestus makes beside a live job passes where it appears; any other new branch still refuses', () => {
+    enter(GIT_SCENARIOS.FOREIGN_BRANCH_ADDED);
+    expect(buildJobAcross([], '', ['example-foreign']).refMovesAllowed?.madeTrackBranches).toEqual(['example-foreign']);
+    expect(refusal('V14', buildJobAcross([], '', ['example-foreign']))).toBeNull();
+    expect(refusal('V14', buildJobAcross([]))).toEqual({ reason: 'foreign-ref-moved', facts: ['refs/heads/example-foreign'] });
   });
 
-  test('a constitution commit worktree added beside a live build job and moved by its commit passes, as a refresh worktree does', () => {
+  test('a constitution commit worktree added beside a live build job and moved by its commit passes', () => {
     ownBranch = 'ticket-020';
-    // The scenario's detached worktree stands for the commit worktree: git sees the same added and moved detached HEAD.
     const commitRecords = [jobLaunchedRecord('C1', { kind: 'constitution-commit', ticketIds: [], target: MAIN_LINE })];
-    enter(GIT_SCENARIOS.REFRESH_WORKTREE_ADDED);
+    enter(GIT_SCENARIOS.COMMIT_WORKTREE_ADDED);
     const commitHead = Object.keys(launchSnapshotOf(repositoryDirectory)?.refs ?? {}).find((ref) => ref.startsWith('HEAD:')) ?? '';
     const listedCommitWorktree = commitHead.slice('HEAD:'.length);
-    expect(refusal('V14', buildJobAcross(commitRecords, '', listedCommitWorktree))).toBeNull();
-    enter(GIT_SCENARIOS.REFRESH_WORKTREE_MERGED_INTO);
-    expect(refusal('V14', buildJobAcross(commitRecords, '', listedCommitWorktree))).toBeNull();
-    expect(refusal('V14', buildJobAcross([], '', listedCommitWorktree))?.facts).toEqual([commitHead]);
+    expect(refusal('V14', buildJobAcross(commitRecords, listedCommitWorktree))).toBeNull();
+    enter(GIT_SCENARIOS.COMMIT_WORKTREE_COMMITTED_IN);
+    expect(refusal('V14', buildJobAcross(commitRecords, listedCommitWorktree))).toBeNull();
+    expect(refusal('V14', buildJobAcross([], listedCommitWorktree))?.facts).toEqual([commitHead]);
     const landed = [...commitRecords, jobEndedRecord('C1', 'committed', LANDED_COMMIT)];
     expect(buildJobAcross(landed).refMovesAllowed?.recordedLandings).toEqual([{ ref: `refs/heads/${MAIN_LINE}`, commit: LANDED_COMMIT }]);
   });
@@ -443,10 +437,10 @@ describeWhenGitIsRecorded('V14: no foreign ref moved', () => {
     expect(refusal('V14', buildJobAcross(landing))).toEqual({ reason: 'foreign-ref-moved', facts: [`refs/heads/${MAIN_LINE}`] });
   });
 
-  test('a job deleting another ticket\'s branch still refuses, even beside a recorded group release', () => {
+  test('a job deleting another ticket\'s branch still refuses, even beside a recorded merge to main', () => {
     launchIn(GIT_SCENARIOS.BRANCHES_TO_DELETE_MADE);
     enter(GIT_SCENARIOS.BRANCHES_DELETED);
-    const release = [jobLaunchedRecord('M1', { kind: 'merge', ticketIds: ['378'], target: 'example-main' }), jobEndedRecord('M1', 'landed', START_COMMIT)];
-    expect(refusal('V14', buildJobAcross(release))).toEqual({ reason: 'foreign-ref-moved', facts: ['refs/heads/ticket-021'] });
+    const mergeToMain = [jobLaunchedRecord('M1', { kind: 'merge', ticketIds: ['378'], target: 'example-main' }), jobEndedRecord('M1', 'landed', START_COMMIT)];
+    expect(refusal('V14', buildJobAcross(mergeToMain))).toEqual({ reason: 'foreign-ref-moved', facts: ['refs/heads/ticket-021'] });
   });
 });

@@ -10,6 +10,12 @@ function sentenceOf(problem: PipelineSetupProblem): string {
     case 'has-an-empty-entity-key': return `${problem.field} has an empty entity key`;
     case 'not-a-setup-id':
       return `${problem.field} is ${JSON.stringify(problem.storedValue) ?? 'missing'}, and it has to be a setup id such as S1`;
+    case 'opened-at-track-not-an-epic-key':
+      return `openedAtTrack is ${JSON.stringify(problem.value) ?? 'missing'}, and it has to be an epic key`;
+    case 'opened-at-track-beside-opened-at-entity': return 'openedAtTrack stands beside openedAtEntity, and a record opens at one level';
+    case 'track-base-hash-malformed':
+      return `trackBaseContentHashes.${problem.key} is not a content hash of sixteen hex digits`;
+    case 'track-draft-field-malformed':             return `${JSON.stringify(problem.field)} is not a field of a track's gates`;
     case 'draft-not-a-pipeline':
       return `${problem.field} is not a pipeline: ${problem.draftProblem === null ? 'its version is older' : PipelineProblemWording.sentenceOf(problem.draftProblem)}`;
     default:                        return PipelineProblemWording.sentenceOf(problem);

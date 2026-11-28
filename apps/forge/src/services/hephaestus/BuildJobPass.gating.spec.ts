@@ -421,6 +421,7 @@ describe('the gate run\'s settlement', () => {
       },
       sandboxRefusal:   null,
       targetCatchUp:    { verdict: 'not-checked' },
+      lineMerge:        { verdict: 'not-started' },
       mainMerge:        null,
       conflictReReview: null,
     }]);
@@ -517,6 +518,7 @@ describe('a gate\'s cache report', () => {
       },
       sandboxRefusal:   null,
       targetCatchUp:    { verdict: 'not-checked' },
+      lineMerge:        { verdict: 'not-started' },
       mainMerge:        null,
       conflictReReview: null,
     }]);

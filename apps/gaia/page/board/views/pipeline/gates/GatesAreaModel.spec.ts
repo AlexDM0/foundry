@@ -32,7 +32,7 @@ function profileRun(
   cacheReport: BoardGateProfileRunDocument['cacheReport'] = null,
 ): BoardGateProfileRunDocument {
   return {
-    profileRunId: 'P1', entity: null, gateName: 'tests', phase: 'build', state, elapsedMilliseconds, cacheReport,
+    profileRunId: 'P1', entity: null, track: null, gateName: 'tests', phase: 'build', state, elapsedMilliseconds, cacheReport,
   };
 }
 
@@ -52,7 +52,7 @@ describe('a phase\'s head', () => {
 
 describe('the rows', () => {
   test('a prepare row is P and gates count from 1; each row words its kind, phases and network', () => {
-    const views = GatesAreaModel.rowViewsOf(BUILD_ROWS, 'build', []);
+    const views = GatesAreaModel.rowViewsOf(BUILD_ROWS, 'build', [], null);
     expect(views.map((view) => [view.positionText, view.name, view.tagText, view.alsoInText, view.networkText])).toEqual([
       ['P', 'install', 'prepare', '', 'off'],
       ['P', 'seed', 'prepare', '', 'off'],
@@ -64,7 +64,7 @@ describe('the rows', () => {
   });
 
   test('the grip names the row\'s place in its band, and a removed row is a band of its own', () => {
-    const views = GatesAreaModel.rowViewsOf(BUILD_ROWS, 'build', []);
+    const views = GatesAreaModel.rowViewsOf(BUILD_ROWS, 'build', [], null);
     expect(views.map((view) => view.grabLabel)).toEqual([
       'Move install, position 1 of 2',
       'Move seed, position 2 of 2',
@@ -80,7 +80,7 @@ describe('the rows', () => {
   });
 
   test('a removed row is struck, opens nothing and its chip takes no press', () => {
-    const removed = GatesAreaModel.rowViewsOf(BUILD_ROWS, 'build', []).at(-1);
+    const removed = GatesAreaModel.rowViewsOf(BUILD_ROWS, 'build', [], null).at(-1);
     expect(removed?.removed).toBe(true);
     expect(removed?.change).toBe('removed');
     expect(removed?.openLabel).toBeNull();
@@ -126,7 +126,7 @@ describe('the edits', () => {
 
 describe('the time chip', () => {
   test('words each profile state in its tone; a prepare row has none', () => {
-    const chipOf = (run: BoardGateProfileRunDocument | null) => GatesAreaModel.rowViewsOf([gateRow('tests')], 'build', run === null ? [] : [run])[0]?.profileChip;
+    const chipOf = (run: BoardGateProfileRunDocument | null) => GatesAreaModel.rowViewsOf([gateRow('tests')], 'build', run === null ? [] : [run], null)[0]?.profileChip;
     expect(chipOf(null)).toMatchObject({
       text: 'not measured', tone: 'waiting', pressable: true, title: 'Profile tests in the build phase'
     });
@@ -135,11 +135,11 @@ describe('the time chip', () => {
     expect(chipOf(profileRun('timed-out', 600_000))).toMatchObject({ text: 'timed out', tone: 'fail', title: 'Profile tests again in the build phase' });
     expect(chipOf(profileRun('red', 9000))).toMatchObject({ text: 'red · 9 s', tone: 'fail' });
     expect(chipOf(profileRun('stopped', null))).toMatchObject({ text: 'stopped', tone: 'waiting' });
-    expect(GatesAreaModel.rowViewsOf([prepareRow('install')], 'build', [])[0]?.profileChip).toBeNull();
+    expect(GatesAreaModel.rowViewsOf([prepareRow('install')], 'build', [], null)[0]?.profileChip).toBeNull();
   });
 
   test('marks the time of a run whose gate reported every task or some cached, and nothing else', () => {
-    const chipTextOf = (run: BoardGateProfileRunDocument) => GatesAreaModel.rowViewsOf([gateRow('tests')], 'build', [run])[0]?.profileChip?.text;
+    const chipTextOf = (run: BoardGateProfileRunDocument) => GatesAreaModel.rowViewsOf([gateRow('tests')], 'build', [run], null)[0]?.profileChip?.text;
     expect([
       chipTextOf(profileRun('passed', 400, 'hit')),
       chipTextOf(profileRun('red', 9000, 'partial')),
@@ -149,13 +149,20 @@ describe('the time chip', () => {
   });
 
   test('a gate an edit changed or added asks to be measured', () => {
-    expect(['changed', 'new'].map((mark) => GatesAreaModel.rowViewsOf([gateRow('tests', { mark: mark as 'changed' | 'new' })], 'build', [])[0]?.profileChip?.text))
+    expect(['changed', 'new'].map((mark) => GatesAreaModel.rowViewsOf([gateRow('tests', { mark: mark as 'changed' | 'new' })], 'build', [], null)[0]?.profileChip?.text))
       .toEqual(['measure', 'measure']);
   });
 
   test('a run of the same gate in another phase is not this phase\'s', () => {
     const otherPhase = { ...profileRun('passed', 41_000), phase: 'merge' as const };
-    expect(GatesAreaModel.rowViewsOf([gateRow('tests')], 'build', [otherPhase])[0]?.profileChip?.text).toBe('not measured');
+    expect(GatesAreaModel.rowViewsOf([gateRow('tests')], 'build', [otherPhase], null)[0]?.profileChip?.text).toBe('not measured');
+  });
+
+  test('a proto-track\'s run of the same gate is not the board\'s, and the board\'s is not the track\'s', () => {
+    const trackRun = { ...profileRun('passed', 41_000), track: 'example-track' };
+    const chipTextAt = (run: BoardGateProfileRunDocument, track: string | null) => GatesAreaModel.rowViewsOf([gateRow('tests')], 'build', [run], track)[0]?.profileChip?.text;
+    expect([chipTextAt(trackRun, null), chipTextAt(profileRun('passed', 41_000), 'example-track'), chipTextAt(trackRun, 'example-track')])
+      .toEqual(['not measured', 'not measured', '41 s']);
   });
 
   test('times read in seconds under a minute, then minutes and seconds', () => {
@@ -173,8 +180,13 @@ describe('the time chip', () => {
       kind:                'gate-profile-start',
       setupId:             null,
       gateName:            'e2e',
-      phase:               'merge'
+      phase:               'merge',
+      track:               null,
     });
+  });
+
+  test('a proto-track\'s gate names its track', () => {
+    expect(GatesAreaModel.profileStartCommandOf('S2', 'e2e', 'merge', null, 'example-search')).toMatchObject({ entity: null, track: 'example-search' });
   });
 });
 

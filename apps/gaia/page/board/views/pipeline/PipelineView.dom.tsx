@@ -173,16 +173,16 @@ describe('the gates\' cache marks', () => {
     const facts = withPipelineFacts(pipelineBoardStateOf('A5'), {
       gateCacheMarks: [
         {
-          entity: null, gateName: 'typecheck', phase: 'build', cacheReport: 'hit'
+          entity: null, track: null, gateName: 'typecheck', phase: 'build', cacheReport: 'hit'
         },
         {
-          entity: null, gateName: 'lint', phase: 'build', cacheReport: 'partial'
+          entity: null, track: null, gateName: 'lint', phase: 'build', cacheReport: 'partial'
         },
         {
-          entity: null, gateName: 'unit-tests', phase: 'build', cacheReport: 'miss'
+          entity: null, track: null, gateName: 'unit-tests', phase: 'build', cacheReport: 'miss'
         },
         {
-          entity: null, gateName: 'browser-tests', phase: 'review', cacheReport: 'hit'
+          entity: null, track: null, gateName: 'browser-tests', phase: 'review', cacheReport: 'hit'
         },
       ],
     });
@@ -319,7 +319,7 @@ describe('the profile log', () => {
     fakeControls().render(onBoard(<PipelineView facts={pipelineBoardStateOf('profile-running')} route={{ tab: 'pipeline', item: 'setup/design' }} {...services} />));
     await clickSettled(within(screen.getByRole('group', { name: 'Pipeline phases' })).getByRole('button', { name: /^Merge/ }));
     fireEvent.doubleClick(screen.getByRole('group', { name: /^Open the browser-tests / }));
-    const profileLineOf = (text: string): unknown => ({ boardVersion: 3, kind: 'line', line: { text } });
+    const profileLineOf = (text: string): unknown => ({ boardVersion: 4, kind: 'line', line: { text } });
     act(() => {
       relay.sources[0]?.fire('line', profileLineOf('Running 12 tests'), '1');
       relay.sources[0]?.fire('line', profileLineOf('6 passed'), '2');
@@ -394,7 +394,9 @@ describe('a live monorepo pipeline', () => {
     const controls = renderAt('entity/web');
     expect(screen.getByRole('tab', { name: 'Pipeline agent · web' })).toBeDefined();
     await clickSettled(screen.getByRole('button', { name: 'Ask the pipeline agent about web' }));
-    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-agent-advise', entity: 'web' }]);
+    expect(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-agent-advise', entity: 'web', track: null
+    }]);
   });
 
   test('the forge\'s level lists the merge train and the board\'s jobs in place of the phases', () => {

@@ -1,18 +1,22 @@
 /**
  * The Merge queue detail's model: the forge's order kept as it arrives, the Airlock holder, each candidate's prediction and conflicts,
- * why a target's landings wait in the forge's own sentence, and the order worded as five keys or as User's press order.
+ * why a target's landings wait in the forge's own sentence, a track's branch a target like any, the track's merge to main marked on its
+ * line, and the order worded as five keys or as User's press order.
  */
 import { describe, expect, test } from 'bun:test';
 
-import { DIRTY_CHECKOUT_NOTICE, QUEUED_TARGET } from '../../testing/BoardStateFixture.ts';
-import { EXAMPLE_BOARD_LIMITS }                 from '../../testing/PageLimitsFixture.ts';
-import { pipelineBoardStateOf }                 from '../../testing/PipelineFixture.ts';
+import { DIRTY_CHECKOUT_NOTICE, QUEUED_TARGET }     from '../../testing/BoardStateFixture.ts';
+import { EXAMPLE_BOARD_LIMITS }                     from '../../testing/PageLimitsFixture.ts';
+import { pipelineBoardStateOf }                     from '../../testing/PipelineFixture.ts';
+import { exampleTrack, exampleTrackEpic }           from '../../testing/TrackBoardFixture.ts';
+import { MergeQueueModel, type MergeTicketSources } from './MergeQueueModel.ts';
 
 const NO_TARGETS = { targets: [] } as const;
-import { MergeQueueModel } from './MergeQueueModel.ts';
+
+const NO_MERGE_TICKETS: MergeTicketSources = { tickets: [], epics: [] };
 
 describe('a queued target', () => {
-  const [target] = MergeQueueModel.mergeQueueModelOf({ targets: [QUEUED_TARGET] }, [DIRTY_CHECKOUT_NOTICE]);
+  const [target] = MergeQueueModel.mergeQueueModelOf({ targets: [QUEUED_TARGET] }, [DIRTY_CHECKOUT_NOTICE], NO_MERGE_TICKETS);
 
   test('keeps the forge\'s five-key order and words each prediction', () => {
     expect(target?.lines).toEqual([
@@ -25,6 +29,7 @@ describe('a queued target', () => {
         forecastState:       'reviewed',
         conflictedFilesText: null,
         causesText:          'would conflict with 1 clean candidate',
+        mergesTrackText:     null,
       },
       {
         position:            2,
@@ -35,6 +40,7 @@ describe('a queued target', () => {
         forecastState:       'draft',
         conflictedFilesText: 'src/Example.ts',
         causesText:          null,
+        mergesTrackText:     null,
       },
     ]);
   });
@@ -49,11 +55,22 @@ describe('a queued target', () => {
   });
 });
 
+describe('a track\'s merge to main', () => {
+  test('is marked on its line in main\'s queue with the track\'s branch; any other candidate is not', () => {
+    const sources: MergeTicketSources = {
+      tickets: [{ id: '8', track: 'example-checkout', trackMerge: 'merge-to-main' }, { id: '9', track: 'example-checkout', trackMerge: 'bring-main-in' }],
+      epics:   [exampleTrackEpic({ track: exampleTrack({ branch: 'example/track-example-checkout' }) })],
+    };
+    const [target] = MergeQueueModel.mergeQueueModelOf({ targets: [QUEUED_TARGET] }, [], sources);
+    expect(target?.lines.map((line) => line.mergesTrackText)).toEqual(['merges example/track-example-checkout', null]);
+  });
+});
+
 describe('a target only a notice names', () => {
   test('shows with a free Airlock and the forge\'s sentence for why its landings wait', () => {
-    const notice = { ...DIRTY_CHECKOUT_NOTICE, facts: { target: 'group-example', branch: 'main', blockingFiles: [] }, text: 'Example sentence of the forge' };
-    expect(MergeQueueModel.mergeQueueModelOf(NO_TARGETS, [notice])).toEqual([{
-      target:         'group-example',
+    const notice = { ...DIRTY_CHECKOUT_NOTICE, facts: { target: 'track-example', branch: 'main', blockingFiles: [] }, text: 'Example sentence of the forge' };
+    expect(MergeQueueModel.mergeQueueModelOf(NO_TARGETS, [notice], NO_MERGE_TICKETS)).toEqual([{
+      target:         'track-example',
       holderText:     'Airlock free',
       phase:          null,
       lines:          [],
@@ -67,7 +84,7 @@ describe('a target only a notice names', () => {
       kind: 'target-file-held', facts: { target: 'main', heldFiles: ['README.md'] }, text: 'Example held-file sentence', causeText: null
     };
     const targetless = { ...held, facts: { heldFiles: ['README.md'] }, text: 'Example targetless sentence' };
-    const targets = MergeQueueModel.mergeQueueModelOf(NO_TARGETS, [held, targetless]);
+    const targets = MergeQueueModel.mergeQueueModelOf(NO_TARGETS, [held, targetless], NO_MERGE_TICKETS);
     expect(targets.map((target) => [target.target, target.waitingReasons])).toEqual([['main', ['Example held-file sentence']]]);
   });
 

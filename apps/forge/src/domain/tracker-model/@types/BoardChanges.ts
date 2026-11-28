@@ -38,7 +38,7 @@ export interface AgentAssignment {
   note?:  string;
 }
 
-/** `afterTicketId` claims a pipelined successor while that predecessor of its release bundle is still in review. */
+/** `afterTicketId` claims a pipelined successor while that predecessor on the same track is still in review. */
 export interface TicketClaim extends AgentAssignment {
   afterTicketId?: string;
 }
@@ -97,6 +97,8 @@ export interface TicketMoveRequest {
   tokens?:        number;
   /** Logged on a delivery recorded by hand, work Hephaestus never merged or landed. */
   byHand?:        boolean;
+  /** Set only by the Board's own moves of a track's landing and merge, which the by-hand track rules do not hold. */
+  byTheAirlock?:  true;
 }
 
 export interface TicketRelease {

@@ -29,6 +29,7 @@ import type {
   BoardTicketDocumentSummaryDocument,
   BoardTicketDocumentsSummaryDocument,
   BoardTicketDraftDocument,
+  BoardTrackDocument,
   BoardViewRangeDocument,
 } from '../../../page/@types/board/BoardTicketDocuments.ts';
 import type { BoardTranscriptEntryDocument, ConversationDocument } from '../../../page/@types/board/ConversationDocument.ts';
@@ -58,6 +59,7 @@ import type {
   BoardTicket,
   BoardTicketDocumentSummary,
   BoardTicketDocumentsSummary,
+  BoardTrack,
   BoardTicketDraft,
   BoardViewRange,
 } from '../../shared/@types/board/BoardTicket.ts';
@@ -291,7 +293,9 @@ function forecastStepOut(step: BoardForecastStep): BoardForecastStepDocument {
     case 'land':
       return { kind: 'land', target: step.target };
     case 'integrate':
-      return { kind: 'integrate', target: step.target, group: step.group };
+      return { kind: 'integrate', target: step.target, track: step.track };
+    case 'await-merge-with-main':
+      return { kind: 'await-merge-with-main', track: step.track };
   }
 }
 
@@ -355,16 +359,22 @@ function ticketDraftOut(draft: BoardTicketDraft): BoardTicketDraftDocument {
 
 function ticketOut(ticket: BoardTicket, renderMarkdown: MarkdownRendering): BoardTicketDocument {
   return {
-    id:              ticket.id,
-    title:           ticket.title,
-    type:            ticket.type,
-    status:          ticket.status,
-    priority:        ticket.priority,
-    size:            ticket.size,
-    hold:            ticket.hold,
-    epics:           ticket.epics,
-    group:           ticket.group,
-    releasesGroup:   ticket.releasesGroup,
+    id:            ticket.id,
+    title:         ticket.title,
+    type:          ticket.type,
+    status:        ticket.status,
+    priority:      ticket.priority,
+    size:          ticket.size,
+    hold:          ticket.hold,
+    epics:         ticket.epics,
+    track:         ticket.track,
+    trackMerge:    ticket.trackMerge,
+    trackProposal: ticket.trackProposal === null ? null : {
+      epicKey: ticket.trackProposal.epicKey,
+      title:   ticket.trackProposal.title,
+      kind:    ticket.trackProposal.kind,
+      reason:  ticket.trackProposal.reason,
+    },
     dependsOn:       ticket.dependsOn,
     branch:          ticket.branch,
     commit:          ticket.commit,
@@ -386,12 +396,13 @@ function ticketOut(ticket: BoardTicket, renderMarkdown: MarkdownRendering): Boar
     sections:        ticket.sections.map((section) => ({ heading: section.heading, markdown: section.markdown })),
     acceptanceItems: ticket.acceptanceItems.map((item) => ({ label: item.label, text: item.text, waived: item.waived })),
     facts:           {
-      resolvedPriority:     ticket.facts.resolvedPriority,
-      settlesADependency:   ticket.facts.settlesADependency,
-      isClosed:             ticket.facts.isClosed,
-      noAgentHasPickedItUp: ticket.facts.noAgentHasPickedItUp,
-      reviewRound:          ticket.facts.reviewRound,
-      isRepeatReview:       ticket.facts.isRepeatReview,
+      resolvedPriority:                ticket.facts.resolvedPriority,
+      settlesADependency:              ticket.facts.settlesADependency,
+      settlesADependencyOnAnotherLine: ticket.facts.settlesADependencyOnAnotherLine,
+      isClosed:                        ticket.facts.isClosed,
+      noAgentHasPickedItUp:            ticket.facts.noAgentHasPickedItUp,
+      reviewRound:                     ticket.facts.reviewRound,
+      isRepeatReview:                  ticket.facts.isRepeatReview,
     },
     offers: { kinds: ticket.offers.kinds, priorityChoices: ticket.offers.priorityChoices },
     ...ticket.documents === undefined ? {} : { documents: ticketDocumentsSummaryOut(ticket.documents) },
@@ -440,6 +451,24 @@ function progressOut(progress: BoardProgress): BoardProgressDocument {
   };
 }
 
+function trackOut(track: BoardTrack): BoardTrackDocument {
+  return {
+    kind:                     track.kind,
+    branch:                   track.branch,
+    pendingKindSwitch:        track.pendingKindSwitch === null ? null : { kind: track.pendingKindSwitch.kind, afterTicketId: track.pendingKindSwitch.afterTicketId },
+    state:                    track.state,
+    mergeTicketId:            track.mergeTicketId,
+    bringMainInTicketId:      track.bringMainInTicketId,
+    unsettledTicketIds:       track.unsettledTicketIds,
+    aheadOfMain:              track.aheadOfMain,
+    behindMain:               track.behindMain,
+    mainLastInAt:             track.mainLastInAt,
+    ticketGateSets:           track.ticketGateSets.map((ticketGateSet) => ({ ticketId: ticketGateSet.ticketId, gateSet: ticketGateSet.gateSet })),
+    dependenciesNotBroughtIn: track.dependenciesNotBroughtIn.map((pair) => ({ ticketId: pair.ticketId, dependencyTicketId: pair.dependencyTicketId })),
+    offers:                   track.offers.map((offer) => ({ kind: offer.kind, offered: offer.offered, refusalText: offer.refusalText })),
+  };
+}
+
 function epicOut(epic: BoardEpic): BoardEpicDocument {
   return {
     key:                 epic.key,
@@ -449,6 +478,8 @@ function epicOut(epic: BoardEpic): BoardEpicDocument {
     ticketCountByStatus: PipelineDocumentMapUtil.recordOutOf(epic.ticketCountByStatus, (count) => count),
     tokens:              epic.tokens,
     span:                epic.span === null ? null : { start: epic.span.start, end: epic.span.end },
+    track:               epic.track === null ? null : trackOut(epic.track),
+    mergedToMainAt:      epic.mergedToMainAt,
   };
 }
 

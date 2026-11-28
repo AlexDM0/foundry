@@ -786,7 +786,7 @@ describe('the Agents tab on the board', () => {
     };
     await act(async () => {
       stream().onConnection('live');
-      stream().onEvent({ boardVersion: 3, kind: 'board-changed' });
+      stream().onEvent({ boardVersion: 4, kind: 'board-changed' });
       await Promise.resolve();
     });
     expect(cellOf(jobRow('J12'), 'calls').textContent).toBe('13 / 150');

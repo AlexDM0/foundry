@@ -1,6 +1,6 @@
 /**
- * The Epics view: its title row over a grid of epic cards. The whole description, agent-written HTML, shows only in its sandboxed frame,
- * behind a disclosure. The view is the epics habitat of Flint.
+ * The Epics view: its title row, the Tracks section, then a grid of epic cards. The whole description, agent-written HTML, shows only in
+ * its sandboxed frame, behind a disclosure. The view is the epics habitat of Flint.
  */
 import {
   useEffect,
@@ -10,20 +10,20 @@ import {
 } from 'react';
 import {
   PageHead,
+  SectionHead,
   SegmentMeter,
   StateBadge,
   StateDot
 } from '../../../lib/design-system/DesignSystemInterface.ts';
 
-import type { ConnectionState }  from '../../api/BoardEventStreamClient.ts';
-import { TicketIdMark }          from '../../chips/TicketMarks.tsx';
-import { useHabitatCues }        from '../../flint/UseHabitatHappenings.ts';
-import { SandboxedHtmlFrame }    from '../../sandboxed-html/SandboxedHtmlFrame.tsx';
-import { useFinishedWorkWindow } from '../../shared/FinishedWorkWindow.ts';
-import { useBoardHrefOf }        from '../../shared/routing/BoardRouteLinks.ts';
-import { DetailRoute }           from '../../shared/routing/DetailRoute.ts';
-import { useDetailRouting }      from '../../shared/routing/DetailRouting.ts';
-import { StateToneUtil }         from '../../utils/StateToneUtil.ts';
+import type { ConnectionState }            from '../../api/BoardEventStreamClient.ts';
+import { TicketIdMark }                    from '../../chips/TicketMarks.tsx';
+import { useHabitatCues }                  from '../../flint/UseHabitatHappenings.ts';
+import { SandboxedHtmlFrame }              from '../../sandboxed-html/SandboxedHtmlFrame.tsx';
+import { useFinishedWorkWindow }           from '../../shared/FinishedWorkWindow.ts';
+import { BoardRouteLinks, useBoardHrefOf } from '../../shared/routing/BoardRouteLinks.ts';
+import { useDetailRouting }                from '../../shared/routing/DetailRouting.ts';
+import { StateToneUtil }                   from '../../utils/StateToneUtil.ts';
 import {
   EpicsModel,
   type EpicCard,
@@ -32,6 +32,8 @@ import {
 } from './EpicsModel.ts';
 import { EPICS_SPRITE_HABITAT } from './EpicsSpriteHabitat.ts';
 import { EpicsSpriteModel }     from './EpicsSpriteModel.ts';
+import { TrackCardModelUtil }   from './TrackCardModel.ts';
+import { TracksSection }        from './TracksSection.tsx';
 
 export interface EpicsViewProps {
   readonly board:          EpicsBoardDocument;
@@ -41,9 +43,9 @@ export interface EpicsViewProps {
   readonly connection:     ConnectionState;
 }
 
-function useEpicHrefOf(): (epicKey: string) => string {
+function useEpicHrefOf(): (epicKey: string, epicIsATrack: boolean) => string {
   const hrefOf = useBoardHrefOf();
-  return (epicKey) => hrefOf({ tab: 'epics', item: DetailRoute.epicItemTextOf(epicKey) });
+  return (epicKey, epicIsATrack) => hrefOf(BoardRouteLinks.epicPageRouteOf(epicKey, epicIsATrack));
 }
 
 function EpicDescription({ card }: { readonly card: EpicCard }) {
@@ -119,7 +121,7 @@ function EpicCardView({ card, isPointed }: { readonly card: EpicCard; readonly i
       aria-label={card.title}
     >
       <div className="board-epic-head">
-        <a className="board-epic-title" href={epicHrefOf(card.key)}>
+        <a className="board-epic-title" href={epicHrefOf(card.key, false)}>
           <span className="board-epic-swatch" aria-hidden="true" />
           {card.title}
         </a>
@@ -127,6 +129,7 @@ function EpicCardView({ card, isPointed }: { readonly card: EpicCard; readonly i
         <span className="board-epic-done">{card.doneText}</span>
       </div>
       <div className="board-epic-body">
+        {card.formerTrackText === null ? null : <p className="board-epic-former-track">{card.formerTrackText}</p>}
         {card.summaryText === '' ? null : <p className="board-epic-summary">{card.summaryText}</p>}
         {card.saysMore ? <EpicDescription card={card} /> : null}
         <div>
@@ -170,7 +173,7 @@ function EpicCardView({ card, isPointed }: { readonly card: EpicCard; readonly i
             <a
               key={chip.epic.key}
               className="board-epic-link-chip"
-              href={epicHrefOf(chip.epic.key)}
+              href={epicHrefOf(chip.epic.key, chip.epic.trackKind !== null)}
               data-frees=""
               data-epic-slot={String(chip.epic.slot)}
               title={`${chip.epic.title} ${chip.viaText}`}
@@ -222,6 +225,7 @@ function EpicCardView({ card, isPointed }: { readonly card: EpicCard; readonly i
 export function EpicsView({ board, pointedEpicKey, connection }: EpicsViewProps) {
   const finishedWorkWindow = useFinishedWorkWindow();
   const model = EpicsModel.epicsModelOf(board, finishedWorkWindow);
+  const trackCards = TrackCardModelUtil.trackCardsOf(board.page.facts.epics, { nowEpochMilliseconds: finishedWorkWindow.nowEpochMilliseconds, slices: board.limits });
   const viewElement = useRef<HTMLElement>(null);
   useHabitatCues(viewElement, EPICS_SPRITE_HABITAT, board.page.tickets, EpicsSpriteModel.cuesBetween);
   return (
@@ -233,6 +237,8 @@ export function EpicsView({ board, pointedEpicKey, connection }: EpicsViewProps)
       data-freshness={connection === 'live' ? 'live' : 'snapshot'}
     >
       <PageHead titleElement="h2" title="Epics" lead="Each epic's progress, rolled up from its tickets. A ticket counts under its first epic. Open epics come first." />
+      <TracksSection cards={trackCards} />
+      {trackCards.length > 0 && model.cards.length > 0 ? <SectionHead title="Epics" titleElement="h3" count={model.cards.length} /> : null}
       <div className="board-epic-grid">
         {model.emptyText === null
           ? model.cards.map((card) => <EpicCardView key={card.key} card={card} isPointed={card.key === pointedEpicKey} />)

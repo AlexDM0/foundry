@@ -11,7 +11,7 @@ type Forecast = MergeQueueLine['forecast'];
 
 function line(ticketId: string, forecast: Forecast = 'clean'): MergeQueueLine {
   return {
-    ticketId, forecast, position: 1, priority: 'normal', causesText: null, forecastLabel: forecast, forecastState: 'reviewed', conflictedFilesText: null,
+    ticketId, forecast, position: 1, priority: 'normal', causesText: null, mergesTrackText: null, forecastLabel: forecast, forecastState: 'reviewed', conflictedFilesText: null,
   };
 }
 

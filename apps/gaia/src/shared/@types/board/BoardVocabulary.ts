@@ -154,8 +154,16 @@ export type BoardOfferedCommandKind =
   | 'ticket-park'
   | 'ticket-priority'
   | 'ticket-ready'
+  | 'ticket-track-set'
   | 'ticket-unhold'
+  | 'track-bring-main-in'
+  | 'track-kind-set'
+  | 'track-kind-switch-cancel'
+  | 'track-merge-to-main'
   | 'tracker-clear';
+
+/** The commands a track offers, each offered or refused with the forge's sentence. */
+export type BoardTrackCommandKind = 'track-merge-to-main' | 'track-bring-main-in' | 'track-kind-set' | 'track-kind-switch-cancel';
 
 export type BoardPipelineApproval = 'tickets' | 'merge' | 'spec' | 'plan';
 
@@ -212,7 +220,11 @@ export type BoardApplyRequestReason =
   | 'constitution-moved'
   | 'pipeline-moved'
   | 'entity-named-by-tickets'
-  | 'entities-while-tickets-in-flight';
+  | 'entities-while-tickets-in-flight'
+  | 'track-gates-moved'
+  | 'track-edits-of-a-normal-track'
+  | 'entities-beside-proto-tracks'
+  | 'track-is-landing';
 
 export type BoardCheckState = 'queued' | 'running' | 'checked' | 'cannot-run' | 'stopped';
 

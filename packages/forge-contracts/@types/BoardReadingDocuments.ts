@@ -67,15 +67,17 @@ export interface BoardTodayDocument {
 /** What a view would otherwise derive from a ticket's status, priority and own row. */
 export interface BoardTicketFactsDocument {
   /** The priority the ticket runs at, `normal` where it names none. */
-  readonly resolvedPriority:     TicketPriority;
+  readonly resolvedPriority:                TicketPriority;
   /** A ticket that waits on this one may start. */
-  readonly settlesADependency:   boolean;
+  readonly settlesADependency:              boolean;
+  /** `settlesADependency` is for a dependent on the ticket's own line; this, for a dependent on any other line. */
+  readonly settlesADependencyOnAnotherLine: boolean;
   /** Nothing is built toward it any more, so the tickets it waits on are history. */
-  readonly isClosed:             boolean;
-  readonly noAgentHasPickedItUp: boolean;
+  readonly isClosed:                        boolean;
+  readonly noAgentHasPickedItUp:            boolean;
   /** The round of the review pass the ticket is in; `null` while its row counts none and no repeat review runs. */
-  readonly reviewRound:          number | null;
-  readonly isRepeatReview:       boolean;
+  readonly reviewRound:                     number | null;
+  readonly isRepeatReview:                  boolean;
 }
 
 /** The board command kinds this ticket accepts now, judged on its state, and the priorities it may move to. */

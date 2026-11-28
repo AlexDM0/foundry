@@ -444,16 +444,16 @@ describe('presence and the crash log', () => {
 });
 
 describe('the board document', () => {
-  test('answers GET /api/v4/board with the token by the assembly\'s document, and 401 unauthorized without it', async () => {
+  test('answers GET /api/v5/board with the token by the assembly\'s document, and 401 unauthorized without it', async () => {
     const handler = versionedHandlerOf();
-    const answered = await handler.answer(requestTo('/api/v4/board'), PORT);
+    const answered = await handler.answer(requestTo('/api/v5/board'), PORT);
     expect([answered.status, await answered.json()]).toEqual([200, JSON.parse(JSON.stringify(BoardDocumentAssembly.boardDocumentOf(BOARD_DOCUMENT_SOURCE)))]);
-    const refused = await handler.answer(requestTo('/api/v4/board', { headers: HOST_HEADERS }), PORT);
+    const refused = await handler.answer(requestTo('/api/v5/board', { headers: HOST_HEADERS }), PORT);
     expect([refused.status, await refused.json()]).toEqual([401, { refusal: 'unauthorized', text: 'Example sentence for unauthorized' }]);
   });
 
   test('a version the registry does not serve it at is a 404 not-found, the version forge 1 served it at among them', async () => {
-    for (const path of ['/api/v2/board', '/api/v3/board', '/api/v5/board']) {
+    for (const path of ['/api/v2/board', '/api/v3/board', '/api/v4/board', '/api/v6/board']) {
       const answer = await versionedHandlerOf().answer(requestTo(path), PORT);
       expect([path, answer.status, await answer.json()]).toEqual([path, 404, { refusal: 'not-found' }]);
     }

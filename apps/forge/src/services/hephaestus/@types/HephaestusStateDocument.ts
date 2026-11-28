@@ -18,8 +18,8 @@ export type HephaestusNotice =
   | { kind: 'target-file-held'; target: string; heldFiles: readonly string[] }
   // An incident took its default since Hephaestus started: shown as a warning.
   | { kind: 'incident-defaulted'; incidentId: string; move: IncidentMove; cause: IncidentDefaultCause }
-  // Git declined a removal after a refresh or a release; shown while what it would have removed stands.
-  | { kind: 'cleanup-declined'; cleanup: DeclinedCleanup['cleanup']; groupBranch: string; problem: GitProblem }
+  // Git declined a removal after a track's Merge to main; shown while what it would have removed stands.
+  | { kind: 'cleanup-declined'; cleanup: DeclinedCleanup['cleanup']; trackBranch: string; problem: GitProblem }
   // A job's launch was refused, nothing spawned, because an instruction file its pipeline names is missing; retried each pass.
   | { kind: 'instructions-missing'; jobId: string; path: string }
   // A job stands not launched, nothing spawned, because its agent's program does not run; read each pass from the job's stored fact.

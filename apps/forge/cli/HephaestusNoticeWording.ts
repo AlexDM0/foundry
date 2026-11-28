@@ -15,7 +15,7 @@ type AgentProgramRefusedNotice = Extract<HephaestusNotice, { kind: 'agent-progra
 /** A notice as the state document serves it: a declined cleanup and a refused program carry their worded `reason`. */
 export type ServedHephaestusNotice =
   | Exclude<HephaestusNotice, CleanupDeclinedNotice | AgentProgramRefusedNotice>
-  | { kind: 'cleanup-declined'; cleanup: CleanupDeclinedNotice['cleanup']; groupBranch: string; reason: string }
+  | { kind: 'cleanup-declined'; cleanup: CleanupDeclinedNotice['cleanup']; trackBranch: string; reason: string }
   | { kind: 'agent-program-refused'; jobId: string; cause: AgentProgramRefusedNotice['cause']; reason: string; repair: string | null };
 
 const ABANDONED_PASS_REASON_TEXT: Readonly<Record<Extract<HephaestusNotice, { kind: 'passes-abandoned' }>['reason'], string>> = {
@@ -27,7 +27,7 @@ function servedNoticeOf(notice: HephaestusNotice): ServedHephaestusNotice {
   switch (notice.kind) {
     case 'cleanup-declined':
       return {
-        kind: notice.kind, cleanup: notice.cleanup, groupBranch: notice.groupBranch, reason: GitProblemWording.sentenceOf(notice.problem)
+        kind: notice.kind, cleanup: notice.cleanup, trackBranch: notice.trackBranch, reason: GitProblemWording.sentenceOf(notice.problem)
       };
     case 'agent-program-refused':
       return {
@@ -61,7 +61,7 @@ function noticeTextOf(notice: ServedHephaestusNotice): string {
     case 'incident-defaulted':
       return `incident ${notice.incidentId} took its default, ${notice.move}, as no Assistant handled it (${notice.cause})`;
     case 'cleanup-declined':
-      return `git declined the ${notice.cleanup} cleanup of ${notice.groupBranch}, so it is left in place: ${notice.reason}`;
+      return `git declined the ${notice.cleanup} cleanup of ${notice.trackBranch}, so it is left in place: ${notice.reason}`;
     case 'instructions-missing':
       return `job ${notice.jobId} is not launched: the instruction file ${notice.path} its pipeline names is missing`;
     case 'agent-program-refused':

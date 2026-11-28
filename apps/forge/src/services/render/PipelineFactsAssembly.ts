@@ -35,6 +35,7 @@ import type {
   PipelineSetupEntitySummary,
   PipelineSetupFacts,
   PipelineStepRunTimeFacts,
+  PipelineTrackLevelFacts,
   ResolvedInstructionEntry,
   ResolvedSourceAnnotation
 } from '../../domain/tracker-model/@types/PipelineFacts.ts';
@@ -134,6 +135,27 @@ function storedPipelineOf(input: PipelineFactsInput): Pipeline | null {
   return input.pipelineReading.verdict === 'readable' ? input.pipelineReading.pipeline : null;
 }
 
+/** A track ticket an Apply of its track's set or a kind switch regates: in progress, in review, or queued for merge. */
+const TRACK_IN_FLIGHT_TICKET_STATUSES: ReadonlySet<string> = new Set(['in-progress', 'in-review']);
+
+/** One level per proto-track, in epic key order: its stored set, or the board's copy for a proto-track with none stored. */
+function trackLevelsOf(board: Board, pipeline: Readonly<Pipeline>): PipelineTrackLevelFacts[] {
+  const storedSets = pipeline.tracks ?? {};
+  return board.trackEpics()
+    .filter((epic) => epic.frontmatter.track?.kind === 'proto')
+    .map((epic) => epic.frontmatter)
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .map(({ key, title }) => ({
+      epicKey:           key,
+      title,
+      gates:             (Object.hasOwn(storedSets, key) ? storedSets[key] : undefined) ?? PipelineUtil.trackGatesCopiedFromTheBoard(pipeline),
+      inFlightTicketIds: (board.trackFactsOf(key)?.ticketIds ?? []).filter((ticketId) => {
+        const status = board.ticketByReference(ticketId)?.frontmatter.status;
+        return (status !== undefined && TRACK_IN_FLIGHT_TICKET_STATUSES.has(status)) || board.ticketIsMergeQueued(ticketId);
+      }),
+    }));
+}
+
 function appliedPipelineOf(input: PipelineFactsInput): AppliedPipelineFacts {
   const reading  = input.pipelineReading;
   const fileText = input.pipelineFileText ?? '';
@@ -152,6 +174,7 @@ function appliedPipelineOf(input: PipelineFactsInput): AppliedPipelineFacts {
         pipeline:       reading.pipeline,
         contentHash:    PipelineUtil.contentHashOf(reading.pipeline),
         fileText,
+        trackLevels:    trackLevelsOf(input.board, reading.pipeline),
         application:    newest?.kind === 'pipeline-applied'
           ? {
             appliedRevision: applications.length, appliedAt: newest.at, appliedBy: 'user', constitutionCommit: newest.fields.constitutionCommit
@@ -545,6 +568,7 @@ function profileRunsOf(reading: GateProfilesReading): GateProfileRunFacts[] {
   return reading.profiles.runs.map((run) => ({
     profileRunId:        run.profileRunId,
     ...(run.entity === undefined ? {} : { entity: run.entity }),
+    ...(run.track === undefined ? {} : { track: run.track }),
     gateName:            run.gate.name,
     phase:               run.phase,
     state:               run.state,
@@ -553,48 +577,52 @@ function profileRunsOf(reading: GateProfilesReading): GateProfileRunFacts[] {
   }));
 }
 
-/** A gate of one phase, of one entity on a forge over entities, with what its newest run reported; null while that reported nothing. */
+/** A gate of one phase, of one entity or proto-track where it is theirs, with what its newest run reported; null while that reported nothing. */
 interface NewestCacheReport {
   entity:      EntityKey | undefined;
+  track:       string | undefined;
   gateName:    string;
   phase:       GatePhase;
   cacheReport: GateCacheReport | null;
 }
 
 /**
- * Walks the log in order: a job's gate run sets the report of each gate it ran in its phase, and a profile run that ended sets the report
- * the profile file keeps for its entity, gate and phase, so the run that ended last stands. A profile run the log does not name stands until
- * a job's run of its gate does. A job's gate run names no entity.
+ * Walks the log in order: a job's gate run sets the report of each gate it ran in its phase, of the proto-track whose set it ran, and a
+ * profile run that ended sets the report the profile file keeps for its entity, track, gate and phase, so the run that ended last stands. A
+ * profile run the log does not name stands until a job's run of its gate does. A job's gate run names no entity.
  */
 function gateCacheMarksOf(logRecords: readonly LogRecord[], profileRuns: readonly GateProfileRunFacts[]): GateCacheMarkFacts[] {
-  const keyOf = (entity: EntityKey | undefined, gateName: string, phase: GatePhase): string => JSON.stringify([entity ?? null, gateName, phase]);
-  const profileReportOf = (entity: EntityKey | undefined, gateName: string, phase: GatePhase): GateCacheReport | null => profileRuns
-    .find((run) => run.entity === entity && run.gateName === gateName && run.phase === phase)?.cacheReport ?? null;
+  const keyOf = (entity: EntityKey | undefined, track: string | undefined, gateName: string, phase: GatePhase): string => JSON.stringify([
+    entity ?? null, track ?? null, gateName, phase
+  ]);
+  const profileReportOf = (entity: EntityKey | undefined, track: string | undefined, gateName: string, phase: GatePhase): GateCacheReport | null => profileRuns
+    .find((run) => keyOf(run.entity, run.track, run.gateName, run.phase) === keyOf(entity, track, gateName, phase))?.cacheReport ?? null;
   const newestByGate = new Map<string, NewestCacheReport>(profileRuns.map((run) => [
-    keyOf(run.entity, run.gateName, run.phase), {
-      entity: run.entity, gateName: run.gateName, phase: run.phase, cacheReport: run.cacheReport
+    keyOf(run.entity, run.track, run.gateName, run.phase), {
+      entity: run.entity, track: run.track, gateName: run.gateName, phase: run.phase, cacheReport: run.cacheReport
     },
   ]));
   for (const record of logRecords) {
     if (record.kind === 'gate-profiled') {
       const { gateName, phase } = record.fields;
-      const { entity } = profileRuns.find((run) => run.profileRunId === record.profileRunId) ?? {};
-      newestByGate.set(keyOf(entity, gateName, phase), {
-        entity, gateName, phase, cacheReport: profileReportOf(entity, gateName, phase)
+      const { entity, track } = profileRuns.find((run) => run.profileRunId === record.profileRunId) ?? {};
+      newestByGate.set(keyOf(entity, track, gateName, phase), {
+        entity, track, gateName, phase, cacheReport: profileReportOf(entity, track, gateName, phase)
       });
     }
     if (record.kind !== 'gate-ran' || record.fields.cacheReports === undefined) continue;
     const { phase, gates } = record.fields.cacheReports;
+    const { track } = record.fields;
     for (const gate of gates) {
-      newestByGate.set(keyOf(undefined, gate.gateName, phase), {
-        entity: undefined, gateName: gate.gateName, phase, cacheReport: gate.cacheReport
+      newestByGate.set(keyOf(undefined, track, gate.gateName, phase), {
+        entity: undefined, track, gateName: gate.gateName, phase, cacheReport: gate.cacheReport
       });
     }
   }
   return [...newestByGate.values()].flatMap(({
-    entity, gateName, phase, cacheReport
+    entity, track, gateName, phase, cacheReport
   }) => (cacheReport === null ? [] : [{
-    ...(entity === undefined ? {} : { entity }), gateName, phase, cacheReport
+    ...(entity === undefined ? {} : { entity }), ...(track === undefined ? {} : { track }), gateName, phase, cacheReport
   }]));
 }
 

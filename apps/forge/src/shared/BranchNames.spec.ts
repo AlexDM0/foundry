@@ -15,7 +15,8 @@ describe('the names', () => {
     const bare = branchNamesOf(null);
 
     expect(bare.ticketBranchOf('007')).toBe('ticket-007');
-    expect([bare.namespacePrefix, bare.ticketBranchPrefix, bare.groupTargetPrefix]).toEqual(['', 'ticket-', 'group-']);
+    expect(bare.trackBranchOf('checkout')).toBe('track-checkout');
+    expect([bare.namespacePrefix, bare.ticketBranchPrefix, bare.trackBranchPrefix]).toEqual(['', 'ticket-', 'track-']);
     expect([`${PROGRAM}/web/ticket-001`, 'ticket-001', 'main'].map(bare.branchIsInAnotherNamespace)).toEqual([false, false, false]);
   });
 
@@ -23,7 +24,8 @@ describe('the names', () => {
     const web = branchNamesOf('web');
 
     expect(web.ticketBranchOf('007')).toBe(`${PROGRAM}/web/ticket-007`);
-    expect(web.groupTargetPrefix).toBe(`${PROGRAM}/web/group-`);
+    expect(web.trackBranchPrefix).toBe(`${PROGRAM}/web/track-`);
+    expect(web.trackBranchOf('checkout')).toBe(`${PROGRAM}/web/track-checkout`);
   });
 
   test('of two boards in one repository never meet, ticket 1 of each included', () => {
@@ -32,7 +34,7 @@ describe('the names', () => {
 
     expect(web.ticketBranchOf('001')).not.toBe(api.ticketBranchOf('001'));
     expect(web.branchIsInAnotherNamespace(api.ticketBranchOf('001'))).toBe(true);
-    expect(web.branchIsInAnotherNamespace(`${api.groupTargetPrefix}checkout`)).toBe(true);
+    expect(web.branchIsInAnotherNamespace(`${api.trackBranchPrefix}checkout`)).toBe(true);
     expect(web.branchIsInAnotherNamespace(web.ticketBranchOf('001'))).toBe(false);
     expect(web.branchIsInAnotherNamespace('ticket-001')).toBe(false);
   });
@@ -61,8 +63,8 @@ describe('a namespace', () => {
   });
 
   test('is refused while the board\'s branches are left under its current names, bare or namespaced', () => {
-    expect(BranchNamespaceUtil.refusalOf(['main', 'ticket-003', 'group-checkout'], branchNamesOf(null), 'web'))
-      .toEqual({ reason: 'board-has-branches', branches: ['ticket-003', 'group-checkout'] });
+    expect(BranchNamespaceUtil.refusalOf(['main', 'ticket-003', 'track-checkout'], branchNamesOf(null), 'web'))
+      .toEqual({ reason: 'board-has-branches', branches: ['ticket-003', 'track-checkout'] });
     expect(BranchNamespaceUtil.refusalOf([`${PROGRAM}/old/ticket-003`, `${PROGRAM}/api/ticket-001`], branchNamesOf('old'), 'web'))
       .toEqual({ reason: 'board-has-branches', branches: [`${PROGRAM}/old/ticket-003`] });
   });

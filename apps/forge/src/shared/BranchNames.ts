@@ -1,12 +1,12 @@
 /**
- * The names a tracker gives its branches. With no namespace they are bare, `ticket-7` and `group-ui`, as a tracker has always named
+ * The names a tracker gives its branches. With no namespace they are bare, `ticket-7` and `track-ui`, as a tracker has always named
  * them; with one, they sit under the program's name and the namespace, `forge/web/ticket-7`, so trackers that share a repository never
  * name the same branch.
  */
 import { PRODUCT_NAMES } from './constants/ProductNames.ts';
 
 const TICKET_BRANCH_WORD = 'ticket-';
-const GROUP_BRANCH_WORD  = 'group-';
+const TRACK_BRANCH_WORD  = 'track-';
 const BRANCH_SEPARATOR   = '/';
 
 /** Lower case, so two namespaces never differ only in case on a file system that folds it. */
@@ -16,8 +16,9 @@ export interface BranchNames {
   /** `''` without a namespace; `<program>/<namespace>/` with one. */
   readonly namespacePrefix:    string;
   readonly ticketBranchPrefix: string;
-  readonly groupTargetPrefix:  string;
+  readonly trackBranchPrefix:  string;
   ticketBranchOf(ticketId: string): string;
+  trackBranchOf(epicKey: string): string;
   /** A branch under the program's name in another namespace; a tracker without a namespace claims none, as before namespaces. */
   branchIsInAnotherNamespace(branch: string): boolean;
 }
@@ -35,12 +36,14 @@ function namespacePrefixOf(branchNamespace: string | null): string {
 export function branchNamesOf(branchNamespace: string | null): BranchNames {
   const namespacePrefix    = namespacePrefixOf(branchNamespace);
   const ticketBranchPrefix = `${namespacePrefix}${TICKET_BRANCH_WORD}`;
+  const trackBranchPrefix  = `${namespacePrefix}${TRACK_BRANCH_WORD}`;
   const programPrefix      = `${PRODUCT_NAMES.PROGRAM}${BRANCH_SEPARATOR}`;
   return Object.freeze({
     namespacePrefix,
     ticketBranchPrefix,
-    groupTargetPrefix:          `${namespacePrefix}${GROUP_BRANCH_WORD}`,
+    trackBranchPrefix,
     ticketBranchOf:             (ticketId: string) => `${ticketBranchPrefix}${ticketId}`,
+    trackBranchOf:              (epicKey: string) => `${trackBranchPrefix}${epicKey}`,
     branchIsInAnotherNamespace: (branch: string) => namespacePrefix !== '' && branch.startsWith(programPrefix) && !branch.startsWith(namespacePrefix),
   });
 }
@@ -61,7 +64,7 @@ function refusalOf(branches: readonly string[], current: BranchNames, wantedName
   if (blockingBranch !== undefined) return { reason: 'branch-blocks-namespace', branch: blockingBranch };
   const namespaceBranches = branches.filter((branch) => branch.startsWith(wanted.namespacePrefix));
   if (namespaceBranches.length > 0) return { reason: 'namespace-has-branches', branches: namespaceBranches };
-  const boardBranches = branches.filter((branch) => branch.startsWith(current.ticketBranchPrefix) || branch.startsWith(current.groupTargetPrefix));
+  const boardBranches = branches.filter((branch) => branch.startsWith(current.ticketBranchPrefix) || branch.startsWith(current.trackBranchPrefix));
   return boardBranches.length === 0 ? null : { reason: 'board-has-branches', branches: boardBranches };
 }
 

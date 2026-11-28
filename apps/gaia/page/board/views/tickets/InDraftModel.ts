@@ -1,6 +1,6 @@
 /**
  * The In draft segment as data: the running intakes first, then the drafts that wait on User, oldest wait first, then the drafts an agent
- * writes. The draft rows are `DraftRowsModel`'s; this model adds the intakes and the segment's search.
+ * writes. The draft rows are `DraftRowsModel`'s; this model adds the intakes and the segment's search, which reads a row's track too.
  */
 import type { BoardDocument } from '../../../@types/board/BoardDocument.ts';
 import type { BoardRoute }    from '../../../shared/BoardRouter.ts';
@@ -59,7 +59,8 @@ function intakeRowsOf(board: BoardDocument, moment: RowMoment): IntakeRowModel[]
 function inDraftModelOf(board: BoardDocument, moment: RowMoment, searchText: string): InDraftModel {
   const { waiting, writing } = DraftRowsModel.draftRowsOf(board, moment);
   const intakes = intakeRowsOf(board, moment);
-  const matches = (row: DraftRowBase): boolean => TicketsModel.rowMatches({ idText: row.idText, words: [row.title, row.epic?.title ?? ''] }, searchText);
+  const wordsOf = (row: DraftRowBase): string[] => [row.title, row.epic?.title ?? '', row.trackChip?.title ?? ''];
+  const matches = (row: DraftRowBase): boolean => TicketsModel.rowMatches({ idText: row.idText, words: wordsOf(row) }, searchText);
   return {
     intakes,
     waiting:     waiting.filter(matches),

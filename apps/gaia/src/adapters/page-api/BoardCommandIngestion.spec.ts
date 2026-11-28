@@ -94,6 +94,23 @@ describe('commandOf, on a body it refuses', () => {
     expect(readingOf({ ...edit, edits: [forgeLevelRoleInEntity] })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['edits[0]'] });
   });
 
+  test('names a line choice no form fits, a track kind outside its union, and a track edit other than a gate or a phase order', () => {
+    const trackSet = EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-track-set'];
+    expect(readingOf({ ...trackSet, line: { kind: 'track' } })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['line'] });
+    const newTrackOfNoKind = { ...trackSet.line, trackKind: 'experimental' };
+    expect(readingOf({ ...trackSet, line: newTrackOfNoKind })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['line'] });
+    const kindSet = EXAMPLE_BOARD_COMMAND_DOCUMENTS['track-kind-set'];
+    expect(readingOf({ ...kindSet, trackKind: 'experimental' })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['trackKind'] });
+    const edit = EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-draft-edit'];
+    const prepareOnATrack = { target: 'within-track', epicKey: 'example-track', edit: { target: 'prepare-order', names: [] } };
+    expect(readingOf({ ...edit, edits: [prepareOnATrack] })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['edits[0]'] });
+  });
+
+  test('names a pipeline level whose track is missing, which the page sends as `null` for none', () => {
+    const { track: _track, ...updateWithoutTrack } = EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-update-start'];
+    expect(readingOf(updateWithoutTrack)).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['track'] });
+  });
+
   test('names an agent\'s program that is neither followed on the machine nor pinned, and a setup start or a tool missing its null', () => {
     const agentSet = EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-agent-set'];
     const followingTheForge = { ...agentSet, agent: { vendor: 'example-agent', program: { follows: 'forge' } } };

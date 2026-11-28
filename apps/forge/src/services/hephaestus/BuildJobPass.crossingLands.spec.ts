@@ -68,7 +68,7 @@ function storedCrossingPipelineOf(repository: string): Pipeline {
 function launchedByThePlaybook(board: Board): Readonly<Job>[] {
   board.followPlaybook({ ...LIFECYCLE_LIMITS, now: AT, usageResetsAt: null }, {
     mainLine:                     ENTITY_FORGE_MAIN_LINE,
-    groupTargetPrefix:            'group-',
+    trackBranchPrefix:            'track-',
     installVersionChanged:        false,
     ticketIdsTouchingAgentConfig: [],
     closedDeliveryTurns:          [],

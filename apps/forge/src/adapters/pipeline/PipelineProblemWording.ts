@@ -1,4 +1,5 @@
 import type { PipelineProblem }       from '../../domain/tracker-model/@types/PipelineProblem.ts';
+import { PRODUCT_NAMES }              from '../../shared/constants/ProductNames.ts';
 import { EntityRefusalWording }       from './EntityRefusalWording.ts';
 import { StoredRecordProblemWording } from './StoredRecordProblemWording.ts';
 
@@ -47,6 +48,9 @@ function sentenceOf(problem: PipelineProblem): string {
       return `${problem.field} is ${problem.storedVersion}, a newer format than version ${problem.readVersion}, which this build reads (newer-format)`;
     case 'entities-in-a-folder':
       return `it holds entities, and only a tracker at the repository's root may hold them, not one in the folder ${problem.projectPrefix} (entities-in-a-folder)`;
+    case 'tracks-beside-entities':
+      return `it holds tracks beside entities, and a ${PRODUCT_NAMES.PROGRAM} with entities runs normal tracks only (tracks-beside-entities)`;
+    case 'track-key-not-an-epic-key':          return `tracks holds ${JSON.stringify(problem.key)}, which is not an epic key`;
     default:                                   return StoredRecordProblemWording.sentenceOf(problem);
   }
 }

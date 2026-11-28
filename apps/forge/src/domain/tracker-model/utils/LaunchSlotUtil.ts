@@ -5,7 +5,7 @@
  */
 import type { Job, JobKind, JobState } from '../@types/Job.ts';
 
-/** The jobs a concurrency slot bounds: merge, refresh and merge-agent jobs never wait behind builds, and sessions have no ticket. */
+/** The jobs a concurrency slot bounds: merge and merge-agent jobs never wait behind builds, and sessions have no ticket. */
 const SLOT_TAKING_JOB_KINDS: readonly JobKind[] = ['build', 'review'];
 
 const TURN_SLOT_JOB_KIND: JobKind = 'document-agent';

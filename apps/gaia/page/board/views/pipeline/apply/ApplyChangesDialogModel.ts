@@ -1,6 +1,7 @@
 /**
  * The model of Apply changes on a running board, pure: the title, the version line, one row per change, the in-flight note and the
- * `pipeline-apply` command, which never resumes the board. Over entities the rows group by level, the forge first.
+ * `pipeline-apply` command, which never resumes the board. Over entities, or beside an edited proto-track, the rows group by level, the forge
+ * first, and each edited track names its own tickets in flight.
  */
 import { PAGE_CONTRACT_VERSIONS }    from '../../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardCommandDocument } from '../../../../@types/board/BoardCommandDocument.ts';
@@ -13,6 +14,7 @@ import type {
 import type { BoardChangeKind }                   from '../../../../@types/board/BoardVocabulary.ts';
 import { CountTextUtil }                          from '../../../../shared/utils/CountTextUtil.ts';
 import { ChangeGroupModel, type ChangeGroupView } from '../entities/ChangeGroupModel.ts';
+import { PipelineLevelModel }                     from '../entities/PipelineLevelModel.ts';
 import { ChangeListModel }                        from './ChangeListModel.ts';
 
 export interface ApplyChangeRowView {
@@ -74,11 +76,18 @@ function entityOrderOf({ record, pipeline }: LevelGroupingFacts): string[] {
   return Object.keys(record.draft?.entities ?? storedEntities ?? {});
 }
 
-/** The rows grouped by level over entities, the forge's constitution as committed to main on Apply; null in single mode. */
+function namesATrack(changeList: readonly BoardPipelineChangeDocument[]): boolean {
+  return changeList.some((change) => PipelineLevelModel.levelOfField(change.field).kind === 'track');
+}
+
+/**
+ * The rows grouped by level over entities or beside an edited proto-track, the forge's constitution as committed to main on Apply; null in
+ * single mode with no track edited.
+ */
 function levelGroupsOf(changeList: readonly BoardPipelineChangeDocument[], { record, pipeline }: LevelGroupingFacts): ChangeGroupView[] | null {
   const draftEntities = record.draft?.entities ?? null;
   const storedEntities = pipeline?.readingVerdict === 'readable' ? pipeline.pipeline.entities : null;
-  if (draftEntities === null && storedEntities === null) return null;
+  if (draftEntities === null && storedEntities === null && !namesATrack(changeList)) return null;
   const groups = ChangeGroupModel.groupsOf(changeList, record.edits, Object.keys(draftEntities ?? storedEntities ?? {}));
   return groups.map((group) => ({
     ...group,
@@ -87,6 +96,34 @@ function levelGroupsOf(changeList: readonly BoardPipelineChangeDocument[], { rec
       : item)),
   }));
 }
+
+/** An edited proto-track's tickets in flight, which its new set regates; the forge lists them on the track's level. */
+export interface TrackInFlightView {
+  readonly epicKey:   string;
+  readonly title:     string;
+  readonly ticketIds: readonly string[];
+}
+
+/** Each proto-track the changes edit that has tickets in flight, in the changes' order. */
+function trackInFlightOf(changeList: readonly BoardPipelineChangeDocument[], pipeline: BoardAppliedPipelineDocument | undefined): TrackInFlightView[] {
+  const levels = pipeline?.readingVerdict === 'readable' ? pipeline.trackLevels : [];
+  const editedKeys = [...new Set(changeList.flatMap((change) => {
+    const level = PipelineLevelModel.levelOfField(change.field);
+    return level.kind === 'track' ? [level.key] : [];
+  }))];
+  return editedKeys.flatMap((epicKey) => {
+    const level = levels.find((candidate) => candidate.epicKey === epicKey);
+    return level === undefined || level.inFlightTicketIds.length === 0 ? [] : [{ epicKey, title: level.title, ticketIds: level.inFlightTicketIds }];
+  });
+}
+
+/** "On Example search track, 2 tickets are in flight." */
+function trackInFlightLeadOf(view: TrackInFlightView): string {
+  return `On ${view.title}, ${inFlightLeadOf(view.ticketIds.length)}`;
+}
+
+/** "Each regates under the track's new gate set at its next gate run." */
+const TRACK_IN_FLIGHT_TEXT = 'Each regates under the track\'s new gate set at its next gate run.';
 
 /** "2 tickets are in flight." */
 function inFlightLeadOf(ticketCount: number): string {
@@ -113,6 +150,9 @@ export const ApplyChangesDialogModel = Object.freeze({
   changeRowsOf,
   levelGroupsOf,
   entityOrderOf,
+  trackInFlightOf,
+  trackInFlightLeadOf,
+  trackInFlightText: TRACK_IN_FLIGHT_TEXT,
   inFlightLeadOf,
   inFlightTextOf,
   applyCommandOf,

@@ -25,6 +25,7 @@ import {
   type DetailLinkModel,
   type StampModel
 } from './DetailFactsModel.ts';
+import { WhereItLandsModelUtil, type WhereItLandsModel } from './WhereItLandsModel.ts';
 
 /** The jobs that work on a ticket; a session (assistant, product owner) may name a ticket and is never joined. */
 const TICKET_JOB_KINDS: readonly string[] = ['build', 'review', 'merge-agent'];
@@ -185,6 +186,8 @@ export interface TicketOverviewModel {
   readonly otherMoves:      readonly MoveModel[];
   /** `null` on a ticket with no spec and plan. */
   readonly documents:       TicketDocumentsModel | null;
+  /** Where the ticket lands, while User still chooses it; `null` once the forge no longer offers the choice. */
+  readonly whereItLands:    WhereItLandsModel | null;
   readonly facts:           readonly DetailFactModel[];
 }
 
@@ -294,7 +297,7 @@ function nowCardOf(liveJob: BoardJobDocument | null, reading: TicketOverviewRead
   };
   return {
     stateToken: displayState,
-    heading:    DisplayStateWordingUtil.stateLabelOf(displayState, ticket.facts.reviewRound ?? reading.format.limits.firstRepeatReviewRound),
+    heading:    DisplayStateWordingUtil.ticketStateLabelOf(displayState, ticket.facts.reviewRound ?? reading.format.limits.firstRepeatReviewRound, ticket),
     job:        null,
     note:       noteOf(reading),
     flintCue:   FlintSlotCueUtil.cueOfJob(null),
@@ -467,7 +470,9 @@ function stepPartsOf(step: BoardTicketForecastDocument['steps'][number], ticketI
     case 'land':
       return landingPartsOf('lands on', step.target);
     case 'integrate':
-      return landingPartsOf('integrates into', step.target);
+      return landingPartsOf('lands on', step.target);
+    case 'await-merge-with-main':
+      return [textOf('It waits for its track\'s merge to main.')];
     default:
       return [];
   }
@@ -497,15 +502,15 @@ function withSecondary(facts: readonly DetailFactModel[], secondary: Partial<{ s
   return facts.map((fact) => ({ ...fact, ...secondary }));
 }
 
-/** The ticket's facts in their fixed order (epics, integration, stamps, pause, closing, reason, held, waiting on, branch, task), network last. */
+/** The ticket's facts in their fixed order (epics, track, stamps, pause, closing, reason, held, waiting on, branch, task), network last. */
 function factsOf(reading: TicketOverviewReading, liveJob: BoardJobDocument | null): DetailFactModel[] {
   const {
     board, ticket, displayState, waitingOn, ownRow, format
   } = reading;
-  const { tickets, facts: pageFacts } = board.page;
+  const { facts: pageFacts } = board.page;
   return [
     ...DetailFactsModel.epicFactsOf(ticket, pageFacts.epics),
-    ...DetailFactsModel.integrationFactsOf(ticket, tickets, 'ticket'),
+    ...DetailFactsModel.trackLandingFactsOf(ticket, pageFacts.epics, 'ticket'),
     ...DetailFactsModel.stampFactsOf([['filed', ticket.filed]], format),
     ...withSecondary(DetailFactsModel.stampFactsOf([['started', ticket.started]], format), startedSecondaryOf(liveJob)),
     ...DetailFactsModel.pauseFactsOf(displayState, ownRow, format),
@@ -641,7 +646,9 @@ function openIncidentOf(board: BoardDocument, ticketId: string): OpenIncidentLin
 function overviewOf(reading: TicketOverviewReading): TicketOverviewModel {
   const { board, ticket, controls } = reading;
   const liveJob = liveJobOf(board.jobs, ticket.id);
-  const moves = movesOf(controls, ticket.id, liveJob);
+  const whereItLands = controls.setsLine ? WhereItLandsModelUtil.whereItLandsOf(ticket, board) : null;
+  // Where it lands sends the line it shows before the ready, so a second Ready beside it would ready the ticket on the stored line.
+  const moves = movesOf(controls, ticket.id, liveJob).filter((move) => whereItLands === null || move.move !== 'ready');
   const lead = leadOf(liveJob, moves);
   const leadMove = lead?.kind === 'move' ? lead.move.move : null;
   return {
@@ -653,6 +660,7 @@ function overviewOf(reading: TicketOverviewReading): TicketOverviewModel {
     nextSteps:       nextStepsOf(board.ticketForecasts, board.page.tickets, ticket.id),
     otherMoves:      moves.filter((move) => move.move !== leadMove),
     documents:       documentsOf(ticket),
+    whereItLands,
     facts:           factsOf(reading, liveJob),
   };
 }

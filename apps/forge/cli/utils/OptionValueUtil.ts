@@ -1,4 +1,6 @@
+import type { TrackKind }      from '../../src/domain/tracker-model/@types/Track.ts';
 import { FIRST_TASK_ID }       from '../../src/domain/tracker-model/constants/TaskIds.ts';
+import { TRACK_KINDS }         from '../../src/domain/tracker-model/constants/TrackFields.ts';
 import { LocalTimeUtil }       from '../../src/lib/local-time/LocalTimeUtil.ts';
 import { TokenCountUtil }      from '../../src/lib/token-count/TokenCountUtil.ts';
 import { OperationRefusal }    from '../../src/shared/OperationRefusal.ts';
@@ -54,6 +56,13 @@ function taskIdFrom(written: string, exampleCommandLine: string | null): number 
   return identifier;
 }
 
+/** A track kind as written, `normal` or `proto`; anything else is refused naming both. */
+function trackKindFrom(written: string): TrackKind {
+  const trackKind = TRACK_KINDS.find((candidate) => candidate === written);
+  if (trackKind === undefined) throw new OperationRefusal('refused', `"${written}" is not a track kind. The kinds are ${TRACK_KINDS.join(' and ')}.`);
+  return trackKind;
+}
+
 export const OptionValueUtil = {
-  timeOptionFrom, atStampFrom, tokenCountFrom, taskIdOf, taskIdFrom
+  timeOptionFrom, atStampFrom, tokenCountFrom, taskIdOf, taskIdFrom, trackKindFrom
 } as const;

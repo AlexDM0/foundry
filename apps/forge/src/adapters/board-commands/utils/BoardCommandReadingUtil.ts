@@ -5,6 +5,7 @@
  */
 import type { PipelineAgentDocument, PipelineToolRequestDocument } from 'forge-contracts/BoardAgentDocuments';
 import type {
+  BoardTicketLineChoiceDocument,
   ChartRangeRequest,
   DecisionAnswerFormDocument,
   ForgeBoardCommand,
@@ -24,6 +25,7 @@ import type {
 import { GATE_PHASES }                  from '../../../domain/tracker-model/@types/GatePhase.ts';
 import { PIPELINE_SETUP_STEPS }         from '../../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { TICKET_PRIORITIES }            from '../../../domain/tracker-model/constants/TicketFields.ts';
+import { TRACK_KINDS }                  from '../../../domain/tracker-model/constants/TrackFields.ts';
 import { JsonRecordUtil }               from '../../../lib/json-record/JsonRecordUtil.ts';
 import { BOARD_COMMAND_CONTRACT_KINDS } from '../../../shared/constants/HephaestusApiContracts.ts';
 import { SetupPayloadSchemas }          from '../../pipeline-setup/SetupPayloadSchemas.ts';
@@ -108,6 +110,38 @@ function optionalTrueAt<Key extends string>(record: BodyRecord, key: Key): { [Fi
   if (!Object.hasOwn(record, key)) return {};
   if (record[key] !== true) malformed();
   return { [key]: true } as { [Field in Key]?: true };
+}
+
+/** The level a pipeline command acts at: an entity or a proto-track, never both, as the command line's flags are exclusive. */
+function levelAt(record: BodyRecord): { entity?: string; track?: string } {
+  if (Object.hasOwn(record, 'entity') && Object.hasOwn(record, 'track')) malformed();
+  return { ...optionalTextAt(record, 'entity'), ...optionalTextAt(record, 'track') };
+}
+
+function lineChoiceOf(value: unknown): BoardTicketLineChoiceDocument {
+  const line = recordOf(value);
+  switch (valueAt(line, 'kind')) {
+    case 'main-line':
+      return { kind: 'main-line' };
+    case 'track':
+      return { kind: 'track', epicKey: textAt(line, 'epicKey') };
+    case 'new-track':
+      return {
+        kind:      'new-track',
+        epicKey:   textAt(line, 'epicKey'),
+        title:     textAt(line, 'title'),
+        trackKind: oneOf(TRACK_KINDS, line, 'trackKind'),
+        ...optionalTextAt(line, 'reason'),
+      };
+    default:
+      return malformed();
+  }
+}
+
+function ticketReferenceOrNullAt(record: BodyRecord, key: string): string | null {
+  const value = valueAt(record, key);
+  if (value !== null && typeof value !== 'string') malformed();
+  return value;
 }
 
 function chartRangeOf(value: unknown): ChartRangeRequest {
@@ -274,7 +308,7 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
     const setupId = valueAt(body, 'setupId');
     if (setupId !== null && typeof setupId !== 'string') malformed();
     return {
-      kind: 'gate-profile-start', setupId, gateName: textAt(body, 'gateName'), phase: oneOf(GATE_PHASES, body, 'phase'), ...optionalTextAt(body, 'entity')
+      kind: 'gate-profile-start', setupId, gateName: textAt(body, 'gateName'), phase: oneOf(GATE_PHASES, body, 'phase'), ...levelAt(body)
     };
   },
   'gate-profile-stop': (body) => ({ kind: 'gate-profile-stop', profileRunId: textAt(body, 'profileRunId') }),
@@ -287,7 +321,7 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
   'job-stop':              (body) => ({ kind: 'job-stop', jobId: textAt(body, 'jobId'), mode: oneOf(JOB_STOP_MODES, body, 'mode') }),
   'merge-accept':          (body) => ({ kind: 'merge-accept', ticketReference: textAt(body, 'ticketReference') }),
   'merge-update':          (body) => ({ kind: 'merge-update', ticketReference: textAt(body, 'ticketReference') }),
-  'pipeline-agent-advise': (body) => ({ kind: 'pipeline-agent-advise', ...optionalTextAt(body, 'entity') }),
+  'pipeline-agent-advise': (body) => ({ kind: 'pipeline-agent-advise', ...levelAt(body) }),
   'pipeline-apply':        (body) => ({
     kind: 'pipeline-apply', setupId: textAt(body, 'setupId'), draftRevision: wholeNumberAt(body, 'draftRevision'), resumesBoard: booleanAt(body, 'resumesBoard')
   }),
@@ -334,7 +368,7 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
     };
   },
   'pipeline-tools-set':     (body) => ({ kind: 'pipeline-tools-set', tools: toolRequestsOf(valueAt(body, 'tools')) }),
-  'pipeline-update-start':  (body) => ({ kind: 'pipeline-update-start', ...optionalTextAt(body, 'entity') }),
+  'pipeline-update-start':  (body) => ({ kind: 'pipeline-update-start', ...levelAt(body) }),
   'ticket-deliver-by-hand': (body) => ({
     kind: 'ticket-deliver-by-hand', ticketReference: textAt(body, 'ticketReference'), ...optionalTextAt(body, 'branch'), ...optionalTextAt(body, 'commit')
   }),
@@ -343,11 +377,21 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
   'ticket-park':    (body) => ({
     kind: 'ticket-park', ticketReference: textAt(body, 'ticketReference'), reason: textAt(body, 'reason'), ...optionalTextAt(body, 'incidentId')
   }),
-  'ticket-priority':      (body) => ({ kind: 'ticket-priority', ticketReference: textAt(body, 'ticketReference'), priority: oneOf(TICKET_PRIORITIES, body, 'priority') }),
-  'ticket-ready':         (body) => ({ kind: 'ticket-ready', ticketReferences: textListOf(valueAt(body, 'ticketReferences')) }),
-  'ticket-unhold':        (body) => ({ kind: 'ticket-unhold', ticketReference: textAt(body, 'ticketReference') }),
-  'tracker-clear':        (body) => ({ kind: 'tracker-clear', scope: oneOf(TRACKER_CLEAR_SCOPES, body, 'scope') }),
-  'ticket-document-save': (body) => ({
+  'ticket-priority':     (body) => ({ kind: 'ticket-priority', ticketReference: textAt(body, 'ticketReference'), priority: oneOf(TICKET_PRIORITIES, body, 'priority') }),
+  'ticket-ready':        (body) => ({ kind: 'ticket-ready', ticketReferences: textListOf(valueAt(body, 'ticketReferences')) }),
+  'ticket-unhold':       (body) => ({ kind: 'ticket-unhold', ticketReference: textAt(body, 'ticketReference') }),
+  'ticket-track-set':    (body) => ({ kind: 'ticket-track-set', ticketReferences: textListOf(valueAt(body, 'ticketReferences')), line: lineChoiceOf(valueAt(body, 'line')) }),
+  'track-bring-main-in': (body) => ({ kind: 'track-bring-main-in', epicKey: textAt(body, 'epicKey') }),
+  'track-kind-set':      (body) => ({
+    kind:                 'track-kind-set',
+    epicKey:              textAt(body, 'epicKey'),
+    trackKind:            oneOf(TRACK_KINDS, body, 'trackKind'),
+    afterTicketReference: ticketReferenceOrNullAt(body, 'afterTicketReference'),
+  }),
+  'track-kind-switch-cancel': (body) => ({ kind: 'track-kind-switch-cancel', epicKey: textAt(body, 'epicKey') }),
+  'track-merge-to-main':      (body) => ({ kind: 'track-merge-to-main', epicKey: textAt(body, 'epicKey') }),
+  'tracker-clear':            (body) => ({ kind: 'tracker-clear', scope: oneOf(TRACKER_CLEAR_SCOPES, body, 'scope') }),
+  'ticket-document-save':     (body) => ({
     kind: 'ticket-document-save', ...documentAddressOf(body), baseVersion: versionNumberOrNullAt(body, 'baseVersion'), markdown: textAt(body, 'markdown')
   }),
   'ticket-document-comment': (body) => ({

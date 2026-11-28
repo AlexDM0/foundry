@@ -150,11 +150,12 @@ export function richStorefrontBoard(trackerId: string): any {
       dependsOn: ticket.waitingOn ?? [],
       facts:     {
         resolvedPriority:     (ticket.priority ?? 'normal') as never,
-        settlesADependency:   STATUSES_THAT_SETTLE_A_DEPENDENCY.includes(ticket.status),
-        isClosed:             ticket.status === 'delivered',
-        noAgentHasPickedItUp: STATUSES_NO_AGENT_HAS_PICKED_UP.includes(ticket.status),
-        reviewRound:          ticket.reviewBar === undefined ? null : 1,
-        isRepeatReview:       false,
+        settlesADependency:              STATUSES_THAT_SETTLE_A_DEPENDENCY.includes(ticket.status),
+        settlesADependencyOnAnotherLine: ticket.status === 'delivered',
+        isClosed:                        ticket.status === 'delivered',
+        noAgentHasPickedItUp:            STATUSES_NO_AGENT_HAS_PICKED_UP.includes(ticket.status),
+        reviewRound:                     ticket.reviewBar === undefined ? null : 1,
+        isRepeatReview:                  false,
       },
     });
   });

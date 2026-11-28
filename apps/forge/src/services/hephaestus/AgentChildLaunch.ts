@@ -13,6 +13,7 @@ import {
 } from '../../adapters/reports/ReportSchemas.ts';
 import type { JsonSchema }                           from '../../adapters/reports/ReportValidation.ts';
 import type { Job, JobKind }                         from '../../domain/tracker-model/@types/Job.ts';
+import type { Pipeline }                             from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                from '../../domain/tracker-model/Board.ts';
 import { TicketStageUtil }                           from '../../domain/tracker-model/utils/TicketStageUtil.ts';
 import type { AgentLaunchRequest }                   from '../../lib/agent-launch/AgentLaunchRequest.ts';
@@ -157,7 +158,7 @@ async function launchAgentChild(
   }
   const billingReadiness = AgentBillingUtil.launchReadinessOf(agentAdapter.billingOptions, billing.billing, request.agentVariableIsSet);
   if (billingReadiness.verdict === 'key-missing') return { apiBillingKeyMissingFor: job.id };
-  const instructions = InstructionFiles.readingFor(workspace.rootDirectory, request.mainLine, board.pipeline(), job, board.pipelineSetup());
+  const instructions = InstructionFiles.readingFor(workspace.rootDirectory, request.mainLine, gatesPipelineOfJob(board, job), job, board.pipelineSetup());
   if (instructions.verdict === 'instructions-missing') return { kind: 'instructions-missing', jobId: job.id, path: instructions.path };
   const location = projectLocationOf(workspace.rootDirectory);
   const program = LaunchAgentPrograms.agentProgramResolutionOf(request, board, job);
@@ -289,7 +290,13 @@ function sessionLaunchSettingsOf(
   const lastWorkerJobId = JobResumption.lastWorkerJobIdOf(board.logRecordsSoFar(), job);
   const lastWorkers = lastWorkerJobId === null ? null : recordedOf(lastWorkerJobId);
   if (StoredFileUnreadable.isUnreadableFile(lastWorkers)) return lastWorkers;
-  return LaunchSettings.launchSettingsOf(board.pipeline(), job, lastWorkers);
+  return LaunchSettings.launchSettingsOf(gatesPipelineOfJob(board, job), job, lastWorkers);
+}
+
+/** A ticket job reads the gates of its line, a proto-track's set on a track; a job of no ticket reads the board's. */
+function gatesPipelineOfJob(board: Board, job: Readonly<Job>): Readonly<Pipeline> | null {
+  const [ticketId] = job.ticketIds;
+  return ticketId === undefined ? board.pipeline() : board.lineGatePipelineOf(ticketId);
 }
 
 /**

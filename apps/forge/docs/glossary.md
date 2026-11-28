@@ -72,12 +72,12 @@ Read the row that fits the context. Component names are capitalised, like the el
 | | a [failed pass](#failed-pass), a bound on a ticket's jobs | only in "failed pass"; `FailedPassUtil`, `FAILED_PASSES_BEFORE_PARKING` |
 | | a review pass, the same thing as a [review round](#review-round) | code comments, `reviewPassCount`; this documentation says review round |
 | **phase** | a [gate phase](#gate-phase): `build`, `review` or `merge` | `phases` in `pipeline.json`, `greenPhase` on a row, `GatePhase` |
-| | an Airlock phase, how far a merge, refresh or constitution commit job is | `airlock.phase`: `merge-in` … `landing`, `AirlockPhase` |
+| | an Airlock phase, how far a merge or constitution commit job is | `airlock.phase`: `merge-in` … `landing`, `AirlockPhase` |
 | | a setup step of a [setup record](#setup-record) | `stepStates`, `currentStep`: `billing` … `apply` |
 | **draft** | a [filing draft](#filing-draft), `D<n>` | `draft` verbs; no status, no [row](#row) |
 | | a [draft ticket](#draft-ticket), status `draft` | `#003`; a real ticket, not yet ready |
 | **slot** | a [launch slot](#launch-slot) | `LaunchSlotUtil` counts build and review jobs; Hephaestus launches by this, and `status` and the [Next line](#next-line) print it |
-| | an [Airlock slot](#airlock-slot), one per [target](#target) | `slotHolderOf`, `Job.airlock`; held by a merge or refresh job |
+| | an [Airlock slot](#airlock-slot), one per [target](#target) | `slotHolderOf`, `Job.airlock`; held by a merge or constitution commit job |
 | | a [gate slot](#gate-slot), machine-wide | files in `<monitor>/gate-slots/` |
 | | an [epic colour slot](#epic-colour-slot) | the stored `slot` field, set at `epic add`; a colour, no capacity |
 | **orchestrator** | the session that drove the board in the first version; no orchestrator exists in this build | [the overview](concepts/overview.md); the only use in these documents |
@@ -129,9 +129,9 @@ These are different words for neighbouring things. Each row says what separates 
 | **child instance** | one launch of a job's child under Talos; a resume launches the next | `child-<n>.json`, `Job.childInstance` |
 | **session** | the conversation with Claude Code; it can span jobs | `sessionIdOf`; a build sent back by review resumes it under a further job |
 | **attempt** | a fresh try at a build, numbered on the job | `Job.attempt` |
-| **reviewed**, **delivered** | `reviewed` is not yet on the main line; a ticket that is `delivered` is on it | shown `Awaiting merge` and `Done` |
+| **reviewed**, **delivered** | `reviewed` is not yet on the main line; a ticket that is `delivered` is on it | shown `Awaiting merge` and `Done`; a track ticket's `reviewed` is `Awaiting merge with main` |
 | **Handoff**, **red handoff** | the Handoff is a ticket body section, the builder's account; a red handoff is the moment a session ended and verification failed | `## Handoff`; `handoff-red`, and the same session is resumed |
-| **landing**, **landed** | landing is any move onto a target; landed is that outcome on the main line only | `src/services/lifecycle/Landing.ts`; `LandingKind`, whose group outcome is `integrated` |
+| **landing**, **landed** | landing is any move onto a target; landed is that outcome on the main line only | `src/services/lifecycle/Landing.ts`; `LandingKind`, whose outcome on a track is `integrated` |
 
 > **As built.** Agent-facing text says checks line.
 
@@ -149,7 +149,7 @@ client's board view prints. Rules are in [Ticket lifecycle](concepts/ticket-life
 | `in-review` | ticket, row | Awaiting review |
 | `reviewing` | not stored: derived | Reviewing |
 | `re-review` | row only | Reviewing (round n) |
-| `reviewed` | ticket, row | Awaiting merge |
+| `reviewed` | ticket, row | Awaiting merge; Awaiting merge with main for a ticket on a [track](#track) |
 | `delivered` | ticket, its row; a closed [review bar](#review-bar), where it says only that the review ended | Done |
 | `abandoned` | ticket, row | Abandoned |
 
@@ -187,7 +187,7 @@ The code that lets one merge at a time into a [target](#target) and lands it, `s
 
 ### Airlock slot
 
-The one place per [target](#target) in its [Airlock](#airlock), held by a merge, refresh or constitution commit job
+The one place per [target](#target) in its [Airlock](#airlock), held by a merge or constitution commit job
 through `Job.airlock`
 (`slotHolderOf`).
 
@@ -221,7 +221,7 @@ The agent session of the one long-lived job of kind `assistant`, which a board h
 
 `Job.attempt`, from 1. On a build job, one fresh try at the ticket: a fresh agent runs one higher, except a replacement
 after a [red handoff](#red-handoff) and a builder resumed after review, which keep it. A review job stores its
-[review round](#review-round) here; merge, refresh and merge-agent jobs store their own launch count.
+[review round](#review-round) here; merge and merge-agent jobs store their own launch count.
 
 ### auto mode
 
@@ -251,6 +251,12 @@ A `SCREAMING_CASE` constant that limits a count, such as `FAILED_PASSES_BEFORE_P
 ### Brief
 
 The `## Brief` section of a ticket body, which is what its builder reads. Home: [CLI reference](cli.md).
+
+### Bring main in
+
+User's command that files a track's bring-main-in ticket (`trackMerge: bring-main-in`): its build merges the main
+line's tip into the [track](#track) through a [line merge](#line-merge), and it lands on the track. Nothing else brings
+the main line into a track. Home: [CLI reference](cli.md#tracks).
 
 ### build job
 
@@ -427,7 +433,8 @@ A ticket with status `draft`: filed, not yet ready, with no row. `ticket ready` 
 ### epic
 
 A named collection of tickets, `<data>/epics/<key>.md`. It has no lifecycle: its progress is a roll-up over the tickets
-naming it (`EpicRollup`).
+naming it (`EpicRollup`). An epic with a [track mark](#track-mark) is a [track](#track); every other epic only labels
+its tickets.
 
 ### epic colour slot
 
@@ -494,6 +501,10 @@ things](#words-that-mean-several-things).
 A [Pass](#pass) that runs even when the [fingerprint](#fingerprint) is unchanged, because something that moved nothing
 on disk woke it: `wake(true)`, as a restart or a quiet job does.
 
+### former track
+
+An epic with `mergedToMainAt`: its track merged to main, and it is a plain epic again. It cannot be a track again yet.
+
 ### foundInReview
 
 The ticket frontmatter field naming the ticket whose review found this one.
@@ -508,6 +519,11 @@ One JSON line on Talos's socket, in either direction (`ClientFrame`, `TalosFrame
 
 A [row](#row) with neither `ticket` nor `reviewOf`: tracked work that belongs to no ticket. Compare [own row](#own-row)
 and [review bar](#review-bar).
+
+### frozen track
+
+A [track](#track) with an open merge-to-main ticket: nothing joins it, reopens on it or lands on its Airlock until that
+ticket is delivered or abandoned (`track-is-merging-to-main`). Derived, never stored.
 
 ### gate
 
@@ -536,17 +552,14 @@ One of the machine-wide files in `<monitor>/gate-slots/` that cap gate runs (`Ga
 
 ### gate-ran
 
-The [log](#log) record of one gate run on a tree, with `tree`, `outcome` and `cached`, and `cacheReports` once a gate
-reported its cache. An Airlock reads the newest one to skip gating a tree that already passed.
+The [log](#log) record of one gate run on a tree, with `tree`, `outcome` and `cached`, `cacheReports` once a gate
+reported its cache, and `track` when the gate set of a proto-track ran. An Airlock reads the newest one to skip gating a
+tree that already passed.
 
 ### generation
 
 The number in a lock record `generation-<n>` or a [Hephaestus lock](#hephaestus-lock) file `lock-<n>.json`. Each is
 created exclusively and never rewritten, so the newest number decides.
-
-### group
-
-Tickets sharing a `group` field that land on a `group-<name>` branch and reach the main line together.
 
 ### guard hook
 
@@ -620,8 +633,8 @@ A [product owner](#product-owner)'s filing conversation, started by `forge intak
 
 ### integrated
 
-The landing kind for a group branch (`LandingKind`). A ticket that integrated is `reviewed`, waiting for its group's
-release.
+The landing kind for a [track](#track) branch (`LandingKind`). A ticket that integrated is `reviewed`, awaiting merge
+with main: it is delivered when its track merges to main.
 
 ### introducedBy
 
@@ -630,12 +643,13 @@ The frontmatter field on a bug naming the delivered ticket whose change introduc
 ### job
 
 The board's unit of work, `J<n>`, stored in `progress.json` while unsettled (`src/domain/tracker-model/@types/Job.ts`). A
-merge or refresh job runs no agent of its own.
+merge job runs no agent of its own.
 
 ### job kind
 
-`JobKind`: `build`, `review`, `merge`, `merge-agent`, `refresh`, `constitution-commit`, `assistant`, `product-owner`,
-`pipeline-agent`, `document-agent` or `effect-reading`. It differs from a job's [role](#role).
+`JobKind`: `build`, `review`, `merge`, `merge-agent`, `constitution-commit`, `assistant`, `product-owner`,
+`pipeline-agent`, `document-agent` or `effect-reading`. It differs from a job's [role](#role). The retired `refresh` is
+read in old logs only.
 
 ### job state
 
@@ -646,7 +660,7 @@ build or review job's merge of the target's tip before User's Merge, with merge 
 ### landing
 
 Moving a gated commit onto its [target](#target), `src/services/lifecycle/Landing.ts`. The word covers both targets; the
-outcome `landed` means the main line and `integrated` a group branch.
+outcome `landed` means the main line and `integrated` a track branch.
 
 ### last worker
 
@@ -660,6 +674,12 @@ session and its model and effort (`lastWorkerOf`).
 Room for one more build or review job under the [concurrency limit](#concurrency-limit), counted from jobs by
 `LaunchSlotUtil`: the Playbook's `freeSlotsOf`, `status`, the [Next line](#next-line) and the served board state all read
 this one count. Hephaestus serves which jobs hold one as `launchSlots` in `BoardState`.
+
+### line merge
+
+Hephaestus's merge of the main line's tip into a track-merge ticket's fresh worktree when it prepares the job. A
+conflicted one goes to the builder to resolve; Customs refuses a build whose HEAD lacks the recorded tip
+(`main-not-merged-in`).
 
 ### liveness
 
@@ -683,7 +703,8 @@ is linked to it.
 
 ### main line
 
-The repository's main branch, the [target](#target) of every ungrouped ticket and of a release ticket.
+The repository's main branch, the [target](#target) of every ticket on no [track](#track) and of a merge-to-main
+ticket. A ticket on no track is on the main line (`TicketLine`).
 
 ### marker
 
@@ -704,6 +725,11 @@ The merge of the [target](#target)'s tip into a ticket's branch that a review jo
 when the branch lacks that tip, followed by the build [gate phase](#gate-phase). A conflict or a red gate goes back to
 the builder. Home: [CLI reference](cli.md#a-review-job).
 
+### merge-behind-track
+
+The refusal of a merge-to-main ticket whose branch lacks its [track](#track)'s tip, from `trackGapOf` before merge-in:
+a `merge-refused` decision.
+
 ### merge job
 
 A job of [kind](#job-kind) `merge`, with no role and no agent of its own, that carries one ticket through the
@@ -713,6 +739,13 @@ A job of [kind](#job-kind) `merge`, with no role and no agent of its own, that c
 
 The tickets whose review passed, waiting per target to land (`mergeQueued` on the row, `MergeQueueFacts`). They stay
 `in-review` while they wait.
+
+### Merge to main
+
+User's command that files a [track](#track)'s merge-to-main ticket (`trackMerge: merge-to-main`), once every ticket of
+the track is settled. The ticket forks off the track, takes the main line in by a [line merge](#line-merge), runs the
+board's gates and is reviewed; its landing on the main line delivers every ticket of the track and removes the mark.
+Home: [CLI reference](cli.md#tracks).
 
 ### merged tree
 
@@ -783,6 +816,11 @@ park` verb both do this.
 One turn of Hephaestus's loop, `runOnePass` in `src/services/hephaestus/DrivePass.ts`: observe, apply, run the
 [Playbook](#playbook), then act.
 
+### pending kind switch
+
+A [track](#track)'s kind switch stored on its epic (`pendingTrackKind`, `pendingTrackKindAfter`), made in the hold that
+lands the named ticket on the track, so no green of the other gate set lands.
+
 ### pipeline
 
 The board's `<data>/pipeline.json`, in its one format: prepare steps, [gates](#gate) and their
@@ -827,6 +865,11 @@ The job kind and role that runs a filing intake and writes draft tickets, and th
 
 What a client's board view is: a view of one document replaced whole, never a store. Closing it loses no record.
 
+### proto-track
+
+A [track](#track) of kind `proto`: it runs its own [track gate set](#track-gate-set) in place of the board's gates.
+Offered only on a forge without entities.
+
 ### publish
 
 One complete re-read of the board sent to the browser, `publishState`, after every [Pass](#pass) that does not throw. It
@@ -858,7 +901,7 @@ A handoff whose gate or Customs check went red (`handoff-red`). The same session
 
 ### refresh
 
-A job of kind `refresh` that merges the main line into a group branch, under its target's Airlock.
+Retired; read in old logs. A job kind and its outcome `refreshed` that merged the main line into a group branch.
 
 ### refusal
 
@@ -874,19 +917,6 @@ each job's child from its [cursor](#cursor) on, and cleans up what died (`src/se
 
 A verb run inside a job that travels through the job's [Hatch](#hatch) and is applied by Hephaestus (`jobRouteOf`
 answers `relayed`). The session never touches the board itself.
-
-### release bundle
-
-A group's open [release ticket](#release-ticket) plus every ticket of the group it depends on (`ReleaseBundleUtil`).
-
-### release ticket
-
-The one open ticket of a group marked `releasesGroup: true`, whose landing on the main line delivers the bundle.
-
-### release-behind-group
-
-The refusal of a [release ticket](#release-ticket) whose branch lacks the [group](#group)'s tip, from `releaseGapOf`
-before merge-in.
 
 ### released program
 
@@ -940,8 +970,9 @@ One review of a ticket, numbered by `reviewBarRound` on its bar and by `## Revie
 
 ### reviewed
 
-The ticket and row status shown as `Awaiting merge`. A [group](#group) ticket rests here on its group branch until the
-release; a main-line ticket passes through it as the merge lands (`landOnTheBoard`, `releaseTickets`).
+The ticket and row status shown as `Awaiting merge`. A [track](#track) ticket rests here on its track branch, shown
+as `Awaiting merge with main`, until its track merges to main; a main-line ticket passes through it as the merge lands
+(`landOnTheBoard`, `releaseTickets`).
 
 ### reviewer
 
@@ -1087,7 +1118,8 @@ agent's ending on a network outage, and ends by a [clean quit](#clean-quit). Its
 
 ### target
 
-`Job.target`: the main line or a `group-<name>` branch that a job's work goes to.
+`Job.target`: where the job's ticket lands, the main line or a `track-<key>` branch (`TicketLineUtil.targetBranchOf`).
+A merge-to-main ticket's target is the main line, though its worktree forks off its track.
 
 ### task
 
@@ -1106,6 +1138,20 @@ place of the Brief; a ticket with documents is judged by them ever after. Home: 
 ### ticket hold
 
 The frontmatter field `hold`, whose presence stops launches on that ticket.
+
+### track
+
+An epic with a [track mark](#track-mark): its tickets fork off and land on its branch `track-<key>`, and reach the main
+line together through [Merge to main](#merge-to-main). Home: [CLI reference](cli.md#tracks).
+
+### track gate set
+
+A [proto-track](#proto-track)'s own `gates` and `phases`, in `pipeline.json` under `tracks.<key>`, copied from the
+board's when the track becomes a proto-track.
+
+### track mark
+
+The epic file keys `track`, `pendingTrackKind` and `pendingTrackKindAfter`; absent on a plain epic.
 
 ### tracker
 
@@ -1181,8 +1227,8 @@ flags. It differs from a [Seatbelt](#seatbelt) profile.
 
 ### worktree
 
-A linked git checkout of its own: `<worktrees>/ticket-<id>/` for a ticket, `<worktrees>/group-<name>/` for a group. A
-refresh job uses a temporary detached `<worktrees>/refresh-group-<name>/`.
+A linked git checkout of its own: `<worktrees>/ticket-<id>/` for a ticket, `<worktrees>/track-<key>/` for a
+[track](#track).
 
 ### worktrees folder
 

@@ -1,11 +1,12 @@
 /**
  * The gate dialog's model: the form a stored or new gate starts from, when it can be saved, the definition and phase orders a Save sends,
- * the one `null` edit of Remove, the kicker, and the profile box following the newest run of the gate in that phase.
+ * the one `null` edit of Remove, the kicker, the profile box following the newest run of the gate in that phase, and at a proto-track's
+ * level the track in the kicker, the board's value with Use the board's, Turn off on this track, and the profile on the track branch.
  */
-import { describe, expect, test }                                            from 'bun:test';
-import type { BoardGateProfileRunDocument, BoardPipelineDefinitionDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
-import { exampleGate, examplePipeline }                                      from '../../../testing/PipelineFixture.ts';
-import { GateDialogModel, type GateDialogSubject }                           from './GateDialogModel.ts';
+import { describe, expect, test }                                               from 'bun:test';
+import type { BoardGateProfileRunDocument, BoardPipelineDefinitionDocument }    from '../../../../@types/board/BoardPipelineDocuments.ts';
+import { exampleGate, examplePipeline }                                         from '../../../testing/PipelineFixture.ts';
+import { GateDialogModel, type GateDialogSubject, type GateDialogTrackContext } from './GateDialogModel.ts';
 
 const DRAFT: BoardPipelineDefinitionDocument = examplePipeline({
   prepare: [{ name: 'install', run: 'bun install --frozen-lockfile', runsIn: null }],
@@ -26,7 +27,7 @@ function profileRun(
   cacheReport: BoardGateProfileRunDocument['cacheReport'] = null,
 ): BoardGateProfileRunDocument {
   return {
-    profileRunId: 'P1', entity: null, gateName: 'typecheck', phase: 'build', state, elapsedMilliseconds, cacheReport,
+    profileRunId: 'P1', entity: null, track: null, gateName: 'typecheck', phase: 'build', state, elapsedMilliseconds, cacheReport,
   };
 }
 
@@ -129,18 +130,18 @@ describe('the words', () => {
 
 describe('the profile box', () => {
   test('with no run it offers a first one', () => {
-    expect(GateDialogModel.profileBoxViewOf('typecheck', 'build', [])).toEqual({ state: 'none', startLabel: 'Profile' });
+    expect(GateDialogModel.profileBoxViewOf('typecheck', 'build', [], null)).toEqual({ state: 'none', startLabel: 'Profile' });
   });
 
   test('a queued or running run is profiling; a run of another phase is not this one', () => {
-    expect(GateDialogModel.profileBoxViewOf('typecheck', 'build', [profileRun('running', 4000)]).state).toBe('profiling');
-    expect(GateDialogModel.profileBoxViewOf('typecheck', 'build', [profileRun('queued', null)]).state).toBe('profiling');
-    expect(GateDialogModel.profileBoxViewOf('typecheck', 'merge', [profileRun('running', 4000)]).state).toBe('none');
+    expect(GateDialogModel.profileBoxViewOf('typecheck', 'build', [profileRun('running', 4000)], null).state).toBe('profiling');
+    expect(GateDialogModel.profileBoxViewOf('typecheck', 'build', [profileRun('queued', null)], null).state).toBe('profiling');
+    expect(GateDialogModel.profileBoxViewOf('typecheck', 'merge', [profileRun('running', 4000)], null).state).toBe('none');
   });
 
   test('a result is worded with its seconds, and only a red run shows its output', () => {
     const textOf = (run: BoardGateProfileRunDocument) => {
-      const view = GateDialogModel.profileBoxViewOf('typecheck', 'build', [run]);
+      const view = GateDialogModel.profileBoxViewOf('typecheck', 'build', [run], null);
       return view.state === 'result' ? [view.tone, view.text, view.showsOutput, view.startLabel] : null;
     };
     expect(textOf(profileRun('passed', 58_000))).toEqual(['passed', 'Passed in 58 s', false, 'Profile again']);
@@ -151,11 +152,28 @@ describe('the profile box', () => {
 
   test('a result whose gate reported a cache hit says so beside its seconds', () => {
     const textOf = (run: BoardGateProfileRunDocument) => {
-      const view = GateDialogModel.profileBoxViewOf('typecheck', 'build', [run]);
+      const view = GateDialogModel.profileBoxViewOf('typecheck', 'build', [run], null);
       return view.state === 'result' ? view.text : null;
     };
     expect([textOf(profileRun('passed', 1000, 'hit')), textOf(profileRun('red', 9000, 'partial')), textOf(profileRun('passed', 58_000, 'miss'))])
       .toEqual(['Passed in 1 s · cached', 'Red after 9 s · partly cached', 'Passed in 58 s']);
+  });
+
+  test('a proto-track\'s run of a gate is not shown in the board\'s dialog, nor the board\'s run in the track\'s', () => {
+    const boardRun = profileRun('passed', 58_000);
+    const trackRun = { ...profileRun('running', 4000), profileRunId: 'P2', track: 'example-track' };
+
+    expect([
+      GateDialogModel.profileBoxViewOf('typecheck', 'build', [trackRun], null).state,
+      GateDialogModel.profileBoxViewOf('typecheck', 'build', [boardRun], 'example-track').state,
+      GateDialogModel.profileBoxViewOf('typecheck', 'build', [trackRun, boardRun], null),
+      GateDialogModel.profileBoxViewOf('typecheck', 'build', [boardRun, trackRun], 'example-track'),
+    ]).toEqual([
+      'none',
+      'none',
+      expect.objectContaining({ state: 'result', profileRunId: 'P1' }),
+      { state: 'profiling', profileRunId: 'P2' },
+    ]);
   });
 });
 
@@ -165,5 +183,31 @@ describe('the profile log', () => {
       { key: '4', text: 'Running 12 tests', kind: 'output' },
       { key: '5', text: '12 passed', kind: 'output' },
     ]);
+  });
+});
+
+describe('at a proto-track\'s level', () => {
+  const trackContext: GateDialogTrackContext = { epicKey: 'example-search', title: 'Example search track', boardGate: exampleGate('typecheck', 'bun run typecheck') };
+
+  test('the kicker names the track, and the board\'s value shows beside the track\'s', () => {
+    expect(GateDialogModel.trackKickerOf(GateDialogModel.kickerOf(TYPECHECK, DRAFT, 'unchanged'), trackContext)).toBe('Example search track · Build gate 1');
+    expect(GateDialogModel.boardValueTextOf(trackContext)).toBe('The board\'s: bun run typecheck');
+    expect(GateDialogModel.boardValueTextOf({ ...trackContext, boardGate: null })).toBe('Only on this track: the board has no gate of this name.');
+  });
+
+  test('Use the board\'s sends the board\'s gate; a gate the board lacks has nothing to take', () => {
+    expect(GateDialogModel.boardValueEditsOf(trackContext)).toEqual([{ target: 'gate', name: 'typecheck', value: exampleGate('typecheck', 'bun run typecheck') }]);
+    expect(GateDialogModel.boardValueEditsOf({ ...trackContext, boardGate: null })).toEqual([]);
+  });
+
+  test('Turn off on this track leaves the gate out of the dialog\'s phase only', () => {
+    expect(GateDialogModel.turnOffEditsOf({ rowKind: 'gate', name: 'typecheck', phase: 'merge' }, DRAFT))
+      .toEqual([{ target: 'phase-order', phase: 'merge', names: ['browser-tests'] }]);
+    expect(GateDialogModel.turnOffEditsOf({ rowKind: 'gate', name: 'typecheck', phase: 'review' }, DRAFT)).toEqual([]);
+  });
+
+  test('a track\'s gate is profiled on the track branch', () => {
+    expect(GateDialogModel.profileLeadOf('merge', trackContext)).toBe('Runs the command once in the merge phase, on the track branch.');
+    expect(GateDialogModel.profileLeadOf('merge')).toBe('Runs the command once in the merge phase, on main.');
   });
 });

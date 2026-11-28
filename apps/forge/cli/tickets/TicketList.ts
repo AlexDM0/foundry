@@ -9,7 +9,9 @@ import type {
 } from '../../src/domain/tracker-model/@types/Ticket.ts';
 import { TicketDefaultsUtil }   from '../../src/domain/tracker-model/utils/TicketDefaultsUtil.ts';
 import { TicketDependencyUtil } from '../../src/domain/tracker-model/utils/TicketDependencyUtil.ts';
+import { TicketLineUtil }       from '../../src/domain/tracker-model/utils/TicketLineUtil.ts';
 import { VocabularyUtil }       from '../../src/domain/tracker-model/utils/VocabularyUtil.ts';
+import type { TicketListing }   from '../../src/services/tracker/@types/BoardRecords.ts';
 import { boardReadsOf }         from '../BoardStoreOf.ts';
 import type { CommandContext }  from '../CommandContext.ts';
 import type { ArgumentParser }  from '../arguments/ArgumentParser.ts';
@@ -27,9 +29,25 @@ const LIST_COLUMN_WIDTHS_CHARACTERS = {
   task:       6,
 };
 
-function waitingOnFor(ticket: Ticket, tickets: readonly Ticket[]): string[] {
-  const statusById = new Map(tickets.map((candidate) => [candidate.frontmatter.id, candidate.frontmatter.status]));
-  return TicketDependencyUtil.waitingOnOf(ticket.frontmatter, statusById);
+export interface ListedTickets {
+  tickets:       readonly Ticket[];
+  trackEpicKeys: ReadonlySet<string>;
+}
+
+/** Each dependency settles by its line and the dependent's, as the Board judges a claim. */
+function waitingOnFor(ticket: Ticket, listed: ListedTickets): string[] {
+  const lineOf       = (candidate: Ticket) => TicketLineUtil.lineOfTicket(candidate.frontmatter, listed.trackEpicKeys);
+  const standingById = new Map(listed.tickets.map((candidate) => [candidate.frontmatter.id, { status: candidate.frontmatter.status, line: lineOf(candidate) }]));
+  return TicketDependencyUtil.waitingOnOf(ticket.frontmatter, standingById, lineOf(ticket));
+}
+
+/** A board that cannot be read whole still lists its ticket files; its epics are then unknown, so every ticket reads as on the main line. */
+export function listedTicketsOf(context: CommandContext): ListedTickets & { unreadable: TicketListing['unreadable'] } {
+  const reads   = boardReadsOf(context);
+  const reading = reads.readBoard();
+  if (reading.verdict !== 'readable') return { ...reads.listTickets(), trackEpicKeys: new Set() };
+  const trackEpics = reading.contents.epicListing.epics.filter((epic) => epic.frontmatter.track !== undefined);
+  return { ...reading.contents.listing, trackEpicKeys: new Set(trackEpics.map((epic) => epic.frontmatter.key)) };
 }
 
 /** Only what the file names: a ticket left to the defaults prints nothing extra, so a listing of old tickets looks as it did. */
@@ -43,7 +61,7 @@ function listedStatusFrom(writtenStatus: string | undefined): TicketStatus | und
   return TicketArgumentUtil.refuseAnUnknownTicketStatus(writtenStatus);
 }
 
-function tableOf(shown: readonly Ticket[], tickets: readonly Ticket[]): string {
+function tableOf(shown: readonly Ticket[], listed: ListedTickets): string {
   const header = [
     OutputUtil.padColumn('id', LIST_COLUMN_WIDTHS_CHARACTERS.identifier),
     OutputUtil.padColumn('status', LIST_COLUMN_WIDTHS_CHARACTERS.status),
@@ -53,7 +71,7 @@ function tableOf(shown: readonly Ticket[], tickets: readonly Ticket[]): string {
     'title',
   ].join('');
   const rows = shown.map((ticket) => {
-    const waitingOn = waitingOnFor(ticket, tickets);
+    const waitingOn = waitingOnFor(ticket, listed);
     return [
       OutputUtil.padColumn(`#${ticket.frontmatter.id}`, LIST_COLUMN_WIDTHS_CHARACTERS.identifier),
       OutputUtil.padColumn(ticket.frontmatter.status, LIST_COLUMN_WIDTHS_CHARACTERS.status),
@@ -75,7 +93,7 @@ export async function listAllTickets(commandArguments: ArgumentParser, context: 
   const listedStatus    = listedStatusFrom(commandArguments.option('status'));
   const writtenPriority = TicketArgumentUtil.priorityFrom(commandArguments.option('priority'));
 
-  const listing = boardReadsOf(context).listTickets();
+  const listing = listedTicketsOf(context);
   const shown   = listing.tickets
     .filter((ticket) => listedStatus === undefined || ticket.frontmatter.status === listedStatus)
     .filter((ticket) => writtenPriority === undefined || TicketDefaultsUtil.ticketPriorityOf(ticket.frontmatter) === writtenPriority);
@@ -89,5 +107,5 @@ export async function listAllTickets(commandArguments: ArgumentParser, context: 
     OutputUtil.printEntity(commandArguments, context, [], emptyText);
     return;
   }
-  OutputUtil.printEntity(commandArguments, context, shown.map(TicketJsonUtil.ticketDocumentOf), tableOf(shown, listing.tickets));
+  OutputUtil.printEntity(commandArguments, context, shown.map(TicketJsonUtil.ticketDocumentOf), tableOf(shown, listing));
 }

@@ -33,9 +33,9 @@ const SIBLING_LANDING: RepositoryLanding = {
   commit:      '3333333333333333333333333333333333333333',
 };
 
-const GROUP_LANDING: RepositoryLanding = {
+const TRACK_LANDING: RepositoryLanding = {
   trackerId:   'tracker-example-two',
-  target:      'example/group-alpha',
+  target:      'example/track-alpha',
   previousTip: '4444444444444444444444444444444444444444',
   commit:      '5555555555555555555555555555555555555555',
 };
@@ -98,11 +98,11 @@ describe('the landing journal', () => {
       `${JSON.stringify({ ...SIBLING_LANDING, version: 2 })}\n`,
       `${JSON.stringify({ ...SIBLING_LANDING })}\n`,
       '\n',
-      `${JSON.stringify({ ...GROUP_LANDING, version: 1, laterKey: 'kept unread' })}\n`,
+      `${JSON.stringify({ ...TRACK_LANDING, version: 1, laterKey: 'kept unread' })}\n`,
     ]);
     expect(RepositoryLandings.readLandingJournal(files)).toEqual({
       verdict:      'readable',
-      landings:     [FIRST_LANDING, GROUP_LANDING],
+      landings:     [FIRST_LANDING, TRACK_LANDING],
       skippedLines: [
         { lineNumber: 1, problem: 'not-json' },
         { lineNumber: 3, problem: 'not-a-landing' },
@@ -118,12 +118,12 @@ describe('the landing journal', () => {
     const unterminatedLine = JSON.stringify({ ...FIRST_LANDING, version: 1 });
     storedLines(files, [newerLine, unterminatedLine]);
 
-    expect(RepositoryLandings.appendLanding(files, GROUP_LANDING)).toEqual({ verdict: 'appended' });
+    expect(RepositoryLandings.appendLanding(files, TRACK_LANDING)).toEqual({ verdict: 'appended' });
     const storedText = readFileSync(files.journalFilePath, 'utf8');
     expect(storedText.startsWith(`${newerLine}${unterminatedLine}\n`)).toBe(true);
     expect(RepositoryLandings.readLandingJournal(files)).toEqual({
       verdict:      'readable',
-      landings:     [FIRST_LANDING, GROUP_LANDING],
+      landings:     [FIRST_LANDING, TRACK_LANDING],
       skippedLines: [{ lineNumber: 1, problem: 'newer-version' }],
     });
   });
@@ -136,10 +136,10 @@ describe('the landing journal', () => {
   });
 
   test('the tips landed on a target are every tracker\'s, the caller\'s own included, and no other target\'s', () => {
-    const landings = [FIRST_LANDING, GROUP_LANDING, SIBLING_LANDING];
+    const landings = [FIRST_LANDING, TRACK_LANDING, SIBLING_LANDING];
     expect(RepositoryLandings.tipsLandedOn(landings, 'main')).toEqual([FIRST_LANDING.commit, SIBLING_LANDING.commit]);
-    expect(RepositoryLandings.tipsLandedOn(landings, 'example/group-alpha')).toEqual([GROUP_LANDING.commit]);
-    expect(RepositoryLandings.tipsLandedOn(landings, 'example/group-beta')).toEqual([]);
+    expect(RepositoryLandings.tipsLandedOn(landings, 'example/track-alpha')).toEqual([TRACK_LANDING.commit]);
+    expect(RepositoryLandings.tipsLandedOn(landings, 'example/track-beta')).toEqual([]);
   });
 });
 

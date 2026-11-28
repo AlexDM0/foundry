@@ -1,24 +1,43 @@
 /**
- * Beside a session's chat: the tickets it filed, each linking to its card with its status badge; the pictures sent in the chat; and, while
- * the session is live, Close intake (`intake-close`), which offers its drafts to ready.
+ * Beside a session's chat: the tickets it filed, each linking to its card with its status badge; the track they propose, with its switch,
+ * kept while the session is shown after switching it off clears the drafts' proposal; the pictures sent in the chat; and, while the
+ * session is live, Close intake (`intake-close`), which offers its drafts to ready.
  */
+import { useState } from 'react';
 
-import { PAGE_CONTRACT_VERSIONS }              from '../../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardTicketDocument }            from '../../../@types/board/BoardTicketDocuments.ts';
-import type { BoardTranscriptPictureDocument } from '../../../@types/board/ConversationDocument.ts';
-import { MonoId, StateBadge, Text }            from '../../../lib/design-system/DesignSystemInterface.ts';
-import { CommandButton }                       from '../../shared/commands/CommandButton.tsx';
-import { useBoardHrefOf }                      from '../../shared/routing/BoardRouteLinks.ts';
-import { DetailRoute }                         from '../../shared/routing/DetailRoute.ts';
-import type { IntakeSession }                  from '../../shared/tickets/IntakeSessionsModel.ts';
-import { StateToneUtil }                       from '../../utils/StateToneUtil.ts';
-import { IntakeModelUtil }                     from './IntakeModel.ts';
-import { usePictureAddressOf }                 from './PictureAttachments.ts';
-import { PictureAttachmentsModelUtil }         from './PictureAttachmentsModel.ts';
+import { PAGE_CONTRACT_VERSIONS }                               from '../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardTicketDocument, BoardTrackProposalDocument } from '../../../@types/board/BoardTicketDocuments.ts';
+import type { BoardTranscriptPictureDocument }                  from '../../../@types/board/ConversationDocument.ts';
+import { MonoId, StateBadge, Text }                             from '../../../lib/design-system/DesignSystemInterface.ts';
+import { CommandButton }                                        from '../../shared/commands/CommandButton.tsx';
+import { useBoardHrefOf }                                       from '../../shared/routing/BoardRouteLinks.ts';
+import { DetailRoute }                                          from '../../shared/routing/DetailRoute.ts';
+import type { IntakeSession }                                   from '../../shared/tickets/IntakeSessionsModel.ts';
+import { StateToneUtil }                                        from '../../utils/StateToneUtil.ts';
+import { IntakeModelUtil }                                      from './IntakeModel.ts';
+import { usePictureAddressOf }                                  from './PictureAttachments.ts';
+import { PictureAttachmentsModelUtil }                          from './PictureAttachmentsModel.ts';
+import { ProposedTrackAside }                                   from './ProposedTrackAside.tsx';
+import { ProposedTrackAsideModelUtil }                          from './ProposedTrackAsideModel.ts';
 
 export interface IntakeAsideProps {
-  readonly session:  IntakeSession;
-  readonly pictures: readonly BoardTranscriptPictureDocument[];
+  readonly session:             IntakeSession;
+  readonly pictures:            readonly BoardTranscriptPictureDocument[];
+  /** Only a forge with a readable pipeline and no entities runs a proto-track. */
+  readonly protoTrackIsOffered: boolean;
+}
+
+function proposalsAreEqual(first: BoardTrackProposalDocument | null, second: BoardTrackProposalDocument | null): boolean {
+  if (first === null || second === null) return first === second;
+  return first.epicKey === second.epicKey && first.title === second.title && first.kind === second.kind && first.reason === second.reason;
+}
+
+/** The proposal the drafts carry now, else the one they carried last while this session is shown. */
+function useLastCarriedProposal(drafts: readonly BoardTicketDocument[]): BoardTrackProposalDocument | null {
+  const carried = ProposedTrackAsideModelUtil.carriedProposalOf(drafts);
+  const [lastCarried, setLastCarried] = useState(carried);
+  if (carried !== null && !proposalsAreEqual(carried, lastCarried)) setLastCarried(carried);
+  return carried ?? lastCarried;
 }
 
 function DraftItem({ ticket }: { readonly ticket: BoardTicketDocument }) {
@@ -38,8 +57,10 @@ function DraftItem({ ticket }: { readonly ticket: BoardTicketDocument }) {
   );
 }
 
-export function IntakeAside({ session, pictures }: IntakeAsideProps) {
+export function IntakeAside({ session, pictures, protoTrackIsOffered }: IntakeAsideProps) {
   const caption = IntakeModelUtil.closeIntakeCaptionOf(session.drafts);
+  const lastCarriedProposal = useLastCarriedProposal(session.drafts);
+  const proposedTrack = ProposedTrackAsideModelUtil.asideOf(session.drafts, lastCarriedProposal, protoTrackIsOffered);
   const pictureAddressOf = usePictureAddressOf();
   return (
     <aside className="board-intake-aside" aria-label={`Drafts of ${session.jobId}`}>
@@ -53,6 +74,7 @@ export function IntakeAside({ session, pictures }: IntakeAsideProps) {
             </ul>
           )}
       </div>
+      {proposedTrack === null ? null : <ProposedTrackAside model={proposedTrack} />}
       {pictures.length === 0
         ? null
         : (

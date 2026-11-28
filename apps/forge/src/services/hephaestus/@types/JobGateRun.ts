@@ -17,7 +17,7 @@ export interface GateStep {
 }
 
 /** What a package build's gate run reads of its job's start: the entities whose gates it leaves out. */
-export type PackageBuildStart = Pick<JobStart, 'homeEntity' | 'dependentsFixedInGroup'>;
+export type PackageBuildStart = Pick<JobStart, 'homeEntity' | 'dependentsFixedOnTrack'>;
 
 /** Which gate run of a job: its own run in one child instance, or a review's catch-up run before its reviewer. */
 export interface GateRunPlace {

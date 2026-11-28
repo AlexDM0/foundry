@@ -1,6 +1,7 @@
 /**
  * The detail route contract the board views open the panel through: each form round-trips through its item text, anything the form cannot
- * carry opens nothing, and a ticket's section never changes which item is open, so a stale section still opens the ticket.
+ * carry opens nothing, a ticket's section never changes which item is open, so a stale section still opens the ticket, and a detail
+ * opened over a track's page keeps that page.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -78,5 +79,16 @@ describe('the openers', () => {
     expect(DetailRoute.pointedEpicKeyOf({ tab: 'epics', item: 'epic/checkout' })).toBe('checkout');
     expect(DetailRoute.pointedEpicKeyOf({ tab: 'gantt', item: 'epic/checkout' })).toBeNull();
     expect(DetailRoute.pointedEpicKeyOf({ tab: 'epics', item: 'ticket/004' })).toBeNull();
+  });
+
+  test('a detail opened over a track\'s page keeps the page, and closing it goes back to the page', () => {
+    const item: DetailItem = { form: 'ticket', ticketId: '226' };
+    const overTrack = { tab: 'epics', item: 'track/checkout/ticket/226/timeline' } as const;
+    expect([DetailRoute.trackKeyOfRoute(overTrack), DetailRoute.pageItemOf(overTrack), DetailRoute.openDetailOf(overTrack)])
+      .toEqual(['checkout', 'track/checkout', { form: 'ticket', ticketId: '226', section: 'timeline' }]);
+    expect(DetailRoute.openDetailOf({ tab: 'epics', item: 'track/checkout' })).toBeNull();
+    expect(DetailRoute.openerRouteOf('epics', null, item, 'track/checkout')).toEqual({ tab: 'epics', item: 'track/checkout/ticket/226' });
+    expect(DetailRoute.openerRouteOf('epics', item, item, 'track/checkout')).toEqual({ tab: 'epics', item: 'track/checkout' });
+    expect(DetailRoute.sectionRouteOf('epics', '226', 'activity', 'track/checkout')).toEqual({ tab: 'epics', item: 'track/checkout/ticket/226/activity' });
   });
 });

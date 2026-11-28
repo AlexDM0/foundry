@@ -18,12 +18,12 @@ function ticketOffering(kinds: BoardTicketDocument['offers']['kinds'], fields: P
 
 describe('the ticket controls', () => {
   test('show exactly the moves the forge offers', () => {
-    expect(DetailControlsModelUtil.controlsOf(ticketOffering(['ticket-ready', 'ticket-hold', 'ticket-park', 'ticket-network']), NO_MERGE_QUEUE)).toEqual({
-      readies: true, holdMove: 'hold', parks: true, setsNetwork: true, network: [], priorityChoices: [], deliversByHand: false
+    expect(DetailControlsModelUtil.controlsOf(ticketOffering(['ticket-ready', 'ticket-hold', 'ticket-park', 'ticket-network', 'ticket-track-set']), NO_MERGE_QUEUE)).toEqual({
+      readies: true, holdMove: 'hold', parks: true, setsNetwork: true, network: [], priorityChoices: [], deliversByHand: false, setsLine: true
     });
     const heldTicket = ticketOffering(['ticket-unhold', 'ticket-park', 'ticket-deliver-by-hand'], { network: ['registry.example.com'] });
     expect(DetailControlsModelUtil.controlsOf(heldTicket, NO_MERGE_QUEUE)).toEqual({
-      readies: false, holdMove: 'unhold', parks: true, setsNetwork: false, network: ['registry.example.com'], priorityChoices: [], deliversByHand: true
+      readies: false, holdMove: 'unhold', parks: true, setsNetwork: false, network: ['registry.example.com'], priorityChoices: [], deliversByHand: true, setsLine: false
     });
   });
 
@@ -38,7 +38,13 @@ describe('the ticket controls', () => {
     const ticket = exampleDetailTicket('016', {
       offers: { kinds: ['ticket-priority'], priorityChoices: ['high', 'normal', 'low'] },
       facts:  {
-        resolvedPriority: 'low', settlesADependency: false, isClosed: false, noAgentHasPickedItUp: true, reviewRound: null, isRepeatReview: false
+        resolvedPriority:                'low',
+        settlesADependency:              false,
+        settlesADependencyOnAnotherLine: false,
+        isClosed:                        false,
+        noAgentHasPickedItUp:            true,
+        reviewRound:                     null,
+        isRepeatReview:                  false,
       },
     });
     expect(DetailControlsModelUtil.controlsOf(ticket, NO_MERGE_QUEUE).priorityChoices).toEqual(['high', 'normal']);

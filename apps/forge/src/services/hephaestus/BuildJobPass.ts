@@ -32,6 +32,7 @@ import { JobLines }                                    from './JobLines.ts';
 import { JobPipelines }                                from './JobPipelines.ts';
 import { INSTALL_CHILD_FOLDER, JobPreparation }        from './JobPreparation.ts';
 import { JobSandbox }                                  from './JobSandbox.ts';
+import { LineMerge }                                   from './LineMerge.ts';
 import { MainMergeRounds }                             from './MainMergeRounds.ts';
 import { RedHandoff }                                  from './RedHandoff.ts';
 import { StoredFileUnreadable }                        from './StoredFileUnreadable.ts';
@@ -71,9 +72,10 @@ function lostLineOf(
   return null;
 }
 
-/** Read outside the lock, for every live build job. */
-function observeBuildJobs(context: JobLaunchContext, jobs: readonly Readonly<Job>[], pipeline: Readonly<Pipeline> | null): BuildJobObservation[] {
+/** Read outside the lock, for every live build job; each job reads the gates of its line, a proto-track's set on a track. */
+function observeBuildJobs(context: JobLaunchContext, jobs: readonly Readonly<Job>[], storedPipeline: Readonly<Pipeline> | null): BuildJobObservation[] {
   return jobs.filter(WorktreeJobs.isWorktreeJob).map((job) => {
+    const pipeline = JobPipelines.lineGatePipelineOfJob(storedPipeline, job, context.branchNames.trackBranchPrefix);
     const liveness = context.boardChildren.livenessOf(WorktreeJobs.jobFolderOf(context.workspace, job), job.childInstance);
     const { setup, installStepRuns } = job.state === 'preparing'
       ? JobPreparation.setupReadingOf(context, job, JobPipelines.installStepsOf(pipeline, job), JobPipelines.installEntityOf(pipeline, job))
@@ -91,6 +93,7 @@ function observeBuildJobs(context: JobLaunchContext, jobs: readonly Readonly<Job
       gate,
       sandboxRefusal:   JobSandbox.sandboxRefusalOf(context, job),
       targetCatchUp,
+      lineMerge:        job.kind === 'build' && job.state === 'preparing' ? LineMerge.lineMergeOf(context, job) : { verdict: 'not-started' },
       mainMerge:        MainMergeRounds.mainMergeReadingOf(context, jobs, job, pipeline),
       conflictReReview: MainMergeRounds.conflictReReviewReadingOf(context, jobs, job, pipeline),
       ...(lostLine === null ? {} : { lostLine }),
@@ -121,18 +124,32 @@ function reviewBarRequestOf(board: Board, job: Readonly<Job>): ReviewBarRequest 
   };
 }
 
+/** A track-merge ticket's build: its line merge of the main line comes before its install and its builder. */
+function mergesMainIn(board: Board, job: Readonly<Job>): boolean {
+  return job.kind === 'build' && board.ticketByReference(WorktreeJobs.ticketIdOf(job))?.frontmatter.trackMerge !== undefined;
+}
+
 /**
  * In the hold, for a job in `preparing`: its install verdict moves it on. The hold that moves it out of `preparing` records each install
  * step line that ran, once, as a review's catch-up may hold it there across passes.
  */
 function settleInstall(hold: HoldContext, job: Readonly<Job>, observation: BuildJobObservation): void {
   const { board, at } = hold.change;
+  const { lineMerge } = observation;
+  if (mergesMainIn(board, job) && !StoredFileUnreadable.isUnreadableFile(lineMerge) && lineMerge.verdict === 'failed') {
+    BuildJobHold.openIncidentFor(hold, job, 'setup-failed', { step: 'line-merge', reason: lineMerge.storedReason });
+    BuildJobHold.endJob(hold, job, { outcome: 'stopped', cause: BUILD_JOB_CAUSES.setupFailed });
+    return;
+  }
+  // A worktree that could not be made never starts the line merge, so its failure is judged before the build waits on the merge.
   if (observation.setup === 'worktree-failed' || observation.setup === 'install-failed') {
     BuildJobHold.openIncidentFor(hold, job, 'setup-failed', { step: observation.setup === 'worktree-failed' ? 'worktree' : 'install' });
     BuildJobHold.endJob(hold, job, { outcome: 'stopped', cause: BUILD_JOB_CAUSES.setupFailed });
   } else if (observation.setup === 'worktree-unnormalised') {
     BuildJobHold.openIncidentFor(hold, job, 'setup-failed', { step: 'worktree', cause: 'line-ending-normalisation' });
     BuildJobHold.endJob(hold, job, { outcome: 'stopped', cause: BUILD_JOB_CAUSES.setupFailed });
+  } else if (mergesMainIn(board, job) && !LineMerge.lineMergeIsSettled(lineMerge)) {
+    return;
   } else if (observation.setup === 'installed' && job.kind === REVIEW_JOB_KIND) {
     TargetCatchUps.settleTargetCatchUp(hold, job, observation.targetCatchUp);
   } else if (observation.setup === 'installed') {
@@ -162,6 +179,7 @@ function unreadableFileOfObservation(observation: BuildJobObservation, job: Read
     readsTheRedHandoff ? observation.unreadableRedHandoff : null,
     observation.gate,
     observation.targetCatchUp,
+    state === 'preparing' ? observation.lineMerge : null,
     observation.mainMerge?.step,
     state === 'merging-main' ? observation.conflictReReview?.verdict : null,
     state !== undefined && STATES_A_SANDBOX_REFUSAL_ENDS.has(state) ? observation.sandboxRefusal : null,
@@ -258,7 +276,8 @@ function someBuildJobAwaitsAPass(board: Board, observations: readonly BuildJobOb
     if (state === 'launching') return true;
     if (state !== undefined && STATES_A_SANDBOX_REFUSAL_ENDS.has(state) && observation.sandboxRefusal !== null) return true;
     if (state === 'preparing') {
-      return observation.setup !== 'creating-worktree' && observation.setup !== 'installing' && !TARGET_CATCH_UP_WAITS.includes(observation.targetCatchUp.verdict);
+      return observation.setup !== 'creating-worktree' && observation.setup !== 'installing' && !TARGET_CATCH_UP_WAITS.includes(observation.targetCatchUp.verdict)
+        && !LineMerge.lineMergeWaitsOnItsLine(observation.lineMerge);
     }
     if (state === 'merging-main') {
       const job = board.jobById(observation.jobId);
@@ -289,18 +308,21 @@ function attributionTicketIdsOf(records: readonly LogRecord[]): string[] {
 
 /** After the hold and the Hephaestus lock check: what each build job's new state asks of git and Talos. */
 async function runBuildJobEffects(context: JobLaunchContext, board: Board, observations: readonly BuildJobObservation[]): Promise<void> {
-  const pipeline = board.pipeline();
   const frameRequest: BuildJobFrameRequest = {
     boardChildren: context.boardChildren, trackerDirectory: context.workspace.trackerDirectory, agentAdapter: context.agentAdapter, windDownMessage: context.windDownMessage,
   };
   for (const job of board.jobs().filter(WorktreeJobs.isWorktreeJob)) {
+    const pipeline = board.lineGatePipelineOf(WorktreeJobs.ticketIdOf(job));
     const linesMaySpawn = pipeline !== null && !(STATES_A_LINE_IS_LOST_IN.includes(job.state) && board.lostLineAwaitsResume(job));
     if (job.state === 'preparing') {
       const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
       JobPreparation.startAfreshInTheNewEntity(context, board, job, jobFolder);
-      const worktreeIsReady = JobPreparation.prepareWorktree(context, job, jobFolder);
+      const worktreeIsReady = JobPreparation.prepareWorktree(context, board, job, jobFolder);
       const unnormalised = existsSync(join(jobFolder, JOB_FILES.worktreeUnnormalised));
-      if (worktreeIsReady && !unnormalised && linesMaySpawn) await JobPreparation.spawnNextInstallStep(context, job, pipeline);
+      const mergesMain = mergesMainIn(board, job);
+      if (worktreeIsReady && !unnormalised && linesMaySpawn && mergesMain) await LineMerge.mergeMainIntoFreshWorktree(context, job);
+      const installMayRun = !mergesMain || LineMerge.lineMergeIsSettled(LineMerge.lineMergeOf(context, job));
+      if (worktreeIsReady && !unnormalised && linesMaySpawn && installMayRun) await JobPreparation.spawnNextInstallStep(context, job, pipeline);
       if (worktreeIsReady && !unnormalised && linesMaySpawn) await TargetCatchUps.runTargetCatchUpEffects(context, job, pipeline);
     }
     const observation = observations.find((candidate) => candidate.jobId === job.id);

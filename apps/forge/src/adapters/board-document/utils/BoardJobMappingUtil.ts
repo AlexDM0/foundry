@@ -110,7 +110,9 @@ function forecastStepOf(step: TicketForecastStep): BoardTicketForecastStepDocume
     case 'land':
       return { kind: 'land', target: step.target };
     case 'integrate':
-      return { kind: 'integrate', target: step.target, group: step.group };
+      return { kind: 'integrate', target: step.target, track: step.track };
+    case 'await-merge-with-main':
+      return { kind: 'await-merge-with-main', track: step.track };
   }
 }
 

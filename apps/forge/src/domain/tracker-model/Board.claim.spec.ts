@@ -7,6 +7,7 @@ import { describe, expect, test } from 'bun:test';
 import type { BoardFixture } from '../../testing/BoardFixtures.ts';
 import {
   boardFixture,
+  epicFixture,
   refusalDetailOf,
   taskFixture,
   ticketFixture
@@ -185,10 +186,10 @@ describe('a claim that goes through', () => {
 });
 
 /**
- * Group `checkout`, whose release ticket is 003: 001 in review under an in-progress review bar and a live review job, 002 waiting on it alone,
- * 004 on it and on the committed 007, 006 on 005 of group `payments`, 008 on nothing, and 009 on 001 outside the bundle.
+ * Track `checkout`: 001 in review under an in-progress review bar and a live review job, 002 waiting on it alone, 003 on several, 004 on
+ * it and on the committed 007, 006 on 005 of track `payments`, 008 on nothing, and 009 on 001 from the main line.
  */
-function pipelinedGroupFixture(concurrencyLimit: number): BoardFixture {
+function pipelinedTrackFixture(concurrencyLimit: number): BoardFixture {
   const fixture = boardFixture({
     tasks: [
       taskFixture({
@@ -205,22 +206,18 @@ function pipelinedGroupFixture(concurrencyLimit: number): BoardFixture {
         id:     '001',
         status: 'in-review',
         task:   1,
-        group:  'checkout',
+        epics:  ['checkout'],
       }),
-      ticketFixture({ id: '002', group: 'checkout', dependsOn: ['001'] }),
-      ticketFixture({
-        id:            '003',
-        group:         'checkout',
-        releasesGroup: true,
-        dependsOn:     ['002', '004', '006', '008'],
-      }),
-      ticketFixture({ id: '004', group: 'checkout', dependsOn: ['001', '007'] }),
-      ticketFixture({ id: '005', status: 'in-review', group: 'payments' }),
-      ticketFixture({ id: '006', group: 'checkout', dependsOn: ['005'] }),
+      ticketFixture({ id: '002', epics: ['checkout'], dependsOn: ['001'] }),
+      ticketFixture({ id: '003', epics: ['checkout'], dependsOn: ['002', '004', '006', '008'] }),
+      ticketFixture({ id: '004', epics: ['checkout'], dependsOn: ['001', '007'] }),
+      ticketFixture({ id: '005', status: 'in-review', epics: ['payments'] }),
+      ticketFixture({ id: '006', epics: ['checkout'], dependsOn: ['005'] }),
       ticketFixture({ id: '007' }),
-      ticketFixture({ id: '008', group: 'checkout' }),
-      ticketFixture({ id: '009', group: 'checkout', dependsOn: ['001'] }),
+      ticketFixture({ id: '008', epics: ['checkout'] }),
+      ticketFixture({ id: '009', dependsOn: ['001'] }),
     ],
+    epics: [epicFixture({ key: 'checkout', track: { kind: 'normal' } }), epicFixture({ key: 'payments', slot: 2, track: { kind: 'normal' } })],
     concurrencyLimit,
   });
   fixture.progress.jobs = [jobFixture({
@@ -231,11 +228,11 @@ function pipelinedGroupFixture(concurrencyLimit: number): BoardFixture {
 
 describe('a claim --after a predecessor in review', () => {
   test('a plain claim of a successor whose predecessor is in review is still refused', () => {
-    expect(refusalOfAClaimOn(pipelinedGroupFixture(2), ['002'])).toEqual({ reason: 'claim-waits-on-dependencies', ticketId: '002', unsettledTicketIds: ['001'] });
+    expect(refusalOfAClaimOn(pipelinedTrackFixture(2), ['002'])).toEqual({ reason: 'claim-waits-on-dependencies', ticketId: '002', unsettledTicketIds: ['001'] });
   });
 
-  test('with a free slot, the in-review predecessor in the same bundle and no other unsettled dependency, the successor is claimed', () => {
-    const { board, records } = pipelinedGroupFixture(2);
+  test('with a free slot, the in-review predecessor on the same track and no other unsettled dependency, the successor is claimed', () => {
+    const { board, records } = pipelinedTrackFixture(2);
     const claimed            = board.claimTickets(['002'], { afterTicketId: '001' }, CLAIMED_AT);
 
     expect(claimed.tickets.map((ticket) => [ticket.frontmatter.id, ticket.frontmatter.status])).toEqual([['002', 'in-progress']]);
@@ -244,7 +241,7 @@ describe('a claim --after a predecessor in review', () => {
   });
 
   test('with the limit full it is refused concurrency-limit-reached and writes nothing', () => {
-    expect(refusalOfAClaimOn(pipelinedGroupFixture(1), ['002'], { afterTicketId: '001' })).toEqual({
+    expect(refusalOfAClaimOn(pipelinedTrackFixture(1), ['002'], { afterTicketId: '001' })).toEqual({
       reason:             'concurrency-limit-reached',
       ticketIds:          ['002'],
       agentsInFlight:     1,
@@ -253,18 +250,18 @@ describe('a claim --after a predecessor in review', () => {
     });
   });
 
-  test('a predecessor in review in another group is refused as outside the bundle', () => {
-    expect(refusalOfAClaimOn(pipelinedGroupFixture(2), ['006'], { afterTicketId: '005' }))
-      .toEqual({ reason: 'claim-after-a-ticket-outside-the-bundle', ticketId: '006', afterTicketId: '005' });
+  test('a predecessor in review on another track is refused as off its track', () => {
+    expect(refusalOfAClaimOn(pipelinedTrackFixture(2), ['006'], { afterTicketId: '005' }))
+      .toEqual({ reason: 'claim-after-a-ticket-off-its-track', ticketId: '006', afterTicketId: '005' });
   });
 
-  test('a successor outside the release bundle is refused as outside the bundle', () => {
-    expect(refusalOfAClaimOn(pipelinedGroupFixture(2), ['009'], { afterTicketId: '001' }))
-      .toEqual({ reason: 'claim-after-a-ticket-outside-the-bundle', ticketId: '009', afterTicketId: '001' });
+  test('a successor on the main line is refused as off its track: the main line has no pipelined claims', () => {
+    expect(refusalOfAClaimOn(pipelinedTrackFixture(2), ['009'], { afterTicketId: '001' }))
+      .toEqual({ reason: 'claim-after-a-ticket-off-its-track', ticketId: '009', afterTicketId: '001' });
   });
 
   test('a predecessor that is not in review is refused, naming its status', () => {
-    expect(refusalOfAClaimOn(pipelinedGroupFixture(2), ['002'], { afterTicketId: '008' })).toEqual({
+    expect(refusalOfAClaimOn(pipelinedTrackFixture(2), ['002'], { afterTicketId: '008' })).toEqual({
       reason:        'claim-after-a-ticket-not-in-review',
       ticketId:      '002',
       afterTicketId: '008',
@@ -273,15 +270,15 @@ describe('a claim --after a predecessor in review', () => {
   });
 
   test('a successor that does not wait on the predecessor is refused', () => {
-    const fixture = pipelinedGroupFixture(2);
-    const [, , releaseTicket] = fixture.tickets;
-    if (releaseTicket !== undefined) releaseTicket.frontmatter.dependsOn = ['001', '002', '004', '006', '008'];
+    const fixture = pipelinedTrackFixture(2);
+    const [, , thirdTrackTicket] = fixture.tickets;
+    if (thirdTrackTicket !== undefined) thirdTrackTicket.frontmatter.dependsOn = ['001', '002', '004', '006', '008'];
     expect(refusalOfAClaimOn(fixture, ['008'], { afterTicketId: '001' }))
       .toEqual({ reason: 'claim-after-a-ticket-it-does-not-wait-on', ticketId: '008', afterTicketId: '001' });
   });
 
   test('another unsettled dependency besides the predecessor is refused, naming only that one', () => {
-    expect(refusalOfAClaimOn(pipelinedGroupFixture(2), ['004'], { afterTicketId: '001' }))
+    expect(refusalOfAClaimOn(pipelinedTrackFixture(2), ['004'], { afterTicketId: '001' }))
       .toEqual({ reason: 'claim-waits-on-dependencies', ticketId: '004', unsettledTicketIds: ['007'] });
   });
 });

@@ -3,7 +3,7 @@
  * is, then "No epic" for the rest. A folded group keeps its head and draws none of its rows; a group with no rows is left out.
  */
 import type { BoardEpicDocument, BoardTicketDocument } from '../../../@types/board/BoardTicketDocuments.ts';
-import type { BoardTicketStatus }                      from '../../../@types/board/BoardVocabulary.ts';
+import type { BoardTicketStatus, BoardTrackKind }      from '../../../@types/board/BoardVocabulary.ts';
 import type { TimestampSlices }                        from '../../utils/TimeUtil.ts';
 import { TimeUtil }                                    from '../../utils/TimeUtil.ts';
 
@@ -27,6 +27,8 @@ export interface EpicGroupHeadModel {
   /** The epic's colour slot; null on the "No epic" head. */
   readonly slot:              number | null;
   readonly label:             string;
+  /** The kind of track the epic is, its head drawing the track chip; null on a plain epic and on "No epic". */
+  readonly trackKind:         BoardTrackKind | null;
   /** "N / M done" on an epic's head; null on "No epic", which counts its rows instead. */
   readonly doneText:          string | null;
   /** Its tickets drawn under another, primary, epic. */
@@ -113,6 +115,7 @@ function epicRowGroupsOf<Row extends EpicGroupedRow>(rows: readonly Row[], sourc
       key:               epic.key,
       slot:              epic.slot,
       label:             epic.title,
+      trackKind:         epic.track?.kind ?? null,
       doneText:          `${countOf(epic, 'delivered')} / ${epic.ticketIds.length} done`,
       sharedMemberCount: epic.ticketIds.filter((ticketId) => primaryEpicOfTicket.get(ticketId) !== epic.key).length,
       memberCount:       membersByGroup.get(epic.key)?.length ?? 0,
@@ -123,6 +126,7 @@ function epicRowGroupsOf<Row extends EpicGroupedRow>(rows: readonly Row[], sourc
       key:               NO_EPIC_GROUP_KEY,
       slot:              null,
       label:             NO_EPIC_LABEL,
+      trackKind:         null,
       doneText:          null,
       sharedMemberCount: 0,
       memberCount:       membersByGroup.get(NO_EPIC_GROUP_KEY)?.length ?? 0,

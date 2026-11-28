@@ -11,7 +11,7 @@ import { BoardStateAssembly, type MergeForecasting } from './BoardState.ts';
 
 const AT = '2026-10-28T10:00:00+01:00';
 
-const targetOf: MergeTargetOf = (ticket) => (ticket.group === undefined || ticket.releasesGroup === true ? 'main' : `group-${ticket.group}`);
+const targetOf: MergeTargetOf = (line) => (line.kind === 'main-line' || line.merge === 'merge-to-main' ? 'main' : `track-${line.epicKey}`);
 
 function queuedBoard(): ReturnType<typeof boardFixture>['board'] {
   const { board } = boardFixture({

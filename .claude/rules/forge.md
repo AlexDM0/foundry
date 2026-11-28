@@ -114,7 +114,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   (`docs/cli.md`). An optional key is written only once set, and a read never adds or rewrites one, so a file stays
   byte-identical.
 - An epic is `.forge/epics/<key>.md`, known by its file name, its description kept byte for byte like a
-  ticket body; the folder exists only once an epic was added. Its colour `slot` is stored at `epic add`, never derived.
+  ticket body; the folder exists only once an epic was added. Its colour `slot` is stored at `epic add`, never derived;
+  its track mark and `mergedToMainAt` only by the track's own moves.
 - The Board logs ids and values through one `log(record)` over a typed record union (the vocabulary, no method per
   record); an adapter util words the records, the collector gathers them, the writer stores
   `.forge/log.jsonl`.
@@ -329,6 +330,7 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 | Only the current stored format is read. | A stored `dispatcherState` `finished` reads as `stopped`. | Stored files are never rewritten; reading it as stopped fails closed. |
 | Only the current stored format is read. | A stored open `pipeline-proposal` decision is read, and the Playbook withdraws it at the next pass. | Stored files are never rewritten. The one-shot proposal that the decision accepts is retired. |
 | Only the current stored format is read. | A `log.jsonl` record with the job kind or role `onboarder` reads as `pipeline-agent`. | The log is append-only and is never rewritten. |
+| Only the current stored format is read. | A `log.jsonl` record of a retired kind (`ticket-grouped`, `ticket-release-marked`, `ticket-release-cleared`), or of the job kind `refresh` or outcome `refreshed`, reads, and nothing logs it. | The log is append-only and is never rewritten. |
 | Only the current stored format is read. | A lock or slot record (a lock generation, the Hephaestus lock, an agent slot, a gate run slot) of today's fields reads whatever its version, and is judged by the process it names; one whose process is gone, or that cannot be read, is taken over and logged (`docs/cli.md`, "Lock and slot records"). | Such a record is a holding by a live process, not stored data: refusing it would show a running Hephaestus as down, or stop every command until User removes it. Nothing is converted, so it is no migration. |
 | Only `agent-progress.ts` exits. | `talos.ts`, the Talos binary, exits with the code `runTalos` in `talos/` returns, and imports nothing else, held by `architecture/ImportDirection.spec.ts` and `architecture/TalosClosure.spec.ts`. `setup.ts` exits with the code `runSetup` in `cli/setup/` returns, and imports only `cli/`. | It is a second entry point: Hephaestus spawns it, detached, once per board. |
 | Every write of a file a reader may hold open goes through the atomic-file package. | Talos appends a child's `events-<instance>.ndjson` in place, fsynced before the child's `end` is written. | An append-only log is never replaced; a reader ignores an unterminated last line. |
@@ -389,17 +391,18 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - A ticket is its frontmatter `id`, never its file name. Ticket and task ids are never reused or gap-filled.
 - Only a transition stamps `updated`. The named verbs enforce the legality matrix; `ticket status` skips it on purpose.
 - `ticket add` files a draft ticket, `draft`, with no row at any priority; only `ticket ready`, after the readiness
-  reading the landing shares (`TicketAcceptanceUtil`), moves it to `committed` and files its row. Only `ticket unready`
+  reading the landing shares (`TicketAcceptanceUtil`), moves it to `committed` and files its row. A track-merge ticket
+  (`trackMerge`) is the one exception: Merge to main and Bring main in file it `committed` at once, with its row and
+  forge's own text, no readiness reading and no entity in any forge (`docs/cli.md`, "Tracks"). Only `ticket unready`
   returns a committed ticket that no job has taken to `draft`; no other move does, not even `ticket status`. The filing
   cabinet's drafts are "filing drafts" in help and wording.
-- A ticket's `epics` is an ordered list, the first its primary epic, written only when non-empty. An epic has no
-  lifecycle: its progress is a Board roll-up over its tickets, and it never touches dispatch, claiming, concurrency or
-  release, which stay `group`'s.
-- `ticket add --group` and `ticket group` set a ticket's `group`. `ticket group` puts a ticket that has no group into
-  one, also a started ticket, and refuses what a filing's group refuses, a ticket in a group and a settled ticket. In a
-  forge with entities, User's answer to `dependent-broken` (E26) can file a fix ticket of the dependent in the group of
-  the crossing ticket. The package build of that ticket then does not run the gates of that dependent: the release of
-  the group runs them.
+- A ticket's `epics` is an ordered list, the first its primary epic, written only when non-empty. An epic with a track
+  mark is a track: it decides where its tickets land (`docs/cli.md`, "Tracks"); every other epic only labels its
+  tickets.
+- `ticket add --track`, `--new-track` and `ticket track` set a ticket's line while no agent has picked it up; a ticket
+  is on one track at most. In a forge with entities, User's answer to `dependent-broken` (E26) can put the crossing
+  ticket on a track and file a fix ticket of the dependent on it; the package build then leaves out that dependent's
+  gates, and the track's Merge to main runs them.
 - In a forge with entities, `ticket add --entity` and `ticket entity` set a ticket's `entity`. The product owner sets it
   on its own draft ticket or on a ticket in `ready-for-review` or `committed`, and User sets it on the command line.
   Hephaestus sets it on a started ticket when User answers `work-in-other-entity` with a move (E15). No other
@@ -408,6 +411,7 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   When the line names no path, or paths of more than one entity, the finding gets the entity of the job that found it
   (E83, E53). The Board refuses to move a ticket without an entity to `committed` (`ticket-without-entity`), so
   `ticket ready`, `ticket submit`, `intake close` and a worker's finding all refuse it, a finding before it is filed.
+  A track-merge ticket is exempt: it carries no entity, and nothing gives it one.
 - In a forge with entities, these filer's moves also refuse a draft when its Brief's `Work belongs in:` line names a
   path outside its entity, the packages that it whitelists and its `reach` (`work-outside-entity`, E85). A need's ticket
   does not get this check. The Playbook launches no job for an entity that has its `concurrency` count of build and

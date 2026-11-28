@@ -1,7 +1,7 @@
 /**
  * The Intake view against fake controls and a fake transcript stream: the session list, the one transcript followed for the routed session,
- * the chat and its commands (`decision-answer`, `job-message`, `intake-close`, `intake-start`), and how closed, stopped, failed and new
- * sessions read.
+ * the chat and its commands (`decision-answer`, `job-message`, `intake-close`, `intake-start`), how closed, stopped, failed and new
+ * sessions read, and the proposed track's switch moving every draft of the session at once.
  */
 import {
   act,
@@ -52,13 +52,14 @@ function RoutedIntakeView({ board, initialItem }: { readonly board: BoardDocumen
 }
 
 /** The routed view on a board the spec replaces later, as a new reading of the board would. */
-function FedIntakeView({ initialBoard, onFeed }: {
+function FedIntakeView({ initialBoard, onFeed, initialItem = 'new' }: {
   readonly initialBoard: BoardDocument;
   readonly onFeed:       (showBoard: (board: BoardDocument) => void) => void;
+  readonly initialItem?: string;
 }) {
   const [board, setBoard] = useState(initialBoard);
   useEffect(() => onFeed(setBoard), [onFeed]);
-  return <RoutedIntakeView board={board} initialItem="new" />;
+  return <RoutedIntakeView board={board} initialItem={initialItem} />;
 }
 
 const OPTION = {
@@ -214,6 +215,64 @@ describe('the selected chat', () => {
     expect(controls.sent).toEqual([{
       ...COMMAND_VERSION, kind: 'intake-close', jobId: 'J7', proposedDraftSets: []
     }]);
+  });
+
+  test('the proposed track\'s switch moves every draft of the session in one ticket-track-set, and a main-line draft moves alone', async () => {
+    const placeable = { kinds: ['ticket-track-set'], priorityChoices: [] } as const;
+    const proposal = {
+      epicKey: 'example-export', title: 'Example export', kind: 'normal', reason: 'Both exports reach main together.'
+    } as const;
+    const proposing = intakeBoardOf({
+      jobs:    [productOwnerJob({ id: 'J7', state: 'running', intake: { text: 'Add an export', title: 'Orders export' } })],
+      tickets: [
+        exampleTicket({
+          id: '060', title: 'Export as CSV', status: 'draft', filedByJob: 'J7', trackProposal: proposal, offers: placeable
+        }),
+        exampleTicket({
+          id: '063', title: 'Export as JSON', status: 'draft', filedByJob: 'J7', offers: placeable
+        }),
+      ],
+      questionHistory: [sessionRecord('job-launched', 'J7', { kind: 'product-owner', ticketIds: [] })],
+    });
+    const controls = fakeControls();
+    controls.render(intakeViewOf(proposing, 'J7'));
+    const aside = within(screen.getByRole('group', { name: 'Proposed track' }));
+    expect(aside.getByText('Both exports reach main together.')).toBeDefined();
+    await clickSettled(aside.getByRole('switch', { name: 'On a track' }));
+    const newTrack = expect.objectContaining({ kind: 'new-track', epicKey: 'example-export' });
+    expect(controls.sent).toEqual([expect.objectContaining({ kind: 'ticket-track-set', ticketIds: ['060', '063'], line: newTrack })]);
+    await clickSettled(aside.getByRole('button', { name: 'Move #063 to the track' }));
+    expect(controls.sent.at(-1)).toEqual(expect.objectContaining({ kind: 'ticket-track-set', ticketIds: ['063'] }));
+  });
+
+  test('switched off, the proposed track stays with its switch off, Save sends edits while on, and Proto-track waits on a pipeline', async () => {
+    const placeable = { kinds: ['ticket-track-set'], priorityChoices: [] } as const;
+    const proposal = {
+      epicKey: 'example-export', title: 'Example export', kind: 'normal', reason: null
+    } as const;
+    const sessionOf = (trackProposal: typeof proposal | null) => intakeBoardOf({
+      jobs:    [productOwnerJob({ id: 'J7', state: 'running', intake: { text: 'Add an export', title: 'Orders export' } })],
+      tickets: [
+        exampleTicket({
+          id: '060', title: 'Export as CSV', status: 'draft', filedByJob: 'J7', trackProposal, offers: placeable
+        }),
+      ],
+      questionHistory: [sessionRecord('job-launched', 'J7', { kind: 'product-owner', ticketIds: [] })],
+    });
+    const controls = fakeControls();
+    let showBoard: ((board: BoardDocument) => void) | null = null;
+    controls.render(<FedIntakeView initialBoard={sessionOf(proposal)} initialItem="J7" onFeed={(show) => { showBoard = show; }} />);
+    const aside = () => within(screen.getByRole('group', { name: 'Proposed track' }));
+    expect(aside().getByRole<HTMLButtonElement>('button', { name: 'Proto-track' }).disabled).toBe(true);
+    fireEvent.change(aside().getByLabelText('Name'), { target: { value: 'Orders export' } });
+    await clickSettled(aside().getByRole('button', { name: 'Save the track\'s name and kind' }));
+    expect(controls.sent.at(-1)).toEqual(expect.objectContaining({ ticketIds: ['060'], line: expect.objectContaining({ kind: 'new-track', title: 'Orders export' }) }));
+    await clickSettled(aside().getByRole('switch', { name: 'On a track' }));
+    expect(controls.sent.at(-1)).toEqual(expect.objectContaining({ ticketIds: ['060'], line: { kind: 'main-line' } }));
+    act(() => showBoard?.(sessionOf(null)));
+    expect(aside().getByRole('switch', { name: 'On a track' }).getAttribute('aria-checked')).toBe('false');
+    await clickSettled(aside().getByRole('switch', { name: 'On a track' }));
+    expect(controls.sent.at(-1)).toEqual(expect.objectContaining({ ticketIds: ['060'], line: expect.objectContaining({ kind: 'new-track', epicKey: 'example-export' }) }));
   });
 
   test('a closed session has no Close intake, says a message resumes it, and a message to it posts job-message', async () => {

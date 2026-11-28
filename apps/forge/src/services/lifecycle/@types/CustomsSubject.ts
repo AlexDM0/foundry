@@ -130,6 +130,11 @@ export interface CustomsSubject {
   /** The merge `mergeIsResolved` judges, for an Airlock agent. */
   merge?:                    MergeUnderVerification;
   /**
+   * A track-merge ticket's build: the main tip its line merge recorded. Its commits never count as the branch's own, and
+   * `mainIsMergedIn` refuses a HEAD that does not hold it.
+   */
+  mergedLineTip?:            string;
+  /**
    * The gate catalogue, every gate whatever phases run it: `checksDefinitionUnchanged` reads each one's `definedBy`,
    * `everyAgentGateClaimedOnHead` the ones an agent runs; absent or empty, both pass.
    */
@@ -163,4 +168,4 @@ export interface CustomsSubject {
   agentNaming:               AgentNaming;
 }
 
-export type RangeSubject = Pick<CustomsSubject, 'worktreePath' | 'startCommit' | 'merge'>;
+export type RangeSubject = Pick<CustomsSubject, 'worktreePath' | 'startCommit' | 'merge' | 'mergedLineTip'>;

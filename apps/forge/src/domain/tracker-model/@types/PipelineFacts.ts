@@ -15,7 +15,8 @@ import type {
   EntityKey,
   InstructionEntry,
   Pipeline,
-  PipelineAgentRole
+  PipelineAgentRole,
+  PipelineTrackGates
 } from './Pipeline.ts';
 import type { PipelineProblem } from './PipelineProblem.ts';
 import type {
@@ -56,7 +57,17 @@ export type AppliedPipelineFacts =
     fileText:       string;
     /** Null for a pipeline the `gate` verbs alone wrote. */
     application:    PipelineApplication | null;
+    /** One per proto-track, in epic key order; empty when none. */
+    trackLevels:    PipelineTrackLevelFacts[];
   };
+
+/** A proto-track's level of the pipeline: its stored set, or the board's copy when none is stored, and the tickets a change regates. */
+export interface PipelineTrackLevelFacts {
+  epicKey:           string;
+  title:             string;
+  gates:             PipelineTrackGates;
+  inFlightTicketIds: string[];
+}
 
 /** One ticket the product owner gives an entity after the first Apply over entities; `entity`, `reason` and `assignedBy` are null while it waits. */
 export interface EntityAssignmentTicket {
@@ -330,6 +341,8 @@ export interface GateProfileRunFacts {
   profileRunId:        string;
   /** Only on a run of an entity's gate. */
   entity?:             EntityKey;
+  /** Only on a run of a proto-track's gate: the track's epic key. */
+  track?:              string;
   gateName:            string;
   phase:               GatePhase;
   state:               GateProfileRunState;
@@ -341,11 +354,14 @@ export interface GateProfileRunFacts {
 
 /**
  * What the newest run of a gate in a phase reported of its cache, a job's gate run or a profile run, whichever ended last; a gate whose
- * newest run reported nothing has none. On a forge over entities a gate is an entity's: the mark is kept by entity, gate and phase.
+ * newest run reported nothing has none. On a forge over entities a gate is an entity's, and a proto-track's own set is apart from the
+ * board's: the mark is kept by entity, track, gate and phase.
  */
 export interface GateCacheMarkFacts {
   /** Only on a mark of an entity's gate. */
   entity?:     EntityKey;
+  /** Only on a mark of a proto-track's gate: the track's epic key. */
+  track?:      string;
   gateName:    string;
   phase:       GatePhase;
   cacheReport: GateCacheReport;

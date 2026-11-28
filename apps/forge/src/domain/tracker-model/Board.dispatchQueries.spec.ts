@@ -7,6 +7,7 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   boardFixture,
+  epicFixture,
   refusalDetailOf,
   taskFixture,
   ticketFixture
@@ -168,108 +169,25 @@ describe('the tickets waiting on a review', () => {
   });
 });
 
-describe('a release group awaiting its release', () => {
-  // A whole-board run building, reviewing or resuming a group's ticket would take it off the main line mid-group; the group run owns them.
-  function groupBoardFixture(releaseTicketStatus: 'in-progress' | 'delivered' | 'abandoned' | null): ReturnType<typeof boardFixture> {
-    return boardFixture({
-      tasks: [
-        taskFixture({ id: 1, status: 'paused', ticket: '003' }),
-        taskFixture({ id: 2, status: 'paused', ticket: '007' }),
-        taskFixture({ id: 3, status: 'in-progress', ticket: '005' }),
-      ],
+describe('a track\'s tickets in the dispatch lists', () => {
+  // Every track ticket builds, is reviewed and resumes in the one whole-board run.
+  test('stand in the ready, review-waiting and paused-build lists beside the main line\'s', () => {
+    const { board } = boardFixture({
+      epics:   [epicFixture({ key: 'example-track', track: { kind: 'normal' } })],
+      tasks:   [taskFixture({ id: 1, status: 'paused', ticket: '003' })],
       tickets: [
-        ticketFixture({ id: '001', group: 'example-group' }),
-        ticketFixture({ id: '002', status: 'in-review', group: 'example-group' }),
+        ticketFixture({ id: '001', epics: ['example-track'] }),
+        ticketFixture({ id: '002', status: 'in-review', epics: ['example-track'] }),
         ticketFixture({
-          id:     '003',
-          status: 'in-progress',
-          group:  'example-group',
-          task:   1,
+          id: '003', status: 'in-progress', epics: ['example-track'], task: 1
         }),
         ticketFixture({ id: '004' }),
-        ticketFixture({
-          id:     '005',
-          status: releaseTicketStatus ?? 'in-progress',
-          group:  'example-group',
-          task:   3,
-          ...(releaseTicketStatus === null ? {} : { releasesGroup: true as const }),
-        }),
-        ticketFixture({ id: '006', status: 'in-review' }),
-        ticketFixture({
-          id:     '007',
-          status: 'in-progress',
-          task:   2,
-        }),
-        ticketFixture({ id: '008', group: 'other-group' }),
-      ],
-    });
-  }
-
-  function wholeBoardListsOf(board: ReturnType<typeof boardFixture>['board']): Record<string, string[]> {
-    return {
-      readyTicketIds:       board.dispatchCapacity().readyTicketIds,
-      readyTickets:         board.readyTicketEntries().map((entry) => entry.id),
-      reviewWaitingTickets: board.reviewWaitingTickets().map((ticket) => ticket.frontmatter.id),
-      pausedBuildTickets:   board.pausedBuildTickets().map((ticket) => ticket.frontmatter.id),
-    };
-  }
-
-  test('keeps every ticket of the group out of the ready, review-waiting and paused-build lists, and only those', () => {
-    const { board } = groupBoardFixture('in-progress');
-
-    const lists = wholeBoardListsOf(board);
-
-    expect(lists).toEqual({
-      readyTicketIds:       ['004', '008'],
-      readyTickets:         ['004', '008'],
-      reviewWaitingTickets: ['006'],
-      pausedBuildTickets:   ['007'],
-    });
-    expect(Object.values(lists).flat().filter((ticketId) => ['001', '002', '003', '005'].includes(ticketId))).toHaveLength(0);
-  });
-
-  test('lists the group\'s remaining open tickets again once its release ticket is delivered or abandoned, as a group with none', () => {
-    for (const settledStatus of ['delivered', 'abandoned'] as const) {
-      const { board } = groupBoardFixture(settledStatus);
-
-      expect(board.releaseBundleOf('example-group')).toEqual([]);
-      expect(wholeBoardListsOf(board)).toEqual(wholeBoardListsOf(groupBoardFixture(null).board));
-      expect(wholeBoardListsOf(board)).toEqual({
-        readyTicketIds:       ['001', '004', '008'],
-        readyTickets:         ['001', '004', '008'],
-        reviewWaitingTickets: ['002', '006'],
-        pausedBuildTickets:   ['003', '007'],
-      });
-    }
-  });
-
-  test('lists a group with no release ticket exactly as an ungrouped one', () => {
-    const { board } = groupBoardFixture(null);
-
-    expect(wholeBoardListsOf(board)).toEqual({
-      readyTicketIds:       ['001', '004', '008'],
-      readyTickets:         ['001', '004', '008'],
-      reviewWaitingTickets: ['002', '006'],
-      pausedBuildTickets:   ['003', '007'],
-    });
-  });
-
-  // Ready means build: a group's unreleased work no longer keeps a low ticket out.
-  test('holds no low work back with the group\'s tickets it leaves out', () => {
-    const { board } = boardFixture({
-      tickets: [
-        ticketFixture({ id: '001', status: 'reviewed', group: 'example-group' }),
-        ticketFixture({
-          id:            '002',
-          status:        'in-progress',
-          group:         'example-group',
-          releasesGroup: true,
-        }),
-        ticketFixture({ id: '003', priority: 'low' }),
       ],
     });
 
-    expect(board.dispatchCapacity().readyTicketIds).toEqual(['003']);
+    expect(board.dispatchCapacity().readyTicketIds).toEqual(['001', '004']);
+    expect(board.reviewWaitingTickets().map((ticket) => ticket.frontmatter.id)).toEqual(['002']);
+    expect(board.pausedBuildTickets().map((ticket) => ticket.frontmatter.id)).toEqual(['003']);
   });
 });
 
@@ -325,17 +243,13 @@ describe('unheld normal and high work', () => {
     expect(board.dispatchCapacity().readyTicketIds).toContain('002');
   });
 
-  test('holds no low work back as a reviewed release-bundle ticket awaiting its release', () => {
+  test('holds no low work back as a ticket landed on its track awaiting the track\'s merge to main', () => {
     const { board } = boardFixture({
+      epics:   [epicFixture({ key: 'example-track', track: { kind: 'normal' } })],
       tickets: [
-        ticketFixture({ id: '001', status: 'reviewed', group: 'example-group' }),
+        ticketFixture({ id: '001', status: 'reviewed', epics: ['example-track'] }),
         ticketFixture({
-          id:            '002',
-          status:        'in-review',
-          group:         'example-group',
-          dependsOn:     ['001'],
-          releasesGroup: true,
-          hold:          '',
+          id: '002', status: 'in-review', epics: ['example-track'], dependsOn: ['001'], hold: ''
         }),
         ticketFixture({ id: '003', priority: 'low' }),
       ],
@@ -346,8 +260,11 @@ describe('unheld normal and high work', () => {
 });
 
 describe('a ready ticket entry', () => {
-  test('carries its group, and none when the ticket has none, as its frontmatter does', () => {
-    const { board } = boardFixture({ tickets: [ticketFixture({ id: '001', group: 'example-group' }), ticketFixture({ id: '002' })] });
+  test('carries its track, and none on the main line', () => {
+    const { board } = boardFixture({
+      epics:   [epicFixture({ key: 'example-track', track: { kind: 'normal' } })],
+      tickets: [ticketFixture({ id: '001', epics: ['example-track'] }), ticketFixture({ id: '002' })],
+    });
 
     expect(board.readyTicketEntries()).toEqual([
       {
@@ -355,7 +272,7 @@ describe('a ready ticket entry', () => {
         priority: 'normal',
         model:    expect.any(String),
         effort:   expect.any(String),
-        group:    'example-group',
+        track:    'example-track',
       },
       {
         id:       '002',

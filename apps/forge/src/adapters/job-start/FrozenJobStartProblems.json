@@ -50,9 +50,9 @@
     "sentence": "its \"homeEntity\" is not an entity key"
   },
   {
-    "case": "dependentsFixedInGroup as text",
-    "stored": "{\"version\":1,\"startCommit\":\"abc\",\"contentHashAtLaunch\":\"def\",\"launchSnapshot\":{\"refs\":{\"main\":\"abc\"},\"hooksFolderDigest\":null},\"dependentsFixedInGroup\":\"web\"}",
-    "sentence": "its \"dependentsFixedInGroup\" is not a list of entity keys"
+    "case": "dependentsFixedOnTrack as text",
+    "stored": "{\"version\":1,\"startCommit\":\"abc\",\"contentHashAtLaunch\":\"def\",\"launchSnapshot\":{\"refs\":{\"main\":\"abc\"},\"hooksFolderDigest\":null},\"dependentsFixedOnTrack\":\"web\"}",
+    "sentence": "its \"dependentsFixedOnTrack\" is not a list of entity keys"
   },
   {
     "case": "no launchSnapshot",

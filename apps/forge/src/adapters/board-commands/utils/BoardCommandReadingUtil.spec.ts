@@ -3,8 +3,11 @@
  * takes, the ticket document kinds too; a key the kind does not name is left behind, but a key a comment's anchor does not name refuses the
  * body; a missing or misshapen field, a draft edit written as a field string, and a kind outside the board's read as `null`.
  */
+import { readFileSync }           from 'node:fs';
+import { join }                   from 'node:path';
 import { describe, expect, test } from 'bun:test';
 
+import type { BoardTicketLineChoiceDocument }           from 'forge-contracts/BoardCommand';
 import { BOARD_COMMAND_SAMPLES, COMMENT_ANCHOR_SAMPLE } from '../../../testing/BoardCommandSamples.ts';
 import { BoardCommandReadingUtil }                      from './BoardCommandReadingUtil.ts';
 
@@ -37,6 +40,18 @@ describe('a body of a board kind', () => {
     }],
     ['no draft edit', {
       kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: []
+    }],
+    ['a level at an entity and a track at once', { kind: 'pipeline-update-start', entity: 'web', track: 'checkout-redesign' }],
+    ['a line choice of no known kind', { kind: 'ticket-track-set', ticketReferences: ['7'], line: { kind: 'group', epicKey: 'checkout' } }],
+    ['a new track of no known kind', {
+      kind:             'ticket-track-set',
+      ticketReferences: ['7'],
+      line:             {
+        kind: 'new-track', epicKey: 'checkout-redesign', title: 'Checkout redesign', trackKind: 'fast'
+      }
+    }],
+    ['a kind switch after no ticket and not null', {
+      kind: 'track-kind-set', epicKey: 'checkout-redesign', trackKind: 'proto', afterTicketReference: 7
     }],
     ['a copy flag that is not true', {
       kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: [{ target: 'review', value: null }], isACopy: false
@@ -96,6 +111,17 @@ describe('a body of a board kind', () => {
     });
   });
 
+  test('a pipeline command reads at a proto-track, and a kind switch that waits for no ticket reads with a null ticket', () => {
+    expect(BoardCommandReadingUtil.boardCommandOf({ kind: 'pipeline-agent-advise', track: 'checkout-redesign' }))
+      .toEqual({ kind: 'pipeline-agent-advise', track: 'checkout-redesign' });
+    expect(BoardCommandReadingUtil.boardCommandOf({
+      kind: 'track-kind-set', epicKey: 'checkout-redesign', trackKind: 'proto', afterTicketReference: null
+    }))
+      .toEqual({
+        kind: 'track-kind-set', epicKey: 'checkout-redesign', trackKind: 'proto', afterTicketReference: null
+      });
+  });
+
   test('a first save reads with a null base version', () => {
     expect(BoardCommandReadingUtil.boardCommandOf({
       kind: 'ticket-document-save', ticketReference: '7', document: 'spec', baseVersion: null, markdown: ''
@@ -108,5 +134,26 @@ describe('a body of a board kind', () => {
   test('names each board kind and no other', () => {
     expect(Object.keys(BOARD_COMMAND_SAMPLES).every(BoardCommandReadingUtil.isBoardCommandKind)).toBe(true);
     expect(BoardCommandReadingUtil.isBoardCommandKind('hephaestus-pause')).toBe(false);
+  });
+});
+
+describe('the line of a ticket-track-set', () => {
+  const API_REFERENCE = readFileSync(join(import.meta.dir, '..', '..', '..', '..', 'docs', 'reference', 'hephaestus-api.md'), 'utf8')
+    .replaceAll(/\s+/g, ' ');
+
+  test.each<[string, BoardTicketLineChoiceDocument]>([
+    ['{ kind: \'main-line\' }', { kind: 'main-line' }],
+    ['{ kind: \'track\', epicKey }', { kind: 'track', epicKey: 'checkout' }],
+    ['{ kind: \'new-track\', epicKey, title, trackKind, reason? }', {
+      kind: 'new-track', epicKey: 'checkout', title: 'Checkout', trackKind: 'normal', reason: 'One release.'
+    }],
+  ])('the API reference documents %s, and a body of that shape reads', (documentedShape, line) => {
+    expect(API_REFERENCE).toContain(documentedShape);
+    expect(BoardCommandReadingUtil.boardCommandOf({ kind: 'ticket-track-set', ticketReferences: ['7'], line }))
+      .toEqual({ kind: 'ticket-track-set', ticketReferences: ['7'], line });
+  });
+
+  test('a line without its kind is refused', () => {
+    expect(BoardCommandReadingUtil.boardCommandOf({ kind: 'ticket-track-set', ticketReferences: ['7'], line: { epicKey: 'checkout' } })).toBeNull();
   });
 });

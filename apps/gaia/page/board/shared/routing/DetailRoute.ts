@@ -1,6 +1,7 @@
 /**
  * Which detail the hash route opens in place over a board tab: `#<place>/<form>/<id>`, keeping its tab, and `#<tab>/ticket/<id>/<section>`
- * for a ticket's section, which is where the form stands, never which item it is. An epic is a place on the Epics tab, `#epics/epic/<key>`.
+ * for a ticket's section, which is where the form stands, never which item it is. An epic is a place on the Epics tab, `#epics/epic/<key>`;
+ * a track's page is `#epics/track/<key>`, and a detail opened over it keeps it: `#epics/track/<key>/ticket/<id>`.
  */
 import type { BoardRoute, BoardTab } from '../../../shared/BoardRouter.ts';
 
@@ -28,6 +29,8 @@ export type DetailItem =
 export type DetailForm = DetailItem['form'];
 
 const EPIC_ITEM_FORM = 'epic';
+
+export const TRACK_ITEM_FORM = 'track';
 
 const TASK_ID_PATTERN = /^\d+$/;
 
@@ -60,9 +63,15 @@ function routeItemTextOf(item: DetailItem): string {
   return `${itemTextOf(item)}/${item.section}`;
 }
 
-/** The route a section tab of the ticket form links to, over the tab the panel is on. */
-function sectionRouteOf(tab: DetailTab, ticketId: string, section: TicketSection): BoardRoute {
-  return { tab, item: routeItemTextOf({ form: 'ticket', ticketId, section }) };
+/** A detail's item text under the page it opens over, so closing it goes back to that page; over the tab itself, the detail's own. */
+function itemOnPageOf(pageItem: string | null, detailItemText: string | null): string | null {
+  if (pageItem === null) return detailItemText;
+  return detailItemText === null ? pageItem : `${pageItem}/${detailItemText}`;
+}
+
+/** The route a section tab of the ticket form links to, over the tab and page the panel is on. */
+function sectionRouteOf(tab: DetailTab, ticketId: string, section: TicketSection, pageItem: string | null = null): BoardRoute {
+  return { tab, item: itemOnPageOf(pageItem, routeItemTextOf({ form: 'ticket', ticketId, section })) };
 }
 
 /** An unknown or empty section reads as Overview, so a stale link still opens the ticket; a further segment opens nothing. */
@@ -88,9 +97,12 @@ function detailItemOf(itemText: string | null): DetailItem | null {
   return null;
 }
 
-/** The detail open over a board tab; a board-only tab's item (`#agents/J12`, `#kanban/merge-queue`) is never one. */
+/** The detail open over a board tab or a track's page; a board-only tab's item (`#agents/J12`, `#kanban/merge-queue`) is never one. */
 function openDetailOf(route: BoardRoute): DetailItem | null {
-  return isDetailTab(route.tab) ? detailItemOf(route.item) : null;
+  if (!isDetailTab(route.tab)) return null;
+  const pageItem = pageItemOf(route);
+  if (pageItem === null) return detailItemOf(route.item);
+  return route.item === null || route.item === pageItem ? null : detailItemOf(route.item.slice(pageItem.length + 1));
 }
 
 /** The same item, whatever section each stands on. */
@@ -98,9 +110,9 @@ function detailItemsAreEqual(first: DetailItem | null, second: DetailItem): bool
   return first !== null && itemTextOf(first) === itemTextOf(second);
 }
 
-/** The route that opens `item` over `tab`; the same route with the panel closed when `item` is the one already open there. */
-function openerRouteOf(tab: DetailTab, openItem: DetailItem | null, item: DetailItem): BoardRoute {
-  return { tab, item: detailItemsAreEqual(openItem, item) ? null : itemTextOf(item) };
+/** The route that opens `item` over `tab` and its page; the same route with the panel closed when `item` is the one already open there. */
+function openerRouteOf(tab: DetailTab, openItem: DetailItem | null, item: DetailItem, pageItem: string | null = null): BoardRoute {
+  return { tab, item: itemOnPageOf(pageItem, detailItemsAreEqual(openItem, item) ? null : itemTextOf(item)) };
 }
 
 function epicItemTextOf(epicKey: string): string {
@@ -114,6 +126,23 @@ function pointedEpicKeyOf(route: BoardRoute): string | null {
   return epicKey === '' ? null : epicKey;
 }
 
+function trackItemTextOf(epicKey: string): string {
+  return `${TRACK_ITEM_FORM}/${epicKey}`;
+}
+
+/** The track whose page a route on the Epics tab opens, with or without a detail open over it, or `null`. */
+function trackKeyOfRoute(route: BoardRoute): string | null {
+  if (route.tab !== 'epics' || route.item === null || !route.item.startsWith(`${TRACK_ITEM_FORM}/`)) return null;
+  const [epicKey = ''] = route.item.slice(TRACK_ITEM_FORM.length + 1).split('/');
+  return epicKey === '' ? null : epicKey;
+}
+
+/** The page a route's detail opens over and keeps, a track's page (`track/<key>`); `null` over the tab itself. */
+function pageItemOf(route: BoardRoute): string | null {
+  const epicKey = trackKeyOfRoute(route);
+  return epicKey === null ? null : trackItemTextOf(epicKey);
+}
+
 export const DetailRoute = Object.freeze({
   isDetailTab,
   itemTextOf,
@@ -125,4 +154,7 @@ export const DetailRoute = Object.freeze({
   openerRouteOf,
   epicItemTextOf,
   pointedEpicKeyOf,
+  trackItemTextOf,
+  trackKeyOfRoute,
+  pageItemOf,
 });

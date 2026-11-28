@@ -1,6 +1,6 @@
 /**
- * The `landing` phase of a ticket or a refresh: the compare-and-swap fast-forward of the target and what the board records of it, a moved
- * or held target, and the cleanup after a refresh or a release.
+ * The `landing` phase of a ticket: the compare-and-swap fast-forward of the target and what the board records of it, a moved or held
+ * target, and the cleanup of a track once its Merge to main landed.
  */
 import type { DecisionKind }                    from '../../domain/tracker-model/@types/Decision.ts';
 import type { Job }                             from '../../domain/tracker-model/@types/Job.ts';
@@ -13,7 +13,7 @@ import { MergeRun }                             from '../lifecycle/MergeRun.ts';
 import type { AirlockLandings, AirlockSlots }   from './@types/AirlockParts.ts';
 import type { AirlockHold, AirlocksContext }    from './@types/Airlocks.ts';
 import { AirlockReadings }                      from './AirlockReadings.ts';
-import { GroupWorktrees }                       from './GroupWorktrees.ts';
+import { TrackWorktrees }                       from './TrackWorktrees.ts';
 import { MERGE_REFUSED_CAUSES, REQUEUE_CAUSES } from './constants/AirlockCauses.ts';
 
 const LANDING_REFUSED_DECISION: DecisionKind = 'landing-refused';
@@ -31,79 +31,61 @@ function targetMovesInARowOf(board: Board, ticketId: string): number {
 }
 
 export function createAirlockLandings(context: AirlocksContext, slots: AirlockSlots): AirlockLandings {
-  const { mainLine, branchNames: { groupTargetPrefix } } = context;
+  const { mainLine, branchNames } = context;
   const {
-    freeSlot, groupOf, holdTarget, openDecision, refuseMerge, removeRefreshWorktree, sharedLanding, slotWorktreeOf
+    freeSlot, holdTarget, openDecision, refuseMerge, sharedLanding, slotWorktreeOf
   } = slots;
-  let releaseCleanupsWereRedone = false;
+  let trackCleanupsWereRedone = false;
 
-  /** Main lands in the main checkout; a group branch in its own worktree, created from the main line's tip when the group has none yet. */
+  /** Main lands in the main checkout; a track branch in its own worktree, made from the main line's tip when the track has none yet. */
   function targetDirectoryOf(target: string): string | null {
     if (target === mainLine) return context.repositoryRoot;
-    const prepared = GroupWorktrees.prepareGroupWorktree(context.repositoryRoot, context.worktreesRoot, target, mainLine);
+    const prepared = TrackWorktrees.prepareTrackWorktree(context.repositoryRoot, context.worktreesRoot, target, mainLine);
     return prepared.verdict === 'ready' ? prepared.path : null;
   }
 
-  /** What the landing does on the board once git moved the target: deliver, approve a group's ticket, or record a refresh. */
-  function landOnTheBoard(hold: AirlockHold, job: Readonly<Job>, commit: string): void {
+  /**
+   * What the landing does on the board once git moved the target: a ticket landed on its track awaits its merge with main, a merge-to-main
+   * ticket delivers its whole track, and any other ticket is delivered. Returns the epic key of a track that merged to main.
+   */
+  function landOnTheBoard(hold: AirlockHold, job: Readonly<Job>, commit: string): string | null {
     const slot     = AirlockReadings.slotOf(job);
     const ticketId = AirlockReadings.ticketIdOf(job);
-    if (AirlockReadings.isRefresh(job)) {
-      hold.board.recordMergeLanded(job.id, { target: slot.target, commit, kind: 'integrated' }, hold.at);
-      hold.board.endJob(job.id, { outcome: 'refreshed', commit }, hold.at);
-      return;
-    }
     if (slot.target !== mainLine) {
-      hold.board.moveTicket(ticketId, 'reviewed', { checksLegality: true }, hold.at);
+      hold.board.landTicketOnTrack(ticketId, hold.at);
       hold.board.recordMergeLanded(job.id, { target: slot.target, commit, kind: 'integrated' }, hold.at);
       hold.board.endJob(job.id, { outcome: 'integrated', commit }, hold.at);
-      return;
+      return null;
     }
-    const tickets  = hold.board.tickets();
-    const group    = tickets.find((candidate) => candidate.frontmatter.id === ticketId)?.frontmatter.group;
-    // The bundle's integrated tickets go with the release; one delivered already stays as it is.
-    const released = group === undefined ? [] : hold.board.releaseBundleTicketIdsOf(group).filter((bundleTicketId) => (
-      bundleTicketId !== ticketId && tickets.some((candidate) => candidate.frontmatter.id === bundleTicketId && candidate.frontmatter.status === 'reviewed')
-    ));
-    hold.board.releaseTickets([ticketId, ...released], { branch: context.branchNames.ticketBranchOf(ticketId), commit }, hold.at);
+    const line    = hold.board.ticketLineOf(ticketId);
+    const landing = { branch: branchNames.ticketBranchOf(ticketId), commit };
+    const mergedTrack = line.kind === 'track' && line.merge === 'merge-to-main' ? line.epicKey : null;
+    if (mergedTrack === null) hold.board.releaseTickets([ticketId], landing, hold.at);
+    else hold.board.deliverTrack(mergedTrack, ticketId, landing, hold.at);
     hold.board.recordMergeLanded(job.id, { target: mainLine, commit, kind: 'landed' }, hold.at);
     hold.board.endJob(job.id, { outcome: 'landed', commit }, hold.at);
+    return mergedTrack;
   }
 
-  function removeReleasedGroup(releasedGroup: string): void {
-    const groupBranch = `${groupTargetPrefix}${releasedGroup}`;
-    const problem     = GroupWorktrees.removeGroup(context.repositoryRoot, context.worktreesRoot, groupBranch);
-    if (problem !== null) context.reportDeclinedCleanup({ cleanup: 'release', groupBranch, problem });
+  function removeMergedTrack(trackBranch: string): void {
+    const problem = TrackWorktrees.removeTrack(context.repositoryRoot, context.worktreesRoot, trackBranch);
+    if (problem !== null) context.reportDeclinedCleanup({ cleanup: 'track-merged', trackBranch, problem });
   }
 
-  /** After the landing hold: a refresh's temporary worktree goes, and a release removes the group's worktree and deletes its branch. */
-  function cleanUpAfterLanding(job: Readonly<Job>, releasedGroup: string | undefined): void {
-    if (AirlockReadings.isRefresh(job)) removeRefreshWorktree(job);
-    if (releasedGroup !== undefined) removeReleasedGroup(releasedGroup);
-  }
-
-  /** The groups a delivered ticket released, but a group that an open ticket or a job still targets: its branch is in use again. */
-  function releasedGroupsOf(board: Board): string[] {
-    const groupsInUse = new Set<string>();
-    const releasedGroups = new Set<string>();
-    for (const { frontmatter } of board.tickets()) {
-      if (frontmatter.group === undefined) continue;
-      if (frontmatter.status !== 'delivered' && frontmatter.status !== 'abandoned') groupsInUse.add(frontmatter.group);
-      if (frontmatter.status === 'delivered' && frontmatter.releasesGroup === true) releasedGroups.add(frontmatter.group);
-    }
-    for (const job of board.jobs()) if (job.target?.startsWith(groupTargetPrefix) === true) groupsInUse.add(groupOf(job.target));
-    return [...releasedGroups].filter((group) => !groupsInUse.has(group));
+  /** The branches of the tracks that merged to main and that no open ticket or job targets any more. */
+  function mergedTracksAwaitingCleanupOf(board: Board): string[] {
+    return board.mergedTrackKeysAwaitingCleanup().map((epicKey) => branchNames.trackBranchOf(epicKey));
   }
 
   /**
-   * A stop after a release's landing hold and before its cleanup leaves the group's worktree and branch, which no job runs again: the first
-   * sweep after any start removes them once more. A group already gone is passed over.
+   * A stop after a Merge to main's landing hold and before its cleanup leaves the track's worktree and branch, which no job runs again: the
+   * first sweep after any start removes them once more. A track whose branch is already gone is passed over.
    */
-  async function redoReleaseCleanupsOnce(): Promise<void> {
-    if (releaseCleanupsWereRedone) return;
-    releaseCleanupsWereRedone = true;
-    for (const releasedGroup of await context.hold((hold) => releasedGroupsOf(hold.board))) {
-      if (GitProcess.resolvedCommitOf(context.repositoryRoot, `refs/heads/${groupTargetPrefix}${releasedGroup}`) !== null) removeReleasedGroup(releasedGroup);
+  async function redoTrackCleanupsOnce(): Promise<void> {
+    if (trackCleanupsWereRedone) return;
+    trackCleanupsWereRedone = true;
+    for (const trackBranch of await context.hold((hold) => mergedTracksAwaitingCleanupOf(hold.board))) {
+      if (GitProcess.resolvedCommitOf(context.repositoryRoot, `refs/heads/${trackBranch}`) !== null) removeMergedTrack(trackBranch);
     }
   }
 
@@ -116,12 +98,12 @@ export function createAirlockLandings(context: AirlocksContext, slots: AirlockSl
       await refuseMerge(job, MERGE_REFUSED_CAUSES.gitFailed, mergedCommit === null ? 'The merged commit cannot be read.' : `The ${slot.target} worktree cannot be prepared.`);
       return true;
     }
-    let releasedGroup: string | undefined = undefined;
+    let mergedTrack: string | null = null;
     const landed = await context.hold((hold) => {
       const ticket = hold.board.tickets().find((candidate) => candidate.frontmatter.id === ticketId);
       // Only a review accounts for the Acceptance: a pipeline without a review phase lands on its gates alone.
       const pipeline = hold.board.pipeline();
-      const acceptanceIsReviewed = pipeline === null || PipelineUtil.ticketReviewIsSet(pipeline, ticket?.frontmatter.entity);
+      const acceptanceIsReviewed = pipeline === null || PipelineUtil.ticketReviewOf(pipeline, ticket?.frontmatter.entity, ticket?.frontmatter.trackMerge) !== null;
       const ticketRefusal = ticket === undefined || !acceptanceIsReviewed ? null : Landing.ticketRefusalOf([ticket], hold.board);
       if (ticketRefusal !== null) return ticketRefusal;
       const verdict = Landing.landOnTarget({
@@ -133,12 +115,11 @@ export function createAirlockLandings(context: AirlocksContext, slots: AirlockSl
         ...sharedLanding,
       });
       if (verdict.verdict === 'refused') return verdict;
-      if (slot.target === mainLine && ticket?.frontmatter.releasesGroup === true) releasedGroup = ticket.frontmatter.group;
-      landOnTheBoard(hold, job, verdict.commit);
+      mergedTrack = landOnTheBoard(hold, job, verdict.commit);
       return verdict;
     });
     if (landed.verdict !== 'refused') {
-      cleanUpAfterLanding(job, releasedGroup);
+      if (mergedTrack !== null) removeMergedTrack(branchNames.trackBranchOf(mergedTrack));
       return true;
     }
     switch (LANDING_OUTCOME_OF_REFUSAL[landed.reason]) {
@@ -178,12 +159,12 @@ export function createAirlockLandings(context: AirlocksContext, slots: AirlockSl
       });
     }
     await freeSlot(job, { outcome: 'stopped', cause: REQUEUE_CAUSES.targetMoved }, (hold) => {
-      if (AirlockReadings.isRefresh(job) || targetMovesInARowOf(hold.board, ticketId) < context.limits.TARGET_MOVED_MERGES_BEFORE_PARKING) return;
+      if (targetMovesInARowOf(hold.board, ticketId) < context.limits.TARGET_MOVED_MERGES_BEFORE_PARKING) return;
       hold.board.holdTicket(ticketId, `${PARKED_HOLD_PREFIX}target-moved`, hold.at);
       openDecision(hold, 'parked', [ticketId], REQUEUE_CAUSES.targetMoved);
     });
     return true;
   }
 
-  return { runLanding, redoReleaseCleanupsOnce };
+  return { runLanding, redoTrackCleanupsOnce };
 }

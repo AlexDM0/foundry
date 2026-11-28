@@ -89,8 +89,9 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
   });
 
   test('serves each ticket\'s facts and the commands it accepts now, as the Board offers them', () => {
+    const firstTicketOfferKinds = ['ticket-hold', 'ticket-park', 'ticket-network', 'ticket-priority', 'ticket-track-set', 'ticket-deliver-by-hand'] as const;
     expect(document.page.tickets.map((ticket) => [ticket.id, ticket.facts.resolvedPriority, ticket.facts.noAgentHasPickedItUp, ticket.offers])).toEqual([
-      ['001', 'high', true, { kinds: ['ticket-hold', 'ticket-park', 'ticket-network', 'ticket-priority', 'ticket-deliver-by-hand'], priorityChoices: ['normal', 'low'] }],
+      ['001', 'high', true, { kinds: firstTicketOfferKinds, priorityChoices: ['normal', 'low'] }],
       ['002', 'normal', false, { kinds: ['ticket-hold', 'ticket-park', 'ticket-priority'], priorityChoices: ['high'] }],
     ]);
   });

@@ -77,8 +77,9 @@ function fixtureBranchNamesOf(namespace: string): BranchNames {
     ...bareNames,
     namespacePrefix,
     ticketBranchPrefix: `${namespacePrefix}${bareNames.ticketBranchPrefix}`,
-    groupTargetPrefix:  `${namespacePrefix}${bareNames.groupTargetPrefix}`,
+    trackBranchPrefix:  `${namespacePrefix}${bareNames.trackBranchPrefix}`,
     ticketBranchOf:     (ticketId) => `${namespacePrefix}${bareNames.ticketBranchOf(ticketId)}`,
+    trackBranchOf:      (epicKey) => `${namespacePrefix}${bareNames.trackBranchOf(epicKey)}`,
   };
 }
 

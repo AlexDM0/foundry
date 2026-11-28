@@ -175,7 +175,10 @@ function settleTargetCatchUp(hold: HoldContext, job: Readonly<Job>, catchUp: Tar
         BuildJobHold.endJob(hold, job, { outcome: 'stopped', cause: BUILD_JOB_CAUSES.setupFailed });
         return;
       }
-      if (gate.ran) hold.logged.push(...board.recordGateRan(GateSettlement.gateRanFieldsOf(gate, gate.outcome), at).logged);
+      if (gate.ran) {
+        const protoTrackKey = board.protoTrackKeyOf(WorktreeJobs.ticketIdOf(job));
+        hold.logged.push(...board.recordGateRan(GateSettlement.gateRanFieldsOf(gate, gate.outcome, protoTrackKey), at).logged);
+      }
       if (gate.outcome === 'passed') hold.logged.push(...board.moveJob(job.id, 'running', at).logged);
       else if (gate.outcome === 'failed') {
         returnRedTargetGate(hold, job, gate);

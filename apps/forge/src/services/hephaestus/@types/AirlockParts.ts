@@ -18,19 +18,17 @@ export interface StaleGreenRed {
 
 /** What every phase of a slot shares: the target rule, the held targets, and the slot's decision, phase, freeing and refusal. */
 export interface AirlockSlots {
-  targetOf:              MergeTargetOf;
-  groupOf:               (target: string) => string;
-  branchTreeOf:          BranchTreeOf;
-  heldTargets:           ReadonlyMap<string, HeldTarget>;
-  sharedLanding:         Readonly<{ sharedRepository?: SharedRepositoryLanding }>;
-  holdTarget:            (heldTarget: HeldTarget, commitItWaitsToLand: string) => void;
-  recheckHeldTargets:    () => void;
-  slotWorktreeOf:        (job: Readonly<Job>) => string;
-  openDecision:          (hold: AirlockHold, kind: DecisionKind, ticketIds: readonly string[], decisionContext: string) => void;
-  setPhase:              (hold: AirlockHold, job: Readonly<Job>, phase: AirlockPhase) => void;
-  removeRefreshWorktree: (job: Readonly<Job>) => void;
-  freeSlot:              (job: Readonly<Job>, ending: JobEnding, inHold?: (hold: AirlockHold) => void) => Promise<void>;
-  refuseMerge:           (job: Readonly<Job>, cause: string, notes: string, reportKind?: unknown) => Promise<void>;
+  targetOf:           MergeTargetOf;
+  branchTreeOf:       BranchTreeOf;
+  heldTargets:        ReadonlyMap<string, HeldTarget>;
+  sharedLanding:      Readonly<{ sharedRepository?: SharedRepositoryLanding }>;
+  holdTarget:         (heldTarget: HeldTarget, commitItWaitsToLand: string) => void;
+  recheckHeldTargets: () => void;
+  slotWorktreeOf:     (job: Readonly<Job>) => string;
+  openDecision:       (hold: AirlockHold, kind: DecisionKind, ticketIds: readonly string[], decisionContext: string) => void;
+  setPhase:           (hold: AirlockHold, job: Readonly<Job>, phase: AirlockPhase) => void;
+  freeSlot:           (job: Readonly<Job>, ending: JobEnding, inHold?: (hold: AirlockHold) => void) => Promise<void>;
+  refuseMerge:        (job: Readonly<Job>, cause: string, notes: string, reportKind?: unknown) => Promise<void>;
 }
 
 /** The merged-tree red the ticket's last worker is resumed with in the Airlock. */
@@ -61,8 +59,8 @@ export interface AirlockMergeIn {
 }
 
 export interface AirlockLandings {
-  runLanding:              (job: Readonly<Job>) => Promise<boolean>;
-  redoReleaseCleanupsOnce: () => Promise<void>;
+  runLanding:            (job: Readonly<Job>) => Promise<boolean>;
+  redoTrackCleanupsOnce: () => Promise<void>;
 }
 
 export interface ConstitutionCommitAirlock {

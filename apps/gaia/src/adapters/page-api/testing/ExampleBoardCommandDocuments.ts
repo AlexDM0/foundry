@@ -55,6 +55,8 @@ export const EXAMPLE_DRAFT_EDITS: readonly BoardDraftEditDocument[] = [
   { target: 'within-entity', entityKey: 'web', edit: { target: 'depends-on', value: ['api'] } },
   { target: 'within-entity', entityKey: 'web', edit: { target: 'concurrency', value: 2 } },
   { target: 'within-entity', entityKey: 'web', edit: { target: 'constitution', constitutionPath: null } },
+  { target: 'within-track', epicKey: 'example-track', edit: { target: 'gate', name: 'retired', value: null } },
+  { target: 'within-track', epicKey: 'example-track', edit: { target: 'phase-order', phase: 'merge', names: ['unit'] } },
 ];
 
 /** A comment on a diagram node in Preview, which carries every key an anchor has. */
@@ -89,7 +91,7 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
     ...VERSION, kind: 'decision-answer', decisionId: 'E2', answer: { form: 'letters', choices: ['b'], note: 'Keep the old basket too.' }
   },
   'gate-profile-start': {
-    ...VERSION, kind: 'gate-profile-start', setupId: null, gateName: 'unit', phase: 'build', entity: 'web'
+    ...VERSION, kind: 'gate-profile-start', setupId: null, gateName: 'unit', phase: 'build', entity: 'web', track: null
   },
   'gate-profile-stop': { ...VERSION, kind: 'gate-profile-stop', profileRunId: 'P1' },
   'intake-close':      {
@@ -109,8 +111,10 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   },
   'merge-accept':          { ...VERSION, kind: 'merge-accept', ticketId: '002' },
   'merge-update':          { ...VERSION, kind: 'merge-update', ticketId: '002' },
-  'pipeline-agent-advise': { ...VERSION, kind: 'pipeline-agent-advise', entity: null },
-  'pipeline-apply':        {
+  'pipeline-agent-advise': {
+    ...VERSION, kind: 'pipeline-agent-advise', entity: null, track: 'example-track'
+  },
+  'pipeline-apply': {
     ...VERSION, kind: 'pipeline-apply', setupId: 'S2', draftRevision: 4, resumesBoard: true
   },
   'pipeline-apply-cancel':      { ...VERSION, kind: 'pipeline-apply-cancel', setupId: 'S2' },
@@ -160,7 +164,9 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'pipeline-setup-step':       {
     ...VERSION, kind: 'pipeline-setup-step', setupId: 'S2', step: 'entities', move: 'continue'
   },
-  'pipeline-update-start':  { ...VERSION, kind: 'pipeline-update-start', entity: 'api' },
+  'pipeline-update-start': {
+    ...VERSION, kind: 'pipeline-update-start', entity: 'api', track: null
+  },
   'ticket-deliver-by-hand': {
     ...VERSION, kind: 'ticket-deliver-by-hand', ticketId: '002', branch: null, commit: '0123abc'
   },
@@ -176,10 +182,24 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'ticket-priority': {
     ...VERSION, kind: 'ticket-priority', ticketId: '001', priority: 'high'
   },
-  'ticket-ready':         { ...VERSION, kind: 'ticket-ready', ticketIds: ['001', '002'] },
-  'ticket-unhold':        { ...VERSION, kind: 'ticket-unhold', ticketId: '001' },
-  'tracker-clear':        { ...VERSION, kind: 'tracker-clear', scope: 'tasks-and-log' },
-  'ticket-document-save': {
+  'ticket-ready':     { ...VERSION, kind: 'ticket-ready', ticketIds: ['001', '002'] },
+  'ticket-track-set': {
+    ...VERSION,
+    kind:      'ticket-track-set',
+    ticketIds: ['001', '002'],
+    line:      {
+      kind: 'new-track', epicKey: 'example-track', title: 'Example track', trackKind: 'proto', reason: 'The checkout lands together.'
+    },
+  },
+  'ticket-unhold':       { ...VERSION, kind: 'ticket-unhold', ticketId: '001' },
+  'track-bring-main-in': { ...VERSION, kind: 'track-bring-main-in', epicKey: 'example-track' },
+  'track-kind-set':      {
+    ...VERSION, kind: 'track-kind-set', epicKey: 'example-track', trackKind: 'normal', afterTicketId: '002'
+  },
+  'track-kind-switch-cancel': { ...VERSION, kind: 'track-kind-switch-cancel', epicKey: 'example-track' },
+  'track-merge-to-main':      { ...VERSION, kind: 'track-merge-to-main', epicKey: 'example-track' },
+  'tracker-clear':            { ...VERSION, kind: 'tracker-clear', scope: 'tasks-and-log' },
+  'ticket-document-save':     {
     ...VERSION, kind: 'ticket-document-save', ticketId: '004', document: 'spec', baseVersion: 4, markdown: '# Example spec\n\n## Outcome\n'
   },
   'ticket-document-comment': {

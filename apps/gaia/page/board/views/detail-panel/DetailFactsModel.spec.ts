@@ -1,49 +1,45 @@
 /**
- * The parts every detail form is built from: a group's integration and its release ticket, only an open marked one (a settled one's mark
- * is history); a paused build's `since … · …` against the handed-in now; log lines claimed by ids or a note's sentence; stamps as written.
+ * The parts every detail form is built from: a track ticket's landing on the branch the forge names and the merge ticket it is delivered
+ * with, the track's merge tickets naming the merge; a paused build's `since … · …` against the handed-in now; log lines claimed by ids or
+ * a note's sentence; stamps as written.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardLogEntryDocument } from '../../../@types/board/BoardTicketDocuments.ts';
+import type { BoardLogEntryDocument, BoardTicketDocument } from '../../../@types/board/BoardTicketDocuments.ts';
 import {
   EXAMPLE_DETAIL_FORMAT,
   exampleDetailRow,
   exampleDetailTicket,
   exampleStampAt
 } from '../../testing/DetailBoardFixture.ts';
-import { DetailFactsModel } from './DetailFactsModel.ts';
+import { exampleTrack, exampleTrackEpic } from '../../testing/TrackBoardFixture.ts';
+import { DetailFactsModel }               from './DetailFactsModel.ts';
 
-describe('the integration fact', () => {
-  const tickets = [
-    exampleDetailTicket('002', { group: 'account', releasesGroup: true }),
-    exampleDetailTicket('003', { group: 'account' }),
-    exampleDetailTicket('004', { group: 'account' }),
-    exampleDetailTicket('007', { group: 'search' }),
-    exampleDetailTicket('008', { group: 'auth', releasesGroup: true, status: 'delivered' }),
-    exampleDetailTicket('009', { group: 'auth' }),
-    exampleDetailTicket('010'),
+describe('the track fact', () => {
+  const epics = [
+    exampleTrackEpic({ key: 'account', title: 'Example account', track: exampleTrack({ branch: 'example/track-account' }) }),
+    exampleTrackEpic({ key: 'search', title: 'Example search', track: exampleTrack({ branch: 'track-search', state: 'merging-to-main', mergeTicketId: '040' }) }),
   ];
-  const integrationOf = (ticketId: string) => DetailFactsModel.integrationOf(tickets.find((ticket) => ticket.id === ticketId) ?? exampleDetailTicket(ticketId), tickets, 'ticket');
+  const trackLandingOf = (ticket: BoardTicketDocument, form: 'ticket' | 'ticket-row' = 'ticket') => DetailFactsModel.trackLandingOf(ticket, epics, form);
 
-  test('a member lands together on the group branch and is released with the release ticket', () => {
-    expect(integrationOf('003')).toEqual({ branch: 'group-account', relation: 'lands-together', links: [{ text: '#002', item: { form: 'ticket', ticketId: '002' } }] });
+  test('a ticket of a track lands on the branch the forge names, its namespace included, and is delivered with the track', () => {
+    expect(trackLandingOf(exampleDetailTicket('003', { track: 'account', epics: ['account'] })))
+      .toEqual({ branch: 'example/track-account', relation: 'lands-on-track', links: [] });
+    expect(trackLandingOf(exampleDetailTicket('004', { track: 'account', status: 'reviewed' }))?.relation).toBe('landed-on-track');
   });
 
-  test('the release ticket releases the group branch with every other member, each a link in the form the panel shows', () => {
-    expect(DetailFactsModel.integrationOf(tickets[0] ?? exampleDetailTicket('002'), tickets, 'ticket-row')).toEqual({
-      branch:   'group-account',
-      relation: 'releases',
-      links:    [{ text: '#003', item: { form: 'ticket-row', ticketId: '003' } }, { text: '#004', item: { form: 'ticket-row', ticketId: '004' } }],
-    });
+  test('while the track merges to main, its tickets link the merge ticket in the form the panel shows', () => {
+    expect(trackLandingOf(exampleDetailTicket('007', { track: 'search', status: 'reviewed' }), 'ticket-row')?.links)
+      .toEqual([{ text: '#040', item: { form: 'ticket-row', ticketId: '040' } }]);
   });
 
-  test('a group with no release ticket, or only a settled one, has none yet', () => {
-    expect(integrationOf('007')).toEqual({ branch: 'group-search', relation: 'lands-together', links: [] });
-    expect(integrationOf('009')).toEqual({ branch: 'group-auth', relation: 'lands-together', links: [] });
+  test('the track\'s own merge tickets name the merge, not a delivery', () => {
+    expect(trackLandingOf(exampleDetailTicket('040', { track: 'search', trackMerge: 'merge-to-main' }))).toEqual({ branch: 'track-search', relation: 'merge-to-main', links: [] });
+    expect(trackLandingOf(exampleDetailTicket('041', { track: 'account', trackMerge: 'bring-main-in' }))?.relation).toBe('bring-main-in');
   });
 
-  test('a ticket in no group has no integration fact', () => {
-    expect(DetailFactsModel.integrationFactsOf(exampleDetailTicket('010'), tickets, 'ticket')).toEqual([]);
+  test('a ticket on the main line has no track fact', () => {
+    expect(DetailFactsModel.trackLandingFactsOf(exampleDetailTicket('010', { epics: ['account'] }), epics, 'ticket')).toEqual([]);
   });
 });
 

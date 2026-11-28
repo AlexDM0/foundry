@@ -16,11 +16,11 @@ import type {
   GateOutcome,
   GateRunCacheReports,
   InterruptionCause,
-  JobKind,
-  JobOutcome,
   JobRole,
   JobStopMode,
   LandingKind,
+  LoggedJobKind,
+  LoggedJobOutcome,
   LostLineKind,
   HephaestusStopReason,
   PictureReference,
@@ -38,7 +38,8 @@ import type {
   TicketPriority,
   TicketSize
 }                                                                            from './Ticket.ts';
-import type { HephaestusState, ViewRange } from './TrackerProgress.ts';
+import type { TrackKind, TrackKindPendingCause, TrackMergeKind } from './Track.ts';
+import type { HephaestusState, ViewRange }                       from './TrackerProgress.ts';
 
 export type HatchRefusalStatus = (typeof HATCH_REFUSAL_STATUSES)[number];
 
@@ -78,9 +79,9 @@ interface ValueOfFieldShape {
   'review-claims':            readonly ReviewClaim[];
   'review-findings':          readonly ReviewFinding[];
   'nullable-text':            string | null;
-  'job-kind':                 JobKind;
+  'job-kind':                 LoggedJobKind;
   'job-role':                 JobRole | null;
-  'job-outcome':              JobOutcome;
+  'job-outcome':              LoggedJobOutcome;
   'interruption-cause':       InterruptionCause;
   'child-instance':           number;
   'permission-names':         readonly string[];
@@ -122,6 +123,10 @@ interface ValueOfFieldShape {
   'flint-brain-ended-reason': FlintBrainEndedReason;
   'entity-assigner':          EntityAssigner;
   'customs-checks':           readonly string[];
+  'track-kind':               TrackKind;
+  'optional-track-kind':      TrackKind;
+  'track-merge-kind':         TrackMergeKind;
+  'track-kind-pending-cause': TrackKindPendingCause;
 }
 
 type Schema = typeof LOG_RECORD_SCHEMA;
@@ -141,7 +146,8 @@ type OptionalFieldShape =
   | 'optional-refusal-status'
   | 'optional-refusal-detail'
   | 'optional-cache-reports'
-  | 'optional-gate-phase';
+  | 'optional-gate-phase'
+  | 'optional-track-kind';
 
 type OptionalFieldNames<Shapes extends FieldShapes> = { [Name in keyof Shapes]: Shapes[Name] extends OptionalFieldShape ? Name : never }[keyof Shapes];
 

@@ -162,9 +162,11 @@ describe('the roll-up', () => {
       ticketCountByStatus: {
         'draft': 0, 'ready-for-review': 0, 'committed': 0, 'in-progress': 0, 'in-review': 1, 'reviewed': 0, 'delivered': 1, 'abandoned': 0
       },
-      tokens: 140,
+      tokens:         140,
       // Text order would pick the other stamp each time: 07:30Z is 09:30+02:00, after the 09:00 start; 09:45Z is 11:45+02:00, the last end.
-      span:   { start: '2026-10-01T09:00:00+02:00', end: '2026-10-01T09:45:00Z' },
+      span:           { start: '2026-10-01T09:00:00+02:00', end: '2026-10-01T09:45:00Z' },
+      track:          null,
+      mergedToMainAt: null,
     });
     expect(rollupB?.ticketIds).toEqual(['001', '003']);
     expect(rollupB?.tokens).toBe(140);

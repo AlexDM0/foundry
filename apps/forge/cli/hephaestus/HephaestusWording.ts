@@ -189,14 +189,14 @@ function entityDecisionWordingOf(draft: DecisionDraft): DecisionWording | null {
       const dependentEntity = draft.subject?.dependentEntity;
       const dependentPhrase = dependentEntity === undefined ? 'a dependent entity' : `\`${dependentEntity}\``;
       return oneQuestionWordingOf(draft, `The change of ${packagePhraseOf(draft)} by ${tickets} breaks ${dependentPhrase}: its gate is still red `
-        + 'after the package builder tried to fix it. File a fix ticket for it in the group of the ticket, or abandon the ticket.', [
+        + 'after the package builder tried to fix it. File a fix ticket for it on the track of the ticket, or abandon the ticket.', [
         ...(dependentEntity === undefined ? [] : [optionOf(
           `${answers.fileAFixTicketForPrefix}${dependentEntity}`,
-          `A ticket of \`${dependentEntity}\` that waits on this ticket goes into its group. The package build no longer runs the gates of `
-          + `\`${dependentEntity}\`; the release of the group runs them, with both tickets.`
+          `A ticket of \`${dependentEntity}\` that waits on this ticket goes on its track. The package build no longer runs the gates of `
+          + `\`${dependentEntity}\`; the merge of the track to main runs them, with both tickets.`
         )]),
         optionOf(answers.abandon, 'The ticket is abandoned.'),
-      ], 'A ticket in no group goes into a new group named after it.');
+      ], 'A ticket on no track goes on a new track named after it.');
     }
     case 'second-return':
       return oneQuestionWordingOf(draft, `${tickets} would go back to ${packagePhraseOf(draft)} a second time. The owner agreed to one way back, `
@@ -534,9 +534,23 @@ function ticketDocumentsSectionOf(ticket: LaunchTicket): string {
   return `\n\n${section.trim()}\n`;
 }
 
+/** What a track-merge ticket's builder is told first when the line merge conflicted: the main tip to merge in and the conflicted files. */
+function lineMergeConflictLinesOf(ticketId: string, facts: JobLaunchFacts): string {
+  const lineMergeConflict = facts.lineMergeConflict ?? null;
+  if (lineMergeConflict === null) return '';
+  const message = filledTemplateOf(promptOf('LineMergeConflictMessage.md'), {
+    ticketId,
+    mainLine:        lineMergeConflict.mainLine,
+    mainTip:         lineMergeConflict.mainTip,
+    trackBranch:     lineMergeConflict.trackBranch,
+    conflictedFiles: codeListOf(lineMergeConflict.conflictedFiles),
+  }).trim().replaceAll('\n', ' ');
+  return `${message}\n\n`;
+}
+
 /** A builder's instruction files, filled for its ticket and attempt, then the ticket's documents it reads. */
 function builderInstructionsOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts): string {
-  return projectFolderLinesOf(facts) + filledTemplateOf(facts.instructions, {
+  return lineMergeConflictLinesOf(ticket.id, facts) + projectFolderLinesOf(facts) + filledTemplateOf(facts.instructions, {
     ticketId:       ticket.id,
     ticketBranch:   ticket.branch,
     ticketTitle:    ticket.title,
@@ -723,7 +737,7 @@ function needsSettledMessageOf(ticketId: string, facts: Readonly<NeedsSettledFac
     '',
     ...facts.needs.map(settledNeedLineOf),
     '',
-    `Before you continue the work, merge \`${facts.mainLine}\` into your branch: \`git merge --no-edit ${facts.mainLine}\`. If a conflict occurs, `
+    `Before you continue the work, merge \`${facts.lineBranch}\` into your branch: \`git merge --no-edit ${facts.lineBranch}\`. If a conflict occurs, `
     + 'resolve it and commit the merge. Then continue the work of the ticket and end with your report.',
   ].join('\n');
 }
@@ -815,6 +829,12 @@ function setupFactsTextOf(facts: PipelineAgentFacts): string {
   return sections.join('\n\n');
 }
 
+/** At a proto-track the session proposes that track's fields alone; it follows the record's facts, empty at the board or an entity. */
+function trackLevelTextOf(facts: PipelineAgentFacts): string {
+  if (facts.track === null) return '';
+  return `\n\n${filledTemplateOf(promptOf('PipelineAgentTrackLevel.md'), { trackKey: facts.track.epicKey, trackTitle: facts.track.title }).trim()}`;
+}
+
 /**
  * The first line runs the pipeline setup skill, which holds the procedure; the current step's block and the record's facts follow, and with
  * no record a first setup reads the research block.
@@ -833,6 +853,7 @@ function pipelineAgentTextOf(
     pipelineAgentLimits: CONFINEMENT_WORDING[confinement].pipelineAgentLimits,
     lineGrammar:         LINE_GRAMMAR_WORDING[facts.lineGrammar],
     setupFacts:          setupFactsTextOf(facts),
+    trackLevel:          trackLevelTextOf(facts),
     stepInstructions:    PipelineAgentWording.stepInstructionsOf(facts.mode, facts.setup?.currentStep ?? 'research', promptFills),
   });
   return { firstMessage: `${facts.firstLine}\n\n${procedure}`, roleBrief: filledTemplateOf(instructions, fills) };
@@ -990,13 +1011,14 @@ function dependentFixWordingOf(facts: DependentFixFacts): DependentFixWording {
       '## Brief',
       '',
       `Ticket #${facts.ticketId} of \`${facts.homeEntity}\` changes \`${facts.packageEntity}\`. The change breaks \`${facts.dependentEntity}\`: `
-      + `a gate of \`${facts.dependentEntity}\` is red with it. User filed this ticket in the group \`${facts.group}\` with ticket `
-      + `#${facts.ticketId}. This ticket waits on it and starts from the branch of the group, which holds the change. The release of the group `
-      + 'lands both tickets on the main line together.',
+      + `a gate of \`${facts.dependentEntity}\` is red with it. User filed this ticket on the track \`${facts.track}\` with ticket `
+      + `#${facts.ticketId}. This ticket waits on it and starts from the branch of the track, which holds the change. The merge of the track `
+      + 'to main lands both tickets on the main line together.',
       '',
       `Change only \`${facts.dependentEntity}\`. Do not change \`${facts.packageEntity}\`. The change is on the branch \`${facts.ticketBranch}\`.`,
       '',
     ].join('\n'),
+    crossingTrackTitle: `Crossing of #${facts.ticketId}`,
   };
 }
 

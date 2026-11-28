@@ -161,7 +161,7 @@ describe('each kind\'s default', () => {
         usageResetsAt:                            null,
       }, {
         mainLine:                     'main',
-        groupTargetPrefix:            'group-',
+        trackBranchPrefix:            'track-',
         installVersionChanged:        false,
         ticketIdsTouchingAgentConfig: [],
         closedDeliveryTurns:          [],

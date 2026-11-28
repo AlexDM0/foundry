@@ -95,7 +95,7 @@ test('a pass that changed nothing commits, and reads the commit back, with the w
   }, AT);
   board.startReviewBar('001', { round: 1, owner: launched.job.id }, AT);
   for (const state of ['preparing', 'running', 'in-customs', 'gating'] as const) board.moveJob(launched.job.id, state, AT);
-  board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('review'), AT);
+  board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('review', null), AT);
   const outcome = ReviewOutcome.settleReviewPass({
     board,
     at:     AT,
@@ -109,6 +109,7 @@ test('a pass that changed nothing commits, and reads the commit back, with the w
     jobFolder:         '/example-agency/.agent-progress/jobs/example',
     limits:            LIFECYCLE_LIMITS,
     decisionWordingOf: () => WORDING,
+    mainLine:          'main',
   });
   const commit = recordedRuns.find((call) => call.gitArguments[0] === 'commit');
   expect(commit).toMatchObject({ gitArguments: expect.arrayContaining(['--allow-empty']), ceilingDirectory: GitWorktrees.ceilingOf(WORKTREE_PATH) });
@@ -137,6 +138,7 @@ test('a pass whose gate run read a pipeline changed since ends reviewed and wait
     jobFolder:         '/example-agency/.agent-progress/jobs/example',
     limits:            LIFECYCLE_LIMITS,
     decisionWordingOf: () => WORDING,
+    mainLine:          'main',
   });
   expect(outcome.move).toBe('merge-queued');
   expect(outcome.logged).toContainEqual(expect.objectContaining({ kind: 'job-ended', jobId: launched.job.id, fields: expect.objectContaining({ outcome: 'reviewed' }) }));
@@ -151,7 +153,7 @@ test('with merge approval on, a passing review records its review and waits in m
   }, AT);
   board.startReviewBar('001', { round: 1, owner: launched.job.id }, AT);
   for (const state of ['preparing', 'running', 'in-customs', 'gating'] as const) board.moveJob(launched.job.id, state, AT);
-  board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('review'), AT);
+  board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('review', null), AT);
   const outcome = ReviewOutcome.settleReviewPass({
     board,
     at:     AT,
@@ -165,6 +167,7 @@ test('with merge approval on, a passing review records its review and waits in m
     jobFolder:         '/example-agency/.agent-progress/jobs/example',
     limits:            LIFECYCLE_LIMITS,
     decisionWordingOf: () => WORDING,
+    mainLine:          'main',
   });
   expect(outcome.move).toBe('merge-queued');
   expect(board.jobById(launched.job.id)?.state).toBe('merging-main');

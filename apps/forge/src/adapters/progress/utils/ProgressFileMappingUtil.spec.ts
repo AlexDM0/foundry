@@ -198,8 +198,8 @@ describe('a row\'s pipelineHashes', () => {
     if (row === undefined) throw new Error('the file holds one row');
     const { board } = boardFixture({ tasks: progress.tasks, tickets: [ticketFixture({ id: '001', status: 'in-review', task: row.id })], pipeline: SINGLE_PIPELINE });
 
-    board.recordPipelineJudgedBy('001', GREEN_TREE, board.gateRunStampOf('review'), AT);
-    board.recordPipelineJudgedBy('001', GREEN_TREE, board.gateRunStampOf('review'), AT);
+    board.recordPipelineJudgedBy('001', GREEN_TREE, board.gateRunStampOf('review', '001'), AT);
+    board.recordPipelineJudgedBy('001', GREEN_TREE, board.gateRunStampOf('review', '001'), AT);
 
     expect(writtenTextOf(ProgressFileMappingUtil.storedDocumentOf(progress))).toBe(stored);
   });

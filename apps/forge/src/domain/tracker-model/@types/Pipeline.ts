@@ -168,6 +168,9 @@ export interface PipelineEntity {
   concurrency?:  number;
 }
 
+/** A proto-track's own gates and the order each phase runs them in; every other part of the pipeline stays the board's. */
+export type PipelineTrackGates = Pick<PipelineEntity, 'gates' | 'phases'>;
+
 export interface Pipeline {
   version:        typeof PIPELINE_FORMAT_VERSION;
   /** Empty beside `entities`, whose own steps run instead. */
@@ -201,4 +204,6 @@ export interface Pipeline {
   tools?:         PipelineTool[];
   /** Absent is `one-ticket`. */
   ticketWriting?: TicketWritingRoute;
+  /** Present: the gate sets of the proto-tracks, by epic key. Never beside `entities`; not part of `contentHashOf`. */
+  tracks?:        Record<string, PipelineTrackGates>;
 }

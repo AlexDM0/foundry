@@ -1,6 +1,7 @@
 /**
  * The checks of the job's history and worktree: HEAD descends from the start, a commit was made where one is owed, the worktree is clean,
- * no commit is attributed, a merge is resolved, and a reader's HEAD stayed where it started.
+ * no commit is attributed, a merge is resolved, a track-merge ticket's branch holds the main tip it merged, and a reader's HEAD stayed
+ * where it started.
  */
 import type { LogRecord }                   from '../../domain/tracker-model/@types/LogRecord.ts';
 import { GitProcess }                       from '../../lib/git/GitProcess.ts';
@@ -109,7 +110,15 @@ function headUnmoved(subject: CustomsSubject): CheckVerdict {
   return headCommit === subject.startCommit ? PASSED : CustomsReadings.refused('head-moved', [subject.startCommit, headCommit]);
 }
 
+/** Passes for every build but a track-merge ticket's, whose branch must hold the main tip its line merge recorded. */
+function mainIsMergedIn(subject: CustomsSubject): CheckVerdict {
+  if (subject.mergedLineTip === undefined) return PASSED;
+  const run = CustomsReadings.worktreeGitRun(subject.worktreePath, ['merge-base', '--is-ancestor', subject.mergedLineTip, 'HEAD']);
+  return GitProcess.succeeded(run) ? PASSED : CustomsReadings.refused('main-not-merged-in', [subject.mergedLineTip]);
+}
+
 export const CustomsHistoryChecks = Object.freeze({
+  mainIsMergedIn,
   commitMessageIsAttributed,
   headDescendsFromTheStart,
   aCommitSinceTheStart,

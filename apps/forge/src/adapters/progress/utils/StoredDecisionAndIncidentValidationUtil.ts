@@ -136,7 +136,15 @@ function decisionProblem(value: unknown, index: number): Problem {
     () => (Array.isArray(questions) ? null : fieldIsNot(`${path}.questions`, 'a-list')),
     ...(Array.isArray(questions) ? questions.map((question, questionIndex) => () => questionProblem(question, `${path}.questions[${questionIndex}]`)) : []),
     () => documentQuestionProblem(value, path),
+    () => ticketlessMergeRefusedProblem(value, path),
   ]);
+}
+
+/** Only a refresh job, retired with tracks, opened a `merge-refused` decision of no ticket, and nothing resolves one any more. */
+function ticketlessMergeRefusedProblem(value: UnknownObject, path: string): Problem {
+  const { ticketIds } = value;
+  const isTicketless = Array.isArray(ticketIds) && ticketIds.length === 0;
+  return value['kind'] === 'merge-refused' && isTicketless ? { code: 'ticketless-merge-refused-decision', field: path } : null;
 }
 
 function deliveryTurnProblem(value: unknown, path: string): Problem {

@@ -11,9 +11,12 @@ function cacheWordOf(cacheReport: BoardCacheReport | null): string | null {
   return cacheReport === null ? null : CACHE_WORDS[cacheReport];
 }
 
-/** The report of the gate in the phase: the facts list only a gate whose newest run, a job's or a profile's, reported one. */
-function gateCacheReportOf(gateCacheMarks: readonly BoardGateCacheMarkDocument[], gateName: string, phase: BoardGatePhase): BoardCacheReport | null {
-  return gateCacheMarks.find((candidate) => candidate.gateName === gateName && candidate.phase === phase)?.cacheReport ?? null;
+/**
+ * The report of the gate in the phase at a level, `track` being the proto-track's key or `null` at the board: the facts list only a gate
+ * whose newest run, a job's or a profile's, reported one.
+ */
+function gateCacheReportOf(gateCacheMarks: readonly BoardGateCacheMarkDocument[], gateName: string, phase: BoardGatePhase, track: string | null): BoardCacheReport | null {
+  return gateCacheMarks.find((candidate) => candidate.gateName === gateName && candidate.phase === phase && candidate.track === track)?.cacheReport ?? null;
 }
 
 /** "41 s · cached": the text with the mark beside it, or the text alone with none. */

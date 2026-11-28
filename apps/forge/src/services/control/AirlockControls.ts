@@ -37,9 +37,9 @@ function subjectOf(change: BoardTransaction, ticketReference: string): MergeAppr
   const ticketId = ticket.frontmatter.id;
   change.board.refuseAMergeMoveWithApprovalOff(ticketId);
   const branchNames = branchNamesOf(change.board.branchNamespace());
-  const targetOf = mergeTargetRuleOf(mainLineOf(change.workspace.rootDirectory), branchNames.groupTargetPrefix);
+  const targetOf = mergeTargetRuleOf(mainLineOf(change.workspace.rootDirectory), branchNames.trackBranchPrefix);
   return {
-    ticketId, target: targetOf(ticket.frontmatter), targetOf, branchNames
+    ticketId, target: targetOf(change.board.ticketLineOf(ticketId)), targetOf, branchNames
   };
 }
 

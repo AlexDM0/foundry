@@ -31,6 +31,7 @@ const COMMANDS_WITH_A_SUBCOMMAND = new Set([
   'task',
   'ticket',
   'epic',
+  'track',
   'draft',
   'hook',
   'job',

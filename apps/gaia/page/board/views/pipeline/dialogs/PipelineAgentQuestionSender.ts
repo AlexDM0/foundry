@@ -16,7 +16,9 @@ import { useControlCommand }         from '../../../shared/commands/ControlComma
 
 import type { PipelineAgentAsker } from './AgentStepDialog.tsx';
 
-const ADVISE_COMMAND: BoardCommandDocument = Object.freeze({ boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-agent-advise', entity: null });
+const ADVISE_COMMAND: BoardCommandDocument = Object.freeze({
+  boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-agent-advise', entity: null, track: null
+});
 
 interface HeldQuestion {
   readonly questionNumber: number;

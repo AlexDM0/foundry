@@ -14,7 +14,9 @@ export type TicketForecastStep =
   | { kind: 'review'; round: number; jobId: string | null }
   | { kind: 'merge-approval'; target: string | null }
   | { kind: 'land'; target: string | null }
-  | { kind: 'integrate'; target: string | null; group: string };
+  | { kind: 'integrate'; target: string | null; track: string }
+  /** A ticket landed on its track: it is delivered when the track merges to main. */
+  | { kind: 'await-merge-with-main'; track: string };
 
 /** An open ticket whose dependencies name the forecast's ticket, with the other dependencies it still waits on. */
 export interface TicketDependent {

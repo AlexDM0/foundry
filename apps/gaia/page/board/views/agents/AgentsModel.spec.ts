@@ -18,7 +18,7 @@ const JOB_ROLES = ['builder', 'reviewer', 're-reviewer', 'conflict-re-reviewer',
 const BUILD_JOB = exampleAgentJob({ id: 'J12' });
 
 /** The job kinds that carry no role. */
-const ROLELESS_JOB_KINDS = ['merge', 'refresh', 'constitution-commit'] as const;
+const ROLELESS_JOB_KINDS = ['merge', 'constitution-commit'] as const;
 
 const LAUNCH_SLOTS: BoardLaunchSlotsDocument = { limit: 5, slotJobIds: ['J2', 'J3'], inProgressTicketIdsWithoutJob: ['010'] };
 
@@ -64,7 +64,7 @@ describe('which card a job sits in', () => {
     const reviewerVariants: readonly string[] = ['re-reviewer', 'conflict-re-reviewer'];
     const roleIcons = JOB_ROLES.filter((role) => !reviewerVariants.includes(role)).map((role) => AgentsModel.roleMarkOf({ role, kind: 'build' }).icon);
     const rolelessIcons = ROLELESS_JOB_KINDS.map((kind) => AgentsModel.roleMarkOf({ role: null, kind }).icon);
-    expect(rolelessIcons).toEqual(['merge', 'cycle', 'document']);
+    expect(rolelessIcons).toEqual(['merge', 'document']);
     const everyIcon = [...roleIcons, ...rolelessIcons];
     expect(new Set(everyIcon).size).toBe(everyIcon.length);
     expect(everyIcon).not.toContain('dot');

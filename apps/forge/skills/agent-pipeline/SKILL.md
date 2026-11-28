@@ -63,6 +63,18 @@ Ask the user only what the repository does not tell you. Ask with `{{program}} p
 Write each prepare and gate line in the grammar it runs in on this machine. Under a job, the job's message names the
 grammar. Outside a job, `{{program}} help` names it at `gate add`.
 
+## Levels
+
+A pipeline has levels: the board, each entity and each proto-track. A proto-track is a track that runs its own gates.
+The setup record names the level that the session opened at.
+
+- At a track level, propose only the fields `track:<key>/gate:<name>` and `track:<key>/phase-order:<phase>`. A track
+  holds only gates and phase orders. Its other settings are the board's.
+- A gate of a track has the value of a board gate. When the track runs a different command in one phase, give that
+  command a gate with its own name.
+- The merge to main of a track always runs the merge gates of the board. A track gate does not change it.
+- Do not propose an edit of a track unless the session opened at that track.
+
 ## The steps
 
 Do the steps in this order. Do only the current step: the record names it, and a job's message names it too.

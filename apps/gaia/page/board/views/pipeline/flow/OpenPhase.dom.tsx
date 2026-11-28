@@ -221,13 +221,17 @@ describe('switches', () => {
   test('on a live board, a switch opens the update first and sends its edit once the update record shows', async () => {
     const { controls, handle } = renderPhase('A5', 'review');
     await clickSettled(within(stepOf('human-code-review')).getByRole('switch', { name: 'Human code review' }));
-    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null }]);
+    expect(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
+    }]);
     await act(async () => {
       handle.showFacts(pipelineBoardStateOf('A6'));
       await Promise.resolve();
     });
     expect(controls.sent).toEqual([
-      { ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null },
+      {
+        ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
+      },
       {
         ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 7, edits: [{ target: 'approval', approval: 'merge', value: true }], isACopy: false
       },
@@ -243,7 +247,9 @@ describe('switches', () => {
       handle.showFacts(pipelineBoardStateOf('A6'));
       await Promise.resolve();
     });
-    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null }]);
+    expect(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
+    }]);
   });
 
   test('after a refused start, a record opened elsewhere takes the next gesture\'s edit', async () => {
@@ -256,7 +262,9 @@ describe('switches', () => {
     });
     await clickSettled(within(stepOf('human-code-review')).getByRole('switch', { name: 'Human code review' }));
     expect(controls.sent).toEqual([
-      { ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null },
+      {
+        ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
+      },
       {
         ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 7, edits: [{ target: 'approval', approval: 'merge', value: true }], isACopy: false
       },

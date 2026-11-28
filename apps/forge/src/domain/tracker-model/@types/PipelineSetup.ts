@@ -159,7 +159,11 @@ export type PipelineDraftField =
   | `approval:${PipelineApproval}`
   | 'ticket-writing'
   | `entity:${EntityKey}`
-  | `entity:${EntityKey}/${EntityDraftField}`;
+  | `entity:${EntityKey}/${EntityDraftField}`
+  | `track:${string}/${TrackDraftField}`;
+
+/** The fields of a proto-track's level: its gates and the run order of each phase. */
+export type TrackDraftField = `gate:${string}` | `phase-order:${GatePhase}`;
 
 export type SetupEditAuthor = 'agent' | 'user';
 
@@ -179,6 +183,9 @@ export type ApplyRequestState = 'committing' | 'held' | 'refused';
 /** The two refusals stage 2 gives again when a ticket started or took an entity while the request waited. */
 export type EntityChangeRefusalReason = 'entity-named-by-tickets' | 'entities-while-tickets-in-flight';
 
+/** Why an Apply touching tracks is refused; stored on the apply request like the entity reasons. */
+export type TrackChangeRefusalReason = 'track-gates-moved' | 'track-edits-of-a-normal-track' | 'entities-beside-proto-tracks' | 'track-is-landing';
+
 /**
  * Why the constitution commit holds or was refused: stored codes, worded only for display. `pipeline-moved`: the stored pipeline changed
  * by hand while the commit waited, so the commit does not land. `interrupted`: a start that waits found the commit cut short, so it holds
@@ -194,7 +201,8 @@ export type ApplyRequestReason =
   | 'constitution-commit-unexpected-paths'
   | 'constitution-moved'
   | 'pipeline-moved'
-  | EntityChangeRefusalReason;
+  | EntityChangeRefusalReason
+  | TrackChangeRefusalReason;
 
 /** Why the main line holds the constitution commit: the reason and the files of the main checkout that stop the fast-forward. */
 export interface ApplyHolding {
@@ -277,6 +285,20 @@ export interface SetupNextNumbers {
   edit:     number;
 }
 
+/** One proto-track's part of the record: its newest check, written only once set. */
+export interface PipelineSetupTrack {
+  check?: PipelineCheck;
+}
+
+/** A level of the pipeline a setup step, a check or a profile acts on. */
+export type PipelineSetupLevel =
+  | { kind: 'board' }
+  | { kind: 'entity'; entityKey: EntityKey }
+  | { kind: 'track'; epicKey: string };
+
+/** A level an update or advise opens at, away from the board. */
+export type PipelineSetupLevelAway = Exclude<PipelineSetupLevel, { kind: 'board' }>;
+
 /** One entity's part of the record: its pipeline-agent session, findings, questions, constitution draft and newest check. */
 export interface PipelineSetupEntity {
   agentJobId:   string | null;
@@ -320,6 +342,12 @@ export interface PipelineSetup {
   entities?:                  Record<EntityKey, PipelineSetupEntity>;
   /** An update or advise opened at an entity: that entity's key, the level whose session a resume opens. Absent at the forge. */
   openedAtEntity?:            EntityKey;
+  /** An update or advise opened at a proto-track: its epic key. Absent at the board or an entity. */
+  openedAtTrack?:             string;
+  /** Each proto-track the draft edited: the stored set's `trackContentHashOf` when the draft first edited it. */
+  trackBaseContentHashes?:    Record<string, string>;
+  /** Each proto-track's part by its epic key, written only once set. */
+  tracks?:                    Record<string, PipelineSetupTrack>;
   nextNumbers:                SetupNextNumbers;
   /** Keys this build does not know, kept in order so a round trip stays byte-identical. */
   extra:                      Array<[string, unknown]>;
@@ -460,7 +488,11 @@ export type PipelineDraftEdit =
   | { target: 'approval'; approval: PipelineApproval; value: boolean | null }
   | { target: 'ticket-writing'; value: TicketWritingRoute | null }
   | { target: 'entity'; entityKey: EntityKey; value: PipelineEntityDefinition | null }
-  | { target: 'within-entity'; entityKey: EntityKey; edit: EntityDraftEdit };
+  | { target: 'within-entity'; entityKey: EntityKey; edit: EntityDraftEdit }
+  | { target: 'within-track'; epicKey: string; edit: TrackDraftEdit };
+
+/** The edits a proto-track's level takes. */
+export type TrackDraftEdit = Extract<PipelineStepsDraftEdit, { target: 'gate' | 'phase-order' }>;
 
 /** One edit with its author's own sentence, which the edit list and the Changes tab show. */
 export interface SummarisedDraftEdit {

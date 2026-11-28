@@ -21,7 +21,6 @@ import type { Workspace }                                                 from '
 import type { BoardChildren }                                             from './BoardChildren.ts';
 import { CONSTITUTION_COMMITS_FOLDER, ConstitutionCommits }               from './ConstitutionCommits.ts';
 import { GATE_PROFILE_WORKTREES_FOLDER }                                  from './GateProfiling.ts';
-import { GroupWorktrees }                                                 from './GroupWorktrees.ts';
 import { DOCUMENT_AGENT_SNAPSHOT_FOLDER, PIPELINE_AGENT_SNAPSHOT_FOLDER } from './PipelineAgentSessions.ts';
 import { PIPELINE_CHECK_WORKTREES_FOLDER }                                from './PipelineChecking.ts';
 import { settleLostChild }                                                from './TalosStart.ts';
@@ -101,16 +100,15 @@ function foldersIn(folder: string): string[] {
 }
 
 /**
- * The worktree folders no live job and no branch owns. A refresh's worktree belongs to its live refresh job, and a constitution commit's
- * worktree, one level down under its own folder, to its live constitution commit job.
+ * The worktree folders no live job and no branch owns. A constitution commit's worktree, one level down under its own folder, belongs to its
+ * live constitution commit job.
  */
 function leftoverWorktreesOf(workspace: Workspace, jobs: readonly Readonly<Job>[]): string[] {
   const worktreesRoot = WorktreesFolder.worktreesRootOf(workspace.rootDirectory);
   if (!existsSync(worktreesRoot)) return [];
-  const refreshOwned = jobs.filter((job) => job.kind === 'refresh' && job.target !== null).map((job) => GroupWorktrees.refreshWorktreeOf(worktreesRoot, job.target ?? ''));
   const commitOwned  = jobs.filter((job) => job.kind === 'constitution-commit').map((job) => ConstitutionCommits.commitWorktreeOf(worktreesRoot, job.id));
   const jobOwned     = new Set([
-    ...jobs.filter(WorktreeJobs.isWorktreeJob).map((job) => WorktreeJobs.worktreeOf(workspace, job)), ...refreshOwned, ...commitOwned
+    ...jobs.filter(WorktreeJobs.isWorktreeJob).map((job) => WorktreeJobs.worktreeOf(workspace, job)), ...commitOwned
   ].map(canonicalPathOf));
   const branchOwned = branchOwnedWorktreesOf(workspace.rootDirectory);
   const commitFolder = join(worktreesRoot, CONSTITUTION_COMMITS_FOLDER);

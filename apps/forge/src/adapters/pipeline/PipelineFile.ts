@@ -28,6 +28,7 @@ import {
   type PipelineReview,
   type PipelineStep,
   type PipelineTool,
+  type PipelineTrackGates,
   TICKET_WRITING_ROUTES,
   type TicketWritingRoute
 } from '../../domain/tracker-model/@types/Pipeline.ts';
@@ -40,6 +41,7 @@ import {
   RE_REVIEW_THRESHOLD_STEP_LINES
 } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import { EntityValidationUtil } from '../../domain/tracker-model/utils/EntityValidationUtil.ts';
+import { EpicUtil }             from '../../domain/tracker-model/utils/EpicUtil.ts';
 import { VocabularyUtil }       from '../../domain/tracker-model/utils/VocabularyUtil.ts';
 import { JsonRecordUtil }       from '../../lib/json-record/JsonRecordUtil.ts';
 import { JsonTextUtil }         from '../../shared/utils/JsonTextUtil.ts';
@@ -75,8 +77,10 @@ const PIPELINE_KEYS = [
   'assistant',
   'agent',
   'tools',
-  'ticketWriting'
+  'ticketWriting',
+  'tracks'
 ] as const satisfies readonly (keyof Pipeline)[];
+const TRACK_GATES_KEYS = ['gates', 'phases'] as const satisfies readonly (keyof PipelineTrackGates)[];
 const REQUIRED_KEYS = ['version', 'prepare', 'gates', 'phases'] as const;
 /** Each entity holds its own steps, gates, constitution and reach, so beside `entities` the forge's own stay empty. */
 const KEYS_EMPTY_BESIDE_ENTITIES = ['prepare', 'gates', 'constitution', 'reach'] as const satisfies readonly (keyof Pipeline)[];
@@ -601,6 +605,32 @@ function entitiesProblemOf(document: Record<string, unknown>): { problem: Pipeli
   return keyNotEmpty === undefined ? null : problemOf({ code: 'not-empty-beside-entities', field: keyNotEmpty });
 }
 
+function trackGatesOf(value: unknown, epicKey: string): Mapped<PipelineTrackGates> {
+  const path   = `tracks.${epicKey}`;
+  const record = closedRecordOf(value, path, TRACK_GATES_KEYS);
+  if ('problem' in record) return record;
+  const missingKey = TRACK_GATES_KEYS.find((key) => record.value[key] === undefined);
+  if (missingKey !== undefined) return problemOf({ code: 'missing', field: `${path}.${missingKey}` });
+  const gates = namedListOf(record.value['gates'], `${path}.gates`, gateOf);
+  if ('problem' in gates) return gates;
+  const phases = phasesOf(record.value['phases'], gates.value, `${path}.`);
+  return 'problem' in phases ? phases : { value: { gates: gates.value, phases: phases.value } };
+}
+
+/** Each proto-track's set, checked like the top level's gates and phases; whether its epic is a proto-track is the Board's to say. */
+function tracksOf(value: unknown): Mapped<Record<string, PipelineTrackGates> | undefined> {
+  if (value === undefined) return { value: undefined };
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) return problemOf({ code: 'not-an-object', field: 'tracks' });
+  const tracks: Record<string, PipelineTrackGates> = {};
+  for (const [epicKey, trackValue] of Object.entries(value)) {
+    if (!EpicUtil.epicKeyIsWellFormed(epicKey)) return problemOf({ code: 'track-key-not-an-epic-key', key: epicKey });
+    const trackGates = trackGatesOf(trackValue, epicKey);
+    if ('problem' in trackGates) return trackGates;
+    tracks[epicKey] = trackGates.value;
+  }
+  return { value: tracks };
+}
+
 /**
  * `stored`: the pipeline a board runs, whose entities must stand together. `draft`: a setup record's unfinished draft, whose entities are
  * mapped each on its own and may hold refusals while User works on them.
@@ -640,6 +670,7 @@ function pipelineOf(document: Record<string, unknown>, purpose: PipelineReadingP
   const agent        = agentOf(document['agent']);
   const tools        = toolsOf(document['tools']);
   const ticketWriting = ticketWritingOf(document['ticketWriting']);
+  const tracks       = tracksOf(document['tracks']);
   if ('problem' in review) return review;
   if ('problem' in airlock) return airlock;
   if ('problem' in constitution) return constitution;
@@ -652,6 +683,9 @@ function pipelineOf(document: Record<string, unknown>, purpose: PipelineReadingP
   if ('problem' in agent) return agent;
   if ('problem' in tools) return tools;
   if ('problem' in ticketWriting) return ticketWriting;
+  if ('problem' in tracks) return tracks;
+  // A draft may add entities beside the proto-tracks it copied: Apply refuses that with its own reason, so only a stored file is refused here.
+  if (purpose === 'stored' && tracks.value !== undefined && entities.value !== undefined) return problemOf({ code: 'tracks-beside-entities' });
   const entitySetProblem = purpose === 'stored' ? entitySetProblemOf(entities.value) : null;
   if (entitySetProblem !== null) return entitySetProblem;
   return {
@@ -670,6 +704,7 @@ function pipelineOf(document: Record<string, unknown>, purpose: PipelineReadingP
       ...(agent.value === undefined ? {} : { agent: agent.value }),
       ...(tools.value === undefined ? {} : { tools: tools.value }),
       ...(ticketWriting.value === undefined ? {} : { ticketWriting: ticketWriting.value }),
+      ...(tracks.value === undefined ? {} : { tracks: tracks.value }),
     },
   };
 }

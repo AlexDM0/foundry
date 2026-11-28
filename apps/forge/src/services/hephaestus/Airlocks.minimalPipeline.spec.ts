@@ -30,7 +30,7 @@ const EXAMPLE_THRESHOLD_LINES = 50;
 
 const WORLD_OBSERVATIONS: PlaybookObservations = {
   mainLine:                     'main',
-  groupTargetPrefix:            'group-',
+  trackBranchPrefix:            'track-',
   installVersionChanged:        false,
   ticketIdsTouchingAgentConfig: [],
   closedDeliveryTurns:          [],
@@ -88,7 +88,7 @@ function builtByTheLifecycle(current: AirlocksHarness): void {
   current.board.moveJob(build.id, 'running', HARNESS_AT);
   current.board.moveTicket(TICKET_ID, 'in-progress', { checksLegality: true }, HARNESS_AT);
   current.board.moveJob(build.id, 'in-customs', HARNESS_AT);
-  current.board.recordPipelineJudgedBy(TICKET_ID, TICKET_TREE, current.board.gateRunStampOf('build'), HARNESS_AT);
+  current.board.recordPipelineJudgedBy(TICKET_ID, TICKET_TREE, current.board.gateRunStampOf('build', null), HARNESS_AT);
   current.board.endJob(build.id, { outcome: 'built', commit: TICKET_TIP }, HARNESS_AT);
   current.board.moveTicket(TICKET_ID, 'in-review', { checksLegality: true, branch: `ticket-${TICKET_ID}`, commit: TICKET_TIP }, HARNESS_AT);
   expect(current.board.pipeline()?.review).toBeUndefined();

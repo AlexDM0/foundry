@@ -1,7 +1,8 @@
 import { PRODUCT_NAMES } from '../../../src/shared/constants/ProductNames.ts';
 
 export const TICKET_USAGE = [
-  'add "<title>" --type ticket|bug|research [--priority low|normal|high] [--size XS|S|M|L|XL|XXL] [--model <m>] [--effort <e>] [--group <name>] '
+  'add "<title>" --type ticket|bug|research [--priority low|normal|high] [--size XS|S|M|L|XL|XXL] [--model <m>] [--effort <e>] '
+  + '[--track <key> | --new-track <key> --track-title "<title>" [--track-kind normal|proto] [--track-reason <text>]] '
   + '[--depends-on <ids>] [--epic <keys>] [--network <domains>] [--entity <key>] [--introduced-by <id>] [--found-in-review <id>] [--body <markdown> | --body-file <path|->] '
   + '[--at <when>]',
   'list [--status <s>] [--priority <p>] [--json]',
@@ -24,9 +25,8 @@ export const TICKET_USAGE = [
   'size <id> XS|S|M|L|XL|XXL [--at <when>]',
   'network <id> <domain>... | --clear [--at <when>] [--json]',
   'entity <id> <key> --reason <text> [--at <when>] [--json]',
-  'group <id> <name> [--at <when>] [--json]',
+  'track <id> [<id>...] --main-line | --on <key> | --new <key> --title "<title>" [--kind normal|proto] [--reason <text>] [--at <when>] [--json]',
   'agent <id> [--model <m>] [--effort <e>] [--at <when>]',
   'hold <id> [--reason <text>] [--at <when>]',
   'unhold <id> [--at <when>]',
-  'release-of <id> [--clear] [--at <when>]',
 ].map((usage) => `${PRODUCT_NAMES.PROGRAM} ticket ${usage}`).join('\n         ');

@@ -167,6 +167,7 @@ const EVERY_KIND: Readonly<Record<HephaestusLogKind, true>> = {
   'child-instance-not-launched':              true,
   'child-instance-launched':                  true,
   'cleanup-declined':                         true,
+  'track-branch-made':                        true,
   'presence-unrecorded':                      true,
   'pass-abandoned':                           true,
   'pass-crashed':                             true,

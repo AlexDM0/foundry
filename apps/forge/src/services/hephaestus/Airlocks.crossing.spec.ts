@@ -32,19 +32,19 @@ import {
   RECORDED_AIRLOCK_IDS,
   type AirlocksHarness
 } from './testing/AirlocksHarness.ts';
+import { keptRedHandoffOf } from './testing/KeptRedHandoff.ts';
 import {
   candidateReads,
   fastForwardIn,
-  GROUP,
-  groupReads,
-  groupWorktreeOf,
-  releaseAnswersOf
-} from './testing/GroupAirlockAnswers.ts';
-import { keptRedHandoffOf } from './testing/KeptRedHandoff.ts';
+  mergeToMainAnswersOf,
+  TRACK,
+  TRACK_KEY,
+  trackWorktreeOf
+} from './testing/TrackAirlockAnswers.ts';
 
 const recordedGit = useRecordedGit();
 
-const { MAIN_TIP, GROUP_TIP, TICKET_TIP } = RECORDED_AIRLOCK_IDS;
+const { MAIN_TIP, TRACK_TIP, TICKET_TIP } = RECORDED_AIRLOCK_IDS;
 
 function entityOf(kind: PipelineEntity['kind'], home: string, verifyLine: string, rest: Partial<PipelineEntity> = {}): PipelineEntity {
   return {
@@ -403,19 +403,19 @@ describe('a crossing ticket abandoned in any stage', () => {
   });
 });
 
-describeWhenGitIsRecorded('a crossing ticket in a group (E68)', () => {
-  test('lands on the group\'s branch gated only by the entities it changes, their consumers left to the group\'s release', async () => {
-    harness = createRecordedAirlocksHarness([{ id: '001', entity: 'shop', group: 'example' }], {}, true, null, false, null, ENTITIES);
+describeWhenGitIsRecorded('a crossing ticket on a track (E68)', () => {
+  test('lands on the track\'s branch gated only by the entities it changes, their consumers left to the track\'s Merge to main', async () => {
+    harness = createRecordedAirlocksHarness([{ id: '001', entity: 'shop', track: TRACK_KEY }], {}, true, null, false, null, ENTITIES);
     crossIntoTokens(harness.board);
-    const groupWorktree = groupWorktreeOf(harness);
+    const trackWorktree = trackWorktreeOf(harness);
     const beforeTheLanding: RecordedGitStep[] = [
-      ...groupReads(GROUP_TIP, 'one'),
-      ...candidateReads(harness, '001', GROUP_TIP, true),
-      ...linkedWorktreeRead(groupWorktree, harness.repository),
-      landingPathsAsked(harness, PACKAGE_FILE, GROUP_TIP),
+      commitResolved(`refs/heads/${TRACK}`, TRACK_TIP),
+      ...candidateReads(harness, '001', TRACK_TIP, true),
+      ...linkedWorktreeRead(trackWorktree, harness.repository),
+      landingPathsAsked(harness, PACKAGE_FILE, TRACK_TIP),
     ];
-    const landed: RecordedGitStep[] = [commitResolved(`refs/heads/${GROUP}`, TICKET_TIP), stepIn(groupWorktree, commitResolved('HEAD', TICKET_TIP)), ...beforeTheLanding];
-    recordedGit.answerFrom([...beforeTheLanding, ...fastForwardIn(groupWorktree, GROUP, GROUP_TIP, TICKET_TIP, landed)]);
+    const landed: RecordedGitStep[] = [commitResolved(`refs/heads/${TRACK}`, TICKET_TIP), stepIn(trackWorktree, commitResolved('HEAD', TICKET_TIP)), ...beforeTheLanding];
+    recordedGit.answerFrom([...beforeTheLanding, ...fastForwardIn(trackWorktree, TRACK, TRACK_TIP, TICKET_TIP, landed)]);
 
     await harness.slots.sweep();
 
@@ -423,21 +423,19 @@ describeWhenGitIsRecorded('a crossing ticket in a group (E68)', () => {
     expect(harness.board.tickets()[0]?.frontmatter.status).toBe('reviewed');
   });
 
-  test('its group\'s release landing on the main line gates the entities it changes and the entities that consume them (E68)', async () => {
+  test('its track\'s entity-less merge-to-main ticket landing on the main line gates the entities it changes and their consumers (E68)', async () => {
     harness = createRecordedAirlocksHarness([
       {
-        id: '010', group: 'example', status: 'reviewed', entity: 'shop'
+        id: '010', track: TRACK_KEY, status: 'reviewed', entity: 'shop'
       },
-      {
-        id: '012', group: 'example', releasesGroup: true, dependsOn: ['010'], entity: 'shop'
-      },
+      { id: '012', track: TRACK_KEY, trackMerge: 'merge-to-main' },
     ], {}, true, null, false, null, ENTITIES);
-    const releasePathsAsked = stepIn(harness.worktreeOf('012'), {
+    const mergePathsAsked = stepIn(harness.worktreeOf('012'), {
       gitArguments: ['diff', '--name-only', '--no-renames', '-z', 'HEAD', MAIN_TIP, '--'],
       answeredAs:   GIT_CALL_SHAPES.FILES_CHANGED_UP_TO_A_COMMIT,
       filledIn:     { [RECORDED_PLACEHOLDERS.PATH]: PACKAGE_FILE },
     });
-    recordedGit.answerFrom([...releaseAnswersOf(harness, true, true).beforeTheMergeIn, releasePathsAsked]);
+    recordedGit.answerFrom([...mergeToMainAnswersOf(harness, true, true).beforeTheMergeIn, mergePathsAsked]);
 
     await harness.slots.sweep();
 

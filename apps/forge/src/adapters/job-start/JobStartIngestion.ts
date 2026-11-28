@@ -15,8 +15,8 @@ export interface JobStart {
   launchSnapshot:            LaunchSnapshot;
   /** A package build's home entity, whose gates its run leaves out; absent for every other job. */
   homeEntity?:               EntityKey;
-  /** A package build's dependents whose fix tickets are in its ticket's group, whose gates its run also leaves out. */
-  dependentsFixedInGroup?:   EntityKey[];
+  /** A package build's dependents whose fix tickets are on its ticket's track, whose gates its run also leaves out. */
+  dependentsFixedOnTrack?:   EntityKey[];
 }
 
 export type JobStartReading =
@@ -37,13 +37,13 @@ export class JobStartIngestion {
       contentHashAtLaunch:      [JobFileShapeUtil.valueIsText, 'text'],
       documentVersionsAtLaunch: [JobFileShapeUtil.optional(JobFileShapeUtil.valueIsText), 'text'],
       homeEntity:               [JobFileShapeUtil.optional(JobFileShapeUtil.valueIsText), 'an-entity-key'],
-      dependentsFixedInGroup:   [JobFileShapeUtil.optional(JobFileShapeUtil.valueIsATextList), 'a-list-of-entity-keys'],
+      dependentsFixedOnTrack:   [JobFileShapeUtil.optional(JobFileShapeUtil.valueIsATextList), 'a-list-of-entity-keys'],
     }) ?? JobFileShapeUtil.launchSnapshotMistypedFieldOf(document['launchSnapshot']);
     if (problem !== null) return { verdict: 'unreadable', problem };
     const snapshot = document['launchSnapshot'] as LaunchSnapshot;
     const documentVersionsAtLaunch = document['documentVersionsAtLaunch'] as string | undefined;
     const homeEntity = document['homeEntity'] as EntityKey | undefined;
-    const dependentsFixedInGroup = document['dependentsFixedInGroup'] as EntityKey[] | undefined;
+    const dependentsFixedOnTrack = document['dependentsFixedOnTrack'] as EntityKey[] | undefined;
     return {
       verdict: 'readable',
       start:   {
@@ -52,7 +52,7 @@ export class JobStartIngestion {
         ...(documentVersionsAtLaunch === undefined ? {} : { documentVersionsAtLaunch }),
         launchSnapshot:      { refs: { ...snapshot.refs }, hooksFolderDigest: snapshot.hooksFolderDigest },
         ...(homeEntity === undefined ? {} : { homeEntity }),
-        ...(dependentsFixedInGroup === undefined ? {} : { dependentsFixedInGroup: [...dependentsFixedInGroup] }),
+        ...(dependentsFixedOnTrack === undefined ? {} : { dependentsFixedOnTrack: [...dependentsFixedOnTrack] }),
       },
     };
   }

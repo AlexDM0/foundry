@@ -8,7 +8,7 @@ export const PAGE_CONTRACT_VERSIONS = {
   gaiaCommand:             5,
   gaiaCommandAnswer:       3,
   gaiaHealth:              1,
-  gaiaBoard:               3,
+  gaiaBoard:               4,
   gaiaBoardCommand:        3,
   gaiaBoardStream:         2,
   gaiaTicketDocuments:     1,

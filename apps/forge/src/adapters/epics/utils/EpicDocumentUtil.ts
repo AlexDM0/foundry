@@ -1,12 +1,16 @@
 /**
- * An epic file's text to the model and back: a frontmatter of `key`, `title` and `slot` between `---` fences, then the description body,
- * kept byte for byte. Like a ticket it is hand-edited between runs, so every other frontmatter line is kept and a file the CLI cannot
+ * An epic file's text to the model and back: a frontmatter of `key`, `title`, `slot` and a track's mark between `---` fences, then the
+ * description body, kept byte for byte. Like a ticket it is hand-edited between runs, so every other frontmatter line is kept and a file the CLI cannot
  * understand is a verdict with its problem and line, never a throw.
  */
 import type { EpicFrontmatter }                           from '../../../domain/tracker-model/@types/Epic.ts';
 import type { LineEnding }                                from '../../../domain/tracker-model/@types/Ticket.ts';
+import type { TrackKind, TrackMark }                      from '../../../domain/tracker-model/@types/Track.ts';
 import { EPIC_COLOUR_SLOT_COUNT, FIRST_EPIC_COLOUR_SLOT } from '../../../domain/tracker-model/constants/EpicFields.ts';
+import { TRACK_KINDS }                                    from '../../../domain/tracker-model/constants/TrackFields.ts';
 import { EpicUtil }                                       from '../../../domain/tracker-model/utils/EpicUtil.ts';
+import { TicketIdUtil }                                   from '../../../domain/tracker-model/utils/TicketIdUtil.ts';
+import { LocalTimeUtil }                                  from '../../../lib/local-time/LocalTimeUtil.ts';
 import type { EpicFileProblem }                           from '../@types/EpicFileProblem.ts';
 
 export type ParsedEpicDocument =
@@ -26,7 +30,12 @@ const COMMENT_KEY         = '#';
 const BLANK_LINE_KEY      = '';
 const KEY_PATTERN         = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const WHOLE_NUMBER_PATTERN = /^\d+$/;
-const KNOWN_KEYS          = new Set(['key', 'title', 'slot']);
+const TRACK_KEY                    = 'track';
+const PENDING_TRACK_KIND_KEY       = 'pendingTrackKind';
+const PENDING_TRACK_KIND_AFTER_KEY = 'pendingTrackKindAfter';
+const MERGED_TO_MAIN_AT_KEY        = 'mergedToMainAt';
+const NULL_VALUE                   = 'null';
+const KNOWN_KEYS          = new Set(['key', 'title', 'slot', TRACK_KEY, PENDING_TRACK_KIND_KEY, PENDING_TRACK_KIND_AFTER_KEY, MERGED_TO_MAIN_AT_KEY]);
 
 class EpicFrontmatterProblem extends Error {
   readonly problem: EpicFileProblem;
@@ -85,12 +94,82 @@ function frontmatterFrom(knownValues: ReadonlyMap<string, KnownValue>, extra: Ep
     }, slotValue.line);
   }
 
+  const track          = trackMarkOf(knownValues);
+  const mergedToMainAt = mergedToMainAtOf(knownValues);
+  if (track !== undefined && mergedToMainAt !== undefined) {
+    throw new EpicFrontmatterProblem({ code: 'track-beside-merged-to-main' }, knownValues.get(MERGED_TO_MAIN_AT_KEY)?.line ?? closingFenceLine);
+  }
+
   return {
     key,
     title: textOf(requiredValue(knownValues, 'title', closingFenceLine), 'title'),
     slot,
+    ...(track === undefined ? {} : { track }),
+    ...(mergedToMainAt === undefined ? {} : { mergedToMainAt }),
     extra,
   };
+}
+
+/** A key written `null` reads as absent, like a ticket's optional keys. */
+function presentValue(knownValues: ReadonlyMap<string, KnownValue>, key: string): KnownValue | undefined {
+  const found = knownValues.get(key);
+  return found === undefined || found.rawValue === NULL_VALUE ? undefined : found;
+}
+
+function trackKindIsKnown(text: string): text is TrackKind {
+  return (TRACK_KINDS as readonly string[]).includes(text);
+}
+
+function trackKindOf(found: KnownValue, key: typeof TRACK_KEY | typeof PENDING_TRACK_KIND_KEY): TrackKind {
+  const kindText = textOf(found, key);
+  if (!trackKindIsKnown(kindText)) throw new EpicFrontmatterProblem({ code: 'not-a-track-kind', field: key, storedValue: kindText }, found.line);
+  return kindText;
+}
+
+function trackMarkOf(knownValues: ReadonlyMap<string, KnownValue>): TrackMark | undefined {
+  const kindValue         = presentValue(knownValues, TRACK_KEY);
+  const pendingKindValue  = presentValue(knownValues, PENDING_TRACK_KIND_KEY);
+  const pendingAfterValue = presentValue(knownValues, PENDING_TRACK_KIND_AFTER_KEY);
+  const kind = kindValue === undefined ? undefined : trackKindOf(kindValue, TRACK_KEY);
+  if (pendingKindValue === undefined && pendingAfterValue !== undefined) {
+    throw new EpicFrontmatterProblem({ code: 'pending-switch-incomplete', field: PENDING_TRACK_KIND_AFTER_KEY }, pendingAfterValue.line);
+  }
+  if (pendingKindValue !== undefined && pendingAfterValue === undefined) {
+    throw new EpicFrontmatterProblem({ code: 'pending-switch-incomplete', field: PENDING_TRACK_KIND_KEY }, pendingKindValue.line);
+  }
+  if (pendingKindValue === undefined || pendingAfterValue === undefined) return kind === undefined ? undefined : { kind };
+  const pendingKind   = trackKindOf(pendingKindValue, PENDING_TRACK_KIND_KEY);
+  const afterText     = textOf(pendingAfterValue, PENDING_TRACK_KIND_AFTER_KEY);
+  const afterTicketId = TicketIdUtil.parseTicketReference(afterText);
+  if (afterTicketId === null) {
+    throw new EpicFrontmatterProblem({ code: 'not-a-ticket-number', field: PENDING_TRACK_KIND_AFTER_KEY, storedValue: afterText }, pendingAfterValue.line);
+  }
+  if (kind === undefined) throw new EpicFrontmatterProblem({ code: 'pending-switch-without-a-track' }, pendingKindValue.line);
+  return { kind, pendingKindSwitch: { kind: pendingKind, afterTicketId } };
+}
+
+function mergedToMainAtOf(knownValues: ReadonlyMap<string, KnownValue>): string | undefined {
+  const found = presentValue(knownValues, MERGED_TO_MAIN_AT_KEY);
+  if (found === undefined) return undefined;
+  const mergedToMainAt = textOf(found, MERGED_TO_MAIN_AT_KEY);
+  if (LocalTimeUtil.parseIso(mergedToMainAt) === null) {
+    throw new EpicFrontmatterProblem({ code: 'merged-to-main-not-a-timestamp', field: MERGED_TO_MAIN_AT_KEY, storedValue: mergedToMainAt }, found.line);
+  }
+  return mergedToMainAt;
+}
+
+function trackLinesOf(frontmatter: EpicFrontmatter): string[] {
+  const lines: string[] = [];
+  if (frontmatter.track !== undefined) {
+    lines.push(`${TRACK_KEY}: ${JSON.stringify(frontmatter.track.kind)}`);
+    const { pendingKindSwitch } = frontmatter.track;
+    if (pendingKindSwitch !== undefined) {
+      lines.push(`${PENDING_TRACK_KIND_KEY}: ${JSON.stringify(pendingKindSwitch.kind)}`);
+      lines.push(`${PENDING_TRACK_KIND_AFTER_KEY}: ${JSON.stringify(pendingKindSwitch.afterTicketId)}`);
+    }
+  }
+  if (frontmatter.mergedToMainAt !== undefined) lines.push(`${MERGED_TO_MAIN_AT_KEY}: ${JSON.stringify(frontmatter.mergedToMainAt)}`);
+  return lines;
 }
 
 function parsedEpicDocumentOf(text: string): ParsedEpicDocument {
@@ -149,6 +228,7 @@ function epicDocumentTextOf(frontmatter: EpicFrontmatter, body: string, lineEndi
     `key: ${JSON.stringify(frontmatter.key)}`,
     `title: ${JSON.stringify(frontmatter.title)}`,
     `slot: ${frontmatter.slot}`,
+    ...trackLinesOf(frontmatter),
     ...frontmatter.extra.map(([key, rawValue]) => extraLineOf(key, rawValue)),
     FRONTMATTER_FENCE,
   ];

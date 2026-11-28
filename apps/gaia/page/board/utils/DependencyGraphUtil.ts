@@ -58,8 +58,12 @@ function wavesMeasured(openNodeIds: readonly string[], openDependenciesOf: (node
   return { waveOfNode, measuredDependenciesOfNode };
 }
 
+/** A ticket landed on its track settles the track's own tickets; one on another line only once the track merged to main. */
 const TICKET_READERS: DependencyGraphReaders<DependencyGraphTicket> = {
-  settlesDependents: (ticket) => ticket.facts.settlesADependency,
+  settlesDependents:  (ticket) => ticket.facts.settlesADependency,
+  settlesDependentOf: (dependency, dependent) => (dependency.track === dependent.track
+    ? dependency.facts.settlesADependency
+    : dependency.facts.settlesADependencyOnAnotherLine),
   primaryGroupKeyOf: (ticket) => ticket.memberOfEpics[0]?.key ?? null,
   entersWaves:       (ticket) => ticket.status !== 'draft' && ticket.status !== 'ready-for-review'
     && !(ticket.status === 'committed' && ticket.facts.resolvedPriority === 'low'),
@@ -105,7 +109,13 @@ function graphOf<Item extends DependencyGraphItem>(items: readonly Item[], concu
     for (const dependencyId of knownDependenciesOf(nodeId)) dependentsById.get(dependencyId)?.push(nodeId);
   }
   const dependentsOf       = (nodeId: string): readonly string[] => dependentsById.get(nodeId) ?? [];
-  const openDependenciesOf = (nodeId: string): string[] => knownDependenciesOf(nodeId).filter(isOpen);
+  const edgeIsSettled      = (dependencyId: string, dependentId: string): boolean => {
+    const dependency = nodeById.get(dependencyId);
+    const dependent = nodeById.get(dependentId);
+    if (dependency === undefined || dependent === undefined || readers.settlesDependentOf === undefined) return isSettled(dependencyId);
+    return readers.settlesDependentOf(dependency, dependent);
+  };
+  const openDependenciesOf = (nodeId: string): string[] => knownDependenciesOf(nodeId).filter((dependencyId) => !edgeIsSettled(dependencyId, nodeId));
 
   const heldOfNode     = new Map(nodeIds.map((nodeId) => [nodeId, new Set([...reachableFrom(nodeId, dependentsOf)].filter(isInWaves))] as const));
   const upstreamOfNode = new Map(nodeIds.map((nodeId) => [nodeId, reachableFrom(nodeId, knownDependenciesOf)] as const));

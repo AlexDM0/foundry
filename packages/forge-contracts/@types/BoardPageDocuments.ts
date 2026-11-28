@@ -3,6 +3,11 @@
  * drafts, and the Board's facts of each row and ticket, so a view draws the tickets, the chart and the epics without a rule of its own.
  */
 import type {
+  BoardTicketGateSetDocument,
+  BoardTrackCommandKindDocument,
+  BoardTrackKindDocument,
+  BoardTrackMergeKindDocument,
+  BoardTrackStateDocument,
   DisplayState,
   DocumentStanding,
   DraftStage,
@@ -71,6 +76,13 @@ export interface BoardTicketDraftDocument {
   readonly waitingSince: string | null;
 }
 
+export interface BoardTicketTrackProposalDocument {
+  readonly epicKey: string;
+  readonly title:   string;
+  readonly kind:    BoardTrackKindDocument;
+  readonly reason?: string;
+}
+
 /** A ticket as filed. An optional field is absent where the ticket names nothing; an absent `priority` reads as `normal`. */
 export interface BoardTicketDocument {
   readonly id:              string;
@@ -83,9 +95,12 @@ export interface BoardTicketDocument {
   readonly hold?:           string;
   /** The keys of the epics the ticket belongs to, its primary epic first. */
   readonly epics?:          readonly string[];
-  readonly group?:          string;
-  /** Present only on the one ticket of its group whose delivery releases the group. */
-  readonly releasesGroup?:  true;
+  /** The key of the track epic the ticket lands on; absent on the main line. */
+  readonly track?:          string;
+  /** Present only on a ticket a track's Merge to main or Bring main in filed. */
+  readonly trackMerge?:     BoardTrackMergeKindDocument;
+  /** A filer's proposed new track, present until the ticket is made ready. */
+  readonly trackProposal?:  BoardTicketTrackProposalDocument;
   /** The ids of the tickets this one waits on, in the order written. */
   readonly dependsOn?:      readonly string[];
   readonly branch?:         string;
@@ -216,6 +231,37 @@ export interface BoardEpicSpanDocument {
   readonly end:   string | null;
 }
 
+export interface BoardTrackOfferDocument {
+  readonly kind:     BoardTrackCommandKindDocument;
+  readonly offered:  boolean;
+  /** Present when `offered` is false: the refusal the command would meet, worded for the API. */
+  readonly refusal?: { readonly reason: string; readonly text: string };
+}
+
+export interface BoardTrackDependencyNotBroughtInDocument {
+  readonly ticketId:           string;
+  readonly dependencyTicketId: string;
+}
+
+export interface BoardTrackDocument {
+  readonly kind:                     BoardTrackKindDocument;
+  /** The branch as git names it, the board's namespace included. */
+  readonly branch:                   string;
+  readonly pendingKindSwitch:        { readonly kind: BoardTrackKindDocument; readonly afterTicketId: string } | null;
+  readonly state:                    BoardTrackStateDocument;
+  readonly mergeTicketId:            string | null;
+  readonly bringMainInTicketId:      string | null;
+  readonly unsettledTicketIds:       readonly string[];
+  /** Commits on the track and not on main, and the reverse; null while the branch is not made or git cannot count. */
+  readonly aheadOfMain:              number | null;
+  readonly behindMain:               number | null;
+  readonly mainLastInAt:             string;
+  readonly ticketGateSets:           readonly { readonly ticketId: string; readonly gateSet: BoardTicketGateSetDocument }[];
+  /** Track tickets whose dependency on another line was delivered after main last came in: the track lacks that code. */
+  readonly dependenciesNotBroughtIn: readonly BoardTrackDependencyNotBroughtInDocument[];
+  readonly offers:                   readonly BoardTrackOfferDocument[];
+}
+
 export interface BoardEpicRollupDocument {
   readonly key:                 string;
   readonly title:               string;
@@ -226,6 +272,8 @@ export interface BoardEpicRollupDocument {
   readonly tokens:              number;
   /** `null` while none of its rows has started. */
   readonly span:                BoardEpicSpanDocument | null;
+  readonly track:               BoardTrackDocument | null;
+  readonly mergedToMainAt:      string | null;
 }
 
 /** An epic's description as stored Markdown, joined to its roll-up by key. */

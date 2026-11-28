@@ -17,6 +17,8 @@ import {
   type OfferedBillingModesOf,
   PIPELINE_SETUP_FORMAT_VERSION,
   type PipelineSetup,
+  type PipelineSetupLevel,
+  type PipelineSetupLevelAway,
   type PipelineSetupOpening,
   type PipelineSetupStep,
   type PipelineSetupStepStates,
@@ -305,11 +307,21 @@ export class PipelineSetups {
     return { logged: [], setup };
   }
 
-  /** An update or advise opened at an entity: the record names that level and holds the entity's part, empty until a move records into it. */
-  openAtEntity(setupId: string, entityKey: EntityKey): PipelineSetupChanged {
+  /**
+   * An update or advise opened at an entity or a proto-track: the record names that level, the other level's name gone, and holds its
+   * part, empty until a move records into it. A track's level is refused `not-a-track` and `track-level-of-a-normal-track`.
+   */
+  openAtLevel(setupId: string, level: PipelineSetupLevelAway): PipelineSetupChanged {
     const setup = this.setupRecord.requireMovableSetup(setupId);
-    setup.openedAtEntity = entityKey;
-    this.setupRecord.entityPartOf(setup, entityKey);
+    if (level.kind === 'entity') {
+      Reflect.deleteProperty(setup, 'openedAtTrack');
+      setup.openedAtEntity = level.entityKey;
+      this.setupRecord.entityPartOf(setup, level.entityKey);
+    } else {
+      this.setupRecord.requireProtoTrack(level.epicKey);
+      Reflect.deleteProperty(setup, 'openedAtEntity');
+      setup.openedAtTrack = level.epicKey;
+    }
     this.setupRecord.store(setup);
     return { logged: [], setup };
   }
@@ -461,11 +473,20 @@ export class PipelineSetups {
     return setup;
   }
 
-  /** A pipeline-agent level named by an entity must be one `pipeline`, the stored one or the open draft, holds; the forge always is. */
-  refuseASetupLevelThePipelineLacks(pipeline: Readonly<Pipeline> | null, entityKey: EntityKey | undefined): void {
-    if (entityKey === undefined) return;
+  /**
+   * A pipeline-agent level named by an entity must be one `pipeline`, the stored one or the open draft, holds, and one named by a track
+   * must be a proto-track; the board always is one.
+   */
+  refuseASetupLevelThePipelineLacks(pipeline: Readonly<Pipeline> | null, level: PipelineSetupLevel): void {
+    if (level.kind === 'board') return;
+    if (level.kind === 'track') {
+      this.setupRecord.requireProtoTrack(level.epicKey);
+      return;
+    }
     const entities = pipeline?.entities ?? {};
-    if (!Object.hasOwn(entities, entityKey)) throw new BoardRefusal({ reason: 'setup-entity-unknown', entity: entityKey, entityKeys: Object.keys(entities) });
+    if (!Object.hasOwn(entities, level.entityKey)) {
+      throw new BoardRefusal({ reason: 'setup-entity-unknown', entity: level.entityKey, entityKeys: Object.keys(entities) });
+    }
   }
 
   private openingConstitutionOf(opening: PipelineSetupOpening): ConstitutionDraft | null {

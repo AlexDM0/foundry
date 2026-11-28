@@ -1,4 +1,4 @@
-/** The merge queue's order on one target and the group refresh's trigger, pure: the git predictions arrive as facts. */
+/** The merge queue's order on one target, pure: the git predictions arrive as facts. */
 import type { TicketPriority } from '../@types/Ticket.ts';
 
 const PRIORITY_RANK: Readonly<Record<TicketPriority, number>> = { high: 0, normal: 1, low: 2 };
@@ -16,17 +16,6 @@ export interface MergeQueueCandidate {
 
 /** Two candidates' ticket ids whose branches are predicted to conflict with each other, in either order. */
 export type PairwiseConflict = readonly [string, string];
-
-export interface GroupRefreshFacts {
-  /** `git rev-list --count group..main`; `null` when git could not count, which alone never makes a refresh due. */
-  mainCommitsAheadOfGroup:        number | null;
-  groupTipAgainstMain:            MergeForecast;
-  releaseTicketIsQueuedOrSlotted: boolean;
-}
-
-export interface GroupRefreshLimits {
-  GROUP_REFRESH_AFTER_MAIN_COMMITS: number;
-}
 
 function isClean(candidate: MergeQueueCandidate): boolean {
   return candidate.againstTarget === 'clean';
@@ -60,16 +49,8 @@ function pressOrderOf<Candidate extends Pick<MergeQueueCandidate, 'ticketId' | '
   return [...candidates].sort((a, b) => a.queuedLogPosition - b.queuedLogPosition || a.ticketId.localeCompare(b.ticketId, 'en', { numeric: true }));
 }
 
-/** Never once the release ticket is queued or slotted, so a refresh and a release never merge main at the same time. */
-function groupRefreshIsDue(facts: GroupRefreshFacts, limits: GroupRefreshLimits): boolean {
-  if (facts.releaseTicketIsQueuedOrSlotted) return false;
-  const mainIsFarAhead = facts.mainCommitsAheadOfGroup !== null && facts.mainCommitsAheadOfGroup >= limits.GROUP_REFRESH_AFTER_MAIN_COMMITS;
-  return mainIsFarAhead || facts.groupTipAgainstMain !== 'clean';
-}
-
 export const MergeQueueUtil = {
   orderOf,
   pressOrderOf,
   conflictsCausedBy,
-  groupRefreshIsDue,
 } as const;

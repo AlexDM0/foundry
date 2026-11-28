@@ -124,6 +124,12 @@ export interface PipelineEntityDocument {
   readonly concurrency?:  number;
 }
 
+/** A proto-track's own gates and the order each phase runs them in. */
+export interface PipelineTrackGatesDocument {
+  readonly gates:  readonly PipelineGateDocument[];
+  readonly phases: PipelinePhaseOrdersDocument;
+}
+
 /** A pipeline as the forge holds it; beside `entities` the top-level steps are empty and each entity's own run instead. */
 export interface PipelineDefinitionDocument {
   readonly version:        number;
@@ -150,6 +156,17 @@ export interface PipelineDefinitionDocument {
   readonly agent?:         PipelineAgentDocument;
   /** Absent: the tools follow the pipeline's programs, found at each launch. */
   readonly tools?:         readonly PipelineToolDocument[];
+  /** Present: the gate sets of the proto-tracks, by epic key; never beside `entities`. */
+  readonly tracks?:        Readonly<Record<string, PipelineTrackGatesDocument>>;
+}
+
+export interface BoardPipelineTrackLevelDocument {
+  readonly epicKey:           string;
+  readonly title:             string;
+  /** The stored set; the board's copy for a proto-track with none stored. */
+  readonly gates:             PipelineTrackGatesDocument;
+  /** The track's tickets in progress, in review or queued for merge: what an Apply or a switch regates. */
+  readonly inFlightTicketIds: readonly string[];
 }
 
 /** The newest Apply. */
@@ -177,6 +194,8 @@ export type BoardAppliedPipelineDocument =
     readonly application:     BoardPipelineApplicationDocument | null;
     /** Each entity's pipeline as it runs, the forge's merge train, approvals and billing joined to its own; empty without entities. */
     readonly entityPipelines: Readonly<Record<EntityKey, PipelineDefinitionDocument>>;
+    /** One per proto-track, in epic key order; empty when none. The open draft's sets are its `draft.tracks`. */
+    readonly trackLevels:     readonly BoardPipelineTrackLevelDocument[];
   };
 
 /** `entities` is walked only by a record of a forge over entities; the agent comes first from forge 4.3, since its vendor decides the billing. */
@@ -300,6 +319,9 @@ export type EntityDraftField =
   | 'depends-on'
   | 'concurrency';
 
+/** A field inside one proto-track's set. */
+export type TrackDraftFieldDocument = `gate:${string}` | `phase-order:${GatePhase}`;
+
 /** An addressable part of the draft pipeline: `entity:<key>` is an entity's definition, `entity:<key>/<field>` a field inside it. */
 export type PipelineDraftField =
   | PipelineStepsDraftField
@@ -309,7 +331,8 @@ export type PipelineDraftField =
   | `approval:${PipelineApproval}`
   | 'ticket-writing'
   | `entity:${EntityKey}`
-  | `entity:${EntityKey}/${EntityDraftField}`;
+  | `entity:${EntityKey}/${EntityDraftField}`
+  | `track:${string}/${TrackDraftFieldDocument}`;
 
 /** `E1`, `E2`, …: who changed which field, for attribution and Undo; the summary is the author's own sentence. */
 export interface SetupEditDocument {
@@ -336,7 +359,11 @@ export type ApplyRequestReason =
   | 'constitution-moved'
   | 'pipeline-moved'
   | 'entity-named-by-tickets'
-  | 'entities-while-tickets-in-flight';
+  | 'entities-while-tickets-in-flight'
+  | 'track-gates-moved'
+  | 'track-edits-of-a-normal-track'
+  | 'entities-beside-proto-tracks'
+  | 'track-is-landing';
 
 /** An Apply waiting for the Airlock's commit of the constitution before the pipeline is stored. */
 export interface ApplyRequestDocument {
@@ -395,6 +422,11 @@ export interface PipelineSetupEntityDocument {
   readonly check:        PipelineCheckDocument | null;
 }
 
+export interface PipelineSetupTrackDocument {
+  /** `null` until a check of this track's set ran. */
+  readonly check: PipelineCheckDocument | null;
+}
+
 /** The open setup, update or advise record of the pipeline agent. */
 export interface PipelineSetupRecordDocument {
   /** `S1`, `S2`, …: never reused. */
@@ -433,6 +465,10 @@ export interface PipelineSetupRecordDocument {
   readonly entities?:                  Readonly<Record<EntityKey, PipelineSetupEntityDocument>>;
   /** An update or advise opened at an entity: that entity's key; absent at the forge. */
   readonly openedAtEntity?:            EntityKey;
+  /** An update or advise opened at a proto-track: its epic key; absent at the board or an entity. */
+  readonly openedAtTrack?:             string;
+  /** Each proto-track the draft edited, by its key. */
+  readonly tracks?:                    Readonly<Record<string, PipelineSetupTrackDocument>>;
 }
 
 /** What a view summarises each setup step with, as counts. */
@@ -530,6 +566,9 @@ export type EntityDraftEditDocument =
   | { readonly target: 'depends-on'; readonly value: readonly EntityKey[] | null }
   | { readonly target: 'concurrency'; readonly value: number | null };
 
+/** An edit inside one proto-track's set; a `null` gate value removes the gate from the track. */
+export type TrackDraftEditDocument = Extract<PipelineStepsDraftEditDocument, { readonly target: 'gate' | 'phase-order' }>;
+
 /** One edit of the draft pipeline; a `null` value removes what it names, or writes its default back. */
 export type PipelineDraftEditDocument =
   | PipelineStepsDraftEditDocument
@@ -540,7 +579,8 @@ export type PipelineDraftEditDocument =
   | { readonly target: 'approval'; readonly approval: PipelineApproval; readonly value: boolean | null }
   | { readonly target: 'ticket-writing'; readonly value: TicketWritingRoute | null }
   | { readonly target: 'entity'; readonly entityKey: EntityKey; readonly value: PipelineEntityDefinitionDocument | null }
-  | { readonly target: 'within-entity'; readonly entityKey: EntityKey; readonly edit: EntityDraftEditDocument };
+  | { readonly target: 'within-entity'; readonly entityKey: EntityKey; readonly edit: EntityDraftEditDocument }
+  | { readonly target: 'within-track'; readonly epicKey: string; readonly edit: TrackDraftEditDocument };
 
 export type BoardEntityRefusalReason =
   | 'more-than-one-root'
@@ -757,6 +797,8 @@ export interface BoardGateProfileRunDocument {
   readonly profileRunId:        string;
   /** Only on a run of an entity's gate. */
   readonly entity?:             EntityKey;
+  /** Only on a run of a proto-track's gate: the track's epic key; absent for the board's gates. */
+  readonly track?:              string;
   readonly gateName:            string;
   readonly phase:               GatePhase;
   readonly state:               GateProfileRunState;
@@ -770,6 +812,8 @@ export interface BoardGateProfileRunDocument {
 export interface BoardGateCacheMarkDocument {
   /** Only on a mark of an entity's gate. */
   readonly entity?:     EntityKey;
+  /** Only on a mark of a proto-track's gate: the track's epic key; absent for the board's gates. */
+  readonly track?:      string;
   readonly gateName:    string;
   readonly phase:       GatePhase;
   readonly cacheReport: GateCacheReport;

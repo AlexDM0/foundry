@@ -137,7 +137,7 @@ describe('the aside', () => {
     expect(controls.sent).toEqual([]);
     await clickSettled(within(cardOf('a11y')).getByRole('button', { name: 'Benchmark in the merge phase: a11y' }));
     expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: 'S2', gateName: 'a11y', phase: 'merge', entity: null
+      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: 'S2', gateName: 'a11y', phase: 'merge', entity: null, track: null
     }]);
   });
 
