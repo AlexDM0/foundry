@@ -1207,3 +1207,10 @@ a.gaia-activity-text::after { content: ""; position: absolute; inset: 0; }
 @starting-style {
   .gaia-forge-frame-notice { opacity: 0; }
 }
+
+/* The restart of Hephaestus: its running bar over its steps. */
+.gaia-hephaestus-restart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
