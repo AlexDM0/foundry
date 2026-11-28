@@ -42,7 +42,7 @@ export function AttentionView({ fleetDocument, clock }: AttentionViewProps) {
 
 /**
  * The no-forge screen heads itself, so it has no page title. The fleet's figures stand in the page title; while a forge is not fully read they
- * fold into one line atop the main column instead. The outage resume stands in the page title whenever the fleet shows, with nothing to resume too.
+ * fold into one line atop the main column instead. The outage resume stands in the page title only while the fleet reports agents an outage stopped.
  */
 export function attentionViewPartsOf(fleetDocument: FleetDocument | null, clock: ClockReading): ViewParts {
   if (fleetDocument === null) {
@@ -56,7 +56,8 @@ export function attentionViewPartsOf(fleetDocument: FleetDocument | null, clock:
       title: null, lead: '', figures: [], actions: null, content
     };
   }
+  const actions = fleetDocument.outageEndingsTotal > 0 ? <OutageResumeButton /> : null;
   return {
-    title: TITLE, lead: LEAD, figures: AttentionModel.titleFiguresOf(fleetDocument), actions: <OutageResumeButton />, content
+    title: TITLE, lead: LEAD, figures: AttentionModel.titleFiguresOf(fleetDocument), actions, content
   };
 }

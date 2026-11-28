@@ -1,7 +1,7 @@
 /**
  * "Resume agents stopped by an outage" in the Attention view's page title (decision 35): it sends `fleet-outage-resume`, which resumes
- * every job a network outage stopped across all forges. It is never disabled, with nothing to resume or a forge down, and the answer says
- * what happened in each forge.
+ * every job a network outage stopped across all forges. It shows only while the fleet reports such agents, and the answer says what
+ * happened in each forge.
  */
 
 import type { CommandBody } from '../../@types/CommandDocument.ts';
