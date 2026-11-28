@@ -1,7 +1,7 @@
 /**
  * The boundary to the browser's debugging pipe: a browser started with `--remote-debugging-pipe` speaks DevTools over the channel of the browser
- * child, which only the launcher holds, so no other process can reach the window. It lists the windows and navigates one; a browser that does not
- * answer is an ordinary answer, never a throw.
+ * child, which only the launcher holds, so no other process can reach the window. It lists the windows, navigates one and closes one; a browser
+ * that does not answer is an ordinary answer, never a throw.
  */
 import { JsonValueUtil, type JsonObject } from '../../lib/json-value/JsonValueUtil.ts';
 import type { ChildChannel }              from '../../lib/process-run/ProcessRun.ts';
@@ -16,9 +16,13 @@ export type PageTargetsAnswer = { readonly verdict: 'listed'; readonly pageTarge
 /** `refused`: the browser answered the navigation with an error. `unreachable`: no answer over the pipe within the bound. */
 export type NavigationAnswer = { readonly verdict: 'navigated' } | { readonly verdict: 'refused'; readonly failure: string } | { readonly verdict: 'unreachable' };
 
+/** `refused`: the browser answered the close with an error, as for a window already gone. `unreachable`: no answer within the bound. */
+export type CloseAnswer = { readonly verdict: 'closed' } | { readonly verdict: 'refused'; readonly failure: string } | { readonly verdict: 'unreachable' };
+
 export interface BrowserWindowWatch {
   readonly pageTargets: () => Promise<PageTargetsAnswer>;
   readonly navigate:    (pageTarget: PageTarget, address: string) => Promise<NavigationAnswer>;
+  readonly closeWindow: (pageTarget: PageTarget) => Promise<CloseAnswer>;
 }
 
 /** The switch that has the browser speak its debugging protocol over descriptors 3 and 4 instead of a port any local process can reach. */
@@ -124,5 +128,10 @@ export function browserWindowWatchOver(channel: ChildChannel): BrowserWindowWatc
     return navigation;
   }
 
-  return { pageTargets, navigate };
+  async function closeWindow(pageTarget: PageTarget): Promise<CloseAnswer> {
+    const answer = await ask('Target.closeTarget', { targetId: pageTarget.targetId });
+    return answer.verdict === 'answered' ? { verdict: 'closed' } : answer;
+  }
+
+  return { pageTargets, navigate, closeWindow };
 }

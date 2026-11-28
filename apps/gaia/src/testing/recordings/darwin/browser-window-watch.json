@@ -6,7 +6,7 @@
     "operatingSystem": "darwin",
     "system": "browser",
     "source": "recorded",
-    "systemVersion": "Google Chrome 157.0.8103.79"
+    "systemVersion": "Google Chrome 158.0.8127.88"
   },
   "answers": [
     {
@@ -34,7 +34,7 @@
         "verdict": "listed",
         "pageTargets": [
           {
-            "targetId": "66F828EA2BE69E06845550240A86A946",
+            "targetId": "143D777387969B3F731A50472FAC7939",
             "url": "file:///Users/example/gaia/resources/page/loading.html?address=127.0.0.1%3A4790&theme=dark#step=looking&answered=3&registered=5"
           }
         ]
@@ -53,8 +53,30 @@
         "verdict": "listed",
         "pageTargets": [
           {
-            "targetId": "ABC1D09CE6FE9E47C82118E384D77B9D",
+            "targetId": "0E1ADF7D0BC4F6CDA58195B83266573C",
             "url": "about:blank"
+          }
+        ]
+      }
+    },
+    {
+      "callShape": "outside-window-open: close window",
+      "answer": {
+        "verdict": "closed"
+      }
+    },
+    {
+      "callShape": "outside-window-open: page targets",
+      "answer": {
+        "verdict": "listed",
+        "pageTargets": [
+          {
+            "targetId": "143D777387969B3F731A50472FAC7939",
+            "url": "file:///Users/example/gaia/resources/page/loading.html?address=127.0.0.1%3A4790&theme=dark#step=looking&answered=3&registered=5"
+          },
+          {
+            "targetId": "E02C284C0A48C8D5FC7CDB728001020A",
+            "url": "https://example.com/"
           }
         ]
       }
@@ -85,7 +107,7 @@
         "verdict": "listed",
         "pageTargets": [
           {
-            "targetId": "66F828EA2BE69E06845550240A86A946",
+            "targetId": "143D777387969B3F731A50472FAC7939",
             "url": "file:///Users/example/gaia/resources/page/loading.html?address=127.0.0.1%3A4790&theme=dark"
           }
         ]

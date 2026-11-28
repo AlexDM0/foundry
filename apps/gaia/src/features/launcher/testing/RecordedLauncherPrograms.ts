@@ -14,9 +14,9 @@ import type { FoundBrowser } from '../BrowserFinder.ts';
 export const LAUNCHER_PROGRAMS_RECORDING_NAME = 'launcher-programs';
 
 /**
- * `server-down`: nothing answers on the port, so the launch starts the server and opens the splash. `server-up`: Gaia answers, so the
- * launch opens its page. `server-ends`: the server it starts ends before it answers, which a dialog says. `no-browser`, `port-held` and
- * `app-bundle-from-another-version`: the launch refuses in a dialog. `every-dialog`: the dialog of each refusal and failure, shown on its own.
+ * `server-down`: the launch starts the server and the splash. `server-up`: Gaia answers, so it opens the page and hands a window at an outside
+ * address to the default browser. `server-ends`: the server ends before it answers. `no-browser`, `port-held`, `app-bundle-from-another-version`:
+ * the launch refuses in a dialog. `every-dialog`: the dialog of each refusal and failure, shown on its own.
  */
 export const LAUNCH_SITUATIONS = ['server-down', 'server-up', 'server-ends', 'no-browser', 'port-held', 'app-bundle-from-another-version', 'every-dialog'] as const;
 

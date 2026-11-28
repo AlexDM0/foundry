@@ -1,109 +1,110 @@
 {
   "recordingVersion": 1,
+  "recordingMinor": 0,
   "stamp": {
     "recordingName": "launcher-programs",
     "operatingSystem": "darwin",
     "system": "browser",
     "source": "recorded",
-    "systemVersion": "Google Chrome 157.0.8103.51"
+    "systemVersion": "Google Chrome 158.0.8127.88"
   },
   "answers": [
     {
       "callShape": "app-bundle-from-another-version: start detached [\"/usr/bin/osascript\",\"-e\",\"on run argv\",\"-e\",\"display alert (item 1 of argv) message (item 2 of argv) as critical\",\"-e\",\"end run\",\"Gaia\",\"Gaia.app was installed for another version of Gaia. Run \\\"gaia install-app\\\" again to install it for this one.\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79629
+        "processId": 95085
       }
     },
     {
       "callShape": "every-dialog: start detached [\"/usr/bin/osascript\",\"-e\",\"on run argv\",\"-e\",\"display alert (item 1 of argv) message (item 2 of argv) as critical\",\"-e\",\"end run\",\"Gaia\",\"Another application answers on port 4790, where Gaia serves. Gaia did not start.\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79621
+        "processId": 95077
       }
     },
     {
       "callShape": "every-dialog: start detached [\"/usr/bin/osascript\",\"-e\",\"on run argv\",\"-e\",\"display alert (item 1 of argv) message (item 2 of argv) as critical\",\"-e\",\"end run\",\"Gaia\",\"Gaia opens in a Google Chrome or Microsoft Edge window, and neither is in an Applications folder.\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79620
+        "processId": 95076
       }
     },
     {
       "callShape": "every-dialog: start detached [\"/usr/bin/osascript\",\"-e\",\"on run argv\",\"-e\",\"display alert (item 1 of argv) message (item 2 of argv) as critical\",\"-e\",\"end run\",\"Gaia\",\"Gaia.app was installed for another version of Gaia. Run \\\"gaia install-app\\\" again to install it for this one.\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79619
+        "processId": 95075
       }
     },
     {
       "callShape": "every-dialog: start detached [\"/usr/bin/osascript\",\"-e\",\"on run argv\",\"-e\",\"display alert (item 1 of argv) message (item 2 of argv) as critical\",\"-e\",\"end run\",\"Gaia\",\"Gaia's server did not start in time. Gaia closed again.\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79622
+        "processId": 95078
       }
     },
     {
       "callShape": "every-dialog: start detached [\"/usr/bin/osascript\",\"-e\",\"on run argv\",\"-e\",\"display alert (item 1 of argv) message (item 2 of argv) as critical\",\"-e\",\"end run\",\"Gaia\",\"Gaia's server gave the window no session. Gaia closed again.\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79627
+        "processId": 95083
       }
     },
     {
       "callShape": "every-dialog: start detached [\"/usr/bin/osascript\",\"-e\",\"on run argv\",\"-e\",\"display alert (item 1 of argv) message (item 2 of argv) as critical\",\"-e\",\"end run\",\"Gaia\",\"Gaia's server stopped before it answered. Gaia closed again.\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79623
+        "processId": 95079
       }
     },
     {
       "callShape": "every-dialog: start detached [\"/usr/bin/osascript\",\"-e\",\"on run argv\",\"-e\",\"display alert (item 1 of argv) message (item 2 of argv) as critical\",\"-e\",\"end run\",\"Gaia\",\"Gaia's server stopped while its window was open. Gaia closed again.\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79624
+        "processId": 95080
       }
     },
     {
       "callShape": "every-dialog: start detached [\"/usr/bin/osascript\",\"-e\",\"on run argv\",\"-e\",\"display alert (item 1 of argv) message (item 2 of argv) as critical\",\"-e\",\"end run\",\"Gaia\",\"The browser did not start. Gaia opens in a Google Chrome or Microsoft Edge window.\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79625
+        "processId": 95081
       }
     },
     {
       "callShape": "every-dialog: start detached [\"/usr/bin/osascript\",\"-e\",\"on run argv\",\"-e\",\"display alert (item 1 of argv) message (item 2 of argv) as critical\",\"-e\",\"end run\",\"Gaia\",\"The browser opened no window that Gaia can follow. Gaia closed again.\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79626
+        "processId": 95082
       }
     },
     {
       "callShape": "every-dialog: start detached [\"/usr/bin/osascript\",\"-e\",\"on run argv\",\"-e\",\"display alert (item 1 of argv) message (item 2 of argv) as critical\",\"-e\",\"end run\",\"Gaia\",\"The window did not move on to Gaia's page. Gaia closed again.\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79628
+        "processId": 95084
       }
     },
     {
       "callShape": "no-browser: start detached [\"/usr/bin/osascript\",\"-e\",\"on run argv\",\"-e\",\"display alert (item 1 of argv) message (item 2 of argv) as critical\",\"-e\",\"end run\",\"Gaia\",\"Gaia opens in a Google Chrome or Microsoft Edge window, and neither is in an Applications folder.\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79618
+        "processId": 95074
       }
     },
     {
       "callShape": "port-held: start detached [\"/usr/bin/osascript\",\"-e\",\"on run argv\",\"-e\",\"display alert (item 1 of argv) message (item 2 of argv) as critical\",\"-e\",\"end run\",\"Gaia\",\"Another application answers on port 4790, where Gaia serves. Gaia did not start.\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79630
+        "processId": 95086
       }
     },
     {
-      "callShape": "server-down: start owned [\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\",\"--app=file:///Users/example/gaia/resources/page/loading.html?address=127.0.0.1%3A4790&theme=dark\",\"--user-data-dir=/Users/example/.gaia/browser-profile\",\"--no-first-run\",\"--no-default-browser-check\",\"--window-size=1440,1016\",\"--remote-debugging-pipe\"]",
+      "callShape": "server-down: start owned [\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\",\"--app=file:///Users/example/gaia/resources/page/loading.html?address=127.0.0.1%3A4790&theme=dark\",\"--user-data-dir=/Users/example/.gaia/browser-profile\",\"--no-first-run\",\"--no-default-browser-check\",\"--window-size=1440,1016\",\"--use-mock-keychain\",\"--remote-debugging-pipe\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79078,
+        "processId": 94950,
         "ending": {
           "by": "stop",
           "exitCode": 0
@@ -114,7 +115,7 @@
       "callShape": "server-down: start owned [\"/Users/example/.bun/bin/bun\",\"/Users/example/gaia/src/Main.ts\",\"serve\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79077,
+        "processId": 94949,
         "ending": {
           "by": "stop",
           "exitCode": 0
@@ -125,14 +126,14 @@
       "callShape": "server-ends: start detached [\"/usr/bin/osascript\",\"-e\",\"on run argv\",\"-e\",\"display alert (item 1 of argv) message (item 2 of argv) as critical\",\"-e\",\"end run\",\"Gaia\",\"Gaia's server stopped before it answered. Gaia closed again.\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79617
+        "processId": 95073
       }
     },
     {
-      "callShape": "server-ends: start owned [\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\",\"--app=file:///Users/example/gaia/resources/page/loading.html?address=127.0.0.1%3A4790&theme=dark\",\"--user-data-dir=/Users/example/.gaia/browser-profile\",\"--no-first-run\",\"--no-default-browser-check\",\"--window-size=1440,1016\",\"--remote-debugging-pipe\"]",
+      "callShape": "server-ends: start owned [\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\",\"--app=file:///Users/example/gaia/resources/page/loading.html?address=127.0.0.1%3A4790&theme=dark\",\"--user-data-dir=/Users/example/.gaia/browser-profile\",\"--no-first-run\",\"--no-default-browser-check\",\"--window-size=1440,1016\",\"--use-mock-keychain\",\"--remote-debugging-pipe\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79607,
+        "processId": 95060,
         "ending": {
           "by": "stop",
           "exitCode": 0
@@ -143,7 +144,7 @@
       "callShape": "server-ends: start owned [\"/Users/example/.bun/bin/bun\",\"/Users/example/gaia/src/Main.ts\",\"serve\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79606,
+        "processId": 95059,
         "ending": {
           "by": "itself",
           "exitCode": 1
@@ -151,10 +152,26 @@
       }
     },
     {
-      "callShape": "server-up: start owned [\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\",\"--app=file:///Users/example/gaia/resources/page/loading.html?address=127.0.0.1%3A4790&theme=dark#step=opening\",\"--user-data-dir=/Users/example/.gaia/browser-profile\",\"--no-first-run\",\"--no-default-browser-check\",\"--window-size=1440,1016\",\"--remote-debugging-pipe\"]",
+      "callShape": "server-up: run [\"/usr/bin/osascript\",\"-l\",\"JavaScript\",\"-e\",\"function run(argv) {\\n  ObjC.import(\\\"AppKit\\\");\\n  const application = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString(argv[0]));\\n  return application.isNil() ? \\\"\\\" : application.path.js;\\n}\",\"https://example.com/\"]",
+      "answer": {
+        "verdict": "finished",
+        "exitCode": 0,
+        "standardOutput": "/Applications/Google Chrome.app\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "server-up: start detached [\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\",\"https://example.com/\"]",
       "answer": {
         "verdict": "started",
-        "processId": 79247,
+        "processId": 95052
+      }
+    },
+    {
+      "callShape": "server-up: start owned [\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\",\"--app=file:///Users/example/gaia/resources/page/loading.html?address=127.0.0.1%3A4790&theme=dark#step=opening\",\"--user-data-dir=/Users/example/.gaia/browser-profile\",\"--no-first-run\",\"--no-default-browser-check\",\"--window-size=1440,1016\",\"--use-mock-keychain\",\"--remote-debugging-pipe\"]",
+      "answer": {
+        "verdict": "started",
+        "processId": 94999,
         "ending": {
           "by": "stop",
           "exitCode": 0

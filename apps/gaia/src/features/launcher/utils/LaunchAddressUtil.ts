@@ -1,23 +1,47 @@
 /**
  * The addresses and arguments of a launch: the splash's address and the step it shows, Gaia's page with a window's session code, the
- * browser's arguments for an app window on Gaia's own profile, the dialog's arguments, which listed window shows the splash, and whether
- * a listing holds a window of Gaia's.
+ * browser's arguments for an app window on Gaia's own profile, the dialog's arguments, which listed window shows the splash, whether
+ * a listing holds a window of Gaia's, and which windows left Gaia for an outside address and how that address reaches the default browser.
  */
 import { pathToFileURL } from 'node:url';
 
 import type { ForgeCounts }                         from '../../../adapters/gaia-server/HealthDocument.ts';
 import type { ThemeChoice }                         from '../../../shared/@types/GaiaSettings.ts';
 import { PRODUCT_NAMES }                            from '../../../shared/constants/ProductNames.ts';
+import type { FoundBrowser }                        from '../BrowserFinder.ts';
 import { DEBUGGING_PIPE_ARGUMENT, type PageTarget } from '../BrowserWindowWatch.ts';
 
 /** `starting`: the server is starting. `looking`: it answers, and its forges are being looked for. `opening`: Attention opens next. */
 export type SplashStep = 'starting' | 'looking' | 'opening';
 
+export interface ProgramRun {
+  readonly program:          string;
+  readonly programArguments: readonly string[];
+}
+
 /** The size of every artboard: Gaia's window opens at it. */
 const WINDOW_SIZE = '1440,1016';
 
-/** `osascript` at its place on every Mac, since a Finder launch has a bare `PATH`. */
-const DIALOG_PROGRAM = '/usr/bin/osascript';
+/**
+ * Keeps the profile's secrets out of the account's keychain, whose read can hold the window at its first cookie. The profile keeps nothing
+ * secret: Gaia's session lives in its server's memory, and a link that leaves Gaia opens in the default browser.
+ */
+const KEYCHAIN_FREE_ARGUMENT = '--use-mock-keychain';
+
+/** `osascript` and `open` at their places on every Mac, since a Finder launch has a bare `PATH`. */
+const OSASCRIPT_PROGRAM = '/usr/bin/osascript';
+const OPEN_PROGRAM = '/usr/bin/open';
+
+/** Answers the path of the application macOS opens the address with, or nothing when none opens it. */
+const DEFAULT_APPLICATION_SCRIPT = [
+  'function run(argv) {',
+  '  ObjC.import("AppKit");',
+  '  const application = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString(argv[0]));',
+  '  return application.isNil() ? "" : application.path.js;',
+  '}',
+].join('\n');
+
+const WEB_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
 
 function addressOfPort(port: number): string {
   return `127.0.0.1:${port}`;
@@ -55,14 +79,15 @@ function browserArgumentsOf(startAddress: string, profileFolder: string): readon
     '--no-first-run',
     '--no-default-browser-check',
     `--window-size=${WINDOW_SIZE}`,
+    KEYCHAIN_FREE_ARGUMENT,
     DEBUGGING_PIPE_ARGUMENT,
   ];
 }
 
 /** The message travels as an argument, never inside the script, so no text of it is read as AppleScript. */
-function dialogRunOf(message: string): { readonly program: string; readonly programArguments: readonly string[] } {
+function dialogRunOf(message: string): ProgramRun {
   return {
-    program:          DIALOG_PROGRAM,
+    program:          OSASCRIPT_PROGRAM,
     programArguments: ['-e', 'on run argv', '-e', 'display alert (item 1 of argv) message (item 2 of argv) as critical', '-e', 'end run', PRODUCT_NAMES.applicationName, message],
   };
 }
@@ -96,6 +121,30 @@ function gaiaWindowIsAmong(pageTargets: readonly PageTarget[], openedTarget: Pag
   ));
 }
 
+/** The windows on Gaia's profile at a web address outside Gaia, as a link in a document opens; a blank or browser page is left alone. */
+function outsideWindowsAmong(pageTargets: readonly PageTarget[], port: number): readonly PageTarget[] {
+  const gaiaOrigin = `http://${addressOfPort(port)}`;
+  return pageTargets.filter((pageTarget) => {
+    if (!URL.canParse(pageTarget.url)) return false;
+    const address = new URL(pageTarget.url);
+    return WEB_PROTOCOLS.has(address.protocol) && address.origin !== gaiaOrigin;
+  });
+}
+
+/** The address travels as an argument, never inside the script. */
+function defaultApplicationQueryOf(address: string): ProgramRun {
+  return { program: OSASCRIPT_PROGRAM, programArguments: ['-l', 'JavaScript', '-e', DEFAULT_APPLICATION_SCRIPT, address] };
+}
+
+/**
+ * Hands an outside address to the default browser. When that is the browser Gaia's window runs in, or macOS named none, the browser's own
+ * program opens it without Gaia's profile, so it reaches the account's own profile; `open` could hand it back to Gaia's.
+ */
+function handOffRunOf(address: string, defaultApplicationPath: string, foundBrowser: FoundBrowser): ProgramRun {
+  const defaultIsGaiasBrowser = defaultApplicationPath === '' || foundBrowser.program.startsWith(`${defaultApplicationPath}/`);
+  return defaultIsGaiasBrowser ? { program: foundBrowser.program, programArguments: [address] } : { program: OPEN_PROGRAM, programArguments: [address] };
+}
+
 export const LaunchAddressUtil = {
   splashAddressOf,
   splashStepAddressOf,
@@ -104,4 +153,7 @@ export const LaunchAddressUtil = {
   dialogRunOf,
   splashTargetAmong,
   gaiaWindowIsAmong,
+  outsideWindowsAmong,
+  defaultApplicationQueryOf,
+  handOffRunOf,
 } as const;
