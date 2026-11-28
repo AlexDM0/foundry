@@ -16,7 +16,7 @@ import { SnapshotStartIngestion, type SnapshotStart } from '../../adapters/snaps
 import { createSnapshotStartWriter }                  from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
 import { clientEntryOf }                              from '../../domain/talos/TalosFrames.ts';
 
-import type { Job } from '../../domain/tracker-model/@types/Job.ts';
+import type { InterruptionCause, Job } from '../../domain/tracker-model/@types/Job.ts';
 import type {
   EntityKey,
   Pipeline,
@@ -52,6 +52,9 @@ import { JobControlDelivery }                                                   
 import { UnreadableJobFileIncident }                                                      from './UnreadableJobFileIncident.ts';
 
 const PIPELINE_AGENT_KIND = 'pipeline-agent';
+
+/** The causes that end a session from outside it and leave its last turn whole. */
+const INTERRUPTIONS_THAT_END_A_SESSION: readonly InterruptionCause[] = ['talos-paused', 'lease-ended', 'agent-crashed', 'talos-lost', 'reboot', 'forge-stopped'];
 
 /** Under the worktrees root, one detached snapshot per setup record; Hephaestus owns it, so it is never a leftover worktree. */
 export const PIPELINE_AGENT_SNAPSHOT_FOLDER = 'pipeline-agent';
@@ -104,9 +107,9 @@ export interface PipelineAgentReading {
   results:  number;
 }
 
-/** Outside the lock: each running pipeline agent's chats and finished turns in its current instance. */
+/** Outside the lock: each running or interrupted pipeline agent's chats and finished turns in its current instance. */
 function readingsOf(children: BoardChildren, adapter: Pick<AgentAdapter, 'eventsOf' | 'sentLineOf'>, jobs: readonly Readonly<Job>[]): PipelineAgentReading[] {
-  return jobs.filter((job) => isPipelineAgentJob(job) && job.state === 'running').map((job) => {
+  return jobs.filter((job) => isPipelineAgentJob(job) && (job.state === 'running' || job.state === 'interrupted')).map((job) => {
     const entries = children.eventsAfter(children.jobFolderOf(job.id), job.childInstance, 0);
     let chats = 0;
     let results = 0;
@@ -121,6 +124,13 @@ function readingsOf(children: BoardChildren, adapter: Pick<AgentAdapter, 'events
   });
 }
 
+/** It finished every turn it was given in its current instance, and no message waits for it. */
+function isBetweenTurnsWithNothingWaiting(board: Board, readings: readonly PipelineAgentReading[], trackerDirectory: string, job: Readonly<Job>): boolean {
+  const reading = readings.find((candidate) => candidate.jobId === job.id);
+  if (reading?.instance !== job.childInstance || reading.chats === 0 || reading.results < reading.chats) return false;
+  return JobControlDelivery.unsentMessageCountOf(board, trackerDirectory, job) === 0;
+}
+
 /**
  * Run in the hold after the lifecycle: a pipeline agent that finished every turn it was given and has no message waiting is stopped, so it
  * ends `closed` and spends nothing while it waits. The next message to it, User's or Hephaestus's, opens its session again.
@@ -128,10 +138,20 @@ function readingsOf(children: BoardChildren, adapter: Pick<AgentAdapter, 'events
 function closeInputWhenIdle(board: Board, readings: readonly PipelineAgentReading[], trackerDirectory: string, at: string): void {
   for (const job of board.jobs().filter(isPipelineAgentJob)) {
     if (job.state !== 'running' || job.stopRequest !== undefined) continue;
-    const reading = readings.find((candidate) => candidate.jobId === job.id);
-    if (reading?.instance !== job.childInstance || reading.chats === 0 || reading.results < reading.chats) continue;
-    if (JobControlDelivery.unsentMessageCountOf(board, trackerDirectory, job) > 0) continue;
-    board.moveJob(job.id, 'stopping', at);
+    if (isBetweenTurnsWithNothingWaiting(board, readings, trackerDirectory, job)) board.moveJob(job.id, 'stopping', at);
+  }
+}
+
+/**
+ * Run in the hold after the child events, before the lifecycle: a pipeline agent whose session ended between turns, by a restart, a stop of
+ * the forge or a crash, ends `closed` instead of being resumed into a turn with no work. One cut short mid-turn, or by a usage limit, an
+ * outage or an answer to deliver, keeps its resume.
+ */
+function closeAgentsInterruptedWhileIdle(board: Board, readings: readonly PipelineAgentReading[], trackerDirectory: string, at: string): void {
+  for (const job of board.jobs().filter(isPipelineAgentJob)) {
+    if (job.state !== 'interrupted' || job.stopRequest !== undefined || job.interruption === undefined) continue;
+    if (!INTERRUPTIONS_THAT_END_A_SESSION.includes(job.interruption)) continue;
+    if (isBetweenTurnsWithNothingWaiting(board, readings, trackerDirectory, job)) board.endJob(job.id, { outcome: 'closed' }, at);
   }
 }
 
@@ -405,6 +425,7 @@ export const PipelineAgentSessions = Object.freeze({
   isPipelineAgentJob,
   readingsOf,
   closeInputWhenIdle,
+  closeAgentsInterruptedWhileIdle,
   servedLevelOf,
   launchBillingOf,
   launchAgentOf,
