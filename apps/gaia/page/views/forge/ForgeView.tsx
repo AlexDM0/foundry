@@ -32,9 +32,11 @@ import {
   ForgeSetupStepRow,
   RunningVersionsLine,
 } from './ForgeLayout.tsx';
-import { type ForgeBar, type ForgeContent, ForgeModel } from './ForgeModel.ts';
-import { type CrashLogOpening, ForgePresenceLayout }    from './ForgePresenceLayout.tsx';
-import { ForgePresenceModel }                           from './ForgePresenceModel.ts';
+import { type ForgeBar, type ForgeContent, ForgeModel }        from './ForgeModel.ts';
+import { type CrashLogOpening, ForgePresenceLayout }           from './ForgePresenceLayout.tsx';
+import { ForgePresenceModel }                                  from './ForgePresenceModel.ts';
+import { HephaestusRestartDialog }                             from './HephaestusRestartDialog.tsx';
+import { type HephaestusRestartPhase, HephaestusRestartModel } from './HephaestusRestartModel.ts';
 
 /** What the page around a forge's board hands it: the server's crash logs, the board's services, and a tab of its own. */
 export interface ForgeViewSurroundings {
@@ -69,6 +71,20 @@ function useSetupProgressReport(trackerId: string, progress: SetupProgress | nul
   useEffect(() => (report === undefined ? undefined : () => report(trackerId, null)), [report, trackerId]);
 }
 
+/**
+ * A restart of Hephaestus asked for from the bar. It ends once a new Hephaestus serves, the forge refuses it, or User hides it, and keeps the
+ * phase it ended at, so the dialog slides out with the words it showed.
+ */
+interface WatchedRestart {
+  readonly startedAtWhenAsked: string | null;
+  readonly endedAt:            HephaestusRestartPhase | null;
+}
+
+/** Ends a restart under way at the phase given; one that already ended keeps the phase it ended at. */
+function restartEndedAt(endedAt: HephaestusRestartPhase): (watched: WatchedRestart | null) => WatchedRestart | null {
+  return (watched) => (watched === null || watched.endedAt !== null ? watched : { ...watched, endedAt });
+}
+
 function ForgeBarWithControls({ bar, onOpenInNewTab, reportSetupProgress }: ForgeBarWithControlsProps) {
   const {
     send, dismissFailure, dismissRestartPending, states
@@ -77,24 +93,35 @@ function ForgeBarWithControls({ bar, onOpenInNewTab, reportSetupProgress }: Forg
   const [stopIsOpen, setStopIsOpen] = useState(false);
   const [menuIsOpen, setMenuIsOpen] = useState(false);
   const [stopAgents, setStopAgents] = useState<ForgeStopAgents>('keep');
+  const [watchedRestart, setWatchedRestart] = useState<WatchedRestart | null>(null);
   const stopAnchorRef = useRef<HTMLSpanElement | null>(null);
   useSetupProgressReport(bar.trackerId, setupHead?.progress ?? null, reportSetupProgress);
   const commandState = CommandSender.stateOf(states, { trackerId: bar.trackerId });
+  const livePhase = watchedRestart === null ? 'serving' : HephaestusRestartModel.phaseOf(watchedRestart.startedAtWhenAsked, commandState, bar.hephaestusStart);
+  const restartIsUnderWay = watchedRestart !== null && watchedRestart.endedAt === null && livePhase !== 'serving';
+  const endRestart = (endedAt: HephaestusRestartPhase): void => setWatchedRestart(restartEndedAt(endedAt));
+  // Ended while rendering, so a watch a new Hephaestus ended never opens the dialog again should that one stop serving.
+  if (watchedRestart !== null && watchedRestart.endedAt === null && livePhase === 'serving') endRestart('serving');
   const commandIsOnItsWay = commandState.onItsWay !== null;
   const updateStep = ForgeModel.updateStepOf(commandState);
   const subject = { trackerId: bar.trackerId };
   const { versions } = bar;
+  const sendFromTheBar = (command: ForgeCommandBody): void => {
+    if (command.kind === 'forge-stop') setStopIsOpen(false);
+    setMenuIsOpen(false);
+    if (command.kind === 'forge-restart') setWatchedRestart({ startedAtWhenAsked: bar.hephaestusStart.startedAt, endedAt: null });
+    void send(command).then((result) => {
+      const restartGoesOn = result.verdict === 'answered' && result.answer.outcome === 'done';
+      if (command.kind === 'forge-restart' && !restartGoesOn) endRestart('checking');
+    });
+  };
   const controlsProps = {
     bar,
     commandIsOnItsWay,
     stopIsOpen,
     stopAnchorRef,
     stopAgents,
-    onCommand: (command: ForgeCommandBody) => {
-      if (command.kind === 'forge-stop') setStopIsOpen(false);
-      setMenuIsOpen(false);
-      void send(command);
-    },
+    onCommand:  sendFromTheBar,
     onOpenStop: () => {
       setStopAgents('keep');
       setStopIsOpen((isOpen) => !isOpen);
@@ -105,29 +132,40 @@ function ForgeBarWithControls({ bar, onOpenInNewTab, reportSetupProgress }: Forg
     onDismissUpdate: () => (updateStep.step === 'refused' ? dismissFailure(subject) : dismissRestartPending(subject)),
     onOpenInNewTab,
   };
+  const restartDialog = (
+    <HephaestusRestartDialog
+      content={HephaestusRestartModel.contentOf(bar.project, watchedRestart?.endedAt ?? livePhase)}
+      isOpen={restartIsUnderWay}
+      onHide={() => endRestart(livePhase)}
+    />
+  );
   if (setupHead !== null && bar.cannotTalk === null) {
     return (
-      <ForgeBarLayout
-        name={bar.project}
-        status={null}
-        setup={<ForgeSetupBarContent stepBar={setupHead.stepBar} root={bar.root} condition={bar.conditionIsLive ? null : bar.status} />}
-        controls={(
-          <ForgeActionsMenu
-            {...controlsProps}
-            menuIsOpen={menuIsOpen}
-            onMenuOpenChange={(isOpen) => {
-              setMenuIsOpen(isOpen);
-              if (!isOpen) setStopIsOpen(false);
-            }}
-          />
-        )}
-      />
+      <>
+        {restartDialog}
+        <ForgeBarLayout
+          name={bar.project}
+          status={null}
+          setup={<ForgeSetupBarContent stepBar={setupHead.stepBar} root={bar.root} condition={bar.conditionIsLive ? null : bar.status} />}
+          controls={(
+            <ForgeActionsMenu
+              {...controlsProps}
+              menuIsOpen={menuIsOpen}
+              onMenuOpenChange={(isOpen) => {
+                setMenuIsOpen(isOpen);
+                if (!isOpen) setStopIsOpen(false);
+              }}
+            />
+          )}
+        />
+      </>
     );
   }
   return (
     <>
+      {restartDialog}
       <ForgeBarLayout name={bar.project} status={bar.status} controls={<ForgeBarControls {...controlsProps} />} />
-      {versions === null ? null : <RunningVersionsLine versions={versions} commandIsOnItsWay={commandIsOnItsWay} onCommand={(command) => void send(command)} />}
+      {versions === null ? null : <RunningVersionsLine versions={versions} commandIsOnItsWay={commandIsOnItsWay} onCommand={sendFromTheBar} />}
       {setupHead === null ? null : <ForgeSetupStepRow stepBar={setupHead.stepBar} />}
     </>
   );

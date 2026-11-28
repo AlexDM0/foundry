@@ -31,8 +31,9 @@ import {
   type VersionsPairText,
   type VersionsText,
 } from '../../shared/utils/ForgeVersionsTextUtil.ts';
-import { PathTextUtil }  from '../../shared/utils/PathTextUtil.ts';
-import { StampTextUtil } from '../../shared/utils/StampTextUtil.ts';
+import { PathTextUtil }                                 from '../../shared/utils/PathTextUtil.ts';
+import { StampTextUtil }                                from '../../shared/utils/StampTextUtil.ts';
+import { type HephaestusStart, HephaestusRestartModel } from './HephaestusRestartModel.ts';
 
 export interface BarCommand {
   readonly label:    string;
@@ -113,6 +114,8 @@ export interface ForgeBar {
   readonly cannotTalk:             BarCannotTalk | null;
   /** `null` for a forge Gaia cannot talk to, which it can restart neither way. */
   readonly versions:               BarVersions | null;
+  /** What a restart of Hephaestus asked for from the bar watches until a new one serves. */
+  readonly hephaestusStart:        HephaestusStart;
 }
 
 /** `board`: a forge read in full or as a Hephaestus that stopped answering last reported it, whose board Gaia's relay reads. */
@@ -373,6 +376,7 @@ function barOf(forge: FleetDocumentForge, gaiaVersions: GaiaVersions, homeFolder
     controlContractIsKnown: ForgeContractUtil.controlContractIsKnown(forge),
     cannotTalk,
     versions:               talks ? barVersionsOf(forge) : null,
+    hephaestusStart:        HephaestusRestartModel.hephaestusStartOf(forge),
   };
 }
 
