@@ -582,6 +582,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         AssistantSession.closeInputWhenIdle(change.board, assistantReadings, request.workspace.trackerDirectory, change.at);
         const resumedFromWaitingJobIds = waitingDocumentAgentIds.filter((jobId) => change.board.jobById(jobId)?.state === 'running');
         DocumentAgentSessions.deliverWhenIdle(change.board, observation.documentAgentReadings, request.workspace.trackerDirectory, resumedFromWaitingJobIds, change.at);
+        PipelineAgentSessions.closeInputWhenIdle(change.board, observation.pipelineAgentReadings, request.workspace.trackerDirectory, change.at);
         effectReadings.launchDue(change.board, change.at);
         if (usageResetsAt === null) AssistantSession.deliverIncidentsWhenIdle(change.board, assistantReadings, request.workspace.trackerDirectory);
         request.afterHoldPhase?.('lifecycle', change.board);

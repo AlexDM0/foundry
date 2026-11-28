@@ -18,6 +18,7 @@ import { BuildJobPass }                                     from './BuildJobPass
 import { type DocumentAgentReading, DocumentAgentSessions } from './DocumentAgentSessions.ts';
 import { HatchInbox, type PendingHatchRequest }             from './HatchInbox.ts';
 import { JobResumption }                                    from './JobResumption.ts';
+import { type PipelineAgentReading, PipelineAgentSessions } from './PipelineAgentSessions.ts';
 import { RefusedForcedStops }                               from './RefusedForcedStops.ts';
 import { Regrouping }                                       from './Regrouping.ts';
 
@@ -45,6 +46,7 @@ export interface Observation {
   usageMarker:                  UsageMarkerReading;
   assistantReadings:            readonly AssistantReading[];
   documentAgentReadings:        readonly DocumentAgentReading[];
+  pipelineAgentReadings:        readonly PipelineAgentReading[];
   fingerprint:                  string;
   trackerId:                    string;
 }
@@ -115,6 +117,7 @@ function observe(request: DrivePassRequest, jobLaunchContext: JobLaunchContext, 
   // Also before Hatch folders: a `result` closing an Assistant's turn must not be seen before the move it queued ahead of it.
   const assistantReadings = AssistantSession.readingsOf(children, request.agentAdapter, { jobs: () => jobs });
   const documentAgentReadings = DocumentAgentSessions.readingsOf(children, request.agentAdapter, jobs);
+  const pipelineAgentReadings = PipelineAgentSessions.readingsOf(children, request.agentAdapter, jobs);
   const pendingRequests = HatchInbox.pendingRequestsOf(workspace.rootDirectory, jobs);
   const location        = projectLocationOf(workspace.rootDirectory);
   const targets         = [...new Set([request.mainLine, ...jobs.flatMap((job) => (job.target === null ? [] : [job.target]))])].sort();
@@ -138,6 +141,7 @@ function observe(request: DrivePassRequest, jobLaunchContext: JobLaunchContext, 
     usageMarker,
     assistantReadings,
     documentAgentReadings,
+    pipelineAgentReadings,
     fingerprint: fingerprintOf(boardStore.reads.revision(), childObservations, pendingRequests, targetTips, buildJobs, usageMarker, ticketIdsTouchingAgentConfig),
     trackerId:   progress.trackerId,
   };

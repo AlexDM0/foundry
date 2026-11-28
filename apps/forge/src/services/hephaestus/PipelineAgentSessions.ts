@@ -14,7 +14,9 @@ import type { HephaestusLog } from '../../adapters/@types/HephaestusLogRecord.ts
 
 import { SnapshotStartIngestion, type SnapshotStart } from '../../adapters/snapshot-start/SnapshotStartIngestion.ts';
 import { createSnapshotStartWriter }                  from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
-import type { Job }                                   from '../../domain/tracker-model/@types/Job.ts';
+import { clientEntryOf }                              from '../../domain/talos/TalosFrames.ts';
+
+import type { Job } from '../../domain/tracker-model/@types/Job.ts';
 import type {
   EntityKey,
   Pipeline,
@@ -41,10 +43,12 @@ import type { SharedRepositoryLanding }                                         
 import type { BoardTransaction }                                                          from '../tracker/BoardTransaction.ts';
 import { projectLocationOf }                                                              from '../tracker/ProjectLocation.ts';
 import type { Workspace }                                                                 from '../tracker/Workspace.ts';
+import type { BoardChildren }                                                             from './BoardChildren.ts';
 import { ConstitutionCommits }                                                            from './ConstitutionCommits.ts';
 import { GroupWorktrees }                                                                 from './GroupWorktrees.ts';
 import { jobFileInDataFolderOf, jobFolderIn }                                             from './HephaestusFiles.ts';
 import { CONSTITUTION_DEFAULT_PATH }                                                      from './InstructionFiles.ts';
+import { JobControlDelivery }                                                             from './JobControlDelivery.ts';
 import { UnreadableJobFileIncident }                                                      from './UnreadableJobFileIncident.ts';
 
 const PIPELINE_AGENT_KIND = 'pipeline-agent';
@@ -90,6 +94,45 @@ export interface TurnEndContext {
 
 function isPipelineAgentJob(job: Readonly<Job>): boolean {
   return job.kind === PIPELINE_AGENT_KIND;
+}
+
+/** A running pipeline agent's current instance: the chat lines its session took against the turns it finished. */
+export interface PipelineAgentReading {
+  jobId:    string;
+  instance: number;
+  chats:    number;
+  results:  number;
+}
+
+/** Outside the lock: each running pipeline agent's chats and finished turns in its current instance. */
+function readingsOf(children: BoardChildren, adapter: Pick<AgentAdapter, 'eventsOf' | 'sentLineOf'>, jobs: readonly Readonly<Job>[]): PipelineAgentReading[] {
+  return jobs.filter((job) => isPipelineAgentJob(job) && job.state === 'running').map((job) => {
+    const entries = children.eventsAfter(children.jobFolderOf(job.id), job.childInstance, 0);
+    let chats = 0;
+    let results = 0;
+    for (const entry of entries === 'malformed' ? [] : entries) {
+      if (entry.origin === 'agent') results += adapter.eventsOf(entry.line).filter((event) => event.kind === 'result').length;
+      const clientEntry = entry.origin === 'client' ? clientEntryOf(entry.line) : null;
+      if (clientEntry?.act === 'write-line' && adapter.sentLineOf(clientEntry.line)?.act === 'chat') chats += 1;
+    }
+    return {
+      jobId: job.id, instance: job.childInstance, chats, results
+    };
+  });
+}
+
+/**
+ * Run in the hold after the lifecycle: a pipeline agent that finished every turn it was given and has no message waiting is stopped, so it
+ * ends `closed` and spends nothing while it waits. The next message to it, User's or Hephaestus's, opens its session again.
+ */
+function closeInputWhenIdle(board: Board, readings: readonly PipelineAgentReading[], trackerDirectory: string, at: string): void {
+  for (const job of board.jobs().filter(isPipelineAgentJob)) {
+    if (job.state !== 'running' || job.stopRequest !== undefined) continue;
+    const reading = readings.find((candidate) => candidate.jobId === job.id);
+    if (reading?.instance !== job.childInstance || reading.chats === 0 || reading.results < reading.chats) continue;
+    if (JobControlDelivery.unsentMessageCountOf(board, trackerDirectory, job) > 0) continue;
+    board.moveJob(job.id, 'stopping', at);
+  }
 }
 
 /** The part of the open record a pipeline agent serves: the forge's own, or one entity's. */
@@ -360,6 +403,8 @@ function removeUnheldSnapshots(
 
 export const PipelineAgentSessions = Object.freeze({
   isPipelineAgentJob,
+  readingsOf,
+  closeInputWhenIdle,
   servedLevelOf,
   launchBillingOf,
   launchAgentOf,
