@@ -218,6 +218,7 @@ function commandReadingOf(body: JsonObject, kind: string): GaiaCommandReading {
     case 'gaia-update':
     case 'gaia-restart':
     case 'gaia-reboot':
+    case 'gaia-quit':
       return { verdict: 'readable', command: { kind } };
     case 'forge-stop':
       return forgeStopReadingOf(body);

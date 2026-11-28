@@ -1,7 +1,7 @@
 /**
- * What the brand bar's update button and its menu say and do for Gaia's own update (`docs/design/screens.md`, the brand bar): "Up to date"
- * checks origin again, "Update Gaia" updates the clone and the forge program, "Restart Gaia" opens Gaia again on the update, and the menu's
- * Reboot Gaia does so at any time but during an update. The note beside the button says what is under way or why the last step failed.
+ * What the brand bar's update button and menu say and do for Gaia's own update (`docs/design/screens.md`, the brand bar): check, update,
+ * restart on the update, and the menu's Reboot Gaia and Quit Gaia at any time but during an update. The note beside the button says what
+ * is under way or why the last step failed.
  */
 import type { CommandBody }                                                                           from '../@types/CommandDocument.ts';
 import type { FleetDocumentGaiaUpdate, FleetDocumentGaiaUpdateFailure, FleetDocumentGaiaUpdateState } from '../@types/FleetDocument.ts';
@@ -57,7 +57,7 @@ const RESTART_BY_HAND_NOTE = 'Quit Gaia and open it again to run the update.';
 /** The count in the button stays two characters wide. */
 const LARGEST_COUNT_SHOWN = 9;
 
-const STATES_A_REBOOT_WAITS_ON: ReadonlySet<FleetDocumentGaiaUpdateState> = new Set(['updating', 'restarting']);
+const STATES_A_REBOOT_OR_QUIT_WAITS_ON: ReadonlySet<FleetDocumentGaiaUpdateState> = new Set(['updating', 'restarting']);
 
 const REBOOT_BY_HAND_TITLE = 'Gaia was not opened from Gaia.app, so it cannot reopen itself: quit Gaia and open it again.';
 
@@ -96,9 +96,11 @@ function updateButtonOf(update: FleetDocumentGaiaUpdate | null, send: (command: 
 function menuOf(update: FleetDocumentGaiaUpdate | null, send: (command: CommandBody) => void): BrandBarMenu | null {
   if (update === null) return null;
   return {
-    rebootIsOff: !update.restartIsPossible || STATES_A_REBOOT_WAITS_ON.has(update.state),
+    rebootIsOff: !update.restartIsPossible || STATES_A_REBOOT_OR_QUIT_WAITS_ON.has(update.state),
     rebootTitle: update.restartIsPossible ? null : REBOOT_BY_HAND_TITLE,
     onReboot:    () => send({ kind: 'gaia-reboot' }),
+    quitIsOff:   STATES_A_REBOOT_OR_QUIT_WAITS_ON.has(update.state),
+    onQuit:      () => send({ kind: 'gaia-quit' }),
   };
 }
 

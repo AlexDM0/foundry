@@ -52,12 +52,17 @@ export interface BrandBarUpdateButton {
   readonly noteIsFailure:  boolean;
 }
 
-/** Gaia's menu, at the far end of the bar: Reboot Gaia, off while Gaia cannot reopen itself or an update is under way. */
+/**
+ * Gaia's menu, at the far end of the bar: Reboot Gaia, off while Gaia cannot reopen itself or an update is under way, and Quit Gaia, off
+ * while an update or a restart is under way.
+ */
 export interface BrandBarMenu {
   readonly rebootIsOff: boolean;
   /** Why Reboot Gaia is off, as its tooltip; `null` while it is on or the reason is plain. */
   readonly rebootTitle: string | null;
   readonly onReboot:    () => void;
+  readonly quitIsOff:   boolean;
+  readonly onQuit:      () => void;
 }
 
 export interface BrandBarProps {
@@ -122,6 +127,7 @@ function GaiaMenu({ menu }: { readonly menu: BrandBarMenu }) {
         onChoose={menu.onReboot}
         {...(menu.rebootTitle === null ? {} : { title: menu.rebootTitle })}
       />
+      <MenuItem label="Quit Gaia" hint="Forges keep running" disabled={menu.quitIsOff} closing="keep-focus" onChoose={menu.onQuit} />
     </Menu>
   );
 }

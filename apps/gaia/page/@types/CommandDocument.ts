@@ -45,7 +45,8 @@ export type FleetCommandBody =
   | { kind: 'gaia-update-check' }
   | { kind: 'gaia-update' }
   | { kind: 'gaia-restart' }
-  | { kind: 'gaia-reboot' };
+  | { kind: 'gaia-reboot' }
+  | { kind: 'gaia-quit' };
 
 export type CommandBody = ForgeCommandBody | FleetCommandBody;
 

@@ -172,6 +172,8 @@ async function serve(remainingArguments: readonly string[], output: ProgramOutpu
     // The launcher that Gaia.app started passes the bundle on, and is this server's parent.
     relaunchTarget:   appBundlePath === null ? null : { appBundlePath, launcherProcessId: process.ppid },
     workingDirectory: home,
+    serverProcessId:  process.pid,
+    stopProcess:      (processId) => process.kill(processId, 'SIGTERM'),
     timers:           realClockTimers(),
     onStatusChanged:  () => publishSnapshot(),
   });
