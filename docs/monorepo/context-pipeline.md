@@ -8,36 +8,38 @@ its difficulties, its impact and the arguments for and against it. Where the two
 
 ## 1. The shape
 
-- **The phases that deliver an artifact are forge's, in a fixed order.** Intake delivers the ticket, plan delivers
-  the plan, build delivers the commits and the Handoff, review delivers the Review, and the merge delivers the change
-  on the main line.
-- **Plan is a new phase.** A board switches it on and configures it.
-- **The gates stay as they are.**
-- **An approval is declared on an artifact:** which artifact, at which step, by which roles. Ticket review and merge
-  approval are two such approvals, and keep what they do today.
-- **A hook point follows each phase and the human review.** A board fills it with an ordered list of hooks. A hook is
-  run by a command or by an agent, and forge knows three things about it: what it reads, whether it can
-  block the flow, and which artifacts it produces.
+- **The phases are forge's, in a fixed order: Ticket, Build, Review, Merge.** Ticket delivers the ticket, and on the
+  "spec, then plan" route also the plan; build delivers the commits and the Handoff, review delivers the Review, and
+  the merge delivers the change on the main line (decision 48).
+- **The plan is part of the Ticket phase, not a phase of its own** (decision 48).
+- **The gates are steps that Hephaestus runs, and a board configures them** (decision 52).
+- **A sign-off is a hook whose work you do:** on an artifact, the code or the progress. Ticket review and merge
+  approval are two such sign-offs, and keep what they do today (decisions 49 and 51).
+- **A hook point follows the spec, the plan, each phase and the human review.** A board fills it with an ordered list
+  of hooks. Hephaestus runs every hook; a hook's work is done by an agent, a script or you, and forge knows three
+  things about it: what it reads, whether it can block the flow, and which artifacts it produces (decisions 50 and 51).
 
 ```
-intake ─▶ [hooks] ─▶ plan ─▶ [hooks] ─▶ build ─▶ [hooks] ─▶ review ─▶ [hooks] ─▶ merge approval ─▶ [hooks] ─▶ merge ─▶ [hooks]
- ticket               plan              commits,             Review               by User, if on                 on the
-                                        Handoff                                                                  main line
+Ticket: spec ─▶ [hooks] ─▶ plan ─▶ [hooks] ─▶ sign-off ─▶ [hooks] ─▶ Build ─▶ [hooks] ─▶ Review ─▶ [hooks] ─▶ Merge: your review ─▶ [hooks] ─▶ merge ─▶ [hooks]
+        spec               plan, test criteria                       commits,             Review                accepted change                 on the
+                                                                     Handoff                                                                    main line
 ```
 
-A board that adds no hook and leaves plan off behaves as forge does now. The workflow stays fixed and programmed, so
-decision 11 of the rework stands as written.
+A board that adds no hook and leaves the plan off behaves as forge does now. The workflow stays fixed and programmed,
+so decision 11 of the rework stands as written.
 
 ## 2. Decisions
 
 Decisions 1 to 16 are the owner's own. Decisions 17 to 44 were recommended; the owner accepted them as a set on 21
 November 2026, after an adversarial review of the design, and answered none of them one by one. Decisions 45 to 47
 are the run's own. Decisions 5 and 7 carry the owner's additions of 23 November: approvals are declared on artifacts.
+Decisions 48 to 59 are the owner's of 29 November, taken while the screens were designed. Where one of them changes an
+earlier decision, the earlier one says so, and the later one wins.
 
 ### The owner's
 
 1. The pipeline keeps its fixed phases, and the deterministic gates stay.
-2. Plan is a phase of its own that a board configures.
+2. Plan is a phase of its own that a board configures. *Changed by decision 48: the plan is part of the Ticket phase.*
 3. Between the phases that deliver artifacts there are hook points. A board adds a list of hooks to each.
 4. A hook can be anything: a gate, a producer of an artifact that a later phase gets as context, a statistics
    tracker, a script that notifies another system with no verdict and no output. What forge needs to know is whether
@@ -51,12 +53,13 @@ are the run's own. Decisions 5 and 7 carry the owner's additions of 23 November:
    such an approval: on the ticket, after the ticket, by the roles the board names. An approval halts the ticket
    until a person accepts, and what the person does in the meantime is not the flow's concern. An example: an agent
    hook analyses patterns for test criteria and produces an artifact, a person approves it, and a later phase or
-   hook gets that artifact as context.
+   hook gets that artifact as context. *Changed by decisions 49 and 51: every sign-off is by User, as a hook whose
+   work you do.*
 6. Forge waits for each phase to finish, and for each hook. Nothing at a hook point runs beside the flow.
 7. A merge is approved by a person or by the Airlock, as today. By a person, it is the approval of the code at the
    human review, and it keeps its merge queue and its order. The hook points are: after
    the ticket, after the build, after the review, after the human review and after the merge. This design adds one
-   after the plan, where a board has a plan.
+   after the plan, where a board has a plan. *Changed by decision 50: seven hook points.*
 8. The first version is for one person who holds several roles, shaped so that a team fits later. A role is a label
    that routes and filters work. Nothing enforces it, and no login is part of this design. One signature is enough
    for an approval.
@@ -91,7 +94,7 @@ are the run's own. Decisions 5 and 7 carry the owner's additions of 23 November:
 18. A hook is run by a command or an agent, never by a person, and is never a phase's conversation. An approval is
     a halt with one event the flow knows, accept.
     Conversations that deliver an artifact belong to intake and plan; changing code belongs to build and review, and
-    to a gate's `fix` line.
+    to a gate's `fix` line. *Changed by decision 51: a hook's work may be yours, as a sign-off.*
 19. An artifact reaches an agent as labelled data in its first message, as the ticket's body does today, and in the
     message that resumes it when the artifact changed. It never joins the agent's instructions. Those keep coming
     from the main line only, so nothing a ticket or a branch contains can rewrite them.
@@ -134,10 +137,11 @@ are the run's own. Decisions 5 and 7 carry the owner's additions of 23 November:
 30. A blocking hook says what its no does: it returns the work, or it halts for a person. Returned work goes to the
     phase of that hook point and then passes every later phase and hook point again; a no after the review returns
     to the builder, and the review runs again. A no after the ticket returns the ticket to draft for User, whoever
-    filed it.
+    filed it. *Changed by decision 53: returned work goes to the agent with the most recent knowledge of the code.*
 31. Each hook point counts how often its hooks returned work. The board sets the count, two when it says nothing, and
     forge refuses none. Past the count the ticket is parked. The count is the hook point's own, apart from the count
-    of red gates, and it is read from the log. A person's findings do not count and give the tries back.
+    of red gates, and it is read from the log. A person's findings do not count and give the tries back. *Changed by
+    decision 54: the count is each hook's own.*
 32. A no that halts for a person shows that person the hook's output and waits for accept. Accepting continues the
     flow although the hook was red, needs a reason, and is recorded with who accepted which red. If the person
     changes the work first, the hook runs again on the new version.
@@ -145,7 +149,7 @@ are the run's own. Decisions 5 and 7 carry the owner's additions of 23 November:
     approval shows what changed since the version that person accepted, what it was made from, why a hook was red,
     and how long the ticket has waited.
 34. A command or agent hook has a bound: the bound of a gate line, and one minute for a hook that neither blocks nor
-    produces unless the board sets more. An approval has none. Every run carries an identity of its own, which a
+    produces unless the board sets more. An approval has none. *Changed by decision 55: an agent is bound in turns.* Every run carries an identity of its own, which a
     hook that reports to another system can use to report once.
 
 *The hook points*
@@ -170,7 +174,8 @@ are the run's own. Decisions 5 and 7 carry the owner's additions of 23 November:
     Reopening stops the work under way first, and the session that resumes takes the new version as its start.
 42. A new board gets today's pipeline: plan off, the approval of the ticket on, the approval of the code off, no
     hook. During setup the
-    pipeline agent proposes a plan phase and hooks, and User adds what the board needs.
+    pipeline agent proposes a plan phase and hooks, and User adds what the board needs. *Changed by decision 48: the
+    plan is switched on as the "spec, then plan" route of the Ticket phase.*
 43. A ticket keeps the list of hooks it entered a hook point with. A change of a board's hooks applies from a
     ticket's next hook point; switching plan on or off applies to tickets committed afterwards.
 44. In a forge with entities, each entity has its own hooks and its own plan setting, as it has its own gates. A
@@ -185,11 +190,55 @@ are the run's own. Decisions 5 and 7 carry the owner's additions of 23 November:
 47. A board with plan off and no hook is held against a frozen table of what forge does today: the git calls and a
     ticket's status at each point. Its log gains records and loses or changes none.
 
+### The owner's, 29 November
+
+*Phases and hook points*
+
+48. The phases are Ticket, Build, Review and Merge. There is no Plan phase: on the "spec, then plan" route the plan is
+    made in the Ticket phase, and the sign-off of the plan and its test criteria belongs to Ticket.
+49. Every sign-off is by User. The first version names no roles.
+50. There are seven hook points: after the spec (when the ticket is submitted, before its review; on a route without a
+    spec this is "after the ticket"), after the plan, after the ticket (after the sign-off of the plan and test
+    criteria, before the build), after the build, after the review, after your review (the human review of the code)
+    and after the merge. A hook point is named for what it follows.
+
+*Who does the work*
+
+51. Hephaestus runs the pipeline and every hook in it. A hook's work is done in one of three ways: by an agent, which
+    Hephaestus has Talos launch with the context the hook declares; by a script, which Hephaestus runs; or by you,
+    when Hephaestus notifies you and waits for your sign-off on an artifact, the code or the progress. A sign-off is
+    therefore a hook whose work you do, and ticket review and merge approval are two of them, with the behaviour they
+    have today.
+52. A phase's steps are forge's and keep their order. A step's work may be done by Hephaestus (foundry's own: the
+    gates, merging main into the tree, the Airlock), an agent, a script or you. Hephaestus is a choice for a step,
+    never for a hook. A gate is configurable as a step: its checks in order, each with a bound, and what a failed
+    check does.
+53. Returned work always goes to the agent with the most recent knowledge of the code that may change it, resumed in
+    its own session, so nothing is rediscovered. Before the review that is the builder. After the review the reviewer
+    takes the work; a fix over the re-review threshold gets a second review by a new reviewer, who is then the most
+    recent. A gate that fails after the review goes to the latest reviewer. A no before any code exists returns the
+    ticket to draft for User. Open: whether a hook agent may fix its own findings; until decided, hook agents stay
+    read-only (decision 17) and their findings go with the returned work.
+54. Each hook that returns work has its own count, which User sets; two when nothing is set. Past the count the
+    ticket is parked.
+55. An agent is bound in turns, a command in time.
+56. An agent hook has a model and an effort beside its instructions.
+
+*Editing the pipeline*
+
+57. A hook can be moved to any hook point; a step cannot be moved. Forge refuses a move that places a hook after a
+    sign-off of what that hook produces, says why, and leaves the hook where it was. This adds to the list of
+    decision 23.
+58. The pipeline is edited as a draft: edit mode works on a copy of the applied version, saving a dialog changes the
+    copy, and applying it makes the next version; discarding drops it. Decision 43 says from when a ticket sees it.
+59. The pipeline screen shows the definition, never a ticket's progress. Empty hook points show only in edit mode,
+    where each hook point offers to add a hook.
+
 ## 3. A hook
 
 | It declares | Meaning |
 | --- | --- |
-| Runs by | A command, or an agent with a brief and a model |
+| Work done by | An agent with instructions, a model, an effort and a bound in turns; a script with a bound in time; or you, as a sign-off (decisions 51, 55, 56) |
 | Reads | The artifacts it gets, and whether it gets a snapshot of the code |
 | Blocks | Whether its "no" stops the flow, and if so what the no does: returns the work, or halts for a person with a role. |
 | Produces | The named artifacts it leaves, each with the headings it must have |
@@ -207,18 +256,18 @@ Forge waits for every hook. The declarations decide what an outcome does:
 A command says no through its exit status, as a gate does. An agent says no through a verdict in its report, as a
 reviewer does.
 
-### Approvals
+### Sign-offs
 
-An approval is a declaration on an artifact, not a hook. The flow halts at the step where it is asked and passes
-once it is given. Forge records each accept with the version it was given for; that record is for the audit trail
-and the board, and the flow does not read it. An artifact that no approval names is simply never asked about.
+A sign-off is a hook whose work you do (decision 51). The flow halts where it is asked and passes once it is given.
+Forge records each accept with the version it was given for; that record is for the audit trail and the board, and
+the flow does not read it. An artifact that no sign-off names is simply never asked about. Every sign-off is by User
+(decision 49).
 
-| Approval | On | Asked | By |
-| --- | --- | --- | --- |
-| Ticket review | The ticket | After the ticket | Roles A, B, C |
-| Plan | The plan | After the plan | Roles B, C |
-| Test criteria | `test-criteria`, which a hook produced | After the plan | Role B |
-| Human review of the code | The code of the ticket | At the human review | User |
+| Sign-off | On | Asked |
+| --- | --- | --- |
+| Ticket review | The ticket | After the spec |
+| Plan and test criteria | The plan and `test-criteria`, which a hook produced | After the plan, in the Ticket phase |
+| Human review of the code | The code of the ticket | At your review |
 
 A person never says no. The ticket halts until accept, and what the person does before that (reads, edits the
 artifact, sends findings to the builder, nothing) is outside the flow and on record. The review phase of this board
@@ -226,16 +275,23 @@ names `test-criteria`, and its reviewer gets the accepted version in its first m
 
 ## 4. The hook points
 
+Seven hook points (decision 50). Returned work goes to the agent with the most recent knowledge of the code
+(decision 53).
+
 | Hook point | What is handed over | When its hooks run | A "no" returns the work to |
 | --- | --- | --- | --- |
-| After the ticket | The ticket | When the ticket is submitted, before ticket review | Draft, for User |
-| After the plan | The plan | When the plan phase ends | The planner, or the plan's conversation |
+| After the spec | The ticket | When the ticket is submitted, before ticket review | Draft, for User |
+| After the plan | The plan | When the plan is made, before its sign-off | The planner, or the plan's conversation |
+| After the ticket | The signed-off ticket, plan and test criteria | After the sign-off of the plan, before the build | Draft, for User |
 | After the build | The commits and the Handoff | After the commit checks and the build gates passed | The builder |
-| After the review | The Review | After the review's own checks, before the merge queue | The builder; the review runs again |
-| After the human review | The accepted change | After User's accept, before an Airlock takes the ticket | The builder; the ticket leaves the queue |
+| After the review | The Review | After the review's own checks, before the merge queue | The reviewer; over the re-review threshold a new reviewer reviews again |
+| After your review | The accepted change | After User's accept, before an Airlock takes the ticket | The latest reviewer; the ticket leaves the queue |
 | After the merge | The landed change | When the ticket is delivered | Nothing: no hook blocks here |
 
 ## 5. The plan
+
+The plan is made in the Ticket phase on the "spec, then plan" route (decision 48); "the plan phase" below means
+that part of Ticket.
 
 - **Reads:** the committed ticket, the constitution, the planner's brief, a snapshot of the target.
 - **Delivers:** the plan, a record of forge with versions, and the commit it was made against. A plan phase that ends
@@ -250,7 +306,8 @@ names `test-criteria`, and its reviewer gets the accepted version in its first m
 
 | What happens | What forge does | Decision |
 | --- | --- | --- |
-| A hook says no, set to return the work | Returns it to the phase of that hook point; past the hook point's count, parks the ticket | 30, 31 |
+| A hook says no, set to return the work | Returns it to the agent with the most recent knowledge of the code; past the hook's count, parks the ticket | 53, 54 |
+| User moves a hook to another hook point | Moves it, or refuses and says why when the hook would land after a sign-off of what it produces | 57 |
 | A hook says no, set to halt for a person | Shows the person the hook's output and waits; an accept on a red needs a reason and is recorded | 32 |
 | A hook could not run | Sends nothing back. The ticket waits for a person, unless the hook neither blocks nor produces | 29 |
 | A person edits an artifact while a ticket is halted | Makes a new version and pins it; the hooks that read it run again, then the approval waits again | 14, 24, 27 |
@@ -279,15 +336,15 @@ Sizes are estimates, on the rework's scale.
 
 | Part | Change | Size |
 | --- | --- | --- |
-| The stored pipeline | A plan setting, and a list of hooks per hook point with its count | M |
+| The stored pipeline | A plan setting, the steps with who does their work, and a list of hooks per hook point, each with its count; edited as a draft and applied as a version (decisions 52, 54, 58) | M |
 | The Playbook and the lifecycle | A state for a ticket at a hook point, checked by every path that starts a phase or queues a merge; returns and their counts from the log | XL |
 | The plan phase | A job kind, a role, its rights and checks, a forecast step, a status, the messages that carry the plan | L |
 | Running a hook | Commands and agents under Talos, each on a snapshot, confined, with a bound, a run identity, a verdict and produced artifacts | L |
 | Artifacts | The ticket, the plan, the Handoff, each Review and what hooks produce, as records with versions, pins and approvals | L |
 | Commands | Accept, accept a red with a reason, edit an artifact, send findings, run a hook again, reopen, choose resume or fresh | M |
 | The edit session | A hosted session for editing an artifact with an agent's help | M |
-| Pipeline setup and its agent | Proposes the plan phase and hooks; refuses the lists of decision 23; User edits them | M |
-| Gaia | A plan lane, the hooks of each hook point with their outcome, what an approver has to see, what waits on which role | L |
+| Pipeline setup and its agent | Proposes the plan and hooks; refuses the lists of decisions 23 and 57; User edits them in edit mode | M |
+| Gaia | The pipeline screen and its edit mode (decisions 57 to 59), the hooks of each hook point with their outcome, what a sign-off shows | L |
 | Entities | Hooks and the plan setting per entity; a crossed package's hooks in its stages | M |
 | Versions | A major change of the system version; a new install version for the planner's brief | S |
 
@@ -341,4 +398,7 @@ they would name.
    riskiest single change.
 10. **A hook with a secret cannot look at code** (decision 21), which rules out a check that needs both, such as a
     migration tried against a staging system.
-11. **Twenty-eight decisions were accepted as a set** (17 to 44). Decisions 26, 30 and 36 shape the most code.
+11. **Twenty-eight decisions were accepted as a set** (17 to 44). Decisions 26, 30 and 36 shape the most code;
+    decisions 30, 31 and 34 are since changed by 53 to 55.
+12. **Sign-offs as hooks** (decision 51) merge two mechanisms that this document kept apart. The audit trail and what
+    an approver sees (decision 33) must hold for a hook whose work is yours.
