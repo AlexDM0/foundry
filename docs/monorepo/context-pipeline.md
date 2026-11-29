@@ -33,7 +33,7 @@ so decision 11 of the rework stands as written.
 Decisions 1 to 16 are the owner's own. Decisions 17 to 44 were recommended; the owner accepted them as a set on 21
 November 2026, after an adversarial review of the design, and answered none of them one by one. Decisions 45 to 47
 are the run's own. Decisions 5 and 7 carry the owner's additions of 23 November: approvals are declared on artifacts.
-Decisions 48 to 59 are the owner's of 29 November, taken while the screens were designed. Where one of them changes an
+Decisions 48 to 61 are the owner's of 29 November, taken while the screens were designed. Where one of them changes an
 earlier decision, the earlier one says so, and the later one wins.
 
 ### The owner's
@@ -211,8 +211,9 @@ earlier decision, the earlier one says so, and the later one wins.
     have today.
 52. A phase's steps are forge's and keep their order. A step's work may be done by Hephaestus (foundry's own: the
     gates, merging main into the tree, the Airlock), an agent, a script or you. Hephaestus is a choice for a step,
-    never for a hook. A gate is configurable as a step: its checks in order, each with a bound, and what a failed
-    check does.
+    never for a hook. A gate is configurable as a step: its checks in order, each of which must pass, and what a
+    failed check does (return the work at most a set number of times, or halt for you). A check has no bound of its
+    own.
 53. Returned work always goes to the agent with the most recent knowledge of the code that may change it, resumed in
     its own session, so nothing is rediscovered. Before the review that is the builder. After the review the reviewer
     takes the work; a fix over the re-review threshold gets a second review by a new reviewer, who is then the most
@@ -221,18 +222,36 @@ earlier decision, the earlier one says so, and the later one wins.
     read-only (decision 17) and their findings go with the returned work.
 54. Each hook that returns work has its own count, which User sets; two when nothing is set. Past the count the
     ticket is parked.
-55. An agent is bound in turns, a command in time.
+55. An agent is bound in turns, a command in time. The checks of a gate are not bound one by one (decision 52).
 56. An agent hook has a model and an effort beside its instructions.
 
 *Editing the pipeline*
 
-57. A hook can be moved to any hook point; a step cannot be moved. Forge refuses a move that places a hook after a
-    sign-off of what that hook produces, says why, and leaves the hook where it was. This adds to the list of
-    decision 23.
-58. The pipeline is edited as a draft: edit mode works on a copy of the applied version, saving a dialog changes the
-    copy, and applying it makes the next version; discarding drops it. Decision 43 says from when a ticket sees it.
+57. A hook can be moved to any hook point, by its drag handle in edit mode; a step cannot be moved. Forge refuses a
+    move that places a hook after a sign-off of what that hook produces, says why, and leaves the hook where it was.
+    The refusal is a notice in place, at the hook point where the hook was dropped, and the hook it returned to stays
+    selected; it is no dialog and asks for no OK. This adds to the list of decision 23.
+58. The pipeline is edited as a draft. "Edit pipeline" opens edit mode on a copy of the applied version, marked
+    "Editing a copy of version N". One dialog edits a step or a hook: the fields follow who does the work, a hook
+    adds what its no does and "Remove hook", and a step has no remove, since the phase's steps are forge's. Saving a
+    dialog changes the copy; "Update pipeline" applies it as the next version; "Discard changes" drops it. Decision 43
+    says from when a ticket sees it.
 59. The pipeline screen shows the definition, never a ticket's progress. Empty hook points show only in edit mode,
-    where each hook point offers to add a hook.
+    where each hook point offers to add a hook. A step's or hook's icon says who does the work (an agent, you,
+    Hephaestus or a script); a hook is told apart from a step by where it sits, not by an icon of its own.
+
+*The pipeline screen*
+
+60. A phase is an area holding one box per step. Its header is a 4 px bar in the phase's colour beside its name: Ticket
+    graphite, Build the signal orange, Review teal, Merge green, each of the last three with a light wash of its
+    colour over the area. In the dark theme the greys are lighter than the decided dark values, and the phase
+    colours are tuned so that review and merge differ in lightness as well as hue. The values are in the design
+    canvas, `Pipeline · dark theme values`; the colour guidelines' token table and their section 0.1 still need the
+    phase bar and wash as a form of their own.
+61. Selection takes the primary orange (`--signal`): the selected runner and choice, the radio dot, the hook a refused
+    move returned to. Link text keeps the link token. The screen has one primary button at a time: "Update pipeline"
+    in edit mode, "Save" in a dialog, none in the view. "Remove hook" is plain text, not crimson. This changes FC2 of
+    the colour guidelines, which put selection on the link token.
 
 ## 3. A hook
 
@@ -240,7 +259,7 @@ earlier decision, the earlier one says so, and the later one wins.
 | --- | --- |
 | Work done by | An agent with instructions, a model, an effort and a bound in turns; a script with a bound in time; or you, as a sign-off (decisions 51, 55, 56) |
 | Reads | The artifacts it gets, and whether it gets a snapshot of the code |
-| Blocks | Whether its "no" stops the flow, and if so what the no does: returns the work, or halts for a person with a role. |
+| Blocks | Whether its "no" stops the flow, and if so what the no does: returns the work (at most its count, decision 54), or halts for you |
 | Produces | The named artifacts it leaves, each with the headings it must have |
 | Network, secrets | Whether it reaches the network; for a command that reads no code, the secrets it gets |
 
@@ -344,7 +363,7 @@ Sizes are estimates, on the rework's scale.
 | Commands | Accept, accept a red with a reason, edit an artifact, send findings, run a hook again, reopen, choose resume or fresh | M |
 | The edit session | A hosted session for editing an artifact with an agent's help | M |
 | Pipeline setup and its agent | Proposes the plan and hooks; refuses the lists of decisions 23 and 57; User edits them in edit mode | M |
-| Gaia | The pipeline screen and its edit mode (decisions 57 to 59), the hooks of each hook point with their outcome, what a sign-off shows | L |
+| Gaia | The pipeline screen and its edit mode, in both themes (decisions 57 to 61), the hooks of each hook point with their outcome, what a sign-off shows | L |
 | Entities | Hooks and the plan setting per entity; a crossed package's hooks in its stages | M |
 | Versions | A major change of the system version; a new install version for the planner's brief | S |
 
