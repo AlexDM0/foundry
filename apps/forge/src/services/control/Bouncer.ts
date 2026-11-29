@@ -117,12 +117,16 @@ function fieldOf(command: ControlCommand, field: string): unknown {
   return Object.hasOwn(command, field) ? (command as unknown as Record<string, unknown>)[field] : undefined;
 }
 
-/** A worker's one filing is a low finding: only `--priority low`, `--type`, `--size`, the body and the two ticket links, and no entity. */
+/**
+ * A worker's one filing is a low finding: only `--priority low`, `--type`, `--size`, the body and the two ticket links, with no entity
+ * and no line: Hephaestus puts it on its finders' track after admission.
+ */
 function workerFilingIsShaped(command: ControlCommandOf<'ticket-add'>): boolean {
   return command.priority === 'low'
     && command.model === undefined
     && command.effort === undefined
-    && command.group === undefined
+    && command.track === undefined
+    && command.trackProposal === undefined
     && command.dependsOn.length === 0
     && command.epics.length === 0
     && command.network.length === 0
@@ -177,7 +181,16 @@ function entityAssignmentVerdictOf(job: RelayingJob, command: ControlCommandOf<'
   return reaches ? { verdict: 'admitted', command: { ...command, jobId: job.id } } : refused('not-own-draft-or-unclaimed-ticket');
 }
 
+/** The product owner changes the line of its own drafts only, so every ticket the command names is checked. */
+function lineChoiceVerdictOf(job: RelayingJob, command: ControlCommandOf<'ticket-track-set'>): BouncerVerdict {
+  const references       = Array.isArray(command.ticketReferences) ? command.ticketReferences : [];
+  const everyTicketIsOwn = references.length > 0
+    && references.every((reference) => typeof reference === 'string' && isOwnDraft(job, TicketIdUtil.parseTicketReference(reference)));
+  return everyTicketIsOwn ? { verdict: 'admitted', command } : refused('not-own-draft');
+}
+
 function productOwnerVerdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {
+  if (command.kind === 'ticket-track-set') return lineChoiceVerdictOf(job, command);
   if (command.kind === 'ticket-add') return { verdict: 'admitted', command: { ...command, admission: { filedByJob: job.id } } };
   if (command.kind === 'intake-close' || command.kind === 'intake-title') return { verdict: 'admitted', command: { ...command, jobId: job.id } };
   if (command.kind === 'question-options') return questionOptionsOfOwnJob(job, command);

@@ -1,7 +1,7 @@
 /**
- * Filing, readying and submitting tickets around entities and networks. The Board keeps no undo and a relayed filing's hold is stored even when it
- * refuses, so whatever a filing cannot set is refused before the ticket is filed, leaving nothing for a retry to duplicate. With entities a ticket
- * never reaches `committed` without one, and a Brief outside its entity keeps the draft a draft.
+ * Filing, readying and submitting tickets around entities and networks. A relayed filing's hold is stored even when it refuses, so what a
+ * filing cannot set is refused before the ticket is filed. With entities a ticket never reaches `committed` without one. A finding joins its
+ * finders' track only when every finder is on that one track and it is not merging to main, else one track would wait on another.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join }                     from 'node:path';
@@ -17,6 +17,7 @@ import { OperationRefusal }      from '../../shared/OperationRefusal.ts';
 import {
   boardFixture,
   entityPipelineFixture,
+  epicFixture,
   refusalDetailOf,
   ticketFixture
 } from '../../testing/BoardFixtures.ts';
@@ -408,4 +409,80 @@ test('ticket-deliver-by-hand with no live Hephaestus delivers the ticket', () =>
   }, change, ECHOED_CONTROL_CONTEXT);
 
   expect(board.ticketByReference('1')?.frontmatter.status).toBe('delivered');
+});
+
+/** Two finder tickets in review and the tracks `checkout` and `search`; `checkout` is frozen by an open merge ticket when asked. */
+function findersOn(finderEpics: readonly (string | null)[], checkoutIsMerging = false): { board: Board; change: BoardTransaction } {
+  const root = createScratchDirectory('ticket-controls');
+  scratchDirectories.push(root);
+  const workspace = workspacePathsFor(root);
+  mkdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder, { recursive: true });
+  const finders = finderEpics.map((epicKey, index) => ticketFixture({ id: `00${index + 1}`, status: 'in-review', ...(epicKey === null ? {} : { epics: [epicKey] }) }));
+  const mergeTicket = ticketFixture({
+    id: '009', status: 'in-progress', epics: ['checkout'], trackMerge: 'merge-to-main'
+  });
+  const { board } = boardFixture({
+    tickets: checkoutIsMerging ? [...finders, mergeTicket] : finders,
+    epics:   [epicFixture({ key: 'checkout', track: { kind: 'normal' } }), epicFixture({ key: 'search', slot: 2, track: { kind: 'normal' } })],
+  });
+  const change = {
+    board, workspace, at: AT, records: createLocalRecordAllocation(workspace, board, NO_UNREADABLE_RECORDS, NO_LISTED_TICKET_LOCATIONS), unreadableRecords: NO_UNREADABLE_RECORDS
+  } as unknown as BoardTransaction;
+  return { board, change };
+}
+
+function findingOfFinders(finderTicketIds: readonly string[]): ControlCommandOf<'ticket-add'> {
+  return { ...filingCommand([]), priority: 'low', admission: { filedByJob: 'J1', finderTicketIds: [...finderTicketIds] } };
+}
+
+test('a finding of finders all on one track goes on that track, as its primary epic', () => {
+  const { board, change } = findersOn(['checkout', 'checkout']);
+  const filing = ControlService.apply(findingOfFinders(['001', '002']), change, ECHOED_CONTROL_CONTEXT).result as { ticket: Ticket };
+  expect(board.ticketLineOf(filing.ticket.frontmatter.id)).toEqual({ kind: 'track', epicKey: 'checkout' });
+});
+
+test.each([
+  ['finders on two tracks', ['checkout', 'search'], false],
+  ['a finder on the main line beside one on a track', ['checkout', null], false],
+  ['finders on a track that is merging to main', ['checkout', 'checkout'], true],
+] as const)('a finding of %s goes to the main line', (_case, finderEpics, checkoutIsMerging) => {
+  const { board, change } = findersOn(finderEpics, checkoutIsMerging);
+  const filing = ControlService.apply(findingOfFinders(['001', '002']), change, ECHOED_CONTROL_CONTEXT).result as { ticket: Ticket };
+  expect(board.ticketLineOf(filing.ticket.frontmatter.id)).toEqual({ kind: 'main-line' });
+});
+
+test('a filing onto a track that is no track is refused not-a-track, leaving no ticket', () => {
+  const { board, change } = findersOn([]);
+  board.addEpic({ key: 'plain', title: 'Example plain epic', body: '' }, AT);
+  expect(refusalDetailOf(() => ControlService.apply({ ...filingCommand([]), track: 'plain' }, change, ECHOED_CONTROL_CONTEXT)))
+    .toEqual({ reason: 'not-a-track', epicKey: 'plain' });
+  expect(board.tickets()).toEqual([]);
+});
+
+test('a filing that proposes a track whose key is already a track is refused, leaving no ticket', () => {
+  const { board, change } = findersOn([]);
+  const proposal = { epicKey: 'checkout', title: 'Example checkout', kind: 'normal' as const };
+  expect(refusalDetailOf(() => ControlService.apply({ ...filingCommand([]), trackProposal: proposal }, change, ECHOED_CONTROL_CONTEXT)).reason)
+    .toBe('track-proposal-names-a-track');
+  expect(board.tickets()).toEqual([]);
+});
+
+test.each([
+  ['another track', { track: 'search' }, ['search', 'checkout']],
+  ['a new track', { trackProposal: { epicKey: 'wish-list', title: 'Example wish list', kind: 'normal' as const } }, ['checkout', 'wish-list']],
+] as const)('a filing with a track epic that asks for %s is refused ticket-on-two-tracks, leaving no ticket', (_case, line, epicKeys) => {
+  const { board, change } = findersOn([]);
+  expect(refusalDetailOf(() => ControlService.apply({ ...filingCommand([]), epics: ['checkout'], ...line }, change, ECHOED_CONTROL_CONTEXT)))
+    .toEqual({ reason: 'ticket-on-two-tracks', ticketId: '001', epicKeys });
+  expect(board.tickets()).toEqual([]);
+});
+
+test('a filing with a track proposal keeps the proposal on the draft and makes no epic', () => {
+  const { board, change } = findersOn([]);
+  const proposal = {
+    epicKey: 'wish-list', title: 'Example wish list', kind: 'normal' as const, reason: 'The lists reach main together'
+  };
+  const filing   = ControlService.apply({ ...filingCommand([]), trackProposal: proposal }, change, ECHOED_CONTROL_CONTEXT).result as { ticket: Ticket };
+  expect(board.ticketByReference(filing.ticket.frontmatter.id)?.frontmatter.trackProposal).toEqual(proposal);
+  expect(board.epicByKey('wish-list')).toBeUndefined();
 });

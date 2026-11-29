@@ -145,3 +145,13 @@ export type DocumentProposalState = (typeof DOCUMENT_PROPOSAL_STATES)[number];
 /** What an effect reading says a plan does to a path of the main line's tree. */
 export const EFFECT_CHANGES = ['adds', 'changes', 'removes', 'unresolved'] as const;
 export type EffectChange = (typeof EFFECT_CHANGES)[number];
+
+/** `normal` runs the board's gates; `proto` runs the track's own gate set. */
+export type BoardTrackKindDocument        = 'normal' | 'proto';
+/** The two tickets a track's own commands file. */
+export type BoardTrackMergeKindDocument   = 'merge-to-main' | 'bring-main-in';
+/** `merging-to-main`: an open merge-to-main ticket freezes the track. */
+export type BoardTrackStateDocument       = 'open' | 'merging-to-main';
+/** Whether a ticket's newest green was judged by the gate set its track runs now. */
+export type BoardTicketGateSetDocument    = 'current' | 'an-earlier-set' | 'none-yet';
+export type BoardTrackCommandKindDocument = 'track-merge-to-main' | 'track-bring-main-in' | 'track-kind-set' | 'track-kind-switch-cancel';

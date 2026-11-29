@@ -15,7 +15,7 @@ const SPEC_FILE_SUFFIX = '.spec.ts';
 
 /** A git entry point's first argument, an object's `repositoryDirectory` and a ceiling, each naming a tracker's own folder. */
 const TRACKER_FOLDER_GIT_FORMS: readonly RegExp[] = [
-  /\b(?:GitProcess|GitWorktrees|GroupWorktrees)\.\w+\(\s*[^,()]*?\brootDirectory\s*[,)]/g,
+  /\b(?:GitProcess|GitWorktrees|TrackWorktrees)\.\w+\(\s*[^,()]*?\brootDirectory\s*[,)]/g,
   /\brepositoryDirectory:\s*[\w.]*\brootDirectory\b/g,
   /\bceilingOf\(\s*[^)]*\brootDirectory/g,
 ];
@@ -50,7 +50,7 @@ describe('git runs at a toplevel only', () => {
     ['a run', 'GitProcess.run(workspace.rootDirectory, [\'status\']);'],
     ['a run with its folder on the next line', 'GitProcess.resolvedCommitOf(\n  context.workspace.rootDirectory,\n  mainLine);'],
     ['a worktree question', 'GitWorktrees.worktreeStateOf(rootDirectory, worktree);'],
-    ['a group worktree', 'GroupWorktrees.prepareGroupWorktree(rootDirectory, worktreesRoot, target, mainLine);'],
+    ['a track worktree', 'TrackWorktrees.prepareTrackWorktree(rootDirectory, worktreesRoot, target, mainLine);'],
     ['a removal', 'GitWorktrees.removeWithRetry({ repositoryDirectory: workspace.rootDirectory, worktreePath }, primitives);'],
     ['a ceiling', 'GitProcess.run(worktree, [\'status\'], \'hooks-off\', undefined, GitWorktrees.ceilingOf(workspace.rootDirectory));'],
   ])('a planted %s at a tracker\'s folder is named', (_formName, text) => {

@@ -12,7 +12,7 @@ drives every ticket through its build, review and merge; no session drives the b
   skill.
 - A ticket is filed as a draft and builds only once `{{program}} ticket ready` readies it, which needs a numbered
   `## Acceptance` and a `## Brief` holding a non-blank line: the Brief is its builder's brief.
-- A worker's finding is a low ticket that waits for the ticket it was found on, in the group of that ticket. When
+- A worker's finding is a low ticket that waits for the ticket it was found on, on the track of that ticket. When
   ticket review is off, it is committed at once. When ticket review is on, it waits for User in ready-for-review.
 - Work User finished and landed outside Hephaestus is recorded with `{{program}} ticket deliver <id> --by-hand`,
   refused while a Hephaestus is live; no other lifecycle move is made by hand.

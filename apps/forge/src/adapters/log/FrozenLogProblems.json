@@ -192,12 +192,12 @@
   {
     "case": "the job-kind field kind of job-launched holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"job-launched\",\"jobId\":\"J1\",\"fields\":{\"kind\":{},\"role\":null,\"ticketIds\":[\"001\"],\"attempt\":1,\"target\":\"main\",\"parentJobId\":null}}\n",
-    "sentence": "{file}, line 1: fields.kind is {}, which is not one of build, review, merge, merge-agent, refresh, constitution-commit, assistant, product-owner, pipeline-agent, document-agent, effect-reading"
+    "sentence": "{file}, line 1: fields.kind is {}, which is not one of build, review, merge, merge-agent, constitution-commit, assistant, product-owner, pipeline-agent, document-agent, effect-reading, refresh"
   },
   {
     "case": "the job-outcome field outcome of job-ended holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"job-ended\",\"jobId\":\"J1\",\"fields\":{\"outcome\":{},\"commit\":\"d4e5f60718293a4b5c6d7e8f9012345678901234\",\"deniedPermissions\":[]}}\n",
-    "sentence": "{file}, line 1: fields.outcome is {}, which is not one of built, reviewed, round-granted, does-not-hold, resolved, cannot-resolve, landed, integrated, refreshed, committed, wound-down, needs-declared, refused, package-return, failed, blocked, replaced, stopped, closed"
+    "sentence": "{file}, line 1: fields.outcome is {}, which is not one of built, reviewed, round-granted, does-not-hold, resolved, cannot-resolve, landed, integrated, committed, wound-down, needs-declared, refused, package-return, failed, blocked, replaced, stopped, closed, refreshed"
   },
   {
     "case": "the job-role field role of job-launched holds an empty object",

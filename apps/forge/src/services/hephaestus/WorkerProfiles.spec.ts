@@ -36,7 +36,7 @@ const FACTS: SandboxFacts = {
   homeDirectory:                 '/home/alex-example',
   worktree:                      '/example/repository/.forge-worktrees/ticket-007',
   commonGitDirectory:            '/example/repository/.git',
-  targetBranches:                ['main', 'group-example'],
+  targetBranches:                ['main', 'track-example'],
   otherTicketBranches:           ['ticket-003', 'ticket-009'],
   otherWorktreeAdminFolders:     ['/example/repository/.git/worktrees/ticket-003'],
   hatchDirectory:                '/example/repository/.forge-worktrees/hatch/J4',
@@ -176,7 +176,7 @@ describe('a builder\'s profile', () => {
     ['the worktree\'s .claude folder', '/example/repository/.forge-worktrees/ticket-007/.claude'],
     ['packed-refs', '/example/repository/.git/packed-refs'],
     ['the main line\'s ref', '/example/repository/.git/refs/heads/main'],
-    ['a live group\'s ref', '/example/repository/.git/refs/heads/group-example'],
+    ['a live track\'s ref', '/example/repository/.git/refs/heads/track-example'],
     ['another ticket branch', '/example/repository/.git/refs/heads/ticket-003'],
     ['a third ticket branch', '/example/repository/.git/refs/heads/ticket-009'],
     ['another worktree\'s admin folder', '/example/repository/.git/worktrees/ticket-003'],
@@ -293,7 +293,7 @@ const LINUX_TREE = new Set([
   '/home/alex-example/.forge-monitor',
   '/home/alex-example/.forge-monitor/private',
   '/example/repository/.git/packed-refs',
-  '/example/repository/.git/refs/heads/group-example',
+  '/example/repository/.git/refs/heads/track-example',
   '/example/repository/.git/refs/heads/ticket-003',
   '/example/repository/.git/worktrees/ticket-003',
   '/home/alex-example/.ssh',
@@ -305,13 +305,13 @@ const LINUX_FACTS: SandboxFacts = { ...FACTS, sandboxDenyShape: 'mount-points' }
 describe('a profile under mount-points, the Linux sandbox\'s deny shape', () => {
   const profile = WorkerProfiles.profileOf('builder', LINUX_FACTS, NO_TOOLCHAIN, LINUX_HOST_PATHS);
 
-  test('denies writes to each existing kind: data, monitor, packed-refs, a group ref, a ticket ref and an admin folder, and to no absent path but .claude', () => {
+  test('denies writes to each existing kind: data, monitor, packed-refs, a track ref, a ticket ref and an admin folder, and to no absent path but .claude', () => {
     expect(profile.deniedWritableRoots).toEqual([
       '/example/repository/.forge',
       '/home/alex-example/.forge-monitor',
       '/example/repository/.forge-worktrees/ticket-007/.claude',
       '/example/repository/.git/packed-refs',
-      '/example/repository/.git/refs/heads/group-example',
+      '/example/repository/.git/refs/heads/track-example',
       '/example/repository/.git/refs/heads/ticket-003',
       '/example/repository/.git/worktrees/ticket-003',
     ]);
@@ -524,7 +524,7 @@ describe('the other worktrees\' admin folders', () => {
 
 describe('the branches a job may not move', () => {
   test('are, on a board with bare names, its other ticket branches only, as before namespaces', () => {
-    const branches = ['main', 'ticket-001', 'ticket-002', 'group-checkout', `${PRODUCT_NAMES.PROGRAM}/api/ticket-001`, 'claude/example'];
+    const branches = ['main', 'ticket-001', 'ticket-002', 'track-checkout', `${PRODUCT_NAMES.PROGRAM}/api/ticket-001`, 'claude/example'];
 
     expect(WorkerProfiles.otherBoardBranchesOf(branches, 'ticket-001', branchNamesOf(null))).toEqual(['ticket-002']);
   });
@@ -534,13 +534,13 @@ describe('the branches a job may not move', () => {
     const branches = ['main',
       `${PROGRAM}/web/ticket-001`,
       `${PROGRAM}/web/ticket-002`,
-      `${PROGRAM}/web/group-checkout`,
+      `${PROGRAM}/web/track-checkout`,
       `${PROGRAM}/api/ticket-001`,
-      `${PROGRAM}/api/group-search`,
+      `${PROGRAM}/api/track-search`,
       'ticket-001',
       'claude/example'];
 
     expect(WorkerProfiles.otherBoardBranchesOf(branches, `${PROGRAM}/web/ticket-001`, branchNamesOf('web')))
-      .toEqual([`${PROGRAM}/web/ticket-002`, `${PROGRAM}/api/ticket-001`, `${PROGRAM}/api/group-search`]);
+      .toEqual([`${PROGRAM}/web/ticket-002`, `${PROGRAM}/api/ticket-001`, `${PROGRAM}/api/track-search`]);
   });
 });

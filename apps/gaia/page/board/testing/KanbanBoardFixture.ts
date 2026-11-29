@@ -49,12 +49,13 @@ export function exampleTicket(id: string, fields: Partial<BoardTicketDocument> =
     updated: EXAMPLE_FILED_STAMP,
     ...fields,
     facts:   {
-      resolvedPriority:     fields.priority ?? EXAMPLE_BOARD_LIMITS.defaultTicketPriority,
-      settlesADependency:   STATUSES_THAT_SETTLE_A_DEPENDENCY.includes(status),
-      isClosed:             CLOSED_STATUSES.includes(status),
-      noAgentHasPickedItUp: STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status),
-      reviewRound:          null,
-      isRepeatReview:       false,
+      resolvedPriority:                fields.priority ?? EXAMPLE_BOARD_LIMITS.defaultTicketPriority,
+      settlesADependency:              STATUSES_THAT_SETTLE_A_DEPENDENCY.includes(status),
+      settlesADependencyOnAnotherLine: STATUSES_THAT_SETTLE_A_DEPENDENCY.includes(status),
+      isClosed:                        CLOSED_STATUSES.includes(status),
+      noAgentHasPickedItUp:            STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status),
+      reviewRound:                     null,
+      isRepeatReview:                  false,
       ...fields.facts,
     },
   });
@@ -123,6 +124,7 @@ function appliedPipelineOf(entities: ExampleBoardFields['entities']): BoardDocum
     fileText:        '',
     application:     null,
     entityPipelines: {},
+    trackLevels:     [],
   };
 }
 
@@ -172,10 +174,26 @@ export function exampleBoard(fields: ExampleBoardFields): BoardDocument {
         }),
         epics: [
           {
-            key: 'checkout', title: 'Example checkout', slot: 2, ticketIds: [], ticketCountByStatus: ticketCountByStatusOf({}), tokens: 0, span: null,
+            key:                 'checkout',
+            title:               'Example checkout',
+            slot:                2,
+            ticketIds:           [],
+            ticketCountByStatus: ticketCountByStatusOf({}),
+            tokens:              0,
+            span:                null,
+            track:               null,
+            mergedToMainAt:      null,
           },
           {
-            key: 'billing', title: 'Example billing', slot: 4, ticketIds: [], ticketCountByStatus: ticketCountByStatusOf({}), tokens: 0, span: null,
+            key:                 'billing',
+            title:               'Example billing',
+            slot:                4,
+            ticketIds:           [],
+            ticketCountByStatus: ticketCountByStatusOf({}),
+            tokens:              0,
+            span:                null,
+            track:               null,
+            mergedToMainAt:      null,
           },
         ],
         readyTickets: (fields.readyTicketIds ?? []).map((id) => ({ id, isHeld: false })),

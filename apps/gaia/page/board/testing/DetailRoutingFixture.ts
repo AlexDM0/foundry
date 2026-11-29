@@ -19,10 +19,17 @@ export interface RoutedView {
   readonly followedFragments: string[];
 }
 
-/** `followedFragments` gathers the fragments of several renders of one view into one list. */
-export function routedOnTab(tab: DetailTab, view: ReactElement, openItem: DetailItem | null = null, followedFragments: string[] = []): RoutedView {
+/** `followedFragments` gathers the fragments of several renders of one view into one list; `pageItem` is the track page a detail keeps. */
+export function routedOnTab(
+  tab: DetailTab,
+  view: ReactElement,
+  openItem: DetailItem | null = null,
+  followedFragments: string[] = [],
+  pageItem: string | null = null,
+): RoutedView {
   const navigatedRoutes: BoardRoute[] = [];
-  const routing = detailRoutingOf(tab, openItem, (route) => navigatedRoutes.push(route), (route) => BoardRouter.fragmentOf(FIXTURE_TRACKER_ID, route));
+  const hrefOf = (route: BoardRoute): string => BoardRouter.fragmentOf(FIXTURE_TRACKER_ID, route);
+  const routing = detailRoutingOf(tab, openItem, (route) => navigatedRoutes.push(route), hrefOf, pageItem);
   const goTo = (fragment: string): void => {
     followedFragments.push(fragment);
   };

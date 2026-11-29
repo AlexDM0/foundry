@@ -1,6 +1,7 @@
 /**
  * The epic cards on the view model: their order, roll-up, facts and summary, the dependencies of a ticket's primary epic, the waves, the
- * ticket lines newest first, and the empty line naming a finished epic outside the window.
+ * ticket lines newest first, the empty line naming a finished epic outside the window, a track leaving the list for the Tracks section, and
+ * a former track's card saying when it merged.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -10,6 +11,7 @@ import {
   PLANTED_EPIC_DESCRIPTION_HTML,
   SETTLED_FIXTURE_EPIC
 } from '../../testing/EpicsBoardFixture.ts';
+import { exampleTrackEpic }                          from '../../testing/TrackBoardFixture.ts';
 import { FinishedWorkUtil, type FinishedWorkChoice } from '../../utils/FinishedWorkUtil.ts';
 import { EpicsModel }                                from './EpicsModel.ts';
 
@@ -46,9 +48,20 @@ describe('the epic cards', () => {
   });
 
   test('an epic waits on the tickets of other epics its own tickets depend on, and frees the epics waiting on its tickets', () => {
-    expect(billing?.waitsOn).toEqual([{ ticketId: '3', title: 'Example in progress', epic: { key: 'checkout', title: 'Example checkout', slot: 1 } }]);
+    expect(billing?.waitsOn).toEqual([{
+      ticketId: '3',
+      title:    'Example in progress',
+      epic:     {
+        key: 'checkout', title: 'Example checkout', slot: 1, trackKind: null
+      }
+    }]);
     expect(checkout?.waitsOn).toEqual([]);
-    expect(checkout?.frees).toEqual([{ epic: { key: 'billing', title: 'Example billing', slot: 3 }, viaText: 'via #3' }]);
+    expect(checkout?.frees).toEqual([{
+      epic: {
+        key: 'billing', title: 'Example billing', slot: 3, trackKind: null
+      },
+      viaText: 'via #3'
+    }]);
   });
 
   test('its waves start with Done, then each wave holding a ticket it is the primary epic of', () => {
@@ -84,5 +97,18 @@ describe('the finished-work window', () => {
 
   test('with every epic hidden, one line names the window', () => {
     expect(EpicsModel.epicsModelOf(epicsBoardFixture([SETTLED_FIXTURE_EPIC]), windowOf('1h'))).toEqual({ cards: [], emptyText: 'No epic finished in the last hour.' });
+  });
+});
+
+describe('tracks', () => {
+  test('a track leaves the Epics list, and a board of tracks alone has no empty line', () => {
+    const board = epicsBoardFixture([SETTLED_FIXTURE_EPIC, exampleTrackEpic()]);
+    expect(EpicsModel.epicsModelOf(board, windowOf('all')).cards.map((card) => card.key)).toEqual(['archive']);
+    expect(EpicsModel.epicsModelOf(epicsBoardFixture([exampleTrackEpic()]), windowOf('1h'))).toEqual({ cards: [], emptyText: null });
+  });
+
+  test('a former track\'s card says when it merged to main', () => {
+    const former = { ...SETTLED_FIXTURE_EPIC, mergedToMainAt: '2026-10-29T10:05:00' };
+    expect(EpicsModel.epicsModelOf(epicsBoardFixture([former]), windowOf('all')).cards[0]?.formerTrackText).toBe('Was a track; merged to main 10:05');
   });
 });

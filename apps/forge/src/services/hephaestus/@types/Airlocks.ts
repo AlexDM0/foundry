@@ -29,42 +29,45 @@ export interface MergeAgentReading {
   report: unknown;
 }
 
+/** `protoTrackKey` is the proto-track whose merge phase gates the tree; null gates it with the board's. */
 export type MergedTreeGateAsk = (
-  worktreePath: string, treeId: string, phase: GatePhase, gatedEntities: readonly EntityKey[] | undefined, ownerJobId: string | null
+  worktreePath: string, treeId: string, phase: GatePhase, gatedEntities: readonly EntityKey[] | undefined, ownerJobId: string | null, protoTrackKey: string | null
 ) => MergedTreeGate | 'running';
 
 export interface AirlocksContext {
   /** The main checkout's root, where the main line is fast-forwarded and git runs: never a project folder, as git runs at a toplevel only. */
-  repositoryRoot:          string;
+  repositoryRoot:        string;
   /**
    * Present for a tracker in a project folder of its repository: its landings take the repository's landing lock and are journaled, a
    * sibling's journaled landing requeues a slot silently, and a held main line waits only for the paths its fast-forward changes.
    */
-  sharedRepository?:       SharedRepositoryLanding;
+  sharedRepository?:     SharedRepositoryLanding;
   /**
    * `ProjectLocation.projectPrefix`, present for a tracker in a project folder of its repository only: a conflict resolution is also held
    * to the data folders, the project's folder and its reach, and the agent configuration.
    */
-  projectPrefix?:          string;
-  mainLine:                string;
-  branchNames:             BranchNames;
-  /** Where the group worktrees and the refresh worktrees live, beside the ticket worktrees. */
-  worktreesRoot:           string;
-  worktreeOf:              (ticketId: string) => string;
-  limits:                  AirlockLimits;
+  projectPrefix?:        string;
+  mainLine:              string;
+  branchNames:           BranchNames;
+  /** Where the track worktrees live, beside the ticket worktrees. */
+  worktreesRoot:         string;
+  worktreeOf:            (ticketId: string) => string;
+  limits:                AirlockLimits;
   /** With the per-job ref denies holding, a target moved by someone else requeues silently; an unconfined job may have moved it itself. */
-  refDeniesHold:           boolean;
-  hold:                    AirlockHoldRunner;
+  refDeniesHold:         boolean;
+  hold:                  AirlockHoldRunner;
   /**
    * The gate of the tree with the gates of `phase` (`merge` for an Airlock's merged tree, the row's own phase for a stale green), read afresh
    * as the run starts, and `running` until a later ask finds its outcome. `gatedEntities` names whose gates run, absent every entity's.
    * `ownerJobId` is the merge job whose slot waits on the run, `null` for a stale green's: a run whose owner left the board stops.
    */
-  mergedTreeGateOf:        MergedTreeGateAsk;
+  mergedTreeGateOf:      MergedTreeGateAsk;
   /** The agent's configuration names, which a resolution may not change, and its attribution. */
-  agentNaming:             AgentNaming;
+  agentNaming:           AgentNaming;
   /** After the hold its outcome settled, the run's kept outcome goes, so the next gate of the same tree runs again. */
-  mergedTreeGateSettled:   (worktreePath: string, treeId: string, phase: GatePhase, gatedEntities: readonly EntityKey[] | undefined, gate: MergedTreeGate) => void;
+  mergedTreeGateSettled:   (
+    worktreePath: string, treeId: string, phase: GatePhase, gatedEntities: readonly EntityKey[] | undefined, gate: MergedTreeGate, protoTrackKey: string | null
+  ) => void;
   /** Stops every merged-tree gate still running in the worktree and awaits its end: the slot that freed it no longer waits on its outcome. */
   stopMergedTreeGatesIn:   (worktreePath: string) => Promise<void>;
   mergeAgentReadingOf:     (job: Readonly<Job>) => MergeAgentReading;
@@ -95,7 +98,7 @@ export interface AirlocksContext {
   redHandoffResumes:       number;
   /** `pause` opens no new slot; a slot already open finishes. */
   dispatchIsStopped:       () => boolean;
-  /** A removal git declined after a refresh or a release: Hephaestus logs it and shows it as a notice while the leftover stands. */
+  /** A removal git declined after a track's Merge to main: Hephaestus logs it and shows it as a notice while the leftover stands. */
   reportDeclinedCleanup:   (declined: DeclinedCleanup) => void;
   /** A constitution on the main line's tip as git answers for its project path, read afresh at each call. */
   mainConstitutionOf:      (constitutionPath: string) => MainConstitutionReading;
@@ -104,9 +107,9 @@ export interface AirlocksContext {
 }
 
 export interface DeclinedCleanup {
-  cleanup:     'refresh' | 'release';
-  groupBranch: string;
-  /** Why git declined, as `GroupWorktrees` hands it back. */
+  cleanup:     'track-merged';
+  trackBranch: string;
+  /** Why git declined, as `TrackWorktrees` hands it back. */
   problem:     GitProblem;
 }
 

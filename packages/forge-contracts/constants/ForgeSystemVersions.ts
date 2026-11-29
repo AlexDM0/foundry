@@ -9,6 +9,6 @@ import type { VersionsDocument } from 'system-versions/VersionsDocument';
  * minimum only to retire what the registry keeps. What each version changed is `apps/forge/docs/reference/hephaestus-api.md`, "System versions".
  */
 export const FORGE_SYSTEM_VERSIONS: VersionsDocument = {
-  current:          { major: 4, minor: 5 },
-  minimumSupported: { major: 4, minor: 0 },
+  current:          { major: 5, minor: 0 },
+  minimumSupported: { major: 5, minor: 0 },
 };

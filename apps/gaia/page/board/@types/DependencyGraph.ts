@@ -10,18 +10,22 @@ export interface DependencyGraphItem {
 /** How the graph reads an item that is not a ticket. */
 export interface DependencyGraphReaders<Item extends DependencyGraphItem> {
   /** A settled item no longer holds its dependents back. */
-  settlesDependents: (item: Item) => boolean;
+  settlesDependents:   (item: Item) => boolean;
+  /** Whether a dependency no longer holds back this one dependent; `settlesDependents` decides every edge when absent. */
+  settlesDependentOf?: (dependency: Item, dependent: Item) => boolean;
   /** Links between items of different primary groups become cross-group links. */
-  primaryGroupKeyOf: (item: Item) => string | null;
+  primaryGroupKeyOf:   (item: Item) => string | null;
   /** An open item left out of the waves is drawn nowhere, yet still holds its dependents back; every open item enters when absent. */
-  entersWaves?:      (item: Item) => boolean;
+  entersWaves?:        (item: Item) => boolean;
 }
 
 /** What the dependency views need of a ticket; a board ticket with its facts is one. */
 export interface DependencyGraphTicket extends DependencyGraphItem {
   status:        BoardTicketStatus;
-  /** The forge's own facts: whether the ticket settles what depends on it, and the priority it runs at. */
-  facts:         Pick<BoardTicketFactsDocument, 'settlesADependency' | 'resolvedPriority'>;
+  /** The forge's own facts: whether the ticket settles what depends on it on its own line and on another, and the priority it runs at. */
+  facts:         Pick<BoardTicketFactsDocument, 'settlesADependency' | 'settlesADependencyOnAnotherLine' | 'resolvedPriority'>;
+  /** The track it lands on; `null` on the main line. */
+  track:         string | null;
   /** Primary epic first. */
   memberOfEpics: readonly { key: string }[];
 }

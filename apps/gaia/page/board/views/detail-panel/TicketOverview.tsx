@@ -34,6 +34,7 @@ import type {
   TicketJobControlsModel,
   TicketOverviewModel
 } from './TicketOverviewModel.ts';
+import { WhereItLands } from './WhereItLands.tsx';
 
 /** The state card: Flint's slot on the strip ground beside what the ticket's job does now, or why nothing works on it. */
 function NowCard({ now }: { readonly now: NowCardModel }) {
@@ -171,6 +172,7 @@ export function TicketOverview({ ticketId, model }: { readonly ticketId: string;
         </ul>
       )}
       {model.documents === null ? null : <TitledBlock title="Documents" rule="above"><TicketDocumentRows documents={model.documents} /></TitledBlock>}
+      {model.whereItLands === null ? null : <WhereItLands key={ticketId} ticketId={ticketId} model={model.whereItLands} />}
       {model.nextSteps === null ? null : <TitledBlock title="Next" rule="above"><NumberedSteps steps={model.nextSteps} /></TitledBlock>}
       {model.otherMoves.length === 0 ? null : (
         <TitledBlock title="Other moves" rule="above">

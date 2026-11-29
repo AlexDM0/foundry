@@ -96,10 +96,10 @@ function airlockAgentHistoryOf(board: Board, job: Readonly<Job>): AirlockAgentHi
   let resumes = 0;
   let newestEnding: AirlockAgentHistory['newestEnding'] = null;
   for (const record of board.logRecordsSoFar()) {
-    if (record.kind === 'job-launched' && record.fields.parentJobId === job.id) {
+    if (record.kind === 'job-launched' && record.fields.parentJobId === job.id && record.fields.kind !== 'refresh') {
       launchByJobId.set(record.jobId, { attempt: record.fields.attempt, role: record.fields.role, ...entityAndStageOf(record.fields) });
       const isFresh = newestEnding?.outcome === 'replaced' || record.fields.role === 'conflict-re-reviewer'
-        || (record.fields.stage === PACKAGE_BUILD_STAGE_NUMBER && startsAFreshSession(board, record.jobId, record.fields));
+        || (record.fields.stage === PACKAGE_BUILD_STAGE_NUMBER && startsAFreshSession(board, record.jobId, { ...record.fields, kind: record.fields.kind }));
       if (isFresh) freshAgentIds.add(record.jobId);
       else resumes += 1;
     }

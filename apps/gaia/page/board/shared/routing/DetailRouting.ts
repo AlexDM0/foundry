@@ -1,7 +1,7 @@
 /**
  * How a board view opens the detail panel in place: the tab it shows, the detail open over it, and the openers. Every opener keeps the
- * tab, so the panel slides over the view the viewer is on; a second click on what is open closes it. The shell provides the value from
- * the board's route; without one a view reads the Kanban with nothing open, its links under the mounted board.
+ * tab and a track's page on it, so the panel slides over the view the viewer is on; a second click on what is open closes it. The shell
+ * provides the value from the board's route; without one a view reads the Kanban with nothing open, its links under the mounted board.
  */
 import { createContext, useContext } from 'react';
 
@@ -11,6 +11,8 @@ import { DetailRoute, type DetailItem, type DetailTab } from './DetailRoute.ts';
 
 export interface DetailRouting {
   readonly tab:          DetailTab;
+  /** The page on the tab a detail opens over and keeps, a track's page; `null` over the tab itself. */
+  readonly pageItem:     string | null;
   /** What the panel shows now, `null` while it is closed; a view marks that item `data-selected`. */
   readonly openItem:     DetailItem | null;
   /** The link an opener points at: it opens `item` over this tab, or closes the panel when `item` is already open. */
@@ -26,13 +28,15 @@ export function detailRoutingOf(
   openItem: DetailItem | null,
   navigate: (route: BoardRoute) => void,
   hrefOf: (route: BoardRoute) => string,
+  pageItem: string | null = null,
 ): DetailRouting {
   return {
     tab,
+    pageItem,
     openItem,
-    openerHrefOf: (item) => hrefOf(DetailRoute.openerRouteOf(tab, openItem, item)),
-    toggle:       (item) => navigate(DetailRoute.openerRouteOf(tab, openItem, item)),
-    close:        () => navigate({ tab, item: null }),
+    openerHrefOf: (item) => hrefOf(DetailRoute.openerRouteOf(tab, openItem, item, pageItem)),
+    toggle:       (item) => navigate(DetailRoute.openerRouteOf(tab, openItem, item, pageItem)),
+    close:        () => navigate({ tab, item: pageItem }),
     isOpen:       (item) => DetailRoute.detailItemsAreEqual(openItem, item),
   };
 }

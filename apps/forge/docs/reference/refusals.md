@@ -112,8 +112,7 @@ reaches; it is listed so a grep of a code ends here.
 
 Words here: [ticket](../glossary.md#ticket), [task](../glossary.md#task), [row](../glossary.md#row),
 [draft ticket](../glossary.md#draft-ticket), [ticket hold](../glossary.md#ticket-hold),
-[review bar](../glossary.md#review-bar), [group](../glossary.md#group), [release ticket](../glossary.md#release-ticket),
-[Customs](../glossary.md#customs).
+[review bar](../glossary.md#review-bar), [track](../glossary.md#track), [Customs](../glossary.md#customs).
 
 <details open>
 <summary>62 sentences</summary>
@@ -149,7 +148,6 @@ Words here: [ticket](../glossary.md#ticket), [task](../glossary.md#task), [row](
 | `is held, so it is not claimed` | `claim-of-a-held-ticket` | Never printed: `Board.claimTickets` has no caller. | Nothing to do. | |
 | `is under review: its review row #<task> is in progress` | `claim-under-review` | Never printed: `Board.claimTickets` has no caller. | Nothing to do. | |
 | `and --after names a predecessor that is in-review` | `claim-after-a-ticket-not-in-review` | Never printed: `Board.claimTickets` has no caller. | Nothing to do. | |
-| `the two are not in one release bundle of the same group` | `claim-after-a-ticket-outside-the-bundle` | Never printed: `Board.claimTickets` has no caller. | Nothing to do. | |
 | `it does not wait on #<ticket>` | `claim-after-a-ticket-it-does-not-wait-on` | Never printed: `Board.claimTickets` has no caller. | Nothing to do. | |
 | `and the concurrency limit is <n>` | `concurrency-limit-reached` | Never printed: `Board.claimTickets` has no caller. | Nothing to do. | |
 | `There is no ticket #<ticket>. Run` | `unknown-dependency` | A dependency names no ticket. | Read the ids with `ticket list`. | |
@@ -180,17 +178,18 @@ Words here: [ticket](../glossary.md#ticket), [task](../glossary.md#task), [row](
 | `Ticket #<ticket> is already held.` | `ticket-already-held` | The ticket has a hold. | Run `ticket show` for its reason. | |
 | `Ticket #<ticket> is not held.` | `ticket-not-held` | `ticket unhold` on a ticket with no hold. | Nothing. | |
 | `has no interrupted job and no hold an interruption put on` | `ticket-not-interrupted` | `resume <ticket>` on a ticket whose job is not `interrupted` and whose hold, if any, does not start with `interrupted:`. | Run `ticket show` for its hold; a hold of User's is lifted with `ticket unhold`. | [cli.md](../cli.md#resume) |
-| `and its release mark was not <set or cleared>` | `release-mark-of-a-settled-ticket` | `ticket release-of` on a `delivered` or `abandoned` ticket. | Nothing. | |
-| `belongs to no group, so it cannot be a group's release ticket` | `release-mark-of-an-ungrouped-ticket` | The ticket has no group. | File it in the group. | |
-| `already has its release ticket` | `group-already-has-a-release-ticket` | A group has one open release ticket. The other form reads `is already the release ticket of group`. | Clear the mark the sentence names first, or nothing. | |
-| `is not its group's release ticket` | `ticket-is-not-a-release-ticket` | `release-of --clear` on an unmarked ticket. | Nothing. | |
-| `is not a usable group name` | `malformed-group-name` | `ticket add --group` or `ticket group` named a group that is not lower-case letters and digits in words joined by single hyphens. | Name the group as `checkout-redesign` is named. | |
-| `only in case, and a case-insensitive file system gives both one branch and one worktree` | `group-name-case-twin` | `ticket add --group` or `ticket group` named a group that differs from an existing one only in case. | Use the existing group's name. | |
-| `and it was not put into a group` | `group-of-a-settled-ticket` | `ticket group` on a `delivered` or `abandoned` ticket. | Nothing. | |
-| `a ticket stays in the group it is in` | `ticket-already-in-a-group` | `ticket group` on a ticket that has a group. | Nothing. | |
+| `would be on two tracks` | `ticket-on-two-tracks` | A filing, a `ticket epic`, a `ticket track` or an epic's track mark would leave a ticket naming two track epics, or a track epic beside a proposal of another key. | Keep one track on the ticket. | [cli.md](../cli.md#tracks) |
+| `its line is fixed once an agent picks it up` | `track-of-a-started-ticket` | `ticket track`, or a `ticket epic` that adds or removes a track epic, named a ticket past `committed`, or a `committed` one a build was launched for before. | Leave its line; abandon it and file a new ticket on the other line if the work must move. | [cli.md](../cli.md#ticket-track) |
+| `merges its track: its line cannot change` | `track-merge-ticket-line-fixed` | A move of the line of a track's merge-to-main or bring-main-in ticket. | Nothing. Abandon it to cancel the merge. | [cli.md](../cli.md#tracks) |
+| `merged its track and is <status>` | `track-merge-ticket-closed` | `ticket reopen` or `ticket status` of an abandoned or delivered track-merge ticket. | Run `track merge` or `track bring-main-in` again: the press checks the track afresh. | [cli.md](../cli.md#tracks) |
+| `has landed on track <epic>: it is delivered when the track merges to main` | `track-ticket-awaits-its-merge` | `ticket deliver --by-hand`, `ticket status`, `ticket reopen` or `ticket abandon` of a track ticket that is `reviewed`. | Merge the track to main with `track merge`. | [cli.md](../cli.md#tracks) |
+| `merges its track: only its Airlock lands it` | `track-merge-ticket-by-hand` | A by-hand move of a track-merge ticket to `reviewed` or `delivered`. | Let Hephaestus land it, or abandon it. | [cli.md](../cli.md#tracks) |
+| `is a track already: put the ticket on it` | `track-proposal-names-a-track` | A proposal (`--new-track`, `ticket track --new`) named the key of a track. | Use `--track <key>` or `ticket track --on <key>`. | [cli.md](../cli.md#tracks) |
+| `was a track and merged to main; it cannot be a track again yet` | `track-proposal-of-a-former-track` | A proposal named an epic with `mergedToMainAt`. | Propose a new key. | [cli.md](../cli.md#tracks) |
+| `it becomes a track only while its tickets are drafts or wait for review` | `track-mark-over-open-tickets` | A proposal's ticket moved to `committed` on a plain epic whose other tickets are committed, in progress, in review or reviewed. | Propose a new key, or move those tickets off the epic first. | [cli.md](../cli.md#tracks) |
+| `are not on one track, so one agent cannot work them in a row` | `claim-after-a-ticket-off-its-track` | Never printed: `Board.claimTickets` has no caller. | Nothing to do. | |
 | `and no move takes a ticket to ready for review` | `move-to-ready-for-review` | `ticket status <ticket> ready-for-review`, or another move to that status. | Close the draft with `ticket submit` or `intake close`. | |
 | `is ready for review, so it was not moved` | `move-of-a-ticket-ready-for-review` | A move of a `ready-for-review` ticket other than `ticket abandon`. | User reviews it and runs `ticket ready <ticket>`. | |
-| `and carries the release mark of group <group>` | `reopen-beside-an-open-release-ticket` | Reopening would leave two open release tickets. | Clear the other mark first. | |
 | `There is no readable ticket <reference>` | `no-readable-ticket` | No ticket has that id. A file that does not parse shows in `ticket list`. | Read the ids with `ticket list`. | [cli.md](../cli.md) |
 
 </details>
@@ -201,7 +200,7 @@ Words here: [job](../glossary.md#job), [worktree](../glossary.md#worktree),
 [product owner](../glossary.md#product-owner), [decision](../glossary.md#decision), [incident](../glossary.md#incident).
 
 <details open>
-<summary>25 sentences</summary>
+<summary>26 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -228,6 +227,7 @@ Words here: [job](../glossary.md#job), [worktree](../glossary.md#worktree),
 | `By its first bytes the picture is none of` | `picture-type-unsupported` | `POST /api/pictures` with bytes that are no PNG, JPEG, WebP or GIF, whatever its name or `Content-Type`, answered 415. | Send a picture of one of those types. | [hephaestus-api.md](hephaestus-api.md#routes) |
 | `so it cannot be recorded delivered by hand` | `ticket-has-live-job` | `ticket deliver --by-hand` while a job works the ticket. | Run `job stop` first. | [cli.md](../cli.md) |
 | `could not be read as a time, so it is not a range bound` | `chart-range-bound-unreadable` | `range`, or the `chart-range-set` command, with a bound that is no time. | Write an ISO 8601 timestamp, `start`, `now` or a signed offset. | [cli.md](../cli.md#the-boards-lifetime) |
+| `a kind this forge no longer runs` | `job-of-a-retired-kind` | A move that reopens an ended job named a job the log records as the retired kind `refresh`. | Nothing: a refresh never comes back. | |
 | `is not before --to` | `chart-range-backwards` | Two timestamps, or two bounds relative to now, out of order. | Swap them, or widen the window. | [cli.md](../cli.md#the-boards-lifetime) |
 | `is not a whole number of minutes above zero` | `chart-range-tick-unreadable` | A `chart-range-set` whose `tickMinutes` is not a whole number above zero. | Send a whole number of minutes, or `null`. | [hephaestus-api.md](hephaestus-api.md#commands) |
 | `so the board cannot be cleared under them` | `tracker-has-live-jobs` | `clear`, or the `tracker-clear` command, while a job other than the Assistant is live. | Stop the jobs, or wait until they end. | [cli.md](../cli.md#clear) |
@@ -272,7 +272,7 @@ reads its own through the Hatch.
 Words here: [epic](../glossary.md#epic).
 
 <details open>
-<summary>4 sentences</summary>
+<summary>5 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -280,6 +280,34 @@ Words here: [epic](../glossary.md#epic).
 | `There is already an epic <epic>` | `epic-already-exists` | The key is taken. | Run `epic edit`. | |
 | `There is no epic <epic>` | `unknown-epic` | A key names no epic. | Run `epic list`. | |
 | `was not removed: #<ticket> still names it` | `epic-still-named` | Tickets name the epic. Plural `still name it`. | Run `ticket epic <id> --remove <epic>` on each. | |
+| `is a track: merge it to main before removing it` | `epic-is-a-track` | `epic remove` of a track. | Run `track merge`, or move its tickets off and wait for its merge. | [cli.md](../cli.md#tracks) |
+
+</details>
+
+### Tracks
+
+Words here: [track](../glossary.md#track), [proto-track](../glossary.md#proto-track),
+[pending kind switch](../glossary.md#pending-kind-switch), [frozen track](../glossary.md#frozen-track),
+[Merge to main](../glossary.md#merge-to-main), [Bring main in](../glossary.md#bring-main-in).
+
+<details open>
+<summary>13 sentences</summary>
+
+| Printed words | Code | Cause | What to do | Home |
+| --- | --- | --- | --- | --- |
+| `is not a track` | `not-a-track` | A track verb, `ticket add --track` or `ticket track --on` named a plain epic. | Run `track list`. | [cli.md](../cli.md#tracks) |
+| `is merging to main with #<ticket>: nothing joins, reopens or lands on it until that ends` | `track-is-merging-to-main` | The track is frozen: its merge-to-main ticket is open. | Wait for the merge, or abandon the merge ticket. | [cli.md](../cli.md#tracks) |
+| `Waits on #<ticket>` | `track-has-unsettled-tickets` | `track merge` while a ticket of the track is neither reviewed, delivered nor abandoned. The list ends `and #<ticket>`. | Let those tickets land, or move them off the track. | [cli.md](../cli.md#tracks) |
+| `No ticket has landed on track <epic> yet` | `track-has-nothing-landed` | `track merge` on a track with no ticket `reviewed` or `delivered`. | Land a ticket on it first. | [cli.md](../cli.md#tracks) |
+| `already brings main in with #<ticket>` | `bring-main-in-already-open` | `track bring-main-in` while its bring-main-in ticket is open. | Wait for that ticket to land. | [cli.md](../cli.md#tracks) |
+| `is a <normal track or proto-track> already` | `track-already-of-that-kind` | `track kind` named the kind the track has. | Nothing. Run `track cancel-switch` to drop a waiting switch. | [cli.md](../cli.md#tracks) |
+| `A forge with entities runs normal tracks only` | `proto-track-beside-entities` | A proto-track was asked for, by a proposal or `track kind`, on a forge with entities. | Use a normal track. | [cli.md](../cli.md#tracks) |
+| `A proto-track copies the board's gates, and this board has no pipeline yet` | `proto-track-without-a-pipeline` | A proto-track was asked for on a board with no pipeline. | Set the pipeline up first. | [cli.md](../cli.md#tracks) |
+| `is not on track <epic>` | `switch-after-a-ticket-off-the-track` | `track kind --after` named a ticket on another line. | Name a ticket of the track. | [cli.md](../cli.md#tracks) |
+| `it lands on the track no more` | `switch-after-a-settled-ticket` | `track kind --after` named a ticket that is reviewed, delivered or abandoned. | Switch now, or name an unsettled ticket. | [cli.md](../cli.md#tracks) |
+| `has no switch waiting` | `no-pending-track-kind-switch` | `track cancel-switch` with no waiting switch. | Nothing. | [cli.md](../cli.md#tracks) |
+| `runs the board's gates; switch it to a proto-track to edit its own` | `track-level-of-a-normal-track` | `pipeline update --track`, `advise --track` or `pipeline profile --track` on a normal track. | Run `track kind <epic> proto` first. | [cli.md](../cli.md#tracks) |
+| `is landing #<ticket> now; try again once it has landed` | `track-is-landing` | `track kind` with no `--after`, or an Apply that edits the track's set, while the track's Airlock lands a ticket. | Try again after the landing, or switch with `--after`. | [cli.md](../cli.md#tracks) |
 
 </details>
 
@@ -359,7 +387,7 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 ### Pipeline setup
 
 <details open>
-<summary>43 sentences</summary>
+<summary>46 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -380,6 +408,9 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `CONSTITUTION.md on the main line changed since pipeline setup <id> opened` | `constitution-moved` | An Apply after main's `CONSTITUTION.md` changed since the record opened, to a text other than the draft's. | Start the update again. | [Apply](../cli.md#apply) |
 | `The constitution of entity <key> on the main line changed since the Apply of pipeline setup <id> read it` | `constitution-moved` | An Apply over entities whose stage 2 finds main without an entity's drafted text. | Apply again. | [Apply](../cli.md#apply) |
 | `The Apply would remove or rename entity <key>, and ticket #<id> names it` | `entity-named-by-tickets` | An Apply whose draft no longer holds an entity of the stored pipeline that a ticket neither delivered nor abandoned names (E91). | Give the ticket another entity with `ticket entity`, or let it land, then apply again. | [Apply](../cli.md#apply) |
+| `changed since this draft first edited them` | `track-gates-moved` | Apply, while a proto-track's stored set changed since the draft first edited it. | Discard the track's edits and edit again. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
+| `The draft edits tracks that run the board's gates now` | `track-edits-of-a-normal-track` | Apply, while an edited track is a normal track. | Undo those edits first. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
+| `a forge with entities runs normal tracks only. Switch them to normal tracks first` | `entities-beside-proto-tracks` | Apply or the entities step, while the draft adds entities beside a proto-track or a waiting switch to one. | Switch those tracks to normal tracks first. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `This pipeline cannot turn into entities yet` | `entities-while-tickets-in-flight` | An Apply of a draft with entities over a stored pipeline without them while a ticket is in progress, in review or reviewed (E94). | Apply once those tickets land. | [Apply](../cli.md#apply) |
 | `CONSTITUTION.md on the main line could not be read` | `main-constitution-unreadable` | An Apply, `pipeline update` or `advise` whose read of main's `CONSTITUTION.md` git could not answer; exit 2. | Check the repository with git, then run it again. | [Apply](../cli.md#apply) |
 | `has no agent yet, so the agent step was not continued` | `setup-agent-not-chosen` | `pipeline continue <S> agent` on a record that holds no agent. | Choose the agent's program with `pipeline agent`. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
@@ -408,6 +439,7 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `The constitution of pipeline setup <id> is at revision` | `constitution-draft-stale` | User's edit carried an older revision. | Read it again, then edit. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `The draft pipeline of pipeline setup <id> is at revision` | `pipeline-draft-stale` | A draft edit carried an older revision. | Read it again, then edit. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `names no change` | `no-draft-edits` | A draft edit with no change in it. Never printed: an empty edit list is refused first, as `malformed-setup-command`. | Name at least one change. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
+| `its agent proposed <field>` | `agent-draft-edit-outside-its-level` | The pipeline agent proposed a track's field while its record was not opened at that track, or a field outside the track its record was opened at. | Propose only the fields of the record's level. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `keeps the name its field gives it` | `draft-edit-name-mismatch` | A gate or prepare step edit whose value names another name than its field. | Use the field's name. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `The prepare steps were not reordered` | `prepare-order-not-a-reorder` | A prepare order that does not name each prepare step once. | Name each prepare step once. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `has no edit <id>` | `unknown-setup-edit` | Undo named an edit the record does not hold. | Read the record's edits again. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
@@ -424,11 +456,10 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 ### Airlocks and landing
 
 Words here: [Airlock](../glossary.md#airlock), [Pass](../glossary.md#pass), [sweep](../glossary.md#sweep),
-[target](../glossary.md#target), [group](../glossary.md#group), [release ticket](../glossary.md#release-ticket),
-[incident](../glossary.md#incident).
+[target](../glossary.md#target), [track](../glossary.md#track), [incident](../glossary.md#incident).
 
 <details open>
-<summary>12 sentences</summary>
+<summary>11 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -443,7 +474,6 @@ Words here: [Airlock](../glossary.md#airlock), [Pass](../glossary.md#pass), [swe
 | `holds the <target> Airlock, and a target merges one ticket at a time` | `airlock-held` | Never printed: the Airlock sweep in a Pass tries this claim, drops a refusal, and derives the claim again later in the sweep or in the next Pass. | Nothing to do. | |
 | `is not queued to merge into <target>` | `merge-candidate-not-queued` | Never printed: the Airlock sweep in a Pass tries this claim, drops a refusal, and derives the claim again later in the sweep or in the next Pass. | Nothing to do. | |
 | `queued to merge first` | `higher-priority-queued` | Never printed: the Airlock sweep in a Pass tries this claim, drops a refusal, and derives the claim again later in the sweep or in the next Pass. | Nothing to do. | |
-| `is not refreshed: its release ticket` | `refresh-beside-a-queued-release` | Never printed: the Airlock sweep in a Pass tries this claim, drops a refusal, and derives the claim again later in the sweep or in the next Pass. | Nothing to do. | |
 
 </details>
 
@@ -513,7 +543,7 @@ Words here: [Hatch](../glossary.md#hatch), [Bouncer](../glossary.md#bouncer), [r
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
 | `this job's role may not run it` | `command-not-allowed-for-role` | The Bouncer has no row for this command and role. | An agent stops and reports it. User runs it from a terminal. | |
-| `a worker files only a low finding` | `worker-filing-flag` | A worker's filing with flags a finding may not take. | A worker files with `--priority low` and the allowed flags; Hephaestus adds the finder dependency and group. | |
+| `a worker files only a low finding` | `worker-filing-flag` | A worker's filing with flags a finding may not take. | A worker files with `--priority low` and the allowed flags; Hephaestus adds the finder dependency and the track. | |
 | `this job has already filed as many findings as one job may` | `worker-filing-limit` | `WORKER_FILINGS_PER_JOB` (10) reached. | Put the rest in the Handoff. | |
 | `it changes only a draft ticket this job filed` | `not-own-draft` | A product owner reached for a ticket it did not file, or one past `draft`. | Touch only its own draft tickets. | |
 | `it sets the entity only of a draft ticket this job filed, or of a ticket ready for review or committed` | `not-own-draft-or-unclaimed-ticket` | A product owner's `ticket entity` named another job's draft, or a ticket past `committed`. | Assign only its own draft tickets and tickets ready for review or committed. | |
@@ -609,7 +639,8 @@ These sentences come from `cli/` as text and carry no code.
 
 | Refused by | Where |
 | --- | --- |
-| [Customs](../glossary.md#customs): a report refused, routed to a resume or an incident | `src/services/lifecycle/Customs.ts` |
+| [Customs](../glossary.md#customs): a report refused, routed to a resume or an incident, `main-not-merged-in` among them (a track-merge ticket's build whose HEAD lacks the main tip its [line merge](../glossary.md#line-merge) recorded) | `src/services/lifecycle/Customs.ts`, `src/services/lifecycle/CustomsHistoryChecks.ts` |
+| The Airlock's `merge-refused` causes, `merge-behind-track` among them (a merge-to-main ticket's branch lacks its track's tip) | `src/services/hephaestus/constants/AirlockCauses.ts` |
 | Landing: `target-moved`, `dirty-checkout`, `acceptance-waived` and the rest, with the action each leads to | `src/services/hephaestus/AirlockLandings.ts` |
 | The Hatch ladder: which check refuses a relayed command, in order | `src/services/control/Bouncer.ts` |
 | HTTP guards: `forbidden`, `unauthorized`, `not-ready`, `not-found` | [Hephaestus API](hephaestus-api.md) |

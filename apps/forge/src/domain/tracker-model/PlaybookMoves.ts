@@ -89,6 +89,7 @@ export class PlaybookMoves {
     const documentsHold = ticket.frontmatter.hold === undefined && this.input.dispatchQueries.ticketIsHeldByItsDocuments(ticket) ? { hold: DOCUMENTS_HOLD_REASON } : {};
     return {
       ...ticket.frontmatter,
+      line:        this.input.records.lineOfTicket(ticket),
       ...documentsHold,
       mergeQueued: this.input.mergeQueueMarks.ticketIsMergeQueued(ticket.frontmatter.id),
       ...(stage === undefined ? {} : { stage: { ...stage } }),
@@ -102,7 +103,7 @@ export class PlaybookMoves {
     switch (step.kind) {
       case 'launch-build':
         return this.input.jobRules.launchJob({
-          kind: 'build', role: 'builder', ticketIds: [step.ticketId], parentJobId: null, attempt: step.attempt, target: step.base, ...launchStageOf(step)
+          kind: 'build', role: 'builder', ticketIds: [step.ticketId], parentJobId: null, attempt: step.attempt, target: step.target, ...launchStageOf(step)
         }, at).logged;
       case 'launch-review':
         return this.input.jobRules.launchJob({

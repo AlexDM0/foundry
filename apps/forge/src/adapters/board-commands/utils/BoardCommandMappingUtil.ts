@@ -3,8 +3,13 @@
  * field, each readonly array copied into the model's form. One branch per kind, so a kind the contract adds fails the typecheck until it
  * is mapped here.
  */
-import type { PipelineAgentDocument, PipelineToolRequestDocument }                      from 'forge-contracts/BoardAgentDocuments';
-import type { ChartRangeRequest, DecisionAnswerFormDocument, PictureReferenceDocument } from 'forge-contracts/BoardCommand';
+import type { PipelineAgentDocument, PipelineToolRequestDocument } from 'forge-contracts/BoardAgentDocuments';
+import type {
+  BoardTicketLineChoiceDocument,
+  ChartRangeRequest,
+  DecisionAnswerFormDocument,
+  PictureReferenceDocument
+} from 'forge-contracts/BoardCommand';
 import type {
   AgentStepSettingsDocument,
   EntityDraftEditDocument,
@@ -12,7 +17,8 @@ import type {
   PipelineDraftEditDocument,
   PipelineEntityDefinitionDocument,
   PipelineGateDocument,
-  PipelineStepsDraftEditDocument
+  PipelineStepsDraftEditDocument,
+  TrackDraftEditDocument
 } from 'forge-contracts/BoardPipelineDocuments';
 import type { CommentAnchorDocument, DiagramAnchorDocument, LineRangeDocument } from 'forge-contracts/TicketDocumentsDocument';
 
@@ -29,9 +35,11 @@ import type {
   EntityDraftEdit,
   PipelineDraftEdit,
   PipelineEntityDefinition,
-  PipelineStepsDraftEdit
+  PipelineStepsDraftEdit,
+  TrackDraftEdit
 } from '../../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { CommentAnchor, DiagramAnchor, LineRange }                     from '../../../domain/tracker-model/@types/TicketDocument.ts';
+import type { TicketLineChoice }                                            from '../../../domain/tracker-model/@types/Track.ts';
 import type { ChartRangeRequest as ForgeChartRangeRequest, ControlCommand } from '../../../shared/@types/ControlCommand.ts';
 import type { BoardContractCommand }                                        from './BoardCommandReadingUtil.ts';
 
@@ -121,6 +129,29 @@ function stepsEditOf(edit: PipelineStepsDraftEditDocument): PipelineStepsDraftEd
   }
 }
 
+function trackEditOf(edit: TrackDraftEditDocument): TrackDraftEdit {
+  return edit.target === 'gate'
+    ? { target: 'gate', name: edit.name, value: edit.value === null ? null : gateOf(edit.value) }
+    : { target: 'phase-order', phase: edit.phase, names: [...edit.names] };
+}
+
+/** A new track's proposal names its kind `trackKind` on the wire, where the model's proposal calls it `kind`. */
+function lineChoiceOf(line: BoardTicketLineChoiceDocument): TicketLineChoice {
+  switch (line.kind) {
+    case 'main-line':
+      return { kind: 'main-line' };
+    case 'track':
+      return { kind: 'track', epicKey: line.epicKey };
+    case 'new-track':
+      return {
+        kind:     'new-track',
+        proposal: {
+          epicKey: line.epicKey, title: line.title, kind: line.trackKind, ...optionalOf('reason', line.reason)
+        },
+      };
+  }
+}
+
 function entityEditOf(edit: EntityDraftEditDocument): EntityDraftEdit {
   switch (edit.target) {
     case 'role':
@@ -155,6 +186,8 @@ function draftEditOf(edit: PipelineDraftEditDocument): PipelineDraftEdit {
       return { target: 'entity', entityKey: edit.entityKey, value: entityDefinitionOf(edit.value) };
     case 'within-entity':
       return { target: 'within-entity', entityKey: edit.entityKey, edit: entityEditOf(edit.edit) };
+    case 'within-track':
+      return { target: 'within-track', epicKey: edit.epicKey, edit: trackEditOf(edit.edit) };
     default:
       return stepsEditOf(edit);
   }
@@ -202,7 +235,12 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'chart-range-set':    (command) => ({ kind: 'chart-range-set', range: chartRangeOf(command.range) }),
   'decision-answer':    (command) => ({ kind: 'decision-answer', decisionId: command.decisionId, answer: answerOf(command.answer) }),
   'gate-profile-start': (command) => ({
-    kind: 'gate-profile-start', setupId: command.setupId, gateName: command.gateName, phase: command.phase, ...optionalOf('entity', command.entity)
+    kind:     'gate-profile-start',
+    setupId:  command.setupId,
+    gateName: command.gateName,
+    phase:    command.phase,
+    ...optionalOf('entity', command.entity),
+    ...optionalOf('track', command.track),
   }),
   'gate-profile-stop': (command) => ({ kind: 'gate-profile-stop', profileRunId: command.profileRunId }),
   'intake-close':      (command) => ({
@@ -218,7 +256,7 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'job-stop':              (command) => ({ kind: 'job-stop', jobId: command.jobId, mode: command.mode }),
   'merge-accept':          (command) => ({ kind: 'merge-accept', ticketReference: command.ticketReference }),
   'merge-update':          (command) => ({ kind: 'merge-update', ticketReference: command.ticketReference }),
-  'pipeline-agent-advise': (command) => ({ kind: 'pipeline-agent-advise', ...optionalOf('entity', command.entity) }),
+  'pipeline-agent-advise': (command) => ({ kind: 'pipeline-agent-advise', ...optionalOf('entity', command.entity), ...optionalOf('track', command.track) }),
   'pipeline-agent-set':    (command) => ({
     kind:  'pipeline-agent-set',
     agent: agentOf(command.agent),
@@ -266,7 +304,7 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
     kind: 'pipeline-setup-step', setupId: command.setupId, step: command.step, move: command.move
   }),
   'pipeline-tools-set':     (command) => ({ kind: 'pipeline-tools-set', tools: toolsOf(command.tools) }),
-  'pipeline-update-start':  (command) => ({ kind: 'pipeline-update-start', ...optionalOf('entity', command.entity) }),
+  'pipeline-update-start':  (command) => ({ kind: 'pipeline-update-start', ...optionalOf('entity', command.entity), ...optionalOf('track', command.track) }),
   'ticket-deliver-by-hand': (command) => ({
     kind: 'ticket-deliver-by-hand', ticketReference: command.ticketReference, ...optionalOf('branch', command.branch), ...optionalOf('commit', command.commit)
   }),
@@ -275,11 +313,18 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'ticket-park':    (command) => ({
     kind: 'ticket-park', ticketReference: command.ticketReference, reason: command.reason, ...optionalOf('incidentId', command.incidentId)
   }),
-  'ticket-priority':      (command) => ({ kind: 'ticket-priority', ticketReference: command.ticketReference, priority: command.priority }),
-  'ticket-ready':         (command) => ({ kind: 'ticket-ready', ticketReferences: [...command.ticketReferences] }),
-  'ticket-unhold':        (command) => ({ kind: 'ticket-unhold', ticketReference: command.ticketReference }),
-  'tracker-clear':        (command) => ({ kind: 'tracker-clear', scope: command.scope }),
-  'ticket-document-save': (command) => ({
+  'ticket-priority':     (command) => ({ kind: 'ticket-priority', ticketReference: command.ticketReference, priority: command.priority }),
+  'ticket-ready':        (command) => ({ kind: 'ticket-ready', ticketReferences: [...command.ticketReferences] }),
+  'ticket-unhold':       (command) => ({ kind: 'ticket-unhold', ticketReference: command.ticketReference }),
+  'ticket-track-set':    (command) => ({ kind: 'ticket-track-set', ticketReferences: [...command.ticketReferences], line: lineChoiceOf(command.line) }),
+  'track-bring-main-in': (command) => ({ kind: 'track-bring-main-in', epicKey: command.epicKey }),
+  'track-kind-set':      (command) => ({
+    kind: 'track-kind-set', epicKey: command.epicKey, trackKind: command.trackKind, afterTicketReference: command.afterTicketReference
+  }),
+  'track-kind-switch-cancel': (command) => ({ kind: 'track-kind-switch-cancel', epicKey: command.epicKey }),
+  'track-merge-to-main':      (command) => ({ kind: 'track-merge-to-main', epicKey: command.epicKey }),
+  'tracker-clear':            (command) => ({ kind: 'tracker-clear', scope: command.scope }),
+  'ticket-document-save':     (command) => ({
     kind: 'ticket-document-save', ticketReference: command.ticketReference, document: command.document, baseVersion: command.baseVersion, markdown: command.markdown
   }),
   'ticket-document-comment': (command) => ({

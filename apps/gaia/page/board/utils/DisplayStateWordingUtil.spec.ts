@@ -1,6 +1,7 @@
 /**
  * The state words. The cases that matter are the repeat review, the one label carrying a number, a stored word that is no display state,
- * also one named like an object property, and the words of an interrupted job's wait.
+ * also one named like an object property, the words of an interrupted job's wait, and a track's ticket landed on its track, which awaits
+ * the merge with main where a main-line ticket awaits its merge.
  */
 import { expect, test } from 'bun:test';
 
@@ -23,4 +24,11 @@ test('only a display state reads as one, never a job\'s interruption wait', () =
 
 test('a job interrupted by a network outage or a lost supervision reads as its wait', () => {
   expect([DisplayStateWordingUtil.labelOf('network-outage'), DisplayStateWordingUtil.labelOf('not-supervised')]).toEqual(['Network outage', 'Not supervised']);
+});
+
+test('a track\'s ticket landed on its track awaits the merge with main, a main-line one its own merge', () => {
+  expect(DisplayStateWordingUtil.ticketStateLabelOf('reviewed', 2, { track: 'example-checkout' })).toBe('Awaiting merge with main');
+  expect(DisplayStateWordingUtil.ticketStateLabelOf('reviewed', 2, { track: null })).toBe('Awaiting merge');
+  expect(DisplayStateWordingUtil.ticketStateLabelOf('re-review', 2, { track: 'example-checkout' })).toBe('Reviewing (round 2)');
+  expect(DisplayStateWordingUtil.awaitsMergeWithMain('in-review', { track: 'example-checkout' })).toBe(false);
 });

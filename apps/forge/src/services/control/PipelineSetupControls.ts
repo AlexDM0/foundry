@@ -21,6 +21,8 @@ import type {
   PipelineDraftEdit,
   PipelineDraftField,
   PipelineSetup,
+  PipelineSetupLevel,
+  PipelineSetupLevelAway,
   PipelineSetupOpening,
   PipelineSetupStep,
   SetupQuestionReply
@@ -140,6 +142,15 @@ function entityFieldOf(command: SentCommand): EntityKey | undefined {
   return Object.hasOwn(command, 'entity') ? textFieldOf(command, 'entity') : undefined;
 }
 
+/** The level an update or advise opens at: an entity, a proto-track, or the board; naming both an entity and a track is malformed. */
+function openingLevelFieldOf(command: SentCommand): PipelineSetupLevel {
+  const entityKey = entityFieldOf(command);
+  const epicKey   = Object.hasOwn(command, 'track') ? textFieldOf(command, 'track') : undefined;
+  if (entityKey !== undefined && epicKey !== undefined) refuseMalformedSetupCommand(command.kind, 'track');
+  if (entityKey !== undefined) return { kind: 'entity', entityKey };
+  return epicKey === undefined ? { kind: 'board' } : { kind: 'track', epicKey };
+}
+
 function draftEditsFieldOf(command: SentCommand): PipelineDraftEdit[] {
   const edits = fieldOf(command, 'edits');
   if (!Array.isArray(edits) || edits.length === 0) refuseMalformedSetupCommand(command.kind, 'edits');
@@ -236,9 +247,16 @@ function agentTakesAMessage(board: Board, agentJobId: string): boolean {
   return board.endedJobOutcomeOf(agentJobId)?.outcome === 'closed';
 }
 
-/** A new pipeline agent for the record, or for one entity's part of it: launched by User's command alone, never by the lifecycle. */
+/**
+ * A new pipeline agent for the record, or for one entity's part of it: launched by User's command alone, never by the lifecycle. A
+ * proto-track's agent serves the board's part of the record, scoped by the track the record opened at.
+ */
 function startedAgentOf(changed: PipelineSetupChanged, change: BoardTransaction, entityKey?: EntityKey): PipelineSetupChanged {
-  const launched = change.board.startPipelineAgent(change.at, entityKey);
+  const openedAtTrack = entityKey === undefined ? changed.setup.openedAtTrack : undefined;
+  const level: PipelineSetupLevelAway | undefined = entityKey !== undefined
+    ? { kind: 'entity', entityKey }
+    : openedAtTrack === undefined ? undefined : { kind: 'track', epicKey: openedAtTrack };
+  const launched = change.board.startPipelineAgent(change.at, level);
   const attached = change.board.attachSetupAgent(changed.setup.setupId, launched.job.id, null, entityKey);
   return { setup: attached.setup, logged: [...changed.logged, ...launched.logged] };
 }
@@ -292,9 +310,9 @@ function startSetup(command: CommandOf<'pipeline-setup-start'>, change: BoardTra
  * stored pipeline has no entity for; its billing is the stored one, none when the pipeline stores none, and its constitution main's text
  * with the stored sources of that very text.
  */
-function updateOpeningOf(mode: 'update' | 'advise', change: BoardTransaction, context: ControlContext, entityKey: EntityKey | undefined): PipelineSetupOpening {
+function updateOpeningOf(mode: 'update' | 'advise', change: BoardTransaction, context: ControlContext, level: PipelineSetupLevel): PipelineSetupOpening {
   requireReadablePipeline(change);
-  change.board.refuseASetupLevelThePipelineLacks(change.board.pipeline(), entityKey);
+  change.board.refuseASetupLevelThePipelineLacks(change.board.pipeline(), level);
   const billing = change.board.pipeline()?.billing ?? null;
   const agent = change.board.pipeline()?.agent ?? null;
   const constitutionOpening = change.board.pipeline() === null ? { mainConstitution: null, storedAnnotations: [] } : openingConstitutionOf(change, context);
@@ -303,16 +321,16 @@ function updateOpeningOf(mode: 'update' | 'advise', change: BoardTransaction, co
   };
 }
 
-/** An update or advise record opened at its level: at an entity, the record names that entity and holds its part. */
-function openedAtLevelOf(mode: 'update' | 'advise', change: BoardTransaction, context: ControlContext, entityKey: EntityKey | undefined): PipelineSetupChanged {
-  const opened = change.board.openSetup(updateOpeningOf(mode, change, context, entityKey), change.at);
-  if (entityKey === undefined) return opened;
-  return { setup: change.board.openSetupAtEntity(opened.setup.setupId, entityKey).setup, logged: opened.logged };
+/** An update or advise record opened at its level: at an entity or a proto-track, the record names that level. */
+function openedAtLevelOf(mode: 'update' | 'advise', change: BoardTransaction, context: ControlContext, level: PipelineSetupLevel): PipelineSetupChanged {
+  const opened = change.board.openSetup(updateOpeningOf(mode, change, context, level), change.at);
+  if (level.kind === 'board') return opened;
+  return { setup: change.board.openSetupAtLevel(opened.setup.setupId, level).setup, logged: opened.logged };
 }
 
 /** An update at an entity names that level, so a resume opens that entity's session and none at the forge. */
 function startUpdate(command: CommandOf<'pipeline-update-start'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
-  return openedAtLevelOf('update', change, context, entityFieldOf(command));
+  return openedAtLevelOf('update', change, context, openingLevelFieldOf(command));
 }
 
 /**
@@ -320,8 +338,8 @@ function startUpdate(command: CommandOf<'pipeline-update-start'>, change: BoardT
  * an entity, the session is that entity's.
  */
 export function startAdvice(command: CommandOf<'pipeline-agent-advise'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
-  const entityKey = entityFieldOf(command);
-  return startedAgentOf(openedAtLevelOf('advise', change, context, entityKey), change, entityKey);
+  const level = openingLevelFieldOf(command);
+  return startedAgentOf(openedAtLevelOf('advise', change, context, level), change, level.kind === 'entity' ? level.entityKey : undefined);
 }
 
 function setBilling(command: CommandOf<'pipeline-setup-billing'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
@@ -451,7 +469,8 @@ function editConstitution(command: CommandOf<'pipeline-constitution-edit'>, chan
   const draftedFrom = sourcesFieldOf(command);
   if (markdown === undefined && draftedFrom === undefined) refuseMalformedSetupCommand(command.kind, 'markdown');
   const entityKey = entityFieldOf(command);
-  if (change.board.pipelineSetup()?.setupId === setupId) change.board.refuseASetupLevelThePipelineLacks(change.board.pipelineSetup()?.draft ?? null, entityKey);
+  const level: PipelineSetupLevel = entityKey === undefined ? { kind: 'board' } : { kind: 'entity', entityKey };
+  if (change.board.pipelineSetup()?.setupId === setupId) change.board.refuseASetupLevelThePipelineLacks(change.board.pipelineSetup()?.draft ?? null, level);
   const edit    = { revision, ...(markdown === undefined ? {} : { markdown }), ...(draftedFrom === undefined ? {} : { draftedFrom }) };
   const changed = change.board.editConstitution(setupId, edit, change.at, entityKey);
   const constitution = entityKey === undefined ? changed.setup.constitution : changed.setup.entities?.[entityKey]?.constitution ?? null;

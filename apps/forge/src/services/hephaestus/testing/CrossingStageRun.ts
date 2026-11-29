@@ -108,6 +108,7 @@ function observationOf(jobId: string, report: unknown, gate: GateObservation) {
     gate,
     sandboxRefusal:   null,
     targetCatchUp:    { verdict: 'not-checked' as const },
+    lineMerge:        { verdict: 'not-started' as const },
     mainMerge:        null,
     conflictReReview: null,
   };

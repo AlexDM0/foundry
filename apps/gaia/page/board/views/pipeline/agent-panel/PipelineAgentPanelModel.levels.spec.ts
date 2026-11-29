@@ -1,11 +1,12 @@
 /**
  * The pipeline agent panel at a level of monorepo mode: each level's session is its own part of the record, never another level's; the
- * line over the chat counts the other levels' open questions, the forge first; and the head and strip name the level.
+ * line over the chat counts the other levels' open questions, the forge first; the head and strip name the level; and a proto-track's
+ * agent works in the board's own part of the record, scoped to the track.
  */
 import { describe, expect, test }                                      from 'bun:test';
 import type { BoardPipelineSetupDocument, BoardSetupQuestionDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import { EXAMPLE_NOT_LAUNCHED }                                        from '../../../testing/AgentFixture.ts';
-import { pipelineBoardStateOf }                                        from '../../../testing/PipelineFixture.ts';
+import { PROTO_TRACK_FIXTURE_KEY, pipelineBoardStateOf }               from '../../../testing/PipelineFixture.ts';
 import { FORGE_LEVEL, PipelineLevelModel }                             from '../entities/PipelineLevelModel.ts';
 import { PipelineAgentPanelModel }                                     from './PipelineAgentPanelModel.ts';
 
@@ -109,5 +110,15 @@ describe('the strip at a level', () => {
   test('the forge\'s research strip and an entity\'s design strip read as in single mode', () => {
     expect(PipelineAgentPanelModel.agentStripOf('research', record, 'running', null)).toEqual(PipelineAgentPanelModel.agentStripOf('research', record, 'running'));
     expect(PipelineAgentPanelModel.agentStripOf('design', record, 'running', 'web').text).toBe('Designing the pipeline');
+  });
+});
+
+describe('at a proto-track\'s level', () => {
+  test('the session is the record\'s own, and the head names the track', () => {
+    const { setup } = pipelineBoardStateOf('proto-track-editing').pipeline;
+    if (setup === undefined || setup === null) throw new Error('the fixture proto-track-editing has no setup');
+    const trackLevel = PipelineLevelModel.trackLevelOf(PROTO_TRACK_FIXTURE_KEY);
+    expect(PipelineAgentPanelModel.levelSessionOf(setup, trackLevel, []).agentJobId).toBe(setup.record.agentJobId);
+    expect(PipelineAgentPanelModel.panelTitleOf(trackLevel)).toBe(`Pipeline agent · ${PROTO_TRACK_FIXTURE_KEY}`);
   });
 });

@@ -29,6 +29,7 @@ import type {
   BoardPipelineFlowDocument,
   BoardPipelineGateDocument,
   BoardPipelineSetupDocument,
+  BoardPipelineTrackGatesDocument,
   BoardResolvedInstructionDocument,
   BoardSetupEditDocument,
   BoardSetupEntityFactsDocument,
@@ -116,7 +117,9 @@ export type PipelineFixtureName =
   | 'header-no-usage-windows'
   | 'mono-design'
   | 'mono-editing'
-  | 'mono-live';
+  | 'mono-live'
+  | 'proto-track-live'
+  | 'proto-track-editing';
 
 export const PIPELINE_FIXTURE_SETUP_ID = 'S1';
 
@@ -210,6 +213,7 @@ export function examplePipeline(changes: Partial<BoardPipelineDefinitionDocument
     tools:            null,
     reach:            [],
     entities:         null,
+    tracks:           null,
     ...changes,
   };
 }
@@ -702,6 +706,8 @@ function setupRecord(changes: Partial<BoardSetupRecordDocument> = {}): BoardSetu
     replacesUnreadablePipeline: false,
     check:                      null,
     entities:                   null,
+    openedAtTrack:              null,
+    tracks:                     null,
     ...changes,
   };
 }
@@ -745,6 +751,7 @@ const APPLIED_PIPELINE: BoardAppliedPipelineDocument = {
   fileText:        `${JSON.stringify(PROPOSED_PIPELINE, null, 2)}\n`,
   application:     { appliedRevision: 2, appliedAt: '2026-11-12T10:30:00', constitutionCommit: '2222222222222222222222222222222222222222' },
   entityPipelines: {},
+  trackLevels:     [],
 };
 
 const MINIMAL_APPLIED_PIPELINE: BoardAppliedPipelineDocument = {
@@ -754,6 +761,7 @@ const MINIMAL_APPLIED_PIPELINE: BoardAppliedPipelineDocument = {
   fileText:        `${JSON.stringify(MINIMAL_PIPELINE)}\n`,
   application:     null,
   entityPipelines: {},
+  trackLevels:     [],
 };
 
 /** The pipeline facts of a board with no pipeline, no setup and no flow, unless the changes say otherwise. */
@@ -824,7 +832,7 @@ function applyState(changes: Partial<BoardApplyStateDocument> & Pick<BoardApplyS
 
 function profileRun(state: BoardProfileRunState, elapsedMilliseconds: number | null): BoardGateProfileRunDocument {
   return {
-    profileRunId: 'P1', entity: null, gateName: 'browser-tests', phase: 'merge', state, elapsedMilliseconds, cacheReport: null,
+    profileRunId: 'P1', entity: null, track: null, gateName: 'browser-tests', phase: 'merge', state, elapsedMilliseconds, cacheReport: null,
   };
 }
 
@@ -1106,20 +1114,21 @@ const MONOREPO_APPLIED_PIPELINE: BoardAppliedPipelineDocument = {
   fileText:        `${JSON.stringify({ ...MONOREPO_PIPELINE, version: 5 }, null, 2)}\n`,
   application:     { appliedRevision: 1, appliedAt: '2026-11-12T10:30:00', constitutionCommit: '4444444444444444444444444444444444444444' },
   entityPipelines: servedEntityPipelinesOf(MONOREPO_PIPELINE),
+  trackLevels:     [],
 };
 
 /** A profile of the web entity's typecheck while the design system's typecheck of the same phase keeps its own newest run. */
 const MONOREPO_PROFILE_RUNS: readonly BoardGateProfileRunDocument[] = [
   {
-    profileRunId: 'P1', entity: 'design-system', gateName: 'typecheck', phase: 'build', state: 'passed', elapsedMilliseconds: 18_000, cacheReport: 'hit',
+    profileRunId: 'P1', entity: 'design-system', track: null, gateName: 'typecheck', phase: 'build', state: 'passed', elapsedMilliseconds: 18_000, cacheReport: 'hit',
   },
   {
-    profileRunId: 'P2', entity: 'web', gateName: 'typecheck', phase: 'build', state: 'running', elapsedMilliseconds: null, cacheReport: null,
+    profileRunId: 'P2', entity: 'web', track: null, gateName: 'typecheck', phase: 'build', state: 'running', elapsedMilliseconds: null, cacheReport: null,
   },
 ];
 
 const MONOREPO_CACHE_MARKS: readonly BoardGateCacheMarkDocument[] = [{
-  entity: 'design-system', gateName: 'typecheck', phase: 'build', cacheReport: 'hit'
+  entity: 'design-system', track: null, gateName: 'typecheck', phase: 'build', cacheReport: 'hit'
 }];
 
 const WEB_SETUP_JOB_ID = 'J5';
@@ -1215,10 +1224,18 @@ const MONOREPO_LIVE_JOBS: readonly BoardJobDocument[] = [
 
 /** The facts the forge serves for a ticket an agent has picked up, and for a delivered one. */
 const PICKED_UP_FACTS: BoardTicketFactsDocument = {
-  resolvedPriority: 'normal', settlesADependency: false, isClosed: false, noAgentHasPickedItUp: false, reviewRound: null, isRepeatReview: false,
+  resolvedPriority:                'normal',
+  settlesADependency:              false,
+  settlesADependencyOnAnotherLine: false,
+  isClosed:                        false,
+  noAgentHasPickedItUp:            false,
+  reviewRound:                     null,
+  isRepeatReview:                  false,
 };
 
-const DELIVERED_FACTS: BoardTicketFactsDocument = { ...PICKED_UP_FACTS, settlesADependency: true, isClosed: true };
+const DELIVERED_FACTS: BoardTicketFactsDocument = {
+  ...PICKED_UP_FACTS, settlesADependency: true, settlesADependencyOnAnotherLine: true, isClosed: true
+};
 
 /**
  * The tickets of the monorepo boards: web's builds and its ticket in the Airlock, web's crossing ticket going into the design system in its
@@ -1279,6 +1296,7 @@ const MONOREPO_LIVE_PIPELINE: BoardAppliedPipelineDocument = {
   ...MONOREPO_APPLIED_PIPELINE,
   pipeline:        MONOREPO_LIVE_DEFINITION,
   entityPipelines: servedEntityPipelinesOf(MONOREPO_LIVE_DEFINITION),
+  trackLevels:     [],
 };
 
 function monorepoLiveState(): BoardDocument {
@@ -1605,7 +1623,99 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
   'mono-design':             () => monorepoDesignState(),
   'mono-editing':            () => monorepoEditingState(),
   'mono-live':               () => monorepoLiveState(),
+  'proto-track-live':        () => protoTrackLiveState(),
+  'proto-track-editing':     () => protoTrackEditingState(),
 };
+
+/** The proto-track the track fixtures run: the search track, whose merge phase runs a11y in place of browser-tests and a changed typecheck. */
+export const PROTO_TRACK_FIXTURE_KEY = 'example-search';
+
+const PROTO_TRACK_GATES: BoardPipelineTrackGatesDocument = {
+  gates: [
+    exampleGate('typecheck', 'bun run typecheck --incremental'),
+    exampleGate('lint', 'bun run lint', { fix: 'bun run lint:fix' }),
+    exampleGate('unit-tests', 'bun test'),
+    exampleGate('a11y', 'bun run a11y'),
+  ],
+  phases: {
+    build:  ['typecheck', 'lint', 'unit-tests'],
+    review: ['typecheck', 'lint', 'unit-tests'],
+    merge:  ['typecheck', 'unit-tests', 'a11y'],
+  },
+};
+
+/** The draft's set of the search track: lint is turned off in the build phase. */
+const DRAFTED_PROTO_TRACK_GATES: BoardPipelineTrackGatesDocument = {
+  ...PROTO_TRACK_GATES,
+  phases: { ...PROTO_TRACK_GATES.phases, build: ['typecheck', 'unit-tests'] },
+};
+
+/** A proto-track's level as a track fixture sets it: its stored set, and the track's tickets an Apply would regate. */
+export interface ProtoTrackFixtureLevel {
+  readonly epicKey:           string;
+  readonly title:             string;
+  readonly gates:             BoardPipelineTrackGatesDocument;
+  readonly inFlightTicketIds: readonly string[];
+}
+
+/**
+ * An update opened at a proto-track: the draft's set of the track, its change list, the edits that made it (the record's examples when
+ * absent), and the pipeline agent's job, `null` with none.
+ */
+export interface ProtoTrackFixtureDraft {
+  readonly gates:      BoardPipelineTrackGatesDocument;
+  readonly changeList: readonly BoardPipelineChangeDocument[];
+  readonly edits?:     readonly BoardSetupEditDocument[];
+  readonly agentJobId: string | null;
+}
+
+const EXAMPLE_SEARCH_LEVEL: ProtoTrackFixtureLevel = {
+  epicKey: PROTO_TRACK_FIXTURE_KEY, title: 'Example search track', gates: PROTO_TRACK_GATES, inFlightTicketIds: ['14'],
+};
+
+function protoTrackAppliedPipelineOf(level: ProtoTrackFixtureLevel): BoardAppliedPipelineDocument {
+  if (APPLIED_PIPELINE.readingVerdict !== 'readable') throw new Error('The applied pipeline fixture reads as readable.');
+  return {
+    ...APPLIED_PIPELINE,
+    pipeline:    { ...PROPOSED_PIPELINE, tracks: { [level.epicKey]: level.gates } },
+    trackLevels: [level],
+  };
+}
+
+/** A live board whose applied pipeline holds the one proto-track level given. */
+export function protoTrackLiveBoardOf(level: ProtoTrackFixtureLevel): BoardDocument {
+  return pipelineBoardState({ applied: protoTrackAppliedPipelineOf(level), flow: liveFlow() });
+}
+
+/** A board with an update open at the proto-track, its draft holding the track's drafted set and nothing else changed. */
+export function protoTrackEditingBoardOf(level: ProtoTrackFixtureLevel, draftOfTrack: ProtoTrackFixtureDraft): BoardDocument {
+  const draft = examplePipeline({ ...PROPOSED_PIPELINE, tracks: { [level.epicKey]: draftOfTrack.gates } });
+  const record = updateRecord({
+    draft,
+    openedAtTrack: level.epicKey,
+    tracks:        { [level.epicKey]: { check: null } },
+    agentJobId:    draftOfTrack.agentJobId,
+    ...draftOfTrack.edits === undefined ? {} : { edits: [...draftOfTrack.edits] },
+  });
+  return setupState(record, { agentJobState: draftOfTrack.agentJobId === null ? null : 'running' }, {
+    applied: protoTrackAppliedPipelineOf(level),
+    flow:    flowOf({
+      pipeline: draft, stage: 'editing', mark: 'unchanged', humanCodeReview: false, applied: true,
+    }, { changeList: draftOfTrack.changeList, ticketIdsInFlight: level.inFlightTicketIds }),
+  });
+}
+
+function protoTrackLiveState(): BoardDocument {
+  return protoTrackLiveBoardOf(EXAMPLE_SEARCH_LEVEL);
+}
+
+function protoTrackEditingState(): BoardDocument {
+  return protoTrackEditingBoardOf(EXAMPLE_SEARCH_LEVEL, {
+    gates:      DRAFTED_PROTO_TRACK_GATES,
+    changeList: [{ field: `track:${PROTO_TRACK_FIXTURE_KEY}/phase-order:build`, changeKind: 'changed', editId: 'E8' }],
+    agentJobId: null,
+  });
+}
 
 /** The board of one named pipeline state; each call builds a fresh copy, so a spec may change what it gets. */
 /** The board with its pipeline facts changed, for a state the named fixtures lack. */

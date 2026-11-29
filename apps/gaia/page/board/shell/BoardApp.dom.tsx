@@ -35,13 +35,15 @@ import {
   FIXTURE_NOW,
   FIXTURE_TRACKER_ID
 } from '../testing/BoardStateFixture.ts';
-import { entitiesStepBoardOf }                  from '../testing/EntitiesStepFixture.ts';
-import { createManualFlintFrames }              from '../testing/ManualFlintFrames.ts';
-import { pipelineBoardStateOf }                 from '../testing/PipelineFixture.ts';
-import { STUB_TAB_VIEW_TEXT, stubTabViewsWith } from '../testing/StubTabViews.tsx';
-import { WAITING_ATTENTION }                    from '../testing/WaitingOnUserFixture.ts';
-import { BoardApp }                             from './BoardApp.tsx';
-import { BOARD_TAB_VIEWS }                      from './BoardTabViews.tsx';
+import { entitiesStepBoardOf }                       from '../testing/EntitiesStepFixture.ts';
+import { createManualFlintFrames }                   from '../testing/ManualFlintFrames.ts';
+import { pipelineBoardStateOf }                      from '../testing/PipelineFixture.ts';
+import { STUB_TAB_VIEW_TEXT, stubTabViewsWith }      from '../testing/StubTabViews.tsx';
+import { exampleTicketsBoard, exampleTicketsTicket } from '../testing/TicketsBoardFixture.ts';
+import { exampleTrack }                              from '../testing/TrackBoardFixture.ts';
+import { WAITING_ATTENTION }                         from '../testing/WaitingOnUserFixture.ts';
+import { BoardApp }                                  from './BoardApp.tsx';
+import { BOARD_TAB_VIEWS }                           from './BoardTabViews.tsx';
 
 const OTHER_TRACKER_ID = 'other-tracker';
 
@@ -136,6 +138,13 @@ function fakeBoardOf(trackerId: string = FIXTURE_TRACKER_ID, flintHandles: (Flin
     },
   };
 }
+
+const TRACK_BOARD = exampleTicketsBoard({
+  tickets: [exampleTicketsTicket('226', { status: 'in-progress', epics: ['example-checkout'], track: 'example-checkout' })],
+  epics:   [{
+    key: 'example-checkout', title: 'Example checkout track', slot: 3, track: exampleTrack({ unsettledTicketIds: ['226'] })
+  }],
+});
 
 /** The fixture board with a readable pipeline, so it shows every tab but those its tickets and epics leave out. */
 function servingBoard(changes: Partial<BoardDocument> = {}): BoardDocument {
@@ -237,6 +246,19 @@ describe('the detail panel', () => {
     expect(fake.followed.at(-1)).toBe(boardHrefOf('progress/kanban'));
   });
 
+  test('opens over a track\'s page and keeps it drawn, and × goes back to the page', async () => {
+    const fake = fakeBoardOf();
+    renderedBoard(fake, { tab: 'epics', item: 'track/example-checkout/ticket/226' }, BOARD_TAB_VIEWS);
+    await fake.answerReads(servingBoard({ page: TRACK_BOARD.page }));
+    expect(screen.getByRole('region', { name: 'Example checkout track' })).toBeDefined();
+    expect(screen.getByRole('complementary', { name: 'Ticket #226' })).toBeDefined();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      await Promise.resolve();
+    });
+    expect(fake.followed.at(-1)).toBe(boardHrefOf('epics/track/example-checkout'));
+  });
+
   test('opens over no tab that is not a detail tab', async () => {
     const fake = fakeBoardOf();
     renderedBoard(fake, { tab: 'assistant', item: 'ticket/3' });
@@ -294,9 +316,9 @@ describe('the connection', () => {
     expect(fake.reads()).toBe(1);
     await fake.answerReads(servingBoard({ project: 'Example Agency at first' }));
     liveWith(fake);
-    act(() => fake.stream().onEvent({ boardVersion: 3, kind: 'part-changed', part: 'job' }));
+    act(() => fake.stream().onEvent({ boardVersion: 4, kind: 'part-changed', part: 'job' }));
     expect(fake.reads()).toBe(1);
-    act(() => fake.stream().onEvent({ boardVersion: 3, kind: 'board-changed' }));
+    act(() => fake.stream().onEvent({ boardVersion: 4, kind: 'board-changed' }));
     expect(fake.reads()).toBe(2);
     await fake.answerReads(servingBoard({ project: 'Example Agency renamed' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Example Agency renamed');

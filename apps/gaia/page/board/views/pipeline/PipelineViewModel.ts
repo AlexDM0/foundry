@@ -1,6 +1,7 @@
 /**
  * The Pipeline view's model, pure: which screen the facts and the route pick, the setup steps in order with their words, and each step's
- * route (`pipeline/setup/<step>`). The facts decide first; in monorepo mode a route leads with its level (`PipelineLevelModel`).
+ * route (`pipeline/setup/<step>`). The facts decide first; in levels mode, monorepo mode or beside a proto-track, a route leads with its
+ * level (`PipelineLevelModel`).
  */
 import type { BoardDocument } from '../../../@types/board/BoardDocument.ts';
 import type {
@@ -116,10 +117,31 @@ function monorepoModeOf(facts: Pick<BoardDocument, 'pipeline'>): boolean {
   return applied.readingVerdict === 'readable' && applied.pipeline.entities !== null;
 }
 
-/** The level a monorepo screen shows: the route's, else the forge; `null` in single mode, whatever the route names. */
+/** The proto-tracks the screens show, by epic key: the applied pipeline's, and every one the open draft holds. */
+function protoTrackKeysOf(facts: Pick<BoardDocument, 'pipeline'>): string[] {
+  const { applied } = facts.pipeline;
+  const appliedKeys = applied.readingVerdict === 'readable' ? applied.trackLevels.map((level) => level.epicKey) : [];
+  const draftKeys = Object.keys(facts.pipeline.setup?.record.draft?.tracks ?? {});
+  return [...new Set([...appliedKeys, ...draftKeys])].sort();
+}
+
+/** Levels mode is a fact, as monorepo mode is: the pipeline has entities, or some track runs gates of its own. */
+function levelsModeOf(facts: Pick<BoardDocument, 'pipeline'>): boolean {
+  return monorepoModeOf(facts) || protoTrackKeysOf(facts).length > 0;
+}
+
+/** The level a monorepo screen shows: the route's, else the forge; `null` in single mode, whatever the route names, and at a track. */
 function levelShownOf(facts: Pick<BoardDocument, 'pipeline'>, route: BoardRoute): PipelineLevel | null {
   if (!monorepoModeOf(facts)) return null;
-  return PipelineLevelModel.leveledItemOf(route.item).level ?? FORGE_LEVEL;
+  const { level } = PipelineLevelModel.leveledItemOf(route.item);
+  return level === null || level.kind === 'track' ? FORGE_LEVEL : level;
+}
+
+/** The proto-track whose level the route opens; `null` at the board, in monorepo mode, or for a key that names no proto-track. */
+function trackLevelShownOf(facts: Pick<BoardDocument, 'pipeline'>, route: BoardRoute): string | null {
+  if (monorepoModeOf(facts)) return null;
+  const { level } = PipelineLevelModel.leveledItemOf(route.item);
+  return level?.kind === 'track' && protoTrackKeysOf(facts).includes(level.key) ? level.key : null;
 }
 
 /** The steps the stepper shows, in order: single mode has no `entities` step. */
@@ -308,7 +330,10 @@ export const PipelineViewModel = Object.freeze({
   setupHasEntities,
   entitiesShownOf,
   monorepoModeOf,
+  protoTrackKeysOf,
+  levelsModeOf,
   levelShownOf,
+  trackLevelShownOf,
   setupStepsOf,
   stepPositionTextOf,
   setupStepStatusOf,

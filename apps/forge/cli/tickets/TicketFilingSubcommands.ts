@@ -9,6 +9,7 @@ import type { CommandContext }                from '../CommandContext.ts';
 import { hatchWhenUnderJob }                  from '../HatchUnderJob.ts';
 import { suppliedMarkdownBodyOf }             from '../SuppliedMarkdownBody.ts';
 import type { ArgumentParser }                from '../arguments/ArgumentParser.ts';
+import { OptionValueUtil }                    from '../utils/OptionValueUtil.ts';
 import { OutputUtil }                         from '../utils/OutputUtil.ts';
 import type { TicketSubcommandHandler }       from './@types/TicketSubcommandHandler.ts';
 import { TICKET_USAGE }                       from './constants/TicketUsage.ts';
@@ -20,7 +21,11 @@ const ADD_OPTION_NAMES = [
   'size',
   'model',
   'effort',
-  'group',
+  'track',
+  'new-track',
+  'track-title',
+  'track-kind',
+  'track-reason',
   'depends-on',
   'epic',
   'network',
@@ -32,6 +37,36 @@ const ADD_OPTION_NAMES = [
   'at',
   'json',
 ];
+
+const PROPOSAL_ONLY_OPTION_NAMES = ['track-title', 'track-kind', 'track-reason'];
+
+/** `--track` joins an existing track, `--new-track` proposes one with its title; the two together, or a proposal's flag alone, are refused. */
+function filingLineOf(commandArguments: ArgumentParser): Pick<ControlCommandOf<'ticket-add'>, 'track' | 'trackProposal'> {
+  const track      = commandArguments.option('track');
+  const newTrack   = commandArguments.option('new-track');
+  const title      = commandArguments.option('track-title');
+  const kindText   = commandArguments.option('track-kind');
+  const reason     = commandArguments.option('track-reason');
+  if (track !== undefined && newTrack !== undefined) {
+    throw new OperationRefusal('refused', `${PRODUCT_NAMES.PROGRAM} ticket add takes --track or --new-track, not both.\n  Usage: ${TICKET_USAGE}`);
+  }
+  if (newTrack === undefined) {
+    const strayOption = PROPOSAL_ONLY_OPTION_NAMES.find((optionName) => commandArguments.option(optionName) !== undefined);
+    if (strayOption !== undefined) {
+      throw new OperationRefusal('refused', `${PRODUCT_NAMES.PROGRAM} ticket add takes --${strayOption} only with --new-track.\n  Usage: ${TICKET_USAGE}`);
+    }
+    return track === undefined ? {} : { track };
+  }
+  if (title === undefined || title.trim() === '') {
+    throw new OperationRefusal('refused', `${PRODUCT_NAMES.PROGRAM} ticket add --new-track needs --track-title.\n  Usage: ${TICKET_USAGE}`);
+  }
+  const kind = kindText === undefined ? 'normal' : OptionValueUtil.trackKindFrom(kindText);
+  return {
+    trackProposal: {
+      epicKey: newTrack, title, kind, ...(reason === undefined ? {} : { reason })
+    }
+  };
+}
 
 function draftFilingNoteOf(ticketId: string): string {
   return `\nIt is a draft ticket, with no row: \`${PRODUCT_NAMES.PROGRAM} ticket ready ${ticketId}\` readies it to build.`;
@@ -56,7 +91,7 @@ async function addOneTicket(commandArguments: ArgumentParser, context: CommandCo
   const size      = TicketArgumentUtil.sizeFrom(commandArguments.option('size'));
   const model     = TicketArgumentUtil.agentModelFrom(commandArguments.option('model'));
   const effort    = TicketArgumentUtil.agentEffortFrom(commandArguments.option('effort'));
-  const group     = commandArguments.option('group');
+  const line      = filingLineOf(commandArguments);
   const dependsOn = TicketArgumentUtil.dependencyListFrom([commandArguments.option('depends-on') ?? '']);
   const epics     = TicketArgumentUtil.epicKeyListFrom([commandArguments.option('epic') ?? '']);
   const network   = TicketArgumentUtil.networkDomainListFrom([commandArguments.option('network') ?? '']);
@@ -76,7 +111,7 @@ async function addOneTicket(commandArguments: ArgumentParser, context: CommandCo
     ...(size === undefined ? {} : { size }),
     ...(model === undefined ? {} : { model }),
     ...(effort === undefined ? {} : { effort }),
-    ...(group === undefined ? {} : { group }),
+    ...line,
     dependsOn,
     epics,
     network,

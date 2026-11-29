@@ -57,11 +57,13 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
     }
     // The merge job's folder keeps the newest red handoff for an agent launched into the Airlock, a fresh one included.
     const folders = [context.jobFolderOf(job), ...agent === undefined ? [] : [context.jobFolderOf(agent)]];
+    // On a track the red gate may be one only the proto-track's set defines; the main line always runs the board's.
+    const gatesPipeline = AirlockReadings.slotOf(job).target === context.mainLine ? hold.board.pipeline() : hold.board.lineGatePipelineOf(AirlockReadings.ticketIdOf(job));
     for (const folder of folders) {
       RedHandoff.writeRedHandoff(folder, {
         kind:                'gate',
         name:                red.step,
-        command:             AirlockReadings.redGateOf(hold.board.pipeline(), red.entity, red.step)?.run ?? null,
+        command:             AirlockReadings.redGateOf(gatesPipeline, red.entity, red.step)?.run ?? null,
         fixCommand:          null,
         commit:              MergeRun.headOf(red.worktree) ?? '',
         exitCode:            null,
@@ -147,7 +149,7 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
     const filesResolvedBefore = keptFacts?.filesResolvedBefore ?? [];
     if (
       isResolving &&
-      !MergeRun.resolutionIsSound(worktree, MergeRun.sidesOf(job, AirlockReadings.slotOf(job)), [...filesResolvedBefore, ...resolvedFileList], context.agentNaming)
+      !MergeRun.resolutionIsSound(worktree, MergeRun.sidesOf(AirlockReadings.slotOf(job)), [...filesResolvedBefore, ...resolvedFileList], context.agentNaming)
     ) {
       await refuseMerge(job, MERGE_REFUSED_CAUSES.unresolved, notes);
       return true;
@@ -179,7 +181,7 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
   async function handOnTheOpenMerge(
     job: Readonly<Job>, agent: Readonly<Job>, landing: Readonly<CrossingLanding>, resolvedFiles: readonly string[], notes: string, keptFacts: KeptAirlockFacts | null
   ): Promise<boolean> {
-    const sides = MergeRun.sidesOf(job, AirlockReadings.slotOf(job));
+    const sides = MergeRun.sidesOf(AirlockReadings.slotOf(job));
     const ownPartFiles = keptFacts?.conflictedFiles ?? [];
     const filesResolvedBefore = [...new Set([...keptFacts?.filesResolvedBefore ?? [], ...ownPartFiles, ...resolvedFiles])];
     const verdict = ownPartFiles.length === 0 ? { verdict: 'unresolved' } as const : MergeRun.openMergeVerdictOf(slotWorktreeOf(job), sides, filesResolvedBefore);
@@ -205,7 +207,7 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
     const { projectPrefix } = context;
     if (projectPrefix === undefined || projectPrefix === '') return false;
     const reach = await context.hold((hold) => hold.board.pipeline()?.reach ?? []);
-    const verdict = MergeRun.resolutionScopeVerdictOf(worktree, MergeRun.sidesOf(job, AirlockReadings.slotOf(job)), resolvedFiles, { projectPrefix, reach }, context.agentNaming);
+    const verdict = MergeRun.resolutionScopeVerdictOf(worktree, MergeRun.sidesOf(AirlockReadings.slotOf(job)), resolvedFiles, { projectPrefix, reach }, context.agentNaming);
     if (verdict.verdict === 'in-scope') return false;
     await refuseMerge(job, verdict.reason, `${refusedWork} was refused: ${verdict.reason} ${verdict.facts.join(', ')}`.trim());
     return true;

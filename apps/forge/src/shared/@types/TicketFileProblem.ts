@@ -5,6 +5,9 @@ import type { StoredFileProblem }     from './StoredFileProblem.ts';
 /** The vocabularies a ticket's frontmatter values come from. */
 export type TicketFrontmatterVocabulary = 'ticket-type' | 'ticket-priority' | 'ticket-size' | 'agent-model' | 'agent-effort';
 
+/** The ticket keys an older forge wrote and this one refuses: groups and release tickets became tracks. */
+export type RetiredTicketKey = 'group' | 'releasesGroup';
+
 type TicketValueProblem<Code extends string> = StoredFileProblem<Code> & { readonly field: string; readonly storedValue: string };
 
 /** Why a ticket file could not be read; `field` is the frontmatter key, `storedValue` its raw value, line numbers count from 1. */
@@ -22,7 +25,11 @@ export type TicketFileProblem =
   | TicketValueProblem<'status-unknown'>
   | TicketValueProblem<'id-not-a-ticket-number'>
   | StoredFileProblem<'value-null'> & { readonly field: string }
-  | TicketValueProblem<'releases-group-not-true-or-null'>
+  | StoredFileProblem<'retired-key'> & { readonly field: RetiredTicketKey }
+  | TicketValueProblem<'proposed-track-not-an-epic-key'>
+  | StoredFileProblem<'track-proposal-incomplete'> & { readonly missingKeys: readonly string[] }
+  | TicketValueProblem<'not-a-track-kind'>
+  | TicketValueProblem<'not-a-track-merge-kind'>
   | TicketValueProblem<'names-a-non-ticket-number'>
   | TicketValueProblem<'names-a-non-epic-key'>
   | TicketValueProblem<'names-a-non-public-domain'>

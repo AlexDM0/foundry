@@ -1,15 +1,19 @@
 /**
- * Hephaestus's pipeline checks: User's check of the open setup's draft runs its prepare steps and changed or added gates twice, in a fresh
- * detached worktree of main with no `writes`, holding a gate run slot no waiting real gate wants. Its lines run under Talos outside the hold,
- * which is taken only to mark the check running and store its end; on a draft over entities each touched entity has its own check.
+ * Hephaestus's pipeline checks: the open draft's prepare steps and changed gates run twice in a fresh detached worktree with no `writes`,
+ * holding a gate run slot no real gate wants, under Talos outside the hold, which only marks the check running and stores its end. Each
+ * touched entity has a check of its own, and each edited proto-track one on its track branch's tip; the rest check main's tip.
  */
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join }                               from 'node:path';
 import type { HephaestusLog }                 from '../../adapters/@types/HephaestusLogRecord.ts';
 
-import type { PipelineCheckProblem }                                                      from '../../adapters/pipeline/PipelineCheckProblemWording.ts';
-import type { EntityKey }                                                                 from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineCheckEnding, PipelineCheckResult, PipelineCheckStart }              from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { PipelineCheckProblem } from '../../adapters/pipeline/PipelineCheckProblemWording.ts';
+import type {
+  PipelineCheckEnding,
+  PipelineCheckResult,
+  PipelineCheckStart,
+  PipelineSetupLevel
+} from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
 import { CHECK_OUTPUT_LIMIT_CHARACTERS, NO_TOUCHED_GATE_REASON }                          from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { GitProcess }                                                                     from '../../lib/git/GitProcess.ts';
@@ -33,6 +37,9 @@ export const PIPELINE_CHECK_RUNS_FOLDER = 'pipeline-checks';
 /** The stored reason of a check whose main line resolved to no commit. */
 const MAIN_LINE_UNRESOLVED_REASON = 'main-line-unresolved';
 
+/** The stored reason of a proto-track's check whose track branch resolved to no commit: the track has no branch yet. */
+const TRACK_BRANCH_UNRESOLVED_REASON = 'track-branch-unresolved';
+
 export interface PipelineCheckHold {
   board: Board;
   at:    string;
@@ -42,6 +49,8 @@ export interface PipelineCheckingContext {
   workspace:             Workspace;
   worktreesRoot:         string;
   mainLine:              string;
+  /** A proto-track's check runs on the tip of the branch this names. */
+  trackBranchOf:         (epicKey: string) => string;
   platformPorts:         Pick<PlatformPorts, 'shellLine'>;
   gateSlots:             Pick<GateRunSlots, 'tryAcquireAfterRealGates' | 'release'>;
   /** The environment a check's lines run in, whose search path holds the tools its steps run. */
@@ -74,11 +83,14 @@ export interface PipelineChecking {
   idle:          () => Promise<void>;
 }
 
-/** One queued check: the record's, at the forge (`undefined`) or at one entity. */
+/** One queued check: the record's, at the board, one entity or one proto-track. */
 interface CheckLevel {
   setupId:   string;
-  entityKey: EntityKey | undefined;
-  /** The worktree's, the profile's and the lines' folder name: the setup id, and for an entity its key, escaped as a file name. */
+  level:     PipelineSetupLevel;
+  /**
+   * The worktree's, the profile's and the lines' folder name: the setup id, for an entity its key, and for a proto-track `track-` and its
+   * key, escaped as a file name.
+   */
   checkName: string;
 }
 
@@ -93,9 +105,12 @@ function outputTailOf(output: string): string {
   return output.length <= CHECK_OUTPUT_LIMIT_CHARACTERS ? output : output.slice(-CHECK_OUTPUT_LIMIT_CHARACTERS);
 }
 
-function checkLevelOf(setupId: string, entityKey: EntityKey | null): CheckLevel {
-  if (entityKey === null) return { setupId, entityKey: undefined, checkName: setupId };
-  return { setupId, entityKey, checkName: `${setupId}-${encodeURIComponent(entityKey)}` };
+const TRACK_CHECK_NAME_WORD = 'track-';
+
+function checkLevelOf(setupId: string, level: PipelineSetupLevel): CheckLevel {
+  if (level.kind === 'board') return { setupId, level, checkName: setupId };
+  if (level.kind === 'entity') return { setupId, level, checkName: `${setupId}-${encodeURIComponent(level.entityKey)}` };
+  return { setupId, level, checkName: `${setupId}-${TRACK_CHECK_NAME_WORD}${encodeURIComponent(level.epicKey)}` };
 }
 
 /** An entity's steps and gates read their folders from its first home; the forge's run as the draft names them. */
@@ -138,17 +153,20 @@ function createPipelineChecking(context: PipelineCheckingContext): PipelineCheck
   }
 
   /** The record keeps the end, and the session of the check's level hears it in the same hold; a record that moved on keeps nothing. */
-  function recordEnding(board: Board, level: CheckLevel, ending: PipelineCheckEnding, at: string): void {
-    const { setupId, entityKey } = level;
-    const ended = board.endPipelineCheck(setupId, ending, entityKey);
-    const check = entityKey === undefined ? ended?.setup.check : ended?.setup.entities?.[entityKey]?.check;
+  function recordEnding(board: Board, checkLevel: CheckLevel, ending: PipelineCheckEnding, at: string): void {
+    const { setupId, level } = checkLevel;
+    const ended = board.endPipelineCheck(setupId, ending, level);
+    const check = level.kind === 'board' ? ended?.setup.check
+      : level.kind === 'entity' ? ended?.setup.entities?.[level.entityKey]?.check : ended?.setup.tracks?.[level.epicKey]?.check;
     if (ended === null || check === undefined) return;
-    messagedToTheSetupAgent(ended, board, context.setupMessageWordingOf({ kind: 'check-ended', setupId, check }), at, entityKey);
+    messagedToTheSetupAgent(ended, board, context.setupMessageWordingOf({ kind: 'check-ended', setupId, check }), at, level.kind === 'entity' ? level.entityKey : undefined);
   }
 
-  async function endingOf(checkName: string, started: PipelineCheckStart, worktreePath: string, running: CheckInThisProcess): Promise<PipelineCheckEnding> {
-    const snapshotCommit = GitProcess.resolvedCommitOf(repositoryRoot, context.mainLine);
-    if (snapshotCommit === null) return { state: 'cannot-run', reason: MAIN_LINE_UNRESOLVED_REASON };
+  async function endingOf(checkLevel: CheckLevel, started: PipelineCheckStart, worktreePath: string, running: CheckInThisProcess): Promise<PipelineCheckEnding> {
+    const { level, checkName } = checkLevel;
+    const snapshotBranch = level.kind === 'track' ? context.trackBranchOf(level.epicKey) : context.mainLine;
+    const snapshotCommit = GitProcess.resolvedCommitOf(repositoryRoot, snapshotBranch);
+    if (snapshotCommit === null) return { state: 'cannot-run', reason: level.kind === 'track' ? TRACK_BRANCH_UNRESOLVED_REASON : MAIN_LINE_UNRESOLVED_REASON };
     const added = GitProcess.run(repositoryRoot, ['worktree', 'add', '--quiet', '--detach', worktreePath, snapshotCommit]);
     if (!GitProcess.succeeded(added)) return { state: 'cannot-run', reason: context.checkReasonSentenceOf(GitProcess.failureOf(added, ['worktree', 'add'])) };
     const { signal: stopSignal } = running.stopController;
@@ -169,24 +187,24 @@ function createPipelineChecking(context: PipelineCheckingContext): PipelineCheck
   }
 
   /** Never throws: a failure is logged, and the check reads `stopped` at the next start. */
-  async function runCheck(level: CheckLevel, holder: string, running: CheckInThisProcess): Promise<void> {
-    const { setupId, entityKey, checkName } = level;
+  async function runCheck(checkLevel: CheckLevel, holder: string, running: CheckInThisProcess): Promise<void> {
+    const { setupId, level, checkName } = checkLevel;
     const worktreePath = join(worktreesFolder, checkName);
     try {
       const started = await context.hold(({ board, at }) => {
-        const start = board.startPipelineCheck(setupId, entityKey);
+        const start = board.startPipelineCheck(setupId, level);
         if (start === null || start.gates.length > 0) return start;
         // The draft changed back since User's press, so no gate is left to run.
-        recordEnding(board, level, { state: 'cannot-run', reason: NO_TOUCHED_GATE_REASON }, at);
+        recordEnding(board, checkLevel, { state: 'cannot-run', reason: NO_TOUCHED_GATE_REASON }, at);
         return null;
       });
       if (started === null) return;
       mkdirSync(worktreesFolder, { recursive: true });
-      const ending = await endingOf(checkName, started, worktreePath, running);
+      const ending = await endingOf(checkLevel, started, worktreePath, running);
       await context.hold(({ board, at }) => {
         // A check this Hephaestus ended as it stopped has no result.
         if (running.stopController.signal.aborted) board.stopRunningPipelineCheck();
-        else recordEnding(board, level, ending, at);
+        else recordEnding(board, checkLevel, ending, at);
       });
     } catch (failure) {
       context.log({ kind: 'pipeline-check-failed', setupId, thrownMessage: failure instanceof Error ? failure.message : String(failure) });
@@ -198,19 +216,19 @@ function createPipelineChecking(context: PipelineCheckingContext): PipelineCheck
     }
   }
 
-  /** Each queued check of the record starts while a slot is free after the real gates: the forge's, or each entity's in record order. */
+  /** Each queued check of the record starts while a slot is free after the real gates: the forge's, each entity's or each proto-track's. */
   function followChecks(board: Board): void {
     const setup = board.pipelineSetup();
     if (setup === null) return;
-    for (const entityKey of board.queuedPipelineCheckLevels()) {
-      const level = checkLevelOf(setup.setupId, entityKey);
-      if (checksInThisProcess.has(level.checkName)) continue;
+    for (const queuedLevel of board.queuedPipelineCheckLevels()) {
+      const checkLevel = checkLevelOf(setup.setupId, queuedLevel);
+      if (checksInThisProcess.has(checkLevel.checkName)) continue;
       mkdirSync(runsFolder, { recursive: true });
-      const holder = join(runsFolder, level.checkName);
+      const holder = join(runsFolder, checkLevel.checkName);
       if (!context.gateSlots.tryAcquireAfterRealGates(holder)) return;
       const running: CheckInThisProcess = { promise: Promise.resolve(), stopController: new AbortController() };
-      checksInThisProcess.set(level.checkName, running);
-      running.promise = runCheck(level, holder, running);
+      checksInThisProcess.set(checkLevel.checkName, running);
+      running.promise = runCheck(checkLevel, holder, running);
     }
   }
 

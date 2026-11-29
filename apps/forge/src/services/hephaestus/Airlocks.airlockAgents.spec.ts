@@ -1,6 +1,6 @@
 /**
  * The ticket's last worker in its Airlock: a merge-in conflict or a red merged tree goes to it as a `merge-agent` job of its role; a red gate resumes
- * that session until its resumes are spent and the ticket parks; and a group refresh, which has no ticket agent, aborts on a conflict and asks User.
+ * that session until its resumes are spent and the ticket parks.
  * Git answers from `src/services/hephaestus/testing/AirlockAnswerSets.ts`.
  */
 import { afterEach, expect, test } from 'bun:test';
@@ -168,19 +168,5 @@ describeWhenGitIsRecorded('an agent whose session could not be resumed', () => {
     });
     await harness.slots.sweep();
     expect(harness.mergeAgent()).toMatchObject({ id: fresh?.id, interruption: 'handoff-red' });
-  });
-});
-
-describeWhenGitIsRecorded('a group refresh conflict', () => {
-  test('aborts the refresh, frees the Airlock and opens merge-refused to User, launching no agent', async () => {
-    harness = createRecordedAirlocksHarness([{ id: '010', group: 'example', status: 'reviewed' }], { GROUP_REFRESH_AFTER_MAIN_COMMITS: 1 });
-    const current = harness;
-
-    // The stage is every call the refresh asks, in order, so a call that moved the group branch would fail the case.
-    await recordedGit.playStage(AirlockAnswerSets.conflictingGroupRefresh(current, 'example'), () => current.slots.sweep());
-
-    expect(launchedRoles(current)).toEqual([]);
-    expect(current.board.jobs().filter((job) => job.kind === 'refresh')).toEqual([]);
-    expect(current.board.decisions().map((decision) => [decision.kind, decision.ticketIds])).toEqual([['merge-refused', []]]);
   });
 });

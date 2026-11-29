@@ -1,6 +1,6 @@
 /**
- * The In draft segment's model: rows waiting on User with their wait, action and track, agents' rows, the one-ticket route, the order of waits, the
- * running intakes, and the search.
+ * The In draft segment's model: rows waiting on User with their wait, action and stage line, agents' rows, the one-ticket route, the order of
+ * waits, the running intakes, the search, and each row's track chip beside its plain epic.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -9,6 +9,7 @@ import { FIXTURE_NOW }          from '../../testing/BoardStateFixture.ts';
 import { productOwnerJob }      from '../../testing/IntakeBoardFixture.ts';
 import { EXAMPLE_BOARD_LIMITS } from '../../testing/PageLimitsFixture.ts';
 import {
+  EXAMPLE_TICKETS_EPICS,
   exampleDocumentQuestion,
   exampleDocumentsSummary,
   exampleDraft,
@@ -16,6 +17,7 @@ import {
   exampleTicketsBoard,
   exampleTicketsTicket
 } from '../../testing/TicketsBoardFixture.ts';
+import { exampleTrack }     from '../../testing/TrackBoardFixture.ts';
 import { InDraftModelUtil } from './InDraftModel.ts';
 
 const MOMENT: RowMoment = { nowEpochMilliseconds: FIXTURE_NOW.getTime(), slices: EXAMPLE_BOARD_LIMITS };
@@ -101,6 +103,40 @@ describe('drafts that wait on User', () => {
   test('a row names its epic and the job that filed it', () => {
     const answering = model.waiting.find((row) => row.idText === '#22');
     expect([answering?.epic, answering?.originText]).toEqual([{ title: 'Example billing', slot: 4 }, 'from J5']);
+  });
+});
+
+describe('a draft row\'s line', () => {
+  const ON_TRACK = exampleTicketsTicket('30', { status: 'ready-for-review', epics: ['example-checkout', 'billing'], track: 'example-checkout' });
+  const PROPOSING = exampleTicketsTicket('31', {
+    status:        'ready-for-review',
+    epics:         ['billing'],
+    trackProposal: {
+      epicKey: 'example-search', title: 'Example search', kind: 'normal', reason: 'Lands together with the index.'
+    },
+  });
+  const board = exampleTicketsBoard({
+    tickets: [ON_TRACK, PROPOSING],
+    epics:   [...EXAMPLE_TICKETS_EPICS, {
+      key: 'example-checkout', title: 'Example checkout track', slot: 3, track: exampleTrack()
+    }],
+  });
+  const rows = InDraftModelUtil.inDraftModelOf(board, MOMENT, '').waiting;
+  const rowOf = (idText: string) => rows.find((row) => row.idText === idText);
+
+  test('a ticket on a track shows the track\'s solid chip, and its plain epic beside it', () => {
+    expect(rowOf('#30')?.trackChip?.form).toBe('track');
+    expect(rowOf('#30')?.epic).toEqual({ title: 'Example billing', slot: 4 });
+  });
+
+  test('a proposed track shows dashed, before User has decided it', () => {
+    expect(rowOf('#31')?.trackChip).toEqual({
+      form: 'proposed', epicKey: 'example-search', title: 'Example search', kind: 'normal', slot: null
+    });
+  });
+
+  test('the search finds a row by its track', () => {
+    expect(InDraftModelUtil.inDraftModelOf(board, MOMENT, 'checkout track').waiting.map((row) => row.idText)).toEqual(['#30']);
   });
 });
 

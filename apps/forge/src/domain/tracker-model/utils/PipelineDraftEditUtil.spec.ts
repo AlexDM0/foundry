@@ -1,7 +1,7 @@
 /**
  * The draft edited one field at a time: each edit names the change list's field, a removed gate leaves every phase, `null` removes an
  * optional key, the given pipeline is never changed, and Undo writes the base value back; inside an entity the same holds under a field
- * scoped `entity:<key>/`.
+ * scoped `entity:<key>/`, and inside a proto-track's set, of gates and phase orders only, under `track:<key>/`.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -307,5 +307,59 @@ describe('pipelineWithBaseValueOf inside an entity', () => {
 
     expect(PipelineDraftEditUtil.pipelineWithBaseValueOf(ENTITIES_BASE, gated, 'entity:api/gate:test')).toEqual(added);
     expect(PipelineDraftEditUtil.pipelineWithBaseValueOf(ENTITIES_BASE, ENTITIES_BASE, 'entity:api/gate:test')).toEqual(ENTITIES_BASE);
+  });
+});
+
+describe('inside a proto-track', () => {
+  const CHECKOUT_GATES = [{ name: 'test', run: 'bun test' }, { name: 'smoke', run: 'bun run smoke' }];
+  const TRACK_BASE: Pipeline = {
+    version: 5,
+    prepare: [],
+    gates:   [{ name: 'verify', run: 'bun run verify' }],
+    phases:  { build: ['verify'], review: ['verify'], merge: ['verify'] },
+    tracks:  { 'checkout-flow': { gates: CHECKOUT_GATES, phases: { build: ['test'], review: [], merge: ['smoke', 'test'] } } },
+  };
+  const REMOVE_SMOKE: PipelineDraftEdit = { target: 'within-track', epicKey: 'checkout-flow', edit: { target: 'gate', name: 'smoke', value: null } };
+
+  test('an edit names its field under the track\'s key, which reads back as that track\'s scope', () => {
+    expect(PipelineDraftEditUtil.fieldOf(REMOVE_SMOKE)).toBe('track:checkout-flow/gate:smoke');
+    expect(PipelineDraftEditUtil.trackScopeOf('track:checkout-flow/phase-order:merge')).toEqual({ epicKey: 'checkout-flow', field: 'phase-order:merge' });
+  });
+
+  test.each(['track:checkout-flow/gate:smoke', 'track:checkout-flow/phase-order:build'])('`%s` is a well-formed field', (field) => {
+    expect(PipelineDraftEditUtil.fieldIsWellFormed(field)).toBe(true);
+  });
+
+  test.each(['track:checkout-flow/prepare:install', 'track:checkout-flow/review', 'track:/gate:smoke', 'track:checkout-flow', 'track:checkout-flow/phase-order:deploy'])(
+    '`%s` is no field: a track holds gates and phase orders only, under a named key',
+    (field) => {
+      expect(PipelineDraftEditUtil.fieldIsWellFormed(field)).toBe(false);
+      expect(PipelineDraftEditUtil.trackScopeOf(field)).toBeNull();
+    },
+  );
+
+  test('a removed gate leaves the track\'s phases and the board\'s gates as they are', () => {
+    const edited = PipelineDraftEditUtil.pipelineWithEdit(TRACK_BASE, REMOVE_SMOKE);
+
+    expect(edited.tracks?.['checkout-flow']).toEqual({ gates: [{ name: 'test', run: 'bun test' }], phases: { build: ['test'], review: [], merge: ['test'] } });
+    expect(edited.gates).toEqual(TRACK_BASE.gates);
+    expect(TRACK_BASE.tracks?.['checkout-flow']?.gates).toHaveLength(2);
+  });
+
+  test('an edit of a track the draft holds no set of changes nothing', () => {
+    const edit: PipelineDraftEdit = { target: 'within-track', epicKey: 'search-page', edit: { target: 'phase-order', phase: 'build', names: [] } };
+
+    expect(PipelineDraftEditUtil.pipelineWithEdit(TRACK_BASE, edit)).toEqual(TRACK_BASE);
+  });
+
+  test('Undo writes the base set\'s gate back in its place in each phase', () => {
+    const edited = PipelineDraftEditUtil.pipelineWithEdit(TRACK_BASE, REMOVE_SMOKE);
+
+    expect(PipelineDraftEditUtil.pipelineWithBaseValueOf(TRACK_BASE, edited, 'track:checkout-flow/gate:smoke')).toEqual(TRACK_BASE);
+  });
+
+  test('the base value of a track the base stores no set of is the base board\'s', () => {
+    expect(PipelineDraftEditUtil.trackBaseEditOf(TRACK_BASE, { epicKey: 'search-page', field: 'phase-order:merge' }))
+      .toEqual({ target: 'phase-order', phase: 'merge', names: ['verify'] });
   });
 });

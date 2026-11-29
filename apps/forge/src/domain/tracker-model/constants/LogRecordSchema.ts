@@ -84,7 +84,11 @@ export type LogFieldShape =
   | 'flint-brain-starter'
   | 'flint-brain-ended-reason'
   | 'entity-assigner'
-  | 'customs-checks';
+  | 'customs-checks'
+  | 'track-kind'
+  | 'optional-track-kind'
+  | 'track-merge-kind'
+  | 'track-kind-pending-cause';
 
 export interface LogRecordKindSchema {
   subject: LogRecordSubject;
@@ -151,23 +155,31 @@ export const LOG_RECORD_SCHEMA = {
   'ticket-unheld':                  { subject: 'ticket', fields: NO_FIELDS },
   // User's resume lifted a hold an interruption put on; logged in place of `ticket-unheld`, so no count resets.
   'ticket-interrupted-hold-lifted': { subject: 'ticket', fields: { hold: 'text' } },
+  // This kind and the two after it are in `RETIRED_LOG_RECORD_KINDS`: groups and release tickets became tracks; read, never logged.
   'ticket-release-marked':          { subject: 'ticket', fields: { group: 'text' } },
   'ticket-release-cleared':         { subject: 'ticket', fields: NO_FIELDS },
   'ticket-grouped':                 { subject: 'ticket', fields: { group: 'text' } },
-  'ticket-epics-set':               { subject: 'ticket', fields: { epics: 'epic-keys' } },
+  // A filer's proposed new track set on the ticket; every field absent is the proposal cleared or realised.
+  'ticket-track-proposal-set':      {
+    subject: 'ticket',
+    fields:  {
+      epicKey: 'optional-text', title: 'optional-text', trackKind: 'optional-track-kind', reason: 'optional-text'
+    },
+  },
+  'ticket-epics-set':          { subject: 'ticket', fields: { epics: 'epic-keys' } },
   // An empty `domains` cleared the line.
-  'ticket-network-set':             { subject: 'ticket', fields: { domains: 'network-domains' } },
+  'ticket-network-set':        { subject: 'ticket', fields: { domains: 'network-domains' } },
   // The reason is kept here alone, never on the ticket.
-  'entity-assigned':                { subject: 'ticket', fields: { entity: 'text', reason: 'text', by: 'entity-assigner' } },
+  'entity-assigned':           { subject: 'ticket', fields: { entity: 'text', reason: 'text', by: 'entity-assigner' } },
   // A build stage's job of the ticket declared work it needs in another entity; Hephaestus files that work as its own ticket.
-  'need-declared':                  { subject: 'ticket', fields: { entity: 'text', title: 'text', byJob: 'text' } },
-  // Hephaestus filed tickets of a dependent entity in the crossing ticket's group, which wait on the crossing ticket.
-  'dependent-fix-filed':            { subject: 'ticket', fields: { entity: 'text', fixTicketIds: 'ticket-ids' } },
+  'need-declared':             { subject: 'ticket', fields: { entity: 'text', title: 'text', byJob: 'text' } },
+  // Hephaestus filed tickets of a dependent entity on the crossing ticket's track, which wait on the crossing ticket.
+  'dependent-fix-filed':       { subject: 'ticket', fields: { entity: 'text', fixTicketIds: 'ticket-ids' } },
   // The ticket's spec and plan opened: from now on its documents, not its body, judge its readiness.
-  'ticket-documents-opened':        { subject: 'ticket', fields: NO_FIELDS },
-  'ticket-document-versioned':      { subject: 'ticket', fields: { document: 'text', number: 'count', author: 'text' } },
+  'ticket-documents-opened':   { subject: 'ticket', fields: NO_FIELDS },
+  'ticket-document-versioned': { subject: 'ticket', fields: { document: 'text', number: 'count', author: 'text' } },
   // `onSpecNumber` is set only on a plan's approval.
-  'ticket-document-approved':       {
+  'ticket-document-approved':  {
     subject: 'ticket',
     fields:  {
       document: 'text', number: 'count', by: 'text', onSpecNumber: 'optional-count'
@@ -190,6 +202,14 @@ export const LOG_RECORD_SCHEMA = {
   'epic-added':                       { subject: 'epic', fields: { title: 'text' } },
   'epic-edited':                      { subject: 'epic', fields: { title: 'text' } },
   'epic-removed':                     { subject: 'epic', fields: NO_FIELDS },
+  // The epic became a track at the move to committed of `byTicketId`, which carried its proposal.
+  'epic-track-marked':                { subject: 'epic', fields: { trackKind: 'track-kind', byTicketId: 'text' } },
+  // `afterTicketId` is present when a waiting switch fired in the hold that landed that ticket on the track.
+  'track-kind-set':                   { subject: 'epic', fields: { trackKind: 'track-kind', afterTicketId: 'optional-text' } },
+  'track-kind-pending-set':           { subject: 'epic', fields: { trackKind: 'track-kind', afterTicketId: 'text' } },
+  'track-kind-pending-cleared':       { subject: 'epic', fields: { cause: 'track-kind-pending-cause' } },
+  'track-merge-filed':                { subject: 'epic', fields: { ticketId: 'text', trackMerge: 'track-merge-kind' } },
+  'track-merged-to-main':             { subject: 'epic', fields: { commit: 'text', ticketIds: 'ticket-ids' } },
   'draft-opened':                     { subject: 'draft', fields: { title: 'text', owner: 'text' } },
   // `takenFrom` is set only when a forced claim took the draft from another owner.
   'draft-claimed':                    { subject: 'draft', fields: { owner: 'text', takenFrom: 'optional-text' } },
@@ -318,10 +338,11 @@ export const LOG_RECORD_SCHEMA = {
   // An empty `paths` is the list cleared.
   'gate-cache-paths-set':        { subject: 'board', fields: { paths: 'file-paths' } },
   // `tree` is the gated tree's object id; a cache hit ran nothing and is always `passed`. `cacheReports` is written only once a gate reported.
+  // `track` names the proto-track whose gate set ran; absent for the board's.
   'gate-ran':                    {
     subject: 'board',
     fields:  {
-      tree: 'text', outcome: 'gate-outcome', cached: 'flag', cacheReports: 'optional-cache-reports'
+      tree: 'text', outcome: 'gate-outcome', cached: 'flag', cacheReports: 'optional-cache-reports', track: 'optional-text'
     }
   },
   // One pipeline step line that ran and its run time, a sleep not counted: recorded and shown only, never compared or waited on.
@@ -465,9 +486,15 @@ export const HATCH_REFUSAL_STATUSES = ['refused', 'unrepaired'] as const;
 /** The states a retired `dispatcher-set` record holds. */
 export const RETIRED_DISPATCHER_STATES = ['running', 'finished', 'stopped'] as const;
 
-/** The kinds the retired `checks` verb and Workflow dispatcher logged: a log holding them still reads, and nothing logs them any more. */
+/**
+ * The kinds the retired `checks` verb, Workflow dispatcher and ticket groups logged: a log holding them still reads, and nothing logs them
+ * any more.
+ */
 export const RETIRED_LOG_RECORD_KINDS = [
   'dispatcher-set',
+  'ticket-grouped',
+  'ticket-release-marked',
+  'ticket-release-cleared',
   'check-command-set',
   'ticket-check-command-restamped',
   'install-command-set',

@@ -123,10 +123,14 @@ function forgeWith(whitelists: EntityForgeWhitelists, pipelineOf: (stored: Pipel
       needs.push(facts);
       return { title: `Change ${facts.packageEntity} for #${facts.ticketId}`, body: `${NEED_BODY_PREFIX}${facts.refusedReason ?? ''}\n\n${facts.proposal}` };
     },
-    dependentFixWordingOf: (facts) => ({ title: `Fix ${facts.dependentEntity} for #${facts.ticketId}`, body: `${NEED_BODY_PREFIX}Example fix in group ${facts.group}.` }),
-    branchNames:           BRANCH_NAMES,
-    mainLine:              ENTITY_FORGE_MAIN_LINE,
-    repositoryRoot:        repository,
+    dependentFixWordingOf: (facts) => ({
+      title:              `Fix ${facts.dependentEntity} for #${facts.ticketId}`,
+      body:               `${NEED_BODY_PREFIX}Example fix on track ${facts.track}.`,
+      crossingTrackTitle: `Example crossing of #${facts.ticketId}`,
+    }),
+    branchNames:    BRANCH_NAMES,
+    mainLine:       ENTITY_FORGE_MAIN_LINE,
+    repositoryRoot: repository,
   };
   return {
     board,
@@ -178,7 +182,7 @@ function answer(forge: Forge, decision: Readonly<Decision>, label: string): void
 function followThePlaybook(board: Board): readonly PlaybookStep[] {
   return board.followPlaybook({ ...LIFECYCLE_LIMITS, now: AT, usageResetsAt: null }, {
     mainLine:                     ENTITY_FORGE_MAIN_LINE,
-    groupTargetPrefix:            'group-',
+    trackBranchPrefix:            'track-',
     installVersionChanged:        false,
     ticketIdsTouchingAgentConfig: [],
     closedDeliveryTurns:          [],
@@ -208,7 +212,7 @@ function stageOneAfterTheNeedIsDeliveredOf(forge: Forge) {
   forge.board.readyDraftTickets([NEED_TICKET.id], () => [], AT, ['ready-for-review']);
   forge.board.moveTicket(NEED_TICKET.id, 'delivered', { checksLegality: false }, AT);
   const launches = launchesOf(followThePlaybook(forge.board)).filter((launch) => launch.includes(`#${SHOP_TICKET.id} `));
-  return { launches, needsSettled: NeedTickets.needsSettledOf(forge.board, shopJobOf(forge.board), { mainLine: ENTITY_FORGE_MAIN_LINE, resumesSession: false }) };
+  return { launches, needsSettled: NeedTickets.needsSettledOf(forge.board, shopJobOf(forge.board), { lineBranch: ENTITY_FORGE_MAIN_LINE, resumesSession: false }) };
 }
 
 /** What the stage 1 build is told once the package change, filed as a need of `ui-kit`, is delivered. */
@@ -217,7 +221,7 @@ function settledPackageNeedFacts(): NeedsSettledFacts {
     needs: [{
       entity: UI_KIT.key, title: `Change ${UI_KIT.key} for #${SHOP_TICKET.id}`, ticketId: NEED_TICKET.id, status: 'delivered'
     }],
-    mainLine:       ENTITY_FORGE_MAIN_LINE,
+    lineBranch:     ENTITY_FORGE_MAIN_LINE,
     resumesSession: false,
   };
 }
@@ -407,7 +411,7 @@ describe('package-refused, answered', () => {
     answer(forge, decision, ENTITY_DECISION_ANSWERS.dropThePackageChange);
     followThePlaybook(forge.board);
 
-    expect(NeedTickets.needsSettledOf(forge.board, shopJobOf(forge.board), { mainLine: ENTITY_FORGE_MAIN_LINE, resumesSession: false })).toBeNull();
+    expect(NeedTickets.needsSettledOf(forge.board, shopJobOf(forge.board), { lineBranch: ENTITY_FORGE_MAIN_LINE, resumesSession: false })).toBeNull();
   });
 
   test('E22: abandoning abandons the ticket', () => {
@@ -522,28 +526,27 @@ describe('dependent-broken, answered', () => {
     return board.tickets().find((ticket) => ticket.frontmatter.id === ticketId)?.frontmatter;
   }
 
-  test('E26: a fix puts the ticket in no group into its own group and files the admin app\'s ticket there, waiting on it', () => {
+  test('E26: a fix puts the ticket on no track on a new track of its own and files the admin app\'s ticket on it, waiting on it', () => {
     const { forge, decision } = brokenAdminApp();
     answer(forge, decision, FIX_ANSWER);
-    const group = `ticket-${SHOP_TICKET.id}`;
+    const track = `crossing-${SHOP_TICKET.id}`;
 
-    expect(shopTicketOf(forge.board)).toMatchObject({ group, status: 'in-progress' });
+    expect(shopTicketOf(forge.board)).toMatchObject({ epics: [track], status: 'in-progress' });
+    expect(forge.board.epicByKey(track)?.frontmatter).toMatchObject({ title: `Example crossing of #${SHOP_TICKET.id}`, track: { kind: 'normal' } });
     expect(ticketOf(forge.board, FIX_TICKET_ID)).toMatchObject({
-      entity: ADMIN.key, group, dependsOn: [SHOP_TICKET.id], status: 'ready-for-review', title: `Fix ${ADMIN.key} for #${SHOP_TICKET.id}`
+      entity: ADMIN.key, epics: [track], dependsOn: [SHOP_TICKET.id], status: 'ready-for-review', title: `Fix ${ADMIN.key} for #${SHOP_TICKET.id}`
     });
-    expect(forge.board.logRecordsSoFar().filter((record) => record.kind === 'ticket-grouped' || record.kind === 'dependent-fix-filed'))
-      .toMatchObject([
-        { kind: 'ticket-grouped', ticketId: SHOP_TICKET.id, fields: { group } },
-        { kind: 'dependent-fix-filed', ticketId: SHOP_TICKET.id, fields: { entity: ADMIN.key, fixTicketIds: [FIX_TICKET_ID] } },
-      ]);
+    expect(forge.board.logRecordsSoFar().filter((record) => record.kind === 'dependent-fix-filed'))
+      .toMatchObject([{ kind: 'dependent-fix-filed', ticketId: SHOP_TICKET.id, fields: { entity: ADMIN.key, fixTicketIds: [FIX_TICKET_ID] } }]);
   });
 
-  test('E26: the fix ticket becomes the group\'s release ticket, so the release lands both and gates the admin app with them (E68)', () => {
-    const { forge, decision } = brokenAdminApp();
+  test('E26: a crossing key an epic already names, a former crossing track, takes the lowest free ordinal from 2', () => {
+    const { forge, decision } = brokenAdminApp((prepared) => {
+      prepared.board.addEpic({ key: `crossing-${SHOP_TICKET.id}`, title: 'Example former crossing', body: '' }, AT);
+    });
     answer(forge, decision, FIX_ANSWER);
 
-    expect(ticketOf(forge.board, FIX_TICKET_ID)?.releasesGroup).toBe(true);
-    expect(forge.board.releaseBundleOf(`ticket-${SHOP_TICKET.id}`)).toEqual([SHOP_TICKET.id, FIX_TICKET_ID]);
+    expect(shopTicketOf(forge.board)?.epics).toEqual([`crossing-${SHOP_TICKET.id}-2`]);
   });
 
   test('E26: the ticket\'s package build runs again, and the answer is acted on once', () => {
@@ -556,43 +559,10 @@ describe('dependent-broken, answered', () => {
     expect(launchesOf(followThePlaybook(forge.board))).toEqual([`launch-build #${SHOP_TICKET.id} ${UI_KIT.key} stage 2 attempt 2`]);
   });
 
-  test('E26: in a group with a release ticket the release ticket waits on the fix; a crossing ticket that released the group hands it over', () => {
-    const released = brokenAdminApp((forge) => {
-      forge.board.setTicketGroup(SHOP_TICKET.id, 'example-release', AT);
-      forge.board.fileTicket(ticketFixture({
-        id: '002', status: 'committed', entity: SHOP.key, group: 'example-release'
-      }), AT);
-      forge.board.markReleaseTicket('002', AT);
-    });
-    answer(released.forge, released.decision, FIX_ANSWER);
-    expect(ticketOf(released.forge.board, '003')).toMatchObject({ entity: ADMIN.key, group: 'example-release', dependsOn: [SHOP_TICKET.id] });
-    expect(ticketOf(released.forge.board, '002')).toMatchObject({ releasesGroup: true, dependsOn: ['003'] });
-
-    const releasing = brokenAdminApp((forge) => {
-      forge.board.setTicketGroup(SHOP_TICKET.id, 'example-release', AT);
-      forge.board.markReleaseTicket(SHOP_TICKET.id, AT);
-    });
-    answer(releasing.forge, releasing.decision, FIX_ANSWER);
-    expect(shopTicketOf(releasing.forge.board)?.releasesGroup).toBeUndefined();
-    expect(ticketOf(releasing.forge.board, FIX_TICKET_ID)?.releasesGroup).toBe(true);
-  });
-
-  test('E26: an answer User follows with ticket group before the next pass is still acted on, filing the fix in the group User named', () => {
-    const { forge, decision } = brokenAdminApp();
-    forge.board.answerDecision(decision.id, [FIX_ANSWER], AT);
-    forge.board.setTicketGroup(SHOP_TICKET.id, 'example-release', AT);
-    EntityDecisionAnswers.actOnAnswers(forge.change, forge.context);
-
-    expect(ticketOf(forge.board, FIX_TICKET_ID)).toMatchObject({ entity: ADMIN.key, group: 'example-release', dependsOn: [SHOP_TICKET.id] });
-    expect(EntityDecisionAnswers.answersToActOnOf(forge.board)).toEqual([]);
-  });
-
-  test('E26: a dependent that already has a ticket in the group gets no second one', () => {
+  test('E26: a ticket already on a track files the fix on that track, and a dependent that has a ticket there gets no second one', () => {
     const { forge, decision } = brokenAdminApp((prepared) => {
-      prepared.board.setTicketGroup(SHOP_TICKET.id, 'example-release', AT);
-      prepared.board.fileTicket(ticketFixture({
-        id: '002', status: 'committed', entity: ADMIN.key, group: 'example-release'
-      }), AT);
+      prepared.board.putStartedTicketOnNewTrack(SHOP_TICKET.id, 'example-track', 'Example track', AT);
+      prepared.board.fileTicket(ticketFixture({ id: '002', status: 'committed', entity: ADMIN.key }), AT, 'example-track');
     });
     answer(forge, decision, FIX_ANSWER);
 
@@ -605,7 +575,7 @@ describe('dependent-broken, answered', () => {
     answer(forge, decision, ENTITY_DECISION_ANSWERS.abandon);
 
     expect(shopTicketOf(forge.board)).toMatchObject({ status: 'abandoned' });
-    expect(shopTicketOf(forge.board)?.group).toBeUndefined();
+    expect(shopTicketOf(forge.board)?.epics).toBeUndefined();
     expect(forge.board.tickets()).toHaveLength(1);
   });
 });

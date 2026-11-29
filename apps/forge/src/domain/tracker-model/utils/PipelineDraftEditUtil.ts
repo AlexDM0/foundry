@@ -1,7 +1,7 @@
 /**
  * The draft pipeline edited one addressed field at a time: an edit written into a copy of the draft, the field an edit names, and Undo,
- * which writes the base pipeline's value of one field back. A field inside an entity is the same edit on that entity's own steps and
- * settings. Nothing here judges whether the result is a valid pipeline: the stored file's validator does that before an Apply.
+ * which writes the base pipeline's value of one field back. A field inside an entity or a proto-track is the same edit on that level's
+ * own steps. Nothing here judges whether the result is a valid pipeline: the stored file's validator does that before an Apply.
  */
 import { GATE_PHASES, type GatePhase } from '../@types/GatePhase.ts';
 import {
@@ -13,7 +13,8 @@ import {
   type Pipeline,
   type PipelineAgentRole,
   type PipelineApproval,
-  type PipelineEntity
+  type PipelineEntity,
+  type PipelineTrackGates
 } from '../@types/Pipeline.ts';
 import type {
   EntityDraftEdit,
@@ -22,13 +23,22 @@ import type {
   PipelineDraftField,
   PipelineEntityDefinition,
   PipelineStepsDraftEdit,
-  PipelineStepsDraftField
+  PipelineStepsDraftField,
+  TrackDraftEdit,
+  TrackDraftField
 } from '../@types/PipelineSetup.ts';
+import { PipelineUtil } from './PipelineUtil.ts';
 
 /** The entity a field names, and the field inside it; a null `field` is the entity's definition. */
 export interface EntityFieldScope {
   entityKey: EntityKey;
   field:     EntityDraftField | null;
+}
+
+/** The proto-track a field names, by its epic key, and the field inside its set. */
+export interface TrackFieldScope {
+  epicKey: string;
+  field:   TrackDraftField;
 }
 
 /** What a pipeline and an entity both hold: the steps a ticket runs, the review and the constitution. */
@@ -41,6 +51,8 @@ const PIPELINE_APPROVALS: readonly PipelineApproval[] = ['tickets', 'merge', 'sp
 const NAMED_FIELD_PREFIXES = ['gate:', 'prepare:'] as const;
 
 const ENTITY_FIELD_PREFIX = 'entity:';
+
+const TRACK_FIELD_PREFIX = 'track:';
 
 const ENTITY_SCOPE_SEPARATOR = '/';
 
@@ -105,9 +117,15 @@ function fieldOf(edit: PipelineDraftEdit): PipelineDraftField {
       return `${ENTITY_FIELD_PREFIX}${edit.entityKey}`;
     case 'within-entity':
       return `${ENTITY_FIELD_PREFIX}${edit.entityKey}${ENTITY_SCOPE_SEPARATOR}${entityFieldOf(edit.edit)}`;
+    case 'within-track':
+      return `${TRACK_FIELD_PREFIX}${edit.epicKey}${ENTITY_SCOPE_SEPARATOR}${trackFieldOf(edit.edit)}`;
     default:
       return stepsFieldOf(edit);
   }
+}
+
+function trackFieldOf(edit: TrackDraftEdit): TrackDraftField {
+  return edit.target === 'gate' ? `gate:${edit.name}` : `phase-order:${edit.phase}`;
 }
 
 /** A gate or prepare step names a non-blank name, a phase one of its own vocabulary. */
@@ -137,12 +155,32 @@ function entityScopeOf(field: string): EntityFieldScope | null {
   return entityFieldIsWellFormed(innerField) ? { entityKey: scopedText.slice(0, separatorIndex), field: innerField } : null;
 }
 
-/** A phase, role or approval names one of its own vocabulary; an entity's field names a non-blank key and a field an entity holds. */
+/** A proto-track's set holds only gates and phase orders. */
+function trackFieldIsWellFormed(text: string): text is TrackDraftField {
+  return stepsFieldIsWellFormed(text) && (text.startsWith('gate:') || text.startsWith('phase-order:'));
+}
+
+/** The proto-track a field names, split at the first separator after the prefix; null for any other field or a malformed one. */
+function trackScopeOf(field: string): TrackFieldScope | null {
+  if (!field.startsWith(TRACK_FIELD_PREFIX)) return null;
+  const scopedText     = field.slice(TRACK_FIELD_PREFIX.length);
+  const separatorIndex = scopedText.indexOf(ENTITY_SCOPE_SEPARATOR);
+  if (separatorIndex === -1) return null;
+  const epicKey    = scopedText.slice(0, separatorIndex);
+  const innerField = scopedText.slice(separatorIndex + ENTITY_SCOPE_SEPARATOR.length);
+  return epicKey.trim() !== '' && trackFieldIsWellFormed(innerField) ? { epicKey, field: innerField } : null;
+}
+
+/**
+ * A phase, role or approval names one of its own vocabulary; an entity's field names a non-blank key and a field an entity holds, a
+ * proto-track's field a non-blank key and a gate or a phase order.
+ */
 function fieldIsWellFormed(text: string): text is PipelineDraftField {
   if (text.startsWith(ENTITY_FIELD_PREFIX)) {
     const scope = entityScopeOf(text);
     return scope !== null && scope.entityKey.trim() !== '';
   }
+  if (text.startsWith(TRACK_FIELD_PREFIX)) return trackScopeOf(text) !== null;
   if (stepsFieldIsWellFormed(text) || text === 'airlock' || text === 'tools' || text === 'ticket-writing') return true;
   const [kind, value = ''] = text.split(/:(.*)/su);
   if (kind === 'role') return roleIsKnown(value);
@@ -162,19 +200,25 @@ function orderedByNames<Item extends { name: string }>(items: readonly Item[], n
   return [...named, ...items.filter((item) => !names.includes(item.name))];
 }
 
-/** Writes the edit into `steps`; a removed gate also leaves every phase it ran in, so no phase names a gate that is gone. */
+/** Writes a gate or phase order edit; a removed gate also leaves every phase it ran in, so no phase names a gate that is gone. */
+function writeGateOrPhaseEdit(steps: PipelineTrackGates, edit: TrackDraftEdit): void {
+  if (edit.target === 'phase-order') {
+    steps.phases[edit.phase] = [...edit.names];
+    return;
+  }
+  if (edit.value === null) {
+    steps.gates = steps.gates.filter((gate) => gate.name !== edit.name);
+    for (const phase of GATE_PHASES) steps.phases[phase] = steps.phases[phase].filter((name) => name !== edit.name);
+  } else {
+    steps.gates = replacedOrAppended(steps.gates, edit.name, structuredClone(edit.value));
+  }
+}
+
 function writeStepsEdit(steps: PipelineSteps, edit: PipelineStepsDraftEdit): void {
   switch (edit.target) {
     case 'gate':
-      if (edit.value === null) {
-        steps.gates = steps.gates.filter((gate) => gate.name !== edit.name);
-        for (const phase of GATE_PHASES) steps.phases[phase] = steps.phases[phase].filter((name) => name !== edit.name);
-      } else {
-        steps.gates = replacedOrAppended(steps.gates, edit.name, structuredClone(edit.value));
-      }
-      return;
     case 'phase-order':
-      steps.phases[edit.phase] = [...edit.names];
+      writeGateOrPhaseEdit(steps, edit);
       return;
     case 'prepare':
       steps.prepare = edit.value === null
@@ -262,7 +306,23 @@ function writeEntityDefinition(pipeline: Pipeline, entityKey: EntityKey, value: 
   else entity.summary = value.summary;
 }
 
-/** The draft with one field written. An edit inside an entity the draft does not hold changes nothing: the entity's definition adds it. */
+function trackGatesOf(pipeline: Readonly<Pipeline>, epicKey: string): PipelineTrackGates | undefined {
+  const { tracks } = pipeline;
+  return tracks !== undefined && Object.hasOwn(tracks, epicKey) ? tracks[epicKey] : undefined;
+}
+
+/** The draft holding `trackGates` as the proto-track's set; `fromEntries` keeps an outside key such as `__proto__` as data. */
+function pipelineWithTrackGates(pipeline: Readonly<Pipeline>, epicKey: string, trackGates: Readonly<PipelineTrackGates>): Pipeline {
+  const draft   = structuredClone(pipeline) as Pipeline;
+  const entries = Object.entries(draft.tracks ?? {}).filter(([key]) => key !== epicKey);
+  draft.tracks  = Object.fromEntries([...entries, [epicKey, structuredClone(trackGates) as PipelineTrackGates]]);
+  return draft;
+}
+
+/**
+ * The draft with one field written. An edit inside an entity the draft does not hold changes nothing: the entity's definition adds it. An
+ * edit inside a proto-track the draft does not hold changes nothing either: the caller seeds the set first.
+ */
 function pipelineWithEdit(pipeline: Readonly<Pipeline>, edit: PipelineDraftEdit): Pipeline {
   const draft = structuredClone(pipeline) as Pipeline;
   switch (edit.target) {
@@ -297,6 +357,11 @@ function pipelineWithEdit(pipeline: Readonly<Pipeline>, edit: PipelineDraftEdit)
       if (entity !== undefined) writeEntityEdit(entity, edit.edit);
       return draft;
     }
+    case 'within-track': {
+      const trackGates = trackGatesOf(draft, edit.epicKey);
+      if (trackGates !== undefined) writeGateOrPhaseEdit(trackGates, edit.edit);
+      return draft;
+    }
     default:
       writeStepsEdit(draft, edit);
       return draft;
@@ -304,7 +369,7 @@ function pipelineWithEdit(pipeline: Readonly<Pipeline>, edit: PipelineDraftEdit)
 }
 
 /** Back where the base has it: a gate Undo restores into no phase would leave a gate no phase runs. */
-function restoreGatePlaces(base: Readonly<PipelineSteps>, draft: PipelineSteps, gateName: string): void {
+function restoreGatePlaces(base: Readonly<PipelineTrackGates>, draft: PipelineTrackGates, gateName: string): void {
   const runsInNoPhase = GATE_PHASES.every((phase) => !draft.phases[phase].includes(gateName));
   if (!runsInNoPhase) return;
   const restoredGate = draft.gates.find((gate) => gate.name === gateName);
@@ -402,9 +467,31 @@ function pipelineWithBaseEntityValueOf(base: Readonly<Pipeline>, draft: Readonly
   return restored;
 }
 
+/** The edit that writes the base's value of a field inside a proto-track over the draft's: the stored set's, or the board's copy. */
+function trackBaseEditOf(base: Readonly<Pipeline>, scope: TrackFieldScope): TrackDraftEdit {
+  const baseSet = PipelineUtil.trackPipelineOf(base, scope.epicKey);
+  const [kind = '', name = ''] = scope.field.split(/:(.*)/su);
+  if (kind === 'phase-order' && phaseIsKnown(name)) return { target: 'phase-order', phase: name, names: [...baseSet.phases[name]] };
+  return { target: 'gate', name, value: baseSet.gates.find((gate) => gate.name === name) ?? null };
+}
+
+/** Undo inside a proto-track; nothing when the draft holds no set of that track. */
+function pipelineWithBaseTrackValueOf(base: Readonly<Pipeline>, draft: Readonly<Pipeline>, scope: TrackFieldScope): Pipeline {
+  if (trackGatesOf(draft, scope.epicKey) === undefined) return structuredClone(draft) as Pipeline;
+  const edit          = trackBaseEditOf(base, scope);
+  const restored      = pipelineWithEdit(draft, { target: 'within-track', epicKey: scope.epicKey, edit });
+  const restoredGates = trackGatesOf(restored, scope.epicKey);
+  if (edit.target === 'gate' && edit.value !== null && restoredGates !== undefined) {
+    restoreGatePlaces(PipelineUtil.trackPipelineOf(base, scope.epicKey), restoredGates, edit.name);
+  }
+  return restored;
+}
+
 function pipelineWithBaseValueOf(base: Readonly<Pipeline>, draft: Readonly<Pipeline>, field: PipelineDraftField): Pipeline {
   const scope = entityScopeOf(field);
   if (scope !== null) return pipelineWithBaseEntityValueOf(base, draft, scope);
+  const trackScope = trackScopeOf(field);
+  if (trackScope !== null) return pipelineWithBaseTrackValueOf(base, draft, trackScope);
   const edit     = baseEditOf(base, draft, field);
   const restored = pipelineWithEdit(draft, edit);
   if (edit.target === 'gate' && edit.value !== null) restoreGatePlaces(base, restored, edit.name);
@@ -418,4 +505,7 @@ export const PipelineDraftEditUtil = Object.freeze({
   fieldOf,
   pipelineWithBaseValueOf,
   pipelineWithEdit,
+  pipelineWithTrackGates,
+  trackBaseEditOf,
+  trackScopeOf,
 });

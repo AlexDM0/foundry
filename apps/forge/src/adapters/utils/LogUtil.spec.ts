@@ -75,7 +75,43 @@ const SENTENCE_FOR_RECORD: readonly (readonly [LogRecordContent, string])[] = [
   [{ kind: 'ticket-grouped', ticketId: '001', fields: { group: 'example-shop' } }, 'Ticket #001 in group example-shop'],
   [
     { kind: 'dependent-fix-filed', ticketId: '001', fields: { entity: 'admin', fixTicketIds: ['004'] } },
-    'Ticket #001 breaks entity admin: #004 filed in its group to fix it',
+    'Ticket #001 breaks entity admin: #004 filed on its track to fix it',
+  ],
+  [
+    {
+      kind:     'ticket-track-proposal-set',
+      ticketId: '001',
+      fields:   {
+        epicKey: 'checkout-redesign', title: 'Checkout redesign', trackKind: 'proto', reason: 'It lands as one.'
+      },
+    },
+    'Ticket #001 proposes the new track checkout-redesign (Checkout redesign) as a proto-track: It lands as one.',
+  ],
+  [{ kind: 'ticket-track-proposal-set', ticketId: '001', fields: {} }, 'Ticket #001 proposes no new track'],
+  [
+    { kind: 'epic-track-marked', epicKey: 'checkout-redesign', fields: { trackKind: 'normal', byTicketId: '226' } },
+    'Epic checkout-redesign became a normal track as #226 was made ready',
+  ],
+  [{ kind: 'track-kind-set', epicKey: 'checkout-redesign', fields: { trackKind: 'proto' } }, 'Track checkout-redesign became a proto-track'],
+  [
+    { kind: 'track-kind-set', epicKey: 'checkout-redesign', fields: { trackKind: 'normal', afterTicketId: '226' } },
+    'Track checkout-redesign became a normal track as #226 landed on it',
+  ],
+  [
+    { kind: 'track-kind-pending-set', epicKey: 'checkout-redesign', fields: { trackKind: 'normal', afterTicketId: '226' } },
+    'Track checkout-redesign becomes a normal track once #226 lands on it',
+  ],
+  [
+    { kind: 'track-kind-pending-cleared', epicKey: 'checkout-redesign', fields: { cause: 'ticket-abandoned' } },
+    'Track checkout-redesign keeps its kind: the waiting switch went, as its ticket was abandoned',
+  ],
+  [
+    { kind: 'track-merge-filed', epicKey: 'checkout-redesign', fields: { ticketId: '240', trackMerge: 'merge-to-main' } },
+    'Track checkout-redesign filed #240 to merge it to main',
+  ],
+  [
+    { kind: 'track-merged-to-main', epicKey: 'checkout-redesign', fields: { commit: 'a1b2c3d', ticketIds: ['226', '240'] } },
+    'Track checkout-redesign merged to main at a1b2c3d, delivering #226, #240',
   ],
   [
     {
@@ -148,7 +184,7 @@ const SENTENCE_FOR_RECORD: readonly (readonly [LogRecordContent, string])[] = [
   ],
 ];
 
-const RECORD_KIND_COUNT = 40;
+const RECORD_KIND_COUNT = 47;
 
 test('every kind of record reads as the sentence the log held before there were records', () => {
   expect(new Set(SENTENCE_FOR_RECORD.map(([record]) => record.kind)).size, 'the table covers every kind').toBe(RECORD_KIND_COUNT);
@@ -170,11 +206,11 @@ describe('Hephaestus and its jobs', () => {
           role:        'builder',
           ticketIds:   ['001', '002'],
           attempt:     2,
-          target:      'group-example-shop',
+          target:      'track-example-shop',
           parentJobId: null,
         },
       },
-      'Job J3 launched: build (builder) for #001, #002 onto group-example-shop, attempt 2',
+      'Job J3 launched: build (builder) for #001, #002 onto track-example-shop, attempt 2',
       ['001', '002'],
     ],
     [
@@ -331,6 +367,16 @@ describe('the entry the page reads', () => {
       [{ kind: 'ticket-dependencies-set', ticketId: '005', fields: { dependsOn: [] } }, { taskIds: [], ticketIds: ['005'] }],
       [{ kind: 'ticket-epics-set', ticketId: '005', fields: { epics: ['search'] } }, { taskIds: [], ticketIds: ['005'] }],
       [{ kind: 'epic-added', epicKey: 'search', fields: { title: 'Example search' } }, { taskIds: [], ticketIds: [] }],
+      [
+        { kind: 'track-merged-to-main', epicKey: 'search', fields: { commit: 'a1b2c3d', ticketIds: ['226', '240'] } },
+        { taskIds: [], ticketIds: ['226', '240'] },
+      ],
+      [{ kind: 'track-merge-filed', epicKey: 'search', fields: { ticketId: '240', trackMerge: 'bring-main-in' } }, { taskIds: [], ticketIds: ['240'] }],
+      [{ kind: 'ticket-track-proposal-set', ticketId: '226', fields: { epicKey: 'search' } }, { taskIds: [], ticketIds: ['226'] }],
+      [{ kind: 'epic-track-marked', epicKey: 'search', fields: { trackKind: 'normal', byTicketId: '226' } }, { taskIds: [], ticketIds: ['226'] }],
+      [{ kind: 'track-kind-set', epicKey: 'search', fields: { trackKind: 'proto', afterTicketId: '226' } }, { taskIds: [], ticketIds: ['226'] }],
+      [{ kind: 'track-kind-pending-set', epicKey: 'search', fields: { trackKind: 'proto', afterTicketId: '226' } }, { taskIds: [], ticketIds: ['226'] }],
+      [{ kind: 'track-kind-pending-cleared', epicKey: 'search', fields: { cause: 'user' } }, { taskIds: [], ticketIds: [] }],
       [{ kind: 'epic-edited', epicKey: 'search', fields: { title: 'Example search' } }, { taskIds: [], ticketIds: [] }],
       [{ kind: 'epic-removed', epicKey: 'search', fields: {} }, { taskIds: [], ticketIds: [] }],
       [

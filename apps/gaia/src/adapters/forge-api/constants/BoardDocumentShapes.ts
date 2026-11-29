@@ -73,6 +73,10 @@ import type {
   BoardTicketDraftDocument,
   BoardTicketSectionDocument,
   BoardTicketStageDocument,
+  BoardTicketTrackProposalDocument,
+  BoardTrackDependencyNotBroughtInDocument,
+  BoardTrackDocument,
+  BoardTrackOfferDocument,
   BoardViewRangeDocument,
   TicketDocumentSummaryDocument,
 } from 'forge-contracts/BoardPageDocuments';
@@ -93,6 +97,7 @@ import type {
   BoardPipelineHistoryEntryDocument,
   BoardPipelineSetupDocument,
   BoardPipelineStepRunTimeDocument,
+  BoardPipelineTrackLevelDocument,
   CheckedGateDocument,
   ConditionalReReviewDocument,
   ConstitutionDraftDocument,
@@ -125,8 +130,10 @@ import type {
   PipelineSetupEntitySummaryDocument,
   PipelineSetupRecordDocument,
   PipelineSetupSummaryDocument,
+  PipelineSetupTrackDocument,
   PipelineStepDocument,
   PipelineStepsDraftEditDocument,
+  PipelineTrackGatesDocument,
   ResearchFindingDocument,
   ResearchScriptDocument,
   ResolvedInstructionEntryDocument,
@@ -315,12 +322,13 @@ const USAGE_WINDOW_SHAPE = {
 const USAGE_SHAPE = { resetsAt: TEXT_OR_NULL, window: TEXT_OR_NULL, windows: { listOf: USAGE_WINDOW_SHAPE } } as const satisfies ShapeOf<BoardUsageDocument>;
 
 const TICKET_FACTS_SHAPE = {
-  resolvedPriority:     vocabularyRule('ticketPriority'),
-  settlesADependency:   'boolean',
-  isClosed:             'boolean',
-  noAgentHasPickedItUp: 'boolean',
-  reviewRound:          WHOLE_NUMBER_OR_NULL,
-  isRepeatReview:       'boolean',
+  resolvedPriority:                vocabularyRule('ticketPriority'),
+  settlesADependency:              'boolean',
+  settlesADependencyOnAnotherLine: 'boolean',
+  isClosed:                        'boolean',
+  noAgentHasPickedItUp:            'boolean',
+  reviewRound:                     WHOLE_NUMBER_OR_NULL,
+  isRepeatReview:                  'boolean',
 } as const satisfies ShapeOf<BoardTicketFactsDocument>;
 
 const TICKET_OFFERS_SHAPE = {
@@ -355,6 +363,13 @@ const TICKET_SECTION_SHAPE = { heading: 'text', markdown: 'text' } as const sati
 
 const ACCEPTANCE_ITEM_SHAPE = { label: 'text', text: 'text', waived: 'boolean' } as const satisfies ShapeOf<BoardAcceptanceItemDocument>;
 
+const TICKET_TRACK_PROPOSAL_SHAPE = {
+  epicKey: 'text',
+  title:   'text',
+  kind:    vocabularyRule('trackKind'),
+  reason:  OPTIONAL_TEXT,
+} as const satisfies ShapeOf<BoardTicketTrackProposalDocument>;
+
 const TICKET_SHAPE = {
   id:              'text',
   title:           'text',
@@ -364,8 +379,9 @@ const TICKET_SHAPE = {
   size:            { optional: vocabularyRule('ticketSize') },
   hold:            OPTIONAL_TEXT,
   epics:           OPTIONAL_TEXT_LIST,
-  group:           OPTIONAL_TEXT,
-  releasesGroup:   { optional: 'boolean' },
+  track:           OPTIONAL_TEXT,
+  trackMerge:      { optional: vocabularyRule('trackMergeKind') },
+  trackProposal:   { optional: { object: TICKET_TRACK_PROPOSAL_SHAPE } },
   dependsOn:       OPTIONAL_TEXT_LIST,
   branch:          OPTIONAL_TEXT,
   commit:          OPTIONAL_TEXT,
@@ -455,6 +471,33 @@ const PAGE_TICKET_FACTS_SHAPE = {
 
 const EPIC_SPAN_SHAPE = { start: 'text', end: TEXT_OR_NULL } as const satisfies ShapeOf<BoardEpicSpanDocument>;
 
+const TRACK_OFFER_SHAPE = {
+  kind:    vocabularyRule('trackCommandKind'),
+  offered: 'boolean',
+  refusal: { optional: { object: { reason: 'text', text: 'text' } } },
+} as const satisfies ShapeOf<BoardTrackOfferDocument>;
+
+const TRACK_DEPENDENCY_NOT_BROUGHT_IN_SHAPE = {
+  ticketId:           'text',
+  dependencyTicketId: 'text',
+} as const satisfies ShapeOf<BoardTrackDependencyNotBroughtInDocument>;
+
+const TRACK_SHAPE = {
+  kind:                     vocabularyRule('trackKind'),
+  branch:                   'text',
+  pendingKindSwitch:        { nullable: { object: { kind: vocabularyRule('trackKind'), afterTicketId: 'text' } } },
+  state:                    vocabularyRule('trackState'),
+  mergeTicketId:            TEXT_OR_NULL,
+  bringMainInTicketId:      TEXT_OR_NULL,
+  unsettledTicketIds:       'text-list',
+  aheadOfMain:              WHOLE_NUMBER_OR_NULL,
+  behindMain:               WHOLE_NUMBER_OR_NULL,
+  mainLastInAt:             'text',
+  ticketGateSets:           { listOf: { ticketId: 'text', gateSet: vocabularyRule('ticketGateSet') } },
+  dependenciesNotBroughtIn: { listOf: TRACK_DEPENDENCY_NOT_BROUGHT_IN_SHAPE },
+  offers:                   { listOf: TRACK_OFFER_SHAPE },
+} as const satisfies ShapeOf<BoardTrackDocument>;
+
 const EPIC_SHAPE = {
   key:                 'text',
   title:               'text',
@@ -463,6 +506,8 @@ const EPIC_SHAPE = {
   ticketCountByStatus: { object: keyedByVocabularyShape('ticketStatus', 'whole-number') },
   tokens:              'whole-number',
   span:                { nullable: { object: EPIC_SPAN_SHAPE } },
+  track:               { nullable: { object: TRACK_SHAPE } },
+  mergedToMainAt:      TEXT_OR_NULL,
 } as const satisfies ShapeOf<BoardEpicRollupDocument>;
 
 const READY_TICKET_SHAPE = { id: 'text', held: { optional: 'boolean' } } as const satisfies ShapeOf<BoardReadyTicketDocument>;
@@ -603,7 +648,8 @@ const FORECAST_STEP_SHAPES = [
   { kind: { oneOf: ['customs-and-gates'] }, gateNames: 'text-list', jobId: TEXT_OR_NULL } as const satisfies ShapeOf<ForecastStepOf<'customs-and-gates'>>,
   { kind: { oneOf: ['review'] }, round: 'whole-number', jobId: TEXT_OR_NULL } as const satisfies ShapeOf<ForecastStepOf<'review'>>,
   { kind: { oneOf: ['merge-approval', 'land'] }, target: TEXT_OR_NULL } as const satisfies ShapeOf<ForecastStepOf<'merge-approval' | 'land'>>,
-  { kind: { oneOf: ['integrate'] }, target: TEXT_OR_NULL, group: 'text' } as const satisfies ShapeOf<ForecastStepOf<'integrate'>>,
+  { kind: { oneOf: ['integrate'] }, target: TEXT_OR_NULL, track: 'text' } as const satisfies ShapeOf<ForecastStepOf<'integrate'>>,
+  { kind: { oneOf: ['await-merge-with-main'] }, track: 'text' } as const satisfies ShapeOf<ForecastStepOf<'await-merge-with-main'>>,
 ] as const;
 
 const TICKET_DEPENDENT_SHAPE = { ticketId: 'text', stillWaitingOnTicketIds: 'text-list' } as const satisfies ShapeOf<BoardTicketDependentDocument>;
@@ -799,6 +845,11 @@ const PIPELINE_ENTITY_SHAPE = {
   concurrency:  { optional: 'whole-number' },
 } as const satisfies ShapeOf<PipelineEntityDocument>;
 
+const PIPELINE_TRACK_GATES_SHAPE = {
+  gates:  { listOf: GATE_SHAPE },
+  phases: { object: PHASE_ORDERS_SHAPE },
+} as const satisfies ShapeOf<PipelineTrackGatesDocument>;
+
 const PIPELINE_DEFINITION_SHAPE = {
   version:       'whole-number',
   prepare:       { listOf: STEP_SHAPE },
@@ -816,7 +867,15 @@ const PIPELINE_DEFINITION_SHAPE = {
   ticketWriting: { optional: vocabularyRule('ticketWritingRoute') },
   agent:         { optional: { object: PIPELINE_AGENT_SHAPE } },
   tools:         { optional: { listOf: PIPELINE_TOOL_SHAPE } },
+  tracks:        { optional: { recordOf: { object: PIPELINE_TRACK_GATES_SHAPE } } },
 } as const satisfies ShapeOf<PipelineDefinitionDocument>;
+
+const PIPELINE_TRACK_LEVEL_SHAPE = {
+  epicKey:           'text',
+  title:             'text',
+  gates:             { object: PIPELINE_TRACK_GATES_SHAPE },
+  inFlightTicketIds: 'text-list',
+} as const satisfies ShapeOf<BoardPipelineTrackLevelDocument>;
 
 const APPLICATION_SHAPE = {
   appliedRevision:    'whole-number',
@@ -839,6 +898,7 @@ const APPLIED_PIPELINE_RULE = {
       fileText:        'text',
       application:     { nullable: { object: APPLICATION_SHAPE } },
       entityPipelines: { recordOf: { object: PIPELINE_DEFINITION_SHAPE } },
+      trackLevels:     { listOf: PIPELINE_TRACK_LEVEL_SHAPE },
     } as const satisfies ShapeOf<AppliedPipelineOf<'readable'>>,
   ],
 } as const;
@@ -945,6 +1005,8 @@ const SETUP_ENTITY_SHAPE = {
   check:        { nullable: { object: CHECK_SHAPE } },
 } as const satisfies ShapeOf<PipelineSetupEntityDocument>;
 
+const SETUP_TRACK_SHAPE = { check: { nullable: { object: CHECK_SHAPE } } } as const satisfies ShapeOf<PipelineSetupTrackDocument>;
+
 const SETUP_RECORD_SHAPE = {
   setupId:                    'text',
   mode:                       vocabularyRule('setupMode'),
@@ -968,6 +1030,8 @@ const SETUP_RECORD_SHAPE = {
   check:                      { nullable: { object: CHECK_SHAPE } },
   entities:                   { optional: { recordOf: { object: SETUP_ENTITY_SHAPE } } },
   openedAtEntity:             'passed-over',
+  openedAtTrack:              OPTIONAL_TEXT,
+  tracks:                     { optional: { recordOf: { object: SETUP_TRACK_SHAPE } } },
 } as const satisfies ShapeOf<PipelineSetupRecordDocument>;
 
 const SETUP_ENTITY_SUMMARY_SHAPE = {
@@ -1011,9 +1075,17 @@ type StepsEditOf<Target extends PipelineStepsDraftEditDocument['target']> = Extr
 type EntityEditOf<Target extends EntityDraftEditDocument['target']> = Extract<EntityDraftEditDocument, { target: Target }>;
 type DraftEditOf<Target extends PipelineDraftEditDocument['target']> = Extract<PipelineDraftEditDocument, { target: Target }>;
 
+const GATE_DRAFT_EDIT_SHAPE = { target: { oneOf: ['gate'] }, name: 'text', value: { nullable: { object: GATE_SHAPE } } } as const satisfies ShapeOf<StepsEditOf<'gate'>>;
+
+const PHASE_ORDER_DRAFT_EDIT_SHAPE = {
+  target: { oneOf: ['phase-order'] },
+  phase:  vocabularyRule('gatePhase'),
+  names:  'text-list',
+} as const satisfies ShapeOf<StepsEditOf<'phase-order'>>;
+
 const STEPS_DRAFT_EDIT_SHAPES = [
-  { target: { oneOf: ['gate'] }, name: 'text', value: { nullable: { object: GATE_SHAPE } } } as const satisfies ShapeOf<StepsEditOf<'gate'>>,
-  { target: { oneOf: ['phase-order'] }, phase: vocabularyRule('gatePhase'), names: 'text-list' } as const satisfies ShapeOf<StepsEditOf<'phase-order'>>,
+  GATE_DRAFT_EDIT_SHAPE,
+  PHASE_ORDER_DRAFT_EDIT_SHAPE,
   { target: { oneOf: ['prepare'] }, name: 'text', value: { nullable: { object: STEP_SHAPE } } } as const satisfies ShapeOf<StepsEditOf<'prepare'>>,
   { target: { oneOf: ['prepare-order'] }, names: 'text-list' } as const satisfies ShapeOf<StepsEditOf<'prepare-order'>>,
   { target: { oneOf: ['review'] }, value: { nullable: { object: REVIEW_SHAPE } } } as const satisfies ShapeOf<StepsEditOf<'review'>>,
@@ -1058,6 +1130,11 @@ const DRAFT_EDIT_RULE = {
       entityKey: 'text',
       edit:      { anyShapeOf: ENTITY_DRAFT_EDIT_SHAPES },
     } as const satisfies ShapeOf<DraftEditOf<'within-entity'>>,
+    {
+      target:  { oneOf: ['within-track'] },
+      epicKey: 'text',
+      edit:    { anyShapeOf: [GATE_DRAFT_EDIT_SHAPE, PHASE_ORDER_DRAFT_EDIT_SHAPE] },
+    } as const satisfies ShapeOf<DraftEditOf<'within-track'>>,
   ],
 } as const;
 
@@ -1177,6 +1254,7 @@ const PIPELINE_FLOW_SHAPE = {
 const PROFILE_RUN_SHAPE = {
   profileRunId:        'text',
   entity:              OPTIONAL_TEXT,
+  track:               OPTIONAL_TEXT,
   gateName:            'text',
   phase:               vocabularyRule('gatePhase'),
   state:               vocabularyRule('profileRunState'),
@@ -1186,6 +1264,7 @@ const PROFILE_RUN_SHAPE = {
 
 const GATE_CACHE_MARK_SHAPE = {
   entity:      OPTIONAL_TEXT,
+  track:       OPTIONAL_TEXT,
   gateName:    'text',
   phase:       vocabularyRule('gatePhase'),
   cacheReport: vocabularyRule('cacheReport'),

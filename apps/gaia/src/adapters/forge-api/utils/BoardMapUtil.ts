@@ -24,6 +24,8 @@ import type {
   BoardTaskDocument,
   BoardTicketDocument,
   BoardTicketDraftDocument,
+  BoardTicketTrackProposalDocument,
+  BoardTrackDocument,
   BoardViewRangeDocument,
   TicketDocumentSummaryDocument,
 } from 'forge-contracts/BoardPageDocuments';
@@ -58,6 +60,8 @@ import type {
   BoardTask,
   BoardTicket,
   BoardTicketDocumentSummary,
+  BoardTrack,
+  BoardTrackProposal,
   BoardTicketDraft,
   BoardViewRange,
 } from '../../../shared/@types/board/BoardTicket.ts';
@@ -123,6 +127,15 @@ function ticketDraftOf(draft: BoardTicketDraftDocument): BoardTicketDraft {
   };
 }
 
+function trackProposalOf(proposal: BoardTicketTrackProposalDocument): BoardTrackProposal {
+  return {
+    epicKey: proposal.epicKey,
+    title:   proposal.title,
+    kind:    VocabularyMapUtil.gaiaValueOf(VOCABULARIES.trackKind, proposal.kind),
+    reason:  proposal.reason ?? null,
+  };
+}
+
 function ticketOf(ticket: BoardTicketDocument): BoardTicket {
   return {
     id:              ticket.id,
@@ -133,8 +146,9 @@ function ticketOf(ticket: BoardTicketDocument): BoardTicket {
     size:            ticket.size === undefined ? null : VocabularyMapUtil.gaiaValueOf(VOCABULARIES.ticketSize, ticket.size),
     hold:            ticket.hold ?? null,
     epics:           ticket.epics ?? [],
-    group:           ticket.group ?? null,
-    releasesGroup:   ticket.releasesGroup === true,
+    track:           ticket.track ?? null,
+    trackMerge:      ticket.trackMerge === undefined ? null : VocabularyMapUtil.gaiaValueOf(VOCABULARIES.trackMergeKind, ticket.trackMerge),
+    trackProposal:   ticket.trackProposal === undefined ? null : trackProposalOf(ticket.trackProposal),
     dependsOn:       ticket.dependsOn ?? [],
     branch:          ticket.branch ?? null,
     commit:          ticket.commit ?? null,
@@ -156,12 +170,13 @@ function ticketOf(ticket: BoardTicketDocument): BoardTicket {
     sections:        ticket.sections.map((section) => ({ heading: section.heading, markdown: section.markdown })),
     acceptanceItems: ticket.acceptanceItems.map((item) => ({ label: item.label, text: item.text, waived: item.waived })),
     facts:           {
-      resolvedPriority:     VocabularyMapUtil.gaiaValueOf(VOCABULARIES.ticketPriority, ticket.facts.resolvedPriority),
-      settlesADependency:   ticket.facts.settlesADependency,
-      isClosed:             ticket.facts.isClosed,
-      noAgentHasPickedItUp: ticket.facts.noAgentHasPickedItUp,
-      reviewRound:          ticket.facts.reviewRound,
-      isRepeatReview:       ticket.facts.isRepeatReview,
+      resolvedPriority:                VocabularyMapUtil.gaiaValueOf(VOCABULARIES.ticketPriority, ticket.facts.resolvedPriority),
+      settlesADependency:              ticket.facts.settlesADependency,
+      settlesADependencyOnAnotherLine: ticket.facts.settlesADependencyOnAnotherLine,
+      isClosed:                        ticket.facts.isClosed,
+      noAgentHasPickedItUp:            ticket.facts.noAgentHasPickedItUp,
+      reviewRound:                     ticket.facts.reviewRound,
+      isRepeatReview:                  ticket.facts.isRepeatReview,
     },
     offers: {
       kinds:           VocabularyMapUtil.gaiaValuesOf(VOCABULARIES.offeredCommandKind, ticket.offers.kinds),
@@ -210,6 +225,34 @@ function pageTicketFactsOf(facts: BoardPageTicketFactsDocument): BoardPageTicket
   };
 }
 
+function trackOf(track: BoardTrackDocument): BoardTrack {
+  return {
+    kind:              VocabularyMapUtil.gaiaValueOf(VOCABULARIES.trackKind, track.kind),
+    branch:            track.branch,
+    pendingKindSwitch: track.pendingKindSwitch === null ? null : {
+      kind:          VocabularyMapUtil.gaiaValueOf(VOCABULARIES.trackKind, track.pendingKindSwitch.kind),
+      afterTicketId: track.pendingKindSwitch.afterTicketId,
+    },
+    state:               VocabularyMapUtil.gaiaValueOf(VOCABULARIES.trackState, track.state),
+    mergeTicketId:       track.mergeTicketId,
+    bringMainInTicketId: track.bringMainInTicketId,
+    unsettledTicketIds:  track.unsettledTicketIds,
+    aheadOfMain:         track.aheadOfMain,
+    behindMain:          track.behindMain,
+    mainLastInAt:        track.mainLastInAt,
+    ticketGateSets:      track.ticketGateSets.map((ticketGateSet) => ({
+      ticketId: ticketGateSet.ticketId,
+      gateSet:  VocabularyMapUtil.gaiaValueOf(VOCABULARIES.ticketGateSet, ticketGateSet.gateSet),
+    })),
+    dependenciesNotBroughtIn: track.dependenciesNotBroughtIn.map((pair) => ({ ticketId: pair.ticketId, dependencyTicketId: pair.dependencyTicketId })),
+    offers:                   track.offers.map((offer) => ({
+      kind:        VocabularyMapUtil.gaiaValueOf(VOCABULARIES.trackCommandKind, offer.kind),
+      offered:     offer.offered,
+      refusalText: offer.refusal?.text ?? null,
+    })),
+  };
+}
+
 function epicOf(epic: BoardEpicRollupDocument): BoardEpic {
   return {
     key:                 epic.key,
@@ -219,6 +262,8 @@ function epicOf(epic: BoardEpicRollupDocument): BoardEpic {
     ticketCountByStatus: VocabularyMapUtil.keyedRecordOf(VOCABULARIES.ticketStatus, epic.ticketCountByStatus, (count) => count),
     tokens:              epic.tokens,
     span:                epic.span === null ? null : { start: epic.span.start, end: epic.span.end },
+    track:               epic.track === null ? null : trackOf(epic.track),
+    mergedToMainAt:      epic.mergedToMainAt,
   };
 }
 
@@ -366,7 +411,9 @@ function forecastStepOf(step: BoardTicketForecastStepDocument): BoardForecastSte
     case 'land':
       return { kind: step.kind, target: step.target };
     case 'integrate':
-      return { kind: 'integrate', target: step.target, group: step.group };
+      return { kind: 'integrate', target: step.target, track: step.track };
+    case 'await-merge-with-main':
+      return { kind: 'await-merge-with-main', track: step.track };
   }
 }
 

@@ -188,7 +188,7 @@ describe('the rows', () => {
     const { controls } = renderGates('A2');
     await clickSettled(within(rowOf('lint')).getByRole('button', { name: /not measured/ }));
     expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: 'S1', gateName: 'lint', phase: 'build', entity: null
+      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: 'S1', gateName: 'lint', phase: 'build', entity: null, track: null
     }]);
   });
 
@@ -291,7 +291,9 @@ describe('reorder and Delete', () => {
       await Promise.resolve();
     });
     expect(controls.sent).toEqual([
-      { ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null },
+      {
+        ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
+      },
       {
         ...SENT_COMMAND_VERSION,
         kind:          'pipeline-draft-edit',
@@ -309,13 +311,17 @@ describe('reorder and Delete', () => {
     expect(screen.queryByRole('button', { name: 'Add prepare step' })).toBeNull();
     moveByKeyboard('lint', ['ArrowDown']);
     await settle();
-    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null }]);
+    expect(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
+    }]);
     await act(async () => {
       handle.showFacts(pipelineBoardStateOf('A6'));
       await Promise.resolve();
     });
     expect(controls.sent).toEqual([
-      { ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null },
+      {
+        ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
+      },
       {
         ...SENT_COMMAND_VERSION,
         kind:          'pipeline-draft-edit',
@@ -345,7 +351,7 @@ describe('reorder and Delete', () => {
     const { controls } = renderGates('A5');
     await clickSettled(within(rowOf('typecheck')).getByRole('button', { name: /not measured/ }));
     expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: null, gateName: 'typecheck', phase: 'build', entity: null
+      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: null, gateName: 'typecheck', phase: 'build', entity: null, track: null
     }]);
   });
 });

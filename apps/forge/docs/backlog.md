@@ -14,6 +14,9 @@ and a pipeline gap the setup work left open, which waits for the next change to 
 
 A lib package's specs lean on forge's test support, which waits for the day a package really leaves `src/lib/`.
 
+Seven [track](glossary.md#track) items wait for a need or a decision beyond the first tracks change: listed under
+[What tracks leave open](#what-tracks-leave-open).
+
 Two things stay out of the `code-lifecycle` [epic](glossary.md#epic), a Copilot worker adapter and a cross-project
 overview, and return only as a new decision of the owner's.
 
@@ -72,3 +75,17 @@ here: each returns only as a new decision of the owner's.
 | Change | Must keep | Waits for |
 | --- | --- | --- |
 | The package that leaves takes its own test support, or a shared testing package, so its specs import nothing of forge. | The specs' isolation: the scratch root, the recorded boundaries and the program traps every default spec runs under. | The day a lib package really leaves for `packages/` |
+
+## What tracks leave open
+
+The first tracks change chose these limits on purpose; each waits for the need or the decision it names.
+
+| Item | Why it waits | Waits for |
+| --- | --- | --- |
+| Proto-tracks on a forge with entities: a gate set per track and entity, the draft field `track:<key>/entity:<entity>/gate:<name>`. | Entity flattening and track resolution never combine today, so a forge with entities runs normal tracks only. | A board with entities that needs a track of its own gates |
+| A former track becomes a track again. | An epic with `mergedToMainAt` is refused as a proposal key (`track-proposal-of-a-former-track`), so its history and a new track's never mix. | A rule for which tickets a second track of the key holds |
+| Dissolving a track whose tickets are all abandoned. | Merge to main needs a landed ticket (`track-has-nothing-landed`), and nothing else removes a mark. | A command that removes a track with nothing landed |
+| A dependent on another line waits for its track to bring the main line in. | A dependency on another line settles at its delivery to main, though the dependent's track holds that code only after Bring main in; the track page lists each such pair (`dependenciesNotBroughtIn`). | A decision that a track ticket's start may wait on User's Bring main in |
+| The figures of `docs/operations/running-a-board.md` and `docs/concepts/ticket-lifecycle.md` that show groups and release tickets: the group figure was removed, and the lane and variants figures still show a release. | A board screen re-renders only from a live mount. | A live mount that renders a track panel |
+| Whether the E26 crossing track files its Merge to main by itself. | User merges a crossing track as any other, and Merge to main runs the board's gates over the dependents the package build left out. | A decision of the owner's |
+| The window of a board-level Apply between a merged-tree pass and its landing. | The hold that settles a merged-tree pass requeues it when a track's set changed while it ran (`gate-set-changed`), and an Apply that edits a track's set is refused while that track lands; a change of the board's own gates has neither guard. | The next change to the Airlock's landing hold |

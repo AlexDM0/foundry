@@ -7,6 +7,7 @@ import type { EntityKey }                               from '../../domain/track
 import type { DecisionDraft }                           from '../../domain/tracker-model/@types/PlaybookStep.ts';
 import type { Board }                                   from '../../domain/tracker-model/Board.ts';
 import { EntityOwnershipUtil }                          from '../../domain/tracker-model/utils/EntityOwnershipUtil.ts';
+import { TicketLineUtil }                               from '../../domain/tracker-model/utils/TicketLineUtil.ts';
 import { TicketStageUtil }                              from '../../domain/tracker-model/utils/TicketStageUtil.ts';
 import { WorktreesFolder }                              from '../../shared/WorktreesFolder.ts';
 import { type CrossingStageScope, type CustomsSubject } from '../lifecycle/@types/CustomsSubject.ts';
@@ -23,14 +24,15 @@ import { BuildJobHold }                                 from './BuildJobHold.ts'
 import { BuildReport }                                  from './BuildReport.ts';
 import { ConstitutionCommits }                          from './ConstitutionCommits.ts';
 import { CrossingStages }                               from './CrossingStages.ts';
-import { GroupWorktrees }                               from './GroupWorktrees.ts';
 import { InstructionFiles }                             from './InstructionFiles.ts';
 import { JobLaunch }                                    from './JobLaunch.ts';
 import { JobPipelines, REPOSITORY_ROOT_FOLDER }         from './JobPipelines.ts';
 import { JobTicketDocuments }                           from './JobTicketDocuments.ts';
+import { LineMerge }                                    from './LineMerge.ts';
 import { NeedTickets }                                  from './NeedTickets.ts';
 import { PipelineAgentSessions }                        from './PipelineAgentSessions.ts';
 import { StoredFileUnreadable }                         from './StoredFileUnreadable.ts';
+import { TrackBranches }                                from './TrackBranches.ts';
 import { REVIEW_JOB_KIND, WorktreeJobs }                from './WorktreeJobs.ts';
 import { BUILD_JOB_CAUSES }                             from './constants/BuildJobCauses.ts';
 
@@ -68,8 +70,10 @@ function verifyAndRoute(hold: HoldContext, job: Readonly<Job>, observation: Buil
   const retriedJobId = CustomsHistoryChecks.retriedFailedBuildJobIdOf(board.logRecordsSoFar(), job.id);
   const retriedStart = retriedJobId === null ? null : JobLaunch.jobStartOf(trackerDirectory, retriedJobId);
   const crossingStage = crossingStageScopeOfJob(hold, job);
-  const unreadable = [start, retriedStart, crossingStage].find(StoredFileUnreadable.isUnreadableFile);
-  if (StoredFileUnreadable.isUnreadableFile(start) || StoredFileUnreadable.isUnreadableFile(retriedStart) || StoredFileUnreadable.isUnreadableFile(crossingStage)) {
+  const lineMerge = ticket?.frontmatter.trackMerge === undefined ? null : LineMerge.lineMergeRecordOf(hold.context, job);
+  const unreadable = [start, retriedStart, crossingStage, lineMerge].find(StoredFileUnreadable.isUnreadableFile);
+  if (StoredFileUnreadable.isUnreadableFile(start) || StoredFileUnreadable.isUnreadableFile(retriedStart) || StoredFileUnreadable.isUnreadableFile(crossingStage)
+    || StoredFileUnreadable.isUnreadableFile(lineMerge)) {
     if (unreadable !== undefined) BuildJobHold.openUnreadableFileIncident(hold, job, unreadable);
     return;
   }
@@ -79,6 +83,9 @@ function verifyAndRoute(hold: HoldContext, job: Readonly<Job>, observation: Buil
   }
   const { projectPrefix } = WorktreeJobs.projectLocationOfContext(hold.context);
   const pipeline = board.pipeline();
+  // Customs judges a proto-track build by its own gates' `definedBy`; every other read of the pipeline stays the board's.
+  const gatesPipeline = board.lineGatePipelineOf(ticket.frontmatter.id);
+  const lineBranches = { mainLine: hold.context.mainLine, trackBranchPrefix: hold.context.branchNames.trackBranchPrefix };
   const refusedPackages = pipeline?.entities === undefined ? [] : CrossingStages.refusedPackagesOf(board.logRecordsSoFar(), WorktreeJobs.ticketIdOf(job));
   const projectScope = JobPipelines.projectScopeOf(projectPrefix, pipeline, job, ticket.frontmatter.entity, refusedPackages);
   const subject: CustomsSubject = {
@@ -96,9 +103,11 @@ function verifyAndRoute(hold: HoldContext, job: Readonly<Job>, observation: Buil
     logRecords:               board.logRecordsSoFar(),
     launchSnapshot:           start.launchSnapshot,
     refMovesAllowed:          refMovesAllowedFor(hold.context, board, job),
-    gates:                    pipeline === null ? [] : JobPipelines.stepsPipelineOf(pipeline, job)?.gates ?? [],
-    instructionFiles:         InstructionFiles.trackedInstructionPathsOf(pipeline, projectPrefix),
-    target:                   job.target ?? hold.context.mainLine,
+    gates:                    gatesPipeline === null ? [] : JobPipelines.stepsPipelineOf(gatesPipeline, job)?.gates ?? [],
+    instructionFiles:         InstructionFiles.trackedInstructionPathsOf(gatesPipeline, projectPrefix),
+    // A track-merge ticket's own work is judged past its fork point, the track's branch, with the main tip it merged left out.
+    target:                   lineMerge === null ? job.target ?? hold.context.mainLine : TicketLineUtil.baseBranchOf(board.ticketLineOf(ticket.frontmatter.id), lineBranches),
+    ...(lineMerge === null ? {} : { mergedLineTip: lineMerge.mergedTip }),
     pathStyle:                hold.context.platformPorts.dataFolders,
     agentNaming:              hold.context.agentAdapter,
     ...(projectScope === null ? {} : { projectScope }),
@@ -252,20 +261,15 @@ function openWorkInOtherEntityDecision(hold: HoldContext, job: Readonly<Job>, pa
   }, at).logged);
 }
 
-/** The other jobs' branches, which their own sessions move, and the refs Hephaestus's own landings and refreshes move or remove. */
+/** The other jobs' branches, which their own sessions move, and the refs Hephaestus's own landings move or remove. */
 function refMovesAllowedFor(context: JobLaunchContext, board: Board, job: Readonly<Job>): RefMovesAllowed {
   const worktreesRoot = WorktreesFolder.worktreesRootOf(context.workspace.rootDirectory);
-  const tickets       = board.tickets();
   return CustomsRefMovesCheck.refMovesAllowedOf(board.logRecordsSoFar(), {
-    ownJobId:              job.id,
-    ownBranch:             WorktreeJobs.branchOf(context, job),
-    otherJobBranches:      board.jobs().filter((other) => other.id !== job.id && WorktreeJobs.isWorktreeJob(other)).map((other) => WorktreeJobs.branchOf(context, other)),
-    ticketBranchOf:        context.branchNames.ticketBranchOf,
-    releasedGroupBranchOf: (ticketId) => {
-      const frontmatter = tickets.find((candidate) => candidate.frontmatter.id === ticketId)?.frontmatter;
-      return frontmatter?.releasesGroup === true && frontmatter.group !== undefined ? `${context.branchNames.groupTargetPrefix}${frontmatter.group}` : null;
-    },
-    refreshWorktreeOf:            (groupBranch) => GroupWorktrees.refreshWorktreeOf(worktreesRoot, groupBranch),
+    ownJobId:                     job.id,
+    ownBranch:                    WorktreeJobs.branchOf(context, job),
+    otherJobBranches:             board.jobs().filter((other) => other.id !== job.id && WorktreeJobs.isWorktreeJob(other)).map((other) => WorktreeJobs.branchOf(context, other)),
+    ticketBranchOf:               context.branchNames.ticketBranchOf,
+    ...TrackBranches.trackRefNamingOf(context.branchNames, board),
     constitutionCommitWorktreeOf: (jobId) => ConstitutionCommits.commitWorktreeOf(worktreesRoot, jobId),
     snapshotFolders:              PipelineAgentSessions.readerSnapshotFoldersOf(worktreesRoot),
   }, CustomsRefMovesCheck.sharedRepositoryRefsOf(
@@ -273,8 +277,11 @@ function refMovesAllowedFor(context: JobLaunchContext, board: Board, job: Readon
   ));
 }
 
-/** The Customs checks a resumed session can put right in its own worktree: a dirty worktree, no commit, missing or stale gate claims. */
-const RESUMABLE_CUSTOMS_CHECKS: readonly VerificationCheck[] = ['V3', 'V4', 'V15'];
+/**
+ * The Customs checks a resumed session can put right in its own worktree: a dirty worktree, no commit, missing or stale gate claims, and a
+ * track-merge ticket's branch that does not hold the main tip it was to merge.
+ */
+const RESUMABLE_CUSTOMS_CHECKS: readonly VerificationCheck[] = ['V3', 'V4', 'V15', 'V19'];
 
 /** The scope check: a job of an entity is resumed to take a change outside its stage's folders back out. */
 const SCOPE_CHECK: VerificationCheck = 'V17';

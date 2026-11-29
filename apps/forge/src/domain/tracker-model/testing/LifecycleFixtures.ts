@@ -15,7 +15,7 @@ export const FIXTURE_AT = '2026-10-28T10:00:00+01:00';
 
 export const FIXTURE_OBSERVATIONS: PlaybookObservations = {
   mainLine:                     'main',
-  groupTargetPrefix:            'group-',
+  trackBranchPrefix:            'track-',
   installVersionChanged:        false,
   ticketIdsTouchingAgentConfig: [],
   closedDeliveryTurns:          [],
@@ -62,7 +62,9 @@ export const LIVE_ASSISTANT = jobFixture({
 });
 
 export function ticketOf(id: string, status: TicketStatus, overrides: Partial<PlaybookTicket> = {}): PlaybookTicket {
-  return { id, status, ...overrides };
+  return {
+    id, status, line: { kind: 'main-line' }, ...overrides
+  };
 }
 
 export function factsWith(overrides: Partial<PlaybookFacts> = {}): PlaybookFacts {

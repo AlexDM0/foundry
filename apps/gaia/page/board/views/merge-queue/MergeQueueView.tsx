@@ -61,6 +61,7 @@ export function MergeQueueView({ targets, orderText }: MergeQueueViewProps) {
                   {target.lines.map((line) => (
                     <li key={line.ticketId} className="board-merge-line" data-forecast={line.forecast}>
                       <ForecastParts line={line} />
+                      {line.mergesTrackText === null ? null : <span className="board-merge-track">{line.mergesTrackText}</span>}
                       {line.causesText === null ? null : <span className="board-merge-causes">{line.causesText}</span>}
                     </li>
                   ))}

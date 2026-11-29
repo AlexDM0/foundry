@@ -59,7 +59,7 @@ function rowOf(ticket: BoardTicketDocument, board: BoardDocument, moment: RowMom
   const stage: ActiveStageModel = (() => {
     if (question !== null) return { label: `Asks ${question.id}`, state: ASKING_STATE };
     if (displayState === 'committed' && waitingOn.length > 0) return { label: `Waits on ${waitingOn.map((ticketId) => `#${ticketId}`).join(', ')}`, state: displayState };
-    return { label: DisplayStateWordingUtil.stateLabelOf(displayState, reviewRound), state: displayState };
+    return { label: DisplayStateWordingUtil.ticketStateLabelOf(displayState, reviewRound, ticket), state: displayState };
   })();
   const agent: ActiveAgentModel = (() => {
     if (job === null) return { text: 'no agent yet', dotState: IDLE_STATE, pulsing: false };

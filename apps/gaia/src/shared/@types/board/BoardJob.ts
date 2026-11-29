@@ -119,7 +119,9 @@ export type BoardForecastStep =
   | { readonly kind: 'review'; readonly round: number; readonly jobId: string | null }
   | { readonly kind: 'merge-approval'; readonly target: string | null }
   | { readonly kind: 'land'; readonly target: string | null }
-  | { readonly kind: 'integrate'; readonly target: string | null; readonly group: string };
+  | { readonly kind: 'integrate'; readonly target: string | null; readonly track: string }
+  /** A ticket landed on its track: it is delivered when the track merges to main. */
+  | { readonly kind: 'await-merge-with-main'; readonly track: string };
 
 export interface BoardTicketDependent {
   readonly ticketId:                string;

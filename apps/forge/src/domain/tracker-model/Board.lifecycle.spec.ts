@@ -1,11 +1,12 @@
 /**
  * `Board.followPlaybook` over real board records: the steps the policy derives are applied in the same pass, each record stamped with
  * `limits.now`; a ready ticket is any committed, unheld one; failures, crashes and usage limits are acted on with no incident; a later review
- * round launches a `re-reviewer`; and a group ticket builds as soon as the group tickets it names are integrated.
+ * round launches a `re-reviewer`; and a track ticket builds as soon as the track tickets it names landed on the track.
  */
 import { describe, expect, test } from 'bun:test';
 
 import type { Decision }                  from './@types/Decision.ts';
+import type { Epic }                      from './@types/Epic.ts';
 import type { LogRecord }                 from './@types/LogRecord.ts';
 import type { Pipeline }                  from './@types/Pipeline.ts';
 import type { PlaybookObservations }      from './@types/PlaybookStep.ts';
@@ -60,7 +61,9 @@ interface LifecycleBoard {
   records:  LogRecord[];
 }
 
-function lifecycleBoardOf(contents: { tickets: Ticket[]; progress?: Partial<TrackerProgress>; storedLogRecords?: LogRecord[]; pipeline?: Pipeline | null }): LifecycleBoard {
+function lifecycleBoardOf(contents: {
+  tickets: Ticket[]; epics?: Epic[]; progress?: Partial<TrackerProgress>; storedLogRecords?: LogRecord[]; pipeline?: Pipeline | null
+}): LifecycleBoard {
   const records: LogRecord[] = [];
   const progress: TrackerProgress = {
     trackerId:        'example-tracker-id',
@@ -78,7 +81,7 @@ function lifecycleBoardOf(contents: { tickets: Ticket[]; progress?: Partial<Trac
   const board = new Board({
     progress,
     tickets:          contents.tickets,
-    epics:            [],
+    epics:            contents.epics ?? [],
     logger:           createLogger((record) => records.push(record)),
     storedLogRecords: contents.storedLogRecords ?? [],
     pipeline:         contents.pipeline === undefined ? {
@@ -132,7 +135,7 @@ describe('advancing the lifecycle applies what the policy derives', () => {
     const advanced = advance(board);
 
     expect(advanced.steps).toEqual([{
-      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main'
+      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main', target: 'main'
     }]);
     expect(board.jobs().map((job) => [job.kind, job.ticketIds, job.target, job.state])).toEqual([['assistant', [], null, 'running'], ['build', ['001'], 'main', 'launching']]);
     expect(advanced.logged).toEqual(records);
@@ -269,46 +272,52 @@ describe('what code counts and acts on alone', () => {
     const { board } = lifecycleBoardOf({ tickets: [ticketWith('001', { status: 'in-progress' })], storedLogRecords });
 
     expect(advance(board).steps).toEqual([{
-      kind: 'launch-build', ticketId: '001', attempt: 2, base: 'main'
+      kind: 'launch-build', ticketId: '001', attempt: 2, base: 'main', target: 'main'
     }]);
     expect(board.decisions()).toEqual([]);
     expect(board.incidents()).toEqual([]);
   });
 });
 
-describe('a group builds in parallel', () => {
-  const GROUP = { group: 'example' } as const;
+describe('a track builds in parallel', () => {
+  const TRACK_EPICS = { epics: ['example'] };
+  const EPICS = (): Epic[] => [{
+    frontmatter: {
+      key: 'example', title: 'Example track', slot: 1, track: { kind: 'normal' }, extra: []
+    },
+    body: ''
+  }];
 
-  function groupOfFour(firstStatus: TicketFrontmatter['status']): Ticket[] {
+  function trackOfFour(firstStatus: TicketFrontmatter['status']): Ticket[] {
     return [
-      ticketWith('001', { ...GROUP, status: firstStatus }),
-      ticketWith('002', GROUP),
-      ticketWith('003', { ...GROUP, dependsOn: ['001'] }),
-      ticketWith('004', { ...GROUP, dependsOn: ['001'] }),
+      ticketWith('001', { ...TRACK_EPICS, status: firstStatus }),
+      ticketWith('002', TRACK_EPICS),
+      ticketWith('003', { ...TRACK_EPICS, dependsOn: ['001'] }),
+      ticketWith('004', { ...TRACK_EPICS, dependsOn: ['001'] }),
     ];
   }
 
-  test('the two independent tickets launch together on the group branch, the dependants wait', () => {
-    const { board } = lifecycleBoardOf({ tickets: groupOfFour('committed') });
+  test('the two independent tickets launch together on the track branch, the dependants wait', () => {
+    const { board } = lifecycleBoardOf({ tickets: trackOfFour('committed'), epics: EPICS() });
 
     expect(advance(board).steps).toEqual([
       {
-        kind: 'launch-build', ticketId: '001', attempt: 1, base: 'group-example'
+        kind: 'launch-build', ticketId: '001', attempt: 1, base: 'track-example', target: 'track-example'
       },
       {
-        kind: 'launch-build', ticketId: '002', attempt: 1, base: 'group-example'
+        kind: 'launch-build', ticketId: '002', attempt: 1, base: 'track-example', target: 'track-example'
       },
     ]);
   });
 
   test('the dependants wait while their dependency is only built', () => {
-    const { board } = lifecycleBoardOf({ tickets: groupOfFour('in-review'), progress: { concurrencyLimit: 2 } });
+    const { board } = lifecycleBoardOf({ tickets: trackOfFour('in-review'), epics: EPICS(), progress: { concurrencyLimit: 2 } });
 
     expect(advance(board).steps.map((step) => ('ticketId' in step ? step.ticketId : step.kind))).toEqual(['001', '002']);
   });
 
-  test('once the first is integrated both dependants launch, bounded only by the board limit', () => {
-    const { board } = lifecycleBoardOf({ tickets: groupOfFour('reviewed') });
+  test('once the first landed on the track both dependants launch, bounded only by the board limit', () => {
+    const { board } = lifecycleBoardOf({ tickets: trackOfFour('reviewed'), epics: EPICS() });
 
     expect(advance(board).steps.flatMap((step) => (step.kind === 'launch-build' ? [step.ticketId] : []))).toEqual(['002', '003', '004']);
   });

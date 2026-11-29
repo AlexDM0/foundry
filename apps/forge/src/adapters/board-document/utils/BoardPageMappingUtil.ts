@@ -1,7 +1,7 @@
 /**
  * The board's page and the forge-wide figures beside it mapped into the contract's board document: the tickets, the task rows, the worded
- * log, the epics, the drafts and the Board's facts of each row and ticket, then the limits, the concurrency, Hephaestus, the usage
- * windows and the notices. Every field is named, so a field the model gains reaches no reader until it is mapped here.
+ * log, the epics with their tracks, the drafts and the Board's facts of each row and ticket, then the limits, the concurrency, Hephaestus,
+ * the usage windows and the notices. Every field is named, so a field the model gains reaches no reader until it is mapped here.
  */
 import type { BoardLimitsDocument } from 'forge-contracts/BoardLimitsDocument';
 import type {
@@ -17,16 +17,20 @@ import type {
   BoardTaskDocument,
   BoardTicketDocument,
   BoardTicketDocumentsSummaryDocument,
-  BoardTicketDraftDocument
+  BoardTicketDraftDocument,
+  BoardTrackDocument,
+  BoardTrackOfferDocument
 } from 'forge-contracts/BoardPageDocuments';
 import type { BoardTicketFactsDocument, BoardTicketOffersDocument }                   from 'forge-contracts/BoardReadingDocuments';
 import type { BoardConcurrencyDocument, BoardHephaestusDocument, BoardUsageDocument } from 'forge-contracts/ForgeBoardDocument';
 
-import type { DraftQuestion, DraftSummary } from '../../../domain/tracker-model/@types/Draft.ts';
-import type { DraftProgress }               from '../../../domain/tracker-model/@types/DraftProgress.ts';
-import type { EpicRollup }                  from '../../../domain/tracker-model/@types/Epic.ts';
-import type { Task }                        from '../../../domain/tracker-model/@types/Task.ts';
-import type { ReadyTicket }                 from '../../../domain/tracker-model/@types/Ticket.ts';
+import type { DraftQuestion, DraftSummary }  from '../../../domain/tracker-model/@types/Draft.ts';
+import type { DraftProgress }                from '../../../domain/tracker-model/@types/DraftProgress.ts';
+import type { EpicRollup }                   from '../../../domain/tracker-model/@types/Epic.ts';
+import type { Task }                         from '../../../domain/tracker-model/@types/Task.ts';
+import type { ReadyTicket }                  from '../../../domain/tracker-model/@types/Ticket.ts';
+import type { TrackCommandKind, TrackFacts } from '../../../domain/tracker-model/@types/Track.ts';
+import { TicketLineUtil }                    from '../../../domain/tracker-model/utils/TicketLineUtil.ts';
 import type {
   PageBoardFacts,
   PageConcurrency,
@@ -36,10 +40,19 @@ import type {
   PageTicket,
   PageTicketFacts
 } from '../../../shared/@types/PagePayload.ts';
-import type { IdentifiedLogEntry }                            from '../../../shared/@types/WordedLogEntry.ts';
-import { NoticeWordingUtil }                                  from '../../../shared/monitor/utils/NoticeWordingUtil.ts';
-import type { HephaestusFacts, JobWithLiveFacts, UsageFacts } from '../../@types/BoardStateParts.ts';
-import { BoardReadingMappingUtil }                            from './BoardReadingMappingUtil.ts';
+import type { IdentifiedLogEntry } from '../../../shared/@types/WordedLogEntry.ts';
+import { branchNamesOf }           from '../../../shared/BranchNames.ts';
+import { OperationRefusal }        from '../../../shared/OperationRefusal.ts';
+import { NoticeWordingUtil }       from '../../../shared/monitor/utils/NoticeWordingUtil.ts';
+import type {
+  HephaestusFacts,
+  JobWithLiveFacts,
+  TrackBranchFactsByEpicKey,
+  TrackCommandRefusals,
+  UsageFacts
+} from '../../@types/BoardStateParts.ts';
+import { OperationRefusalWordingUtil } from '../../utils/OperationRefusalWordingUtil.ts';
+import { BoardReadingMappingUtil }     from './BoardReadingMappingUtil.ts';
 
 /**
  * What forge reads of one ticket beyond its file: its facts, the commands it accepts now, where its documents stand, if it has any, and
@@ -64,18 +77,37 @@ function draftOf(progress: Readonly<DraftProgress>, agent: Readonly<JobWithLiveF
   };
 }
 
-function ticketOf(ticket: PageTicket, readings: TicketReadings): BoardTicketDocument {
+/** The four commands of a track, in the order a track's offers list them. */
+const TRACK_COMMAND_KINDS = ['track-merge-to-main', 'track-bring-main-in', 'track-kind-set', 'track-kind-switch-cancel'] as const satisfies readonly TrackCommandKind[];
+
+/** What git and the Board's refusals tell of the board's tracks, which the epics' roll-ups do not hold. */
+export interface TrackReadings {
+  readonly branchFacts:     TrackBranchFactsByEpicKey;
+  readonly commandRefusals: TrackCommandRefusals;
+}
+
+function ticketOf(ticket: PageTicket, readings: TicketReadings, trackEpicKeys: ReadonlySet<string>): BoardTicketDocument {
+  const line = TicketLineUtil.lineOfTicket(ticket, trackEpicKeys);
+  const { trackProposal } = ticket;
   return {
-    id:              ticket.id,
-    title:           ticket.title,
-    type:            ticket.type,
-    status:          ticket.status,
+    id:     ticket.id,
+    title:  ticket.title,
+    type:   ticket.type,
+    status: ticket.status,
     ...(ticket.priority === undefined ? {} : { priority: ticket.priority }),
     ...(ticket.size === undefined ? {} : { size: ticket.size }),
     ...(ticket.hold === undefined ? {} : { hold: ticket.hold }),
     ...(ticket.epics === undefined ? {} : { epics: [...ticket.epics] }),
-    ...(ticket.group === undefined ? {} : { group: ticket.group }),
-    ...(ticket.releasesGroup === undefined ? {} : { releasesGroup: ticket.releasesGroup }),
+    ...(line.kind === 'track' ? { track: line.epicKey } : {}),
+    ...(ticket.trackMerge === undefined ? {} : { trackMerge: ticket.trackMerge }),
+    ...(trackProposal === undefined ? {} : {
+      trackProposal: {
+        epicKey: trackProposal.epicKey,
+        title:   trackProposal.title,
+        kind:    trackProposal.kind,
+        ...(trackProposal.reason === undefined ? {} : { reason: trackProposal.reason }),
+      },
+    }),
     ...(ticket.dependsOn === undefined ? {} : { dependsOn: [...ticket.dependsOn] }),
     ...(ticket.branch === undefined ? {} : { branch: ticket.branch }),
     ...(ticket.commit === undefined ? {} : { commit: ticket.commit }),
@@ -164,7 +196,38 @@ function ticketFactsOf(facts: PageTicketFacts): BoardPageTicketFactsDocument {
   };
 }
 
-function epicRollupOf(epic: EpicRollup): BoardEpicRollupDocument {
+/** A command whose refusal the reading lacks is not offered, since nothing says it would proceed. */
+function trackOfferOf(kind: TrackCommandKind, refusals: TrackCommandRefusals[string] | undefined): BoardTrackOfferDocument {
+  const refusal = refusals === undefined ? undefined : refusals[kind];
+  if (refusal === undefined) return { kind, offered: false };
+  if (refusal === null) return { kind, offered: true };
+  const text = OperationRefusalWordingUtil.apiMessageOf(new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal: refusal }));
+  return { kind, offered: false, refusal: { reason: refusal.reason, text } };
+}
+
+function trackOf(track: TrackFacts, readings: TrackReadings): BoardTrackDocument {
+  const { epicKey } = track;
+  // A reading that lost git's facts of a track still names its branch, without a namespace, and counts nothing.
+  const branchFacts = Object.hasOwn(readings.branchFacts, epicKey) ? readings.branchFacts[epicKey] : undefined;
+  const refusals    = Object.hasOwn(readings.commandRefusals, epicKey) ? readings.commandRefusals[epicKey] : undefined;
+  return {
+    kind:                     track.kind,
+    branch:                   branchFacts?.branch ?? branchNamesOf(null).trackBranchOf(epicKey),
+    pendingKindSwitch:        track.pendingKindSwitch === null ? null : { kind: track.pendingKindSwitch.kind, afterTicketId: track.pendingKindSwitch.afterTicketId },
+    state:                    track.state,
+    mergeTicketId:            track.mergeTicketId,
+    bringMainInTicketId:      track.bringMainInTicketId,
+    unsettledTicketIds:       [...track.unsettledTicketIds],
+    aheadOfMain:              branchFacts?.aheadOfMain ?? null,
+    behindMain:               branchFacts?.behindMain ?? null,
+    mainLastInAt:             track.mainLastInAt,
+    ticketGateSets:           track.ticketGateSets.map((entry) => ({ ticketId: entry.ticketId, gateSet: entry.gateSet })),
+    dependenciesNotBroughtIn: track.dependenciesNotBroughtIn.map((pair) => ({ ticketId: pair.ticketId, dependencyTicketId: pair.dependencyTicketId })),
+    offers:                   TRACK_COMMAND_KINDS.map((kind) => trackOfferOf(kind, refusals)),
+  };
+}
+
+function epicRollupOf(epic: EpicRollup, readings: TrackReadings): BoardEpicRollupDocument {
   const counts = epic.ticketCountByStatus;
   return {
     key:                 epic.key,
@@ -181,8 +244,10 @@ function epicRollupOf(epic: EpicRollup): BoardEpicRollupDocument {
       'delivered':        counts.delivered,
       'abandoned':        counts.abandoned,
     },
-    tokens: epic.tokens,
-    span:   epic.span === null ? null : { start: epic.span.start, end: epic.span.end },
+    tokens:         epic.tokens,
+    span:           epic.span === null ? null : { start: epic.span.start, end: epic.span.end },
+    track:          epic.track === null ? null : trackOf(epic.track, readings),
+    mergedToMainAt: epic.mergedToMainAt,
   };
 }
 
@@ -218,26 +283,31 @@ function draftSummaryOf(draft: DraftSummary): BoardDraftSummaryDocument {
   };
 }
 
-function boardFactsOf(facts: PageBoardFacts): BoardPageDocument['payload']['boardFacts'] {
+function boardFactsOf(facts: PageBoardFacts, trackReadings: TrackReadings): BoardPageDocument['payload']['boardFacts'] {
   return {
     rows:         facts.rows.map(rowFactsOf),
     tickets:      facts.tickets.map(ticketFactsOf),
-    epics:        facts.epics.map(epicRollupOf),
+    epics:        facts.epics.map((epic) => epicRollupOf(epic, trackReadings)),
     readyTickets: facts.readyTickets.map(readyTicketOf),
     drafts:       (facts.drafts ?? []).map(draftSummaryOf),
   };
 }
 
-function pageOf(page: { payload: PagePayload; tickets: readonly PageTicket[] }, readingsOf: (ticket: PageTicket) => TicketReadings): BoardPageDocument {
+function pageOf(
+  page: { payload: PagePayload; tickets: readonly PageTicket[] },
+  readingsOf: (ticket: PageTicket) => TicketReadings,
+  trackReadings: TrackReadings,
+): BoardPageDocument {
   const { payload } = page;
+  const trackEpicKeys = new Set(payload.boardFacts.epics.flatMap((epic) => (epic.track === null ? [] : [epic.key])));
   return {
     payload: {
       progress:         progressOf(payload.progress),
       epicDescriptions: payload.epicDescriptions.map((description) => ({ key: description.key, descriptionMarkdown: description.descriptionMarkdown })),
       draftRequests:    (payload.draftRequests ?? []).map((draftRequest) => ({ id: draftRequest.id, request: draftRequest.request })),
-      boardFacts:       boardFactsOf(payload.boardFacts),
+      boardFacts:       boardFactsOf(payload.boardFacts, trackReadings),
     },
-    tickets: page.tickets.map((ticket) => ticketOf(ticket, readingsOf(ticket))),
+    tickets: page.tickets.map((ticket) => ticketOf(ticket, readingsOf(ticket), trackEpicKeys)),
   };
 }
 

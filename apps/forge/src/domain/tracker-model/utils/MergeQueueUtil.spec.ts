@@ -1,16 +1,10 @@
 /**
- * The merge queue's order and the group refresh's trigger: each key decides only when every key above it ties and no tie-break lifts a
- * lower priority over a higher; with merge approval on the press order alone decides; and a refresh is due by the count or by a conflicting
- * group tip, never beside a queued release.
+ * The merge queue's order: each key decides only when every key above it ties and no tie-break lifts a lower priority over a higher; with
+ * merge approval on the press order alone decides.
  */
 import { describe, expect, test } from 'bun:test';
 
-import {
-  MergeQueueUtil,
-  type GroupRefreshFacts,
-  type MergeQueueCandidate,
-  type PairwiseConflict
-} from './MergeQueueUtil.ts';
+import { MergeQueueUtil, type MergeQueueCandidate, type PairwiseConflict } from './MergeQueueUtil.ts';
 
 function candidate(ticketId: string, overrides: Partial<MergeQueueCandidate> = {}): MergeQueueCandidate {
   return {
@@ -114,33 +108,5 @@ describe('ordering the merge queue', () => {
     const candidates = [candidate('1'), candidate('2'), candidate('3'), candidate('4', { againstTarget: 'conflicting' })];
     const pairwiseConflicts: PairwiseConflict[] = [['1', '2'], ['3', '1'], ['1', '4'], ['2', '3']];
     expect(candidates.map((counted) => MergeQueueUtil.conflictsCausedBy(counted, candidates, pairwiseConflicts))).toEqual([2, 2, 2, 1]);
-  });
-});
-
-describe('when a group refresh is due', () => {
-  const limits = { GROUP_REFRESH_AFTER_MAIN_COMMITS: 30 };
-  const quiet: GroupRefreshFacts = { mainCommitsAheadOfGroup: 29, groupTipAgainstMain: 'clean', releaseTicketIsQueuedOrSlotted: false };
-
-  const cases: { claim: string; facts: GroupRefreshFacts; due: boolean }[] = [
-    { claim: 'not while main is under the limit ahead and the group tip merges cleanly', facts: quiet, due: false },
-    { claim: 'once main is the limit ahead of the group', facts: { ...quiet, mainCommitsAheadOfGroup: 30 }, due: true },
-    { claim: 'once the group tip is predicted to conflict with main', facts: { ...quiet, groupTipAgainstMain: 'conflicting' }, due: true },
-    { claim: 'once the prediction of the group tip against main failed, read as conflicting', facts: { ...quiet, groupTipAgainstMain: 'prediction-failed' }, due: true },
-    { claim: 'not by the count when git could not count', facts: { ...quiet, mainCommitsAheadOfGroup: null }, due: false },
-    {
-      claim: 'never once the release ticket is queued or slotted, however far main is ahead',
-      facts: { mainCommitsAheadOfGroup: 500, groupTipAgainstMain: 'conflicting', releaseTicketIsQueuedOrSlotted: true },
-      due:   false,
-    },
-  ];
-  for (const { claim, facts, due } of cases) {
-    test(claim, () => {
-      expect(MergeQueueUtil.groupRefreshIsDue(facts, limits)).toBe(due);
-    });
-  }
-
-  test('the limit is the one passed, not a built-in number', () => {
-    expect(MergeQueueUtil.groupRefreshIsDue({ ...quiet, mainCommitsAheadOfGroup: 3 }, { GROUP_REFRESH_AFTER_MAIN_COMMITS: 3 })).toBe(true);
-    expect(MergeQueueUtil.groupRefreshIsDue({ ...quiet, mainCommitsAheadOfGroup: 3 }, { GROUP_REFRESH_AFTER_MAIN_COMMITS: 4 })).toBe(false);
   });
 });

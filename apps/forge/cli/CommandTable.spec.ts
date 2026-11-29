@@ -86,6 +86,7 @@ describe('the command table', () => {
       'talos-restart',
       'task',
       'ticket',
+      'track',
       'unpause',
       'update',
       'usage',

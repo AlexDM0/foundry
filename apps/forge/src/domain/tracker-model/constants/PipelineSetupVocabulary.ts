@@ -15,7 +15,8 @@ import type {
   SetupEditAuthor,
   SetupQuestionStep,
   SetupQuestionSubjectKind,
-  SourceAnnotationKind
+  SourceAnnotationKind,
+  TrackChangeRefusalReason
 } from '../@types/PipelineSetup.ts';
 
 /** The steps in the order the setup walks them; a record walks `entities` only while its step states hold it. */
@@ -57,9 +58,17 @@ export const APPLY_REQUEST_REASONS = [
   'pipeline-moved',
   'entity-named-by-tickets',
   'entities-while-tickets-in-flight',
+  'track-gates-moved',
+  'track-edits-of-a-normal-track',
+  'entities-beside-proto-tracks',
+  'track-is-landing',
 ] as const satisfies readonly ApplyRequestReason[];
 
 export const ENTITY_CHANGE_REFUSAL_REASONS = ['entity-named-by-tickets', 'entities-while-tickets-in-flight'] as const satisfies readonly EntityChangeRefusalReason[];
+
+export const TRACK_CHANGE_REFUSAL_REASONS = [
+  'track-gates-moved', 'track-edits-of-a-normal-track', 'entities-beside-proto-tracks', 'track-is-landing'
+] as const satisfies readonly TrackChangeRefusalReason[];
 
 /** A request held for this reason waits for User's `resume --all`; no sweep commits it again by itself. */
 export const INTERRUPTED_APPLY_REASON = 'interrupted' satisfies ApplyRequestReason;

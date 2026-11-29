@@ -42,6 +42,8 @@ export interface ReviewPassRequest {
   decisionWordingOf: (draft: DecisionDraft) => DecisionWording;
   /** Present only for the package review of a crossing ticket (stage 3), which settles its verdict through it. */
   packageReview?:    PackageReviewSettlement;
+  /** Merge approval holds only a landing on it: a review of a ticket bound for a track queues at once. */
+  mainLine:          string;
 }
 
 /**
@@ -264,8 +266,8 @@ function settleReviewPass(request: ReviewPassRequest): ReviewPassOutcome {
       break;
     }
     case 'merge-queued':
-      // With merge approval on, the passing review waits in `merging-main`: the target merges into its worktree before User's Merge.
-      if (board.mergeApprovalIsOn()) {
+      // With merge approval on for a main-line landing, the passing review waits in `merging-main`: the target merges in before User's Merge.
+      if (board.mergeApprovalAppliesTo(job.target ?? request.mainLine, request.mainLine)) {
         logged.push(...board.moveJob(job.id, 'merging-main', at).logged);
         break;
       }

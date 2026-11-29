@@ -72,7 +72,7 @@ describe('a product owner\'s brief', () => {
     expect(brief).toContain('file one ticket for each entity.');
     expect(brief).toContain('A ticket of a package comes before the\n  tickets of the entities that depend on that package.');
     expect(brief).toContain('`--depends-on <id>`');
-    expect(brief).toContain('put them in one group with `--group <name>`');
+    expect(brief).toContain('put them on one normal track: `--new-track <key> --track-title "<title>"`');
   });
 
   test('on a forge with entities tells intake to ask User when it cannot find the entity of a ticket (E81)', () => {
@@ -83,7 +83,7 @@ describe('a product owner\'s brief', () => {
     expect(brief).toContain('- When you cannot find the entity of a ticket, ask User. Do not guess.\n');
   });
 
-  test('on a forge with entities files a change to every entity by expand and contract or as one group, never one job over two entities (E82)', () => {
+  test('on a forge with entities files a change to every entity by expand and contract or as one track, never one job over two entities (E82)', () => {
     const { board } = boardFixture({ pipeline: entityPipelineFixture() });
 
     const brief = IntakeSessions.productOwnerInstructionsOf(board, PRODUCT_OWNER_JOB, PRODUCT_OWNER_BRIEF);
@@ -91,7 +91,7 @@ describe('a product owner\'s brief', () => {
     expect(brief).toContain('For a mechanical change to every entity, such as a rename or a tool upgrade');
     expect(brief).toContain('That ticket adds the new name and keeps the old name.');
     expect(brief).toContain('Then file one ticket that removes the old name.');
-    expect(brief).toContain('- File one group with one ticket for each entity.');
+    expect(brief).toContain('- File one track with one ticket for each entity.');
     expect(brief).toContain('A job changes the files of one entity only.');
   });
 

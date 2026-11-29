@@ -30,7 +30,7 @@ function storefrontFixture(): BoardFixture {
   return boardFixture({
     tasks:   [taskFixture({ id: 1, name: 'Example chore' })],
     tickets: [
-      ticketFixture({ id: '003', status: 'committed', group: 'checkout' }),
+      ticketFixture({ id: '003', status: 'committed' }),
       { ...ticketFixture({ id: '004', status: 'in-review' }), body: REVIEWED_BODY },
       ticketFixture({ id: '005', status: 'delivered' }),
       ticketFixture({ id: '006', type: 'bug', status: 'committed' }),
@@ -103,11 +103,6 @@ const TWIN_CASES: readonly TwinCase[] = [
     verbBoardCall: (board) => board.setTicketIntroducedBy('006', '005', CHANGED_AT),
   },
   {
-    name:          'ticket-release-of marking the release ticket',
-    command:       { kind: 'ticket-release-of', ticketReference: '3', clears: false },
-    verbBoardCall: (board) => board.markReleaseTicket('003', CHANGED_AT),
-  },
-  {
     name:          'ticket-rereview with a review bar, on the next round',
     command:       { kind: 'ticket-rereview', ticketReference: '4', reviewBar: { owner: 'Alex Example', note: 'Second look' } },
     verbBoardCall: (board) => {
@@ -156,16 +151,6 @@ describe('the by-hand ticket kinds', () => {
     expect(applied.records).toEqual(byVerb.records);
   });
 
-  test('ticket-release-of with clears removes the mark it set', () => {
-    const fixture = storefrontFixture();
-    appliedTo(fixture, { kind: 'ticket-release-of', ticketReference: '3', clears: false });
-    const twin = storefrontFixture();
-    twin.board.markReleaseTicket('003', CHANGED_AT);
-
-    expect(appliedTo(fixture, { kind: 'ticket-release-of', ticketReference: '3', clears: true })).toEqual(twin.board.clearReleaseTicket('003', CHANGED_AT));
-    expect(fixture.board.tickets()).toEqual(twin.board.tickets());
-  });
-
   test('ticket-introduced-by with no cause clears the one named', () => {
     const fixture = storefrontFixture();
     appliedTo(fixture, { kind: 'ticket-introduced-by', ticketReference: '6', causeTicketId: '005' });
@@ -190,7 +175,6 @@ describe('the by-hand ticket kinds', () => {
     { kind: 'ticket-size', ticketReference: '9', size: 'S' },
     { kind: 'ticket-agent', ticketReference: '9', model: 'opus' },
     { kind: 'ticket-introduced-by', ticketReference: '9', causeTicketId: null },
-    { kind: 'ticket-release-of', ticketReference: '9', clears: false },
     { kind: 'ticket-rereview', ticketReference: '9', reviewBar: null },
     { kind: 'ticket-reopen', ticketReference: '9' },
     { kind: 'ticket-status-set', ticketReference: '9', status: 'abandoned' },

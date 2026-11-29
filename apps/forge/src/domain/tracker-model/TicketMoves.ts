@@ -22,9 +22,9 @@ import type {
 } from './@types/Ticket.ts';
 import type { BoardRecords }                 from './BoardRecords.ts';
 import { BoardRefusal }                      from './BoardRefusal.ts';
-import type { GroupReleases }                from './GroupReleases.ts';
 import type { ReviewBars, ReviewBarsClosed } from './ReviewBars.ts';
 import type { TicketDependencies }           from './TicketDependencies.ts';
+import type { Tracks }                       from './Tracks.ts';
 import { FIRST_REPEAT_REVIEW_ROUND }         from './constants/ReviewRounds.ts';
 import { TICKET_STATUSES_USER_READIES }      from './constants/Statuses.ts';
 import { EntityOwnershipUtil }               from './utils/EntityOwnershipUtil.ts';
@@ -43,7 +43,7 @@ export class TicketMoves {
     private readonly records: BoardRecords,
     private readonly reviewBars: ReviewBars,
     private readonly dependencies: TicketDependencies,
-    private readonly groupReleases: GroupReleases,
+    private readonly tracks: Tracks,
   ) {}
 
   /** Judged against the tickets already on the board, before the new one joins, so a ticket naming its own id names no ticket. */
@@ -76,9 +76,10 @@ export class TicketMoves {
       throw new BoardRefusal({ reason: 'abandon-without-reason', ticketId });
     }
     // A Board invariant rather than a move's legality, so `ticket status` is held to it too.
-    this.groupReleases.refuseReopeningBesideAnOpenReleaseTicket(ticket, targetStatus);
+    this.tracks.refuseATrackMove(ticket, targetStatus, request);
 
-    const moveRecord = this.applyTicketMove(ticket, targetStatus, request, at);
+    const moveRecord    = this.applyTicketMove(ticket, targetStatus, request, at);
+    const clearedSwitch = this.tracks.clearASwitchOfATicketSettledByHand(ticketId, targetStatus, request, at);
     if (request.tokens !== undefined) {
       if (ticket.frontmatter.task === null) throw new BoardRefusal({ reason: 'tokens-without-a-row', ticketId });
       const row = this.records.taskRecordById(ticket.frontmatter.task);
@@ -86,7 +87,7 @@ export class TicketMoves {
     }
     // A reviewer is at work only while the ticket is in review, so every move out of it ends the bar, as a release does.
     const closed: ReviewBarsClosed = targetStatus === 'in-review' ? { bars: [], logged: [] } : this.reviewBars.closeInProgressReviewBars([ticketId], at);
-    return { logged: [moveRecord, ...closed.logged], ticket, closedReviewBars: closed.bars };
+    return { logged: [moveRecord, ...clearedSwitch, ...closed.logged], ticket, closedReviewBars: closed.bars };
   }
 
   /** The one move that leaves a ticket in its status: a further review pass is still review, so only `updated` moves and the row counts the round. */
@@ -105,7 +106,7 @@ export class TicketMoves {
 
   /**
    * A committed ticket no agent has picked up goes back into `draft`, where its content is edited, and is committed again by the way any
-   * draft is. A draft has no row and no kept content, so both go; its priority, entity, group, epics, dependencies and hold stay.
+   * draft is. A draft has no row and no kept content, so both go; its priority, entity, epics, track proposal, dependencies and hold stay.
    */
   unreadyTicket(ticketId: string, unsettledJobs: readonly Readonly<Job>[], at: string): TicketChanged {
     const ticket          = this.records.requireTicket(ticketId);
@@ -125,9 +126,9 @@ export class TicketMoves {
   }
 
   /**
-   * Every named draft moves to `committed`, or none does; every way there passes here, so no ticket is built without its entity. Refused in
-   * this order, all named at once: not a draft, no entity, a filer's Brief naming work outside its entity (a need's ticket Hephaestus files
-   * passes no `workFilesOf`), then gaps. Only User's own `ticket ready` readies from `ready-for-review`.
+   * Every named draft moves to `committed`, or none; only a track-merge ticket, with no entity, gets there another way (`Tracks`). Refused
+   * in this order, all named at once: not a draft, no entity, a filer's Brief naming work outside its entity (a need's ticket passes no
+   * `workFilesOf`), then gaps. Only User's own `ticket ready` readies from `ready-for-review`.
    */
   readyDraftTickets(
     ticketIds: readonly string[],
@@ -149,14 +150,15 @@ export class TicketMoves {
     });
     if (incompleteTickets.length > 0) throw new BoardRefusal({ reason: 'incomplete-tickets', incompleteTickets });
 
-    const logged = readiedTickets.map((ticket) => {
+    const logged = readiedTickets.flatMap((ticket) => {
+      const realised = this.tracks.realiseProposal(ticket, at);
       const { frontmatter } = ticket;
       frontmatter.status      = 'committed';
       frontmatter.updated     = at;
       frontmatter.contentHash = TicketBodyHashUtil.contentHashOf(frontmatter.title, ticket.body);
       this.records.ensureTaskForTicket(ticket, at);
       this.records.markChanged(ticket);
-      return this.records.logger.log({ kind: 'ticket-committed', ticketId: frontmatter.id, fields: {} }, at);
+      return [...realised, this.records.logger.log({ kind: 'ticket-committed', ticketId: frontmatter.id, fields: {} }, at)];
     });
     return { logged, tickets: readiedTickets };
   }
@@ -277,12 +279,12 @@ export class TicketMoves {
 
   /**
    * Each ticket is reviewed and then delivered, in the order given, and every in-progress review bar of them is closed after the moves.
-   * A bundle ticket already reviewed skips the first move, so it is approved once.
+   * A ticket already reviewed, landed on a track that merges to main now, skips the first move, so it is approved once.
    */
   releaseTickets(ticketIds: readonly string[], release: TicketRelease, at: string): TicketsReleased {
     const releasedTicketIds = [...new Set(ticketIds)];
     const releasedTickets   = releasedTicketIds.map((ticketId) => this.records.requireTicket(ticketId));
-    const unreleasable      = releasedTickets.find((ticket) => !this.ticketIsReleasable(ticket, releasedTicketIds));
+    const unreleasable      = releasedTickets.find((ticket) => !ticketIsReleasable(ticket));
     if (unreleasable !== undefined) {
       throw new Error(`Ticket #${unreleasable.frontmatter.id} is ${unreleasable.frontmatter.status}; a caller refuses such a release before asking for it.`);
     }
@@ -295,24 +297,6 @@ export class TicketMoves {
     // The reviewer releases as the last step of its pass, so its bar is closed here rather than left in progress until the verdict is read.
     const closed = this.reviewBars.closeInProgressReviewBars(releasedTickets.map((ticket) => ticket.frontmatter.id), at);
     return { logged: [...logged, ...closed.logged], tickets: releasedTickets, closedReviewBars: closed.bars };
-  }
-
-  /**
-   * A release reviews the ticket on its way to delivering it, so it takes the tickets a move to `reviewed` is legal from, and besides
-   * them a `reviewed` ticket of a release bundle whose release ticket, itself releasable that way, is released with it.
-   */
-  ticketIsReleasable(ticket: Readonly<Ticket>, releasedTicketIds: readonly string[]): boolean {
-    const { id: ticketId, status, group } = ticket.frontmatter;
-    if (TicketMoveUtil.ticketMoveIsLegal(status, 'reviewed')) return true;
-    if (status !== 'reviewed' || group === undefined) return false;
-    const releaseBundle = this.groupReleases.releaseBundleOf(group);
-    return releaseBundle.includes(ticketId) && releasedTicketIds.some((releasedTicketId) => {
-      const releasedTicket = this.records.ticketRecordById(releasedTicketId);
-      return releasedTicket !== undefined
-        && releasedTicket.frontmatter.releasesGroup === true
-        && releaseBundle.includes(releasedTicketId)
-        && TicketMoveUtil.ticketMoveIsLegal(releasedTicket.frontmatter.status, 'reviewed');
-    });
   }
 
   /** The move itself, unchecked: the status, its stamps and the fields given, and the row taking the same status. A reopen keeps the content then. */
@@ -356,4 +340,10 @@ export class TicketMoves {
         return logger.log({ kind: 'ticket-abandoned', ticketId, fields: { reason: frontmatter.reason ?? '' } }, at);
     }
   }
+}
+
+/** A release reviews the ticket on its way to delivering it, so it takes the tickets a move to `reviewed` is legal from, and reviewed ones. */
+function ticketIsReleasable(ticket: Readonly<Ticket>): boolean {
+  const { status } = ticket.frontmatter;
+  return status === 'reviewed' || TicketMoveUtil.ticketMoveIsLegal(status, 'reviewed');
 }

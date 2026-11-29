@@ -74,12 +74,11 @@ afterEach(() => {
 
 describeWhenGitIsRecorded('filing a ticket', () => {
   test('writes the file as a draft with no row, logs the line, and prints no path', async () => {
-    const context = await run(['ticket', 'add', 'Double-click a role to edit it', '--type', 'ticket', '--group', 'role-editor']);
+    const context = await run(['ticket', 'add', 'Double-click a role to edit it', '--type', 'ticket']);
 
     const ticketText = storedTicketText();
     expect(ticketText).toContain('id: "001"');
     expect(ticketText).toContain('status: "draft"');
-    expect(ticketText).toContain('group: "role-editor"');
     expect(ticketText).toContain('# 001 — Double-click a role to edit it');
     expect(ticketText).toContain('## Acceptance');
     expect(ticketText).not.toContain('{{');
@@ -120,13 +119,15 @@ describeWhenGitIsRecorded('filing a ticket', () => {
     expect(JSON.parse((await run(['ticket', 'list', '--json'])).outputText())).toEqual([]);
   });
 
-  test('a --group that is not portable is refused at exit 1 and files nothing', async () => {
-    for (const group of ['Role-Editor', 'role|editor', 'role-editor.']) {
+  test('a --new-track key that is not an epic key is refused at exit 1 and files nothing', async () => {
+    for (const epicKey of ['Role-Editor', 'role|editor', 'role-editor.']) {
       const context  = contextHere();
-      const exitCode = await runCommandLineWithHephaestusMoves(['ticket', 'add', 'Fix the axis', '--type', 'ticket', '--group', group], context);
+      const exitCode = await runCommandLineWithHephaestusMoves(
+        ['ticket', 'add', 'Fix the axis', '--type', 'ticket', '--new-track', epicKey, '--track-title', 'Example role editor'],
+        context,
+      );
 
-      expect(exitCode, group).toBe(1);
-      expect(context.errorText(), group).toContain(`"${group}" is not a usable group name`);
+      expect(exitCode, epicKey).toBe(1);
     }
     expect(JSON.parse((await run(['ticket', 'list', '--json'])).outputText())).toEqual([]);
   });
@@ -944,7 +945,6 @@ describeWhenGitIsRecorded('the subcommand groups', () => {
       'depends',
       'entity',
       'epic',
-      'group',
       'hold',
       'introduced-by',
       'link',
@@ -953,13 +953,13 @@ describeWhenGitIsRecorded('the subcommand groups', () => {
       'park',
       'priority',
       'ready',
-      'release-of',
       'reopen',
       'rereview',
       'show',
       'size',
       'status',
       'submit',
+      'track',
       'unhold',
       'unready',
     ]);

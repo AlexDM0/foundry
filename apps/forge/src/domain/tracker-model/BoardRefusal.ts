@@ -1,7 +1,12 @@
 /** Why the Board refused a change: a reason code and the facts, never a sentence. The caller words it. */
-import type { GatePhase }                                                  from './@types/GatePhase.ts';
-import type { GateProfilesProblem }                                        from './@types/GateProfilesProblem.ts';
-import type { JobKind, JobMoveTarget, JobState }                           from './@types/Job.ts';
+import type { GatePhase }           from './@types/GatePhase.ts';
+import type { GateProfilesProblem } from './@types/GateProfilesProblem.ts';
+import type {
+  JobKind,
+  JobMoveTarget,
+  JobState,
+  RetiredJobKind
+} from './@types/Job.ts';
 import type { NeedGap }                                                    from './@types/Need.ts';
 import type { PipelineSetupMode, PipelineSetupStep, SourceAnnotationKind } from './@types/PipelineSetup.ts';
 import type { PipelineSetupProblem }                                       from './@types/PipelineSetupProblem.ts';
@@ -16,6 +21,7 @@ import type {
   RowedTicketStatus
 } from './@types/Ticket.ts';
 import type { DocumentMessageState, DocumentProposalState, TicketDocumentKind } from './@types/TicketDocument.ts';
+import type { TrackKind }                                                       from './@types/Track.ts';
 import type { EntityRefusalReason }                                             from './utils/EntityValidationUtil.ts';
 import type { OptionNotesProblem }                                              from './utils/OptionConsequencesUtil.ts';
 
@@ -58,7 +64,7 @@ export type BoardRefusalDetail =
   | { reason: 'claim-of-a-held-ticket'; ticketId: string }
   | { reason: 'claim-under-review'; ticketId: string; reviewBarTaskId: number }
   | { reason: 'claim-after-a-ticket-not-in-review'; ticketId: string; afterTicketId: string; status: TicketStatus }
-  | { reason: 'claim-after-a-ticket-outside-the-bundle'; ticketId: string; afterTicketId: string }
+  | { reason: 'claim-after-a-ticket-off-its-track'; ticketId: string; afterTicketId: string }
   | { reason: 'claim-after-a-ticket-it-does-not-wait-on'; ticketId: string; afterTicketId: string }
   | { reason: 'concurrency-limit-reached'; ticketIds: readonly string[]; agentsInFlight: number; inProgressRowCount: number; limit: number }
   | { reason: 'unknown-dependency'; missingTicketIds: readonly string[] }
@@ -92,16 +98,33 @@ export type BoardRefusalDetail =
   | { reason: 'ticket-already-held'; ticketId: string }
   | { reason: 'ticket-not-held'; ticketId: string }
   | { reason: 'ticket-not-interrupted'; ticketId: string }
-  | { reason: 'release-mark-of-a-settled-ticket'; ticketId: string; status: TicketStatus; action: 'mark' | 'clear' }
-  | { reason: 'release-mark-of-an-ungrouped-ticket'; ticketId: string }
-  | { reason: 'group-already-has-a-release-ticket'; ticketId: string; group: string; releaseTicketId: string }
-  | { reason: 'ticket-is-not-a-release-ticket'; ticketId: string }
-  | { reason: 'reopen-beside-an-open-release-ticket'; ticketId: string; status: TicketStatus; targetStatus: TicketStatus; group: string; releaseTicketId: string }
   | { reason: 'malformed-epic-key'; epicKey: string }
-  | { reason: 'malformed-group-name'; group: string }
-  | { reason: 'group-name-case-twin'; group: string; existingGroup: string }
-  | { reason: 'group-of-a-settled-ticket'; ticketId: string; status: TicketStatus }
-  | { reason: 'ticket-already-in-a-group'; ticketId: string; group: string }
+  | { reason: 'ticket-on-two-tracks'; ticketId: string; epicKeys: readonly string[] }
+  | { reason: 'track-of-a-started-ticket'; ticketId: string; status: TicketStatus }
+  | { reason: 'not-a-track'; epicKey: string }
+  | { reason: 'track-is-merging-to-main'; epicKey: string; mergeTicketId: string }
+  | { reason: 'track-has-unsettled-tickets'; epicKey: string; ticketIds: readonly string[] }
+  | { reason: 'track-has-nothing-landed'; epicKey: string }
+  | { reason: 'bring-main-in-already-open'; epicKey: string; ticketId: string }
+  | { reason: 'track-already-of-that-kind'; epicKey: string; trackKind: TrackKind }
+  | { reason: 'proto-track-beside-entities'; epicKey: string }
+  | { reason: 'proto-track-without-a-pipeline'; epicKey: string }
+  | { reason: 'switch-after-a-ticket-off-the-track'; epicKey: string; ticketId: string }
+  | { reason: 'switch-after-a-settled-ticket'; epicKey: string; ticketId: string; status: TicketStatus }
+  | { reason: 'no-pending-track-kind-switch'; epicKey: string }
+  | { reason: 'track-proposal-names-a-track'; ticketId: string; epicKey: string }
+  | { reason: 'track-proposal-of-a-former-track'; epicKey: string; mergedToMainAt: string }
+  | { reason: 'track-mark-over-open-tickets'; epicKey: string; ticketIds: readonly string[] }
+  | { reason: 'track-merge-ticket-line-fixed'; ticketId: string }
+  | { reason: 'epic-is-a-track'; epicKey: string }
+  | { reason: 'track-level-of-a-normal-track'; epicKey: string }
+  | { reason: 'track-gates-moved'; epicKey: string }
+  | { reason: 'track-edits-of-a-normal-track'; epicKeys: readonly string[] }
+  | { reason: 'entities-beside-proto-tracks'; epicKeys: readonly string[] }
+  | { reason: 'track-is-landing'; epicKey: string; ticketId: string }
+  | { reason: 'track-merge-ticket-closed'; ticketId: string; status: TicketStatus }
+  | { reason: 'track-ticket-awaits-its-merge'; ticketId: string; epicKey: string }
+  | { reason: 'track-merge-ticket-by-hand'; ticketId: string }
   | { reason: 'epic-already-exists'; epicKey: string }
   | { reason: 'unknown-epic'; missingEpicKeys: readonly string[] }
   | { reason: 'epic-still-named'; epicKey: string; ticketIds: readonly string[] }
@@ -163,6 +186,8 @@ export type BoardRefusalDetail =
   | { reason: 'constitution-draft-stale'; setupId: string; revision: number; currentRevision: number }
   | { reason: 'pipeline-draft-stale'; setupId: string; revision: number; currentRevision: number }
   | { reason: 'no-draft-edits'; setupId: string }
+  /** The pipeline agent proposed a field outside its record's level: `openedAtTrack` is `null` for an agent at the board or an entity. */
+  | { reason: 'agent-draft-edit-outside-its-level'; setupId: string; field: string; openedAtTrack: string | null }
   | { reason: 'draft-edit-name-mismatch'; field: string; name: string }
   | { reason: 'prepare-order-not-a-reorder'; names: readonly string[]; prepareNames: readonly string[] }
   | { reason: 'unknown-setup-edit'; setupId: string; editId: string }
@@ -198,7 +223,7 @@ export type BoardRefusalDetail =
   | { reason: 'airlock-held'; target: string; jobId: string }
   | { reason: 'merge-candidate-not-queued'; ticketId: string; target: string }
   | { reason: 'higher-priority-queued'; ticketId: string; queuedTicketIds: readonly string[] }
-  | { reason: 'refresh-beside-a-queued-release'; group: string; releaseTicketId: string }
+  | { reason: 'job-of-a-retired-kind'; jobId: string; kind: RetiredJobKind }
   | { reason: 'unknown-decision'; decisionId: string }
   | { reason: 'decision-already-answered'; decisionId: string }
   | { reason: 'decision-answer-count'; decisionId: string; answerCount: number; questionCount: number }

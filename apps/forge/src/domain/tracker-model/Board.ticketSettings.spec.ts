@@ -243,40 +243,6 @@ describe('setTicketEntity', () => {
   });
 });
 
-describe('setTicketGroup', () => {
-  test.each(['draft', 'committed', 'in-progress', 'in-review', 'reviewed'] as const)('a ticket %s with no group joins it, logging ticket-grouped', (status) => {
-    const { board, tickets, records } = boardFixture({ tickets: [ticketFixture({ id: '001', status })] });
-    const changed = board.setTicketGroup('001', 'checkout-redesign', CHANGED_AT);
-
-    expect(tickets[0]?.frontmatter.group).toBe('checkout-redesign');
-    expect(records).toEqual([{
-      at: CHANGED_AT, kind: 'ticket-grouped', ticketId: '001', fields: { group: 'checkout-redesign' }
-    }]);
-    expect(changed.logged).toEqual(records);
-  });
-
-  test('a ticket already in a group, the same group too, is refused, with nothing written', () => {
-    const fixture = boardFixture({ tickets: [ticketFixture({ id: '001', group: 'example-shop' })] });
-    expect(expectRefusedWithNothingChanged(fixture, () => fixture.board.setTicketGroup('001', 'example-shop', CHANGED_AT), 'ticket-already-in-a-group'))
-      .toEqual({ reason: 'ticket-already-in-a-group', ticketId: '001', group: 'example-shop' });
-  });
-
-  test.each(['delivered', 'abandoned'] as const)('a ticket %s is refused, with nothing written', (status) => {
-    const fixture = boardFixture({ tickets: [ticketFixture({ id: '001', status })] });
-    expect(expectRefusedWithNothingChanged(fixture, () => fixture.board.setTicketGroup('001', 'example-shop', CHANGED_AT), 'group-of-a-settled-ticket'))
-      .toEqual({ reason: 'group-of-a-settled-ticket', ticketId: '001', status });
-  });
-
-  test('a name that is not portable, and the case twin of a stored group, are refused as a filing refuses them, with nothing written', () => {
-    const malformed = boardFixture({ tickets: [ticketFixture({ id: '001' })] });
-    expectRefusedWithNothingChanged(malformed, () => malformed.board.setTicketGroup('001', 'Example_Shop', CHANGED_AT), 'malformed-group-name');
-
-    const twin = boardFixture({ tickets: [ticketFixture({ id: '001' }), ticketFixture({ id: '002', group: 'Example-Shop' })] });
-    expect(expectRefusedWithNothingChanged(twin, () => twin.board.setTicketGroup('001', 'example-shop', CHANGED_AT), 'group-name-case-twin'))
-      .toEqual({ reason: 'group-name-case-twin', group: 'example-shop', existingGroup: 'Example-Shop' });
-  });
-});
-
 describe('setTicketAgents', () => {
   test('naming a new model changes only the model and logs both resolved pairs', () => {
     const {

@@ -237,7 +237,8 @@
 .board-filter-epic-list .board-chip::before {
   content: ""; flex: none; order: -2; width: 12px; height: 12px; border: 1px solid var(--line-strong); border-radius: 3px;
 }
-.board-filter-epic-list .board-chip .board-epic-swatch { order: -1; }
+.board-filter-epic-list .board-chip .board-epic-swatch,
+.board-filter-epic-list .board-chip .board-track-chip-mark { order: -1; }
 .board-filter-epic-list .board-chip:not([data-epic-slot])::after { content: ""; flex: none; order: -1; width: 8px; }
 .board-filter-epic-list .board-chip[aria-pressed="true"] { background: var(--see-through); color: var(--ink); font-weight: 400; }
 .board-filter-epic-list .board-chip[aria-pressed="true"]::before { border-color: var(--link); background: var(--link); box-shadow: inset 0 0 0 2px var(--surface); }

@@ -23,7 +23,7 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
     size:          'S',
     model:         'opus',
     effort:        'medium',
-    group:         'storefront',
+    track:         'storefront',
     dependsOn:     ['001'],
     epics:         ['checkout-redesign'],
     network:       ['example.com'],
@@ -56,10 +56,25 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'ticket-entity':     {
     kind: 'ticket-entity', ticketReference: '3', entity: 'web', reason: 'The basket page is the web app\'s'
   },
-  'ticket-group':  { kind: 'ticket-group', ticketReference: '3', group: 'checkout-redesign' },
-  'ticket-hold':   { kind: 'ticket-hold', ticketReference: '3', reason: '' },
-  'ticket-unhold': { kind: 'ticket-unhold', ticketReference: '3' },
-  'epic-add':      {
+  'ticket-track-set': {
+    kind:             'ticket-track-set',
+    ticketReferences: ['3', '#4'],
+    line:             {
+      kind:     'new-track',
+      proposal: {
+        epicKey: 'checkout-redesign', title: 'Checkout redesign', kind: 'proto', reason: 'Alex Example tries it apart from main'
+      }
+    },
+  },
+  'track-merge-to-main': { kind: 'track-merge-to-main', epicKey: 'checkout-redesign' },
+  'track-bring-main-in': { kind: 'track-bring-main-in', epicKey: 'checkout-redesign' },
+  'track-kind-set':      {
+    kind: 'track-kind-set', epicKey: 'checkout-redesign', trackKind: 'normal', afterTicketReference: '#4'
+  },
+  'track-kind-switch-cancel': { kind: 'track-kind-switch-cancel', epicKey: 'checkout-redesign' },
+  'ticket-hold':              { kind: 'ticket-hold', ticketReference: '3', reason: '' },
+  'ticket-unhold':            { kind: 'ticket-unhold', ticketReference: '3' },
+  'epic-add':                 {
     kind: 'epic-add', key: 'checkout-redesign', title: 'Checkout redesign', bodyText: ''
   },
   'draft-open': {
@@ -150,7 +165,7 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
     markdown:    '# Example Agency\n\n- Keep the basket page fast.\n',
     draftedFrom: { contributing: true, research: false, installedDefault: false },
   },
-  'pipeline-update-start': { kind: 'pipeline-update-start' },
+  'pipeline-update-start': { kind: 'pipeline-update-start', track: 'checkout-redesign' },
   'pipeline-draft-edit':   {
     kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 3, edits: [{ target: 'gate', name: 'test', value: { name: 'test', run: 'bun test' } }]
   },
@@ -286,7 +301,6 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
     kind: 'ticket-agent', ticketReference: '3', model: 'opus', effort: 'high'
   },
   'ticket-introduced-by': { kind: 'ticket-introduced-by', ticketReference: '7', causeTicketId: '003' },
-  'ticket-release-of':    { kind: 'ticket-release-of', ticketReference: '3', clears: false },
   'ticket-rereview':      { kind: 'ticket-rereview', ticketReference: '3', reviewBar: { owner: 'Alex Example', note: 'Second look' } },
   'ticket-reopen':        {
     kind: 'ticket-reopen', ticketReference: '3', reason: 'The basket total is wrong', tokens: 400

@@ -63,7 +63,6 @@ describe('the copy intent', () => {
     ['a running pipeline agent', { kind: 'pipeline-agent' }, 'survey'],
     ['a running merge', { kind: 'merge' }, 'merge'],
     ['a running merge agent', { kind: 'merge-agent' }, 'merge'],
-    ['a running refresh', { kind: 'refresh' }, 'fasten'],
     ['a running Assistant', { kind: 'assistant' }, 'research'],
   ])('a job %s is copied with its row\'s intent', (_description, changes, intent) => {
     expect(copyIntentOf(changes)).toBe(intent);

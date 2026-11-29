@@ -55,3 +55,41 @@ test('a file the CLI cannot understand is a verdict with its problem and line', 
   expect(wordedParsingOf('---\nkey: search\nnot a line\n---\n')).toEqual({ verdict: 'malformed', reason: '`not a line` is not a `key: value` line', line: 3 });
   expect(wordedParsingOf('---\nkey: "search\ntitle: x\nslot: 1\n---\n')).toMatchObject({ verdict: 'malformed', line: 2 });
 });
+
+const TRACK_EPIC = '---\nkey: "checkout-redesign"\ntitle: "Checkout redesign"\nslot: 2\ntrack: "proto"\npendingTrackKind: "normal"\n'
+  + 'pendingTrackKindAfter: "226"\n---\nThe checkout, rebuilt.\n';
+
+test('a track mark with a waiting switch reads and writes back byte for byte, after the slot', () => {
+  const parsed = parsedEpicDocumentOf(TRACK_EPIC);
+  if (parsed.verdict !== 'parsed') throw new Error(EpicFileProblemWording.sentenceOf(parsed.problem));
+
+  expect(parsed.frontmatter.track).toEqual({ kind: 'proto', pendingKindSwitch: { kind: 'normal', afterTicketId: '226' } });
+  expect(epicDocumentTextOf(parsed.frontmatter, parsed.body, parsed.lineEnding)).toBe(TRACK_EPIC);
+});
+
+test('a former track reads its merge stamp and writes it back, and a plain epic writes no track key', () => {
+  const formerTrack = WRITTEN_EPIC.replace('slot: 2\n', 'slot: 2\nmergedToMainAt: "2026-11-28T10:00:00+01:00"\n');
+  const parsed      = parsedEpicDocumentOf(formerTrack);
+  if (parsed.verdict !== 'parsed') throw new Error(EpicFileProblemWording.sentenceOf(parsed.problem));
+
+  expect(parsed.frontmatter.mergedToMainAt).toBe('2026-11-28T10:00:00+01:00');
+  expect(parsed.frontmatter.track).toBeUndefined();
+  expect(epicDocumentTextOf(parsed.frontmatter, parsed.body, parsed.lineEnding)).toBe(formerTrack);
+});
+
+test('a track mark the CLI cannot understand is a verdict naming its line', () => {
+  expect(wordedParsingOf(TRACK_EPIC.replace('track: "proto"', 'track: "fast"')))
+    .toEqual({ verdict: 'malformed', reason: '`track` is neither `normal` nor `proto`: fast', line: 5 });
+  expect(wordedParsingOf(TRACK_EPIC.replace('pendingTrackKindAfter: "226"\n', '')))
+    .toEqual({ verdict: 'malformed', reason: '`pendingTrackKind` stands without `pendingTrackKindAfter`, and a waiting switch needs both', line: 6 });
+  expect(wordedParsingOf(TRACK_EPIC.replace('pendingTrackKind: "normal"\n', '')))
+    .toEqual({ verdict: 'malformed', reason: '`pendingTrackKindAfter` stands without `pendingTrackKind`, and a waiting switch needs both', line: 6 });
+  expect(wordedParsingOf(TRACK_EPIC.replace('track: "proto"\n', '')))
+    .toEqual({ verdict: 'malformed', reason: 'a waiting kind switch stands on an epic without `track`', line: 5 });
+  expect(wordedParsingOf(TRACK_EPIC.replace('"226"', '"next"')))
+    .toEqual({ verdict: 'malformed', reason: '`pendingTrackKindAfter` is not a ticket number: next', line: 7 });
+  expect(wordedParsingOf(WRITTEN_EPIC.replace('slot: 2\n', 'slot: 2\nmergedToMainAt: "yesterday"\n')))
+    .toEqual({ verdict: 'malformed', reason: '`mergedToMainAt` is not a timestamp: yesterday', line: 5 });
+  expect(wordedParsingOf(TRACK_EPIC.replace('slot: 2\n', 'slot: 2\nmergedToMainAt: "2026-11-28T10:00:00+01:00"\n')))
+    .toEqual({ verdict: 'malformed', reason: '`track` stands beside `mergedToMainAt`, and a track that merged to main is a plain epic', line: 5 });
+});

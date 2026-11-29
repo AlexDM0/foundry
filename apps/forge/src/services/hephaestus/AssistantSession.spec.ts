@@ -29,7 +29,7 @@ const FIXTURE_LIMITS = { ...LIFECYCLE_LIMITS, now: FIXTURE_AT, usageResetsAt: nu
 
 const FIXTURE_OBSERVATIONS: PlaybookObservations = {
   mainLine:                     'main',
-  groupTargetPrefix:            'group-',
+  trackBranchPrefix:            'track-',
   installVersionChanged:        false,
   ticketIdsTouchingAgentConfig: [],
   closedDeliveryTurns:          [],

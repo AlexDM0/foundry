@@ -3,7 +3,7 @@
  * its repository, the landing journal and the refs it watches.
  */
 import { type RepositoryLandingFiles, RepositoryLandings } from '../../adapters/repository-landings/RepositoryLandings.ts';
-import type { JobOutcome }                                 from '../../domain/tracker-model/@types/Job.ts';
+import type { LoggedJobOutcome }                           from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                  from '../../domain/tracker-model/@types/LogRecord.ts';
 import { type GitPathStyle, GitPaths }                     from '../../lib/git/GitPaths.ts';
 import type { BranchNames }                                from '../../shared/BranchNames.ts';
@@ -21,7 +21,7 @@ import { CustomsReadings, HOST_PATH_STYLE, PASSED } from './CustomsReadings.ts';
 const ALONE_IN_ITS_REPOSITORY: SharedRepositoryRefs = { journaledLandings: [], watchedRefs: null };
 
 /** The job endings that move a target's ref: the landings the ref-moves check lets pass. */
-const LANDING_OUTCOMES: readonly JobOutcome[] = ['landed', 'integrated', 'refreshed', 'committed'];
+const LANDING_OUTCOMES: readonly LoggedJobOutcome[] = ['landed', 'integrated', 'refreshed', 'committed'];
 
 /** Each ref's commit and each detached worktree's HEAD, read from the repository the worktree belongs to. */
 function refsOf(worktreePath: string): Record<string, string> | null {
@@ -75,7 +75,8 @@ function foreignRefsMovedOf(
   const nowRefs = comparableRefsOf(style, snapshots.nowRefs);
   const exempt = new Set([refMovesAllowed.ownBranch, ...refMovesAllowed.otherJobBranches].map((branch) => `refs/heads/${branch}`));
   exempt.add(comparableRefOf(style, `${WORKTREE_HEAD_PREFIX}${ownWorktree}`));
-  for (const refreshHead of refMovesAllowed.airlockWorktreeHeads) exempt.add(comparableRefOf(style, refreshHead));
+  for (const airlockHead of refMovesAllowed.airlockWorktreeHeads) exempt.add(comparableRefOf(style, airlockHead));
+  const madeTrackRefs = new Set(refMovesAllowed.madeTrackBranches.map((branch) => `refs/heads/${branch}`));
   const removedAfterLandings = new Set(refMovesAllowed.removedAfterLandings);
   const loggedJobRefs = new Set(refMovesAllowed.loggedJobBranches.map((branch) => `refs/heads/${branch}`));
   const snapshotFolders = refMovesAllowed.snapshotFolders ?? [];
@@ -86,6 +87,7 @@ function foreignRefsMovedOf(
     if (!refIsWatched(style, nowRefs.get(ref)?.ref ?? launchRefs.get(ref)?.ref ?? ref, refMovesAllowed.watchedRefs)) return false;
     const after = nowRefs.get(ref)?.commit;
     if (launchRefs.get(ref)?.commit === after) return false;
+    if (launchRefs.get(ref) === undefined && madeTrackRefs.has(ref)) return false;
     if (after === undefined && removedAfterLandings.has(ref)) return false;
     if (after !== undefined && loggedJobRefs.has(ref)) return false;
     return !refMovesAllowed.recordedLandings.some((landing) => landing.ref === ref && landing.commit === after);
@@ -118,8 +120,8 @@ function sharedRepositoryRefsOf(landingFiles: RepositoryLandingFiles | null, wat
 
 /**
  * The ref-moves check's exemptions from the log: each landing on its job's target at its commit, what a main-line landing deletes, every
- * refresh's and constitution commit's worktree, and the ticket branches of the jobs ending after the verified job's launch. A tracker
- * sharing its repository adds each journaled landing, a sibling's among them, and the refs it watches.
+ * constitution commit's worktree, the tracks' branches Hephaestus makes, and the ticket branches of the jobs ending after the verified
+ * job's launch. A tracker sharing its repository adds each journaled landing, a sibling's among them, and the refs it watches.
  */
 function refMovesAllowedOf(
   logRecords: readonly LogRecord[],
@@ -139,7 +141,6 @@ function refMovesAllowedOf(
     }
     if (record.kind === 'job-launched') {
       launchById.set(record.jobId, { target: record.fields.target, ticketIds: record.fields.ticketIds });
-      if (record.fields.kind === 'refresh' && record.fields.target !== null) airlockWorktreeHeads.push(`HEAD:${naming.refreshWorktreeOf(record.fields.target)}`);
       if (record.fields.kind === 'constitution-commit') airlockWorktreeHeads.push(`HEAD:${naming.constitutionCommitWorktreeOf(record.jobId)}`);
     }
     if (record.kind !== 'job-ended' || !LANDING_OUTCOMES.includes(record.fields.outcome) || record.fields.commit === undefined) continue;
@@ -149,8 +150,8 @@ function refMovesAllowedOf(
     if (record.fields.outcome !== 'landed') continue;
     for (const ticketId of launch.ticketIds) {
       removedAfterLandings.push(`refs/heads/${naming.ticketBranchOf(ticketId)}`);
-      const groupBranch = naming.releasedGroupBranchOf(ticketId);
-      if (groupBranch !== null) removedAfterLandings.push(`refs/heads/${groupBranch}`);
+      const trackBranch = naming.mergedTrackBranchOf(ticketId);
+      if (trackBranch !== null) removedAfterLandings.push(`refs/heads/${trackBranch}`);
     }
   }
   for (const landing of sharedRepository.journaledLandings) recordedLandings.push({ ref: `${BRANCH_REF_PREFIX}${landing.target}`, commit: landing.commit });
@@ -160,6 +161,7 @@ function refMovesAllowedOf(
     loggedJobBranches: [...loggedJobBranches],
     recordedLandings,
     removedAfterLandings,
+    madeTrackBranches: naming.trackBranches,
     airlockWorktreeHeads,
     ...(naming.snapshotFolders === undefined ? {} : { snapshotFolders: naming.snapshotFolders }),
     ...(sharedRepository.watchedRefs === null ? {} : { watchedRefs: sharedRepository.watchedRefs }),

@@ -1,4 +1,5 @@
-import type { TaskStatus } from './Task.ts';
+import type { TaskStatus }                    from './Task.ts';
+import type { TrackMergeKind, TrackProposal } from './Track.ts';
 
 export type TicketType     = 'ticket' | 'bug' | 'research';
 export type RetiredTicketType = 'change' | 'feature';
@@ -44,9 +45,10 @@ export interface TicketFrontmatter {
   finished:       string | null;
   delivered:      string | null;
   abandonedAt:    string | null;
-  group?:         string;
-  /** Present, and true, only on the one ticket of its group whose delivery releases the group; absent on every other. */
-  releasesGroup?: true;
+  /** A filer's proposed new track, present only on a ticket not yet committed; realised at its move to committed. */
+  trackProposal?: TrackProposal;
+  /** Present only on a ticket a track's Merge to main or Bring main in filed. */
+  trackMerge?:    TrackMergeKind;
   branch?:        string;
   commit?:        string;
   reason?:        string;
@@ -110,8 +112,8 @@ export interface ReadyTicket {
   priority: TicketPriority;
   model:    AgentModel;
   effort:   AgentEffort;
-  /** Absent on an ungrouped ticket, as in its frontmatter. */
-  group?:   string;
+  /** The epic key of the ticket's track; absent on the main line. */
+  track?:   string;
   /** Present, and true, only on a held ticket. */
   held?:    true;
 }

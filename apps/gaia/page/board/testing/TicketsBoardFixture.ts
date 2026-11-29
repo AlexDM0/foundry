@@ -12,7 +12,8 @@ import type {
   BoardTicketDocument,
   BoardTicketDocumentSummaryDocument,
   BoardTicketDocumentsSummaryDocument,
-  BoardTicketDraftDocument
+  BoardTicketDraftDocument,
+  BoardTrackDocument
 } from '../../@types/board/BoardTicketDocuments.ts';
 import type { BoardDisplayState, BoardDocumentStanding, BoardTicketStatus } from '../../@types/board/BoardVocabulary.ts';
 import {
@@ -79,20 +80,29 @@ export function exampleFilingDraft(id: string, fields: Partial<BoardFilingDraftD
 }
 
 /** An epic's roll-up counted from the board's tickets that name it, as the forge counts it. */
-function exampleEpicRollup(key: string, title: string, slot: number, tickets: readonly BoardTicketDocument[]): BoardEpicDocument {
-  const members = tickets.filter((ticket) => ticket.epics.includes(key));
+function exampleEpicRollup(epic: ExampleTicketsEpic, tickets: readonly BoardTicketDocument[]): BoardEpicDocument {
+  const members = tickets.filter((ticket) => ticket.epics.includes(epic.key));
   const counts: Partial<Record<BoardTicketStatus, number>> = {};
   for (const member of members) counts[member.status] = (counts[member.status] ?? 0) + 1;
   return {
-    key, title, slot, ticketIds: members.map((member) => member.id), ticketCountByStatus: ticketCountByStatusOf(counts), tokens: 0, span: null
+    key:                 epic.key,
+    title:               epic.title,
+    slot:                epic.slot,
+    ticketIds:           members.map((member) => member.id),
+    ticketCountByStatus: ticketCountByStatusOf(counts),
+    tokens:              0,
+    span:                null,
+    track:               epic.track ?? null,
+    mergedToMainAt:      null,
   };
 }
 
-/** An epic as `exampleTicketsBoard` names it: its key, title and colour slot. */
+/** An epic as `exampleTicketsBoard` names it: its key, title and colour slot, and its track when it is one. */
 export interface ExampleTicketsEpic {
-  readonly key:   string;
-  readonly title: string;
-  readonly slot:  number;
+  readonly key:    string;
+  readonly title:  string;
+  readonly slot:   number;
+  readonly track?: BoardTrackDocument;
 }
 
 export const EXAMPLE_TICKETS_EPICS: readonly ExampleTicketsEpic[] = [
@@ -135,7 +145,7 @@ export function exampleTicketsBoard(fields: ExampleTicketsBoardFields): BoardDoc
           entity:             null,
           stage:              null,
         })),
-        epics:  (fields.epics ?? EXAMPLE_TICKETS_EPICS).map((epic) => exampleEpicRollup(epic.key, epic.title, epic.slot, fields.tickets)),
+        epics:  (fields.epics ?? EXAMPLE_TICKETS_EPICS).map((epic) => exampleEpicRollup(epic, fields.tickets)),
         drafts: fields.filingDrafts ?? [],
       },
       tickets: fields.tickets,

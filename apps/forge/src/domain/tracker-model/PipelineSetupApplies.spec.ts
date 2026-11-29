@@ -414,7 +414,7 @@ describe('stage 2 when main already holds the draft\'s text', () => {
 
 describe('the record\'s pipeline agent once Apply lands', () => {
   function withRunningAgent(world: ApplyWorld, entityKey?: string): string {
-    const { job } = world.board.startPipelineAgent(AT, entityKey);
+    const { job } = world.board.startPipelineAgent(AT, entityKey === undefined ? undefined : { kind: 'entity', entityKey });
     world.board.attachSetupAgent(world.setupId, job.id, 'a'.repeat(40), entityKey);
     world.board.moveJob(job.id, 'running', AT);
     return job.id;

@@ -323,7 +323,7 @@ function turnEndContextOf(fixture: SessionFixture, worktreesRoot: string): Param
   return {
     workspace:   workspacePathsFor(fixture.rootDirectory),
     worktreesRoot,
-    branchNames: { ticketBranchOf: (ticketId: string) => `ticket/${ticketId}`, groupTargetPrefix: 'group/' },
+    branchNames: { ticketBranchOf: (ticketId: string) => `ticket/${ticketId}`, trackBranchPrefix: 'track/', trackBranchOf: (epicKey: string) => `track/${epicKey}` },
     mainLine:    'main',
     pathStyle:   { pathModule: path, foldsCase: false },
     agentNaming: fakeAgentAdapter(),

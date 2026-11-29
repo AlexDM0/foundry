@@ -1,7 +1,7 @@
 /**
  * Seeded interleavings of the lifecycle with a fake agent and user, holding what no order may break: one live job per ticket, the
  * concurrency limit, resumes only of interrupted jobs within their bound, each question answered once, one git operation per worktree and
- * one merge or refresh per target. A failing seed names itself, so it replays exactly.
+ * one merge per target. A failing seed names itself, so it replays exactly.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -59,13 +59,6 @@ describe('the lifecycle under seeded interleavings', () => {
       '    if (holder !== undefined) throw new BoardRefusal({ reason: \'airlock-held\', target, jobId: holder.id });\n',
       '',
       'merge jobs hold',
-    ],
-    [
-      'a refresh beside its group\'s release',
-      'src/domain/tracker-model/AirlockClaims.ts',
-      '    if (releaseTicketId !== null) throw new BoardRefusal({ reason: \'refresh-beside-a-queued-release\', group: claim.group, releaseTicketId });\n',
-      '',
-      'a refresh runs beside its group\'s release',
     ],
     [
       'a crash resume past the bound',

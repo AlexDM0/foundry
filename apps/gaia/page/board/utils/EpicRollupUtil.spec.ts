@@ -1,13 +1,13 @@
 /**
- * An epic's roll-up as the epic marks read it. What matters: the done text counts delivered tickets of all, the card's mark
- * turns to "all settled" or "no tickets" once nothing is open, segments come settled first and skip empty states, the facts list
- * abandoned only when there are any and word the span against today and the moment handed in, and open epics are shown before settled ones.
+ * An epic's roll-up: the done text counts delivered tickets of all, the mark settles once nothing is open, segments come settled first, the
+ * facts list abandoned only when any and word the span, open epics come first, and a track counts its landed tickets awaiting main.
  */
 import { describe, expect, test } from 'bun:test';
 
 import type { BoardEpicDocument } from '../../@types/board/BoardTicketDocuments.ts';
 import { ticketCountByStatusOf }  from '../testing/BoardStateFixture.ts';
 import { EXAMPLE_PAGE_LIMITS }    from '../testing/TimestampSlicesFixture.ts';
+import { exampleTrackEpic }       from '../testing/TrackBoardFixture.ts';
 import { EpicRollupUtil }         from './EpicRollupUtil.ts';
 
 const OPEN_EPIC: BoardEpicDocument = {
@@ -18,8 +18,10 @@ const OPEN_EPIC: BoardEpicDocument = {
   ticketCountByStatus: ticketCountByStatusOf({
     'committed': 1, 'abandoned': 1, 'delivered': 1, 'in-review': 1
   }),
-  tokens: 3_500_000,
-  span:   { start: '2026-10-29T09:15:00', end: null },
+  tokens:         3_500_000,
+  span:           { start: '2026-10-29T09:15:00', end: null },
+  track:          null,
+  mergedToMainAt: null,
 };
 
 const SETTLED_EPIC: BoardEpicDocument = {
@@ -81,5 +83,18 @@ describe('the segments and the facts', () => {
 describe('the shown order', () => {
   test('open epics come before settled ones, each part keeping its order', () => {
     expect(EpicRollupUtil.epicsInShownOrder([SETTLED_EPIC, OPEN_EPIC]).map((epic) => epic.key)).toEqual(['checkout', 'archive']);
+  });
+});
+
+describe('a track\'s roll-up', () => {
+  const track = exampleTrackEpic({ ticketIds: ['1', '2', '3'], ticketCountByStatus: ticketCountByStatusOf({ 'reviewed': 2, 'in-progress': 1 }) });
+
+  test('counts the tickets landed on the track of all it holds', () => {
+    expect(EpicRollupUtil.trackLandedTextOf(track)).toBe('2 of 3 landed');
+  });
+
+  test('words its landed tickets as awaiting the merge with main, a plain epic\'s reviewed ones as awaiting merge', () => {
+    expect(EpicRollupUtil.rollupSegmentsOf(track).find((segment) => segment.state === 'reviewed')?.label).toBe('Awaiting merge with main');
+    expect(EpicRollupUtil.rollupSegmentsOf({ ...track, track: null }).find((segment) => segment.state === 'reviewed')?.label).toBe('Awaiting merge');
   });
 });

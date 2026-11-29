@@ -185,15 +185,15 @@ Each variant keeps the main path and changes one part: a skipped step, a differe
 key. Without it, the lock hold that records the passed gates also queues the ticket, and the merge job skips its check
 that the review settled Acceptance, since no reviewer judged the items.
 
-**Group ticket.** A ticket with a [group](../glossary.md#group)
-targets the branch `group-<name>`, and its branch forks from that tip. Landing there logs `merge-landed` with kind
-[integrated](../glossary.md#integrated), and the board shows the `reviewed` status as `Awaiting merge`. `reviewed`
-settles a dependency, so the group's next ticket can start.
+**Track ticket.** A ticket on a [track](../glossary.md#track) targets the branch `track-<key>`, and its branch forks
+from that tip. Landing there logs `merge-landed` with kind [integrated](../glossary.md#integrated), and the board shows
+the `reviewed` status as `Awaiting merge with main`. `reviewed` settles a dependency of a ticket on the same track, so
+the track's next ticket can start; a ticket on another line waits for its delivery.
 
-**Release ticket.** A group's [release ticket](../glossary.md#release-ticket) is built and reviewed on the group branch.
-It is a candidate only once the rest of its [release bundle](../glossary.md#release-bundle) has integrated. Its landing
-moves it and every `reviewed` ticket of the bundle to `delivered` in one lock hold, and the group's worktree and branch
-are removed after that.
+**Merge-to-main ticket.** User's [Merge to main](../glossary.md#merge-to-main) files it once every ticket of the track
+is settled. It forks off the track branch, takes the main line in by a [line merge](../glossary.md#line-merge), runs the
+board's gates, is always reviewed, and lands on the main line. Its landing moves it and every `reviewed` ticket of the
+track to `delivered` in one lock hold, and the track's worktree and branch are removed after that.
 
 **A question to User.** A builder or reviewer may ask, and Hephaestus
 opens an `agent-question` decision. The answer returns the job to `running`. A question that outlives its job holds the
@@ -208,7 +208,7 @@ These belong to this story.
    body. Code writes `## Handoff` and `## Review <n>` from verified reports, and any other session's change passes the
    Bouncer first.
 3. On Hephaestus's path, a ticket on the main line passes `reviewed` and reaches `delivered` in the lock hold that
-   lands it; only a group ticket rests on `reviewed`.
+   lands it; only a track ticket rests on `reviewed`.
 4. Hephaestus moves a target only by a fast-forward from the tip it merged.
 5. Every count that parks a ticket is read from the log, so a restart derives the same answer.
 
@@ -216,13 +216,13 @@ These belong to this story.
 
 | Concept | Path | Symbol | Spec that holds it |
 | --- | --- | --- | --- |
-| Filing, readying, moves, release | `src/domain/tracker-model/TicketMoves.ts` | `fileTicket`, `readyDraftTickets`, `moveTicket`, `releaseTickets` | `src/domain/tracker-model/Board.ticketMoves.spec.ts`, `src/domain/tracker-model/Board.ready.spec.ts`, `src/domain/tracker-model/Board.release.spec.ts` |
+| Filing, readying, moves, release | `src/domain/tracker-model/TicketMoves.ts` | `fileTicket`, `readyDraftTickets`, `moveTicket`, `releaseTickets` | `src/domain/tracker-model/Board.ticketMoves.spec.ts`, `src/domain/tracker-model/Board.ready.spec.ts`, `src/domain/tracker-model/Board.trackMerge.spec.ts` |
 | What launches next, and held | `src/domain/tracker-model/Playbook.ts` | `nextStepsOf`, `candidateOf`, `ticketIsHeld` | `src/domain/tracker-model/Playbook.spec.ts` |
 | Counts toward parking | `src/domain/tracker-model/Playbook.ts` | `handoffCycleResumesOf`, `redHandoffStepsOf` | `src/domain/tracker-model/Playbook.redHandoff.spec.ts` |
 | Failed passes | `src/domain/tracker-model/utils/FailedPassUtil.ts` | `failedPassesOf` | `src/domain/tracker-model/utils/FailedPassUtil.spec.ts` |
 | A build job, Handoff included | `src/services/hephaestus/BuildJobPass.ts`, `src/services/hephaestus/BuildJobCustoms.ts`, `src/services/hephaestus/GateSettlement.ts` | `applyObservation`, `verifyAndRoute`, `settleGate` | `src/services/hephaestus/BuildJobSessions.buildJobFrames.spec.ts` |
 | What a review leads to | `src/services/lifecycle/ReviewOutcome.ts` | `settleReviewPass` | `src/services/lifecycle/ReviewOutcome.spec.ts` |
 | The queue mark | `src/domain/tracker-model/MergeQueueMarks.ts` | `queueTicketForMerge` | `src/services/hephaestus/BoardState.mergeQueue.spec.ts` |
-| Landing | `src/services/lifecycle/Landing.ts`, `src/services/hephaestus/AirlockLandings.ts` | `landOnTarget`, `landOnTheBoard`, `settleMovedTarget` | `src/services/lifecycle/Landing.spec.ts`, `src/services/hephaestus/Airlocks.spec.ts` |
+| Landing | `src/services/lifecycle/Landing.ts`, `src/services/hephaestus/AirlockLandings.ts` | `landOnTarget`, `landOnTheBoard`, `settleMovedTarget` | `src/services/lifecycle/Landing.spec.ts`, `src/services/hephaestus/Airlocks.tracks.spec.ts` |
 | Who may relay what | `src/services/control/Bouncer.ts` | `verdictOf` | `src/services/control/Bouncer.spec.ts` |
 | Questions | `src/services/hephaestus/QuestionRouting.ts`, `src/domain/tracker-model/AgentQuestions.ts` | `routeOf`, `afterAnswer` | `src/services/hephaestus/QuestionRouting.spec.ts` |

@@ -18,6 +18,7 @@ export const COMMAND_TABLE = {
   'review-stats':   async () => (await import('./measurement/review-stats/ReviewStatsCommand.ts')).reviewStatsCommand,
   ticket:           async () => (await import('./tickets/TicketCommand.ts')).ticketCommand,
   epic:             async () => (await import('./epics/EpicCommand.ts')).epicCommand,
+  track:            async () => (await import('./tracks/TrackCommand.ts')).trackCommand,
   draft:            async () => (await import('./drafts/DraftCommand.ts')).draftCommand,
   concurrency:      async () => (await import('./dispatch/concurrency/ConcurrencyCommand.ts')).concurrencyCommand,
   merges:           async () => (await import('./merges/MergesCommand.ts')).mergesCommand,

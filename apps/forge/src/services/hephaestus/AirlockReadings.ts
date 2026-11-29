@@ -30,10 +30,6 @@ function ticketIdOf(job: Readonly<Job>): string {
   return job.ticketIds[0] ?? '';
 }
 
-function isRefresh(job: Readonly<Job>): boolean {
-  return job.kind === 'refresh';
-}
-
 function isConstitutionCommit(job: Readonly<Job>): boolean {
   return job.kind === 'constitution-commit';
 }
@@ -71,7 +67,7 @@ function currentBranchIn(directory: string): string | null {
   return branch.verdict === 'on-branch' ? branch.branch : null;
 }
 
-/** A refused claim (a higher priority queued meanwhile, the slot taken, a release queued) is derived again in the next round. */
+/** A refused claim (a higher priority queued meanwhile, the slot taken, the track frozen) is derived again in the next round. */
 function claimed(claim: () => void): boolean {
   try {
     claim();
@@ -87,7 +83,6 @@ export const AirlockReadings = Object.freeze({
   redGateOf,
   slotOf,
   ticketIdOf,
-  isRefresh,
   isConstitutionCommit,
   mergeAgentOf,
   uncommittedPathsOf,

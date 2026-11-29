@@ -19,10 +19,18 @@ function bodyForNewTicket(bodyText: string | null, ticketId: string, title: stri
   return filledTemplateOf(readFileSync(resourceFilePathOf(...TICKET_BODY_TEMPLATE_PATH), 'utf8'), { id: ticketId, title });
 }
 
-/** The finders' first group, which a worker's finding joins; `undefined` for any other filing or a finder in no group. */
-function finderGroupOf(command: CommandOf<'ticket-add'>, change: BoardTransaction): string | undefined {
+/**
+ * The track a worker's finding joins: its finders' one track, when every finder is on it, none merges it to main and it is not frozen.
+ * Finders on two lines would put the finding on one track waiting on the other's delivery, so the finding goes to the main line.
+ */
+function finderTrackOf(command: CommandOf<'ticket-add'>, change: BoardTransaction): string | undefined {
   const finderTicketIds = command.admission?.finderTicketIds ?? [];
-  return finderTicketIds.map((ticketId) => change.board.ticketByReference(ticketId)?.frontmatter.group).find((group) => group !== undefined);
+  const finderLines     = finderTicketIds.map((ticketId) => change.board.ticketLineOf(ticketId));
+  const [firstLine]     = finderLines;
+  if (firstLine?.kind !== 'track') return undefined;
+  const everyFinderIsOnTheTrack = finderLines.every((line) => line.kind === 'track' && line.epicKey === firstLine.epicKey && line.merge !== 'merge-to-main');
+  if (!everyFinderIsOnTheTrack || change.board.trackIsFrozen(firstLine.epicKey)) return undefined;
+  return firstLine.epicKey;
 }
 
 /**
@@ -39,18 +47,18 @@ function findingEntityOf(command: CommandOf<'ticket-add'>, change: BoardTransact
 }
 
 /**
- * A worker's finding waits for its finders (`dependsOn`) in their group, and is submitted at once: so it builds only after the finders
+ * A worker's finding waits for its finders (`dependsOn`) on their track, and is submitted at once: so it builds only after the finders
  * land, against their code. It is filed for the entity that owns its work, and its Brief's work outside that entity, or a submit that
  * would leave it without one, is refused before it is filed.
  */
 function addTicket(command: CommandOf<'ticket-add'>, change: BoardTransaction) {
   const finderTicketIds = command.admission?.finderTicketIds ?? [];
-  const group           = command.group ?? finderGroupOf(command, change);
+  const asksForALine    = command.track !== undefined || command.trackProposal !== undefined;
+  const finderTrack     = asksForALine ? undefined : finderTrackOf(command, change);
   const ticket = change.records.newTicket({
     title:   command.title,
     type:    command.type,
     ...(command.priority === undefined ? {} : { priority: command.priority }),
-    ...(group === undefined ? {} : { group }),
     bodyFor: (ticketId) => bodyForNewTicket(command.bodyText, ticketId, command.title),
     at:      change.at,
   });
@@ -63,6 +71,7 @@ function addTicket(command: CommandOf<'ticket-add'>, change: BoardTransaction) {
   if (command.model !== undefined) ticket.frontmatter.model = command.model;
   if (command.effort !== undefined) ticket.frontmatter.effort = command.effort;
   if (command.admission !== undefined) ticket.frontmatter.filedByJob = command.admission.filedByJob;
+  if (command.trackProposal !== undefined) ticket.frontmatter.trackProposal = { ...command.trackProposal };
   if (command.network.length > 0) change.board.refuseANetworkAFilingCannotSet(ticket.frontmatter.id, command.network);
   if (command.entity !== undefined) {
     change.board.refuseAnUnknownEntity(ticket.frontmatter.id, command.entity);
@@ -74,12 +83,14 @@ function addTicket(command: CommandOf<'ticket-add'>, change: BoardTransaction) {
     change.board.refuseWorkOutsideTheEntity([ticket], TicketAcceptanceUtil.readinessGapsOf, TicketAcceptanceUtil.workFilesOf);
     change.board.refuseASubmitWithoutAnEntity([ticket], TicketAcceptanceUtil.readinessGapsOf);
   }
-  const filing     = change.board.fileTicket(ticket, change.at);
+  // The requested track and proposal are judged by the filing itself, so a refused line leaves no ticket behind.
+  const filing     = change.board.fileTicket(ticket, change.at, command.track);
+  const lineSet    = finderTrack === undefined ? [] : change.board.setTicketLine([ticket.frontmatter.id], { kind: 'track', epicKey: finderTrack }, change.at).logged;
   const networkSet = command.network.length === 0 ? [] : change.board.setTicketNetwork(ticket.frontmatter.id, command.network, change.at).logged;
   const submitted  = finderTicketIds.length === 0 || ticket.frontmatter.status !== 'draft'
     ? []
     : change.board.submitDraftTickets([ticket.frontmatter.id], TicketAcceptanceUtil.readinessGapsOf, change.at, TicketAcceptanceUtil.workFilesOf).logged;
-  return { ...filing, logged: [...filing.logged, ...networkSet, ...submitted] };
+  return { ...filing, logged: [...filing.logged, ...lineSet, ...networkSet, ...submitted] };
 }
 
 /** Only User readies, a draft or a ticket in `ready-for-review`: no role the Bouncer admits relays `ticket ready`. */
@@ -117,6 +128,17 @@ function setEpics(command: CommandOf<'ticket-epic'>, change: BoardTransaction) {
   if (command.edit === 'add') return change.board.addTicketEpics(ticketId, command.epicKeys, change.at);
   if (command.edit === 'remove') return change.board.removeTicketEpics(ticketId, command.epicKeys, change.at);
   return change.board.setTicketEpics(ticketId, command.epicKeys, change.at);
+}
+
+/** The answer carries each ticket as the hold left it, which the verb prints. */
+function setTicketLine(command: CommandOf<'ticket-track-set'>, change: BoardTransaction) {
+  const ticketIds = [...new Set(command.ticketReferences.map((reference) => ticketIdOfReference(change, reference)))];
+  const lineSet   = change.board.setTicketLine(ticketIds, command.line, change.at);
+  const tickets   = ticketIds.flatMap((ticketId) => {
+    const ticket = change.board.ticketByReference(ticketId);
+    return ticket === undefined ? [] : [ticket];
+  });
+  return { ...lineSet, tickets };
 }
 
 function abandonTicket(command: CommandOf<'ticket-abandon'>, change: BoardTransaction) {
@@ -175,13 +197,9 @@ export const TICKET_CONTROLS = {
     command.domains,
     change.at,
   ),
-  'ticket-entity': setEntity,
-  'ticket-group':  (command: CommandOf<'ticket-group'>, change: BoardTransaction) => change.board.setTicketGroup(
-    ticketIdOfReference(change, command.ticketReference),
-    command.group,
-    change.at,
-  ),
-  'ticket-hold': (command: CommandOf<'ticket-hold'>, change: BoardTransaction) => change.board.holdTicket(
+  'ticket-entity':    setEntity,
+  'ticket-track-set': setTicketLine,
+  'ticket-hold':      (command: CommandOf<'ticket-hold'>, change: BoardTransaction) => change.board.holdTicket(
     ticketIdOfReference(change, command.ticketReference),
     command.reason,
     change.at,

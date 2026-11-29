@@ -1,27 +1,33 @@
 /**
- * What the Tickets rows say alike. What matters: a ticket's primary epic is the first of its epics the board knows; its live job is never
- * an intake's session; a role reads in words; a wait reads as its age under an hour and as its stamp from then on; a run reads to the
- * second; a stamp of the viewer's day reads "today"; and an unreadable stamp shows nothing rather than a wrong time.
+ * What the Tickets rows say alike: the primary epic, and the plain epic beside a track chip; a live job never an intake's session; a role in
+ * words; a wait as its age under an hour, then its stamp; a run to the second; "today"; and an unreadable stamp showing nothing.
  */
 import { describe, expect, test } from 'bun:test';
 
 import { exampleAgentJob, FIXTURE_NOW }       from '../../testing/BoardStateFixture.ts';
 import { productOwnerJob }                    from '../../testing/IntakeBoardFixture.ts';
 import { EXAMPLE_BOARD_LIMITS }               from '../../testing/PageLimitsFixture.ts';
+import { exampleTrackEpic }                   from '../../testing/TrackBoardFixture.ts';
 import { TicketRowFactsUtil, type RowMoment } from './TicketRowFactsUtil.ts';
 
 const MOMENT: RowMoment = { nowEpochMilliseconds: FIXTURE_NOW.getTime(), slices: EXAMPLE_BOARD_LIMITS };
 
 const EPICS = [
   {
-    key: 'billing', title: 'Example billing', slot: 4, ticketIds: [], ticketCountByStatus: {} as never, tokens: 0, span: null
+    key: 'billing', title: 'Example billing', slot: 4, ticketIds: [], ticketCountByStatus: {} as never, tokens: 0, span: null, track: null, mergedToMainAt: null
   },
+  exampleTrackEpic(),
 ];
 
 describe('a row\'s epic and agent', () => {
   test('the primary epic is the first of the ticket\'s epics the board knows', () => {
     expect([TicketRowFactsUtil.primaryEpicOf({ epics: ['gone', 'billing'] }, EPICS), TicketRowFactsUtil.primaryEpicOf({ epics: ['gone'] }, EPICS)])
       .toEqual([{ title: 'Example billing', slot: 4 }, null]);
+  });
+
+  test('the plain epic skips the track epic, which the row\'s track chip draws', () => {
+    expect(TicketRowFactsUtil.plainEpicOf({ epics: ['example-checkout', 'billing'] }, EPICS)).toEqual({ title: 'Example billing', slot: 4 });
+    expect(TicketRowFactsUtil.lineChipOf({ track: 'example-checkout', trackProposal: null }, EPICS)?.form).toBe('track');
   });
 
   test('a ticket\'s live job is never an intake\'s session that names it', () => {

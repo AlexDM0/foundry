@@ -38,7 +38,7 @@ describe('the page address', () => {
 });
 
 describe('the browser arguments', () => {
-  test('open an app window on Gaia\'s profile at the artboards\' size, keep its secrets out of the keychain, and report over a pipe, on no port', () => {
+  test('open an app window on Gaia\'s profile at the artboards\' size, keep its secrets out of the keychain, stay drawn when covered, and report over a pipe, on no port', () => {
     expect(LaunchAddressUtil.browserArgumentsOf('http://127.0.0.1:4790/', '/Users/example/.gaia/browser-profile')).toEqual([
       '--app=http://127.0.0.1:4790/',
       '--user-data-dir=/Users/example/.gaia/browser-profile',
@@ -46,6 +46,7 @@ describe('the browser arguments', () => {
       '--no-default-browser-check',
       '--window-size=1440,1016',
       '--use-mock-keychain',
+      '--disable-backgrounding-occluded-windows',
       '--remote-debugging-pipe',
     ]);
   });

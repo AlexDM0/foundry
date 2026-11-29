@@ -20,6 +20,7 @@ import type {
   Job,
   JobKind,
   JobRole,
+  LoggedJobKind,
   PictureReference
 }                                                              from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord, LogRecordFieldsOf }  from '../../domain/tracker-model/@types/LogRecord.ts';
@@ -145,7 +146,7 @@ function lastEndedPredecessorOf(logRecords: readonly LogRecord[], job: Readonly<
   const sameWorkScopeByJobId = new Map<string, SessionScope>();
   const interruptionByJobId = new Map<string, InterruptionCause>();
   let predecessor: EndedPredecessor | null = null;
-  const sharesTheWork = (kind: JobKind, ticketIds: readonly string[]): boolean => kind === job.kind && ticketIds.some((ticketId) => job.ticketIds.includes(ticketId));
+  const sharesTheWork = (kind: LoggedJobKind, ticketIds: readonly string[]): boolean => kind === job.kind && ticketIds.some((ticketId) => job.ticketIds.includes(ticketId));
   for (const record of logRecords) {
     if (record.kind === 'job-launched' && record.jobId !== job.id && sharesTheWork(record.fields.kind, record.fields.ticketIds)) {
       sameWorkScopeByJobId.set(record.jobId, sessionScopeOf(record.fields));

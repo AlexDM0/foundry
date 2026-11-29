@@ -1,16 +1,22 @@
 /**
- * The open setup record as every part of the setup reaches it: required open or movable, stored, an entity's part, the base pipeline,
- * and the step a User edit or a reopen moves. While an Apply request waits for its commit, the record is not movable: every part's move
- * refuses but Apply's own.
+ * The open setup record as every part of the setup reaches it: required open or movable, stored, an entity's or a track's part, the base
+ * pipeline, the tracks its levels read, and the step a User edit or a reopen moves. While an Apply request waits for its commit, the
+ * record is not movable: every part's move refuses but Apply's own.
  */
-import type { LogRecord }                                             from './@types/LogRecord.ts';
-import type { EntityKey, Pipeline }                                   from './@types/Pipeline.ts';
-import type { PipelineSetup, PipelineSetupEntity, PipelineSetupStep } from './@types/PipelineSetup.ts';
-import type { BoardRecords }                                          from './BoardRecords.ts';
-import { BoardRefusal }                                               from './BoardRefusal.ts';
-import { PENDING_APPLY_REQUEST_STATES, PIPELINE_SETUP_STEPS }         from './constants/PipelineSetupVocabulary.ts';
-import { PipelineSetupUtil }                                          from './utils/PipelineSetupUtil.ts';
-import { PipelineUtil }                                               from './utils/PipelineUtil.ts';
+import type { LogRecord }           from './@types/LogRecord.ts';
+import type { EntityKey, Pipeline } from './@types/Pipeline.ts';
+import type {
+  PipelineSetup,
+  PipelineSetupEntity,
+  PipelineSetupStep,
+  PipelineSetupTrack
+} from './@types/PipelineSetup.ts';
+import type { TrackKind }                                     from './@types/Track.ts';
+import type { BoardRecords }                                  from './BoardRecords.ts';
+import { BoardRefusal }                                       from './BoardRefusal.ts';
+import { PENDING_APPLY_REQUEST_STATES, PIPELINE_SETUP_STEPS } from './constants/PipelineSetupVocabulary.ts';
+import { PipelineSetupUtil }                                  from './utils/PipelineSetupUtil.ts';
+import { PipelineUtil }                                       from './utils/PipelineUtil.ts';
 
 export class PipelineSetupRecord {
   constructor(private readonly records: BoardRecords) {}
@@ -64,6 +70,41 @@ export class PipelineSetupRecord {
     };
     entities[entityKey] = created;
     return created;
+  }
+
+  /** The proto-track's part of the record, created empty the first time a move records into it. */
+  trackPartOf(setup: PipelineSetup, epicKey: string): PipelineSetupTrack {
+    const tracks = setup.tracks ?? {};
+    setup.tracks = tracks;
+    const existing = Object.hasOwn(tracks, epicKey) ? tracks[epicKey] : undefined;
+    if (existing !== undefined) return existing;
+    const created: PipelineSetupTrack = {};
+    tracks[epicKey] = created;
+    return created;
+  }
+
+  /** The kind of the epic's track mark; null for an epic with none or no such epic. */
+  trackKindOf(epicKey: string): TrackKind | null {
+    return this.records.epicRecordByKey(epicKey)?.frontmatter.track?.kind ?? null;
+  }
+
+  /** A level of the setup at a track runs that track's own set: refused `not-a-track` and `track-level-of-a-normal-track` otherwise. */
+  requireProtoTrack(epicKey: string): void {
+    const kind = this.trackKindOf(epicKey);
+    if (kind === null) throw new BoardRefusal({ reason: 'not-a-track', epicKey });
+    if (kind === 'normal') throw new BoardRefusal({ reason: 'track-level-of-a-normal-track', epicKey });
+  }
+
+  /** The tracks that run their own set now or will once a waiting switch fires, in key order: entities may not join them. */
+  protoTrackKeysNowOrPending(): string[] {
+    return this.records.epicRecords.filter(({ frontmatter }) => frontmatter.track?.kind === 'proto' || frontmatter.track?.pendingKindSwitch?.kind === 'proto')
+      .map(({ frontmatter }) => frontmatter.key)
+      .sort((a, b) => (a < b ? -1 : Number(a > b)));
+  }
+
+  /** The ticket the track's Airlock is landing now, between its merged-tree pass and its landing; null while it lands none. */
+  landingTicketIdOnTrack(epicKey: string): string | null {
+    return this.records.landingMergeJobOfTrack(epicKey, this.records.progress.jobs ?? [])?.ticketIds[0] ?? null;
   }
 
   /** Only User's edit of a step before the current one of a first setup reopens it; the agent's moves never move a step. */

@@ -34,10 +34,22 @@ export interface SettledNeed {
 /** What a build is told when it runs the stage again after the stage declared needs that are now settled. */
 export interface NeedsSettledFacts {
   needs:          SettledNeed[];
-  /** The branch the build merges in first: the main line, where a delivered need's change is. */
-  mainLine:       string;
+  /** The branch the build merges in first, its ticket's landing target: the track's for a track ticket, where a same-track need landed. */
+  lineBranch:     string;
   /** The build carries on the session that declared the needs; else it is a fresh session on the same branch. */
   resumesSession: boolean;
+}
+
+/**
+ * The track a need's ticket goes on: the one track every waiting ticket is on, while it is not merging to main and none of them is its
+ * merge-to-main ticket; `null` puts the need on the main line, where tickets on two lines can both wait for it.
+ */
+function sharedOpenTrackOf(board: Board, waitingTicketIds: readonly string[]): string | null {
+  const lines = waitingTicketIds.map((ticketId) => board.ticketLineOf(ticketId));
+  const [first] = lines;
+  if (first?.kind !== 'track' || board.trackIsFrozen(first.epicKey)) return null;
+  const allOnIt = lines.every((line) => line.kind === 'track' && line.epicKey === first.epicKey && line.merge !== 'merge-to-main');
+  return allOnIt ? first.epicKey : null;
 }
 
 /** A need for the root entity is a decision for User when that entity has no gate to check the change with. */
@@ -102,7 +114,7 @@ function fileNeed(change: BoardTransaction, job: DeclaringJob, need: NeedToFile,
   ticket.frontmatter.entity     = need.entity;
   ticket.frontmatter.filedByJob = job.id;
   const needTicketId = ticket.frontmatter.id;
-  const filed        = board.fileTicket(ticket, at).logged;
+  const filed        = board.fileTicket(ticket, at, sharedOpenTrackOf(board, waitingTicketIds) ?? undefined).logged;
   const submitted    = board.submitDraftTickets([needTicketId], TicketAcceptanceUtil.readinessGapsOf, at).logged;
   const circular     = waitingTicketIds.filter((ticketId) => dependencyClosesACircle(board, ticketId, needTicketId));
   const linked       = waitingTicketIds
@@ -150,7 +162,7 @@ function declaringJobIdOf(logRecords: readonly LogRecord[], ticketId: string): s
  * `null` for every job but a build whose ticket's last build declared needs, or whose package change became a need since; each
  * need as its `need-declared` record logged it.
  */
-function needsSettledOf(board: Board, job: Readonly<Job>, launch: Pick<NeedsSettledFacts, 'mainLine' | 'resumesSession'>): NeedsSettledFacts | null {
+function needsSettledOf(board: Board, job: Readonly<Job>, launch: Pick<NeedsSettledFacts, 'lineBranch' | 'resumesSession'>): NeedsSettledFacts | null {
   const [ticketId] = job.ticketIds;
   if (job.kind !== 'build' || ticketId === undefined) return null;
   const logRecords = board.logRecordsSoFar();
@@ -164,7 +176,7 @@ function needsSettledOf(board: Board, job: Readonly<Job>, launch: Pick<NeedsSett
       entity, title, ticketId: needTicket?.frontmatter.id ?? null, status: needTicket?.frontmatter.status ?? null
     }];
   });
-  return { needs, mainLine: launch.mainLine, resumesSession: launch.resumesSession };
+  return { needs, lineBranch: launch.lineBranch, resumesSession: launch.resumesSession };
 }
 
 export const NeedTickets = Object.freeze({ fileNeedsOf, filePackageChangeNeed, needsSettledOf });

@@ -13,13 +13,13 @@ import {
   Tag,
   Text
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { useBoardHrefOf }                          from '../../../shared/routing/BoardRouteLinks.ts';
-import { StateToneUtil }                           from '../../../utils/StateToneUtil.ts';
-import { entityKeyOfScope, useMonorepoLevelScope } from '../entities/MonorepoLevelContext.ts';
-import { FlowGlyph }                               from '../flow/FlowGlyph.tsx';
-import type { PipelineFlowEditSender }             from '../flow/PipelineFlowEditSender.ts';
-import type { OccupantChipView }                   from '../live/FlowActivityPanelModel.ts';
-import { LivePipelineModel }                       from '../live/LivePipelineModel.ts';
+import { useBoardHrefOf }                                           from '../../../shared/routing/BoardRouteLinks.ts';
+import { StateToneUtil }                                            from '../../../utils/StateToneUtil.ts';
+import { entityKeyOfScope, trackKeyOfScope, useMonorepoLevelScope } from '../entities/MonorepoLevelContext.ts';
+import { FlowGlyph }                                                from '../flow/FlowGlyph.tsx';
+import type { PipelineFlowEditSender }                              from '../flow/PipelineFlowEditSender.ts';
+import type { OccupantChipView }                                    from '../live/FlowActivityPanelModel.ts';
+import { LivePipelineModel }                                        from '../live/LivePipelineModel.ts';
 
 import { GateRow }                               from './GateRow.tsx';
 import { GatesAreaModel, type GatesOpenRequest } from './GatesAreaModel.ts';
@@ -87,8 +87,9 @@ function NowTickets({ tickets, profileTexts }: NowTicketsProps) {
 export function GatesTable({
   phase, rows, profileRuns, stepRunTimes, profileSetupId, reviewRuns, nowTickets, selectedRowKey, editSender, onOpen, headStart = null
 }: GatesTableProps) {
-  const profileEntity = entityKeyOfScope(useMonorepoLevelScope());
-  const views = GatesAreaModel.rowViewsOf(rows, phase, profileRuns);
+  const scope = useMonorepoLevelScope();
+  const profileEntity = entityKeyOfScope(scope);
+  const views = GatesAreaModel.rowViewsOf(rows, phase, profileRuns, trackKeyOfScope(scope));
   const profileTexts = profileEntity === null ? [] : LivePipelineModel.profilesUnderWayTextsOf(profileRuns, phase);
   const headEnd = nowTickets !== null
     ? <NowTickets tickets={nowTickets} profileTexts={profileTexts} />

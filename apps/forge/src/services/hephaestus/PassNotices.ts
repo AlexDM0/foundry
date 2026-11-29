@@ -35,8 +35,8 @@ function noticesOf(
       : {
         kind: 'dirty-main-checkout', target: held.target, branch: held.branch, blockingFiles: held.blockingFiles
       })),
-    ...declinedCleanups.map(({ cleanup, groupBranch, problem }) => ({
-      kind: 'cleanup-declined', cleanup, groupBranch, problem
+    ...declinedCleanups.map(({ cleanup, trackBranch, problem }) => ({
+      kind: 'cleanup-declined', cleanup, trackBranch, problem
     }) as const),
     ...(installVersionChanged ? [{ kind: 'install-version-changed' } as const] : []),
     ...(request.newCodeOnDisk?.() === true ? [{ kind: 'new-code' } as const] : []),

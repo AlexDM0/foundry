@@ -18,7 +18,6 @@ export type JobKind =
   | 'review'
   | 'merge'
   | 'merge-agent'
-  | 'refresh'
   | 'constitution-commit'
   | 'assistant'
   | 'product-owner'
@@ -72,7 +71,6 @@ export type JobOutcome =
   | 'cannot-resolve'
   | 'landed'
   | 'integrated'
-  | 'refreshed'
   /** A constitution commit landed on the main line. */
   | 'committed'
   | 'wound-down'
@@ -87,6 +85,12 @@ export type JobOutcome =
   | 'replaced'
   | 'stopped'
   | 'closed';
+
+export type RetiredJobKind    = 'refresh';
+export type RetiredJobOutcome = 'refreshed';
+/** What a `log.jsonl` record may hold: a current kind, or one a log from before tracks holds. */
+export type LoggedJobKind    = JobKind | RetiredJobKind;
+export type LoggedJobOutcome = JobOutcome | RetiredJobOutcome;
 
 /**
  * Only `talos-lost` and `agent-crashed` count against a job's crash resumes; `RESUME_POLICY_OF_CAUSE` names how each cause resumes.
@@ -177,14 +181,17 @@ export interface Job {
   /** `J<n>`, from the stored `nextJobId`, never reused or gap-filled. */
   id:                  string;
   kind:                JobKind;
-  /** `null` for a merge, refresh or constitution commit job, which runs no agent of its own. */
+  /** `null` for a merge or constitution commit job, which runs no agent of its own. */
   role:                JobRole | null;
   ticketIds:           string[];
-  /** A merge agent's merge or refresh job; `null` for every other job. */
+  /** A merge agent's merge job; `null` for every other job. */
   parentJobId:         string | null;
   /** From 1; a fresh agent after a failed pass or a `replaced` job is a new job one attempt on. */
   attempt:             number;
-  /** The main line or `group-<name>` the job's work goes to; `null` for a session. */
+  /**
+   * Where the job's ticket lands (`TicketLineUtil.targetBranchOf`): the main line or a track branch; the main line for a merge-to-main
+   * ticket, whose worktree forks off its track. The fork point is derived, never stored. `null` for a session.
+   */
   target:              string | null;
   state:               JobState;
   /** Why the job was last interrupted; absent on a job never interrupted. */
@@ -196,7 +203,7 @@ export interface Job {
   answeredRequestIds:  string[];
   /** Resumes after a `talos-lost` or `agent-crashed` interruption only. */
   crashResumes:        number;
-  /** On the merge or refresh job holding its target's Airlock, while it holds it. */
+  /** On the merge job holding its target's Airlock, while it holds it. */
   airlock?:            Airlock;
   /** Set once User stopped, wound down or freshened the job; Hephaestus sends its frames from it. */
   stopRequest?:        JobStopMode;
@@ -245,7 +252,7 @@ export type StartKind = 'first-start' | 'handover' | 'stopped-on-purpose' | 'mac
 /** Who started the forge: User, or a predecessor handing the Hephaestus lock over. */
 export type StartOrigin = 'user' | 'successor';
 
-/** How a merge reached its target: `landed` fast-forwarded the main line, `integrated` a group branch. */
+/** How a merge reached its target: `landed` fast-forwarded the main line, `integrated` a track branch. */
 export type LandingKind = 'landed' | 'integrated';
 
 /** `cannot-run` is a gate that never judged the tree (exit 126 or 127, or a signal), never a failed pass. */

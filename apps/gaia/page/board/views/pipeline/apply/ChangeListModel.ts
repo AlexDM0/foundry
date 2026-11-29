@@ -205,7 +205,7 @@ function benchmarkOf(change: BoardPipelineChangeDocument, name: string, editing:
   if (change.changeKind !== 'new') return null;
   const phase = benchmarkPhaseOf(name, editing.flow);
   if (phase === null) return null;
-  const run = editing.profileRuns.find((candidate) => candidate.gateName === name && candidate.phase === phase) ?? null;
+  const run = editing.profileRuns.find((candidate) => candidate.gateName === name && candidate.phase === phase && candidate.track === null) ?? null;
   return {
     gateName:   name,
     phase,

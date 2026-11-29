@@ -1,7 +1,6 @@
 /**
- * The dependency model against `docs/design/board.md`, "The dependency model": chains, diamonds and parallel chains, the pace path and its
- * tie-break, settled, abandoned and cross-epic dependencies, drafts and low-priority tickets kept out of the waves yet holding dependents,
- * and the inputs that must not throw (a cycle, an unknown id, an empty board).
+ * The dependency model against `docs/design/board.md`: chains, diamonds, the pace path and its tie-break, settled, abandoned and cross-epic
+ * dependencies, a track's landed ticket settling its own track alone, drafts and low tickets out of the waves, and inputs that must not throw.
  */
 
 import { describe, expect, test }     from 'bun:test';
@@ -13,9 +12,11 @@ const BOARD_SLOTS = 5;
 /** A ticket's own fields, and the facts the forge serves for it: it settles nothing and runs at normal priority unless the changes say otherwise. */
 interface ExampleTicketChanges extends Partial<Omit<DependencyGraphTicket, 'id' | 'facts'>>, Partial<DependencyGraphTicket['facts']> {}
 
-function exampleTicket(id: string, { settlesADependency = false, resolvedPriority = 'normal', ...changes }: ExampleTicketChanges = {}): DependencyGraphTicket {
+function exampleTicket(id: string, {
+  settlesADependency = false, settlesADependencyOnAnotherLine = settlesADependency, resolvedPriority = 'normal', ...changes
+}: ExampleTicketChanges = {}): DependencyGraphTicket {
   return {
-    id, status: 'committed', memberOfEpics: [], ...changes, facts: { settlesADependency, resolvedPriority }
+    id, status: 'committed', memberOfEpics: [], track: null, ...changes, facts: { settlesADependency, settlesADependencyOnAnotherLine, resolvedPriority }
   };
 }
 
@@ -237,5 +238,22 @@ describe('inputs that must not throw', () => {
     expect(graph.waves).toEqual([]);
     expect(graph.pacePathNodeIds).toEqual([]);
     expect(graph.boardSlots).toBe(3);
+  });
+});
+
+describe('a dependency on a track', () => {
+  const landedOnTrack = exampleTicket('1', {
+    status: 'reviewed', track: 'example-checkout', settlesADependency: true, settlesADependencyOnAnotherLine: false
+  });
+
+  test('a ticket landed on its track settles a dependent on the same track, so it starts now', () => {
+    const graph = graphOf([landedOnTrack, exampleTicket('2', { dependsOn: ['1'], track: 'example-checkout' })]);
+    expect(graph.waveOfNode.get('2')).toBe(0);
+  });
+
+  test('it still holds a dependent on the main line or another track until the track merges to main', () => {
+    const graph = graphOf([landedOnTrack, exampleTicket('3', { dependsOn: ['1'] }), exampleTicket('4', { dependsOn: ['1'], track: 'example-search' })]);
+    expect(graph.waveOfNode.get('3')).toBe(1);
+    expect(graph.waveOfNode.get('4')).toBe(1);
   });
 });

@@ -1,4 +1,7 @@
-/** The setup record's draft edits: each move's edits land at one revision, kept for attribution and Undo, and a discard drops them all. */
+/**
+ * The setup record's draft edits: each move's edits land at one revision, kept for attribution and Undo, and a discard drops them all. A
+ * proto-track's first edit seeds the draft's set from the stored one and records that set's hash, which Apply checks.
+ */
 import type { PipelineSetupChanged }              from './@types/BoardChanges.ts';
 import type { EntityKey, Pipeline, PipelineStep } from './@types/Pipeline.ts';
 import type {
@@ -13,6 +16,7 @@ import { BoardRefusal }             from './BoardRefusal.ts';
 import type { PipelineSetupRecord } from './PipelineSetupRecord.ts';
 import { SETUP_EDIT_ID_PREFIX }     from './constants/PipelineSetupVocabulary.ts';
 import { PipelineDraftEditUtil }    from './utils/PipelineDraftEditUtil.ts';
+import { PipelineUtil }             from './utils/PipelineUtil.ts';
 
 /** The entity a draft field names; null for a field of the forge itself. */
 function entityKeyOfField(field: string): EntityKey | null {
@@ -40,6 +44,7 @@ export class PipelineSetupDraftEdits {
   editDraft(setupId: string, request: DraftEditRequest, at: string): PipelineSetupChanged {
     const setup    = this.setupRecord.requireMovableSetup(setupId);
     const draft    = this.editedDraftOf(setup, request);
+    this.recordTrackBaseHashes(setup, request);
     const reopened = request.by === 'user' ? this.setupRecord.userEditReopenRecords(setup, 'design', at) : [];
     const batch    = request.isACopy === true ? { batch: `${SETUP_EDIT_ID_PREFIX}${setup.nextNumbers.edit}` } : {};
     const editIds: string[] = [];
@@ -109,6 +114,7 @@ export class PipelineSetupDraftEdits {
   discardDraft(setupId: string, at: string): PipelineSetupChanged {
     const setup = this.setupRecord.requireMovableSetup(setupId);
     setup.draft = setup.mode === 'setup' && setup.draft === null ? null : this.setupRecord.basePipeline();
+    Reflect.deleteProperty(setup, 'trackBaseContentHashes');
     for (const edit of setup.edits) edit.undone = true;
     setup.draftRevision += 1;
     this.setupRecord.store(setup);
@@ -125,11 +131,54 @@ export class PipelineSetupDraftEdits {
     }
     if (request.edits.length === 0) throw new BoardRefusal({ reason: 'no-draft-edits', setupId });
     let draft = setup.draft ?? this.setupRecord.basePipeline();
+    const seededTrackKeys = new Set(Object.keys(setup.trackBaseContentHashes ?? {}));
     for (const { edit } of request.edits) {
+      if (request.by === 'agent') this.refuseAnAgentEditOutsideItsLevel(setup, edit);
       this.refuseMismatchedEdit(draft, edit);
+      this.refuseEntitiesBesideProtoTracks(edit);
+      if (edit.target === 'within-track' && !seededTrackKeys.has(edit.epicKey)) {
+        this.setupRecord.requireProtoTrack(edit.epicKey);
+        draft = this.draftSeededWithStoredTrack(draft, edit.epicKey);
+        seededTrackKeys.add(edit.epicKey);
+      }
       draft = PipelineDraftEditUtil.pipelineWithEdit(draft, edit);
     }
     return draft;
+  }
+
+  /** The stored set, or the board's copy for a proto-track with none stored: what the first edit of a track starts from. */
+  private draftSeededWithStoredTrack(draft: Readonly<Pipeline>, epicKey: string): Pipeline {
+    const storedSet = PipelineUtil.trackGatesCopiedFromTheBoard(PipelineUtil.trackPipelineOf(this.setupRecord.basePipeline(), epicKey));
+    return PipelineDraftEditUtil.pipelineWithTrackGates(draft, epicKey, storedSet);
+  }
+
+  /** Each track a request edits for the first time takes the stored set's hash as its base, which Apply finds unchanged or refuses. */
+  private recordTrackBaseHashes(setup: PipelineSetup, request: DraftEditRequest): void {
+    const base = this.setupRecord.basePipeline();
+    for (const { edit } of request.edits) {
+      if (edit.target !== 'within-track') continue;
+      const hashes = setup.trackBaseContentHashes ?? {};
+      if (!Object.hasOwn(hashes, edit.epicKey)) {
+        setup.trackBaseContentHashes = Object.fromEntries([...Object.entries(hashes), [edit.epicKey, PipelineUtil.trackContentHashOf(base, edit.epicKey)]]);
+      }
+    }
+  }
+
+  /** A forge with entities runs normal tracks only, so no draft gains an entity while a track runs or will run its own set. */
+  /** An agent at a track level proposes only that track's fields, and an agent at any other level proposes no track's field. */
+  private refuseAnAgentEditOutsideItsLevel(setup: Readonly<PipelineSetup>, edit: PipelineDraftEdit): void {
+    const openedAtTrack  = setup.openedAtTrack ?? null;
+    const editedTrackKey = edit.target === 'within-track' ? edit.epicKey : null;
+    if (editedTrackKey === openedAtTrack) return;
+    throw new BoardRefusal({
+      reason: 'agent-draft-edit-outside-its-level', setupId: setup.setupId, field: PipelineDraftEditUtil.fieldOf(edit), openedAtTrack
+    });
+  }
+
+  private refuseEntitiesBesideProtoTracks(edit: PipelineDraftEdit): void {
+    if (edit.target !== 'entity' || edit.value === null) return;
+    const epicKeys = this.setupRecord.protoTrackKeysNowOrPending();
+    if (epicKeys.length > 0) throw new BoardRefusal({ reason: 'entities-beside-proto-tracks', epicKeys });
   }
 
   private requireUndoableEdit(setup: PipelineSetup, editId: string): SetupEdit {
@@ -168,8 +217,15 @@ export class PipelineSetupDraftEdits {
     return PipelineDraftEditUtil.pipelineWithBaseValueOf(base, setup.draft ?? base, edit.field);
   }
 
-  /** A gate or step names itself as its field does, and a prepare order names each prepare step once, inside an entity as at the top. */
+  /**
+   * A gate or step names itself as its field does, and a prepare order names each prepare step once, inside an entity or a track as at the
+   * top.
+   */
   private refuseMismatchedEdit(draft: Readonly<Pipeline>, edit: PipelineDraftEdit): void {
+    if (edit.target === 'within-track') {
+      this.refuseMismatchedStepsEdit([], edit.edit, PipelineDraftEditUtil.fieldOf(edit));
+      return;
+    }
     if (edit.target !== 'within-entity') {
       this.refuseMismatchedStepsEdit(draft.prepare, edit, PipelineDraftEditUtil.fieldOf(edit));
       return;

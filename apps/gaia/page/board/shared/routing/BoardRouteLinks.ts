@@ -1,12 +1,33 @@
 /**
  * The address a link of the board points at: a board route under the tracker the board is mounted for. Whoever mounts the board provides
- * `BoardServices.trackerId` here, so a link inside a card names its forge without every part being handed its tracker id.
+ * `BoardServices.trackerId` here, so a link inside a card names its forge without every part being handed its tracker id. A track's page
+ * and its gates link here too, so a view reaches another tab's route without importing that view.
  */
 import { createContext, useContext } from 'react';
 
 import { BoardRouter, type BoardRoute } from '../../../shared/BoardRouter.ts';
+import { DetailRoute }                  from './DetailRoute.ts';
 
 export const BoardTrackerContext = createContext<string | null>(null);
+
+/** The pipeline route's first segment at a proto-track's level, `#pipeline/track/<key>`. */
+export const TRACK_PIPELINE_LEVEL_SEGMENT = 'track';
+
+function trackPageRouteOf(epicKey: string): BoardRoute {
+  return { tab: 'epics', item: DetailRoute.trackItemTextOf(epicKey) };
+}
+
+/** Where a link to an epic goes: a track's own page, since the Epics list leaves tracks out; a plain epic's place in that list. */
+function epicPageRouteOf(epicKey: string, epicIsATrack: boolean): BoardRoute {
+  return epicIsATrack ? trackPageRouteOf(epicKey) : { tab: 'epics', item: DetailRoute.epicItemTextOf(epicKey) };
+}
+
+/** The pipeline page at a proto-track's level, where its gate set is shown and edited. */
+function trackPipelineRouteOf(epicKey: string): BoardRoute {
+  return { tab: 'pipeline', item: `${TRACK_PIPELINE_LEVEL_SEGMENT}/${epicKey}` };
+}
+
+export const BoardRouteLinks = Object.freeze({ trackPageRouteOf, epicPageRouteOf, trackPipelineRouteOf });
 
 export function useBoardHrefOf(): (route: BoardRoute) => string {
   const trackerId = useContext(BoardTrackerContext);

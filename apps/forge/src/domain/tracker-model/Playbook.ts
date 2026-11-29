@@ -9,8 +9,9 @@ import type {
   InterruptionCause,
   Job,
   JobKind,
-  JobOutcome,
-  JobRole
+  JobRole,
+  LoggedJobKind,
+  LoggedJobOutcome
 } from './@types/Job.ts';
 import type { LifecycleLimits, LifecycleThresholds } from './@types/LifecycleLimits.ts';
 import type { LogRecord }                            from './@types/LogRecord.ts';
@@ -24,6 +25,7 @@ import type {
   TicketDocument,
   TicketDocumentKind
 } from './@types/TicketDocument.ts';
+import type { TicketLine, TrackMergeKind }                                                       from './@types/Track.ts';
 import type { HephaestusState }                                                                  from './@types/TrackerProgress.ts';
 import { CRASH_INTERRUPTION_CAUSES, FORCED_STOP_REFUSED_INTERRUPTION, HANDOFF_RED_INTERRUPTION } from './constants/JobStates.ts';
 import { RESUME_POLICY_OF_CAUSE, type ResumePolicy }                                             from './constants/ResumePolicy.ts';
@@ -33,9 +35,11 @@ import { DocumentAgentJobUtil }                                                 
 import { FailedPassUtil }                                                                        from './utils/FailedPassUtil.ts';
 import { LaunchSlotUtil }                                                                        from './utils/LaunchSlotUtil.ts';
 import { TicketDefaultsUtil }                                                                    from './utils/TicketDefaultsUtil.ts';
+import type { DependencyStanding }                                                               from './utils/TicketDependencyUtil.ts';
 import { TicketDependencyUtil }                                                                  from './utils/TicketDependencyUtil.ts';
 import { TicketDocumentStandingUtil }                                                            from './utils/TicketDocumentStandingUtil.ts';
 import { TicketDocumentVersionUtil }                                                             from './utils/TicketDocumentVersionUtil.ts';
+import { TicketLineUtil }                                                                        from './utils/TicketLineUtil.ts';
 import { TicketStageUtil }                                                                       from './utils/TicketStageUtil.ts';
 
 export interface PlaybookTicket {
@@ -44,7 +48,10 @@ export interface PlaybookTicket {
   priority?:    TicketPriority;
   dependsOn?:   readonly string[];
   hold?:        string;
-  group?:       string;
+  /** Where it lands, derived from its epics and their track marks. */
+  line:         TicketLine;
+  /** Present on a track-merge ticket, which builds and is reviewed with no entity. */
+  trackMerge?:  TrackMergeKind;
   /** A passed review queued it to land: it waits for its Airlock, never for another review. */
   mergeQueued?: boolean;
   /** The job that filed it; a need's ticket names the build job of the ticket that waits on it. */
@@ -129,7 +136,7 @@ const FORGE_ENDING_INTERRUPTION_CAUSES: readonly InterruptionCause[] = ['reboot'
 const UNRECORDED_INTERRUPTION_CAUSE: InterruptionCause = 'talos-lost';
 
 /** A job ended with a report code verified, which breaks a run of crashes across tickets. */
-const VERIFIED_OUTCOMES: readonly JobOutcome[] = ['built', 'reviewed', 'round-granted', 'does-not-hold', 'resolved', 'landed', 'integrated', 'refreshed'];
+const VERIFIED_OUTCOMES: readonly LoggedJobOutcome[] = ['built', 'reviewed', 'round-granted', 'does-not-hold', 'resolved', 'landed', 'integrated', 'refreshed'];
 
 const PRIORITY_RANK: Readonly<Record<TicketPriority, number>> = { high: 0, normal: 1, low: 2 };
 
@@ -156,7 +163,7 @@ interface Candidate {
 }
 
 interface JobLaunch {
-  kind:      JobKind;
+  kind:      LoggedJobKind;
   role:      JobRole | null;
   ticketIds: readonly string[];
   attempt:   number;
@@ -188,6 +195,7 @@ export interface NextLaunchNumbers {
 interface IndexedPlaybookFacts extends PlaybookFacts {
   readonly launchesByJobId: JobLaunchesByJobId;
   readonly statusById:      ReadonlyMap<string, TicketStatus>;
+  readonly standingById:    ReadonlyMap<string, DependencyStanding>;
   readonly ticketById:      ReadonlyMap<string, PlaybookTicket>;
 }
 
@@ -214,6 +222,7 @@ function indexedFactsOf(facts: PlaybookFacts): IndexedPlaybookFacts {
     ...facts,
     launchesByJobId: jobLaunchesByJobIdOf(facts.logRecords),
     statusById:      new Map(facts.tickets.map((ticket) => [ticket.id, ticket.status])),
+    standingById:    new Map(facts.tickets.map((ticket) => [ticket.id, { status: ticket.status, line: ticket.line }])),
     ticketById:      new Map(facts.tickets.map((ticket) => [ticket.id, ticket])),
   };
 }
@@ -408,8 +417,10 @@ function nextBuildOf(ticket: Pick<PlaybookTicket, 'id' | 'status'>, facts: Index
   return { attempt: lastBuildAttemptOf(ticket.id, facts) + (carriesOver ? 0 : 1), carriesOver };
 }
 
-function targetOf(ticket: PlaybookTicket, observations: PlaybookObservations): string {
-  return ticket.group === undefined ? observations.mainLine : `${observations.groupTargetPrefix}${ticket.group}`;
+/** Where a fresh worktree of the ticket forks off, and where its Airlock lands it: they differ only for a merge-to-main ticket. */
+function lineBranchesOf(ticket: PlaybookTicket, observations: PlaybookObservations): { base: string; target: string } {
+  const branches = { mainLine: observations.mainLine, trackBranchPrefix: observations.trackBranchPrefix };
+  return { base: TicketLineUtil.baseBranchOf(ticket.line, branches), target: TicketLineUtil.targetBranchOf(ticket.line, branches) };
 }
 
 function openDecisionOfKind(facts: PlaybookFacts, kind: Decision['kind']): boolean {
@@ -680,13 +691,20 @@ function abandonedNeedStepsOf(facts: IndexedPlaybookFacts): PlaybookStep[] {
     .map((needTicketId): PlaybookStep => ({ kind: 'release-abandoned-need', ticketId: ticket.id, needTicketId })));
 }
 
-/** A need's ticket settles only on the main line: a `reviewed` one is on a group branch at most, so the stage it reruns could not use it. */
-const NEED_SETTLING_STATUS: TicketStatus = 'delivered';
+/**
+ * A need's ticket settles where the stage it reruns merges first, the declaring ticket's landing target: at delivery, or at its landing on
+ * the declaring ticket's own track.
+ */
+function needSettlesFor(needTicketId: string, ticket: PlaybookTicket, facts: IndexedPlaybookFacts): boolean {
+  const need = facts.ticketById.get(needTicketId);
+  if (need === undefined) return false;
+  return need.status === 'delivered' || (need.status === 'reviewed' && need.line.kind === 'track' && TicketLineUtil.linesAreTheSame(need.line, ticket.line));
+}
 
-/** On a pipeline with entities: a dependency is unsettled, or a need's ticket is not yet delivered. */
+/** On a pipeline with entities: a dependency is unsettled, or a need's ticket has not settled. */
 function waitsOnADependency(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): boolean {
-  if (TicketDependencyUtil.unsettledDependenciesOf(ticket.dependsOn ?? [], facts.statusById).length > 0) return true;
-  return needTicketIdsOf(ticket, facts).some((needTicketId) => facts.statusById.get(needTicketId) !== NEED_SETTLING_STATUS);
+  if (TicketDependencyUtil.unsettledDependenciesOf(ticket.dependsOn ?? [], facts.standingById, ticket.line).length > 0) return true;
+  return needTicketIdsOf(ticket, facts).some((needTicketId) => !needSettlesFor(needTicketId, ticket, facts));
 }
 
 /**
@@ -704,14 +722,14 @@ function ownEntityLaunchStageOf(ticket: PlaybookTicket, facts: IndexedPlaybookFa
  */
 function stageCandidateOf(ticket: PlaybookTicket, stage: TicketStage, facts: IndexedPlaybookFacts): Candidate | null {
   const launchStage: LaunchStage = { entity: stage.entity, stage: TicketStageUtil.stageNumberOf(stage.name) };
-  const base = targetOf(ticket, facts.observations);
+  const { base, target } = lineBranchesOf(ticket, facts.observations);
   if (REVIEW_STAGE_NAMES.includes(stage.name)) {
     if (!facts.entitiesWithReview.includes(stage.entity)) return null;
     return {
       ticket,
       phase: 'review',
       step:  {
-        kind: 'launch-review', ticketId: ticket.id, round: nextStageReviewRoundOf(ticket.id, launchStage, facts), target: base, ...launchStage
+        kind: 'launch-review', ticketId: ticket.id, round: nextStageReviewRoundOf(ticket.id, launchStage, facts), target, ...launchStage
       }
     };
   }
@@ -719,13 +737,17 @@ function stageCandidateOf(ticket: PlaybookTicket, stage: TicketStage, facts: Ind
     ticket,
     phase: 'stage',
     step:  {
-      kind: 'launch-build', ticketId: ticket.id, attempt: nextBuildOf(ticket, facts).attempt, base, ...launchStage
+      kind: 'launch-build', ticketId: ticket.id, attempt: nextBuildOf(ticket, facts).attempt, base, target, ...launchStage
     }
   };
 }
 
-/** On a pipeline with entities a ticket is reviewed when its entity has a review phase; on any other, when the pipeline has one. */
+/**
+ * A track-merge ticket is always reviewed. On a pipeline with entities a ticket is reviewed when its entity has a review phase; on any
+ * other, when the pipeline has one.
+ */
 function reviewIsSetFor(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): boolean {
+  if (ticket.trackMerge !== undefined) return true;
   if (!facts.pipelineHasEntities || ticket.entity === undefined) return facts.reviewIsSet;
   return facts.entitiesWithReview.includes(ticket.entity);
 }
@@ -733,17 +755,19 @@ function reviewIsSetFor(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): bo
 function candidateOf(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): Candidate | null {
   if (ticket.status !== 'in-review' && ticket.status !== 'in-progress' && ticket.status !== 'committed') return null;
   // On a pipeline with entities a ticket builds only in its entity's pipeline, and a started one also waits for its dependencies and needs.
-  if (facts.pipelineHasEntities && ticket.entity === undefined) return null;
-  if (facts.pipelineHasEntities && waitsOnADependency(ticket, facts)) return null;
-  if (facts.pipelineHasEntities && ticket.stage !== undefined && ticket.status !== 'committed') return stageCandidateOf(ticket, ticket.stage, facts);
-  const base = targetOf(ticket, facts.observations);
+  // A track-merge ticket is of no entity: a merge of main touches every entity, and no entity owns it.
+  const buildsInAnEntity = facts.pipelineHasEntities && ticket.trackMerge === undefined;
+  if (buildsInAnEntity && ticket.entity === undefined) return null;
+  if (buildsInAnEntity && waitsOnADependency(ticket, facts)) return null;
+  if (buildsInAnEntity && ticket.stage !== undefined && ticket.status !== 'committed') return stageCandidateOf(ticket, ticket.stage, facts);
+  const { base, target } = lineBranchesOf(ticket, facts.observations);
   if (ticket.status === 'in-review') {
     if (!reviewIsSetFor(ticket, facts)) return null;
     return {
       ticket,
       phase: 'review',
       step:  {
-        kind: 'launch-review', ticketId: ticket.id, round: nextReviewRoundOf(ticket.id, facts), target: base, ...ownEntityLaunchStageOf(ticket, facts, 'review')
+        kind: 'launch-review', ticketId: ticket.id, round: nextReviewRoundOf(ticket.id, facts), target, ...ownEntityLaunchStageOf(ticket, facts, 'review')
       }
     };
   }
@@ -752,17 +776,16 @@ function candidateOf(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): Candi
     ticket,
     phase: 'rebuild',
     step:  {
-      kind: 'launch-build', ticketId: ticket.id, attempt, base, ...ownEntityLaunchStageOf(ticket, facts, 'build')
+      kind: 'launch-build', ticketId: ticket.id, attempt, base, target, ...ownEntityLaunchStageOf(ticket, facts, 'build')
     }
   };
   if (ticket.status !== 'committed') return null;
-  const { statusById } = facts;
-  if (TicketDependencyUtil.unsettledDependenciesOf(ticket.dependsOn ?? [], statusById).length > 0) return null;
+  if (TicketDependencyUtil.unsettledDependenciesOf(ticket.dependsOn ?? [], facts.standingById, ticket.line).length > 0) return null;
   return {
     ticket,
     phase: 'build',
     step:  {
-      kind: 'launch-build', ticketId: ticket.id, attempt, base, ...ownEntityLaunchStageOf(ticket, facts, 'build')
+      kind: 'launch-build', ticketId: ticket.id, attempt, base, target, ...ownEntityLaunchStageOf(ticket, facts, 'build')
     }
   };
 }
@@ -840,7 +863,9 @@ function ticketDocumentFactsOf(records: readonly LoadedTicketDocumentRecord[]): 
 }
 
 /** The agents of a ticket's document launched so far, in launch order, each with the attempt it carried and how it ended. */
-function documentAgentLaunchesOf(ticketId: string, document: TicketDocumentKind, facts: IndexedPlaybookFacts): { jobId: string; attempt: number; outcome: JobOutcome | null }[] {
+function documentAgentLaunchesOf(
+  ticketId: string, document: TicketDocumentKind, facts: IndexedPlaybookFacts
+): { jobId: string; attempt: number; outcome: LoggedJobOutcome | null }[] {
   const role = DocumentAgentJobUtil.roleOf(document);
   const launches = [...facts.launchesByJobId.entries()]
     .filter(([, launch]) => launch.kind === DOCUMENT_AGENT_KIND && launch.role === role && launch.ticketIds[0] === ticketId);

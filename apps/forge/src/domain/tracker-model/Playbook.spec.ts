@@ -485,13 +485,13 @@ const CLAIMS: PolicyClaim[] = [
     name:   'a committed ticket waits for its dependencies to be reviewed or delivered',
     facts:  factsWith({ tickets: [ticketOf('001', 'in-progress'), ticketOf('002', 'committed', { dependsOn: ['001'] })] }),
     holds:  launchesExactly([]),
-    mutant: policyLine('  if (TicketDependencyUtil.unsettledDependenciesOf(ticket.dependsOn ?? [], statusById).length > 0) return null;\n', ''),
+    mutant: policyLine('  if (TicketDependencyUtil.unsettledDependenciesOf(ticket.dependsOn ?? [], facts.standingById, ticket.line).length > 0) return null;\n', ''),
   },
   {
-    name:   'a group ticket builds from its group branch',
-    facts:  factsWith({ tickets: [ticketOf('001', 'committed', { group: 'lifecycle' })] }),
-    holds:  (steps) => steps.some((step) => step.kind === 'launch-build' && step.base === 'group-lifecycle'),
-    mutant: policyLine('`${observations.groupTargetPrefix}${ticket.group}`', 'observations.mainLine'),
+    name:   'a track ticket builds from its track branch and lands on it',
+    facts:  factsWith({ tickets: [ticketOf('001', 'committed', { line: { kind: 'track', epicKey: 'lifecycle' } })] }),
+    holds:  (steps) => steps.some((step) => step.kind === 'launch-build' && step.base === 'track-lifecycle' && step.target === 'track-lifecycle'),
+    mutant: policyLine('base: TicketLineUtil.baseBranchOf(ticket.line, branches)', 'base: observations.mainLine'),
   },
   {
     name:  'a ticket with a live job gets no second one',

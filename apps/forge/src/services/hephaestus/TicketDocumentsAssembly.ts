@@ -62,7 +62,8 @@ function constitutionNumbersIn(projectDirectory: string): ConstitutionNumbers {
 /** The tracked constitution the ticket's pipeline names; `null` for the installed default, which no commit changes. */
 function constitutionPathOf(pipeline: Readonly<Pipeline> | null, ticket: Readonly<Ticket>): string | null {
   if (pipeline === null) return null;
-  return PipelineUtil.ticketPipelineOf(pipeline, ticket.frontmatter.entity).constitution?.path ?? null;
+  // A proto-track's set holds gates and phases only, so the constitution is the board's or the entity's on every line.
+  return PipelineUtil.ticketPipelineOf(pipeline, ticket.frontmatter.entity, null).constitution?.path ?? null;
 }
 
 function documentFactsOf(source: Pick<TicketDocumentsSource, 'ticket' | 'pipeline' | 'jobs'>, document: TicketDocumentKind): TicketDocumentFacts {

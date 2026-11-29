@@ -138,7 +138,7 @@ function firstMessageOf(crossing: CrossingBoard, job: Readonly<Job>): string {
     branchNames:  branchNamesOf(null),
     mainLine:     ENTITY_FORGE_MAIN_LINE,
     agentAdapter: fakeAgentAdapter(),
-  } as unknown as Pick<DrivePassRequest, 'workspace' | 'platformPorts' | 'branchNames' | 'mainLine' | 'agentAdapter'>;
+  } as unknown as Pick<DrivePassRequest, 'workspace' | 'platformPorts' | 'branchNames' | 'mainLine' | 'agentAdapter' | 'boardChildren'>;
   const place = {
     checkout: '', workingDirectory: '', holdsRepository: true, projectFolderFromStart: ''
   };

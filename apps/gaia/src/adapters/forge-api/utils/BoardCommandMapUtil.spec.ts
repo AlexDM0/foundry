@@ -1,12 +1,12 @@
 /**
- * Gaia's board commands mapped to the forge's contract commands: each kind to the contract's command of the same kind, only kinds the forge
- * takes from a client (`FORGE_CONTROL_COMMAND_KINDS`); Gaia's names reach the contract's (`ticketId` as `ticketReference`, `runsIn` as `in`);
- * a key Gaia holds as `null` is absent from the contract; every typed draft edit maps to the contract's typed edit.
+ * Gaia's board commands mapped to the forge's contract: each kind to the contract's command of that kind, only kinds the forge takes from a client;
+ * Gaia's names reach the contract's (`ticketId` as `ticketReference`, `runsIn` as `in`); a key Gaia holds as `null` is absent; every typed draft
+ * edit, line choice and track command keeps its values.
  */
 import { describe, expect, test }      from 'bun:test';
 import { FORGE_CONTROL_COMMAND_KINDS } from 'forge-contracts/ForgeControlCommandKinds';
 
-import type { BoardCommand }                                      from '../../../shared/@types/board/BoardCommand.ts';
+import type { BoardCommand, BoardTicketLineChoice }               from '../../../shared/@types/board/BoardCommand.ts';
 import { EXAMPLE_BOARD_COMMAND_DOCUMENTS, exampleBoardCommandOf } from '../../page-api/testing/ExampleBoardCommandDocuments.ts';
 import { BoardCommandMapUtil }                                    from './BoardCommandMapUtil.ts';
 
@@ -117,7 +117,57 @@ describe('contractCommandOf', () => {
         { target: 'within-entity', entityKey: 'web', edit: { target: 'depends-on', value: ['api'] } },
         { target: 'within-entity', entityKey: 'web', edit: { target: 'concurrency', value: 2 } },
         { target: 'within-entity', entityKey: 'web', edit: { target: 'constitution', value: null } },
+        { target: 'within-track', epicKey: 'example-track', edit: { target: 'gate', name: 'retired', value: null } },
+        { target: 'within-track', epicKey: 'example-track', edit: { target: 'phase-order', phase: 'merge', names: ['unit'] } },
       ],
+    });
+  });
+
+  test('puts tickets on a line by their references, a new track\'s reason only when given, and every line choice', () => {
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('ticket-track-set'))).toEqual({
+      kind:             'ticket-track-set',
+      ticketReferences: ['001', '002'],
+      line:             {
+        kind: 'new-track', epicKey: 'example-track', title: 'Example track', trackKind: 'proto', reason: 'The checkout lands together.'
+      },
+    });
+    const lineOf = (line: BoardTicketLineChoice) => BoardCommandMapUtil.contractCommandOf({ kind: 'ticket-track-set', ticketIds: ['001'], line });
+    expect(lineOf({
+      kind: 'new-track', epicKey: 'example-track', title: 'Example track', trackKind: 'normal', reason: null
+    })).toMatchObject({
+      line: {
+        kind: 'new-track', epicKey: 'example-track', title: 'Example track', trackKind: 'normal'
+      }
+    });
+    expect(lineOf({ kind: 'track', epicKey: 'example-track' })).toMatchObject({ line: { kind: 'track', epicKey: 'example-track' } });
+    expect(lineOf({ kind: 'main-line' })).toMatchObject({ line: { kind: 'main-line' } });
+    expect(lineOf({
+      kind: 'new-track', epicKey: 'example-track', title: 'Example track', trackKind: 'normal', reason: null
+    })).not.toHaveProperty('line.reason');
+  });
+
+  test('names a track by its epic key, and a kind switch\'s ticket by its reference, `null` when the switch is now', () => {
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('track-merge-to-main'))).toEqual({ kind: 'track-merge-to-main', epicKey: 'example-track' });
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('track-bring-main-in'))).toEqual({ kind: 'track-bring-main-in', epicKey: 'example-track' });
+    const switchCancel = BoardCommandMapUtil.contractCommandOf(exampleCommandOf('track-kind-switch-cancel'));
+    expect(switchCancel).toEqual({ kind: 'track-kind-switch-cancel', epicKey: 'example-track' });
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('track-kind-set'))).toEqual({
+      kind: 'track-kind-set', epicKey: 'example-track', trackKind: 'normal', afterTicketReference: '002'
+    });
+    expect(BoardCommandMapUtil.contractCommandOf({
+      kind: 'track-kind-set', epicKey: 'example-track', trackKind: 'proto', afterTicketId: null
+    })).toEqual({
+      kind: 'track-kind-set', epicKey: 'example-track', trackKind: 'proto', afterTicketReference: null
+    });
+  });
+
+  test('sends a pipeline level\'s track only when it names one, beside or instead of its entity', () => {
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-agent-advise'))).toEqual({ kind: 'pipeline-agent-advise', track: 'example-track' });
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-update-start'))).toEqual({ kind: 'pipeline-update-start', entity: 'api' });
+    expect(BoardCommandMapUtil.contractCommandOf({
+      kind: 'gate-profile-start', setupId: null, gateName: 'unit', phase: 'build', entity: null, track: 'example-track'
+    })).toEqual({
+      kind: 'gate-profile-start', setupId: null, gateName: 'unit', phase: 'build', track: 'example-track'
     });
   });
 

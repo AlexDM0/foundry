@@ -118,13 +118,13 @@ test('the need decisions name the need, second-return the package, and none fall
     .questions[0]?.question).toContain('the package `ui-kit`');
 });
 
-test('E26: dependent-broken names the package and the dependent and offers a fix ticket in the group or abandoning, naming no command', () => {
+test('E26: dependent-broken names the package and the dependent and offers a fix ticket on the track or abandoning, naming no command', () => {
   const wording = decisionWordingOf({
     kind: 'dependent-broken', ticketIds: ['001'], jobId: null, subject: { packageEntity: 'ui-kit', dependentEntity: 'admin' }
   });
 
   expect(wording.questions[0]?.question).toBe('The change of the package `ui-kit` by #001 breaks `admin`: its gate is still red after the package '
-    + 'builder tried to fix it. File a fix ticket for it in the group of the ticket, or abandon the ticket.');
+    + 'builder tried to fix it. File a fix ticket for it on the track of the ticket, or abandon the ticket.');
   expect(wording.questions[0]?.options.map((option) => option.label)).toEqual([`${ENTITY_DECISION_ANSWERS.fileAFixTicketForPrefix}admin`, ENTITY_DECISION_ANSWERS.abandon]);
   expect(JSON.stringify(wording)).not.toContain(PRODUCT_NAMES.PROGRAM);
   expect(JSON.stringify(wording)).not.toContain('--');
@@ -132,12 +132,13 @@ test('E26: dependent-broken names the package and the dependent and offers a fix
 
 test('E26: the fix ticket of a dependent names the change it fixes, with a numbered Acceptance and a Brief', () => {
   const fix = HephaestusWording.dependentFixWordingOf({
-    ticketId: '001', ticketBranch: 'forge/001', homeEntity: 'shop', packageEntity: 'ui-kit', dependentEntity: 'admin', group: 'ticket-001'
+    ticketId: '001', ticketBranch: 'forge/001', homeEntity: 'shop', packageEntity: 'ui-kit', dependentEntity: 'admin', track: 'crossing-001'
   });
 
   expect(fix.title).toBe('Fix admin for the change of ui-kit in #001');
   expect(fix.body).toStartWith('## Acceptance\n\nA1. The gates of `admin` pass with the change of `ui-kit` that ticket #001 makes.\n\n## Brief\n\n');
-  expect(fix.body).toContain('the group `ticket-001`');
+  expect(fix.body).toContain('the track `crossing-001`');
+  expect(fix.crossingTrackTitle).toBe('Crossing of #001');
 });
 
 test('the need of a refused package change carries the reason and the proposal as a fenced diff, with a numbered Acceptance', () => {

@@ -124,7 +124,7 @@ describe('a builder of an entity', () => {
     needs: [{
       entity: 'api', title: 'Example price field', ticketId: '015', status: 'delivered'
     }],
-    mainLine:       'main',
+    lineBranch:     'main',
     resumesSession: false,
   };
 

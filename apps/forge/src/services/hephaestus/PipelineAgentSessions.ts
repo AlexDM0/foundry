@@ -45,10 +45,10 @@ import { projectLocationOf }                                                    
 import type { Workspace }                                                                 from '../tracker/Workspace.ts';
 import type { BoardChildren }                                                             from './BoardChildren.ts';
 import { ConstitutionCommits }                                                            from './ConstitutionCommits.ts';
-import { GroupWorktrees }                                                                 from './GroupWorktrees.ts';
 import { jobFileInDataFolderOf, jobFolderIn }                                             from './HephaestusFiles.ts';
 import { CONSTITUTION_DEFAULT_PATH }                                                      from './InstructionFiles.ts';
 import { JobControlDelivery }                                                             from './JobControlDelivery.ts';
+import { TrackBranches }                                                                  from './TrackBranches.ts';
 import { UnreadableJobFileIncident }                                                      from './UnreadableJobFileIncident.ts';
 
 const PIPELINE_AGENT_KIND = 'pipeline-agent';
@@ -83,7 +83,7 @@ export interface SnapshotContext {
 export interface TurnEndContext {
   workspace:         Workspace;
   worktreesRoot:     string;
-  /** A group ticket's work goes to its group's branch: a landing that releases a group deletes that branch. */
+  /** A track ticket's work goes to its track's branch: a merge to main of a track deletes that branch. */
   branchNames:       BranchNames;
   /** A namespaced tracker watches it beside its own namespace and worktrees. */
   mainLine:          string;
@@ -261,6 +261,8 @@ export interface PipelineAgentFacts {
   setup:                 Readonly<PipelineSetup> | null;
   /** The entity whose session this is, stamped by Hephaestus; null for the forge's session and for an agent no record names. */
   entity:                EntityKey | null;
+  /** The proto-track the board's session was opened at, whose `track:<key>/` fields alone it proposes; null at the board or an entity. */
+  track:                 { epicKey: string; title: string } | null;
   storedPipeline:        Readonly<Pipeline> | null;
   /** The installed default constitution, one of the sources the constitution is drafted from; null when the file is missing. */
   installedConstitution: string | null;
@@ -278,6 +280,12 @@ function installedConstitutionOf(rootDirectory: string): string | null {
   } catch {
     return null;
   }
+}
+
+function openedTrackOf(board: Board, setup: Readonly<PipelineSetup> | null): PipelineAgentFacts['track'] {
+  const epicKey = setup?.openedAtTrack;
+  if (epicKey === undefined) return null;
+  return { epicKey, title: board.epicByKey(epicKey)?.frontmatter.title ?? epicKey };
 }
 
 function pipelineAgentFactsOf(
@@ -298,6 +306,7 @@ function pipelineAgentFactsOf(
     firstLine:             launch.agentAdapter.instructionBundleLineOf(PRODUCT_NAMES.PIPELINE_SETUP_SKILL, ''),
     setup,
     entity:                served?.entityKey ?? null,
+    track:                 openedTrackOf(board, served?.entityKey === null ? setup : null),
     storedPipeline,
     installedConstitution: installedConstitutionOf(launch.rootDirectory),
     gateHistory,
@@ -313,22 +322,17 @@ function pipelineAgentProfileOf(sessionProfile: WorkerProfile, hatchDirectory: s
 }
 
 /**
- * The refs other jobs and Hephaestus's own landings and refreshes move while the session runs, which the own-refs check lets pass; a
+ * The refs other jobs and Hephaestus's own landings move while the session runs, which the own-refs check lets pass; a
  * namespaced tracker also lets every ref outside its own pass, and a sibling's journaled landing.
  */
 function turnEndRefMovesAllowedOf(context: TurnEndContext, board: Board, job: Readonly<Job>): RefMovesAllowed {
-  const tickets = board.tickets();
   const { ticketBranchOf } = context.branchNames;
   return CustomsRefMovesCheck.refMovesAllowedOf(board.logRecordsSoFar(), {
-    ownJobId:              job.id,
-    ownBranch:             '',
-    otherJobBranches:      board.jobs().flatMap((other) => (other.id === job.id || other.ticketIds[0] === undefined ? [] : [ticketBranchOf(other.ticketIds[0])])),
+    ownJobId:                     job.id,
+    ownBranch:                    '',
+    otherJobBranches:             board.jobs().flatMap((other) => (other.id === job.id || other.ticketIds[0] === undefined ? [] : [ticketBranchOf(other.ticketIds[0])])),
     ticketBranchOf,
-    releasedGroupBranchOf: (ticketId) => {
-      const frontmatter = tickets.find((candidate) => candidate.frontmatter.id === ticketId)?.frontmatter;
-      return frontmatter?.releasesGroup === true && frontmatter.group !== undefined ? `${context.branchNames.groupTargetPrefix}${frontmatter.group}` : null;
-    },
-    refreshWorktreeOf:            (groupBranch) => GroupWorktrees.refreshWorktreeOf(context.worktreesRoot, groupBranch),
+    ...TrackBranches.trackRefNamingOf(context.branchNames, board),
     constitutionCommitWorktreeOf: (jobId) => ConstitutionCommits.commitWorktreeOf(context.worktreesRoot, jobId),
     snapshotFolders:              readerSnapshotFoldersOf(context.worktreesRoot),
   }, CustomsRefMovesCheck.sharedRepositoryRefsOf(

@@ -1,13 +1,14 @@
 /**
- * The ticket drafts and filing drafts as rows: the ones that wait on User, oldest wait first, each with its stage track, what waits and the
- * one action that answers it, and the ones an agent writes, each with its agent at work. Where a draft stands is the forge's (`draft` on
- * each ticket being written); this model only words it and picks the route its action opens.
+ * The ticket drafts and filing drafts as rows: the ones that wait on User, oldest wait first, each with its line chip, its stage line, what
+ * waits and the one action that answers it, and the ones an agent writes, each with its agent at work. Where a draft stands is the forge's
+ * (`draft` on each ticket being written); this model only words it and picks the route its action opens.
  */
 import type { BoardDocument }                                               from '../../../@types/board/BoardDocument.ts';
 import type { BoardFilingDraftDocument, BoardTicketDocument }               from '../../../@types/board/BoardTicketDocuments.ts';
 import type { BoardDisplayState, BoardDraftStage, BoardTicketDocumentKind } from '../../../@types/board/BoardVocabulary.ts';
 import { BoardRouter, type BoardRoute }                                     from '../../../shared/BoardRouter.ts';
 import { CountTextUtil }                                                    from '../../../shared/utils/CountTextUtil.ts';
+import type { TrackChipModel }                                              from '../../chips/TrackChipUtil.ts';
 import { DraftWordsUtil }                                                   from '../../utils/DraftWordsUtil.ts';
 import { DetailRoute }                                                      from '../routing/DetailRoute.ts';
 import { TicketRowFactsUtil, type RowEpic, type RowMoment }                 from './TicketRowFactsUtil.ts';
@@ -27,6 +28,9 @@ export interface DraftRowBase {
   /** The ticket the row is, `null` for a filing draft; the tickets habitat finds a row by it. */
   readonly ticketId:   string | null;
   readonly title:      string;
+  /** Its track or proposed track; `null` on the main line. */
+  readonly trackChip:  TrackChipModel | null;
+  /** Its first plain epic, the track's epic aside. */
   readonly epic:       RowEpic | null;
   /** "from `J4`", the job that filed it; `null` when no job did. */
   readonly originText: string | null;
@@ -93,7 +97,7 @@ function stepOf(label: string, status: DraftStepStatus): DraftStep {
   return { label: status === 'done' ? `${DONE_MARK}${label}` : label, status };
 }
 
-/** The spec-then-plan route's track: Spec, Plan, and Ticket review once the ticket is in it; the stage's step waits on User or its agent. */
+/** The spec-then-plan route's stage line: Spec, Plan, and Ticket review once the ticket is in it; the stage's step waits on User or its agent. */
 function specThenPlanStepsOf(stage: BoardDraftStage, currentStatus: DraftStepStatus): DraftStep[] {
   if (stage === 'ticket-review') return [stepOf('Spec', 'done'), stepOf('Plan', 'done'), stepOf(TICKET_REVIEW_LABEL, currentStatus)];
   const document = documentOfStage(stage);
@@ -103,7 +107,7 @@ function specThenPlanStepsOf(stage: BoardDraftStage, currentStatus: DraftStepSta
   ];
 }
 
-/** The one-ticket route's track: the intake shapes the ticket, then User reviews it. */
+/** The one-ticket route's stage line: the intake shapes the ticket, then User reviews it. */
 function oneTicketStepsOf(inReview: boolean): DraftStep[] {
   return inReview ? [stepOf(SHAPE_LABEL, 'done'), stepOf(TICKET_REVIEW_LABEL, 'user')] : [stepOf(SHAPE_LABEL, 'user'), stepOf(TICKET_REVIEW_LABEL, 'upcoming')];
 }
@@ -122,7 +126,8 @@ function rowBaseOf(ticket: BoardTicketDocument, board: BoardDocument, steps: rea
     idText:     `#${ticket.id}`,
     ticketId:   ticket.id,
     title:      ticket.title,
-    epic:       TicketRowFactsUtil.primaryEpicOf(ticket, board.page.facts.epics),
+    trackChip:  TicketRowFactsUtil.lineChipOf(ticket, board.page.facts.epics),
+    epic:       TicketRowFactsUtil.plainEpicOf(ticket, board.page.facts.epics),
     originText: ticket.filedByJob === null ? null : `from ${ticket.filedByJob}`,
     steps,
     openRoute,
@@ -225,6 +230,7 @@ function filingDraftRowOf(draft: BoardFilingDraftDocument, moment: RowMoment): D
     idText:     draft.id,
     ticketId:   null,
     title:      draft.title,
+    trackChip:  null,
     epic:       null,
     originText: null,
     steps:      [stepOf(FILING_LABEL, waits ? 'user' : 'agent')],

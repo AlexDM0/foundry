@@ -1,5 +1,5 @@
 /**
- * The merge rows of the crash, reboot and update matrix: an Airlock, a refresh or a constitution commit cut short between git and the board,
+ * The merge rows of the crash, reboot and update matrix: an Airlock, a track's Merge to main or a constitution commit cut short between git and the board,
  * and what the next sweep or start makes of it. Git answers from recorded answer sets, one for each state of the repository, and a crash
  * after a git call is the case entering the set of the state that call left.
  */
@@ -32,7 +32,6 @@ import {
   type RecordedGitStep
 } from '../../testing/RecordedGit.ts';
 import { Landing, type LandingRequest, type SharedRepositoryLanding } from '../lifecycle/Landing.ts';
-import { GroupWorktrees }                                             from './GroupWorktrees.ts';
 import { AirlockAnswerSets, MOVED_AIRLOCK_IDS, type MainLineLanding } from './testing/AirlockAnswerSets.ts';
 import {
   createRecordedAirlocksHarness,
@@ -52,18 +51,18 @@ import {
 } from './testing/ConstitutionCommitAnswers.ts';
 import {
   candidateReads,
-  createRecordedGroupHarness,
+  createRecordedTrackHarness,
   fastForwardIn,
-  GROUP,
-  groupReads,
-  groupWorktreeOf,
-  releaseAnswersOf
-} from './testing/GroupAirlockAnswers.ts';
+  mergeToMainAnswersOf,
+  TRACK,
+  TRACK_KEY,
+  trackWorktreeOf
+} from './testing/TrackAirlockAnswers.ts';
 
 const recordedGit = useRecordedGit();
 
 const {
-  MAIN_TIP, TICKET_TIP, GROUP_TIP, MERGED_TIP
+  MAIN_TIP, TICKET_TIP, TRACK_TIP, MERGED_TIP
 } = RECORDED_AIRLOCK_IDS;
 
 const CHECKOUT_TICKET: HarnessTicket = { id: '001' };
@@ -369,22 +368,27 @@ describe('the conflict re-review rows', () => {
   });
 });
 
-describe('the group merge rows', () => {
-  test('crash after a group ticket\'s fast-forward, before the board write: the group tip holds the merged commit, so it is approved', async () => {
-    harness = createRecordedGroupHarness([{ id: '010', group: 'example' }]);
+describe('the track merge rows', () => {
+  const mergeToMainOfTheTrack: HarnessTicket[] = [
+    { id: '010', track: TRACK_KEY, status: 'reviewed' },
+    { id: '012', track: TRACK_KEY, trackMerge: 'merge-to-main' },
+  ];
+
+  test('crash after a track ticket\'s fast-forward, before the board write: the track tip holds the merged commit, so it lands', async () => {
+    harness = createRecordedTrackHarness([{ id: '010', track: TRACK_KEY }]);
     const current = harness;
-    const groupWorktree = groupWorktreeOf(current);
+    const trackWorktree = trackWorktreeOf(current);
     const beforeTheLanding: RecordedGitStep[] = [
-      ...groupReads(GROUP_TIP, 'one'), ...candidateReads(current, '010', GROUP_TIP, true), ...linkedWorktreeRead(groupWorktree, current.repository),
+      commitResolved(`refs/heads/${TRACK}`, TRACK_TIP), ...candidateReads(current, '010', TRACK_TIP, true), ...linkedWorktreeRead(trackWorktree, current.repository),
     ];
     const landed: RecordedGitStage = [
-      commitResolved(`refs/heads/${GROUP}`, TICKET_TIP),
-      stepIn(groupWorktree, commitResolved('HEAD', TICKET_TIP)),
+      commitResolved(`refs/heads/${TRACK}`, TICKET_TIP),
+      stepIn(trackWorktree, commitResolved('HEAD', TICKET_TIP)),
       ancestryAsked(TICKET_TIP, TICKET_TIP, true),
       ...beforeTheLanding,
     ];
-    recordedGit.answerFrom([...beforeTheLanding, ...fastForwardIn(groupWorktree, GROUP, GROUP_TIP, TICKET_TIP, landed)]);
-    current.settings.beforeGate = () => recordedGit.answerFrom([...landed, ...fastForwardIn(groupWorktree, GROUP, TICKET_TIP, TICKET_TIP, landed)]);
+    recordedGit.answerFrom([...beforeTheLanding, ...fastForwardIn(trackWorktree, TRACK, TRACK_TIP, TICKET_TIP, landed)]);
+    current.settings.beforeGate = () => recordedGit.answerFrom([...landed, ...fastForwardIn(trackWorktree, TRACK, TICKET_TIP, TICKET_TIP, landed)]);
 
     await current.slots.sweep();
 
@@ -393,17 +397,12 @@ describe('the group merge rows', () => {
     expect(fastForwardsAsked()).toEqual([]);
   });
 
-  test('crash after the release\'s fast-forward of main, before the board write: the whole bundle is delivered', async () => {
-    harness = createRecordedGroupHarness([
-      { id: '010', group: 'example', status: 'reviewed' },
-      {
-        id: '012', group: 'example', releasesGroup: true, dependsOn: ['010']
-      },
-    ]);
+  test('crash after the merge to main\'s fast-forward of main, before the board write: the whole track is delivered', async () => {
+    harness = createRecordedTrackHarness(mergeToMainOfTheTrack);
     const current = harness;
-    const release = releaseAnswersOf(current, true, true);
-    recordedGit.answerFrom(release.beforeTheMergeIn);
-    current.settings.beforeGate = () => recordedGit.answerFrom([...release.landed, ancestryAsked(TICKET_TIP, TICKET_TIP, true), ...release.beforeTheMergeIn]);
+    const mergeToMain = mergeToMainAnswersOf(current, true, true);
+    recordedGit.answerFrom(mergeToMain.beforeTheMergeIn);
+    current.settings.beforeGate = () => recordedGit.answerFrom([...mergeToMain.landed, ancestryAsked(TICKET_TIP, TICKET_TIP, true), ...mergeToMain.beforeTheMergeIn]);
 
     await current.slots.sweep();
 
@@ -411,112 +410,47 @@ describe('the group merge rows', () => {
     expect(fastForwardsAsked()).toEqual([]);
   });
 
-  test('a stop after the release\'s landing hold, before its cleanup, then a start: the group\'s worktree and branch are removed once', async () => {
-    harness = createRecordedGroupHarness([
-      { id: '010', group: 'example', status: 'reviewed' },
-      {
-        id: '012', group: 'example', releasesGroup: true, dependsOn: ['010']
-      },
-    ]);
+  test('a stop after the merge to main\'s landing hold, before its cleanup, then a start: the track\'s worktree and branch are removed once', async () => {
+    harness = createRecordedTrackHarness(mergeToMainOfTheTrack);
     const current = harness;
-    const groupWorktree = groupWorktreeOf(current);
-    current.board.releaseTickets(['012', '010'], { branch: 'ticket-012', commit: TICKET_TIP }, HARNESS_AT);
+    const trackWorktree = trackWorktreeOf(current);
+    current.board.deliverTrack(TRACK_KEY, '012', { branch: 'ticket-012', commit: TICKET_TIP }, HARNESS_AT);
 
     await recordedGit.playStage([
-      commitResolved(`refs/heads/${GROUP}`, GROUP_TIP),
-      { gitArguments: ['worktree', 'remove', groupWorktree], answeredAs: GIT_CALL_SHAPES.WORKTREE_REMOVE_OF_A_CLEAN_WORKTREE, removesFolder: groupWorktree },
-      { gitArguments: ['branch', '-d', GROUP], answeredAs: GIT_CALL_SHAPES.BRANCH_DELETE_OF_A_MERGED_BRANCH },
+      commitResolved(`refs/heads/${TRACK}`, TRACK_TIP),
+      { gitArguments: ['worktree', 'remove', trackWorktree], answeredAs: GIT_CALL_SHAPES.WORKTREE_REMOVE_OF_A_CLEAN_WORKTREE, removesFolder: trackWorktree },
+      { gitArguments: ['branch', '-d', TRACK], answeredAs: GIT_CALL_SHAPES.BRANCH_DELETE_OF_A_MERGED_BRANCH },
     ], () => current.slots.sweep());
     await recordedGit.playStage([], () => current.slots.sweep());
 
-    expect(existsSync(groupWorktree)).toBe(false);
+    expect(existsSync(trackWorktree)).toBe(false);
     expect(current.declinedCleanups).toEqual([]);
   });
 
-  test('a release cleanup git declines at the start is reported as after a landing', async () => {
-    harness = createRecordedGroupHarness([{ id: '012', group: 'example', releasesGroup: true }]);
+  test('a merged track\'s cleanup git declines at the start is reported as after a landing', async () => {
+    harness = createRecordedTrackHarness(mergeToMainOfTheTrack);
     const current = harness;
-    const groupWorktree = groupWorktreeOf(current);
-    current.board.releaseTickets(['012'], { branch: 'ticket-012', commit: TICKET_TIP }, HARNESS_AT);
+    const trackWorktree = trackWorktreeOf(current);
+    current.board.deliverTrack(TRACK_KEY, '012', { branch: 'ticket-012', commit: TICKET_TIP }, HARNESS_AT);
 
     await recordedGit.playStage([
-      commitResolved(`refs/heads/${GROUP}`, GROUP_TIP),
-      { gitArguments: ['worktree', 'remove', groupWorktree], answeredAs: GIT_CALL_SHAPES.WORKTREE_REMOVE_OF_A_CLEAN_WORKTREE, removesFolder: groupWorktree },
-      { gitArguments: ['branch', '-d', GROUP], answeredAs: GIT_CALL_SHAPES.BRANCH_DELETE_OF_AN_UNMERGED_BRANCH },
+      commitResolved(`refs/heads/${TRACK}`, TRACK_TIP),
+      { gitArguments: ['worktree', 'remove', trackWorktree], answeredAs: GIT_CALL_SHAPES.WORKTREE_REMOVE_OF_A_CLEAN_WORKTREE, removesFolder: trackWorktree },
+      { gitArguments: ['branch', '-d', TRACK], answeredAs: GIT_CALL_SHAPES.BRANCH_DELETE_OF_AN_UNMERGED_BRANCH },
     ], () => current.slots.sweep());
 
-    expect(current.declinedCleanups.map((declined) => [declined.cleanup, declined.groupBranch])).toEqual([['release', GROUP]]);
+    expect(current.declinedCleanups.map((declined) => [declined.cleanup, declined.trackBranch])).toEqual([['track-merged', TRACK]]);
   });
 
-  test('a released group that a later ticket of the group uses again is left standing at the start', async () => {
-    harness = createRecordedGroupHarness([
-      { id: '012', group: 'example', releasesGroup: true },
-      { id: '014', group: 'example', status: 'committed' },
-    ]);
+  test('a merged track whose branch is already gone is passed over at the start', async () => {
+    harness = createRecordedTrackHarness(mergeToMainOfTheTrack);
     const current = harness;
-    current.board.releaseTickets(['012'], { branch: 'ticket-012', commit: TICKET_TIP }, HARNESS_AT);
-    recordedGit.answerFrom(groupReads(GROUP_TIP, 'none'));
+    current.board.deliverTrack(TRACK_KEY, '012', { branch: 'ticket-012', commit: TICKET_TIP }, HARNESS_AT);
 
-    await current.slots.sweep();
+    await recordedGit.playStage([revisionMissing(`refs/heads/${TRACK}`)], () => current.slots.sweep());
 
     expect(recordedGit.flowCalls().filter((asked) => asked[0] === 'branch' || asked[0] === 'worktree')).toEqual([]);
-    expect(existsSync(groupWorktreeOf(current))).toBe(true);
-  });
-
-  /** A refresh holds no ticket, so even a start that waits frees its slot and lets it start again. */
-  async function refreshCutShortMidMerge(startHoldsOrphans: boolean): Promise<void> {
-    harness = createRecordedGroupHarness([{ id: '010', group: 'example', status: 'reviewed' }]);
-    const current = harness;
-    current.settings.startHoldsOrphans = startHoldsOrphans;
-    const { job: orphaned } = current.board.claimRefreshSlot({
-      group: 'example', target: GROUP, targetTip: GROUP_TIP, mainTip: MAIN_TIP
-    }, HARNESS_AT);
-    const refreshWorktree = GroupWorktrees.refreshWorktreeOf(`${current.repository}-worktrees`, GROUP);
-    mkdirSync(refreshWorktree, { recursive: true });
-    // The first sweep after a start that waits frees a slot it found with no live holder straight away, without first reading the merge.
-    const readsBeforeTheAbort: RecordedGitStep[] = startHoldsOrphans ? [] : [
-      ...linkedWorktreeRead(refreshWorktree, current.repository),
-      stepIn(refreshWorktree, commitResolved('HEAD', GROUP_TIP)),
-      stepIn(refreshWorktree, commitResolved('MERGE_HEAD', MAIN_TIP)),
-    ];
-    const orphanedMergeIn: RecordedGitStep[] = [
-      ...readsBeforeTheAbort,
-      stepIn(refreshWorktree, commitResolved('MERGE_HEAD', MAIN_TIP)),
-      { gitArguments: ['merge', '--abort'], answeredAs: GIT_CALL_SHAPES.MERGE_ABORT_OF_A_CONFLICT },
-      commitResolved(GROUP_TIP, GROUP_TIP),
-      { gitArguments: ['reset', '--hard', '--quiet', GROUP_TIP], answeredAs: GIT_CALL_SHAPES.HARD_RESET_TO_A_COMMIT },
-      commitResolved('HEAD', GROUP_TIP),
-      { gitArguments: ['worktree', 'remove', refreshWorktree], answeredAs: GIT_CALL_SHAPES.WORKTREE_REMOVE_OF_A_CLEAN_WORKTREE, removesFolder: refreshWorktree },
-    ];
-
-    await recordedGit.playStage([...orphanedMergeIn, ...AirlockAnswerSets.conflictingGroupRefresh(current, 'example')], () => current.slots.sweep());
-
-    const records = current.board.logRecordsSoFar();
-    expect(endedCauseOf(current, orphaned.id)).toBe('orphaned');
-    expect(existsSync(refreshWorktree)).toBe(false);
-    // The requeued refresh meets the same conflict, which aborts it and asks User.
-    const refreshJobIds = new Set(records.flatMap((record) => (record.kind === 'job-launched' && record.fields.kind === 'refresh' ? [record.jobId] : [])));
-    expect(refreshJobIds.size).toBe(2);
-    let openRefreshes = 0;
-    let mostOpenRefreshes = 0;
-    records.forEach((record) => {
-      if (record.kind === 'job-launched' && refreshJobIds.has(record.jobId)) openRefreshes += 1;
-      if (record.kind === 'job-ended' && refreshJobIds.has(record.jobId)) openRefreshes -= 1;
-      mostOpenRefreshes = Math.max(mostOpenRefreshes, openRefreshes);
-    });
-    expect(mostOpenRefreshes).toBe(1);
-    expect(current.board.jobs().filter((job) => job.kind === 'refresh')).toEqual([]);
-    expect(current.board.decisions().map((decision) => [decision.kind, decision.ticketIds])).toEqual([['merge-refused', []]]);
-    expect(fastForwardsAsked()).toEqual([]);
-    expect(holdOf(current, '010')).toBeUndefined();
-  }
-
-  test('while the forge stays up, a refresh mid-merge with no live holder: aborted, its temporary worktree removed, and never two refreshes on the group at once', async () => {
-    await refreshCutShortMidMerge(false);
-  });
-
-  test('after a start that waits, a refresh mid-merge with no live holder is aborted and freed the same way, holding no ticket', async () => {
-    await refreshCutShortMidMerge(true);
+    expect(existsSync(trackWorktreeOf(current))).toBe(true);
   });
 });
 

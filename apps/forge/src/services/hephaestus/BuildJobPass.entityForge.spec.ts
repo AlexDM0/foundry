@@ -198,6 +198,7 @@ function verify(build: ForgeBuild, scenario: EntityForgeScenario, outcome: 'buil
     gate:             { verdict: 'pending' },
     sandboxRefusal:   null,
     targetCatchUp:    { verdict: 'not-checked' },
+    lineMerge:        { verdict: 'not-started' },
     mainMerge:        null,
     conflictReReview: null
   }]);
@@ -210,7 +211,7 @@ function verify(build: ForgeBuild, scenario: EntityForgeScenario, outcome: 'buil
 function followThePlaybook(board: Board): readonly PlaybookStep[] {
   return board.followPlaybook({ ...LIFECYCLE_LIMITS, now: AT, usageResetsAt: null }, {
     mainLine:                     ENTITY_FORGE_MAIN_LINE,
-    groupTargetPrefix:            'group-',
+    trackBranchPrefix:            'track-',
     installVersionChanged:        false,
     ticketIdsTouchingAgentConfig: [],
     closedDeliveryTurns:          [],

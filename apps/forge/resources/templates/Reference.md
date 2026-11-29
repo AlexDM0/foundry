@@ -30,11 +30,9 @@ started: "2026-09-18T20:40:00+02:00"
 finished: null
 delivered: null
 abandonedAt: null
-group: "role-editor"
 branch: "ticket/role-editor"
 commit: "0a1b2c3"
 reason: "…"
-releasesGroup: true
 dependsOn: "001, 002"
 epics: "loyalty-programme, checkout-redesign"
 network: "api.example.com, cdn.example.com"
@@ -56,10 +54,12 @@ task: 17
 | `priority`, `size`, `model`, `effort` | only once named | `priority`: low, normal, high. `size`: XS, S, M, L, XL, XXL, in capitals. `model`: haiku, sonnet, opus, fable. `effort`: low, medium, high, xhigh, max. Absent reads as normal, as no size, and as opus and medium, so an older ticket is never rewritten to gain them. |
 | `hold` | only while held | the hold's reason, empty without one; any value but `null`, a bare `hold:` included, is held. Set and remove it with `ticket hold` and `unhold`. |
 | `started`, `finished`, `delivered`, `abandonedAt` | always | a timestamp or `null`; an absent one reads as `null` |
-| `group`, `branch`, `commit`, `reason` | when given | text; `reason` is dropped by `reopen`. Set `group` with `ticket add --group` or `ticket group`. |
-| `releasesGroup` | only on a group's release ticket | `true`; absent or `null` is not the release ticket, any other value makes the file malformed. Set and remove it with `ticket release-of`. |
+| `trackMerge` | only on a track-merge ticket, written after `type` | `merge-to-main` or `bring-main-in`, set only by the track's Merge to main or Bring main in; any other value makes the file malformed. |
+| `branch`, `commit`, `reason` | when given | text; `reason` is dropped by `reopen`. |
 | `dependsOn` | when non-empty | ticket ids, written `"001, 002"`, read from any mix of commas and spaces with or without `#` or padding. Set it with `ticket depends`, which refuses a missing id or a circle; bare ids replace the list, `--add` and `--remove` change it. |
-| `epics` | when non-empty | epic keys, written `"loyalty-programme, checkout-redesign"` and read like `dependsOn`, in order: the first is the primary epic. A part that is not an epic key makes the file malformed; a key whose epic is gone is kept. Set it with `ticket epic`, which refuses an epic that does not exist. |
+| `epics` | when non-empty | epic keys, written `"loyalty-programme, checkout-redesign"` and read like `dependsOn`, in order: the first is the primary epic. A part that is not an epic key makes the file malformed; a key whose epic is gone is kept. Set it with `ticket epic`, which refuses an epic that does not exist. An epic with a track mark is the ticket's track, first in the list; no write lets a list name two. |
+| `proposedTrack`, `proposedTrackTitle`, `proposedTrackKind`, `proposedTrackReason` | only on a ticket that carries a track proposal, a draft or one ready for review, written in this order after `epics` | the proposed track's epic key, its title, `normal` or `proto`, and the reason when given, each quoted text. The first three come together, or the file is malformed (`track-proposal-incomplete`), and so is a key that is not an epic key or a kind outside the two. Set with `ticket add --new-track` or `ticket track --new`; removed together when the proposal is realised at the move to committed, or cleared. |
+| `group`, `releasesGroup` | never | retired keys: a file that holds either, whatever its value, `null` included, is malformed (`retired-key`). Tracks replaced groups and release tickets. |
 | `network` | only once set | the public domains the ticket's agents may reach, written `"api.example.com, cdn.example.com"` and read like `epics`, lower case, in order. A domain that is not public makes the file malformed. Set it with `ticket add --network` or `ticket network`, only while the ticket is a draft or committed; `--clear` removes it. |
 | `entity` | only once assigned | the key of the entity whose pipeline builds the ticket, in a forge with entities, written `"web"`; a blank one makes the file malformed. Set it with `ticket add --entity` or `ticket entity`, only while the ticket is a draft, ready for review or committed; the reason goes to the `entity-assigned` log record, never the file. In a forge with entities a ticket without one never becomes `committed`. |
 | `crosses` | only once set | the keys of the whitelisted packages intake expects the ticket to cross into, written `"design-system, contracts"` and read like `epics`: a forecast for the board, never what decides the stages. No verb sets it. |
@@ -154,11 +154,11 @@ skips it. **its row** is the status stored; **pill** is what that row then reads
 | a build job prepares its worktree, or a review finds an item that does not hold | committed; in-review | in-progress | `in-progress`; created for a ticket without one | `In progress` | `started` if null; the row's end cleared | `Ticket #003 started` |
 | a build job passes its gate | in-progress | in-review | `in-review` | `Awaiting review`; `Reviewing` while a review bar of the ticket is in progress | `finished` if null | `Ticket #003 in review` |
 | a review job launches | in-review | in-review, unchanged | `in-review`, plus an in-progress review row for the job's round | `Reviewing` | — | `Review row #18 started: <name>` |
-| a group ticket's merge lands on its group branch | in-review | reviewed | `reviewed`, its `reviewed` stamp set if unset | `Awaiting merge` | `finished` if null | `Ticket #003 reviewed` |
-| a merge lands on the main line | in-review; reviewed for a release bundle's ticket landed with its group's release ticket | reviewed (unless already), then delivered | `delivered`; in-progress review rows delivered | `Done` | `finished` and `delivered` if null; `branch`, `commit` | the reviewed and delivered lines, and one per review row closed |
-| `ticket deliver --by-hand` | anything but draft, while no Hephaestus is live and no job of the ticket is | delivered | `delivered` | `Done` | `delivered` if null | `Ticket #003 delivered` |
-| `ticket abandon` | anything but delivered, abandoned | abandoned | `abandoned`; none created for a ticket without one | `Abandoned` | `abandonedAt`, always; the row's end if it had started | `Ticket #003 abandoned: <reason>` |
-| `ticket reopen` | anything but draft and committed; a group's release ticket only while no other release ticket of its group is open | committed | `committed`, its start, end, `reviewed` and `reviewRound` cleared | `To do` | all four cleared; `reason` dropped | `Ticket #003 reopened` |
+| a ticket on a track: its merge lands on the track branch | in-review | reviewed | `reviewed`, its `reviewed` stamp set if unset | `Awaiting merge with main` | `finished` if null | `Ticket #003 reviewed` |
+| a merge lands on the main line | in-review; reviewed for every ticket of a track whose Merge to main lands | reviewed (unless already), then delivered | `delivered`; in-progress review rows delivered | `Done` | `finished` and `delivered` if null; `branch`, `commit` | the reviewed and delivered lines, and one per review row closed |
+| `ticket deliver --by-hand` | anything but draft, while no Hephaestus is live and no job of the ticket is; not a ticket that has landed on its track (`reviewed` there): it is delivered when the track merges to main; a track-merge ticket reaches reviewed or delivered only through its Airlock | delivered | `delivered` | `Done` | `delivered` if null | `Ticket #003 delivered` |
+| `ticket abandon` | anything but delivered, abandoned; not a ticket that has landed on its track (`reviewed` there) | abandoned | `abandoned`; none created for a ticket without one | `Abandoned` | `abandonedAt`, always; the row's end if it had started | `Ticket #003 abandoned: <reason>` |
+| `ticket reopen` | anything but draft and committed; a ticket on a track while its Merge to main runs is refused, and a closed track-merge ticket never reopens | committed | `committed`, its start, end, `reviewed` and `reviewRound` cleared | `To do` | all four cleared; `reason` dropped | `Ticket #003 reopened` |
 | `ticket unready` | committed, while no job of the ticket is on the board | draft | removed | `Draft` | — | `Ticket #003 unreadied` |
 | `ticket priority … low` | draft, committed | unchanged | kept | — | — | `Ticket #003 priority normal → low` |
 | `ticket priority` from low | any | unchanged | created when it has none and is not a draft: `committed` while the ticket is committed, else seeded from its stamps | per status | — | `Ticket #003 priority low → normal` |
@@ -179,8 +179,8 @@ origin of the chart. There is no `paused` ticket status: `task pause <id>` recor
 stays where it was.
 
 **`Done` on the chart means merged**: a row stored as `in-review` is waiting for its review or its merge, and one
-stored as `reviewed` for its group's release. A free-standing row — a chore, anything with no branch to merge —
-reaches `Done` through `{{program}} task deliver <id>` once its work is accepted.
+stored as `reviewed` waits for its track's merge to main. A free-standing row — a chore, anything with no branch to
+merge — reaches `Done` through `{{program}} task deliver <id>` once its work is accepted.
 
 **A draft in the spec-then-plan route** has only its `## Report` and `## Wanted`, and a submit does not ready it: the
 approval of its spec and plan readies it. Under Hephaestus, the product owner runs `{{program}} intake close`, which
@@ -217,7 +217,7 @@ install version that changed, a dirty main checkout, an attribution trailer, rev
 
 **A finding** is a low ticket that a builder, reviewer or merge-gate fixer filed with `ticket add --priority low`
 through its Hatch. Hephaestus writes the tickets of the filing job (the finders) into its `dependsOn`. When a finder
-has a group, the finding goes into that group. The worker cannot set either.
+is on a track, the finding goes on that track, unless the track merges to main. The worker cannot set either.
 
 - When ticket review is off, a complete finding is committed at once. It builds only after its finders are reviewed or
   delivered, so it builds on the code of its finders.

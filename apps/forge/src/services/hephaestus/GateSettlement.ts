@@ -62,12 +62,12 @@ function openDependentBrokenDecision(hold: HoldContext, job: Readonly<Job>, gate
   }, at).logged);
 }
 
-/** A judged run's log record: its gates' cache reports go with the phase of the manifest it ran. */
-function gateRanFieldsOf(gate: Extract<GateProgress, { verdict: 'judged' }>, outcome: GateOutcome): LogRecordFieldsOf<'gate-ran'> {
+/** A judged run's log record: its gates' cache reports go with the phase of the manifest it ran, and with the proto-track whose set it ran. */
+function gateRanFieldsOf(gate: Extract<GateProgress, { verdict: 'judged' }>, outcome: GateOutcome, protoTrackKey: string | null): LogRecordFieldsOf<'gate-ran'> {
   const { manifest, cacheReports } = gate;
   const reports = manifest === null || cacheReports.length === 0 ? {} : { cacheReports: { phase: manifest.phase, gates: cacheReports } };
   return {
-    tree: gate.treeId, outcome, cached: false, ...reports
+    tree: gate.treeId, outcome, cached: false, ...reports, ...(protoTrackKey === null ? {} : { track: protoTrackKey })
   };
 }
 
@@ -90,7 +90,7 @@ function settleJudgedGate(hold: HoldContext, job: Readonly<Job>, gate: Extract<G
     BuildJobHold.endJob(hold, job, { outcome: 'stopped', cause: BUILD_JOB_CAUSES.setupFailed });
     return false;
   }
-  if (gate.ran) hold.logged.push(...board.recordGateRan(gateRanFieldsOf(gate, gate.outcome), at).logged);
+  if (gate.ran) hold.logged.push(...board.recordGateRan(gateRanFieldsOf(gate, gate.outcome, board.protoTrackKeyOf(WorktreeJobs.ticketIdOf(job))), at).logged);
   if (gate.outcome === 'cannot-run') {
     BuildJobHold.openIncidentFor(hold, job, 'gate-cannot-run', { tree: gate.treeId, gate: gate.step ?? '' });
     BuildJobHold.endJob(hold, job, { outcome: 'stopped', cause: BUILD_JOB_CAUSES.gateCannotRun });
@@ -130,9 +130,12 @@ function reviewPassIsSettled(board: Board, job: Readonly<Job>): boolean {
   return false;
 }
 
-/** With merge approval on, a gated build with no review phase merges the target into its worktree before its ticket waits for User's Merge. */
-function buildMergesMainFirst(board: Board, ticketId: string): boolean {
-  return !board.reviewIsSetFor(ticketId) && board.mergeApprovalIsOn();
+/**
+ * With merge approval on, a gated build with no review phase that lands on the main line merges the target into its worktree before its
+ * ticket waits for User's Merge; one bound for a track queues at once.
+ */
+function buildMergesMainFirst(board: Board, job: Readonly<Job>, mainLine: string): boolean {
+  return !board.reviewIsSetFor(WorktreeJobs.ticketIdOf(job)) && board.mergeApprovalAppliesTo(job.target ?? mainLine, mainLine);
 }
 
 /** The builder's verified work: its Handoff written from the report, the job ended `built` and the ticket moved `in-review`. */
@@ -167,7 +170,7 @@ function settleGate(hold: HoldContext, job: Readonly<Job>, observation: BuildJob
     return;
   }
   // A run stamps the manifest it ran under; a review that ran nothing keeps the green the hold just found current.
-  const pipeline = board.pipeline();
+  const pipeline = board.lineGatePipelineOf(WorktreeJobs.ticketIdOf(job));
   const keptStamp = pipeline === null ? null : JobPipelines.jobGateRunStampOf(pipeline, job, phase);
   if (!settleJudgedGate(hold, job, gate, gate.ran ? gate.manifest : keptStamp)) return;
   const headCommit = String(BuildReport.reportFieldOf(observation.report, 'headCommit'));
@@ -191,6 +194,7 @@ function settleGate(hold: HoldContext, job: Readonly<Job>, observation: BuildJob
       jobFolder:         WorktreeJobs.jobFolderOf(hold.context.workspace, job),
       limits:            LIFECYCLE_LIMITS,
       decisionWordingOf: hold.context.decisionWordingOf,
+      mainLine:          hold.context.mainLine,
       ...(packageReview === undefined ? {} : { packageReview }),
     });
     hold.logged.push(...settled.logged);
@@ -202,7 +206,7 @@ function settleGate(hold: HoldContext, job: Readonly<Job>, observation: BuildJob
     return;
   }
   if (CrossingStageSettlement.settledAsAStage(hold, job, observation.report, headCommit, readings.own)) return;
-  if (buildMergesMainFirst(board, WorktreeJobs.ticketIdOf(job))) {
+  if (buildMergesMainFirst(board, job, hold.context.mainLine)) {
     hold.logged.push(...board.moveJob(job.id, 'merging-main', at).logged);
     return;
   }

@@ -129,10 +129,13 @@ import type {
   ConstitutionSourcesReading,
   DraftEditRequest,
   EntityChangeRefusalReason,
+  TrackChangeRefusalReason,
   OfferedBillingModesOf,
   PipelineCheckEnding,
   PipelineCheckStart,
   PipelineSetup,
+  PipelineSetupLevel,
+  PipelineSetupLevelAway,
   PipelineSetupOpening,
   PipelineSetupReading,
   PipelineSetupStep,
@@ -158,8 +161,16 @@ import type {
   TicketSize,
   TicketStatus
 }                                                         from './@types/Ticket.ts';
-import type { LoadedTicketDocumentRecord }                  from './@types/TicketDocument.ts';
-import type { TicketForecast }                              from './@types/TicketForecast.ts';
+import type { LoadedTicketDocumentRecord } from './@types/TicketDocument.ts';
+import type { TicketForecast }             from './@types/TicketForecast.ts';
+import type {
+  TicketLine,
+  TicketLineChoice,
+  TrackCommandKind,
+  TrackFacts,
+  TrackKind,
+  TrackMergeKind
+}                                                         from './@types/Track.ts';
 import type { HephaestusState, TrackerProgress, ViewRange } from './@types/TrackerProgress.ts';
 import { AgentQuestions }                                   from './AgentQuestions.ts';
 import {
@@ -170,7 +181,6 @@ import {
   type BranchTreeOf,
   type ConstitutionCommitSlotClaim,
   type MergeTargetOf,
-  type RefreshSlotClaim,
   type TicketAwaitingGreen
 }                                              from './AirlockClaims.ts';
 import { BoardRecords }                                  from './BoardRecords.ts';
@@ -183,7 +193,6 @@ import { Drafts }                                        from './Drafts.ts';
 import { Epics }                                         from './Epics.ts';
 import { Findings }                                      from './Findings.ts';
 import { GateProfiles }                                  from './GateProfiles.ts';
-import { GroupReleases }                                 from './GroupReleases.ts';
 import { IncidentMoves }                                 from './IncidentMoves.ts';
 import type { IncidentEscalation }                       from './Incidents.ts';
 import { Incidents }                                     from './Incidents.ts';
@@ -218,6 +227,7 @@ import { TicketSettings }                                from './TicketSettings.
 import { TicketStageRows }                               from './TicketStageRows.ts';
 import { TokenCredits }                                  from './TokenCredits.ts';
 import { TrackerChanges }                                from './TrackerChanges.ts';
+import { Tracks }                                        from './Tracks.ts';
 import { DEFAULT_TICKET_WRITING_ROUTE }                  from './constants/PipelineDefaults.ts';
 import type { MergeForecast }                            from './utils/MergeQueueUtil.ts';
 import { OptionConsequencesUtil }                        from './utils/OptionConsequencesUtil.ts';
@@ -267,7 +277,7 @@ export class Board {
 
   private readonly ticketEdits: TicketEdits;
 
-  private readonly groupReleases: GroupReleases;
+  private readonly tracks: Tracks;
 
   private readonly reviewBars: ReviewBars;
 
@@ -334,29 +344,34 @@ export class Board {
       input.pipelineSetup ?? { verdict: 'absent' }, input.gateProfiles ?? { verdict: 'absent' }, input.constitutionSources ?? { verdict: 'absent' },
       input.ticketDocumentRecords ?? [], input.unreadableTicketDocumentIds ?? []);
     this.reviewBars         = new ReviewBars(this.records);
-    this.groupReleases      = new GroupReleases(this.records);
-    this.dispatchQueries    = new DispatchQueries(this.records, this.groupReleases);
+    this.tracks             = new Tracks(this.records, {
+      addEpic:        (addition, at) => this.epicRules.addEpic(addition, at),
+      fileTicket:     (ticket, at) => this.ticketMoves.fileTicket(ticket, at),
+      moveTicket:     (ticketId, targetStatus, request, at) => this.ticketMoves.moveTicket(ticketId, targetStatus, request, at),
+      releaseTickets: (ticketIds, release, at) => this.ticketMoves.releaseTickets(ticketIds, release, at),
+    });
+    this.dispatchQueries    = new DispatchQueries(this.records);
     this.displayQueries     = new DisplayQueries(this.records, this.reviewBars);
     this.reviewStatistics   = new ReviewStatistics(this.records, this.reviewBars);
     this.ticketDependencies = new TicketDependencies(this.records);
     this.ticketLinks        = new TicketLinks(this.records);
-    this.ticketMoves        = new TicketMoves(this.records, this.reviewBars, this.ticketDependencies, this.groupReleases);
+    this.ticketMoves        = new TicketMoves(this.records, this.reviewBars, this.ticketDependencies, this.tracks);
     this.ticketDocumentRules = new TicketDocuments(this.records, (ticketId, judges, at) => this.ticketMoves.readyDraftTickets(
       [ticketId], judges.bodyGapsOf, at, ['draft'], judges.workFilesOf
     ).logged);
-    this.ticketClaims       = new TicketClaims(this.records, this.ticketMoves, this.reviewBars, this.dispatchQueries, this.groupReleases);
+    this.ticketClaims       = new TicketClaims(this.records, this.ticketMoves, this.reviewBars, this.dispatchQueries);
     this.ticketSettings     = new TicketSettings(this.records);
     this.ticketEdits        = new TicketEdits(this.records);
     this.taskRows           = new TaskRows(this.records);
     this.tokenCredits       = new TokenCredits(this.records, this.reviewBars);
     this.trackerChanges     = new TrackerChanges(this.records, this.dispatchQueries);
-    this.epicRules          = new Epics(this.records, this.displayQueries);
+    this.epicRules          = new Epics(this.records, this.displayQueries, this.tracks);
     this.draftRules         = new Drafts(this.records);
     this.draftContents      = new DraftContents(this.records, this.draftRules);
     this.setupRecord        = new PipelineSetupRecord(this.records);
     this.gateProfiles       = new GateProfiles(this.records, this.setupRecord);
     this.jobRules           = new Jobs(this.records, this.ticketDocumentRules);
-    this.mergeQueueMarks    = new MergeQueueMarks(this.records);
+    this.mergeQueueMarks    = new MergeQueueMarks(this.records, (ticketId) => this.tracks.protoTrackKeyOf(ticketId));
     this.decisionRules      = new Decisions(this.records);
     this.ticketStageRows    = new TicketStageRows(this.records, this.reviewBars, this.decisionRules);
     this.airlockClaims    = new AirlockClaims(this.records, this.jobRules, this.mergeQueueMarks);
@@ -509,8 +524,9 @@ export class Board {
     return { logged: this.endJob(jobId, { outcome: 'closed' }, at).logged };
   }
 
-  startPipelineAgent(at: string, entityKey?: EntityKey): JobChanged {
-    return this.jobControls.startPipelineAgent(at, entityKey);
+  /** A track level's agent carries no entity: its record's `openedAtTrack` scopes it. */
+  startPipelineAgent(at: string, level?: PipelineSetupLevelAway): JobChanged {
+    return this.jobControls.startPipelineAgent(at, level?.kind === 'entity' ? level.entityKey : undefined);
   }
 
   launchJob(launch: JobLaunch, at: string): JobChanged {
@@ -667,15 +683,86 @@ export class Board {
     return this.mergeQueueMarks.greenPhaseOf(ticketId);
   }
 
-  /** The pipeline a ticket's own work reads (`PipelineUtil.ticketPipelineOf`); `null` with none stored. */
+  /** The pipeline a ticket's own work reads (`PipelineUtil.ticketPipelineOf`), its proto-track's set in place; `null` with none stored. */
   ticketPipelineOf(ticketId: string): Readonly<Pipeline> | null {
     const { pipeline } = this.records;
-    return pipeline === null ? null : PipelineUtil.ticketPipelineOf(pipeline, this.records.ticketRecordById(ticketId)?.frontmatter.entity);
+    return pipeline === null ? null : PipelineUtil.ticketPipelineOf(pipeline, this.records.ticketRecordById(ticketId)?.frontmatter.entity, this.protoTrackKeyOf(ticketId));
   }
 
-  /** Whether the ticket's build goes on to a review: its entity's review on a pipeline with entities, the pipeline's own on any other. */
+  /** Whether the ticket's build goes on to a review: always for a track-merge ticket, else its entity's review or the pipeline's own. */
   reviewIsSetFor(ticketId: string): boolean {
-    return PipelineUtil.ticketReviewIsSet(this.records.pipeline, this.records.ticketRecordById(ticketId)?.frontmatter.entity);
+    const frontmatter = this.records.ticketRecordById(ticketId)?.frontmatter;
+    return PipelineUtil.ticketReviewOf(this.records.pipeline, frontmatter?.entity, frontmatter?.trackMerge) !== null;
+  }
+
+  ticketLineOf(ticketId: string): TicketLine {
+    return this.tracks.ticketLineOf(ticketId);
+  }
+
+  trackOfTicket(ticketId: string): string | null {
+    return this.tracks.trackOfTicket(ticketId);
+  }
+
+  /** The proto-track whose gate set the ticket runs; null runs the board's (main line, normal track, merge-to-main ticket). */
+  protoTrackKeyOf(ticketId: string): string | null {
+    return this.tracks.protoTrackKeyOf(ticketId);
+  }
+
+  trackEpics(): readonly Readonly<Epic>[] {
+    return this.tracks.trackEpics();
+  }
+
+  trackFactsOf(epicKey: string): TrackFacts | null {
+    return this.tracks.trackFactsOf(epicKey);
+  }
+
+  trackIsFrozen(epicKey: string): boolean {
+    return this.tracks.trackIsFrozen(epicKey);
+  }
+
+  /** Epics with `mergedToMainAt` and no open ticket or job left on their former branch, for the cleanup after a start. */
+  mergedTrackKeysAwaitingCleanup(): readonly string[] {
+    return this.tracks.mergedTrackKeysAwaitingCleanup(this.jobs());
+  }
+
+  /** The stored pipeline with the ticket's proto-track set in place of the board's gates and phases; the board's for every other ticket. */
+  lineGatePipelineOf(ticketId: string): Readonly<Pipeline> | null {
+    return this.tracks.lineGatePipelineOf(ticketId);
+  }
+
+  /** The refusal a track command would meet now, without applying it; null when it would proceed. */
+  trackCommandRefusalOf(epicKey: string, kind: TrackCommandKind): BoardRefusalDetail | null {
+    return this.tracks.trackCommandRefusalOf(epicKey, kind, this.jobs());
+  }
+
+  setTicketLine(ticketIds: readonly string[], choice: TicketLineChoice, at: string): Logged {
+    return this.tracks.setTicketLine(ticketIds, choice, at);
+  }
+
+  /** `ticket` is the fresh draft the caller allocated, titled and bodied by the track-merge wording; the Board files it committed. */
+  fileTrackMergeTicket(epicKey: string, merge: TrackMergeKind, ticket: Ticket, at: string): Logged & { ticketId: string } {
+    return this.tracks.fileTrackMergeTicket(epicKey, merge, ticket, at);
+  }
+
+  setTrackKind(epicKey: string, kind: TrackKind, afterTicketId: string | null, at: string): Logged {
+    return this.tracks.setTrackKind(epicKey, kind, afterTicketId, this.jobs(), at);
+  }
+
+  cancelPendingTrackKindSwitch(epicKey: string, at: string): Logged {
+    return this.tracks.cancelPendingTrackKindSwitch(epicKey, at);
+  }
+
+  landTicketOnTrack(ticketId: string, at: string): Logged {
+    return this.tracks.landTicketOnTrack(ticketId, at);
+  }
+
+  deliverTrack(epicKey: string, mergeTicketId: string, landing: { branch: string; commit: string }, at: string): Logged {
+    return this.tracks.deliverTrack(epicKey, mergeTicketId, landing, at);
+  }
+
+  /** A started crossing ticket on no track goes on a new normal track; Hephaestus's own path, refused for User. */
+  putStartedTicketOnNewTrack(ticketId: string, epicKey: string, title: string, at: string): Logged {
+    return this.tracks.putStartedTicketOnNewTrack(ticketId, epicKey, title, at);
   }
 
   setTicketMergeAccepted(ticketId: string, accepted: boolean, at: string): Logged & { changed?: false } {
@@ -692,6 +779,11 @@ export class Board {
 
   mergeApprovalIsOn(): boolean {
     return this.records.mergeApprovalIsOn();
+  }
+
+  /** Merge approval holds landings on the main line only, read with a job's landing target. */
+  mergeApprovalAppliesTo(target: string, mainLine: string): boolean {
+    return this.records.mergeApprovalAppliesTo(target, mainLine);
   }
 
   /** The live job working on the ticket, which a delivery by hand is refused for. */
@@ -744,10 +836,6 @@ export class Board {
     return this.airlockClaims.claimAirlock(claim, targetOf, branchTreeOf, at);
   }
 
-  claimRefreshSlot(claim: RefreshSlotClaim, at: string): JobChanged {
-    return this.airlockClaims.claimRefreshSlot(claim, at);
-  }
-
   /**
    * Launches the constitution commit job of the record's waiting Apply request, holding the main line's slot, and the request is
    * committing under it. Refuses `no-setup-open` or `no-apply-pending` without a waiting request, and `airlock-held` while a job holds the slot.
@@ -764,16 +852,6 @@ export class Board {
     const ended = this.endJob(jobId, ending, at);
     this.setupApplies.detachApplyCommitJob(jobId);
     return ended;
-  }
-
-  /** The group's release ticket id while it is queued to merge or holds the main line's slot. */
-  groupReleaseQueuedOrSlotted(group: string): string | null {
-    return this.airlockClaims.releaseIsQueuedOrSlotted(group);
-  }
-
-  /** The tickets the group's release delivers, walked through `dependsOn` from its open release ticket. */
-  releaseBundleTicketIdsOf(group: string): string[] {
-    return this.airlockClaims.releaseBundleOf(group).map((ticket) => ticket.frontmatter.id);
   }
 
   recordMergeLanded(jobId: string, landing: MergeLanding, at: string): Logged {
@@ -996,15 +1074,13 @@ export class Board {
     return this.tokenCredits.recordAgentStop(usage, credits, at);
   }
 
-  fileTicket(ticket: Ticket, at: string): TicketChanged {
-    this.ticketSettings.refuseAnUnportableGroup(ticket.frontmatter.group);
+  /** `track`, when given, is the existing track the ticket joins: it must be one, open, and goes first in the ticket's `epics`. */
+  fileTicket(ticket: Ticket, at: string, track?: string): TicketChanged {
+    this.tracks.refuseAFiling(ticket, track);
+    this.tracks.placeOnRequestedTrack(ticket, track);
     this.epicRules.refuseUnknownEpicKeys(ticket.frontmatter.epics ?? []);
     this.ticketLinks.refuseUnworkableLinksOfAFiledTicket(ticket.frontmatter);
     return this.ticketMoves.fileTicket(ticket, at);
-  }
-
-  setTicketGroup(ticketId: string, group: string, at: string): TicketChanged {
-    return this.ticketSettings.setTicketGroup(ticketId, group, at);
   }
 
   recordDependentFixFiled(ticketId: string, fix: LogRecordFieldsOf<'dependent-fix-filed'>, at: string): Logged {
@@ -1110,8 +1186,8 @@ export class Board {
     return this.pipelineSetups.attachSetupAgent(setupId, agentJobId, snapshotCommit, entityKey);
   }
 
-  openSetupAtEntity(setupId: string, entityKey: EntityKey): PipelineSetupChanged {
-    return this.pipelineSetups.openAtEntity(setupId, entityKey);
+  openSetupAtLevel(setupId: string, level: PipelineSetupLevelAway): PipelineSetupChanged {
+    return this.pipelineSetups.openAtLevel(setupId, level);
   }
 
   recordSetupSnapshotTouched(setupId: string, refusal: SnapshotRefusal, at: string): PipelineSetupChanged {
@@ -1191,17 +1267,17 @@ export class Board {
     return this.setupChecks.requestCheck(setupId, at);
   }
 
-  /** The record's queued checks: the forge's own as `null`, else each entity's key. */
-  queuedPipelineCheckLevels(): (EntityKey | null)[] {
+  /** The record's queued checks, each at its level: the board, an entity or a proto-track. */
+  queuedPipelineCheckLevels(): PipelineSetupLevel[] {
     return this.setupChecks.queuedCheckLevels();
   }
 
-  startPipelineCheck(setupId: string, entityKey?: EntityKey): PipelineCheckStart | null {
-    return this.setupChecks.startCheck(setupId, entityKey);
+  startPipelineCheck(setupId: string, level: PipelineSetupLevel): PipelineCheckStart | null {
+    return this.setupChecks.startCheck(setupId, level);
   }
 
-  endPipelineCheck(setupId: string, ending: PipelineCheckEnding, entityKey?: EntityKey): PipelineSetupChanged | null {
-    return this.setupChecks.endCheck(setupId, ending, entityKey);
+  endPipelineCheck(setupId: string, ending: PipelineCheckEnding, level: PipelineSetupLevel): PipelineSetupChanged | null {
+    return this.setupChecks.endCheck(setupId, ending, level);
   }
 
   stopRunningPipelineCheck(): PipelineSetupChanged | null {
@@ -1278,6 +1354,10 @@ export class Board {
   /** The entity refusal stage 2 of an Apply would give: a ticket started, or took an entity the draft removes, while the request waited. */
   entityChangeRefusalOf(setupId: string): EntityChangeRefusalReason | null {
     return this.setupApplies.entityChangeRefusalOf(setupId);
+  }
+
+  trackChangeRefusalOf(setupId: string): TrackChangeRefusalReason | null {
+    return this.setupApplies.trackChangeRefusalOf(setupId);
   }
 
   /** Clears the record's Apply request, which leaves it editable at the design step; refused `no-apply-pending` with none. */
@@ -1429,14 +1509,6 @@ export class Board {
     return this.setupApplies.liftInterruptedApply(at);
   }
 
-  markReleaseTicket(ticketId: string, at: string): TicketChanged {
-    return this.groupReleases.markReleaseTicket(ticketId, at);
-  }
-
-  clearReleaseTicket(ticketId: string, at: string): TicketChanged {
-    return this.groupReleases.clearReleaseTicket(ticketId, at);
-  }
-
   editTicket(ticketId: string, edit: TicketEdit, at: string): TicketEdited {
     return this.ticketEdits.editTicket(ticketId, edit, at);
   }
@@ -1531,25 +1603,30 @@ export class Board {
     return this.setupRecord.openSetupOf(setupId);
   }
 
-  refuseASetupLevelThePipelineLacks(pipeline: Readonly<Pipeline> | null, entityKey: EntityKey | undefined): void {
-    this.pipelineSetups.refuseASetupLevelThePipelineLacks(pipeline, entityKey);
+  refuseASetupLevelThePipelineLacks(pipeline: Readonly<Pipeline> | null, level: PipelineSetupLevel): void {
+    this.pipelineSetups.refuseASetupLevelThePipelineLacks(pipeline, level);
   }
 
   requireResumableSetup(setupId: string): Readonly<PipelineSetup> {
     return this.pipelineSetups.requireResumableSetup(setupId);
   }
 
-  gateToProfileOf(setupId: string | null, entityKey: EntityKey | null, gateName: string): GateToProfile {
-    return this.gateProfiles.gateToProfileOf(setupId, entityKey, gateName);
+  gateToProfileOf(setupId: string | null, level: PipelineSetupLevel, gateName: string): GateToProfile {
+    return this.gateProfiles.gateToProfileOf(setupId, level, gateName);
   }
 
   pipelineSetupWrite(): { write: 'record'; setup: PipelineSetup } | { write: 'removed' } | { write: 'unchanged' } {
     return this.setupRecord.pipelineSetupWrite();
   }
 
-  /** What a gate run of `phase` that starts now records on a row: the stored pipeline's hash of that phase; `null` with none stored. */
-  gateRunStampOf(phase: GatePhase): GateRunStamp | null {
-    return this.records.pipeline === null ? null : PipelineUtil.gateRunStampOf(this.records.pipeline, phase);
+  /**
+   * What a gate run of `phase` that starts now records on a row: the hash of that phase in the set the ticket's line runs, the board's for
+   * a `null` ticket; `null` with no pipeline stored.
+   */
+  gateRunStampOf(phase: GatePhase, ticketId: string | null): GateRunStamp | null {
+    const { pipeline } = this.records;
+    if (pipeline === null) return null;
+    return PipelineUtil.gateRunStampOf(PipelineUtil.trackPipelineOf(pipeline, ticketId === null ? null : this.protoTrackKeyOf(ticketId)), phase);
   }
 
   gateWritablePaths(): readonly string[] {
@@ -1578,10 +1655,6 @@ export class Board {
 
   waitingOnOf(ticket: Readonly<Ticket>): string[] {
     return this.dispatchQueries.waitingOnOf(ticket);
-  }
-
-  releaseBundleOf(group: string): string[] {
-    return this.groupReleases.releaseBundleOf(group);
   }
 
   pausedBuildRowOf(ticketId: string): Readonly<Task> | null {
@@ -1620,10 +1693,6 @@ export class Board {
 
   linkedRowOf(ticketId: string): Readonly<Task> | null {
     return this.displayQueries.linkedRowOf(ticketId);
-  }
-
-  ticketIsReleasable(ticket: Readonly<Ticket>, releasedTicketIds: readonly string[]): boolean {
-    return this.ticketMoves.ticketIsReleasable(ticket, releasedTicketIds);
   }
 
   taskIsTicketWork(task: Readonly<Task>): boolean {
@@ -1665,7 +1734,7 @@ export class Board {
 
   /** `targetOf` `null` leaves every target `null`, as a reading without a repository to name them does. */
   ticketForecastsOf(targetOf: MergeTargetOf | null): TicketForecast[] {
-    return this.ticketForecasts.ticketForecastsOf(targetOf);
+    return this.ticketForecasts.ticketForecastsOf(targetOf, (ticketId) => this.protoTrackKeyOf(ticketId));
   }
 
   changedTickets(): readonly Ticket[] {

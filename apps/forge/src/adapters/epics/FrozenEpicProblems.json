@@ -48,5 +48,35 @@
     "case": "the slot is not a colour slot",
     "stored": "---\nkey: \"search\"\ntitle: \"Search\"\nslot: 99\n---\nBody.\n",
     "sentence": "`slot` is not a colour slot from 1 to 6: 99"
+  },
+  {
+    "case": "a track kind that is neither normal nor proto",
+    "stored": "---\nkey: \"search\"\ntitle: \"Search\"\nslot: 1\ntrack: \"fast\"\n---\nBody.\n",
+    "sentence": "`track` is neither `normal` nor `proto`: fast"
+  },
+  {
+    "case": "a waiting switch without the ticket it waits on",
+    "stored": "---\nkey: \"search\"\ntitle: \"Search\"\nslot: 1\ntrack: \"proto\"\npendingTrackKind: \"normal\"\n---\nBody.\n",
+    "sentence": "`pendingTrackKind` stands without `pendingTrackKindAfter`, and a waiting switch needs both"
+  },
+  {
+    "case": "a waiting switch on an epic that is no track",
+    "stored": "---\nkey: \"search\"\ntitle: \"Search\"\nslot: 1\npendingTrackKind: \"normal\"\npendingTrackKindAfter: \"226\"\n---\nBody.\n",
+    "sentence": "a waiting kind switch stands on an epic without `track`"
+  },
+  {
+    "case": "a waiting switch after something that is not a ticket number",
+    "stored": "---\nkey: \"search\"\ntitle: \"Search\"\nslot: 1\ntrack: \"proto\"\npendingTrackKind: \"normal\"\npendingTrackKindAfter: \"next\"\n---\nBody.\n",
+    "sentence": "`pendingTrackKindAfter` is not a ticket number: next"
+  },
+  {
+    "case": "a merge to main that is not a timestamp",
+    "stored": "---\nkey: \"search\"\ntitle: \"Search\"\nslot: 1\nmergedToMainAt: \"yesterday\"\n---\nBody.\n",
+    "sentence": "`mergedToMainAt` is not a timestamp: yesterday"
+  },
+  {
+    "case": "a track mark beside a merge to main",
+    "stored": "---\nkey: \"search\"\ntitle: \"Search\"\nslot: 1\ntrack: \"normal\"\nmergedToMainAt: \"2026-11-28T10:00:00+01:00\"\n---\nBody.\n",
+    "sentence": "`track` stands beside `mergedToMainAt`, and a track that merged to main is a plain epic"
   }
 ]

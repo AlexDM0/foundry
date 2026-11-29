@@ -1097,11 +1097,20 @@
     "case": "cleanup declined",
     "record": {
       "kind": "cleanup-declined",
-      "cleanup": "refresh",
-      "groupBranch": "main",
+      "cleanup": "track-merged",
+      "trackBranch": "track-checkout-redesign",
       "gitMessage": "fatal: 'example' contains modified or untracked files, use --force to delete it"
     },
-    "details": "Git declined the refresh cleanup of main: fatal: 'example' contains modified or untracked files, use --force to delete it"
+    "details": "Git declined the track-merged cleanup of track-checkout-redesign: fatal: 'example' contains modified or untracked files, use --force to delete it"
+  },
+  {
+    "case": "track branch made",
+    "record": {
+      "kind": "track-branch-made",
+      "trackBranch": "track-checkout-redesign",
+      "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+    },
+    "details": "Made the branch track-checkout-redesign of a new track at a1b2c3d4e5f60718293a4b5c6d7e8f9012345678."
   },
   {
     "case": "presence unrecorded",

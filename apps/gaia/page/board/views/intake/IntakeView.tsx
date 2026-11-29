@@ -10,6 +10,7 @@ import { EmptyState, Tag, Text }   from '../../../lib/design-system/DesignSystem
 import type { TranscriptFollower } from '../../@types/BoardServices.ts';
 import { useBoardClock }           from '../../shared/BoardClock.ts';
 import { IntakeSessionsModel }     from '../../shared/tickets/IntakeSessionsModel.ts';
+import { ProtoTrackOfferUtil }     from '../../shared/tickets/ProtoTrackOfferUtil.ts';
 import { TimeUtil }                from '../../utils/TimeUtil.ts';
 import { IntakeChatPane }          from './IntakeChatPane.tsx';
 import { IntakeModelUtil }         from './IntakeModel.ts';
@@ -50,6 +51,7 @@ export function IntakeView({ board, followTranscript, selectedItem }: IntakeView
               pictureLimits={pictureLimits}
               todayCalendarDate={todayCalendarDate}
               filingDrafts={board.page.facts.drafts}
+              protoTrackIsOffered={ProtoTrackOfferUtil.protoTrackIsOfferedOn(board)}
             />
           )
           : null}

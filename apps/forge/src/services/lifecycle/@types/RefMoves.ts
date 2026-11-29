@@ -9,12 +9,11 @@ export interface RefMovesAllowed {
   loggedJobBranches:    readonly string[];
   /** Each landing Hephaestus recorded, as the ref it moved and the commit it moved it to. */
   recordedLandings:     readonly { ref: string; commit: string }[];
-  /** The branches Hephaestus deletes after a landing, a released group's and each landed ticket's: exempt only once gone. */
+  /** The branches Hephaestus deletes after a landing, a merged track's and each landed ticket's: exempt only once gone. */
   removedAfterLandings: readonly string[];
-  /**
-   * The detached HEADs of the Airlock's refresh worktrees and constitution commit worktrees, keyed `HEAD:<path>`: added, moved and removed
-   * by Hephaestus alone.
-   */
+  /** The branches of the board's tracks, which Hephaestus makes at the main line's tip: exempt where they appear, never where they move. */
+  madeTrackBranches:    readonly string[];
+  /** The detached HEADs of the Airlock's constitution commit worktrees, keyed `HEAD:<path>`: added, moved and removed by Hephaestus alone. */
   airlockWorktreeHeads: readonly string[];
   /**
    * The folders of the detached snapshots Hephaestus adds, resets and removes for the agents that only read, whatever job is verified: the
@@ -31,7 +30,7 @@ export interface RefMovesAllowed {
  */
 export interface WatchedRefs {
   mainLine:        string;
-  /** `BranchNames.namespacePrefix`: the tracker's ticket and group branches all start with it. */
+  /** `BranchNames.namespacePrefix`: the tracker's ticket and track branches all start with it. */
   namespacePrefix: string;
   /** A detached HEAD below it is one of the tracker's own worktrees'. */
   worktreesRoot:   string;
@@ -51,9 +50,10 @@ export interface HephaestusRefNaming {
   ownBranch:                    string;
   otherJobBranches:             readonly string[];
   ticketBranchOf:               (ticketId: string) => string;
-  /** The group branch landing this ticket on the main line releases and deletes; `null` for a ticket releasing no group. */
-  releasedGroupBranchOf:        (ticketId: string) => string | null;
-  refreshWorktreeOf:            (groupBranch: string) => string;
+  /** The track branch landing this merge-to-main ticket on the main line deletes; `null` for every other ticket. */
+  mergedTrackBranchOf:          (ticketId: string) => string | null;
+  /** The branches of the board's tracks as they stand, which Hephaestus makes when a track has none. */
+  trackBranches:                readonly string[];
   constitutionCommitWorktreeOf: (jobId: string) => string;
   /** The folders holding the readers' detached snapshots, the document agents' and the pipeline agent's; none when absent. */
   snapshotFolders?:             readonly string[];

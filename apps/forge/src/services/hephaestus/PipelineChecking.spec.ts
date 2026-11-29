@@ -168,6 +168,7 @@ function checkingWith(
     workspace,
     worktreesRoot: WorktreesFolder.worktreesRootOf(repository),
     mainLine:      MAIN_LINE,
+    trackBranchOf: (epicKey) => `track-${epicKey}`,
     platformPorts: { shellLine: native.shellLine },
     gateSlots:     {
       tryAcquireAfterRealGates: (holder) => {
@@ -345,7 +346,7 @@ testWhenGitIsRecorded('a Hephaestus start stops the lines left running, then rea
     workspace,
     at:        CHANGED_AT,
     now,
-    mutate:    (change) => change.board.startPipelineCheck('S1')
+    mutate:    (change) => change.board.startPipelineCheck('S1', { kind: 'board' })
   });
   mkdirSync(worktreeOf('S1'), { recursive: true });
   const checking = checkingWith((request) => Promise.resolve(recordOf(request, '')));
@@ -374,7 +375,7 @@ testWhenGitIsRecorded('an entity\'s check runs from its first home in a worktree
   draftWeb.prepare = [{ name: 'install', run: 'bun install', in: 'tools' }];
   draftWeb.gates = [{ name: 'test', run: 'bun test' }];
   draftWeb.phases.build = ['test'];
-  fixture.board.startPipelineAgent(CHANGED_AT, 'web');
+  fixture.board.startPipelineAgent(CHANGED_AT, { kind: 'entity', entityKey: 'web' });
   fixture.board.attachSetupAgent('S1', 'J2', null, 'web');
   fixture.board.requestPipelineCheck('S1', CHANGED_AT);
   fixture.records.length = 0;

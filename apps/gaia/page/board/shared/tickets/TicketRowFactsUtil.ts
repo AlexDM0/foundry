@@ -1,12 +1,13 @@
 /**
- * What the rows of every Tickets segment say alike: a ticket's primary epic, its live agent and how that agent is named and looks, and the
- * stamps a row shows. A stamp or an age measured against the board's moment is a stated clock exception that decides only the text printed.
+ * What the rows of every Tickets segment say alike: a ticket's primary epic, its track chip, its live agent and how that agent is named and
+ * looks, and the stamps a row shows. A stamp or an age measured against the board's moment is a stated clock exception that decides only the text printed.
  */
 import type { BoardDocument }                          from '../../../@types/board/BoardDocument.ts';
 import type { BoardJobDocument }                       from '../../../@types/board/BoardJobDocuments.ts';
 import type { BoardEpicDocument, BoardTicketDocument } from '../../../@types/board/BoardTicketDocuments.ts';
 import type { BoardDisplayState }                      from '../../../@types/board/BoardVocabulary.ts';
 import { CountTextUtil }                               from '../../../shared/utils/CountTextUtil.ts';
+import { TrackChipUtil, type TrackChipModel }          from '../../chips/TrackChipUtil.ts';
 import { ElapsedTimeUtil }                             from '../../utils/ElapsedTimeUtil.ts';
 import { TimeUtil, type TimestampSlices }              from '../../utils/TimeUtil.ts';
 
@@ -35,6 +36,17 @@ const TODAY_WORD = 'today';
 function primaryEpicOf(ticket: Pick<BoardTicketDocument, 'epics'>, epics: readonly BoardEpicDocument[]): RowEpic | null {
   const epic = ticket.epics.map((key) => epics.find((candidate) => candidate.key === key)).find((candidate) => candidate !== undefined);
   return epic === undefined ? null : { title: epic.title, slot: epic.slot };
+}
+
+/** The ticket's first epic that is no track: the square mark beside the row's track chip, which draws the track epic. */
+function plainEpicOf(ticket: Pick<BoardTicketDocument, 'epics'>, epics: readonly BoardEpicDocument[]): RowEpic | null {
+  const epic = ticket.epics.map((key) => epics.find((candidate) => candidate.key === key)).find((candidate) => candidate !== undefined && candidate.track === null);
+  return epic === undefined ? null : { title: epic.title, slot: epic.slot };
+}
+
+/** Where the row's ticket lands, as a chip: its track solid, a proposed track dashed; `null` on the main line. */
+function lineChipOf(ticket: Pick<BoardTicketDocument, 'track' | 'trackProposal'>, epics: readonly BoardEpicDocument[]): TrackChipModel | null {
+  return TrackChipUtil.trackChipOf(ticket, epics);
 }
 
 /** The ticket's job at work on the board, an intake's session aside. */
@@ -87,6 +99,8 @@ function dayStampTextOf(stamp: string, moment: RowMoment): string {
 
 export const TicketRowFactsUtil = Object.freeze({
   primaryEpicOf,
+  plainEpicOf,
+  lineChipOf,
   liveJobOf,
   roleWordOf,
   workingDotStateOf,

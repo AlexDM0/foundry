@@ -25,12 +25,13 @@ export function exampleWavesTask(id: number, fields: Partial<BoardTaskDocument> 
 export function exampleWavesTicket(id: string, fields: Partial<BoardTicketDocument> = {}): BoardTicketDocument {
   const status = fields.status ?? 'committed';
   const ticket = exampleTicket({ id, title: `Example ticket ${id}`, ...fields });
-  return { ...ticket, facts: { ...ticket.facts, settlesADependency: STATUSES_THAT_SETTLE_A_DEPENDENCY.includes(status) } };
+  const settles = STATUSES_THAT_SETTLE_A_DEPENDENCY.includes(status);
+  return { ...ticket, facts: { ...ticket.facts, settlesADependency: settles, settlesADependencyOnAnotherLine: settles } };
 }
 
 export function exampleWavesEpic(key: string, fields: Partial<BoardEpicDocument> = {}): BoardEpicDocument {
   return {
-    key, title: `Example epic ${key}`, slot: 0, ticketIds: [], ticketCountByStatus: ticketCountByStatusOf({}), tokens: 0, span: null, ...fields
+    key, title: `Example epic ${key}`, slot: 0, ticketIds: [], ticketCountByStatus: ticketCountByStatusOf({}), tokens: 0, span: null, track: null, mergedToMainAt: null, ...fields
   };
 }
 

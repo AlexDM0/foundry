@@ -54,7 +54,7 @@ function draftFacts(entities: Record<string, BoardPipelineEntityDocument>, railC
       },
       flow:        { ...flow, changeList: (railCase.changedFields ?? []).map((field) => ({ field, changeKind: 'changed', editId: null })) },
       profileRuns: (railCase.profileRuns ?? []).map((run, i) => ({
-        profileRunId: `P${String(i + 1)}`, gateName: 'typecheck', phase: 'build', elapsedMilliseconds: null, cacheReport: null, ...run,
+        profileRunId: `P${String(i + 1)}`, track: null, gateName: 'typecheck', phase: 'build', elapsedMilliseconds: null, cacheReport: null, ...run,
       })),
     },
   };

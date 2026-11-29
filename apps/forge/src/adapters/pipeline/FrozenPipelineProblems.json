@@ -32,7 +32,7 @@
   {
     "case": "a top-level key this build does not know",
     "stored": "{\"version\":5,\"prepare\":[],\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[\"build\"],\"review\":[],\"merge\":[]},\"colour\":\"red\"}",
-    "sentence": "\"colour\" is not a pipeline key; the keys are version, prepare, gates, phases, review, airlock, constitution, agents, approvals, billing, reach, entities, assistant, agent, tools, ticketWriting"
+    "sentence": "\"colour\" is not a pipeline key; the keys are version, prepare, gates, phases, review, airlock, constitution, agents, approvals, billing, reach, entities, assistant, agent, tools, ticketWriting, tracks"
   },
   {
     "case": "a required top-level key is missing",
@@ -468,6 +468,21 @@
     "case": "ticketWriting is not a known route",
     "stored": "{\"version\":5,\"prepare\":[],\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[\"build\"],\"review\":[],\"merge\":[]},\"ticketWriting\":\"fax\"}",
     "sentence": "ticketWriting is not one of one-ticket, spec-then-plan"
+  },
+  {
+    "case": "tracks beside entities",
+    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}},\"tracks\":{\"checkout-redesign\":{\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}}}",
+    "sentence": "it holds tracks beside entities, and a forge with entities runs normal tracks only (tracks-beside-entities)"
+  },
+  {
+    "case": "a track key that is not an epic key",
+    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[\"build\"],\"review\":[],\"merge\":[]},\"tracks\":{\"Checkout Redesign\":{\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[\"build\"],\"review\":[],\"merge\":[]}}}}",
+    "sentence": "tracks holds \"Checkout Redesign\", which is not an epic key"
+  },
+  {
+    "case": "a track's phase names a gate the track does not define",
+    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[\"build\"],\"review\":[],\"merge\":[]},\"tracks\":{\"checkout-redesign\":{\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[\"build\",\"lint\"],\"review\":[],\"merge\":[]}}}}",
+    "sentence": "tracks.checkout-redesign.phases.build names \"lint\", which is not a gate"
   },
   {
     "case": "a pipeline with entities in a tracker in a folder (built with entitiesInAFolderReadingOf(\"apps/web\"), not from stored text)",

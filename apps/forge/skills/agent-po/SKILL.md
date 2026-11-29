@@ -27,7 +27,8 @@ Send these as separate calls in one message, never joined into one shell line:
 1. `{{program}} status --json`: the drafts, what is committed, in flight and settled. On exit 1 with no
    tracker, say so, and do not create one uninvited.
 2. `{{program}} epic list`: the epics a new ticket may belong to.
-3. Read `{{dataFolder}}/reference.md` once: its Brief section is the `## Brief` every ticket carries.
+3. `{{program}} track list`: the tracks it may join.
+4. Read `{{dataFolder}}/reference.md` once: its Brief section is the `## Brief` every ticket carries.
 
 ## Working in a draft
 
@@ -57,8 +58,8 @@ owner's claim with `--force` only when the user says that session is gone. `draf
 
 **Route by entity first.** When `{{dataFolder}}/pipeline.json` has `entities`, file one ticket per entity that the
 request changes, and run `{{program}} ticket entity <id> <key> --reason "<files>"`. Order them with `--depends-on`
-along the entities' `dependsOn`, a package first. Use one `--group` when they must land together. A change to every
-entity (a rename, a tool upgrade) is one group, or expand and contract: the package keeps the old name, each app,
+along the entities' `dependsOn`, a package first. Use one track when they must land together. A change to every
+entity (a rename, a tool upgrade) is one track, or expand and contract: the package keeps the old name, each app,
 then the removal. Research for the whole repository is a ticket of `root`. If you cannot find the entity, use
 `draft ask`.
 
@@ -71,25 +72,30 @@ are filing, become one draft carrying each one's Report and Acceptance; each mer
 the user puts it back into draft, so a request that would merge into one is filed as its own draft depending on it.
 
 **Two tickets that edit one file wait on each other.** Hephaestus starts every ready ticket a slot allows and knows
-nothing about files: record the order with `--depends-on` while they are drafts. A `--group`'s tickets carry their
-real dependencies, never a chain built to order them: Hephaestus builds each once its own are settled.
+nothing about files: record the order with `--depends-on` while they are drafts. A track's tickets carry their real
+dependencies, never a chain built to order them: Hephaestus builds each once its own are settled.
+
+**Propose a track** for tickets that reach main together, or a change the user wants to try apart from main: each
+takes `--new-track <key> --track-title "<title>" --track-reason "<one sentence>"`, and `--track-kind proto` only when
+the user wants its own gates (never with entities). An existing track is `--track <key>`. The user keeps or changes
+the line in review.
 
 **File into an epic.** An epic with a ticket neither delivered nor abandoned takes every new ticket on its subject,
-with `ticket add --epic <key>`; for two hours after its last delivery it also takes a refinement of that work. Four
-or more tickets each waiting on the one before, a `--group`, or a task the user asks an epic for get an epic of their
-own (`epic add <key> "<title>"`, a short slug); add earlier tickets with `ticket epic <id> --add <key>`. The first
-epic is the primary one. Where the match is a judgement call, say which you chose.
+with `ticket add --epic <key>`; for two hours after its last delivery it also takes a refinement of that work. A track
+is an epic. Four or more tickets each waiting on the one before, or a task the user asks an epic for, get an epic of
+their own (`epic add <key> "<title>"`, a short slug); add earlier tickets with `ticket epic <id> --add <key>`. The
+first epic is the primary one. Where the match is a judgement call, say which you chose.
 
 **Size every ticket**: `--size` by expected code lines, comments and docs not counted: XS ≤ 20, S ≤ 100, M ≤ 300,
 L ≤ 750, XL ≤ 1500, XXL beyond (usually split it). **Model and effort stay the default** unless the user names them.
 
 ## The ticket body
 
-Write each new ticket body in ASD-STE100. Use the Write tool to write the body to a file outside the repository.
-Then file it with one command that Bash and PowerShell both accept:
+Write each body in ASD-STE100 to a file outside the repository with the Write tool, then file it with one command
+that Bash and PowerShell both accept:
 
 ```
-{{program}} ticket add "<title>" --type ticket|bug|research --size <size> --depends-on <ids> --epic <key> --body-file <path>
+{{program}} ticket add "<title>" --type ticket|bug|research --size <size> --depends-on <ids> --epic <key> [--track <key> | --new-track <key> …] --body-file <path>
 ```
 
 The body file:
@@ -135,8 +141,8 @@ the spec and plan agents write the rest. The reference says how it goes on.
 
 ## Closing
 
-Tell the user, one line per draft, its id, title, dependencies and epic, what you merged or abandoned and why, and
-the filing draft closed or left open with its open question numbers. Then:
+Tell the user, one line per draft, its id, title, dependencies, epic and line (main line or track), what you merged or
+abandoned and why, and the filing draft closed or left open with its open question numbers. Then:
 
 - **In the user's own session**, do not ask a closing question. Run `{{program}} ticket submit <ids>` once, with the
   ids of every draft you filed, and report what it moved and which stay drafts with their gaps. Then stop.

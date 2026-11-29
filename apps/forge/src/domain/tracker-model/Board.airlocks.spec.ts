@@ -5,16 +5,22 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { boardFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
-import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen }      from '../../testing/GreenQueue.ts';
-import { GATE_PHASES }                                  from './@types/GatePhase.ts';
-import type { Pipeline, PipelineEntity }                from './@types/Pipeline.ts';
-import type { BranchTreeOf, MergeTargetOf }             from './AirlockClaims.ts';
-import { PipelineUtil }                                 from './utils/PipelineUtil.ts';
+import {
+  boardFixture,
+  epicFixture,
+  refusalDetailOf,
+  ticketFixture
+}                                                     from '../../testing/BoardFixtures.ts';
+import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen } from '../../testing/GreenQueue.ts';
+import { GATE_PHASES }                             from './@types/GatePhase.ts';
+import type { Pipeline, PipelineEntity }           from './@types/Pipeline.ts';
+import type { BranchTreeOf, MergeTargetOf }        from './AirlockClaims.ts';
+import { PipelineUtil }                            from './utils/PipelineUtil.ts';
+import { TicketLineUtil }                          from './utils/TicketLineUtil.ts';
 
 const AT = '2026-10-28T10:00:00+01:00';
 
-const targetOf: MergeTargetOf = (ticket) => (ticket.group === undefined || ticket.releasesGroup === true ? 'main' : `group-${ticket.group}`);
+const targetOf: MergeTargetOf = (line) => TicketLineUtil.targetBranchOf(line, { mainLine: 'main', trackBranchPrefix: 'track-' });
 
 const branchTreeOf: BranchTreeOf = () => EXAMPLE_GREEN_TREE;
 
@@ -41,7 +47,7 @@ describe('admitting only a current green to the Airlock', () => {
     board.setTicketMergeQueued('001', false, AT);
     const refusal = refusalDetailOf(() => board.queueTicketForMerge('001', 'main', OTHER_TREE, AT));
     expect(refusal).toEqual({ reason: 'merge-queue-without-a-current-green', ticketId: '001', headTree: OTHER_TREE });
-    board.recordPipelineJudgedBy('001', null, board.gateRunStampOf('review'), AT);
+    board.recordPipelineJudgedBy('001', null, board.gateRunStampOf('review', '001'), AT);
     expect(board.greenIsCurrent('001', EXAMPLE_GREEN_TREE, 'review')).toBe(false);
     expect(refusalDetailOf(() => board.queueTicketForMerge('001', 'main', EXAMPLE_GREEN_TREE, AT))).toMatchObject({ reason: 'merge-queue-without-a-current-green' });
   });
@@ -54,7 +60,7 @@ describe('the phase of a green', () => {
     if (pipeline === null) throw new Error('the fixture stores a pipeline');
     expect(progress.tasks[0]).toMatchObject({ greenPhase: 'review', pipelineHash: PipelineUtil.phaseHashOf(pipeline, 'review'), greenTree: EXAMPLE_GREEN_TREE });
 
-    board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, board.gateRunStampOf('merge'), AT);
+    board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, board.gateRunStampOf('merge', '001'), AT);
     expect(progress.tasks[0]).toMatchObject({ greenPhase: 'merge', pipelineHash: PipelineUtil.phaseHashOf(pipeline, 'merge') });
   });
 
@@ -62,7 +68,7 @@ describe('the phase of a green', () => {
     const { board, progress } = queuedFixture();
     board.addGate({ name: 'tests', run: 'bun test' }, AT, ['review']);
     board.addGate({ name: 'lint', run: 'bun run lint' }, AT, ['review']);
-    const stampAtTheStart = board.gateRunStampOf('review');
+    const stampAtTheStart = board.gateRunStampOf('review', '001');
     if (stampAtTheStart === null) throw new Error('the fixture stores a pipeline');
     board.orderPhaseGates('review', ['lint', 'tests'], AT);
 
@@ -306,60 +312,34 @@ describe('the press order with merge approval on', () => {
   });
 });
 
-function groupBoard(integratedStatus: 'in-review' | 'reviewed'): ReturnType<typeof boardFixture>['board'] {
+function trackBoard(): ReturnType<typeof boardFixture>['board'] {
   const { board } = boardFixture({
+    epics:   [epicFixture({ key: 'example', track: { kind: 'normal' } })],
     tickets: [
       ticketFixture({
-        id: '010', status: integratedStatus, group: 'example', priority: 'high'
+        id: '010', status: 'in-review', epics: ['example'], priority: 'high'
       }),
-      ticketFixture({
-        id: '011', status: 'reviewed', group: 'example', dependsOn: ['010']
-      }),
-      ticketFixture({
-        id: '012', status: 'in-review', group: 'example', dependsOn: ['011'], releasesGroup: true
-      }),
+      ticketFixture({ id: '011', status: 'in-review' }),
     ],
   });
-  queueOnCurrentGreen(board, '012', 'main', AT);
+  queueOnCurrentGreen(board, '010', 'track-example', AT);
+  queueOnCurrentGreen(board, '011', 'main', AT);
+  board.setApproval('merge', true, AT);
   return board;
 }
 
-describe('a group\'s release and refresh on the board', () => {
-  test('the release ticket targets main only once its bundle, walked through dependsOn, integrated, carrying the bundle\'s highest priority', () => {
-    expect(groupBoard('in-review').mergeCandidatesOf('main', targetOf, branchTreeOf)).toEqual([]);
-    const board = groupBoard('reviewed');
-    expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf)).toMatchObject([{ ticketId: '012', priority: 'high' }]);
-    expect(board.mergeCandidatesOf('group-example', targetOf, branchTreeOf)).toEqual([]);
-    expect(board.releaseBundleTicketIdsOf('example')).toEqual(['012', '011', '010']);
-  });
-
-  test('a refresh holds the group\'s slot, so a second is refused and the release waits until it ends', () => {
-    const board = groupBoard('reviewed');
-    board.setTicketMergeQueued('012', false, AT);
-    const { job } = board.claimRefreshSlot({
-      group: 'example', target: 'group-example', targetTip: 'a'.repeat(40), mainTip: 'c'.repeat(40)
-    }, AT);
-    expect(job).toMatchObject({
-      kind:      'refresh',
-      ticketIds: [],
-      state:     'merging',
-      airlock:   {
-        target: 'group-example', targetTip: 'a'.repeat(40), branchTip: 'c'.repeat(40), phase: 'merge-in'
-      }
-    });
-    expect(refusalDetailOf(() => board.claimRefreshSlot({
-      group: 'example', target: 'group-example', targetTip: 'a'.repeat(40), mainTip: 'c'.repeat(40)
-    }, AT))).toEqual({ reason: 'airlock-held', target: 'group-example', jobId: job.id });
-    queueOnCurrentGreen(board, '012', 'main', AT);
+describe('a track\'s Airlock on the board', () => {
+  test('a track ticket is a candidate of its track\'s target alone, and waits for no accept with merge approval on', () => {
+    const board = trackBoard();
+    expect(board.mergeCandidatesOf('track-example', targetOf, branchTreeOf).map((candidate) => candidate.ticketId)).toEqual(['010']);
+    expect(board.ticketsWaitingForMergeOf('track-example', targetOf, branchTreeOf)).toEqual([]);
     expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf)).toEqual([]);
-    board.endJob(job.id, { outcome: 'refreshed' }, AT);
-    expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf).map((candidate) => candidate.ticketId)).toEqual(['012']);
+    expect(board.ticketsWaitingForMergeOf('main', targetOf, branchTreeOf).map((candidate) => candidate.ticketId)).toEqual(['011']);
   });
 
-  test('no refresh is claimed once the group\'s release ticket is queued', () => {
-    const board = groupBoard('reviewed');
-    expect(refusalDetailOf(() => board.claimRefreshSlot({
-      group: 'example', target: 'group-example', targetTip: 'a'.repeat(40), mainTip: 'c'.repeat(40)
-    }, AT))).toEqual({ reason: 'refresh-beside-a-queued-release', group: 'example', releaseTicketId: '012' });
+  test('merge approval applies to the main line only', () => {
+    const board = trackBoard();
+    expect(board.mergeApprovalAppliesTo('main', 'main')).toBe(true);
+    expect(board.mergeApprovalAppliesTo('track-example', 'main')).toBe(false);
   });
 });

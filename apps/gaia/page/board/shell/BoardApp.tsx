@@ -236,7 +236,8 @@ export function BoardApp({
     if (!DetailRoute.isDetailTab(shownTab)) return null;
     const fragmentOf = (detailRoute: BoardRoute): string => BoardRouter.fragmentOf(services.trackerId, detailRoute);
     const openDetail = DetailRoute.openDetailOf({ tab: shownTab, item: shownItem });
-    return detailRoutingOf(shownTab, openDetail, (detailRoute) => services.goTo(fragmentOf(detailRoute)), fragmentOf);
+    const pageItem = DetailRoute.pageItemOf({ tab: shownTab, item: shownItem });
+    return detailRoutingOf(shownTab, openDetail, (detailRoute) => services.goTo(fragmentOf(detailRoute)), fragmentOf, pageItem);
   }, [shownTab, shownItem, services]);
   const shownQuestion = questionPanel.shownDecision;
 

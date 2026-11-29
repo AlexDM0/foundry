@@ -178,8 +178,6 @@ Ready starts with the Board's ready list: unblocked tickets by priority, then re
 Tickets waiting on a dependency follow. Merge queue lists its tickets by priority, then id, and the merge queue view
 gives the order they land in. Done and Abandoned run newest first.
 
-> **As built.** The ready list can omit a group ticket Hephaestus launches.
-
 **The merge queue view.** The details link in the Merge queue lane's head opens `#kanban/merge-queue`. It answers what lands next
 on each [target](../glossary.md#target), and why a [landing](../glossary.md#landing) waits. It has no controls: a
 merge move belongs to the [incident](../glossary.md#incident) or decision it answers. The Kanban tab stays highlighted;
@@ -195,7 +193,7 @@ keys.*
 
 The queue holds the tickets cleared to land, and an [Airlock](../glossary.md#airlock) lets one of them land on a target
 at a time. The view lists only candidates that can land. A queued ticket that is held, waits on a `waiver` or
-`landing-refused` decision, has a job on it, or is a release ticket whose bundle has not landed stays in the lane
+`landing-refused` decision or has a job on it stays in the lane
 without a line. So a target can show an empty list. With nothing queued the view shows the order rule and
 `Nothing is queued to merge.`
 
@@ -298,7 +296,7 @@ next. [A parked ticket](runbook.md#a-parked-ticket) says what each way back star
 review jobs, so the Sessions card's jobs and the subagents add nothing to it.*
 
 Agents shows the [jobs](../glossary.md#job) on the board in two cards, ticking each second. The Agents card holds the
-builders and reviewers, and the merge, refresh and constitution commit jobs, under a project row: the launch-slot meter,
+builders and reviewers, and the merge and constitution commit jobs, under a project row: the launch-slot meter,
 its figure ("3 / 5 workers") and "agents at most", the [concurrency limit](../glossary.md#concurrency-limit); see
 [Adjust concurrency](#adjust-concurrency). A job there that holds no launch slot, such as a merge, is tagged "not
 counted". The card's foot says which jobs the figure counts and names the tickets in progress that no job works on. The
@@ -308,7 +306,7 @@ the live sessions of each kind and how many wait on User, and links to the Intak
 A job that asks User comes first in its card, its row tinted, with an Asks User strip under it: the decision, its first
 question, the job it blocks, how long it has been open, and Answer, which opens the Questions tab. Each row leads with
 its role as an icon in the role's colours, the role's word beside it: a hammer for a builder, a magnifier for a
-reviewer, an inbox for intake, a lifebuoy for the Assistant and a flow for the pipeline agent; a merge or refresh job
+reviewer, an inbox for intake, a lifebuoy for the Assistant and a flow for the pipeline agent; a merge job
 draws its kind, a constitution commit job a document, and any other job a dot. The Sessions tallies lead with the same
 icons. Each row then shows the job's state (with a "quiet" tag while its event log stands still), its calls against its
 budget as a bar that turns to its warning colour from 80% of the budget, its subagents as squares (filled while one
@@ -518,11 +516,11 @@ Three readings trip people up.
   with its [review bar](../glossary.md#review-bar) open until it lands. So Kanban says Merge queue while Tickets and
   Progress say Reviewing, or Awaiting review on a board with no review phase. The demo board's queued tickets were
   seeded without a review, so they read Awaiting review.
-- **The Merge queue lane holds more than its view.** `reviewed` means landed on a [group](../glossary.md#group) branch
-  and waiting for its release. Those cards are in the lane but not in the merge queue view, because no Airlock is
-  waiting for them, and neither is a queued card that [cannot land](#kanban).
-- **A ticket merged to a group branch is not Done.** Done means merged to the [main line](../glossary.md#main-line). The
-  word table is in the [Glossary](../glossary.md#status-words).
+- **The Merge queue lane holds more than its view.** A queued card that [cannot land](#kanban) is in the lane but not
+  in the merge queue view, because no Airlock is waiting for it.
+- **A card in Done labelled Awaiting merge with main is not on the main line yet.** It landed on its
+  [track](../glossary.md#track) and is delivered when the track merges to main. Every other Done card is merged to the
+  [main line](../glossary.md#main-line). The word table is in the [Glossary](../glossary.md#status-words).
 
 ![The Merge queue lane is an outer box. Inside it, the merge queue view lists candidates that can land, such as #005. Beside the view, still in the lane, sit a queued #006 that is held and cannot land, and a reviewed #A waiting for its release.](../figures/running-a-board/lane-versus-view.png)
 
@@ -632,28 +630,25 @@ Use `--now` when a running install or gate process must end too, such as one tha
 
 Start Hephaestus again with `forge start`. It settles jobs that ended while it was down.
 
-## Groups and release tickets
+## Tracks
 
-A group lands tickets on a shared branch and reaches the main line in one release. Only the release ticket and the group
-tickets it depends on move to Done; any other ticket that landed on the group stays in Merge queue even though the
-release carried its code.
+A [track](../glossary.md#track) is an epic whose tickets build off and land on its own branch, `track-<key>`, and reach
+the main line together when you press Merge to main. A ticket on no track lands on the main line. The product owner
+proposes a track on its drafts; you keep the proposal, put the ticket on the main line or on another track, in ticket
+review, and the track is made when its first ticket is readied.
 
-File group tickets with `--group <name>`, mark one with `forge ticket release-of <id>`, and give that ticket
-a dependency on every group ticket it must deliver (`forge ticket depends`). The [release
-bundle](../glossary.md#release-bundle) is the [release ticket](../glossary.md#release-ticket) and the group tickets it
-reaches through dependencies.
+A ticket landed on its track is stored `reviewed`, reads Awaiting merge with main, and sits in the Done lane: it is
+delivered when its track merges to main. It lets the tickets of its own track that depend on it start; a ticket on the
+main line or on another track waits for its delivery. Merge approval never holds a landing on a track.
 
-![Three moments shown as Merge queue and Done lanes. Ticket A lands on the group. Tickets B and C land and release ticket R queues; R depends on A and B, not C. R lands on the main line: R, A and B move to Done together, and C, outside the bundle, stays in Merge queue.](../figures/running-a-board/group-on-the-board.png)
+Merge to main is offered once every ticket of the track has landed, been delivered or been abandoned. It files one
+ticket that takes the main line in, runs the board's gates, is reviewed on the whole track's change, and lands on the
+main line, delivering every ticket of the track at once. While it is open the track is frozen: nothing joins it, reopens
+on it or lands on it. Abandon the merge ticket to open the track again. Bring main in files a ticket that takes the main
+line into the track; nothing else does. A proto-track runs its own gates, which you edit at its level of the pipeline,
+and switches between kinds now or after a named ticket lands. The [CLI reference](../cli.md#tracks) has every rule.
 
-*Watch the last frame: one landing delivers the whole release bundle, and only that.*
-
-A group ticket that has landed is stored `reviewed`, reads Awaiting merge, and lets tickets that depend on it start. The
-release ticket's target in the merge queue view is the main line, while the others show `group-<name>`. It becomes a
-candidate once the rest of its bundle has landed on the group. The detail panel names a ticket's group, and the Tickets
-search covers it. A release carries the group's whole tip, which is how a ticket outside the bundle reaches the main
-line.
-
-A `cleanup-declined` notice means git kept the group's worktree or branch after the release.
+A `cleanup-declined` notice means git kept the track's worktree or branch after its merge to main.
 
 ## The same from a terminal
 

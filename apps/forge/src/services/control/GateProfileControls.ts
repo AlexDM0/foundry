@@ -1,17 +1,18 @@
 /**
- * User's gate profile kinds: a start queues one gate in one phase from the open setup's draft or the stored pipeline, on a forge over entities the
- * gate of the entity it names; a stop ends a queued run or asks Hephaestus to end a running one. Only User's press sends them, and each field of the
- * untrusted body is checked before the Board is touched.
+ * User's gate profile kinds: a start queues one gate in one phase from the open setup's draft or the stored pipeline, on a forge over
+ * entities the gate of the entity it names, and of a proto-track's own set when it names one; a stop ends a queued run or asks Hephaestus
+ * to end a running one. Only User's press sends them, and each field of the untrusted body is checked before the Board is touched.
  */
-import type { GateProfileChanged }                    from '../../domain/tracker-model/@types/BoardChanges.ts';
-import { GATE_PHASES, type GatePhase }                from '../../domain/tracker-model/@types/GatePhase.ts';
-import type { ProfiledGate }                          from '../../domain/tracker-model/@types/GateProfile.ts';
-import type { EntityKey, PipelineGate, PipelineStep } from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { ControlCommandOf as CommandOf }         from '../../shared/@types/ControlCommand.ts';
-import { EntityFoldersUtil }                          from '../../shared/utils/EntityFoldersUtil.ts';
-import type { BoardTransaction }                      from '../tracker/BoardTransaction.ts';
-import { refuseMalformedSetupCommand, textFieldOf }   from './PipelineSetupControls.ts';
-import { requireReadablePipeline }                    from './SettingControls.ts';
+import type { GateProfileChanged }                  from '../../domain/tracker-model/@types/BoardChanges.ts';
+import { GATE_PHASES, type GatePhase }              from '../../domain/tracker-model/@types/GatePhase.ts';
+import type { ProfiledGate }                        from '../../domain/tracker-model/@types/GateProfile.ts';
+import type { PipelineGate, PipelineStep }          from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineSetupLevel }                  from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { ControlCommandOf as CommandOf }       from '../../shared/@types/ControlCommand.ts';
+import { EntityFoldersUtil }                        from '../../shared/utils/EntityFoldersUtil.ts';
+import type { BoardTransaction }                    from '../tracker/BoardTransaction.ts';
+import { refuseMalformedSetupCommand, textFieldOf } from './PipelineSetupControls.ts';
+import { requireReadablePipeline }                  from './SettingControls.ts';
 
 type GateProfileStartCommand = CommandOf<'gate-profile-start'>;
 
@@ -25,8 +26,13 @@ function setupIdFieldOf(command: GateProfileStartCommand): string | null {
   return Object.hasOwn(command, 'setupId') && command.setupId === null ? null : textFieldOf(command, 'setupId');
 }
 
-function entityFieldOf(command: GateProfileStartCommand): EntityKey | null {
-  return Object.hasOwn(command, 'entity') ? textFieldOf(command, 'entity') : null;
+/** The level whose gate is profiled: an entity's, a proto-track's or the board's; naming both an entity and a track is malformed. */
+function levelFieldOf(command: GateProfileStartCommand): PipelineSetupLevel {
+  const entityKey = Object.hasOwn(command, 'entity') ? textFieldOf(command, 'entity') : undefined;
+  const epicKey   = Object.hasOwn(command, 'track') ? textFieldOf(command, 'track') : undefined;
+  if (entityKey !== undefined && epicKey !== undefined) refuseMalformedSetupCommand(command.kind, 'track');
+  if (entityKey !== undefined) return { kind: 'entity', entityKey };
+  return epicKey === undefined ? { kind: 'board' } : { kind: 'track', epicKey };
 }
 
 /** Without an entity the folder stays as the pipeline names it; an entity's is read from the repository's root. */
@@ -53,12 +59,13 @@ function startGateProfile(command: GateProfileStartCommand, change: BoardTransac
   const setupId  = setupIdFieldOf(command);
   const gateName = textFieldOf(command, 'gateName');
   const phase    = phaseFieldOf(command);
-  const entity   = entityFieldOf(command);
+  const level    = levelFieldOf(command);
   if (setupId === null) requireReadablePipeline(change);
-  const source   = change.board.gateToProfileOf(setupId, entity, gateName);
+  const source   = change.board.gateToProfileOf(setupId, level, gateName);
   return change.board.queueGateProfile({
     setupId,
-    ...(entity === null ? {} : { entity }),
+    ...(level.kind === 'entity' ? { entity: level.entityKey } : {}),
+    ...(level.kind === 'track' ? { track: level.epicKey } : {}),
     phase,
     gate:    profiledGateOf(source.gate, source.firstHome),
     prepare: preparedStepsOf(source.pipeline.prepare, source.firstHome),

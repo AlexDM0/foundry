@@ -14,6 +14,7 @@
 .board-merge-line:last-child { border-bottom: 0; }
 .board-merge-files { font: var(--fs-micro)/1.5 var(--font-mono); color: var(--ink-muted); overflow-wrap: anywhere; }
 .board-merge-causes { color: var(--ink-muted); }
+.board-merge-track { font-family: var(--font-mono); color: var(--ink); }
 .board-merge-section { border-top: 1px solid var(--line); padding-top: var(--sp-3); }
 .board-merge-section-title { margin: 0 0 var(--sp-2); font-size: var(--fs-micro); line-height: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-4); }
 .board-merge-pairwise { font-size: var(--fs-small); color: var(--ink-muted); }

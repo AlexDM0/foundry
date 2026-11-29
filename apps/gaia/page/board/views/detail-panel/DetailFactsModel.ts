@@ -1,6 +1,6 @@
 /**
  * The parts every form of the detail panel is built from: stamps shortened through `TimeUtil` and never re-parsed, the facts lines, a
- * group's integration worded as where the ticket lands, and the log lines `LogClaimUtil` claims.
+ * track ticket's landing worded as where it lands and when it is delivered, and the log lines `LogClaimUtil` claims.
  */
 import type { BoardDocument }       from '../../../@types/board/BoardDocument.ts';
 import type { BoardLimitsDocument } from '../../../@types/board/BoardFactDocuments.ts';
@@ -10,17 +10,15 @@ import type {
   BoardTaskDocument,
   BoardTicketDocument
 } from '../../../@types/board/BoardTicketDocuments.ts';
-import type { BoardDisplayState } from '../../../@types/board/BoardVocabulary.ts';
-import type { DetailItem }        from '../../shared/routing/DetailRoute.ts';
-import { RowLabelUtil }           from '../../utils/RowLabelUtil.ts';
-import { TimeUtil }               from '../../utils/TimeUtil.ts';
-import { LogClaimUtil }           from './LogClaimUtil.ts';
+import type { BoardDisplayState }      from '../../../@types/board/BoardVocabulary.ts';
+import { EpicChipUtil, type EpicMark } from '../../chips/EpicChipUtil.ts';
+import type { DetailItem }             from '../../shared/routing/DetailRoute.ts';
+import { RowLabelUtil }                from '../../utils/RowLabelUtil.ts';
+import { TimeUtil }                    from '../../utils/TimeUtil.ts';
+import { LogClaimUtil }                from './LogClaimUtil.ts';
 
 /** The word a closing event is stamped with: a delivery reads as its state's label does, so the panel never says "delivered". */
 export const CLOSING_EVENT_WORD = Object.freeze({ delivered: 'done', abandoned: 'abandoned' } as const);
-
-/** `docs/cli.md`'s bare name for the branch a group's bundle is built on; a namespaced board's sits under its namespace (`src/shared/BranchNames.ts`). */
-const GROUP_BRANCH_PREFIX = 'group-';
 
 const HELD_WITHOUT_REASON_TEXT = 'no reason given';
 
@@ -44,22 +42,25 @@ export interface DetailLinkModel {
 }
 
 /**
- * Where a group's ticket lands: `lands-together` on the group branch, released with the release ticket in `links` (none yet when empty),
- * or, on the release ticket itself, `releases` the branch with the other members in `links`. Each fact layout words it.
+ * Where a track's ticket lands, on the branch the forge names: a ticket of the track `lands-on-track` and, once there, `landed-on-track`,
+ * both delivered when the track merges to main, by the open merge ticket in `links` while one runs; the track's own merge tickets
+ * `merge-to-main` and `bring-main-in`. Each fact layout words it.
  */
-export interface IntegrationModel {
+export interface TrackLandingModel {
   readonly branch:   string;
-  readonly relation: 'lands-together' | 'releases';
+  readonly relation: TrackLandingRelationKind;
   readonly links:    readonly DetailLinkModel[];
 }
+
+export type TrackLandingRelationKind = 'lands-on-track' | 'landed-on-track' | 'merge-to-main' | 'bring-main-in';
 
 /** Each fact may carry a second line, which only the grid layout shows; `figure` sets a text fact's value in the mono face there. */
 export type DetailFactModel =
   | { readonly kind: 'text'; readonly label: string; readonly text: string; readonly title?: string; readonly figure?: true; readonly secondaryText?: string }
   | { readonly kind: 'stamp'; readonly label: string; readonly stamp: StampModel; readonly secondaryText?: string }
   | { readonly kind: 'links'; readonly label: string; readonly links: readonly DetailLinkModel[]; readonly secondaryText?: string }
-  | { readonly kind: 'epics'; readonly label: string; readonly epics: readonly BoardEpicDocument[]; readonly secondaryText?: string }
-  | { readonly kind: 'integration'; readonly label: string; readonly integration: IntegrationModel; readonly secondaryText?: string };
+  | { readonly kind: 'epics'; readonly label: string; readonly epics: readonly EpicMark[]; readonly secondaryText?: string }
+  | { readonly kind: 'track-landing'; readonly label: string; readonly trackLanding: TrackLandingModel; readonly secondaryText?: string };
 
 export interface LogLineModel {
   readonly key:   string;
@@ -100,8 +101,8 @@ function heldFactsOf(ticket: BoardTicketDocument): DetailFactModel[] {
   return ticket.hold === null ? [] : textFactsOf([['held', ticket.hold === '' ? HELD_WITHOUT_REASON_TEXT : ticket.hold]]);
 }
 
-function epicsOf(ticket: BoardTicketDocument, boardEpics: readonly BoardEpicDocument[]): BoardEpicDocument[] {
-  return ticket.epics.flatMap((key) => boardEpics.filter((epic) => epic.key === key));
+function epicsOf(ticket: BoardTicketDocument, boardEpics: readonly BoardEpicDocument[]): EpicMark[] {
+  return ticket.epics.flatMap((key) => boardEpics.filter((epic) => epic.key === key)).map(EpicChipUtil.markOf);
 }
 
 function epicFactsOf(ticket: BoardTicketDocument, boardEpics: readonly BoardEpicDocument[]): DetailFactModel[] {
@@ -109,22 +110,18 @@ function epicFactsOf(ticket: BoardTicketDocument, boardEpics: readonly BoardEpic
   return epics.length === 0 ? [] : [{ kind: 'epics', label: 'epics', epics }];
 }
 
-/** Only an open marked ticket is the group's release ticket: a closed one's mark is history, so the group then has none. */
-function integrationOf(ticket: BoardTicketDocument, allTickets: readonly BoardTicketDocument[], form: TicketLinkForm): IntegrationModel | null {
-  const { group } = ticket;
-  if (group === null || group === '') return null;
-  const members = allTickets.filter((candidate) => candidate.group === group);
-  const releaseTicket = members.find((candidate) => candidate.releasesGroup && !candidate.facts.isClosed);
-  const branch = `${GROUP_BRANCH_PREFIX}${group}`;
-  if (releaseTicket?.id === ticket.id) {
-    return { branch, relation: 'releases', links: ticketLinksOf(members.filter((candidate) => candidate.id !== ticket.id).map((candidate) => candidate.id), form) };
-  }
-  return { branch, relation: 'lands-together', links: releaseTicket === undefined ? [] : ticketLinksOf([releaseTicket.id], form) };
+/** The track's merge ticket names the merge; a ticket of the track lands on it, and is delivered when the track merges to main. */
+function trackLandingOf(ticket: BoardTicketDocument, boardEpics: readonly BoardEpicDocument[], form: TicketLinkForm): TrackLandingModel | null {
+  const track = boardEpics.find((epic) => epic.key === ticket.track)?.track ?? null;
+  if (track === null) return null;
+  if (ticket.trackMerge !== null) return { branch: track.branch, relation: ticket.trackMerge, links: [] };
+  const mergeTicketIds = track.mergeTicketId === null ? [] : [track.mergeTicketId];
+  return { branch: track.branch, relation: ticket.status === 'reviewed' ? 'landed-on-track' : 'lands-on-track', links: ticketLinksOf(mergeTicketIds, form) };
 }
 
-function integrationFactsOf(ticket: BoardTicketDocument, allTickets: readonly BoardTicketDocument[], form: TicketLinkForm): DetailFactModel[] {
-  const integration = integrationOf(ticket, allTickets, form);
-  return integration === null ? [] : [{ kind: 'integration', label: 'integration', integration }];
+function trackLandingFactsOf(ticket: BoardTicketDocument, boardEpics: readonly BoardEpicDocument[], form: TicketLinkForm): DetailFactModel[] {
+  const trackLanding = trackLandingOf(ticket, boardEpics, form);
+  return trackLanding === null ? [] : [{ kind: 'track-landing', label: 'track', trackLanding }];
 }
 
 /** The domains a ticket's sessions may reach, last. */
@@ -190,8 +187,8 @@ export const DetailFactsModel = Object.freeze({
   taskFactsOf,
   heldFactsOf,
   epicFactsOf,
-  integrationOf,
-  integrationFactsOf,
+  trackLandingOf,
+  trackLandingFactsOf,
   networkFactsOf,
   pausedStampOf,
   pauseFactsOf,

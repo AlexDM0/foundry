@@ -5,6 +5,8 @@ import type {
   JobOutcome,
   JobRole,
   JobState,
+  RetiredJobKind,
+  RetiredJobOutcome,
   JobNotLaunchedCause,
   JobStopMode,
   LandingKind,
@@ -22,7 +24,6 @@ export const JOB_KINDS = [
   'review',
   'merge',
   'merge-agent',
-  'refresh',
   'constitution-commit',
   'assistant',
   'product-owner',
@@ -30,6 +31,9 @@ export const JOB_KINDS = [
   'document-agent',
   'effect-reading',
 ] as const satisfies readonly JobKind[];
+
+/** Kinds a `log.jsonl` from before tracks holds: read, never launched, never reopened. */
+export const RETIRED_JOB_KINDS = ['refresh'] as const satisfies readonly RetiredJobKind[];
 
 export const JOB_ROLES = [
   'builder',
@@ -68,7 +72,6 @@ export const JOB_OUTCOMES = [
   'cannot-resolve',
   'landed',
   'integrated',
-  'refreshed',
   'committed',
   'wound-down',
   'needs-declared',
@@ -80,6 +83,9 @@ export const JOB_OUTCOMES = [
   'stopped',
   'closed',
 ] as const satisfies readonly JobOutcome[];
+
+/** Outcomes a `log.jsonl` from before tracks holds: read, never written. */
+export const RETIRED_JOB_OUTCOMES = ['refreshed'] as const satisfies readonly RetiredJobOutcome[];
 
 export const INTERRUPTION_CAUSES = [
   'talos-lost',

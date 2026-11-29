@@ -376,6 +376,29 @@ describe('a readable record', () => {
     expect(keys.slice(keys.indexOf('applyRequest'), keys.indexOf('nextNumbers') + 1)).toEqual(['applyRequest', 'entities', 'openedAtEntity', 'nextNumbers']);
   });
 
+  test('a record opened at a proto-track keeps its track keys after the parts and writes back byte for byte', () => {
+    const check = {
+      draftRevision: 1, gateNames: ['test'], state: 'queued' as const, result: null, reason: null
+    };
+    const openedAtTrack: PipelineSetup = {
+      ...EXAMPLE_SETUP,
+      mode:                   'update',
+      openedAtTrack:          'checkout-redesign',
+      trackBaseContentHashes: { 'checkout-redesign': '0123456789abcdef' },
+      tracks:                 { 'checkout-redesign': { check }, 'search': {} },
+    };
+    const text = PipelineSetupFile.contentsOf(openedAtTrack);
+    writeFileSync(setupFilePath, text);
+
+    const reading = PipelineSetupFile.read(setupFilePath);
+
+    expect(reading).toEqual({ verdict: 'readable', setup: openedAtTrack });
+    if (reading.verdict !== 'readable') throw new Error('the record did not read');
+    expect(PipelineSetupFile.contentsOf(reading.setup)).toBe(text);
+    const keys = Object.keys(JSON.parse(text) as object);
+    expect(keys.slice(keys.indexOf('openedAtTrack'), keys.indexOf('nextNumbers') + 1)).toEqual(['openedAtTrack', 'trackBaseContentHashes', 'tracks', 'nextNumbers']);
+  });
+
   test('edits stored without a batch read, then write back byte for byte with no batch key', () => {
     writeFileSync(setupFilePath, STORED_EDITS_BEFORE_BATCH_TEXT);
 

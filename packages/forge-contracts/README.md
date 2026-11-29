@@ -17,8 +17,8 @@ names no client.
 | `forge-contracts/ForgeControlCommand` | the bodies of `POST /api/v3/commands` |
 | `forge-contracts/ForgeControlCommandKinds` | `FORGE_CONTROL_COMMAND_KINDS`, every kind a client may send to `POST /api/v3/commands`: the control kinds, then the board kinds |
 | `forge-contracts/ForgeRefusalDocument` | a refusal as forge serves it from forge 1.21: its reason code, its fields and the sentence its command line prints, as `POST /api/v3/commands` answers it |
-| `forge-contracts/ForgeBoardDocument` | the board document, `GET /api/v4/board` from forge 1.21: a board's every fact a view reads, its parts in the seven files below |
-| `forge-contracts/BoardPageDocuments` | the board document's `page`: the tickets, the task rows, the worded log, the epics, the open filing drafts and the Board's facts of each row and ticket |
+| `forge-contracts/ForgeBoardDocument` | the board document, `GET /api/v5/board` from forge 5.0: a board's every fact a view reads, its parts in the seven files below |
+| `forge-contracts/BoardPageDocuments` | the board document's `page`: the tickets with their tracks, the task rows, the worded log, the epics with their tracks, the open filing drafts and the Board's facts of each row and ticket |
 | `forge-contracts/BoardJobDocuments` | the board document's jobs with their live facts, the jobs that left the board, and each open ticket's forecast |
 | `forge-contracts/BoardConversationDocuments` | the board document's open decisions and incidents, the records a settled one leaves, and the picture limits |
 | `forge-contracts/BoardPipelineDocuments` | the board document's pipeline facts: the stored pipeline, the open setup record with its entity refusals and its Apply refusal, the flow, the gates' runs and the pipeline's records; and `PipelineDraftEditDocument`, the typed draft edit a `pipeline-draft-edit` carries |

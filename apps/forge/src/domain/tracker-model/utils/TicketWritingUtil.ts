@@ -41,7 +41,8 @@ function documentReadingRuleOf(
 ): DocumentReadingRule {
   const readingRole = documentReadingRoleOf(role);
   if (FIXED_DOCUMENTS_OF_ROLE[readingRole].includes(document)) return DEFAULT_DOCUMENTS_OF_ROLE[readingRole][document];
-  const ticketPipeline = pipeline === null ? null : PipelineUtil.ticketPipelineOf(pipeline, entityKey);
+  // A track's own set holds gates and phases only, never the agents' settings, so the rule reads no track.
+  const ticketPipeline = pipeline === null ? null : PipelineUtil.ticketPipelineOf(pipeline, entityKey, null);
   return ticketPipeline?.agents?.[readingRole]?.documents?.[document] ?? DEFAULT_DOCUMENTS_OF_ROLE[readingRole][document];
 }
 

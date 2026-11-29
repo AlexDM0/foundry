@@ -1,5 +1,6 @@
-/** Where a ticket merges: its group's branch, or the main line for a ticket with no group and a group's release ticket. */
+/** Where a ticket lands: its track's branch, or the main line for a ticket on no track and a track's merge-to-main ticket. */
 import type { MergeTargetOf } from '../../domain/tracker-model/AirlockClaims.ts';
+import { TicketLineUtil }     from '../../domain/tracker-model/utils/TicketLineUtil.ts';
 import { GitProcess }         from '../../lib/git/GitProcess.ts';
 
 const DEFAULT_MAIN_LINE = 'main';
@@ -10,6 +11,6 @@ export function mainLineOf(repositoryRoot: string): string {
   return GitProcess.succeeded(head) && head.standardOutput.trim() !== '' ? head.standardOutput.trim() : DEFAULT_MAIN_LINE;
 }
 
-export function mergeTargetRuleOf(mainLine: string, groupTargetPrefix: string): MergeTargetOf {
-  return (ticket) => (ticket.group === undefined || ticket.releasesGroup === true ? mainLine : `${groupTargetPrefix}${ticket.group}`);
+export function mergeTargetRuleOf(mainLine: string, trackBranchPrefix: string): MergeTargetOf {
+  return (line) => TicketLineUtil.targetBranchOf(line, { mainLine, trackBranchPrefix });
 }

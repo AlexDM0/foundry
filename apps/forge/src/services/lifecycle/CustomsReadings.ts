@@ -78,8 +78,10 @@ function gitFields(directory: string, gitArguments: readonly string[]): string[]
 }
 
 /** A merge job's own commits leave out every commit the target tip holds, so the target's history is never judged as the job's. */
-function rangeArgumentsOf({ startCommit, merge }: RangeSubject): string[] {
-  return merge === undefined ? [`${startCommit}..HEAD`] : [`${startCommit}..HEAD`, `^${merge.targetTip}`];
+/** The job's own commits: an Airlock agent's past the target tip it merged, a track-merge ticket's past the main tip its line merge took. */
+function rangeArgumentsOf({ startCommit, merge, mergedLineTip }: RangeSubject): string[] {
+  const excludedTips = [...merge === undefined ? [] : [merge.targetTip], ...mergedLineTip === undefined ? [] : [mergedLineTip]];
+  return [`${startCommit}..HEAD`, ...excludedTips.map((tip) => `^${tip}`)];
 }
 
 function rangeOf(subject: RangeSubject): string {
@@ -131,7 +133,11 @@ function pathsTheBranchChangedPast(subject: RangeSubject, target: string): strin
   const pathsOfOwnCommits = gitLines(subject.worktreePath, ['log', '--name-only', '--no-renames', '--format=', ...rangeArgumentsOf(subject), `^${target}`, '--']);
   const pathsAgainstTarget = gitLines(subject.worktreePath, ['diff', '--name-only', '--no-renames', base.standardOutput.trim(), 'HEAD', '--']);
   if (pathsOfOwnCommits === null || pathsAgainstTarget === null) return null;
-  return [...new Set([...pathsOfOwnCommits, ...pathsAgainstTarget])];
+  if (subject.mergedLineTip === undefined) return [...new Set([...pathsOfOwnCommits, ...pathsAgainstTarget])];
+  // A path the branch takes from the main tip unchanged is main's work, not the resolution's: only what differs from both sides counts.
+  const pathsAgainstTheMainTip = gitLines(subject.worktreePath, ['diff', '--name-only', '--no-renames', subject.mergedLineTip, 'HEAD', '--']);
+  if (pathsAgainstTheMainTip === null) return null;
+  return [...new Set([...pathsOfOwnCommits, ...pathsAgainstTarget.filter((path) => pathsAgainstTheMainTip.includes(path))])];
 }
 
 /**

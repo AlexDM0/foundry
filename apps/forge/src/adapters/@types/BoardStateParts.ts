@@ -1,10 +1,12 @@
 /**
  * The parts of Hephaestus's `BoardState` document that its readers map: each job with its live facts, the jobs that left the board, the
- * merge queue, Hephaestus, the usage windows and the picture limits. Hephaestus's services build them; an adapter maps them into the
- * contract's board document.
+ * merge queue, Hephaestus, the usage windows, the picture limits and git's facts of each track's branch. Hephaestus's services build
+ * them; an adapter maps them into the contract's board document.
  */
 import type { InterruptionCause, Job, LostLineKind } from '../../domain/tracker-model/@types/Job.ts';
 import type { TicketPriority }                       from '../../domain/tracker-model/@types/Ticket.ts';
+import type { TrackCommandKind }                     from '../../domain/tracker-model/@types/Track.ts';
+import type { BoardRefusalDetail }                   from '../../domain/tracker-model/BoardRefusal.ts';
 import type { MergeForecast, PairwiseConflict }      from '../../domain/tracker-model/utils/MergeQueueUtil.ts';
 import type { TranscriptRole }                       from '../../shared/@types/TranscriptEntry.ts';
 
@@ -144,7 +146,7 @@ export interface MergeTargetFacts {
 export interface MergeQueueFacts {
   /** In-review tickets queued for a merge, in board order. */
   queuedTicketIds: string[];
-  /** Each merge or refresh job holding its target's slot. */
+  /** Each merge job holding its target's slot. */
   slots:           { jobId: string; target: string; phase: string }[];
   /** Every target with a slot holder or a queued ticket; empty when the reading carries no forecasting. */
   targets:         MergeTargetFacts[];
@@ -186,3 +188,17 @@ export interface EndedJob {
   cause:     string | null;
   endedAt:   string;
 }
+
+/** What git tells of one track's branch, read outside the hold. */
+export interface TrackBranchFacts {
+  /** The branch as git names it, the board's namespace included. */
+  branch:      string;
+  aheadOfMain: number | null;
+  behindMain:  number | null;
+}
+
+/** By epic key, one per track epic. */
+export type TrackBranchFactsByEpicKey = Readonly<Record<string, TrackBranchFacts>>;
+
+/** By epic key, the refusal each track command would meet now; `null` where it would proceed. */
+export type TrackCommandRefusals = Readonly<Record<string, Readonly<Record<TrackCommandKind, BoardRefusalDetail | null>>>>;

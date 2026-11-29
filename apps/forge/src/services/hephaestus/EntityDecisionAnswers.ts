@@ -10,6 +10,7 @@ import type { DecisionDraft, DecisionWording }                                  
 import type { Board }                                                                 from '../../domain/tracker-model/Board.ts';
 import { DECISION_KINDS_ACTED_ON, type DecisionKindActedOn, ENTITY_DECISION_ANSWERS } from '../../domain/tracker-model/constants/EntityDecisionAnswers.ts';
 import { TICKET_STATUSES_THAT_CLOSE_A_TICKET }                                        from '../../domain/tracker-model/constants/Statuses.ts';
+import { TicketLineUtil }                                                             from '../../domain/tracker-model/utils/TicketLineUtil.ts';
 import { GitProcess }                                                                 from '../../lib/git/GitProcess.ts';
 import type { BranchNames }                                                           from '../../shared/BranchNames.ts';
 import type { BoardTransaction }                                                      from '../tracker/BoardTransaction.ts';
@@ -43,7 +44,7 @@ export interface EntityDecisionAnswerContext {
   decisionWordingOf:     (draft: DecisionDraft) => DecisionWording;
   packageNeedWordingOf:  (facts: PackageNeedFacts) => PackageNeedWording;
   dependentFixWordingOf: DependentFixContext['dependentFixWordingOf'];
-  branchNames:           Pick<BranchNames, 'ticketBranchOf' | 'groupTargetPrefix'>;
+  branchNames:           Pick<BranchNames, 'ticketBranchOf' | 'trackBranchPrefix'>;
   mainLine:              string;
   repositoryRoot:        string;
 }
@@ -57,8 +58,8 @@ export interface AnswerToActOn {
 }
 
 /**
- * What the ticket's act logs, or its launch: any of them after the answer shows the answer was acted on. Not `ticket-grouped`, which User's
- * own `ticket group` logs too, so grouping the ticket before the next pass never drops the answer.
+ * What the ticket's act logs, or its launch: any of them after the answer shows the answer was acted on. Not a move of the ticket's line,
+ * which User's own commands log too, so a line set before the next pass never drops the answer.
  */
 const RECORDS_THAT_ACT_ON_AN_ANSWER: readonly LogRecord['kind'][] = [
   'entity-assigned', 'stage-started', 'seal-lifted', 'ticket-abandoned', 'dependent-fix-filed'
@@ -128,8 +129,7 @@ function actOnWorkInOtherEntity(board: Board, answer: AnswerToActOn, at: string)
 
 /** The ticket's change of the package's homes past its target, as git shows it; empty when git cannot tell. */
 function proposalOf(board: Board, context: EntityDecisionAnswerContext, ticketId: string, packageEntity: EntityKey): string {
-  const group = board.tickets().find((ticket) => ticket.frontmatter.id === ticketId)?.frontmatter.group;
-  const target = group === undefined ? context.mainLine : `${context.branchNames.groupTargetPrefix}${group}`;
+  const target = TicketLineUtil.targetBranchOf(board.ticketLineOf(ticketId), { mainLine: context.mainLine, trackBranchPrefix: context.branchNames.trackBranchPrefix });
   const pathspecs = CrossingStages.sealPathspecsOf(board.pipeline(), packageEntity);
   const run = GitProcess.run(context.repositoryRoot, ['diff', '--no-ext-diff', `${target}...${context.branchNames.ticketBranchOf(ticketId)}`, '--', ...pathspecs]);
   return GitProcess.succeeded(run) ? run.standardOutput : '';
@@ -218,8 +218,8 @@ function actOnWhitelistRemoved(change: BoardTransaction, context: EntityDecision
 }
 
 /**
- * The dependent's fix ticket goes into the ticket's group, waiting on it, and the group's release lands both; the ticket's next package
- * build leaves out that dependent's gates, which run at the release. Abandoning abandons the ticket.
+ * The dependent's fix ticket goes on the ticket's track, waiting on it, and the track's Merge to main lands both; the ticket's next package
+ * build leaves out that dependent's gates, which run at the merge to main. Abandoning abandons the ticket.
  */
 function actOnDependentBroken(change: BoardTransaction, context: EntityDecisionAnswerContext, answer: AnswerToActOn): void {
   if (answer.answer === ENTITY_DECISION_ANSWERS.abandon) {

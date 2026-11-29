@@ -5,15 +5,16 @@
 import { Fragment, type ReactNode } from 'react';
 import { FactList, Stamp }          from '../../../lib/design-system/DesignSystemInterface.ts';
 
-import { EpicChips }        from '../../chips/EpicChips.tsx';
-import { useBoardHrefOf }   from '../../shared/routing/BoardRouteLinks.ts';
-import { DetailRoute }      from '../../shared/routing/DetailRoute.ts';
-import { useDetailRouting } from '../../shared/routing/DetailRouting.ts';
+import { EpicChips }         from '../../chips/EpicChips.tsx';
+import { useBoardHrefOf }    from '../../shared/routing/BoardRouteLinks.ts';
+import { DetailRoute }       from '../../shared/routing/DetailRoute.ts';
+import { useDetailRouting }  from '../../shared/routing/DetailRouting.ts';
 import type {
   DetailFactModel,
   DetailLinkModel,
-  IntegrationModel,
-  LogLineModel
+  LogLineModel,
+  TrackLandingModel,
+  TrackLandingRelationKind
 } from './DetailFactsModel.ts';
 import type { TextPartModel } from './TicketOverviewModel.ts';
 
@@ -36,28 +37,40 @@ export function DetailLinks({ links }: { readonly links: readonly DetailLinkMode
   );
 }
 
-/** The row form's one line: `lands together on group-x, released with #N`, `…, no release ticket yet`, or `releases group-x with #A, #B`. */
-function InlineIntegration({ integration }: { readonly integration: IntegrationModel }) {
-  const { branch, relation, links } = integration;
-  let between = ', no release ticket yet';
-  if (relation === 'releases') between = ' with ';
-  else if (links.length > 0) between = ', released with ';
+/** "merges track-x into main", "brings main into track-x", "lands on track-x" or "landed on track-x"; the delivery after it. */
+function TrackLandingRelation({ trackLanding }: { readonly trackLanding: TrackLandingModel }) {
+  const { relation, links } = trackLanding;
+  if (relation === 'merge-to-main' || relation === 'bring-main-in') return null;
+  if (links.length === 0) return <>delivered when the track merges to main</>;
+  return <>delivered when <DetailLinks links={links} /> merges the track to main</>;
+}
+
+const TRACK_LANDING_LEADS: Readonly<Record<TrackLandingRelationKind, readonly [string, string]>> = {
+  'lands-on-track':  ['lands on ', ''],
+  'landed-on-track': ['landed on ', ''],
+  'merge-to-main':   ['merges ', ' into main'],
+  'bring-main-in':   ['brings main into ', ''],
+};
+
+/** The row form's one line: the relation around the branch, then when a ticket of the track is delivered. */
+function InlineTrackLanding({ trackLanding }: { readonly trackLanding: TrackLandingModel }) {
+  const [lead, tail] = TRACK_LANDING_LEADS[trackLanding.relation];
+  const isMergeTicket = trackLanding.relation === 'merge-to-main' || trackLanding.relation === 'bring-main-in';
   return (
-    <span className="board-integration">
-      {relation === 'releases' ? 'releases ' : 'lands together on '}
-      <span className="board-integration-branch">{branch}</span>
-      {between}
-      <DetailLinks links={links} />
+    <span className="board-track-landing">
+      {lead}
+      <span className="board-track-landing-branch">{trackLanding.branch}</span>
+      {tail}
+      {isMergeTicket ? null : <>; <TrackLandingRelation trackLanding={trackLanding} /></>}
     </span>
   );
 }
 
-/** The grid's second line under the branch: `lands together, no release ticket yet`, `lands together, released with #N` or `releases it with #A, #B`. */
-function IntegrationRelation({ integration }: { readonly integration: IntegrationModel }) {
-  const { relation, links } = integration;
-  if (relation === 'releases') return <>releases it with <DetailLinks links={links} /></>;
-  if (links.length === 0) return <>lands together, no release ticket yet</>;
-  return <>lands together, released with <DetailLinks links={links} /></>;
+/** The grid's second line under the branch: the relation in words. */
+function TrackLandingSecondLine({ trackLanding }: { readonly trackLanding: TrackLandingModel }) {
+  if (trackLanding.relation === 'merge-to-main') return <>merges the track into main</>;
+  if (trackLanding.relation === 'bring-main-in') return <>brings main into the track</>;
+  return <>{trackLanding.relation === 'landed-on-track' ? 'landed; ' : 'lands there; '}<TrackLandingRelation trackLanding={trackLanding} /></>;
 }
 
 type FactLayout = 'inline' | 'grid';
@@ -70,8 +83,8 @@ function FactValue({ fact, layout }: { readonly fact: DetailFactModel; readonly 
       return layout === 'grid' ? <span className="board-detail-figure"><DetailLinks links={fact.links} /></span> : <DetailLinks links={fact.links} />;
     case 'epics':
       return <EpicChips epics={fact.epics} />;
-    case 'integration':
-      return layout === 'grid' ? <span className="board-detail-figure">{fact.integration.branch}</span> : <InlineIntegration integration={fact.integration} />;
+    case 'track-landing':
+      return layout === 'grid' ? <span className="board-detail-figure">{fact.trackLanding.branch}</span> : <InlineTrackLanding trackLanding={fact.trackLanding} />;
     default:
       if (layout === 'grid' && fact.figure === true) return <span className="board-detail-figure" title={fact.title}>{fact.text}</span>;
       return fact.title === undefined ? <>{fact.text}</> : <span title={fact.title}>{fact.text}</span>;
@@ -79,7 +92,7 @@ function FactValue({ fact, layout }: { readonly fact: DetailFactModel; readonly 
 }
 
 function secondaryOf(fact: DetailFactModel): ReactNode {
-  if (fact.kind === 'integration') return <IntegrationRelation integration={fact.integration} />;
+  if (fact.kind === 'track-landing') return <TrackLandingSecondLine trackLanding={fact.trackLanding} />;
   return fact.secondaryText;
 }
 

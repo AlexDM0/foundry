@@ -1,8 +1,7 @@
 /**
- * The recorded git answers of one ticket's Airlock on the main line, one set for each state its repository is in, and the ordered stage of
- * a group refresh that stops on a conflict, for a harness of `createRecordedAirlocksHarness`. Test-only.
+ * The recorded git answers of one ticket's Airlock on the main line, one set for each state its repository is in, for a harness of
+ * `createRecordedAirlocksHarness`. Test-only.
  */
-import { join } from 'node:path';
 
 import {
   ancestryAsked,
@@ -23,14 +22,14 @@ import {
   type RecordedGitStage,
   type RecordedGitStep
 } from '../../../testing/RecordedGit.ts';
-import { RECORDED_AIRLOCK_IDS, type AirlocksHarness } from './AirlocksHarness.ts';
+import { RECORDED_AIRLOCK_IDS } from './AirlocksHarness.ts';
 
 const MAIN_LINE = 'main';
 const CONFLICTED_FILE = 'shared.txt';
 const BASE_FILE = 'base.ts';
 
 const {
-  MAIN_TIP, TICKET_TIP, GROUP_TIP, MERGED_TIP, TICKET_TREE, MERGED_TREE
+  MAIN_TIP, TICKET_TIP, MERGED_TIP, TICKET_TREE, MERGED_TREE
 } = RECORDED_AIRLOCK_IDS;
 
 function mergeTree(target: string, branch: string, conflicts: boolean): RecordedGitStep {
@@ -316,27 +315,4 @@ export const AirlockAnswerSets = {
     commitResolved(TICKET_TIP, TICKET_TIP),
     { gitArguments: ['reset', '--hard', '--quiet', TICKET_TIP], answeredAs: GIT_CALL_SHAPES.HARD_RESET_TO_A_COMMIT },
   ],
-
-  /** A group refresh of `group-<group>` whose merge-in of the main line conflicts, in the order it asks: aborted, reset and removed. */
-  conflictingGroupRefresh: (harness: AirlocksHarness, group: string): RecordedGitStage => {
-    const groupBranch = `group-${group}`;
-    const refreshWorktree = join(`${harness.repository}-worktrees`, `refresh-${groupBranch}`);
-    const bothTips = [commitResolved(`refs/heads/${groupBranch}`, GROUP_TIP), commitResolved(`refs/heads/${MAIN_LINE}`, MAIN_TIP)];
-    return [
-      ...bothTips,
-      { gitArguments: ['rev-list', '--count', `${groupBranch}..${MAIN_LINE}`], answeredAs: GIT_CALL_SHAPES.COMMITS_AHEAD_ONE },
-      mergeTree(groupBranch, MAIN_LINE, true),
-      ...bothTips,
-      { gitArguments: ['worktree', 'add', '--quiet', '--detach', refreshWorktree, GROUP_TIP], answeredAs: GIT_CALL_SHAPES.WORKTREE_ADD_DETACHED, leavesFolder: refreshWorktree },
-      revisionMissing('MERGE_HEAD'),
-      commitResolved(MAIN_TIP, MAIN_TIP),
-      commitResolved('HEAD', GROUP_TIP),
-      ancestryAsked(MAIN_TIP, GROUP_TIP, false),
-      ...mergeInOfAConflict(MAIN_TIP),
-      ...mergeInAborted(MAIN_TIP, GROUP_TIP),
-      { gitArguments: ['worktree', 'remove', refreshWorktree], answeredAs: GIT_CALL_SHAPES.WORKTREE_REMOVE_OF_A_CLEAN_WORKTREE, removesFolder: refreshWorktree },
-      ...bothTips,
-      ...bothTips,
-    ];
-  },
 } as const;

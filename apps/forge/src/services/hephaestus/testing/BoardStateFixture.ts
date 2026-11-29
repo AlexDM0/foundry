@@ -240,7 +240,7 @@ export function boardDocumentSourceFixture(): BoardDocumentSource {
     },
   });
   return {
-    state, board, logRecords: LOG_RECORDS, now: new Date(AT)
+    state, board, logRecords: LOG_RECORDS, trackBranchFacts: {}, now: new Date(AT)
   };
 }
 

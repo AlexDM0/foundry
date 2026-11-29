@@ -1,7 +1,7 @@
 /**
  * The Playbook's rules for a need on a pipeline with entities, each watched failing under its line's mutant: an unsettled need holds its
- * ticket, a `needs-declared` build reruns its stage once its needs are delivered, a need's ticket takes the highest waiting priority, and
- * an abandoned need opens a decision that holds the ticket.
+ * ticket, a `needs-declared` build reruns its stage once its needs are delivered or landed on its track, a need's ticket takes the highest
+ * waiting priority, and an abandoned need opens a decision that holds the ticket.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -59,7 +59,7 @@ const CLAIMS: NeedClaim[] = [
     name:   'on a pipeline with entities a started ticket whose need is unsettled launches nothing',
     facts:  factsWith({ pipelineHasEntities: true, tickets: [WAITING_TICKET, needTicket('in-progress')], logRecords: NEED_DECLARED }),
     holds:  launchesExactly([]),
-    mutant: policyLine('  if (facts.pipelineHasEntities && waitsOnADependency(ticket, facts)) return null;\n', ''),
+    mutant: policyLine('  if (buildsInAnEntity && waitsOnADependency(ticket, facts)) return null;\n', ''),
   },
   {
     name:  'on a pipeline with entities a ticket in review with an unsettled dependency gets no review',
@@ -70,7 +70,7 @@ const CLAIMS: NeedClaim[] = [
       concurrencyLimit:    1,
     }),
     holds:  launchesExactly(['002']),
-    mutant: policyLine('  if (facts.pipelineHasEntities && waitsOnADependency(ticket, facts)) return null;\n', ''),
+    mutant: policyLine('  if (buildsInAnEntity && waitsOnADependency(ticket, facts)) return null;\n', ''),
   },
   {
     name:  'a forge without entities keeps today\'s rebuild and review of a started ticket with an unsettled dependency',
@@ -79,19 +79,32 @@ const CLAIMS: NeedClaim[] = [
       logRecords: finishedJobRecords('J1', 'build', '001', 'failed'),
     }),
     holds:  launchesExactly(['002', '001']),
-    mutant: policyLine('  if (facts.pipelineHasEntities && waitsOnADependency', '  if (waitsOnADependency'),
+    mutant: policyLine('  if (buildsInAnEntity && waitsOnADependency', '  if (waitsOnADependency'),
   },
   {
     name:   'a need\'s ticket that is only reviewed, so not yet on the main line, still holds the ticket that waits on it',
     facts:  factsWith({ pipelineHasEntities: true, tickets: [WAITING_TICKET, needTicket('reviewed')], logRecords: NEED_DECLARED }),
     holds:  launchesExactly([]),
-    mutant: policyLine('  return needTicketIdsOf(ticket, facts).some((needTicketId) => facts.statusById.get(needTicketId) !== NEED_SETTLING_STATUS);\n', '  return false;\n'),
+    mutant: policyLine('  return needTicketIdsOf(ticket, facts).some((needTicketId) => !needSettlesFor(needTicketId, ticket, facts));\n', '  return false;\n'),
+  },
+  {
+    name:  'a need\'s ticket landed on the waiting ticket\'s own track settles the need: the rerun merges that track first',
+    facts: factsWith({
+      pipelineHasEntities: true,
+      tickets:             [
+        ticketOf('001', 'in-progress', { dependsOn: ['002'], entity: 'web', line: { kind: 'track', epicKey: 'example-shop' } }),
+        needTicket('reviewed', { line: { kind: 'track', epicKey: 'example-shop' } }),
+      ],
+      logRecords: NEED_DECLARED,
+    }),
+    holds:  launchesExactly(['001']),
+    mutant: policyLine('(need.status === \'reviewed\' && need.line.kind === \'track\' && TicketLineUtil.linesAreTheSame(need.line, ticket.line))', 'false'),
   },
   {
     name:  'once its need is delivered the stage that declared it runs again in the same attempt',
     facts: factsWith({ pipelineHasEntities: true, tickets: [WAITING_TICKET, needTicket('delivered')], logRecords: NEED_DECLARED }),
     holds: (steps) => JSON.stringify(steps) === JSON.stringify([{
-      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main', entity: 'web', stage: 1
+      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main', target: 'main', entity: 'web', stage: 1
     }]),
     mutant: policyLine('returns = record.fields.outcome === \'needs-declared\';', 'returns = false;'),
   },

@@ -63,9 +63,10 @@ export function ApplyChangesDialog({
   const rows = ApplyChangesDialogModel.changeRowsOf(flow.changeList, flow);
   const groups = ApplyChangesDialogModel.levelGroupsOf(flow.changeList, { record, pipeline });
   const appliedRevision = ApplyChangesDialogModel.appliedRevisionOf(pipeline);
-  const inFlightGroups = groups === null || tickets === undefined
+  const entityOrder = ApplyChangesDialogModel.entityOrderOf({ record, pipeline });
+  const inFlightGroups = groups === null || tickets === undefined || entityOrder.length === 0
     ? null
-    : EntityWorkModel.inFlightGroupsOf(flow.ticketIdsInFlight, tickets, ApplyChangesDialogModel.entityOrderOf({ record, pipeline }));
+    : EntityWorkModel.inFlightGroupsOf(flow.ticketIdsInFlight, tickets, entityOrder);
   return (
     <Dialog
       title={ApplyChangesDialogModel.titleOf(rows.length)}
@@ -104,6 +105,14 @@ export function ApplyChangesDialog({
           text={ApplyChangesDialogModel.inFlightTextOf(appliedRevision)}
           groups={inFlightGroups}
         />
+        {ApplyChangesDialogModel.trackInFlightOf(flow.changeList, pipeline).map((track) => (
+          <InFlightNote
+            key={track.epicKey}
+            ticketIds={track.ticketIds}
+            lead={ApplyChangesDialogModel.trackInFlightLeadOf(track)}
+            text={ApplyChangesDialogModel.trackInFlightText}
+          />
+        ))}
         {applyState === null ? null : <ApplyPendingState applyState={applyState} constitutionMarkdown={record.constitution?.markdown ?? null} />}
       </View>
     </Dialog>

@@ -22,6 +22,8 @@ export interface DetailControlsModel {
   readonly priorityChoices: readonly BoardTicketPriority[];
   /** `ticket-deliver-by-hand` is offered, for work User landed outside Hephaestus. */
   readonly deliversByHand:  boolean;
+  /** `ticket-track-set` is offered: no agent has picked the ticket up, so User still chooses where it lands. */
+  readonly setsLine:        boolean;
   /** Written only while the ticket waits for merge: `merge-accept` and `merge-update`. */
   readonly mergeWait?:      MergeWaitModel;
 }
@@ -78,6 +80,7 @@ function controlsOf(ticket: BoardTicketDocument, mergeQueue: BoardDocument['merg
     network:        ticket.network,
     priorityChoices,
     deliversByHand: offers(ticket, 'ticket-deliver-by-hand'),
+    setsLine:       offers(ticket, 'ticket-track-set'),
     ...mergeWaitOf(mergeQueue, ticket),
   };
 }

@@ -448,13 +448,13 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
 
   test('a worktree on a new branch, added quietly and not, then read clean', () => {
     const repositoryDirectory = realpathSync(scratchRepository());
-    const groupWorktree = join(`${repositoryDirectory}-worktrees`, 'group-example');
+    const trackWorktree = join(`${repositoryDirectory}-worktrees`, 'track-example');
     const ticketWorktree = join(`${repositoryDirectory}-worktrees`, 'ticket-example');
     scratchDirectories.push(`${repositoryDirectory}-worktrees`);
     const startBranch = gitOutputIn(repositoryDirectory, ['rev-parse', '--abbrev-ref', 'HEAD']);
-    const quietAddArguments = ['worktree', 'add', '--quiet', '-b', 'group-example', groupWorktree, startBranch];
+    const quietAddArguments = ['worktree', 'add', '--quiet', '-b', 'track-example', trackWorktree, startBranch];
     expect(recordedRun(GIT_CALL_SHAPES.QUIET_WORKTREE_ADD_ON_A_NEW_BRANCH, repositoryDirectory, quietAddArguments).exitCode).toBe(0);
-    const addArguments = ['worktree', 'add', '-b', 'ticket-example', ticketWorktree, 'group-example'];
+    const addArguments = ['worktree', 'add', '-b', 'ticket-example', ticketWorktree, 'track-example'];
     expect(recordedRun(GIT_CALL_SHAPES.WORKTREE_ADD_ON_A_NEW_BRANCH, repositoryDirectory, addArguments).exitCode).toBe(0);
     const status = recordedRun(GIT_CALL_SHAPES.STATUS_OF_A_CLEAN_WORKTREE, ticketWorktree, ['status', '--porcelain=v1', '--untracked-files=all', '--no-renames']);
     expect(status).toEqual({ exitCode: 0, standardOutput: '', standardError: '' });
@@ -486,16 +486,16 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     expect(treeWithAFile.standardOutput).not.toBe(emptyTree.standardOutput);
   });
 
-  test('a group worktree and its refresh worktree: added on an existing branch and detached, read, checked out, removed, and branches deleted', () => {
+  test('a track worktree and a detached worktree: added on an existing branch and detached, read, checked out, removed, and branches deleted', () => {
     const repositoryDirectory = realpathSync(scratchRepository());
     const worktreesRoot = `${repositoryDirectory}-worktrees`;
     scratchDirectories.push(worktreesRoot);
-    const groupWorktree = join(worktreesRoot, 'group-example');
-    const refreshWorktree = join(worktreesRoot, 'refresh-group-example');
+    const trackWorktree = join(worktreesRoot, 'track-example');
+    const detachedWorktree = join(worktreesRoot, 'constitution-commit-example');
     const commit = commitFile(repositoryDirectory, 'base.ts', 'export const base = 1;\n').trim();
     const placeholdersOf = (text: string, worktree: string | null): string => (worktree === null ? text : text.replaceAll(worktree, RECORDED_PLACEHOLDERS.PATH))
       .replaceAll(repositoryDirectory, RECORDED_PLACEHOLDERS.REPOSITORY).replaceAll(commit, RECORDED_PLACEHOLDERS.COMMIT)
-      .replaceAll('group-example', RECORDED_PLACEHOLDERS.BRANCH).replaceAll('merged-example', RECORDED_PLACEHOLDERS.BRANCH);
+      .replaceAll('track-example', RECORDED_PLACEHOLDERS.BRANCH).replaceAll('merged-example', RECORDED_PLACEHOLDERS.BRANCH);
     const recordedIn = (callShape: GitCallShape, directory: string, gitArguments: readonly string[], worktree: string | null = null, ceilingDirectory?: string): GitRun => {
       const answer = GitProcess.run(directory, gitArguments, 'hooks-off', undefined, ceilingDirectory);
       if (answer === null) throw new Error(`git ${gitArguments.join(' ')} could not be started`);
@@ -504,26 +504,26 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
       return recorded;
     };
 
-    gitOutputIn(repositoryDirectory, ['branch', 'group-example']);
-    expect(recordedIn(GIT_CALL_SHAPES.WORKTREE_ADD_ON_AN_EXISTING_BRANCH, repositoryDirectory, ['worktree', 'add', '--quiet', groupWorktree, 'group-example']).exitCode).toBe(0);
-    expect(recordedIn(GIT_CALL_SHAPES.WORKTREE_ADD_DETACHED, repositoryDirectory, ['worktree', 'add', '--quiet', '--detach', refreshWorktree, commit]).exitCode).toBe(0);
+    gitOutputIn(repositoryDirectory, ['branch', 'track-example']);
+    expect(recordedIn(GIT_CALL_SHAPES.WORKTREE_ADD_ON_AN_EXISTING_BRANCH, repositoryDirectory, ['worktree', 'add', '--quiet', trackWorktree, 'track-example']).exitCode).toBe(0);
+    expect(recordedIn(GIT_CALL_SHAPES.WORKTREE_ADD_DETACHED, repositoryDirectory, ['worktree', 'add', '--quiet', '--detach', detachedWorktree, commit]).exitCode).toBe(0);
     const topLevelArguments = ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir'];
-    expect(recordedIn(GIT_CALL_SHAPES.WORKTREE_TOP_AND_COMMON_FOLDER, refreshWorktree, topLevelArguments, refreshWorktree).standardOutput).toBe('<path>\n<repository>/.git\n');
+    expect(recordedIn(GIT_CALL_SHAPES.WORKTREE_TOP_AND_COMMON_FOLDER, detachedWorktree, topLevelArguments, detachedWorktree).standardOutput).toBe('<path>\n<repository>/.git\n');
     expect(recordedIn(GIT_CALL_SHAPES.ABSOLUTE_COMMON_FOLDER_AT_THE_ROOT, repositoryDirectory, ['rev-parse', '--path-format=absolute', '--git-common-dir']).standardOutput)
       .toBe('<repository>/.git\n');
     const statusArguments = ['status', '--porcelain=v1', '--untracked-files=no'];
-    expect(recordedIn(GIT_CALL_SHAPES.STATUS_OF_TRACKED_FILES_CLEAN, refreshWorktree, statusArguments).standardOutput).toBe('');
-    writeFileSync(join(refreshWorktree, 'base.ts'), 'export const base = 2;\n');
-    expect(recordedIn(GIT_CALL_SHAPES.STATUS_OF_TRACKED_FILES_MODIFIED, refreshWorktree, statusArguments).standardOutput).toBe(' M base.ts\n');
-    writeFileSync(join(refreshWorktree, 'base.ts'), 'export const base = 1;\n');
-    expect(recordedIn(GIT_CALL_SHAPES.CHECKOUT_DETACHED, refreshWorktree, ['checkout', '--quiet', '--detach', commit]).exitCode).toBe(0);
-    expect(recordedIn(GIT_CALL_SHAPES.BRANCH_OF_A_WORKTREE, groupWorktree, ['symbolic-ref', '--quiet', 'HEAD']).standardOutput).toBe('refs/heads/<branch>\n');
-    expect(recordedIn(GIT_CALL_SHAPES.WORKTREE_REMOVE_OF_A_CLEAN_WORKTREE, repositoryDirectory, ['worktree', 'remove', refreshWorktree]).exitCode).toBe(0);
-    expect(existsSync(refreshWorktree)).toBe(false);
+    expect(recordedIn(GIT_CALL_SHAPES.STATUS_OF_TRACKED_FILES_CLEAN, detachedWorktree, statusArguments).standardOutput).toBe('');
+    writeFileSync(join(detachedWorktree, 'base.ts'), 'export const base = 2;\n');
+    expect(recordedIn(GIT_CALL_SHAPES.STATUS_OF_TRACKED_FILES_MODIFIED, detachedWorktree, statusArguments).standardOutput).toBe(' M base.ts\n');
+    writeFileSync(join(detachedWorktree, 'base.ts'), 'export const base = 1;\n');
+    expect(recordedIn(GIT_CALL_SHAPES.CHECKOUT_DETACHED, detachedWorktree, ['checkout', '--quiet', '--detach', commit]).exitCode).toBe(0);
+    expect(recordedIn(GIT_CALL_SHAPES.BRANCH_OF_A_WORKTREE, trackWorktree, ['symbolic-ref', '--quiet', 'HEAD']).standardOutput).toBe('refs/heads/<branch>\n');
+    expect(recordedIn(GIT_CALL_SHAPES.WORKTREE_REMOVE_OF_A_CLEAN_WORKTREE, repositoryDirectory, ['worktree', 'remove', detachedWorktree]).exitCode).toBe(0);
+    expect(existsSync(detachedWorktree)).toBe(false);
 
-    commitFile(groupWorktree, 'cart.ts', 'export const cart = 1;\n');
-    gitOutputIn(repositoryDirectory, ['worktree', 'remove', groupWorktree]);
-    expect(recordedIn(GIT_CALL_SHAPES.BRANCH_DELETE_OF_AN_UNMERGED_BRANCH, repositoryDirectory, ['branch', '-d', 'group-example']).standardError).toContain('<branch>');
+    commitFile(trackWorktree, 'cart.ts', 'export const cart = 1;\n');
+    gitOutputIn(repositoryDirectory, ['worktree', 'remove', trackWorktree]);
+    expect(recordedIn(GIT_CALL_SHAPES.BRANCH_DELETE_OF_AN_UNMERGED_BRANCH, repositoryDirectory, ['branch', '-d', 'track-example']).standardError).toContain('<branch>');
     gitOutputIn(repositoryDirectory, ['branch', 'merged-example']);
     expect(recordedIn(GIT_CALL_SHAPES.BRANCH_DELETE_OF_A_MERGED_BRANCH, repositoryDirectory, ['branch', '-d', 'merged-example']).exitCode).toBe(0);
 

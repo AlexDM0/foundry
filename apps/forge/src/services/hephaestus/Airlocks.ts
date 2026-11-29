@@ -1,6 +1,6 @@
 /**
  * The Airlocks, one per target, run by Hephaestus after each pass, from the merge-in against the recorded tip to the
- * compare-and-swap landing: the main line lands in the main checkout, a group's tickets in the group's own worktree. Every phase is written
+ * compare-and-swap landing: the main line lands in the main checkout, a track's tickets in the track's own worktree. Every phase is written
  * on the merge job's slot in its own hold, and every outcome ends the job or opens what User or the Assistant answers, so nothing loops.
  */
 import { existsSync } from 'node:fs';
@@ -29,8 +29,11 @@ const ROUNDS_PER_SWEEP = 8;
 
 const MERGE_ABORTED_CAUSE = 'merge-aborted';
 
+/** The job kinds that hold an Airlock slot, whose target stays live while the slot stands. */
+const SLOT_HOLDING_JOB_KINDS: ReadonlySet<Job['kind']> = new Set(['merge', 'constitution-commit']);
+
 export function createAirlocks(context: AirlocksContext): Airlocks {
-  const { mainLine, branchNames: { groupTargetPrefix } } = context;
+  const { mainLine, branchNames } = context;
   const slots = createAirlockSlots(context);
   const {
     freeSlot, heldTargets, recheckHeldTargets, slotWorktreeOf
@@ -39,7 +42,7 @@ export function createAirlocks(context: AirlocksContext): Airlocks {
   const staleGreens = createStaleGreenRegates(context, slots);
   const { runGate } = createMergedTreeGating(context, slots, agents, staleGreens);
   const { runMergeIn } = createAirlockMergeIn(context, slots, agents);
-  const { runLanding, redoReleaseCleanupsOnce } = createAirlockLandings(context, slots);
+  const { runLanding, redoTrackCleanupsOnce } = createAirlockLandings(context, slots);
   const constitutionCommits = createConstitutionCommitAirlock(context, slots);
   const { runConstitutionCommit, runConstitutionLanding, endConstitutionCommit } = constitutionCommits;
   const { allocate } = createAirlockAllocation(context, slots, constitutionCommits);
@@ -91,8 +94,7 @@ export function createAirlocks(context: AirlocksContext): Airlocks {
 
   /**
    * As an orphan is freed, but its ticket is held `interrupted:merge` and keeps its merge-queued mark, so User's resume puts it back in the
-   * queue with no fresh review; a constitution commit's Apply is held `interrupted` until `resume --all`. A refresh, owed to no ticket and
-   * no request, is only freed: the next allocation derives it again from the branches.
+   * queue with no fresh review; a constitution commit's Apply is held `interrupted` until `resume --all`.
    */
   async function holdOrphanedSlot(job: Readonly<Job>): Promise<boolean> {
     if (AirlockReadings.isConstitutionCommit(job)) {
@@ -132,15 +134,17 @@ export function createAirlocks(context: AirlocksContext): Airlocks {
     return advance(holding.job, holding.hasOpenIncident);
   }
 
-  /** The main line, every group with an open ticket, and every target a slot still holds. */
+  /** The main line, every track with a ticket landing on it that is neither delivered nor abandoned, and every target a slot still holds. */
   async function liveTargets(): Promise<string[]> {
     return context.hold((hold) => {
       const targets = new Set([mainLine]);
       for (const { frontmatter } of hold.board.tickets()) {
-        if (frontmatter.group !== undefined && frontmatter.status !== 'delivered' && frontmatter.status !== 'abandoned') targets.add(`${groupTargetPrefix}${frontmatter.group}`);
+        if (frontmatter.status === 'delivered' || frontmatter.status === 'abandoned') continue;
+        const line = hold.board.ticketLineOf(frontmatter.id);
+        if (line.kind === 'track' && line.merge !== 'merge-to-main') targets.add(branchNames.trackBranchOf(line.epicKey));
       }
       for (const job of hold.board.jobs()) {
-        if ((job.kind === 'merge' || AirlockReadings.isRefresh(job) || AirlockReadings.isConstitutionCommit(job)) && job.target !== null) targets.add(job.target);
+        if (SLOT_HOLDING_JOB_KINDS.has(job.kind) && job.target !== null) targets.add(job.target);
       }
       return [...targets];
     });
@@ -155,7 +159,7 @@ export function createAirlocks(context: AirlocksContext): Airlocks {
 
   async function sweep(): Promise<readonly HeldTarget[]> {
     recheckHeldTargets();
-    await redoReleaseCleanupsOnce();
+    await redoTrackCleanupsOnce();
     const slotJobIdsHeldAtTheStart = await slotJobIdsHeldAtTheStartOf();
     for (let round = 0; round < ROUNDS_PER_SWEEP; round += 1) {
       let moved = false;

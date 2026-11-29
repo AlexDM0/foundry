@@ -44,6 +44,7 @@ import type {
   ProposalMode,
   TicketDocumentKind
 } from '../../domain/tracker-model/@types/TicketDocument.ts';
+import type { TicketLineChoice, TrackKind, TrackProposal } from '../../domain/tracker-model/@types/Track.ts';
 
 export type ListEdit = 'replace' | 'add' | 'remove';
 
@@ -91,25 +92,28 @@ export type ResumeTarget = { jobId: string } | { ticketReference: string } | 'al
 
 export type ControlCommand =
   | {
-    kind:          'ticket-add';
-    title:         string;
-    type:          TicketType;
-    priority?:     TicketPriority;
-    size?:         TicketSize;
-    model?:        AgentModel;
-    effort?:       AgentEffort;
-    group?:        string;
-    dependsOn:     string[];
-    epics:         string[];
-    network:       string[];
-    introducedBy:  string | null;
-    foundInReview: string | null;
+    kind:           'ticket-add';
+    title:          string;
+    type:           TicketType;
+    priority?:      TicketPriority;
+    size?:          TicketSize;
+    model?:         AgentModel;
+    effort?:        AgentEffort;
+    /** An existing track the ticket joins: it goes first in `epics`. */
+    track?:         string;
+    /** A proposed new track, realised when the ticket moves to committed. */
+    trackProposal?: TrackProposal;
+    dependsOn:      string[];
+    epics:          string[];
+    network:        string[];
+    introducedBy:   string | null;
+    foundInReview:  string | null;
     /** The key of the entity whose pipeline builds the ticket, in a forge with entities; absent files it with none. */
-    entity?:       string;
+    entity?:        string;
     /** Null files the ticket template's body. */
-    bodyText:      string | null;
+    bodyText:       string | null;
     /** Set only by `Bouncer`'s admission of a relayed filing, never by a request: a request carrying it is refused. */
-    admission?:    FilingAdmission;
+    admission?:     FilingAdmission;
   }
   | {
     kind:            'ticket-edit';
@@ -144,8 +148,13 @@ export type ControlCommand =
    * names the product owner as the one who assigned it; without one it is User's own command.
    */
   | { kind: 'ticket-entity'; ticketReference: string; entity: string; reason: string; jobId?: string }
-  /** Puts a ticket that has no group into one, a started ticket too: its next landing goes to the group's branch. */
-  | { kind: 'ticket-group'; ticketReference: string; group: string }
+  /** Sets the line of tickets no agent has picked up: the main line, an existing track or a proposed new track. */
+  | { kind: 'ticket-track-set'; ticketReferences: string[]; line: TicketLineChoice }
+  | { kind: 'track-merge-to-main'; epicKey: string }
+  | { kind: 'track-bring-main-in'; epicKey: string }
+  /** A `null` `afterTicketReference` switches now; a ticket switches inside the hold that lands that ticket on the track. */
+  | { kind: 'track-kind-set'; epicKey: string; trackKind: TrackKind; afterTicketReference: string | null }
+  | { kind: 'track-kind-switch-cancel'; epicKey: string }
   | { kind: 'ticket-hold'; ticketReference: string; reason: string }
   | { kind: 'ticket-unhold'; ticketReference: string }
   | { kind: 'epic-add'; key: string; title: string; bodyText: string }
@@ -183,8 +192,8 @@ export type ControlCommand =
   | { kind: 'job-message'; jobId: string; text: string; pictures?: PictureReference[]; incidentId?: string }
   /** With pictures the text may be blank. */
   | { kind: 'intake-start'; text: string; pictures?: PictureReference[] }
-  /** `entity` names the level the session advises on, an entity of the stored pipeline; absent is the forge. */
-  | { kind: 'pipeline-agent-advise'; entity?: EntityKey }
+  /** `entity` or `track` names the level the session advises on, an entity or a proto-track of the stored pipeline; absent is the forge. */
+  | { kind: 'pipeline-agent-advise'; entity?: EntityKey; track?: string }
   /** Relayed by a product owner without `jobId`: the role policy stamps its own job, from the Hatch folder. */
   | { kind: 'intake-close'; jobId?: string; proposedDraftSets: string[][] }
   /** The product owner's short title for its intake; relayed without `jobId` like `intake-close`. */
@@ -236,8 +245,8 @@ export type ControlCommand =
     /** The entity whose constitution it edits; absent is the forge's. */
     entity?:      EntityKey;
   }
-  /** Opens an update record on the stored pipeline; `entity` names the level it opens at, an entity of that pipeline; absent is the forge. */
-  | { kind: 'pipeline-update-start'; entity?: EntityKey }
+  /** Opens an update record on the stored pipeline; `entity` or `track` names the level it opens at; absent is the forge. */
+  | { kind: 'pipeline-update-start'; entity?: EntityKey; track?: string }
   /**
    * Typed edits, each addressed by its target. `isACopy`: the edits copy one entity's settings to others, and the set is stored under one
    * `batch` that can be undone at once.
@@ -248,9 +257,9 @@ export type ControlCommand =
   | { kind: 'pipeline-draft-discard'; setupId: string }
   /**
    * User's press: one gate in one phase, from the open setup's draft, or with `setupId` `null` from the stored pipeline; on a forge over
-   * entities, the gate of the `entity` named.
+   * entities, the gate of the `entity` named; with `track`, the gate of that proto-track's set.
    */
-  | { kind: 'gate-profile-start'; setupId: string | null; gateName: string; phase: GatePhase; entity?: EntityKey }
+  | { kind: 'gate-profile-start'; setupId: string | null; gateName: string; phase: GatePhase; entity?: EntityKey; track?: string }
   | { kind: 'gate-profile-stop'; profileRunId: string }
   /** Stage 1 of an Apply of the draft at `draftRevision`; `resumesBoard` resumes a paused board once the pipeline is stored. */
   | { kind: 'pipeline-apply'; setupId: string; draftRevision: number; resumesBoard: boolean }
@@ -359,7 +368,6 @@ export type ControlCommand =
   | { kind: 'ticket-agent'; ticketReference: string; model?: AgentModel; effort?: AgentEffort }
   /** `causeTicketId` is the padded id the verb parsed, `null` to clear. */
   | { kind: 'ticket-introduced-by'; ticketReference: string; causeTicketId: string | null }
-  | { kind: 'ticket-release-of'; ticketReference: string; clears: boolean }
   /** With a review bar, the next reviewer's bar opens in the same hold. */
   | { kind: 'ticket-rereview'; ticketReference: string; reviewBar: AgentAssignment | null }
   /** Back to `committed` through the legality matrix. */

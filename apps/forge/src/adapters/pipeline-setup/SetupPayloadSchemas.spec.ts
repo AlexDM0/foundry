@@ -333,3 +333,26 @@ describe('a typed edit', () => {
     expect(SetupPayloadSchemas.typedDraftEditReadingOf(edit, 1)).toEqual({ verdict: 'malformed', field });
   });
 });
+
+describe('an edit of a proto-track', () => {
+  test('a track field reads as an edit within the track, a gate or a phase order alone', () => {
+    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'track:checkout-redesign/gate:test', value: { name: 'test', run: 'bun test' } }, 0)).toEqual({
+      verdict: 'read',
+      value:   { target: 'within-track', epicKey: 'checkout-redesign', edit: { target: 'gate', name: 'test', value: { name: 'test', run: 'bun test' } } },
+    });
+    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'track:checkout-redesign/phase-order:merge', value: [] }, 0)).toEqual({
+      verdict: 'read',
+      value:   { target: 'within-track', epicKey: 'checkout-redesign', edit: { target: 'phase-order', phase: 'merge', names: [] } },
+    });
+    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'track:checkout-redesign/prepare:install', value: null }, 0))
+      .toEqual({ verdict: 'malformed', field: 'edits[0].field' });
+  });
+
+  test('a typed edit within a track holds a gate or a phase order edit, and any other target inside it is malformed', () => {
+    const gateEdit = { target: 'within-track', epicKey: 'checkout-redesign', edit: { target: 'gate', name: 'test', value: null } } as const;
+
+    expect(SetupPayloadSchemas.typedDraftEditReadingOf(gateEdit, 0)).toEqual({ verdict: 'read', value: gateEdit });
+    expect(SetupPayloadSchemas.typedDraftEditReadingOf({ ...gateEdit, edit: { target: 'review', value: null } }, 0))
+      .toEqual({ verdict: 'malformed', field: 'edits[0].edit.target' });
+  });
+});

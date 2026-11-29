@@ -52,12 +52,12 @@ function gateRunManifestFileOf(place: GateRunPlace): string {
 
 /**
  * The entities a package build's gate run checks after the package's own: the package's dependents but its home entity, whose
- * app the adapt stage brings in line, and but those whose fix tickets are in the ticket's group, which the group's release gates. None for
- * every other job.
+ * app the adapt stage brings in line, and but those whose fix tickets are on the ticket's track, which the track's Merge to main gates. None
+ * for every other job.
  */
 function dependentsGatedOf(pipeline: Readonly<Pipeline>, job: Readonly<Job>, start: Readonly<PackageBuildStart>): EntityKey[] {
   if (pipeline.entities === undefined || job.entity === undefined || TicketStageUtil.stageOfJob(job)?.name !== 'package-build') return [];
-  const leftOut = [start.homeEntity, ...start.dependentsFixedInGroup ?? []];
+  const leftOut = [start.homeEntity, ...start.dependentsFixedOnTrack ?? []];
   return EntityOwnershipUtil.dependentsOf(pipeline.entities, [job.entity]).filter((entityKey) => !leftOut.includes(entityKey));
 }
 

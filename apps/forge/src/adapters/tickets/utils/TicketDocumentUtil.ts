@@ -5,11 +5,13 @@
  */
 
 import type { LineEnding, RetiredTicketType, TicketFrontmatter } from '../../../domain/tracker-model/@types/Ticket.ts';
+import type { TrackKind, TrackMergeKind, TrackProposal }         from '../../../domain/tracker-model/@types/Track.ts';
+import { TRACK_KINDS, TRACK_MERGE_KINDS }                        from '../../../domain/tracker-model/constants/TrackFields.ts';
 import { EpicUtil }                                              from '../../../domain/tracker-model/utils/EpicUtil.ts';
 import { NetworkDomainUtil }                                     from '../../../domain/tracker-model/utils/NetworkDomainUtil.ts';
 import { TicketIdUtil }                                          from '../../../domain/tracker-model/utils/TicketIdUtil.ts';
 import { VocabularyUtil }                                        from '../../../domain/tracker-model/utils/VocabularyUtil.ts';
-import type { TicketFileProblem }                                from '../../../shared/@types/TicketFileProblem.ts';
+import type { RetiredTicketKey, TicketFileProblem }              from '../../../shared/@types/TicketFileProblem.ts';
 
 /** `storedType` is present only when the file holds a retired type, which the frontmatter reads as `ticket`. */
 export type ParsedTicketDocument =
@@ -45,10 +47,17 @@ const INTEGER_KEY = 'task';
 const COMMENT_KEY    = '#';
 const BLANK_LINE_KEY = '';
 
-const OPTIONAL_TEXT_KEYS = ['group', 'branch', 'commit', 'reason'] as const;
+const OPTIONAL_TEXT_KEYS = ['branch', 'commit', 'reason'] as const;
 
-const RELEASES_GROUP_KEY   = 'releasesGroup';
-const RELEASES_GROUP_VALUE = 'true';
+/** Read only to refuse them, whatever their value, so a group ticket of an older forge never falls to `extra` and lands on main. */
+const RETIRED_TICKET_KEYS = ['group', 'releasesGroup'] as const satisfies readonly RetiredTicketKey[];
+
+const TRACK_MERGE_KEY             = 'trackMerge';
+const PROPOSED_TRACK_KEY          = 'proposedTrack';
+const PROPOSED_TRACK_TITLE_KEY    = 'proposedTrackTitle';
+const PROPOSED_TRACK_KIND_KEY     = 'proposedTrackKind';
+const PROPOSED_TRACK_REASON_KEY   = 'proposedTrackReason';
+const REQUIRED_TRACK_PROPOSAL_KEYS = [PROPOSED_TRACK_KEY, PROPOSED_TRACK_TITLE_KEY, PROPOSED_TRACK_KIND_KEY] as const;
 
 const CONTENT_HASH_KEY = 'contentHash';
 
@@ -79,9 +88,12 @@ const KNOWN_KEYS = new Set<string>([
   'delivered',
   'abandonedAt',
   ...OPTIONAL_TEXT_KEYS,
-  RELEASES_GROUP_KEY,
+  ...RETIRED_TICKET_KEYS,
+  TRACK_MERGE_KEY,
   'dependsOn',
   'epics',
+  ...REQUIRED_TRACK_PROPOSAL_KEYS,
+  PROPOSED_TRACK_REASON_KEY,
   'network',
   ENTITY_KEY,
   CROSSES_KEY,
@@ -180,6 +192,7 @@ function ticketDocumentTextOf(frontmatter: TicketFrontmatter, body: string, line
     `id: ${JSON.stringify(frontmatter.id)}`,
     `title: ${JSON.stringify(frontmatter.title)}`,
     `type: ${JSON.stringify(writtenType)}`,
+    ...(frontmatter.trackMerge === undefined ? [] : [`${TRACK_MERGE_KEY}: ${JSON.stringify(frontmatter.trackMerge)}`]),
     ...(frontmatter.priority === undefined ? [] : [`priority: ${JSON.stringify(frontmatter.priority)}`]),
     ...(frontmatter.size === undefined ? [] : [`size: ${JSON.stringify(frontmatter.size)}`]),
     ...(frontmatter.model === undefined ? [] : [`model: ${JSON.stringify(frontmatter.model)}`]),
@@ -201,16 +214,16 @@ function ticketDocumentTextOf(frontmatter: TicketFrontmatter, body: string, line
     }
   }
 
-  if (frontmatter.releasesGroup === true) {
-    lines.push(`${RELEASES_GROUP_KEY}: ${RELEASES_GROUP_VALUE}`);
-  }
-
   if (frontmatter.dependsOn !== undefined && frontmatter.dependsOn.length > 0) {
     lines.push(`dependsOn: ${JSON.stringify(frontmatter.dependsOn.join(FRONTMATTER_LIST_JOINER))}`);
   }
 
   if (frontmatter.epics !== undefined && frontmatter.epics.length > 0) {
     lines.push(`epics: ${JSON.stringify(frontmatter.epics.join(FRONTMATTER_LIST_JOINER))}`);
+  }
+
+  if (frontmatter.trackProposal !== undefined) {
+    lines.push(...trackProposalLinesOf(frontmatter.trackProposal));
   }
 
   if (frontmatter.network !== undefined && frontmatter.network.length > 0) {
@@ -247,6 +260,15 @@ function ticketDocumentTextOf(frontmatter: TicketFrontmatter, body: string, line
   }
 
   return `${[FRONTMATTER_FENCE, ...lines, FRONTMATTER_FENCE].join(lineEnding)}${lineEnding}${body}`;
+}
+
+function trackProposalLinesOf(proposal: TrackProposal): string[] {
+  return [
+    `${PROPOSED_TRACK_KEY}: ${JSON.stringify(proposal.epicKey)}`,
+    `${PROPOSED_TRACK_TITLE_KEY}: ${JSON.stringify(proposal.title)}`,
+    `${PROPOSED_TRACK_KIND_KEY}: ${JSON.stringify(proposal.kind)}`,
+    ...(proposal.reason === undefined ? [] : [`${PROPOSED_TRACK_REASON_KEY}: ${JSON.stringify(proposal.reason)}`]),
+  ];
 }
 
 /**
@@ -370,6 +392,7 @@ function frontmatterFrom(
 ): TicketFrontmatter {
   const typeText   = requiredText(knownValues, 'type', closingFenceLine);
   const statusText = requiredText(knownValues, 'status', closingFenceLine);
+  refuseARetiredKey(knownValues);
 
   const typeIsRetired = VocabularyUtil.retiredTicketTypeIsKnown(typeText);
   if (!typeIsRetired && !VocabularyUtil.ticketTypeIsKnown(typeText)) {
@@ -397,9 +420,10 @@ function frontmatterFrom(
     delivered:   nullableText(knownValues, 'delivered'),
     abandonedAt: nullableText(knownValues, 'abandonedAt'),
     ...optionalTextFields(knownValues),
-    ...releasesGroupField(knownValues),
+    ...trackMergeField(knownValues),
     ...dependencyField(knownValues),
     ...epicsField(knownValues),
+    ...trackProposalField(knownValues),
     ...networkField(knownValues),
     ...entityFields(knownValues),
     ...ticketLinkFields(knownValues),
@@ -422,12 +446,11 @@ function identifierFrom(knownValues: Map<string, KnownValue>, closingFenceLine: 
   return identifier;
 }
 
-function optionalTextFields(knownValues: Map<string, KnownValue>): Pick<TicketFrontmatter, 'group' | 'branch' | 'commit' | 'reason'> {
-  const fields: Pick<TicketFrontmatter, 'group' | 'branch' | 'commit' | 'reason'> = {};
+function optionalTextFields(knownValues: Map<string, KnownValue>): Pick<TicketFrontmatter, typeof OPTIONAL_TEXT_KEYS[number]> {
+  const fields: Pick<TicketFrontmatter, typeof OPTIONAL_TEXT_KEYS[number]> = {};
 
   for (const key of OPTIONAL_TEXT_KEYS) {
     const found = knownValues.get(key);
-    // `group: null` reads as "no group", the same as the key being absent.
     if (found !== undefined && found.value !== null) {
       fields[key] = textOf(found, key);
     }
@@ -492,16 +515,73 @@ function agentFields(knownValues: Map<string, KnownValue>): Pick<TicketFrontmatt
   return fields;
 }
 
-/** Absent or `null` is not the release ticket; `true`, quoted or not, is; anything else is refused rather than guessed at. */
-function releasesGroupField(knownValues: Map<string, KnownValue>): Pick<TicketFrontmatter, 'releasesGroup'> {
-  const found = knownValues.get(RELEASES_GROUP_KEY);
+/** A retired key is refused whatever it holds, `null` included: an older forge read `group: null` as no group. */
+function refuseARetiredKey(knownValues: Map<string, KnownValue>): void {
+  for (const key of RETIRED_TICKET_KEYS) {
+    const found = knownValues.get(key);
+    if (found !== undefined) throw new FrontmatterProblem({ code: 'retired-key', field: key }, found.line);
+  }
+}
+
+/** Absent or `null` is no track-merge ticket; any other value must name one of the two kinds. */
+function trackMergeField(knownValues: Map<string, KnownValue>): Pick<TicketFrontmatter, 'trackMerge'> {
+  const found = knownValues.get(TRACK_MERGE_KEY);
   if (found === undefined || found.value === null) {
     return {};
   }
-  if (found.value !== RELEASES_GROUP_VALUE) {
-    throw new FrontmatterProblem({ code: 'releases-group-not-true-or-null', field: RELEASES_GROUP_KEY, storedValue: String(found.value) }, found.line);
+  const trackMergeText = textOf(found, TRACK_MERGE_KEY);
+  if (!trackMergeKindIsKnown(trackMergeText)) {
+    throw new FrontmatterProblem({ code: 'not-a-track-merge-kind', field: TRACK_MERGE_KEY, storedValue: trackMergeText }, found.line);
   }
-  return { releasesGroup: true };
+  return { trackMerge: trackMergeText };
+}
+
+/** The three required keys come together or not at all; the reason is written only when given. */
+function trackProposalField(knownValues: Map<string, KnownValue>): Pick<TicketFrontmatter, 'trackProposal'> {
+  const presentKeys = REQUIRED_TRACK_PROPOSAL_KEYS.filter((key) => knownValues.get(key) !== undefined && knownValues.get(key)?.value !== null);
+  const reason      = knownValues.get(PROPOSED_TRACK_REASON_KEY);
+  const reasonIsSet = reason !== undefined && reason.value !== null;
+  if (presentKeys.length === 0 && !reasonIsSet) {
+    return {};
+  }
+  const missingKeys = REQUIRED_TRACK_PROPOSAL_KEYS.filter((key) => !presentKeys.includes(key));
+  if (missingKeys.length > 0) {
+    const firstLine = Math.min(...[...presentKeys, PROPOSED_TRACK_REASON_KEY].map((key) => knownValues.get(key)?.line ?? Number.MAX_SAFE_INTEGER));
+    throw new FrontmatterProblem({ code: 'track-proposal-incomplete', missingKeys }, firstLine);
+  }
+  const epicKeyValue = requiredKnownValue(knownValues, PROPOSED_TRACK_KEY);
+  const epicKey      = textOf(epicKeyValue, PROPOSED_TRACK_KEY);
+  if (!EpicUtil.epicKeyIsWellFormed(epicKey)) {
+    throw new FrontmatterProblem({ code: 'proposed-track-not-an-epic-key', field: PROPOSED_TRACK_KEY, storedValue: epicKey }, epicKeyValue.line);
+  }
+  const kindValue = requiredKnownValue(knownValues, PROPOSED_TRACK_KIND_KEY);
+  const kindText  = textOf(kindValue, PROPOSED_TRACK_KIND_KEY);
+  if (!trackKindIsKnown(kindText)) {
+    throw new FrontmatterProblem({ code: 'not-a-track-kind', field: PROPOSED_TRACK_KIND_KEY, storedValue: kindText }, kindValue.line);
+  }
+  const title = textOf(requiredKnownValue(knownValues, PROPOSED_TRACK_TITLE_KEY), PROPOSED_TRACK_TITLE_KEY);
+  return {
+    trackProposal: {
+      epicKey,
+      title,
+      kind: kindText,
+      ...(reason === undefined || reason.value === null ? {} : { reason: textOf(reason, PROPOSED_TRACK_REASON_KEY) }),
+    },
+  };
+}
+
+function requiredKnownValue(knownValues: Map<string, KnownValue>, key: string): KnownValue {
+  const found = knownValues.get(key);
+  if (found === undefined) throw new FrontmatterProblem({ code: 'key-missing', field: key }, 1);
+  return found;
+}
+
+function trackKindIsKnown(text: string): text is TrackKind {
+  return (TRACK_KINDS as readonly string[]).includes(text);
+}
+
+function trackMergeKindIsKnown(text: string): text is TrackMergeKind {
+  return (TRACK_MERGE_KINDS as readonly string[]).includes(text);
 }
 
 /** Absent or `null` is not held; any other value is held, a bare `hold:` included, and is the hold's reason. */

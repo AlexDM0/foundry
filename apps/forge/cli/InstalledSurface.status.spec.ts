@@ -39,7 +39,7 @@ function keysOf(value: unknown): readonly string[] {
   return Object.entries(value).flatMap(([key, child]) => [key, ...keysOf(child)]);
 }
 
-/** Every kind of entry both documents can hold: ready, grouped, held, in progress, paused, waiting on review, under one, settled, a running Hephaestus. */
+/** Every kind of entry both documents can hold: ready, on a track, held, in progress, paused, waiting on review, under one, settled, Hephaestus. */
 async function statusDocumentKeysOfAFullBoard(repositoryDirectory: string): Promise<ReadonlySet<string>> {
   const run = async (commandLineArguments: readonly string[]): Promise<string> => {
     const context = createCapturedCommandContext({ currentDirectory: repositoryDirectory });
@@ -60,7 +60,9 @@ async function statusDocumentKeysOfAFullBoard(repositoryDirectory: string): Prom
   const pausedRowId = (JSON.parse(await run(['ticket', 'show', '4', '--json'])) as { task?: string | number }).task ?? '';
   await run(['task', 'pause', String(pausedRowId)]);
   await run(['ticket', 'hold', '5', '--reason', 'Example reason']);
-  await fileReadyTicketThrough(run, (output) => output, ['ticket', 'add', '--type', 'ticket', 'Example grouped ready', '--group', 'example-group']);
+  await fileReadyTicketThrough(run, (output) => output, [
+    'ticket', 'add', '--type', 'ticket', 'Example track ready', '--new-track', 'example-track', '--track-title', 'Example track'
+  ]);
   await run(['ticket', 'claim', '7']);
   await run(['ticket', 'finish', '7']);
   await run(['ticket', 'approve', '7']);

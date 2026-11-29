@@ -7,20 +7,15 @@ import type { Job, JobEnding, AirlockPhase }             from '../../domain/trac
 import type { DecisionDraft }                            from '../../domain/tracker-model/@types/PlaybookStep.ts';
 import type { BranchTreeOf, MergeTargetOf }              from '../../domain/tracker-model/AirlockClaims.ts';
 import { MergeRun }                                      from '../lifecycle/MergeRun.ts';
+import { mergeTargetRuleOf }                             from '../lifecycle/MergeTargets.ts';
 import type { AirlockSlots }                             from './@types/AirlockParts.ts';
 import type { AirlockHold, AirlocksContext, HeldTarget } from './@types/Airlocks.ts';
 import { AirlockReadings }                               from './AirlockReadings.ts';
-import { GroupWorktrees }                                from './GroupWorktrees.ts';
-
-/** A refused refresh names no ticket: its `merge-refused` context starts with the group's target, which keeps the next refresh waiting. */
-export const REFRESH_REFUSAL_SEPARATOR = ': ';
+import { TrackWorktrees }                                from './TrackWorktrees.ts';
 
 export function createAirlockSlots(context: AirlocksContext): AirlockSlots {
-  const { mainLine, branchNames: { groupTargetPrefix } } = context;
-  const targetOf: MergeTargetOf = (ticket) => (
-    ticket.group === undefined || ticket.releasesGroup === true ? mainLine : `${groupTargetPrefix}${ticket.group}`
-  );
-  const groupOf = (target: string): string => target.slice(groupTargetPrefix.length);
+  const { mainLine, branchNames: { trackBranchPrefix } } = context;
+  const targetOf: MergeTargetOf = mergeTargetRuleOf(mainLine, trackBranchPrefix);
   const branchTreeOf: BranchTreeOf = (ticketId) => AirlockReadings.treeOfCommit(context.repositoryRoot, `refs/heads/${context.branchNames.ticketBranchOf(ticketId)}`);
   const heldTargets = new Map<string, HeldTarget>();
   /** The commit a held main line of a project tracker could not land: only the paths its fast-forward changes keep the line held. */
@@ -33,7 +28,7 @@ export function createAirlockSlots(context: AirlocksContext): AirlockSlots {
   }
 
   function slotWorktreeOf(job: Readonly<Job>): string {
-    return AirlockReadings.isRefresh(job) ? GroupWorktrees.refreshWorktreeOf(context.worktreesRoot, job.target ?? '') : context.worktreeOf(AirlockReadings.ticketIdOf(job));
+    return context.worktreeOf(AirlockReadings.ticketIdOf(job));
   }
 
   function openDecision(hold: AirlockHold, kind: DecisionKind, ticketIds: readonly string[], decisionContext: string): void {
@@ -47,17 +42,11 @@ export function createAirlockSlots(context: AirlocksContext): AirlockSlots {
     hold.board.setJobSlot(job.id, { ...AirlockReadings.slotOf(job), phase });
   }
 
-  function removeRefreshWorktree(job: Readonly<Job>): void {
-    const problem = GroupWorktrees.removeWorktree(context.repositoryRoot, slotWorktreeOf(job));
-    if (problem !== null) context.reportDeclinedCleanup({ cleanup: 'refresh', groupBranch: job.target ?? '', problem });
-  }
-
-  /** Frees the slot with the worktree back at its recorded start, a refresh's removed; the ticket stays queued unless the caller took it out. */
+  /** Frees the slot with the worktree back at its recorded start; the ticket stays queued unless the caller took it out. */
   async function freeSlot(job: Readonly<Job>, ending: JobEnding, inHold: (hold: AirlockHold) => void = () => undefined): Promise<void> {
     const worktree = slotWorktreeOf(job);
     await context.stopMergedTreeGatesIn(worktree);
-    MergeRun.restoreBranchTip(worktree, MergeRun.sidesOf(job, AirlockReadings.slotOf(job)).startTip);
-    if (AirlockReadings.isRefresh(job)) removeRefreshWorktree(job);
+    MergeRun.restoreBranchTip(worktree, MergeRun.sidesOf(AirlockReadings.slotOf(job)).startTip);
     await context.hold((hold) => {
       const agent = AirlockReadings.mergeAgentOf(hold.board, job);
       if (agent !== undefined) hold.board.endJob(agent.id, { outcome: 'stopped', cause: ending.cause ?? 'merge-ended' }, hold.at);
@@ -68,10 +57,10 @@ export function createAirlockSlots(context: AirlocksContext): AirlockSlots {
 
   /** The merge aborts, the slot frees and User is asked; a `reportKind` also opens the Assistant's incident, with no job waiting. */
   async function refuseMerge(job: Readonly<Job>, cause: string, notes: string, reportKind: unknown = null): Promise<void> {
-    const ticketIds = AirlockReadings.isRefresh(job) ? [] : [AirlockReadings.ticketIdOf(job)];
+    const ticketIds = [AirlockReadings.ticketIdOf(job)];
     await freeSlot(job, { outcome: 'failed', cause }, (hold) => {
       ticketIds.forEach((ticketId) => hold.board.setTicketMergeQueued(ticketId, false, hold.at));
-      openDecision(hold, 'merge-refused', ticketIds, AirlockReadings.isRefresh(job) ? `${job.target ?? ''}${REFRESH_REFUSAL_SEPARATOR}${notes}` : notes);
+      openDecision(hold, 'merge-refused', ticketIds, notes);
       if (reportKind !== 'malformed-ticket' && reportKind !== 'system-blocker') return;
       hold.board.openIncident({
         kind:        reportKind === 'malformed-ticket' ? 'malformed-ticket' : 'system-question',
@@ -100,7 +89,7 @@ export function createAirlockSlots(context: AirlocksContext): AirlockSlots {
   /** Rechecked every sweep: each held target's checkout back on its branch and clean where it must be clears its notice. */
   function recheckHeldTargets(): void {
     for (const target of [...heldTargets.keys()]) {
-      const directory = target === mainLine ? context.repositoryRoot : GroupWorktrees.groupWorktreeOf(context.worktreesRoot, target);
+      const directory = target === mainLine ? context.repositoryRoot : TrackWorktrees.trackWorktreeOf(context.worktreesRoot, target);
       if (!heldTargetIsClear(target, directory)) continue;
       heldTargets.delete(target);
       commitsAHeldMainLineWaitsToLand.delete(target);
@@ -109,7 +98,6 @@ export function createAirlockSlots(context: AirlocksContext): AirlockSlots {
 
   return {
     targetOf,
-    groupOf,
     branchTreeOf,
     heldTargets,
     sharedLanding,
@@ -118,7 +106,6 @@ export function createAirlockSlots(context: AirlocksContext): AirlockSlots {
     slotWorktreeOf,
     openDecision,
     setPhase,
-    removeRefreshWorktree,
     freeSlot,
     refuseMerge,
   };

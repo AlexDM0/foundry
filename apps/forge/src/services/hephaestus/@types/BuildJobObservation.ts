@@ -51,6 +51,8 @@ export interface BuildJobObservation {
   sandboxRefusal:        SandboxRefusal | StoredFileUnreadable | null;
   /** Where a prepared review job stands in bringing its branch up to the target's tip; `not-checked` for every other job. */
   targetCatchUp:         TargetCatchUp;
+  /** Where a preparing build job stands in merging the main line in, which only a track-merge ticket's build waits on. */
+  lineMerge:             LineMergeStep;
   /** Where a job in `merging-main` stands; `null` for a job in any other state. */
   mainMerge:             MainMergeReading | null;
   /** The conflict re-reviewer working under the job; `null` while none is. */
@@ -62,6 +64,16 @@ export interface BuildJobObservation {
   /** Set while the job's current child instance was never launched, as a launch refused for a file it reads leaves it. */
   childIsUnlaunched?:    true;
 }
+
+/** Where a build's line merge stands, read from its job folder alone; `not-started` for every job whose ticket merges no track. */
+export type LineMergeStep =
+  | { verdict: 'not-started' }
+  | { verdict: 'merging' }
+  | { verdict: 'merge-ended' }
+  | { verdict: 'merged'; mainTip: string }
+  | { verdict: 'conflicted'; mainTip: string; conflictedFiles: readonly string[] }
+  | { verdict: 'failed'; storedReason: string }
+  | StoredFileUnreadable;
 
 /**
  * A review job's step between its install and its reviewer: the branch is checked against the target's tip, and one that lacks it gets the

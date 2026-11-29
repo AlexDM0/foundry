@@ -46,8 +46,8 @@ function packageBuildStartOf(board: Board, job: Readonly<Job>): PackageBuildStar
   const ticket = board.tickets().find((candidate) => candidate.frontmatter.id === WorktreeJobs.ticketIdOf(job));
   const homeEntity = TicketStageUtil.stageOfJob(job)?.name === 'package-build' ? ticket?.frontmatter.entity : undefined;
   if (ticket === undefined || homeEntity === undefined) return {};
-  const dependentsFixedInGroup = DependentFixTickets.dependentsFixedInGroupOf(board, ticket.frontmatter.id, JobPipelines.dependentsOfThePackageOf(board.pipeline(), job));
-  return { homeEntity, ...(dependentsFixedInGroup.length === 0 ? {} : { dependentsFixedInGroup }) };
+  const dependentsFixedOnTrack = DependentFixTickets.dependentsFixedOnTrackOf(board, ticket.frontmatter.id, JobPipelines.dependentsOfThePackageOf(board.pipeline(), job));
+  return { homeEntity, ...(dependentsFixedOnTrack.length === 0 ? {} : { dependentsFixedOnTrack }) };
 }
 
 /**

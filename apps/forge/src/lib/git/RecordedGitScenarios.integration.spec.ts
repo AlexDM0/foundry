@@ -494,30 +494,30 @@ describeWhenGitIsPresent('the git scenarios the Customs provenance spec replays'
     recordStateOf(GIT_SCENARIOS.DETACHED_WORKTREE_MOVED, directory, { '<start>': startCommit, '<moved>': moved });
   });
 
-  test('a group release landing while a build job is live', () => {
+  test('a track merge landing while a build job is live', () => {
     const { directory, startCommit } = startedRepository();
-    git(directory, ['branch', 'group-example', startCommit]);
+    git(directory, ['branch', 'track-example', startCommit]);
     git(directory, ['branch', 'ticket-378', startCommit]);
     git(directory, ['checkout', '-q', '-b', 'ticket-020']);
-    recordStateOf(GIT_SCENARIOS.GROUP_RELEASE_LAUNCHED, directory, { '<start>': startCommit });
+    recordStateOf(GIT_SCENARIOS.TRACK_MERGE_LAUNCHED, directory, { '<start>': startCommit });
     commitPath(directory, 'built.ts', 'export const built = true;\n');
-    const landed = commitPath(directory, 'released.ts', 'export const released = true;\n');
+    const landed = commitPath(directory, 'merged.ts', 'export const merged = true;\n');
     git(directory, ['branch', '-f', SCENARIO_MAIN_LINE, landed]);
-    git(directory, ['branch', '-D', 'group-example', 'ticket-378']);
-    recordStateOf(GIT_SCENARIOS.GROUP_RELEASE_LANDED, directory, { '<start>': startCommit, '<landed>': landed });
+    git(directory, ['branch', '-D', 'track-example', 'ticket-378']);
+    recordStateOf(GIT_SCENARIOS.TRACK_MERGE_LANDED, directory, { '<start>': startCommit, '<landed>': landed });
   });
 
-  test('a refresh worktree added, merged into and removed while a build job is live', () => {
+  test('a constitution commit worktree added, committed in and removed while a build job is live', () => {
     const { directory, startCommit } = startedRepository();
     git(directory, ['checkout', '-q', '-b', 'ticket-020']);
-    const refreshWorktree = addWorktree(directory, 'refresh-group-example');
-    git(refreshWorktree, ['checkout', '-q', '--detach', startCommit]);
-    git(directory, ['branch', '-D', 'worktree/refresh-group-example']);
-    recordStateOf(GIT_SCENARIOS.REFRESH_WORKTREE_ADDED, directory, { '<start>': startCommit });
-    const moved = commitPath(refreshWorktree, 'refreshed.ts', 'export const refreshed = true;\n');
-    recordStateOf(GIT_SCENARIOS.REFRESH_WORKTREE_MERGED_INTO, directory, { '<start>': startCommit, '<moved>': moved });
-    git(directory, ['worktree', 'remove', '--force', refreshWorktree]);
-    recordStateOf(GIT_SCENARIOS.REFRESH_WORKTREE_REMOVED, directory, { '<start>': startCommit, '<moved>': moved });
+    const commitWorktree = addWorktree(directory, 'constitution-commit-example');
+    git(commitWorktree, ['checkout', '-q', '--detach', startCommit]);
+    git(directory, ['branch', '-D', 'worktree/constitution-commit-example']);
+    recordStateOf(GIT_SCENARIOS.COMMIT_WORKTREE_ADDED, directory, { '<start>': startCommit });
+    const moved = commitPath(commitWorktree, 'CONSTITUTION.md', '# Example Agency\n');
+    recordStateOf(GIT_SCENARIOS.COMMIT_WORKTREE_COMMITTED_IN, directory, { '<start>': startCommit, '<moved>': moved });
+    git(directory, ['worktree', 'remove', '--force', commitWorktree]);
+    recordStateOf(GIT_SCENARIOS.COMMIT_WORKTREE_REMOVED, directory, { '<start>': startCommit, '<moved>': moved });
   });
 
   test('a ticket landing on the main line mid-build, its branch then made again and deleted', () => {
@@ -557,12 +557,12 @@ describeWhenGitIsPresent('the git scenarios the Customs provenance spec replays'
     recordStateOf(GIT_SCENARIOS.OWN_TARGET_MOVED_PAST_LANDING, directory, named);
   });
 
-  test('another ticket\'s branch and a group branch deleted', () => {
+  test('another ticket\'s branch and a track branch deleted', () => {
     const { directory, startCommit } = startedRepository();
     git(directory, ['branch', 'ticket-021', startCommit]);
-    git(directory, ['branch', 'group-example', startCommit]);
+    git(directory, ['branch', 'track-example', startCommit]);
     recordStateOf(GIT_SCENARIOS.BRANCHES_TO_DELETE_MADE, directory, { '<start>': startCommit });
-    git(directory, ['branch', '-D', 'ticket-021', 'group-example']);
+    git(directory, ['branch', '-D', 'ticket-021', 'track-example']);
     recordStateOf(GIT_SCENARIOS.BRANCHES_DELETED, directory, { '<start>': startCommit });
   });
 });

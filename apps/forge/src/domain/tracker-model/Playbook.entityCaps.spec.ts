@@ -31,7 +31,7 @@ function launchedTicketIdsOf(facts: Parameters<typeof Playbook.nextStepsOf>[0]):
 
 function buildOf(ticketId: string, entity: string, stage: number): PlaybookStep {
   return {
-    kind: 'launch-build', ticketId, attempt: 1, base: 'main', entity, stage
+    kind: 'launch-build', ticketId, attempt: 1, base: 'main', target: 'main', entity, stage
   };
 }
 

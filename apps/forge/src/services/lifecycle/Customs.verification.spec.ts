@@ -109,6 +109,7 @@ function builderSubject(overrides: Partial<CustomsSubject> = {}): CustomsSubject
       loggedJobBranches:    [],
       recordedLandings:     [],
       removedAfterLandings: [],
+      madeTrackBranches:    [],
       airlockWorktreeHeads: [],
     },
     agentNaming: fakeAgentAdapter(),

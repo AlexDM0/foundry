@@ -7,9 +7,9 @@ import type { Ticket }                      from './@types/Ticket.ts';
 import type { BoardRecords }                from './BoardRecords.ts';
 import { BoardRefusal }                     from './BoardRefusal.ts';
 import type { DispatchQueries }             from './DispatchQueries.ts';
-import type { GroupReleases }               from './GroupReleases.ts';
 import type { ReviewBars }                  from './ReviewBars.ts';
 import type { TicketMoves }                 from './TicketMoves.ts';
+import { TicketLineUtil }                   from './utils/TicketLineUtil.ts';
 import { TicketMoveUtil }                   from './utils/TicketMoveUtil.ts';
 
 const BUNDLE_AGENT_KEY_SEPARATOR = ',';
@@ -20,7 +20,6 @@ export class TicketClaims {
     private readonly ticketMoves: TicketMoves,
     private readonly reviewBars: ReviewBars,
     private readonly dispatchQueries: DispatchQueries,
-    private readonly groupReleases: GroupReleases,
   ) {}
 
   /**
@@ -64,10 +63,10 @@ export class TicketClaims {
 
   /**
    * A pipelined successor starts while its predecessor is reviewed, so the predecessor must be in review, one of its unsettled
-   * dependencies and in the same group's release bundle, which ships them together.
+   * dependencies and on the same track, which reaches main with both together. The main line has no pipelined claims.
    */
   private refuseAClaimAfterAnIneligiblePredecessor(ticket: Readonly<Ticket>, afterTicketId: string): void {
-    const { id: ticketId, group } = ticket.frontmatter;
+    const { id: ticketId } = ticket.frontmatter;
     const predecessor             = this.records.requireTicket(afterTicketId);
     const predecessorStatus       = predecessor.frontmatter.status;
     if (predecessorStatus !== 'in-review') {
@@ -78,9 +77,10 @@ export class TicketClaims {
         status: predecessorStatus,
       });
     }
-    const releaseBundle = group === undefined ? [] : this.groupReleases.releaseBundleOf(group);
-    if (!releaseBundle.includes(ticketId) || !releaseBundle.includes(afterTicketId)) {
-      throw new BoardRefusal({ reason: 'claim-after-a-ticket-outside-the-bundle', ticketId, afterTicketId });
+    const line            = this.records.lineOfTicket(ticket);
+    const predecessorLine = this.records.lineOfTicket(predecessor);
+    if (line.kind !== 'track' || !TicketLineUtil.linesAreTheSame(line, predecessorLine)) {
+      throw new BoardRefusal({ reason: 'claim-after-a-ticket-off-its-track', ticketId, afterTicketId });
     }
     if (!this.dispatchQueries.unsettledDependenciesOf(ticketId).includes(afterTicketId)) {
       throw new BoardRefusal({ reason: 'claim-after-a-ticket-it-does-not-wait-on', ticketId, afterTicketId });

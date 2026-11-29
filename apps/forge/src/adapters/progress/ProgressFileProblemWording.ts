@@ -147,6 +147,8 @@ function sentenceOf(problem: ProgressFileProblem): string {
       return `${problem.field} holds a touches, tradeOff or acceptanceEffect that is not well formed`;
     case 'document-without-anchor':
       return `${problem.field} names a document without an anchor, or an anchor without a document`;
+    case 'ticketless-merge-refused-decision':
+      return `${problem.field} is a merge-refused decision of no ticket, which only a retired refresh job opened; ${OLDER_FORMAT_ADVICE}`;
     default:
       return StoredFileProblemWording.sentenceOf(problem);
   }

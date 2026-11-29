@@ -1,20 +1,21 @@
 /**
- * The filter menu's Kanban sections: Epic, one checkable row per epic holding open work (each pressed epic's roll-up under its row),
- * Order Ready, filed or by wave, shown only on a board with dependencies, and Swimlanes, by entity or none, shown only in monorepo mode.
+ * The filter menu's Kanban sections: Epic, one checkable row per epic holding open work (each pressed epic's roll-up under its row, a track
+ * epic's row led by its track chip's branch mark), Order Ready, filed or by wave, shown only on a board with dependencies, and Swimlanes,
+ * by entity or none, shown only in monorepo mode.
  */
 
 import { Fragment, useId } from 'react';
 
 import type { BoardEpicDocument } from '../../../@types/board/BoardTicketDocuments.ts';
 import {
+  Icon,
   MicroCapsLabel,
   SegmentMeter,
   SegmentedControl,
   TextButton
 } from '../../../lib/design-system/DesignSystemInterface.ts';
 import { CountTextUtil }                                                      from '../../../shared/utils/CountTextUtil.ts';
-import { useBoardHrefOf }                                                     from '../../shared/routing/BoardRouteLinks.ts';
-import { DetailRoute }                                                        from '../../shared/routing/DetailRoute.ts';
+import { BoardRouteLinks, useBoardHrefOf }                                    from '../../shared/routing/BoardRouteLinks.ts';
 import { EpicRollupUtil }                                                     from '../../utils/EpicRollupUtil.ts';
 import { KANBAN_SWIMLANES, type KanbanSwimlanes }                             from './KanbanEntityFilterModel.ts';
 import type { KanbanFilterChoices }                                           from './KanbanFilterChoices.ts';
@@ -39,7 +40,7 @@ function EpicStripRollup({ epic }: { readonly epic: BoardEpicDocument }) {
     <div className="board-epic-strip-rollup" data-epic-slot={String(epic.slot)}>
       <span className="board-epic-strip-meter"><SegmentMeter label={EpicRollupUtil.rollupAriaLabelOf(epic)} segments={EpicRollupUtil.rollupSegmentsOf(epic)} /></span>
       <span>{`${EpicRollupUtil.doneTextOf(epic)} · ${CountTextUtil.shortCountTextOf(epic.tokens)} tokens`}</span>
-      <TextButton label={`${epic.title} details`} href={hrefOf({ tab: 'epics', item: DetailRoute.epicItemTextOf(epic.key) })} />
+      <TextButton label={`${epic.title} details`} href={hrefOf(BoardRouteLinks.epicPageRouteOf(epic.key, epic.track !== null))} />
     </div>
   );
 }
@@ -75,7 +76,9 @@ export function KanbanFilterSections({ filters, choices, epicRollups }: KanbanFi
                       aria-pressed={isPressed}
                       onClick={() => choices.toggleChip(chip.value, filters.pressedChips)}
                     >
-                      {chip.slot === undefined ? null : <span className="board-epic-swatch" aria-hidden="true" />}
+                      {chip.trackKind !== undefined
+                        ? <span className="board-track-chip-mark"><Icon name="merge" label={null} /></span>
+                        : chip.slot === undefined ? null : <span className="board-epic-swatch" aria-hidden="true" />}
                       {chip.label}
                       {' '}
                       <span className="board-chip-count">{count}</span>

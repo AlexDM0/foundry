@@ -178,7 +178,7 @@ const NO_PIPELINE_SOURCES: PipelineSources = {
 };
 
 describe('BoardStateAssembly.boardStateOf', () => {
-  const targetOf: MergeTargetOf = (ticket) => (ticket.group === undefined ? 'main' : `group-${ticket.group}`);
+  const targetOf: MergeTargetOf = (line) => (line.kind === 'main-line' ? 'main' : `track-${line.epicKey}`);
 
   function readingOf(
     mergeForecasting: MergeForecasting | null,

@@ -161,7 +161,8 @@ export type HephaestusLogRecord =
   /** A `null` Talos refusal is a launch no Talos took. */
   | { readonly kind: 'child-instance-not-launched'; readonly talosRefusal: FrameRefusalReason | null } & LaunchedChildNamed
   | { readonly kind: 'child-instance-launched' } & LaunchedChildNamed
-  | { readonly kind: 'cleanup-declined'; readonly cleanup: 'refresh' | 'release'; readonly groupBranch: string; readonly problem: GitProblem }
+  | { readonly kind: 'cleanup-declined'; readonly cleanup: 'track-merged'; readonly trackBranch: string; readonly problem: GitProblem }
+  | { readonly kind: 'track-branch-made'; readonly trackBranch: string; readonly commit: string }
   | { readonly kind: 'presence-unrecorded' } & ThrownNamed
   | { readonly kind: 'pass-abandoned'; readonly reason: AbandonedPassReason; readonly refusalMessage: string }
   | { readonly kind: 'pass-crashed' } & ThrownNamed

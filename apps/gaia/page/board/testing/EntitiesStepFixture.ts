@@ -58,6 +58,7 @@ export function entitiesStepDraftOf(entities: Readonly<Record<string, BoardPipel
     tools:            null,
     reach:            [],
     entities:         structuredClone(entities) as Record<string, BoardPipelineEntityDocument>,
+    tracks:           null,
   };
 }
 

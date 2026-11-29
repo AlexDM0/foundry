@@ -86,6 +86,14 @@ function reasonSentenceOf(reason: BoardApplyRequestReason | null, blockingFiles:
       return 'A ticket took an entity that the draft removes while the commit waited, so the commit did not land.';
     case 'entities-while-tickets-in-flight':
       return 'A ticket started while the commit waited, and the pipeline cannot turn into entities under it, so the commit did not land.';
+    case 'track-gates-moved':
+      return 'The gates of a track the draft edits changed since the draft first edited them, so the commit did not land.';
+    case 'track-edits-of-a-normal-track':
+      return 'The draft edits a track that runs the board\'s gates now; undo those edits first.';
+    case 'entities-beside-proto-tracks':
+      return 'The draft adds entities while a track runs its own gates: a forge with entities runs normal tracks only.';
+    case 'track-is-landing':
+      return 'A track the draft edits is landing a ticket now; try again once it has landed.';
     case null:
       return 'No reason was recorded.';
   }

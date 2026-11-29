@@ -2,14 +2,14 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { GitProblem, GitRunFailure } from '../lib/git/@types/GitProblem.ts';
-import type { GroupWorktreeProblem }      from '../shared/@types/GroupWorktreeProblem.ts';
+import type { TrackWorktreeProblem }      from '../shared/@types/TrackWorktreeProblem.ts';
 import { GitProblemWording }              from './GitProblemWording.ts';
 
 const EXITED: GitRunFailure = {
   code: 'git-exited', gitArguments: ['worktree', 'remove', '/w/a'], exitCode: 128, gitMessage: 'fatal: locked'
 };
 
-const SENTENCES: readonly (readonly [GitProblem | GroupWorktreeProblem, string])[] = [
+const SENTENCES: readonly (readonly [GitProblem | TrackWorktreeProblem, string])[] = [
   [EXITED, 'git worktree remove /w/a exited with 128: fatal: locked'],
   [{ code: 'git-not-started', gitArguments: ['worktree', 'prune'] }, 'git worktree prune could not be started.'],
   [{ ...EXITED, code: 'git-exited-without-tree' }, 'git worktree remove /w/a exited with 128: fatal: locked (no tree written)'],
@@ -23,11 +23,8 @@ const SENTENCES: readonly (readonly [GitProblem | GroupWorktreeProblem, string])
     'git worktree remove /w/a exited with 128: fatal: locked The folder /w/a could not be deleted.'],
   [{ code: 'head-differs-after-success', commandArguments: ['merge', '--ff-only', 'abc'], headCommit: null },
     'git merge --ff-only abc exited 0, yet HEAD is unreadable.'],
-  [{ code: 'leftover-not-a-checkout', path: '/w/g' }, 'The leftover folder /w/g is not a checkout of the repository.'],
-  [{ code: 'checkout-of-another-branch', path: '/w/g', expectedBranch: 'group-a' }, 'The folder /w/g is a checkout of another branch than group-a.'],
-  [{ code: 'refresh-merge-in-progress', path: '/w/r' }, 'The leftover refresh worktree /w/r holds a merge in progress.'],
-  [{ code: 'refresh-changes-uncommitted', path: '/w/r' }, 'The leftover refresh worktree /w/r holds uncommitted changes.'],
-  [{ code: 'refresh-not-detached', path: '/w/r', gitFailure: EXITED }, '/w/r: git worktree remove /w/a exited with 128: fatal: locked'],
+  [{ code: 'leftover-not-a-checkout', path: '/w/t' }, 'The leftover folder /w/t is not a checkout of the repository.'],
+  [{ code: 'checkout-of-another-branch', path: '/w/t', expectedBranch: 'track-a' }, 'The folder /w/t is a checkout of another branch than track-a.'],
 ];
 
 describe('the sentence of each git problem', () => {

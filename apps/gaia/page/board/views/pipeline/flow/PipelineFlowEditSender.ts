@@ -5,18 +5,33 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { PAGE_CONTRACT_VERSIONS }                  from '../../../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardCommandDocument }               from '../../../../@types/board/BoardCommandDocument.ts';
-import type { BoardDraftEditDocument }             from '../../../../@types/board/BoardPipelineDocuments.ts';
-import { useControlCommand }                       from '../../../shared/commands/ControlCommandSender.ts';
-import { EntityLevelFactsModel }                   from '../entities/EntityLevelFactsModel.ts';
-import { entityKeyOfScope, useMonorepoLevelScope } from '../entities/MonorepoLevelContext.ts';
+import { PAGE_CONTRACT_VERSIONS }                                   from '../../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument }                                from '../../../../@types/board/BoardCommandDocument.ts';
+import type { BoardDraftEditDocument }                              from '../../../../@types/board/BoardPipelineDocuments.ts';
+import { useControlCommand }                                        from '../../../shared/commands/ControlCommandSender.ts';
+import { EntityLevelFactsModel }                                    from '../entities/EntityLevelFactsModel.ts';
+import { entityKeyOfScope, trackKeyOfScope, useMonorepoLevelScope } from '../entities/MonorepoLevelContext.ts';
+import { PipelineLevelModel }                                       from '../entities/PipelineLevelModel.ts';
 
 import { PipelineFlowModel, type DraftEditTarget } from './PipelineFlowModel.ts';
 
 const { gaiaBoardCommand } = PAGE_CONTRACT_VERSIONS;
 
-export const UPDATE_START_COMMAND: BoardCommandDocument = Object.freeze({ boardCommandVersion: gaiaBoardCommand, kind: 'pipeline-update-start', entity: null });
+export const UPDATE_START_COMMAND: BoardCommandDocument = Object.freeze({
+  boardCommandVersion: gaiaBoardCommand, kind: 'pipeline-update-start', entity: null, track: null
+});
+
+/** An update opened at a proto-track's level, so the pipeline agent and the record know which track it edits. */
+function updateStartCommandOf(trackKey: string | null): BoardCommandDocument {
+  return trackKey === null ? UPDATE_START_COMMAND : {
+    boardCommandVersion: gaiaBoardCommand, kind: 'pipeline-update-start', entity: null, track: trackKey
+  };
+}
+
+function scopedEditsOf(edits: readonly BoardDraftEditDocument[], entityKey: string | null, trackKey: string | null): readonly BoardDraftEditDocument[] {
+  if (entityKey !== null) return EntityLevelFactsModel.editsScopedTo(edits, entityKey);
+  return trackKey === null ? edits : PipelineLevelModel.editsScopedToTrack(edits, trackKey);
+}
 
 export interface PipelineFlowEditSender {
   /** Whether the shell lets a control act now, and no earlier gesture is still held or on its way. */
@@ -42,12 +57,14 @@ export function usePipelineFlowEditSender(target: DraftEditTarget | null, onEdit
   const [heldEdits, setHeldEdits] = useState<HeldEdits | null>(null);
   const [settledGestureNumber, setSettledGestureNumber] = useState(0);
   const sentGestureNumber = useRef(0);
-  const entityKey = entityKeyOfScope(useMonorepoLevelScope());
+  const scope = useMonorepoLevelScope();
+  const entityKey = entityKeyOfScope(scope);
+  const trackKey = trackKeyOfScope(scope);
   const editTarget = heldEdits?.seenTarget ?? target;
-  const scopedEdits = heldEdits === null || entityKey === null ? heldEdits?.edits ?? [] : EntityLevelFactsModel.editsScopedTo(heldEdits.edits, entityKey);
+  const scopedEdits = heldEdits === null ? [] : scopedEditsOf(heldEdits.edits, entityKey, trackKey);
   const editCommand = heldEdits === null || editTarget === null ? null : PipelineFlowModel.draftEditCommandOf(editTarget, scopedEdits);
   const editSender = useControlCommand(editCommand, onEditsApplied === undefined ? {} : { onApplied: onEditsApplied });
-  const updateStartSender = useControlCommand(UPDATE_START_COMMAND);
+  const updateStartSender = useControlCommand(updateStartCommandOf(trackKey));
   const startWasRefused = updateStartSender.refusal !== null && heldEdits?.seenTarget === null;
   const gestureIsUnsettled = heldEdits !== null && heldEdits.gestureNumber !== settledGestureNumber && !startWasRefused;
   const enabled = updateStartSender.enabled && !gestureIsUnsettled;

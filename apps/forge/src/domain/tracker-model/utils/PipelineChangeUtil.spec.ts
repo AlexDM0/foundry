@@ -1,6 +1,7 @@
 /**
  * The change list between a base pipeline and a draft: each edit is exactly one row on the field it addresses, reordered keys and
- * written-out defaults are no change, billing is never a row, and over entities a field inside an entity is a row scoped `entity:<key>/`.
+ * written-out defaults are no change, billing is never a row, and over entities a field inside an entity is a row scoped `entity:<key>/`;
+ * a proto-track's set the draft holds is compared field by field under `track:<key>/`.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -350,5 +351,29 @@ describe('the field names Apply logs', () => {
 
   test('gives three empty lists when nothing changed', () => {
     expect(PipelineChangeUtil.changedFieldNamesOf(BASE, BASE, false)).toEqual({ changedFields: [], newFields: [], removedFields: [] });
+  });
+});
+
+describe('the rows of a proto-track', () => {
+  const TRACK_SET = { gates: [{ name: 'tests', run: 'bun test' }], phases: { build: ['tests'], review: [], merge: ['tests'] } };
+  const WITH_TRACK: Pipeline = { ...BASE, tracks: { 'checkout-flow': TRACK_SET } };
+
+  test('name each changed gate and phase order of a set the draft holds under the track\'s key', () => {
+    const draft: Pipeline = {
+      ...BASE,
+      tracks: { 'checkout-flow': { gates: [...TRACK_SET.gates, { name: 'e2e', run: 'bun run e2e' }], phases: { ...TRACK_SET.phases, merge: ['tests', 'e2e'] } } },
+    };
+
+    expect(fieldsAndKindsOf(WITH_TRACK, draft)).toEqual([['track:checkout-flow/gate:e2e', 'new'], ['track:checkout-flow/phase-order:merge', 'changed']]);
+  });
+
+  test('compare a set the base stores none of with the base board\'s gates', () => {
+    const copiedSet = { gates: BASE.gates, phases: BASE.phases };
+
+    expect(fieldsAndKindsOf(BASE, { ...BASE, tracks: { 'search-page': copiedSet } })).toEqual([]);
+  });
+
+  test('leave out a set only the base holds: an Apply keeps the stored one', () => {
+    expect(fieldsAndKindsOf(WITH_TRACK, BASE)).toEqual([]);
   });
 });

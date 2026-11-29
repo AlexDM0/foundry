@@ -1,6 +1,6 @@
 /**
- * The pipeline mapper against its own contract, on parts the recorded board does not hold: every typed draft edit keeps its target and
- * values; absent parts stay absent rather than taking a forge default; billing, agents, tools and history entries keep their form; and the
+ * The pipeline mapper against its own contract, on parts the recorded board does not hold: every typed draft edit keeps its target and values;
+ * absent parts stay absent; billing, agents, tools, history and a proto-track's gates, level and setup part keep their form; and the
  * spec-then-plan route keeps its route and builder documents, which a pipeline without them never gains.
  */
 import { describe, expect, test }         from 'bun:test';
@@ -72,10 +72,18 @@ describe('draftEditOf', () => {
       edit:     { target: 'within-entity', entityKey: 'web', edit: { target: 'prepare-order', names: [] } },
       expected: { target: 'within-entity', entityKey: 'web', edit: { target: 'prepare-order', names: [] } },
     },
+    {
+      edit:     { target: 'within-track', epicKey: 'example-track', edit: { target: 'gate', name: 'unit', value: null } },
+      expected: { target: 'within-track', epicKey: 'example-track', edit: { target: 'gate', name: 'unit', value: null } },
+    },
+    {
+      edit:     { target: 'within-track', epicKey: 'example-track', edit: { target: 'phase-order', phase: 'merge', names: ['unit'] } },
+      expected: { target: 'within-track', epicKey: 'example-track', edit: { target: 'phase-order', phase: 'merge', names: ['unit'] } },
+    },
   ];
 
   for (const { edit, expected } of EDITS) {
-    test(`keeps a ${edit.target === 'within-entity' ? `within-entity ${edit.edit.target}` : edit.target} edit`, () => {
+    test(`keeps a ${edit.target === 'within-entity' || edit.target === 'within-track' ? `${edit.target} ${edit.edit.target}` : edit.target} edit`, () => {
       expect(PipelineMapUtil.draftEditOf(edit)).toEqual(expected);
     });
   }
@@ -88,7 +96,7 @@ describe('pipelineFactsOf', () => {
       version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }, billing: { mode: 'api', maxBudgetUsd: 2.5 }
     } as const;
     const applied = {
-      readingVerdict: 'readable', pipeline, contentHash: 'example-hash', fileText: '{}', application: null, entityPipelines: {}
+      readingVerdict: 'readable', pipeline, contentHash: 'example-hash', fileText: '{}', application: null, entityPipelines: {}, trackLevels: []
     } as const;
     expect(PipelineMapUtil.pipelineFactsOf({ ...document, pipeline: applied }).applied).toEqual({
       readingVerdict: 'readable',
@@ -107,12 +115,48 @@ describe('pipelineFactsOf', () => {
         tools:            null,
         reach:            [],
         entities:         null,
+        tracks:           null,
       },
       contentHash:     'example-hash',
       fileText:        '{}',
       application:     null,
       entityPipelines: {},
+      trackLevels:     [],
     });
+  });
+
+  test('keeps a proto-track\'s gate set, its level with the tickets in flight, and its part of the open setup record', async () => {
+    const document = await recordedDocument();
+    if (document.pipeline.readingVerdict !== 'readable') throw new Error('The recorded pipeline is readable.');
+    if (document.pipelineSetup === null) throw new Error('The recorded board holds an open setup.');
+    const trackGates = { gates: [{ name: 'smoke', run: 'bun run smoke' }], phases: { build: ['smoke'], review: [], merge: [] } } as const;
+    const mappedTrackGates = {
+      gates: [{
+        name: 'smoke', run: 'bun run smoke', fix: null, runsIn: null, network: [], writes: []
+      }],
+      phases: { build: ['smoke'], review: [], merge: [] },
+    };
+    const applied = {
+      ...document.pipeline,
+      pipeline:    { ...document.pipeline.pipeline, tracks: { 'example-track': trackGates } },
+      trackLevels: [{
+        epicKey: 'example-track', title: 'Example track', gates: trackGates, inFlightTicketIds: ['227']
+      }],
+    };
+    const check = {
+      draftRevision: 3, gateNames: ['smoke'], state: 'queued', result: null, reason: null
+    } as const;
+    const record = { ...document.pipelineSetup.record, openedAtTrack: 'example-track', tracks: { 'example-track': { check } } };
+    const facts = PipelineMapUtil.pipelineFactsOf({ ...document, pipeline: applied, pipelineSetup: { ...document.pipelineSetup, record } });
+    expect(facts.applied).toMatchObject({
+      pipeline:    { tracks: { 'example-track': mappedTrackGates } },
+      trackLevels: [{
+        epicKey: 'example-track', title: 'Example track', gates: mappedTrackGates, inFlightTicketIds: ['227']
+      }],
+    });
+    expect(facts.setup?.record).toMatchObject({ openedAtTrack: 'example-track', tracks: { 'example-track': { check } } });
+    const recordWithoutTracks = PipelineMapUtil.pipelineFactsOf(document).setup?.record;
+    expect(recordWithoutTracks).toMatchObject({ openedAtTrack: null, tracks: null });
   });
 
   test('keeps a stored pipeline\'s agent that follows the machine, and the forge\'s own tool list', async () => {
@@ -185,10 +229,31 @@ describe('pipelineFactsOf', () => {
     });
     expect(facts.flow?.edges[0]).not.toHaveProperty('edgeId');
     expect(facts.profileRuns).toEqual([{
-      profileRunId: 'P1', entity: 'web', gateName: 'unit', phase: 'build', state: 'passed', elapsedMilliseconds: expect.any(Number), cacheReport: null
+      profileRunId: 'P1', entity: 'web', track: null, gateName: 'unit', phase: 'build', state: 'passed', elapsedMilliseconds: expect.any(Number), cacheReport: null
     }]);
     expect(facts.agentDefaults).toEqual({ model: 'opus', effort: 'high' });
     expect(facts.entityAssignment).toMatchObject({ jobId: 'J2', jobState: 'running' });
+  });
+});
+
+describe('a proto-track\'s profile runs and cache marks', () => {
+  test('carry the track, and a run or mark of the board, which names none, reads as the board\'s', async () => {
+    const document = await recordedDocument();
+    const facts = PipelineMapUtil.pipelineFactsOf({
+      ...document,
+      profileRuns: [{
+        profileRunId: 'P1', track: 'example-track', gateName: 'unit', phase: 'build', state: 'passed', elapsedMilliseconds: 400, cacheReport: 'hit'
+      }],
+      gateCacheMarks: [
+        {
+          track: 'example-track', gateName: 'unit', phase: 'build', cacheReport: 'hit'
+        },
+        { gateName: 'unit', phase: 'build', cacheReport: 'miss' },
+      ],
+    });
+
+    expect(facts.profileRuns.map((run) => run.track)).toEqual(['example-track']);
+    expect(facts.gateCacheMarks.map((mark) => [mark.track, mark.cacheReport])).toEqual([['example-track', 'hit'], [null, 'miss']]);
   });
 });
 

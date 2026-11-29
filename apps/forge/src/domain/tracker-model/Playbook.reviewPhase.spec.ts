@@ -89,7 +89,7 @@ describe('a review that does not hold', () => {
   test('relaunches the builder in the same attempt, so its session is resumed', () => {
     const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: failedReviewsRecords(1) }), FIXTURE_LIMITS);
     expect(steps).toEqual([{
-      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main'
+      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main', target: 'main'
     }]);
   });
 
@@ -114,7 +114,7 @@ describe('a review that does not hold', () => {
     expect(steps).toEqual([{ kind: 'park', ticketId: '001', cause: 'red-resumes-spent' }]);
     const unheld = [...records, ticketRecord('ticket-unheld', '001')];
     expect(Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: unheld }), FIXTURE_LIMITS)).toEqual([{
-      kind: 'launch-build', ticketId: '001', attempt: 2, base: 'main'
+      kind: 'launch-build', ticketId: '001', attempt: 2, base: 'main', target: 'main'
     }]);
   });
 
@@ -124,7 +124,7 @@ describe('a review that does not hold', () => {
       FIXTURE_LIMITS
     );
     const resumedBuild = [{
-      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main'
+      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main', target: 'main'
     }];
     expect(stepsAfter(1)).toEqual(resumedBuild);
     expect(stepsAfter(2)).toEqual(resumedBuild);
@@ -143,7 +143,7 @@ describe('a review that does not hold', () => {
     );
     expect(Playbook.handoffCycleResumesOf({ kind: 'build', ticketIds: ['001'], attempt: 1 }, withTargetCauses(2))).toBe(2);
     expect(stepsAfter(2)).toEqual([{
-      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main'
+      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main', target: 'main'
     }]);
     expect(stepsAfter(3)).toEqual([{ kind: 'park', ticketId: '001', cause: 'red-resumes-spent' }]);
   });

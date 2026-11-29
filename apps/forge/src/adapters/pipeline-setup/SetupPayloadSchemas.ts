@@ -32,7 +32,8 @@ import type {
   SetupQuestionStep,
   SetupQuestionSubject,
   SourceAnnotation,
-  SummarisedDraftEdit
+  SummarisedDraftEdit,
+  TrackDraftEdit
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import {
   GATE_CANDIDACIES,
@@ -77,6 +78,7 @@ const TYPED_EDIT_KEYS = {
   'ticket-writing': ['target', 'value'],
   'entity':         ['target', 'entityKey', 'value'],
   'within-entity':  ['target', 'entityKey', 'edit'],
+  'within-track':   ['target', 'epicKey', 'edit'],
   'whitelist':      ['target', 'value'],
   'reach':          ['target', 'value'],
   'depends-on':     ['target', 'value'],
@@ -347,7 +349,9 @@ function pipelineEditAt(field: PipelineDraftField, value: unknown, valuePath: st
 function draftEditAt(fieldEdit: PayloadRecord, path: string): PipelineDraftEdit {
   const { field, value } = fieldEdit;
   if (typeof field !== 'string' || !PipelineDraftEditUtil.fieldIsWellFormed(field)) malformed(`${path}.field`);
-  const valuePath = `${path}.value`;
+  const valuePath  = `${path}.value`;
+  const trackScope = PipelineDraftEditUtil.trackScopeOf(field);
+  if (trackScope !== null) return { target: 'within-track', epicKey: trackScope.epicKey, edit: trackEditOf(stepsEditAt(trackScope.field, value, valuePath), valuePath) };
   const scope     = PipelineDraftEditUtil.entityScopeOf(field);
   if (scope === null) return pipelineEditAt(field, value, valuePath);
   const { entityKey } = scope;
@@ -362,6 +366,12 @@ function draftEditReadingOf(fieldEdit: unknown, index: number): PayloadReading<P
     if (!JsonRecordUtil.valueIsAPlainObject(fieldEdit)) malformed(path);
     return draftEditAt(fieldEdit, path);
   });
+}
+
+/** A proto-track's set holds gates and phase orders alone, so any other steps edit inside it is malformed. */
+function trackEditOf(stepsEdit: PipelineStepsDraftEdit | null, path: string): TrackDraftEdit {
+  if (stepsEdit?.target === 'gate' || stepsEdit?.target === 'phase-order') return stepsEdit;
+  return malformed(path);
 }
 
 /** The typed edit at `path` with its target's keys alone; a target outside the union is malformed. */
@@ -451,6 +461,11 @@ function typedDraftEditReadingOf(edit: unknown, index: number): PayloadReading<P
         return { target, entityKey: textAt(record, path, 'entityKey'), value: entityDefinitionAt(value, valuePath) };
       case 'within-entity':
         return { target, entityKey: textAt(record, path, 'entityKey'), edit: typedEntityEditAt(valueAt(record, 'edit'), fieldPathOf(path, 'edit')) };
+      case 'within-track': {
+        const editPath = fieldPathOf(path, 'edit');
+        const inner    = typedEditRecordAt(valueAt(record, 'edit'), editPath);
+        return { target, epicKey: textAt(record, path, 'epicKey'), edit: trackEditOf(typedStepsEditAt(inner.record, inner.target, editPath), fieldPathOf(editPath, 'target')) };
+      }
       default:
         return malformed(fieldPathOf(path, 'target'));
     }

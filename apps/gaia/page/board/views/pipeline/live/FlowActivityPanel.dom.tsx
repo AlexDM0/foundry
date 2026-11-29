@@ -64,7 +64,9 @@ describe('the activity aside', () => {
   test('Ask the pipeline agent sends the advise command and turns to the agent\'s tab', async () => {
     const controls = renderPanel();
     await clickSettled(screen.getByRole('button', { name: 'Ask the pipeline agent' }));
-    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-agent-advise', entity: null }]);
+    expect(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-agent-advise', entity: null, track: null
+    }]);
     expect(screen.getByRole('tab', { name: 'Pipeline agent' }).getAttribute('aria-selected')).toBe('true');
   });
 

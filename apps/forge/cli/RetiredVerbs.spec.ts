@@ -1,6 +1,7 @@
 /**
- * The Workflow dispatcher, its hook verbs, the by-hand lifecycle verbs and `open` are retired, since Hephaestus makes those moves: each is
- * refused at exit 1 as unknown, writing nothing, where it would have had a ticket to act on. `ticket deliver --by-hand` still delivers.
+ * The Workflow dispatcher, its hook verbs, the by-hand lifecycle verbs and `open` are retired, since Hephaestus makes those moves, and the
+ * group verbs and flag are retired, since tracks replaced groups: each is refused at exit 1 as unknown, writing nothing, where it would have
+ * had a ticket to act on. `ticket deliver --by-hand` still delivers.
  */
 import { readFileSync } from 'node:fs';
 import { join }         from 'node:path';
@@ -41,6 +42,9 @@ const RETIRED_TICKET_LINES: readonly (readonly string[])[] = [
   ['ticket', 'finish', '1'],
   ['ticket', 'approve', '1'],
   ['ticket', 'deliver', '1'],
+  ['ticket', 'group', '1', 'example-shop'],
+  ['ticket', 'release-of', '1'],
+  ['ticket', 'release-of', '1', '--clear'],
 ];
 
 const RETIRED_HOOK_EVENTS = ['subagent-stop', 'pre-tool-use', 'post-tool-use'];
@@ -84,13 +88,21 @@ describeWhenGitIsRecorded('the retired verbs', () => {
     expect(storedTrackerText()).toBe(before);
   });
 
-  test('ticket claim, start, finish, approve and a bare deliver are not ticket subcommands, and the ticket stays committed', async () => {
+  test('ticket claim, start, finish, approve, a bare deliver, group and release-of are not ticket subcommands, and the ticket stays committed', async () => {
     const before = storedTrackerText();
     for (const commandLine of RETIRED_TICKET_LINES) {
       const { exitCode, errorText } = await runHere(commandLine);
       expect(exitCode, commandLine.join(' ')).toBe(1);
       expect(errorText, commandLine.join(' ')).toContain(`is not a ${PRODUCT_NAMES.PROGRAM} ticket subcommand.`);
     }
+    expect(storedTrackerText()).toBe(before);
+  });
+
+  test('ticket add --group, retired with groups, is an unknown flag and files nothing', async () => {
+    const before = storedTrackerText();
+    const { exitCode, errorText } = await runHere(['ticket', 'add', '--type', 'ticket', 'Example grouped cart', '--group', 'example-shop']);
+    expect(exitCode).toBe(1);
+    expect(errorText).toContain('--group');
     expect(storedTrackerText()).toBe(before);
   });
 

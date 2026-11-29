@@ -17,14 +17,14 @@ import { createRecordedAirlocksHarness, RECORDED_AIRLOCK_IDS, type AirlocksHarne
 import {
   candidateReads,
   fastForwardIn,
-  GROUP,
-  groupReads,
-  groupWorktreeOf
-} from './testing/GroupAirlockAnswers.ts';
+  TRACK,
+  TRACK_KEY,
+  trackWorktreeOf
+} from './testing/TrackAirlockAnswers.ts';
 
 const recordedGit = useRecordedGit();
 
-const { GROUP_TIP, TICKET_TIP, TICKET_TREE } = RECORDED_AIRLOCK_IDS;
+const { TRACK_TIP, TICKET_TIP, TICKET_TREE } = RECORDED_AIRLOCK_IDS;
 const { MOVED_BRANCH_TIP, MOVED_BRANCH_TREE } = MOVED_AIRLOCK_IDS;
 
 let harness: AirlocksHarness | null = null;
@@ -69,27 +69,27 @@ describe('a merged-tree gate in flight', () => {
   });
 
   test('a sweep during it lands another target\'s ticket', async () => {
-    harness = createRecordedAirlocksHarness([{ id: '001' }, { id: '010', group: 'example' }]);
+    harness = createRecordedAirlocksHarness([{ id: '001' }, { id: '010', track: TRACK_KEY }]);
     const current = harness;
-    const groupWorktree = groupWorktreeOf(current);
-    const groupCandidate: RecordedGitStep[] = [
-      ...groupReads(GROUP_TIP, 'one'), ...candidateReads(current, '010', GROUP_TIP, true), ...linkedWorktreeRead(groupWorktree, current.repository),
+    const trackWorktree = trackWorktreeOf(current);
+    const trackCandidate: RecordedGitStep[] = [
+      commitResolved(`refs/heads/${TRACK}`, TRACK_TIP), ...candidateReads(current, '010', TRACK_TIP, true), ...linkedWorktreeRead(trackWorktree, current.repository),
     ];
-    // The main line's merged tree differs from the group's, so the group's green on its tree never lands the main line's ungated.
-    const afterTheGroupLanded: RecordedGitStep[] = [
-      commitResolved(`refs/heads/${GROUP}`, TICKET_TIP),
-      stepIn(groupWorktree, commitResolved('HEAD', TICKET_TIP)),
+    // The main line's merged tree differs from the track's, so the track's green on its tree never lands the main line's ungated.
+    const afterTheTrackLanded: RecordedGitStep[] = [
+      commitResolved(`refs/heads/${TRACK}`, TICKET_TIP),
+      stepIn(trackWorktree, commitResolved('HEAD', TICKET_TIP)),
       stepIn(current.worktreeOf('010'), { gitArguments: ['reset', '--hard', '--quiet', TICKET_TIP], answeredAs: GIT_CALL_SHAPES.HARD_RESET_TO_A_COMMIT }),
-      ...groupCandidate,
+      ...trackCandidate,
     ];
     const mainLine = AirlockAnswerSets.mainLineAnswersOf({
       ticketId:      '001',
       repository:    current.repository,
       worktree:      current.worktreeOf('001'),
       holdsMainLine: false,
-      beforeLanding: [...groupCandidate, ...fastForwardIn(groupWorktree, GROUP, GROUP_TIP, TICKET_TIP, afterTheGroupLanded)],
+      beforeLanding: [...trackCandidate, ...fastForwardIn(trackWorktree, TRACK, TRACK_TIP, TICKET_TIP, afterTheTrackLanded)],
     });
-    afterTheGroupLanded.push(...mainLine.mergedIn);
+    afterTheTrackLanded.push(...mainLine.mergedIn);
     recordedGit.answerFrom(mainLine.beforeTheMergeIn);
     current.settings.gateIsRunningIn = (worktreePath) => worktreePath === current.worktreeOf('001');
 

@@ -466,3 +466,7 @@
 
 /* The Agents view: its title row, the worker card, then Sessions; each table scrolls inside its card, never the page. While a job's side
    panel is open, a wide view keeps the cards clear of it. */
+
+/* The session's proposed track: its switch beside its key, then its name, kind and the drafts on it and on the main line. */
+.board-intake-proposed-track { display: flex; flex-direction: column; gap: 8px; }
+.board-intake-proposed-track-switch { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); color: var(--ink); }

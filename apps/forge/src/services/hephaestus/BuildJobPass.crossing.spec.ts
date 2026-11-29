@@ -192,7 +192,7 @@ const JOB_STEP_KINDS: readonly PlaybookStep['kind'][] = ['resume-job', 'launch-b
 function jobStepsOf(board: Board): readonly PlaybookStep[] {
   return board.followPlaybook({ ...LIFECYCLE_LIMITS, now: AT, usageResetsAt: null }, {
     mainLine:                     ENTITY_FORGE_MAIN_LINE,
-    groupTargetPrefix:            'group-',
+    trackBranchPrefix:            'track-',
     installVersionChanged:        false,
     ticketIdsTouchingAgentConfig: [],
     closedDeliveryTurns:          [],
@@ -317,41 +317,37 @@ describeWhenGitIsRecorded('stage 2, the package build', () => {
     }]);
   });
 
-  test('of a grouped ticket leaves out the gates of the dependents whose fix tickets are in its group: the group\'s release runs them (E26)', () => {
+  test('of a ticket on a track leaves out the gates of the dependents whose fix tickets are on its track: its Merge to main runs them (E26)', () => {
     const packageBuild = { entity: UI_KIT.key, stage: 2 } as unknown as Job;
 
-    expect(JobGateRuns.manifestOf(CROSSING_PIPELINE, packageBuild, 'build', { homeEntity: SHOP.key, dependentsFixedInGroup: [ADMIN.key] })?.gates.map((gate) => gate.name))
+    expect(JobGateRuns.manifestOf(CROSSING_PIPELINE, packageBuild, 'build', { homeEntity: SHOP.key, dependentsFixedOnTrack: [ADMIN.key] })?.gates.map((gate) => gate.name))
       .toEqual(['verify']);
     expect(JobGateRuns.manifestOf(CROSSING_PIPELINE, packageBuild, 'build', { homeEntity: SHOP.key })?.gates.map((gate) => gate.name))
       .toEqual(['verify', `${ADMIN.key}: verify`]);
   });
 
-  test('counts a dependent as fixed in the group only for a ticket of it in the crossing ticket\'s group that is not abandoned (E26)', () => {
+  test('counts a dependent as fixed on the track only for a ticket of it on the crossing ticket\'s track that is not abandoned (E26)', () => {
     const { board } = crossingTicketOf({ stage: PACKAGE_BUILD });
     const dependents = [ADMIN.key];
-    expect(DependentFixTickets.dependentsFixedInGroupOf(board, SHOP_TICKET.id, dependents)).toEqual([]);
+    expect(DependentFixTickets.dependentsFixedOnTrackOf(board, SHOP_TICKET.id, dependents)).toEqual([]);
 
-    board.fileTicket(ticketFixture({
-      id: '002', status: 'committed', entity: ADMIN.key, group: 'example-elsewhere'
-    }), AT);
-    board.setTicketGroup(SHOP_TICKET.id, 'example-release', AT);
-    expect(DependentFixTickets.dependentsFixedInGroupOf(board, SHOP_TICKET.id, dependents)).toEqual([]);
+    board.fileTicket(ticketFixture({ id: '002', status: 'committed', entity: ADMIN.key }), AT);
+    board.putStartedTicketOnNewTrack(SHOP_TICKET.id, 'example-release', 'Example release', AT);
+    expect(DependentFixTickets.dependentsFixedOnTrackOf(board, SHOP_TICKET.id, dependents)).toEqual([]);
 
-    board.fileTicket(ticketFixture({
-      id: '003', status: 'committed', entity: ADMIN.key, group: 'example-release'
-    }), AT);
-    expect(DependentFixTickets.dependentsFixedInGroupOf(board, SHOP_TICKET.id, dependents)).toEqual([ADMIN.key]);
+    board.fileTicket(ticketFixture({ id: '003', status: 'committed', entity: ADMIN.key }), AT, 'example-release');
+    expect(DependentFixTickets.dependentsFixedOnTrackOf(board, SHOP_TICKET.id, dependents)).toEqual([ADMIN.key]);
 
     board.moveTicket('003', 'abandoned', { checksLegality: false, reason: 'Example Agency dropped it' }, AT);
-    expect(DependentFixTickets.dependentsFixedInGroupOf(board, SHOP_TICKET.id, dependents)).toEqual([]);
+    expect(DependentFixTickets.dependentsFixedOnTrackOf(board, SHOP_TICKET.id, dependents)).toEqual([]);
   });
 
-  test('launched with the admin app\'s fix ticket in its group records the dependent at its start and leaves its gates out of its run (E26)', async () => {
+  test('launched with the admin app\'s fix ticket on its track records the dependent at its start and leaves its gates out of its run (E26)', async () => {
     const ticket = crossingTicketOf({ stage: PACKAGE_BUILD });
-    ticket.board.setTicketGroup(SHOP_TICKET.id, 'example-release', AT);
+    ticket.board.putStartedTicketOnNewTrack(SHOP_TICKET.id, 'example-release', 'Example release', AT);
     ticket.board.fileTicket(ticketFixture({
-      id: '002', status: 'committed', entity: ADMIN.key, group: 'example-release', dependsOn: [SHOP_TICKET.id]
-    }), AT);
+      id: '002', status: 'committed', entity: ADMIN.key, dependsOn: [SHOP_TICKET.id]
+    }), AT, 'example-release');
     const { job } = ticket.board.launchJob({
       kind: 'build', role: 'builder', ticketIds: [SHOP_TICKET.id], parentJobId: null, attempt: 2, target: ENTITY_FORGE_MAIN_LINE, entity: UI_KIT.key, stage: 2
     }, AT);
@@ -360,7 +356,7 @@ describeWhenGitIsRecorded('stage 2, the package build', () => {
     const jobFolder = jobFolderIn(ticket.context.workspace.trackerDirectory, job.id);
 
     JobLaunch.recordJobStart(ticket.context, ticket.board, job);
-    expect(JSON.parse(readFileSync(join(jobFolder, 'start.json'), 'utf8'))).toMatchObject({ homeEntity: SHOP.key, dependentsFixedInGroup: [ADMIN.key] });
+    expect(JSON.parse(readFileSync(join(jobFolder, 'start.json'), 'utf8'))).toMatchObject({ homeEntity: SHOP.key, dependentsFixedOnTrack: [ADMIN.key] });
 
     const headTree = { gitArguments: ['rev-parse', '--verify', '--quiet', 'HEAD^{tree}'], answeredAs: GIT_CALL_SHAPES.TREE_OF_AN_EMPTY_COMMIT };
     const gating = { ...job, state: 'gating', childInstance: 1 } as Job;

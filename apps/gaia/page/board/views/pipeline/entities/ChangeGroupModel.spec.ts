@@ -1,6 +1,7 @@
 /**
  * The Changes list grouped by level: the forge first, then the entities in the rail's order; a copy's edits stand as one batch row with
- * one `pipeline-draft-undo` with `wholeBatch` per level while each change keeps its Undo; and how a change inside an entity is worded.
+ * one `pipeline-draft-undo` with `wholeBatch` per level while each change keeps its Undo; how a change inside an entity is worded; and a
+ * proto-track's changes in a group of their own, worded as the gate or phase they edit.
  */
 import { describe, expect, test }                                   from 'bun:test';
 import type { BoardPipelineChangeDocument, BoardSetupEditDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
@@ -44,6 +45,19 @@ describe('the groups', () => {
   test('a level with no change has no group, and an entity the rail does not hold still gets one after the others', () => {
     const groups = ChangeGroupModel.groupsOf(CHANGES, EDITS, ['admin', 'design-system']);
     expect(groups.map((group) => group.name)).toEqual(['Forge', 'admin', 'web']);
+  });
+});
+
+describe('a proto-track\'s changes', () => {
+  test('stand in the track\'s own group after the forge\'s, each worded as the field it edits inside the track', () => {
+    const changes: BoardPipelineChangeDocument[] = [
+      { field: 'track:example-search/gate:typecheck', changeKind: 'changed', editId: 'E8' },
+      { field: 'approval:merge', changeKind: 'changed', editId: 'E1' },
+    ];
+    const groups = ChangeGroupModel.groupsOf(changes, [edit('E8', 'track:example-search/gate:typecheck', 'Example: a faster typecheck.'), ...EDITS], []);
+    expect(groups.map((group) => [group.level, group.changeCount])).toEqual([[FORGE_LEVEL, 1], [PipelineLevelModel.trackLevelOf('example-search'), 1]]);
+    const [row] = ChangeGroupModel.changeRowsOf([changes[0] ?? { field: '', changeKind: 'new', editId: null }], [edit('E8', 'track:example-search/gate:typecheck', '')]);
+    expect(row?.field).toBe('track:example-search/gate:typecheck');
   });
 });
 

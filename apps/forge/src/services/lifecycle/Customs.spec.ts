@@ -52,7 +52,7 @@ function builderSubject(overrides: Partial<CustomsSubject> = {}): CustomsSubject
     ticketContentHash:   '0123456789abcdef',
     launchSnapshot:      { refs: {}, hooksFolderDigest: null },
     refMovesAllowed:     {
-      ownBranch: 'example-branch', otherJobBranches: [], loggedJobBranches: [], recordedLandings: [], removedAfterLandings: [], airlockWorktreeHeads: []
+      ownBranch: 'example-branch', otherJobBranches: [], loggedJobBranches: [], recordedLandings: [], removedAfterLandings: [], madeTrackBranches: [], airlockWorktreeHeads: []
     },
     agentNaming: AGENT_NAMING,
     ...overrides,
@@ -152,15 +152,15 @@ const WINDOWS_STYLE: GitPathStyle = { pathModule: win32, foldsCase: true };
 const LINUX_STYLE: GitPathStyle = { pathModule: posix, foldsCase: false };
 
 const NO_REF_MOVES: RefMovesAllowed = {
-  ownBranch: 'ticket-020', otherJobBranches: [], loggedJobBranches: [], recordedLandings: [], removedAfterLandings: [], airlockWorktreeHeads: []
+  ownBranch: 'ticket-020', otherJobBranches: [], loggedJobBranches: [], recordedLandings: [], removedAfterLandings: [], madeTrackBranches: [], airlockWorktreeHeads: []
 };
 
-test('on Windows a detached refresh worktree\'s own HEAD, listed by git as C:/ and named by a joined path, does not read as moved', () => {
-  const refreshHead = 'HEAD:C:/Example/Repository/.claude/worktrees/refresh-group-example';
-  const allowed = { ...NO_REF_MOVES, airlockWorktreeHeads: ['HEAD:C:\\Example\\Repository\\.claude\\worktrees\\refresh-group-example'] };
-  const snapshots = { launchRefs: { [refreshHead]: 'commit-before' }, nowRefs: { [refreshHead]: 'commit-after' } };
+test('on Windows a detached constitution commit worktree\'s own HEAD, listed by git as C:/ and named by a joined path, does not read as moved', () => {
+  const commitWorktreeHead = 'HEAD:C:/Example/Repository/.claude/worktrees/constitution-commits/C1';
+  const allowed = { ...NO_REF_MOVES, airlockWorktreeHeads: ['HEAD:C:\\Example\\Repository\\.claude\\worktrees\\constitution-commits\\C1'] };
+  const snapshots = { launchRefs: { [commitWorktreeHead]: 'commit-before' }, nowRefs: { [commitWorktreeHead]: 'commit-after' } };
   expect(CustomsRefMovesCheck.foreignRefsMovedOf(WINDOWS_STYLE, snapshots, allowed, 'C:\\Example\\Repository\\.claude\\worktrees\\ticket-020')).toEqual([]);
-  expect(CustomsRefMovesCheck.foreignRefsMovedOf(WINDOWS_STYLE, snapshots, NO_REF_MOVES, 'C:\\Example\\Repository\\.claude\\worktrees\\ticket-020')).toEqual([refreshHead]);
+  expect(CustomsRefMovesCheck.foreignRefsMovedOf(WINDOWS_STYLE, snapshots, NO_REF_MOVES, 'C:\\Example\\Repository\\.claude\\worktrees\\ticket-020')).toEqual([commitWorktreeHead]);
 });
 
 test('on Windows the job\'s own detached HEAD, listed as C:/ and named by a joined path, does not read as moved; another worktree\'s does', () => {
@@ -187,7 +187,7 @@ test('a reader\'s snapshot that appears, moves or goes while a build runs does n
 });
 
 test('a snapshot stored in git\'s spelling compares equal to a fresh one, so no ref reads as moved across the change', () => {
-  const refs = { 'refs/heads/main': 'commit-before', 'HEAD:/example/repository/.claude/worktrees/refresh-group-example': 'commit-before' };
+  const refs = { 'refs/heads/main': 'commit-before', 'HEAD:/example/repository/.claude/worktrees/constitution-commits/C1': 'commit-before' };
   expect(CustomsRefMovesCheck.foreignRefsMovedOf(LINUX_STYLE, { launchRefs: refs, nowRefs: { ...refs } }, NO_REF_MOVES, '/example/repository/.claude/worktrees/ticket-020'))
     .toEqual([]);
 });

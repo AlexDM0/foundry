@@ -83,6 +83,7 @@ function observationOf(context: JobLaunchContext, job: Readonly<Job>): BuildJobO
     gate:             { verdict: 'pending' },
     sandboxRefusal,
     targetCatchUp:    { verdict: 'not-checked' },
+    lineMerge:        { verdict: 'not-started' },
     mainMerge:        null,
     conflictReReview: null
   };

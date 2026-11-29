@@ -4,6 +4,7 @@
  * draft names it, never as a field string.
  */
 import type {
+  BoardTrackKindDocument,
   EntityKey,
   GatePhase,
   ProposalMode,
@@ -73,6 +74,18 @@ export type ForgeTicketDocumentCommand =
   | { readonly kind: 'ticket-document-effect-read'; readonly ticketReference: string; readonly document: TicketDocumentKind; readonly version: number }
   | { readonly kind: 'ticket-document-turn-stop'; readonly ticketReference: string; readonly document: TicketDocumentKind };
 
+/** Where a ticket no agent has picked up is to land: the main line, an existing track, or a new track proposed for it. */
+export type BoardTicketLineChoiceDocument =
+  | { readonly kind: 'main-line' }
+  | { readonly kind: 'track'; readonly epicKey: string }
+  | {
+    readonly kind:      'new-track';
+    readonly epicKey:   string;
+    readonly title:     string;
+    readonly trackKind: BoardTrackKindDocument;
+    readonly reason?:   string;
+  };
+
 export type ForgeBoardCommand =
   /** The forge runs its agent's program once again and launches every job that stood not launched. From forge 4.1. */
   | { readonly kind: 'agent-look-again' }
@@ -84,6 +97,7 @@ export type ForgeBoardCommand =
     readonly gateName: string;
     readonly phase:    GatePhase;
     readonly entity?:  EntityKey;
+    readonly track?:   string;
   }
   | { readonly kind: 'gate-profile-stop'; readonly profileRunId: string }
   | { readonly kind: 'intake-close'; readonly jobId?: string; readonly proposedDraftSets: readonly (readonly string[])[] }
@@ -99,7 +113,7 @@ export type ForgeBoardCommand =
   | { readonly kind: 'job-stop'; readonly jobId: string; readonly mode: ForgeJobStopMode }
   | { readonly kind: 'merge-accept'; readonly ticketReference: string }
   | { readonly kind: 'merge-update'; readonly ticketReference: string }
-  | { readonly kind: 'pipeline-agent-advise'; readonly entity?: EntityKey }
+  | { readonly kind: 'pipeline-agent-advise'; readonly entity?: EntityKey; readonly track?: string }
   /**
    * The forge's agent, kept only once its program runs; the open setup record follows it. From forge 4.1. `billing`, from forge 4.3, is
    * stored with it; without one, a stored billing the new vendor does not bill by is refused `billing-not-offered`.
@@ -147,12 +161,17 @@ export type ForgeBoardCommand =
   | { readonly kind: 'pipeline-setup-step'; readonly setupId: string; readonly step: PipelineSetupStep; readonly move: 'continue' }
   /** The stored pipeline's tools, a tool named alone found by forge; `null` follows the pipeline's programs again. From forge 4.1. */
   | { readonly kind: 'pipeline-tools-set'; readonly tools: readonly PipelineToolRequestDocument[] | null }
-  | { readonly kind: 'pipeline-update-start'; readonly entity?: EntityKey }
+  | { readonly kind: 'pipeline-update-start'; readonly entity?: EntityKey; readonly track?: string }
   | { readonly kind: 'ticket-deliver-by-hand'; readonly ticketReference: string; readonly branch?: string; readonly commit?: string }
   | { readonly kind: 'ticket-hold'; readonly ticketReference: string; readonly reason: string }
   | { readonly kind: 'ticket-network'; readonly ticketReference: string; readonly domains: readonly string[] }
   | { readonly kind: 'ticket-park'; readonly ticketReference: string; readonly reason: string; readonly incidentId?: string }
   | { readonly kind: 'ticket-priority'; readonly ticketReference: string; readonly priority: TicketPriority }
   | { readonly kind: 'ticket-ready'; readonly ticketReferences: readonly string[] }
+  | { readonly kind: 'ticket-track-set'; readonly ticketReferences: readonly string[]; readonly line: BoardTicketLineChoiceDocument }
   | { readonly kind: 'ticket-unhold'; readonly ticketReference: string }
+  | { readonly kind: 'track-bring-main-in'; readonly epicKey: string }
+  | { readonly kind: 'track-kind-set'; readonly epicKey: string; readonly trackKind: BoardTrackKindDocument; readonly afterTicketReference: string | null }
+  | { readonly kind: 'track-kind-switch-cancel'; readonly epicKey: string }
+  | { readonly kind: 'track-merge-to-main'; readonly epicKey: string }
   | { readonly kind: 'tracker-clear'; readonly scope: TrackerClearScope };

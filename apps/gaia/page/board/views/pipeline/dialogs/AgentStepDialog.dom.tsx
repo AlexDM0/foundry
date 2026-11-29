@@ -169,7 +169,9 @@ describe('a Save', () => {
   test('on a live board it opens the update first, and the edit goes once the record shows', async () => {
     const { controls, handle } = renderDialog('A5');
     await save();
-    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null }]);
+    expect(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
+    }]);
     await act(async () => {
       handle.showFacts(pipelineBoardStateOf('A6'));
       await Promise.resolve();
@@ -234,7 +236,9 @@ describe('Ask the pipeline agent', () => {
   test('on a live board opens an advise session first', async () => {
     const { controls } = renderDialog('A5');
     await clickSettled(within(dialog()).getByRole('button', { name: 'Ask the pipeline agent' }));
-    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-agent-advise', entity: null }]);
+    expect(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-agent-advise', entity: null, track: null
+    }]);
   });
 });
 

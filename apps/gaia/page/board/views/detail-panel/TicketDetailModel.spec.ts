@@ -12,6 +12,7 @@ import {
   exampleDetailTicket,
   exampleStampAt
 } from '../../testing/DetailBoardFixture.ts';
+import { exampleTrackEpic }      from '../../testing/TrackBoardFixture.ts';
 import { TicketDetailModelUtil } from './TicketDetailModel.ts';
 
 const BOARD = exampleDetailBoard({
@@ -22,8 +23,8 @@ const BOARD = exampleDetailBoard({
       hold:     '',
       branch:   'ticket-012',
       task:     9,
-      epics:    ['checkout'],
-      group:    'account',
+      epics:    ['account', 'checkout'],
+      track:    'account',
       network:  ['registry.example.com'],
       priority: 'high',
     }),
@@ -37,6 +38,7 @@ const BOARD = exampleDetailBoard({
     }),
     exampleDetailRow(10, { ticket: '014', status: 'delivered', reviewed: exampleStampAt('11:30') }),
   ],
+  trackEpics:    [exampleTrackEpic({ key: 'account', title: 'Example account' })],
   displayStates: { '012': 'paused' },
   reviewedFirst: [10],
   waitingOn:     { '012': ['003'] },
@@ -72,10 +74,10 @@ describe('the head', () => {
 });
 
 describe('the facts', () => {
-  test('come in their fixed order, the network last and no group fact beside the integration', () => {
+  test('come in their fixed order, the track after the epics and the network last', () => {
     expect(modelOf('012').overview.facts.map((fact) => fact.label)).toEqual([
       'epics',
-      'integration',
+      'track',
       'filed',
       'started',
       'paused',

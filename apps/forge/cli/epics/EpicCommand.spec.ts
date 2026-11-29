@@ -142,8 +142,10 @@ describeWhenGitIsRecorded('epic', () => {
         ticketCountByStatus: {
           'draft': 0, 'ready-for-review': 0, 'committed': 0, 'in-progress': 1, 'in-review': 1, 'reviewed': 0, 'delivered': 0, 'abandoned': 0
         },
-        tokens: 100_000,
-        span:   { start: '2026-10-01T07:00:00+00:00', end: null },
+        tokens:         100_000,
+        span:           { start: '2026-10-01T07:00:00+00:00', end: null },
+        track:          null,
+        mergedToMainAt: null,
       },
       {
         key:                 'loyalty-programme',
@@ -153,8 +155,10 @@ describeWhenGitIsRecorded('epic', () => {
         ticketCountByStatus: {
           'draft': 0, 'ready-for-review': 0, 'committed': 1, 'in-progress': 0, 'in-review': 1, 'reviewed': 0, 'delivered': 0, 'abandoned': 0
         },
-        tokens: 100_000,
-        span:   { start: '2026-10-01T07:00:00+00:00', end: '2026-10-01T08:00:00+00:00' },
+        tokens:         100_000,
+        span:           { start: '2026-10-01T07:00:00+00:00', end: '2026-10-01T08:00:00+00:00' },
+        track:          null,
+        mergedToMainAt: null,
       },
     ]);
     const listed = JSON.parse((await run(['epic', 'list', '--json'])).outputText()) as unknown;

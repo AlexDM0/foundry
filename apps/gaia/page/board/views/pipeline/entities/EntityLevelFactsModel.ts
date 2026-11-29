@@ -70,6 +70,7 @@ function editWithinAnEntityOf(edit: BoardDraftEditDocument): BoardEntityDraftEdi
     case 'ticket-writing':
     case 'entity':
     case 'within-entity':
+    case 'within-track':
     case 'tools':
       return null;
     case 'role':

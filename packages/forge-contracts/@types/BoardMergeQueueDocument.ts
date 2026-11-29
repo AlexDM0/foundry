@@ -28,7 +28,7 @@ export interface BoardWaitingForMergeEntryDocument {
   readonly conflictedFiles: readonly string[] | null;
 }
 
-/** The merge or refresh job that holds a target's Airlock. */
+/** The merge job that holds a target's Airlock. */
 export interface BoardAirlockHolderDocument {
   readonly jobId:     string;
   readonly ticketIds: readonly string[];

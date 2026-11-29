@@ -1,6 +1,6 @@
-import type { TicketFileProblem, TicketFrontmatterVocabulary } from '../../shared/@types/TicketFileProblem.ts';
-import { OLDER_FORMAT_ADVICE }                                 from '../constants/OlderFormatAdvice.ts';
-import { FrontmatterProblemWording }                           from './FrontmatterProblemWording.ts';
+import type { RetiredTicketKey, TicketFileProblem, TicketFrontmatterVocabulary } from '../../shared/@types/TicketFileProblem.ts';
+import { OLDER_FORMAT_ADVICE }                                                   from '../constants/OlderFormatAdvice.ts';
+import { FrontmatterProblemWording }                                             from './FrontmatterProblemWording.ts';
 
 const VOCABULARY_TEXT: Readonly<Record<TicketFrontmatterVocabulary, string>> = {
   'ticket-type':     'a known ticket type',
@@ -8,6 +8,11 @@ const VOCABULARY_TEXT: Readonly<Record<TicketFrontmatterVocabulary, string>> = {
   'ticket-size':     'a known ticket size',
   'agent-model':     'a known agent model',
   'agent-effort':    'a known agent effort',
+};
+
+const RETIRED_KEY_REASON: Readonly<Record<RetiredTicketKey, string>> = {
+  group:         'groups became tracks; delete the line, on a delivered or abandoned ticket too',
+  releasesGroup: 'tracks replaced release tickets; delete the line, on a delivered or abandoned ticket too',
 };
 
 function sentenceOf(problem: TicketFileProblem): string {
@@ -28,7 +33,11 @@ function sentenceOf(problem: TicketFileProblem): string {
     case 'status-unknown':                  return `\`${problem.field}\` is not a known ticket status: ${problem.storedValue}; ${OLDER_FORMAT_ADVICE}`;
     case 'id-not-a-ticket-number':          return `\`${problem.field}\` is not a ticket number: ${problem.storedValue}`;
     case 'value-null':                      return `\`${problem.field}\` may not be null`;
-    case 'releases-group-not-true-or-null': return `\`${problem.field}\` is neither true nor null: ${problem.storedValue}`;
+    case 'retired-key':                     return `\`${problem.field}\` is a retired key: ${RETIRED_KEY_REASON[problem.field]}`;
+    case 'proposed-track-not-an-epic-key':  return `\`${problem.field}\` is not an epic key: ${problem.storedValue}`;
+    case 'track-proposal-incomplete':       return `a proposed track needs ${problem.missingKeys.map((key) => `\`${key}\``).join(' and ')} beside the keys it has`;
+    case 'not-a-track-kind':                return `\`${problem.field}\` is neither \`normal\` nor \`proto\`: ${problem.storedValue}`;
+    case 'not-a-track-merge-kind':          return `\`${problem.field}\` is neither \`merge-to-main\` nor \`bring-main-in\`: ${problem.storedValue}`;
     case 'names-a-non-ticket-number':       return `\`${problem.field}\` names something that is not a ticket number: ${problem.storedValue}`;
     case 'names-a-non-epic-key':            return `\`${problem.field}\` names something that is not an epic key: ${problem.storedValue}`;
     case 'names-a-non-public-domain':       return `\`${problem.field}\` names something that is not a public domain: ${problem.storedValue}`;

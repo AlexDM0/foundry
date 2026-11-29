@@ -40,7 +40,7 @@ export function exampleProgressTicket(id: string, fields: Partial<BoardTicketDoc
 
 export function exampleProgressEpic(key: string, fields: Partial<BoardEpicDocument> = {}): BoardEpicDocument {
   return {
-    key, title: `Example epic ${key}`, slot: 0, ticketIds: [], ticketCountByStatus: ticketCountByStatusOf({}), tokens: 0, span: null, ...fields
+    key, title: `Example epic ${key}`, slot: 0, ticketIds: [], ticketCountByStatus: ticketCountByStatusOf({}), tokens: 0, span: null, track: null, mergedToMainAt: null, ...fields
   };
 }
 

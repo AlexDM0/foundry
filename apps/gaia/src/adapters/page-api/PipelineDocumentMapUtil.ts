@@ -40,6 +40,8 @@ import type {
   BoardSetupRecordDocument,
   BoardSourceAnnotationDocument,
   BoardStepsDraftEditDocument,
+  BoardPipelineTrackGatesDocument,
+  BoardTrackDraftEditDocument,
 } from '../../../page/@types/board/BoardPipelineDocuments.ts';
 import type { BoardForgeRefusalDocument }                                from '../../../page/@types/board/BoardRelayDocuments.ts';
 import type { BoardQuestionAnswerDocument, BoardQuestionOptionDocument } from '../../../page/@types/board/BoardTicketDocuments.ts';
@@ -82,6 +84,8 @@ import type {
   BoardSetupRecord,
   BoardSourceAnnotation,
   BoardStepsDraftEdit,
+  BoardPipelineTrackGates,
+  BoardTrackDraftEdit,
 } from '../../shared/@types/board/BoardPipeline.ts';
 import type { BoardRefusal }                             from '../../shared/@types/board/BoardRefusal.ts';
 import type { BoardQuestionAnswer, BoardQuestionOption } from '../../shared/@types/board/BoardTicket.ts';
@@ -191,6 +195,10 @@ function pipelineEntityOut(entity: BoardPipelineEntity): BoardPipelineEntityDocu
   };
 }
 
+function trackGatesOut(trackGates: BoardPipelineTrackGates): BoardPipelineTrackGatesDocument {
+  return { gates: trackGates.gates.map(gateOut), phases: recordOutOf(trackGates.phases, (names) => names) };
+}
+
 function pipelineDefinitionOut(pipeline: BoardPipelineDefinition): BoardPipelineDefinitionDocument {
   return {
     version:          pipeline.version,
@@ -207,6 +215,7 @@ function pipelineDefinitionOut(pipeline: BoardPipelineDefinition): BoardPipeline
     tools:            pipeline.tools === null ? null : pipeline.tools.map((tool) => ({ name: tool.name, path: tool.path })),
     reach:            pipeline.reach,
     entities:         nullableRecordOutOf(pipeline.entities, pipelineEntityOut),
+    tracks:           nullableRecordOutOf(pipeline.tracks, trackGatesOut),
     ...pipeline.ticketWriting === undefined ? {} : { ticketWriting: pipeline.ticketWriting },
   };
 }
@@ -231,6 +240,12 @@ function appliedPipelineOut(applied: BoardAppliedPipeline): BoardAppliedPipeline
           constitutionCommit: applied.application.constitutionCommit,
         },
         entityPipelines: recordOutOf(applied.entityPipelines, pipelineDefinitionOut),
+        trackLevels:     applied.trackLevels.map((level) => ({
+          epicKey:           level.epicKey,
+          title:             level.title,
+          gates:             trackGatesOut(level.gates),
+          inFlightTicketIds: level.inFlightTicketIds,
+        })),
       };
   }
 }
@@ -366,6 +381,8 @@ function setupRecordOut(record: BoardSetupRecord): BoardSetupRecordDocument {
     replacesUnreadablePipeline: record.replacesUnreadablePipeline,
     check:                      checkOut(record.check),
     entities:                   nullableRecordOutOf(record.entities, setupEntityOut),
+    openedAtTrack:              record.openedAtTrack,
+    tracks:                     nullableRecordOutOf(record.tracks, (track) => ({ check: checkOut(track.check) })),
   };
 }
 
@@ -428,6 +445,15 @@ function stepsDraftEditOut(edit: BoardStepsDraftEdit): BoardStepsDraftEditDocume
   }
 }
 
+function trackDraftEditOut(edit: BoardTrackDraftEdit): BoardTrackDraftEditDocument {
+  switch (edit.target) {
+    case 'gate':
+      return { target: 'gate', name: edit.name, value: edit.value === null ? null : gateOut(edit.value) };
+    case 'phase-order':
+      return { target: 'phase-order', phase: edit.phase, names: edit.names };
+  }
+}
+
 function entityDraftEditOut(edit: BoardEntityDraftEdit): BoardEntityDraftEditDocument {
   switch (edit.target) {
     case 'role':
@@ -461,6 +487,8 @@ function draftEditOut(edit: BoardDraftEdit): BoardDraftEditDocument {
       };
     case 'within-entity':
       return { target: 'within-entity', entityKey: edit.entityKey, edit: entityDraftEditOut(edit.edit) };
+    case 'within-track':
+      return { target: 'within-track', epicKey: edit.epicKey, edit: trackDraftEditOut(edit.edit) };
     case 'tools':
       return { target: 'tools', value: edit.value === null ? null : edit.value.map(BoardAgentDocumentMapUtil.toolRequestOut) };
     default:
@@ -636,6 +664,7 @@ function pipelineFactsOut(pipeline: BoardPipelineFacts, renderMarkdown: Markdown
     profileRuns: pipeline.profileRuns.map((run) => ({
       profileRunId:        run.profileRunId,
       entity:              run.entity,
+      track:               run.track,
       gateName:            run.gateName,
       phase:               run.phase,
       state:               run.state,
@@ -644,6 +673,7 @@ function pipelineFactsOut(pipeline: BoardPipelineFacts, renderMarkdown: Markdown
     })),
     gateCacheMarks: pipeline.gateCacheMarks.map((mark) => ({
       entity:      mark.entity,
+      track:       mark.track,
       gateName:    mark.gateName,
       phase:       mark.phase,
       cacheReport: mark.cacheReport,

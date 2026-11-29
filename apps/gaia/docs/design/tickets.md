@@ -61,7 +61,10 @@ a dense button linking to `intake/<jobId>`. The search never hides an intake.
 
 The head: "WAITING ON YOU" in orange small capitals and the count in orange mono. Columns: Id (mono, orange link), Ticket (title at weight
 500 over its epic line: the epic's rounded square in its colour, its title, and "· from J5", the job that filed it), Writing (the stage
-track), What waits on you (orange, weight 600), the one action (a dense primary button), Since (mono, muted). Rows run oldest wait first.
+line), What waits on you (orange, weight 600), the one action (a dense primary button), Since (mono, muted). Rows run oldest wait first.
+A draft on a track leads its epic line with the track's solid chip, its branch mark in the epic's colour; a draft whose filer proposes a
+new track leads with a dashed chip of the proposed track; the square then marks its first plain epic. The search finds a row by its
+track too (`TicketRowFactsUtil.lineChipOf`, `page/board/chips/TrackChipUtil.ts`).
 
 | What waits | Says | Action | Opens |
 | --- | --- | --- | --- |
@@ -84,7 +87,7 @@ work; then how long the agent has run, to the second ("4m 12s"), in ink at weigh
 and "NO AGENT YET", and no Watch. A filing draft being researched names who holds it; one whose session ended shows "READY TO RESUME"
 beside the dashed dot.
 
-### The stage track
+### The stage line
 
 Each stage is a 3px bar over its name, 6px apart, as wide as the column allows:
 
@@ -95,8 +98,23 @@ Each stage is a 3px bar over its name, 6px apart, as wide as the column allows:
 | an agent writes it | solid orange | ink, weight 600 |
 | not reached | strong line | ink-4 |
 
-Tracks: the spec-then-plan route draws Spec, Plan; a ticket in review on it adds Ticket review after both checked. The one-ticket route
+Stage lines: the spec-then-plan route draws Spec, Plan; a ticket in review on it adds Ticket review after both checked. The one-ticket route
 draws Shape → Ticket review: a ticket in review has Shape done and Ticket review waiting; a draft waits at Shape.
+
+## Where it lands
+
+A ticket no agent has picked up (the forge offers `ticket-track-set`) shows "Where it lands" in its detail, above Next: the product
+owner's proposal in a dashed box (the proposed track's name and key, its kind, the filer's reason, and "Proposed for #32 too." for
+the other tickets proposing the same key); then Main line | Track; for a track, New track or an open track (a track merging to main
+takes no ticket); a new track's key, name and kind, Track | Proto-track (Proto-track only on a pipeline without entities), and the
+branch it will get ("Its branch: track-checkout-redesign", the board's namespace kept). Save sends `ticket-track-set`; Make ready,
+while the forge offers `ticket-ready`, sends it and then `ticket-ready`, in that order. In Intake the session's aside carries the same
+choice for every draft at once: Proposed track, an On a track switch that sends one `ticket-track-set` with every draft of the
+session, the track's name and kind, the drafts on it, and Move to track on a main-line draft.
+
+Built in: `page/board/views/detail-panel/WhereItLands.tsx`, `WhereItLandsModel.ts`, `TrackProposalBox.tsx`,
+`page/board/views/intake/ProposedTrackAside.tsx`, `ProposedTrackAsideModel.ts`. Held by: `WhereItLandsModel.spec.ts`,
+`WhereItLands.dom.tsx`, `ProposedTrackAsideModel.spec.ts`, `IntakeView.dom.tsx`.
 
 ## Active
 

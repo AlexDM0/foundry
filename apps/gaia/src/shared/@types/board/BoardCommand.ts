@@ -4,6 +4,7 @@
  */
 import type { BoardPipelineAgent, BoardToolRequest }                   from './BoardAgent.ts';
 import type { BoardBilling, BoardConstitutionSources, BoardDraftEdit } from './BoardPipeline.ts';
+import type { BoardTrackKind }                                         from './BoardTicket.ts';
 import type {
   BoardGatePhase,
   BoardJobStopMode,
@@ -38,6 +39,12 @@ export type BoardResumeTarget = { readonly jobId: string } | { readonly ticketRe
 
 export type BoardTrackerClearScope = 'tasks-and-log' | 'everything';
 
+/** Where User puts a ticket no agent has picked up: the main line, an existing track, or a new track made when the ticket is made ready. */
+export type BoardTicketLineChoice =
+  | { readonly kind: 'main-line' }
+  | { readonly kind: 'track'; readonly epicKey: string }
+  | { readonly kind: 'new-track'; readonly epicKey: string; readonly title: string; readonly trackKind: BoardTrackKind; readonly reason: string | null };
+
 export type BoardCommand =
   | BoardTicketDocumentCommand
   | { readonly kind: 'agent-look-again' }
@@ -60,6 +67,7 @@ export type BoardCommand =
     readonly gateName: string;
     readonly phase:    BoardGatePhase;
     readonly entity:   string | null;
+    readonly track:    string | null;
   }
   | { readonly kind: 'gate-profile-stop'; readonly profileRunId: string }
   | { readonly kind: 'intake-close'; readonly jobId: string | null; readonly proposedDraftSets: readonly (readonly string[])[] }
@@ -75,7 +83,7 @@ export type BoardCommand =
   | { readonly kind: 'job-stop'; readonly jobId: string; readonly mode: BoardJobStopMode }
   | { readonly kind: 'merge-accept'; readonly ticketId: string }
   | { readonly kind: 'merge-update'; readonly ticketId: string }
-  | { readonly kind: 'pipeline-agent-advise'; readonly entity: string | null }
+  | { readonly kind: 'pipeline-agent-advise'; readonly entity: string | null; readonly track: string | null }
   | { readonly kind: 'pipeline-apply'; readonly setupId: string; readonly draftRevision: number; readonly resumesBoard: boolean }
   | { readonly kind: 'pipeline-apply-cancel'; readonly setupId: string }
   | { readonly kind: 'pipeline-assistant-set'; readonly on: boolean }
@@ -104,14 +112,19 @@ export type BoardCommand =
   | { readonly kind: 'pipeline-setup-start'; readonly agent: BoardPipelineAgent; readonly replacesUnreadablePipeline: boolean }
   | { readonly kind: 'pipeline-setup-start-over'; readonly setupId: string }
   | { readonly kind: 'pipeline-setup-step'; readonly setupId: string; readonly step: BoardSetupStep; readonly move: 'continue' }
-  | { readonly kind: 'pipeline-update-start'; readonly entity: string | null }
+  | { readonly kind: 'pipeline-update-start'; readonly entity: string | null; readonly track: string | null }
   | { readonly kind: 'ticket-deliver-by-hand'; readonly ticketId: string; readonly branch: string | null; readonly commit: string | null }
   | { readonly kind: 'ticket-hold'; readonly ticketId: string; readonly reason: string }
   | { readonly kind: 'ticket-network'; readonly ticketId: string; readonly domains: readonly string[] }
   | { readonly kind: 'ticket-park'; readonly ticketId: string; readonly reason: string; readonly incidentId: string | null }
   | { readonly kind: 'ticket-priority'; readonly ticketId: string; readonly priority: BoardTicketPriority }
   | { readonly kind: 'ticket-ready'; readonly ticketIds: readonly string[] }
+  | { readonly kind: 'ticket-track-set'; readonly ticketIds: readonly string[]; readonly line: BoardTicketLineChoice }
   | { readonly kind: 'ticket-unhold'; readonly ticketId: string }
+  | { readonly kind: 'track-bring-main-in'; readonly epicKey: string }
+  | { readonly kind: 'track-kind-set'; readonly epicKey: string; readonly trackKind: BoardTrackKind; readonly afterTicketId: string | null }
+  | { readonly kind: 'track-kind-switch-cancel'; readonly epicKey: string }
+  | { readonly kind: 'track-merge-to-main'; readonly epicKey: string }
   | { readonly kind: 'tracker-clear'; readonly scope: BoardTrackerClearScope };
 
 export type BoardCommandKind = BoardCommand['kind'];

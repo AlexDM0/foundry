@@ -7,7 +7,7 @@ import type { BoardDocument }                            from '../../../../@type
 import type { BoardAcceptanceItemDocument }              from '../../../../@types/board/BoardTicketDocuments.ts';
 import type { BoardDisplayState }                        from '../../../../@types/board/BoardVocabulary.ts';
 import type { BoardTranscriptEntryDocument }             from '../../../../@types/board/ConversationDocument.ts';
-import type { EpicMark }                                 from '../../../chips/EpicChipUtil.ts';
+import { EpicChipUtil, type EpicMark }                   from '../../../chips/EpicChipUtil.ts';
 import type { ChatTurn }                                 from '../../../conversation/ChatThread.tsx';
 import type { ChatThreadItem }                           from '../../../conversation/ChatThreadModel.ts';
 import { ChatTurnWordingUtil }                           from '../../../conversation/ChatTurnWordingUtil.ts';
@@ -214,7 +214,7 @@ function ticketBlockOf(board: QuestionPanelBoard, ticketId: string, askingJob: Q
   const { page } = board;
   const ticket = page.tickets.find((candidate) => candidate.id === ticketId);
   if (ticket === undefined) return null;
-  const epicByKey = new Map(page.facts.epics.map((epic): [string, EpicMark] => [epic.key, { key: epic.key, title: epic.title, slot: epic.slot }]));
+  const epicByKey = new Map(page.facts.epics.map((epic): [string, EpicMark] => [epic.key, EpicChipUtil.markOf(epic)]));
   const graphTickets = page.tickets.map((candidate) => ({ ...candidate, memberOfEpics: candidate.epics.map((key) => ({ key })) }));
   const heldCount = HeldCountUtil.heldCountOf(ticket.id, DependencyGraphUtil.dependencyGraphOf(graphTickets, HELD_COUNT_LAUNCH_LIMIT));
   return {

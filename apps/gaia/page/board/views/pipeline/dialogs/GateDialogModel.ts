@@ -1,6 +1,7 @@
 /**
  * The gate dialog's model, pure: the form a gate or prepare step starts from, whether it can be saved, the edits a Save or Remove sends,
- * the kicker, and the profile box's state and log lines from the newest profile run of the gate in the dialog's phase.
+ * the kicker, and the profile box's state and log lines from the newest profile run of the gate in the dialog's phase. At a proto-track's
+ * level the dialog also shows the board's value of the gate, with the edits of Use the board's and Turn off on this track.
  */
 import type {
   BoardDraftEditDocument,
@@ -35,6 +36,13 @@ export interface GateForm {
   readonly networkIsOn: boolean;
   /** The domains, one per line or separated by commas or spaces. */
   readonly networkText: string;
+}
+
+/** The dialog opened at a proto-track's level: the track, and the board's own gate of the same name, `null` when the board has none. */
+export interface GateDialogTrackContext {
+  readonly epicKey:   string;
+  readonly title:     string;
+  readonly boardGate: BoardPipelineGateDocument | null;
 }
 
 export type ProfileResultTone = 'passed' | 'timed-out' | 'stopped' | 'red';
@@ -174,9 +182,12 @@ function resultOf(run: BoardGateProfileRunDocument): { tone: ProfileResultTone; 
   }
 }
 
-/** The newest run of this gate in this phase: profiling while queued or running, else its result; with none, the box offers a first run. */
-function profileBoxViewOf(gateName: string, phase: BoardGatePhase, profileRuns: readonly BoardGateProfileRunDocument[]): ProfileBoxView {
-  const run = profileRuns.find((candidate) => candidate.gateName === gateName && candidate.phase === phase);
+/**
+ * The newest run of this gate in this phase at the dialog's level, `track` being the proto-track's key or `null` at the board: profiling
+ * while queued or running, else its result; with none, the box offers a first run.
+ */
+function profileBoxViewOf(gateName: string, phase: BoardGatePhase, profileRuns: readonly BoardGateProfileRunDocument[], track: string | null): ProfileBoxView {
+  const run = profileRuns.find((candidate) => candidate.gateName === gateName && candidate.phase === phase && candidate.track === track);
   if (run === undefined) return { state: 'none', startLabel: 'Profile' };
   if (run.state === 'queued' || run.state === 'running') return { state: 'profiling', profileRunId: run.profileRunId };
   const { tone, text } = resultOf(run);
@@ -185,8 +196,31 @@ function profileBoxViewOf(gateName: string, phase: BoardGatePhase, profileRuns: 
   };
 }
 
-function profileLeadOf(phase: BoardGatePhase): string {
-  return `Runs the command once in the ${phase} phase, on main.`;
+/** A proto-track's gate is profiled on the track's branch, every other gate on main. */
+function profileLeadOf(phase: BoardGatePhase, trackContext: GateDialogTrackContext | null = null): string {
+  return `Runs the command once in the ${phase} phase, on ${trackContext === null ? 'main' : 'the track branch'}.`;
+}
+
+/** "Example search track · Merge gate 3": the track the dialog edits, ahead of the kicker. */
+function trackKickerOf(kicker: string, trackContext: GateDialogTrackContext): string {
+  return `${trackContext.title} · ${kicker}`;
+}
+
+function boardValueTextOf(trackContext: GateDialogTrackContext): string {
+  return trackContext.boardGate === null ? 'Only on this track: the board has no gate of this name.' : `The board's: ${trackContext.boardGate.run}`;
+}
+
+/** Use the board's: the track's gate takes the board's value, its phases as the track has them. */
+function boardValueEditsOf(trackContext: GateDialogTrackContext): BoardDraftEditDocument[] {
+  const { boardGate } = trackContext;
+  return boardGate === null ? [] : [{ target: 'gate', name: boardGate.name, value: boardGate }];
+}
+
+/** Turn off on this track: the gate leaves the dialog's phase of the track's set, and stays defined there for the other phases. */
+function turnOffEditsOf(subject: GateDialogSubject, draft: BoardPipelineDefinitionDocument | null): BoardDraftEditDocument[] {
+  const order = draft?.phases[subject.phase] ?? [];
+  if (subject.name === null || !order.includes(subject.name)) return [];
+  return [{ target: 'phase-order', phase: subject.phase, names: order.filter((gateName) => gateName !== subject.name) }];
 }
 
 /** Every line of a profile's stream is the command's own output; its number, unique within the run, keys it. */
@@ -200,6 +234,8 @@ function networkHintOf(networkIsOn: boolean): string {
 }
 
 export const GateDialogModel = Object.freeze({
+  boardValueEditsOf,
+  boardValueTextOf,
   networkHintOf,
   PHASE_WORDS,
   PROFILING_TEXT,
@@ -212,4 +248,6 @@ export const GateDialogModel = Object.freeze({
   removeEditsOf,
   saveEditsOf,
   titleOf,
+  trackKickerOf,
+  turnOffEditsOf,
 });

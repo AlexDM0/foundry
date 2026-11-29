@@ -93,7 +93,6 @@ describe('createTicket and listTickets', () => {
     const { ticket } = createTicket(workspace, NOTHING_SPENT_IN_HOLD, NO_HELD_TICKET_LOCATIONS, {
       title:   'Fix the export dialog',
       type:    'bug',
-      group:   'export-dialog',
       bodyFor: () => TICKET_BODY,
       at:      FILED_AT,
     });
@@ -103,7 +102,6 @@ describe('createTicket and listTickets', () => {
     expect(ticket.frontmatter.updated).toBe(FILED_AT);
     expect(ticket.frontmatter.started).toBeNull();
     expect(ticket.frontmatter.delivered).toBeNull();
-    expect(ticket.frontmatter.group).toBe('export-dialog');
     expect(ticket.frontmatter.task).toBeNull();
     expect(ticket.body).toBe(TICKET_BODY);
   });

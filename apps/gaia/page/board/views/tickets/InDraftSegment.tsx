@@ -1,7 +1,7 @@
 /**
- * The In draft segment: the running intakes, each linking to its session in Intake; then "Waiting on you", each draft with its track, what
- * waits and the one action that opens it; then "Agent writing", each draft with its agent and Watch. Every link opens a route; no row
- * sends a command.
+ * The In draft segment: the running intakes, each linking to its session in Intake; then "Waiting on you", each draft with its line chip,
+ * its stage line, what waits and the one action that opens it; then "Agent writing", each draft with its agent and Watch. Every link opens
+ * a route; no row sends a command.
  */
 import { Button, StateDot }                  from '../../../lib/design-system/DesignSystemInterface.ts';
 import { useBoardHrefOf }                    from '../../shared/routing/BoardRouteLinks.ts';
@@ -9,8 +9,8 @@ import { StateToneUtil }                     from '../../utils/StateToneUtil.ts'
 import type { InDraftModel, IntakeRowModel } from './InDraftModel.ts';
 import {
   AgentMark,
-  DraftTrack,
-  RowEpicMark,
+  DraftStageLine,
+  RowLineMarks,
   SegmentEmptyLine
 } from './TicketRowParts.tsx';
 
@@ -39,7 +39,7 @@ function DraftColumns() {
     <colgroup>
       <col className="board-tickets-column-id" />
       <col />
-      <col className="board-tickets-column-track" />
+      <col className="board-tickets-column-stage-line" />
       <col className="board-tickets-column-what" />
       <col className="board-tickets-column-action" />
       <col className="board-tickets-column-since" />
@@ -88,9 +88,9 @@ export function InDraftSegment({ model, searches }: InDraftSegmentProps) {
                     <td className="board-tickets-id"><a href={hrefOf(row.openRoute)}>{row.idText}</a></td>
                     <td>
                       <span className="board-tickets-title">{row.title}</span>
-                      <RowEpicMark epic={row.epic} originText={row.originText} />
+                      <RowLineMarks trackChip={row.trackChip} epic={row.epic} originText={row.originText} />
                     </td>
-                    <td><DraftTrack steps={row.steps} /></td>
+                    <td><DraftStageLine steps={row.steps} /></td>
                     <td><span className="board-tickets-waits">{row.waitsText}</span></td>
                     <td><Button dense emphasis="primary" label={row.actionLabel} href={hrefOf(row.actionRoute)} accessibleName={`${row.actionLabel} ${row.idText}`} /></td>
                     <td className="board-tickets-stamp">{row.sinceText}</td>
@@ -116,9 +116,9 @@ export function InDraftSegment({ model, searches }: InDraftSegmentProps) {
                     <td className="board-tickets-id"><a href={hrefOf(row.openRoute)}>{row.idText}</a></td>
                     <td>
                       <span className="board-tickets-title">{row.title}</span>
-                      <RowEpicMark epic={row.epic} originText={row.originText} />
+                      <RowLineMarks trackChip={row.trackChip} epic={row.epic} originText={row.originText} />
                     </td>
-                    <td><DraftTrack steps={row.steps} /></td>
+                    <td><DraftStageLine steps={row.steps} /></td>
                     <td>
                       {row.agent === null
                         ? <AgentMark dotState="committed" pulsing={false} jobId={null} roleText={row.idleText} />

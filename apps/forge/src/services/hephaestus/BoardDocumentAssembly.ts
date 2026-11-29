@@ -1,40 +1,54 @@
 /**
- * The contract's board document of `GET /api/v4/board`, built from the same reading as `GET /api/state` and the monitor, part
+ * The contract's board document of `GET /api/v5/board`, built from the same reading as `GET /api/state` and the monitor, part
  * by part through the board document's mappers, with the Board's offers and the readings a view would otherwise recompute. Its return
  * type is the proof that the served document is the contract's.
  */
 import type { BoardTicketDraftDocument } from 'forge-contracts/BoardPageDocuments';
 import type { ForgeBoardDocument }       from 'forge-contracts/ForgeBoardDocument';
 
-import type { MergeQueueFacts }                      from '../../adapters/@types/BoardStateParts.ts';
-import { BoardAgentMappingUtil }                     from '../../adapters/board-document/utils/BoardAgentMappingUtil.ts';
-import { BoardConversationMappingUtil }              from '../../adapters/board-document/utils/BoardConversationMappingUtil.ts';
-import { BoardJobMappingUtil }                       from '../../adapters/board-document/utils/BoardJobMappingUtil.ts';
-import { BoardMergeQueueMappingUtil }                from '../../adapters/board-document/utils/BoardMergeQueueMappingUtil.ts';
-import { BoardPageMappingUtil, type TicketReadings } from '../../adapters/board-document/utils/BoardPageMappingUtil.ts';
-import { BoardPipelineMappingUtil }                  from '../../adapters/board-document/utils/BoardPipelineMappingUtil.ts';
-import { BoardReadingMappingUtil }                   from '../../adapters/board-document/utils/BoardReadingMappingUtil.ts';
-import type { Decision }                             from '../../domain/tracker-model/@types/Decision.ts';
-import type { LogRecord }                            from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { LineRange }                            from '../../domain/tracker-model/@types/TicketDocument.ts';
-import type { Board }                                from '../../domain/tracker-model/Board.ts';
-import type { MergeForecast }                        from '../../domain/tracker-model/utils/MergeQueueUtil.ts';
-import type { PageTicket }                           from '../../shared/@types/PagePayload.ts';
-import { attentionEntriesOf }                        from '../../shared/monitor/AttentionEntries.ts';
-import { todayCalendarDateOf, todayFiguresOf }       from '../../shared/monitor/TodayFigures.ts';
-import { NoticeWordingUtil }                         from '../../shared/monitor/utils/NoticeWordingUtil.ts';
-import { OpenDecisionsUtil }                         from '../../shared/monitor/utils/OpenDecisionsUtil.ts';
-import type { BoardState }                           from './BoardState.ts';
-import { DraftProgressReading }                      from './DraftProgressReading.ts';
-import { TicketDocumentsAssembly }                   from './TicketDocumentsAssembly.ts';
+import type { MergeQueueFacts, TrackBranchFactsByEpicKey, TrackCommandRefusals } from '../../adapters/@types/BoardStateParts.ts';
+import { BoardAgentMappingUtil }                                                 from '../../adapters/board-document/utils/BoardAgentMappingUtil.ts';
+import { BoardConversationMappingUtil }                                          from '../../adapters/board-document/utils/BoardConversationMappingUtil.ts';
+import { BoardJobMappingUtil }                                                   from '../../adapters/board-document/utils/BoardJobMappingUtil.ts';
+import { BoardMergeQueueMappingUtil }                                            from '../../adapters/board-document/utils/BoardMergeQueueMappingUtil.ts';
+import { BoardPageMappingUtil, type TicketReadings, type TrackReadings }         from '../../adapters/board-document/utils/BoardPageMappingUtil.ts';
+import { BoardPipelineMappingUtil }                                              from '../../adapters/board-document/utils/BoardPipelineMappingUtil.ts';
+import { BoardReadingMappingUtil }                                               from '../../adapters/board-document/utils/BoardReadingMappingUtil.ts';
+import type { Decision }                                                         from '../../domain/tracker-model/@types/Decision.ts';
+import type { LogRecord }                                                        from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { LineRange }                                                        from '../../domain/tracker-model/@types/TicketDocument.ts';
+import type { Board }                                                            from '../../domain/tracker-model/Board.ts';
+import type { MergeForecast }                                                    from '../../domain/tracker-model/utils/MergeQueueUtil.ts';
+import type { PageTicket }                                                       from '../../shared/@types/PagePayload.ts';
+import { attentionEntriesOf }                                                    from '../../shared/monitor/AttentionEntries.ts';
+import { todayCalendarDateOf, todayFiguresOf }                                   from '../../shared/monitor/TodayFigures.ts';
+import { NoticeWordingUtil }                                                     from '../../shared/monitor/utils/NoticeWordingUtil.ts';
+import { OpenDecisionsUtil }                                                     from '../../shared/monitor/utils/OpenDecisionsUtil.ts';
+import type { BoardState }                                                       from './BoardState.ts';
+import { DraftProgressReading }                                                  from './DraftProgressReading.ts';
+import { TicketDocumentsAssembly }                                               from './TicketDocumentsAssembly.ts';
 
 /** One reading of the board: the state the monitor reads, the Board it was read from for the offers, and the clock's moment. */
 export interface BoardDocumentSource {
-  state:      BoardState;
-  board:      Pick<Board, 'ticketOffersOf' | 'jobOffersOf' | 'ticketDocumentRecordOf' | 'pipeline' | 'ticketDocuments'>;
-  logRecords: readonly LogRecord[];
+  state: BoardState;
+  board:            Pick<
+    Board, 'ticketOffersOf' | 'jobOffersOf' | 'ticketDocumentRecordOf' | 'pipeline' | 'ticketDocuments' | 'ticketLineOf' | 'trackEpics' | 'trackCommandRefusalOf'
+  >;
+  logRecords:       readonly LogRecord[];
+  /** What git tells of each track's branch, read outside the hold by the reader of the board state. */
+  trackBranchFacts: TrackBranchFactsByEpicKey;
   /** Today is this moment's local calendar date; the moment is only shown, never compared. */
-  now:        Date;
+  now:              Date;
+}
+
+/** The refusal each of a track's four commands would meet now, for every track of the board; `null` where the command would proceed. */
+function trackCommandRefusalsOf(board: BoardDocumentSource['board']): TrackCommandRefusals {
+  return Object.fromEntries(board.trackEpics().map(({ frontmatter: { key } }) => [key, {
+    'track-merge-to-main':      board.trackCommandRefusalOf(key, 'track-merge-to-main'),
+    'track-bring-main-in':      board.trackCommandRefusalOf(key, 'track-bring-main-in'),
+    'track-kind-set':           board.trackCommandRefusalOf(key, 'track-kind-set'),
+    'track-kind-switch-cancel': board.trackCommandRefusalOf(key, 'track-kind-switch-cancel'),
+  }]));
 }
 
 /** git's prediction for the ticket while it waits for merge, as the merge queue read it; `null` while it does not wait. */
@@ -70,12 +84,16 @@ function ticketReadingsOf(source: BoardDocumentSource): (ticket: PageTicket) => 
     const facts = boardFactsById.get(ticket.id);
     const ownRow = facts?.ownRowPosition === null || facts === undefined ? undefined : progress.tasks[facts.ownRowPosition];
     return {
-      facts:     BoardReadingMappingUtil.ticketFactsOf(ticket, facts, ownRow),
+      facts:     BoardReadingMappingUtil.ticketFactsOf(ticket, facts, ownRow, board.ticketLineOf(ticket.id)),
       offers:    BoardReadingMappingUtil.ticketOffersOf(board.ticketOffersOf(ticket.id, mergeWaitOf(state.mergeQueue, ticket.id))),
       documents: TicketDocumentsAssembly.documentsSummaryOf(ticket, board.ticketDocumentRecordOf(ticket.id), board.pipeline()),
       draft:     draftOf(source, ticket),
     };
   };
+}
+
+function trackReadingsOf(source: BoardDocumentSource): TrackReadings {
+  return { branchFacts: source.trackBranchFacts, commandRefusals: trackCommandRefusalsOf(source.board) };
 }
 
 function boardDocumentOf(source: BoardDocumentSource): ForgeBoardDocument {
@@ -89,7 +107,7 @@ function boardDocumentOf(source: BoardDocumentSource): ForgeBoardDocument {
     launchSlots:           BoardJobMappingUtil.launchSlotsOf(state.launchSlots),
     confinement:           state.confinement,
     usage:                 BoardPageMappingUtil.usageOf(state.usage),
-    page:                  BoardPageMappingUtil.pageOf(state.page, ticketReadingsOf(source)),
+    page:                  BoardPageMappingUtil.pageOf(state.page, ticketReadingsOf(source), trackReadingsOf(source)),
     mergeQueue:            BoardMergeQueueMappingUtil.mergeQueueOf(state.mergeQueue),
     jobs:                  state.jobs.map((job) => BoardJobMappingUtil.jobOf(job, BoardReadingMappingUtil.jobOffersOf(board.jobOffersOf(job.id)), state.agent.agentName)),
     endedJobs:             state.endedJobs.map(BoardJobMappingUtil.endedJobOf),

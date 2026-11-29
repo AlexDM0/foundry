@@ -4,12 +4,12 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { LogRecord }                from '../../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                 from '../../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineSetupFacts }       from '../../../domain/tracker-model/@types/PipelineFacts.ts';
-import { PipelineUtil }                  from '../../../domain/tracker-model/utils/PipelineUtil.ts';
-import { BoardEntityRefusalMappingUtil } from './BoardEntityRefusalMappingUtil.ts';
-import { BoardPipelineMappingUtil }      from './BoardPipelineMappingUtil.ts';
+import type { LogRecord }                                   from '../../../domain/tracker-model/@types/LogRecord.ts';
+import type { Pipeline }                                    from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineSetupFacts, PipelineTrackLevelFacts } from '../../../domain/tracker-model/@types/PipelineFacts.ts';
+import { PipelineUtil }                                     from '../../../domain/tracker-model/utils/PipelineUtil.ts';
+import { BoardEntityRefusalMappingUtil }                    from './BoardEntityRefusalMappingUtil.ts';
+import { BoardPipelineMappingUtil }                         from './BoardPipelineMappingUtil.ts';
 
 const AT = '2026-11-19T10:00:00+01:00';
 
@@ -101,15 +101,21 @@ describe('BoardPipelineMappingUtil.appliedPipelineOf', () => {
       appliedRevision: 2, appliedAt: AT, appliedBy: 'user', constitutionCommit: null
     } as const;
     expect(BoardPipelineMappingUtil.appliedPipelineOf({
-      readingVerdict: 'readable', pipeline: PIPELINE, contentHash: 'example-hash', fileText: '{}', application
+      readingVerdict: 'readable', pipeline: PIPELINE, contentHash: 'example-hash', fileText: '{}', application, trackLevels: []
     })).toEqual({
-      readingVerdict: 'readable', pipeline: PIPELINE, contentHash: 'example-hash', fileText: '{}', application, entityPipelines: { web: effectivePipelineOf(PIPELINE, 'web') }
+      readingVerdict:  'readable',
+      pipeline:        PIPELINE,
+      contentHash:     'example-hash',
+      fileText:        '{}',
+      application,
+      entityPipelines: { web: effectivePipelineOf(PIPELINE, 'web') },
+      trackLevels:     [],
     });
   });
 
   test('serves each entity\'s pipeline with the forge\'s approvals and billing joined to its own, and none without entities', () => {
     const readable = {
-      readingVerdict: 'readable', contentHash: 'example-hash', fileText: '{}', application: null
+      readingVerdict: 'readable', contentHash: 'example-hash', fileText: '{}', application: null, trackLevels: [] as PipelineTrackLevelFacts[]
     } as const;
     const document = BoardPipelineMappingUtil.appliedPipelineOf({ ...readable, pipeline: PIPELINE });
     const web = document.readingVerdict === 'readable' ? document.entityPipelines['web'] : undefined;
@@ -117,6 +123,28 @@ describe('BoardPipelineMappingUtil.appliedPipelineOf', () => {
     const { entities: _entities, ...withoutEntities } = PIPELINE;
     const without = BoardPipelineMappingUtil.appliedPipelineOf({ ...readable, pipeline: withoutEntities });
     expect(without.readingVerdict === 'readable' ? without.entityPipelines : null).toEqual({});
+  });
+});
+
+describe('the proto-tracks of a pipeline', () => {
+  test('a pipeline\'s track sets and each track\'s level map field by field', () => {
+    const trackGates = { gates: [{ name: 'test', run: 'bun test' }], phases: { build: ['test'], review: [], merge: ['test'] } };
+    const { entities: _entities, ...withoutEntities } = PIPELINE;
+    const document = BoardPipelineMappingUtil.appliedPipelineOf({
+      readingVerdict: 'readable',
+      pipeline:       { ...withoutEntities, tracks: { 'checkout-redesign': trackGates } },
+      contentHash:    'example-hash',
+      fileText:       '{}',
+      application:    null,
+      trackLevels:    [{
+        epicKey: 'checkout-redesign', title: 'Checkout redesign', gates: trackGates, inFlightTicketIds: ['226']
+      }],
+    });
+    if (document.readingVerdict !== 'readable') throw new Error('the pipeline did not map as readable');
+    expect(document.pipeline.tracks).toEqual({ 'checkout-redesign': trackGates });
+    expect(document.trackLevels).toEqual([{
+      epicKey: 'checkout-redesign', title: 'Checkout redesign', gates: trackGates, inFlightTicketIds: ['226']
+    }]);
   });
 });
 
@@ -191,6 +219,17 @@ describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
     expect(document?.record.stepStates).toEqual(setup.record.stepStates);
     expect(document?.record.openedAtEntity).toBe('web');
     expect(document === null ? [] : ['formatVersion', 'nextNumbers', 'extra'].filter((field) => Object.hasOwn(document.record, field))).toEqual([]);
+  });
+
+  test('a record opened at a proto-track carries its key and each track\'s check, its base hashes left out', () => {
+    const { openedAtEntity: _openedAtEntity, entities: _entities, ...atTheBoard } = setup.record;
+    const record = {
+      ...atTheBoard, openedAtTrack: 'checkout-redesign', trackBaseContentHashes: { 'checkout-redesign': '0123456789abcdef' }, tracks: { 'checkout-redesign': {} }
+    };
+    const document = BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, record });
+    expect(document?.record.openedAtTrack).toBe('checkout-redesign');
+    expect(document?.record.tracks).toEqual({ 'checkout-redesign': { check: null } });
+    expect(document !== null && Object.hasOwn(document.record, 'trackBaseContentHashes')).toBe(false);
   });
 
   test('maps the facts around the record field by field', () => {

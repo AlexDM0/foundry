@@ -207,7 +207,8 @@ function detailsOf(record: HephaestusLogRecord): string {
     }
     case 'child-instance-launched':
       return `Launched child instance ${record.childInstance} of job ${record.jobId} (${launchedJobWordsOf(record)}) under Talos.`;
-    case 'cleanup-declined':                return `Git declined the ${record.cleanup} cleanup of ${record.groupBranch}: ${GitProblemWording.sentenceOf(record.problem)}`;
+    case 'cleanup-declined':                return `Git declined the ${record.cleanup} cleanup of ${record.trackBranch}: ${GitProblemWording.sentenceOf(record.problem)}`;
+    case 'track-branch-made':               return `Made the branch ${record.trackBranch} of a new track at ${record.commit}.`;
     case 'presence-unrecorded':             return `Presence could not record the pass: ${thrownWordsOf(record)}`;
     case 'pass-abandoned':                  return `Drive pass abandoned (${record.reason}); it waits for the next wake-up: ${record.refusalMessage}`;
     case 'pass-crashed':                    return `Drive pass crashed: ${thrownWordsOf(record)}; the crash path runs and no further pass runs.`;

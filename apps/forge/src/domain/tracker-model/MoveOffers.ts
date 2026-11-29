@@ -3,19 +3,20 @@
  * ticket's or job's state and one not offered is one it refuses. A command's content (a body's readiness, a domain list, a reason) is judged
  * only when the command comes.
  */
-import type { Job }                    from './@types/Job.ts';
-import type { Ticket, TicketPriority } from './@types/Ticket.ts';
-import type { BoardRecords }           from './BoardRecords.ts';
-import { BoardRefusal }                from './BoardRefusal.ts';
-import type { Jobs }                   from './Jobs.ts';
-import type { MergeQueueMarks }        from './MergeQueueMarks.ts';
-import type { TicketMoves }            from './TicketMoves.ts';
-import type { JobStopHoldMode }        from './constants/JobStopHolds.ts';
-import { DocumentAgentJobUtil }        from './utils/DocumentAgentJobUtil.ts';
-import { JobControlRuleUtil }          from './utils/JobControlRuleUtil.ts';
-import type { MergeForecast }          from './utils/MergeQueueUtil.ts';
-import { TicketMoveUtil }              from './utils/TicketMoveUtil.ts';
-import { TicketSettingRuleUtil }       from './utils/TicketSettingRuleUtil.ts';
+import type { Job }                               from './@types/Job.ts';
+import type { Ticket, TicketPriority }            from './@types/Ticket.ts';
+import type { BoardRecords }                      from './BoardRecords.ts';
+import { BoardRefusal }                           from './BoardRefusal.ts';
+import type { Jobs }                              from './Jobs.ts';
+import type { MergeQueueMarks }                   from './MergeQueueMarks.ts';
+import type { TicketMoves }                       from './TicketMoves.ts';
+import type { JobStopHoldMode }                   from './constants/JobStopHolds.ts';
+import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP } from './constants/Statuses.ts';
+import { DocumentAgentJobUtil }                   from './utils/DocumentAgentJobUtil.ts';
+import { JobControlRuleUtil }                     from './utils/JobControlRuleUtil.ts';
+import type { MergeForecast }                     from './utils/MergeQueueUtil.ts';
+import { TicketMoveUtil }                         from './utils/TicketMoveUtil.ts';
+import { TicketSettingRuleUtil }                  from './utils/TicketSettingRuleUtil.ts';
 
 /** User's moves of one ticket, in the order a view lists them. */
 export const TICKET_OFFER_KINDS = [
@@ -25,6 +26,7 @@ export const TICKET_OFFER_KINDS = [
   'ticket-park',
   'ticket-network',
   'ticket-priority',
+  'ticket-track-set',
   'ticket-deliver-by-hand',
   'merge-accept',
   'merge-update',
@@ -103,6 +105,8 @@ export class MoveOffers {
       'ticket-park':            TicketSettingRuleUtil.holdCanChange(status),
       'ticket-network':         TicketSettingRuleUtil.networkCanChange(status),
       'ticket-priority':        priorityChoices.length > 0,
+      // Where a frozen or unknown track would refuse, the command itself says so: the offer judges only the ticket.
+      'ticket-track-set':       TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status) && ticket.frontmatter.trackMerge === undefined,
       'ticket-deliver-by-hand': deliveryByHandIsOpen,
       'merge-accept':           this.records.mergeApprovalIsOn() && mergeWait === 'clean',
       'merge-update':           this.mergeUpdateIsOpenTo(ticketId),

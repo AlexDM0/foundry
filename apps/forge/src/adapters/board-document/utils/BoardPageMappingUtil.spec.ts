@@ -4,10 +4,10 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { EpicRollup }      from '../../../domain/tracker-model/@types/Epic.ts';
-import type { PageTicket }      from '../../../shared/@types/PagePayload.ts';
-import type { PagePayload }     from '../../../shared/@types/PagePayload.ts';
-import { BoardPageMappingUtil } from './BoardPageMappingUtil.ts';
+import type { EpicRollup }                           from '../../../domain/tracker-model/@types/Epic.ts';
+import type { PageTicket }                           from '../../../shared/@types/PagePayload.ts';
+import type { PagePayload }                          from '../../../shared/@types/PagePayload.ts';
+import { BoardPageMappingUtil, type TicketReadings } from './BoardPageMappingUtil.ts';
 
 const AT = '2026-11-19T10:00:00+01:00';
 
@@ -44,9 +44,13 @@ const EPIC: EpicRollup = {
   ticketCountByStatus: {
     'draft': 0, 'ready-for-review': 0, 'committed': 1, 'in-progress': 0, 'in-review': 0, 'reviewed': 0, 'delivered': 0, 'abandoned': 0
   },
-  tokens: 0,
-  span:   null,
+  tokens:         0,
+  span:           null,
+  track:          null,
+  mergedToMainAt: null,
 };
+
+const NO_TRACK_READINGS = { branchFacts: {}, commandRefusals: {} } as const;
 
 function payloadWith(changes: Partial<PagePayload>): PagePayload {
   return {
@@ -97,7 +101,13 @@ function payloadWith(changes: Partial<PagePayload>): PagePayload {
 
 const TICKET_READINGS = {
   facts: {
-    resolvedPriority: 'high', settlesADependency: false, isClosed: false, noAgentHasPickedItUp: true, reviewRound: null, isRepeatReview: false
+    resolvedPriority:                'high',
+    settlesADependency:              false,
+    settlesADependencyOnAnotherLine: false,
+    isClosed:                        false,
+    noAgentHasPickedItUp:            true,
+    reviewRound:                     null,
+    isRepeatReview:                  false,
   },
   offers:    { kinds: ['ticket-hold', 'ticket-park'], priorityChoices: ['normal', 'low'] },
   documents: null,
@@ -111,7 +121,7 @@ const DOCUMENTS_SUMMARY = {
 } as const;
 
 describe('BoardPageMappingUtil.pageOf', () => {
-  const page = BoardPageMappingUtil.pageOf({ payload: payloadWith({}), tickets: [PAGE_TICKET] }, () => TICKET_READINGS);
+  const page = BoardPageMappingUtil.pageOf({ payload: payloadWith({}), tickets: [PAGE_TICKET] }, () => TICKET_READINGS, NO_TRACK_READINGS);
 
   test('maps a ticket field by field, its status committed, the fields it names kept and no other', () => {
     expect(page.tickets).toEqual([{
@@ -136,7 +146,7 @@ describe('BoardPageMappingUtil.pageOf', () => {
       facts:           TICKET_READINGS.facts,
       offers:          TICKET_READINGS.offers,
     }]);
-    const fieldsNoReaderNames = ['model', 'effort', 'extra', 'contentHash', 'filePath', 'size', 'group', 'documents'];
+    const fieldsNoReaderNames = ['model', 'effort', 'extra', 'contentHash', 'filePath', 'size', 'track', 'trackMerge', 'trackProposal', 'documents'];
     expect(page.tickets[0] === undefined ? [] : Object.keys(page.tickets[0]).filter((field) => fieldsNoReaderNames.includes(field))).toEqual([]);
   });
 
@@ -144,12 +154,13 @@ describe('BoardPageMappingUtil.pageOf', () => {
     const draft = {
       stage: 'spec-review', waitsOnUser: 'answer', agent: null, waitingSince: AT
     } as const;
-    const pageWithDraft = BoardPageMappingUtil.pageOf({ payload: payloadWith({}), tickets: [PAGE_TICKET] }, () => ({ ...TICKET_READINGS, draft }));
+    const pageWithDraft = BoardPageMappingUtil.pageOf({ payload: payloadWith({}), tickets: [PAGE_TICKET] }, () => ({ ...TICKET_READINGS, draft }), NO_TRACK_READINGS);
     expect(pageWithDraft.tickets[0]?.draft).toEqual(draft);
   });
 
   test('a ticket with a documents record carries its summary as read', () => {
-    const pageWithDocuments = BoardPageMappingUtil.pageOf({ payload: payloadWith({}), tickets: [PAGE_TICKET] }, () => ({ ...TICKET_READINGS, documents: DOCUMENTS_SUMMARY }));
+    const withDocuments = (): TicketReadings => ({ ...TICKET_READINGS, documents: DOCUMENTS_SUMMARY });
+    const pageWithDocuments = BoardPageMappingUtil.pageOf({ payload: payloadWith({}), tickets: [PAGE_TICKET] }, withDocuments, NO_TRACK_READINGS);
     expect(pageWithDocuments.tickets[0]?.documents).toEqual(DOCUMENTS_SUMMARY);
   });
 
@@ -208,5 +219,89 @@ describe('BoardPageMappingUtil.hephaestusOf', () => {
 
   test('reads a Hephaestus lock warning that does not read as one as none', () => {
     expect(BoardPageMappingUtil.hephaestusOf({ ...hephaestus, restartWarning: { step: 3 } }).restartWarning).toBeNull();
+  });
+});
+
+describe('a track on the page', () => {
+  const TRACK_EPIC: EpicRollup = {
+    ...EPIC,
+    track: {
+      epicKey:                  'example-checkout',
+      kind:                     'proto',
+      pendingKindSwitch:        { kind: 'normal', afterTicketId: '001' },
+      state:                    'open',
+      ticketIds:                ['001', '002'],
+      unsettledTicketIds:       ['001'],
+      mergeTicketId:            null,
+      bringMainInTicketId:      '002',
+      mainLastInAt:             AT,
+      ticketGateSets:           [{ ticketId: '001', gateSet: 'an-earlier-set' }],
+      dependenciesNotBroughtIn: [{ ticketId: '001', dependencyTicketId: '000' }],
+    },
+  };
+  const PROPOSING_TICKET: PageTicket = {
+    ...PAGE_TICKET,
+    id:            '002',
+    epics:         ['example-search'],
+    trackMerge:    'bring-main-in',
+    trackProposal: { epicKey: 'example-search', title: 'Example search', kind: 'normal' },
+  };
+  const TRACK_READINGS = {
+    branchFacts:     { 'example-checkout': { branch: 'forge/web/track-example-checkout', aheadOfMain: 3, behindMain: 1 } },
+    commandRefusals: {
+      'example-checkout': {
+        'track-merge-to-main':      { reason: 'track-has-unsettled-tickets', epicKey: 'example-checkout', ticketIds: ['001'] },
+        'track-bring-main-in':      { reason: 'bring-main-in-already-open', epicKey: 'example-checkout', ticketId: '002' },
+        'track-kind-set':           null,
+        'track-kind-switch-cancel': null,
+      },
+    },
+  } as const;
+  const page = BoardPageMappingUtil.pageOf(
+    { payload: payloadWith({ boardFacts: { ...payloadWith({}).boardFacts, epics: [TRACK_EPIC] } }), tickets: [PAGE_TICKET, PROPOSING_TICKET] },
+    () => TICKET_READINGS,
+    TRACK_READINGS,
+  );
+
+  test('a ticket names its track epic, and a track-merge ticket and a proposal carry their own fields', () => {
+    expect(page.tickets[0]?.track).toBe('example-checkout');
+    expect(page.tickets[1]?.track).toBeUndefined();
+    expect(page.tickets[1]?.trackMerge).toBe('bring-main-in');
+    expect(page.tickets[1]?.trackProposal).toEqual({ epicKey: 'example-search', title: 'Example search', kind: 'normal' });
+  });
+
+  test('an epic that is a track carries its facts, its branch as git names it and each command with the sentence it would be refused with', () => {
+    expect(page.payload.boardFacts.epics[0]?.track).toEqual({
+      kind:                     'proto',
+      branch:                   'forge/web/track-example-checkout',
+      pendingKindSwitch:        { kind: 'normal', afterTicketId: '001' },
+      state:                    'open',
+      mergeTicketId:            null,
+      bringMainInTicketId:      '002',
+      unsettledTicketIds:       ['001'],
+      aheadOfMain:              3,
+      behindMain:               1,
+      mainLastInAt:             AT,
+      ticketGateSets:           [{ ticketId: '001', gateSet: 'an-earlier-set' }],
+      dependenciesNotBroughtIn: [{ ticketId: '001', dependencyTicketId: '000' }],
+      offers:                   [
+        { kind: 'track-merge-to-main', offered: false, refusal: { reason: 'track-has-unsettled-tickets', text: 'Waits on #001.' } },
+        { kind: 'track-bring-main-in', offered: false, refusal: { reason: 'bring-main-in-already-open', text: 'Track example-checkout already brings main in with #002.' } },
+        { kind: 'track-kind-set', offered: true },
+        { kind: 'track-kind-switch-cancel', offered: true },
+      ],
+    });
+    expect(page.payload.boardFacts.epics[0]?.mergedToMainAt).toBeNull();
+  });
+
+  test('a track whose facts the reading lacks names its branch without a namespace, counts nothing and offers no command', () => {
+    const bare = BoardPageMappingUtil.pageOf(
+      { payload: payloadWith({ boardFacts: { ...payloadWith({}).boardFacts, epics: [TRACK_EPIC] } }), tickets: [] },
+      () => TICKET_READINGS,
+      NO_TRACK_READINGS,
+    );
+    const track = bare.payload.boardFacts.epics[0]?.track;
+    expect([track?.branch, track?.aheadOfMain, track?.behindMain]).toEqual(['track-example-checkout', null, null]);
+    expect(track?.offers.every((offer) => !offer.offered && offer.refusal === undefined)).toBe(true);
   });
 });

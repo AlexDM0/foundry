@@ -11,18 +11,14 @@ import { afterEach, expect, test } from 'bun:test';
 import {
   ancestryAsked,
   commitResolved,
-  emptyRangeCounted,
   fastForwardLanding,
-  linkedWorktreeRead,
   mergePredicted,
   revisionMissing,
-  treeRead,
-  worktreeBranchRead
+  treeRead
 } from '../../testing/RecordedAirlockGit.ts';
 import type { RecordedGitStage, RecordedGitStep }           from '../../testing/RecordedGit.ts';
 import { useRecordedGit }                                   from '../../testing/RecordedGit.ts';
 import { describeWhenGitIsRecorded, testWhenGitIsRecorded } from '../../testing/ToolGuard.ts';
-import { GroupWorktrees }                                   from './GroupWorktrees.ts';
 import { AirlockAnswerSets }                                from './testing/AirlockAnswerSets.ts';
 import type { AirlocksHarness, HarnessTicket }              from './testing/AirlocksHarness.ts';
 import {
@@ -36,7 +32,6 @@ import { keptRedHandoffOf } from './testing/KeptRedHandoff.ts';
 const recordedGit = useRecordedGit();
 
 const BRANCH = 'ticket-001';
-const GROUP_TARGET = 'group-checkout';
 const { MAIN_TIP, TICKET_TIP: BRANCH_TIP, TICKET_TREE: BRANCH_TREE } = RECORDED_AIRLOCK_IDS;
 const CHECKOUT_FILE = 'checkout.ts';
 
@@ -106,32 +101,6 @@ testWhenGitIsRecorded('a reviewed ticket User did not accept waits for merge and
   await sweepOn(harness, LANDING_ON_MAIN);
   expect(harness.board.tickets()[0]?.frontmatter.status).toBe('delivered');
   expect(harness.board.decisions()).toEqual([]);
-});
-
-testWhenGitIsRecorded('a group ticket User did not accept is not integrated; once accepted it is', async () => {
-  harness = plantedHarness([{ id: '001', group: 'checkout' }]);
-  const { repository } = harness;
-  const groupWorktree = GroupWorktrees.groupWorktreeOf(`${repository}-worktrees`, GROUP_TARGET);
-  const groupBehindNothing: RecordedGitStage = [commitResolved(`refs/heads/${GROUP_TARGET}`, MAIN_TIP), MAIN_TIP_READ, emptyRangeCounted(GROUP_TARGET, 'main')];
-  await sweepOn(harness, [...QUEUE_READ, ...groupBehindNothing]);
-  expect(mergesStarted(harness)).toBe(0);
-  expect(harness.board.tickets()[0]?.frontmatter.status).toBe('in-review');
-
-  harness.board.setTicketMergeAccepted('001', true, HARNESS_AT);
-  const landedOnGroup: RecordedGitStage = [commitResolved(`refs/heads/${GROUP_TARGET}`, BRANCH_TIP), MAIN_TIP_READ, emptyRangeCounted(GROUP_TARGET, 'main')];
-  await sweepOn(harness, [
-    ...QUEUE_READ,
-    ...groupBehindNothing,
-    ...predictionInto(GROUP_TARGET, MAIN_TIP, mergePredicted(GROUP_TARGET, BRANCH, BRANCH_TREE)),
-    ...mergeInAlreadyHeld(MAIN_TIP),
-    commitResolved(`refs/heads/${GROUP_TARGET}`, MAIN_TIP),
-    ...linkedWorktreeRead(groupWorktree, repository),
-    worktreeBranchRead(GROUP_TARGET),
-    ...fastForwardLanding(GROUP_TARGET, MAIN_TIP, BRANCH_TIP, CHECKOUT_FILE),
-    ...landedOnGroup,
-    ...landedOnGroup,
-  ]);
-  expect(harness.board.tickets()[0]?.frontmatter.status).toBe('reviewed');
 });
 
 /** The ticket's reviewer ended its review, so the history names it as the last worker. */

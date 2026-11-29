@@ -375,7 +375,7 @@ describe('a stale green', () => {
 
   test.each(['build', 'review'] as const)('a stale green taken in the %s phase is gated again in that phase, which its new green records', async (phase) => {
     harness = harnessAnswering(MOVED_BRANCH);
-    harness.board.recordPipelineJudgedBy('001', TICKET_TREE, harness.board.gateRunStampOf(phase), HARNESS_AT);
+    harness.board.recordPipelineJudgedBy('001', TICKET_TREE, harness.board.gateRunStampOf(phase, null), HARNESS_AT);
 
     await harness.slots.sweep();
 
@@ -419,7 +419,7 @@ describe('a stale green', () => {
     harness.board.setHephaestusState('running', HARNESS_AT);
     const advanced = harness.board.followPlaybook({ ...LIFECYCLE_LIMITS, now: HARNESS_AT, usageResetsAt: null }, {
       mainLine:                     'main',
-      groupTargetPrefix:            'group-',
+      trackBranchPrefix:            'track-',
       installVersionChanged:        false,
       ticketIdsTouchingAgentConfig: [],
       closedDeliveryTurns:          [],

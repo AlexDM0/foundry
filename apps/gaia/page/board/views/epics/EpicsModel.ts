@@ -1,18 +1,20 @@
 /**
  * The Epics view's model, the epic cards read from the served board. A ticket counts under its primary epic alone, as the dependency
- * model's cross-epic links do. The description stays the rendered string, which only the sandboxed frame shows.
+ * model's cross-epic links do. A track is drawn in the Tracks section, never here; a former track's card says it merged. The description
+ * stays the rendered string, which only the sandboxed frame shows.
  */
 import type { BoardDocument }                                          from '../../../@types/board/BoardDocument.ts';
 import type { BoardEpicDocument, BoardTicketDocument }                 from '../../../@types/board/BoardTicketDocuments.ts';
 import type { BoardDisplayState }                                      from '../../../@types/board/BoardVocabulary.ts';
 import type { DependencyGraph }                                        from '../../@types/DependencyGraph.ts';
-import type { EpicMark }                                               from '../../chips/EpicChipUtil.ts';
+import { EpicChipUtil, type EpicMark }                                 from '../../chips/EpicChipUtil.ts';
 import { DependencyGraphUtil }                                         from '../../utils/DependencyGraphUtil.ts';
 import { DisplayStateWordingUtil }                                     from '../../utils/DisplayStateWordingUtil.ts';
 import { EpicRollupUtil, type EpicRollupFact, type EpicRollupSegment } from '../../utils/EpicRollupUtil.ts';
 import { FinishedWorkUtil, type FinishedWorkChoice }                   from '../../utils/FinishedWorkUtil.ts';
 import { HtmlTextUtil }                                                from '../../utils/HtmlTextUtil.ts';
 import { TimeUtil }                                                    from '../../utils/TimeUtil.ts';
+import { TrackCardModelUtil }                                          from './TrackCardModel.ts';
 
 /** The work an agent is at now, which pulses wherever it shows: a build or a review running. */
 const LIVE_DISPLAY_STATES: readonly BoardDisplayState[] = ['in-progress', 'reviewing', 're-review'];
@@ -78,11 +80,13 @@ export interface EpicCard {
   readonly frees:           readonly EpicFreesChip[];
   readonly tickets:         readonly EpicTicketLine[];
   readonly isLive:          boolean;
+  /** "Was a track; merged to main 12:05"; `null` for an epic that never was one. */
+  readonly formerTrackText: string | null;
 }
 
 export interface EpicsModelResult {
   readonly cards:     readonly EpicCard[];
-  /** The one line shown when the finished-work choice hid every epic; `null` while any shows. */
+  /** The one line shown when the finished-work choice hid every epic; `null` while any shows, or when every epic is a track. */
   readonly emptyText: string | null;
 }
 
@@ -105,7 +109,7 @@ function byLowestId(a: string, b: string): number {
 }
 
 function markOf(epic: BoardEpicDocument): EpicMark {
-  return { key: epic.key, title: epic.title, slot: epic.slot };
+  return EpicChipUtil.markOf(epic);
 }
 
 /** The ticket's epics the board knows, its primary epic first. */
@@ -194,7 +198,7 @@ function ticketLinesOf(epic: BoardEpicDocument, board: EpicsBoard): EpicTicketLi
         title:      ticket.title,
         otherEpics: memberEpicsOf(ticket, board).filter((other) => other.key !== epic.key).map(markOf),
         stateToken,
-        stateLabel: DisplayStateWordingUtil.stateLabelOf(stateToken, ticket.facts.reviewRound ?? board.firstRepeatReviewRound),
+        stateLabel: DisplayStateWordingUtil.ticketStateLabelOf(stateToken, ticket.facts.reviewRound ?? board.firstRepeatReviewRound, ticket),
         isLive:     LIVE_DISPLAY_STATES.includes(stateToken),
       };
     });
@@ -205,32 +209,36 @@ function cardOf(epic: BoardEpicDocument, document: EpicsBoardDocument, board: Ep
   const summaryText = HtmlTextUtil.firstParagraphTextOf(descriptionHtml);
   const tickets = ticketLinesOf(epic, board);
   return {
-    key:         epic.key,
-    title:       epic.title,
-    slot:        epic.slot,
-    doneText:    EpicRollupUtil.settledDoneTextOf(epic),
+    key:             epic.key,
+    title:           epic.title,
+    slot:            epic.slot,
+    doneText:        EpicRollupUtil.settledDoneTextOf(epic),
     summaryText,
     descriptionHtml,
-    saysMore:    HtmlTextUtil.plainTextOf(descriptionHtml) !== summaryText,
-    segments:    EpicRollupUtil.rollupSegmentsOf(epic),
-    rollupLabel: EpicRollupUtil.rollupAriaLabelOf(epic),
-    facts:       EpicRollupUtil.rollupFactsOf(epic, { limits: document.limits, todayCalendarDate: TimeUtil.calendarDateOf(nowEpochMilliseconds), nowEpochMilliseconds }),
-    waitsOn:     waitsOnOf(epic, board),
-    waves:       wavesOf(epic, board),
-    frees:       freesOf(epic, board),
+    saysMore:        HtmlTextUtil.plainTextOf(descriptionHtml) !== summaryText,
+    segments:        EpicRollupUtil.rollupSegmentsOf(epic),
+    rollupLabel:     EpicRollupUtil.rollupAriaLabelOf(epic),
+    facts:           EpicRollupUtil.rollupFactsOf(epic, { limits: document.limits, todayCalendarDate: TimeUtil.calendarDateOf(nowEpochMilliseconds), nowEpochMilliseconds }),
+    waitsOn:         waitsOnOf(epic, board),
+    waves:           wavesOf(epic, board),
+    frees:           freesOf(epic, board),
     tickets,
-    isLive:      tickets.some((ticket) => ticket.isLive),
+    isLive:          tickets.some((ticket) => ticket.isLive),
+    formerTrackText: TrackCardModelUtil.formerTrackTextOf(epic, { nowEpochMilliseconds, slices: document.limits }),
   };
 }
 
-/** The finished-work choice hides a finished epic's whole card, but a card it shows counts all its tickets, finished ones included. */
+/**
+ * The finished-work choice hides a finished epic's whole card, but a card it shows counts all its tickets, finished ones included. A track
+ * leaves the list: the Tracks section draws it, whatever the choice.
+ */
 function epicsModelOf(document: EpicsBoardDocument, finishedWorkWindow: EpicsWindow): EpicsModelResult {
   const board = epicsBoardOf(document);
-  const { epics } = document.page.facts;
+  const epics = document.page.facts.epics.filter((epic) => epic.track === null);
   const shown = EpicRollupUtil.epicsInShownOrder(FinishedWorkUtil.shownEpicsOf(epics, document.page.tickets, finishedWorkWindow.cutoffEpochMilliseconds));
   return {
     cards:     shown.map((epic) => cardOf(epic, document, board, finishedWorkWindow.nowEpochMilliseconds)),
-    emptyText: shown.length === 0 ? `No epic finished ${FinishedWorkUtil.windowPhraseOf(finishedWorkWindow.choice)}.` : null,
+    emptyText: shown.length === 0 && epics.length > 0 ? `No epic finished ${FinishedWorkUtil.windowPhraseOf(finishedWorkWindow.choice)}.` : null,
   };
 }
 

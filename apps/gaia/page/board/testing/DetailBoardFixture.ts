@@ -102,11 +102,12 @@ export function exampleDetailTicket(id: string, fields: Partial<BoardTicketDocum
     bodyHtml: `<p>Body of example ticket ${id}.</p>`,
     facts:    {
       resolvedPriority,
-      settlesADependency:   status === 'delivered',
-      isClosed:             CLOSED_STATUSES.includes(status),
-      noAgentHasPickedItUp: STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status),
-      reviewRound:          null,
-      isRepeatReview:       false,
+      settlesADependency:              status === 'delivered',
+      settlesADependencyOnAnotherLine: status === 'delivered',
+      isClosed:                        CLOSED_STATUSES.includes(status),
+      noAgentHasPickedItUp:            STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status),
+      reviewRound:                     null,
+      isRepeatReview:                  false,
     },
     offers: offersOf(status, hold, resolvedPriority),
     ...fields,
@@ -189,11 +190,13 @@ export interface ExampleDetailBoardFields {
   readonly incidents?:       readonly BoardIncidentDocument[];
   /** A board without epics, for a spec of the whole shell, whose other views read an epic's full roll-up. */
   readonly withoutEpics?:    boolean;
+  /** The tracks the board holds beside its two plain example epics. */
+  readonly trackEpics?:      readonly BoardEpicDocument[];
 }
 
 function exampleEpic(key: string, title: string, slot: number): BoardEpicDocument {
   return {
-    key, title, slot, ticketIds: [], ticketCountByStatus: ticketCountByStatusOf({}), tokens: 0, span: null
+    key, title, slot, ticketIds: [], ticketCountByStatus: ticketCountByStatusOf({}), tokens: 0, span: null, track: null, mergedToMainAt: null
   };
 }
 
@@ -238,7 +241,7 @@ export function exampleDetailBoard(fields: ExampleDetailBoardFields): BoardDocum
           entity:             null,
           stage:              null,
         })),
-        epics:        fields.withoutEpics === true ? [] : EXAMPLE_EPICS,
+        epics:        fields.withoutEpics === true ? [] : [...EXAMPLE_EPICS, ...fields.trackEpics ?? []],
         readyTickets: [],
         drafts:       fields.drafts ?? [],
       },

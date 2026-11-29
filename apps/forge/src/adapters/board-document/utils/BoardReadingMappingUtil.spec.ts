@@ -127,26 +127,42 @@ describe('BoardReadingMappingUtil.todayOf', () => {
 });
 
 describe('BoardReadingMappingUtil.ticketFactsOf', () => {
+  const MAIN_LINE = { kind: 'main-line' } as const;
+  const ON_A_TRACK = { kind: 'track', epicKey: 'example-checkout' } as const;
+
   test('resolves an absent priority to the default and reads the status classes of a committed ticket', () => {
-    expect(BoardReadingMappingUtil.ticketFactsOf(pageTicketWith({}), ticketFactsWith('committed'), undefined)).toEqual({
-      resolvedPriority: 'normal', settlesADependency: false, isClosed: false, noAgentHasPickedItUp: true, reviewRound: null, isRepeatReview: false
+    expect(BoardReadingMappingUtil.ticketFactsOf(pageTicketWith({}), ticketFactsWith('committed'), undefined, MAIN_LINE)).toEqual({
+      resolvedPriority:                'normal',
+      settlesADependency:              false,
+      settlesADependencyOnAnotherLine: false,
+      isClosed:                        false,
+      noAgentHasPickedItUp:            true,
+      reviewRound:                     null,
+      isRepeatReview:                  false,
     });
   });
 
   test('a reviewed ticket settles a dependency and is closed; an abandoned one is closed and settles none', () => {
-    const reviewed = BoardReadingMappingUtil.ticketFactsOf(pageTicketWith({ status: 'reviewed' }), ticketFactsWith('reviewed'), undefined);
-    const abandoned = BoardReadingMappingUtil.ticketFactsOf(pageTicketWith({ status: 'abandoned' }), ticketFactsWith('abandoned'), undefined);
-    expect([reviewed.settlesADependency, reviewed.isClosed, reviewed.noAgentHasPickedItUp]).toEqual([true, true, false]);
-    expect([abandoned.settlesADependency, abandoned.isClosed]).toEqual([false, true]);
+    const reviewed = BoardReadingMappingUtil.ticketFactsOf(pageTicketWith({ status: 'reviewed' }), ticketFactsWith('reviewed'), undefined, MAIN_LINE);
+    const abandoned = BoardReadingMappingUtil.ticketFactsOf(pageTicketWith({ status: 'abandoned' }), ticketFactsWith('abandoned'), undefined, MAIN_LINE);
+    expect([reviewed.settlesADependency, reviewed.settlesADependencyOnAnotherLine, reviewed.isClosed, reviewed.noAgentHasPickedItUp]).toEqual([true, true, true, false]);
+    expect([abandoned.settlesADependency, abandoned.settlesADependencyOnAnotherLine, abandoned.isClosed]).toEqual([false, false, true]);
+  });
+
+  test('a track ticket landed on its track settles its own line only; delivered, it settles every line', () => {
+    const landed = BoardReadingMappingUtil.ticketFactsOf(pageTicketWith({ status: 'reviewed' }), ticketFactsWith('reviewed'), undefined, ON_A_TRACK);
+    const delivered = BoardReadingMappingUtil.ticketFactsOf(pageTicketWith({ status: 'delivered' }), ticketFactsWith('delivered'), undefined, ON_A_TRACK);
+    expect([landed.settlesADependency, landed.settlesADependencyOnAnotherLine]).toEqual([true, false]);
+    expect([delivered.settlesADependency, delivered.settlesADependencyOnAnotherLine]).toEqual([true, true]);
   });
 
   test('a repeat review reads its row\'s round, or the first repeat round while the row counts none', () => {
     const inReview = pageTicketWith({ status: 'in-review' });
-    expect(BoardReadingMappingUtil.ticketFactsOf(inReview, ticketFactsWith('re-review'), taskFixture({ reviewRound: 3 })))
+    expect(BoardReadingMappingUtil.ticketFactsOf(inReview, ticketFactsWith('re-review'), taskFixture({ reviewRound: 3 }), MAIN_LINE))
       .toMatchObject({ reviewRound: 3, isRepeatReview: true });
-    expect(BoardReadingMappingUtil.ticketFactsOf(inReview, ticketFactsWith('re-review'), taskFixture({})))
+    expect(BoardReadingMappingUtil.ticketFactsOf(inReview, ticketFactsWith('re-review'), taskFixture({}), MAIN_LINE))
       .toMatchObject({ reviewRound: 2, isRepeatReview: true });
-    expect(BoardReadingMappingUtil.ticketFactsOf(inReview, ticketFactsWith('in-review'), taskFixture({})))
+    expect(BoardReadingMappingUtil.ticketFactsOf(inReview, ticketFactsWith('in-review'), taskFixture({}), MAIN_LINE))
       .toMatchObject({ reviewRound: null, isRepeatReview: false });
   });
 });

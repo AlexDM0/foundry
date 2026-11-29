@@ -14,10 +14,13 @@ import type {
   PipelineEntity,
   PipelineGate,
   PipelineReview,
-  PipelineStep
+  PipelineStep,
+  PipelineTrackGates
 } from '../@types/Pipeline.ts';
 import { FORGE_LEVEL_AGENT_ROLES, PIPELINE_AGENT_ROLES, PIPELINE_FORMAT_VERSION } from '../@types/Pipeline.ts';
+import type { TrackMergeKind }                                                    from '../@types/Track.ts';
 import { DEFAULT_INSTRUCTIONS_OF_ROLE }                                           from '../constants/PipelineDefaults.ts';
+import { TRACK_MERGE_REVIEW }                                                     from '../constants/TrackFields.ts';
 import { TicketBodyHashUtil }                                                     from './TicketBodyHashUtil.ts';
 
 /** A gate defined once, with the phases that run it, in the phases' order. */
@@ -237,20 +240,60 @@ function pipelineOfEntity(pipeline: Readonly<Pipeline>, entityKey: EntityKey): P
   };
 }
 
+/** The stored set of a proto-track, or undefined when the pipeline stores none under that key. */
+function storedTrackGatesOf(pipeline: Readonly<Pipeline>, epicKey: string): Readonly<PipelineTrackGates> | undefined {
+  const { tracks } = pipeline;
+  return tracks !== undefined && Object.hasOwn(tracks, epicKey) ? tracks[epicKey] : undefined;
+}
+
+/** The pipeline with a proto-track's gates and phases in place of the board's; the board's when the key is null or has no set. */
+function trackPipelineOf(pipeline: Readonly<Pipeline>, protoTrackKey: string | null): Readonly<Pipeline> {
+  if (protoTrackKey === null) return pipeline;
+  const trackGates = storedTrackGatesOf(pipeline, protoTrackKey);
+  return trackGates === undefined ? pipeline : { ...pipeline, gates: trackGates.gates, phases: trackGates.phases };
+}
+
+/** The board's gates and phases, copied: a new proto-track's set. */
+function trackGatesCopiedFromTheBoard(pipeline: Readonly<Pipeline>): PipelineTrackGates {
+  return structuredClone({ gates: pipeline.gates, phases: pipeline.phases });
+}
+
+/** The hash of the set a proto-track runs, the board's copy when none is stored, so a set that is copied anew hashes as the board's did. */
+function trackContentHashOf(pipeline: Readonly<Pipeline>, epicKey: string): string {
+  const { gates, phases } = trackPipelineOf(pipeline, epicKey);
+  const canonical = {
+    gates:  gates.map(canonicalGateOf),
+    phases: { build: phases.build, review: phases.review, merge: phases.merge },
+  };
+  return TicketBodyHashUtil.bodyHashOf(JSON.stringify(canonical));
+}
+
 /**
  * The single pipeline a ticket's own work reads its gates, prepare steps and review from: on a pipeline with entities its entity's, the
- * top level for a ticket of no entity or of one the pipeline no longer holds; on any other the pipeline itself.
+ * top level for a ticket of no entity or of one the pipeline no longer holds; else the pipeline with its proto-track's set, if any.
  */
-function ticketPipelineOf(pipeline: Readonly<Pipeline>, entityKey: EntityKey | undefined): Readonly<Pipeline> {
-  if (pipeline.entities === undefined || entityKey === undefined) return pipeline;
+function ticketPipelineOf(pipeline: Readonly<Pipeline>, entityKey: EntityKey | undefined, protoTrackKey: string | null): Readonly<Pipeline> {
+  if (pipeline.entities === undefined) return trackPipelineOf(pipeline, protoTrackKey);
+  if (entityKey === undefined) return pipeline;
   return pipelineOfEntity(pipeline, entityKey) ?? pipeline;
 }
 
-/** Whether a ticket's build goes on to a review: on a pipeline with entities its entity's review decides, on any other the pipeline's own. */
-function ticketReviewIsSet(pipeline: Readonly<Pipeline> | null, entityKey: EntityKey | undefined): boolean {
-  if (pipeline === null) return false;
-  if (pipeline.entities === undefined || entityKey === undefined) return pipeline.review !== undefined;
-  return pipelineOfEntity(pipeline, entityKey)?.review !== undefined;
+/** A ticket of an entity the pipeline no longer holds runs no review, though its gates fall back to the top level's. */
+function ownReviewOf(pipeline: Readonly<Pipeline>, entityKey: EntityKey | undefined): Readonly<PipelineReview> | undefined {
+  if (pipeline.entities === undefined || entityKey === undefined) return pipeline.review;
+  return pipelineOfEntity(pipeline, entityKey)?.review;
+}
+
+/**
+ * The review a ticket's build goes on to, null when it runs none: on a pipeline with entities its entity's decides, on any other the
+ * pipeline's own. A track-merge ticket always runs one, the merge review where its pipeline names none.
+ */
+function ticketReviewOf(
+  pipeline: Readonly<Pipeline> | null, entityKey: EntityKey | undefined, trackMerge: TrackMergeKind | undefined
+): Readonly<PipelineReview> | null {
+  const ownReview = pipeline === null ? undefined : ownReviewOf(pipeline, entityKey);
+  if (ownReview !== undefined) return ownReview;
+  return trackMerge === undefined ? null : TRACK_MERGE_REVIEW;
 }
 
 export const PipelineUtil = Object.freeze({
@@ -263,8 +306,11 @@ export const PipelineUtil = Object.freeze({
   minimalPipelineOf,
   phaseHashOf,
   pipelineOfEntity,
-  ticketPipelineOf,
-  ticketReviewIsSet,
   resolvedInstructionsOf,
+  ticketPipelineOf,
+  ticketReviewOf,
+  trackContentHashOf,
+  trackGatesCopiedFromTheBoard,
+  trackPipelineOf,
   writablePathsOf,
 });

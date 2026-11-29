@@ -1,7 +1,7 @@
 /**
- * A need from declaration to its rerun on a forge with entities: filed as its entity's ticket, which every ticket of the declaring job waits
- * on until it is delivered and then reruns its stage in the same session; an abandoned need opens `need-abandoned`, a root entity without
- * gates `need-for-root`, and a package build needing the home entity `need-closes-circle`.
+ * A need from declaration to its rerun on a forge with entities: filed as its entity's ticket, on its waiting tickets' one open track or else
+ * the main line, which they wait on until it is delivered, then rerun their stage; an abandoned need opens `need-abandoned`, a root entity
+ * without gates `need-for-root`, and a package build needing the home entity `need-closes-circle`.
  */
 import {
   afterEach,
@@ -21,6 +21,7 @@ import { LIFECYCLE_LIMITS }                   from '../../shared/constants/Lifec
 import {
   boardFixture,
   entityPipelineFixture,
+  epicFixture,
   taskFixture,
   ticketFixture
 } from '../../testing/BoardFixtures.ts';
@@ -97,7 +98,7 @@ function fileAndEnd({ board, change }: DeclaredBoard): void {
 function followThePlaybook(board: Board): readonly PlaybookStep[] {
   return board.followPlaybook({ ...LIFECYCLE_LIMITS, now: AT, usageResetsAt: null }, {
     mainLine:                     'main',
-    groupTargetPrefix:            'group-',
+    trackBranchPrefix:            'track-',
     installVersionChanged:        false,
     ticketIdsTouchingAgentConfig: [],
     closedDeliveryTurns:          [],
@@ -190,6 +191,61 @@ describe('filing a declared need', () => {
   });
 });
 
+describe('the line a need goes on', () => {
+  /**
+   * Tickets `001` and `003` of `web` in progress on the given epics (none: the main line), built together by `J1`, which declared `NEED`, beside
+   * the tracks `checkout` and `search`; `checkout` is frozen by its open merge ticket `009` when asked.
+   */
+  function needOfWaitersOn(waiterEpics: readonly (string | null)[], checkoutIsMergingToMain = false): Board {
+    const waiters = waiterEpics.map((epicKey, index) => ticketFixture({
+      id: index === 0 ? '001' : '003', status: 'in-progress', entity: 'web', ...(epicKey === null ? {} : { epics: [epicKey] })
+    }));
+    const mergeTicket = ticketFixture({
+      id: '009', status: 'committed', epics: ['checkout'], trackMerge: 'merge-to-main'
+    });
+    const { board } = boardFixture({
+      pipeline: withTicketReviewOff(entityPipelineFixture()),
+      epics:    [epicFixture({ key: 'checkout', track: { kind: 'normal' } }), epicFixture({ key: 'search', slot: 2, track: { kind: 'normal' } })],
+      tickets:  checkoutIsMergingToMain ? [...waiters, mergeTicket] : waiters,
+    });
+    board.setHephaestusState('running', AT);
+    board.launchJob({ ...BUILD_OF_WEB, ticketIds: waiters.map((waiter) => waiter.frontmatter.id) }, AT);
+    board.declareNeed('J1', NEED, () => []);
+    const trackerDirectory = createScratchDirectory('need-tickets');
+    folders.push(trackerDirectory);
+    const change = { board, at: AT, records: scratchRecordAllocationOf(trackerDirectory, board) } as unknown as BoardTransaction;
+    fileAndEnd({
+      board, change, records: [], progress: {} as TrackerProgress
+    });
+    return board;
+  }
+
+  function needTicketIdOf(board: Board): string {
+    const need = board.tickets().find((ticket) => ticket.frontmatter.title === NEED.title);
+    if (need === undefined) throw new Error('No need ticket was filed.');
+    return need.frontmatter.id;
+  }
+
+  test('of tickets all on one track is filed on that track, committed there', () => {
+    const board = needOfWaitersOn(['checkout', 'checkout']);
+
+    expect(board.ticketLineOf(needTicketIdOf(board))).toEqual({ kind: 'track', epicKey: 'checkout' });
+    expect(ticketOf(board, needTicketIdOf(board))?.frontmatter.status).toBe('committed');
+  });
+
+  test.each([
+    ['tickets on two tracks', ['checkout', 'search'], false],
+    ['a ticket on the main line beside one on a track', ['checkout', null], false],
+    ['tickets on a track that is merging to main', ['checkout'], true],
+    ['tickets on the main line', [null], false],
+  ] as const)('of %s is filed on the main line', (_case, waiterEpics, checkoutIsMergingToMain) => {
+    const board = needOfWaitersOn(waiterEpics, checkoutIsMergingToMain);
+
+    expect(board.ticketLineOf(needTicketIdOf(board))).toEqual({ kind: 'main-line' });
+    expect(ticketOf(board, '001')?.frontmatter.dependsOn).toEqual([needTicketIdOf(board)]);
+  });
+});
+
 describe('the waiting ticket', () => {
   test('keeps its status and launches nothing while its need is not delivered; the need itself launches', () => {
     const declared = boardWithADeclaredNeed(withTicketReviewOff(entityPipelineFixture()));
@@ -197,7 +253,7 @@ describe('the waiting ticket', () => {
 
     expect(ticketOf(declared.board, '001')?.frontmatter.status).toBe('in-progress');
     expect(launchesOf(followThePlaybook(declared.board))).toEqual([{
-      kind: 'launch-build', ticketId: '002', attempt: 1, base: 'main', entity: 'design-system', stage: 1
+      kind: 'launch-build', ticketId: '002', attempt: 1, base: 'main', target: 'main', entity: 'design-system', stage: 1
     }]);
   });
 
@@ -209,13 +265,13 @@ describe('the waiting ticket', () => {
     const rerun = declared.board.jobs().find((job) => job.kind === 'build');
 
     expect(launchesOf(steps)).toEqual([{
-      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main', entity: 'web', stage: 1
+      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main', target: 'main', entity: 'web', stage: 1
     }]);
-    expect(rerun === undefined ? null : NeedTickets.needsSettledOf(declared.board, rerun, { mainLine: 'main', resumesSession: true })).toEqual({
+    expect(rerun === undefined ? null : NeedTickets.needsSettledOf(declared.board, rerun, { lineBranch: 'main', resumesSession: true })).toEqual({
       needs: [{
         entity: 'design-system', title: NEED.title, ticketId: '002', status: 'delivered'
       }],
-      mainLine:       'main',
+      lineBranch:     'main',
       resumesSession: true,
     });
   });
@@ -233,7 +289,7 @@ describe('the waiting ticket', () => {
     board.endJob('J1', { outcome: 'built' }, AT);
     const { job } = board.launchJob(BUILD_OF_WEB, AT);
 
-    expect(NeedTickets.needsSettledOf(board, job, { mainLine: 'main', resumesSession: false })).toBeNull();
+    expect(NeedTickets.needsSettledOf(board, job, { lineBranch: 'main', resumesSession: false })).toBeNull();
   });
 
   test('the need runs at the waiting ticket\'s priority, also when the waiting ticket is raised after the filing', () => {
@@ -327,7 +383,7 @@ describe('a need the package build of a crossing ticket declares (E24)', () => {
     expect(ticketOf(board, '001')?.frontmatter).toMatchObject({ status: 'in-progress', dependsOn: ['002'] });
     expect(board.ticketStageOf('001')).toEqual(PACKAGE_BUILD);
     expect(launchesOf(followThePlaybook(board))).toEqual([{
-      kind: 'launch-build', ticketId: '002', attempt: 1, base: 'main', entity: ICONS, stage: 1
+      kind: 'launch-build', ticketId: '002', attempt: 1, base: 'main', target: 'main', entity: ICONS, stage: 1
     }]);
 
     board.endJob(board.jobs().find((job) => job.kind === 'build')?.id ?? '', { outcome: 'stopped' }, AT);
@@ -336,7 +392,7 @@ describe('a need the package build of a crossing ticket declares (E24)', () => {
     board.moveTicket('002', 'delivered', { checksLegality: false }, AT);
 
     expect(launchesOf(followThePlaybook(board))).toEqual([{
-      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main', entity: UI_KIT.key, stage: 2
+      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main', target: 'main', entity: UI_KIT.key, stage: 2
     }]);
     expect(board.ticketStageOf('001')).toEqual(PACKAGE_BUILD);
   });

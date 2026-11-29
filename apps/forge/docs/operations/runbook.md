@@ -107,14 +107,13 @@ forge status
 | Agent-configuration touch | a `branch-touches-agent-config` decision | See [Decisions](#decisions). |
 | An open [`waiver`](../glossary.md#waiver), or an `agent-question` whose job ended | `decisions` names the ticket | See [Decisions](#decisions). |
 | An [incident](../glossary.md#incident) naming it, of any kind | `incidents` names the ticket | Wait for the Assistant or a default, or make the move yourself. Each incident lists its allowed moves. |
-| Unsettled dependency | a `waits on:` entry that is neither [`reviewed`](../glossary.md#reviewed) nor [`delivered`](../glossary.md#delivered) | Finish it, or `forge ticket depends 003 --remove 004`. An `abandoned` dependency stays unsettled. |
+| Unsettled dependency | a `waits on:` entry that is neither [`reviewed`](../glossary.md#reviewed) nor [`delivered`](../glossary.md#delivered); a dependency on another [track](../glossary.md#track) settles only when it is `delivered` | Finish it, or `forge ticket depends 003 --remove 004`. An `abandoned` dependency stays unsettled. |
 | No free [launch slot](../glossary.md#launch-slot) | `jobs` lists as many build and review lines as `concurrency` prints | Wait, or raise it with `forge concurrency 3`. A job waiting for an answer or interrupted keeps its launch slot. |
 | Candidates rank ahead | a free launch slot goes to another ticket | Wait, or `forge ticket priority 003 high`. |
 
 Priority never blocks a ticket; it only orders candidates. The Pass gives the order.
 
-> **As built.** Help words priority as a block. A
-> [group](../glossary.md#group) ticket can be absent from the ready list.
+> **As built.** Help words priority as a block.
 
 ## An agent looks stuck
 
@@ -175,7 +174,7 @@ The costs the grid leaves out:
 | `job stop` | Uncommitted work stays in the worktree; the session does not. An already held ticket keeps its hold. |
 | `job stop --all` | Reaches build, review and product-owner jobs. It leaves the Assistant and Airlock agents alone. Add `--wind-down` for the softer form. |
 
-> **Careful.** A `job stop` of a merge or [refresh](../glossary.md#refresh) job is not an Airlock abort; use the moves
+> **Careful.** A `job stop` of a merge job is not an Airlock abort; use the moves
 > in [A merge is stuck](#a-merge-is-stuck), or `ticket park`.
 
 ### Out of calls
@@ -387,7 +386,9 @@ run `forge ticket park 003`; the Airlock aborts the merge on the next Pass.
 | --- | --- | --- |
 | `notice: landings on main wait: the main checkout is on ...` or `...changes to <files> block the fast-forward` (`dirty-main-checkout`) | Your main checkout is off the [main line](../glossary.md#main-line), or the fast-forward would overwrite files. Builds and reviews launch on; landings do not. | `git switch main`, and commit or stash tracked changes. The notice clears on the next Pass only when no tracked change remains at all, even an unrelated one. |
 | A ticket requeues repeatedly, then `parked:target-moved` | The main line moved outside Hephaestus (`target-moved`). It requeues silently until `TARGET_MOVED_MERGES_BEFORE_PARKING`. | Stop direct commits on the main line, then run `forge ticket unhold 003`. |
-| `merge-refused` decision | A merge agent gave up, a group refresh conflicted, or a release is behind its group. | See [Decisions](#decisions). |
+| `merge-refused` decision | A merge agent gave up, or a merge-to-main ticket's branch lacks its track's tip (`merge-behind-track`). | See [Decisions](#decisions). |
+| A track refuses new tickets, reopens and landings (`track-is-merging-to-main`) | The track is [frozen](../glossary.md#frozen-track): its merge-to-main ticket is open. | Wait for it to land, or abandon the merge ticket to open the track again; then run `forge track merge <key>` again when it should merge. |
+| A merge-to-main ticket held `parked:target-moved` | The main line moved under it `TARGET_MOVED_MERGES_BEFORE_PARKING` times in a row. The track stays frozen while it is parked. | Stop direct commits on the main line, then answer the `target-moved` decision, or abandon the merge ticket. |
 | `landing-refused:<reason>`, `landing-refused` decision | The Acceptance is unnumbered, unaccounted for, or waived only in review. | See [Decisions](#decisions). |
 | Everything looks frozen during `gating` | The merged-tree gate runs inside the Pass, so no Pass runs meanwhile. | Wait for the gate. Replies and answers follow it. |
 | A pause and nothing merges | A paused board opens no Airlock; one already held finishes. | `forge unpause` |
@@ -590,6 +591,19 @@ forge start
 newer than the program. Update the program in the forge checkout with `git pull` and `bun install`, then run
 `forge update` again in the tracked repository.
 
+**Updating a board that ran groups:** forge 5.0 replaced groups and release tickets with
+[tracks](../cli.md#tracks). Before the update, with the old forge, let every refresh job end and answer each of its
+`merge-refused` decisions: a live refresh job, or an open `merge-refused` decision with no ticket, makes `progress.json`
+unreadable to the new forge. Deliver or abandon, with the old forge too, every grouped ticket still in flight: built,
+queued or landed on a `group-*` branch. The old forge left `group` and `releasesGroup` on settled tickets, and the new
+one reads a ticket file that holds either key, whatever its value, `null` included, as malformed (`retired-key`), so
+it skips delivered and abandoned tickets too, and every ticket that depends on one stays blocked. The repair is to
+delete the `group:` and `releasesGroup:` lines from each refused ticket file, settled ones included; do not file the
+ticket again, which makes delivered work open again under a new number and still leaves its dependents blocked.
+`forge ticket list` reports each refused ticket file. Leftover `group-*` branches and `<worktrees>/group-*/` worktrees
+are yours to remove. A track merges to main only when User presses Merge to main, and it is frozen while that ticket is
+open; a parked merge-to-main ticket keeps it frozen until it is answered or abandoned.
+
 **A log that holds a brain run:** forge 1.1 ran a brain for Flint and logged each ended run as a `flint-brain-ended`
 record. No forge writes that record any more, and every forge from 1.1 reads it.
 
@@ -683,7 +697,7 @@ its lease ends; [Changing the code](../development/contributing.md) has the full
 | Quiet job count | `src/services/hephaestus/IncidentRouter.ts` | `createQuietJobWatch` | `src/services/hephaestus/IncidentRouter.spec.ts` |
 | Decision answers | `src/services/control/DecisionControls.ts` | `answerDecision` | `cli/decisions/DecisionCommands.spec.ts` |
 | Worktree repairs | `src/services/control/WorktreeRepair.ts` | `WorktreeRepair.repair` | `src/services/control/WorktreeRepair.spec.ts` |
-| Held landing targets | `src/services/hephaestus/AirlockSlots.ts`, `src/services/hephaestus/AirlockLandings.ts` | `recheckHeldTargets`, `settleMovedTarget` | `src/services/hephaestus/Airlocks.spec.ts` |
+| Held landing targets | `src/services/hephaestus/AirlockSlots.ts`, `src/services/hephaestus/AirlockLandings.ts` | `recheckHeldTargets`, `settleMovedTarget` | `src/services/hephaestus/Airlocks.constitutionCommit.spec.ts` |
 | Notices | `src/services/hephaestus/@types/HephaestusStateDocument.ts`, `src/services/hephaestus/PassNotices.ts` | `HephaestusNotice`, `noticesOf` | `cli/hephaestus/HephaestusDrivePass.spec.ts` |
 | Refusal wording | `src/adapters/utils/OperationRefusalWordingUtil.ts` | `messageOf` | `src/adapters/utils/OperationRefusalWordingUtil.boardRefusal.spec.ts` |
 | Restart from `update` | `cli/adoption/update/UpdateCommand.ts` | `handTheLiveHephaestusToTheCodeOnDisk` | `src/services/hephaestus/Restart.spec.ts` |

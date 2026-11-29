@@ -76,6 +76,11 @@ import type {
   JobState,
   PipelineAgentRole,
   ProposalMode,
+  BoardTicketGateSetDocument,
+  BoardTrackCommandKindDocument,
+  BoardTrackKindDocument,
+  BoardTrackMergeKindDocument,
+  BoardTrackStateDocument,
   TaskStatus,
   TicketDocumentKind,
   TicketPriority,
@@ -89,6 +94,12 @@ import type { HephaestusRuntimeState }   from 'forge-contracts/ForgeBoardDocumen
 import type { ForgeJobStopMode }         from 'forge-contracts/ForgeControlCommand';
 import type { ForgeInterruptedWorkWait } from 'forge-contracts/ForgePresenceDocument';
 
+import type {
+  BoardTicketGateSet,
+  BoardTrackKind,
+  BoardTrackMergeKind,
+  BoardTrackState
+} from '../../../shared/@types/board/BoardTicket.ts';
 import type * as Gaia from '../../../shared/@types/board/BoardVocabulary.ts';
 
 const TICKET_STATUS = {
@@ -338,9 +349,36 @@ const OFFERED_COMMAND_KIND = {
   'ticket-park':                'ticket-park',
   'ticket-priority':            'ticket-priority',
   'ticket-ready':               'ticket-ready',
+  'ticket-track-set':           'ticket-track-set',
   'ticket-unhold':              'ticket-unhold',
+  'track-bring-main-in':        'track-bring-main-in',
+  'track-kind-set':             'track-kind-set',
+  'track-kind-switch-cancel':   'track-kind-switch-cancel',
+  'track-merge-to-main':        'track-merge-to-main',
   'tracker-clear':              'tracker-clear',
 } as const satisfies Record<ForgeBoardCommand['kind'], Gaia.BoardOfferedCommandKind>;
+
+const TRACK_KIND = { normal: 'normal', proto: 'proto' } as const satisfies Record<BoardTrackKindDocument, BoardTrackKind>;
+
+const TRACK_MERGE_KIND = {
+  'merge-to-main': 'merge-to-main',
+  'bring-main-in': 'bring-main-in',
+} as const satisfies Record<BoardTrackMergeKindDocument, BoardTrackMergeKind>;
+
+const TRACK_STATE = { 'open': 'open', 'merging-to-main': 'merging-to-main' } as const satisfies Record<BoardTrackStateDocument, BoardTrackState>;
+
+const TICKET_GATE_SET = {
+  'current':        'current',
+  'an-earlier-set': 'an-earlier-set',
+  'none-yet':       'none-yet',
+} as const satisfies Record<BoardTicketGateSetDocument, BoardTicketGateSet>;
+
+const TRACK_COMMAND_KIND = {
+  'track-merge-to-main':      'track-merge-to-main',
+  'track-bring-main-in':      'track-bring-main-in',
+  'track-kind-set':           'track-kind-set',
+  'track-kind-switch-cancel': 'track-kind-switch-cancel',
+} as const satisfies Record<BoardTrackCommandKindDocument, Gaia.BoardTrackCommandKind>;
 
 const PIPELINE_APPROVAL = {
   tickets: 'tickets', merge: 'merge', spec: 'spec', plan: 'plan'
@@ -480,6 +518,10 @@ const APPLY_REQUEST_REASON = {
   'pipeline-moved':                       'pipeline-moved',
   'entity-named-by-tickets':              'entity-named-by-tickets',
   'entities-while-tickets-in-flight':     'entities-while-tickets-in-flight',
+  'track-gates-moved':                    'track-gates-moved',
+  'track-edits-of-a-normal-track':        'track-edits-of-a-normal-track',
+  'entities-beside-proto-tracks':         'entities-beside-proto-tracks',
+  'track-is-landing':                     'track-is-landing',
 } as const satisfies Record<ApplyRequestReason, Gaia.BoardApplyRequestReason>;
 
 const CHECK_STATE = {
@@ -654,6 +696,11 @@ const BOARD_VOCABULARIES = {
   lostLineKind:             LOST_LINE_KIND,
   mergePrediction:          MERGE_PREDICTION,
   offeredCommandKind:       OFFERED_COMMAND_KIND,
+  trackKind:                TRACK_KIND,
+  trackMergeKind:           TRACK_MERGE_KIND,
+  trackState:               TRACK_STATE,
+  ticketGateSet:            TICKET_GATE_SET,
+  trackCommandKind:         TRACK_COMMAND_KIND,
   pipelineApproval:         PIPELINE_APPROVAL,
   ticketWritingRoute:       TICKET_WRITING_ROUTE,
   ticketDocumentKind:       TICKET_DOCUMENT_KIND,

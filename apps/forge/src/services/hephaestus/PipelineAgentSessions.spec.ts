@@ -345,7 +345,7 @@ testWhenGitIsRecorded('a record whose agent has no snapshot commit takes main\'s
 
 test('an entity\'s session serves its entity\'s part of the record, from the record\'s snapshot and billing, and its facts name the entity', () => {
   const { board, jobId } = boardWithSetupAgent();
-  const { job } = board.startPipelineAgent(AT, 'web');
+  const { job } = board.startPipelineAgent(AT, { kind: 'entity', entityKey: 'web' });
   board.attachSetupAgent(SETUP_ID, job.id, null, 'web');
 
   expect(PipelineAgentSessions.servedLevelOf(board, jobId)).toMatchObject({ entityKey: null });
@@ -367,7 +367,7 @@ testWhenGitIsRecorded('a record whose sessions are only at entities takes main\'
     mainConstitution:           null,
     storedAnnotations:          [],
   }, AT);
-  const { job } = board.startPipelineAgent(AT, 'web');
+  const { job } = board.startPipelineAgent(AT, { kind: 'entity', entityKey: 'web' });
   board.attachSetupAgent(SETUP_ID, job.id, null, 'web');
   const mainResolved: RecordedGitStep = {
     gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', 'main^{commit}'],

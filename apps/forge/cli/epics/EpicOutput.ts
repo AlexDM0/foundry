@@ -17,14 +17,22 @@ function ticketCountsText(rollup: EpicRollup): string {
   return `${total} ${total === 1 ? 'ticket' : 'tickets'}${counted.length === 0 ? '' : ` (${counted.join(', ')})`}`;
 }
 
+/** A track's kind, a former track's merge, or nothing for a plain epic. */
+function trackText(rollup: EpicRollup): string | null {
+  if (rollup.track !== null) return rollup.track.kind === 'proto' ? 'proto-track' : 'track';
+  return rollup.mergedToMainAt === null ? null : `was a track, merged to main ${rollup.mergedToMainAt}`;
+}
+
 export function epicListingLineOf(rollup: EpicRollup): string {
-  return `${rollup.key}  ${rollup.title}  ${ticketCountsText(rollup)}`;
+  const track = trackText(rollup);
+  return `${rollup.key}  ${rollup.title}${track === null ? '' : `  [${track}]`}  ${ticketCountsText(rollup)}`;
 }
 
 export function epicSummaryOf(rollup: EpicRollup): string {
   return [
     `Epic ${rollup.key}: ${rollup.title}`,
     `  slot:     ${rollup.slot}`,
+    `  track:    ${trackText(rollup) ?? '-'}`,
     `  tickets:  ${rollup.ticketIds.length === 0 ? '-' : rollup.ticketIds.map((ticketId) => `#${ticketId}`).join(', ')}`,
     `  status:   ${ticketCountsText(rollup)}`,
     `  tokens:   ${TokenCountUtil.formatTokenCount(rollup.tokens)}`,

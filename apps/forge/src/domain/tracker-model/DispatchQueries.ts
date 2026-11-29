@@ -1,6 +1,6 @@
 /**
  * What Hephaestus reads off the Board to start its next job: the concurrency and the jobs holding its slots, the ready and held tickets,
- * what a ticket still waits on, which tickets have a builder or a reviewer at work, and the check command a release runs.
+ * what a ticket still waits on, and which tickets have a builder or a reviewer at work.
  */
 import type { Concurrency, DispatchCapacity } from './@types/Concurrency.ts';
 import type { LaunchSlots }                   from './@types/LaunchSlots.ts';
@@ -8,7 +8,6 @@ import type { Task }                          from './@types/Task.ts';
 import type { ReadyTicket, Ticket }           from './@types/Ticket.ts';
 import type { HephaestusState }               from './@types/TrackerProgress.ts';
 import type { BoardRecords }                  from './BoardRecords.ts';
-import type { GroupReleases }                 from './GroupReleases.ts';
 import { DEFAULT_HEPHAESTUS_STATE }           from './constants/HephaestusStates.ts';
 import { SETTLED_TICKET_STATUSES }            from './constants/Statuses.ts';
 import { ConcurrencyUtil }                    from './utils/ConcurrencyUtil.ts';
@@ -22,10 +21,7 @@ import { TicketWritingUtil }                  from './utils/TicketWritingUtil.ts
 export const DOCUMENTS_HOLD_REASON = 'documents-not-in-order';
 
 export class DispatchQueries {
-  constructor(
-    private readonly records: BoardRecords,
-    private readonly groupReleases: GroupReleases,
-  ) {}
+  constructor(private readonly records: BoardRecords) {}
 
   concurrency(): Concurrency {
     return ConcurrencyUtil.concurrencyOf(this.records.progress.jobs ?? [], this.records.progress.concurrencyLimit);
@@ -50,9 +46,10 @@ export class DispatchQueries {
 
   /** In the order to take them: by priority, then by readiness, then by id. */
   readyTickets(): readonly Readonly<Ticket>[] {
-    const readyTicketIds = TicketDependencyUtil.readyTicketIdsOf(this.records.ticketRecords.map((ticket) => ticket.frontmatter), this.readinessPositionByTicketId());
-    const readyTickets   = readyTicketIds.flatMap((ticketId) => this.records.ticketRecordById(ticketId) ?? []);
-    return this.withoutGroupRunTickets(readyTickets.filter((ticket) => !this.ticketIsHeldByItsDocuments(ticket)));
+    const readinessTickets = this.records.ticketRecords.map((ticket) => ({ ...ticket.frontmatter, line: this.records.lineOfTicket(ticket) }));
+    const readyTicketIds   = TicketDependencyUtil.readyTicketIdsOf(readinessTickets, this.readinessPositionByTicketId());
+    const readyTickets     = readyTicketIds.flatMap((ticketId) => this.records.ticketRecordById(ticketId) ?? []);
+    return readyTickets.filter((ticket) => !this.ticketIsHeldByItsDocuments(ticket));
   }
 
   /**
@@ -81,14 +78,18 @@ export class DispatchQueries {
 
   /** Read from the ready tickets, as `readyTicketIds` is, so the two lists cannot disagree on a member or the order; defaults resolved here. */
   readyTicketEntries(): ReadyTicket[] {
-    return this.readyTickets().map(({ frontmatter }) => ({
-      id:       frontmatter.id,
-      priority: TicketDefaultsUtil.ticketPriorityOf(frontmatter),
-      model:    TicketDefaultsUtil.agentModelOf(frontmatter),
-      effort:   TicketDefaultsUtil.agentEffortOf(frontmatter),
-      ...(frontmatter.group === undefined ? {} : { group: frontmatter.group }),
-      ...(frontmatter.hold === undefined ? {} : { held: true as const }),
-    }));
+    return this.readyTickets().map((ticket) => {
+      const { frontmatter } = ticket;
+      const line            = this.records.lineOfTicket(ticket);
+      return {
+        id:       frontmatter.id,
+        priority: TicketDefaultsUtil.ticketPriorityOf(frontmatter),
+        model:    TicketDefaultsUtil.agentModelOf(frontmatter),
+        effort:   TicketDefaultsUtil.agentEffortOf(frontmatter),
+        ...(line.kind === 'track' ? { track: line.epicKey } : {}),
+        ...(frontmatter.hold === undefined ? {} : { held: true as const }),
+      };
+    });
   }
 
   /** Every held ticket Hephaestus could still start a step of, in progress or in review as much as ready, its documents' hold included. */
@@ -114,12 +115,12 @@ export class DispatchQueries {
   /** A dependency missing from the board counts as unsettled: a ticket nobody can see is not finished work. */
   unsettledDependenciesOf(ticketId: string): string[] {
     const ticket = this.records.requireTicket(ticketId);
-    return TicketDependencyUtil.unsettledDependenciesOf(ticket.frontmatter.dependsOn ?? [], this.records.ticketStatusById());
+    return TicketDependencyUtil.unsettledDependenciesOf(ticket.frontmatter.dependsOn ?? [], this.records.dependencyStandingById(), this.records.lineOfTicket(ticket));
   }
 
   /** Judges the record handed in, so a ticket file a hand edit gave another's id answers for itself. */
   waitingOnOf(ticket: Readonly<Ticket>): string[] {
-    return TicketDependencyUtil.waitingOnOf(ticket.frontmatter, this.records.ticketStatusById());
+    return TicketDependencyUtil.waitingOnOf(ticket.frontmatter, this.records.dependencyStandingById(), this.records.lineOfTicket(ticket));
   }
 
   /** Only an in-progress ticket has a build to resume; a ticket that moved on took its row along. */
@@ -143,19 +144,11 @@ export class DispatchQueries {
   /** The in-review tickets no reviewer is at work on, held ones included: a caller reads the holds from `heldTicketIds`. */
   reviewWaitingTickets(): readonly Readonly<Ticket>[] {
     const ticketIdsUnderReview = this.inProgressReviewOfIds();
-    return this.withoutGroupRunTickets(this.records.ticketRecords.filter((ticket) => (
-      ticket.frontmatter.status === 'in-review' && !ticketIdsUnderReview.includes(ticket.frontmatter.id)
-    )));
+    return this.records.ticketRecords.filter((ticket) => ticket.frontmatter.status === 'in-review' && !ticketIdsUnderReview.includes(ticket.frontmatter.id));
   }
 
   /** The tickets with a build to resume, in file order. */
   pausedBuildTickets(): readonly Readonly<Ticket>[] {
-    return this.withoutGroupRunTickets(this.records.ticketRecords.filter((ticket) => this.pausedBuildRowOf(ticket.frontmatter.id) !== null));
-  }
-
-  /** While a group awaits its release, its tickets are the group run's: a whole-board run must not build, review or resume one off the main line. */
-  private withoutGroupRunTickets(tickets: readonly Readonly<Ticket>[]): readonly Readonly<Ticket>[] {
-    const groupsAwaitingTheirRelease = this.groupReleases.groupsAwaitingTheirRelease();
-    return tickets.filter(({ frontmatter }) => frontmatter.group === undefined || !groupsAwaitingTheirRelease.has(frontmatter.group));
+    return this.records.ticketRecords.filter((ticket) => this.pausedBuildRowOf(ticket.frontmatter.id) !== null);
   }
 }

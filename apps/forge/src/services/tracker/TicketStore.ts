@@ -219,7 +219,6 @@ export function createTicket(
     finished:    null,
     delivered:   null,
     abandonedAt: null,
-    ...(input.group === undefined ? {} : { group: input.group }),
     task:        null,
     extra:       [],
   };

@@ -11,6 +11,7 @@ import type { Pipeline }                    from '../../domain/tracker-model/@ty
 import type { Board }                       from '../../domain/tracker-model/Board.ts';
 import { FORCED_STOP_REFUSED_INTERRUPTION } from '../../domain/tracker-model/constants/JobStates.ts';
 import { LaunchSlotUtil }                   from '../../domain/tracker-model/utils/LaunchSlotUtil.ts';
+import { PipelineUtil }                     from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { confinedLineOf }                   from '../../lib/gate-confinement/ConfinedLine.ts';
 import type { EffectReadingSource }         from '../../shared/@types/EffectReading.ts';
 import { WorktreesFolder }                  from '../../shared/WorktreesFolder.ts';
@@ -55,7 +56,6 @@ import { EndedJobTokens }                                                from '.
 import { EntityDecisionAnswers }                                         from './EntityDecisionAnswers.ts';
 import { GateProfiling }                                                 from './GateProfiling.ts';
 import { GateRunSlots }                                                  from './GateRunSlots.ts';
-import { GroupWorktrees }                                                from './GroupWorktrees.ts';
 import { HatchInbox }                                                    from './HatchInbox.ts';
 import { hephaestusFilesIn }                                             from './HephaestusFiles.ts';
 import { HephaestusLock }                                                from './HephaestusLock.ts';
@@ -82,6 +82,8 @@ import { RefusedForcedStops }                                            from '.
 import { Regrouping, type RegroupingReport }                             from './Regrouping.ts';
 import { stopLiveLinesUnder as stopLiveLinesUnderAt }                    from './TalosLines.ts';
 import { thrownNamedOf }                                                 from './ThrownNaming.ts';
+import { TrackBranches }                                                 from './TrackBranches.ts';
+import { TrackWorktrees }                                                from './TrackWorktrees.ts';
 import { UnreadableJobFileIncident, type UnreadableJobFile }             from './UnreadableJobFileIncident.ts';
 import { type UsageLimitHit, UsageLimits }                               from './UsageLimits.ts';
 import { WaiverAnswers }                                                 from './WaiverAnswers.ts';
@@ -298,6 +300,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     workspace:       request.workspace,
     worktreesRoot,
     mainLine:        request.mainLine,
+    trackBranchOf:   request.branchNames.trackBranchOf,
     platformPorts,
     gateSlots,
     gateEnvironment: (profiledSteps) => JobSandbox.gateEnvironmentOf(jobLaunchContext, profiledSteps),
@@ -318,6 +321,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     workspace:       request.workspace,
     worktreesRoot,
     mainLine:        request.mainLine,
+    trackBranchOf:   request.branchNames.trackBranchOf,
     platformPorts,
     gateSlots,
     gateEnvironment: (checkedSteps) => JobSandbox.gateEnvironmentOf(jobLaunchContext, checkedSteps),
@@ -367,13 +371,13 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       return LineSandbox.refDeniesHoldUnder(platformPorts.gateConfinement);
     },
     hold:             holdTracker,
-    mergedTreeGateOf: (worktreePath, treeId, phase, gatedEntities, ownerJobId) => {
+    mergedTreeGateOf: (worktreePath, treeId, phase, gatedEntities, ownerJobId, protoTrackKey) => {
       // Read afresh at every ask, so a pipeline changed by hand or by a `gate` verb gates the next tree without a restart, and the stamp
       // keys the run: a changed pipeline is another run, and its outcome names the gates it ran.
       const reading  = request.boardStore.reads.readPipeline();
       const unreadable = unreadablePipelineGateOf(reading);
       if (unreadable !== null) return unreadable;
-      const pipeline = reading.verdict === 'readable' ? reading.pipeline : null;
+      const pipeline = reading.verdict === 'readable' ? PipelineUtil.trackPipelineOf(reading.pipeline, protoTrackKey) : null;
       return mergedTreeGateRuns.gateOf({
         worktreePath,
         treeId,
@@ -424,18 +428,23 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     dispatchIsStopped:       () => request.boardStore.reads.requireProgress().hephaestusState === 'paused',
     reportDeclinedCleanup:   (declined) => {
       request.log({
-        kind: 'cleanup-declined', cleanup: declined.cleanup, groupBranch: declined.groupBranch, problem: declined.problem
+        kind: 'cleanup-declined', cleanup: declined.cleanup, trackBranch: declined.trackBranch, problem: declined.problem
       });
-      declinedCleanups = [...declinedCleanups.filter((earlier) => earlier.cleanup !== declined.cleanup || earlier.groupBranch !== declined.groupBranch), declined];
+      declinedCleanups = [...declinedCleanups.filter((earlier) => earlier.trackBranch !== declined.trackBranch), declined];
     },
     mainConstitutionOf:     (constitutionPath) => InstructionFiles.mainConstitutionOf(request.workspace.rootDirectory, request.mainLine, constitutionPath),
     repositorySignsCommits: () => AgentChildLaunch.repositorySignsCommits(projectLocation.repositoryRoot),
   });
 
+  const trackBranchesSeen = new Set<string>();
+  const trackBranchesContext = {
+    repositoryRoot: projectLocation.repositoryRoot, worktreesRoot, mainLine: request.mainLine, branchNames: request.branchNames, log: request.log
+  };
+
   /** Rechecked every pass: a notice goes once what git declined to remove is gone. */
   function stillDeclinedCleanups(): DeclinedCleanup[] {
     declinedCleanups = declinedCleanups.filter((declined) => (
-      GroupWorktrees.cleanupIsStillDeclined(projectLocation.repositoryRoot, worktreesRoot, declined.groupBranch, declined.cleanup)
+      TrackWorktrees.cleanupIsStillDeclined(projectLocation.repositoryRoot, worktreesRoot, declined.trackBranch)
     ));
     return declinedCleanups;
   }
@@ -552,7 +561,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         EntityDecisionAnswers.openWhitelistRemovedDecisions(change.board, request.decisionWordingOf, change.at);
         const observations = {
           mainLine:                     request.mainLine,
-          groupTargetPrefix:            request.branchNames.groupTargetPrefix,
+          trackBranchPrefix:            request.branchNames.trackBranchPrefix,
           installVersionChanged,
           ticketIdsTouchingAgentConfig: agentConfigHold.held,
           ...AssistantSession.turnObservationsOf(change.board, assistantReadings),
@@ -711,6 +720,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       deliversLive:    request.agentAdapter.capabilities.takesLiveAnswers,
       answerMessageOf: request.answerMessageOf,
     });
+    TrackBranches.makeMissingTrackBranches(trackBranchesContext, written.board, trackBranchesSeen);
     const heldTargets = written.board.pipeline() === null && !constitutionCommitIsDue(written.board) ? [] : await airlocks.sweep();
     targetsHeldAtTheLastPass = heldTargets.length;
     gateProfiling.followRuns(written.board);

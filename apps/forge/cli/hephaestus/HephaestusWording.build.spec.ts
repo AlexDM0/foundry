@@ -118,7 +118,7 @@ describe('the build prompt\'s branch rule', () => {
 
   test('with merge approval on, the review prompt names the merge of the target as the review\'s last step; off, it says nothing of it', () => {
     const reviewJob = {
-      ...BUILD_JOB, kind: 'review', role: 'reviewer', target: 'group-checkout'
+      ...BUILD_JOB, kind: 'review', role: 'reviewer', target: 'main'
     } as unknown as Readonly<Job>;
     const reviewMessageOf = (mergeApprovalIsOn: boolean): string => HephaestusWording.launchTextOf(reviewJob, {
       confinement: 'confined',
@@ -134,7 +134,7 @@ describe('the build prompt\'s branch rule', () => {
       assistant:              null,
       instructions:           readFileSync(resourceFilePathOf('prompts', 'ReviewPrompt.md'), 'utf8'),
     }, PROMPT_FILLS).firstMessage;
-    expect(reviewMessageOf(true)).toContain('As the last step of your review, merge the target into the branch: `git merge --no-edit group-checkout` on `ticket-012`');
+    expect(reviewMessageOf(true)).toContain('As the last step of your review, merge the target into the branch: `git merge --no-edit main` on `ticket-012`');
     expect(reviewMessageOf(false)).not.toContain('Merge approval');
     expect(reviewMessageOf(false)).not.toContain('{{mergeApprovalStep}}');
   });
@@ -197,7 +197,7 @@ describe('the first line of a build that runs its stage again after its needs ar
           entity: 'root', title: 'Add the example lockfile entry', ticketId: null, status: null
         },
       ],
-      mainLine:       'main',
+      lineBranch:     'track-checkout',
       resumesSession: true,
     },
     confinement:  'confined',
@@ -207,13 +207,13 @@ describe('the first line of a build that runs its stage again after its needs ar
     instructions: BUILD_INSTRUCTIONS,
   };
 
-  test('in the resumed session names each need and its ticket and the merge of the main line, and not the build prompt', () => {
-    const message = HephaestusWording.launchTextOf({ ...BUILD_JOB, target: 'group-checkout' }, facts, PROMPT_FILLS).firstMessage;
+  test('in the resumed session names each need and its ticket and the merge of its line\'s branch, and not the build prompt', () => {
+    const message = HephaestusWording.launchTextOf({ ...BUILD_JOB, target: 'track-checkout' }, facts, PROMPT_FILLS).firstMessage;
     expect(message).toContain('The needs that you declared for #012 are settled.');
     expect(message).toContain('- design-system: Export the basket total (#013, delivered)');
     expect(message).toContain('- root: Add the example lockfile entry (no ticket: User decided it)');
-    expect(message).toContain('`git merge --no-edit main`');
-    expect(message).not.toContain('group-checkout');
+    expect(message).toContain('`git merge --no-edit track-checkout`');
+    expect(message).not.toContain('`git merge --no-edit main`');
     expect(message).not.toContain('Pass every gate on your final commit');
   });
 
@@ -263,5 +263,39 @@ describe('the project\'s folder', () => {
   test('is not named to a session that starts in it', () => {
     expect(HephaestusWording.launchTextOf(BUILD_JOB, factsFor('BuildPrompt.md', undefined), PROMPT_FILLS).firstMessage).not.toContain('Your working directory');
     expect(HephaestusWording.launchTextOf(reviewJob, factsFor('ReviewPrompt.md', undefined), PROMPT_FILLS).firstMessage).not.toContain('Your working directory');
+  });
+});
+
+describe('the build prompt of a track-merge ticket whose line merge conflicted', () => {
+  const facts: JobLaunchFacts = {
+    confinement: 'confined',
+    tickets:     [{
+      id: '012', title: 'Merge checkout to main', body: '## Acceptance\nA1. The track and main both hold.\n', branch: 'ticket-012'
+    }],
+    checksLine:             'bun test',
+    gates:                  GATES,
+    earlierSessionReplaced: false,
+    intake:                 null,
+    airlock:                null,
+    assistant:              null,
+    instructions:           BUILD_INSTRUCTIONS,
+    lineMergeConflict:      {
+      mainLine: 'main', mainTip: '4f2a9c1', trackBranch: 'track-checkout', conflictedFiles: ['src/Basket.ts', 'src/Checkout.ts']
+    },
+  };
+
+  test('opens with the main tip to merge in and the files that conflicted, before the build instructions', () => {
+    const message = HephaestusWording.launchTextOf(BUILD_JOB, facts, PROMPT_FILLS).firstMessage;
+
+    expect(message.startsWith('Ticket #012 merges the track `track-checkout` with `main`. Hephaestus merged the tip 4f2a9c1 of `main`')).toBe(true);
+    expect(message).toContain('These files had conflicts: `src/Basket.ts`, `src/Checkout.ts`. Merge `4f2a9c1` into your branch.');
+    expect(message.indexOf('Merge `4f2a9c1` into your branch.')).toBeLessThan(message.indexOf('Pass every gate on your final commit'));
+    expect(message).not.toMatch(/\{\{\w+\}\}/);
+  });
+
+  test('says nothing of a line merge when the merge went clean or the ticket merges no track', () => {
+    const message = HephaestusWording.launchTextOf(BUILD_JOB, { ...facts, lineMergeConflict: null }, PROMPT_FILLS).firstMessage;
+
+    expect(message).not.toContain('merges the track');
   });
 });

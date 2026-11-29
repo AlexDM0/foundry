@@ -13,10 +13,9 @@ import type { TicketSubcommandHandler }                           from './@types
 import { setTicketDependencies }                                  from './TicketDepends.ts';
 import { setTicketEntity }                                        from './TicketEntity.ts';
 import { setTicketEpics }                                         from './TicketEpic.ts';
-import { setTicketGroup }                                         from './TicketGroup.ts';
 import { holdOrUnholdTicket }                                     from './TicketHold.ts';
 import { setTicketIntroducedBy }                                  from './TicketIntroducedBy.ts';
-import { markOrClearReleaseTicket }                               from './TicketReleaseMarker.ts';
+import { setTicketTrack }                                         from './TicketTrack.ts';
 import { TICKET_USAGE }                                           from './constants/TicketUsage.ts';
 import { TicketArgumentUtil }                                     from './utils/TicketArgumentUtil.ts';
 
@@ -124,7 +123,7 @@ async function setTicketNetwork(commandArguments: ArgumentParser, context: Comma
 export const TICKET_SETTING_SUBCOMMANDS: Readonly<Record<string, TicketSubcommandHandler>> = {
   network:         setTicketNetwork,
   entity:          setTicketEntity,
-  group:           setTicketGroup,
+  track:           setTicketTrack,
   link:            linkOneTicket,
   depends:         setTicketDependencies,
   epic:            setTicketEpics,
@@ -134,5 +133,4 @@ export const TICKET_SETTING_SUBCOMMANDS: Readonly<Record<string, TicketSubcomman
   agent:           setTicketAgent,
   hold:            async (commandArguments, context) => holdOrUnholdTicket(true, commandArguments, context),
   unhold:          async (commandArguments, context) => holdOrUnholdTicket(false, commandArguments, context),
-  'release-of':    markOrClearReleaseTicket,
 };

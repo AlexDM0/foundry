@@ -1,7 +1,8 @@
 ### Advice on the stored pipeline
 
-A pipeline is stored, and User asked you for advice about it. The draft starts as the stored pipeline. Read the gate
-history below the setup record: the time, the outcome and the tree of each gate run.
+A pipeline is stored, and User asked you for advice about it. The draft starts as the stored pipeline. At a track
+level, advise only on the gate set of that track. Read the gate history below the setup record: the time, the outcome
+and the tree of each gate run.
 
 - Find what makes the pipeline slow or not reliable. For example:
   - a slow gate;

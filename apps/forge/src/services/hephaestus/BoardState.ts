@@ -154,14 +154,15 @@ function mergeTargetOf(board: Board, target: string, forecasting: MergeForecasti
     queuedLogPosition: candidate.readiness,
   }));
   const holder = board.jobs().find((job) => job.airlock?.target === target);
+  const followsPressOrder = board.mergeApprovalAppliesTo(target, forecasting.targetOf({ kind: 'main-line' }));
   const ticketTargetIs = (ticketId: string): boolean => {
     const ticket = board.ticketByReference(ticketId);
-    return ticket !== undefined && forecasting.targetOf(ticket.frontmatter) === target;
+    return ticket !== undefined && forecasting.targetOf(board.ticketLineOf(ticketId)) === target;
   };
   return {
     target,
     holder: holder?.airlock === undefined ? null : { jobId: holder.id, ticketIds: [...holder.ticketIds], phase: holder.airlock.phase },
-    order:  (board.mergeApprovalIsOn() ? MergeQueueUtil.pressOrderOf(queueCandidates) : MergeQueueUtil.orderOf(queueCandidates, forecasts.pairwiseConflicts)).map((candidate) => ({
+    order:  (followsPressOrder ? MergeQueueUtil.pressOrderOf(queueCandidates) : MergeQueueUtil.orderOf(queueCandidates, forecasts.pairwiseConflicts)).map((candidate) => ({
       ticketId:        candidate.ticketId,
       priority:        candidate.priority,
       againstTarget:   candidate.againstTarget,
@@ -182,7 +183,7 @@ function mergeQueueOf(board: Board, forecasting: MergeForecasting | null): Merge
   if (forecasting === null) return { queuedTicketIds, slots, targets: [] };
   const queuedTargets = queuedTicketIds.flatMap((ticketId) => {
     const ticket = board.ticketByReference(ticketId);
-    return ticket === undefined ? [] : [forecasting.targetOf(ticket.frontmatter)];
+    return ticket === undefined ? [] : [forecasting.targetOf(board.ticketLineOf(ticketId))];
   });
   const targets = [...new Set([...slots.map((slot) => slot.target), ...queuedTargets])].sort();
   return { queuedTicketIds, slots, targets: targets.map((target) => mergeTargetOf(board, target, forecasting)) };
@@ -213,7 +214,8 @@ function endedJobsOf(logRecords: readonly LogRecord[]): EndedJob[] {
   const newestEndingById = new Map<string, EndedJob>();
   for (const record of logRecords) {
     const launch = record.kind === 'job-ended' ? launchById.get(record.jobId) : undefined;
-    if (record.kind !== 'job-ended' || launch === undefined) continue;
+    // A retired kind's job, a refresh's, is no job a client knows.
+    if (record.kind !== 'job-ended' || launch === undefined || launch.kind === 'refresh') continue;
     newestEndingById.delete(record.jobId);
     newestEndingById.set(record.jobId, {
       id:        record.jobId,

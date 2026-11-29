@@ -69,7 +69,7 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
     const resume = (ended.verdict === 'readable' ? ended.facts.resume : 0) + 1;
     if (resume > context.redHandoffResumes) return false;
     const folder = join(context.jobFolderOfId(jobId), RED_HANDOFF_FILES.staleGreenFolder);
-    const pipelineGate = AirlockReadings.redGateOf(board.pipeline(), red.entity, red.step);
+    const pipelineGate = AirlockReadings.redGateOf(board.lineGatePipelineOf(ticketId), red.entity, red.step);
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, STALE_GREEN_LOG_FILE), `${red.step}\n${red.output}`);
     RedHandoff.writeRedHandoff(folder, {
@@ -101,13 +101,15 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
   }
 
   /** In the hold after a gate run outside the Airlock: green queues the ticket again, red returns it to its agent, else an incident holds it. */
-  function settleRegate(hold: AirlockHold, ticketId: string, target: string, treeId: string, gate: MergedTreeGate): void {
+  function settleRegate(hold: AirlockHold, ticketId: string, target: string, treeId: string, gate: MergedTreeGate, protoTrackKey: string | null): void {
     const ticket = hold.board.tickets().find((candidate) => candidate.frontmatter.id === ticketId);
     const stillWaits = ticket?.frontmatter.status === 'in-review' && ticket.frontmatter.hold === undefined
       && !hold.board.jobs().some((job) => job.ticketIds.includes(ticketId)) && branchTreeOf(ticketId) === treeId;
     if (!stillWaits) return;
     recordStepRuns(hold, gate);
-    if (gate.outcome !== 'setup-failed' && gate.outcome !== 'sandbox-unavailable') hold.board.recordGateRan(gateRanFieldsOf(treeId, gate.outcome, gate.cacheReports), hold.at);
+    if (gate.outcome !== 'setup-failed' && gate.outcome !== 'sandbox-unavailable') {
+      hold.board.recordGateRan(gateRanFieldsOf(treeId, gate.outcome, gate.cacheReports, protoTrackKey), hold.at);
+    }
     hold.board.recordPipelineJudgedBy(ticketId, gate.outcome === 'passed' ? treeId : null, gate.stamp, hold.at);
     if (gate.outcome === 'passed') {
       // A pipeline changed while the gates ran leaves this green not current: the ticket waits unqueued, and the next sweep gates it again.
@@ -154,15 +156,16 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
         const branchTree    = branchTreeOf(ticketId);
         const phase         = regatePhaseOf(hold.board, ticketId);
         const gatedEntities = staleGreenGatedEntitiesOf(hold.board, ticketId);
+        const protoTrackKey = target === context.mainLine ? null : hold.board.protoTrackKeyOf(ticketId);
         if (!hold.board.greenIsCurrent(ticketId, branchTree, hold.board.greenPhaseOf(ticketId))) return {
-          greenIsCurrent: false, changed: false, phase, gatedEntities
+          greenIsCurrent: false, changed: false, phase, gatedEntities, protoTrackKey
         };
         if (hold.board.ticketIsMergeQueued(ticketId)) return {
-          greenIsCurrent: true, changed: false, phase, gatedEntities
+          greenIsCurrent: true, changed: false, phase, gatedEntities, protoTrackKey
         };
         hold.board.queueTicketForMerge(ticketId, target, branchTree, hold.at);
         return {
-          greenIsCurrent: true, changed: true, phase, gatedEntities
+          greenIsCurrent: true, changed: true, phase, gatedEntities, protoTrackKey
         };
       });
       moved = moved || settled.changed;
@@ -171,16 +174,18 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
       // its next reviewer, without one the next sweep lists it again.
       const worktree = context.worktreeOf(ticketId);
       const treeId   = MergeRun.treeOf(worktree);
-      const gate     = treeId === null || treeId !== branchTreeOf(ticketId) ? null : context.mergedTreeGateOf(worktree, treeId, settled.phase, settled.gatedEntities, null);
+      const gate     = treeId === null || treeId !== branchTreeOf(ticketId)
+        ? null
+        : context.mergedTreeGateOf(worktree, treeId, settled.phase, settled.gatedEntities, null, settled.protoTrackKey);
       if (gate === 'running') continue;
       const unqueued = await context.hold((hold) => {
         const wasQueued = hold.board.ticketIsMergeQueued(ticketId);
         if (wasQueued) hold.board.setTicketMergeQueued(ticketId, false, hold.at);
-        if (gate !== null && treeId !== null) settleRegate(hold, ticketId, target, treeId, gate);
+        if (gate !== null && treeId !== null) settleRegate(hold, ticketId, target, treeId, gate, settled.protoTrackKey);
         return wasQueued;
       });
       moved = moved || unqueued || gate !== null;
-      if (gate !== null && treeId !== null) context.mergedTreeGateSettled(worktree, treeId, settled.phase, settled.gatedEntities, gate);
+      if (gate !== null && treeId !== null) context.mergedTreeGateSettled(worktree, treeId, settled.phase, settled.gatedEntities, gate, settled.protoTrackKey);
     }
     return moved;
   }

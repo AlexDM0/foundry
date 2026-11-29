@@ -139,8 +139,8 @@ function profileTimeTextOf(elapsedMilliseconds: number): string {
   return minutes === 0 ? `${seconds} s` : `${minutes} m ${seconds} s`;
 }
 
-function profileRunOf(profileRuns: readonly BoardGateProfileRunDocument[], gateName: string, phase: BoardGatePhase): BoardGateProfileRunDocument | null {
-  return profileRuns.find((run) => run.gateName === gateName && run.phase === phase) ?? null;
+function profileRunOf(profileRuns: readonly BoardGateProfileRunDocument[], gateName: string, phase: BoardGatePhase, track: string | null): BoardGateProfileRunDocument | null {
+  return profileRuns.find((run) => run.gateName === gateName && run.phase === phase && run.track === track) ?? null;
 }
 
 /** A gate never measured says "not measured", or "measure" once an edit changed or added it. */
@@ -148,9 +148,9 @@ function unmeasuredTextOf(row: BoardGateRowDocument): string {
   return row.mark === 'changed' || row.mark === 'new' ? 'measure' : 'not measured';
 }
 
-function profileChipOf(row: BoardGateRowDocument, phase: BoardGatePhase, profileRuns: readonly BoardGateProfileRunDocument[]): ProfileChipView | null {
+function profileChipOf(row: BoardGateRowDocument, phase: BoardGatePhase, profileRuns: readonly BoardGateProfileRunDocument[], track: string | null): ProfileChipView | null {
   if (row.rowKind === 'prepare') return null;
-  const run = profileRunOf(profileRuns, row.name, phase);
+  const run = profileRunOf(profileRuns, row.name, phase, track);
   const pressable = !rowIsRemoved(row);
   const title = run === null ? `Profile ${row.name} in the ${phase} phase` : `Profile ${row.name} again in the ${phase} phase`;
   const chip = (text: string, tone: ProfileChipTone): ProfileChipView => ({
@@ -195,7 +195,8 @@ function bandPlaceOf(bands: readonly string[], index: number): { readonly place:
   return { place: index - firstIndex + 1, size: bands.filter((each) => each === band).length };
 }
 
-function rowViewsOf(rows: readonly BoardGateRowDocument[], phase: BoardGatePhase, profileRuns: readonly BoardGateProfileRunDocument[]): GateRowView[] {
+/** `track` is the proto-track whose table it is, or `null` at the board: a row shows only its own level's profile run. */
+function rowViewsOf(rows: readonly BoardGateRowDocument[], phase: BoardGatePhase, profileRuns: readonly BoardGateProfileRunDocument[], track: string | null): GateRowView[] {
   const bands = rows.map(bandOf);
   let gatePosition = 0;
   return rows.map((row, index) => {
@@ -216,7 +217,7 @@ function rowViewsOf(rows: readonly BoardGateRowDocument[], phase: BoardGatePhase
       band:         bands[index] ?? row.rowKind,
       grabLabel:    `Move ${row.name}, position ${place} of ${size}`,
       openLabel:    removed ? null : `Open the ${row.name} ${row.rowKind === 'prepare' ? 'prepare step' : 'gate'}`,
-      profileChip:  profileChipOf(row, phase, profileRuns),
+      profileChip:  profileChipOf(row, phase, profileRuns, track),
     };
   });
 }
@@ -290,10 +291,13 @@ function openRequestOf(row: BoardGateRowDocument, phase: BoardGatePhase): GatesO
   return row.rowKind === 'prepare' ? { kind: 'prepare-step', name: row.name } : { kind: 'gate', gateName: row.name, phase };
 }
 
-/** `setupId` is the open record's, null on a live board: a profile of the applied gate; `entity` names an entity's gate in monorepo mode. */
-function profileStartCommandOf(setupId: string | null, gateName: string, phase: BoardGatePhase, entity: string | null = null): BoardCommandDocument {
+/**
+ * `setupId` is the open record's, null on a live board: a profile of the applied gate; `entity` names an entity's gate in monorepo mode,
+ * `track` a proto-track's gate, profiled on the track's branch.
+ */
+function profileStartCommandOf(setupId: string | null, gateName: string, phase: BoardGatePhase, entity: string | null = null, track: string | null = null): BoardCommandDocument {
   return {
-    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'gate-profile-start', setupId, gateName, phase, entity
+    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'gate-profile-start', setupId, gateName, phase, entity, track
   };
 }
 

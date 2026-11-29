@@ -35,6 +35,7 @@ function barOfALaunchedReviewer(pipeline: Pipeline, round: number, entityStage?:
     gate:             { verdict: 'pending' },
     sandboxRefusal:   null,
     targetCatchUp:    { verdict: 'not-checked' },
+    lineMerge:        { verdict: 'not-started' },
     mainMerge:        null,
     conflictReReview: null,
   }]);

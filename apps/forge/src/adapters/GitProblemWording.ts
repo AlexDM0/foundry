@@ -1,6 +1,6 @@
 /** The words of a git step's problem, as the sentence its reason was before the problem was typed; git's own message is quoted as given. */
 import type { GitProblem, GitRunFailure } from '../lib/git/@types/GitProblem.ts';
-import type { GroupWorktreeProblem }      from '../shared/@types/GroupWorktreeProblem.ts';
+import type { TrackWorktreeProblem }      from '../shared/@types/TrackWorktreeProblem.ts';
 
 function failureSentenceOf(failure: GitRunFailure): string {
   const command = `git ${failure.gitArguments.join(' ')}`;
@@ -8,7 +8,7 @@ function failureSentenceOf(failure: GitRunFailure): string {
   return `${command} exited with ${failure.exitCode}: ${failure.gitMessage}`;
 }
 
-function sentenceOf(problem: GitProblem | GroupWorktreeProblem): string {
+function sentenceOf(problem: GitProblem | TrackWorktreeProblem): string {
   switch (problem.code) {
     case 'git-not-started':
     case 'git-exited':                  return failureSentenceOf(problem);
@@ -22,9 +22,6 @@ function sentenceOf(problem: GitProblem | GroupWorktreeProblem): string {
     case 'worktree-folder-not-deleted': return `${failureSentenceOf(problem.gitFailure)} The folder ${problem.worktreePath} could not be deleted.`;
     case 'leftover-not-a-checkout':     return `The leftover folder ${problem.path} is not a checkout of the repository.`;
     case 'checkout-of-another-branch':  return `The folder ${problem.path} is a checkout of another branch than ${problem.expectedBranch}.`;
-    case 'refresh-merge-in-progress':   return `The leftover refresh worktree ${problem.path} holds a merge in progress.`;
-    case 'refresh-changes-uncommitted': return `The leftover refresh worktree ${problem.path} holds uncommitted changes.`;
-    case 'refresh-not-detached':        return `${problem.path}: ${failureSentenceOf(problem.gitFailure)}`;
     case 'head-differs-after-success':  return `git ${problem.commandArguments.join(' ')} exited 0, yet HEAD is ${problem.headCommit ?? 'unreadable'}.`;
   }
 }
