@@ -141,7 +141,7 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
 <tr><td><b>One factory per team.</b> Factories of different teams do not communicate (ch. 2, 6)</td><td>One shared state per factory. No store spans teams</td><td>One board per repository, identified by a random tracker id<sup><a href="#s8">[8]</a></sup></td></tr>
 <tr><td><b>Deterministic.</b> Steps and transitions are code, never a model's decision (ch. 3)</td><td>Spreading the loop over machines may not turn a transition into a race</td><td>The Playbook, a pure function, decides every status after ready<sup><a href="#s12">[12]</a></sup></td></tr>
 </tbody></table></div>
-<p>The whitepaper leaves three things to this item: how code moves between machines, what a machine does when the factory state cannot be reached, and which state stays in a company system such as Jira. The last one is stage 4's question; the first two are <a href="#decisions">decisions</a> below.</p>
+<p>The whitepaper leaves three things to this item: how code moves between machines, what a machine does when the factory state cannot be reached, and which state stays in a company system such as Jira. The last one is stage 4's question, and the storage adapter for artifacts, decided on 29 November, is the seam it will use (see the note under the three rules of the target); the first two are <a href="#decisions">decisions</a> below.</p>
 </section>
 
 <section id="today">
@@ -264,6 +264,7 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
   <li><b>One road for code.</b> A ticket's branch leaves a machine only by a push to the code host, and landing is a compare-and-swap there. No machine reads another machine's disk, and no forge talks to another forge.</li>
 </ul>
 <div class="note"><b>Where v1 and the design agree.</b> v1 concluded from the security side that the Overseer should reach a backend of your own and never the database. The design reached the same from the validation side, and names the backend: a forge. That removes a second implementation of the command kinds, which a separate backend would have needed.</div>
+<div class="note"><b>Added on 29 November: artifacts have a storage adapter of their own.</b> The owner decided that the content of artifacts and their sign-offs is stored through a small adapter that a person setting up a forge can write, and that a pipeline selects for its board (<a href="../../monorepo/context-pipeline.md">the pipeline design</a>, decisions 72 to 78). It sits under the board store and does not replace it: a ticket's number, status, allocation and place in the merge order stay board state, behind <code>BoardStore</code> and later the state forge. In the target only the state forge calls that adapter, so the rule of one writer holds for artifacts too, and what the adapter needs to connect stays on the machine that runs the state forge, out of reach of a session. The adapter on files keeps the board's artifacts (the constitution, the agent definitions) committed in <code>forge/</code>, so they reach every machine by the one road for code, and keeps a ticket's artifacts in the ignored <code>.forge/tickets/</code>, which is what milestone 3 moves into the shared state.</div>
 </section>
 
 <section id="milestones">

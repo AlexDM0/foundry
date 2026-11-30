@@ -372,6 +372,10 @@ The store sits inside the forge, behind a port that the CLI and Hephaestus use i
 - **Remote adapter**, not built: a client of a forge's API. The forge behind it owns the database; no client holds
   database credentials, and validation runs in one place.
 
+Under the store, the content of artifacts and their sign-offs get a storage adapter of their own, which a board
+selects and a person can write ([`context-pipeline.md`](context-pipeline.md), decisions 72 to 78). It holds no board
+state, and only the one writer of the board calls it.
+
 One limit of this port: **Hephaestus's own pass is not made of commands.** It changes the board
 directly inside one hold (`endJob`, `interruptJob`, `openIncident`) and runs git inside that hold. So the port has two
 faces: commands for the CLI, and a board transaction for Hephaestus. A remote adapter cannot carry a hold that spans a

@@ -33,8 +33,9 @@ so decision 11 of the rework stands as written.
 Decisions 1 to 16 are the owner's own. Decisions 17 to 44 were recommended; the owner accepted them as a set on 21
 November 2026, after an adversarial review of the design, and answered none of them one by one. Decisions 45 to 47
 are the run's own. Decisions 5 and 7 carry the owner's additions of 23 November: approvals are declared on artifacts.
-Decisions 48 to 61 are the owner's of 29 November, taken while the screens were designed. Where one of them changes an
-earlier decision, the earlier one says so, and the later one wins.
+Decisions 48 to 61 are the owner's of 29 November, taken while the screens were designed. Decisions 62 to 78 are the
+owner's of the same day, on what an artifact is, who gets it and where it is stored. Decisions 85 to 89 are the owner's
+of 30 November. Where one of them changes an earlier decision, the earlier one says so, and the later one wins.
 
 ### The owner's
 
@@ -64,7 +65,8 @@ earlier decision, the earlier one says so, and the later one wins.
    that routes and filters work. Nothing enforces it, and no login is part of this design. One signature is enough
    for an approval.
 9. Forge keeps each artifact as a record of its own, as it keeps a ticket. Where artifacts are stored stays
-   replaceable, so that an artifact can later live in a system outside forge.
+   replaceable, so that an artifact can later live in a system outside forge. *Made concrete by decisions 72 to 78:
+   a storage adapter that a board selects.*
 10. One thing happens to a ticket at a time. Inside a phase, the agent may start subagents with tasks and
     deliverables of their own, as its brief defines. Forge sees one session, and records each subagent's tokens and
     time as it does for its own agents.
@@ -90,7 +92,8 @@ earlier decision, the earlier one says so, and the later one wins.
 17. A hook declares what it reads: artifacts, and where it needs code, the code. A hook never works in the ticket's
     worktree. One that reads code gets a snapshot of the commit that was handed over, to use and throw away, as the
     pipeline agent gets a snapshot of the main line today. So no hook can change the repository, and none can leave
-    files behind that the next job is blamed for.
+    files behind that the next job is blamed for. Changed by decision 116: a hook's agent may be allowed to change
+    the code.
 18. A hook is run by a command or an agent, never by a person, and is never a phase's conversation. An approval is
     a halt with one event the flow knows, accept.
     Conversations that deliver an artifact belong to intake and plan; changing code belongs to build and review, and
@@ -131,6 +134,7 @@ earlier decision, the earlier one says so, and the later one wins.
 
 28. A hook ends in one of three ways: yes, no, or could not run. An agent that ends without a verdict, a command that
     its bound stopped, and a declared artifact that is missing or lacks its headings all count as could not run.
+    *Changed by decision 62: forge checks no headings; an expected artifact that is missing still counts.*
 29. Could not run is trouble with the run and never sends work back. Nothing runs the hook again by itself. A hook
     that neither blocks nor produces is recorded and the flow continues. For any other hook the ticket waits, with
     the failure shown, until a person runs the hook again or pushes the ticket past it by hand.
@@ -218,8 +222,8 @@ earlier decision, the earlier one says so, and the later one wins.
     its own session, so nothing is rediscovered. Before the review that is the builder. After the review the reviewer
     takes the work; a fix over the re-review threshold gets a second review by a new reviewer, who is then the most
     recent. A gate that fails after the review goes to the latest reviewer. A no before any code exists returns the
-    ticket to draft for User. Open: whether a hook agent may fix its own findings; until decided, hook agents stay
-    read-only (decision 17) and their findings go with the returned work.
+    ticket to draft for User. Whether a hook agent may fix its own findings is set per hook (decision 116); otherwise it is
+    read-only (decision 17) and its findings go with the returned work.
 54. Each hook that returns work has its own count, which User sets; two when nothing is set. Past the count the
     ticket is parked.
 55. An agent is bound in turns, a command in time. The checks of a gate are not bound one by one (decision 52).
@@ -253,6 +257,305 @@ earlier decision, the earlier one says so, and the later one wins.
     in edit mode, "Save" in a dialog, none in the view. "Remove hook" is plain text, not crimson. This changes FC2 of
     the colour guidelines, which put selection on the link token.
 
+*What an artifact is*
+
+62. An artifact is one file, of any format. The format is the team's: the brief of the agent that makes it describes
+    it, and forge neither defines nor checks it. What takes several files is several artifacts, so an HTML artifact
+    carries its styles, scripts and pictures inside the file.
+63. An agent step of a phase, and a hook, has a "delivers" field: a list of patterns, each with how many files it
+    expects (exactly one, at least one, or any number up to a limit the entry sets). A pattern is matched against a
+    whole file name, and a file belongs to the first pattern it matches. A file is an artifact only when it matches a
+    pattern there; nothing else makes one: not a sign-off, not a reader, not an agent that writes one more file.
+    *Settled by the owner on 30 November: an entry is a file name, in which `*` may stand for any characters; it is
+    no regular expression. It is the name the agent's brief tells the agent to write, and the screens call it a file
+    name, not a pattern.*
+64. The agent chooses no path. Its first message names the folder it writes its files into: a folder of the job,
+    outside the ticket's worktree, so that a draft is never part of a commit.
+65. The agent hands its artifacts over with one command that takes no name, relayed through the Hatch as every command
+    of a hosted agent is. Hephaestus matches the folder against the patterns, stores every file that matches and
+    answers with what is missing or empty, so the agent can still repair it. A file that matches no pattern is
+    ignored and stays a working file. For a script, Hephaestus does the same when the script ends. An expected
+    artifact that is still missing when the run ends is a failed pass of a phase and could not run for a hook.
+66. An artifact is known by its file name, which is unique within a ticket: forge refuses a name that another phase or
+    hook of the ticket already delivered. A file that a later hand-over no longer holds is withdrawn, on record, and
+    its earlier versions stay readable.
+67. Who gets an artifact is declared on the receiving side only. A phase and a hook name what they read (decisions 17
+    and 20). A sign-off has two fields: the artifacts User sees, and the ones User must sign off, which User also
+    sees. Each of these fields selects from what earlier phases and hooks deliver and can name nothing new; the
+    pipeline's edit mode offers them as a choice. This adds to the list of decision 23.
+68. A sign-off is recorded for each file and each sign-off hook, with the version it was given for and a user id.
+    Until people have an identity the user id is `USER` (decisions 8 and 49).
+69. An artifact that nothing reads and no sign-off names is still stored and shown on its ticket. A ticket shows what
+    its phases will deliver before they ran, as not delivered yet. The pipeline screen shows what each step and hook
+    delivers and where it is read or signed off. A file that matches no pattern is shown nowhere.
+70. How an artifact is shown follows its file extension, when it is shown: markdown is rendered, HTML is shown in a
+    frame that reaches neither Gaia nor the network, and any other file is opened as a file. An agent gets an
+    artifact of text as labelled data (decision 19) and any other as the path of a copy it can only read.
+71. Some artifacts belong to the board and to no ticket: the constitution, the agent definitions, and what else a
+    board adds. Any artifact, of a ticket or of the board, can need a sign-off. *Changed by decision 85: of the agent
+    briefs, only the ones a board changed are its artifacts.*
+
+*Where artifacts are stored*
+
+72. Artifacts are stored through a storage adapter, which has an id and a name. A pipeline selects one, for the whole
+    board. A person who sets up a forge can write one, and where it keeps things (files, a database, another system)
+    is that person's choice. Forge ships one, on files.
+73. An adapter does three things: it reads, writes and lists an artifact by its scope (the board, or one ticket) and
+    its file name; it reads an artifact at a version; and it reads and writes the sign-off record of a scope. Content
+    is bytes to it. What may be written and by whom, the version of an artifact (decision 24) and whether a sign-off
+    still holds are forge's, so an adapter holds no rule of the pipeline. Forge ships a contract spec that an adapter
+    must pass.
+74. Every version of an artifact is kept, so the version a sign-off was given for stays readable after the artifact
+    changed.
+75. The adapter on files keeps the board's artifacts in `forge/` at the repository's root, committed:
+    `forge/constitution.md`, `forge/agents/<name>.md` (by decision 85 only the briefs the board changed), and a
+    sign-off record beside them. It keeps a ticket's
+    artifacts in `.forge/tickets/<ticket number>/`, which git ignores: the artifact files, their earlier versions and
+    `meta.json` with the sign-offs. So a fresh checkout holds what a forge needs to be set up and to work, and no
+    ticket.
+76. Forge alone writes `forge/`. Each change is a commit of its own to the main line, as the constitution commit is
+    today, and a landing that changes a path under `forge/` is refused. No agent depends on its worktree's copy,
+    since it gets what it reads in its message. Where the main line changed a board artifact in another way, a pull
+    or a merge, forge takes the file as the main line has it, and a sign-off for the earlier content no longer holds.
+77. A ticket's artifact changes only through a command: an agent's hand-over, User's edit in Gaia or the edit session
+    of decision 40. Forge reports a stored artifact whose content no longer matches its recorded version as a damaged
+    record, and never reads it as an edit, whatever the adapter stores it in.
+78. The adapter holds content and sign-offs, never the board's state: a ticket's number, status, allocation and place
+    in the merge order stay in the board store. Only the one writer of the board calls the adapter: the forge of
+    the machine today, and the state forge where machines share a board
+    ([`remote-state-v2.html`](../research/remote-state/remote-state-v2.html)). An adapter's code is installed on the
+    machine and the repository only selects it by id; what it needs to connect stays on the machine, outside the
+    repository and out of reach of an agent's session.
+
+### Drawn on the board, not yet the owner's
+
+The design canvas carries decisions 62 to 78 as screens: the rows `CPA` (artifacts and storage) and `CPO` (setting up
+a board). Drawing them took choices the owner has not made; each stands until the owner says otherwise.
+
+79. A step's and a hook's dialog edits "Delivers" as a list of patterns, each with what it expects, and "Reads" as a
+    choice from what earlier steps and hooks deliver. A sign-off's dialog has "You must sign off" and "You also
+    see". The artifacts panel shows every artifact with who delivers, reads and signs it and edits none of that: it
+    links to the dialog that does. View mode shows the same settings, read only.
+80. A ticket at a sign-off asks for each file of "You must sign off" by itself, and one button signs all that are
+    still open. The ticket goes on when each is signed off. *This changes the canvas's earlier note, in which a mark
+    per artifact never held back the accept.*
+81. Where artifacts are stored is one setting, "Stored in", that lists what is installed on the machine. Choosing
+    another on a board that has tickets asks once and says that existing tickets stay where they are. Open: what
+    happens to them, and to `forge/`, when storage changes; and whether an adapter stays installed on the machine
+    (decision 78) or may live in the repository with a step that trusts it once.
+82. Setting up a board is six steps, one question each: billing, research, entities (only where research finds
+    several apps or packages), constitution, pipeline, apply (decision 86 took out a step for the agents). The step
+    names take the place of the forge's
+    tabs. The pipeline step is the pipeline's edit screen with the tag "Proposed" and the same dialogs. The pipeline
+    agent has a panel beside every step, its open questions above its conversation, and an open question holds back
+    the step's Continue. Apply names what it commits to the main line and where tickets are kept.
+83. An agent definition, `forge/agents/<name>.md`, holds the agent's brief, model and effort, and a step's dialog
+    edits those same values. Open: the file names, and which agents get a definition. *Changed by decision 85: the
+    file holds the brief only; model and effort stay settings of the step, as decisions 52 and 56 have them.*
+84. Open: with a pipeline for each app and package, each has a constitution of its own, and decision 75 names one
+    file.
+
+### The owner's, 30 November
+
+85. Forge's default agent briefs are installed in the board's `.forge/` folder, as `.forge/agents/<name>.md`, and are
+    replaced when forge updates. They are not in git and are no artifacts of the board. An agent works by the default
+    until the board copies its brief to `forge/agents/<name>.md` and changes it there: that copy is a board artifact,
+    committed, and the agent reads it in place of the default. Removing the copy puts the agent back on the default.
+    Compounding will later change briefs the same way, through a copy. A copy no longer follows forge's updates, so
+    it records which default it was copied from, and Gaia shows when forge's default has changed since; that last
+    part is the run's own and stands until the owner says otherwise.
+86. An agent is a configured part of a step or a hook, and no screen lists the agents: a hook's agent is set up where
+    the hook is, as a step's is. So setting up a board has no step for agents; they are set up in the pipeline step.
+87. A step or hook done by an agent has two separate inputs, and forge keeps them apart: its instructions and its
+    context. The instructions are one document: forge's default or the board's copy for a step of forge (decision
+    85), the board's own for a hook. The context is the artifacts the agent gets as data (decisions 19 and 20).
+    Because forge knows which document is the instructions, it can read from them the file names the agent is told
+    to write, and compounding can change them. The constitution is context. On the screens the context of an agent is
+    called "Context" where earlier text says it reads; a hook done by a script keeps "Reads", which is the run's own
+    wording.
+88. Every markdown document is read, commented on and edited in the one editor the spec has: the constitution during
+    setup, an agent's instructions, and a ticket's artifact. Opening a ticket's markdown artifact leads there, and
+    the editor can show what changed since the version a person signed off. An entry of "Delivers" is added as an
+    artifact, by its file name.
+89. The constitution's draft has no setting for its sources, and no rule shows a source: the draft is synthesized.
+    Setting up ends with applying, which saves the pipeline; the pipeline agent has no part in the apply step, and
+    its questions are messages in its conversation.
+
+### Settled while the screens were reviewed, 30 November
+
+The screens were reviewed against the guidelines and every control was listed. These decisions made the screens
+buildable. They are the run's own and stand until the owner says otherwise; the screens' specification is
+[`apps/gaia/docs/design/pipeline.md`](../../apps/gaia/docs/design/pipeline.md).
+
+90. One command of a gate step is a gate, on every screen; the word "check" of decision 52 is not used. A gate is
+    one command wherever it runs. It is defined once (name, command, fix command, folder, network, what it writes
+    outside the worktree, the files that define it) and placed in the gate steps of Build, Review and Merge. A gate
+    step only places gates, orders them and says what a red one does. A "Gates" panel beside "Artifacts" shows where
+    each gate runs, its typical time and how often it was red over the last 30 runs; before any run it shows the
+    pipeline agent's benchmark. A gate has no time limit of its own in use (decision 52); only the benchmark has one.
+91. A step of forge is of one kind, and its icon says which (owner, 30 November): a step that is a command run by
+    forge has forge's mark; a step done by an agent has the agent's icon, also where the step is forge's own; an
+    approval has the person. The kind belongs to the step and is not chosen in its dialog; only a hook chooses among
+    an agent, a script and you. An agent of a forge step is configured like any other agent: model, effort,
+    instructions, context, what it delivers and its bound.
+92. Everything changed in the pipeline's edit mode is one draft (decision 58): steps, hooks, gates and their
+    definitions, copies of instructions, and where artifacts are stored. "Update pipeline" applies it as the next
+    version and commits the changed board artifacts in one commit, which narrows decision 76 for edits made there.
+    Setting up a board works the same way: its draft is kept as the person goes, and nothing reaches the repository
+    before "Apply pipeline". Decision 118 adds where the board's documents are opened.
+93. An optional step can be switched off and stays in its place; a ticket passes it by. This includes the approvals
+    of the spec and of the plan (confirmed by the owner, decision 97).
+94. In setting up, a step's Continue is enabled when the pipeline agent has finished its work for that step and none
+    of its questions about that step is open (decision 82).
+95. A person who disagrees with what a hook delivered edits the file, with the edit session's agent where wanted
+    (decisions 14, 27 and 40). Nothing is sent to a hook. Findings go only to the agent that made the work: the
+    planner for the plan, the builder for the code.
+96. A dialog refuses in place what forge would refuse: a file name another step already delivers (decision 66), an
+    empty name or command, a bound or a return count under one, and the removal of a file that a later step uses or
+    an approval names. What only shows across the whole pipeline is refused by "Update pipeline", at the row it
+    concerns (decisions 23, 57 and 67).
+
+### The owner's, 30 November: the open points
+
+The specification of the screens listed 27 open points; the owner answered each. Where an answer changes an earlier
+decision, it says so. What is marked "the run's own" in this list is how the answer was worked out and stands until
+the owner says otherwise.
+
+97. The approvals of the spec and of the plan can be switched off, as any optional step (decision 93, now the
+    owner's). A phase that is switched off shows as one line, "Review off", with everything inside it hidden.
+98. A switch that is on is graphite, not orange. The orange number in a count pill stays, as an argued deviation from
+    the contrast rule. The values of the phase bars and washes are entered in the guidelines as drawn.
+99. The notice that forge's default has changed since a copy was made, and the comparison behind it, stay (the last
+    part of decision 85, now the owner's).
+100. Where artifacts are stored is a choice for tickets' artifacts only. The board's artifacts stay in the repository
+     under `forge/`. When the storage changes, a ticket finishes in the storage it started in and new tickets use the
+     new one; nothing is moved. An adapter is installed on the machine (decision 78 stands).
+101. A pipeline per app and package is designed as its own round. Until then a board has one pipeline.
+102. In an approval, a file is either signed off or only seen. Picking a file for one list that is in the other
+     moves it. An approval needs at least one file to sign off: adding or saving one without is refused in place.
+103. Names of steps, hooks and gates may repeat. Where a list shows a name outside its phase and the name repeats,
+     the phase is added ("Lint check, Build").
+104. The notice of a refused move leaves at the next action, or by "Dismiss".
+105. A new hook done by a script has a time limit of one minute until the person changes it.
+106. A bound has no upper limit. Over 200 turns the dialog warns that the context may be full by then and that many
+     tokens are spent on every turn.
+107. A step that may reach the network names at least one domain; switching the network on without one is refused in
+     place.
+108. A prepare step runs once per worktree, and the screens say so. There may be several, which is why a prepare
+     step is not simply the first gate. The Gates panel adds one, with "Add a prepare step"; they run in the order
+     shown, before the build gates.
+109. In "Discard N changes?", one change is one saved dialog or one direct action (a switch, a move, an added or a
+     removed hook).
+110. An earlier version of the pipeline can always be read. Applying one is a rollback: "Roll back to this version"
+     applies it as the next version, and the changes of an open draft are discarded after a warning. There is no
+     "Edit a copy of this version". That a rollback is recorded as a new version is the run's own.
+111. The pipeline page has a help panel, behind "Help" and "?", that says what a step, a hook, a hook point, an
+     approval and a gate are, and gives the keys for moving a hook.
+112. A board's instructions and its constitution are edited in forge's editor, with an agent beside it to help,
+     as the spec's editor has. A document that cannot be changed, such as forge's default, has no agent beside it.
+     The owner first answered that no agent helps outside compounding, and went back on that the same evening.
+113. The setup screens show no version tag beside the title.
+114. The switch of a gate step reads "Run build gates", "Run review gates"; the rule is "Run <phase> gates". The
+     merge's gates follow it too: they run at the Airlock, under "Run merge gates". The Airlock itself only gives
+     out the merge slots; it is the gates that check.
+115. A hook done by a script never fetches an artifact. Before the script starts, forge writes the artifacts the
+     hook reads to a folder under `.forge/tickets/` on disk and passes their paths in the script's launch arguments,
+     whatever the storage is.
+116. Whether a hook's agent may change the code is set per hook, with "May change the code", off by default. Off,
+     the hook reads a snapshot and reports, as decision 17 says. On, the hook works in the ticket's worktree and its
+     commits pass the gates again. This changes decision 17, which said no hook works in the worktree, and settles
+     the open part of decision 53. It is not offered to a hook after the merge, where the code is already on the
+     main line (the run's own).
+117. Four situations get a screen: a ticket whose record is damaged (decision 77), a file that was withdrawn
+     (decision 66), a hook that should deliver and could not run (decision 29), and coming back to a setup that was
+     not finished.
+118. The pipeline connects context with process, so context documents are changed through the pipeline: the
+     constitution and a board's copy of an agent's instructions are part of the pipeline's draft, and "Update
+     pipeline" commits them with the rest (decision 92 stands). A panel "Board artifacts", beside "Artifacts" and
+     "Gates", lists the artifacts the pipeline uses that are not part of a ticket's flow, with who uses each; one
+     opens in the editor from there. The "Artifacts" panel lists tickets' artifacts only. The owner first chose a
+     place of their own for these documents, outside the draft, and went back on that the same evening. The
+     panel's name is the run's own; the owner said "global artifacts".
+119. What a hook after the merge delivers is an artifact of the ticket like any other, and a later hook after the
+     merge may read it: one hook writes release notes, the next publishes them. A ticket lists it under "After the
+     merge", not under Merge: a ticket's life is defined by the pipeline, not by the merge.
+120. The Artifacts panel names every step, hook and approval that gets a file, as their dialogs say.
+121. "Re-review after a conflict" of Airlock merge is off when the Review phase is off, with the reason "Review is
+     off for this board".
+122. While a pipeline is being applied, "Back" is disabled.
+
+### The owner's, 1 December
+
+The system defines the means: an agent's instructions say what it writes, "Delivers" makes a file an artifact, and
+context and an approval's lists say who gets it (decisions 62 to 71, 87). Who gets what in a given pipeline is
+configuration, which a board changes. Decisions 123 and 127 to 131 are the rules of the system here; decisions 124 to
+126 say how the pipeline that forge proposes is configured, and are no rules of the system.
+
+123. A ticket is frozen. Nothing is appended to it: no hand-over, no review, no section an agent or forge adds
+     afterwards. New information goes into artifacts. What a ticket contains is the work of the agent that writes
+     it: the ticket agent on the single-ticket route, the spec and the plan agents on the other. A builder or a
+     reviewer never writes in it, and it has no area set aside for them. Today forge writes the builder's
+     hand-over and the review into the ticket file as sections; that ends. The ticket follows decision 127 as
+     any artifact does: no later step writes it, and it is edited again only by rewinding to its step.
+124. Configuration: the builder, the reviewer and the second reviewer have the same "Delivers" as the planner and
+     as a hook (decisions 63 to 65). Whether a builder writes a hand-over, or a reviewer an account of its review,
+     is decided by its instructions, as for any file an agent writes. Forge's default instructions for the
+     builder and the reviewers name no hand-over and no review account, so in the pipeline forge proposes their
+     "Delivers" is empty. A board that wants one writes it into its copy of the instructions and adds the file.
+125. Configuration: in the pipeline forge proposes, a review is independent. The reviewer's context is the plan,
+     the test criteria, the constitution and the code; a second reviewer's is the same. Neither gets what the
+     builder or an earlier reviewer delivered. A board may add such an artifact to a reviewer's context, as any
+     artifact delivered before that step.
+126. Configuration: in the pipeline forge proposes, the person who approves the code is shown the intent and the
+     result: the ticket's own document (the spec, or the ticket on the single-ticket route) and the code. Nothing
+     uses a builder's hand-over or a reviewer's account, and nobody is shown one; a board's hook may ask for it,
+     and compounding may use it later.
+127. No step delivers an artifact that a step before it delivered: one name, one step, which makes decision 66
+     the owner's. So an artifact changes only where it is made: by the step that delivers it and, where an
+     approval signs it off, until that approval has signed. To change it afterwards the pipeline is rewound to
+     that step, and the artifact can be edited again there; nothing later rewrites it. This is what "frozen" means
+     in decision 123, and it is how decisions 15 and 41 hold: reopening an accepted artifact is a rewind to its
+     step, possible until the ticket enters the merge queue. What is learned later, without a rewind, goes into a
+     new artifact.
+128. An approval is worked at until the person is satisfied. At the approval of the spec and of the plan the person
+     changes the spec and the plan (decisions 14 and 27). At the approval of the code the person changes the code
+     where they see fit. That review is not done in forge's screens: the person reads and changes the code with
+     their own tools, on the ticket's branch. When the person approves, forge takes the latest commit of that
+     branch, so their changes are what is approved. Nothing a person writes or does in the approval calls a
+     builder or a reviewer back. After the approval the pipeline goes on to the merge as the pipeline has it
+     (Airlock merge: the main line, the merge's gates, the merge); this decision adds no step of its own there.
+     Beside the control that approves, the person can leave notes. Writing them is optional, and every review
+     has its notes file, whether or not the person changed the code and whether or not they wrote anything: an
+     empty one is good too. They are there for later sessions and for a complete record of the ticket; nothing acts on them. This
+     is built into forge, not configured. The notes of a review are an artifact of the ticket, named
+     `code-approval-notes-N.md`, where N is the number of that review. Every review shows the person the notes of
+     the reviews before it, as artifacts among those the approval lets them see.
+     A second review by a person, after the first one changed the code, is configuration: off unless a board
+     switches it on. A person working alone does not review their own work again. The run's own, to confirm:
+     while forge knows one user (decisions 8 and 49) it cannot tell a second person from the first.
+129. Before the approval of the code starts, the person can have the code brought up to date: the agent that last
+     had the code merges the main line into the ticket's branch, clears up what that breaks, and the review's
+     gates run again. So what the person reviews can go into the main line as it is. It is the person's choice;
+     forge does not do it unasked. This is no work sent back from the approval: where the person asked for it,
+     the approval has not started until the branch is up to date. The run's own, to confirm: the screen shows how
+     far the branch is behind the main line; where the Review phase is off the build's gates run instead.
+130. A sign-off of the code holds for the code that was signed off. Where the merge, after that sign-off, needed an
+     agent to change the code (a conflict with the main line that an agent resolved), the code is put before the
+     person again and signed off again, when the approval of the code is on. With that approval off nothing is
+     asked. This is another review in the count of decision 128. The run's own, to confirm: it holds for any
+     change an agent made at the merge, however small; the person is shown what changed since their sign-off.
+131. Forge keeps, for every ticket, the commit the code was on at each step of the pipeline: where the builder
+     left it, after the reviewer, after a second reviewer, after each approval of the code by a person, after an
+     agent's change at the merge, and what was merged. So it can be worked out afterwards what each step added:
+     what a person changed at review, what the agents' review caught. The record is for later analysis and for
+     compounding; no screen needs it yet. The commits are kept in a meta file next to the ticket, with its
+     artifacts, and the meta file can be an artifact too: a hook can be given it, as an option, and compounding may
+     use it. Forge is the one that delivers it and adds to it as the steps pass, which no agent's artifact does
+     (decision 127); a hook sees it as it stands at that moment. The run's own: that is the ticket's `meta.json` of decision 75; a commit is recorded at the start
+     and the end of each step that can change the code; and forge keeps the commits reachable in the repository
+     after the branch is merged or removed, since a recorded hash of a commit that no longer exists is worth
+     nothing.
+
 ## 3. A hook
 
 | It declares | Meaning |
@@ -260,7 +563,7 @@ earlier decision, the earlier one says so, and the later one wins.
 | Work done by | An agent with instructions, a model, an effort and a bound in turns; a script with a bound in time; or you, as a sign-off (decisions 51, 55, 56) |
 | Reads | The artifacts it gets, and whether it gets a snapshot of the code |
 | Blocks | Whether its "no" stops the flow, and if so what the no does: returns the work (at most its count, decision 54), or halts for you |
-| Produces | The named artifacts it leaves, each with the headings it must have |
+| Produces | Its "delivers" field: patterns of file names, each with how many files it expects (decision 63) |
 | Network, secrets | Whether it reaches the network; for a command that reads no code, the secrets it gets |
 
 Forge waits for every hook. The declarations decide what an outcome does:
@@ -280,7 +583,8 @@ reviewer does.
 A sign-off is a hook whose work you do (decision 51). The flow halts where it is asked and passes once it is given.
 Forge records each accept with the version it was given for; that record is for the audit trail and the board, and
 the flow does not read it. An artifact that no sign-off names is simply never asked about. Every sign-off is by User
-(decision 49).
+(decision 49). A sign-off names the artifacts User sees and the ones User must sign off, chosen from what earlier
+phases and hooks deliver (decision 67).
 
 | Sign-off | On | Asked |
 | --- | --- | --- |
@@ -291,6 +595,32 @@ the flow does not read it. An artifact that no sign-off names is simply never as
 A person never says no. The ticket halts until accept, and what the person does before that (reads, edits the
 artifact, sends findings to the builder, nothing) is outside the flow and on record. The review phase of this board
 names `test-criteria`, and its reviewer gets the accepted version in its first message.
+
+### Artifacts, from the one who delivers to the ones who get them
+
+A planner that delivers a plan, pictures with it and notes, on a board that has the plan and the pictures signed off
+and gives the builder the plan only (decisions 63 and 67):
+
+| Where | Field | Patterns |
+| --- | --- | --- |
+| The plan, made by an agent | Delivers | `plan.md` (exactly one), `illustration-*.html` (at least one), `notes-*.md` (any number) |
+| The sign-off of the plan | Must sign off | `plan.md`, `illustration-*.html` |
+| | Sees | `notes-*.md` |
+| Build | Reads | `plan.md` |
+
+The adapter on files then holds (decision 75):
+
+```
+forge/                         committed, written by forge alone
+  constitution.md
+  agents/<name>.md             only the briefs this board changed (decision 85)
+.forge/agents/<name>.md        forge's default briefs, replaced when forge updates
+.forge/tickets/<ticket number>/    ignored by git
+  meta.json                    the sign-offs: file, version, user id, sign-off hook, time
+  plan.md
+  illustration-1.html
+  notes-risks.md
+```
 
 ## 4. The hook points
 
@@ -314,7 +644,7 @@ that part of Ticket.
 
 - **Reads:** the committed ticket, the constitution, the planner's brief, a snapshot of the target.
 - **Delivers:** the plan, a record of forge with versions, and the commit it was made against. A plan phase that ends
-  without one is a failed pass.
+  without one is a failed pass. What files the planner delivers is its "delivers" field (decision 63).
 - **Made by:** a planner alone, or a person with the planner in a conversation that the person closes, as an intake.
 - **Read by:** the builder and the reviewer, beside the ticket. A reviewer judges Acceptance, as today; the plan is
   context, not a second list to judge.
@@ -359,11 +689,12 @@ Sizes are estimates, on the rework's scale.
 | The Playbook and the lifecycle | A state for a ticket at a hook point, checked by every path that starts a phase or queues a merge; returns and their counts from the log | XL |
 | The plan phase | A job kind, a role, its rights and checks, a forecast step, a status, the messages that carry the plan | L |
 | Running a hook | Commands and agents under Talos, each on a snapshot, confined, with a bound, a run identity, a verdict and produced artifacts | L |
-| Artifacts | The ticket, the plan, the Handoff, each Review and what hooks produce, as records with versions, pins and approvals | L |
-| Commands | Accept, accept a red with a reason, edit an artifact, send findings, run a hook again, reopen, choose resume or fresh | M |
+| Artifacts | The ticket, the plan, the Handoff, each Review and what hooks produce, as records with versions, pins and approvals; the "delivers" field, the job's folder for an agent's files and the fields of a sign-off (decisions 62 to 71) | L |
+| Artifact storage | The adapter's contract and its spec, the adapter on files with `forge/` and `.forge/tickets/`, kept versions, the commit of a board artifact and the refusal of a landing that changes `forge/` (decisions 72 to 78) | L |
+| Commands | Accept, accept a red with a reason, edit an artifact, hand over artifacts, send findings, run a hook again, reopen, choose resume or fresh | M |
 | The edit session | A hosted session for editing an artifact with an agent's help | M |
 | Pipeline setup and its agent | Proposes the plan and hooks; refuses the lists of decisions 23 and 57; User edits them in edit mode | M |
-| Gaia | The pipeline screen and its edit mode, in both themes (decisions 57 to 61), the hooks of each hook point with their outcome, what a sign-off shows | L |
+| Gaia | The pipeline screen and its edit mode, in both themes (decisions 57 to 61), the hooks of each hook point with their outcome, what a sign-off shows; the artifact fields, the storage setting and the setup steps (decisions 79 to 84) | L |
 | Entities | Hooks and the plan setting per entity; a crossed package's hooks in its stages | M |
 | Versions | A major change of the system version; a new install version for the planner's brief | S |
 
@@ -399,8 +730,9 @@ they would name.
 
 ## 11. Risks
 
-1. **What a producing hook leaves is unchecked** beyond its headings. It reaches an agent as data and not as
-   instruction (decision 19), and an agent may still believe it.
+1. **What a producing hook leaves is unchecked.** Forge checks that the expected files are there and nothing of what
+   they say (decision 62). It reaches an agent as data and not as instruction (decision 19), and an agent may still
+   believe it.
 2. **A builder can write for the judge.** A judging hook that reads the Handoff reads text the builder addressed to
    it. A judge's brief should make it look at the code and the plan.
 3. **Judges multiply false reds.** Four judging hooks that are each wrong one time in ten send about a third of all
@@ -421,3 +753,7 @@ they would name.
     decisions 30, 31 and 34 are since changed by 53 to 55.
 12. **Sign-offs as hooks** (decision 51) merge two mechanisms that this document kept apart. The audit trail and what
     an approver sees (decision 33) must hold for a hook whose work is yours.
+13. **Tickets exist on one machine only** (decision 75). The folder is ignored by git, so nothing backs it up and a
+    clean of the checkout that removes ignored files removes every ticket.
+14. **A storage adapter is a person's code inside the forge** (decision 72). It runs with the forge's rights, which is
+    why it is installed on the machine and never loaded from the repository (decision 78).
