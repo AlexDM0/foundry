@@ -1,9 +1,7 @@
 /**
- * A board with the plan off and no hook asks git, moves its ticket and logs as `FrozenOneTicketRoute.json` holds: the route "one ticket" from
- * `ticket add` to the landing with and without review and merge approval, and the moves off it no decision but those on the hand-over, the
- * review account and a review that does not hold changes. Each variant is observed after every verb and every pass; a point starts when the
- * ticket's status changes. The table's `leftOut` names what is not held. Taken once, from the base of the run: with `base` empty, each
- * variant fails and prints its points and the digest, which are copied in. Never retaken after that: a change is an amendment with its decision.
+ * A board with the plan off and no hook asks git, moves its ticket and logs as `FrozenOneTicketRoute.json` holds, in thirteen variants of
+ * the route "one ticket"; a point starts when the ticket's status changes, and `leftOut` names what is not held. Taken once from the run's
+ * base by running with `base` empty and copying the printed points in (the table's `retake`); never retaken after: amend instead.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join }                      from 'node:path';

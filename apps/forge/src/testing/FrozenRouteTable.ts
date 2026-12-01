@@ -1,8 +1,6 @@
 /**
- * The frozen route table of a board with the plan off and no hook: per variant, the points a ticket passes through, each its status, the
- * distinct git calls and the records logged there. The base is taken once; later changes are amendments applied in order, and an observed
- * route is compared with the result: a lost, added or changed call, point or status fails, and so does a lost or changed record; an added
- * record or field passes.
+ * The frozen route of a board with the plan off and no hook: per variant, its points, each a status with its distinct git calls and records.
+ * The base is taken once and amended in order; a lost, added or changed call, point, status or record fails, an added record or field passes.
  */
 import { createHash } from 'node:crypto';
 
