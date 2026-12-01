@@ -109,7 +109,7 @@ The forge bar, the rail and the brand bar are the existing ones (`screens.md`, t
 | TK9 | A ticket at "Approve the code", before the review starts: the branch is behind `main` | "CPC · Approving the code, first review" | `colour-PC-CodeApproval.dc.html` |
 | TK10 | The same, being brought up to date: the review starts afterwards | "CPC · Approving the code, being brought up to date" | `colour-PC-CodeApprovalUpdating.dc.html` |
 | TK11 | The first review, up to date, with notes written | "CPC · Approving the code, notes written" | `colour-PC-CodeApprovalNotes.dc.html` |
-| TK12 | The second review, by another person, on a board that has it switched on | "CPC · Approving the code, second review" | `colour-PC-CodeApprovalSecond.dc.html` |
+| TK12 | The second review, by another person, on a board that has it switched on; drawn for later, not built now (decision 128) | "CPC · Approving the code, second review" | `colour-PC-CodeApprovalSecond.dc.html` |
 | TK13 | Asked again: an agent changed the code at the merge after the sign-off | "CPC · Approving the code again, after an agent fixed the merge" | `colour-PC-CodeApprovalAfterMerge.dc.html` |
 | SU0 | The setup flow, a diagram for the board only, no screen | "CPO · 0 · The onboarding flow" | `colour-PO-0-Flow.dc.html` |
 | SU1 | Setup step 1, Billing | "CPO · 1 · Billing" | `colour-PO-1-Billing.dc.html` |
@@ -722,12 +722,13 @@ The last row is the menu button "Add a gate" (PD9): the heading "Not in this ste
 "Run merge gates"; the Airlock itself only gives out the merge slots, and it is the gates that check. Off, Airlock merge runs no merge
 gates, as Build gates off runs none.
 
-"Re-review after a conflict" and the approval of the code asked again (decision 130, TK13) are two different things and both may
-happen to one conflict. Re-review is an agent's review of the conflict fix, set on Airlock merge and run only when the fix is over its
-threshold in lines. Asking again is the person's sign-off: with the approval of the code on, any change an agent made to the code at the
-merge, however small, puts the code before the person again, as the next review; with the approval off nothing is asked. In the order of
-Airlock merge, the main line is merged in, an agent resolves the conflict, Re-review runs where the threshold is passed, the merge gates
-run, and then the person is asked.
+"Re-review after a conflict" and the approval of the code asked again (decision 130, TK13) are two different things and both may happen
+to one conflict. Re-review is an agent's review of the conflict fix, set on Airlock merge and run only when the fix is over its
+threshold in lines. Asking again is the person's sign-off, with a threshold of its own, set on Approve the code ("Asked again after the
+merge"): with the approval of the code on, a change an agent made to the code at the merge that is over that threshold puts the code
+before the person again, as the next review; with the approval off nothing is asked. Both thresholds start at 750 lines. In the order of
+Airlock merge, the main line is merged in, an agent resolves the conflict, Re-review runs where its threshold is passed, the merge gates
+run, and then the person is asked where the approval's threshold is passed.
 
 ### Approvals (PD10, PD11, PD21, PD22)
 
@@ -740,12 +741,13 @@ run, and then the person is asked.
 | "You must sign off" | The list control, "Choose an artifact". At least one file (decision 102): while it is empty the primary is disabled with "Choose at least one file to sign off" before "Cancel" (PD25). Removing the last file refuses the same way |
 | "You also see" | The list control, "Choose an artifact" |
 | "Show me" | Radio cards (`radiogroup` named "Show me"): "What changed since the version you signed off" \| "The whole artifact"; drawn: the first |
+| "Asked again after the merge" | Approve the code only: "when an agent's change at the merge is over" [750] "lines", worded as Airlock merge's "Re-review after a conflict", a number field of at least 1 (decision 130) |
 
 | Approval | Subtitle | Switch | You must sign off | You also see |
 | --- | --- | --- | --- | --- |
 | Approve the spec (PD21) | "Ticket phase, after the spec" | On | `spec.md` (Delivered by Spec) | Empty |
 | Approve the plan and test criteria (PD10, PD11) | "Ticket phase, after the plan" | On | `plan.md` (Delivered by Plan), `test-criteria.md` (Delivered by Test criteria), `illustration-*.html` (Delivered by Plan · at least one) | `notes-*.md` (Delivered by Plan · any number) |
-| Approve the code (PD22) | "Merge phase" | None | A fixed first row, "The code of the ticket" with the hint "Always" and no remove; then the add row; under the list the hint "Asked again when an agent had to change the code at the merge." | A fixed first row, "Notes of earlier reviews" with the hint "Always" and no remove; then `spec.md` (Delivered by Spec); `ticket.md` (Delivered by Ticket) on Single ticket |
+| Approve the code (PD22) | "Merge phase" | None | A fixed first row, "The code of the ticket" with the hint "Always" and no remove; then the add row | A fixed first row, "Notes of earlier reviews" with the hint "Always" and no remove; then `spec.md` (Delivered by Spec); `ticket.md` (Delivered by Ticket) on Single ticket |
 | Approve the ticket, on Single ticket | "Ticket phase" | On | `ticket.md` (Delivered by Ticket) | Empty |
 
 Approve the code shows the intent and the result, the ticket's own document and the code (decision 126): the configuration of the
@@ -755,12 +757,14 @@ in it: the pipeline forge proposes has none (decision 124).
 Approve the code's "Show me" carries the hint "For the artifacts only": it does not change how the code is shown. Its fixed row "The
 code of the ticket" counts as a file to sign off, so it is never empty.
 
-Approve the code has two more parts that the other approvals lack. "You also see" begins with the fixed row "Notes of earlier reviews"
+Approve the code has three more parts that the other approvals lack. "You also see" begins with the fixed row "Notes of earlier reviews"
 ("Always", no remove): the notes of every earlier review of the code are shown, built into forge and not configured (decision 128).
-Under "Show me" a switch row, "A second person reviews when the code was changed at approval", off (decision 128): on, a review in
-which the person changed the code is followed by a review by another person; off, approving ends the approval, because a person working
-alone does not review their own work again. The hint under "You must sign off", "Asked again when an agent had to change the code at the
-merge.", says decision 130 in one line.
+Under "You must sign off" the field "Asked again after the merge", the sentence "when an agent's change at the merge is over" [750]
+"lines" (decision 130): an agent's change to the code at the merge over that many lines puts the code before the person again. Under
+"Show me" a switch row, "A second person reviews when the code was changed at approval", off (decision 128): on, a review in which the
+person changed the code is followed by a review by another person; off, approving ends the approval, because a person working alone does
+not review their own work again. The switch is drawn for later, not built now: forge knows one user and cannot tell a second person from
+the first, so the second review waits for people to have an identity.
 
 A file is in one list or the other, never both: the chooser of one list marks a file of the other "In You also see" and "Moves it here",
 and picking it moves the file (decision 102, PD11).
@@ -927,7 +931,8 @@ approval has signed. No later step delivers it again (one name, one step). The t
 step it opens in the same editor read only: the bar reads "Read only" with "Preview" | "Code" | "Split" and the version, with no
 comments, no agent panel and no sign-off, as the constitution opens from view mode. To change it afterwards the pipeline is rewound to
 its step, where it can be edited again; reopening an accepted artifact (decisions 15 and 41) is that rewind, possible until the ticket
-enters the merge queue. What is learned later without a rewind goes into a new artifact.
+enters the merge queue. What is learned later without a rewind goes into a new artifact. Rewinding has no screen for now (decision
+127): forge's command that reopens a ticket is all there is, and a control in Gaia that picks the step to rewind to is a later round.
 
 ## A ticket at an approval (TK1, TK3, TK4, TK7)
 
@@ -1011,21 +1016,23 @@ minute to 30 seconds; most endpoints recover within that. I added a test that a 
 the tests did not cover yet." Their commits ("Start the retry delay at 30 seconds", "Test that a fifth failure parks the delivery",
 by "You") stand in the commit list beside the Builder's and the Reviewer's merge commit.
 
-**A second review (TK12).** Only with the dialog's switch on and only when the person changed the code at their review. Another person
-reviews: "Review 2", the code's row "approved at review 1, today 12:10", "Review 1 started at `3f8e20` · changed during it" with the fold
-"2 commits, 2 files" (the first reviewer's commits and files) and "Show the whole change: 6 commits, 4 files"; "Also available" adds
-`code-approval-notes-1.md`, written by the first reviewer, open. The history names who did each sign-off.
+**A second review (TK12), drawn for later, not built now (decision 128).** It waits for people to have an identity: forge knows one user
+and cannot tell a second person from the first. Only with the dialog's switch on and only when the person changed the code at their
+review. Another person reviews: "Review 2", the code's row "approved at review 1, today 12:10", "Review 1 started at `3f8e20` · changed
+during it" with the fold "2 commits, 2 files" (the first reviewer's commits and files) and "Show the whole change: 6 commits, 4 files";
+"Also available" adds `code-approval-notes-1.md`, written by the first reviewer, open. The history names who did each sign-off.
 
 Forge keeps the commit the code was on at each of these moments (the Builder's, each review's, an agent's change at the merge, the
 merged commit) in the ticket's `meta.json` (decision 131); no screen shows it yet.
 
-**Asked again after the merge (TK13, decision 130).** The same person, "Review 2". At the top of the code's row a quiet notice: "Main
-changed after you approved. The Reviewer resolved a conflict, so the code needs your approval again." Then "at `b6d102` · conflict
-resolved by Reviewer, today 12:24", "Up to date with `main` · merge gates passed", "Signed off at `e07b44` in review 1 · changed since"
-with the fold "2 commits, 2 files": "Merge main into frg-142-retry-webhooks" and "Resolve the conflict in the delivery worker", both by
-"Reviewer", and "2 files changed by the Reviewer +10 −5". "Also available": `spec.md` and `code-approval-notes-1.md` ("written by you
-at review 1"). The field is empty. The history ends "You approved the code" and "Asked again · The Reviewer changed the code at the
-merge; new version `b6d102`".
+**Asked again after the merge (TK13, decision 130).** Only where the agent's change at the merge is over the lines set in "Asked again
+after the merge" (drawn 750). The same person, "Review 2". At the top of the code's row a quiet notice: "Main changed after you
+approved. The Reviewer's conflict fix is over this board's line limit, so the code needs your approval again." Then "at `b6d102` ·
+conflict resolved by Reviewer, today 12:24", "Up to date with `main` · merge gates passed", "Signed off at `e07b44` in review 1 ·
+changed since" with the fold "2 commits, 2 files": "Merge main into frg-142-retry-webhooks" and "Resolve the conflict in the delivery
+worker", both by "Reviewer", and "2 files changed by the Reviewer +612 −188". "Also available": `spec.md` and `code-approval-notes-1.md`
+("written by you at review 1"). The field is empty. The history ends "You approved the code" and "Asked again · The Reviewer changed the
+code at the merge; new version `b6d102`".
 
 | Control | What it does | Disabled |
 | --- | --- | --- |
@@ -1033,7 +1040,7 @@ merge; new version `b6d102`".
 | "Review it as it is" | Starts the review on the branch as it is | Absent when the branch is not behind |
 | "Open the diff" | Opens a read-only view of the change | Never |
 | "Notes, kept with the ticket" | Optional notes, kept as `code-approval-notes-N.md` on approval, written or empty | Never; absent before the review starts |
-| "Approve the code" | Takes the latest commit of the ticket's branch and signs the code off at it, the person's own commits included; keeps the notes, written or empty, as `code-approval-notes-N.md`; the ticket goes on to Airlock merge as the pipeline has it, or with the second review on and the code changed, to the second review | Never; absent before the review starts |
+| "Approve the code" | Takes the latest commit of the ticket's branch and signs the code off at it, the person's own commits included; keeps the notes, written or empty, as `code-approval-notes-N.md`; the ticket goes on to Airlock merge as the pipeline has it, or with the second review on and the code changed, to the second review (drawn for later, not built now) | Never; absent before the review starts |
 
 ## A ticket's artifacts (TK2, TK5, TK6, TK8)
 
@@ -1283,6 +1290,7 @@ The page's help panel behind "Help" holds the terms and the keys for moving a ho
 | A bound | A whole number of at least 1, with no upper limit (decision 106): turns for an agent (new hook 20; drawn Spec, Ticket, Plan, Reviewer and Re-review 40, Builder 60, Changelog note 10; over 200 the quiet warning, PD30), minutes for a script (new hook 1, decision 105; drawn 10 and 1) |
 | A return count | A whole number of at least 1, no upper limit (decision 31); 2 for a new hook (decision 54); drawn 3 for each gate step |
 | A re-review threshold | A whole number of at least 1, in lines, no upper limit; drawn 750 on Re-review and on Airlock merge. Airlock merge's is disabled while Review is off (decision 121) |
+| The threshold for asking again after the merge | A whole number of at least 1, in lines, no upper limit; starts at the value of Airlock merge's re-review threshold, drawn 750 (decision 130) |
 | The network | On names at least one domain (decision 107) |
 | An approval | At least one file to sign off; a file is in "You must sign off" or "You also see", never both (decision 102) |
 | A hook's "May change the code" | Only a hook done by an agent, and not after the merge (decision 116) |
@@ -1388,16 +1396,8 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
      the token table?
 7. **The approval of the code** (decisions 128 to 130). The run's own, to confirm: the screen shows how far the branch is behind the
    main line ("3 commits behind `main`"); where the Review phase is off, bringing the branch up to date runs the build's gates instead
-   of the review's; asking again after the merge holds for any change an agent made at the merge, however small, and shows what
-   changed since the person's sign-off (TK13).
-
-   **The second review, a question for the owner.** The switch is the owner's: configuration, off unless a board turns it on
-   (decision 128). The run's own in that decision is one sentence: while forge knows one user it cannot tell a second person from the
-   first. What the second review of TK12 does until people have an identity is not decided. Either it is built now: with the switch
-   on and the code changed at the first review a second review is asked, both sign-offs carry `USER`, and nothing refuses the same
-   person as second reviewer. Or it waits for people to have an identity: a switch that is on starts no second review, and the owner
-   says what the dialog shows of the switch meanwhile. The switch and its stored setting are built whatever the answer; TK12 is built
-   only where the answer has the second review run now.
+   of the review's; the threshold for asking again after the merge starts at the value of the re-review after a conflict, and asking
+   again shows what changed since the person's sign-off (TK13).
 
 ## Deviations from the guidelines
 

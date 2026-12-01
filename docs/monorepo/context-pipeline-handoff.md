@@ -102,6 +102,12 @@ Also out of scope:
 - **The four dark colour points** E2, E6, E8 and E9 of `apps/gaia/docs/design/dark-mapping.md`, which are held for the
   owner. Build the values the mapping gives. Where those values go is not settled: the mapping names and values differ
   from the design-system library's tokens (section 4.3, "The dark mapping against the tokens that exist"; question D18).
+- **A control in Gaia that picks the step to rewind to.** Rewinding gets no screen for now [127]: forge's command that
+  reopens a ticket, `ticket reopen`, is all there is, and it stays as it is. The control, with the command behind it and
+  what a rewind to a chosen step does to the later phases [15], is a later round (stage 7, question D17).
+- **The second review by another person** [128]. It waits for people to have an identity: forge knows one user and
+  cannot tell a second person from the first. The specification draws its switch and its screen TK12 for then; nothing
+  of it is built, neither the flow nor the switch and its stored setting.
 
 ## 2. Where the truth is
 
@@ -117,20 +123,21 @@ A later source never overrides an earlier one.
    The decisions of 1 December keep the system apart from its configuration. [123] and [127] to [131] are rules of the
    system: nothing is appended to a ticket; no step delivers what a step before it delivered, and an artifact past its
    step changes only by rewinding the pipeline to that step; the approval of the code is worked at by the person, keeps
-   their notes, may be preceded by bringing the branch up to date, and is asked again when an agent changed the code at
-   the merge; forge keeps the commit the code was on at each step [131]. [124] to [126] are no rules of the system: they
-   say how the pipeline that forge proposes is configured, which a board changes like any other setting. The second
-   review by another person [128] is configuration too, off by default.
+   their notes, may be preceded by bringing the branch up to date, and is asked again when an agent's change at the
+   merge is over a number of lines the board sets [130]; forge keeps the commit the code was on at each step [131].
+   [124] to [126] are no rules of the system: they say how the pipeline that forge proposes is configured, which a board
+   changes like any other setting. The second review by another person [128] is configuration too, off by default, and
+   is not built now: it waits for people to have an identity.
 
    Not every decision is the owner's, and the file says which. Decisions 45 to 47 are the run's own. Decisions 79 to 84
    were drawn on the design board and are "not yet the owner's": each stands until the owner says otherwise. Decisions
    90 to 96 stand under a heading that calls them the run's own, from the review of the screens. Two of them are the
    owner's all the same: [91] says "(owner, 30 November)" in its own text, and [93] is the owner's since [97]. Parts of
-   87, 110, 116, 118 and 128 to 131 are marked the run's own in their text: in [128] that forge cannot tell a second
-   person from the first, in [129] the count behind and the build's gates, in [130] "however small" and what is shown,
-   and in [131] that the meta file is the ticket's `meta.json`, the start and the end of each step, and the commits
-   kept reachable. [114] is the owner's now. All of them bind the build as written. Section 3 marks each where it
-   states it, and section 9 B lists them for the owner to confirm.
+   87, 110, 116, 118 and 129 to 131 are marked the run's own in their text: in [129] the count behind and the build's
+   gates, in [130] the threshold's starting value and what is shown, and in [131] that the meta file is the ticket's
+   `meta.json`, the start and the end of each step, and the commits kept reachable. [114] is the owner's now. All of
+   them bind the build as written. Section 3 marks each where it states it, and section 9 B lists them for the owner to
+   confirm.
 2. **`apps/gaia/docs/design/pipeline.md`,** the build specification of Gaia's screens, with
    `apps/gaia/docs/design/dark-mapping.md` for the dark theme. It has its own "Open, for the owner" and "Deviations from
    the guidelines". A deviation the specification argues for itself does not override a decision: where the two differ,
@@ -254,11 +261,10 @@ sections 1 and 3 to 11.
 - Section 11, risk 11: decisions 26, 30 and 36 "shape the most code" still holds; [30] is changed by [53].
 
 **`apps/gaia/docs/design/pipeline.md`:** it is current, with seven known disagreements against the decisions; they are
-questions C1 to C3 and C5 to C8 in section 9. Its own "Open, for the owner" is in section 9 too: its points 1 and 3 to
-6 are A1 to A5, its point 2 is B2 to B5, and its point 7 is B14 to B16. Point 7 asks what the second review does while
-forge knows one user, with the same two answers as B14: neither document decides it. One reference in it is dead: its open
-point 6 cites `review-dark.md`, which exists nowhere; it means `apps/gaia/docs/design/dark-mapping.md`, "Held for the
-owner". 9.B corrects the reference.
+questions C1 to C3 and C5 to C8 in section 9. Its own "Open, for the owner" is in section 9 too: its points 1 and 3 to 6
+are A1 to A5, its point 2 is B2 to B5, and its point 7 is B15 and B16. One reference in it is dead: its open point 6
+cites `review-dark.md`, which exists nowhere; it means `apps/gaia/docs/design/dark-mapping.md`, "Held for the owner".
+9.B corrects the reference.
 
 **`docs/monorepo/hephaestus-talos.md`:**
 
@@ -269,8 +275,8 @@ owner". 9.B corrects the reference.
   (`apps/forge/src/shared/constants/HephaestusLimits.ts`, `LINE_TIME_BOUND_MILLISECONDS`). See question D2.
 - Decision 48 there: a committed ticket's content is fixed and changes only by a return to draft. [15] and [41] let an
   accepted artifact be reopened until its ticket enters the merge queue, and [127] says how: the pipeline is rewound to
-  the artifact's step. The context pipeline wins; the state of a rewound ticket is designed in 2.A, the command and the
-  screens of reopening in stage 7 (question D17).
+  the artifact's step. The context pipeline wins; the state of a rewound ticket is designed in 2.A (question D17).
+  Rewinding gets no screen and no new command for now: `ticket reopen` is all there is [127] (stage 7).
 - Decision 22 there: forge takes an edit of a ticket's content as a command, and "Gaia's screen for that edit comes
   after this run". That screen is still not built. The command `ticket-edit` exists on the CLI only
   (`apps/forge/src/shared/@types/ControlCommand.ts`); it is no kind of the contract, and nothing in `apps/gaia` names
@@ -550,13 +556,13 @@ says so and points at a question of section 9.
   return path from it. After it the ticket goes on to Airlock merge as the pipeline has it (the main line merged in, the
   merge gates, the merge); [128] adds no step there.
 - What follows from "takes the latest commit" and "calls nobody back". "Approve the code" is never disabled or refused
-  for the state of the code (spec: the control's row, "Disabled: Never"): not for a green that the person's commit
-  made stale, and not because git predicts a conflict with the main line. Such a conflict is resolved at the merge,
-  and the code is then asked again [130]. A ticket that is at the approval of the code, or approved, is not gated
-  again because the person committed, and no red there goes back to an agent: the person's commits meet the merge
-  gates at the Airlock and no other gate. A red merge gate is the merge's own and is handled as that gate step says
-  [52], [53]; where an agent then changes the code, the code is asked again [130]. With "Run merge gates" off [114]
-  the person's commits would meet no gate, which is question D22.
+  for the state of the code (spec: the control's row, "Disabled: Never"): not for a green that the person's commit made
+  stale, and not because git predicts a conflict with the main line. Such a conflict is resolved at the merge, and the
+  code is then asked again where the agent's change is over the board's threshold [130]. A ticket that is at the
+  approval of the code, or approved, is not gated again because the person committed, and no red there goes back to an
+  agent: the person's commits meet the merge gates at the Airlock and no other gate. A red merge gate is the merge's own
+  and is handled as that gate step says [52], [53]; where an agent then changes the code over that threshold, the code
+  is asked again [130]. With "Run merge gates" off [114] the person's commits would meet no gate, which is question D22.
 - Where the commit is read. It is the commit of the ticket's branch in the repository, as today's accept reads the
   branch's tree, and never a worktree's HEAD. The code "was changed at approval" when the commit taken is not the
   commit the review started at (spec: "Review 1 started at `3f8e20` · changed during it"). Where the person works,
@@ -571,15 +577,12 @@ says so and points at a question of section 9.
   over and no "Delivers" names it, so an empty one is not "missing or empty" by [65], and it never changes after the
   approval that made it [127]. It shows among the ticket's artifacts. No menu of a step, a hook or an approval offers
   it (spec: "The list control"); whether a hook may be given it, as it may the meta file, is part of question D26.
-- A second review by another person is configuration, off by default: "A second person reviews when the code was changed
-  at approval" in the approval's dialog. On, a review in which the person changed the code is followed by a review by
-  another person, shown what changed during the first review. Off, approving ends the approval: a person working alone
-  does not review their own work again. That much is the owner's. While forge knows one user it cannot tell a second
-  person from the first (the run's own), and [128] does not say what the second review does until people have an
-  identity. That is the owner's question B14, with two answers: the second review runs now, both sign-offs carry
-  `USER` and nothing refuses the same person twice; or it waits for people to have an identity. Whatever the answer,
-  the switch and its stored setting are built, off by default (5.A). The second review itself, the flow after a
-  changed first review and its screen TK12, is built only as B14 is answered (5.G, 5.F).
+- A second review by another person, after the first one changed the code, is configuration, off unless a board switches
+  it on [128]: a person working alone does not review their own work again. It is not built now: forge knows one user
+  [8], [49] and cannot tell a second person from the first, so it waits for people to have an identity. The
+  specification draws its switch, "A second person reviews when the code was changed at approval", and its screen TK12
+  for then; nothing of it is built in this run, neither the flow nor the switch and its stored setting (section 1).
+  Approving ends the approval.
 - **Before the approval starts [129].** Where the branch is behind the main line, the person can have it brought up to
   date first: the agent that last had the code merges the main line into the branch, clears up what that breaks, and
   the review's gates run again. By [53] that agent is the builder where there was no review, the reviewer after a
@@ -593,13 +596,15 @@ says so and points at a question of section 9.
   does not resolve or a run that could not run does, against which count, whether "Re-review after a conflict" runs
   here, and what is merged for a ticket of a track, are question D25.
 - **Asked again after the merge [130].** A sign-off of the code holds for the code signed off. Where the merge, after
-  it, needed an agent to change the code (a conflict with the main line that an agent resolved), the code is put before
-  the person again, when the approval of the code is on; off, nothing is asked. That is the next review in [128]'s
-  count. It sits beside "Re-review after a conflict": that is an agent's review of the fix, by its threshold in lines;
-  this is the person's sign-off, for any change an agent made, after the merge gates. That it holds for any change
-  however small, and shows what changed since the sign-off, is the run's own (B16). Neither the decisions nor the
-  screens say what happens around that second wait: whether the Airlock keeps the target's merge slot while the person
-  is asked, and what follows the new sign-off when the main line moved meanwhile. That is question D23.
+  it, needed an agent to change the code (a conflict with the main line that an agent resolved), and that change is over
+  a number of lines the board sets, the code is put before the person again, when the approval of the code is on; off,
+  nothing is asked. That is the next review in [128]'s count. The number of lines is a setting of its own, "Asked again
+  after the merge" in Approve the code's dialog (spec: "Approvals"), beside "Re-review after a conflict" on Airlock
+  merge: that one is an agent's review of the fix, by its own threshold; this one is the person's sign-off, after the
+  merge gates. That the setting starts at the value of Re-review's, and that the person is shown what changed since the
+  sign-off, is the run's own (B16). Neither the decisions nor the screens say what happens around that second wait:
+  whether the Airlock keeps the target's merge slot while the person is asked, and what follows the new sign-off when
+  the main line moved meanwhile. That is question D23.
 - A ticket at an approval asks for each file of "You must sign off" by itself, and one button signs all that are still
   open. The ticket goes on when each is signed off ([80], drawn and not yet the owner's: B10). A file whose version
   changed while the screen was open is not signed off (spec: "A ticket at an approval").
@@ -695,19 +700,22 @@ says so and points at a question of section 9.
   read only (spec: "A ticket's artifact"). The drawn TK2 links the signed-off `test-criteria.md` to the editor that
   edits; that editor is read only there unless the ticket is rewound, and the board is not redrawn.
 - [127] defines the rewind in one sentence, and the rest is open (question D17): the rewind of an artifact that no
-  approval accepted, which [15] and [41] do not cover; what it does to the artifacts and sign-offs of later steps and
-  to a ticket that waits at a later hook or approval; what rewinding the ticket's own step does to a committed ticket;
-  and how "rewound to that step" goes with [15]'s "an update and never a restart". The state of a rewound ticket is
-  part of the model, designed in 2.A and built in 2.D, so that the refusals above can be tested against it. The
-  command that rewinds, its effect on the later phases and its screens are stage 7. Until then nothing rewinds a
-  ticket, and in use every change to an artifact past its step is refused.
+  approval accepted, which [15] and [41] do not cover; what it does to the artifacts and sign-offs of later steps and to
+  a ticket that waits at a later hook or approval; what rewinding the ticket's own step does to a committed ticket; and
+  how "rewound to that step" goes with [15]'s "an update and never a restart". The state of a rewound ticket is part of
+  the model, designed in 2.A and built in 2.D, so that the refusals above can be tested against it. Rewinding gets no
+  screen and no new command for now [127]: forge's `ticket reopen`, which returns a ticket to committed, is all there is
+  and stays as it is; a control in Gaia that picks the step to rewind to, and what such a rewind does to the later
+  phases, are a later round (section 1, stage 7). So nothing rewinds a ticket to a chosen step, and in use every change
+  to an artifact past its step is refused.
 - A person's edit pins an artifact a hook produced: the hook does not overwrite it. When the hook's inputs change, the
   person is asked again and may let the hook produce it anew [27].
-- An accepted artifact can be reopened until its ticket enters the merge queue; after that a change is a new ticket
-  [41]. The reopening is recorded. Every later phase that already finished evaluates its work again, in order, as an
-  update and never a restart; hooks run again only where what they read changed [15], [24]. When a build is running, it
-  stops at the end of the agent's turn and User chooses: the same builder resumes with the change, or the branch's work
-  is discarded and a fresh builder starts from the target's tip [15].
+- For the later round that picks the step [127], and not built in this run (stage 7): an accepted artifact can be
+  reopened until its ticket enters the merge queue; after that a change is a new ticket [41]. The reopening is recorded.
+  Every later phase that already finished evaluates its work again, in order, as an update and never a restart; hooks
+  run again only where what they read changed [15], [24]. When a build is running, it stops at the end of the agent's
+  turn and User chooses: the same builder resumes with the change, or the branch's work is discarded and a fresh builder
+  starts from the target's tip [15].
 
 ### 3.7 The storage adapter, and where files live
 
@@ -928,7 +936,7 @@ of an artifact apply to a file that forge changes at every step is in 3.7 and qu
 | 5, 39 | An approval is declared on the artifact ("declared on the plan") | [67]: on the receiving side only, in the approval's two lists |
 | 7 | Five hook points, and one after the plan | [50]: seven hook points |
 | 9 | Storage stays replaceable | Made concrete by [72] to [78]; narrowed by [100] to tickets' artifacts |
-| 15, 41 | An accepted artifact "can be reopened", with no word on how | [127]: reopening is a rewind of the pipeline to the artifact's step, still only until the ticket enters the merge queue; an artifact that no approval accepted changes after its step in the same way (question D17) |
+| 15, 41 | An accepted artifact "can be reopened", with no word on how | [127]: reopening is a rewind of the pipeline to the artifact's step, still only until the ticket enters the merge queue; an artifact that no approval accepted changes after its step in the same way (question D17); for now forge's `ticket reopen` is the only rewind, with no screen |
 | 17 | No hook works in the ticket's worktree; no hook can change the repository | [116]: "May change the code", per hook |
 | 18 | A hook is never run by a person | [51]: a hook's work may be yours |
 | 18 | Changing code belongs to build and review, and to a gate's `fix` line | [116]: a hook's agent may change the code where the hook says so |
@@ -1172,9 +1180,10 @@ hook point, a sign-off per file, a "Delivers" list, an artifact as a general rec
   (`apps/forge/src/adapters/log/utils/ReviewRecordFieldsUtil.ts`, with stored cases in `FrozenLogProblems.json` of
   `apps/forge/src/adapters/log/`), the review statistics (`apps/forge/src/domain/tracker-model/ReviewStatistics.ts`,
   `handoffContradictedShare`) and the measurement `review-stats`, which prints "claims contradicting the handoff"
-  (`apps/forge/cli/measurement/review-stats/ReviewStatsText.ts`). With no hand-over that forge knows of [124], the
-  field and its statistic have nothing to measure and go with it; a stored log that holds the field is an older
-  format, refused and set up again (section 6).
+  (`apps/forge/cli/measurement/review-stats/ReviewStatsText.ts`). [124] decides that they go: forge needs no hand-over
+  to work, so the builder's report loses `handoff`, the reviewer's report loses `handoffContradicted`, and the review
+  statistic that counts it goes with it; a stored log that holds the field is an older format, refused and set up again
+  (section 6).
 - Nothing keeps an artifact to its step [127]. A spec or plan document is edited by the `ticket-document-*` kinds for
   as long as no agent picked the ticket up, in the statuses `draft`, `ready-for-review` and `committed`
   (`TicketDocuments.ts`, `editableDocumentOf`, with `TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP` of `Statuses.ts`): by the
@@ -1546,7 +1555,7 @@ library goes by its `CONSTITUTION.md`. That choice is question D18, and it block
 | 26 | Withdrawn files; a damaged record (3.6) | `text-hash-differs` makes a version unreadable | Partly |
 | 27 | Context and Reads as lists per step and hook (3.6) | `documents` reading rules for builder and reviewer | Partly |
 | 28 | Artifacts to an agent as labelled data (3.6) | `TicketDocumentsSection.md` | Exists for spec and plan |
-| 29 | Reopening and pins (3.6) | `ticket unready` for a ticket no agent took | Missing |
+| 29 | Pins, and reopening only through `ticket reopen` (3.6) [127] | `ticket unready` for a ticket no agent took; `ticket reopen` returns a ticket to committed | Missing for pins; `ticket reopen` stays as it is, and a rewind to a chosen step is left out (section 1) |
 | 30 | The storage adapter and its contract spec (3.7) | The pattern only: `BoardStore` and its contract spec | Missing |
 | 31 | `.forge/tickets/<ticket number>/` with `meta.json` (3.7) | `<data>/ticket-documents/<ticketId>/record.json` | Missing |
 | 32 | `forge/` written by forge alone; a landing refused (3.7) | `CONSTITUTION.md`; Customs checks on definition files | Partly |
@@ -1574,14 +1583,14 @@ library goes by its `CONSTITUTION.md`. That choice is question D18, and it block
 | 54 | What waits on User names an approval, a hook that halts and a hook that could not run (3.5, 3.11) | `AttentionEntries.ts` and the two attention kinds: `review` and `merge-accept` only; Gaia's inbox | Partly |
 | 55 | User edits a ticket's artifact from Gaia (3.6) | `ticket-edit` on the CLI only; `ticket-document-save` for the spec and plan | Partly |
 | 56 | A frozen ticket: nothing appended, only its own agent writes it [123] (3.6) | Forge writes into the body four ways: `## Handoff` (`BuildReport.ts`, with the empty section in `TicketBody.md`), `## Review <round>` and a waived Acceptance line (`ReviewOutcome.ts`), and an answer under `## Questions` (`AgentQuestions.ts`). Read back by the landing's Acceptance check (`AirlockLandings.ts`, `Landing.ts`, `TicketAcceptanceUtil.ts`), the builder's resume (`LaunchFacts.ts`, `JobResumption.ts`) and two controls by hand (`TicketBodyUtil.ts`) | Conflicts (D27 for the waiver and the answer) |
-| 57 | Builder and reviewers with an ordinary Delivers; the review independent by default (3.3) [124], [125] | A report's `handoff` and `reviewText`, required of every builder and reviewer; `BuildPrompt.md` and `WindDownMessage.md` ask for `handoff`, `ReviewPrompt.md` and the reviewers' briefs for `reviewText`; `ReviewPrompt.md` and the reviewers' briefs start from `## Handoff`; `handoffContradicted` in the report, the log's review record, the review statistics and `review-stats`; a refused merge after a conflict re-review shows `reviewText` (`AirlockAgents.ts`); a crossing ticket's stages pass both fields on | Conflicts (2.F ends both fields; D1 for a crossing ticket) |
+| 57 | Builder and reviewers with an ordinary Delivers; the review independent by default (3.3) [124], [125] | A report's `handoff` and `reviewText`, required of every builder and reviewer; `BuildPrompt.md` and `WindDownMessage.md` ask for `handoff`, `ReviewPrompt.md` and the reviewers' briefs for `reviewText`; `ReviewPrompt.md` and the reviewers' briefs start from `## Handoff`; `handoffContradicted` in the report, the log's review record, the review statistics and `review-stats`; a refused merge after a conflict re-review shows `reviewText` (`AirlockAgents.ts`); a crossing ticket's stages pass both fields on | Conflicts (2.F ends both fields, `handoff` with `handoffContradicted` and its statistic as [124] decides; D1 for a crossing ticket) |
 | 58 | Approve the code shows the ticket's document by default (3.5) [126] | `merge-accept` on a queued ticket; Gaia shows the ticket | Missing |
-| 59 | One name, one step; an artifact past its step changes only by a rewind to it (3.6) [127] | A command's `ticket-edit` is already refused from `committed` on; the `ticket-document-*` kinds edit a spec or plan by the ticket's status (until an agent picks it up), not by the document's step; forge's own writes still change a committed ticket; no rewind and no reopening exist (D17) | Partly |
+| 59 | One name, one step; an artifact past its step changes only by a rewind to it (3.6) [127] | A command's `ticket-edit` is already refused from `committed` on; the `ticket-document-*` kinds edit a spec or plan by the ticket's status (until an agent picks it up), not by the document's step; forge's own writes still change a committed ticket; `ticket reopen`, which returns a ticket to committed, is the only rewind and stays so in this run [127] (D17) | Partly |
 | 60 | Approving the code takes the branch's latest commit, the person's own commits included; never refused for the state of the code; no return path from the approval (3.5) [128] | `merge-accept` (`AirlockControls.ts`) accepts only a ticket whose green is current on its HEAD's tree (`AirlockClaims.ts`, `MergeQueueMarks.ts`) and refuses a predicted conflict, which `MoveOffers.ts` does not even offer; a person's commit makes the green stale, `StaleGreenRegates.ts` gates it again and a red calls the agent back | Conflicts (D22, D24) |
 | 61 | The notes of a review kept as `code-approval-notes-N.md`, an artifact that forge makes, N the review's number; earlier notes shown at every later review (3.5, 3.6) [128] | `merge-accept` carries only `ticketReference` (`ControlCommand.ts`); the mark `mergeAccepted` holds no count (`StoredProgressFile.ts`) | Missing |
-| 62 | A second review by another person, a switch off by default (3.5) [128] | None; forge has one user id, `USER` [68], so it cannot tell a second person from the first | Missing; the switch is built, the second review as B14 is answered |
+| 62 | A second review by another person, a switch off by default (3.5) [128] | None; forge has one user id, `USER` [68], so it cannot tell a second person from the first | Left out on purpose: not built now, its switch neither (section 1) |
 | 63 | Bringing the branch up to date before the approval starts, only when the person asks, by the agent that last had the code, the review gates again (3.5) [129] | `MainMergeRounds.ts` does nearly this in the job state `merging-main`, but unasked, after every passing review with merge approval on; `merge-update` merges in the control process with no agent, regates by `StaleGreenRegates.ts`, a conflict leaves the queue for the reviewer; Gaia's "Update branch" in `DetailControls.tsx` | Conflicts for the unasked merge; partly (D25) |
-| 64 | The code asked again when an agent changed it at the merge, as the next review (3.5) [130] | `AirlockAgents.ts`, `MergedTreeGating.ts`, `AirlockLandings.ts` resolve and land inside the slot with the accept kept | Missing (D23) |
+| 64 | The code asked again when an agent's change at the merge is over the lines that Approve the code sets, a setting of its own beside Re-review's, as the next review (3.5) [130] | `AirlockAgents.ts`, `MergedTreeGating.ts`, `AirlockLandings.ts` resolve and land inside the slot with the accept kept; no such setting | Missing (D23) |
 | 65 | The commit at each step of a ticket, kept in the ticket's meta file (3.14) [131] | The ends in the log as `job-ended.commit`: the build, the review, an Airlock agent's fix, the conflict re-review and the merge job (`GateSettlement.ts`, `ReviewOutcome.ts`, `AirlockAgents.ts`, `MergedTreeGating.ts`, `AirlockLandings.ts`), with `merge-landed.commit`; each job's `startCommit` in its job folder (`JobLaunch.ts`); the ticket's frontmatter `commit`. None for a person's accept; nothing gathered per ticket | Partly |
 | 66 | The meta file as an artifact a hook or compounding may ask for (3.14) [131] | No meta file; the sign-off record does not exist [75] | Missing (D26) |
 | 67 | Every recorded commit stays reachable after its branch is merged or removed (3.14) [131] | Nothing; branches are removed after landing | Missing |
@@ -1625,7 +1634,7 @@ library goes by its `CONSTITUTION.md`. That choice is question D18, and it block
 
 | Format or contract | Today | With this feature | Decisions |
 | --- | --- | --- | --- |
-| The pipeline record | `<data>/pipeline.json`, format 5, one version | A new format: the rows, hooks, lists, counts, bounds, the storage id; every applied version kept and readable | [58], [90], [91], [110] |
+| The pipeline record | `<data>/pipeline.json`, format 5, one version | A new format: the rows, hooks, lists, counts, bounds, the thresholds in lines (Re-review's, Airlock merge's after a conflict, and Approve the code's for asking again after the merge, a setting of that approval), the storage id; every applied version kept and readable | [58], [90], [91], [110], [130] |
 | The draft | `<data>/pipeline-setup.json`, format 4 | One draft for edit mode and for setup: the pipeline, the board artifacts' edits, the storage choice; six setup steps; no sources | [82], [89], [92], [118] |
 | `<data>/constitution-sources.json` | Format 1 | Removed | [89] |
 | A ticket's artifacts | `<data>/ticket-documents/<ticketId>/record.json`, format 1, and `<hash>.md` | `.forge/tickets/<ticket number>/`: the files, their earlier versions, `meta.json` | [74], [75] |
@@ -1637,12 +1646,12 @@ library goes by its `CONSTITUTION.md`. That choice is question D18, and it block
 | Board artifacts | `CONSTITUTION.md` at the project's root | `forge/constitution.md`, `forge/agents/<name>.md`, committed by forge alone | [75], [76], [85] |
 | Installed defaults | `<data>/briefs/defaults/<role>.md` | `.forge/agents/<name>.md`; a higher `INSTALL_VERSION` | [85] |
 | `code-approval-notes-N.md` | None | A ticket's artifact that forge writes at the approval of the code from the notes User gave, as written, N the number of that review; stored with the ticket's other artifacts through the same port; one per review, written or empty, with one version, since nothing changes it after its approval; matched by no "Delivers"; listed by every later review of the code | [63], [127], [128] |
-| The sign-off of the code | `mergeAccepted: true` on the task row | An entry of the sign-off record in `meta.json`, one per review: the code, the commit taken as its version, the user id, the time. The review's number is the count of these entries. Whether the code must be asked again needs no mark of its own: [131]'s entry for an agent's change at the merge, later than the newest of these sign-offs, says so. The board's store keeps only the ticket's place in the merge order | [24], [68], [78], [128], [130] |
+| The sign-off of the code | `mergeAccepted: true` on the task row | An entry of the sign-off record in `meta.json`, one per review: the code, the commit taken as its version, the user id, the time. The review's number is the count of these entries. Whether the code must be asked again needs no mark of its own: [131]'s entry for an agent's change at the merge, later than the newest of these sign-offs, with the size of that change against Approve the code's threshold, says so. The board's store keeps only the ticket's place in the merge order | [24], [68], [78], [128], [130] |
 | The ticket file | `<data>/tickets/<id>-<slug>.md` with frontmatter and body | Open: the body becomes a delivered artifact; the number, status and place stay in the board store | [78], D4 |
-| `<data>/log.jsonl` | A typed union | New kinds: a hook run and its outcome, a sign-off, an accept on a red, an edit, a hand-over, a withdrawal, a reopening (a rewind), a move by hand, an update and a rollback of the pipeline, a bring-up-to-date and a code asked again. A claim of the review record loses `handoffContradicted` | 3.14, [125], [129], [130] |
+| `<data>/log.jsonl` | A typed union | New kinds: a hook run and its outcome, a sign-off, an accept on a red, an edit, a hand-over, a withdrawal, a move by hand, an update and a rollback of the pipeline, a bring-up-to-date and a code asked again. A claim of the review record loses `handoffContradicted` | 3.14, [125], [129], [130] |
 | The Hatch | Relayed verbs per role | One more: the hand-over, with no name | [65] |
 | Talos's launch | Protocol 2 | Raised by hand if a launch or a frame changes (a turn bound, a folder to write); a secret changes neither | [55], [64] |
-| Command kinds | `ControlCommand.ts`, the contract's kinds | Sign off a file, sign off all, accept a red with a reason, edit an artifact, hand over, send findings (never from the approval of the code), run a hook again, move past a hook, reopen by rewinding to an artifact's step [127], choose resume or fresh; edit, update, discard and roll back the pipeline; set the storage | section 8 of `context-pipeline.md` |
+| Command kinds | `ControlCommand.ts`, the contract's kinds | Sign off a file, sign off all, accept a red with a reason, edit an artifact, hand over, send findings (never from the approval of the code), run a hook again, move past a hook; no kind that rewinds, since `ticket reopen` stays the only rewind [127]; edit, update, discard and roll back the pipeline; set the storage | section 8 of `context-pipeline.md` |
 | Approving the code | `merge-accept` and `merge-update` with `ticketReference` only | "Approve the code" with optional notes, taking the latest commit of the ticket's branch as the repository has it, and refused neither for a stale green nor for a predicted conflict; "Bring up to date first" and "Review it as it is" before the approval starts, the first run by an agent; no kind that sends anything back from this approval | [128], [129] |
 | Editing a ticket's artifact from a client | `ticket-edit` exists on the CLI only; the contract has `ticket-document-save` for the spec and plan | A kind of the contract that edits any artifact of a ticket, which Gaia's editor sends | [77], [88], D4 |
 | What waits on User | `BoardAttentionKind` and `MonitorAttentionKind`: six kinds, ending in `review` and `merge-accept` | Kinds for a ticket at an approval, a hook that halts for you and a hook that could not run; a changed value list is a new version of `board` and of `monitor` | [29], [32], [51] |
@@ -1723,8 +1732,8 @@ These files are touched by many packages. One package per stage owns each, and t
 | `apps/gaia/page/styles/board/pipeline.css`, `apps/gaia/page/testing/ArtboardScreens.tsx`, `apps/gaia/page/board/testing/PipelineFixture.ts` | Every screen's style, painted screen and fixture |
 | The frozen tables and the recordings | Taken again by one package, last in the stage |
 
-The owner of each, stage by stage. Stage 7's owners are named by 7.A's note, and stage 9 runs its packages one after
-the other.
+The owner of each, stage by stage. Stage 7 has no package in this run [127], and stage 9 runs its packages one after the
+other.
 
 | Hot file | 1 | 2 | 3 | 4 | 5 | 6 | 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -1961,10 +1970,10 @@ delivered with their versions, and a later hand-over without one of them withdra
 - Goal: the adapter's interface and its contract; `meta.json`, as the sign-off record and as the artifact that [131]
   makes of it; where the ticket's record and its artifacts live; who reads and writes `forge/` and the sign-off record
   in it when another storage is selected (D13); how the files adapter is listed as installed. Also the model of an
-  artifact's step [127]: when an artifact is past its step, and the state of a ticket that is rewound to a step, as
-  D17 settles it. The command that rewinds and its screens are 7.A's; this note gives only the state that 2.B's and
-  2.D's refusals read. And the artifacts that forge makes itself, which no "Delivers" names: the meta file, the notes
-  of a review (built in 5.G), and what D27 adds.
+  artifact's step [127]: when an artifact is past its step, and the state of a ticket that is rewound to a step, as D17
+  settles it. No command rewinds to a chosen step in this run and rewinding has no screen [127]; this note gives only
+  the state that 2.B's and 2.D's refusals read. And the artifacts that forge makes itself, which no "Delivers" names:
+  the meta file, the notes of a review (built in 5.G), and what D27 adds.
 - Owns: the design note.
 - Done when: the design names every call of [73], every file of [75], what stays in the board store [78], and what [100]
   takes out of the adapter's scope; it names the one call of the port that serves a hook each file it names, an artifact
@@ -1981,8 +1990,8 @@ delivered with their versions, and a later hand-over without one of them withdra
 - Done when: the contract spec passes for the adapter on files and would hold any other adapter; content is bytes; the
   adapter holds no rule of the pipeline; only the board's one writer calls it; the port refuses a new version of an
   artifact the record marks past its step, unless the ticket is rewound to it [127]. Which artifact is past its step,
-  and whether the ticket is rewound, is 2.D's model, not the adapter's. Nothing rewinds a ticket before stage 7, so
-  the spec sets the rewound state through the model.
+  and whether the ticket is rewound, is 2.D's model, not the adapter's. Nothing rewinds a ticket to a chosen step in
+  this run [127], so the spec sets the rewound state through the model.
 - Tests: the contract spec; a damaged file reads as a verdict; a spec that no code outside the adapter names a path.
 
 **2.C The board's artifacts: `forge/`** (build; effort high for the landing rule)
@@ -2054,8 +2063,9 @@ delivered with their versions, and a later hand-over without one of them withdra
   after which none of the three names the constitution's old path. It takes 2.F's lines for the prompts, the briefs and
   the templates: no `## Handoff`, no `## Review`, no `handoffContradicted`, no review that starts from the hand-over, no
   `handoff` and no `reviewText` asked of a report, and no `## Handoff` section in a new ticket's body [123], [124],
-  [125]; and 2.F's line for `Playbook.ts`, where the two controls by hand read the review round. It hands 2.C the line
-  for `InstallVersion.ts`: these briefs and templates are installed files.
+  [125]; and 2.F's line for `Playbook.ts`, where the two controls by hand read the review round, and its line for
+  `apps/forge/docs/cli.md`, whose table of `review-stats` loses "claims contradicting the handoff" [124]. It hands 2.C
+  the line for `InstallVersion.ts`: these briefs and templates are installed files.
 - Decisions: [64], [65], [123], [124], [125].
 - Done when: a fake agent that writes two files and hands over gets both stored and a missing third named; a file that
   matches nothing is ignored; a missing expected file at the end is a failed pass; a search of
@@ -2088,7 +2098,8 @@ delivered with their versions, and a later hand-over without one of them withdra
   with its frozen problems, `apps/forge/cli/hephaestus/HephaestusWording.ts` and the fixture
   `apps/forge/src/services/hephaestus/testing/CrossingStageRun.ts`.
 - Hands over: its lines for `TicketAcceptanceUtil.ts`, `TicketHandoffUtil.ts` and the log's review record to 2.D; for
-  `Landing.ts` to 2.C; for the prompts, the briefs and the templates, and for `Playbook.ts`, to 2.E.
+  `Landing.ts` to 2.C; for the prompts, the briefs and the templates, for `Playbook.ts` and for the `review-stats` table
+  of `apps/forge/docs/cli.md`, to 2.E.
 - Decisions: [16], [19], [20], [47], [53], [63], [70], [123], [124], [125], [126].
 - A review that does not hold. Today it ends `does-not-hold`, the ticket goes back to `in-progress`, and the builder
   that takes it back is sent the newest `## Review` section. The frozen table of 0.C holds that move. With no section
@@ -2108,18 +2119,22 @@ delivered with their versions, and a later hand-over without one of them withdra
   prints no line for it; no report has a `handoff` or a `reviewText`, as the next point says; nothing in the code names
   a reviewer's or a builder's file; a builder's and a reviewer's first message holds the declared context as labelled
   data and any other file as the path of a copy it can only read; the frozen table of 0.C holds.
-- The two report fields. A field that every report must fill is a hand-over and a review account that forge asks for
-  itself, whatever the instructions say, and with the sections gone nothing uses either: that is against [124] and
-  [126]. So the builder's `handoff` and the reviewer's `reviewText` leave the schemas of `ReportSchemas.ts`, and no
-  prompt, brief or template asks for one (2.E, on 2.F's lines). A report keeps what forge itself acts on: the outcome,
-  the commit, the Acceptance with its evidence, the gates, the claims and the findings. The refusal of a merge whose
-  conflict re-review does not hold names the items that do not hold and the findings of that review's record, where it
-  shows `reviewText` today (`AirlockAgents.ts`). A session at its bound is still told to commit what is green and to
-  report `wound-down`; it is asked for no account of where it stopped, which nothing reads. On a crossing ticket the two
-  fields carry work from one stage to the next, so what becomes of them there follows D1: where entities go or are
-  frozen, the package builder's and the adapt builder's `handoff`, the package reviewer's `reviewText` and the stage
-  statement's copy of it go with the stages; where the stages stay, the owner's answer says what a stage passes to the
-  next, since [123] ends the part of `## Handoff` that carries it today.
+- The two report fields. [124] decides the builder's: forge needs no hand-over to work, so the builder's `handoff`
+  leaves the schemas of `ReportSchemas.ts` and `BuildReport.ts` reads it no more; the reviewer's report loses
+  `handoffContradicted`, and the review statistic that counts it goes (`ReviewRecord.ts`, `ReviewOutcome.ts`,
+  `ReviewStatistics.ts`, `review-stats`, and on 2.F's lines 2.D's `ReviewRecordFieldsUtil.ts` and 2.E's
+  `ReviewPrompt.md` and `apps/forge/docs/cli.md`). The reviewer's `reviewText` goes too, which no decision names: a
+  field that every report must fill is a review account that forge asks for itself, whatever the instructions say, and
+  with `## Review` gone nothing uses it, against [124] and [126]. No prompt, brief or template asks for either (2.E, on
+  2.F's lines). A report keeps what forge itself acts on: the outcome, the commit, the Acceptance with its evidence, the
+  gates, the claims and the findings. The refusal of a merge whose conflict re-review does not hold names the items that
+  do not hold and the findings of that review's record, where it shows `reviewText` today (`AirlockAgents.ts`). A
+  session at its bound is still told to commit what is green and to report `wound-down`; it is asked for no account of
+  where it stopped, which nothing reads. On a crossing ticket the two fields carry work from one stage to the next, so
+  what becomes of them there follows D1: where entities go or are frozen, the package builder's and the adapt builder's
+  `handoff`, the package reviewer's `reviewText` and the stage statement's copy of it go with the stages; where the
+  stages stay, the owner's answer says what a stage passes to the next, since [123] ends the part of `## Handoff` that
+  carries it today.
 - Tests: a landing of a reviewed ticket with each verdict of the Acceptance (accounted for, unaccounted, waived) read
   from the record; the builder's resume after a review that does not hold; the round of the two controls by hand
   after two reviews; a report that holds a `handoff` or a `reviewText` is refused as any report with a field its
@@ -2284,20 +2299,22 @@ and is asked again for the one whose version changed. 5.B owns it.
 **5.A Approvals in the record** (build)
 
 - Goal: an approval's two lists in the record and the draft; the two fixed rows of "Approve the code", "The code of the
-  ticket" and "Notes of earlier reviews"; the switch of the second review; `meta.json` as an entry a hook may name.
+  ticket" and "Notes of earlier reviews"; Approve the code's threshold in lines for asking again after the merge [130];
+  `meta.json` as an entry a hook may name.
 - Owns: in this stage `Pipeline.ts` with its validation and the draft's edit files. It takes 5.H's lines for
-  `meta.json`. The second review's switch is its own and waits for no answer: one setting of "Approve the code", off
-  unless a board turns it on, which is the owner's in [128]. What the flow does with a switch that is on is 5.G's,
-  as B14 is answered.
-- Decisions: [23], [67], [102], [128], [131].
+  `meta.json`. The threshold for asking again after the merge is its own: one setting of "Approve the code", a number of
+  lines, beside Airlock merge's re-review threshold; 5.G reads it. The second review's switch is not built [128]
+  (section 1).
+- Decisions: [23], [67], [102], [128], [130], [131].
 - Done when: each list selects only from what earlier steps and hooks deliver, and the two fixed rows of "Approve the
-  code" are always there and cannot be removed [128]; the record and the draft hold the second review's switch of
-  "Approve the code", off in a new approval, and no other approval has it; picking a file that is in the other list
-  moves it; an approval without a file to sign off is refused; a Delivers entry that an approval names cannot be removed
-  [96]; the refusal of [23] and [67] that 4.A built lets a hook's Context or Reads name `meta.json`, which no step
-  delivers [131], and still refuses it in a step's Context and in an approval's lists; a "Delivers" entry with one of
-  the two names that forge delivers itself, `meta.json` or a `code-approval-notes-N.md`, is refused as a name another
-  step delivers [66], [127] (how an entry with `*` is compared with them is part of question C6).
+  code" are always there and cannot be removed [128]; the record and the draft hold the threshold of "Approve the code"
+  for asking again after the merge, a whole number of at least 1 that starts at the value of Airlock merge's re-review
+  threshold (B16), and no other approval has it; nothing holds a switch of a second review; picking a file that is in
+  the other list moves it; an approval without a file to sign off is refused; a Delivers entry that an approval names
+  cannot be removed [96]; the refusal of [23] and [67] that 4.A built lets a hook's Context or Reads name `meta.json`,
+  which no step delivers [131], and still refuses it in a step's Context and in an approval's lists; a "Delivers" entry
+  with one of the two names that forge delivers itself, `meta.json` or a `code-approval-notes-N.md`, is refused as a
+  name another step delivers [66], [127] (how an entry with `*` is compared with them is part of question C6).
 
 **5.B Sign-offs in the flow** (build; effort high)
 
@@ -2327,12 +2344,12 @@ and is asked again for the one whose version changed. 5.B owns it.
   D26 settles, on 5.H's line for `Playbook.ts`; a waiting ticket holds no slot and is an attention entry; the stage's
   "End to end" spec passes on the merged work of 5.A, with the cases that 5.G and 5.H name.
 
-**5.G The approval of the code** (design, then build; effort high; needs B14 to B16 and D21 to D25)
+**5.G The approval of the code** (design, then build; effort high; needs B15, B16 and D21 to D25)
 
 - Goal: [128] to [130]. "Approve the code" takes the branch's latest commit and keeps optional notes as
-  `code-approval-notes-N.md`; the review count; what the flow does with the second review's switch, as B14 is
-  answered; bringing the branch up to date before the approval starts, in place of the merge forge makes by itself
-  today; asking again after an agent changed the code at the merge. No return path from this approval.
+  `code-approval-notes-N.md`; the review count; bringing the branch up to date before the approval starts, in place of
+  the merge forge makes by itself today; asking again after an agent's change at the merge that is over the board's
+  threshold in lines. No return path from this approval.
 - The design note comes first, after the owner answered D22 to D25. It says, for each of the four parts, what today's
   code becomes: the accept (4.1, "The approval of the code today"), the state `merging-main` and `merge-update`
   (4.1, "Bringing a branch up to date today"), the stale-green regate, and the Airlock's conflict path (4.1, "A
@@ -2345,9 +2362,9 @@ and is asked again for the one whose version changed. 5.B owns it.
 - Hands over: to 5.B its lines for `AirlockControls.ts` (`merge-accept`, `merge-update`), `MergeQueueMarks.ts`,
   `AirlockClaims.ts`, `MoveOffers.ts`, `Playbook.ts`, `Board.ts`, the log's types and the command files; to 5.H its
   lines for `GateSettlement.ts` and `ReviewOutcome.ts`, where a passing review or a gated build moves its job to
-  `merging-main` today; to 5.E its line for the node `merge-before-human-code-review` of `PipelineFlowGraph.ts`,
-  where 1.F left that file standing. It takes 5.H's lines for `AirlockAgents.ts`, `AirlockLandings.ts` and
-  `MergedTreeGating.ts`. The second review's switch in `Pipeline.ts` is 5.A's own, and 5.G only reads it.
+  `merging-main` today; to 5.E its line for the node `merge-before-human-code-review` of `PipelineFlowGraph.ts`, where
+  1.F left that file standing. It takes 5.H's lines for `AirlockAgents.ts`, `AirlockLandings.ts` and
+  `MergedTreeGating.ts`. The threshold for asking again in `Pipeline.ts` is 5.A's own, and 5.G only reads it.
 - Decisions: [24], [53], [68], [121], [128], [129], [130].
 - Done when:
   - Approving. It takes the latest commit of the ticket's branch as the repository has it, the person's own commits
@@ -2364,19 +2381,17 @@ and is asked again for the one whose version changed. 5.B owns it.
     agent that last had the code, then the review gates, or the build's gates where Review is off, and the approval
     starts only after them. A red gate, a conflict that is not resolved and a run that could not run end as D25
     settles. "Review it as it is" starts the approval on the branch as it is.
-  - Asked again. With the approval of the code on, an agent's change at the merge puts the code before User again as
-    the next review, after the merge gates; with it off nothing is asked. What happens to the merge slot during that
-    wait, and after the new sign-off when the main line moved, is as D23 settles.
-  - The second review, as the owner answers B14. Where it runs now: only with its switch on and the code changed at
-    the first review, both sign-offs carry `USER`, and nothing refuses the same person twice. Where it waits for
-    people to have an identity: no path of a second review is built, and approving ends the approval with the switch
-    on as with it off.
-- Tests: the review count over several reviews; an empty review's empty file; a second review, or where B14 has it wait
-  a switch that is on and starts none; an accept of a branch whose green is stale and of one git predicts a conflict
-  for; a person's commit that is not gated again; a passing review that merges nothing unasked; a bring-up-to-date with
-  a clean merge, with a conflict, with a red gate and for a ticket of a track; a conflict fix at the Airlock with the
-  approval on and off, and with the main line moving while User is asked again. The stage's "End to end" spec gains one
-  case, the accept of a branch with a person's commit, which 5.B writes.
+  - Asked again. With the approval of the code on, an agent's change at the merge that is over Approve the code's
+    threshold in lines puts the code before User again as the next review, after the merge gates; a change at or under
+    the threshold, or the approval off, asks nothing. What happens to the merge slot during that wait, and after the new
+    sign-off when the main line moved, is as D23 settles.
+  - No second review. Approving ends the approval; no path of a second review by another person is built [128].
+- Tests: the review count over several reviews; an empty review's empty file; an accept of a branch whose green is stale
+  and of one git predicts a conflict for; a person's commit that is not gated again; a passing review that merges
+  nothing unasked; a bring-up-to-date with a clean merge, with a conflict, with a red gate and for a ticket of a track;
+  a conflict fix at the Airlock over and under the threshold, with the approval on and off, and with the main line
+  moving while User is asked again. The stage's "End to end" spec gains one case, the accept of a branch with a person's
+  commit, which 5.B writes.
 
 **5.H The commits of a ticket** (design, then build; needs B17, B19, B20, D26)
 
@@ -2441,17 +2456,18 @@ and is asked again for the one whose version changed. 5.B owns it.
   red with a reason, edit an artifact of a ticket, send findings, and drive the edit session for any markdown artifact,
   in place of the `ticket-document-*` kinds; for the approval of the code the summary (branch, commits, files with their
   counts, how far behind the main line, the gates), the notes, the review's number, "Approve the code" with notes,
-  "Bring up to date first", "Review it as it is" and the attention kind for a code asked again [128] to [130]; the
-  second review's switch in the approval's definition, whatever B14's answer; and `meta.json`, with the source "Kept by
-  forge", among what a hook's Context or Reads may add, for which it takes 5.H's lines [131].
+  "Bring up to date first", "Review it as it is" and the attention kind for a code asked again [128] to [130]; Approve
+  the code's threshold for asking again after the merge in the approval's definition [130]; and `meta.json`, with the
+  source "Kept by forge", among what a hook's Context or Reads may add, for which it takes 5.H's lines [131].
 - Owns: as 1.F and 1.G, in this stage; Gaia's `apps/gaia/page/board/shell/WaitingOnUser*`.
 - Done when: each addition has its mapper, its registry entry and its recording; the endpoint
   `tickets/{ticketId}/documents` is gone or serves nothing the artifacts endpoint lacks.
 
 **5.F Gaia: approvals** (build)
 
-- Goal: PD10, PD11, PD21, PD22, PD25; TK1, TK3, TK4, TK7, TK9 to TK13; ED3, ED7. PD22 draws the second review's
-  switch whatever B14's answer; TK12, the second review, is built only where the answer has it run now.
+- Goal: PD10, PD11, PD21, PD22, PD25; TK1, TK3, TK4, TK7, TK9 to TK11, TK13; ED3, ED7. PD22 has the field "Asked again
+  after the merge" [130]. PD22's switch of the second review and TK12 are drawn for later and not built [128]: the
+  dialog leaves the switch out until people have an identity.
 - Owns: the ticket page's approval and the approval dialogs; the editor's use for a ticket's artifact under
   `apps/gaia/page/board/views/documents/`; the controls of today's merge accept and update, which move to the approval
   of the code: in `apps/gaia/page/board/views/detail-panel/` the files `DetailControls.tsx`, `DetailControlsModel.ts`,
@@ -2554,39 +2570,13 @@ build gate returns the work at most its count, and a gate step set to halt waits
 
 ### Stage 7. Reopening
 
-A person notices: an accepted plan can change without starting over.
-
-End to end: a default spec in which an accepted plan is reopened while a build runs, the build stops at the end of its
-turn, and each of User's two choices leads where [15] says. 7.A's note names the package of 7.B that owns it.
-
-Reopening is the rewind of [127]: the pipeline of a ticket is rewound to the step that makes an artifact, the artifact
-can be edited again there, and nothing later rewrites it. Stages 2 and 5 built the refusals of a change past its step
-and the state of a rewound ticket (2.A, 2.D, 2.B, 5.B, 5.D, 5.F); until this stage nothing sets that state. This stage
-builds the command that rewinds, what the rewind does to the later phases, and its screens.
-
-**7.A Reopening** (design; effort high; needs D17)
-
-- Goal: the rewind of a ticket's pipeline to an artifact's step, on the state that 2.A designed: who may ask for it
-  and until when (the merge queue, [41]); what it does to the artifacts and the sign-offs of later steps, and to a
-  ticket that waits at a later hook or approval; the rewind of the ticket's own step [123]; later finished phases
-  that update in order [15]; the halted build and its choice; what each screen shows. No screen of the specification
-  draws it, so the design step includes the owner.
-- Owns: the design note, which also cuts 7.B into packages with their owners of the hot files and of the stage's "End
-  to end" spec.
-- Decisions: [15], [24], [27], [41], [123], [127].
-- Done when: the note names each control and what it sends, the owner has confirmed the screens, every phase and
-  hook point has a row for what a rewind to each earlier step does to it, and every sub-question of D17 has its
-  answer in the note.
-
-**7.B Build** (after 7.A)
-
-- Owns: as 7.A's note cuts it.
-- Decisions: [15], [24], [27], [41], [123], [127].
-- Done when: a rewind sets the ticket's pipeline back to the artifact's step, and only then do the refusals of 2.B,
-  2.D, 5.B and 5.D lift and does the editor of 5.F open the artifact for editing; without a rewind every one of them
-  still refuses; an artifact can be reopened until its ticket enters the merge queue and not after; each later
-  finished phase updates in order and none restarts; a hook runs again only where what it reads changed; a running
-  build stops at the end of its turn and waits for User's choice; the rewind is on record.
+Not built in this run. [127] gives rewinding no screen for now: forge's command that reopens a ticket, `ticket reopen`,
+is all there is, and it stays as it is. A control in Gaia that picks the step to rewind to is a later round (section 1),
+and with it go the command behind that control, what a rewind does to the later phases that update in order [15], the
+halted build and User's choice between resuming and starting fresh, and the reopening of an accepted artifact until its
+ticket enters the merge queue [41]. Stages 2 and 5 still build the refusals of a change past its step and the state of a
+rewound ticket (2.A, 2.D, 2.B, 5.B, 5.D, 5.F), for that round to use; in this run nothing sets that state, and every
+change to an artifact past its step is refused.
 
 ### Stage 8. Setting up a board
 
@@ -2623,12 +2613,13 @@ version 1, and one that comes back to a setup left at its third step. 8.C owns b
   the ticket's own document in "You also see". Whether the builder's and the reviewers' Context holds the ticket's
   own document is D20.
 - Done when: the skill names the step Pipeline and `forge/constitution.md`, no source, and the approvals as lists of
-  files; a spec over the pipeline that a setup starts from, on each route, finds an empty Delivers for the builder,
-  the reviewer and the second reviewer, no file of the builder or of an earlier reviewer in a reviewer's Context, the
-  ticket's own document in their Context as D20 settles, the second review's switch off, and under "You also see" of
-  Approve the code `spec.md`, or `ticket.md` on the route "Single ticket"; the skill tells the pipeline agent to
-  propose none of these files unless User asks for one; `apps/forge/cli/InstalledSurface.spec.ts` holds;
-  `INSTALL_VERSION` is raised and the install recording taken again.
+  files; a spec over the pipeline that a setup starts from, on each route, finds an empty Delivers for the builder, the
+  reviewer and the second reviewer, no file of the builder or of an earlier reviewer in a reviewer's Context, the
+  ticket's own document in their Context as D20 settles, Approve the code's threshold for asking again after the merge
+  at the value of Airlock merge's re-review threshold, and under "You also see" of Approve the code `spec.md`, or
+  `ticket.md` on the route "Single ticket"; the skill tells the pipeline agent to propose none of these files unless
+  User asks for one; `apps/forge/cli/InstalledSurface.spec.ts` holds; `INSTALL_VERSION` is raised and the install
+  recording taken again.
 
 **8.C Apply** (build)
 
@@ -2671,11 +2662,11 @@ finds no reader of a removed thing and `bun run verify` is green.
 **9.B Documents and rules** (mechanical): `apps/forge/docs/cli.md`, `glossary.md`, `reference/hephaestus-api.md`,
 `reference/refusals.md`, `concepts/`; `apps/gaia/docs/design/screens.md`, `board.md`, `README.md` (the row of
 `pipeline.md`), `pipeline.md` (its "Built in" and "Held by" lines, "Not built yet" removed, `review-dark.md` corrected
-to `dark-mapping.md`, and each open point the owner has answered taken out of "Open, for the owner", point 7's question
-of the second review with B14's answer among them), `contracts.md`, `forge-requirements.md`; `.claude/rules/forge.md`,
-`gaia.md` (rules 7 and 10), `skills.md`; `docs/monorepo/context-pipeline.md` sections 1 and 3 to 11 and the storage
-paragraph of `docs/monorepo/hephaestus-talos.md` made true. Done when no statement that section 2 of this handoff lists
-as outdated is still in a tracked document.
+to `dark-mapping.md`, and each open point the owner has answered taken out of "Open, for the owner"), `contracts.md`,
+`forge-requirements.md`; `.claude/rules/forge.md`, `gaia.md` (rules 7 and 10), `skills.md`;
+`docs/monorepo/context-pipeline.md` sections 1 and 3 to 11 and the storage paragraph of
+`docs/monorepo/hephaestus-talos.md` made true. Done when no statement that section 2 of this handoff lists as outdated
+is still in a tracked document.
 
 **9.C Versions and recordings** (mechanical): the system version, `INSTALL_VERSION`, the Talos protocol, Gaia's
 versions; every recording; the root's verify. Done when no recording is stamped `authored` and the supported-forge
@@ -2806,8 +2797,7 @@ without the answer.
 ### B. The run's own or drawn, to confirm with the owner
 
 Each of these binds the build as written, and none is the owner's own decision yet (section 2, "The order of
-authority"). B14 is of another kind: what stands there is one sentence of [128], and what follows from it is a
-question with two answers, which neither [128] nor the specification's open point 7 decides.
+authority").
 
 | # | What stands until the owner says otherwise | Decision |
 | --- | --- | --- |
@@ -2822,15 +2812,15 @@ question with two answers, which neither [128] nor the specification's open poin
 | B10 | A ticket at an approval asks for each file of "You must sign off" by itself, one button signs all that are still open, and the ticket goes on when each is signed off. [102] confirms the two lists, not this | [80] |
 | B11 | Where tickets' artifacts are stored is one setting, "Stored in", that lists what is installed on the machine; choosing another on a board that has tickets asks once. [100] answered its open parts | [81] |
 | B12 | What [86], [89] and [94] left of the setup: six steps with one question each; the step names take the place of the forge's tabs; the pipeline step is the edit screen with the tag "Proposed"; the agent's panel beside every step but Apply; Apply names what it commits and where tickets are kept | [82] |
-| B14 | While forge knows one user it cannot tell a second person from the first. The question that follows: what does the second review do until people have an identity? Either it runs now: with the switch on and the code changed at the first review a second review is asked, both sign-offs carry `USER`, and nothing refuses the same person as second reviewer. Or it waits for people to have an identity: a switch that is on starts no second review, and the owner says what the dialog shows of the switch meanwhile. Built whatever the answer: the switch and its stored setting, off unless a board turns it on, so a person working alone is asked once (5.A, 5.E, PD22 in 5.F, 8.B). Waits for the answer: the second review itself, in the flow (5.G) and on the screen (TK12 in 5.F) | [128], [8], [49] |
 | B15 | The screen shows how far the branch is behind the main line ("3 commits behind `main`"); where the Review phase is off, bringing it up to date runs the build's gates | [129] |
-| B16 | The code is asked again for any change an agent made at the merge, however small, and the person is shown what changed since their sign-off | [130] |
+| B16 | The threshold for asking again after the merge starts at the value of "Re-review after a conflict", and the person is shown what changed since their sign-off. Settled by [130]: the code is asked again only for a change over the lines the board sets, not for any change however small | [130] |
 | B17 | The meta file of [131] is the ticket's `meta.json` of [75], the file that also holds the sign-offs | [131], [75] |
 | B19 | A commit is recorded at the start and the end of each step that can change the code | [131] |
 | B20 | Forge keeps every recorded commit reachable after the branch is merged or removed; the mechanic, a ref per recorded commit, is to be designed | [131] |
 
-B1, B13 and B18 are settled by the owner and gone: the merge's gates run at the Airlock under "Run merge gates"
-[114]; every review of the code has its notes file, empty or not [128]; and forge delivers a meta file next to the
+B1, B13, B14 and B18 are settled by the owner and gone: the merge's gates run at the Airlock under "Run merge gates"
+[114]; every review of the code has its notes file, empty or not [128]; the second review by another person is not built
+now, its switch included, and waits for people to have an identity [128]; and forge delivers a meta file next to the
 ticket, adds to it as the steps pass, and a hook may be given it [131]. What [131] itself marks as the run's own stays
 open in B17, B19 and B20.
 
@@ -2874,7 +2864,7 @@ file at all and give Re-review's Context none.
 | D14 | **Forge's defaults.** The file names `spec.md`, `ticket.md`, `plan.md`, the bounds of 40 and 60 turns and a gate step's count of 3 are drawn as examples. Are they forge's defaults? The builder and the reviewers deliver no file by default [124]. Today's count is 2. How the machine lists installed storages [78] is not designed either; only "Files" is built | 1 |
 | D15 | **Refusal 4 of [23] after [53].** "A hook set to return the work that reads nothing its phase delivered." The screens let a hook that reads the code land after the review. Does the code count as what Build and Review deliver? | 4 |
 | D16 | **The CLI and versions.** The `gate` verbs write the pipeline directly today. Does each such write make a version, or go through the draft? A mechanic, but "Version N, applied by you" shows it | 1 |
-| D17 | **Reopening is a rewind, and the rewind has no design.** [127] makes the reopening of an accepted artifact [15], [41] a rewind of the pipeline to the artifact's step, and makes that rewind the only way to change any artifact past its step, the ticket included [123]. Open, in the order the build needs them: (a) an artifact that no approval accepted, which [15] and [41] do not cover: is it rewound the same way, and until when; (b) what a rewind does to the artifacts that later steps delivered (are they at their step again, so that the step may deliver them anew, or withdrawn), to their sign-offs, and to a ticket that waits at a later hook or approval with no build running; (c) what rewinding the ticket's own step does to a committed ticket: today only `ticket unready` returns one to draft, and only before a job took it; (d) how "rewound to that step" goes with [15]'s later phases that update "and never a restart"; (e) the specification draws no control for a rewind and no choice between "resume" and "start fresh". (a) to (c) shape the state that 2.A designs; (d) and (e) are 7.A's | 2 |
+| D17 | **Reopening is a rewind, and the rewind has no design.** [127] makes the reopening of an accepted artifact [15], [41] a rewind of the pipeline to the artifact's step, and makes that rewind the only way to change any artifact past its step, the ticket included [123]. Open, in the order the build needs them: (a) an artifact that no approval accepted, which [15] and [41] do not cover: is it rewound the same way, and until when; (b) what a rewind does to the artifacts that later steps delivered (are they at their step again, so that the step may deliver them anew, or withdrawn), to their sign-offs, and to a ticket that waits at a later hook or approval with no build running; (c) what rewinding the ticket's own step does to a committed ticket: today only `ticket unready` returns one to draft, and only before a job took it; (d) how "rewound to that step" goes with [15]'s later phases that update "and never a restart"; (e) is settled by [127]: rewinding gets no screen for now, and `ticket reopen` stays the only rewind. (a) to (c) shape the state that 2.A designs, (b) also for what `ticket reopen` does to it; (d) waits for the later round of a control that picks the step (section 1, stage 7) | 2 |
 | D18 | **Where the dark mapping's values go.** `dark-mapping.md` gives dark values for tokens the design-system library already has, with other values (`--bg` #202020 against #101318, `--link` #ff7a2e against #ffa46e, the success and failure tones), a light `--err-tint` that differs, an `--overlay` that is a popover's ground where the library's is the scrim, and names the repository lacks (the table of 4.3). Do these values become the library's dark theme, for all of Gaia and every board view, or are they tokens of the pipeline's screens alone, beside a board that stays on the library's dark theme? | 1 |
 | D19 | **The colour guidelines.** [60], [61] and [98] change "the colour guidelines" (FC2, the token table, section 0.1), and [98] has the phase bar and wash values "entered in the guidelines as drawn". The guidelines are an untracked file in the evidence folder (section 2). Does the owner want them tracked, or does `apps/gaia/docs/design/components.md` take the phase tokens, the change of FC2 and the count pill's exception? | 1 |
 | D20 | **The ticket's own document in the Context of the builder and the reviewers.** [125] gives a reviewer the plan, the test criteria, the constitution and the code, and the screens give the builder `plan.md` and `constitution.md`. Neither names `ticket.md` or `spec.md`. On the route "Single ticket", the route of a new board [42], there is no plan and no test criteria, so by [16] the builder and the reviewers would get the constitution and the code only, while the reviewer accounts for the Acceptance. Today both get the ticket. Does the pipeline forge proposes put `ticket.md` in their Context on "Single ticket", and `spec.md` on "Spec, then plan"? | 6 |
@@ -2942,18 +2932,17 @@ The first two run in the first turn; the third in the turn after User's answers.
    view, editor and setup; the design system and the style contract. One more reader checks section 3 against decisions
    1 to 131, decision by decision. Output: packages 0.A and 0.D done, a corrected handoff, and the corrected row of
    `apps/gaia/docs/design/README.md` (section 0).
-2. **The owner's questions.** From section 0, section 9 and the drift, build one list. The two things of section 0
-   come first. The blocking questions come next: D1, D2, D4, D6, D10, D14, D16, D18 and D19 for stage 1, and D8, D13,
-   D17, D26 and D27 for the design of 2.A, with D28 for 2.F. Then the disagreements that shape the record (C6, C7),
-   then the questions of the approval of the code, which 5.G's design waits for (B14 to B16, D21 to D25), then the
-   rest. Each is a question of behaviour with two to four options, what each option costs, and a recommendation. The
-   turn ends here, with the list: no subagent asks User, and nothing is designed before the answers. When User has
-   answered, write each answer into `docs/monorepo/context-pipeline.md` section 2 as a new decision, saying what it
-   changes. Output: package 0.B done, once the answers are recorded.
-3. **Design stage 1 and stage 2** (only after 0.B). Two design subagents at high effort write the notes of 1.A (the
-   record, its versions and its draft, with its three lists) and 2.A (storage and artifacts); a third writes the frozen
-   table's plan of 0.C. Then two adversarial reviewers per note: one holds it against every decision and the
-   specification's dialogs, one against the code and the rules of section 6. A note is done when each finding is fixed
-   or answered. Output: the notes in `docs/monorepo/context-pipeline-implementation/`, and the cut of stage 1 into
-   packages with the hot files' owners as section 7 names them, in worktrees only where section 0's standing yes was
-   given.
+2. **The owner's questions.** From section 0, section 9 and the drift, build one list. The two things of section 0 come
+   first. The blocking questions come next: D1, D2, D4, D6, D10, D14, D16, D18 and D19 for stage 1, and D8, D13, D17,
+   D26 and D27 for the design of 2.A, with D28 for 2.F. Then the disagreements that shape the record (C6, C7), then the
+   questions of the approval of the code, which 5.G's design waits for (B15, B16, D21 to D25), then the rest. Each is a
+   question of behaviour with two to four options, what each option costs, and a recommendation. The turn ends here,
+   with the list: no subagent asks User, and nothing is designed before the answers. When User has answered, write each
+   answer into `docs/monorepo/context-pipeline.md` section 2 as a new decision, saying what it changes. Output: package
+   0.B done, once the answers are recorded. 3. **Design stage 1 and stage 2** (only after 0.B). Two design subagents at
+   high effort write the notes of 1.A (the record, its versions and its draft, with its three lists) and 2.A (storage
+   and artifacts); a third writes the frozen table's plan of 0.C. Then two adversarial reviewers per note: one holds it
+   against every decision and the specification's dialogs, one against the code and the rules of section 6. A note is
+   done when each finding is fixed or answered. Output: the notes in `docs/monorepo/context-pipeline-implementation/`,
+   and the cut of stage 1 into packages with the hot files' owners as section 7 names them, in worktrees only where
+   section 0's standing yes was given.

@@ -502,6 +502,9 @@ configuration, which a board changes. Decisions 123 and 127 to 131 are the rules
      is decided by its instructions, as for any file an agent writes. Forge's default instructions for the
      builder and the reviewers name no hand-over and no review account, so in the pipeline forge proposes their
      "Delivers" is empty. A board that wants one writes it into its copy of the instructions and adds the file.
+     Forge itself needs no hand-over to work, so what today's forge has for it goes: the builder's report loses
+     its hand-over text, the reviewer's report loses the mark that says a claim contradicted the hand-over, and
+     the review statistic that counts those marks goes with it.
 125. Configuration: in the pipeline forge proposes, a review is independent. The reviewer's context is the plan,
      the test criteria, the constitution and the code; a second reviewer's is the same. Neither gets what the
      builder or an earlier reviewer delivered. A board may add such an artifact to a reviewer's context, as any
@@ -516,7 +519,8 @@ configuration, which a board changes. Decisions 123 and 127 to 131 are the rules
      that step, and the artifact can be edited again there; nothing later rewrites it. This is what "frozen" means
      in decision 123, and it is how decisions 15 and 41 hold: reopening an accepted artifact is a rewind to its
      step, possible until the ticket enters the merge queue. What is learned later, without a rewind, goes into a
-     new artifact.
+     new artifact. Rewinding gets no screen for now: forge's command that reopens a ticket is all there is, and
+     a control in Gaia that picks the step to rewind to is a later round.
 128. An approval is worked at until the person is satisfied. At the approval of the spec and of the plan the person
      changes the spec and the plan (decisions 14 and 27). At the approval of the code the person changes the code
      where they see fit. That review is not done in forge's screens: the person reads and changes the code with
@@ -531,8 +535,9 @@ configuration, which a board changes. Decisions 123 and 127 to 131 are the rules
      `code-approval-notes-N.md`, where N is the number of that review. Every review shows the person the notes of
      the reviews before it, as artifacts among those the approval lets them see.
      A second review by a person, after the first one changed the code, is configuration: off unless a board
-     switches it on. A person working alone does not review their own work again. The run's own, to confirm:
-     while forge knows one user (decisions 8 and 49) it cannot tell a second person from the first.
+     switches it on. A person working alone does not review their own work again. It is not built now: forge
+     knows one user (decisions 8 and 49) and cannot tell a second person from the first. It waits for people to
+     have an identity; its switch and its screen are drawn for then.
 129. Before the approval of the code starts, the person can have the code brought up to date: the agent that last
      had the code merges the main line into the ticket's branch, clears up what that breaks, and the review's
      gates run again. So what the person reviews can go into the main line as it is. It is the person's choice;
@@ -540,10 +545,12 @@ configuration, which a board changes. Decisions 123 and 127 to 131 are the rules
      the approval has not started until the branch is up to date. The run's own, to confirm: the screen shows how
      far the branch is behind the main line; where the Review phase is off the build's gates run instead.
 130. A sign-off of the code holds for the code that was signed off. Where the merge, after that sign-off, needed an
-     agent to change the code (a conflict with the main line that an agent resolved), the code is put before the
-     person again and signed off again, when the approval of the code is on. With that approval off nothing is
-     asked. This is another review in the count of decision 128. The run's own, to confirm: it holds for any
-     change an agent made at the merge, however small; the person is shown what changed since their sign-off.
+     agent to change the code (a conflict with the main line that an agent resolved), and that change is over a
+     number of lines the board sets, the code is put before a person again and signed off again. It applies only
+     where a person reviewed the code in the first place: with the approval of the code off nothing is asked. This
+     is another review in the count of decision 128. The number of lines is a setting of its own, beside the one
+     for an agent's re-review after a conflict. The run's own: it starts at the same value; the person is shown
+     what changed since their sign-off.
 131. Forge keeps, for every ticket, the commit the code was on at each step of the pipeline: where the builder
      left it, after the reviewer, after a second reviewer, after each approval of the code by a person, after an
      agent's change at the merge, and what was merged. So it can be worked out afterwards what each step added:
