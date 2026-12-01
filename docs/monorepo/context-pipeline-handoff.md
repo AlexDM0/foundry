@@ -116,7 +116,7 @@ Also out of scope:
 
 A later source never overrides an earlier one.
 
-1. **`docs/monorepo/context-pipeline.md`, as it is in this worktree.** Its section 2 holds decisions 1 to 131. A later
+1. **`docs/monorepo/context-pipeline.md`, as it is in this worktree.** Its section 2 holds decisions 1 to 131, and from 132 on the owner's answers to this run's questions. A later
    decision wins over an earlier one where it says it changes it. Decisions 97 to 122 are the owner's answers of 30
    November 2026, and 123 to 131 of 1 December. Sections 3 to 11 of the same file were written before decisions 62 to
    131 and lose to section 2 wherever they disagree.
@@ -454,8 +454,9 @@ says so and points at a question of section 9.
 - Setting up works the same way: the draft is kept as the person goes, and nothing reaches the repository before "Apply
   pipeline", which makes version 1 [92], [89]. While a pipeline is applied, "Back" is disabled [122]. When the main line
   moved since the snapshot, forge applies on the new main line by itself (spec: "Apply").
-- Not settled: whether a version holds the content of the board artifacts, so that a rollback restores them too
-  (question D6).
+- A version is independent of the content of the board artifacts [132]: it holds the pipeline itself, a rollback
+  restores the pipeline only and changes no file under `forge/`, and a change of a board artifact by a pull makes no
+  new version. "Update pipeline" still commits the changed board artifacts with the new version [92].
 
 ### 3.3 Steps and their kinds
 
@@ -1812,7 +1813,7 @@ A person notices nothing.
 - Goal: settle section 9 before a design rests on it.
 - Owns: `docs/monorepo/context-pipeline.md` section 2, where each answer is added as a new decision in the owner's
   meaning, with what it changes.
-- Done when: the questions that block stage 1 and the design of stage 2 are answered (D1, D2, D4, D6, D8, D10, D13,
+- Done when: the questions that block stage 1 and the design of stage 2 are answered (D1, D2, D4, D8, D10, D13,
   D14, D16, D17, D18, D19, D26, D27); every other question is answered or tied to the stage that needs it. D28 is
   answered before 2.F starts, and D21 to D25 before 5.G's design.
 
@@ -1843,11 +1844,11 @@ A person notices: the pipeline has versions, an edit is a draft, an earlier vers
 End to end: a default spec in which a board's pipeline is edited as a draft and updated to version 2, a ticket runs
 from committed to delivered on it, and a rollback makes version 3 with version 1's content. 1.E owns it.
 
-**1.A The record** (design; effort high; needs D1, D2, D4, D6, D10, D14, D16)
+**1.A The record** (design; effort high; needs D1, D2, D4, D10, D14, D16)
 
 - Goal: the whole record of sections 3.1 to 3.9 as one format: phases, rows, hook points, hooks, approvals' lists,
   Delivers, Context, Reads, gates and their placement, prepare steps, counts, bounds, the storage id; the default
-  pipeline of [42]; where versions and the draft are stored; what a version holds (D6).
+  pipeline of [42]; where versions and the draft are stored; what a version holds, which [132] settles.
 - Owns: the design note, and no code. The note also holds three lists the build needs: every file that reads the type
   `Pipeline` (the grep of 4.1, 110 files today), each with the stage 1 package that owns it; every refusal of 3.13 with
   the fields it reads and the stage that builds it; and the kinds of edit of the draft.
@@ -2919,7 +2920,6 @@ file at all and give Re-review's Context none.
 | D3 | **Counts at the Ticket phase's hook points.** A no where no code exists returns the ticket to draft for User [53]; that is settled, after the plan too. Open: what "returns the work, at most N times" and parking mean at the three hook points of the Ticket phase, where the return goes to User and to no agent | 4 |
 | D4 | **Where a ticket lives.** Today a ticket is the file `.forge/tickets/<id>-<slug>.md`, frontmatter and body, and its documents are in `.forge/ticket-documents/`. [75] puts a ticket's artifacts in `.forge/tickets/<ticket number>/`; the screens have the Ticket step deliver `ticket.md`. Does the body become that artifact, with the rest in the board store [78]? [123] settles that nothing is appended to it and only its own agent writes it. Then [24]'s version of a ticket is that file's, and editing it from Gaia [77] is the new command of section 6. Also: `forge/` is "at the repository's root" [75]; where is it for a tracker in a folder, and for several trackers in one repository (`docs/monorepo/design.md`, Part B)? | 1 |
 | D5 | **Groups.** [37] and section 7 speak of a group and its release. Forge has tracks. Read "delivered" as today's code has it: a track ticket is delivered when its track's Merge to main lands? | 4 |
-| D6 | **What a version holds.** Does a pipeline version pin the content of the board artifacts, so that a rollback restores the constitution and the instructions too? | 1 |
 | D7 | **"May change the code" before the build.** The switch is drawn for a hook after the plan, where no worktree and no commit exist. Is it offered only from "after the build" on? Section 10's "a separate agent cannot write tests before the build" would then still hold | 4 |
 | D8 | **Board artifacts and sign-offs.** [71] lets a board artifact need a sign-off and [75] names a sign-off record in `forge/`; no screen and no decision says who asks for it or when. Also open from [83]: the file name of a hook's own instructions, when names may repeat [103] | 2 |
 | D9 | **The frame for an HTML artifact.** [62] lets it carry scripts; [70] lets it reach neither Gaia nor the network. The existing frame runs no script and shares the page's origin. Is a frame like the diagram frame meant: scripts on, an opaque origin, a policy with no network? It would be the second frame with a policy of its own (`.claude/rules/gaia.md`, rule 7) | 2 |
@@ -2942,6 +2942,9 @@ file at all and give Re-review's Context none.
 | D26 | **The meta file and the notes as artifacts that forge makes.** [131] makes `meta.json` an artifact that changes at every step, and [128] makes the notes an artifact that no step delivers. Does a hook that reads `meta.json` run again at every pass through its hook point, since by [24] the file then has a new version each time? Are the meta file's earlier states kept and shown as versions [74], or only its latest? May a hook be given `code-approval-notes-N.md` as it may `meta.json` (the screens' menus offer only `meta.json`)? Do the Artifacts panel [120] and a ticket's list of artifacts show the two, and under which heading, since no step delivers them? | 2 |
 | D27 | **Forge's other writes into a ticket.** Beside `## Handoff` and `## Review`, forge writes two things into a ticket's body: User's answer to a question that outlived its job, under `## Questions`, for the next agent; and a granted waiver, as `A<n>. Waived: <reason>` in the Acceptance, which the landing's check and every reader of the ticket then see. [123] ends both. Where does each go: into an artifact that forge delivers, beside the notes and the meta file, which an agent then gets only through its Context [16]; or into the log alone, with the answer in the next agent's message, and the waiver read from the record at the landing and shown on the ticket? | 2 |
 | D28 | **A review that does not hold.** Today a reviewer's "does not hold" sends the ticket back to the builder with the newest `## Review` section, and the frozen table of [47] holds that move. [123] removes the section; [124] gives the reviewer no file by default; [16] lets a later phase get only what is in an artifact; [53] gives returned work, with its findings, to the agent with the most recent knowledge of the code, which after a review is the reviewer. Does the builder still take the work back, with the findings in the message that resumes it, read from the log's review record, as 2.F has it; or does the reviewer keep the work after its own no? | 2 |
+
+D6 is settled by the owner and gone: a pipeline version is independent of the content of the constitution and the
+instructions [132].
 
 Notes that are no question:
 
@@ -2999,7 +3002,7 @@ The first two run in the first turn; the third in the turn after User's answers.
    1 to 131, decision by decision. Output: packages 0.A and 0.D done, a corrected handoff, and the corrected row of
    `apps/gaia/docs/design/README.md` (section 0).
 2. **The owner's questions.** From section 0, section 9 and the drift, build one list. The two things of section 0 come
-   first. The blocking questions come next: D1, D2, D4, D6, D10, D14, D16, D18 and D19 for stage 1, and D8, D13, D17,
+   first. The blocking questions come next: D1, D2, D4, D10, D14, D16, D18 and D19 for stage 1, and D8, D13, D17,
    D26 and D27 for the design of 2.A, with D28 for 2.F. Then the disagreements that shape the record (C6, C7), then the
    questions of the approval of the code, which 5.G's design waits for (B15, B16, D21 to D25), then the rest. Each is a
    question of behaviour with two to four options, what each option costs, and a recommendation. The turn ends here,

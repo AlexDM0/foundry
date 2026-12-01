@@ -101,6 +101,9 @@ Blocks: 1.A.
 
 Recommendation: **A version pins the documents**. What one 'Update pipeline' applied together should roll back together; anything else makes a version a half-truth.
 
+Answered by User on 1 December 2026: a pipeline version is independent of the content of the constitution and the
+agents' instructions (option b). Recorded as decision 132.
+
 ### D10. Which agents have instructions a board can change
 
 Blocks: 1.A (6.A builds it).

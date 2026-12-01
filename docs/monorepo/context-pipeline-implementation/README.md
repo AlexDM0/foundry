@@ -27,7 +27,7 @@ Commits: User gave a standing yes on 1 December 2026 for commits on this run's b
 
 ### Stage 1. The pipeline record, its versions and its draft
 
-- 1.A The record: waits for D1, D2, D4, D6, D10, D14, D16.
+- 1.A The record: waits for D1, D2, D4, D10, D14, D16.
 - 1.B Model and validation: open, after 1.A.
 - 1.C Store: versions and the draft: open, after 1.A.
 - 1.D The draft's moves, the commands and the CLI: waits for D16.

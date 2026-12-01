@@ -563,6 +563,22 @@ configuration, which a board changes. Decisions 123 and 127 to 131 are the rules
      after the branch is merged or removed, since a recorded hash of a commit that no longer exists is worth
      nothing.
 
+### The owner's, 1 December: answers to the run's questions
+
+The implementing run asked these questions in
+[`context-pipeline-implementation/owner-questions.md`](context-pipeline-implementation/owner-questions.md), each under
+its number there. Each answer is the owner's.
+
+132. A pipeline version is independent of the content of the constitution and of the agents' instructions. A version
+     holds the pipeline itself: its steps, hooks, gates, prepare steps, their settings and where tickets' artifacts are
+     stored. Reading an earlier version shows that pipeline, not the documents as they were then, and "Roll back to
+     this version" changes no board artifact: the constitution and the instructions stay as the main line has them.
+     "Update pipeline" still commits the board artifacts changed in the draft, in one commit with the new version
+     (decisions 92 and 118), but the version does not pin them. A change of a board artifact that comes by a pull or
+     a merge (decision 76) makes no new version. This settles question D6 and narrows decision 110: a rollback restores
+     the pipeline only. Which board copies of instructions exist is part of the documents, not of a version, so a
+     rollback neither adds nor removes a copy under `forge/agents/`.
+
 ## 3. A hook
 
 | It declares | Meaning |
