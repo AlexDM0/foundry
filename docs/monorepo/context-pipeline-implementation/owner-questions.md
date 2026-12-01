@@ -1011,3 +1011,12 @@ ways: B6's part on gates (a gate defined once, or per phase) and D13 (a board sc
 B6's part on gates answered by User on 1 December 2026: a gate defined once and placed per step, unique or shared.
 Recorded as decision 172.
 D13 answered by User on 1 December 2026: ticket scope only, for now. Recorded as decision 173.
+
+## The design notes' questions, 1 December 2026
+
+The third workflow's notes asked nine questions: Q1A-1 to Q1A-7 in
+[`1A-pipeline-record.md`](1A-pipeline-record.md) section 12, and Q2A-1 to Q2A-3 in
+[`2A-storage-and-artifacts.md`](2A-storage-and-artifacts.md) section 14 (Q2A-1 folded into Q1A-3). Each is kept there
+with its options, costs and Claude's recommendation. User took Claude's recommendation for every one on 1 December
+2026. Recorded as decisions 174 to 182: Q1A-1 b (174), Q1A-2 a (175), Q1A-3 a with Q2A-1 (176), Q1A-4 a (177), Q1A-5
+a (178), Q1A-6 a (179), Q1A-7 a (180), Q2A-2 a (181), Q2A-3 a (182).

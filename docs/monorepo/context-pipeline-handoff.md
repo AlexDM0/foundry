@@ -40,8 +40,8 @@ On 1 December 2026 a first session ran stage 0's reading and the owner's questio
   `0E-entities-file-list.md`.
 - **Next.** The fourth workflow of section 10: 0.C, the frozen table, then 0.E, taking today's entities out [139], both
   before stage 1's build.
-- **Open.** The notes ask User nine questions (1.A section 12, 2.A section 14); each note builds Claude's
-  recommendation until User answers, and none blocks stage 0. Section 9 lists what the run reads as its own and builds
+- **Open.** The notes asked User nine questions (1.A section 12, 2.A section 14); User took Claude's recommendation
+  for each, recorded as decisions 174 to 182. Section 9 lists what the run reads as its own and builds
   unless User says otherwise.
 
 ## 1. Goal and scope
@@ -112,9 +112,9 @@ Also out of scope:
 
 A later source never overrides an earlier one.
 
-1. **`docs/monorepo/context-pipeline.md`, as it is in this worktree.** Its section 2 holds decisions 1 to 173. A later
+1. **`docs/monorepo/context-pipeline.md`, as it is in this worktree.** Its section 2 holds decisions 1 to 182. A later
    decision wins over an earlier one where it says it changes it. Decisions 97 to 122 are the owner's answers of 30
-   November 2026, and 123 to 131 of 1 December. Decisions 132 to 173, also of 1 December, are the owner's answers to
+   November 2026, and 123 to 131 of 1 December. Decisions 132 to 182, also of 1 December, are the owner's answers to
    this run's questions; each question, with its options and answer, is in
    `docs/monorepo/context-pipeline-implementation/owner-questions.md` under its old number (A1 to A5, B2 to B20, C1 to
    C8, D1 to D28). Sections 3 to 11 of the same file were written before decisions 62 to 173 and lose to section 2

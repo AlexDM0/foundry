@@ -1092,6 +1092,8 @@ Each is about how the system behaves, and no decision settles it.
 
 ### Question 1. A file of a route not taken, or of a step that is off
 
+Answered by User on 1 December 2026: Claude's recommendation, recorded as decision 174.
+
 Blocks: 4.A, 5.A and 6.B (the refusal of a reader of something no earlier row delivers). Stage 1 does not wait for it.
 
 The rows' lists name files by name. The pipeline forge proposes puts `ticket.md` (or `spec.md`) in the Context of the
@@ -1117,6 +1119,8 @@ mistake [23] was written for, a file that nothing delivers in time.
 
 ### Question 2. A reviewer without the code, when its review does not hold
 
+Answered by User on 1 December 2026: Claude's recommendation, recorded as decision 175.
+
 Blocks: 6.B and the Steps package of 6.F. Stage 1 does not wait: there the reviewers always have the code.
 
 Whether Reviewer and Re-review get the code is configuration, not a question. The 1 December preamble says "Who gets
@@ -1138,6 +1142,8 @@ Claude recommends **a**: it is [53]'s rule applied to a reviewer that has no kno
 checkbox honest. 6.B builds it until User answers.
 
 ### Question 3. A route switch while a ticket is in its Ticket phase
+
+Answered by User on 1 December 2026: Claude's recommendation, recorded as decision 176.
 
 Blocks: 1.D (what a ticket in flight keeps) and 1.E; also 4.B, 5.B and 6.B, which read the lists of such a ticket.
 Stage 1 builds the recommendation until User answers.
@@ -1164,6 +1170,8 @@ Claude recommends **a**: it loses nothing, matches what [43] does for hooks (a t
 
 ### Question 4. A removed hook's own instructions
 
+Answered by User on 1 December 2026: Claude's recommendation, recorded as decision 177.
+
 Blocks: 4.A and 6.D. Stage 1 does not wait.
 
 A hook's own instructions are `forge/agents/<hookId>.md`, a board document [163] (D8b), and a rollback changes no board
@@ -1183,6 +1191,8 @@ Claude recommends **a**: a rollback then restores the pipeline whole while it ch
 
 ### Question 5. An agent hook with no instructions yet
 
+Answered by User on 1 December 2026: Claude's recommendation, recorded as decision 178.
+
 Blocks: 4.A. Stage 1 does not wait.
 
 "Add hook" is enabled once the hook has a name (spec: "When the primary buttons are enabled"), so an agent hook can be
@@ -1198,6 +1208,8 @@ Claude recommends **a**: an agent's instructions are what a script's command is 
 command. 4.A builds it until User answers (`has-no-instructions`, section 9.3).
 
 ### Question 6. The model and effort of the product owner, the pipeline agent and the Assistant
+
+Answered by User on 1 December 2026: Claude's recommendation, recorded as decision 179.
 
 Blocks: 1.B and 1.D. Stage 1 builds the recommendation until User answers.
 
@@ -1215,6 +1227,8 @@ decision says whether their model and effort stay settable.
 Claude recommends **a**: it follows [86] and [142], and these agents' work does not depend on a board's pipeline.
 
 ### Question 7. "The progress" in a sign-off
+
+Answered by User on 1 December 2026: Claude's recommendation, recorded as decision 180.
 
 Blocks: 5.A. Stage 1 does not wait.
 

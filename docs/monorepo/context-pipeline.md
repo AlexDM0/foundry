@@ -785,6 +785,33 @@ its number there. Each answer is the owner's.
      whose reading this confirms). Decision 73's board scope is dropped from the adapter's contract. An adapter that
      also serves the board's documents, with versions of its own, is a later round: it would revisit decision 100. This
      settles question D13.
+174. A file that the lists of a row name, whose only deliverer is on the route not taken or is a step that is off, is
+     kept and dormant, as a dormant hook point keeps its hooks (decision 38): the row reads nothing from it while that
+     is so, and an approval does not ask for a file that nothing on the ticket's route delivers. Only a name that no
+     row delivers at all, or delivers only later, is refused by "Update pipeline". This changes the specification's
+     "What happens to readers" and settles question 1 of the 1.A note (Q1A-1).
+175. A reviewer whose "A snapshot of the code" is off and whose review does not hold does not fix its own findings:
+     the work goes to the builder, resumed in its session, as decision 53 gives returned work to the agent with the
+     most recent knowledge of the code. Decision 147 holds for a reviewer that has the code. This settles Q1A-2.
+176. A ticket keeps the route it started on. A switch of "How a ticket starts" reaches tickets filed after it; a ticket
+     already in its Ticket phase finishes that route, and its rows after the Ticket phase read their lists from the
+     version it was filed under. This reads decision 43's "committed afterwards" as "filed afterwards", since the
+     Ticket phase now runs before the commit (decision 35), and settles Q1A-3 and Q2A-1.
+177. Removing a hook leaves its own instructions under `forge/agents/`, so a rollback to a version that held the hook
+     brings it back whole and changes no board document (decision 132). This settles Q1A-4.
+178. "Update pipeline" refuses an agent hook that has no instructions yet, at the hook's row, with "Write". This
+     settles Q1A-5.
+179. The product owner, the pipeline agent and the Assistant run on forge's fixed model and effort; a board does not
+     set them. This settles Q1A-6.
+180. "The progress" of decision 51 has nothing of its own: a hook done by User halts the ticket at its hook point, and
+     signing off its files or the code there is the sign-off of the progress so far. This settles Q1A-7.
+181. Forge stores a file of at most 64 MiB from an agent's or a script's hand-over. A larger file is named in the
+     hand-over's answer as too large, as a missing file is; at the run's end it fails the pass, or the hook could not
+     run (decision 65). This settles Q2A-2.
+182. A ticket whose file was changed outside forge keeps its state, as TK6 draws: a run that reads the file starts
+     without it, and the file is named to the run as damaged. A ticket whose whole `meta.json` is damaged, or whose
+     storage is not installed or cannot be reached, is held: no run starts, its head stays as its state, the alert
+     stands over its list, and it is listed in what waits on User under a kind of its own. This settles Q2A-3.
 
 ## 3. A hook
 

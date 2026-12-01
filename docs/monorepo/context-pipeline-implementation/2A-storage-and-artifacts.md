@@ -1084,6 +1084,8 @@ Mechanics and readings this note decides, listed so a reviewer can find them:
 
 ### Question 1. A draft when its Ticket phase changes under it: folded into 1.A's Question 3
 
+Answered by User on 1 December 2026: Claude's recommendation, recorded as decision 176.
+
 Blocks: nothing of its own. User answers 1.A's Question 3; this entry says what 2.D and 2.F build for each answer.
 
 A ticket reads its route and its Ticket phase from the version it was filed under, a draft included (1.A section 3.7,
@@ -1101,6 +1103,8 @@ answers:
 
 ### Question 2. The largest file forge stores
 
+Answered by User on 1 December 2026: Claude's recommendation, recorded as decision 181.
+
 Blocks: 2.B (the contract's claim and `performArtifactWrites`) and 2.E (the hand-over's answer).
 
 No decision bounds a file's size; [62] allows any format. Forge reads a file whole to hash it, to store it and to hand
@@ -1116,6 +1120,8 @@ Claude's recommendation: **a**. It holds every text and HTML artifact the screen
 keeps a run's first message and Gaia's frame within memory. Until User answers, 2.B and 2.E build a (section 6.1).
 
 ### Question 3. A ticket whose file, record or storage cannot be used
+
+Answered by User on 1 December 2026: Claude's recommendation, recorded as decision 182.
 
 Blocks: 2.D (the held ticket, the write path, `ticket-held`), 2.F (what a run is given), 2.G and 2.H (the attention
 kind, TK6's head and the inbox).

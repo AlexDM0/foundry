@@ -45,7 +45,7 @@ The cut of stage 1 into packages, with their worktrees, files, lines and merge o
 [`cut-stage-0-1.md`](cut-stage-0-1.md) sections 3 to 5.
 
 - 1.A The record: designed and reviewed, [`1A-pipeline-record.md`](1A-pipeline-record.md). Its seven questions for
-  User wait; stage 1 builds the recommendations of Questions 3 and 6 until User answers.
+  User are answered as decisions 174 to 180.
 - 1.B Model and validation: open, group 1, after 0.E.
 - 1.C Store: versions, the draft, the board settings: open, group 2, after 1.B.
 - 1.D The draft's moves, the commands and the CLI: open, group 3, after 1.C and 1.E's lines.
@@ -59,7 +59,7 @@ The cut of stage 1 into packages, with their worktrees, files, lines and merge o
 ### Stage 2. Artifact storage and delivered artifacts
 
 - 2.A Storage and artifacts: designed and reviewed, [`2A-storage-and-artifacts.md`](2A-storage-and-artifacts.md);
-  rewinding parked (decision 154). Its three questions for User wait; Question 1 folds into 1.A's Question 3.
+  rewinding parked (decision 154). Its three questions for User are answered as decisions 176, 181 and 182.
 - 2.B The storage port and the adapter on files: open, after 2.A.
 - 2.C The board's artifacts, `forge/`: open, after 2.A.
 - 2.D Artifacts in the model: open, after 2.A.
