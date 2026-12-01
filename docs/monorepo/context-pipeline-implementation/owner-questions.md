@@ -234,7 +234,10 @@ Recommendation: **Latest only**. An append-only record already holds its past. V
 
 Noted by User on 1 December 2026, beside this question: `meta.json` carries a format version, under the repository's
 rule: before 1.0 an older format is refused and set up again, from 1.0 on it is migrated. No new decision; whether its
-earlier contents are kept as versions is still open.
+earlier contents are kept as versions is answered below.
+
+Answered by User on 1 December 2026: no in-between states are kept, only the latest (option a). Recorded as
+decision 133.
 
 ### D26c. May a hook be given the approval notes
 

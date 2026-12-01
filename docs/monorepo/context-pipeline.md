@@ -578,6 +578,11 @@ its number there. Each answer is the owner's.
      a merge (decision 76) makes no new version. This settles question D6 and narrows decision 110: a rollback restores
      the pipeline only. Which board copies of instructions exist is part of the documents, not of a version, so a
      rollback neither adds nor removes a copy under `forge/agents/`.
+133. Forge keeps no earlier states of a ticket's meta file (decision 131): a ticket has the one `meta.json`, as it
+     stands, and its in-between states are neither kept nor shown as versions. Its entries are only ever added, so the
+     file holds its own past. This narrows decision 74, every version of an artifact kept, for the meta file only, and
+     settles that part of question D26. The meta file carries a format version under the repository's rule for stored
+     formats before 1.0.
 
 ## 3. A hook
 
