@@ -232,6 +232,10 @@ Should a ticket's meta.json have a version history, as other artifacts do (decis
 
 Recommendation: **Latest only**. An append-only record already holds its past. Versions would only add clutter.
 
+Noted by User on 1 December 2026, beside this question: `meta.json` carries a format version, under the repository's
+rule: before 1.0 an older format is refused and set up again, from 1.0 on it is migrated. No new decision; whether its
+earlier contents are kept as versions is still open.
+
 ### D26c. May a hook be given the approval notes
 
 Blocks: 2.A.
