@@ -589,6 +589,10 @@ its number there. Each answer is the owner's.
      default instructions cannot (decisions 85 and 112), and an agent's instructions change only once the board has
      copied them. The run's own, to confirm: the versions of a board document are the commits of its file under
      `forge/` on the main line, so no second store holds them.
+135. A hook that is given the ticket's meta file gets it as it stands when the flow reaches that hook, and the meta
+     file's changes never make a hook run again: it does not count among the versions of what a hook reads (decision
+     24). A hook that reads only the meta file runs once for each pass through its hook point, as a hook that reads
+     nothing does. This settles that part of question D26.
 
 ## 3. A hook
 

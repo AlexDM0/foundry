@@ -221,6 +221,9 @@ Decision 24 says a hook runs once per version of what it reads. Forge changes me
 
 Recommendation: **meta.json does not count**. meta.json is forge's own bookkeeping. If it counted, User's own sign-off, which writes meta.json, would trigger reruns of hooks that consumed nothing new.
 
+Answered by User on 1 December 2026: the meta file does not count (option a); a hook gets it as it stands at that
+point of the flow. Recorded as decision 135.
+
 ### D26b. Are meta.json's earlier states shown as versions
 
 Blocks: 2.A.
