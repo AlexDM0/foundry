@@ -603,6 +603,13 @@ its number there. Each answer is the owner's.
      offered to a hook before that approval, where no notes exist yet. A step and an approval are not offered them;
      Approve the code keeps its fixed row "Notes of earlier reviews". Forge itself still acts on no note. This settles
      that part of question D26.
+138. The two files forge makes for a ticket, its meta file and the notes of each review of the code, are artifacts of
+     the ticket and sit beside the ticket's own document: stored with the ticket's other artifacts, and listed with
+     it. On a ticket they stand in the Ticket group right after the ticket's own document (`ticket.md` or `spec.md`),
+     each marked "Kept by forge" where another file names its deliverer; a notes file shows once its review has
+     happened. In the pipeline's Artifacts panel they come first, under the heading "With the ticket", each naming the
+     hooks that read it, so the panel still names every reader (decision 120). This settles the last part of question
+     D26.
 
 ## 3. A hook
 

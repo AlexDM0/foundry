@@ -561,6 +561,9 @@ in the Board artifacts panel. It edits nothing; it links to the dialog that does
   "Also available at Approve the code", "Used by nobody yet". A deliverer whose name repeats in another phase adds the phase ("Delivered
   by Lint check, Build", decision 103).
 - What a hook after the merge delivers is listed like any other (`changelog-note.md` under "Delivered by Changelog note", decision 119).
+- The two files forge makes for a ticket come first, under the heading "With the ticket" (decision 138): `meta.json` and
+  `code-approval-notes-*.md`, each with its "Used by" line naming the hooks that read it, or "Used by nobody yet". No
+  artboard draws them.
 - The foot: "Stored in: Files" and, in edit mode, "Change", which opens "Where tickets' artifacts are stored" (PD15). In setup the foot
   has no "Change"; the storage is chosen at Apply (SU5f, SU6b).
 
@@ -1060,6 +1063,7 @@ after the merge delivers is an artifact of the ticket like any other, and a late
 | Delivered | The file name as plain text, "Version `2b7e` · Spec, yesterday 15:40", where there are earlier versions the quiet link "2 earlier versions", and at the row's end the quiet action that opens it: "Open" (`Open spec.md`) for markdown, in the editor, read only once the artifact is past its step unless the ticket is rewound to it (decision 127). The drawn TK2 links the signed-off `test-criteria.md` to the editor that edits and signs off (ED3); that editor opens read only there, not redrawn; "Preview" for HTML, in its frame |
 | Signed off | "Signed off by you at `2b7e` · yesterday 16:10" |
 | Also available | A file nothing signs off, only shows: "Also available", as on the approval (`notes-risks.md`) |
+| Kept by forge | `meta.json` and each `code-approval-notes-N.md`, in the Ticket group right after the ticket's own document (decision 138): "Kept by forge, today 10:41"; a notes file shows once its review has happened. No artboard draws them |
 | Not delivered yet | The file name in muted ink and "Not delivered yet · Builder" (decision 69); a pattern adds what it expects: "Not delivered yet · Plan, at least one, at most 5", "Not delivered yet · Plan, any number" |
 
 Before anything was delivered (TK5) the head reads "Writing the spec" over "Spec" and "Ticket phase", and every row is "Not delivered

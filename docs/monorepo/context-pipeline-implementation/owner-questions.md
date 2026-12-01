@@ -266,6 +266,9 @@ No step delivers meta.json or the approval notes. Where do the Artifacts panel a
 
 Recommendation: **Under "Kept by forge"**. It reuses a label User already sees, and it keeps decision 120's promise that the panel names every reader.
 
+Answered by User on 1 December 2026: beside the ticket's own document, on the ticket and in the Artifacts panel
+("With the ticket"), not a group of their own. Recorded as decision 138.
+
 ### D27a. User's answer to a question that outlived its job
 
 Blocks: 2.A.
