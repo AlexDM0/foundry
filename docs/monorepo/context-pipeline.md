@@ -597,6 +597,12 @@ its number there. Each answer is the owner's.
      board's copy of instructions, in Gaia's editor, read only. Restoring an earlier version is not part of this: a
      document changes only by an edit in the pipeline's draft. The screens draw no control for it; the specification
      gains one.
+137. A hook after the approval of the code (after your review, and after the merge) may be given the notes of the
+     reviews of the code, `code-approval-notes-N.md` (decision 128), as it may be given the meta file: offered in its
+     "Add context" or "Choose an artifact" menu with the source "Kept by forge", never in its list by default, and not
+     offered to a hook before that approval, where no notes exist yet. A step and an approval are not offered them;
+     Approve the code keeps its fixed row "Notes of earlier reviews". Forge itself still acts on no note. This settles
+     that part of question D26.
 
 ## 3. A hook
 

@@ -253,6 +253,8 @@ The hook menus offer meta.json as "Kept by forge" but not code-approval-notes-N.
 
 Recommendation: **Yes, for hooks after the approval**. Decision 128 keeps the notes for later sessions, and a hook after the merge is one. This mirrors meta.json at little cost. Forge itself still never acts on them.
 
+Answered by User on 1 December 2026: yes (option a). Recorded as decision 137.
+
 ### D26d. Where the two forge-made files are listed
 
 Blocks: 2.A.
