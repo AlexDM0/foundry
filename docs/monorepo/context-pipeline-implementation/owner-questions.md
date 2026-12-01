@@ -950,3 +950,7 @@ Recommendation: **components.md takes them**. Design handoffs are disposable exp
 
 - **Earlier versions of a board document.** Answered by User on 1 December 2026: this run lets User read every
   earlier version of the constitution and of a board's copy of instructions, read only. Recorded as decision 136.
+
+- **Follow-ups of the round of 1 December, asked again on the answer page:** D14b2, whether the agent's limit counts
+  turns or API calls; D17a2, whether User may edit a file after its step; D27b2, whether a waiver is kept in
+  `meta.json` or in the log; D4a2, whether an artifact gets an id beside its file name.
