@@ -1000,3 +1000,10 @@ only after the build and after the review), and the readings B8, B12 and D17-reo
 decision 134's reading, D9 and B20; and, asked again because the review found the recommendation weak, D3, D24b, D11b,
 the bound of the Spec, Ticket and Plan agents of decision 148, E8, B3, and the hooks after Approve the code for a
 ticket of a track (T1).
+
+## Answers on the essential-decisions page, 1 December 2026
+
+Recorded as decisions 164 to 171: [92] confirmed (164), D9 (165, scripts run and may load what they show), B20 (166),
+D3 (167), D24b (168), D11b (169), the bound of the Spec, Ticket and Plan agents (170, no turn bound after their first
+delivery, "Compact" and "Clear"), E8, B3 and T1 (171). Asked again because the answer and its remark point different
+ways: B6's part on gates (a gate defined once, or per phase) and D13 (a board scope in the storage adapter).

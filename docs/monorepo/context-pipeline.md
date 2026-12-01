@@ -746,6 +746,35 @@ its number there. Each answer is the owner's.
        and its approval again, and what later steps delivered follows decision 146 (D17). The answer of decision 152
        also reaches the message that resumes an agent; under decision 161 an agent that reports it cannot resolve a
        conflict abandons the bring-up, and one that ends with no result is decision 162's case.
+164. Everything changed in the pipeline's edit mode is one draft, applied by "Update pipeline" as the next version with
+     the changed board documents in one commit (decision 92, now the owner's). How a gate is defined across Build,
+     Review and Merge is asked again.
+165. An HTML artifact runs its scripts in a frame of its own that reaches nothing of Gaia. It may load what it shows
+     from the network, such as a remote library, a stylesheet, a font or an image, so an agent need not inline them;
+     it makes no request of its own (no fetch, no form, no navigation away). This changes decision 70 for HTML. The
+     run's own: the frame's policy allows loading scripts, styles, fonts and images over https and refuses every
+     other connection. A loaded address can still carry data out in its own text; Claude names that in the security
+     review of the frame. This settles question D9.
+166. Forge keeps the commits it records for a ticket (decision 131) as long as the ticket's record, under a local
+     namespace that is never pushed, and drops them with it. Pruning the content of old tickets is a later round. This
+     settles question B20.
+167. A blocking hook's no before any code exists: after the spec it returns the ticket to draft for User (decision 53);
+     after the plan it returns the work to the planner, at most its count, since the plan is not signed off yet and so
+     still at its step; after the ticket a blocking hook can only halt for User, and "Returns the work" is refused
+     there. This narrows decision 53 at those two hook points and settles question D3.
+168. Approving the code while forge's worktree of the ticket holds uncommitted changes shows that they are not part of
+     what is signed off, and takes the latest commit after one confirm. The control is never disabled. This settles
+     question D24's part on uncommitted work.
+169. Effect readings go: the effect reader, its prompt, the editor's effect pane and the verb that asks for one. This
+     settles question D11's part on them.
+170. The Spec, Ticket and Plan agents work with User on an artifact. They are bound in turns only until they first
+     deliver their document (the run's own: 75 turns); after that a conversation has no turn bound, and User manages
+     the agent's context: "Compact" shortens the conversation, and "Clear" starts the agent again with the artifact,
+     at its current version, as fresh context. This changes decision 148 for these three agents. The two controls are
+     new on the screens; 5.D and 6.F add them to the agent's panel.
+171. The dark primary button keeps `#e15306`, white on it at 3.86:1, as an argued exception beside decision 98's (E8).
+     The panel is named "Board artifacts" (B3). The hooks after Approve the code run for a ticket of a track, with no
+     approval before them, before it lands on its track's branch (T1).
 
 ## 3. A hook
 
