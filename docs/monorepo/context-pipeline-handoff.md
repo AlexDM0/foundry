@@ -456,7 +456,9 @@ says so and points at a question of section 9.
   moved since the snapshot, forge applies on the new main line by itself (spec: "Apply").
 - A version is independent of the content of the board artifacts [132]: it holds the pipeline itself, a rollback
   restores the pipeline only and changes no file under `forge/`, and a change of a board artifact by a pull makes no
-  new version. "Update pipeline" still commits the changed board artifacts with the new version [92].
+  new version. "Update pipeline" still commits the changed board artifacts with the new version [92]. The constitution
+  and a board's copies of instructions keep versions of their own, every one kept, known by content hash; forge's
+  defaults cannot change [134].
 
 ### 3.3 Steps and their kinds
 

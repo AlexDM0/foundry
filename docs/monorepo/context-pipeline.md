@@ -583,6 +583,12 @@ its number there. Each answer is the owner's.
      file holds its own past. This narrows decision 74, every version of an artifact kept, for the meta file only, and
      settles that part of question D26. The meta file carries a format version under the repository's rule for stored
      formats before 1.0.
+134. The constitution and a board's copies of agents' instructions keep their own versions, apart from the pipeline's
+     version (decision 132): every version of each is kept, as decision 74 has it for any artifact, and is known by its
+     content hash, as the screens show it (`9b3e`). Only the constitution and a board's copies can be changed; forge's
+     default instructions cannot (decisions 85 and 112), and an agent's instructions change only once the board has
+     copied them. The run's own, to confirm: the versions of a board document are the commits of its file under
+     `forge/` on the main line, so no second store holds them.
 
 ## 3. A hook
 
