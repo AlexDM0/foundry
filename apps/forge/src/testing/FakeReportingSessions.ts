@@ -93,7 +93,7 @@ function builderReportOf(role: ReportingRole, acceptanceLabels: readonly string[
   return report;
 }
 
-function reviewerReportOf(role: ReportingRole, acceptanceLabels: readonly string[]): Record<string, unknown> {
+export function reviewerReportOf(role: ReportingRole, acceptanceLabels: readonly string[]): Record<string, unknown> {
   const report: Record<string, unknown> = {
     role:       'reviewer',
     headCommit: FAKE_HEAD_PLACEHOLDER,
