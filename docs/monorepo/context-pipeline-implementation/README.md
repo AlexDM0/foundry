@@ -11,8 +11,11 @@ before a package changes it.
 
 ## Next
 
-The third workflow of the handoff's section 10: the designs of 1.A and 2.A and the plan of 0.C. The prompt that
-starts it is in the handoff's section 10.
+The fourth workflow of the handoff's section 10: build 0.C, the frozen table, from the base, then 0.E, taking today's
+entities out, at high effort, with `bun run verify` green after each. Each runs in its own worktree as
+[`cut-stage-0-1.md`](cut-stage-0-1.md) section 2 says; 0.E starts from its file list,
+[`0E-entities-file-list.md`](0E-entities-file-list.md). Then the fifth: stage 1 in the groups and merge order of the
+cut's section 3.
 
 ## Status
 
@@ -24,30 +27,39 @@ One line per package. "Open" is not started; "Waits" names the questions of the 
   `feb77846d` (19 of 19 tasks); the drift is corrected in the handoff.
 - 0.B The owner's answers: done for what blocks stages 1 and 2 (decisions 132 to 154); the rest of
   [`owner-questions.md`](owner-questions.md) waits for its stage.
-- 0.C The frozen table of decision 47: its plan is designed in the third workflow; it leaves out the moves decisions
-  124 and 147 change.
+- 0.C The frozen table of decision 47: planned and reviewed, [`0C-frozen-table-plan.md`](0C-frozen-table-plan.md);
+  open, the next build. It owns every file of the plan's section 6 but `.claude/rules/forge.md`, whose two lines it
+  hands 0.E ([`cut-stage-0-1.md`](cut-stage-0-1.md) section 2).
 - 0.D The run's notes: done, this folder.
-- 0.E Take today's entities out (decision 139): open, after 0.C and before stage 1's build.
+- 0.E Take today's entities out (decision 139): open, after 0.C and before stage 1's build. Its list of 714 files,
+  made by search, is [`0E-entities-file-list.md`](0E-entities-file-list.md); it changes hot files that stage 1 owns,
+  so stage 1 is cut from the commit after 0.E is merged.
 
-Commits: User gave a standing yes on 1 December 2026 for commits on this run's branch
-(`claude/forge-context-pipeline-6348af`) and on its package branches; never `main`, never a push.
+Commits: User gave a standing yes on 1 December 2026 for commits on this run's branch and on its package branches;
+never `main`, never a push. The run's branch is `claude/forge-context-pipeline-eb2941`, fast-forwarded to the earlier
+branch `claude/forge-context-pipeline-6348af` at `2d0eb83b7`; package branches are cut from `eb2941`.
 
 ### Stage 1. The pipeline record, its versions and its draft
 
-- 1.A The record: open, the next design.
-- 1.B Model and validation: open, after 1.A.
-- 1.C Store: versions and the draft: open, after 1.A.
-- 1.D The draft's moves, the commands and the CLI: open.
-- 1.E The readers of the pipeline: open, after 1.A.
-- 1.F Contract and forge's mappers: open.
-- 1.G Gaia's server: open, after 1.F.
-- 1.H The shared parts and the tokens: waits for D19.
-- 1.I View mode, an earlier version, the rollback, the help panel: open, after 1.G and 1.H.
-- 1.J Edit mode's frame: open, after 1.I.
+The cut of stage 1 into packages, with their worktrees, files, lines and merge order, is
+[`cut-stage-0-1.md`](cut-stage-0-1.md) sections 3 to 5.
+
+- 1.A The record: designed and reviewed, [`1A-pipeline-record.md`](1A-pipeline-record.md). Its seven questions for
+  User wait; stage 1 builds the recommendations of Questions 3 and 6 until User answers.
+- 1.B Model and validation: open, group 1, after 0.E.
+- 1.C Store: versions, the draft, the board settings: open, group 2, after 1.B.
+- 1.D The draft's moves, the commands and the CLI: open, group 3, after 1.C and 1.E's lines.
+- 1.E The readers of the pipeline: open, group 2, after 1.B; finishes after 1.D.
+- 1.F Contract and forge's mappers: open, group 2, after 1.B; finishes after 1.D.
+- 1.G Gaia's server: open, group 4, after 1.E, 1.F and 1.H.
+- 1.H The shared parts and the tokens: open, group 1, after 0.E; a design note first. D19 is settled (decision 163).
+- 1.I View mode, an earlier version, the rollback, the help panel: open, group 5, after 1.G and 1.H.
+- 1.J Edit mode's frame: open, group 6, after 1.I.
 
 ### Stage 2. Artifact storage and delivered artifacts
 
-- 2.A Storage and artifacts: open, the next design; rewinding parked (decision 154).
+- 2.A Storage and artifacts: designed and reviewed, [`2A-storage-and-artifacts.md`](2A-storage-and-artifacts.md);
+  rewinding parked (decision 154). Its three questions for User wait; Question 1 folds into 1.A's Question 3.
 - 2.B The storage port and the adapter on files: open, after 2.A.
 - 2.C The board's artifacts, `forge/`: open, after 2.A.
 - 2.D Artifacts in the model: open, after 2.A.

@@ -33,10 +33,16 @@ On 1 December 2026 a first session ran stage 0's reading and the owner's questio
 - **Commits.** User gave a standing yes on 1 December for commits on the run's branch and on its own package branches
   (`.claude/worktrees/<stage>-<package>`, merged into the run's branch by the integrating step). Never `main`, never a
   push. So the packages of a stage run in parallel worktrees, as section 7 says.
-- **Next.** The third workflow of section 10: the designs of 1.A and 2.A and the plan of 0.C. Then 0.C, the frozen
-  table, and 0.E, taking today's entities out [139], both before stage 1's build.
-- **Open.** No question blocks a stage. Section 9 lists what the run reads as its own and builds unless User says
-  otherwise.
+- **Third workflow.** Done on 1 December 2026 on the branch `claude/forge-context-pipeline-eb2941`, fast-forwarded to
+  the branch above at `2d0eb83b7`; the run continues there. The notes `1A-pipeline-record.md`,
+  `2A-storage-and-artifacts.md` and `0C-frozen-table-plan.md` are in the run's folder, each reviewed adversarially with
+  every finding answered in its "Review" section; `cut-stage-0-1.md` cuts 0.C, 0.E and stage 1 into packages, with
+  `0E-entities-file-list.md`.
+- **Next.** The fourth workflow of section 10: 0.C, the frozen table, then 0.E, taking today's entities out [139], both
+  before stage 1's build.
+- **Open.** The notes ask User nine questions (1.A section 12, 2.A section 14); each note builds Claude's
+  recommendation until User answers, and none blocks stage 0. Section 9 lists what the run reads as its own and builds
+  unless User says otherwise.
 
 ## 1. Goal and scope
 
