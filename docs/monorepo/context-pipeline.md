@@ -779,6 +779,12 @@ its number there. Each answer is the owner's.
      owner's). So Build gates may run A, B and C, Review gates A, C and D, and Airlock merge B, C, D and E: each gate is
      written once, a change to it holds everywhere it runs, and a gate unique to one phase is placed there alone. This
      settles question B6.
+173. For now the storage adapter has the ticket scope only: it reads, writes, lists and versions a ticket's artifacts
+     and its sign-offs, and names no artifact of its own. Forge reads and writes the board's documents under `forge/`
+     itself, through git, and a board document's versions are the commits of its file on the main line (decision 134,
+     whose reading this confirms). Decision 73's board scope is dropped from the adapter's contract. An adapter that
+     also serves the board's documents, with versions of its own, is a later round: it would revisit decision 100. This
+     settles question D13.
 
 ## 3. A hook
 

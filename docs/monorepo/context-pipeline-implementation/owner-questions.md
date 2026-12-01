@@ -1010,3 +1010,4 @@ ways: B6's part on gates (a gate defined once, or per phase) and D13 (a board sc
 
 B6's part on gates answered by User on 1 December 2026: a gate defined once and placed per step, unique or shared.
 Recorded as decision 172.
+D13 answered by User on 1 December 2026: ticket scope only, for now. Recorded as decision 173.
