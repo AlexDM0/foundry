@@ -1813,8 +1813,8 @@ A person notices nothing.
 - Goal: settle section 9 before a design rests on it.
 - Owns: `docs/monorepo/context-pipeline.md` section 2, where each answer is added as a new decision in the owner's
   meaning, with what it changes.
-- Done when: the questions that block stage 1 and the design of stage 2 are answered (D8, D13,
-  D14, D16, D17, D18, D19, D26, D27); every other question is answered or tied to the stage that needs it. D28 is
+- Done when: the questions that block stage 1 and the design of stage 2 are answered (D13 and D19,
+  mechanical, take the run's defaults); every other question is answered or tied to the stage that needs it. D28 is
   answered before 2.F starts, and D21 to D25 before 5.G's design.
 
 **0.C The frozen table of [47]** (mechanical, small design)
@@ -1860,7 +1860,7 @@ A person notices: the pipeline has versions, an edit is a draft, an earlier vers
 End to end: a default spec in which a board's pipeline is edited as a draft and updated to version 2, a ticket runs
 from committed to delivered on it, and a rollback makes version 3 with version 1's content. 1.E owns it.
 
-**1.A The record** (design; effort high; needs D14)
+**1.A The record** (design; effort high)
 
 - Goal: the whole record of sections 3.1 to 3.9 as one format: phases, rows, hook points, hooks, approvals' lists,
   Delivers, Context, Reads, gates and their placement, prepare steps, counts, bounds, the storage id; the default
@@ -2025,7 +2025,10 @@ A person notices: a ticket lists its files, delivered or not yet, with their ver
 End to end: a default spec in which a builder hands over two files and a third is missing, the ticket lists the two as
 delivered with their versions, and a later hand-over without one of them withdraws it. 2.E owns it.
 
-**2.A Storage and artifacts** (design; effort high; needs D4, D8, D13, D14, D17, D26, D27)
+**2.A Storage and artifacts** (design; effort high; [140], [146], [149] to [154])
+
+- Rewinding is parked [154]: the note models no ticket rewound to a step, and wherever 2.B, 2.D, 5.B, 5.D and 5.F below
+  speak of a ticket "rewound to it", only the refusal of every change to an artifact past its step is built.
 
 - Goal: the adapter's interface and its contract; `meta.json`, as the sign-off record and as the artifact that [131]
   makes of it; where the ticket's record and its artifacts live; who reads and writes `forge/` and the sign-off record
@@ -2143,7 +2146,7 @@ delivered with their versions, and a later hand-over without one of them withdra
   [139]; the stage's "End to end" spec passes on the merged work of 2.B and
   2.D.
 
-**2.F Forge's own steps deliver and receive** (build; needs D14, D27; [147])
+**2.F Forge's own steps deliver and receive** (build; [147], [150], [152])
 
 - Goal: the ticket or spec and the plan as delivered artifacts, and the builder's and the reviewers' files only where a
   board's Delivers lists them, none by default [124]; a frozen ticket, into which nothing is written after its own
@@ -2930,14 +2933,11 @@ file at all and give Re-review's Context none.
 | D3 | **Counts at the Ticket phase's hook points.** A no where no code exists returns the ticket to draft for User [53]; that is settled, after the plan too. Open: what "returns the work, at most N times" and parking mean at the three hook points of the Ticket phase, where the return goes to User and to no agent | 4 |
 | D5 | **Groups.** [37] and section 7 speak of a group and its release. Forge has tracks. Read "delivered" as today's code has it: a track ticket is delivered when its track's Merge to main lands? | 4 |
 | D7 | **"May change the code" before the build.** The switch is drawn for a hook after the plan, where no worktree and no commit exist. Is it offered only from "after the build" on? Section 10's "a separate agent cannot write tests before the build" would then still hold | 4 |
-| D8 | **Board artifacts and sign-offs.** [71] lets a board artifact need a sign-off and [75] names a sign-off record in `forge/`; no screen and no decision says who asks for it or when. Also open from [83]: the file name of a hook's own instructions, when names may repeat [103] | 2 |
 | D9 | **The frame for an HTML artifact.** [62] lets it carry scripts; [70] lets it reach neither Gaia nor the network. The existing frame runs no script and shares the page's origin. Is a frame like the diagram frame meant: scripts on, an opaque origin, a policy with no network? It would be the second frame with a policy of its own (`.claude/rules/gaia.md`, rule 7) | 2 |
 | D11 | **Behaviour that exists and that no decision or screen names.** The reading rule `if-person-approved`; a plan that is "out of date" against its spec; effect readings; the approver `pipeline` when a review is off; the pipeline check that runs changed gates twice; Undo of one edit and the change list; "Resume the board" at Apply; the `advise` mode; "View stored pipeline". Kept, or removed? | 5, 8 |
 | D12 | **"Once per worktree."** [108] runs a prepare step once per worktree. Today it runs when a job's worktree is made and again at the head of a gate run. What is meant for the merged tree in the Airlock? | 6 |
 | D13 | **The board's artifacts and the storage adapter.** [73] gives an adapter two scopes, the board and one ticket, and [75] has the adapter on files keep `forge/`. [100] makes the choice of storage a choice for tickets' artifacts only. With another storage selected, who reads and writes `forge/` and the sign-off record in it: a board scope that only the adapter on files ever serves, or forge itself, with the adapter's contract holding the ticket scope alone? The answer says what a person who writes an adapter must build. Until then 2.B's port has the ticket scope only | 2 |
-| D14 | **Forge's defaults.** The file names `spec.md`, `ticket.md`, `plan.md`, the bounds of 40 and 60 turns and a gate step's count of 3 are drawn as examples. Are they forge's defaults? The builder and the reviewers deliver no file by default [124]. Today's count is 2. How the machine lists installed storages [78] is not designed either; only "Files" is built | 1 |
 | D15 | **Refusal 4 of [23] after [53].** "A hook set to return the work that reads nothing its phase delivered." The screens let a hook that reads the code land after the review. Does the code count as what Build and Review deliver? | 4 |
-| D17 | **Reopening is a rewind, and the rewind has no design.** [127] makes the reopening of an accepted artifact [15], [41] a rewind of the pipeline to the artifact's step, and makes that rewind the only way to change any artifact past its step, the ticket included [123]. Open, in the order the build needs them: (a) an artifact that no approval accepted, which [15] and [41] do not cover: is it rewound the same way, and until when; (b) what a rewind does to the artifacts that later steps delivered (are they at their step again, so that the step may deliver them anew, or withdrawn), to their sign-offs, and to a ticket that waits at a later hook or approval with no build running; (c) what rewinding the ticket's own step does to a committed ticket: today only `ticket unready` returns one to draft, and only before a job took it; (d) how "rewound to that step" goes with [15]'s later phases that update "and never a restart"; (e) is settled by [127]: rewinding gets no screen for now, and `ticket reopen` stays the only rewind. (a) to (c) shape the state that 2.A designs, (b) also for what `ticket reopen` does to it; (d) waits for the later round of a control that picks the step (section 1, stage 7) | 2 |
 | D19 | **The colour guidelines.** [60], [61] and [98] change "the colour guidelines" (FC2, the token table, section 0.1), and [98] has the phase bar and wash values "entered in the guidelines as drawn". The guidelines are an untracked file in the evidence folder (section 2). Does the owner want them tracked, or does `apps/gaia/docs/design/components.md` take the phase tokens, the change of FC2 and the count pill's exception? | 1 |
 | D20 | **The ticket's own document in the Context of the builder and the reviewers.** [125] gives a reviewer the plan, the test criteria, the constitution and the code, and the screens give the builder `plan.md` and `constitution.md`. Neither names `ticket.md` or `spec.md`. On the route "Single ticket", the route of a new board [42], there is no plan and no test criteria, so by [16] the builder and the reviewers would get the constitution and the code only, while the reviewer accounts for the Acceptance. Today both get the ticket. Does the pipeline forge proposes put `ticket.md` in their Context on "Single ticket", and `spec.md` on "Spec, then plan"? | 6 |
 | D21 | **The approval of the code against older text.** [128] says nothing a person does in it calls a builder or a reviewer back; [95] sends findings on the code to the builder, `context-pipeline.md` section 3 ("Sign-offs") lists "sends findings to the builder" among what a person does before accept, and [22] and [51] keep merge approval's behaviour of today, whose accept refuses a stale green and a predicted conflict. [128] to [130] are later and win; 3.15 lists what they replace, and the older text is to be corrected. What [128] to [130] leave undecided is D22 to D25 | 5 |
@@ -2946,7 +2946,6 @@ file at all and give Re-review's Context none.
 | D24 | **Where the person reviews, and what approving takes.** [128] has the person change the code "with their own tools, on the ticket's branch", and forge take the latest commit of that branch. Forge keeps the branch checked out in its own ticket worktree, and git checks a branch out in one worktree only. Does the person work in forge's worktree (the screens show the branch's name and no path), or does forge free the branch for the approval? What does approving do when that worktree holds uncommitted work, and when the branch was rebased, amended or reset, so that the commit taken does not descend from the commit the gates passed: refuse, warn or take it? | 5 |
 | D25 | **The other outcomes of "Bring up to date first".** [129] and the screens give only the path on which the gates pass. Open: what a red gate after the agent's merge does, against which count (the gate step's [52] or another) and when the ticket parks; what happens when the agent does not resolve the conflict, and when the run could not run; whether the approval then starts on the branch as it was, or the ticket leaves the merge queue as it does today after a failed update; whether "Re-review after a conflict" judges the agent's resolution here, as it does today in `merging-main`; whether the bring-up counts as a review round; what is merged for a ticket of a track, whose target is its track's branch and which waits for no accept today; and which gates run where "Run review gates" is off | 5 |
 | D26 | **The meta file and the notes as artifacts that forge makes.** [131] makes `meta.json` an artifact that changes at every step, and [128] makes the notes an artifact that no step delivers. It never makes a hook run again [135], and only its latest state is kept [133]. A hook after the approval of the code may be given `code-approval-notes-N.md` as it may `meta.json` [137]. Both are listed beside the ticket's own document, on the ticket and in the Artifacts panel [138]. Settled: D26 is closed by [133], [135], [137] and [138]. | 2 |
-| D27 | **Forge's other writes into a ticket.** Beside `## Handoff` and `## Review`, forge writes two things into a ticket's body: User's answer to a question that outlived its job, under `## Questions`, for the next agent; and a granted waiver, as `A<n>. Waived: <reason>` in the Acceptance, which the landing's check and every reader of the ticket then see. [123] ends both. Where does each go: into an artifact that forge delivers, beside the notes and the meta file, which an agent then gets only through its Context [16]; or into the log alone, with the answer in the next agent's message, and the waiver read from the record at the landing and shown on the ticket? | 2 |
 
 D1 and A1 are settled by the owner and gone: today's entities, the Entities step and a proto-track's own gate set are
 taken out in this run, and the monorepo round designs them again [139]. D4's part on trackers in a folder is settled by
@@ -2956,6 +2955,11 @@ D2, D4, D10, D16, D18 and D28 are settled by the owner and gone: a hidden stop e
 a ticket's text is its delivered file and every command addresses an artifact by ticket and file name [140]; six agents'
 instructions can be copied [142]; the `gate` verbs edit the draft [144]; one dark theme for all of Gaia [141]; a reviewer
 fixes its own findings [147]. Of D14, the gate step's count is 2 [145]; of D17, part (b) is [146].
+
+D8, D14, D17 and D27 are settled by the owner and gone: no board sign-off in this run [153]; agents bound in turns with
+today's numbers [148], a gate step's count 2 [145], the drawn file names forge's defaults (run's own); an artifact past
+its step is read only for everyone [149], a rewind keeps later artifacts [146], rewinding is parked [154]; a waiver is
+kept in `meta.json` [150] and an answer in the log [152]. An artifact is known by ticket and file name [151].
 
 D6 is settled by the owner and gone: a pipeline version is independent of the content of the constitution and the
 instructions [132].

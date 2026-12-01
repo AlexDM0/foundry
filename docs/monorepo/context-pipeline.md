@@ -653,6 +653,30 @@ its number there. Each answer is the owner's.
      reviewer, who is then the most recent. Work returned by a gate goes to the last agent that worked on the code. This
      changes today's move of a review that does not hold, so the frozen table of decision 47 does not hold that move;
      it settles question D28.
+148. An agent is bound in turns (decision 55), with today's numbers as forge's defaults: the builder 150 turns, the
+     reviewer and the second reviewer 75. Spec, Ticket and Plan get a bound in turns too; the run's own, to confirm:
+     75, as a reviewer. A new agent hook keeps its 20 turns. No prompt states a budget of calls any more. This settles
+     question D14's bounds.
+149. An artifact past its step is read only for everyone, User included, whether an approval signed it or not: no later
+     step delivers it (decision 127), and no edit in Gaia changes it. This settles question D17's part (a).
+150. A granted waiver of an Acceptance item is kept in the ticket's meta file, beside the sign-offs (decisions 68 and
+     131): shown on the ticket, read by the landing, and seen by a hook that is given the meta file. Nothing is written
+     into the ticket (decision 123). This settles question D27's part on the waiver.
+151. An artifact is known by its ticket and its file name, which is unique within a ticket; it has no id of its own,
+     and a renamed Delivers entry delivers a new file (the old one is withdrawn, its versions readable). This settles
+     the remark on decision 140.
+152. User's answer to an agent's question that outlived its job is kept in the log and shown on the ticket; no file
+     holds it and nothing is written into the ticket. A question about a spec, a ticket or a plan is part of making
+     that artifact: its answer ends in a new version of the artifact, at its step, by its own agent. The run's own, to
+     confirm: the next agent of the step that asked is told the answer in its first message, from the log. This settles
+     question D27's part on the answer.
+153. A board artifact needs no sign-off in this run: the constitution and a board's copies of instructions show their
+     version and who applied it. Sign-offs of board artifacts wait for people to have an identity, as the second
+     review does (decision 128). This narrows decision 71 for now and settles question D8.
+154. Rewinding is parked. This run builds no rewind to a chosen step and no state of a ticket rewound to one: an
+     artifact past its step is refused every change (decisions 127 and 149), and forge's `ticket reopen` stays as it is,
+     with decision 146 for what it does to what later steps delivered. Rewinding is a later round with the control that
+     picks the step. This settles question D17's parts (c) and (d).
 
 ## 3. A hook
 

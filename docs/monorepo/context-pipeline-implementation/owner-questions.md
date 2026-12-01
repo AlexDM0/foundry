@@ -141,6 +141,8 @@ The screens draw 40 turns for Spec, Ticket, Plan and the reviewers and 60 for th
 
 Recommendation: **Generous fixed**. Keeping today's builder number and setting the others a little above the reviewers' 75 catches runaways, not ordinary work; the drawn numbers were examples, not measurements.
 
+Answered by User on 1 December 2026: turns, with today's numbers. Recorded as decision 148.
+
 ### D14c. Default return count of a gate step
 
 Blocks: 1.A.
@@ -196,6 +198,8 @@ Decision 71 lets a board artifact (the constitution, a board's copy of instructi
 
 Recommendation: **Not in this run**. With one user who edits board artifacts only through his own apply, a separate sign-off adds nothing. It belongs with identities, as decision 128 already ruled for the second review. A blocking variant would let a pull stall the board.
 
+Answered by User on 1 December 2026: not in this run. Recorded as decision 153.
+
 ### D17a. An artifact no approval signs: when is it fixed
 
 Blocks: 2.A.
@@ -206,6 +210,8 @@ Decision 127 says an artifact changes only at its own step, and after that only 
 - **b. Editable until the merge queue.** User may edit an unsigned artifact at any time before the merge queue, as a new version. Later hooks that read it run again (decision 24). Cost: Two rules for the model and the editor. Later steps worked from a version that then changes underneath them, which is what decision 127 forbids.
 
 Recommendation: **When its step ends**. Decision 127 says "nothing later rewrites it" without exempting unsigned artifacts. One rule keeps 2.D's refusals and the read-only editor simple.
+
+Answered by User on 1 December 2026: read only past its step, for everyone. Recorded as decision 149.
 
 ### D17b. What a rewind does to later steps' artifacts and sign-offs
 
@@ -230,6 +236,8 @@ Rewinding to the ticket's own step would return a committed ticket to draft for 
 - **b. Design it now: back to draft, work stopped.** The model allows it until the merge queue: work stops (decision 41), the ticket is a draft for User, and later artifacts are handled as D17b says. Cost: States and refusals with no command to test them through, and a guess about stage 7.
 
 Recommendation: **Defer with the step picker**. The handoff says (a) to (c) all shape 2.A's state, but only (a) and (b) are reachable in this run. Designing an unreachable path now invites a second design later.
+
+Answered by User on 1 December 2026: rewinding is parked. Recorded as decision 154.
 
 ### D26a. Does a hook that reads meta.json run on every pass
 
@@ -301,6 +309,8 @@ Today forge writes User's answer under the ticket's ## Questions so that the nex
 
 Recommendation: **Next agent's message**. The answer finishes the asking step's own work. An artifact that each Context must remember to name would lose answers whenever a board forgets it.
 
+Answered by User on 1 December 2026: kept in the log; a question about a spec, ticket or plan ends in a new version of that artifact. Recorded as decision 152.
+
 ### D27b. Where a granted waiver lives
 
 Blocks: 2.A.
@@ -311,6 +321,8 @@ Today a waiver rewrites the Acceptance line to "A<n>. Waived: <reason>". The lan
 - **b. A forge-kept artifact.** A waivers file under "Kept by forge". Reviewers see it only through Context. Cost: A reviewer without it in Context flags the waived item again, which loops until the ticket is parked.
 
 Recommendation: **Log, shown on the ticket**. A waiver is a decision of the review flow, not a document. Holding it in the log keeps it out of reach of a Context that forgot it.
+
+Answered by User on 1 December 2026: in meta.json. Recorded as decision 150.
 
 ### D28. Who fixes a review that does not hold
 
@@ -954,3 +966,5 @@ Recommendation: **components.md takes them**. Design handoffs are disposable exp
 - **Follow-ups of the round of 1 December, asked again on the answer page:** D14b2, whether the agent's limit counts
   turns or API calls; D17a2, whether User may edit a file after its step; D27b2, whether a waiver is kept in
   `meta.json` or in the log; D4a2, whether an artifact gets an id beside its file name.
+- **The follow-ups, answered on 1 December 2026:** D14b2 turns with today's numbers (148), D17a2 read only past its
+  step (149), D27b2 in `meta.json` (150), D4a2 the file name is the key (151).

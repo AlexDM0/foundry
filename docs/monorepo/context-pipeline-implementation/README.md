@@ -17,8 +17,8 @@ One line per package. "Open" is not started; "Waits" names the questions of the 
 
 - 0.A Baseline and drift: done on 1 December 2026. `bun install --frozen-lockfile` and `bun run verify` green at
   `feb77846d` (19 of 19 tasks); the drift is corrected in the handoff.
-- 0.B The owner's answers: asked in [`owner-questions.md`](owner-questions.md); waits for the answers, then each goes
-  into section 2 as a decision.
+- 0.B The owner's answers: done for what blocks stages 1 and 2 (decisions 132 to 154); the rest of
+  [`owner-questions.md`](owner-questions.md) waits for its stage.
 - 0.C The frozen table of decision 47: open.
 - 0.D The run's notes: done, this folder.
 - 0.E Take today's entities out (decision 139): open, before stage 1.
@@ -28,7 +28,7 @@ Commits: User gave a standing yes on 1 December 2026 for commits on this run's b
 
 ### Stage 1. The pipeline record, its versions and its draft
 
-- 1.A The record: waits for D14 (the turn bounds).
+- 1.A The record: open, the next design.
 - 1.B Model and validation: open, after 1.A.
 - 1.C Store: versions and the draft: open, after 1.A.
 - 1.D The draft's moves, the commands and the CLI: open.
@@ -41,12 +41,12 @@ Commits: User gave a standing yes on 1 December 2026 for commits on this run's b
 
 ### Stage 2. Artifact storage and delivered artifacts
 
-- 2.A Storage and artifacts: waits for D4, D8, D13, D14, D17, D26, D27.
+- 2.A Storage and artifacts: open, the next design; rewinding parked (decision 154).
 - 2.B The storage port and the adapter on files: open, after 2.A.
 - 2.C The board's artifacts, `forge/`: open, after 2.A.
 - 2.D Artifacts in the model: open, after 2.A.
 - 2.E The job folder and the hand-over: open.
-- 2.F Forge's own steps deliver and receive: waits for D14, D27.
+- 2.F Forge's own steps deliver and receive: open, after 2.A.
 - 2.G Contract and Gaia's server: open.
 - 2.H Gaia, a ticket's artifacts, the Artifacts panel, the storage dialog: waits for D9 and A4.
 
