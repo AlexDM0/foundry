@@ -9,6 +9,11 @@ A design package writes its note here as `<package>-<subject>.md` (for example `
 of it is written. A file of the repository that no package of a stage names gets its owner here, under that stage,
 before a package changes it.
 
+## Next
+
+The third workflow of the handoff's section 10: the designs of 1.A and 2.A and the plan of 0.C. The prompt that
+starts it is in the handoff's section 10.
+
 ## Status
 
 One line per package. "Open" is not started; "Waits" names the questions of the handoff's section 9 it waits for.
@@ -19,9 +24,10 @@ One line per package. "Open" is not started; "Waits" names the questions of the 
   `feb77846d` (19 of 19 tasks); the drift is corrected in the handoff.
 - 0.B The owner's answers: done for what blocks stages 1 and 2 (decisions 132 to 154); the rest of
   [`owner-questions.md`](owner-questions.md) waits for its stage.
-- 0.C The frozen table of decision 47: open.
+- 0.C The frozen table of decision 47: its plan is designed in the third workflow; it leaves out the moves decisions
+  124 and 147 change.
 - 0.D The run's notes: done, this folder.
-- 0.E Take today's entities out (decision 139): open, before stage 1.
+- 0.E Take today's entities out (decision 139): open, after 0.C and before stage 1's build.
 
 Commits: User gave a standing yes on 1 December 2026 for commits on this run's branch
 (`claude/forge-context-pipeline-6348af`) and on its package branches; never `main`, never a push.
