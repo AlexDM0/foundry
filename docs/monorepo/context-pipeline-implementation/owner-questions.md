@@ -1007,3 +1007,6 @@ Recorded as decisions 164 to 171: [92] confirmed (164), D9 (165, scripts run and
 D3 (167), D24b (168), D11b (169), the bound of the Spec, Ticket and Plan agents (170, no turn bound after their first
 delivery, "Compact" and "Clear"), E8, B3 and T1 (171). Asked again because the answer and its remark point different
 ways: B6's part on gates (a gate defined once, or per phase) and D13 (a board scope in the storage adapter).
+
+B6's part on gates answered by User on 1 December 2026: a gate defined once and placed per step, unique or shared.
+Recorded as decision 172.

@@ -775,6 +775,10 @@ its number there. Each answer is the owner's.
 171. The dark primary button keeps `#e15306`, white on it at 3.86:1, as an argued exception beside decision 98's (E8).
      The panel is named "Board artifacts" (B3). The hooks after Approve the code run for a ticket of a track, with no
      approval before them, before it lands on its track's branch (T1).
+172. A gate is defined once and placed in any of the gate steps, in its own order per step (decision 90, now the
+     owner's). So Build gates may run A, B and C, Review gates A, C and D, and Airlock merge B, C, D and E: each gate is
+     written once, a change to it holds everywhere it runs, and a gate unique to one phase is placed there alone. This
+     settles question B6.
 
 ## 3. A hook
 
