@@ -31,7 +31,11 @@ One line per package. "Open" is not started; "Waits" names the questions of the 
   the table `apps/forge/cli/hephaestus/FrozenOneTicketRoute.json` taken at `1d34a6bd7`, whose shipping files equal
   `feb77846d`, in thirteen variants. It owns every file of the plan's section 6 but `.claude/rules/forge.md`, whose two
   lines it hands 0.E in [`lines/0-C-to-0-E.md`](lines/0-C-to-0-E.md). Its readings are in
-  [`run-readings.md`](run-readings.md).
+  [`run-readings.md`](run-readings.md). Four moves are `notFrozen` against [163], each for want of a harness under the
+  build job drive; the package that builds the harness adds the variant by amendment: an agent that could not run, a
+  crashed session or a lost job (a session that crashes and a job that is lost); a track's merge to main, its approval,
+  delivery and hooks (a track board); a merge acceptance cleared (a cleared acceptance); gate retry (a gate that could
+  not run).
 - 0.D The run's notes: done, this folder.
 - 0.E Take today's entities out (decision 139): open, after 0.C and before stage 1's build. Its list of 714 files,
   made by search, is [`0E-entities-file-list.md`](0E-entities-file-list.md); it changes hot files that stage 1 owns,

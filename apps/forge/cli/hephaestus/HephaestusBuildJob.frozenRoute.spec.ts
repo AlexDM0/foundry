@@ -20,9 +20,9 @@ import {
   type FrozenRoutePoint,
   type FrozenRouteRecord,
   type FrozenRouteTableFile,
-  frozenRouteDigestOf,
   frozenRouteFailuresOf,
-  gitCallTextOf
+  gitCallTextOf,
+  type ObservedRouteRecord
 } from '../../src/testing/FrozenRouteTable.ts';
 import { type GitCallLog, startGitCallLog }                      from '../../src/testing/GitCallLog.ts';
 import { nativePlatformPorts }                                   from '../../src/testing/NativePlatformPorts.ts';
@@ -124,10 +124,14 @@ function frozenRecordOf(entry: LoggedEntry): FrozenRouteRecord {
   return { kind: entry.kind, fieldNames: Object.keys(entry.fields), closedValues: closedValuesOf(entry) };
 }
 
+function observedRecordOf(entry: LoggedEntry): ObservedRouteRecord {
+  return { kind: entry.kind, fields: entry.fields };
+}
+
 interface ObservedPoint {
   status:   string;
   gitCalls: Set<string>;
-  records:  FrozenRouteRecord[];
+  entries:  LoggedEntry[];
 }
 
 /** Observes the ticket's status, the git calls and the records since the last observation; what happened since belongs to the point now. */
@@ -136,22 +140,33 @@ function createRouteCapture(gitCallLog: GitCallLog) {
   const reviewVerdicts: unknown[] = [];
   let loggedLineCount = storedLogTextOf(buildCase.repositoryDirectory).split('\n').filter((line) => line !== '').length;
   let lastObservationChangedNothing = false;
+  // What happens while the ticket's status cannot be read belongs to the next point whose status can.
+  let callsWithoutStatus: string[] = [];
+  let entriesWithoutStatus: LoggedEntry[] = [];
 
   function observe(): void {
     const status = ticketStatus();
-    const calls = gitCallLog.takeDistinctCallsSinceLastTake().map(gitCallTextOf);
+    const takenCalls = gitCallLog.takeDistinctCallsSinceLastTake().map(gitCallTextOf);
     const loggedLines = storedLogTextOf(buildCase.repositoryDirectory).split('\n').filter((line) => line !== '');
-    const entries = loggedLines.slice(loggedLineCount).map((line) => JSON.parse(line) as LoggedEntry);
+    const takenEntries = loggedLines.slice(loggedLineCount).map((line) => JSON.parse(line) as LoggedEntry);
     loggedLineCount = loggedLines.length;
-    for (const entry of entries.filter((logged) => logged.kind === 'review-recorded')) reviewVerdicts.push(entry.fields['verdict']);
-    if (status === null) return;
+    for (const entry of takenEntries.filter((logged) => logged.kind === 'review-recorded')) reviewVerdicts.push(entry.fields['verdict']);
+    const calls = [...callsWithoutStatus, ...takenCalls];
+    const entries = [...entriesWithoutStatus, ...takenEntries];
+    if (status === null) {
+      callsWithoutStatus = calls;
+      entriesWithoutStatus = entries;
+      return;
+    }
+    callsWithoutStatus = [];
+    entriesWithoutStatus = [];
     const current = points.at(-1);
     const startsAPoint = current === undefined || current.status !== status;
-    const point = startsAPoint ? { status, gitCalls: new Set<string>(), records: [] } : current;
+    const point = startsAPoint ? { status, gitCalls: new Set<string>(), entries: [] } : current;
     if (startsAPoint) points.push(point);
     const addedCalls = calls.filter((call) => !point.gitCalls.has(call));
     for (const call of addedCalls) point.gitCalls.add(call);
-    point.records.push(...entries.map(frozenRecordOf));
+    point.entries.push(...entries);
     lastObservationChangedNothing = !startsAPoint && addedCalls.length === 0 && entries.length === 0;
   }
 
@@ -167,12 +182,17 @@ function createRouteCapture(gitCallLog: GitCallLog) {
     await drive.passUntil(drivePass, () => stopsAt() || (holds() && lastObservationChangedNothing), what, observe);
   }
 
-  function observedPoints(): FrozenRoutePoint[] {
-    return points.map(({ status, gitCalls, records }) => ({ status, gitCalls: [...gitCalls].sort((a, b) => a.localeCompare(b)), records }));
+  function observedPoints() {
+    return points.map(({ status, gitCalls, entries }) => ({ status, gitCalls: [...gitCalls].sort((a, b) => a.localeCompare(b)), records: entries.map(observedRecordOf) }));
+  }
+
+  /** The observed points as the table holds them, for a retake. */
+  function observedPointsAsFrozen(): FrozenRoutePoint[] {
+    return points.map(({ status, gitCalls, entries }) => ({ status, gitCalls: [...gitCalls].sort((a, b) => a.localeCompare(b)), records: entries.map(frozenRecordOf) }));
   }
 
   return {
-    observe, observedRun, passUntilSettled, observedPoints, reviewVerdicts
+    observe, observedRun, passUntilSettled, observedPoints, observedPointsAsFrozen, reviewVerdicts
   };
 }
 
@@ -383,7 +403,9 @@ function frozenRouteTable(): FrozenRouteTableFile {
 
 describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the frozen route of one ticket', () => {
   test('the base is the one taken, and every amendment still applies to it', () => {
-    expect(appliedFrozenRouteOf(frozenRouteTable(), FROZEN_ROUTE_TABLE_NAME).failures).toEqual([]);
+    const applied = appliedFrozenRouteOf(frozenRouteTable(), FROZEN_ROUTE_TABLE_NAME);
+    expect(applied.failures).toEqual([]);
+    expect(Object.keys(applied.variants).sort()).toEqual([...ROUTE_VARIANT_NAMES].sort());
   });
 
   test.each(ROUTE_VARIANT_NAMES)('%s asks git, moves the ticket and logs as the frozen table holds', async (variantName) => {
@@ -405,8 +427,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the frozen route of one ticke
     const { variants } = appliedFrozenRouteOf(frozenRouteTable(), FROZEN_ROUTE_TABLE_NAME);
     const frozenPoints = Object.hasOwn(variants, variantName) ? variants[variantName] ?? [] : [];
     const failures = [...verdictFailures, ...frozenRouteFailuresOf(variantName, frozenPoints, observedPoints)];
-    const observedVariant = { [variantName]: observedPoints };
-    const retakeHelp = `\nObserved points of ${variantName}:\n${JSON.stringify(observedVariant, null, 2)}\nDigest of this variant alone: ${frozenRouteDigestOf(observedVariant)}`;
+    const retakeHelp = `\nObserved points of ${variantName}:\n${JSON.stringify({ [variantName]: capture.observedPointsAsFrozen() }, null, 2)}`;
     expect(failures.join('\n') + (failures.length === 0 ? '' : retakeHelp)).toBe('');
   });
 });

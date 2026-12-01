@@ -12,6 +12,9 @@ here: the package, the question, the options, the reading built, and why.
 - **Where the spec reads the ticket's status.** Options: the row in `progress.json`; the ticket file's `status:` line.
   Built: the ticket file's `status:` line, in one function. Why: a draft and an abandoned ticket have no row, and the
   plan asks for one reader that 2.D can move to the board store.
+- **What happens while the ticket's status cannot be read.** Options: drop the git calls and records; fail the case;
+  hold them for the next point whose status can be read. Built: held for that next point. Why: no call or record is
+  lost, so an added one still fails, and a stage that files the request before its status adds no false failure.
 - **When a pass "changes nothing".** Built: the pass adds no new distinct git call to the current point, logs no record
   and leaves the status. Why: every pass asks git again, so "no git call" never holds.
 - **When `ticket reopen` ends.** Options: one pass after the verb once it settles; the relaunch of the builder. Built:

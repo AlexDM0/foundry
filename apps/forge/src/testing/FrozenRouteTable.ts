@@ -20,6 +20,18 @@ export interface FrozenRoutePoint {
   readonly records:  readonly FrozenRouteRecord[];
 }
 
+/** A logged record as observed now: its kind and every field with its value, whatever shape the schema gives the field today. */
+export interface ObservedRouteRecord {
+  readonly kind:   string;
+  readonly fields: Readonly<Record<string, unknown>>;
+}
+
+export interface ObservedRoutePoint {
+  readonly status:   string;
+  readonly gitCalls: readonly string[];
+  readonly records:  readonly ObservedRouteRecord[];
+}
+
 export type FrozenRouteVariants = Readonly<Record<string, readonly FrozenRoutePoint[]>>;
 
 export type FrozenRouteAmendmentEntry = 'git call' | 'record' | 'status' | 'point';
@@ -112,6 +124,7 @@ function amendedPoint(point: FrozenRoutePoint, amendment: FrozenRouteAmendment):
 
 function amendedVariant(points: readonly FrozenRoutePoint[], amendment: FrozenRouteAmendment): readonly FrozenRoutePoint[] | string {
   const index = amendment.point.number - 1;
+  if (!Number.isInteger(index) || index < 0) return `has no place for a point ${amendment.point.number}`;
   const point = points[index];
   if (amendment.entry === 'point') {
     if (amendment.before === undefined) {
@@ -131,7 +144,7 @@ function amendedVariant(points: readonly FrozenRoutePoint[], amendment: FrozenRo
 export function appliedFrozenRouteOf(table: FrozenRouteTableFile, tableName: string): AppliedFrozenRoute {
   const failures: string[] = [];
   if (frozenRouteDigestOf(table.base) !== table.baseDigest) {
-    failures.push(`the base of ${tableName} changed: it is taken once, at ${table.takenAt}; add an amendment instead`);
+    failures.push(`the base of ${tableName} changed: it is taken once, at ${table.takenAt}; add an amendment instead (its digest is now ${frozenRouteDigestOf(table.base)})`);
   }
   const variants: Record<string, readonly FrozenRoutePoint[]> = { ...table.base };
   table.amendments.forEach((amendment, index) => {
@@ -149,14 +162,14 @@ export function appliedFrozenRouteOf(table: FrozenRouteTableFile, tableName: str
   return { variants, failures };
 }
 
-function recordMatches(observed: FrozenRouteRecord, frozen: FrozenRouteRecord): boolean {
+function recordMatches(observed: ObservedRouteRecord, frozen: FrozenRouteRecord): boolean {
   return observed.kind === frozen.kind
-    && frozen.fieldNames.every((name) => observed.fieldNames.includes(name))
-    && Object.entries(frozen.closedValues).every(([name, value]) => Object.hasOwn(observed.closedValues, name) && sameValue(observed.closedValues[name], value));
+    && frozen.fieldNames.every((name) => Object.hasOwn(observed.fields, name))
+    && Object.entries(frozen.closedValues).every(([name, value]) => Object.hasOwn(observed.fields, name) && sameValue(observed.fields[name], value));
 }
 
 /** Each frozen record found in the observed ones in order; an observed record the table lacks is an added one and passes. */
-function recordFailuresOf(frozenRecords: readonly FrozenRouteRecord[], observedRecords: readonly FrozenRouteRecord[]): string[] {
+function recordFailuresOf(frozenRecords: readonly FrozenRouteRecord[], observedRecords: readonly ObservedRouteRecord[]): string[] {
   const failures: string[] = [];
   let cursor = 0;
   for (const frozen of frozenRecords) {
@@ -166,14 +179,14 @@ function recordFailuresOf(frozenRecords: readonly FrozenRouteRecord[], observedR
       continue;
     }
     const sameKind = observedRecords.find((observed, index) => index >= cursor && observed.kind === frozen.kind);
-    const lostField = sameKind === undefined ? undefined : frozen.fieldNames.find((name) => !sameKind.fieldNames.includes(name));
+    const lostField = sameKind === undefined ? undefined : frozen.fieldNames.find((name) => !Object.hasOwn(sameKind.fields, name));
     failures.push(lostField === undefined ? `record lost or changed: ${closedValuesText(frozen)}` : `record lost or changed: ${frozen.kind} lacks the field ${lostField}`);
   }
   return failures;
 }
 
 /** Every way the observed points of `variant` differ from the frozen ones that the table forbids; empty when they hold. */
-export function frozenRouteFailuresOf(variant: string, frozenPoints: readonly FrozenRoutePoint[], observedPoints: readonly FrozenRoutePoint[]): string[] {
+export function frozenRouteFailuresOf(variant: string, frozenPoints: readonly FrozenRoutePoint[], observedPoints: readonly ObservedRoutePoint[]): string[] {
   const failures: string[] = [];
   if (frozenPoints.length !== observedPoints.length) failures.push(`${variant}: ${frozenPoints.length} points frozen, ${observedPoints.length} observed`);
   frozenPoints.forEach((frozen, index) => {

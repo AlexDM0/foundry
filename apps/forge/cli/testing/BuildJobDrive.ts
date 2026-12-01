@@ -83,7 +83,6 @@ export interface BuildJobDriveSettings {
   readonly assistant:   'on' | 'off';
 }
 
-
 export function createBuildJobDrive({ recordedGit, world, assistant }: BuildJobDriveSettings) {
   const buildCase: BuildJobCase = {
     repositoryDirectory:        '',

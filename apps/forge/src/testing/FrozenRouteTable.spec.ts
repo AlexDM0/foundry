@@ -10,6 +10,7 @@ import {
   type FrozenRoutePoint,
   type FrozenRouteRecord,
   type FrozenRouteTableFile,
+  type ObservedRoutePoint,
   frozenRouteDigestOf,
   frozenRouteFailuresOf,
   gitCallTextOf
@@ -31,6 +32,18 @@ function withPoint(index: number, change: Partial<FrozenRoutePoint>): FrozenRout
   return FROZEN_POINTS.map((point, pointIndex) => (pointIndex === index ? { ...point, ...change } : point));
 }
 
+function exampleFieldsOf(fieldNames: readonly string[]): Record<string, unknown> {
+  return Object.fromEntries(fieldNames.map((name) => [name, 'example value']));
+}
+
+/** The points as observed: each record with every field, its closed values as frozen and the others an example value. */
+function observedOf(points: readonly FrozenRoutePoint[]): ObservedRoutePoint[] {
+  return points.map((point) => ({
+    ...point,
+    records: point.records.map((record) => ({ kind: record.kind, fields: { ...exampleFieldsOf(record.fieldNames), ...record.closedValues } })),
+  }));
+}
+
 function tableOf(amendments: readonly FrozenRouteAmendment[]): FrozenRouteTableFile {
   const base = { [VARIANT]: FROZEN_POINTS };
   return {
@@ -44,78 +57,78 @@ const EXAMPLE_AMENDMENT = {
 
 describe('an observed route against the frozen one', () => {
   test('holds when the observed points equal the frozen ones', () => {
-    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, FROZEN_POINTS)).toEqual([]);
+    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, observedOf(FROZEN_POINTS))).toEqual([]);
   });
 
   test('fails on a lost git call, naming the variant, the point and the call', () => {
-    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, withPoint(2, { gitCalls: [STATUS_READ] })))
+    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, observedOf(withPoint(2, { gitCalls: [STATUS_READ] }))))
       .toEqual([`one ticket: point 3 (in-review): git call lost: ${MERGE_PREDICTION}`]);
   });
 
   test('fails on an added git call', () => {
     const added = '<repository> git update-ref refs/heads/master [hooks-off]';
-    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, withPoint(1, { gitCalls: [STATUS_READ, added] })))
+    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, observedOf(withPoint(1, { gitCalls: [STATUS_READ, added] }))))
       .toEqual([`one ticket: point 2 (in-progress): git call added: ${added}`]);
   });
 
   test('fails on a changed git call as one lost and one added', () => {
     const changed = '<repository> git rev-parse --verify HEAD^{tree} [hooks-off]';
-    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, withPoint(1, { gitCalls: [changed] }))).toEqual([
+    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, observedOf(withPoint(1, { gitCalls: [changed] })))).toEqual([
       `one ticket: point 2 (in-progress): git call lost: ${STATUS_READ}`,
       `one ticket: point 2 (in-progress): git call added: ${changed}`,
     ]);
   });
 
   test('fails on a lost point and on an added point, counting both', () => {
-    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, FROZEN_POINTS.slice(0, 2))).toEqual(['one ticket: 3 points frozen, 2 observed']);
+    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, observedOf(FROZEN_POINTS.slice(0, 2)))).toEqual(['one ticket: 3 points frozen, 2 observed']);
     const extraPoint = { status: 'delivered', gitCalls: [], records: [] };
-    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, [...FROZEN_POINTS, extraPoint])).toEqual(['one ticket: 3 points frozen, 4 observed']);
+    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, observedOf([...FROZEN_POINTS, extraPoint]))).toEqual(['one ticket: 3 points frozen, 4 observed']);
   });
 
   test('fails on a renamed status', () => {
-    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, withPoint(2, { status: 'reviewed' }))).toEqual(['one ticket: point 3 was "in-review", now "reviewed"']);
+    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, observedOf(withPoint(2, { status: 'reviewed' })))).toEqual(['one ticket: point 3 was "in-review", now "reviewed"']);
   });
 
   test('fails on a lost record', () => {
-    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, withPoint(2, { records: [] })))
+    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, observedOf(withPoint(2, { records: [] }))))
       .toEqual(['one ticket: point 3 (in-review): record lost or changed: merge-acceptance-set {state: accepted}']);
   });
 
   test('fails on a record whose kind changed', () => {
     const renamedKind = { ...MERGE_ACCEPTED, kind: 'merge-signed-off' };
-    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, withPoint(2, { records: [renamedKind] })))
+    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, observedOf(withPoint(2, { records: [renamedKind] }))))
       .toEqual(['one ticket: point 3 (in-review): record lost or changed: merge-acceptance-set {state: accepted}']);
   });
 
   test('fails on a lost field and on a renamed field, naming the field', () => {
     const lostField = { ...JOB_LAUNCHED, fieldNames: ['role', 'ticketIds'], closedValues: { role: 'builder' } };
-    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, withPoint(1, { records: [lostField] })))
+    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, observedOf(withPoint(1, { records: [lostField] }))))
       .toEqual(['one ticket: point 2 (in-progress): record lost or changed: job-launched lacks the field kind']);
     const renamedField = { ...JOB_LAUNCHED, fieldNames: ['jobKind', 'role', 'ticketIds'], closedValues: { jobKind: 'build', role: 'builder' } };
-    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, withPoint(1, { records: [renamedField] })))
+    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, observedOf(withPoint(1, { records: [renamedField] }))))
       .toEqual(['one ticket: point 2 (in-progress): record lost or changed: job-launched lacks the field kind']);
   });
 
   test('fails on a changed closed value', () => {
     const cleared = { ...MERGE_ACCEPTED, closedValues: { state: 'cleared' } };
-    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, withPoint(2, { records: [cleared] })))
+    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, observedOf(withPoint(2, { records: [cleared] }))))
       .toEqual(['one ticket: point 3 (in-review): record lost or changed: merge-acceptance-set {state: accepted}']);
   });
 
   test('fails on a record that moved to another point', () => {
     const moved = withPoint(2, { records: [] }).map((point, index) => (index === 1 ? { ...point, records: [...point.records, MERGE_ACCEPTED] } : point));
-    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, moved))
+    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, observedOf(moved)))
       .toEqual(['one ticket: point 3 (in-review): record lost or changed: merge-acceptance-set {state: accepted}']);
   });
 
   test('passes an added record, before, between or after the frozen ones', () => {
     const note = { kind: 'note', fieldNames: ['text'], closedValues: {} };
-    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, withPoint(1, { records: [note, JOB_LAUNCHED, note] }))).toEqual([]);
+    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, observedOf(withPoint(1, { records: [note, JOB_LAUNCHED, note] })))).toEqual([]);
   });
 
   test('passes an added field and an added closed value', () => {
     const widened = { ...JOB_LAUNCHED, fieldNames: [...JOB_LAUNCHED.fieldNames, 'pipelineVersion', 'step'], closedValues: { ...JOB_LAUNCHED.closedValues, step: 'build' } };
-    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, withPoint(1, { records: [widened] }))).toEqual([]);
+    expect(frozenRouteFailuresOf(VARIANT, FROZEN_POINTS, observedOf(withPoint(1, { records: [widened] })))).toEqual([]);
   });
 });
 
@@ -127,8 +140,8 @@ describe('the table with its amendments', () => {
     }]), 'Example.json');
     expect(amended.failures).toEqual([]);
     const frozenPoints = amended.variants[VARIANT] ?? [];
-    expect(frozenRouteFailuresOf(VARIANT, frozenPoints, withPoint(1, { gitCalls: [changed] }))).toEqual([]);
-    expect(frozenRouteFailuresOf(VARIANT, frozenPoints, FROZEN_POINTS)).toEqual([
+    expect(frozenRouteFailuresOf(VARIANT, frozenPoints, observedOf(withPoint(1, { gitCalls: [changed] })))).toEqual([]);
+    expect(frozenRouteFailuresOf(VARIANT, frozenPoints, observedOf(FROZEN_POINTS))).toEqual([
       `one ticket: point 2 (in-progress): git call lost: ${changed}`,
       `one ticket: point 2 (in-progress): git call added: ${STATUS_READ}`,
     ]);
@@ -169,11 +182,19 @@ describe('the table with its amendments', () => {
       .toEqual(['amendment 1 (2.C, [75]) no longer applies: no such variant, point 2 (in-progress) is no variant of the table']);
   });
 
+  test('fails a point amendment at a number below one', () => {
+    const misplaced = {
+      ...EXAMPLE_AMENDMENT, point: { number: 0, status: 'delivered' }, entry: 'point', after: { status: 'delivered', gitCalls: [], records: [] }
+    } as const;
+    expect(appliedFrozenRouteOf(tableOf([misplaced]), 'Example.json').failures)
+      .toEqual(['amendment 1 (2.C, [75]) no longer applies: one ticket, point 0 (delivered) has no place for a point 0']);
+  });
+
   test('fails a base changed after it was taken', () => {
     const table = tableOf([]);
     const changedBase = { ...table, base: { [VARIANT]: withPoint(0, { status: 'draft' }) } };
     expect(appliedFrozenRouteOf(changedBase, 'Example.json').failures)
-      .toEqual(['the base of Example.json changed: it is taken once, at abc1234; add an amendment instead']);
+      .toEqual([`the base of Example.json changed: it is taken once, at abc1234; add an amendment instead (its digest is now ${frozenRouteDigestOf(changedBase.base)})`]);
   });
 });
 

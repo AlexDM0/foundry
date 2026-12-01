@@ -1,7 +1,7 @@
 {
   "takenAt": "1d34a6bd7",
   "baseOfTheRun": "feb77846d",
-  "retake": "Only until 0.C is merged into the run's branch, and only on a worktree whose shipping files of apps/forge and packages equal feb77846d: empty base, set baseDigest to the digest of {}, run `bun test cli/hephaestus/HephaestusBuildJob.frozenRoute.spec.ts` from apps/forge, copy each variant's printed points into base, its digest into baseDigest and the worktree's commit into takenAt; after that never retake, add an amendment.",
+  "retake": "Only until 0.C is merged into the run's branch, and only on a worktree whose shipping files of apps/forge and packages equal feb77846d: empty base, set baseDigest to the digest of {}, run `bun test cli/hephaestus/HephaestusBuildJob.frozenRoute.spec.ts` from apps/forge, copy each variant's printed points into base, run again and copy the digest of the whole base, which the case \"the base is the one taken\" prints, into baseDigest, and the worktree's commit into takenAt; after that never retake, add an amendment.",
   "leftOut": [
     {
       "move": "the route \"spec, then plan\"",
