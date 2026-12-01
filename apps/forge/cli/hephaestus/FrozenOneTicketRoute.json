@@ -1,0 +1,49 @@
+{
+  "takenAt": "",
+  "baseOfTheRun": "feb77846d",
+  "retake": "Only until 0.C is merged into the run's branch, and only on a worktree whose shipping files of apps/forge and packages equal feb77846d: empty base, set baseDigest to the digest of {}, run `bun test cli/hephaestus/HephaestusBuildJob.frozenRoute.spec.ts` from apps/forge, copy each variant's printed points into base, its digest into baseDigest and the worktree's commit into takenAt; after that never retake, add an amendment.",
+  "leftOut": [
+    {
+      "move": "the route \"spec, then plan\"",
+      "how": "notHeld",
+      "decision": "none: stages 2 and 5 change it by design"
+    },
+    {
+      "move": "a review that does not hold, its return to the builder, and the re-review over the rework threshold",
+      "how": "notDriven",
+      "decision": "[147]"
+    },
+    {
+      "move": "the hand-over and the review account: ## Handoff and ## Review in the ticket's body, the report fields handoff and reviewText, the claim mark handoffContradicted",
+      "how": "notHeld",
+      "decision": "[124]"
+    },
+    {
+      "move": "an agent that could not run, a crashed session or a lost job",
+      "how": "notFrozen",
+      "decision": "[162]",
+      "harness": "a session that crashes and a job that is lost under the drive"
+    },
+    {
+      "move": "a track's merge to main, its approval, delivery and hooks after the merge",
+      "how": "notFrozen",
+      "decision": "[163] (D25e; D5 keeps today's delivery)",
+      "harness": "a track board"
+    },
+    {
+      "move": "a merge acceptance cleared",
+      "how": "notFrozen",
+      "decision": "[128], [130]",
+      "harness": "a cleared acceptance under the drive"
+    },
+    {
+      "move": "gate retry",
+      "how": "notFrozen",
+      "decision": "none",
+      "harness": "a gate that could not run"
+    }
+  ],
+  "baseDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+  "base": {},
+  "amendments": []
+}

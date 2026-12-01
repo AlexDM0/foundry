@@ -53,8 +53,8 @@ export const SPEC_CLOCK = (): Date => new Date('2026-09-18T20:11:03Z');
 export const RED_TESTS_LINE = 'echo expected 2, received 3; exit 1';
 /** Every gate name a spec here adds, claimed on HEAD by default: a claim for a gate the board lacks is ignored. */
 export const CLAIMED_GATE_NAMES = ['checks', 'types', 'tests', 'lint'];
-/** The Acceptance item `fileReadyTicket` gives the ticket, which the reviewer's report holds. */
-const READY_TICKET_ACCEPTANCE_LABELS = ['A1'];
+/** The Acceptance items of the ticket body template that `ticket add` files, which the builder's and the reviewer's reports account for. */
+const FILED_TICKET_ACCEPTANCE_LABELS = ['A1', 'A2'];
 
 /** What one case of a build job spec holds; the drive's reset starts each case afresh, and a case may replace any of it. */
 export interface BuildJobCase {
@@ -297,7 +297,7 @@ export function createBuildJobDrive({ recordedGit, world, assistant }: BuildJobD
   function reviewerHoldingEveryClaim(): FakeAgentStep[] {
     return [
       { kind: 'print', line: fakeStartedLine('fake-review-session') },
-      { kind: 'print', line: fakeResultLine(reviewerReportOf('reviewer', READY_TICKET_ACCEPTANCE_LABELS)) },
+      { kind: 'print', line: fakeResultLine(reviewerReportOf('reviewer', FILED_TICKET_ACCEPTANCE_LABELS)) },
       { kind: 'await-line' },
     ];
   }

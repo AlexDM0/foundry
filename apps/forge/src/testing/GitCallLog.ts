@@ -16,9 +16,11 @@ export interface LoggedGitCall {
 
 export interface GitCallLog {
   /** Each distinct call, in the order of its text, so a flow whose passes ask git as often as they run still compares. */
-  distinctCalls: () => LoggedGitCall[];
+  distinctCalls:                  () => LoggedGitCall[];
+  /** Each distinct call since the last take, or since the start, in the order of its text; the next take starts empty. */
+  takeDistinctCallsSinceLastTake: () => LoggedGitCall[];
   /** Puts the mocked `GitProcess` back as the log found it. */
-  stop:          () => void;
+  stop:                           () => void;
 }
 
 function resolvedCommitArgumentsOf(revision: string): string[] {
@@ -32,6 +34,9 @@ export function startGitCallLog(placeholderOfFolder: Readonly<Record<string, str
     .sort(([a], [b]) => b.length - a.length);
   const withPlaceholders = (text: string): string => replacements.reduce((replaced, [folder, placeholder]) => replaced.replaceAll(folder, placeholder), text);
   const calls = new Map<string, LoggedGitCall>();
+  const callsSinceLastTake = new Map<string, LoggedGitCall>();
+  const sortedByText = (callsByText: ReadonlyMap<string, LoggedGitCall>): LoggedGitCall[] => [...callsByText.entries()]
+    .sort(([a], [b]) => a.localeCompare(b)).map(([, call]) => call);
   const note = (call: LoggedGitCall): void => {
     const logged = {
       folder:        withPlaceholders(call.folder),
@@ -41,6 +46,7 @@ export function startGitCallLog(placeholderOfFolder: Readonly<Record<string, str
       ceiling:       call.ceiling === null ? null : withPlaceholders(call.ceiling),
     };
     calls.set(JSON.stringify(logged), logged);
+    callsSinceLastTake.set(JSON.stringify(logged), logged);
   };
   const { run, resolvedCommitOf } = GitProcess;
   Object.assign(GitProcess, {
@@ -59,8 +65,13 @@ export function startGitCallLog(placeholderOfFolder: Readonly<Record<string, str
     },
   });
   return {
-    distinctCalls: () => [...calls.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, call]) => call),
-    stop:          () => {
+    distinctCalls:                  () => sortedByText(calls),
+    takeDistinctCallsSinceLastTake: () => {
+      const taken = sortedByText(callsSinceLastTake);
+      callsSinceLastTake.clear();
+      return taken;
+    },
+    stop: () => {
       Object.assign(GitProcess, { run, resolvedCommitOf });
     },
   };
