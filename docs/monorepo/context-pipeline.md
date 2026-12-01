@@ -620,6 +620,39 @@ its number there. Each answer is the owner's.
      Research, Constitution, Pipeline, Apply (decision 82). A tracker in a folder of a repository is no entity and
      keeps working; its `forge/` folder sits at the tracker's own folder, which is the repository's root for a tracker
      at the root (decision 75). This settles questions D1 and A1, and D4's part on trackers in a folder.
+140. A ticket's text is the file its own step delivers, `ticket.md` on the route "Single ticket" and `spec.md` on the
+     route "Spec, then plan": an artifact like any other, with versions and sign-offs, written only by the ticket's own
+     agent (decisions 123 and 127). The ticket file of today, frontmatter and body, goes: a ticket's number, title,
+     status, epics, branch and place in the merge order are the board's state, in the board store (decision 78). The
+     commands of forge and of its clients address an artifact the same way whatever it is, by its ticket and its file
+     name, which is unique within a ticket (decisions 66 and 127): no verb or command kind of its own for the ticket,
+     the spec or the plan. This settles question D4.
+141. Gaia has one dark theme: the dark mapping's values (`apps/gaia/docs/design/dark-mapping.md`) become the
+     design-system library's dark theme for every screen of Gaia, not the pipeline's screens alone. Its four held
+     points stay open. This settles question D18.
+142. A board can copy and change the instructions of the six agents the screens show: Spec, Ticket, Plan, Builder,
+     Reviewer and Re-review. The re-review of a conflict fix at Airlock merge works by Re-review's instructions, with a
+     message that says it judges a conflict fix. The product owner, the pipeline agent and the Assistant keep forge's
+     fixed instructions and are not on the pipeline page. This settles question D10.
+143. A gate has no time limit in use (decisions 52 and 90). A line that hangs still ends: past a stop that no screen
+     shows and no board sets (the run's own: 60 minutes), a gate line or a prepare step ends as "could not run", never
+     as red; it returns no work and counts against nothing, and the ticket waits with the failure shown until User runs
+     it again or moves the ticket past it (decision 29). A gate step as a whole has no limit. This replaces the
+     15-minute stop of decisions 29, 36 and 37 of `docs/monorepo/hephaestus-talos.md` and settles question D2.
+144. The `gate` verbs of the command line edit the pipeline's one draft, as Gaia does (decision 92); a verb applies the
+     draft as the next version, recorded as applied from the command line. No verb writes the applied pipeline
+     directly. This settles question D16.
+145. A gate step returns the work at most 2 times by default, as a hook does (decision 54); the screens' 3 was an
+     example. This settles question D14's count.
+146. Rewinding a ticket keeps what later steps delivered as their current version, at their step again: each step
+     delivers anew as a new version, a file it no longer hands over is withdrawn, the sign-offs stay on record and are
+     asked for again when the flow reaches each approval (decision 24), and a ticket waiting at a later hook or approval
+     leaves its wait. This settles question D17's part on later steps.
+147. A reviewer whose review does not hold fixes its own findings, in its own session; the work is not handed back to
+     the builder (decision 53, as the owner meant it). A fix over the re-review threshold gets a review by a new
+     reviewer, who is then the most recent. Work returned by a gate goes to the last agent that worked on the code. This
+     changes today's move of a review that does not hold, so the frozen table of decision 47 does not hold that move;
+     it settles question D28.
 
 ## 3. A hook
 

@@ -58,6 +58,8 @@ Today every gate line is stopped after 15 minutes and that counts as red, by dec
 
 Recommendation: **Hidden backstop, could not run**. It honours 'no limit in use' for any real gate while a hang still ends, and it ends as trouble with the run, never as the agent's fault.
 
+Answered by User on 1 December 2026: hidden backstop, could not run. Recorded as decision 143.
+
 ### D2b. A bound on a gate step as a whole
 
 Blocks: 1.A.
@@ -68,6 +70,8 @@ Besides one gate line, may a whole gate step (all its gates in order) be stopped
 - **b. Hidden total backstop.** The step ends as could not run past a total time no screen shows. Cost: A second timer and a second could-not-run cause; stops only slow but working steps, since hangs are already caught per line.
 
 Recommendation: **No bound on the step**. Every hang is a hang of one line; a total only ever stops work that was progressing.
+
+Answered by User on 1 December 2026: no bound on the step. Recorded as decision 143.
 
 ### D2c. What bounds a prepare step
 
@@ -81,6 +85,8 @@ Blocks: 1.A.
 
 Recommendation: **Same backstop as a gate**. A prepare step is 'edited like a gate, without placement' in the spec, so it should end like one; it satisfies [55] without an undrawn field.
 
+Answered by User on 1 December 2026: same backstop as a gate. Recorded as decision 143.
+
 ### D4a. Where a ticket's text lives
 
 Blocks: 1.A.
@@ -91,6 +97,8 @@ Today a ticket is one file, `.forge/tickets/<id>-<slug>.md`, frontmatter and bod
 - **b. Ticket file kept beside.** The ticket file stays with its frontmatter and text; `ticket.md` is a separate artifact. Cost: Two texts of intent that can disagree; [24]'s version of a ticket stays ambiguous; edits in two places; contradicts [123]'s one writer.
 
 Recommendation: **The body becomes the delivered file**. [123] and [127] make the ticket an artifact like any other, written by one agent and changed only by rewind; a second file would be the appended record they end.
+
+Answered by User on 1 December 2026: the body becomes the delivered file; remark: commands artifact-agnostic. Recorded as decision 140.
 
 ### D6. What a pipeline version holds
 
@@ -119,6 +127,8 @@ Today nine roles have editable instructions: product owner, spec, plan, builder,
 
 Recommendation: **The six; conflict re-review shares Re-review's**. It matches the screens exactly, and a re-review of a conflict fix is the same judgement as of any fix over the threshold. The outside agents can become copyable with compounding.
 
+Answered by User on 1 December 2026: the six; conflict re-review shares Re-review's. Recorded as decision 142.
+
 ### D14b. Default turn bounds of agents
 
 Blocks: 1.A.
@@ -142,6 +152,8 @@ How many times does a red gate return the work before the ticket parks, by defau
 
 Recommendation: **2**. One default for every count is easier to know, and today's 2 has not been reported as too few.
 
+Answered by User on 1 December 2026: 2. Recorded as decision 145.
+
 ### D16. The CLI's gate verbs and versions
 
 Blocks: 1.D.
@@ -154,6 +166,8 @@ The `gate` verbs write the pipeline directly today. When User changes a gate fro
 
 Recommendation: **Through the draft**. One person, one draft [92]: two doors into the same draft cannot diverge, and a version stays one intended change.
 
+Answered by User on 1 December 2026: through the draft. Recorded as decision 144.
+
 ### D18. Dark values: whole Gaia or pipeline screens
 
 Blocks: 1.H.
@@ -165,6 +179,8 @@ The dark mapping gives other dark values than the design-system library for toke
 - **c. Library stays, phases added.** The library's dark values stay; only phase bars and washes are new, tuned against the library's ground. Cost: Overrides [60]'s lighter greys; phase colours retuned and rechecked for contrast.
 
 Recommendation: **Gaia's theme everywhere**. [60] is User's latest word on the dark look, and one window must not carry two themes; the cost is a one-time baseline pass.
+
+Answered by User on 1 December 2026: Gaia's theme everywhere. Recorded as decision 141.
 
 ## Blocking the design of 2.A, and 2.F
 
@@ -201,6 +217,8 @@ Blocks: 2.A.
 - **b. Withdrawn at once.** Every later artifact is withdrawn when the ticket is rewound. Earlier versions stay readable. The ticket's list shows them as not delivered yet. A ticket waiting at a later hook or approval leaves its wait, as in the first option. Cost: Simpler state, but a hook whose inputs did not change has lost its output and must run again, against decision 15.
 
 Recommendation: **Kept, open again**. This is what decision 15's "update, never restart" and decision 53's "nothing is rediscovered" ask for. Re-asking the approvals already follows from decision 24.
+
+Answered by User on 1 December 2026: kept, open again. Recorded as decision 146.
 
 ### D17c. Rewinding a committed ticket to its own step
 
@@ -304,6 +322,8 @@ When a reviewer finds the claims do not hold, who does the fix? Today the builde
 - **b. Reviewer keeps the work.** The reviewer fixes what it found. A fresh reviewer then judges the reviewer's code. Cost: Reviewer launches gain write permission. Statuses, LaunchFacts and the moves in decision 47's frozen table change, and the default board is no longer held to today's behaviour.
 
 Recommendation: **Builder, findings in its message**. Claude reads decision 53's "after the review" as after a review that passed (a red gate, a conflict), not a reviewer's own no. A reviewer fixing what it rejected stops being independent (decision 125), and the change breaks decision 47's frozen table.
+
+Answered by User on 1 December 2026: the reviewer keeps the work. Recorded as decision 147.
 
 ## The record's shape
 

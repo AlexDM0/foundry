@@ -28,14 +28,14 @@ Commits: User gave a standing yes on 1 December 2026 for commits on this run's b
 
 ### Stage 1. The pipeline record, its versions and its draft
 
-- 1.A The record: waits for D2, D4, D10, D14, D16.
+- 1.A The record: waits for D14 (the turn bounds).
 - 1.B Model and validation: open, after 1.A.
 - 1.C Store: versions and the draft: open, after 1.A.
-- 1.D The draft's moves, the commands and the CLI: waits for D16.
+- 1.D The draft's moves, the commands and the CLI: open.
 - 1.E The readers of the pipeline: open, after 1.A.
 - 1.F Contract and forge's mappers: open.
 - 1.G Gaia's server: open, after 1.F.
-- 1.H The shared parts and the tokens: waits for D18, D19.
+- 1.H The shared parts and the tokens: waits for D19.
 - 1.I View mode, an earlier version, the rollback, the help panel: open, after 1.G and 1.H.
 - 1.J Edit mode's frame: open, after 1.I.
 
@@ -46,7 +46,7 @@ Commits: User gave a standing yes on 1 December 2026 for commits on this run's b
 - 2.C The board's artifacts, `forge/`: open, after 2.A.
 - 2.D Artifacts in the model: open, after 2.A.
 - 2.E The job folder and the hand-over: open.
-- 2.F Forge's own steps deliver and receive: waits for D14, D27, D28.
+- 2.F Forge's own steps deliver and receive: waits for D14, D27.
 - 2.G Contract and Gaia's server: open.
 - 2.H Gaia, a ticket's artifacts, the Artifacts panel, the storage dialog: waits for D9 and A4.
 
@@ -78,9 +78,9 @@ Commits: User gave a standing yes on 1 December 2026 for commits on this run's b
 
 ### Stage 6. Forge's own steps, instructions and gates
 
-- 6.A Instructions: waits for D10.
+- 6.A Instructions: open.
 - 6.B Agent steps: waits for B5, A3, D20.
-- 6.C Gate steps and prepare steps: waits for D2, D12.
+- 6.C Gate steps and prepare steps: waits for D12.
 - 6.D Board artifacts in the draft: open.
 - 6.E Contract and Gaia's server: open.
 - 6.F Gaia, steps, gates, panels, editors: open.
