@@ -1,0 +1,3050 @@
+{
+  "takenAt": "1d34a6bd7",
+  "baseOfTheRun": "feb77846d",
+  "retake": "Only until 0.C is merged into the run's branch, and only on a worktree whose shipping files of apps/forge and packages equal feb77846d: empty base, set baseDigest to the digest of {}, run `bun test cli/hephaestus/HephaestusBuildJob.frozenRoute.spec.ts` from apps/forge, copy each variant's printed points into base, run again and copy the digest of the whole base, which the case \"the base is the one taken\" prints, into baseDigest, and the worktree's commit into takenAt; after that never retake, add an amendment.",
+  "leftOut": [
+    {
+      "move": "the route \"spec, then plan\"",
+      "how": "notHeld",
+      "decision": "none: stages 2 and 5 change it by design"
+    },
+    {
+      "move": "a review that does not hold, its return to the builder, and the re-review over the rework threshold",
+      "how": "notDriven",
+      "decision": "[147]"
+    },
+    {
+      "move": "the hand-over and the review account: ## Handoff and ## Review in the ticket's body, the report fields handoff and reviewText, the claim mark handoffContradicted",
+      "how": "notHeld",
+      "decision": "[124]"
+    },
+    {
+      "move": "an agent that could not run, a crashed session or a lost job",
+      "how": "notFrozen",
+      "decision": "[162]",
+      "harness": "a session that crashes and a job that is lost under the drive"
+    },
+    {
+      "move": "a track's merge to main, its approval, delivery and hooks after the merge",
+      "how": "notFrozen",
+      "decision": "[163] (D25e; D5 keeps today's delivery)",
+      "harness": "a track board"
+    },
+    {
+      "move": "a merge acceptance cleared",
+      "how": "notFrozen",
+      "decision": "[128], [130]",
+      "harness": "a cleared acceptance under the drive"
+    },
+    {
+      "move": "gate retry",
+      "how": "notFrozen",
+      "decision": "none",
+      "harness": "a gate that could not run"
+    }
+  ],
+  "baseDigest": "dfcef5f36c508789ce3c896f98d40e1e89d62eec8897b9ec2c1ebf8d84c80aa8",
+  "base": {
+    "one ticket": [
+      {
+        "status": "draft",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-filed",
+            "fieldNames": [
+              "title"
+            ],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "committed",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-committed",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-progress",
+        "gitCalls": [
+          "<repository> git config --bool commit.gpgsign [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --path-format=absolute --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --show-toplevel --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "build",
+              "role": "builder",
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-started",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "delivered",
+        "gitCalls": [
+          "<repository> git diff --name-only --no-renames -z HEAD 3333333333333333333333333333333333333333 -- [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git merge --ff-only --quiet 3333333333333333333333333333333333333333 [hooks-off]",
+          "<repository> git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-001 [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)",
+          "<repository> git status --porcelain=v1 -z --untracked-files=all [hooks-off]",
+          "<repository> git symbolic-ref --quiet --short HEAD [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --no-ext-diff HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log -1 --format=%B 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list 1111111111111111111111111111111111111111..HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options 1111111111111111111111111111111111111111^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet 3333333333333333333333333333333333333333^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "pipeline-step-ran",
+            "fieldNames": [
+              "stepKind",
+              "stepName",
+              "phase",
+              "runMilliseconds",
+              "ending"
+            ],
+            "closedValues": {
+              "stepKind": "gate",
+              "phase": "build",
+              "ending": "passed"
+            }
+          },
+          {
+            "kind": "gate-ran",
+            "fieldNames": [
+              "tree",
+              "outcome",
+              "cached"
+            ],
+            "closedValues": {
+              "outcome": "passed",
+              "cached": false
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "built"
+            }
+          },
+          {
+            "kind": "ticket-finished",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-queued",
+            "fieldNames": [
+              "target"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "merge",
+              "role": null,
+              "target": "master"
+            }
+          },
+          {
+            "kind": "merge-started",
+            "fieldNames": [
+              "target",
+              "targetTip",
+              "branchTip",
+              "predictedConflictFiles"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-approved",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "ticket-delivered",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-landed",
+            "fieldNames": [
+              "target",
+              "commit",
+              "kind"
+            ],
+            "closedValues": {
+              "target": "master",
+              "kind": "landed"
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "landed"
+            }
+          }
+        ]
+      }
+    ],
+    "one ticket, review": [
+      {
+        "status": "draft",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-filed",
+            "fieldNames": [
+              "title"
+            ],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "committed",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-committed",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-progress",
+        "gitCalls": [
+          "<repository> git config --bool commit.gpgsign [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --path-format=absolute --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --show-toplevel --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "build",
+              "role": "builder",
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-started",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-review",
+        "gitCalls": [
+          "<repository> git config --bool commit.gpgsign [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --path-format=absolute --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --no-ext-diff HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log -1 --format=%B 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list 1111111111111111111111111111111111111111..HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --show-toplevel --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "pipeline-step-ran",
+            "fieldNames": [
+              "stepKind",
+              "stepName",
+              "phase",
+              "runMilliseconds",
+              "ending"
+            ],
+            "closedValues": {
+              "stepKind": "gate",
+              "phase": "build",
+              "ending": "passed"
+            }
+          },
+          {
+            "kind": "gate-ran",
+            "fieldNames": [
+              "tree",
+              "outcome",
+              "cached"
+            ],
+            "closedValues": {
+              "outcome": "passed",
+              "cached": false
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "built"
+            }
+          },
+          {
+            "kind": "ticket-finished",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "review",
+              "role": "reviewer",
+              "target": "master"
+            }
+          },
+          {
+            "kind": "review-bar-started",
+            "fieldNames": [
+              "name"
+            ],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "delivered",
+        "gitCalls": [
+          "<repository> git diff --name-only --no-renames -z HEAD cccccccccccccccccccccccccccccccccccccccc -- [hooks-off]",
+          "<repository> git merge --ff-only --quiet cccccccccccccccccccccccccccccccccccccccc [hooks-off]",
+          "<repository> git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-001 [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)",
+          "<repository> git status --porcelain=v1 -z --untracked-files=all [hooks-off]",
+          "<repository> git symbolic-ref --quiet --short HEAD [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git commit --allow-empty --no-verify -q -m \"Review round 1 of #001: no changes\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 3333333333333333333333333333333333333333 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --shortstat --no-color --no-ext-diff --no-textconv --no-relative --find-renames master...3333333333333333333333333333333333333333 [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 3333333333333333333333333333333333333333..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --patch --format= --no-show-signature --no-color --no-ext-diff --no-textconv --no-relative --submodule=short --src-prefix=a/ --dst-prefix=b/ --find-renames --diff-algorithm=myers --indent-heuristic --unified=25 3333333333333333333333333333333333333333..cccccccccccccccccccccccccccccccccccccccc [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 cccccccccccccccccccccccccccccccccccccccc [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 3333333333333333333333333333333333333333 cccccccccccccccccccccccccccccccccccccccc [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 3333333333333333333333333333333333333333 HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list --merges 3333333333333333333333333333333333333333..cccccccccccccccccccccccccccccccccccccccc [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list --reverse 3333333333333333333333333333333333333333..cccccccccccccccccccccccccccccccccccccccc [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list 3333333333333333333333333333333333333333..HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options 1111111111111111111111111111111111111111^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options 3333333333333333333333333333333333333333^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet 3333333333333333333333333333333333333333^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet cccccccccccccccccccccccccccccccccccccccc^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "review-recorded",
+            "fieldNames": [
+              "round",
+              "verdict",
+              "reviewStartCommit",
+              "fixReworkedCodeLines",
+              "rebaseReworkedCodeLines",
+              "totalReworkedCodeLines",
+              "builderChangedFiles",
+              "builderInsertions",
+              "builderDeletions",
+              "claims",
+              "findings"
+            ],
+            "closedValues": {
+              "verdict": "released"
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "reviewed"
+            }
+          },
+          {
+            "kind": "merge-queued",
+            "fieldNames": [
+              "target"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "merge",
+              "role": null,
+              "target": "master"
+            }
+          },
+          {
+            "kind": "merge-started",
+            "fieldNames": [
+              "target",
+              "targetTip",
+              "branchTip",
+              "predictedConflictFiles"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-approved",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "ticket-delivered",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "review-bar-closed",
+            "fieldNames": [
+              "name"
+            ],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-landed",
+            "fieldNames": [
+              "target",
+              "commit",
+              "kind"
+            ],
+            "closedValues": {
+              "target": "master",
+              "kind": "landed"
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "landed"
+            }
+          }
+        ]
+      }
+    ],
+    "one ticket, merge approval": [
+      {
+        "status": "draft",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-filed",
+            "fieldNames": [
+              "title"
+            ],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "committed",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-committed",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-progress",
+        "gitCalls": [
+          "<repository> git config --bool commit.gpgsign [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --path-format=absolute --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --show-toplevel --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "build",
+              "role": "builder",
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-started",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-review",
+        "gitCalls": [
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-001 [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)",
+          "<repository> git symbolic-ref --quiet --short HEAD [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --no-ext-diff HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log -1 --format=%B 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list 1111111111111111111111111111111111111111..HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "pipeline-step-ran",
+            "fieldNames": [
+              "stepKind",
+              "stepName",
+              "phase",
+              "runMilliseconds",
+              "ending"
+            ],
+            "closedValues": {
+              "stepKind": "gate",
+              "phase": "build",
+              "ending": "passed"
+            }
+          },
+          {
+            "kind": "gate-ran",
+            "fieldNames": [
+              "tree",
+              "outcome",
+              "cached"
+            ],
+            "closedValues": {
+              "outcome": "passed",
+              "cached": false
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "built"
+            }
+          },
+          {
+            "kind": "ticket-finished",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-queued",
+            "fieldNames": [
+              "target"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "merge-acceptance-set",
+            "fieldNames": [
+              "state"
+            ],
+            "closedValues": {
+              "state": "accepted"
+            }
+          }
+        ]
+      },
+      {
+        "status": "delivered",
+        "gitCalls": [
+          "<repository> git diff --name-only --no-renames -z HEAD 3333333333333333333333333333333333333333 -- [hooks-off]",
+          "<repository> git merge --ff-only --quiet 3333333333333333333333333333333333333333 [hooks-off]",
+          "<repository> git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-001 [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)",
+          "<repository> git status --porcelain=v1 -z --untracked-files=all [hooks-off]",
+          "<repository> git symbolic-ref --quiet --short HEAD [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options 1111111111111111111111111111111111111111^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet 3333333333333333333333333333333333333333^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "merge",
+              "role": null,
+              "target": "master"
+            }
+          },
+          {
+            "kind": "merge-started",
+            "fieldNames": [
+              "target",
+              "targetTip",
+              "branchTip",
+              "predictedConflictFiles"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-approved",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "ticket-delivered",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-landed",
+            "fieldNames": [
+              "target",
+              "commit",
+              "kind"
+            ],
+            "closedValues": {
+              "target": "master",
+              "kind": "landed"
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "landed"
+            }
+          }
+        ]
+      }
+    ],
+    "one ticket, review and merge approval": [
+      {
+        "status": "draft",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-filed",
+            "fieldNames": [
+              "title"
+            ],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "committed",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-committed",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-progress",
+        "gitCalls": [
+          "<repository> git config --bool commit.gpgsign [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --path-format=absolute --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --show-toplevel --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "build",
+              "role": "builder",
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-started",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-review",
+        "gitCalls": [
+          "<repository> git config --bool commit.gpgsign [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-001 [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --path-format=absolute --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)",
+          "<repository> git symbolic-ref --quiet --short HEAD [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git commit --allow-empty --no-verify -q -m \"Review round 1 of #001: no changes\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 3333333333333333333333333333333333333333 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --no-ext-diff HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --shortstat --no-color --no-ext-diff --no-textconv --no-relative --find-renames master...3333333333333333333333333333333333333333 [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 3333333333333333333333333333333333333333..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --patch --format= --no-show-signature --no-color --no-ext-diff --no-textconv --no-relative --submodule=short --src-prefix=a/ --dst-prefix=b/ --find-renames --diff-algorithm=myers --indent-heuristic --unified=25 3333333333333333333333333333333333333333..cccccccccccccccccccccccccccccccccccccccc [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git log -1 --format=%B 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 cccccccccccccccccccccccccccccccccccccccc [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 3333333333333333333333333333333333333333 cccccccccccccccccccccccccccccccccccccccc [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 3333333333333333333333333333333333333333 HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list --merges 3333333333333333333333333333333333333333..cccccccccccccccccccccccccccccccccccccccc [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list --reverse 3333333333333333333333333333333333333333..cccccccccccccccccccccccccccccccccccccccc [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list 1111111111111111111111111111111111111111..HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list 3333333333333333333333333333333333333333..HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --show-toplevel --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options 3333333333333333333333333333333333333333^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet 3333333333333333333333333333333333333333^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "pipeline-step-ran",
+            "fieldNames": [
+              "stepKind",
+              "stepName",
+              "phase",
+              "runMilliseconds",
+              "ending"
+            ],
+            "closedValues": {
+              "stepKind": "gate",
+              "phase": "build",
+              "ending": "passed"
+            }
+          },
+          {
+            "kind": "gate-ran",
+            "fieldNames": [
+              "tree",
+              "outcome",
+              "cached"
+            ],
+            "closedValues": {
+              "outcome": "passed",
+              "cached": false
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "built"
+            }
+          },
+          {
+            "kind": "ticket-finished",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "review",
+              "role": "reviewer",
+              "target": "master"
+            }
+          },
+          {
+            "kind": "review-bar-started",
+            "fieldNames": [
+              "name"
+            ],
+            "closedValues": {}
+          },
+          {
+            "kind": "review-recorded",
+            "fieldNames": [
+              "round",
+              "verdict",
+              "reviewStartCommit",
+              "fixReworkedCodeLines",
+              "rebaseReworkedCodeLines",
+              "totalReworkedCodeLines",
+              "builderChangedFiles",
+              "builderInsertions",
+              "builderDeletions",
+              "claims",
+              "findings"
+            ],
+            "closedValues": {
+              "verdict": "released"
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "reviewed"
+            }
+          },
+          {
+            "kind": "merge-queued",
+            "fieldNames": [
+              "target"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "merge-acceptance-set",
+            "fieldNames": [
+              "state"
+            ],
+            "closedValues": {
+              "state": "accepted"
+            }
+          }
+        ]
+      },
+      {
+        "status": "delivered",
+        "gitCalls": [
+          "<repository> git diff --name-only --no-renames -z HEAD cccccccccccccccccccccccccccccccccccccccc -- [hooks-off]",
+          "<repository> git merge --ff-only --quiet cccccccccccccccccccccccccccccccccccccccc [hooks-off]",
+          "<repository> git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-001 [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)",
+          "<repository> git status --porcelain=v1 -z --untracked-files=all [hooks-off]",
+          "<repository> git symbolic-ref --quiet --short HEAD [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 cccccccccccccccccccccccccccccccccccccccc [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options 1111111111111111111111111111111111111111^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet cccccccccccccccccccccccccccccccccccccccc^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "merge",
+              "role": null,
+              "target": "master"
+            }
+          },
+          {
+            "kind": "merge-started",
+            "fieldNames": [
+              "target",
+              "targetTip",
+              "branchTip",
+              "predictedConflictFiles"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-approved",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "ticket-delivered",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "review-bar-closed",
+            "fieldNames": [
+              "name"
+            ],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-landed",
+            "fieldNames": [
+              "target",
+              "commit",
+              "kind"
+            ],
+            "closedValues": {
+              "target": "master",
+              "kind": "landed"
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "landed"
+            }
+          }
+        ]
+      }
+    ],
+    "no gate": [
+      {
+        "status": "draft",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-filed",
+            "fieldNames": [
+              "title"
+            ],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "committed",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-committed",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-progress",
+        "gitCalls": [
+          "<repository> git config --bool commit.gpgsign [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --path-format=absolute --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --show-toplevel --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "build",
+              "role": "builder",
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-started",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "delivered",
+        "gitCalls": [
+          "<repository> git diff --name-only --no-renames -z HEAD 3333333333333333333333333333333333333333 -- [hooks-off]",
+          "<repository> git merge --ff-only --quiet 3333333333333333333333333333333333333333 [hooks-off]",
+          "<repository> git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-001 [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)",
+          "<repository> git status --porcelain=v1 -z --untracked-files=all [hooks-off]",
+          "<repository> git symbolic-ref --quiet --short HEAD [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log -1 --format=%B 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list 1111111111111111111111111111111111111111..HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options 1111111111111111111111111111111111111111^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet 3333333333333333333333333333333333333333^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "gate-ran",
+            "fieldNames": [
+              "tree",
+              "outcome",
+              "cached"
+            ],
+            "closedValues": {
+              "outcome": "passed",
+              "cached": false
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "built"
+            }
+          },
+          {
+            "kind": "ticket-finished",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-queued",
+            "fieldNames": [
+              "target"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "merge",
+              "role": null,
+              "target": "master"
+            }
+          },
+          {
+            "kind": "merge-started",
+            "fieldNames": [
+              "target",
+              "targetTip",
+              "branchTip",
+              "predictedConflictFiles"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-approved",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "ticket-delivered",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-landed",
+            "fieldNames": [
+              "target",
+              "commit",
+              "kind"
+            ],
+            "closedValues": {
+              "target": "master",
+              "kind": "landed"
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "landed"
+            }
+          }
+        ]
+      }
+    ],
+    "a red build gate": [
+      {
+        "status": "draft",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-filed",
+            "fieldNames": [
+              "title"
+            ],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "committed",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-committed",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-progress",
+        "gitCalls": [
+          "<repository> git config --bool commit.gpgsign [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --path-format=absolute --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --no-ext-diff HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log -1 --format=%B 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list 1111111111111111111111111111111111111111..HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --show-toplevel --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "build",
+              "role": "builder",
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-started",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "pipeline-step-ran",
+            "fieldNames": [
+              "stepKind",
+              "stepName",
+              "phase",
+              "runMilliseconds",
+              "ending"
+            ],
+            "closedValues": {
+              "stepKind": "gate",
+              "phase": "build",
+              "ending": "failed"
+            }
+          },
+          {
+            "kind": "gate-ran",
+            "fieldNames": [
+              "tree",
+              "outcome",
+              "cached"
+            ],
+            "closedValues": {
+              "outcome": "failed",
+              "cached": false
+            }
+          },
+          {
+            "kind": "job-interrupted",
+            "fieldNames": [
+              "cause",
+              "childInstance"
+            ],
+            "closedValues": {
+              "cause": "handoff-red"
+            }
+          },
+          {
+            "kind": "job-resumed",
+            "fieldNames": [
+              "childInstance",
+              "cause"
+            ],
+            "closedValues": {
+              "cause": "handoff-red"
+            }
+          },
+          {
+            "kind": "pipeline-step-ran",
+            "fieldNames": [
+              "stepKind",
+              "stepName",
+              "phase",
+              "runMilliseconds",
+              "ending"
+            ],
+            "closedValues": {
+              "stepKind": "gate",
+              "phase": "build",
+              "ending": "failed"
+            }
+          },
+          {
+            "kind": "gate-ran",
+            "fieldNames": [
+              "tree",
+              "outcome",
+              "cached"
+            ],
+            "closedValues": {
+              "outcome": "failed",
+              "cached": false
+            }
+          },
+          {
+            "kind": "job-interrupted",
+            "fieldNames": [
+              "cause",
+              "childInstance"
+            ],
+            "closedValues": {
+              "cause": "handoff-red"
+            }
+          },
+          {
+            "kind": "job-resumed",
+            "fieldNames": [
+              "childInstance",
+              "cause"
+            ],
+            "closedValues": {
+              "cause": "handoff-red"
+            }
+          },
+          {
+            "kind": "pipeline-step-ran",
+            "fieldNames": [
+              "stepKind",
+              "stepName",
+              "phase",
+              "runMilliseconds",
+              "ending"
+            ],
+            "closedValues": {
+              "stepKind": "gate",
+              "phase": "build",
+              "ending": "failed"
+            }
+          },
+          {
+            "kind": "gate-ran",
+            "fieldNames": [
+              "tree",
+              "outcome",
+              "cached"
+            ],
+            "closedValues": {
+              "outcome": "failed",
+              "cached": false
+            }
+          },
+          {
+            "kind": "job-interrupted",
+            "fieldNames": [
+              "cause",
+              "childInstance"
+            ],
+            "closedValues": {
+              "cause": "handoff-red"
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "cause",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "failed",
+              "cause": "red-resumes-spent"
+            }
+          },
+          {
+            "kind": "ticket-held",
+            "fieldNames": [
+              "reason"
+            ],
+            "closedValues": {
+              "reason": "parked:red-resumes-spent"
+            }
+          },
+          {
+            "kind": "decision-opened",
+            "fieldNames": [
+              "kind",
+              "ticketIds"
+            ],
+            "closedValues": {
+              "kind": "parked"
+            }
+          }
+        ]
+      }
+    ],
+    "a conflict with the moved main line": [
+      {
+        "status": "draft",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-filed",
+            "fieldNames": [
+              "title"
+            ],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "committed",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-committed",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-progress",
+        "gitCalls": [
+          "<repository> git config --bool commit.gpgsign [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --path-format=absolute --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --show-toplevel --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "build",
+              "role": "builder",
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-started",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-review",
+        "gitCalls": [
+          "<repository> git config --bool commit.gpgsign [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-001 [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --diff-filter=U -z [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --no-ext-diff HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log -1 --format=%B 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge --no-ff --no-edit --quiet 5555555555555555555555555555555555555555 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 5555555555555555555555555555555555555555 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list 1111111111111111111111111111111111111111..HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options 5555555555555555555555555555555555555555^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "pipeline-step-ran",
+            "fieldNames": [
+              "stepKind",
+              "stepName",
+              "phase",
+              "runMilliseconds",
+              "ending"
+            ],
+            "closedValues": {
+              "stepKind": "gate",
+              "phase": "build",
+              "ending": "passed"
+            }
+          },
+          {
+            "kind": "gate-ran",
+            "fieldNames": [
+              "tree",
+              "outcome",
+              "cached"
+            ],
+            "closedValues": {
+              "outcome": "passed",
+              "cached": false
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "built"
+            }
+          },
+          {
+            "kind": "ticket-finished",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-queued",
+            "fieldNames": [
+              "target"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "merge",
+              "role": null,
+              "target": "master"
+            }
+          },
+          {
+            "kind": "merge-started",
+            "fieldNames": [
+              "target",
+              "targetTip",
+              "branchTip",
+              "predictedConflictFiles"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "merge-agent",
+              "role": "builder",
+              "target": "master"
+            }
+          }
+        ]
+      },
+      {
+        "status": "delivered",
+        "gitCalls": [
+          "<repository> git diff --name-only --no-renames -z HEAD 7777777777777777777777777777777777777777 -- [hooks-off]",
+          "<repository> git merge --ff-only --quiet 7777777777777777777777777777777777777777 [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]",
+          "<repository> git status --porcelain=v1 -z --untracked-files=all [hooks-off]",
+          "<repository> git symbolic-ref --quiet --short HEAD [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git -c core.whitespace=cr-at-eol diff --check 3333333333333333333333333333333333333333 HEAD -- roles.ts [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.whitespace [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git ls-files -u [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list --merges --reverse 3333333333333333333333333333333333333333..HEAD ^5555555555555555555555555555555555555555 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list --parents -n 1 7777777777777777777777777777777777777777 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet 3333333333333333333333333333333333333333^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "gate-ran",
+            "fieldNames": [
+              "tree",
+              "outcome",
+              "cached"
+            ],
+            "closedValues": {
+              "outcome": "passed",
+              "cached": false
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "resolved"
+            }
+          },
+          {
+            "kind": "ticket-approved",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "ticket-delivered",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-landed",
+            "fieldNames": [
+              "target",
+              "commit",
+              "kind"
+            ],
+            "closedValues": {
+              "target": "master",
+              "kind": "landed"
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "landed"
+            }
+          }
+        ]
+      }
+    ],
+    "ticket reopen": [
+      {
+        "status": "draft",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-filed",
+            "fieldNames": [
+              "title"
+            ],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "committed",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-committed",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-progress",
+        "gitCalls": [
+          "<repository> git config --bool commit.gpgsign [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --path-format=absolute --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --show-toplevel --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "build",
+              "role": "builder",
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-started",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "delivered",
+        "gitCalls": [
+          "<repository> git diff --name-only --no-renames -z HEAD 3333333333333333333333333333333333333333 -- [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git merge --ff-only --quiet 3333333333333333333333333333333333333333 [hooks-off]",
+          "<repository> git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-001 [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)",
+          "<repository> git status --porcelain=v1 -z --untracked-files=all [hooks-off]",
+          "<repository> git symbolic-ref --quiet --short HEAD [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --no-ext-diff HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log -1 --format=%B 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list 1111111111111111111111111111111111111111..HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options 1111111111111111111111111111111111111111^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet 3333333333333333333333333333333333333333^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "pipeline-step-ran",
+            "fieldNames": [
+              "stepKind",
+              "stepName",
+              "phase",
+              "runMilliseconds",
+              "ending"
+            ],
+            "closedValues": {
+              "stepKind": "gate",
+              "phase": "build",
+              "ending": "passed"
+            }
+          },
+          {
+            "kind": "gate-ran",
+            "fieldNames": [
+              "tree",
+              "outcome",
+              "cached"
+            ],
+            "closedValues": {
+              "outcome": "passed",
+              "cached": false
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "built"
+            }
+          },
+          {
+            "kind": "ticket-finished",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-queued",
+            "fieldNames": [
+              "target"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "merge",
+              "role": null,
+              "target": "master"
+            }
+          },
+          {
+            "kind": "merge-started",
+            "fieldNames": [
+              "target",
+              "targetTip",
+              "branchTip",
+              "predictedConflictFiles"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-approved",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "ticket-delivered",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-landed",
+            "fieldNames": [
+              "target",
+              "commit",
+              "kind"
+            ],
+            "closedValues": {
+              "target": "master",
+              "kind": "landed"
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "landed"
+            }
+          }
+        ]
+      },
+      {
+        "status": "committed",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-reopened",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-progress",
+        "gitCalls": [
+          "<repository> git config --bool commit.gpgsign [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --path-format=absolute --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 3333333333333333333333333333333333333333 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 3333333333333333333333333333333333333333..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --show-toplevel --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "build",
+              "role": "builder",
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-started",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      }
+    ],
+    "ticket unready": [
+      {
+        "status": "draft",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-filed",
+            "fieldNames": [
+              "title"
+            ],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "committed",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-committed",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "draft",
+        "gitCalls": [
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]"
+        ],
+        "records": [
+          {
+            "kind": "ticket-unreadied",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      }
+    ],
+    "ticket abandon": [
+      {
+        "status": "draft",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-filed",
+            "fieldNames": [
+              "title"
+            ],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "committed",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-committed",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "abandoned",
+        "gitCalls": [
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]"
+        ],
+        "records": [
+          {
+            "kind": "ticket-abandoned",
+            "fieldNames": [
+              "reason"
+            ],
+            "closedValues": {}
+          }
+        ]
+      }
+    ],
+    "a pause": [
+      {
+        "status": "draft",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-filed",
+            "fieldNames": [
+              "title"
+            ],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "committed",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-committed",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-progress",
+        "gitCalls": [
+          "<repository> git config --bool commit.gpgsign [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --path-format=absolute --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --show-toplevel --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "build",
+              "role": "builder",
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-started",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "hephaestus-set",
+            "fieldNames": [
+              "state"
+            ],
+            "closedValues": {
+              "state": "paused"
+            }
+          }
+        ]
+      },
+      {
+        "status": "in-review",
+        "gitCalls": [
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --no-ext-diff HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log -1 --format=%B 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list 1111111111111111111111111111111111111111..HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "pipeline-step-ran",
+            "fieldNames": [
+              "stepKind",
+              "stepName",
+              "phase",
+              "runMilliseconds",
+              "ending"
+            ],
+            "closedValues": {
+              "stepKind": "gate",
+              "phase": "build",
+              "ending": "passed"
+            }
+          },
+          {
+            "kind": "gate-ran",
+            "fieldNames": [
+              "tree",
+              "outcome",
+              "cached"
+            ],
+            "closedValues": {
+              "outcome": "passed",
+              "cached": false
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "built"
+            }
+          },
+          {
+            "kind": "ticket-finished",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-queued",
+            "fieldNames": [
+              "target"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "hephaestus-set",
+            "fieldNames": [
+              "state"
+            ],
+            "closedValues": {
+              "state": "running"
+            }
+          }
+        ]
+      },
+      {
+        "status": "delivered",
+        "gitCalls": [
+          "<repository> git diff --name-only --no-renames -z HEAD 3333333333333333333333333333333333333333 -- [hooks-off]",
+          "<repository> git merge --ff-only --quiet 3333333333333333333333333333333333333333 [hooks-off]",
+          "<repository> git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-001 [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)",
+          "<repository> git status --porcelain=v1 -z --untracked-files=all [hooks-off]",
+          "<repository> git symbolic-ref --quiet --short HEAD [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options 1111111111111111111111111111111111111111^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet 3333333333333333333333333333333333333333^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "merge",
+              "role": null,
+              "target": "master"
+            }
+          },
+          {
+            "kind": "merge-started",
+            "fieldNames": [
+              "target",
+              "targetTip",
+              "branchTip",
+              "predictedConflictFiles"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-approved",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "ticket-delivered",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-landed",
+            "fieldNames": [
+              "target",
+              "commit",
+              "kind"
+            ],
+            "closedValues": {
+              "target": "master",
+              "kind": "landed"
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "landed"
+            }
+          }
+        ]
+      }
+    ],
+    "merge update": [
+      {
+        "status": "draft",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-filed",
+            "fieldNames": [
+              "title"
+            ],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "committed",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-committed",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-progress",
+        "gitCalls": [
+          "<repository> git config --bool commit.gpgsign [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --path-format=absolute --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --show-toplevel --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "build",
+              "role": "builder",
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-started",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-review",
+        "gitCalls": [
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-001 [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)",
+          "<repository> git symbolic-ref --quiet --short HEAD [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --no-ext-diff HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log -1 --format=%B 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge --no-ff --no-edit --quiet 5555555555555555555555555555555555555555 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 5555555555555555555555555555555555555555 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list 1111111111111111111111111111111111111111..HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options 5555555555555555555555555555555555555555^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "pipeline-step-ran",
+            "fieldNames": [
+              "stepKind",
+              "stepName",
+              "phase",
+              "runMilliseconds",
+              "ending"
+            ],
+            "closedValues": {
+              "stepKind": "gate",
+              "phase": "build",
+              "ending": "passed"
+            }
+          },
+          {
+            "kind": "gate-ran",
+            "fieldNames": [
+              "tree",
+              "outcome",
+              "cached"
+            ],
+            "closedValues": {
+              "outcome": "passed",
+              "cached": false
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "built"
+            }
+          },
+          {
+            "kind": "ticket-finished",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-queued",
+            "fieldNames": [
+              "target"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "merge-updated",
+            "fieldNames": [
+              "target",
+              "outcome"
+            ],
+            "closedValues": {
+              "target": "master",
+              "outcome": "merged"
+            }
+          },
+          {
+            "kind": "gate-ran",
+            "fieldNames": [
+              "tree",
+              "outcome",
+              "cached"
+            ],
+            "closedValues": {
+              "outcome": "passed",
+              "cached": false
+            }
+          },
+          {
+            "kind": "merge-queued",
+            "fieldNames": [
+              "target"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "merge-acceptance-set",
+            "fieldNames": [
+              "state"
+            ],
+            "closedValues": {
+              "state": "accepted"
+            }
+          }
+        ]
+      },
+      {
+        "status": "delivered",
+        "gitCalls": [
+          "<repository> git diff --name-only --no-renames -z HEAD 7777777777777777777777777777777777777777 -- [hooks-off]",
+          "<repository> git merge --ff-only --quiet 7777777777777777777777777777777777777777 [hooks-off]",
+          "<repository> git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-001 [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)",
+          "<repository> git status --porcelain=v1 -z --untracked-files=all [hooks-off]",
+          "<repository> git symbolic-ref --quiet --short HEAD [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 5555555555555555555555555555555555555555 7777777777777777777777777777777777777777 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options 5555555555555555555555555555555555555555^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet 7777777777777777777777777777777777777777^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "merge",
+              "role": null,
+              "target": "master"
+            }
+          },
+          {
+            "kind": "merge-started",
+            "fieldNames": [
+              "target",
+              "targetTip",
+              "branchTip",
+              "predictedConflictFiles"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-approved",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "ticket-delivered",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-landed",
+            "fieldNames": [
+              "target",
+              "commit",
+              "kind"
+            ],
+            "closedValues": {
+              "target": "master",
+              "kind": "landed"
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "landed"
+            }
+          }
+        ]
+      }
+    ],
+    "merge update, conflicted": [
+      {
+        "status": "draft",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-filed",
+            "fieldNames": [
+              "title"
+            ],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "committed",
+        "gitCalls": [],
+        "records": [
+          {
+            "kind": "ticket-committed",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-progress",
+        "gitCalls": [
+          "<repository> git config --bool commit.gpgsign [hooks-off]",
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --path-format=absolute --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]",
+          "<repository> git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --show-toplevel --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "job-launched",
+            "fieldNames": [
+              "kind",
+              "role",
+              "ticketIds",
+              "attempt",
+              "target",
+              "parentJobId"
+            ],
+            "closedValues": {
+              "kind": "build",
+              "role": "builder",
+              "target": "master"
+            }
+          },
+          {
+            "kind": "ticket-started",
+            "fieldNames": [],
+            "closedValues": {}
+          }
+        ]
+      },
+      {
+        "status": "in-review",
+        "gitCalls": [
+          "<repository> git for-each-ref \"--format=%(refname:short)\" refs/heads/ [hooks-off]",
+          "<repository> git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository> git rev-parse --git-common-dir [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]",
+          "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)",
+          "<repository> git symbolic-ref --quiet --short HEAD [hooks-off]",
+          "<repository> git worktree list --porcelain [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git config --get core.hooksPath [repository-hooks] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --diff-filter=U -z [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --name-only --no-renames -z 1111111111111111111111111111111111111111 HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git diff --no-ext-diff HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git for-each-ref \"--format=%(refname) %(objectname)\" [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log --name-only --no-renames -z --format= 1111111111111111111111111111111111111111..HEAD -- [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git log -1 --format=%B 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge --abort [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge --no-ff --no-edit --quiet 5555555555555555555555555555555555555555 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 5555555555555555555555555555555555555555 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git merge-base master HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-list 1111111111111111111111111111111111111111..HEAD [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off]",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --absolute-git-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --path-format=absolute --git-common-dir [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options 5555555555555555555555555555555555555555^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet HEAD^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 --untracked-files=all [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all --no-renames [hooks-off] (ceiling <repository>/.forge-worktrees)",
+          "<repository>/.forge-worktrees/ticket-001 git worktree list --porcelain [hooks-off] (ceiling <repository>/.forge-worktrees)"
+        ],
+        "records": [
+          {
+            "kind": "pipeline-step-ran",
+            "fieldNames": [
+              "stepKind",
+              "stepName",
+              "phase",
+              "runMilliseconds",
+              "ending"
+            ],
+            "closedValues": {
+              "stepKind": "gate",
+              "phase": "build",
+              "ending": "passed"
+            }
+          },
+          {
+            "kind": "gate-ran",
+            "fieldNames": [
+              "tree",
+              "outcome",
+              "cached"
+            ],
+            "closedValues": {
+              "outcome": "passed",
+              "cached": false
+            }
+          },
+          {
+            "kind": "job-ended",
+            "fieldNames": [
+              "outcome",
+              "commit",
+              "deniedPermissions"
+            ],
+            "closedValues": {
+              "outcome": "built"
+            }
+          },
+          {
+            "kind": "ticket-finished",
+            "fieldNames": [],
+            "closedValues": {}
+          },
+          {
+            "kind": "merge-queued",
+            "fieldNames": [
+              "target"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          },
+          {
+            "kind": "merge-updated",
+            "fieldNames": [
+              "target",
+              "outcome"
+            ],
+            "closedValues": {
+              "target": "master",
+              "outcome": "conflicted"
+            }
+          },
+          {
+            "kind": "merge-queued",
+            "fieldNames": [
+              "target"
+            ],
+            "closedValues": {
+              "target": "master"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "amendments": []
+}

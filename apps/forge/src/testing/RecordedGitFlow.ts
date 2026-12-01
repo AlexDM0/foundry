@@ -31,6 +31,8 @@ export const RECORDED_FLOW_PLACEHOLDERS = {
   /** The commit an Airlock agent's fix of a red merged tree adds on the merge commit, and its tree. */
   FIXED_TIP:            '<fixed tip>',
   FIXED_TREE:           '<fixed tree>',
+  /** The empty commit forge adds for a review round that changed nothing, on the ticket tip; its tree is the ticket tree. */
+  REVIEWED_TIP:         '<reviewed tip>',
 } as const;
 
 type FlowPlaceholder = typeof RECORDED_FLOW_PLACEHOLDERS[keyof typeof RECORDED_FLOW_PLACEHOLDERS];
@@ -49,6 +51,7 @@ export const REPLAYED_OBJECT_IDS: Readonly<Record<ObjectPlaceholder, string>> = 
   [RECORDED_FLOW_PLACEHOLDERS.AUTOMATIC_MERGE_TREE]: '9'.repeat(40),
   [RECORDED_FLOW_PLACEHOLDERS.FIXED_TIP]:            'a'.repeat(40),
   [RECORDED_FLOW_PLACEHOLDERS.FIXED_TREE]:           'b'.repeat(40),
+  [RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP]:         'c'.repeat(40),
 };
 
 export const RECORDED_FLOW_PLACES = {
@@ -102,6 +105,8 @@ export type RecordedFlowStageName =
   | 'tree changed with trailer'
   | 'agent config changed'
   | 'branch merged'
+  | 'review round committed'
+  | 'reviewed branch landed'
   | 'builder file committed'
   | 'line endings normalised'
   | 'unnormalised worktree made'
@@ -378,6 +383,52 @@ export const RECORDED_FLOW_SESSION_COMMIT = callsIn(RECORDED_FLOW_PLACES.TICKET_
   { gitArguments: [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', RECORDED_FLOW_COMMITS['tree changed'].message], nextStage: 'tree changed' },
 ]);
 
+/** The subject of the commit forge adds for the first review round of the ticket when the reviewer changed nothing. */
+export const RECORDED_FLOW_REVIEW_ROUND_SUBJECT = 'Review round 1 of #001: no changes';
+
+const REVIEW_ROUND_COMMIT = callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [{
+  gitArguments: ['commit', '--allow-empty', '--no-verify', '-q', '-m', RECORDED_FLOW_REVIEW_ROUND_SUBJECT],
+  nextStage:    'review round committed',
+}]);
+
+const { REVIEWED_TIP } = RECORDED_FLOW_PLACEHOLDERS;
+
+/** The options the rework of a review round is read with. */
+const REVIEW_DIFF_OPTIONS = [
+  '--no-color',
+  '--no-ext-diff',
+  '--no-textconv',
+  '--no-relative',
+  '--submodule=short',
+  '--src-prefix=a/',
+  '--dst-prefix=b/',
+  '--find-renames',
+  '--diff-algorithm=myers',
+  '--indent-heuristic',
+  '--unified=25',
+];
+
+/** What the review's end and the landing ask of the reviewed tip: the rework since the review's start, its tree and its place on the main line. */
+const REVIEWED_COMMIT_READS = callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
+  ['log', '-1', '--format=%B', REVIEWED_TIP],
+  resolved(REVIEWED_TIP),
+  ['merge-base', '--is-ancestor', MAIN_TIP, REVIEWED_TIP],
+  ['merge-base', '--is-ancestor', REVIEWED_TIP, REVIEWED_TIP],
+  ['merge-base', '--is-ancestor', TICKET_TIP, REVIEWED_TIP],
+  ['rev-parse', '--verify', '--quiet', `${REVIEWED_TIP}^{tree}`],
+  ['rev-list', '--merges', `${TICKET_TIP}..${REVIEWED_TIP}`],
+  ['rev-list', '--reverse', `${TICKET_TIP}..${REVIEWED_TIP}`],
+  ['log', '--patch', '--format=', '--no-show-signature', ...REVIEW_DIFF_OPTIONS, `${TICKET_TIP}..${REVIEWED_TIP}`],
+  ['diff', '--shortstat', '--no-color', '--no-ext-diff', '--no-textconv', '--no-relative', '--find-renames', `${RECORDED_FLOW_MAIN_LINE}...${TICKET_TIP}`],
+]);
+
+const REVIEWED_LANDING_READS = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [
+  ['merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', '--end-of-options', RECORDED_FLOW_MAIN_LINE, RECORDED_FLOW_TICKET_BRANCH],
+  ['diff', '--name-only', '--no-renames', '-z', 'HEAD', REVIEWED_TIP, '--'],
+]);
+
+const REVIEWED_FAST_FORWARD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['merge', '--ff-only', '--quiet', REVIEWED_TIP], nextStage: 'reviewed branch landed' }]);
+
 const COMMITTED_STAGE_CALLS = [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...TICKET_COMMIT_READS];
 
 function callKeyOf(call: RecordedFlowCall): string {
@@ -420,6 +471,9 @@ const CONFLICTED_MERGE_IN = callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
   { gitArguments: ['merge-base', '--is-ancestor', MOVED_MAIN_TIP, 'HEAD'], exitCode: NEGATIVE },
   { gitArguments: ['merge', '--no-ff', '--no-edit', '--quiet', MOVED_MAIN_TIP], exitCode: NEGATIVE, nextStage: 'merge conflicted' },
 ]);
+
+/** User's `merge update` aborts the merge-in it found conflicting, which leaves the ticket branch as it stood before the merge. */
+const CONFLICTED_MERGE_ABORT = callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [{ gitArguments: ['merge', '--abort'], nextStage: 'branch conflicting with main' }]);
 
 /** What the worktree answers while the merge-in stands stopped on the conflict: the merge in progress and the unmerged file. */
 const CONFLICTED_WORKTREE_READS = callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
@@ -643,17 +697,23 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
     ...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_MISSING, ...DOCUMENT_AGENT_WORKTREE_READS, ...DOCUMENT_AGENT_WORKTREE_REMOVE,
   ],
   'worktree made':                [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...RECORDED_FLOW_SESSION_COMMIT],
-  'tree changed':                 [...COMMITTED_STAGE_CALLS, ...LANDING_READS, ...FAST_FORWARD],
+  'tree changed':                 [...COMMITTED_STAGE_CALLS, ...LANDING_READS, ...FAST_FORWARD, ...REVIEW_ROUND_COMMIT],
   'tree changed with trailer':    COMMITTED_STAGE_CALLS,
   'agent config changed':         COMMITTED_STAGE_CALLS,
   'branch merged':                [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...TICKET_COMMIT_READS],
+  'review round committed':       [...COMMITTED_STAGE_CALLS, ...REVIEWED_COMMIT_READS, ...REVIEWED_LANDING_READS, ...REVIEWED_FAST_FORWARD],
+  'reviewed branch landed':       [...COMMITTED_STAGE_CALLS, ...REVIEWED_COMMIT_READS],
   'builder file committed':       withCallsReplaced(WORKTREE_STANDING, BUILDER_FILE_SHOWN),
   'main moved':                   [...COMMITTED_STAGE_CALLS, ...MOVED_MAIN_PREDICTION, ...MOVED_MAIN_MERGE_IN],
   'main merged in':               [...COMMITTED_STAGE_CALLS, ...MERGED_IN_READS, ...MERGED_FAST_FORWARD],
   'merged branch landed':         [...COMMITTED_STAGE_CALLS, ...MERGED_IN_READS],
   'branch conflicting with main': [...COMMITTED_STAGE_CALLS, ...SESSION_FOLDER_CONFLICT_ADD, ...CONFLICT_PREDICTION, ...CONFLICTED_MERGE_IN],
   'merge conflicted':             [
-    ...withCallsReplaced(COMMITTED_STAGE_CALLS, CONFLICTED_WORKTREE_READS), ...SESSION_FOLDER_CONFLICT_ADD, ...CONFLICT_PREDICTION, ...RECORDED_FLOW_CONFLICT_RESOLUTION,
+    ...withCallsReplaced(COMMITTED_STAGE_CALLS, CONFLICTED_WORKTREE_READS),
+    ...SESSION_FOLDER_CONFLICT_ADD,
+    ...CONFLICT_PREDICTION,
+    ...RECORDED_FLOW_CONFLICT_RESOLUTION,
+    ...CONFLICTED_MERGE_ABORT,
   ],
   'conflict resolved':                   [...COMMITTED_STAGE_CALLS, ...SESSION_FOLDER_CONFLICT_ADD, ...MERGED_IN_READS, ...RESOLUTION_READS, ...RESOLVED_FAST_FORWARD],
   'resolved branch landed':              [...COMMITTED_STAGE_CALLS, ...SESSION_FOLDER_CONFLICT_ADD, ...MERGED_IN_READS, ...RESOLUTION_READS],

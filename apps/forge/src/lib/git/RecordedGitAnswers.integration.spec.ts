@@ -225,6 +225,28 @@ function commitFilesIn(flow: FlowRepository, directory: string, texts: Readonly<
   flow.values.set(tree, gitOutputIn(directory, ['rev-parse', 'HEAD^{tree}']));
 }
 
+/** The ticket branch and the moved main line each changing the conflict file their own way, the session folder holding its resolution. */
+function conflictingFlowRepository(): { flow: FlowRepository; worktree: string } {
+  const flow = flowRepository();
+  gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('tracker ready', 'worktree made').gitArguments));
+  const worktree = placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE);
+  const commitIn = (directory: string, text: string, tip: string, tree: string): void => {
+    writeFileSync(join(directory, RECORDED_FLOW_CONFLICT.path), text);
+    gitOutputIn(directory, ['add', RECORDED_FLOW_CONFLICT.path]);
+    gitOutputIn(directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', `Change ${RECORDED_FLOW_CONFLICT.path}`]);
+    flow.values.set(tip, gitOutputIn(directory, ['rev-parse', 'HEAD']));
+    flow.values.set(tree, gitOutputIn(directory, ['rev-parse', 'HEAD^{tree}']));
+  };
+  const sessionFolder = placeFolderOf(flow, RECORDED_FLOW_PLACES.SESSION_FOLDER);
+  mkdirSync(sessionFolder, { recursive: true });
+  writeFileSync(join(sessionFolder, RECORDED_FLOW_CONFLICT.path), RECORDED_FLOW_CONFLICT.resolvedText);
+  commitIn(worktree, RECORDED_FLOW_CONFLICT.branchText, RECORDED_FLOW_PLACEHOLDERS.TICKET_TIP, RECORDED_FLOW_PLACEHOLDERS.TICKET_TREE);
+  commitIn(flow.directory, RECORDED_FLOW_CONFLICT.mainLineText, RECORDED_FLOW_PLACEHOLDERS.MOVED_MAIN_TIP, RECORDED_FLOW_PLACEHOLDERS.MOVED_MAIN_TREE);
+  // Hephaestus's merge-in names no identity of its own, so the recorded repository holds one.
+  for (const [key, value] of [['user.name', 'Alex Example'], ['user.email', 'alex@example.com']]) gitOutputIn(flow.directory, ['config', key ?? '', value ?? '']);
+  return { flow, worktree };
+}
+
 interface ConflictedMerge {
   branchTip:   string;
   targetTip:   string;
@@ -686,23 +708,7 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
   });
 
   test('a ticket branch conflicting with the moved main line: the merge-in stopped, the Airlock agent\'s resolution and the landing', () => {
-    const flow = flowRepository();
-    gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('tracker ready', 'worktree made').gitArguments));
-    const worktree = placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE);
-    const commitIn = (directory: string, text: string, tip: string, tree: string): void => {
-      writeFileSync(join(directory, RECORDED_FLOW_CONFLICT.path), text);
-      gitOutputIn(directory, ['add', RECORDED_FLOW_CONFLICT.path]);
-      gitOutputIn(directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', `Change ${RECORDED_FLOW_CONFLICT.path}`]);
-      flow.values.set(tip, gitOutputIn(directory, ['rev-parse', 'HEAD']));
-      flow.values.set(tree, gitOutputIn(directory, ['rev-parse', 'HEAD^{tree}']));
-    };
-    const sessionFolder = placeFolderOf(flow, RECORDED_FLOW_PLACES.SESSION_FOLDER);
-    mkdirSync(sessionFolder, { recursive: true });
-    writeFileSync(join(sessionFolder, RECORDED_FLOW_CONFLICT.path), RECORDED_FLOW_CONFLICT.resolvedText);
-    commitIn(worktree, RECORDED_FLOW_CONFLICT.branchText, RECORDED_FLOW_PLACEHOLDERS.TICKET_TIP, RECORDED_FLOW_PLACEHOLDERS.TICKET_TREE);
-    commitIn(flow.directory, RECORDED_FLOW_CONFLICT.mainLineText, RECORDED_FLOW_PLACEHOLDERS.MOVED_MAIN_TIP, RECORDED_FLOW_PLACEHOLDERS.MOVED_MAIN_TREE);
-    // Hephaestus's merge-in names no identity of its own, so the recorded repository holds one.
-    for (const [key, value] of [['user.name', 'Alex Example'], ['user.email', 'alex@example.com']]) gitOutputIn(flow.directory, ['config', key ?? '', value ?? '']);
+    const { flow, worktree } = conflictingFlowRepository();
     recordFlowStage('branch conflicting with main', flow);
     recordFlowCall('branch conflicting with main', flow, requireTransitionTo('branch conflicting with main', 'merge conflicted'));
     recordFlowStage('merge conflicted', flow);
@@ -713,6 +719,27 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowStage('conflict resolved', flow);
     recordFlowCall('conflict resolved', flow, requireTransitionTo('conflict resolved', 'resolved branch landed'));
     recordFlowStage('resolved branch landed', flow);
+  });
+
+  test('a merge-in conflicting with the moved main line, aborted by User\'s merge update: the branch as it stood before', () => {
+    const { flow } = conflictingFlowRepository();
+    recordFlowCall('branch conflicting with main', flow, requireTransitionTo('branch conflicting with main', 'merge conflicted'));
+    recordFlowCall('merge conflicted', flow, requireTransitionTo('merge conflicted', 'branch conflicting with main'));
+    expect(gitOutputIn(placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE), ['status', '--porcelain'])).toBe('');
+  });
+
+  test('a review round that changed nothing: forge\'s empty round commit on the ticket tip, its reads and the landing of the reviewed tip', () => {
+    const flow = flowRepository();
+    // The round commit names no identity of its own, so the recorded repository holds one.
+    for (const [key, value] of [['user.name', 'Alex Example'], ['user.email', 'alex@example.com']]) gitOutputIn(flow.directory, ['config', key ?? '', value ?? '']);
+    gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('tracker ready', 'worktree made').gitArguments));
+    commitInTheTicketWorktree(flow, 'tree changed');
+    recordFlowCall('tree changed', flow, requireTransitionTo('tree changed', 'review round committed'));
+    const worktree = placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE);
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
+    recordFlowStage('review round committed', flow);
+    recordFlowCall('review round committed', flow, requireTransitionTo('review round committed', 'reviewed branch landed'));
+    recordFlowStage('reviewed branch landed', flow);
   });
 
   test('a folder tracker\'s flow, stage by stage: its init, the ticket worktree on its namespaced branch, the builder\'s commit, the landing', () => {
