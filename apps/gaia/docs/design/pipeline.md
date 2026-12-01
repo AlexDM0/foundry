@@ -359,6 +359,12 @@ the version hash, then "Draft saved", "Saved 10:27" or "Read only", then the tog
 "Preview" | "Code" | "Split" (a segmented control named "View", the same three in a read-only document). The selected choice of every
 segmented control on these screens takes the inset 2 px `--signal` ring.
 
+- A board document (the constitution, a board's copy of instructions, a hook's own instructions) has every earlier
+  version (decision 136): the version hash in the bar is a menu button, "Earlier versions of <file>", listing each
+  version newest first by its hash and the time it was applied ("`a71f` · applied 21 November, 11:40"). An item opens
+  that version in the same editor, read only, with no comments and no agent panel, under the neutral strip of an
+  earlier pipeline version: "Version `a71f` of `forge/constitution.md`. Read only." with "Back to the current version".
+  Nothing restores an earlier version; a document changes only by an edit in the draft. No artboard draws it.
 - Preview renders the markdown (ED1). Code is its source in mono with line numbers, editable where the document is (ED4). Split shows
   Code at the left and Preview at the right; the agent's panel stays where it is (ED5).
 - A comment is made on a selection, as on the document page, in a document that can change. A read-only document (forge's default,
@@ -1355,6 +1361,7 @@ These states are specified above in words and have no artboard.
 | The help panel in edit mode and in setup | The help panel |
 | A Board artifacts row of instructions open; the Board artifacts panel in setup | The Board artifacts panel |
 | A board document opened read only from view mode | The markdown editor |
+| An earlier version of a board document, its menu and its strip (decision 136) | The editor bar |
 | "Edit approval" for Approve the ticket; "Edit hook" for an existing hook done by you; an approval's refusal with no file to sign off in "Edit approval" | Approvals; Hooks |
 | "New gate" from the Gates panel, "Runs in" reading "Not placed yet" | Edit gate and New gate |
 | "Add a prepare step" with its fields filled | Edit prepare step and Add a prepare step |

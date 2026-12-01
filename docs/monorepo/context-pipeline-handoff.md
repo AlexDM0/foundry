@@ -2612,7 +2612,8 @@ build gate returns the work at most its count, and a gate step set to halt waits
 
 **6.E Contract and Gaia's server** (build)
 
-- Adds: an agent step's fields (context, Delivers, the bound); a default, a copy, the default it was copied from and
+- Adds: the list of a board document's versions and one version's content, read from the main line [134], [136]; an
+  agent step's fields (context, Delivers, the bound); a default, a copy, the default it was copied from and
   the comparison of the two; the board artifacts with path, version and who uses each; the gates' statistics over 30
   runs and the benchmark; prepare steps; the command kinds that copy and remove instructions, edit a board artifact in
   the draft, and edit a gate step, a gate and a prepare step.
@@ -2626,7 +2627,8 @@ build gate returns the work at most its count, and a gate step set to halt waits
   two hand it their lines.
 - Gates: PD8, PD9, PD12 to PD14, PD23, PD24, PD31 to PD33; the Gates panel PV4, PE9, PE13. Owns `dialogs/gates/` and
   `panels/gates/`.
-- Board artifacts and editors: PV7, PE14, PE15; ED1, ED2, ED4, ED5, ED6, ED8. Owns `panels/board-artifacts/` and the
+- Board artifacts and editors: PV7, PE14, PE15; ED1, ED2, ED4, ED5, ED6, ED8; the earlier versions of a board
+  document, read only, which no artboard draws (spec: "The editor bar") [136]. Owns `panels/board-artifacts/` and the
   editor's uses for instructions and the constitution under `apps/gaia/page/board/views/documents/`.
 - Decisions: [85], [88], [90], [99], [108], [112], [114], [118], [120], [121].
 - Done when, for each of the three: each control of its sections of the specification does what its table says, each

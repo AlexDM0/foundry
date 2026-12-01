@@ -910,3 +910,9 @@ Recommendation: **components.md takes them**. Design handoffs are disposable exp
 - **B17.** Stands, and it is mechanical (the run's own): the meta file of [131] is the ticket's meta.json of [75], which also holds the sign-offs. The behaviour a person notices (re-runs, versions) is D26.
 - **B19.** Stands: forge records a commit at the start and the end of each step that can change the code.
 - **New: the agent beside a board document.** Needs no question. [112] says "an agent beside it". The specification shows the pipeline agent's panel beside the constitution, a board's copy of instructions and a hook's own instructions, and shows none beside a document that cannot change. User sees one panel and one name, and what the agent does is [112]'s help with edits. Which agent serves it is the run's own. Claude reads it as a fresh pipeline-agent session per opened document that knows the current draft, distinct from the Editing agent [40] beside a ticket's artifact.
+
+
+## Asked in the conversation
+
+- **Earlier versions of a board document.** Answered by User on 1 December 2026: this run lets User read every
+  earlier version of the constitution and of a board's copy of instructions, read only. Recorded as decision 136.

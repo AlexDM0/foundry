@@ -593,6 +593,10 @@ its number there. Each answer is the owner's.
      file's changes never make a hook run again: it does not count among the versions of what a hook reads (decision
      24). A hook that reads only the meta file runs once for each pass through its hook point, as a hook that reads
      nothing does. This settles that part of question D26.
+136. In this run User can read every earlier version of a board document (decision 134), the constitution and a
+     board's copy of instructions, in Gaia's editor, read only. Restoring an earlier version is not part of this: a
+     document changes only by an edit in the pipeline's draft. The screens draw no control for it; the specification
+     gains one.
 
 ## 3. A hook
 
