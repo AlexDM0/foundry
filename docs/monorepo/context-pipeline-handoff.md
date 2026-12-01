@@ -22,8 +22,9 @@ Conventions of this file:
 
 ## 0. The state of the worktree
 
-Seven files that the work rests on were committed together on the branch `claude/agent-artifact-writing-61854f` on
-1 December 2026, on the owner's word, this one among them. Before that commit the decisions stopped at 61: decisions
+Seven files that the work rests on were committed together, on the owner's word, this one among them: commit
+`3949bda7f` of 30 November 2026 (late in the evening), settled further by `feb77846d` of 1 December. Both are on `main`;
+the branch `claude/agent-artifact-writing-61854f` they were made on no longer exists (checked by 0.A on 1 December). Before that commit the decisions stopped at 61: decisions
 62 to 131, and with them everything on what an artifact is, who gets it and where it is stored [62] to [78], the
 screens' specification and this file are in that one commit. A checkout that does not hold that commit, the main line
 before it is merged for one, has none of it.
@@ -33,7 +34,7 @@ before it is merged for one, has none of it.
 | `docs/monorepo/context-pipeline.md` | decisions 62 to 131 are new in that commit |
 | `apps/gaia/docs/design/pipeline.md` | new in that commit |
 | `apps/gaia/docs/design/dark-mapping.md` | new in that commit |
-| `apps/gaia/docs/design/README.md` | changed: one row for `pipeline.md`. The row is older than [110], [111] and [118]: it names "its Artifacts and Gates panels" and lacks the Board artifacts panel, the help panel, an earlier version and the rollback. The session corrects it in its first change |
+| `apps/gaia/docs/design/README.md` | changed: one row for `pipeline.md`. The row is older than [110], [111] and [118]: it names "its Artifacts and Gates panels" and lacks the Board artifacts panel, the help panel, an earlier version and the rollback. Corrected by 0.A on 1 December |
 | `docs/monorepo/hephaestus-talos.md` | changed: one paragraph on the storage adapter, which cites "decisions 72 to 78" and is narrowed by [100] (section 2) |
 | `docs/research/remote-state/remote-state-v2.html` | changed |
 | `docs/monorepo/context-pipeline-handoff.md` | new in that commit: this file |
@@ -165,8 +166,9 @@ artboard only for the by-eye pass.
 No comment names an artboard (`apps/gaia/architecture/CommentRuns.spec.ts`,
 `apps/forge/architecture/CommentRuns.spec.ts`). The visual harness does, and must:
 `apps/gaia/page/testing/ArtboardScreens.tsx` keys every painted screen by its artboard's mark (the type `PageArtboard`,
-today `A1` to `B4`) and keeps the design file's name, and `PipelineDocumentArtboards.tsx` and `TrackArtboards.tsx`
-beside it do the same for the board's screens. The pipeline's painted screens are keyed by the specification's marks
+today `A1` to `B4`) and keeps the design file's name, and `PipelineDocumentArtboards.tsx` (`PipelineDocumentArtboard`,
+`'9'` and `'10'`) and `TrackArtboards.tsx` (`'T1'` to `'T7'`) beside it do the same for the board's screens. Today's
+pipeline and setup screens are painted under `PageArtboard` `A1` and `B1`. The pipeline's painted screens are keyed by the specification's marks
 (PV1, PD4, SU5, TK1, ED3), and a document cites a mark as `apps/gaia/docs/design/README.md` says.
 
 The colour guidelines that [60], [61], [98] and the specification cite (FC2, FC7, FC15, "the token table" and "section
@@ -278,8 +280,9 @@ cites `review-dark.md`, which exists nowhere; it means `apps/gaia/docs/design/da
   the artifact's step. The context pipeline wins; the state of a rewound ticket is designed in 2.A (question D17).
   Rewinding gets no screen and no new command for now: `ticket reopen` is all there is [127] (stage 7).
 - Decision 22 there: forge takes an edit of a ticket's content as a command, and "Gaia's screen for that edit comes
-  after this run". That screen is still not built. The command `ticket-edit` exists on the CLI only
-  (`apps/forge/src/shared/@types/ControlCommand.ts`); it is no kind of the contract, and nothing in `apps/gaia` names
+  after this run". That screen is still not built. The command `ticket-edit` exists on the CLI, and as a
+  verb the product owner relays through the Hatch on its own drafts (`apps/forge/src/shared/@types/ControlCommand.ts`;
+  `apps/forge/src/services/control/Bouncer.ts`); it is no kind of the contract, and nothing in `apps/gaia` names
   it. The editor Gaia has (`apps/gaia/page/board/views/documents/`) edits the spec and plan documents only, through the
   `ticket-document-*` kinds. So "User's edit in Gaia" of a ticket's artifact [77] needs a new command kind in the
   contract (section 6; question D4 for the ticket's body).
@@ -364,7 +367,7 @@ part):
 **`apps/gaia/docs/contracts.md`, `apps/gaia/docs/forge-requirements.md`:** current for forge 5.0 and Gaia 4.6. Each new
 document and endpoint of this feature is a new row and a new requirement there. Two requirements of
 `forge-requirements.md` are outdated by [82] and [86]: V14, "The setup's steps run agent, billing, research, then the
-rest", and the monitor's `pipeline` reading with "the number of steps it walks (six, or seven with the entities step)".
+rest", and V16, the monitor's `pipeline` reading, with "the number of steps it walks (six, or seven with the entities step)".
 The steps are Billing, Research, Entities only where research finds several apps or packages, Constitution, Pipeline
 and Apply: five or six, with the choice of agent behind Billing.
 
@@ -412,6 +415,8 @@ says so and points at a question of section 9.
   the build, after the review, after your review, after the merge [50]. On a route without a spec, [50] calls the first
   one "after the ticket" as well, which gives the route "Single ticket" two hook points of that name; the screens call
   the first "after the ticket step" (question C8). The screens call the sixth "after Approve the code" (question C2).
+- A ticket at a hook point is in a state of its own, which every path that starts a phase or queues a merge checks
+  [26]. Today nothing holds a ticket between phases (4.1); 3.A and 3.B build it. A rule of the system.
 - One thing happens to a ticket at a time [10]. Forge waits for each phase and each hook; nothing at a hook point runs
   beside the flow [6]. No ticket skips a phase or a hook [11]. A ticket that waits for a person holds no agent slot
   [12].
@@ -427,6 +432,10 @@ says so and points at a question of section 9.
   and where that is read or signed off [69].
 - The pipeline page has a help panel, behind "Help" and "?", that says what a step, a hook, a hook point, an approval
   and a gate are, and gives the keys for moving a hook [111].
+- How the screen looks is decided too, and the specification builds it: a phase as an area with a 4 px bar and a wash
+  [60], [98]; selection in `--signal`, one primary button at a time and "Remove hook" in plain text [61]; empty hook
+  points only in edit mode and the icon of who does the work [59]; a switch that is on in graphite and the orange
+  number of a count pill as an argued deviation [98].
 
 ### 3.2 Versions and the draft
 
@@ -459,12 +468,15 @@ says so and points at a question of section 9.
 - An agent of a forge step is configured like any other agent: model, effort, instructions, context, what it delivers
   and its bound [91], [56]. An agent is a configured part of a step or a hook, and no screen lists the agents [86].
 - A phase names the artifacts it gets, beside its instructions. The builder and the reviewer get the plan where a board
-  has one [20].
+  has one [20]. Since the preamble of 1 December and [125], who gets what is configuration: [20] is the default of the
+  pipeline forge proposes, not a rule a board cannot change.
 - The builder, the reviewer and the second reviewer have the same "Delivers" as the planner and a hook [124]. Whether
   a builder writes a hand-over or a reviewer an account is up to its instructions. Decided: forge's default
   instructions for the builder and the reviewers name no hand-over and no review account, so in the pipeline forge
   proposes their "Delivers" is empty (spec: "Agent steps"). A board that wants such a file writes it into its copy of
-  the instructions and adds it to "Delivers"; the file is then an artifact of the ticket like any other.
+  the instructions and adds it to "Delivers"; the file is then an artifact of the ticket like any other. Forge itself
+  needs no hand-over, so the builder's report loses its hand-over text, the reviewer's report loses the mark that a
+  claim contradicted the hand-over, and the review statistic that counts those marks goes [124] (2.F).
 - In the pipeline forge proposes, a review is independent [125]: the reviewer's Context is the plan, the test criteria,
   the constitution and the code, and the second reviewer's the same, with nothing the builder or an earlier reviewer
   delivered. That is configuration, not a rule: where a board has them deliver a file, "Add context" offers it like
@@ -695,8 +707,9 @@ says so and points at a question of section 9.
   that approval has signed; until then a returned step may deliver it again and User may edit it, each as a new version.
   To change it afterwards the pipeline is rewound to that step, where it can be edited again; nothing later rewrites it.
   Reopening an accepted artifact [15], [41] is that rewind, possible until the ticket enters the merge queue. What is
-  learned later without a rewind goes into a new artifact. The storage port and every command that edits an artifact
-  refuse a change to an artifact past its step unless the ticket is rewound to it, and the editor opens such an artifact
+  learned later without a rewind goes into a new artifact. Forge refuses a change to an artifact past its step unless
+  the ticket is rewound to it, in every command that edits an artifact and on forge's side of the storage port, from
+  2.D's model; an adapter holds no rule of the pipeline [73] and is never the one that refuses; and the editor opens such an artifact
   read only (spec: "A ticket's artifact"). The drawn TK2 links the signed-off `test-criteria.md` to the editor that
   edits; that editor is read only there unless the ticket is rewound, and the board is not redrawn.
 - [127] defines the rewind in one sentence, and the rest is open (question D17): the rewind of an artifact that no
@@ -791,8 +804,9 @@ forge/                             committed, written by forge alone
   `forge/agents/` and a hook's own document from the main line; forge's default from `.forge/agents/` on the machine,
   which is not in git [85]. [19]'s "from the main line only" is outdated for the defaults.
 - Context documents are changed through the pipeline: the constitution and a board's instructions are part of the
-  pipeline's draft, and "Update pipeline" commits them with the rest [118]. They are edited in forge's editor with the
-  pipeline agent beside it; a document that cannot change, such as forge's default, has no agent beside it [112].
+  pipeline's draft, and "Update pipeline" commits them with the rest [118]. They are edited in forge's editor with an agent beside
+  it, which the specification makes the pipeline agent; a document that cannot change, such as forge's default, has no
+  agent beside it [112].
 - A panel "Board artifacts" lists the artifacts the pipeline uses that are not part of a ticket's flow, with who uses
   each. The "Artifacts" panel lists tickets' artifacts only [118]. It names every step, hook and approval that gets a
   file [120]. The panel's name is the run's own (question B3).
@@ -969,6 +983,9 @@ of an artifact apply to a file that forge changes at every step is in 3.7 and qu
 | 84 | Open: a constitution per app and package | [101]: a later round |
 | 85, its last part | The run's own: the notice that a default changed | [99]: the owner's |
 | 93 | The run's own: optional steps | [97]: the owner's |
+| 7 | Merge approval by a person "as today" | [128] to [130], as for 22 and 51 below |
+| 18 | An approval is a halt with one event the flow knows, accept | [68], [80]: each file of "You must sign off" is signed off by itself, at its version |
+| 20 | The builder and the reviewer get the plan, as a rule | The preamble of 1 December and [125]: who gets what is configuration; [20] is the proposed pipeline's default |
 | 95, its second half | Findings on the code go to the builder | [128]: nothing is sent back from the approval of the code; [95] still sends findings to the planner for the plan, and to the builder where a hook halts for a person |
 | 112, the first answer | No agent helps outside compounding | [112]: an agent helps in the editor |
 | 118, the first answer | A place of their own for the board's documents | [118]: they are part of the pipeline's draft |
@@ -1007,7 +1024,12 @@ hook point, a sign-off per file, a "Delivers" list, an artifact as a general rec
   `PipelineProblems.frozen.spec.ts` in the same folder freeze the sentences. So each new refusal of a stored pipeline
   changes these three files. An older format is refused with its own wording
   (`apps/forge/cli/OlderPipelineRefusal.spec.ts`). A name that repeats in a list is refused today (`names-twice`), and
-  a phase places a gate by its name; [103] lets the names of steps, hooks and gates repeat, so 1.A's note says what
+  a phase places a gate by its name. `names-twice` is no problem of the pipeline's own: it is a `StoredRecordProblem`
+  (`apps/forge/src/domain/tracker-model/@types/StoredRecordProblem.ts`), worded in
+  `apps/forge/src/adapters/pipeline/StoredRecordProblemWording.ts`, to which `PipelineProblemWording.ts` delegates, and
+  the setup record, the gate profiles and Talos's parsing share it. The setup record has problems of its own
+  (`@types/PipelineSetupProblem.ts`; `PipelineSetupProblemWording.ts`, `PipelineCheckProblemWording.ts` and
+  `FrozenPipelineSetupProblems.json` with its frozen spec in `apps/forge/src/adapters/pipeline/`); [103] lets the names of steps, hooks and gates repeat, so 1.A's note says what
   identifies a gate in the record.
 - The pipeline file is written by `apps/forge/src/services/tracker/TrackerPipeline.ts`, with the Board's
   `pipelineSetupWrite`, and read by `TrackerReader.ts` in the same folder.
@@ -1122,7 +1144,8 @@ hook point, a sign-off per file, a "Delivers" list, an artifact as a general rec
   is a call of `editTicket` with `writtenBy: 'board'`, and that search over the shipping files of `apps/forge` finds
   them all; each write also moves the ticket's content hash (`apps/forge/src/domain/tracker-model/TicketEdits.ts`).
   - `## Handoff`, from the builder's verified report (`apps/forge/src/services/hephaestus/BuildReport.ts`,
-    `bodyWithBuildHandoffOf`, called by `settleBuilt` in `GateSettlement.ts`; a crossing ticket's parts by
+    `bodyWithBuildHandoffOf`, called by `settleBuilt` in `GateSettlement.ts`, which `settleGate` and, on the path of
+    `merging-main`, `MainMergeRounds.ts` reach; a crossing ticket's parts by
     `CrossingStageSettlement.ts` and `apps/forge/src/adapters/tickets/utils/TicketHandoffUtil.ts`). A new ticket
     already holds the empty section: `apps/forge/resources/templates/TicketBody.md` gives it a `## Handoff` "filled in
     by the agent that implements this ticket", which is the area set aside that [123] forbids.
@@ -1233,7 +1256,8 @@ hook point, a sign-off per file, a "Delivers" list, an artifact as a general rec
   tickets, filing drafts that wait on an answer, and tickets ready for review or for User's merge accept. The board
   document and the monitor snapshot share it, as the kinds `BoardAttentionKind` and `MonitorAttentionKind` of the
   contract, and Gaia's inbox reads it (`apps/gaia/page/board/shell/WaitingOnUserModel.ts`).
-- A ticket's content is edited by the command `ticket-edit`, on the CLI only
+- A ticket's content is edited by the command `ticket-edit`, on the CLI, and relayed by the product owner on its own
+  drafts
   (`apps/forge/src/shared/@types/ControlCommand.ts`); the contract has no such kind.
 - Counts that park a ticket are read from the log (`Playbook.ts`, `handoffCycleResumesOf`;
   `apps/forge/src/domain/tracker-model/utils/FailedPassUtil.ts`) against constants
@@ -1259,7 +1283,8 @@ hook point, a sign-off per file, a "Delivers" list, an artifact as a general rec
   prepare step runs when a job's worktree is made and again at the head of a gate run.
   `apps/forge/src/services/hephaestus/RedHandoff.ts`: the red-handoff note for the resumed session.
 - Every line is bounded: `apps/forge/src/shared/constants/HephaestusLimits.ts`, `LINE_TIME_BOUND_MILLISECONDS =
-  900_000`, set in `apps/forge/src/services/hephaestus/JobLines.ts`.
+  900_000`, set in `apps/forge/src/services/hephaestus/JobLines.ts` and applied directly by
+  `apps/forge/src/services/lifecycle/GateRun.ts`.
 - The Airlock: `apps/forge/src/services/hephaestus/Airlocks.ts`, `AirlockMergeIn.ts`, `MergedTreeGating.ts`,
   `AirlockLandings.ts`, `apps/forge/src/services/lifecycle/Landing.ts`. A conflict brings an agent of the ticket into
   the Airlock (`apps/forge/src/services/hephaestus/AirlockAgents.ts`), and `airlock.reReview` sets when the conflict
@@ -1357,14 +1382,21 @@ hook point, a sign-off per file, a "Delivers" list, an artifact as a general rec
 - `apps/forge/cli/CommandTable.ts`, `apps/forge/cli/HelpText.ts`, `apps/forge/cli/ApplyCommandOfVerb.ts`: a new verb is
   an entry, a help block and a folder.
 - **Must change:** new kinds (section 6), the hand-over as a relayed verb with no name [65], a Bouncer row for a hook's
-  agent.
+  agent. Bouncer rows are keyed by `JobRole`, so a hook's agent is a role of `@types/Job.ts`, and every file that
+  branches on the job kind (for `document-agent` about 15 shipping files, among them `Jobs.ts`, `constants/JobStates.ts`,
+  `utils/LaunchSlotUtil.ts`, `ChildEvents.ts`, `JobControlDelivery.ts`, `MonitorSnapshotAssembly.ts`, `Customs.ts` and
+  `CustomsReportChecks.ts`) learns it; a search for the kind's literal finds them. The folder `apps/forge/cli/hooks/` is
+  taken by the agent-host hooks (`BashDomainsHook.ts`), so a verb of a pipeline hook lives in another folder.
 
 **The store, the log and the API.**
 
 - `apps/forge/src/services/store/BoardStore.ts` with its one adapter `LocalFilesBoardStore.ts` and
   `BoardStore.contract.spec.ts`; `apps/forge/src/services/tracker/LocalStoreLayout.ts` and
   `constants/LocalStoreFiles.ts` name every record path. `apps/forge/architecture/StoreBoundary.spec.ts` holds that
-  nothing else names one. This is the pattern for the storage adapter's port and contract spec [73].
+  no file outside its exact allowlist `STORE_ADAPTER_FILES` (15 files, among them `LocalFilesBoardStore.ts`,
+  `TicketDocumentStore.ts`, `TrackerPipeline.ts` and `TrackerReader.ts`) and its two composition roots
+  (`apps/forge/cli/BoardStoreOf.ts`, `apps/forge/cli/hephaestus/HephaestusForeground.ts`) names one; a new storage
+  adapter joins that list. This is the pattern for the storage adapter's port and contract spec [73].
 - The log: `apps/forge/src/domain/tracker-model/@types/LogRecord.ts`, `constants/LogRecordSchema.ts`, one `log(record)`
   over a typed union; `<data>/log.jsonl` is append-only.
 - The API: `apps/forge/src/services/hephaestus/HephaestusServer.ts`; the route table and its readers in
@@ -1405,18 +1437,22 @@ hook point, a sign-off per file, a "Delivers" list, an artifact as a general rec
   5.0.
 - `packages/forge-contracts/constants/ForgeCompatibilityRegistry.ts`: one entry per versioned endpoint: `identity` 1,
   `summary` 3, `monitor` 5, `monitor/events` 5, `commands` 3, `presence` 1, `crash-log` 1, `board` 5, `events` 4, the
-  job and profile streams 1, `pictures` 1, `tickets/{ticketId}/documents` 1. An entry not shipped yet is `authored`.
+  job and profile streams 1, `pictures` 1, `pictures/{pictureId}` 1,
+  `tickets/{ticketId}/documents` 1. An entry not shipped yet is `authored`.
 - `packages/forge-contracts/@types/BoardPipelineDocuments.ts`: the stored pipeline, the open setup record, the flow, the
   gates' runs, and `PipelineDraftEditDocument`. `TicketDocumentsDocument.ts`, `BoardCommand.ts` (with
   `ForgeTicketDocumentCommand`), `ForgeRefusalDocument.ts`, `constants/BoardVocabulary.ts`,
   `constants/ForgeControlCommandKinds.ts`, `constants/HephaestusContractVersions.ts` (`control` 3).
 - What waits on User: `BoardAttentionKind` in `@types/BoardReadingDocuments.ts` and `MonitorAttentionKind` in
   `@types/MonitorSnapshotDocument.ts`, both `escalated-question`, `question`, `draft-ticket`, `filing-draft`, `review`
-  and `merge-accept`; the second is served under the endpoint `monitor`.
+  and `merge-accept`; the second is served under the endpoint `monitor`. The monitor's document carries its own key,
+  `HEPHAESTUS_CONTRACT_VERSIONS.monitor`, 6 today, beside the endpoint's path version 5: a new attention kind raises
+  both.
 - `packages/system-versions/utils/SystemVersionUtil.ts` and `CompatibilityRegistryUtil.ts`: the version model and the
   registry's logic. Unchanged by this feature.
-- The rules: types, versions, the registry and value lists only; no mapping or check lives in the package; it names no
-  client (`packages/forge-contracts/architecture/PackageIsolation.spec.ts`). A change that only adds raises the minor; a
+- The rules: types, versions, the registry and value lists only; no mapping or check lives in the package
+  (`packages/forge-contracts/README.md`); it names no client and imports nothing outside itself but `system-versions`
+  (`packages/forge-contracts/architecture/PackageIsolation.spec.ts`). A change that only adds raises the minor; a
   removed or changed thing a supported client needs raises the major and is served at its next path version beside the
   old one (`packages/forge-contracts/README.md`, "Versions").
 - **Must change:** the pipeline documents (definition, versions, draft, refusals at rows, gate statistics, board
@@ -1456,7 +1492,8 @@ hook point, a sign-off per file, a "Delivers" list, an artifact as a general rec
   `apps/gaia/page/board/shared/routing/DetailRoute.ts`; tabs in `apps/gaia/page/board/shell/BoardTabViews.tsx`.
 - The existing Pipeline tab, `apps/gaia/page/board/views/pipeline/`: `PipelineView.tsx` and `PipelineViewModel.ts` pick
   the screen; `flow/` (`PipelineFlowModel.ts`, `PipelinePhaseModel.ts`, `StepCard.tsx`, `TicketWritingChoice.tsx`) draws
-  four phases in a "Focus" layout; `dialogs/` (`AgentStepDialog.tsx`, `GateDialog.tsx`, `ReviewStepDialog.tsx`,
+  four phases, three on an entity's level, in the "Focus" layout of `PipelinePage.tsx`, `FlowWorkspace.tsx` and
+  `PipelinePanel.tsx` at the folder's root, with `PipelinePreferencesContext.ts` and `UseResizablePanelWidth.ts`; `dialogs/` (`AgentStepDialog.tsx`, `GateDialog.tsx`, `ReviewStepDialog.tsx`,
   `MergeStepDialog.tsx`, `InstructionsEditor.tsx`); `gates/`; `editing/` and `apply/` (the change list, the Apply
   dialogs); `setup/` (one file per step, `SourceChoices.tsx`, `ConstitutionEditor.tsx`, `DesignStep.tsx`);
   `agent-panel/`; `agent/`; `live/`; `entities/` and `tracks/` (levels of a forge over entities and of a proto-track).
@@ -1503,14 +1540,14 @@ section 2.4 already maps the design's names to the library's; this mapping joins
 | `--lane` | `--lane-bg` (library) | The name; dark #272727 against #15181e |
 | `--raised` | No token of that value; `--surface-raised` is an alias of the wash | A dialog's ground, #363636 in dark |
 | `--overlay` | `--overlay` (library) is the scrim behind a dialog: rgba(24,24,24,.32) light, rgba(0,0,0,.56) dark | The meaning: the mapping's is a popover's ground, #424242. Its `.scrim` is rgba(0,0,0,.42) |
-| `--ink`, `--ink-muted`, `--ink-4`, `--ink-disabled`, `--line`, `--line-strong`, `--wash` | The same names (library) | Dark: from #ededed in the mapping, from #e8ebf1 in the library |
+| `--ink`, `--ink-muted`, `--ink-4`, `--ink-disabled`, `--line`, `--line-strong`, `--wash` | The same names (library) | Dark: from #ededed in the mapping, from #e8ebf1 in the library; dark `--line` .12 against .11, `--line-strong` .22 against .2, `--wash` .06 against .05 |
 | `--signal`, `--button`, `--link-tint`, `--accent-edge` | The same names (library) | Dark `--link-tint` and `--accent-edge` are see-through oranges in the mapping, solid in the library |
 | `--soft-signal` | None | New, dark only (#fa8c58); held point E2 |
 | `--link` | `--link` (library) | Dark #ff7a2e against #ffa46e |
 | `--info`, `--info-tint`, `--info-ink`, `--info-edge` | `--tone-info`, `--badge-info-tint`, `--badge-info-ink`, `--badge-info-edge` | Light `--info` #007d8d against #2196a7; the dark values agree |
 | `--ok`, `--ok-ink`, `--ok-tint`, `--ok-edge` | `--tone-success`, `--badge-success-ink`, `--badge-success-tint`, `--badge-success-edge` | Dark: #72d699, #38463e and #5ea479 against #53bd7f, #193b26 and #2f7a4c |
-| `--err`, `--err-ink`, `--err-tint`, `--err-edge` | `--err-fill`, `--err-ink`, `--err-tint`, `--err-edge` | Light `--err` #bd004f against #c00910 and `--err-tint` #fedfe4 against rgba(255,194,183,.5); every dark value; held points E6 and E9 |
-| `--ticket` | `--phase-ticket` (the board's `apps/gaia/page/styles/board/tokens.css`) | Unused: Ticket is graphite |
+| `--err`, `--err-ink`, `--err-tint`, `--err-edge` | `--err-fill`, `--err-ink`, `--err-tint`, `--err-edge` | Light `--err` #bd004f against #c00910, `--err-tint` #fedfe4 against rgba(255,194,183,.5) and `--err-edge` #ef98a8 against #f19a90; light failure text is `--err` #bd004f in the mapping and `--err-ink` #c00910 in the library; every dark value; held points E6 and E9 |
+| `--ticket` | `--phase-ticket` (the board's `apps/gaia/page/styles/board/tokens.css`) | The mapping leaves it unused (Ticket is graphite), but the board's `--phase-ticket` draws today's phase dot and ring (`pipeline.css`; dark #feb073 against the mapping's var(--ink-4)): 1.H removes or keeps it |
 | The phase washes | None | New |
 
 The classes of the mapping's second table (`.dialog`, `.choice`, `.hookbox`, `.runner`, `.switch`, `.g`) are the
@@ -1726,7 +1763,7 @@ These files are touched by many packages. One package per stage owns each, and t
 | `apps/forge/src/shared/@types/ControlCommand.ts`, `apps/forge/cli/CommandTable.ts`, `apps/forge/cli/HelpText.ts` | Every new command and verb |
 | `apps/forge/src/domain/tracker-model/@types/LogRecord.ts`, `constants/LogRecordSchema.ts` | Every new log record |
 | `apps/forge/cli/constants/InstallVersion.ts`, the frozen tables of what is installed (`apps/forge/cli/FrozenInstalledSurface.json`, `apps/forge/cli/adoption/FrozenClaudeInstall.json`), the install recording | One number for every installed file that a stage makes wrong |
-| `packages/forge-contracts/@types/BoardPipelineDocuments.ts`, `constants/ForgeCompatibilityRegistry.ts`, `constants/ForgeSystemVersions.ts`, `apps/forge/cli/hephaestus/routes/HephaestusRoutes.ts` | Every contract change, the version and every route |
+| `packages/forge-contracts/@types/BoardPipelineDocuments.ts`, `@types/BoardCommand.ts`, `@types/BoardReadingDocuments.ts`, `@types/MonitorSnapshotDocument.ts`, `@types/TicketDocumentsDocument.ts`, `constants/ForgeCompatibilityRegistry.ts` with its spec, `constants/ForgeSystemVersions.ts`, `constants/ForgeControlCommandKinds.ts` with its spec, `constants/HephaestusContractVersions.ts` with its spec, the package's `README.md`, `apps/forge/cli/hephaestus/routes/HephaestusRoutes.ts` | Every contract change, the version and every route |
 | `apps/forge/docs/cli.md`, `.claude/rules/forge.md`, `.claude/rules/gaia.md` | One reference per fact; rules change with the code |
 | `apps/gaia/src/adapters/forge-api/constants/BoardDocumentShapes.ts`, `apps/gaia/src/adapters/page-api/BoardDocumentMapUtil.ts`, `apps/gaia/src/lib/forge-client/HephaestusFetch.ts` | Every document fetched and mapped in and out |
 | `apps/gaia/page/styles/board/pipeline.css`, `apps/gaia/page/testing/ArtboardScreens.tsx`, `apps/gaia/page/board/testing/PipelineFixture.ts` | Every screen's style, painted screen and fixture |
@@ -1826,7 +1863,9 @@ from committed to delivered on it, and a rollback makes version 3 with version 1
 - Owns: `apps/forge/src/domain/tracker-model/@types/Pipeline.ts` (its one owner in this stage),
   `@types/PipelineProblem.ts`, `constants/PipelineDefaults.ts`, `utils/PipelineUtil.ts` and new utils beside them; and
   in `apps/forge/src/adapters/pipeline/` the validation of a stored pipeline: `PipelineFile.ts`,
-  `PipelineProblemWording.ts`, `FrozenPipelineProblems.json` with `PipelineProblems.frozen.spec.ts`.
+  `PipelineProblemWording.ts`, `FrozenPipelineProblems.json` with `PipelineProblems.frozen.spec.ts`; and
+  `@types/StoredRecordProblem.ts` with `apps/forge/src/adapters/pipeline/StoredRecordProblemWording.ts`, which the setup
+  record, the gate profiles and Talos's parsing share, so a change for [103] keeps their meaning for those.
 - Decisions: [38], [42], [43], [48], [50], [90], [91], [93], [96] for an empty name or command, [97], [103], [108],
   [121]. Not in this package: the refusals of [23] and [57] (4.A), of [66] (2.D), of [67] and [102] (5.A), and of
   bounds, counts and the network [52], [96], [106], [107] (4.A, 6.B, 6.C).
@@ -1909,9 +1948,12 @@ from committed to delivered on it, and a rollback makes version 3 with version 1
   `apps/gaia/src/features/page-server/routes/`, `apps/gaia/page/@types/board/`, `apps/gaia/page/board/api/`,
   `apps/gaia/src/shared/constants/`, `apps/gaia/src/testing/recordings/`, `apps/gaia/docs/contracts.md`,
   `apps/gaia/docs/forge-requirements.md`, `.claude/rules/gaia.md`. It takes 1.H's line for rule 10 of that rule file.
-- Done when: `SUPPORTED_FORGE_VERSION` is forge's current version; every forge recording is taken again from a scratch
-  forge, with the command of section 6, and `apps/gaia/architecture/ForgeRecordingsListed.spec.ts` holds the list; the
-  supported-forge check gives no warning.
+- Done when: `SUPPORTED_FORGE_VERSION` is forge's current version; every forge recording at the newest install version
+  (the five `hephaestus-fetch-*` today) is taken again from a scratch forge, with the command of section 6; the list in
+  `.claude/rules/gaia.md`, "Boundaries", names each, which `apps/gaia/architecture/ForgeRecordingsListed.spec.ts` holds;
+  the four forge recordings of older install versions (`forge-program`, `forge-program-done`, `forge-program-refused`,
+  `forge-registry`, under `apps/gaia/src/adapters/forge-program/` and `forge-registry/`) are taken again only where
+  their boundary changes; the supported-forge check gives no warning.
 
 **1.H The shared parts and the tokens** (design, then build; needs D18, D19)
 
@@ -1936,8 +1978,9 @@ from committed to delivered on it, and a rollback makes version 3 with version 1
 **1.I View mode, an earlier version, the rollback, the help panel** (build; after 1.G, 1.H)
 
 - Goal: PV1, PV2, PV5, PV6, PV8 and SU7's view.
-- Owns: a `view` folder under `apps/gaia/page/board/views/pipeline/`, and `PipelineView.tsx` and `PipelineViewModel.ts`
-  in that folder, which pick the screen; after 1.H, `apps/gaia/page/styles/board/pipeline.css`;
+- Owns: a `view` folder under `apps/gaia/page/board/views/pipeline/`; at that folder's root `PipelineView.tsx` and
+  `PipelineViewModel.ts`, which pick the screen and stay at the root, and the layout `PipelinePage.tsx`,
+  `FlowWorkspace.tsx`, `PipelinePanel.tsx`, `PipelinePreferencesContext.ts` and `UseResizablePanelWidth.ts`; after 1.H, `apps/gaia/page/styles/board/pipeline.css`;
   `apps/gaia/page/testing/ArtboardScreens.tsx`, where the painted screens are keyed by the specification's marks, in
   `PageArtboard` or in a type of their own beside it as `PipelineDocumentArtboards.tsx` has; and
   `apps/gaia/page/board/testing/PipelineFixture.ts`. All but the `view` folder pass to 1.J when 1.I is done.
@@ -1951,7 +1994,7 @@ from committed to delivered on it, and a rollback makes version 3 with version 1
 - Goal: PE1, PE2, PE4 without hooks, PE6's footer, PE7: the phase settings, the switches, "Discard changes", "Update
   pipeline" and when each is enabled.
 - Owns: an `edit` folder under `apps/gaia/page/board/views/pipeline/`; after 1.I, what 1.I owned outside its `view`
-  folder: `pipeline.css`, the two test files and the two files that pick the screen.
+  folder: `pipeline.css`, the two test files, the two files that pick the screen and the layout files at the root.
 - Decisions: [58], [92], [97], [109]; spec: "When the primary buttons are enabled".
 - Done when: each switch and phase setting of spec: "Edit mode" changes the draft by one command and shows the row's
   state; "Update pipeline" and "Discard changes" are enabled as the specification says; "Discard N changes?" counts as
@@ -2007,7 +2050,13 @@ delivered with their versions, and a later hand-over without one of them withdra
   `OperationRefusal.ts`, `@types/ControlContext.ts` and `utils/EntityFoldersUtil.ts` in `apps/forge/src/shared/`;
   `apps/forge/src/adapters/utils/OperationRefusalWordingUtil.ts`; `apps/forge/cli/CommandControlContext.ts`,
   `apps/forge/cli/adoption/init/InitCommand.ts`; and `apps/forge/skills/agent-pipeline/SKILL.md`. In this stage it also
-  owns `apps/forge/cli/constants/InstallVersion.ts` with its row of the owner table.
+  owns `apps/forge/cli/constants/InstallVersion.ts` with its row of the owner table. The grep without the specs also
+  returns test support that names the path: forge's (`apps/forge/src/testing/`, among them `RecordedGitFlow.ts`,
+  `TwoTrackerFixture.ts`, `BoardCommandSamples.ts`, `EntityForgeScenarios.ts`, `EchoedControlContext.ts`,
+  `EveryBoardLogRecord.ts` and `EntityForgeFixture.ts`; the git recording `src__lib__git__GitProcess.ts.json`;
+  `apps/forge/src/services/hephaestus/testing/ConstitutionCommitAnswers.ts` and `AirlocksHarness.ts`;
+  `apps/forge/cli/testing/RecordedGitStages.ts`) is 2.C's, and Gaia's (`apps/gaia/page/board/testing/`, the `.dom.tsx`
+  files of `setup/` such as `ResumeSummary.dom.tsx`) is 2.H's.
 - Hands over: the grep also returns three files of other packages. 2.C hands its lines for `@types/PipelineSetup.ts` to
   2.D, for `PipelineFactsAssembly.ts` to 2.G, and for `HelpText.ts` to 2.E, with its lines for `apps/forge/docs/cli.md`
   and `.claude/rules/forge.md`, which state the commit of `CONSTITUTION.md`. Gaia's files that show the path
@@ -2027,7 +2076,9 @@ delivered with their versions, and a later hand-over without one of them withdra
 
 - Goal: an artifact by file name and content hash; Delivers in the record, matching with counts; withdrawal; the damaged
   record; the spec and plan documents moved onto it.
-- Owns: `apps/forge/src/domain/tracker-model/@types/TicketDocument.ts`, `TicketDocuments.ts` and their utils;
+- Owns: `apps/forge/src/domain/tracker-model/@types/TicketDocument.ts`, `TicketDocuments.ts` and their utils
+  (`DocumentLineMergeUtil.ts` among them); `apps/forge/src/services/control/TicketDocumentMoveJudges.ts`;
+  `apps/forge/src/testing/TicketDocumentFixtures.ts` and `TicketDocumentRecordFixtures.ts`;
   `apps/forge/src/adapters/tickets/`; `apps/forge/src/services/tracker/TicketDocumentStore.ts`; in this stage
   `Pipeline.ts` with its validation, `Board.ts`, the log's types and the draft's edit files. It takes 2.C's lines for
   `PipelineSetup.ts`, after which the grep of 4.1 finds the constitution's old path there no more.
@@ -2085,8 +2136,9 @@ delivered with their versions, and a later hand-over without one of them withdra
 - Owns: `apps/forge/src/services/hephaestus/BuildReport.ts`, `apps/forge/src/services/lifecycle/ReviewOutcome.ts`,
   `apps/forge/src/services/hephaestus/JobTicketDocuments.ts`, `apps/forge/resources/prompts/TicketDocumentsSection.md`;
   in this stage every other shipping file that the search for `writtenBy: 'board'` returns, which are
-  `apps/forge/src/services/hephaestus/GateSettlement.ts`, `CrossingStageSettlement.ts`,
-  `apps/forge/src/domain/tracker-model/AgentQuestions.ts` and `TicketEdits.ts`; the readers of the two sections,
+  `apps/forge/src/services/hephaestus/GateSettlement.ts`, `CrossingStageSettlement.ts` and
+  `apps/forge/src/domain/tracker-model/AgentQuestions.ts`, and `TicketEdits.ts`, which holds the type of `writtenBy`;
+  `MainMergeRounds.ts`, which reaches `settleBuilt` on the path of `merging-main` (5.G's in stage 5); the readers of the two sections,
   `apps/forge/src/adapters/utils/TicketBodyUtil.ts`, `apps/forge/src/services/hephaestus/JobResumption.ts`,
   `LaunchFacts.ts` and `AirlockLandings.ts` (5.G's in stage 5), `apps/forge/src/services/control/TaskControls.ts` and
   `TicketByHandControls.ts` (5.C's in stage 5); what holds `handoffContradicted`:
@@ -2146,7 +2198,8 @@ delivered with their versions, and a later hand-over without one of them withdra
   versions and who delivers it); a file at a version, as bytes; the storages installed on the machine and the board's
   choice; the command kind that sets the storage. The endpoint `tickets/{ticketId}/documents` keeps answering until
   stage 5 replaces the editor's documents.
-- Owns: as 1.F and 1.G, in this stage. It takes 2.C's line for `PipelineFactsAssembly.ts`.
+- Owns: as 1.F and 1.G, in this stage, `apps/forge/src/adapters/board-document/utils/TicketDocumentsMappingUtil.ts` and
+  `TicketDocumentsAssembly.ts` among them. It takes 2.C's line for `PipelineFactsAssembly.ts`.
 - Done when: each new endpoint has its route, its registry entry and a recording spec in
   `apps/gaia/src/lib/forge-client/`; a file's bytes pass Gaia's server unchanged; `PipelineFactsAssembly.ts` names the
   constitution's old path no more; Gaia's recordings are taken again.
@@ -2185,7 +2238,8 @@ End to end: the frozen table of 0.C, with only added records. It is in 3.B's "Do
 - The search binds, and this handoff prints no list of its results: 3.A makes the list. As a check of a result, it holds
   among others `apps/forge/src/services/hephaestus/TargetCatchUps.ts`, where a review's catch-up moves a ticket back to
   its package build or to adapt, `apps/forge/src/domain/tracker-model/TicketStageRows.ts`, where the stage move is made
-  and called again, and `AirlockAllocation.ts` and `AirlockLandings.ts` in `apps/forge/src/services/hephaestus/`. It
+  and called again, and `AirlockAllocation.ts`, `AirlockLandings.ts` and `ConstitutionCommitAirlock.ts` (a caller of
+  `recordMergeLanded`) in `apps/forge/src/services/hephaestus/`. It
   holds `Airlocks.ts` of that folder only for the parked hold that file reads; `Airlocks.ts` calls none of the moves.
 
 **3.B The state on every path, with empty lists** (build; effort high)
@@ -2238,7 +2292,9 @@ no and passes it on the next version, and waits at a hook that could not run unt
   bound in turns; a verdict from its report.
 - Owns: `apps/forge/src/services/hephaestus/AgentChildLaunch.ts`, a new sessions file modelled on
   `DocumentAgentSessions.ts`, the agent port in `apps/forge/src/lib/agent-launch/` if a turn bound needs it, and
-  `apps/forge/src/domain/talos/constants/TalosProtocol.ts`, which holds `TALOS_PROTOCOL_VERSION`.
+  `apps/forge/src/domain/talos/constants/TalosProtocol.ts`, which holds `TALOS_PROTOCOL_VERSION`; in this stage
+  `apps/forge/src/services/control/Bouncer.ts`, `apps/forge/src/domain/tracker-model/@types/Job.ts` and every file
+  that branches on the job kind, found by the search of 4.1 ("Commands, the Hatch and the Bouncer").
 - Decisions: [17], [19], [51], [55], [56], [87].
 - Done when: no agent hook gets a secret; nothing it writes reaches the worktree; each file of its Context is read
   when the hook starts, through the call that 2.A's note names; a changed launch raises `TALOS_PROTOCOL_VERSION`.
@@ -2438,8 +2494,11 @@ and is asked again for the one whose version changed. 5.B owns it.
 
 - Goal: the document agent becomes the edit session of any markdown artifact; a person's edit pins; findings go to the
   agent that made the work.
-- Owns: `apps/forge/src/services/hephaestus/DocumentAgentSessions.ts`,
-  `apps/forge/src/services/control/DocumentAgentControls.ts`. For the command that edits an artifact, which lives in
+- Owns: `apps/forge/src/services/hephaestus/DocumentAgentSessions.ts`, `DocumentAgentWording.ts`,
+  `apps/forge/src/services/control/DocumentAgentControls.ts`, `apps/forge/src/domain/tracker-model/utils/DocumentAgentJobUtil.ts`,
+  `apps/forge/src/shared/@types/EffectReading.ts` (as D11 settles), and the prompts `DocumentAgentPrompt.md`,
+  `DocumentConflictNotice.md`, `EffectReadingPrompt.md`, `BuiltInBriefSpecAgent.md` and `BuiltInBriefPlanAgent.md` of
+  `apps/forge/resources/prompts/`, whose install version it hands to the stage's owner of `InstallVersion.ts`. For the command that edits an artifact, which lives in
   5.B's `TicketDocuments.ts` and `TicketDocumentControls.ts`, it hands 5.B its lines.
 - Decisions: [14], [27], [40], [88], [95] as changed by [128], [127]; needs D11.
 - Done when: the session opens for any markdown artifact of a ticket and holds a slot only while a turn runs; a
@@ -2526,7 +2585,9 @@ build gate returns the work at most its count, and a gate step set to halt waits
 - Goal: a switch per gate step; the count or "halts for you"; the merge train's switch; prepare steps; the typical time
   and red count over 30 runs; the benchmark.
 - Owns: `apps/forge/src/services/lifecycle/GateRun.ts`, `apps/forge/src/services/hephaestus/GateSettlement.ts`,
-  `MergedTreeGating.ts`, `GateProfiling.ts`, `JobPreparation.ts`, `apps/forge/src/shared/constants/LifecycleLimits.ts`;
+  `MergedTreeGating.ts`, `GateProfiling.ts`, `JobPreparation.ts`, `apps/forge/src/shared/constants/LifecycleLimits.ts`,
+  `HephaestusLimits.ts` beside it for D2, and `apps/forge/src/services/hephaestus/JobLines.ts` for the bound of a gate
+  line;
   in this stage `Playbook.ts` and `Board.ts`; the stage's "End to end" spec with its twin and `DrivePassHarness.ts`.
   For `Pipeline.ts` it hands its lines to 6.B.
 - Decisions: [52], [53], [90], [107], [108], [114], [121].
@@ -2593,7 +2654,9 @@ version 1, and one that comes back to a setup left at its third step. 8.C owns b
   `apps/forge/src/adapters/pipeline/PipelineSetupFile.ts`, `ConstitutionSourcesFile.ts`,
   `apps/forge/src/services/control/PipelineSetupControls.ts`; in this stage `Board.ts`, the command files and the
   draft's edit files, of which it changes the steps of `@types/PipelineSetup.ts` and the setup's payloads in
-  `SetupPayloadSchemas.ts`.
+  `SetupPayloadSchemas.ts`; the setup record's problems, `@types/PipelineSetupProblem.ts`, and in
+  `apps/forge/src/adapters/pipeline/` `PipelineSetupProblemWording.ts`, `PipelineCheckProblemWording.ts` and
+  `FrozenPipelineSetupProblems.json` with its frozen spec (1.C's in stage 1).
 - Decisions: [82], [86], [89], [92], [94], [113], [117]; needs D11 for the `advise` mode.
 - Done when: the record walks Billing, Research, Entities only where research finds several apps or packages,
   Constitution, Pipeline and Apply; it has no step for agents and no sources; Continue follows [94]; an unfinished
@@ -2637,13 +2700,16 @@ version 1, and one that comes back to a setup left at its third step. 8.C owns b
 - Adds: the setup record with its six steps, what holds back Continue, the step to come back to, and what Apply will
   commit and where tickets are kept; the monitor's `pipeline` reading with the new number of steps; the command kinds
   of the setup, with the choice of agent behind Billing.
-- Owns: as 1.F and 1.G, in this stage; `apps/gaia/docs/forge-requirements.md`, V14 and the monitor's requirement.
+- Owns: as 1.F and 1.G, in this stage; `apps/gaia/docs/forge-requirements.md`, V14 and V16, the monitor's
+  requirement.
 - Done when: each addition has its mapper, its registry entry and its recording.
 
 **8.E Gaia: the setup** (build; two packages)
 
 - The frame and steps 1 to 4: SU1 to SU4 and their states. Owns `apps/gaia/page/board/shell/SetupStepBar.tsx`,
-  `apps/gaia/page/views/forge/`, the files of steps 1 to 4 in `apps/gaia/page/board/views/pipeline/setup/`, and in this
+  `apps/gaia/page/views/forge/`, `apps/gaia/page/board/shell/HeaderModel.ts` (`setupStepsOf`), the setup-step functions
+  of `PipelineViewModel.ts` (`setupStepsOf`, `stepPositionTextOf`), the files of steps 1 to 4 in
+  `apps/gaia/page/board/views/pipeline/setup/`, and in this
   stage `pipeline.css`, `ArtboardScreens.tsx`, `PipelineFixture.ts`, for which it takes the other package's lines.
 - Steps 5 and 6: SU5 to SU6 and their states; SU7. Owns the files of steps 5 and 6 in the same folder, and hands the
   frame's package its lines for the three shared files.
