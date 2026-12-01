@@ -35,9 +35,9 @@ the run's own package branches, merged into this branch by the integrating step;
 
 Blocks: 1.A.
 
-Forge today lets a board give each app or package its own gates, constitution, reviewer and agents (entities), and a track its own gate set; Gaia draws a level rail for both. [101] gives a board one pipeline until a later round. What do boards notice of entities and track levels until then?
+Forge today lets a board give each app or package its own gates, constitution, reviewer and agents (entities), and a track its own gate set; Gaia draws a level rail for both. [101] gives a board one pipeline until a later round; [44], an entity's own hooks and plan setting, is not withdrawn in words. Under "Frozen" or "Kept beside", a crossing ticket's stages still pass work on through the package builder's hand-over and reviewer's account, which [123] to [126] remove, so what a stage passes to the next would have to be decided too. What do boards notice of entities and track levels until then?
 
-- **a. Removed until the round.** One pipeline, one constitution, one set of agents per board. Per-package gates stay as ordinary gates scoped by their folder [90]. A board stored with entities is refused and set up again [46]; setup's Entities step offers only one pipeline. A ticket crossing packages is an ordinary ticket. Cost: Deletes entity and track-level code (about 128 forge files name entities, 15 read track gate sets), Gaia's level rail and entity assignment. Rules out a per-package reviewer or constitution until the round.
+- **a. Removed until the round.** One pipeline, one constitution, one set of agents per board. Per-package gates stay as ordinary gates scoped by their folder [90]. A board stored with entities is refused and set up again [46]; setup's Entities step offers only one pipeline. A ticket crossing packages is an ordinary ticket. Cost: Deletes entity and track-level code (between about 130 and 200 non-spec forge source files name entities, depending on whether identifiers count, and about 15 to 20 read track gate sets), Gaia's level rail and entity assignment. Rules out a per-package reviewer or constitution until the round.
 - **b. Frozen.** Entities and track levels keep running from the stored fields; no screen shows or edits them. Cost: The record carries two models; a crossing ticket still needs a hand-over between stages that [123] to [126] removed, to be designed now (2.F); every refusal must account for entities; invisible behaviour.
 - **c. Kept beside.** As Frozen, plus editable, with the level rail on the new screens. Cost: Undesigned screens; the largest build; contradicts [101].
 
@@ -47,7 +47,7 @@ Recommendation: **Removed until the round**. The screens and [101] design one pi
 
 Blocks: 1.A (whether the record has a bound field); built in 6.C.
 
-Today every gate line is stopped after 15 minutes and that counts as red. [52] and [90] say a gate has no time limit in use. What does User see when a gate hangs or runs long?
+Today every gate line is stopped after 15 minutes and that counts as red, by decisions 29, 36 and 37 of `docs/monorepo/hephaestus-talos.md`, which the first option overrides. [52] and [90] say a gate has no time limit in use. What does User see when a gate hangs or runs long?
 
 - **a. Hidden backstop, could not run.** A large stop no screen sets (Claude proposes 60 minutes). Reaching it ends as 'could not run': never red, never returns work, never counted; the ticket waits with the failure shown until User reruns or pushes past. Cost: Small change in JobLines/TalosLines and the bounded-gate ending; the spec's 'never shows a gate timed out' gets a could-not-run line instead.
 - **b. No stop.** A gate runs until it ends; a hung gate holds its ticket, and at the Airlock the merge slot, until User stops it. Cost: Removes LINE_TIME_BOUND for gates; needs a running time and a stop control no screen draws; one watch-mode gate can block every merge.
@@ -73,7 +73,7 @@ Blocks: 1.A.
 [55] binds every command in time and no decision exempts a prepare step; its dialogs (PD14, PD32) draw no time limit. What stops a prepare step (an install) that hangs?
 
 - **a. Same backstop as a gate.** The hidden stop of D2a; reaching it ends as could not run and the ticket waits with the failure shown. Cost: No new field; one rule for every command Hephaestus runs.
-- **b. Visible time limit.** A 'Time limit' field in the prepare step's dialog, default 15 minutes, like a script hook's [105]. Cost: A field the screens do not draw; the pipeline agent must propose a value per install.
+- **b. Visible time limit.** A 'Time limit' field in the prepare step's dialog, like a script hook's, defaulting to 15 minutes (today's line stop; a script hook's default is one minute [105]). Cost: A field the screens do not draw; the pipeline agent must propose a value per install.
 - **c. Unbounded.** An install runs until it ends. Cost: Breaks [55]; a stuck registry fetch holds the worktree forever.
 
 Recommendation: **Same backstop as a gate**. A prepare step is 'edited like a gate, without placement' in the spec, so it should end like one; it satisfies [55] without an undrawn field.
@@ -120,13 +120,13 @@ Recommendation: **The six; conflict re-review shares Re-review's**. It matches t
 
 Blocks: 1.A.
 
-The screens draw 40 turns for Spec, Ticket, Plan and the reviewers and 60 for the Builder. Today no pipeline agent has a turn bound at all (only the Assistant's 40 tool calls per turn). At the bound the agent ends as could not run and the ticket waits. Which defaults does forge propose?
+The screens draw 40 turns for Spec, Ticket, Plan and the reviewers and 60 for the Builder. Today the bound counts API calls, not turns: the builder has 150 calls per attempt and the reviewers 75, plus a 10-call grace; past that a first attempt opens `out-of-calls` and the job stops (a session resumed after a red gate gets 30). The Assistant has 40 per turn; the Spec, Ticket and Plan agents have none. A turn can hold several calls, so a number does not carry over one for one. At the bound the agent ends as could not run and the ticket waits. Which defaults does forge propose?
 
 - **a. As drawn, 40 and 60.** Agents stop far earlier than today. Cost: A builder of a mid-size ticket routinely uses more than 60 rounds and would stop mid-build; a new failure User meets often.
-- **b. Generous fixed.** Builder 150, the others 100, under [106]'s 200 warning. Cost: A runaway agent spends more before it stops.
+- **b. Generous fixed.** Builder 150 turns (today's call count), the others 100 (the reviewers have 75 calls today), under [106]'s 200 warning. Cost: A runaway agent spends more before it stops.
 - **c. Measured.** Set from a high percentile of real jobs' turn counts. Cost: Claude may not read the real home's logs, so User supplies the counts first.
 
-Recommendation: **Generous fixed**. Introducing a bound where none existed should catch runaways, not ordinary work; the drawn numbers were examples, not measurements.
+Recommendation: **Generous fixed**. Keeping today's builder number and setting the others a little above the reviewers' 75 catches runaways, not ordinary work; the drawn numbers were examples, not measurements.
 
 ### D14c. Default return count of a gate step
 
@@ -145,7 +145,7 @@ Blocks: 1.D.
 
 The `gate` verbs write the pipeline directly today. When User changes a gate from the CLI, what appears in Gaia?
 
-- **a. Through the draft.** The verbs edit the one draft; a `pipeline update` verb applies it as 'Version N, applied by you'. Gaia's 'Continue editing' shows the CLI's changes and their count. Cost: Each CLI edit needs an apply step; the forge-pipeline skill and the pipeline agent's relays change; INSTALL_VERSION bump.
+- **a. Through the draft.** The verbs edit the one draft; a `pipeline update` verb applies it as the next version, recorded as applied from the CLI. Gaia's 'Continue editing' shows the CLI's changes and their count. Cost: Each CLI edit needs an apply step; the forge-pipeline skill and the pipeline agent's relays change; INSTALL_VERSION bump.
 - **b. Each write a version.** Every verb applies at once as a new version. Cost: The version list fills with one-gate versions; an open Gaia draft built on an older version needs a rebase or discard rule nobody designed.
 - **c. Verbs go.** Gates are edited in Gaia and setup only. Cost: Scripts and the pipeline agent lose their tools.
 
@@ -169,7 +169,7 @@ Recommendation: **Gaia's theme everywhere**. [60] is User's latest word on the d
 
 Blocks: 2.A.
 
-Decision 71 lets a board artifact (the constitution, a board's copy of instructions) need a sign-off, and decision 76 says a change taken from the main line voids it. Forge knows one user, and board artifacts change only through User's own "Update pipeline". Should forge ask User to sign off a board artifact at all in this run?
+Decision 71 lets a board artifact (the constitution, a board's copy of instructions) need a sign-off, and decision 76 says a change taken from the main line voids it. Forge knows one user. Board artifacts change through User's "Update pipeline", or through a pull or merge of the main line, which forge takes as it is [76]. Should forge ask User to sign off a board artifact at all in this run?
 
 - **a. Not in this run.** No board sign-off exists. Board artifacts show their version and who applied it, nothing more. A change pulled from the main line is simply taken, as decision 76 already says. Cost: Nothing built; 2.A leaves the record's place in forge/ open. Rules out nothing: it comes back with identities, like the second review.
 - **b. Applying is the sign-off.** "Update pipeline" signs off every board artifact it changes. A change taken from the main line shows "Not signed off" with a Sign off button on the Board artifacts panel. No ticket waits on it. Cost: A record in forge/, a panel state and a command. No screen is drawn for it.
@@ -181,7 +181,7 @@ Recommendation: **Not in this run**. With one user who edits board artifacts onl
 
 Blocks: 2.A.
 
-Decision 127 says an artifact changes only at its own step, and after that only by a rewind. Some artifacts, such as a hook's test-criteria.md or a builder's hand-over, are never signed off. When does such an artifact stop being editable by User?
+Decision 127 says an artifact changes only at its own step, and after that only by a rewind. Some artifacts, such as a hook's `architecture-report.md` or `changelog-note.md`, are never signed off. When does such an artifact stop being editable by User?
 
 - **a. When its step ends.** Once the next step starts, the artifact is read only, and only a rewind to its step opens it again. That rewind is allowed until the merge queue, as for an accepted one (decision 41). Cost: One rule for every artifact. In this run every such edit is refused, since no command rewinds to a chosen step.
 - **b. Editable until the merge queue.** User may edit an unsigned artifact at any time before the merge queue, as a new version. Later hooks that read it run again (decision 24). Cost: Two rules for the model and the editor. Later steps worked from a version that then changes underneath them, which is what decision 127 forbids.
@@ -195,7 +195,7 @@ Blocks: 2.A.
 `ticket reopen`, the only rewind in this run, returns a ticket to the build. What happens to the files that later steps delivered (a reviewer's file, approval notes), to their sign-offs, and to a ticket waiting at a later hook or approval?
 
 - **a. Kept, open again.** Later artifacts stay as the current version and are at their step again. Each step delivers anew as a new version, and a file it no longer hands over is withdrawn as usual. Old sign-offs stay on record but are asked for again, since an approval is asked each time the flow reaches it (decision 24). A waiting ticket leaves its wait. Cost: A rewound-to-step field in 2.A. Matches decision 15's "an update, never a restart".
-- **b. Withdrawn at once.** Every later artifact is withdrawn when the ticket is rewound. Earlier versions stay readable. The ticket's list shows them as not delivered yet. Cost: Simpler state, but a hook whose inputs did not change has lost its output and must run again, against decision 15.
+- **b. Withdrawn at once.** Every later artifact is withdrawn when the ticket is rewound. Earlier versions stay readable. The ticket's list shows them as not delivered yet. A ticket waiting at a later hook or approval leaves its wait, as in the first option. Cost: Simpler state, but a hook whose inputs did not change has lost its output and must run again, against decision 15.
 
 Recommendation: **Kept, open again**. This is what decision 15's "update, never restart" and decision 53's "nothing is rediscovered" ask for. Re-asking the approvals already follows from decision 24.
 
@@ -527,7 +527,7 @@ Blocks: 5.G design note.
 
 Today, a ticket that lands on its track's branch waits for no accept, and only the track's merge-to-main ticket is approved. Does that stay?
 
-- **a. Keep today's rule.** The approval of the code and its bring-up apply only to a ticket landing on `main`, including the track's merge-to-main ticket, which merges `main` into the track's branch. Cost: None. User reviews a track's tickets once, all together.
+- **a. Keep today's rule.** The approval of the code and its bring-up apply only to a ticket landing on `main`, including the track's merge-to-main ticket, whose branch forks off the track and takes `main`'s tip in; the track branch itself takes `main` only through Bring main in. Cost: None. User reviews a track's tickets once, all together.
 - **b. Every ticket is approved.** The bring-up merges the track's branch into the ticket's branch. Cost: A wait on User for every track ticket. This changes `AirlockClaims.ts`.
 
 Recommendation: **Keep today's rule**. Tracks exist so that their tickets integrate without waiting on User at each step.
@@ -764,7 +764,7 @@ Blocks: None. Where the value goes waits on D18..
 
 In dark mode some selection rings use the full orange and others a softer orange. Which one should every ring take?
 
-- **a. Full orange --signal everywhere.** Every pressed, selected, expanded or lifted ring is #fa5f01, as in light mode. Cost: Two values change. 3.9:1 on a dialog passes the 3:1 that a ring needs.
+- **a. Full orange --signal everywhere.** Every pressed, selected, expanded or lifted ring is #fa5f01, as in light mode. Cost: The choice, runner and setup-option rings move from --soft-signal to --signal; --soft-signal stays for the count pill. 3.9:1 on a dialog passes the 3:1 that a ring needs.
 - **b. Soft orange --soft-signal everywhere.** Every ring is #fa8c58: calmer, with 5.2:1 on a dialog. Cost: A dark-only token for selection, which departs from [61]'s wording.
 
 Recommendation: **Full orange --signal everywhere**. [61] names it, it passes on every ground, and one token serves both themes.
@@ -893,12 +893,12 @@ Recommendation: **components.md takes them**. Design handoffs are disposable exp
 - **D14d.** 'Stored in' lists installed adapters by id; today it shows Files alone.
 - **D18-overlay.** Whatever D18 answers, the mapping's --overlay (a popover's ground) gets a new name; the library's --overlay stays the scrim.
 - **D19.** apps/gaia/docs/design/components.md takes the phase tokens, the FC2 change and the count pill's exception; the guidelines export stays untracked.
-- **D16-applier.** A version records who applied it and how (Gaia, CLI, setup, rollback), which is what 'Version N, applied by you' shows.
+- **D16-applier.** A version records who applied it and how (Gaia, CLI, setup, rollback); Gaia's footer shows the applier today ("Version 2 · applied by User"), the specification's version strip only the date.
 - **D11a-if-person-approved.** Remove. Since [127], an artifact is frozen once its approval signs it, and later steps run after that, so there is no older approved version left for the rule to pick.
 - **D11a-plan-out-of-date.** Remove. Since [127], the spec changes only by rewinding to its step, and a rewind runs the plan again, so a plan that is out of date against its spec cannot arise.
 - **D11a-approver-pipeline.** Remove as a sign-off. An approval that is switched off is passed by [93] and records no signer. The log still records the pass.
-- **D11a-pipeline-check-twice.** Keep. Running the prepare steps and the changed gates twice in a fresh worktree is what produces the pipeline agent's benchmark, which [90] shows before any run. This is a mechanic, not a new question.
-- **D11a-undo-and-change-list.** Undo of one edit goes, because the specification has only "Discard changes" for the whole draft (spec line 511). The count of changes stays as [109] defines it.
+- **D11a-pipeline-check-twice.** Keep. `pipeline check` runs the prepare steps and the changed gates twice in a fresh worktree of main, telling green, red, cannot-run and disagreeing apart; its times are shown only. It is separate from the benchmark, the pipeline agent's one timed run per gate in setup (120 s limit), which [90] shows before any run. A mechanic, not a new question.
+- **D11a-undo-and-change-list.** Undo of one edit goes, because the specification has only "Discard changes" for the whole draft (spec: the "Discard changes" row of edit mode's controls). The count of changes stays as [109] defines it.
 - **D11a-resume-the-board.** Keep the line at Apply that says how many waiting tickets start and at what pace. It is how a new board starts working, and [82] has Apply name what it does.
 - **D11a-view-stored-pipeline.** Remove. Reading any earlier version [110] replaces it.
 - **D5-reading.** Today the code delivers a track ticket when its track's Merge to main lands (apps/forge/docs/cli.md around line 868: a ticket landed on its track is `reviewed`, not delivered).
