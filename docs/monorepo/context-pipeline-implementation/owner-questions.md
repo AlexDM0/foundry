@@ -351,6 +351,8 @@ In one step's Delivers, may two entries match the same file name, for example `n
 
 Recommendation: **Allow overlap, refuse an entry that an earlier one fully covers**. This keeps decision 63's ordered matching, which is useful, and turns its one real hazard, an entry that can never match, into a refusal in place. Allowing every overlap hides that mistake, and refusing every overlap forbids a sensible pattern.
 
+Answered by User on 1 December 2026: allow overlap, refuse an entry an earlier one fully covers. Recorded as decision 155.
+
 ### C6b. Wildcard Delivers of different steps: when is a clash refused
 
 Blocks: 2.D, and 4.A for hooks.
@@ -363,6 +365,8 @@ Decision 127 says one name belongs to one step. A hook delivering `*.md` could p
 
 Recommendation: **Refuse at "Update pipeline" whenever two steps could deliver a common name**. Decision 127 is a rule about the configuration, so a clash should fail where User can fix it rather than inside a running ticket. Naming an example file makes the refusal readable.
 
+Answered by User on 1 December 2026: refuse at "Update pipeline". Recorded as decision 156.
+
 ### C7. Limits on "At least one" and "Any number"
 
 Blocks: 1.A (the Delivers entry in the record).
@@ -373,6 +377,8 @@ The screens give both "At least one" and "Any number" an optional "at most", whe
 - **b. Decision 63 as written.** "Any number" must have a limit and "At least one" has none. The default Plan row is redrawn with `notes-*.md` capped. Cost: Redraws the dialog and the default rows, and adds a refusal for an empty limit.
 
 Recommendation: **The screens' form**. It is a superset of decision 63. User's own default pipeline already depends on both of its forms, and an unlimited count is a deliberate choice rather than an error.
+
+Answered by User on 1 December 2026: the screens' form. Recorded as decision 157.
 
 ## The approval of the code (5.G waits for these)
 
@@ -421,6 +427,8 @@ Claude reads decision 128 this way: commits User makes at the approval of the co
 
 Recommendation: **Confirm**. This is what decision 128 says. D22b covers the one case where it would let unchecked code land.
 
+Answered by User on 1 December 2026: confirm. Recorded as decision 159.
+
 ### D22b. "Run merge gates" off: can User's ungated commit land?
 
 Blocks: 5.G design note.
@@ -432,6 +440,8 @@ With "Run merge gates" off, a commit User makes at the approval meets no gate at
 - **c. Refuse to switch merge gates off while the approval of the code is on.** The ungated case cannot arise. Cost: Takes a configuration away from boards.
 
 Recommendation: **Approving gates the commit taken when its green is not current**. Decision 1 keeps the deterministic gates. This closes the one gap without calling an agent back and without changing anything when the merge gates are on.
+
+Answered by User on 1 December 2026: land it ungated. Recorded as decision 159.
 
 ### D22c. A green made stale by a change to the gates
 
@@ -456,6 +466,8 @@ After an agent's conflict fix at the Airlock, decision 130 can put the code back
 
 Recommendation: **Give up the slot; the ticket keeps its place at the head of the merge order**. Holding the slot lets one person's wait stall every merge. Keeping the ticket's place respects decision 22's rule that the order of accepting is the order of merging.
 
+Answered by User on 1 December 2026: give up the slot, keep the place. Recorded as decision 160.
+
 ### D23b. After the new sign-off: landing when `main` moved
 
 Blocks: 5.G design note.
@@ -466,6 +478,8 @@ After User signs off again, what happens if `main` has moved in the meantime?
 - **b. Always re-merge and ask User again.** Every re-merge waits on User. Cost: Wait states that can repeat without end.
 
 Recommendation: **Land as signed if `main` did not move; otherwise merge and gate again**. Decision 130 asks User only about an agent's change, and a clean merge contains none.
+
+Answered by User on 1 December 2026: land as signed if main did not move, else merge and gate again. Recorded as decision 160.
 
 ### D23c. User changes the code during the second review
 
@@ -499,6 +513,8 @@ Forge keeps the ticket's branch checked out in its own worktree, and git allows 
 - **b. User works inside forge's worktree.** The screen gains the worktree's path with a copy button. Cost: No git change. User edits inside a folder forge manages and may clean up. The screens show no path today.
 
 Recommendation: **Forge frees the branch when the approval starts**. Decision 128 says "with their own tools, on the ticket's branch", and the screens show only the branch. Making User work inside forge's folder is the wrong framing.
+
+Answered by User on 1 December 2026: User works in forge's worktree; another checkout or a remote review reaches it through the branch. Recorded as decision 158.
 
 ### D24b. Approving with uncommitted work
 
@@ -534,6 +550,8 @@ During "Bring up to date first", the agent merges `main` and then the gates go r
 
 Recommendation: **Same agent, the gate step's own count; past it, abandon the bring-up**. The bring-up is an option User chose and should never leave the ticket worse off. The conflict will be met again at the Airlock in any case.
 
+Answered by User on 1 December 2026: same agent, the gate step's count, then abandon the bring-up. Recorded as decision 161.
+
 ### D25b. Bring-up: unresolved conflict or could not run
 
 Blocks: 5.G design note.
@@ -544,6 +562,8 @@ During the bring-up, the agent does not resolve the conflict, or the run could n
 - **b. The ticket leaves the merge queue, as today's failed update does.** The ticket returns to an agent. Cost: Contradicts decision 128's rule that nothing is sent back.
 
 Recommendation: **Abandon the bring-up and start the approval on the branch as it was**. It is one rule with D25a, and it respects decision 128.
+
+Answered by User on 1 December 2026: an agent that could not run is logged, shown to User and can be run again. Recorded as decision 162.
 
 ### D25c. Bring-up: does "Re-review after a conflict" judge the agent's fix?
 

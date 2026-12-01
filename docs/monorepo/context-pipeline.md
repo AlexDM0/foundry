@@ -677,6 +677,35 @@ its number there. Each answer is the owner's.
      artifact past its step is refused every change (decisions 127 and 149), and forge's `ticket reopen` stays as it is,
      with decision 146 for what it does to what later steps delivered. Rewinding is a later round with the control that
      picks the step. This settles question D17's parts (c) and (d).
+155. Within one step's or hook's "Delivers", two entries may match the same name, and a file belongs to the first entry
+     it matches (decision 63). An entry that an earlier entry of the same list fully covers, so that it can never match
+     a file, is refused in the dialog. This settles question C6's part on one list.
+156. Two different steps or hooks whose "Delivers" could deliver a common file name are refused by "Update pipeline", at
+     the row of the later one, with an example of a name both match (decisions 66 and 127). The two names forge delivers
+     itself, `meta.json` and `code-approval-notes-N.md`, count as delivered by forge. This settles question C6.
+157. An entry of "Delivers" expects exactly one file, at least one, or any number; "At least one" and "Any number" each
+     take an optional "at most", and an empty one means no limit, as the screens draw it. This widens decision 63 and
+     settles question C7.
+158. During the approval of the code User works on the ticket's branch where it is: on the machine of the forge, in
+     forge's own worktree of the ticket, which holds the branch. Work in another checkout or remote reaches the
+     approval as commits on that branch; forge does not free the branch. Approving takes the latest commit of the
+     branch as forge's repository has it (decision 128). This settles question D24's part on where User works.
+159. User's own commits during the approval of the code are not gated at the approval: they meet the merge's gates at
+     the Airlock and no other (decision 128). Where "Run merge gates" is off, they land ungated: switching the merge's
+     gates off is the board's choice to land what nobody gated. This settles question D22's parts (a) and (b).
+160. While User is asked again after an agent's change at the merge (decision 130), the Airlock gives up the merge slot
+     and the ticket keeps its place at the head of the merge order (decision 22). After the new sign-off the ticket
+     lands as signed where `main` did not move; where it moved, the main line is merged in and the merge's gates run
+     again. This settles question D23's parts (a) and (b).
+161. Bringing the branch up to date (decision 129): a red gate after the agent's merge returns the work to that same
+     agent, at most the gate step's count; past it the bring-up is abandoned and the approval starts on the branch as it
+     was before the bring-up. The run's own, to confirm: a conflict the agent does not resolve ends the same way. This
+     settles question D25's parts (a) and (b) for a red gate.
+162. An agent that could not run (it ended without a result, or could not reach its model or the network) stalls its
+     ticket and is never silent: forge records it in the log, the ticket waits with the failure shown in what waits on
+     User (decision 29), and User can run that agent again, which resumes it where it can. This holds for an agent of a
+     step, of a hook and of bringing a branch up to date. A failure that keeps coming back is a fault of forge to be
+     fixed, not a state of the flow. This settles question D25's part on an agent that could not run.
 
 ## 3. A hook
 
