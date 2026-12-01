@@ -21,13 +21,14 @@ One line per package. "Open" is not started; "Waits" names the questions of the 
   into section 2 as a decision.
 - 0.C The frozen table of decision 47: open.
 - 0.D The run's notes: done, this folder.
+- 0.E Take today's entities out (decision 139): open, before stage 1.
 
 Commits: User gave a standing yes on 1 December 2026 for commits on this run's branch
 (`claude/forge-context-pipeline-6348af`) and on its package branches; never `main`, never a push.
 
 ### Stage 1. The pipeline record, its versions and its draft
 
-- 1.A The record: waits for D1, D2, D4, D10, D14, D16.
+- 1.A The record: waits for D2, D4, D10, D14, D16.
 - 1.B Model and validation: open, after 1.A.
 - 1.C Store: versions and the draft: open, after 1.A.
 - 1.D The draft's moves, the commands and the CLI: waits for D16.
@@ -45,7 +46,7 @@ Commits: User gave a standing yes on 1 December 2026 for commits on this run's b
 - 2.C The board's artifacts, `forge/`: open, after 2.A.
 - 2.D Artifacts in the model: open, after 2.A.
 - 2.E The job folder and the hand-over: open.
-- 2.F Forge's own steps deliver and receive: waits for D1, D14, D27, D28.
+- 2.F Forge's own steps deliver and receive: waits for D14, D27, D28.
 - 2.G Contract and Gaia's server: open.
 - 2.H Gaia, a ticket's artifacts, the Artifacts panel, the storage dialog: waits for D9 and A4.
 
@@ -94,7 +95,7 @@ Not built in this run (decision 127).
 - 8.B The pipeline agent: waits for D20.
 - 8.C Apply: open.
 - 8.D Contract and Gaia's server: open.
-- 8.E Gaia, the setup: waits for A1.
+- 8.E Gaia, the setup: open; five steps, no Entities step (decision 139).
 
 ### Stage 9. Closing
 

@@ -90,9 +90,9 @@ cannot write tests before the build", is no longer certain; see question D7 in s
 
 Also out of scope:
 
-- **A pipeline per app and package.** It is its own design round; until then a board has one pipeline [101]. Setup's
-  second choice at the Entities step and "Add an entity" are not designed (spec: "Open, for the owner", point 1). What
-  happens to the entities that forge has today is question D1.
+- **A pipeline per app and package.** It is its own design round; until then a board has one pipeline [101]. This run
+  takes today's entities out of forge, with the Entities step of setup, the level rail and a proto-track's own gate
+  set; the monorepo round designs them again on the new pipeline [139].
 - **Compounding.** It is named as a later user of the copy mechanism [85] and of the instructions document [87]; nothing
   of it is designed. The research page `apps/forge/docs/research/compounding/data-and-improvements.md` is background
   only.
@@ -968,7 +968,7 @@ of an artifact apply to a file that forge changes at every step is in 3.7 and qu
 | 31 | Of the count, "forge refuses none" | [96]: a return count under one is refused |
 | 34 | A hook has the bound of a gate line | [55]: an agent in turns, a script in time; [105], [106] |
 | 42 | A new board has plan off; the agent proposes a plan phase | [48]: the plan is the route "Spec, then plan" |
-| 44 | Each entity has its own hooks and plan setting | In effect [101]: one pipeline per board; no decision says so in words (question D1) |
+| 44 | Each entity has its own hooks and plan setting | [101], [139]: one pipeline per board, and today's entities are taken out until the monorepo round |
 | 52 | The word "check" for one command of a gate | [90]: "gate" everywhere |
 | 52 | A step's work may be done by Hephaestus, an agent, a script or you, as a choice | [91]: a step is of one kind (a command forge runs, an agent, an approval), given by the step; only a hook chooses, among an agent, a script and you |
 | 60 | The guidelines' token table and section 0.1 still need the phase bar and wash | [98]: their values are entered in the guidelines as drawn (question D19 for where) |
@@ -1528,7 +1528,7 @@ hook point, a sign-off per file, a "Delivers" list, an artifact as a general rec
   comparison of defaults; a ticket page with its approval and its artifacts is new; the setup is rebuilt to spec:
   "Setting up a board"; the phase bars and washes become tokens with the dark values of
   `apps/gaia/docs/design/dark-mapping.md`; the inbox of what waits on User shows the new waits. The level rail of
-  entities and proto-tracks has no place on the new screens (question D1).
+  entities and proto-tracks goes with them [139].
 
 **The dark mapping against the tokens that exist.**
 
@@ -1623,7 +1623,7 @@ library goes by its `CONSTITUTION.md`. That choice is question D18, and it block
 | 54 | What waits on User names an approval, a hook that halts and a hook that could not run (3.5, 3.11) | `AttentionEntries.ts` and the two attention kinds: `review` and `merge-accept` only; Gaia's inbox | Partly |
 | 55 | User edits a ticket's artifact from Gaia (3.6) | `ticket-edit` on the CLI only; `ticket-document-save` for the spec and plan | Partly |
 | 56 | A frozen ticket: nothing appended, only its own agent writes it [123] (3.6) | Forge writes into the body four ways: `## Handoff` (`BuildReport.ts`, with the empty section in `TicketBody.md`), `## Review <round>` and a waived Acceptance line (`ReviewOutcome.ts`), and an answer under `## Questions` (`AgentQuestions.ts`). Read back by the landing's Acceptance check (`AirlockLandings.ts`, `Landing.ts`, `TicketAcceptanceUtil.ts`), the builder's resume (`LaunchFacts.ts`, `JobResumption.ts`) and two controls by hand (`TicketBodyUtil.ts`) | Conflicts (D27 for the waiver and the answer) |
-| 57 | Builder and reviewers with an ordinary Delivers; the review independent by default (3.3) [124], [125] | A report's `handoff` and `reviewText`, required of every builder and reviewer; `BuildPrompt.md` and `WindDownMessage.md` ask for `handoff`, `ReviewPrompt.md` and the reviewers' briefs for `reviewText`; `ReviewPrompt.md` and the reviewers' briefs start from `## Handoff`; `handoffContradicted` in the report, the log's review record, the review statistics and `review-stats`; a refused merge after a conflict re-review shows `reviewText` (`AirlockAgents.ts`); a crossing ticket's stages pass both fields on | Conflicts (2.F ends both fields, `handoff` with `handoffContradicted` and its statistic as [124] decides; D1 for a crossing ticket) |
+| 57 | Builder and reviewers with an ordinary Delivers; the review independent by default (3.3) [124], [125] | A report's `handoff` and `reviewText`, required of every builder and reviewer; `BuildPrompt.md` and `WindDownMessage.md` ask for `handoff`, `ReviewPrompt.md` and the reviewers' briefs for `reviewText`; `ReviewPrompt.md` and the reviewers' briefs start from `## Handoff`; `handoffContradicted` in the report, the log's review record, the review statistics and `review-stats`; a refused merge after a conflict re-review shows `reviewText` (`AirlockAgents.ts`); a crossing ticket's stages pass both fields on | Conflicts (2.F ends both fields, `handoff` with `handoffContradicted` and its statistic as [124] decides; a crossing ticket goes with entities [139]) |
 | 58 | Approve the code shows the ticket's document by default (3.5) [126] | `merge-accept` on a queued ticket; Gaia shows the ticket | Missing |
 | 59 | One name, one step; an artifact past its step changes only by a rewind to it (3.6) [127] | A command's `ticket-edit` is already refused from `committed` on; the `ticket-document-*` kinds edit a spec or plan by the ticket's status (until an agent picks it up), not by the document's step; forge's own writes still change a committed ticket; `ticket reopen`, which returns a ticket to committed, is the only rewind and stays so in this run [127] (D17) | Partly |
 | 60 | Approving the code takes the branch's latest commit, the person's own commits included; never refused for the state of the code; no return path from the approval (3.5) [128] | `merge-accept` (`AirlockControls.ts`) accepts only a ticket whose green is current on its HEAD's tree (`AirlockClaims.ts`, `MergeQueueMarks.ts`) and refuses a predicted conflict, which `MoveOffers.ts` does not even offer; a person's commit makes the green stale, `StaleGreenRegates.ts` gates it again and a red calls the agent back | Conflicts (D22, D24) |
@@ -1815,7 +1815,7 @@ A person notices nothing.
 - Goal: settle section 9 before a design rests on it.
 - Owns: `docs/monorepo/context-pipeline.md` section 2, where each answer is added as a new decision in the owner's
   meaning, with what it changes.
-- Done when: the questions that block stage 1 and the design of stage 2 are answered (D1, D2, D4, D8, D10, D13,
+- Done when: the questions that block stage 1 and the design of stage 2 are answered (D2, D4, D8, D10, D13,
   D14, D16, D17, D18, D19, D26, D27); every other question is answered or tied to the stage that needs it. D28 is
   answered before 2.F starts, and D21 to D25 before 5.G's design.
 
@@ -1839,6 +1839,22 @@ A person notices nothing.
 - Done when: the folder holds a `README.md` with one status line per package of this section, and each design note of a
   design package has a file there.
 
+**0.E Take today's entities out** (build; effort high; before stage 1)
+
+- Goal: [139]. Forge and Gaia without entities: no `Pipeline.entities` and no proto-track's own gate set
+  (`Pipeline.tracks`), no ticket that crosses apps and packages in stages, no entity on a ticket, no Entities step of
+  setup, no level rail in Gaia; a stored pipeline with entities refused as an older format. Tracks, a tracker in a
+  folder and a gate that runs in a folder stay.
+- Owns: every shipping file, spec and fixture that the search for entities and crossing stages finds in `apps/forge`,
+  `apps/gaia` and `packages/forge-contracts` (`entities`, `entity`, `crossing`, `stage-statement`, `pipelineOfEntity`,
+  `Pipeline.tracks`; 0.E makes the list by search and writes it in the run's folder before it changes a file), the
+  frozen tables and recordings that change with them, and in this stage the hot files of section 7. A contract change
+  raises forge's major system version, which 1.F's raise may absorb when both land before a release.
+- Decisions: [46], [101], [139].
+- Done when: the search finds no reader of an entity, a crossing stage or a proto-track's gate set; a stored pipeline
+  with entities is refused with the older-pipeline wording; the frozen table of 0.C holds, since a root tracker without
+  entities asks git what it asked before; `bun run verify` is green.
+
 ### Stage 1. The pipeline record, its versions and its draft
 
 A person notices: the pipeline has versions, an edit is a draft, an earlier version can be read and rolled back to.
@@ -1846,7 +1862,7 @@ A person notices: the pipeline has versions, an edit is a draft, an earlier vers
 End to end: a default spec in which a board's pipeline is edited as a draft and updated to version 2, a ticket runs
 from committed to delivered on it, and a rollback makes version 3 with version 1's content. 1.E owns it.
 
-**1.A The record** (design; effort high; needs D1, D2, D4, D10, D14, D16)
+**1.A The record** (design; effort high; needs D2, D4, D10, D14, D16)
 
 - Goal: the whole record of sections 3.1 to 3.9 as one format: phases, rows, hook points, hooks, approvals' lists,
   Delivers, Context, Reads, gates and their placement, prepare steps, counts, bounds, the storage id; the default
@@ -2125,11 +2141,11 @@ delivered with their versions, and a later hand-over without one of them withdra
   matches nothing is ignored; a missing expected file at the end is a failed pass; a search of
   `apps/forge/resources/` finds no prompt, brief or template that tells an agent to read or write a `## Handoff` or a
   `## Review` section of the ticket, or to write a `handoff` or a `reviewText` in its report, and `TicketBody.md` has
-  no such section; `PackageBuildPrompt.md` alone may still name what its stage passes on, where D1 keeps the stages
-  of a crossing ticket, as 2.F's lines have it; the stage's "End to end" spec passes on the merged work of 2.B and
+  no such section; `PackageBuildPrompt.md` is gone with the stages of a crossing ticket
+  [139]; the stage's "End to end" spec passes on the merged work of 2.B and
   2.D.
 
-**2.F Forge's own steps deliver and receive** (build; needs D1, D14, D27, D28)
+**2.F Forge's own steps deliver and receive** (build; needs D14, D27, D28)
 
 - Goal: the ticket or spec and the plan as delivered artifacts, and the builder's and the reviewers' files only where a
   board's Delivers lists them, none by default [124]; a frozen ticket, into which nothing is written after its own
@@ -2185,11 +2201,9 @@ delivered with their versions, and a later hand-over without one of them withdra
   gates, the claims and the findings. The refusal of a merge whose conflict re-review does not hold names the items that
   do not hold and the findings of that review's record, where it shows `reviewText` today (`AirlockAgents.ts`). A
   session at its bound is still told to commit what is green and to report `wound-down`; it is asked for no account of
-  where it stopped, which nothing reads. On a crossing ticket the two fields carry work from one stage to the next, so
-  what becomes of them there follows D1: where entities go or are frozen, the package builder's and the adapt builder's
-  `handoff`, the package reviewer's `reviewText` and the stage statement's copy of it go with the stages; where the
-  stages stay, the owner's answer says what a stage passes to the next, since [123] ends the part of `## Handoff` that
-  carries it today.
+  where it stopped, which nothing reads. On a crossing ticket the two fields carry work from one stage to the next; 0.E takes
+  the stages out [139], and with them the package builder's and the adapt builder's `handoff`, the package reviewer's
+  `reviewText` and the stage statement's copy of it.
 - Tests: a landing of a reviewed ticket with each verdict of the Acceptance (accounted for, unaccounted, waived) read
   from the record; the builder's resume after a review that does not hold; the round of the two controls by hand
   after two reviews; a report that holds a `handoff` or a `reviewText` is refused as any report with a field its
@@ -2718,7 +2732,7 @@ version 1, and one that comes back to a setup left at its third step. 8.C owns b
   stage `pipeline.css`, `ArtboardScreens.tsx`, `PipelineFixture.ts`, for which it takes the other package's lines.
 - Steps 5 and 6: SU5 to SU6 and their states; SU7. Owns the files of steps 5 and 6 in the same folder, and hands the
   frame's package its lines for the three shared files.
-- Decisions: [82], [86], [89], [94], [113], [117], [122]; needs A1 for the Entities step.
+- Decisions: [82], [86], [89], [94], [113], [117], [122]; no Entities step until the monorepo round [139].
 - Done when: each control of spec: "Setting up a board" does what its table says; the pipeline step is the edit screen
   with the tag "Proposed" and no version tag; "Back" is disabled while a pipeline is applied; coming back to an
   unfinished setup opens the step left.
@@ -2859,7 +2873,6 @@ without the answer.
 
 | # | Question | Blocks |
 | --- | --- | --- |
-| A1 | A pipeline per app and package, and "Add an entity": a later round [101]. Setup's second choice at Entities is not designed | 8 |
 | A2 | The runner card "Script" of a hook: should it read "CLI" or "Command"? | 4 |
 | A3 | "Add context" offers only artifacts delivered before the step: should it also offer a markdown file from the repository? | 6 |
 | A4 | The names in an open Artifacts row in view mode are links, but view mode has no dialogs: do they open the dialog read only, fold open that row's Details, or become plain text? | 2 |
@@ -2919,7 +2932,6 @@ file at all and give Re-review's Context none.
 
 | # | The contradiction or gap | Blocks |
 | --- | --- | --- |
-| D1 | **Entities and proto-tracks exist today.** `Pipeline.entities` gives each app and package its own gates, constitution, review and agents, and `Pipeline.tracks` a gate set per proto-track; Gaia draws a level rail for both. [101] says a board has one pipeline until a later round, and [44] is not withdrawn in words. Do today's entities and track levels keep working beside the new record, are they frozen, or do they go until that round? Where they keep working, a ticket that crosses entities needs one more answer: its stages pass work on through the package builder's `handoff`, written into a part of `## Handoff`, and the package reviewer's `reviewText`, kept in a stage statement; [123] ends the first and [124] to [126] leave forge no hand-over of its own, so what does a stage pass to the next (2.F)? | 1 |
 | D2 | **A line's time limit.** [52] and [90] say a gate has no time limit of its own in use. [55] binds "a command in time" and exempts only a gate's checks, one by one. The code stops every install, prepare and gate line after 15 minutes (`LINE_TIME_BOUND_MILLISECONDS`), by decisions 29, 36 and 37 of `docs/monorepo/hephaestus-talos.md`. Three answers are needed, apart: is the stop of a gate line removed; may a gate step as a whole keep a bound, or a safety stop that no screen shows; and what bounds a prepare step, which [55] binds in time and no decision exempts ([108] names no bound) | 1 |
 | D3 | **Counts at the Ticket phase's hook points.** A no where no code exists returns the ticket to draft for User [53]; that is settled, after the plan too. Open: what "returns the work, at most N times" and parking mean at the three hook points of the Ticket phase, where the return goes to User and to no agent | 4 |
 | D4 | **Where a ticket lives.** Today a ticket is the file `.forge/tickets/<id>-<slug>.md`, frontmatter and body, and its documents are in `.forge/ticket-documents/`. [75] puts a ticket's artifacts in `.forge/tickets/<ticket number>/`; the screens have the Ticket step deliver `ticket.md`. Does the body become that artifact, with the rest in the board store [78]? [123] settles that nothing is appended to it and only its own agent writes it. Then [24]'s version of a ticket is that file's, and editing it from Gaia [77] is the new command of section 6. Also: `forge/` is "at the repository's root" [75]; where is it for a tracker in a folder, and for several trackers in one repository (`docs/monorepo/design.md`, Part B)? | 1 |
@@ -2946,6 +2958,10 @@ file at all and give Re-review's Context none.
 | D26 | **The meta file and the notes as artifacts that forge makes.** [131] makes `meta.json` an artifact that changes at every step, and [128] makes the notes an artifact that no step delivers. It never makes a hook run again [135], and only its latest state is kept [133]. A hook after the approval of the code may be given `code-approval-notes-N.md` as it may `meta.json` [137]. Both are listed beside the ticket's own document, on the ticket and in the Artifacts panel [138]. Settled: D26 is closed by [133], [135], [137] and [138]. | 2 |
 | D27 | **Forge's other writes into a ticket.** Beside `## Handoff` and `## Review`, forge writes two things into a ticket's body: User's answer to a question that outlived its job, under `## Questions`, for the next agent; and a granted waiver, as `A<n>. Waived: <reason>` in the Acceptance, which the landing's check and every reader of the ticket then see. [123] ends both. Where does each go: into an artifact that forge delivers, beside the notes and the meta file, which an agent then gets only through its Context [16]; or into the log alone, with the answer in the next agent's message, and the waiver read from the record at the landing and shown on the ticket? | 2 |
 | D28 | **A review that does not hold.** Today a reviewer's "does not hold" sends the ticket back to the builder with the newest `## Review` section, and the frozen table of [47] holds that move. [123] removes the section; [124] gives the reviewer no file by default; [16] lets a later phase get only what is in an artifact; [53] gives returned work, with its findings, to the agent with the most recent knowledge of the code, which after a review is the reviewer. Does the builder still take the work back, with the findings in the message that resumes it, read from the log's review record, as 2.F has it; or does the reviewer keep the work after its own no? | 2 |
+
+D1 and A1 are settled by the owner and gone: today's entities, the Entities step and a proto-track's own gate set are
+taken out in this run, and the monorepo round designs them again [139]. D4's part on trackers in a folder is settled by
+the same decision: `forge/` sits at the tracker's own folder.
 
 D6 is settled by the owner and gone: a pipeline version is independent of the content of the constitution and the
 instructions [132].
@@ -3006,7 +3022,7 @@ The first two run in the first turn; the third in the turn after User's answers.
    1 to 131, decision by decision. Output: packages 0.A and 0.D done, a corrected handoff, and the corrected row of
    `apps/gaia/docs/design/README.md` (section 0).
 2. **The owner's questions.** From section 0, section 9 and the drift, build one list. The two things of section 0 come
-   first. The blocking questions come next: D1, D2, D4, D10, D14, D16, D18 and D19 for stage 1, and D8, D13, D17,
+   first. The blocking questions come next: D2, D4, D10, D14, D16, D18 and D19 for stage 1, and D8, D13, D17,
    D26 and D27 for the design of 2.A, with D28 for 2.F. Then the disagreements that shape the record (C6, C7), then the
    questions of the approval of the code, which 5.G's design waits for (B15, B16, D21 to D25), then the rest. Each is a
    question of behaviour with two to four options, what each option costs, and a recommendation. The turn ends here,

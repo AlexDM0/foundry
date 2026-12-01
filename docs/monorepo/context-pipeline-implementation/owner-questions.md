@@ -43,6 +43,9 @@ Forge today lets a board give each app or package its own gates, constitution, r
 
 Recommendation: **Removed until the round**. The screens and [101] design one pipeline; freezing keeps alive the costliest part (the crossing hand-over) with nothing on screen to explain it. Folder-scoped gates keep most of what entities give today.
 
+Answered by User on 1 December 2026, splitting the monorepo work off the context pipeline: option a. Recorded
+as decision 139.
+
 ### D2a. The 15-minute stop of a gate line
 
 Blocks: 1.A (whether the record has a bound field); built in 6.C.
@@ -677,6 +680,9 @@ Until the round of a pipeline per app and package [101], what does setting up a 
 
 Recommendation: **Drop the step for now**. A step whose only answer is fixed asks User nothing, and a gate's folder already gives per-package gates. Ask this together with D1, because the answer to one decides the other.
 
+Answered by User on 1 December 2026, splitting the monorepo work off the context pipeline: the Entities step goes until the monorepo round. Recorded
+as decision 139.
+
 ### A2. The word on a hook's script runner card
 
 Blocks: Stage 4, package 4.G (Gaia's hook dialog) only. Forge's hook runner can start..
@@ -847,6 +853,9 @@ Purely mechanical. [75] puts `forge/` at the repository's root; trackers in a fo
 - **b. At the repository root, shared.** One `forge/` for every tracker of the repository. Cost: Trackers would overwrite each other's constitution and instructions.
 
 Recommendation: **At the tracker's home**. It is what [75] means for a single tracker and what Part B already does for the constitution. No question for User.
+
+Answered by User on 1 December 2026, splitting the monorepo work off the context pipeline: `forge/` at the tracker's own folder. Recorded
+as decision 139.
 
 ### D14a. Default file names
 

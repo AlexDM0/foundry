@@ -1167,6 +1167,9 @@ command and the file it came from in mono, the verdict tag ("Can be a gate", "No
 
 ### Entities (SU3)
 
+Not built in this run (decision 139): setting up a board has five steps until the round that designs a pipeline per app
+and package, and this step returns with it.
+
 "One pipeline, or one per app and package?" The radio group "How many pipelines": "One pipeline for the repository" ("Every ticket runs
 the same steps, gates and constitution."), chosen as the agent proposed; "A pipeline per app and package" ("Each gets its own
 constitution, gates and reviewers. The agent proposes these:"), with the list "Proposed entities": `web` App `/apps/web`, `admin`,

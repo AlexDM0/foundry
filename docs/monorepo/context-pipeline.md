@@ -610,6 +610,16 @@ its number there. Each answer is the owner's.
      happened. In the pipeline's Artifacts panel they come first, under the heading "With the ticket", each naming the
      hooks that read it, so the panel still names every reader (decision 120). This settles the last part of question
      D26.
+139. The context pipeline comes first; work at the level of the monorepo is a later round of its own. This run takes
+     today's entities out of forge: a board's apps and packages with their own gates, constitution, review and agents,
+     a ticket that crosses them in stages, a proto-track's own gate set, Gaia's level rail for both, and the Entities
+     step of setting up a board. A board stored with entities is refused and set up again, as any stored format
+     before 1.0. A check of one app or package stays possible as an ordinary gate that runs in that folder (decision
+     90). The later round designs entities again on the new pipeline, with a pipeline per app and package (decision
+     101), which also withdraws decision 44 until then. Setting up a board is five steps until that round: Billing,
+     Research, Constitution, Pipeline, Apply (decision 82). A tracker in a folder of a repository is no entity and
+     keeps working; its `forge/` folder sits at the tracker's own folder, which is the repository's root for a tracker
+     at the root (decision 75). This settles questions D1 and A1, and D4's part on trackers in a folder.
 
 ## 3. A hook
 
