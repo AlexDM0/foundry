@@ -706,6 +706,46 @@ its number there. Each answer is the owner's.
      User (decision 29), and User can run that agent again, which resumes it where it can. This holds for an agent of a
      step, of a hook and of bringing a branch up to date. A failure that keeps coming back is a fault of forge to be
      fixed, not a state of the flow. This settles question D25's part on an agent that could not run.
+163. User takes Claude's recommendation, as reviewed again on 1 December, for every question that is not essential;
+     each is recorded with its answer in `context-pipeline-implementation/owner-questions.md`. What they settle:
+     - The approval of the code. The screen shows how far the branch is behind the main line, and where the Review
+       phase is off, bringing it up to date runs the build's gates (B15); with "Run review gates" off it runs none
+       (D25f). The threshold for asking again starts at the value of "Re-review after a conflict" (B16a), and User is
+       shown the agent's resolution, with the whole change one step away (B16b). A green made stale by a change of the
+       gates does nothing at the approval; the Airlock gates as decision 159 says (D22c). Where User changes the code
+       at a review that was asked again, the tree to land meets the merge's gates again when they are on (D23c). The
+       hooks after your review run again only where what they read changed (D23d). Approving a branch whose commit
+       does not descend from the gated commit warns once and takes it after a confirm (D24c). Bringing a branch up to
+       date gets no re-review after a conflict (D25c) and is no review round (D25d). Only a ticket that lands on the
+       main line is approved, the track's ticket that merges to main included (D25e).
+     - Hooks. A ticket of a track is delivered, and its hooks after the merge run, when its track merges to the main
+       line (D5). "May change the code" is offered at the hook points after the build and after the review only: not
+       before the build, where no branch exists, and not after Approve the code, so no hook changes code a person
+       signed off (D7, narrowing decision 116). For the refusal of a hook that returns work and reads nothing its
+       phase delivered, the code counts as delivered by every step that may change it (D15). A prepare step runs once
+       per worktree and again after every merge of the main line into it (D12). A hook's own instructions are a file
+       named by a stable id forge gives the hook, so a rename keeps them; User sees the hook's name (D8b).
+     - Agents and setup. The pipeline forge proposes puts the ticket's own document (`ticket.md`, or `spec.md` on
+       "Spec, then plan") in the Context of the builder, the reviewer and the second reviewer, which adds to decision
+       125's list (D20). The `advise` mode goes; the pipeline agent still helps beside a board document (decisions 112
+       and D11c). Of today's behaviour no decision names, the reading rule `if-person-approved`, a plan "out of date",
+       the approver `pipeline`, the Undo of one edit and "View stored pipeline" go; `pipeline check` and the line at
+       Apply that says how waiting tickets start stay (D11a). The drawn file names are forge's defaults, and "Stored in"
+       lists the storages installed on the machine, today Files (D14). A version records who applied it and how.
+       `apps/gaia/docs/design/components.md` takes the phase tokens, the change of FC2 and the count pill's exception,
+       and the mapping's `--overlay` gets a name of its own (D18, D19).
+     - The screens. The script runner card reads "Command" (A2). "Add context" offers artifacts only in this run (A3).
+       The names in an open row of the Artifacts and Board artifacts panels fold that row's Details open in view mode
+       (A4). Only the plan has "How it is made"; the Spec and Ticket dialogs do not (C1, decision 39). The hook points
+       are named "after Approve the code" and, on "Single ticket", "after the ticket step" (C2, C8). The hook a refused
+       move returned to takes the orange ring of decision 61 (C3). In dark, every selection ring is `--signal` (E2),
+       the failure box's tint and edge are solid `#483238` and `#8f3c53` (E6), and the crimson is `#ec4274` (E9).
+     - The readings stand as written in that file, with three refreshed: a board with the plan off and no hook is
+       held against the frozen table except the moves decisions 124 and 147 change (B8); setting up is five steps until
+       the monorepo round (B12, decision 139); `ticket reopen` returns a ticket to committed, without passing the plan
+       and its approval again, and what later steps delivered follows decision 146 (D17). The answer of decision 152
+       also reaches the message that resumes an agent; under decision 161 an agent that reports it cannot resolve a
+       conflict abandons the bring-up, and one that ends with no result is decision 162's case.
 
 ## 3. A hook
 

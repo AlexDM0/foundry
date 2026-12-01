@@ -988,3 +988,15 @@ Recommendation: **components.md takes them**. Design handoffs are disposable exp
   `meta.json` or in the log; D4a2, whether an artifact gets an id beside its file name.
 - **The follow-ups, answered on 1 December 2026:** D14b2 turns with today's numbers (148), D17a2 read only past its
   step (149), D27b2 in `meta.json` (150), D4a2 the file name is the key (151).
+
+## Settled by decision 163, 1 December 2026
+
+User took Claude's recommendation for every question that is not essential, after an independent review of each.
+Where the review changed a recommendation, decision 163 records the changed one: D22c (a stale green does nothing at
+the approval), D12 (a prepare step also runs after every merge of the main line into the worktree), D25f (no gates
+with "Run review gates" off), D11c (the pipeline agent still helps beside a board document), D7 ("May change the code"
+only after the build and after the review), and the readings B8, B12 and D17-reopen, refreshed. Still asked, on
+`.claude/.evidence/context-pipeline-questions/essential-decisions.html` of the main checkout: the essential B6, D13 with
+decision 134's reading, D9 and B20; and, asked again because the review found the recommendation weak, D3, D24b, D11b,
+the bound of the Spec, Ticket and Plan agents of decision 148, E8, B3, and the hooks after Approve the code for a
+ticket of a track (T1).
