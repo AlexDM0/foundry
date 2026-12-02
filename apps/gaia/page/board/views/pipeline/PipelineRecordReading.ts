@@ -1,7 +1,7 @@
 /**
- * View mode's reads of the pipeline record through Gaia's relay: every applied version, for the menu of earlier versions, and one version
- * with its definition, for an earlier version opened. Each is read again when its key changes, and every few seconds while Gaia cannot
- * be reached. A screen of the visual pass runs no read, so it hands what it shows as read, with view mode's own state at mount.
+ * The pipeline screens' reads of the record through Gaia's relay: every applied version, one version with its definition, and the draft.
+ * Each is read again when its key changes, and every few seconds while Gaia cannot be reached. A painted screen runs no read, so it
+ * hands what it shows as read, with the screen's own state at mount.
  */
 import {
   createContext,
@@ -11,30 +11,32 @@ import {
   useState
 } from 'react';
 
-import type { BoardPipelineVersionReadingDocument, BoardPipelineVersionsDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import { PipelineRecordClient, type PipelineRecordRead }                           from '../../../api/PipelineRecordClient.ts';
-import { useBoardClock }                                                           from '../../../shared/BoardClock.ts';
-import { BoardTrackerContext }                                                     from '../../../shared/routing/BoardRouteLinks.ts';
+import type { BoardPipelineDraftReadingDocument, BoardPipelineVersionReadingDocument, BoardPipelineVersionsDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
+import { PipelineRecordClient, type PipelineRecordRead }                                                              from '../../api/PipelineRecordClient.ts';
+import { useBoardClock }                                                                                              from '../../shared/BoardClock.ts';
+import { BoardTrackerContext }                                                                                        from '../../shared/routing/BoardRouteLinks.ts';
 
 /** Reads a tracker's pipeline record; a DOM spec hands its own relay. */
 export type PipelineRecordReader = (trackerId: string) => PipelineRecordClient;
 
 export const PipelineRecordReaderContext = createContext<PipelineRecordReader>((trackerId) => PipelineRecordClient.create(trackerId));
 
-/** What a painted screen shows: the record as read, and view mode's state at mount, since a server render runs no read and no effect. */
-export interface PaintedViewMode {
+/** What a painted screen shows: the record as read, and the screen's state at mount, since a server render runs no read and no effect. */
+export interface PaintedPipelineScreen {
   readonly versions?:          BoardPipelineVersionsDocument;
   readonly versionReadings?:   ReadonlyMap<number, BoardPipelineVersionReadingDocument>;
   readonly menuIsOpen?:        boolean;
   readonly rollbackIsAsked?:   boolean;
   readonly helpIsOpen?:        boolean;
   readonly openDetailRowKeys?: readonly string[];
+  readonly draft?:             BoardPipelineDraftReadingDocument;
+  readonly discardIsAsked?:    boolean;
 }
 
-export const PaintedViewModeContext = createContext<PaintedViewMode>({});
+export const PaintedPipelineScreenContext = createContext<PaintedPipelineScreen>({});
 
-export function usePaintedViewMode(): PaintedViewMode {
-  return useContext(PaintedViewModeContext);
+export function usePaintedPipelineScreen(): PaintedPipelineScreen {
+  return useContext(PaintedPipelineScreenContext);
 }
 
 export type RecordReading<Reading> =
@@ -55,6 +57,12 @@ const VERSIONS_FAILURE_SENTENCES: ReadFailureSentences = {
 const VERSION_FAILURE_SENTENCES: ReadFailureSentences = {
   'unreadable':  'Gaia cannot read this version. Reload the page to read it again.',
   'unreachable': 'Gaia could not be reached. This version is read again once it answers.',
+  'no-session':  SESSION_ENDED_SENTENCE,
+};
+
+const DRAFT_FAILURE_SENTENCES: ReadFailureSentences = {
+  'unreadable':  'Gaia cannot read the draft. Reload the page to read it again.',
+  'unreachable': 'Gaia could not be reached. The draft is read again once it answers.',
   'no-session':  SESSION_ENDED_SENTENCE,
 };
 
@@ -108,13 +116,20 @@ const readVersions = (client: PipelineRecordClient): Promise<PipelineRecordRead<
 
 /** Every applied version, read again whenever `rereadKey` changes, such as when another version is applied. */
 export function useVersionsReading(rereadKey: string): RecordReading<BoardPipelineVersionsDocument> {
-  return useRecordRead(rereadKey, usePaintedViewMode().versions, readVersions, VERSIONS_FAILURE_SENTENCES);
+  return useRecordRead(rereadKey, usePaintedPipelineScreen().versions, readVersions, VERSIONS_FAILURE_SENTENCES);
 }
 
 /** One version with its definition; `null` reads nothing. */
 export function useVersionReading(versionNumber: number | null): RecordReading<BoardPipelineVersionReadingDocument> {
-  const painted = usePaintedViewMode().versionReadings;
+  const painted = usePaintedPipelineScreen().versionReadings;
   const paintedReading = versionNumber === null ? undefined : painted?.get(versionNumber);
   const read = useMemo(() => (client: PipelineRecordClient) => client.readVersion(versionNumber ?? 0), [versionNumber]);
   return useRecordRead(versionNumber === null ? null : String(versionNumber), paintedReading, read, VERSION_FAILURE_SENTENCES);
+}
+
+const readDraft = (client: PipelineRecordClient): Promise<PipelineRecordRead<BoardPipelineDraftReadingDocument>> => client.readDraft();
+
+/** The one draft with its definition, read again whenever `rereadKey` changes, such as the draft's revision; `null` reads nothing. */
+export function useDraftReading(rereadKey: string | null): RecordReading<BoardPipelineDraftReadingDocument> {
+  return useRecordRead(rereadKey, usePaintedPipelineScreen().draft, readDraft, DRAFT_FAILURE_SENTENCES);
 }

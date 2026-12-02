@@ -16,14 +16,14 @@ import {
   test
 } from 'bun:test';
 
-import { clickSettled } from '../../../testing/FakeControls.ts';
+import { clickSettled } from '../../testing/FakeControls.ts';
 import {
   fakePipelineRecordClient,
   movingClockOf,
   pipelineBoardStateOf,
   recordReadsSettled,
   renderViewMode
-} from '../../../testing/PipelineFixture.ts';
+} from '../../testing/PipelineFixture.ts';
 
 const RETRY_WAIT_MILLISECONDS = 5_000;
 

@@ -35,6 +35,7 @@ import {
   type PageArtboard,
   pipelineDocumentScreenDocumentOf,
   pipelineDocumentScreenMarkupOf,
+  PIPELINE_EDIT_SCREENS,
   PIPELINE_VIEW_SCREENS,
   pipelineViewScreenDocumentOf,
   pipelineViewScreenMarkupOf,
@@ -617,12 +618,20 @@ describe('the pipeline document screens', () => {
 
 /** What each screen of view mode shows, in the words the page draws, by its mark. */
 const PIPELINE_VIEW_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
-  PV1: ['Your pipeline', 'Spec, then plan', 'You approve the code', 'Version 3 · applied 08:30 by you · a draft with 4 changes', 'Edit pipeline', 'lint'],
+  PV1: ['Your pipeline', 'Spec, then plan', 'You approve the code', 'Version 3 · applied 08:30 by you · a draft with 4 changes', 'Continue editing', 'lint'],
   PV2: ['Earlier versions', 'Version 2', 'Applied 10 November, 11:40', 'Version 1', 'Applied at setup, 3 November'],
   PV5: ['Version 2, applied 10 November. Read only.', 'Back to the current version', 'Roll back to this version'],
   PV6: ['Roll back to version 2? It is applied as version 4.', 'The 4 changes of your draft are discarded.', 'Cancel', 'Roll back'],
   PV8: ['Help', 'The pipeline', 'Hook point', 'Marks', 'A ticket passes it by', 'Moving a hook', 'Put it back'],
   SU7: ['Your pipeline', 'Single ticket', 'Version 1 · applied just now', 'Edit pipeline'],
+};
+
+/** What each screen of edit mode shows, in the words the page draws, by its mark. */
+const PIPELINE_EDIT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
+  PE1: ['Your pipeline', 'Draft · from version 3', 'Single ticket', 'Spec, then plan', 'You approve the code', 'Airlock only', 'Discard changes', 'Update pipeline'],
+  PE2: ['Draft · from version 1', 'Approve the ticket', 'Nothing changed yet', 'Discard changes', 'Update pipeline'],
+  PE4: ['Draft · from version 3', 'ReviewOff', 'Airlock merge', 'Done on main', 'Update pipeline'],
+  PE7: ['Discard 4 changes?', 'Keep editing', 'Discard'],
 };
 
 describe('the pipeline view screens', () => {
@@ -657,6 +666,46 @@ describe('the pipeline view screens', () => {
 
   test('a screen holds no colour of its own, its document names its theme, and both themes paint the same words', () => {
     for (const screen of PIPELINE_VIEW_SCREENS) {
+      const texts = SCREEN_THEMES.map((theme) => {
+        const markup = pipelineViewScreenMarkupOf(screen, theme);
+        for (const inlineStyle of inlineStylesOf(markup)) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
+        expect([screen.mark, pipelineViewScreenDocumentOf(screen, theme).includes(`<html lang="en" data-theme="${theme}">`)]).toEqual([screen.mark, true]);
+        return MarkupTree.textOf(MarkupTree.parse(markup)).replace(/Theme: \w+/, '');
+      });
+      expect([screen.mark, texts[0] === texts[1]]).toEqual([screen.mark, true]);
+    }
+  });
+});
+
+describe('the pipeline edit screens', () => {
+  test('PE1, PE2, PE4 and PE7 are each painted once, from their own artboard source', () => {
+    expect(PIPELINE_EDIT_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
+      ['PE1', 'colour-PG-LeftBarEdit.dc.html'],
+      ['PE2', 'colour-PA-PipelineEmpty.dc.html'],
+      ['PE4', 'colour-PG-ReviewOff.dc.html'],
+      ['PE7', 'colour-PA-DiscardConfirm.dc.html'],
+    ]);
+  });
+
+  test('each screen shows the state its artboard draws, in edit mode', () => {
+    for (const screen of PIPELINE_EDIT_SCREENS) {
+      const tree = MarkupTree.parse(pipelineViewScreenMarkupOf(screen, 'light'));
+      const text = MarkupTree.textOf(tree);
+      for (const shown of PIPELINE_EDIT_SCREEN_STATES[screen.mark] ?? []) expect([screen.mark, shown, text.includes(shown)]).toEqual([screen.mark, shown, true]);
+      expect([screen.mark, MarkupTree.elementsIn(tree, (element) => element.attributes['data-screen'] === 'edit').length]).toEqual([screen.mark, 1]);
+    }
+  });
+
+  test('only PE7 asks to discard, and only PE2 says nothing changed yet', () => {
+    for (const screen of PIPELINE_EDIT_SCREENS) {
+      const tree = MarkupTree.parse(pipelineViewScreenMarkupOf(screen, 'light'));
+      expect([screen.mark, MarkupTree.elementsIn(tree, MarkupTree.withRole('alertdialog')).length]).toEqual([screen.mark, screen.mark === 'PE7' ? 1 : 0]);
+      expect([screen.mark, MarkupTree.textOf(tree).includes('Nothing changed yet')]).toEqual([screen.mark, screen.mark === 'PE2']);
+    }
+  });
+
+  test('a screen holds no colour of its own, its document names its theme, and both themes paint the same words', () => {
+    for (const screen of PIPELINE_EDIT_SCREENS) {
       const texts = SCREEN_THEMES.map((theme) => {
         const markup = pipelineViewScreenMarkupOf(screen, theme);
         for (const inlineStyle of inlineStylesOf(markup)) expect(inlineStyle).not.toMatch(COLOUR_VALUE);

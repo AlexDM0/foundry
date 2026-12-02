@@ -1,6 +1,6 @@
 /**
  * The Pipeline view's screen choice: the facts decide before the route, across the setup landing, the setup steps a record reached, the
- * resume summary, the edited flow and the live flow; and a job forge did not launch is fixed where its cause is chosen.
+ * resume summary, the edited flow, the live flow, view mode and edit mode; and a job forge did not launch is fixed where its cause is chosen.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -73,6 +73,34 @@ describe('the screen the facts and the route pick', () => {
     expect(screenOf(pipelineBoardStateOf('A6'), pipelineRoute(null))).toEqual({ screen: 'flow', stage: 'editing' });
     expect(screenOf(pipelineBoardStateOf('A6'), pipelineRoute('edit'))).toEqual({ screen: 'flow', stage: 'editing' });
     expect(screenOf(pipelineBoardStateOf('A6'), pipelineRoute('edit/constitution'))).toEqual({ screen: 'constitution-edit' });
+  });
+
+  test('a readable applied version is view mode, an earlier version at its route, and edit mode at pipeline/edit', () => {
+    const state = pipelineBoardStateOf('view-mode-with-draft');
+    expect(screenOf(state, pipelineRoute(null))).toEqual({ screen: 'view', earlierVersionNumber: null });
+    expect(screenOf(state, pipelineRoute('version/2'))).toEqual({ screen: 'view', earlierVersionNumber: 2 });
+    expect(screenOf(state, PipelineViewModel.editRoute)).toEqual({ screen: 'edit' });
+    expect(PipelineViewModel.screenTitleOf({ screen: 'edit' })).toBe('Editing the pipeline');
+  });
+
+  test('a setup\'s draft is applied only by its Apply, so pipeline/edit stays in view mode over it', () => {
+    const state = pipelineBoardStateOf('view-mode');
+    const setupsDraft: BoardDocument = {
+      ...state,
+      pipeline: {
+        ...state.pipeline,
+        record: {
+          ...state.pipeline.record,
+          draft: {
+            readingVerdict: 'readable',
+            draft:          {
+              purpose: 'setup', baseVersionNumber: 3, revision: 1, changeCount: 0, differs: false,
+            },
+          },
+        },
+      },
+    };
+    expect(screenOf(setupsDraft, PipelineViewModel.editRoute)).toEqual({ screen: 'view', earlierVersionNumber: null });
   });
 
   test('a readable pipeline with no record is the live flow, whatever the route names', () => {

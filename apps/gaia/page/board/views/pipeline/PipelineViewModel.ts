@@ -43,6 +43,11 @@ const SETUP_ITEM_PREFIX = 'setup/';
 
 const CONSTITUTION_EDIT_ITEM = 'edit/constitution';
 
+/** Edit mode: the draft, or a copy of the applied version until the first change opens one. */
+const EDIT_ITEM = 'edit';
+
+const EDIT_ROUTE: BoardRoute = Object.freeze({ tab: 'pipeline', item: EDIT_ITEM });
+
 /** The forge's settings after setup: its agent, its program and its tools. */
 const FORGE_SETTINGS_ITEM = 'settings';
 
@@ -82,6 +87,8 @@ export type PipelineScreen =
   | { readonly screen: 'forge-settings' }
   /** View mode: the applied version of the pipeline record, or the earlier version the route names. */
   | { readonly screen: 'view'; readonly earlierVersionNumber: number | null }
+  /** Edit mode over the applied version of the pipeline record. */
+  | { readonly screen: 'edit' }
   | { readonly screen: 'flow'; readonly stage: 'live' | 'editing' };
 
 /** "Step 2 of 6": the step's place in the steps the record walks, and how many there are. */
@@ -113,7 +120,10 @@ function screenOf(facts: Pick<BoardDocument, 'pipeline'>, route: BoardRoute): Pi
   }
   if (item === FORGE_SETTINGS_ITEM) return { screen: 'forge-settings' };
   if (record !== null) return item === CONSTITUTION_EDIT_ITEM ? { screen: 'constitution-edit' } : { screen: 'flow', stage: 'editing' };
-  const { appliedVersion } = facts.pipeline.record;
+  const { appliedVersion, draft } = facts.pipeline.record;
+  // A setup's draft is applied only by its Apply, so edit mode does not open over it.
+  const draftIsASetups = draft.readingVerdict === 'readable' && draft.draft.purpose === 'setup';
+  if (appliedVersion.readingVerdict === 'readable' && item === EDIT_ITEM && !draftIsASetups) return { screen: 'edit' };
   if (appliedVersion.readingVerdict === 'readable') return { screen: 'view', earlierVersionNumber: ViewModeModel.earlierVersionNumberOf(item) };
   if (appliedVersion.readingVerdict === 'absent' && facts.pipeline.applied.readingVerdict === 'readable') return { screen: 'flow', stage: 'live' };
   // An applied version that cannot be read is set up again, as an unreadable pipeline file is.
@@ -205,6 +215,8 @@ function screenTitleOf(screen: PipelineScreen): string {
       return 'Forge settings';
     case 'view':
       return 'Pipeline';
+    case 'edit':
+      return 'Editing the pipeline';
     case 'flow':
       return screen.stage === 'live' ? 'Pipeline' : 'Editing the pipeline';
   }
@@ -255,6 +267,7 @@ const LIVE_ROUTE: BoardRoute = Object.freeze({ tab: 'pipeline', item: null });
 
 export const PipelineViewModel = Object.freeze({
   liveRoute:          LIVE_ROUTE,
+  editRoute:          EDIT_ROUTE,
   setupRouteIsLeftOf,
   screenOf,
   stepPositionTextOf,

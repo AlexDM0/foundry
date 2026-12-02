@@ -132,7 +132,19 @@ The cut of stage 1 into packages, with their worktrees, files, lines and merge o
   item 1); the Artifacts, Board artifacts and Gates buttons wait for their panels (stages 2 and 6). Its readings are in
   [`run-readings.md`](run-readings.md), its lines in [`lines/1-I-to-1-J.md`](lines/1-I-to-1-J.md) and
   [`lines/1-I-unowned.md`](lines/1-I-unowned.md). No recording: no boundary changed.
-- 1.J Edit mode's frame: open, group 6, after 1.I.
+- 1.J Edit mode's frame: built on its branch. "Edit pipeline" and "Continue editing" open edit mode at `pipeline/edit`
+  (`views/pipeline/edit/`): "Your pipeline" with "Draft · from version N", the four phases with "How a ticket starts", "Run
+  the review phase" and "Who approves the merge" in their heads and the switch of each approval that can be off, each change
+  one `pipeline-edit` command whose row shows the state the forge left; the draft is read back from the store, so it is there
+  after a reload. The footer holds "More for this pipeline", "Discard changes", which asks "Discard N changes?" in place
+  with "Keep editing" and the crimson "Discard", and "Update pipeline"; both act only while the draft differs, Update not
+  while it is on its way, "Nothing changed yet" otherwise, and a refused update says "Not updated: " with the forge's
+  sentence (PE6's footer). No control is offered for a setting stage 1 does not run. PE1, PE2, PE4 and PE7 are painted in
+  both themes (`PIPELINE_EDIT_SCREENS`), each control has its `.dom.tsx` spec. 1.I's lines are taken. **Open, put to
+  others:** "Help" in Gaia's top bar and the library `Menu`'s upward placement still wait for an owner
+  (`lines/1-I-unowned.md`, items 1 and 3; the cut gave neither to 1.J); today's flow editing waits for 9.A
+  (`lines/1-J-to-9-A.md`). `bun run verify` at the root is red in one forge spec only, the prose wrap of
+  `.claude/rules/gaia.md`, red since S1-G and in a file 1.G owns; the rewrapped lines are in `lines/1-J-to-1-G.md`. Its readings are in [`run-readings.md`](run-readings.md). No recording: no boundary changed.
 
 ### Stage 2. Artifact storage and delivered artifacts
 

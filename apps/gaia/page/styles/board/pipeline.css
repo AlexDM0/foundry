@@ -1134,6 +1134,19 @@ summary.board-pipeline-research-layer-head:focus-visible { outline: 2px solid va
   background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-1);
 }
 
+/* Edit mode: the title beside the draft's tag, a phase's "Off" before its switch, and in the footer a failure line and the discard's
+   question asked in place, the danger strip. */
+.board-pipeline-edit-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.board-pipeline-edit-notice { max-width: 960px; margin: 0; color: var(--ink); }
+.board-pipeline-edit-setting-off { font-size: var(--fs-small); color: var(--ink-muted); }
+.board-pipeline-edit-failure { display: inline-flex; align-items: baseline; gap: var(--space-6); font-size: var(--fs-small); font-weight: 500; color: var(--err-ink); }
+.board-pipeline-edit-failure::before { content: ""; flex: none; width: 7px; height: 7px; background: var(--err-fill); transform: rotate(45deg); }
+.board-pipeline-edit-discard {
+  display: inline-flex; align-items: center; gap: var(--sp-2); padding: var(--space-4) var(--space-4) var(--space-4) var(--space-12);
+  color: var(--ink); background: var(--err-tint); border: 1px solid var(--err-edge); border-radius: var(--r-2);
+}
+.board-pipeline-edit-discard-question { font-weight: 600; }
+
 @media (prefers-reduced-motion: reduce) {
   .board-pipeline-row { transition: none; }
 }

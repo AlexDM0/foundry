@@ -4,12 +4,12 @@
  * cannot be, it says that. It opens upward, since it sits in the page's bottom bar; Esc or a press outside closes it.
  */
 import { useId, useRef, useState }            from 'react';
-import type { BoardPipelineVersionsDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import { Button, Text, useDismissal }         from '../../../../lib/design-system/DesignSystemInterface.ts';
+import type { BoardPipelineVersionsDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
+import { Button, Text, useDismissal }         from '../../../lib/design-system/DesignSystemInterface.ts';
 
-import { useBoardNavigation }                     from '../../../shared/routing/BoardRouteLinks.ts';
-import { usePaintedViewMode, type RecordReading } from './PipelineRecordReading.ts';
-import { ViewModeModel, type StampSurroundings }  from './ViewModeModel.ts';
+import { useBoardNavigation }                           from '../../shared/routing/BoardRouteLinks.ts';
+import { usePaintedPipelineScreen, type RecordReading } from './PipelineRecordReading.ts';
+import { ViewModeModel, type StampSurroundings }        from './view/ViewModeModel.ts';
 
 const MENU_NAME = 'More for this pipeline';
 
@@ -52,7 +52,7 @@ function MenuContent({ versions, surroundings, onChosen }: MenuContentProps) {
 }
 
 export function MoreForThisPipelineMenu({ versions, surroundings }: MoreForThisPipelineMenuProps) {
-  const painted = usePaintedViewMode();
+  const painted = usePaintedPipelineScreen();
   const [isOpen, setIsOpen] = useState(painted.menuIsOpen ?? false);
   const anchorRef = useRef<HTMLSpanElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);

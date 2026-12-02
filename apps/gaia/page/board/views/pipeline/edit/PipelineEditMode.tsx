@@ -1,0 +1,271 @@
+/**
+ * Edit mode: the draft, or a copy of the applied version until the first change opens one. The head's title and the draft's tag, the
+ * four phases with their settings and the approvals' switches, each change one command of the draft, and the footer with "More for
+ * this pipeline", "Discard changes", which asks in place, and "Update pipeline", the one primary.
+ */
+import { useEffect, useRef, useState } from 'react';
+import type {
+  BoardPipelineDraftDocument,
+  BoardPipelineDraftEditDocument,
+  BoardPipelineDraftReadingDocument,
+  BoardPipelineDraftStandingDocument,
+  BoardPipelineRecordDefinitionDocument,
+  BoardPipelineVersionDocument
+} from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
+import {
+  ActionBar,
+  Button,
+  SegmentedControl,
+  Switch,
+  Tag,
+  Text
+} from '../../../../lib/design-system/DesignSystemInterface.ts';
+
+import type { BoardCommandResult }   from '../../../api/BoardCommandClient.ts';
+import type { BoardClock }           from '../../../shared/BoardClock.ts';
+import { CommandButton }             from '../../../shared/commands/CommandButton.tsx';
+import { useControlCommandSequence } from '../../../shared/commands/ControlCommandSender.ts';
+import { useBoardNavigation }        from '../../../shared/routing/BoardRouteLinks.ts';
+import { TimeUtil }                  from '../../../utils/TimeUtil.ts';
+import { MoreForThisPipelineMenu }   from '../MoreForThisPipelineMenu.tsx';
+import { PipelinePhases }            from '../PipelinePhases.tsx';
+import {
+  type RecordReading,
+  useDraftReading,
+  usePaintedPipelineScreen,
+  useVersionsReading
+} from '../PipelineRecordReading.ts';
+import { PipelineViewModel, type PipelineViewFacts } from '../PipelineViewModel.ts';
+import type { PipelineRowSwitch }                    from '../parts/PipelineRow.tsx';
+import {
+  ViewModeModel,
+  type StampSurroundings,
+  type ViewPhase,
+  type ViewRow
+} from '../view/ViewModeModel.ts';
+import {
+  CODE_APPROVER_OPTIONS,
+  type DraftAnEditLeft,
+  EditModeModel,
+  type ShownDraft,
+  TICKET_ROUTE_OPTIONS
+} from './EditModeModel.ts';
+
+const PAGE_TITLE = 'Your pipeline';
+
+export interface PipelineEditModeProps {
+  readonly facts: PipelineViewFacts;
+  readonly clock: BoardClock;
+}
+
+/** The draft as read once the board's revision is read, or the shown draft as the model left it. */
+function shownDraftAfterReading(shown: ShownDraft, reading: RecordReading<BoardPipelineDraftReadingDocument>): ShownDraft {
+  if (shown.state !== 'to-read' || reading.state !== 'read') return shown;
+  const draftReading = reading.reading;
+  if (draftReading.readingVerdict === 'readable') return { state: 'shown', draft: draftReading.draft };
+  if (draftReading.readingVerdict === 'absent') return { state: 'none' };
+  return EditModeModel.shownDraftOf(draftReading, null);
+}
+
+/** The draft an applied command of the draft left, `null` once it is removed, `undefined` for any other result. */
+function draftLeftBy(result: BoardCommandResult): BoardPipelineDraftDocument | null | undefined {
+  const recordResult = result.pipelineRecordResult;
+  return recordResult !== undefined && 'draft' in recordResult ? recordResult.draft : undefined;
+}
+
+interface DiscardStripProps {
+  readonly question:      string;
+  readonly onKeepEditing: () => void;
+  readonly onDiscarded:   () => void;
+}
+
+/** "Discard 4 changes?" asked in place in the footer, the danger strip with "Keep editing" and the crimson "Discard". */
+function DiscardStrip({ question, onKeepEditing, onDiscarded }: DiscardStripProps) {
+  const keepEditingButton = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    keepEditingButton.current?.focus();
+  }, []);
+  return (
+    <span className="board-pipeline-edit-discard" role="alertdialog" aria-label={question}>
+      <span className="board-pipeline-edit-discard-question">{question}</span>
+      <Button label="Keep editing" compact buttonRef={keepEditingButton} onPress={onKeepEditing} />
+      <CommandButton label="Discard" command={EditModeModel.discardCommand} compact danger onApplied={onDiscarded} />
+    </span>
+  );
+}
+
+interface PhaseSettingsProps {
+  readonly definition: BoardPipelineRecordDefinitionDocument;
+  readonly sendEdit:   (edit: BoardPipelineDraftEditDocument) => void;
+}
+
+/** A phase's setting in its head: Ticket's and Merge's segmented controls, Review's switch with "Off" before it while off. */
+function PhaseSetting({ phase, definition, sendEdit }: PhaseSettingsProps & { readonly phase: ViewPhase }) {
+  if (phase.phase === 'ticket') {
+    const { route } = definition.ticketPhase;
+    return (
+      <SegmentedControl
+        accessibleName="How a ticket starts"
+        size="compact"
+        options={TICKET_ROUTE_OPTIONS}
+        selected={route}
+        onSelect={(chosen) => {
+          if (chosen !== route) sendEdit({ kind: 'set-ticket-route', route: chosen });
+        }}
+      />
+    );
+  }
+  if (phase.phase === 'merge') {
+    const { codeApprover } = definition.mergePhase;
+    return (
+      <SegmentedControl
+        accessibleName="Who approves the merge"
+        size="compact"
+        options={CODE_APPROVER_OPTIONS}
+        selected={codeApprover}
+        onSelect={(chosen) => {
+          if (chosen !== codeApprover) sendEdit({ kind: 'set-code-approver', codeApprover: chosen });
+        }}
+      />
+    );
+  }
+  if (phase.phase !== 'review') return null;
+  const reviewIsOn = definition.reviewPhase.enabled;
+  return (
+    <>
+      {reviewIsOn ? null : <span className="board-pipeline-edit-setting-off">Off</span>}
+      <Switch accessibleName="Run the review phase" checked={reviewIsOn} onToggle={() => sendEdit({ kind: 'set-review-phase', enabled: !reviewIsOn })} />
+    </>
+  );
+}
+
+/** An approval's switch, the one setting of its step. */
+function approvalSwitchOf(row: ViewRow, sendEdit: (edit: BoardPipelineDraftEditDocument) => void): PipelineRowSwitch | undefined {
+  const approvalSwitch = EditModeModel.approvalSwitchOf(row.rowKey);
+  if (approvalSwitch === null) return undefined;
+  return {
+    isOn:           !row.isOff,
+    accessibleName: approvalSwitch.switchName,
+    onToggle:       () => sendEdit({ kind: 'set-step-switch', stepKey: approvalSwitch.stepKey, enabled: row.isOff }),
+  };
+}
+
+/** A phase's setting as quiet text, while the draft cannot be changed. */
+function settingTextOf(phase: ViewPhase) {
+  return phase.setting === null ? undefined : <span className="board-pipeline-view-setting">{phase.setting}</span>;
+}
+
+interface ReadableEditModeProps {
+  readonly applied:      BoardPipelineVersionDocument;
+  readonly standing:     BoardPipelineDraftStandingDocument;
+  readonly surroundings: StampSurroundings;
+}
+
+function ReadableEditMode({ applied, standing, surroundings }: ReadableEditModeProps) {
+  const navigateTo = useBoardNavigation();
+  const painted = usePaintedPipelineScreen();
+  const [draftAnEditLeft, setDraftAnEditLeft] = useState<DraftAnEditLeft | null>(null);
+  const [lastSent, setLastSent] = useState<'edit' | 'update'>('edit');
+  const [discardIsAsked, setDiscardIsAsked] = useState(painted.discardIsAsked ?? false);
+  const leftDraftTheBoardKeeps = EditModeModel.leftDraftAfterBoard(draftAnEditLeft, standing, applied.versionNumber);
+  if (leftDraftTheBoardKeeps !== draftAnEditLeft) setDraftAnEditLeft(leftDraftTheBoardKeeps);
+  const modelShown = EditModeModel.shownDraftOf(standing, leftDraftTheBoardKeeps?.draft ?? null);
+  const draftReading = useDraftReading(modelShown.state === 'to-read' ? String(modelShown.revision) : null);
+  const shown = shownDraftAfterReading(modelShown, draftReading);
+  const draftReadFailed = draftReading.state === 'failed' && modelShown.state === 'to-read';
+  const versions = useVersionsReading(String(applied.versionNumber));
+  const edits = useControlCommandSequence({
+    onApplied: (result) => {
+      const leftDraft = draftLeftBy(result);
+      if (leftDraft !== undefined) setDraftAnEditLeft(leftDraft === null ? null : EditModeModel.draftLeftOf(leftDraft, standing, applied.versionNumber));
+    },
+  });
+  const update = useControlCommandSequence({ onApplied: () => navigateTo(PipelineViewModel.liveRoute) });
+  const buttons = EditModeModel.primaryButtonsOf(shown, update.isSending || edits.isSending);
+  const draftCanChange = shown.state === 'shown' || shown.state === 'none';
+  const sendEdit = (edit: BoardPipelineDraftEditDocument): void => {
+    if (!draftCanChange || !edits.canSend || update.isSending) return;
+    setLastSent('edit');
+    // A refused edit drops the draft it was made on, so the board's standing is read again.
+    void edits.sendCommands([EditModeModel.editCommandOf(EditModeModel.revisionOf(shown), edit)]).then((wasApplied) => {
+      if (!wasApplied) setDraftAnEditLeft(null);
+    });
+  };
+  const sendUpdate = (): void => {
+    setLastSent('update');
+    void update.sendCommands([EditModeModel.updateCommand]);
+  };
+  const definition = shown.state === 'shown' ? shown.draft.definition : applied.definition;
+  const footerLine = lastSent === 'update' ? update.refusal : edits.refusal;
+  const failureWords = lastSent === 'update' ? 'Not updated' : 'Not changed';
+  return (
+    <>
+      <div className="board-pipeline-view-main">
+        <div className="board-pipeline-edit-head">
+          <Text typeRole="display" element="h2">{PAGE_TITLE}</Text>
+          <Tag tone="neutral" text={EditModeModel.draftTagOf(shown, applied.versionNumber)} />
+        </div>
+        {shown.state === 'unreadable'
+          ? <p className="board-pipeline-edit-notice" role="status">{`The draft cannot be read: ${shown.reason}. Discard it to change the pipeline again.`}</p>
+          : null}
+        {draftReading.state === 'failed' && draftReadFailed ? <p className="board-pipeline-edit-notice" role="status">{draftReading.sentence}</p> : null}
+        {shown.state === 'to-read'
+          ? (draftReadFailed ? null : <Text muted>Reading the draft…</Text>)
+          : (
+            <PipelinePhases
+              phases={ViewModeModel.phasesOf(definition)}
+              headEndOf={draftCanChange ? (phase) => <PhaseSetting phase={phase} definition={definition} sendEdit={sendEdit} /> : settingTextOf}
+              {...(draftCanChange ? { switchOf: (row: ViewRow) => approvalSwitchOf(row, sendEdit) } : {})}
+            />
+          )}
+      </div>
+      <div className="board-pipeline-view-footer">
+        <ActionBar
+          label="The draft"
+          start={null}
+          end={(
+            <>
+              {footerLine === null
+                ? null
+                : <span className="board-pipeline-edit-failure" role="status">{`${failureWords}: ${footerLine}`}</span>}
+              {footerLine === null && buttons.nothingChanged ? <Text muted>Nothing changed yet</Text> : null}
+              <MoreForThisPipelineMenu versions={versions} surroundings={surroundings} />
+              {discardIsAsked && buttons.discardIsEnabled
+                ? (
+                  <DiscardStrip
+                    question={EditModeModel.discardQuestionOf(buttons.changeCount)}
+                    onKeepEditing={() => setDiscardIsAsked(false)}
+                    onDiscarded={() => navigateTo(PipelineViewModel.liveRoute)}
+                  />
+                )
+                : (
+                  <>
+                    <Button label="Discard changes" disabled={!buttons.discardIsEnabled} onPress={() => setDiscardIsAsked(true)} />
+                    <Button
+                      label="Update pipeline"
+                      emphasis="primary"
+                      disabled={!buttons.updateIsEnabled || !update.canSend}
+                      busy={update.isSending}
+                      onPress={sendUpdate}
+                    />
+                  </>
+                )}
+            </>
+          )}
+        />
+      </div>
+    </>
+  );
+}
+
+/** Edit mode is picked only for a readable applied version. */
+export function PipelineEditMode({ facts, clock }: PipelineEditModeProps) {
+  const { appliedVersion, draft } = facts.pipeline.record;
+  if (appliedVersion.readingVerdict !== 'readable') return null;
+  const surroundings: StampSurroundings = { now: clock.now(), slices: TimeUtil.timestampSlicesOf(facts) };
+  return (
+    <div className="board-pipeline-view">
+      <ReadableEditMode applied={appliedVersion.version} standing={draft} surroundings={surroundings} />
+    </div>
+  );
+}
