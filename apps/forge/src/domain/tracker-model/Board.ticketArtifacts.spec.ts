@@ -13,6 +13,9 @@ import { FIXTURE_LIMITS, FIXTURE_OBSERVATIONS, launchedTicketIdsOf } from './tes
 
 const AT = '2026-12-02T10:00:00.000Z';
 const TICKET_ID = '001';
+const WAIVER_QUESTION = {
+  question: 'Waive A2?', header: 'waiver', multiSelect: false, options: []
+};
 
 function fileOf(fileName: string, version: string): HandedOverArtifact {
   return {
@@ -122,6 +125,21 @@ describe('a hand-over', () => {
     expect(launchedTicketIdsOf(first.steps)).toEqual([]);
     const second = board.followPlaybook(FIXTURE_LIMITS, FIXTURE_OBSERVATIONS, () => ({ questions: [], context: '' }));
     expect(second.logged.filter((record) => record.kind === 'ticket-record-held')).toEqual([]);
+  });
+
+  test('a waiver answered on a ticket whose record is damaged waits: the pass is written and the review still awaits', () => {
+    const board = boardOf('in-review', { verdict: 'damaged', problem: { code: 'seal-differs' } });
+    const { job: review } = board.launchJob({
+      kind: 'review', role: 'reviewer', ticketIds: [TICKET_ID], parentJobId: null, attempt: 1, target: 'main'
+    }, AT);
+    for (const state of ['preparing', 'running', 'in-customs', 'gating', 'awaiting-answer'] as const) board.moveJob(review.id, state, AT);
+    const { decision } = board.openDecision({
+      kind: 'waiver', ticketIds: [TICKET_ID], jobId: review.id, askedBy: 'reviewer', requestId: null, questions: [WAIVER_QUESTION], context: ''
+    }, AT);
+    board.answerDecision(decision?.id ?? '', ['Grant'], AT);
+    const pass = board.followPlaybook(FIXTURE_LIMITS, FIXTURE_OBSERVATIONS, () => ({ questions: [], context: '' }));
+    expect(pass.steps.filter((step) => step.kind === 'act-on-waiver-answer')).toEqual([]);
+    expect(board.jobById(review.id)?.state).toBe('awaiting-answer');
   });
 });
 

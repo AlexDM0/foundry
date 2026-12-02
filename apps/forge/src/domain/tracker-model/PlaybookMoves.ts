@@ -84,6 +84,9 @@ export class PlaybookMoves {
       assistantIsOn:               this.input.records.assistantIsOn(),
       reviewIsSet:                 AppliedPipelineUtil.reviewOf(this.input.records.appliedPipeline()) !== null,
       ticketDocuments:             Playbook.ticketDocumentFactsOf(this.input.records.ticketDocumentRecords),
+      recordHeldTicketIds:         this.input.records.ticketRecords
+        .map((ticket) => ticket.frontmatter.id)
+        .filter((ticketId) => this.input.dispatchQueries.ticketIsHeldByItsRecord(ticketId)),
       observations,
     };
   }

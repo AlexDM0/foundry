@@ -79,6 +79,8 @@ export interface PlaybookFacts {
   reviewIsSet:                 boolean;
   /** The spec and plan of each ticket in the spec-then-plan route, as their agents' launches read them; absent reads as none. */
   ticketDocuments?:            readonly PlaybookTicketDocuments[];
+  /** The tickets whose record cannot be used or reached; absent reads as none. */
+  recordHeldTicketIds?:        readonly string[];
   observations:                PlaybookObservations;
 }
 
@@ -532,10 +534,15 @@ function waiverAnswersOf(job: Readonly<Job>, logRecords: readonly LogRecord[]): 
   return answers;
 }
 
-/** A review waits `awaiting-answer` only on its waiver: once User answered it, from any surface, the next pass acts on the answer. */
+/**
+ * A review waits `awaiting-answer` only on its waiver: once User answered it, from any surface, the next pass acts on the answer.
+ * A grant writes the ticket's record, so the answer waits while that record cannot be used.
+ */
 function waiverAnswerStepsOf(facts: PlaybookFacts): PlaybookStep[] {
+  const recordHeldTicketIds = facts.recordHeldTicketIds ?? [];
   return facts.jobs
     .filter((job) => job.kind === 'review' && job.state === 'awaiting-answer')
+    .filter((job) => !job.ticketIds.some((ticketId) => recordHeldTicketIds.includes(ticketId)))
     .flatMap((job): PlaybookStep[] => {
       const answers = waiverAnswersOf(job, facts.logRecords);
       return answers === null ? [] : [{ kind: 'act-on-waiver-answer', jobId: job.id, answers }];

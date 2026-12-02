@@ -144,13 +144,14 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   `src/services/artifact-storage/TicketArtifactStorage.contract.spec.ts` is what any adapter must pass. A write reads
   the record of every ticket neither delivered nor abandoned before the Board opens; a ticket whose record cannot be
   used, or whose storage is not installed or cannot be reached, is held: every change to its files is refused
-  `ticket-record-unusable`, and dispatch starts no run of it. Filing starts a ticket's record, and `clear --all`
-  removes it after the hold's own write.
+  `ticket-record-unusable`, dispatch starts no run of it, and an answered waiver on it waits. Filing starts a ticket's
+  record, and `clear --all` removes it after the hold's own write.
 - A ticket's state is `<data>/ticket-states/<number>.json` in the board store (`src/adapters/ticket-states/`): its
   number, title, request, status and every other field the board keeps, never its content. The request is what the
-  filer wrote; the ticket's text is its own document, an artifact of its first step. A board that still holds a ticket
-  file of the older format under `<data>/tickets/` or a kept content under `<data>/committed-content/` is refused
-  whole as an older format.
+  filer wrote, and it stands in for the ticket's text: nothing yet delivers the ticket's own document through the port,
+  and the spec and plan are still kept in `ticket-documents/`. A board that still holds a ticket file of the older
+  format under `<data>/tickets/` or a kept content under `<data>/committed-content/` is refused whole as an older
+  format.
 - The pipeline record's agent steps hold their `delivers` and the definition its `ticketArtifactStorage`. A file
   belongs to the first entry of a row's Delivers it matches, letter case ignored and `*` any run of characters
   (`DeliversMatchingUtil`); an artifact changes only at its step (`ArtifactStepUtil`), and every other change is
