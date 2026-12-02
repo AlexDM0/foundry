@@ -63,6 +63,9 @@
   --bg:           #f6f6f6;
   --lane-bg:      #efefef;
   --surface:      #fefefe;
+  /* A dialog, a lifted row and a key cap stand on the raised ground; a popover, a menu and a tooltip on the popover's. */
+  --raised:       #fefefe;
+  --popover-surface: #fefefe;
   --ink:          #181818;
   --ink-muted:    rgba(24, 24, 24, 0.72);
   --ink-disabled: rgba(24, 24, 24, 0.45);
@@ -75,8 +78,12 @@
   --link:         #c43300;
   --link-tint:    #ffece2;
   --accent-edge:  #ff814c;
-  --switch-knob:  #ffffff;
   --flint-eye:    #0d0d0d;
+  /* The count of what waits on User: its orange number and edge on its tint at 8%. */
+  --count-pill-ink:  #fa5f01;
+  --count-pill-tint: rgba(250, 95, 1, 0.08);
+  /* A checked runner card's fill under its ring; the light card draws none. */
+  --choice-checked-tint: transparent;
 
   --tone-info:    #2196a7;
   --tone-success: #19a24e;
@@ -89,14 +96,13 @@
   --err-edge:     #f19a90;
   --err-ink:      #c00910;
 
-  /* The pressed segment's chip, raised on the tray's wash. */
-  --segment-pressed-fill: #fefefe;
-
   --shadow-control: oklch(0 0 0 / 0.08);
   --shadow-popover: oklch(0 0 0 / 0.14);
   --shadow-panel:   oklch(0 0 0 / 0.08);
   /* A card's hover ring, ink at 14%. */
   --shadow-card-lift: rgba(24, 24, 24, 0.14);
+  /* A switch's knob, lifted off its track. */
+  --shadow-knob:    0 1px 2px rgba(0, 0, 0, 0.2);
   --flare-light:    oklch(1 0 0);
 
   --badge-info-tint:    #e0f2f5; --badge-info-ink:    #0e6672; --badge-info-edge:    #7cc3cd;
@@ -152,52 +158,57 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg:           #101318;
-  --lane-bg:      #15181e;
-  --surface:      #1a1d24;
-  --ink:          #e8ebf1;
-  --ink-muted:    rgba(232, 235, 241, 0.72);
-  --ink-disabled: rgba(232, 235, 241, 0.45);
-  --line:         rgba(232, 235, 241, 0.11);
-  --line-strong:  rgba(232, 235, 241, 0.2);
-  --wash:         rgba(232, 235, 241, 0.05);
+  --bg:           #202020;
+  --lane-bg:      #272727;
+  --surface:      #2f2f2f;
+  --raised:       #363636;
+  --popover-surface: #424242;
+  --ink:          #ededed;
+  --ink-muted:    rgba(237, 237, 237, 0.72);
+  --ink-disabled: rgba(237, 237, 237, 0.45);
+  --line:         rgba(237, 237, 237, 0.12);
+  --line-strong:  rgba(237, 237, 237, 0.22);
+  --wash:         rgba(237, 237, 237, 0.06);
 
   --button:       #e15306;
-  --link:         #ffa46e;
-  --link-tint:    #4b2412;
-  --accent-edge:  #a44c1d;
+  --link:         #ff914c;
+  --link-tint:    rgba(250, 95, 1, 0.1);
+  --accent-edge:  rgba(250, 95, 1, 0.6);
+  --count-pill-ink:  #fa8c58;
+  --count-pill-tint: rgba(250, 140, 88, 0.08);
+  --choice-checked-tint: rgba(250, 140, 88, 0.08);
 
   --tone-info:    #29b9c7;
-  --tone-success: #53bd7f;
-  --neutral-fill: #7f8590;
+  --tone-success: #72d699;
+  --neutral-fill: #858585;
 
-  --pass-tint:    #193b26;
+  --pass-tint:    #38463e;
   --pass-ink:     #bce7ca;
-  --err-fill:     #f0473d;
-  --err-tint:     #47211e;
-  --err-edge:     #8a3a33;
-  --err-ink:      #ffbab3;
-
-  --segment-pressed-fill: #2c3038;
+  --err-fill:     #ec4274;
+  --err-tint:     #483238;
+  --err-edge:     #8f3c53;
+  --err-ink:      #fdb8c4;
 
   --shadow-popover: oklch(0 0 0 / 0.45);
   --shadow-panel:   oklch(0 0 0 / 0.4);
-  --shadow-card-lift: rgba(232, 235, 241, 0.14);
+  --shadow-card-lift: rgba(237, 237, 237, 0.14);
+  --shadow-knob:    0 1px 2px rgba(0, 0, 0, 0.4);
 
   --badge-info-tint:    #123a40; --badge-info-ink:    #8fe0e8; --badge-info-edge:    #1f7f89;
-  --badge-success-tint: #193b26; --badge-success-ink: #bce7ca; --badge-success-edge: #2f7a4c;
+  --badge-success-tint: #38463e; --badge-success-ink: #bce7ca; --badge-success-edge: #5ea479;
 }
 
 :root[data-theme="dark"] {
-  --ink-4: rgba(232, 235, 241, 0.68);
+  --ink-4: rgba(237, 237, 237, 0.68);
 
-  --done-fill: #193b26; --done-ink: #bce7ca; --done-edge: #2f7a4c;
+  --done-fill: #38463e; --done-ink: #bce7ca; --done-edge: #5ea479;
 
   --info-fill: #123a40; --info-ink: #8fe0e8;
-  --skeleton-sheen: rgba(232, 235, 241, 0.09);
+  --skeleton-sheen: rgba(237, 237, 237, 0.09);
 
-  --overlay:        rgba(0, 0, 0, 0.56);
-  --shadow-modal:   0 24px 64px rgba(0, 0, 0, 0.5);
+  --overlay:        rgba(0, 0, 0, 0.42);
+  /* The ring parts a dialog from the veil behind it. */
+  --shadow-modal:   0 24px 64px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(237, 237, 237, 0.12);
   --shadow-menu:    0 12px 32px oklch(0 0 0 / 0.5);
   --shadow-toast:   0 16px 40px oklch(0 0 0 / 0.5);
   --shadow-tooltip: 0 8px 20px oklch(0 0 0 / 0.4);
@@ -206,8 +217,8 @@
 :root[data-theme="dark"] [data-state-tone="info-outline"] { --s-ink: #8fe0e8; --s-edge: #1f7f89; }
 :root[data-theme="dark"] [data-state-tone="info"]         { --s-tint: #123a40; --s-ink: #8fe0e8; --s-edge: #1f7f89; }
 :root[data-theme="dark"] [data-state-tone="info-deep"]    { --s-tint: #174c54; --s-ink: #b4eef3; --s-edge: #1f7f89; }
-:root[data-theme="dark"] [data-state-tone="success"]      { --s-tint: #193b26; --s-ink: #bce7ca; --s-edge: #2f7a4c; }
-:root[data-theme="dark"] [data-state-tone="muted"]        { --s-fill: rgba(232, 235, 241, 0.3); }
+:root[data-theme="dark"] [data-state-tone="success"]      { --s-tint: #38463e; --s-ink: #bce7ca; --s-edge: #5ea479; }
+:root[data-theme="dark"] [data-state-tone="muted"]        { --s-fill: rgba(237, 237, 237, 0.3); }
 
 /* The quiet palette's badges, keyed by state tone; `:root[data-theme]` outranks both themes' tone rows. */
 :root[data-theme] [data-palette="quiet"][data-state-tone="neutral"]      { --s-tint: var(--surface-2); --s-ink: var(--ink-muted); --s-edge: var(--line-strong); }
@@ -233,12 +244,15 @@
   --surface-selected: var(--wash);
   --surface-info:     var(--wash);
   --log-surface:      var(--lane-bg);
-  --tooltip-surface:  var(--surface);
+  --tooltip-surface:  var(--popover-surface);
   --ink-2:            var(--ink-muted);
   --line-arrow:       var(--line-strong);
   --line-conditional: var(--line-strong);
   --status-live:      var(--signal);
   --accent-hover:     var(--button);
+  --selection-ring:   var(--signal);
+  --count-pill-edge:  var(--count-pill-ink);
+  --switch-knob:      var(--bg);
 
   --surface-page:   var(--bg);
   --surface-panel:  var(--surface);
@@ -264,7 +278,7 @@
   --change-removed-fill: var(--err-tint); --change-removed-ink: var(--err-ink); --change-removed-row-edge: var(--err-edge);
   --change-changed-edge: transparent; --change-new-edge: transparent; --change-removed-edge: transparent;
 
-  --segment-track: var(--wash); --segment-pressed-ink: var(--ink); --segment-pressed-edge: var(--line);
+  --segment-track: var(--wash); --segment-pressed-ink: var(--ink); --segment-pressed-edge: var(--line); --segment-pressed-fill: var(--raised);
 
   --badge-accent-tint: var(--link-tint); --badge-accent-ink: var(--link);  --badge-accent-edge: var(--accent-edge);
   --badge-ink-tint:    var(--wash);      --badge-ink-ink:    var(--ink);   --badge-ink-edge:    var(--line-strong);

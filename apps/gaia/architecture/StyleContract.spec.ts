@@ -34,24 +34,34 @@ const TOKENS_PATH = join(PAGE_FOLDER, 'styles', 'tokens.css');
 const STYLESHEET_PATH = join(PAGE_FOLDER, 'styles', 'gaia.css');
 const SPLASH_PATH = join(PAGE_FOLDER, '..', 'resources', 'page', 'loading.html');
 const SMALLEST_TEXT_CONTRAST_RATIO = 4.5;
-const SMALLEST_PRIMARY_BUTTON_CONTRAST_RATIO = 3;
+/** The two argued exceptions, each held at its own floor per theme, so a further drop fails: white on the primary button, and the count pill. */
+const PRIMARY_BUTTON_FLOOR_RATIOS: ThemeFloors = { light: 3.3, dark: 3.8 };
+const COUNT_PILL_ON_A_GROUND_FLOOR_RATIOS: ThemeFloors = { light: 2.6, dark: SMALLEST_TEXT_CONTRAST_RATIO };
+const COUNT_PILL_ON_THE_RAIL_ROW_FLOOR_RATIOS: ThemeFloors = { light: 2.4, dark: SMALLEST_TEXT_CONTRAST_RATIO };
 const SMALLEST_CLASS_COUNT = 20;
+
+type ThemeFloors = Readonly<Record<'light' | 'dark', number>>;
 
 /** A text token on its ground; a translucent ground lies over the next one down, and the last is opaque. */
 interface TextPair {
   readonly text:          string;
   readonly grounds:       readonly string[];
-  readonly smallestRatio: number;
+  readonly smallestRatio: ThemeFloors;
 }
 
 function textPair(text: string, ...grounds: string[]): TextPair {
-  return { text, grounds, smallestRatio: SMALLEST_TEXT_CONTRAST_RATIO };
+  return { text, grounds, smallestRatio: { light: SMALLEST_TEXT_CONTRAST_RATIO, dark: SMALLEST_TEXT_CONTRAST_RATIO } };
+}
+
+/** A pair the owner admits under 4.5:1 by name, held at the floor of each theme. */
+function arguedException(floors: ThemeFloors, text: string, ...grounds: string[]): TextPair {
+  return { text, grounds, smallestRatio: floors };
 }
 
 /**
- * `docs/design/components.md` section 4 in the package's names: `--bg` for its ground, `--lane-bg` for its lane, `--ink-muted` for its ink 72%,
- * `--ink-4` for its ink 68%, `--link` and `--link-tint` for its orange text and tint, the info and success badges for its teal and pass
- * pairs, `--err-*` for its fail pairs. The last text pair is the primary button `gaia.css` still draws itself, ground text on ink.
+ * `docs/design/components.md` section 4.2 in the package's names: `--bg` for its ground, `--lane-bg` for its lane, `--raised` for a dialog,
+ * `--popover-surface` for a popover, `--ink-muted` and `--ink-4` for its ink 72% and 68%, `--link` and `--link-tint` for its orange text and
+ * tint, the badges for its teal and pass pairs, `--err-*` for its fail pairs. The last two groups are the argued exceptions.
  */
 const TEXT_PAIRS: readonly TextPair[] = [
   ...['--ink', '--ink-muted', '--ink-4'].flatMap((text) => [
@@ -65,9 +75,12 @@ const TEXT_PAIRS: readonly TextPair[] = [
   textPair('--link', '--surface'),
   textPair('--link', '--lane-bg'),
   textPair('--link', '--wash', '--surface'),
-  textPair('--link', '--link-tint'),
-  textPair('--ink', '--link-tint'),
-  textPair('--ink-muted', '--link-tint'),
+  ...['--surface', '--raised'].flatMap((ground) => ['--link', '--ink', '--ink-muted'].map((text) => textPair(text, '--link-tint', ground))),
+  ...['--ink', '--ink-muted', '--ink-4', '--link', '--err-ink'].map((text) => textPair(text, '--raised')),
+  ...['--ink', '--ink-muted', '--ink-4', '--link'].map((text) => textPair(text, '--wash', '--raised')),
+  ...['--ink', '--ink-muted', '--ink-4'].map((text) => textPair(text, '--popover-surface')),
+  ...['--ink', '--ink-muted'].map((text) => textPair(text, '--wash', '--popover-surface')),
+  ...['--ink', '--ink-muted'].map((text) => textPair(text, '--choice-checked-tint', '--raised')),
   textPair('--badge-info-ink', '--badge-info-tint'),
   textPair('--badge-info-ink', '--surface'),
   textPair('--badge-success-ink', '--badge-success-tint'),
@@ -78,7 +91,10 @@ const TEXT_PAIRS: readonly TextPair[] = [
   textPair('--err-ink', '--bg'),
   textPair('--primary-disabled-ink', '--primary-disabled-fill', '--surface'),
   textPair('--bg', '--ink'),
-  { text: '--accent-ink-on', grounds: ['--button'], smallestRatio: SMALLEST_PRIMARY_BUTTON_CONTRAST_RATIO },
+  arguedException(PRIMARY_BUTTON_FLOOR_RATIOS, '--accent-ink-on', '--button'),
+  arguedException(COUNT_PILL_ON_A_GROUND_FLOOR_RATIOS, '--count-pill-ink', '--count-pill-tint', '--bg'),
+  arguedException(COUNT_PILL_ON_A_GROUND_FLOOR_RATIOS, '--count-pill-ink', '--count-pill-tint', '--surface'),
+  arguedException(COUNT_PILL_ON_THE_RAIL_ROW_FLOOR_RATIOS, '--count-pill-ink', '--count-pill-tint', '--wash', '--bg'),
 ];
 
 /** Properties a hover or a press may change: none of them sizes or places a box. */
@@ -268,8 +284,16 @@ function oklchColourOf(match: RegExpExecArray): Colour {
   };
 }
 
-/** A hex, `rgb()`, `rgba()` or `oklch()` colour; any other form is unreadable rather than guessed. */
+/** A hex, `rgb()`, `rgba()` or `oklch()` colour, or `transparent`; any other form is unreadable rather than guessed. */
 function colourOf(colourText: string): ColourReading {
+  if (colourText === 'transparent') {
+    return {
+      verdict: 'readable',
+      colour:  {
+        red: 0, green: 0, blue: 0, alpha: 0
+      }
+    };
+  }
   const hexadecimalMatch = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(colourText);
   if (hexadecimalMatch?.[1] !== undefined) {
     const digits = hexadecimalMatch[1].length <= 4 ? [...hexadecimalMatch[1]].map((digit) => digit + digit).join('') : hexadecimalMatch[1];
@@ -345,7 +369,8 @@ function contrastSentencesOf(tokensText: string, pairs: readonly TextPair[]): st
       const reading = textAndGroundOf(tokens, pair);
       if ('reason' in reading) return [`${site} cannot be read: ${reading.reason}`];
       const ratio = contrastRatioOf(luminanceOfOpaque(reading.text), luminanceOfOpaque(reading.ground));
-      return ratio >= pair.smallestRatio ? [] : [`${site} is ${ratio.toFixed(2)}:1, under ${pair.smallestRatio}:1`];
+      const smallestRatio = pair.smallestRatio[theme];
+      return ratio >= smallestRatio ? [] : [`${site} is ${ratio.toFixed(2)}:1, under ${smallestRatio}:1`];
     });
   });
 }
@@ -885,6 +910,7 @@ describe('the readers, on known and planted values', () => {
     for (const white of whites) expect(white.verdict === 'readable' ? white.luminance : Number.NaN).toBeCloseTo(1, 4);
     expect(luminanceOf('oklch(50% 0 0)')).toEqual(luminanceOf('oklch(0.5 0 0)'));
     expect(colourOf('rgba(0, 0, 0, 50%)')).toEqual(colourOf('rgba(0, 0, 0, 0.5)'));
+    expect(colourOf('transparent')).toEqual(colourOf('rgba(0, 0, 0, 0)'));
     expect(luminanceOf('oklch(0 0 0 / 0.45)')).toEqual({ verdict: 'unreadable', reason: 'oklch(0 0 0 / 0.45) is not opaque' });
     expect(luminanceOf('color-mix(in oklch, red, blue)').verdict).toBe('unreadable');
   });
@@ -918,16 +944,17 @@ describe('the readers, on known and planted values', () => {
     expect(resolvedValueOf(tokensOf(rules, 'light'), '--ink')).toBe('oklch(0 0 0)');
   });
 
-  test('a pair under its ratio, a missing token and a foreign colour are each named, and the primary button is held at 3:1 only', () => {
+  test('a pair under its ratio, a missing token and a foreign colour are each named, and an argued exception is held at its floor per theme', () => {
     const planted = ':root { --bg: oklch(1 0 0); --ink: oklch(0.8 0 0); --ink-muted: hsl(0 0% 30%); --button: #f55a00; --accent-ink-on: #ffffff; }';
     const sentences = contrastSentencesOf(planted, TEXT_PAIRS);
     expect(sentences).toContain('light: --ink on --bg is 1.87:1, under 4.5:1');
     expect(sentences).toContain('light: --ink-muted on --bg cannot be read: hsl(0 0% 30%) is not a hex, rgb() or oklch() colour');
     expect(sentences).toContain('dark: --link on --surface cannot be read: --link is not defined');
-    expect(sentences.filter((sentence) => sentence.includes('--accent-ink-on'))).toEqual([]);
-    expect(contrastSentencesOf(':root { --button: #ff9a5c; --accent-ink-on: #ffffff; }', TEXT_PAIRS.filter((pair) => pair.text === '--accent-ink-on'))).toEqual([
-      'light: --accent-ink-on on --button is 2.09:1, under 3:1',
-      'dark: --accent-ink-on on --button is 2.09:1, under 3:1',
+    expect(sentences.filter((sentence) => sentence.includes('--accent-ink-on'))).toEqual(['dark: --accent-ink-on on --button is 3.31:1, under 3.8:1']);
+    const plantedPill = ':root { --bg: #ffffff; --count-pill-ink: #ff9a5c; --count-pill-tint: rgba(250, 95, 1, 0.08); }';
+    expect(contrastSentencesOf(plantedPill, TEXT_PAIRS.filter((pair) => pair.text === '--count-pill-ink' && pair.grounds.length === 2 && pair.grounds[1] === '--bg'))).toEqual([
+      'light: --count-pill-ink on --count-pill-tint over --bg is 1.91:1, under 2.6:1',
+      'dark: --count-pill-ink on --count-pill-tint over --bg is 1.91:1, under 4.5:1',
     ]);
   });
 
@@ -1197,14 +1224,17 @@ describe('the scan itself', () => {
 });
 
 describe('the tokens', () => {
-  test('every text pair of docs/design/components.md section 4 holds 4.5:1 in the light and the dark theme, the primary button 3:1', () => {
+  test('every text pair of docs/design/components.md section 4.2 holds 4.5:1 in the light and the dark theme, each argued exception its floor', () => {
     expect(contrastSentencesOf(LINKED_TOKENS_TEXT, TEXT_PAIRS)).toEqual([]);
   });
 
-  test('the primary button is the one pair under 4.5:1, as the owner accepts', () => {
-    const pairsAtTheTextRatio = TEXT_PAIRS.map((pair) => ({ ...pair, smallestRatio: SMALLEST_TEXT_CONTRAST_RATIO }));
+  test('the pairs under 4.5:1 are exactly the two argued exceptions: the primary button in both themes and the count pill in light', () => {
+    const pairsAtTheTextRatio = TEXT_PAIRS.map((pair) => textPair(pair.text, ...pair.grounds));
     expect(contrastSentencesOf(LINKED_TOKENS_TEXT, pairsAtTheTextRatio).map((sentence) => sentence.replace(/ is .*/, ''))).toEqual([
       'light: --accent-ink-on on --button',
+      'light: --count-pill-ink on --count-pill-tint over --bg',
+      'light: --count-pill-ink on --count-pill-tint over --surface',
+      'light: --count-pill-ink on --count-pill-tint over --wash over --bg',
       'dark: --accent-ink-on on --button',
     ]);
   });
