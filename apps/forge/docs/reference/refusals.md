@@ -252,6 +252,7 @@ reads its own through the Hatch.
 | `so it cannot be approved` | `spec-acceptance-unnumbered` | An approval, or an agent's ready with the review off, of a spec whose head has no numbered `## Acceptance` item. | Number the Acceptance items `A1.`, `A2.`, … | |
 | `is not the live agent of the` | `document-agent-not-live` | A `document` verb from a job that is not the one agent of that ticket document, or one Hephaestus did not stamp. | Never printed to User: a defect or a stale agent. | [cli.md](../cli.md#document-verbs) |
 | `changed its read-only snapshot` | `document-snapshot-touched` | A spec or plan agent's turn changed its snapshot, so Customs refused every request of that turn and ended the job. | Comment again: a fresh agent starts on a clean snapshot. | [cli.md](../cli.md#document-verbs) |
+| `called it ready without the files its step expects` | `document-run-short-of-files` | A spec or plan agent sent `document ready` while a file its step delivers beside its document was missing or too large, so Customs V21 refused the ready and ended the job as a failed run. | Comment again: a fresh agent starts, hands its files over and calls the document ready again. | [cli.md](../cli.md#document-verbs) |
 
 </details>
 

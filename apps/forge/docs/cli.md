@@ -50,7 +50,7 @@ Look a command up by its first word, or a stored file by its name.
 | `<data>/tickets/<number>/` | A ticket's files and its record `meta.json`, through the storage port (`.claude/rules/forge.md`, "Stored files") |
 | `<data>/epics/<key>.md` | [The epic file](#dataepicscheckout-redesignmd) |
 | `<data>/filing-cabinet/D<n>.json` | [The filing draft](#datafiling-cabinetd1json) |
-| `<data>/ticket-documents/<ticketId>/` | [A ticket's documents](#dataticket-documentsticketid) |
+| `<data>/artifact-sessions/<number>.json` | [A ticket's edit session](#dataartifact-sessions003json) |
 
 - [About this page](#about-this-page)
 - [Conventions](#conventions): [locking](#locking), [help and options](#help-and-options), [the Next
@@ -725,8 +725,12 @@ the numbered Acceptance) and then the plan (how; it takes the place of the Brief
 they opened: at the product owner's `intake close`, or at User's first save or message on a draft. A ticket with
 documents is judged by them ever after, whatever the route becomes. User moves them from a client only; no verb does.
 
-- A document holds versions, each known by the content hash of its text; its number is for display. A save of the
-  head's own text makes no version. A document holds at most 200000 characters (`document-too-long`).
+- Each document is the file its step delivers (`spec.md` and `plan.md` as forge proposes them), stored through the
+  storage port: each version an `artifact-version` entry of the ticket's `meta.json`, known by the SHA-256 of its text,
+  its number its place among the file's entries; each of User's approvals a `sign-off` entry. A change is written at
+  the file's step only (`artifact-not-at-its-step`): a spec User signed off no longer changes. The session (messages,
+  proposals, mode, the version called ready) is [`<data>/artifact-sessions/003.json`](#dataartifact-sessions003json). A
+  save of the head's own text makes no version. A document holds at most 200000 characters (`document-too-long`).
 - A save names the version it was made on. When the head moved since, the two changes merge by line: changes apart from
   each other both apply. Where User's change overlaps an agent's, User's text wins, the agent's edit is kept as a
   `conflicted` proposal and the agent is told; where it overlaps another save of User's, the save is refused
@@ -750,9 +754,10 @@ documents is judged by them ever after, whatever the route becomes. User moves t
   decision; the agent then proposes the edit.
 - The approval that leaves both documents approved readies a draft ticket in the same write, as `ticket ready` would,
   its refusals included.
-- A spec changed after the plan's approval leaves the plan out of date. A committed ticket whose spec, or a document
-  its builder reads, is not approved at its head, or whose plan is out of date, is held (`documents-not-in-order`): it
-  is not ready, `concurrency.heldTicketIds` lists it, and its frontmatter `hold` stays as it was.
+- A plan its agent wrote for another spec version than the spec's approved head is out of date. A committed ticket whose
+  spec, or a document its builder reads, is not approved at its head, or whose plan is out of date, is held
+  (`documents-not-in-order`): it is not ready, `concurrency.heldTicketIds` lists it, and its frontmatter `hold` stays as
+  it was.
 - Edits, messages and approvals are refused once an agent picked the ticket up (`document-not-editable`).
 - A builder reads the spec and the plan at their approved heads; a reviewer the spec and, by default, the plan only
   once a person approved it on the spec given (`agents.<builder|reviewer>.documents`). Both are added after the brief.
@@ -1886,7 +1891,12 @@ a job each is refused at exit 1. A job's role names the document: `spec-agent` t
   decision (`answers`). A field not of its shape is refused `malformed-setup-command`.
 
 Hephaestus holds a document agent's requests until the end of its turn, the turn's `result` or its session's end, and
-runs Customs on its snapshot there (V16, V4, V5, V13, V14). A clean snapshot applies the requests in order; a changed
+runs Customs on its snapshot there (V16, V4, V5, V13, V14). A document agent hands its step's other files over with
+`artifact hand-over` from its job folder `<hatch>/hand-over/`, which its first message names; its document, which its
+session writes, is neither stored nor withdrawn by it. Its `document ready` ends its run: with the turn's other requests
+applied, Customs V21 judges its step's files, and while one is missing or too large the ready is refused
+`document-run-short-of-files` and the job ends `failed`. Each version the agent writes is logged `artifact-handed-over`
+with what it was made from. A clean snapshot applies the requests in order; a changed
 one refuses every request of the turn `document-snapshot-touched`, logs `ticket-document-snapshot-touched`, opens the
 incident `document-snapshot-touched` on the ticket and ends the job `failed`. Each move is refused
 `document-agent-not-live` unless its job is the one document agent on the board for its ticket's document.
@@ -2325,17 +2335,18 @@ file a reader may hold open is written atomically: a temporary file beside the t
 rename or removal of a file something else holds is retried 12 times, under 2 seconds in all. Timestamps carry the
 offset of the machine that wrote them and are displayed as written, never re-parsed into a viewer's zone.
 
-### `<data>/ticket-documents/<ticketId>/`
+### `<data>/artifact-sessions/003.json`
 
-A ticket's documents: `record.json` and one `<contentHash>.md` per version, written before the record names it and
-never rewritten. The record holds `version` (1), `ticketId`, `openedAt` and `documents`, one per kind in the order spec,
-plan, each with its `versions`, `approvals`, `messages`, `proposals`, `proposalMode`, optional `readyAtNumber` and its
-next message, comment and proposal numbers. An optional key is written only once set. A version's file holds its text
-byte for byte, a leading byte order mark kept, since the hash was taken over it. A record that cannot be read, or
-names a version whose text is missing or changed, is listed as unreadable and never overwritten: `status` and every
-write report it on standard error, its ticket is never ready and a committed one's build is held, and the documents
-endpoint answers it as unreadable. A folder with no file is no record: `clear --all` removes each ticket's folder with
-its files.
+A ticket's edit session, one record per ticket whose spec and plan are opened, in the board store. The spec and the
+plan themselves are files of their steps on the storage port: each version an `artifact-version` entry of the ticket's
+`meta.json`, each of User's approvals a `sign-off` entry. The record holds `formatVersion` (1), `ticketNumber` and
+`files`, keyed by file name, each with its `messages`, `proposals`, `proposalMode`, optional `readyAtNumber` and its
+next message, comment and proposal numbers. A version is named by its number, its place among the file's version
+entries. An optional key is written only once set. A record that cannot be read, or that names another ticket than
+its file name, is listed as unreadable and never overwritten: `status` and every write report it on standard error, its
+ticket is never ready and a committed one's build is held, and the documents endpoint answers it as unreadable. `clear
+--all` removes it with the ticket. A board that still holds a `<data>/ticket-documents/` folder, the format before, is
+refused whole as an older format.
 
 ### `<data>/progress.json`
 
@@ -2920,6 +2931,7 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 | `ticket-document-proposal-settled` | `ticketId` | `document`; `proposalId`; `state`: `applied`, `discarded` or `conflicted` |
 | `ticket-document-mode-set` | `ticketId` | `document`; `mode`: `ask-first` or `auto-apply` |
 | `ticket-document-snapshot-touched` | `ticketId` | `document`; `jobId`; `checks`: the Customs checks the agent's turn failed |
+| `artifact-handed-over` | `ticketId` | `jobId`; `runIdentity`; `rowId`; `stored` and `withdrawn`: file names; `madeFrom`: `{files: [{fileName, version}], mainCommit}`, each file of the ticket the run read and the commit it started from |
 
 #### Epic records
 

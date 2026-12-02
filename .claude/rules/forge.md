@@ -148,10 +148,21 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   record, and `clear --all` removes it after the hold's own write.
 - A ticket's state is `<data>/ticket-states/<number>.json` in the board store (`src/adapters/ticket-states/`): its
   number, title, request, status and every other field the board keeps, never its content. The request is what the
-  filer wrote, and it stands in for the ticket's text: nothing yet delivers the ticket's own document through the port,
-  and the spec and plan are still kept in `ticket-documents/`. A board that still holds a ticket file of the older
-  format under `<data>/tickets/` or a kept content under `<data>/committed-content/` is refused whole as an older
-  format.
+  filer wrote. The ticket's text is its own document, the first Delivers entry of its route's first step in the version
+  it was filed under (`ticket.md` or `spec.md`), once one is delivered, and its request until then. A board that still
+  holds a ticket file of the older format under `<data>/tickets/`, a kept content under `<data>/committed-content/` or
+  a `<data>/ticket-documents/` folder is refused whole as an older format.
+- The spec and the plan are artifacts of their steps on the storage port: each version an `artifact-version` entry of
+  `meta.json`, each of User's approvals a `sign-off` entry, written at the file's step only. Their edit session (the
+  messages, proposals, proposal mode, the version the agent called ready and the counters, by file) is
+  `<data>/artifact-sessions/<number>.json` in the board store (`src/adapters/artifact-sessions/`); its being there opens
+  the ticket's documents to their agents. A write reads the texts of their versions through the port before the Board
+  opens (`DocumentTextReads.ts`); the Board reads no file.
+- A run gets the ticket's files through `readFilesForRun` at its launch (`RunContextFiles.ts`): the files the rows
+  before its own deliver, a file of text as labelled data and any other as the path of a read-only copy; a damaged file
+  and a name that matches nothing are named to it, and a ticket whose record cannot be used does not start. Each
+  hand-over of a run, a document agent's version among them, is logged `artifact-handed-over` with `madeFrom`: the
+  files the run read, with their versions, and the commit it started from.
 - The pipeline record's agent steps hold their `delivers` and the definition its `ticketArtifactStorage`. A file
   belongs to the first entry of a row's Delivers it matches, letter case ignored and `*` any run of characters
   (`DeliversMatchingUtil`); an artifact changes only at its step (`ArtifactStepUtil`), and every other change is
@@ -434,14 +445,16 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   review record; User's answer to a question that outlived its build or review job stays in the log and reaches the
   ticket's next job of that kind in its first message (`docs/cli.md`, "A build job").
 - A ticket's file changes only at its step: by its step's hand-over or by User's `artifact edit` (`artifact-edit`),
-  never relayed from a job. A builder or reviewer hands over with `artifact hand-over` (`artifact-hand-over`), which
-  names no file: Hephaestus lists the job folder `<hatch>/hand-over/` before its hold (`JobArtifactFolder.ts`), never
-  following a link, and passes it to the applier through `ControlContext.handedOverFolder`; the applier reads and hashes
-  only the files that match the step's Delivers, and the Board matches them. A resumed session's new folder gets the
-  files of the folder it worked in at launch. The answer travels in the Hatch reply; a run that ends short of an
-  expected file or with one too large fails Customs V21 (`ExpectedArtifactsUtil.shortfallAtRunEndOf`, the function a
-  script hook's end is to call too). While the ticket is held the job waits in Customs; once the record is usable,
-  a run that was held hands its folder over before it is judged.
+  never relayed from a job. A builder, a reviewer or a document agent hands over with `artifact hand-over`
+  (`artifact-hand-over`), which names no file: Hephaestus lists the job folder `<hatch>/hand-over/` before its hold
+  (`JobArtifactFolder.ts`), never following a link, and passes it to the applier through
+  `ControlContext.handedOverFolder`; the applier reads and hashes only the files that match the step's Delivers, and the
+  Board matches them. A resumed session's new folder gets the files of the folder it worked in at launch. The answer
+  travels in the Hatch reply; a run that ends short of an expected file or with one too large fails Customs V21
+  (`ExpectedArtifactsUtil.shortfallAtRunEndOf`, the function a script hook's end is to call too); a document agent's run
+  ends at its `document ready`, refused `document-run-short-of-files` and failed while a file of its step is missing.
+  While the ticket is held the job waits in Customs; once the record is usable, a run that was held hands its folder
+  over before it is judged.
 - A review that does not hold stays with its reviewer: the ticket stays in review and the next review job of the round
   carries on that reviewer's session with the items and findings of its review record. Only a review whose branch could
   not be brought up to the target goes back to the builder. The two by-hand review bars take their round from the log:
