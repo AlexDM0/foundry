@@ -19,7 +19,8 @@ afterAll(() => removeScratchDirectory(scratch));
 
 const EXECUTABLE_MODE = 0o755;
 const PLAIN_FILE_MODE = 0o644;
-const BOUND_MILLISECONDS = 500;
+// The first launch of a freshly written script waits on the system's scan of it, which can take seconds.
+const BOUND_MILLISECONDS = 10_000;
 
 function plantedAt(name: string, script: string, mode: number): string {
   const path = join(scratch, name);
