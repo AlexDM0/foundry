@@ -108,6 +108,16 @@ describe('a review that does not hold', () => {
     expect(stepsAfter([...reviewsThatDidNotHoldRecords(3), ticketRecord('ticket-unheld', '001')])).toEqual(resumedReview);
     expect(Playbook.handoffCycleResumesOf({ kind: 'review', ticketIds: ['001'], attempt: 1 }, [...reviewsThatDidNotHoldRecords(3), ticketRecord('ticket-unheld', '001')])).toBe(0);
   });
+
+  test('after an unhold counts neither the earlier returns nor the earlier red-handoff resumes of the round', () => {
+    const redResumed = [launchedRecord('R2', 'review', ['001']), interruptedRecord('R2', 'handoff-red'), redResumedRecord('R2')];
+    const parked = [...reviewsThatDidNotHoldRecords(1), ...redResumed, ...redResumed];
+    const cycle = { kind: 'review', ticketIds: ['001'], attempt: 1 } as const;
+    expect(Playbook.handoffCycleResumesOf(cycle, parked)).toBe(3);
+    const unheld = [...parked, ticketRecord('ticket-unheld', '001')];
+    expect(Playbook.handoffCycleResumesOf(cycle, unheld)).toBe(0);
+    expect(Playbook.handoffCycleResumesOf(cycle, [...unheld, launchedRecord('R3', 'review', ['001']), interruptedRecord('R3', 'handoff-red'), redResumedRecord('R3')])).toBe(1);
+  });
 });
 
 describe('a review that ended before its reviewer', () => {

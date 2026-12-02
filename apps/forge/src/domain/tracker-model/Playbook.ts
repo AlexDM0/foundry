@@ -257,9 +257,17 @@ function nextReviewRoundOf(ticketId: string, facts: IndexedLog): number {
   return earlierRounds + 1;
 }
 
-/** The round the next review of the ticket reviews, read from the log. */
-function nextReviewRoundFromLogOf(ticketId: string, logRecords: readonly LogRecord[]): number {
-  return nextReviewRoundOf(ticketId, { logRecords, launchesByJobId: jobLaunchesByJobIdOf(logRecords) });
+/**
+ * The round a review started by hand reviews, read from the log: one past Hephaestus's count, and past every round already recorded since
+ * the ticket last went into review, so a bar added after a review that held never repeats its round.
+ */
+function nextReviewRoundByHandOf(ticketId: string, logRecords: readonly LogRecord[]): number {
+  let highestRecordedRound = 0;
+  for (const record of logRecords) {
+    if (record.kind === 'ticket-finished' && record.ticketId === ticketId) highestRecordedRound = 0;
+    if (record.kind === 'review-recorded' && record.ticketId === ticketId) highestRecordedRound = Math.max(highestRecordedRound, record.fields.round);
+  }
+  return Math.max(nextReviewRoundOf(ticketId, { logRecords, launchesByJobId: jobLaunchesByJobIdOf(logRecords) }), highestRecordedRound + 1);
 }
 
 /** Zero for a ticket no build job was launched for. */
@@ -303,9 +311,10 @@ function handoffCycleResumesWith(cycle: HandoffCycle, logRecords: readonly LogRe
   };
   for (const record of logRecords) {
     if (record.kind === 'ticket-started' && cycle.ticketIds.includes(record.ticketId)) settleReviewReturn(true);
-    // A build after an unhold starts a fresh attempt; a review keeps its round, so an unhold gives its reviewer's fixes a fresh count.
+    // A build after an unhold starts a fresh attempt; a review keeps its round, so an unhold gives its reviewer a fresh count.
     if (record.kind === 'ticket-unheld' && cycle.kind === 'review' && cycle.ticketIds.includes(record.ticketId)) {
       settleReviewReturn(false);
+      redResumes = 0;
       reviewReturns = 0;
     }
     const launchOnTheTickets = record.kind === 'job-launched' && record.fields.ticketIds.some((ticketId) => cycle.ticketIds.includes(ticketId));
@@ -324,8 +333,9 @@ function redHandoffResumesOf(job: Readonly<Job>, facts: IndexedPlaybookFacts): n
 }
 
 /**
- * The ticket's newest ended build job was `built`: its review sent it back, and that builder's session is resumed with the findings.
- * An unhold since then starts a fresh attempt instead, so a ticket parked past its resumes does not park again.
+ * The ticket's newest ended build job was `built`: its branch could not be brought up to the target before the review, and that builder's
+ * session is resumed with the catch-up. An unhold since then starts a fresh attempt instead, so a ticket parked past its resumes does not
+ * park again.
  */
 function builderReturnsFromReview(ticketId: string, facts: IndexedLog): boolean {
   const launches = facts.launchesByJobId;
@@ -855,5 +865,5 @@ export const Playbook = {
   outageIsDue,
   handoffCycleResumesOf,
   nextLaunchNumbersOf,
-  nextReviewRoundFromLogOf,
+  nextReviewRoundByHandOf,
 } as const;

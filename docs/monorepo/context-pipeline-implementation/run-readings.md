@@ -599,7 +599,10 @@ here: the package, the question, the options, the reading built, and why.
   count alone, the review jobs' granted rounds since the ticket last went into review, plus one; that count plus each
   `ticket rereview` logged since. Built: the second, in the one function the launch uses (`Playbook`,
   `nextReviewRoundOf`). Why: by hand no review job ends `round-granted`, so the first would number every bar of a
-  by-hand review 1; Hephaestus never logs `ticket-rereviewed`, so its launches count as before.
+  by-hand review 1; Hephaestus never logs `ticket-rereviewed`, so its launches count as before. Amended after review:
+  the two controls also go one past the highest round a `review-recorded` holds since the ticket last went into review
+  (`Playbook.nextReviewRoundByHandOf`), so a bar added after a review that held or did not hold never repeats its
+  round; Hephaestus's launches keep the count alone, since a reviewer carrying on its own review stays in its round.
 - **Where a refused waiver, or a grant whose proposals are gone, sends the work.** Options: back to the builder, as
   today; to the reviewer, as a review that does not hold. Built: the reviewer; the job ends `does-not-hold` with its
   cause and the ticket stays in review. Why: the work is past the review, and [53] and [147] give work after the review
@@ -612,26 +615,41 @@ here: the package, the question, the options, the reading built, and why.
   the job's start and the round verdict as they are, so a fix over the threshold gets a fresh reviewer by the rule that
   already grants one. A review that ended before its reviewer, its branch not brought up to the target, still goes back
   to the builder: the ticket going back in progress tells the two apart.
+- **Whether the round rules gate the fresh reviewer of a reviewer's own fix** ([53], [147]). Options: a fix over the
+  threshold always gets a fresh reviewer; the same round verdict as any review. Built: the round verdict: round 2 on
+  the rework alone, from round 3 on only when the findings also converge, else the work passes on with the
+  `rounds-not-converging` notice. Why: [53]'s "second review" is round 2, which the rework alone grants; a fix pass is
+  the same reviewer's rework, and without the convergence rules each round that does not hold could ask for one more
+  reviewer with nothing to bound the rounds. `docs/cli.md`'s row says so.
 - **What bounds a reviewer's own fixes.** Options: the failed passes; the red-handoff ladder of its session. Built: the
   ladder, as the builder's returns were counted: each return counts with the reviewer's red handoffs, the one past
   `RED_HANDOFF_RESUMES_BEFORE_PARKING` parks the ticket `red-resumes-spent`, and an unhold gives the reviewer a fresh
-  count, since a review keeps its round where a build after an unhold starts a fresh attempt. Why: it keeps the bound of
-  today's return and leaves `FailedPassUtil.ts`, which 2.F does not own, unchanged.
+  count of both its returns and its red-handoff resumes, since a review keeps its round where a build after an unhold
+  starts a fresh attempt. Why: it keeps the bound of today's return and leaves `FailedPassUtil.ts`, which 2.F does not
+  own, unchanged.
 - **A stored claim with `handoffContradicted`.** Options: refuse the log, as an older stored format before 1.0; read it
-  and keep the known keys. Built: read, the field dropped on reading. Why: the log is one file the board cannot set up
-  again without losing its history, and its reader already keeps only the known keys of a claim.
+  and keep the known keys. Built: read, the field dropped on reading (`LogFileIngestion.spec.ts` reads such a line).
+  Why: the log is one file the board cannot set up again without losing its history, and its reader already keeps only
+  the known keys of a claim.
+- **The retake of `FrozenLogProblems.json`.** The case "a claim whose handoffContradicted is not a flag" is removed,
+  since the reader no longer checks the key [124]; the thirteen stored `review-recorded` samples of the other cases drop
+  `"handoffContradicted":false` from their claim, so each sample is a line forge writes today. Every other row, and
+  every sentence, is unchanged.
 - **The finding class `handoff-claim-false`.** Options: remove it from the vocabulary; keep it. Built: kept. Why: no
   decision names it, and removing it would make every stored review that used it unreadable; a reviewer that finds a
   claim false without a hand-over can still use it. Its wording is for 6.A's instructions.
 - **Who is "the next agent of the step that asked"** [152]. Options: the next job of the asking job's kind; the next
-  build or review job of the ticket. Built: the next build or review job of the ticket launched after an answer given
-  while none of its jobs ran (`LaunchFacts.outlivedAnswersOf`). Why: the ticket is held `awaiting answer` until the
-  answer comes, so the next job of the ticket is the next of the asking step, and the log names the decision's tickets
-  but not the job that asked.
+  build or review job of the ticket. Built, after review: the next job of the asking job's kind, build or review, on the
+  ticket, for an answer that came after the asking job ended (`LaunchFacts.outlivedAnswersOf`). The asking job is the
+  one job live on exactly the question's tickets when it opened, since the log's `decision-opened` and `incident-opened`
+  name the tickets but not the job; a question of another kind of job (a document, pipeline or merge agent, the
+  product owner), or one whose asker is not the one live job, reaches no builder or reviewer. Why: [152] names the
+  step that asked, and [125] keeps a reviewer from being told a builder's answers.
 - **Where the answer is "shown on the ticket".** Options: a new ticket record in the log; the existing
-  `decision-answered` and `incident-answered` records. Built: the existing records, nothing new. Why: a new kind of record reaches the
-  monitor's map (`MonitorSnapshotAssembly.ts`) and the contract, which 2.F does not own; the line to 2.G asks for the
-  ticket's answered questions in the contract if Gaia's ticket page is to show them.
+  `decision-answered` and `incident-answered` records. Built: the existing records, nothing new; showing them on the
+  ticket is open. Why: a new kind of record reaches the monitor's map (`MonitorSnapshotAssembly.ts`) and the contract,
+  which 2.F does not own. `lines/2-F-unowned.md` item 5 gives it to 2.G (the ticket's answered questions in the
+  contract) and then 2.H (Gaia's ticket page shows them).
 - **The findings a refused merge after a conflict re-review names.** Options: a review record; the re-review's report.
   Built: the report's findings, each `<class> in <file>: <summary>` under "Does not hold: <items>". Why: a conflict
   re-review records no `review-recorded`; its report is the only record of it.

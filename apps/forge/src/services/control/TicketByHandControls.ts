@@ -7,12 +7,12 @@ import type { BoardTransaction }                  from '../tracker/BoardTransact
 import { ticketIdOfReference }                    from './ControlTicketLookup.ts';
 
 /**
- * A reviewer's `rereview` hands the ticket's slot to the next reviewer. The round is read from the log as Hephaestus's launches read it, the
- * re-review just logged counting as one.
+ * A reviewer's `rereview` hands the ticket's slot to the next reviewer. The round is read from the log, past Hephaestus's count and every
+ * round already recorded, the re-review just logged counting as one.
  */
 export function reviewBarStartedFor(change: BoardTransaction, ticket: Readonly<Ticket>, request: AgentAssignment | null): ReviewBarStarted | null {
   if (request === null) return null;
-  const round = Playbook.nextReviewRoundFromLogOf(ticket.frontmatter.id, change.board.logRecordsSoFar());
+  const round = Playbook.nextReviewRoundByHandOf(ticket.frontmatter.id, change.board.logRecordsSoFar());
   return change.board.startReviewBar(ticket.frontmatter.id, { round, ...request }, change.at);
 }
 

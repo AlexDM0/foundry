@@ -157,8 +157,10 @@ The cut of stage 2 into packages, with their worktrees, files, lines and merge o
 - 2.B The storage port and the adapter on files: open; group 1, cut from C2, merges first.
 - 2.F Forge's own steps deliver and receive, the frozen ticket: built on its branch; group 1, cut from C2, merges after
   2.B. No hand-over and no review account, the reviewer fixes its own review, the landing accounts from the review
-  record, answers stay in the log; lines to 2.D, 2.E and for unowned files. It takes 2.B's lines once S2-B is in. The
-  delivered documents, a run's context, the request and the waiver in `meta.json` pass to 2.D (cut section 5).
+  record, answers stay in the log and reach the next agent of the step that asked; showing them on the ticket is open,
+  proposed for 2.G and 2.H (`lines/2-F-unowned.md` item 5); lines to 2.D, 2.E and for unowned files. It takes 2.B's
+  lines once S2-B is in. The delivered documents, a run's context, the request and the waiver in `meta.json` pass to
+  2.D (cut section 5).
 - 2.D Artifacts in the model: open; group 2, alone, cut from S2-F.
 - 2.C The board's artifacts, `forge/`: open; group 3, cut from S2-D, merges first; effort high.
 - 2.G Contract and Gaia's server: open; group 3, cut from S2-D, merges after 2.C.

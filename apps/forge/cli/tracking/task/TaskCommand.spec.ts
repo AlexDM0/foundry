@@ -245,7 +245,7 @@ describeWhenGitIsRecorded('linking a row to a ticket', () => {
     expect(document.tasks.find((task) => task.id === review?.id)?.reviewOf).toBe('003');
   });
 
-  // The round is read from the log, as Hephaestus's launches read it; the name is user text and is never read.
+  // The round is read from the log, past Hephaestus's count and every recorded round; the name is user text and is never read.
   test('--review-of stores the round the log gives, whatever round the name gives', async () => {
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Double-click a role to edit it']);
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Cache ticket bodies']);

@@ -407,12 +407,12 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - A ticket is frozen past its own step: no code writes into its body but a granted waiver's items, and no code reads a
   `## Handoff`, a `## Review` or a `## Questions` from it. A report carries no hand-over and no review account; a
   landing accounts for each Acceptance item from the claims of the ticket's newest review record; User's answer to a
-  question that outlived its job stays in the log and reaches the next build or review job of the ticket in its first
-  message (`docs/cli.md`, "A build job").
+  question that outlived its build or review job stays in the log and reaches the ticket's next job of that kind in its
+  first message (`docs/cli.md`, "A build job").
 - A review that does not hold stays with its reviewer: the ticket stays in review and the next review job of the round
   carries on that reviewer's session with the items and findings of its review record. Only a review whose branch could
-  not be brought up to the target goes back to the builder. The two by-hand review bars take their round from the log,
-  as Hephaestus's launches do.
+  not be brought up to the target goes back to the builder. The two by-hand review bars take their round from the log:
+  Hephaestus's count, or one past the highest round recorded, if that is more.
 - A review row belongs to its ticket by `reviewOf` alone. A client reads which rows are bars from the Board facts,
   and a bar's name only to order a ticket's bars.
 - Apply commits `CONSTITUTION.md` to the main line through an Airlock job of kind `constitution-commit`, in one commit.

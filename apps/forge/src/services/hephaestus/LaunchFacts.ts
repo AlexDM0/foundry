@@ -118,28 +118,45 @@ function targetCatchUpOf(board: Board, trackerDirectory: string, job: Readonly<J
   };
 }
 
+type LiveJob = { kind: string; ticketIds: readonly string[] };
+
+function sameTicketsAs(first: readonly string[], second: readonly string[]): boolean {
+  return first.length === second.length && first.every((ticketId) => second.includes(ticketId));
+}
+
 /**
- * User's answers to the questions on the job's tickets that were answered while no build or review job of them ran, since the launch
- * before the job's own: the questions of a job that ended before its answer came. The next agent of the tickets is told them.
+ * User's answers to the questions a job of the same kind on the job's tickets asked and ended before its answer came, since the launch
+ * of that kind before the job's own. The asking job is the one live job on exactly the question's tickets; a question of any other job
+ * kind, or one whose asker is not known, reaches nobody.
  */
 function outlivedAnswersOf(logRecords: readonly LogRecord[], job: Readonly<Job>): DecisionAnswer[] {
   if (job.kind !== 'build' && job.kind !== 'review') return [];
-  const questionIdsOfTheTickets = new Set<string>();
-  const liveWorkerJobIds = new Set<string>();
+  const onTheTickets = (ticketIds: readonly string[]): boolean => ticketIds.some((ticketId) => job.ticketIds.includes(ticketId));
+  const liveJobs = new Map<string, LiveJob>();
+  const askingJobIdOfQuestion = new Map<string, string>();
+  const askingJobKinds = new Map<string, string>();
   let answers: DecisionAnswer[] = [];
+  const noteAsker = (questionId: string, ticketIds: readonly string[]): void => {
+    if (!onTheTickets(ticketIds)) return;
+    const askers = [...liveJobs].filter(([, liveJob]) => sameTicketsAs(liveJob.ticketIds, ticketIds));
+    const [onlyAsker] = askers;
+    if (askers.length === 1 && onlyAsker !== undefined) askingJobIdOfQuestion.set(questionId, onlyAsker[0]);
+  };
   for (const record of logRecords) {
     if (record.kind === 'job-launched' && record.jobId === job.id) break;
-    const onTheTickets = (ticketIds: readonly string[]): boolean => ticketIds.some((ticketId) => job.ticketIds.includes(ticketId));
-    if (record.kind === 'job-launched' && (record.fields.kind === 'build' || record.fields.kind === 'review') && onTheTickets(record.fields.ticketIds)) {
-      liveWorkerJobIds.add(record.jobId);
-      answers = [];
+    if (record.kind === 'job-launched') {
+      liveJobs.set(record.jobId, { kind: record.fields.kind, ticketIds: record.fields.ticketIds });
+      askingJobKinds.set(record.jobId, record.fields.kind);
+      if (record.fields.kind === job.kind && onTheTickets(record.fields.ticketIds)) answers = [];
     }
-    if (record.kind === 'job-ended') liveWorkerJobIds.delete(record.jobId);
-    if (record.kind === 'decision-opened' && record.fields.kind === 'agent-question' && onTheTickets(record.fields.ticketIds)) questionIdsOfTheTickets.add(record.decisionId);
-    if (record.kind === 'incident-opened' && onTheTickets(record.fields.ticketIds)) questionIdsOfTheTickets.add(record.incidentId);
+    if (record.kind === 'job-ended') liveJobs.delete(record.jobId);
+    if (record.kind === 'decision-opened' && record.fields.kind === 'agent-question') noteAsker(record.decisionId, record.fields.ticketIds);
+    if (record.kind === 'incident-opened') noteAsker(record.incidentId, record.fields.ticketIds);
     const answered = record.kind === 'decision-answered' ? { questionId: record.decisionId, answer: record.fields.answer }
       : record.kind === 'incident-answered' ? { questionId: record.incidentId, answer: record.fields.answer } : null;
-    if (answered !== null && questionIdsOfTheTickets.has(answered.questionId) && liveWorkerJobIds.size === 0) answers.push(answered.answer);
+    const askingJobId = answered === null ? undefined : askingJobIdOfQuestion.get(answered.questionId);
+    if (answered === null || askingJobId === undefined) continue;
+    if (!liveJobs.has(askingJobId) && askingJobKinds.get(askingJobId) === job.kind) answers.push(answered.answer);
   }
   return answers;
 }

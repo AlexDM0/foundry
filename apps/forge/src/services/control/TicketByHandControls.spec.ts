@@ -1,7 +1,7 @@
 /**
  * The by-hand ticket kinds over the Board fixtures: each changes the Board as the `ticket` verb's own Board calls did; a reference naming no
  * ticket leaves as the wordless `no-readable-ticket`; `ticket-reopen` keeps the legality matrix and `ticket-status-set` skips it; a
- * re-review's bar takes its round from the log, as Hephaestus's launches do, never from the ticket's body.
+ * re-review's bar takes its round from the log, past Hephaestus's count and every recorded round, never from the ticket's body.
  */
 import { describe, expect, test } from 'bun:test';
 

@@ -12,10 +12,10 @@ function requireTicketOfOption(change: BoardTransaction, option: 'ticket' | 'rev
   return ticket;
 }
 
-/** A review bar reviews the ticket's next round, read from the log as Hephaestus's launches read it. */
+/** A review bar reviews the ticket's next round, read from the log: past Hephaestus's count and every round already recorded. */
 function reviewBarLinkOf(change: BoardTransaction, reviewedTicket: Readonly<Ticket>): ReviewBarLink {
   const ticketId = reviewedTicket.frontmatter.id;
-  return { ticketId, round: Playbook.nextReviewRoundFromLogOf(ticketId, change.board.logRecordsSoFar()) };
+  return { ticketId, round: Playbook.nextReviewRoundByHandOf(ticketId, change.board.logRecordsSoFar()) };
 }
 
 function addTask(command: CommandOf<'task-add'>, change: BoardTransaction) {

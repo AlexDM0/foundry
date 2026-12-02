@@ -530,9 +530,9 @@ Each `task` verb is named for the status it moves to: `start` to in-progress, `p
 - `--ticket` links the row to a ticket that has no row of its own, and `--force` moves that link off the row that holds
   it.
 - `--review-of` marks the row as a review round of that ticket, drawn directly above the ticket's own row, latest round
-  first. It also stores the bar's round as `reviewBarRound`, read from the log as Hephaestus's launches read it: one
-  past the rounds since the ticket last went into review, each granted round of a review job and each `ticket rereview`
-  counting one. A ticket that does not exist is refused at exit 1.
+  first. It also stores the bar's round as `reviewBarRound`, read from the log: one past the rounds since the ticket
+  last went into review, each granted round of a review job and each `ticket rereview` counting one, and one past the
+  highest round a review recorded since then. A ticket that does not exist is refused at exit 1.
 - A row filed without `--review-of` is no review bar, whatever its name.
 
 ### Tickets
@@ -1621,7 +1621,7 @@ refused `worktree-repair-failed`. Without `--incident` it takes the ticket's one
 | `document effect <version> [--json]` | A spec or plan agent asks what a version of its document names in the main line's tree; only under its own job. The reading reaches it as a message from the board. |
 | `await [--json] [--after <n>]` | Wait until the log holds a `decision-opened` or `incident-escalated` record past position `<n>` (the log's length at the start when absent; positions count from 1), then print them and stop. `--json` prints `{after, position, records}`, each record with its `position`; the next wait is `await --after <position>`. A stop signal ends the wait with nothing printed. Read-only, no lock. |
 | `incidents [--json]` | The open incidents for the [Assistant](glossary.md#assistant), read from `progress.json` (no lock, nothing written), in opening order, each with its facts, the moves its kind allows and its default. `--json` prints `{incidents}` as `progress.json` stores them. |
-| `incident answer <I> -- <text> [--json]` | Answer a `system-question` or `malformed-ticket` (`incident-not-a-question` for another kind): logged `incident-handled` and `incident-answered` with the question's request, which joins the waiting job's `answeredRequestIds`, and the job moves to `running` once nothing else it asked is open. The answer does not reach the session. One no job waits on stays in the log and reaches the ticket's next build or review job in its first message; nothing is written into the ticket. |
+| `incident answer <I> -- <text> [--json]` | Answer a `system-question` or `malformed-ticket` (`incident-not-a-question` for another kind): logged `incident-handled` and `incident-answered` with the question's request, which joins the waiting job's `answeredRequestIds`, and the job moves to `running` once nothing else it asked is open. The answer does not reach the session. One whose build or review job ended before it stays in the log and reaches the ticket's next job of that kind in its first message; nothing is written into the ticket. |
 | `incident note <I> -- <text> [--json]` | Record a finding under the incident, logged `incident-noted`; the incident stays open. |
 | `incident escalate <I> [--json]` | Close the incident and put exactly the agent's questions to User as an `agent-question` decision on the same tickets, job and request, logged `incident-escalated`; one carrying no questions is refused `decision-without-questions`. Every move naming an incident, here or through `--incident`, is refused (`incident-move-not-allowed`, `incident-target-mismatch`) unless the incident is open, its kind's row of `ALLOWED_MOVES_BY_INCIDENT_KIND` allows the move, and a `job fresh`, `job message` or `ticket park` names the incident's own job or a ticket it lists, and marks it handled in the same hold. |
 
@@ -1641,8 +1641,9 @@ request id joins the asking job's `answeredRequestIds`, and a job waiting on tha
 Hephaestus then delivers it. A live session still holding the request gets the answer line the agent adapter writes,
 through Talos, when the agent takes live answers (Claude Code's `control_response` allow with `updatedInput.answers`); a
 resumed session takes it as its first user line. A question whose ticket job ended `replaced` or `stopped` was held on
-its ticket `awaiting answer (E<n>)`: the answer lifts the hold, stays in the log, and reaches the ticket's next build or
-review job in its first message; nothing is written into the ticket. `--json` prints `{decisionId, answer}`.
+its ticket `awaiting answer (E<n>)`: the answer lifts the hold and stays in the log; a build or review job's answer
+reaches the ticket's next job of that kind in its first message; nothing is written into the ticket. `--json` prints
+`{decisionId, answer}`.
 
 #### `question options`
 
@@ -1904,7 +1905,8 @@ its ticket file, and its report carries no hand-over: forge needs none.
 
 [Customs](glossary.md#customs) verifies the report, the gates run, and when they pass Hephaestus moves the ticket
 `in-review`. Nothing is written into the ticket: past its own step a ticket is frozen. User's answer to a question
-that outlived its job stays in the log, and the ticket's next build or review job is told it in its first message.
+that outlived its build or review job stays in the log, and the ticket's next job of that kind is told it in its first
+message.
 
 | what happens | what shows | moves for User or the Assistant |
 | --- | --- | --- |
@@ -2102,7 +2104,7 @@ threshold; from round 3 on, the findings must also converge.
 
 | the review | what Hephaestus does |
 | --- | --- |
-| claims an item `does-not-hold` | the job ends `does-not-hold` and the ticket stays `in-review`: the next review job of the round carries on the same reviewer's session, told the items that do not hold and the findings of its review record, and fixes them itself; its commits pass the review's gates again, and a fix over the threshold gets a fresh reviewer one round on. No builder is resumed. Each such return counts with the reviewer's red handoffs, so the return past the last resume parks the ticket `red-resumes-spent`; an unhold gives the reviewer a fresh count |
+| claims an item `does-not-hold` | the job ends `does-not-hold` and the ticket stays `in-review`: the next review job of the round carries on the same reviewer's session, told the items that do not hold and the findings of its review record, and fixes them itself; its commits pass the review's gates again, and a fix over the threshold gets a fresh reviewer one round on by the same round rules as any review: from round 3 on only when the findings also converge, else it passes on with the `rounds-not-converging` notice. No builder is resumed. Each such return counts with the reviewer's red handoffs, so the return past the last resume parks the ticket `red-resumes-spent`; an unhold gives the reviewer a fresh count of both |
 | reworked over the threshold and the round verdict grants another round | the job ends `round-granted`, and a fresh reviewer runs one round on as a `re-reviewer` |
 | reworked over the threshold and was refused another round | it passes on; the ticket shows the `rounds-not-converging` notice |
 | claims an item `waiver-proposed` | the `waiver` decision opens, the job waits `awaiting-answer`, and the ticket leaves the merge queue, held. The answer is only recorded, so it is taken with Hephaestus down too; Hephaestus's next pass acts on it. An answer that starts with `refuse` ends the job `does-not-hold` (cause `waiver-refused`) and the ticket stays `in-review`, as for a claim that does not hold. Any other answer writes each proposed item `A<n>. Waived: <reason>` in the ticket's Acceptance, ends the job `reviewed` and marks the ticket `mergeQueued` while its green is current on the worktree's HEAD tree, else it waits unqueued for a fresh review. Proposals stored in `<data>/jobs/<J>/waiver-proposals.json` (`{ "version": 1, "proposals": [{ "item", "reason" }] }`) that are missing waive nothing: the job ends `does-not-hold` (cause `waiver-proposals-unreadable`). Proposals that cannot be read waive nothing either: `system-file-unreadable` opens on the review job, which keeps waiting and is not acted on while the incident stands |

@@ -1,7 +1,7 @@
 /**
  * What a ticket's next agent is told from the log alone, with nothing read from the ticket's body. What matters: a reviewer carrying on its
  * own review that did not hold gets that review's items and findings from its record; the answer to a question whose job ended before it
- * came reaches the next build or review job of the ticket, and no later one, while an answer a running job took reaches nobody else.
+ * came reaches the next job of the ticket of the asking job's kind, and no later one, while an answer a running job took reaches nobody else.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -14,13 +14,14 @@ const AT = '2026-12-02T10:00:00+01:00';
 
 const QUESTION = 'Which currency does the basket show?';
 
-function launched(jobId: string, kind: 'build' | 'review'): LogRecord {
+function launched(jobId: string, kind: 'build' | 'review' | 'document-agent'): LogRecord {
+  const role = kind === 'build' ? 'builder' : kind === 'review' ? 'reviewer' : null;
   return {
     at:     AT,
     kind:   'job-launched',
     jobId,
     fields: {
-      kind, role: kind === 'build' ? 'builder' : 'reviewer', ticketIds: ['001'], attempt: 1, target: 'main', parentJobId: null
+      kind, role, ticketIds: ['001'], attempt: 1, target: 'main', parentJobId: null
     }
   };
 }
@@ -63,9 +64,9 @@ function jobOf(id: string, kind: 'build' | 'review'): Readonly<Job> {
 describe('the answers to questions that outlived their job', () => {
   const outlived = [launched('J1', 'build'), asked('E1'), ended('J1'), answered('E1', 'Euro')];
 
-  test('reach the next build or review job of the ticket', () => {
+  test('reach the next job of the ticket of the asking job\'s kind, and no job of another kind', () => {
     expect(LaunchFacts.outlivedAnswersOf([...outlived, launched('J2', 'build')], jobOf('J2', 'build'))).toEqual([{ [QUESTION]: 'Euro' }]);
-    expect(LaunchFacts.outlivedAnswersOf([...outlived, launched('R1', 'review')], jobOf('R1', 'review'))).toEqual([{ [QUESTION]: 'Euro' }]);
+    expect(LaunchFacts.outlivedAnswersOf([...outlived, launched('R1', 'review')], jobOf('R1', 'review'))).toEqual([]);
   });
 
   test('reach no job after the next one', () => {
@@ -76,6 +77,18 @@ describe('the answers to questions that outlived their job', () => {
   test('leave out an answer a running job of the ticket took itself', () => {
     const takenLive = [launched('J1', 'build'), asked('E1'), answered('E1', 'Euro'), ended('J1'), launched('J2', 'build')];
     expect(LaunchFacts.outlivedAnswersOf(takenLive, jobOf('J2', 'build'))).toEqual([]);
+  });
+
+  test('reach only the next job of the step that asked', () => {
+    expect(LaunchFacts.outlivedAnswersOf([...outlived, launched('R1', 'review'), ended('R1'), launched('J2', 'build')], jobOf('J2', 'build')))
+      .toEqual([{ [QUESTION]: 'Euro' }]);
+  });
+
+  test('leave out the answer to another kind of job of the ticket, taken live or not', () => {
+    const takenLive = [launched('D1', 'document-agent'), asked('E1'), answered('E1', 'Euro'), ended('D1'), launched('J1', 'build')];
+    expect(LaunchFacts.outlivedAnswersOf(takenLive, jobOf('J1', 'build'))).toEqual([]);
+    const outlivedItsJob = [launched('D1', 'document-agent'), asked('E1'), ended('D1'), answered('E1', 'Euro'), launched('R1', 'review')];
+    expect(LaunchFacts.outlivedAnswersOf(outlivedItsJob, jobOf('R1', 'review'))).toEqual([]);
   });
 });
 

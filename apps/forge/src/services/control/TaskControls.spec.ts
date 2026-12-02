@@ -1,7 +1,7 @@
 /**
  * The by-hand `task` kinds over the Board fixtures: each changes the Board as the `task` verb's own Board calls did, its rows, answer and log
  * equal; a `--ticket` or `--review-of` reference naming no ticket leaves as the wordless `task-ticket-missing`, naming the option, with
- * nothing added; a review bar's round is read from the log, as Hephaestus's launches read it.
+ * nothing added; a review bar's round is read from the log, past Hephaestus's count and every round already recorded.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -159,6 +159,33 @@ describe('the task kinds', () => {
     });
 
     expect(fixture.board.tasks().find((task) => task.name === 'Example review')?.reviewBarRound).toBe(3);
+  });
+
+  test('a review bar added after a review of round 1 that held reviews round 2', () => {
+    const fixture = storefrontFixture();
+    const review = fixture.board.launchJob({
+      kind: 'review', role: 'reviewer', ticketIds: ['004'], parentJobId: null, attempt: 1, target: 'main'
+    }, CHANGED_AT);
+    fixture.board.startReviewBar('004', { round: 1, owner: review.job.id }, CHANGED_AT);
+    fixture.board.recordReview('004', {
+      verdict:                 'released',
+      reviewStartCommit:       'abc1234',
+      fixReworkedCodeLines:    0,
+      rebaseReworkedCodeLines: 0,
+      totalReworkedCodeLines:  0,
+      builderChangedFiles:     1,
+      builderInsertions:       1,
+      builderDeletions:        0,
+      claims:                  [{ item: 'A1', result: 'holds' }],
+      findings:                [],
+    }, CHANGED_AT);
+    fixture.board.endJob(review.job.id, { outcome: 'reviewed' }, CHANGED_AT);
+
+    appliedTo(fixture, {
+      kind: 'task-add', name: 'Example review', reviewOfReference: '4', startsNow: false, movesTheLink: false
+    });
+
+    expect(fixture.board.tasks().find((task) => task.name === 'Example review')?.reviewBarRound).toBe(2);
   });
 
   test('a move of a ticket\'s row without --force leaves as the Board\'s own refusal', () => {
