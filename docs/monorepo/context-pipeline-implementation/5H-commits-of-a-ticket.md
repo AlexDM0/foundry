@@ -4,31 +4,35 @@ The design of package 5.H of the context pipeline run (`docs/monorepo/context-pi
 It settles how forge records, for every ticket, the commit at the start and the end of each run that can change the
 code, how that record reaches a hook as `meta.json`, and how every recorded commit stays reachable. It writes no code.
 
-Decisions: [10], [24], [34], [53], [75], [116], [127] to [131], [133], [135], [137], [138], [140], [150], [158] to
-[163], [166]; the run's own B17 and B19 (`owner-questions.md`). It designs against 2.A's note
+Decisions: [10], [24], [34], [51], [53], [75], [116], [127] to [131], [133], [135], [137], [138], [140], [147], [150],
+[158] to [163], [166], [175], [180]; the run's own B17 and B19 (`owner-questions.md`). It designs against 2.A's note
 (`2A-storage-and-artifacts.md`), which stage 2 builds: the ticket's record `meta.json` (2.A section 5), the write path
-(2.A section 6.2) and the one call that serves a run its files (2.A section 6.3). Where this note and
-`docs/monorepo/context-pipeline.md` section 2, the handoff or 2.A's note differ, they are right and this note is
-corrected.
+(2.A section 6.2) and the one call that serves a run its files (2.A section 6.3); and beside 5.G's note
+(`5G-approval-of-the-code.md`). Where this note and `docs/monorepo/context-pipeline.md` section 2, the handoff or 2.A's
+note differ, they are right and this note is corrected.
 
 ## 1. The choices, in short
 
 - **One entry kind, `commit-recorded`,** added to the union of `TicketRecordEntry` in format 1 (2.A section 5.4): a
-  start or an end, who made the change, which run of it, the commit and the time. The end of an approval of the code is
-  no entry of this kind: it is the sign-off of the code (handoff 3.14, 2.A section 5.4).
-- **A run is one launch of a row's work up to its hand-over.** A job's first launch starts one; a resume that carries
-  returned work starts the next round of the same run; a resume after a crash, a usage limit, an answer or a stop
-  continues the round it interrupted. Each round has its own start and end entry.
+  start or an end, who made the change, which run of it, the commit and the time. The end of an approval of the code
+  that signs off is the sign-off of the code (handoff 3.14, 2.A section 5.4); an approval that ends without one gets a
+  `person` end of this kind.
+- **A run is one job of a row's work, from its first launch up to its hand-over.** A resume of the running job that
+  carries returned work (its red hand-off) starts the next round of the same run; a resume after a crash, a usage
+  limit, an answer or a stop continues the round it interrupted; a fresh job that replaces a job continues that job's
+  run and round. Returned work that resumes a session in a new job is a new run with `returnedBy` set. Each round has
+  its own start and end entry.
 - **Starts and ends are read where forge already reads them.** The first round's start is today's `startCommit` in the
   job folder (`JobLaunch.ts`, `recordJobStart`); an end is the commit forge already passes to `job-ended` or to the red
-  hand-back. Only the approval of the code adds a read, the branch's commit when the approval starts.
+  hand-back. A read is added only where forge has none: the branch's commit when a person's run starts or ends without
+  a sign-off, and the worktree's head where a settling hold's `job-ended` carries no commit.
 - **Entries are queued in the Board's change, never written beside it**, through 2.A's write path: the change queues,
-  the tracker pipeline writes the record, then the hold. A round's start is queued by the first hold that finds its
-  start, and at the latest by the hold that ends it, before its end.
-- **A ref per recorded commit, named by the commit:** `refs/<program>/kept/<ticket branch>/<commit>`, for example
-  `refs/forge/kept/ticket-003/9c1e…44`. Made right after the hold that wrote the entry, in one `git update-ref --stdin`;
-  dropped with the ticket's record [166]. Not under `refs/heads/` or `refs/tags/`, so no ordinary push or fetch moves
-  it, and forge pushes nothing.
+  the tracker pipeline writes the record, then the hold. A round's start is queued by the first hold that appends
+  anything for the ticket while the round runs, and at the latest by the hold that ends it, before its end.
+- **A ref per recorded commit, named by the tracker and the ticket:** `refs/<program>/kept/<tracker id>/<ticket
+  number>/<commit>`, for example `refs/forge/kept/6f0c…e2/3/9c1e…44`. Made right after the hold that wrote the entry,
+  in one `git update-ref --stdin`; dropped with the ticket's record [166]. Not under `refs/heads/` or `refs/tags/`, so
+  no ordinary push or fetch moves it, and forge pushes nothing.
 - **`meta.json` reaches a run as the record's bytes at the call** (2.A section 6.3), with no version, and never counts
   among the versions that decide a hook's runs [135].
 - **The `commit` of the ticket's state goes** [140]: the builder's end entry replaces it; `ticket show` prints the
@@ -39,28 +43,32 @@ corrected.
 B19: a commit at the start and the end of each step that can change the code. The handoff widens the owner's list of
 [131] with the agent that brings the branch up to date [129], a hook whose "May change the code" is on [116], "Builder
 fixes the merge", and each round of returned work [53] (handoff 3.14). This note adds forge's own merges of the main
-line (section 10, reading 1).
+line and a hook done by User (section 10, readings 1 and 10).
 
 | Run | `madeBy` | Start | End | Today's code |
 | --- | --- | --- | --- | --- |
 | Builder | `step`, `builder` | the job's `startCommit` | the verified head, `job-ended.commit` (`built`) | `JobLaunch.ts`, `GateSettlement.ts` (`settleBuilt`) |
-| A round of the builder after a red gate or Customs check | `step`, `builder`, next round | the head the red was found on | the next hand-over's head | `GateSettlement.ts`, `BuildJobHold.ts` (`handoff-red`) |
-| Merge main into the tree, in Build and in Review | `step`, `merge-main-into-the-tree-in-build` or `-in-review` | the branch's head before the merge | the merge's commit; null on a conflict | `MainMergeRounds.ts`, `TargetCatchUps.ts` |
-| Builder fixes the merge | `step`, `builder-fixes-the-merge` | the branch's head before the merge | the resolution's head | `MainMergeRounds.ts` |
-| Reviewer, re-review, and each of their rounds | `step`, `reviewer` or `re-review` | the job's `startCommit` | the review's head, `job-ended.commit` | `ReviewOutcome.ts` |
+| A round of a running agent after a red gate or Customs check (its red hand-off) | that run's own, next round | the head the red was found on | the next hand-over's head | `GateSettlement.ts`, `BuildJobHold.ts` (`handoff-red`) |
+| Returned work that resumes a session in a new job: the reviewer fixing its own findings [147], the builder after the no of a reviewer without the code [175], a gate or hook after the agent's job ended | the resumed row's, a new run at round 1, `returnedBy` set | the job's `startCommit` | that job's end | `ReviewOutcome.ts`, stage 4's hook outcome, `DrivePass.ts` |
+| Merge main into the tree, in Build and in Review | `step`, `merge-main-into-the-tree-in-build` or `-in-review` | the branch's head before the merge | the merge's commit; null on a conflict | `TargetCatchUps.ts`, `MainMergeRounds.ts` |
+| Builder fixes the merge: a red hand-off of kind `merge-conflict` in a build or review job | `step`, `builder-fixes-the-merge` | the branch's head before the merge | the resolution's head | `TargetCatchUps.ts`, `MainMergeRounds.ts`, `BuildJobHold.ts` |
+| Reviewer, re-review | `step`, `reviewer` or `re-review` | the job's `startCommit` | the review's head, `job-ended.commit` or read (section 4.2) | `ReviewOutcome.ts` |
 | A hook with "May change the code" | `hook`, its `HookId` | the job's `startCommit` | the hook's head at its outcome | stage 4's hook launch and outcome (4.C, 4.D, 4.E) |
 | Bringing the branch up to date [129], each round [161] | `bring-up` | the job's `startCommit` | its head after its merge and its fixes | 5.G's bring-up, in place of `merge-update` |
-| The approval of the code, each review N [128], [130] | `person`, review N | the branch's commit as forge's repository has it when the approval starts [158] | the sign-off of the code (its `version`) | 5.G, 5.B (`merge-accept` today) |
+| The approval of the code, each review N [128], [130] | `person`, `approve-the-code`, review N | the branch's commit as forge's repository has it when the approval starts [158] | the sign-off of the code (its `version`); without one, a `person` end with the branch's commit then | 5.G, 5.B (`merge-accept` today), 5.C (a move by hand past it), `TicketControls.ts` (`ticket-abandon`) |
+| A hook done by User [51], [180] | `person`, its `HookId` | the branch's commit when the hook halts the ticket | its sign-off of the code; without one, a `person` end with the branch's commit then | 5.C, 5.B |
 | The Airlock's merge of the main line | `airlock`, `merge-main-in` | the commit the slot took | the merged tree's commit; null on a conflict | `AirlockMergeIn.ts`, `Airlocks.ts` |
-| An agent's change at the merge [130] | `airlock`, `agent-change` | the head before its turn | its head, `job-ended.commit` (`resolved`) | `AirlockAgents.ts`, `MergedTreeGating.ts` |
-| The conflict re-reviewer | `airlock`, `conflict-re-review` | the head before its turn | its head, `job-ended.commit` (`reviewed`) | `AirlockAgents.ts` |
+| An agent's change at the merge [130] | `airlock`, `agent-change` | the head before its turn | its head, read (section 4.2) | `AirlockAgents.ts`, `MergedTreeGating.ts` |
+| The Airlock's conflict re-reviewer | `airlock`, `conflict-re-review` | the head before its turn | its head, read (section 4.2) | `AirlockAgents.ts` |
 | What was merged | `airlock`, `landing` | the tree that lands | the target's new commit, `merge-landed.commit` | `AirlockLandings.ts` |
 | A move by hand that names a commit | `by-hand` | none | the named commit | `TicketControls.ts` (`ticket-abandon`, `ticket-deliver-by-hand`) |
 
 Not recorded: the steps of the Ticket phase (a snapshot of the main line, no branch), gate steps and prepare steps
 (they read the tree and never commit), a hook without "May change the code" (a snapshot [17]), a hook after Approve the
-code (never offered "May change the code" [163] D7), the edit session [40]. `CrossingStageSettlement.ts`, which the
-handoff names, went with 0.E [139].
+code (never offered "May change the code" [163] D7), the edit session [40]. The conflict re-reviewer of today's
+`merging-main` (`MainMergeRounds.ts`, `settleConflictReReviewer`) goes with 5.G: `MainMergeRounds.ts` is kept for the
+bring-up alone, which has no conflict re-review (5.G section 6, D25c). `CrossingStageSettlement.ts`, which the handoff
+names, went with 0.E [139].
 
 ## 3. The entry
 
@@ -70,7 +78,7 @@ interface CommitRecordedEntry {
   entry:      'commit-recorded';
   moment:     'start' | 'end';
   madeBy:     CommitMaker;
-  /** The full object name, 40 or 64 hex digits; null only on an end that has no commit (section 4.4). */
+  /** The full object name of a commit, 40 or 64 hex digits; null only on an end that has no commit (section 4.4). */
   commit:     string | null;
   /** On a start: the row or check whose no returned the work; null on an end and on a start the flow or User made. */
   returnedBy: ReturnedWorkSource | null;
@@ -82,7 +90,7 @@ type CommitMaker =
   | { kind: 'hook';     rowId: string;                runIdentity: string; round: number; jobId: string }   // a HookId
   | { kind: 'bring-up'; rowId: 'approve-the-code';    runIdentity: string; round: number; jobId: string }
   | { kind: 'airlock';  rowId: 'airlock-merge'; part: AirlockMergePart; runIdentity: string; round: number; jobId: string }
-  | { kind: 'person';   rowId: 'approve-the-code'; review: number; userId: 'USER' }   // a start only
+  | { kind: 'person';   rowId: string; review: number | null; userId: 'USER' }   // `approve-the-code` with its review, or a HookId
   | { kind: 'by-hand';  move: 'abandoned' | 'delivered-by-hand'; userId: 'USER' };    // an end only
 
 type CodeChangingStepRowId =
@@ -92,25 +100,31 @@ type CodeChangingStepRowId =
 type AirlockMergePart = 'merge-main-in' | 'agent-change' | 'conflict-re-review' | 'landing';
 
 type ReturnedWorkSource =
-  | { kind: 'row'; rowId: string }    // a gate step's StepKey, a hook's HookId, the reviewer
+  | { kind: 'row'; rowId: string }    // a gate step's StepKey, a merge row's FixedRowKey, a hook's HookId, the reviewer
   | { kind: 'customs' };
 ```
 
 - `rowId` is 1.A's stable id: a `StepKey`, a `FixedRowKey` or a `HookId` (1.A choice 3), so an entry names its step as
   a sign-off and a version do (2.A section 5).
 - `runIdentity` is [34]'s identity of the run, the same string the run's hand-over and its log records carry (2.A
-  section 5), so a reader joins a commit to the files the run delivered. Forge's own merge in a job carries that job's
-  run identity; `rowId` and `part` tell it from the agent's.
-- `round` counts from 1 within one run identity: 1 at the first launch, plus one for each resume that carries
-  returned work. Returned work that starts a new job is a new run identity at round 1 with `returnedBy` set.
+  section 5), so a reader joins a commit to the files the run delivered. A job that replaces another (a resume that
+  failed, a fresh agent) carries the replaced job's identity. Forge's own merge in a job carries that job's run
+  identity; `rowId` and `part` tell it from the agent's.
+- `round` counts from 1 within one run identity: 1 at the first launch, plus one for each red hand-off of the running
+  job. How often a row got returned work is the count of its starts with `returnedBy` set, across its runs; so the
+  record keeps "the round of returned work" (handoff 3.14) without a second counter.
 - `review` is N of `code-approval-notes-N.md`, the review's number (3.5): the person's start for review N is the
-  start of the run whose end is the N-th sign-off of the code.
+  start of the run whose end is the N-th sign-off of the code whose `approvalRowId` is `approve-the-code`. A sign-off
+  of the code at a hook done by User [180] is not counted. `review` is null for a hook done by User.
 - `userId` stays `USER` until people have an identity [49], [68].
 
 The writer's key order (2.A section 5.2, `TicketRecordFormat.ts`): `entry`, `moment`, `madeBy`, `commit`,
 `returnedBy`, `at`; in `madeBy`, `kind` first, then the fields in the order above; in `returnedBy`, `kind`, `rowId`.
-The ingestion refuses a `commit` that is not 40 or 64 lower-case hex digits, a `round` or `review` below 1, a `person`
-entry that is an end and a `by-hand` entry that is a start, each as `field-invalid` with its path, frozen in
+The ingestion refuses, with the field's path, in `TicketRecordProblem`'s codes: a `round` or a `review` below 1 as
+`not-a-whole-number-of-at-least` with `lowest: 1`; a `moment`, a `kind` or a `part` outside its words as
+`not-a-word-of`, and a `by-hand` start as `not-a-word-of` on its `moment` with the vocabulary `['end']`; a `commit`
+that is not 40 or 64 lower-case hex digits as the new code `not-a-commit`, worded in `TicketRecordProblemWording.ts`
+("is not the full name of a commit, 40 or 64 lower-case hexadecimal digits"). Each is frozen in
 `FrozenTicketRecordProblems.json` beside 2.B's cases. The format stays 1 (2.A section 5.4).
 
 ## 4. When entries are written, and in what order
@@ -122,53 +136,84 @@ Every entry is queued in a Board change and written by 2.A's write path: content
 to `TicketArtifactMoves.ts`:
 
 ```ts
-/** Queues one start or end of a round; refused for a held ticket, and a no-op when the record already holds it. */
+/** Queues one start or end of a round; throws `BoardRefusal` for a held ticket, as `TicketArtifactMoves.ts` does. */
 recordCommit(request: { ticketId: string; moment: 'start' | 'end'; madeBy: CommitMaker; commit: string | null;
-                        returnedBy: ReturnedWorkSource | null }, at: string): MoveResult;
+                        returnedBy: ReturnedWorkSource | null }, at: string): void;
 ```
 
-The same start or end is never written twice: an entry with the same `moment` and `madeBy` (round included) already
-in the record, as the Board opened it, or queued earlier in the change, makes the call a no-op. So a hold that runs
-again after a crash adds nothing.
+The same start or end is never written twice. For a run's maker, an entry with the same `moment`, `kind`, `rowId`,
+`part`, `runIdentity` and `round` (not `jobId`, which a replacing job changes) already in the record, as the Board
+opened it, or queued earlier in the change, makes the call a no-op. For a `person` maker, a start is a no-op while the
+row's last `person` entry is a start, and an end while it is an end. So a hold that runs again after a crash adds
+nothing.
 
 ### 4.2 Where each moment is read
 
 - **The first round's start** is the `startCommit` that `JobLaunch.recordJobStart` writes to the job folder's `start`
   file at the session's first launch, as today. The child launch runs after the pass's write (`DrivePass.ts:646`),
-  outside a hold, so the start is queued by the first hold after it: the pass that observes a running job of a run in
-  section 2 and finds no start entry for its round queues it. A start file that cannot be read is today's
+  outside a hold, so the start is queued by the first hold after it that appends anything for the ticket while the
+  round runs: the pass that observes the running job, the hold of a hand-over relayed mid-run [65] (2.E), or at the
+  latest the hold that ends it. Each of these queues the missing start before its own entries. The change never reads
+  a file (2.A section 6.2): the service reads the `start` file of each running job of a section 2 run before the
+  transaction, as 2.E reads the hand-over folder, and hands the commit in. A start file that cannot be read is today's
   `StoredFileUnreadable` path and queues nothing.
-- **A later round's start** is the head the returned work was found on: the hold that hands the work back (the red
-  gate or Customs check in `GateSettlement.ts` and `BuildJobHold.ts`, a hook's returned work in stage 4's outcome)
-  queues the round's end and the next round's start together, both from one read of the head. Nothing moves the branch
-  between that hold and the resume: the agent is stopped and forge commits nothing there.
-- **An end** is the commit the settling hold already has: `job-ended.commit` for `built`, `reviewed`,
-  `does-not-hold`, `round-granted`, `resolved`, `landed` and `integrated`; the merge's commit for forge's own merge;
-  `merge-landed.commit` for the landing.
+- **A later round's start** is the head the returned work was found on: the red hand-off of the running job (the red
+  gate or Customs check in `GateSettlement.ts` and `BuildJobHold.ts`) queues the round's end and the next round's start
+  together, both from one read of the head. Nothing moves the branch between that hold and the resume: the agent is
+  stopped and forge commits nothing there.
+- **A red hand-off of kind `merge-conflict`** is no round of the builder or the reviewer. In a build or review job it
+  queues the merge row's null end and the start of `builder-fixes-the-merge`, from the head before the merge, with
+  `returnedBy` the merge row (`merge-main-into-the-tree-in-build` or `-in-review`); its end is the resolution's head,
+  queued by the hold that settles the resolution. `BuildJobHold.ts`'s rule for a red round skips this kind. In a
+  `bring-up` job (5.G section 6) the conflict is part of the bring-up's round and adds no entry.
+- **Returned work in a new job.** A no that ends the agent's job and resumes a session in a new job (the reviewer's
+  `does-not-hold` [147], the builder's resumption under [175], a gate or hook after the job ended) starts a new run.
+  Its start is queued as a first round's start, and the pass takes `returnedBy` from the ended job whose session the
+  new job carries on (`JobResumption.lastEndedPredecessorOf`): a reviewer's `does-not-hold` gives the reviewer's row,
+  a hook's returned work its `HookId`, a gate's red the gate step's `StepKey`.
+- **A replaced job.** A job that ends `replaced` (`JobResumption.ts:105`, a resume that failed; `BuildJobHold.ts:89`
+  and `JobControls.ts`, a fresh agent) writes no end, and the fresh job that replaces it continues its run identity and
+  round: the start already queued, at the first launch or by the red hand-off before it, stays the round's start, and
+  the fresh job's own `start` file queues nothing (section 10, reading 9).
+- **An end** is the commit the settling hold has where `job-ended.commit` names a commit (`built`, `round-granted`,
+  `landed`, `integrated`, and `reviewed` and `does-not-hold` from `ReviewOutcome.ts:170` to `:191`), the merge's commit
+  for forge's own merge, and `merge-landed.commit` for the landing. Where it does not, the service reads the worktree's
+  head before the hold (`rev-parse --verify HEAD^{commit}`) and hands it in, and a head it cannot read is written as
+  `commit: null`. The sites: `ReviewOutcome.ts:222` and `:237` (`actOnWaiverAnswer`, no commit), 5.H's;
+  `MainMergeRounds.ts:215` (`?? ''`), `AirlockAgents.ts:160` and `:221` (`?? ''`) and `MergedTreeGating.ts:100`
+  (`?? treeId`, a tree, not a commit), 5.G's. An empty string or a tree name is never written as a commit.
 - **The person's start** is read when the approval of the code starts: `rev-parse --verify
-  refs/heads/<ticket branch>^{commit}` in the main checkout, before the hold that starts the approval (5.G's move),
-  which queues it. Asked again after the merge [130], [160], the start is the commit put before User, as 5.G names it.
-- **The person's end** is the sign-off of the code that 5.G queues, with the commit the accept took (5.B's command).
-  No `commit-recorded` end is added beside it.
+  refs/heads/<ticket branch>^{commit}` in the main checkout, before the hold that logs `code-review-started` (5.G
+  section 3), which queues it. Asked again after the merge [130], [160], the start is the commit put before User, as
+  5.G names it. A hook done by User is read the same way before the hold that halts the ticket at it.
+- **The person's end** is the sign-off of the code that 5.G queues, with the commit the accept took (5.B's command); no
+  `commit-recorded` end is added beside it. Where the approval or the User-done hook ends without a sign-off of the
+  code (a move by hand past it [12], returned work that takes the ticket out of it, `ticket abandon`), the hold that
+  moves the ticket on queues a `person` end with the branch's commit, read as the start is.
 
 ### 4.3 The order
 
 - Entries are appended in the order the moments happen. One thing happens to a ticket at a time [10], so the runs of
-  one ticket never overlap, and the record reads start, end, start, end. A later run of a row, and a later round of a
-  run, is appended after the earlier one; nothing is rewritten [133].
-- Within one hold, the end of a round comes before what the round handed over (its `artifact-version` and
-  `artifact-withdrawn` entries), and the next round's start after both.
+  one ticket never overlap, and the record reads start, end, start, end, where a person's run is closed by its end or
+  by the next sign-off of the code at its row. A later run of a row, and a later round of a run, is appended after the
+  earlier one; nothing is rewritten [133].
+- What a round hands over (its `artifact-version` and `artifact-withdrawn` entries) sits between its start and its
+  end: a hand-over relayed mid-run is written by its own hold, after the start it queued. Within a hold that does
+  several, the round's hand-over comes first, then its end, then the next round's start.
 - A round's start queued late, by the hold that ends it, still precedes its end.
-- The Airlock's parts follow each other in one merge: `merge-main-in`, then an `agent-change` and a
-  `conflict-re-review` where the merge needed them, then `landing`. A merge asked again [160] adds the person's review
-  N+1 and, where `main` moved, a second `merge-main-in` before the landing.
+- The Airlock's parts follow each other in one take of the slot: `merge-main-in`, then an `agent-change` and a
+  `conflict-re-review` where the merge needed them, then `landing`. Asked again [160], the hold that asks queues the
+  ends of the slot's parts and the slot is given up (5.G section 7); after the new sign-off the next take of the slot
+  is a new merge job, so a new run identity, with its own `merge-main-in` and `landing`.
 
 ### 4.4 Ends without a commit
 
 An end is written for every round that started, whatever the outcome, by the hold that logs its end (`job-ended`, the
-red hand-back, the hook's outcome). Its `commit` is the head forge read at that hold; it is null where there is no
-commit to read: a merge stopped on a conflict, a worktree that is gone, a job that is lost. A reader takes a start with
-no end before the next start as a round cut off by a crash that no hold settled (section 10, reading 5).
+red hand-back, the hook's outcome); a round continued by a replacing job ends with that job. Its `commit` is the head
+forge read at that hold; it is null where there is no commit to read: a merge stopped on a conflict, a worktree that is
+gone, a job that is lost. A person's run ends with its sign-off of the code or its `person` end. A reader takes a run
+start with no end before the next start, and a person start with neither, as a round cut off by a crash that no hold
+settled (section 10, reading 5).
 
 ### 4.5 A held ticket
 
@@ -182,7 +227,7 @@ the branch's history (`WorkerProfiles.ts`: no `rebase`, `reset`, `commit --amend
 
 A ticket on main, built, returned once by the build gates, merged with main in Review, reviewed with a fix over the
 re-review threshold, brought up to date, approved with User's own commit, fixed by an agent at the merge over Approve
-the code's threshold, approved again and merged. Commits `A` to `J`; run identities shortened:
+the code's threshold, approved again and merged, `main` not having moved. Commits `A` to `J`; run identities shortened:
 
 | # | Entry | Commit |
 | --- | --- | --- |
@@ -194,13 +239,14 @@ the code's threshold, approved again and merged. Commits `A` to `J`; run identit
 | 7, 8 | start and end, `step` `reviewer`, `run-2` | `D`, `E` |
 | 9, 10 | start and end, `step` `re-review`, `run-3` | `E`, `F` |
 | 11, 12 | start and end, `bring-up`, `run-4` round 1 | `F`, `G` |
-| 13 | start, `person`, review 1 | `G` |
+| 13 | start, `person` `approve-the-code`, review 1 | `G` |
 | 14 | `sign-off`, the code, `approve-the-code` | `H`, User's commit |
 | 15, 16 | start and end, `airlock` `merge-main-in`, `run-5` | `H`, null (a conflict) |
-| 17, 18 | start and end, `airlock` `agent-change`, `run-6` | `H`, `I` |
-| 19 | start, `person`, review 2 | `I` |
+| 17, 18 | start and end, `airlock` `agent-change`, `run-6` | `H`, `I` (the end queued by the hold that asks again) |
+| 19 | start, `person` `approve-the-code`, review 2 | `I` |
 | 20 | `sign-off`, the code, `approve-the-code` | `I` |
-| 21, 22 | start and end, `airlock` `landing`, `run-5` | `I`, `J`, main's new commit |
+| 21, 22 | start and end, `airlock` `merge-main-in`, `run-7`, the next take of the slot | `I`, `I` (the branch already holds main's tip) |
+| 23, 24 | start and end, `airlock` `landing`, `run-7` | `I`, `J`, main's new commit |
 
 ## 5. Keeping the commits reachable
 
@@ -208,10 +254,12 @@ the code's threshold, approved again and merged. Commits `A` to `J`; run identit
 
 ### 5.1 The refs
 
-- **One ref per recorded commit**, `refs/<program>/kept/<ticket branch>/<commit>`: `<program>` is
-  `PRODUCT_NAMES.PROGRAM` (`forge` for this build, `agent-progress` released), `<ticket branch>` is
-  `BranchNames.ticketBranchOf(ticketNumber)`, so a tracker with a branch namespace keeps under
-  `refs/forge/kept/forge/web/ticket-003/`, and two trackers that share a repository never share a ref.
+- **One ref per recorded commit**, `refs/<program>/kept/<tracker id>/<ticket number>/<commit>`: `<program>` is
+  `PRODUCT_NAMES.PROGRAM` (`forge` for this build, `agent-progress` released); `<tracker id>` is the tracker
+  progress's `trackerId`, a UUID made once at `init` (`cli/adoption/init/InitCommand.ts:135`) and the key that tells
+  the trackers of one repository apart in `RepositoryLandings.ts`; `<ticket number>` is 2.A's `TicketNumber`. Neither
+  changes for a tracker and a ticket, so a later branch namespace leaves the refs where they are, and two trackers that
+  share a repository never share a ref (section 10, reading 12).
 - **Every commit the record names is kept:** each `commit-recorded` entry's commit and each code sign-off's version.
 - **Named by its commit,** a ref is its own check: a ref whose target differs from its name was moved, and recording
   the same commit twice (an end and the next start) makes one ref.
@@ -232,19 +280,22 @@ the code's threshold, approved again and merged. Commits `A` to `J`; run identit
   the main checkout with an `update <ref> <commit>` line per commit, one transaction, idempotent because the name is the
   commit. Entry first, ref second: the commit is still on its branch or in its worktree when its entry is written, and
   git keeps an unreachable object for at least `gc.pruneExpire` (two weeks by default), so the seconds between the two
-  lose nothing. Anything that rewrites or removes a branch runs after the hold that recorded its commits, and so after
-  their refs: the landing's cleanup, the abandon's cleanup, and 5.G's reset of an abandoned bring-up, where 5.G resets
-  [161].
-- **A commit that cannot be kept** (git fails, or the commit is gone) leaves the hold standing. It is logged as
-  `recorded-commit-not-kept` with the ticket, the commit and git's problem, and Hephaestus tries again: at each start,
-  and at the pass after a failed keep, it lists `refs/<program>/kept/` once and keeps every commit the records of open
-  tickets name that has no ref (section 10, reading 7).
-- **Dropped with the record.** Where 2.A's write path removes a ticket (`removeTicket` after `commitHold`: `clear`, and
-  the leftover record a filing replaces), the tracker pipeline then drops the ticket's refs: one `for-each-ref` of
-  `refs/<program>/kept/<ticket branch>/` and one `update-ref --stdin` with a `delete` line each. A crash between the two
-  leaves refs that no record names; the next `clear`, or the next filing of that number, drops them, as 2.A's leftover
-  record is removed. Abandoned and delivered tickets keep their record, so they keep their refs; pruning old tickets is
-  a later round [166].
+  lose nothing. Anything that rewrites or removes a branch runs after the hold that recorded its commits and after the
+  keep was tried: the landing's cleanup, the abandon's cleanup, and 5.G's reset of an abandoned bring-up.
+- **A commit that cannot be kept** (git fails, or the commit is gone) leaves the hold standing and the flow going on,
+  the cleanup above included. It is logged as `recorded-commit-not-kept` with the ticket, the commit and git's
+  problem. Hephaestus repairs it: at each start, and at the pass after a failed keep, it lists `refs/<program>/kept/
+  <tracker id>/` once, reads the record of every ticket that has one, delivered and abandoned tickets included, and
+  keeps every commit a record names that has no ref. A commit whose branch was removed meanwhile is unreachable but
+  still in the repository until `gc.pruneExpire` passes, so the next pass keeps it (section 10, reading 7).
+- **Dropped with the record**, after the hold, for each ticket the write removed, and before the same write's keeps:
+  for `clear`, each ticket of `queue.removedTickets`, which 2.A removes after `commitHold` (`TicketArtifacts.ts:231`);
+  for a filing that starts a record, each `startsRecord` ticket of the queue, whose leftover record 2.A removes before
+  the hold (`TicketArtifacts.ts:216`). A drop is one `for-each-ref` of `refs/<program>/kept/<tracker id>/<ticket
+  number>/` and one `update-ref --stdin` with a `delete` line each. A crash before the drop leaves refs that no record
+  names; the next `clear`, or the next filing of that number, drops them, as 2.A's leftover record is removed.
+  Abandoned and delivered tickets keep their record, so they keep their refs; pruning old tickets is a later round
+  [166].
 
 ### 5.3 The library
 
@@ -256,11 +307,22 @@ function keptRefsUnder(repositoryDirectory: string, refPrefix: string): KeptRefs
 function dropKeptRefs(repositoryDirectory: string, refPrefix: string): DropOutcome;
 ```
 
-Forge's side, `apps/forge/src/services/ticket-commits/TicketCommitRefs.ts`, composes the prefix from the program and
-`BranchNames`, picks the commits from the queued entries, and logs. Its integration spec, beside
-`RefSnapshot.integration.spec.ts`, shows a kept commit resolving after its branch is deleted with `-D` and
-`git gc --prune=now`, the refs listed by `for-each-ref`, absent from `git push --dry-run --all` to a scratch bare
-remote, and gone after the drop.
+Forge's side, `apps/forge/src/services/artifact-storage/TicketCommitRefs.ts`, composes the prefix from the program,
+the tracker id and the ticket number, picks the commits from the queued entries, and logs. It sits in the
+artifact-storage layer, which `architecture/ImportDirection.spec.ts` places below every service (`BELOW_EVERY_SERVICE`),
+so `TrackerPipeline.ts` (tracker-service) and Hephaestus's sweep reach it, and it reaches `lib/git/`; no new layer is
+needed. Its integration spec, `src/lib/git/KeptCommitRefs.integration.spec.ts` beside `RefSnapshot.integration.spec.ts`,
+shows a kept commit resolving after its branch is deleted with `-D` and `git gc --prune=now`, the refs listed by
+`for-each-ref`, absent from `git push --dry-run --all` to a scratch bare remote, and gone after the drop. It is listed
+in `BOUNDARY_SPECS` (`src/testing/BoundarySpecs.ts`) under `src/lib/git/GitProcess.ts`, which
+`architecture/RealSystemSpecs.spec.ts` checks, and its answers are recorded with `bun run record
+src/lib/git/GitProcess.ts` on a real machine, the recording committed under `src/testing/recordings/darwin/`.
+
+**The recorded git of the default specs.** `RecordedBoundariesGuard.ts` fails a default spec whose git call has no
+recorded answer, and the new calls run in every drive spec that settles a build, a review or a merge: `update-ref
+--stdin` after each recording hold, `rev-parse --verify HEAD^{commit}` where an end is read, `rev-parse` of the branch
+when a person's run starts or ends, `for-each-ref` for the sweep and the drop. Their answers go into the flow stages of
+`src/testing/RecordedGitFlow.ts` and `RecordedGitScenarioCalls.ts`, recorded as above.
 
 ### 5.4 Customs
 
@@ -273,14 +335,19 @@ launch snapshot. What it gives up is small: no gate, landing or launch reads tho
 
 ## 6. `meta.json` served to a run
 
-- **The answer.** `readFilesForRun` (2.A section 6.3) answers a `kept-by-forge` entry `meta.json` (1.A section 3.4)
-  with the record's bytes as the storage holds them at the call, the seal included: every entry written before the
-  call, `version: null`, `keptByForge: true`. A hook given it at its launch sees what the steps before it recorded, and
-  not its own start, which the hold after its launch writes. That is "as it stands at that moment" [131], [135]. A
-  record that reads other than `read` holds the ticket, and the run does not start (`heldBy`).
-- **Only by name.** A `delivered-file` entry never matches `meta.json`, with `*` or without: forge's files are offered
-  only under "Kept by forge" and never by default [137]; 5.A refuses `meta.json` and the notes in a Delivers entry
-  [156].
+- **The request.** `FilesForRunRequest` (`@types/TicketArtifact.ts:39`) holds `namedFiles`, plain names where `*`
+  matches any run of characters. It gains `keptByForge: readonly 'meta.json'[]`, the run's `kept-by-forge` entries
+  (1.A section 3.4), filled by its callers in `TicketArtifacts.ts` and stage 4's launch from the run's Context or Reads.
+  `namedFiles` is matched against the stored files alone, as today; `meta.json` is answered only through
+  `keptByForge`.
+- **The answer.** `readFilesForRun` (2.A section 6.3) answers `meta.json` in `keptByForge` with the record's bytes as
+  the storage holds them at the call, the seal included: every entry written before the call, `version: null`,
+  `keptByForge: true`. A hook given it at its launch sees what the steps before it recorded, and not its own start,
+  which the hold after its launch writes. That is "as it stands at that moment" [131], [135]. A record that reads
+  other than `read` holds the ticket, and the run does not start (`heldBy`).
+- **Only by name.** A `delivered-file` entry never matches `meta.json`, with `*` or without, since `namedFiles` never
+  sees it: forge's files are offered only under "Kept by forge" and never by default [137]; 5.A refuses `meta.json`
+  and the notes in a Delivers entry [156].
 - **No earlier state** [133]: the record has no version, and `readArtifact` with a version answers `not-delivered` for
   it. 2.A section 10 keeps no earlier state of it.
 - **Not a version that decides a hook's runs** [135]: `Playbook.ts` leaves `meta.json` out of the versions a hook reads,
@@ -291,63 +358,85 @@ launch snapshot. What it gives up is small: no gate, landing or launch reads tho
 
 ## 7. The `commit` of the ticket's state
 
-Today the move to `in-review` writes `branch` and `commit` into the ticket file's frontmatter (`settleBuilt`,
+Today the move to `in-review` writes `branch` and `commit` into the ticket's state (`settleBuilt`,
 `TicketMoves.ts:243`), and `ticket abandon` and `ticket deliver-by-hand` take a `commit` option
-(`TicketControls.ts:114`, `:139`). 2.A moved the field into `StoredTicketState` "until 5.H's record replaces it". Its
-readers are display only: `ticket show` (`cli/tickets/TicketReadingSubcommands.ts:61`), the board document's `commit`
-(`adapters/board-document/utils/BoardPageMappingUtil.ts:113`), and Gaia's detail fact
-(`apps/gaia/src/adapters/forge-api/utils/BoardMapUtil.ts:154`, `page/board/views/detail-panel/RowDetailModel.ts:200`).
+(`TicketControls.ts:114`, `:139`). 2.D built the state as `TICKET_STATE_FORMAT`
+(`adapters/ticket-states/constants/TicketStateFormat.ts`, `VERSION: 1`, `'commit'` among its `OPTIONAL_KEYS`), read
+and written by `TicketStateFile.ts` (its optional text keys include `'commit'`), with the domain field
+`TicketFrontmatter.commit` (`@types/Ticket.ts:54`). Its readers are display only: `ticket show`
+(`cli/tickets/TicketReadingSubcommands.ts:61`); the board document's `commit`
+(`adapters/board-document/utils/BoardPageMappingUtil.ts:113`) in the contract
+(`packages/forge-contracts/@types/BoardPageDocuments.ts:105`); Gaia's mappers and type
+(`apps/gaia/src/adapters/forge-api/utils/BoardMapUtil.ts:154`, `apps/gaia/src/adapters/page-api/BoardDocumentMapUtil.ts:379`,
+`apps/gaia/src/shared/@types/board/BoardTicket.ts:114`) and its detail fact
+(`page/board/views/detail-panel/RowDetailModel.ts:200`). Gaia's deliver-by-hand dialog sends a free-text commit
+(`page/board/views/detail-panel/TicketMoves.tsx:82` to `:98`, through `BoardCommandMapUtil.ts:387` and forge's
+`BoardCommandMappingUtil.ts:262`).
 
-- `commit` leaves `StoredTicketState` and the domain's `frontmatter`; `TICKET_STATE_FORMAT_VERSION` becomes 2, and a
-  state of format 1 is refused and set up again [46].
+- `'commit'` leaves `TICKET_STATE_FORMAT.OPTIONAL_KEYS`, `TicketStateFile.ts` and `TicketFrontmatter`; the format stays
+  1, as the record's does, since nothing is released between stages [46] and this format is new in the run, and the
+  frozen state problems (`FrozenTicketStateProblems.json`) are taken again where they name it.
 - `settleBuilt` passes no commit to the move; the builder's end entry holds it.
-- `ticket abandon --commit` and `ticket deliver-by-hand --commit` record a `by-hand` end entry and keep its ref
-  (section 10, reading 3).
+- `ticket abandon --commit` and `ticket deliver-by-hand --commit` record a `by-hand` end entry and keep its ref, and a
+  commit that does not resolve is refused (section 10, reading 3). Gaia's dialog shows that refusal as it shows any
+  refused command.
 - `ticket show` prints the ticket's last recorded commit, read from its record through forge's side: the last
   `commit-recorded` entry with a commit, or the last code sign-off where that is later.
-- The board document's `commit` and Gaia's "commit" fact go (section 10, reading 2).
+- The board document's `commit`, the contract's field, Gaia's mappers' and type's `commit` and Gaia's "commit" fact go
+  (section 10, reading 2). Per `packages/forge-contracts/README.md` ("Versions") a removed field is a package major
+  bump; 9.C's raise of the run's versions absorbs it.
 
 ## 8. Who builds what
 
 5.H owns, in stage 5: this note; `apps/forge/src/domain/tracker-model/TicketCommits.ts` with its spec, beside
 `TicketDocuments.ts`; `apps/forge/src/lib/git/KeptCommitRefs.ts` with its integration spec;
-`apps/forge/src/services/ticket-commits/TicketCommitRefs.ts`; the port of 2.B for the part of `meta.json` that holds
+`apps/forge/src/services/artifact-storage/TicketCommitRefs.ts`; the port of 2.B for the part of `meta.json` that holds
 commits and for the answer of `readFilesForRun` that serves `meta.json`; `apps/forge/src/services/hephaestus/JobLaunch.ts`,
 `GateSettlement.ts`, `apps/forge/src/services/lifecycle/ReviewOutcome.ts`. It takes 5.G's lines for `GateSettlement.ts`
 and `ReviewOutcome.ts` (a passing review or a gated build no longer moves its job to `merging-main`).
 
 | Part | Package |
 | --- | --- |
-| The entry's type, ingestion, writer keys and frozen problems; `recordCommit`; the builder's, the reviewers' and their rounds' entries; the start from the job's `start` file; the refs made, swept and dropped; the Customs exemption; `meta.json` in `readFilesForRun`; `commit` out of the ticket's state | 5.H |
-| `Board.ts`'s delegation to `TicketCommits`; the log record `recorded-commit-not-kept`; `Playbook.ts` leaving `meta.json` out of a hook's versions [135]; the accept's commit kept and queued as the sign-off's version; the `by-hand` entries in `TicketControls.ts`; the end to end case | 5.B, on 5.H's lines |
-| The entries of forge's merges in Build and Review, Builder fixes the merge, the bring-up, the person's start, the Airlock's parts and the landing, in `MainMergeRounds.ts`, `TargetCatchUps.ts`, `AirlockAgents.ts`, `AirlockLandings.ts`, `MergedTreeGating.ts`, `Airlocks.ts` and the bring-up's file | 5.G, on 5.H's lines |
+| The entry's type, ingestion, writer keys and frozen problems with `not-a-commit`; `recordCommit`; the builder's, the reviewers' and their rounds' entries, returned work in a new job, a replaced job; the start from the job's `start` file, read before the transaction; the ends read where `job-ended` has no commit in `ReviewOutcome.ts`; the refs made, swept and dropped; the Customs exemption; `meta.json` in `readFilesForRun` and `keptByForge`; `commit` out of the ticket's state | 5.H |
+| `Board.ts`'s delegation to `TicketCommits`; the log record `recorded-commit-not-kept`; `Playbook.ts` leaving `meta.json` out of a hook's versions [135]; the accept's commit kept and queued as the sign-off's version; the `by-hand` entries in `TicketControls.ts`; the person's end at `ticket abandon`; the end to end case | 5.B, on 5.H's lines |
+| The person's start and end at a hook done by User and at a move by hand past an approval or a hook | 5.C, on 5.H's lines |
+| The entries of forge's merges in Build and Review, Builder fixes the merge, the bring-up, the person's start, the Airlock's parts and the landing, in `MainMergeRounds.ts`, `TargetCatchUps.ts`, `AirlockMergeIn.ts`, `AirlockAgents.ts`, `AirlockLandings.ts`, `MergedTreeGating.ts`, `Airlocks.ts` and the bring-up's file | 5.G, on 5.H's lines |
 | A hook's Context and Reads naming `meta.json`, refused in a step's Context and an approval's lists | 5.A |
-| `meta.json`, "Kept by forge", in a hook's menu; the board document without `commit` | 5.E |
-| The hook menu's last entry drawn; Gaia's "commit" fact removed | 5.F |
+| `meta.json`, "Kept by forge", in a hook's menu; the board document and the contract without `commit` | 5.E |
+| The hook menu's last entry drawn; Gaia's "commit" fact, mappers' and type's field removed; the dialog's refusal of a commit that does not resolve | 5.F |
 
 **Lines 5.H hands.** To 5.B: `Board.recordCommit`, delegating to `TicketCommits`; the log record
 `recorded-commit-not-kept` (`ticketId`, `commit`, `problem`) in `LogRecord.ts` and `LogRecordSchema.ts`; in
 `Playbook.ts` the versions a hook reads without `meta.json` [135]; in `AirlockControls.ts` (`merge-accept`) the
 commit taken is resolved before the hold and its ref kept with the sign-off; in `TicketControls.ts` the `by-hand`
 entry for `ticket-abandon` and `ticket-deliver-by-hand` with the refusal of a commit that does not resolve, and its
-wording; in the command files and `docs/cli.md`, `ticket show`'s line. To 5.G: each site of the table in section 2
-that is 5.G's, with the moment, the maker and where its commit is read; the order of section 5.2 (the bring-up's end
-and its ref before any reset). To 5.A: the refusal's exception for `meta.json` in a hook's Context or Reads. To 5.E:
-the `kept-by-forge` entry `meta.json` in a hook's menu, and the board document's `commit` removed. To 5.F: that menu
-entry drawn last, and the detail fact removed.
+wording, and the `person` end where `ticket-abandon` ends an approval; in the command files and `docs/cli.md`,
+`ticket show`'s line. To 5.C: in `TicketByHandControls.ts` and its halt, the `person` start where a hook done by User
+halts the ticket and the `person` end where a move by hand leaves an approval or such a hook without a sign-off of the
+code. To 5.G: each site of the table in section 2 that is 5.G's, with the moment, the maker and where its commit is
+read; the `merge-conflict` hand-off as `builder-fixes-the-merge` in `TargetCatchUps.ts` and as part of the bring-up's
+round in `MainMergeRounds.ts`; the ends read where `job-ended` has no commit (`MainMergeRounds.ts:215`,
+`AirlockAgents.ts:160` and `:221`, `MergedTreeGating.ts:100`); the ends of the slot's parts in the hold that asks again,
+and the next take of the slot as a new run (5.G section 7); the order of section 5.2 (the bring-up's end and its ref
+before any reset). To 5.A: the refusal's exception for `meta.json` in a hook's Context or Reads. To 5.E: the
+`kept-by-forge` entry `meta.json` in a hook's menu, and the board document's `commit` removed with the contract's
+field. To 5.F: that menu entry drawn last, the detail fact and Gaia's `commit` field removed (`BoardMapUtil.ts`,
+`BoardDocumentMapUtil.ts`, `BoardTicket.ts`), and the refusal shown in `TicketMoves.tsx`'s dialog.
 
 **Files that no package of stage 5 names**, proposed owners, for the stage's cut:
 
 | File | Why it changes | Proposed owner |
 | --- | --- | --- |
-| `apps/forge/src/domain/tracker-model/@types/TicketRecord.ts`, `apps/forge/src/adapters/ticket-record/` (`TicketRecordIngestion.ts`, `TicketRecordWriter.ts`, `constants/TicketRecordFormat.ts`, `TicketRecordProblemWording.ts`, `FrozenTicketRecordProblems.json`) | The entry `commit-recorded` | 5.H |
-| `apps/forge/src/services/artifact-storage/TicketArtifacts.ts` | `meta.json` in `readFilesForRun` | 5.H |
-| `apps/forge/src/services/tracker/TrackerPipeline.ts` | Refs kept after the hold, dropped after `removeTicket` | 5.H |
+| `apps/forge/src/domain/tracker-model/@types/TicketRecord.ts`, `apps/forge/src/adapters/ticket-record/` (`TicketRecordIngestion.ts`, `TicketRecordWriter.ts`, `constants/TicketRecordFormat.ts`, `TicketRecordProblemWording.ts`, `FrozenTicketRecordProblems.json`) | The entry `commit-recorded`; the code `not-a-commit` | 5.H |
+| `apps/forge/src/domain/tracker-model/@types/TicketArtifact.ts`, `apps/forge/src/services/artifact-storage/TicketArtifacts.ts` and the request's callers | `keptByForge` in `FilesForRunRequest`; `meta.json` in `readFilesForRun` | 5.H |
+| `apps/forge/src/services/tracker/TrackerPipeline.ts` | Refs kept after the hold, dropped after it for removed and refiled tickets | 5.H |
 | `apps/forge/src/services/lifecycle/CustomsRefMovesCheck.ts` | The kept namespace exempt | 5.H |
-| `apps/forge/src/services/hephaestus/BuildJobHold.ts`, `DrivePass.ts` | A red round's end and next start; the first round's start queued by the pass | 5.H |
-| The ticket state's ingestion and writer (2.D's, `<data>/ticket-states/<number>.json`), `TicketMoves.ts`'s `commit` field | `commit` out, format 2 | 5.H, with 5.B's line for `TicketMoves.ts` |
+| `apps/forge/src/services/hephaestus/BuildJobHold.ts`, `DrivePass.ts`, `JobResumption.ts` | A red round's end and next start, `merge-conflict` skipped; the first round's start queued by the pass; `returnedBy` from the predecessor; a replaced job's run carried on | 5.H |
+| `apps/forge/src/services/hephaestus/AirlockMergeIn.ts` | The Airlock's `merge-main-in` entries | 5.G, on 5.H's lines |
+| `apps/forge/src/adapters/ticket-states/constants/TicketStateFormat.ts`, `TicketStateFile.ts`, `FrozenTicketStateProblems.json`, `apps/forge/src/domain/tracker-model/@types/Ticket.ts`, `TicketMoves.ts`'s `commit` field | `commit` out, format 1 kept | 5.H, with 5.B's line for `TicketMoves.ts` |
 | `apps/forge/cli/tickets/TicketReadingSubcommands.ts` | `ticket show` prints the last recorded commit | 5.H |
-| Stage 4's hook outcome file (4.D) and launch files (4.C, 4.E) | The hook's start and end entries | 5.H, as lines only: the launch itself does not change (handoff, 5.H) |
+| `apps/forge/src/testing/BoundarySpecs.ts`, `RecordedGitFlow.ts`, `RecordedGitScenarioCalls.ts`, `src/testing/recordings/darwin/src__lib__git__GitProcess.ts.json` | The new spec listed; the new git calls answered and recorded | 5.H |
+| Stage 4's hook outcome file (4.D) and launch files (4.C, 4.E) | The hook's start and end entries, returned work's `returnedBy` | 5.H, as lines only: the launch itself does not change (handoff, 5.H) |
 
 **The frozen table** (`FrozenOneTicketRoute.json`, 0.C section 7): the package that takes the tables again last in the
 stage writes 5.H's amendments, named `5.H` with [131] and [166]: in all thirteen variants an added `update-ref --stdin`
@@ -356,29 +445,45 @@ with merge approval an added `rev-parse` of the ticket's branch when the approva
 Hephaestus's start adds a `for-each-ref` at the drive's first point.
 
 **Tests.** The example of section 4.6 driven on the build job drive, its entries compared in order; a red round's two
-entries from one read; a crash between a start and its hold, and between an end's hold and its ref, each repaired by
-the next pass; a held ticket's round settled once it is usable; `readFilesForRun` with `meta.json` at a hook's launch,
+entries from one read; a hand-over relayed mid-run before the first pass, its start queued first and its versions
+between start and end; a reviewer's `does-not-hold` and a [175] builder resumption, each a new run with `returnedBy`;
+a resume that fails and a fresh agent, the fresh job adding no start and the round ending once; a hook after the build
+with "May change the code" that commits, its start and end in the record and the commit kept; a merge of the main
+line that conflicts in `TargetCatchUps.ts` (5.G's line), its null end, then `builder-fixes-the-merge`'s start and end
+and no builder round; an end where `job-ended` has no commit (`actOnWaiverAnswer`) read from the worktree, and none
+written as `''`; an approval ended by `ticket abandon`, with its `person` end; a hook done by User that signs off the
+code, review 1 still numbered 1 at the approval; a crash between a start and its hold, and between an end's hold and
+its ref, each repaired by the next pass; a keep that fails at the landing, the branch deleted, the commit kept by the
+next pass; a held ticket's round settled once it is usable; `readFilesForRun` with `meta.json` at a hook's launch,
 every earlier entry and not its own start; a hook reading only `meta.json` run once per pass while the record grows;
-a `delivered-file` entry `*` that leaves `meta.json` out; refs kept, resolving after the branch is gone, not pushed,
-dropped by `clear`; a leftover ref dropped at the number's next filing; a job of another ticket not refused by Customs
-when a kept ref appears in its turn; `ticket show` and `ticket abandon --commit` as section 7 says. The stage's "End
-to end" spec gains one case, which 5.B writes: a hook that names `meta.json` is launched with the entries written
-before its start.
+a `namedFiles` entry `*` that leaves `meta.json` out; refs kept, resolving after the branch is gone, not pushed,
+dropped by `clear`; a leftover ref dropped at the number's next filing; a branch namespace taken after delivered
+tickets, their refs still dropped by `clear`; two trackers of one repository with the same ticket number keeping
+separate refs; a job of another ticket not refused by Customs when a kept ref appears in its turn; `ticket show` and
+`ticket abandon --commit` as section 7 says. The stage's "End to end" spec gains one case, which 5.B writes: a hook
+that names `meta.json` is launched with the entries written before its start.
 
 ## 9. The run's own
 
 Mechanics this note decides, listed so a reviewer can find them:
 
-- The entry `commit-recorded` with `moment`, `madeBy`, `commit`, `returnedBy`, `at`, its key order and its refusals;
-  the format stays 1.
-- A run's round: a first launch or a resume carrying returned work; other resumes continue a round.
-- The first round's start comes from the job folder's `start` file and is queued by the first hold that finds it; a
-  later round's start and the previous end come from one read in the hold that hands the work back.
-- Within a hold: a round's end, then what it handed over, then the next start.
-- One ref per commit, `refs/<program>/kept/<ticket branch>/<commit>`, made after the hold in one `update-ref --stdin`,
-  dropped after `removeTicket`; a sweep at Hephaestus's start and after a failed keep.
-- `meta.json` served with its seal, `version: null`, matched only by its `kept-by-forge` entry.
-- `TICKET_STATE_FORMAT_VERSION` 2 without `commit`.
+- The entry `commit-recorded` with `moment`, `madeBy`, `commit`, `returnedBy`, `at`, its key order and its refusals,
+  with the new code `not-a-commit`; the format stays 1.
+- A run's round: a first launch or a red hand-off of the running job; other resumes continue a round; a replacing job
+  continues the replaced job's run and round; returned work in a new job is a new run with `returnedBy` from its
+  predecessor.
+- A `merge-conflict` hand-off is `builder-fixes-the-merge`, never a builder or reviewer round.
+- The first round's start comes from the job folder's `start` file, read before the transaction, and is queued by the
+  first hold that appends for the ticket while the round runs; a later round's start and the previous end come from
+  one read in the hold that hands the work back.
+- An end with no commit in `job-ended` is read from the worktree; `''` and a tree are never written.
+- A person's run: a start, then the sign-off of the code or a `person` end; a hook done by User is one too.
+- Within a hold: a round's hand-over, then its end, then the next start.
+- One ref per commit, `refs/<program>/kept/<tracker id>/<ticket number>/<commit>`, made after the hold in one
+  `update-ref --stdin`, dropped after the hold for removed and refiled tickets; a sweep over every record at
+  Hephaestus's start and after a failed keep.
+- `meta.json` served with its seal, `version: null`, asked for only through `keptByForge`.
+- `commit` out of the ticket's state at format 1.
 
 ## 10. Readings the run builds
 
@@ -405,19 +510,110 @@ cut to carry into `run-readings.md`.
    track's merge to the main line is recorded on the ticket that merges the track, as that ticket's landing; (b) also
    an entry on every ticket of the track when the track merges. Reading: (a). Why: each ticket's record holds its own
    merge; the track's merge is the log's `track-merged-to-main`, which names every ticket it delivered.
-5. **A round that ends without a commit.** Options: (a) an end entry with `commit: null`; (b) no end entry. Reading:
-   (a). Why: a hook that reads `meta.json` cannot read the log, and a missing end reads like a run still going.
+5. **A round that ends without a commit, and a person's run.** Options: (a) an end entry with `commit: null`, and a
+   person's run closed by its sign-off of the code or, without one, a `person` end with the branch's commit; (b) no end
+   entry, and a person's start left open where no sign-off follows. Reading: (a). Why: a hook that reads `meta.json`
+   cannot read the log, a missing end reads like a run still going or cut off by a crash, and the branch's commit when
+   an approval ends unsigned keeps what User did there; handoff 3.14 keeps the sign-off as the approval's end, so no
+   second end is written beside it.
 6. **A person's push of every ref.** Options: (a) leave it: `git push --mirror` or a `refs/*` push refspec is the
    person's command; (b) refuse to start while such a refspec is configured. Reading: (a). Why: [166] says forge never
    pushes them, and no ordinary push, fetch or clone moves them.
-7. **A commit that cannot be kept.** Options: (a) logged, the flow goes on, kept at the next try; (b) the ticket stalls
-   and waits on User, as [162] does for an agent. Reading: (a). Why: the record is for later analysis and no screen
-   needs it [131]; stopping a ticket for a ref that the next pass makes costs User a turn for nothing.
+7. **A commit that cannot be kept.** Options: (a) logged, the flow goes on, kept by a sweep over every ticket's record
+   at the next pass and at each start; (b) as (a), but the landing's and the abandon's cleanup wait until the ticket's
+   keep succeeded; (c) the ticket stalls and waits on User, as [162] does for an agent. Reading: (a). Why: the record
+   is for later analysis and no screen needs it [131]; git keeps an unreachable commit for `gc.pruneExpire`, so the
+   sweep a pass later keeps it with no wait in the flow, and only a person's `git gc --prune=now` in those seconds
+   loses it; (b) ties the merge's cleanup to a ref, and (c) costs User a turn for nothing.
 8. **Customs and the kept refs.** Options: (a) every ref under `refs/<program>/kept/` exempt from the ref-moves check;
    (b) exempt only the refs forge's records name, read at the check. Reading: (a). Why: (b) needs every sibling
    tracker's records at each check; no gate, landing or launch reads these refs, a worker may not run `update-ref`,
    and a moved ref names its own commit.
+9. **A job that is replaced.** A resume that fails, or User's fresh agent, ends a job `replaced` and starts a fresh job.
+   Options: (a) the fresh job continues the replaced job's run identity and round, and the round ends once, with the
+   fresh job; (b) the replaced job's round ends at the head read in the replacing hold, and the fresh job starts a new
+   run. Reading: (a). Why: the fresh job takes over the same work, the predecessor's red facts included
+   (`JobResumption.ts:277`), so it is the same round to a reader; (b) adds a start and an end with the same commit
+   that tell nothing.
+10. **A hook done by User.** [180] lets User sign off the code at a hook done by User, and User works on the same
+    branch then as at the approval [158]. Options: (a) recorded as a `person` run of its `HookId`, as the approval is;
+    (b) not recorded. Reading: (a). Why: B19 records each step that can change the code; unrecorded, User's commits
+    there are charged to the next run. Its sign-off does not count as a review of the code (section 3).
+11. **Returned work that starts a new job.** The reviewer fixing its own findings [147], the builder under [175], and a
+    gate or hook after the agent's job ended resume a session in a new job. Options: (a) a new run at round 1 with
+    `returnedBy` from the ended predecessor; (b) the next round of the predecessor's run. Reading: (a). Why: [34]
+    gives every run its own identity and the new job's hand-over and log carry its own; the count of returned work
+    stays readable from the starts with `returnedBy`.
+12. **What names a ticket's refs.** Options: (a) the tracker's `trackerId` and the ticket number; (b) the ticket's
+    branch; (c) a prefix recorded in the ticket's record. Reading: (a). Why: (b) moves when a board takes a branch
+    namespace after delivered tickets and lets a later bare tracker of the same repository share refs; (c) adds a field
+    to every record for what two stable ids already give. The refs of a tracker removed from a repository stay until
+    the person drops them, as its branches do.
 
 ## Review
 
-Not reviewed yet.
+Round 1, 21 findings; each verified against the note, the decisions and the run branch's code.
+
+- 5.H-N0-1, major, a failed keep at the last hold never repaired: fixed. Right: the sweep read only open tickets and
+  5.2 claimed the cleanup runs after the refs. The sweep now reads every ticket's record, delivered and abandoned
+  included; 5.2 says the cleanup runs after the keep was tried and why an unreachable commit is still kept within
+  `gc.pruneExpire`; reading 7 names the waiting cleanup as option (b); a test keeps a commit after a failed keep at the
+  landing (sections 5.2, 8, 10).
+- 5.H-N0-2, major, refs named by the ticket branch: fixed. Right: `refusalOf` refuses a namespace only while branches
+  exist. Refs are named `refs/<program>/kept/<tracker id>/<ticket number>/`, by the progress's `trackerId`
+  (`InitCommand.ts:135`, the key of `RepositoryLandings.ts`); reading 12; tests for a later namespace and two trackers
+  (sections 1, 5.1, 5.2, 8, 10).
+- 5.H-N0-3, major, a person start with no end: fixed. Right that an approval ending unsigned left the run open. The
+  handoff (3.14) keeps the sign-off as the approval's end, so no `commit-recorded` end is written beside it; 4.3, 4.4
+  and reading 5 now close a person start by that sign-off or by a new `person` end with the branch's commit, written
+  where the approval ends unsigned (a move by hand, returned work, `ticket abandon`); the ingestion no longer refuses a
+  `person` end (sections 2, 3, 4.1 to 4.4, 8, 10).
+- 5.H-N0-4, major, a mid-run hand-over before the start: fixed. Every hold that appends for a ticket with a running
+  round queues its missing start first; the service reads the `start` file before the transaction; 4.3 places the
+  hand-over between start and end; a test (sections 1, 4.2, 4.3, 8).
+- 5.H-N0-5, major, returned work in a new job: fixed. [147] and [175] added; a table row; per source, a red hand-off of
+  the running job is round+1 and a resumed session in a new job is a new run with `returnedBy` taken by the pass from
+  the ended predecessor; the count of returned work is the starts with `returnedBy`; reading 11 (sections 2 to 4.2,
+  10).
+- 5.H-N0-6, major, tests missing two Done-when items: fixed. Tests for a code-changing hook after the build and for a
+  conflicted merge of the main line fixed by `builder-fixes-the-merge`, on 5.G's `TargetCatchUps.ts` line (section 8).
+- 5.H-N0-7, minor, a User-done hook's sign-off: fixed. `review` counts only sign-offs whose `approvalRowId` is
+  `approve-the-code`; a hook done by User is a `person` run of its `HookId`, reading 10, 5.C's lines (sections 2, 3, 8,
+  10).
+- 5.H-N0-8, minor, the landing's run identity after asking again: fixed. Right under [160] and 5.G section 7: the slot
+  is given up and the next take is a new merge job. The example lands under `run-7`, with its own `merge-main-in`
+  (sections 4.3, 4.6, 8).
+- 5.H-N0-9, minor, the ticket state's format raised: fixed. Its format stays 1 for the reason the record's does; the
+  codes are `TicketRecordProblem`'s and the constant as 2.D built it (sections 3, 7). See N1-7 and N1-8.
+- 5.H-N1-1, major, `services/ticket-commits/` has no layer: fixed. Verified at `ImportDirection.spec.ts:238` and `:91`.
+  `TicketCommitRefs.ts` moves to `services/artifact-storage/`, below every service (sections 5.3, 8).
+- 5.H-N1-2, major, the recorded git machinery: fixed. The spec is listed in `BOUNDARY_SPECS`, recorded with `bun run
+  record src/lib/git/GitProcess.ts`, and the new calls are answered in `RecordedGitFlow.ts` and
+  `RecordedGitScenarioCalls.ts`; 5.H proposed as their owner (sections 5.3, 8).
+- 5.H-N1-3, major, a replaced job: fixed. Verified at `JobResumption.ts:105`, `:279` and `BuildJobHold.ts:89`. The
+  fresh job continues the replaced job's run and round, adds no start, and the replaced job writes no end; dedupe keys
+  leave out `jobId`; reading 9; a test (sections 3, 4.1, 4.2, 4.4, 8, 10).
+- 5.H-N1-4, major, a merge conflict recorded twice: fixed. Verified at `MainMergeRounds.ts:282`. A `merge-conflict`
+  hand-off writes the merge row's null end and `builder-fixes-the-merge`'s start, returned by the merge row, and
+  `BuildJobHold.ts` skips it as a red round; in a bring-up job it stays in the bring-up's round (sections 2, 4.2).
+- 5.H-N1-5, major, the main-merge conflict re-reviewer left out: wrong for this run's end state, so the note argues it
+  under "Not recorded". The code is as the finding says, but 5.G section 6 removes that re-reviewer (D25c:
+  `settleConflictReReviewer` and its kin go) and keeps `MainMergeRounds.ts` for the bring-up alone, so no such run
+  exists to record after stage 5 (section 2).
+- 5.H-N1-6, major, ends with no commit, `''` or a tree: fixed. Verified at each site. Where `job-ended` has no commit
+  the service reads `HEAD^{commit}` before the hold; a head it cannot read is null; `''` and a tree are never written;
+  sites named for 5.H and 5.G; a test (sections 4.2, 8).
+- 5.H-N1-7, minor, `field-invalid` does not exist: fixed. `not-a-whole-number-of-at-least` with `lowest: 1`,
+  `not-a-word-of` (the `by-hand` start on its `moment`), and the new `not-a-commit` with its wording (section 3).
+- 5.H-N1-8, minor, ticket state names: fixed. `TICKET_STATE_FORMAT` in `TicketStateFormat.ts`, `TicketStateFile.ts`,
+  `TicketFrontmatter.commit` and the frozen state problems named, in the text and the table (sections 7, 8).
+- 5.H-N1-9, minor, readers of `commit` incomplete: fixed. The contract field (a package major bump, absorbed by 9.C),
+  Gaia's two mappers and type, and the dialog's refusal, on 5.E's and 5.F's lines (sections 7, 8).
+- 5.H-N1-10, minor, the request cannot tell entry kinds apart: fixed. Verified at `TicketArtifact.ts:39`.
+  `FilesForRunRequest` gains `keptByForge`; `namedFiles` never sees `meta.json`; the file and its callers in the table
+  (sections 6, 8).
+- 5.H-N1-11, minor, a refiled record is removed before the hold: fixed. Verified at `TicketArtifacts.ts:216` and
+  `:231`. The drops are described apart, both after the hold, before the same write's keeps (section 5.2).
+- 5.H-N1-12, minor, names that do not exist: fixed. The ref name no longer uses `BranchNames` (N0-2); `recordCommit`
+  returns `void` and throws `BoardRefusal` as its siblings do; `AirlockMergeIn.ts` is on 5.G's lines and in the table
+  (sections 4.1, 5.1, 8).
