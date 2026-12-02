@@ -760,3 +760,36 @@ here: the package, the question, the options, the reading built, and why.
 - **A ticket's storage when its version cannot be found.** Kept: the files storage, as `lines/2-B-to-2-D.md` item 1
   states for a `pipelineVersion` that names no version file. Why: an unreadable pipeline is refused by every write
   already, and 2.B's port was built and specified on this rule.
+
+## 2.G
+
+- **Forge's system version for a ticket's artifacts.** Options: a minor, 6.1, for added endpoints, keys, an edit kind and an
+  attention kind; a major, since a union of the monitor gains a value. Built: 6.1, the minimum staying 6.0, and `monitor`
+  staying 6. Why: everything only adds, as forge 4.5 added an incident kind under `monitor` 6; Gaia supports exactly one
+  forge version and moves to 6.1 with it.
+- **The routes of a ticket's artifacts.** Built: `tickets/{ticketId}/artifacts` (the list, or the hold), `.../{fileName}`
+  with `?version=` (the bytes), and `artifact-storages` (installed storages and the applied version's choice), each v1.
+  Why: the list and the storages need the storage port, whose reads are asynchronous; the board document is built
+  synchronously on every publish, and a storage's reachability may be slow.
+- **The ticket's folder and storage.** Options: on the storages' answer; on the ticket's list. Built: the list names
+  `storageAdapterId` and `folder`, since both are a ticket's own; the storages' answer names what is installed and the
+  board's choice. Why: TK6's "Open the ticket's folder" and the storage's name over a held list are read with the list.
+- **A file the route does not serve.** Options: a refusal of `OperationRefusal` with words of its own; a plain 404 with
+  the port's verdict. Built: 404 `{refusal: 'artifact-not-served', verdict}`, and Gaia answers its own `not-found`. Why:
+  the list already says why a file is not served; a new refusal wording is the shared forge files' owner's, 2.C's in this
+  group, and the page needs no second sentence.
+- **The bytes' content type.** Built: `application/octet-stream` with `nosniff`, `sandbox` and `no-store` at forge and
+  at Gaia, the bytes unchanged. Why: the file's name says how to show it; a type forge guessed would let a browser run
+  an HTML artifact outside 2.H's frame.
+- **The held ticket's attention.** Options: from the log's newest `ticket-record-held` without a release; from the
+  Board's held tickets. Built: both, the log's first with its stamp, then a ticket the Board holds that no pass logged
+  yet, its stamp empty; `metaText` names why by the verdict, the stamp word `held since`, the action `Open`. Why: the
+  read side's Board knows the records only after the store's first write, and the log alone misses a hold until a pass.
+- **The storage's refusal place.** Built: `{row: null, field: 'ticketArtifactStorage'}`; a Delivers entry's place is its
+  step's row with the field `delivers[<n>]`. Why: "Stored in" is the board's and no row's; the entry's index lets the
+  dialog mark the one entry.
+- **The older ticket store in Gaia.** Built: nothing; Gaia shows the forge's refusal sentence as it is. Why: Gaia types
+  no unreadable tracker's file, and rule 4 shows a forge's refusal verbatim.
+- **`CommandRoute.ts`'s channel** (stage 1's leftover 4). Found: the route already sets `commandChannel: 'api'`, and
+  `HephaestusRoutes.pipelineRecord.spec.ts` holds that an update and a rollback from a client record `api` and the
+  same update from the command line `command-line`. Built: nothing more.
