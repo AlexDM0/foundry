@@ -267,3 +267,38 @@ here: the package, the question, the options, the reading built, and why.
 - **Moves over unreadable versions.** Built: refused in the domain too (`pipeline-versions-unreadable`), beside the
   commands' `older-pipeline` and `malformed-pipeline`, so no move builds a version beside a damaged history.
 
+
+## 1.F
+
+- **The system version.** Options: raise forge to 6.1 for the added endpoints, kinds and key; keep 6.0. Built: 6.0, every
+  registry entry dated 6.0. Why: 0.E raised the major and nothing was released since, so the cut's "absorb" holds, and a
+  client built for 6.0 then calls every endpoint this forge serves.
+- **Where the one draft's commands sit in the contract.** Options: inside `ForgeBoardCommand`; a union of their own,
+  `ForgePipelineRecordCommand`, beside it. Built: their own union, listed in `FORGE_CONTROL_COMMAND_KINDS` and
+  `BOARD_COMMAND_CONTRACT_KINDS`. Why: Gaia keeps exhaustive maps over the board's offered kinds; growing that union
+  breaks three Gaia files that are 1.G's, while a union of its own changes no Gaia file.
+- **The endpoints' shape.** Options: one endpoint for the record; one for the versions, one for a version, one for the
+  draft. Built: the three, as the cut names them; the list carries no definitions, one version carries its definition,
+  and the board document carries the applied version with its definition and the draft's count without its definition.
+  Why: the board document is published on every change, so it holds what view mode and the footer need, and the
+  rest is read when a screen opens it.
+- **An unknown or unreadable version at its endpoint.** Built: 404 with the refusal document of
+  `unknown-pipeline-version` (naming the numbers that exist) or `pipeline-versions-unreadable`, and a bare 404 for a
+  path segment that is no whole number. Why: the ticket documents endpoint answers a missing ticket the same way, and
+  the refusals are the ones the rollback already words.
+- **A draft command's `result`.** Options: forge's records as the applier returns them, as for every other board kind;
+  the contract's documents. Built: the contract's draft or version (`PipelineRecordCommandResultDocument`), the draft
+  with `differs` as the Board judges it after the hold. Why: `pipeline-edit-check` stores nothing, so its answer is the
+  dialog's only reading of the checked draft, and a client must not read forge's own record shape.
+- **The old document's `application`.** Options: keep counting `pipeline-applied` records; read the stored versions.
+  Built: `appliedRevision` and `appliedAt` from the applied version, `constitutionCommit` from the newest Apply's record,
+  `null` only while no version is stored. Why: the cut's "Done when" (the applied version is read from the stored
+  versions); a version a `gate` verb applied is now a version like any other.
+- **The route table.** `HephaestusServer.ts` is named by no package; the endpoints cannot be served without three of its
+  lines, so 1.F changed it and proposes itself as its owner in stage 1 (`lines/1-F-unowned.md`, item 1).
+- **Readers of today's `Pipeline` in 1.F's files.** Not met in full: the old documents (`pipeline`, `pipelineSetup`,
+  `pipelineFlow`) and the setup commands still map today's `Pipeline`, since the old Pipeline tab reads them until 9.A
+  and the setup's draft is still today's `Pipeline` (1.D's open item). The new documents read only the new record
+  (`lines/1-F-to-1-E.md`, item 2).
+- **The routes recording.** Not retaken: `cli__hephaestus__routes` records the commands and pictures, whose answers did
+  not change, and its specs pass as recorded.
