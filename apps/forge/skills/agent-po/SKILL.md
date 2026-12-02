@@ -118,7 +118,7 @@ refuses one without either.
 **Read the Acceptance back against itself before filing.** Two items that cannot both be true cost an agent a pass:
 say in the ticket which wins and what bounded deviation the other tolerates.
 
-**With `"ticketWriting": "spec-then-plan"` in `{{dataFolder}}/pipeline.json`**, write only `## Report` and `## Wanted`:
+**When the pipeline's route is "Spec, then plan"** (`{{program}} gate list` prints `Spec review`), write only `## Report` and `## Wanted`:
 the spec and plan agents write the rest. The reference says how it goes on.
 
 ## The mechanics

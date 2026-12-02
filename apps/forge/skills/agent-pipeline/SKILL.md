@@ -27,8 +27,8 @@ Read the files. Do not run a script. Do not change a file of the repository, and
   the path of the agent program that the user names after `--agent`. The record then stops at the billing step, and
   no pipeline agent starts. Ask the user how the agent bills, and record the answer with
   `{{program}} pipeline billing <S> subscription` or `api`. When the user tells you to continue, run
-  `{{program}} pipeline continue <S> billing`: this starts the pipeline agent. Start one with
-  `{{program}} pipeline update` for a stored pipeline. Each verb's `--json` prints the record as the move left it.
+  `{{program}} pipeline continue <S> billing`: this starts the pipeline agent. Over a stored pipeline, the user starts
+  one with `{{program}} advise`. Each verb's `--json` prints the record as the move left it.
 - The user moves the steps on. Your `pipeline ready <step>` only tells the user that the step can continue.
 
 ## Your commands

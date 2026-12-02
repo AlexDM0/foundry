@@ -246,8 +246,8 @@ on standard input with `--file <path>` or `--file -`.
   `occurrence` counts equal lines from 1. One line takes one source. A source path is relative to the repository.
 - A proposal edit names one field of the draft (`gate:<name>`, `phase-order:<phase>`, `prepare:<name>`,
   `prepare-order`, `role:<role>`, `review`, `airlock`, `approval:<approval>`, `ticket-writing` or
-  `constitution`) and one summary sentence. The draft that the edits make must be a valid `pipeline.json`, so send a
-  gate and its phase order together.
+  `constitution`) and one summary sentence. The draft that the edits make must be a pipeline the board can store, so
+  send a gate and its phase order together.
 - `pipeline ready` only tells User that the step can continue. It does not move a step.
 - The pipeline agent may also run `{{program}} question options`. It cannot run a ticket command.
 
