@@ -55,7 +55,7 @@ sentence the command line prints, which may name a command. A bare verb such as 
 | `POST /api/commands` | bearer token | `{controlVersion, outcome, result}`, see [Commands](#commands) | 400, 401, 409, 413, 423, 500 | a monitor, `stop`, `restart`, `update` |
 | `GET /api/tickets/<ticket>/documents` | bearer token | `ForgeTicketDocumentsDocument` of the ticket, read fresh for this request, from forge 4.2, see [A ticket's documents](#a-tickets-documents) | 401 `unauthorized`; 404 `{refusal, fields, text}`, the refusal document of `no-readable-ticket` for a reference that names no ticket, of `ticket-has-no-documents` for a ticket with no documents record, or of `unreadable-file-in-the-way` for a ticket whose documents record cannot be read; 500 `read-failed` when the read throws | a monitor |
 | `GET /api/pipeline/versions` | bearer token | `PipelineVersionsDocument`, every applied version without its definition, lowest number first, from forge 6.0, see [The pipeline record](#the-pipeline-record) | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
-| `GET /api/pipeline/versions/<n>` | bearer token | `PipelineVersionDocument` of version `<n>` with its definition, from forge 6.0 | 401 `unauthorized`; 404 `{refusal, fields, text}`, the refusal document of `unknown-pipeline-version` for a number no version holds, or of `pipeline-versions-unreadable` for a version forge cannot read; 404 `not-found` for `<n>` that is no whole number from 1 | a monitor |
+| `GET /api/pipeline/versions/<n>` | bearer token | `PipelineVersionReadingDocument`: `readable` with version `<n>` and its definition, or `older` or `malformed` for versions forge cannot read, as the two sibling routes answer them, from forge 6.0 | 401 `unauthorized`; 404 `{refusal, fields, text}`, the refusal document of `unknown-pipeline-version` for a number no readable list holds; 404 `not-found` for `<n>` that is no whole number from 1 | a monitor |
 | `GET /api/pipeline/draft` | bearer token | `PipelineDraftReadingDocument`, the one draft with its changes, their count and whether it differs from its base, from forge 6.0 | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
 | `POST /api/pictures` | bearer token; a raw body, the picture's bytes | `{pictureId, bytes, mediaType}`: the picture stored owner-only as `<data>/pictures/<pictureId>.<extension>`, its id the sha256 of its bytes and its type read from its first bytes, never from `Content-Type` | 400 `malformed-body` for an empty body; 401 `unauthorized`; 413 `{refusal: 'picture-too-large', fields, text}` over `PICTURE_SIZE_LIMIT_BYTES`, the largest picture whose base64 fits the vendor's `PICTURE_ENCODED_SIZE_LIMIT_BYTES`, refused unread on a `Content-Length` over it and read no further than past it otherwise; 415 `{refusal: 'picture-type-unsupported', fields, text}` for a type outside `ACCEPTED_PICTURE_MEDIA_TYPES` | a monitor |
 | `GET /api/pictures/<id>` | bearer token; `<id>` 64 hex digits | The picture's bytes with its stored type, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox` and `Cache-Control: no-store` | 401 `unauthorized`; 404 `not-found` | a monitor |
@@ -397,7 +397,8 @@ names `state`. The contract's document is [the board document](#the-board-docume
 | `endedJobs` | `endedJobsOf` | The newest `ENDED_JOBS_SHOWN` (32) that left, oldest first. A reopened job keeps only its latest ending. |
 | `ticketForecasts` | `Board.ticketForecastsOf` | One per `committed`, `in-progress` or `in-review` ticket, none while no pipeline is set: its `steps` to the landing, its `currentStepIndex` and its `dependents`, below. Not in `status --json`. |
 | `launchSlots` | `Board.launchSlots` | `{limit, slotJobIds, inProgressTicketIdsWithoutJob}`: the jobs holding a launch slot in launch order, counted through `LaunchSlotUtil` as `concurrency.agentsInFlight` is, so there are always as many; and, in board order, the `in-progress` tickets that no live job names. A view joins on these ids and copies no rule. Not in `status --json`. |
-| `pipeline` | `pipelineFactsOf` | The stored pipeline as read: `readingVerdict` `absent`, `older` or `malformed` (with its `reason`), each but `absent` with `fileText`; or `readable` with the `pipeline`, its `contentHash`, its `fileText` and `application`, the newest `pipeline-applied` record (`appliedRevision` counting the Applies from 1, `appliedAt`, `appliedBy`, `constitutionCommit`), `null` for a pipeline only the `gate` verbs wrote. Not in `status --json`. |
+| `pipeline` | `pipelineFactsOf` | The stored pipeline as read: `readingVerdict` `absent`, `older` or `malformed` (with its `reason`), each but `absent` with `fileText`; or `readable` with the `pipeline`, its `contentHash`, its `fileText` and `application`. All of it is read from the applied version and the board settings, unreadable settings making it unreadable; `application` is the applied version's number as `appliedRevision`, its `appliedAt` and `appliedBy`, and `constitutionCommit`, the newest `pipeline-applied` record's only when an Apply wrote that version, else `null`. `application` is `null` only while no version is stored. Not in `status --json`. |
+| `pipelineRecord` | `pipelineFactsOf` | What every state carries of the pipeline record: `appliedVersion`, `absent`, `readable` with the `version`, or `older` or `malformed` with its `problem`; and `draft`, `absent`, `readable` with its `summary` (`purpose`, `baseVersionNumber`, `revision`, `changeCount`, `differs`), or `older` or `malformed`. The version list and the draft's definition and changes are read only at their endpoints. Not in `status --json`. |
 | `pipelineSetup` | `pipelineFactsOf` | `null` with no readable setup record; else the `record` and what a client reads off it, below. Not in `status --json`. |
 | `pipelineFlow` | `pipelineFactsOf`, `pipelineFlowGraphOf` | The flow the Pipeline view draws: of the record's draft (`toolbarStage` `proposal` in a first setup, `editing` in an update or advise), or of the stored pipeline with no record (`live`); `null` when there is nothing to draw. Below. Not in `status --json`. |
 | `profileRuns` | `pipelineFactsOf` | The newest [gate profile](../cli.md#gate-profiles) run of each gate and phase: `profileRunId`, `gateName`, `phase`, `state`, `elapsedMilliseconds`, `cacheReport` (`hit`, `partial`, `miss` or `null`, the gate's [report](../cli.md#gate-reports)). Empty when `gate-profiles.json` holds none or cannot be read. Not in `status --json`. |
@@ -743,8 +744,9 @@ served. Forge 6.0 also keeps the pipeline as versions and one draft: the board d
 endpoints serve the versions, one version and the draft ([The pipeline record](#the-pipeline-record)), and the board
 commands gain `pipeline-edit`, `pipeline-edit-check`, `pipeline-update`, `pipeline-discard` and `pipeline-rollback`. They
 only add, and nothing was released between, so they are part of 6.0 and raise no second version. The stored pipeline's
-`application` now names the applied version's number and time, read from the stored versions, beside the newest Apply's
-constitution commit, and is `null` only while no version is stored.
+`application` now names the applied version's number and time, read from the stored versions, with the constitution
+commit of the Apply that wrote that version, `null` for a version an Update or a rollback wrote, and `application` is
+`null` only while no version is stored.
 
 The system version is set by interoperability, never by a package's version:
 
@@ -977,7 +979,12 @@ closed shape by its `kind`), `pipeline-edit-check` with the same body, which sto
 `PipelineRecordCommandResultDocument`: the draft the command left, `null` once discarded, or the version it applied. A
 client's command records the channel `api`; the same move from the command line, or relayed from a job, records
 `command-line`. An edit whose shape is not its kind's answers 400 `malformed-body`; an edit forge refuses answers 409 with
-its refusal.
+its refusal. A refusal of the draft's edits (`pipeline-draft-refused`, `draft-edit-field-not-of-its-step`,
+`unknown-gate-identifier`, `unknown-prepare-step-identifier`, `names-more-than-one-gate`,
+`names-more-than-one-prepare-step`) carries `fields.place`, a `PipelineDraftRefusalPlaceDocument`: the `row` it falls at,
+by its step key, gate id, prepare step id or phase, and the `field` under that row, each `null` where none is named, so a
+client shows it at the row or in the dialog. `pipeline-edit-check` is answered on a read: it takes no hold, wakes no
+pass and is answered while launches are held.
 
 ## A ticket's documents
 

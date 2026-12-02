@@ -76,9 +76,13 @@ describe('the draft', () => {
 describe('the board document\'s part', () => {
   test('holds the applied version with its definition and the draft without its own', () => {
     const record = PipelineRecordMappingUtil.boardPipelineRecordOf({
-      versionsReading: { verdict: 'readable', versions: [pipelineVersionFixture(), ROLLED_BACK] },
-      draftReading:    { verdict: 'readable', draft: DRAFT },
-      draftDiffers:    false,
+      appliedVersion: { verdict: 'readable', version: ROLLED_BACK },
+      draft:          {
+        verdict: 'readable',
+        summary: {
+          purpose: 'edit', baseVersionNumber: 1, revision: 2, changeCount: 1, differs: false
+        },
+      },
     });
 
     expect(record).toEqual({
@@ -93,9 +97,7 @@ describe('the board document\'s part', () => {
   });
 
   test('a draft that cannot be read is its verdict, beside no version', () => {
-    const olderDraft = { verdict: 'older', location: '/example/pipeline-draft.json' } as const;
-
-    const record = PipelineRecordMappingUtil.boardPipelineRecordOf({ versionsReading: { verdict: 'absent' }, draftReading: olderDraft, draftDiffers: false });
+    const record = PipelineRecordMappingUtil.boardPipelineRecordOf({ appliedVersion: { verdict: 'absent' }, draft: { verdict: 'older' } });
 
     expect(record).toEqual({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'older' } });
   });

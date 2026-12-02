@@ -13,28 +13,26 @@ import type { ForgeBoardDocument } from 'forge-contracts/ForgeBoardDocument';
 import type {
   PipelineDraftReadingDocument,
   PipelineRecordCommandResultDocument,
-  PipelineVersionDocument,
+  PipelineVersionReadingDocument,
   PipelineVersionsDocument
 } from 'forge-contracts/PipelineRecordDocuments';
 
-import { ControlService }                         from '../../../src/services/control/ControlService.ts';
-import type { HephaestusRoutes }                  from '../../../src/services/hephaestus/HephaestusServer.ts';
-import { createUnreadableBoardFiles }             from '../../../src/services/hephaestus/UnreadableBoardFiles.ts';
-import type { BoardStore }                        from '../../../src/services/store/BoardStore.ts';
-import { requireWorkspace }                       from '../../../src/services/tracker/Workspace.ts';
-import { pipelineVersionFixture }                 from '../../../src/testing/BoardFixtures.ts';
-import { fakeAgentAdapter }                       from '../../../src/testing/FakeAgentAdapter.ts';
-import { useRecordedGit }                         from '../../../src/testing/RecordedGit.ts';
-import { removeScratchDirectory }                 from '../../../src/testing/ScratchWorkspace.ts';
-import { writePipelineVersion }                   from '../../../src/testing/StoredPipelineRecords.ts';
-import { talosChildReadingsWith }                 from '../../../src/testing/TalosChildReadings.ts';
-import { describeWhenGitIsRecorded }              from '../../../src/testing/ToolGuard.ts';
-import { boardStoreIn }                           from '../../BoardStoreOf.ts';
-import { insideHephaestusControlContextOf }       from '../../CommandControlContext.ts';
-import { createArgumentParser }                   from '../../arguments/ArgumentParser.ts';
-import { createCapturedCommandContext }           from '../../testing/CapturedCommandContext.ts';
-import { createInitializedRecordedGitRepository } from '../../testing/InitializedScratchRepository.ts';
-import { hephaestusRoutesOf }                     from './HephaestusRoutes.ts';
+import type { HephaestusRoutes }                          from '../../../src/services/hephaestus/HephaestusServer.ts';
+import { createUnreadableBoardFiles }                     from '../../../src/services/hephaestus/UnreadableBoardFiles.ts';
+import type { BoardStore }                                from '../../../src/services/store/BoardStore.ts';
+import { requireWorkspace }                               from '../../../src/services/tracker/Workspace.ts';
+import { pipelineVersionFixture }                         from '../../../src/testing/BoardFixtures.ts';
+import { useRecordedGit }                                 from '../../../src/testing/RecordedGit.ts';
+import { removeScratchDirectory }                         from '../../../src/testing/ScratchWorkspace.ts';
+import { writePipelineVersion, writePipelineVersionText } from '../../../src/testing/StoredPipelineRecords.ts';
+import { talosChildReadingsWith }                         from '../../../src/testing/TalosChildReadings.ts';
+import { describeWhenGitIsRecorded }                      from '../../../src/testing/ToolGuard.ts';
+import { boardStoreIn }                                   from '../../BoardStoreOf.ts';
+import { runCommandLine }                                 from '../../Main.ts';
+import { createArgumentParser }                           from '../../arguments/ArgumentParser.ts';
+import { createCapturedCommandContext }                   from '../../testing/CapturedCommandContext.ts';
+import { createInitializedRecordedGitRepository }         from '../../testing/InitializedScratchRepository.ts';
+import { hephaestusRoutesOf }                             from './HephaestusRoutes.ts';
 
 const FROZEN_NOW = new Date('2026-12-02T10:00:00+01:00');
 
@@ -52,7 +50,7 @@ afterEach(() => {
   removeScratchDirectory(repositoryDirectory);
 });
 
-function routesOf(): { routes: HephaestusRoutes; boardStore: BoardStore } {
+function routesOf(launchesHeld = false): { routes: HephaestusRoutes; boardStore: BoardStore } {
   const context    = createCapturedCommandContext({ currentDirectory: repositoryDirectory, now: () => FROZEN_NOW });
   const workspace  = requireWorkspace(repositoryDirectory);
   const boardStore = boardStoreIn(context, workspace);
@@ -70,7 +68,7 @@ function routesOf(): { routes: HephaestusRoutes; boardStore: BoardStore } {
     log:                  () => undefined,
     unreadableBoardFiles: createUnreadableBoardFiles(() => undefined),
     wake:                 () => undefined,
-    launchesHeld:         () => false,
+    launchesHeld:         () => launchesHeld,
     onRuntimeCommand:     () => Promise.resolve('done'),
     notices:              () => [],
     hephaestus:           () => ({
@@ -81,9 +79,9 @@ function routesOf(): { routes: HephaestusRoutes; boardStore: BoardStore } {
 }
 
 /** A board whose first version the store holds, as an Apply leaves it. */
-function routesWithVersionOne(): { routes: HephaestusRoutes; boardStore: BoardStore } {
+function routesWithVersionOne(launchesHeld = false): { routes: HephaestusRoutes; boardStore: BoardStore } {
   writePipelineVersion(requireWorkspace(repositoryDirectory), pipelineVersionFixture());
-  return routesOf();
+  return routesOf(launchesHeld);
 }
 
 async function resultOf(routes: HephaestusRoutes, body: unknown): Promise<PipelineRecordCommandResultDocument> {
@@ -101,6 +99,16 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
     const unknownVersion = { refusal: 'unknown-pipeline-version', fields: { versionNumber: 1, versionNumbers: [] }, text: expect.any(String) };
     expect(routes.pipelineRecord({ kind: 'version', versionNumber: '1' })).toEqual({ status: 404, body: unknownVersion });
     expect(routes.pipelineRecord({ kind: 'version', versionNumber: 'first' })).toEqual({ status: 404, body: { refusal: 'not-found' } });
+  });
+
+  test('versions forge cannot read answer their verdict at every route, a number they may hold among them', () => {
+    const { routes } = routesWithVersionOne();
+    writePipelineVersionText(requireWorkspace(repositoryDirectory), 2, '{"formatVersion": 6, "versionNumber": "two"}\n');
+
+    const malformed = { status: 200, body: { readingVerdict: 'malformed', reason: expect.any(String) } };
+    expect(routes.pipelineRecord({ kind: 'versions' })).toEqual(malformed);
+    expect(routes.pipelineRecord({ kind: 'version', versionNumber: '2' })).toEqual(malformed);
+    expect(routes.pipelineRecord({ kind: 'version', versionNumber: '7' })).toEqual(malformed);
   });
 
   test('a client\'s edit opens the draft with one change through the API, which the draft route and the board document count', async () => {
@@ -135,6 +143,26 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
     expect(routes.pipelineRecord({ kind: 'draft' }).body).toEqual({ readingVerdict: 'absent' });
   });
 
+  test('a refused edit names the row and the field it falls at, by the gate\'s id', async () => {
+    const { routes } = routesWithVersionOne();
+    const gate = {
+      name: 'Example tests', folder: '/../outside', command: 'bun test', fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: []
+    };
+
+    for (const kind of ['pipeline-edit', 'pipeline-edit-check']) {
+      const answer = await routes.command({ kind, revision: 0, edits: [{ kind: 'save-gate', gateId: 'gate-2', gate }] });
+      expect(answer.status).toBe(409);
+      expect(answer.body).toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'gate', gateId: 'gate-2' }, field: 'folder' } } });
+    }
+  });
+
+  test('a check is a read, answered while launches are held, where an edit is refused', async () => {
+    const { routes } = routesWithVersionOne(true);
+
+    expect(await resultOf(routes, { kind: 'pipeline-edit-check', revision: 0, edits: [REVIEW_PHASE_ON] })).toMatchObject({ kind: 'pipeline-edit-check' });
+    expect((await routes.command({ kind: 'pipeline-edit', revision: 0, edits: [REVIEW_PHASE_ON] })).status).toBe(423);
+  });
+
   test('an update from a client records the API, a rollback copies version 1 as version 3, and the versions list them all', async () => {
     const { routes } = routesWithVersionOne();
     await resultOf(routes, { kind: 'pipeline-edit', revision: 0, edits: [REVIEW_PHASE_ON] });
@@ -157,7 +185,8 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
     expect(versions).toMatchObject({ appliedVersionNumber: 3 });
     const versionTwo = routes.pipelineRecord({ kind: 'version', versionNumber: '2' });
     expect(versionTwo.status).toBe(200);
-    expect((versionTwo.body as PipelineVersionDocument).definition.reviewPhase.enabled).toBe(true);
+    const versionTwoReading = versionTwo.body as PipelineVersionReadingDocument;
+    expect(versionTwoReading.readingVerdict === 'readable' && versionTwoReading.version.definition.reviewPhase.enabled).toBe(true);
     const board = routes.board() as ForgeBoardDocument;
     expect(board.pipeline).toMatchObject({ readingVerdict: 'readable', application: { appliedRevision: 3 } });
     expect(board.pipelineRecord.draft).toEqual({ readingVerdict: 'absent' });
@@ -171,16 +200,15 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
     expect(routes.pipelineRecord({ kind: 'draft' }).body).toEqual({ readingVerdict: 'absent' });
   });
 
-  test('the same update applied from the command line records command-line', async () => {
-    const { routes, boardStore } = routesWithVersionOne();
+  test('the same update run as `pipeline update` at the command line records command-line', async () => {
+    const { routes } = routesWithVersionOne();
     await resultOf(routes, { kind: 'pipeline-edit', revision: 0, edits: [REVIEW_PHASE_ON] });
 
-    await boardStore.transactions.transact({
-      at:     FROZEN_NOW.toISOString(),
-      mutate: (change) => ControlService.apply({ kind: 'pipeline-update' }, change, insideHephaestusControlContextOf(fakeAgentAdapter())).result,
-    });
+    const commandLineContext = createCapturedCommandContext({ currentDirectory: repositoryDirectory, now: () => FROZEN_NOW });
+    expect(await runCommandLine(['pipeline', 'update'], commandLineContext)).toBe(0);
 
-    expect(routes.pipelineRecord({ kind: 'version', versionNumber: '2' }).body).toMatchObject({ versionNumber: 2, appliedThrough: 'command-line' });
+    expect(routes.pipelineRecord({ kind: 'version', versionNumber: '2' }).body)
+      .toMatchObject({ readingVerdict: 'readable', version: { versionNumber: 2, application: 'update-pipeline', appliedThrough: 'command-line' } });
   });
 
   test('an edit of a kind forge does not know is a malformed body, and nothing is drafted', async () => {

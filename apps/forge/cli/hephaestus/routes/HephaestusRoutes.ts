@@ -140,22 +140,21 @@ function boardRefusalAnswerOf(boardRefusal: BoardRefusalDetail): RouteAnswer {
   return HephaestusServer.routeAnswerOf('not-found', { refusal: code, fields, text: sentence });
 }
 
-/** One applied version by the number its path names: 404 worded for a number no version holds, or for versions forge cannot read. */
+/**
+ * One applied version by the number its path names, or the verdict on versions forge cannot read, as the sibling routes answer it; 404
+ * worded for a number no readable list holds.
+ */
 function pipelineVersionAnswerOf(boardReads: StoreReadFace, versionNumberText: string): RouteAnswer {
   if (!WHOLE_VERSION_NUMBER.test(versionNumberText)) return HephaestusServer.routeAnswerOf('not-found', { refusal: 'not-found' });
   const versionNumber = Number(versionNumberText);
   const reading = boardReads.readPipelineVersion(versionNumber);
-  switch (reading.verdict) {
-    case 'readable':
-      return HephaestusServer.routeAnswerOf('answered', PipelineRecordMappingUtil.versionOf(reading.version));
-    case 'absent': {
-      const versions = boardReads.readPipelineVersions();
-      const versionNumbers = versions.verdict === 'readable' ? versions.versions.map((version) => version.versionNumber) : [];
-      return boardRefusalAnswerOf({ reason: 'unknown-pipeline-version', versionNumber, versionNumbers });
-    }
-    default:
-      return boardRefusalAnswerOf({ reason: 'pipeline-versions-unreadable', location: reading.location });
+  if (reading.verdict !== 'absent') return HephaestusServer.routeAnswerOf('answered', PipelineRecordMappingUtil.versionReadingOf(reading));
+  const versions = boardReads.readPipelineVersions();
+  if (versions.verdict === 'older' || versions.verdict === 'malformed') {
+    return HephaestusServer.routeAnswerOf('answered', PipelineRecordMappingUtil.versionReadingOf(versions));
   }
+  const versionNumbers = versions.verdict === 'readable' ? versions.versions.map((version) => version.versionNumber) : [];
+  return boardRefusalAnswerOf({ reason: 'unknown-pipeline-version', versionNumber, versionNumbers });
 }
 
 /** The pipeline's versions, one version, or the one draft with whether it differs from its base, read fresh for the request. */

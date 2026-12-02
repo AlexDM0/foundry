@@ -15,6 +15,7 @@ import type {
   PipelineRecordCommandResultDocument,
   PipelineRecordDefinitionDocument,
   PipelineVersionDocument,
+  PipelineVersionReadingDocument,
   PipelineVersionsDocument,
   PipelineVersionSummaryDocument,
   PrepareStepDefinitionDocument,
@@ -34,9 +35,14 @@ import type {
   PrepareStep,
   RowReference
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineRecordFacts }             from '../../../domain/tracker-model/@types/PipelineFacts.ts';
-import type { UnreadablePipelineRecordReading } from '../../../domain/tracker-model/@types/PipelineRecordReadings.ts';
-import { PipelineProblemWording }               from '../../pipeline/PipelineProblemWording.ts';
+import type { PipelineDraftSummaryFacts, PipelineRecordFacts, UnreadablePipelineRecordFacts } from '../../../domain/tracker-model/@types/PipelineFacts.ts';
+import type {
+  PipelineDraftReading,
+  PipelineVersionReading,
+  PipelineVersionsReading,
+  UnreadablePipelineRecordReading
+} from '../../../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import { PipelineProblemWording } from '../../pipeline/PipelineProblemWording.ts';
 
 /** Whether a draft differs from its base, which only the Board can judge. */
 export type DraftDiffersOf = (draft: Readonly<PipelineDraftRecord>) => boolean;
@@ -126,13 +132,17 @@ function versionOf(version: Readonly<PipelineVersionRecord>): PipelineVersionDoc
   return { ...versionSummaryOf(version), definition: definitionOf(version.definition) };
 }
 
-function unreadableOf(reading: UnreadablePipelineRecordReading): UnreadablePipelineRecordDocument {
+function unreadableOf(reading: UnreadablePipelineRecordReading | UnreadablePipelineRecordFacts): UnreadablePipelineRecordDocument {
   return reading.verdict === 'older'
     ? { readingVerdict: 'older' }
     : { readingVerdict: 'malformed', reason: PipelineProblemWording.sentenceOf(reading.problem) };
 }
 
-function versionsOf(reading: PipelineRecordFacts['versionsReading']): PipelineVersionsDocument {
+function versionReadingOf(reading: Extract<PipelineVersionReading, { verdict: 'readable' }> | UnreadablePipelineRecordReading): PipelineVersionReadingDocument {
+  return reading.verdict === 'readable' ? { readingVerdict: 'readable', version: versionOf(reading.version) } : unreadableOf(reading);
+}
+
+function versionsOf(reading: PipelineVersionsReading): PipelineVersionsDocument {
   switch (reading.verdict) {
     case 'absent':
       return { readingVerdict: 'absent' };
@@ -184,7 +194,7 @@ function draftOf(draft: Readonly<PipelineDraftRecord>, differs: boolean): Pipeli
   return { ...draftSummaryOf(draft, differs), definition: definitionOf(draft.definition), changes: draft.changes.map(changeOf) };
 }
 
-function draftReadingOf(reading: PipelineRecordFacts['draftReading'], draftDiffersOf: DraftDiffersOf): PipelineDraftReadingDocument {
+function draftReadingOf(reading: PipelineDraftReading, draftDiffersOf: DraftDiffersOf): PipelineDraftReadingDocument {
   switch (reading.verdict) {
     case 'absent':
       return { readingVerdict: 'absent' };
@@ -195,20 +205,25 @@ function draftReadingOf(reading: PipelineRecordFacts['draftReading'], draftDiffe
   }
 }
 
-function appliedVersionOf(reading: PipelineRecordFacts['versionsReading']): BoardPipelineRecordDocument['appliedVersion'] {
-  if (reading.verdict === 'absent') return { readingVerdict: 'absent' };
-  if (reading.verdict !== 'readable') return unreadableOf(reading);
-  const appliedVersion = reading.versions.at(-1);
-  return appliedVersion === undefined ? { readingVerdict: 'absent' } : { readingVerdict: 'readable', version: versionOf(appliedVersion) };
+function draftSummaryDocumentOf(summary: Readonly<PipelineDraftSummaryFacts>): PipelineDraftSummaryDocument {
+  return {
+    purpose:           summary.purpose,
+    baseVersionNumber: summary.baseVersionNumber,
+    revision:          summary.revision,
+    changeCount:       summary.changeCount,
+    differs:           summary.differs,
+  };
 }
 
 function boardPipelineRecordOf(record: PipelineRecordFacts): BoardPipelineRecordDocument {
-  const { draftReading } = record;
+  const { appliedVersion, draft } = record;
   return {
-    appliedVersion: appliedVersionOf(record.versionsReading),
-    draft:          draftReading.verdict === 'readable'
-      ? { readingVerdict: 'readable', draft: draftSummaryOf(draftReading.draft, record.draftDiffers) }
-      : draftReading.verdict === 'absent' ? { readingVerdict: 'absent' } : unreadableOf(draftReading),
+    appliedVersion: appliedVersion.verdict === 'readable'
+      ? { readingVerdict: 'readable', version: versionOf(appliedVersion.version) }
+      : appliedVersion.verdict === 'absent' ? { readingVerdict: 'absent' } : unreadableOf(appliedVersion),
+    draft: draft.verdict === 'readable'
+      ? { readingVerdict: 'readable', draft: draftSummaryDocumentOf(draft.summary) }
+      : draft.verdict === 'absent' ? { readingVerdict: 'absent' } : unreadableOf(draft),
   };
 }
 
@@ -233,5 +248,6 @@ export const PipelineRecordMappingUtil = Object.freeze({
   definitionOf,
   draftReadingOf,
   versionOf,
+  versionReadingOf,
   versionsOf,
 });

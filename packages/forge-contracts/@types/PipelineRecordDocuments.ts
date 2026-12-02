@@ -150,6 +150,14 @@ export type UnreadablePipelineRecordDocument =
   | { readonly readingVerdict: 'older' }
   | { readonly readingVerdict: 'malformed'; readonly reason: string };
 
+/**
+ * `GET /api/v1/pipeline/versions/{versionNumber}`: the version, or the verdict on versions forge cannot read; a number no readable list
+ * holds is 404 `unknown-pipeline-version`.
+ */
+export type PipelineVersionReadingDocument =
+  | { readonly readingVerdict: 'readable'; readonly version: PipelineVersionDocument }
+  | UnreadablePipelineRecordDocument;
+
 /** `GET /api/v1/pipeline/versions`: every applied version, lowest number first, so the applied one is last. */
 export type PipelineVersionsDocument =
   | { readonly readingVerdict: 'absent' }
@@ -163,6 +171,15 @@ export type RowReferenceDocument =
   | { readonly kind: 'gate'; readonly gateId: GateIdDocument }
   | { readonly kind: 'prepare-step'; readonly prepareStepId: PrepareStepIdDocument }
   | { readonly kind: 'phase'; readonly phase: PhaseWithASwitchDocument };
+
+/**
+ * Where a refused edit of the draft falls, served as `fields.place` of the refusal: the row a client shows it at and the field under that
+ * row, or `null` for each that no one row or field names. A refusal of no edit of the draft carries no place.
+ */
+export type PipelineDraftRefusalPlaceDocument = {
+  readonly row:   RowReferenceDocument | null;
+  readonly field: string | null;
+};
 
 export type DraftEditKindDocument = DraftEditDocument['kind'];
 

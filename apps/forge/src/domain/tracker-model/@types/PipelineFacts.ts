@@ -10,9 +10,14 @@ import type {
   PipelineStepEnding,
   PipelineStepKind
 } from './Job.ts';
-import type { InstructionEntry, Pipeline, PipelineAgentRole } from './Pipeline.ts';
-import type { PipelineProblem }                               from './PipelineProblem.ts';
-import type { PipelineDraftReading, PipelineVersionsReading } from './PipelineRecordReadings.ts';
+import type {
+  InstructionEntry,
+  Pipeline,
+  PipelineAgentRole,
+  PipelineDraftPurpose,
+  PipelineVersionRecord
+} from './Pipeline.ts';
+import type { PipelineProblem } from './PipelineProblem.ts';
 import type {
   ApplyRequest,
   MainConstitutionProblem,
@@ -24,13 +29,13 @@ import type { AgentEffort, AgentModel, AgentPair } from './Ticket.ts';
 
 export type PipelineReadingVerdict = 'absent' | 'readable' | 'older' | 'malformed';
 
-/** The applied version, with the constitution commit of the newest Apply's `pipeline-applied` record. */
+/** The applied version; its constitution commit only when an Apply wrote that version. */
 export interface PipelineApplication {
   /** The applied version's number, as the stored versions hold it. */
   appliedRevision:    number;
   appliedAt:          string;
   appliedBy:          'user';
-  /** The constitution commit that Apply landed on main; null when it made none. */
+  /** The constitution commit the Apply that wrote the applied version landed on main; null when it made none or no Apply wrote it. */
   constitutionCommit: string | null;
 }
 
@@ -312,10 +317,22 @@ export interface PipelineChoices {
   efforts: AgentEffort[];
 }
 
-/** The pipeline record as the store read it: its applied versions and its one draft, with whether that draft differs from its base. */
+/** A record forge cannot read, without the file it was judged by: the state is sent to every client. */
+export type UnreadablePipelineRecordFacts =
+  | { verdict: 'older' }
+  | { verdict: 'malformed'; problem: PipelineProblem };
+
+/** Where the one draft stands, without its definition or its changes, which the draft's endpoint serves. */
+export interface PipelineDraftSummaryFacts {
+  purpose:           PipelineDraftPurpose;
+  baseVersionNumber: number | null;
+  revision:          number;
+  changeCount:       number;
+  differs:           boolean;
+}
+
+/** What the board state carries of the pipeline record on every change: the applied version and where the draft stands. */
 export interface PipelineRecordFacts {
-  versionsReading: PipelineVersionsReading;
-  draftReading:    PipelineDraftReading;
-  /** False with no readable draft. */
-  draftDiffers:    boolean;
+  appliedVersion: { verdict: 'absent' } | { verdict: 'readable'; version: PipelineVersionRecord } | UnreadablePipelineRecordFacts;
+  draft:          { verdict: 'absent' } | { verdict: 'readable'; summary: PipelineDraftSummaryFacts } | UnreadablePipelineRecordFacts;
 }

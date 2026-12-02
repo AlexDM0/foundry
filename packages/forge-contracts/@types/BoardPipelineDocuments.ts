@@ -123,13 +123,13 @@ export interface PipelineDefinitionDocument {
   readonly tools?:         readonly PipelineToolDocument[];
 }
 
-/** The newest Apply. */
+/** The applied version, from forge 6.0; the newest Apply before it. */
 export interface BoardPipelineApplicationDocument {
-  /** 1 for the first Apply, then one more for each. */
+  /** The applied version's number. */
   readonly appliedRevision:    number;
   readonly appliedAt:          string;
   readonly appliedBy:          'user';
-  /** The constitution commit that Apply landed on the main line; `null` when it made none. */
+  /** The constitution commit the Apply that wrote the applied version landed on main; `null` when it made none, or an Update or rollback wrote it. */
   readonly constitutionCommit: string | null;
 }
 
@@ -144,7 +144,7 @@ export type BoardAppliedPipelineDocument =
     readonly contentHash:    string;
     /** The stored text, to show as it is. */
     readonly fileText:       string;
-    /** `null` for a pipeline no Apply wrote. */
+    /** `null` only while no version is stored. */
     readonly application:    BoardPipelineApplicationDocument | null;
   };
 

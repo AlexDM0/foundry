@@ -3,16 +3,17 @@
  * flow the Pipeline view draws with its occupants, the gate profiles, the pipeline history and the choices. It runs no git and reads no
  * file: the main line's texts arrive as a parameter, read by Hephaestus, since the render service cannot reach the hephaestus service.
  */
-import type { PipelineReading }      from '../../adapters/pipeline/PipelineFile.ts';
 import type { GatePhase }            from '../../domain/tracker-model/@types/GatePhase.ts';
 import type { GateProfilesReading }  from '../../domain/tracker-model/@types/GateProfile.ts';
 import type { GateCacheReport, Job } from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }            from '../../domain/tracker-model/@types/LogRecord.ts';
 import {
   PIPELINE_AGENT_ROLES,
+  type BoardSettingsRecord,
   type InstructionEntry,
   type Pipeline,
-  type PipelineAgentRole
+  type PipelineAgentRole,
+  type PipelineVersionRecord
 } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type {
   AppliedPipelineFacts,
@@ -21,6 +22,7 @@ import type {
   ConstitutionOutline,
   GateCacheMarkFacts,
   GateProfileRunFacts,
+  PipelineApplication,
   PipelineChange,
   PipelineChoices,
   PipelineFlowFacts,
@@ -32,9 +34,10 @@ import type {
   PipelineSetupSummary,
   PipelineStepRunTimeFacts,
   ResolvedInstructionEntry,
-  ResolvedSourceAnnotation
+  ResolvedSourceAnnotation,
+  UnreadablePipelineRecordFacts
 } from '../../domain/tracker-model/@types/PipelineFacts.ts';
-import type { StoredPipelineRecords } from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import type { StoredPipelineRecords, UnreadablePipelineRecordReading } from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type {
   ConstitutionDraft,
   MainConstitutionReading,
@@ -48,6 +51,7 @@ import type { AgentPair }                              from '../../domain/tracke
 import type { Board }                                  from '../../domain/tracker-model/Board.ts';
 import { AGENT_EFFORTS, AGENT_MODELS }                 from '../../domain/tracker-model/constants/AgentSettings.ts';
 import { PipelineChangeUtil }                          from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
+import { PipelineFromDefinitionUtil }                  from '../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
 import { PipelineUtil }                                from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { PIPELINE_FLOW_NODE_IDS, pipelineFlowGraphOf } from './PipelineFlowGraph.ts';
 
@@ -88,10 +92,9 @@ export interface MainLineTexts {
 
 export interface PipelineFactsInput {
   board:                Board;
-  pipelineReading:      PipelineReading;
-  /** The applied versions, the one draft and the board settings, as the store read them. */
+  /** The applied versions, the one draft and the board settings, as the store read them: the one source of the stored pipeline. */
   pipelineRecords:      StoredPipelineRecords;
-  /** The stored `pipeline.json` text; null when it could not be read. */
+  /** The applied version's stored text, or an older `pipeline.json`'s; null when it could not be read. */
   pipelineFileText:     string | null;
   pipelineSetupReading: PipelineSetupReading;
   gateProfilesReading:  GateProfilesReading;
@@ -125,12 +128,41 @@ const NODE_IDS = PIPELINE_FLOW_NODE_IDS;
 
 const IN_FLIGHT_TICKET_STATUSES: ReadonlySet<string> = new Set(['in-progress', 'in-review', 'reviewed']);
 
+/** The applied version with the board settings, or why there is none: unreadable settings were part of `pipeline.json`, so they count. */
+type AppliedRecordReading =
+  | { verdict: 'absent' }
+  | { verdict: 'readable'; appliedVersion: PipelineVersionRecord; boardSettings: BoardSettingsRecord | null }
+  | UnreadablePipelineRecordReading;
+
+function appliedRecordReadingOf(records: StoredPipelineRecords): AppliedRecordReading {
+  const { versionsReading, boardSettingsReading } = records;
+  if (versionsReading.verdict === 'older' || versionsReading.verdict === 'malformed') return versionsReading;
+  if (boardSettingsReading.verdict === 'older' || boardSettingsReading.verdict === 'malformed') return boardSettingsReading;
+  const appliedVersion = versionsReading.verdict === 'readable' ? versionsReading.versions.at(-1) : undefined;
+  if (appliedVersion === undefined) return { verdict: 'absent' };
+  return { verdict: 'readable', appliedVersion, boardSettings: boardSettingsReading.verdict === 'readable' ? boardSettingsReading.boardSettings : null };
+}
+
+/** The applied version in the shape the setup record's draft still has, for the documents that compare with that draft. */
 function storedPipelineOf(input: PipelineFactsInput): Pipeline | null {
-  return input.pipelineReading.verdict === 'readable' ? input.pipelineReading.pipeline : null;
+  const reading = appliedRecordReadingOf(input.pipelineRecords);
+  return reading.verdict === 'readable' ? PipelineFromDefinitionUtil.pipelineOf(reading.appliedVersion.definition, reading.boardSettings) : null;
+}
+
+/** The constitution commit belongs to the applied version only when an Apply wrote it; an Update or a rollback made none. */
+function applicationOf(input: PipelineFactsInput, appliedVersion: Readonly<PipelineVersionRecord>): PipelineApplication {
+  const newestApply = input.logRecords.findLast((record) => record.kind === 'pipeline-applied');
+  const writtenByAnApply = appliedVersion.application === 'apply-pipeline' && newestApply?.kind === 'pipeline-applied';
+  return {
+    appliedRevision:    appliedVersion.versionNumber,
+    appliedAt:          appliedVersion.appliedAt,
+    appliedBy:          'user',
+    constitutionCommit: writtenByAnApply ? newestApply.fields.constitutionCommit : null,
+  };
 }
 
 function appliedPipelineOf(input: PipelineFactsInput): AppliedPipelineFacts {
-  const reading  = input.pipelineReading;
+  const reading  = appliedRecordReadingOf(input.pipelineRecords);
   const fileText = input.pipelineFileText ?? '';
   switch (reading.verdict) {
     case 'absent':
@@ -139,34 +171,42 @@ function appliedPipelineOf(input: PipelineFactsInput): AppliedPipelineFacts {
       return { readingVerdict: 'older', fileText };
     case 'malformed':
       return { readingVerdict: 'malformed', problem: reading.problem, fileText };
-    default: {
-      const { versionsReading } = input.pipelineRecords;
-      const appliedVersion  = versionsReading.verdict === 'readable' ? versionsReading.versions.at(-1) : undefined;
-      const newestApply     = input.logRecords.findLast((record) => record.kind === 'pipeline-applied');
+    case 'readable': {
+      const pipeline = PipelineFromDefinitionUtil.pipelineOf(reading.appliedVersion.definition, reading.boardSettings);
       return {
         readingVerdict: 'readable',
-        pipeline:       reading.pipeline,
-        contentHash:    PipelineUtil.contentHashOf(reading.pipeline),
+        pipeline,
+        contentHash:    PipelineUtil.contentHashOf(pipeline),
         fileText,
-        application:    appliedVersion === undefined
-          ? null
-          : {
-            appliedRevision:    appliedVersion.versionNumber,
-            appliedAt:          appliedVersion.appliedAt,
-            appliedBy:          'user',
-            constitutionCommit: newestApply?.kind === 'pipeline-applied' ? newestApply.fields.constitutionCommit : null,
-          },
+        application:    applicationOf(input, reading.appliedVersion),
       };
     }
   }
 }
 
+function unreadableRecordFactsOf(reading: UnreadablePipelineRecordReading): UnreadablePipelineRecordFacts {
+  return reading.verdict === 'older' ? { verdict: 'older' } : { verdict: 'malformed', problem: reading.problem };
+}
+
 function pipelineRecordOf(input: PipelineFactsInput): PipelineRecordFacts {
   const { versionsReading, draftReading } = input.pipelineRecords;
+  const appliedVersion = versionsReading.verdict === 'readable' ? versionsReading.versions.at(-1) : undefined;
   return {
-    versionsReading,
-    draftReading,
-    draftDiffers: draftReading.verdict === 'readable' && input.board.pipelineDraftDiffers(draftReading.draft),
+    appliedVersion: versionsReading.verdict === 'older' || versionsReading.verdict === 'malformed'
+      ? unreadableRecordFactsOf(versionsReading)
+      : appliedVersion === undefined ? { verdict: 'absent' } : { verdict: 'readable', version: appliedVersion },
+    draft: draftReading.verdict === 'older' || draftReading.verdict === 'malformed'
+      ? unreadableRecordFactsOf(draftReading)
+      : draftReading.verdict === 'absent' ? { verdict: 'absent' } : {
+        verdict: 'readable',
+        summary: {
+          purpose:           draftReading.draft.purpose,
+          baseVersionNumber: draftReading.draft.baseVersionNumber,
+          revision:          draftReading.draft.revision,
+          changeCount:       draftReading.draft.changes.length,
+          differs:           input.board.pipelineDraftDiffers(draftReading.draft),
+        },
+      },
   };
 }
 

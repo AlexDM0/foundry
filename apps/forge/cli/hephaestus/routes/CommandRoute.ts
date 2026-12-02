@@ -7,13 +7,19 @@ import type { ForgeRefusalDocument } from 'forge-contracts/ForgeRefusalDocument'
 
 import { BoardCommandMappingUtil }                                      from '../../../src/adapters/board-commands/utils/BoardCommandMappingUtil.ts';
 import { BoardCommandReadingUtil }                                      from '../../../src/adapters/board-commands/utils/BoardCommandReadingUtil.ts';
+import { PipelineDraftRefusalMappingUtil }                              from '../../../src/adapters/board-document/utils/PipelineDraftRefusalMappingUtil.ts';
 import { PipelineRecordMappingUtil, type PipelineRecordCommandOutcome } from '../../../src/adapters/board-document/utils/PipelineRecordMappingUtil.ts';
 import { MachineConfigFile }                                            from '../../../src/adapters/machine-config/MachineConfigFile.ts';
 import { RefusalDocumentUtil }                                          from '../../../src/adapters/utils/RefusalDocumentUtil.ts';
 import type { PipelineDraftChanged, PipelineVersionApplied }            from '../../../src/domain/tracker-model/@types/BoardChanges.ts';
+import type { PipelineDefinition }                                      from '../../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDraftEditRequest }                                from '../../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
+import type { StoredPipelineRecords }                                   from '../../../src/domain/tracker-model/@types/PipelineRecordReadings.ts';
+import { refusalIsBoardRefusal }                                        from '../../../src/domain/tracker-model/BoardRefusal.ts';
 import { type AgentCommandPreparationContext, AgentCommandPreparation } from '../../../src/services/control/AgentCommandPreparation.ts';
 import { AgentPrograms }                                                from '../../../src/services/control/AgentPrograms.ts';
 import { CONTROL_COMMAND_KINDS }                                        from '../../../src/services/control/ControlService.ts';
+import { definitionProblemOf }                                          from '../../../src/services/control/SettingControls.ts';
 import type { AgentProgramChecks }                                      from '../../../src/services/hephaestus/AgentProgramChecks.ts';
 import { HephaestusServer, type RouteAnswer }                           from '../../../src/services/hephaestus/HephaestusServer.ts';
 import { MachineAgentLimit }                                            from '../../../src/services/hephaestus/MachineAgentLimit.ts';
@@ -153,6 +159,59 @@ function refusedAnswerOf(refusal: OperationRefusal): RouteAnswer {
   return HephaestusServer.routeAnswerOf('refused', refusalBodyOf(RefusalDocumentUtil.refusalDocumentOf(refusal)));
 }
 
+/** As a write refuses it: versions or board settings forge cannot read are set up again, never built on. */
+function refuseUnreadablePipeline(records: Readonly<StoredPipelineRecords>): void {
+  for (const reading of [records.versionsReading, records.boardSettingsReading]) {
+    if (reading.verdict === 'older') throw new OperationRefusal('refused', { kind: 'older-pipeline', filePath: reading.location });
+    if (reading.verdict === 'malformed') throw new OperationRefusal('refused', { kind: 'malformed-pipeline', filePath: reading.location, problem: reading.problem });
+  }
+}
+
+type DraftEditCommand = ControlCommandOf<'pipeline-edit' | 'pipeline-edit-check'>;
+
+function draftEditRequestOf(command: DraftEditCommand): PipelineDraftEditRequest {
+  return {
+    by: 'user', through: 'api', revision: command.revision, edits: command.edits
+  };
+}
+
+/** The draft the edits leave unchecked, which a refusal's field path indexes into; `null` when the edits are refused before that. */
+function editedDefinitionOf(command: DraftEditCommand, request: CommandRouteRequest): Readonly<PipelineDefinition> | null {
+  try {
+    const board = readingBoardOfContents(request.boardStore.reads.requireBoard());
+    return board.pipelineDraftAfterEdits(draftEditRequestOf(command), () => null, request.context.now().toISOString()).definition;
+  } catch (thrown) {
+    if (thrown instanceof OperationRefusal || refusalIsBoardRefusal(thrown)) return null;
+    throw thrown;
+  }
+}
+
+/** A refused edit of the draft names the row and the field it falls at, so a client shows it there. */
+function draftEditRefusedAnswerOf(refusal: OperationRefusal, command: DraftEditCommand, request: CommandRouteRequest): RouteAnswer {
+  const { detail } = refusal;
+  const place = detail?.kind === 'board-refusal' ? PipelineDraftRefusalMappingUtil.placeOf(detail.boardRefusal, () => editedDefinitionOf(command, request)) : null;
+  if (place === null) return refusedAnswerOf(refusal);
+  const document = RefusalDocumentUtil.refusalDocumentOf(refusal);
+  return HephaestusServer.routeAnswerOf('refused', refusalBodyOf({ ...document, fields: { ...document.fields, place } }));
+}
+
+/** A check stores nothing, so it is answered on a read: no hold, no wake, and not refused while launches are held. */
+function draftEditCheckAnswerOf(command: ControlCommandOf<'pipeline-edit-check'>, request: CommandRouteRequest): RouteAnswer {
+  try {
+    const contents = request.boardStore.reads.requireBoard();
+    refuseUnreadablePipeline(contents.pipelineRecords);
+    const board = readingBoardOfContents(contents);
+    const at    = OptionValueUtil.atStampFrom(request.commandArguments, request.context.now());
+    const draft = board.pipelineDraftAfterEdits(draftEditRequestOf(command), definitionProblemOf, at);
+    const result = PipelineRecordMappingUtil.commandResultOf({ kind: 'pipeline-edit-check', draft }, (checked) => board.pipelineDraftDiffers(checked));
+    return appliedAnswerOf({ outcome: 'done', result });
+  } catch (thrown) {
+    const refusal = refusalIsBoardRefusal(thrown) ? new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal: thrown.detail }) : thrown;
+    if (refusal instanceof OperationRefusal) return draftEditRefusedAnswerOf(refusal, command, request);
+    throw thrown;
+  }
+}
+
 function machineAgentLimitAnswerOf(body: Record<string, unknown>, request: CommandRouteRequest): RouteAnswer {
   const { limit } = body;
   if (typeof limit !== 'number') return MALFORMED;
@@ -241,6 +300,7 @@ export async function answerControlCommand(body: unknown, request: CommandRouteR
   if (!fieldsAreWellTyped(kind, body)) return MALFORMED;
   const command = controlCommandOfBody(kind, body);
   if (command === null) return MALFORMED;
+  if (command.kind === 'pipeline-edit-check') return draftEditCheckAnswerOf(command, request);
   if (request.launchesHeld()) {
     return HephaestusServer.routeAnswerOf('launches-held', refusalBodyOf({ code: INSTALL_HELD_REFUSAL, fields: {}, sentence: INSTALL_HELD_TEXT }));
   }
@@ -258,6 +318,7 @@ export async function answerControlCommand(body: unknown, request: CommandRouteR
     request.wake();
     return appliedAnswerOf({ outcome: written.outcome, result: resultOf(command, written.result, boardStore) });
   } catch (thrown) {
+    if (thrown instanceof OperationRefusal && command.kind === 'pipeline-edit') return draftEditRefusedAnswerOf(thrown, command, request);
     if (thrown instanceof OperationRefusal) return refusedAnswerOf(thrown);
     // An applier reading a field the body lacks fails on its shape, before anything was written.
     if (thrown instanceof TypeError) return MALFORMED;

@@ -19,7 +19,6 @@ import type {
   WaitingForMergeEntry
 } from '../../adapters/@types/BoardStateParts.ts';
 import type { FullStatusDocument }                                                            from '../../adapters/@types/StatusDocument.ts';
-import type { PipelineReading }                                                               from '../../adapters/pipeline/PipelineFile.ts';
 import { StatusDocumentUtil }                                                                 from '../../adapters/utils/StatusDocumentUtil.ts';
 import type { Decision }                                                                      from '../../domain/tracker-model/@types/Decision.ts';
 import type { Draft }                                                                         from '../../domain/tracker-model/@types/Draft.ts';
@@ -85,9 +84,8 @@ export interface BoardStateReading {
 
 /** The stored pipeline files as read, and what the main line holds, for the pipeline facts. */
 export interface PipelineSources {
-  pipelineReading:      PipelineReading;
   pipelineRecords:      StoredPipelineRecords;
-  /** The stored `pipeline.json` text; null when it could not be read. */
+  /** The applied version's stored text, or an older `pipeline.json`'s; null when it could not be read. */
   pipelineFileText:     string | null;
   pipelineSetupReading: PipelineSetupReading;
   gateProfilesReading:  GateProfilesReading;
