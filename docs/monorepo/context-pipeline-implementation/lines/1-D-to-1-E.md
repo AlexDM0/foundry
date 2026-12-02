@@ -53,7 +53,5 @@ Each keeps the old record; 1.E removes it there when the last reader has moved.
   `HephaestusDrivePass.apiBilling.spec.ts`, `HephaestusDrivePass.spec.ts`, which write or read `pipeline.json` by hand.
   `CrashMatrix.spec.ts` ("an Apply cut short", 5) no longer refuses `pipeline-moved`: it is red only because it cuts the
   hold after `pipeline.json` and reads it back; cut after `pipeline-versions/1.json` and read the version instead.
-- `src/domain/tracker-model/TicketForecasts.spec.ts` (1): after `setApproval('merge', true)` the forecast reads today's
-  `Pipeline` as the bridge makes it from the new version; read the step from the record's `codeApprover`.
 - Gate profile runs are still keyed by the gate's name (`lines/1-C-unowned.md`, item 6): a draft's gate now has a
   `gateId`, so the re-key can be built on `PipelineDraftMoves.workingDefinition()`.
