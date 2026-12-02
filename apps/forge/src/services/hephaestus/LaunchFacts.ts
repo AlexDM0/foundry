@@ -210,7 +210,7 @@ function launchFactsOf(
         return {
           id:     ticket.frontmatter.id,
           title:  ticket.frontmatter.title,
-          body:   ticket.body,
+          body:   ticket.request,
           branch: request.branchNames.ticketBranchOf(ticket.frontmatter.id),
           ...(documents.length === 0 ? {} : { documents }),
         };

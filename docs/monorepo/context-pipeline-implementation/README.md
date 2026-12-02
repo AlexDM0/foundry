@@ -162,7 +162,16 @@ The cut of stage 2 into packages, with their worktrees, files, lines and merge o
   proposed for 2.G and 2.H (`lines/2-F-unowned.md` item 5); lines to 2.D, 2.E and for unowned files. It took 2.B's
   lines when S2-B came in. The delivered documents, a run's context, the request and the waiver in `meta.json` pass to
   2.D (cut section 5).
-- 2.D Artifacts in the model: open; group 2, alone, cut from S2-F.
+- 2.D Artifacts in the model: built in part on `claude/forge-context-pipeline-eb2941-2-D`; group 2, alone, cut from
+  S2-F. Built: Delivers and `ticketArtifactStorage` in the record (format 7) with their refusals and the storage's edit
+  kind; the matching, withdrawal, an artifact's step and its listing; the ticket's state in the board store
+  (`ticket-states/`), the request, the ticket file and the kept content gone; records read before the Board opens and
+  the queued writes done before the hold; a held ticket refused; the waiver in `meta.json`; the job's start format 2
+  with the two Customs checks removed; dispatch passing a held ticket over, logged `ticket-record-held`; a waiver
+  shown on the page. Open: the ticket's text as its own document, the spec and the plan onto the port with
+  `TicketDocument.ts` removed and the session record, a run's context through `readFilesForRun`, the log's
+  `madeFrom` (`lines/2-D-unowned.md` item 8); the held ticket's attention goes to 2.G. First review round answered
+  (`reviews/2-D.md`). Lines to 2.G, 2.E and 2.C.
 - 2.C The board's artifacts, `forge/`: open; group 3, cut from S2-D, merges first; effort high.
 - 2.G Contract and Gaia's server: open; group 3, cut from S2-D, merges after 2.C.
 - 2.E The job folder, the hand-over and the stage's close: open; group 4, cut from S2-G, merges first; owns the end to

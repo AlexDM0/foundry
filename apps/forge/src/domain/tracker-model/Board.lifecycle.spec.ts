@@ -50,10 +50,9 @@ function ticketWith(id: string, overrides: Partial<TicketFrontmatter> = {}): Tic
       delivered:   null,
       abandonedAt: null,
       task:        null,
-      extra:       [],
       ...overrides,
     },
-    body: '',
+    request: '',
   };
 }
 

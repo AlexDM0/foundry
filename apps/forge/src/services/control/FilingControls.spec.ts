@@ -11,7 +11,6 @@ import { afterEach, expect, test } from 'bun:test';
 import { OperationRefusal }                               from '../../shared/OperationRefusal.ts';
 import { boardFixture, type BoardFixture }                from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                         from '../../testing/EchoedControlContext.ts';
-import { NO_LISTED_TICKET_LOCATIONS }                     from '../../testing/FixtureRecordAllocation.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
 import type { UnreadableRecord, UnreadableRecords }       from '../tracker/@types/BoardRecords.ts';
 import type { BoardTransaction }                          from '../tracker/BoardTransaction.ts';
@@ -51,7 +50,7 @@ function boardBesideUnreadableFilings(): { fixture: BoardFixture; change: BoardT
     board:   fixture.board,
     workspace,
     at:      AT,
-    records: createLocalRecordAllocation(workspace, fixture.board, unreadableRecords, NO_LISTED_TICKET_LOCATIONS),
+    records: createLocalRecordAllocation(workspace, fixture.board, unreadableRecords),
     unreadableRecords,
   } as unknown as BoardTransaction;
   return { fixture, change };

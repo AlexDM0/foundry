@@ -113,11 +113,18 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   },
   'lowering-a-ticket-that-is-not-committed': { reason: 'lowering-a-ticket-that-is-not-committed', ticketId: '004', status: 'in-progress' },
   'content-of-a-committed-ticket':           { reason: 'content-of-a-committed-ticket', ticketId: '004', status: 'in-progress' },
-  'network-of-a-ticket-past-committed':      { reason: 'network-of-a-ticket-past-committed', ticketId: '004', status: 'in-progress' },
-  'network-domain-not-public':               { reason: 'network-domain-not-public', ticketId: '004', domains: ['localhost'] },
-  'network-unchanged':                       { reason: 'network-unchanged', ticketId: '004', domains: ['example.com'] },
-  'agents-of-a-settled-ticket':              { reason: 'agents-of-a-settled-ticket', ticketId: '004', status: 'delivered' },
-  'agents-unchanged':                        {
+  'artifact-not-at-its-step':                {
+    reason: 'artifact-not-at-its-step', ticketId: '004', fileName: 'plan.md', standing: 'past-its-step'
+  },
+  'artifact-delivered-by-another-row': {
+    reason: 'artifact-delivered-by-another-row', ticketId: '004', fileName: 'spec.md', deliveringRowId: 'spec'
+  },
+  'ticket-record-unusable':             { reason: 'ticket-record-unusable', ticketId: '004', verdict: 'damaged' },
+  'network-of-a-ticket-past-committed': { reason: 'network-of-a-ticket-past-committed', ticketId: '004', status: 'in-progress' },
+  'network-domain-not-public':          { reason: 'network-domain-not-public', ticketId: '004', domains: ['localhost'] },
+  'network-unchanged':                  { reason: 'network-unchanged', ticketId: '004', domains: ['example.com'] },
+  'agents-of-a-settled-ticket':         { reason: 'agents-of-a-settled-ticket', ticketId: '004', status: 'delivered' },
+  'agents-unchanged':                   {
     reason: 'agents-unchanged', ticketId: '004', status: 'committed', agents: { model: 'opus', effort: 'medium' }
   },
   'hold-of-a-settled-ticket': {
@@ -324,7 +331,7 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
   },
   'no-readable-ticket':    { kind: 'no-readable-ticket', reference: '999' },
   'malformed-ticket-file': {
-    kind: 'malformed-ticket-file', filePath: `${ROOT}/004.md`, line: 2, problem: { code: 'no-closing-fence' }
+    kind: 'malformed-ticket-file', filePath: `${ROOT}/004.md`, line: 2, problem: { code: 'not-a-json-object' }
   },
   'unreadable-file-in-the-way':         { kind: 'unreadable-file-in-the-way', filePath: `${ROOT}/epic.md`, record: 'epic' },
   'malformed-pipeline':                 { kind: 'malformed-pipeline', filePath: `${ROOT}/pipeline.json`, problem: { code: 'has-no-name', field: 'gates[0]' } },
@@ -429,9 +436,11 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
   'namespace-not-free': { kind: 'namespace-not-free', refusal: { reason: 'board-has-branches', branches: ['ticket-003'] }, wantedNamespace: 'web' },
 
   // Defects of forge's own code, worded as their throws were.
-  'merge-job-holds-no-slot':                { kind: 'merge-job-holds-no-slot', jobId: 'J3' },
-  'crash-log-number-not-free':              { kind: 'crash-log-number-not-free', attempts: 5, crashLogDirectory: '/example/hephaestus/crash-logs' },
-  'ticket-file-not-allocated':              { kind: 'ticket-file-not-allocated', ticketId: '004' },
+  'merge-job-holds-no-slot':      { kind: 'merge-job-holds-no-slot', jobId: 'J3' },
+  'crash-log-number-not-free':    { kind: 'crash-log-number-not-free', attempts: 5, crashLogDirectory: '/example/hephaestus/crash-logs' },
+  'ticket-artifacts-not-written': {
+    kind: 'ticket-artifacts-not-written', ticketId: '004', outcome: 'too-large', fileName: 'report.html', reason: null
+  },
   'relayed-command-sent-setup-message':     { kind: 'relayed-command-sent-setup-message', messageKind: 'setup-opened' },
   'relayed-command-read-main-constitution': { kind: 'relayed-command-read-main-constitution' },
   'relayed-command-judged-billing':         { kind: 'relayed-command-judged-billing', vendor: 'example-vendor' },

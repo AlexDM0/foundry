@@ -45,7 +45,9 @@ describe('a saved dialog', () => {
   test('an agent step takes its name, model and effort; Re-review also its threshold', () => {
     expect(editedBy({
       kind: 'save-agent-step', stepKey: 'builder', name: 'Build it', model: 'opus', effort: 'high'
-    }).definition.buildPhase.builder).toEqual({ name: 'Build it', model: 'opus', effort: 'high' });
+    }).definition.buildPhase.builder).toEqual({
+      name: 'Build it', model: 'opus', effort: 'high', delivers: []
+    });
     expect(editedBy({
       kind: 'save-agent-step', stepKey: 're-review', name: 'Re-review', model: 'sonnet', effort: 'low', thresholdLines: 300
     }).definition.reviewPhase.reReview).toMatchObject({ model: 'sonnet', thresholdLines: 300 });

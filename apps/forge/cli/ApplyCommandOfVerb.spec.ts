@@ -133,10 +133,10 @@ describeWhenGitIsRecorded('the command face', () => {
   });
 
   test('an unreadable ticket file is named on standard error after the write, and the command exits 0', async () => {
-    writeFileSync(join(localStoreLayoutOf(requireWorkspace(repositoryDirectory)).ticketRecordsFolder, '0099-broken.md'), 'no frontmatter here\n');
+    writeFileSync(join(localStoreLayoutOf(requireWorkspace(repositoryDirectory)).ticketStateRecordsFolder, '099.json'), 'no JSON here\n');
     const { exitCode, errorText } = await addTask();
     expect(exitCode).toBe(0);
-    expect(errorText).toMatch(/^Ticket file ignored: .*0099-broken\.md/);
+    expect(errorText).toMatch(/^Ticket file ignored: .*099\.json/);
   });
 
   test('the nudge goes out after the lock is released: a write of the store during it is not held up', async () => {

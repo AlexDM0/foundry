@@ -22,41 +22,31 @@
   {
     "case": "no version",
     "stored": "{}",
-    "sentence": "its version is not 1"
+    "sentence": "its version is not 2"
   },
   {
     "case": "another version",
-    "stored": "{\"version\":2}",
-    "sentence": "its version is not 1"
+    "stored": "{\"version\":3}",
+    "sentence": "its version is not 2"
   },
   {
     "case": "no startCommit",
-    "stored": "{\"version\":1,\"contentHashAtLaunch\":\"def\",\"launchSnapshot\":{\"refs\":{\"main\":\"abc\"},\"hooksFolderDigest\":null}}",
+    "stored": "{\"version\":2,\"launchSnapshot\":{\"refs\":{\"main\":\"abc\"},\"hooksFolderDigest\":null}}",
     "sentence": "its \"startCommit\" is not text"
   },
   {
-    "case": "a contentHashAtLaunch that is a number",
-    "stored": "{\"version\":1,\"startCommit\":\"abc\",\"contentHashAtLaunch\":1,\"launchSnapshot\":{\"refs\":{\"main\":\"abc\"},\"hooksFolderDigest\":null}}",
-    "sentence": "its \"contentHashAtLaunch\" is not text"
-  },
-  {
-    "case": "documentVersionsAtLaunch as null",
-    "stored": "{\"version\":1,\"startCommit\":\"abc\",\"contentHashAtLaunch\":\"def\",\"launchSnapshot\":{\"refs\":{\"main\":\"abc\"},\"hooksFolderDigest\":null},\"documentVersionsAtLaunch\":null}",
-    "sentence": "its \"documentVersionsAtLaunch\" is not text"
-  },
-  {
     "case": "no launchSnapshot",
-    "stored": "{\"version\":1,\"startCommit\":\"abc\",\"contentHashAtLaunch\":\"def\"}",
+    "stored": "{\"version\":2,\"startCommit\":\"abc\"}",
     "sentence": "its \"launchSnapshot\" is not an object"
   },
   {
     "case": "launchSnapshot refs as a list",
-    "stored": "{\"version\":1,\"startCommit\":\"abc\",\"contentHashAtLaunch\":\"def\",\"launchSnapshot\":{\"refs\":[],\"hooksFolderDigest\":null}}",
+    "stored": "{\"version\":2,\"startCommit\":\"abc\",\"launchSnapshot\":{\"refs\":[],\"hooksFolderDigest\":null}}",
     "sentence": "its \"launchSnapshot.refs\" is not a record of commits"
   },
   {
     "case": "launchSnapshot with no hooksFolderDigest",
-    "stored": "{\"version\":1,\"startCommit\":\"abc\",\"contentHashAtLaunch\":\"def\",\"launchSnapshot\":{\"refs\":{}}}",
+    "stored": "{\"version\":2,\"startCommit\":\"abc\",\"launchSnapshot\":{\"refs\":{}}}",
     "sentence": "its \"launchSnapshot.hooksFolderDigest\" is not text or null"
   }
 ]

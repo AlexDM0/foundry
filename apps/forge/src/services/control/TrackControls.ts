@@ -47,7 +47,7 @@ function fileTrackMergeTicket(epicKey: string, merge: TrackMergeKind, change: Bo
   refuseWhatTheBoardRefuses(change, epicKey, commandKind);
   const text   = wording.textOf(merge, mergeTicketFactsOf(change, epicKey));
   const ticket = change.records.newTicket({
-    title: text.title, type: 'ticket', priority: 'high', bodyFor: () => text.body, at: change.at
+    title: text.title, type: 'ticket', priority: 'high', requestFor: () => text.body, at: change.at
   });
   return change.board.fileTrackMergeTicket(epicKey, merge, ticket, change.at);
 }

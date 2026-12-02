@@ -659,7 +659,7 @@ describe('the session, Talos, Hephaestus and reboot rows', () => {
     forgeStartsSoFar   = 0;
     leaseRenewals      = [];
     crashPathOutcomes  = [];
-    mkdirSync(localStoreLayoutOf(sessionWorkspace).ticketRecordsFolder, { recursive: true });
+    mkdirSync(localStoreLayoutOf(sessionWorkspace).ticketStateRecordsFolder, { recursive: true });
     writeReadableTracker(sessionWorkspace);
     const instructionDefaults = [CONSTITUTION_DEFAULT_PATH, ...(['builder', 'reviewer', 'productOwner', 'assistant'] as const).map(defaultInstructionPathOf)];
     for (const path of instructionDefaults) {

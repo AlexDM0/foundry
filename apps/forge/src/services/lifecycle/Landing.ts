@@ -207,13 +207,13 @@ function sharedRepositoryLandingOf(
  * What a landing reads a ticket's Acceptance from: its documents records, where a board without them reads every Acceptance from the body,
  * and the log, whose newest review record of the ticket accounts for each item.
  */
-export type TicketLandingReadings = Pick<Board, 'ticketDocumentRecordOf' | 'logRecordsSoFar'>;
+export type TicketLandingReadings = Pick<Board, 'ticketDocumentRecordOf' | 'logRecordsSoFar' | 'waiversOfTicket'>;
 
 /** The text whose first `## Acceptance` holds the items: a ticket with documents takes them from its approved spec, before its body. */
 function acceptanceTextOf(ticket: Readonly<Ticket>, readings: TicketLandingReadings): string {
   const loadedRecord = readings.ticketDocumentRecordOf(ticket.frontmatter.id);
   const specText     = loadedRecord === null ? null : TicketDocumentReadingUtil.approvedHeadOf(loadedRecord, 'spec')?.text ?? '';
-  return specText === null ? ticket.body : `${specText}\n\n${ticket.body}`;
+  return specText === null ? ticket.request : `${specText}\n\n${ticket.request}`;
 }
 
 /** The claims of the ticket's newest review record; none for a ticket no review was recorded for. */
@@ -224,13 +224,14 @@ function newestReviewClaimsOf(logRecords: readonly LogRecord[], ticketId: string
 
 /**
  * The ticket-level check a landing makes before git moves: the Acceptance, each ticket on its own, each item accounted for by the claims
- * of the ticket's newest review record. A ticket with documents has its items in its spec; a granted waiver is read from the body.
+ * of the ticket's newest review record. A ticket with documents has its items in its spec; a granted waiver is read from its record.
  */
 function ticketRefusalOf(tickets: readonly Readonly<Ticket>[], readings: TicketLandingReadings): LandingVerdict | null {
   const logRecords = readings.logRecordsSoFar();
   for (const ticket of tickets) {
     const ticketId = ticket.frontmatter.id;
-    switch (TicketAcceptanceUtil.acceptanceVerdictOf(acceptanceTextOf(ticket, readings), newestReviewClaimsOf(logRecords, ticketId)).verdict) {
+    const waivedItemNumbers = new Set(readings.waiversOfTicket(ticketId).keys());
+    switch (TicketAcceptanceUtil.acceptanceVerdictOf(acceptanceTextOf(ticket, readings), newestReviewClaimsOf(logRecords, ticketId), waivedItemNumbers).verdict) {
       case 'accounted-for':
         continue;
       case 'unnumbered':

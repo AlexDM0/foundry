@@ -57,7 +57,7 @@ function killedHolderSource(): string {
 }
 
 function ticketFilePath(): string {
-  return join(localStoreLayoutOf(workspace).ticketRecordsFolder, '001-example-checkout-page.md');
+  return join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, '001-example-checkout-page.md');
 }
 
 function journaledContentsOf(journal: HoldJournalReading, filePath: string): string {

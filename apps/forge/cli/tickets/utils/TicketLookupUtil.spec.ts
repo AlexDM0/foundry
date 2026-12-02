@@ -18,7 +18,7 @@ const UNREADABLE_FOURTH_TICKET: UnreadableTicketRecord = {
   record:   'ticket',
   key:      '004',
   location: '/example-agency/storefront/.agent-progress/tickets/004-broken.md',
-  problem:  { code: 'no-closing-fence' },
+  problem:  { code: 'not-a-json-object' },
   line:     1,
 };
 
@@ -52,7 +52,7 @@ describe('TicketLookupUtil.requireTicket', () => {
 
     expect(refusal.status).toBe('unrepaired');
     expect(refusal.message).toBe(
-      'Ticket file ignored: /example-agency/storefront/.agent-progress/tickets/004-broken.md (line 1): the frontmatter has no closing `---` fence',
+      'Ticket file ignored: /example-agency/storefront/.agent-progress/tickets/004-broken.md (line 1): the document is not a JSON object',
     );
   });
 });
@@ -67,12 +67,12 @@ describe('TicketLookupUtil.refuseAMissingTicket', () => {
 
   test('a broken file named by its bare padded id is matched as well as one with a slug', () => {
     const bareFile: UnreadableTicketRecord = {
-      record: 'ticket', key: '004', location: '/example-agency/storefront/.agent-progress/tickets/004.md', problem: { code: 'file-not-utf8-text' }, line: 0
+      record: 'ticket', key: '004', location: '/example-agency/storefront/.agent-progress/tickets/004.md', problem: { code: 'not-utf8-text' }, line: 0
     };
 
     const refusal = refusalFrom(() => refuseAMissingTicket('004', [bareFile]));
 
     expect(refusal.status).toBe('unrepaired');
-    expect(refusal.message).toBe('Ticket file ignored: /example-agency/storefront/.agent-progress/tickets/004.md: the file is not UTF-8 text');
+    expect(refusal.message).toBe('Ticket file ignored: /example-agency/storefront/.agent-progress/tickets/004.md: it is not UTF-8 text');
   });
 });

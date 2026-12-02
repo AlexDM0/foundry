@@ -14,7 +14,9 @@ import type { PipelineRecordWrites, StoredPipelineRecords }                     
 import type { ConstitutionSourcesReading, PipelineSetupReading }                           from './@types/PipelineSetup.ts';
 import type { Task, TaskStatus }                                                           from './@types/Task.ts';
 import type { Ticket, TicketStatus }                                                       from './@types/Ticket.ts';
+import type { ArtifactStepStandingKind, QueuedArtifactVersion, QueuedArtifactWrites }      from './@types/TicketArtifact.ts';
 import type { LoadedTicketDocumentRecord }                                                 from './@types/TicketDocument.ts';
+import type { TicketRecord, TicketRecordEntry, TicketRecordReading }                       from './@types/TicketRecord.ts';
 import type { TicketLine }                                                                 from './@types/Track.ts';
 import type { TrackerProgress }                                                            from './@types/TrackerProgress.ts';
 import { BoardRefusal }                                                                    from './BoardRefusal.ts';
@@ -45,7 +47,23 @@ export function noPipelineRecordWrites(): PipelineRecordWrites {
   };
 }
 
+/** What one ticket's change queued for its storage, in the order it is written after the change. */
+interface QueuedTicketWrites {
+  startsRecord: boolean;
+  versions:     QueuedArtifactVersion[];
+  entries:      TicketRecordEntry[];
+}
+
 export class BoardRecords {
+  /** Each open ticket's record as the hold read it before the Board opened; a ticket it does not name was not read. */
+  ticketRecordReadings: ReadonlyMap<string, TicketRecordReading> = new Map();
+
+  /** Where each queued file stood when the change queued it, by ticket and folded name: a later move of the ticket does not judge it again. */
+  private readonly standingsWhenQueued = new Map<string, ArtifactStepStandingKind>();
+
+  /** The storage writes this change queued, per ticket in the order first queued, done after the change and before the hold's own write. */
+  private readonly queuedTicketWrites = new Map<string, QueuedTicketWrites>();
+
   /** In the order each ticket was first changed, once each: the order the writer writes them in. */
   readonly changedTicketRecords: Ticket[] = [];
 
@@ -105,6 +123,64 @@ export class BoardRecords {
     /** The applied versions, the one draft and the board settings as the store read them. */
     readonly pipelineRecords: StoredPipelineRecords = noStoredPipelineRecords(),
   ) {}
+
+  /** The ticket's record as read, with every entry this change queued after it; `null` while it cannot be used. */
+  ticketRecordOf(ticketId: string): TicketRecord | null {
+    const reading = this.ticketRecordReadings.get(ticketId);
+    const queued  = this.queuedTicketWrites.get(ticketId);
+    if (reading?.verdict === 'read') return { ...reading.record, entries: [...reading.record.entries, ...(queued?.entries ?? [])] };
+    if (queued?.startsRecord === true) return { ticketNumber: ticketId, formatVersion: 1, entries: [...queued.entries] };
+    return null;
+  }
+
+  ticketRecordReadingsAsWritten(): ReadonlyMap<string, TicketRecordReading> {
+    const ticketIds = new Set([...this.ticketRecordReadings.keys(), ...this.queuedTicketWrites.keys()]);
+    return new Map([...ticketIds].flatMap((ticketId) => {
+      const record = this.ticketRecordOf(ticketId);
+      if (record !== null) return [[ticketId, { verdict: 'read', record }] as const];
+      const reading = this.ticketRecordReadings.get(ticketId);
+      return reading === undefined ? [] : [[ticketId, reading] as const];
+    }));
+  }
+
+  private queuedWritesOf(ticketId: string): QueuedTicketWrites {
+    const existing = this.queuedTicketWrites.get(ticketId);
+    if (existing !== undefined) return existing;
+    const created: QueuedTicketWrites = { startsRecord: false, versions: [], entries: [] };
+    this.queuedTicketWrites.set(ticketId, created);
+    return created;
+  }
+
+  /** Filing: the ticket's record is started empty in its storage, a crash's leftover under its number replaced. */
+  queueTicketRecordStart(ticketId: string): void {
+    this.queuedWritesOf(ticketId).startsRecord = true;
+  }
+
+  recordStandingWhenQueued(ticketId: string, fileName: string, standing: ArtifactStepStandingKind): void {
+    this.standingsWhenQueued.set(`${ticketId}/${fileName.toLowerCase()}`, standing);
+  }
+
+  standingWhenQueuedOf(ticketId: string, fileName: string): ArtifactStepStandingKind | null {
+    return this.standingsWhenQueued.get(`${ticketId}/${fileName.toLowerCase()}`) ?? null;
+  }
+
+  queueArtifactWrites(ticketId: string, versions: readonly QueuedArtifactVersion[], entries: readonly TicketRecordEntry[]): void {
+    const queued = this.queuedWritesOf(ticketId);
+    for (const version of versions) {
+      if (!queued.versions.some((candidate) => candidate.fileName === version.fileName && candidate.version === version.version)) queued.versions.push(version);
+    }
+    queued.entries.push(...entries);
+  }
+
+  /** Everything this change queued for the storage port, in the order it was queued; only `clear --all` removes a ticket, through the store. */
+  queuedArtifactWrites(): QueuedArtifactWrites {
+    return {
+      tickets: [...this.queuedTicketWrites.entries()].map(([ticketNumber, queued]) => ({
+        ticketNumber, startsRecord: queued.startsRecord, versions: [...queued.versions], entries: [...queued.entries],
+      })),
+      removedTickets: [],
+    };
+  }
 
   markChanged(ticket: Ticket): void {
     if (!this.changedTicketRecords.includes(ticket)) this.changedTicketRecords.push(ticket);

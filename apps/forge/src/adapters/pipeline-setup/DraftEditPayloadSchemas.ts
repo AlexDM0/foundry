@@ -4,6 +4,9 @@
  */
 import {
   CODE_APPROVERS,
+  DELIVERS_EXPECTATION_KINDS,
+  type DeliversEntry,
+  type DeliversExpectation,
   type GateId,
   type NetworkReach,
   type PrepareStepId,
@@ -37,20 +40,21 @@ const PREPARE_STEP_FIELD_KEYS = ['name', 'folder', 'command', 'network'] as cons
 
 /** Each kind's keys beside `kind`; a key marked optional may be left out. */
 const KEYS_OF_KIND: Readonly<Record<DraftEdit['kind'], readonly string[]>> = Object.freeze({
-  'set-ticket-route':    ['route'],
-  'set-review-phase':    ['enabled'],
-  'set-code-approver':   ['codeApprover'],
-  'set-step-switch':     ['stepKey', 'enabled'],
-  'save-agent-step':     ['stepKey', 'name', 'model', 'effort', 'thresholdLines'],
-  'save-gate-step':      ['stepKey', 'name', 'placedGateIds', 'reReviewAfterConflictThresholdLines'],
-  'save-approval-step':  ['stepKey', 'name'],
-  'define-gate':         ['gate', 'placeInGateStep', 'forgeOnly'],
-  'save-gate':           ['gateId', 'gate', 'forgeOnly'],
-  'remove-gate':         ['gateId'],
-  'add-prepare-step':    ['prepareStep'],
-  'save-prepare-step':   ['prepareStepId', 'prepareStep'],
-  'remove-prepare-step': ['prepareStepId'],
-  'order-prepare-steps': ['prepareStepIds'],
+  'set-ticket-route':            ['route'],
+  'set-review-phase':            ['enabled'],
+  'set-code-approver':           ['codeApprover'],
+  'set-step-switch':             ['stepKey', 'enabled'],
+  'save-agent-step':             ['stepKey', 'name', 'model', 'effort', 'thresholdLines', 'delivers'],
+  'save-gate-step':              ['stepKey', 'name', 'placedGateIds', 'reReviewAfterConflictThresholdLines'],
+  'save-approval-step':          ['stepKey', 'name'],
+  'define-gate':                 ['gate', 'placeInGateStep', 'forgeOnly'],
+  'save-gate':                   ['gateId', 'gate', 'forgeOnly'],
+  'remove-gate':                 ['gateId'],
+  'add-prepare-step':            ['prepareStep'],
+  'save-prepare-step':           ['prepareStepId', 'prepareStep'],
+  'remove-prepare-step':         ['prepareStepId'],
+  'order-prepare-steps':         ['prepareStepIds'],
+  'set-ticket-artifact-storage': ['adapterId'],
 });
 
 const DRAFT_EDIT_KINDS = Object.keys(KEYS_OF_KIND) as DraftEdit['kind'][];
@@ -150,6 +154,30 @@ function networkAt(record: PayloadRecord, path: string): NetworkReach {
   return { kind, domains: textListAt(network, networkPath, 'domains') };
 }
 
+/** An `atMost` is a whole number or `null`; whether it is at least one is the definition's own check. */
+function expectationAt(value: unknown, path: string): DeliversExpectation {
+  const kindRecord = closedRecordAt(value, path, ['kind', 'atMost']);
+  const kind = oneOf(DELIVERS_EXPECTATION_KINDS, kindRecord, path, 'kind');
+  if (kind === 'exactly-one') {
+    if (valueAt(kindRecord, 'atMost') !== undefined) malformed(fieldPathOf(path, 'atMost'));
+    return { kind };
+  }
+  const atMost = valueAt(kindRecord, 'atMost') === null ? null : wholeNumberAt(kindRecord, path, 'atMost');
+  return { kind, atMost };
+}
+
+function deliversAt(record: PayloadRecord, path: string): DeliversEntry[] | undefined {
+  const value = valueAt(record, 'delivers');
+  if (value === undefined) return undefined;
+  const listPath = fieldPathOf(path, 'delivers');
+  if (!Array.isArray(value)) malformed(listPath);
+  return value.map((entry: unknown, index) => {
+    const entryPath = `${listPath}[${index}]`;
+    const entryRecord = closedRecordAt(entry, entryPath, ['fileName', 'expects']);
+    return { fileName: textAt(entryRecord, entryPath, 'fileName'), expects: expectationAt(valueAt(entryRecord, 'expects'), fieldPathOf(entryPath, 'expects')) };
+  });
+}
+
 function gateFieldsAt(value: unknown, path: string): GateFields {
   const record = closedRecordAt(value, path, GATE_FIELD_KEYS);
   return {
@@ -187,6 +215,7 @@ function draftEditAt(value: unknown, path: string): DraftEdit {
       const model = optionalOneOf(AGENT_MODELS, record, path, 'model');
       const effort = optionalOneOf(AGENT_EFFORTS, record, path, 'effort');
       const thresholdLines = valueAt(record, 'thresholdLines') === undefined ? undefined : wholeNumberAt(record, path, 'thresholdLines');
+      const delivers = deliversAt(record, path);
       return {
         kind,
         stepKey: oneOf(AGENT_STEP_KEYS, record, path, 'stepKey'),
@@ -194,6 +223,7 @@ function draftEditAt(value: unknown, path: string): DraftEdit {
         ...(model === undefined ? {} : { model }),
         ...(effort === undefined ? {} : { effort }),
         ...(thresholdLines === undefined ? {} : { thresholdLines }),
+        ...(delivers === undefined ? {} : { delivers }),
       };
     }
     case 'save-gate-step': {
@@ -232,6 +262,7 @@ function draftEditAt(value: unknown, path: string): DraftEdit {
       };
     case 'remove-prepare-step': return { kind, prepareStepId: identifierAt<PrepareStepId>(record, path, 'prepareStepId', 'prepare-') };
     case 'order-prepare-steps': return { kind, prepareStepIds: identifierListAt<PrepareStepId>(record, path, 'prepareStepIds', 'prepare-') };
+    case 'set-ticket-artifact-storage': return { kind, adapterId: textAt(record, path, 'adapterId') };
   }
 }
 

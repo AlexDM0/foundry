@@ -402,6 +402,17 @@ const CLAIMS: PolicyClaim[] = [
     mutant: policyLine('  steps.push(...waiverAnswerStepsOf(facts));\n', ''),
   },
   {
+    name:  'an answered waiver waits while its ticket\'s record cannot be used',
+    facts: factsWith({
+      tickets:             [ticketOf('001', 'in-review')],
+      jobs:                [LIVE_ASSISTANT, WAITING_REVIEW],
+      logRecords:          [launchedRecord('J3', 'review', ['001']), ...WAIVER_OPENED_AND_ANSWERED],
+      recordHeldTicketIds: ['001'],
+    }),
+    holds:  (steps) => steps.length === 0,
+    mutant: policyLine('    .filter((job) => !job.ticketIds.some((ticketId) => recordHeldTicketIds.includes(ticketId)))\n', ''),
+  },
+  {
     name:  'a review whose newest waiver decision is still open waits for its answer, whatever an earlier one was answered',
     facts: factsWith({
       tickets:   [ticketOf('001', 'in-review')],

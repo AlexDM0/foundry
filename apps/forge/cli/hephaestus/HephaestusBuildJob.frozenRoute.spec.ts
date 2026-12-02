@@ -3,8 +3,8 @@
  * the route "one ticket"; a point starts when the ticket's status changes, and `leftOut` names what is not held. Taken once from the run's
  * base by running with `base` empty and copying the printed points in (the table's `retake`); never retaken after: amend instead.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { join }                      from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join }                     from 'node:path';
 import {
   afterEach,
   beforeEach,
@@ -14,6 +14,7 @@ import {
 
 import { LOG_RECORD_SCHEMA, type LogFieldShape } from '../../src/domain/tracker-model/constants/LogRecordSchema.ts';
 import type { DrivePass }                        from '../../src/services/hephaestus/DrivePass.ts';
+import { ticketStateFilePathOf }                 from '../../src/services/tracker/TicketStore.ts';
 import { requireWorkspace }                      from '../../src/services/tracker/Workspace.ts';
 import {
   appliedFrozenRouteOf,
@@ -102,12 +103,12 @@ afterEach(() => {
   drive.removeCaseFolders();
 });
 
+/** The ticket's status as its state in the board store holds it. */
 function ticketStatus(): string | null {
-  const ticketsFolder = join(requireWorkspace(buildCase.repositoryDirectory).trackerDirectory, 'tickets');
-  const fileName = readdirSync(ticketsFolder).find((name) => name.startsWith(`${TICKET_ID}-`));
-  if (fileName === undefined) return null;
-  const statusLine = /^status: "([^"]+)"$/m.exec(readFileSync(join(ticketsFolder, fileName), 'utf8'));
-  return statusLine?.[1] ?? null;
+  const statePath = ticketStateFilePathOf(requireWorkspace(buildCase.repositoryDirectory), TICKET_ID);
+  if (!existsSync(statePath)) return null;
+  const stored = JSON.parse(readFileSync(statePath, 'utf8')) as { status?: unknown };
+  return typeof stored.status === 'string' ? stored.status : null;
 }
 
 function closedValuesOf(entry: LoggedEntry): Record<string, unknown> {

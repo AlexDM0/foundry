@@ -43,4 +43,18 @@ export type PipelineProblem =
   /** `form` shows the identifier's shape, such as `gate-<number>`. */
   | { readonly code: 'not-an-identifier'; readonly field: string; readonly form: string }
   | { readonly code: 'holds-an-identifier-twice'; readonly field: string; readonly identifier: string }
-  | { readonly code: 'identifier-not-issued'; readonly field: string; readonly identifier: string; readonly issuedNumber: number };
+  | { readonly code: 'identifier-not-issued'; readonly field: string; readonly identifier: string; readonly issuedNumber: number }
+  | FieldProblem<'not-a-file-name'>
+  /** The ticket's own document, the first Delivers entry of Spec or Ticket, is missing, expects more than one file or holds `*`. */
+  | FieldProblem<'own-document-not-exactly-one'>
+  | { readonly code: 'entry-never-matches'; readonly field: string; readonly fileName: string; readonly coveringFileName: string }
+  | { readonly code: 'delivered-by-another-row'; readonly field: string; readonly fileName: string; readonly deliveringRowName: string | null }
+  | {
+    readonly code:            'delivered-by-two-rows';
+    readonly field:           string;
+    readonly fileName:        string;
+    readonly otherFileName:   string;
+    readonly otherRowName:    string | null;
+    readonly exampleFileName: string;
+  }
+  | { readonly code: 'storage-not-installed'; readonly field: string; readonly adapterId: string; readonly installedAdapterIds: readonly string[] };

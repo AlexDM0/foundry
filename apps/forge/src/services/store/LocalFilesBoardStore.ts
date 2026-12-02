@@ -5,12 +5,14 @@
 import { createHash }   from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { storedFileTextOf }                     from '../../adapters/StoredFileText.ts';
-import { LogFileIngestion }                     from '../../adapters/log/LogFileIngestion.ts';
-import { LogRecordMappingUtil }                 from '../../adapters/log/utils/LogRecordMappingUtil.ts';
-import { GateProfilesFile }                     from '../../adapters/pipeline/GateProfilesFile.ts';
-import type { ControlCommand }                  from '../../shared/@types/ControlCommand.ts';
-import { ControlService, type ControlResultOf } from '../control/ControlService.ts';
+import { storedFileTextOf }                                                   from '../../adapters/StoredFileText.ts';
+import { LogFileIngestion }                                                   from '../../adapters/log/LogFileIngestion.ts';
+import { LogRecordMappingUtil }                                               from '../../adapters/log/utils/LogRecordMappingUtil.ts';
+import { GateProfilesFile }                                                   from '../../adapters/pipeline/GateProfilesFile.ts';
+import type { TicketRecordReading }                                           from '../../domain/tracker-model/@types/TicketRecord.ts';
+import type { ControlCommand }                                                from '../../shared/@types/ControlCommand.ts';
+import { installedArtifactStoragesFor, type InstalledTicketArtifactStorages } from '../artifact-storage/InstalledArtifactStorages.ts';
+import { ControlService, type ControlResultOf }                               from '../control/ControlService.ts';
 import type {
   LogRecordsReading,
   NewTracker,
@@ -30,9 +32,9 @@ import {
   readPipelineVersion,
   readPipelineVersions
 } from '../tracker/PipelineRecordStore.ts';
-import { listTickets, ticketListingOf } from '../tracker/TicketStore.ts';
-import { createTracker }                from '../tracker/TrackerCreation.ts';
-import { writeTracker }                 from '../tracker/TrackerPipeline.ts';
+import { listTickets }                             from '../tracker/TicketStore.ts';
+import { createTracker }                           from '../tracker/TrackerCreation.ts';
+import { ticketArtifactsOfContents, writeTracker } from '../tracker/TrackerPipeline.ts';
 import {
   readTracker,
   requireProgressFile,
@@ -57,6 +59,8 @@ export interface LocalFilesBoardStoreOptions {
   lockTaker:         LockTaker;
   /** Called after each file a write stores; the step a spec interrupts to cut a write short. */
   afterFileWritten?: (location: string) => void;
+  /** The storages of the tickets' files, built for this tracker; absent builds every installed one. */
+  artifactStorages?: InstalledTicketArtifactStorages;
 }
 
 function unfinishedWriteOf(workspace: Workspace): UnfinishedWriteReading {
@@ -110,9 +114,12 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
   const {
     workspace, now, lockTaker, afterFileWritten
   } = options;
+  const artifactStorages = options.artifactStorages ?? installedArtifactStoragesFor(workspace);
   const writeOptions = {
-    workspace, now, lockTaker, ...(afterFileWritten === undefined ? {} : { afterFileWritten })
+    workspace, now, lockTaker, artifactStorages, ...(afterFileWritten === undefined ? {} : { afterFileWritten })
   };
+
+  let ticketRecordsAsLastWritten: ReadonlyMap<string, TicketRecordReading> = new Map();
 
   async function apply<Command extends ControlCommand>(request: CommandRequest<Command>): Promise<CommandWritten<ControlResultOf<Command['kind']>>> {
     const written = await writeTracker({
@@ -120,6 +127,7 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
       at:     request.at,
       mutate: (transaction) => ControlService.apply(request.command, transaction, request.context),
     });
+    ticketRecordsAsLastWritten = written.board.ticketRecordReadingsAsWritten();
     return {
       outcome: written.result.outcome, result: written.result.result, board: written.board, unreadableRecords: written.unreadableRecords
     };
@@ -128,25 +136,28 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
   /** No timeout and no retry: the hold lasts as long as the mutation, an `await` and git inside it included. */
   async function transact<Result>(request: TransactionRequest<Result>): Promise<TransactionWritten<Result>> {
     const written = await writeTracker({ ...writeOptions, at: request.at, mutate: request.mutate });
+    ticketRecordsAsLastWritten = written.board.ticketRecordReadingsAsWritten();
     return { result: written.result, board: written.board, unreadableRecords: written.unreadableRecords };
   }
 
   const reads: StoreReadFace = Object.freeze({
-    readBoard:            () => storedBoardReadingOf(workspace),
-    requireBoard:         () => requireTracker(workspace),
-    requireProgress:      () => requireProgressFile(workspace),
-    readAppliedPipeline:  () => appliedPipelineReadingOf(workspace),
-    storedPipelineText:   () => storedPipelineTextOf(workspace),
-    readPipelineVersions: () => readPipelineVersions(workspace),
-    readPipelineVersion:  (versionNumber: number) => readPipelineVersion(workspace, versionNumber),
-    readPipelineDraft:    () => readPipelineDraft(workspace),
-    readBoardSettings:    () => readBoardSettings(workspace),
-    readGateProfiles:     () => GateProfilesFile.read(localStoreLayoutOf(workspace).gateProfilesRecordPath),
-    readLogRecords:       () => logRecordsReadingOf(workspace),
-    listTickets:          () => ticketListingOf(listTickets(workspace)),
-    readUnfinishedWrite:  () => unfinishedWriteOf(workspace),
-    revision:             () => revisionOf(workspace),
-    locationOf:           (reference: RecordReference) => singleRecordFilePathOf(workspace, reference),
+    readBoard:                  () => storedBoardReadingOf(workspace),
+    requireBoard:               () => requireTracker(workspace),
+    requireProgress:            () => requireProgressFile(workspace),
+    readAppliedPipeline:        () => appliedPipelineReadingOf(workspace),
+    storedPipelineText:         () => storedPipelineTextOf(workspace),
+    readPipelineVersions:       () => readPipelineVersions(workspace),
+    readPipelineVersion:        (versionNumber: number) => readPipelineVersion(workspace, versionNumber),
+    readPipelineDraft:          () => readPipelineDraft(workspace),
+    readBoardSettings:          () => readBoardSettings(workspace),
+    readGateProfiles:           () => GateProfilesFile.read(localStoreLayoutOf(workspace).gateProfilesRecordPath),
+    readLogRecords:             () => logRecordsReadingOf(workspace),
+    listTickets:                () => listTickets(workspace),
+    readUnfinishedWrite:        () => unfinishedWriteOf(workspace),
+    revision:                   () => revisionOf(workspace),
+    locationOf:                 (reference: RecordReference) => singleRecordFilePathOf(workspace, reference),
+    ticketArtifacts:            () => ticketArtifactsOfContents(artifactStorages, requireTracker(workspace)),
+    ticketRecordsAsLastWritten: () => ticketRecordsAsLastWritten,
   });
 
   return Object.freeze({

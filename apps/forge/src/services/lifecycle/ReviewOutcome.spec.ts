@@ -53,9 +53,8 @@ function newBoard(): Board {
       delivered:   null,
       abandonedAt: null,
       task:        null,
-      extra:       [],
     },
-    body: '## Acceptance\nA1. The example page loads.\n',
+    request: '## Acceptance\nA1. The example page loads.\n',
   };
   return new Board({
     progress,

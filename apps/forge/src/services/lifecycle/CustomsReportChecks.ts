@@ -26,10 +26,11 @@ function reportIsValidWithItsHead(subject: CustomsSubject): CheckVerdict {
   return reportedHead === headCommit ? PASSED : CustomsReadings.refused('head-not-reported', [reportedHead, headCommit]);
 }
 
-/** A builder accounts for each item with evidence or a waiver proposal; a reviewer with a claim. An item the Acceptance waives needs neither. */
+/** A builder accounts for each item with evidence or a waiver proposal; a reviewer with a claim. An item a granted waiver names needs neither. */
 function everyAcceptanceItemAccountedFor(subject: CustomsSubject): CheckVerdict {
+  const waived = new Set(subject.waivedAcceptanceItems ?? []);
   const labels  = TicketAcceptanceUtil.acceptanceItemsOf(subject.acceptanceText ?? subject.ticketBody)
-    .filter(({ waivedReason }) => waivedReason === null)
+    .filter(({ label }) => !waived.has(Number(label.slice(1))))
     .map(({ label }) => label);
   const covered = subject.role === 'reviewer'
     ? CustomsReadings.reportListOf(subject.report, 'claims').map((claim) => String(claim['item']).trim())

@@ -157,8 +157,10 @@ import type {
   TicketSize,
   TicketStatus
 }                                                         from './@types/Ticket.ts';
-import type { LoadedTicketDocumentRecord } from './@types/TicketDocument.ts';
-import type { TicketForecast }             from './@types/TicketForecast.ts';
+import type { ArtifactStepStandingKind, QueuedArtifactWrites } from './@types/TicketArtifact.ts';
+import type { LoadedTicketDocumentRecord }                     from './@types/TicketDocument.ts';
+import type { TicketForecast }                                 from './@types/TicketForecast.ts';
+import type { TicketRecordReading }                            from './@types/TicketRecord.ts';
 import type {
   TicketLine,
   TicketLineChoice,
@@ -205,32 +207,40 @@ import {
   type DraftRollback,
   PipelineDraftMoves
 } from './PipelineDraftMoves.ts';
-import { PipelineSetupApplies }          from './PipelineSetupApplies.ts';
-import { PipelineSetupChecks }           from './PipelineSetupChecks.ts';
-import { PipelineSetupConstitutions }    from './PipelineSetupConstitutions.ts';
-import { PipelineSetupDraftEdits }       from './PipelineSetupDraftEdits.ts';
-import { PipelineSetupRecord }           from './PipelineSetupRecord.ts';
-import { PipelineSetups }                from './PipelineSetups.ts';
-import { PlaybookMoves }                 from './PlaybookMoves.ts';
-import { ReviewBars }                    from './ReviewBars.ts';
-import type { ReviewStatisticsReport }   from './ReviewStatistics.ts';
-import { ReviewStatistics }              from './ReviewStatistics.ts';
-import { TaskRows }                      from './TaskRows.ts';
-import { TicketClaims }                  from './TicketClaims.ts';
-import { TicketDependencies }            from './TicketDependencies.ts';
-import { TicketDocuments }               from './TicketDocuments.ts';
-import type { TicketEdit, TicketEdited } from './TicketEdits.ts';
-import { TicketEdits }                   from './TicketEdits.ts';
-import { TicketForecasts }               from './TicketForecasts.ts';
-import { TicketLinks }                   from './TicketLinks.ts';
-import { TicketMoves }                   from './TicketMoves.ts';
-import { TicketSettings }                from './TicketSettings.ts';
-import { TokenCredits }                  from './TokenCredits.ts';
-import { TrackerChanges }                from './TrackerChanges.ts';
-import { Tracks }                        from './Tracks.ts';
-import { AppliedPipelineUtil }           from './utils/AppliedPipelineUtil.ts';
-import type { MergeForecast }            from './utils/MergeQueueUtil.ts';
-import { OptionConsequencesUtil }        from './utils/OptionConsequencesUtil.ts';
+import { PipelineSetupApplies }        from './PipelineSetupApplies.ts';
+import { PipelineSetupChecks }         from './PipelineSetupChecks.ts';
+import { PipelineSetupConstitutions }  from './PipelineSetupConstitutions.ts';
+import { PipelineSetupDraftEdits }     from './PipelineSetupDraftEdits.ts';
+import { PipelineSetupRecord }         from './PipelineSetupRecord.ts';
+import { PipelineSetups }              from './PipelineSetups.ts';
+import { PlaybookMoves }               from './PlaybookMoves.ts';
+import { ReviewBars }                  from './ReviewBars.ts';
+import type { ReviewStatisticsReport } from './ReviewStatistics.ts';
+import { ReviewStatistics }            from './ReviewStatistics.ts';
+import { TaskRows }                    from './TaskRows.ts';
+import {
+  type ArtifactEdit,
+  type ArtifactHandOver,
+  type ArtifactHandOverRecorded,
+  type GrantedWaiver,
+  TicketArtifactMoves
+} from './TicketArtifactMoves.ts';
+import { TicketClaims }                                  from './TicketClaims.ts';
+import { TicketDependencies }                            from './TicketDependencies.ts';
+import { TicketDocuments }                               from './TicketDocuments.ts';
+import type { TicketEdit, TicketEdited }                 from './TicketEdits.ts';
+import { TicketEdits }                                   from './TicketEdits.ts';
+import { TicketForecasts }                               from './TicketForecasts.ts';
+import { TicketLinks }                                   from './TicketLinks.ts';
+import { TicketMoves }                                   from './TicketMoves.ts';
+import { TicketSettings }                                from './TicketSettings.ts';
+import { TokenCredits }                                  from './TokenCredits.ts';
+import { TrackerChanges }                                from './TrackerChanges.ts';
+import { Tracks }                                        from './Tracks.ts';
+import { AppliedPipelineUtil }                           from './utils/AppliedPipelineUtil.ts';
+import type { ArtifactStepStanding, TicketPipelineView } from './utils/ArtifactStepUtil.ts';
+import type { MergeForecast }                            from './utils/MergeQueueUtil.ts';
+import { OptionConsequencesUtil }                        from './utils/OptionConsequencesUtil.ts';
 
 export interface BoardInput {
   progress:                     TrackerProgress;
@@ -253,6 +263,8 @@ export interface BoardInput {
   unreadableTicketDocumentIds?: readonly string[];
   /** The applied versions, the one draft and the board settings as the store read them; absent reads as none of them. */
   pipelineRecords?:             StoredPipelineRecords;
+  /** Each open ticket's record as the hold read it through the storage port; absent reads as none read. */
+  ticketRecordReadings?:        ReadonlyMap<string, TicketRecordReading>;
 }
 
 export class Board {
@@ -336,10 +348,14 @@ export class Board {
 
   private readonly playbookMoves: PlaybookMoves;
 
+  private readonly ticketArtifactMoves: TicketArtifactMoves;
+
   constructor(input: BoardInput) {
     this.records            = new BoardRecords(input.progress, input.tickets, input.epics, input.drafts ?? [], input.logger, input.storedLogRecords ?? [],
       input.pipelineSetup ?? { verdict: 'absent' }, input.gateProfiles ?? { verdict: 'absent' }, input.constitutionSources ?? { verdict: 'absent' },
       input.ticketDocumentRecords ?? [], input.unreadableTicketDocumentIds ?? [], input.pipelineRecords ?? noStoredPipelineRecords());
+    this.records.ticketRecordReadings = input.ticketRecordReadings ?? new Map();
+    this.ticketArtifactMoves = new TicketArtifactMoves(this.records);
     this.pipelineDraftMoves = new PipelineDraftMoves(this.records);
     this.reviewBars         = new ReviewBars(this.records);
     this.tracks             = new Tracks(this.records, {
@@ -1375,10 +1391,6 @@ export class Board {
     return this.ticketEdits.editTicket(ticketId, edit, at);
   }
 
-  restoreKeptTicketContent(ticketId: string, at: string): Logged {
-    return this.ticketEdits.restoreKeptContent(ticketId, at);
-  }
-
   clearTracker(request: { ticketsSurvive: boolean }, at: string): TrackerCleared {
     return this.trackerChanges.clearTracker(request, at);
   }
@@ -1520,6 +1532,58 @@ export class Board {
   /** Drops the draft and its changes; refuses `no-pipeline-draft` while none is open. */
   discardPipelineDraft(at: string): PipelineDraftChanged {
     return this.pipelineDraftMoves.discardDraft(at);
+  }
+
+  /** Where one of the ticket's files stands against the step that delivers it. */
+  standingOfTicketFile(ticketId: string, fileName: string): ArtifactStepStanding {
+    return this.ticketArtifactMoves.standingOfFile(ticketId, fileName);
+  }
+
+  ticketPipelineViewOf(ticketId: string): TicketPipelineView {
+    return this.ticketArtifactMoves.ticketPipelineViewOf(ticketId);
+  }
+
+  /** The name of the ticket's own document in the version it was filed under; `null` when its first step delivers nothing. */
+  ownDocumentNameOf(ticketId: string): string | null {
+    return this.ticketArtifactMoves.ownDocumentNameOf(ticketId);
+  }
+
+  /** Stores a row's hand-over of its matched files, after the change; refuses a name another row delivered and a file not at its step. */
+  recordArtifactHandOver(handOver: ArtifactHandOver, at: string): ArtifactHandOverRecorded {
+    return this.ticketArtifactMoves.recordHandOver(handOver, at);
+  }
+
+  editTicketArtifact(edit: ArtifactEdit, at: string): { stored: boolean } {
+    return this.ticketArtifactMoves.editArtifact(edit, at);
+  }
+
+  /** A granted waiver is an entry of the ticket's record: nothing is written into the ticket. */
+  grantTicketWaiver(waiver: GrantedWaiver, at: string): void {
+    this.ticketArtifactMoves.grantWaiver(waiver, at);
+  }
+
+  /** Each record the change read, with the entries it queued: what the storage holds once the write is done. */
+  ticketRecordReadingsAsWritten(): ReadonlyMap<string, TicketRecordReading> {
+    return this.records.ticketRecordReadingsAsWritten();
+  }
+
+  waiversOfTicket(ticketId: string): ReadonlyMap<number, string> {
+    return this.ticketArtifactMoves.waiversOf(ticketId);
+  }
+
+  /** The tickets whose record cannot be used: no run of them starts and no command writes to their files. */
+  ticketIdsWithAnUnusableRecord(): string[] {
+    return this.ticketArtifactMoves.heldTicketIds();
+  }
+
+  /** Where a queued file stood when the change queued it, which the storage checks again; a later move of the ticket does not change it. */
+  standingOfQueuedTicketFile(ticketId: string, fileName: string): ArtifactStepStandingKind {
+    return this.ticketArtifactMoves.standingWhenQueuedOf(ticketId, fileName);
+  }
+
+  /** What this change queued for the tickets' storage, written after it and before the hold's own write. */
+  queuedArtifactWrites(): QueuedArtifactWrites {
+    return this.records.queuedArtifactWrites();
   }
 
   /** Applies the draft as the next version and removes it; refuses a draft made on an earlier version and one that changes nothing. */

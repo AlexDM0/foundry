@@ -20,6 +20,9 @@ import { TicketDocumentReadinessUtil }        from './utils/TicketDocumentReadin
 /** The hold a committed ticket's documents put on it while they are not in order; derived, never written to the ticket's `hold`. */
 export const DOCUMENTS_HOLD_REASON = 'documents-not-in-order';
 
+/** The hold of a ticket whose record cannot be used or whose storage cannot be reached; derived, never written to the ticket's `hold`. */
+export const RECORD_HOLD_REASON = 'record-unusable';
+
 export class DispatchQueries {
   constructor(private readonly records: BoardRecords) {}
 
@@ -49,7 +52,13 @@ export class DispatchQueries {
     const readinessTickets = this.records.ticketRecords.map((ticket) => ({ ...ticket.frontmatter, line: this.records.lineOfTicket(ticket) }));
     const readyTicketIds   = TicketDependencyUtil.readyTicketIdsOf(readinessTickets, this.readinessPositionByTicketId());
     const readyTickets     = readyTicketIds.flatMap((ticketId) => this.records.ticketRecordById(ticketId) ?? []);
-    return readyTickets.filter((ticket) => !this.ticketIsHeldByItsDocuments(ticket));
+    return readyTickets.filter((ticket) => !this.ticketIsHeldByItsDocuments(ticket) && !this.ticketIsHeldByItsRecord(ticket.frontmatter.id));
+  }
+
+  /** The hold read the ticket's record and found it damaged, of an older format, absent or out of reach. */
+  ticketIsHeldByItsRecord(ticketId: string): boolean {
+    const reading = this.records.ticketRecordReadings.get(ticketId);
+    return reading !== undefined && reading.verdict !== 'read';
   }
 
   /**
@@ -92,10 +101,11 @@ export class DispatchQueries {
     });
   }
 
-  /** Every held ticket Hephaestus could still start a step of, in progress or in review as much as ready, its documents' hold included. */
+  /** Every held ticket Hephaestus could still start a step of, in progress or in review as much as ready, its documents' and record's holds included. */
   heldTicketIds(): string[] {
     return this.records.ticketRecords
-      .filter((ticket) => (ticket.frontmatter.hold !== undefined && !SETTLED_TICKET_STATUSES.includes(ticket.frontmatter.status)) || this.ticketIsHeldByItsDocuments(ticket))
+      .filter((ticket) => (ticket.frontmatter.hold !== undefined && !SETTLED_TICKET_STATUSES.includes(ticket.frontmatter.status))
+        || this.ticketIsHeldByItsDocuments(ticket) || this.ticketIsHeldByItsRecord(ticket.frontmatter.id))
       .map((ticket) => ticket.frontmatter.id);
   }
 

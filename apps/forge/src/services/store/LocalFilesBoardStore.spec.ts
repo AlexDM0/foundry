@@ -5,10 +5,10 @@
  */
 import {
   appendFileSync,
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
-  rmSync,
   writeFileSync
 } from 'node:fs';
 import { join, sep } from 'node:path';
@@ -22,7 +22,6 @@ import {
 
 import { GENERATION_RECORD_FORMAT_VERSION }                             from '../../adapters/generation-record/GenerationRecordIngestion.ts';
 import { AppliedPipelineUtil }                                          from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
-import { TicketBodyHashUtil }                                           from '../../domain/tracker-model/utils/TicketBodyHashUtil.ts';
 import type { ControlCommand }                                          from '../../shared/@types/ControlCommand.ts';
 import { refusalIsOperationRefusal }                                    from '../../shared/OperationRefusal.ts';
 import { ECHOED_CONTROL_CONTEXT }                                       from '../../testing/EchoedControlContext.ts';
@@ -34,6 +33,7 @@ import type { RecordReference }                                         from '..
 import type { BoardTransaction }                                        from '../tracker/BoardTransaction.ts';
 import type { LockHolder, LockTaker }                                   from '../tracker/GenerationLock.ts';
 import { localStoreLayoutOf }                                           from '../tracker/LocalStoreLayout.ts';
+import { ticketStateFilePathOf }                                        from '../tracker/TicketStore.ts';
 import { workspacePathsFor, type Workspace }                            from '../tracker/Workspace.ts';
 import type { BoardStore }                                              from './BoardStore.ts';
 import { createLocalFilesBoardStore, type LocalFilesBoardStoreOptions } from './LocalFilesBoardStore.ts';
@@ -136,104 +136,53 @@ describe('a write cut short and a malformed hold journal', () => {
 });
 
 const KEPT_TITLE = 'Example basket page';
-const KEPT_BODY  = 'The basket shows its items.\n';
-const KEPT_HASH  = TicketBodyHashUtil.contentHashOf(KEPT_TITLE, KEPT_BODY);
+const KEPT_REQUEST = 'The basket shows its items.\n';
 
 function commitATicket(transaction: BoardTransaction): string {
   const ticket = transaction.records.newTicket({
-    title: KEPT_TITLE, type: 'ticket', bodyFor: () => KEPT_BODY, at: transaction.at
+    title: KEPT_TITLE, type: 'ticket', requestFor: () => KEPT_REQUEST, at: transaction.at
   });
   transaction.board.fileTicket(ticket, transaction.at);
   transaction.board.readyDraftTickets([ticket.frontmatter.id], () => [], transaction.at);
   return ticket.frontmatter.id;
 }
 
-function ticketFilePathIn(workspace: Workspace): string {
-  const { ticketRecordsFolder } = localStoreLayoutOf(workspace);
-  return join(ticketRecordsFolder, readdirSync(ticketRecordsFolder)[0] ?? '');
+function filesTicketFolderIn(workspace: Workspace, ticketId: string): string {
+  return join(workspace.trackerDirectory, 'tickets', ticketId);
 }
 
-function keptContentPathIn(workspace: Workspace): string {
-  return join(localStoreLayoutOf(workspace).committedContentFolder, `${KEPT_HASH}.json`);
-}
-
-function contentRestoredCountOf(store: BoardStore): number {
-  const logReading = store.reads.readLogRecords();
-  return logReading.verdict === 'readable' ? logReading.records.filter((record) => record.kind === 'ticket-content-restored').length : -1;
-}
-
-describe('the content kept at the commit', () => {
-  test('a ticket committed in a hold has its kept content written whole, before its ticket file', async () => {
+describe('a ticket\'s state and its record', () => {
+  test('a ticket committed in a hold is stored as its state, and its record is started in its storage before the hold\'s own write', async () => {
     const { workspace } = await initialisedStoreIn('');
     const writtenLocations: string[] = [];
-    const store = createLocalFilesBoardStore(storeOptionsIn('', (location) => { writtenLocations.push(location); }));
+    const store = createLocalFilesBoardStore(storeOptionsIn('', (location) => {
+      writtenLocations.push(location);
+      if (location === ticketStateFilePathOf(workspace, '001')) expect(existsSync(join(filesTicketFolderIn(workspace, '001'), 'meta.json'))).toBe(true);
+    }));
 
     await store.transactions.transact({ at: CHANGED_AT, mutate: commitATicket });
 
-    const keptPath = keptContentPathIn(workspace);
-    expect(writtenLocations.indexOf(keptPath)).toBeGreaterThanOrEqual(0);
-    expect(writtenLocations.indexOf(keptPath)).toBeLessThan(writtenLocations.indexOf(ticketFilePathIn(workspace)));
-    expect(JSON.parse(readFileSync(keptPath, 'utf8'))).toEqual({ title: KEPT_TITLE, body: KEPT_BODY });
-    expect(store.reads.listTickets().tickets.map((ticket) => ticket.frontmatter.contentHash)).toEqual([KEPT_HASH]);
+    expect(writtenLocations).toContain(ticketStateFilePathOf(workspace, '001'));
+    expect(JSON.parse(readFileSync(ticketStateFilePathOf(workspace, '001'), 'utf8'))).toMatchObject({
+      formatVersion: 1, ticketNumber: '001', title: KEPT_TITLE, request: KEPT_REQUEST, status: 'committed'
+    });
+    expect(await store.reads.ticketArtifacts().readTicketRecord('001')).toMatchObject({ verdict: 'read', record: { entries: [] } });
   });
 
-  test('a hold cut between the kept content and the ticket file replays to the same board', async () => {
+  test('a hold cut after its storage writes replays to a board whose filed ticket has both its state and its record', async () => {
     const { workspace } = await initialisedStoreIn('');
-    const keptPath = keptContentPathIn(workspace);
-    const cutAfterTheKeptContent = createLocalFilesBoardStore(storeOptionsIn('', (location) => {
-      if (location === keptPath) throw new Error('Example cut after the kept content');
-    }));
+    const cutInTheHold = createLocalFilesBoardStore(storeOptionsIn('', () => { throw new Error('Example cut in the hold'); }));
     const nextStore = createLocalFilesBoardStore(storeOptionsIn(''));
 
-    await thrownFailureOf(() => cutAfterTheKeptContent.transactions.transact({ at: CHANGED_AT, mutate: commitATicket }));
-    expect(nextStore.reads.listTickets().unreadable).toEqual([]);
+    await thrownFailureOf(() => cutInTheHold.transactions.transact({ at: CHANGED_AT, mutate: commitATicket }));
+    expect(existsSync(join(filesTicketFolderIn(workspace, '001'), 'meta.json'))).toBe(true);
     await nextStore.transactions.transact({ at: LATER_AT, mutate: () => 'Example' });
 
-    const listing = nextStore.reads.listTickets();
-    expect(listing.tickets.map((ticket) => [ticket.frontmatter.status, ticket.frontmatter.contentHash, ticket.body])).toEqual([['committed', KEPT_HASH, KEPT_BODY]]);
-    expect(listing.unreadable).toEqual([]);
+    expect(nextStore.reads.listTickets().tickets.map((ticket) => ticket.frontmatter.id)).toEqual(['001']);
+    expect(await nextStore.reads.ticketArtifacts().readTicketRecord('001')).toMatchObject({ verdict: 'read', record: { entries: [] } });
   });
 
-  test('a ticket file whose body was changed on disk reads with the kept body, listed restored, until the next write puts it back once', async () => {
-    const { store, workspace } = await initialisedStoreIn('');
-    const { result: ticketId } = await store.transactions.transact({ at: CHANGED_AT, mutate: commitATicket });
-    const storedText = readFileSync(ticketFilePathIn(workspace), 'utf8');
-    appendFileSync(ticketFilePathIn(workspace), 'A line Alex Example added.\n');
-
-    const listing = store.reads.listTickets();
-    expect(listing.tickets.map((ticket) => ticket.body)).toEqual([KEPT_BODY]);
-    expect(listing.contentRestored).toEqual([ticketId]);
-
-    await store.transactions.transact({ at: LATER_AT, mutate: () => 'Example' });
-    await store.transactions.transact({ at: LATER_AT, mutate: () => 'Example' });
-
-    expect(readFileSync(ticketFilePathIn(workspace), 'utf8')).toBe(storedText);
-    expect(store.reads.listTickets().contentRestored).toEqual([]);
-    expect(contentRestoredCountOf(store)).toBe(1);
-  });
-
-  test('a missing kept content makes the ticket unreadable with committed-content-missing, located at the kept file', async () => {
-    const { store, workspace } = await initialisedStoreIn('');
-    const { result: ticketId } = await store.transactions.transact({ at: CHANGED_AT, mutate: commitATicket });
-    rmSync(keptContentPathIn(workspace));
-
-    const listing = store.reads.listTickets();
-
-    expect(listing.tickets).toEqual([]);
-    expect(listing.unreadable.map(({ record, key, location }) => ({ record, key, location })))
-      .toEqual([{ record: 'ticket', key: ticketId, location: keptContentPathIn(workspace) }]);
-    expect(listing.unreadable[0]?.problem.code).toBe('committed-content-missing');
-  });
-
-  test('a kept content whose title and body do not hash to its name is unreadable the same way', async () => {
-    const { store, workspace } = await initialisedStoreIn('');
-    await store.transactions.transact({ at: CHANGED_AT, mutate: commitATicket });
-    writeFileSync(keptContentPathIn(workspace), `${JSON.stringify({ title: KEPT_TITLE, body: 'Changed in the kept file.\n' })}\n`);
-
-    expect(store.reads.listTickets().unreadable[0]?.problem.code).toBe('committed-content-missing');
-  });
-
-  test('clearing every ticket removes the kept content too', async () => {
+  test('clearing every ticket removes their states and their records', async () => {
     const { store, workspace } = await initialisedStoreIn('');
     await store.transactions.transact({ at: CHANGED_AT, mutate: commitATicket });
 
@@ -245,7 +194,17 @@ describe('the content kept at the commit', () => {
       },
     });
 
-    expect(readdirSync(localStoreLayoutOf(workspace).committedContentFolder)).toEqual([]);
+    expect(readdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder)).toEqual([]);
+    expect(existsSync(filesTicketFolderIn(workspace, '001'))).toBe(false);
+  });
+
+  test('a board that still holds a ticket file of the format before the states is refused whole, naming the file', async () => {
+    const { store, workspace } = await initialisedStoreIn('');
+    const { olderTicketFilesFolder } = localStoreLayoutOf(workspace);
+    mkdirSync(olderTicketFilesFolder, { recursive: true });
+    writeFileSync(join(olderTicketFilesFolder, '001-example.md'), '---\nid: "001"\n---\n');
+
+    expect(store.reads.readBoard()).toEqual({ verdict: 'unreadable', unreadableFile: 'older-ticket-store', filePath: join(olderTicketFilesFolder, '001-example.md') });
   });
 });
 
@@ -274,7 +233,7 @@ describe('the lock', () => {
 describe('the records the read side reports', () => {
   test('an unreadable ticket file is listed with its key and its location, and is not on the Board', async () => {
     const { store, workspace } = await initialisedStoreIn('');
-    const brokenTicketPath     = join(localStoreLayoutOf(workspace).ticketRecordsFolder, '012-broken-by-hand.md');
+    const brokenTicketPath     = join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, '012.json');
     writeFileSync(brokenTicketPath, 'Not a ticket.\n');
 
     const listing = store.reads.listTickets();
@@ -292,10 +251,10 @@ describe('the records the read side reports', () => {
     await applyCommand(store, {
       kind: 'ticket-add', title: 'Example basket page', type: 'ticket', dependsOn: [], epics: [], network: [], introducedBy: null, foundInReview: null, bodyText: null
     });
-    const [ticketFileName] = readdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder);
+    const [ticketFileName] = readdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder);
     const revisionBefore   = store.reads.revision();
 
-    appendFileSync(join(localStoreLayoutOf(workspace).ticketRecordsFolder, ticketFileName ?? ''), 'A line Alex Example added.\n');
+    appendFileSync(join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, ticketFileName ?? ''), 'A line Alex Example added.\n');
     expect(store.reads.revision()).toBe(revisionBefore);
 
     writeFileSync(localStoreLayoutOf(workspace).progressRecordPath, `${readFileSync(localStoreLayoutOf(workspace).progressRecordPath, 'utf8')}\n`);

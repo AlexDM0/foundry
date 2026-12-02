@@ -20,7 +20,7 @@ import {
 } from 'bun:test';
 import { createLogFileWriter }                            from '../../adapters/log/LogFileWriter.ts';
 import { createProgressFileWriter }                       from '../../adapters/progress/ProgressFileWriter.ts';
-import { createTicketFileWriter }                         from '../../adapters/tickets/TicketFileWriter.ts';
+import { TicketStateFile }                                from '../../adapters/ticket-states/TicketStateFile.ts';
 import type { LogRecord }                                 from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { TrackerProgress }                           from '../../domain/tracker-model/@types/TrackerProgress.ts';
 import type { UnreadableTracker }                         from '../../shared/@types/UnreadableTracker.ts';
@@ -58,8 +58,9 @@ function progressWithOneRow(): TrackerProgress {
 function writeReadableTracker(): void {
   createProgressFileWriter(localStoreLayoutOf(workspace).progressRecordPath).write(progressWithOneRow());
   createLogFileWriter(localStoreLayoutOf(workspace).logRecordPath).write([NOTE_RECORD]);
-  createTicketFileWriter().write(ticketFixture({ title: 'Example checkout page' }), join(localStoreLayoutOf(workspace).ticketRecordsFolder, '001-example-checkout-page.md'));
-  writeFileSync(join(localStoreLayoutOf(workspace).ticketRecordsFolder, '002-broken-by-hand.md'), MALFORMED_TICKET_TEXT);
+  mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
+  writeFileSync(join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, '001.json'), TicketStateFile.contentsOf(ticketFixture({ title: 'Example checkout page' })));
+  writeFileSync(join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, '002.json'), MALFORMED_TICKET_TEXT);
 }
 
 function trackerFileContents(): Record<string, string> {
@@ -92,7 +93,7 @@ function refusalOf(read: () => unknown): unknown {
 
 beforeEach(() => {
   workspace = workspacePathsFor(createScratchDirectory('tracker-reader'));
-  mkdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder, { recursive: true });
+  mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
 });
 
 afterEach(() => {
@@ -109,7 +110,7 @@ describe('readTracker', () => {
     expect(contents.progress).toEqual(progressWithOneRow());
     expect(contents.storedLog).toEqual({ records: [NOTE_RECORD] });
     expect(contents.listing.tickets.map((ticket) => ticket.frontmatter.id)).toEqual(['001']);
-    expect(contents.listing.unreadable.map((unreadable) => unreadable.location)).toEqual([join(localStoreLayoutOf(workspace).ticketRecordsFolder, '002-broken-by-hand.md')]);
+    expect(contents.listing.unreadable.map((unreadable) => unreadable.location)).toEqual([join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, '002.json')]);
     expect(trackerFileContents()).toEqual(filesBefore);
   });
 
@@ -124,7 +125,7 @@ describe('readTracker', () => {
 
     expect(reading.verdict === 'unreadable' ? reading.unreadableFile : null).toBe('progress-file');
     expect(reading.verdict === 'unreadable' ? reading.filePath : null).toBe(localStoreLayoutOf(workspace).progressRecordPath);
-    expect(reading.verdict === 'unreadable' ? reading.problem.code : null).toBe('not-json');
+    expect(reading.verdict === 'unreadable' && reading.unreadableFile === 'progress-file' ? reading.problem.code : null).toBe('not-json');
   });
 
   test('a broken log.jsonl is an unreadable log file, carrying the adapter\'s problem', () => {

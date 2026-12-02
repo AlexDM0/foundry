@@ -70,7 +70,6 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-draft-dropped","fields":{"changeCount":1}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"gate-ran","fields":{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904","outcome":"passed","cached":true}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-step-ran","fields":{"stepKind":"gate","stepName":"tests","phase":"build","runMilliseconds":4200,"ending":"passed"}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-content-restored","ticketId":"001","fields":{}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-finished","ticketId":"001","fields":{}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"review-bar-started","taskId":3,"ticketId":"001","fields":{"name":"Review 1 #001 — Example checkout page"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"review-recorded","taskId":3,"ticketId":"001","fields":{"round":1,"verdict":"round-requested",'
@@ -184,6 +183,8 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-approved","ticketId":"004","fields":{"document":"spec","number":1,"by":"person"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-mode-set","ticketId":"004","fields":{"document":"plan","mode":"auto-apply"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-snapshot-touched","ticketId":"004","fields":{"document":"plan","jobId":"J9","checks":["V16"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-record-held","ticketId":"005","fields":{"verdict":"damaged"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-record-released","ticketId":"005","fields":{}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-track-proposal-set","ticketId":"010","fields":{"epicKey":"shop","title":"Shop","trackKind":"normal","reason":"At once"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"epic-track-marked","epicKey":"shop","fields":{"trackKind":"normal","byTicketId":"010"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-kind-pending-set","epicKey":"shop","fields":{"trackKind":"proto","afterTicketId":"010"}}',

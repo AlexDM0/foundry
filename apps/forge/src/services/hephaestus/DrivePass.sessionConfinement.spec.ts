@@ -158,7 +158,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a session launched by the pas
     launchedPlans = [];
     adapterPlans  = [];
     workerArgvs   = [];
-    mkdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder, { recursive: true });
+    mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
     writeReadableTracker(workspace);
     const instructionDefaults = [CONSTITUTION_DEFAULT_PATH, ...(['builder', 'reviewer', 'conflictReReviewer', 'productOwner', 'assistant'] as const).map(defaultInstructionPathOf)];
     for (const path of instructionDefaults) {

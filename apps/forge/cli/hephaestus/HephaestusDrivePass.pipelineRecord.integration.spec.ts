@@ -3,8 +3,6 @@
  * review on, a ticket filed under it is built and goes on to that version's reviewer, and a rollback applies the earlier content again.
  * The delivery itself is `HephaestusDrivePass.pipelineRecord.spec.ts`'s, behind recorded Talos stages.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { join }                      from 'node:path';
 import {
   afterEach,
   beforeEach,
@@ -47,6 +45,7 @@ import { createCapturedCommandContext }                   from '../testing/Captu
 import { createInitializedRecordedGitRepository }         from '../testing/InitializedScratchRepository.ts';
 import { fileReadyTicket }                                from '../testing/ReadyTicketFiling.ts';
 import { storedLogTextOf }                                from '../testing/StoredLogText.ts';
+import { storedTicketStateTextIn }                        from '../testing/StoredTicketState.ts';
 import { HephaestusWording }                              from './HephaestusWording.ts';
 
 const recordedGit = useRecordedGit();
@@ -157,9 +156,7 @@ function definitionOfVersion(versionNumber: number): PipelineDefinition {
 }
 
 function ticketFileText(): string {
-  const ticketsFolder = join(requireWorkspace(repositoryDirectory).trackerDirectory, 'tickets');
-  const [fileName = ''] = readdirSync(ticketsFolder).filter((name) => name.startsWith('001-'));
-  return readFileSync(join(ticketsFolder, fileName), 'utf8');
+  return storedTicketStateTextIn(repositoryDirectory, '001');
 }
 
 beforeEach(async () => {
@@ -192,7 +189,7 @@ test('a draft updated to the next version reviews a ticket filed under it on the
   const updated = earlier + 1;
   expect(definitionOfVersion(updated).reviewPhase.enabled).toBe(true);
   await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
-  expect(ticketFileText()).toMatch(new RegExp(`^pipelineVersion: ${updated}$`, 'm'));
+  expect(ticketFileText()).toContain(`"pipelineVersion": ${updated}`);
 
   const drivePass = await drivePassPlaying(buildingSession());
   await passUntil(drivePass, () => launchRequests.some((request) => launchedKindOf(request) === 'review'), 'the reviewer launch');
@@ -201,5 +198,5 @@ test('a draft updated to the next version reviews a ticket filed under it on the
 
   await run(['pipeline', 'rollback', String(earlier)]);
   expect(PipelineDefinitionUtil.definitionsAreEqual(definitionOfVersion(updated + 1), definitionOfVersion(earlier))).toBe(true);
-  expect(ticketFileText()).toMatch(new RegExp(`^pipelineVersion: ${updated}$`, 'm'));
+  expect(ticketFileText()).toContain(`"pipelineVersion": ${updated}`);
 }, 120_000);

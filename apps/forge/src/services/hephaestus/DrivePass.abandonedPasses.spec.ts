@@ -114,7 +114,7 @@ beforeEach(() => {
   recordedGit.enterFlowStage('tracker ready', repository);
   workspace = workspacePathsFor(repository);
   monitorFolder = createScratchDirectory('h');
-  mkdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder, { recursive: true });
+  mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
   writeReadableTracker(workspace);
   hephaestusLog = [];
   throwsOfThePasses = [];

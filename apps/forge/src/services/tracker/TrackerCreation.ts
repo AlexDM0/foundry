@@ -17,7 +17,7 @@ export async function createTracker(
   lockTaker: LockTaker,
 ): Promise<TrackerCreation> {
   const layout = localStoreLayoutOf(workspace);
-  mkdirSync(layout.ticketRecordsFolder, { recursive: true });
+  mkdirSync(layout.ticketStateRecordsFolder, { recursive: true });
   const progress = emptyProgressFor(newTracker);
 
   return withLock(workspace, (): TrackerCreation => {

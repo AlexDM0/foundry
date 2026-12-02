@@ -1,7 +1,13 @@
 import type { PipelineProblem }       from '../../domain/tracker-model/@types/PipelineProblem.ts';
+import { PRODUCT_NAMES }              from '../../shared/constants/ProductNames.ts';
 import { StoredRecordProblemWording } from './StoredRecordProblemWording.ts';
 
 const TOP_LEVEL_GATES = 'gates';
+
+/** A delivering row by its step's name; forge's own files, which no step delivers, as the screens name them. */
+function rowNameOf(rowName: string | null): string {
+  return rowName ?? `Kept by ${PRODUCT_NAMES.PROGRAM}`;
+}
 
 function sentenceOf(problem: PipelineProblem): string {
   switch (problem.code) {
@@ -48,6 +54,19 @@ function sentenceOf(problem: PipelineProblem): string {
     case 'holds-an-identifier-twice':          return `${problem.field} holds the identifier ${JSON.stringify(problem.identifier)} twice`;
     case 'identifier-not-issued':
       return `${problem.field} is ${JSON.stringify(problem.identifier)}, a number not issued yet; the counter is at ${problem.issuedNumber}`;
+    case 'not-a-file-name':                    return `${problem.field} is not a file name of letters, digits, ., -, _ and *`;
+    case 'own-document-not-exactly-one':
+      return `${problem.field} is not the ticket's own document: the first entry expects exactly one file and holds no *`;
+    case 'entry-never-matches':
+      return `${problem.field} can never match a file: ${JSON.stringify(problem.coveringFileName)} also matches ${JSON.stringify(problem.fileName)}`;
+    case 'delivered-by-another-row':
+      return `${problem.field}: ${JSON.stringify(problem.fileName)} is already delivered by ${rowNameOf(problem.deliveringRowName)}`;
+    case 'delivered-by-two-rows':
+      return `${problem.field}: ${JSON.stringify(problem.fileName)} and ${JSON.stringify(problem.otherFileName)} of ${rowNameOf(problem.otherRowName)} `
+        + `could both deliver ${JSON.stringify(problem.exampleFileName)}`;
+    case 'storage-not-installed':
+      return `${problem.field} names the storage ${JSON.stringify(problem.adapterId)}, which is not installed on this machine; `
+        + `installed: ${problem.installedAdapterIds.join(', ')}`;
     default:                                   return StoredRecordProblemWording.sentenceOf(problem);
   }
 }

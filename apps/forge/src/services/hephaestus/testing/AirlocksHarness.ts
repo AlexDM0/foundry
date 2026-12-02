@@ -204,7 +204,7 @@ export function createRecordedAirlocksHarness(
         ...(ticket.trackMerge === undefined ? {} : { trackMerge: ticket.trackMerge }),
         ...(ticket.dependsOn === undefined ? {} : { dependsOn: ticket.dependsOn }),
       }),
-      body: ticket.body ?? ACCOUNTED_BODY,
+      request: ticket.body ?? ACCOUNTED_BODY,
     })),
   });
   for (const ticket of tickets.filter((each) => each.body === undefined)) recordAccountingReview(board, ticket.id);

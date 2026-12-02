@@ -130,7 +130,8 @@ export type OperationRefusalDetail =
   /** The states below are defects of forge's own code, which nothing a person does reaches; each is `unrepaired`. */
   | { kind: 'merge-job-holds-no-slot'; jobId: string }
   | { kind: 'crash-log-number-not-free'; attempts: number; crashLogDirectory: string }
-  | { kind: 'ticket-file-not-allocated'; ticketId: string }
+  /** The storage of a ticket's files refused a write the change queued; nothing after it was written, the hold's own write included. */
+  | { kind: 'ticket-artifacts-not-written'; ticketId: string; outcome: string; fileName: string | null; reason: string | null }
   /** The Bouncer admits no User setup command from a session, so a relayed command that reaches one of these steps is a Bouncer defect. */
   | { kind: 'relayed-command-sent-setup-message'; messageKind: string }
   | { kind: 'relayed-command-read-main-constitution' }

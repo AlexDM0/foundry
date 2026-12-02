@@ -26,6 +26,7 @@ import { ExecutableRefusalWording }                          from '../Executable
 import { GitProblemWording }                                 from '../GitProblemWording.ts';
 import { MergeUpdateProblemWording }                         from '../MergeUpdateProblemWording.ts';
 import { UnreadableRecordProblemWording }                    from '../UnreadableRecordProblemWording.ts';
+import { OLDER_FORMAT_ADVICE }                               from '../constants/OlderFormatAdvice.ts';
 import { HoldJournalProblemWording }                         from '../hold-journal/HoldJournalProblemWording.ts';
 import { InstallManifestProblemWording }                     from '../install/InstallManifestProblemWording.ts';
 import { LogFileProblemWording }                             from '../log/LogFileProblemWording.ts';
@@ -60,6 +61,16 @@ const NOTHING_WAS_WRITTEN = 'Nothing was written.';
 const EXAMPLE_TICKET_ID = '<id>';
 
 const CHART_RANGE_BOUND_TEXT: Readonly<Record<'from' | 'to', string>> = { from: 'The start', to: 'The end' };
+
+/** Why a held ticket's record cannot be used, as the end of a sentence. */
+function heldRecordTextOf(verdict: 'absent' | 'damaged' | 'older-format' | 'unreachable'): string {
+  switch (verdict) {
+    case 'absent':       return 'is missing from its storage';
+    case 'damaged':      return 'was changed outside the program';
+    case 'older-format': return 'is of an older format';
+    case 'unreachable':  return 'cannot be reached in its storage';
+  }
+}
 
 function adviceFor(channel: RefusalChannel, commandLineAdvice: string, apiAdvice: string): string {
   return channel === 'command-line' ? commandLineAdvice : apiAdvice;
@@ -613,6 +624,15 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)}, and its priority was not changed: `
         + 'only a draft or committed ticket can be lowered to low, '
         + `since a low ticket has no row until it is started. ${NOTHING_WAS_WRITTEN}`;
+    case 'artifact-not-at-its-step':
+      return `Ticket #${detail.ticketId}'s ${detail.fileName} was not changed: it is ${detail.standing === 'before-its-step' ? 'before' : 'past'} its step, `
+        + `and a file changes only at the step that delivers it. ${NOTHING_WAS_WRITTEN}`;
+    case 'artifact-delivered-by-another-row':
+      return `Ticket #${detail.ticketId}'s ${detail.fileName} was not stored: the step ${detail.deliveringRowId} already delivered a file of that name, `
+        + `and a name is delivered by one step only. ${NOTHING_WAS_WRITTEN}`;
+    case 'ticket-record-unusable':
+      return `Ticket #${detail.ticketId} is held, and nothing of it was changed: its record meta.json ${heldRecordTextOf(detail.verdict)}. `
+        + `Undo the change in the ticket's folder, or bring its storage back. ${NOTHING_WAS_WRITTEN}`;
     case 'content-of-a-committed-ticket':
       return sentencesOf(
         `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)}, and its title and body were not edited: `
@@ -884,10 +904,14 @@ function holdJournalUnremovableText(journalFilePath: string, systemError: string
     + 'Close whatever holds that file and try again; the next command finishes it.';
 }
 
+/** Why a ticket file of the format before the tickets' states refuses its whole board. */
+export const OLDER_TICKET_STORE_TEXT = `it is a ticket of an older format, kept as a file of its own; ${OLDER_FORMAT_ADVICE}`;
+
 /** The reading carries only the file and what is wrong; the log's text names no path of its own, because its problem's sentence starts with it. */
 function unreadableTrackerText(reading: UnreadableTracker): string {
   if (reading.verdict === 'absent') return `${reading.filePath} cannot be read: it is not there`;
   if (reading.unreadableFile === 'log-file') return `The log cannot be read: ${LogFileProblemWording.sentenceOf(reading.problem)}`;
+  if (reading.unreadableFile === 'older-ticket-store') return `${reading.filePath} cannot be read: ${OLDER_TICKET_STORE_TEXT}`;
   return `${reading.filePath} cannot be read: ${ProgressFileProblemWording.sentenceOf(reading.problem)}`;
 }
 
@@ -1105,8 +1129,9 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
       return `Merge job ${detail.jobId} holds no slot.`;
     case 'crash-log-number-not-free':
       return `No crash log number was free after ${detail.attempts} attempts in ${detail.crashLogDirectory}.`;
-    case 'ticket-file-not-allocated':
-      return `Ticket #${detail.ticketId} was changed in a hold that neither listed nor allocated it, so the store holds no file for it.`;
+    case 'ticket-artifacts-not-written':
+      return `Ticket #${detail.ticketId}'s files were not written (${detail.outcome}${detail.fileName === null ? '' : `, ${detail.fileName}`}`
+        + `${detail.reason === null ? '' : `: ${detail.reason}`}), so nothing of the change was kept.`;
     case 'relayed-command-sent-setup-message':
       return `A relayed command reached the setup message ${detail.messageKind}, which only User's own commands send.`;
     case 'relayed-command-read-main-constitution':

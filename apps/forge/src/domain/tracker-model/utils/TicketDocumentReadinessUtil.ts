@@ -46,7 +46,7 @@ function readinessGapsOf(
   bodyGapsOf: BodyGapsOf
 ): ReadinessGap[] {
   if (loadedRecord === 'unreadable') return [...UNREADABLE_RECORD_GAPS];
-  if (loadedRecord === undefined) return [...bodyGapsOf(ticket.body)];
+  if (loadedRecord === undefined) return [...bodyGapsOf(ticket.request)];
   const specText    = specHeadTextOf(loadedRecord);
   const specGaps    = specText === null ? ['acceptance-unnumbered' as const] : bodyGapsOf(specText).filter((gap) => gap === 'acceptance-unnumbered');
   return [...specGaps, ...documentGapsOf(loadedRecord, true)];

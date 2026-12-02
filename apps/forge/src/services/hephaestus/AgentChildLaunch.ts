@@ -289,7 +289,7 @@ function waitsOnAnUnreadableFileIncident(board: Board, job: Readonly<Job>): bool
 /**
  * A job launching, or resumed into `running`, whose current instance nobody claimed yet; spawning twice is harmless, since the claim is
  * exclusive. A build job launches its session only once its worktree is prepared, as it moves into `running`. A job that waits on an
- * unreadable file's incident is not tried again until a move on it.
+ * unreadable file's incident is not tried again until a move on it, and no job of a ticket whose record cannot be used launches.
  */
 function jobsNeedingAChild(
   children: BoardChildren,
@@ -297,10 +297,11 @@ function jobsNeedingAChild(
   spawnedInstances: ReadonlySet<string>,
   heldTicketIds: readonly string[],
 ): readonly Readonly<Job>[] {
+  const recordHeldTicketIds = board.ticketIdsWithAnUnusableRecord();
   return board.jobs().filter((job) => ((job.state === 'launching' && !WorktreeJobs.isWorktreeJob(job)) || job.state === 'running')
     && job.role !== null
     && job.notLaunched === undefined
-    && !job.ticketIds.some((ticketId) => heldTicketIds.includes(ticketId))
+    && !job.ticketIds.some((ticketId) => heldTicketIds.includes(ticketId) || recordHeldTicketIds.includes(ticketId))
     && !waitsOnAnUnreadableFileIncident(board, job)
     && !spawnedInstances.has(`${job.id}:${job.childInstance}`)
     && children.livenessOf(children.jobFolderOf(job.id), job.childInstance).verdict === 'unlaunched');

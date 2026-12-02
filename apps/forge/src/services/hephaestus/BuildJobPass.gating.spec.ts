@@ -88,7 +88,7 @@ function gatingScene(): GatingScene {
   const trackerDirectory = join(rootDirectory, '.example-tracker');
   const jobFolder = jobFolderIn(trackerDirectory, 'J2');
   mkdirSync(jobFolder, { recursive: true });
-  createJobStartWriter(join(jobFolder, 'start.json')).write({ startCommit: START_COMMIT, contentHashAtLaunch: '', launchSnapshot: { refs: {}, hooksFolderDigest: null } });
+  createJobStartWriter(join(jobFolder, 'start.json')).write({ startCommit: START_COMMIT, launchSnapshot: { refs: {}, hooksFolderDigest: null } });
   const platformPorts = nativePlatformPorts();
   const context = {
     platformPorts,

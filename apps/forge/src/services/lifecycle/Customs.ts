@@ -11,7 +11,6 @@ import { CustomsHistoryChecks }                                         from './
 import { CustomsRefMovesCheck }                                         from './CustomsRefMovesCheck.ts';
 import { CustomsReportChecks }                                          from './CustomsReportChecks.ts';
 import { CustomsScopeCheck }                                            from './CustomsScopeCheck.ts';
-import { CustomsTicketChecks }                                          from './CustomsTicketChecks.ts';
 
 export const CUSTOMS_CHECKS: Readonly<Record<VerificationCheck, VerificationCheckRun>> = {
   V1:  CustomsReportChecks.reportIsValidWithItsHead,
@@ -19,7 +18,6 @@ export const CUSTOMS_CHECKS: Readonly<Record<VerificationCheck, VerificationChec
   V3:  CustomsHistoryChecks.aCommitSinceTheStart,
   V4:  CustomsHistoryChecks.worktreeIsClean,
   V5:  CustomsDataFolderCheck.dataFolderUntouched,
-  V6:  CustomsTicketChecks.ticketContentUnchanged,
   V7:  CustomsHistoryChecks.noAiAttributionInRange,
   V8:  CustomsReportChecks.everyAcceptanceItemAccountedFor,
   V9:  CustomsReportChecks.fixedFindingsNameCommitsInRange,
@@ -31,15 +29,14 @@ export const CUSTOMS_CHECKS: Readonly<Record<VerificationCheck, VerificationChec
   V15: CustomsReportChecks.everyAgentGateClaimedOnHead,
   V16: CustomsHistoryChecks.headUnmoved,
   V17: CustomsScopeCheck.changesStayInHomeAndReach,
-  V18: CustomsTicketChecks.ticketDocumentsUnchanged,
   V19: CustomsHistoryChecks.mainIsMergedIn,
 };
 
 /** The design's table, column by column, in check order. */
 export const CHECKS_OF_ROLE: Readonly<Record<VerifiedRole, readonly VerificationCheck[]>> = {
-  'builder':        ['V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V18', 'V7', 'V8', 'V11', 'V17', 'V19', 'V13', 'V14', 'V15'],
-  'reviewer':       ['V1', 'V2', 'V4', 'V5', 'V6', 'V18', 'V7', 'V8', 'V9', 'V11', 'V17', 'V12', 'V13', 'V14'],
-  'airlock-agent':  ['V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V18', 'V7', 'V10', 'V11', 'V17', 'V13', 'V14'],
+  'builder':        ['V1', 'V2', 'V3', 'V4', 'V5', 'V7', 'V8', 'V11', 'V17', 'V19', 'V13', 'V14', 'V15'],
+  'reviewer':       ['V1', 'V2', 'V4', 'V5', 'V7', 'V8', 'V9', 'V11', 'V17', 'V12', 'V13', 'V14'],
+  'airlock-agent':  ['V1', 'V2', 'V3', 'V4', 'V5', 'V7', 'V10', 'V11', 'V17', 'V13', 'V14'],
   'pipeline-agent': ['V16', 'V4', 'V5', 'V13', 'V14'],
   'document-agent': ['V16', 'V4', 'V5', 'V13', 'V14'],
 };

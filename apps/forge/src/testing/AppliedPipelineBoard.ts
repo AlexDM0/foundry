@@ -6,6 +6,7 @@ import type { LogRecord }                       from '../domain/tracker-model/@t
 import type { Pipeline, PipelineVersionRecord } from '../domain/tracker-model/@types/Pipeline.ts';
 import type { StoredPipelineRecords }           from '../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { Ticket }                          from '../domain/tracker-model/@types/Ticket.ts';
+import type { TicketRecordReading }             from '../domain/tracker-model/@types/TicketRecord.ts';
 import { Board }                                from '../domain/tracker-model/Board.ts';
 import { noStoredPipelineRecords }              from '../domain/tracker-model/BoardRecords.ts';
 import { createLogger }                         from '../domain/tracker-model/Logger.ts';
@@ -25,8 +26,9 @@ export function storedRecordsOfVersions(versions: readonly PipelineVersionRecord
 }
 
 export interface AppliedPipelineBoardContents {
-  tickets?:         Ticket[];
-  pipelineRecords?: StoredPipelineRecords;
+  tickets?:              Ticket[];
+  pipelineRecords?:      StoredPipelineRecords;
+  ticketRecordReadings?: ReadonlyMap<string, TicketRecordReading>;
 }
 
 export function boardWithAppliedVersions(versions: readonly PipelineVersionRecord[], contents: AppliedPipelineBoardContents = {}): AppliedPipelineBoard {
@@ -40,6 +42,7 @@ export function boardWithAppliedVersions(versions: readonly PipelineVersionRecor
     epics:   [],
     logger:  createLogger((record) => records.push(record)),
     pipelineRecords,
+    ...(contents.ticketRecordReadings === undefined ? {} : { ticketRecordReadings: contents.ticketRecordReadings }),
   });
   return { board, records };
 }

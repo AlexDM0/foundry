@@ -15,16 +15,22 @@ import { PipelineDraftFileWriter }                                              
 import { PipelineSetupFile }                                                                       from '../../adapters/pipeline/PipelineSetupFile.ts';
 import { PipelineVersionFileWriter }                                                               from '../../adapters/pipeline/PipelineVersionFileWriter.ts';
 import { createProgressFileWriter }                                                                from '../../adapters/progress/ProgressFileWriter.ts';
-import { CommittedContentFile }                                                                    from '../../adapters/tickets/CommittedContentFile.ts';
+import { TicketStateFile }                                                                         from '../../adapters/ticket-states/TicketStateFile.ts';
 import { TicketDocumentsFileWriter }                                                               from '../../adapters/tickets/TicketDocumentsFileWriter.ts';
-import { createTicketFileWriter }                                                                  from '../../adapters/tickets/TicketFileWriter.ts';
 import type { PipelineRecordWrites }                                                               from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { UnreadablePipelineRecordReading }                                                    from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import type { ArtifactWritesOutcome }                                                              from '../../domain/tracker-model/@types/TicketArtifact.ts';
+import type { TicketRecordReading }                                                                from '../../domain/tracker-model/@types/TicketRecord.ts';
 import type { Board }                                                                              from '../../domain/tracker-model/Board.ts';
 import { refusalIsBoardRefusal }                                                                   from '../../domain/tracker-model/BoardRefusal.ts';
 import { createLogger }                                                                            from '../../domain/tracker-model/Logger.ts';
+import { DEFAULT_TICKET_ARTIFACT_STORAGE_ID }                                                      from '../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { SETTLED_TICKET_STATUSES }                                                                 from '../../domain/tracker-model/constants/Statuses.ts';
 import { AppliedPipelineUtil }                                                                     from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { OperationRefusal }                                                                        from '../../shared/OperationRefusal.ts';
+import { installedArtifactStoragesFor, type InstalledTicketArtifactStorages }                      from '../artifact-storage/InstalledArtifactStorages.ts';
+import { ReadCopyFolders }                                                                         from '../artifact-storage/ReadCopyFolders.ts';
+import { createTicketArtifacts, type TicketArtifacts }                                             from '../artifact-storage/TicketArtifacts.ts';
 import type { BoardContents, UnreadableRecords }                                                   from './@types/BoardRecords.ts';
 import { boardOfContents }                                                                         from './BoardOfContents.ts';
 import type { BoardTransaction }                                                                   from './BoardTransaction.ts';
@@ -41,10 +47,10 @@ import {
   ticketDocumentRecordPathOf,
   ticketDocumentVersionPathOf
 } from './TicketDocumentStore.ts';
-import { committedContentLocationOf, everyCommittedContentFilePathIn, everyTicketFilePathIn } from './TicketStore.ts';
-import { withLock }                                                                           from './TrackerLock.ts';
-import { requireLocalTracker }                                                                from './TrackerReader.ts';
-import type { Workspace }                                                                     from './Workspace.ts';
+import { everyTicketStateFilePathIn } from './TicketStore.ts';
+import { withLock }                   from './TrackerLock.ts';
+import { requireLocalTracker }        from './TrackerReader.ts';
+import type { Workspace }             from './Workspace.ts';
 
 export interface TrackerWriteRequest<MutationResult> {
   workspace:         Workspace;
@@ -57,6 +63,8 @@ export interface TrackerWriteRequest<MutationResult> {
   afterFileWritten?: (filePath: string) => void;
   /** This process as the lock's taker, and how it judges a holder it finds. */
   lockTaker:         LockTaker;
+  /** The storages of the tickets' files, built for this tracker; absent builds every installed one. */
+  artifactStorages?: InstalledTicketArtifactStorages;
 }
 
 export interface TrackerWritten<MutationResult> {
@@ -73,9 +81,9 @@ interface OpenBoard {
   board:              Board;
 }
 
-function openBoard(contents: BoardContents): OpenBoard {
+function openBoard(contents: BoardContents, ticketRecordReadings: ReadonlyMap<string, TicketRecordReading>): OpenBoard {
   const logRecordCollector = createLogRecordCollector(contents.storedLog);
-  const board              = boardOfContents(contents, createLogger(logRecordCollector.collect));
+  const board              = boardOfContents(contents, createLogger(logRecordCollector.collect), ticketRecordReadings);
   return { contents, logRecordCollector, board };
 }
 
@@ -142,14 +150,7 @@ function plannedHoldOf(
   files.push(...pipelineRecordFilesOf(workspace, movesPipelineRecordWrites));
   const sourcesWrite = board.constitutionSourcesWrite();
   if (sourcesWrite.write === 'sources') files.push(written(layout.constitutionSourcesRecordPath, ConstitutionSourcesFile.contentsOf(sourcesWrite.sources)));
-  const ticketFileWriter = createTicketFileWriter();
-  for (const ticket of board.changedTickets()) {
-    const location = records.storedTicketLocationOf(ticket.frontmatter.id);
-    const { contentHash, title } = ticket.frontmatter;
-    // Kept first: alone it is harmless, while a ticket naming a hash with no kept content reads as unreadable.
-    if (contentHash !== undefined) files.push(written(committedContentLocationOf(workspace, contentHash), CommittedContentFile.contentsOf({ title, body: ticket.body })));
-    files.push(written(location, ticketFileWriter.contentsOf(ticket, location)));
-  }
+  for (const ticket of board.changedTickets()) files.push(written(records.storedTicketLocationOf(ticket.frontmatter.id), TicketStateFile.contentsOf(ticket)));
   const epicFileWriter = createEpicFileWriter();
   for (const epic of board.changedEpics()) {
     const location = epicFilePathOf(workspace, epic.frontmatter.key);
@@ -174,11 +175,10 @@ function plannedHoldOf(
   for (const draft of board.removedDrafts()) files.push(removed(draftFilePathOf(workspace, draft.id)));
   const profilesWrite = board.gateProfilesWrite();
   if (profilesWrite.write === 'profiles') files.push(written(layout.gateProfilesRecordPath, GateProfilesFile.contentsOf(profilesWrite.profiles)));
-  const deletedTicketFilePaths = deletesEveryTicketFile ? everyTicketFilePathIn(workspace) : [];
+  const deletedTicketFilePaths = deletesEveryTicketFile ? everyTicketStateFilePathIn(workspace) : [];
   files.push(...deletedTicketFilePaths.map(removed));
   if (deletesEveryTicketFile) {
     files.push(
-      ...everyCommittedContentFilePathIn(workspace).map(removed),
       ...everyEpicFilePathIn(workspace).map(removed),
       ...everyTicketDocumentFilePathIn(workspace).map(removed),
     );
@@ -190,6 +190,44 @@ function plannedHoldOf(
   if (setupWrite.write === 'record') files.push(written(layout.pipelineSetupRecordPath, PipelineSetupFile.contentsOf(setupWrite.setup)));
   if (setupWrite.write === 'removed') files.push(removed(layout.pipelineSetupRecordPath));
   return { files, deletedTicketCount: deletedTicketFilePaths.length };
+}
+
+/** The storage port over the tracker's installed storages, each ticket going to the storage the version it was filed under names. */
+export function ticketArtifactsOfContents(storages: InstalledTicketArtifactStorages, contents: Readonly<BoardContents>): TicketArtifacts {
+  const { versionsReading } = contents.pipelineRecords;
+  const versions = versionsReading.verdict === 'readable' ? versionsReading.versions : [];
+  return createTicketArtifacts({
+    storages,
+    storageIdOfTicket: (ticketNumber) => {
+      const filedUnder = contents.listing.tickets.find((ticket) => ticket.frontmatter.id === ticketNumber)?.frontmatter.pipelineVersion ?? null;
+      const version = filedUnder === null ? undefined : versions.find((candidate) => candidate.versionNumber === filedUnder);
+      return version?.definition.ticketArtifactStorage.adapterId ?? DEFAULT_TICKET_ARTIFACT_STORAGE_ID;
+    },
+  });
+}
+
+/** Each record a change may judge, read before the Board opens: every ticket neither delivered nor abandoned. */
+async function openTicketRecordReadingsOf(ticketArtifacts: TicketArtifacts, contents: Readonly<BoardContents>): Promise<ReadonlyMap<string, TicketRecordReading>> {
+  const openTickets = contents.listing.tickets.filter((ticket) => !SETTLED_TICKET_STATUSES.includes(ticket.frontmatter.status));
+  const readings = await Promise.all(openTickets.map(async (ticket) => [ticket.frontmatter.id, await ticketArtifacts.readTicketRecord(ticket.frontmatter.id)] as const));
+  return new Map(readings);
+}
+
+/** Every ticket number the store holds a state of as the hold read it, an unreadable one among them: `clear --all` removes each one's files. */
+function everyStoredTicketNumberOf(contents: Readonly<BoardContents>): string[] {
+  const numbers = [...contents.listing.tickets.map((ticket) => ticket.frontmatter.id), ...contents.listing.unreadable.flatMap((unreadable) => unreadable.key ?? [])];
+  return [...new Set(numbers)];
+}
+
+function refuseAnUnwrittenOutcome(outcome: ArtifactWritesOutcome): void {
+  if (outcome.verdict === 'written') return;
+  throw new OperationRefusal('unrepaired', {
+    kind:     'ticket-artifacts-not-written',
+    ticketId: outcome.ticketNumber,
+    outcome:  outcome.verdict,
+    fileName: 'fileName' in outcome ? outcome.fileName : null,
+    reason:   'reason' in outcome ? outcome.reason : null,
+  });
 }
 
 /** A Board refusal is one the caller can act on, wrapped with its detail for the command line to word; nothing has been written when it is thrown. */
@@ -211,11 +249,12 @@ export function writeTracker<MutationResult>(request: TrackerWriteRequest<Mutati
   } = request;
 
   return withLock(workspace, async (hold) => {
-    const { contents, ticketLocations } = requireLocalTracker(workspace);
-    const openedBoard                   = openBoard(contents);
-    const unreadableRecords             = unreadableRecordsOf(contents);
-    const records                       = createLocalRecordAllocation(workspace, openedBoard.board, unreadableRecords, ticketLocations);
-    for (const ticketId of contents.listing.contentRestored) openedBoard.board.restoreKeptTicketContent(ticketId, at);
+    const { contents }        = requireLocalTracker(workspace);
+    const ticketArtifacts     = ticketArtifactsOfContents(request.artifactStorages ?? installedArtifactStoragesFor(workspace), contents);
+    const openedBoard         = openBoard(contents, await openTicketRecordReadingsOf(ticketArtifacts, contents));
+    const unreadableRecords   = unreadableRecordsOf(contents);
+    const records             = createLocalRecordAllocation(workspace, openedBoard.board, unreadableRecords);
+    const storedTicketNumbers = everyStoredTicketNumberOf(contents);
 
     const deletionCallbacks: ((deletedTicketCount: number) => void)[] = [];
     const result = await mutateWrappingBoardRefusals(mutate, {
@@ -229,9 +268,17 @@ export function writeTracker<MutationResult>(request: TrackerWriteRequest<Mutati
       storedLogRecords:               openedBoard.contents.storedLog.records,
       deleteAllTicketFilesAfterwards: (onDeleted) => { deletionCallbacks.push(onDeleted); },
     });
-    const plannedHold = plannedHoldOf(workspace, openedBoard, records, deletionCallbacks.length > 0, movesPipelineRecordWritesOf(openedBoard.board));
-    commitHold(workspace, plannedHold.files, hold, afterFileWritten);
-    if (deletionCallbacks.length > 0) removeEmptyTicketDocumentFolders(workspace);
+    const deletesEveryTicket = deletionCallbacks.length > 0;
+    const plannedHold = plannedHoldOf(workspace, openedBoard, records, deletesEveryTicket, movesPipelineRecordWritesOf(openedBoard.board));
+    const queued = openedBoard.board.queuedArtifactWrites();
+    const removedTickets = deletesEveryTicket ? storedTicketNumbers : queued.removedTickets;
+    const outcome = await ticketArtifacts.performArtifactWrites({ ...queued, removedTickets }, {
+      standingOfFile: (ticketNumber, fileName) => openedBoard.board.standingOfQueuedTicketFile(ticketNumber, fileName),
+      commitHold:     () => { commitHold(workspace, plannedHold.files, hold, afterFileWritten); },
+    });
+    refuseAnUnwrittenOutcome(outcome);
+    for (const ticketNumber of removedTickets) ReadCopyFolders.removeReadCopiesOfTicket(workspace.trackerDirectory, ticketNumber);
+    if (deletesEveryTicket) removeEmptyTicketDocumentFolders(workspace);
     for (const onDeleted of deletionCallbacks) onDeleted(plannedHold.deletedTicketCount);
     return { result, board: openedBoard.board, unreadableRecords };
   }, now, lockTaker);

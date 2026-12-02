@@ -3,8 +3,10 @@ import { PipelineFile }                       from '../../adapters/pipeline/Pipe
 import type { DefinitionProblemOf }           from '../../domain/tracker-model/PipelineDraftMoves.ts';
 import { CONCURRENCY_LIMIT_CEILING_AGENTS }   from '../../domain/tracker-model/constants/ConcurrencyLimits.ts';
 import { BoardSettingsUtil }                  from '../../domain/tracker-model/utils/BoardSettingsUtil.ts';
+import { DeliveringRowsUtil }                 from '../../domain/tracker-model/utils/DeliveringRowsUtil.ts';
 import type { ControlCommandOf as CommandOf } from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }                   from '../../shared/OperationRefusal.ts';
+import { INSTALLED_ARTIFACT_STORAGES }        from '../artifact-storage/InstalledArtifactStorages.ts';
 import type { BoardTransaction }              from '../tracker/BoardTransaction.ts';
 
 /** An older or damaged pipeline is never written over: it is set up again, which replaces every version file. */
@@ -16,11 +18,27 @@ export function requireReadablePipeline(change: BoardTransaction): void {
   throw new OperationRefusal('refused', { kind: 'malformed-pipeline', filePath, problem: unreadablePipeline.problem });
 }
 
-/** The store's own check of an edited definition, so a draft or a version forge cannot read back is never written. */
+/**
+ * The store's own check of an edited definition, so a draft or a version forge cannot read back is never written; then what a dialog refuses
+ * of the Delivers lists, and a storage this machine has not installed.
+ */
 export const definitionProblemOf: DefinitionProblemOf = (definition) => {
   const reading = PipelineFile.definitionReadingOf(definition, 'definition');
-  return reading.verdict === 'malformed' ? reading.problem : null;
+  if (reading.verdict === 'malformed') return reading.problem;
+  const deliversProblem = DeliveringRowsUtil.deliversProblemOf(definition);
+  if (deliversProblem !== null) return deliversProblem;
+  const installedAdapterIds = INSTALLED_ARTIFACT_STORAGES.map((storage) => storage.adapterId);
+  const { adapterId } = definition.ticketArtifactStorage;
+  if (installedAdapterIds.includes(adapterId)) return null;
+  return {
+    code: 'storage-not-installed', field: 'definition.ticketArtifactStorage.adapterId', adapterId, installedAdapterIds
+  };
 };
+
+/** "Update pipeline" refuses, beside every check of an edit, two rows whose Delivers could deliver one name. */
+export const updateProblemOf: DefinitionProblemOf = (definition) => (
+  definitionProblemOf(definition) ?? DeliveringRowsUtil.crossRowProblemOf(definition, { wildcardClashes: true })
+);
 
 /** The `concurrency` verb checks its argument itself; a command posted to the API reaches the board only through this check. */
 function setConcurrencyLimit(command: CommandOf<'concurrency-set'>, change: BoardTransaction): ReturnType<BoardTransaction['board']['setConcurrencyLimit']> {

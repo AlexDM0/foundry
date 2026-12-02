@@ -28,16 +28,16 @@ const {
 
 const UNREADABLE_TICKETS: UnreadableTicketRecord[] = [
   {
-    record: 'ticket', key: '004', location: '/example/.agent-progress/tickets/004-broken.md', problem: { code: 'no-closing-fence' }, line: 1
+    record: 'ticket', key: '004', location: '/example/.agent-progress/tickets/004-broken.md', problem: { code: 'not-a-json-object' }, line: 1
   },
   {
-    record: 'ticket', key: '005', location: '/example/.agent-progress/tickets/005-unreadable.md', problem: { code: 'file-unreadable', systemError: 'EACCES' }, line: 0
+    record: 'ticket', key: '005', location: '/example/.agent-progress/tickets/005-unreadable.md', problem: { code: 'bytes-unreadable', systemError: 'EACCES' }, line: 0
   },
 ];
 
 const IGNORED_TICKET_LINES = [
-  'Ticket file ignored: /example/.agent-progress/tickets/004-broken.md (line 1): the frontmatter has no closing `---` fence',
-  'Ticket file ignored: /example/.agent-progress/tickets/005-unreadable.md: the file could not be read: EACCES',
+  'Ticket file ignored: /example/.agent-progress/tickets/004-broken.md (line 1): the document is not a JSON object',
+  'Ticket file ignored: /example/.agent-progress/tickets/005-unreadable.md: it could not be read (EACCES)',
 ].join('\n');
 
 let scratchDirectory = '';
@@ -85,16 +85,16 @@ describe('OutputUtil.padColumn', () => {
 describe('OutputUtil.ignoredTicketFileText', () => {
   test('a malformed file with a line names the line after the path', () => {
     expect(ignoredTicketFileText({
-      record: 'ticket', key: '004', location: '/example/tickets/004-broken.md', line: 3, problem: { code: 'no-closing-fence' }
+      record: 'ticket', key: '004', location: '/example/tickets/004-broken.md', line: 3, problem: { code: 'not-a-json-object' }
     }))
-      .toBe('Ticket file ignored: /example/tickets/004-broken.md (line 3): the frontmatter has no closing `---` fence');
+      .toBe('Ticket file ignored: /example/tickets/004-broken.md (line 3): the document is not a JSON object');
   });
 
   test('a malformed file without a line, given as zero, names only the path', () => {
     expect(ignoredTicketFileText({
-      record: 'ticket', key: '005', location: '/example/tickets/005-unreadable.md', line: 0, problem: { code: 'file-unreadable', systemError: 'EACCES' }
+      record: 'ticket', key: '005', location: '/example/tickets/005-unreadable.md', line: 0, problem: { code: 'bytes-unreadable', systemError: 'EACCES' }
     }))
-      .toBe('Ticket file ignored: /example/tickets/005-unreadable.md: the file could not be read: EACCES');
+      .toBe('Ticket file ignored: /example/tickets/005-unreadable.md: it could not be read (EACCES)');
   });
 });
 

@@ -289,13 +289,13 @@ describeWhenGitIsRecorded('what update never touches', () => {
 
     const progressRecordPath = join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'progress.json');
     const logFilePath      = join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'log.jsonl');
-    const ticketRecordsFolder = join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets');
-    const ticketFileName   = readdirSync(ticketRecordsFolder)[0] ?? '';
-    const ticketFilePath   = join(ticketRecordsFolder, ticketFileName);
+    const ticketStateRecordsFolder = join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'ticket-states');
+    const ticketFileName   = readdirSync(ticketStateRecordsFolder)[0] ?? '';
+    const ticketFilePath   = join(ticketStateRecordsFolder, ticketFileName);
     const progressBefore   = readFileSync(progressRecordPath, 'utf8');
     const logBefore        = readFileSync(logFilePath, 'utf8');
     const ticketBefore     = readFileSync(ticketFilePath, 'utf8');
-    expect(ticketFileName, 'the fixture filed a ticket, so the comparison below is about a real file').toContain('export-button');
+    expect(ticketFileName, 'the fixture filed a ticket, so the comparison below is about a real file').toBe('001.json');
 
     expect((await update(repositoryDirectory)).exitCode).toBe(0);
 

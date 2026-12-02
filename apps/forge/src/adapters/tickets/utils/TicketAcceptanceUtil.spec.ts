@@ -28,23 +28,23 @@ function bodyWith(...sections: string[]): string {
 describe('acceptanceItemsOf', () => {
   test('reads each item at the start of a line, with continuation lines, in written order', () => {
     expect(acceptanceItemsOf(bodyWith(ACCEPTANCE))).toEqual([
-      { label: 'A1', text: 'The export names Alex Example on every page.', waivedReason: null },
-      { label: 'A2', text: 'The header says Example Agency.', waivedReason: null },
-      { label: 'A3', text: 'The footer carries the page count.', waivedReason: null },
+      { label: 'A1', text: 'The export names Alex Example on every page.' },
+      { label: 'A2', text: 'The header says Example Agency.' },
+      { label: 'A3', text: 'The footer carries the page count.' },
     ]);
   });
 
-  test('a Waived: item carries its reason, continuation lines joined', () => {
+  test('a Waived: line is an item like any other: a waiver is read from the ticket\'s record', () => {
     const body = bodyWith('## Acceptance', '', 'A1. Holds.', 'A2. Waived: the export moved', '    to Example Agency.', '');
     expect(acceptanceItemsOf(body)).toEqual([
-      { label: 'A1', text: 'Holds.', waivedReason: null },
-      { label: 'A2', text: 'Waived: the export moved to Example Agency.', waivedReason: 'the export moved to Example Agency.' },
+      { label: 'A1', text: 'Holds.' },
+      { label: 'A2', text: 'Waived: the export moved to Example Agency.' },
     ]);
   });
 
   test('an indented, mid-sentence or lettered line is no item, and an item numbered twice counts once', () => {
     const body = bodyWith('## Acceptance', '', '  A1. Indented.', 'See A2. in passing.', 'B1. Another letter.', 'A4. First.', 'A04. Again.', '');
-    expect(acceptanceItemsOf(body)).toEqual([{ label: 'A4', text: 'First.', waivedReason: null }]);
+    expect(acceptanceItemsOf(body)).toEqual([{ label: 'A4', text: 'First.' }]);
   });
 
   test('items outside the Acceptance section, or under a fenced heading, are not read', () => {
@@ -58,7 +58,7 @@ describe('acceptanceItemsOf', () => {
 
   test('a CRLF body reads the same items and text as its LF form, and an item with no text has empty text', () => {
     expect(acceptanceItemsOf(bodyWith(ACCEPTANCE).replaceAll('\n', '\r\n'))).toEqual(acceptanceItemsOf(bodyWith(ACCEPTANCE)));
-    expect(acceptanceItemsOf('## Acceptance\nA1.\n')).toEqual([{ label: 'A1', text: '', waivedReason: null }]);
+    expect(acceptanceItemsOf('## Acceptance\nA1.\n')).toEqual([{ label: 'A1', text: '' }]);
   });
 });
 
@@ -138,9 +138,11 @@ describe('acceptanceVerdictOf', () => {
     expect(acceptanceVerdictOf(ACCEPTANCE, claimsOf(['A1', 'holds'], ['A3', 'waived']))).toEqual({ verdict: 'unaccounted', labels: ['A2'] });
   });
 
-  test('an item the Acceptance marks waived is accounted for whatever the review claims', () => {
-    const acceptance = bodyWith('## Acceptance', '', 'A1. Holds.', 'A2. Holds.', 'A3. Waived: the footer moved', '');
-    expect(acceptanceVerdictOf(acceptance, claimsOf(['A1', 'holds'], ['A2', 'holds'], ['A3', 'does-not-hold']))).toEqual({ verdict: 'accounted-for' });
+  test('an item the ticket\'s record holds a granted waiver of is accounted for whatever the review claims', () => {
+    const acceptance = bodyWith('## Acceptance', '', 'A1. Holds.', 'A2. Holds.', 'A3. The footer shows.', '');
+    const claims = claimsOf(['A1', 'holds'], ['A2', 'holds'], ['A3', 'does-not-hold']);
+    expect(acceptanceVerdictOf(acceptance, claims)).toEqual({ verdict: 'unaccounted', labels: ['A3'] });
+    expect(acceptanceVerdictOf(acceptance, claims, new Set([3]))).toEqual({ verdict: 'accounted-for' });
   });
 
   /** As CommonMark reads it: only a fence of the opening character, at least as long and with nothing after it, closes one. */

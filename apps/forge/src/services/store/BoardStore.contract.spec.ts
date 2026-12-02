@@ -3,15 +3,17 @@
  * later read and client sees a write, the revision moves with the progress record and the log only, and a ticket's stored text changed
  * behind the store reads as its hash names until the next write. A second adapter joins `STORE_SUBJECTS`.
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join }                                     from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join }                        from 'node:path';
 
 import { expect } from 'bun:test';
 
 import { PipelineDraftFileWriter }                            from '../../adapters/pipeline/PipelineDraftFileWriter.ts';
 import { BoardRefusal }                                       from '../../domain/tracker-model/BoardRefusal.ts';
+import type { ArtifactEdit }                                  from '../../domain/tracker-model/TicketArtifactMoves.ts';
 import type { ControlCommand }                                from '../../shared/@types/ControlCommand.ts';
 import { refusalIsOperationRefusal }                          from '../../shared/OperationRefusal.ts';
+import { ArtifactVersionUtil }                                from '../../shared/utils/ArtifactVersionUtil.ts';
 import { pipelineDraftFixture }                               from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                             from '../../testing/EchoedControlContext.ts';
 import { parkingLockRetries }                                 from '../../testing/LockRetryWaits.ts';
@@ -20,6 +22,7 @@ import { type PortClause, type PortSubject, runPortContract } from '../../testin
 import { createScratchDirectory }                             from '../../testing/ScratchWorkspace.ts';
 import { writeStoredFile }                                    from '../../testing/StoredPipelineRecords.ts';
 import { waitUntil }                                          from '../../testing/WaitUntil.ts';
+import { readingBoardOfContents }                             from '../tracker/BoardOfContents.ts';
 import type { BoardTransaction }                              from '../tracker/BoardTransaction.ts';
 import { localStoreLayoutOf }                                 from '../tracker/LocalStoreLayout.ts';
 import { pipelineVersionFilePathOf }                          from '../tracker/PipelineRecordStore.ts';
@@ -30,8 +33,8 @@ import { createLocalFilesBoardStore }                         from './LocalFiles
 interface BoardStoreUnderContract {
   store:                             BoardStore;
   anotherClientOfTheSameBoard:       () => BoardStore;
-  /** Changes a ticket's stored title and body the way a store that lets its text change would, with no write of the store's. */
-  changeTicketTextBehindTheStore:    (ticketId: string, title: string, body: string) => void;
+  /** Changes a ticket's record in its storage as a person who edits the storage by hand would, with no write of the store's. */
+  damageTicketRecordBehindTheStore:  (ticketId: string) => void;
   /** Leaves a file of the pipeline record as an earlier release, a damaged disk or the draft's own write would have left it. */
   placePipelineRecordBehindTheStore: (place: PipelineRecordPlace, text: string) => void;
 }
@@ -46,17 +49,10 @@ const LATER_AT   = '2026-11-20T11:00:00+01:00';
 
 const fixedNow = (): Date => new Date('2026-11-20T08:00:00Z');
 
-const FRONTMATTER_CLOSING_FENCE = '\n---\n';
-
-/** A hand edit of the ticket's file: its `title` line and everything after the frontmatter. */
-function rewriteTicketFile(ticketRecordsFolder: string, ticketId: string, title: string, body: string): void {
-  const fileName = readdirSync(ticketRecordsFolder).find((name) => name.startsWith(`${ticketId}-`));
-  if (fileName === undefined) throw new Error(`no file holds ticket #${ticketId}`);
-  const filePath       = join(ticketRecordsFolder, fileName);
-  const storedText     = readFileSync(filePath, 'utf8');
-  const frontmatterEnd = storedText.indexOf(FRONTMATTER_CLOSING_FENCE) + FRONTMATTER_CLOSING_FENCE.length;
-  const frontmatter    = storedText.slice(0, frontmatterEnd).replace(/^title: .*$/m, `title: ${JSON.stringify(title)}`);
-  writeFileSync(filePath, `${frontmatter}${body}`);
+/** A hand edit of the files storage's record of the ticket, which its seal no longer holds. */
+function damageFilesTicketRecord(trackerDirectory: string, ticketId: string): void {
+  const recordPath = join(trackerDirectory, 'tickets', ticketId, 'meta.json');
+  writeFileSync(recordPath, readFileSync(recordPath, 'utf8').replace('"entries": []', '"entries": [], "note": "edited"'));
 }
 
 async function localFilesBoardStoreOnAScratchTracker(): Promise<BoardStoreUnderContract> {
@@ -75,7 +71,7 @@ async function localFilesBoardStoreOnAScratchTracker(): Promise<BoardStoreUnderC
   return {
     store,
     anotherClientOfTheSameBoard:       () => createLocalFilesBoardStore(options),
-    changeTicketTextBehindTheStore:    (ticketId, title, body) => { rewriteTicketFile(layout.ticketRecordsFolder, ticketId, title, body); },
+    damageTicketRecordBehindTheStore:  (ticketId) => { damageFilesTicketRecord(options.workspace.trackerDirectory, ticketId); },
     placePipelineRecordBehindTheStore: (place, text) => { writeStoredFile(filePathOfPlace(place), text); },
   };
 }
@@ -117,7 +113,7 @@ async function committedTicketIdOf(store: BoardStore, title: string, body: strin
     at:     CHANGED_AT,
     mutate: (transaction) => {
       const ticket = transaction.records.newTicket({
-        title, type: 'ticket', bodyFor: () => body, at: transaction.at
+        title, type: 'ticket', requestFor: () => body, at: transaction.at
       });
       transaction.board.fileTicket(ticket, transaction.at);
       transaction.board.readyDraftTickets([ticket.frontmatter.id], () => [], transaction.at);
@@ -127,31 +123,75 @@ async function committedTicketIdOf(store: BoardStore, title: string, body: strin
   return committed.result;
 }
 
-function restoredRecordCountOf(store: BoardStore): number {
-  const logReading = store.reads.readLogRecords();
-  return logReading.verdict === 'readable' ? logReading.records.filter((record) => record.kind === 'ticket-content-restored').length : -1;
+function editOfTheOwnDocument(ticketId: string): ArtifactEdit {
+  return { ticketId, fileName: 'ticket.md', file: { version: 'a'.repeat(64), byteCount: 1, content: new Uint8Array([1]) } };
 }
 
 const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
   {
-    claim: 'a committed ticket whose stored text is changed behind the store reads with the content its hash names, and the next write restores it',
+    claim: 'a committed ticket reads back its state and its request, and its filing started its record in its storage',
     check: async (subject) => {
-      const { store, changeTicketTextBehindTheStore } = await subject();
+      const { store } = await subject();
       const ticketId = await committedTicketIdOf(store, 'Example basket page', 'The basket shows its items.\n');
 
-      changeTicketTextBehindTheStore(ticketId, 'Example changed title', 'Changed behind the store.\n');
-      const listing = store.reads.listTickets();
+      expect(store.reads.listTickets().tickets.map((ticket) => [ticket.frontmatter.title, ticket.frontmatter.status, ticket.request]))
+        .toEqual([['Example basket page', 'committed', 'The basket shows its items.\n']]);
+      expect(await store.reads.ticketArtifacts().readTicketRecord(ticketId)).toEqual({ verdict: 'read', record: { formatVersion: 1, ticketNumber: ticketId, entries: [] } });
+    },
+  },
+  {
+    claim: 'a ticket whose record was changed behind the store is held: a write reads it so, and refuses a change to its files writing nothing',
+    check: async (subject) => {
+      const { store, damageTicketRecordBehindTheStore } = await subject();
+      const ticketId = await committedTicketIdOf(store, 'Example basket page', 'The basket shows its items.\n');
+      damageTicketRecordBehindTheStore(ticketId);
 
-      expect(listing.tickets.map((ticket) => [ticket.frontmatter.title, ticket.body])).toEqual([['Example basket page', 'The basket shows its items.\n']]);
-      expect(listing.contentRestored).toEqual([ticketId]);
-      expect(store.reads.requireBoard().listing.contentRestored).toEqual([ticketId]);
-
-      await store.transactions.transact({ at: LATER_AT, mutate: (transaction) => { transaction.board.setConcurrencyLimit(5, transaction.at); } });
-      await store.transactions.transact({ at: LATER_AT, mutate: (transaction) => { transaction.board.setConcurrencyLimit(6, transaction.at); } });
-
-      expect(store.reads.listTickets().contentRestored).toEqual([]);
-      expect(store.reads.listTickets().tickets.map((ticket) => ticket.body)).toEqual(['The basket shows its items.\n']);
-      expect(restoredRecordCountOf(store)).toBe(1);
+      const held = await store.transactions.transact({ at: LATER_AT, mutate: (transaction) => transaction.board.ticketIdsWithAnUnusableRecord() });
+      expect(held.result).toEqual([ticketId]);
+      const refused = store.transactions.transact({
+        at:     LATER_AT,
+        mutate: (transaction) => transaction.board.editTicketArtifact(editOfTheOwnDocument(ticketId), transaction.at),
+      });
+      await expect(refused).rejects.toMatchObject({ detail: { kind: 'board-refusal', boardRefusal: { reason: 'ticket-record-unusable', ticketId, verdict: 'damaged' } } });
+    },
+  },
+  {
+    claim: 'a file changed at its step and the ticket moved past that step in one change is stored, judged where it stood when queued',
+    check: async (subject) => {
+      const { store } = await subject();
+      const content = new TextEncoder().encode('The basket shows its items.\n');
+      const version = ArtifactVersionUtil.versionOf(content);
+      await store.transactions.transact({
+        at:     CHANGED_AT,
+        mutate: (transaction) => {
+          const ticket = transaction.records.newTicket({
+            title: 'Example basket page', type: 'ticket', requestFor: () => 'A basket.\n', at: transaction.at
+          });
+          transaction.board.fileTicket(ticket, transaction.at);
+          const file = { version, byteCount: content.byteLength, content };
+          transaction.board.editTicketArtifact({ ticketId: ticket.frontmatter.id, fileName: 'ticket.md', file }, transaction.at);
+          transaction.board.readyDraftTickets([ticket.frontmatter.id], () => [], transaction.at);
+        },
+      });
+      const [ticket] = store.reads.listTickets().tickets;
+      expect(ticket?.frontmatter.status).toBe('committed');
+      expect(await store.reads.ticketArtifacts().readArtifact({ ticketNumber: ticket?.frontmatter.id ?? '', fileName: 'ticket.md' }))
+        .toMatchObject({ verdict: 'read', version });
+    },
+  },
+  {
+    claim: 'a waiver a write granted is in the records a read without the lock opens its Board on',
+    check: async (subject) => {
+      const { store } = await subject();
+      const ticketId = await committedTicketIdOf(store, 'Example basket page', 'The basket shows its items.\n');
+      await store.transactions.transact({
+        at:     LATER_AT,
+        mutate: (transaction) => transaction.board.grantTicketWaiver({
+          ticketId, acceptanceItem: 2, reason: 'The footer moved.', reviewRound: 1
+        }, transaction.at),
+      });
+      const readingBoard = readingBoardOfContents(store.reads.requireBoard(), store.reads.ticketRecordsAsLastWritten());
+      expect([...readingBoard.waiversOfTicket(ticketId)]).toEqual([[2, 'The footer moved.']]);
     },
   },
   {
@@ -163,7 +203,7 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
       expect(reading.verdict).toBe('readable');
       if (reading.verdict !== 'readable') return;
       expect(reading.unfinishedWrite).toEqual({ verdict: 'none' });
-      expect(reading.contents.listing).toEqual({ tickets: [], unreadable: [], contentRestored: [] });
+      expect(reading.contents.listing).toEqual({ tickets: [], unreadable: [] });
       expect(reading.contents.epicListing).toEqual({ epics: [], unreadable: [] });
       expect(reading.contents.draftListing).toEqual({ drafts: [], unreadable: [] });
       expect(store.reads.readUnfinishedWrite()).toEqual({ verdict: 'none' });
@@ -178,7 +218,7 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
         at:     CHANGED_AT,
         mutate: (transaction) => {
           const ticket = transaction.records.newTicket({
-            title: 'Example basket page', type: 'ticket', bodyFor: () => '## Report\n\nEmpty.\n', at: transaction.at
+            title: 'Example basket page', type: 'ticket', requestFor: () => '## Report\n\nEmpty.\n', at: transaction.at
           });
           transaction.board.fileTicket(ticket, transaction.at);
           transaction.board.ticketDocuments().open(ticket.frontmatter.id, transaction.at);
@@ -205,7 +245,7 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
         at:     CHANGED_AT,
         mutate: (transaction) => {
           const ticket = transaction.records.newTicket({
-            title: 'Example basket page', type: 'ticket', bodyFor: () => '## Report\n\nEmpty.\n', at: transaction.at
+            title: 'Example basket page', type: 'ticket', requestFor: () => '## Report\n\nEmpty.\n', at: transaction.at
           });
           transaction.board.fileTicket(ticket, transaction.at);
           transaction.board.ticketDocuments().open(ticket.frontmatter.id, transaction.at);
@@ -235,7 +275,7 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
         at:     CHANGED_AT,
         mutate: (transaction) => {
           const ticket = transaction.records.newTicket({
-            title: 'Example basket page', type: 'ticket', bodyFor: () => '## Report\n\nEmpty.\n', at: transaction.at
+            title: 'Example basket page', type: 'ticket', requestFor: () => '## Report\n\nEmpty.\n', at: transaction.at
           });
           transaction.board.fileTicket(ticket, transaction.at);
           transaction.board.ticketDocuments().open(ticket.frontmatter.id, transaction.at);
@@ -322,10 +362,10 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
         kind: 'ticket-edit', ticketReference: ticketId, bodyText: 'The basket shows its total.\n', appendsBody: true
       }, LATER_AT);
 
-      const storedBody = store.reads.listTickets().tickets.map((ticket) => ticket.body).join('');
+      const storedBody = store.reads.listTickets().tickets.map((ticket) => ticket.request).join('');
       expect(storedBody).toContain('The basket shows its items.\n');
       expect(storedBody).toContain('The basket shows its total.\n');
-      expect(store.reads.requireBoard().listing.tickets.map((ticket) => ticket.body)).toEqual([storedBody]);
+      expect(store.reads.requireBoard().listing.tickets.map((ticket) => ticket.request)).toEqual([storedBody]);
     },
   },
   {
@@ -461,7 +501,7 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
       const { store } = await subject();
       const fileNewTicket = (transaction: BoardTransaction, title: string): string => {
         const ticket = transaction.records.newTicket({
-          title, type: 'ticket', bodyFor: (ticketId) => `# ${ticketId} — ${title}\n`, at: transaction.at
+          title, type: 'ticket', requestFor: (ticketId) => `# ${ticketId} — ${title}\n`, at: transaction.at
         });
         transaction.board.fileTicket(ticket, transaction.at);
         return ticket.frontmatter.id;

@@ -141,6 +141,7 @@ export const LOG_RECORD_SCHEMA = {
   'ticket-abandoned':               { subject: 'ticket', fields: { reason: 'text' } },
   'ticket-retitled':                { subject: 'ticket', fields: { from: 'text', to: 'text' } },
   // The store found the ticket's stored text changed behind it and wrote the content its hash keeps back into it.
+  // In `RETIRED_LOG_RECORD_KINDS`: a ticket keeps no content of its own to restore; read, never logged.
   'ticket-content-restored':        { subject: 'ticket', fields: NO_FIELDS },
   'ticket-rereviewed':              { subject: 'ticket', fields: { round: 'review-round' } },
   'ticket-priority-changed':        { subject: 'ticket', fields: { from: 'priority', to: 'priority' } },
@@ -152,6 +153,8 @@ export const LOG_RECORD_SCHEMA = {
   'ticket-agents-changed':          { subject: 'ticket', fields: { from: 'agent-pair', to: 'agent-pair' } },
   'ticket-held':                    { subject: 'ticket', fields: { reason: 'text' } },
   'ticket-unheld':                  { subject: 'ticket', fields: NO_FIELDS },
+  'ticket-record-held':             { subject: 'ticket', fields: { verdict: 'text' } },
+  'ticket-record-released':         { subject: 'ticket', fields: NO_FIELDS },
   // User's resume lifted a hold an interruption put on; logged in place of `ticket-unheld`, so no count resets.
   'ticket-interrupted-hold-lifted': { subject: 'ticket', fields: { hold: 'text' } },
   // This kind and the two after it are in `RETIRED_LOG_RECORD_KINDS`: groups and release tickets became tracks; read, never logged.
@@ -490,6 +493,7 @@ export const RETIRED_DISPATCHER_STATES = ['running', 'finished', 'stopped'] as c
  */
 export const RETIRED_LOG_RECORD_KINDS = [
   'dispatcher-set',
+  'ticket-content-restored',
   'ticket-grouped',
   'ticket-release-marked',
   'ticket-release-cleared',

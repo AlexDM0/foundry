@@ -122,9 +122,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - `progress.json` keeps unknown keys, top level and on rows, in order; a write moves an integer-named key to the front
   (`docs/cli.md`). An optional key is written only once set, and a read never adds or rewrites one, so a file stays
   byte-identical.
-- An epic is `.forge/epics/<key>.md`, known by its file name, its description kept byte for byte like a
-  ticket body; the folder exists only once an epic was added. Its colour `slot` is stored at `epic add`, never derived;
-  its track mark and `mergedToMainAt` only by the track's own moves.
+- An epic is `.forge/epics/<key>.md`, known by its file name, its description kept byte for byte; the folder exists
+  only once an epic was added. Its colour `slot` is stored at `epic add`, never derived; its track mark and
+  `mergedToMainAt` only by the track's own moves.
 - The Board logs ids and values through one `log(record)` over a typed record union (the vocabulary, no method per
   record); an adapter util words the records, the collector gathers them, the writer stores
   `.forge/log.jsonl`.
@@ -141,7 +141,21 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   during a change and done after it, before the hold's own write. The files adapter, `FilesTicketArtifactStorage`,
   keeps a ticket's files in `<data>/tickets/<number>/`, and `ReadCopyFolders.ts` keeps forge's read-only copies for a
   run in `<data>/tickets/read-copies/`. `architecture/ArtifactStorageBoundary.spec.ts` holds it, and
-  `src/services/artifact-storage/TicketArtifactStorage.contract.spec.ts` is what any adapter must pass.
+  `src/services/artifact-storage/TicketArtifactStorage.contract.spec.ts` is what any adapter must pass. A write reads
+  the record of every ticket neither delivered nor abandoned before the Board opens; a ticket whose record cannot be
+  used, or whose storage is not installed or cannot be reached, is held: every change to its files is refused
+  `ticket-record-unusable`, dispatch starts no run of it, and an answered waiver on it waits. Filing starts a ticket's
+  record, and `clear --all` removes it after the hold's own write.
+- A ticket's state is `<data>/ticket-states/<number>.json` in the board store (`src/adapters/ticket-states/`): its
+  number, title, request, status and every other field the board keeps, never its content. The request is what the
+  filer wrote, and it stands in for the ticket's text: nothing yet delivers the ticket's own document through the port,
+  and the spec and plan are still kept in `ticket-documents/`. A board that still holds a ticket file of the older
+  format under `<data>/tickets/` or a kept content under `<data>/committed-content/` is refused whole as an older
+  format.
+- The pipeline record's agent steps hold their `delivers` and the definition its `ticketArtifactStorage`. A file
+  belongs to the first entry of a row's Delivers it matches, letter case ignored and `*` any run of characters
+  (`DeliversMatchingUtil`); an artifact changes only at its step (`ArtifactStepUtil`), and every other change is
+  refused `artifact-not-at-its-step`.
 - Every name the product goes by on a machine (program, data, worktrees and monitor folders, skills, storage and
   environment prefixes, Hephaestus port) is `PRODUCT_NAMES` in `src/shared/constants/ProductNames.ts`; every
   folder, marker, key and removal derives from it. The build is `forge` beside the released program; it keeps its own
@@ -333,7 +347,6 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 
 | Rule | Done instead | Why |
 | --- | --- | --- |
-| Ingestion reads, validates and maps in separate steps. | The ticket parse is one line-oriented pass. | A second walk would risk the unowned lines kept byte for byte. |
 | No work at module load. | `agent-progress.ts` runs the command on import, `talos.ts` runs its Talos, `talos/SynchronousCallsThread.ts` answers Talos's synchronous calls as its worker's entry module, `launcher.ts` starts `agent-progress.ts`, `setup.ts` runs the machine setup, the preload `src/testing/TestRunReport.ts` registers its report, the preload `src/testing/ProgramTrapGuard.ts` installs its program traps, the preload `src/testing/SharedCaseDeadlinePreload.ts` registers its loader plugin, the preload `src/testing/RecordedBoundariesGuard.ts` registers its case hooks and its spawn check, the preload `src/testing/TalosOfTheNextProtocolPreload.ts` registers its loader plugin in a Talos a spec spawns, the preload `cli/testing/OtherProductNamesPreload.ts` registers its name swap, the fake agent `src/testing/fake-agent/FakeAgentChild.ts` plays its scenario, `src/testing/CheckRecordingStamps.ts` checks the recording stamps, `src/testing/RecordBoundary.ts` records a boundary. | They are entry points. |
 | Only `src/shared/Environment.ts` reads the environment. | `src/lib/git/GitProcess.ts` reads `Bun.env` to give the inherited environment, with the ceiling added, to git. | A `src/lib` package cannot import `src/shared/`. |
 | Only `src/shared/Environment.ts` reads the environment. | `talos.ts` reads `SystemRoot` and gives it to `runTalos`, with a reader of any other variable, for the variables that a launch copies. | Talos imports nothing outside `talos/` and the packages it declares, so it cannot reach `src/shared/` (`architecture/TalosClosure.spec.ts`). |
@@ -343,7 +356,6 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 | A frozen table comes from the previous implementation and is retaken on a change. | `cli/hephaestus/FrozenOneTicketRoute.json` is amended, never retaken: each change adds an amendment with its package and its decision, and the spec fails on a base that changed after it was taken. | Decision 47 holds the behaviour of the base of the context pipeline run; a later run's observation is not that behaviour. |
 | External values are mapped into their type at the boundary. | Talos's `clientFrameOf` maps a `launch` frame with its launch left `unknown` (`ReceivedClientFrame`); `childLaunchOf(value, boardFolder)` maps it at the launch, and a malformed launch is answered `done` with the frame's own `frameId`. A launch names no endpoint, so it is checked against none. | A launch's folders are read against the board folder, which the frame parser does not know, and a frame whose launch is malformed still gets its answer. |
 | An older file is refused with `OLDER_FORMAT_ADVICE`. | A `pipeline.json`, or a pipeline version of an earlier format, is refused with its own `older-pipeline` wording: set the pipeline up again (`cli/OlderPipelineRefusal.spec.ts`). A damaged version is set up again too, never repaired: a version is written once. | No release converts a pipeline, so `update` with an earlier program would not help. |
-| Only the current stored format is read. | A ticket stored with `type` `change` or `feature` reads as `ticket` everywhere, and every write keeps its stored `type` line. | Stored tickets are never rewritten; both are older names for `ticket`. |
 | Only the current stored format is read. | A stored `dispatcherState` `finished` reads as `stopped`. | Stored files are never rewritten; reading it as stopped fails closed. |
 | Only the current stored format is read. | A stored open `pipeline-proposal` decision is read, and the Playbook withdraws it at the next pass. | Stored files are never rewritten. The one-shot proposal that the decision accepts is retired. |
 | Only the current stored format is read. | A `log.jsonl` record with the job kind or role `onboarder` reads as `pipeline-agent`. | The log is append-only and is never rewritten. |
@@ -399,10 +411,10 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 
 ### Tickets
 
-- Nobody hand-edits a ticket file: a ticket's title and body change through `ticket edit` (`ticket-edit`), each other
-  field through its verb, and every change is a command the board accepts or refuses. The local store reads the
-  frontmatter subset of `docs/cli.md` and keeps any other line it finds.
-- A ticket is its frontmatter `id`, never its file name. Ticket and task ids are never reused or gap-filled.
+- Nobody hand-edits a ticket's state: a ticket's title and request change through `ticket edit` (`ticket-edit`), each
+  other field through its verb, and every change is a command the board accepts or refuses. A state holding a key the
+  board does not know is unreadable.
+- A ticket is its number, which names its state's file. Ticket and task numbers are never reused or gap-filled.
 - Only a transition stamps `updated`. The named verbs enforce the legality matrix; `ticket status` skips it on purpose.
 - `ticket add` files a draft ticket, `draft`, with no row at any priority; only `ticket ready`, after the readiness
   reading the landing shares (`TicketAcceptanceUtil`), moves it to `committed` and files its row. A track-merge ticket
@@ -416,11 +428,11 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - `ticket add --track`, `--new-track` and `ticket track` set a ticket's line while no agent has picked it up; a ticket
   is on one track at most.
 - A row's `history` holds only what the tool watched.
-- A ticket is frozen past its own step: no code writes into its body but a granted waiver's items, and no code reads a
-  `## Handoff`, a `## Review` or a `## Questions` from it. A report carries no hand-over and no review account; a
-  landing accounts for each Acceptance item from the claims of the ticket's newest review record; User's answer to a
-  question that outlived its build or review job stays in the log and reaches the ticket's next job of that kind in its
-  first message (`docs/cli.md`, "A build job").
+- A ticket is frozen past its own step: no code writes into its text, a granted waiver is an entry of its record
+  `meta.json`, and no code reads a `## Handoff`, a `## Review` or a `## Questions` from it. A report carries no
+  hand-over and no review account; a landing accounts for each Acceptance item from the claims of the ticket's newest
+  review record; User's answer to a question that outlived its build or review job stays in the log and reaches the
+  ticket's next job of that kind in its first message (`docs/cli.md`, "A build job").
 - A review that does not hold stays with its reviewer: the ticket stays in review and the next review job of the round
   carries on that reviewer's session with the items and findings of its review record. Only a review whose branch could
   not be brought up to the target goes back to the builder. The two by-hand review bars take their round from the log:

@@ -203,7 +203,9 @@ test('a document refusal names its ticket, document and versions', () => {
 test.each<[OperationRefusalDetail, string]>([
   [{ kind: 'merge-job-holds-no-slot', jobId: 'J3' }, 'Merge job J3 holds no slot.'],
   [{ kind: 'crash-log-number-not-free', attempts: 5, crashLogDirectory: '/example/crash-logs' }, 'No crash log number was free after 5 attempts in /example/crash-logs.'],
-  [{ kind: 'ticket-file-not-allocated', ticketId: '004' }, 'Ticket #004 was changed in a hold that neither listed nor allocated it, so the store holds no file for it.'],
+  [{
+    kind: 'ticket-artifacts-not-written', ticketId: '004', outcome: 'unreachable', fileName: null, reason: 'the storage "example" is not installed on this machine'
+  }, 'Ticket #004\'s files were not written (unreachable: the storage "example" is not installed on this machine), so nothing of the change was kept.'],
   [{ kind: 'relayed-command-sent-setup-message', messageKind: 'setup-opened' }, 'A relayed command reached the setup message setup-opened, which only User\'s own commands send.'],
   [{ kind: 'relayed-command-read-main-constitution' }, 'A relayed command reached the reading of main\'s constitution, which only User\'s own commands read.'],
   [{ kind: 'relayed-command-judged-billing', vendor: 'example-vendor' }, 'A relayed command reached the billing of example-vendor, which only User\'s own commands set.'],

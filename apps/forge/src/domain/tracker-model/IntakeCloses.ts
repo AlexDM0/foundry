@@ -33,7 +33,7 @@ export class IntakeCloses {
   ): JobChanged {
     const routeOf = (ticket: Readonly<Ticket>): TicketWritingRoute => AppliedPipelineUtil.ticketWritingRouteOf(this.records.pipelineOfTicket(ticket.frontmatter.id));
     const completeSpecThenPlanDrafts = this.draftsFiledByIntakeOf(jobId)
-      .filter((ticket) => routeOf(ticket) === 'spec-then-plan' && readinessGapsOfRoute('spec-then-plan')(ticket.body).length === 0);
+      .filter((ticket) => routeOf(ticket) === 'spec-then-plan' && readinessGapsOfRoute('spec-then-plan')(ticket.request).length === 0);
     const closed         = this.jobControls.closeIntake(jobId, proposedDraftSets, at);
     const opened         = completeSpecThenPlanDrafts.flatMap((ticket) => this.ticketDocumentRules.open(ticket.frontmatter.id, at).logged);
     const oneTicketIds   = this.draftsFiledByIntakeOf(jobId).filter((ticket) => routeOf(ticket) === 'one-ticket').map((ticket) => ticket.frontmatter.id);

@@ -47,7 +47,7 @@ function draftFiledBy(id: string, jobId: string, body = COMPLETE_BODY): Ticket {
     ...ticketFixture({
       id, status: 'draft', filedByJob: jobId, title: `Example draft ${id}`
     }),
-    body
+    request: body,
   };
 }
 

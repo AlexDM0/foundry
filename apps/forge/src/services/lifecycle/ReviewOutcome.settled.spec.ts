@@ -14,20 +14,20 @@ import {
   test
 } from 'bun:test';
 
-import type { LogRecord }                                   from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { ConditionalReReview }                         from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { DecisionDraft, DecisionWording }              from '../../domain/tracker-model/@types/PlaybookStep.ts';
-import type { Ticket }                                      from '../../domain/tracker-model/@types/Ticket.ts';
-import type { TrackerProgress }                             from '../../domain/tracker-model/@types/TrackerProgress.ts';
-import { Board }                                            from '../../domain/tracker-model/Board.ts';
-import { createLogger }                                     from '../../domain/tracker-model/Logger.ts';
-import { LIFECYCLE_LIMITS }                                 from '../../shared/constants/LifecycleLimits.ts';
-import { pipelineRecordsOf }                                from '../../testing/PipelineRecordsOfPipeline.ts';
-import { useRecordedGit }                                   from '../../testing/RecordedGit.ts';
-import { GIT_SCENARIOS }                                    from '../../testing/RecordedGitScenarios.ts';
-import { createScratchDirectory, removeScratchDirectory }   from '../../testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded, testWhenGitIsRecorded } from '../../testing/ToolGuard.ts';
-import { ReviewOutcome, type ReviewPassRequest }            from './ReviewOutcome.ts';
+import type { LogRecord }                                 from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { ConditionalReReview }                       from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { DecisionDraft, DecisionWording }            from '../../domain/tracker-model/@types/PlaybookStep.ts';
+import type { Ticket }                                    from '../../domain/tracker-model/@types/Ticket.ts';
+import type { TrackerProgress }                           from '../../domain/tracker-model/@types/TrackerProgress.ts';
+import { Board }                                          from '../../domain/tracker-model/Board.ts';
+import { createLogger }                                   from '../../domain/tracker-model/Logger.ts';
+import { LIFECYCLE_LIMITS }                               from '../../shared/constants/LifecycleLimits.ts';
+import { pipelineRecordsOf }                              from '../../testing/PipelineRecordsOfPipeline.ts';
+import { useRecordedGit }                                 from '../../testing/RecordedGit.ts';
+import { GIT_SCENARIOS }                                  from '../../testing/RecordedGitScenarios.ts';
+import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                      from '../../testing/ToolGuard.ts';
+import { ReviewOutcome, type ReviewPassRequest }          from './ReviewOutcome.ts';
 
 const AT = '2026-10-28T10:00:00+01:00';
 const TICKET_BODY = '## Report\nExample report.\n\n## Acceptance\nA1. The example page loads.\nA2. The example export\n   names every role.\n\n## Brief\nExample brief.\n';
@@ -97,17 +97,17 @@ function newBoard(
       delivered:   null,
       abandonedAt: null,
       task:        null,
-      extra:       [],
     },
-    body: storedBody,
+    request: storedBody,
   };
   return new Board({
+    ticketRecordReadings: new Map([['001', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '001', entries: [] } }]]),
     progress,
-    tickets:         [ticket],
-    epics:           [],
-    logger:          createLogger((record) => logRecords.push(record)),
+    tickets:              [ticket],
+    epics:                [],
+    logger:               createLogger((record) => logRecords.push(record)),
     storedLogRecords,
-    pipelineRecords: pipelineRecordsOf({
+    pipelineRecords:      pipelineRecordsOf({
       version: 5,
       prepare: [],
       gates:   [{ name: 'verify', run: 'bun run verify' }],
@@ -160,7 +160,7 @@ function settle(jobId: string, reviewerReport: Record<string, unknown>) {
 }
 
 function ticketBody(): string {
-  return board.tickets()[0]?.body ?? '';
+  return board.tickets()[0]?.request ?? '';
 }
 
 function recordsOfKind<Kind extends LogRecord['kind']>(kind: Kind): Extract<LogRecord, { kind: Kind }>[] {
@@ -369,7 +369,8 @@ describeWhenGitIsRecorded('a review pass settled by code', () => {
     settle(jobId, report([claim('A1', 'holds'), claim('A2', 'waiver-proposed', 'The export was retired')]));
     answerTheWaiver('Grant', GATED_TREE);
 
-    expect(ticketBody()).toContain('## Acceptance\nA1. The example page loads.\nA2. Waived: The export was retired\n\n## Brief\n');
+    expect(board.waiversOfTicket('001')).toEqual(new Map([[2, 'The export was retired']]));
+    expect(ticketBody()).not.toContain('Waived:');
     expect(board.decisions()).toEqual([]);
     expect(board.ticketIsMergeQueued('001')).toBe(true);
     expect(recordsOfKind('job-ended').map((record) => record.fields.outcome)).toEqual(['reviewed']);
@@ -391,7 +392,7 @@ describeWhenGitIsRecorded('a review pass settled by code', () => {
     settle(jobId, report([claim('A1', 'holds'), claim('A2', 'waiver-proposed', 'The export was retired')]));
     answerTheWaiver('Refuse: the export stays', GATED_TREE);
 
-    expect(ticketBody()).not.toContain('Waived:');
+    expect(board.waiversOfTicket('001').size).toBe(0);
     expect(recordsOfKind('job-ended').map((record) => [record.fields.outcome, record.fields.cause])).toEqual([['does-not-hold', 'waiver-refused']]);
     expect(board.tickets()[0]?.frontmatter.status).toBe('in-review');
     expect(board.ticketIsMergeQueued('001')).toBe(false);
@@ -411,7 +412,7 @@ describeWhenGitIsRecorded('a review pass settled by code', () => {
 
       const unreadable = { verdict: 'proposals-unreadable' as const, proposalsPath: join(jobFolder, 'waiver-proposals.json'), problem: expect.any(Object) };
       expect(answerTheWaiver('Grant', GATED_TREE)).toEqual([unreadable]);
-      expect(ticketBody()).not.toContain('Waived:');
+      expect(board.waiversOfTicket('001').size).toBe(0);
       expect(recordsOfKind('job-ended')).toEqual([]);
       expect(board.jobById(jobId)?.state).toBe('awaiting-answer');
       expect(board.ticketIsMergeQueued('001')).toBe(false);
@@ -426,27 +427,5 @@ describeWhenGitIsRecorded('a review pass settled by code', () => {
 
     expect(recordsOfKind('job-ended').map((record) => record.fields.cause)).toEqual(['waiver-proposals-unreadable']);
     expect(board.ticketIsMergeQueued('001')).toBe(false);
-  });
-});
-
-testWhenGitIsRecorded('the waived line replaces the item and its continuation lines, leaving the other items as written', () => {
-  expect(ReviewOutcome.bodyWithWaivedItems(TICKET_BODY, [{ item: 'A2', reason: 'Example reason' }]))
-    .toBe('## Report\nExample report.\n\n## Acceptance\nA1. The example page loads.\nA2. Waived: Example reason\n\n## Brief\nExample brief.\n');
-});
-
-testWhenGitIsRecorded('a CRLF body gets its waived line and keeps CRLF on every line', () => {
-  expect(ReviewOutcome.bodyWithWaivedItems(TICKET_BODY.replaceAll('\n', '\r\n'), [{ item: 'A2', reason: 'Example reason' }]))
-    .toBe('## Report\r\nExample report.\r\n\r\n## Acceptance\r\nA1. The example page loads.\r\nA2. Waived: Example reason\r\n\r\n## Brief\r\nExample brief.\r\n');
-});
-
-describeWhenGitIsRecorded('a waiver on a CRLF ticket', () => {
-  test('granting it writes the waived item in CRLF', () => {
-    board = newBoard([], TICKET_BODY.replaceAll('\n', '\r\n'));
-    const jobId = reviewJobAtRound(1);
-    settle(jobId, report([claim('A1', 'holds'), claim('A2', 'waiver-proposed', 'The export was retired')]));
-    answerTheWaiver('Grant', GATED_TREE);
-
-    expect(ticketBody()).toContain('## Acceptance\r\nA1. The example page loads.\r\nA2. Waived: The export was retired\r\n\r\n## Brief\r\n');
-    expect(ticketBody().replaceAll('\r\n', '')).not.toContain('\n');
   });
 });

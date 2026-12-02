@@ -3,8 +3,8 @@
  * with a log line, a value outside the capital list is refused on both with nothing written, `status --json` prints it, and a ticket
  * filed without one carries no key and is rewritten byte for byte by a write that does not touch it.
  */
-import { readFileSync, readdirSync } from 'node:fs';
-import { join }                      from 'node:path';
+import { readdirSync } from 'node:fs';
+import { join }        from 'node:path';
 
 import {
   afterEach,
@@ -12,18 +12,22 @@ import {
   expect,
   test
 }                                             from 'bun:test';
-import { PRODUCT_NAMES }                          from '../../src/shared/constants/ProductNames.ts';
-import { useRecordedGit }                         from '../../src/testing/RecordedGit.ts';
-import { removeScratchDirectory }                 from '../../src/testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }              from '../../src/testing/ToolGuard.ts';
-import { runCommandLine }                         from '../Main.ts';
-import { createCapturedCommandContext }           from '../testing/CapturedCommandContext.ts';
-import { createInitializedRecordedGitRepository } from '../testing/InitializedScratchRepository.ts';
-import { storedLogEntriesOf }                     from '../testing/StoredLogEntries.ts';
+import { PRODUCT_NAMES }                                from '../../src/shared/constants/ProductNames.ts';
+import { useRecordedGit }                               from '../../src/testing/RecordedGit.ts';
+import { removeScratchDirectory }                       from '../../src/testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                    from '../../src/testing/ToolGuard.ts';
+import { runCommandLine }                               from '../Main.ts';
+import { createCapturedCommandContext }                 from '../testing/CapturedCommandContext.ts';
+import { createInitializedRecordedGitRepository }       from '../testing/InitializedScratchRepository.ts';
+import { storedLogEntriesOf }                           from '../testing/StoredLogEntries.ts';
+import { storedTicketStateIn, storedTicketStateTextIn } from '../testing/StoredTicketState.ts';
 
 const FROZEN_NOW = new Date('2026-09-18T20:11:03Z');
 
 let repositoryDirectory = '';
+
+
+const FIRST_TICKET_REFERENCE = '001';
 
 function contextHere(): ReturnType<typeof createCapturedCommandContext> {
   return createCapturedCommandContext({ currentDirectory: repositoryDirectory, now: () => FROZEN_NOW });
@@ -36,18 +40,20 @@ async function runWithExitCode(commandLineArguments: readonly string[], expected
   return context;
 }
 
-function ticketRecordsFolder(): string {
-  return join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets');
+function ticketStateRecordsFolder(): string {
+  return join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'ticket-states');
 }
 
-function storedTicketText(identifier: string): string {
-  const fileName = readdirSync(ticketRecordsFolder()).find((name) => name.startsWith(`${identifier}-`));
-  if (fileName === undefined) throw new Error(`no ticket file for #${identifier}`);
-  return readFileSync(join(ticketRecordsFolder(), fileName), 'utf8');
+function storedTicketState(reference: string = FIRST_TICKET_REFERENCE): Record<string, unknown> {
+  return storedTicketStateIn(repositoryDirectory, reference);
+}
+
+function storedTicketText(reference: string = FIRST_TICKET_REFERENCE): string {
+  return storedTicketStateTextIn(repositoryDirectory, reference);
 }
 
 function storedTicketFileNames(): string[] {
-  return readdirSync(ticketRecordsFolder());
+  return readdirSync(ticketStateRecordsFolder());
 }
 
 const recordedGit = useRecordedGit();
@@ -63,11 +69,11 @@ afterEach(() => {
 describeWhenGitIsRecorded('a ticket size', () => {
   test('ticket add --size stores it, ticket size changes it with a log line, and status --json prints it', async () => {
     await runWithExitCode(['ticket', 'add', 'Example checkout', '--type', 'ticket', '--size', 'M'], 0);
-    expect(storedTicketText('001')).toContain('\nsize: "M"\n');
+    expect(storedTicketState('001')).toMatchObject({ size: 'M' });
 
     const changed = await runWithExitCode(['ticket', 'size', '1', 'L'], 0);
     expect(changed.outputText()).toContain('Ticket #001 size M → L');
-    expect(storedTicketText('001')).toContain('\nsize: "L"\n');
+    expect(storedTicketState('001')).toMatchObject({ size: 'L' });
     expect(storedLogEntriesOf(repositoryDirectory).map((entry) => entry.text)).toContain('Ticket #001 size M → L');
 
     const status = JSON.parse((await runWithExitCode(['status', '--json'], 0)).outputText()) as { tickets: Array<{ id: string; size?: string }> };

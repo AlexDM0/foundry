@@ -39,7 +39,6 @@ function frontmatterFixture(overrides: Partial<TicketFrontmatter> = {}): TicketF
     delivered:   null,
     abandonedAt: null,
     task:        null,
-    extra:       [],
     ...overrides,
   };
 }

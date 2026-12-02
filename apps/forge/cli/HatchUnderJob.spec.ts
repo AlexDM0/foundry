@@ -25,7 +25,7 @@ import { OperationRefusalWordingUtil }                                          
 import type { Job }                                                                                  from '../src/domain/tracker-model/@types/Job.ts';
 import { Bouncer }                                                                                   from '../src/services/control/Bouncer.ts';
 import { ControlService }                                                                            from '../src/services/control/ControlService.ts';
-import { listTickets }                                                                               from '../src/services/tracker/TicketStore.ts';
+import { ticketStateFilePathOf }                                                                     from '../src/services/tracker/TicketStore.ts';
 import { writeTracker }                                                                              from '../src/services/tracker/TrackerPipeline.ts';
 import { requireWorkspace }                                                                          from '../src/services/tracker/Workspace.ts';
 import { OperationRefusal }                                                                          from '../src/shared/OperationRefusal.ts';
@@ -387,12 +387,11 @@ describeWhenGitIsRecorded('Hephaestus applying an admitted filing', () => {
       mutate:    (change) => ControlService.apply(verdict.command, change, insideHephaestusControlContextOf(fakeAgentAdapter())).result,
     });
     const filed = written.result as { ticket: { frontmatter: { id: string } } };
-    const text  = readFileSync(listTickets(workspace).ticketLocations.get(filed.ticket.frontmatter.id) ?? '', 'utf8');
-    // The body has no numbered Acceptance, so the filing's own submit leaves it a draft.
-    expect(text).toContain('status: "draft"');
-    expect(text).toContain('epics: "storefront"');
-    expect(text).toContain(`dependsOn: "${finder.id}"`);
-    expect(text).toContain('filedByJob: "J7"\n');
+    const stored = JSON.parse(readFileSync(ticketStateFilePathOf(workspace, filed.ticket.frontmatter.id), 'utf8')) as Record<string, unknown>;
+    // The request has no numbered Acceptance, so the filing's own submit leaves it a draft.
+    expect(stored).toMatchObject({
+      status: 'draft', epics: ['storefront'], dependsOn: [finder.id], filedByJob: 'J7'
+    });
   });
 });
 
@@ -401,7 +400,6 @@ describeWhenGitIsRecorded('outside a job', () => {
     const context = createCapturedCommandContext({ currentDirectory: repositoryDirectory, now: SPEC_CLOCK });
     expect(await runCommandLine(['ticket', 'add', 'Direct filing', '--type', 'bug', '--priority', 'low', '--json'], context)).toBe(0);
     const filed = JSON.parse(context.outputText()) as { id: string };
-    const { ticketLocations } = listTickets(requireWorkspace(repositoryDirectory));
-    expect(readFileSync(ticketLocations.get(filed.id) ?? '', 'utf8')).not.toContain('filedByJob');
+    expect(readFileSync(ticketStateFilePathOf(requireWorkspace(repositoryDirectory), filed.id), 'utf8')).not.toContain('filedByJob');
   });
 });

@@ -6,14 +6,15 @@ import type { Draft }                 from '../domain/tracker-model/@types/Draft
 import type { Epic, EpicFrontmatter } from '../domain/tracker-model/@types/Epic.ts';
 import type { GateProfilesReading }   from '../domain/tracker-model/@types/GateProfile.ts';
 import type { LogRecord }             from '../domain/tracker-model/@types/LogRecord.ts';
-import type {
-  BoardSettingsRecord,
-  GateDefinition,
-  Pipeline,
-  PipelineDefinition,
-  PipelineDraftRecord,
-  PipelineVersionRecord,
-  PrepareStep
+import {
+  type BoardSettingsRecord,
+  type GateDefinition,
+  PIPELINE_DEFINITION_FORMAT_VERSION,
+  type Pipeline,
+  type PipelineDefinition,
+  type PipelineDraftRecord,
+  type PipelineVersionRecord,
+  type PrepareStep
 } from '../domain/tracker-model/@types/Pipeline.ts';
 import type { ConstitutionSourcesReading, PipelineSetupReading } from '../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Task }                                             from '../domain/tracker-model/@types/Task.ts';
@@ -24,6 +25,7 @@ import type {
   TicketStatus
 } from '../domain/tracker-model/@types/Ticket.ts';
 import type { LoadedTicketDocumentRecord } from '../domain/tracker-model/@types/TicketDocument.ts';
+import type { TicketRecordReading }        from '../domain/tracker-model/@types/TicketRecord.ts';
 import type { TrackerProgress }            from '../domain/tracker-model/@types/TrackerProgress.ts';
 import { Board }                           from '../domain/tracker-model/Board.ts';
 import type { BoardRefusalDetail }         from '../domain/tracker-model/BoardRefusal.ts';
@@ -69,10 +71,9 @@ export function ticketFixture(overrides: Partial<TicketFrontmatter> = {}): Ticke
     delivered:   null,
     abandonedAt: null,
     task:        null,
-    extra:       [],
     ...overrides,
   };
-  return { frontmatter, body: '' };
+  return { frontmatter, request: '' };
 }
 
 export function epicFixture(overrides: Partial<EpicFrontmatter> = {}): Epic {
@@ -99,6 +100,7 @@ export function boardFixture(contents: {
   constitutionSources?:         ConstitutionSourcesReading;
   ticketDocumentRecords?:       LoadedTicketDocumentRecord[];
   unreadableTicketDocumentIds?: readonly string[];
+  ticketRecordReadings?:        ReadonlyMap<string, TicketRecordReading>;
 } = {}): BoardFixture {
   const tasks      = contents.tasks ?? [];
   const tickets    = contents.tickets ?? [];
@@ -125,6 +127,7 @@ export function boardFixture(contents: {
     ...(contents.constitutionSources === undefined ? {} : { constitutionSources: contents.constitutionSources }),
     ...(contents.ticketDocumentRecords === undefined ? {} : { ticketDocumentRecords: contents.ticketDocumentRecords }),
     ...(contents.unreadableTicketDocumentIds === undefined ? {} : { unreadableTicketDocumentIds: contents.unreadableTicketDocumentIds }),
+    ...(contents.ticketRecordReadings === undefined ? {} : { ticketRecordReadings: contents.ticketRecordReadings }),
   });
   return {
     board,
@@ -205,7 +208,7 @@ export function pipelineDefinitionFixture(): PipelineDefinition {
 
 export function pipelineVersionFixture(overrides: Partial<PipelineVersionRecord> = {}): PipelineVersionRecord {
   return {
-    formatVersion:     6,
+    formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,
     versionNumber:     1,
     appliedAt:         FIXTURE_STARTED_AT,
     appliedBy:         'USER',
@@ -224,7 +227,7 @@ export function boardSettingsFixture(overrides: Partial<BoardSettingsRecord> = {
 export function pipelineDraftFixture(overrides: Partial<PipelineDraftRecord> = {}): PipelineDraftRecord {
   return {
     formatVersion:           1,
-    definitionFormatVersion: 6,
+    definitionFormatVersion: PIPELINE_DEFINITION_FORMAT_VERSION,
     purpose:                 'edit',
     baseVersionNumber:       1,
     revision:                0,

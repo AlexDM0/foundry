@@ -170,7 +170,7 @@ function documentAgentFactsOf(board: Board, job: Readonly<Job>): DocumentAgentFa
   const outOfDate = document === 'plan' && board.ticketDocuments().standingOf(ticketId, 'plan') === 'out-of-date';
   return {
     document,
-    ticket:  { id: ticketId, title: ticket?.frontmatter.title ?? '', body: ticket?.body ?? '' },
+    ticket:  { id: ticketId, title: ticket?.frontmatter.title ?? '', body: ticket?.request ?? '' },
     request: head === null ? 'write' : outOfDate ? 'update' : 'read',
     head,
     approvedSpec,
@@ -377,19 +377,17 @@ function turnEndVerdictOf(context: TurnEndContext, board: Board, job: Readonly<J
     verdict: 'refused', check: 'V16', reason: 'git-failed', facts: ['no snapshot start']
   };
   return clearCustoms({
-    role:                'document-agent',
-    worktreePath:        snapshotDirectoryOf(context.worktreesRoot, job),
-    startCommit:         start.startCommit,
-    report:              undefined,
-    ticketBody:          '',
-    contentHashAtLaunch: '',
-    ticketContentHash:   '',
-    jobId:               job.id,
-    logRecords:          board.logRecordsSoFar(),
-    launchSnapshot:      start.launchSnapshot,
-    refMovesAllowed:     PipelineAgentSessions.turnEndRefMovesAllowedOf(context, board, job),
-    pathStyle:           context.pathStyle,
-    agentNaming:         context.agentNaming,
+    role:            'document-agent',
+    worktreePath:    snapshotDirectoryOf(context.worktreesRoot, job),
+    startCommit:     start.startCommit,
+    report:          undefined,
+    ticketBody:      '',
+    jobId:           job.id,
+    logRecords:      board.logRecordsSoFar(),
+    launchSnapshot:  start.launchSnapshot,
+    refMovesAllowed: PipelineAgentSessions.turnEndRefMovesAllowedOf(context, board, job),
+    pathStyle:       context.pathStyle,
+    agentNaming:     context.agentNaming,
   });
 }
 

@@ -7,31 +7,31 @@ import path, { join }               from 'node:path';
 
 import { afterEach, expect } from 'bun:test';
 
-import { JOB_START_FORMAT_VERSION }                          from '../../adapters/job-start/JobStartIngestion.ts';
-import type { Job }                                          from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                                     from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { Ticket }                                       from '../../domain/tracker-model/@types/Ticket.ts';
-import type { Board }                                        from '../../domain/tracker-model/Board.ts';
-import { PipelineUtil }                                      from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import { GitProcess }                                        from '../../lib/git/GitProcess.ts';
-import { branchNamesOf }                                     from '../../shared/BranchNames.ts';
-import { PRODUCT_NAMES }                                     from '../../shared/constants/ProductNames.ts';
-import { boardFixture, ticketFixture }                       from '../../testing/BoardFixtures.ts';
-import { fakeAgentAdapter }                                  from '../../testing/FakeAgentAdapter.ts';
-import { NO_LISTED_TICKET_LOCATIONS, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
-import { useRecordedGit }                                    from '../../testing/RecordedGit.ts';
-import { GIT_SCENARIOS }                                     from '../../testing/RecordedGitScenarios.ts';
-import { createScratchDirectory, removeScratchDirectory }    from '../../testing/ScratchWorkspace.ts';
-import { testWhenGitIsRecorded }                             from '../../testing/ToolGuard.ts';
-import { launchSnapshotOf }                                  from '../lifecycle/CustomsLaunchSnapshot.ts';
-import type { BoardTransaction }                             from '../tracker/BoardTransaction.ts';
-import { createLocalRecordAllocation }                       from '../tracker/LocalRecordAllocation.ts';
-import type { JobLaunchContext }                             from './@types/JobLaunchContext.ts';
-import { AgentConfigHits }                                   from './AgentConfigHits.ts';
-import { BuildJobPass }                                      from './BuildJobPass.ts';
-import { jobFolderIn }                                       from './HephaestusFiles.ts';
-import { WorktreeJobs }                                      from './WorktreeJobs.ts';
-import { keptRedHandoffOf }                                  from './testing/KeptRedHandoff.ts';
+import { JOB_START_FORMAT_VERSION }                       from '../../adapters/job-start/JobStartIngestion.ts';
+import type { Job }                                       from '../../domain/tracker-model/@types/Job.ts';
+import type { Pipeline }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { Ticket }                                    from '../../domain/tracker-model/@types/Ticket.ts';
+import type { Board }                                     from '../../domain/tracker-model/Board.ts';
+import { PipelineUtil }                                   from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import { GitProcess }                                     from '../../lib/git/GitProcess.ts';
+import { branchNamesOf }                                  from '../../shared/BranchNames.ts';
+import { PRODUCT_NAMES }                                  from '../../shared/constants/ProductNames.ts';
+import { boardFixture, ticketFixture }                    from '../../testing/BoardFixtures.ts';
+import { fakeAgentAdapter }                               from '../../testing/FakeAgentAdapter.ts';
+import { NO_UNREADABLE_RECORDS }                          from '../../testing/FixtureRecordAllocation.ts';
+import { useRecordedGit }                                 from '../../testing/RecordedGit.ts';
+import { GIT_SCENARIOS }                                  from '../../testing/RecordedGitScenarios.ts';
+import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
+import { testWhenGitIsRecorded }                          from '../../testing/ToolGuard.ts';
+import { launchSnapshotOf }                               from '../lifecycle/CustomsLaunchSnapshot.ts';
+import type { BoardTransaction }                          from '../tracker/BoardTransaction.ts';
+import { createLocalRecordAllocation }                    from '../tracker/LocalRecordAllocation.ts';
+import type { JobLaunchContext }                          from './@types/JobLaunchContext.ts';
+import { AgentConfigHits }                                from './AgentConfigHits.ts';
+import { BuildJobPass }                                   from './BuildJobPass.ts';
+import { jobFolderIn }                                    from './HephaestusFiles.ts';
+import { WorktreeJobs }                                   from './WorktreeJobs.ts';
+import { keptRedHandoffOf }                               from './testing/KeptRedHandoff.ts';
 
 const AT = '2026-11-16T10:00:00+01:00';
 const MAIN_LINE = 'main';
@@ -96,17 +96,17 @@ function launchedBuildOf(place: TrackerPlace, pipeline?: Pipeline): LaunchedBuil
 /** Hands a build job's built report to the hold, which verifies it. */
 function verifiedBuildOf(place: TrackerPlace, pipeline?: Pipeline): string {
   const {
-    board, job, ticket, context, trackerDirectory, worktree
+    board, job, context, trackerDirectory, worktree
   } = launchedBuildOf(place, pipeline);
   enterScenario(GIT_SCENARIOS.MAIN_INSTRUCTION_FILE_MERGED, { repositoryDirectory: worktree, commits: SCENARIO_COMMITS });
   const jobFolder = jobFolderIn(trackerDirectory, job.id);
   mkdirSync(jobFolder, { recursive: true });
-  const jobStart = { startCommit: SCENARIO_COMMITS['<start>'], contentHashAtLaunch: ticket.frontmatter.contentHash ?? '', launchSnapshot: launchSnapshotOf(worktree) };
+  const jobStart = { startCommit: SCENARIO_COMMITS['<start>'], launchSnapshot: launchSnapshotOf(worktree) };
   writeFileSync(join(jobFolder, 'start.json'), JSON.stringify({ version: JOB_START_FORMAT_VERSION, ...jobStart }));
   for (const state of ['preparing', 'running', 'in-customs'] as const) board.moveJob(job.id, state, AT);
   const headCommit = GitProcess.resolvedCommitOf(worktree, 'HEAD');
   BuildJobPass.applyBuildJobObservations({
-    board, at: AT, workspace: context.workspace, records: createLocalRecordAllocation(context.workspace, board, NO_UNREADABLE_RECORDS, NO_LISTED_TICKET_LOCATIONS)
+    board, at: AT, workspace: context.workspace, records: createLocalRecordAllocation(context.workspace, board, NO_UNREADABLE_RECORDS)
   } as unknown as BoardTransaction, context, [{
     jobId:           job.id,
     setup:           'installed',

@@ -3,8 +3,6 @@
  * readied, `--track` and `ticket track --on` put the track epic first in `epics`, `--main-line` takes it out, and a started ticket, a usage
  * with no choice or two, and a proposal's flag without its track are refused at exit 1, leaving the ticket file and the log as they were.
  */
-import { readFileSync, readdirSync } from 'node:fs';
-import { join }                      from 'node:path';
 
 import {
   afterEach,
@@ -12,14 +10,15 @@ import {
   expect,
   test
 }                                             from 'bun:test';
-import { PRODUCT_NAMES }                          from '../../src/shared/constants/ProductNames.ts';
-import { useRecordedGit }                         from '../../src/testing/RecordedGit.ts';
-import { removeScratchDirectory }                 from '../../src/testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }              from '../../src/testing/ToolGuard.ts';
-import { createCapturedCommandContext }           from '../testing/CapturedCommandContext.ts';
-import { runCommandLineWithHephaestusMoves }      from '../testing/HephaestusTicketMoves.ts';
-import { createInitializedRecordedGitRepository } from '../testing/InitializedScratchRepository.ts';
-import { storedLogEntriesOf }                     from '../testing/StoredLogEntries.ts';
+import { PRODUCT_NAMES }                                from '../../src/shared/constants/ProductNames.ts';
+import { useRecordedGit }                               from '../../src/testing/RecordedGit.ts';
+import { removeScratchDirectory }                       from '../../src/testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                    from '../../src/testing/ToolGuard.ts';
+import { createCapturedCommandContext }                 from '../testing/CapturedCommandContext.ts';
+import { runCommandLineWithHephaestusMoves }            from '../testing/HephaestusTicketMoves.ts';
+import { createInitializedRecordedGitRepository }       from '../testing/InitializedScratchRepository.ts';
+import { storedLogEntriesOf }                           from '../testing/StoredLogEntries.ts';
+import { storedTicketStateIn, storedTicketStateTextIn } from '../testing/StoredTicketState.ts';
 
 const FROZEN_NOW = new Date('2026-11-18T09:15:00Z');
 const TRACK = 'checkout-redesign';
@@ -39,11 +38,15 @@ async function run(commandLineArguments: readonly string[]): Promise<ReturnType<
   return await runWithExitCode(commandLineArguments, 0);
 }
 
-function storedTicketText(identifier: string): string {
-  const ticketRecordsFolder = join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets');
-  const fileName = readdirSync(ticketRecordsFolder).find((name) => name.startsWith(`${identifier}-`));
-  if (fileName === undefined) throw new Error(`no ticket file for #${identifier}`);
-  return readFileSync(join(ticketRecordsFolder, fileName), 'utf8');
+
+const FIRST_TICKET_REFERENCE = '001';
+
+function storedTicketState(reference: string = FIRST_TICKET_REFERENCE): Record<string, unknown> {
+  return storedTicketStateIn(repositoryDirectory, reference);
+}
+
+function storedTicketText(reference: string = FIRST_TICKET_REFERENCE): string {
+  return storedTicketStateTextIn(repositoryDirectory, reference);
 }
 
 /** The ticket file and the log stay as they were: the refusal wrote nothing. */
@@ -89,13 +92,13 @@ describeWhenGitIsRecorded('a ticket\'s line', () => {
       '--body',
       READY_BODY,
     ]);
-    expect(storedTicketText('001')).toContain(`proposedTrack: "${TRACK}"`);
+    expect(storedTicketState('001')).toMatchObject({ trackProposal: { epicKey: TRACK } });
     expect(JSON.parse((await run(['track', 'list', '--json'])).outputText())).toEqual({ tracks: [] });
 
     await run(['ticket', 'ready', '1']);
 
-    expect(storedTicketText('001')).not.toContain('proposedTrack');
-    expect(storedTicketText('001')).toContain(`epics: "${TRACK}"`);
+    expect(storedTicketState('001')['trackProposal']).toBeUndefined();
+    expect(storedTicketState('001')).toMatchObject({ epics: [TRACK] });
     const listed = JSON.parse((await run(['track', 'list', '--json'])).outputText()) as { tracks: Array<Record<string, unknown>> };
     expect(listed.tracks).toMatchObject([{
       key: TRACK, kind: 'normal', branch: `track-${TRACK}`, ticketIds: ['001']
@@ -107,7 +110,7 @@ describeWhenGitIsRecorded('a ticket\'s line', () => {
     await boardWithATrack();
     await run(['epic', 'add', 'example-labels', 'Example labels']);
     await run(['ticket', 'add', 'Example payment', '--type', 'ticket', '--epic', 'example-labels', '--track', TRACK]);
-    expect(storedTicketText('002')).toContain(`epics: "${TRACK}, example-labels"`);
+    expect(storedTicketState('002')).toMatchObject({ epics: [TRACK, 'example-labels'] });
   });
 
   test('ticket track moves drafts to the main line, onto a track and onto a proposed track, all named tickets at once', async () => {
@@ -116,16 +119,15 @@ describeWhenGitIsRecorded('a ticket\'s line', () => {
     await run(['ticket', 'add', 'Example receipt', '--type', 'ticket']);
 
     await run(['ticket', 'track', '2', '#3', '--on', TRACK]);
-    expect(storedTicketText('002')).toContain(`epics: "${TRACK}"`);
-    expect(storedTicketText('003')).toContain(`epics: "${TRACK}"`);
+    expect(storedTicketState('002')).toMatchObject({ epics: [TRACK] });
+    expect(storedTicketState('003')).toMatchObject({ epics: [TRACK] });
 
     await run(['ticket', 'track', '3', '--main-line']);
-    expect(storedTicketText('003')).not.toContain('epics:');
+    expect(storedTicketState('003')['epics']).toBeUndefined();
 
     const proposed = JSON.parse((await run(['ticket', 'track', '3', '--new', 'example-receipts', '--title', 'Example receipts', '--kind', 'proto', '--json'])).outputText());
     expect(proposed).toMatchObject({ id: '003' });
-    expect(storedTicketText('003')).toContain('proposedTrack: "example-receipts"');
-    expect(storedTicketText('003')).toContain('proposedTrackKind: "proto"');
+    expect(storedTicketState('003')).toMatchObject({ trackProposal: { epicKey: 'example-receipts', title: 'Example receipts', kind: 'proto' } });
   });
 
   test('a ticket an agent picked up keeps its line: ticket track is refused at exit 1, writing nothing', async () => {

@@ -3,13 +3,8 @@
  * each operational failure opens its own incident or decision rather than a failed pass, and a root tracker without entities asks git exactly the
  * frozen calls.
  */
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync
-} from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join }                                    from 'node:path';
 import {
   afterEach,
   beforeEach,
@@ -58,6 +53,7 @@ import { waitUntil }                                         from '../../src/tes
 import { createBuildJobDrive, RED_TESTS_LINE, SPEC_CLOCK }   from '../testing/BuildJobDrive.ts';
 import { fileReadyTicket }                                   from '../testing/ReadyTicketFiling.ts';
 import { storedProgressOf }                                  from '../testing/StoredProgress.ts';
+import { storedTicketStateTextIn }                           from '../testing/StoredTicketState.ts';
 
 const recordedGit = useRecordedGit();
 const world = useRecordedTalosStages(nativePlatformPorts());
@@ -95,9 +91,7 @@ function openIncidentKinds(): string[] {
 }
 
 function ticketText(): string {
-  const ticketsFolder = join(requireWorkspace(buildCase.repositoryDirectory).trackerDirectory, 'tickets');
-  const [fileName = ''] = readdirSync(ticketsFolder).filter((name) => name.startsWith('001-'));
-  return readFileSync(join(ticketsFolder, fileName), 'utf8');
+  return storedTicketStateTextIn(buildCase.repositoryDirectory, '001');
 }
 
 /** The launch Talos took for the line folder's first instance. */
@@ -199,7 +193,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
     expect(buildCase.buildStates).toEqual(['launching', 'preparing', 'running', 'in-customs', 'gating', 'ended']);
     expect(buildJobEnding()).toMatchObject({ outcome: 'built' });
     expect(storedProgressOf(buildCase.repositoryDirectory).jobs?.find((job) => job.kind === 'review')).toMatchObject({ role: 'reviewer', attempt: 1, ticketIds: ['001'] });
-    expect(ticketText()).toMatch(/^status: "in-review"$/m);
+    expect(ticketText()).toContain('"status": "in-review"');
     expect(ticketText()).not.toContain('Example spec proves it');
     expect(ticketText()).not.toContain('Example probe');
 

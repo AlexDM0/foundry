@@ -47,6 +47,21 @@ function everyTicketDocumentRecordOf(at: string): LogRecord[] {
 }
 
 /**
+ * A ticket's hold by its record and its release, built as they are stored: a pass logs them only as its record's reading changes, which a
+ * fixture's Board does not; `Board.ticketArtifacts.spec.ts` holds the pass that logs the hold.
+ */
+function everyTicketRecordHoldOf(at: string): LogRecord[] {
+  return [
+    {
+      at, kind: 'ticket-record-held', ticketId: '005', fields: { verdict: 'damaged' }
+    },
+    {
+      at, kind: 'ticket-record-released', ticketId: '005', fields: {}
+    },
+  ];
+}
+
+/**
  * One setup record walked through every move, each logging its own kind once, its Apply request held, refused and cancelled before it is
  * started over; a second record, with no constitution, is applied at once.
  */
@@ -221,8 +236,6 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   board.recordPipelineStepsRan([{
     stepKind: 'gate', stepName: 'tests', runMilliseconds: 4200, ending: 'passed'
   }], 'build', at);
-  board.editTicket('001', { body: { text: 'Example rewritten report.\n', appends: false }, writtenBy: 'board' }, at);
-  board.restoreKeptTicketContent('001', at);
   board.moveTicket('001', 'in-review', { checksLegality: true }, at);
   board.startReviewBar('001', { round: 1 }, at);
   board.recordReview('001', {
@@ -360,6 +373,7 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   logEverySetupRecordKind(board, at);
   logEveryGateProfileRecordKind(board, at);
   records.push(...everyTicketDocumentRecordOf(at));
+  records.push(...everyTicketRecordHoldOf(at));
   records.push(...everyTrackRecordOf(at));
   board.clearTracker({ ticketsSurvive: true }, at);
   return records;

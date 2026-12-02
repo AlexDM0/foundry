@@ -62,7 +62,9 @@ function prepareStepOf(step: Readonly<PipelineStep>, kept: Readonly<PrepareStep>
 }
 
 function agentStepOf(settings: Readonly<AgentStepSettings> | undefined, base: Readonly<AgentStep>): AgentStep {
-  return { name: base.name, model: settings?.model ?? base.model, effort: settings?.effort ?? base.effort };
+  return {
+    name: base.name, model: settings?.model ?? base.model, effort: settings?.effort ?? base.effort, delivers: structuredClone(base.delivers)
+  };
 }
 
 interface KeptRow<Row> {
@@ -157,6 +159,7 @@ function definitionOf(pipeline: Readonly<Pipeline>, base: Readonly<DefinitionBas
     },
     gates,
     prepareSteps,
+    ticketArtifactStorage: { ...base.definition.ticketArtifactStorage },
   };
   return { definition, identifiersIssued };
 }

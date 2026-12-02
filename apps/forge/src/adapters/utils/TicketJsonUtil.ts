@@ -14,7 +14,7 @@ function ticketDocumentOf(ticket: Ticket): TicketDocument {
 
 /** What the ticket subcommands print under `--json`: the ticket document with the body appended last. */
 function ticketAsJson(ticket: Ticket): Record<string, unknown> {
-  return { ...ticketDocumentOf(ticket), body: ticket.body };
+  return { ...ticketDocumentOf(ticket), body: ticket.request };
 }
 
 export const TicketJsonUtil = { ticketAsJson, ticketDocumentOf } as const;

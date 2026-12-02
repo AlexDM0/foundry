@@ -137,7 +137,7 @@ interface RouteBoardOptions {
 function routeBoard(options: RouteBoardOptions = {}): BoardFixture {
   const pipeline: Pipeline = { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan', ...(options.approvals === undefined ? {} : { approvals: options.approvals }) };
   const ticket = ticketFixture({ id: '004', status: options.status ?? 'draft' });
-  ticket.body = '## Report\n\nThe basket is empty.\n\n## Wanted\n\nThe basket shows its items.\n';
+  ticket.request = '## Report\n\nThe basket is empty.\n\n## Wanted\n\nThe basket shows its items.\n';
   return boardFixture({ tickets: [ticket], pipeline });
 }
 

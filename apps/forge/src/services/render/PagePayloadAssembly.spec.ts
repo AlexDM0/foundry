@@ -36,7 +36,7 @@ const EXPORT_BODY = [
 ].join('\n');
 
 function ticketWithBody(id: string, body: string): Ticket {
-  return { ...ticketFixture({ id }), body };
+  return { ...ticketFixture({ id }), request: body };
 }
 
 function assembledFor(tickets: Ticket[], epics: Epic[] = []): AssembledPagePayload {
@@ -74,6 +74,35 @@ describe('assemblePagePayload page tickets', () => {
     expect(ticket?.acceptanceItems).toEqual([{ label: 'A1', text: 'The basket shows.', waived: false }]);
   });
 
+  test('an Acceptance item the ticket\'s record waives is marked waived', () => {
+    const tickets = [ticketWithBody('004', EXPORT_BODY)];
+    const { board, progress } = boardFixture({
+      tickets,
+      ticketRecordReadings: new Map([['004', {
+        verdict: 'read',
+        record:  {
+          formatVersion: 1,
+          ticketNumber:  '004',
+          entries:       [{
+            entry: 'waiver-granted', acceptanceItem: 2, reason: 'The footer moved.', userId: 'USER', reviewRound: 1, at: '2026-09-18T19:00:00Z'
+          }],
+        },
+      }]]),
+    });
+    const [ticket] = assemblePagePayload({
+      progress,
+      logRecords:        [],
+      tickets,
+      epics:             [],
+      pageScriptFailure: null,
+      generatedAt:       GENERATED_AT,
+      concurrency:       { limit: 2, agentsInFlight: 0 },
+      boardFacts:        boardFactsOf(board),
+      documentRecords:   board,
+    }).tickets;
+    expect(ticket?.acceptanceItems.map((item) => [item.label, item.waived])).toEqual([['A1', false], ['A2', true]]);
+  });
+
   test('a ticket carries its `##` sections and its Acceptance items as source text, in written order', () => {
     const [ticket] = assembledFor([ticketWithBody('004', EXPORT_BODY)]).tickets;
 
@@ -84,7 +113,7 @@ describe('assemblePagePayload page tickets', () => {
     ]);
     expect(ticket?.acceptanceItems).toEqual([
       { label: 'A1', text: 'The export names Alex Example on every page.', waived: false },
-      { label: 'A2', text: 'Waived: the footer moved to Example Agency.', waived: true },
+      { label: 'A2', text: 'Waived: the footer moved to Example Agency.', waived: false },
     ]);
   });
 

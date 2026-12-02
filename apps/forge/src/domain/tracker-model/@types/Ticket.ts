@@ -25,6 +25,7 @@ export interface AgentPair {
   effort: AgentEffort;
 }
 
+/** A ticket's state in the board store; its stored record names `id` as `ticketNumber`. */
 export interface TicketFrontmatter {
   id:               string;
   title:            string;
@@ -64,25 +65,19 @@ export interface TicketFrontmatter {
   foundInReview?:   string;
   /** The job that filed the ticket through its Hatch, stamped from the Hatch folder's job record; absent on a ticket no job filed. */
   filedByJob?:      string;
-  /** The hash of the title and body kept at the commit, moved by forge's own records; none on a draft. */
-  contentHash?:     string;
   task:             number | null;
   /**
    * The pipeline version the ticket was filed under, `null` when none was applied; written once at its filing. Every stored ticket has it;
    * absent only on a ticket built in memory outside a filing, which is stored as `null`.
    */
   pipelineVersion?: number | null;
-  /** Every frontmatter line the model does not own, in original order, so a status change does not eat it. */
-  extra:            Array<[key: string, rawValue: string]>;
 }
 
+/** A ticket as the board keeps it: its state, and the request its filer wrote, which its first step's agent is handed. Never its content. */
 export interface Ticket {
   frontmatter: TicketFrontmatter;
-  body:        string;
-  /** The frontmatter's line ending as read, which a rewrite keeps; absent for a ticket not read from a file, which is written with `\n`. */
-  lineEnding?: LineEnding;
-  /** A retired type the file holds, which reads as `ticket` and every rewrite keeps; absent on a ticket stored with a current type. */
-  storedType?: RetiredTicketType;
+  /** What the filer wrote; edited while the ticket is a draft, read only once it is committed. Never an artifact. */
+  request:     string;
 }
 
 /**

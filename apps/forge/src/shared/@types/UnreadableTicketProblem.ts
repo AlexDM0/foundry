@@ -1,10 +1,7 @@
-import type { CommittedContentProblem } from './CommittedContentProblem.ts';
-import type { StoredFileProblem }       from './StoredFileProblem.ts';
-import type { TicketFileProblem }       from './TicketFileProblem.ts';
+import type { StoredRecordProblem } from '../../domain/tracker-model/@types/StoredRecordProblem.ts';
 
-/** Why the store lists a ticket as unreadable: its file, its file name against its `id`, an `id` two files hold, or its kept content. */
+/** Why the store lists a ticket's state as unreadable: a field of its record, a file named for another ticket, or an older format. */
 export type UnreadableTicketProblem =
-  | TicketFileProblem
-  | StoredFileProblem<'file-name-names-another-id'> & { readonly field: 'id'; readonly idInFileName: string; readonly storedId: string }
-  | StoredFileProblem<'id-held-twice'> & { readonly field: 'id'; readonly storedId: string; readonly otherFileNames: readonly string[] }
-  | StoredFileProblem<'committed-content-missing'> & { readonly contentProblem: CommittedContentProblem };
+  | StoredRecordProblem
+  | { readonly code: 'names-another-ticket'; readonly field: 'ticketNumber'; readonly numberInFileName: string; readonly storedTicketNumber: string }
+  | { readonly code: 'older-format'; readonly field: 'formatVersion'; readonly storedVersion: number };

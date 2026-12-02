@@ -110,7 +110,7 @@ function mistypedFieldFactsOf(file: string, field: string, expected: string): Re
 /** The facts a file of another version opens its incident with: its problem's values stored as text. */
 function versionDiffersFactsOf(file: string): Record<string, string> {
   return {
-    file, problem: 'version-differs', field: 'version', expectedVersion: '1'
+    file, problem: 'version-differs', field: 'version', expectedVersion: '2'
   };
 }
 
@@ -132,9 +132,7 @@ test('a start in Customs that cannot be read opens the incident once, and the jo
 test('the start of the failed build a job retries, unreadable, opens the incident on the retrying job, naming the failed build\'s file', () => {
   const scene = sceneIn('in-customs', 1);
   const [failedBuildId] = scene.board.logRecordsSoFar().flatMap((record) => (record.kind === 'job-ended' ? [record.jobId] : []));
-  plantJobFile(scene, scene.job.id, 'start.json', `${JSON.stringify({
-    version: 1, startCommit: 'a1b2c3', contentHashAtLaunch: '', launchSnapshot: { refs: {}, hooksFolderDigest: null }
-  })}\n`);
+  plantJobFile(scene, scene.job.id, 'start.json', `${JSON.stringify({ version: 2, startCommit: 'a1b2c3', launchSnapshot: { refs: {}, hooksFolderDigest: null } })}\n`);
   plantJobFile(scene, failedBuildId ?? '', 'start.json', `${JSON.stringify({ startCommit: 'a1b2c3' })}\n`);
 
   applyPass(scene, observationOf(scene));
@@ -154,7 +152,7 @@ test('a job in Customs that kept no start still fails as git-failed', () => {
 
 test('a judged gate run whose job\'s start cannot be read records nothing, and the job waits in gating on the incident', () => {
   const scene = sceneIn('gating');
-  plantJobFile(scene, scene.job.id, 'start.json', `${JSON.stringify({ version: 2 })}\n`);
+  plantJobFile(scene, scene.job.id, 'start.json', `${JSON.stringify({ version: 3 })}\n`);
   const gate: BuildJobObservation['gate'] = {
     verdict: 'judged', treeId: EXAMPLE_TREE, outcome: 'passed', step: null, output: '', ran: true, manifest: null, cacheReports: [], stepRuns: []
   };

@@ -22,7 +22,7 @@ function jobOf(kind: Job['kind']): Readonly<Job> {
 
 function boardWithDocuments(planApprover: 'person' | 'pipeline'): ReturnType<typeof boardFixture>['board'] {
   const ticket = ticketFixture({ id: '004', status: 'committed' });
-  ticket.body = '## Report\n\nEmpty basket.\n';
+  ticket.request = '## Report\n\nEmpty basket.\n';
   return boardFixture({
     tickets:               [ticket],
     pipeline:              { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' },

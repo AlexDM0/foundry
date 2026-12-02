@@ -23,13 +23,19 @@ const DRAFT = pipelineDraftFixture({
   }],
 });
 
+/** The definition less what the contract does not carry yet: the storage of the tickets' files and each step's Delivers. */
+function withoutTheFieldsTheContractLacks(definition: ReturnType<typeof pipelineDefinitionFixture>): unknown {
+  const { ticketArtifactStorage: _ticketArtifactStorage, ...carried } = structuredClone(definition);
+  return JSON.parse(JSON.stringify(carried, (key, value: unknown) => (key === 'delivers' ? undefined : value)));
+}
+
 describe('a definition', () => {
   test('maps with equal fields and shares no array with the model', () => {
     const definition = pipelineDefinitionFixture();
 
     const mapped = PipelineRecordMappingUtil.definitionOf(definition);
 
-    expect<unknown>(mapped).toEqual(definition);
+    expect<unknown>(mapped).toEqual(withoutTheFieldsTheContractLacks(definition));
     expect(mapped.gates).not.toBe(definition.gates);
     expect(mapped.mergePhase.airlockMerge.placedGateIds).not.toBe(definition.mergePhase.airlockMerge.placedGateIds);
   });

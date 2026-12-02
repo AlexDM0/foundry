@@ -76,7 +76,7 @@ async function showOneTicket(commandArguments: ArgumentParser, context: CommandC
   const ticket     = requireTicketToShow(listing, reference);
   const statusById = new Map(listing.tickets.map((candidate) => [candidate.frontmatter.id, candidate.frontmatter.status]));
   const summary    = summaryOf(ticket, statusById, listing.trackEpicKeys);
-  OutputUtil.printEntity(commandArguments, context, TicketJsonUtil.ticketAsJson(ticket), `${summary}\n\n${ticket.body}`);
+  OutputUtil.printEntity(commandArguments, context, TicketJsonUtil.ticketAsJson(ticket), `${summary}\n\n${ticket.request}`);
 }
 
 export const TICKET_READING_SUBCOMMANDS: Readonly<Record<string, TicketSubcommandHandler>> = { list: listAllTickets, show: showOneTicket };

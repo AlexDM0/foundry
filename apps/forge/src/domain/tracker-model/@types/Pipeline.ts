@@ -4,6 +4,7 @@
  */
 import type { GatePhase }               from './GatePhase.ts';
 import type { AgentEffort, AgentModel } from './Ticket.ts';
+import type { StorageAdapterId }        from './TicketArtifact.ts';
 import type { TicketDocumentKind }      from './TicketDocument.ts';
 
 /** The format of a setup record's draft; a draft of any other is refused. */
@@ -160,7 +161,7 @@ export interface Pipeline {
 }
 
 /** The format of a pipeline version and of the definition a draft holds; a stored file of any other is refused. */
-export const PIPELINE_DEFINITION_FORMAT_VERSION = 6;
+export const PIPELINE_DEFINITION_FORMAT_VERSION = 7;
 
 export const BOARD_SETTINGS_FORMAT_VERSION = 1;
 
@@ -228,11 +229,33 @@ export type CodeApprover = 'you-approve-the-code' | 'airlock-only';
 
 export const CODE_APPROVERS: readonly CodeApprover[] = Object.freeze(['you-approve-the-code', 'airlock-only']);
 
+/** How many files one Delivers entry expects; an absent `atMost` limit is written `null`, no limit. */
+export type DeliversExpectation =
+  | { kind: 'exactly-one' }
+  | { kind: 'at-least-one'; atMost: number | null }
+  | { kind: 'any-number'; atMost: number | null };
+
+export type DeliversExpectationKind = DeliversExpectation['kind'];
+
+export const DELIVERS_EXPECTATION_KINDS: readonly DeliversExpectationKind[] = Object.freeze(['exactly-one', 'at-least-one', 'any-number']);
+
+/** One file name a step delivers, in which `*` stands for any run of characters; a file belongs to the first entry it matches. */
+export interface DeliversEntry {
+  fileName: string;
+  expects:  DeliversExpectation;
+}
+
+/** Where a ticket's artifacts are stored: an installed storage, read for a ticket from the version it was filed under. */
+export interface TicketArtifactStorageChoice {
+  adapterId: StorageAdapterId;
+}
+
 /** What every agent step holds; its kind is the step's, never chosen. */
 export interface AgentStep {
-  name:   string;
-  model:  AgentModel;
-  effort: AgentEffort;
+  name:     string;
+  model:    AgentModel;
+  effort:   AgentEffort;
+  delivers: DeliversEntry[];
 }
 
 export interface ReReviewStep extends AgentStep {
@@ -320,12 +343,13 @@ export interface PrepareStep {
 
 /** The pipeline itself: the content of a version and of the draft. */
 export interface PipelineDefinition {
-  ticketPhase:  TicketPhase;
-  buildPhase:   BuildPhase;
-  reviewPhase:  ReviewPhase;
-  mergePhase:   MergePhase;
-  gates:        GateDefinition[];
-  prepareSteps: PrepareStep[];
+  ticketPhase:           TicketPhase;
+  buildPhase:            BuildPhase;
+  reviewPhase:           ReviewPhase;
+  mergePhase:            MergePhase;
+  gates:                 GateDefinition[];
+  prepareSteps:          PrepareStep[];
+  ticketArtifactStorage: TicketArtifactStorageChoice;
 }
 
 export type PipelineApplicationKind = 'apply-pipeline' | 'update-pipeline' | 'rollback';
@@ -385,7 +409,8 @@ export type DraftEditKind =
   | 'add-prepare-step'
   | 'save-prepare-step'
   | 'remove-prepare-step'
-  | 'order-prepare-steps';
+  | 'order-prepare-steps'
+  | 'set-ticket-artifact-storage';
 
 export const DRAFT_EDIT_KINDS: readonly DraftEditKind[] = Object.freeze([
   'set-ticket-route',
@@ -402,6 +427,7 @@ export const DRAFT_EDIT_KINDS: readonly DraftEditKind[] = Object.freeze([
   'save-prepare-step',
   'remove-prepare-step',
   'order-prepare-steps',
+  'set-ticket-artifact-storage',
 ]);
 
 export type PhaseWithASwitch = 'ticket' | 'review' | 'merge';

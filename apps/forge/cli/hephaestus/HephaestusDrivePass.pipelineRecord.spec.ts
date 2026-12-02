@@ -3,8 +3,7 @@
  * under that version and driven from committed to delivered through the review version 2 switched on, and a rollback that applies version 3
  * with version 1's content. Every move is a command User runs; only the sessions are fakes.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join }                                  from 'node:path';
+import { existsSync } from 'node:fs';
 import {
   afterEach,
   beforeEach,
@@ -23,6 +22,7 @@ import { useRecordedTalosStages }                            from '../../src/tes
 import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
 import { createBuildJobDrive }                               from '../testing/BuildJobDrive.ts';
 import { fileReadyTicket }                                   from '../testing/ReadyTicketFiling.ts';
+import { storedTicketStateTextIn }                           from '../testing/StoredTicketState.ts';
 
 const TICKET_ID = '001';
 
@@ -64,14 +64,11 @@ function definitionOfVersion(versionNumber: number): PipelineDefinition {
 }
 
 function ticketFileText(): string {
-  const ticketsFolder = join(requireWorkspace(buildCase.repositoryDirectory).trackerDirectory, 'tickets');
-  const fileName = readdirSync(ticketsFolder).find((name) => name.startsWith(`${TICKET_ID}-`));
-  if (fileName === undefined) throw new Error(`Ticket #${TICKET_ID} has no file.`);
-  return readFileSync(join(ticketsFolder, fileName), 'utf8');
+  return storedTicketStateTextIn(buildCase.repositoryDirectory, '001');
 }
 
 function ticketStatus(): string | null {
-  return /^status: "([^"]+)"$/m.exec(ticketFileText())?.[1] ?? null;
+  return /"status": "([^"]+)"/.exec(ticketFileText())?.[1] ?? null;
 }
 
 describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the pipeline record end to end', () => {
@@ -92,7 +89,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the pipeline record end to en
 
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
     expect(ticketStatus()).toBe('committed');
-    expect(ticketFileText()).toMatch(/^pipelineVersion: 2$/m);
+    expect(ticketFileText()).toContain('"pipelineVersion": 2');
 
     buildCase.sessionStepsOfReportTitle = { 'reviewer report': drive.reviewerHoldingEveryClaim() };
     const drivePass = await drive.drivePassPlaying(drive.buildingSession());
@@ -108,6 +105,6 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the pipeline record end to en
     expect(rolledBack.versions.at(-1)).toMatchObject({ versionNumber: 3, application: 'rollback', rolledBackTo: 1 });
     expect(PipelineDefinitionUtil.definitionsAreEqual(definitionOfVersion(3), definitionOfVersion(1))).toBe(true);
     expect(PipelineDefinitionUtil.definitionsAreEqual(definitionOfVersion(3), definitionOfVersion(2))).toBe(false);
-    expect(ticketFileText()).toMatch(/^pipelineVersion: 2$/m);
+    expect(ticketFileText()).toContain('"pipelineVersion": 2');
   });
 });

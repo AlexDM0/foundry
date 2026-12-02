@@ -67,6 +67,9 @@ export type BoardRefusalDetail =
   | { reason: 'size-unchanged'; ticketId: string; status: TicketStatus; size: TicketSize }
   | { reason: 'lowering-a-ticket-that-is-not-committed'; ticketId: string; status: TicketStatus }
   | { reason: 'content-of-a-committed-ticket'; ticketId: string; status: TicketStatus }
+  | { reason: 'artifact-not-at-its-step'; ticketId: string; fileName: string; standing: 'before-its-step' | 'past-its-step' }
+  | { reason: 'artifact-delivered-by-another-row'; ticketId: string; fileName: string; deliveringRowId: string }
+  | { reason: 'ticket-record-unusable'; ticketId: string; verdict: 'absent' | 'damaged' | 'older-format' | 'unreachable' }
   | { reason: 'network-of-a-ticket-past-committed'; ticketId: string; status: TicketStatus }
   | { reason: 'network-domain-not-public'; ticketId: string; domains: readonly string[] }
   | { reason: 'network-unchanged'; ticketId: string; domains: readonly string[] }

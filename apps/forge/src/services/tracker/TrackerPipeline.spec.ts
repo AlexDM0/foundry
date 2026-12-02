@@ -8,12 +8,11 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import {
   afterEach,
   beforeEach,
@@ -24,7 +23,6 @@ import {
 import type { Pipeline }                                                     from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineRecordWrites }                                         from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import { noPipelineRecordWrites }                                            from '../../domain/tracker-model/BoardRecords.ts';
-import { TicketBodyHashUtil }                                                from '../../domain/tracker-model/utils/TicketBodyHashUtil.ts';
 import { OperationRefusal, refusalIsOperationRefusal }                       from '../../shared/OperationRefusal.ts';
 import { pipelineDraftFixture }                                              from '../../testing/BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT }                from '../../testing/ExamplePipelineAgent.ts';
@@ -59,7 +57,7 @@ const now = (): Date => new Date('2026-09-18T18:05:00Z');
 let workspace: Workspace;
 
 function ticketFilePath(): string {
-  return join(localStoreLayoutOf(workspace).ticketRecordsFolder, EXAMPLE_TICKET_FILE_NAME);
+  return join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, EXAMPLE_TICKET_FILE_NAME);
 }
 
 function newestLockRecord(): unknown {
@@ -79,7 +77,7 @@ function addExampleRow(change: BoardTransaction, name = 'Example rendered row'):
 
 beforeEach(() => {
   workspace = workspacePathsFor(createScratchDirectory('tracker-pipeline'));
-  mkdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder, { recursive: true });
+  mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
 });
 
 afterEach(() => {
@@ -219,7 +217,7 @@ describe('writeTracker', () => {
 
   test('the ticket files are deleted after progress.json is written, and the callback is handed their count', async () => {
     writeReadableTracker(workspace);
-    writeFileSync(join(localStoreLayoutOf(workspace).ticketRecordsFolder, '002-broken-by-hand.md'), 'no frontmatter here\n');
+    writeFileSync(join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, '002.json'), 'no frontmatter here\n');
     const observedDeletions: { deletedTicketCount: number; progressAtDeletion: string }[] = [];
 
     await writeTracker({
@@ -237,7 +235,7 @@ describe('writeTracker', () => {
 
     expect(observedDeletions.map((deletion) => deletion.deletedTicketCount)).toEqual([2]);
     expect(observedDeletions[0]?.progressAtDeletion ?? '').toContain('Example rendered row');
-    expect(readdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder)).toEqual([]);
+    expect(readdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder)).toEqual([]);
   });
 
   test('the stored log entry count is the count read before the mutation logged anything', async () => {
@@ -258,12 +256,12 @@ describe('writeTracker', () => {
     expect(readFileSync(localStoreLayoutOf(workspace).logRecordPath, 'utf8').trimEnd().split('\n')).toHaveLength(2);
   });
 
-  // The Hatch inbox applies every pending relayed `ticket add` in one hold, before any ticket file is written.
-  test('two tickets filed in one hold take two ids and two files, and both list', async () => {
+  // The Hatch inbox applies every pending relayed `ticket add` in one hold, before any ticket's state is written.
+  test('two tickets filed in one hold take two numbers, each stored as its state with its record started', async () => {
     writeReadableTracker(workspace);
     const fileExampleTicket = (change: BoardTransaction): void => {
       const ticket = change.records.newTicket({
-        title: 'Example finding', type: 'bug', bodyFor: () => '# Example finding\n', at: change.at
+        title: 'Example finding', type: 'bug', requestFor: () => '# Example finding\n', at: change.at
       });
       change.board.fileTicket(ticket, change.at);
     };
@@ -281,85 +279,48 @@ describe('writeTracker', () => {
 
     const listing = listTickets(workspace);
     expect(listing.unreadable).toEqual([]);
-    expect(listing.tickets.map((ticket) => basename(listing.ticketLocations.get(ticket.frontmatter.id) ?? ''))).toEqual([
-      EXAMPLE_TICKET_FILE_NAME,
-      '002-example-finding.md',
-      '003-example-finding-2.md',
-    ]);
+    expect(readdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder).sort()).toEqual([EXAMPLE_TICKET_FILE_NAME, '002.json', '003.json']);
+    expect(['002', '003'].map((ticketId) => existsSync(join(workspace.trackerDirectory, 'tickets', ticketId, 'meta.json')))).toEqual([true, true]);
   });
 
-  // The model holds no location, so a retitle must not drift the ticket to a fresh `<id>-<slug>.md` beside its file.
-  test('a changed ticket is written to the file it was read from, also after a retitle', async () => {
+  test('a retitled draft is written to the state named by its number', async () => {
     writeReadableTracker(workspace);
-    const handNamedPath = join(localStoreLayoutOf(workspace).ticketRecordsFolder, '001-named-by-hand.md');
-    renameSync(ticketFilePath(), handNamedPath);
 
     await writeTracker({
-      lockTaker: LIVE_HOLDERS_LOCK_TAKER,
-      workspace,
-      at:        CHANGED_AT,
-      now,
-      mutate:    (change) => change.board.editTicket('001', { title: 'Example retitled checkout', writtenBy: 'board' }, change.at),
-    });
-
-    expect(readdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder)).toEqual(['001-named-by-hand.md']);
-    expect(listTickets(workspace).tickets.map((ticket) => ticket.frontmatter.title)).toEqual(['Example retitled checkout']);
-  });
-
-  test('a ticket committed in the hold is journaled after its kept content, and a hold cut between the two replays to the same board', async () => {
-    writeReadableTracker(workspace);
-    const commitATicket = (change: BoardTransaction): void => {
-      const ticket = change.records.newTicket({
-        title: 'Example kept page', type: 'ticket', bodyFor: () => 'Kept.\n', at: change.at
-      });
-      change.board.fileTicket(ticket, change.at);
-      change.board.readyDraftTickets([ticket.frontmatter.id], () => [], change.at);
-    };
-    const keptPath = join(localStoreLayoutOf(workspace).committedContentFolder, `${TicketBodyHashUtil.contentHashOf('Example kept page', 'Kept.\n')}.json`);
-    const journalText = (): string => readFileSync(localStoreLayoutOf(workspace).holdJournalPath, 'utf8');
-
-    await thrownFailureOf(() => writeTracker({
-      lockTaker:        LIVE_HOLDERS_LOCK_TAKER,
-      workspace,
-      at:               CHANGED_AT,
-      now,
-      mutate:           commitATicket,
-      afterFileWritten: (filePath) => {
-        if (filePath === keptPath) throw new Error('Example cut after the kept content');
-      },
-    }));
-    const journaledPaths = (JSON.parse(journalText()) as { files: { path: string }[] }).files.map((file) => file.path);
-    const keptIndex      = journaledPaths.findIndex((path) => path.startsWith('committed-content/'));
-    expect(keptIndex).toBeGreaterThanOrEqual(0);
-    expect(keptIndex).toBeLessThan(journaledPaths.findIndex((path) => path.startsWith('tickets/002-')));
-
-    await writeTracker({
-      lockTaker: LIVE_HOLDERS_LOCK_TAKER, workspace, at: CHANGED_AT, now, mutate: () => 'Example'
-    });
-
-    const replayed = listTickets(workspace);
-    expect(replayed.unreadable).toEqual([]);
-    const keptHash = TicketBodyHashUtil.contentHashOf('Example kept page', 'Kept.\n');
-    expect(replayed.tickets.find((ticket) => ticket.frontmatter.id === '002')?.frontmatter).toMatchObject({ status: 'committed', contentHash: keptHash });
-  });
-
-  test('a ticket the Board changed that the store never listed nor allocated throws, and nothing is written', async () => {
-    writeReadableTracker(workspace);
-    const storedBefore = storedFileContentsOf(workspace);
-
-    const failure = await thrownFailureOf(() => writeTracker({
       lockTaker: LIVE_HOLDERS_LOCK_TAKER,
       workspace,
       at:        CHANGED_AT,
       now,
       mutate:    (change) => {
-        const [stored] = change.board.tickets();
-        if (stored === undefined) throw new Error('the example tracker holds no ticket');
-        change.board.fileTicket({ ...stored, frontmatter: { ...stored.frontmatter, id: '009' } }, change.at);
+        const [ticket] = change.board.tickets();
+        if (ticket !== undefined) ticket.frontmatter.status = 'draft';
+        return change.board.editTicket('001', { title: 'Example retitled checkout', writtenBy: 'command' }, change.at);
+      },
+    });
+
+    expect(readdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder)).toEqual([EXAMPLE_TICKET_FILE_NAME]);
+    expect(listTickets(workspace).tickets.map((ticket) => ticket.frontmatter.title)).toEqual(['Example retitled checkout']);
+  });
+
+  test('a write the tickets\' storage refuses leaves as unrepaired, writing nothing of the hold', async () => {
+    writeReadableTracker(workspace);
+    const storedBefore = storedFileContentsOf(workspace);
+
+    const failure = await thrownFailureOf(() => writeTracker({
+      lockTaker:        LIVE_HOLDERS_LOCK_TAKER,
+      workspace,
+      at:               CHANGED_AT,
+      now,
+      artifactStorages: [],
+      mutate:           (change) => {
+        const ticket = change.records.newTicket({
+          title: 'Example finding', type: 'bug', requestFor: () => '', at: change.at
+        });
+        change.board.fileTicket(ticket, change.at);
       },
     }));
 
-    expect(failure).toMatchObject({ detail: { kind: 'ticket-file-not-allocated', ticketId: '009' } });
+    expect(failure).toMatchObject({ detail: { kind: 'ticket-artifacts-not-written', ticketId: '002', outcome: 'unreachable' } });
     expect(storedFileContentsOf(workspace)).toEqual(storedBefore);
   });
 
@@ -390,7 +351,7 @@ describe('writeTracker', () => {
     writeReadableTracker(workspace);
     mkdirSync(localStoreLayoutOf(workspace).epicRecordsFolder, { recursive: true });
     mkdirSync(localStoreLayoutOf(workspace).draftRecordsFolder, { recursive: true });
-    writeFileSync(join(localStoreLayoutOf(workspace).ticketRecordsFolder, '004-broken-by-hand.md'), 'not a ticket at all\n');
+    writeFileSync(join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, '004.json'), 'not a ticket at all\n');
     writeFileSync(join(localStoreLayoutOf(workspace).epicRecordsFolder, 'example-epic.md'), 'not an epic at all\n');
     writeFileSync(join(localStoreLayoutOf(workspace).draftRecordsFolder, 'D7.json'), '{');
 
@@ -403,7 +364,7 @@ describe('writeTracker', () => {
         unreadableKeys: [change.unreadableRecords.tickets, change.unreadableRecords.epics, change.unreadableRecords.drafts]
           .map((unreadable) => unreadable.map(({ record, key }) => `${record} ${key}`)),
         newTicketId: change.records.newTicket({
-          title: 'Example finding', type: 'bug', bodyFor: () => '', at: change.at
+          title: 'Example finding', type: 'bug', requestFor: () => '', at: change.at
         }).frontmatter.id,
         progressPlace: change.records.locationOf({ record: 'progress' }),
       }),
@@ -414,7 +375,7 @@ describe('writeTracker', () => {
       newTicketId:    '005',
       progressPlace:  localStoreLayoutOf(workspace).progressRecordPath,
     });
-    expect(written.unreadableRecords.tickets.map(({ location }) => location)).toEqual([join(localStoreLayoutOf(workspace).ticketRecordsFolder, '004-broken-by-hand.md')]);
+    expect(written.unreadableRecords.tickets.map(({ location }) => location)).toEqual([join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, '004.json')]);
     expect(written.unreadableRecords.epics.map(({ location }) => location)).toEqual([join(localStoreLayoutOf(workspace).epicRecordsFolder, 'example-epic.md')]);
   });
 
@@ -589,7 +550,7 @@ describe('the pipeline a hold hands the Board', () => {
     ['no version', () => undefined, null],
     ['a stored pipeline.json, of any text', (stored) => { writeFileSync(localStoreLayoutOf(stored).pipelineRecordPath, '{}\n'); }, 'older'],
     ['a version of a lower format', (stored) => { writePipelineVersionText(stored, 1, '{ "formatVersion": 5 }\n'); }, 'older'],
-    ['a malformed version', (stored) => { writePipelineVersionText(stored, 1, '{ "formatVersion": 6, "versionNumber": 1 }\n'); }, 'malformed'],
+    ['a malformed version', (stored) => { writePipelineVersionText(stored, 1, '{ "formatVersion": 7, "versionNumber": 1 }\n'); }, 'malformed'],
   ])('%s gives the Board no pipeline, as unset, and names the unreadable verdict to the change', async (_case, storeThePipeline, verdict) => {
     writeReadableTracker(workspace);
     storeThePipeline(workspace);
@@ -713,7 +674,7 @@ describe('the setup record a hold reads and writes', () => {
     expect(existsSync(localStoreLayoutOf(workspace).pipelineSetupRecordPath)).toBe(false);
     expect(existsSync(layout.pipelineRecordPath)).toBe(false);
     expect(JSON.parse(readFileSync(join(layout.pipelineVersionRecordsFolder, '1.json'), 'utf8'))).toMatchObject({
-      formatVersion: 6, versionNumber: 1, application: 'apply-pipeline', appliedThrough: 'command-line', appliedAt: CHANGED_AT
+      formatVersion: 7, versionNumber: 1, application: 'apply-pipeline', appliedThrough: 'command-line', appliedAt: CHANGED_AT
     });
     expect(JSON.parse(readFileSync(layout.boardSettingsRecordPath, 'utf8'))).toMatchObject({ formatVersion: 1, agent: EXAMPLE_PIPELINE_AGENT });
     expect(JSON.parse(readFileSync(localStoreLayoutOf(workspace).constitutionSourcesRecordPath, 'utf8'))).toMatchObject({ formatVersion: 1, blob: constitution.blob });

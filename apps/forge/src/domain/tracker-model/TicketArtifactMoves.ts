@@ -1,0 +1,208 @@
+/**
+ * The changes to a ticket's artifacts that the Board judges: a hand-over of a row's files, a person's edit of one file, a granted waiver,
+ * and the start and removal of a ticket's record. Each is judged against the pipeline the ticket runs on and its record, and queued; the
+ * tracker pipeline writes the queue after the change, so a refusal writes nothing.
+ */
+import type { PipelineDefinition, StepKey }                     from './@types/Pipeline.ts';
+import type { ArtifactStepStandingKind, QueuedArtifactVersion } from './@types/TicketArtifact.ts';
+import type {
+  ArtifactDeliverer,
+  ArtifactVersion,
+  ArtifactVersionEntry,
+  ArtifactWithdrawalEntry,
+  TicketRecord,
+  TicketRecordEntry,
+  WaiverEntry
+} from './@types/TicketRecord.ts';
+import type { BoardRecords }                                                    from './BoardRecords.ts';
+import { BoardRefusal }                                                         from './BoardRefusal.ts';
+import { ArtifactStepUtil, type ArtifactStepStanding, type TicketPipelineView } from './utils/ArtifactStepUtil.ts';
+import { DeliversMatchingUtil, type HandOverMatching }                          from './utils/DeliversMatchingUtil.ts';
+import { PipelineDefinitionUtil }                                               from './utils/PipelineDefinitionUtil.ts';
+
+/** One file of a hand-over, read and hashed before the change: the Board never reads a file. */
+export interface HandedOverArtifact {
+  fileName:  string;
+  version:   ArtifactVersion;
+  byteCount: number;
+  content:   Uint8Array;
+}
+
+export interface ArtifactHandOver {
+  ticketId:    string;
+  /** The row whose run hands the files over; only its own Delivers are matched. */
+  rowId:       StepKey;
+  deliverer:   Exclude<ArtifactDeliverer, { kind: 'person' | 'kept-by-forge' }>;
+  runIdentity: string;
+  files:       readonly HandedOverArtifact[];
+}
+
+export interface ArtifactHandOverRecorded {
+  matching:  HandOverMatching;
+  /** The files stored as a new version; a file whose bytes are its current version adds none. */
+  stored:    readonly string[];
+  withdrawn: readonly string[];
+}
+
+export interface ArtifactEdit {
+  ticketId: string;
+  fileName: string;
+  file:     Omit<HandedOverArtifact, 'fileName'>;
+}
+
+export interface GrantedWaiver {
+  ticketId:       string;
+  acceptanceItem: number;
+  reason:         string;
+  reviewRound:    number;
+}
+
+export class TicketArtifactMoves {
+  constructor(private readonly records: BoardRecords) {}
+
+  /**
+   * The pipeline a ticket runs on: its Ticket phase from the version it was filed under, every later phase from the applied version, or
+   * from its own where the applied version's route is another; the pipeline forge proposes while none is applied.
+   */
+  ticketPipelineViewOf(ticketId: string): TicketPipelineView {
+    const applied = this.records.appliedPipeline()?.definition ?? PipelineDefinitionUtil.defaultDefinitionOf();
+    const own: PipelineDefinition = this.records.pipelineVersionOfTicket(ticketId)?.definition ?? applied;
+    const laterPhases = own.ticketPhase.route === applied.ticketPhase.route ? applied : own;
+    return {
+      ticketPhase: own.ticketPhase, buildPhase: laterPhases.buildPhase, reviewPhase: laterPhases.reviewPhase, mergePhase: laterPhases.mergePhase
+    };
+  }
+
+  /** Where one file of the ticket stands against its step, read from the ticket's place in the flow and its record. */
+  standingOfFile(ticketId: string, fileName: string): ArtifactStepStanding {
+    const view = this.ticketPipelineViewOf(ticketId);
+    const record = this.records.ticketRecordOf(ticketId);
+    const { status } = this.records.requireTicket(ticketId).frontmatter;
+    const position = ArtifactStepUtil.positionOf(view, status, record, status === 'in-review' && this.latestReviewIsAReReview(ticketId));
+    return ArtifactStepUtil.standingOf(view, position, record, fileName);
+  }
+
+  /** The newest review job launched on the ticket is a re-reviewer's. */
+  private latestReviewIsAReReview(ticketId: string): boolean {
+    const reviewLaunches = [...this.records.storedLogRecords, ...this.records.loggedRecords].filter((record) => (
+      record.kind === 'job-launched' && record.fields.kind === 'review' && record.fields.ticketIds.includes(ticketId)
+    ));
+    const latest = reviewLaunches.at(-1);
+    return latest?.kind === 'job-launched' && latest.fields.role === 're-reviewer';
+  }
+
+  /** The ticket's own document's name: the first Delivers entry of its route's first step, in the version it was filed under. */
+  ownDocumentNameOf(ticketId: string): string | null {
+    const { ticketPhase } = this.ticketPipelineViewOf(ticketId);
+    const firstStep = ticketPhase.route === 'single-ticket' ? ticketPhase.ticket : ticketPhase.spec;
+    return firstStep.delivers[0]?.fileName ?? null;
+  }
+
+  /** The record of a ticket that is not held; a damaged, older, absent or unreachable record refuses every change to its files. */
+  private requireUsableRecord(ticketId: string): TicketRecord {
+    const record = this.records.ticketRecordOf(ticketId);
+    if (record !== null) return record;
+    const reading = this.records.ticketRecordReadings.get(ticketId);
+    throw new BoardRefusal({ reason: 'ticket-record-unusable', ticketId, verdict: reading === undefined || reading.verdict === 'read' ? 'absent' : reading.verdict });
+  }
+
+  private requireAtItsStep(ticketId: string, fileName: string): ArtifactStepStanding {
+    const standing = this.standingOfFile(ticketId, fileName);
+    if (standing.standing !== 'at-its-step') throw new BoardRefusal({
+      reason: 'artifact-not-at-its-step', ticketId, fileName, standing: standing.standing
+    });
+    this.records.recordStandingWhenQueued(ticketId, fileName, standing.standing);
+    return standing;
+  }
+
+  /**
+   * A row's hand-over: each file goes to the first entry of the row's Delivers it matches, a file that matches none is ignored, a name
+   * another row of the ticket delivers is refused, and a file the row delivered before that this hand-over no longer holds is
+   * withdrawn, its versions kept.
+   */
+  recordHandOver(handOver: ArtifactHandOver, at: string): ArtifactHandOverRecorded {
+    const { ticketId, rowId } = handOver;
+    const record = this.requireUsableRecord(ticketId);
+    const view = this.ticketPipelineViewOf(ticketId);
+    const matching = DeliversMatchingUtil.handOverMatchingOf(ArtifactStepUtil.deliversOfRow(view, rowId), handOver.files);
+    const versions: QueuedArtifactVersion[] = [];
+    const entries: TicketRecordEntry[] = [];
+    for (const matched of matching.matched) {
+      const file = handOver.files.find((candidate) => candidate.fileName === matched.fileName);
+      if (file === undefined) continue;
+      const deliveredBefore = record.entries.find((entry): entry is ArtifactVersionEntry => (
+        entry.entry === 'artifact-version' && DeliversMatchingUtil.namesAreOne(entry.fileName, file.fileName) && entry.deliveredBy.rowId !== rowId
+      ));
+      if (deliveredBefore !== undefined) {
+        throw new BoardRefusal({
+          reason: 'artifact-delivered-by-another-row', ticketId, fileName: file.fileName, deliveringRowId: deliveredBefore.deliveredBy.rowId
+        });
+      }
+      this.requireAtItsStep(ticketId, file.fileName);
+      if (ArtifactStepUtil.currentVersionOf(record, file.fileName)?.version === file.version) continue;
+      versions.push({ fileName: file.fileName, version: file.version, content: file.content });
+      entries.push({
+        entry: 'artifact-version', fileName: file.fileName, version: file.version, byteCount: file.byteCount, at, deliveredBy: handOver.deliverer,
+      });
+    }
+    const handedOverNames = matching.matched.map((file) => file.fileName);
+    const withdrawn = this.currentFilesOfRow(record, rowId).filter((fileName) => !handedOverNames.some((name) => DeliversMatchingUtil.namesAreOne(name, fileName)));
+    for (const fileName of withdrawn) {
+      this.records.recordStandingWhenQueued(ticketId, fileName, this.standingOfFile(ticketId, fileName).standing);
+      const withdrawal: ArtifactWithdrawalEntry = {
+        entry: 'artifact-withdrawn', fileName, rowId, runIdentity: handOver.runIdentity, at,
+      };
+      entries.push(withdrawal);
+    }
+    this.records.queueArtifactWrites(ticketId, versions, entries);
+    return { matching, stored: versions.map((version) => version.fileName), withdrawn };
+  }
+
+  /** The files whose current entry is a version the row delivered. */
+  private currentFilesOfRow(record: Readonly<TicketRecord>, rowId: string): string[] {
+    const fileNames = [...new Set(record.entries.flatMap((entry) => (entry.entry === 'artifact-version' && entry.deliveredBy.rowId === rowId ? [entry.fileName] : [])))];
+    return fileNames.filter((fileName) => ArtifactStepUtil.currentEntryOf(record, fileName)?.entry === 'artifact-version');
+  }
+
+  /** User's edit of one file, at its step only: a new version stamped by the person at the file's delivering row. */
+  editArtifact(edit: ArtifactEdit, at: string): { stored: boolean } {
+    const record = this.requireUsableRecord(edit.ticketId);
+    const standing = this.requireAtItsStep(edit.ticketId, edit.fileName);
+    if (ArtifactStepUtil.currentVersionOf(record, edit.fileName)?.version === edit.file.version) return { stored: false };
+    const { deliveringRowId } = standing.span;
+    this.records.queueArtifactWrites(edit.ticketId, [{ fileName: edit.fileName, version: edit.file.version, content: edit.file.content }], [{
+      entry:       'artifact-version',
+      fileName:    edit.fileName,
+      version:     edit.file.version,
+      byteCount:   edit.file.byteCount,
+      at,
+      deliveredBy: { kind: 'person', rowId: deliveringRowId, userId: 'USER' },
+    }]);
+    return { stored: true };
+  }
+
+  /** A granted waiver is an entry of the ticket's record: nothing is written into the ticket's text. */
+  grantWaiver(waiver: GrantedWaiver, at: string): void {
+    this.requireUsableRecord(waiver.ticketId);
+    const entry: WaiverEntry = {
+      entry: 'waiver-granted', acceptanceItem: waiver.acceptanceItem, reason: waiver.reason, userId: 'USER', reviewRound: waiver.reviewRound, at,
+    };
+    this.records.queueArtifactWrites(waiver.ticketId, [], [entry]);
+  }
+
+  /** Where the file stood when this change queued it; the standing now for a file it did not queue. */
+  standingWhenQueuedOf(ticketId: string, fileName: string): ArtifactStepStandingKind {
+    return this.records.standingWhenQueuedOf(ticketId, fileName) ?? this.standingOfFile(ticketId, fileName).standing;
+  }
+
+  /** The waived Acceptance items of the ticket, by number, each with its reason, as the record holds them. */
+  waiversOf(ticketId: string): ReadonlyMap<number, string> {
+    const entries = this.records.ticketRecordOf(ticketId)?.entries ?? [];
+    return new Map(entries.flatMap((entry) => (entry.entry === 'waiver-granted' ? [[entry.acceptanceItem, entry.reason] as const] : [])));
+  }
+
+  /** The tickets whose record cannot be used: dispatch holds them and no command writes to their files. */
+  heldTicketIds(): string[] {
+    return [...this.records.ticketRecordReadings.entries()].flatMap(([ticketId, reading]) => (reading.verdict === 'read' ? [] : [ticketId]));
+  }
+}

@@ -28,13 +28,13 @@ function ticketDocumentVersionsOf(board: Board, ticketId: string): string {
   return loadedRecord.record.documents.map((document) => `${document.kind}:${document.versions.at(-1)?.contentHash ?? ''}`).join(' ');
 }
 
-/** The text Customs reads the Acceptance and the named paths from: the body, and for a ticket with documents its spec and plan heads. */
-function ticketTextOfCustoms(board: Board, ticket: Readonly<{ frontmatter: { id: string }; body: string }>): { ticketBody: string; acceptanceText?: string } {
+/** The text Customs reads the Acceptance and the named paths from: the request, and for a ticket with documents its spec and plan heads. */
+function ticketTextOfCustoms(board: Board, ticket: Readonly<{ frontmatter: { id: string }; request: string }>): { ticketBody: string; acceptanceText?: string } {
   const loadedRecord = board.ticketDocumentRecordOf(ticket.frontmatter.id);
-  if (loadedRecord === null) return { ticketBody: ticket.body };
+  if (loadedRecord === null) return { ticketBody: ticket.request };
   const specText = TicketDocumentReadingUtil.approvedHeadOf(loadedRecord, 'spec')?.text ?? '';
   const planText = TicketDocumentReadingUtil.briefTextOf(loadedRecord) ?? '';
-  return { ticketBody: [ticket.body, specText, planText].join('\n'), acceptanceText: specText };
+  return { ticketBody: [ticket.request, specText, planText].join('\n'), acceptanceText: specText };
 }
 
 export const JobTicketDocuments = Object.freeze({

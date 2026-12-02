@@ -23,10 +23,14 @@ import { READY_TICKET_BODY_ARGUMENTS, fileReadyTicket, filedTicketIdOf } from '.
 import { dropTicketRow }                                                 from '../testing/RowlessTicket.ts';
 import { storedLogEntriesOf }                                            from '../testing/StoredLogEntries.ts';
 import { storedProgressOf }                                              from '../testing/StoredProgress.ts';
+import { storedTicketStateTextIn }                                       from '../testing/StoredTicketState.ts';
 
 const FROZEN_NOW = new Date('2026-09-18T20:11:03Z');
 
 let repositoryDirectory = '';
+
+
+const FIRST_TICKET_REFERENCE = '001';
 
 function contextHere(): ReturnType<typeof createCapturedCommandContext> {
   return createCapturedCommandContext({ currentDirectory: repositoryDirectory, now: () => FROZEN_NOW });
@@ -50,15 +54,8 @@ function progressRecordPath(): string {
   return join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'progress.json');
 }
 
-function ticketFilePath(identifier: string): string {
-  const ticketRecordsFolder = join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets');
-  const fileName         = readdirSync(ticketRecordsFolder).find((name) => name.startsWith(`${identifier}-`));
-  if (fileName === undefined) throw new Error(`no ticket file for #${identifier}`);
-  return join(ticketRecordsFolder, fileName);
-}
-
-function storedTicketText(identifier: string): string {
-  return readFileSync(ticketFilePath(identifier), 'utf8');
+function storedTicketText(reference: string = FIRST_TICKET_REFERENCE): string {
+  return storedTicketStateTextIn(repositoryDirectory, reference);
 }
 
 /** Every ready order this suite pins is also held against `readyTickets`, which must list the same tickets in the same order. */
@@ -94,8 +91,8 @@ describeWhenGitIsRecorded('filing and moving a low ticket', () => {
 
     const context = await run(['ticket', 'add', '--type', 'ticket', 'Reword the empty-log note', '--priority', 'low']);
 
-    expect(storedTicketText('001')).toContain('priority: "low"');
-    expect(storedTicketText('001')).toContain('task: null');
+    expect(storedTicketText('001')).toContain('"priority": "low"');
+    expect(storedTicketText('001')).toContain('\"task\": null');
     expect(storedProgressOf(repositoryDirectory).tasks).toHaveLength(before.tasks.length);
     expect(storedProgressOf(repositoryDirectory).nextTaskId).toBe(before.nextTaskId);
     expect(context.outputText()).toContain('It is a draft ticket, with no row');
@@ -105,7 +102,7 @@ describeWhenGitIsRecorded('filing and moving a low ticket', () => {
     const context = await runExpectingRefusal(['ticket', 'add', '--type', 'ticket', 'Reword the empty-log note', '--priority', 'urgent']);
 
     expect(context.errorText()).toContain('is not a ticket priority');
-    expect(readdirSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets'))).toHaveLength(0);
+    expect(readdirSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'ticket-states'))).toHaveLength(0);
   });
 
   test('ticket start on a low ticket gives it an in-progress row, and the ticket stays low', async () => {
@@ -116,8 +113,8 @@ describeWhenGitIsRecorded('filing and moving a low ticket', () => {
     const { tasks } = storedProgressOf(repositoryDirectory);
     expect(tasks).toHaveLength(1);
     expect(tasks[0]).toMatchObject({ status: 'in-progress', ticket: '001' });
-    expect(storedTicketText('001')).toContain('priority: "low"');
-    expect(storedTicketText('001')).toContain(`task: ${tasks[0]?.id}`);
+    expect(storedTicketText('001')).toContain('"priority": "low"');
+    expect(storedTicketText('001')).toContain(`"task": ${tasks[0]?.id}`);
   });
 
   // Once started, the row is the record of work that happened, so reopening the ticket does not take it off the chart.
@@ -138,7 +135,7 @@ describeWhenGitIsRecorded('filing and moving a low ticket', () => {
 
     expect(storedProgressOf(repositoryDirectory).tasks).toHaveLength(0);
     expect(storedProgressOf(repositoryDirectory).nextTaskId).toBe(nextTaskIdBefore);
-    expect(storedTicketText('001')).toContain('status: "abandoned"');
+    expect(storedTicketText('001')).toContain('"status": "abandoned"');
     expect(storedLogEntriesOf(repositoryDirectory).at(-1)?.text).toBe('Ticket #001 abandoned: x');
   });
 
@@ -149,7 +146,7 @@ describeWhenGitIsRecorded('filing and moving a low ticket', () => {
     await run(['clear', '--yes']);
 
     expect(storedProgressOf(repositoryDirectory).tasks.map((task) => task.ticket)).toEqual(['002']);
-    expect(storedTicketText('001')).toContain('task: null');
+    expect(storedTicketText('001')).toContain('\"task\": null');
   });
 
   // `reopen` clears the `started` stamp, so the row a started low ticket keeps is the only sign left that it was worked.
@@ -174,8 +171,8 @@ describeWhenGitIsRecorded('ticket priority', () => {
 
     await run(['ticket', 'priority', '1', 'low']);
     expect(storedProgressOf(repositoryDirectory).tasks).toEqual(rowsBefore);
-    expect(storedTicketText('001')).toContain('priority: "low"');
-    expect(storedTicketText('001')).toContain(`task: ${rowsBefore[0]?.id}`);
+    expect(storedTicketText('001')).toContain('"priority": "low"');
+    expect(storedTicketText('001')).toContain(`"task": ${rowsBefore[0]?.id}`);
     expect(logLinesAbout('001')).toEqual(['Ticket #001 priority normal → low']);
 
     await run(['ticket', 'priority', '1', 'normal']);
@@ -191,7 +188,7 @@ describeWhenGitIsRecorded('ticket priority', () => {
     const { tasks } = storedProgressOf(repositoryDirectory);
     expect(tasks).toHaveLength(1);
     expect(tasks[0]).toMatchObject({ status: 'committed', ticket: '001' });
-    expect(storedTicketText('001')).toContain(`task: ${tasks[0]?.id}`);
+    expect(storedTicketText('001')).toContain(`"task": ${tasks[0]?.id}`);
   });
 
   test('raising an abandoned low ticket gives it an abandoned row, not a committed one', async () => {
@@ -210,7 +207,7 @@ describeWhenGitIsRecorded('ticket priority', () => {
     await run(['ticket', 'priority', '1', 'high']);
 
     expect(storedProgressOf(repositoryDirectory).tasks).toEqual(rowsBefore);
-    expect(storedTicketText('001')).toContain('priority: "high"');
+    expect(storedTicketText('001')).toContain('"priority": "high"');
     expect(logLinesAbout('001')).toEqual(['Ticket #001 priority normal → high']);
   });
 
@@ -244,7 +241,7 @@ describeWhenGitIsRecorded('readiness and claiming', () => {
     expect(await readyTicketIds()).toEqual(['002', '001']);
     await run(['ticket', 'claim', '1', '--owner', 'opus']);
     expect(storedProgressOf(repositoryDirectory).tasks.find((task) => task.ticket === '001')).toMatchObject({ status: 'in-progress', owner: 'opus' });
-    expect(storedTicketText('002')).toContain('status: "committed"');
+    expect(storedTicketText('002')).toContain('"status": "committed"');
   });
 
   test('within a priority the ticket readied first is listed first, whatever its id', async () => {
@@ -270,7 +267,7 @@ describeWhenGitIsRecorded('readiness and claiming', () => {
     const context = await run(['ticket', 'start', '2']);
 
     expect(context.errorText()).toBe('');
-    expect(storedTicketText('002')).toContain('status: "in-progress"');
+    expect(storedTicketText('002')).toContain('"status": "in-progress"');
   });
 });
 
@@ -279,7 +276,7 @@ describeWhenGitIsRecorded('reading priorities', () => {
   test('a ticket file with no priority key reads as normal everywhere and is not rewritten by being read', async () => {
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Fix the axis']);
     const ticketBefore = storedTicketText('001');
-    expect(ticketBefore).not.toContain('priority');
+    expect(ticketBefore).not.toContain('\"priority\"');
 
     const shown  = JSON.parse((await run(['ticket', 'show', '1', '--json'])).outputText()) as { priority: string };
     const listed = JSON.parse((await run(['ticket', 'list', '--json'])).outputText()) as Array<{ priority: string }>;

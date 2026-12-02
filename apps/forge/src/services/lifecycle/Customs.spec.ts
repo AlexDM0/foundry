@@ -42,15 +42,13 @@ function builderReport(): Record<string, unknown> {
 
 function builderSubject(overrides: Partial<CustomsSubject> = {}): CustomsSubject {
   return {
-    role:                'builder',
-    worktreePath:        '/no-repository-is-read-by-these-checks',
-    startCommit:         EXAMPLE_COMMIT,
-    report:              builderReport(),
-    ticketBody:          TICKET_BODY,
-    contentHashAtLaunch: '0123456789abcdef',
-    ticketContentHash:   '0123456789abcdef',
-    launchSnapshot:      { refs: {}, hooksFolderDigest: null },
-    refMovesAllowed:     {
+    role:            'builder',
+    worktreePath:    '/no-repository-is-read-by-these-checks',
+    startCommit:     EXAMPLE_COMMIT,
+    report:          builderReport(),
+    ticketBody:      TICKET_BODY,
+    launchSnapshot:  { refs: {}, hooksFolderDigest: null },
+    refMovesAllowed: {
       ownBranch: 'example-branch', otherJobBranches: [], loggedJobBranches: [], recordedLandings: [], removedAfterLandings: [], madeTrackBranches: [], airlockWorktreeHeads: []
     },
     agentNaming: AGENT_NAMING,
@@ -91,11 +89,6 @@ test('a build retries the unbroken run of failed build attempts right before it 
   expect(CustomsHistoryChecks.retriedFailedBuildJobIdOf(records, 'J9')).toBeNull();
 });
 
-test('V6 passes while the ticket holds the content hash its launch recorded, and refuses once it holds another', () => {
-  expect(refusalOf('V6', builderSubject())).toBeNull();
-  expect(refusalOf('V6', builderSubject({ ticketContentHash: 'fedcba9876543210' }))).toBe('ticket-content-changed');
-});
-
 test('V8 refuses an Acceptance item the builder gave no evidence or waiver proposal for, or the reviewer no claim', () => {
   const reviewerClaims = (claims: readonly unknown[]): Record<string, unknown> => ({
     role: 'reviewer', headCommit: EXAMPLE_COMMIT, claims, findings: []
@@ -115,15 +108,15 @@ test('V8 reads the Acceptance of a ticket with documents from its spec, not its 
   expect(refusalOf('V8', builderSubject())).toBeNull();
 });
 
-test('V18 passes while the ticket\'s document heads are those its launch recorded, also for a ticket without documents', () => {
-  expect(refusalOf('V18', builderSubject())).toBeNull();
-  expect(refusalOf('V18', builderSubject({ documentVersionsAtLaunch: 'spec:a plan:b', ticketDocumentVersions: 'spec:a plan:b' }))).toBeNull();
-  const changedSpec = builderSubject({ documentVersionsAtLaunch: 'spec:a plan:b', ticketDocumentVersions: 'spec:c plan:b' });
-  expect(refusalOf('V18', changedSpec)).toBe('ticket-documents-changed');
+test('V8 passes an item the ticket\'s record holds a granted waiver of, with no evidence', () => {
+  const specWithTwoItems = '## Acceptance\n\nA1. The basket shows.\nA2. The total shows.\n';
+  const report = { ...builderReport(), acceptance: [{ item: 'A1', state: 'met', evidence: 'The basket shows.' }] };
+  expect(refusalOf('V8', builderSubject({ acceptanceText: specWithTwoItems, report }))).toBe('acceptance-without-evidence');
+  expect(refusalOf('V8', builderSubject({ acceptanceText: specWithTwoItems, report, waivedAcceptanceItems: [2] }))).toBeNull();
 });
 
-test('V18 runs in the builder, reviewer and Airlock agent columns, and a document agent runs the snapshot checks of the pipeline agent', () => {
-  expect([CHECKS_OF_ROLE.builder, CHECKS_OF_ROLE.reviewer, CHECKS_OF_ROLE['airlock-agent']].map((checks) => checks.includes('V18'))).toEqual([true, true, true]);
+test('no column checks the ticket\'s text or documents against the launch, and a document agent runs the snapshot checks of the pipeline agent', () => {
+  expect(Object.values(CHECKS_OF_ROLE).flat().filter((check) => check === ('V6' as string) || check === ('V18' as string))).toEqual([]);
   expect(CHECKS_OF_ROLE['document-agent']).toEqual(CHECKS_OF_ROLE['pipeline-agent']);
 });
 

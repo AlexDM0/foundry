@@ -9,20 +9,20 @@ import type {
   PlaybookObservations,
   PlaybookStep
 } from './@types/PlaybookStep.ts';
-import type { Ticket }                                       from './@types/Ticket.ts';
-import type { BoardRecords }                                 from './BoardRecords.ts';
-import type { Decisions }                                    from './Decisions.ts';
-import { DOCUMENTS_HOLD_REASON, type DispatchQueries }       from './DispatchQueries.ts';
-import type { IncidentMoves }                                from './IncidentMoves.ts';
-import type { Incidents }                                    from './Incidents.ts';
-import type { JobControls }                                  from './JobControls.ts';
-import type { Jobs }                                         from './Jobs.ts';
-import type { MergeQueueMarks }                              from './MergeQueueMarks.ts';
-import { Playbook, type PlaybookFacts, type PlaybookTicket } from './Playbook.ts';
-import type { TicketSettings }                               from './TicketSettings.ts';
-import type { TrackerChanges }                               from './TrackerChanges.ts';
-import { PARKED_HOLD_PREFIX, RETIRED_DECISION_REASON }       from './constants/DecisionAndIncidentVocabulary.ts';
-import { AppliedPipelineUtil }                               from './utils/AppliedPipelineUtil.ts';
+import type { Ticket }                                                     from './@types/Ticket.ts';
+import type { BoardRecords }                                               from './BoardRecords.ts';
+import type { Decisions }                                                  from './Decisions.ts';
+import { DOCUMENTS_HOLD_REASON, RECORD_HOLD_REASON, type DispatchQueries } from './DispatchQueries.ts';
+import type { IncidentMoves }                                              from './IncidentMoves.ts';
+import type { Incidents }                                                  from './Incidents.ts';
+import type { JobControls }                                                from './JobControls.ts';
+import type { Jobs }                                                       from './Jobs.ts';
+import type { MergeQueueMarks }                                            from './MergeQueueMarks.ts';
+import { Playbook, type PlaybookFacts, type PlaybookTicket }               from './Playbook.ts';
+import type { TicketSettings }                                             from './TicketSettings.ts';
+import type { TrackerChanges }                                             from './TrackerChanges.ts';
+import { PARKED_HOLD_PREFIX, RETIRED_DECISION_REASON }                     from './constants/DecisionAndIncidentVocabulary.ts';
+import { AppliedPipelineUtil }                                             from './utils/AppliedPipelineUtil.ts';
 
 export interface PlaybookMovesInput {
   records:         BoardRecords;
@@ -47,9 +47,27 @@ export class PlaybookMoves {
    * opens is worded by `decisionWordingOf`, since the policy holds no words.
    */
   followPlaybook(limits: LifecycleLimits, observations: PlaybookObservations, decisionWordingOf: (draft: DecisionDraft) => DecisionWording): LifecycleAdvanced {
+    const recordHolds = this.logRecordHoldChanges(limits.now);
     const steps = Playbook.nextStepsOf(this.playbookFactsOf(observations), limits);
     const logged = steps.flatMap((step) => this.applyPlaybookStep(step, decisionWordingOf, limits.now));
-    return { steps, logged };
+    return { steps, logged: [...recordHolds, ...logged] };
+  }
+
+  /** Logs each open ticket whose record became unusable since the log last said so, and each that became usable again, so no hold is silent. */
+  private logRecordHoldChanges(at: string): readonly LogRecord[] {
+    const heldByTheLog = new Set<string>();
+    for (const record of [...this.input.records.storedLogRecords, ...this.input.records.loggedRecords]) {
+      if (record.kind === 'ticket-record-held') heldByTheLog.add(record.ticketId);
+      if (record.kind === 'ticket-record-released') heldByTheLog.delete(record.ticketId);
+      if (record.kind === 'tracker-cleared') heldByTheLog.clear();
+    }
+    return [...this.input.records.ticketRecordReadings.entries()].flatMap(([ticketId, reading]) => {
+      const isHeld = reading.verdict !== 'read';
+      if (isHeld === heldByTheLog.has(ticketId)) return [];
+      return [isHeld
+        ? this.input.records.logger.log({ kind: 'ticket-record-held', ticketId, fields: { verdict: reading.verdict } }, at)
+        : this.input.records.logger.log({ kind: 'ticket-record-released', ticketId, fields: {} }, at)];
+    });
   }
 
   private playbookFactsOf(observations: PlaybookObservations): PlaybookFacts {
@@ -66,17 +84,27 @@ export class PlaybookMoves {
       assistantIsOn:               this.input.records.assistantIsOn(),
       reviewIsSet:                 AppliedPipelineUtil.reviewOf(this.input.records.appliedPipeline()) !== null,
       ticketDocuments:             Playbook.ticketDocumentFactsOf(this.input.records.ticketDocumentRecords),
+      recordHeldTicketIds:         this.input.records.ticketRecords
+        .map((ticket) => ticket.frontmatter.id)
+        .filter((ticketId) => this.input.dispatchQueries.ticketIsHeldByItsRecord(ticketId)),
       observations,
     };
   }
 
+  /** A hold the ticket's record or documents put on it, which the ticket's own `hold` never stores. */
+  private derivedHoldOf(ticket: Readonly<Ticket>): { hold?: string } {
+    if (this.input.dispatchQueries.ticketIsHeldByItsRecord(ticket.frontmatter.id)) return { hold: RECORD_HOLD_REASON };
+    if (this.input.dispatchQueries.ticketIsHeldByItsDocuments(ticket)) return { hold: DOCUMENTS_HOLD_REASON };
+    return {};
+  }
+
   /** The ticket as the Playbook reads it: its frontmatter and whether it is queued to land. */
   private playbookTicketOf(ticket: Readonly<Ticket>): PlaybookTicket {
-    const documentsHold = ticket.frontmatter.hold === undefined && this.input.dispatchQueries.ticketIsHeldByItsDocuments(ticket) ? { hold: DOCUMENTS_HOLD_REASON } : {};
+    const derivedHold = ticket.frontmatter.hold === undefined ? this.derivedHoldOf(ticket) : {};
     return {
       ...ticket.frontmatter,
       line:        this.input.records.lineOfTicket(ticket),
-      ...documentsHold,
+      ...derivedHold,
       mergeQueued: this.input.mergeQueueMarks.ticketIsMergeQueued(ticket.frontmatter.id),
     };
   }

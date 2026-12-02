@@ -45,15 +45,13 @@ afterEach(() => {
 
 function airlockAgentSubject(conflictedFiles: readonly string[]): CustomsSubject {
   return {
-    role:                'airlock-agent',
-    worktreePath:        worktreeDirectory,
-    startCommit:         BRANCH_TIP,
-    report:              {},
-    ticketBody:          TICKET_BODY,
-    contentHashAtLaunch: '0123456789abcdef',
-    ticketContentHash:   '0123456789abcdef',
-    merge:               { branchTip: BRANCH_TIP, targetTip: TARGET_TIP, conflictedFiles },
-    agentNaming:         fakeAgentAdapter(),
+    role:         'airlock-agent',
+    worktreePath: worktreeDirectory,
+    startCommit:  BRANCH_TIP,
+    report:       {},
+    ticketBody:   TICKET_BODY,
+    merge:        { branchTip: BRANCH_TIP, targetTip: TARGET_TIP, conflictedFiles },
+    agentNaming:  fakeAgentAdapter(),
   };
 }
 
