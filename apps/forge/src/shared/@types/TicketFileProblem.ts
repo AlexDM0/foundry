@@ -21,6 +21,7 @@ export type TicketFileProblem =
   | TicketValueProblem<'task-not-a-safe-whole-number'>
   | TicketValueProblem<'task-quoted'>
   | TicketValueProblem<'not-a-whole-number'>
+  | TicketValueProblem<'not-a-version-number'>
   | TicketValueProblem<'value-unknown'> & { readonly vocabulary: TicketFrontmatterVocabulary }
   | TicketValueProblem<'status-unknown'>
   | TicketValueProblem<'id-not-a-ticket-number'>

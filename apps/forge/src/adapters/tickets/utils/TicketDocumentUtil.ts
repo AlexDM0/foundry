@@ -693,7 +693,12 @@ function requiredPipelineVersion(knownValues: Map<string, KnownValue>, closingFe
   if (!knownValues.has(PIPELINE_VERSION_KEY)) {
     throw new FrontmatterProblem({ code: 'pipeline-version-missing', field: PIPELINE_VERSION_KEY }, closingFenceLine);
   }
-  return nullableInteger(knownValues, PIPELINE_VERSION_KEY);
+  const pipelineVersion = nullableInteger(knownValues, PIPELINE_VERSION_KEY);
+  if (pipelineVersion !== null && pipelineVersion < 1) {
+    const storedValue = String(pipelineVersion);
+    throw new FrontmatterProblem({ code: 'not-a-version-number', field: PIPELINE_VERSION_KEY, storedValue }, knownValues.get(PIPELINE_VERSION_KEY)?.line ?? closingFenceLine);
+  }
+  return pipelineVersion;
 }
 
 function nullableInteger(knownValues: Map<string, KnownValue>, key: string): number | null {

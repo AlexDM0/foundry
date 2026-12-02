@@ -15,6 +15,12 @@ const RETIRED_KEY_REASON: Readonly<Record<RetiredTicketKey, string>> = {
   releasesGroup: 'tracks replaced release tickets; delete the line, on a delivered or abandoned ticket too',
 };
 
+/** What each whole-number key holds, which a quoted value of it is told. */
+const QUOTED_KEY_TEXT: Readonly<Record<string, string>> = {
+  task:            'a task',
+  pipelineVersion: 'a pipeline version',
+};
+
 function sentenceOf(problem: TicketFileProblem): string {
   switch (problem.code) {
     case 'heading-in-frontmatter':
@@ -27,8 +33,10 @@ function sentenceOf(problem: TicketFileProblem): string {
     case 'line-indented':                   return `\`${problem.lineText}\` is indented, and this frontmatter has no nested structure`;
     case 'key-unusable':                    return `\`${problem.field}\` is not a usable frontmatter key`;
     case 'task-not-a-safe-whole-number':    return `\`${problem.field}\` is not a safe whole number: ${problem.storedValue}`;
-    case 'task-quoted':                     return `\`${problem.field}\` is quoted, but a task is a whole number written without quotes: ${problem.storedValue}`;
+    case 'task-quoted':
+      return `\`${problem.field}\` is quoted, but ${QUOTED_KEY_TEXT[problem.field] ?? 'it'} is a whole number written without quotes: ${problem.storedValue}`;
     case 'not-a-whole-number':              return `\`${problem.field}\` is not a whole number: ${problem.storedValue}`;
+    case 'not-a-version-number':            return `\`${problem.field}\` is not a pipeline version, which counts from 1: ${problem.storedValue}`;
     case 'value-unknown':                   return `\`${problem.field}\` is not ${VOCABULARY_TEXT[problem.vocabulary]}: ${problem.storedValue}`;
     case 'status-unknown':                  return `\`${problem.field}\` is not a known ticket status: ${problem.storedValue}; ${OLDER_FORMAT_ADVICE}`;
     case 'id-not-a-ticket-number':          return `\`${problem.field}\` is not a ticket number: ${problem.storedValue}`;
