@@ -31,8 +31,8 @@ const TERMS: readonly (readonly [term: string, text: string])[] = [
 
 const MARKS: readonly (readonly [markKey: string, mark: ReactNode, text: string])[] = [
   ['forge', <ForgeMark key="forge" sizePixels={FORGE_MARK_SIDE_PIXELS} />, 'forge\'s mark: a command that forge runs'],
-  ['agent', <Icon key="agent" name="spark" label={null} />, 'Agent: done by an agent'],
-  ['person', <Icon key="person" name="person" label={null} />, 'Person: an approval'],
+  ['agent', <span key="agent" className="board-pipeline-help-mark-icon"><Icon name="spark" label={null} /></span>, 'Agent: done by an agent'],
+  ['person', <span key="person" className="board-pipeline-help-mark-icon"><Icon name="person" label={null} /></span>, 'Person: an approval'],
   ['off', <Tag key="off" tone="neutral" text="Off" />, 'A ticket passes it by'],
   ['dormant', <Tag key="dormant" tone="neutral" text="Dormant" dashed />, 'A hook point whose step is off; its hooks are kept'],
   [

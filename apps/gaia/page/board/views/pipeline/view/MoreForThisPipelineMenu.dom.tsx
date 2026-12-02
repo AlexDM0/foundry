@@ -2,7 +2,13 @@
  * "More for this pipeline" in a happy-dom document: it reads the versions and lists every earlier one, newest first, each with when it was
  * applied, under "Earlier versions"; an item opens that version; with no earlier version it says so, and a read that fails says why.
  */
-import { cleanup, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  within
+} from '@testing-library/react';
 import {
   afterEach,
   describe,
@@ -34,16 +40,18 @@ describe('More for this pipeline', () => {
     await renderViewMode(pipelineBoardStateOf('view-mode'));
     const menu = await openMenu();
     const group = within(menu).getByRole('group', { name: 'Earlier versions' });
-    expect(within(group).getAllByRole('button').map((item) => item.textContent)).toEqual([
-      'Version 2Applied 10 November, 11:40', 'Version 1Applied at setup, 3 November',
-    ]);
+    const items = within(group).getAllByRole('button');
+    expect(items.map((item) => item.textContent)).toEqual(['Version 2Applied 10 November, 11:40', 'Version 1Applied at setup, 3 November']);
+    expect(items[0]?.getAttribute('aria-describedby') === null).toBe(false);
+    expect(screen.getByRole('button', { name: 'More for this pipeline' }).getAttribute('aria-expanded')).toBe('true');
   });
 
   test('an item opens that version', async () => {
     await renderViewMode(pipelineBoardStateOf('view-mode'));
     const menu = await openMenu();
-    await clickSettled(within(menu).getByRole('button', { name: 'Version 2' }));
+    await clickSettled(within(menu).getByRole('button', { name: /^Version 2/ }));
     expect(window.location.hash).toBe('#forge/example-tracker/pipeline/version/2');
+    expect(screen.queryByRole('dialog', { name: 'More for this pipeline' })).toBeNull();
   });
 
   test('with no earlier version the menu says so', async () => {
@@ -58,6 +66,16 @@ describe('More for this pipeline', () => {
     const menu = await openMenu();
     expect(within(menu).getByText('No earlier version')).toBeDefined();
     expect(within(menu).queryAllByRole('button')).toEqual([]);
+  });
+
+  test('Escape closes the menu and gives the focus back to its button', async () => {
+    await renderViewMode(pipelineBoardStateOf('view-mode'));
+    await openMenu();
+    act(() => {
+      fireEvent.keyDown(document, { key: 'Escape' });
+    });
+    expect(screen.queryByRole('dialog', { name: 'More for this pipeline' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More for this pipeline' }));
   });
 
   test('a read Gaia could not answer says so in the menu', async () => {

@@ -22,7 +22,12 @@ import type { BoardServices }                                           from '..
 import { PaintedTranscriptsContext }                                    from '../board/conversation/TranscriptLog.tsx';
 import { ControlSurroundingsContext, type ControlSurroundings }         from '../board/shared/commands/ControlAvailability.ts';
 import { BoardGoToContext, BoardTrackerContext }                        from '../board/shared/routing/BoardRouteLinks.ts';
-import { pipelineBoardStateOf }                                         from '../board/testing/PipelineFixture.ts';
+import {
+  boardJustAppliedAt,
+  PIPELINE_VERSIONS_FIXTURE,
+  pipelineBoardStateOf,
+  pipelineVersionReadingOf
+} from '../board/testing/PipelineFixture.ts';
 import {
   DOCUMENT_STATES,
   DOCUMENTS_PROJECT,
@@ -48,6 +53,7 @@ import { followCaretIn }                                                        
 import { scrollToLines, TicketDocumentsPage, type PageStateAtMount }                                  from '../board/views/documents/TicketDocumentsView.tsx';
 import { FirstOpenPhaseContext }                                                                      from '../board/views/pipeline/flow/FlowSelection.ts';
 import type { PipelinePhase }                                                                         from '../board/views/pipeline/flow/PipelinePhaseModel.ts';
+import { PaintedViewModeContext, type PaintedViewMode }                                               from '../board/views/pipeline/view/PipelineRecordReading.ts';
 import type { SetupProgress }                                                                         from '../shared/@types/SetupProgress.ts';
 import { BoardRouter, type BoardRoute }                                                               from '../shared/BoardRouter.ts';
 import { HashRouter }                                                                                 from '../shared/HashRouter.ts';
@@ -605,6 +611,7 @@ export function screenMarkupOf(
   firstOpenPhase: PipelinePhase = 'build',
   paintedTranscripts: ReadonlyMap<string, readonly BoardTranscriptEntryDocument[]> = new Map(),
   openForgeSetup: OpenForgeSetup | null = null,
+  paintedViewMode: PaintedViewMode = {},
 ): string {
   const fleetDocument = fleetDocumentInTheme(screen.fleetDocument, theme);
   const route = HashRouter.routeOf(screen.fragment);
@@ -624,15 +631,17 @@ export function screenMarkupOf(
     <CommandSenderContext value={senderHolding(commandStatesOf(screen.viewState))}>
       <FirstOpenPhaseContext value={firstOpenPhase}>
         <PaintedTranscriptsContext value={paintedTranscripts}>
-          <GaiaShell
-            fleetDocument={fleetDocument}
-            streamState="live"
-            route={route}
-            view={view}
-            themeChoice={theme}
-            onThemeChoice={doNothing}
-            openForgeSetup={openForgeSetup}
-          />
+          <PaintedViewModeContext value={paintedViewMode}>
+            <GaiaShell
+              fleetDocument={fleetDocument}
+              streamState="live"
+              route={route}
+              view={view}
+              themeChoice={theme}
+              onThemeChoice={doNothing}
+              openForgeSetup={openForgeSetup}
+            />
+          </PaintedViewModeContext>
         </PaintedTranscriptsContext>
       </FirstOpenPhaseContext>
     </CommandSenderContext>,
@@ -1158,4 +1167,104 @@ export function trackScreenMarkupOf(screen: TrackScreen, theme: ScreenTheme): st
 export function trackScreenDocumentOf(screen: TrackScreen, theme: ScreenTheme): string {
   const bodyMarkup = `<div id="gaia-root">${trackScreenMarkupOf(screen, theme)}</div>\n${OPEN_CHATS_AT_THEIR_END_SCRIPT}`;
   return documentAround(`Tracks ${screen.artboard} ${screen.title}, ${theme}`, theme, bodyMarkup);
+}
+
+/** The marks of the pipeline's view mode that the page builds, from `docs/design/pipeline.md`, "The artboards". */
+export type PipelineViewArtboard = 'PV1' | 'PV2' | 'PV5' | 'PV6' | 'PV8' | 'SU7';
+
+export interface PipelineViewScreen {
+  readonly mark:       PipelineViewArtboard;
+  /** The artboard's title on the board "Context pipeline". */
+  readonly title:      string;
+  readonly designFile: string;
+  readonly board:      BoardDocument;
+  readonly boardRoute: BoardRoute;
+  /** The record as read and view mode's state at mount, which a server render cannot reach by itself. */
+  readonly painted:    PaintedViewMode;
+}
+
+/** What view mode shows as read on every painted screen: the record's versions, and the earlier versions the screens open. */
+const PAINTED_RECORD: PaintedViewMode = {
+  versions:        PIPELINE_VERSIONS_FIXTURE,
+  versionReadings: new Map([1, 2].map((versionNumber) => [versionNumber, pipelineVersionReadingOf(versionNumber)])),
+};
+
+/** The Details the view-mode artboard draws open, of the rows stage 1 holds. */
+const PV1_OPEN_DETAILS = ['plan', 'approve-the-plan-and-test-criteria', 'build-gates'] as const;
+
+/** Twenty seconds before the painted screens' clock: the setup's Apply has just made version 1. */
+const SETUP_APPLIED_AT = '2026-11-12T13:19:10+00:00';
+
+/** Example Storefront's pipeline in view mode, each screen at the state its artboard draws; every one is painted in both themes. */
+export const PIPELINE_VIEW_SCREENS: readonly PipelineViewScreen[] = [
+  {
+    mark:       'PV1',
+    title:      'CPG · Header 1, left bar, under the guidelines',
+    designFile: 'colour-PG-LeftBar.dc.html',
+    board:      pipelineBoardStateOf('view-mode-with-draft'),
+    boardRoute: { tab: 'pipeline', item: null },
+    painted:    { ...PAINTED_RECORD, openDetailRowKeys: PV1_OPEN_DETAILS },
+  },
+  {
+    mark:       'PV2',
+    title:      'CPA · View mode, earlier versions',
+    designFile: 'colour-PA-EarlierVersions.dc.html',
+    board:      pipelineBoardStateOf('view-mode-with-draft'),
+    boardRoute: { tab: 'pipeline', item: null },
+    painted:    { ...PAINTED_RECORD, menuIsOpen: true },
+  },
+  {
+    mark:       'PV5',
+    title:      'CPC · An earlier version, read only',
+    designFile: 'colour-PC-VersionOpened.dc.html',
+    board:      pipelineBoardStateOf('view-mode-with-draft'),
+    boardRoute: { tab: 'pipeline', item: 'version/2' },
+    painted:    PAINTED_RECORD,
+  },
+  {
+    mark:       'PV6',
+    title:      'CPC · Rolling back, asked in place',
+    designFile: 'colour-PC-RollbackConfirm.dc.html',
+    board:      pipelineBoardStateOf('view-mode-with-draft'),
+    boardRoute: { tab: 'pipeline', item: 'version/2' },
+    painted:    { ...PAINTED_RECORD, rollbackIsAsked: true },
+  },
+  {
+    mark:       'PV8',
+    title:      'CPC · The page\'s help panel',
+    designFile: 'colour-PC-Help.dc.html',
+    board:      pipelineBoardStateOf('view-mode-with-draft'),
+    boardRoute: { tab: 'pipeline', item: null },
+    painted:    { ...PAINTED_RECORD, helpIsOpen: true },
+  },
+  {
+    mark:       'SU7',
+    title:      'CPO · 8 · Applied',
+    designFile: 'colour-PO-8-Applied.dc.html',
+    board:      boardJustAppliedAt(SETUP_APPLIED_AT),
+    boardRoute: { tab: 'pipeline', item: null },
+    painted:    PAINTED_RECORD,
+  },
+];
+
+/** Example Storefront in place at the screen's pipeline route, drawn from its board with view mode's state at mount. */
+export function pipelineViewScreenMarkupOf(screen: PipelineViewScreen, theme: ScreenTheme): string {
+  const storefrontInPlace: ArtboardScreen = {
+    artboard:      'B1',
+    title:         screen.title,
+    designFile:    screen.designFile,
+    fleetDocument: FLEET_FIVE_FORGES,
+    fragment:      HashRouter.fragmentOf({ view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute: screen.boardRoute }),
+    viewState:     'as-routed',
+  };
+  return screenMarkupOf(storefrontInPlace, theme, screen.board, 'build', new Map(), null, screen.painted);
+}
+
+/** The help panel slides in once the page has laid it out, which a server render never does, so the document shows it in place. */
+const SHOW_HELP_PANEL_SCRIPT = '<script>document.querySelector(\'aside[aria-label="Help"]\')?.removeAttribute(\'data-motion\');</script>';
+
+/** A whole page for a browser at the page's artboard size, in the screen's theme, with an open help panel in place. */
+export function pipelineViewScreenDocumentOf(screen: PipelineViewScreen, theme: ScreenTheme): string {
+  const bodyMarkup = `<div id="gaia-root">${pipelineViewScreenMarkupOf(screen, theme)}</div>\n${SHOW_HELP_PANEL_SCRIPT}`;
+  return documentAround(`Pipeline ${screen.mark} ${screen.title}, ${theme}`, theme, bodyMarkup);
 }

@@ -35,6 +35,9 @@ import {
   type PageArtboard,
   pipelineDocumentScreenDocumentOf,
   pipelineDocumentScreenMarkupOf,
+  PIPELINE_VIEW_SCREENS,
+  pipelineViewScreenDocumentOf,
+  pipelineViewScreenMarkupOf,
   RESTART_PENDING_SCREENS,
   screenDocumentOf,
   SCREEN_THEMES,
@@ -608,6 +611,59 @@ describe('the pipeline document screens', () => {
         expect([screen.artboard, screenDocument.includes(`<html lang="en" data-theme="${theme}">`), screenDocument.includes('showModal()')])
           .toEqual([screen.artboard, true, screen.artboard === '10']);
       }
+    }
+  });
+});
+
+/** What each screen of view mode shows, in the words the page draws, by its mark. */
+const PIPELINE_VIEW_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
+  PV1: ['Your pipeline', 'Spec, then plan', 'You approve the code', 'Version 3 · applied 08:30 by you · a draft with 4 changes', 'Continue editing', 'lint'],
+  PV2: ['Earlier versions', 'Version 2', 'Applied 10 November, 11:40', 'Version 1', 'Applied at setup, 3 November'],
+  PV5: ['Version 2, applied 10 November. Read only.', 'Back to the current version', 'Roll back to this version'],
+  PV6: ['Roll back to version 2? It is applied as version 4.', 'The 4 changes of your draft are discarded.', 'Cancel', 'Roll back'],
+  PV8: ['Help', 'The pipeline', 'Hook point', 'Marks', 'A ticket passes it by', 'Moving a hook', 'Put it back'],
+  SU7: ['Your pipeline', 'Single ticket', 'Version 1 · applied just now by you', 'Edit pipeline'],
+};
+
+describe('the pipeline view screens', () => {
+  test('PV1, PV2, PV5, PV6, PV8 and SU7 are each painted once, from their own artboard source', () => {
+    expect(PIPELINE_VIEW_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
+      ['PV1', 'colour-PG-LeftBar.dc.html'],
+      ['PV2', 'colour-PA-EarlierVersions.dc.html'],
+      ['PV5', 'colour-PC-VersionOpened.dc.html'],
+      ['PV6', 'colour-PC-RollbackConfirm.dc.html'],
+      ['PV8', 'colour-PC-Help.dc.html'],
+      ['SU7', 'colour-PO-8-Applied.dc.html'],
+    ]);
+  });
+
+  test('each screen shows the state its artboard draws, in view mode', () => {
+    for (const screen of PIPELINE_VIEW_SCREENS) {
+      const tree = MarkupTree.parse(pipelineViewScreenMarkupOf(screen, 'light'));
+      const text = MarkupTree.textOf(tree);
+      for (const shown of PIPELINE_VIEW_SCREEN_STATES[screen.mark] ?? []) expect([screen.mark, shown, text.includes(shown)]).toEqual([screen.mark, shown, true]);
+      expect([screen.mark, MarkupTree.elementsIn(tree, (element) => element.attributes['data-screen'] === 'view').length]).toEqual([screen.mark, 1]);
+    }
+  });
+
+  test('an earlier version holds no note and no edit button, and only the rollback screen asks', () => {
+    for (const screen of PIPELINE_VIEW_SCREENS) {
+      const tree = MarkupTree.parse(pipelineViewScreenMarkupOf(screen, 'light'));
+      const isEarlier = screen.boardRoute.item === 'version/2';
+      expect([screen.mark, elementsLabelled(tree, 'An earlier version').length === 1]).toEqual([screen.mark, isEarlier]);
+      expect([screen.mark, MarkupTree.elementsIn(tree, MarkupTree.withRole('alertdialog')).length]).toEqual([screen.mark, screen.mark === 'PV6' ? 1 : 0]);
+    }
+  });
+
+  test('a screen holds no colour of its own, its document names its theme, and both themes paint the same words', () => {
+    for (const screen of PIPELINE_VIEW_SCREENS) {
+      const texts = SCREEN_THEMES.map((theme) => {
+        const markup = pipelineViewScreenMarkupOf(screen, theme);
+        for (const inlineStyle of inlineStylesOf(markup)) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
+        expect([screen.mark, pipelineViewScreenDocumentOf(screen, theme).includes(`<html lang="en" data-theme="${theme}">`)]).toEqual([screen.mark, true]);
+        return MarkupTree.textOf(MarkupTree.parse(markup)).replace(/Theme: \w+/, '');
+      });
+      expect([screen.mark, texts[0] === texts[1]]).toEqual([screen.mark, true]);
     }
   });
 });

@@ -1,15 +1,11 @@
 /**
- * "More for this pipeline": a menu whose group "Earlier versions" lists every version but the applied one, newest first, each with when it
- * was applied; an item opens that version. With no earlier version it says so; while the versions are read, or cannot be, it says that.
+ * "More for this pipeline": a menu over the footer whose group "Earlier versions" lists every version but the applied one, newest first,
+ * each over when it was applied; an item opens that version. With no earlier version it says so, and while the versions are read, or
+ * cannot be, it says that. It opens upward, since it sits in the page's bottom bar; Esc or a press outside closes it.
  */
-import { useState }                           from 'react';
+import { useId, useRef, useState }            from 'react';
 import type { BoardPipelineVersionsDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import {
-  Menu,
-  MenuGroup,
-  MenuItem,
-  Text
-} from '../../../../lib/design-system/DesignSystemInterface.ts';
+import { Button, Text, useDismissal }         from '../../../../lib/design-system/DesignSystemInterface.ts';
 
 import { useBoardNavigation }                     from '../../../shared/routing/BoardRouteLinks.ts';
 import { usePaintedViewMode, type RecordReading } from './PipelineRecordReading.ts';
@@ -22,33 +18,65 @@ export interface MoreForThisPipelineMenuProps {
   readonly surroundings: StampSurroundings;
 }
 
-function MenuContent({ versions, surroundings }: MoreForThisPipelineMenuProps) {
+interface MenuContentProps extends MoreForThisPipelineMenuProps {
+  readonly onChosen: () => void;
+}
+
+function MenuContent({ versions, surroundings, onChosen }: MenuContentProps) {
   const navigateTo = useBoardNavigation();
+  const headingElementId = useId();
   if (versions.state === 'reading') return <span className="board-pipeline-view-menu-line"><Text muted>Reading the versions…</Text></span>;
   if (versions.state === 'failed') return <span className="board-pipeline-view-menu-line"><Text muted>{versions.sentence}</Text></span>;
   const items = ViewModeModel.earlierVersionItemsOf(versions.reading, surroundings);
   if (items.length === 0) return <span className="board-pipeline-view-menu-line"><Text muted>No earlier version</Text></span>;
   return (
-    <MenuGroup heading="Earlier versions">
+    <div className="board-pipeline-view-menu-group" role="group" aria-labelledby={headingElementId}>
+      <span id={headingElementId} className="board-pipeline-view-menu-heading">Earlier versions</span>
       {items.map((item) => (
-        <MenuItem
+        <button
           key={item.versionNumber}
-          label={item.label}
-          description={item.description}
-          closing="keep-focus"
-          onChoose={() => navigateTo(ViewModeModel.earlierVersionRouteOf(item.versionNumber))}
-        />
+          type="button"
+          className="board-pipeline-view-menu-item"
+          aria-describedby={`${headingElementId}-${String(item.versionNumber)}`}
+          onClick={() => {
+            onChosen();
+            navigateTo(ViewModeModel.earlierVersionRouteOf(item.versionNumber));
+          }}
+        >
+          <span>{item.label}</span>
+          <span id={`${headingElementId}-${String(item.versionNumber)}`} className="board-pipeline-view-menu-item-description">{item.description}</span>
+        </button>
       ))}
-    </MenuGroup>
+    </div>
   );
 }
 
 export function MoreForThisPipelineMenu({ versions, surroundings }: MoreForThisPipelineMenuProps) {
   const painted = usePaintedViewMode();
   const [isOpen, setIsOpen] = useState(painted.menuIsOpen ?? false);
+  const anchorRef = useRef<HTMLSpanElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverElementId = useId();
+  useDismissal({
+    isOpen,
+    insideRefs:  [popoverRef, anchorRef],
+    escapePhase: 'capture',
+    onDismiss:   (reason) => {
+      setIsOpen(false);
+      if (reason === 'escape') triggerRef.current?.focus();
+    },
+  });
   return (
-    <Menu label={MENU_NAME} trigger="button" triggerContent={MENU_NAME} align="start" wide isOpen={isOpen} onOpenChange={setIsOpen}>
-      <MenuContent versions={versions} surroundings={surroundings} />
-    </Menu>
+    <span ref={anchorRef} className="board-pipeline-view-menu">
+      <Button label={MENU_NAME} expanded={isOpen} controls={popoverElementId} buttonRef={triggerRef} onPress={() => setIsOpen((wasOpen) => !wasOpen)} />
+      {isOpen
+        ? (
+          <div ref={popoverRef} id={popoverElementId} className="board-pipeline-view-menu-popover" role="dialog" aria-label={MENU_NAME}>
+            <MenuContent versions={versions} surroundings={surroundings} onChosen={() => setIsOpen(false)} />
+          </div>
+        )
+        : null}
+    </span>
   );
 }
