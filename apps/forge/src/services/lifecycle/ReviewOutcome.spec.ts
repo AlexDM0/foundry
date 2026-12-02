@@ -102,7 +102,7 @@ test('a pass that changed nothing commits, and reads the commit back, with the w
     at:     AT,
     job:    launched.job,
     report: {
-      role: 'reviewer', headCommit: REVIEW_START_COMMIT, claims: [], findings: [], reviewText: 'Example review by Alex Example.'
+      role: 'reviewer', headCommit: REVIEW_START_COMMIT, claims: [], findings: []
     },
     worktreePath:      WORKTREE_PATH,
     reviewStartCommit: REVIEW_START_COMMIT,
@@ -131,7 +131,7 @@ test('a pass whose gate run read a pipeline changed since ends reviewed and wait
     at:     AT,
     job:    launched.job,
     report: {
-      role: 'reviewer', headCommit: REVIEW_START_COMMIT, claims: [], findings: [], reviewText: 'Example review by Alex Example.'
+      role: 'reviewer', headCommit: REVIEW_START_COMMIT, claims: [], findings: []
     },
     worktreePath:      WORKTREE_PATH,
     reviewStartCommit: REVIEW_START_COMMIT,
@@ -160,7 +160,7 @@ test('with merge approval on, a passing review records its review and waits in m
     at:     AT,
     job:    launched.job,
     report: {
-      role: 'reviewer', headCommit: REVIEW_START_COMMIT, claims: [], findings: [], reviewText: 'Example review by Alex Example.'
+      role: 'reviewer', headCommit: REVIEW_START_COMMIT, claims: [], findings: []
     },
     worktreePath:      WORKTREE_PATH,
     reviewStartCommit: REVIEW_START_COMMIT,

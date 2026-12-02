@@ -54,7 +54,6 @@ function claimProblem(claim: UnknownObject, path: string): LogRecordProblem | nu
   return firstProblem([
     () => textProblem(claim['item'], `${path}.item`),
     () => wordProblem(claim['result'], `${path}.result`, REVIEW_CLAIM_RESULTS),
-    () => (typeof claim['handoffContradicted'] === 'boolean' ? null : { code: 'field-not-a-flag', field: `${path}.handoffContradicted` }),
   ]);
 }
 
@@ -89,7 +88,7 @@ function findingsProblem(value: unknown, path: string): LogRecordProblem | null 
 
 /** `claims` is a value `claimsProblem` passed; only the known keys are kept, in stored order. */
 function claimsCopyOf(claims: unknown): ReviewClaim[] {
-  return (claims as readonly ReviewClaim[]).map((claim) => ({ item: claim.item, result: claim.result, handoffContradicted: claim.handoffContradicted }));
+  return (claims as readonly ReviewClaim[]).map((claim) => ({ item: claim.item, result: claim.result }));
 }
 
 /** `findings` is a value `findingsProblem` passed; only the known keys are kept, in stored order. */

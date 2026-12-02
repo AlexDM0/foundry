@@ -73,7 +73,6 @@ function builderReport(): Record<string, unknown> {
     acceptance:        [{ item: 'A1', state: 'met', evidence: 'ExamplePage.spec.ts' }],
     alsoFixed:         [],
     gates:             [],
-    handoff:           'Example handoff.',
     blockedReason:     null,
     cannotBuildReason: null,
   };
@@ -83,13 +82,10 @@ function reviewerReport(fixedCommit: string): Record<string, unknown> {
   return {
     role:       'reviewer',
     headCommit: HEAD_COMMIT,
-    claims:     [{
-      item: 'A1', result: 'holds', handoffContradicted: false, note: ''
-    }],
-    findings: [{
+    claims:     [{ item: 'A1', result: 'holds', note: '' }],
+    findings:   [{
       class: 'correctness', severity: 'quality', file: 'example.ts', summary: 'Example', evidence: 'watched-fail', outcome: 'fixed', commit: fixedCommit,
     }],
-    reviewText: 'Example review.',
   };
 }
 

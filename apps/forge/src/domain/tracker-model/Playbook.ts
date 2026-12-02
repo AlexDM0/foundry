@@ -242,15 +242,24 @@ function failedAssistantBootsOf(facts: IndexedPlaybookFacts): number {
   return failedBoots;
 }
 
-/** Review rounds granted since the ticket last went into review: the next review is one past them. */
+/**
+ * Review rounds since the ticket last went into review, each granted round of a review job and each re-review by hand: the next review is
+ * one past them. Hephaestus's launches and the review bars filed by hand read the round alike.
+ */
 function nextReviewRoundOf(ticketId: string, facts: IndexedLog): number {
   const launches = facts.launchesByJobId;
-  let grantedRounds = 0;
+  let earlierRounds = 0;
   for (const record of facts.logRecords) {
-    if (record.kind === 'ticket-finished' && record.ticketId === ticketId) grantedRounds = 0;
-    if (record.kind === 'job-ended' && record.fields.outcome === 'round-granted' && (launches.get(record.jobId)?.ticketIds.includes(ticketId) ?? false)) grantedRounds += 1;
+    if (record.kind === 'ticket-finished' && record.ticketId === ticketId) earlierRounds = 0;
+    if (record.kind === 'ticket-rereviewed' && record.ticketId === ticketId) earlierRounds += 1;
+    if (record.kind === 'job-ended' && record.fields.outcome === 'round-granted' && (launches.get(record.jobId)?.ticketIds.includes(ticketId) ?? false)) earlierRounds += 1;
   }
-  return grantedRounds + 1;
+  return earlierRounds + 1;
+}
+
+/** The round the next review of the ticket reviews, read from the log. */
+function nextReviewRoundFromLogOf(ticketId: string, logRecords: readonly LogRecord[]): number {
+  return nextReviewRoundOf(ticketId, { logRecords, launchesByJobId: jobLaunchesByJobIdOf(logRecords) });
 }
 
 /** Zero for a ticket no build job was launched for. */
@@ -268,8 +277,9 @@ interface HandoffCycle {
 }
 
 /**
- * The resumes of a handoff cycle, across fresh sessions that took over one the vendor could not resume: its red-handoff resumes and, for
- * a build cycle, each later review of its tickets that did not hold, since the builder is resumed with that review's findings.
+ * The resumes of a handoff cycle, across fresh sessions that took over one the vendor could not resume: its red-handoff resumes and each
+ * review of its tickets that ended `does-not-hold` and sent the work back to the cycle's session. A review sends it back to the builder
+ * when the ticket goes back in progress, its branch not brought up to the target; else its own reviewer fixes it, in a review cycle.
  */
 function handoffCycleResumesOf(cycle: HandoffCycle, logRecords: readonly LogRecord[]): number {
   return handoffCycleResumesWith(cycle, logRecords, jobLaunchesByJobIdOf(logRecords));
@@ -282,15 +292,31 @@ function handoffCycleResumesWith(cycle: HandoffCycle, logRecords: readonly LogRe
     return launch !== undefined && launch.kind === cycle.kind && launch.attempt === cycle.attempt && [...launch.ticketIds].sort().join(',') === ticketKey;
   };
   let cycleBegan = false;
-  let resumes = 0;
+  let redResumes = 0;
+  let reviewReturns = 0;
+  let reviewEndedUnheld: { attempt: number } | null = null;
+  const settleReviewReturn = (wentBackToTheBuilder: boolean): void => {
+    if (reviewEndedUnheld === null || !cycleBegan) return;
+    const returnsToTheCycle = wentBackToTheBuilder ? cycle.kind === 'build' : cycle.kind === 'review' && reviewEndedUnheld.attempt === cycle.attempt;
+    if (returnsToTheCycle) reviewReturns += 1;
+    reviewEndedUnheld = null;
+  };
   for (const record of logRecords) {
+    if (record.kind === 'ticket-started' && cycle.ticketIds.includes(record.ticketId)) settleReviewReturn(true);
+    // A build after an unhold starts a fresh attempt; a review keeps its round, so an unhold gives its reviewer's fixes a fresh count.
+    if (record.kind === 'ticket-unheld' && cycle.kind === 'review' && cycle.ticketIds.includes(record.ticketId)) {
+      settleReviewReturn(false);
+      reviewReturns = 0;
+    }
+    const launchOnTheTickets = record.kind === 'job-launched' && record.fields.ticketIds.some((ticketId) => cycle.ticketIds.includes(ticketId));
+    if (launchOnTheTickets) settleReviewReturn(false);
     if (record.kind === 'job-launched' && inTheCycle(record.jobId)) cycleBegan = true;
-    if (record.kind === 'job-resumed' && record.fields.cause === HANDOFF_RED_INTERRUPTION && inTheCycle(record.jobId)) resumes += 1;
+    if (record.kind === 'job-resumed' && record.fields.cause === HANDOFF_RED_INTERRUPTION && inTheCycle(record.jobId)) redResumes += 1;
     const endedReview = record.kind === 'job-ended' && record.fields.outcome === 'does-not-hold' ? launches.get(record.jobId) : undefined;
-    const reviewOfTheCycle = endedReview?.kind === 'review' && endedReview.ticketIds.some((ticketId) => cycle.ticketIds.includes(ticketId));
-    if (cycleBegan && cycle.kind === 'build' && reviewOfTheCycle) resumes += 1;
+    if (endedReview?.kind === 'review' && endedReview.ticketIds.some((ticketId) => cycle.ticketIds.includes(ticketId))) reviewEndedUnheld = { attempt: endedReview.attempt };
   }
-  return resumes;
+  settleReviewReturn(false);
+  return redResumes + reviewReturns;
 }
 
 function redHandoffResumesOf(job: Readonly<Job>, facts: IndexedPlaybookFacts): number {
@@ -311,6 +337,19 @@ function builderReturnsFromReview(ticketId: string, facts: IndexedLog): boolean 
     if (launch?.kind === 'build' && launch.ticketIds.includes(ticketId)) returns = record.fields.outcome === 'built';
   }
   return returns;
+}
+
+/** The ticket's newest ended review job did not hold and the ticket stayed in review: its reviewer's session fixes its own findings. */
+function reviewerFixesItsReview(ticketId: string, facts: IndexedLog): boolean {
+  const launches = facts.launchesByJobId;
+  let fixes = false;
+  for (const record of facts.logRecords) {
+    if ((record.kind === 'ticket-unheld' || record.kind === 'ticket-started') && record.ticketId === ticketId) fixes = false;
+    if (record.kind !== 'job-ended') continue;
+    const launch = launches.get(record.jobId);
+    if (launch?.kind === 'review' && launch.ticketIds.includes(ticketId)) fixes = record.fields.outcome === 'does-not-hold';
+  }
+  return fixes;
 }
 
 /** The ticket's newest ended build job was replaced while interrupted on a red handoff: its fresh successor keeps the attempt. */
@@ -526,11 +565,17 @@ function crashBoundStepsOf(facts: IndexedPlaybookFacts, limits: LifecycleLimits,
   })];
 }
 
-/** A builder a review sent back past its cycle's resumes is never resumed again: the review that did not hold is one past the last. */
+/**
+ * A session a review sent back past its cycle's resumes is never resumed again: the review that did not hold is one past the last. The
+ * builder's, when its branch could not be brought up to the target; else the reviewer's own, fixing its findings in the same round.
+ */
 function reviewResumesAreSpent(ticket: PlaybookTicket, facts: IndexedPlaybookFacts, limits: LifecycleLimits): boolean {
-  if (ticket.status !== 'in-progress' || !builderReturnsFromReview(ticket.id, facts)) return false;
-  const cycle: HandoffCycle = { kind: 'build', ticketIds: [ticket.id], attempt: lastBuildAttemptOf(ticket.id, facts) };
-  return handoffCycleResumesWith(cycle, facts.logRecords, facts.launchesByJobId) > limits.RED_HANDOFF_RESUMES_BEFORE_PARKING;
+  const cycle: HandoffCycle | null = ticket.status === 'in-progress' && builderReturnsFromReview(ticket.id, facts)
+    ? { kind: 'build', ticketIds: [ticket.id], attempt: lastBuildAttemptOf(ticket.id, facts) }
+    : ticket.status === 'in-review' && reviewerFixesItsReview(ticket.id, facts)
+      ? { kind: 'review', ticketIds: [ticket.id], attempt: nextReviewRoundOf(ticket.id, facts) }
+      : null;
+  return cycle !== null && handoffCycleResumesWith(cycle, facts.logRecords, facts.launchesByJobId) > limits.RED_HANDOFF_RESUMES_BEFORE_PARKING;
 }
 
 function parkStepsOf(facts: IndexedPlaybookFacts, limits: LifecycleLimits): PlaybookStep[] {
@@ -810,4 +855,5 @@ export const Playbook = {
   outageIsDue,
   handoffCycleResumesOf,
   nextLaunchNumbersOf,
+  nextReviewRoundFromLogOf,
 } as const;

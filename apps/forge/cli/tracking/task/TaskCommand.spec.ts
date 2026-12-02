@@ -245,8 +245,8 @@ describeWhenGitIsRecorded('linking a row to a ticket', () => {
     expect(document.tasks.find((task) => task.id === review?.id)?.reviewOf).toBe('003');
   });
 
-  // The round is counted from the ticket's review sections, as the reviewer counts it; the name is user text and is never read.
-  test('--review-of stores the round after the ticket\'s review sections, whatever round the name gives', async () => {
+  // The round is read from the log, as Hephaestus's launches read it; the name is user text and is never read.
+  test('--review-of stores the round the log gives, whatever round the name gives', async () => {
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Double-click a role to edit it']);
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Cache ticket bodies']);
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Split the exporter']);
@@ -254,9 +254,8 @@ describeWhenGitIsRecorded('linking a row to a ticket', () => {
     await run(['task', 'add', 'Example first review', '--review-of', '3']);
     expect(storedProgressOf(repositoryDirectory).tasks.find((task) => task.name === 'Example first review')).toMatchObject({ reviewOf: '003', reviewBarRound: 1 });
 
-    await run(['ticket', 'board-record', '3', '--append', '--body', '\n## Review\nExample round.\n']);
-    await run(['task', 'add', 'Review 1 #3 — x', '--review-of', '3']);
-    expect(storedProgressOf(repositoryDirectory).tasks.find((task) => task.name === 'Review 1 #3 — x')).toMatchObject({ reviewOf: '003', reviewBarRound: 2 });
+    await run(['task', 'add', 'Review 2 #3 — x', '--review-of', '3']);
+    expect(storedProgressOf(repositoryDirectory).tasks.find((task) => task.name === 'Review 2 #3 — x')).toMatchObject({ reviewOf: '003', reviewBarRound: 1 });
   });
 
   test('--review-of naming a ticket that does not exist is refused with exit 1, and nothing is written', async () => {

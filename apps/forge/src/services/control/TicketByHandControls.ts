@@ -1,18 +1,18 @@
 /** The by-hand ticket kinds: the settings and moves User sets on a ticket outside a job, as the `ticket` verbs did in place. */
-import { TicketBodyUtil }                         from '../../adapters/utils/TicketBodyUtil.ts';
 import type { AgentAssignment, ReviewBarStarted } from '../../domain/tracker-model/@types/BoardChanges.ts';
 import type { Ticket, TicketStatus }              from '../../domain/tracker-model/@types/Ticket.ts';
+import { Playbook }                               from '../../domain/tracker-model/Playbook.ts';
 import type { ControlCommandOf as CommandOf }     from '../../shared/@types/ControlCommand.ts';
 import type { BoardTransaction }                  from '../tracker/BoardTransaction.ts';
 import { ticketIdOfReference }                    from './ControlTicketLookup.ts';
 
 /**
- * A reviewer's `rereview` hands the ticket's slot to the next reviewer. The round is the one a reviewer states for itself: the `## Review`
- * sections already in the ticket, plus one.
+ * A reviewer's `rereview` hands the ticket's slot to the next reviewer. The round is read from the log as Hephaestus's launches read it, the
+ * re-review just logged counting as one.
  */
 export function reviewBarStartedFor(change: BoardTransaction, ticket: Readonly<Ticket>, request: AgentAssignment | null): ReviewBarStarted | null {
   if (request === null) return null;
-  const round = TicketBodyUtil.nextReviewRoundOf(ticket.body);
+  const round = Playbook.nextReviewRoundFromLogOf(ticket.frontmatter.id, change.board.logRecordsSoFar());
   return change.board.startReviewBar(ticket.frontmatter.id, { round, ...request }, change.at);
 }
 

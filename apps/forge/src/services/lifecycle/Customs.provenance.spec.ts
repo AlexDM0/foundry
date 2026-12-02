@@ -91,7 +91,7 @@ function reviewerSubject(findings: readonly Record<string, unknown>[], logRecord
     worktreePath: repositoryDirectory,
     startCommit:  START_COMMIT,
     report:       {
-      role: 'reviewer', headCommit: HEAD_COMMIT, claims: [], findings, reviewText: 'Example review.'
+      role: 'reviewer', headCommit: HEAD_COMMIT, claims: [], findings
     },
     ticketBody:          TICKET_BODY,
     contentHashAtLaunch: '0123456789abcdef',

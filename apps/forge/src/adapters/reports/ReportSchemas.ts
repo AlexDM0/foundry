@@ -54,7 +54,6 @@ const BUILDER_REPORT_PROPERTIES: Readonly<Record<string, JsonSchema>> = {
   }, ['item', 'state', 'evidence'])),
   alsoFixed:         listOf(closedObject({ summary: TEXT, files: listOf(TEXT), evidence: TEXT })),
   gates:             listOf(closedObject({ name: TEXT, commit: COMMIT_SHA })),
-  handoff:           TEXT,
   blockedReason:     NULLABLE_TEXT,
   cannotBuildReason: NULLABLE_TEXT,
 };
@@ -66,7 +65,8 @@ const BLOCKED_NEEDS_ITS_REASON: JsonSchema = {
 
 /**
  * `blocked` stays for a session that cannot continue at all, with a reason; a question is asked live, so there is no `blockedOn`. `gates`
- * claims each gate the agent ran green and the commit it passed on: never trusted, only held against HEAD before any gate runs.
+ * claims each gate the agent ran green and the commit it passed on: never trusted, only held against HEAD before any gate runs. A report
+ * carries no hand-over: forge needs none to work.
  */
 export const BUILDER_REPORT_SCHEMA: JsonSchema = {
   $schema: DRAFT_07,
@@ -99,14 +99,14 @@ const FILED_FINDING: JsonSchema = {
 const REVIEWER_REPORT_PROPERTIES: Readonly<Record<string, JsonSchema>> = {
   role:       { const: 'reviewer' },
   headCommit: COMMIT_SHA,
-  claims:     listOf(closedObject({
-    item: ACCEPTANCE_LABEL, result: { enum: REVIEW_CLAIM_RESULTS }, handoffContradicted: { type: 'boolean' }, note: SHORT_NOTE
-  })),
+  claims:     listOf(closedObject({ item: ACCEPTANCE_LABEL, result: { enum: REVIEW_CLAIM_RESULTS }, note: SHORT_NOTE })),
   findings:   listOf({ oneOf: [FIXED_FINDING, FILED_FINDING] }),
-  reviewText: TEXT,
 };
 
-/** There is no `file-ticket` outcome: a reviewer files its own out-of-scope findings through the Hatch. */
+/**
+ * There is no `file-ticket` outcome: a reviewer files its own out-of-scope findings through the Hatch. A report asks for no account of the
+ * review: what forge acts on is the claims and the findings.
+ */
 export const REVIEWER_REPORT_SCHEMA: JsonSchema = {
   $schema: DRAFT_07,
   title:   'reviewer report',

@@ -1,6 +1,7 @@
 /**
  * Review as an optional phase: without a pipeline `review` no reviewer launches and review work queues to merge; a review that does not
- * hold resumes the builder within the red-handoff bound.
+ * hold resumes its own reviewer, and one whose branch could not be brought up to the target resumes the builder, each within the
+ * red-handoff bound.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -25,13 +26,23 @@ function redResumedRecord(jobId: string): LogRecord {
   };
 }
 
-/** The builder `J1` built, then a review per entry that did not hold, each followed by the resumed builder that built again. */
-function failedReviewsRecords(failedReviews: number): LogRecord[] {
+/**
+ * The builder `J1` built, then a review per entry that ended `does-not-hold` before its reviewer, its branch not brought up to the target,
+ * so the ticket went back in progress; each followed by the resumed builder that built again.
+ */
+function returnedToTheBuilderRecords(returns: number): LogRecord[] {
   const records: LogRecord[] = [...finishedJobRecords('J1', 'build', '001', 'built')];
-  for (let review = 1; review <= failedReviews; review += 1) {
-    records.push(...finishedJobRecords(`R${review}`, 'review', '001', 'does-not-hold', review));
-    if (review < failedReviews) records.push(...finishedJobRecords(`B${review}`, 'build', '001', 'built'));
+  for (let review = 1; review <= returns; review += 1) {
+    records.push(...finishedJobRecords(`R${review}`, 'review', '001', 'does-not-hold'), ticketRecord('ticket-started', '001'));
+    if (review < returns) records.push(...finishedJobRecords(`B${review}`, 'build', '001', 'built'));
   }
+  return records;
+}
+
+/** The builder `J1` built, then reviews of round 1 that did not hold, each carried on by the next review job while the ticket stays in review. */
+function reviewsThatDidNotHoldRecords(reviews: number): LogRecord[] {
+  const records: LogRecord[] = [...finishedJobRecords('J1', 'build', '001', 'built')];
+  for (let review = 1; review <= reviews; review += 1) records.push(...finishedJobRecords(`R${review}`, 'review', '001', 'does-not-hold'));
   return records;
 }
 
@@ -69,29 +80,62 @@ describe('a pipeline without a review phase', () => {
 });
 
 describe('a review that does not hold', () => {
-  test('relaunches the builder in the same attempt, so its session is resumed', () => {
-    const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: failedReviewsRecords(1) }), FIXTURE_LIMITS);
+  test('relaunches the reviewer in the same round, so its own session fixes its findings, and launches no builder', () => {
+    const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-review')], logRecords: reviewsThatDidNotHoldRecords(1) }), FIXTURE_LIMITS);
+    expect(steps).toEqual([{
+      kind: 'launch-review', ticketId: '001', round: 1, target: 'main'
+    }]);
+  });
+
+  test('counts against the resumes of the review cycle, never the build cycle', () => {
+    const records = reviewsThatDidNotHoldRecords(1);
+    expect(Playbook.handoffCycleResumesOf({ kind: 'review', ticketIds: ['001'], attempt: 1 }, records)).toBe(1);
+    expect(Playbook.handoffCycleResumesOf({ kind: 'build', ticketIds: ['001'], attempt: 1 }, records)).toBe(0);
+    const withRed = [...records, launchedRecord('R2', 'review', ['001']), interruptedRecord('R2', 'handoff-red'), redResumedRecord('R2')];
+    expect(Playbook.handoffCycleResumesOf({ kind: 'review', ticketIds: ['001'], attempt: 1 }, withRed)).toBe(2);
+  });
+
+  test('with the real limits each of two reviews resumes the reviewer, the third parks the ticket red-resumes-spent, and an unhold relaunches it', () => {
+    const stepsAfter = (records: readonly LogRecord[]): unknown => Playbook.nextStepsOf(
+      factsWith({ tickets: [ticketOf('001', 'in-review')], logRecords: [...records] }),
+      FIXTURE_LIMITS
+    );
+    const resumedReview = [{
+      kind: 'launch-review', ticketId: '001', round: 1, target: 'main'
+    }];
+    expect(stepsAfter(reviewsThatDidNotHoldRecords(2))).toEqual(resumedReview);
+    expect(stepsAfter(reviewsThatDidNotHoldRecords(3))).toEqual([{ kind: 'park', ticketId: '001', cause: 'red-resumes-spent' }]);
+    expect(stepsAfter([...reviewsThatDidNotHoldRecords(3), ticketRecord('ticket-unheld', '001')])).toEqual(resumedReview);
+    expect(Playbook.handoffCycleResumesOf({ kind: 'review', ticketIds: ['001'], attempt: 1 }, [...reviewsThatDidNotHoldRecords(3), ticketRecord('ticket-unheld', '001')])).toBe(0);
+  });
+});
+
+describe('a review that ended before its reviewer', () => {
+  test('on a target conflict or a red merged gate relaunches the builder in the same attempt, so its session is resumed', () => {
+    const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: returnedToTheBuilderRecords(1) }), FIXTURE_LIMITS);
     expect(steps).toEqual([{
       kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main', target: 'main'
     }]);
   });
 
   test('counts against the red-handoff resumes of the build cycle', () => {
-    const records = failedReviewsRecords(1);
+    const records = returnedToTheBuilderRecords(1);
     expect(Playbook.handoffCycleResumesOf({ kind: 'build', ticketIds: ['001'], attempt: 1 }, records)).toBe(1);
     const withRed = [...records, launchedRecord('B1', 'build', ['001']), interruptedRecord('B1', 'handoff-red'), redResumedRecord('B1')];
     expect(Playbook.handoffCycleResumesOf({ kind: 'build', ticketIds: ['001'], attempt: 1 }, withRed)).toBe(2);
   });
 
-  test('parks the ticket once the review goes one past the resumes left, and an unhold starts a fresh attempt', () => {
+  test('parks the ticket once the return goes one past the resumes left, and an unhold starts a fresh attempt', () => {
     const records = [
       ...finishedJobRecords('J1', 'build', '001', 'built'),
       ...finishedJobRecords('R1', 'review', '001', 'does-not-hold'),
+      ticketRecord('ticket-started', '001'),
       launchedRecord('B1', 'build', ['001']),
       interruptedRecord('B1', 'handoff-red'),
       redResumedRecord('B1'),
       endedRecord('B1', 'built'),
       ...finishedJobRecords('R2', 'review', '001', 'does-not-hold', 2),
+      ticketRecord('ticket-started', '001'),
     ];
     const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: records }), FIXTURE_LIMITS);
     expect(steps).toEqual([{ kind: 'park', ticketId: '001', cause: 'red-resumes-spent' }]);
@@ -101,9 +145,9 @@ describe('a review that does not hold', () => {
     }]);
   });
 
-  test('with the real limits each of two reviews resumes the builder, and the third parks the ticket red-resumes-spent', () => {
-    const stepsAfter = (failedReviews: number): unknown => Playbook.nextStepsOf(
-      factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: failedReviewsRecords(failedReviews) }),
+  test('with the real limits each of two returns resumes the builder, and the third parks the ticket red-resumes-spent', () => {
+    const stepsAfter = (returns: number): unknown => Playbook.nextStepsOf(
+      factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: returnedToTheBuilderRecords(returns) }),
       FIXTURE_LIMITS
     );
     const resumedBuild = [{
@@ -111,23 +155,6 @@ describe('a review that does not hold', () => {
     }];
     expect(stepsAfter(1)).toEqual(resumedBuild);
     expect(stepsAfter(2)).toEqual(resumedBuild);
-    expect(stepsAfter(3)).toEqual([{ kind: 'park', ticketId: '001', cause: 'red-resumes-spent' }]);
-  });
-
-  test('ended before its reviewer on a target conflict or a red merged gate, resumes the builder and parks on the same bound', () => {
-    const withTargetCauses = (failedReviews: number): LogRecord[] => failedReviewsRecords(failedReviews).map((record, index) => (
-      record.kind === 'job-ended' && record.fields.outcome === 'does-not-hold'
-        ? { ...record, fields: { ...record.fields, cause: index % 2 === 0 ? 'target-conflict' : 'target-gate-red' } }
-        : record
-    ));
-    const stepsAfter = (failedReviews: number): unknown => Playbook.nextStepsOf(
-      factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: withTargetCauses(failedReviews) }),
-      FIXTURE_LIMITS
-    );
-    expect(Playbook.handoffCycleResumesOf({ kind: 'build', ticketIds: ['001'], attempt: 1 }, withTargetCauses(2))).toBe(2);
-    expect(stepsAfter(2)).toEqual([{
-      kind: 'launch-build', ticketId: '001', attempt: 1, base: 'main', target: 'main'
-    }]);
     expect(stepsAfter(3)).toEqual([{ kind: 'park', ticketId: '001', cause: 'red-resumes-spent' }]);
   });
 });

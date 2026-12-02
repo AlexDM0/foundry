@@ -61,7 +61,7 @@ interface PassFixture {
   deletions:   number;
   fixLines:    number;
   rebaseLines: number;
-  claims:      Array<[item: string, handoffContradicted: boolean]>;
+  claims:      string[];
   findings:    Array<[findingClass: string, severity: string]>;
 }
 
@@ -81,7 +81,7 @@ function recordPass(ticketId: string, taskId: number, pass: PassFixture): void {
       builderChangedFiles:     1,
       builderInsertions:       pass.insertions,
       builderDeletions:        pass.deletions,
-      claims:                  pass.claims.map(([item, handoffContradicted]) => ({ item, result: 'holds', handoffContradicted })),
+      claims:                  pass.claims.map((item) => ({ item, result: 'holds' })),
       findings:                pass.findings.map(([findingClass, severity]) => ({
         class: findingClass, severity, file: 'lib/example.ts', summary: 'An example finding', evidence: 'reading', outcome: 'fixed', commit: 'def5678',
       })),
@@ -128,7 +128,7 @@ async function fileTheBoard(): Promise<void> {
     deletions:   10,
     fixLines:    10,
     rebaseLines: 2,
-    claims:      [['A1', false], ['A2', true]],
+    claims:      ['A1', 'A2'],
     findings:    [['correctness', 'would-ship-a-bug'], ['test-gap', 'quality']],
   });
   recordPass(alpha.id, alphaSecondBar, {
@@ -138,7 +138,7 @@ async function fileTheBoard(): Promise<void> {
     deletions:   10,
     fixLines:    4,
     rebaseLines: 0,
-    claims:      [['A1', false], ['A2', false]],
+    claims:      ['A1', 'A2'],
     findings:    [['docs', 'nit']],
   });
   recordPass(beta.id, betaBar, {
@@ -148,7 +148,7 @@ async function fileTheBoard(): Promise<void> {
     deletions:   50,
     fixLines:    0,
     rebaseLines: 6,
-    claims:      [['A1', true]],
+    claims:      ['A1'],
     findings:    [['acceptance-gap', 'acceptance-fails']],
   });
   recordPass(delta.id, deltaBar, {
@@ -158,7 +158,7 @@ async function fileTheBoard(): Promise<void> {
     deletions:   300,
     fixLines:    0,
     rebaseLines: 0,
-    claims:      [['A1', false]],
+    claims:      ['A1'],
     findings:    [],
   });
 }
@@ -191,8 +191,6 @@ const ALPHA: ReviewStatisticsGroup = {
   afterCleanLastReview:          { deliveredTicketCount: 1, escapedBugCount: 1, escapedBugsPerDeliveredTicket: 1 },
   ticketsFiledFromReviewsCount:  1,
   claimCount:                    4,
-  handoffContradictedClaimCount: 1,
-  handoffContradictedShare:      0.25,
   fixLines:                      14,
   fixLinesPerTicket:             14,
   rebaseLines:                   2,
@@ -217,8 +215,6 @@ const BETA: ReviewStatisticsGroup = {
   afterCleanLastReview:          { deliveredTicketCount: 0, escapedBugCount: 0, escapedBugsPerDeliveredTicket: null },
   ticketsFiledFromReviewsCount:  0,
   claimCount:                    1,
-  handoffContradictedClaimCount: 1,
-  handoffContradictedShare:      1,
   fixLines:                      0,
   fixLinesPerTicket:             0,
   rebaseLines:                   6,
@@ -243,15 +239,13 @@ const DELTA: ReviewStatisticsGroup = {
   afterCleanLastReview:          { deliveredTicketCount: 0, escapedBugCount: 0, escapedBugsPerDeliveredTicket: null },
   ticketsFiledFromReviewsCount:  0,
   claimCount:                    1,
-  handoffContradictedClaimCount: 0,
-  handoffContradictedShare:      0,
   fixLines:                      0,
   fixLinesPerTicket:             0,
   rebaseLines:                   0,
   rebaseLinesPerTicket:          0,
 };
 
-/** Alpha and Delta: (2 + 1) rounds over 2 tickets, 500 review tokens over 1 serious finding, 1 of 5 claims contradicted. */
+/** Alpha and Delta: (2 + 1) rounds over 2 tickets, 500 review tokens over 1 serious finding. */
 const TICKET_TYPE: ReviewStatisticsGroup = {
   ticketCount:                   2,
   reviewPassCount:               3,
@@ -270,15 +264,13 @@ const TICKET_TYPE: ReviewStatisticsGroup = {
   afterCleanLastReview:          { deliveredTicketCount: 1, escapedBugCount: 1, escapedBugsPerDeliveredTicket: 1 },
   ticketsFiledFromReviewsCount:  1,
   claimCount:                    5,
-  handoffContradictedClaimCount: 1,
-  handoffContradictedShare:      0.2,
   fixLines:                      14,
   fixLinesPerTicket:             7,
   rebaseLines:                   2,
   rebaseLinesPerTicket:          1,
 };
 
-/** Beta and Delta: 100 review tokens over 2 tickets, 2500 builder tokens, 1 of 2 claims contradicted, 6 rebase lines over 2. */
+/** Beta and Delta: 100 review tokens over 2 tickets, 2500 builder tokens, 6 rebase lines over 2. */
 const HAIKU_LOW: ReviewStatisticsGroup = {
   ticketCount:                   2,
   reviewPassCount:               2,
@@ -297,15 +289,13 @@ const HAIKU_LOW: ReviewStatisticsGroup = {
   afterCleanLastReview:          { deliveredTicketCount: 0, escapedBugCount: 0, escapedBugsPerDeliveredTicket: null },
   ticketsFiledFromReviewsCount:  0,
   claimCount:                    2,
-  handoffContradictedClaimCount: 1,
-  handoffContradictedShare:      0.5,
   fixLines:                      0,
   fixLinesPerTicket:             0,
   rebaseLines:                   6,
   rebaseLinesPerTicket:          3,
 };
 
-/** All three: 4 rounds over 3 tickets, 600 review tokens over 2 serious findings, 2 of 6 claims contradicted, 14 fix lines over 3. */
+/** All three: 4 rounds over 3 tickets, 600 review tokens over 2 serious findings, 14 fix lines over 3. */
 const ALL: ReviewStatisticsGroup = {
   ticketCount:         3,
   reviewPassCount:     4,
@@ -328,8 +318,6 @@ const ALL: ReviewStatisticsGroup = {
   afterCleanLastReview:          { deliveredTicketCount: 1, escapedBugCount: 1, escapedBugsPerDeliveredTicket: 1 },
   ticketsFiledFromReviewsCount:  1,
   claimCount:                    6,
-  handoffContradictedClaimCount: 2,
-  handoffContradictedShare:      2 / 6,
   fixLines:                      14,
   fixLinesPerTicket:             14 / 3,
   rebaseLines:                   8,
@@ -338,15 +326,15 @@ const ALL: ReviewStatisticsGroup = {
 
 /**
  * The text column of each group above, figure by figure as the tables print them: counts, verdicts, classes, severities, serious
- * findings, tokens, the serious and the clean escapes, filed tickets, claims and the contradicted share, fix and rebase lines; written as
+ * findings, tokens, the serious and the clean escapes, filed tickets, claims, fix and rebase lines; written as
  * one line split on its spaces only to keep the rows short.
  */
-const ALPHA_CELLS     = '1 2 2.00 1 1 0 0 0 1 0 1 0 0 1 0 0 1 0 1 1 1 1.00 500 1000 500 0 0 - 1 1 1.00 1 4 25% 14.00 2.00'.split(' ');
-const BETA_CELLS      = '1 1 1.00 1 0 0 0 0 0 1 0 0 0 0 0 0 0 1 0 0 1 1.00 100 500 100 1 2 2.00 0 0 - 0 1 100% 0.00 6.00'.split(' ');
-const DELTA_CELLS     = '1 1 1.00 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.00 0 2000 - 0 0 - 0 0 - 0 1 0% 0.00 0.00'.split(' ');
-const TICKET_CELLS    = '2 3 1.50 1 1 1 0 0 1 0 1 0 0 1 0 0 1 0 1 1 1 0.50 250 1500 500 0 0 - 1 1 1.00 1 5 20% 7.00 1.00'.split(' ');
-const HAIKU_LOW_CELLS = '2 2 1.00 1 0 1 0 0 0 1 0 0 0 0 0 0 0 1 0 0 1 0.50 50 1250 100 1 2 2.00 0 0 - 0 2 50% 0.00 3.00'.split(' ');
-const ALL_CELLS       = '3 4 1.33 2 1 1 0 0 1 1 1 0 0 1 0 0 1 1 1 1 2 0.67 200 1167 300 1 2 2.00 1 1 1.00 1 6 33% 4.67 2.67'.split(' ');
+const ALPHA_CELLS     = '1 2 2.00 1 1 0 0 0 1 0 1 0 0 1 0 0 1 0 1 1 1 1.00 500 1000 500 0 0 - 1 1 1.00 1 4 14.00 2.00'.split(' ');
+const BETA_CELLS      = '1 1 1.00 1 0 0 0 0 0 1 0 0 0 0 0 0 0 1 0 0 1 1.00 100 500 100 1 2 2.00 0 0 - 0 1 0.00 6.00'.split(' ');
+const DELTA_CELLS     = '1 1 1.00 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.00 0 2000 - 0 0 - 0 0 - 0 1 0.00 0.00'.split(' ');
+const TICKET_CELLS    = '2 3 1.50 1 1 1 0 0 1 0 1 0 0 1 0 0 1 0 1 1 1 0.50 250 1500 500 0 0 - 1 1 1.00 1 5 7.00 1.00'.split(' ');
+const HAIKU_LOW_CELLS = '2 2 1.00 1 0 1 0 0 0 1 0 0 0 0 0 0 0 1 0 0 1 0.50 50 1250 100 1 2 2.00 0 0 - 0 2 0.00 3.00'.split(' ');
+const ALL_CELLS       = '3 4 1.33 2 1 1 0 0 1 1 1 0 0 1 0 0 1 1 1 1 2 0.67 200 1167 300 1 2 2.00 1 1 1.00 1 6 4.67 2.67'.split(' ');
 
 /** Each table: its title, its header cells, and each figure row's cells split on the column gaps. */
 function tablesOf(text: string): Array<{ title: string; header: string[]; columns: string[][] }> {
@@ -415,6 +403,7 @@ describeWhenGitIsRecorded('review-stats', () => {
       { title: 'By builder model and effort', header: ['opus/medium', 'haiku/low'], columns: [ALPHA_CELLS, HAIKU_LOW_CELLS] },
     ]);
     expect(output.split('\n').at(-1)).toBe('5 tickets have no recorded review and are left out.');
+    expect(output).not.toContain('contradicting');
   });
 
   test('it takes no lock and leaves every tracker file, progress.json and log.jsonl among them, byte-identical', async () => {

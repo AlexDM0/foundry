@@ -1,12 +1,14 @@
 /**
  * The release trusts this reading to tell a review that accounted for every Acceptance item from one that skipped one, so the item and
- * section rules are pinned, and no body, however malformed, throws.
+ * section rules are pinned against the claims of the newest review record, and no body, however malformed, throws.
  */
 import { describe, expect, test } from 'bun:test';
 
+import type { ReviewClaim } from '../../../domain/tracker-model/@types/ReviewRecord.ts';
+
 import { TicketAcceptanceUtil } from './TicketAcceptanceUtil.ts';
 
-const { acceptanceItemsOf, latestReviewLinesOf, acceptanceVerdictOf } = TicketAcceptanceUtil;
+const { acceptanceItemsOf, acceptanceVerdictOf } = TicketAcceptanceUtil;
 const { sectionsOf } = TicketAcceptanceUtil;
 
 const ACCEPTANCE = [
@@ -100,80 +102,60 @@ describe('sectionsOf', () => {
   });
 });
 
-describe('latestReviewLinesOf', () => {
-  test('reads only the last Review, bullets and dashes dropped', () => {
-    const body = bodyWith(ACCEPTANCE, '## Review', 'A1 does not hold — missing', '', '## Review', '- A1 holds — Export.spec.ts › names the author', 'A2 waived: moved', '');
-    expect(latestReviewLinesOf(body)).toEqual([
-      { label: 'A1', verdict: 'holds', text: 'Export.spec.ts › names the author' },
-      { label: 'A2', verdict: 'waived', text: 'moved' },
-    ]);
-  });
-});
-
 describe('acceptanceVerdictOf', () => {
-  test('an Acceptance with no numbered item is unnumbered, as is a body with none at all', () => {
-    expect(acceptanceVerdictOf(bodyWith('## Acceptance', '', 'The export works.', ''))).toEqual({ verdict: 'unnumbered' });
-    expect(acceptanceVerdictOf('')).toEqual({ verdict: 'unnumbered' });
+  const claimsOf = (...results: Array<[item: string, result: ReviewClaim['result']]>): ReviewClaim[] => results.map(([item, result]) => ({ item, result }));
+
+  test('an Acceptance with no numbered item is unnumbered, as is a text with none at all', () => {
+    expect(acceptanceVerdictOf(bodyWith('## Acceptance', '', 'The export works.', ''), [])).toEqual({ verdict: 'unnumbered' });
+    expect(acceptanceVerdictOf('', [])).toEqual({ verdict: 'unnumbered' });
   });
 
-  test('every item holding is accounted for', () => {
-    const body = bodyWith(ACCEPTANCE, '## Review', 'A1 holds — probe', 'A2 holds — probe', 'A3 holds — probe', '');
-    expect(acceptanceVerdictOf(body)).toEqual({ verdict: 'accounted-for' });
+  test('every item holding in the newest review record is accounted for', () => {
+    expect(acceptanceVerdictOf(ACCEPTANCE, claimsOf(['A1', 'holds'], ['A2', 'holds'], ['A3', 'holds']))).toEqual({ verdict: 'accounted-for' });
   });
 
-  test('an item without a line, or with a does-not-hold line beside a holds one, is unaccounted', () => {
-    const body = bodyWith(ACCEPTANCE, '## Review', 'A1 holds — probe', 'A2 holds — probe', 'A2 does not hold — the header is blank', '');
-    expect(acceptanceVerdictOf(body)).toEqual({ verdict: 'unaccounted', labels: ['A2', 'A3'] });
+  test('an item without a claim, or with a does-not-hold claim beside a holds one, is unaccounted', () => {
+    const claims = claimsOf(['A1', 'holds'], ['A2', 'holds'], ['A2', 'does-not-hold']);
+    expect(acceptanceVerdictOf(ACCEPTANCE, claims)).toEqual({ verdict: 'unaccounted', labels: ['A2', 'A3'] });
   });
 
-  test('a ticket with no Review leaves every item unaccounted', () => {
-    expect(acceptanceVerdictOf(bodyWith(ACCEPTANCE))).toEqual({ verdict: 'unaccounted', labels: ['A1', 'A2', 'A3'] });
+  test('a ticket with no review record leaves every item unaccounted, and a waiver still proposed does not account for one', () => {
+    expect(acceptanceVerdictOf(ACCEPTANCE, [])).toEqual({ verdict: 'unaccounted', labels: ['A1', 'A2', 'A3'] });
+    const proposed = claimsOf(['A1', 'holds'], ['A2', 'holds'], ['A3', 'waiver-proposed']);
+    expect(acceptanceVerdictOf(ACCEPTANCE, proposed)).toEqual({ verdict: 'unaccounted', labels: ['A3'] });
   });
 
-  test('reads the `## Review <round>` sections a review job\'s code writes, the latest round counting', () => {
-    const latestRound = ['## Review 2', '- A1 holds — probe', '- A2 holds', '- A3 holds', ''];
-    const body = bodyWith(ACCEPTANCE, '## Review 1', 'A1 holds', 'A2 holds', 'A3 holds', '', ...latestRound);
-    expect(acceptanceVerdictOf(body)).toEqual({ verdict: 'accounted-for' });
-    const shorterLatestRound = bodyWith(ACCEPTANCE, '## Review 1', 'A1 holds', 'A2 holds', 'A3 holds', '', '## Review 2', 'A1 holds', '');
-    expect(acceptanceVerdictOf(shorterLatestRound)).toEqual({ verdict: 'unaccounted', labels: ['A2', 'A3'] });
+  test('a review section written in the body accounts for nothing: only the record does', () => {
+    const body = bodyWith(ACCEPTANCE, '## Review', 'A1 holds', 'A2 holds', 'A3 holds', '');
+    expect(acceptanceVerdictOf(body, [])).toEqual({ verdict: 'unaccounted', labels: ['A1', 'A2', 'A3'] });
   });
 
-  test('an earlier round holding an item does not account for it in the latest', () => {
-    const body = bodyWith(ACCEPTANCE, '## Review', 'A1 holds', 'A2 holds', 'A3 holds', '', '## Review', 'A1 holds', 'A2 holds', '');
-    expect(acceptanceVerdictOf(body)).toEqual({ verdict: 'unaccounted', labels: ['A3'] });
-  });
-
-  test('a waiver only the Review makes is named with its reason', () => {
-    const body = bodyWith(ACCEPTANCE, '## Review', 'A1 holds', 'A2 holds', 'A3 waived — the footer moved to Example Agency', '');
-    expect(acceptanceVerdictOf(body)).toEqual({ verdict: 'waived-in-review-only', waivers: [{ label: 'A3', reason: 'the footer moved to Example Agency' }] });
+  test('a waiver only the review claims is named', () => {
+    expect(acceptanceVerdictOf(ACCEPTANCE, claimsOf(['A1', 'holds'], ['A2', 'holds'], ['A3', 'waived']))).toEqual({ verdict: 'waived-in-review-only', labels: ['A3'] });
   });
 
   test('a gap outranks a waiver', () => {
-    const body = bodyWith(ACCEPTANCE, '## Review', 'A1 holds', 'A3 waived — moved', '');
-    expect(acceptanceVerdictOf(body)).toEqual({ verdict: 'unaccounted', labels: ['A2'] });
+    expect(acceptanceVerdictOf(ACCEPTANCE, claimsOf(['A1', 'holds'], ['A3', 'waived']))).toEqual({ verdict: 'unaccounted', labels: ['A2'] });
   });
 
-  test('an item the Acceptance marks waived is accounted for whatever the Review says', () => {
-    const body = bodyWith(
-      '## Acceptance', '', 'A1. Holds.', 'A2. Holds.', 'A3. Waived: the footer moved', '',
-      '## Review', 'A1 holds', 'A2 holds', 'A3 waived — the footer moved', '',
-    );
-    expect(acceptanceVerdictOf(body)).toEqual({ verdict: 'accounted-for' });
+  test('an item the Acceptance marks waived is accounted for whatever the review claims', () => {
+    const acceptance = bodyWith('## Acceptance', '', 'A1. Holds.', 'A2. Holds.', 'A3. Waived: the footer moved', '');
+    expect(acceptanceVerdictOf(acceptance, claimsOf(['A1', 'holds'], ['A2', 'holds'], ['A3', 'does-not-hold']))).toEqual({ verdict: 'accounted-for' });
   });
 
   /** As CommonMark reads it: only a fence of the opening character, at least as long and with nothing after it, closes one. */
   test('a fence of the other character, a shorter one or one with an info string inside a fence closes nothing', () => {
-    const mixedFences = ['## Acceptance', 'A1. works', '## Brief', '~~~markdown', '```ts', 'code', '~~~', '## Review', '- A1 holds', ''].join('\n');
-    expect(acceptanceVerdictOf(mixedFences)).toEqual({ verdict: 'accounted-for' });
+    const mixedFences = ['## Acceptance', 'A1. works', '## Brief', '~~~markdown', '```ts', 'code', '~~~', ''].join('\n');
+    expect(acceptanceVerdictOf(mixedFences, claimsOf(['A1', 'holds']))).toEqual({ verdict: 'accounted-for' });
     const nestedFences = ['## Brief', '````markdown', '```', '## Acceptance', 'A9. Quoted.', '```ts', '````', '## Review', 'A1 holds', ''].join('\n');
     expect(sectionsOf(nestedFences).map(({ heading }) => heading)).toEqual(['Brief', 'Review']);
   });
 
-  test('a malformed body is a verdict, never a throw', () => {
-    for (const body of ['## Acceptance', '## Acceptance\nA1.', '```\n## Review\nA1 holds', '\r\n## Acceptance\r\nA1. Holds.\r\n## Review\r\nA1 holds\r\n']) {
-      expect(() => acceptanceVerdictOf(body)).not.toThrow();
+  test('a malformed text is a verdict, never a throw', () => {
+    for (const body of ['## Acceptance', '## Acceptance\nA1.', '```\n## Acceptance\nA1. Holds.', '\r\n## Acceptance\r\nA1. Holds.\r\n']) {
+      expect(() => acceptanceVerdictOf(body, claimsOf(['A1', 'holds']))).not.toThrow();
     }
-    expect(acceptanceVerdictOf('## Acceptance\r\nA1. Holds.\r\n## Review\r\nA1 holds\r\n')).toEqual({ verdict: 'accounted-for' });
+    expect(acceptanceVerdictOf('## Acceptance\r\nA1. Holds.\r\n', claimsOf(['A1', 'holds']))).toEqual({ verdict: 'accounted-for' });
   });
 });
 

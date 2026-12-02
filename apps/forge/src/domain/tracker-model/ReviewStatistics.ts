@@ -46,8 +46,6 @@ export interface ReviewStatisticsGroup {
   afterCleanLastReview:          EscapedBugCounts;
   ticketsFiledFromReviewsCount:  number;
   claimCount:                    number;
-  handoffContradictedClaimCount: number;
-  handoffContradictedShare:      number | null;
   fixLines:                      number;
   fixLinesPerTicket:             number;
   rebaseLines:                   number;
@@ -207,7 +205,6 @@ function groupStatisticsOf(members: readonly RecordedTicket[]): ReviewStatistics
   const seriousFindingCount           = sumOf(passes.map(seriousFindingCountOf));
   const reviewTokens                  = sumOf(members.map((recorded) => recorded.reviewTokens));
   const builderTokens                 = sumOf(members.map((recorded) => recorded.builderTokens));
-  const handoffContradictedClaimCount = claims.filter((claim) => claim.handoffContradicted).length;
   const fixLines                      = sumOf(passes.map((pass) => pass.fields.fixReworkedCodeLines));
   const rebaseLines                   = sumOf(passes.map((pass) => pass.fields.rebaseReworkedCodeLines));
   const deliveredTickets              = members.filter((recorded) => recorded.ticket.frontmatter.status === 'delivered');
@@ -229,8 +226,6 @@ function groupStatisticsOf(members: readonly RecordedTicket[]): ReviewStatistics
     afterCleanLastReview:          escapedBugCountsOf(deliveredTickets.filter((recorded) => !recorded.lastReviewWasSerious)),
     ticketsFiledFromReviewsCount:  sumOf(members.map((recorded) => recorded.ticketsFiledFromReviews)),
     claimCount:                    claims.length,
-    handoffContradictedClaimCount,
-    handoffContradictedShare:      ratioOf(handoffContradictedClaimCount, claims.length),
     fixLines,
     fixLinesPerTicket:             perTicket(fixLines),
     rebaseLines,

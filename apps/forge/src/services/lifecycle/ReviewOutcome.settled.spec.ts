@@ -1,7 +1,7 @@
 /**
- * A verified and gated review pass settled by code over recorded git scenarios and a Board in memory: each outcome makes its one move (back to
- * a fixer, a fresh reviewer, the merge queue, or a waiver proposal to User, acted on in Hephaestus's next pass), a grant with missing or
- * unreadable proposals waives nothing, and the pipeline's review sets the rework threshold. An unrecorded git call fails the case.
+ * A review pass settled by code over recorded git and a Board in memory: each outcome makes its one move (its own reviewer, a fresh one, the
+ * merge queue, or a waiver for User), nothing but a granted waiver is written into the ticket, a grant with unreadable proposals waives
+ * nothing, and the pipeline's review sets the rework threshold. An unrecorded git call fails the case.
  */
 
 import { rmSync, writeFileSync } from 'node:fs';
@@ -129,14 +129,12 @@ function reviewJobAtRound(round: number): string {
 }
 
 function claim(item: string, result: string, note = ''): Record<string, unknown> {
-  return {
-    item, result, handoffContradicted: false, note
-  };
+  return { item, result, note };
 }
 
 function report(claims: readonly Record<string, unknown>[], findings: readonly Record<string, unknown>[] = []): Record<string, unknown> {
   return {
-    role: 'reviewer', headCommit, claims, findings, reviewText: 'Example review by Alex Example.'
+    role: 'reviewer', headCommit, claims, findings
   };
 }
 
@@ -206,14 +204,16 @@ afterEach(() => {
 });
 
 describeWhenGitIsRecorded('a review pass settled by code', () => {
-  test('a pass that changed nothing is committed by code, written as its Review, recorded, and queued to merge on its target', () => {
+  test('a pass that changed nothing is committed by code, recorded with its claims, written into no ticket, and queued to merge on its target', () => {
     const jobId = reviewJobAtRound(1);
+    const bodyBefore = ticketBody();
     const outcome = settle(jobId, report([claim('A1', 'holds'), claim('A2', 'holds')]));
 
     expect(outcome.move).toBe('merge-queued');
     expect(outcome.headCommit).toBe(COMMITTED_BY_CODE);
     expect(outcome.reworkedLines).toBe(0);
-    expect(ticketBody()).toContain('## Review 1\n\nExample review by Alex Example.\n\n- A1 holds\n- A2 holds\n');
+    expect(ticketBody()).toBe(bodyBefore);
+    expect(recordsOfKind('review-recorded')[0]?.fields.claims).toEqual([{ item: 'A1', result: 'holds' }, { item: 'A2', result: 'holds' }]);
     expect(recordsOfKind('review-recorded').map((record) => record.fields.verdict)).toEqual(['released']);
     expect(board.ticketIsMergeQueued('001')).toBe(true);
     expect(recordsOfKind('merge-queued').map((record) => [record.ticketId, record.fields.target])).toEqual([['001', target]]);
@@ -254,12 +254,32 @@ describeWhenGitIsRecorded('a review pass settled by code', () => {
     expect(recordsOfKind('review-recorded')[0]?.fields).toMatchObject({ reviewStartCommit, totalReworkedCodeLines: 1, rebaseReworkedCodeLines: 0 });
   });
 
-  test('a claim that does not hold is a failed pass back to a fixer: the job ends does-not-hold and the ticket goes back in progress', () => {
+  test('a claim that does not hold stays with its reviewer: the job ends does-not-hold, the ticket stays in review, and the next pass relaunches the round', () => {
     const jobId = reviewJobAtRound(1);
     expect(settle(jobId, report([claim('A1', 'holds'), claim('A2', 'does-not-hold')])).move).toBe('fixer');
     expect(recordsOfKind('job-ended').map((record) => record.fields.outcome)).toEqual(['does-not-hold']);
-    expect(board.tickets()[0]?.frontmatter.status).toBe('in-progress');
+    expect(board.tickets()[0]?.frontmatter.status).toBe('in-review');
     expect(board.ticketIsMergeQueued('001')).toBe(false);
+    expect(followThePlaybook().steps.filter((step) => step.kind === 'launch-review' || step.kind === 'launch-build')).toEqual([{
+      kind: 'launch-review', ticketId: '001', round: 1, target
+    }]);
+    expect(board.jobs().find((job) => job.kind === 'review')).toMatchObject({ role: 'reviewer', attempt: 1 });
+    expect(board.jobs().some((job) => job.kind === 'build')).toBe(false);
+  });
+
+  test('the reviewer\'s own fix over the re-review threshold gets a new reviewer one round on', () => {
+    settle(reviewJobAtRound(1), report([claim('A1', 'holds'), claim('A2', 'does-not-hold')]));
+    followThePlaybook();
+    const fixingReviewer = board.jobs().find((job) => job.kind === 'review');
+    if (fixingReviewer === undefined) throw new Error('No reviewer was relaunched for its own fix.');
+    expect(fixingReviewer).toMatchObject({ role: 'reviewer', attempt: 1 });
+    for (const state of ['preparing', 'running', 'in-customs', 'gating'] as const) board.moveJob(fixingReviewer.id, state, AT);
+    branchAt(GIT_SCENARIOS.REVIEW_WITH_MANY_REWORKED_LINES, FIX_COMMIT);
+
+    expect(settle(fixingReviewer.id, report([claim('A1', 'holds'), claim('A2', 'holds')]))).toMatchObject({ move: 'fresh-reviewer', reworkedLines: OVER_THRESHOLD_LINES });
+    followThePlaybook();
+    const newReviewer = board.jobs().find((job) => job.kind === 'review');
+    expect(newReviewer).toMatchObject({ role: 're-reviewer', attempt: 2 });
   });
 
   test('over-threshold rework with a granted round ends round-granted, and the policy launches a fresh re-reviewer one round on', () => {
@@ -366,14 +386,14 @@ describeWhenGitIsRecorded('a review pass settled by code', () => {
     expect(recordsOfKind('merge-queued')).toEqual([]);
   });
 
-  test('refusing the waiver is a failed pass back to a fixer', () => {
+  test('refusing the waiver ends the pass as one that does not hold, which its reviewer fixes, the ticket staying in review', () => {
     const jobId = reviewJobAtRound(1);
     settle(jobId, report([claim('A1', 'holds'), claim('A2', 'waiver-proposed', 'The export was retired')]));
     answerTheWaiver('Refuse: the export stays', GATED_TREE);
 
     expect(ticketBody()).not.toContain('Waived:');
     expect(recordsOfKind('job-ended').map((record) => [record.fields.outcome, record.fields.cause])).toEqual([['does-not-hold', 'waiver-refused']]);
-    expect(board.tickets()[0]?.frontmatter.status).toBe('in-progress');
+    expect(board.tickets()[0]?.frontmatter.status).toBe('in-review');
     expect(board.ticketIsMergeQueued('001')).toBe(false);
   });
 
@@ -398,7 +418,7 @@ describeWhenGitIsRecorded('a review pass settled by code', () => {
     });
   }
 
-  test('granting the waiver when its proposals file is gone waives nothing and fails closed back to a fixer', () => {
+  test('granting the waiver when its proposals file is gone waives nothing and fails closed back to its reviewer', () => {
     const jobId = reviewJobAtRound(1);
     settle(jobId, report([claim('A1', 'holds'), claim('A2', 'waiver-proposed', 'The export was retired')]));
     rmSync(join(jobFolder, 'waiver-proposals.json'));

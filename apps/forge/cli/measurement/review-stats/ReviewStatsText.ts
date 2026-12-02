@@ -34,10 +34,6 @@ function tokenText(tokens: number | null): string {
   return tokens === null ? NO_VALUE : String(Math.round(tokens));
 }
 
-function shareText(share: number | null): string {
-  return share === null ? NO_VALUE : `${Math.round(share * 100)}%`;
-}
-
 function escapedBugFigures(label: string, countsOf: (statistics: ReviewStatisticsGroup) => EscapedBugCounts): Array<[string, FigureCell]> {
   return [
     [`delivered, last review ${label}`, (statistics) => String(countsOf(statistics).deliveredTicketCount)],
@@ -66,7 +62,6 @@ const FIGURES: ReadonlyArray<[string, FigureCell]> = [
   ...escapedBugFigures('clean', (statistics) => statistics.afterCleanLastReview),
   ['tickets filed from reviews', (statistics) => String(statistics.ticketsFiledFromReviewsCount)],
   ['claims', (statistics) => String(statistics.claimCount)],
-  ['claims contradicting the handoff', (statistics) => shareText(statistics.handoffContradictedShare)],
   ['fix lines per ticket', (statistics) => rateText(statistics.fixLinesPerTicket)],
   ['rebase lines per ticket', (statistics) => rateText(statistics.rebaseLinesPerTicket)],
 ];

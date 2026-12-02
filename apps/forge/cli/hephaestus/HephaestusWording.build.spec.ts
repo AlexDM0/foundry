@@ -140,8 +140,10 @@ describe('the build prompt\'s branch rule', () => {
   });
 });
 
-// A review that did not hold resumes the builder's session: it is handed the findings, never the whole build prompt again.
-describe('the first line of a builder resumed after its review', () => {
+// A review that does not hold resumes its own reviewer, told the items and findings of its record, never its brief again; only a branch that
+// could not be brought up to the target before the review resumes the builder.
+describe('the first line of a reviewer resumed after its own review', () => {
+  const reviewJob = { ...BUILD_JOB, kind: 'review', role: 'reviewer' } as unknown as Readonly<Job>;
   const facts: JobLaunchFacts = {
     tickets: [{
       id: '012', title: 'Example basket total', body: '## Acceptance\nA1. Example basket adds up.\n', branch: 'ticket-012'
@@ -149,34 +151,90 @@ describe('the first line of a builder resumed after its review', () => {
     checksLine:             'bun test',
     gates:                  GATES,
     earlierSessionReplaced: false,
-    reviewFindings:         { reviewSection: '## Review 1\n\n- A1 does-not-hold — the example total is off by one', resume: 1, resumesAllowed: 2 },
-    confinement:            'confined',
-    intake:                 null,
-    airlock:                null,
-    assistant:              null,
-    instructions:           BUILD_INSTRUCTIONS,
+    reviewFindings:         {
+      round:           1,
+      itemsNotHolding: ['A1'],
+      findings:        [{
+        class:         'acceptance-gap',
+        severity:      'acceptance-fails',
+        file:          'src/Basket.ts',
+        summary:       'The example total is off by one',
+        evidence:      'probe',
+        outcome:       'filed',
+        filedTicketId: '014',
+      }],
+      resume:         1,
+      resumesAllowed: 2,
+    },
+    confinement:  'confined',
+    intake:       null,
+    airlock:      null,
+    assistant:    null,
+    instructions: readFileSync(resourceFilePathOf('prompts', 'ReviewPrompt.md'), 'utf8'),
   };
-  const message = HephaestusWording.launchTextOf(BUILD_JOB, facts, PROMPT_FILLS).firstMessage;
+  const message = HephaestusWording.launchTextOf(reviewJob, facts, PROMPT_FILLS).firstMessage;
 
-  test('carries the review\'s findings and the resume count, and not the build prompt', () => {
-    expect(message).toContain('The review of #012 found a claim that does not hold');
-    expect(message).toContain('(resume 1 of 2)');
-    expect(message).toContain('- A1 does-not-hold — the example total is off by one');
-    expect(message).not.toContain('Pass every gate on your final commit');
+  test('carries the items that do not hold, its findings and the resume count, and not the review prompt', () => {
+    expect(message).toContain('Your review of #012, round 1, does not hold, so your session is resumed to fix it yourself (resume 1 of 2).');
+    expect(message).toContain('These Acceptance items do not hold: A1.');
+    expect(message).toContain('- acceptance-gap in src/Basket.ts: The example total is off by one (filed as #014)');
+    expect(message).not.toContain('{{');
   });
+});
 
-  test('after a conflicted target merge, names the target tip and each conflicted file, and not the review findings', () => {
-    const conflictMessage = HephaestusWording.launchTextOf(BUILD_JOB, {
-      ...facts,
-      reviewFindings: {
-        ...facts.reviewFindings ?? { reviewSection: '', resume: 1, resumesAllowed: 2 },
-        targetCatchUp: { kind: 'conflict', targetTip: 'example-target-tip', conflictedFiles: ['src/Basket.ts', 'docs/basket.md'] },
-      },
-    }, PROMPT_FILLS).firstMessage;
+describe('the first line of a builder resumed before its review', () => {
+  const facts: JobLaunchFacts = {
+    tickets: [{
+      id: '012', title: 'Example basket total', body: '## Acceptance\nA1. Example basket adds up.\n', branch: 'ticket-012'
+    }],
+    checksLine:             'bun test',
+    gates:                  GATES,
+    earlierSessionReplaced: false,
+    targetCatchUp:          {
+      handover:       { kind: 'conflict', targetTip: 'example-target-tip', conflictedFiles: ['src/Basket.ts', 'docs/basket.md'] },
+      resume:         1,
+      resumesAllowed: 2,
+    },
+    confinement:  'confined',
+    intake:       null,
+    airlock:      null,
+    assistant:    null,
+    instructions: BUILD_INSTRUCTIONS,
+  };
+
+  test('after a conflicted target merge, names the target tip and each conflicted file, and not the build prompt', () => {
+    const conflictMessage = HephaestusWording.launchTextOf(BUILD_JOB, facts, PROMPT_FILLS).firstMessage;
     expect(conflictMessage).toContain('Merge `example-target-tip` into your branch');
     expect(conflictMessage).toContain('- src/Basket.ts\n- docs/basket.md');
     expect(conflictMessage).toContain('resume 1 of 2');
-    expect(conflictMessage).not.toContain('found a claim that does not hold');
+    expect(conflictMessage).not.toContain('Pass every gate on your final commit');
+  });
+
+  test('with no catch-up kept, is told to carry on with its work', () => {
+    const message = HephaestusWording.launchTextOf(BUILD_JOB, { ...facts, targetCatchUp: { handover: null, resume: 1, resumesAllowed: 2 } }, PROMPT_FILLS).firstMessage;
+    expect(message).toBe('Your session on #012 is resumed (resume 1 of 2). Carry on with the work, commit, and end with your report again.');
+  });
+});
+
+// The answer to a question that outlived its job is in no ticket: the next agent of the ticket reads it in its first message.
+describe('the answers to questions an earlier agent asked', () => {
+  test('follow the first message of the next builder, and nothing follows with none', () => {
+    const facts: JobLaunchFacts = {
+      tickets: [{
+        id: '012', title: 'Example basket total', body: '## Acceptance\nA1. Example basket adds up.\n', branch: 'ticket-012'
+      }],
+      checksLine:             'bun test',
+      gates:                  GATES,
+      earlierSessionReplaced: false,
+      confinement:            'confined',
+      intake:                 null,
+      airlock:                null,
+      assistant:              null,
+      instructions:           BUILD_INSTRUCTIONS,
+    };
+    const answered = HephaestusWording.launchTextOf(BUILD_JOB, { ...facts, outlivedAnswers: [{ 'Which currency?': 'Euro, by Alex Example.' }] }, PROMPT_FILLS).firstMessage;
+    expect(answered.endsWith('User\'s answers:\n\nQuestion: Which currency?\nAnswer: Euro, by Alex Example.')).toBe(true);
+    expect(HephaestusWording.launchTextOf(BUILD_JOB, facts, PROMPT_FILLS).firstMessage).not.toContain('User\'s answers');
   });
 });
 

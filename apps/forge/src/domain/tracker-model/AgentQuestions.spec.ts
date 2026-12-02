@@ -1,7 +1,7 @@
 /**
- * An agent's question through its life on the Board: `decide`'s letters resolve to the agent's own labels and a malformed choice is refused
- * before anything is written; an answer frees a job waiting on it alone; a question of a ticket job ended `replaced` or `stopped` holds the
- * ticket `awaiting answer (E<n>)` until answered; and a question incident escalates with exactly the agent's words.
+ * An agent's question on the Board: `decide`'s letters resolve to the agent's own labels, a malformed choice refused before any write; an
+ * answer frees a job waiting on it alone; a question of a ticket job ended `replaced` or `stopped` holds the ticket `awaiting answer (E<n>)`,
+ * its answer kept in the log and never in the ticket; and a question incident escalates with exactly the agent's words.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -96,16 +96,19 @@ describe('answering in decide\'s forms', () => {
 });
 
 describe('a question that outlives its job', () => {
-  test.each(['replaced', 'stopped'] as const)('a build job ended %s holds its ticket awaiting the answer, which goes under ## Questions', (outcome) => {
+  test.each(['replaced', 'stopped'] as const)('a build job ended %s holds its ticket awaiting the answer, which goes into the log and not into the ticket', (outcome) => {
     const { board } = boardWithAWaitingJob();
     board.endJob('J1', { outcome }, AT);
 
     expect(board.decisionById('E1')).toMatchObject({ jobId: null, ticketIds: ['001'] });
     expect(ticketOf(board).frontmatter.hold).toBe('awaiting answer (E1)');
 
+    const bodyBefore = ticketOf(board).body;
     const answered = board.answerDecisionInForm('E1', { form: 'letters', choices: ['a', 'b'] }, AT);
     expect(ticketOf(board).frontmatter.hold).toBeUndefined();
-    expect(ticketOf(board).body).toBe(`\n## Questions\n\n- ${FORMAT_QUESTION.question}\n  Answer (E1): CSV\n- ${COLUMNS_QUESTION.question}\n  Answer (E1): Total\n`);
+    expect(ticketOf(board).body).toBe(bodyBefore);
+    const answer = { [FORMAT_QUESTION.question]: 'CSV', [COLUMNS_QUESTION.question]: 'Total' };
+    expect(answered.logged.find((record) => record.kind === 'decision-answered')).toMatchObject({ decisionId: 'E1', fields: { answer } });
     expect(answered.logged.map((record) => record.kind)).toContain('ticket-unheld');
   });
 

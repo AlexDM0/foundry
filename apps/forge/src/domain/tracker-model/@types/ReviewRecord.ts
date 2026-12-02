@@ -16,11 +16,10 @@ export type ReviewFindingSeverity = typeof REVIEW_FINDING_SEVERITIES[number];
 
 export type ReviewFindingEvidence = typeof REVIEW_FINDING_EVIDENCE_KINDS[number];
 
-/** One Fails-review claim or Acceptance item; `handoffContradicted` is true when the reviewer's own measurement disagreed with the Handoff. */
+/** One Fails-review claim or Acceptance item, as the reviewer judged it. */
 export interface ReviewClaim {
-  item:                string;
-  result:              ReviewClaimResult;
-  handoffContradicted: boolean;
+  item:   string;
+  result: ReviewClaimResult;
 }
 
 interface ReviewFindingDescription {

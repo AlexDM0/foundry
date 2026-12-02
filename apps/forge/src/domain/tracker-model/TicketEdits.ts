@@ -16,10 +16,7 @@ import { TicketChartUtil }                       from './utils/TicketChartUtil.t
 export interface TicketEdit {
   title?:    string;
   body?:     MarkdownBodyEdit;
-  /**
-   * `command` is refused from committed onward; `board` is the board's own record in the body (a Handoff, a review, waived items, an
-   * answer), allowed in every status, and moves `contentHash`.
-   */
+  /** `command` is refused from committed onward; `board` is a granted waiver's items in the body, allowed in every status, and moves `contentHash`. */
   writtenBy: 'command' | 'board';
 }
 

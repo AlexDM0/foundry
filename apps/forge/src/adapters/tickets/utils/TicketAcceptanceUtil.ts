@@ -1,9 +1,10 @@
 /**
- * A ticket's numbered Acceptance items read against its latest `## Review`, so a release can tell whether the review accounted for every
- * item, its `##` sections as text, so a page can quote one, and the files its Brief says the work belongs in. It only reads: a body it
- * cannot make sense of is a verdict, never a throw.
+ * A ticket's numbered Acceptance items read against the claims of its newest review record, so a release can tell whether the review
+ * accounted for every item, its `##` sections as text, so a page can quote one, and the files its Brief says the work belongs in. It only
+ * reads: a body it cannot make sense of is a verdict, never a throw.
  */
 
+import type { ReviewClaim }                       from '../../../domain/tracker-model/@types/ReviewRecord.ts';
 import type { ReadinessGap }                      from '../../../domain/tracker-model/@types/Ticket.ts';
 import { openCodeFenceAfter, type OpenCodeFence } from '../../../shared/OpenCodeFence.ts';
 import { TICKET_SECTION_PATTERNS }                from '../../../shared/constants/TicketSectionPatterns.ts';
@@ -22,33 +23,16 @@ export interface TicketSection {
   markdown: string;
 }
 
-export type ReviewItemVerdict = 'holds' | 'does not hold' | 'waived';
-
-export interface ReviewItemLine {
-  label:   string;
-  verdict: ReviewItemVerdict;
-  /** What follows the verdict, its leading dash or colon dropped. */
-  text:    string;
-}
-
-export interface ReviewWaiver {
-  label:  string;
-  reason: string;
-}
-
 export type AcceptanceVerdict =
   | { verdict: 'accounted-for' }
   | { verdict: 'unnumbered' }
   | { verdict: 'unaccounted'; labels: string[] }
-  | { verdict: 'waived-in-review-only'; waivers: ReviewWaiver[] };
+  | { verdict: 'waived-in-review-only'; labels: string[] };
 
 const LINE_BREAK_PATTERN        = /\r?\n/;
-const LEVEL_TWO_HEADING         = /^##[ \t]+(.*?)[ \t]*$/;
-const REVIEW_HEADING            = /^## Review(?:[ \t]+\d+)?[ \t]*$/;
-const BRIEF_HEADING             = /^## Brief[ \t]*$/;
-const WAIVED_MARKER_PATTERN     = /^Waived:[ \t]*(.*)$/;
-const REVIEW_LINE_PATTERN       = /^[ \t]*(?:[-*+][ \t]+)?A(\d+)[ \t]+(holds|does not hold|waived)\b(.*)$/;
-const VERDICT_SEPARATOR_PATTERN = /^[\s—–:-]+/;
+const LEVEL_TWO_HEADING     = /^##[ \t]+(.*?)[ \t]*$/;
+const BRIEF_HEADING         = /^## Brief[ \t]*$/;
+const WAIVED_MARKER_PATTERN = /^Waived:[ \t]*(.*)$/;
 
 function labelOf(digits: string): string {
   return `A${Number.parseInt(digits, 10)}`;
@@ -126,44 +110,27 @@ function acceptanceItemsOf(body: string): AcceptanceItem[] {
   return items;
 }
 
-/** The item lines of the last `## Review` alone: an earlier round's verdicts were made on another tip. */
-function latestReviewLinesOf(body: string): ReviewItemLine[] {
-  const latestReview = sectionsUnder(body, REVIEW_HEADING).at(-1) ?? [];
-  return latestReview.flatMap((line) => {
-    const reviewLine = REVIEW_LINE_PATTERN.exec(line);
-    if (reviewLine === null) return [];
-    return [{
-      label:   labelOf(reviewLine[1] ?? ''),
-      verdict: reviewLine[2] as ReviewItemVerdict,
-      text:    (reviewLine[3] ?? '').replace(VERDICT_SEPARATOR_PATTERN, '').trim(),
-    }];
-  });
-}
-
 /**
- * An item the Acceptance marks waived is accounted for whatever the Review says. Otherwise it needs a `holds` or `waived` line and no
- * `does not hold` one; a gap outranks a waiver, since only an otherwise complete review asks the user to agree to one.
+ * An item the Acceptance marks waived is accounted for whatever the review claims. Otherwise it needs a `holds` or `waived` claim in the
+ * newest review record and no `does-not-hold` one; a gap outranks a waiver, since only an otherwise complete review asks the user to agree
+ * to one. A claim names its item by its label; an earlier record's claims were made on another tip and are not read.
  */
-function acceptanceVerdictOf(body: string): AcceptanceVerdict {
-  const items = acceptanceItemsOf(body);
+function acceptanceVerdictOf(acceptanceText: string, newestReviewClaims: readonly ReviewClaim[]): AcceptanceVerdict {
+  const items = acceptanceItemsOf(acceptanceText);
   if (items.length === 0) return { verdict: 'unnumbered' };
-  const reviewLines   = latestReviewLinesOf(body);
-  const linesOf       = (label: string): ReviewItemLine[] => reviewLines.filter((line) => line.label === label);
+  const resultsOf     = (label: string): string[] => newestReviewClaims.filter((claim) => claim.item.trim() === label).map(({ result }) => result);
   const itemsToReview = items.filter((item) => item.waivedReason === null);
 
   const unaccountedLabels = itemsToReview
     .filter(({ label }) => {
-      const verdicts = linesOf(label).map(({ verdict }) => verdict);
-      return verdicts.includes('does not hold') || !(verdicts.includes('holds') || verdicts.includes('waived'));
+      const results = resultsOf(label);
+      return results.includes('does-not-hold') || !(results.includes('holds') || results.includes('waived'));
     })
     .map(({ label }) => label);
   if (unaccountedLabels.length > 0) return { verdict: 'unaccounted', labels: unaccountedLabels };
 
-  const waivers = itemsToReview.flatMap(({ label }) => {
-    const waiverLine = linesOf(label).find(({ verdict }) => verdict === 'waived');
-    return waiverLine === undefined ? [] : [{ label, reason: waiverLine.text }];
-  });
-  if (waivers.length > 0) return { verdict: 'waived-in-review-only', waivers };
+  const waivedLabels = itemsToReview.filter(({ label }) => resultsOf(label).includes('waived')).map(({ label }) => label);
+  if (waivedLabels.length > 0) return { verdict: 'waived-in-review-only', labels: waivedLabels };
   return { verdict: 'accounted-for' };
 }
 
@@ -203,7 +170,6 @@ function withAcceptanceItemsSeparated(ticketBody: string): string {
 export const TicketAcceptanceUtil = {
   sectionsOf,
   acceptanceItemsOf,
-  latestReviewLinesOf,
   acceptanceVerdictOf,
   readinessGapsOf,
   withAcceptanceItemsSeparated,

@@ -98,12 +98,9 @@ function buildMergesMainFirst(board: Board, job: Readonly<Job>, mainLine: string
   return !board.reviewIsSetFor(WorktreeJobs.ticketIdOf(job)) && board.mergeApprovalAppliesTo(job.target ?? mainLine, mainLine);
 }
 
-/** The builder's verified work: its Handoff written from the report, the job ended `built` and the ticket moved `in-review`. */
-function settleBuilt(hold: HoldContext, job: Readonly<Job>, report: unknown, headCommit: string): void {
+/** The builder's verified work: the job ended `built` and the ticket moved `in-review`; nothing is written into the ticket. */
+function settleBuilt(hold: HoldContext, job: Readonly<Job>, headCommit: string): void {
   const { board, at } = hold.change;
-  const ticketBody = board.tickets().find((candidate) => candidate.frontmatter.id === WorktreeJobs.ticketIdOf(job))?.body ?? '';
-  const body = { text: BuildReport.bodyWithBuildHandoffOf(ticketBody, report), appends: false };
-  hold.logged.push(...board.editTicket(WorktreeJobs.ticketIdOf(job), { body, writtenBy: 'board' }, at).logged);
   BuildJobHold.endJob(hold, job, { outcome: 'built', commit: headCommit });
   hold.logged.push(...board.moveTicket(WorktreeJobs.ticketIdOf(job), 'in-review', {
     checksLegality: true,
@@ -159,7 +156,7 @@ function settleGate(hold: HoldContext, job: Readonly<Job>, observation: BuildJob
     hold.logged.push(...board.moveJob(job.id, 'merging-main', at).logged);
     return;
   }
-  settleBuilt(hold, job, observation.report, headCommit);
+  settleBuilt(hold, job, headCommit);
   // A pipeline without a review phase lands a gated build directly: it waits in review only for its Airlock. A green the pipeline changed
   // under while it ran is not current: the ticket waits unqueued, and the Airlock sweep gates it again.
   const queuesAtOnce = !board.reviewIsSetFor(WorktreeJobs.ticketIdOf(job))

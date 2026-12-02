@@ -383,7 +383,7 @@ testWhenGitIsRecorded('a reviewer back from a resume merging-main sent it on goe
   expect(board.logRecordsSoFar().filter((record) => record.kind === 'review-recorded')).toHaveLength(1);
 });
 
-testWhenGitIsRecorded('with no review step a green build waits in merging-main, its ticket in progress, unqueued and its Handoff unwritten', async () => {
+testWhenGitIsRecorded('with no review step a green build waits in merging-main, its ticket in progress and unqueued', async () => {
   const scene = mergingMainScene('build', NO_REVIEW_PIPELINE);
   const { board, context } = scene;
   const gating = board.launchJob({
@@ -399,7 +399,7 @@ testWhenGitIsRecorded('with no review step a green build waits in merging-main, 
     setup:           'installed',
     installStepRuns: [],
     calls:           1,
-    report:          { headCommit: BRANCH_TIP, handoff: 'Example handoff.' },
+    report:          { headCommit: BRANCH_TIP },
     agentEnd:        null,
     gate:            {
       verdict: 'judged', treeId: BRANCH_TREE, outcome: 'passed', step: null, output: '', ran: true, manifest, cacheReports: [], stepRuns: []
@@ -413,7 +413,6 @@ testWhenGitIsRecorded('with no review step a green build waits in merging-main, 
 
   expect(board.jobById(gating.id)?.state).toBe('merging-main');
   expect(board.tickets()[0]?.frontmatter.status).toBe('in-progress');
-  expect(board.tickets()[0]?.body).not.toContain('Example handoff.');
   expect(board.ticketIsMergeQueued('001')).toBe(false);
 });
 
@@ -430,7 +429,7 @@ testWhenGitIsRecorded('with no review step the builder\'s own session takes the 
   await merged.pass();
   expect(newestEndingOf(merged.board)).toMatchObject({ fields: { outcome: 'built', commit: MERGED_TIP } });
   expect(merged.board.tickets()[0]?.frontmatter.status).toBe('in-review');
-  expect(merged.board.tickets()[0]?.body).toContain('## Handoff');
+  expect(merged.board.tickets()[0]?.body).not.toContain('## Handoff');
   expect(merged.board.ticketIsMergeQueued('001')).toBe(true);
 });
 

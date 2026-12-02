@@ -1,6 +1,6 @@
 /**
- * The moves under an incident and each kind's default, on the Board: an answer reaches the waiting job (and a malformed ticket's
- * `## Questions`), a note never closes, a park stops the waiting job and keeps its questions in front of User, and every kind's default
+ * The moves under an incident and each kind's default, on the Board: an answer reaches the waiting job and the log, never the ticket's
+ * body, a note never closes, a park stops the waiting job and keeps its questions in front of User, and every kind's default
  * is planted.
  */
 import { describe, expect, test } from 'bun:test';
@@ -66,11 +66,12 @@ describe('incident note and answer', () => {
     expect(board.incidentById('I1')).toBeUndefined();
   });
 
-  test('a malformed ticket\'s answer is also written under the ticket\'s ## Questions', () => {
-    const { board, tickets } = boardWithWaitingQuestion('malformed-ticket');
+  test('a malformed ticket\'s answer is kept in the log and written into no ticket', () => {
+    const { board, tickets, records } = boardWithWaitingQuestion('malformed-ticket');
+    const bodyBefore = tickets[0]?.body;
     board.answerIncident('I1', 'bun', AT);
-    expect(tickets[0]?.body).toContain('## Questions');
-    expect(tickets[0]?.body).toContain('Answer (I1): bun');
+    expect(tickets[0]?.body).toBe(bodyBefore);
+    expect(records.find((record) => record.kind === 'incident-answered')).toMatchObject({ fields: { answer: { [AGENT_WORDS.question]: 'bun' } } });
   });
 
   test('an incident carrying no agent\'s question is refused incident-not-a-question', () => {

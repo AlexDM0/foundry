@@ -209,12 +209,12 @@ function conflictReReviewNeedOf(board: Board, job: Readonly<Job>, resolution: Ma
 }
 
 /** The ticket's worktree is up to date with the target and gated green: the job ends, and its ticket waits in the queue for User's Merge. */
-function finishMainMerge(hold: HoldContext, job: Readonly<Job>, observation: BuildJobObservation, treeId: string): void {
+function finishMainMerge(hold: HoldContext, job: Readonly<Job>, treeId: string): void {
   const { board, at } = hold.change;
   const ticketId   = WorktreeJobs.ticketIdOf(job);
   const headCommit = MergeRun.headOf(WorktreeJobs.worktreeOf(hold.context.workspace, job)) ?? '';
   if (job.kind === REVIEW_JOB_KIND) BuildJobHold.endJob(hold, job, { outcome: 'reviewed', commit: headCommit });
-  else GateSettlement.settleBuilt(hold, job, observation.report, headCommit);
+  else GateSettlement.settleBuilt(hold, job, headCommit);
   if (board.greenIsCurrent(ticketId, treeId, board.greenPhaseOf(ticketId))) {
     hold.logged.push(...board.queueTicketForMerge(ticketId, job.target ?? hold.context.mainLine, treeId, at).logged);
   }
@@ -224,7 +224,7 @@ function finishMainMerge(hold: HoldContext, job: Readonly<Job>, observation: Bui
  * The tree a round leaves, holding the target's tip: the newest conflict's resolution goes to a conflict re-reviewer first when it needs
  * one; then a green current on the tree in the job's phase finishes the job, and any other tree is gated before.
  */
-function settleMergedTree(hold: HoldContext, job: Readonly<Job>, observation: BuildJobObservation, reading: MainMergeReading, treeId: string): void {
+function settleMergedTree(hold: HoldContext, job: Readonly<Job>, reading: MainMergeReading, treeId: string): void {
   const { board, at } = hold.change;
   const need = conflictReReviewNeedOf(board, job, reading.resolution);
   if (need.verdict === 'launch') {
@@ -238,7 +238,7 @@ function settleMergedTree(hold: HoldContext, job: Readonly<Job>, observation: Bu
     return;
   }
   if (board.greenIsCurrent(WorktreeJobs.ticketIdOf(job), treeId, JobGateRuns.gatePhaseOfJob(job))) {
-    finishMainMerge(hold, job, observation, treeId);
+    finishMainMerge(hold, job, treeId);
     return;
   }
   const markerPath = mainMergeFileOf(hold.context.workspace.trackerDirectory, job, MAIN_MERGE_FILES.gateRequired, job.childInstance);
@@ -315,10 +315,10 @@ function settleMainMerge(hold: HoldContext, job: Readonly<Job>, observation: Bui
       return;
     case 'up-to-date':
     case 'merged':
-      settleMergedTree(hold, job, observation, reading, step.treeId);
+      settleMergedTree(hold, job, reading, step.treeId);
       return;
     case 'gated':
-      if (GateSettlement.settleJudgedGate(hold, job, step.gate, step.gate.manifest)) finishMainMerge(hold, job, observation, step.gate.treeId);
+      if (GateSettlement.settleJudgedGate(hold, job, step.gate, step.gate.manifest)) finishMainMerge(hold, job, step.gate.treeId);
       return;
     default:
   }

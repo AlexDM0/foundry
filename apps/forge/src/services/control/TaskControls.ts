@@ -1,7 +1,7 @@
 /** The by-hand `task` kinds: a row added, moved, corrected or removed by User outside a job, as the `task` verbs did in place. */
-import { TicketBodyUtil }                     from '../../adapters/utils/TicketBodyUtil.ts';
 import type { ReviewBarLink }                 from '../../domain/tracker-model/@types/BoardChanges.ts';
 import type { Ticket }                        from '../../domain/tracker-model/@types/Ticket.ts';
+import { Playbook }                           from '../../domain/tracker-model/Playbook.ts';
 import type { ControlCommandOf as CommandOf } from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }                   from '../../shared/OperationRefusal.ts';
 import type { BoardTransaction }              from '../tracker/BoardTransaction.ts';
@@ -12,9 +12,10 @@ function requireTicketOfOption(change: BoardTransaction, option: 'ticket' | 'rev
   return ticket;
 }
 
-/** A review bar reviews the ticket's next round: one past the `## Review` sections its reviewers wrote. */
-function reviewBarLinkOf(reviewedTicket: Readonly<Ticket>): ReviewBarLink {
-  return { ticketId: reviewedTicket.frontmatter.id, round: TicketBodyUtil.nextReviewRoundOf(reviewedTicket.body) };
+/** A review bar reviews the ticket's next round, read from the log as Hephaestus's launches read it. */
+function reviewBarLinkOf(change: BoardTransaction, reviewedTicket: Readonly<Ticket>): ReviewBarLink {
+  const ticketId = reviewedTicket.frontmatter.id;
+  return { ticketId, round: Playbook.nextReviewRoundFromLogOf(ticketId, change.board.logRecordsSoFar()) };
 }
 
 function addTask(command: CommandOf<'task-add'>, change: BoardTransaction) {
@@ -31,7 +32,7 @@ function addTask(command: CommandOf<'task-add'>, change: BoardTransaction) {
     ...(note === undefined ? {} : { note }),
     ...(tokens === undefined ? {} : { tokens }),
     ...(ticket === undefined ? {} : { ticketId: ticket.frontmatter.id }),
-    ...(reviewedTicket === undefined ? {} : { reviewOf: reviewBarLinkOf(reviewedTicket) }),
+    ...(reviewedTicket === undefined ? {} : { reviewOf: reviewBarLinkOf(change, reviewedTicket) }),
   }, change.at);
 }
 

@@ -227,11 +227,8 @@ describeWhenGitIsRecorded('a conflict of a tracker in a project folder', () => {
     finishMergeAgent(harness, {
       role:       'reviewer',
       headCommit: RECORDED_AIRLOCK_IDS.MERGED_TIP,
-      claims:     [{
-        item: 'A1', result: 'holds', handoffContradicted: false, note: ''
-      }],
+      claims:     [{ item: 'A1', result: 'holds', note: '' }],
       findings:   [],
-      reviewText: 'Example re-review of the resolution.',
     });
     await harness.slots.sweep();
 

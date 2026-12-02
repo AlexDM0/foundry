@@ -1,7 +1,7 @@
 /**
- * The by-hand `task` kinds over the Board fixtures. What matters: each kind changes the Board exactly as the `task` verb's own Board calls
- * did, so a twin board given those calls ends equal in its rows, its answer and its log; and a `--ticket` or `--review-of` reference that
- * names no ticket leaves as the wordless `task-ticket-missing`, naming the option, with nothing added.
+ * The by-hand `task` kinds over the Board fixtures: each changes the Board as the `task` verb's own Board calls did, its rows, answer and log
+ * equal; a `--ticket` or `--review-of` reference naming no ticket leaves as the wordless `task-ticket-missing`, naming the option, with
+ * nothing added; a review bar's round is read from the log, as Hephaestus's launches read it.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -79,12 +79,12 @@ const TWIN_CASES: readonly TwinCase[] = [
     }, CHANGED_AT),
   },
   {
-    name:    'task-add of a review bar, on the reviewed ticket\'s next round',
+    name:    'task-add of a review bar, on the round the log gives the reviewed ticket next',
     command: {
       kind: 'task-add', name: 'Example review', reviewOfReference: '4', startsNow: false, movesTheLink: false
     },
     verbBoardCall: (board) => board.addTask({
-      name: 'Example review', startsNow: false, movesTheLink: false, reviewOf: { ticketId: '004', round: 2 },
+      name: 'Example review', startsNow: false, movesTheLink: false, reviewOf: { ticketId: '004', round: 1 },
     }, CHANGED_AT),
   },
   {
@@ -143,6 +143,22 @@ describe('the task kinds', () => {
     expect(refusal.status).toBe('refused');
     expect(refusal.detail).toEqual({ kind: 'task-ticket-missing', option, reference });
     expect(fixture.board.tasks()).toHaveLength(2);
+  });
+
+  test('a review bar added after two reviews whose rounds were granted reviews round 3', () => {
+    const fixture = storefrontFixture();
+    for (const round of [1, 2]) {
+      const review = fixture.board.launchJob({
+        kind: 'review', role: 'reviewer', ticketIds: ['004'], parentJobId: null, attempt: round, target: 'main'
+      }, CHANGED_AT);
+      fixture.board.endJob(review.job.id, { outcome: 'round-granted' }, CHANGED_AT);
+    }
+
+    appliedTo(fixture, {
+      kind: 'task-add', name: 'Example review', reviewOfReference: '4', startsNow: false, movesTheLink: false
+    });
+
+    expect(fixture.board.tasks().find((task) => task.name === 'Example review')?.reviewBarRound).toBe(3);
   });
 
   test('a move of a ticket\'s row without --force leaves as the Board\'s own refusal', () => {

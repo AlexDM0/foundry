@@ -1,7 +1,7 @@
 /**
- * What a verified and gated review pass leads to, computed by code: its rework, its `## Review <round>`, its record,
- * the round verdict, and the move it makes: a failed pass back to a fixer, a fresh reviewer, a waiver for User, or the merge queue, which
- * with merge approval on waits for the merge of the target into the ticket's worktree first.
+ * What a verified and gated review pass leads to, computed by code: its rework, its record, the round verdict, and the move it makes: a
+ * review that does not hold back to its own reviewer, a fresh reviewer, a waiver for User, or the merge queue, which with merge approval on
+ * waits for the merge of the target into the ticket's worktree first. Nothing is written into the ticket but a granted waiver.
  */
 import { join } from 'node:path';
 
@@ -89,11 +89,7 @@ function commitNoChanges(worktreePath: string, round: number, ticketId: string):
 }
 
 function claimsOf(report: unknown): ReviewClaim[] {
-  return listOf(report, 'claims').map((claim) => ({
-    item:                String(claim['item']).trim(),
-    result:              claim['result'] as ReviewClaim['result'],
-    handoffContradicted: claim['handoffContradicted'] === true,
-  }));
+  return listOf(report, 'claims').map((claim) => ({ item: String(claim['item']).trim(), result: claim['result'] as ReviewClaim['result'] }));
 }
 
 /** A filed finding stores the ticket it filed; one named by its request id alone resolves through the ticket this job filed for it. */
@@ -114,28 +110,6 @@ function findingsOf(report: unknown, filedTicketIdOfRequest: (requestId: string)
 
 function filedTicketIdResolver(records: readonly LogRecord[], jobId: string): (requestId: string) => string {
   return (requestId) => CustomsReportChecks.ticketIdFiledByRequest(records, jobId, requestId) ?? requestId;
-}
-
-function reviewSectionOf(round: number, report: unknown, claims: readonly ReviewClaim[], findings: readonly ReviewFinding[]): string {
-  const claimLines = listOf(report, 'claims').map((claim, i) => {
-    const note = String(claim['note'] ?? '').trim();
-    return `- ${claims[i]?.item ?? ''} ${claims[i]?.result ?? ''}${note === '' ? '' : ` — ${note}`}`;
-  });
-  const findingLines = findings.map((finding) => (finding.outcome === 'fixed'
-    ? `- ${finding.class} in ${finding.file}: ${finding.summary} (fixed in ${finding.commit})`
-    : `- ${finding.class} in ${finding.file}: ${finding.summary} (filed as #${finding.filedTicketId.replace(/^#/, '')})`));
-  return [
-    `## Review ${round}`,
-    '',
-    textOf(report, 'reviewText').trim(),
-    ...(claimLines.length === 0 ? [] : ['', ...claimLines]),
-    ...(findingLines.length === 0 ? [] : ['', ...findingLines]),
-    '',
-  ].join('\n');
-}
-
-function appendSection(body: string, section: string): string {
-  return `${body.replace(/\n*$/, '')}\n\n${section}`;
 }
 
 /** The ticket's earlier rounds as the round verdict reads them: every review recorded on the board for it. */
@@ -164,10 +138,6 @@ function settleReviewPass(request: ReviewPassRequest): ReviewPassOutcome {
   const records = board.logRecordsSoFar();
   const claims = claimsOf(report);
   const findings = findingsOf(report, filedTicketIdResolver(records, job.id));
-  const reviewSection = reviewSectionOf(round, report, claims, findings);
-  const ticket = board.tickets().find((candidate) => candidate.frontmatter.id === ticketId);
-  const bodyWithReview = appendSection(ticket?.body ?? '', reviewSection);
-  logged.push(...board.editTicket(ticketId, { body: { text: bodyWithReview, appends: false }, writtenBy: 'board' }, at).logged);
 
   const failed = claims.some((claim) => claim.result === 'does-not-hold');
   const proposals = listOf(report, 'claims')
@@ -196,9 +166,9 @@ function settleReviewPass(request: ReviewPassRequest): ReviewPassOutcome {
   }, at).logged);
 
   switch (move) {
+    // The ticket stays in review: its next review job carries on this reviewer's session to fix its own findings.
     case 'fixer':
       logged.push(...board.endJob(job.id, { outcome: 'does-not-hold', commit: headCommit }, at).logged);
-      logged.push(...board.moveTicket(ticketId, 'in-progress', { checksLegality: true }, at).logged);
       break;
     case 'fresh-reviewer':
       logged.push(...board.endJob(job.id, { outcome: 'round-granted', commit: headCommit }, at).logged);
@@ -260,9 +230,9 @@ export type WaiverAnswerOutcome =
   | { verdict: 'proposals-unreadable'; proposalsPath: string; problem: WaiverProposalsProblem };
 
 /**
- * Acts on User's recorded answer to the `waiver` decision: a grant writes each proposed item waived and queues the ticket while its green is
- * current on `headTree` (else it waits for a fresh review), a refusal fails the pass; a grant with missing proposals waives nothing it cannot
- * name and fails the same way, and one with unreadable proposals leaves the job waiting, for its caller to open that file's incident.
+ * Acts on User's answer to the `waiver` decision: a grant writes each proposed item waived and queues the ticket while its green is current
+ * on `headTree`; a refusal, or a grant with missing proposals, ends the pass as one that does not hold, which its reviewer fixes; a grant
+ * with unreadable proposals leaves the job waiting, for its caller to open that file's incident.
  */
 function actOnWaiverAnswer(
   board: Board, jobId: string, answers: readonly string[], jobFolder: string, headTree: string | null, at: string
@@ -273,7 +243,6 @@ function actOnWaiverAnswer(
   const logged: LogRecord[] = [];
   const endAsFailedPass = (cause: string): WaiverAnswerOutcome => {
     logged.push(...board.endJob(job.id, { outcome: 'does-not-hold', cause }, at).logged);
-    logged.push(...board.moveTicket(ticketId, 'in-progress', { checksLegality: true }, at).logged);
     return { verdict: 'acted', logged };
   };
   if (answers.some((answer) => answer.trim().toLowerCase().startsWith(WAIVER_REFUSAL_ANSWER))) return endAsFailedPass('waiver-refused');

@@ -20,6 +20,20 @@ function reportFieldOf(report: unknown, field: string): unknown {
   return typeof report === 'object' && report !== null && Object.hasOwn(report, field) ? (report as Record<string, unknown>)[field] : undefined;
 }
 
+function findingLinesOf(report: unknown): string[] {
+  const findings = reportFieldOf(report, 'findings');
+  return (Array.isArray(findings) ? findings : []).map((finding: unknown) => {
+    const field = (name: string): string => String(reportFieldOf(finding, name) ?? '');
+    return `- ${field('class')} in ${field('file')}: ${field('summary')}`;
+  });
+}
+
+/** What a refused merge after a conflict re-review that does not hold names: the items that do not hold and the review's own findings. */
+function reReviewRefusalNotesOf(acceptanceItems: readonly string[], report: unknown): string {
+  const findingLines = findingLinesOf(report);
+  return [`Does not hold: ${acceptanceItems.join(', ')}`, ...(findingLines.length === 0 ? [] : ['', 'Findings:', ...findingLines])].join('\n');
+}
+
 export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlots): AirlockAgents {
   const {
     freeSlot, refuseMerge, setPhase, slotWorktreeOf
@@ -196,8 +210,7 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
       return true;
     }
     if (verdict.verdict === 'claims-refused') {
-      const reviewText = String(reportFieldOf(report, 'reviewText') ?? '');
-      await refuseMerge(job, MERGE_REFUSED_CAUSES.reReviewFailed, `${reviewText}\n\nDoes not hold: ${verdict.acceptanceItems.join(', ')}`.trim());
+      await refuseMerge(job, MERGE_REFUSED_CAUSES.reReviewFailed, reReviewRefusalNotesOf(verdict.acceptanceItems, report));
       return true;
     }
     if (await refusedOutsideProjectScope(job, worktree, [], `The conflict re-review of job ${agent.id}`)) return true;

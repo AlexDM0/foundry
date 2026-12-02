@@ -414,7 +414,7 @@ export class LifecycleWorld {
       this.board.recordPipelineJudgedBy(ticketId, worldBranchTreeOf(ticketId), this.board.gateRunStampOf('review'), FIXTURE_AT);
       this.board.queueTicketForMerge(ticketId, worldMergeTargetOf(this.board.ticketLineOf(ticketId)), worldBranchTreeOf(ticketId), FIXTURE_AT);
     }
-    if (outcome === 'does-not-hold') this.moveTicketWhenBuilt(ticketId, 'in-review', 'in-progress');
+    // A review that does not hold leaves its ticket in review: its own reviewer fixes it in the next review job of the round.
   }
 
   private ticketStatusOf(ticketId: string): TicketFrontmatter['status'] | undefined {

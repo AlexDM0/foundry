@@ -165,20 +165,30 @@ function failedStaleGreenResume(trackerDirectory: string, predecessor: Readonly<
 /** The fields a session owner is read from. */
 type SessionOwnerSubject = Readonly<Pick<Job, 'id' | 'kind' | 'role' | 'ticketIds' | 'parentJobId'>>;
 
-/** A build of the same attempt carries on the session of a build that ended `built`: its review sent it back. */
-const SESSION_CARRYING_OUTCOME = 'built';
+/**
+ * The outcome after which the next job of the same kind and attempt carries on the session: a build its review sent back ended `built`,
+ * and a review that did not hold ended `does-not-hold`, its reviewer fixing its own findings.
+ */
+const SESSION_CARRYING_OUTCOME: Readonly<Partial<Record<JobKind, string>>> = { 'build': 'built', 'review': 'does-not-hold' };
 
-/** The job whose session a build job carries on: the same attempt's builder that ended `built` and was sent back. The job itself for every other job. */
+/**
+ * The job whose session a build or review job carries on: the same attempt's job of its kind that ended with the carrying outcome. A review
+ * that sent the work back to the builder, the ticket going back in progress, or an unhold since, carries no reviewer's session on. The job
+ * itself for every other job.
+ */
 function sessionOwnerJobIdOf(logRecords: readonly LogRecord[], job: SessionOwnerSubject): string {
   if (job.kind === 'merge-agent') return airlockSessionOwnerJobIdOf(logRecords, job);
-  if (job.kind !== 'build') return job.id;
+  const carryingOutcome = SESSION_CARRYING_OUTCOME[job.kind];
+  if (carryingOutcome === undefined) return job.id;
   const sessionOwnerByJobId = new Map<string, string>();
   const attemptByJobId = new Map<string, number>();
   let newestEnded: { jobId: string; outcome: string } | null = null;
   for (const record of logRecords) {
-    if (record.kind === 'job-launched' && record.fields.kind === 'build' && record.fields.ticketIds.some((ticketId) => job.ticketIds.includes(ticketId))) {
+    const ticketMovedOn = (record.kind === 'ticket-started' || record.kind === 'ticket-unheld') && job.ticketIds.includes(record.ticketId);
+    if (job.kind === 'review' && ticketMovedOn) newestEnded = null;
+    if (record.kind === 'job-launched' && record.fields.kind === job.kind && record.fields.ticketIds.some((ticketId) => job.ticketIds.includes(ticketId))) {
       const sameAttempt = newestEnded !== null && attemptByJobId.get(newestEnded.jobId) === record.fields.attempt;
-      const carriesOn = newestEnded !== null && sameAttempt && newestEnded.outcome === SESSION_CARRYING_OUTCOME
+      const carriesOn = newestEnded !== null && sameAttempt && newestEnded.outcome === carryingOutcome
         ? sessionOwnerByJobId.get(newestEnded.jobId)
         : undefined;
       sessionOwnerByJobId.set(record.jobId, carriesOn ?? record.jobId);
@@ -251,15 +261,6 @@ function airlockSessionOwnerJobIdOf(logRecords: readonly LogRecord[], job: Omit<
 /** The last worker an Airlock agent stands in for, whose launch pair it takes, even as a fresh session; `null` for every other job. */
 function lastWorkerJobIdOf(logRecords: readonly LogRecord[], job: SessionOwnerSubject): string | null {
   return job.kind === 'merge-agent' ? airlockAgentPredecessorsOf(logRecords, job).newestWorker?.jobId ?? null : null;
-}
-
-/** The `## Review <round>` section a builder resumed after its review is sent: the newest one in the ticket's body. */
-function newestReviewSectionOf(ticketBody: string): string {
-  const start = [...ticketBody.matchAll(/^## Review \d+/gm)].at(-1)?.index;
-  if (start === undefined) return '';
-  const rest = ticketBody.slice(start);
-  const nextHeading = rest.slice(1).search(/^## /m);
-  return (nextHeading === -1 ? rest : rest.slice(0, nextHeading + 1)).trim();
 }
 
 /** The newest earlier job of the same kind on the job's tickets ended `replaced`, so the job inherits that session's worktree. */
@@ -427,7 +428,6 @@ export const JobResumption = Object.freeze({
   sessionOwnerJobIdOf,
   lastWorkerJobIdOf,
   lastWorkerOf,
-  newestReviewSectionOf,
   redHandoffTakenOverOf,
   staleGreenSessionOwnerOf,
   recordStaleGreenSessionOwner,
