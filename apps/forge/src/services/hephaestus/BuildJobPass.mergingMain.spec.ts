@@ -429,7 +429,7 @@ testWhenGitIsRecorded('with no review step the builder\'s own session takes the 
   await merged.pass();
   expect(newestEndingOf(merged.board)).toMatchObject({ fields: { outcome: 'built', commit: MERGED_TIP } });
   expect(merged.board.tickets()[0]?.frontmatter.status).toBe('in-review');
-  expect(merged.board.tickets()[0]?.body).not.toContain('## Handoff');
+  expect(merged.board.tickets()[0]?.request).not.toContain('## Handoff');
   expect(merged.board.ticketIsMergeQueued('001')).toBe(true);
 });
 

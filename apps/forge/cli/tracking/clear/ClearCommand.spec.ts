@@ -31,7 +31,7 @@ import { storedProgressOf }                       from '../../testing/StoredProg
 
 const FROZEN_NOW = new Date('2026-09-18T20:11:03Z');
 
-const TICKETS_DIRECTORY = [PRODUCT_NAMES.DATA_FOLDER, 'tickets'];
+const TICKET_STATES_DIRECTORY = [PRODUCT_NAMES.DATA_FOLDER, 'ticket-states'];
 const EPICS_DIRECTORY   = [PRODUCT_NAMES.DATA_FOLDER, 'epics'];
 
 const READ_AND_ENTER_ONLY_MODE = 0o555;
@@ -51,7 +51,7 @@ async function run(commandLineArguments: readonly string[]): Promise<ReturnType<
 }
 
 function ticketFileNames(): string[] {
-  return readdirSync(join(repositoryDirectory, ...TICKETS_DIRECTORY)).filter((name) => name.endsWith('.md')).sort();
+  return readdirSync(join(repositoryDirectory, ...TICKET_STATES_DIRECTORY)).filter((name) => name.endsWith('.json')).sort();
 }
 
 const recordedGit = useRecordedGit();
@@ -82,7 +82,7 @@ describeWhenGitIsRecorded('clearing while keeping the tickets', () => {
     expect(Date.parse(seeded?.start ?? '')).toBe(FROZEN_NOW.getTime() - 2 * 60 * 60 * 1000);
     expect(Date.parse(seeded?.end ?? '')).toBe(FROZEN_NOW.getTime() - 60 * 60 * 1000);
 
-    expect(readFileSync(join(repositoryDirectory, ...TICKETS_DIRECTORY, ticketFileNames()[0] ?? ''), 'utf8')).toContain('task: 3');
+    expect(readFileSync(join(repositoryDirectory, ...TICKET_STATES_DIRECTORY, ticketFileNames()[0] ?? ''), 'utf8')).toContain('"task": 3');
 
     expect(progress.trackerId).toBe(trackerIdBefore);
     expect(progress.project).toBe('Example Agency');
@@ -115,10 +115,11 @@ describeWhenGitIsRecorded('clearing everything', () => {
     await run(['clear', '--all', '--yes']);
 
     expect(ticketFileNames()).toEqual([]);
+    expect(existsSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets', '001'))).toBe(false);
     expect(storedProgressOf(repositoryDirectory).tasks).toEqual([]);
 
     await fileReadyTicket(run, ['ticket', 'add', 'Fix the axis', '--type', 'bug']);
-    expect(ticketFileNames()).toEqual(['001-fix-the-axis.md']);
+    expect(ticketFileNames()).toEqual(['001.json']);
   });
 
   /** The progress file is written before any ticket file changes, so a write that fails cannot leave rows naming tickets that are gone. */
@@ -132,7 +133,7 @@ describeWhenGitIsRecorded('clearing everything', () => {
     } finally {
       chmodSync(trackerDirectory, OWNER_FULL_ACCESS_MODE);
     }
-    expect(ticketFileNames()).toEqual(['001-double-click-a-role-to-edit-it.md']);
+    expect(ticketFileNames()).toEqual(['001.json']);
     expect(readFileSync(join(trackerDirectory, 'progress.json'), 'utf8')).toBe(progressBefore);
   });
 
@@ -197,7 +198,7 @@ describeWhenGitIsRecorded('clearing a tracker with epics', () => {
 
     expect(JSON.parse(context.outputText())).toMatchObject({ deletedEpicCount: 0 });
     expect(epicFilesByName()).toEqual(epicFilesBefore);
-    expect(readFileSync(join(repositoryDirectory, ...TICKETS_DIRECTORY, ticketFileNames()[0] ?? ''), 'utf8')).toContain(EPIC_KEYS[1] ?? '');
+    expect(readFileSync(join(repositoryDirectory, ...TICKET_STATES_DIRECTORY, ticketFileNames()[0] ?? ''), 'utf8')).toContain(EPIC_KEYS[1] ?? '');
     const [ticket] = JSON.parse((await run(['status', '--json'])).outputText()).tickets;
     expect(ticket.epics).toEqual(EPIC_KEYS);
   });

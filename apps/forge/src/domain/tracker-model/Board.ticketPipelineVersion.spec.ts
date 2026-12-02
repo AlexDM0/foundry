@@ -28,7 +28,7 @@ function versionsWithChangedRoute(): PipelineVersionRecord[] {
 
 function draftFiledUnder(id: string, pipelineVersion: number): Ticket {
   const ticket = ticketFixture({ id, status: 'draft', pipelineVersion });
-  ticket.body = '## Report\n\nThe basket is empty.\n\n## Wanted\n\nThe basket shows its items.\n';
+  ticket.request = '## Report\n\nThe basket is empty.\n\n## Wanted\n\nThe basket shows its items.\n';
   return ticket;
 }
 

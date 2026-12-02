@@ -53,10 +53,8 @@ export type RecordReference = {
 };
 
 export interface TicketListing {
-  tickets:         Ticket[];
-  unreadable:      UnreadableTicketRecord[];
-  /** Tickets whose stored text no longer matches their content hash; read with the kept content. */
-  contentRestored: readonly string[];
+  tickets:    Ticket[];
+  unreadable: UnreadableTicketRecord[];
 }
 
 export interface BoardContents {
@@ -105,12 +103,12 @@ export interface NewTracker {
 export type TrackerCreation = { verdict: 'created' } | { verdict: 'already-exists' };
 
 export interface CreateTicketInput {
-  title:     string;
-  type:      TicketType;
+  title:      string;
+  type:       TicketType;
   /** Written only when given, so a ticket filed without one reads as normal exactly like a ticket filed before priorities existed. */
-  priority?: TicketPriority;
-  /** Given the id the store assigns, so a body that names its own ticket cannot name another. */
-  bodyFor:   (ticketId: string) => string;
+  priority?:  TicketPriority;
+  /** Given the id the store assigns, so a request that names its own ticket cannot name another. */
+  requestFor: (ticketId: string) => string;
   /** The timestamp the ticket records as both `filed` and `updated`; the caller owns the clock. */
-  at:        string;
+  at:         string;
 }

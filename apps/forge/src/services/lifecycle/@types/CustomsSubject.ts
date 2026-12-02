@@ -37,65 +37,57 @@ export interface ProjectScope {
 export type AgentNaming = Pick<AgentAdapter, 'configurationNames' | 'attributionPatterns'>;
 
 export interface CustomsSubject {
-  role:                      VerifiedRole;
-  worktreePath:              string;
+  role:                   VerifiedRole;
+  worktreePath:           string;
   /** The worktree's HEAD at launch, the branch tip with `MERGE_HEAD` at the target tip for an Airlock agent, the merged commit after it. */
-  startCommit:               string;
+  startCommit:            string;
   /** `aCommitSinceTheStart` measures from it when set: the start of the failed build attempts this one retries, already on its branch. */
-  workStartCommit?:          string;
+  workStartCommit?:       string;
   /** The report as parsed from the session's structured output, unvalidated. */
-  report:                    unknown;
+  report:                 unknown;
   /** The ticket's body, and for a ticket with documents its spec and plan beside it: `checksDefinitionUnchanged` lets through a path it names. */
-  ticketBody:                string;
+  ticketBody:             string;
+  /** The numbers of the Acceptance items the ticket's record holds a granted waiver of; absent is none. */
+  waivedAcceptanceItems?: readonly number[];
   /** `everyAcceptanceItemAccountedFor` reads the Acceptance here when set, the approved spec of a ticket with documents; else `ticketBody`. */
-  acceptanceText?:           string;
-  /**
-   * `ticketDocumentsUnchanged` compares the ticket's document heads as the job's start recorded them and as they stand as the job ends;
-   * both absent or empty for a ticket without documents.
-   */
-  documentVersionsAtLaunch?: string;
-  ticketDocumentVersions?:   string;
-  /** The ticket's content hash as the job's start recorded it; empty for a job with no ticket or a ticket that holds none. */
-  contentHashAtLaunch:       string;
-  /** The ticket's content hash as the job ends, empty likewise: `ticketContentUnchanged` compares the two. */
-  ticketContentHash:         string;
+  acceptanceText?:        string;
   /** The merge `mergeIsResolved` judges, for an Airlock agent. */
-  merge?:                    MergeUnderVerification;
+  merge?:                 MergeUnderVerification;
   /**
    * A track-merge ticket's build: the main tip its line merge recorded. Its commits never count as the branch's own, and
    * `mainIsMergedIn` refuses a HEAD that does not hold it.
    */
-  mergedLineTip?:            string;
+  mergedLineTip?:         string;
   /**
    * The gate catalogue, every gate whatever phases run it: `checksDefinitionUnchanged` reads each one's `definedBy`,
    * `everyAgentGateClaimedOnHead` the ones an agent runs; absent or empty, both pass.
    */
-  gates?:                    readonly Readonly<PipelineGate>[];
+  gates?:                 readonly Readonly<PipelineGate>[];
   /**
    * For `checksDefinitionUnchanged`: the tracked files, as repository paths, each role's resolved instruction list names, the
    * constitution's path among them, which a branch changes only where its ticket names them (`InstructionFiles.trackedInstructionPathsOf`).
    */
-  instructionFiles?:         readonly string[];
+  instructionFiles?:      readonly string[];
   /**
    * For `checksDefinitionUnchanged`: the line the branch lands on. When set, an instruction file counts as changed only where the branch
    * changed it itself; a change that reached the branch through a merge of this line, such as a constitution commit, is not the worker's edit.
    */
-  target?:                   string;
+  target?:                string;
   /** For `filedFindingsWereFiledByThisJob`: the job being verified, and the log as stored plus this hold's records. */
-  jobId?:                    string;
-  logRecords?:               readonly LogRecord[];
+  jobId?:                 string;
+  logRecords?:            readonly LogRecord[];
   /** The launch snapshot `agentConfigUntouched` and `onlyOwnRefsMoved` read; without it the latter refuses, since nothing proves no ref moved. */
-  launchSnapshot?:           LaunchSnapshot;
-  refMovesAllowed?:          RefMovesAllowed;
+  launchSnapshot?:        LaunchSnapshot;
+  refMovesAllowed?:       RefMovesAllowed;
   /** How a path compares with git's spelling, from the `DataFolders` port; the host's path module without case folding when absent. */
-  pathStyle?:                GitPathStyle;
+  pathStyle?:             GitPathStyle;
   /**
    * For `dataFolderUntouched`, `checksDefinitionUnchanged`, `agentConfigUntouched` and `changesStayInHomeAndReach`; absent for a tracker
    * at its repository's root. `worktreePath` is the worktree's root either way.
    */
-  projectScope?:             ProjectScope;
+  projectScope?:          ProjectScope;
   /** The agent's configuration, which `agentConfigUntouched` protects, and attribution, which `noAiAttributionInRange` refuses beside forge's. */
-  agentNaming:               AgentNaming;
+  agentNaming:            AgentNaming;
 }
 
 export type RangeSubject = Pick<CustomsSubject, 'worktreePath' | 'startCommit' | 'merge' | 'mergedLineTip'>;

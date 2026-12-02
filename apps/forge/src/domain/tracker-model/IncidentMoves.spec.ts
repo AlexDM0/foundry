@@ -68,9 +68,9 @@ describe('incident note and answer', () => {
 
   test('a malformed ticket\'s answer is kept in the log and written into no ticket', () => {
     const { board, tickets, records } = boardWithWaitingQuestion('malformed-ticket');
-    const bodyBefore = tickets[0]?.body;
+    const bodyBefore = tickets[0]?.request;
     board.answerIncident('I1', 'bun', AT);
-    expect(tickets[0]?.body).toBe(bodyBefore);
+    expect(tickets[0]?.request).toBe(bodyBefore);
     expect(records.find((record) => record.kind === 'incident-answered')).toMatchObject({ fields: { answer: { [AGENT_WORDS.question]: 'bun' } } });
   });
 

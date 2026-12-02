@@ -34,7 +34,7 @@ describe('localStoreLayoutOf', () => {
   const recordPaths = Object.values(localStoreLayoutOf(workspace));
 
   test('every path is absolute and directly inside the data folder', () => {
-    expect(recordPaths.length).toBe(16);
+    expect(recordPaths.length).toBe(17);
     for (const recordPath of recordPaths) {
       expect(isAbsolute(recordPath)).toBe(true);
       expect(dirname(recordPath)).toBe(workspace.trackerDirectory);
@@ -56,10 +56,11 @@ describe('localStoreLayoutOf', () => {
       gateProfilesRecordPath:        `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/gate-profiles.json`,
       constitutionSourcesRecordPath: `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/constitution-sources.json`,
       logRecordPath:                 `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/log.jsonl`,
-      ticketRecordsFolder:           `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/tickets`,
+      ticketStateRecordsFolder:      `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/ticket-states`,
+      olderTicketFilesFolder:        `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/tickets`,
       epicRecordsFolder:             `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/epics`,
       draftRecordsFolder:            `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/filing-cabinet`,
-      committedContentFolder:        `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/committed-content`,
+      olderCommittedContentFolder:   `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/committed-content`,
       ticketDocumentRecordsFolder:   `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/ticket-documents`,
       storeLockFolder:               `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/.lock`,
       holdJournalPath:               `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/hold-journal.json`,

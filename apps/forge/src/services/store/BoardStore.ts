@@ -1,7 +1,7 @@
 /**
- * The store port, the forge's only way to its stored board: a command face applying one `ControlCommand`, a transaction face for
- * Hephaestus's pass, and a shared lock-free read side. `apply` and `transact` write nothing when they throw: a `BoardRefusal` leaves as
- * `OperationRefusal('refused', board-refusal)`, a lock, tracker or hold journal failure as `unrepaired`.
+ * The store port, the forge's only way to its stored board: a command face, a transaction face and a lock-free read side. A write reads
+ * the open tickets' records before the Board opens and writes what it queued for their storage first. A write that throws writes nothing:
+ * a `BoardRefusal` leaves as `OperationRefusal('refused', board-refusal)`, a lock, tracker, storage or journal failure as `unrepaired`.
  */
 import type { GateProfilesReading } from '../../domain/tracker-model/@types/GateProfile.ts';
 import type {
@@ -15,6 +15,7 @@ import type { TrackerProgress }        from '../../domain/tracker-model/@types/T
 import type { Board }                  from '../../domain/tracker-model/Board.ts';
 import type { ControlCommand }         from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }         from '../../shared/@types/ControlContext.ts';
+import type { TicketArtifacts }        from '../artifact-storage/TicketArtifacts.ts';
 import type { ControlResultOf }        from '../control/ControlService.ts';
 import type {
   BoardContents,
@@ -108,4 +109,6 @@ export interface StoreReadFace {
   revision():            string;
   /** Where a record is kept, for a report or a refusal to name; never for reading or writing it. */
   locationOf(record: RecordReference): string;
+  /** The tickets' files through the storage port, each ticket in the storage its pipeline version names; reads only, never a write. */
+  ticketArtifacts():     TicketArtifacts;
 }

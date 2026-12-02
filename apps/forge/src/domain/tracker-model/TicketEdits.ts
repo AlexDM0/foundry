@@ -10,14 +10,14 @@ import { BoardRefusal }                          from './BoardRefusal.ts';
 import type { MarkdownBodyEdit }                 from './MarkdownBodyEdit.ts';
 import { editedBodyOf }                          from './MarkdownBodyEdit.ts';
 import { TICKET_STATUSES_WITH_EDITABLE_CONTENT } from './constants/Statuses.ts';
-import { TicketBodyHashUtil }                    from './utils/TicketBodyHashUtil.ts';
 import { TicketChartUtil }                       from './utils/TicketChartUtil.ts';
 
 export interface TicketEdit {
   title?:    string;
+  /** The request, the filer's text; refused from committed onward. */
   body?:     MarkdownBodyEdit;
-  /** `command` is refused from committed onward; `board` is a granted waiver's items in the body, allowed in every status, and moves `contentHash`. */
-  writtenBy: 'command' | 'board';
+  /** Only a command edits a ticket: nothing is written into a ticket after its own step. */
+  writtenBy: 'command';
 }
 
 export interface TicketEdited extends Logged {
@@ -47,23 +47,22 @@ export class TicketEdits {
   /**
    * A command's edit of a committed ticket, or of one past it, is refused before anything else is read, so a claim and an edit sharing one
    * lock hold never both act on a stale status. The heading is retitled before the body edit applies, so a replacement is written as given
-   * and an append lands on the retitled body. The board's own record moves the content hash to the new content, so agents build from it.
+   * and an append lands on the retitled request.
    */
   editTicket(ticketId: string, edit: TicketEdit, at: string): TicketEdited {
     const ticket            = this.records.requireTicket(ticketId);
     const { frontmatter }   = ticket;
-    if (edit.writtenBy === 'command' && !TICKET_STATUSES_WITH_EDITABLE_CONTENT.includes(frontmatter.status)) {
+    if (!TICKET_STATUSES_WITH_EDITABLE_CONTENT.includes(frontmatter.status)) {
       throw new BoardRefusal({ reason: 'content-of-a-committed-ticket', ticketId, status: frontmatter.status });
     }
     const previousTitle     = frontmatter.title;
     const title             = edit.title ?? previousTitle;
     const retitled          = title !== previousTitle;
-    const retitledBody      = retitled ? bodyWithHeadingRetitled(ticket.body, ticketId, previousTitle, title) : ticket.body;
-    const body              = edit.body === undefined ? retitledBody : editedBodyOf({ ...ticket, body: retitledBody }, edit.body);
-    if (!retitled && body === ticket.body) return { logged: [], ticket, changed: false };
+    const retitledRequest   = retitled ? bodyWithHeadingRetitled(ticket.request, ticketId, previousTitle, title) : ticket.request;
+    const request           = edit.body === undefined ? retitledRequest : editedBodyOf({ body: retitledRequest }, edit.body);
+    if (!retitled && request === ticket.request) return { logged: [], ticket, changed: false };
 
-    if (frontmatter.contentHash !== undefined) frontmatter.contentHash = TicketBodyHashUtil.contentHashOf(title, body);
-    ticket.body = body;
+    ticket.request = request;
     this.records.markChanged(ticket);
     const logged: LogRecord[] = [];
     if (retitled) {
@@ -73,11 +72,5 @@ export class TicketEdits {
       logged.push(this.records.logger.log({ kind: 'ticket-retitled', ticketId, fields: { from: previousTitle, to: title } }, at));
     }
     return { logged, ticket, changed: true };
-  }
-
-  /** The store read the ticket with the content its hash keeps, not its changed stored text: the ticket is written back as it reads. */
-  restoreKeptContent(ticketId: string, at: string): Logged {
-    this.records.markChanged(this.records.requireTicket(ticketId));
-    return { logged: [this.records.logger.log({ kind: 'ticket-content-restored', ticketId, fields: {} }, at)] };
   }
 }

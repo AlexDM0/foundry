@@ -30,7 +30,7 @@ function storefrontFixture(): BoardFixture {
     tasks:   [taskFixture({ id: 1, name: 'Example chore' })],
     tickets: [
       ticketFixture({ id: '003', status: 'committed' }),
-      { ...ticketFixture({ id: '004', status: 'in-review' }), body: REVIEWED_BODY },
+      { ...ticketFixture({ id: '004', status: 'in-review' }), request: REVIEWED_BODY },
       ticketFixture({ id: '005', status: 'delivered' }),
       ticketFixture({ id: '006', type: 'bug', status: 'committed' }),
     ],

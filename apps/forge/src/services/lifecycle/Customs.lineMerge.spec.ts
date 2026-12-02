@@ -33,14 +33,12 @@ function enter(scenario: string): void {
 
 function builderSubject(overrides: Partial<CustomsSubject> = {}): CustomsSubject {
   return {
-    role:                'builder',
-    worktreePath:        repositoryDirectory,
-    startCommit:         START_COMMIT,
-    report:              null,
-    ticketBody:          '',
-    contentHashAtLaunch: '',
-    ticketContentHash:   '',
-    agentNaming:         fakeAgentAdapter(),
+    role:         'builder',
+    worktreePath: repositoryDirectory,
+    startCommit:  START_COMMIT,
+    report:       null,
+    ticketBody:   '',
+    agentNaming:  fakeAgentAdapter(),
     ...overrides,
   };
 }

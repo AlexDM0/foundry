@@ -305,12 +305,12 @@ describeWhenGitIsRecorded('the --json working view', () => {
 
 describeWhenGitIsRecorded('when a ticket file will not parse', () => {
   test('it is reported on standard error and both forms still answer', async () => {
-    writeFileSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets', '004-broken.md'), 'no frontmatter at all\n');
+    writeFileSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'ticket-states', '004.json'), 'no frontmatter at all\n');
 
     const context  = await run(['status', '--json']);
     const document = JSON.parse(context.outputText()) as StatusDocument;
 
-    expect(context.errorText()).toContain('004-broken.md');
+    expect(context.errorText()).toContain('004.json');
     expect(document.tickets).toHaveLength(1);
   });
 });

@@ -222,6 +222,7 @@ import {
   type ArtifactEdit,
   type ArtifactHandOver,
   type ArtifactHandOverRecorded,
+  type GrantedWaiver,
   TicketArtifactMoves
 } from './TicketArtifactMoves.ts';
 import { TicketClaims }                                  from './TicketClaims.ts';
@@ -1390,10 +1391,6 @@ export class Board {
     return this.ticketEdits.editTicket(ticketId, edit, at);
   }
 
-  restoreKeptTicketContent(ticketId: string, at: string): Logged {
-    return this.ticketEdits.restoreKeptContent(ticketId, at);
-  }
-
   clearTracker(request: { ticketsSurvive: boolean }, at: string): TrackerCleared {
     return this.trackerChanges.clearTracker(request, at);
   }
@@ -1559,6 +1556,11 @@ export class Board {
 
   editTicketArtifact(edit: ArtifactEdit, at: string): { stored: boolean } {
     return this.ticketArtifactMoves.editArtifact(edit, at);
+  }
+
+  /** A granted waiver is an entry of the ticket's record: nothing is written into the ticket. */
+  grantTicketWaiver(waiver: GrantedWaiver, at: string): void {
+    this.ticketArtifactMoves.grantWaiver(waiver, at);
   }
 
   waiversOfTicket(ticketId: string): ReadonlyMap<number, string> {

@@ -19,33 +19,37 @@ import {
   spyOn,
   test
 }                                                                             from 'bun:test';
-import * as AtomicFile                            from '../../src/lib/atomic-file/AtomicFile.ts';
-import { withLock }                               from '../../src/services/tracker/TrackerLock.ts';
-import { workspacePathsFor }                      from '../../src/services/tracker/Workspace.ts';
-import { PRODUCT_NAMES }                          from '../../src/shared/constants/ProductNames.ts';
-import { parkingLockRetries }                     from '../../src/testing/LockRetryWaits.ts';
-import { LIVE_HOLDERS_LOCK_TAKER }                from '../../src/testing/LockTakers.ts';
-import { useRecordedGit }                         from '../../src/testing/RecordedGit.ts';
-import { removeScratchDirectory }                 from '../../src/testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }              from '../../src/testing/ToolGuard.ts';
-import { waitUntil }                              from '../../src/testing/WaitUntil.ts';
-import { createCapturedCommandContext }           from '../testing/CapturedCommandContext.ts';
-import { runCommandLineWithHephaestusMoves }      from '../testing/HephaestusTicketMoves.ts';
-import { createInitializedRecordedGitRepository } from '../testing/InitializedScratchRepository.ts';
-import { fileReadyTicket, filedTicketIdOf }       from '../testing/ReadyTicketFiling.ts';
-import { dropTicketRow }                          from '../testing/RowlessTicket.ts';
-import { storedLogEntriesOf }                     from '../testing/StoredLogEntries.ts';
-import { storedProgressOf }                       from '../testing/StoredProgress.ts';
-import { TICKET_FILING_SUBCOMMANDS }              from './TicketFilingSubcommands.ts';
-import { TICKET_MOVE_SUBCOMMANDS }                from './TicketMoveSubcommands.ts';
-import { TICKET_READING_SUBCOMMANDS }             from './TicketReadingSubcommands.ts';
-import { TICKET_SETTING_SUBCOMMANDS }             from './TicketSettingSubcommands.ts';
+import * as AtomicFile                                  from '../../src/lib/atomic-file/AtomicFile.ts';
+import { withLock }                                     from '../../src/services/tracker/TrackerLock.ts';
+import { workspacePathsFor }                            from '../../src/services/tracker/Workspace.ts';
+import { PRODUCT_NAMES }                                from '../../src/shared/constants/ProductNames.ts';
+import { parkingLockRetries }                           from '../../src/testing/LockRetryWaits.ts';
+import { LIVE_HOLDERS_LOCK_TAKER }                      from '../../src/testing/LockTakers.ts';
+import { useRecordedGit }                               from '../../src/testing/RecordedGit.ts';
+import { removeScratchDirectory }                       from '../../src/testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                    from '../../src/testing/ToolGuard.ts';
+import { waitUntil }                                    from '../../src/testing/WaitUntil.ts';
+import { createCapturedCommandContext }                 from '../testing/CapturedCommandContext.ts';
+import { runCommandLineWithHephaestusMoves }            from '../testing/HephaestusTicketMoves.ts';
+import { createInitializedRecordedGitRepository }       from '../testing/InitializedScratchRepository.ts';
+import { fileReadyTicket, filedTicketIdOf }             from '../testing/ReadyTicketFiling.ts';
+import { dropTicketRow }                                from '../testing/RowlessTicket.ts';
+import { storedLogEntriesOf }                           from '../testing/StoredLogEntries.ts';
+import { storedProgressOf }                             from '../testing/StoredProgress.ts';
+import { storedTicketStateIn, storedTicketStateTextIn } from '../testing/StoredTicketState.ts';
+import { TICKET_FILING_SUBCOMMANDS }                    from './TicketFilingSubcommands.ts';
+import { TICKET_MOVE_SUBCOMMANDS }                      from './TicketMoveSubcommands.ts';
+import { TICKET_READING_SUBCOMMANDS }                   from './TicketReadingSubcommands.ts';
+import { TICKET_SETTING_SUBCOMMANDS }                   from './TicketSettingSubcommands.ts';
 
 const FROZEN_NOW = new Date('2026-09-18T20:11:03Z');
 
-const FIRST_TICKET_FILE_NAME = '001-double-click-a-role-to-edit-it.md';
+const FIRST_TICKET_FILE_NAME = '001.json';
 
 let repositoryDirectory = '';
+
+
+const FIRST_TICKET_REFERENCE = '001';
 
 function contextHere(): ReturnType<typeof createCapturedCommandContext> {
   return createCapturedCommandContext({ currentDirectory: repositoryDirectory, now: () => FROZEN_NOW });
@@ -58,8 +62,16 @@ async function run(commandLineArguments: readonly string[]): Promise<ReturnType<
   return context;
 }
 
-function storedTicketText(fileName = FIRST_TICKET_FILE_NAME): string {
-  return readFileSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets', fileName), 'utf8');
+function storedTicketState(reference: string = FIRST_TICKET_REFERENCE): Record<string, unknown> {
+  return storedTicketStateIn(repositoryDirectory, reference);
+}
+
+function storedTicketRequest(reference: string = FIRST_TICKET_REFERENCE): string {
+  return String(storedTicketStateIn(repositoryDirectory, reference)['request']);
+}
+
+function storedTicketText(reference: string = FIRST_TICKET_REFERENCE): string {
+  return storedTicketStateTextIn(repositoryDirectory, reference);
 }
 
 const recordedGit = useRecordedGit();
@@ -77,12 +89,12 @@ describeWhenGitIsRecorded('filing a ticket', () => {
     const context = await run(['ticket', 'add', 'Double-click a role to edit it', '--type', 'ticket']);
 
     const ticketText = storedTicketText();
-    expect(ticketText).toContain('id: "001"');
-    expect(ticketText).toContain('status: "draft"');
-    expect(ticketText).toContain('# 001 — Double-click a role to edit it');
-    expect(ticketText).toContain('## Acceptance');
+    expect(ticketText).toContain('"ticketNumber": "001"');
+    expect(ticketText).toContain('"status": "draft"');
+    expect(storedTicketRequest()).toContain('# 001 — Double-click a role to edit it');
+    expect(storedTicketRequest()).toContain('## Acceptance');
     expect(ticketText).not.toContain('{{');
-    expect(ticketText).toContain('task: null');
+    expect(ticketText).toContain('"task": null');
 
     expect(storedProgressOf(repositoryDirectory).tasks).toEqual([]);
     expect(storedLogEntriesOf(repositoryDirectory).at(-1)?.text).toBe('Ticket #001 filed: Double-click a role to edit it');
@@ -94,9 +106,8 @@ describeWhenGitIsRecorded('filing a ticket', () => {
   test('--body replaces the template and is stored byte for byte', async () => {
     await run(['ticket', 'add', 'Fix the axis', '--type', 'bug', '--body', '## Report\n\nThe axis is an hour out.\n']);
 
-    const ticketText = storedTicketText('001-fix-the-axis.md');
-    expect(ticketText).toContain('type: "bug"');
-    expect(ticketText.endsWith('## Report\n\nThe axis is an hour out.\n')).toBe(true);
+    expect(storedTicketText('001')).toContain('"type": "bug"');
+    expect(storedTicketRequest('001')).toBe('## Report\n\nThe axis is an hour out.\n');
   });
 
   test('--body beside --body-file is refused at exit 1 and files nothing, rather than dropping the file', async () => {
@@ -142,34 +153,11 @@ describeWhenGitIsRecorded('filing a ticket', () => {
     expect(JSON.parse((await run(['ticket', 'list', '--json'])).outputText())).toEqual([]);
   });
 
-  // Stored tickets are never rewritten to the current types: a retired type reads as `ticket` and survives every move byte for byte.
-  test('a ticket stored as change or feature reads as ticket everywhere and keeps its stored type line through start and finish', async () => {
-    const keysAMoveSets = /^(status|updated|started|finished|branch|commit|contentHash|task): /;
-    const linesAMoveLeaves = (text: string): string[] => text.split('\n').filter((line) => !keysAMoveSets.test(line));
-    for (const [index, retiredType] of ['change', 'feature'].entries()) {
-      const ticketId = `00${index + 1}`;
-      const fileName = `${ticketId}-example-${retiredType}.md`;
-      await fileReadyTicket(run, ['ticket', 'add', `Example ${retiredType}`, '--type', 'ticket']);
-      writeFileSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets', fileName), storedTicketText(fileName).replace('type: "ticket"', `type: "${retiredType}"`));
-      const storedBeforeMoves = storedTicketText(fileName);
-
-      expect(JSON.parse((await run(['ticket', 'show', ticketId, '--json'])).outputText()).type).toBe('ticket');
-      await run(['ticket', 'start', ticketId]);
-      await run(['ticket', 'finish', ticketId]);
-
-      const storedAfterMoves = storedTicketText(fileName);
-      expect(storedAfterMoves).toContain(`type: "${retiredType}"`);
-      expect(linesAMoveLeaves(storedAfterMoves)).toEqual(linesAMoveLeaves(storedBeforeMoves));
-    }
-    const status = JSON.parse((await run(['status', '--json'])).outputText()) as { tickets: Array<{ type: string }> };
-    expect(status.tickets.map((ticket) => ticket.type)).toEqual(['ticket', 'ticket']);
-  });
-
   test('each of the three types files a ticket of that type', async () => {
-    const fileNameByType = { ticket: '001-example-ticket.md', bug: '002-example-bug.md', research: '003-example-research.md' };
+    const fileNameByType = { ticket: '001.json', bug: '002.json', research: '003.json' };
     for (const [writtenType, fileName] of Object.entries(fileNameByType)) {
       await fileReadyTicket(run, ['ticket', 'add', `Example ${writtenType}`, '--type', writtenType]);
-      expect(storedTicketText(fileName)).toContain(`type: "${writtenType}"`);
+      expect(storedTicketText(fileName)).toContain(`"type": "${writtenType}"`);
     }
   });
 
@@ -185,11 +173,11 @@ describeWhenGitIsRecorded('filing a ticket', () => {
     }, () => new Date(), LIVE_HOLDERS_LOCK_TAKER));
 
     expect(await Promise.all(queuedAdds)).toEqual([0, 0]);
-    const ticketFileNames = readdirSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets')).sort();
+    const ticketFileNames = readdirSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'ticket-states')).sort();
     expect(ticketFileNames).toHaveLength(2);
     for (const fileName of ticketFileNames) {
-      const ticketId = fileName.slice(0, fileName.indexOf('-'));
-      expect(storedTicketText(fileName)).toContain(`\n# ${ticketId} — Held `);
+      const ticketId = fileName.slice(0, fileName.indexOf('.'));
+      expect(storedTicketRequest(ticketId)).toContain(`# ${ticketId} — Held `);
     }
   });
 
@@ -200,7 +188,7 @@ describeWhenGitIsRecorded('filing a ticket', () => {
     // The command writes through the resolved root, and the scratch directory's own path may pass through a symlink such as `/var`.
     const trackerDirectory = join(realpathSync(repositoryDirectory), PRODUCT_NAMES.DATA_FOLDER);
     const progressRecordPath = join(trackerDirectory, 'progress.json');
-    const ticketRecordsFolder = join(trackerDirectory, 'tickets');
+    const ticketStateRecordsFolder = join(trackerDirectory, 'ticket-states');
     const atomicWrites     = spyOn(AtomicFile, 'writeFileAtomically');
     let recordedWrites: Array<[string, string]> = [];
 
@@ -212,13 +200,13 @@ describeWhenGitIsRecorded('filing a ticket', () => {
     }
 
     const trackerWrites = recordedWrites
-      .filter(([targetPath]) => targetPath === progressRecordPath || targetPath.startsWith(ticketRecordsFolder))
+      .filter(([targetPath]) => targetPath === progressRecordPath || targetPath.startsWith(ticketStateRecordsFolder))
       .map(([targetPath, contents]) => ({ targetPath, contents }));
-    const ticketFilePath = join(ticketRecordsFolder, '002-show-the-role-history.md');
+    const ticketFilePath = join(ticketStateRecordsFolder, '002.json');
     const ticketWrites   = trackerWrites.filter((write) => write.targetPath === ticketFilePath);
     expect(ticketWrites).toHaveLength(1);
     expect(trackerWrites.at(-1)?.targetPath).toBe(ticketFilePath);
-    expect(ticketWrites[0]?.contents).toContain('dependsOn: "001"');
+    expect(JSON.parse(ticketWrites[0]?.contents ?? '{}')).toMatchObject({ dependsOn: ['001'] });
   });
 });
 
@@ -233,8 +221,8 @@ describeWhenGitIsRecorded('readying a draft ticket', () => {
 
     await run(['ticket', 'ready', '1', '#2']);
 
-    expect(storedTicketText()).toContain('status: "committed"');
-    expect(storedTicketText('002-show-the-role-history.md')).toContain('status: "committed"');
+    expect(storedTicketText()).toContain('"status": "committed"');
+    expect(storedTicketText('002.json')).toContain('"status": "committed"');
     expect(storedProgressOf(repositoryDirectory).tasks).toMatchObject([
       { id: 1, status: 'committed', ticket: '001' },
       { id: 2, status: 'committed', ticket: '002' },
@@ -254,7 +242,7 @@ describeWhenGitIsRecorded('readying a draft ticket', () => {
     expect(await runCommandLineWithHephaestusMoves(['ticket', 'ready', '2', '1'], context)).toBe(1);
 
     expect(context.errorText()).toContain('Ticket #001 is committed, not a draft ticket');
-    expect(storedTicketText('002-show-the-role-history.md')).toContain('status: "draft"');
+    expect(storedTicketText('002.json')).toContain('"status": "draft"');
     expect(readFileSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'progress.json'), 'utf8')).toBe(progressBefore);
   });
 
@@ -271,7 +259,7 @@ describeWhenGitIsRecorded('readying a draft ticket', () => {
     expect(context.errorText()).toContain('#003');
     expect(context.errorText()).toContain('acceptance-unnumbered');
     expect(context.errorText()).not.toContain('#001');
-    expect(storedTicketText()).toContain('status: "draft"');
+    expect(storedTicketText()).toContain('"status": "draft"');
     expect(storedProgressOf(repositoryDirectory).tasks).toEqual([]);
   });
 
@@ -296,9 +284,9 @@ describeWhenGitIsRecorded('putting a ticket back into draft', () => {
 
     expect(context.outputText()).toBe('Ticket #001 is a draft again\n'
       + `Edit it with \`${PRODUCT_NAMES.PROGRAM} ticket edit 001\`, then commit it with \`${PRODUCT_NAMES.PROGRAM} ticket ready 001\`.`);
-    expect(storedTicketText()).toContain('status: "draft"');
-    expect(storedTicketText()).toContain('task: null');
-    expect(storedTicketText()).not.toContain('contentHash');
+    expect(storedTicketText()).toContain('"status": "draft"');
+    expect(storedTicketText()).toContain('\"task\": null');
+    expect(storedTicketText()).not.toContain('"contentHash"');
     expect(storedProgressOf(repositoryDirectory).tasks.filter((task) => task.ticket === '001')).toEqual([]);
     expect(storedLogEntriesOf(repositoryDirectory).at(-1)?.text).toBe('Ticket #001 unreadied');
   });
@@ -357,23 +345,23 @@ describeWhenGitIsRecorded('moving a ticket', () => {
   test('every transition moves the row and stamps the frontmatter it belongs to', async () => {
     await run(['ticket', 'start', '1', '--branch', 'ticket/role-editor']);
     expect(storedProgressOf(repositoryDirectory).tasks[0]?.status).toBe('in-progress');
-    expect(storedTicketText()).toContain('status: "in-progress"');
-    expect(storedTicketText()).toContain('branch: "ticket/role-editor"');
-    expect(storedTicketText()).not.toContain('started: null');
+    expect(storedTicketText()).toContain('"status": "in-progress"');
+    expect(storedTicketText()).toContain('"branch": "ticket/role-editor"');
+    expect(storedTicketText()).not.toContain('\"started\": null');
 
     await run(['ticket', 'finish', '1']);
     expect(storedProgressOf(repositoryDirectory).tasks[0]?.status).toBe('in-review');
-    expect(storedTicketText()).toContain('status: "in-review"');
-    expect(storedTicketText()).not.toContain('finished: null');
+    expect(storedTicketText()).toContain('"status": "in-review"');
+    expect(storedTicketText()).not.toContain('\"finished\": null');
 
     await run(['ticket', 'approve', '1', '--commit', 'abc1234']);
     expect(storedProgressOf(repositoryDirectory).tasks[0]?.status).toBe('reviewed');
-    expect(storedTicketText()).toContain('commit: "abc1234"');
+    expect(storedTicketText()).toContain('"commit": "abc1234"');
 
     await run(['ticket', 'deliver', '1']);
     expect(storedProgressOf(repositoryDirectory).tasks[0]?.status).toBe('delivered');
-    expect(storedTicketText()).toContain('status: "delivered"');
-    expect(storedTicketText()).not.toContain('delivered: null');
+    expect(storedTicketText()).toContain('"status": "delivered"');
+    expect(storedTicketText()).not.toContain('\"delivered\": null');
   });
 
   // The row a ticket files starts in the queue, and how long it waited there is only measurable if the filing is a phase.
@@ -406,9 +394,9 @@ describeWhenGitIsRecorded('moving a ticket', () => {
 
     expect(storedProgressOf(repositoryDirectory).tasks[0]?.status).toBe('committed');
     const ticketText = storedTicketText();
-    expect(ticketText).toContain('status: "committed"');
-    expect(ticketText).toContain('started: null');
-    expect(ticketText).toContain('finished: null');
+    expect(ticketText).toContain('"status": "committed"');
+    expect(ticketText).toContain('\"started\": null');
+    expect(ticketText).toContain('\"finished\": null');
   });
 
   test('abandon needs a reason, and refuses without one rather than inventing a blank', async () => {
@@ -417,19 +405,19 @@ describeWhenGitIsRecorded('moving a ticket', () => {
 
     expect(exitCode).toBe(1);
     expect(refused.errorText()).toContain('--reason');
-    expect(storedTicketText()).toContain('status: "committed"');
+    expect(storedTicketText()).toContain('"status": "committed"');
 
     await run(['ticket', 'abandon', '1', '--reason', 'superseded by ticket #007']);
 
     expect(storedProgressOf(repositoryDirectory).tasks[0]?.status).toBe('abandoned');
-    expect(storedTicketText()).toContain('reason: "superseded by ticket #007"');
+    expect(storedTicketText()).toContain('"reason": "superseded by ticket #007"');
     expect(storedLogEntriesOf(repositoryDirectory).at(-1)?.text).toBe('Ticket #001 abandoned: superseded by ticket #007');
   });
 
   test('`ticket status` reaches the same states as the verbs do', async () => {
     await run(['ticket', 'status', '1', 'in-review']);
 
-    expect(storedTicketText()).toContain('status: "in-review"');
+    expect(storedTicketText()).toContain('"status": "in-review"');
     expect(storedProgressOf(repositoryDirectory).tasks[0]?.status).toBe('in-review');
   });
 
@@ -461,7 +449,7 @@ describeWhenGitIsRecorded('a second review pass', () => {
   test('rereview leaves the ticket in review, moves the row into the next round and logs which round that is', async () => {
     const context = await run(['ticket', 'rereview', '1']);
 
-    expect(storedTicketText()).toContain('status: "in-review"');
+    expect(storedTicketText()).toContain('"status": "in-review"');
     expect(storedProgressOf(repositoryDirectory).tasks[0]?.status).toBe('re-review');
     expect(storedProgressOf(repositoryDirectory).tasks[0]?.reviewRound).toBe(2);
     expect(storedLogEntriesOf(repositoryDirectory).at(-1)?.text).toBe('Ticket #001 in review, round 2');
@@ -477,7 +465,7 @@ describeWhenGitIsRecorded('a second review pass', () => {
 
     await run(['ticket', 'approve', '1']);
 
-    expect(storedTicketText()).toContain('status: "reviewed"');
+    expect(storedTicketText()).toContain('"status": "reviewed"');
     expect(storedProgressOf(repositoryDirectory).tasks[0]?.status).toBe('reviewed');
     expect(storedProgressOf(repositoryDirectory).tasks[0]?.reviewRound, 'the round stays on the row as history').toBe(2);
   });
@@ -485,10 +473,10 @@ describeWhenGitIsRecorded('a second review pass', () => {
   test('start and abandon still move a ticket whose row is in a repeat review', async () => {
     await run(['ticket', 'rereview', '1']);
     await run(['ticket', 'start', '1']);
-    expect(storedTicketText()).toContain('status: "in-progress"');
+    expect(storedTicketText()).toContain('"status": "in-progress"');
 
     await run(['ticket', 'abandon', '1', '--reason', 'two passes were enough to see it was wrong']);
-    expect(storedTicketText()).toContain('status: "abandoned"');
+    expect(storedTicketText()).toContain('"status": "abandoned"');
   });
 
   test('rereview is refused for a ticket that is not in review, and the reason says what it needs', async () => {
@@ -561,11 +549,11 @@ describeWhenGitIsRecorded('reading tickets back', () => {
   });
 
   test('a malformed ticket file is reported on standard error and the rest still list', async () => {
-    writeFileSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets', '003-broken.md'), 'no frontmatter at all\n');
+    writeFileSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'ticket-states', '003.json'), 'no frontmatter at all\n');
 
     const context = await run(['ticket', 'list']);
 
-    expect(context.errorText()).toContain('003-broken.md');
+    expect(context.errorText()).toContain('003.json');
     expect(context.outputText()).toContain('#001');
     expect(context.outputText()).toContain('#002');
   });
@@ -581,7 +569,7 @@ describeWhenGitIsRecorded('linking a ticket to a row', () => {
     const progress = storedProgressOf(repositoryDirectory);
     expect(progress.tasks[0]?.ticket).toBeNull();
     expect(progress.tasks[1]?.ticket).toBe('001');
-    expect(storedTicketText()).toContain('task: 2');
+    expect(storedTicketText()).toContain('\"task\": 2');
   });
 
   test('link is refused when the row belongs to another ticket, unless --force', async () => {
@@ -595,7 +583,7 @@ describeWhenGitIsRecorded('linking a ticket to a row', () => {
     await run(['ticket', 'link', '1', '2', '--force']);
 
     expect(storedProgressOf(repositoryDirectory).tasks[1]?.ticket).toBe('001');
-    expect(storedTicketText('002-fix-the-axis.md')).toContain('task: null');
+    expect(storedTicketText('002.json')).toContain('\"task\": null');
   });
 });
 
@@ -620,7 +608,7 @@ describeWhenGitIsRecorded('the transition matrix', () => {
     expect(await runCommandLineWithHephaestusMoves(['ticket', 'deliver', '1'], contextHere())).toBe(1);
 
     expect(storedLogEntriesOf(repositoryDirectory)).toHaveLength(logBefore);
-    expect(storedTicketText()).toContain('status: "committed"');
+    expect(storedTicketText()).toContain('"status": "committed"');
   });
 
   test('moving a ticket to the status it already has is refused, under both spellings', async () => {
@@ -641,7 +629,7 @@ describeWhenGitIsRecorded('the transition matrix', () => {
   test('ticket status makes the move the verbs refuse, and stamps the row it left unstarted', async () => {
     await run(['ticket', 'status', '1', 'reviewed']);
 
-    expect(storedTicketText()).toContain('status: "reviewed"');
+    expect(storedTicketText()).toContain('"status": "reviewed"');
     const row = storedProgressOf(repositoryDirectory).tasks[0];
     expect(row?.status).toBe('reviewed');
     expect(row?.start).not.toBeNull();
@@ -653,7 +641,7 @@ describeWhenGitIsRecorded('the transition matrix', () => {
     await run(['ticket', 'finish', '1']);
     await run(['ticket', 'approve', '1']);
     await run(['ticket', 'deliver', '1']);
-    expect(storedTicketText()).toContain('status: "delivered"');
+    expect(storedTicketText()).toContain('"status": "delivered"');
   });
 
   test('abandon reaches anything but the two end states, and reopen anything but committed', async () => {
@@ -665,7 +653,7 @@ describeWhenGitIsRecorded('the transition matrix', () => {
 
     await run(['ticket', 'reopen', '1']);
     await run(['ticket', 'abandon', '1', '--reason', 'superseded by #7']);
-    expect(storedTicketText()).toContain('status: "abandoned"');
+    expect(storedTicketText()).toContain('"status": "abandoned"');
   });
 
   test('an inherited property of the subcommand table is not a subcommand', async () => {
@@ -744,9 +732,9 @@ describeWhenGitIsRecorded('where --body-file reads from', () => {
       expect(await runCommandLineWithHephaestusMoves(['ticket', 'add', '--type', 'ticket', `Example piped ticket ${index + 1}`, '--body-file', '-'], context)).toBe(0);
     }
 
-    expect(storedTicketText('001-example-piped-ticket-1.md')).toContain('Piped in UTF-16 by Alex Example.');
-    expect(storedTicketText('002-example-piped-ticket-2.md')).toContain('\n## Report\nPiped in UTF-8 by Alex Example.');
-    expect(storedTicketText('002-example-piped-ticket-2.md')).not.toContain('\uFEFF');
+    expect(storedTicketText('001.json')).toContain('Piped in UTF-16 by Alex Example.');
+    expect(storedTicketRequest('002')).toBe('## Report\nPiped in UTF-8 by Alex Example.\n');
+    expect(storedTicketText('002.json')).not.toContain('\uFEFF');
   });
 
   test('bytes that are not valid UTF-8 are refused by name, and no ticket is stored', async () => {
@@ -756,7 +744,7 @@ describeWhenGitIsRecorded('where --body-file reads from', () => {
 
     expect(exitCode).toBe(1);
     expect(context.errorText()).toContain('--body-file body.md is not valid UTF-8 text');
-    expect(existsSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets', FIRST_TICKET_FILE_NAME))).toBe(false);
+    expect(existsSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'ticket-states', FIRST_TICKET_FILE_NAME))).toBe(false);
   });
 });
 
@@ -803,18 +791,18 @@ describeWhenGitIsRecorded('ticket dependencies', () => {
   test('--depends-on files the ticket already waiting, and list and show say on what', async () => {
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Report the import', '--depends-on', '1,#2']);
 
-    expect(storedTicketText('003-report-the-import.md')).toContain('dependsOn: "001, 002"');
+    expect(storedTicketState('003.json')).toMatchObject({ dependsOn: ['001', '002'] });
     expect((await run(['ticket', 'list'])).outputText()).toContain('Report the import  (waiting on #001, #002)');
     expect((await run(['ticket', 'show', '3'])).outputText()).toContain('waits on: #001 (committed), #002 (committed)');
   });
 
   test('depends replaces the list and logs it, and with no ids clears it', async () => {
     await run(['ticket', 'depends', '2', '1']);
-    expect(storedTicketText('002-validate-the-rows.md')).toContain('dependsOn: "001"');
+    expect(storedTicketState('002.json')).toMatchObject({ dependsOn: ['001'] });
     expect(storedLogEntriesOf(repositoryDirectory).at(-1)?.text).toBe('Ticket #002 waits on #001');
 
     await run(['ticket', 'depends', '2']);
-    expect(storedTicketText('002-validate-the-rows.md')).not.toContain('dependsOn');
+    expect(storedTicketText('002.json')).not.toContain('"dependsOn"');
     expect(storedLogEntriesOf(repositoryDirectory).at(-1)?.text).toBe('Ticket #002 waits on no other ticket');
   });
 
@@ -831,7 +819,7 @@ describeWhenGitIsRecorded('ticket dependencies', () => {
     await run(['ticket', 'depends', '2', '1']);
     const context = await run(['ticket', 'status', '2', 'in-progress']);
 
-    expect(storedTicketText('002-validate-the-rows.md')).toContain('status: "in-progress"');
+    expect(storedTicketText('002.json')).toContain('"status": "in-progress"');
     expect(context.errorText()).toContain('Ticket #002 is waiting on #001, which is not reviewed yet.');
   });
 
@@ -851,7 +839,7 @@ describeWhenGitIsRecorded('ticket dependencies', () => {
 
     expect(await refusalOf(['ticket', 'depends', '1', '1'])).toContain('#001 → #001');
     expect(await refusalOf(['ticket', 'depends', '1', '2'])).toContain('#001 → #002 → #001');
-    expect(storedTicketText('001-split-the-importer.md')).not.toContain('dependsOn');
+    expect(storedTicketText('001.json')).not.toContain('"dependsOn"');
   });
 
   test('something that is not a ticket id is refused before the tracker is touched', async () => {
@@ -862,20 +850,20 @@ describeWhenGitIsRecorded('ticket dependencies', () => {
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Report the import', '--depends-on', '1']);
 
     expect((await run(['ticket', 'depends', '3', '--add', '2'])).outputText()).toContain('Ticket #003 waits on #001, #002\n');
-    expect(storedTicketText('003-report-the-import.md')).toContain('dependsOn: "001, 002"');
+    expect(storedTicketState('003.json')).toMatchObject({ dependsOn: ['001', '002'] });
 
     await run(['ticket', 'depends', '3', '--add', '#2']);
-    expect(storedTicketText('003-report-the-import.md')).toContain('dependsOn: "001, 002"');
+    expect(storedTicketState('003.json')).toMatchObject({ dependsOn: ['001', '002'] });
 
     expect((await run(['ticket', 'depends', '3', '--remove', '1'])).outputText()).toContain('Ticket #003 waits on #002 (dropped #001)');
-    expect(storedTicketText('003-report-the-import.md')).toContain('dependsOn: "002"');
+    expect(storedTicketState('003.json')).toMatchObject({ dependsOn: ['002'] });
   });
 
   test('an --add that closes a circle is refused, and the file is unchanged', async () => {
     await run(['ticket', 'depends', '2', '1']);
 
     expect(await refusalOf(['ticket', 'depends', '1', '--add', '2'])).toContain('#001 → #002 → #001');
-    expect(storedTicketText('001-split-the-importer.md')).not.toContain('dependsOn');
+    expect(storedTicketText('001.json')).not.toContain('"dependsOn"');
   });
 
   // The replace that dropped a dependency without a word is how a ticket got built ahead of the work it waited on.
@@ -904,7 +892,7 @@ describeWhenGitIsRecorded('ticket dependencies', () => {
     expect(await refusalOf(['ticket', 'depends', '2', '--add', '1', '3'])).toContain('ambiguous');
     expect(await refusalOf(['ticket', 'depends', '2', '3', '--remove', '1'])).toContain('ambiguous');
     expect(await refusalOf(['ticket', 'depends', '2', '--add', '1', '--remove', '1'])).toContain('not both');
-    expect(storedTicketText('002-validate-the-rows.md')).not.toContain('dependsOn');
+    expect(storedTicketText('002.json')).not.toContain('"dependsOn"');
   });
 });
 
@@ -912,7 +900,7 @@ describeWhenGitIsRecorded('a ticket file that will not parse', () => {
   /** A broken hand edit is a state the tool will not repair, so it is exit 2; exit 1 would tell a script the id was its own mistake. */
   test('show and claim exit 2 naming the file and why, while an id with no file at all stays exit 1', async () => {
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Double-click a role to edit it']);
-    writeFileSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets', FIRST_TICKET_FILE_NAME), 'no frontmatter here\n');
+    writeFileSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'ticket-states', FIRST_TICKET_FILE_NAME), 'no frontmatter here\n');
 
     for (const commandLine of [['ticket', 'show', '1'], ['ticket', 'claim', '1', '--owner', 'opus']]) {
       const context = contextHere();

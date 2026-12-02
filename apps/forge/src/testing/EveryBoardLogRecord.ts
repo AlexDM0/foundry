@@ -221,8 +221,6 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   board.recordPipelineStepsRan([{
     stepKind: 'gate', stepName: 'tests', runMilliseconds: 4200, ending: 'passed'
   }], 'build', at);
-  board.editTicket('001', { body: { text: 'Example rewritten report.\n', appends: false }, writtenBy: 'board' }, at);
-  board.restoreKeptTicketContent('001', at);
   board.moveTicket('001', 'in-review', { checksLegality: true }, at);
   board.startReviewBar('001', { round: 1 }, at);
   board.recordReview('001', {

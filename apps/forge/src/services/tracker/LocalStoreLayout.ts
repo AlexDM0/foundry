@@ -17,11 +17,14 @@ export interface LocalStoreLayout {
   gateProfilesRecordPath:        string;
   constitutionSourcesRecordPath: string;
   logRecordPath:                 string;
-  ticketRecordsFolder:           string;
+  /** One `<number>.json` per ticket: its state, never its content. */
+  ticketStateRecordsFolder:      string;
+  /** Where the format before the ticket states kept its ticket files; only read to refuse such a board. */
+  olderTicketFilesFolder:        string;
   epicRecordsFolder:             string;
   draftRecordsFolder:            string;
-  /** One `<hash>.json` per committed content, written before the ticket naming it and never rewritten. */
-  committedContentFolder:        string;
+  /** Where the format before the ticket states kept a committed ticket's content; only read to refuse such a board. */
+  olderCommittedContentFolder:   string;
   /** One folder per ticket in the spec-then-plan route: `record.json` and one `<hash>.md` per version, each written before the record names it. */
   ticketDocumentRecordsFolder:   string;
   storeLockFolder:               string;
@@ -39,10 +42,11 @@ function localStoreLayoutIn(trackerDirectory: string): LocalStoreLayout {
     gateProfilesRecordPath:        join(trackerDirectory, LOCAL_STORE_FILES.GATE_PROFILES_FILE_NAME),
     constitutionSourcesRecordPath: join(trackerDirectory, LOCAL_STORE_FILES.CONSTITUTION_SOURCES_FILE_NAME),
     logRecordPath:                 join(trackerDirectory, LOCAL_STORE_FILES.LOG_FILE_NAME),
-    ticketRecordsFolder:           join(trackerDirectory, LOCAL_STORE_FILES.TICKETS_DIRECTORY_NAME),
+    ticketStateRecordsFolder:      join(trackerDirectory, LOCAL_STORE_FILES.TICKET_STATES_DIRECTORY_NAME),
+    olderTicketFilesFolder:        join(trackerDirectory, LOCAL_STORE_FILES.OLDER_TICKET_FILES_DIRECTORY_NAME),
     epicRecordsFolder:             join(trackerDirectory, LOCAL_STORE_FILES.EPICS_DIRECTORY_NAME),
     draftRecordsFolder:            join(trackerDirectory, LOCAL_STORE_FILES.DRAFTS_DIRECTORY_NAME),
-    committedContentFolder:        join(trackerDirectory, LOCAL_STORE_FILES.COMMITTED_CONTENT_DIRECTORY_NAME),
+    olderCommittedContentFolder:   join(trackerDirectory, LOCAL_STORE_FILES.OLDER_COMMITTED_CONTENT_DIRECTORY_NAME),
     ticketDocumentRecordsFolder:   join(trackerDirectory, LOCAL_STORE_FILES.TICKET_DOCUMENTS_DIRECTORY_NAME),
     storeLockFolder:               join(trackerDirectory, LOCAL_STORE_FILES.LOCK_DIRECTORY_NAME),
     holdJournalPath:               join(trackerDirectory, LOCAL_STORE_FILES.HOLD_JOURNAL_FILE_NAME),

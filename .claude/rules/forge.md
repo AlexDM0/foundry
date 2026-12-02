@@ -122,9 +122,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - `progress.json` keeps unknown keys, top level and on rows, in order; a write moves an integer-named key to the front
   (`docs/cli.md`). An optional key is written only once set, and a read never adds or rewrites one, so a file stays
   byte-identical.
-- An epic is `.forge/epics/<key>.md`, known by its file name, its description kept byte for byte like a
-  ticket body; the folder exists only once an epic was added. Its colour `slot` is stored at `epic add`, never derived;
-  its track mark and `mergedToMainAt` only by the track's own moves.
+- An epic is `.forge/epics/<key>.md`, known by its file name, its description kept byte for byte; the folder exists
+  only once an epic was added. Its colour `slot` is stored at `epic add`, never derived; its track mark and
+  `mergedToMainAt` only by the track's own moves.
 - The Board logs ids and values through one `log(record)` over a typed record union (the vocabulary, no method per
   record); an adapter util words the records, the collector gathers them, the writer stores
   `.forge/log.jsonl`.
@@ -141,7 +141,19 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   during a change and done after it, before the hold's own write. The files adapter, `FilesTicketArtifactStorage`,
   keeps a ticket's files in `<data>/tickets/<number>/`, and `ReadCopyFolders.ts` keeps forge's read-only copies for a
   run in `<data>/tickets/read-copies/`. `architecture/ArtifactStorageBoundary.spec.ts` holds it, and
-  `src/services/artifact-storage/TicketArtifactStorage.contract.spec.ts` is what any adapter must pass.
+  `src/services/artifact-storage/TicketArtifactStorage.contract.spec.ts` is what any adapter must pass. A write reads
+  the record of every ticket neither delivered nor abandoned before the Board opens; a ticket whose record cannot be
+  used, or whose storage is not installed or cannot be reached, is held: every change to its files is refused
+  `ticket-held`. Filing starts a ticket's record, and `clear --all` removes it after the hold's own write.
+- A ticket's state is `<data>/ticket-states/<number>.json` in the board store (`src/adapters/ticket-states/`): its
+  number, title, request, status and every other field the board keeps, never its content. The request is what the
+  filer wrote; the ticket's text is its own document, an artifact of its first step. A board that still holds a ticket
+  file of the older format under `<data>/tickets/` or a kept content under `<data>/committed-content/` is refused
+  whole as an older format.
+- The pipeline record's agent steps hold their `delivers` and the definition its `ticketArtifactStorage`. A file
+  belongs to the first entry of a row's Delivers it matches, letter case ignored and `*` any run of characters
+  (`DeliversMatchingUtil`); an artifact changes only at its step (`ArtifactStepUtil`), and every other change is
+  refused `artifact-not-at-its-step`.
 - Every name the product goes by on a machine (program, data, worktrees and monitor folders, skills, storage and
   environment prefixes, Hephaestus port) is `PRODUCT_NAMES` in `src/shared/constants/ProductNames.ts`; every
   folder, marker, key and removal derives from it. The build is `forge` beside the released program; it keeps its own
@@ -399,10 +411,10 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 
 ### Tickets
 
-- Nobody hand-edits a ticket file: a ticket's title and body change through `ticket edit` (`ticket-edit`), each other
-  field through its verb, and every change is a command the board accepts or refuses. The local store reads the
-  frontmatter subset of `docs/cli.md` and keeps any other line it finds.
-- A ticket is its frontmatter `id`, never its file name. Ticket and task ids are never reused or gap-filled.
+- Nobody hand-edits a ticket's state: a ticket's title and request change through `ticket edit` (`ticket-edit`), each
+  other field through its verb, and every change is a command the board accepts or refuses. A state holding a key the
+  board does not know is unreadable.
+- A ticket is its number, which names its state's file. Ticket and task numbers are never reused or gap-filled.
 - Only a transition stamps `updated`. The named verbs enforce the legality matrix; `ticket status` skips it on purpose.
 - `ticket add` files a draft ticket, `draft`, with no row at any priority; only `ticket ready`, after the readiness
   reading the landing shares (`TicketAcceptanceUtil`), moves it to `committed` and files its row. A track-merge ticket

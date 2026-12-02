@@ -24,11 +24,12 @@ interface BoundaryReport {
 
 const RECORD_FILE_NAMES = 'progress\\.json|pipeline\\.json|pipeline-setup\\.json|gate-profiles\\.json|constitution-sources\\.json|log\\.jsonl|hold-journal\\.json'
   + '|filing-cabinet|pipeline-draft\\.json|board-settings\\.json';
-const RECORD_PATH_HELPER_NAMES = 'epicFilePathOf|draftFilePathOf|everyTicketFilePathIn|everyEpicFilePathIn|ticketDocumentRecordPathOf|ticketDocumentVersionPathOf'
+const RECORD_PATH_HELPER_NAMES = 'epicFilePathOf|draftFilePathOf|ticketStateFilePathOf|everyTicketStateFilePathIn|everyEpicFilePathIn'
+  + '|ticketDocumentRecordPathOf|ticketDocumentVersionPathOf'
   + '|everyTicketDocumentFilePathIn|pipelineVersionFilePathOf|everyPipelineVersionFilePathIn';
 const STORE_MODULE_NAMES = 'TrackerPipeline|TrackerReader|TicketStore|EpicStore|DraftStore|StoreFolderListing|TrackerLock|HoldJournal|TrackerCreation'
   + '|LocalRecordAllocation|LocalStoreLayout|LocalStoreFiles|LocalFilesBoardStore|ProgressFileIngestion|ProgressFileWriter|LogFileIngestion'
-  + '|LogFileWriter|TicketFileIngestion|TicketFileWriter|EpicFileIngestion|EpicFileWriter|DraftFileIngestion|DraftFileWriter|HoldJournalIngestion'
+  + '|LogFileWriter|TicketStateFile|EpicFileIngestion|EpicFileWriter|DraftFileIngestion|DraftFileWriter|HoldJournalIngestion'
   + '|HoldJournalWriter|TicketDocumentStore|TicketDocumentsFileIngestion|TicketDocumentsFileWriter|TicketDocumentContentFile|PipelineRecordStore'
   + '|PipelineVersionFileIngestion|PipelineVersionFileWriter|PipelineDraftFileIngestion|PipelineDraftFileWriter|BoardSettingsFileIngestion'
   + '|BoardSettingsFileWriter|FilesTicketArtifactStorage|FilesTicketArtifactLayout';
@@ -36,7 +37,7 @@ const STORE_MODULE_NAMES = 'TrackerPipeline|TrackerReader|TicketStore|EpicStore|
 const STORE_FORM_PATTERNS: Readonly<Record<StoreForm, readonly RegExp[]>> = {
   // Prose in a template literal is longer than the name, so help text and wording do not match.
   'record-file-name':   [new RegExp(`(['"\`])(?:${RECORD_FILE_NAMES})\\1`)],
-  'record-folder-join': [/\bjoin\([^)]*(['"`])(?:tickets|epics|filing-cabinet|ticket-documents|pipeline-versions)\1/],
+  'record-folder-join': [/\bjoin\([^)]*(['"`])(?:tickets|ticket-states|artifact-sessions|epics|filing-cabinet|ticket-documents|pipeline-versions)\1/],
   'record-path-name':   [
     new RegExp(`\\b(?:${RECORD_PATH_HELPER_NAMES})\\b`),
     /\b(?:localStoreLayoutOf|LocalStoreLayout|boardIsStoredAt)\b/,
@@ -86,6 +87,7 @@ const STORE_ADAPTER_FOLDERS: readonly string[] = [
   'src/adapters/pipeline-setup/',
   'src/adapters/pipeline/',
   'src/adapters/progress/',
+  'src/adapters/ticket-states/',
   'src/adapters/tickets/',
 ];
 
@@ -225,7 +227,10 @@ describe('the test names each form, planted in memory', () => {
     ['the layout\'s type', 'let layout: LocalStoreLayout;', ['record-path-name']],
     ['the stored board check', 'const stored = boardIsStoredAt(rootDirectory);', ['record-path-name']],
     ['a record path', 'const path = layout.progressRecordPath;', ['record-path-name']],
-    ['a record folder', 'const folder = layout.ticketRecordsFolder;', ['record-path-name']],
+    ['a record folder', 'const folder = layout.ticketStateRecordsFolder;', ['record-path-name']],
+    ['the ticket states\' folder joined', 'const folder = join(dataFolder, \'ticket-states\');', ['record-folder-join']],
+    ['the artifact sessions\' folder joined', 'const folder = join(dataFolder, \'artifact-sessions\');', ['record-folder-join']],
+    ['a ticket state\'s path helper', 'const path = ticketStateFilePathOf(workspace, ticketNumber);', ['record-path-name']],
     ['the store\'s lock folder', 'const folder = layout.storeLockFolder;', ['record-path-name']],
     ['the hold journal\'s path', 'const path = layout.holdJournalPath;', ['record-path-name']],
     ['a record name constant', 'const name = LOCAL_STORE_FILES.PIPELINE_FILE_NAME;', ['record-constant']],

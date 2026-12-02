@@ -15,9 +15,6 @@ export const NO_UNREADABLE_RECORDS: UnreadableRecords = {
   tickets: [], epics: [], drafts: [], ticketDocuments: []
 };
 
-/** A hand-built hold of the local allocation that listed no ticket file. */
-export const NO_LISTED_TICKET_LOCATIONS: ReadonlyMap<string, string> = new Map();
-
 function nextFreeTicketNumberOf(board: Board): number {
   const spentNumbers = [
     ...board.tickets().map((ticket) => Number(ticket.frontmatter.id)),
@@ -42,9 +39,8 @@ function fixtureTicketOf(board: Board, input: CreateTicketInput): Ticket {
       delivered:   null,
       abandonedAt: null,
       task:        null,
-      extra:       [],
     },
-    body: input.bodyFor(identifier),
+    request: input.requestFor(identifier),
   };
 }
 

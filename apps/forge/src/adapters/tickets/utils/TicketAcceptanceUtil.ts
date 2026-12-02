@@ -10,11 +10,9 @@ import { openCodeFenceAfter, type OpenCodeFence } from '../../../shared/OpenCode
 import { TICKET_SECTION_PATTERNS }                from '../../../shared/constants/TicketSectionPatterns.ts';
 
 export interface AcceptanceItem {
-  label:        string;
+  label: string;
   /** What follows `A<n>.`, continuation lines joined by one space, each line trimmed. */
-  text:         string;
-  /** The reason after `Waived:` when the Acceptance itself marks the item waived, continuation lines joined; `null` otherwise. */
-  waivedReason: string | null;
+  text:  string;
 }
 
 /** A `##` section of a ticket body: its heading's text and the source lines under it, the blank lines around them dropped. */
@@ -32,7 +30,6 @@ export type AcceptanceVerdict =
 const LINE_BREAK_PATTERN        = /\r?\n/;
 const LEVEL_TWO_HEADING     = /^##[ \t]+(.*?)[ \t]*$/;
 const BRIEF_HEADING         = /^## Brief[ \t]*$/;
-const WAIVED_MARKER_PATTERN = /^Waived:[ \t]*(.*)$/;
 
 function labelOf(digits: string): string {
   return `A${Number.parseInt(digits, 10)}`;
@@ -83,12 +80,6 @@ function joinedTextOf(lines: readonly string[]): string {
   return lines.map((line) => line.trim()).filter((line) => line !== '').join(' ');
 }
 
-function waivedReasonOf(itemText: string, continuationLines: readonly string[]): string | null {
-  const marker = WAIVED_MARKER_PATTERN.exec(itemText);
-  if (marker === null) return null;
-  return joinedTextOf([marker[1] ?? '', ...continuationLines]);
-}
-
 /** The items of the first `## Acceptance`, in written order; an item numbered twice counts once, as first written. */
 function acceptanceItemsOf(body: string): AcceptanceItem[] {
   const items: AcceptanceItem[] = [];
@@ -105,21 +96,23 @@ function acceptanceItemsOf(body: string): AcceptanceItem[] {
     const label = labelOf(itemLine[1] ?? '');
     if (items.some((item) => item.label === label)) continue;
     const itemText = itemLine[2] ?? '';
-    items.push({ label, text: joinedTextOf([itemText, ...continuationLines]), waivedReason: waivedReasonOf(itemText, continuationLines) });
+    items.push({ label, text: joinedTextOf([itemText, ...continuationLines]) });
   }
   return items;
 }
 
 /**
- * An item the Acceptance marks waived is accounted for whatever the review claims. Otherwise it needs a `holds` or `waived` claim in the
- * newest review record and no `does-not-hold` one; a gap outranks a waiver, since only an otherwise complete review asks the user to agree
- * to one. A claim names its item by its label; an earlier record's claims were made on another tip and are not read.
+ * An item a granted waiver names, by its number, is accounted for whatever the review claims. Otherwise it needs a `holds` or `waived` claim
+ * in the newest review record and no `does-not-hold` one; a gap outranks a waiver, since only an otherwise complete review asks the user to
+ * agree to one. A claim names its item by its label; an earlier record's claims were made on another tip and are not read.
  */
-function acceptanceVerdictOf(acceptanceText: string, newestReviewClaims: readonly ReviewClaim[]): AcceptanceVerdict {
+function acceptanceVerdictOf(
+  acceptanceText: string, newestReviewClaims: readonly ReviewClaim[], waivedItemNumbers: ReadonlySet<number> = new Set(),
+): AcceptanceVerdict {
   const items = acceptanceItemsOf(acceptanceText);
   if (items.length === 0) return { verdict: 'unnumbered' };
   const resultsOf     = (label: string): string[] => newestReviewClaims.filter((claim) => claim.item.trim() === label).map(({ result }) => result);
-  const itemsToReview = items.filter((item) => item.waivedReason === null);
+  const itemsToReview = items.filter((item) => !waivedItemNumbers.has(Number(item.label.slice(1))));
 
   const unaccountedLabels = itemsToReview
     .filter(({ label }) => {

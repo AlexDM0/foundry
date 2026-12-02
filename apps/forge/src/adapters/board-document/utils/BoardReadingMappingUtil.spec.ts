@@ -59,7 +59,6 @@ function pageTicketWith(changes: Partial<PageTicket>): PageTicket {
     delivered:       null,
     abandonedAt:     null,
     task:            null,
-    extra:           [],
     bodyMarkdown:    '',
     sections:        [],
     acceptanceItems: [],

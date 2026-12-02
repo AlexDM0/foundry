@@ -125,9 +125,9 @@ beforeEach(async () => {
   repository    = createPlantedRepository('held-targets');
   workspace     = workspacePathsFor(repository);
   monitorFolder = createScratchDirectory('held-targets-monitor');
-  mkdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder, { recursive: true });
+  mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
   writeReadableTracker(workspace);
-  rmSync(join(localStoreLayoutOf(workspace).ticketRecordsFolder, EXAMPLE_TICKET_FILE_NAME));
+  rmSync(join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, EXAMPLE_TICKET_FILE_NAME));
   for (const path of [CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('assistant')]) {
     mkdirSync(join(repository, path, '..'), { recursive: true });
     writeFileSync(join(repository, path), 'Example instructions.\n');

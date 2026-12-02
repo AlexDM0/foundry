@@ -93,14 +93,12 @@ function reviewerSubject(findings: readonly Record<string, unknown>[], logRecord
     report:       {
       role: 'reviewer', headCommit: HEAD_COMMIT, claims: [], findings
     },
-    ticketBody:          TICKET_BODY,
-    contentHashAtLaunch: '0123456789abcdef',
-    ticketContentHash:   '0123456789abcdef',
-    jobId:               JOB_ID,
-    agentNaming:         AGENT_NAMING,
+    ticketBody:      TICKET_BODY,
+    jobId:           JOB_ID,
+    agentNaming:     AGENT_NAMING,
     logRecords,
     launchSnapshot,
-    refMovesAllowed:     {
+    refMovesAllowed: {
       ownBranch,
       otherJobBranches:     [],
       loggedJobBranches:    [],

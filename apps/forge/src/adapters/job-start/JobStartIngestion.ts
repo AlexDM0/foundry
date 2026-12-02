@@ -4,14 +4,11 @@ import { JobFileShapeUtil }       from '../utils/JobFileShapeUtil.ts';
 import { StoredJsonDocumentUtil } from '../utils/StoredJsonDocumentUtil.ts';
 import type { JobStartProblem }   from './@types/JobStartProblem.ts';
 
-export const JOB_START_FORMAT_VERSION = 1;
+export const JOB_START_FORMAT_VERSION = 2;
 
 export interface JobStart {
-  startCommit:               string;
-  contentHashAtLaunch:       string;
-  /** The ticket's document heads at launch, which `ticketDocumentsUnchanged` compares with; absent for a ticket without documents. */
-  documentVersionsAtLaunch?: string;
-  launchSnapshot:            LaunchSnapshot;
+  startCommit:    string;
+  launchSnapshot: LaunchSnapshot;
 }
 
 export type JobStartReading =
@@ -27,21 +24,15 @@ export class JobStartIngestion {
     const stored = StoredJsonDocumentUtil.documentAt(this.startFilePath, JOB_START_FORMAT_VERSION);
     if (stored.verdict !== 'readable') return stored;
     const { document } = stored;
-    const problem = JobFileShapeUtil.firstMistypedFieldOf(document, {
-      startCommit:              [JobFileShapeUtil.valueIsText, 'text'],
-      contentHashAtLaunch:      [JobFileShapeUtil.valueIsText, 'text'],
-      documentVersionsAtLaunch: [JobFileShapeUtil.optional(JobFileShapeUtil.valueIsText), 'text'],
-    }) ?? JobFileShapeUtil.launchSnapshotMistypedFieldOf(document['launchSnapshot']);
+    const problem = JobFileShapeUtil.firstMistypedFieldOf(document, { startCommit: [JobFileShapeUtil.valueIsText, 'text'] })
+      ?? JobFileShapeUtil.launchSnapshotMistypedFieldOf(document['launchSnapshot']);
     if (problem !== null) return { verdict: 'unreadable', problem };
     const snapshot = document['launchSnapshot'] as LaunchSnapshot;
-    const documentVersionsAtLaunch = document['documentVersionsAtLaunch'] as string | undefined;
     return {
       verdict: 'readable',
       start:   {
-        startCommit:         document['startCommit'] as string,
-        contentHashAtLaunch: document['contentHashAtLaunch'] as string,
-        ...(documentVersionsAtLaunch === undefined ? {} : { documentVersionsAtLaunch }),
-        launchSnapshot:      { refs: { ...snapshot.refs }, hooksFolderDigest: snapshot.hooksFolderDigest },
+        startCommit:    document['startCommit'] as string,
+        launchSnapshot: { refs: { ...snapshot.refs }, hooksFolderDigest: snapshot.hooksFolderDigest },
       },
     };
   }

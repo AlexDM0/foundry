@@ -42,6 +42,9 @@ const RETIRED_RECORDS: readonly LogRecord[] = [
   { at: RECORDED_AT, kind: 'gate-key-command-set', fields: { command: 'bun --version' } },
   { at: RECORDED_AT, kind: 'gate-cache-paths-set', fields: { paths: ['~/.bun/install/cache'] } },
   { at: RECORDED_AT, kind: 'dispatcher-set', fields: { state: 'finished', runId: 'wf_example-run' } },
+  {
+    at: RECORDED_AT, kind: 'ticket-content-restored', ticketId: '001', fields: {}
+  },
   // Groups and release tickets became tracks: their records and the refresh job's kind and outcome stay readable in an older log.
   {
     at: RECORDED_AT, kind: 'ticket-grouped', ticketId: '001', fields: { group: 'example-checkout' }

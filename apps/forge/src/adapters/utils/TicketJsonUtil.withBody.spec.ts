@@ -11,7 +11,7 @@ const { ticketAsJson } = TicketJsonUtil;
 
 describe('TicketJsonUtil.ticketAsJson', () => {
   test('is the ticket document with the body appended as the last key', () => {
-    const ticket   = { ...ticketFixture({ id: '003', priority: 'high' }), body: '## Example\n\nThe body.\n' };
+    const ticket   = { ...ticketFixture({ id: '003', priority: 'high' }), request: '## Example\n\nThe body.\n' };
     const document = ticketAsJson(ticket);
 
     expect(document).toEqual({ ...TicketJsonUtil.ticketDocumentOf(ticket), body: '## Example\n\nThe body.\n' });

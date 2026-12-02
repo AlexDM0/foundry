@@ -103,10 +103,9 @@ function worldTicket(id: string, overrides: Partial<TicketFrontmatter> = {}): Ti
     delivered:   null,
     abandonedAt: null,
     task:        null,
-    extra:       [],
     ...overrides,
   };
-  return { frontmatter, body: '' };
+  return { frontmatter, request: '' };
 }
 
 export class LifecycleWorld {

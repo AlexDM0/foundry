@@ -48,7 +48,7 @@ test('a fresh workspace gets its tickets directory, a version 3 progress file an
   const creation = await createTracker(workspace, NEW_TRACKER, now, LIVE_HOLDERS_LOCK_TAKER);
 
   expect(creation).toEqual({ verdict: 'created' });
-  expect(statSync(localStoreLayoutOf(workspace).ticketRecordsFolder).isDirectory()).toBe(true);
+  expect(statSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder).isDirectory()).toBe(true);
   expect(JSON.parse(readFileSync(localStoreLayoutOf(workspace).progressRecordPath, 'utf8'))).toMatchObject({ version: 3, ...NEW_TRACKER, tasks: [] });
   expect(readFileSync(localStoreLayoutOf(workspace).logRecordPath, 'utf8')).toBe('');
 });

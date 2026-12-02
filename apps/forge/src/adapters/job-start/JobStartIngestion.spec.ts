@@ -24,10 +24,8 @@ const startFilePath = (): string => join(scratchDirectory, 'start.json');
 const reading = (): ReturnType<JobStartIngestion['read']> => new JobStartIngestion(startFilePath()).read();
 
 const BUILD_START: JobStart = {
-  startCommit:              'a1b2c3',
-  contentHashAtLaunch:      'content-hash',
-  documentVersionsAtLaunch: 'spec:hash-1',
-  launchSnapshot:           { refs: { 'refs/heads/main': 'a1b2c3' }, hooksFolderDigest: null },
+  startCommit:    'a1b2c3',
+  launchSnapshot: { refs: { 'refs/heads/main': 'a1b2c3' }, hooksFolderDigest: null },
 };
 
 function storeDocument(document: Record<string, unknown>): void {
@@ -52,7 +50,7 @@ test('what the writer stores reads back as the same start, with its version', ()
 });
 
 test('a start without its optional fields reads back without them', () => {
-  const plainStart: JobStart = { startCommit: 'a1b2c3', contentHashAtLaunch: '', launchSnapshot: { refs: {}, hooksFolderDigest: 'digest' } };
+  const plainStart: JobStart = { startCommit: 'a1b2c3', launchSnapshot: { refs: {}, hooksFolderDigest: 'digest' } };
   createJobStartWriter(startFilePath()).write(plainStart);
   expect(reading()).toEqual({ verdict: 'readable', start: plainStart });
 });
@@ -71,8 +69,6 @@ test('a start of another version, or of none, is unreadable', () => {
 
 test.each<[string, Record<string, unknown>, JobStartProblem]>([
   ['startCommit', { startCommit: 7 }, { code: 'field-is-not', field: 'startCommit', expected: 'text' }],
-  ['contentHashAtLaunch', { contentHashAtLaunch: null }, { code: 'field-is-not', field: 'contentHashAtLaunch', expected: 'text' }],
-  ['documentVersionsAtLaunch', { documentVersionsAtLaunch: [] }, { code: 'field-is-not', field: 'documentVersionsAtLaunch', expected: 'text' }],
   ['launchSnapshot', { launchSnapshot: [] }, { code: 'field-is-not', field: 'launchSnapshot', expected: 'an-object' }],
   [
     'launchSnapshot.refs',

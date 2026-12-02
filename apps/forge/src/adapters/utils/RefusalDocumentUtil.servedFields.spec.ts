@@ -39,9 +39,9 @@ const SERVED_FIELDS_OF_EACH_CHANGED_KIND: readonly (readonly [OperationRefusalDe
   ],
   [
     {
-      kind: 'malformed-ticket-file', filePath: '/example/tickets/004-broken.md', line: 1, problem: { code: 'no-closing-fence' }
+      kind: 'malformed-ticket-file', filePath: '/example/tickets/004-broken.md', line: 1, problem: { code: 'not-a-json-object' }
     },
-    { filePath: '/example/tickets/004-broken.md', line: 1, reason: 'the frontmatter has no closing `---` fence' },
+    { filePath: '/example/tickets/004-broken.md', line: 1, reason: 'the document is not a JSON object' },
   ],
   [
     { kind: 'malformed-pipeline', filePath: '/example/pipeline.json', problem: { code: 'not-json', parserError: 'Unexpected end' } },

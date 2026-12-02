@@ -22,10 +22,14 @@ import { createInitializedRecordedGitRepository } from '../../testing/Initialize
 import { fileReadyTicket }                        from '../../testing/ReadyTicketFiling.ts';
 import { storedLogTextOf }                        from '../../testing/StoredLogText.ts';
 import { storedProgressOf }                       from '../../testing/StoredProgress.ts';
+import { storedTicketStateTextIn }                from '../../testing/StoredTicketState.ts';
 
 const FROZEN_NOW = new Date('2026-09-18T20:11:03Z');
 
 let repositoryDirectory = '';
+
+
+const FIRST_TICKET_REFERENCE = '001';
 
 function contextHere(): ReturnType<typeof createCapturedCommandContext> {
   return createCapturedCommandContext({ currentDirectory: repositoryDirectory, now: () => FROZEN_NOW });
@@ -38,8 +42,8 @@ async function run(commandLineArguments: readonly string[]): Promise<ReturnType<
   return context;
 }
 
-function storedTicketText(fileName: string): string {
-  return readFileSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets', fileName), 'utf8');
+function storedTicketText(reference: string = FIRST_TICKET_REFERENCE): string {
+  return storedTicketStateTextIn(repositoryDirectory, reference);
 }
 
 const recordedGit = useRecordedGit();
@@ -207,7 +211,7 @@ describeWhenGitIsRecorded('linking a row to a ticket', () => {
 
     const [task] = storedProgressOf(repositoryDirectory).tasks;
     expect(task?.ticket).toBe('001');
-    expect(storedTicketText('001-double-click-a-role-to-edit-it.md')).toContain(`task: ${task?.id ?? 0}`);
+    expect(storedTicketText('001.json')).toContain(`"task": ${task?.id ?? 0}`);
   });
 
   test('--ticket is refused when the ticket already has a row, and --force moves the link', async () => {
@@ -224,7 +228,7 @@ describeWhenGitIsRecorded('linking a row to a ticket', () => {
     expect(progress.tasks).toHaveLength(2);
     expect(progress.tasks[0]?.ticket).toBeNull();
     expect(progress.tasks[1]?.ticket).toBe('001');
-    expect(storedTicketText('001-double-click-a-role-to-edit-it.md')).toContain('task: 2');
+    expect(storedTicketText('001.json')).toContain('\"task\": 2');
   });
 
   // The page nests a review above its ticket by this field; it is a second relation, so the ticket's own row and its file stay untouched.
@@ -232,13 +236,13 @@ describeWhenGitIsRecorded('linking a row to a ticket', () => {
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Double-click a role to edit it']);
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Cache ticket bodies']);
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Split the exporter']);
-    const ticketTextBefore = storedTicketText('003-split-the-exporter.md');
+    const ticketTextBefore = storedTicketText('003.json');
 
     await run(['task', 'add', 'Review 1 #3 — x', '--review-of', '3', '--start']);
 
     const review = storedProgressOf(repositoryDirectory).tasks.find((task) => task.name === 'Review 1 #3 — x');
     expect(review).toMatchObject({ reviewOf: '003', ticket: null, status: 'in-progress' });
-    expect(storedTicketText('003-split-the-exporter.md')).toBe(ticketTextBefore);
+    expect(storedTicketText('003.json')).toBe(ticketTextBefore);
 
     const status   = await run(['status', '--json', '--full']);
     const document = JSON.parse(status.outputText()) as TrackerProgress;
@@ -277,7 +281,7 @@ describeWhenGitIsRecorded('linking a row to a ticket', () => {
     await run(['task', 'remove', '1']);
 
     expect(storedProgressOf(repositoryDirectory).tasks).toEqual([]);
-    expect(storedTicketText('001-double-click-a-role-to-edit-it.md')).toContain('task: null');
+    expect(storedTicketText('001.json')).toContain('\"task\": null');
   });
 });
 
@@ -363,7 +367,7 @@ describeWhenGitIsRecorded('a row a ticket owns', () => {
 
     await run(['task', 'update', '1', '--status', 'in-review', '--force']);
     expect(storedProgressOf(repositoryDirectory).tasks[0]?.status).toBe('in-review');
-    expect(storedTicketText('001-double-click-a-role-to-edit-it.md')).toContain('status: "committed"');
+    expect(storedTicketText('001.json')).toContain('"status": "committed"');
   });
 
   test('may still be paused and resumed, because no ticket status can say either', async () => {
@@ -397,7 +401,7 @@ describeWhenGitIsRecorded('the refusals that stop a row being filed wrong', () =
 
 describeWhenGitIsRecorded('the render report after a write', () => {
   test('a ticket file that will not parse is reported once on standard error, and the row is still filed with exit 0', async () => {
-    const ticketFilePath = join(realpathSync(repositoryDirectory), PRODUCT_NAMES.DATA_FOLDER, 'tickets', '001-broken-by-hand.md');
+    const ticketFilePath = join(realpathSync(repositoryDirectory), PRODUCT_NAMES.DATA_FOLDER, 'ticket-states', '001.json');
     writeFileSync(ticketFilePath, 'no frontmatter here\n');
 
     const context  = contextHere();
@@ -405,6 +409,6 @@ describeWhenGitIsRecorded('the render report after a write', () => {
 
     expect(exitCode).toBe(0);
     expect(context.outputText()).toContain('Task #1 added: Example task');
-    expect(context.errorText()).toBe(`Ticket file ignored: ${ticketFilePath} (line 1): the first line must be the frontmatter fence \`---\``);
+    expect(context.errorText()).toBe(`Ticket file ignored: ${ticketFilePath}: it is not valid JSON (JSON Parse error: Unexpected identifier "no")`);
   });
 });

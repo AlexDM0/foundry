@@ -19,7 +19,6 @@ import { launchSnapshotOf }                 from '../lifecycle/CustomsLaunchSnap
 import type { JobLaunchContext }            from './@types/JobLaunchContext.ts';
 import { jobFolderIn }                      from './HephaestusFiles.ts';
 import type { InstructionFileRead }         from './InstructionFiles.ts';
-import { JobTicketDocuments }               from './JobTicketDocuments.ts';
 import type { SessionLaunchSettings }       from './LaunchSettings.ts';
 import { StoredFileUnreadable }             from './StoredFileUnreadable.ts';
 import { JOB_FILES, WorktreeJobs }          from './WorktreeJobs.ts';
@@ -49,13 +48,7 @@ function recordJobStart(context: JobLaunchContext, board: Board, job: Readonly<J
   const startCommit = GitProcess.resolvedCommitOf(worktree, 'HEAD', GitWorktrees.ceilingOf(worktree));
   const launchSnapshot = launchSnapshotOf(worktree);
   if (ticket === undefined || startCommit === null || launchSnapshot === null) return;
-  const documentVersionsAtLaunch = JobTicketDocuments.ticketDocumentVersionsOf(board, ticket.frontmatter.id);
-  const start: JobStart = {
-    startCommit,
-    contentHashAtLaunch: ticket.frontmatter.contentHash ?? '',
-    ...(documentVersionsAtLaunch === '' ? {} : { documentVersionsAtLaunch }),
-    launchSnapshot,
-  };
+  const start: JobStart = { startCommit, launchSnapshot };
   mkdirSync(dirname(startPath), { recursive: true });
   createJobStartWriter(startPath).write(start);
 }

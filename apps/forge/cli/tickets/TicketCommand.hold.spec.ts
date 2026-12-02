@@ -12,17 +12,18 @@ import {
   expect,
   test
 }                                                                             from 'bun:test';
-import { PRODUCT_NAMES }                          from '../../src/shared/constants/ProductNames.ts';
-import { useRecordedGit }                         from '../../src/testing/RecordedGit.ts';
-import { removeScratchDirectory }                 from '../../src/testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }              from '../../src/testing/ToolGuard.ts';
-import { createCapturedCommandContext }           from '../testing/CapturedCommandContext.ts';
-import { runCommandLineWithHephaestusMoves }      from '../testing/HephaestusTicketMoves.ts';
-import { createInitializedRecordedGitRepository } from '../testing/InitializedScratchRepository.ts';
-import { fileReadyTicket }                        from '../testing/ReadyTicketFiling.ts';
-import { storedLogEntriesOf }                     from '../testing/StoredLogEntries.ts';
-import { storedLogTextOf }                        from '../testing/StoredLogText.ts';
-import { storedProgressOf }                       from '../testing/StoredProgress.ts';
+import { PRODUCT_NAMES }                                from '../../src/shared/constants/ProductNames.ts';
+import { useRecordedGit }                               from '../../src/testing/RecordedGit.ts';
+import { removeScratchDirectory }                       from '../../src/testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                    from '../../src/testing/ToolGuard.ts';
+import { createCapturedCommandContext }                 from '../testing/CapturedCommandContext.ts';
+import { runCommandLineWithHephaestusMoves }            from '../testing/HephaestusTicketMoves.ts';
+import { createInitializedRecordedGitRepository }       from '../testing/InitializedScratchRepository.ts';
+import { fileReadyTicket }                              from '../testing/ReadyTicketFiling.ts';
+import { storedLogEntriesOf }                           from '../testing/StoredLogEntries.ts';
+import { storedLogTextOf }                              from '../testing/StoredLogText.ts';
+import { storedProgressOf }                             from '../testing/StoredProgress.ts';
+import { storedTicketStateIn, storedTicketStateTextIn } from '../testing/StoredTicketState.ts';
 
 const FROZEN_NOW = new Date('2026-09-24T09:25:00Z');
 
@@ -32,6 +33,9 @@ interface StatusDocument {
   concurrency:  { heldTicketIds: string[]; readyTicketIds: string[] };
   readyTickets: Record<string, unknown>[];
 }
+
+
+const FIRST_TICKET_REFERENCE = '001';
 
 function contextHere(): ReturnType<typeof createCapturedCommandContext> {
   return createCapturedCommandContext({ currentDirectory: repositoryDirectory, now: () => FROZEN_NOW });
@@ -59,18 +63,20 @@ function progressRecordPath(): string {
   return join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'progress.json');
 }
 
-function ticketRecordsFolder(): string {
-  return join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets');
+function ticketStateRecordsFolder(): string {
+  return join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'ticket-states');
 }
 
-function storedTicketText(identifier: string): string {
-  const fileName = readdirSync(ticketRecordsFolder()).find((name) => name.startsWith(`${identifier}-`));
-  if (fileName === undefined) throw new Error(`no ticket file for #${identifier}`);
-  return readFileSync(join(ticketRecordsFolder(), fileName), 'utf8');
+function storedTicketState(reference: string = FIRST_TICKET_REFERENCE): Record<string, unknown> {
+  return storedTicketStateIn(repositoryDirectory, reference);
+}
+
+function storedTicketText(reference: string = FIRST_TICKET_REFERENCE): string {
+  return storedTicketStateTextIn(repositoryDirectory, reference);
 }
 
 function trackerBytes(): string {
-  const ticketTexts = readdirSync(ticketRecordsFolder()).sort().map((name) => readFileSync(join(ticketRecordsFolder(), name), 'utf8'));
+  const ticketTexts = readdirSync(ticketStateRecordsFolder()).sort().map((name) => readFileSync(join(ticketStateRecordsFolder(), name), 'utf8'));
   return [readFileSync(progressRecordPath(), 'utf8'), storedLogTextOf(repositoryDirectory), ...ticketTexts].join('\n=====\n');
 }
 
@@ -94,7 +100,7 @@ describeWhenGitIsRecorded('holding a ticket', () => {
     const before = storedTicketText('007');
 
     expect((await run(['ticket', 'hold', '7', '--reason', 'x'])).outputText()).toContain('Ticket #007 held: x');
-    expect(storedTicketText('007')).toContain('\nhold: "x"\n');
+    expect(storedTicketState('007')).toMatchObject({ hold: 'x' });
     expect((await run(['ticket', 'show', '7'])).outputText()).toContain('\n  held:     x\n');
     expect((await run(['ticket', 'unhold', '7'])).outputText()).toContain('Ticket #007 unheld');
 
@@ -106,7 +112,7 @@ describeWhenGitIsRecorded('holding a ticket', () => {
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Show the role history']);
 
     expect((await run(['ticket', 'hold', '1'])).outputText()).toContain('Ticket #001 held');
-    expect(storedTicketText('001')).toContain('\nhold: ""\n');
+    expect(storedTicketState('001')).toMatchObject({ hold: '' });
     expect((await statusDocument()).concurrency.heldTicketIds).toEqual(['001']);
   });
 

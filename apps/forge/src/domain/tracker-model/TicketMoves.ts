@@ -27,7 +27,6 @@ import type { TicketDependencies }           from './TicketDependencies.ts';
 import type { Tracks }                       from './Tracks.ts';
 import { FIRST_REPEAT_REVIEW_ROUND }         from './constants/ReviewRounds.ts';
 import { TICKET_STATUSES_USER_READIES }      from './constants/Statuses.ts';
-import { TicketBodyHashUtil }                from './utils/TicketBodyHashUtil.ts';
 import { TicketDocumentReadinessUtil }       from './utils/TicketDocumentReadinessUtil.ts';
 import { TicketMoveUtil }                    from './utils/TicketMoveUtil.ts';
 
@@ -47,6 +46,7 @@ export class TicketMoves {
     if (this.records.ticketRecordById(frontmatter.id) !== undefined) throw new BoardRefusal({ reason: 'ticket-id-already-filed', ticketId: frontmatter.id });
     this.dependencies.refuseAnUnworkableDependencyList(frontmatter.id, frontmatter.dependsOn ?? []);
     this.records.ticketRecords.push(ticket);
+    this.records.queueTicketRecordStart(frontmatter.id);
     this.records.ensureTaskForTicketOnTheChart(ticket, at);
     this.records.markChanged(ticket);
     const jobFiling = frontmatter.filedByJob === undefined ? {} : {
@@ -112,7 +112,6 @@ export class TicketMoves {
 
     frontmatter.status  = 'draft';
     frontmatter.updated = at;
-    delete frontmatter.contentHash;
     const row = frontmatter.task === null ? undefined : this.records.taskRecordById(frontmatter.task);
     if (row !== undefined) this.records.removeTaskRecord(row);
     frontmatter.task = null;
@@ -146,7 +145,6 @@ export class TicketMoves {
       const { frontmatter } = ticket;
       frontmatter.status      = 'committed';
       frontmatter.updated     = at;
-      frontmatter.contentHash = TicketBodyHashUtil.contentHashOf(frontmatter.title, ticket.body);
       this.records.ensureTaskForTicket(ticket, at);
       this.records.markChanged(ticket);
       return [...realised, this.records.logger.log({ kind: 'ticket-committed', ticketId: frontmatter.id, fields: {} }, at)];
@@ -198,13 +196,12 @@ export class TicketMoves {
 
   /**
    * Moves a ticket not yet started to `ready-for-review`, past the move rules, which keep that status for the filer's close. Its content is
-   * editable again there, so a committed ticket drops its content hash.
+   * editable again there.
    */
   putBeforeReview(ticket: Ticket, at: string): LogRecord {
     const { frontmatter } = ticket;
     frontmatter.status    = 'ready-for-review';
     frontmatter.updated   = at;
-    delete frontmatter.contentHash;
     this.records.markChanged(ticket);
     return this.records.logger.log({ kind: 'ticket-submitted-for-review', ticketId: frontmatter.id, fields: {} }, at);
   }
@@ -245,7 +242,6 @@ export class TicketMoves {
     if (fields.branch !== undefined) frontmatter.branch = fields.branch;
     if (fields.commit !== undefined) frontmatter.commit = fields.commit;
     if (fields.reason !== undefined) frontmatter.reason = fields.reason;
-    if (targetStatus === 'committed') frontmatter.contentHash = TicketBodyHashUtil.contentHashOf(frontmatter.title, ticket.body);
 
     const task = this.records.ensureTaskForTicketOnTheChart(ticket, at);
     if (task !== null) this.records.transitionTaskInPlace(task, targetStatus, at);

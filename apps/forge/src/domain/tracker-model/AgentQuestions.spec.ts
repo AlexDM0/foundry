@@ -103,10 +103,10 @@ describe('a question that outlives its job', () => {
     expect(board.decisionById('E1')).toMatchObject({ jobId: null, ticketIds: ['001'] });
     expect(ticketOf(board).frontmatter.hold).toBe('awaiting answer (E1)');
 
-    const bodyBefore = ticketOf(board).body;
+    const bodyBefore = ticketOf(board).request;
     const answered = board.answerDecisionInForm('E1', { form: 'letters', choices: ['a', 'b'] }, AT);
     expect(ticketOf(board).frontmatter.hold).toBeUndefined();
-    expect(ticketOf(board).body).toBe(bodyBefore);
+    expect(ticketOf(board).request).toBe(bodyBefore);
     const answer = { [FORMAT_QUESTION.question]: 'CSV', [COLUMNS_QUESTION.question]: 'Total' };
     expect(answered.logged.find((record) => record.kind === 'decision-answered')).toMatchObject({ decisionId: 'E1', fields: { answer } });
     expect(answered.logged.map((record) => record.kind)).toContain('ticket-unheld');

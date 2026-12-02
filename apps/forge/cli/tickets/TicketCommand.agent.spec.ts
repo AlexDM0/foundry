@@ -12,20 +12,24 @@ import {
   expect,
   test
 }                                                                             from 'bun:test';
-import { PRODUCT_NAMES }                          from '../../src/shared/constants/ProductNames.ts';
-import { useRecordedGit }                         from '../../src/testing/RecordedGit.ts';
-import { removeScratchDirectory }                 from '../../src/testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }              from '../../src/testing/ToolGuard.ts';
-import { runCommandLine }                         from '../Main.ts';
-import { createCapturedCommandContext }           from '../testing/CapturedCommandContext.ts';
-import { createInitializedRecordedGitRepository } from '../testing/InitializedScratchRepository.ts';
-import { fileReadyTicket }                        from '../testing/ReadyTicketFiling.ts';
-import { storedLogEntriesOf }                     from '../testing/StoredLogEntries.ts';
-import { storedLogTextOf }                        from '../testing/StoredLogText.ts';
+import { PRODUCT_NAMES }                                from '../../src/shared/constants/ProductNames.ts';
+import { useRecordedGit }                               from '../../src/testing/RecordedGit.ts';
+import { removeScratchDirectory }                       from '../../src/testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                    from '../../src/testing/ToolGuard.ts';
+import { runCommandLine }                               from '../Main.ts';
+import { createCapturedCommandContext }                 from '../testing/CapturedCommandContext.ts';
+import { createInitializedRecordedGitRepository }       from '../testing/InitializedScratchRepository.ts';
+import { fileReadyTicket }                              from '../testing/ReadyTicketFiling.ts';
+import { storedLogEntriesOf }                           from '../testing/StoredLogEntries.ts';
+import { storedLogTextOf }                              from '../testing/StoredLogText.ts';
+import { storedTicketStateIn, storedTicketStateTextIn } from '../testing/StoredTicketState.ts';
 
 const FROZEN_NOW = new Date('2026-09-24T09:25:00Z');
 
 let repositoryDirectory = '';
+
+
+const FIRST_TICKET_REFERENCE = '001';
 
 function contextHere(): ReturnType<typeof createCapturedCommandContext> {
   return createCapturedCommandContext({ currentDirectory: repositoryDirectory, now: () => FROZEN_NOW });
@@ -49,22 +53,20 @@ function progressRecordPath(): string {
   return join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'progress.json');
 }
 
-function ticketRecordsFolder(): string {
-  return join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets');
+function ticketStateRecordsFolder(): string {
+  return join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'ticket-states');
 }
 
-function ticketFilePath(identifier: string): string {
-  const fileName = readdirSync(ticketRecordsFolder()).find((name) => name.startsWith(`${identifier}-`));
-  if (fileName === undefined) throw new Error(`no ticket file for #${identifier}`);
-  return join(ticketRecordsFolder(), fileName);
+function storedTicketState(reference: string = FIRST_TICKET_REFERENCE): Record<string, unknown> {
+  return storedTicketStateIn(repositoryDirectory, reference);
 }
 
-function storedTicketText(identifier: string): string {
-  return readFileSync(ticketFilePath(identifier), 'utf8');
+function storedTicketText(reference: string = FIRST_TICKET_REFERENCE): string {
+  return storedTicketStateTextIn(repositoryDirectory, reference);
 }
 
 function trackerBytes(): string {
-  const ticketTexts = readdirSync(ticketRecordsFolder()).sort().map((name) => readFileSync(join(ticketRecordsFolder(), name), 'utf8'));
+  const ticketTexts = readdirSync(ticketStateRecordsFolder()).sort().map((name) => readFileSync(join(ticketStateRecordsFolder(), name), 'utf8'));
   return [readFileSync(progressRecordPath(), 'utf8'), storedLogTextOf(repositoryDirectory), ...ticketTexts].join('\n=====\n');
 }
 
@@ -82,7 +84,7 @@ describeWhenGitIsRecorded('naming a ticket\'s agents', () => {
   test('ticket add --model and --effort store both keys, and show and list print them', async () => {
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Show the role history', '--model', 'sonnet', '--effort', 'high']);
 
-    expect(storedTicketText('001')).toContain('\nmodel: "sonnet"\neffort: "high"\n');
+    expect(storedTicketState('001')).toMatchObject({ model: 'sonnet', effort: 'high' });
     const shown = (await run(['ticket', 'show', '1'])).outputText();
     expect(shown).toContain('\n  model:    sonnet\n  effort:   high\n');
     expect((await run(['ticket', 'list'])).outputText()).toContain('Show the role history  [sonnet, high effort]');
@@ -96,7 +98,7 @@ describeWhenGitIsRecorded('naming a ticket\'s agents', () => {
     const printed = (await run(['ticket', 'agent', '1', '--effort', 'low'])).outputText();
 
     expect(printed).toContain('Ticket #001 agents sonnet/high → sonnet/low');
-    expect(storedTicketText('001')).toContain('\nmodel: "sonnet"\neffort: "low"\n');
+    expect(storedTicketState('001')).toMatchObject({ model: 'sonnet', effort: 'low' });
     expect(storedLogEntriesOf(repositoryDirectory).filter((entry) => entry.text.startsWith('Ticket #001 agents'))).toHaveLength(1);
   });
 
@@ -104,7 +106,7 @@ describeWhenGitIsRecorded('naming a ticket\'s agents', () => {
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Show the role history']);
 
     expect((await run(['ticket', 'agent', '1', '--model', 'fable'])).outputText()).toContain('Ticket #001 agents opus/medium → fable/medium');
-    expect(storedTicketText('001')).toContain('\nmodel: "fable"\n');
+    expect(storedTicketState('001')).toMatchObject({ model: 'fable' });
     expect(storedTicketText('001')).not.toContain('effort:');
   });
 });

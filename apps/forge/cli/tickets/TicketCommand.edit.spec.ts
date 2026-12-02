@@ -2,8 +2,8 @@
  * `ticket edit` keeps a ticket body byte for byte: line endings, `---` lines, appends and the frontmatter's own bytes. A rename touches only the
  * title line, row and generated heading. From `committed` onward an edit exits 1 and nothing overrides it.
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join }                                     from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join }                        from 'node:path';
 
 import {
   afterEach,
@@ -11,41 +11,24 @@ import {
   expect,
   test
 }                                                  from 'bun:test';
-import { TicketBodyHashUtil }                           from '../../src/domain/tracker-model/utils/TicketBodyHashUtil.ts';
-import { PRODUCT_NAMES }                                from '../../src/shared/constants/ProductNames.ts';
-import { useRecordedGit }                               from '../../src/testing/RecordedGit.ts';
-import { removeScratchDirectory }                       from '../../src/testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }                    from '../../src/testing/ToolGuard.ts';
-import { createCapturedCommandContext }                 from '../testing/CapturedCommandContext.ts';
-import { runCommandLineWithHephaestusMoves }            from '../testing/HephaestusTicketMoves.ts';
-import { createInitializedRecordedGitRepository }       from '../testing/InitializedScratchRepository.ts';
-import { fileReadyTicket, READY_TICKET_BODY_ARGUMENTS } from '../testing/ReadyTicketFiling.ts';
-import { storedLogTextOf }                              from '../testing/StoredLogText.ts';
+import { PRODUCT_NAMES }                                                         from '../../src/shared/constants/ProductNames.ts';
+import { useRecordedGit }                                                        from '../../src/testing/RecordedGit.ts';
+import { removeScratchDirectory }                                                from '../../src/testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                                             from '../../src/testing/ToolGuard.ts';
+import { createCapturedCommandContext }                                          from '../testing/CapturedCommandContext.ts';
+import { runCommandLineWithHephaestusMoves }                                     from '../testing/HephaestusTicketMoves.ts';
+import { createInitializedRecordedGitRepository }                                from '../testing/InitializedScratchRepository.ts';
+import { fileReadyTicket, READY_TICKET_BODY_ARGUMENTS }                          from '../testing/ReadyTicketFiling.ts';
+import { storedLogTextOf }                                                       from '../testing/StoredLogText.ts';
+import { storedTicketStateIn, storedTicketStatePathIn, storedTicketStateTextIn } from '../testing/StoredTicketState.ts';
 
 const FROZEN_NOW = new Date('2026-09-24T09:25:00Z');
 
-/** Hand-written the way the CLI never writes one: unquoted values, keys out of the CLI's order, a comment, a blank line and an unknown key. */
-const HAND_WRITTEN_FRONTMATTER_LINES = [
-  '---',
-  'id: "001"',
-  'status: draft',
-  'title: "Example checkout page"',
-  'type: feature',
-  '# kept by hand',
-  'owner: Alex Example',
-  '',
-  'filed: "2026-09-20T10:00:00+02:00"',
-  'updated: "2026-09-20T10:00:00+02:00"',
-  'started: null',
-  'finished: null',
-  'delivered: null',
-  'abandonedAt: null',
-  'task: null',
-  'pipelineVersion: null',
-  '---',
-];
 
 let repositoryDirectory = '';
+
+
+const FIRST_TICKET_REFERENCE = '001';
 
 function contextHere(standardInputText?: string): ReturnType<typeof createCapturedCommandContext> {
   return createCapturedCommandContext({
@@ -68,22 +51,22 @@ async function run(commandLineArguments: readonly string[], standardInputText?: 
   return runExpectingExit(0, commandLineArguments, standardInputText);
 }
 
-function ticketFilePath(): string {
-  const ticketRecordsFolder = join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets');
-  const fileName         = readdirSync(ticketRecordsFolder).find((name) => name.startsWith('001-'));
-  if (fileName === undefined) throw new Error('no ticket file for #001');
-  return join(ticketRecordsFolder, fileName);
+function ticketFilePath(reference: string = FIRST_TICKET_REFERENCE): string {
+  return storedTicketStatePathIn(repositoryDirectory, reference);
 }
 
-function storedTicketText(): string {
-  return readFileSync(ticketFilePath(), 'utf8');
+function storedTicketText(reference: string = FIRST_TICKET_REFERENCE): string {
+  return storedTicketStateTextIn(repositoryDirectory, reference);
 }
 
-/** Replaces the filed ticket's file with a hand-written one in the given line ending, the body appended as given. */
-function handWriteTicket(lineEnding: '\n' | '\r\n', body: string): string {
-  const frontmatterText = `${HAND_WRITTEN_FRONTMATTER_LINES.join(lineEnding)}${lineEnding}`;
-  writeFileSync(ticketFilePath(), `${frontmatterText}${body}`);
-  return frontmatterText;
+/** Sets the filed ticket's request as given, in whatever line ending it holds, and stamps its update as a hand edit would. */
+function handWriteRequest(request: string): void {
+  const state = storedTicketStateIn(repositoryDirectory, FIRST_TICKET_REFERENCE);
+  writeFileSync(ticketFilePath(), `${JSON.stringify({ ...state, request, updated: '2026-09-20T10:00:00+02:00' }, null, 2)}\n`);
+}
+
+function storedTicketRequest(): string {
+  return String(storedTicketStateIn(repositoryDirectory, FIRST_TICKET_REFERENCE)['request']);
 }
 
 interface ShownTicket {
@@ -112,47 +95,47 @@ afterEach(() => {
 });
 
 describeWhenGitIsRecorded('editing a ticket body', () => {
-  test('an append to a CRLF body keeps CRLF throughout, the appended LF text included, and the frontmatter bytes identical', async () => {
-    const frontmatterText = handWriteTicket('\r\n', '## Report\r\n\r\nFirst reproduction.\r\n');
+  test('an append to a CRLF request keeps CRLF throughout, the appended LF text included', async () => {
+    handWriteRequest('## Report\r\n\r\nFirst reproduction.\r\n');
 
     const output = (await run(['ticket', 'edit', '1', '--append', '--body-file', '-'], '\n## Second reproduction\nOn Firefox too.\n')).outputText();
 
     expect(output).toContain('Ticket #001 body appended to');
-    expect(storedTicketText()).toBe(`${frontmatterText}## Report\r\n\r\nFirst reproduction.\r\n\r\n## Second reproduction\r\nOn Firefox too.\r\n`);
+    expect(storedTicketRequest()).toBe('## Report\r\n\r\nFirst reproduction.\r\n\r\n## Second reproduction\r\nOn Firefox too.\r\n');
   });
 
   test('a body holding a `---` line round-trips through a replacement and an append', async () => {
     const bodyWithRules = '## Report\n\n---\n\nBelow a rule.\n---\n';
-    const frontmatterText = handWriteTicket('\n', 'Old prose.\n');
+    handWriteRequest('Old prose.\n');
 
     await run(['ticket', 'edit', '1', '--body', bodyWithRules]);
-    expect(storedTicketText()).toBe(`${frontmatterText}${bodyWithRules}`);
+    expect(storedTicketRequest()).toBe(`${bodyWithRules}`);
     // A value that starts like an option is passed in the `=` form.
     await run(['ticket', 'edit', '1', '--append', '--body=---\nAfter another rule.\n']);
 
     const shown = JSON.parse((await run(['ticket', 'show', '1', '--json'])).outputText()) as { body: string };
     expect(shown.body).toBe(`${bodyWithRules}---\nAfter another rule.\n`);
-    expect(storedTicketText()).toBe(`${frontmatterText}${bodyWithRules}---\nAfter another rule.\n`);
+    expect(storedTicketRequest()).toBe(`${bodyWithRules}---\nAfter another rule.\n`);
   });
 
   test('an append to a body without a final newline adds exactly one before its text', async () => {
-    const frontmatterText = handWriteTicket('\n', '## Report\n\nNo final newline');
+    handWriteRequest('## Report\n\nNo final newline');
 
     await run(['ticket', 'edit', '1', '--append', '--body', 'Appended.']);
 
-    expect(storedTicketText()).toBe(`${frontmatterText}## Report\n\nNo final newline\nAppended.`);
+    expect(storedTicketRequest()).toBe('## Report\n\nNo final newline\nAppended.');
   });
 
   test('an append to a body ending in a newline adds none of its own', async () => {
-    const frontmatterText = handWriteTicket('\n', '## Report\n\nA final newline.\n');
+    handWriteRequest('## Report\n\nA final newline.\n');
 
     await run(['ticket', 'edit', '1', '--append', '--body', 'Appended.\n']);
 
-    expect(storedTicketText()).toBe(`${frontmatterText}## Report\n\nA final newline.\nAppended.\n`);
+    expect(storedTicketRequest()).toBe('## Report\n\nA final newline.\nAppended.\n');
   });
 
   test('an empty append exits 0 and leaves the ticket file byte-identical, even a body without a final newline', async () => {
-    handWriteTicket('\r\n', 'No final newline');
+    handWriteRequest('No final newline');
     const before = storedTicketText();
 
     const output = (await run(['ticket', 'edit', '1', '--append', '--body-file', '-'], '')).outputText();
@@ -196,20 +179,18 @@ describeWhenGitIsRecorded('editing a ticket body', () => {
 });
 
 describeWhenGitIsRecorded('a committed ticket\'s content', () => {
-  test('a draft carries no content hash, and readying keeps the hash of its title and body as readied', async () => {
-    expect(storedTicketText()).not.toContain('contentHash');
-    expect((await shownTicket()).contentHash).toBeUndefined();
-
+  test('a ticket keeps no content hash of its own, drafted or readied', async () => {
+    expect(storedTicketText()).not.toContain('"contentHash"');
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Example cart']);
 
     const readied = await shownTicket('2');
     expect(readied.status).toBe('committed');
-    expect(readied.contentHash).toBe(TicketBodyHashUtil.contentHashOf('Example cart', readied.body));
+    expect(readied.contentHash).toBeUndefined();
   });
 
   test('an edit of a committed ticket exits 1 with the sentence, the file byte-identical and nothing logged', async () => {
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Example cart']);
-    const committedFile = join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets', '002-example-cart.md');
+    const committedFile = join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'ticket-states', '002.json');
     const before        = readFileSync(committedFile, 'utf8');
     const logBefore     = storedLogTextOf(repositoryDirectory);
 
@@ -241,7 +222,7 @@ describeWhenGitIsRecorded('a committed ticket\'s content', () => {
     expect(storedTicketText()).toBe(before);
   });
 
-  test('a ready and an edit racing for the lock never both act on a stale read: the kept hash is of the content as readied', async () => {
+  test('a ready and an edit racing for the lock never both act on a stale read: the request is as readied', async () => {
     const rounds = 4;
     for (let i = 0; i < rounds; i++) {
       const reference = String(i + 2);
@@ -258,7 +239,7 @@ describeWhenGitIsRecorded('a committed ticket\'s content', () => {
       // The edit either held the lock first, so the ready kept the edited content, or found the ticket committed and was refused.
       expect(shown.body.endsWith(appendedText)).toBe(editExit === 0);
       if (editExit !== 0) expect(editExit).toBe(1);
-      expect(shown.contentHash).toBe(TicketBodyHashUtil.contentHashOf(shown.title, shown.body));
+      expect(shown.status).toBe('committed');
     }
   });
 });
@@ -279,7 +260,7 @@ describeWhenGitIsRecorded('renaming a ticket', () => {
     expect(output).toContain('Ticket #001 renamed: Example checkout page → Example payment page');
     expect(ticketFilePath()).toBe(filePathBefore);
     expect(storedTicketText()).toBe(textBefore
-      .replace('title: "Example checkout page"', 'title: "Example payment page"')
+      .replace('"title": "Example checkout page"', '"title": "Example payment page"')
       .replace('# 001 — Example checkout page', '# 001 — Example payment page'));
     expect(storedRowNames()).toEqual([]);
     const addedLogLines = storedLogTextOf(repositoryDirectory).slice(logBefore.length).trim().split('\n');
@@ -287,18 +268,19 @@ describeWhenGitIsRecorded('renaming a ticket', () => {
     expect(JSON.parse(addedLogLines[0] ?? '')).toMatchObject({ kind: 'ticket-retitled', ticketId: '001', fields: { from: 'Example checkout page', to: 'Example payment page' } });
   });
 
-  test('a hand-written CRLF frontmatter keeps every byte but its title line, and a hand-changed heading is kept', async () => {
+  test('a CRLF request keeps a hand-changed heading through a new title', async () => {
     const body = '# 001 — Example checkout page, as I call it\r\n\r\n## Report\r\n';
-    const frontmatterText = handWriteTicket('\r\n', body);
+    handWriteRequest(body);
 
     await run(['ticket', 'edit', '1', '--title', 'Example payment page']);
 
-    expect(storedTicketText()).toBe(`${frontmatterText.replace('title: "Example checkout page"', 'title: "Example payment page"')}${body}`);
+    expect(storedTicketRequest()).toBe(body);
+    expect(storedTicketStateIn(repositoryDirectory, FIRST_TICKET_REFERENCE)['title']).toBe('Example payment page');
   });
 
   test('the generated heading follows the title and no other body byte changes', async () => {
     const body = '# 001 — Example checkout page\n\nSee # 001 — Example checkout page.\n';
-    handWriteTicket('\n', body);
+    handWriteRequest(body);
 
     await run(['ticket', 'edit', '1', '--title', 'Example payment page']);
 
@@ -309,7 +291,7 @@ describeWhenGitIsRecorded('renaming a ticket', () => {
   });
 
   test('a title and an append apply in one write and one log line', async () => {
-    handWriteTicket('\n', '## Report\n');
+    handWriteRequest('## Report\n');
     const logBefore = storedLogTextOf(repositoryDirectory);
 
     const edited = await run(['ticket', 'edit', '1', '--title', 'Example payment page', '--append', '--body', 'Appended.\n', '--json']);

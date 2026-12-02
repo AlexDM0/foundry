@@ -7,14 +7,14 @@ import { mkdirSync }               from 'node:fs';
 import { basename, dirname }       from 'node:path';
 import { afterEach, expect, test } from 'bun:test';
 
-import { refusalIsOperationRefusal }                         from '../../shared/OperationRefusal.ts';
-import { boardFixture }                                      from '../../testing/BoardFixtures.ts';
-import { NO_LISTED_TICKET_LOCATIONS, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
-import { createScratchDirectory, removeScratchDirectory }    from '../../testing/ScratchWorkspace.ts';
-import type { RecordReference, UnreadableRecords }           from './@types/BoardRecords.ts';
-import { createLocalRecordAllocation }                       from './LocalRecordAllocation.ts';
-import { localStoreLayoutOf }                                from './LocalStoreLayout.ts';
-import { workspacePathsFor, type Workspace }                 from './Workspace.ts';
+import { refusalIsOperationRefusal }                      from '../../shared/OperationRefusal.ts';
+import { boardFixture }                                   from '../../testing/BoardFixtures.ts';
+import { NO_UNREADABLE_RECORDS }                          from '../../testing/FixtureRecordAllocation.ts';
+import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
+import type { RecordReference, UnreadableRecords }        from './@types/BoardRecords.ts';
+import { createLocalRecordAllocation }                    from './LocalRecordAllocation.ts';
+import { localStoreLayoutOf }                             from './LocalStoreLayout.ts';
+import { workspacePathsFor, type Workspace }              from './Workspace.ts';
 
 const AT = '2026-09-18T20:05:00+02:00';
 
@@ -32,7 +32,7 @@ let workspace: Workspace;
 
 function scratchWorkspace(): Workspace {
   workspace = workspacePathsFor(createScratchDirectory('local-record-allocation'));
-  mkdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder, { recursive: true });
+  mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
   return workspace;
 }
 
@@ -57,11 +57,11 @@ afterEach(() => {
   removeScratchDirectory(workspace.rootDirectory);
 });
 
-test('two tickets allocated in one hold get consecutive ids and distinct slugs', () => {
+test('two tickets allocated in one hold get consecutive numbers, each stored in the state named by its number', () => {
   const { board }  = boardFixture();
-  const allocation = createLocalRecordAllocation(scratchWorkspace(), board, NO_UNREADABLE_RECORDS, NO_LISTED_TICKET_LOCATIONS);
+  const allocation = createLocalRecordAllocation(scratchWorkspace(), board, NO_UNREADABLE_RECORDS);
   const input      = {
-    title: 'Example finding', type: 'bug' as const, bodyFor: () => '', at: AT
+    title: 'Example finding', type: 'bug' as const, requestFor: () => '', at: AT
   };
 
   const first = allocation.newTicket(input);
@@ -69,23 +69,14 @@ test('two tickets allocated in one hold get consecutive ids and distinct slugs',
   const second = allocation.newTicket(input);
 
   expect([first.frontmatter.id, second.frontmatter.id]).toEqual(['001', '002']);
-  expect(['001', '002'].map((ticketId) => basename(allocation.storedTicketLocationOf(ticketId)))).toEqual(['001-example-finding.md', '002-example-finding-2.md']);
-});
-
-test('a listed ticket answers the file it was read from, and an id never listed nor allocated throws naming the id', () => {
-  const listedWorkspace = scratchWorkspace();
-  const listedLocation  = `${localStoreLayoutOf(listedWorkspace).ticketRecordsFolder}/007-an-older-title.md`;
-  const allocation      = createLocalRecordAllocation(listedWorkspace, boardFixture().board, NO_UNREADABLE_RECORDS, new Map([['007', listedLocation]]));
-
-  expect(allocation.storedTicketLocationOf('007')).toBe(listedLocation);
-  expect(() => allocation.storedTicketLocationOf('008')).toThrow(expect.objectContaining({ detail: { kind: 'ticket-file-not-allocated', ticketId: '008' } }));
+  expect(['001', '002'].map((ticketId) => basename(allocation.storedTicketLocationOf(ticketId)))).toEqual(['001.json', '002.json']);
 });
 
 test('an epic key held by an unreadable file is refused unreadable-file-in-the-way, and a free key is let through', () => {
   const heldWorkspace = scratchWorkspace();
   const heldLocation  = `${localStoreLayoutOf(heldWorkspace).epicRecordsFolder}/example-epic.md`;
   const heldRecords   = unreadableRecordsHolding('epic', 'example-epic', heldLocation);
-  const allocation    = createLocalRecordAllocation(heldWorkspace, boardFixture().board, heldRecords, NO_LISTED_TICKET_LOCATIONS);
+  const allocation    = createLocalRecordAllocation(heldWorkspace, boardFixture().board, heldRecords);
 
   expect(refusalDetailOf(() => allocation.requireEpicKeyIsFree('example-epic'))).toEqual({
     status: 'refused',
@@ -97,7 +88,7 @@ test('an epic key held by an unreadable file is refused unreadable-file-in-the-w
 test('a draft key held by an unreadable file is refused unreadable-file-in-the-way, and a free key is let through', () => {
   const heldWorkspace = scratchWorkspace();
   const heldLocation  = `${localStoreLayoutOf(heldWorkspace).draftRecordsFolder}/D7.json`;
-  const allocation    = createLocalRecordAllocation(heldWorkspace, boardFixture().board, unreadableRecordsHolding('draft', 'D7', heldLocation), NO_LISTED_TICKET_LOCATIONS);
+  const allocation    = createLocalRecordAllocation(heldWorkspace, boardFixture().board, unreadableRecordsHolding('draft', 'D7', heldLocation));
 
   expect(refusalDetailOf(() => allocation.requireDraftKeyIsFree('D7'))).toEqual({
     status: 'refused',
@@ -107,7 +98,7 @@ test('a draft key held by an unreadable file is refused unreadable-file-in-the-w
 });
 
 test('locationOf answers a distinct file inside the data folder for each single record', () => {
-  const allocation = createLocalRecordAllocation(scratchWorkspace(), boardFixture().board, NO_UNREADABLE_RECORDS, NO_LISTED_TICKET_LOCATIONS);
+  const allocation = createLocalRecordAllocation(scratchWorkspace(), boardFixture().board, NO_UNREADABLE_RECORDS);
 
   const locations = EVERY_SINGLE_RECORD.map((record) => allocation.locationOf({ record }));
 

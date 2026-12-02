@@ -35,7 +35,6 @@ import { SETTLED_TICKET_STATUSES, TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP, TICKET
 import { TICKET_STATUSES_A_TRACK_MARK_SWEEPS_ALONG, TICKET_STATUSES_SETTLED_ON_A_TRACK }                 from './constants/TrackFields.ts';
 import { AppliedPipelineUtil }                                                                           from './utils/AppliedPipelineUtil.ts';
 import { EpicUtil }                                                                                      from './utils/EpicUtil.ts';
-import { TicketBodyHashUtil }                                                                            from './utils/TicketBodyHashUtil.ts';
 import { TicketLineUtil }                                                                                from './utils/TicketLineUtil.ts';
 
 /** The moves of other rule modules the track rules make, handed in as closures since those modules are built on this one. */
@@ -261,7 +260,6 @@ export class Tracks {
     const logged: LogRecord[] = [...this.hands.fileTicket(ticket, at).logged];
     frontmatter.status      = 'committed';
     frontmatter.updated     = at;
-    frontmatter.contentHash = TicketBodyHashUtil.contentHashOf(frontmatter.title, ticket.body);
     this.records.ensureTaskForTicket(ticket, at);
     this.records.markChanged(ticket);
     logged.push(this.records.logger.log({ kind: 'ticket-committed', ticketId, fields: {} }, at));

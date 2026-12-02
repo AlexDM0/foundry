@@ -19,15 +19,14 @@ import { listEpics }                                       from './EpicStore.ts'
 import { localStoreLayoutOf }                              from './LocalStoreLayout.ts';
 import { storedPipelineRecordsOf }                         from './PipelineRecordStore.ts';
 import { listTicketDocuments }                             from './TicketDocumentStore.ts';
-import { listTickets, ticketListingOf }                    from './TicketStore.ts';
+import { listTickets, olderTicketStoreFilePathOf }         from './TicketStore.ts';
 import type { Workspace }                                  from './Workspace.ts';
 
 export type TrackerReading = { verdict: 'readable'; contents: BoardContents } | UnreadableTracker;
 
-/** The board as a write opens it: the contents, and each listed ticket's file by its id, which only the adapter knows. */
+/** The board as a write opens it. */
 export interface LocalBoardContents {
-  contents:        BoardContents;
-  ticketLocations: ReadonlyMap<string, string>;
+  contents: BoardContents;
 }
 
 type LocalTrackerReading = { verdict: 'readable' } & LocalBoardContents | UnreadableTracker;
@@ -67,20 +66,21 @@ function readLocalTracker(workspace: Workspace): LocalTrackerReading {
     };
   }
 
-  const ticketListing   = listTickets(workspace);
+  const olderTicketStoreFilePath = olderTicketStoreFilePathOf(workspace);
+  if (olderTicketStoreFilePath !== null) return { verdict: 'unreadable', unreadableFile: 'older-ticket-store', filePath: olderTicketStoreFilePath };
+
   const layout          = localStoreLayoutOf(workspace);
   const pipelineRecords = storedPipelineRecordsOf(workspace);
   return {
-    verdict:         'readable',
-    ticketLocations: ticketListing.ticketLocations,
-    contents:        {
+    verdict:  'readable',
+    contents: {
       progress:                   progressReading.progress,
       pipelineRecords,
       pipelineSetupReading:       PipelineSetupFile.read(layout.pipelineSetupRecordPath),
       gateProfilesReading:        GateProfilesFile.read(layout.gateProfilesRecordPath),
       constitutionSourcesReading: ConstitutionSourcesFile.read(layout.constitutionSourcesRecordPath),
       storedLog:                  { records: storedLog.records },
-      listing:                    ticketListingOf(ticketListing),
+      listing:                    listTickets(workspace),
       epicListing:                listEpics(workspace),
       draftListing:               listDrafts(workspace),
       ticketDocumentListing:      listTicketDocuments(workspace),
@@ -102,7 +102,7 @@ export function requireTracker(workspace: Workspace): BoardContents {
 export function requireLocalTracker(workspace: Workspace): LocalBoardContents {
   const reading = readLocalTracker(workspace);
   if (reading.verdict !== 'readable') throw new OperationRefusal('unrepaired', { kind: 'unreadable-tracker', reading });
-  return { contents: reading.contents, ticketLocations: reading.ticketLocations };
+  return { contents: reading.contents };
 }
 
 /** For the progress-only reads (`concurrency`, `status`, `decisions`): log.jsonl is not read, so a broken log does not stop them. */

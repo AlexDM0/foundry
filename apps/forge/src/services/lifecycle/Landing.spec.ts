@@ -249,13 +249,15 @@ describeWhenGitIsRecorded('landing a gated commit', () => {
     };
   }
 
-  function readingsWith(logRecords: readonly LogRecord[], documents: Pick<TicketLandingReadings, 'ticketDocumentRecordOf'> = NO_DOCUMENTS): TicketLandingReadings {
-    return { ...documents, logRecordsSoFar: () => logRecords };
+  function readingsWith(
+    logRecords: readonly LogRecord[], documents: Pick<TicketLandingReadings, 'ticketDocumentRecordOf'> = NO_DOCUMENTS, waivers: ReadonlyMap<number, string> = new Map(),
+  ): TicketLandingReadings {
+    return { ...documents, logRecordsSoFar: () => logRecords, waiversOfTicket: () => waivers };
   }
 
   test('the ticket-level refusals hold the ticket: an Acceptance not accounted for by the newest review record', () => {
     const unnumbered = ticketFixture({ id: '001' });
-    const accounted  = { ...ticketFixture({ id: '002' }), body: '## Acceptance\nA1. Example.\n' };
+    const accounted  = { ...ticketFixture({ id: '002' }), request: '## Acceptance\nA1. Example.\n' };
     const readings   = readingsWith([reviewRecorded('002', [['A1', 'holds']])]);
 
     expect(Landing.ticketRefusalOf([accounted], readings)).toBeNull();
@@ -265,8 +267,8 @@ describeWhenGitIsRecorded('landing a gated commit', () => {
     }
   });
 
-  test('a reviewed ticket lands with each item accounted for, refused when one is unaccounted, and lands when it is waived in the body', () => {
-    const ticket = { ...ticketFixture({ id: '002' }), body: '## Acceptance\nA1. Example.\nA2. Example export.\n' };
+  test('a reviewed ticket lands with each item accounted for, refused when one is unaccounted, and lands when its record holds the waiver', () => {
+    const ticket = { ...ticketFixture({ id: '002' }), request: '## Acceptance\nA1. Example.\nA2. Example export.\n' };
     const olderHeld = reviewRecorded('002', [['A1', 'holds'], ['A2', 'holds']]);
 
     expect(Landing.ticketRefusalOf([ticket], readingsWith([reviewRecorded('002', [['A1', 'holds'], ['A2', 'holds']])]))).toBeNull();
@@ -274,8 +276,9 @@ describeWhenGitIsRecorded('landing a gated commit', () => {
       .toEqual({ verdict: 'refused', reason: 'acceptance-unaccounted', facts: { ticketId: '002' } });
     const proposed = readingsWith([reviewRecorded('002', [['A1', 'holds'], ['A2', 'waiver-proposed']])]);
     expect(Landing.ticketRefusalOf([ticket], proposed)).toEqual({ verdict: 'refused', reason: 'acceptance-unaccounted', facts: { ticketId: '002' } });
-    const waivedInTheBody = { ...ticket, body: '## Acceptance\nA1. Example.\nA2. Waived: the export moved to Example Agency.\n' };
-    expect(Landing.ticketRefusalOf([waivedInTheBody], proposed)).toBeNull();
+    const waiver = new Map([[2, 'the export moved to Example Agency']]);
+    const waivedInTheRecord = readingsWith([reviewRecorded('002', [['A1', 'holds'], ['A2', 'waiver-proposed']])], NO_DOCUMENTS, waiver);
+    expect(Landing.ticketRefusalOf([ticket], waivedInTheRecord)).toBeNull();
     expect(Landing.ticketRefusalOf([ticket], readingsWith([reviewRecorded('002', [['A1', 'holds'], ['A2', 'waived']])])))
       .toEqual({ verdict: 'refused', reason: 'acceptance-waived', facts: { ticketId: '002' } });
   });
@@ -283,7 +286,7 @@ describeWhenGitIsRecorded('landing a gated commit', () => {
   test('a ticket with documents takes its Acceptance items from its approved spec, accounted for by its review record', () => {
     const spec      = { texts: ['## Acceptance\n\nA1. The basket shows.\nA2. The total shows.\n'], approvals: [{ number: 1, by: 'person' as const }] };
     const documents = { ticketDocumentRecordOf: () => loadedRecordFixture('003', { spec }) };
-    const ticket    = { ...ticketFixture({ id: '003' }), body: '## Report\nEmpty basket.\n' };
+    const ticket    = { ...ticketFixture({ id: '003' }), request: '## Report\nEmpty basket.\n' };
 
     expect(Landing.ticketRefusalOf([ticket], readingsWith([reviewRecorded('003', [['A1', 'holds']])], documents)))
       .toEqual({ verdict: 'refused', reason: 'acceptance-unaccounted', facts: { ticketId: '003' } });

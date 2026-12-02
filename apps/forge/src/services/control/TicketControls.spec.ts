@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join }                     from 'node:path';
 
 import { afterEach, expect, test } from 'bun:test';
+import { TicketStateFile }         from '../../adapters/ticket-states/TicketStateFile.ts';
 
 import type { Pipeline }         from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Ticket }           from '../../domain/tracker-model/@types/Ticket.ts';
@@ -20,15 +21,15 @@ import {
   refusalDetailOf,
   ticketFixture
 } from '../../testing/BoardFixtures.ts';
-import { ECHOED_CONTROL_CONTEXT }                            from '../../testing/EchoedControlContext.ts';
-import { NO_LISTED_TICKET_LOCATIONS, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
-import { createScratchDirectory, removeScratchDirectory }    from '../../testing/ScratchWorkspace.ts';
-import type { BoardTransaction }                             from '../tracker/BoardTransaction.ts';
-import { createLocalRecordAllocation }                       from '../tracker/LocalRecordAllocation.ts';
-import { localStoreLayoutOf }                                from '../tracker/LocalStoreLayout.ts';
-import { listTickets }                                       from '../tracker/TicketStore.ts';
-import { workspacePathsFor }                                 from '../tracker/Workspace.ts';
-import { ControlService }                                    from './ControlService.ts';
+import { ECHOED_CONTROL_CONTEXT }                         from '../../testing/EchoedControlContext.ts';
+import { NO_UNREADABLE_RECORDS }                          from '../../testing/FixtureRecordAllocation.ts';
+import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
+import type { BoardTransaction }                          from '../tracker/BoardTransaction.ts';
+import { createLocalRecordAllocation }                    from '../tracker/LocalRecordAllocation.ts';
+import { localStoreLayoutOf }                             from '../tracker/LocalStoreLayout.ts';
+import { listTickets }                                    from '../tracker/TicketStore.ts';
+import { workspacePathsFor }                              from '../tracker/Workspace.ts';
+import { ControlService }                                 from './ControlService.ts';
 
 const AT = '2026-11-03T10:00:00+01:00';
 
@@ -59,10 +60,10 @@ function boardWithOneTicket(
   const root = createScratchDirectory('ticket-controls');
   scratchDirectories.push(root);
   const workspace = workspacePathsFor(root);
-  mkdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder, { recursive: true });
+  mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
   const { board } = boardFixture({ tickets: [ticket], ...(pipeline === undefined ? {} : { pipeline }) });
   const change = {
-    board, workspace, at: AT, records: createLocalRecordAllocation(workspace, board, NO_UNREADABLE_RECORDS, NO_LISTED_TICKET_LOCATIONS), unreadableRecords: NO_UNREADABLE_RECORDS
+    board, workspace, at: AT, records: createLocalRecordAllocation(workspace, board, NO_UNREADABLE_RECORDS), unreadableRecords: NO_UNREADABLE_RECORDS
   } as unknown as BoardTransaction;
   return { board, change };
 }
@@ -154,32 +155,16 @@ test('a filed ticket is the ticket the transaction\'s records answered, with the
   expect(board.tickets().find((ticket) => ticket.frontmatter.id === '002')).toBe(answeredTickets[0]);
 });
 
-/** A readable ticket file holding `id` 006, as the ticket writer stores a draft. */
-const TICKET_SIX_TEXT = [
-  '---',
-  'id: "006"',
-  'title: "Example checkout page"',
-  'type: "ticket"',
-  'status: "draft"',
-  'filed: "2026-09-18T09:00:00+02:00"',
-  'updated: "2026-09-18T09:00:00+02:00"',
-  'started: null',
-  'finished: null',
-  'delivered: null',
-  'abandonedAt: null',
-  'task: null',
-  'pipelineVersion: null',
-  '---',
-  '',
-].join('\n');
+/** A readable state of another number than the file it is put in, as the store writes a draft. */
+const TICKET_SIX_TEXT = TicketStateFile.contentsOf(ticketFixture({ id: '006', status: 'draft' }));
 
 /** Ticket `001` on the Board, beside three ticket files the store cannot read, listed and keyed as the local adapter keys them. */
 function boardBesideUnreadableTicketFiles(): BoardTransaction {
   const { change } = boardWithOneTicket();
-  const { ticketRecordsFolder } = localStoreLayoutOf(change.workspace);
-  writeFileSync(join(ticketRecordsFolder, '004-broken-by-hand.md'), 'A hand edit that lost the frontmatter.\n');
-  writeFileSync(join(ticketRecordsFolder, '007.md'), 'A hand edit that lost the frontmatter.\n');
-  writeFileSync(join(ticketRecordsFolder, '005-renamed-by-hand.md'), TICKET_SIX_TEXT);
+  const { ticketStateRecordsFolder } = localStoreLayoutOf(change.workspace);
+  writeFileSync(join(ticketStateRecordsFolder, '004.json'), 'A hand edit that is no JSON.\n');
+  writeFileSync(join(ticketStateRecordsFolder, '007.json'), 'A hand edit that is no JSON.\n');
+  writeFileSync(join(ticketStateRecordsFolder, '005.json'), TICKET_SIX_TEXT);
   return { ...change, unreadableRecords: { ...NO_UNREADABLE_RECORDS, tickets: listTickets(change.workspace).unreadable } };
 }
 
@@ -194,12 +179,12 @@ function operationRefusalOf(attempt: () => unknown): OperationRefusal {
 }
 
 test.each([
-  ['4', '004-broken-by-hand.md'],
-  ['#7', '007.md'],
-  ['005', '005-renamed-by-hand.md'],
+  ['4', '004.json'],
+  ['#7', '007.json'],
+  ['005', '005.json'],
 ])('a reference %s to a ticket file the store cannot read is unrepaired malformed-ticket-file naming %s', (reference, fileName) => {
   const change     = boardBesideUnreadableTicketFiles();
-  const unreadable = change.unreadableRecords.tickets.find(({ location }) => location === join(localStoreLayoutOf(change.workspace).ticketRecordsFolder, fileName));
+  const unreadable = change.unreadableRecords.tickets.find(({ location }) => location === join(localStoreLayoutOf(change.workspace).ticketStateRecordsFolder, fileName));
   if (unreadable === undefined) throw new Error(`the store listed no unreadable ${fileName}`);
 
   const refusal = operationRefusalOf(() => ControlService.apply({ kind: 'ticket-ready', ticketReferences: [reference] }, change, ECHOED_CONTROL_CONTEXT));
@@ -256,7 +241,7 @@ function findersOn(finderEpics: readonly (string | null)[], checkoutIsMerging = 
   const root = createScratchDirectory('ticket-controls');
   scratchDirectories.push(root);
   const workspace = workspacePathsFor(root);
-  mkdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder, { recursive: true });
+  mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
   const finders = finderEpics.map((epicKey, index) => ticketFixture({ id: `00${index + 1}`, status: 'in-review', ...(epicKey === null ? {} : { epics: [epicKey] }) }));
   const mergeTicket = ticketFixture({
     id: '009', status: 'in-progress', epics: ['checkout'], trackMerge: 'merge-to-main'
@@ -266,7 +251,7 @@ function findersOn(finderEpics: readonly (string | null)[], checkoutIsMerging = 
     epics:   [epicFixture({ key: 'checkout', track: { kind: 'normal' } }), epicFixture({ key: 'search', slot: 2, track: { kind: 'normal' } })],
   });
   const change = {
-    board, workspace, at: AT, records: createLocalRecordAllocation(workspace, board, NO_UNREADABLE_RECORDS, NO_LISTED_TICKET_LOCATIONS), unreadableRecords: NO_UNREADABLE_RECORDS
+    board, workspace, at: AT, records: createLocalRecordAllocation(workspace, board, NO_UNREADABLE_RECORDS), unreadableRecords: NO_UNREADABLE_RECORDS
   } as unknown as BoardTransaction;
   return { board, change };
 }

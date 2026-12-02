@@ -331,7 +331,7 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
   },
   'no-readable-ticket':    { kind: 'no-readable-ticket', reference: '999' },
   'malformed-ticket-file': {
-    kind: 'malformed-ticket-file', filePath: `${ROOT}/004.md`, line: 2, problem: { code: 'no-closing-fence' }
+    kind: 'malformed-ticket-file', filePath: `${ROOT}/004.md`, line: 2, problem: { code: 'not-a-json-object' }
   },
   'unreadable-file-in-the-way':         { kind: 'unreadable-file-in-the-way', filePath: `${ROOT}/epic.md`, record: 'epic' },
   'malformed-pipeline':                 { kind: 'malformed-pipeline', filePath: `${ROOT}/pipeline.json`, problem: { code: 'has-no-name', field: 'gates[0]' } },
@@ -436,9 +436,11 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
   'namespace-not-free': { kind: 'namespace-not-free', refusal: { reason: 'board-has-branches', branches: ['ticket-003'] }, wantedNamespace: 'web' },
 
   // Defects of forge's own code, worded as their throws were.
-  'merge-job-holds-no-slot':                { kind: 'merge-job-holds-no-slot', jobId: 'J3' },
-  'crash-log-number-not-free':              { kind: 'crash-log-number-not-free', attempts: 5, crashLogDirectory: '/example/hephaestus/crash-logs' },
-  'ticket-file-not-allocated':              { kind: 'ticket-file-not-allocated', ticketId: '004' },
+  'merge-job-holds-no-slot':      { kind: 'merge-job-holds-no-slot', jobId: 'J3' },
+  'crash-log-number-not-free':    { kind: 'crash-log-number-not-free', attempts: 5, crashLogDirectory: '/example/hephaestus/crash-logs' },
+  'ticket-artifacts-not-written': {
+    kind: 'ticket-artifacts-not-written', ticketId: '004', outcome: 'too-large', fileName: 'report.html', reason: null
+  },
   'relayed-command-sent-setup-message':     { kind: 'relayed-command-sent-setup-message', messageKind: 'setup-opened' },
   'relayed-command-read-main-constitution': { kind: 'relayed-command-read-main-constitution' },
   'relayed-command-judged-billing':         { kind: 'relayed-command-judged-billing', vendor: 'example-vendor' },

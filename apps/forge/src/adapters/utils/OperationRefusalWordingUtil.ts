@@ -26,6 +26,7 @@ import { ExecutableRefusalWording }                          from '../Executable
 import { GitProblemWording }                                 from '../GitProblemWording.ts';
 import { MergeUpdateProblemWording }                         from '../MergeUpdateProblemWording.ts';
 import { UnreadableRecordProblemWording }                    from '../UnreadableRecordProblemWording.ts';
+import { OLDER_FORMAT_ADVICE }                               from '../constants/OlderFormatAdvice.ts';
 import { HoldJournalProblemWording }                         from '../hold-journal/HoldJournalProblemWording.ts';
 import { InstallManifestProblemWording }                     from '../install/InstallManifestProblemWording.ts';
 import { LogFileProblemWording }                             from '../log/LogFileProblemWording.ts';
@@ -903,10 +904,14 @@ function holdJournalUnremovableText(journalFilePath: string, systemError: string
     + 'Close whatever holds that file and try again; the next command finishes it.';
 }
 
+/** Why a ticket file of the format before the tickets' states refuses its whole board. */
+export const OLDER_TICKET_STORE_TEXT = `it is a ticket of an older format, kept as a file of its own; ${OLDER_FORMAT_ADVICE}`;
+
 /** The reading carries only the file and what is wrong; the log's text names no path of its own, because its problem's sentence starts with it. */
 function unreadableTrackerText(reading: UnreadableTracker): string {
   if (reading.verdict === 'absent') return `${reading.filePath} cannot be read: it is not there`;
   if (reading.unreadableFile === 'log-file') return `The log cannot be read: ${LogFileProblemWording.sentenceOf(reading.problem)}`;
+  if (reading.unreadableFile === 'older-ticket-store') return `${reading.filePath} cannot be read: ${OLDER_TICKET_STORE_TEXT}`;
   return `${reading.filePath} cannot be read: ${ProgressFileProblemWording.sentenceOf(reading.problem)}`;
 }
 
@@ -1124,8 +1129,9 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
       return `Merge job ${detail.jobId} holds no slot.`;
     case 'crash-log-number-not-free':
       return `No crash log number was free after ${detail.attempts} attempts in ${detail.crashLogDirectory}.`;
-    case 'ticket-file-not-allocated':
-      return `Ticket #${detail.ticketId} was changed in a hold that neither listed nor allocated it, so the store holds no file for it.`;
+    case 'ticket-artifacts-not-written':
+      return `Ticket #${detail.ticketId}'s files were not written (${detail.outcome}${detail.fileName === null ? '' : `, ${detail.fileName}`}`
+        + `${detail.reason === null ? '' : `: ${detail.reason}`}), so nothing of the change was kept.`;
     case 'relayed-command-sent-setup-message':
       return `A relayed command reached the setup message ${detail.messageKind}, which only User's own commands send.`;
     case 'relayed-command-read-main-constitution':

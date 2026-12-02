@@ -39,7 +39,7 @@ function storedLogOrVerdictOf(reading: TrackerReading): unknown {
 
 beforeEach(() => {
   workspace = workspacePathsFor(createScratchDirectory('tracker-reader-log-file'));
-  mkdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder, { recursive: true });
+  mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
   writeVersionTwoProgressFile();
 });
 

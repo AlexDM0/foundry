@@ -25,6 +25,7 @@ import { MainConstitutionProblemWording } from '../pipeline/MainConstitutionProb
 import { PipelineProblemWording }         from '../pipeline/PipelineProblemWording.ts';
 import { PipelineSetupProblemWording }    from '../pipeline/PipelineSetupProblemWording.ts';
 import { ProgressFileProblemWording }     from '../progress/ProgressFileProblemWording.ts';
+import { OLDER_TICKET_STORE_TEXT }        from './OperationRefusalWordingUtil.ts';
 import { OperationRefusalWordingUtil }    from './OperationRefusalWordingUtil.ts';
 
 const REFUSED_WITHOUT_DETAIL_CODE = 'refused';
@@ -52,9 +53,9 @@ function jsonFieldsOf(record: object, leftOutField?: string): Record<string, For
 
 function servedReadingOf(reading: UnreadableTracker): Record<string, ForgeJsonValue> {
   if (reading.verdict === 'absent') return { verdict: reading.verdict, filePath: reading.filePath };
-  const reason = reading.unreadableFile === 'log-file'
-    ? LogFileProblemWording.sentenceOf(reading.problem)
-    : ProgressFileProblemWording.sentenceOf(reading.problem);
+  const reason = reading.unreadableFile === 'older-ticket-store'
+    ? OLDER_TICKET_STORE_TEXT
+    : reading.unreadableFile === 'log-file' ? LogFileProblemWording.sentenceOf(reading.problem) : ProgressFileProblemWording.sentenceOf(reading.problem);
   return {
     verdict: reading.verdict, unreadableFile: reading.unreadableFile, filePath: reading.filePath, reason
   };
@@ -181,7 +182,7 @@ function servedFactsOf(detail: OperationRefusalDetail): Record<string, ForgeJson
     case 'namespace-not-free':
     case 'merge-job-holds-no-slot':
     case 'crash-log-number-not-free':
-    case 'ticket-file-not-allocated':
+    case 'ticket-artifacts-not-written':
     case 'relayed-command-sent-setup-message':
     case 'relayed-command-read-main-constitution':
     case 'relayed-command-judged-billing':

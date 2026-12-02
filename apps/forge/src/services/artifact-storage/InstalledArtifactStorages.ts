@@ -23,6 +23,9 @@ const FILES_ARTIFACT_STORAGE: InstalledArtifactStorage = {
 
 export const INSTALLED_ARTIFACT_STORAGES: readonly InstalledArtifactStorage[] = [FILES_ARTIFACT_STORAGE];
 
+/** The installed storages built for one tracker, as a composition root hands them on without naming the port. */
+export type InstalledTicketArtifactStorages = readonly TicketArtifactStorage[];
+
 /** Each installed storage built for one tracker; the workspace's tracker folder is its data folder. */
 export function installedArtifactStoragesFor(workspace: { readonly trackerDirectory: string }): readonly TicketArtifactStorage[] {
   return INSTALLED_ARTIFACT_STORAGES.map((installed) => installed.create({ trackerDataFolder: workspace.trackerDirectory }));

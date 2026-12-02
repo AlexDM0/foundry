@@ -5,23 +5,22 @@
  */
 import { join } from 'node:path';
 
-import type { WaiverProposalsProblem }                   from '../../adapters/waiver-proposals/@types/WaiverProposalsProblem.ts';
-import { WaiverProposalsIngestion, type WaiverProposal } from '../../adapters/waiver-proposals/WaiverProposalsIngestion.ts';
-import { createWaiverProposalsWriter }                   from '../../adapters/waiver-proposals/WaiverProposalsWriter.ts';
-import type { Job }                                      from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord }                                from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { AppliedPipeline }                          from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { DecisionDraft, DecisionWording }           from '../../domain/tracker-model/@types/PlaybookStep.ts';
-import type { ReviewClaim, ReviewFinding }               from '../../domain/tracker-model/@types/ReviewRecord.ts';
-import type { RoundLimits }                              from '../../domain/tracker-model/@types/ReviewRound.ts';
-import type { Board }                                    from '../../domain/tracker-model/Board.ts';
-import { RoundVerdictUtil }                              from '../../domain/tracker-model/utils/RoundVerdictUtil.ts';
-import { readChangeSize, readCommitsDiff }               from '../../lib/git/BranchDiffs.ts';
-import { GitProcess }                                    from '../../lib/git/GitProcess.ts';
-import { GitWorktrees }                                  from '../../lib/git/GitWorktrees.ts';
-import { TICKET_SECTION_PATTERNS }                       from '../../shared/constants/TicketSectionPatterns.ts';
-import { ReworkCountUtil }                               from '../../shared/rework/utils/ReworkCountUtil.ts';
-import { CustomsReportChecks }                           from './CustomsReportChecks.ts';
+import type { WaiverProposalsProblem }         from '../../adapters/waiver-proposals/@types/WaiverProposalsProblem.ts';
+import { WaiverProposalsIngestion }            from '../../adapters/waiver-proposals/WaiverProposalsIngestion.ts';
+import { createWaiverProposalsWriter }         from '../../adapters/waiver-proposals/WaiverProposalsWriter.ts';
+import type { Job }                            from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }                      from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { AppliedPipeline }                from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { DecisionDraft, DecisionWording } from '../../domain/tracker-model/@types/PlaybookStep.ts';
+import type { ReviewClaim, ReviewFinding }     from '../../domain/tracker-model/@types/ReviewRecord.ts';
+import type { RoundLimits }                    from '../../domain/tracker-model/@types/ReviewRound.ts';
+import type { Board }                          from '../../domain/tracker-model/Board.ts';
+import { RoundVerdictUtil }                    from '../../domain/tracker-model/utils/RoundVerdictUtil.ts';
+import { readChangeSize, readCommitsDiff }     from '../../lib/git/BranchDiffs.ts';
+import { GitProcess }                          from '../../lib/git/GitProcess.ts';
+import { GitWorktrees }                        from '../../lib/git/GitWorktrees.ts';
+import { ReworkCountUtil }                     from '../../shared/rework/utils/ReworkCountUtil.ts';
+import { CustomsReportChecks }                 from './CustomsReportChecks.ts';
 
 export interface ReviewPassRequest {
   board:             Board;
@@ -201,28 +200,6 @@ function settleReviewPass(request: ReviewPassRequest): ReviewPassOutcome {
   };
 }
 
-/** Each proposed item's Acceptance line becomes `A<n>. Waived: <reason>`, its continuation lines folded into the reason it replaces. */
-function bodyWithWaivedItems(body: string, proposals: readonly WaiverProposal[]): string {
-  const lineEnding = body.includes('\r\n') ? '\r\n' : '\n';
-  const lines = body.split(lineEnding);
-  let insideAcceptance = false;
-  const kept: string[] = [];
-  let skippingContinuation = false;
-  for (const line of lines) {
-    if (TICKET_SECTION_PATTERNS.SECTION_BOUNDARY.test(line)) insideAcceptance = TICKET_SECTION_PATTERNS.ACCEPTANCE_HEADING.test(line);
-    const itemLine = insideAcceptance ? TICKET_SECTION_PATTERNS.ACCEPTANCE_ITEM_LINE.exec(line) : null;
-    if (skippingContinuation && (itemLine !== null || line.trim() === '' || !insideAcceptance)) skippingContinuation = false;
-    if (skippingContinuation) continue;
-    const proposal = itemLine === null ? undefined : proposals.find((each) => each.item === `A${Number(itemLine[1])}`);
-    if (itemLine !== null && proposal !== undefined) {
-      kept.push(`A${Number(itemLine[1])}. Waived: ${proposal.reason}`);
-      skippingContinuation = true;
-      continue;
-    }
-    kept.push(line);
-  }
-  return kept.join(lineEnding);
-}
 
 /** What acting on a waiver answer did: its records, or the stored proposals a grant needed that could not be read, on which it did nothing. */
 export type WaiverAnswerOutcome =
@@ -250,11 +227,24 @@ function actOnWaiverAnswer(
   const reading = new WaiverProposalsIngestion(proposalsPath).read();
   if (reading.verdict === 'unreadable') return { verdict: 'proposals-unreadable', proposalsPath, problem: reading.problem };
   if (reading.verdict === 'absent') return endAsFailedPass('waiver-proposals-unreadable');
-  const body = board.tickets().find((candidate) => candidate.frontmatter.id === ticketId)?.body ?? '';
-  logged.push(...board.editTicket(ticketId, { body: { text: bodyWithWaivedItems(body, reading.proposals), appends: false }, writtenBy: 'board' }, at).logged);
+  const reviewRound = reviewRoundOfTheNewestRecord(board, ticketId);
+  for (const proposal of reading.proposals) {
+    const acceptanceItem = Number(proposal.item.replace(ACCEPTANCE_ITEM_PREFIX, ''));
+    if (Number.isInteger(acceptanceItem) && acceptanceItem >= 1) board.grantTicketWaiver({
+      ticketId, acceptanceItem, reason: proposal.reason, reviewRound
+    }, at);
+  }
   logged.push(...board.endJob(job.id, { outcome: 'reviewed' }, at).logged);
   if (board.greenIsCurrent(ticketId, headTree, board.greenPhaseOf(ticketId))) logged.push(...board.queueTicketForMerge(ticketId, job.target ?? '', headTree, at).logged);
   return { verdict: 'acted', logged };
+}
+
+const ACCEPTANCE_ITEM_PREFIX = 'A';
+
+/** The round of the ticket's newest review record, which proposed the waiver; the first round where none is recorded. */
+function reviewRoundOfTheNewestRecord(board: Board, ticketId: string): number {
+  const newest = board.logRecordsSoFar().findLast((record) => record.kind === 'review-recorded' && record.ticketId === ticketId);
+  return newest?.kind === 'review-recorded' ? newest.fields.round : 1;
 }
 
 /** A failed pass takes no round verdict, and a granted one is converging: neither was refused another round. */
@@ -285,5 +275,4 @@ export const ReviewOutcome = Object.freeze({
   settleReviewPass,
   actOnWaiverAnswer,
   nonConvergingTicketIdsOf,
-  bodyWithWaivedItems,
 });

@@ -82,15 +82,13 @@ describe('a tracker at its repository\'s root reads every path as before', () =>
 
   test('V17 passes it without asking git, with its scope given or absent, since the whole repository is its home', () => {
     const subject: CustomsSubject = {
-      role:                'builder',
-      worktreePath:        '/no-repository-is-read-by-this-check',
-      startCommit:         'example-commit',
-      report:              {},
-      ticketBody:          '',
-      contentHashAtLaunch: '0123456789abcdef',
-      ticketContentHash:   '0123456789abcdef',
-      target:              TWO_TRACKER_MAIN_LINE,
-      agentNaming:         AGENT_NAMING,
+      role:         'builder',
+      worktreePath: '/no-repository-is-read-by-this-check',
+      startCommit:  'example-commit',
+      report:       {},
+      ticketBody:   '',
+      target:       TWO_TRACKER_MAIN_LINE,
+      agentNaming:  AGENT_NAMING,
     };
     expect(CUSTOMS_CHECKS.V17(subject)).toEqual({ verdict: 'passed' });
     expect(CUSTOMS_CHECKS.V17({ ...subject, projectScope: ROOT_SCOPE })).toEqual({ verdict: 'passed' });
@@ -234,16 +232,14 @@ function forgeWatchedRefs(): WatchedRefs {
 
 function forgeBuilderIn(worktreePath: string, launchSnapshot: LaunchSnapshot, refMovesAllowed: RefMovesAllowed): CustomsSubject {
   return {
-    role:                'builder',
+    role:        'builder',
     worktreePath,
-    startCommit:         COMMITS['<start>'],
-    report:              {},
-    ticketBody:          '',
-    contentHashAtLaunch: '0123456789abcdef',
-    ticketContentHash:   '0123456789abcdef',
+    startCommit: COMMITS['<start>'],
+    report:      {},
+    ticketBody:  '',
     launchSnapshot,
     refMovesAllowed,
-    agentNaming:         AGENT_NAMING,
+    agentNaming: AGENT_NAMING,
   };
 }
 

@@ -13,7 +13,7 @@ import { ticketIdOfReference }                from './ControlTicketLookup.ts';
 
 const TICKET_BODY_TEMPLATE_PATH = ['templates', 'TicketBody.md'];
 
-function bodyForNewTicket(bodyText: string | null, ticketId: string, title: string): string {
+function requestForNewTicket(bodyText: string | null, ticketId: string, title: string): string {
   if (bodyText !== null && bodyText.trim() !== '') return bodyText;
   return filledTemplateOf(readFileSync(resourceFilePathOf(...TICKET_BODY_TEMPLATE_PATH), 'utf8'), { id: ticketId, title });
 }
@@ -41,11 +41,11 @@ function addTicket(command: CommandOf<'ticket-add'>, change: BoardTransaction) {
   const asksForALine    = command.track !== undefined || command.trackProposal !== undefined;
   const finderTrack     = asksForALine ? undefined : finderTrackOf(command, change);
   const ticket = change.records.newTicket({
-    title:   command.title,
-    type:    command.type,
+    title:      command.title,
+    type:       command.type,
     ...(command.priority === undefined ? {} : { priority: command.priority }),
-    bodyFor: (ticketId) => bodyForNewTicket(command.bodyText, ticketId, command.title),
-    at:      change.at,
+    requestFor: (ticketId) => requestForNewTicket(command.bodyText, ticketId, command.title),
+    at:         change.at,
   });
   const dependsOn = [...new Set([...command.dependsOn, ...finderTicketIds])];
   if (dependsOn.length > 0) ticket.frontmatter.dependsOn = dependsOn;

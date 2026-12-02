@@ -19,7 +19,6 @@ import type { ReadinessGap, RowedTicketStatus, TicketStatus } from './@types/Tic
 import type { TicketOfferKind }                               from './MoveOffers.ts';
 import { TICKET_STATUSES }                                    from './constants/Statuses.ts';
 import { PipelineUtil }                                       from './utils/PipelineUtil.ts';
-import { TicketBodyHashUtil }                                 from './utils/TicketBodyHashUtil.ts';
 import { TicketMoveUtil }                                     from './utils/TicketMoveUtil.ts';
 
 const FILED_AT     = '2026-09-18T09:00:00+02:00';
@@ -126,20 +125,19 @@ describe('a move and its row', () => {
     expect(records.at(-1)?.kind).toBe('ticket-reopened');
   });
 
-  test('a reopen to committed records the hash of the content then, and a move to in-progress keeps it', () => {
+  test('a reopen to committed keeps the request as it reads then, and a move to in-progress keeps it', () => {
     const { board, tickets } = committedTicketFixture();
     const ticket = tickets[0];
     if (ticket === undefined) throw new Error('the fixture holds a ticket');
     board.moveTicket('003', 'in-progress', CHECKED, STARTED_AT);
     board.moveTicket('003', 'abandoned', { checksLegality: true, reason: 'superseded' }, FINISHED_AT);
-    ticket.body = 'Example body as it reads at the reopen.\n';
+    ticket.request = 'Example body as it reads at the reopen.\n';
 
     board.moveTicket('003', 'committed', CHECKED, DELIVERED_AT);
-    const keptHash = TicketBodyHashUtil.contentHashOf(ticket.frontmatter.title, 'Example body as it reads at the reopen.\n');
-    expect(ticket.frontmatter.contentHash).toBe(keptHash);
+    expect(ticket.request).toBe('Example body as it reads at the reopen.\n');
 
     board.moveTicket('003', 'in-progress', CHECKED, DELIVERED_AT);
-    expect(ticket.frontmatter.contentHash).toBe(keptHash);
+    expect(ticket.frontmatter.status).toBe('in-progress');
   });
 
   // `ticket start` on a ticket back from review is rework: the bar still began when the work first did.
@@ -357,7 +355,6 @@ describe('back into draft', () => {
       dependsOn: ['001'],
       hold:      'waiting on Example Agency',
     });
-    expect(unreadied.ticket.frontmatter.contentHash).toBeUndefined();
     expect(progress.tasks).toEqual([]);
     expect(unreadied.logged).toEqual([{
       at: STARTED_AT, kind: 'ticket-unreadied', ticketId: '003', fields: {}
@@ -372,7 +369,7 @@ describe('back into draft', () => {
     board.editTicket('003', { title: 'Example export dialog, reworded', body: { text: 'Example reworded body.\n', appends: false }, writtenBy: 'command' }, FINISHED_AT);
 
     const ticket = tickets.find((candidate) => candidate.frontmatter.id === '003');
-    expect([ticket?.frontmatter.title, ticket?.body]).toEqual(['Example export dialog, reworded', 'Example reworded body.\n']);
+    expect([ticket?.frontmatter.title, ticket?.request]).toEqual(['Example export dialog, reworded', 'Example reworded body.\n']);
   });
 
   test('every status but committed is refused naming it, and nothing is written', () => {
@@ -393,7 +390,6 @@ describe('back into draft', () => {
     expect(refusalDetailOf(() => board.unreadyTicket('003', STARTED_AT))).toEqual({ reason: 'unready-of-a-ticket-with-a-job', ticketId: '003', jobId: 'J7' });
     const ticket = board.tickets().find((candidate) => candidate.frontmatter.id === '003');
     expect(ticket?.frontmatter.status).toBe('committed');
-    expect(ticket?.frontmatter.contentHash).toBeString();
     expect(progress.tasks.map((task) => task.ticket)).toEqual(['003']);
     expect(records).toHaveLength(recordCountBefore);
   });
@@ -610,7 +606,7 @@ describe('the spec-then-plan route', () => {
 
   test('a need\'s or a fix\'s ticket, with no documents, is submitted from its body as before', () => {
     const draft = ticketFixture({ id: '004', status: 'draft' });
-    draft.body = COMPLETE_BODY;
+    draft.request = COMPLETE_BODY;
     const { board } = boardFixture({ tickets: [draft], pipeline: { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan', approvals: { tickets: false } } });
 
     expect(board.submitDraftTickets(['004'], bodyGapsOf, FILED_AT).logged.map((record) => record.kind)).toEqual(['ticket-committed']);
@@ -619,7 +615,7 @@ describe('the spec-then-plan route', () => {
 
   test('a ticket with documents is readied by its documents, not its body', () => {
     const draft = ticketFixture({ id: '004', status: 'draft' });
-    draft.body = COMPLETE_BODY;
+    draft.request = COMPLETE_BODY;
     const { board } = boardFixture({ tickets: [draft], ticketDocumentRecords: [loadedRecordFixture('004', { spec: { texts: [] }, plan: { texts: [] } })] });
 
     const gaps: ReadinessGap[] = ['acceptance-unnumbered', 'spec-unapproved', 'plan-unapproved'];

@@ -8,7 +8,6 @@ import { describe, expect, test } from 'bun:test';
 import { boardFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
 import type { ReadinessGap }                            from './@types/Ticket.ts';
 import { TICKET_STATUSES }                              from './constants/Statuses.ts';
-import { TicketBodyHashUtil }                           from './utils/TicketBodyHashUtil.ts';
 
 const READIED_AT = '2026-09-18T10:00:00+02:00';
 
@@ -43,16 +42,6 @@ describe('readyDraftTickets', () => {
     ]);
   });
 
-  test('readying records the hash of the title and body as readied, from a draft and from a ticket ready for review', () => {
-    for (const status of ['draft', 'ready-for-review'] as const) {
-      const ticket = { ...ticketFixture({ id: '001', status, title: 'Example basket badge' }), body: '## Brief\nExample brief.\n' };
-      const { board } = boardFixture({ tickets: [ticket] });
-
-      board.readyDraftTickets(['001'], NO_GAPS, READIED_AT, ['draft', 'ready-for-review']);
-
-      expect(ticket.frontmatter.contentHash, status).toBe(TicketBodyHashUtil.contentHashOf('Example basket badge', '## Brief\nExample brief.\n'));
-    }
-  });
 
   test('a ticket in any status but draft is refused naming its status, and the drafts named beside it stay drafts', () => {
     for (const status of TICKET_STATUSES.filter((candidate) => candidate !== 'draft')) {
@@ -70,7 +59,7 @@ describe('readyDraftTickets', () => {
 
   test('every incomplete ticket is named with its gaps, and nothing is readied, not even the complete one', () => {
     const complete = ticketFixture({ id: '001', status: 'draft' });
-    complete.body  = COMPLETE_BODY;
+    complete.request  = COMPLETE_BODY;
     const {
       board, progress, records, tickets
     } = boardFixture({ tickets: [complete, ticketFixture({ id: '002', status: 'draft' }), ticketFixture({ id: '003', status: 'draft' })], });
@@ -101,15 +90,12 @@ describe('a ticket put back into draft', () => {
     return { ...fixture, firstRowId };
   }
 
-  test('becomes committed again by ticket ready, keeping the hash of its new content, with a new row', () => {
-    const {
-      board, progress, tickets, firstRowId
-    } = unreadiedAndEditedFixture();
+  test('becomes committed again by ticket ready, keeping its new request, with a new row', () => {
+    const { board, progress, firstRowId } = unreadiedAndEditedFixture();
     const readied = board.readyDraftTickets(['001'], NO_GAPS, READIED_AT);
 
     const ticket = readied.tickets[0];
     expect(ticket?.frontmatter.status).toBe('committed');
-    expect(ticket?.frontmatter.contentHash).toBe(TicketBodyHashUtil.contentHashOf(tickets[0]?.frontmatter.title ?? '', EDITED_BODY));
     expect(progress.tasks.map((task) => [task.ticket, task.status])).toEqual([['001', 'committed']]);
     expect(firstRowId).toBeNumber();
     expect(ticket?.frontmatter.task).not.toBe(firstRowId);
@@ -119,25 +105,24 @@ describe('a ticket put back into draft', () => {
     const { board, progress } = unreadiedAndEditedFixture();
     const submitted = board.submitDraftTickets(['001'], NO_GAPS, READIED_AT);
 
-    expect(submitted.tickets.map((ticket) => [ticket.frontmatter.status, ticket.frontmatter.contentHash])).toEqual([['ready-for-review', undefined]]);
+    expect(submitted.tickets.map((ticket) => ticket.frontmatter.status)).toEqual(['ready-for-review']);
     expect(progress.tasks).toEqual([]);
   });
 
-  test('with ticket review off, a filer\'s submit commits it with the hash of its new content and a row', () => {
-    const { board, progress, tickets } = unreadiedAndEditedFixture();
+  test('with ticket review off, a filer\'s submit commits it with its new request and a row', () => {
+    const { board, progress } = unreadiedAndEditedFixture();
     board.setNoGates(READIED_AT);
     board.setApproval('tickets', false, READIED_AT);
     const submitted = board.submitDraftTickets(['001'], NO_GAPS, READIED_AT);
 
-    expect(submitted.tickets.map((ticket) => [ticket.frontmatter.status, ticket.frontmatter.contentHash]))
-      .toEqual([['committed', TicketBodyHashUtil.contentHashOf(tickets[0]?.frontmatter.title ?? '', EDITED_BODY)]]);
+    expect(submitted.tickets.map((ticket) => [ticket.frontmatter.status, ticket.request])).toEqual([['committed', EDITED_BODY]]);
     expect(progress.tasks.map((task) => [task.ticket, task.status])).toEqual([['001', 'committed']]);
   });
 });
 
 describe('submitDraftTickets', () => {
   test('with ticket review on, a complete draft goes to ready-for-review with no row and an incomplete one stays a draft, named with its gaps', () => {
-    const completeDraft = { ...ticketFixture({ id: '001', status: 'draft' }), body: COMPLETE_BODY };
+    const completeDraft = { ...ticketFixture({ id: '001', status: 'draft' }), request: COMPLETE_BODY };
     const { board, progress, records } = boardFixture({ tickets: [completeDraft, ticketFixture({ id: '002', status: 'draft' })] });
     const submitted = board.submitDraftTickets(['001', '002'], GAPS_BY_BODY, READIED_AT);
 

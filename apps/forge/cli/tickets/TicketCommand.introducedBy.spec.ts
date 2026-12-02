@@ -12,14 +12,15 @@ import {
   expect,
   test
 }                                             from 'bun:test';
-import { PRODUCT_NAMES }                          from '../../src/shared/constants/ProductNames.ts';
-import { useRecordedGit }                         from '../../src/testing/RecordedGit.ts';
-import { removeScratchDirectory }                 from '../../src/testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }              from '../../src/testing/ToolGuard.ts';
-import { runCommandLine }                         from '../Main.ts';
-import { createCapturedCommandContext }           from '../testing/CapturedCommandContext.ts';
-import { createInitializedRecordedGitRepository } from '../testing/InitializedScratchRepository.ts';
-import { fileReadyTicket }                        from '../testing/ReadyTicketFiling.ts';
+import { PRODUCT_NAMES }                                from '../../src/shared/constants/ProductNames.ts';
+import { useRecordedGit }                               from '../../src/testing/RecordedGit.ts';
+import { removeScratchDirectory }                       from '../../src/testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                    from '../../src/testing/ToolGuard.ts';
+import { runCommandLine }                               from '../Main.ts';
+import { createCapturedCommandContext }                 from '../testing/CapturedCommandContext.ts';
+import { createInitializedRecordedGitRepository }       from '../testing/InitializedScratchRepository.ts';
+import { fileReadyTicket }                              from '../testing/ReadyTicketFiling.ts';
+import { storedTicketStateIn, storedTicketStateTextIn } from '../testing/StoredTicketState.ts';
 
 const FROZEN_NOW = new Date('2026-09-18T20:11:03Z');
 
@@ -28,26 +29,27 @@ const FROZEN_NOW = new Date('2026-09-18T20:11:03Z');
  * still be written exactly so. It is never retaken from the current implementation; the one line added since is the `contentHash` that
  * readying writes, the hash of this title and the template body.
  */
-const FROZEN_FRONTMATTER_FILED_WITHOUT_LINKS = [
-  '---',
-  'id: "001"',
-  'title: "Example checkout page"',
-  'type: "ticket"',
-  'status: "committed"',
-  'filed: "2026-09-18T20:11:03+00:00"',
-  'updated: "2026-09-18T20:11:03+00:00"',
-  'started: null',
-  'finished: null',
-  'delivered: null',
-  'abandonedAt: null',
-  'contentHash: "2794112cd0a9aa01"',
-  'task: 1',
-  'pipelineVersion: null',
-  '---',
-  '',
-].join('\n');
+const STATE_KEYS_FILED_WITHOUT_LINKS = [
+  'formatVersion',
+  'ticketNumber',
+  'title',
+  'request',
+  'type',
+  'status',
+  'filed',
+  'updated',
+  'started',
+  'finished',
+  'delivered',
+  'abandonedAt',
+  'task',
+  'pipelineVersion',
+];
 
 let repositoryDirectory = '';
+
+
+const FIRST_TICKET_REFERENCE = '001';
 
 function contextHere(): ReturnType<typeof createCapturedCommandContext> {
   return createCapturedCommandContext({ currentDirectory: repositoryDirectory, now: () => FROZEN_NOW });
@@ -60,14 +62,16 @@ async function run(commandLineArguments: readonly string[]): Promise<ReturnType<
   return context;
 }
 
-function ticketRecordsFolder(): string {
-  return join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'tickets');
+function ticketStateRecordsFolder(): string {
+  return join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'ticket-states');
 }
 
-function storedTicketText(identifier: string): string {
-  const fileName = readdirSync(ticketRecordsFolder()).find((name) => name.startsWith(`${identifier}-`));
-  if (fileName === undefined) throw new Error(`no ticket file for #${identifier}`);
-  return readFileSync(join(ticketRecordsFolder(), fileName), 'utf8');
+function storedTicketState(reference: string = FIRST_TICKET_REFERENCE): Record<string, unknown> {
+  return storedTicketStateIn(repositoryDirectory, reference);
+}
+
+function storedTicketText(reference: string = FIRST_TICKET_REFERENCE): string {
+  return storedTicketStateTextIn(repositoryDirectory, reference);
 }
 
 function storedLogText(): string {
@@ -75,7 +79,7 @@ function storedLogText(): string {
 }
 
 function trackerSnapshot(): string {
-  const ticketTexts = readdirSync(ticketRecordsFolder()).toSorted().map((fileName) => readFileSync(join(ticketRecordsFolder(), fileName), 'utf8'));
+  const ticketTexts = readdirSync(ticketStateRecordsFolder()).toSorted().map((fileName) => readFileSync(join(ticketStateRecordsFolder(), fileName), 'utf8'));
   return [storedLogText(), readFileSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'progress.json'), 'utf8'), ...ticketTexts].join('\n=====\n');
 }
 
@@ -108,10 +112,10 @@ afterEach(() => {
 });
 
 describeWhenGitIsRecorded('filing with a link', () => {
-  test('a ticket filed with neither flag is written byte for byte as before the keys existed', async () => {
+  test('a ticket filed with neither flag stores neither key', async () => {
     await fileReadyTicket(run, ['ticket', 'add', 'Example checkout page', '--type', 'ticket']);
 
-    expect(storedTicketText('001').slice(0, FROZEN_FRONTMATTER_FILED_WITHOUT_LINKS.length)).toBe(FROZEN_FRONTMATTER_FILED_WITHOUT_LINKS);
+    expect(Object.keys(storedTicketState('001'))).toEqual(STATE_KEYS_FILED_WITHOUT_LINKS);
   });
 
   test('ticket add --type bug --introduced-by stores the cause, and ticket show --json prints it', async () => {
@@ -119,7 +123,7 @@ describeWhenGitIsRecorded('filing with a link', () => {
 
     await fileReadyTicket(run, ['ticket', 'add', 'Example coupon is lost', '--type', 'bug', '--introduced-by', '#1']);
 
-    expect(storedTicketText('004')).toContain('\nintroducedBy: "001"\n');
+    expect(storedTicketState('004')).toMatchObject({ introducedBy: '001' });
     const shown = JSON.parse((await run(['ticket', 'show', '004', '--json'])).outputText()) as { introducedBy?: string };
     expect(shown.introducedBy).toBe('001');
   });
@@ -129,7 +133,7 @@ describeWhenGitIsRecorded('filing with a link', () => {
 
     await fileReadyTicket(run, ['ticket', 'add', 'Example sentence wraps late', '--type', 'ticket', '--priority', 'low', '--found-in-review', '3']);
 
-    expect(storedTicketText('004')).toContain('\nfoundInReview: "003"\n');
+    expect(storedTicketState('004')).toMatchObject({ foundInReview: '003' });
     const status = JSON.parse((await run(['status', '--json'])).outputText()) as { tickets: Array<{ id: string; foundInReview?: string }> };
     expect(status.tickets.find((ticket) => ticket.id === '004')?.foundInReview).toBe('003');
   });
@@ -145,16 +149,16 @@ describeWhenGitIsRecorded('filing with a link', () => {
 });
 
 describeWhenGitIsRecorded('ticket introduced-by', () => {
-  test('sets the cause with one log record, and an empty cause removes the key, every other line kept byte for byte', async () => {
+  test('sets the cause with one log record, and an empty cause removes the key, every other field kept', async () => {
     await fileDeliveredCauseAndPendingBug();
     const beforeText = storedTicketText('002');
     const logBefore  = storedLogText();
 
     await run(['ticket', 'introduced-by', '2', '1']);
 
-    const setText = storedTicketText('002');
-    expect(setText.replace('introducedBy: "001"\n', '')).toBe(beforeText);
-    expect(setText).not.toBe(beforeText);
+    const { introducedBy, ...setWithoutTheCause } = storedTicketState('002');
+    expect(introducedBy).toBe('001');
+    expect(setWithoutTheCause).toEqual(JSON.parse(beforeText));
     const loggedLines = storedLogText().slice(logBefore.length).trim().split('\n');
     expect(loggedLines.map((line) => JSON.parse(line) as { kind: string; ticketId: string; fields: unknown })
       .map(({ kind, ticketId, fields }) => ({ kind, ticketId, fields }))).toEqual([
@@ -176,15 +180,17 @@ describeWhenGitIsRecorded('ticket introduced-by', () => {
     await expectRefusedWritingNothing(['ticket', 'introduced-by', '2', '3'], 'Ticket #002 cannot be introduced by #003: it is committed');
   });
 
-  test('ticket priority round-trips a file holding both keys, and one holding neither, apart from its own line', async () => {
+  test('ticket priority round-trips a state holding both keys, and one holding neither, apart from its own field', async () => {
     await fileDeliveredCauseAndPendingBug();
     await fileReadyTicket(run, ['ticket', 'add', 'Example coupon is lost', '--type', 'bug', '--introduced-by', '1', '--found-in-review', '3']);
 
     for (const identifier of ['004', '002']) {
       const beforeText = storedTicketText(identifier);
       await run(['ticket', 'priority', identifier, 'high']);
-      expect(storedTicketText(identifier).replace('priority: "high"\n', '')).toBe(beforeText);
+      const { priority, ...withoutThePriority } = storedTicketState(identifier);
+      expect(priority).toBe('high');
+      expect(withoutThePriority).toEqual(JSON.parse(beforeText));
     }
-    expect(storedTicketText('004')).toContain('introducedBy: "001"\nfoundInReview: "003"\n');
+    expect(storedTicketState('004')).toMatchObject({ introducedBy: '001', foundInReview: '003' });
   });
 });

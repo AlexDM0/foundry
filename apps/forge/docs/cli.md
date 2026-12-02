@@ -41,13 +41,13 @@ Look a command up by its first word, or a stored file by its name.
 | `<data>/constitution-sources.json` | [The constitution's sources](#dataconstitution-sourcesjson) |
 | `<data>/log.jsonl` | [The log and its kinds](#datalogjsonl) |
 | `<data>/pictures/` | [The pictures](#datapictures) |
-| `<data>/committed-content/<hash>.json` | [The kept content](#datacommitted-contenthashjson) |
 | `<data>/hold-journal.json` | [The hold journal](#datahold-journaljson) |
 | `<data>/version.json` | [The install version file](#dataversionjson) |
 | `<monitor>/projects.json` | [The machine's registry](#monitorprojectsjson) |
 | `<monitor>/config.json` | [The machine's agent programs](#concurrency-and-gates), under `machine agent` |
 | `<monitor>/usage-windows.json` | [The machine's usage windows](#monitorusage-windowsjson) |
-| `<data>/tickets/<id>-<slug>.md` | [The ticket file](#datafoldertickets003-double-click-a-role-to-edit-itmd) |
+| `<data>/ticket-states/<number>.json` | [A ticket's state](#dataticket-states003json) |
+| `<data>/tickets/<number>/` | A ticket's files and its record `meta.json`, through the storage port (`.claude/rules/forge.md`, "Stored files") |
 | `<data>/epics/<key>.md` | [The epic file](#dataepicscheckout-redesignmd) |
 | `<data>/filing-cabinet/D<n>.json` | [The filing draft](#datafiling-cabinetd1json) |
 | `<data>/ticket-documents/<ticketId>/` | [A ticket's documents](#dataticket-documentsticketid) |
@@ -2821,7 +2821,7 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 | `ticket-abandoned`, `ticket-held` | `ticketId` | `reason` |
 | `ticket-interrupted-hold-lifted` | `ticketId` | `hold`: the `interrupted:` hold that `resume` lifted, logged in place of `ticket-unheld`, so no count resets |
 | `ticket-retitled` | `ticketId` | `from`, `to`: titles |
-| `ticket-content-restored` | `ticketId` | none: the stored title or body no longer matched the ticket's `contentHash`, and the kept content was written back |
+| `ticket-content-restored` | `ticketId` | retired: read in an older log, never logged, since a ticket keeps no content of its own |
 | `ticket-rereviewed` | `ticketId` | `round`, from 2 |
 | `ticket-priority-changed` | `ticketId` | `from`, `to`: priorities |
 | `ticket-size-changed` | `ticketId` | `from`, `to`: sizes, `from` absent when the ticket had none |
@@ -3044,23 +3044,6 @@ file. At each Hephaestus start, in the hold that records `hephaestus-started`, e
 `job-messaged` or `job-reopened` record and no live job's `intake.pictures` names is removed: a set difference, never an
 age. `clear` keeps the folder and `clear --all` removes it.
 
-### `<data>/committed-content/<hash>.json`
-
-```json
-{
-  "title": "Double-click a role to edit it",
-  "body": "# 003 — Double-click a role to edit it\n\n## Report\n…\n"
-}
-```
-
-The title and body of a committed ticket, kept under the ticket's `contentHash` (64-bit FNV-1a over the JSON of
-`{ title, body }`, 16 hex digits). A hold writes it whole before the ticket file that names it and never rewrites it, so
-a hold cut between the two leaves a ticket that still reads. A ticket that holds a `contentHash` is read with this title
-and body, whatever its file says, and the next write puts them back into the file and logs `ticket-content-restored`. A
-kept file that is missing, unreadable or whose title and body do not hash to its name makes the ticket unreadable,
-reason `committed-content-missing`, reported at this file. The same content is one file. `clear --all` removes the
-folder's files with the tickets.
-
 ### `<data>/hold-journal.json`
 
 ```json
@@ -3250,7 +3233,50 @@ unchanged file stays byte-identical. Unknown keys, at the top level and on a win
 not JSON, has no `windows` object, or holds a window without a number or null `lengthHours`, a number `utilization` or a
 stamp `resetsAt` is malformed: it shows no window, never stops Hephaestus, and the next observation replaces it.
 
-### `{{dataFolder}}/tickets/003-double-click-a-role-to-edit-it.md`
+### `<data>/ticket-states/003.json`
+
+A ticket's state in the board store, never edited by hand: its title and request change with `{{program}} ticket edit`,
+each other field with its own `ticket` verb, and the board refuses what it does not allow. The file is named by the
+ticket's number and holds none of its content: the ticket's text is its own document, the first file its route's first
+step delivers (`ticket.md` or `spec.md`), stored with every other file of the ticket in its storage under
+`<data>/tickets/003/` with the ticket's record `meta.json`.
+
+```json
+{
+  "formatVersion": 1,
+  "ticketNumber": "003",
+  "title": "Double-click a role to edit it",
+  "request": "# 003 — Double-click a role to edit it\n\n## Report\n…\n",
+  "type": "ticket",
+  "status": "in-progress",
+  "filed": "2026-09-18T20:11:03+02:00",
+  "updated": "2026-09-18T20:40:00+02:00",
+  "started": "2026-09-18T20:40:00+02:00",
+  "finished": null,
+  "delivered": null,
+  "abandonedAt": null,
+  "task": 17,
+  "pipelineVersion": 2,
+  "priority": "high",
+  "epics": ["loyalty-programme", "checkout-redesign"]
+}
+```
+
+| key | written | value |
+|---|---|---|
+| `formatVersion`, `ticketNumber`, `title`, `request`, `type`, `status`, `filed`, `updated`, `started`, `finished`, `delivered`, `abandonedAt`, `task`, `pipelineVersion` | always; required, in this order | `ticketNumber` is the file's number; `request` is what the filer wrote, handed to the first step's agent, and edited only while the ticket is a draft or ready for review. `type`: ticket, bug, research. `status`: draft, ready-for-review, committed, in-progress, in-review, reviewed, delivered, abandoned. `task` is the row's id or `null`; `pipelineVersion` the version applied when the ticket was filed, or `null` when none was. |
+| `priority`, `size`, `model`, `effort`, `hold`, `trackProposal`, `trackMerge`, `branch`, `commit`, `reason`, `dependsOn`, `epics`, `network`, `introducedBy`, `foundInReview`, `filedByJob` | only once set, in this order after the required keys | the values the ticket's verbs set, each as before: `dependsOn`, `epics` and `network` as lists of text; `trackProposal` as `{ epicKey, title, kind, reason? }`. |
+
+A key the board does not know, a value outside its vocabulary, a number that is not the file's, or a `formatVersion`
+other than 1 makes the state unreadable: it is listed with its problem and its file, never read half. A board that still
+holds a ticket file of the format before the states (`<data>/tickets/<id>-<slug>.md`) or a kept content
+(`<data>/committed-content/<hash>.json`) is refused whole, with the advice to set it up again.
+
+### `{{dataFolder}}/tickets/003-double-click-a-role-to-edit-it.md`, the format before the ticket states
+
+The section below is the format before the ticket states, kept here word for word while the installed reference
+copies it; a board that holds such a file is refused, as above. It goes with the next raise of the install version.
+
 
 The file is the local store's format of a ticket, never edited by hand: a ticket's title and body change with
 `{{program}} ticket edit`, each other field with its own `ticket` verb, and the board refuses what it does not allow.

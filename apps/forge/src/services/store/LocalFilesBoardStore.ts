@@ -5,12 +5,13 @@
 import { createHash }   from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { storedFileTextOf }                     from '../../adapters/StoredFileText.ts';
-import { LogFileIngestion }                     from '../../adapters/log/LogFileIngestion.ts';
-import { LogRecordMappingUtil }                 from '../../adapters/log/utils/LogRecordMappingUtil.ts';
-import { GateProfilesFile }                     from '../../adapters/pipeline/GateProfilesFile.ts';
-import type { ControlCommand }                  from '../../shared/@types/ControlCommand.ts';
-import { ControlService, type ControlResultOf } from '../control/ControlService.ts';
+import { storedFileTextOf }                                                   from '../../adapters/StoredFileText.ts';
+import { LogFileIngestion }                                                   from '../../adapters/log/LogFileIngestion.ts';
+import { LogRecordMappingUtil }                                               from '../../adapters/log/utils/LogRecordMappingUtil.ts';
+import { GateProfilesFile }                                                   from '../../adapters/pipeline/GateProfilesFile.ts';
+import type { ControlCommand }                                                from '../../shared/@types/ControlCommand.ts';
+import { installedArtifactStoragesFor, type InstalledTicketArtifactStorages } from '../artifact-storage/InstalledArtifactStorages.ts';
+import { ControlService, type ControlResultOf }                               from '../control/ControlService.ts';
 import type {
   LogRecordsReading,
   NewTracker,
@@ -30,9 +31,9 @@ import {
   readPipelineVersion,
   readPipelineVersions
 } from '../tracker/PipelineRecordStore.ts';
-import { listTickets, ticketListingOf } from '../tracker/TicketStore.ts';
-import { createTracker }                from '../tracker/TrackerCreation.ts';
-import { writeTracker }                 from '../tracker/TrackerPipeline.ts';
+import { listTickets }                             from '../tracker/TicketStore.ts';
+import { createTracker }                           from '../tracker/TrackerCreation.ts';
+import { ticketArtifactsOfContents, writeTracker } from '../tracker/TrackerPipeline.ts';
 import {
   readTracker,
   requireProgressFile,
@@ -57,6 +58,8 @@ export interface LocalFilesBoardStoreOptions {
   lockTaker:         LockTaker;
   /** Called after each file a write stores; the step a spec interrupts to cut a write short. */
   afterFileWritten?: (location: string) => void;
+  /** The storages of the tickets' files, built for this tracker; absent builds every installed one. */
+  artifactStorages?: InstalledTicketArtifactStorages;
 }
 
 function unfinishedWriteOf(workspace: Workspace): UnfinishedWriteReading {
@@ -110,8 +113,9 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
   const {
     workspace, now, lockTaker, afterFileWritten
   } = options;
+  const artifactStorages = options.artifactStorages ?? installedArtifactStoragesFor(workspace);
   const writeOptions = {
-    workspace, now, lockTaker, ...(afterFileWritten === undefined ? {} : { afterFileWritten })
+    workspace, now, lockTaker, artifactStorages, ...(afterFileWritten === undefined ? {} : { afterFileWritten })
   };
 
   async function apply<Command extends ControlCommand>(request: CommandRequest<Command>): Promise<CommandWritten<ControlResultOf<Command['kind']>>> {
@@ -143,10 +147,11 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
     readBoardSettings:    () => readBoardSettings(workspace),
     readGateProfiles:     () => GateProfilesFile.read(localStoreLayoutOf(workspace).gateProfilesRecordPath),
     readLogRecords:       () => logRecordsReadingOf(workspace),
-    listTickets:          () => ticketListingOf(listTickets(workspace)),
+    listTickets:          () => listTickets(workspace),
     readUnfinishedWrite:  () => unfinishedWriteOf(workspace),
     revision:             () => revisionOf(workspace),
     locationOf:           (reference: RecordReference) => singleRecordFilePathOf(workspace, reference),
+    ticketArtifacts:      () => ticketArtifactsOfContents(artifactStorages, requireTracker(workspace)),
   });
 
   return Object.freeze({

@@ -36,7 +36,7 @@ const EXPORT_BODY = [
 ].join('\n');
 
 function ticketWithBody(id: string, body: string): Ticket {
-  return { ...ticketFixture({ id }), body };
+  return { ...ticketFixture({ id }), request: body };
 }
 
 function assembledFor(tickets: Ticket[], epics: Epic[] = []): AssembledPagePayload {
@@ -84,7 +84,7 @@ describe('assemblePagePayload page tickets', () => {
     ]);
     expect(ticket?.acceptanceItems).toEqual([
       { label: 'A1', text: 'The export names Alex Example on every page.', waived: false },
-      { label: 'A2', text: 'Waived: the footer moved to Example Agency.', waived: true },
+      { label: 'A2', text: 'Waived: the footer moved to Example Agency.', waived: false },
     ]);
   });
 

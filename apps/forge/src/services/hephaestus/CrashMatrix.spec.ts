@@ -100,7 +100,7 @@ function childReadings(): BoardChildren {
 }
 
 function ticketFilePath(): string {
-  return join(localStoreLayoutOf(workspace).ticketRecordsFolder, EXAMPLE_TICKET_FILE_NAME);
+  return join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, EXAMPLE_TICKET_FILE_NAME);
 }
 
 function ticketText(): string {
@@ -145,7 +145,7 @@ function takeTheLockOver(): void {
 
 beforeEach(() => {
   workspace = workspacePathsFor(createScratchDirectory('crash-matrix'));
-  mkdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder, { recursive: true });
+  mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
   writeReadableTracker(workspace);
 });
 
@@ -744,7 +744,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the session rows behind the T
     launchFacts      = [];
     assistantLaunches = [];
     hephaestusLog        = [];
-    mkdirSync(localStoreLayoutOf(sessionWorkspace).ticketRecordsFolder, { recursive: true });
+    mkdirSync(localStoreLayoutOf(sessionWorkspace).ticketStateRecordsFolder, { recursive: true });
     writeReadableTracker(sessionWorkspace);
     const instructionDefaults = [CONSTITUTION_DEFAULT_PATH, ...(['builder', 'reviewer', 'conflictReReviewer', 'productOwner', 'assistant'] as const).map(defaultInstructionPathOf)];
     for (const path of instructionDefaults) {
@@ -1466,7 +1466,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the product-owner bound row',
         ...ticketFixture({
           id: '004', status: 'draft', filedByJob: 'J2', title: 'Example basket'
         }),
-        body: ''
+        request: ''
       }]
     });
     board.setHephaestusState('running', at);

@@ -70,10 +70,9 @@ export function ticketFixture(overrides: Partial<TicketFrontmatter> = {}): Ticke
     delivered:   null,
     abandonedAt: null,
     task:        null,
-    extra:       [],
     ...overrides,
   };
-  return { frontmatter, body: '' };
+  return { frontmatter, request: '' };
 }
 
 export function epicFixture(overrides: Partial<EpicFrontmatter> = {}): Epic {

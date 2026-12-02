@@ -28,6 +28,7 @@ import { LocalTimeUtil }                                                        
 import type { PlatformPorts }                                                        from '../../src/lib/platform-ports/PlatformPortsFor.ts';
 import { type ProcessIdentity, sameBoot }                                            from '../../src/lib/process-identity/ProcessIdentity.ts';
 import { QuietWatch }                                                                from '../../src/lib/quiet-watch/QuietWatch.ts';
+import { installedArtifactStoragesFor }                                              from '../../src/services/artifact-storage/InstalledArtifactStorages.ts';
 import { finishHalfAppliedSetup }                                                    from '../../src/services/control/PipelineSetupControls.ts';
 import { AgentProgramChecks }                                                        from '../../src/services/hephaestus/AgentProgramChecks.ts';
 import { AgentSlots }                                                                from '../../src/services/hephaestus/AgentSlots.ts';
@@ -186,7 +187,9 @@ function hephaestusBoardStoreOf(request: StoppedHephaestusRequest, echo: Hephaes
   const { context, workspace } = request;
   const log = hephaestusLoggerOf(context, hephaestusFilesIn(workspace.trackerDirectory), echo);
   const lockTaker = hephaestusLogLockTakerOf(context.platformPorts.processSupervision, log);
-  return createLocalFilesBoardStore({ workspace, now: context.now, lockTaker });
+  return createLocalFilesBoardStore({
+    workspace, now: context.now, lockTaker, artifactStorages: installedArtifactStoragesFor(workspace)
+  });
 }
 
 async function registerHephaestus(request: StoppedHephaestusRequest, registration: BoardRegistration): Promise<void> {

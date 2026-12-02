@@ -143,7 +143,7 @@ describe('the profile and the first message', () => {
     const fixture = sessionFixture(ticketDocumentRecordFixture('004', []), []);
     expect(DocumentAgentSessions.documentAgentFactsOf(fixture.board, documentAgentJobFixture('004', 'spec'))).toEqual({
       document:     'spec',
-      ticket:       { id: '004', title: 'Show the basket total', body: fixture.board.tickets()[0]?.body ?? '' },
+      ticket:       { id: '004', title: 'Show the basket total', body: fixture.board.tickets()[0]?.request ?? '' },
       request:      'write',
       head:         null,
       approvedSpec: null,

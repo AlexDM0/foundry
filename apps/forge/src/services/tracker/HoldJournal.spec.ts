@@ -42,7 +42,7 @@ const HAND_EDITED_LOG_TEXT = '{"kind":"note","at":"2026-09-18T10:15:00+02:00","f
 let workspace: Workspace;
 
 function ticketFilePath(): string {
-  return join(localStoreLayoutOf(workspace).ticketRecordsFolder, '001-example-checkout-page.md');
+  return join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, '001.json');
 }
 
 function exampleFiles(): JournaledFile[] {
@@ -302,9 +302,9 @@ describe('replayHoldJournal', () => {
 
   test('a cut-short hold whose journal a Windows writer stored replays at the next lock acquisition, and the board stays up', async () => {
     const windowsDataDirectory = 'C:\\Users\\Alex Example\\.agent-progress';
-    mkdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder, { recursive: true });
+    mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
     createHoldJournalWriter(localStoreLayoutOf(workspace).holdJournalPath, windowsDataDirectory, win32).write([
-      { kind: 'written', filePath: win32.join(windowsDataDirectory, 'tickets', '001-example-checkout-page.md'), contents: 'Example body\n' },
+      { kind: 'written', filePath: win32.join(windowsDataDirectory, 'ticket-states', '001.json'), contents: 'Example body\n' },
     ]);
 
     await withLock(workspace, () => {}, now, LIVE_HOLDERS_LOCK_TAKER);

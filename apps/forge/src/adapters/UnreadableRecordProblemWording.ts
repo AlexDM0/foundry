@@ -8,22 +8,16 @@ import type {
 } from './@types/UnreadableRecordProblem.ts';
 import { DraftFileProblemWording }             from './drafts/DraftFileProblemWording.ts';
 import { EpicFileProblemWording }              from './epics/EpicFileProblemWording.ts';
-import { CommittedContentProblemWording }      from './tickets/CommittedContentProblemWording.ts';
+import { TicketStateProblemWording }           from './ticket-states/TicketStateProblemWording.ts';
 import { TicketDocumentContentProblemWording } from './tickets/TicketDocumentContentProblemWording.ts';
 import { TicketDocumentsProblemWording }       from './tickets/TicketDocumentsProblemWording.ts';
-import { TicketFileProblemWording }            from './tickets/TicketFileProblemWording.ts';
 
 function fileNameSentenceOf(problem: FileNameNamesAnotherKeyProblem): string {
   return `the file name says ${problem.keyInFileName} but its \`${problem.field}\` is ${problem.storedKey}`;
 }
 
 function ticketSentenceOf(problem: UnreadableTicketProblem): string {
-  switch (problem.code) {
-    case 'file-name-names-another-id': return `the file name says #${problem.idInFileName} but its \`${problem.field}\` is ${problem.storedId}`;
-    case 'id-held-twice':              return `ticket #${problem.storedId} is also held by ${problem.otherFileNames.join(', ')}`;
-    case 'committed-content-missing':  return CommittedContentProblemWording.sentenceOf(problem.contentProblem);
-    default:                           return TicketFileProblemWording.sentenceOf(problem);
-  }
+  return TicketStateProblemWording.sentenceOf(problem);
 }
 
 function epicSentenceOf(problem: UnreadableEpicProblem): string {

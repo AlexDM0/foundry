@@ -7,12 +7,12 @@ import type {
   UnreadableRecord,
   UnreadableRecords
 } from './@types/BoardRecords.ts';
-import type { RecordAllocation } from './BoardTransaction.ts';
-import { draftFilePathOf }       from './DraftStore.ts';
-import { epicFilePathOf }        from './EpicStore.ts';
-import { localStoreLayoutOf }    from './LocalStoreLayout.ts';
-import { createTicket }          from './TicketStore.ts';
-import type { Workspace }        from './Workspace.ts';
+import type { RecordAllocation }               from './BoardTransaction.ts';
+import { draftFilePathOf }                     from './DraftStore.ts';
+import { epicFilePathOf }                      from './EpicStore.ts';
+import { localStoreLayoutOf }                  from './LocalStoreLayout.ts';
+import { createTicket, ticketStateFilePathOf } from './TicketStore.ts';
+import type { Workspace }                      from './Workspace.ts';
 
 /** An unreadable record is no part of the Board, so without this refusal a new record of its key would overwrite whatever broke it. */
 function refuseAnUnreadableRecordOfKey(unreadable: readonly UnreadableRecord[], key: string, filePath: string, record: Exclude<RecordKind, 'ticket'>): void {
@@ -37,27 +37,14 @@ export function singleRecordFilePathOf(workspace: Workspace, reference: RecordRe
 
 /** The transaction's allocation, and for the adapter alone the file each ticket of the hold is stored in. */
 export interface LocalRecordAllocation extends RecordAllocation {
-  /** Throws for a ticket neither listed at the hold's start nor allocated in it: the Board changed a ticket the store never held. */
+  /** The record of the ticket's state, named by its number. */
   storedTicketLocationOf(ticketId: string): string;
 }
 
-/**
- * Built inside the hold after the Board is opened: the Board satisfies `TicketsSpentInHold`, so two tickets of one hold get two ids. Seeded
- * with the listing's ticket files, so a retitled ticket keeps the file it was read from.
- */
-export function createLocalRecordAllocation(
-  workspace: Workspace,
-  board: Board,
-  unreadableRecords: UnreadableRecords,
-  listedTicketLocations: ReadonlyMap<string, string>,
-): LocalRecordAllocation {
-  const ticketLocations = new Map(listedTicketLocations);
+/** Built inside the hold after the Board is opened: the Board satisfies `TicketsSpentInHold`, so two tickets of one hold get two numbers. */
+export function createLocalRecordAllocation(workspace: Workspace, board: Board, unreadableRecords: UnreadableRecords): LocalRecordAllocation {
   return {
-    newTicket: (input) => {
-      const created = createTicket(workspace, board, ticketLocations.values(), input);
-      ticketLocations.set(created.ticket.frontmatter.id, created.location);
-      return created.ticket;
-    },
+    newTicket:            (input) => createTicket(workspace, board, input),
     requireEpicKeyIsFree: (epicKey) => {
       refuseAnUnreadableRecordOfKey(unreadableRecords.epics, epicKey, epicFilePathOf(workspace, epicKey), 'epic');
     },
@@ -65,10 +52,6 @@ export function createLocalRecordAllocation(
       refuseAnUnreadableRecordOfKey(unreadableRecords.drafts, draftId, draftFilePathOf(workspace, draftId), 'draft');
     },
     locationOf:             (reference) => singleRecordFilePathOf(workspace, reference),
-    storedTicketLocationOf: (ticketId) => {
-      const location = ticketLocations.get(ticketId);
-      if (location === undefined) throw new OperationRefusal('unrepaired', { kind: 'ticket-file-not-allocated', ticketId });
-      return location;
-    },
+    storedTicketLocationOf: (ticketId) => ticketStateFilePathOf(workspace, ticketId),
   };
 }
