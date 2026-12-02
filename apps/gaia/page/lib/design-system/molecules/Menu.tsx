@@ -4,6 +4,8 @@
  * `SegmentedControl` tray, and the caret trigger a chevron beside what it offers alternatives to.
  */
 import {
+  createContext,
+  useContext,
   useId,
   useRef,
   useState,
@@ -181,14 +183,20 @@ export interface MenuItemProps {
   readonly onChoose:      () => void;
 }
 
+/** The heading of the group around an item when that group holds its items back, so each says why it cannot act. */
+const HoldingGroupContext = createContext<string | null>(null);
+
 export function MenuItem({
   label, hint, description, title, pressed, checked, marked = false, dialogIsOpen, disabled = false, closing, onChoose
 }: MenuItemProps) {
   const itemElementId = useId();
+  const holdingHeadingElementId = useContext(HoldingGroupContext);
   const labelElementId = `${itemElementId}-label`;
   const hintElementId = `${itemElementId}-hint`;
   const descriptionElementId = `${itemElementId}-description`;
   const nameElementIds = hint === undefined ? labelElementId : `${labelElementId} ${hintElementId}`;
+  const isHeldByItsGroup = holdingHeadingElementId !== null;
+  const describingElementIds = [description === undefined ? null : descriptionElementId, holdingHeadingElementId].filter((elementId) => elementId !== null);
   return (
     <button
       type="button"
@@ -197,18 +205,38 @@ export function MenuItem({
       aria-haspopup={dialogIsOpen === undefined ? undefined : 'dialog'}
       aria-expanded={dialogIsOpen}
       aria-labelledby={description === undefined ? undefined : nameElementIds}
-      aria-describedby={description === undefined ? undefined : descriptionElementId}
+      aria-describedby={describingElementIds.length === 0 ? undefined : describingElementIds.join(' ')}
+      aria-disabled={isHeldByItsGroup ? true : undefined}
       data-marked={marked ? '' : undefined}
       title={title}
       disabled={disabled}
-      data-closes-menu={closing === 'stays-open' || disabled ? undefined : closing}
-      onClick={onChoose}
+      data-closes-menu={closing === 'stays-open' || disabled || isHeldByItsGroup ? undefined : closing}
+      onClick={isHeldByItsGroup ? undefined : onChoose}
     >
       <span id={labelElementId}>{label}</span>
       {hint === undefined ? null : <span id={hintElementId} className="design-system-menu-hint">{hint}</span>}
       {checked === undefined ? null : <span className="design-system-menu-check" aria-hidden="true">✓</span>}
       {description === undefined ? null : <span id={descriptionElementId} className="design-system-menu-item-description">{description}</span>}
     </button>
+  );
+}
+
+export interface MenuGroupProps {
+  /** The group's name, shown over its items. */
+  readonly heading:    string;
+  /** Every item of the group cannot act now, for the reason the heading gives: each stays focusable, `aria-disabled` and described by it. */
+  readonly holdsBack?: boolean;
+  readonly children:   ReactNode;
+}
+
+/** Items under a heading that names them as a group. */
+export function MenuGroup({ heading, holdsBack = false, children }: MenuGroupProps) {
+  const headingElementId = useId();
+  return (
+    <div className="design-system-menu-group" role="group" aria-labelledby={headingElementId}>
+      <span id={headingElementId} className="design-system-menu-group-heading">{heading}</span>
+      <HoldingGroupContext.Provider value={holdsBack ? headingElementId : null}>{children}</HoldingGroupContext.Provider>
+    </div>
   );
 }
 

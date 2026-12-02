@@ -41,6 +41,11 @@ describe('the icon', () => {
       'plus',
       'exclamation-triangle',
       'stopwatch',
+      'spark',
+      'person',
+      'terminal',
+      'grip',
+      'pencil',
     ]);
     for (const name of EVERY_ICON_NAME) {
       const { container } = render(<Icon name={name} label={null} />);

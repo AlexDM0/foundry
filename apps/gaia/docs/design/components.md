@@ -16,6 +16,10 @@ tokens, every control named. Gaia keeps these besides, in both themes and on eve
   waiting count, a held forge or one that needs an update, a link and the focus ring are orange. **Teal** is review. **Green** is
   a pass (a landed ticket). **Crimson** is a failure only (a forge that does not answer, a refusal, an error) and is never a
   button. Everything else is graphite.
+- **Selection takes `--signal`; link text keeps `--link`.** Every ring that marks a choice (a chosen card, a pressed segment, the
+  open row of a list, a row picked, edited, traced, lifted or returned to by a refused move) is the 2px `--selection-ring`, an alias
+  of `--signal`, in both themes. The orange text of a link stays `--link`. A setting is no work: the switch is graphite in both themes
+  (on, an ink track and a knob of the page's ground; off, the disabled ink), and the checkbox beside it is graphite too.
 - **The word stands beside the colour.** A dot, an edge or a tint never carries a meaning alone; every dot Gaia draws is hidden
   from the accessibility tree and its row says the word (3.2).
 - **Fill holds, a ring changes, dashed waits.** A filled dot is a state that holds, a ring one that is on its way, a dashed ring
@@ -49,7 +53,8 @@ sets before the first paint. A page links the library's stylesheets first, so Ga
   `README.md` ("Theming") says how to read it. The values are not copied here.
 - **The brand's** `page/lib/brand/styles/tokens.css` holds Forge's mark's colours, every one named `--brand-…`, in both themes.
 - **The board's** `page/styles/board/tokens.css` holds only the values the board's classes read that the design system does not
-  define (the epic slots, the board's pulses, Flint's palette), under the board's own style checks (section 4.3).
+  define (the epic slots, the board's pulses, Flint's palette, the phase bars and washes of section 2.5, a lifted row's shadow), under
+  the board's own style checks (section 4.3).
 
 ### 2.2 Gaia's own tokens
 
@@ -118,6 +123,51 @@ pairs in the library's names (section 4).
 | `--fail`, `--fail-ink`, `--fail-tint`, `--fail-edge` | `--err-fill`, `--err-ink`, `--err-tint`, `--err-edge` | A failure |
 | A disabled primary (`--wash`, `--ink-3`) | `--primary-disabled-fill`, `--primary-disabled-ink` | A disabled primary button |
 | `--mark-*` | Gaia's own `--mark-*` (2.2) and the brand's `--brand-*` | The marks |
+
+The dark theme of every screen is the dark mapping (`dark-mapping.md`): its names, the token of the library or the board that carries
+each, and the values. The light theme keeps the library's values; the light column changes only where it says so.
+
+| The mapping's name | The token | Light | Dark |
+| --- | --- | --- | --- |
+| `--bg` | `--bg` | #f6f6f6 | #202020 |
+| `--lane` | `--lane-bg` | #efefef | #272727 |
+| `--surface` | `--surface` | #fefefe | #2f2f2f |
+| `--raised` | `--raised`: a dialog, a lifted row, a key cap | #fefefe | #363636 |
+| `--overlay` | `--popover-surface`: a popover, a menu, a tooltip, a toggletip | #fefefe | #424242 |
+| `--ink`, `--ink-muted`, `--ink-4`, `--ink-disabled` | the same names | #181818, at 72%, 68%, 45% | #ededed, at 72%, 68%, 45% |
+| `--line`, `--line-strong`, `--wash` | the same names | ink at 11%, 20%, 5% | #ededed at 12%, 22%, 6% |
+| `--signal` | `--signal`, and the alias `--selection-ring` | #fa5f01 | #fa5f01 |
+| `--soft-signal` | `--count-pill-ink`, with `--count-pill-tint` (its colour at 8%) and `--count-pill-edge` | #fa5f01 | #fa8c58 |
+| `--button` | `--button` | #f55a00 | #e15306 |
+| `--link` | `--link` | #c43300 | #ff914c (not the mapping's #ff7a2e: 4.5:1 on every ground a link meets) |
+| `--link-tint`, `--accent-edge` | the same names | #ffece2, #ff814c | rgba(250, 95, 1, 0.1), rgba(250, 95, 1, 0.6) |
+| `--info` and its tint, ink and edge | `--tone-info`, `--badge-info-*` | #2196a7, #e0f2f5, #0e6672, #7cc3cd | #29b9c7, #123a40, #8fe0e8, #1f7f89 |
+| `--ok` | `--tone-success` | #19a24e | #72d699 |
+| `--ok-ink`, `--ok-tint`, `--ok-edge` | `--badge-success-*`, `--done-*`, `--pass-*`, the success tone row | as before | #bce7ca, #38463e, #5ea479 |
+| `--err` | `--err-fill` | #c00910 | #ec4274 |
+| `--err-ink`, `--err-tint`, `--err-edge` | the same names | as before | #fdb8c4, #483238, #8f3c53 |
+| `.scrim` | `--overlay`, the veil behind a dialog | ink at 32% | rgba(0, 0, 0, 0.42) |
+| A checked runner card's fill | `--choice-checked-tint` | none | rgba(250, 140, 88, 0.08) |
+| A switch's knob and its shadow | `--switch-knob` (the alias of `--bg`), `--shadow-knob` | | |
+
+Where the mapping names no token, the dark theme is regreyed so no blue-grey of the old one is left: `--neutral-fill` #858585, the
+lift ring and the skeleton's sheen at 14% and 9% of #ededed, the muted tone's fill at 30%, the pressed segment's chip `--raised`, the
+dialog's shadow with a 1px ring of the line, the board's dark epic tints each its slot's fill at 16% over the surface.
+
+### 2.5 The phase tokens
+
+The phases of the pipeline, in the board's `tokens.css`, read only from `pipeline.css`: a 4px bar beside the phase's name and a wash
+over the phase area's `--lane-bg`. The Ticket phase is graphite and has no wash.
+
+| Token | Light | Dark |
+| --- | --- | --- |
+| `--phase-ticket-bar` | `var(--ink-4)` | the same alias |
+| `--phase-build-bar` | `var(--signal)` | the same alias |
+| `--phase-review-bar` | #007d8d | #29b9c7 |
+| `--phase-merge-bar` | `var(--tone-success)` | the same alias |
+| `--phase-build-wash` | rgba(250, 95, 3, 0.05) | rgba(250, 95, 1, 0.06) |
+| `--phase-review-wash` | rgba(34, 150, 167, 0.05) | rgba(41, 185, 199, 0.08) |
+| `--phase-merge-wash` | rgba(26, 162, 78, 0.05) | rgba(114, 214, 153, 0.08) |
 
 ## 3. Components
 
@@ -254,7 +304,8 @@ light theme (`:root`) and the dark theme (`:root` with `:root[data-theme="dark"]
 ### 4.1 How a pair is read
 
 - A token that reads another (`var(--…)`) is followed to its value.
-- A colour is read as hex, `rgb()`, `rgba()` or `oklch()`; any other form fails the check as unreadable rather than guessed.
+- A colour is read as hex, `rgb()`, `rgba()`, `oklch()` or `transparent`; any other form fails the check as unreadable rather than
+  guessed.
 - A translucent text or ground is laid over the ground beneath it, from the opaque bottom up, before the ratio is taken. The last
   ground of a pair must be opaque. So `--ink-muted` (ink at 72%) on `--wash` over `--surface` is the wash composited on the
   surface, then the ink on that.
@@ -273,19 +324,32 @@ Floor 4.5:1 unless named otherwise. "on A over B" means A composited over B.
 | `--ink`, `--ink-muted`, `--ink-4` | `--wash` over `--bg` | 4.5 |
 | `--link` | `--bg`, `--surface`, `--lane-bg` | 4.5 |
 | `--link` | `--wash` over `--surface` | 4.5 |
-| `--link` | `--link-tint` | 4.5 |
-| `--ink`, `--ink-muted` | `--link-tint` | 4.5 |
+| `--link`, `--ink`, `--ink-muted` | `--link-tint` over `--surface`, `--link-tint` over `--raised` | 4.5 |
+| `--ink`, `--ink-muted`, `--ink-4`, `--link`, `--err-ink` | `--raised` (a dialog) | 4.5 |
+| `--ink`, `--ink-muted`, `--ink-4`, `--link` | `--wash` over `--raised` (a hovered row in a dialog) | 4.5 |
+| `--ink`, `--ink-muted`, `--ink-4` | `--popover-surface` | 4.5 |
+| `--ink`, `--ink-muted` | `--wash` over `--popover-surface` (a hovered menu item) | 4.5 |
+| `--ink`, `--ink-muted` | `--choice-checked-tint` over `--raised` (a checked runner card) | 4.5 |
 | `--badge-info-ink` | `--badge-info-tint`, `--surface` | 4.5 |
 | `--badge-success-ink` | `--badge-success-tint`, `--surface` | 4.5 |
 | `--err-ink` | `--err-tint` over `--surface`, `--err-tint` over `--bg` | 4.5 |
 | `--err-ink` | `--surface`, `--bg` | 4.5 |
 | `--primary-disabled-ink` | `--primary-disabled-fill` over `--surface` | 4.5 |
 | `--bg` | `--ink` | 4.5 |
-| `--accent-ink-on` | `--button` (the primary button) | **3** |
+| `--accent-ink-on` | `--button` (the primary button) | **3.3 light, 3.8 dark** |
+| `--count-pill-ink` | `--count-pill-tint` over `--bg`, over `--surface` | **2.6 light**, 4.5 dark |
+| `--count-pill-ink` | `--count-pill-tint` over `--wash` over `--bg` (the rail's hovered and current row) | **2.4 light**, 4.5 dark |
+| `--count-pill-ink` | `--count-pill-tint` over `--wash` over `--surface` (a selected table row, the forges table's waiting count) | **2.5 light, 4.2 dark** |
 
-**The primary button is the one exception.** White on Forge's orange is under 4.5:1 in both themes, and the owner accepted it on
-2026-11-13 ("Keep Forge's orange"). The spec holds it at 3:1, so a further drop still fails, and a second test proves it is the
-only pair under 4.5:1: run at 4.5 throughout, exactly the button's light and dark pair fail.
+**Two argued exceptions, each held by name at a floor per theme.** White on the primary button: Forge's orange, under 4.5:1 in both
+themes (3.31:1 light, 3.86:1 dark, where the button keeps #e15306), which the owner accepted ("Keep Forge's orange", and the dark
+button kept as argued). The count pill's orange number on its 8% tint, the count of what waits on User: 2.65:1 on the page, 2.84:1 on
+a surface and 2.42:1 on the rail's hovered row in light, which the owner accepted; in dark it holds 4.5:1 there (6.09, 4.99, 5.18).
+On a selected table row, the wash over a surface, it reads 2.58:1 light and 4.24:1 dark: the one ground where the dark pill falls
+under 4.5:1, kept so the waiting count reads the same orange in the selected forge's row. The library's warn `CountBadge` is this
+pill on every screen. Each floor sits just under its measured ratio, so a further drop fails, and a second test proves these are the
+only pairs under 4.5:1: run at 4.5 throughout, exactly the button's light and dark pair, the pill's four light pairs and its dark pair
+on a selected row fail.
 
 Not checked as text pairs: disabled text (`--ink-disabled`), which is not in the list; the non-text marks (dots, rings, meters,
 borders), whose meaning never rests on colour alone, since every dot has its word and every control its label.
@@ -296,7 +360,8 @@ The board's views under `page/board/` are styled by `page/styles/board/*.css` an
 board's tokens together, at 4.5:1 in both themes: the refusal's `--err-ink` on `--bg` and `--surface`; a chip's, a card's and a
 chat bubble's `--ink`, `--ink-muted` and `--ink-4` on `--surface` and on `--wash` over `--surface`; `--link` on `--surface` and on
 `--link-tint` over `--surface`, and `--ink` on that tint; each of the six epic slots' ink on its tint over `--surface`; a warning
-card's `--warn-ink` and a failed tool call's `--err-ink` on their tints over `--surface`. A track chip reads `--ink` on `--surface`, a
+card's `--warn-ink` and a failed tool call's `--err-ink` on their tints over `--surface`; a phase's `--ink-4` name and its `--link`
+on each phase wash over `--lane-bg`. A track chip reads `--ink` on `--surface`, a
 proposed one `--ink-muted` on the page's ground, and its branch mark takes the epic's fill, a mark beside a word, never text, so the
 track chip adds no token and no pair. The board's other style checks are in `page/testing/BoardStyleChecks.ts`.
 

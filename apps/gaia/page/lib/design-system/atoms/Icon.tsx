@@ -5,7 +5,8 @@
  */
 export type IconName =
   | 'hammer' | 'magnifier' | 'inbox' | 'lifebuoy' | 'flow' | 'merge' | 'cycle' | 'document' | 'dot' | 'paper-plane' | 'narrowing-lines'
-  | 'arrow-out-of-square' | 'caret-down' | 'chevron-down' | 'chevron-up' | 'check' | 'plus' | 'exclamation-triangle' | 'stopwatch';
+  | 'arrow-out-of-square' | 'caret-down' | 'chevron-down' | 'chevron-up' | 'check' | 'plus' | 'exclamation-triangle' | 'stopwatch'
+  | 'spark' | 'person' | 'terminal' | 'grip' | 'pencil';
 
 /** The path data of each drawing, one `path` per entry. */
 export const ICON_PATHS: Readonly<Record<IconName, readonly string[]>> = Object.freeze({
@@ -45,6 +46,15 @@ export const ICON_PATHS: Readonly<Record<IconName, readonly string[]>> = Object.
   plus:                   ['M8 3v10 M3 8h10'],
   'exclamation-triangle': ['M8 2.5l6 11H2z', 'M8 6.5v3.5 M8 11.6v0.4'],
   stopwatch:              ['M13.2 9.2a5.2 5.2 0 1 1-10.4 0a5.2 5.2 0 1 1 10.4 0z', 'M8 9.2V6.4 M6.4 1.8h3.2'],
+  /** A four-pointed star with a small one beside it. */
+  spark:                  ['M7 2.5L8.3 6.7L12.5 8L8.3 9.3L7 13.5L5.7 9.3L1.5 8L5.7 6.7Z', 'M12.5 1.5v3 M11 3h3'],
+  /** A head over the shoulders. */
+  person:                 ['M10.5 5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0Z', 'M2.5 14a5.5 5.5 0 0 1 11 0'],
+  /** A prompt and a cursor line in a window. */
+  terminal:               ['M1.5 2.5h13v11h-13Z', 'M4 6l2.5 2L4 10', 'M8 10.5h4'],
+  /** Two columns of three dots. */
+  grip:                   ['M6 3.5v0.5 M10 3.5v0.5 M6 7.75v0.5 M10 7.75v0.5 M6 12v0.5 M10 12v0.5'],
+  pencil:                 ['M11 2.5L13.5 5L5.5 13H3v-2.5Z', 'M9.5 4L12 6.5'],
 });
 
 export interface IconProps {

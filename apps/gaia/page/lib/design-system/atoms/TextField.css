@@ -22,3 +22,4 @@
 }
 .design-system-text-field-input[data-mono] { font: var(--fs-small) var(--font-mono); }
 .design-system-text-field-input:disabled { color: var(--ink-disabled); border-color: var(--line); }
+.design-system-text-field-input[aria-invalid="true"] { border-color: var(--err-fill); box-shadow: inset 0 0 0 1px var(--err-fill); }

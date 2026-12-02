@@ -14,6 +14,14 @@ label.design-system-choice { cursor: pointer; }
   transition: var(--feedback-transition);
 }
 .design-system-choice[data-variant="card"]:hover { box-shadow: 0 0 0 2px var(--shadow-card-lift); }
+/* A chosen card that answers no question: the selection ring at its edge and no fill, or with the filled look the checked tint under it. */
+.design-system-choice[data-variant="card"][data-chosen]:not([data-tone="question"]) {
+  border-color: var(--selection-ring); box-shadow: inset 0 0 0 1px var(--selection-ring);
+}
+.design-system-choice[data-variant="card"][data-chosen]:not([data-tone="question"]):hover {
+  box-shadow: inset 0 0 0 1px var(--selection-ring), 0 0 0 2px var(--shadow-card-lift);
+}
+.design-system-choice[data-variant="card"][data-chosen][data-chosen-look="filled"]:not([data-tone="question"]) { background: var(--choice-checked-tint); }
 
 /* The recommended mark of an option: an orange pill, never filled orange. */
 .design-system-choice-mark {

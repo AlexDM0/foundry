@@ -388,3 +388,61 @@ here: the package, the question, the options, the reading built, and why.
   `HephaestusBuildJob.integration.spec.ts` stops at the same place. The case of `HephaestusDrivePass.integration.spec.ts`
   that named a builder file in `pipeline.json` is removed: a version names no file, and the recorded stage it played is
   of that file.
+
+## 1.H
+
+- **The light theme under [141].** Options: take the mapping's light values too; keep the library's light values.
+  Built: the library's light values stay, but the review bar, which [98] enters as drawn (#007d8d). Why: [141] names
+  the dark values; the light ones were decided earlier and hold every pair.
+- **The dark link.** Options: the mapping's #ff7a2e; #ff8136, which holds `--link` on `--wash` over `--surface`; the
+  first value along the same hue that holds every ground link text meets, the dialog's included. Built: #ff914c (4.57
+  on `--wash` over `--raised`, 4.85 on `--link-tint` over `--raised`, where #ff8136 reads 4.11 and 4.36), listed as an
+  argued deviation. Why: the contract's 4.5:1 floor binds every text pair, and a third exception needs the owner. It
+  departs from [141]'s explicit value, so it is also put to the owner (`lines/1-H-unowned.md`, point 3; review 1.H-D3).
+- **`--soft-signal` after E2.** Options: keep it as a token; fold it into the count pill. Built: the count pill's own
+  `--count-pill-ink` (light #fa5f01, dark #fa8c58); every ring is `--signal` [163]. Why: the pill is its only use left.
+- **The count pill's tint.** Options: the final artboards' 10%; the specification's 8%. Built: 8%, which gives the
+  2.65:1 on the page that [98] accepted. Why: the specification outranks the artboards.
+- **The count pill on the rail's hovered and current row.** Options: move the rail's attention count off the row's
+  wash; admit that ground in the named exception. Built: the exception holds it at a light floor of 2.4 (2.42 measured;
+  dark 5.18). Why: [98] accepted the orange number on the page, and the row's 5% wash moves it by 0.2.
+- **The count pill on a selected table row** (the forges table's waiting count, `--wash` over `--surface`; review
+  1.H-D2). Options: keep the row's wash off the pill; admit that ground in the named exception; brighten the dark ink.
+  Built: the exception holds it at floors 2.5 light and 4.2 dark (2.58, 4.24). Why: Gaia's stylesheet styles no library
+  class, so the wash cannot be lifted off the pill alone; a brighter dark ink departs from the mapping's #fa8c58 [141];
+  the pill is the exception [98] accepted, and a selected row moves it by 0.26, as the rail's row does.
+- **The graphite switch and checkbox.** Options: graphite only on the pipeline's screens, by a variant; graphite in the
+  library for every screen. Built: the library's `Switch` (track `--ink`, knob `--bg`, off `--ink-disabled`) and
+  `Checkbox` (`--ink`) in both themes. Why: [98] says a switch that is on is graphite and names no checkbox; the
+  mapping makes the code snapshot's checkbox graphite in dark only. The checkbox follows the switch beside it on every
+  screen and in both themes, and rule 12 keeps orange for work, what waits on User and the primary button; a setting
+  is none of them.
+- **The checked card's fill.** Options: the link tint on every checked card; the mapping's soft fill on the runner
+  only. Built: a plain checked card takes the `--signal` ring and no fill; a runner card sets `chosenLook="filled"`,
+  which reads `--choice-checked-tint` (dark rgba(250, 140, 88, 0.08), as the mapping draws it; light `transparent`).
+  Why: E2 moved the rings only; the light theme stays as it is.
+- **A question's checked card.** Options: the `--signal` ring; its own chosen tint and edge. Built: its own tint and
+  edge (`--decision-fill`, `--decision-edge`). Why: it answers what waits on User, which the orange tint marks; it is
+  not the selection of a setting.
+- **The board's dark epic tints.** Options: keep them; regrey them over the new step. Built: each slot's fill at 16%
+  over `--surface`, its ink on it 6.5:1 or more. Why: the old tints sat darker than the new step and read as holes.
+- **The hook a refused move returned to.** Options: the mapping's crimson ring and the specification's "Deviations"
+  line; [163]'s orange ring. Built: the 2px `--selection-ring` [163] (C3); 1.H corrects the "Deviations" line.
+- **The warn `CountBadge`.** Built: it becomes the count pill on every screen that shows what waits on User. Why: one
+  meaning per colour and form across Gaia (the guidelines' FC11).
+- **Generic pieces in the library.** Built: `Toggletip`, `ChipListField`, `DisclosureList` and `MenuGroup`, each with
+  behaviour of its own, as the library's constitution admits for one consumer; the nine parts that know the pipeline
+  stay in the board's `parts/` folder.
+- **Where a closed toggletip hands the focus.** Options: back to its "?" after Esc and after a press outside; after Esc
+  only. Built: after Esc only, as the library's `Menu` does. Why: a press outside put the focus where User pressed, and
+  taking it back would move it away from there.
+- **Delivers' "at most" field.** Options: the library's `NumberStepper`, which always holds a number; a text field.
+  Built: a mono text field with the placeholder "no limit"; a whole number of at least 1 is the limit, an empty field
+  is no limit, and anything else stays as typed under the part's refusal while the entry keeps its last accepted limit
+  (review 1.H-C2). Why: the specification says an empty field means no limit, which a stepper cannot show, and a typed
+  "0" or "2x" read as no limit or as 2 changed what User wrote without saying so.
+- **A domain or a file name typed twice.** Options: the part refuses it; the part hands it on and the caller decides.
+  Built: `ChipListField` and Delivers hand on every non-empty value; an empty Enter adds nothing. Why: whether a value
+  is refused is a rule of the draft, said by the dialog's refusal in place, not by the part.
+- **The board's own popovers.** Options: move them onto `--popover-surface` in 1.H; hand it on. Built: handed on in
+  `lines/1-H-unowned.md`. Why: those stylesheets are no file 1.H owns; on the library's parts the popover look holds.

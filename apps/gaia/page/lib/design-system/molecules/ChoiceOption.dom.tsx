@@ -172,6 +172,12 @@ describe('the choice option', () => {
     expect([...container.querySelectorAll('.design-system-choice')].map((option) => option.getAttribute('data-chosen-look'))).toEqual(['edged', null, null]);
   });
 
+  test('the filled chosen look sets data-chosen-look on a card that answers no question', () => {
+    const { container } = render(<ol><ChoiceOption label="Runner" chosen variant="card" chosenLook="filled" /></ol>);
+    const option = container.querySelector('.design-system-choice');
+    expect([option?.getAttribute('data-chosen-look'), option?.hasAttribute('data-chosen'), option?.hasAttribute('data-tone')]).toEqual(['filled', true, false]);
+  });
+
   test('an option with no letter shows none, and keeps its label', () => {
     render(<ol><ChoiceOption label="Subscription" chosen={false} variant="card" /></ol>);
     const option = screen.getByRole('listitem');

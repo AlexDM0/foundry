@@ -47,4 +47,16 @@ describe('the text field', () => {
     expect([path.hasAttribute('data-mono'), (path as HTMLInputElement).disabled, path.getAttribute('placeholder')]).toEqual([true, true, '/example']);
     expect([name.hasAttribute('data-mono'), (name as HTMLInputElement).disabled]).toEqual([false, false]);
   });
+
+  test('an invalid field says so and is described by its line, and its input reaches the caller\'s ref', () => {
+    const inputRef = { current: null as HTMLInputElement | null };
+    render(
+      <>
+        <TextField label="File name" value="Example.md" onChange={() => undefined} invalid describedBy="example-refusal" inputRef={inputRef} />
+        <p id="example-refusal">Example refusal.</p>
+      </>,
+    );
+    const field = screen.getByRole('textbox', { name: 'File name' });
+    expect([field.getAttribute('aria-invalid'), field.getAttribute('aria-describedby'), inputRef.current === field]).toEqual(['true', 'example-refusal', true]);
+  });
 });

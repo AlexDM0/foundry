@@ -1,6 +1,6 @@
 /* A modal over the page. The <dialog> is the panel's box, so a click on the element itself fell on the backdrop. The panel is ruled in
    three: the head (kicker, title in the phase size, description, ×), the body that scrolls, and the foot. It rises in over the fading
-   scrim and sinks out the same way. */
+   scrim and sinks out the same way. The panel stands on the raised ground, and its foot steps down to the surface. */
 .design-system-dialog {
   width: min(560px, calc(100vw - 2 * var(--sp-4))); max-width: none; max-height: calc(100dvh - 2 * var(--sp-5));
   padding: 0; overflow: visible; color: var(--ink);
@@ -15,7 +15,7 @@
 .design-system-dialog-panel {
   display: flex; flex-direction: column; box-sizing: border-box;
   max-height: calc(100dvh - 2 * var(--sp-5)); overflow: hidden;
-  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-dialog);
+  background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-dialog);
   box-shadow: var(--shadow-modal);
 }
 .design-system-dialog-head {
@@ -34,6 +34,7 @@
 .design-system-dialog-foot {
   display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
   padding: var(--space-14) var(--sp-5); border-top: 1px solid var(--line);
+  background: var(--surface);
 }
 .design-system-dialog[data-motion="in"] { animation: design-system-modal var(--motion-modal) var(--ease-out) calc(var(--motion-modal) / 6) both; }
 .design-system-dialog[data-motion="in"]::backdrop { animation: design-system-fade var(--motion-fade) var(--ease-out) both; }

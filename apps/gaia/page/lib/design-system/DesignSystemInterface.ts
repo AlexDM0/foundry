@@ -61,6 +61,8 @@ export { Card } from './molecules/Card.tsx';
 export type { CardGround, CardProps } from './molecules/Card.tsx';
 export { ChangeRow } from './molecules/ChangeRow.tsx';
 export type { ChangeRowChange, ChangeRowProps } from './molecules/ChangeRow.tsx';
+export { ChipListField } from './molecules/ChipListField.tsx';
+export type { ChipListFieldProps } from './molecules/ChipListField.tsx';
 export { ChoiceFreeText, ChoiceInput, ChoiceMark, ChoiceOption } from './molecules/ChoiceOption.tsx';
 export type {
   ChoiceFreeTextProps,
@@ -85,8 +87,15 @@ export { ListedFile } from './molecules/ListedFile.tsx';
 export type { ListedFileChange, ListedFileProps } from './molecules/ListedFile.tsx';
 export { LogTail } from './molecules/LogTail.tsx';
 export type { LogTailLine, LogTailProps } from './molecules/LogTail.tsx';
-export { Menu, MenuItem, MenuSeparator } from './molecules/Menu.tsx';
-export type { MenuInsertStyle, MenuItemClosing, MenuItemProps, MenuProps, MenuTrigger } from './molecules/Menu.tsx';
+export { Menu, MenuGroup, MenuItem, MenuSeparator } from './molecules/Menu.tsx';
+export type {
+  MenuGroupProps,
+  MenuInsertStyle,
+  MenuItemClosing,
+  MenuItemProps,
+  MenuProps,
+  MenuTrigger
+} from './molecules/Menu.tsx';
 export { ModelEffortMeter } from './molecules/ModelEffortMeter.tsx';
 export type { DerivedNote, ModelEffortMeterProps } from './molecules/ModelEffortMeter.tsx';
 export { PageHead } from './molecules/PageHead.tsx';
@@ -117,12 +126,16 @@ export { TitledBlock } from './molecules/TitledBlock.tsx';
 export type { TitledBlockLook, TitledBlockProps } from './molecules/TitledBlock.tsx';
 export { Toast } from './molecules/Toast.tsx';
 export type { ToastExpiryTimer, ToastProps } from './molecules/Toast.tsx';
+export { Toggletip } from './molecules/Toggletip.tsx';
+export type { ToggletipProps } from './molecules/Toggletip.tsx';
 export { ActionBar } from './organisms/ActionBar.tsx';
 export type { ActionBarProps } from './organisms/ActionBar.tsx';
 export { DataTable } from './organisms/DataTable.tsx';
 export type { DataTableColumn, DataTableProps, DataTableRow } from './organisms/DataTable.tsx';
 export { Dialog } from './organisms/Dialog.tsx';
 export type { DialogDismissalReason, DialogProps, DialogWidth } from './organisms/Dialog.tsx';
+export { DisclosureList } from './organisms/DisclosureList.tsx';
+export type { DisclosureGroup, DisclosureListProps, DisclosureRow } from './organisms/DisclosureList.tsx';
 export { ListSection } from './organisms/ListSection.tsx';
 export type { ListSectionProps } from './organisms/ListSection.tsx';
 export { MultipleChoiceQuestion, QuestionOption, QuestionOtherOption } from './organisms/MultipleChoiceQuestion.tsx';

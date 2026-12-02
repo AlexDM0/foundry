@@ -71,6 +71,21 @@ export const QuestionChosenEdged: Story = {
     input:      <ChoiceInput type="radio" name="example-group" checked accessibleName="Example option" onChange={fn()} />,
   },
 };
+export const CardChosen: Story = {
+  args: {
+    variant: 'card',
+    chosen:  true,
+    input:   <ChoiceInput type="radio" name="example-group" checked accessibleName="Example option" onChange={fn()} />,
+  },
+};
+export const CardChosenFilled: Story = {
+  args: {
+    variant:    'card',
+    chosenLook: 'filled',
+    chosen:     true,
+    input:      <ChoiceInput type="radio" name="example-group" checked accessibleName="Example option" onChange={fn()} />,
+  },
+};
 export const Compact: Story = { render: () => <ul><ChoiceOption label="Example source" chosen={false} variant="card" size="compact" /></ul>, };
 export const CompactMono: Story = { render: () => <ul><ChoiceOption label="docs/example.md" chosen variant="card" size="compact" mono /></ul>, };
 export const Large: Story = {

@@ -218,6 +218,27 @@ describe('the segmented control', () => {
     expect(light.chipFill === dark.chipFill).toBe(false);
   });
 
+  test('a pressed separated segment takes the selection ring at weight 600, the others the strong line at weight 500', () => {
+    const stylesheet = document.createElement('style');
+    stylesheet.textContent = STYLESHEETS_OF_THE_CONTROL.map((path) => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n');
+    document.head.append(stylesheet);
+    render(
+      <>
+        <SegmentedControl accessibleName="Finished work" options={OPTIONS} selected="day" onSelect={() => undefined} separated />
+        <span style={{ borderColor: 'var(--selection-ring)', borderStyle: 'solid' }}>Selection ring</span>
+      </>,
+    );
+    const lookOf = (name: string) => {
+      const computedStyle = getComputedStyle(screen.getByRole('button', { name }));
+      return { fontWeight: computedStyle.fontWeight, borderColor: computedStyle.borderTopColor, boxShadow: computedStyle.boxShadow };
+    };
+    const [pressed, unpressed] = [lookOf('1d 5'), lookOf('Last hour, 2 items')];
+    const selectionRing = getComputedStyle(screen.getByText('Selection ring')).borderTopColor;
+    stylesheet.remove();
+    expect([pressed.fontWeight, pressed.borderColor === selectionRing, pressed.boxShadow.includes('inset')]).toEqual(['600', true, true]);
+    expect([unpressed.fontWeight, unpressed.borderColor === selectionRing]).toEqual(['500', false]);
+  });
+
   test('a name of its own names the group where no label shows, and a group named both ways does not compile', () => {
     render(<SegmentedControl accessibleName="Finished work" options={OPTIONS} selected={null} onSelect={() => undefined} />);
     expect(screen.getByRole('group', { name: 'Finished work' }).hasAttribute('aria-labelledby')).toBe(false);

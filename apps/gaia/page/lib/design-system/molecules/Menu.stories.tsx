@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn }                  from 'storybook/test';
 
-import { Menu, MenuItem, MenuSeparator } from './Menu.tsx';
+import {
+  Menu,
+  MenuGroup,
+  MenuItem,
+  MenuSeparator
+} from './Menu.tsx';
 
 const items = (
   <>
@@ -43,6 +48,20 @@ export const SegmentPressed: Story = {
   }
 };
 export const WithHeading: Story = { args: { heading: 'Example heading' } };
+export const Groups: Story = {
+  args: {
+    children: (
+      <>
+        <MenuGroup heading="Example earlier">
+          <MenuItem label="example-plan.md" hint="Example step" closing="return-focus" onChoose={fn()} />
+        </MenuGroup>
+        <MenuGroup heading="Example later, not yet there" holdsBack>
+          <MenuItem label="example-report.md" hint="Another step" closing="return-focus" onChoose={fn()} />
+        </MenuGroup>
+      </>
+    ),
+  },
+};
 export const Marked: Story = { args: { marked: true } };
 export const Wide: Story = {
   args: {

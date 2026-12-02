@@ -91,8 +91,11 @@ export function ChoiceFreeText({
  */
 export type ChoiceOptionSize = 'compact' | 'standard' | 'large' | 'roomy';
 
-/** How a chosen question card stands out: `tinted` (the default) in the question tint and edge, `edged` by the edge alone on its ground. */
-export type ChoiceOptionChosenLook = 'tinted' | 'edged';
+/**
+ * How a chosen card stands out. A question card: `tinted` (the default) in the question tint and edge, `edged` by the edge alone on its
+ * ground. Any other card takes the selection ring, and `filled` lays the checked tint under it, as a runner card does.
+ */
+export type ChoiceOptionChosenLook = 'tinted' | 'edged' | 'filled';
 
 /** An option that chooses takes its input; only an option that chooses takes a text field of its own words. */
 export type ChoiceOptionChoosing =
@@ -116,7 +119,7 @@ export type ChoiceOptionProps = ChoiceOptionChoosing & {
   readonly facts?:       ReactNode;
   readonly variant:      'row' | 'card';
   readonly tone?:        'question';
-  /** The look of the option once chosen, as a question card. */
+  /** The look of the card once chosen. */
   readonly chosenLook?:  ChoiceOptionChosenLook;
   readonly size?:        ChoiceOptionSize;
   /** The label is machine text, such as a path: the mono face in the small size. */

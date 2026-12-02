@@ -91,7 +91,7 @@ design-system/
 - **One component per file**, named after it, and the types of its props. A component that is used alone has its own
   file, also when it is small (`TextButton`, `IdLink`, `EmptyState`, `SegmentMeter`).
 - **The one exception is the parts of a compound component.** A file may also export the parts that only work inside
-  its component, and these files are the full list: `molecules/Menu.tsx` (`MenuItem`, `MenuSeparator`),
+  its component, and these files are the full list: `molecules/Menu.tsx` (`MenuItem`, `MenuGroup`, `MenuSeparator`),
   `molecules/ChoiceOption.tsx` (`ChoiceInput`, `ChoiceFreeText`, `ChoiceMark`), `organisms/MultipleChoiceQuestion.tsx`
   (`QuestionOption`, `QuestionOtherOption`) and `organisms/SidePanel.tsx` (`SidePanelHead`, `SidePanelBody`,
   `SidePanelFoot`).

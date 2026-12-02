@@ -26,8 +26,17 @@
   /* A fill or a line that lets what is under it show, the same in both themes: the constitution editor's text over its mirror. */
   --see-through: transparent;
 
-  /* The pipeline flow's ticket phase dot. */
-  --phase-ticket: #fb9d59;
+  /* A phase of the pipeline: the 4px bar beside its name, and the wash over its area's lane; the Ticket phase is graphite, with no wash. */
+  --phase-ticket-bar:  var(--ink-4);
+  --phase-build-bar:   var(--signal);
+  --phase-review-bar:  #007d8d;
+  --phase-merge-bar:   var(--tone-success);
+  --phase-build-wash:  rgba(250, 95, 3, 0.05);
+  --phase-review-wash: rgba(34, 150, 167, 0.05);
+  --phase-merge-wash:  rgba(26, 162, 78, 0.05);
+
+  /* A row of the pipeline lifted while it is dragged. */
+  --shadow-lifted: 0 10px 24px oklch(0 0 0 / 0.14);
 
   /* The text an open comment points at, in a ticket document and its Markdown editor. */
   --comment-selection-tint: #ffd2b8;
@@ -102,20 +111,25 @@
 :root:not([data-motion="ready"]) { --motion-tick: 0ms; --motion-leave: 0ms; }
 
 :root[data-theme="dark"] {
-  --phase-ticket: #feb073;
+  --phase-review-bar:  #29b9c7;
+  --phase-build-wash:  rgba(250, 95, 1, 0.06);
+  --phase-review-wash: rgba(41, 185, 199, 0.08);
+  --phase-merge-wash:  rgba(114, 214, 153, 0.08);
+
+  --shadow-lifted: 0 10px 24px rgba(0, 0, 0, 0.5);
 
   --comment-selection-tint: #5a2911;
 
-  --epic-1-fill: #6e95f2; --epic-1-tint: #1c2742; --epic-1-ink: #b9cdfb;
-  --epic-2-fill: #a183f0; --epic-2-tint: #28213f; --epic-2-ink: #d2c3fa;
-  --epic-3-fill: #e277bd; --epic-3-tint: #3a1c31; --epic-3-ink: #f5c2e2;
-  --epic-4-fill: #d6b245; --epic-4-tint: #352c12; --epic-4-ink: #ecd892;
-  --epic-5-fill: #8eabc2; --epic-5-tint: #222b34; --epic-5-ink: #c6d6e3;
-  --epic-6-fill: #bf9c7d; --epic-6-tint: #33291f; --epic-6-ink: #e2cdb9;
+  --epic-1-fill: #6e95f2; --epic-1-tint: #393f4e; --epic-1-ink: #b9cdfb;
+  --epic-2-fill: #a183f0; --epic-2-tint: #413c4e; --epic-2-ink: #d2c3fa;
+  --epic-3-fill: #e277bd; --epic-3-tint: #4c3b46; --epic-3-ink: #f5c2e2;
+  --epic-4-fill: #d6b245; --epic-4-tint: #4a4433; --epic-4-ink: #ecd892;
+  --epic-5-fill: #8eabc2; --epic-5-tint: #3e4347; --epic-5-ink: #c6d6e3;
+  --epic-6-fill: #bf9c7d; --epic-6-tint: #46403b; --epic-6-ink: #e2cdb9;
 
   --bar-building:   #ed9e2f;
   --hatch-building: rgba(255, 255, 255, 0.38);
-  --hatch-live:     rgba(26, 29, 36, 0.35);
+  --hatch-live:     rgba(47, 47, 47, 0.35);
 }
 
 /* [data-epic-slot] picks one of the six epic colours; an epic's mark is a rounded square, never a status's round dot. */
