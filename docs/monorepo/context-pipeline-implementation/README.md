@@ -181,13 +181,15 @@ The cut of stage 2 into packages, with their worktrees, files, lines and merge o
   document's versions are its commits on the main line; the `pipeline-draft-open` slip fixed (item 5). The frozen
   table of 0.C holds with no amendment; the git recording is retaken. First review round answered (`reviews/2-C.md`).
   It took `lines/2-D-to-2-C.md`; lines to 2.G, 2.E, 2.H and `lines/2-C-unowned.md`.
-- 2.G Contract and Gaia's server: built on `claude/forge-context-pipeline-eb2941-2-G`, waits on S2-C; group 3, cut from
-  S2-D, merges after 2.C. Open until 2.C merges: bring S2-C in, take `lines/2-C-to-2-G.md` (the constitution's path in
-  `PipelineFactsAssembly.ts` and `BoardCommandSamples.ts`), take every Gaia forge recording again from a scratch forge, one
-  at a time, and only then call it built. Forge 6.1 and Gaia 4.9: a ticket's artifacts, a file's bytes passed unchanged and the installed storages,
-  each a route, a registry entry, a fetch, an ingestion, a page client and a recording; Delivers and the storage in the
-  pipeline record and the storage's edit relayed; the attention kind `ticket-held`. `CommandRoute.ts` already recorded
-  `api` (stage 1's leftover 4). First review round answered (`reviews/2-G.md`). Lines to 2.H.
+- 2.G Contract and Gaia's server: built on `claude/forge-context-pipeline-eb2941-2-G`; group 3, cut from S2-D, merges
+  after 2.C. It brought S2-C in and took `lines/2-C-to-2-G.md` (the constitution's path in `PipelineFactsAssembly.ts`,
+  `BoardCommandSamples.ts`, Gaia's `PipelineMapUtil.spec.ts` and the state read's cost in `hephaestus-api.md`; item 10
+  stays the accepted divergence of 2.C), and took every Gaia forge recording of this repository's forge again from a
+  scratch forge, one at a time; `hephaestus-fetch-versions` keeps its recording, since it needs a forge from before
+  system versions. Forge 6.1 and Gaia 4.9: a ticket's artifacts, a file's bytes passed unchanged and the installed
+  storages, each a route, a registry entry, a fetch, an ingestion, a page client and a recording; Delivers and the
+  storage in the pipeline record and the storage's edit relayed; the attention kind `ticket-held`. `CommandRoute.ts`
+  already recorded `api` (stage 1's leftover 4). First review round answered (`reviews/2-G.md`). Lines to 2.H.
 - 2.E The job folder, the hand-over and the stage's close: open; group 4, cut from S2-G, merges first; owns the end to
   end spec and the one raise of `INSTALL_VERSION`.
 - 2.H Gaia, a ticket's artifacts, the Artifacts panel, the storage dialog: open; group 4, cut from S2-G, merges last.
