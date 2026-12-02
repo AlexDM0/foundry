@@ -293,7 +293,7 @@ body:has(:is(.board-pipeline-focus, .board-pipeline-resume)) .board-flint-home {
   transition: background-color var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out);
 }
 
-.board-pipeline-phase-dot[data-phase="ticket"] { background: var(--phase-ticket); }
+.board-pipeline-phase-dot[data-phase="ticket"] { background: var(--phase-ticket-bar); }
 
 .board-pipeline-phase-dot[data-phase="review"] { background: var(--tone-info); }
 
@@ -301,7 +301,7 @@ body:has(:is(.board-pipeline-focus, .board-pipeline-resume)) .board-flint-home {
 
 .board-pipeline-phase-dot[data-ring] { background: var(--see-through); border: 1.5px solid var(--signal); }
 
-.board-pipeline-phase-dot[data-ring][data-phase="ticket"] { border-color: var(--phase-ticket); }
+.board-pipeline-phase-dot[data-ring][data-phase="ticket"] { border-color: var(--phase-ticket-bar); }
 
 .board-pipeline-phase-dot[data-ring][data-phase="review"] { border-color: var(--tone-info); }
 

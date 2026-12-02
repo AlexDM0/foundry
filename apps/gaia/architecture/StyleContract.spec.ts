@@ -888,6 +888,8 @@ const BOARD_TEXT_PAIRS: readonly TextPair[] = [
   // A warning card, and a failed tool call's result.
   textPair('--warn-ink', '--warn-tint', '--surface'),
   textPair('--err-ink', '--err-tint', '--surface'),
+  // A phase's name and its links over the phase's wash on the lane.
+  ...['--phase-build-wash', '--phase-review-wash', '--phase-merge-wash'].flatMap((wash) => ['--ink-4', '--link'].map((text) => textPair(text, wash, '--lane-bg'))),
 ];
 
 function boardThemeSentencesOf(tokenBlocks: ReturnType<typeof tokenBlocksOf>, sameInBothThemesTokens: readonly string[]): string[] {
