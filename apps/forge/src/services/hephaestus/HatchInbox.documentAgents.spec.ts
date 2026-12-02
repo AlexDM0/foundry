@@ -85,7 +85,7 @@ describe('at the turn end', () => {
     const [repeat] = HatchInbox.applyTurnEndRequests(fixture.change, REPOSITORY_ROOT, [READY], ECHOED_CONTROL_CONTEXT, SNAPSHOT_COMMIT);
 
     expect(first?.reply).toEqual({
-      hatchFormatVersion: 1, requestId: 'R1', outcome: 'refused', status: 'refused', detail: { kind: 'board-refusal', boardRefusal: refusal }
+      hatchFormatVersion: 2, requestId: 'R1', outcome: 'refused', status: 'refused', detail: { kind: 'board-refusal', boardRefusal: refusal }
     });
     expect(repeat?.reply).toEqual(first?.reply);
     expect(specApprovalsOf(fixture)).toEqual([]);

@@ -30,6 +30,7 @@ const COMMANDS_THAT_CHECK_THEIR_OWN_INSTALL = new Set(['hook', 'start']);
 const COMMANDS_WITH_A_SUBCOMMAND = new Set([
   'task',
   'ticket',
+  'artifact',
   'epic',
   'track',
   'draft',

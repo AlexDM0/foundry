@@ -69,14 +69,13 @@ report is taken as true. [Customs](../glossary.md#customs) checks it against git
 
 ![An agent session leaves commits, a report and Hatch requests on the untrusted side of a line. Customs reads the
 commits and report against git and the ticket, and gates run. The Pass takes their verdict and the Playbook's next
-steps and writes status, Handoff and Review text to the board in one lock hold. A Hatch request reaches the board only
+steps and writes status and the review record to the board in one lock hold. A Hatch request reaches the board only
 through the Bouncer.](../figures/overview/agents-report-code-decides.png)
 *No arrow from the left reaches the board without passing code on the right.*
 
-Code also writes the words a later reader trusts. A ticket's [`## Handoff`](../glossary.md#handoff) comes from a
-verified report, after the gate passes, and each `## Review <round>`, one per [review
-round](../glossary.md#review-round), comes from `ReviewOutcome`. A [builder](../glossary.md#builder) never edits its
-ticket.
+Code also writes the records a later reader trusts. Each [review round](../glossary.md#review-round)'s record comes
+from a verified report, through `ReviewOutcome`. A [builder](../glossary.md#builder) never edits its ticket, and a file
+a step delivers is handed over from the job's folder and matched by code.
 
 An agent that needs the board goes through its [Hatch](../glossary.md#hatch), a request folder Hephaestus reads. The
 [Bouncer](../glossary.md#bouncer) judges each request against the job's [role](../glossary.md#role), taken from the
@@ -206,7 +205,6 @@ folder, `<data>`, is `.forge/`; `PRODUCT_NAMES` holds every such name.
 | The loop | `src/services/hephaestus/DrivePass.ts` | `createDrivePass` | `src/services/hephaestus/CrashMatrix.spec.ts` |
 | Next steps | `src/domain/tracker-model/Playbook.ts` | `Playbook` | `src/domain/tracker-model/Playbook.spec.ts` |
 | Checking a report | `src/services/lifecycle/Customs.ts`, `src/services/lifecycle/@types/CustomsVerdict.ts` | `clearCustoms`, `VerificationCheck` | `src/services/lifecycle/Customs.spec.ts` |
-| Code-written Handoff | `src/services/hephaestus/BuildReport.ts` | `bodyWithHandoffOf` | `cli/hephaestus/HephaestusBuildJob.spec.ts` |
 | The one transaction | `src/services/store/BoardStore.ts`, `src/services/tracker/TrackerPipeline.ts` | the store's transaction face, `transactions.transact`, run by `writeTracker` in the local adapter | `src/services/store/BoardStore.contract.spec.ts`, `src/services/tracker/HoldJournal.spec.ts` |
 | Talos | `talos/Talos.ts` | `runTalos` | `talos/Talos.handshake.integration.spec.ts` |
 | Compare, then land | `src/services/lifecycle/Landing.ts` | `Landing` | `src/services/lifecycle/Landing.spec.ts` |

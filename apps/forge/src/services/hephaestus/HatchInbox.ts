@@ -17,6 +17,7 @@ import { BoardRefusal }                                  from '../../domain/trac
 import type { BoardRefusalDetail }                       from '../../domain/tracker-model/BoardRefusal.ts';
 import { DocumentAgentJobUtil }                          from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
 import { writeFileAtomically }                           from '../../lib/atomic-file/AtomicFile.ts';
+import type { HandedOverFolder, HandOverAnswer }         from '../../shared/@types/ArtifactHandOver.ts';
 import type { ControlCommand }                           from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext, SetupMessage }             from '../../shared/@types/ControlContext.ts';
 import type { EffectReadingSource }                      from '../../shared/@types/EffectReading.ts';
@@ -25,12 +26,15 @@ import { WorktreesFolder }                               from '../../shared/Work
 import { Bouncer, type RelayingJob }                     from '../control/Bouncer.ts';
 import { ControlService }                                from '../control/ControlService.ts';
 import type { BoardTransaction }                         from '../tracker/BoardTransaction.ts';
+import { JobArtifactFolder }                             from './JobArtifactFolder.ts';
 import { PipelineAgentSessions }                         from './PipelineAgentSessions.ts';
 
 export interface PendingHatchRequest {
-  jobId:     string;
-  requestId: string;
-  reading:   HatchRequestReading;
+  jobId:             string;
+  requestId:         string;
+  reading:           HatchRequestReading;
+  /** A hand-over's job folder, listed before the hold; absent for every other request. */
+  handedOverFolder?: HandedOverFolder;
 }
 
 export interface HatchReplyToWrite {
@@ -104,7 +108,12 @@ function pendingRequestsOf(repositoryRoot: string, jobs: readonly Readonly<Job>[
       .flatMap((requestId) => {
         // A request naming another format waits for a Hephaestus that reads it, after a restart; one naming none is malformed.
         const stored = new HatchRequestIngestion(hatchRequestFilePathOf(hatchDirectory, requestId)).read();
-        return stored.verdict === 'readable' ? [{ jobId: job.id, requestId, reading: stored.reading }] : [];
+        if (stored.verdict !== 'readable') return [];
+        const handsOver = stored.reading.verdict === 'read' && stored.reading.command.kind === 'artifact-hand-over';
+        const handedOverFolder = handsOver ? JobArtifactFolder.handedOverFolderOf(JobArtifactFolder.artifactFolderOf(hatchDirectory)) : undefined;
+        return [{
+          jobId: job.id, requestId, reading: stored.reading, ...(handedOverFolder === undefined ? {} : { handedOverFolder })
+        }];
       });
   });
 }
@@ -149,6 +158,12 @@ function replyOfRefusal(requestId: string, thrown: unknown): HatchReply {
   throw thrown;
 }
 
+/** The answer a hand-over's result carries, which its reply passes on; `null` for every other command. */
+function handOverAnswerOf(result: unknown): HandOverAnswer | null {
+  if (typeof result !== 'object' || result === null || !('handOver' in result)) return null;
+  return (result as { handOver: HandOverAnswer }).handOver;
+}
+
 /** A document agent's admitted move carries the commit of its snapshot, which only Hephaestus knows. */
 function stampedCommandOf(command: ControlCommand, snapshotCommit: string | null): ControlCommand {
   if (snapshotCommit === null || (command.kind !== 'ticket-document-agent-propose' && command.kind !== 'ticket-document-agent-ready')) return command;
@@ -180,10 +195,16 @@ function replyOf(
     return { reply: refusedReply(request.requestId, 'refused', detail), commandKind: reading.command.kind };
   }
   try {
-    const applied = ControlService.apply(stampedCommandOf(verdict.command, snapshotCommit), change, context);
+    const contextOfRequest = request.handedOverFolder === undefined ? context : { ...context, handedOverFolder: request.handedOverFolder };
+    const applied = ControlService.apply(stampedCommandOf(verdict.command, snapshotCommit), change, contextOfRequest);
+    const handOver = handOverAnswerOf(applied.result);
     return {
       reply: {
-        hatchFormatVersion: HATCH_FORMAT_VERSION, requestId: request.requestId, outcome: applied.outcome, ticketIds: ticketIdsOf(applied.result)
+        hatchFormatVersion: HATCH_FORMAT_VERSION,
+        requestId:          request.requestId,
+        outcome:            applied.outcome,
+        ticketIds:          ticketIdsOf(applied.result),
+        ...(handOver === null ? {} : { handOver }),
       },
       commandKind: reading.command.kind,
     };

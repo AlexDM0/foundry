@@ -529,13 +529,13 @@ describeWhenGitIsRecorded('reading tickets back', () => {
     expect(context.outputText()).toContain('## Acceptance');
   });
 
-  test('show --json carries the body alongside the frontmatter, and no filePath', async () => {
+  test('show --json carries the request alongside the frontmatter, and no filePath', async () => {
     const context = await run(['ticket', 'show', '1', '--json']);
 
-    const printed = JSON.parse(context.outputText()) as { id: string; body: string };
+    const printed = JSON.parse(context.outputText()) as { id: string; request: string };
     expect(printed.id).toBe('001');
     expect(printed).not.toHaveProperty('filePath');
-    expect(printed.body).toContain('## Report');
+    expect(printed.request).toContain('## Report');
   });
 
   test('list shows every ticket, and --status narrows it to one', async () => {
@@ -767,11 +767,11 @@ describeWhenGitIsRecorded('what ticket add refuses and what it falls back to', (
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Double-click a role to edit it']);
 
     const listed = JSON.parse((await run(['ticket', 'list', '--json'])).outputText()) as Array<Record<string, unknown>>;
-    expect(listed[0]).not.toHaveProperty('body');
+    expect(listed[0]).not.toHaveProperty('request');
     expect(listed[0]).not.toHaveProperty('filePath');
 
     const shown = JSON.parse((await run(['ticket', 'show', '1', '--json'])).outputText()) as Record<string, unknown>;
-    expect(shown['body']).toContain('## Report');
+    expect(shown['request']).toContain('## Report');
   });
 });
 

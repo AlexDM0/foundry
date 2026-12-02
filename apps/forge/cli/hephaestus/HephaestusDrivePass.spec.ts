@@ -165,7 +165,7 @@ function hatchDirectory(jobId: string): string {
 
 function lowFinding(requestId: string, title: string): Parameters<typeof writeHatchRequest>[1] {
   return {
-    hatchFormatVersion: 1,
+    hatchFormatVersion: 2,
     requestId,
     command:            {
       kind:          'ticket-add',
@@ -465,7 +465,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the Hatch inbox', () => {
     const drivePass = await drivePassWith(WAITING_SESSION);
     await passOnce(drivePass);
     const jobId = buildJobId();
-    writeHatchRequest(hatchDirectory(jobId), { ...lowFinding('request-newer', 'Finding in a newer Hatch format'), hatchFormatVersion: 2 } as never);
+    writeHatchRequest(hatchDirectory(jobId), { ...lowFinding('request-newer', 'Finding in a newer Hatch format'), hatchFormatVersion: 3 } as never);
     writeHatchRequest(hatchDirectory(jobId), lowFinding('request-1', 'Example finding'));
     await passOnce(drivePass);
     await passOnce(drivePass);

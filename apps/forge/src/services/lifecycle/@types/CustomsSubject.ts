@@ -1,8 +1,9 @@
-import type { LaunchSnapshot } from '../../../adapters/@types/LaunchSnapshot.ts';
-import type { LogRecord }      from '../../../domain/tracker-model/@types/LogRecord.ts';
-import type { PipelineGate }   from '../../../domain/tracker-model/@types/Pipeline.ts';
-import type { AgentAdapter }   from '../../../lib/agent-launch/AgentAdapter.ts';
-import type { GitPathStyle }   from '../../../lib/git/GitPaths.ts';
+import type { LaunchSnapshot }  from '../../../adapters/@types/LaunchSnapshot.ts';
+import type { LogRecord }       from '../../../domain/tracker-model/@types/LogRecord.ts';
+import type { PipelineGate }    from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { RunEndShortfall } from '../../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
+import type { AgentAdapter }    from '../../../lib/agent-launch/AgentAdapter.ts';
+import type { GitPathStyle }    from '../../../lib/git/GitPaths.ts';
 
 import type { RefMovesAllowed } from './RefMoves.ts';
 
@@ -87,6 +88,11 @@ export interface CustomsSubject {
    * at its repository's root. `worktreePath` is the worktree's root either way.
    */
   projectScope?:          ProjectScope;
+  /**
+   * For `expectedArtifactsDelivered`: what the run's step still expects at the run's end, judged by `ExpectedArtifactsUtil`; absent when
+   * the step expects nothing.
+   */
+  artifactShortfall?:     RunEndShortfall;
   /** The agent's configuration, which `agentConfigUntouched` protects, and attribution, which `noAiAttributionInRange` refuses beside forge's. */
   agentNaming:            AgentNaming;
 }

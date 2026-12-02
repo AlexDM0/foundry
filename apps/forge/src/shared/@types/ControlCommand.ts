@@ -117,10 +117,16 @@ export type ControlCommand =
     kind:            'ticket-edit';
     ticketReference: string;
     title?:          string;
-    /** Null leaves the body as it is. */
-    bodyText:        string | null;
-    appendsBody:     boolean;
+    /** The ticket's request in full, which replaces it; null leaves the request as it is. */
+    requestText:     string | null;
   }
+  /** User's new text of one of a ticket's files, while the file is at its step. */
+  | { kind: 'artifact-edit'; ticketReference: string; fileName: string; text: string }
+  /**
+   * A worker hands over what its job folder holds; it names no file. `jobId` is stamped by `Bouncer`, and the folder is listed before the
+   * hold into the context's `handedOverFolder`.
+   */
+  | { kind: 'artifact-hand-over'; jobId?: string }
   | { kind: 'ticket-depends'; ticketReference: string; edit: ListEdit; ticketIds: string[] }
   | { kind: 'ticket-priority'; ticketReference: string; priority: TicketPriority }
   | { kind: 'ticket-epic'; ticketReference: string; edit: ListEdit; epicKeys: string[] }

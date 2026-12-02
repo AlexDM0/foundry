@@ -3,10 +3,15 @@
  * ended with what its refusal opens.
  */
 import type { Job }                                    from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }                              from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Board }                                  from '../../domain/tracker-model/Board.ts';
+import { BoardRefusal }                                from '../../domain/tracker-model/BoardRefusal.ts';
 import { AppliedPipelineUtil }                         from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { ExpectedArtifactsUtil, type RunEndShortfall } from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
 import { TicketLineUtil }                              from '../../domain/tracker-model/utils/TicketLineUtil.ts';
+import { OperationRefusal }                            from '../../shared/OperationRefusal.ts';
 import { WorktreesFolder }                             from '../../shared/WorktreesFolder.ts';
+import { ArtifactHandOvers }                           from '../control/ArtifactControls.ts';
 import type { CustomsSubject }                         from '../lifecycle/@types/CustomsSubject.ts';
 import { type CustomsVerdict, type VerificationCheck } from '../lifecycle/@types/CustomsVerdict.ts';
 import { type RefMovesAllowed }                        from '../lifecycle/@types/RefMoves.ts';
@@ -20,7 +25,9 @@ import { AgentConfigHits }                             from './AgentConfigHits.t
 import { BuildJobHold }                                from './BuildJobHold.ts';
 import { BuildReport }                                 from './BuildReport.ts';
 import { ConstitutionCommits }                         from './ConstitutionCommits.ts';
+import { HatchInbox }                                  from './HatchInbox.ts';
 import { InstructionFiles }                            from './InstructionFiles.ts';
+import { JobArtifactFolder }                           from './JobArtifactFolder.ts';
 import { JobLaunch }                                   from './JobLaunch.ts';
 import { JobPipelines }                                from './JobPipelines.ts';
 import { JobTicketDocuments }                          from './JobTicketDocuments.ts';
@@ -97,12 +104,53 @@ function verifyAndRoute(hold: HoldContext, job: Readonly<Job>, observation: Buil
     BuildJobHold.endJob(hold, job, { outcome: 'failed', cause: BUILD_JOB_CAUSES.cannotBuild });
     return;
   }
-  const verdict = clearCustoms(subject);
+  const shortfall = artifactShortfallOf(hold, job, ticket.frontmatter.id);
+  // A held ticket's record cannot be judged: the job waits in Customs until the record can be used again.
+  if (shortfall === 'ticket-held') return;
+  const verdict = clearCustoms({ ...subject, ...shortfall });
   if (verdict.verdict === 'refused') {
     routeCustomsRefusal(hold, job, verdict);
     return;
   }
   hold.logged.push(...board.moveJob(job.id, 'gating', at).logged);
+}
+
+/** The ticket's record was held at some point after the job launched, so a hand-over the session made then was refused. */
+function ticketWasHeldDuringTheRun(logRecords: readonly LogRecord[], jobId: string, ticketId: string): boolean {
+  const launchIndex = logRecords.findIndex((record) => record.kind === 'job-launched' && record.jobId === jobId);
+  return launchIndex !== -1 && logRecords.slice(launchIndex).some((record) => record.kind === 'ticket-record-held' && record.ticketId === ticketId);
+}
+
+/** The pass hands over what the folder still holds; a refusal leaves the record as it is, and the run is judged on that. */
+function handOverAfterTheHold(hold: HoldContext, job: Readonly<Job>, folder: string): void {
+  const listed = JobArtifactFolder.handedOverFolderOf(folder);
+  if (listed.listed.length === 0 && listed.tooLarge.length === 0) return;
+  try {
+    ArtifactHandOvers.handOverJobFolder(hold.change, job.id, listed);
+  } catch (thrown) {
+    if (!(thrown instanceof BoardRefusal) && !(thrown instanceof OperationRefusal)) throw thrown;
+  }
+}
+
+/**
+ * What the job's step still expects at its run's end; nothing for a role whose step delivers no file of its own. While the ticket is held
+ * nothing can be judged; once it is usable again, a run that was held hands its folder over before it is judged.
+ */
+function artifactShortfallOf(hold: HoldContext, job: Readonly<Job>, ticketId: string): { artifactShortfall?: RunEndShortfall } | 'ticket-held' {
+  const rowId = ExpectedArtifactsUtil.deliveringRowOfRole(job.role);
+  if (rowId === null) return {};
+  const { board } = hold.change;
+  if (board.ticketIdsWithAnUnusableRecord().includes(ticketId)) return 'ticket-held';
+  const folder = JobArtifactFolder.artifactFolderOf(HatchInbox.hatchDirectoryOf(hold.context.workspace.rootDirectory, job.id));
+  if (ticketWasHeldDuringTheRun(board.logRecordsSoFar(), job.id, ticketId)) handOverAfterTheHold(hold, job, folder);
+  return { artifactShortfall: board.runEndShortfallOf(ticketId, rowId, JobArtifactFolder.tooLargeFileNamesIn(folder)) };
+}
+
+/** A job waiting in Customs on a held record: nothing a pass reads changes when the record is usable again, so the sweep forces one. */
+function someJobWaitsOnAHeldTicket(board: Board): boolean {
+  const heldTicketIds = board.ticketIdsWithAnUnusableRecord();
+  if (heldTicketIds.length === 0) return false;
+  return board.jobs().some((job) => job.state === 'in-customs' && job.ticketIds.some((ticketId) => heldTicketIds.includes(ticketId)));
 }
 
 /** A resumable check sends the session back to fix; every other refusal fails the job. */
@@ -145,4 +193,4 @@ function refMovesAllowedFor(context: JobLaunchContext, board: Board, job: Readon
  */
 const RESUMABLE_CUSTOMS_CHECKS: readonly VerificationCheck[] = ['V3', 'V4', 'V15', 'V19'];
 
-export const BuildJobCustoms = Object.freeze({ verifyAndRoute });
+export const BuildJobCustoms = Object.freeze({ artifactShortfallOf, someJobWaitsOnAHeldTicket, verifyAndRoute });

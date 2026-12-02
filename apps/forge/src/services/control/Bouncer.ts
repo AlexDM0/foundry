@@ -5,6 +5,7 @@
 import type { Incident }                                             from '../../domain/tracker-model/@types/Incident.ts';
 import type { JobRole }                                              from '../../domain/tracker-model/@types/Job.ts';
 import type { TicketStatus }                                         from '../../domain/tracker-model/@types/Ticket.ts';
+import { ExpectedArtifactsUtil }                                     from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
 import { TicketIdUtil }                                              from '../../domain/tracker-model/utils/TicketIdUtil.ts';
 import type { ControlCommand, ControlCommandKind, ControlCommandOf } from '../../shared/@types/ControlCommand.ts';
 import type { RoleCommandRefusalReason }                             from '../../shared/@types/RoleCommandRefusalReason.ts';
@@ -126,8 +127,16 @@ function questionOptionsOfOwnJob(job: RelayingJob, command: ControlCommandOf<'qu
   return { verdict: 'admitted', command: { ...command, jobId: job.id } };
 }
 
+/** A hand-over names no file and no job: the job is the sender's, stamped here, and Hephaestus read its folder before the hold. */
+function handOverVerdictOf(job: RelayingJob, command: ControlCommandOf<'artifact-hand-over'>): BouncerVerdict {
+  // Only a role whose row has Delivers of its own hands over: the applier reads the row from the same function.
+  if (ExpectedArtifactsUtil.deliveringRowOfRole(job.role) === null) return refused('command-not-allowed-for-role');
+  return { verdict: 'admitted', command: { ...command, jobId: job.id } };
+}
+
 function workerVerdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {
   if (command.kind === 'question-options') return questionOptionsOfOwnJob(job, command);
+  if (command.kind === 'artifact-hand-over') return handOverVerdictOf(job, command);
   if (command.kind !== 'ticket-add') return refused('command-not-allowed-for-role');
   if (!workerFilingIsShaped(command)) return refused('worker-filing-flag');
   if (job.filedTickets.length >= WORKER_FILINGS_PER_JOB) return refused('worker-filing-limit');

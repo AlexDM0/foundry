@@ -7,5 +7,5 @@ re-reviewer, so you get this basic brief.
 - Make sure that each Acceptance item of the ticket is still true after the merge.
 - Fix the defects that you find in the resolution. Commit each fix with one short subject line. Do not amend, rebase,
   reset or push.
-- Do not change the ticket file.
+- Do not change the ticket.
 - At the end, send the structured report. Give one claim for each Acceptance item.

@@ -25,7 +25,7 @@ describe('requestOf and requestReadingOf', () => {
   test('a filing\'s body travels beside the command and is restored on reading, the request at Hatch format 1', () => {
     const request = HatchFormatUtil.requestOf('5f0c', FILING);
     expect(request).toEqual({
-      hatchFormatVersion: 1, requestId: '5f0c', command: { ...FILING, bodyText: null }, bodyText: '## Report\nReported by Alex Example.\n'
+      hatchFormatVersion: 2, requestId: '5f0c', command: { ...FILING, bodyText: null }, bodyText: '## Report\nReported by Alex Example.\n'
     });
     expect(HatchFormatUtil.requestReadingOf(JSON.stringify(request))).toEqual({ verdict: 'read', requestId: '5f0c', command: FILING });
   });
@@ -36,7 +36,7 @@ describe('requestOf and requestReadingOf', () => {
     };
     const limit: ControlCommand = { kind: 'concurrency-set', limit: 3 };
     expect(HatchFormatUtil.requestReadingOf(JSON.stringify(HatchFormatUtil.requestOf('a', epic)))).toEqual({ verdict: 'read', requestId: 'a', command: epic });
-    expect(HatchFormatUtil.requestOf('b', limit)).toEqual({ hatchFormatVersion: 1, requestId: 'b', command: limit });
+    expect(HatchFormatUtil.requestOf('b', limit)).toEqual({ hatchFormatVersion: 2, requestId: 'b', command: limit });
     expect(HatchFormatUtil.requestReadingOf(JSON.stringify(HatchFormatUtil.requestOf('b', limit)))).toEqual({ verdict: 'read', requestId: 'b', command: limit });
   });
 
@@ -44,11 +44,11 @@ describe('requestOf and requestReadingOf', () => {
     const draft: ControlCommand = { kind: 'pipeline-constitution-draft', markdown: '# Example Agency\r\n\r\n- Keep it small.\r\n', sources: [] };
     const request = HatchFormatUtil.requestOf('c', draft);
     expect(request).toEqual({
-      hatchFormatVersion: 1, requestId: 'c', command: { ...draft, markdown: '' }, bodyText: '# Example Agency\r\n\r\n- Keep it small.\r\n'
+      hatchFormatVersion: 2, requestId: 'c', command: { ...draft, markdown: '' }, bodyText: '# Example Agency\r\n\r\n- Keep it small.\r\n'
     });
     expect(HatchFormatUtil.requestReadingOf(JSON.stringify(request))).toEqual({ verdict: 'read', requestId: 'c', command: draft });
     const bodyOnALimit = {
-      hatchFormatVersion: 1, requestId: 'd', command: { kind: 'concurrency-set', limit: 3 }, bodyText: 'Why.\n'
+      hatchFormatVersion: 2, requestId: 'd', command: { kind: 'concurrency-set', limit: 3 }, bodyText: 'Why.\n'
     };
     expect(HatchFormatUtil.requestReadingOf(JSON.stringify(bodyOnALimit))).toEqual({ verdict: 'refused', reason: 'malformed-hatch-request' });
   });
@@ -66,11 +66,11 @@ describe('requestOf and requestReadingOf', () => {
 
   test.each([
     ['not JSON', '{'],
-    ['another format version', JSON.stringify({ hatchFormatVersion: 2, requestId: 'd', command: { kind: 'concurrency-set', limit: 3 } })],
-    ['no request id', JSON.stringify({ hatchFormatVersion: 1, command: { kind: 'concurrency-set', limit: 3 } })],
-    ['a command without a kind', JSON.stringify({ hatchFormatVersion: 1, requestId: 'd', command: { limit: 3 } })],
+    ['another format version', JSON.stringify({ hatchFormatVersion: 1, requestId: 'd', command: { kind: 'concurrency-set', limit: 3 } })],
+    ['no request id', JSON.stringify({ hatchFormatVersion: 2, command: { kind: 'concurrency-set', limit: 3 } })],
+    ['a command without a kind', JSON.stringify({ hatchFormatVersion: 2, requestId: 'd', command: { limit: 3 } })],
     ['a body beside a command that takes none', JSON.stringify({
-      hatchFormatVersion: 1, requestId: 'd', command: { kind: 'concurrency-set', limit: 3 }, bodyText: 'x'
+      hatchFormatVersion: 2, requestId: 'd', command: { kind: 'concurrency-set', limit: 3 }, bodyText: 'x'
     })],
   ])('a request that is %s is malformed', (_case, text) => {
     expect(HatchFormatUtil.requestReadingOf(text)).toEqual({ verdict: 'refused', reason: 'malformed-hatch-request' });
@@ -80,10 +80,10 @@ describe('requestOf and requestReadingOf', () => {
 describe('replyReadingOf', () => {
   test('reads a done reply naming the filed ticket and a refused one carrying its detail', () => {
     const done: HatchReply    = {
-      hatchFormatVersion: 1, requestId: 'e', outcome: 'done', ticketIds: ['014']
+      hatchFormatVersion: 2, requestId: 'e', outcome: 'done', ticketIds: ['014']
     };
     const refused: HatchReply = {
-      hatchFormatVersion: 1,
+      hatchFormatVersion: 2,
       requestId:          'e',
       outcome:            'refused',
       status:             'refused',
@@ -96,12 +96,12 @@ describe('replyReadingOf', () => {
   test.each([
     ['not JSON', 'nope'],
     ['an unknown outcome', JSON.stringify({
-      hatchFormatVersion: 1, requestId: 'e', outcome: 'maybe', ticketIds: []
+      hatchFormatVersion: 2, requestId: 'e', outcome: 'maybe', ticketIds: []
     })],
     ['a refusal with no detail', JSON.stringify({
-      hatchFormatVersion: 1, requestId: 'e', outcome: 'refused', status: 'refused'
+      hatchFormatVersion: 2, requestId: 'e', outcome: 'refused', status: 'refused'
     })],
-    ['a done reply without ticket ids', JSON.stringify({ hatchFormatVersion: 1, requestId: 'e', outcome: 'done' })],
+    ['a done reply without ticket ids', JSON.stringify({ hatchFormatVersion: 2, requestId: 'e', outcome: 'done' })],
   ])('a reply that is %s is malformed', (_case, text) => {
     expect(HatchFormatUtil.replyReadingOf(text)).toEqual({ verdict: 'malformed' });
   });

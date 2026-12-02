@@ -358,6 +358,7 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
   'intake-close-without-job':           { kind: 'intake-close-without-job' },
   'intake-title-without-job':           { kind: 'intake-title-without-job' },
   'question-options-without-job':       { kind: 'question-options-without-job' },
+  'hand-over-without-job':              { kind: 'hand-over-without-job' },
   'picture-unknown':                    { kind: 'picture-unknown', pictureId: 'example-picture' },
   'too-many-pictures':                  { kind: 'too-many-pictures', pictureCount: 9, limit: 8 },
   'picture-too-large':                  { kind: 'picture-too-large', bytes: 9, sizeLimitBytes: 8 },

@@ -848,3 +848,79 @@ here: the package, the question, the options, the reading built, and why.
 - **`CommandRoute.ts`'s channel** (stage 1's leftover 4). Found: the route already sets `commandChannel: 'api'`, and
   `HephaestusRoutes.pipelineRecord.spec.ts` holds that an update and a rollback from a client record `api` and the
   same update from the command line `command-line`. Built: nothing more.
+
+## 2.E
+
+- **Who delivers `ticket.md` in stage 2.** No run of the Ticket step's agent exists (2.D's reading). Options: build a Ticket
+  agent; let the end to end spec plant the file; User's `artifact edit` at the Ticket step. Built: the third; the spec's
+  `ticket.md` is delivered by User at the Ticket row while the ticket is a draft, stamped `person` at row `ticket`. Why:
+  2A section 8 lets User write the own document at its step, and the edit is the verb 2.E builds; the agent is 6.A's.
+- **Where the job folder is.** Options: `<data>/jobs/<J>/`, which the session cannot write; a folder beside the ticket's
+  worktree; one inside the job's Hatch folder. Built: `<worktrees>/hatch/<J>/hand-over/`, made at launch. Why: the Hatch
+  folder is the one folder a session may write besides its worktree, so no sandbox rule changes, and it is outside the
+  worktree [64]; `artifacts` is the storage's own folder name, which the storage boundary spec keeps to the storage.
+- **How the read files reach the Board.** Options: in the command, as base64; every file read outside the lock and carried
+  in the hold's context; the folder listed outside the lock and only the matching files read in the hold. Built: the
+  third. The folder is listed with sizes outside the lock with the pending requests and passed to the applier as
+  `ControlContext.handedOverFolder`, with a reader; the applier reads and hashes only the files that match the row's
+  Delivers, before the Board's change. A link is never followed (`lstat` and `O_NOFOLLOW`), and a folder swapped while
+  it is read gives nothing read. Why: a working file of any size is never read, on no pass; the storage writes the same
+  bytes in the hold anyway; [64] asks for the read before the Board's change, which holds. A Delivers that changes
+  between the listing and the hold can name a file as ignored that now matches: the agent hands over again.
+- **The answer's way back.** Built: the Hatch reply's `done` variant carries `handOver`, printed after the `done` line; a
+  reply rebuilt from its `hatch-applied` record after a lost reply carries none, and a second hand-over answers again.
+  Why: a repeated hand-over is harmless (same bytes add no version), and the log keeps no answer it never needs.
+- **A too large file.** Built: named as too large in place of the missing entry it would fill, never read; a file the row
+  delivered before that grew past the limit is withdrawn by that hand-over, as the answer says. Why: [181] names it as a
+  missing file is named; the hand-over holds what forge can store.
+- **The run's end.** Options: a resumable Customs check; a failed pass. Built: Customs V21 `expected-artifact-missing`,
+  last in the builder's and the reviewer's columns, not resumable, so the job ends `failed` and counts as a failed pass;
+  `ExpectedArtifactsUtil.shortfallAtRunEndOf` is the one function, reading the record and the folder's too large files.
+  Why: [65] and [181] say a failed pass; 4.B calls the same function at a script's end.
+- **Which roles hand over.** Built: builder, reviewer and re-reviewer, each for its own row (Builder, Reviewer, Re-review);
+  the Bouncer refuses every other role. Why: a conflict re-reviewer, the product owner and the Assistant have no row
+  whose Delivers they fill.
+- **More files than an entry takes.** Built: stored as 2.D's matching stores them, named `tooMany` in the answer, and not
+  a failed pass at the end. Why: [157] counts the entry's files; only a missing or too large file fails [65], [181].
+- **`ticket edit` without its body options.** Built: `--request <markdown>` and `--request-file <path|->` replace the whole
+  request; `--append`, `--body` and `--body-file` are gone from `ticket edit`; `ticket add --body` still files the request;
+  `ticket show --json` names it `request`; the command's field is `requestText`. Why: 2A section 8 keeps one edit of the
+  request; an append was the body's, which nothing appends to any more [123].
+- **`artifact edit` from a session.** Built: never relayed (`UNRELAYED_VERB_OF_CONTROL_KIND`); a session changes its
+  step's files only by its hand-over. Why: 2A section 8 makes the product owner's relayed edit no artifact edit.
+- **The first message.** Built: the builder's and the reviewers' briefs name the job folder (`{{artifactFolder}}`) and the
+  step's file names (`{{deliveredFiles}}`, one sentence, "no file" by default) and tell the agent to run the verb. Why:
+  [64] names the folder in the first message; [124] makes the default Delivers empty.
+- **The frozen table of 0.C.** Built: no amendment; filing's verbs are not in the table, and twenty separate runs of the
+  frozen spec are green. Why: the table holds the route from a committed ticket.
+- **A resumed session's job folder.** A reviewer fixing its own review, a builder catching up with the target, or a new
+  build or review job that resumes a stale-green session runs under a new job and so a new Hatch folder, which its
+  sandbox alone may write. Options: key the folder to the session's first job, with a second writable folder in the
+  sandbox; copy the folder it worked in into the new one at launch and name the new one in the resume message. Built:
+  the second; the job whose session it carries on is the newest of its kind and ticket that ended before it launched
+  (`LaunchFacts.sessionPredecessorJobIdOf`, given the stale-green owner as the launch reads it). Only the first instance
+  copies, before a session of the job could write its folder; a new folder that is a link gets nothing, and each file
+  is made new without following a link, so no write leaves the folder. Why: no sandbox profile or frozen table changes,
+  and a hand-over from the new folder withdraws nothing the row delivered before.
+- **A run that ends while its ticket is held.** Options: judge it on the record, which fails it; skip V21; wait. Built:
+  the job waits in Customs while the ticket is held, as it does on an unreadable start; once the record is usable, a run
+  whose ticket was held after its launch (a `ticket-record-held` record) has its folder handed over by the pass in the
+  hold, then V21 judges it. A refusal of that hand-over leaves the record as it is. A record made usable again changes
+  nothing the pass's fingerprint reads, so the sweep forces a pass while a job waits in Customs on a held ticket, as it
+  does for a held target. Why: 2A section 6.2, "A held
+  ticket": the run keeps its hand-over in its folder and the pass hands it over once the ticket is usable again.
+- **Document agents do not hand over in stage 2.** Options: give the Spec and Plan agents a job folder, the verb and
+  V21 now; defer. Built: deferred; `DocumentAgentPrompt.md` names no folder, and the document agent's Customs column has
+  no V21. Why: a document agent still delivers its spec or plan through the old document path, since 2.D did not move
+  the spec and plan onto the port (`lines/2-D-unowned.md` item 8); a hand-over of its row's other files beside that
+  path would split one row's delivery over two stores. The package that moves the spec and plan onto the port gives the
+  document agents the folder and the hand-over with it; 6.A words the prompt (`lines/2-E-unowned.md` item 9).
+- **The hand-over's log record.** Built: none; the ticket's record holds each version and withdrawal, and the hand-over
+  writes no log record and no `madeFrom`. Why: the record's type is open with `lines/2-D-unowned.md` item 8; its taker
+  writes the record with `madeFrom` from the hand-over (`lines/2-E-unowned.md` item 10).
+- **The Hatch format.** Built: `HATCH_FORMAT_VERSION` raised to 2: the reply carries `handOver` and `ticket-edit` names
+  its body `requestText`. A request of format 1 waits for a Hephaestus that reads it. Why: a stored file of an older
+  format is refused before 1.0, not read in a new shape.
+- **`artifact hand-over --json`.** Options: drop `--json`; print the answer as JSON. Built: the second; the `done`
+  line stays prose, as every relayed verb prints it, and the answer follows it as JSON. Why: every command but `hook`
+  and `help` takes `--json` (`HelpText.flags.spec.ts`), and a script reads the answer's lists.

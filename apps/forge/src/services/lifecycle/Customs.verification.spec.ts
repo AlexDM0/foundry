@@ -368,6 +368,15 @@ describeWhenGitIsRecorded('verification by code', () => {
     expect([CHECKS_OF_ROLE.builder, CHECKS_OF_ROLE.reviewer, CHECKS_OF_ROLE['airlock-agent']].every((column) => column.includes('V20'))).toBe(true);
   });
 
+  test('V21 refuses a run that ends short of an expected file or with one too large, naming each, and passes one that owes nothing', () => {
+    expect(CUSTOMS_CHECKS.V21(builderSubject({ artifactShortfall: { missing: ['risks.md'], tooLarge: ['summary.md'] } })))
+      .toEqual({ verdict: 'refused', reason: 'expected-artifact-missing', facts: ['risks.md', 'summary.md'] });
+    expect(CUSTOMS_CHECKS.V21(builderSubject({ artifactShortfall: { missing: [], tooLarge: [] } }))).toEqual({ verdict: 'passed' });
+    expect(CUSTOMS_CHECKS.V21(builderSubject())).toEqual({ verdict: 'passed' });
+    expect([CHECKS_OF_ROLE.builder, CHECKS_OF_ROLE.reviewer].every((column) => column.at(-1) === 'V21')).toBe(true);
+    expect(CHECKS_OF_ROLE['airlock-agent']).not.toContain('V21');
+  });
+
   test('V15 refuses a gate claimed on an older commit, naming only it, and clearCustoms stops there before any gate could run', () => {
     const gates: PipelineGate[] = [{ name: 'tests', run: 'true' }, { name: 'lint', run: 'true' }];
     const report = { ...builderReport(), gates: [{ name: 'tests', commit: HEAD_COMMIT }, { name: 'lint', commit: START_COMMIT }] };

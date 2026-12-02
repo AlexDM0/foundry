@@ -7,7 +7,7 @@
 
 ## In one screen
 
-![A swimlane of one ticket from ticket ready to merge-landed: User readies it, setting pending, and Hephaestus then moves it to in-progress after the build job launches, to in-review after Customs and the gates pass and code writes the Handoff, and through reviewed to delivered in the lock hold where the Airlock fast-forwards main. Builder and reviewer only commit and report, and their lines end at their reports, so no agent exists during the merge. The merge-queue mark changes no status.](../figures/ticket-lifecycle/happy-path.png)
+![A swimlane of one ticket from ticket ready to merge-landed: User readies it, setting pending, and Hephaestus then moves it to in-progress after the build job launches, to in-review after Customs and the gates pass, and through reviewed to delivered in the lock hold where the Airlock fast-forwards main. Builder and reviewer only commit and report, and their lines end at their reports, so no agent exists during the merge. The merge-queue mark changes no status.](../figures/ticket-lifecycle/happy-path.png)
 
 *Follow the dots: every filled dot is a status write, and none sits on an agent's lane.*
 
@@ -58,15 +58,15 @@ the worktree clean, the report must account for every Acceptance item with evide
 **Gates.** Each gate of the [pipeline](../glossary.md#pipeline) runs in order under Talos, on the builder's commit.
 Hephaestus runs the gates of the job's phase itself, so the report's claim that a gate passed counts for nothing here.
 
-**[Handoff](../glossary.md#handoff).** When the gates pass, code writes the ticket's `## Handoff` from the verified
-report, ends the job `built` and moves the ticket `in-review`, all in one [lock hold](../glossary.md#lock-hold): one
+**[Handoff](../glossary.md#handoff).** When the gates pass, code ends the job `built` and moves the ticket
+`in-review`, all in one [lock hold](../glossary.md#lock-hold): one
 run under the board's lock, so the change lands whole. A lock hold is not a [ticket hold](../glossary.md#ticket-hold):
 [Words that mean several things](../glossary.md#words-that-mean-several-things) separates them. When a launch slot is
 free, the Playbook picks the review job in that same lock hold.
 
 **Review.** A review job reuses the worktree and goes through Customs and the gates too; when the reviewer leaves the
-tree as it was, Hephaestus runs no gate. The reviewer judges each Acceptance item, and code appends `## Review 1` to
-the ticket from the report. A review ends in one of four moves: the ticket is queued, another round is granted, a waiver
+tree as it was, Hephaestus runs no gate. The reviewer judges each Acceptance item, and code records the review from its claims and
+findings; nothing is written into the ticket. A review ends in one of four moves: the ticket is queued, another round is granted, a waiver
 is proposed, or the reviewer finds an Acceptance item unmet.
 
 User's answer to a waiver is recorded, with Hephaestus down too, and the next Pass acts on it: a refusal sends the
@@ -99,10 +99,10 @@ line](../glossary.md#main-line) `reviewed` is never a resting place.
 Assistant ask, and only for the move shown.*
 
 No session writes files in [`<data>`](../glossary.md#reading-names): confinement
-denies it, and Customs refuses a run whose commits touch that folder or during which the ticket's content hash moved.
+denies it, and Customs refuses a run whose commits touch that folder.
 
-That is why the Handoff is the code's. The builder writes a `handoff` field in its report, and Hephaestus copies it
-into the ticket once it has verified the rest.
+That is why a ticket is frozen past its own step: no builder or reviewer writes into it, and a file a step delivers is
+handed over from the job's folder, matched against the step's Delivers by code.
 
 `ticket deliver --by-hand` is for work landed outside Hephaestus. A request through the Hatch applies only after the
 [Bouncer](../glossary.md#bouncer) admits it. A hold is not a status, so it is not on this list.
@@ -147,7 +147,7 @@ These are the common readings. A launch also waits on the board as a whole: the 
 
 ## Red is not failure
 
-![A strip of the main path: Build, Customs, Gates, Review, Queue, Airlock, Landed. Three loops return: a red gate or a fixable Customs fault goes back to Build in the same session and job, and a review job does the same with its reviewer; a review that finds an Acceptance item unmet goes back to Build in the same builder session under another job; a moved target goes from the Airlock back to the queue to merge again.](../figures/ticket-lifecycle/ways-back.png)
+![A strip of the main path: Build, Customs, Gates, Review, Queue, Airlock, Landed. Three loops return: a red gate or a fixable Customs fault goes back to Build in the same session and job, and a review job does the same with its reviewer; a review that does not hold stays with its reviewer, which fixes it in its own session under another job; a moved target goes from the Airlock back to the queue to merge again.](../figures/ticket-lifecycle/ways-back.png)
 
 *Each loop returns to the nearest step that can put it right, and the two to Build resume a session that remembers
 the work.*
@@ -157,7 +157,7 @@ The commits stay on the branch.
 | Way back | What happens | Status | What ends it |
 | --- | --- | --- | --- |
 | Red gate | The job stops `interrupted`, Hephaestus writes the [red-handoff note](../glossary.md#red-handoff) and resumes the same session. | unchanged | `RED_HANDOFF_RESUMES_BEFORE_PARKING` (2) resumes, then parked |
-| Review finds an Acceptance item unmet | The review job ends, and another build job resumes the builder's session with the findings. | `in-review` to `in-progress` | the same count, one [handoff cycle](../glossary.md#handoff-cycle) shared with red gates |
+| Review does not hold | The review job ends `does-not-hold`, and the next review job of the round resumes the same reviewer's session with the items and findings of its review record; the reviewer fixes them itself, and no builder is resumed ([`docs/cli.md`](../cli.md), "A review job"). | unchanged (`in-review`) | the reviewer's count, shared with its red gates |
 | Target moved | The merge job ends, the Airlock slot frees and the ticket stays queued. The next claim merges again. | unchanged | `TARGET_MOVED_MERGES_BEFORE_PARKING` (2) moves in a row, then parked |
 
 A red gate on a review job resumes the reviewer the same way, on its own count. Customs takes the first way back too
@@ -205,8 +205,7 @@ These belong to this story.
 
 1. Every ticket starts `draft`.
 2. No agent working a ticket, whether builder or reviewer, in the Airlock or not, changes an existing ticket's status or
-   body. Code writes `## Handoff` and `## Review <n>` from verified reports, and any other session's change passes the
-   Bouncer first.
+   request. Nothing is written into a ticket past its own step, and any session's change passes the Bouncer first.
 3. On Hephaestus's path, a ticket on the main line passes `reviewed` and reaches `delivered` in the lock hold that
    lands it; only a track ticket rests on `reviewed`.
 4. Hephaestus moves a target only by a fast-forward from the tip it merged.
@@ -220,7 +219,7 @@ These belong to this story.
 | What launches next, and held | `src/domain/tracker-model/Playbook.ts` | `nextStepsOf`, `candidateOf`, `ticketIsHeld` | `src/domain/tracker-model/Playbook.spec.ts` |
 | Counts toward parking | `src/domain/tracker-model/Playbook.ts` | `handoffCycleResumesOf`, `redHandoffStepsOf` | `src/domain/tracker-model/Playbook.redHandoff.spec.ts` |
 | Failed passes | `src/domain/tracker-model/utils/FailedPassUtil.ts` | `failedPassesOf` | `src/domain/tracker-model/utils/FailedPassUtil.spec.ts` |
-| A build job, Handoff included | `src/services/hephaestus/BuildJobPass.ts`, `src/services/hephaestus/BuildJobCustoms.ts`, `src/services/hephaestus/GateSettlement.ts` | `applyObservation`, `verifyAndRoute`, `settleGate` | `src/services/hephaestus/BuildJobSessions.buildJobFrames.spec.ts` |
+| A build job, its handoff included | `src/services/hephaestus/BuildJobPass.ts`, `src/services/hephaestus/BuildJobCustoms.ts`, `src/services/hephaestus/GateSettlement.ts` | `applyObservation`, `verifyAndRoute`, `settleGate` | `src/services/hephaestus/BuildJobSessions.buildJobFrames.spec.ts` |
 | What a review leads to | `src/services/lifecycle/ReviewOutcome.ts` | `settleReviewPass` | `src/services/lifecycle/ReviewOutcome.spec.ts` |
 | The queue mark | `src/domain/tracker-model/MergeQueueMarks.ts` | `queueTicketForMerge` | `src/services/hephaestus/BoardState.mergeQueue.spec.ts` |
 | Landing | `src/services/lifecycle/Landing.ts`, `src/services/hephaestus/AirlockLandings.ts` | `landOnTarget`, `landOnTheBoard`, `settleMovedTarget` | `src/services/lifecycle/Landing.spec.ts`, `src/services/hephaestus/Airlocks.tracks.spec.ts` |

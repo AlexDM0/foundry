@@ -636,7 +636,7 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         + `Undo the change in the ticket's folder, or bring its storage back. ${NOTHING_WAS_WRITTEN}`;
     case 'content-of-a-committed-ticket':
       return sentencesOf(
-        `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)}, and its title and body were not edited: `
+        `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)}, and its title and request were not edited: `
           + `a committed ticket's content is fixed${detail.status === 'committed' ? ', since an agent may pick it up at any moment' : ''}.`,
         NOTHING_WAS_WRITTEN,
         detail.status === 'committed'
@@ -1014,6 +1014,8 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
       return `Name the product-owner job whose intake to title, as J4. ${NOTHING_WAS_WRITTEN}`;
     case 'question-options-without-job':
       return `Name the job whose question the option notes are for, as J4. ${NOTHING_WAS_WRITTEN}`;
+    case 'hand-over-without-job':
+      return `Only a session under a job hands its job folder over, through its Hatch. ${NOTHING_WAS_WRITTEN}`;
     case 'malformed-setup-command':
       return `The ${detail.commandKind} command's ${detail.field} is missing or is not of its shape. ${NOTHING_WAS_WRITTEN}`;
     case 'pipeline-draft-invalid':

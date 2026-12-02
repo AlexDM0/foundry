@@ -40,6 +40,7 @@ import type { CommandContext }                                                  
 import { insideHephaestusControlContextOf }                                                          from './CommandControlContext.ts';
 import { COMMAND_NAMES }                                                                             from './CommandTable.ts';
 import { runCommandLine }                                                                            from './Main.ts';
+import { ARTIFACT_SUBCOMMAND_NAMES }                                                                 from './artifacts/ArtifactCommand.ts';
 import { READ_ONLY_VERBS_UNDER_A_JOB, RELAYED_VERB_OF_CONTROL_KIND, type RelayedControlCommandKind } from './constants/JobVerbs.ts';
 import { QUESTION_SUBCOMMAND_NAMES }                                                                 from './decisions/QuestionCommand.ts';
 import { MACHINE_SUBCOMMAND_NAMES }                                                                  from './dispatch/machine/MachineCommand.ts';
@@ -67,6 +68,7 @@ const FINDER_BODY_TEXT = '## Acceptance\n\nA1. The basket keeps its items.\n\n##
 const ARGUMENTS_OF_KIND: { readonly [Kind in RelayedControlCommandKind]: readonly string[] } = {
   'ticket-add':                 ['ticket', 'add', 'Found beside the work', '--type', 'bug', '--priority', 'low', '--body', '## Report\nSeen.\n'],
   'ticket-edit':                ['ticket', 'edit', '1', '--title', 'Sharper title'],
+  'artifact-hand-over':         ['artifact', 'hand-over'],
   'ticket-depends':             ['ticket', 'depends', '1', '--add', '2'],
   'ticket-priority':            ['ticket', 'priority', '1', 'high'],
   'ticket-epic':                ['ticket', 'epic', '1', '--add', 'checkout'],
@@ -239,6 +241,7 @@ function progressFileText(): string {
 function everyVerb(): string[] {
   return COMMAND_NAMES.flatMap((command) => {
     if (command === 'ticket') return TICKET_SUBCOMMAND_NAMES.map((subcommand) => `ticket ${subcommand}`);
+    if (command === 'artifact') return ARTIFACT_SUBCOMMAND_NAMES.map((subcommand) => `artifact ${subcommand}`);
     if (command === 'epic') return EPIC_SUBCOMMAND_NAMES.map((subcommand) => `epic ${subcommand}`);
     if (command === 'track') return TRACK_SUBCOMMAND_NAMES.map((subcommand) => `track ${subcommand}`);
     if (command === 'draft') return DRAFT_SUBCOMMAND_NAMES.map((subcommand) => `draft ${subcommand}`);
@@ -268,7 +271,7 @@ describeWhenGitIsRecorded('relayed verbs', () => {
 
     const [request, ...others] = requestsWritten();
     expect(others).toEqual([]);
-    expect(request?.hatchFormatVersion).toBe(1);
+    expect(request?.hatchFormatVersion).toBe(2);
     expect(request?.command.kind).toBe(kind);
     expect(context.outputText()).toBe(`queued ${request?.requestId}`);
     expect(progressFileText()).toBe(progressBefore);
@@ -335,12 +338,14 @@ describeWhenGitIsRecorded('read-only and refused verbs', () => {
 });
 
 describeWhenGitIsRecorded('the reply of Hephaestus', () => {
-  async function runAnswering(reply: (requestId: string) => object): Promise<{ exitCode: number; context: CapturedCommandContext }> {
+  async function runAnswering(
+    reply: (requestId: string) => object, commandArguments: readonly string[] = ARGUMENTS_OF_KIND['ticket-add'],
+  ): Promise<{ exitCode: number; context: CapturedCommandContext }> {
     const context  = jobContext(100);
-    const running  = runCommandLine(ARGUMENTS_OF_KIND['ticket-add'], context);
+    const running  = runCommandLine([...commandArguments], context);
     const requestId = await firstValueOf(() => requestsWritten()[0]?.requestId, 'the command writing its request');
     mkdirSync(join(hatchDirectory, 'replies'), { recursive: true });
-    writeFileSync(join(hatchDirectory, 'replies', `${requestId}.json`), JSON.stringify({ hatchFormatVersion: 1, requestId, ...reply(requestId) }));
+    writeFileSync(join(hatchDirectory, 'replies', `${requestId}.json`), JSON.stringify({ hatchFormatVersion: 2, requestId, ...reply(requestId) }));
     return { exitCode: await running, context };
   }
 
@@ -355,6 +360,17 @@ describeWhenGitIsRecorded('the reply of Hephaestus', () => {
     const { exitCode, context } = await runAnswering(() => ({ outcome: 'refused', status: 'refused', detail }));
     expect(exitCode).toBe(1);
     expect(context.errorText()).toBe(OperationRefusalWordingUtil.messageOf(new OperationRefusal('refused', detail)));
+  });
+
+  test('a hand-over prints its answer after the done line, as prose or under --json as JSON', async () => {
+    const handOver = {
+      stored: ['summary.md'], unchanged: [], withdrawn: [], ignored: [], empty: [], missing: ['risks.md'], tooMany: [], tooLarge: [], unreadable: [],
+    };
+    const answered = (): object => ({ outcome: 'done', ticketIds: ['001'], handOver });
+    const prose = await runAnswering(answered, ['artifact', 'hand-over']);
+    expect(prose.context.outputText()).toContain('Stored: summary.md.\nMissing: risks.md.');
+    const json = await runAnswering(answered, ['artifact', 'hand-over', '--json']);
+    expect(JSON.parse(json.context.outputText().slice(json.context.outputText().indexOf('{')))).toEqual(handOver);
   });
 
   test('a reply that cannot be read is unrepaired at exit 2', async () => {

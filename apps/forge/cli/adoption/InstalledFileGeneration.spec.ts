@@ -75,7 +75,7 @@ describe('the installed texts', () => {
     expect(texts.productOwnerDefault).toContain('the web through example-fetch and\n  example-search; {{productOwnerShellNetwork}}');
     expect(texts.productOwnerDefault).toContain('Ask User with example-ask whenever');
     expect(texts.reviewerDefault).toContain('never from EXAMPLE.md or any other file');
-    expect(texts.reviewerDefault).toContain('never change `.example/` or the hooks folder');
+    expect(texts.reviewerDefault).toContain('Never change the ticket, `.example/` or the hooks folder');
     expect(texts.builderDefault).toContain('never from EXAMPLE.md or any other file');
     expect(texts.constitutionDefault).toContain('Its `EXAMPLE.md`, its `CONTRIBUTING.md`');
     for (const [name, text] of Object.entries(texts)) {

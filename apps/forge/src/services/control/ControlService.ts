@@ -7,6 +7,7 @@ import type { ControlContext }                                       from '../..
 import type { BoardTransaction }                                     from '../tracker/BoardTransaction.ts';
 import { AGENT_CONTROLS }                                            from './AgentControls.ts';
 import { AIRLOCK_CONTROLS }                                          from './AirlockControls.ts';
+import { ARTIFACT_CONTROLS }                                         from './ArtifactControls.ts';
 import { BOARD_LIFETIME_CONTROLS }                                   from './BoardLifetimeControls.ts';
 import { BY_HAND_BOARD_CONTROLS }                                    from './ByHandBoardControls.ts';
 import { DECISION_CONTROLS }                                         from './DecisionControls.ts';
@@ -31,6 +32,7 @@ import { TRACK_CONTROLS }                                            from './Tra
 
 const CONTROL_APPLIERS = {
   ...TICKET_CONTROLS,
+  ...ARTIFACT_CONTROLS,
   ...FILING_CONTROLS,
   ...INCIDENT_CONTROLS,
   ...DECISION_CONTROLS,

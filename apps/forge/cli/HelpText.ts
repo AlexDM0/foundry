@@ -2,10 +2,11 @@
  * The whole command reference, which `cli/HelpText.spec.ts` holds against `COMMAND_NAMES` and the skills under `skills/`.
  * The layout is load-bearing: an entry begins at column 2 and every continuation line is indented past it.
  */
-import type { ShellLineGrammar }  from '../src/lib/shell-line/ShellLine.ts';
-import { PRODUCT_NAMES }          from '../src/shared/constants/ProductNames.ts';
-import { ROOT_OVERRIDE_VARIABLE } from '../src/shared/constants/RootOverrideVariable.ts';
-import { LINE_GRAMMAR_WORDING }   from './LineGrammarWording.ts';
+import type { ShellLineGrammar }   from '../src/lib/shell-line/ShellLine.ts';
+import { BOARD_CONSTITUTION_PATH } from '../src/shared/constants/BoardDocuments.ts';
+import { PRODUCT_NAMES }           from '../src/shared/constants/ProductNames.ts';
+import { ROOT_OVERRIDE_VARIABLE }  from '../src/shared/constants/RootOverrideVariable.ts';
+import { LINE_GRAMMAR_WORDING }    from './LineGrammarWording.ts';
 
 /** `lineGrammar` is the shell line port's, so `gate add` names the grammar a line runs in on this machine. */
 export function helpText(lineGrammar: ShellLineGrammar): string {
@@ -202,28 +203,28 @@ never carries it.
                               tokens per ticket, review tokens per serious finding, escaped bugs
                               (bugs whose introducedBy names the ticket) per delivered ticket split
                               by whether its last pass had a serious finding, tickets filed from
-                              its reviews (foundInReview), the share of claims contradicting the
-                              Handoff, and fix and rebase lines per ticket; docs/cli.md defines
+                              its reviews (foundInReview), and fix and rebase lines per ticket;
+                              docs/cli.md defines
                               each. Tickets with no recorded review are counted on one line. It
                               takes no lock and writes and renders nothing, as \`status\` does.
 
-  ticket add "<title>"        File a ticket: a markdown file under \`${PRODUCT_NAMES.DATA_FOLDER}/tickets/\` with
+  ticket add "<title>"        File a ticket: its state in the board store, with
       --type ticket|bug|research
       [--priority low|normal|high]
       [--size XS|S|M|L|XL|XXL]
       [--model <m>]
       [--effort <e>]
-      [--track <key>]         its own frontmatter, as a draft ticket with no Gantt row until
-      [--new-track <key>]     \`ticket ready\` readies it. The body comes from
+      [--track <key>]         its fields, as a draft ticket with no Gantt row until
+      [--new-track <key>]     \`ticket ready\` readies it. Its request, what the filer wrote,
       [--track-title "<title>"]
       [--track-kind normal|proto]
       [--track-reason <text>]
-      [--depends-on <ids>]    the template, from --body, or from --body-file (\`-\` reads standard
-      [--epic <keys>]         input); an empty body falls back to the template, and afterwards the
+      [--depends-on <ids>]    comes from the template, from --body, or from --body-file (\`-\`
+      [--epic <keys>]         reads standard input); an empty body falls back to the template, and
       [--network <domains>]
-      [--introduced-by <id>]  body is preserved byte for byte, so an agent may edit everything
+      [--introduced-by <id>]  the request is kept byte for byte and changed only by
       [--found-in-review <id>]
-      [--body <markdown>]     below the frontmatter freely. --depends-on files it already waiting
+      [--body <markdown>]     \`ticket edit\`, while it is a draft. --depends-on files it already waiting
       [--body-file <path|->]  on other tickets (\`3,4\`), as \`ticket depends\` does; --epic files it
       [--at <when>]           in existing epics (\`checkout-redesign,loyalty-programme\`, the first
                               its primary one), as \`ticket epic\` does. --introduced-by names the
@@ -252,25 +253,46 @@ never carries it.
       [--priority <p>]        and --priority narrow the listing. --json carries no bodies; use
       [--json]                \`ticket show\` for one ticket's prose.
 
-  ticket show <id> [--json]   One ticket: its frontmatter, its priority, its model and effort
-                              where it names them, and its body. A ticket changes only through
-                              its verbs: \`ticket edit\` for its title and body.
+  ticket show <id> [--json]   One ticket: its state, its priority, its model and effort where it
+                              names them, and its request, what the filer wrote (--json: the key
+                              request). A ticket changes only through its verbs: \`ticket edit\`
+                              for its title and request, \`artifact edit\` for one of its files.
 
-  ticket edit <id>            Rename a ticket with --title, replace its body with --body or
-      [--title "<title>"]     --body-file (\`-\` reads standard input), or with --append add to its
-      [--append]              end, putting one line ending before the text when the body does not
-      [--body <markdown>]     end in one; a title and a body change go in one write. The text is
-      [--body-file <path|->]  written in the line ending the body already uses. A new title
-      [--at <when>] [--json]  rewrites the title line, the ticket's own row name and a body
-                              heading still reading as generated, never the file name or a review
-                              row, and is logged; a body change is not. Every other frontmatter
-                              byte is kept and \`updated\` is not stamped. Nothing to change writes
-                              nothing and exits 0; an empty replacement or title, none of --title,
-                              --body and --body-file, or both body options are refused at exit 1.
+  ticket edit <id>            Rename a ticket with --title, or replace its request, what the filer
+      [--title "<title>"]     wrote, with --request or --request-file (\`-\` reads standard
+      [--request <markdown>]  input); a title and a request change go in one write. The text is
+      [--request-file <path|->]
+      [--at <when>] [--json]  written in the line ending the request already uses. A new title
+                              renames the ticket's own row and a first request line still reading
+                              as generated, never a review row, and is logged; a request change is
+                              not, and \`updated\` is not stamped. Nothing to change writes nothing
+                              and exits 0; an empty request or title, none of --title, --request
+                              and --request-file, or both request options are refused at exit 1.
                               Only a draft or a ticket ready for review is edited: a committed
                               ticket's content is fixed, so from committed onward the edit is
                               refused at exit 1 and nothing is written; \`ticket unready\` puts a
                               committed ticket back into draft.
+
+  artifact edit <ticket> <file name> (--file <path|-> | --text <text>) [--json]
+                              Store User's new text of one of a ticket's files as its next version,
+                              stamped as User's at the step that delivers it: from --file (\`-\`
+                              reads standard input) or --text. Only a file at its step changes:
+                              before or past it, the edit is refused artifact-not-at-its-step at
+                              exit 1, and so is a file the ticket's pipeline names nowhere; a
+                              ticket whose record cannot be used is refused ticket-record-unusable.
+                              The text of the current version stores nothing and exits 0. Never
+                              relayed from a job.
+
+  artifact hand-over          Run only by a builder or reviewer session under its job: hand over
+                              every file its job folder holds, the folder its first message names.
+                              Hephaestus reads and hashes the folder, stores each file that matches
+                              the step's Delivers as a new version, withdraws a file the step
+                              delivered before and no longer hands over, and leaves a file that
+                              matches nothing as a working file. The answer names what is stored,
+                              missing, empty, too large (over 64 MiB) or ignored, so the session can
+                              still repair it; when the run ends, an expected file still missing or
+                              too large fails the pass. Outside a job it is refused
+                              hand-over-without-job.
 
   ticket agent <id> [--model <m>] [--effort <e>] [--at <when>]
                               Change the model or the effort a ticket's agents run on, or both,
@@ -386,8 +408,8 @@ never carries it.
   ticket rereview <id> --start-review [--owner <who>] [--note <text>] [--at <when>]
                               The next review round and the reviewer's in-progress bar
                               (\`Review <N> #<id> — <title>\`, its \`reviewOf\` the ticket, N the
-                              \`## Review\` sections plus one) in one lock hold, closing any bar of
-                              the round before. A bundle's bar carries its claim's agent key while
+                              round the log gives, this re-review counting one) in one lock hold,
+                              closing any bar of the round before. A bundle's bar carries its claim's agent key while
                               other rows of the bundle still run.
                               --owner and --note name the bar, and are refused without the flag.
 
@@ -797,8 +819,8 @@ never carries it.
                               Read-only, no lock.
   incident answer <I> -- <text> [--json]
                               Answer a system-question or malformed-ticket: its waiting session
-                              takes the answer, and a malformed ticket's also goes under the
-                              ticket's ## Questions (incident-handled, incident-answered).
+                              takes the answer (incident-handled, incident-answered); an answer no
+                              job waits on stays in the log and reaches the next agent of the ticket.
   incident note <I> -- <text> [--json]
                               Record a finding (incident-noted); the incident stays open.
   incident escalate <I> [--json]
@@ -901,7 +923,7 @@ never carries it.
                               --revision is refused at exit 1. An answer, constitution, check or
                               continue also messages the pipeline agent, and opens it again when a
                               stop closed it. apply stores the draft as the first version once
-                              main holds its constitution as CONSTITUTION.md (--resume also
+                              main holds its constitution as ${BOARD_CONSTITUTION_PATH} (--resume also
                               resumes the board), and closes the record; until then the request
                               waits for the constitution commit, and apply-cancel clears it.
   pipeline versions [--json]

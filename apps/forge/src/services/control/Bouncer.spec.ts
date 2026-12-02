@@ -38,10 +38,22 @@ function lowFinding(overrides: Partial<ControlCommandOf<'ticket-add'>> = {}): Co
 }
 
 const EDIT_OF_TICKET_7: ControlCommand = {
-  kind: 'ticket-edit', ticketReference: '#7', title: 'Sharper title', bodyText: null, appendsBody: false
+  kind: 'ticket-edit', ticketReference: '#7', title: 'Sharper title', requestText: null
 };
 
 describe('builder and reviewer', () => {
+  test.each(['builder', 'reviewer', 're-reviewer'] as const)('%s hands its job folder over, stamped with its own job', (role) => {
+    expect(Bouncer.verdictOf(jobOf(role), { kind: 'artifact-hand-over' })).toEqual({ verdict: 'admitted', command: { kind: 'artifact-hand-over', jobId: 'J12' } });
+  });
+
+  test.each(['conflict-re-reviewer', 'product-owner'] as const)('%s hands nothing over: its job has no step that delivers', (role) => {
+    expect(Bouncer.verdictOf(jobOf(role), { kind: 'artifact-hand-over' })).toEqual({ verdict: 'refused', reason: 'command-not-allowed-for-role' });
+  });
+
+  test('a hand-over naming a job is refused as a claimed identity', () => {
+    expect(Bouncer.verdictOf(jobOf('builder'), { kind: 'artifact-hand-over', jobId: 'J3' })).toEqual({ verdict: 'refused', reason: 'hatch-identity-mismatch' });
+  });
+
   test.each(['builder', 'reviewer'] as const)('%s files a low finding stamped with its job and its job\'s tickets as finders', (role) => {
     expect(Bouncer.verdictOf(jobOf(role, { ticketIds: ['003', '004'] }), lowFinding())).toEqual({
       verdict: 'admitted',

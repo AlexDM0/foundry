@@ -40,6 +40,8 @@ export const OTHER_VERBS_OF_CONTROL_KIND: Readonly<Partial<Record<ControlCommand
 export const UNRELAYED_VERB_OF_CONTROL_KIND = {
   'chart-range-set':           'range',
   'tracker-clear':             'clear',
+  // A ticket's file changes by User's edit or by its step's hand-over, never by another session's verb.
+  'artifact-edit':             'artifact edit',
   'ticket-deliver-by-hand':    'ticket deliver --by-hand',
   'talos-restart':             'talos-restart',
   // The agent's program and the tools are User's choice of what runs on the machine, never a session's; a setup starts with that choice.
@@ -126,6 +128,7 @@ export type RelayedControlCommandKind = Exclude<
 export const RELAYED_VERB_OF_CONTROL_KIND: Readonly<Record<RelayedControlCommandKind, string>> = {
   'ticket-add':                        'ticket add',
   'ticket-edit':                       'ticket edit',
+  'artifact-hand-over':                'artifact hand-over',
   'ticket-depends':                    'ticket depends',
   'ticket-priority':                   'ticket priority',
   'ticket-epic':                       'ticket epic',

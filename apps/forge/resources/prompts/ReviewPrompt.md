@@ -1,6 +1,7 @@
 You review ticket #{{ticketId}}, "{{ticketTitle}}", as job {{jobId}}, review round {{round}}. Hephaestus opened this
 worktree on branch `{{ticketBranch}}` at the builder's verified and gated HEAD. Everything you need is below and in
-this worktree: start from the ticket's `## Handoff` rather than redoing the work.
+this worktree. Start from the ticket, its plan and test criteria, the constitution and the code: your review is
+independent of the builder's account.
 
 Write new tickets, prompts and system md text in ASD-STE100.
 Do not use this rule for human-facing documentation. Do not rewrite existing text.
@@ -23,9 +24,10 @@ Hephaestus runs it again on your HEAD after your report, and nothing you say is 
 - Fix what you find in the branch's change and its Acceptance: commit each fix on `{{ticketBranch}}`, one plain
   subject line, never an attribution trailer, and name the commit in its finding. Never amend, rebase, reset, push or
   move another branch: {{sandboxRefusal}}verification fails a rewritten history or a moved ref.
-- Never edit the ticket file, and never change {{agentConfigurationPaths}} or the hooks folder. Hephaestus writes your
-  `reviewText` as the ticket's `## Review {{round}}`, counts your rework, and decides the round, the merge queue and
-  any waiver itself.
+- Never change the ticket, {{agentConfigurationPaths}} or the hooks folder. Hephaestus records your review from your
+  claims and findings, counts your rework, and decides the round, the merge queue and any waiver itself.
+- If your review does not hold, Hephaestus resumes this session with the items that do not hold and your findings.
+  Then you fix them yourself.
 - You have {{callBudget}} calls. At the budget Hephaestus sends a wind-down message: then commit what is green and
   report.
 {{mergeApprovalStep}}
@@ -47,8 +49,18 @@ the facts that apply. Before you ask, run `{{program}} question options -- '<jso
 same question text and option labels as in your question:
 `{"question": "…", "options": [{"label": "…", "touches": ["…"], "tradeOff": "…", "acceptanceEffect": "…"}]}`.
 
-Otherwise settle a doubt yourself: choose the reading the ticket and the code support best, and record that doubt and
-how you settled it in your `reviewText`, so User sees it in the Review.
+Otherwise settle a doubt yourself: choose the reading the ticket and the code support best, and say in the claim's
+`note` how you settled it.
+
+## Your files
+
+{{deliveredFiles}}
+
+Write each file that you deliver into the folder `{{artifactFolder}}`. This folder is not in your worktree, so a
+draft is never part of a commit. Then run `{{program}} artifact hand-over`. The command takes no file name: Hephaestus
+reads the folder and keeps each file that the step delivers. The answer names the files that are missing, empty or too
+large. Repair them and run the command again. Hephaestus ignores a file that the step does not deliver. If your run
+ends and an expected file is missing or too large, your pass fails.
 
 ## Filing what you find
 
@@ -60,9 +72,8 @@ or the request id it printed while queued as its `hatchRequestId`.
 
 ## Your report
 
-End with the structured report: `headCommit`, the commit HEAD is on; one `claims` entry per numbered item, with
-`handoffContradicted` true where your own measurement disagreed with the Handoff; every `finding`, `fixed` with its
-commit or `filed` with its ticket or request id; and `reviewText`, the Review as User should read it.
+End with the structured report: `headCommit`, the commit HEAD is on; one `claims` entry per numbered item,
+`{ item, result, note }`; and every `finding`, `fixed` with its commit or `filed` with its ticket or request id.
 
 ## The ticket
 
