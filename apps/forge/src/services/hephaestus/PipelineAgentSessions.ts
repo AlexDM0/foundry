@@ -20,6 +20,7 @@ import type { InterruptionCause, Job }                                          
 import type { Pipeline, PipelineAgent, PipelineBilling }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetup, PipelineSetupMode }                                          from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
+import { PipelineFromDefinitionUtil }                                                     from '../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
 import type { AgentAdapter }                                                              from '../../lib/agent-launch/AgentAdapter.ts';
 import type { WorkerProfile }                                                             from '../../lib/agent-launch/WorkerProfile.ts';
 import { type GitPathStyle }                                                              from '../../lib/git/GitPaths.ts';
@@ -178,7 +179,7 @@ export type LaunchBilling =
 function launchBillingOf(board: Board, job: Readonly<Job>): LaunchBilling {
   const setup = isPipelineAgentJob(job) ? servedSetupOf(board, job.id) : null;
   if (setup?.mode === 'setup' && setup.billing === null) return { verdict: 'not-chosen' };
-  return { verdict: 'chosen', billing: setup?.billing ?? board.pipeline()?.billing };
+  return { verdict: 'chosen', billing: setup?.billing ?? board.appliedPipeline()?.boardSettings.billing };
 }
 
 /**
@@ -228,6 +229,7 @@ export interface PipelineAgentFacts {
   firstLine:             string;
   /** Null for an agent no record names. */
   setup:                 Readonly<PipelineSetup> | null;
+  /** In the shape of the setup's draft, which the agent proposes edits of. */
   storedPipeline:        Readonly<Pipeline> | null;
   /** The installed default constitution, one of the sources the constitution is drafted from; null when the file is missing. */
   installedConstitution: string | null;
@@ -257,7 +259,7 @@ function pipelineAgentFactsOf(
     .flatMap((record) => (record.kind === 'gate-ran' ? [`${record.at} ${record.fields.outcome}${record.fields.cached ? ' (cached)' : ''} tree ${record.fields.tree}`] : []))
     .slice(-GATE_HISTORY_RECORDS);
   const setup = servedSetupOf(board, job.id);
-  const storedPipeline = board.pipeline();
+  const storedPipeline = PipelineFromDefinitionUtil.setupShapeOf(board.appliedPipeline());
   const mode = setup?.mode ?? (storedPipeline === null ? 'setup' : 'advise');
   return {
     mode,

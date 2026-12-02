@@ -131,7 +131,7 @@ function sentenceOf(problem: ProgressFileProblem): string {
     case 'not-a-numbered-id':
       return `${problem.field} is ${problem.storedJson}, and it has to be ${problem.prefix} and a whole number`;
     case 'retired-pipeline-key':
-      return `${problem.field} is present, and the gate pipeline lives in pipeline.json; ${OLDER_FORMAT_ADVICE}`;
+      return `${problem.field} is present, and the gate pipeline is kept in pipeline-versions; ${OLDER_FORMAT_ADVICE}`;
     case 'retired-row-check-command':
       return `${problem.field} is present, and a row records the hash of the pipeline it was gated by instead; ${OLDER_FORMAT_ADVICE}`;
     case 'log-kept-in-document':

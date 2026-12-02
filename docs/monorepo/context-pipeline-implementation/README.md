@@ -60,10 +60,49 @@ The cut of stage 1 into packages, with their worktrees, files, lines and merge o
   definition and the board settings in `utils/PipelineFromDefinitionUtil.ts` (the cut's bridge; "Bridge" is a retired
   component name). Its exports and lines are in [`lines/1-B-to-spine.md`](lines/1-B-to-spine.md) and
   [`lines/1-B-to-1-D.md`](lines/1-B-to-1-D.md), its readings in [`run-readings.md`](run-readings.md).
-- 1.C Store: versions, the draft, the board settings: open, group 2, after 1.B.
-- 1.D The draft's moves, the commands and the CLI: open, group 3, after 1.C and 1.E's lines.
-- 1.E The readers of the pipeline: open, group 2, after 1.B; finishes after 1.D.
-- 1.F Contract and forge's mappers: open, group 2, after 1.B; finishes after 1.D.
+- 1.C Store: versions, the draft, the board settings: built on its branch. The store reads `pipeline-versions/<n>.json`,
+  `pipeline-draft.json` and `board-settings.json` through their ingestion classes, refuses `pipeline.json` and a
+  version of a lower format as older, and lists the versions and reads one by its number; a hold writes a version, the
+  draft and the settings together, and stores a move that still changes today's `Pipeline` as the next version. Not met:
+  the gate profiles' re-key by `gateId` (its Owns, Done when and Tests), which waits on the workflow (`lines/1-C-unowned.md`,
+  item 6). Its lines are in [`lines/1-C-to-1-D.md`](lines/1-C-to-1-D.md),
+  [`lines/1-C-to-1-E.md`](lines/1-C-to-1-E.md), [`lines/1-C-to-1-F.md`](lines/1-C-to-1-F.md) and
+  [`lines/1-C-unowned.md`](lines/1-C-unowned.md), its readings in [`run-readings.md`](run-readings.md).
+- 1.D The draft's moves, the commands and the CLI: built on its branch. The one draft (`pipeline-draft.json`) with the
+  closed shape of each kind of edit, one change per command; `pipeline edit`, `update`, `discard`, `rollback` and
+  `versions`, and their command kinds with the channel they came by; the `gate` verbs edit the draft and apply it as the
+  next version; a ticket keeps the `pipelineVersion` it was filed under; the Apply's hash compared in stored form;
+  `INSTALL_VERSION` 53. **Not met:** the setup's draft stays in the setup record, so its format does not rise; the
+  item is put to the workflow (`lines/1-D-unowned.md`, item 10), and until it is moved 1.D is not done. Until S1-F
+  every version records the channel `command-line` (1.F sets `api`, `lines/1-D-to-1-F.md`). Review round 1:
+  [`reviews/1-D.md`](reviews/1-D.md). Its lines are in [`lines/1-D-to-1-E.md`](lines/1-D-to-1-E.md),
+  [`lines/1-D-to-1-F.md`](lines/1-D-to-1-F.md) and [`lines/1-D-unowned.md`](lines/1-D-unowned.md).
+- 1.E The readers of the pipeline: built on its branch. Every reader reads the applied version and the board settings
+  (`AppliedPipeline`, the Board's `appliedPipeline()`, `AppliedPipelineUtil`), and a ticket's route and Ticket phase
+  switches its own version (`pipelineOfTicket`); `BoardRecords.pipeline`,
+  `Board.pipeline()`, the store's `pipelineReading` and `readPipeline()`, the bridged reading, `PipelineFile.read` and the
+  hold's mapping of a changed `Pipeline` are gone, and Apply writes the next version itself. The end to end spec,
+  `cli/hephaestus/HephaestusDrivePass.pipelineRecord.spec.ts` with its twin, passes; the frozen route table holds with
+  no amendment; `bun run verify:forge` is green. **Not met: the old record is not gone, and the exception `lines/1-F-unowned.md` item 5 proposes is not yet in the cut:**
+  `Pipeline`, its part types and `PipelineFromDefinitionUtil.pipelineOf` stay for the setup's draft, 1.F's named members
+  and the shape a gate run records, until 1.D's item 10 moves the draft. The gate profiles' re-key (`lines/1-C-unowned.md`,
+  item 6) is not built. Its readings are in [`run-readings.md`](run-readings.md), its lines in
+  [`lines/1-E-to-1-C.md`](lines/1-E-to-1-C.md), [`lines/1-E-to-1-D.md`](lines/1-E-to-1-D.md),
+  [`lines/1-E-to-1-F.md`](lines/1-E-to-1-F.md) and [`lines/1-E-unowned.md`](lines/1-E-unowned.md). Its review findings
+  are in [`reviews/1-E.md`](reviews/1-E.md); the exception and the files changed before an owner was given wait on the
+  workflow's amendment of the cut, and 1.E should not be counted done until it is made.
+- 1.F Contract and forge's mappers: built on its branch. Forge stays 6.0 (absorbed): the board document gains
+  `pipelineRecord` (the applied version with its definition, the draft's count and whether it differs); three endpoints
+  at v1, `pipeline/versions`, `pipeline/versions/{versionNumber}` and `pipeline/draft`, each with a route and a registry
+  entry; the one draft's five command kinds as `ForgePipelineRecordCommand`, read, mapped and answered with the
+  contract's draft or version; a client's command records `api`; a refused edit names its row and field. The old
+  `pipeline` document is filled from the applied version and the board settings; no file of 1.F reads today's reading
+  of `pipeline.json`. **Not met, put to the workflow:** today's `Pipeline` stays in the members that map the setup's
+  draft and compare with it, while that draft is today's `Pipeline` (1.D's open item; `lines/1-F-unowned.md`, item 5),
+  and the files 1.F changed with no owner wait for one (items 1 to 3). Its lines are in
+  [`lines/1-F-to-1-G.md`](lines/1-F-to-1-G.md), [`lines/1-F-to-1-E.md`](lines/1-F-to-1-E.md) and
+  [`lines/1-F-unowned.md`](lines/1-F-unowned.md), its readings in [`run-readings.md`](run-readings.md), its reviews in
+  [`reviews/1-F.md`](reviews/1-F.md).
 - 1.G Gaia's server: open, group 4, after 1.E, 1.F and 1.H.
 - 1.H The shared parts and the tokens: built on its branch, [`1H-shared-parts-and-tokens.md`](1H-shared-parts-and-tokens.md). The
   dark mapping is the library's dark theme for every screen of Gaia, with the dialog, popover, selection-ring and count pill tokens;

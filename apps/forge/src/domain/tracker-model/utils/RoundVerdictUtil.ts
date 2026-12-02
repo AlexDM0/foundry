@@ -1,4 +1,4 @@
-import type { Pipeline } from '../@types/Pipeline.ts';
+import type { AppliedPipeline } from '../@types/Pipeline.ts';
 import type {
   ReviewedRound,
   ReviewedRoundWithRework,
@@ -7,6 +7,7 @@ import type {
   RoundRefusal,
   RoundVerdict
 } from '../@types/ReviewRound.ts';
+import { AppliedPipelineUtil } from './AppliedPipelineUtil.ts';
 
 function findingsOfRoundsBefore<Finding extends RoundFinding>(earlierRounds: readonly ReviewedRound<Finding>[], round: number): Finding[] {
   return earlierRounds.filter((earlier) => earlier.round < round).flatMap((earlier) => earlier.findings);
@@ -51,9 +52,9 @@ function nextRoundVerdictOf(earlierRounds: readonly ReviewedRound[], current: Re
  * The limits a round verdict reads on this pipeline: its review's re-review sets the rework threshold, and a review with none grants no
  * round. With no pipeline, the threshold of `fallback` holds.
  */
-function roundLimitsOf(pipeline: Readonly<Pipeline> | null, fallback: RoundLimits): RoundLimits {
+function roundLimitsOf(pipeline: Readonly<AppliedPipeline> | null, fallback: RoundLimits): RoundLimits {
   if (pipeline === null) return fallback;
-  return { ...fallback, REWORK_ROUND_THRESHOLD_LINES: pipeline.review?.reReview?.thresholdLines ?? null };
+  return { ...fallback, REWORK_ROUND_THRESHOLD_LINES: AppliedPipelineUtil.reviewOf(pipeline)?.reReview?.thresholdLines ?? null };
 }
 
 export const RoundVerdictUtil = {

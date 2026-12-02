@@ -17,11 +17,12 @@ import { createJobStartWriter }                                  from '../../ada
 import type { Job }                                              from '../../domain/tracker-model/@types/Job.ts';
 import type { Pipeline }                                         from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                            from '../../domain/tracker-model/Board.ts';
-import { PipelineUtil }                                          from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import { AppliedPipelineUtil }                                   from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { branchNamesOf }                                         from '../../shared/BranchNames.ts';
 import { PRODUCT_NAMES }                                         from '../../shared/constants/ProductNames.ts';
 import { boardFixture, epicFixture, ticketFixture }              from '../../testing/BoardFixtures.ts';
 import { nativePlatformPorts }                                   from '../../testing/NativePlatformPorts.ts';
+import { appliedPipelineOf }                                     from '../../testing/PipelineRecordsOfPipeline.ts';
 import { GIT_CALL_SHAPES, useRecordedGit, type RecordedGitStep } from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory }        from '../../testing/ScratchWorkspace.ts';
 import { EVERY_TALOS_IS_LIVE, talosChildReadingsWith }           from '../../testing/TalosChildReadings.ts';
@@ -89,7 +90,9 @@ async function buildManifestOf(target: string): Promise<unknown> {
   const job = {
     id: 'J2', kind: 'build', state: 'gating', ticketIds: ['001'], childInstance: 1, target
   } as unknown as Job;
-  const gate = await recordedGit.playStage([HEAD_ON_THE_START_TREE], () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [job], PIPELINE)[0]?.gate));
+  const gate = await recordedGit.playStage([HEAD_ON_THE_START_TREE], () => Promise.resolve(
+    BuildJobPass.observeBuildJobs(scene.context, [job], appliedPipelineOf(PIPELINE))[0]?.gate,
+  ));
   expect(gate).toMatchObject({ verdict: 'running', stepIndex: 0 });
   return JSON.parse(readFileSync(scene.gateRunFile, 'utf8'));
 }
@@ -97,19 +100,19 @@ async function buildManifestOf(target: string): Promise<unknown> {
 describe('a build job\'s gate run', () => {
   testWhenGitIsRecorded('on a proto-track runs the board\'s build gates', async () => {
     expect(await buildManifestOf(`${TRACK_BRANCH_PREFIX}${PROTO_TRACK_KEY}`)).toEqual({
-      version: 1, phase: 'build', phaseHash: PipelineUtil.phaseHashOf(PIPELINE, 'build'), prepare: [], gates: PIPELINE.gates
+      version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: PIPELINE.gates
     });
   });
 
   testWhenGitIsRecorded('on a normal track runs the board\'s build gates', async () => {
     expect(await buildManifestOf(`${TRACK_BRANCH_PREFIX}${NORMAL_TRACK_KEY}`)).toEqual({
-      version: 1, phase: 'build', phaseHash: PipelineUtil.phaseHashOf(PIPELINE, 'build'), prepare: [], gates: PIPELINE.gates
+      version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: PIPELINE.gates
     });
   });
 
   testWhenGitIsRecorded('on the main line runs the board\'s build gates', async () => {
     expect(await buildManifestOf('main')).toEqual({
-      version: 1, phase: 'build', phaseHash: PipelineUtil.phaseHashOf(PIPELINE, 'build'), prepare: [], gates: PIPELINE.gates
+      version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: PIPELINE.gates
     });
   });
 });
@@ -184,7 +187,7 @@ describe('a review that ran no gate', () => {
 
     settleAReviewThatRanNothing(scene);
 
-    expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(PipelineUtil.phaseHashOf(PIPELINE, 'review'));
+    expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
     expect(scene.board.greenIsCurrent('001', EXAMPLE_TREE, 'review')).toBe(true);
     expect(scene.board.jobById(scene.jobId)?.state).toBe('merging-main');
   });
@@ -194,7 +197,7 @@ describe('a review that ran no gate', () => {
 
     settleAReviewThatRanNothing(scene);
 
-    expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(PipelineUtil.phaseHashOf(PIPELINE, 'review'));
+    expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
     expect(scene.board.greenIsCurrent('001', EXAMPLE_TREE, 'review')).toBe(true);
   });
 
@@ -203,7 +206,7 @@ describe('a review that ran no gate', () => {
 
     settleAReviewThatRanNothing(scene);
 
-    expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(PipelineUtil.phaseHashOf(PIPELINE, 'review'));
+    expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
     expect(scene.board.greenIsCurrent('001', EXAMPLE_TREE, 'review')).toBe(true);
   });
 });
@@ -212,7 +215,7 @@ describe('a review whose gates ran and reported their cache', () => {
   const ranAndReported = (pipeline: Readonly<Pipeline>): JudgedGate => ({
     ...RAN_NOTHING,
     ran:          true,
-    manifest:     { ...PipelineUtil.gateRunStampOf(pipeline, 'review'), prepare: [], gates: [] },
+    manifest:     { ...AppliedPipelineUtil.gateRunStampOf(appliedPipelineOf(pipeline), 'review'), prepare: [], gates: [] },
     cacheReports: [{ gateName: 'tests', cacheReport: 'hit' }],
   });
   const gateRanFieldsOf = (board: Board): unknown[] => board.logRecordsSoFar().flatMap((record) => (record.kind === 'gate-ran' ? [record.fields] : []));

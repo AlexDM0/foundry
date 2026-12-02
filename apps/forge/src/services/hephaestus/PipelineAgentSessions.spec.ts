@@ -25,6 +25,7 @@ import { boardFixture }                                                         
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT }                               from '../../testing/ExamplePipelineAgent.ts';
 import { fakeAgentAdapter, fakeResultLine }                                                 from '../../testing/FakeAgentAdapter.ts';
 import { detailsLoggerOf }                                                                  from '../../testing/LoggedDetails.ts';
+import { appliedPipelineShapeOf }                                                           from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { RecordedGitStep }                                                             from '../../testing/RecordedGit.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit }                           from '../../testing/RecordedGit.ts';
 import { PIPELINE_AGENT_SNAPSHOT_FOLDER_NAME }                                              from '../../testing/RecordedGitScenarioCalls.ts';
@@ -314,7 +315,7 @@ test('an agent no record names advises on the stored pipeline, and a missing ins
 
   expect(facts?.mode).toBe('advise');
   expect(facts?.setup).toBeNull();
-  expect(facts?.storedPipeline).toEqual(board.pipeline());
+  expect(facts?.storedPipeline).toEqual(appliedPipelineShapeOf(board));
   expect(facts?.installedConstitution).toBeNull();
 });
 

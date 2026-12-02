@@ -2,8 +2,8 @@
  * The pipeline's `billing` behind the Talos boundary: subscription billing gives a session no API variable; API billing names the key variable
  * for Talos to copy, holds no key in any file, and with no key opens one decision instead of a session. No case calls the API.
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join }                                     from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join }                      from 'node:path';
 import {
   afterEach,
   beforeEach,
@@ -36,6 +36,7 @@ import { useRecordedGit }                                    from '../../src/tes
 import { RECORDED_FLOW_MAIN_LINE }                           from '../../src/testing/RecordedGitFlow.ts';
 import { type RecordedTalosStages, useRecordedTalosStages }  from '../../src/testing/RecordedTalosStages.ts';
 import { createScratchDirectory, removeScratchDirectory }    from '../../src/testing/ScratchWorkspace.ts';
+import { writeBoardSettingsChangedBy }                       from '../../src/testing/StoredPipelineRecords.ts';
 import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
 import { firstValueOf, waitUntil }                           from '../../src/testing/WaitUntil.ts';
 import { recordedLineOf }                                    from '../../src/testing/fake-agent/RecordedClaudeLines.ts';
@@ -107,9 +108,7 @@ function claudeBilledAdapter(steps: readonly FakeAgentStep[] = DEFAULT_FAKE_AGEN
 }
 
 function setBilling(billing: PipelineBilling | undefined): void {
-  const pipelinePath = join(requireWorkspace(repositoryDirectory).trackerDirectory, 'pipeline.json');
-  const pipeline = JSON.parse(readFileSync(pipelinePath, 'utf8')) as Record<string, unknown>;
-  writeFileSync(pipelinePath, `${JSON.stringify({ ...pipeline, ...(billing === undefined ? {} : { billing }) }, null, 2)}\n`);
+  writeBoardSettingsChangedBy(requireWorkspace(repositoryDirectory), (boardSettings) => ({ ...boardSettings, ...(billing === undefined ? {} : { billing }) }));
 }
 
 function drivePassWith(apiBillingKeyIsSet: boolean, requestOverrides: Partial<DrivePassRequest> = {}): DrivePass {

@@ -60,7 +60,7 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
     const resume = (ended.verdict === 'readable' ? ended.facts.resume : 0) + 1;
     if (resume > context.redHandoffResumes) return false;
     const folder = join(context.jobFolderOfId(jobId), RED_HANDOFF_FILES.staleGreenFolder);
-    const pipelineGate = AirlockReadings.redGateOf(board.pipeline(), red.step);
+    const pipelineGate = AirlockReadings.redGateOf(board.appliedPipeline(), red.step);
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, STALE_GREEN_LOG_FILE), `${red.step}\n${red.output}`);
     RedHandoff.writeRedHandoff(folder, {
@@ -136,7 +136,7 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
   async function settleTicketsAwaitingGreen(target: string): Promise<boolean> {
     if (context.dispatchIsStopped()) return false;
     // With no stored pipeline only a constitution commit uses the Airlock: no ticket is gated or queued.
-    const awaiting = await context.hold((hold) => (hold.board.pipeline() === null ? [] : hold.board.ticketsAwaitingGreenOf(target, targetOf, branchTreeOf)));
+    const awaiting = await context.hold((hold) => (hold.board.appliedPipeline() === null ? [] : hold.board.ticketsAwaitingGreenOf(target, targetOf, branchTreeOf)));
     let moved = false;
     for (const { ticketId } of awaiting) {
       const settled = await context.hold((hold) => {

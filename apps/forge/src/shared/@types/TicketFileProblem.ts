@@ -21,6 +21,7 @@ export type TicketFileProblem =
   | TicketValueProblem<'task-not-a-safe-whole-number'>
   | TicketValueProblem<'task-quoted'>
   | TicketValueProblem<'not-a-whole-number'>
+  | TicketValueProblem<'not-a-version-number'>
   | TicketValueProblem<'value-unknown'> & { readonly vocabulary: TicketFrontmatterVocabulary }
   | TicketValueProblem<'status-unknown'>
   | TicketValueProblem<'id-not-a-ticket-number'>
@@ -33,4 +34,6 @@ export type TicketFileProblem =
   | TicketValueProblem<'names-a-non-ticket-number'>
   | TicketValueProblem<'names-a-non-epic-key'>
   | TicketValueProblem<'names-a-non-public-domain'>
-  | TicketValueProblem<'content-hash-malformed'>;
+  | TicketValueProblem<'content-hash-malformed'>
+  /** A ticket of a forge before pipeline versions: it names no version it was filed under. */
+  | StoredFileProblem<'pipeline-version-missing'> & { readonly field: string };

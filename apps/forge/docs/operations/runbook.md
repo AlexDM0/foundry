@@ -538,7 +538,8 @@ Damage is rare, because every store write is an atomic rename. There are no back
 | `log.jsonl` | `The log cannot be read: <reason>`, exit 2. `decisions`, `incidents` and `status` still read. | Find the line with the command below, then repair it, or delete it if it holds nothing you need. Every bound is counted from this file, so a deleted line can change a count. |
 | A ticket | `ticket list` reports it malformed; it is skipped. | Repair the frontmatter in an editor. A file name and `id` that disagree, or a duplicate `id`, count as malformed. |
 | An epic | `epic list` reports it; refused `unreadable-file-in-the-way` when in the way | Repair or delete `<data>/epics/<key>.md`. |
-| `pipeline.json` | `gate` verbs refuse `malformed-pipeline`; the board reads no pipeline, so launches stop and `checks-not-set` opens | Repair it, or delete it and set gates again. Unknown keys are malformed. |
+| A pipeline version | `gate` verbs refuse `malformed-pipeline`; the board reads no pipeline, so launches stop and `checks-not-set` opens | A version is written once: set the pipeline up again with `pipeline setup --replace-unreadable`, whose Apply replaces every version file. Unknown keys are malformed. |
+| `pipeline-draft.json` | the draft's moves refuse `pipeline-draft-unreadable` | `pipeline discard` drops it. |
 | `hold-journal.json` | `malformed-hold-journal`, exit 2, on every write; `status` warns | Repair it to finish the write, or remove it to leave that write unfinished. Then compare `progress.json` with the tickets. |
 
 ```bash

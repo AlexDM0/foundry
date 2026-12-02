@@ -213,6 +213,10 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   board.setAgent(EXAMPLE_PIPELINE_AGENT, undefined, EVERY_BILLING_MODE_OFFERED, at);
   board.setTools([{ name: 'bun', path: '/opt/example/bin/bun' }], at);
   board.setReach(['/packages/shared'], at);
+  board.editPipelineDraft({
+    by: 'user', through: 'api', revision: null, edits: [{ kind: 'set-review-phase', enabled: true }]
+  }, () => null, at);
+  board.discardPipelineDraft(at);
   board.recordGateRan({ tree: '4b825dc642cb6eb9a060e54bf8d69288fbee4904', outcome: 'passed', cached: true }, at);
   board.recordPipelineStepsRan([{
     stepKind: 'gate', stepName: 'tests', runMilliseconds: 4200, ending: 'passed'

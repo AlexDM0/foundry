@@ -13,6 +13,7 @@ import {
   taskFixture,
   ticketFixture
 }                                  from '../../testing/BoardFixtures.ts';
+import { appliedPipelineShapeOf }  from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { LogRecord }          from './@types/LogRecord.ts';
 import type { TrackProposal }      from './@types/Track.ts';
 import type { BoardRefusalDetail } from './BoardRefusal.ts';
@@ -230,9 +231,7 @@ describe('a proposal realised at the move to committed', () => {
     withPipeline.board.setNoGates(CHANGED_AT);
     withPipeline.board.readyDraftTickets(['001'], () => [], CHANGED_AT);
     expect(withPipeline.board.trackFactsOf(PROPOSAL.epicKey)?.kind).toBe('proto');
-    expect(withPipeline.board.pipeline()).toEqual({
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-    });
+    expect(appliedPipelineShapeOf(withPipeline.board)).toMatchObject({ prepare: [], gates: [], phases: { build: [], review: [], merge: [] } });
   });
 });
 

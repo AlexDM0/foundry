@@ -826,7 +826,7 @@ async function serveInTheForeground(request: ForegroundRunRequest, crashPathReac
           agentProgramChecks,
         });
         ownBroker.publishState(read.state, TicketDocumentsAssembly.fingerprintsOf({
-          loadedRecords: read.board.ticketDocumentRecords(), tickets: read.board.tickets(), pipeline: read.board.pipeline(), jobs: read.board.jobs()
+          loadedRecords: read.board.ticketDocumentRecords(), tickets: read.board.tickets(), pipeline: read.board.appliedPipeline(), jobs: read.board.jobs()
         }));
         const monitorFacts = monitorFactsNow();
         if (monitorFacts !== null) ownMonitorStream.publish(MonitorSnapshotAssembly.monitorSnapshotOf({ ...read, hephaestus: monitorFacts, now: context.now() }));

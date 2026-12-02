@@ -20,7 +20,7 @@ const HEPHAESTUS_FORGE: SystemVersion = { major: 3, minor: 0 };
 const RESTARTING_FORGE: SystemVersion = { major: 4, minor: 0 };
 /** The forge that serves a ticket's spec and plan in the spec-then-plan route, and the pipeline's defaults in the board's limits. */
 const TICKET_DOCUMENTS_FORGE: SystemVersion = { major: 4, minor: 2 };
-/** The forge with one pipeline per board: the board names no entity, crossing stage or proto-track gate set. */
+/** The forge with one pipeline per board, kept as versions and one draft: the board names no entity, crossing stage or proto-track gate set. */
 const SINGLE_PIPELINE_FORGE: SystemVersion = { major: 6, minor: 0 };
 
 function endpointAddedIn(endpoint: string, version: number, introducedIn: SystemVersion): ForgeCompatibilityEntry {
@@ -53,4 +53,7 @@ export const FORGE_COMPATIBILITY_REGISTRY: readonly ForgeCompatibilityEntry[] = 
   endpointAddedIn('pictures', 1, VERSIONED_STREAMS_AND_PICTURES_ADDED_IN),
   endpointAddedIn('pictures/{pictureId}', 1, VERSIONED_STREAMS_AND_PICTURES_ADDED_IN),
   endpointAddedIn('tickets/{ticketId}/documents', 1, TICKET_DOCUMENTS_FORGE),
+  endpointAddedIn('pipeline/versions', 1, SINGLE_PIPELINE_FORGE),
+  endpointAddedIn('pipeline/versions/{versionNumber}', 1, SINGLE_PIPELINE_FORGE),
+  endpointAddedIn('pipeline/draft', 1, SINGLE_PIPELINE_FORGE),
 ];

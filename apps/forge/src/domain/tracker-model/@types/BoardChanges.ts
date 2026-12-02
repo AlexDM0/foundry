@@ -1,16 +1,16 @@
 /** What the Board's changes take and give back. Every change that logs returns the records it logged, in order. */
-import type { Concurrency }                  from './Concurrency.ts';
-import type { Decision, DecisionAnswer }     from './Decision.ts';
-import type { Draft }                        from './Draft.ts';
-import type { Epic }                         from './Epic.ts';
-import type { GateProfileRun }               from './GateProfile.ts';
-import type { Incident }                     from './Incident.ts';
-import type { Job }                          from './Job.ts';
-import type { LogRecord, LogRecordFieldsOf } from './LogRecord.ts';
-import type { Pipeline }                     from './Pipeline.ts';
-import type { PipelineSetup }                from './PipelineSetup.ts';
-import type { PlaybookStep }                 from './PlaybookStep.ts';
-import type { Task, TaskStatus }             from './Task.ts';
+import type { Concurrency }                                                 from './Concurrency.ts';
+import type { Decision, DecisionAnswer }                                    from './Decision.ts';
+import type { Draft }                                                       from './Draft.ts';
+import type { Epic }                                                        from './Epic.ts';
+import type { GateProfileRun }                                              from './GateProfile.ts';
+import type { Incident }                                                    from './Incident.ts';
+import type { Job }                                                         from './Job.ts';
+import type { LogRecord, LogRecordFieldsOf }                                from './LogRecord.ts';
+import type { AppliedPipeline, PipelineDraftRecord, PipelineVersionRecord } from './Pipeline.ts';
+import type { PipelineSetup }                                               from './PipelineSetup.ts';
+import type { PlaybookStep }                                                from './PlaybookStep.ts';
+import type { Task, TaskStatus }                                            from './Task.ts';
 import type {
   AgentEffort,
   AgentModel,
@@ -219,8 +219,19 @@ export interface HephaestusStateSet extends Logged {
   previousState: HephaestusState;
 }
 
+/** The pipeline the board runs after a `gate` verb, with the board settings. */
 export interface PipelineChanged extends Logged {
-  pipeline: Pipeline;
+  appliedPipeline: AppliedPipeline;
+}
+
+/** The pipeline's one draft as an edit or a discard left it: `null` once dropped. */
+export interface PipelineDraftChanged extends Logged {
+  draft: PipelineDraftRecord | null;
+}
+
+/** The version an update or a rollback applied. */
+export interface PipelineVersionApplied extends Logged {
+  version: PipelineVersionRecord;
 }
 
 /** The record as the move left it; after a start over, the record that was removed. */

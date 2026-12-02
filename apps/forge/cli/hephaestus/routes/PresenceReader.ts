@@ -53,15 +53,14 @@ function presenceAnswerOf(source: PresenceSource, servedGeneration: number | nul
   const { startClassification } = record;
   if (startClassification === null) return STARTING_ANSWER;
   const {
-    progress, listing, epicListing, draftListing, storedLog, pipelineReading
+    progress, listing, epicListing, draftListing, storedLog, pipelineRecords
   } = boardReads.requireBoard();
-  const pipeline = pipelineReading.verdict === 'readable' ? pipelineReading.pipeline : null;
   const heartbeatReading = Presence.readHeartbeat(files);
   const document = PresenceDocumentAssembly.presenceDocumentOf({
     presence:        { ...record, startClassification },
     heartbeat:       heartbeatReading.verdict === 'read' ? heartbeatReading.record : null,
     liveTalosRecord: PresenceStatus.liveTalosRecordOf(ports, workspace),
-    board:           readingBoardOf(progress, listing.tickets, epicListing.epics, draftListing.drafts, storedLog.records, pipeline),
+    board:           readingBoardOf(progress, listing.tickets, epicListing.epics, draftListing.drafts, storedLog.records, pipelineRecords),
     limits:          LIFECYCLE_LIMITS,
     crashLogs:       readableCrashLogsOf(files, unreadableBoardFiles),
   });

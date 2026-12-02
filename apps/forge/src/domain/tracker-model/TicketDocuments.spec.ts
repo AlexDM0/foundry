@@ -520,7 +520,7 @@ describe('approvals', () => {
     expect(textOfHead(board, 'plan')).toContain('apps/web/src/Total.ts');
   });
 
-  test('with the review off a proposal still open from before applies at the agent\'s ready, before the pipeline approves the head', () => {
+  test('a later version that turns the plan review off leaves a ticket filed before it under review: its open proposal waits for User', () => {
     const fixture = boardWithApprovedSpec({ approvals: { spec: false } });
     const documents = fixture.board.ticketDocuments();
     documents.propose('004', 'plan', 'J5', planFirstWrite(1), 'c2', judgesWith(), AT);
@@ -531,9 +531,10 @@ describe('approvals', () => {
 
     const ready = documents.markReady('004', 'plan', 'c3', judgesWith(), AT, 1);
 
-    expect(documents.documentOf('004', 'plan')?.proposals.map((proposal) => proposal.state)).toEqual(['applied', 'applied']);
-    expect(documents.documentOf('004', 'plan')?.approvals).toEqual([expect.objectContaining({ number: 2, by: 'pipeline', onSpecNumber: 1 })]);
-    expect(ready.logged.map((record) => record.kind)).toContain('ticket-committed');
+    expect(fixture.board.appliedPipelineVersion()?.versionNumber).toBe(2);
+    expect(documents.documentOf('004', 'plan')?.proposals.map((proposal) => proposal.state)).toEqual(['applied', 'proposed']);
+    expect(documents.documentOf('004', 'plan')?.approvals).toEqual([]);
+    expect(ready.logged.map((record) => record.kind)).not.toContain('ticket-committed');
   });
 
   test('a plan the agent wrote for an older spec is out of date once a newer spec is approved, and its agent\'s ready approves it on that older spec', () => {

@@ -29,6 +29,7 @@ import {
 import type { BoardRecords }        from './BoardRecords.ts';
 import { BoardRefusal }             from './BoardRefusal.ts';
 import type { Jobs }                from './Jobs.ts';
+import type { PipelineDraftMoves }  from './PipelineDraftMoves.ts';
 import type { PipelineSetupRecord } from './PipelineSetupRecord.ts';
 import type { TrackerChanges }      from './TrackerChanges.ts';
 import {
@@ -43,8 +44,9 @@ import {
   SETUP_QUESTION_ID_PREFIX,
   SETUP_QUESTION_OPTION_LETTERS
 } from './constants/PipelineSetupVocabulary.ts';
-import { PipelineSetupUtil } from './utils/PipelineSetupUtil.ts';
-import { PipelineUtil }      from './utils/PipelineUtil.ts';
+import { PipelineFromDefinitionUtil } from './utils/PipelineFromDefinitionUtil.ts';
+import { PipelineSetupUtil }          from './utils/PipelineSetupUtil.ts';
+import { PipelineUtil }               from './utils/PipelineUtil.ts';
 
 /** The steps an update or advise record opens with: everything before Apply is already set. */
 const UPDATE_STEP_STATES: Readonly<PipelineSetupStepStates> = {
@@ -82,18 +84,21 @@ export class PipelineSetups {
     private readonly setupRecord: PipelineSetupRecord,
     private readonly trackerChanges: TrackerChanges,
     private readonly jobRules: Jobs,
+    private readonly pipelineDraftMoves: PipelineDraftMoves,
   ) {}
 
   /**
-   * Refuses `setup-in-progress` beside an open record. A first setup starts with its agent: it opens at the billing step, or, started with
-   * one of the agent's ways to bill too, at the research; an update or advise record starts from the stored pipeline at the design.
+   * Refuses `setup-in-progress` beside an open record, and `pipeline-draft-open` beside the one draft with changes. A first setup starts
+   * with its agent: it opens at the billing step, or, started with one of the agent's ways to bill too, at the research; an update or
+   * advise record starts from the stored pipeline at the design.
    */
   openSetup(opening: PipelineSetupOpening, at: string): PipelineSetupChanged {
     const reading = this.records.pipelineSetupReading;
     if (reading.verdict === 'malformed') throw new BoardRefusal({ reason: 'pipeline-setup-unreadable', problem: reading.problem });
     if (reading.verdict === 'readable') throw new BoardRefusal({ reason: 'setup-in-progress', setupId: reading.setup.setupId });
-    const stored = this.records.pipeline;
+    const stored = PipelineFromDefinitionUtil.setupShapeOf(this.records.appliedPipeline());
     if (opening.mode !== 'setup' && stored === null) throw new BoardRefusal({ reason: 'no-pipeline-to-update', mode: opening.mode });
+    this.pipelineDraftMoves.makeRoomForASetupsDraft();
 
     const isUpdate = opening.mode !== 'setup';
     const opensAtBilling = !isUpdate && opening.billing === null;
@@ -169,7 +174,7 @@ export class PipelineSetups {
    */
   agentChangeBillingOf(agent: PipelineAgent, billing: PipelineBilling | undefined, offeredBillingModesOf: OfferedBillingModesOf): PipelineBilling | undefined {
     if (billing !== undefined) return offeredBillingCopyOf(null, billing, agent, offeredBillingModesOf);
-    const storedBilling = this.records.pipeline?.billing;
+    const storedBilling = this.records.appliedPipeline()?.boardSettings.billing;
     if (storedBilling !== undefined) offeredBillingCopyOf(null, storedBilling, agent, offeredBillingModesOf);
     const reading = this.records.pipelineSetupReading;
     if (reading.verdict === 'readable' && reading.setup.mode !== 'setup' && reading.setup.billing !== null) {
@@ -377,13 +382,13 @@ export class PipelineSetups {
    */
   setAgent(agent: PipelineAgent, billing: PipelineBilling | undefined, offeredBillingModesOf: OfferedBillingModesOf, at: string): Logged {
     const setup = this.setupRecord.openSetupRecord();
-    if (this.records.pipeline === null && setup !== null) {
+    if (this.records.appliedPipeline() === null && setup !== null) {
       if (billing !== undefined) this.requireSetupBillingOffered(setup.setupId, agent, billing, offeredBillingModesOf);
       const changed = this.recordSetupAgent(setup.setupId, agent, offeredBillingModesOf, at);
       const billed = billing === undefined ? [] : this.setSetupBilling(setup.setupId, billing, offeredBillingModesOf, at).logged;
       return { logged: [...changed.logged, ...billed, ...this.jobRules.retryNotLaunched(at).logged] };
     }
-    const keptBilling = this.records.pipeline === null ? undefined : this.agentChangeBillingOf(agent, billing, offeredBillingModesOf);
+    const keptBilling = this.records.appliedPipeline() === null ? undefined : this.agentChangeBillingOf(agent, billing, offeredBillingModesOf);
     const changed = this.trackerChanges.setAgent(agent, keptBilling, at);
     const followed = this.followAgentChange(agent, keptBilling, offeredBillingModesOf, at);
     return { logged: [...changed.logged, ...followed, ...this.jobRules.retryNotLaunched(at).logged] };

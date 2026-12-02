@@ -22,10 +22,23 @@ import type { Jobs }                                                            
 import type { PipelineSetupRecord }                                                     from './PipelineSetupRecord.ts';
 import type { TrackerChanges }                                                          from './TrackerChanges.ts';
 import { PIPELINE_APPLIED_DECISION_REASON }                                             from './constants/DecisionAndIncidentVocabulary.ts';
+import { NO_IDENTIFIERS_ISSUED }                                                        from './constants/PipelineDefaults.ts';
 import { INTERRUPTED_APPLY_REASON, PENDING_APPLY_REQUEST_STATES, PIPELINE_SETUP_STEPS } from './constants/PipelineSetupVocabulary.ts';
 import { PipelineChangeUtil }                                                           from './utils/PipelineChangeUtil.ts';
+import { PipelineDefinitionOfPipelineUtil }                                             from './utils/PipelineDefinitionOfPipelineUtil.ts';
+import { PipelineDefinitionUtil }                                                       from './utils/PipelineDefinitionUtil.ts';
+import { PipelineFromDefinitionUtil }                                                   from './utils/PipelineFromDefinitionUtil.ts';
 import { PipelineSetupUtil }                                                            from './utils/PipelineSetupUtil.ts';
 import { PipelineUtil }                                                                 from './utils/PipelineUtil.ts';
+
+/**
+ * The hash a pipeline has as the store reads it back once stored, every default named, so a draft compares with the stored pipeline
+ * whether either was read from the store or not; names in a setup's draft never repeat, so no identifier changes it.
+ */
+function storedFormHashOf(applied: Readonly<Pipeline>): string {
+  const firstSetupBase = { definition: PipelineDefinitionUtil.defaultDefinitionOf(), identifiersIssued: { ...NO_IDENTIFIERS_ISSUED } };
+  return PipelineUtil.contentHashOf(PipelineDefinitionOfPipelineUtil.storedFormOf(applied, firstSetupBase));
+}
 
 /** The constitution text the draft holds, or `null` when it holds none, which main matches only by holding no file either. */
 function draftConstitutionTextOf(setup: Readonly<PipelineSetup>): string | null {
@@ -99,10 +112,10 @@ export class PipelineSetupApplies {
     const applied = this.appliedPipelineOf(setup, finishing);
     this.refuseMovedPipeline(setup, applied);
 
-    const base   = this.records.pipeline ?? PipelineUtil.minimalPipelineOf();
+    const base   = PipelineFromDefinitionUtil.setupShapeOf(this.records.appliedPipeline()) ?? PipelineUtil.minimalPipelineOf();
     const constitutionTextChanged = (setup.constitution?.baseBlob ?? null) !== (finishing.mainConstitution?.blob ?? null);
     const fields = PipelineChangeUtil.changedFieldNamesOf(base, applied, constitutionTextChanged);
-    this.trackerChanges.applyPipeline(applied);
+    this.trackerChanges.applyPipeline(applied, at);
     this.storeConstitutionSources(setup, finishing.mainConstitution);
     const logged = this.decisionRules.decisions().filter((decision) => decision.kind === 'checks-not-set')
       .flatMap((decision) => this.decisionRules.withdrawDecision(decision.id, PIPELINE_APPLIED_DECISION_REASON, at).logged);
@@ -132,10 +145,10 @@ export class PipelineSetupApplies {
    */
   finishHalfAppliedSetup(reading: ApplyMainReading, at: string): PipelineApplyChanged | null {
     const setup  = this.setupRecord.openSetupRecord();
-    const stored = this.records.pipeline;
+    const stored = PipelineFromDefinitionUtil.setupShapeOf(this.records.appliedPipeline());
     if (setup === null || stored === null || !mainHoldsTheDraftText(setup, reading.mainConstitution)) return null;
     const storedHash = PipelineUtil.contentHashOf(stored);
-    if (storedHash === setup.baseContentHash || storedHash !== PipelineUtil.contentHashOf(this.appliedPipelineOf(setup, reading))) return null;
+    if (storedHash === setup.baseContentHash || storedFormHashOf(stored) !== storedFormHashOf(this.appliedPipelineOf(setup, reading))) return null;
     return this.finishApply(setup.setupId, {
       ...reading, draftRevision: setup.draftRevision, resumesBoard: setup.applyRequest?.resumesBoard ?? false, constitutionCommit: null
     }, at);
@@ -218,9 +231,10 @@ export class PipelineSetupApplies {
   /** Whether the stored pipeline is neither the record's base nor its draft as applied on what main holds: stage 2 would refuse it. */
   storedPipelineMovedSince(setupId: string, reading: ApplyMainReading): boolean {
     const setup  = this.setupRecord.requireOpenSetup(setupId);
-    const stored = this.records.pipeline;
+    const stored = PipelineFromDefinitionUtil.setupShapeOf(this.records.appliedPipeline());
     const contentHash = stored === null ? null : PipelineUtil.contentHashOf(stored);
-    return contentHash !== setup.baseContentHash && contentHash !== PipelineUtil.contentHashOf(this.appliedPipelineOf(setup, reading));
+    if (stored === null || contentHash === setup.baseContentHash) return contentHash !== setup.baseContentHash;
+    return storedFormHashOf(stored) !== storedFormHashOf(this.appliedPipelineOf(setup, reading));
   }
 
   /**
@@ -309,9 +323,9 @@ export class PipelineSetupApplies {
 
   /** The stored pipeline must be the record's base, or this draft as applied: a `gate` verb since the record opened refuses. */
   private refuseMovedPipeline(setup: Readonly<PipelineSetup>, applied: Readonly<Pipeline>): void {
-    const stored      = this.records.pipeline;
+    const stored      = PipelineFromDefinitionUtil.setupShapeOf(this.records.appliedPipeline());
     const contentHash = stored === null ? null : PipelineUtil.contentHashOf(stored);
-    if (contentHash === setup.baseContentHash || contentHash === PipelineUtil.contentHashOf(applied)) return;
+    if (contentHash === setup.baseContentHash || (stored !== null && storedFormHashOf(stored) === storedFormHashOf(applied))) return;
     throw new BoardRefusal({
       reason: 'pipeline-moved', setupId: setup.setupId, baseContentHash: setup.baseContentHash, contentHash
     });

@@ -161,6 +161,11 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   },
   'pipeline-draft-undo':    { kind: 'pipeline-draft-undo', setupId: 'S1', editId: 'E1' },
   'pipeline-draft-discard': { kind: 'pipeline-draft-discard', setupId: 'S1' },
+  'pipeline-edit':          { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }] },
+  'pipeline-edit-check':    { kind: 'pipeline-edit-check', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }] },
+  'pipeline-update':        { kind: 'pipeline-update' },
+  'pipeline-discard':       { kind: 'pipeline-discard' },
+  'pipeline-rollback':      { kind: 'pipeline-rollback', versionNumber: 1 },
   'gate-profile-start':     {
     kind: 'gate-profile-start', setupId: 'S1', gateName: 'test', phase: 'merge'
   },

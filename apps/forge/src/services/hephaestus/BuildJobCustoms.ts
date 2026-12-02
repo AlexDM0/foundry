@@ -4,6 +4,7 @@
  */
 import type { Job }                                    from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                                  from '../../domain/tracker-model/Board.ts';
+import { AppliedPipelineUtil }                         from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { TicketLineUtil }                              from '../../domain/tracker-model/utils/TicketLineUtil.ts';
 import { WorktreesFolder }                             from '../../shared/WorktreesFolder.ts';
 import type { CustomsSubject }                         from '../lifecycle/@types/CustomsSubject.ts';
@@ -52,7 +53,7 @@ function verifyAndRoute(hold: HoldContext, job: Readonly<Job>, observation: Buil
     return;
   }
   const { projectPrefix } = WorktreeJobs.projectLocationOfContext(hold.context);
-  const pipeline = board.pipeline();
+  const pipeline = board.appliedPipeline();
   const lineBranches = { mainLine: hold.context.mainLine, trackBranchPrefix: hold.context.branchNames.trackBranchPrefix };
   const projectScope = JobPipelines.projectScopeOf(projectPrefix, pipeline);
   const subject: CustomsSubject = {
@@ -70,8 +71,8 @@ function verifyAndRoute(hold: HoldContext, job: Readonly<Job>, observation: Buil
     logRecords:               board.logRecordsSoFar(),
     launchSnapshot:           start.launchSnapshot,
     refMovesAllowed:          refMovesAllowedFor(hold.context, board, job),
-    gates:                    pipeline?.gates ?? [],
-    instructionFiles:         InstructionFiles.trackedInstructionPathsOf(pipeline, projectPrefix),
+    gates:                    pipeline === null ? [] : AppliedPipelineUtil.runGatesOf(pipeline),
+    instructionFiles:         InstructionFiles.trackedInstructionPathsOf(InstructionFiles.trackedConstitutionPathOf(board), projectPrefix),
     // A track-merge ticket's own work is judged past its fork point, the track's branch, with the main tip it merged left out.
     target:                   lineMerge === null ? job.target ?? hold.context.mainLine : TicketLineUtil.baseBranchOf(board.ticketLineOf(ticket.frontmatter.id), lineBranches),
     ...(lineMerge === null ? {} : { mergedLineTip: lineMerge.mergedTip }),

@@ -1,0 +1,80 @@
+/**
+ * The kinds of edit of the pipeline's one draft, each a closed shape that carries whole values: one saved dialog or one direct action. A
+ * command carries one or more and counts as one change.
+ */
+import type { AgentStepKey } from '../constants/PipelineDefaults.ts';
+import type {
+  AppliedThrough,
+  CodeApprover,
+  DraftAuthor,
+  GateDefinition,
+  GateId,
+  PrepareStep,
+  PrepareStepId,
+  StepKey,
+  TicketRoute
+} from './Pipeline.ts';
+import type { AgentEffort, AgentModel } from './Ticket.ts';
+
+
+export type GateStepKey = Extract<StepKey, 'build-gates' | 'review-gates' | 'airlock-merge'>;
+
+/** The approvals with a switch of their own; Approve the code has none, its switch is who approves the code. */
+export type SwitchableApprovalStepKey = Extract<StepKey, 'approve-the-spec' | 'approve-the-plan-and-test-criteria' | 'approve-the-ticket'>;
+
+export type ApprovalStepKey = SwitchableApprovalStepKey | Extract<StepKey, 'approve-the-code'>;
+
+/** A gate's fields as its dialog shows them: all but the id forge issues and the mark only `gate add --forge-only` sets. */
+export type GateFields = Omit<GateDefinition, 'gateId' | 'forgeOnly'>;
+
+export type PrepareStepFields = Omit<PrepareStep, 'prepareStepId'>;
+
+/**
+ * A saved agent step's dialog. The Ticket step carries no model or effort, which run nothing yet and keep their stored pair; Re-review alone
+ * carries its threshold.
+ */
+export interface SaveAgentStepEdit {
+  kind:            'save-agent-step';
+  stepKey:         AgentStepKey;
+  name:            string;
+  model?:          AgentModel;
+  effort?:         AgentEffort;
+  thresholdLines?: number;
+}
+
+/** A saved gate step's dialog; Airlock merge alone carries the threshold of the re-review after a conflict. */
+export interface SaveGateStepEdit {
+  kind:                                 'save-gate-step';
+  stepKey:                              GateStepKey;
+  name:                                 string;
+  placedGateIds:                        GateId[];
+  reReviewAfterConflictThresholdLines?: number;
+}
+
+export type DraftEdit =
+  | { kind: 'set-ticket-route'; route: TicketRoute }
+  | { kind: 'set-review-phase'; enabled: boolean }
+  | { kind: 'set-code-approver'; codeApprover: CodeApprover }
+  | { kind: 'set-step-switch'; stepKey: SwitchableApprovalStepKey; enabled: boolean }
+  | SaveAgentStepEdit
+  | SaveGateStepEdit
+  | { kind: 'save-approval-step'; stepKey: ApprovalStepKey; name: string }
+  /** A new gate, placed last in `placeInGateStep`, or nowhere; `forgeOnly` is sent only by `gate add --forge-only`. */
+  | { kind: 'define-gate'; gate: GateFields; placeInGateStep: GateStepKey | null; forgeOnly?: boolean }
+  /** `forgeOnly` absent keeps the stored mark, so a dialog's Save never clears it. */
+  | { kind: 'save-gate'; gateId: GateId; gate: GateFields; forgeOnly?: boolean }
+  /** Its placements go with it. */
+  | { kind: 'remove-gate'; gateId: GateId }
+  | { kind: 'add-prepare-step'; prepareStep: PrepareStepFields }
+  | { kind: 'save-prepare-step'; prepareStepId: PrepareStepId; prepareStep: PrepareStepFields }
+  | { kind: 'remove-prepare-step'; prepareStepId: PrepareStepId }
+  /** Every prepare step's id, in the new order: the `gate` verbs' reorder, which no screen offers. */
+  | { kind: 'order-prepare-steps'; prepareStepIds: PrepareStepId[] };
+
+/** One command's edits of the draft: who made them, through which channel, and the revision they were made on, `null` for a `gate` verb. */
+export interface PipelineDraftEditRequest {
+  by:       DraftAuthor;
+  through:  AppliedThrough;
+  revision: number | null;
+  edits:    readonly DraftEdit[];
+}

@@ -173,5 +173,20 @@
     "case": "a contentHash that is not sixteen hex digits",
     "stored": "---\nid: \"004\"\ntitle: \"Fix the export dialog\"\ntype: \"bug\"\nstatus: \"committed\"\nfiled: \"2026-09-18T09:00:00+02:00\"\nupdated: \"2026-09-18T09:00:00+02:00\"\nstarted: null\nfinished: null\ndelivered: null\nabandonedAt: null\ntask: null\ncontentHash: \"abc\"\n---\n# 004 — Fix the export dialog\n",
     "sentence": "`contentHash` is not a content hash of sixteen hex digits: abc"
+  },
+  {
+    "case": "a ticket of a forge before pipeline versions, which names no version it was filed under",
+    "stored": "---\nid: \"004\"\ntitle: \"Fix the export dialog\"\ntype: \"bug\"\nstatus: \"committed\"\nfiled: \"2026-09-18T09:00:00+02:00\"\nupdated: \"2026-09-18T09:00:00+02:00\"\nstarted: null\nfinished: null\ndelivered: null\nabandonedAt: null\ntask: null\n---\n# 004 — Fix the export dialog\n",
+    "sentence": "`pipelineVersion` is missing, so the ticket names no pipeline version it was filed under; if an earlier forge wrote it, run `forge update` with a release that still reads it, then use this one"
+  },
+  {
+    "case": "a pipelineVersion written in quotes",
+    "stored": "---\nid: \"004\"\ntitle: \"Fix the export dialog\"\ntype: \"bug\"\nstatus: \"committed\"\nfiled: \"2026-09-18T09:00:00+02:00\"\nupdated: \"2026-09-18T09:00:00+02:00\"\nstarted: null\nfinished: null\ndelivered: null\nabandonedAt: null\ntask: null\npipelineVersion: \"2\"\n---\n# 004 — Fix the export dialog\n",
+    "sentence": "`pipelineVersion` is quoted, but a pipeline version is a whole number written without quotes: \"2\""
+  },
+  {
+    "case": "a pipelineVersion below 1",
+    "stored": "---\nid: \"004\"\ntitle: \"Fix the export dialog\"\ntype: \"bug\"\nstatus: \"committed\"\nfiled: \"2026-09-18T09:00:00+02:00\"\nupdated: \"2026-09-18T09:00:00+02:00\"\nstarted: null\nfinished: null\ndelivered: null\nabandonedAt: null\ntask: null\npipelineVersion: 0\n---\n# 004 — Fix the export dialog\n",
+    "sentence": "`pipelineVersion` is not a pipeline version, which counts from 1: 0"
   }
 ]

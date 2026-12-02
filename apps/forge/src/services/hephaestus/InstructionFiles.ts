@@ -1,5 +1,5 @@
 /**
- * The instruction files the pipeline names for a role, each entry resolved to a path; an empty list reads the role's built-in brief. A
+ * The instruction files a role reads, its default list until a version holds one per agent, each entry resolved to a path. A
  * tracked file is read from the main line, never from a ticket's branch. Paths here are the project's, mapped to the repository's only where
  * git is asked, and git runs at the repository's root.
  */
@@ -15,6 +15,7 @@ import {
   type PipelineAgentRole
 } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { MainConstitutionReading, PipelineSetup } from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { Board }                                  from '../../domain/tracker-model/Board.ts';
 import { PipelineUtil }                                from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { readCurrentBranch }                           from '../../lib/git/BranchIntegration.ts';
 import { GitProcess }                                  from '../../lib/git/GitProcess.ts';
@@ -69,8 +70,20 @@ function instructionRoleOf(job: Readonly<Job>): PipelineAgentRole | null {
   return LaunchSettings.pipelineRoleOf(job) ?? (job.kind === 'review' ? 'reviewer' : null);
 }
 
-function instructionPathOf(pipeline: Readonly<Pipeline> | null, entry: Readonly<InstructionEntry>): string {
-  if (entry.kind === 'constitution') return pipeline?.constitution?.path ?? CONSTITUTION_DEFAULT_PATH;
+/** The path an entry names in a pipeline of the setup's draft shape: a draft's own constitution, else the one agents read on the board. */
+function instructionPathOf(pipeline: Readonly<Pipeline> | null, entry: Readonly<InstructionEntry>, trackedConstitutionPath: string | null): string {
+  if (entry.kind === 'constitution') return pipeline?.constitution?.path ?? trackedConstitutionPath ?? CONSTITUTION_DEFAULT_PATH;
+  return appliedInstructionPathOf(entry, null);
+}
+
+/** The tracked constitution agents read: `CONSTITUTION.md` once an Apply stored it, else none, and the installed default is read. */
+function trackedConstitutionPathOf(board: Pick<Board, 'constitutionIsTracked'>): string | null {
+  return board.constitutionIsTracked() ? CONSTITUTION_FILE_PATH : null;
+}
+
+/** The path an entry names on the applied pipeline, whose constitution is the tracked one, if any. */
+function appliedInstructionPathOf(entry: Readonly<InstructionEntry>, trackedConstitutionPath: string | null): string {
+  if (entry.kind === 'constitution') return trackedConstitutionPath ?? CONSTITUTION_DEFAULT_PATH;
   if (entry.kind === 'default-brief') return defaultInstructionPathOf(entry.role);
   return entry.path;
 }
@@ -84,10 +97,10 @@ function isDataFolderPath(path: string): boolean {
   return path.startsWith(`${PRODUCT_NAMES.DATA_FOLDER}/`);
 }
 
-function namedInstructionPathsOf(pipeline: Readonly<Pipeline> | null): string[] {
-  const listedPaths = PIPELINE_AGENT_ROLES.flatMap((role) => PipelineUtil.resolvedInstructionsOf(pipeline, role))
-    .map((entry) => instructionPathOf(pipeline, entry));
-  return [...(pipeline?.constitution === undefined ? [] : [pipeline.constitution.path]), ...listedPaths];
+function namedInstructionPathsOf(trackedConstitutionPath: string | null): string[] {
+  const listedPaths = PIPELINE_AGENT_ROLES.flatMap((role) => PipelineUtil.resolvedInstructionsOf(null, role))
+    .map((entry) => appliedInstructionPathOf(entry, trackedConstitutionPath));
+  return [...(trackedConstitutionPath === null ? [] : [trackedConstitutionPath]), ...listedPaths];
 }
 
 /**
@@ -95,8 +108,8 @@ function namedInstructionPathsOf(pipeline: Readonly<Pipeline> | null): string[] 
  * repository paths, as the checks-definition check (`checksDefinitionUnchanged`) compares them with git's; `projectPrefix` is
  * `ProjectLocation.projectPrefix`, `''` at the root.
  */
-function trackedInstructionPathsOf(pipeline: Readonly<Pipeline> | null, projectPrefix = ''): string[] {
-  const trackedProjectPaths = namedInstructionPathsOf(pipeline).filter((path) => !isDataFolderPath(path));
+function trackedInstructionPathsOf(trackedConstitutionPath: string | null, projectPrefix = ''): string[] {
+  const trackedProjectPaths = namedInstructionPathsOf(trackedConstitutionPath).filter((path) => !isDataFolderPath(path));
   return [...new Set(trackedProjectPaths.map((projectPath) => ProjectPathsUtil.toRepositoryPath(projectPrefix, projectPath)))];
 }
 
@@ -163,13 +176,13 @@ function lineEndedTextOf(text: string): string {
 function readingFor(
   projectDirectory: string,
   mainLine: string,
-  pipeline: Readonly<Pipeline> | null,
+  trackedConstitutionPath: string | null,
   job: Readonly<Job>,
   setup: Readonly<PipelineSetup> | null = null,
 ): InstructionReading {
   const role = instructionRoleOf(job);
   if (role === null) return { verdict: 'read', text: '', files: [] };
-  const entries = PipelineUtil.resolvedInstructionsOf(pipeline, role);
+  const entries = PipelineUtil.resolvedInstructionsOf(null, role);
   if (entries.length === 0) return builtInBriefReadingOf(role);
   const draftConstitution = role === 'pipelineAgent' ? draftConstitutionOf(setup, job) : null;
   const texts: string[] = [];
@@ -179,7 +192,7 @@ function readingFor(
       if (draftConstitution.markdown !== null) texts.push(lineEndedTextOf(draftConstitution.markdown));
       continue;
     }
-    const path = instructionPathOf(pipeline, entry);
+    const path = appliedInstructionPathOf(entry, trackedConstitutionPath);
     const text = fileTextOf(projectDirectory, mainLine, path);
     if (text === null) return { verdict: 'instructions-missing', path };
     texts.push(lineEndedTextOf(text));
@@ -225,5 +238,6 @@ export const InstructionFiles = Object.freeze({
   fileTextOf,
   fileTextReadingOf,
   mainConstitutionOf,
-  mainConstitutionAt
+  mainConstitutionAt,
+  trackedConstitutionPathOf,
 });

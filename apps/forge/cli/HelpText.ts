@@ -559,8 +559,8 @@ never carries it.
                               it in the monitor folder's config.json, kept as the path names it;
                               one that does not run is refused at exit 1 with nothing written.
 
-  gate list [--json]          The board's gate pipeline, stored in <data>/pipeline.json beside
-                              progress.json and never tracked. Read-only, no lock. --json prints
+  gate list [--json]          The board's gate pipeline, the applied version of
+                              <data>/pipeline-versions/, never tracked. Read-only, no lock. --json prints
                               {pipelineIsSet, contentHash, phaseHashes, prepare, gates}, and
                               version, phases, review, airlock, constitution, agents, approvals and
                               reach when stored; with no pipeline pipelineIsSet is false, both hashes
@@ -589,9 +589,11 @@ never carries it.
   gate none [--json]          Store an empty gate list on purpose: the board counts it as set, so
                               no checks-not-set decision opens, and a landing runs no gate.
   gate remove <name> [--json] Remove the gate <name>; an unknown one is refused at exit 1.
-                              Every write takes the lock, is accepted with tickets in flight, and
-                              refuses a malformed or older pipeline.json at exit 1 rather than
-                              overwrite it. Each row records its gate phase and that phase's hash
+                              Every write takes the lock, edits the pipeline's one draft and
+                              applies it as the next version, with any other change the draft
+                              holds, is accepted with tickets in flight, and refuses a malformed
+                              or older pipeline at exit 1 rather than build on it; a name more
+                              than one gate holds is refused (names-more-than-one-gate). Each row records its gate phase and that phase's hash
                               at its next gate run. --json prints {pipeline, contentHash,
                               phaseHashes}.
   gate approval tickets|merge|spec|plan on|off [--json]
@@ -868,15 +870,11 @@ never carries it.
 
   pipeline setup --agent machine|<path> [--billing subscription|api] [--max-budget-usd <n>]
                  [--replace-unreadable] [--json]
-  pipeline update [--json]
   pipeline billing <S> subscription|api [--max-budget-usd <n>] [--json]
   pipeline agent <S> machine|<path> [--json]
   pipeline continue <S> <step> [--json]
   pipeline answer <S> <Q> <letters>... | -- <text> [--json]
   pipeline constitution <S> --revision <n> [--file <path>|-] [--sources <source>,…|none] [--json]
-  pipeline edit <S> --revision <n> --set <field>=<JSON value>... [--json]
-  pipeline undo <S> <E> [--json]
-  pipeline discard <S> [--json]
   pipeline check <S> [--json]
   pipeline start-over <S> [--json]
   pipeline resume <S> [--json]
@@ -887,33 +885,46 @@ never carries it.
                               program, the machine's or a path, run once first, at the billing
                               step, or with --billing past it with its pipeline agent started
                               (--replace-unreadable lets its Apply write over an unreadable
-                              pipeline.json), update one on the stored pipeline. billing chooses
-                              one of the ways the record's agent bills; agent changes the program
-                              the record's pipeline agent runs, and asks the billing again when
-                              the new agent does not bill that way; continue completes the
-                              current step (agent, billing, research, constitution, design), and
-                              the billing step's continue starts the pipeline agent; answer
-                              answers a setup question;
+                              pipeline, every version file of it). billing chooses one of the ways
+                              the record's agent bills; agent changes the program the record's
+                              pipeline agent runs, and asks the billing again when the new agent
+                              does not bill that way; continue completes the current step (agent,
+                              billing, research, constitution, design), and the billing step's
+                              continue starts the pipeline agent; answer answers a setup question;
                               constitution stores the whole text from a file or standard input and
-                              the SOURCES ticks (contributing, research, installed-default); edit
-                              sets draft fields in one move, --set repeating (gate:<name>,
-                              phase-order:<phase>, prepare:<name>, prepare-order, role:<role>,
-                              review, airlock, tools, approval:<approval>, ticket-writing,
-                              constitution), each to a JSON
-                              value, null removing one, and the draft must stay a valid
-                              pipeline.json; undo writes an edit's base value back; discard drops
-                              every proposed change; check has Hephaestus run the gates the
-                              draft changes or adds two times in a fresh worktree of main, with
-                              no writes folder granted, and send the result to the agent;
-                              start-over removes the record and stops its agent; resume opens the
-                              agent again, and when main moved it moves the snapshot to main's
-                              tip and sends research to a recheck. A stale --revision is refused
-                              at exit 1. An answer, constitution, edit, undo, discard, check or
-                              continue also messages the pipeline agent, and opens it
-                              again when a stop closed it. apply stores the draft as pipeline.json
-                              once main holds its constitution as CONSTITUTION.md (--resume also
+                              the SOURCES ticks (contributing, research, installed-default); check
+                              has Hephaestus run the gates the draft changes or adds two times in
+                              a fresh worktree of main, with no writes folder granted, and send
+                              the result to the agent; start-over removes the record and stops its
+                              agent; resume opens the agent again, and when main moved it moves
+                              the snapshot to main's tip and sends research to a recheck. A stale
+                              --revision is refused at exit 1. An answer, constitution, check or
+                              continue also messages the pipeline agent, and opens it again when a
+                              stop closed it. apply stores the draft as the first version once
+                              main holds its constitution as CONSTITUTION.md (--resume also
                               resumes the board), and closes the record; until then the request
                               waits for the constitution commit, and apply-cancel clears it.
+  pipeline versions [--json]
+  pipeline edit --revision <n> (-- <json> | --file <path>|-) [--json]
+  pipeline update [--json]
+  pipeline discard [--json]
+  pipeline rollback <version> [--json]
+                              The pipeline's versions, <data>/pipeline-versions/<n>.json, each
+                              written once, the highest applied, and its one draft,
+                              <data>/pipeline-draft.json. versions lists them, read-only; edit
+                              makes one change of the draft at the revision read, opening it on
+                              the applied version when none is open, its edits one JSON object or
+                              a list, each a kind with its closed shape (set-ticket-route,
+                              set-review-phase, set-code-approver, set-step-switch,
+                              save-agent-step, save-gate-step, save-approval-step, define-gate,
+                              save-gate, remove-gate, add-prepare-step, save-prepare-step,
+                              remove-prepare-step, order-prepare-steps); update applies the draft
+                              as the next version, recorded as applied from the command line, and
+                              removes it; discard drops it; rollback applies an earlier version's
+                              pipeline as the next version, drops an open draft and changes no
+                              board document. A stale revision, a draft made on another version,
+                              one that changes nothing and an edit beside an open setup record are
+                              refused at exit 1.
   pipeline profile <gate> build|review|merge [<S>] [--json]
   pipeline profile-stop <P> [--json]
                               Profile one gate in one phase, once, from setup <S>'s draft or with

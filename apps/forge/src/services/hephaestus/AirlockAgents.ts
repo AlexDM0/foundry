@@ -5,6 +5,7 @@
 import type { Job }                                                      from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                                                    from '../../domain/tracker-model/Board.ts';
 import { HANDOFF_RED_INTERRUPTION }                                      from '../../domain/tracker-model/constants/JobStates.ts';
+import { AppliedPipelineUtil }                                           from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { RED_HANDOFF_RESUME_CALL_BUDGET }                                from '../../shared/constants/HephaestusLimits.ts';
 import { MergeRun }                                                      from '../lifecycle/MergeRun.ts';
 import type { AirlockAgentScope }                                        from './@types/AirlockAgentScope.ts';
@@ -58,7 +59,7 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
       RedHandoff.writeRedHandoff(folder, {
         kind:                'gate',
         name:                red.step,
-        command:             AirlockReadings.redGateOf(hold.board.pipeline(), red.step)?.run ?? null,
+        command:             AirlockReadings.redGateOf(hold.board.appliedPipeline(), red.step)?.run ?? null,
         fixCommand:          null,
         commit:              MergeRun.headOf(red.worktree) ?? '',
         exitCode:            null,
@@ -135,7 +136,7 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
       return true;
     }
     if (await refusedOutsideProjectScope(job, worktree, resolvedFileList, `The resolution of job ${agent.id}`)) return true;
-    const reReview = isResolving ? await context.hold((hold) => hold.board.pipeline()?.airlock?.reReview ?? null) : null;
+    const reReview = isResolving ? await context.hold((hold) => AppliedPipelineUtil.conflictReReviewOf(hold.board.appliedPipeline())) : null;
     // Fail closed: a resolution whose size git cannot tell is re-reviewed.
     const resolutionLines = reReview === null ? null : context.resolutionLinesOf(worktree);
     const resolutionNeedsAReReview = reReview !== null && (resolutionLines === null || resolutionLines > reReview.thresholdLines);
@@ -161,7 +162,7 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
   async function refusedOutsideProjectScope(job: Readonly<Job>, worktree: string, resolvedFiles: readonly string[], refusedWork: string): Promise<boolean> {
     const { projectPrefix } = context;
     if (projectPrefix === undefined || projectPrefix === '') return false;
-    const reach = await context.hold((hold) => hold.board.pipeline()?.reach ?? []);
+    const reach = await context.hold((hold) => hold.board.appliedPipeline()?.boardSettings.reach ?? []);
     const verdict = MergeRun.resolutionScopeVerdictOf(worktree, MergeRun.sidesOf(AirlockReadings.slotOf(job)), resolvedFiles, { projectPrefix, reach }, context.agentNaming);
     if (verdict.verdict === 'in-scope') return false;
     await refuseMerge(job, verdict.reason, `${refusedWork} was refused: ${verdict.reason} ${verdict.facts.join(', ')}`.trim());

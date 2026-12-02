@@ -3,13 +3,19 @@
  * Hephaestus's pass, and a shared lock-free read side. `apply` and `transact` write nothing when they throw: a `BoardRefusal` leaves as
  * `OperationRefusal('refused', board-refusal)`, a lock, tracker or hold journal failure as `unrepaired`.
  */
-import type { PipelineReading }     from '../../adapters/pipeline/PipelineFile.ts';
 import type { GateProfilesReading } from '../../domain/tracker-model/@types/GateProfile.ts';
-import type { TrackerProgress }     from '../../domain/tracker-model/@types/TrackerProgress.ts';
-import type { Board }               from '../../domain/tracker-model/Board.ts';
-import type { ControlCommand }      from '../../shared/@types/ControlCommand.ts';
-import type { ControlContext }      from '../../shared/@types/ControlContext.ts';
-import type { ControlResultOf }     from '../control/ControlService.ts';
+import type {
+  BoardSettingsFileReading,
+  PipelineDraftReading,
+  PipelineVersionReading,
+  PipelineVersionsReading
+} from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import type { AppliedPipelineReading } from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import type { TrackerProgress }        from '../../domain/tracker-model/@types/TrackerProgress.ts';
+import type { Board }                  from '../../domain/tracker-model/Board.ts';
+import type { ControlCommand }         from '../../shared/@types/ControlCommand.ts';
+import type { ControlContext }         from '../../shared/@types/ControlContext.ts';
+import type { ControlResultOf }        from '../control/ControlService.ts';
 import type {
   BoardContents,
   LogRecordsReading,
@@ -78,10 +84,19 @@ export interface StoreReadFace {
   requireBoard():        BoardContents;
   /** The progress record alone; the log is not read, so a broken log does not stop it. */
   requireProgress():     TrackerProgress;
-  /** The stored pipeline as the store judges it: the reading every write opens the Board on. */
-  readPipeline():        PipelineReading;
-  /** The pipeline as stored, for display; `null` when none is stored or it cannot be read as text. */
+  /** The pipeline the board runs, the applied version with the board settings, as the store judges it: what every write's Board reads. */
+  readAppliedPipeline(): AppliedPipelineReading;
+  /**
+   * The pipeline as stored, for display: an older board's `pipeline.json`, else the applied version's file; `null` when none is stored or it
+   * cannot be read as text.
+   */
   storedPipelineText():  string | null;
+  /** Every readable applied version, lowest number first; an older file or a damaged applied version makes the pipeline unreadable. */
+  readPipelineVersions(): PipelineVersionsReading;
+  /** One version by its number, the applied one or an earlier one a ticket names. */
+  readPipelineVersion(versionNumber: number): PipelineVersionReading;
+  readPipelineDraft():   PipelineDraftReading;
+  readBoardSettings():   BoardSettingsFileReading;
   readGateProfiles():    GateProfilesReading;
   readLogRecords():      LogRecordsReading;
   listTickets():         TicketListing;

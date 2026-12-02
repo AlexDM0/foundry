@@ -148,6 +148,247 @@ here: the package, the question, the options, the reading built, and why.
   rows unchanged, since no sentence of `pipeline.json` moved; rows with a `record` added for the definition and the
   board settings, written from the sentences the validation's spec claims, since no earlier implementation has them.
 
+## 1.C
+
+- **What the hold does with a move that still changes today's `Pipeline`.** Options: keep writing `pipeline.json` until
+  1.D moves the moves; write nothing; store the changed `Pipeline` as the record. Built: the hold maps it into the
+  record (`adapters/pipeline/utils/PipelineRecordsOfPipelineUtil.ts`, 1.A section 6 read backwards) and writes the next
+  version where the definition changed and `board-settings.json` where a setting changed; a gate or prepare step the
+  applied version holds keeps its id, a new one takes the next. The moves' own writes, where they set any, come first
+  and the mapping then writes nothing, so one hold never writes two versions. Why: from S1-C the store refuses `pipeline.json`, so
+  writing it would make every board unreadable after its first `gate` verb, and writing nothing would lose the change;
+  this keeps the `gate` verbs, the settings verbs and Apply working until 1.D writes the record itself. 1.E removes the
+  mapping with the old record.
+- **How such a version is applied.** Options: always an update; an Apply when the setup record moves in the same hold.
+  Built: `apply-pipeline` when the setup record is written or removed in the same hold, else `update-pipeline`, always
+  `command-line`. Why: today only an Apply changes the pipeline and the setup record together. The hold does not know
+  the command's channel (neither `CommandRequest` nor `ControlContext` carries it, and a relayed verb arrives by the
+  API route), and the version format requires one, so a version made by Gaia between S1-C and S1-D says
+  `command-line`. No state of that window ships; 1.D's moves carry the channel and set their own writes, which the
+  mapping then leaves (`lines/1-C-to-1-D.md`).
+- **Which version files must be readable.** Options: the applied one and those a ticket names; every one. Built: the
+  applied one (the highest number) judges the pipeline; an older file of any number makes it older; a damaged earlier
+  file leaves the list of versions and reads as malformed by its number. Why: 1.A section 2 limits a malformed pipeline
+  to the applied version or one a ticket names, and no ticket names a version until 2.D, which refuses the ticket that
+  names a damaged one when it reads it; a format below the store's is the board's, whichever file shows it.
+- **A file in `pipeline-versions/` named by no number.** Options: malformed; not a version. Built: not a version, never
+  read; an Apply over an unreadable pipeline removes it with the rest. Why: a stray file (an editor's backup) says
+  nothing about the pipeline, and refusing a board for it would stop work for no damage to any version.
+- **A version whose stored number differs from its file name.** Built: malformed (`not-one-of`, the name's number the
+  one choice). Why: the name is what every reader finds it by, and the codes of `PipelineProblem` are 1.E's now.
+- **The board settings in today's reading.** Options: an unreadable settings file leaves the pipeline readable; it
+  makes the bridged pipeline unreadable too. Built: older or malformed settings make the bridged reading older or
+  malformed. Why: they were part of `pipeline.json`, so the `gate` verbs refuse to write over them as before, and an
+  Apply over an unreadable pipeline rewrites them. Such an Apply removes the version files only where the versions
+  themselves are unreadable: over damaged settings alone it rewrites `board-settings.json`, keeps every version and
+  builds on the applied one, since 1.A section 2 removes versions only over an unreadable pipeline history.
+- **A gate or prepare step renamed through today's `Pipeline`.** Options: a new id; the old id, matched by position;
+  the old id, matched by command. Built: a row whose name the base no longer holds keeps the id of the one base row left
+  unmatched that runs the same command; with none or several, it takes a new id. Why: ids must not move when a name
+  changes, and a setup's Apply renames by rewriting the whole pipeline; position moves with every add or remove, while a
+  command that matches exactly one dropped row is the same gate under its new name.
+- **The content hash of an Apply.** Options: make the mapping hash-stable; hash both sides in their stored form. Built:
+  neither in 1.C; lines to 1.D. Why: the bridge's `Pipeline` names every default explicitly, so the stored hash differs
+  from the draft's, and the comparisons are in `PipelineSetupApplies.ts`, which is 1.D's. From S1-C to S1-D a
+  half-applied setup is not finished and its retry refuses `pipeline-moved`; that is why `CrashMatrix.spec.ts` (5) and
+  `DrivePass.heldTargets.spec.ts` (1) are red, not a hand-written `pipeline.json`.
+- **Write-once of a version file.** Options: a guard in the hold; the move's numbering. Built: the move numbers N+1 from
+  the applied version; over an unreadable pipeline the store numbers it one above the highest removed file's name. No
+  guard throws. Why: shipping code throws no `Error` (`architecture/ErrorThrows.spec.ts`), and no refusal detail names a
+  version in the way; the shared detail types are not 1.C's.
+- **The gate profiles' re-key by `gateId`.** Options: re-key `gate-profiles.json` now, beside the old shape; leave it
+  for the workflow to reassign. Built: not built; the item of 1.C's entry is not met and waits on the workflow
+  (`lines/1-C-unowned.md`, item 6). Why: the run is made in `GateProfiles.ts`, which no package of stage 1 owns, a
+  draft's gate has no id until 1.D, and every reader finds the gate by its name; lines cannot move an owned job.
+- **`storedPipelineText`.** Built: an older board's `pipeline.json` while one is stored, else the applied version's
+  file. Why: it shows what the board holds as its pipeline, which is that file now.
+
+## 1.D
+
+- **The setup's draft.** Not a reading: the cut's 1.D "Done when" settles it ("the draft has left the setup record,
+  whose format version rises"), and the item is **not met**. It stays in the setup record because moving it reaches
+  past 1.D's files: the setup's edits of keys no definition holds (`tools`, the constitution's path, the role pairs),
+  which 1.A section 8 takes out of the draft, are the setup walk's and the pipeline agent's (8.A, 8.B); the setup
+  record's edit list and Undo are what Gaia's old Pipeline tab reads and sends through the contract until 9.A removes
+  them ("Add beside, remove last"); and Apply's two holds are 8.C's. A copy in `pipeline-draft.json` beside the setup
+  record's would make two drafts, not one. Put to the workflow as a change of the cut (`lines/1-D-unowned.md`, item 10).
+  Until then a board has one draft at a time: an edit, an update and a rollback of the one draft are refused
+  `setup-in-progress` beside an open setup record, and a setup or update record opened beside the one draft with
+  changes is refused `pipeline-draft-open` (a draft with none is dropped with the opening).
+- **The `gate` verbs beside an open setup record.** Options: edit the setup's draft; refuse; apply a version as today.
+  Built: apply a version as today; the setup's Apply then refuses `pipeline-moved`, as it did. Why: it keeps the
+  behaviour of the base [47] and the 0.C variants. This is not 1.A section 3.6 ("a `gate` verb during setup edits that
+  draft"): it follows from the setup's draft not having left the setup record, and goes with that item.
+- **A `gate` verb on an open draft.** Built: the verb's edits join the one draft, which is applied whole as the next
+  version, its other changes with it [144]; a draft the verb leaves equal to the applied version applies nothing and is
+  dropped; on a board with no version the verb applies even an unchanged draft as version 1 (`gate none`). The verb logs
+  its own record as before, then `pipeline-version-applied`, and no `pipeline-draft-changed`. A draft made on another
+  version than the applied one is refused `pipeline-draft-base-stale` before that shortcut, so it is never dropped
+  for nothing.
+- **The `gate` verbs from a session.** Options: refuse a relayed verb while a draft has changes; apply only its own
+  edits; relay none. Built: relay none: `gate prepare`, `add`, `order`, `none`, `remove` and `approval` are User's
+  only (`UNRELAYED_VERB_OF_CONTROL_KIND`), as `pipeline edit`, `update` and `rollback` are. Why: each applies the one
+  draft, User's unfinished changes with it, and a version records `appliedBy: 'USER'`; a session that applied the
+  pipeline would both publish User's draft and be recorded as User. `gate assistant` and `gate reach` write the board
+  settings, apply no version, and still relay.
+- **A rollback beside a draft with changes.** Options: drop the draft as before; refuse unless warned. Built: refused
+  `pipeline-draft-open` unless the command carries `discardsDraft: true`, which a client sends after its own warning
+  [110]; at the command line `pipeline discard` is the warning, so the CLI has no flag. A draft with no changes goes
+  with the rollback, and the log sentence names the changes a rollback discarded.
+- **The update record's verbs.** Options: keep `pipeline update`, `edit <S>`, `undo` and `discard <S>` and name the one
+  draft's verbs otherwise; give the names to the one draft. Built: the second (D16a): `pipeline edit`, `update`,
+  `discard`, `rollback` and the read-only `pipeline versions` act on the one draft and its versions; Undo goes [163]
+  (D11a) for the one draft: it has no Undo. The update record's kinds, `pipeline-draft-undo` among them, stay for a
+  client until 9.A removes them with Gaia's old Pipeline tab, listed as client-only and named to 1.F; they edit the
+  setup record's draft, not the one draft, and go with it. User edits a setup's draft from the command line with
+  `pipeline propose <S>`, the pipeline agent's verb outside a job.
+- **The channel a version records.** Options: a field on every command; one on the context. Built:
+  `ControlContext.commandChannel`, absent read as `command-line`. Nothing sets it yet: `CommandRoute.ts` is 1.F's, and
+  1.F is asked to set `api` there (`lines/1-D-to-1-F.md`). Until S1-F every version and draft change records
+  `command-line`, whichever channel it came by.
+  An Apply still stores through the hold's mapping and records `command-line`, since its second stage runs in
+  Hephaestus's own hold with no command; 8.C, which owns Apply, records its channel with the request.
+- **The revision of a draft not yet open.** Built: `0`; the first edit makes revision 1. Why: a client that read no
+  draft sends what it read, and a draft opened in between makes it stale, as it should.
+- **The Ticket step's pair in `save-agent-step`.** Built: the edit carries no model or effort for `ticket`, refused when
+  sent, so the stored pair stays (`lines/1-B-to-1-D.md`); every other agent step must send both.
+- **A Board handed only today's `Pipeline`.** Options: no versions; that pipeline as version 1. Built: version 1, made
+  by a domain copy of 1.C's mapping (`PipelineDefinitionOfPipelineUtil.ts`), so in-memory Boards of the specs edit and
+  apply on what their readers read. Shipping paths take it too: `readingBoardOf` (`ReadingBoard.ts`) hands the Board a
+  `pipeline` and no records, from `PresenceReader.ts`, `TrackReadingSubcommands.ts` and `MergesCommand.ts`. On those
+  read-only Boards the applied version reads as a made-up version 1 (`appliedAt: ''`), so a reader moved to the version
+  accessors must first have its records passed (`lines/1-D-to-1-E.md`). No move runs on them, so nothing is written.
+- **The content hash of an Apply.** Built: both sides hashed in stored form, the draft as the store would read it back
+  (`lines/1-C-to-1-D.md`), so a half-applied setup is finished and a retried Apply never refuses `pipeline-moved`.
+- **A ticket's `pipelineVersion`.** Built: written after `task`, `null` while no version is applied; the parser reads it
+  last of all keys, so an older ticket with another fault is told that fault first. A missing key refuses the ticket with
+  `OLDER_FORMAT_ADVICE` [46]. Stamped by the Board at every filing, never written again. A value below 1 is refused
+  `not-a-version-number`, and a quoted one is worded as a version, not a task.
+- **Moves over unreadable versions.** Built: refused in the domain too (`pipeline-versions-unreadable`), beside the
+  commands' `older-pipeline` and `malformed-pipeline`, so no move builds a version beside a damaged history.
+
+
+## 1.F
+
+- **The system version.** Options: raise forge to 6.1 for the added endpoints, kinds and key; keep 6.0. Built: 6.0, every
+  registry entry dated 6.0. Why: 0.E raised the major and nothing was released since, so the cut's "absorb" holds, and a
+  client built for 6.0 then calls every endpoint this forge serves.
+- **Where the one draft's commands sit in the contract.** Options: inside `ForgeBoardCommand`; a union of their own,
+  `ForgePipelineRecordCommand`, beside it. Built: their own union, listed in `FORGE_CONTROL_COMMAND_KINDS` and
+  `BOARD_COMMAND_CONTRACT_KINDS`. Why: Gaia keeps exhaustive maps over the board's offered kinds; growing that union
+  breaks three Gaia files that are 1.G's, while a union of its own changes no Gaia file.
+- **The endpoints' shape.** Options: one endpoint for the record; one for the versions, one for a version, one for the
+  draft. Built: the three, as the cut names them; the list carries no definitions, one version carries its definition,
+  and the board document carries the applied version with its definition and the draft's count without its definition.
+  Why: the board document is published on every change, so it holds what view mode and the footer need, and the
+  rest is read when a screen opens it. The board state, published on every change too, carries the same: the applied
+  version and the draft's summary, never the version list, the draft's changes or a file's location.
+- **An unknown or unreadable version at its endpoint.** Built: versions forge cannot read answer 200 with their verdict,
+  as the list and the draft do; a number no readable list holds answers 404 with the refusal document of
+  `unknown-pipeline-version`, naming the numbers that exist; a path segment that is no whole number a bare 404. Why: an
+  unreadable record is a reading, not a missing thing, at all three routes, and a 404 over versions forge cannot read
+  would say none exist.
+- **A draft command's `result`.** Options: forge's records as the applier returns them, as for every other board kind;
+  the contract's documents. Built: the contract's draft or version (`PipelineRecordCommandResultDocument`), the draft
+  with `differs` as the Board judges it after the hold. Why: `pipeline-edit-check` stores nothing, so its answer is the
+  dialog's only reading of the checked draft, and a client must not read forge's own record shape.
+- **The old document's `application`.** Options: keep counting `pipeline-applied` records; read the stored versions.
+  Built: `appliedRevision` and `appliedAt` from the applied version; `constitutionCommit` the newest Apply's record's only
+  when the applied version is `apply-pipeline`, else `null`; `application` `null` only while no version is stored. Why:
+  the cut's "Done when" (the applied version is read from the stored versions); an Update or a rollback commits no
+  constitution, so the newest Apply's commit belongs to no version they wrote.
+- **Where a refused edit of the draft falls.** Options: leave the refusal's facts as they are; a typed place beside them.
+  Built: `fields.place`, `{row, field}`, the row as the contract's `RowReferenceDocument`, for the refusals of the
+  draft's edits; a definition problem's index path is read against the edits made again, unchecked, on the board as it
+  stands. Why: decision 96 shows a refusal at its row or in the dialog, and an index path is no row a client can find;
+  the refusal's own fields stay, so the change only adds.
+- **The dialog's check.** Built: `pipeline-edit-check` is answered on a read of the board, with no hold, no wake and no
+  launches-held refusal. Why: it stores nothing and a dialog sends it as a field changes.
+- **The route table.** `HephaestusServer.ts` is named by no package; the endpoints cannot be served without three of its
+  lines, so 1.F changed it and proposes itself as its owner in stage 1 (`lines/1-F-unowned.md`, item 1).
+- **Readers of today's `Pipeline` in 1.F's files.** Not met in full, put to the workflow (`lines/1-F-unowned.md`, item
+  5): the stored pipeline's documents read only the new record, and no file of 1.F reads today's reading of
+  `pipeline.json`; today's `Pipeline` stays in the members that map the setup's draft, draw the Pipeline view's flow
+  (live too, since it draws the draft and the applied version in one shape) and fill the old `pipeline` document from
+  the applied version made into that shape, since that draft is today's `Pipeline` (1.D's open item) and the setup's
+  Apply hashes in that shape. The members are named in `lines/1-F-to-1-E.md`, item 2.
+- **The routes recording.** Not retaken: `cli__hephaestus__routes` records the commands and pictures, whose answers did
+  not change, and its specs pass as recorded.
+
+## 1.E
+
+- **What of the old record goes while the setup's draft is today's `Pipeline`.** Options: remove the type with every
+  part type; remove the reading and keep the shape the setup's draft and 1.F's named members use. Built: the second, as
+  `lines/1-F-to-1-E.md` item 2 and `lines/1-F-unowned.md` item 5 ask. Gone: `BoardRecords.pipeline`, `pipelineChanged`,
+  `BoardInput.pipeline` with the Board's version 1 made of a handed `Pipeline`, `Board.pipeline()`,
+  `Board.pipelineChanged()`, `BoardContents.pipelineReading`, `StoreReadFace.readPipeline()`, the bridged reading of the
+  store, `PipelineFromDefinitionUtil.appliedPipelineOf`, `PipelineFile.read` (the reading of `pipeline.json`), the
+  adapter's copy of the mapping (`PipelineRecordsOfPipelineUtil.ts`), the hold's mapping of a changed `Pipeline`, and
+  `PipelineUtil`'s readers of gates, hashes, reviews and written folders. Kept: `Pipeline` and its part types,
+  `PipelineFromDefinitionUtil.pipelineOf` (now with `setupShapeOf`), the domain's mapping for Apply, and `PipelineUtil`'s
+  `contentHashOf`, `resolvedInstructionsOf` and `minimalPipelineOf`. Why: the typecheck then fails at any reader of the
+  old reading, while the setup's draft keeps its one shape until 1.D's item 10 moves it.
+- **What the readers read.** Built: `AppliedPipeline`, the applied version's definition with the board settings (empty
+  where none are stored), `null` as an absent `pipeline.json` was: no version, or unreadable versions or settings; the
+  Board's `appliedPipeline()` reads it as stored or as the hold applied it, and `AppliedPipelineUtil` answers each
+  reader's question (review, re-reviews, switches, route, a role's step, gates and prepare steps, hashes). Why: one
+  reading that every reader shares keeps the semantics the bridge gave them, field by field (1.A section 6).
+- **Which version a ticket's Ticket phase reads.** Options: the applied version for every reader; the ticket's own
+  `pipelineVersion` for its route and its Ticket phase's switches. Built: the second, as 1.A section 3.7 and Question
+  3's recommendation have it. `BoardRecords.pipelineOfTicket` (the ticket's version's definition with the board
+  settings, `null` while no pipeline is applied) answers the route of User's first save, of the intake's close (per
+  draft: a spec-then-plan draft opens its documents, a one-ticket draft is submitted) and of a draft's progress, the
+  ticket approval of a submit, and the spec and plan approvals of the documents' moves and of the ticket documents
+  route. Gates, models, bounds and the review phase stay on the applied version. Why: a draft filed under a
+  spec-then-plan version keeps that route when a later version changes it, and a switch turned off later no longer
+  reaches a ticket already in its Ticket phase.
+- **The gates a run executes and records.** Options: re-key gate runs, manifests and job records by `GateId`; keep the
+  run's own shape (`PipelineGate`, `PipelineStep`), made from the definition. Built: the run's own shape, a repeated
+  name given its id beside it as the bridge did. Why: the manifests and job records store that shape, and re-keying them
+  is a stored format of its own that no decision of stage 1 asks for.
+- **The phase hash.** Built: `PipelineDefinitionUtil.phaseHashOf` everywhere a green is stamped or judged. Why: one
+  hash for every stamp and every comparison; it equals today's hash while gate names are unique and no prepare step
+  reaches the network, so only a green on such a board goes stale once (1.B's reading).
+- **The constitution agents read.** Options: the installed default always, as the bridge read it; `CONSTITUTION.md`
+  whenever main holds it; `CONSTITUTION.md` once an Apply stored the sources of main's constitution. Built: the third,
+  read through `Board.constitutionIsTracked()` (constitution sources stored or written in the hold) and
+  `InstructionFiles.trackedConstitutionPathOf`; launches, the checks-definition check, the documents' constitution
+  numbers and the Pipeline view's instruction entries read it (a setup's draft that names its own constitution path
+  shows that one). Why: an Apply stored those sources exactly when it wrote `constitution.path` into `pipeline.json`
+  before stage 1, so the boards that tracked a constitution track it again and the others read the default, as they
+  did; the bridge had dropped it. `forge/constitution.md` (2.C) replaces it.
+- **Instruction lists and reading rules per role.** Built: none in a version, so every role reads its default list and
+  its default reading rules, as the bridge already read them; the specs that configured lists or rules through
+  `pipeline.json` were removed or now test the defaults. Why: 1.A section 6, until 6.A and 6.B.
+- **A review without a re-review, a merge-train re-review without a review.** Built: neither exists; the specs that held
+  them were removed. Why: 1.A section 6, the re-review has no switch and the re-review after a conflict is off with the
+  review phase.
+- **What the `gate` verbs answer.** Options: the applied record; the pipeline document they always printed. Built: the
+  document they always printed, made from the applied version and the board settings in the setup draft's shape, its
+  content hash in that shape and its phase hashes the ones greens are judged by; the API's command answer keeps its
+  `pipeline` key (`CommandRoute.ts`). Why: an installed skill and a client read that output; nothing in stage 1 asks to
+  change it.
+- **Apply's write.** Built: `TrackerChanges.applyPipeline` maps the setup's draft into the next version and the board
+  settings in the domain, with the rules the hold's mapping had (a version only where the definition changed, the
+  settings only where they changed, unreadable versions replaced and numbered by the store); the hold writes the moves'
+  writes alone. Why: the hold's mapping read `Board.pipeline()`, which is gone.
+- **The frozen problems table.** Retaken without its three rows about `pipeline.json` as a file (a directory in its
+  place, bytes that are not UTF-8, text that is not JSON): no file is read any more. Every other row reads the setup
+  draft's document, unchanged.
+- **The frozen installed surface.** `pipelineVersion` added under 53 in `cli/FrozenInstalledSurface.json`: the installed
+  `Reference.md` names the ticket's `pipelineVersion` and `status --json` shows it, so the spec was red when 1.E was cut;
+  it is 1.D's table, named in `lines/1-E-to-1-D.md`.
+- **The drive's change of a pair while a pass runs.** Built: the next version file is written as `pipeline update`
+  writes it (`writeNextPipelineVersion`), since the case's launch callback is synchronous and cannot wait for a command;
+  the written definition is checked by the draft's own check (`definitionProblemOf`) and a definition it refuses throws.
+  Every other change of the drive goes through the draft and `pipeline update`, or the board settings' own verb. A
+  change of a pair keeps the step's applied name. Deviation from the cut's order inside 1.E, kept for this one case.
+- **The real-system twin.** Built: it runs to the reviewer's launch under version 2 on the real Talos and then rolls
+  back; the delivery is the default spec's. Why: the recorded flow of a real board's processes has no landing stage, and
+  `HephaestusBuildJob.integration.spec.ts` stops at the same place. The case of `HephaestusDrivePass.integration.spec.ts`
+  that named a builder file in `pipeline.json` is removed: a version names no file, and the recorded stage it played is
+  of that file.
+
 ## 1.H
 
 - **The light theme under [141].** Options: take the mapping's light values too; keep the library's light values.

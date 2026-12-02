@@ -4,7 +4,7 @@
  * tracker at the root asks git exactly as before. Git answers from the recorded answers of `src/testing/RecordedGit.ts`.
  */
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { join }                                   from 'node:path';
+import { dirname, join }                          from 'node:path';
 
 import {
   afterEach,
@@ -14,17 +14,21 @@ import {
   test
 } from 'bun:test';
 
-import type { Job }                                                   from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                                              from '../../domain/tracker-model/@types/Pipeline.ts';
-import { PRODUCT_NAMES }                                              from '../../shared/constants/ProductNames.ts';
-import { createPlantedRepository }                                    from '../../testing/RecordedAirlockGit.ts';
-import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit }     from '../../testing/RecordedGit.ts';
-import { removeScratchDirectory }                                     from '../../testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }                                  from '../../testing/ToolGuard.ts';
-import { TWO_TRACKER_PROJECTS }                                       from '../../testing/TwoTrackerFixture.ts';
-import { TreePortability }                                            from '../lifecycle/TreePortability.ts';
-import { CONSTITUTION_FILE_PATH, InstructionFiles, type ProjectFile } from './InstructionFiles.ts';
-import { MainLineReads }                                              from './MainLineReads.ts';
+import type { Job }                                               from '../../domain/tracker-model/@types/Job.ts';
+import { PRODUCT_NAMES }                                          from '../../shared/constants/ProductNames.ts';
+import { createPlantedRepository }                                from '../../testing/RecordedAirlockGit.ts';
+import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../testing/RecordedGit.ts';
+import { removeScratchDirectory }                                 from '../../testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                              from '../../testing/ToolGuard.ts';
+import { TWO_TRACKER_PROJECTS }                                   from '../../testing/TwoTrackerFixture.ts';
+import { TreePortability }                                        from '../lifecycle/TreePortability.ts';
+import {
+  CONSTITUTION_FILE_PATH,
+  InstructionFiles,
+  type ProjectFile,
+  defaultInstructionPathOf
+} from './InstructionFiles.ts';
+import { MainLineReads } from './MainLineReads.ts';
 
 const recordedGit = useRecordedGit();
 
@@ -32,12 +36,6 @@ const MAIN_LINE = 'main';
 const MAIN_TIP = '1'.repeat(40);
 const BLOB = '2'.repeat(40);
 const PROJECT_FOLDER = TWO_TRACKER_PROJECTS.FORGE.folder;
-const DATA_FOLDER_NOTES_PATH = `${PRODUCT_NAMES.DATA_FOLDER}/example-notes.md`;
-
-const MINIMAL_PIPELINE: Pipeline = {
-  version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-};
-
 let repository = '';
 let repositoryRoot = '';
 let projectDirectory = '';
@@ -81,36 +79,27 @@ describe('a project file as git names it', () => {
 });
 
 describe('the tracked instruction files Customs V11 protects for a project tracker', () => {
-  const pipeline: Pipeline = {
-    ...MINIMAL_PIPELINE,
-    constitution: { path: CONSTITUTION_FILE_PATH },
-    agents:       { builder: { instructions: [{ kind: 'file', path: 'docs/example-brief.md' }, { kind: 'file', path: DATA_FOLDER_NOTES_PATH }] } },
-  };
-
   test('are repository paths through the project\'s folder, with no data-folder file', () => {
-    expect(InstructionFiles.trackedInstructionPathsOf(pipeline, PROJECT_FOLDER).sort())
-      .toEqual([`${PROJECT_FOLDER}/${CONSTITUTION_FILE_PATH}`, `${PROJECT_FOLDER}/docs/example-brief.md`]);
+    expect(InstructionFiles.trackedInstructionPathsOf(CONSTITUTION_FILE_PATH, PROJECT_FOLDER)).toEqual([`${PROJECT_FOLDER}/${CONSTITUTION_FILE_PATH}`]);
   });
 
   test('are the project paths as written for a tracker at its repository\'s root', () => {
-    expect(InstructionFiles.trackedInstructionPathsOf(pipeline).sort()).toEqual([CONSTITUTION_FILE_PATH, 'docs/example-brief.md']);
+    expect(InstructionFiles.trackedInstructionPathsOf(CONSTITUTION_FILE_PATH)).toEqual([CONSTITUTION_FILE_PATH]);
   });
 });
 
 describeWhenGitIsRecorded('a project tracker\'s readings', () => {
-  test('read the project\'s tracked file from the main line at the repository\'s root, and a data-folder file from the project\'s', async () => {
-    writeFileSync(join(projectDirectory, DATA_FOLDER_NOTES_PATH), 'example notes\n');
-    const pipeline: Pipeline = {
-      ...MINIMAL_PIPELINE,
-      agents: { builder: { instructions: [{ kind: 'file', path: 'CLAUDE.md' }, { kind: 'file', path: DATA_FOLDER_NOTES_PATH }] } },
-    };
+  test('read the project\'s tracked constitution from the main line at the repository\'s root, and a data-folder file from the project\'s', async () => {
+    const builderDefaultPath = defaultInstructionPathOf('builder');
+    mkdirSync(dirname(join(projectDirectory, builderDefaultPath)), { recursive: true });
+    writeFileSync(join(projectDirectory, builderDefaultPath), 'example notes\n');
     const reading = await recordedGit.playStage(
-      [shownAtTheRoot(MAIN_LINE, `${PROJECT_FOLDER}/CLAUDE.md`, 'Example forge instructions.')],
-      async () => InstructionFiles.readingFor(projectDirectory, MAIN_LINE, pipeline, builderJob()),
+      [shownAtTheRoot(MAIN_LINE, `${PROJECT_FOLDER}/${CONSTITUTION_FILE_PATH}`, 'Example forge instructions.')],
+      async () => InstructionFiles.readingFor(projectDirectory, MAIN_LINE, CONSTITUTION_FILE_PATH, builderJob()),
     );
 
     expect(reading.verdict === 'read' ? reading.text : reading.verdict).toBe('Example forge instructions.\n\nexample notes\n');
-    expect(reading.verdict === 'read' ? reading.files.map((file) => file.path) : []).toEqual(['CLAUDE.md', DATA_FOLDER_NOTES_PATH]);
+    expect(reading.verdict === 'read' ? reading.files.map((file) => file.path) : []).toEqual([CONSTITUTION_FILE_PATH, builderDefaultPath]);
   });
 
   test('read the project\'s CONSTITUTION.md with its blob, named by its project path', async () => {

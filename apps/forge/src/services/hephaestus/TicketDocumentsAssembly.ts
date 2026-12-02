@@ -8,13 +8,13 @@ import type { ForgeTicketDocumentsDocument }        from 'forge-contracts/Ticket
 
 import { TicketDocumentsMappingUtil, type TicketDocumentFacts } from '../../adapters/board-document/utils/TicketDocumentsMappingUtil.ts';
 import type { Job, JobRole }                                    from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                                        from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { AppliedPipeline }                                 from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Ticket, TicketFrontmatter }                       from '../../domain/tracker-model/@types/Ticket.ts';
 import type { LoadedTicketDocumentRecord, TicketDocumentKind }  from '../../domain/tracker-model/@types/TicketDocument.ts';
 import { TICKET_DOCUMENT_KINDS }                                from '../../domain/tracker-model/@types/TicketDocument.ts';
 import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }               from '../../domain/tracker-model/constants/Statuses.ts';
+import { AppliedPipelineUtil }                                  from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { TicketDocumentReadinessUtil }                          from '../../domain/tracker-model/utils/TicketDocumentReadinessUtil.ts';
-import { TicketWritingUtil }                                    from '../../domain/tracker-model/utils/TicketWritingUtil.ts';
 import { GitProcess }                                           from '../../lib/git/GitProcess.ts';
 import type { EffectReading }                                   from '../../shared/@types/EffectReading.ts';
 import { OperationRefusal }                                     from '../../shared/OperationRefusal.ts';
@@ -27,14 +27,16 @@ export interface ConstitutionNumbers {
 }
 
 export interface TicketDocumentsSource {
-  ticket:              Readonly<Ticket>;
+  ticket:                  Readonly<Ticket>;
   /** `null` for a ticket with no documents record. */
-  loadedRecord:        Readonly<LoadedTicketDocumentRecord> | null;
-  pipeline:            Readonly<Pipeline> | null;
+  loadedRecord:            Readonly<LoadedTicketDocumentRecord> | null;
+  pipeline:                Readonly<AppliedPipeline> | null;
+  /** The tracked constitution whose commits number its versions; `null` for the installed default, which no commit changes. */
+  trackedConstitutionPath: string | null;
   /** The unsettled jobs, the live document agents among them. */
-  jobs:                readonly Readonly<Job>[];
-  effectReadings:      readonly EffectReading[];
-  constitutionNumbers: ConstitutionNumbers;
+  jobs:                    readonly Readonly<Job>[];
+  effectReadings:          readonly EffectReading[];
+  constitutionNumbers:     ConstitutionNumbers;
 }
 
 const DOCUMENT_AGENT_ROLE_OF_DOCUMENT: Readonly<Record<TicketDocumentKind, JobRole>> = { spec: 'spec-agent', plan: 'plan-agent' };
@@ -58,14 +60,10 @@ function constitutionNumbersIn(projectDirectory: string): ConstitutionNumbers {
   };
 }
 
-/** The tracked constitution the pipeline names; `null` for the installed default, which no commit changes. */
-function constitutionPathOf(pipeline: Readonly<Pipeline> | null): string | null {
-  return pipeline?.constitution?.path ?? null;
-}
 
 function documentFactsOf(source: Pick<TicketDocumentsSource, 'ticket' | 'pipeline' | 'jobs'>, document: TicketDocumentKind): TicketDocumentFacts {
   const { ticket, pipeline } = source;
-  const reviewIsOn = TicketWritingUtil.documentReviewIsOn(pipeline, document);
+  const reviewIsOn = AppliedPipelineUtil.documentReviewIsOn(pipeline, document);
   const ticketId = ticket.frontmatter.id;
   const agentJob = source.jobs.find((job) => job.kind === 'document-agent' && job.role === DOCUMENT_AGENT_ROLE_OF_DOCUMENT[document] && job.ticketIds.includes(ticketId));
   return {
@@ -81,7 +79,7 @@ function ticketDocumentsOf(source: TicketDocumentsSource): ForgeTicketDocumentsD
   if (loadedRecord === null) {
     throw new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal: { reason: 'ticket-has-no-documents', ticketId: ticket.frontmatter.id } });
   }
-  const constitutionPath = constitutionPathOf(source.pipeline);
+  const constitutionPath = source.trackedConstitutionPath;
   return TicketDocumentsMappingUtil.ticketDocumentsOf({
     loadedRecord,
     factsOf:              (document) => documentFactsOf(source, document),
@@ -91,9 +89,9 @@ function ticketDocumentsOf(source: TicketDocumentsSource): ForgeTicketDocumentsD
 }
 
 /** A committed ticket waits for its build while the readiness rule finds a gap in its documents, the rule Hephaestus holds it by. */
-function buildIsHeld(ticket: Readonly<TicketFrontmatter>, loadedRecord: Readonly<LoadedTicketDocumentRecord>, pipeline: Readonly<Pipeline> | null): boolean {
+function buildIsHeld(ticket: Readonly<TicketFrontmatter>, loadedRecord: Readonly<LoadedTicketDocumentRecord>): boolean {
   if (ticket.status !== 'committed') return false;
-  const builderReadsThePlan = TicketWritingUtil.documentReadingRuleOf(pipeline, 'builder', 'plan') !== 'never';
+  const builderReadsThePlan = AppliedPipelineUtil.documentReadingRuleOf('builder', 'plan') !== 'never';
   return TicketDocumentReadinessUtil.documentGapsOf(loadedRecord, builderReadsThePlan).length > 0;
 }
 
@@ -101,17 +99,16 @@ function buildIsHeld(ticket: Readonly<TicketFrontmatter>, loadedRecord: Readonly
 function documentsSummaryOf(
   ticket: Readonly<TicketFrontmatter>,
   loadedRecord: Readonly<LoadedTicketDocumentRecord> | null,
-  pipeline: Readonly<Pipeline> | null
 ): BoardTicketDocumentsSummaryDocument | null {
   if (loadedRecord === null) return null;
-  return TicketDocumentsMappingUtil.documentsSummaryOf(loadedRecord, buildIsHeld(ticket, loadedRecord, pipeline));
+  return TicketDocumentsMappingUtil.documentsSummaryOf(loadedRecord, buildIsHeld(ticket, loadedRecord));
 }
 
 /** What a ticket's served documents are built from, but the effect readings, which announce themselves. */
 export interface TicketDocumentsFingerprintSource {
   loadedRecords: readonly Readonly<LoadedTicketDocumentRecord>[];
   tickets:       readonly Readonly<Ticket>[];
-  pipeline:      Readonly<Pipeline> | null;
+  pipeline:      Readonly<AppliedPipeline> | null;
   jobs:          readonly Readonly<Job>[];
 }
 

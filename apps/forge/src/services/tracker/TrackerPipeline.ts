@@ -3,32 +3,38 @@
  * each after the content its hash keeps, documents, epics, drafts, profile runs, log.jsonl and the setup record, so progress is never behind
  * the tickets and an Apply closes its record last; through the fenced hold journal, skipping every file whose bytes are unchanged.
  */
-import { createDraftFileWriter }                                              from '../../adapters/drafts/DraftFileWriter.ts';
-import { createEpicFileWriter }                                               from '../../adapters/epics/EpicFileWriter.ts';
-import type { JournaledFile }                                                 from '../../adapters/hold-journal/HoldJournalIngestion.ts';
-import { createLogFileWriter }                                                from '../../adapters/log/LogFileWriter.ts';
-import { createLogRecordCollector }                                           from '../../adapters/log/LogRecordCollector.ts';
-import { ConstitutionSourcesFile }                                            from '../../adapters/pipeline/ConstitutionSourcesFile.ts';
-import { GateProfilesFile }                                                   from '../../adapters/pipeline/GateProfilesFile.ts';
-import { PipelineFile, type PipelineReading, type UnreadablePipelineReading } from '../../adapters/pipeline/PipelineFile.ts';
-import { PipelineSetupFile }                                                  from '../../adapters/pipeline/PipelineSetupFile.ts';
-import { createProgressFileWriter }                                           from '../../adapters/progress/ProgressFileWriter.ts';
-import { CommittedContentFile }                                               from '../../adapters/tickets/CommittedContentFile.ts';
-import { TicketDocumentsFileWriter }                                          from '../../adapters/tickets/TicketDocumentsFileWriter.ts';
-import { createTicketFileWriter }                                             from '../../adapters/tickets/TicketFileWriter.ts';
-import type { Board }                                                         from '../../domain/tracker-model/Board.ts';
-import { refusalIsBoardRefusal }                                              from '../../domain/tracker-model/BoardRefusal.ts';
-import { createLogger }                                                       from '../../domain/tracker-model/Logger.ts';
-import { OperationRefusal }                                                   from '../../shared/OperationRefusal.ts';
-import type { BoardContents, UnreadableRecords }                              from './@types/BoardRecords.ts';
-import { boardOfContents }                                                    from './BoardOfContents.ts';
-import type { BoardTransaction }                                              from './BoardTransaction.ts';
-import { draftFilePathOf }                                                    from './DraftStore.ts';
-import { epicFilePathOf, everyEpicFilePathIn }                                from './EpicStore.ts';
-import type { LockTaker }                                                     from './GenerationLock.ts';
-import { commitHold }                                                         from './HoldJournal.ts';
-import { createLocalRecordAllocation, type LocalRecordAllocation }            from './LocalRecordAllocation.ts';
-import { localStoreLayoutOf }                                                 from './LocalStoreLayout.ts';
+import { createDraftFileWriter }                                                                   from '../../adapters/drafts/DraftFileWriter.ts';
+import { createEpicFileWriter }                                                                    from '../../adapters/epics/EpicFileWriter.ts';
+import type { JournaledFile }                                                                      from '../../adapters/hold-journal/HoldJournalIngestion.ts';
+import { createLogFileWriter }                                                                     from '../../adapters/log/LogFileWriter.ts';
+import { createLogRecordCollector }                                                                from '../../adapters/log/LogRecordCollector.ts';
+import { BoardSettingsFileWriter }                                                                 from '../../adapters/pipeline/BoardSettingsFileWriter.ts';
+import { ConstitutionSourcesFile }                                                                 from '../../adapters/pipeline/ConstitutionSourcesFile.ts';
+import { GateProfilesFile }                                                                        from '../../adapters/pipeline/GateProfilesFile.ts';
+import { PipelineDraftFileWriter }                                                                 from '../../adapters/pipeline/PipelineDraftFileWriter.ts';
+import { PipelineSetupFile }                                                                       from '../../adapters/pipeline/PipelineSetupFile.ts';
+import { PipelineVersionFileWriter }                                                               from '../../adapters/pipeline/PipelineVersionFileWriter.ts';
+import { createProgressFileWriter }                                                                from '../../adapters/progress/ProgressFileWriter.ts';
+import { CommittedContentFile }                                                                    from '../../adapters/tickets/CommittedContentFile.ts';
+import { TicketDocumentsFileWriter }                                                               from '../../adapters/tickets/TicketDocumentsFileWriter.ts';
+import { createTicketFileWriter }                                                                  from '../../adapters/tickets/TicketFileWriter.ts';
+import type { PipelineRecordWrites }                                                               from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import type { UnreadablePipelineRecordReading }                                                    from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import type { Board }                                                                              from '../../domain/tracker-model/Board.ts';
+import { refusalIsBoardRefusal }                                                                   from '../../domain/tracker-model/BoardRefusal.ts';
+import { createLogger }                                                                            from '../../domain/tracker-model/Logger.ts';
+import { AppliedPipelineUtil }                                                                     from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { OperationRefusal }                                                                        from '../../shared/OperationRefusal.ts';
+import type { BoardContents, UnreadableRecords }                                                   from './@types/BoardRecords.ts';
+import { boardOfContents }                                                                         from './BoardOfContents.ts';
+import type { BoardTransaction }                                                                   from './BoardTransaction.ts';
+import { draftFilePathOf }                                                                         from './DraftStore.ts';
+import { epicFilePathOf, everyEpicFilePathIn }                                                     from './EpicStore.ts';
+import type { LockTaker }                                                                          from './GenerationLock.ts';
+import { commitHold }                                                                              from './HoldJournal.ts';
+import { createLocalRecordAllocation, type LocalRecordAllocation }                                 from './LocalRecordAllocation.ts';
+import { localStoreLayoutOf }                                                                      from './LocalStoreLayout.ts';
+import { everyPipelineVersionFilePathIn, highestStoredVersionNumberOf, pipelineVersionFilePathOf } from './PipelineRecordStore.ts';
 import {
   everyTicketDocumentFilePathIn,
   removeEmptyTicketDocumentFolders,
@@ -82,8 +88,36 @@ function unreadableRecordsOf(contents: BoardContents): UnreadableRecords {
   };
 }
 
-function unreadablePipelineOf(reading: PipelineReading): UnreadablePipelineReading | null {
+/** What the Board's moves of the versioned record write: a version, the draft, the board settings. */
+function movesPipelineRecordWritesOf(board: Board): PipelineRecordWrites {
+  return board.pipelineRecordWrites();
+}
+
+/** The pipeline the board runs when the board cannot use it, older or malformed, naming the file judged; `null` when it was read or is absent. */
+function unreadablePipelineOf(contents: BoardContents): UnreadablePipelineRecordReading | null {
+  const reading = AppliedPipelineUtil.readingOf(contents.pipelineRecords);
   return reading.verdict === 'older' || reading.verdict === 'malformed' ? reading : null;
+}
+
+/**
+ * The move numbers a version one above the applied one, so its file is new and no version file is rewritten; over an unreadable pipeline
+ * the store numbers it, since only the store sees the names of the files it removes.
+ */
+export function pipelineRecordFilesOf(workspace: Workspace, writes: PipelineRecordWrites): JournaledFile[] {
+  const layout = localStoreLayoutOf(workspace);
+  const files: JournaledFile[] = [];
+  const removedFilePaths = writes.removesUnreadablePipeline ? [layout.pipelineRecordPath, ...everyPipelineVersionFilePathIn(workspace)] : [];
+  files.push(...removedFilePaths.map((filePath): JournaledFile => ({ kind: 'removed', filePath })));
+  if (writes.appliedVersion !== null) {
+    // Numbered above every removed file's name, so a number is never given to a second definition.
+    const appliedVersion = writes.removesUnreadablePipeline ? { ...writes.appliedVersion, versionNumber: highestStoredVersionNumberOf(workspace) + 1 } : writes.appliedVersion;
+    const filePath = pipelineVersionFilePathOf(workspace, appliedVersion.versionNumber);
+    files.push({ kind: 'written', filePath, contents: PipelineVersionFileWriter.contentsOf(appliedVersion) });
+  }
+  if (writes.draft.write === 'written') files.push({ kind: 'written', filePath: layout.pipelineDraftRecordPath, contents: PipelineDraftFileWriter.contentsOf(writes.draft.draft) });
+  if (writes.draft.write === 'removed') files.push({ kind: 'removed', filePath: layout.pipelineDraftRecordPath });
+  if (writes.boardSettings !== null) files.push({ kind: 'written', filePath: layout.boardSettingsRecordPath, contents: BoardSettingsFileWriter.contentsOf(writes.boardSettings) });
+  return files;
 }
 
 interface PlannedHold {
@@ -95,15 +129,17 @@ interface PlannedHold {
  * Every file the hold writes, in the order it writes them: a log line never describes an unstored change, so the log follows every file
  * but the setup record, which goes last so an Apply's close follows everything it stored.
  */
-function plannedHoldOf(workspace: Workspace, openedBoard: OpenBoard, records: LocalRecordAllocation, deletesEveryTicketFile: boolean): PlannedHold {
+function plannedHoldOf(
+  workspace: Workspace, openedBoard: OpenBoard, records: LocalRecordAllocation, deletesEveryTicketFile: boolean,
+  movesPipelineRecordWrites: Readonly<PipelineRecordWrites>,
+): PlannedHold {
   const { contents, logRecordCollector, board } = openedBoard;
   const written = (filePath: string, fileContents: string): JournaledFile => ({ kind: 'written', filePath, contents: fileContents });
   const removed = (filePath: string): JournaledFile => ({ kind: 'removed', filePath });
   const layout  = localStoreLayoutOf(workspace);
 
   const files: JournaledFile[] = [written(layout.progressRecordPath, createProgressFileWriter(layout.progressRecordPath).contentsOf(contents.progress))];
-  const changedPipeline = board.pipelineChanged() ? board.pipeline() : null;
-  if (changedPipeline !== null) files.push(written(layout.pipelineRecordPath, PipelineFile.contentsOf(changedPipeline)));
+  files.push(...pipelineRecordFilesOf(workspace, movesPipelineRecordWrites));
   const sourcesWrite = board.constitutionSourcesWrite();
   if (sourcesWrite.write === 'sources') files.push(written(layout.constitutionSourcesRecordPath, ConstitutionSourcesFile.contentsOf(sourcesWrite.sources)));
   const ticketFileWriter = createTicketFileWriter();
@@ -188,12 +224,12 @@ export function writeTracker<MutationResult>(request: TrackerWriteRequest<Mutati
       workspace,
       records,
       unreadableRecords,
-      unreadablePipeline:             unreadablePipelineOf(openedBoard.contents.pipelineReading),
+      unreadablePipeline:             unreadablePipelineOf(openedBoard.contents),
       storedLogEntryCount:            openedBoard.contents.storedLog.records.length,
       storedLogRecords:               openedBoard.contents.storedLog.records,
       deleteAllTicketFilesAfterwards: (onDeleted) => { deletionCallbacks.push(onDeleted); },
     });
-    const plannedHold = plannedHoldOf(workspace, openedBoard, records, deletionCallbacks.length > 0);
+    const plannedHold = plannedHoldOf(workspace, openedBoard, records, deletionCallbacks.length > 0, movesPipelineRecordWritesOf(openedBoard.board));
     commitHold(workspace, plannedHold.files, hold, afterFileWritten);
     if (deletionCallbacks.length > 0) removeEmptyTicketDocumentFolders(workspace);
     for (const onDeleted of deletionCallbacks) onDeleted(plannedHold.deletedTicketCount);

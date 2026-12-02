@@ -1,13 +1,13 @@
 /**
- * The `gate` verbs over a scratch tracker: no pipeline and `gate none` are told apart, the verbs are the file's only writers, the hashes move
- * with their phase, and a malformed file is refused, never overwritten, a refused write leaving every file as it was. An older file is
- * `cli/OlderPipelineRefusal.spec.ts`'s.
+ * The `gate` verbs over a scratch tracker: each edits the one draft and applies it as the next version, recorded as applied from the command
+ * line, so no pipeline and `gate none` are told apart, the hashes move with their phase, and a damaged version is refused, never written
+ * over, a refused write leaving every file as it was. An older pipeline is `cli/OlderPipelineRefusal.spec.ts`'s.
  */
 import {
   existsSync,
   mkdirSync,
-  readFileSync,
-  writeFileSync
+  readdirSync,
+  readFileSync
 } from 'node:fs';
 import { join } from 'node:path';
 
@@ -17,20 +17,24 @@ import {
   expect,
   test
 }                                             from 'bun:test';
-import { PipelineFile }                           from '../../src/adapters/pipeline/PipelineFile.ts';
-import { platformPortsFor }                       from '../../src/lib/platform-ports/PlatformPortsFor.ts';
-import { localStoreLayoutOf }                     from '../../src/services/tracker/LocalStoreLayout.ts';
-import { workspacePathsFor }                      from '../../src/services/tracker/Workspace.ts';
-import { PLATFORM_HOST_FACTS }                    from '../../src/shared/PlatformHostFacts.ts';
-import { defaultSpecPlatformPorts }               from '../../src/testing/DefaultSpecPlatformPorts.ts';
-import { useRecordedGit }                         from '../../src/testing/RecordedGit.ts';
-import { removeScratchDirectory }                 from '../../src/testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }              from '../../src/testing/ToolGuard.ts';
-import { createCapturedCommandContext }           from '../testing/CapturedCommandContext.ts';
-import { runCommandLineWithHephaestusMoves }      from '../testing/HephaestusTicketMoves.ts';
-import { createInitializedRecordedGitRepository } from '../testing/InitializedScratchRepository.ts';
-import { fileReadyTicket }                        from '../testing/ReadyTicketFiling.ts';
-import { storedLogTextOf }                        from '../testing/StoredLogText.ts';
+import type { Pipeline, PipelineDefinition, PipelineVersionRecord }           from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import { PipelineDefinitionUtil }                                             from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { PipelineFromDefinitionUtil }                                         from '../../src/domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
+import { platformPortsFor }                                                   from '../../src/lib/platform-ports/PlatformPortsFor.ts';
+import { localStoreLayoutOf }                                                 from '../../src/services/tracker/LocalStoreLayout.ts';
+import { pipelineVersionFilePathOf, readBoardSettings, readPipelineVersions } from '../../src/services/tracker/PipelineRecordStore.ts';
+import { workspacePathsFor }                                                  from '../../src/services/tracker/Workspace.ts';
+import { PLATFORM_HOST_FACTS }                                                from '../../src/shared/PlatformHostFacts.ts';
+import { defaultSpecPlatformPorts }                                           from '../../src/testing/DefaultSpecPlatformPorts.ts';
+import { useRecordedGit }                                                     from '../../src/testing/RecordedGit.ts';
+import { removeScratchDirectory }                                             from '../../src/testing/ScratchWorkspace.ts';
+import { writePipelineVersion, writePipelineVersionText }                     from '../../src/testing/StoredPipelineRecords.ts';
+import { describeWhenGitIsRecorded }                                          from '../../src/testing/ToolGuard.ts';
+import { createCapturedCommandContext }                                       from '../testing/CapturedCommandContext.ts';
+import { runCommandLineWithHephaestusMoves }                                  from '../testing/HephaestusTicketMoves.ts';
+import { createInitializedRecordedGitRepository }                             from '../testing/InitializedScratchRepository.ts';
+import { fileReadyTicket }                                                    from '../testing/ReadyTicketFiling.ts';
+import { storedLogTextOf }                                                    from '../testing/StoredLogText.ts';
 
 const FROZEN_NOW = new Date('2026-10-30T09:00:00Z');
 
@@ -39,7 +43,48 @@ const RETIRED_FORGE_ONLY_FLAG = `--${['over', 'seer-only'].join('')}`;
 
 let repositoryDirectory = '';
 
-const pipelineFilePath = (): string => localStoreLayoutOf(workspacePathsFor(repositoryDirectory)).pipelineRecordPath;
+const workspace = (): ReturnType<typeof workspacePathsFor> => workspacePathsFor(repositoryDirectory);
+
+const versionsFolder = (): string => join(workspace().trackerDirectory, 'pipeline-versions');
+
+function versionFileNames(): string[] {
+  return existsSync(versionsFolder()) ? readdirSync(versionsFolder()).sort() : [];
+}
+
+function storedVersions(): readonly PipelineVersionRecord[] {
+  const reading = readPipelineVersions(workspace());
+  if (reading.verdict !== 'readable') throw new Error(`The versions read ${reading.verdict}.`);
+  return reading.versions;
+}
+
+function appliedVersion(): PipelineVersionRecord {
+  const applied = storedVersions().at(-1);
+  if (applied === undefined) throw new Error('No version is applied.');
+  return applied;
+}
+
+function appliedDefinition(): PipelineDefinition {
+  return appliedVersion().definition;
+}
+
+function storedBoardSettings(): Record<string, unknown> {
+  const reading = readBoardSettings(workspace());
+  return reading.verdict === 'readable' ? { ...reading.boardSettings } : {};
+}
+
+/** The pipeline the verbs print and every reader still reads, made from the applied version and the board settings. */
+function storedPipeline(): Pipeline | null {
+  const settings = readBoardSettings(workspace());
+  const version = appliedVersion();
+  return version === null ? null : PipelineFromDefinitionUtil.pipelineOf(version.definition, settings.verdict === 'readable' ? settings.boardSettings : null);
+}
+
+/** The names of the gates a phase places, in its order. */
+function placedNames(phase: 'build' | 'review' | 'merge'): string[] {
+  return PipelineDefinitionUtil.gatesOfPhase(appliedDefinition(), phase).map((gate) => gate.name);
+}
+
+const draftFilePath = (): string => localStoreLayoutOf(workspace()).pipelineDraftRecordPath;
 
 async function runWithExitCode(commandLineArguments: readonly string[]): Promise<{ exitCode: number; context: ReturnType<typeof createCapturedCommandContext> }> {
   const context  = createCapturedCommandContext({ currentDirectory: repositoryDirectory, now: () => FROZEN_NOW });
@@ -66,9 +111,10 @@ async function listed(): Promise<ListedPipeline> {
 }
 
 function storedFiles(): string[] {
-  const workspace = workspacePathsFor(repositoryDirectory);
-  const layout = localStoreLayoutOf(workspace);
-  return [layout.progressRecordPath, layout.logRecordPath, layout.pipelineRecordPath].map((filePath) => (existsSync(filePath) ? readFileSync(filePath, 'utf8') : ''));
+  const layout = localStoreLayoutOf(workspace());
+  const versionPaths = versionFileNames().map((fileName) => join(versionsFolder(), fileName));
+  return [layout.progressRecordPath, layout.logRecordPath, layout.pipelineDraftRecordPath, layout.boardSettingsRecordPath, ...versionPaths]
+    .map((filePath) => `${filePath}\n${existsSync(filePath) ? readFileSync(filePath, 'utf8') : ''}`);
 }
 
 const recordedGit = useRecordedGit();
@@ -87,16 +133,22 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
       pipelineIsSet: false, contentHash: null, phaseHashes: null, prepare: [], gates: []
     });
     expect((await run(['gate', 'list'])).outputText()).toContain('checks-not-set');
-    expect(existsSync(pipelineFilePath())).toBe(false);
+    expect(versionFileNames()).toEqual([]);
   });
 
-  test('gate none stores an empty gate list on purpose, logs it once, and gate list prints it set with no gates', async () => {
+  test('gate none applies forge\'s default as version 1 on purpose, applied from the command line, logs it once, and gate list prints it set with no gates', async () => {
     await run(['gate', 'none']);
 
-    expect(JSON.parse(readFileSync(pipelineFilePath(), 'utf8'))).toEqual({
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
+    expect(versionFileNames()).toEqual(['1.json']);
+    expect(appliedVersion()).toMatchObject({
+      versionNumber: 1, application: 'update-pipeline', appliedThrough: 'command-line', appliedBy: 'USER'
     });
+    expect(PipelineDefinitionUtil.definitionsAreEqual(appliedDefinition(), PipelineDefinitionUtil.defaultDefinitionOf())).toBe(true);
+    expect(existsSync(draftFilePath())).toBe(false);
     expect(storedLogTextOf(repositoryDirectory).split('\n').filter((line) => line.includes('"pipeline-gates-none"'))).toHaveLength(1);
+    expect(storedLogTextOf(repositoryDirectory)).toContain(
+      '"kind":"pipeline-version-applied","fields":{"versionNumber":1,"application":"update-pipeline","through":"command-line","changeCount":0}'
+    );
     const pipeline = await listed();
     expect(pipeline.pipelineIsSet).toBe(true);
     expect(pipeline.gates).toEqual([]);
@@ -106,20 +158,19 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
     const refusal = await runWithExitCode(['gate', 'approval', 'tickets', 'off']);
     expect(refusal.exitCode).toBe(1);
     expect(refusal.context.errorText()).toContain('No gate pipeline is stored');
-    expect(existsSync(pipelineFilePath())).toBe(false);
+    expect(versionFileNames()).toEqual([]);
   });
 
   test('gate approval tickets off and on write approvals.tickets, log each change, and gate list prints it', async () => {
     await run(['gate', 'none']);
     await run(['gate', 'approval', 'tickets', 'off']);
-    expect(JSON.parse(readFileSync(pipelineFilePath(), 'utf8'))).toEqual({
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }, approvals: { tickets: false },
-    });
+    expect(versionFileNames()).toEqual(['1.json', '2.json']);
+    expect(appliedDefinition().ticketPhase.ticketApproval.enabled).toBe(false);
     expect(JSON.parse((await run(['gate', 'list', '--json'])).outputText())).toMatchObject({ approvals: { tickets: false } });
     expect((await run(['gate', 'list'])).outputText()).toContain('Ticket review: off');
 
     await run(['gate', 'approval', 'tickets', 'on']);
-    expect(JSON.parse(readFileSync(pipelineFilePath(), 'utf8'))).toMatchObject({ approvals: { tickets: true } });
+    expect(appliedDefinition().ticketPhase.ticketApproval.enabled).toBe(true);
     expect(storedLogTextOf(repositoryDirectory).split('\n').filter((line) => line.includes('"pipeline-approval-set"'))).toEqual([
       expect.stringContaining('"state":"off"'),
       expect.stringContaining('"state":"on"'),
@@ -130,14 +181,12 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
     await run(['gate', 'none']);
     expect((await run(['gate', 'list'])).outputText()).toContain('Merge approval: off');
     await run(['gate', 'approval', 'merge', 'on']);
-    expect(JSON.parse(readFileSync(pipelineFilePath(), 'utf8'))).toEqual({
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }, approvals: { merge: true },
-    });
+    expect(appliedDefinition().mergePhase.codeApprover).toBe('you-approve-the-code');
     expect(JSON.parse((await run(['gate', 'list', '--json'])).outputText())).toMatchObject({ approvals: { merge: true } });
     expect((await run(['gate', 'list'])).outputText()).toContain('Merge approval: on');
 
     await run(['gate', 'approval', 'merge', 'off']);
-    expect(JSON.parse(readFileSync(pipelineFilePath(), 'utf8'))).toMatchObject({ approvals: { merge: false } });
+    expect(appliedDefinition().mergePhase.codeApprover).toBe('airlock-only');
     expect(storedLogTextOf(repositoryDirectory).split('\n').filter((line) => line.includes('"pipeline-approval-set"'))).toEqual([
       expect.stringContaining('"approval":"merge","state":"on"'),
       expect.stringContaining('"approval":"merge","state":"off"'),
@@ -148,16 +197,17 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
     await run(['gate', 'none']);
     await run(['gate', 'approval', 'spec', 'off']);
     await run(['gate', 'approval', 'plan', 'off']);
-    expect(JSON.parse(readFileSync(pipelineFilePath(), 'utf8'))).toEqual({
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }, approvals: { spec: false, plan: false },
-    });
+    expect(appliedDefinition().ticketPhase.specApproval.enabled).toBe(false);
+    expect(appliedDefinition().ticketPhase.planApproval.enabled).toBe(false);
     expect(storedLogTextOf(repositoryDirectory).split('\n').filter((line) => line.includes('"pipeline-approval-set"'))).toEqual([
       expect.stringContaining('"approval":"spec","state":"off"'),
       expect.stringContaining('"approval":"plan","state":"off"'),
     ]);
     expect((await run(['gate', 'list'])).outputText()).not.toContain('Spec review');
 
-    writeFileSync(pipelineFilePath(), `${JSON.stringify({ ...JSON.parse(readFileSync(pipelineFilePath(), 'utf8')), ticketWriting: 'spec-then-plan' })}\n`);
+    const applied = appliedVersion();
+    const ticketPhase = { ...applied.definition.ticketPhase, route: 'spec-then-plan' as const };
+    writePipelineVersion(workspace(), { ...applied, versionNumber: applied.versionNumber + 1, definition: { ...applied.definition, ticketPhase } });
     await run(['gate', 'approval', 'plan', 'on']);
     expect((await run(['gate', 'list'])).outputText()).toContain('Spec review: off\nPlan review: on');
   });
@@ -185,7 +235,7 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
 
     expect(refusal.exitCode).toBe(1);
     expect(refusal.context.errorText()).toContain('No gate pipeline is stored, so the Assistant was not switched');
-    expect(existsSync(pipelineFilePath())).toBe(false);
+    expect(versionFileNames()).toEqual([]);
   });
 
   test('gate assistant on writes assistant: true and off removes the key, each logged once, and gate list prints the switch, off on a new pipeline', async () => {
@@ -194,15 +244,15 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
     expect(JSON.parse((await run(['gate', 'list', '--json'])).outputText())).toMatchObject({ assistant: false });
 
     const switchedOn = JSON.parse((await run(['gate', 'assistant', 'on', '--json'])).outputText()) as { pipeline: unknown; contentHash: string; phaseHashes: unknown };
-    expect(switchedOn.pipeline).toEqual({
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }, assistant: true
-    });
-    expect(JSON.parse(readFileSync(pipelineFilePath(), 'utf8'))).toEqual(switchedOn.pipeline);
+    expect(switchedOn.pipeline).toMatchObject({ gates: [], phases: { build: [], review: [], merge: [] }, assistant: true });
+    expect(storedPipeline()).toEqual(switchedOn.pipeline as Pipeline);
+    expect(storedBoardSettings()).toEqual({ formatVersion: 1, assistant: true });
+    expect(versionFileNames()).toEqual(['1.json']);
     expect((await run(['gate', 'list'])).outputText()).toContain('Assistant: on');
     expect(JSON.parse((await run(['gate', 'list', '--json'])).outputText())).toMatchObject({ assistant: true, contentHash: switchedOn.contentHash });
 
     expect((await run(['gate', 'assistant', 'off'])).outputText()).toContain('Assistant set off');
-    expect(JSON.parse(readFileSync(pipelineFilePath(), 'utf8'))).not.toHaveProperty('assistant');
+    expect(storedBoardSettings()).not.toHaveProperty('assistant');
     expect(storedLogTextOf(repositoryDirectory).split('\n').filter((line) => line.includes('"pipeline-assistant-set"'))).toEqual([
       expect.stringContaining('"fields":{"state":"on"}'),
       expect.stringContaining('"fields":{"state":"off"}'),
@@ -233,20 +283,30 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
     await run(['gate', 'add', 'types', '--defined-by', 'tsconfig.json', '--', 'bun run typecheck']);
     await run(['gate', 'add', 'test', '--in', 'packages/example', '--writes', '~/.cache/example', '--forge-only', '--', 'bun test']);
     await run(['gate', 'add', 'types', '--', 'tsc --noEmit']);
-    expect(JSON.parse(readFileSync(pipelineFilePath(), 'utf8'))).toMatchObject({
-      gates: [{ name: 'types' }, {
-        name: 'test', run: 'bun test', in: 'packages/example', writes: ['~/.cache/example'], forgeOnly: true
-      }]
-    });
-    expect(JSON.parse(readFileSync(pipelineFilePath(), 'utf8'))).toMatchObject({ phases: { build: ['types', 'test'], review: ['types', 'test'], merge: ['types', 'test'] } });
+    expect(appliedDefinition().gates).toMatchObject([{ gateId: 'gate-1', name: 'types', command: 'tsc --noEmit' }, {
+      gateId: 'gate-2', name: 'test', command: 'bun test', folder: 'packages/example', writesOutsideWorktree: ['~/.cache/example'], forgeOnly: true
+    }]);
+    expect([placedNames('build'), placedNames('review'), placedNames('merge')]).toEqual([['types', 'test'], ['types', 'test'], ['types', 'test']]);
     await run(['gate', 'remove', 'test']);
 
-    expect(JSON.parse(readFileSync(pipelineFilePath(), 'utf8'))).toEqual({
-      version: 5,
-      prepare: [{ name: 'install', run: 'bun install' }],
-      gates:   [{ name: 'types', run: 'tsc --noEmit' }],
-      phases:  { build: ['types'], review: ['types'], merge: ['types'] },
-    });
+    const definition = appliedDefinition();
+    expect(definition.prepareSteps).toEqual([{
+      prepareStepId: 'prepare-1', name: 'install', folder: null, command: 'bun install', network: { kind: 'does-not-reach' }
+    }]);
+    expect(definition.gates).toEqual([{
+      gateId:                'gate-1',
+      name:                  'types',
+      folder:                null,
+      command:               'tsc --noEmit',
+      fixCommand:            null,
+      network:               { kind: 'does-not-reach' },
+      writesOutsideWorktree: [],
+      definedBy:             [],
+      forgeOnly:             false,
+    }]);
+    expect([placedNames('build'), placedNames('review'), placedNames('merge')]).toEqual([['types'], ['types'], ['types']]);
+    expect(appliedVersion()).toMatchObject({ versionNumber: 5, identifiersIssued: { hooks: 0, gates: 2, prepareSteps: 1 } });
+    expect(existsSync(draftFilePath())).toBe(false);
   });
 
   test('a gate added while a ticket is in progress is accepted, and the hashes gate list prints follow the pipeline', async () => {
@@ -271,10 +331,8 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
 
     const ordered = JSON.parse((await run(['gate', 'order', 'merge', 'lint', 'types', 'test', '--json'])).outputText()) as { pipeline: unknown; contentHash: string | null };
 
-    const stored = JSON.parse(readFileSync(pipelineFilePath(), 'utf8')) as { version: number; phases: unknown };
-    expect(stored.version).toBe(5);
-    expect(stored.phases).toEqual({ build: ['types', 'test'], review: ['types'], merge: ['lint', 'types', 'test'] });
-    expect(ordered.pipeline).toEqual(stored);
+    expect([placedNames('build'), placedNames('review'), placedNames('merge')]).toEqual([['types', 'test'], ['types'], ['lint', 'types', 'test']]);
+    expect(ordered.pipeline).toEqual(storedPipeline());
     expect(ordered.contentHash).toBe((await listed()).contentHash);
     expect(storedLogTextOf(repositoryDirectory)).toContain('"kind":"pipeline-gates-ordered","fields":{"phase":"merge","names":["lint","types","test"]}');
   });
@@ -308,7 +366,7 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
     expect(storedFiles()).toEqual(before);
   });
 
-  test('an unknown gate, and a write over a malformed pipeline.json, are refused at exit 1 with every file left as it was', async () => {
+  test('an unknown gate, and a write over a damaged version, are refused at exit 1 with every file left as it was', async () => {
     await run(['gate', 'add', 'test', '--', 'bun test']);
     const before = storedFiles();
     const unknown = await runWithExitCode(['gate', 'remove', 'lint']);
@@ -316,12 +374,12 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
     expect(unknown.context.errorText()).toContain('There is no gate lint: the gates are test.');
     expect(storedFiles()).toEqual(before);
 
-    writeFileSync(pipelineFilePath(), '{ "version": 5, "prepare": [], "gates": [{ "run": "bun test" }], "phases": { "build": [], "review": [], "merge": [] } }\n');
+    writePipelineVersionText(workspace(), 2, '{ "formatVersion": 6 }\n');
     const malformedBefore = storedFiles();
     for (const verb of [['gate', 'none'], ['gate', 'list']]) {
       const refused = await runWithExitCode(verb);
       expect(refused.exitCode, verb.join(' ')).toBe(1);
-      expect(refused.context.errorText()).toContain('gates[0] has no name');
+      expect(refused.context.errorText()).toContain(pipelineVersionFilePathOf(workspace(), 2));
     }
     expect(storedFiles()).toEqual(malformedBefore);
   });
@@ -354,15 +412,8 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
     });
 
     expect(await runCommandLineWithHephaestusMoves(['gate', 'add', 'test', '--writes', 'C:\\cache', '--writes', '~\\AppData\\cache', '--', 'bun test'], context)).toBe(0);
-    expect(PipelineFile.read(pipelineFilePath())).toEqual({
-      verdict:  'readable',
-      pipeline: {
-        version: 5,
-        prepare: [],
-        gates:   [{ name: 'test', run: 'bun test', writes: ['C:\\cache', '~\\AppData\\cache'] }],
-        phases:  { build: ['test'], review: ['test'], merge: ['test'] },
-      },
-    });
+    expect(appliedDefinition().gates).toMatchObject([{ name: 'test', command: 'bun test', writesOutsideWorktree: ['C:\\cache', '~\\AppData\\cache'] }]);
+    expect([placedNames('build'), placedNames('review'), placedNames('merge')]).toEqual([['test'], ['test'], ['test']]);
   });
 
   test('a line longer than the shell line port\'s limit is refused when stored, by gate add and gate prepare, and one at the limit is stored', async () => {
@@ -387,7 +438,7 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
     const refused = await runWithExitCode(['gate', 'add', 'test', 'bun test']);
     expect(refused.exitCode).toBe(1);
     expect(refused.context.errorText()).toContain('Put the command after --.');
-    expect(existsSync(pipelineFilePath())).toBe(false);
+    expect(versionFileNames()).toEqual([]);
   });
 
   test('gate prepare --in and gate add --in store a project folder or a repository folder, and gate list names each', async () => {
@@ -395,10 +446,9 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
     await run(['gate', 'prepare', 'install', '--in', '/', '--', 'bun install --frozen-lockfile']);
     await run(['gate', 'add', 'verify', '--in', '/apps/example', '--', 'bun run verify']);
 
-    const stored = JSON.parse(readFileSync(pipelineFilePath(), 'utf8')) as { version: number; prepare: unknown; gates: unknown };
-    expect(stored.version).toBe(5);
-    expect(stored.prepare).toEqual([{ name: 'install', run: 'bun install --frozen-lockfile', in: '/' }]);
-    expect(stored.gates).toEqual([{ name: 'docs', run: 'bun run docs', in: 'docs' }, { name: 'verify', run: 'bun run verify', in: '/apps/example' }]);
+    const definition = appliedDefinition();
+    expect(definition.prepareSteps).toMatchObject([{ name: 'install', command: 'bun install --frozen-lockfile', folder: '/' }]);
+    expect(definition.gates).toMatchObject([{ name: 'docs', command: 'bun run docs', folder: 'docs' }, { name: 'verify', command: 'bun run verify', folder: '/apps/example' }]);
     const text = (await run(['gate', 'list'])).outputText();
     expect(text).toContain('  install (in /): bun install --frozen-lockfile');
     expect(text).toContain('  verify (in /apps/example): bun run verify');
@@ -410,20 +460,21 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
       expect(refused.exitCode, commandLine.join(' ')).toBe(1);
       expect(refused.context.errorText()).toContain('leaves both');
     }
-    expect(existsSync(pipelineFilePath())).toBe(false);
+    expect(versionFileNames()).toEqual([]);
   });
 
   test('gate reach stores the repository paths and logs them, none clears them, and gate list prints them', async () => {
     await run(['gate', 'none']);
     await run(['gate', 'reach', '/packages/shared', '/bun.lock']);
 
-    expect(JSON.parse(readFileSync(pipelineFilePath(), 'utf8'))).toMatchObject({ reach: ['/packages/shared', '/bun.lock'] });
+    expect(storedBoardSettings()).toMatchObject({ reach: ['/packages/shared', '/bun.lock'] });
+    expect(versionFileNames()).toEqual(['1.json']);
     expect(JSON.parse((await run(['gate', 'list', '--json'])).outputText())).toMatchObject({ reach: ['/packages/shared', '/bun.lock'] });
     expect((await run(['gate', 'list'])).outputText()).toContain('Reach: /packages/shared /bun.lock');
     expect(storedLogTextOf(repositoryDirectory)).toContain('"kind":"pipeline-reach-set","fields":{"paths":["/packages/shared","/bun.lock"]}');
 
     await run(['gate', 'reach', 'none']);
-    expect(JSON.parse(readFileSync(pipelineFilePath(), 'utf8'))).not.toHaveProperty('reach');
+    expect(storedBoardSettings()).not.toHaveProperty('reach');
     expect(storedLogTextOf(repositoryDirectory)).toContain('"kind":"pipeline-reach-set","fields":{"paths":[]}');
   });
 
@@ -431,7 +482,7 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
     const withoutPipeline = await runWithExitCode(['gate', 'reach', '/packages/shared']);
     expect(withoutPipeline.exitCode).toBe(1);
     expect(withoutPipeline.context.errorText()).toContain('No gate pipeline is stored, so the reach was not set');
-    expect(existsSync(pipelineFilePath())).toBe(false);
+    expect(versionFileNames()).toEqual([]);
 
     await run(['gate', 'none']);
     const before = storedFiles();

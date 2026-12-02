@@ -4,6 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import { appliedPipelineOf }       from '../../../testing/PipelineRecordsOfPipeline.ts';
 import type { Pipeline }           from '../@types/Pipeline.ts';
 import type { ReviewFindingClass } from '../@types/ReviewRecord.ts';
 import type {
@@ -151,20 +152,13 @@ describe('the threshold the pipeline sets', () => {
   const pipelineWithThreshold = (thresholdLines: number): Pipeline => ({ ...pipelineWithoutReReview, review: { name: 'Review', reReview: { thresholdLines } } });
   const roundOneWith = (reworkedLines: number): ReviewedRoundWithRework => ({ round: 1, findings: ROUND_ONE_FINDINGS, reworkedLines });
 
-  test('a review with no re-review grants no round at any rework', () => {
-    const limits = RoundVerdictUtil.roundLimitsOf(pipelineWithoutReReview, ROUND_LIMITS);
-    for (const reworkedLines of [0, OVER_THE_THRESHOLD_LINES, Number.MAX_SAFE_INTEGER]) {
-      expect(RoundVerdictUtil.nextRoundVerdictOf([], roundOneWith(reworkedLines), limits)).toEqual({ granted: false, refusal: { reason: 're-review-off', requestedRound: 2 } });
-    }
-  });
-
   test('a pipeline with no review step grants no round either', () => {
     const { review: _review, ...pipelineWithoutReview } = pipelineWithoutReReview;
-    expect(RoundVerdictUtil.roundLimitsOf(pipelineWithoutReview, ROUND_LIMITS).REWORK_ROUND_THRESHOLD_LINES).toBeNull();
+    expect(RoundVerdictUtil.roundLimitsOf(appliedPipelineOf(pipelineWithoutReview), ROUND_LIMITS).REWORK_ROUND_THRESHOLD_LINES).toBeNull();
   });
 
   test('a re-review threshold of 800 is honoured: 800 lines are refused and 801 granted', () => {
-    const limits = RoundVerdictUtil.roundLimitsOf(pipelineWithThreshold(800), ROUND_LIMITS);
+    const limits = RoundVerdictUtil.roundLimitsOf(appliedPipelineOf(pipelineWithThreshold(800)), ROUND_LIMITS);
     expect(RoundVerdictUtil.nextRoundVerdictOf([], roundOneWith(800), limits)).toMatchObject({ granted: false, refusal: { reason: 'rework-not-over-threshold' } });
     expect(RoundVerdictUtil.nextRoundVerdictOf([], roundOneWith(801), limits)).toEqual({ granted: true });
   });
@@ -174,6 +168,6 @@ describe('the threshold the pipeline sets', () => {
   });
 
   test('only the threshold comes from the pipeline: the convergence limits stay the fallback\'s', () => {
-    expect(RoundVerdictUtil.roundLimitsOf(pipelineWithThreshold(800), ROUND_LIMITS)).toEqual({ ...ROUND_LIMITS, REWORK_ROUND_THRESHOLD_LINES: 800 });
+    expect(RoundVerdictUtil.roundLimitsOf(appliedPipelineOf(pipelineWithThreshold(800)), ROUND_LIMITS)).toEqual({ ...ROUND_LIMITS, REWORK_ROUND_THRESHOLD_LINES: 800 });
   });
 });

@@ -1,5 +1,5 @@
 /**
- * `constitution-sources.json` beside `pipeline.json`: the pipeline agent's sources of main's constitution, keyed by that text's blob id so a
+ * `constitution-sources.json` beside the pipeline's versions: the pipeline agent's sources of main's constitution, keyed by that text's blob id so a
  * record takes them only for that very text. A file the read cannot map whole is `malformed`, never a throw; keys this build does not know
  * are kept after its own in their stored order, so a read and a write leave the file byte-identical.
  */

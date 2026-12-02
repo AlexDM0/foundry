@@ -1,0 +1,58 @@
+/**
+ * A ticket runs its Ticket phase under the version it was filed under: its route and its switches stay when a later version changes them,
+ * while a ticket filed under the later version reads the later one.
+ */
+import { describe, expect, test } from 'bun:test';
+
+import { boardWithAppliedVersions }                               from '../../testing/AppliedPipelineBoard.ts';
+import { pipelineVersionFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
+import type { PipelineVersionRecord }                             from './@types/Pipeline.ts';
+import type { Ticket }                                            from './@types/Ticket.ts';
+import type { DocumentMoveJudges }                                from './TicketDocuments.ts';
+import { AppliedPipelineUtil }                                    from './utils/AppliedPipelineUtil.ts';
+
+const AT = '2026-12-02T10:00:00.000Z';
+
+const JUDGES: DocumentMoveJudges = { bodyGapsOf: () => [], conflictNoticeOf: () => 'Example notice.' };
+
+/** Version 1 writes a spec and a plan and reviews each ticket; version 2 writes one ticket and commits it unreviewed. */
+function versionsWithChangedRoute(): PipelineVersionRecord[] {
+  const first = pipelineVersionFixture();
+  first.definition.ticketPhase.route = 'spec-then-plan';
+  first.definition.ticketPhase.ticketApproval.enabled = true;
+  const second = pipelineVersionFixture({ versionNumber: 2 });
+  second.definition.ticketPhase.route = 'single-ticket';
+  second.definition.ticketPhase.ticketApproval.enabled = false;
+  return [first, second];
+}
+
+function draftFiledUnder(id: string, pipelineVersion: number): Ticket {
+  const ticket = ticketFixture({ id, status: 'draft', pipelineVersion });
+  ticket.body = '## Report\n\nThe basket is empty.\n\n## Wanted\n\nThe basket shows its items.\n';
+  return ticket;
+}
+
+function boardWithDraftsOfBothVersions() {
+  return boardWithAppliedVersions(versionsWithChangedRoute(), { tickets: [draftFiledUnder('001', 1), draftFiledUnder('002', 2)] }).board;
+}
+
+describe('a ticket\'s own pipeline version', () => {
+  test('a draft filed under version 1 keeps its route and its ticket review after version 2 changes both', () => {
+    const board = boardWithDraftsOfBothVersions();
+
+    expect(AppliedPipelineUtil.ticketWritingRouteOf(board.appliedPipeline())).toBe('one-ticket');
+    expect(AppliedPipelineUtil.ticketWritingRouteOf(board.pipelineOfTicket('001'))).toBe('spec-then-plan');
+    expect(AppliedPipelineUtil.ticketWritingRouteOf(board.pipelineOfTicket('002'))).toBe('one-ticket');
+
+    const submitted = board.submitDraftTickets(['001', '002'], () => [], AT);
+    expect(submitted.tickets.map(({ frontmatter }) => [frontmatter.id, frontmatter.status])).toEqual([['002', 'committed'], ['001', 'ready-for-review']]);
+  });
+
+  test('User\'s first save opens the documents of a draft of version 1, and is refused on a draft of version 2', () => {
+    const board = boardWithDraftsOfBothVersions();
+
+    expect(board.ticketDocuments().save('001', 'spec', null, '# Example spec\n', JUDGES, AT).changed).toBe(true);
+    expect(refusalDetailOf(() => board.ticketDocuments().save('002', 'spec', null, '# Example spec\n', JUDGES, AT)))
+      .toEqual({ reason: 'ticket-has-no-documents', ticketId: '002' });
+  });
+});

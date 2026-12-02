@@ -1,7 +1,7 @@
 /**
- * `pipeline setup|billing|agent|continue|start-over|resume|answer|constitution|update|edit|undo|discard|check|apply|apply-cancel`: User's verbs of
- * the pipeline setup record; `pipeline profile|profile-stop`: User's gate profiles; `pipeline finding|ask|draft-constitution|propose|ready`:
- * the pipeline agent's, relayed under its job.
+ * `pipeline setup|billing|agent|continue|start-over|resume|answer|constitution|check|apply|apply-cancel`: User's verbs of the pipeline setup
+ * record; `pipeline versions|edit|update|discard|rollback`: User's verbs of the pipeline's one draft and its versions; `pipeline
+ * profile|profile-stop`: User's gate profiles; `pipeline finding|ask|draft-constitution|propose|ready`: the pipeline agent's, relayed under its job.
  */
 import type { CommandHandler }                       from '../CommandHandler.ts';
 import { refuseUsage }                               from '../RecordedIncidentMove.ts';
@@ -23,10 +23,11 @@ import { stopPipelineGateProfile }                   from './PipelineProfileStop
 import { proposePipelineEdits }                      from './PipelinePropose.ts';
 import { suggestPipelineStepReady }                  from './PipelineReady.ts';
 import { resumePipelineSetup }                       from './PipelineResume.ts';
+import { rollBackPipeline }                          from './PipelineRollback.ts';
 import { startPipelineSetup }                        from './PipelineSetupStart.ts';
 import { startPipelineSetupOver }                    from './PipelineStartOver.ts';
-import { undoPipelineDraftEdit }                     from './PipelineUndo.ts';
-import { startPipelineUpdate }                       from './PipelineUpdate.ts';
+import { updatePipeline }                            from './PipelineUpdate.ts';
+import { listPipelineVersions }                      from './PipelineVersions.ts';
 import { type PIPELINE_AGENT_USAGE, PIPELINE_USAGE } from './constants/PipelineUsage.ts';
 
 type PipelineSubcommand = keyof typeof PIPELINE_USAGE | keyof typeof PIPELINE_AGENT_USAGE;
@@ -40,10 +41,11 @@ const SUBCOMMANDS: Readonly<Record<PipelineSubcommand, CommandHandler>> = {
   'resume':             resumePipelineSetup,
   'answer':             answerPipelineQuestion,
   'constitution':       editPipelineConstitution,
-  'update':             startPipelineUpdate,
+  'versions':           listPipelineVersions,
   'edit':               editPipelineDraft,
-  'undo':               undoPipelineDraftEdit,
+  'update':             updatePipeline,
   'discard':            discardPipelineDraft,
+  'rollback':           rollBackPipeline,
   'check':              checkPipelineDraft,
   'profile':            profilePipelineGate,
   'profile-stop':       stopPipelineGateProfile,

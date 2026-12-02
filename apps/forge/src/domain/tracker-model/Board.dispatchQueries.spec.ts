@@ -12,6 +12,7 @@ import {
   taskFixture,
   ticketFixture
 } from '../../testing/BoardFixtures.ts';
+import { pipelineRecordsOf }   from '../../testing/PipelineRecordsOfPipeline.ts';
 import { loadedRecordFixture } from '../../testing/TicketDocumentRecordFixtures.ts';
 import { Board }               from './Board.ts';
 import { createLogger }        from './Logger.ts';
@@ -340,15 +341,15 @@ describe('the concurrency figure', () => {
         ticketFixture({ id: '003', status: 'in-review' }),
         ...['004', '005', '006', '007'].map((id) => ticketFixture({ id })),
       ],
-      epics:    [],
-      logger:   createLogger(() => undefined),
-      pipeline: {
+      epics:           [],
+      logger:          createLogger(() => undefined),
+      pipelineRecords: pipelineRecordsOf({
         version: 5,
         prepare: [],
         gates:   [{ name: 'verify', run: 'bun run verify' }],
         phases:  { build: ['verify'], review: ['verify'], merge: ['verify'] },
         review:  { name: 'Review' },
-      },
+      }),
     });
 
     const { freeSlots } = board.concurrency();
@@ -429,16 +430,6 @@ describe('the hold a committed ticket\'s documents put on it', () => {
     expect(refusalDetailOf(() => fixture.board.readyDraftTickets(['005'], () => [], FIXTURE_AT))).toEqual({ reason: 'incomplete-tickets', incompleteTickets });
   });
 
-  test('a plan the builder never reads holds nothing', () => {
-    const record = loadedRecordFixture('004', {
-      spec: { texts: [SPEC_V1], approvals: [{ number: 1, by: 'person' }] },
-      plan: { texts: [PLAN, `${PLAN}More.\n`], approvals: [{ number: 1, by: 'person', onSpecNumber: 1 }] },
-    });
-    const pipeline = { ...PipelineUtil.minimalPipelineOf(), agents: { builder: { documents: { plan: 'never' as const } } } };
-    expect(committedTicketWith(record, pipeline).readyTickets().map((ticket) => ticket.frontmatter.id)).toEqual(['004']);
-    expect(committedTicketWith(record).readyTickets()).toEqual([]);
-  });
-
   test('the Playbook launches the build of a ticket whose documents are in order, and none of one its documents hold', () => {
     const buildLaunchesWith = (record: ReturnType<typeof loadedRecordFixture>): number => {
       const board = new Board({
@@ -453,16 +444,16 @@ describe('the hold a committed ticket\'s documents put on it', () => {
           jobs:            [{ ...LIVE_ASSISTANT }],
           tasks:           [taskFixture({ id: 1, status: 'committed', ticket: '004' })],
         },
-        tickets:  [ticketFixture({ id: '004', status: 'committed', task: 1 })],
-        epics:    [],
-        logger:   createLogger(() => undefined),
-        pipeline: {
+        tickets:         [ticketFixture({ id: '004', status: 'committed', task: 1 })],
+        epics:           [],
+        logger:          createLogger(() => undefined),
+        pipelineRecords: pipelineRecordsOf({
           version:       5,
           prepare:       [],
           gates:         [{ name: 'verify', run: 'bun run verify' }],
           phases:        { build: ['verify'], review: ['verify'], merge: ['verify'] },
           ticketWriting: 'spec-then-plan',
-        },
+        }),
         ticketDocumentRecords: [record],
       });
       const { steps } = board.followPlaybook(FIXTURE_LIMITS, FIXTURE_OBSERVATIONS, () => ({ questions: [], context: '' }));

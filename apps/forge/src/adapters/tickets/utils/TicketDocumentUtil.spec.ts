@@ -24,6 +24,7 @@ const FULL_TICKET = [
   'branch: "ticket/export-dialog"',
   'commit: "4f2a9c1"',
   'task: 17',
+  'pipelineVersion: null',
   '---',
   '# 003 — Fix: the export dialog forgets the folder',
   '',
@@ -89,6 +90,7 @@ describe('parsedTicketDocumentOf', () => {
       'owner: Alex Example',
       'severity: 2',
       'task: null',
+      'pipelineVersion: null',
       '---',
       'body',
     ].join('\n');
@@ -110,6 +112,7 @@ describe('parsedTicketDocumentOf', () => {
       'status: "committed"',
       'filed: "2026-09-18T09:00:00+02:00"',
       'updated: "2026-09-18T09:00:00+02:00"',
+      'pipelineVersion: null',
       '---',
       '## Report',
       '',
@@ -161,14 +164,14 @@ describe('parsedTicketDocumentOf', () => {
 
   // Without this, the body's first rule closes the frontmatter and every heading above it is silently kept as a comment.
   test('a document whose closing fence was deleted is refused at the first heading, saying to restore the fence above it', () => {
-    const fenceDeleted = FULL_TICKET.replace('task: 17\n---\n', 'task: 17\n').concat('---\n\n## Acceptance\n');
+    const fenceDeleted = FULL_TICKET.replace('pipelineVersion: null\n---\n', 'pipelineVersion: null\n').concat('---\n\n## Acceptance\n');
     const parsed       = wordedParsingOf(fenceDeleted);
 
     expect(parsed).toEqual({
       verdict: 'malformed',
-      reason:  'line 17 is the markdown heading `## Report`, and a frontmatter holds no heading (a comment has one `#`); '
-        + 'if the closing `---` fence was deleted, restore it above line 17',
-      line: 17,
+      reason:  'line 18 is the markdown heading `## Report`, and a frontmatter holds no heading (a comment has one `#`); '
+        + 'if the closing `---` fence was deleted, restore it above line 18',
+      line: 18,
     });
   });
 
@@ -182,13 +185,13 @@ describe('parsedTicketDocumentOf', () => {
 
   // A body opening on `# Title`, a blank and prose is refused at the heading, not at the prose as a bad key, so the missing fence is named.
   test('a single-hash line followed by a blank and prose is refused at itself when the closing fence was deleted, saying to restore the fence above it', () => {
-    const fenceDeleted = FULL_TICKET.replace('task: 17\n---\n', 'task: 17\n').replace('## Report', 'The dialog forgets the folder.').concat('---\n');
+    const fenceDeleted = FULL_TICKET.replace('pipelineVersion: null\n---\n', 'pipelineVersion: null\n').replace('## Report', 'The dialog forgets the folder.').concat('---\n');
 
     expect(wordedParsingOf(fenceDeleted)).toEqual({
       verdict: 'malformed',
-      reason:  'line 15 `# 003 — Fix: the export dialog forgets the folder` is followed after blank lines by line 17, which is not a `key: value` line: '
-        + 'if line 15 is a markdown heading, the closing `---` fence was deleted and belongs above it; if it is a comment, line 17 does not belong in the frontmatter',
-      line: 15,
+      reason:  'line 16 `# 003 — Fix: the export dialog forgets the folder` is followed after blank lines by line 18, which is not a `key: value` line: '
+        + 'if line 16 is a markdown heading, the closing `---` fence was deleted and belongs above it; if it is a comment, line 18 does not belong in the frontmatter',
+      line: 16,
     });
   });
 
@@ -266,11 +269,11 @@ describe('parsedTicketDocumentOf', () => {
 
   // An indented heading is a heading, not a comment, so a deleted fence above an indented `## Report` is caught.
   test('a deleted fence is refused at an indented heading as it is at one in column 0', () => {
-    const fenceDeleted   = FULL_TICKET.replace('task: 17\n---\n', 'task: 17\n').replace('## Report', '  ## Report').concat('---\n\n## Acceptance\n');
-    const expectedReason = 'line 17 is the markdown heading `  ## Report`, and a frontmatter holds no heading (a comment has one `#`); '
-      + 'if the closing `---` fence was deleted, restore it above line 17';
+    const fenceDeleted   = FULL_TICKET.replace('pipelineVersion: null\n---\n', 'pipelineVersion: null\n').replace('## Report', '  ## Report').concat('---\n\n## Acceptance\n');
+    const expectedReason = 'line 18 is the markdown heading `  ## Report`, and a frontmatter holds no heading (a comment has one `#`); '
+      + 'if the closing `---` fence was deleted, restore it above line 18';
 
-    expect(wordedParsingOf(fenceDeleted)).toEqual({ verdict: 'malformed', reason: expectedReason, line: 17 });
+    expect(wordedParsingOf(fenceDeleted)).toEqual({ verdict: 'malformed', reason: expectedReason, line: 18 });
   });
 
   // A single indented hash is not a heading, and must not slip through as a comment either.
@@ -512,6 +515,7 @@ describe('ticketDocumentTextOf', () => {
       'delivered: null',
       'abandonedAt: null',
       'task: null',
+      'pipelineVersion: null',
       '# filed while pairing with Alex Example',
       '',
       'owner: Alex Example',

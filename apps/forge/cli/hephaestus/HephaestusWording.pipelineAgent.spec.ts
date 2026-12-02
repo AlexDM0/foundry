@@ -217,7 +217,7 @@ describe('the current step\'s block', () => {
     expect(SKILL_TEXT).toContain('Under a pipeline agent job, the verbs name no setup record');
     expect(SKILL_TEXT).toContain('Outside a job, the first word after the verb names the record');
     expect(SKILL_TEXT).toContain(`\`${PRODUCT_NAMES.PROGRAM} pipeline setup --agent machine\``);
-    expect(SKILL_TEXT).toContain(`\`${PRODUCT_NAMES.PROGRAM} pipeline update\``);
+    expect(SKILL_TEXT).toContain(`\`${PRODUCT_NAMES.PROGRAM} advise\``);
     expect(SKILL_TEXT).not.toContain('board page');
     expect(SKILL_TEXT).not.toContain('{{');
   });

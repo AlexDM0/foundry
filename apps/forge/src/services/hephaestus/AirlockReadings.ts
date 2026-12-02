@@ -1,12 +1,13 @@
 /** What every part of the Airlocks reads of a slot's job, the board and git, outside any hold's writes. */
-import type { Job, Airlock }           from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline, PipelineGate } from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { Board }                  from '../../domain/tracker-model/Board.ts';
-import { BoardRefusal }                from '../../domain/tracker-model/BoardRefusal.ts';
-import { readCurrentBranch }           from '../../lib/git/BranchIntegration.ts';
-import { GitProcess }                  from '../../lib/git/GitProcess.ts';
-import { GitWorktrees }                from '../../lib/git/GitWorktrees.ts';
-import { OperationRefusal }            from '../../shared/OperationRefusal.ts';
+import type { Job, Airlock }                  from '../../domain/tracker-model/@types/Job.ts';
+import type { AppliedPipeline, PipelineGate } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { Board }                         from '../../domain/tracker-model/Board.ts';
+import { BoardRefusal }                       from '../../domain/tracker-model/BoardRefusal.ts';
+import { AppliedPipelineUtil }                from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { readCurrentBranch }                  from '../../lib/git/BranchIntegration.ts';
+import { GitProcess }                         from '../../lib/git/GitProcess.ts';
+import { GitWorktrees }                       from '../../lib/git/GitWorktrees.ts';
+import { OperationRefusal }                   from '../../shared/OperationRefusal.ts';
 
 function treeOfCommit(worktree: string, commit: string): string | null {
   const run = GitProcess.run(worktree, ['rev-parse', '--verify', '--quiet', `${commit}^{tree}`], 'hooks-off', undefined, GitWorktrees.ceilingOf(worktree));
@@ -14,8 +15,8 @@ function treeOfCommit(worktree: string, commit: string): string | null {
 }
 
 /** The red gate a handoff names, from the pipeline's gates. */
-function redGateOf(pipeline: Readonly<Pipeline> | null, gateName: string): PipelineGate | undefined {
-  return pipeline?.gates.find((gate) => gate.name === gateName);
+function redGateOf(pipeline: Readonly<AppliedPipeline> | null, gateName: string): PipelineGate | undefined {
+  return AppliedPipelineUtil.runGateNamed(pipeline, gateName);
 }
 
 function slotOf(job: Readonly<Job>): Readonly<Airlock> {

@@ -6,7 +6,8 @@ import { describe, expect, test } from 'bun:test';
 
 import type { PipelineStepRun }                                                         from '../../domain/tracker-model/@types/Job.ts';
 import type { Pipeline }                                                                from '../../domain/tracker-model/@types/Pipeline.ts';
-import { PipelineUtil }                                                                 from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import { AppliedPipelineUtil }                                                          from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { appliedPipelineOf }                                                            from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { PipelineRunRequest, PipelineVerdict }                                     from '../lifecycle/GateRun.ts';
 import { type MergedTreeGateRunRequest, type MergedTreeRunRequest, runMergedTreeGates } from './MergedTreeGateRun.ts';
 
@@ -63,7 +64,7 @@ function recordingRunner(redGate: string | null = null): { runs: RecordedRun[]; 
 
 function requestOf(pipeline: Readonly<Pipeline> | null, runOnePipeline: MergedTreeGateRunRequest['runOnePipeline']): MergedTreeGateRunRequest {
   return {
-    pipeline, phase: 'merge', runRequest: RUN_REQUEST, projectPrefix: PROJECT_PREFIX, runOnePipeline
+    pipeline: pipeline === null ? null : appliedPipelineOf(pipeline), phase: 'merge', runRequest: RUN_REQUEST, projectPrefix: PROJECT_PREFIX, runOnePipeline
   };
 }
 
@@ -80,7 +81,7 @@ describe('a merged tree\'s gate run', () => {
       outcome:  'passed',
       step:     null,
       output:   '',
-      stamp:    PipelineUtil.gateRunStampOf(SINGLE_PIPELINE, 'merge'),
+      stamp:    AppliedPipelineUtil.gateRunStampOf(appliedPipelineOf(SINGLE_PIPELINE), 'merge'),
       stepRuns: {
         phase: 'merge',
         steps: [{

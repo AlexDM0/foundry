@@ -17,9 +17,11 @@ import type { JobLiveFactsWithSilence }                           from '../../ad
 import type { FullStatusDocument }                                from '../../adapters/@types/StatusDocument.ts';
 import type { LogRecord }                                         from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Pipeline }                                          from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineSetup }                                     from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { MergeTargetOf }                                     from '../../domain/tracker-model/AirlockClaims.ts';
+import { noStoredPipelineRecords }                                from '../../domain/tracker-model/BoardRecords.ts';
 import { PICTURE_SIZE_LIMIT_BYTES, PICTURES_PER_MESSAGE_LIMIT }   from '../../shared/constants/HephaestusLimits.ts';
-import { boardFixture, ticketFixture }                            from '../../testing/BoardFixtures.ts';
+import { boardFixture, pipelineVersionFixture, ticketFixture }    from '../../testing/BoardFixtures.ts';
 import { EXAMPLE_AGENT_FACTS }                                    from '../../testing/ExampleAgentFacts.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory }         from '../../testing/ScratchWorkspace.ts';
@@ -169,8 +171,8 @@ const EXAMPLE_PIPELINE: Pipeline = {
 };
 
 const NO_PIPELINE_SOURCES: PipelineSources = {
-  pipelineReading:      { verdict: 'readable', pipeline: EXAMPLE_PIPELINE },
-  pipelineFileText:     `${JSON.stringify(EXAMPLE_PIPELINE)}\n`,
+  pipelineRecords:      { ...noStoredPipelineRecords(), versionsReading: { verdict: 'readable', versions: [pipelineVersionFixture()] } },
+  pipelineFileText:     `${JSON.stringify(pipelineVersionFixture())}\n`,
   pipelineSetupReading: { verdict: 'absent' },
   gateProfilesReading:  { verdict: 'absent' },
   mainLine:             null,
@@ -305,8 +307,35 @@ describeWhenGitIsRecorded('the main line texts of a state read', () => {
     filledIn:     { [RECORDED_PLACEHOLDERS.TEXT]: 'Example brief of Example Agency.' },
   };
 
+  /** Only a setup's draft still names its own instruction files; an applied version reads forge's defaults. */
+  const BRIEFED_SETUP: PipelineSetup = {
+    formatVersion:   5,
+    setupId:         'S1',
+    mode:            'update',
+    baseContentHash: null,
+    stepStates:      {
+      agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'in-progress', apply: 'not-started'
+    },
+    currentStep:                'design',
+    billing:                    { mode: 'subscription' },
+    agent:                      { vendor: 'example-agent', program: { follows: 'machine' } },
+    agentJobId:                 null,
+    snapshotCommit:             null,
+    readyToContinue:            [],
+    findings:                   [],
+    questions:                  [],
+    constitution:               null,
+    draft:                      BRIEFED_PIPELINE,
+    draftRevision:              1,
+    edits:                      [],
+    replacesUnreadablePipeline: false,
+    applyRequest:               null,
+    nextNumbers:                { finding: 1, question: 1, edit: 1 },
+    extra:                      [],
+  };
+
   function stateReadOf(reads: MainLineReads): BoardState {
-    const { board, progress, tickets } = boardFixture({ pipeline: BRIEFED_PIPELINE });
+    const { board, progress, tickets } = boardFixture({ pipeline: EXAMPLE_PIPELINE, pipelineSetup: { verdict: 'readable', setup: BRIEFED_SETUP } });
     return BoardStateAssembly.boardStateOf({
       statusDocument:     UNREAD_STATUS_DOCUMENT,
       board,
@@ -325,12 +354,17 @@ describeWhenGitIsRecorded('the main line texts of a state read', () => {
       agent:              { ...EXAMPLE_AGENT_FACTS },
       pipelineSources:    {
         ...NO_PIPELINE_SOURCES,
-        pipelineReading: { verdict: 'readable', pipeline: BRIEFED_PIPELINE },
-        mainLine:        MAIN_LINE,
-        mainLineTexts:   BoardStateAssembly.mainLineTextsOf(reads, repositoryDirectory, MAIN_LINE),
+        pipelineSetupReading: { verdict: 'readable', setup: BRIEFED_SETUP },
+        mainLine:             MAIN_LINE,
+        mainLineTexts:        BoardStateAssembly.mainLineTextsOf(reads, repositoryDirectory, MAIN_LINE),
       },
     });
   }
+
+  const constitutionLooked = {
+    gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:CONSTITUTION.md`],
+    answeredAs:   GIT_CALL_SHAPES.BLOB_OF_A_MISSING_PATH,
+  };
 
   function builderBriefTextOf(state: BoardState): string | null | undefined {
     return state.pipelineFlow?.nodes.find((node) => node.nodeId === 'builder')?.instructionEntries[0]?.text;
@@ -339,7 +373,7 @@ describeWhenGitIsRecorded('the main line texts of a state read', () => {
   test('a second state read with the same main tip runs no git show for the instruction texts', async () => {
     const reads = new MainLineReads(repositoryDirectory);
 
-    const first = await recordedGit.playStage([tipRead, briefShown], async () => stateReadOf(reads));
+    const first = await recordedGit.playStage([tipRead, constitutionLooked, briefShown], async () => stateReadOf(reads));
     const second = await recordedGit.playStage([tipRead], async () => stateReadOf(reads));
 
     expect([builderBriefTextOf(first), builderBriefTextOf(second)]).toEqual(['Example brief of Example Agency.\n', 'Example brief of Example Agency.\n']);
@@ -348,10 +382,11 @@ describeWhenGitIsRecorded('the main line texts of a state read', () => {
   test('a moved main tip shows the texts again', async () => {
     const reads = new MainLineReads(repositoryDirectory);
     const movedTip = '3'.repeat(40);
-    await recordedGit.playStage([tipRead, briefShown], async () => stateReadOf(reads));
+    await recordedGit.playStage([tipRead, constitutionLooked, briefShown], async () => stateReadOf(reads));
 
     const moved = await recordedGit.playStage([
       { ...tipRead, filledIn: { [RECORDED_PLACEHOLDERS.COMMIT]: movedTip } },
+      { ...constitutionLooked, gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${movedTip}:CONSTITUTION.md`] },
       { ...briefShown, gitArguments: ['show', `${movedTip}:${BRIEF_PATH}`] },
     ], async () => stateReadOf(reads));
 

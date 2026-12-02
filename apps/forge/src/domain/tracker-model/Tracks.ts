@@ -33,8 +33,8 @@ import { BoardRefusal }                                                         
 import type { BoardRefusalDetail }                                                                       from './BoardRefusal.ts';
 import { SETTLED_TICKET_STATUSES, TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP, TICKET_STATUSES_USER_READIES } from './constants/Statuses.ts';
 import { TICKET_STATUSES_A_TRACK_MARK_SWEEPS_ALONG, TICKET_STATUSES_SETTLED_ON_A_TRACK }                 from './constants/TrackFields.ts';
+import { AppliedPipelineUtil }                                                                           from './utils/AppliedPipelineUtil.ts';
 import { EpicUtil }                                                                                      from './utils/EpicUtil.ts';
-import { PipelineUtil }                                                                                  from './utils/PipelineUtil.ts';
 import { TicketBodyHashUtil }                                                                            from './utils/TicketBodyHashUtil.ts';
 import { TicketLineUtil }                                                                                from './utils/TicketLineUtil.ts';
 
@@ -343,7 +343,7 @@ export class Tracks {
     const common = this.openTrackRefusalOf(epicKey);
     if (common !== null) return common;
     if (this.records.epicRecordByKey(epicKey)?.frontmatter.track?.kind === kind) return { reason: 'track-already-of-that-kind', epicKey, trackKind: kind };
-    if (kind === 'proto' && this.records.pipeline === null) return { reason: 'proto-track-without-a-pipeline', epicKey };
+    if (kind === 'proto' && this.records.appliedPipeline() === null) return { reason: 'proto-track-without-a-pipeline', epicKey };
     if (afterTicketId === null) {
       const landingJob = this.records.landingMergeJobOfTrack(epicKey, jobs);
       return landingJob === undefined ? null : { reason: 'track-is-landing', epicKey, ticketId: landingJob.ticketIds[0] ?? '' };
@@ -439,7 +439,7 @@ export class Tracks {
 
   /** A proto-track's tickets run the board's gates, so a forge without a pipeline runs normal tracks only. */
   private refuseAProtoTrackWithoutAPipeline(epicKey: string, kind: TrackKind): void {
-    if (kind === 'proto' && this.records.pipeline === null) throw new BoardRefusal({ reason: 'proto-track-without-a-pipeline', epicKey });
+    if (kind === 'proto' && this.records.appliedPipeline() === null) throw new BoardRefusal({ reason: 'proto-track-without-a-pipeline', epicKey });
   }
 
   private clearPendingSwitch(epicKey: string, cause: TrackKindPendingCause, at: string): LogRecord[] {
@@ -502,9 +502,9 @@ export class Tracks {
   private ticketGateSetOf(ticket: Readonly<Ticket>): TicketGateSet {
     const row          = this.records.linkedTaskRecordOf(ticket);
     const phase        = row?.greenPhase;
-    const { pipeline } = this.records;
-    if (row === undefined || phase === undefined || row.pipelineHash === undefined || pipeline === null || !GATE_PHASES_OF_A_GREEN.includes(phase)) return 'none-yet';
-    return row.pipelineHash === PipelineUtil.phaseHashOf(pipeline, phase) ? 'current' : 'an-earlier-set';
+    const applied      = this.records.appliedPipeline();
+    if (row === undefined || phase === undefined || row.pipelineHash === undefined || applied === null || !GATE_PHASES_OF_A_GREEN.includes(phase)) return 'none-yet';
+    return row.pipelineHash === AppliedPipelineUtil.phaseHashOf(applied, phase) ? 'current' : 'an-earlier-set';
   }
 
   /**

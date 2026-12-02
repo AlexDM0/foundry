@@ -4,9 +4,10 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { BoardReadingMappingUtil }    from '../../adapters/board-document/utils/BoardReadingMappingUtil.ts';
-import { BoardDocumentAssembly }      from './BoardDocumentAssembly.ts';
-import { boardDocumentSourceFixture } from './testing/BoardStateFixture.ts';
+import { BoardReadingMappingUtil }                                                                    from '../../adapters/board-document/utils/BoardReadingMappingUtil.ts';
+import { PipelineRecordMappingUtil }                                                                  from '../../adapters/board-document/utils/PipelineRecordMappingUtil.ts';
+import { BoardDocumentAssembly }                                                                      from './BoardDocumentAssembly.ts';
+import { BOARD_STATE_FIXTURE_APPLIED_VERSION, BOARD_STATE_FIXTURE_DRAFT, boardDocumentSourceFixture } from './testing/BoardStateFixture.ts';
 
 /** The document's top-level fields the state holds at another path. */
 const STATE_PATH_OF_DOCUMENT_FIELD: Readonly<Record<string, readonly string[]>> = {
@@ -67,8 +68,22 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
     expect(document.jobs.map((job) => [job.id, job.interruption, job.live.tokens])).toEqual([['J1', 'network-outage', 48_000]]);
     expect(document.decisions.map((decision) => decision.questions[0]?.options.map((option) => option.recommended))).toEqual([[true, false]]);
     expect(document.incidents.map((incident) => incident.facts)).toEqual([{ reason: 'The registry is down.' }]);
-    expect(document.pipelineSetup?.record.draft?.gates.map((gate) => gate.name)).toEqual(['test', 'lint']);
+    expect(document.pipelineSetup?.record.draft?.gates.map((gate) => gate.name)).toEqual(['Example lint', 'Example tests', 'lint']);
     expect(document.pipeline.readingVerdict).toBe('readable');
+  });
+
+  test('fills the stored pipeline from the applied version and carries that version with where the draft stands', () => {
+    expect(document.pipeline).toMatchObject({ readingVerdict: 'readable', application: { appliedRevision: 2, constitutionCommit: null } });
+    expect(document.pipelineRecord).toEqual({
+      appliedVersion: { readingVerdict: 'readable', version: PipelineRecordMappingUtil.versionOf(BOARD_STATE_FIXTURE_APPLIED_VERSION) },
+      draft:          {
+        readingVerdict: 'readable',
+        draft:          {
+          purpose: 'edit', baseVersionNumber: 2, revision: 1, changeCount: BOARD_STATE_FIXTURE_DRAFT.changes.length, differs: true
+        },
+      },
+    });
+    expect(document.pipelineRecord.appliedVersion).toMatchObject({ version: { application: 'rollback', appliedThrough: 'api', rolledBackTo: 1 } });
   });
 
   test('serves the limits and the concurrency at the top level, as the state\'s page holds them', () => {

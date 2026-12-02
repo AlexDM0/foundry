@@ -6,8 +6,8 @@
 
 import { describe, expect, test } from 'bun:test';
 
-import type { UnreadablePipelineReading }                         from '../../adapters/pipeline/PipelineFile.ts';
 import type { Pipeline }                                          from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { UnreadablePipelineRecordReading }                   from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { MainConstitution, PipelineSetup }                   from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import { BoardRefusal }                                           from '../../domain/tracker-model/BoardRefusal.ts';
 import type { ControlCommand }                                    from '../../shared/@types/ControlCommand.ts';
@@ -16,6 +16,7 @@ import { boardFixture, type BoardFixture }                        from '../../te
 import { ECHOED_CONTROL_CONTEXT, echoedControlContextWith }       from '../../testing/EchoedControlContext.ts';
 import { EXAMPLE_PIPELINE_AGENT }                                 from '../../testing/ExamplePipelineAgent.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS }   from '../../testing/FixtureRecordAllocation.ts';
+import { pipelineRecordsChanged }                                 from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { RecordedGitStep }                                   from '../../testing/RecordedGit.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../testing/RecordedGit.ts';
 import { testWhenGitIsRecorded }                                  from '../../testing/ToolGuard.ts';
@@ -24,6 +25,9 @@ import { workspacePathsFor }                                      from '../track
 import { ControlService }                                         from './ControlService.ts';
 
 const CHANGED_AT = '2026-11-12T10:00:00+01:00';
+
+/** The file a refusal of an unreadable pipeline names. */
+const UNREADABLE_PIPELINE_LOCATION = createFixtureRecordAllocation(boardFixture().board).locationOf({ record: 'pipeline' });
 
 const SNAPSHOT_COMMIT = '1'.repeat(40);
 
@@ -41,7 +45,7 @@ const STORED_PIPELINE: Pipeline = {
   billing: { mode: 'api', maxBudgetUsd: 40 },
 };
 
-function changeOf(fixture: BoardFixture, unreadablePipeline: UnreadablePipelineReading | null = null): BoardTransaction {
+function changeOf(fixture: BoardFixture, unreadablePipeline: UnreadablePipelineRecordReading | null = null): BoardTransaction {
   return {
     board:                          fixture.board,
     workspace:                      WORKSPACE,
@@ -216,7 +220,8 @@ describe('starting a record', () => {
 
   test('pipeline-update-start refuses an older pipeline.json with its own reason, and no pipeline as no-pipeline-to-update', () => {
     const older   = boardFixture();
-    const refusal = operationRefusalOf(() => ControlService.apply({ kind: 'pipeline-update-start' }, changeOf(older, { verdict: 'older' }), ECHOED_CONTROL_CONTEXT));
+    const olderChange = changeOf(older, { verdict: 'older', location: UNREADABLE_PIPELINE_LOCATION });
+    const refusal = operationRefusalOf(() => ControlService.apply({ kind: 'pipeline-update-start' }, olderChange, ECHOED_CONTROL_CONTEXT));
     expect(refusal.detail).toEqual({ kind: 'older-pipeline', filePath: createFixtureRecordAllocation(older.board).locationOf({ record: 'pipeline' }) });
 
     const thrown = thrownBy(() => apply(boardFixture(), { kind: 'pipeline-update-start' }));
@@ -627,7 +632,7 @@ describe('Apply', () => {
   const MAIN_CONSTITUTION: MainConstitution = { path: 'CONSTITUTION.md', markdown: '# Example Agency\n\n- Keep the basket page fast.\n', blob: 'c'.repeat(40) };
   const MAIN_HOLDS_THE_TEXT = echoedControlContextWith({ verdict: 'read', constitution: MAIN_CONSTITUTION });
 
-  function applyIn(fixture: BoardFixture, command: ControlCommand, context = ECHOED_CONTROL_CONTEXT, unreadablePipeline: UnreadablePipelineReading | null = null): unknown {
+  function applyIn(fixture: BoardFixture, command: ControlCommand, context = ECHOED_CONTROL_CONTEXT, unreadablePipeline: UnreadablePipelineRecordReading | null = null): unknown {
     return ControlService.apply(command, changeOf(fixture, unreadablePipeline), context).result;
   }
 
@@ -713,7 +718,7 @@ describe('Apply', () => {
   });
 
   test('an unreadable pipeline.json is replaced only by a record opened to replace it', () => {
-    const older: UnreadablePipelineReading = { verdict: 'older' };
+    const older: UnreadablePipelineRecordReading = { verdict: 'older', location: UNREADABLE_PIPELINE_LOCATION };
     const keeping = boardFixture();
     applyIn(keeping, {
       kind: 'pipeline-setup-start', agent: EXAMPLE_PIPELINE_AGENT, billing: { mode: 'subscription' }, replacesUnreadablePipeline: false
@@ -728,7 +733,7 @@ describe('Apply', () => {
 
     expect(operationRefusalOf(() => applyIn(keeping, command, ECHOED_CONTROL_CONTEXT, older)).detail).toMatchObject({ kind: 'older-pipeline' });
     expect(applyIn(replacing, command, ECHOED_CONTROL_CONTEXT, older)).toMatchObject({ outcome: 'applied' });
-    expect(replacing.board.pipelineChanged()).toBe(true);
+    expect(pipelineRecordsChanged(replacing.board)).toBe(true);
   });
 
   test('a main whose CONSTITUTION.md git cannot read refuses main-constitution-unreadable, with the Board untouched', () => {

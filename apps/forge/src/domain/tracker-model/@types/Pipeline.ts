@@ -1,12 +1,12 @@
 /**
- * The board's pipeline as `pipeline.json` stores it today, absent until a `gate` verb first writes it; and beside it the record that
- * replaces it: the applied versions of a definition, the one draft and the board settings.
+ * The board's pipeline record: the applied versions of a definition, the one draft and the board settings. Beside it, the shape a setup
+ * record's draft keeps, whose gates and steps are also the shape a gate run executes and records.
  */
 import type { GatePhase }               from './GatePhase.ts';
 import type { AgentEffort, AgentModel } from './Ticket.ts';
 import type { TicketDocumentKind }      from './TicketDocument.ts';
 
-/** The one `pipeline.json` format: every pipeline is read and written in it, and a file of any other version is refused. */
+/** The format of a setup record's draft; a draft of any other is refused. */
 export const PIPELINE_FORMAT_VERSION = 5;
 
 export interface PipelineStep {
@@ -363,6 +363,12 @@ export interface BoardSettingsRecord {
   assistant?:    true;
   /** Repository paths leading with `/`. */
   reach?:        string[];
+}
+
+/** The pipeline a board runs now: the applied version's definition, and the board settings beside it, empty where none are stored. */
+export interface AppliedPipeline {
+  definition:    PipelineDefinition;
+  boardSettings: BoardSettingsRecord;
 }
 
 export type DraftEditKind =

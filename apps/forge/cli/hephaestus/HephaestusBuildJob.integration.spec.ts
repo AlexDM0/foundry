@@ -3,13 +3,8 @@
  * git playing recorded flow stages in every process. `cli/hephaestus/HephaestusBuildJob.spec.ts` holds the job's code behind recorded Talos
  * stages.
  */
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync
-} from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join }                                  from 'node:path';
 import {
   afterEach,
   beforeEach,
@@ -20,7 +15,7 @@ import {
 
 import type { ChildLaunch }                                                       from '../../src/domain/talos/ChildLaunch.ts';
 import type { Job, JobState }                                                     from '../../src/domain/tracker-model/@types/Job.ts';
-import type { AgentStepSettings, PipelineReview }                                 from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { AgentPair }                                                         from '../../src/domain/tracker-model/@types/Ticket.ts';
 import type { Board }                                                             from '../../src/domain/tracker-model/Board.ts';
 import type { AgentAdapter }                                                      from '../../src/lib/agent-launch/AgentAdapter.ts';
 import type { AgentLaunchRequest }                                                from '../../src/lib/agent-launch/AgentLaunchRequest.ts';
@@ -161,11 +156,16 @@ function launchCapturingAdapterOf(adapter: AgentAdapter): AgentAdapter {
   };
 }
 
-/** No verb sets the review phase: `pipeline.json` is edited by hand, as User would. */
-function setReviewPhase(review: Readonly<PipelineReview>, reviewerSettings: Readonly<AgentStepSettings>): void {
-  const pipelinePath = join(requireWorkspace(repositoryDirectory).trackerDirectory, 'pipeline.json');
-  const pipeline = JSON.parse(readFileSync(pipelinePath, 'utf8')) as Record<string, unknown>;
-  writeFileSync(pipelinePath, `${JSON.stringify({ ...pipeline, review, agents: { reviewer: reviewerSettings } }, null, 2)}\n`);
+/** The review phase switched on and its reviewer named and paired through the draft, applied as the next version. */
+async function setReviewPhase(reviewerName: string, reviewerPair: Readonly<AgentPair>): Promise<void> {
+  const edits = [
+    { kind: 'set-review-phase', enabled: true },
+    {
+      kind: 'save-agent-step', stepKey: 'reviewer', name: reviewerName, model: reviewerPair.model, effort: reviewerPair.effort
+    },
+  ];
+  await run(['pipeline', 'edit', '--revision', '0', '--', JSON.stringify(edits)]);
+  await run(['pipeline', 'update']);
 }
 
 async function drivePassPlaying(
@@ -313,7 +313,7 @@ describe('a build job end to end, on the real Talos', () => {
     await run(['gate', 'add', 'checks', '--', 'true']);
     await run(['gate', 'assistant', 'on']);
     await run(['gate', 'prepare', 'install', '--', 'true']);
-    setReviewPhase({ name: 'Security pass' }, { model: 'sonnet', effort: 'high' });
+    await setReviewPhase('Security pass', { model: 'sonnet', effort: 'high' });
     const drivePass = await drivePassPlaying(buildingSession());
     await passUntil(drivePass, () => storedProgressOf(repositoryDirectory).jobs?.some((job) => job.kind === 'review') === true, 'the review launch');
     const launchedKindOf = (request: AgentLaunchRequest): unknown => loggedEntries('job-launched')

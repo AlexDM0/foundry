@@ -7,6 +7,8 @@ import { describe, expect, test } from 'bun:test';
 
 import { boardFixture, refusalDetailOf }                      from '../../testing/BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT } from '../../testing/ExamplePipelineAgent.ts';
+import { appliedPipelineShapeOf }                             from '../../testing/PipelineRecordsOfPipeline.ts';
+import { storedShapeOf }                                      from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { Pipeline, PipelineAgent }                       from './@types/Pipeline.ts';
 import type { OfferedBillingModesOf, PipelineSetupOpening }   from './@types/PipelineSetup.ts';
 import { jobFixture }                                         from './testing/LifecycleFixtures.ts';
@@ -119,7 +121,7 @@ describe('the agent and billing steps', () => {
     const { board } = boardFixture();
     const { setupId } = board.openSetup({ ...WITHOUT_BILLING, billing: { mode: 'api', maxBudgetUsd: 6 } }, AT).setup;
     board.requestApply(setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, AT);
-    expect(board.pipeline()?.billing).toEqual({ mode: 'api', maxBudgetUsd: 6 });
+    expect(appliedPipelineShapeOf(board)?.billing).toEqual({ mode: 'api', maxBudgetUsd: 6 });
   });
 
   test('an update with no billing chosen keeps the stored pipeline\'s billing at Apply, absent staying absent', () => {
@@ -127,19 +129,19 @@ describe('the agent and billing steps', () => {
     const { board } = boardFixture({ pipeline: stored });
     const { setupId } = board.openSetup({ ...UPDATE_OPENING, billing: null }, AT).setup;
     board.requestApply(setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, AT);
-    expect(board.pipeline()?.billing).toEqual({ mode: 'api' });
+    expect(appliedPipelineShapeOf(board)?.billing).toEqual({ mode: 'api' });
 
     const withoutBilling = boardFixture({ pipeline: STORED_PIPELINE }).board;
     const update = withoutBilling.openSetup({ ...UPDATE_OPENING, billing: null }, AT).setup;
     withoutBilling.requestApply(update.setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, AT);
-    expect(withoutBilling.pipeline()).not.toHaveProperty('billing');
+    expect(appliedPipelineShapeOf(withoutBilling)).not.toHaveProperty('billing');
   });
 
   test('Apply stores the record\'s agent in the pipeline', () => {
     const { board } = boardFixture();
     const { setupId } = board.openSetup({ ...WITHOUT_BILLING, agent: PINNED_AGENT, billing: { mode: 'subscription' } }, AT).setup;
     board.requestApply(setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, AT);
-    expect(board.pipeline()?.agent).toEqual(PINNED_AGENT);
+    expect(appliedPipelineShapeOf(board)?.agent).toEqual(PINNED_AGENT);
   });
 });
 
@@ -149,8 +151,8 @@ describe('the forge\'s agent and tools', () => {
     board.openSetup(UPDATE_OPENING, AT);
     const { logged } = board.setAgent(PINNED_AGENT, undefined, EVERY_BILLING_MODE_OFFERED, AT);
     expect(logged).toEqual([{ at: AT, kind: 'pipeline-agent-set', fields: { vendor: 'example-agent', program: '/opt/example/bin/agent' } }]);
-    expect([board.pipeline()?.agent, board.pipelineSetup()?.agent, board.agentOfForge()]).toEqual([PINNED_AGENT, PINNED_AGENT, PINNED_AGENT]);
-    expect(PipelineUtil.contentHashOf(board.pipeline() ?? STORED_PIPELINE)).toBe(PipelineUtil.contentHashOf(STORED_PIPELINE));
+    expect([appliedPipelineShapeOf(board)?.agent, board.pipelineSetup()?.agent, board.agentOfForge()]).toEqual([PINNED_AGENT, PINNED_AGENT, PINNED_AGENT]);
+    expect(PipelineUtil.contentHashOf(appliedPipelineShapeOf(board) ?? STORED_PIPELINE)).toBe(PipelineUtil.contentHashOf(storedShapeOf(STORED_PIPELINE)));
   });
 
   test('a forge agent that does not bill the stored way is refused billing-not-offered, with nothing changed, unless a way it bills comes with it', () => {
@@ -159,11 +161,11 @@ describe('the forge\'s agent and tools', () => {
     expect(refusalDetailOf(() => board.setAgent(LOGIN_ONLY_AGENT, undefined, LOGIN_ONLY_FOR_ITS_VENDOR, AT))).toEqual({
       reason: 'billing-not-offered', setupId: null, vendor: 'login-only-agent', mode: 'api'
     });
-    expect(board.pipeline()).toEqual(stored);
+    expect(appliedPipelineShapeOf(board)).toEqual(storedShapeOf(stored));
     expect(refusalDetailOf(() => board.setAgent(LOGIN_ONLY_AGENT, { mode: 'api' }, LOGIN_ONLY_FOR_ITS_VENDOR, AT))).toMatchObject({ reason: 'billing-not-offered' });
 
     board.setAgent(LOGIN_ONLY_AGENT, { mode: 'subscription' }, LOGIN_ONLY_FOR_ITS_VENDOR, AT);
-    expect([board.pipeline()?.agent, board.pipeline()?.billing]).toEqual([LOGIN_ONLY_AGENT, { mode: 'subscription' }]);
+    expect([appliedPipelineShapeOf(board)?.agent, appliedPipelineShapeOf(board)?.billing]).toEqual([LOGIN_ONLY_AGENT, { mode: 'subscription' }]);
   });
 
   test('an open update or advise record has no billing step: its billing is judged with the agent change, and takes the billing sent', () => {
@@ -193,7 +195,7 @@ describe('the forge\'s agent and tools', () => {
     expect(refusalDetailOf(() => board.setAgent(PINNED_AGENT, undefined, EVERY_BILLING_MODE_OFFERED, AT))).toEqual({ reason: 'agent-without-pipeline' });
     board.openSetup(WITHOUT_BILLING, AT);
     board.setAgent(PINNED_AGENT, undefined, EVERY_BILLING_MODE_OFFERED, AT);
-    expect([board.pipeline(), board.pipelineSetup()?.agent, board.agentOfForge()]).toEqual([null, PINNED_AGENT, PINNED_AGENT]);
+    expect([appliedPipelineShapeOf(board), board.pipelineSetup()?.agent, board.agentOfForge()]).toEqual([null, PINNED_AGENT, PINNED_AGENT]);
     expect(refusalDetailOf(() => board.setAgent(LOGIN_ONLY_AGENT, { mode: 'api' }, LOGIN_ONLY_FOR_ITS_VENDOR, AT))).toMatchObject({ reason: 'billing-not-offered', setupId: 'S1' });
     expect(board.pipelineSetup()?.agent).toEqual(PINNED_AGENT);
     board.setAgent(LOGIN_ONLY_AGENT, { mode: 'subscription' }, LOGIN_ONLY_FOR_ITS_VENDOR, AT);
@@ -204,9 +206,9 @@ describe('the forge\'s agent and tools', () => {
     expect(refusalDetailOf(() => boardFixture().board.setTools([], AT))).toEqual({ reason: 'tools-without-pipeline' });
     const { board } = boardFixture({ pipeline: STORED_PIPELINE });
     board.setTools([{ name: 'bun', path: '/opt/example/bin/bun' }], AT);
-    expect(board.pipeline()?.tools).toEqual([{ name: 'bun', path: '/opt/example/bin/bun' }]);
+    expect(appliedPipelineShapeOf(board)?.tools).toEqual([{ name: 'bun', path: '/opt/example/bin/bun' }]);
     const { logged } = board.setTools(null, AT);
-    expect([board.pipeline()?.tools, logged.map((record) => record.fields)]).toEqual([undefined, [{ paths: [] }]]);
+    expect([appliedPipelineShapeOf(board)?.tools, logged.map((record) => record.fields)]).toEqual([undefined, [{ paths: [] }]]);
   });
 
   test('tools set while an update is open go into its draft too, so its Apply never writes the older list back', () => {
@@ -215,7 +217,7 @@ describe('the forge\'s agent and tools', () => {
     const tools = [{ name: 'bun', path: '/opt/example/bin/bun' }, { name: 'gh', path: '/opt/example/bin/gh' }];
     board.setTools(tools, AT);
     board.requestApply(setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, AT);
-    expect(board.pipeline()?.tools).toEqual(tools);
+    expect(appliedPipelineShapeOf(board)?.tools).toEqual(tools);
   });
 });
 

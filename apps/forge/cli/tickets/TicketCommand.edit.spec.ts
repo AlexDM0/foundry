@@ -41,6 +41,7 @@ const HAND_WRITTEN_FRONTMATTER_LINES = [
   'delivered: null',
   'abandonedAt: null',
   'task: null',
+  'pipelineVersion: null',
   '---',
 ];
 

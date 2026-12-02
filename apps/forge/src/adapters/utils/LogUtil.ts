@@ -320,6 +320,16 @@ function sentenceOf(record: LogRecordContent): string {
       return `Dispatcher set to ${retiredDispatcherStateTextOf(record.fields.state, record.fields.runId)}`;
     case 'pipeline-prepare-step-set':
       return `Prepare step ${record.fields.name} set to ${record.fields.run}`;
+    case 'pipeline-draft-changed':
+      return `Pipeline draft revision ${record.fields.revision} by the ${record.fields.by === 'pipeline-agent' ? 'pipeline agent' : 'user'}, `
+        + `${record.fields.changeCount} ${record.fields.changeCount === 1 ? 'change' : 'changes'}`;
+    case 'pipeline-draft-dropped':
+      return `Pipeline draft dropped with ${record.fields.changeCount} ${record.fields.changeCount === 1 ? 'change' : 'changes'}`;
+    case 'pipeline-version-applied':
+      return record.fields.application === 'rollback'
+        ? `Pipeline version ${record.fields.versionNumber} applied, rolled back to version ${record.fields.rolledBackTo ?? ''}`.trimEnd()
+          + (record.fields.changeCount === 0 ? '' : `; the draft's ${record.fields.changeCount} ${record.fields.changeCount === 1 ? 'change was' : 'changes were'} discarded`)
+        : `Pipeline version ${record.fields.versionNumber} applied with ${record.fields.changeCount} ${record.fields.changeCount === 1 ? 'change' : 'changes'}`;
     case 'pipeline-gate-added':
       return `Gate ${record.fields.name} set to ${record.fields.run}`;
     case 'pipeline-gates-none':

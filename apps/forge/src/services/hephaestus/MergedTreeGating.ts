@@ -7,7 +7,7 @@ import type { GateOutcome, GateRunCacheReports, Job }         from '../../domain
 import type { LogRecordFieldsOf }                             from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Board }                                         from '../../domain/tracker-model/Board.ts';
 import { PARKED_HOLD_PREFIX }                                 from '../../domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts';
-import { PipelineUtil }                                       from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import { AppliedPipelineUtil }                                from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { MergeRun }                                           from '../lifecycle/MergeRun.ts';
 import type { AirlockAgents, AirlockSlots, MergedTreeGating } from './@types/AirlockParts.ts';
 import type { AirlockHold, AirlocksContext }                  from './@types/Airlocks.ts';
@@ -49,9 +49,9 @@ function mergedTreeWasLastPassed(board: Board, job: Readonly<Job>, treeId: strin
 
 /** A pass on a track judged by gates the board no longer runs: an Apply moved them while the run ran. */
 function gateSetChangedWhileItRan(board: Board, gate: MergedTreeGate): boolean {
-  const pipeline = board.pipeline();
+  const pipeline = board.appliedPipeline();
   if (pipeline === null || gate.stamp === null) return false;
-  return gate.stamp.phaseHash !== PipelineUtil.phaseHashOf(pipeline, 'merge');
+  return gate.stamp.phaseHash !== AppliedPipelineUtil.phaseHashOf(pipeline, 'merge');
 }
 
 /** The parked hold a merged tree leaves when it is still red after the agent's resumes. */

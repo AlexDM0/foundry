@@ -18,13 +18,13 @@ export interface PreparedForge {
 }
 
 /** A program the forge at `rootDirectory` runs may not lie in its repository; its tools in no registered repository and not in its worktrees. */
-export function preparedForgeAt(context: CommandContext, rootDirectory: string, reads: Pick<StoreReadFace, 'readPipeline'>): PreparedForge {
+export function preparedForgeAt(context: CommandContext, rootDirectory: string, reads: Pick<StoreReadFace, 'readAppliedPipeline'>): PreparedForge {
   return {
     programForbiddenRoots: [projectLocationOf(rootDirectory).repositoryRoot],
     toolForbiddenRoots:    agentToolForbiddenRootsOf(rootDirectory, context.platformPorts.dataFolders.monitorFolderOf(context.homeDirectory)),
     pipelineNow:           () => {
-      const reading = reads.readPipeline();
-      return reading.verdict === 'readable' ? reading.pipeline : null;
+      const reading = reads.readAppliedPipeline();
+      return reading.verdict === 'readable' ? AgentTools.toolNamingStepsOf(reading.appliedPipeline) : null;
     },
   };
 }

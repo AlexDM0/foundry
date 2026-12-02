@@ -5,11 +5,14 @@
 import { PipelineFile }                from '../../src/adapters/pipeline/PipelineFile.ts';
 import { GATE_PHASES, type GatePhase } from '../../src/domain/tracker-model/@types/GatePhase.ts';
 import type {
+  AppliedPipeline,
   Pipeline,
   PipelineGate,
   PipelinePhaseOrders,
   PipelineStep
 } from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import { AppliedPipelineUtil }                            from '../../src/domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { PipelineFromDefinitionUtil }                     from '../../src/domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
 import { PipelineUtil }                                   from '../../src/domain/tracker-model/utils/PipelineUtil.ts';
 import { type CacheFolderRefusal, GateCachePaths }        from '../../src/services/hephaestus/GateCachePaths.ts';
 import type { ControlCommand, ControlCommandOf }          from '../../src/shared/@types/ControlCommand.ts';
@@ -106,24 +109,33 @@ function phasesFrom(commandArguments: ArgumentParser, usage: string): GatePhase[
   return phases;
 }
 
-/** The content hash guards a whole-pipeline edit; a phase hash is what a green gate run in that phase is judged by. */
-function hashesOf(pipeline: Readonly<Pipeline>): { contentHash: string; phaseHashes: Record<GatePhase, string> } {
+/**
+ * The content hash guards a whole-pipeline edit, a setup's Apply among them, so it hashes the setup's draft shape; a phase hash is what a
+ * green gate run in that phase is judged by.
+ */
+function hashesOf(applied: Readonly<AppliedPipeline>, shown: Readonly<Pipeline>): { contentHash: string; phaseHashes: Record<GatePhase, string> } {
   return {
-    contentHash: PipelineUtil.contentHashOf(pipeline),
+    contentHash: PipelineUtil.contentHashOf(shown),
     phaseHashes: {
-      build:  PipelineUtil.phaseHashOf(pipeline, 'build'),
-      review: PipelineUtil.phaseHashOf(pipeline, 'review'),
-      merge:  PipelineUtil.phaseHashOf(pipeline, 'merge'),
+      build:  AppliedPipelineUtil.phaseHashOf(applied, 'build'),
+      review: AppliedPipelineUtil.phaseHashOf(applied, 'review'),
+      merge:  AppliedPipelineUtil.phaseHashOf(applied, 'merge'),
     },
   };
+}
+
+/** The applied pipeline as the `gate` verbs show it: in the setup draft's shape, with its hashes. */
+function shownPipelineOf(applied: Readonly<AppliedPipeline>): Record<string, unknown> {
+  const shown = PipelineFromDefinitionUtil.pipelineOf(applied.definition, applied.boardSettings);
+  return { pipeline: PipelineFile.storedDocumentOf(shown), ...hashesOf(applied, shown) };
 }
 
 async function applyPipelineChange(commandArguments: ArgumentParser, context: CommandContext, command: ControlCommand): Promise<void> {
   await hatchWhenUnderJob(context, command);
   const changed = (await applyCommandOfVerb(commandArguments, context, command)).result;
-  if (!('pipeline' in changed)) return;
-  const { logged, pipeline } = changed;
-  OutputUtil.printEntity(commandArguments, context, { pipeline: PipelineFile.storedDocumentOf(pipeline), ...hashesOf(pipeline) }, OutputUtil.loggedSentencesOf(logged));
+  if (!('appliedPipeline' in changed)) return;
+  const { logged, appliedPipeline } = changed;
+  OutputUtil.printEntity(commandArguments, context, shownPipelineOf(appliedPipeline), OutputUtil.loggedSentencesOf(logged));
 }
 
 /** The agent's program and the tools are User's choice of what runs on the machine, so a session never relays them. */
@@ -134,8 +146,8 @@ async function applyUnrelayedChange(
 ): Promise<void> {
   if (context.job !== undefined) throw new OperationRefusal('refused', { kind: 'verb-not-relayable', verb: context.commandVerb, jobId: context.job.jobId });
   const { logged } = (await applyCommandOfVerb(commandArguments, context, command)).result;
-  const pipeline = boardReadsOf(context).requireBoard().pipelineReading;
-  const stored = pipeline.verdict === 'readable' ? { pipeline: PipelineFile.storedDocumentOf(pipeline.pipeline), ...hashesOf(pipeline.pipeline) } : {};
+  const reading = boardReadsOf(context).readAppliedPipeline();
+  const stored = reading.verdict === 'readable' ? shownPipelineOf(reading.appliedPipeline) : {};
   OutputUtil.printEntity(commandArguments, context, { ...stored, logged }, OutputUtil.loggedSentencesOf(logged));
 }
 
@@ -279,19 +291,18 @@ function pipelineTextOf(pipeline: Readonly<Pipeline> | null): string {
   return [...(prepare.length === 0 ? [] : ['Prepare:', ...prepare]), 'Gates:', ...gates, ticketReview, mergeApproval, ...documentReviews, assistant, ...reach].join('\n');
 }
 
-/** Takes no lock and writes nothing; a pipeline the store judges malformed, older or out of place is refused, since nothing could be listed from it. */
+/** Takes no lock and writes nothing; a pipeline the store judges malformed or older is refused, naming the file judged: nothing could be listed. */
 export function listPipeline(commandArguments: ArgumentParser, context: CommandContext): void {
   commandArguments.rejectUnknownOptions(['json'], GATE_PIPELINE_USAGE.list);
   commandArguments.rejectExtraPositionals(1, GATE_PIPELINE_USAGE.list);
-  const reads            = boardReadsOf(context);
-  const reading          = reads.readPipeline();
-  const pipelineLocation = reads.locationOf({ record: 'pipeline' });
-  if (reading.verdict === 'malformed') throw new OperationRefusal('refused', { kind: 'malformed-pipeline', filePath: pipelineLocation, problem: reading.problem });
-  if (reading.verdict === 'older') throw new OperationRefusal('refused', { kind: 'older-pipeline', filePath: pipelineLocation });
-  const pipeline = reading.verdict === 'readable' ? reading.pipeline : null;
+  const reading = boardReadsOf(context).readAppliedPipeline();
+  if (reading.verdict === 'malformed') throw new OperationRefusal('refused', { kind: 'malformed-pipeline', filePath: reading.location, problem: reading.problem });
+  if (reading.verdict === 'older') throw new OperationRefusal('refused', { kind: 'older-pipeline', filePath: reading.location });
+  const applied  = reading.verdict === 'readable' ? reading.appliedPipeline : null;
+  const pipeline = PipelineFromDefinitionUtil.setupShapeOf(applied);
   const entity = {
     pipelineIsSet: pipeline !== null,
-    ...(pipeline === null ? { contentHash: null, phaseHashes: null } : hashesOf(pipeline)),
+    ...(applied === null || pipeline === null ? { contentHash: null, phaseHashes: null } : hashesOf(applied, pipeline)),
     ...(pipeline === null ? {} : { version: pipeline.version }),
     prepare:       pipeline?.prepare ?? [],
     gates:         pipeline?.gates ?? [],

@@ -41,8 +41,10 @@ const SINGLE_HASH_HEADING_PATTERN = /^# \S/;
 // A comment starts at column 0: an indented `#` line is neither a comment nor a key, so it is refused like any other indented line.
 const LEADING_WHITESPACE_PATTERN = /^\s/;
 
-// The one key read as a number; every other unquoted value is kept verbatim, leading zeros included.
-const INTEGER_KEY = 'task';
+// The keys read as a number; every other unquoted value is kept verbatim, leading zeros included.
+const INTEGER_KEYS: readonly string[] = ['task', 'pipelineVersion'];
+
+const PIPELINE_VERSION_KEY = 'pipelineVersion';
 
 const COMMENT_KEY    = '#';
 const BLANK_LINE_KEY = '';
@@ -96,6 +98,7 @@ const KNOWN_KEYS = new Set<string>([
   FILED_BY_JOB_KEY,
   CONTENT_HASH_KEY,
   'task',
+  PIPELINE_VERSION_KEY,
 ]);
 
 const FRONTMATTER_LIST_SEPARATOR_PATTERN = /[\s,]+/;
@@ -241,6 +244,7 @@ function ticketDocumentTextOf(frontmatter: TicketFrontmatter, body: string, line
   }
 
   lines.push(`task: ${frontmatter.task === null ? 'null' : String(frontmatter.task)}`);
+  lines.push(`${PIPELINE_VERSION_KEY}: ${frontmatter.pipelineVersion === undefined || frontmatter.pipelineVersion === null ? 'null' : String(frontmatter.pipelineVersion)}`);
 
   for (const [key, rawValue] of frontmatter.extra) {
     lines.push(extraLineOf(key, rawValue));
@@ -344,13 +348,13 @@ function scalarOf(rawValue: string, key: string, lineNumber: number): Frontmatte
   if (rawValue === 'null') {
     return null;
   }
-  if (key === INTEGER_KEY && INTEGER_PATTERN.test(rawValue)) {
+  if (INTEGER_KEYS.includes(key) && INTEGER_PATTERN.test(rawValue)) {
     if (!Number.isSafeInteger(Number(rawValue))) {
       throw new FrontmatterProblem({ code: 'task-not-a-safe-whole-number', field: key, storedValue: rawValue }, lineNumber);
     }
     return Number(rawValue);
   }
-  if (key === INTEGER_KEY && rawValue.startsWith('"')) {
+  if (INTEGER_KEYS.includes(key) && rawValue.startsWith('"')) {
     throw new FrontmatterProblem({ code: 'task-quoted', field: key, storedValue: rawValue }, lineNumber);
   }
   if (rawValue.startsWith('"')) {
@@ -392,20 +396,20 @@ function frontmatterFrom(
   }
 
   const frontmatter: TicketFrontmatter = {
-    id:          identifierFrom(knownValues, closingFenceLine),
-    title:       requiredText(knownValues, 'title', closingFenceLine),
-    type:        typeIsRetired ? 'ticket' : typeText,
+    id:              identifierFrom(knownValues, closingFenceLine),
+    title:           requiredText(knownValues, 'title', closingFenceLine),
+    type:            typeIsRetired ? 'ticket' : typeText,
     ...priorityField(knownValues),
     ...sizeField(knownValues),
     ...agentFields(knownValues),
     ...holdField(knownValues),
-    status:      statusText,
-    filed:       requiredText(knownValues, 'filed', closingFenceLine),
-    updated:     requiredText(knownValues, 'updated', closingFenceLine),
-    started:     nullableText(knownValues, 'started'),
-    finished:    nullableText(knownValues, 'finished'),
-    delivered:   nullableText(knownValues, 'delivered'),
-    abandonedAt: nullableText(knownValues, 'abandonedAt'),
+    status:          statusText,
+    filed:           requiredText(knownValues, 'filed', closingFenceLine),
+    updated:         requiredText(knownValues, 'updated', closingFenceLine),
+    started:         nullableText(knownValues, 'started'),
+    finished:        nullableText(knownValues, 'finished'),
+    delivered:       nullableText(knownValues, 'delivered'),
+    abandonedAt:     nullableText(knownValues, 'abandonedAt'),
     ...optionalTextFields(knownValues),
     ...trackMergeField(knownValues),
     ...dependencyField(knownValues),
@@ -415,7 +419,8 @@ function frontmatterFrom(
     ...ticketLinkFields(knownValues),
     ...findingFields(knownValues),
     ...contentHashField(knownValues),
-    task:        nullableInteger(knownValues, 'task'),
+    task:            nullableInteger(knownValues, 'task'),
+    pipelineVersion: requiredPipelineVersion(knownValues, closingFenceLine),
     extra,
   };
   return frontmatter;
@@ -681,6 +686,19 @@ function nullableText(knownValues: Map<string, KnownValue>, key: string): string
     return null;
   }
   return textOf(found, key);
+}
+
+/** Checked after every other key, so a ticket of an older forge is told it is older only when nothing else is wrong with it. */
+function requiredPipelineVersion(knownValues: Map<string, KnownValue>, closingFenceLine: number): number | null {
+  if (!knownValues.has(PIPELINE_VERSION_KEY)) {
+    throw new FrontmatterProblem({ code: 'pipeline-version-missing', field: PIPELINE_VERSION_KEY }, closingFenceLine);
+  }
+  const pipelineVersion = nullableInteger(knownValues, PIPELINE_VERSION_KEY);
+  if (pipelineVersion !== null && pipelineVersion < 1) {
+    const storedValue = String(pipelineVersion);
+    throw new FrontmatterProblem({ code: 'not-a-version-number', field: PIPELINE_VERSION_KEY, storedValue }, knownValues.get(PIPELINE_VERSION_KEY)?.line ?? closingFenceLine);
+  }
+  return pipelineVersion;
 }
 
 function nullableInteger(knownValues: Map<string, KnownValue>, key: string): number | null {

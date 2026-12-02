@@ -4,8 +4,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { UnreadablePipelineReading }                       from '../../adapters/pipeline/PipelineFile.ts';
 import type { Pipeline }                                        from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { UnreadablePipelineRecordReading }                 from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import { BoardRefusal }                                         from '../../domain/tracker-model/BoardRefusal.ts';
 import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }                                     from '../../shared/OperationRefusal.ts';
@@ -19,6 +19,9 @@ import { ControlService }                                       from './ControlS
 
 const CHANGED_AT = '2026-11-12T10:00:00+01:00';
 
+/** The file a refusal of an unreadable pipeline names. */
+const UNREADABLE_PIPELINE_LOCATION = createFixtureRecordAllocation(boardFixture().board).locationOf({ record: 'pipeline' });
+
 const REPOSITORY_ROOT = '/example-agency/storefront';
 
 const STORED_PIPELINE: Pipeline = {
@@ -30,7 +33,7 @@ const STORED_PIPELINE: Pipeline = {
   phases: { build: [], review: [], merge: ['browser-tests'] },
 };
 
-function changeOf(fixture: BoardFixture, unreadablePipeline: UnreadablePipelineReading | null = null): BoardTransaction {
+function changeOf(fixture: BoardFixture, unreadablePipeline: UnreadablePipelineRecordReading | null = null): BoardTransaction {
   return {
     board:                          fixture.board,
     workspace:                      workspacePathsFor(REPOSITORY_ROOT),
@@ -44,7 +47,7 @@ function changeOf(fixture: BoardFixture, unreadablePipeline: UnreadablePipelineR
   };
 }
 
-function apply(fixture: BoardFixture, command: ControlCommand, unreadablePipeline: UnreadablePipelineReading | null = null): unknown {
+function apply(fixture: BoardFixture, command: ControlCommand, unreadablePipeline: UnreadablePipelineRecordReading | null = null): unknown {
   return ControlService.apply(command, changeOf(fixture, unreadablePipeline), ECHOED_CONTROL_CONTEXT).result;
 }
 
@@ -129,7 +132,7 @@ describe('a start', () => {
     ['a gate the draft does not define', () => apply(boardWithAnUpdate(), start('S1', 'lint')), unknownGateOfTheDraft],
     ['a gate with no pipeline stored', () => apply(boardFixture(), start(null, 'lint')), { reason: 'unknown-gate', gateName: 'lint', gateNames: [] }],
     ['another setup than the open one', () => apply(boardWithAnUpdate(), start('S4', 'browser-tests')), { reason: 'no-setup-open', setupId: 'S4' }],
-    ['a stored pipeline that is older', () => apply(boardFixture(), start(null, 'lint'), { verdict: 'older' }), olderPipelineRefusal],
+    ['a stored pipeline that is older', () => apply(boardFixture(), start(null, 'lint'), { verdict: 'older', location: UNREADABLE_PIPELINE_LOCATION }), olderPipelineRefusal],
     ['a phase that is none', () => apply(boardWithAnUpdate(), misshapen({ phase: 'deploy' })), malformedFieldOf('phase')],
     ['a setup id that is no text', () => apply(boardWithAnUpdate(), misshapen({ setupId: 3 })), malformedFieldOf('setupId')],
   ])('refuses %s', (_case, attempt, detail) => {

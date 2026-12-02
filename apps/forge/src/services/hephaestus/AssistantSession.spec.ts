@@ -17,6 +17,7 @@ import type { ControlCommand }                                               fro
 import { ASSISTANT_CONTEXT_TOKENS_BEFORE_FRESH, ASSISTANT_TURN_CALL_BUDGET } from '../../shared/constants/HephaestusLimits.ts';
 import { LIFECYCLE_LIMITS }                                                  from '../../shared/constants/LifecycleLimits.ts';
 import { ticketFixture }                                                     from '../../testing/BoardFixtures.ts';
+import { pipelineRecordsOf }                                                 from '../../testing/PipelineRecordsOfPipeline.ts';
 import { createScratchDirectory, removeScratchDirectory }                    from '../../testing/ScratchWorkspace.ts';
 import { Bouncer }                                                           from '../control/Bouncer.ts';
 import { type AssistantReading, AssistantSession }                           from './AssistantSession.ts';
@@ -97,13 +98,13 @@ function assistantBoard(storedLogRecords: LogRecord[] = [], jobs: Job[] = [{ ...
       jobs,
       tasks:            [],
     },
-    tickets:  [ticketFixture({ id: '001', status: 'in-progress' }), ticketFixture({ id: '002', status: 'in-progress' })],
-    epics:    [],
-    logger:   createLogger((record) => records.push(record)),
+    tickets:         [ticketFixture({ id: '001', status: 'in-progress' }), ticketFixture({ id: '002', status: 'in-progress' })],
+    epics:           [],
+    logger:          createLogger((record) => records.push(record)),
     storedLogRecords,
-    pipeline: {
+    pipelineRecords: pipelineRecordsOf({
       version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, assistant: true
-    },
+    }),
   });
   return { board, records };
 }

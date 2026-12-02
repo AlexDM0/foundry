@@ -33,6 +33,7 @@ import type { CommentAnchor, DiagramAnchor, LineRange }                     from
 import type { TicketLineChoice }                                            from '../../../domain/tracker-model/@types/Track.ts';
 import type { ChartRangeRequest as ForgeChartRangeRequest, ControlCommand } from '../../../shared/@types/ControlCommand.ts';
 import type { BoardContractCommand }                                        from './BoardCommandReadingUtil.ts';
+import { DraftEditMappingUtil }                                             from './DraftEditMappingUtil.ts';
 
 type BoardCommandOf<Kind extends BoardContractCommand['kind']> = Extract<BoardContractCommand, { kind: Kind }>;
 
@@ -252,6 +253,11 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   }),
   'pipeline-tools-set':     (command) => ({ kind: 'pipeline-tools-set', tools: toolsOf(command.tools) }),
   'pipeline-update-start':  () => ({ kind: 'pipeline-update-start' }),
+  'pipeline-edit':          (command) => ({ kind: 'pipeline-edit', revision: command.revision, edits: DraftEditMappingUtil.draftEditsOf(command.edits) }),
+  'pipeline-edit-check':    (command) => ({ kind: 'pipeline-edit-check', revision: command.revision, edits: DraftEditMappingUtil.draftEditsOf(command.edits) }),
+  'pipeline-update':        () => ({ kind: 'pipeline-update' }),
+  'pipeline-discard':       () => ({ kind: 'pipeline-discard' }),
+  'pipeline-rollback':      (command) => ({ kind: 'pipeline-rollback', versionNumber: command.versionNumber, ...optionalOf('discardsDraft', command.discardsDraft) }),
   'ticket-deliver-by-hand': (command) => ({
     kind: 'ticket-deliver-by-hand', ticketReference: command.ticketReference, ...optionalOf('branch', command.branch), ...optionalOf('commit', command.commit)
   }),

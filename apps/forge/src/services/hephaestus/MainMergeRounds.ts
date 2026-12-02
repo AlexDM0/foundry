@@ -11,10 +11,11 @@ import { createMainMergeResolutionWriter }                        from '../../ad
 import { createMergeSidesWriter }                                 from '../../adapters/merge-sides/MergeSidesWriter.ts';
 import type { Job }                                               from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                         from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                                          from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { AppliedPipeline }                                   from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                             from '../../domain/tracker-model/Board.ts';
 import { STOPPED_BY_USER_CAUSE }                                  from '../../domain/tracker-model/JobControls.ts';
 import { FIRST_CHILD_INSTANCE }                                   from '../../domain/tracker-model/constants/JobStates.ts';
+import { AppliedPipelineUtil }                                    from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { writeFileAtomically }                                    from '../../lib/atomic-file/AtomicFile.ts';
 import { WIND_DOWN_GRACE_CALLS }                                  from '../../shared/constants/HephaestusLimits.ts';
 import { StepProblemFactsUtil }                                   from '../../shared/utils/StepProblemFactsUtil.ts';
@@ -95,7 +96,7 @@ function mainMergeResolutionOf(context: JobLaunchContext, job: Readonly<Job>): M
 }
 
 /** Read from the job folder and the worktree alone, so a restart reads the same step of the same round again. */
-function mainMergeStepOf(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<Pipeline>): MainMergeStep {
+function mainMergeStepOf(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): MainMergeStep {
   const round    = job.childInstance;
   const worktree = WorktreeJobs.worktreeOf(context.workspace, job);
   const unreadableTree: MainMergeStep = { verdict: 'merge-failed', problem: { code: 'head-tree-unreadable', branch: WorktreeJobs.branchOf(context, job) } };
@@ -129,10 +130,10 @@ function mainMergeStepOf(context: JobLaunchContext, job: Readonly<Job>, pipeline
   return treeId === null ? unreadableTree : { verdict: 'merged', treeId };
 }
 
-function mainMergeReadingOf(context: JobLaunchContext, jobs: readonly Readonly<Job>[], job: Readonly<Job>, pipeline: Readonly<Pipeline> | null): MainMergeReading | null {
+function mainMergeReadingOf(context: JobLaunchContext, jobs: readonly Readonly<Job>[], job: Readonly<Job>, pipeline: Readonly<AppliedPipeline> | null): MainMergeReading | null {
   if (job.state !== 'merging-main' || pipeline === null) return null;
   if (conflictReReviewerOf(jobs, job) !== undefined) return { step: { verdict: 're-reviewing' }, resolution: null };
-  const resolution = pipeline.airlock?.reReview === undefined ? null : mainMergeResolutionOf(context, job);
+  const resolution = AppliedPipelineUtil.conflictReReviewOf(pipeline) === null ? null : mainMergeResolutionOf(context, job);
   // The round settles on its resolution, so one that cannot be read is the round's step: nothing of the round goes on.
   if (StoredFileUnreadable.isUnreadableFile(resolution)) return { step: resolution, resolution: null };
   return { step: mainMergeStepOf(context, job, pipeline), resolution };
@@ -140,13 +141,13 @@ function mainMergeReadingOf(context: JobLaunchContext, jobs: readonly Readonly<J
 
 /** The conflict re-reviewer is judged by the reviewer column's checks once its report reached Customs, against the resolution it re-reviewed. */
 function conflictReReviewReadingOf(
-  context: JobLaunchContext, jobs: readonly Readonly<Job>[], job: Readonly<Job>, pipeline: Readonly<Pipeline> | null
+  context: JobLaunchContext, jobs: readonly Readonly<Job>[], job: Readonly<Job>, pipeline: Readonly<AppliedPipeline> | null
 ): ConflictReReviewReading | null {
   const reReviewer = conflictReReviewerOf(jobs, job);
   if (reReviewer === undefined) return null;
   const liveness = context.boardChildren.livenessOf(WorktreeJobs.jobFolderOf(context.workspace, reReviewer), reReviewer.childInstance);
   const { calls, report } = BuildJobSessions.sessionReadingOf(context, reReviewer);
-  const resolution = reReviewer.state === 'in-customs' && pipeline?.airlock?.reReview !== undefined ? mainMergeResolutionOf(context, job) : null;
+  const resolution = reReviewer.state === 'in-customs' && AppliedPipelineUtil.conflictReReviewOf(pipeline) !== null ? mainMergeResolutionOf(context, job) : null;
   const judgedOn = resolution === null || StoredFileUnreadable.isUnreadableFile(resolution) ? resolution : resolution.resolutionCommit;
   return {
     jobId:        reReviewer.id,
@@ -199,7 +200,7 @@ function conflictReReviewEndingOf(records: readonly LogRecord[], parentJobId: st
  * re-reviewed once; with no `airlock.reReview` it never is. A re-review that ended other than `reviewed` or `replaced` failed.
  */
 function conflictReReviewNeedOf(board: Board, job: Readonly<Job>, resolution: MainMergeResolution | null): ConflictReReviewNeed {
-  const thresholdLines = board.pipeline()?.airlock?.reReview?.thresholdLines;
+  const thresholdLines = AppliedPipelineUtil.conflictReReviewOf(board.appliedPipeline())?.thresholdLines;
   if (resolution === null || thresholdLines === undefined) return { verdict: 'none' };
   if (resolution.lines !== null && resolution.lines <= thresholdLines) return { verdict: 'none' };
   const ending = conflictReReviewEndingOf(board.logRecordsSoFar(), job.id, resolution.conflictRound);
@@ -327,7 +328,7 @@ function settleMainMerge(hold: HoldContext, job: Readonly<Job>, observation: Bui
  * After the hold: what a round of `merging-main` asks of git and Talos, read afresh. Nothing merges while a conflict re-reviewer
  * works in the worktree: a target that moved meanwhile is merged once it ended.
  */
-async function runMainMergeEffects(context: JobLaunchContext, board: Board, job: Readonly<Job>, pipeline: Readonly<Pipeline>): Promise<void> {
+async function runMainMergeEffects(context: JobLaunchContext, board: Board, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): Promise<void> {
   if (conflictReReviewerOf(board.jobs(), job) !== undefined) return;
   const round = job.childInstance;
   const step = mainMergeReadingOf(context, board.jobs(), job, pipeline)?.step;

@@ -1,0 +1,329 @@
+/**
+ * The pipeline's one draft and its versions: an edit opens the draft on a copy of the applied version and counts its changes, a discard
+ * drops it, an update applies it as the next version and a rollback applies an earlier version's definition as the next. Every write goes
+ * to the hold's record writes, so a version and the draft's removal are stored together or not at all.
+ */
+import type { Logged, PipelineDraftChanged, PipelineVersionApplied } from './@types/BoardChanges.ts';
+import {
+  type AppliedThrough,
+  type BoardSettingsRecord,
+  type DraftChange,
+  type DraftEditKind,
+  PIPELINE_DEFINITION_FORMAT_VERSION,
+  PIPELINE_DRAFT_FORMAT_VERSION,
+  type PipelineDefinition,
+  type PipelineDraftRecord,
+  type PipelineVersionRecord,
+  type RowReference
+} from './@types/Pipeline.ts';
+import type { PipelineDraftEditRequest } from './@types/PipelineDraftEdit.ts';
+import type { PipelineProblem }          from './@types/PipelineProblem.ts';
+import type { BoardRecords }             from './BoardRecords.ts';
+import { BoardRefusal }                  from './BoardRefusal.ts';
+import { NO_IDENTIFIERS_ISSUED }         from './constants/PipelineDefaults.ts';
+import { PipelineDefinitionEditUtil }    from './utils/PipelineDefinitionEditUtil.ts';
+import { PipelineDefinitionUtil }        from './utils/PipelineDefinitionUtil.ts';
+
+/** Why a definition is not one forge can run, `null` when it is: the store's own validation, handed in so the Board does no I/O. */
+export type DefinitionProblemOf = (definition: Readonly<PipelineDefinition>) => PipelineProblem | null;
+
+/** A `gate` verb on a board with no version applies even a draft that changes nothing: its version 1 is the pipeline set. */
+export interface DraftApplication {
+  through:                    AppliedThrough;
+  appliesUnchangedFirstDraft: boolean;
+}
+
+/** A rollback drops a draft with changes only once User was warned and went on: the screen's warning, or a discard first. */
+export interface DraftRollback {
+  through:       AppliedThrough;
+  discardsDraft: boolean;
+}
+
+interface EditedDraft {
+  draft:   PipelineDraftRecord;
+  differs: boolean;
+}
+
+function rowKeyOf(row: RowReference): string {
+  return JSON.stringify(row);
+}
+
+export class PipelineDraftMoves {
+  constructor(private readonly records: BoardRecords) {}
+
+  /** Every applied version, lowest first, with one this hold applied last; none while the versions cannot be read. */
+  versions(): readonly PipelineVersionRecord[] {
+    return this.records.pipelineVersionsSoFar();
+  }
+
+  appliedVersion(): PipelineVersionRecord | null {
+    return this.versions().at(-1) ?? null;
+  }
+
+  /** Stored versions of an older format or damaged are never built on: a setup again replaces them. */
+  private refuseUnreadableVersions(): void {
+    const reading = this.records.pipelineRecords.versionsReading;
+    if (reading.verdict === 'older' || reading.verdict === 'malformed') throw new BoardRefusal({ reason: 'pipeline-versions-unreadable', location: reading.location });
+  }
+
+  boardSettings(): BoardSettingsRecord | null {
+    const written = this.records.pipelineRecordWrites.boardSettings;
+    if (written !== null) return written;
+    const reading = this.records.pipelineRecords.boardSettingsReading;
+    return reading.verdict === 'readable' ? reading.boardSettings : null;
+  }
+
+  /** The draft as stored or as this hold left it; `null` while none is open. A draft that cannot be read refuses every move but a discard. */
+  draft(): PipelineDraftRecord | null {
+    const written = this.records.pipelineRecordWrites.draft;
+    if (written.write === 'written') return written.draft;
+    if (written.write === 'removed') return null;
+    const reading = this.records.pipelineRecords.draftReading;
+    if (reading.verdict === 'readable') return reading.draft;
+    if (reading.verdict === 'absent') return null;
+    throw new BoardRefusal({ reason: 'pipeline-draft-unreadable', location: reading.location });
+  }
+
+  /** A board has one draft: a setup opens only where the draft has no changes, and an unchanged draft is dropped with the opening. */
+  makeRoomForASetupsDraft(): void {
+    const draft = this.draft();
+    if (draft === null) return;
+    if (draft.changes.length > 0) throw new BoardRefusal({ reason: 'pipeline-draft-open', changeCount: draft.changes.length });
+    this.dropDraft();
+  }
+
+  /** Whether a draft is open, readable or not. */
+  draftIsStored(): boolean {
+    return this.draftStanding() !== null;
+  }
+
+  /** The draft the edits would leave, refused as `editDraft` refuses them; nothing is stored, so a dialog can check a field as it changes. */
+  draftAfterEdits(request: PipelineDraftEditRequest, problemOf: DefinitionProblemOf, at: string): PipelineDraftRecord {
+    return this.editedDraftOf(request, problemOf, at).draft;
+  }
+
+  /** One command's edits are one change; a draft that no longer differs from its base counts none. */
+  editDraft(request: PipelineDraftEditRequest, problemOf: DefinitionProblemOf, at: string): PipelineDraftChanged {
+    const { draft } = this.editedDraftOf(request, problemOf, at);
+    this.records.pipelineRecordWrites.draft = { write: 'written', draft };
+    const fields = {
+      by: request.by, through: request.through, revision: draft.revision, changeCount: draft.changes.length
+    };
+    return { logged: [this.records.logger.log({ kind: 'pipeline-draft-changed', fields }, at)], draft };
+  }
+
+  /** Drops the draft with its changes; a draft that cannot be read is dropped too, as that is its one way out. */
+  discardDraft(at: string): PipelineDraftChanged {
+    const changeCount = this.storedDraftChangeCount();
+    this.refuseASetupsDraft();
+    this.dropDraft();
+    return { logged: [this.records.logger.log({ kind: 'pipeline-draft-dropped', fields: { changeCount } }, at)], draft: null };
+  }
+
+  /** Applies the draft as the next version and removes it in the same hold; refuses a stale base and a draft that changes nothing. */
+  updatePipeline(application: DraftApplication, at: string): PipelineVersionApplied {
+    this.refuseBesideAnOpenSetup();
+    this.refuseUnreadableVersions();
+    const draft = this.draft();
+    if (draft === null) throw new BoardRefusal({ reason: 'no-pipeline-draft' });
+    if (draft.purpose === 'setup') throw new BoardRefusal({ reason: 'pipeline-draft-of-a-setup' });
+    const applied = this.appliedVersion();
+    const appliedVersionNumber = applied?.versionNumber ?? null;
+    if (draft.baseVersionNumber !== appliedVersionNumber) {
+      throw new BoardRefusal({ reason: 'pipeline-draft-base-stale', baseVersionNumber: draft.baseVersionNumber, appliedVersionNumber });
+    }
+    const appliesUnchanged = application.appliesUnchangedFirstDraft && applied === null;
+    if (!appliesUnchanged && !this.draftDiffers(draft)) throw new BoardRefusal({ reason: 'pipeline-draft-unchanged' });
+    const version: PipelineVersionRecord = {
+      formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,
+      versionNumber:     (appliedVersionNumber ?? 0) + 1,
+      appliedAt:         at,
+      appliedBy:         'USER',
+      application:       'update-pipeline',
+      appliedThrough:    application.through,
+      identifiersIssued: { ...draft.identifiersIssued },
+      definition:        structuredClone(draft.definition) as PipelineDefinition,
+    };
+    return this.appliedOf(version, draft.changes.length, at);
+  }
+
+  /**
+   * An earlier version's definition applied as the next version, the counters never lowered. A draft with changes is dropped only when the
+   * caller warned of it first; otherwise the rollback is refused. Board documents stay as the main line has them.
+   */
+  rollBack(versionNumber: number, rollback: DraftRollback, at: string): PipelineVersionApplied {
+    this.refuseBesideAnOpenSetup();
+    this.refuseUnreadableVersions();
+    const versions = this.versions();
+    const target = versions.find((version) => version.versionNumber === versionNumber);
+    if (target === undefined) {
+      throw new BoardRefusal({ reason: 'unknown-pipeline-version', versionNumber, versionNumbers: versions.map((version) => version.versionNumber) });
+    }
+    const applied = versions.at(-1) ?? target;
+    if (applied.versionNumber === versionNumber) throw new BoardRefusal({ reason: 'rollback-to-the-applied-version', versionNumber });
+    const changeCount = this.draftIsStored() ? this.storedDraftChangeCount() : 0;
+    if (this.draftIsStored()) this.refuseASetupsDraft();
+    if (changeCount > 0 && !rollback.discardsDraft) throw new BoardRefusal({ reason: 'pipeline-draft-open', changeCount });
+    const version: PipelineVersionRecord = {
+      formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,
+      versionNumber:     applied.versionNumber + 1,
+      appliedAt:         at,
+      appliedBy:         'USER',
+      application:       'rollback',
+      appliedThrough:    rollback.through,
+      rolledBackTo:      versionNumber,
+      identifiersIssued: { ...applied.identifiersIssued },
+      definition:        structuredClone(target.definition) as PipelineDefinition,
+    };
+    return this.appliedOf(version, changeCount, at);
+  }
+
+  /**
+   * A `gate` verb's edits applied as the next version in the same command. It edits the open draft, so a draft's other changes are applied
+   * with it; a draft left equal to the applied version is dropped and applies nothing.
+   */
+  applyGateVerb(edits: PipelineDraftEditRequest['edits'], problemOf: DefinitionProblemOf, at: string): Logged {
+    const request: PipelineDraftEditRequest = {
+      by: 'user', through: 'command-line', revision: null, edits
+    };
+    const draftWasStored = this.draftIsStored();
+    const edited = this.editedDraftOf(request, problemOf, at, { besideAnOpenSetup: true });
+    const applied = this.appliedVersion();
+    // A stale base is refused before the no-change shortcut, which compares with the base and would drop the draft for nothing.
+    if (edited.draft.baseVersionNumber !== (applied?.versionNumber ?? null)) {
+      throw new BoardRefusal({ reason: 'pipeline-draft-base-stale', baseVersionNumber: edited.draft.baseVersionNumber, appliedVersionNumber: applied?.versionNumber ?? null });
+    }
+    if (!edited.differs && applied !== null) {
+      if (draftWasStored) this.dropDraft();
+      return { logged: [] };
+    }
+    const version: PipelineVersionRecord = {
+      formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,
+      versionNumber:     (applied?.versionNumber ?? 0) + 1,
+      appliedAt:         at,
+      appliedBy:         'USER',
+      application:       'update-pipeline',
+      appliedThrough:    'command-line',
+      identifiersIssued: { ...edited.draft.identifiersIssued },
+      definition:        structuredClone(edited.draft.definition) as PipelineDefinition,
+    };
+    return this.appliedOf(version, edited.draft.changes.length, at);
+  }
+
+  /** The definition a `gate` verb edits: the open draft's, else the applied version's, else forge's default. */
+  workingDefinition(): Readonly<PipelineDefinition> {
+    return this.draft()?.definition ?? this.appliedVersion()?.definition ?? PipelineDefinitionUtil.defaultDefinitionOf();
+  }
+
+  /** The counters a `gate` verb issues from, as `workingDefinition` reads them. */
+  workingIdentifiersIssued(): PipelineDraftRecord['identifiersIssued'] {
+    return this.draft()?.identifiersIssued ?? this.appliedVersion()?.identifiersIssued ?? { ...NO_IDENTIFIERS_ISSUED };
+  }
+
+  /** Whether a draft differs from the version it was made on, or from forge's default where it was made on none. */
+  draftDiffers(draft: Readonly<PipelineDraftRecord>): boolean {
+    return !PipelineDefinitionUtil.definitionsAreEqual(draft.definition, this.baseDefinitionOf(draft));
+  }
+
+  private appliedOf(version: PipelineVersionRecord, changeCount: number, at: string): PipelineVersionApplied {
+    const writes = this.records.pipelineRecordWrites;
+    writes.appliedVersion = version;
+    this.dropDraft();
+    const fields = {
+      versionNumber: version.versionNumber,
+      application:   version.application,
+      through:       version.appliedThrough,
+      ...(version.rolledBackTo === undefined ? {} : { rolledBackTo: version.rolledBackTo }),
+      changeCount,
+    };
+    return { logged: [this.records.logger.log({ kind: 'pipeline-version-applied', fields }, at)], version };
+  }
+
+  private baseDefinitionOf(draft: Readonly<PipelineDraftRecord>): Readonly<PipelineDefinition> {
+    if (draft.baseVersionNumber === null) return PipelineDefinitionUtil.defaultDefinitionOf();
+    const base = this.versions().find((version) => version.versionNumber === draft.baseVersionNumber);
+    return base?.definition ?? PipelineDefinitionUtil.defaultDefinitionOf();
+  }
+
+  /** A draft opens on a copy of the applied version and its counters, or of forge's default where none is applied; opening is no change. */
+  private openedDraft(): PipelineDraftRecord {
+    const applied = this.appliedVersion();
+    return {
+      formatVersion:           PIPELINE_DRAFT_FORMAT_VERSION,
+      definitionFormatVersion: PIPELINE_DEFINITION_FORMAT_VERSION,
+      purpose:                 'edit',
+      baseVersionNumber:       applied?.versionNumber ?? null,
+      revision:                0,
+      identifiersIssued:       { ...(applied?.identifiersIssued ?? NO_IDENTIFIERS_ISSUED) },
+      definition:              structuredClone(applied?.definition ?? PipelineDefinitionUtil.defaultDefinitionOf()) as PipelineDefinition,
+      changes:                 [],
+    };
+  }
+
+  private editedDraftOf(request: PipelineDraftEditRequest, problemOf: DefinitionProblemOf, at: string, options = { besideAnOpenSetup: false }): EditedDraft {
+    if (!options.besideAnOpenSetup) this.refuseBesideAnOpenSetup();
+    this.refuseUnreadableVersions();
+    const draft = this.draft() ?? this.openedDraft();
+    if (draft.purpose === 'setup') throw new BoardRefusal({ reason: 'pipeline-draft-of-a-setup' });
+    if (request.revision !== null && request.revision !== draft.revision) {
+      throw new BoardRefusal({ reason: 'pipeline-draft-revision-stale', revision: request.revision, currentRevision: draft.revision });
+    }
+    let { definition, identifiersIssued } = draft;
+    const rows = new Map<string, RowReference>();
+    const editKinds: DraftEditKind[] = [];
+    for (const edit of request.edits) {
+      const edited = PipelineDefinitionEditUtil.definitionAfterEdit(definition, identifiersIssued, edit);
+      ({ definition, identifiersIssued } = edited);
+      for (const row of edited.rows) rows.set(rowKeyOf(row), row);
+      if (!editKinds.includes(edit.kind)) editKinds.push(edit.kind);
+    }
+    const problem = problemOf(definition);
+    if (problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem });
+    const editedDraft: PipelineDraftRecord = {
+      ...draft, revision: draft.revision + 1, identifiersIssued, definition, changes: [...draft.changes]
+    };
+    const differs = this.draftDiffers(editedDraft);
+    if (!differs) editedDraft.changes = [];
+    else {
+      const change: DraftChange = {
+        changeNumber: (draft.changes.at(-1)?.changeNumber ?? 0) + 1, by: request.by, through: request.through, editKinds, rows: [...rows.values()], at
+      };
+      editedDraft.changes.push(change);
+    }
+    return { draft: editedDraft, differs };
+  }
+
+  /** The stored draft file goes; a draft only this hold wrote is simply not written. */
+  private dropDraft(): void {
+    const storedDraftExists = this.records.pipelineRecords.draftReading.verdict !== 'absent';
+    this.records.pipelineRecordWrites.draft = storedDraftExists ? { write: 'removed' } : { write: 'unchanged' };
+  }
+
+  /** The draft as stored or as this hold left it, `unreadable` for a stored draft that cannot be read. */
+  private draftStanding(): PipelineDraftRecord | 'unreadable' | null {
+    const written = this.records.pipelineRecordWrites.draft;
+    if (written.write === 'written') return written.draft;
+    if (written.write === 'removed') return null;
+    const reading = this.records.pipelineRecords.draftReading;
+    if (reading.verdict === 'readable') return reading.draft;
+    return reading.verdict === 'absent' ? null : 'unreadable';
+  }
+
+  /** The count of the stored draft's changes; a draft that cannot be read counts none. */
+  private storedDraftChangeCount(): number {
+    const standing = this.draftStanding();
+    if (standing === null) throw new BoardRefusal({ reason: 'no-pipeline-draft' });
+    return standing === 'unreadable' ? 0 : standing.changes.length;
+  }
+
+  private refuseASetupsDraft(): void {
+    const standing = this.draftStanding();
+    if (standing !== null && standing !== 'unreadable' && standing.purpose === 'setup') throw new BoardRefusal({ reason: 'pipeline-draft-of-a-setup' });
+  }
+
+  /** The setup record still holds a draft of its own, and a board has one draft. */
+  private refuseBesideAnOpenSetup(): void {
+    const reading = this.records.pipelineSetupReading;
+    if (reading.verdict === 'readable') throw new BoardRefusal({ reason: 'setup-in-progress', setupId: reading.setup.setupId });
+  }
+}

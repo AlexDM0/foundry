@@ -1,7 +1,7 @@
 /**
  * Forge's compatibility registry against forge's versions: the guard holds today, every entry is a shipped endpoint still needed (6.0 keeps
- * nothing for a forge 5 client), each client is served the endpoint version its forge version introduced, and the guard names an entry
- * kept below the minimum, planted here.
+ * nothing for a forge 5 client), each client is served the endpoint version its forge version introduced, the pipeline record's endpoints
+ * from 6.0, and the guard names an entry kept below the minimum, planted here.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -45,7 +45,14 @@ const ENDPOINT_VERSIONS_OF_TICKET_DOCUMENTS_FORGE: readonly (readonly [string, n
   [TICKET_DOCUMENTS_ENDPOINT, 1],
 ];
 
-const CURRENT_ENDPOINT_LABELS = ENDPOINT_VERSIONS_OF_TICKET_DOCUMENTS_FORGE.map(([endpoint, version]) => `endpoint ${endpoint} at v${version}`);
+const PIPELINE_RECORD_ENDPOINTS = ['pipeline/versions', 'pipeline/versions/{versionNumber}', 'pipeline/draft'];
+
+const ENDPOINT_VERSIONS_OF_SINGLE_PIPELINE_FORGE: readonly (readonly [string, number])[] = [
+  ...ENDPOINT_VERSIONS_OF_TICKET_DOCUMENTS_FORGE,
+  ...PIPELINE_RECORD_ENDPOINTS.map((endpoint) => [endpoint, 1] as const),
+];
+
+const CURRENT_ENDPOINT_LABELS = ENDPOINT_VERSIONS_OF_SINGLE_PIPELINE_FORGE.map(([endpoint, version]) => `endpoint ${endpoint} at v${version}`);
 
 function endpointVersionsAt(endpoints: readonly string[], clientVersion: SystemVersion): (number | null)[] {
   return endpoints.map((endpoint) => CompatibilityRegistryUtil.endpointVersionAt(FORGE_COMPATIBILITY_REGISTRY, endpoint, clientVersion));
@@ -66,10 +73,16 @@ describe('forge\'s compatibility registry', () => {
     expect(FORGE_COMPATIBILITY_REGISTRY.filter((entry) => !isKeptEndpoint(entry))).toEqual([]);
   });
 
-  test('a client built for 6.0 calls each endpoint at the listed version, a ticket\'s documents included', () => {
-    const currentEndpoints = ENDPOINT_VERSIONS_OF_TICKET_DOCUMENTS_FORGE.map(([endpoint]) => endpoint);
+  test('a client built for 6.0 calls each endpoint at the listed version, a ticket\'s documents and the pipeline record included', () => {
+    const currentEndpoints = ENDPOINT_VERSIONS_OF_SINGLE_PIPELINE_FORGE.map(([endpoint]) => endpoint);
     expect(endpointVersionsAt(currentEndpoints, FORGE_SYSTEM_VERSIONS.current))
-      .toEqual(ENDPOINT_VERSIONS_OF_TICKET_DOCUMENTS_FORGE.map(([, version]) => version));
+      .toEqual(ENDPOINT_VERSIONS_OF_SINGLE_PIPELINE_FORGE.map(([, version]) => version));
+  });
+
+  test('the pipeline\'s versions and its draft are dated 6.0, so a client built for forge 5 is served none of them', () => {
+    const entries = FORGE_COMPATIBILITY_REGISTRY.filter((entry) => entry.kind === 'endpoint' && PIPELINE_RECORD_ENDPOINTS.includes(entry.endpoint));
+    expect(entries.map((entry) => entry.introducedIn)).toEqual(PIPELINE_RECORD_ENDPOINTS.map(() => SINGLE_PIPELINE_FORGE));
+    expect(endpointVersionsAt(PIPELINE_RECORD_ENDPOINTS, LAST_FORGE_WITH_ENTITIES)).toEqual(PIPELINE_RECORD_ENDPOINTS.map(() => null));
   });
 
   test('a ticket\'s documents are dated 4.2, so a client built for 4.0 or 4.1 is not served them', () => {

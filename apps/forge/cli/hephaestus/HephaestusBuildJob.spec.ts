@@ -17,18 +17,19 @@ import {
   test
 } from 'bun:test';
 
-import type { ChildLaunch }                                    from '../../src/domain/talos/ChildLaunch.ts';
-import type { AgentLaunchRequest }                             from '../../src/lib/agent-launch/AgentLaunchRequest.ts';
-import type { NetworkDomainGuard }                             from '../../src/lib/agent-launch/WorkerProfile.ts';
-import { SANDBOX_EXEC_PATH }                                   from '../../src/lib/gate-confinement/DarwinSeatbelt.ts';
-import type { BoardChildren }                                  from '../../src/services/hephaestus/BoardChildren.ts';
-import { HatchInbox }                                          from '../../src/services/hephaestus/HatchInbox.ts';
-import { localStoreLayoutOf }                                  from '../../src/services/tracker/LocalStoreLayout.ts';
-import { requireWorkspace }                                    from '../../src/services/tracker/Workspace.ts';
-import { JOB_ID_VARIABLE }                                     from '../../src/shared/Environment.ts';
-import { DISPATCH_PROTOCOL }                                   from '../../src/shared/constants/DispatchProtocol.ts';
-import { LINE_TIME_BOUND_MILLISECONDS, WIND_DOWN_GRACE_CALLS } from '../../src/shared/constants/HephaestusLimits.ts';
-import { createScratchDrivePass, seatbeltThatApplies }         from '../../src/testing/DrivePassHarness.ts';
+import type { ChildLaunch }                                        from '../../src/domain/talos/ChildLaunch.ts';
+import type { AgentLaunchRequest }                                 from '../../src/lib/agent-launch/AgentLaunchRequest.ts';
+import type { NetworkDomainGuard }                                 from '../../src/lib/agent-launch/WorkerProfile.ts';
+import { SANDBOX_EXEC_PATH }                                       from '../../src/lib/gate-confinement/DarwinSeatbelt.ts';
+import type { BoardChildren }                                      from '../../src/services/hephaestus/BoardChildren.ts';
+import { HatchInbox }                                              from '../../src/services/hephaestus/HatchInbox.ts';
+import { localStoreLayoutOf }                                      from '../../src/services/tracker/LocalStoreLayout.ts';
+import { highestStoredVersionNumberOf, pipelineVersionFilePathOf } from '../../src/services/tracker/PipelineRecordStore.ts';
+import { requireWorkspace }                                        from '../../src/services/tracker/Workspace.ts';
+import { JOB_ID_VARIABLE }                                         from '../../src/shared/Environment.ts';
+import { DISPATCH_PROTOCOL }                                       from '../../src/shared/constants/DispatchProtocol.ts';
+import { LINE_TIME_BOUND_MILLISECONDS, WIND_DOWN_GRACE_CALLS }     from '../../src/shared/constants/HephaestusLimits.ts';
+import { createScratchDrivePass, seatbeltThatApplies }             from '../../src/testing/DrivePassHarness.ts';
 import {
   type FakeAgentStep,
   FAKE_HEAD_PLACEHOLDER,
@@ -66,6 +67,7 @@ const {
   run,
   setReviewPhase,
   setAgentSettings,
+  setAgentStepPairNow,
   drivePassPlaying,
   passUntil,
   jobFolderOf,
@@ -142,7 +144,7 @@ const FROZEN_ROOT_TRACKER_FLOWS = {
   },
   'a review round up to the reviewer\'s report': async () => {
     await run(['gate', 'add', 'checks', '--', 'true']);
-    setReviewPhase({ name: 'Security pass' }, { model: 'sonnet', effort: 'high' });
+    await setReviewPhase('Security pass', { model: 'sonnet', effort: 'high' });
     const drivePass = await drivePassPlaying(buildingSession());
     const reviewJobId = (): string | undefined => storedProgressOf(buildCase.repositoryDirectory).jobs?.find((job) => job.kind === 'review')?.id;
     await passUntil(drivePass, () => buildCase.launchRequests.some((request) => request.environment[JOB_ID_VARIABLE] === reviewJobId()), 'the reviewer launch');
@@ -182,7 +184,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
   test('prepares, installs, launches, verifies, gates, writes the Handoff, finishes the ticket and gets a review job launched', async () => {
     await run(['gate', 'add', 'checks', '--', 'true']);
     await run(['gate', 'prepare', 'install', '--', 'true']);
-    setReviewPhase({ name: 'Security pass' }, { model: 'sonnet', effort: 'high' });
+    await setReviewPhase('Security pass', { model: 'sonnet', effort: 'high' });
     const drivePass = await drivePassPlaying(buildingSession());
     await passUntil(drivePass, () => storedProgressOf(buildCase.repositoryDirectory).jobs?.some((job) => job.kind === 'review') === true, 'the review launch');
     const launchedKindOf = (request: AgentLaunchRequest): unknown => loggedEntries('job-launched')
@@ -287,9 +289,9 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
 
   test('a resumed session runs on the model and effort its first launch recorded, whatever the pipeline says now', async () => {
     await run(['gate', 'add', 'tests', '--', RED_TESTS_LINE]);
-    setAgentSettings({ builder: { model: 'fable', effort: 'xhigh' } });
+    await setAgentSettings({ builder: { model: 'fable', effort: 'xhigh' } });
     buildCase.afterEachLaunchPlan = (request) => {
-      if (request.environment[JOB_ID_VARIABLE] === firstBuildJobId()) setAgentSettings({ builder: { model: 'haiku', effort: 'low' } });
+      if (request.environment[JOB_ID_VARIABLE] === firstBuildJobId()) setAgentStepPairNow('builder', { model: 'haiku', effort: 'low' });
     };
     const drivePass = await drivePassPlaying(buildingSession());
     await passUntil(drivePass, () => buildJobEnding() !== undefined, 'the build job ending');
@@ -302,7 +304,8 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
       [true, 'fable', 'xhigh'],
     ]);
     expect(JSON.parse(readFileSync(join(jobFolderOf(jobId), 'launch-settings.json'), 'utf8'))).toEqual({ version: 1, model: 'fable', effort: 'xhigh' });
-    expect(readFileSync(join(requireWorkspace(buildCase.repositoryDirectory).trackerDirectory, 'pipeline.json'), 'utf8')).toContain('"haiku"');
+    const workspace = requireWorkspace(buildCase.repositoryDirectory);
+    expect(readFileSync(pipelineVersionFilePathOf(workspace, highestStoredVersionNumberOf(workspace)), 'utf8')).toContain('"haiku"');
   });
 
   test('a resume whose recorded pair cannot be read launches nothing, and opens system-file-unreadable on the job, naming the file', async () => {
