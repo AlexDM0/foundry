@@ -221,8 +221,8 @@ forge from before system versions that `GAIA_RECORDING_UNVERSIONED_FORGE_PROGRAM
 none and three; `hephaestus-fetch-pipeline-version`, one version and a number with none; and
 `hephaestus-fetch-pipeline-draft`, its draft with the five commands that change it, an edit refused at its row among
 them; and `hephaestus-fetch-ticket-artifacts`, the installed storages before and after an Apply, a filed ticket's
-artifacts, a file not delivered yet, an unknown ticket, the own document handed over twice by hand with its bytes served now and at
-the earlier version, and a ticket held for a `meta.json` changed by hand.
+artifacts, a file not delivered yet, an unknown ticket, the own document handed over twice by hand with
+its bytes served now and at the earlier version, and a ticket held for a `meta.json` changed by hand.
 `apps/gaia/architecture/ForgeRecordingsListed.spec.ts` holds that this list names every forge
 recording stamped with the newest install version. macOS's programs are stamped with the Darwin release. The forge's
 version is read only by running it: `GAIA_RECORDING_FORGE_PROGRAM=<a forge's agent-progress.ts> bun run record <name>`

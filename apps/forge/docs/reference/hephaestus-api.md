@@ -758,8 +758,8 @@ record; the draft edit `set-ticket-artifact-storage` and a `save-agent-step`'s `
 stamp word `held since` and the action label `Open`, in the board document and the monitor. No endpoint changes its version, and
 `monitor` stays 6. The attention kind, the stamp word and the action label are closed value lists that a client checks, so by the rules
 below they would raise `monitor`, the board's path version and the major. They do not, because forge 6 is not released (see "A major
-not yet released" below). A client built for 6.0, Gaia 4.8, which was never released either, cannot read the board document or the
-monitor of a 6.1 forge that holds a ticket.
+not yet released" below). A client built for 6.0, which was never released either, cannot read the board document or the monitor of a
+6.1 forge that holds a ticket.
 
 The system version is set by interoperability, never by a package's version:
 
