@@ -11,13 +11,9 @@ before a package changes it.
 
 ## Next
 
-Stage 3, cut in [`cut-stage-3.md`](cut-stage-3.md) at C3, the run's branch after the cut and this page are committed.
-Group 1: 2.I alone, cut from C3, the move 2.D did not build (`stage-2-leftovers.md` item 1), merged as S2-I. Group 2:
-3.B alone, cut from S2-I, the state of a ticket at a hook point on every path, built on
-[`3A-hook-point-state.md`](3A-hook-point-state.md), merged as S3-B. Each runs in its own worktree as
-[`cut-stage-0-1.md`](cut-stage-0-1.md) section 1 says. 3.B owns the stage's end to end: at S3-B the frozen table of 0.C
-holds with no amendment in twenty separate runs, the end to end specs of stages 1 and 2 pass, and `bun run verify` at
-the root is green.
+Paused on 2 December 2026 in stage 3, with 2.I's build unfinished on its branch. Go on from
+[`continuation.md`](continuation.md), which holds the state, User's standing instructions, the review loop and the
+prompt of the next session.
 
 ## Status
 
