@@ -21,10 +21,12 @@ import { TimeUtil }                                    from '../../utils/TimeUti
 
 import { FlowWorkspace }                                                  from './FlowWorkspace.tsx';
 import { PipelinePreferencesContext }                                     from './PipelinePreferencesContext.ts';
+import { usePaintedPipelineScreen }                                       from './PipelineRecordReading.ts';
 import { PipelineViewModel, type PipelineScreen, type PipelineViewFacts } from './PipelineViewModel.ts';
 import { ProfileLogFollowerContext }                                      from './ProfileLogFollowerContext.ts';
 import { ApplyChangesDialog }                                             from './apply/ApplyChangesDialog.tsx';
 import { ApplyChangesDialogModel }                                        from './apply/ApplyChangesDialogModel.ts';
+import { PipelineEditMode }                                               from './edit/PipelineEditMode.tsx';
 import { EditingAside }                                                   from './editing/EditingAside.tsx';
 import { PipelineEditingModel }                                           from './editing/PipelineEditingModel.ts';
 import { useFlowSelection }                                               from './flow/FlowSelection.ts';
@@ -44,7 +46,6 @@ import { ResearchStep }                                                   from '
 import { ResumeSummary }                                                  from './setup/ResumeSummary.tsx';
 import { SetupWelcome }                                                   from './setup/SetupWelcome.tsx';
 import { PipelineHelpPanel, useHelpPanel }                                from './view/PipelineHelpPanel.tsx';
-import { usePaintedViewMode }                                             from './view/PipelineRecordReading.ts';
 import { PipelineViewMode }                                               from './view/PipelineViewMode.tsx';
 
 export interface PipelineViewProps {
@@ -208,7 +209,10 @@ function ScreenContent({
   if (constitutionIsShown && setup !== null) return <ConstitutionStep facts={facts} setup={setup} followTranscript={followTranscript} clock={clock} />;
   if (screen.screen === 'setup-resume' && setup !== null) return <ResumeSummary setup={setup} jobs={facts.jobs} />;
   if (screen.screen === 'forge-settings') return <ForgeSettings facts={facts} />;
-  if (screen.screen === 'view') return <PipelineViewMode facts={facts} earlierVersionNumber={screen.earlierVersionNumber} clock={clock} />;
+  if (screen.screen === 'view') {
+    return <PipelineViewMode facts={facts} earlierVersionNumber={screen.earlierVersionNumber} clock={clock} editRoute={PipelineViewModel.editRoute} />;
+  }
+  if (screen.screen === 'edit') return <PipelineEditMode facts={facts} clock={clock} />;
   if (screen.screen === 'setup-step' && screen.step === 'design' && setup !== null) {
     return (
       <DesignStep facts={facts} setup={setup} followTranscript={followTranscript} clock={clock} onApplySent={onApplySent} />
@@ -248,7 +252,7 @@ export function PipelineView({
   const screen = PipelineViewModel.screenOf(facts, route);
   const setupRouteIsLeft = PipelineViewModel.setupRouteIsLeftOf(screen, route);
   const appliedToast = useAppliedToast(facts);
-  const help = useHelpPanel(usePaintedViewMode().helpIsOpen ?? false);
+  const help = useHelpPanel(usePaintedPipelineScreen().helpIsOpen ?? false);
   const navigateTo = useBoardNavigation();
   useEffect(() => {
     if (setupRouteIsLeft) navigateTo(PipelineViewModel.liveRoute);

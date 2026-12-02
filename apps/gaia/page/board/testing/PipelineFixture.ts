@@ -34,6 +34,8 @@ import type {
 } from '../../@types/board/BoardPipelineDocuments.ts';
 import type {
   BoardGateDefinitionDocument,
+  BoardPipelineDraftChangeDocument,
+  BoardPipelineDraftReadingDocument,
   BoardPipelineRecordDefinitionDocument,
   BoardPipelineRecordDocument,
   BoardPipelineVersionDocument,
@@ -55,8 +57,8 @@ import type {
 import type { ProfileLogFollower, TranscriptFollower } from '../@types/BoardServices.ts';
 import type { PipelineRecordClient }                   from '../api/PipelineRecordClient.ts';
 import { BoardClockContext, type BoardClock }          from '../shared/BoardClock.ts';
+import { PipelineRecordReaderContext }                 from '../views/pipeline/PipelineRecordReading.ts';
 import { PipelineView }                                from '../views/pipeline/PipelineView.tsx';
-import { PipelineRecordReaderContext }                 from '../views/pipeline/view/PipelineRecordReading.ts';
 import {
   EXAMPLE_AGENT_TOOLS,
   EXAMPLE_NOT_LAUNCHED,
@@ -127,7 +129,9 @@ export type PipelineFixtureName =
   | 'view-mode-with-draft'
   | 'view-mode-review-off'
   | 'view-mode-unreadable'
-  | 'view-mode-after-setup';
+  | 'view-mode-after-setup'
+  | 'edit-mode-new-board'
+  | 'edit-mode-review-off';
 
 export const PIPELINE_FIXTURE_SETUP_ID = 'S1';
 
@@ -938,13 +942,21 @@ export function pipelineVersionReadingOf(versionNumber: number): BoardPipelineVe
   return version === undefined ? { readingVerdict: 'malformed', reason: `version ${String(versionNumber)} has no file` } : { readingVerdict: 'readable', version };
 }
 
-/** A stand-in for the relay's reads of the record: the fixture's versions, and each version by its number, noting each number read. */
-export function fakePipelineRecordClient(versions: BoardPipelineVersionsDocument = PIPELINE_VERSIONS_FIXTURE): PipelineRecordClient & { readonly readVersionNumbers: number[] } {
+/**
+ * A stand-in for the relay's reads of the record: the fixture's versions, each version by its number, noting each number read, and the
+ * draft as `draftReading` holds it, counting the reads of it.
+ */
+export function fakePipelineRecordClient(
+  versions: BoardPipelineVersionsDocument = PIPELINE_VERSIONS_FIXTURE,
+  draftReading: BoardPipelineDraftReadingDocument = { readingVerdict: 'absent' },
+): PipelineRecordClient & { readonly readVersionNumbers: number[]; readonly draftReadCount: () => number } {
   const readVersionNumbers: number[] = [];
+  let draftReadCount = 0;
   return {
     readVersionNumbers,
-    readVersions: () => Promise.resolve({ verdict: 'read', reading: versions }),
-    readVersion:  (versionNumber) => {
+    draftReadCount: () => draftReadCount,
+    readVersions:   () => Promise.resolve({ verdict: 'read', reading: versions }),
+    readVersion:    (versionNumber) => {
       readVersionNumbers.push(versionNumber);
       if (RECORD_VERSIONS.some((version) => version.versionNumber === versionNumber)) {
         return Promise.resolve({ verdict: 'read', reading: pipelineVersionReadingOf(versionNumber) });
@@ -952,9 +964,41 @@ export function fakePipelineRecordClient(versions: BoardPipelineVersionsDocument
       const knownNumbers = RECORD_VERSIONS.map((version) => String(version.versionNumber)).join(', ');
       return Promise.resolve({ verdict: 'refused', refusal: `There is no pipeline version ${String(versionNumber)}: the versions are ${knownNumbers}. Nothing was written.` });
     },
-    readDraft: () => Promise.resolve({ verdict: 'read', reading: { readingVerdict: 'absent' } }),
+    readDraft: () => {
+      draftReadCount += 1;
+      return Promise.resolve({ verdict: 'read', reading: draftReading });
+    },
   };
 }
+
+/** One change of a fixture's draft: a direct action of User's through Gaia, a minute apart. */
+function draftChange(changeNumber: number): BoardPipelineDraftChangeDocument {
+  return {
+    changeNumber, by: 'user', through: 'api', editKinds: ['set-step-switch'], rows: [], at: `2026-11-12T09:${String(changeNumber).padStart(2, '0')}:00+00:00`,
+  };
+}
+
+/** The draft a board's standing names, read whole with `definition`; a board with no draft reads none. */
+export function pipelineDraftReadingOf(board: BoardDocument, definition: BoardPipelineRecordDefinitionDocument = exampleRecordDefinition()): BoardPipelineDraftReadingDocument {
+  const standing = board.pipeline.record.draft;
+  if (standing.readingVerdict !== 'readable') return standing;
+  const changes = Array.from({ length: standing.draft.changeCount }, (_change, changeIndex) => draftChange(changeIndex + 1));
+  return { readingVerdict: 'readable', draft: { ...standing.draft, definition, changes } };
+}
+
+/** The draft of `edit-mode-review-off`: Review off and the Airlock alone approving the merge, three changes from version 3. */
+export const REVIEW_OFF_DRAFT_DEFINITION: BoardPipelineRecordDefinitionDocument = exampleRecordDefinition({
+  reviewPhase: { ...exampleRecordDefinition().reviewPhase, enabled: false },
+  mergePhase:  { ...exampleRecordDefinition().mergePhase, codeApprover: 'airlock-only' },
+});
+
+/** The version a new board's setup applied: one ticket and the Airlock alone approving the merge. */
+const NEW_BOARD_DEFINITION: BoardPipelineRecordDefinitionDocument = exampleRecordDefinition({
+  ticketPhase: { ...exampleRecordDefinition().ticketPhase, route: 'single-ticket' },
+  mergePhase:  { ...exampleRecordDefinition().mergePhase, codeApprover: 'airlock-only' },
+});
+
+const REVIEW_OFF_DRAFT_CHANGE_COUNT = 3;
 
 export interface RenderedViewMode {
   readonly controls:  FakeControls;
@@ -1496,6 +1540,8 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
     applied: APPLIED_PIPELINE,
   }),
   'view-mode-after-setup': () => boardJustAppliedAt(JUST_APPLIED_AT),
+  'edit-mode-new-board':   () => viewModeState({ ...recordVersion(1, '2026-11-12T08:30:00+00:00', 'apply-pipeline'), definition: NEW_BOARD_DEFINITION, }, 0),
+  'edit-mode-review-off':  () => viewModeState(APPLIED_RECORD_VERSION, REVIEW_OFF_DRAFT_CHANGE_COUNT),
 };
 
 /** A live board running the applied pipeline, its flow drawn with no change. */

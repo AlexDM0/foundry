@@ -10,7 +10,7 @@ import {
   test
 } from 'bun:test';
 
-import { clickSettled, SENT_COMMAND_VERSION } from '../../../testing/FakeControls.ts';
+import { clickSettled } from '../../../testing/FakeControls.ts';
 import {
   boardJustAppliedAt,
   fakePipelineRecordClient,
@@ -101,17 +101,17 @@ describe('view mode', () => {
     expect(document.querySelector('.design-system-button[data-primary]')).toBeNull();
   });
 
-  test('while a draft has changes the note adds it, and the button still reads Edit pipeline, as it opens the applied version', async () => {
+  test('while a draft has changes the note adds it, and the button reads Continue editing', async () => {
     await renderViewMode(pipelineBoardStateOf('view-mode-with-draft'));
     expect(within(footer()).getByText('Version 3 · applied 08:30 by you · a draft with 4 changes')).toBeDefined();
-    expect(within(footer()).getByRole('button', { name: 'Edit pipeline' })).toBeDefined();
-    expect(within(footer()).queryByRole('button', { name: 'Continue editing' })).toBeNull();
+    expect(within(footer()).getByRole('button', { name: 'Continue editing' })).toBeDefined();
+    expect(within(footer()).queryByRole('button', { name: 'Edit pipeline' })).toBeNull();
   });
 
-  test('Edit pipeline opens edit mode: it starts the edit and goes to its route', async () => {
+  test('Edit pipeline goes to edit mode\'s route and sends nothing, as the first change opens the draft', async () => {
     const { controls } = await renderViewMode(pipelineBoardStateOf('view-mode'));
     await clickSettled(within(footer()).getByRole('button', { name: 'Edit pipeline' }));
-    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start' }]);
+    expect(controls.sent).toEqual([]);
     expect(window.location.hash).toBe('#forge/example-tracker/pipeline/edit');
   });
 

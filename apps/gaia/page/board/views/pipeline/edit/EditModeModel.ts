@@ -1,0 +1,127 @@
+/**
+ * Edit mode's model, pure: the draft it shows, from the board's standing and the last draft an edit left; the head's tag; the phase
+ * settings and the approvals' switches with the edit each sends; when "Update pipeline" and "Discard changes" are enabled; and the
+ * discard's question.
+ */
+import { PAGE_CONTRACT_VERSIONS }    from '../../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument } from '../../../../@types/board/BoardCommandDocument.ts';
+import type {
+  BoardCodeApproverDocument,
+  BoardPipelineDraftDocument,
+  BoardPipelineDraftEditDocument,
+  BoardPipelineDraftStandingDocument,
+  BoardSwitchableApprovalStepKeyDocument,
+  BoardTicketRouteDocument
+} from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { SegmentOption } from '../../../../lib/design-system/DesignSystemInterface.ts';
+
+/** What edit mode shows: the applied version's copy, a draft to read, the draft as read, or a stored draft that cannot be read. */
+export type ShownDraft =
+  | { readonly state: 'none' }
+  | { readonly state: 'to-read'; readonly revision: number }
+  | { readonly state: 'shown'; readonly draft: BoardPipelineDraftDocument }
+  | { readonly state: 'unreadable'; readonly reason: string };
+
+/** Whether the footer's two buttons act, and the line before them while nothing changed. */
+export interface PrimaryButtons {
+  readonly updateIsEnabled:  boolean;
+  readonly discardIsEnabled: boolean;
+  readonly changeCount:      number;
+  readonly nothingChanged:   boolean;
+}
+
+/** The draft's state an edit is sent against: its revision, `0` while none is open, as the forge opens one at the first edit. */
+const NO_DRAFT_REVISION = 0;
+
+const OLDER_DRAFT_REASON = 'it is in an older format';
+
+export const TICKET_ROUTE_OPTIONS: readonly SegmentOption<BoardTicketRouteDocument>[] = [
+  { value: 'single-ticket', label: 'Single ticket' },
+  { value: 'spec-then-plan', label: 'Spec, then plan' },
+];
+
+export const CODE_APPROVER_OPTIONS: readonly SegmentOption<BoardCodeApproverDocument>[] = [
+  { value: 'you-approve-the-code', label: 'You approve the code' },
+  { value: 'airlock-only', label: 'Airlock only' },
+];
+
+/** Each switchable approval by its row's key, with its switch's name. */
+const APPROVAL_SWITCHES: Readonly<Record<string, { readonly stepKey: BoardSwitchableApprovalStepKeyDocument; readonly switchName: string }>> = {
+  'approve-the-spec':                   { stepKey: 'approve-the-spec', switchName: 'Ask for approval of the spec' },
+  'approve-the-plan-and-test-criteria': { stepKey: 'approve-the-plan-and-test-criteria', switchName: 'Ask for approval of the plan and test criteria' },
+  'approve-the-ticket':                 { stepKey: 'approve-the-ticket', switchName: 'Ask for approval of the ticket' },
+};
+
+/**
+ * The draft to show: the one an edit just left while the board has not caught up with it, else the board's standing, which a read of
+ * the draft fills; a draft an edit left at the board's own revision is shown without a read.
+ */
+function shownDraftOf(standing: BoardPipelineDraftStandingDocument, draftAnEditLeft: BoardPipelineDraftDocument | null): ShownDraft {
+  if (standing.readingVerdict === 'older') return { state: 'unreadable', reason: OLDER_DRAFT_REASON };
+  if (standing.readingVerdict === 'malformed') return { state: 'unreadable', reason: standing.reason };
+  const boardRevision = standing.readingVerdict === 'readable' ? standing.draft.revision : null;
+  if (draftAnEditLeft !== null && (boardRevision === null || draftAnEditLeft.revision >= boardRevision)) return { state: 'shown', draft: draftAnEditLeft };
+  return boardRevision === null ? { state: 'none' } : { state: 'to-read', revision: boardRevision };
+}
+
+/** The revision an edit names: the shown draft's, or none open yet. */
+function revisionOf(shown: ShownDraft): number {
+  return shown.state === 'shown' ? shown.draft.revision : NO_DRAFT_REVISION;
+}
+
+/** "Draft · from version 3": the version the draft copies, or the applied one it will copy at the first change. */
+function draftTagOf(shown: ShownDraft, appliedVersionNumber: number): string {
+  const baseVersionNumber = shown.state === 'shown' ? shown.draft.baseVersionNumber ?? appliedVersionNumber : appliedVersionNumber;
+  return `Draft · from version ${String(baseVersionNumber)}`;
+}
+
+/**
+ * Both buttons act only while the draft differs from the version it copies; Update also waits while an update is on its way. A draft
+ * that cannot be read can still be discarded, its one way out, and never updated.
+ */
+function primaryButtonsOf(shown: ShownDraft, updateIsOnItsWay: boolean): PrimaryButtons {
+  if (shown.state === 'unreadable') {
+    return {
+      updateIsEnabled: false, discardIsEnabled: true, changeCount: 0, nothingChanged: false,
+    };
+  }
+  const differs = shown.state === 'shown' && shown.draft.differs;
+  const changeCount = shown.state === 'shown' && differs ? shown.draft.changeCount : 0;
+  return {
+    updateIsEnabled: differs && !updateIsOnItsWay, discardIsEnabled: differs, changeCount, nothingChanged: shown.state !== 'to-read' && !differs,
+  };
+}
+
+/** "Discard 4 changes?", one change being one saved dialog or one direct action; a draft that cannot be read is discarded whole. */
+function discardQuestionOf(changeCount: number): string {
+  if (changeCount === 0) return 'Discard the draft?';
+  return changeCount === 1 ? 'Discard 1 change?' : `Discard ${String(changeCount)} changes?`;
+}
+
+/** The switch of an approval that can be switched off, by its row's key; `null` for every other row. */
+function approvalSwitchOf(rowKey: string): { readonly stepKey: BoardSwitchableApprovalStepKeyDocument; readonly switchName: string } | null {
+  return Object.hasOwn(APPROVAL_SWITCHES, rowKey) ? APPROVAL_SWITCHES[rowKey] ?? null : null;
+}
+
+/** One direct action is one command of one edit, so it counts as one change. */
+function editCommandOf(revision: number, edit: BoardPipelineDraftEditDocument): BoardCommandDocument {
+  return {
+    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-edit', revision, edits: [edit],
+  };
+}
+
+const UPDATE_COMMAND: BoardCommandDocument = { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-update' };
+
+const DISCARD_COMMAND: BoardCommandDocument = { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-discard' };
+
+export const EditModeModel = Object.freeze({
+  shownDraftOf,
+  revisionOf,
+  draftTagOf,
+  primaryButtonsOf,
+  discardQuestionOf,
+  approvalSwitchOf,
+  editCommandOf,
+  updateCommand:  UPDATE_COMMAND,
+  discardCommand: DISCARD_COMMAND,
+});

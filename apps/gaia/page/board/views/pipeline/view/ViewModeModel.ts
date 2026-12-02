@@ -136,11 +136,11 @@ function agentRow(rowKey: string, phase: PipelinePhase, step: AgentStepSettings)
   };
 }
 
-/** An approval that is off stays in its place, muted and marked "Off", with no Details. */
+/** An approval that is off stays in its place, muted, with no Details. */
 function approvalRow(rowKey: string, phase: PipelinePhase, step: { readonly name: string; readonly enabled?: boolean }): PlacedRow {
   const isOff = step.enabled === false;
   return {
-    rowKey, phase, name: step.name, kind: 'person', tag: isOff ? OFF_WORD : null, isOff, details: isOff ? [] : [BY_YOU],
+    rowKey, phase, name: step.name, kind: 'person', tag: null, isOff, details: isOff ? [] : [BY_YOU],
   };
 }
 

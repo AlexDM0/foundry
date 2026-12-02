@@ -26,7 +26,9 @@ import {
   boardJustAppliedAt,
   PIPELINE_VERSIONS_FIXTURE,
   pipelineBoardStateOf,
-  pipelineVersionReadingOf
+  pipelineDraftReadingOf,
+  pipelineVersionReadingOf,
+  REVIEW_OFF_DRAFT_DEFINITION
 } from '../board/testing/PipelineFixture.ts';
 import {
   DOCUMENT_STATES,
@@ -51,9 +53,9 @@ import { bringOpenQuestionToChatTop, letChatTopFallBetweenItems }               
 import { DocumentSelectionModel }                                                                     from '../board/views/documents/DocumentSelectionModel.ts';
 import { followCaretIn }                                                                              from '../board/views/documents/DocumentSplitView.tsx';
 import { scrollToLines, TicketDocumentsPage, type PageStateAtMount }                                  from '../board/views/documents/TicketDocumentsView.tsx';
+import { PaintedPipelineScreenContext, type PaintedPipelineScreen }                                   from '../board/views/pipeline/PipelineRecordReading.ts';
 import { FirstOpenPhaseContext }                                                                      from '../board/views/pipeline/flow/FlowSelection.ts';
 import type { PipelinePhase }                                                                         from '../board/views/pipeline/flow/PipelinePhaseModel.ts';
-import { PaintedViewModeContext, type PaintedViewMode }                                               from '../board/views/pipeline/view/PipelineRecordReading.ts';
 import type { SetupProgress }                                                                         from '../shared/@types/SetupProgress.ts';
 import { BoardRouter, type BoardRoute }                                                               from '../shared/BoardRouter.ts';
 import { HashRouter }                                                                                 from '../shared/HashRouter.ts';
@@ -611,7 +613,7 @@ export function screenMarkupOf(
   firstOpenPhase: PipelinePhase = 'build',
   paintedTranscripts: ReadonlyMap<string, readonly BoardTranscriptEntryDocument[]> = new Map(),
   openForgeSetup: OpenForgeSetup | null = null,
-  paintedViewMode: PaintedViewMode = {},
+  paintedPipelineScreen: PaintedPipelineScreen = {},
 ): string {
   const fleetDocument = fleetDocumentInTheme(screen.fleetDocument, theme);
   const route = HashRouter.routeOf(screen.fragment);
@@ -631,7 +633,7 @@ export function screenMarkupOf(
     <CommandSenderContext value={senderHolding(commandStatesOf(screen.viewState))}>
       <FirstOpenPhaseContext value={firstOpenPhase}>
         <PaintedTranscriptsContext value={paintedTranscripts}>
-          <PaintedViewModeContext value={paintedViewMode}>
+          <PaintedPipelineScreenContext value={paintedPipelineScreen}>
             <GaiaShell
               fleetDocument={fleetDocument}
               streamState="live"
@@ -641,7 +643,7 @@ export function screenMarkupOf(
               onThemeChoice={doNothing}
               openForgeSetup={openForgeSetup}
             />
-          </PaintedViewModeContext>
+          </PaintedPipelineScreenContext>
         </PaintedTranscriptsContext>
       </FirstOpenPhaseContext>
     </CommandSenderContext>,
@@ -1172,19 +1174,22 @@ export function trackScreenDocumentOf(screen: TrackScreen, theme: ScreenTheme): 
 /** The marks of the pipeline's view mode that the page builds, from `docs/design/pipeline.md`, "The artboards". */
 export type PipelineViewArtboard = 'PV1' | 'PV2' | 'PV5' | 'PV6' | 'PV8' | 'SU7';
 
+/** The marks of the pipeline's edit mode that the page builds. */
+export type PipelineEditArtboard = 'PE1' | 'PE2' | 'PE4' | 'PE7';
+
 export interface PipelineViewScreen {
-  readonly mark:       PipelineViewArtboard;
+  readonly mark:       PipelineViewArtboard | PipelineEditArtboard;
   /** The artboard's title on the board "Context pipeline". */
   readonly title:      string;
   readonly designFile: string;
   readonly board:      BoardDocument;
   readonly boardRoute: BoardRoute;
-  /** The record as read and view mode's state at mount, which a server render cannot reach by itself. */
-  readonly painted:    PaintedViewMode;
+  /** The record as read and the screen's state at mount, which a server render cannot reach by itself. */
+  readonly painted:    PaintedPipelineScreen;
 }
 
 /** What view mode shows as read on every painted screen: the record's versions, and the earlier versions the screens open. */
-const PAINTED_RECORD: PaintedViewMode = {
+const PAINTED_RECORD: PaintedPipelineScreen = {
   versions:        PIPELINE_VERSIONS_FIXTURE,
   versionReadings: new Map([1, 2].map((versionNumber) => [versionNumber, pipelineVersionReadingOf(versionNumber)])),
 };
@@ -1247,7 +1252,45 @@ export const PIPELINE_VIEW_SCREENS: readonly PipelineViewScreen[] = [
   },
 ];
 
-/** Example Storefront in place at the screen's pipeline route, drawn from its board with view mode's state at mount. */
+const EDIT_ROUTE: BoardRoute = { tab: 'pipeline', item: 'edit' };
+
+/** Example Storefront's pipeline in edit mode, each screen at the state its artboard draws; every one is painted in both themes. */
+export const PIPELINE_EDIT_SCREENS: readonly PipelineViewScreen[] = [
+  {
+    mark:       'PE1',
+    title:      'CPG · Edit mode, under the guidelines',
+    designFile: 'colour-PG-LeftBarEdit.dc.html',
+    board:      pipelineBoardStateOf('view-mode-with-draft'),
+    boardRoute: EDIT_ROUTE,
+    painted:    { ...PAINTED_RECORD, draft: pipelineDraftReadingOf(pipelineBoardStateOf('view-mode-with-draft')) },
+  },
+  {
+    mark:       'PE2',
+    title:      'CPA · Edit mode, a new board\'s pipeline',
+    designFile: 'colour-PA-PipelineEmpty.dc.html',
+    board:      pipelineBoardStateOf('edit-mode-new-board'),
+    boardRoute: EDIT_ROUTE,
+    painted:    { ...PAINTED_RECORD, draft: { readingVerdict: 'absent' } },
+  },
+  {
+    mark:       'PE4',
+    title:      'CPG · Edit mode, review off, Airlock only',
+    designFile: 'colour-PG-ReviewOff.dc.html',
+    board:      pipelineBoardStateOf('edit-mode-review-off'),
+    boardRoute: EDIT_ROUTE,
+    painted:    { ...PAINTED_RECORD, draft: pipelineDraftReadingOf(pipelineBoardStateOf('edit-mode-review-off'), REVIEW_OFF_DRAFT_DEFINITION) },
+  },
+  {
+    mark:       'PE7',
+    title:      'CPA · Edit mode, discarding the changes',
+    designFile: 'colour-PA-DiscardConfirm.dc.html',
+    board:      pipelineBoardStateOf('view-mode-with-draft'),
+    boardRoute: EDIT_ROUTE,
+    painted:    { ...PAINTED_RECORD, draft: pipelineDraftReadingOf(pipelineBoardStateOf('view-mode-with-draft')), discardIsAsked: true },
+  },
+];
+
+/** Example Storefront in place at the screen's pipeline route, drawn from its board with the screen's state at mount. */
 export function pipelineViewScreenMarkupOf(screen: PipelineViewScreen, theme: ScreenTheme): string {
   const storefrontInPlace: ArtboardScreen = {
     artboard:      'B1',

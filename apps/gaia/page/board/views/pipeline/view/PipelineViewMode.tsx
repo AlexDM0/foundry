@@ -4,32 +4,25 @@
  */
 import { useEffect, useState }               from 'react';
 import type { BoardPipelineVersionDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import { ActionBar, Text }                   from '../../../../lib/design-system/DesignSystemInterface.ts';
+import { ActionBar, Button, Text }           from '../../../../lib/design-system/DesignSystemInterface.ts';
 
+import type { BoardRoute }         from '../../../../shared/BoardRouter.ts';
 import type { BoardClock }         from '../../../shared/BoardClock.ts';
-import { CommandButton }           from '../../../shared/commands/CommandButton.tsx';
 import { useBoardNavigation }      from '../../../shared/routing/BoardRouteLinks.ts';
 import { TimeUtil }                from '../../../utils/TimeUtil.ts';
-import type { PipelineViewFacts }  from '../PipelineViewModel.ts';
-import { UPDATE_START_COMMAND }    from '../flow/PipelineFlowEditSender.ts';
-import { EarlierVersionStrip }     from './EarlierVersionStrip.tsx';
-import { MoreForThisPipelineMenu } from './MoreForThisPipelineMenu.tsx';
+import { MoreForThisPipelineMenu } from '../MoreForThisPipelineMenu.tsx';
+import { PipelinePhases }          from '../PipelinePhases.tsx';
 import {
-  usePaintedViewMode,
+  usePaintedPipelineScreen,
   useVersionReading,
   useVersionsReading,
   type RecordReading
-} from './PipelineRecordReading.ts';
-import { ViewModeModel, type StampSurroundings } from './ViewModeModel.ts';
-import { ViewModePhases }                        from './ViewModePhases.tsx';
+} from '../PipelineRecordReading.ts';
+import type { PipelineViewFacts }                                from '../PipelineViewModel.ts';
+import { EarlierVersionStrip }                                   from './EarlierVersionStrip.tsx';
+import { ViewModeModel, type StampSurroundings, type ViewPhase } from './ViewModeModel.ts';
 
 const PAGE_TITLE = 'Your pipeline';
-
-/** Today's edit mode lives at this route until the draft's edit mode takes its place. */
-const EDIT_ROUTE = Object.freeze({ tab: 'pipeline', item: 'edit' } as const);
-
-/** Today's edit mode opens the applied pipeline, never the draft, so the button reads "Edit pipeline" until edit mode reads the draft. */
-const EDIT_LABEL = 'Edit pipeline';
 
 const MILLISECONDS_PER_MINUTE = 60_000;
 
@@ -38,6 +31,8 @@ export interface PipelineViewModeProps {
   /** The earlier version the route opens; `null` for the applied one. */
   readonly earlierVersionNumber: number | null;
   readonly clock:                BoardClock;
+  /** Where "Edit pipeline" and "Continue editing" lead: edit mode, on a copy of the applied version or on the draft. */
+  readonly editRoute:            BoardRoute;
 }
 
 /** The moment the footer's "applied …" is said against: read again on each new board and each minute, so "just now" ages. */
@@ -69,18 +64,24 @@ function useEarlierVersion(versionNumber: number | null): RecordReading<BoardPip
   return { state: 'read', reading: versionReading.readingVerdict === 'older' ? 'This version is in an older format and cannot be read.' : versionReading.reason };
 }
 
+/** A phase's setting as quiet text in its head. */
+function settingTextOf(phase: ViewPhase) {
+  return phase.setting === null ? undefined : <span className="board-pipeline-view-setting">{phase.setting}</span>;
+}
+
 interface ReadableViewModeProps {
   readonly applied:              BoardPipelineVersionDocument;
   readonly draftChangeCount:     number;
   readonly earlierVersionNumber: number | null;
   readonly surroundings:         StampSurroundings;
+  readonly editRoute:            BoardRoute;
 }
 
 function ReadableViewMode({
-  applied, draftChangeCount, earlierVersionNumber, surroundings
+  applied, draftChangeCount, earlierVersionNumber, surroundings, editRoute
 }: ReadableViewModeProps) {
   const navigateTo = useBoardNavigation();
-  const painted = usePaintedViewMode();
+  const painted = usePaintedPipelineScreen();
   const [askedRollbackOf, setAskedRollbackOf] = useState<number | null>(painted.rollbackIsAsked === true ? earlierVersionNumber : null);
   const versions = useVersionsReading(String(applied.versionNumber));
   const earlierNumber = earlierVersionNumber === applied.versionNumber ? null : earlierVersionNumber;
@@ -95,7 +96,7 @@ function ReadableViewMode({
         end={(
           <>
             <MoreForThisPipelineMenu versions={versions} surroundings={surroundings} />
-            <CommandButton label={EDIT_LABEL} command={UPDATE_START_COMMAND} onApplied={() => navigateTo(EDIT_ROUTE)} />
+            <Button label={ViewModeModel.editLabelOf(draftChangeCount)} onPress={() => navigateTo(editRoute)} />
           </>
         )}
       />
@@ -124,7 +125,9 @@ function ReadableViewMode({
               }}
             />
           )}
-        {shownDefinition === null ? null : <ViewModePhases key={`phases-${String(earlierNumber ?? 'applied')}`} phases={ViewModeModel.phasesOf(shownDefinition)} />}
+        {shownDefinition === null
+          ? null
+          : <PipelinePhases key={`phases-${String(earlierNumber ?? 'applied')}`} phases={ViewModeModel.phasesOf(shownDefinition)} headEndOf={settingTextOf} />}
       </div>
       <div className="board-pipeline-view-footer">{footer}</div>
     </>
@@ -132,7 +135,9 @@ function ReadableViewMode({
 }
 
 /** View mode is picked only for a readable applied version; an unreadable one is set up again. */
-export function PipelineViewMode({ facts, earlierVersionNumber, clock }: PipelineViewModeProps) {
+export function PipelineViewMode({
+  facts, earlierVersionNumber, clock, editRoute
+}: PipelineViewModeProps) {
   const now = useViewModeNow(clock, facts.pipeline);
   const { appliedVersion, draft } = facts.pipeline.record;
   if (appliedVersion.readingVerdict !== 'readable') return null;
@@ -144,6 +149,7 @@ export function PipelineViewMode({ facts, earlierVersionNumber, clock }: Pipelin
         draftChangeCount={ViewModeModel.draftChangeCountOf(draft)}
         earlierVersionNumber={earlierVersionNumber}
         surroundings={surroundings}
+        editRoute={editRoute}
       />
     </div>
   );
