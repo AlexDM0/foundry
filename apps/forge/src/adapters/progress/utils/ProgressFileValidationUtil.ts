@@ -18,7 +18,7 @@ import { StoredJobValidationUtil }                            from './StoredJobV
 
 const TASKS_NOT_AN_ARRAY: ProgressFileProblem = { code: 'field-is-not', field: 'tasks', expected: 'an-array' };
 
-/** What the retired `checks` verb stored here; the gate pipeline lives in `pipeline.json` now. */
+/** What the retired `checks` verb stored here; the gate pipeline is kept in its versions now. */
 const RETIRED_PIPELINE_KEYS = ['checkCommand', 'installCommand', 'checksDefinitionFiles', 'gateKeyCommand', 'gateCachePaths'] as const;
 
 function textFieldIsPresent(candidate: Record<string, unknown>, field: string): boolean {

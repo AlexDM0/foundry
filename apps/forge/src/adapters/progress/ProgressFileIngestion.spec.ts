@@ -75,7 +75,7 @@ test('a concurrency limit that is not a whole number of at least 1 makes the fil
   }
 });
 
-// The gate pipeline moved to pipeline.json; nothing migrates, so a file still holding a retired key is an older file, refused.
+// The gate pipeline moved out of progress.json; nothing migrates, so a file still holding a retired key is an older file, refused.
 test('a file holding a key the retired checks verb stored is refused as an older format, the reason naming the key', () => {
   const retiredValues = {
     checkCommand: 'bun test', installCommand: 'bun install', checksDefinitionFiles: ['bunfig.toml'], gateKeyCommand: 'bun --version', gateCachePaths: ['~/.bun']
@@ -83,7 +83,7 @@ test('a file holding a key the retired checks verb stored is refused as an older
   for (const [key, value] of Object.entries(retiredValues)) {
     const result = readBack('store-retired-pipeline-key', { ...emptyDocument(), [key]: value });
     const sentence = result.verdict === 'unreadable' ? ProgressFileProblemWording.sentenceOf(result.problem) : '';
-    expect(sentence, key).toBe(`${key} is present, and the gate pipeline lives in pipeline.json; ${OLDER_FORMAT_ADVICE}`);
+    expect(sentence, key).toBe(`${key} is present, and the gate pipeline is kept in pipeline-versions; ${OLDER_FORMAT_ADVICE}`);
   }
 });
 

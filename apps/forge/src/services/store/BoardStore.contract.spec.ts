@@ -8,27 +8,35 @@ import { join }                                     from 'node:path';
 
 import { expect } from 'bun:test';
 
+import { PipelineDraftFileWriter }                            from '../../adapters/pipeline/PipelineDraftFileWriter.ts';
 import { BoardRefusal }                                       from '../../domain/tracker-model/BoardRefusal.ts';
 import type { ControlCommand }                                from '../../shared/@types/ControlCommand.ts';
 import { refusalIsOperationRefusal }                          from '../../shared/OperationRefusal.ts';
+import { pipelineDraftFixture }                               from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                             from '../../testing/EchoedControlContext.ts';
 import { parkingLockRetries }                                 from '../../testing/LockRetryWaits.ts';
 import { LIVE_HOLDERS_LOCK_TAKER }                            from '../../testing/LockTakers.ts';
 import { type PortClause, type PortSubject, runPortContract } from '../../testing/PortContract.ts';
 import { createScratchDirectory }                             from '../../testing/ScratchWorkspace.ts';
+import { writeStoredFile }                                    from '../../testing/StoredPipelineRecords.ts';
 import { waitUntil }                                          from '../../testing/WaitUntil.ts';
 import type { BoardTransaction }                              from '../tracker/BoardTransaction.ts';
 import { localStoreLayoutOf }                                 from '../tracker/LocalStoreLayout.ts';
+import { pipelineVersionFilePathOf }                          from '../tracker/PipelineRecordStore.ts';
 import { workspacePathsFor }                                  from '../tracker/Workspace.ts';
 import type { BoardStore }                                    from './BoardStore.ts';
 import { createLocalFilesBoardStore }                         from './LocalFilesBoardStore.ts';
 
 interface BoardStoreUnderContract {
-  store:                          BoardStore;
-  anotherClientOfTheSameBoard:    () => BoardStore;
+  store:                             BoardStore;
+  anotherClientOfTheSameBoard:       () => BoardStore;
   /** Changes a ticket's stored title and body the way a store that lets its text change would, with no write of the store's. */
-  changeTicketTextBehindTheStore: (ticketId: string, title: string, body: string) => void;
+  changeTicketTextBehindTheStore:    (ticketId: string, title: string, body: string) => void;
+  /** Leaves a file of the pipeline record as an earlier release, a damaged disk or the draft's own write would have left it. */
+  placePipelineRecordBehindTheStore: (place: PipelineRecordPlace, text: string) => void;
 }
+
+type PipelineRecordPlace = { record: 'pipeline.json' } | { record: 'version'; versionNumber: number } | { record: 'draft' } | { record: 'board-settings' };
 
 type BoardStoreSubject = () => Promise<BoardStoreUnderContract>;
 
@@ -55,11 +63,20 @@ async function localFilesBoardStoreOnAScratchTracker(): Promise<BoardStoreUnderC
   const options = { workspace: workspacePathsFor(createScratchDirectory('board-store')), now: fixedNow, lockTaker: LIVE_HOLDERS_LOCK_TAKER };
   const store   = createLocalFilesBoardStore(options);
   await store.initialise({ project: 'Example Agency', startedAt: STARTED_AT, trackerId: 'example-tracker' });
-  const { ticketRecordsFolder } = localStoreLayoutOf(options.workspace);
+  const layout = localStoreLayoutOf(options.workspace);
+  const filePathOfPlace = (place: PipelineRecordPlace): string => {
+    switch (place.record) {
+      case 'pipeline.json':  return layout.pipelineRecordPath;
+      case 'version':        return pipelineVersionFilePathOf(options.workspace, place.versionNumber);
+      case 'draft':          return layout.pipelineDraftRecordPath;
+      case 'board-settings': return layout.boardSettingsRecordPath;
+    }
+  };
   return {
     store,
-    anotherClientOfTheSameBoard:    () => createLocalFilesBoardStore(options),
-    changeTicketTextBehindTheStore: (ticketId, title, body) => { rewriteTicketFile(ticketRecordsFolder, ticketId, title, body); },
+    anotherClientOfTheSameBoard:       () => createLocalFilesBoardStore(options),
+    changeTicketTextBehindTheStore:    (ticketId, title, body) => { rewriteTicketFile(layout.ticketRecordsFolder, ticketId, title, body); },
+    placePipelineRecordBehindTheStore: (place, text) => { writeStoredFile(filePathOfPlace(place), text); },
   };
 }
 
@@ -478,6 +495,86 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
 
       expect(written.result).toBe(LATER_AT);
       expect(logReading.verdict === 'readable' ? logReading.records.map((record) => record.at) : logReading).toEqual([LATER_AT]);
+    },
+  },
+
+  {
+    claim: 'each pipeline change is applied as the next version: the applied pipeline is the highest number, and an earlier one reads by its number',
+    check: async (subject) => {
+      const { store } = await subject();
+      expect(store.reads.readPipelineVersions()).toEqual({ verdict: 'absent' });
+
+      await applyCommand(store, { kind: 'pipeline-gate-add', gate: { name: 'Example lint', run: 'bun run lint' } });
+      await applyCommand(store, { kind: 'pipeline-gate-add', gate: { name: 'Example tests', run: 'bun test' } }, LATER_AT);
+
+      const versions = store.reads.readPipelineVersions();
+      expect(versions.verdict === 'readable' ? versions.versions.map((version) => [version.versionNumber, version.appliedAt]) : versions).toEqual([
+        [1, CHANGED_AT], [2, LATER_AT],
+      ]);
+      const earlier = store.reads.readPipelineVersion(1);
+      expect(earlier.verdict === 'readable' ? earlier.version.definition.gates.map((gate) => gate.gateId) : earlier).toEqual(['gate-1']);
+      const pipeline = store.reads.readPipeline();
+      expect(pipeline.verdict === 'readable' ? pipeline.pipeline.gates.map((gate) => gate.name) : pipeline).toEqual(['Example lint', 'Example tests']);
+      expect(store.reads.readPipelineVersion(3)).toEqual({ verdict: 'absent' });
+    },
+  },
+  {
+    claim: 'the board settings are kept apart from the versions: setting one writes them and applies no version',
+    check: async (subject) => {
+      const { store } = await subject();
+      await applyCommand(store, { kind: 'pipeline-gates-none' });
+      await applyCommand(store, { kind: 'pipeline-assistant-set', on: true }, LATER_AT);
+
+      const versions = store.reads.readPipelineVersions();
+      expect(versions.verdict === 'readable' ? versions.versions.length : versions).toBe(1);
+      expect(store.reads.readBoardSettings()).toEqual({ verdict: 'readable', boardSettings: { formatVersion: 1, assistant: true } });
+      const pipeline = store.reads.readPipeline();
+      expect(pipeline.verdict === 'readable' ? pipeline.pipeline.assistant : pipeline).toBe(true);
+    },
+  },
+  {
+    claim: 'the draft survives a restart and a write of anything else',
+    check: async (subject) => {
+      const { store, anotherClientOfTheSameBoard, placePipelineRecordBehindTheStore } = await subject();
+      const draft = pipelineDraftFixture({ baseVersionNumber: null, revision: 2 });
+      placePipelineRecordBehindTheStore({ record: 'draft' }, PipelineDraftFileWriter.contentsOf(draft));
+
+      await applyCommand(store, { kind: 'concurrency-set', limit: 4 });
+      const restarted = anotherClientOfTheSameBoard();
+
+      expect(restarted.reads.readPipelineDraft()).toEqual({ verdict: 'readable', draft });
+      expect(store.reads.readPipelineDraft()).toEqual({ verdict: 'readable', draft });
+    },
+  },
+  {
+    claim: 'an older record is refused, never read: pipeline.json, a version of a lower format and a draft of another definition format',
+    check: async (subject) => {
+      const { store, placePipelineRecordBehindTheStore } = await subject();
+      placePipelineRecordBehindTheStore({ record: 'draft' }, '{ "formatVersion": 1, "definitionFormatVersion": 5 }\n');
+      expect(store.reads.readPipelineDraft()).toMatchObject({ verdict: 'older' });
+
+      placePipelineRecordBehindTheStore({ record: 'version', versionNumber: 1 }, '{ "formatVersion": 5 }\n');
+      expect(store.reads.readPipelineVersions()).toMatchObject({ verdict: 'older' });
+      expect(store.reads.readPipeline()).toEqual({ verdict: 'older' });
+
+      placePipelineRecordBehindTheStore({ record: 'pipeline.json' }, '{ "version": 5, "prepare": [], "gates": [], "phases": { "build": [], "review": [], "merge": [] } }\n');
+      expect(store.reads.readPipelineVersions()).toMatchObject({ verdict: 'older' });
+      const opened = await store.transactions.transact({ at: LATER_AT, mutate: (transaction) => transaction.unreadablePipeline });
+      expect(opened.result).toEqual({ verdict: 'older' });
+    },
+  },
+  {
+    claim: 'a malformed version file, the applied one or an earlier one, is a verdict and never a throw, and the rest of the board reads',
+    check: async (subject) => {
+      const { store, placePipelineRecordBehindTheStore } = await subject();
+      await applyCommand(store, { kind: 'pipeline-gate-add', gate: { name: 'Example lint', run: 'bun run lint' } });
+      await applyCommand(store, { kind: 'pipeline-gate-add', gate: { name: 'Example tests', run: 'bun test' } }, LATER_AT);
+      placePipelineRecordBehindTheStore({ record: 'version', versionNumber: 1 }, '{ "formatVersion": 6 \n');
+
+      expect(store.reads.readPipelineVersions()).toMatchObject({ verdict: 'malformed', problem: { code: 'not-json' } });
+      expect(store.reads.readPipelineVersion(2)).toMatchObject({ verdict: 'readable' });
+      expect(store.reads.readPipeline()).toMatchObject({ verdict: 'malformed' });
+      expect(store.reads.readBoard().verdict).toBe('readable');
     },
   },
 ];
