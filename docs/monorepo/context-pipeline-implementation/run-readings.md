@@ -701,3 +701,42 @@ here: the package, the question, the options, the reading built, and why.
 - **The frozen table of 0.C.** No record of the table loses a field: `review-recorded` keeps `claims`, whose items the
   table does not hold, and the table already leaves the hand-over, the review account and a review that does not hold
   out ([124], [147]). Built: no amendment; twenty separate runs of the frozen spec are green.
+
+## 2.D
+
+- **Who writes the ticket's own document in stage 2.** No run of the Ticket step's agent exists yet, and the hand-over is
+  2.E's. Options: build a Ticket agent now; keep the filer's text as version 1 of `ticket.md` (against 2A-D1); keep the
+  filer's text as the ticket's request and leave the own document not delivered until its step's agent hands it over.
+  Built: the third. `ticket add --body` and `ticket edit --body` set the request, edited while the ticket is a draft or
+  ready for review and refused from committed on, as the body was; readiness, the landing's Acceptance and the
+  builder's `{{ticketBody}}` read the request. Why: 2A section 8 makes filing write no version and hands the request to
+  the first step's agent; reading the request where the text is read keeps every route of today running until 2.E
+  and 6.A give the Ticket step its run.
+- **Where the clash of two rows' Delivers is refused.** Options: at every edit of the draft; at "Update pipeline" only.
+  Built: a name without `*` that another row already delivers, an entry its own list fully covers, the own document
+  that is not one file and a storage not installed are refused at every edit (the dialog's check); two entries with
+  `*` that a name could match both are refused at "Update pipeline" only, at the later row, with the shortest name
+  both match as the example. Why: decision 156 gives the clash to "Update pipeline", and an edit in two steps must not
+  be blocked half way; the dialog's refusals are those 1A section 9 places in the dialog.
+- **Which rows are compared across.** Built: the rows of one route, each with forge's own files (`meta.json`,
+  `code-approval-notes-*.md`) first; a row switched off still counts. Why: a ticket runs one route, and a step switched
+  on again delivers again.
+- **A file's place in the flow before 3.A stores it.** Built: read from the ticket's status: a draft is at the earliest
+  step of its Ticket phase whose closing approval has not signed, a ticket ready for review at its last approval,
+  committed and in progress at Builder, in review at Reviewer, reviewed at Airlock merge, settled past every row. The
+  approvals' "You must sign off" are forge's defaults (`spec.md`, `plan.md`, `ticket.md`) until 5.A stores them. Why:
+  2A section 9 derives the position from the status and jobs in stage 2.
+- **A ticket's state's format.** Built: `ticket-states/<number>.json`, format 1, the required keys first in a fixed
+  order and each optional key only once set; a key the board does not know makes the state unreadable. Why: a JSON
+  record has a fixed shape (2A section 3), and an unknown key is how an older or newer writer shows.
+- **A board of the older ticket files.** Built: a `.md` file under `<data>/tickets/` or a file under
+  `<data>/committed-content/` refuses the whole board, verdict `older-ticket-store`, with `OLDER_FORMAT_ADVICE`. Why:
+  decision 46 and the root's rule before 1.0; the folder `<data>/tickets/` is the files storage's now, which holds
+  folders, never `.md` files.
+- **The installed reference's `contentHash`.** The surface spec of what is installed fails once the CLI drops a field
+  an installed file names, and the raise is 2.E's alone. Built: the field is carried in
+  `FIELDS_THE_INSTALLED_FILES_NAME_UNTIL_THE_NEXT_RAISE` of `cli/InstalledSurface.status.spec.ts`, handed to 2.E. Why:
+  `bun run verify` stays green at S2-D without a raise 2.D may not make.
+- **The waiver's review round.** Built: the round of the ticket's newest `review-recorded`, the review that proposed it;
+  1 where none is recorded. Why: the waiver entry names its round, and the proposing review is the one the landing
+  accounts from.
