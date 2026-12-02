@@ -139,7 +139,7 @@ Every mutating command takes the tracker's lock. It reads, changes and writes in
 `progress.json`, `pipeline.json` when it changed, `constitution-sources.json` when an Apply stored the constitution's
 sources, the tickets, each changed ticket's documents (every version's text before the record naming it), the epics,
 the filing drafts, `gate-profiles.json` when a profile move changed it, `log.jsonl`
-when it logged something, then `pipeline-setup.json` when a setup move changed or removed it. A ticket file is
+when it logged something, then `pipeline-setup.json` when a setup move changed or removed it. A ticket's state is
 therefore never ahead of the progress file, a log line never describes a change that was not stored, and an Apply
 closes its setup record after everything it stored. A file whose bytes on disk already are its new contents is left in
 place, judged inside the hold from the bytes alone, so a hold that changes nothing writes no tracker file and no
@@ -1904,11 +1904,11 @@ agent whose session ended waits or closes only once those requests were settled.
 
 #### `clear`
 
-- Each surviving ticket is given a fresh row seeded from its own frontmatter, with a fresh id, except a rowless ticket
+- Each surviving ticket is given a fresh row seeded from its own state, with a fresh id, except a rowless ticket
   that stays off the chart.
 - Row ids are not reused, and every epic file is kept untouched.
 - Plain `clear` keeps `<data>/pictures/`; the next Hephaestus start removes every picture no log record and no live job
-  names, as it does on any start. `--all` removes the folder after it deletes the ticket files.
+  names, as it does on any start. `--all` removes the folder after it deletes the tickets' states and files.
 - `--all` restarts the ticket ids at 001.
 - `--json` prints `removedTaskCount`, `removedLogCount`, `deletedTicketCount`, `deletedEpicCount` and
   `reseededTicketCount`.
@@ -1931,8 +1931,9 @@ A readied ticket's [build job](glossary.md#build-job) moves through `launching`,
 and `gating`, one state to a [Pass](glossary.md#pass). Hephaestus adds `<worktrees>/ticket-<id>/` on branch
 `ticket-<id>`, forked off the main line, or off the track branch for a ticket on a [track](#tracks), and for a
 track-merge ticket merges the main line's tip in (the line merge). It runs the install line, and launches the
-[builder](glossary.md#builder) with the ticket and every gate it must pass. A builder ends by reporting; it never edits
-its ticket file, and its report carries no hand-over: forge needs none.
+[builder](glossary.md#builder) with the ticket and every gate it must pass, its step's Delivers and its job folder. A
+builder ends by reporting; it never writes into its ticket, and its report carries no hand-over: forge needs none. A
+file its step's Delivers names it hands over from the job folder with [`artifact hand-over`](#artifact-hand-over).
 
 [Customs](glossary.md#customs) verifies the report, the gates run, and when they pass Hephaestus moves the ticket
 `in-review`. Nothing is written into the ticket: past its own step a ticket is frozen. User's answer to a question
@@ -2289,7 +2290,7 @@ the owner's macOS and Linux machines only; it is no part of the product.
 |---|---|---|
 | **0** | done, or there was nothing to do | also a command under a job that printed `done`, `nothing-to-do` or `queued` with its request id, `stop` with no live Hephaestus, every `hook session-start` run, and every `hook bash-domains` run, a deny answered through its JSON |
 | **1** | a refusal the caller can act on | no tracker here (run `{{program}} init`), no such task or ticket, a missing `--reason`, a move the matrix refuses, readying a ticket that is not a draft or lacks a numbered Acceptance or a Brief (`incomplete-tickets`), lowering a ticket that is not a draft or committed, a `network` domain that is not public, `ticket deliver --by-hand` while a Hephaestus is live (`hephaestus-owns-the-lifecycle`), an answer to a decision already answered, a move its incident does not allow, a command under a job that its role may not run or that Hephaestus refused, a second Hephaestus (`hephaestus-already-running`), installed files of another install version (every command but `init`, `update`, `help`, `status`, `version`, `stop`, `talos-restart` and `machine`; run `{{program}} update`), `init` or `update` over files a newer {{program}} installed, `hook` given a wrong event word, an extra argument or an option, and an unknown command |
-| **2** | a state the tool will not repair on its own | an unreadable or malformed progress file, an unreadable or malformed log.jsonl, a malformed ticket file a command names, a lock it could not take, a Hephaestus whose Hephaestus lock a newer generation took (`hephaestus-lock-taken`), and any error the tool did not expect |
+| **2** | a state the tool will not repair on its own | an unreadable or malformed progress file, an unreadable or malformed log.jsonl, an unreadable ticket state a command names, a lock it could not take, a Hephaestus whose Hephaestus lock a newer generation took (`hephaestus-lock-taken`), and any error the tool did not expect |
 
 Check the code rather than the wording.
 
@@ -2593,8 +2594,8 @@ instructions are no part of a version. An [Apply](#apply) writes the first versi
 numbers its version above every removed file's name. A version of an earlier format makes the pipeline older; a damaged
 applied version makes it malformed, a verdict that opens `checks-not-set`, set up again over it.
 
-A ticket records the version it was filed under as `pipelineVersion` in its frontmatter, `null` while none is applied,
-written once; a ticket file without it is of an earlier format and is refused. A ticket runs its Ticket phase and reads
+A ticket records the version it was filed under as `pipelineVersion` in its state, `null` while none is applied,
+written once. A ticket runs its Ticket phase and reads
 its rows' lists from that version; one that names no version file, or `null`, reads the lowest version that exists.
 
 #### `<data>/pipeline-draft.json`
@@ -3402,7 +3403,7 @@ The description, kept byte for byte.
 | `pendingTrackKind`, `pendingTrackKindAfter` | while a kind switch waits | the kind, `normal` or `proto`, and the ticket id written `"226"` whose landing on the track makes the switch. One without the other is malformed (`pending-switch-incomplete`), and so are both without `track` (`pending-switch-without-a-track`) |
 | `mergedToMainAt` | once the track's Merge to main landed | a timestamp; the epic is a plain epic since, and the file is malformed with `track` beside it (`track-beside-merged-to-main`) |
 
-The frontmatter follows the ticket file's subset: a quoted value is a JSON string, an unquoted one is kept as text, and
+The frontmatter is a small YAML subset: a quoted value is a JSON string, an unquoted one is kept as text, and
 unknown keys, comments and blank lines are kept and written back after the CLI's own. Only the track's own moves write
 the track keys and `mergedToMainAt`; the branch name is never stored. Unlike a ticket's, every line
 starting with `#` is a comment, two or more hashes included. The closing fence is the first later `---` line, and a

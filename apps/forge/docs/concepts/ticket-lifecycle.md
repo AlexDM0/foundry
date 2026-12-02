@@ -58,15 +58,15 @@ the worktree clean, the report must account for every Acceptance item with evide
 **Gates.** Each gate of the [pipeline](../glossary.md#pipeline) runs in order under Talos, on the builder's commit.
 Hephaestus runs the gates of the job's phase itself, so the report's claim that a gate passed counts for nothing here.
 
-**[Handoff](../glossary.md#handoff).** When the gates pass, code writes the ticket's `## Handoff` from the verified
-report, ends the job `built` and moves the ticket `in-review`, all in one [lock hold](../glossary.md#lock-hold): one
+**[Handoff](../glossary.md#handoff).** When the gates pass, code ends the job `built` and moves the ticket
+`in-review`, all in one [lock hold](../glossary.md#lock-hold): one
 run under the board's lock, so the change lands whole. A lock hold is not a [ticket hold](../glossary.md#ticket-hold):
 [Words that mean several things](../glossary.md#words-that-mean-several-things) separates them. When a launch slot is
 free, the Playbook picks the review job in that same lock hold.
 
 **Review.** A review job reuses the worktree and goes through Customs and the gates too; when the reviewer leaves the
-tree as it was, Hephaestus runs no gate. The reviewer judges each Acceptance item, and code appends `## Review 1` to
-the ticket from the report. A review ends in one of four moves: the ticket is queued, another round is granted, a waiver
+tree as it was, Hephaestus runs no gate. The reviewer judges each Acceptance item, and code records the review from its claims and
+findings; nothing is written into the ticket. A review ends in one of four moves: the ticket is queued, another round is granted, a waiver
 is proposed, or the reviewer finds an Acceptance item unmet.
 
 User's answer to a waiver is recorded, with Hephaestus down too, and the next Pass acts on it: a refusal sends the
@@ -99,10 +99,10 @@ line](../glossary.md#main-line) `reviewed` is never a resting place.
 Assistant ask, and only for the move shown.*
 
 No session writes files in [`<data>`](../glossary.md#reading-names): confinement
-denies it, and Customs refuses a run whose commits touch that folder or during which the ticket's content hash moved.
+denies it, and Customs refuses a run whose commits touch that folder.
 
-That is why the Handoff is the code's. The builder writes a `handoff` field in its report, and Hephaestus copies it
-into the ticket once it has verified the rest.
+That is why a ticket is frozen past its own step: no builder or reviewer writes into it, and a file a step delivers is
+handed over from the job's folder, matched against the step's Delivers by code.
 
 `ticket deliver --by-hand` is for work landed outside Hephaestus. A request through the Hatch applies only after the
 [Bouncer](../glossary.md#bouncer) admits it. A hold is not a status, so it is not on this list.
@@ -205,8 +205,7 @@ These belong to this story.
 
 1. Every ticket starts `draft`.
 2. No agent working a ticket, whether builder or reviewer, in the Airlock or not, changes an existing ticket's status or
-   body. Code writes `## Handoff` and `## Review <n>` from verified reports, and any other session's change passes the
-   Bouncer first.
+   request. Nothing is written into a ticket past its own step, and any session's change passes the Bouncer first.
 3. On Hephaestus's path, a ticket on the main line passes `reviewed` and reaches `delivered` in the lock hold that
    lands it; only a track ticket rests on `reviewed`.
 4. Hephaestus moves a target only by a fast-forward from the tip it merged.
@@ -220,7 +219,7 @@ These belong to this story.
 | What launches next, and held | `src/domain/tracker-model/Playbook.ts` | `nextStepsOf`, `candidateOf`, `ticketIsHeld` | `src/domain/tracker-model/Playbook.spec.ts` |
 | Counts toward parking | `src/domain/tracker-model/Playbook.ts` | `handoffCycleResumesOf`, `redHandoffStepsOf` | `src/domain/tracker-model/Playbook.redHandoff.spec.ts` |
 | Failed passes | `src/domain/tracker-model/utils/FailedPassUtil.ts` | `failedPassesOf` | `src/domain/tracker-model/utils/FailedPassUtil.spec.ts` |
-| A build job, Handoff included | `src/services/hephaestus/BuildJobPass.ts`, `src/services/hephaestus/BuildJobCustoms.ts`, `src/services/hephaestus/GateSettlement.ts` | `applyObservation`, `verifyAndRoute`, `settleGate` | `src/services/hephaestus/BuildJobSessions.buildJobFrames.spec.ts` |
+| A build job, its handoff included | `src/services/hephaestus/BuildJobPass.ts`, `src/services/hephaestus/BuildJobCustoms.ts`, `src/services/hephaestus/GateSettlement.ts` | `applyObservation`, `verifyAndRoute`, `settleGate` | `src/services/hephaestus/BuildJobSessions.buildJobFrames.spec.ts` |
 | What a review leads to | `src/services/lifecycle/ReviewOutcome.ts` | `settleReviewPass` | `src/services/lifecycle/ReviewOutcome.spec.ts` |
 | The queue mark | `src/domain/tracker-model/MergeQueueMarks.ts` | `queueTicketForMerge` | `src/services/hephaestus/BoardState.mergeQueue.spec.ts` |
 | Landing | `src/services/lifecycle/Landing.ts`, `src/services/hephaestus/AirlockLandings.ts` | `landOnTarget`, `landOnTheBoard`, `settleMovedTarget` | `src/services/lifecycle/Landing.spec.ts`, `src/services/hephaestus/Airlocks.tracks.spec.ts` |

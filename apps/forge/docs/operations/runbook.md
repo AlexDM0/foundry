@@ -343,7 +343,7 @@ forge decisions
 
 | Kind | What the answer does | What you do |
 | --- | --- | --- |
-| `agent-question` | Delivered to the session, or written under `## Questions` and lifts `awaiting answer` | Answer. |
+| `agent-question` | Delivered to the session, or kept in the log for the ticket's next agent of the step that asked, and lifts `awaiting answer` | Answer. |
 | `pipeline-proposal` | Nothing: a retired kind, withdrawn at the next Pass | Set the pipeline up with `forge pipeline setup`. |
 | `parked` | Closes it | `ticket unhold`, as in [A parked ticket](#a-parked-ticket). |
 | `outage` | Closes it; closing is required but not enough | Follow [Outage](#outage). |

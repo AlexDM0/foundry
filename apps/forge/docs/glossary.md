@@ -130,7 +130,7 @@ These are different words for neighbouring things. Each row says what separates 
 | **session** | the conversation with Claude Code; it can span jobs | `sessionIdOf`; a build sent back by review resumes it under a further job |
 | **attempt** | a fresh try at a build, numbered on the job | `Job.attempt` |
 | **reviewed**, **delivered** | `reviewed` is not yet on the main line; a ticket that is `delivered` is on it | shown `Awaiting merge` and `Done`; a track ticket's `reviewed` is `Awaiting merge with main` |
-| **Handoff**, **red handoff** | the Handoff is a ticket body section, the builder's account; a red handoff is the moment a session ended and verification failed | `## Handoff`; `handoff-red`, and the same session is resumed |
+| **handoff**, **red handoff** | a handoff is the moment a session ends and Hephaestus verifies what it left; a red handoff is one whose verification failed | `handoff-red`, and the same session is resumed |
 | **landing**, **landed** | landing is any move onto a target; landed is that outcome on the main line only | `src/services/lifecycle/Landing.ts`; `LandingKind`, whose outcome on a track is `integrated` |
 
 > **As built.** Agent-facing text says checks line.
@@ -458,7 +458,8 @@ the board's [log](#log).
 ### failed pass
 
 A job on a ticket that ended `failed` or `does-not-hold`, counted by `FailedPassUtil`; enough of them [park](#park) the
-ticket. A review that sends a finished build back counts toward the [handoff cycle](#handoff-cycle) instead.
+ticket. A review that does not hold stays with its reviewer, which fixes its own findings; only a review whose branch could not
+be brought up to the target sends the build back, and that counts toward the [handoff cycle](#handoff-cycle).
 
 ### fake agent
 
@@ -568,9 +569,9 @@ mode](#auto-mode)'s classifier would grant.
 
 ### Handoff
 
-The `## Handoff` section of a ticket, which Hephaestus writes from the `handoff` field of the builder's
-[report](#report). In lower case, a handoff is the moment a session ends and Hephaestus verifies what it left and
-writes that section.
+The moment a session ends and Hephaestus verifies what it left. Nothing is written into the ticket: a builder's
+[report](#report) carries no hand-over text, and a file its step delivers is handed over from its job folder
+(`artifact hand-over`).
 
 ### handoff cycle
 
@@ -987,7 +988,7 @@ Prose says review round.
 
 ### review round
 
-One review of a ticket, numbered by `reviewBarRound` on its bar and by `## Review <n>` in the body.
+One review of a ticket, numbered by `reviewBarRound` on its bar and by the round of its `review-recorded` record.
 
 ### reviewed
 
@@ -997,7 +998,8 @@ as `Awaiting merge with main`, until its track merges to main; a main-line ticke
 
 ### reviewer
 
-The job role that reviews a ticket's change from its Handoff and reports.
+The job role that reviews a ticket's change independently, from the ticket, its plan and test criteria, the
+constitution and the code, and reports.
 
 ### rework
 
