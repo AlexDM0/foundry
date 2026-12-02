@@ -321,9 +321,10 @@ describe('a headless start under a scratch home', () => {
 
   test('serves the artifact frame and its script to anyone under the artifact frame\'s own sandboxed policy, never the page\'s', async () => {
     const pageServer = await servingPageServer();
-    const framePolicy = ContentSecurityPolicies.artifactFrame();
+    const framePolicy = ContentSecurityPolicies.artifactFrame(pageServer.url.origin);
     const frame = await frameAnswerOf(pageServer, '/artifact-frame/');
-    expect([frame.status, frame.headers.get('content-security-policy'), await frame.text()]).toEqual([200, framePolicy, STAND_IN_ARTIFACT_FRAME]);
+    expect([frame.status, frame.headers.get('content-security-policy'), frame.headers.get('allow-csp-from'), await frame.text()])
+      .toEqual([200, framePolicy, pageServer.url.origin, STAND_IN_ARTIFACT_FRAME]);
     const script = await frameAnswerOf(pageServer, '/artifact-frame/ArtifactFrameScript.js');
     expect([script.status, script.headers.get('content-security-policy'), await script.text()]).toEqual([200, framePolicy, STAND_IN_ARTIFACT_FRAME_SCRIPT]);
     const absent = await answerOf(pageServer, '/artifact-frame/absent.js');

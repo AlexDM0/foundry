@@ -3,6 +3,8 @@
  * are an agent's sandboxed `srcdoc` HTML, the diagram frame and the artifact frame. Each frame's own is a sandbox with scripts and no origin: the
  * diagram frame loads its script, inline styles and data images alone; the artifact frame also loads what an artifact shows over https.
  */
+import { ArtifactFramePolicyUtil } from '../../shared/utils/ArtifactFramePolicyUtil.ts';
+
 const CONTENT_SECURITY_POLICY_HEADER = 'content-security-policy';
 
 export function pageContentSecurityPolicyFor(): string {
@@ -33,25 +35,10 @@ export function diagramFrameContentSecurityPolicyFor(): string {
 
 /**
  * An HTML artifact's frame: its own script and the artifact's inline and https scripts, styles, fonts and images; no connection, form,
- * nested frame, worker or plugin, so the artifact makes no request of its own but the loads it shows.
+ * nested frame, worker or plugin. What it loads over https, and where it navigates, can still carry the artifact's text out.
  */
-export function artifactFrameContentSecurityPolicyFor(): string {
-  return [
-    'default-src \'none\'',
-    'script-src \'self\' https: \'unsafe-inline\'',
-    'style-src https: \'unsafe-inline\'',
-    'font-src https: data:',
-    'img-src https: data:',
-    'connect-src \'none\'',
-    'form-action \'none\'',
-    'base-uri \'none\'',
-    'frame-src \'none\'',
-    'worker-src \'none\'',
-    'object-src \'none\'',
-    'manifest-src \'none\'',
-    'media-src \'none\'',
-    'sandbox allow-scripts',
-  ].join('; ');
+export function artifactFrameContentSecurityPolicyFor(gaiaOrigin: string): string {
+  return ArtifactFramePolicyUtil.servedPolicyFor(gaiaOrigin);
 }
 
 /** The answer with the policy, unless it already carries one of its own, such as a sandbox for a served file. */

@@ -287,9 +287,9 @@ function routesOf(context: RouteContext): readonly PageServerRoute[] {
   ];
 }
 
-function pageFileAnswerOf(options: PageServerOptions, pathname: string): Promise<Response> {
+function pageFileAnswerOf(options: PageServerOptions, { pathname, origin }: URL): Promise<Response> {
   if (isDiagramFramePath(pathname)) return diagramFrameAnswerFor(options.diagramFrameFiles, pathname);
-  if (isArtifactFramePath(pathname)) return artifactFrameAnswerFor(options.artifactFrameFiles, pathname);
+  if (isArtifactFramePath(pathname)) return artifactFrameAnswerFor(options.artifactFrameFiles, pathname, origin);
   return pageFileAnswerFor(options.pageFiles, pathname);
 }
 
@@ -313,10 +313,11 @@ async function routedAnswerFor(request: Request, server: Bun.Server<undefined>, 
   if (hostGuardVerdictFor(request, port) !== 'admitted') return refusalAnswerOf('foreign-host');
   const originVerdict = originGuardVerdictFor(request, port);
   if (originVerdict !== 'admitted') return refusalAnswerOf(originVerdict);
-  const { pathname } = new URL(request.url);
+  const requestUrl = new URL(request.url);
+  const { pathname } = requestUrl;
   const endpointOfPath = ApiPathUtil.endpointOfPath(pathname);
   const isPageFile = request.method === 'GET' && !pathname.startsWith(API_PATH_PREFIX);
-  if (endpointOfPath === null) return isPageFile ? pageFileAnswerOf(context.options, pathname) : refusalAnswerOf('not-found');
+  if (endpointOfPath === null) return isPageFile ? pageFileAnswerOf(context.options, requestUrl) : refusalAnswerOf('not-found');
   const routesOfPath = routes.filter((route) => routeServesPath(route, endpointOfPath));
   if (routesOfPath.length === 0) return refusalAnswerOf('not-found');
   const route = routesOfPath.find((candidate) => candidate.method === request.method);

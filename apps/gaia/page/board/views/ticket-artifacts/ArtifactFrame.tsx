@@ -1,7 +1,7 @@
 /**
  * An HTML artifact runs only in the artifact frame, `/artifact-frame/` sandboxed with scripts alone: an opaque origin that reaches nothing of
- * Gaia, under the frame's own policy. Once the frame says it is ready, the page sends it the artifact once. It loads its own page, then the
- * artifact; a further load is the artifact navigating away, so the page takes the frame down and says so.
+ * Gaia, held by its `csp` attribute to the frame's policy on any document it navigates to. Once the frame's own page has loaded and says it
+ * is ready, the page sends it the artifact once; a load after the artifact's is a navigation away, so the page takes the frame down.
  */
 import {
   createContext,
@@ -12,6 +12,7 @@ import {
 } from 'react';
 
 import { PAGE_CONTRACT_VERSIONS }                             from '../../../../src/shared/constants/PageContractVersions.ts';
+import { ArtifactFramePolicyUtil }                            from '../../../../src/shared/utils/ArtifactFramePolicyUtil.ts';
 import { ARTIFACT_FRAME_PROTOCOL, type ArtifactFrameRequest } from '../../../shared/@types/ArtifactFrameMessages.ts';
 
 export const ARTIFACT_FRAME_SOURCE = '/artifact-frame/';
@@ -21,8 +22,10 @@ export const ARTIFACT_FRAME_SANDBOX = 'allow-scripts';
 /** Where the frame's page is served; a DOM spec, which serves none, hands `null` for an empty frame. */
 export const ArtifactFrameAddressContext = createContext<string | null>(ARTIFACT_FRAME_SOURCE);
 
-/** The frame's own page, then the artifact's document once it is written and has loaded. */
+/** The frame's own page, then the artifact's document, written only once the frame's own page has loaded. */
 const LOADS_OF_A_SHOWN_ARTIFACT = 2;
+
+const LOADS_OF_THE_FRAME_PAGE = 1;
 
 export const LEFT_FRAME_NOTE = 'This page tried to open another address, so Gaia closed it. Open it again to see it as it was delivered.';
 
@@ -55,18 +58,27 @@ export function ArtifactFrame({ title, html }: ArtifactFrameProps) {
   const loadCount = useRef(0);
   const [hasLeft, setHasLeft] = useState(false);
 
-  // Before the frame's page can load and say it is ready, so its first message is never missed.
+  const sendArtifactWhenLoaded = useRef<() => void>(() => undefined);
+
+  // Before the frame's page can load and say it is ready, so its first message is never missed. Written before the frame's own page has
+  // loaded, the artifact would cut that load short, and its own navigation would then count as the artifact's load.
   useLayoutEffect(() => {
+    let isReady = false;
     let isSent = false;
-    const sendWhenReady = (event: MessageEvent): void => {
-      const frameWindow = frame.current?.contentWindow ?? null;
-      if (isSent || !isReadyMessage(event, frameWindow)) return;
+    const sendArtifact = (): void => {
+      if (isSent || !isReady || loadCount.current < LOADS_OF_THE_FRAME_PAGE) return;
       isSent = true;
-      window.removeEventListener('message', sendWhenReady);
-      frameWindow?.postMessage(showRequestOf(html), ANY_TARGET_ORIGIN);
+      frame.current?.contentWindow?.postMessage(showRequestOf(html), ANY_TARGET_ORIGIN);
     };
-    window.addEventListener('message', sendWhenReady);
-    return () => window.removeEventListener('message', sendWhenReady);
+    const takeReady = (event: MessageEvent): void => {
+      if (!isReadyMessage(event, frame.current?.contentWindow ?? null)) return;
+      window.removeEventListener('message', takeReady);
+      isReady = true;
+      sendArtifact();
+    };
+    sendArtifactWhenLoaded.current = sendArtifact;
+    window.addEventListener('message', takeReady);
+    return () => window.removeEventListener('message', takeReady);
   }, [html]);
 
   if (hasLeft) return <p className="board-artifact-frame-left" role="status">{LEFT_FRAME_NOTE}</p>;
@@ -76,10 +88,12 @@ export function ArtifactFrame({ title, html }: ArtifactFrameProps) {
       className="board-artifact-frame"
       title={title}
       sandbox={ARTIFACT_FRAME_SANDBOX}
+      {...{ csp: ArtifactFramePolicyUtil.embeddedPolicyFor(window.location.origin) }}
       {...(address === null ? { srcDoc: '' } : { src: address })}
       onLoad={() => {
         loadCount.current += 1;
         if (loadCount.current > LOADS_OF_A_SHOWN_ARTIFACT) setHasLeft(true);
+        else sendArtifactWhenLoaded.current();
       }}
     />
   );
