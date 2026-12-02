@@ -119,9 +119,10 @@ The times assume the review loop of section 4; stage 1 took about 9 hours and st
 loop. Each stage's leftovers file names what an earlier stage handed to it; the stage's cut gives each an owner.
 
 Added to the plan on 2 December by User, as decision 183: **the gates are each code agent's definition of done.**
-Every agent that works on the code is given every gate that will still run on its code before it lands, and runs them
-itself before it hands over, so no red gate sends work back and forth. It is built in 4.E with the function that
-answers "the gates that follow this run" (handoff section 3.9 and 4.E); 5.G, 6.B and 6.C use the same function.
+Every agent that works on the code is given the gates of the next gate step that runs on its commits, and runs them
+itself before it hands over, so no red gate of that step sends the work back. It is built in 4.E with the function
+that answers "the next gate step after this run" (handoff section 3.9 and 4.E); 5.G, 6.B and 6.C use the same
+function.
 
 Known items that wait for a later stage, beside the leftovers files:
 

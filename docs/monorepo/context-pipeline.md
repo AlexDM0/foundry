@@ -816,18 +816,19 @@ its number there. Each answer is the owner's.
 ### The owner's, 2 December
 
 183. Every agent that works on the code is given, in its first message and in the message that resumes it, the gates
-     that will run on its code afterwards, as its definition of done: its work is done when each of them passes on its
+     that will run on its code next, as its definition of done: its work is done when each of them passes on its
      latest commit, so it runs them itself and fixes what is red before it hands over, without a round trip through a
-     red gate. That is every gate placed in a gate step that still runs on the ticket's code before it lands, Build
-     gates, Review gates and the merge's gates as the pipeline has them switched on (decision 172), each gate once, in
-     run order, with the step that runs it and its command, folder and network (decision 107). It holds for the
+     red gate. That is the gates of the next gate step that runs on its commits, as the pipeline places them (decision
+     172): Build gates after the builder, Review gates after a reviewer's fix, the merge's gates after a conflict
+     resolved at the merge, and none where that step is switched off; in their order, with their command, folder and
+     network (decision 107). It holds for the
      builder, "Builder fixes the merge", a reviewer that fixes its own findings (decision 147), a hook with "May change
      the code" (decision 116), the agent that brings the branch up to date (decision 129), the agent that resolves a
      conflict at the merge (decision 130), and each round of returned work. Forge still runs every gate itself and
      takes no claim as true until it has (decision 52); a gate the agent cannot run, for the network or a tool the
      machine lacks, it names in its report. Today the builder gets its build gates and the reviewer one checks line;
-     this widens both to every gate that follows and to every agent that changes code. That the list is every later
-     gate, not only the next gate step's, is the run's reading of "the gates that we want to run afterwards".
+     this gives the same to every agent that changes code, from the record's placements. User chose the next gate step
+     only, not every later gate, on 2 December.
 
 ## 3. A hook
 

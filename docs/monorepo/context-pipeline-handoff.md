@@ -956,11 +956,11 @@ forge/                             committed, written by forge alone, at the tra
 - **The gates are each agent's definition of done [183].** Every agent that works on the code (the builder, "Builder
   fixes the merge", a reviewer fixing its own findings, a hook with "May change the code", the agent that brings the
   branch up to date, the agent that resolves a conflict at the merge, each round of returned work) is given in its
-  first and its resuming message every gate that will still run on the ticket's code before it lands: each gate once,
-  in run order, with the step that runs it, its command, folder and network. It runs them and fixes what is red before
-  it hands over; Hephaestus still runs every gate itself and trusts no claim [52]. One function of the record answers
-  "the gates that follow this run", from the run order of 1.B and the placements of [172]; every launch reads it, and
-  no prompt lists gates of its own. Built in 4.E (section 7).
+  first and its resuming message the gates of the next gate step that runs on its commits, in their order, with their
+  command, folder and network; none where that step is off. It runs them and fixes what is red before it hands over;
+  Hephaestus still runs every gate itself and trusts no claim [52]. One function of the record answers "the next gate
+  step after this run", from the run order of 1.B and the placements of [172]; every launch reads it, and no prompt
+  lists gates of its own. Built in 4.E (section 7).
 
 ### 3.10 Returned work and its counts
 
@@ -2573,15 +2573,15 @@ no and passes it on the next version, and waits at a hook that could not run unt
   off, nothing the hook writes reaches the worktree; the switch is offered only at the hook points after the build and
   after the review, and refused at every other hook point, by the refusal that 4.A built for [116] and [163].
 - Also builds [183], the gates as the definition of done, for every agent that changes code, not for hooks alone: the
-  function of the record that answers the gates that follow a run (each gate once, in run order, with its step,
-  command, folder and network, from the placements of [172] and the switches of the gate steps), and its use in the
+  function of the record that answers the next gate step after a run (its gates in order, with their command,
+  folder and network, from the placements of [172]; none where the step is switched off), and its use in the
   first and the resuming message of every launch that may change the code. Today's `{{gateList}}` of
   `BuildPrompt.md` and `{{checksLine}}` of `ReviewPrompt.md` are replaced by it, and the launches of the builder,
   "Builder fixes the merge", the reviewer that fixes its findings, returned work and the conflict fixer at the Airlock
   read it. 5.G's bring-up agent and the asked-again resolution, and 6.B's and 6.C's changes to agent steps and gate
   steps, use the same function and add no list of their own. Decisions: [52], [116], [147], [172], [183].
 - Done when, for [183]: a spec per launch kind shows the first message and the resuming message naming exactly the
-  gates that follow that run in run order (a gate placed in two steps named once, a step switched off naming none);
+  gates of the next gate step after that run, in order (no gate of a later step; a step switched off naming none);
   a gate the agent reports it could not run is named in its report and changes nothing Hephaestus runs; no prompt or
   template under `apps/forge/resources/` lists gates of its own.
 
