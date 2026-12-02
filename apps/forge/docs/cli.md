@@ -34,7 +34,8 @@ Look a command up by its first word, or a stored file by its name.
 | stored file | section |
 |---|---|
 | `<data>/progress.json` | [The board's state](#dataprogressjson) |
-| `<data>/pipeline.json` | [The gate pipeline](#datapipelinejson) |
+| `<data>/pipeline-versions/<n>.json`, `<data>/pipeline-draft.json`, `<data>/board-settings.json` | [The pipeline's versions, its draft and the board settings](#datapipeline-versionsnjson) |
+| `<data>/pipeline.json` | [The gate pipeline as its readers read it](#datapipelinejson) |
 | `<data>/pipeline-setup.json` | [The pipeline setup record](#datapipeline-setupjson) |
 | `<data>/gate-profiles.json`, `<data>/gate-profile-runs/` | [The gate profile runs](#datagate-profilesjson) |
 | `<data>/constitution-sources.json` | [The constitution's sources](#dataconstitution-sourcesjson) |
@@ -1015,11 +1016,16 @@ before the first listing is out of reach, as it is on POSIX.
 | `gate look-again [--json]` | Launch again every job that stood not launched for its agent's program (`agent-look-again`), each logged `job-launch-retried`. From a client the forge also runs its program once more, so the views read whether it runs now. No role an agent runs under may run it. |
 | `gate retry <J> [--incident <I>] [--json]` | Settle job `J`'s `gate-cannot-run` or `sandbox-unavailable` incident (`incident-handled`): a merge job's [Airlock](glossary.md#airlock) gates its merged tree again on the next sweep, and an ended build's ticket is free for its next attempt. Without `--incident` it takes `J`'s one open incident that allows it; with none there is nothing to do. |
 
-Every `gate` write (`prepare`, `add`, `order`, `none`, `remove`, `approval`, `assistant`) takes the lock, writes
-`pipeline.json` atomically after `progress.json`, is accepted with tickets in flight and refuses a malformed or an older
-`pipeline.json` at exit 1 rather than overwrite it. A `pipeline.json` an earlier release wrote with entities or a
-proto-track's own gates is such an older file. On a board with no `pipeline.json` it starts from the
-minimal pipeline, with no gates. A ticket's row records the phase it was gated in (`greenPhase`) and that phase's hash
+Every `gate` write of the pipeline (`prepare`, `add`, `order`, `none`, `remove`, `approval`) takes the lock, edits the
+pipeline's one [draft](#datapipeline-versionsnjson) and applies it as the next version in the same hold, recorded as
+applied from the command line (`pipeline-version-applied` after the verb's own record); a draft open with other changes
+is applied with them, and one the verb leaves equal to the applied version applies nothing. A verb names a gate or
+prepare step by its name: none is `unknown-gate`, and a name more than one gate or prepare step holds is refused
+`names-more-than-one-gate` (`names-more-than-one-prepare-step`). `assistant`, `reach`, `agent` and `tools` write the
+[board settings](#databoard-settingsjson) and apply no version. Every write is accepted with tickets in flight and
+refuses an older or damaged pipeline at exit 1 rather than build on it. On a board with no version applied, `gate add`,
+`gate prepare` and `gate none` apply version 1 on forge's default pipeline, with no gates. A ticket's row records the
+phase it was gated in (`greenPhase`) and that phase's hash
 (`pipelineHash`) at its next gate run, as the run read the pipeline at its start. `--json` on these writes prints
 `{ pipeline, contentHash, phaseHashes }`.
 
@@ -1125,15 +1131,17 @@ question and edit id is read in either case (`s1`, `S1`).
 | command | what it does |
 |---|---|
 | `pipeline setup --agent machine\|<path> [--billing subscription\|api] [--max-budget-usd <n>] [--replace-unreadable] [--json]` | Open the record of a first setup (`pipeline-setup-start`), logged `pipeline-setup-opened`. The agent's program comes first, since the agent's vendor decides how it can bill: `machine` follows this machine's program, a path pins one to this forge, and the program runs once first, as `pipeline agent` runs it. With the agent alone the record opens at the billing step with the agent step done and its `billing` `null`; no pipeline agent launches before the billing step is done, and its Continue launches the record's [pipeline agent](#advise) in the same hold, `launching`, billed as the record says, and the record names it as `agentJobId`. With `--billing` too, one of the ways the agent's vendor bills (its agent adapter's `billingOptions`), with an optional cap, the record opens at the research step with both steps done, and its pipeline agent launches at once; a way the vendor does not bill is refused `billing-not-offered`. `--replace-unreadable` lets its Apply write over a `pipeline.json` the board cannot read. When main holds a `CONSTITUTION.md`, the record's constitution starts from it byte for byte, its `baseBlob` main's blob id of that file, with the sources of [`constitution-sources.json`](#dataconstitution-sourcesjson) only when they were stored for that same blob; a main whose `CONSTITUTION.md` git cannot read is refused `main-constitution-unreadable` at exit 2. Refused `setup-in-progress` beside an open record. No role an agent runs under may run it. |
-| `pipeline update [--json]` | Open an update record on the stored pipeline (`pipeline-update-start`): its draft is the stored pipeline, billed as it is (the record's `billing` is the stored one, `null` when the pipeline stores none), at the design step, with no agent until `pipeline resume` asks for one. Its constitution starts from main's `CONSTITUTION.md` byte for byte (empty when main holds none, as a main line with no commit yet does), its `baseBlob` main's blob id of that file, with the sources of [`constitution-sources.json`](#dataconstitution-sourcesjson) only when they were stored for that same blob. An older or malformed `pipeline.json` is refused with its own reason, and no pipeline as `no-pipeline-to-update`; a main whose `CONSTITUTION.md` git cannot read is refused `main-constitution-unreadable` at exit 2. |
+| `pipeline versions [--json]` | Print every applied version, lowest first, with how, through which channel and when it was applied and the version a rollback copied, and the one draft with its base version, its revision and its count of changes. Read-only, no lock. `--json` prints `{ versions, draft, draftIsReadable }`. |
+| `pipeline edit --revision <n> (-- <json> \| --file <path>\|-) [--json]` | Edit the pipeline's one draft (`pipeline-edit`), logged `pipeline-draft-changed`: the edits, one JSON object or a list, are one change, each a kind of edit with its closed shape (`set-ticket-route`, `set-review-phase`, `set-code-approver`, `set-step-switch`, `save-agent-step`, `save-gate-step`, `save-approval-step`, `define-gate`, `save-gate`, `remove-gate`, `add-prepare-step`, `save-prepare-step`, `remove-prepare-step`, `order-prepare-steps`); a gate or prepare step is named by its id (`gate-<n>`, `prepare-<n>`), which forge issues. The draft opens on a copy of the applied version where none is open; `--revision` is the revision read, `0` for a draft not yet open, and a stale one is refused `pipeline-draft-revision-stale`. An edit that leaves the draft equal to its base empties its changes. A misshapen edit is refused `malformed-setup-command`, an edited pipeline the board cannot run `pipeline-draft-refused` naming its field, and an edit beside an open setup record `setup-in-progress`. `--json` prints `{ draft, logged }`. |
+| `pipeline update [--json]` | Apply the draft as the next version (`pipeline-update`), logged `pipeline-version-applied`, recorded as applied by User from the command line, and remove the draft in the same hold. Refused `no-pipeline-draft`, `pipeline-draft-unchanged`, and `pipeline-draft-base-stale` for a draft made on an earlier version. `--json` prints `{ version, logged }`. |
+| `pipeline discard [--json]` | Drop the draft and its changes (`pipeline-discard`), logged `pipeline-draft-dropped` with its count of changes; a draft that cannot be read is dropped too. |
+| `pipeline rollback <version> [--json]` | Apply that earlier version's pipeline as the next version (`pipeline-rollback`), logged `pipeline-version-applied` with `rolledBackTo`; an open draft is dropped, the identifier counters stay where they are, and no board document changes. Refused `unknown-pipeline-version` and `rollback-to-the-applied-version`. |
+| `pipeline-update-start`, only from a client | Open an update record on the stored pipeline: its draft is the stored pipeline, billed as it is (the record's `billing` is the stored one, `null` when the pipeline stores none), at the design step, with no agent until `pipeline resume` asks for one. Its constitution starts from main's `CONSTITUTION.md` byte for byte (empty when main holds none, as a main line with no commit yet does), its `baseBlob` main's blob id of that file, with the sources of [`constitution-sources.json`](#dataconstitution-sourcesjson) only when they were stored for that same blob. An older or malformed `pipeline.json` is refused with its own reason, and no pipeline as `no-pipeline-to-update`; a main whose `CONSTITUTION.md` git cannot read is refused `main-constitution-unreadable` at exit 2. |
 | `pipeline billing <S> subscription\|api [--max-budget-usd <n>] [--json]` | Choose the record's billing (`pipeline-setup-billing`), which bills its pipeline agent and which Apply stores in `pipeline.json` beside the agent, so every job after Apply launches billed that way; a record whose `billing` is `null` leaves the stored billing as it is at Apply, logged `pipeline-setup-billing-set`: one of the ways the record's agent's vendor bills, as its agent adapter names them, else refused `billing-not-offered`. A record that names no agent, an update over a pipeline without one, is refused `setup-billing-before-agent`. A cap of 0 or below is refused `billing-cap-not-positive`. It moves no step. |
 | `pipeline agent <S> machine\|<path> [--json]` | Choose the agent the record's pipeline agent runs on and Apply stores (`pipeline-setup-agent`), logged `pipeline-setup-agent-set`: `machine` follows this machine's program, a path pins one to this forge. The program runs once first, as `machine agent <path>` runs it; one that does not run is refused `agent-program-does-not-run` at exit 1 with nothing written. It moves no step, but when the new agent's vendor does not bill by the record's billing, the billing is cleared to `null` and the billing step is asked again: reopened when the record stands past it, every later done step then `needs-recheck`; a billing the vendor bills by is kept, cap and all. Every job that stood not launched launches again. No role an agent runs under may run it, nor `pipeline setup`. |
 | `pipeline continue <S> <step> [--json]` | User's Continue (`pipeline-setup-step`): the current step is done and the next opens, logged `pipeline-setup-step-moved`. On a step that needs a recheck it is the only way out. A first setup opens past the agent step, so `agent` is current only in a record a reopen left there; its Continue is refused `setup-agent-not-chosen` while the record holds no agent. The `billing` step's Continue is refused `setup-billing-not-chosen` while the record's `billing` is `null`, and launches the record's pipeline agent. Another step than the current one is refused `setup-step-not-current`, and `apply` as `setup-step-not-continued`. |
 | `pipeline answer <S> <Q> <letters>... \| -- <text> [--json]` | Answer a setup question (`pipeline-setup-answer`) with option letters (`a`, or `a c` on a question that takes several) or free text, logged `pipeline-question-answered`; answering again replaces the answer. |
 | `pipeline constitution <S> --revision <n> [--file <path>\|-] [--sources <source>,…\|none] [--json]` | Store User's constitution (`pipeline-constitution-edit`), logged `pipeline-constitution-set`: the whole text from the file, or from standard input with `--file -`, byte for byte (an empty file clears it), and the SOURCES ticks, the sources named on (`contributing`, `research`, `installed-default`) and the others off. Give the text, the sources or both. `--revision` is the constitution revision User read; another is refused `constitution-draft-stale`. |
-| `pipeline edit <S> --revision <n> --set <field>=<JSON value>... [--json]` | Set fields of the draft pipeline in one move (`pipeline-draft-edit`), logged `pipeline-draft-edited`, each a User edit with its own id. The field is one of those [the record names](#datapipeline-setupjson); the value is JSON as `pipeline.json` holds it, and `null` removes a gate, prepare step, review or merge train, or writes a default back. Each field and value are read into the typed edit the command carries (`target` and its keys, as [the Hephaestus API](reference/hephaestus-api.md#board-commands) names them); a value of the wrong shape is refused `malformed-setup-command`, naming the field, before anything is written. `--revision` is the draft revision User read (`pipeline-draft-stale`). A draft that `pipeline.json`'s validator would refuse, such as a gate in no phase, is refused `pipeline-draft-invalid` with its reason: send a gate and its phase order in one move. |
-| `pipeline undo <S> <E> [--json]` | Write the base pipeline's value of that edit's field back (`pipeline-draft-undo`), logged `pipeline-draft-undone`; the edit stays, marked undone. An Undo that would leave a draft the validator refuses is refused `pipeline-draft-invalid`. |
-| `pipeline discard <S> [--json]` | Drop every proposed change (`pipeline-draft-discard`), logged `pipeline-draft-discarded`: the draft is the base pipeline again and every edit is undone. |
 | `pipeline check <S> [--json]` | Ask Hephaestus to [check](#pipeline-checks) the gates the draft changes or adds (`pipeline-check`), logged `pipeline-check-requested`: the record's `check` is `queued` with those gate names and the draft revision. A draft that changes or adds no gate is refused `no-gate-to-check`, and a second press while the check is `queued` or `running` `pipeline-check-running`. |
 | `pipeline start-over <S> [--json]` | Remove the record (`pipeline-setup-start-over`), logged `pipeline-setup-discarded`, and stop its live agent in the same hold. The setup id is not used again. |
 | `pipeline profile <gate> build\|review\|merge [<S>] [--json]` | Queue a [gate profile](#gate-profiles) (`gate-profile-start`), logged `gate-profile-requested`: that one gate in that one phase, once, as setup `<S>`'s draft defines it, or with no `<S>` as the stored pipeline does. `--json` prints `{ run, logged }`. A gate the source does not define is refused `unknown-gate`, a setup that is not the open one `no-setup-open`, and a second press while that gate and phase have a run `queued` or `running` `gate-profile-running`. |
@@ -1748,11 +1756,11 @@ argument that starts with `J` is a job, any other a ticket. Under a job the Boun
 
 Nothing starts a pipeline agent by itself: with no pipeline stored the lifecycle opens `checks-not-set` and waits for
 User's `pipeline setup`, and a paused board does not hold the launch. `advise` opens an advise record on the stored
-pipeline, as `pipeline update` opens an update record, and launches its agent in the same hold; with no pipeline stored
-it is refused `no-pipeline-to-update`, and beside an open record `setup-in-progress`. `--json` prints `{ setupId,
-jobId, logged }`. The agent is a session, like the
-product owner: a turn's `result` never ends it, `job stop` closes it, and a message opens it again with its
-conversation. A crashed one resumes, also while no pipeline is stored.
+pipeline, as a client's `pipeline-update-start` opens an update record, and launches its agent in the same hold; with
+no pipeline stored it is refused `no-pipeline-to-update`, and beside an open record `setup-in-progress`. `--json`
+prints `{ setupId, jobId, logged }`. The agent is a session, like the product owner: a turn's `result` never ends it,
+`job stop` closes it, and a message opens it again with its conversation. A crashed one resumes, also while no
+pipeline is stored.
 
 Hephaestus launches it in a detached snapshot of the main line, writing only its Hatch folder, with no network. Its
 first message starts with the line that runs the `forge-pipeline` skill, which holds the setup procedure; the
@@ -1906,9 +1914,9 @@ its ticket file.
 | a gate exits 126 or 127, or a signal kills it | incident `gate-cannot-run`; the job ends `stopped` | `gate retry`, `worktree repair`, `ticket park` |
 | a gate, prepare or install line is refused because confinement is `unavailable` | incident `sandbox-unavailable`; the job ends `stopped`; the line never starts | `gate retry`, `ticket park` |
 | on Linux, the worktree's `.claude/` folder cannot be made before a gate, prepare, install or worker launch | incident `sandbox-unavailable`; the job ends `stopped`; the launch never starts | `gate retry`, `ticket park` |
-| no `pipeline.json` is stored | the `checks-not-set` decision; nothing launches, no pipeline agent either | `pipeline setup`, `gate add`, `gate none`, `advise` |
-| `pipeline.json` is malformed | the `checks-not-set` decision; nothing launches | repair or delete `<data>/pipeline.json`: every `gate` write refuses it until then |
-| `pipeline.json` is older, written by an earlier release with no `version` or one below 2 | the `checks-not-set` decision; nothing launches | set the pipeline up again: every `gate` write refuses it (`older-pipeline`) until it is deleted |
+| no pipeline version is applied | the `checks-not-set` decision; nothing launches, no pipeline agent either | `pipeline setup`, `gate add`, `gate none`, `advise` |
+| the applied version file is damaged | the `checks-not-set` decision; nothing launches | set the pipeline up again over it (`pipeline setup --replace-unreadable`), which replaces every version file: every `gate` write refuses it until then |
+| a `pipeline.json` or a version of an earlier format is stored | the `checks-not-set` decision; nothing launches | set the pipeline up again: every `gate` write refuses it (`older-pipeline`) until then |
 | a running build or review's event log stands still for `QUIET_JOB_SWEEPS` (6) sweeps | incident `quiet-job` | `job message`, `job fresh` |
 | a pipeline agent's turn end finds its snapshot changed (Customs V16, V4, V5, V13 or V14) | `pipeline-snapshot-touched` and incident `setup-snapshot-touched`, facts `setupId`, `check`, `reason`, `paths`; Apply refuses `setup-snapshot-touched` | `job message`, `incident note`; `pipeline resume` once main moved, or `pipeline start-over` |
 | a file Hephaestus stored for the job cannot be read, or holds no current `version` | incident `system-file-unreadable`, facts `file` and `reason` as served and printed (stored as `file`, `problem`, the problem's code, and one fact for each of its values); the job takes no step that needs the file and is not launched again while the incident stands (an Airlock agent while its merge job's stands); its default parks the ticket. A park ends a build or review job `stopped` (cause `parked`), or stops one with a session as `job stop` does, and no job of a ticket held `parked:system-file-unreadable` opens it again; an Airlock's merge job is aborted as any parked merge. The Assistant, a document agent and a pipeline agent are retired instead, a running one moved to `stopping` and one already stopping opening nothing: a fresh Assistant boots, a document agent ends `replaced` so its next message launches a fresh one, and a pipeline agent's unreadable snapshot start also marks the setup's snapshot touched, so Apply refuses `setup-snapshot-touched` | `job fresh`, `ticket park` |
@@ -2506,11 +2514,43 @@ lives in [`pipeline.json`](#datapipelinejson).
   `committed` ticket to `ready-for-review`, whatever the ticket review switch says, so a start after `clear` moves
   nothing.
 
+### `<data>/pipeline-versions/<n>.json`
+
+The board's pipeline is stored as versions, each a file of its own beside `progress.json`, never tracked and never
+inside a branch, written once and never rewritten; the applied version is the highest number. A version holds the
+pipeline only, its definition, with who applied it (`USER`), how (`apply-pipeline`, `update-pipeline` or `rollback`,
+with `rolledBackTo` the version a rollback copied), through which channel (`command-line` or `api`), when, and the
+identifier counters forge issued (`identifiersIssued`), which never go down. The constitution and the agents'
+instructions are no part of a version. An [Apply](#apply) writes the first version; `pipeline update`, a `gate` verb and
+`pipeline rollback` write the next. Only an Apply over an unreadable pipeline removes version files, all of them, and
+numbers its version above every removed file's name. A version of an earlier format makes the pipeline older; a damaged
+applied version makes it malformed, a verdict that opens `checks-not-set`, set up again over it.
+
+A ticket records the version it was filed under as `pipelineVersion` in its frontmatter, `null` while none is applied,
+written once; a ticket file without it is of an earlier format and is refused. A ticket runs its Ticket phase and reads
+its rows' lists from that version; one that names no version file, or `null`, reads the lowest version that exists.
+
+#### `<data>/pipeline-draft.json`
+
+The one draft of the pipeline, while one is open: the whole definition being edited, the version it was made on
+(`baseVersionNumber`, `null` where none was applied), its `revision`, raised by every edit, its counters, and its
+`changes`, one per command (`changeNumber`, `by`, `through`, `editKinds`, `rows`, `at`), emptied whenever the draft no
+longer differs from its base. `pipeline edit` and the `gate` verbs edit it; `pipeline update` and `pipeline rollback`
+remove it in the hold that applies a version, and `pipeline discard` drops it. A draft of another definition format is
+refused as older; `pipeline discard` drops one that cannot be read.
+
+#### `<data>/board-settings.json`
+
+`{ "formatVersion": 1, "billing"?, "agent"?, "tools"?, "assistant"?, "reach"? }`, each key as the table of
+`pipeline.json` below gives it: the forge's settings that no version holds, written by `gate assistant`, `gate reach`,
+`gate agent`, `gate tools` and once by an Apply. A rollback never changes them. An unknown key or a higher format is
+malformed, a lower one older.
+
 ### `<data>/pipeline.json`
 
-The board's pipeline, beside `progress.json`, never tracked and never inside a branch. The `gate` verbs and an
-[Apply](#apply) write it through the lock, in its one format, version 5; a file of any other version is refused, and so
-is a version 5 file an earlier release wrote with `entities` or `tracks`, both as an older pipeline.
+Nothing stores this file any more: a board that holds one is refused as an older pipeline and set up again, which
+removes it. What follows is today's shape of the pipeline, which every reader still reads, made from the applied
+version and the board settings, and which `gate list` and a `gate` verb's `--json` print.
 
 ```json
 {

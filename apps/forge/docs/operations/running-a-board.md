@@ -27,8 +27,8 @@ Nearly every control records a request, and Hephaestus acts on it or refuses it.
 
 The board view has up to ten tabs: Kanban, Waves, Progress, Epics and Tickets, then Agents, Questions, Assistant, Intake
 and Pipeline. Waves shows only when a ticket depends on another, and Epics only on a board
-with epics. Pipeline shows once Hephaestus reports a readable `pipeline.json`. A board with no readable
-`pipeline.json` shows Pipeline alone, whatever tab you last chose, and the header is in setup: the board name, an amber
+with epics. Pipeline shows once Hephaestus reports a readable pipeline. A board with no readable
+pipeline shows Pipeline alone, whatever tab you last chose, and the header is in setup: the board name, an amber
 `setup` chip, the theme switch and the five setup steps (Billing, Research, Constitution, Pipeline design, Apply). A
 finished step, or one that needs a recheck, links back to its page. Each tab has its own URL, so you can link to it, and
 the link survives a Hephaestus restart. A fragment that names no tab opens the tab you last chose, or else the first tab
@@ -38,7 +38,7 @@ With no setup open, Pipeline opens on the setup landing, the agent step: it coun
 pipeline and asks which agent builds the forge and which of its programs runs. Its Continue sends `pipeline-setup-start`
 with that agent and opens the billing step, which asks who pays for the agents in the ways that agent bills (for
 example its subscription, or an API key with an optional cap per launch); the billing step's Continue launches the
-pipeline agent and opens the research step. An unreadable `pipeline.json` is named in a banner, and the start then says
+pipeline agent and opens the research step. An unreadable pipeline is named in a banner, and the start then says
 that Apply replaces it. With a setup open, the
 bare `#pipeline` shows the resume summary instead: each step with its status and summary (Open on a finished step),
 the open questions and the pipeline agent's job on the current step, a note when main moved since the research,

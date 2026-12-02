@@ -822,9 +822,32 @@ lands the named ticket on the track, so no green of the other gate set lands.
 
 ### pipeline
 
-The board's `<data>/pipeline.json`, in its one format: prepare steps, [gates](#gate) and their
-[gate phases](#gate-phase), and optional review, merge train, constitution, agent, approval and billing settings and the
-Assistant's switch (`Pipeline`). Fields: [CLI reference](cli.md).
+The board's steps, hooks, gates, prepare steps and their settings, stored as [pipeline versions](#pipeline-version); the
+applied one is what runs. Today's readers still read it in the shape of `pipeline.json` (`Pipeline`), made from the
+applied version and the [board settings](#board-settings). Fields: [CLI reference](cli.md).
+
+### pipeline version
+
+One applied pipeline, `<data>/pipeline-versions/<n>.json`, written once and never rewritten
+(`PipelineVersionRecord`): its definition (`PipelineDefinition`), who applied it, how (`apply-pipeline`,
+`update-pipeline`, `rollback`), through which channel and when. The highest number is the applied version. A ticket
+keeps the version it was filed under (`pipelineVersion`).
+
+### pipeline draft
+
+The one draft of the pipeline, `<data>/pipeline-draft.json` (`PipelineDraftRecord`): a copy of the applied version that
+`pipeline edit`, a client's edit mode and the `gate` verbs change, one change per command, and that `pipeline update`
+applies as the next version. `pipeline discard` drops it.
+
+### rollback
+
+Applying an earlier [pipeline version](#pipeline-version)'s definition as the next version (`pipeline rollback`): the
+history is never rewritten, an open draft is dropped and no board document changes.
+
+### board settings
+
+The forge's settings that no [pipeline version](#pipeline-version) holds, `<data>/board-settings.json`
+(`BoardSettingsRecord`): billing, the agent's program, tools, the Assistant's switch and reach.
 
 ### pipeline agent
 
@@ -849,7 +872,7 @@ recorded and shown only, as the pipeline facts' `stepRunTimes`.
 
 ### prepare step
 
-A `pipeline.json` step that sets a tree up before the gates run (`PipelineStep`).
+A step of the pipeline that sets a tree up before the gates run (`PrepareStep`, `prepare-<n>`; `PipelineStep` to today's readers).
 
 ### processless state
 
