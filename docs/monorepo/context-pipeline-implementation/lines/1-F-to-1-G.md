@@ -9,7 +9,7 @@ path version. `docs/reference/hephaestus-api.md`, "The pipeline record", describ
 | Endpoint | Versioned path | Answer |
 | --- | --- | --- |
 | `pipeline/versions` | `GET /api/v1/pipeline/versions` | `PipelineVersionsDocument`: `absent`, `readable` with every version's summary lowest first and `appliedVersionNumber`, `older`, or `malformed` with `reason` |
-| `pipeline/versions/{versionNumber}` | `GET /api/v1/pipeline/versions/<n>` | `PipelineVersionDocument` with its definition; 404 `{refusal, fields, text}` of `unknown-pipeline-version` (`versionNumber`, `versionNumbers`) or `pipeline-versions-unreadable` (`location`); 404 `not-found` for a path segment that is no whole number from 1 |
+| `pipeline/versions/{versionNumber}` | `GET /api/v1/pipeline/versions/<n>` | `PipelineVersionReadingDocument`: `readable` with the `version` and its definition, or `older`, or `malformed` with `reason`, as the two sibling routes answer unreadable versions; 404 `{refusal, fields, text}` of `unknown-pipeline-version` (`versionNumber`, `versionNumbers`) for a number no readable list holds; 404 `not-found` for a path segment that is no whole number from 1 |
 | `pipeline/draft` | `GET /api/v1/pipeline/draft` | `PipelineDraftReadingDocument`: `absent`, `readable` with the draft (`purpose`, `baseVersionNumber`, `revision`, `definition`, `changes`, `changeCount`, `differs`), `older`, or `malformed` with `reason` |
 
 The types are in `forge-contracts/PipelineRecordDocuments` (a new export of the package). Each needs Gaia's four things
@@ -21,9 +21,11 @@ The types are in `forge-contracts/PipelineRecordDocuments` (a new export of the 
   `PipelineVersionDocument`, `older`, `malformed`) and `draft` (`absent`, `readable` with the summary `purpose`,
   `baseVersionNumber`, `revision`, `changeCount`, `differs`, `older`, `malformed`). `differs` is the Board's judgment, so
   Update and Discard follow it; `changeCount` is the number of "Discard N changes?".
-- `pipeline.application` (the old document, kept for the old Pipeline tab) is now filled from the stored versions:
-  `appliedRevision` is the applied version's number and `appliedAt` its time, `constitutionCommit` the newest Apply's;
-  it is `null` only while no version is stored, where it was `null` for a pipeline the `gate` verbs wrote.
+- `pipeline` (the old document, kept for the old Pipeline tab) keeps its type and is filled from the applied version and
+  the board settings. `application`: `appliedRevision` is the applied version's number and `appliedAt` its time;
+  `constitutionCommit` is the newest Apply's only when an Apply wrote that version, `null` after an Update or a
+  rollback; `application` is `null` only while no version is stored, where it was `null` for a pipeline the `gate`
+  verbs wrote.
 
 ## New command kinds of `POST /api/v3/commands`
 
@@ -33,6 +35,14 @@ nothing), `pipeline-update`, `pipeline-discard`, `pipeline-rollback` `{versionNu
 `DraftEditDocument`, the closed shapes of `lines/1-D-to-1-F.md`. `FORGE_CONTROL_COMMAND_KINDS` lists them last. The
 answer's `result` is a `PipelineRecordCommandResultDocument`: `{kind, draft}` (the draft, `null` after a discard) or
 `{kind, version}`. A client's command records the channel `api`.
+
+A refusal of the draft's edits carries `fields.place`, a `PipelineDraftRefusalPlaceDocument` `{row, field}`: the row as
+a `RowReferenceDocument` (step key, gate id, prepare step id or phase) and the field under it, each `null` where none
+is named. Show it at that row, or in the open dialog at that field; with `row: null`, show it at the dialog's top. The
+codes that carry it: `pipeline-draft-refused`, `draft-edit-field-not-of-its-step`, `unknown-gate-identifier`,
+`unknown-prepare-step-identifier`, `names-more-than-one-gate`, `names-more-than-one-prepare-step`.
+`pipeline-edit-check` is answered on a read, so a dialog may send it on every change of a field, also while launches
+are held.
 
 Send `discardsDraft: true` only after the screen warned that the draft's changes go; without it a rollback beside a
 draft with changes answers 409 `pipeline-draft-open` with `changeCount`.

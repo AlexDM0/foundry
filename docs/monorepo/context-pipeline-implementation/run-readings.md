@@ -281,24 +281,35 @@ here: the package, the question, the options, the reading built, and why.
   draft. Built: the three, as the cut names them; the list carries no definitions, one version carries its definition,
   and the board document carries the applied version with its definition and the draft's count without its definition.
   Why: the board document is published on every change, so it holds what view mode and the footer need, and the
-  rest is read when a screen opens it.
-- **An unknown or unreadable version at its endpoint.** Built: 404 with the refusal document of
-  `unknown-pipeline-version` (naming the numbers that exist) or `pipeline-versions-unreadable`, and a bare 404 for a
-  path segment that is no whole number. Why: the ticket documents endpoint answers a missing ticket the same way, and
-  the refusals are the ones the rollback already words.
+  rest is read when a screen opens it. The board state, published on every change too, carries the same: the applied
+  version and the draft's summary, never the version list, the draft's changes or a file's location.
+- **An unknown or unreadable version at its endpoint.** Built: versions forge cannot read answer 200 with their verdict,
+  as the list and the draft do; a number no readable list holds answers 404 with the refusal document of
+  `unknown-pipeline-version`, naming the numbers that exist; a path segment that is no whole number a bare 404. Why: an
+  unreadable record is a reading, not a missing thing, at all three routes, and a 404 over versions forge cannot read
+  would say none exist.
 - **A draft command's `result`.** Options: forge's records as the applier returns them, as for every other board kind;
   the contract's documents. Built: the contract's draft or version (`PipelineRecordCommandResultDocument`), the draft
   with `differs` as the Board judges it after the hold. Why: `pipeline-edit-check` stores nothing, so its answer is the
   dialog's only reading of the checked draft, and a client must not read forge's own record shape.
 - **The old document's `application`.** Options: keep counting `pipeline-applied` records; read the stored versions.
-  Built: `appliedRevision` and `appliedAt` from the applied version, `constitutionCommit` from the newest Apply's record,
-  `null` only while no version is stored. Why: the cut's "Done when" (the applied version is read from the stored
-  versions); a version a `gate` verb applied is now a version like any other.
+  Built: `appliedRevision` and `appliedAt` from the applied version; `constitutionCommit` the newest Apply's record's only
+  when the applied version is `apply-pipeline`, else `null`; `application` `null` only while no version is stored. Why:
+  the cut's "Done when" (the applied version is read from the stored versions); an Update or a rollback commits no
+  constitution, so the newest Apply's commit belongs to no version they wrote.
+- **Where a refused edit of the draft falls.** Options: leave the refusal's facts as they are; a typed place beside them.
+  Built: `fields.place`, `{row, field}`, the row as the contract's `RowReferenceDocument`, for the refusals of the
+  draft's edits; a definition problem's index path is read against the edits made again, unchecked, on the board as it
+  stands. Why: decision 96 shows a refusal at its row or in the dialog, and an index path is no row a client can find;
+  the refusal's own fields stay, so the change only adds.
+- **The dialog's check.** Built: `pipeline-edit-check` is answered on a read of the board, with no hold, no wake and no
+  launches-held refusal. Why: it stores nothing and a dialog sends it as a field changes.
 - **The route table.** `HephaestusServer.ts` is named by no package; the endpoints cannot be served without three of its
   lines, so 1.F changed it and proposes itself as its owner in stage 1 (`lines/1-F-unowned.md`, item 1).
-- **Readers of today's `Pipeline` in 1.F's files.** Not met in full: the old documents (`pipeline`, `pipelineSetup`,
-  `pipelineFlow`) and the setup commands still map today's `Pipeline`, since the old Pipeline tab reads them until 9.A
-  and the setup's draft is still today's `Pipeline` (1.D's open item). The new documents read only the new record
-  (`lines/1-F-to-1-E.md`, item 2).
+- **Readers of today's `Pipeline` in 1.F's files.** Not met in full, put to the workflow (`lines/1-F-unowned.md`, item
+  5): the stored pipeline's documents read only the new record, and no file of 1.F reads today's reading of
+  `pipeline.json`; today's `Pipeline` stays only in the members that map the setup's draft and compare the applied
+  version with it, since that draft is today's `Pipeline` (1.D's open item) and the setup's Apply hashes in that shape.
+  The members are named in `lines/1-F-to-1-E.md`, item 2.
 - **The routes recording.** Not retaken: `cli__hephaestus__routes` records the commands and pictures, whose answers did
   not change, and its specs pass as recorded.

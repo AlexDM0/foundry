@@ -3,17 +3,31 @@
 Paths are from `apps/forge/`.
 
 1. No spec of 1.F waits on a file of 1.E's: the route, mapper and assembly specs pass on 1.F's branch.
-2. Readers of today's `Pipeline` that 1.F leaves in its own files, since they serve documents the old Pipeline tab still
-   reads (removed with it in 9.A) or the setup record, whose draft is still today's `Pipeline` (1.D's open item,
-   `lines/1-D-unowned.md` item 10): `src/adapters/board-document/utils/BoardPipelineMappingUtil.ts` (`pipeline`,
-   `pipelineSetup`, `pipelineFlow`), `src/services/render/PipelineFactsAssembly.ts` and `PipelineFlowGraph.ts`,
-   `src/domain/tracker-model/@types/PipelineFacts.ts` (`AppliedPipelineFacts.pipeline`), the setup kinds of
-   `src/adapters/board-commands/utils/BoardCommandMappingUtil.ts`, `src/adapters/board-document/utils/BoardAgentMappingUtil.ts`
-   and `BoardReadingMappingUtil.ts` (the board settings' and limits' types that live in `Pipeline.ts`), and the fixture
-   `src/services/hephaestus/testing/BoardStateFixture.ts`. When 1.E removes the old record before the setup's draft and
-   the old tab are gone, these keep compiling only if the types they name stay: move `PipelineBilling`,
-   `PipelineAgent`, `PipelineTool` and the role and instruction types out of the old record rather than delete them, or
-   hand 1.F's successor (9.A) the removal of the old documents. The new documents (`PipelineRecordMappingUtil.ts`, the
-   three endpoints, the board document's `pipelineRecord`, the command results) read only the new record.
+2. No file of 1.F reads today's reading of `pipeline.json` any more: `BoardContents.pipelineReading`, `PipelineReading`
+   and `PipelineFile.ts`'s reading are gone from `BoardState.ts`, `BoardStateReader.ts`, `PipelineFactsAssembly.ts` and
+   the fixture. The stored pipeline's documents read `pipelineRecords` (the applied version and the board settings)
+   and nothing else. What 1.F still maps in today's `Pipeline` shape is the setup record's draft and what is compared
+   with it, which stays today's `Pipeline` while the setup's draft has not left the setup record (1.D's open item,
+   `lines/1-D-unowned.md` item 10; put to the workflow in `lines/1-F-unowned.md`, item 5). These members, and no
+   others:
+   - `src/services/render/PipelineFactsAssembly.ts`: `storedPipelineOf` and `appliedPipelineOf` make the applied
+     version into today's shape with `PipelineFromDefinitionUtil.pipelineOf` and hash it with `PipelineUtil.contentHashOf`,
+     the hash the setup's Apply compares (`PipelineSetupApplies.ts`, not 1.F's); the setup facts and `changeListOf`
+     compare the setup's draft with it through `PipelineChangeUtil` and `PipelineUtil`.
+   - `src/domain/tracker-model/@types/PipelineFacts.ts`: `AppliedPipelineFacts.pipeline: Pipeline`, and the setup facts.
+   - `src/services/render/PipelineFlowGraph.ts`: the flow of a setup's draft, compared with the applied version in the
+     same shape.
+   - `src/adapters/board-document/utils/BoardPipelineMappingUtil.ts`: `pipelineDefinitionOf` and its helpers, which map
+     the old `pipeline` document and the setup record's draft into the contract's old `PipelineDefinitionDocument`.
+   - `src/adapters/board-commands/utils/BoardCommandMappingUtil.ts`: the setup record's commands (`PipelineStep`,
+     `PipelineGate`, the role and instruction types).
+   - `src/services/hephaestus/testing/BoardStateFixture.ts`: the setup's draft, made with `PipelineFromDefinitionUtil`.
+
+   `PipelineAgent`, `PipelineTool` and `PipelineBilling` (`BoardAgentMappingUtil.ts`) are members of
+   `BoardSettingsRecord`, so they belong to the new record and stay; `PipelineAgentRole` (`BoardReadingMappingUtil.ts`)
+   names a job's role. So 1.E keeps `Pipeline`, its part types, `PipelineFromDefinitionUtil` and
+   `PipelineUtil.contentHashOf` until the setup's draft moves; 1.F reads nothing else of the old record. The earlier
+   request to move those types out of the old record is withdrawn.
 3. `pipeline.application` in the board state is filled from `pipelineRecords.versionsReading` (the applied version's
-   number and time), no longer counted from the log's `pipeline-applied` records.
+   number and time), no longer counted from the log's `pipeline-applied` records; its `constitutionCommit` is the newest
+   Apply's only when the applied version's `application` is `apply-pipeline`.

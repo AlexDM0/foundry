@@ -82,11 +82,14 @@ The cut of stage 1 into packages, with their worktrees, files, lines and merge o
   `pipelineRecord` (the applied version with its definition, the draft's count and whether it differs); three endpoints
   at v1, `pipeline/versions`, `pipeline/versions/{versionNumber}` and `pipeline/draft`, each with a route and a registry
   entry; the one draft's five command kinds as `ForgePipelineRecordCommand`, read, mapped and answered with the
-  contract's draft or version; a client's command records `api`. The old document's applied revision is read from the
-  stored versions. **Not met:** the old documents and the setup commands still map today's `Pipeline` (with the setup's
-  draft, 1.D's open item). Its lines are in [`lines/1-F-to-1-G.md`](lines/1-F-to-1-G.md),
-  [`lines/1-F-to-1-E.md`](lines/1-F-to-1-E.md) and [`lines/1-F-unowned.md`](lines/1-F-unowned.md), its readings in
-  [`run-readings.md`](run-readings.md).
+  contract's draft or version; a client's command records `api`; a refused edit names its row and field. The old
+  `pipeline` document is filled from the applied version and the board settings; no file of 1.F reads today's reading
+  of `pipeline.json`. **Not met, put to the workflow:** today's `Pipeline` stays in the members that map the setup's
+  draft and compare with it, while that draft is today's `Pipeline` (1.D's open item; `lines/1-F-unowned.md`, item 5),
+  and the files 1.F changed with no owner wait for one (items 1 to 3). Its lines are in
+  [`lines/1-F-to-1-G.md`](lines/1-F-to-1-G.md), [`lines/1-F-to-1-E.md`](lines/1-F-to-1-E.md) and
+  [`lines/1-F-unowned.md`](lines/1-F-unowned.md), its readings in [`run-readings.md`](run-readings.md), its reviews in
+  [`reviews/1-F.md`](reviews/1-F.md).
 - 1.G Gaia's server: open, group 4, after 1.E, 1.F and 1.H.
 - 1.H The shared parts and the tokens: open, group 1, after 0.E; a design note first. D19 is settled (decision 163).
 - 1.I View mode, an earlier version, the rollback, the help panel: open, group 5, after 1.G and 1.H.
