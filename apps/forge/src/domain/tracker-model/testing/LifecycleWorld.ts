@@ -2,7 +2,8 @@
  * A seeded, clock-free world around one Board: each turn advances the lifecycle, checks the invariants against what the pass derived and
  * left, then lets a fake agent or user act at random on a live job or an open decision. It returns every invariant it saw broken.
  */
-import type { Epic } from '../@types/Epic.ts';
+import { pipelineRecordsOf } from '../../../testing/PipelineRecordsOfPipeline.ts';
+import type { Epic }         from '../@types/Epic.ts';
 import type {
   InterruptionCause,
   Job,
@@ -20,7 +21,6 @@ import { BoardRefusal }                                     from '../BoardRefusa
 import { createLogger }                                     from '../Logger.ts';
 import { TicketLineUtil }                                   from '../utils/TicketLineUtil.ts';
 import { FIXTURE_AT, FIXTURE_LIMITS, FIXTURE_OBSERVATIONS } from './LifecycleFixtures.ts';
-import { pipelineRecordsOf }                                from './PipelineRecordsOfPipeline.ts';
 
 const WORLD_CONCURRENCY_LIMIT = 2;
 

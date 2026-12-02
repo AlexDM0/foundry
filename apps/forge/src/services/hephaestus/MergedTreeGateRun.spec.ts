@@ -6,8 +6,8 @@ import { describe, expect, test } from 'bun:test';
 
 import type { PipelineStepRun }                                                         from '../../domain/tracker-model/@types/Job.ts';
 import type { Pipeline }                                                                from '../../domain/tracker-model/@types/Pipeline.ts';
-import { appliedPipelineOf }                                                            from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { AppliedPipelineUtil }                                                          from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { appliedPipelineOf }                                                            from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { PipelineRunRequest, PipelineVerdict }                                     from '../lifecycle/GateRun.ts';
 import { type MergedTreeGateRunRequest, type MergedTreeRunRequest, runMergedTreeGates } from './MergedTreeGateRun.ts';
 

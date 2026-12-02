@@ -21,8 +21,8 @@ import type { Ticket }                                      from '../../domain/t
 import type { TrackerProgress }                             from '../../domain/tracker-model/@types/TrackerProgress.ts';
 import { Board }                                            from '../../domain/tracker-model/Board.ts';
 import { createLogger }                                     from '../../domain/tracker-model/Logger.ts';
-import { pipelineRecordsOf }                                from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { LIFECYCLE_LIMITS }                                 from '../../shared/constants/LifecycleLimits.ts';
+import { pipelineRecordsOf }                                from '../../testing/PipelineRecordsOfPipeline.ts';
 import { useRecordedGit }                                   from '../../testing/RecordedGit.ts';
 import { GIT_SCENARIOS }                                    from '../../testing/RecordedGitScenarios.ts';
 import { createScratchDirectory, removeScratchDirectory }   from '../../testing/ScratchWorkspace.ts';

@@ -13,11 +13,11 @@ import type { LogRecord }                                                    fro
 import type { PlaybookObservations }                                         from '../../domain/tracker-model/@types/PlaybookStep.ts';
 import { Board }                                                             from '../../domain/tracker-model/Board.ts';
 import { createLogger }                                                      from '../../domain/tracker-model/Logger.ts';
-import { pipelineRecordsOf }                                                 from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import type { ControlCommand }                                               from '../../shared/@types/ControlCommand.ts';
 import { ASSISTANT_CONTEXT_TOKENS_BEFORE_FRESH, ASSISTANT_TURN_CALL_BUDGET } from '../../shared/constants/HephaestusLimits.ts';
 import { LIFECYCLE_LIMITS }                                                  from '../../shared/constants/LifecycleLimits.ts';
 import { ticketFixture }                                                     from '../../testing/BoardFixtures.ts';
+import { pipelineRecordsOf }                                                 from '../../testing/PipelineRecordsOfPipeline.ts';
 import { createScratchDirectory, removeScratchDirectory }                    from '../../testing/ScratchWorkspace.ts';
 import { Bouncer }                                                           from '../control/Bouncer.ts';
 import { type AssistantReading, AssistantSession }                           from './AssistantSession.ts';

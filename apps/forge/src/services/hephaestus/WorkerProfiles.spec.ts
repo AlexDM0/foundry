@@ -14,12 +14,12 @@ import { describe, expect, test } from 'bun:test';
 
 import { talosSecretPathOf }                              from '../../domain/talos/TalosFiles.ts';
 import type { Pipeline }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
-import { appliedPipelineOf }                              from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { dataFoldersFor }                                 from '../../lib/data-folders/DataFoldersFor.ts';
 import { createPosixShellLine }                           from '../../lib/shell-line/PosixShellLine.ts';
 import { createWindowsCommandLine }                       from '../../lib/shell-line/WindowsCommandLine.ts';
 import { branchNamesOf }                                  from '../../shared/BranchNames.ts';
 import { PRODUCT_NAMES }                                  from '../../shared/constants/ProductNames.ts';
+import { appliedPipelineOf }                              from '../../testing/PipelineRecordsOfPipeline.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
 import FROZEN_DARWIN_WORKER_PROFILES                      from './FrozenDarwinWorkerProfiles.json';
 import { GpgDirectories }                                 from './GpgDirectories.ts';

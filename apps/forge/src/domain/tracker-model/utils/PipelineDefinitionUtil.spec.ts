@@ -1,7 +1,6 @@
 /**
  * A new board's definition is today's pipeline, field by field; a phase hash moves only with what changes a gate run (the prepare steps and
- * that phase's gates by content), never with an id, a name of a step or a switch, and equals the hash `pipeline.json` gave the same gates
- * while their names are unique and no prepare step reaches the network; identifiers are issued once each.
+ * that phase's gates by content), never with an id, a name of a step or a switch; identifiers are issued once each.
  */
 import { describe, expect, test } from 'bun:test';
 

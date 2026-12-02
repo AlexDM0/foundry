@@ -2,14 +2,8 @@
  * The DrivePass on the real system: the board's Talos from its binary and the fake agent child, git playing recorded flow stages in every
  * process. `cli/hephaestus/HephaestusDrivePass.spec.ts` holds the same code behind the recorded Talos stages.
  */
-import { createHash } from 'node:crypto';
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync
-} from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { join }                                from 'node:path';
 import {
   afterEach,
   beforeEach,
@@ -47,7 +41,6 @@ import { nativePlatformPorts }       from '../../src/testing/NativePlatformPorts
 import { stopProcessesReachingInto } from '../../src/testing/ProcessesInFolder.ts';
 import { useRecordedGit }            from '../../src/testing/RecordedGit.ts';
 import {
-  RECORDED_FLOW_BUILDER_FILE,
   RECORDED_FLOW_CONFLICT,
   RECORDED_FLOW_CONFLICT_RESOLUTION,
   RECORDED_FLOW_MAIN_LINE,
@@ -230,28 +223,6 @@ describe('one pass', () => {
     await untilChildEnded(buildJobId(), 1);
     expect(readFileSync(childFilesIn(jobFolder(buildJobId()), 1).eventLogPath, 'utf8')).toContain(JSON.stringify(fakeStartedLine('fake-session')));
     expect(existsSync(join(hatchDirectory(buildJobId()), 'requests'))).toBe(true);
-  }, CHILD_PROCESS_CASE_TIMEOUT_MILLISECONDS);
-
-  test('a builder file the pipeline names that is missing launches no session and is noticed; committed, the next pass launches it and records its hash', async () => {
-    const pipelinePath = join(requireWorkspace(repositoryDirectory).trackerDirectory, 'pipeline.json');
-    const pipeline = JSON.parse(readFileSync(pipelinePath, 'utf8')) as Record<string, unknown>;
-    const builderInstructions = [{ kind: 'file', path: RECORDED_FLOW_BUILDER_FILE.path }];
-    writeFileSync(pipelinePath, `${JSON.stringify({ ...pipeline, agents: { builder: { instructions: builderInstructions } } }, null, 2)}\n`);
-    const drivePass = await drivePassWith(fakeAgentAdapter());
-    await passOnce(drivePass);
-    await passOnce(drivePass);
-
-    expect(drivePass.state().notices).toContainEqual({ kind: 'instructions-missing', jobId: buildJobId(), path: RECORDED_FLOW_BUILDER_FILE.path });
-    expect(childReadings().livenessOf(jobFolder(buildJobId()), 1).verdict).toBe('unlaunched');
-    expect(existsSync(join(jobFolder(buildJobId()), 'instructions-1.json'))).toBe(false);
-
-    recordedGit.enterFlowStage('builder file committed', repositoryDirectory);
-    await passUntilBuildSessionSpawned(drivePass);
-
-    expect(drivePass.state().notices).not.toContainEqual(expect.objectContaining({ kind: 'instructions-missing' }));
-    const contentHash = createHash('sha256').update(RECORDED_FLOW_BUILDER_FILE.text).digest('hex').slice(0, 16);
-    const instructionsRead = { version: 1, files: [{ path: RECORDED_FLOW_BUILDER_FILE.path, contentHash }] };
-    expect(JSON.parse(readFileSync(join(jobFolder(buildJobId()), 'instructions-1.json'), 'utf8'))).toEqual(instructionsRead);
   }, CHILD_PROCESS_CASE_TIMEOUT_MILLISECONDS);
 });
 

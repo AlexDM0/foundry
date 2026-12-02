@@ -17,12 +17,12 @@ import { createJobStartWriter }                                  from '../../ada
 import type { Job }                                              from '../../domain/tracker-model/@types/Job.ts';
 import type { Pipeline }                                         from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                            from '../../domain/tracker-model/Board.ts';
-import { appliedPipelineOf }                                     from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { AppliedPipelineUtil }                                   from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { branchNamesOf }                                         from '../../shared/BranchNames.ts';
 import { PRODUCT_NAMES }                                         from '../../shared/constants/ProductNames.ts';
 import { boardFixture, epicFixture, ticketFixture }              from '../../testing/BoardFixtures.ts';
 import { nativePlatformPorts }                                   from '../../testing/NativePlatformPorts.ts';
+import { appliedPipelineOf }                                     from '../../testing/PipelineRecordsOfPipeline.ts';
 import { GIT_CALL_SHAPES, useRecordedGit, type RecordedGitStep } from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory }        from '../../testing/ScratchWorkspace.ts';
 import { EVERY_TALOS_IS_LIVE, talosChildReadingsWith }           from '../../testing/TalosChildReadings.ts';

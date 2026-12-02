@@ -4,6 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import { appliedPipelineOf }       from '../../../testing/PipelineRecordsOfPipeline.ts';
 import type { Pipeline }           from '../@types/Pipeline.ts';
 import type { ReviewFindingClass } from '../@types/ReviewRecord.ts';
 import type {
@@ -12,8 +13,7 @@ import type {
   RoundLimits,
   RoundVerdict
 } from '../@types/ReviewRound.ts';
-import { appliedPipelineOf } from '../testing/PipelineRecordsOfPipeline.ts';
-import { RoundVerdictUtil }  from './RoundVerdictUtil.ts';
+import { RoundVerdictUtil } from './RoundVerdictUtil.ts';
 
 /** The values `src/shared/constants/LifecycleLimits.ts` passes in, which the tracker model may not import. */
 const THRESHOLD_LINES = 750;

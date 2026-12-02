@@ -7,11 +7,11 @@ import { describe, expect, test } from 'bun:test';
 
 import { boardFixture, refusalDetailOf }                      from '../../testing/BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT } from '../../testing/ExamplePipelineAgent.ts';
+import { appliedPipelineShapeOf }                             from '../../testing/PipelineRecordsOfPipeline.ts';
+import { storedShapeOf }                                      from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { Pipeline, PipelineAgent }                       from './@types/Pipeline.ts';
 import type { OfferedBillingModesOf, PipelineSetupOpening }   from './@types/PipelineSetup.ts';
 import { jobFixture }                                         from './testing/LifecycleFixtures.ts';
-import { appliedPipelineShapeOf }                             from './testing/PipelineRecordsOfPipeline.ts';
-import { storedShapeOf }                                      from './testing/PipelineRecordsOfPipeline.ts';
 import { PipelineUtil }                                       from './utils/PipelineUtil.ts';
 
 const AT = '2026-11-24T10:00:00+01:00';

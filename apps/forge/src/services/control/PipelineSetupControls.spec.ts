@@ -10,13 +10,13 @@ import type { Pipeline }                                          from '../../do
 import type { UnreadablePipelineRecordReading }                   from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { MainConstitution, PipelineSetup }                   from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import { BoardRefusal }                                           from '../../domain/tracker-model/BoardRefusal.ts';
-import { pipelineRecordsChanged }                                 from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import type { ControlCommand }                                    from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }                                       from '../../shared/OperationRefusal.ts';
 import { boardFixture, type BoardFixture }                        from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT, echoedControlContextWith }       from '../../testing/EchoedControlContext.ts';
 import { EXAMPLE_PIPELINE_AGENT }                                 from '../../testing/ExamplePipelineAgent.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS }   from '../../testing/FixtureRecordAllocation.ts';
+import { pipelineRecordsChanged }                                 from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { RecordedGitStep }                                   from '../../testing/RecordedGit.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../testing/RecordedGit.ts';
 import { testWhenGitIsRecorded }                                  from '../../testing/ToolGuard.ts';

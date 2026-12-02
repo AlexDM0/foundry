@@ -6,8 +6,8 @@
 import { afterEach, expect, test } from 'bun:test';
 
 import type { PlaybookObservations } from '../../domain/tracker-model/@types/PlaybookStep.ts';
-import { appliedPipelineShapeOf }    from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { LIFECYCLE_LIMITS }          from '../../shared/constants/LifecycleLimits.ts';
+import { appliedPipelineShapeOf }    from '../../testing/PipelineRecordsOfPipeline.ts';
 import { ancestryAsked }             from '../../testing/RecordedAirlockGit.ts';
 import { useRecordedGit }            from '../../testing/RecordedGit.ts';
 import { describeWhenGitIsRecorded } from '../../testing/ToolGuard.ts';

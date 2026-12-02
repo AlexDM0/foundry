@@ -24,13 +24,13 @@ import type { ChildEnd }                                from '../../domain/talos
 import type { InterruptionCause, Job }                  from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                               from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Pipeline }                                from '../../domain/tracker-model/@types/Pipeline.ts';
-import { appliedPipelineOf }                            from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { AppliedPipelineUtil }                          from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { branchNamesOf }                                from '../../shared/BranchNames.ts';
 import { LINE_TIME_BOUND_MILLISECONDS }                 from '../../shared/constants/HephaestusLimits.ts';
 import { PRODUCT_NAMES }                                from '../../shared/constants/ProductNames.ts';
 import { boardFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
 import { nativePlatformPorts }                          from '../../testing/NativePlatformPorts.ts';
+import { appliedPipelineOf }                            from '../../testing/PipelineRecordsOfPipeline.ts';
 import { PlantedChild }                                 from '../../testing/PlantedChild.ts';
 import { commitResolved }                               from '../../testing/RecordedAirlockGit.ts';
 import {

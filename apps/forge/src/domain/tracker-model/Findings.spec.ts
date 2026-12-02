@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { boardFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { pipelineRecordsOf }           from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { DecisionDraft }          from './@types/PlaybookStep.ts';
 import type { TicketFrontmatter }      from './@types/Ticket.ts';
 import { Board }                       from './Board.ts';
@@ -16,7 +17,6 @@ import {
   FIXTURE_OBSERVATIONS,
   LIVE_ASSISTANT
 } from './testing/LifecycleFixtures.ts';
-import { pipelineRecordsOf } from './testing/PipelineRecordsOfPipeline.ts';
 
 const AT = FIXTURE_AT;
 

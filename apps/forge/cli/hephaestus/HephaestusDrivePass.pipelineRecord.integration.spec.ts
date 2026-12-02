@@ -1,8 +1,7 @@
 /**
- * The pipeline record end to end on the real system: the board's Talos from its binary, the fake agent and real gate processes, git
- * playing recorded flow stages in every process. A draft updated to the next version switches the review on, a ticket filed under it is
- * built and goes on to the reviewer that version names, and a rollback applies the earlier content as one more version. The delivery itself is
- * `HephaestusDrivePass.pipelineRecord.spec.ts`'s, behind recorded Talos stages.
+ * The pipeline record end to end on the real Talos, git playing recorded flow stages: a draft updated to the next version switches the
+ * review on, a ticket filed under it is built and goes on to that version's reviewer, and a rollback applies the earlier content again.
+ * The delivery itself is `HephaestusDrivePass.pipelineRecord.spec.ts`'s, behind recorded Talos stages.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join }                      from 'node:path';

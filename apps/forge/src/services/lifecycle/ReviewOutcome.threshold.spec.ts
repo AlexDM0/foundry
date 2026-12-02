@@ -6,9 +6,9 @@ import { describe, expect, test } from 'bun:test';
 
 import type { LogRecord }    from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Pipeline }     from '../../domain/tracker-model/@types/Pipeline.ts';
-import { appliedPipelineOf } from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { RoundVerdictUtil }  from '../../domain/tracker-model/utils/RoundVerdictUtil.ts';
 import { LIFECYCLE_LIMITS }  from '../../shared/constants/LifecycleLimits.ts';
+import { appliedPipelineOf } from '../../testing/PipelineRecordsOfPipeline.ts';
 import { ReviewOutcome }     from './ReviewOutcome.ts';
 
 const AT = '2026-11-18T10:00:00+01:00';

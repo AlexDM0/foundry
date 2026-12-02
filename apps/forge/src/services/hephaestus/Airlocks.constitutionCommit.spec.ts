@@ -13,7 +13,7 @@ import {
 } from 'bun:test';
 
 import type { LogRecord }                        from '../../domain/tracker-model/@types/LogRecord.ts';
-import { appliedPipelineShapeOf }                from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
+import { appliedPipelineShapeOf }                from '../../testing/PipelineRecordsOfPipeline.ts';
 import { useRecordedGit, type RecordedGitStage } from '../../testing/RecordedGit.ts';
 import { AirlockAnswerSets, MOVED_AIRLOCK_IDS }  from './testing/AirlockAnswerSets.ts';
 import {

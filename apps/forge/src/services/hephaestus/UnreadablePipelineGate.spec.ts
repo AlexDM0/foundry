@@ -22,7 +22,7 @@ import { workspacePathsFor }                                  from '../tracker/W
 const STARTED_AT = '2026-11-17T09:00:00+01:00';
 const CHANGED_AT = '2026-11-17T10:00:00+01:00';
 
-describe('a merged-tree gate run on a pipeline.json it cannot read', () => {
+describe('a merged-tree gate run on a stored pipeline it cannot read', () => {
   test('the step names the stored pipeline, never the file it is kept in', () => {
     expect(UNREADABLE_PIPELINE_STEP).toBe('stored-pipeline');
   });

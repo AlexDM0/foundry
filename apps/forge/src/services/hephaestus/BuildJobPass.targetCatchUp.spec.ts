@@ -21,13 +21,13 @@ import type { Pipeline }                                 from '../../domain/trac
 import { Board }                                         from '../../domain/tracker-model/Board.ts';
 import { createLogger }                                  from '../../domain/tracker-model/Logger.ts';
 import { Playbook }                                      from '../../domain/tracker-model/Playbook.ts';
-import { pipelineRecordsOf }                             from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
-import { appliedPipelineOf }                             from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { branchNamesOf }                                 from '../../shared/BranchNames.ts';
 import { PRODUCT_NAMES }                                 from '../../shared/constants/ProductNames.ts';
 import { boardFixture, ticketFixture }                   from '../../testing/BoardFixtures.ts';
 import { type FrameRecordingTalos, frameRecordingTalos } from '../../testing/FrameRecordingTalos.ts';
 import { nativePlatformPorts }                           from '../../testing/NativePlatformPorts.ts';
+import { appliedPipelineOf }                             from '../../testing/PipelineRecordsOfPipeline.ts';
+import { pipelineRecordsOf }                             from '../../testing/PipelineRecordsOfPipeline.ts';
 import { PlantedChild }                                  from '../../testing/PlantedChild.ts';
 import {
   ancestryAsked,

@@ -7,9 +7,9 @@ import { describe, expect, test } from 'bun:test';
 
 import { boardWithAppliedPipeline, storedFormOf } from '../../testing/AppliedPipelineBoard.ts';
 import { boardFixture }                           from '../../testing/BoardFixtures.ts';
+import { appliedPipelineShapeOf }                 from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { Pipeline, PipelineGate }            from './@types/Pipeline.ts';
 import { BoardRefusal, type BoardRefusalDetail }  from './BoardRefusal.ts';
-import { appliedPipelineShapeOf }                 from './testing/PipelineRecordsOfPipeline.ts';
 
 const CHANGED_AT = '2026-11-12T10:00:00+01:00';
 

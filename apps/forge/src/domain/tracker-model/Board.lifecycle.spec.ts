@@ -5,6 +5,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import { pipelineRecordsOf }              from '../../testing/PipelineRecordsOfPipeline.ts';
+import { appliedPipelineShapeOf }         from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { Decision }                  from './@types/Decision.ts';
 import type { Epic }                      from './@types/Epic.ts';
 import type { LogRecord }                 from './@types/LogRecord.ts';
@@ -26,8 +28,6 @@ import {
   stepKindsOf,
   ticketRecord
 }                                            from './testing/LifecycleFixtures.ts';
-import { pipelineRecordsOf }      from './testing/PipelineRecordsOfPipeline.ts';
-import { appliedPipelineShapeOf } from './testing/PipelineRecordsOfPipeline.ts';
 
 const WORDING = {
   questions: [{

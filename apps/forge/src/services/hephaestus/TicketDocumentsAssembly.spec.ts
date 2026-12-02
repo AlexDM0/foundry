@@ -13,11 +13,11 @@ import {
 
 import type { Pipeline }                                   from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { LoadedTicketDocumentRecord, TicketDocument } from '../../domain/tracker-model/@types/TicketDocument.ts';
-import { appliedPipelineOf }                               from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { PipelineUtil }                                    from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { TicketDocumentVersionUtil }                       from '../../domain/tracker-model/utils/TicketDocumentVersionUtil.ts';
 import { OperationRefusal }                                from '../../shared/OperationRefusal.ts';
 import { ticketFixture }                                   from '../../testing/BoardFixtures.ts';
+import { appliedPipelineOf }                               from '../../testing/PipelineRecordsOfPipeline.ts';
 import { GIT_CALL_SHAPES, useRecordedGit }                 from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory }  from '../../testing/ScratchWorkspace.ts';
 import { documentAgentJobFixture }                         from '../../testing/TicketDocumentFixtures.ts';

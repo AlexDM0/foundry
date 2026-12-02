@@ -24,13 +24,13 @@ import {
 import type { Pipeline }                                                     from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineRecordWrites }                                         from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import { noPipelineRecordWrites }                                            from '../../domain/tracker-model/BoardRecords.ts';
-import { appliedPipelineShapeOf }                                            from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
-import { pipelineRecordsChanged }                                            from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { TicketBodyHashUtil }                                                from '../../domain/tracker-model/utils/TicketBodyHashUtil.ts';
 import { OperationRefusal, refusalIsOperationRefusal }                       from '../../shared/OperationRefusal.ts';
 import { pipelineDraftFixture }                                              from '../../testing/BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT }                from '../../testing/ExamplePipelineAgent.ts';
 import { LIVE_HOLDERS_LOCK_TAKER }                                           from '../../testing/LockTakers.ts';
+import { pipelineRecordsChanged }                                            from '../../testing/PipelineRecordsOfPipeline.ts';
+import { appliedPipelineShapeOf }                                            from '../../testing/PipelineRecordsOfPipeline.ts';
 import { createScratchDirectory, removeScratchDirectory }                    from '../../testing/ScratchWorkspace.ts';
 import { pipelineVersionOf, writePipelineVersion, writePipelineVersionText } from '../../testing/StoredPipelineRecords.ts';
 import {

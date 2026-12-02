@@ -18,7 +18,6 @@ import { createSnapshotStartWriter }                                            
 import type { EventLogEntry }                                                               from '../../domain/talos/EventLog.ts';
 import { clientEntryLineOf }                                                                from '../../domain/talos/TalosFrames.ts';
 import type { Board }                                                                       from '../../domain/tracker-model/Board.ts';
-import { appliedPipelineShapeOf }                                                           from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { REAL_WORKTREE_REMOVAL_PRIMITIVES, WORKTREE_REMOVAL_TRIES }                         from '../../lib/git/GitWorktrees.ts';
 import { branchNamesOf }                                                                    from '../../shared/BranchNames.ts';
 import { PRODUCT_NAMES }                                                                    from '../../shared/constants/ProductNames.ts';
@@ -26,6 +25,7 @@ import { boardFixture }                                                         
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT }                               from '../../testing/ExamplePipelineAgent.ts';
 import { fakeAgentAdapter, fakeResultLine }                                                 from '../../testing/FakeAgentAdapter.ts';
 import { detailsLoggerOf }                                                                  from '../../testing/LoggedDetails.ts';
+import { appliedPipelineShapeOf }                                                           from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { RecordedGitStep }                                                             from '../../testing/RecordedGit.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit }                           from '../../testing/RecordedGit.ts';
 import { PIPELINE_AGENT_SNAPSHOT_FOLDER_NAME }                                              from '../../testing/RecordedGitScenarioCalls.ts';

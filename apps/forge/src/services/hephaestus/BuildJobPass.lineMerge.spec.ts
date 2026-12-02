@@ -14,12 +14,12 @@ import type { Job }                                               from '../../do
 import type { Pipeline }                                          from '../../domain/tracker-model/@types/Pipeline.ts';
 import { Board }                                                  from '../../domain/tracker-model/Board.ts';
 import { createLogger }                                           from '../../domain/tracker-model/Logger.ts';
-import { pipelineRecordsOf }                                      from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { branchNamesOf }                                          from '../../shared/BranchNames.ts';
 import { PRODUCT_NAMES }                                          from '../../shared/constants/ProductNames.ts';
 import { boardFixture, ticketFixture }                            from '../../testing/BoardFixtures.ts';
 import { frameRecordingTalos }                                    from '../../testing/FrameRecordingTalos.ts';
 import { nativePlatformPorts }                                    from '../../testing/NativePlatformPorts.ts';
+import { pipelineRecordsOf }                                      from '../../testing/PipelineRecordsOfPipeline.ts';
 import { ancestryAsked, commitResolved, stepIn }                  from '../../testing/RecordedAirlockGit.ts';
 import { useRecordedGit }                                         from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory }         from '../../testing/ScratchWorkspace.ts';

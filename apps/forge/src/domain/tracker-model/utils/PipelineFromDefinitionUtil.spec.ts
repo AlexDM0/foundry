@@ -1,6 +1,6 @@
 /**
- * Today's `Pipeline` made from a definition and the board settings, each field as the new record took it from `pipeline.json`, read
- * backwards: so the readers that have not moved yet behave as before. No version applied is no pipeline.
+ * A definition and the board settings in the shape a setup record's draft keeps, each field as Apply maps that shape into the record,
+ * read backwards. No version applied is no pipeline.
  */
 import { describe, expect, test } from 'bun:test';
 

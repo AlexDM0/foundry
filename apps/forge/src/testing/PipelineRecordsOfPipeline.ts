@@ -7,14 +7,14 @@ import {
   PIPELINE_DEFINITION_FORMAT_VERSION,
   type Pipeline,
   type PipelineVersionRecord
-} from '../@types/Pipeline.ts';
-import type { StoredPipelineRecords }       from '../@types/PipelineRecordReadings.ts';
-import type { Board }                       from '../Board.ts';
-import { noStoredPipelineRecords }          from '../BoardRecords.ts';
-import { NO_IDENTIFIERS_ISSUED }            from '../constants/PipelineDefaults.ts';
-import { PipelineDefinitionOfPipelineUtil } from '../utils/PipelineDefinitionOfPipelineUtil.ts';
-import { PipelineDefinitionUtil }           from '../utils/PipelineDefinitionUtil.ts';
-import { PipelineFromDefinitionUtil }       from '../utils/PipelineFromDefinitionUtil.ts';
+} from '../domain/tracker-model/@types/Pipeline.ts';
+import type { StoredPipelineRecords }       from '../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import type { Board }                       from '../domain/tracker-model/Board.ts';
+import { noStoredPipelineRecords }          from '../domain/tracker-model/BoardRecords.ts';
+import { NO_IDENTIFIERS_ISSUED }            from '../domain/tracker-model/constants/PipelineDefaults.ts';
+import { PipelineDefinitionOfPipelineUtil } from '../domain/tracker-model/utils/PipelineDefinitionOfPipelineUtil.ts';
+import { PipelineDefinitionUtil }           from '../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { PipelineFromDefinitionUtil }       from '../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
 
 /** The version a first Apply of `pipeline` stores, numbered and timed as asked. */
 export function firstVersionOf(pipeline: Readonly<Pipeline>, versionNumber = 1, appliedAt = ''): PipelineVersionRecord {

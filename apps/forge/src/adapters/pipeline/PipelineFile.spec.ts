@@ -1,6 +1,6 @@
 /**
- * `pipeline.json` both ways: a written pipeline reads back whole and writes back byte for byte, an optional key only once set; an earlier
- * version is `older`, a file nobody could trust whole is `malformed` with one distinct reason per rule, and no file is `absent`.
+ * A setup record's draft both ways: a written pipeline reads back whole and writes back byte for byte, an optional key only once set; an
+ * earlier version is `older`, and a document nobody could trust whole is `malformed` with one distinct reason per rule.
  */
 import {
   afterEach,

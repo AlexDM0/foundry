@@ -12,6 +12,7 @@ import {
   taskFixture,
   ticketFixture
 } from '../../testing/BoardFixtures.ts';
+import { pipelineRecordsOf }   from '../../testing/PipelineRecordsOfPipeline.ts';
 import { loadedRecordFixture } from '../../testing/TicketDocumentRecordFixtures.ts';
 import { Board }               from './Board.ts';
 import { createLogger }        from './Logger.ts';
@@ -22,8 +23,7 @@ import {
   LIVE_ASSISTANT,
   jobFixture
 } from './testing/LifecycleFixtures.ts';
-import { pipelineRecordsOf } from './testing/PipelineRecordsOfPipeline.ts';
-import { PipelineUtil }      from './utils/PipelineUtil.ts';
+import { PipelineUtil } from './utils/PipelineUtil.ts';
 
 describe('the ticket ids in flight', () => {
   test('come once each in row order, from in-progress rows that belong to a ticket only', () => {

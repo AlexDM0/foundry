@@ -8,7 +8,6 @@ import { describe, expect, test } from 'bun:test';
 import type { PipelineVersionRecord }                           from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                           from '../../domain/tracker-model/Board.ts';
 import { noPipelineRecordWrites }                               from '../../domain/tracker-model/BoardRecords.ts';
-import { appliedPipelineShapeOf }                               from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                                  from '../../shared/@types/ControlContext.ts';
 import { OperationRefusal }                                     from '../../shared/OperationRefusal.ts';
@@ -17,6 +16,7 @@ import { pipelineVersionFixture, refusalDetailOf }              from '../../test
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
 import { EXAMPLE_PIPELINE_AGENT }                               from '../../testing/ExamplePipelineAgent.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
+import { appliedPipelineShapeOf }                               from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { BoardTransaction }                                from '../tracker/BoardTransaction.ts';
 import { workspacePathsFor }                                    from '../tracker/Workspace.ts';
 import { ControlService }                                       from './ControlService.ts';

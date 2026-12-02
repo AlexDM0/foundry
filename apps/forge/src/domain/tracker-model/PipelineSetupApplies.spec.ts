@@ -7,6 +7,9 @@ import { describe, expect, test } from 'bun:test';
 
 import { boardFixture, refusalDetailOf }                      from '../../testing/BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT } from '../../testing/ExamplePipelineAgent.ts';
+import { appliedPipelineShapeOf }                             from '../../testing/PipelineRecordsOfPipeline.ts';
+import { pipelineRecordsChanged }                             from '../../testing/PipelineRecordsOfPipeline.ts';
+import { storedShapeOf }                                      from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { Pipeline }                                      from './@types/Pipeline.ts';
 import type {
   ApplyMainReading,
@@ -15,12 +18,9 @@ import type {
   PipelineSetupOpening,
   SummarisedDraftEdit
 } from './@types/PipelineSetup.ts';
-import type { Ticket }            from './@types/Ticket.ts';
-import type { Board }             from './Board.ts';
-import { appliedPipelineShapeOf } from './testing/PipelineRecordsOfPipeline.ts';
-import { pipelineRecordsChanged } from './testing/PipelineRecordsOfPipeline.ts';
-import { storedShapeOf }          from './testing/PipelineRecordsOfPipeline.ts';
-import { PipelineUtil }           from './utils/PipelineUtil.ts';
+import type { Ticket }  from './@types/Ticket.ts';
+import type { Board }   from './Board.ts';
+import { PipelineUtil } from './utils/PipelineUtil.ts';
 
 const AT = '2026-11-12T10:00:00+01:00';
 

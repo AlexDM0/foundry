@@ -12,10 +12,10 @@ import {
   taskFixture,
   ticketFixture
 }                       from '../../testing/BoardFixtures.ts';
+import { appliedPipelineShapeOf }  from '../../testing/PipelineRecordsOfPipeline.ts';
+import { storedShapeOf }           from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { Pipeline }           from './@types/Pipeline.ts';
 import type { BoardRefusalDetail } from './BoardRefusal.ts';
-import { appliedPipelineShapeOf }  from './testing/PipelineRecordsOfPipeline.ts';
-import { storedShapeOf }           from './testing/PipelineRecordsOfPipeline.ts';
 import { PipelineUtil }            from './utils/PipelineUtil.ts';
 
 const CHANGED_AT = '2026-10-02T09:00:00+02:00';

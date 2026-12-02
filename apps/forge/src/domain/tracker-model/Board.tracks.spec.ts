@@ -13,10 +13,10 @@ import {
   taskFixture,
   ticketFixture
 }                                  from '../../testing/BoardFixtures.ts';
+import { appliedPipelineShapeOf }  from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { LogRecord }          from './@types/LogRecord.ts';
 import type { TrackProposal }      from './@types/Track.ts';
 import type { BoardRefusalDetail } from './BoardRefusal.ts';
-import { appliedPipelineShapeOf }  from './testing/PipelineRecordsOfPipeline.ts';
 import { TicketLineUtil }          from './utils/TicketLineUtil.ts';
 
 const CHANGED_AT = '2026-09-28T15:00:00+02:00';

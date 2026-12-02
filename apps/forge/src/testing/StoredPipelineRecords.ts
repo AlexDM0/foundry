@@ -14,12 +14,12 @@ import {
   type PipelineVersionRecord
 } from '../domain/tracker-model/@types/Pipeline.ts';
 import type { DraftEdit }                                     from '../domain/tracker-model/@types/PipelineDraftEdit.ts';
-import { firstVersionOf }                                     from '../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { PipelineDefinitionEditUtil }                         from '../domain/tracker-model/utils/PipelineDefinitionEditUtil.ts';
 import { PipelineDefinitionOfPipelineUtil }                   from '../domain/tracker-model/utils/PipelineDefinitionOfPipelineUtil.ts';
 import { localStoreLayoutOf }                                 from '../services/tracker/LocalStoreLayout.ts';
 import { pipelineVersionFilePathOf, storedPipelineRecordsOf } from '../services/tracker/PipelineRecordStore.ts';
 import type { Workspace }                                     from '../services/tracker/Workspace.ts';
+import { firstVersionOf }                                     from './PipelineRecordsOfPipeline.ts';
 
 const EXAMPLE_APPLIED_AT = '2026-11-20T09:00:00+01:00';
 
