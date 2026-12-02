@@ -79,7 +79,7 @@ endpoint already had.
 | `health` | 1 | `GET /api/v1/health` | none |
 | `sessionCodes` | 1 | `POST /api/v1/session-codes` | none |
 | `session` | 1 | `POST /api/v1/session` | none |
-| `fleet` | 12 | `GET /api/v12/fleet` | monitor contract 2's warning kinds (2); a part since removed (3); a forge too old to talk to, fidelity `older-contract` (4); board routes in place of the fragments of the forge's own page (5); each forge's presence, crash, crash logs and waiting work, and the forge alerts in what waits (6); each forge's outage endings, their total, and the fleet's alert `agents-ended-on-outage`, an attention item of no one forge (7); each forge's `runningVersions`, the running and the newest Hephaestus and Talos (8); no forge's `embed` contract in `contracts` and `knownContracts` (9); in Gaia 2.0, no Flint's brain on a forge, no brain row among its agents, and no `kind` or `tokens` on an activity entry (10); in Gaia 3.0, a forge's serving process named Hephaestus in its keys, `hephaestusStartedAt`, `hephaestusRunning` and `hephaestusNewest`, and the component `hephaestus` (11); in Gaia 4.0, a restarting forge's condition `restarting` and the look of a failed restart `restart-failed` (12) |
+| `fleet` | 12 | `GET /api/v12/fleet` | monitor contract 2's warning kinds (2); a part since removed (3); a forge too old to talk to, fidelity `older-contract` (4); board routes in place of the fragments of the forge's own page (5); each forge's presence, crash, crash logs and waiting work, and the forge alerts in what waits (6); each forge's outage endings, their total, and the fleet's alert `agents-ended-on-outage`, an attention item of no one forge (7); each forge's `runningVersions`, the running and the newest Hephaestus and Talos (8); no forge's `embed` contract in `contracts` and `knownContracts` (9); in Gaia 2.0, no Flint's brain on a forge, no brain row among its agents, and no `kind` or `tokens` on an activity entry (10); in Gaia 3.0, a forge's serving process named Hephaestus in its keys, `hephaestusStartedAt`, `hephaestusRunning` and `hephaestusNewest`, and the component `hephaestus` (11); in Gaia 4.0, a restarting forge's condition `restarting` and the look of a failed restart `restart-failed` (12); in Gaia 4.9, under 12, the attention kind `ticket-held` |
 | `events` | 12 | `GET /api/v12/events` | as `fleet`, whose document each `fleet` event carries |
 | `commands` | 6 | `POST /api/v6/commands` | Gaia's own sentences for forge refusals (2); commands since removed (3); `forge-unpause` in place of `forge-resume`, and `forge-interrupted-work-resume` (4); `forge-talos-restart`, sent as the forge's `talos-restart` (a kind it only adds); no `forge-open-in-browser`, since no forge command opens a board (5); in Gaia 2.0, no command that starts or stops a brain of Flint (6) |
 | `forgeBoard` | 1 | `GET /api/v1/forges/<trackerId>/board` | none |
@@ -124,7 +124,10 @@ applied version with its definition and where the one draft stands), the routes 
 `pipeline-rollback`), and a command answer's `pipelineRecordResult` and `draftRefusalPlace`; Gaia 4.9 reads forge 6.1 and only adds a
 ticket's artifacts: the routes `forgeTicketArtifacts`, `forgeTicketArtifactFile` (a file's bytes, passed on unchanged) and
 `forgeArtifactStorages`, each agent step's `delivers` and the definition's `ticketArtifactStorage` in the pipeline record, the draft edit
-`set-ticket-artifact-storage` and a `save-agent-step`'s `delivers`, and what waits on User's kind `ticket-held`.
+`set-ticket-artifact-storage` and a `save-agent-step`'s `delivers`, and what waits on User's kind `ticket-held`. That kind gains a value
+in the fleet's closed list of attention kinds, which would raise `fleet`; it stays 12, since its one reader is Gaia's own page, which
+the same Gaia serves: a page of Gaia 4.8 or older that stays open across the update shows a held ticket's entry without its kind's word
+until it is loaded again, and its text, forge's `metaText`, as sent.
 
 ## Versioned contracts
 

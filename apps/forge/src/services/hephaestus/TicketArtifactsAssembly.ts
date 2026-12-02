@@ -1,6 +1,7 @@
 /**
  * What Hephaestus serves of a ticket's artifacts, read fresh for each request through the storage port: the ticket's list of files, one
- * file's bytes at a version, and the storages installed on the machine with the board's choice. No route names a ticket's path.
+ * file's bytes at a version, and the storages installed on the machine with the board's choice. The one path served is the ticket's
+ * folder a person opens; a file is reached by its name, never by a path.
  */
 import type { ForgeArtifactStoragesDocument, ForgeTicketArtifactsDocument } from 'forge-contracts/TicketArtifactsDocuments';
 

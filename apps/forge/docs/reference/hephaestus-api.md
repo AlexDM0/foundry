@@ -756,7 +756,10 @@ file's bytes and the installed storages; each agent step's `delivers` and the de
 record; the draft edit `set-ticket-artifact-storage` and a `save-agent-step`'s `delivers`; a refused edit's place at a Delivers entry,
 `delivers[<n>]`, and at the storage, the field `ticketArtifactStorage` with no row; and what waits on User's kind `ticket-held`, with the
 stamp word `held since` and the action label `Open`, in the board document and the monitor. No endpoint changes its version, and
-`monitor` stays 6, as forge 4.5 added an incident kind under it.
+`monitor` stays 6. The attention kind, the stamp word and the action label are closed value lists that a client checks, so by the rules
+below they would raise `monitor`, the board's path version and the major. They do not, because forge 6 is not released (see "A major
+not yet released" below). A client built for 6.0, Gaia 4.8, which was never released either, cannot read the board document or the
+monitor of a 6.1 forge that holds a ticket.
 
 The system version is set by interoperability, never by a package's version:
 
@@ -831,7 +834,12 @@ A change of shape in a contract raises its number in the same change, and the sy
 removed or renamed, a value that changes type or meaning, or a union that gains or loses a value. The numbers are
 `HEPHAESTUS_CONTRACT_VERSIONS` in `packages/forge-contracts`, served through `SERVED_CONTRACT_VERSIONS` in
 `src/shared/constants/HephaestusApiContracts.ts`; `control` keeps its number while a minor adds commands under the system
-version. Forge 4.0 raised `summary` to 3 and `monitor` to 6. Each document forge sends extends the
+version. Forge 4.0 raised `summary` to 3 and `monitor` to 6.
+
+A major not yet released: a raised major whose minimum supported version is that major is read by no released client, since the system
+version refuses a client built for an older major before it reads any document. Until that major is released, a change that would raise
+a contract number, a path version or the major again raises only the minor, and no client built for an earlier minor of it is kept.
+Forge 6 is such a major: forge 5.0 is the newest release. The release fixes the numbers again. Each document forge sends extends the
 package's type of it. A client reads a contract only at a number it knows.
 
 ## The monitor contract

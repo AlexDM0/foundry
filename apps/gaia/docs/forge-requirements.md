@@ -8,12 +8,13 @@ forge never knows about it: each requirement below speaks of a client or a host,
 
 Forge 6.0 meets V1 to V5, V9, V11 to V15, V18 and V19: it answers `/api/versions` with current 6.0 and minimum 6.0, serves identity 1, summary
 3, monitor 6 and control 3 at their `/api/v<n>/` paths beside the unversioned ones, carries the system version in the monitor stream, and
-takes its documents from `forge-contracts`, every registry entry `shipped`. Gaia supports forge 6.0: 4.1 adds each forge's agent and meets
+takes its documents from `forge-contracts`, every registry entry `shipped`. Forge 6.1, which answers current 6.1 and minimum 6.0, also meets V20. Gaia supports forge 6.1: 4.1 adds each forge's agent and meets
 V11, 4.2 adds a ticket's documents and the pipeline's defaults and meets V12 and V13, 4.3 puts the agent before the billing and meets V14,
 4.4 adds the document agents' questions and where each draft stands and meets V15, 4.5 adds the header warning and the
 incident kind `system-file-unreadable`, which Gaia shows as it shows any warning and incident, 5.0 replaces groups and release
 tickets with tracks and meets V18, 6.0 runs one pipeline per board, so the board names no entity, crossing stage or proto-track
-gate set, and 4.8 reads the pipeline's record and meets V19.
+gate set, 4.8 reads the pipeline's record and meets V19, and 4.9 reads and relays a ticket's artifacts, a file's bytes and the installed
+storages and meets V20.
 Since 2.0 forge serves no page of its own, so the
 requirements that let a host frame that page, V6 and V8, went with it, and V5 keeps only its half about the monitor stream. The numbers
 V6 to V8 are not used again.
@@ -264,14 +265,14 @@ and a `save-agent-step`'s `delivers`; a refused Delivers entry is placed at its 
 ticket as the kind `ticket-held`.
 
 **Reason.** Gaia's ticket page lists a ticket's artifacts and shows each one's bytes, and its storage dialog offers what is installed,
-without a rule of forge's copied into Gaia and without a path of a ticket's files.
+without a rule of forge's copied into Gaia; the one path served is the ticket's folder a person opens, and no file is reached by a path.
 
 **Acceptance.** Met: forge 6.1 serves them, typed in `forge-contracts/TicketArtifactsDocuments`; Gaia 4.9 reads and relays them, and the
 recording `hephaestus-fetch-ticket-artifacts` is taken from forge 6.1.
 
 ## 3. What Gaia does with a forge that misses a requirement
 
-Gaia supports exactly one forge system version (`SUPPORTED_FORGE_VERSION`, forge 6.0) and keeps nothing for an older forge: forge 1 to 5,
+Gaia supports exactly one forge system version (`SUPPORTED_FORGE_VERSION`, forge 6.1) and keeps nothing for an older forge: forge 1 to 5,
 and a forge that serves no V1 to V3, as every forge from before system versions, read as older, and Gaia offers Update forge.
 
 | Missing | Gaia shows |
@@ -291,7 +292,8 @@ and a forge that serves no V1 to V3, as every forge from before system versions,
 | V16 | A forge with no pipeline reads "Not set up yet" in the rail, known by its open `checks-not-set` decision; only the forge shown in place says its step. |
 | V17 | A program chosen for every forge runs twice before the answer comes; Gaia's wait panel says what forge checks meanwhile. |
 | V18 | A forge before 5.0 is older than Gaia can talk to, and Gaia offers Update forge. |
-| V19 | Nothing: forge 6.0, the one version Gaia supports, serves it. |
+| V19 | Nothing: forge 6.1, the one version Gaia supports, serves it. |
+| V20 | Nothing: forge 6.1, the one version Gaia supports, serves it. |
 
 ## 4. Order for forge
 

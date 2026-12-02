@@ -764,9 +764,16 @@ here: the package, the question, the options, the reading built, and why.
 ## 2.G
 
 - **Forge's system version for a ticket's artifacts.** Options: a minor, 6.1, for added endpoints, keys, an edit kind and an
-  attention kind; a major, since a union of the monitor gains a value. Built: 6.1, the minimum staying 6.0, and `monitor`
-  staying 6. Why: everything only adds, as forge 4.5 added an incident kind under `monitor` 6; Gaia supports exactly one
-  forge version and moves to 6.1 with it.
+  attention kind; a major, since a closed union of the monitor and the board gains a value. Built: 6.1, the minimum staying
+  6.0, and `monitor` staying 6. Why (corrected in the first review round; the precedent of forge 4.5 was wrong, its incident
+  kind is an open text): the attention kind, its stamp word and its action label are closed lists, so a Gaia built for 6.0
+  cannot read a 6.1 forge that holds a ticket. Forge 6 is not released (main serves 5.0) and its minimum is 6.0, so no
+  released client reads it; a further raise of the same unreleased major would keep nothing. `hephaestus-api.md` states this
+  as the rule "A major not yet released"; the release fixes the numbers again.
+- **Gaia's fleet for the held ticket.** Options: raise `fleet` to 13 and serve 12 beside it without the new kind; keep 12.
+  Built: 12, with `ticket-held` named in its row of `contracts.md`. Why: the fleet's one reader is Gaia's own page, which the
+  same Gaia serves; a page of 4.8 or older left open across the update shows the entry without its kind's word until it is
+  loaded again, which does not merit a second fleet endpoint and the code to filter it.
 - **The routes of a ticket's artifacts.** Built: `tickets/{ticketId}/artifacts` (the list, or the hold), `.../{fileName}`
   with `?version=` (the bytes), and `artifact-storages` (installed storages and the applied version's choice), each v1.
   Why: the list and the storages need the storage port, whose reads are asynchronous; the board document is built
