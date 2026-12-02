@@ -8,23 +8,23 @@ import path, { join }              from 'node:path';
 import { afterEach, expect, test } from 'bun:test';
 
 
-import type { Job }                                       from '../../domain/tracker-model/@types/Job.ts';
-import type { Board }                                     from '../../domain/tracker-model/Board.ts';
-import { GitProcess }                                     from '../../lib/git/GitProcess.ts';
-import { branchNamesOf }                                  from '../../shared/BranchNames.ts';
-import { PRODUCT_NAMES }                                  from '../../shared/constants/ProductNames.ts';
-import { boardFixture, ticketFixture }                    from '../../testing/BoardFixtures.ts';
-import { fakeAgentAdapter }                               from '../../testing/FakeAgentAdapter.ts';
-import { useRecordedGit }                                 from '../../testing/RecordedGit.ts';
-import { RECORDED_FLOW_TICKET_BRANCH }                    from '../../testing/RecordedGitFlow.ts';
-import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }                      from '../../testing/ToolGuard.ts';
-import type { BoardTransaction }                          from '../tracker/BoardTransaction.ts';
-import type { JobLaunchContext }                          from './@types/JobLaunchContext.ts';
-import { BuildJobPass }                                   from './BuildJobPass.ts';
-import { jobFolderIn }                                    from './HephaestusFiles.ts';
-import { JobLaunch }                                      from './JobLaunch.ts';
-import { keptRedHandoffOf }                               from './testing/KeptRedHandoff.ts';
+import type { Job }                                             from '../../domain/tracker-model/@types/Job.ts';
+import type { Board }                                           from '../../domain/tracker-model/Board.ts';
+import { GitProcess }                                           from '../../lib/git/GitProcess.ts';
+import { branchNamesOf }                                        from '../../shared/BranchNames.ts';
+import { PRODUCT_NAMES }                                        from '../../shared/constants/ProductNames.ts';
+import { boardFixture, ticketFixture }                          from '../../testing/BoardFixtures.ts';
+import { fakeAgentAdapter }                                     from '../../testing/FakeAgentAdapter.ts';
+import { useRecordedGit }                                       from '../../testing/RecordedGit.ts';
+import { RECORDED_FLOW_MAIN_LINE, RECORDED_FLOW_TICKET_BRANCH } from '../../testing/RecordedGitFlow.ts';
+import { createScratchDirectory, removeScratchDirectory }       from '../../testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                            from '../../testing/ToolGuard.ts';
+import type { BoardTransaction }                                from '../tracker/BoardTransaction.ts';
+import type { JobLaunchContext }                                from './@types/JobLaunchContext.ts';
+import { BuildJobPass }                                         from './BuildJobPass.ts';
+import { jobFolderIn }                                          from './HephaestusFiles.ts';
+import { JobLaunch }                                            from './JobLaunch.ts';
+import { keptRedHandoffOf }                                     from './testing/KeptRedHandoff.ts';
 
 const AT = '2026-10-30T10:00:00+01:00';
 
@@ -59,7 +59,7 @@ function retryScene(): RetryScene {
   const { board } = boardFixture({ tickets: [ticketFixture({ id: '001', status: 'in-progress', task: 1 })] });
   const context = {
     workspace:     { rootDirectory, trackerDirectory },
-    mainLine:      'main',
+    mainLine:      RECORDED_FLOW_MAIN_LINE,
     branchNames:   branchNamesOf(null),
     log:           () => undefined,
     platformPorts: { dataFolders: { pathModule: path, foldsCase: false } },
@@ -68,7 +68,7 @@ function retryScene(): RetryScene {
   const change = { board, at: AT } as unknown as BoardTransaction;
   const launchAttempt = (attempt: number): Readonly<Job> => {
     const { job } = board.launchJob({
-      kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt, target: 'main'
+      kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt, target: RECORDED_FLOW_MAIN_LINE
     }, AT);
     JobLaunch.recordJobStart(context, board, job);
     return job;

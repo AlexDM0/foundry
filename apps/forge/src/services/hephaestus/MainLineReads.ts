@@ -1,5 +1,5 @@
 /**
- * What a state read asks git about the main line for the pipeline facts: the project's tracked instruction texts and `CONSTITUTION.md`, kept
+ * What a state read asks git about the main line for the pipeline facts: the project's tracked instruction texts and `forge/constitution.md`, kept
  * by (main tip, path), and `mainMovedByCommits`, kept by (snapshot commit, main tip). A read with the same main tip runs no `git show`.
  * A data-folder file is read from disk on each read.
  */
@@ -29,7 +29,7 @@ export class MainLineReads {
     return text;
   }
 
-  /** The constitution at the project path, `CONSTITUTION.md` when none is named; an unreadable answer is not kept, so the next read asks git again. */
+  /** The constitution at the project path, the board's when none is named; an unreadable answer is not kept, so the next read asks git again. */
   mainConstitutionAt(mainTip: string, constitutionPath?: string): MainConstitutionReading {
     this.keepOnlyTip(mainTip);
     const pathKey = constitutionPath ?? '';

@@ -257,6 +257,8 @@ export interface BoardInput {
   gateProfiles?:                GateProfilesReading;
   /** `constitution-sources.json` as read; absent reads as none stored. */
   constitutionSources?:         ConstitutionSourcesReading;
+  /** The main checkout holds the board's constitution at the tracker's folder; absent reads as not. */
+  constitutionInCheckout?:      boolean;
   /** The tickets' documents records, each with its version texts; absent reads as none. */
   ticketDocumentRecords?:       LoadedTicketDocumentRecord[];
   /** The tickets whose documents record could not be read: held and never ready, as their documents cannot be judged. */
@@ -269,6 +271,8 @@ export interface BoardInput {
 
 export class Board {
   private readonly records: BoardRecords;
+
+  private readonly constitutionInCheckout: boolean;
 
   private readonly trackerChanges: TrackerChanges;
 
@@ -355,6 +359,7 @@ export class Board {
       input.pipelineSetup ?? { verdict: 'absent' }, input.gateProfiles ?? { verdict: 'absent' }, input.constitutionSources ?? { verdict: 'absent' },
       input.ticketDocumentRecords ?? [], input.unreadableTicketDocumentIds ?? [], input.pipelineRecords ?? noStoredPipelineRecords());
     this.records.ticketRecordReadings = input.ticketRecordReadings ?? new Map();
+    this.constitutionInCheckout = input.constitutionInCheckout ?? false;
     this.ticketArtifactMoves = new TicketArtifactMoves(this.records);
     this.pipelineDraftMoves = new PipelineDraftMoves(this.records);
     this.reviewBars         = new ReviewBars(this.records);
@@ -1266,9 +1271,13 @@ export class Board {
     return this.setupApplies.storedConstitutionSources();
   }
 
-  /** Whether an Apply stored the sources of the constitution main holds: from then on agents read that tracked file, not the installed default. */
+  /**
+   * Whether the board may have its own constitution: an Apply committed one, or the main checkout shows one, as a pull or a clone brings it.
+   * A launch then reads it from the main line, and the installed default only where the main line holds none.
+   */
   constitutionIsTracked(): boolean {
-    return this.setupApplies.constitutionSourcesWrite().write === 'sources' || this.records.constitutionSourcesReading.verdict !== 'absent';
+    const appliedOne = this.setupApplies.constitutionSourcesWrite().write === 'sources' || this.records.constitutionSourcesReading.verdict !== 'absent';
+    return appliedOne || this.constitutionInCheckout;
   }
 
   constitutionSourcesWrite(): { write: 'sources'; sources: StoredConstitutionSources } | { write: 'unchanged' } {

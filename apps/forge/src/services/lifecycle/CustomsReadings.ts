@@ -114,6 +114,16 @@ function pathsTheBranchChangedPast(subject: RangeSubject, target: string): strin
   return [...new Set([...pathsOfOwnCommits, ...pathsAgainstTarget.filter((path) => pathsAgainstTheMainTip.includes(path))])];
 }
 
+/**
+ * What the branch as a whole changes against `target`, whichever job made each commit: HEAD against the newest commit of `target` the
+ * branch holds, so a change a later commit undoes is no change.
+ */
+function netPathsOfTheBranch(worktreePath: string, target: string): string[] | null {
+  const base = worktreeGitRun(worktreePath, ['merge-base', target, 'HEAD']);
+  if (!GitProcess.succeeded(base)) return null;
+  return gitFields(worktreePath, ['diff', '--name-only', '--no-renames', '-z', base.standardOutput.trim(), 'HEAD', '--']);
+}
+
 export const CustomsReadings = Object.freeze({
   protectedFormOf,
   projectPrefixOf,
@@ -129,4 +139,5 @@ export const CustomsReadings = Object.freeze({
   reportFieldOf,
   reportListOf,
   pathsTheBranchChangedPast,
+  netPathsOfTheBranch,
 });

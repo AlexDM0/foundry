@@ -104,13 +104,14 @@ function resolutionIsSound(worktreePath: string, sides: Readonly<MergeSides>, co
 }
 
 /** The Airlock agent's checks a project tracker's resolution adds to soundness; the launch snapshot check is left out, as no Airlock agent has one. */
-const RESOLUTION_SCOPE_CHECKS: readonly VerificationCheck[] = ['V5', 'V17', 'V13'];
+const RESOLUTION_SCOPE_CHECKS: readonly VerificationCheck[] = ['V5', 'V20', 'V17', 'V13'];
 
 export type ResolutionScopeVerdict = { verdict: 'in-scope' } | { verdict: 'refused'; reason: VerificationRefusalReason; facts: readonly string[] };
 
 /**
- * The scope checks on a resolution of a tracker in a project folder: the data folders, the project's folder and its reach, and the agent
- * configuration, each judged on what the resolution changed against git's automatic merge. A tracker at the root asks git nothing here.
+ * The scope checks on a resolution of a tracker in a project folder: the data folders, the board's documents, the project's folder and its
+ * reach, and the agent configuration, each judged on what the resolution changed against git's automatic merge. A tracker at the root asks
+ * git nothing here.
  */
 function resolutionScopeVerdictOf(
   worktreePath: string,

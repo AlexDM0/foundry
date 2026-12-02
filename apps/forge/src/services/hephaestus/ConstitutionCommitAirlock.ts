@@ -1,6 +1,6 @@
 /**
  * The constitution commit job in the main line's Airlock: Apply's request waiting for its commit is allocated before any ticket, its
- * constitutions are committed once, and the commit lands by the same compare-and-swap with Apply's stage 2 in the same hold.
+ * board documents are committed once, and the commit lands by the same compare-and-swap with Apply's stage 2 in the same hold.
  */
 import { existsSync } from 'node:fs';
 
@@ -9,13 +9,14 @@ import type { ApplyMainReading, ApplyRequestReason, MainConstitution } from '../
 import type { Board }                                                  from '../../domain/tracker-model/Board.ts';
 import { INTERRUPTED_APPLY_REASON, PENDING_APPLY_REQUEST_STATES }      from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { GitProcess }                                                  from '../../lib/git/GitProcess.ts';
+import { BOARD_CONSTITUTION_PATH }                                     from '../../shared/constants/BoardDocuments.ts';
 import { LANDING_OUTCOME_OF_REFUSAL, Landing }                         from '../lifecycle/Landing.ts';
 import { MergeRun }                                                    from '../lifecycle/MergeRun.ts';
 import type { AirlockSlots, ConstitutionCommitAirlock }                from './@types/AirlockParts.ts';
 import type { AirlockHold, AirlocksContext }                           from './@types/Airlocks.ts';
 import { AirlockReadings }                                             from './AirlockReadings.ts';
-import { ConstitutionCommits, type ConstitutionFileCommit }            from './ConstitutionCommits.ts';
-import { CONSTITUTION_FILE_PATH, InstructionFiles }                    from './InstructionFiles.ts';
+import { type BoardDocumentCommit, ConstitutionCommits }               from './ConstitutionCommits.ts';
+import { InstructionFiles }                                            from './InstructionFiles.ts';
 import { REQUEUE_CAUSES }                                              from './constants/AirlockCauses.ts';
 
 /** The landing refusals that hold the main line: the constitution commit waits for them, and is never refused for them. */
@@ -24,12 +25,12 @@ const HELD_APPLY_REASONS = ['not-on-target-branch', 'dirty-checkout', 'target-fi
 /** A constitution commit job whose Apply request no longer names it: User cancelled the Apply. */
 const APPLY_CANCELLED_CAUSE = 'apply-cancelled';
 
-/** What a constitution commit job commits and lands: the open record's Apply request that names it, with the record's `CONSTITUTION.md`. */
+/** What a constitution commit job commits and lands: the open record's Apply request that names it, with the record's constitution. */
 interface ConstitutionCommitRequest {
-  setupId:       string;
-  draftRevision: number;
-  resumesBoard:  boolean;
-  constitutions: readonly ConstitutionFileCommit[];
+  setupId:        string;
+  draftRevision:  number;
+  resumesBoard:   boolean;
+  boardDocuments: readonly BoardDocumentCommit[];
 }
 
 /** The open record's Apply request while it waits for its commit; with `commitJobId`, only while it names that job. */
@@ -40,21 +41,21 @@ function pendingApplyOf(board: Board, commitJobId?: string): ConstitutionCommitR
   if (setup === null || request === null || !pendingStates.includes(request.state)) return null;
   if (commitJobId !== undefined && request.commitJobId !== commitJobId) return null;
   return {
-    setupId:       setup.setupId,
-    draftRevision: request.draftRevision,
-    resumesBoard:  request.resumesBoard,
-    constitutions: [{ path: CONSTITUTION_FILE_PATH, markdown: setup.constitution?.markdown ?? '', baseBlob: setup.constitution?.baseBlob ?? null }],
+    setupId:        setup.setupId,
+    draftRevision:  request.draftRevision,
+    resumesBoard:   request.resumesBoard,
+    boardDocuments: [{ path: BOARD_CONSTITUTION_PATH, markdown: setup.constitution?.markdown ?? '', baseBlob: setup.constitution?.baseBlob ?? null }],
   };
 }
 
-/** What main holds for the request as the Board reads it: the forge's `CONSTITUTION.md`, by its path in `readingOfPath`. */
+/** What main holds for the request as the Board reads it: the board's constitution, by its path in `readingOfPath`. */
 function applyMainReadingOf(readingOfPath: (path: string) => MainConstitution | null): ApplyMainReading {
-  return { mainConstitution: readingOfPath(CONSTITUTION_FILE_PATH) };
+  return { mainConstitution: readingOfPath(BOARD_CONSTITUTION_PATH) };
 }
 
-/** The paths whose text on main the request reads: the listed constitutions. */
+/** The paths whose text on main the request reads: the listed board documents. */
 function pathsReadOf(request: Readonly<ConstitutionCommitRequest>): string[] {
-  return [...new Set(request.constitutions.map((constitution) => constitution.path))];
+  return [...new Set(request.boardDocuments.map((document) => document.path))];
 }
 
 /** Main holds the draft's text when it holds the constitution with exactly that text; an empty draft only matches no file at all. */
@@ -68,8 +69,8 @@ function mainHoldsTheText(mainConstitution: MainConstitution | null, markdown: s
  */
 function committedBlobsOf(commit: string, request: Readonly<ConstitutionCommitRequest>, projectDirectory: string): string[] | null {
   const blobs: string[] = [];
-  for (const constitution of request.constitutions) {
-    const reading = ConstitutionCommits.constitutionBlobOf(projectDirectory, commit, constitution.path);
+  for (const document of request.boardDocuments) {
+    const reading = ConstitutionCommits.constitutionBlobOf(projectDirectory, commit, document.path);
     if (reading.verdict !== 'read' || reading.blob === null) return null;
     blobs.push(reading.blob);
   }
@@ -117,12 +118,12 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
     }
     const request = await context.hold((hold) => pendingApplyOf(hold.board, job.id));
     if (request === null) return endConstitutionCommit(job, { outcome: 'stopped', cause: APPLY_CANCELLED_CAUSE });
-    const verdict = ConstitutionCommits.commitConstitution({
+    const verdict = ConstitutionCommits.commitBoardDocuments({
       repositoryRoot: context.repositoryRoot,
       worktreesRoot:  context.worktreesRoot,
       jobId:          job.id,
       targetTip:      AirlockReadings.slotOf(job).targetTip,
-      constitutions:  request.constitutions,
+      boardDocuments: request.boardDocuments,
       signsCommits:   context.repositorySignsCommits(),
     });
     if (verdict.verdict === 'refused') {
@@ -190,7 +191,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
     // The commit and its worktree stay for a later sweep, which finds the lock its sibling held free again.
     if (LANDING_OUTCOME_OF_REFUSAL[refusal.reason] === 'wait-for-the-landing-lock') return false;
     const heldReason = HELD_APPLY_REASONS.find((reason) => reason === refusal.reason);
-    // A main line moved by anyone: only the listed constitutions change, so a fresh job commits again on the new tip.
+    // A main line moved by anyone: only the listed documents change, so a fresh job commits again on the new tip.
     if (heldReason === undefined) return endConstitutionCommit(job, { outcome: 'stopped', cause: refusal.reason });
     const blockingFiles = refusal.facts.blockingFiles ?? [];
     const heldFiles     = refusal.facts.heldFiles ?? [];
@@ -203,12 +204,12 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
   }
 
   /**
-   * What the constitution commit holds once it lands: each listed constitution with its recorded text and the blob the commit holds; `null`
+   * What the constitution commit holds once it lands: each listed document with its recorded text and the blob the commit holds; `null`
    * when git cannot tell.
    */
   function committedReadingOf(commit: string, request: Readonly<ConstitutionCommitRequest>, committedBlobs: readonly string[]): ApplyMainReading | null {
-    const committedOf = ({ path, markdown }: Readonly<ConstitutionFileCommit>, index: number): MainConstitution => ({ path, markdown, blob: committedBlobs[index] ?? '' });
-    const committed = new Map(request.constitutions.map((constitution, index) => [constitution.path, committedOf(constitution, index)]));
+    const committedOf = ({ path, markdown }: Readonly<BoardDocumentCommit>, index: number): MainConstitution => ({ path, markdown, blob: committedBlobs[index] ?? '' });
+    const committed = new Map(request.boardDocuments.map((document, index) => [document.path, committedOf(document, index)]));
     const readings = new Map<string, MainConstitution | null>();
     for (const path of pathsReadOf(request)) {
       const listed = committed.get(path);
@@ -264,7 +265,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
       if (reading.verdict === 'unreadable') return 'waits';
       readings.set(path, reading.verdict === 'read' ? reading.constitution : null);
     }
-    const mainHoldsEveryText = request.constitutions.every((constitution) => mainHoldsTheText(readings.get(constitution.path) ?? null, constitution.markdown));
+    const mainHoldsEveryText = request.boardDocuments.every((document) => mainHoldsTheText(readings.get(document.path) ?? null, document.markdown));
     if (mainHoldsEveryText) {
       const mainReading = applyMainReadingOf((path) => readings.get(path) ?? null);
       await context.hold((hold) => {

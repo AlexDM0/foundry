@@ -25,7 +25,7 @@ export interface TicketAwaitingGreen {
   queued:   boolean;
 }
 
-/** An Apply's constitution commit: a commit of `CONSTITUTION.md` on the main line's tip, landed on the main line with no gate. */
+/** An Apply's constitution commit: a commit of `forge/constitution.md` on the main line's tip, landed on the main line with no gate. */
 export interface ConstitutionCommitSlotClaim {
   setupId:   string;
   target:    string;

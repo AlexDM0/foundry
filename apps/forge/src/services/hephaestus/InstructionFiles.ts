@@ -20,6 +20,7 @@ import { PipelineUtil }                                from '../../domain/tracke
 import { readCurrentBranch }                           from '../../lib/git/BranchIntegration.ts';
 import { GitProcess }                                  from '../../lib/git/GitProcess.ts';
 import { resourceFilePathOf }                          from '../../shared/ResourceFilePath.ts';
+import { BOARD_CONSTITUTION_PATH }                     from '../../shared/constants/BoardDocuments.ts';
 import { PRODUCT_NAMES }                               from '../../shared/constants/ProductNames.ts';
 import { PathNestingUtil }                             from '../../shared/utils/PathNestingUtil.ts';
 import { ProjectPathsUtil }                            from '../../shared/utils/ProjectPathsUtil.ts';
@@ -30,9 +31,6 @@ import { LaunchSettings }                              from './LaunchSettings.ts
 export const INSTRUCTION_DEFAULTS_FOLDER = `${PRODUCT_NAMES.DATA_FOLDER}/briefs/defaults`;
 
 export const CONSTITUTION_DEFAULT_PATH = `${INSTRUCTION_DEFAULTS_FOLDER}/constitution.md`;
-
-/** The tracked constitution at the project's root, which an Apply commits to the main line and points `constitution.path` at. */
-export const CONSTITUTION_FILE_PATH = 'CONSTITUTION.md';
 
 const CONTENT_HASH_LENGTH_CHARACTERS = 16;
 
@@ -76,9 +74,9 @@ function instructionPathOf(pipeline: Readonly<Pipeline> | null, entry: Readonly<
   return appliedInstructionPathOf(entry, null);
 }
 
-/** The tracked constitution agents read: `CONSTITUTION.md` once an Apply stored it, else none, and the installed default is read. */
+/** The board's constitution, which agents read from the main line once the board has one; else none, and the installed default is read. */
 function trackedConstitutionPathOf(board: Pick<Board, 'constitutionIsTracked'>): string | null {
-  return board.constitutionIsTracked() ? CONSTITUTION_FILE_PATH : null;
+  return board.constitutionIsTracked() ? BOARD_CONSTITUTION_PATH : null;
 }
 
 /** The path an entry names on the applied pipeline, whose constitution is the tracked one, if any. */
@@ -104,8 +102,8 @@ function namedInstructionPathsOf(trackedConstitutionPath: string | null): string
 }
 
 /**
- * Every tracked file a role's resolved list names, and the constitution, which a branch may change only where its ticket names it. They are
- * repository paths, as the checks-definition check (`checksDefinitionUnchanged`) compares them with git's; `projectPrefix` is
+ * Every tracked file a role's resolved list names, and the board's constitution, a change of which Customs refuses whatever the ticket names.
+ * They are repository paths, as the checks-definition check (`checksDefinitionUnchanged`) compares them with git's; `projectPrefix` is
  * `ProjectLocation.projectPrefix`, `''` at the root.
  */
 function trackedInstructionPathsOf(trackedConstitutionPath: string | null, projectPrefix = ''): string[] {
@@ -169,6 +167,17 @@ function lineEndedTextOf(text: string): string {
 }
 
 /**
+ * The board's constitution as the main line holds it; the installed default only where git confirms the main line holds no such file, so a
+ * main line git cannot read refuses the launch, naming the board's file.
+ */
+function boardConstitutionReadingOf(projectDirectory: string, mainLine: string, path: string): { path: string; reading: InstructionFileText } {
+  const onMain = mainConstitutionOf(projectDirectory, mainLine, path);
+  if (onMain.verdict === 'read') return { path, reading: { verdict: 'read', text: onMain.constitution.markdown } };
+  if (onMain.verdict === 'unreadable') return { path, reading: { verdict: 'unreadable' } };
+  return { path: CONSTITUTION_DEFAULT_PATH, reading: fileTextReadingOf(projectDirectory, mainLine, CONSTITUTION_DEFAULT_PATH) };
+}
+
+/**
  * Read whole at each launch, so a changed file, default or pipeline reaches the next launch or resume; one missing file refuses them all. An
  * empty list reads the role's built-in brief, so the agent still knows its job.
  * A pipeline agent that the open setup record serves reads the record's draft constitution, never a file, and none while nothing is drafted.
@@ -193,20 +202,22 @@ function readingFor(
       continue;
     }
     const path = appliedInstructionPathOf(entry, trackedConstitutionPath);
-    const text = fileTextOf(projectDirectory, mainLine, path);
-    if (text === null) return { verdict: 'instructions-missing', path };
-    texts.push(lineEndedTextOf(text));
-    files.push({ path, contentHash: contentHashOf(text) });
+    const read = entry.kind === 'constitution' && path !== CONSTITUTION_DEFAULT_PATH
+      ? boardConstitutionReadingOf(projectDirectory, mainLine, path)
+      : { path, reading: fileTextReadingOf(projectDirectory, mainLine, path) };
+    if (read.reading.verdict !== 'read') return { verdict: 'instructions-missing', path: read.path };
+    texts.push(lineEndedTextOf(read.reading.text));
+    files.push({ path: read.path, contentHash: contentHashOf(read.reading.text) });
   }
   return { verdict: 'read', text: texts.join('\n'), files };
 }
 
 /**
- * A constitution on main, the project's `CONSTITUTION.md` unless another path is given, its text and its blob id read from one commit of
+ * A constitution on main, the board's `forge/constitution.md` unless another path is given, its text and its blob id read from one commit of
  * the main line, so the two always belong together. A main line checked out with no commit yet holds no file, so it is absent; any other
  * main line that does not resolve, or a git that cannot answer, is unreadable, never absent.
  */
-function mainConstitutionOf(projectDirectory: string, mainLine: string, constitutionPath = CONSTITUTION_FILE_PATH): MainConstitutionReading {
+function mainConstitutionOf(projectDirectory: string, mainLine: string, constitutionPath = BOARD_CONSTITUTION_PATH): MainConstitutionReading {
   const { repositoryRoot } = projectLocationOf(projectDirectory);
   const mainTip = GitProcess.resolvedCommitOf(repositoryRoot, mainLine);
   if (mainTip !== null) return mainConstitutionAt(projectDirectory, mainTip, constitutionPath);
@@ -215,8 +226,8 @@ function mainConstitutionOf(projectDirectory: string, mainLine: string, constitu
   return { verdict: 'unreadable', problem: { code: 'main-line-unresolved', mainLine } };
 }
 
-/** A constitution at one resolved commit of the main line, the project's `CONSTITUTION.md` unless given, named by its project path. */
-function mainConstitutionAt(projectDirectory: string, mainTip: string, constitutionPath = CONSTITUTION_FILE_PATH): MainConstitutionReading {
+/** A constitution at one resolved commit of the main line, the board's `forge/constitution.md` unless given, named by its project path. */
+function mainConstitutionAt(projectDirectory: string, mainTip: string, constitutionPath = BOARD_CONSTITUTION_PATH): MainConstitutionReading {
   const constitution = projectFileOf(projectDirectory, constitutionPath);
   const blobArguments = ['rev-parse', '--verify', '--quiet', '--end-of-options', `${mainTip}:${constitution.repositoryPath}`];
   const blobRun = GitProcess.run(constitution.repositoryRoot, blobArguments);

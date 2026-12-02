@@ -64,6 +64,9 @@ import { GitProcess, type GitRun }          from './GitProcess.ts';
 import { GIT_PATHSPEC_ARGUMENT_CHARACTERS } from './constants/GitConventions.ts';
 import { GitArgumentsUtil }                 from './utils/GitArgumentsUtil.ts';
 
+/** The board's constitution as a board names it, written out: lib reads no shared constant. */
+const BOARD_CONSTITUTION_FILE = 'forge/constitution.md';
+
 const EXAMPLE_FOLDER = '.example-cache/';
 const EXAMPLE_ORIGIN = 'https://example.invalid/example-agency.git';
 const EXAMPLE_MISSING_FILE = 'CLAUDE.md';
@@ -583,6 +586,21 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     expect(recordedRun(GIT_CALL_SHAPES.COMMITS_OF_A_PATH_AT_NO_COMMIT, repositoryDirectory, absentCommitArguments).exitCode).not.toBe(0);
   });
 
+  test('a board document changed by two of three commits lists both, newest first, and a main line the repository does not hold fails', () => {
+    const repositoryDirectory = realpathSync(scratchRepository());
+    mkdirSync(join(repositoryDirectory, dirname(BOARD_CONSTITUTION_FILE)), { recursive: true });
+    const first = commitFile(repositoryDirectory, BOARD_CONSTITUTION_FILE, '# Example Agency\n').trim();
+    commitFile(repositoryDirectory, 'base.ts', 'export const base = 1;\n');
+    const tip = commitFile(repositoryDirectory, BOARD_CONSTITUTION_FILE, '# Example Agency\n\nWrite tests first.\n').trim();
+    const listed = GitProcess.run(repositoryDirectory, ['rev-list', '--end-of-options', tip, '--', BOARD_CONSTITUTION_FILE]);
+    if (listed === null) throw new Error('git rev-list could not be started');
+    const withTips = listed.standardOutput.replaceAll(tip, RECORDED_PLACEHOLDERS.SECOND_TIP).replaceAll(first, RECORDED_PLACEHOLDERS.FIRST_TIP);
+    recordAnswer(GIT_CALL_SHAPES.COMMITS_OF_A_PATH_LISTED, { ...listed, standardOutput: withTips });
+    expect(withTips).toBe(`${RECORDED_PLACEHOLDERS.SECOND_TIP}\n${RECORDED_PLACEHOLDERS.FIRST_TIP}\n`);
+    const missingLineArguments = ['rev-list', '--end-of-options', 'example-missing-line', '--', BOARD_CONSTITUTION_FILE];
+    expect(recordedRun(GIT_CALL_SHAPES.COMMITS_OF_A_PATH_AT_A_MISSING_LINE, repositoryDirectory, missingLineArguments).exitCode).not.toBe(0);
+  });
+
   test('a main line answers a missing revision\'s tree, a batch of one clean prediction, a modified checkout\'s status and its blocked fast-forward', () => {
     const repositoryDirectory = realpathSync(scratchRepository());
     gitOutputIn(repositoryDirectory, ['checkout', '-q', '-B', 'main']);
@@ -939,7 +957,8 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     // The machine's own configuration may sign every commit; the recorded repository signs none unless the case asks for a signer.
     gitOutputIn(repositoryDirectory, ['config', 'commit.gpgsign', 'false']);
     commitFile(repositoryDirectory, 'base.ts', 'export const base = 1;\n');
-    const targetTip = commitFile(repositoryDirectory, 'CONSTITUTION.md', '# Example Agency\n').trim();
+    mkdirSync(join(repositoryDirectory, dirname(BOARD_CONSTITUTION_FILE)), { recursive: true });
+    const targetTip = commitFile(repositoryDirectory, BOARD_CONSTITUTION_FILE, '# Example Agency\n').trim();
     const {
       COMMIT, FIRST_TIP, PATH, SECOND_TIP
     } = RECORDED_PLACEHOLDERS;
@@ -956,17 +975,17 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     expect(recordedIn(GIT_CALL_SHAPES.COMMIT_SIGNING_OFF, repositoryDirectory, ['config', '--bool', 'commit.gpgsign']).standardOutput).toBe('false\n');
 
     gitOutputIn(repositoryDirectory, ['worktree', 'add', '--quiet', '--detach', commitWorktree, targetTip]);
-    writeFileSync(join(commitWorktree, 'CONSTITUTION.md'), '# Example Agency\n\n- Keep the basket page fast.\n');
-    expect(recordedIn(GIT_CALL_SHAPES.STAGE_OF_A_CHANGED_PATH, commitWorktree, ['add', '--', 'CONSTITUTION.md'])).toEqual(quietSuccess);
+    writeFileSync(join(commitWorktree, BOARD_CONSTITUTION_FILE), '# Example Agency\n\n- Keep the basket page fast.\n');
+    expect(recordedIn(GIT_CALL_SHAPES.STAGE_OF_A_CHANGED_PATH, commitWorktree, ['add', '--', BOARD_CONSTITUTION_FILE])).toEqual(quietSuccess);
     expect(recordedIn(GIT_CALL_SHAPES.COMMIT_OF_A_STAGED_PATH, commitWorktree, ['commit', '--no-verify', '-q', '-m', subject])).toEqual(quietSuccess);
     const commit = gitOutputIn(commitWorktree, ['rev-parse', 'HEAD']).trim();
     const pathsArguments = ['diff', '--name-only', '--no-renames', '-z', targetTip, commit, '--'];
     const tips = { [targetTip]: FIRST_TIP, [commit]: SECOND_TIP };
-    expect(recordedIn(GIT_CALL_SHAPES.PATHS_BETWEEN_TWO_COMMITS, commitWorktree, pathsArguments, { ...tips, 'CONSTITUTION.md': PATH }).standardOutput).toBe(`${PATH}\0`);
+    expect(recordedIn(GIT_CALL_SHAPES.PATHS_BETWEEN_TWO_COMMITS, commitWorktree, pathsArguments, { ...tips, [BOARD_CONSTITUTION_FILE]: PATH }).standardOutput).toBe(`${PATH}\0`);
 
-    writeFileSync(join(repositoryDirectory, 'CONSTITUTION.md'), '# Example Agency, changed by hand\n');
+    writeFileSync(join(repositoryDirectory, BOARD_CONSTITUTION_FILE), '# Example Agency, changed by hand\n');
     const nulStatusArguments = ['status', '--porcelain=v1', '-z', '--untracked-files=all'];
-    const pathPlaceholder = { 'CONSTITUTION.md': PATH };
+    const pathPlaceholder = { [BOARD_CONSTITUTION_FILE]: PATH };
     expect(recordedIn(GIT_CALL_SHAPES.NUL_STATUS_OF_A_MODIFIED_PATH, repositoryDirectory, nulStatusArguments, pathPlaceholder).standardOutput).toBe(` M ${PATH}\0`);
     const trackedStatusArguments = ['status', '--porcelain=v1', '--untracked-files=no'];
     expect(recordedIn(GIT_CALL_SHAPES.TRACKED_STATUS_OF_A_MODIFIED_PATH, repositoryDirectory, trackedStatusArguments, pathPlaceholder).standardOutput).toBe(` M ${PATH}\n`);
@@ -975,22 +994,22 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     expect(blocked.exitCode).not.toBe(0);
     expect(blocked.standardError).toContain(PATH);
     expect(gitOutputIn(repositoryDirectory, ['rev-parse', 'HEAD']).trim()).toBe(targetTip);
-    gitOutputIn(repositoryDirectory, ['checkout', '--quiet', '--', 'CONSTITUTION.md']);
+    gitOutputIn(repositoryDirectory, ['checkout', '--quiet', '--', BOARD_CONSTITUTION_FILE]);
 
-    writeFileSync(join(commitWorktree, 'CONSTITUTION.md'), '# Example Agency\n\n- Name things in full.\n');
+    writeFileSync(join(commitWorktree, BOARD_CONSTITUTION_FILE), '# Example Agency\n\n- Name things in full.\n');
     writeFileSync(join(commitWorktree, 'base.ts'), 'export const base = 2;\n');
-    gitOutputIn(commitWorktree, ['add', '--', 'CONSTITUTION.md', 'base.ts']);
+    gitOutputIn(commitWorktree, ['add', '--', BOARD_CONSTITUTION_FILE, 'base.ts']);
     gitOutputIn(commitWorktree, ['commit', '--no-verify', '-q', '-m', subject]);
     const widerCommit = gitOutputIn(commitWorktree, ['rev-parse', 'HEAD']).trim();
     const widerArguments = ['diff', '--name-only', '--no-renames', '-z', commit, widerCommit, '--'];
-    const widerTips = { [commit]: FIRST_TIP, [widerCommit]: SECOND_TIP, 'CONSTITUTION.md': PATH };
+    const widerTips = { [commit]: FIRST_TIP, [widerCommit]: SECOND_TIP, [BOARD_CONSTITUTION_FILE]: PATH };
     const widerPaths = recordedIn(GIT_CALL_SHAPES.TWO_PATHS_BETWEEN_TWO_COMMITS, commitWorktree, widerArguments, widerTips);
-    expect(widerPaths.standardOutput).toBe(`${PATH}\0base.ts\0`);
+    expect(widerPaths.standardOutput).toBe(`base.ts\0${PATH}\0`);
 
     gitOutputIn(repositoryDirectory, ['config', 'commit.gpgsign', 'true']);
     gitOutputIn(repositoryDirectory, ['config', 'gpg.program', 'false']);
-    writeFileSync(join(commitWorktree, 'CONSTITUTION.md'), '# Example Agency\n\n- Keep every change small.\n');
-    gitOutputIn(commitWorktree, ['add', '--', 'CONSTITUTION.md']);
+    writeFileSync(join(commitWorktree, BOARD_CONSTITUTION_FILE), '# Example Agency\n\n- Keep every change small.\n');
+    gitOutputIn(commitWorktree, ['add', '--', BOARD_CONSTITUTION_FILE]);
     const unsigned = recordedIn(GIT_CALL_SHAPES.COMMIT_UNSIGNED_BY_A_FAILING_SIGNER, commitWorktree, ['commit', '--no-verify', '-q', '-m', subject]);
     expect(unsigned.exitCode).not.toBe(0);
     expect(unsigned.standardError).toContain('gpg failed to sign');

@@ -1,6 +1,6 @@
 /**
  * The control contexts commands apply with: the pipeline agent's setup messages filled with this agent adapter's names, main's
- * `CONSTITUTION.md`, the adapter's billing ways and the words of a track-merge ticket. The command line reads the live Hephaestus from the
+ * `forge/constitution.md`, the adapter's billing ways and the words of a track-merge ticket. The command line reads the live Hephaestus from the
  * newest lock; inside Hephaestus no other Hephaestus owns the board.
  */
 import type { AgentAdapter }                   from '../src/lib/agent-launch/AgentAdapter.ts';

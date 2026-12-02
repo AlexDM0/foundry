@@ -162,7 +162,7 @@ function startedAgentOf(changed: PipelineSetupChanged, change: BoardTransaction)
   return { setup: attached.setup, logged: [...changed.logged, ...launched.logged] };
 }
 
-/** Main's `CONSTITUTION.md`, `null` when main holds none; a read git cannot answer refuses, since a guess would hide a change on main. */
+/** Main's `forge/constitution.md`, `null` when main holds none; a read git cannot answer refuses, since a guess would hide a change on main. */
 function mainConstitutionOf(change: BoardTransaction, context: ControlContext): MainConstitution | null {
   const reading = context.mainConstitutionOf(change.workspace.rootDirectory);
   if (reading.verdict === 'unreadable') throw new OperationRefusal('unrepaired', { kind: 'main-constitution-unreadable', problem: reading.problem });
@@ -181,7 +181,7 @@ function openingConstitutionOf(change: BoardTransaction, context: ControlContext
 }
 
 /**
- * The chosen agent starts a first setup, which opens on main's `CONSTITUTION.md` too, so its Apply never writes over a file unseen. With no billing
+ * The chosen agent starts a first setup, which opens on main's `forge/constitution.md` too, so its Apply never writes over a file unseen. With no billing
  * the record opens at the billing step, whose Continue launches the agent. A stored record that cannot be read, such as one of an older format, is
  * started over first, as User's start over would.
  */

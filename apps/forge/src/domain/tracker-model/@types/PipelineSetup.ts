@@ -111,7 +111,7 @@ export interface ConstitutionDraft {
   markdown:    string;
   annotations: SourceAnnotation[];
   draftedFrom: ConstitutionSources;
-  /** Main's blob of `CONSTITUTION.md` when the record opened; null when main had no such file. */
+  /** Main's blob of `forge/constitution.md` when the record opened; null when main had no such file. */
   baseBlob:    string | null;
   revision:    number;
 }
@@ -175,7 +175,7 @@ export interface ApplyRefusal {
   gitFailure: string | null;
 }
 
-/** Stage 1 of an Apply, waiting for the Airlock's commit of `CONSTITUTION.md` before the pipeline is stored. */
+/** Stage 1 of an Apply, waiting for the Airlock's commit of `forge/constitution.md` before the pipeline is stored. */
 export interface ApplyRequest {
   draftRevision: number;
   resumesBoard:  boolean;
@@ -288,7 +288,7 @@ export type PipelineSetupReading =
   | { verdict: 'readable'; setup: PipelineSetup }
   | { verdict: 'malformed'; problem: PipelineSetupProblem };
 
-/** Main's `CONSTITUTION.md`: its repository path, its text byte for byte and its blob id. */
+/** Main's `forge/constitution.md`: its repository path, its text byte for byte and its blob id. */
 export interface MainConstitution {
   path:     string;
   markdown: string;
@@ -301,15 +301,15 @@ export type MainConstitutionProblem =
   | { readonly code: 'git-not-started'; readonly gitArguments: readonly string[] }
   | { readonly code: 'git-exited'; readonly gitArguments: readonly string[]; readonly exitCode: number; readonly gitMessage: string };
 
-/** Main's `CONSTITUTION.md` as git answers for it: no such file, its text and blob, or a read git could not answer. */
+/** Main's `forge/constitution.md` as git answers for it: no such file, its text and blob, or a read git could not answer. */
 export type MainConstitutionReading =
   | { verdict: 'absent' }
   | { verdict: 'read'; constitution: MainConstitution }
   | { verdict: 'unreadable'; problem: MainConstitutionProblem };
 
-/** What main holds when an Apply reads it: its `CONSTITUTION.md`. */
+/** What main holds when an Apply reads it: its `forge/constitution.md`. */
 export interface ApplyMainReading {
-  /** Null when main holds no `CONSTITUTION.md`. */
+  /** Null when main holds no `forge/constitution.md`. */
   mainConstitution: MainConstitution | null;
 }
 
@@ -359,7 +359,7 @@ export type PipelineSetupOpening =
 export interface PipelineSetupOpeningFacts {
   billing:                    PipelineBilling | null;
   replacesUnreadablePipeline: boolean;
-  /** Null when main holds no `CONSTITUTION.md`. */
+  /** Null when main holds no `forge/constitution.md`. */
   mainConstitution:           MainConstitution | null;
   /** The stored annotations of main's text, only when their blob id is main's; else empty. */
   storedAnnotations:          readonly SourceAnnotation[];

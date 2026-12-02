@@ -1,11 +1,12 @@
 /**
- * The scope checks on a conflict resolution of a tracker in a project folder (the data folders, the project's folder and its reach, the
- * agent configuration): each judges only what the resolution changed against git's automatic merge, and a tracker at the root asks git
+ * The scope checks on a conflict resolution of a tracker in a project folder (the data folders, the board's documents, the project's folder
+ * and its reach, the agent configuration): each judges only what the resolution changed against git's automatic merge, and a tracker at the root asks git
  * nothing. Git states come from `src/lib/git/RecordedGitScenarios.integration.spec.ts`; an unrecorded call fails the case.
  */
 import { afterEach, beforeEach, expect } from 'bun:test';
 
 import type { MergeSides }                                from '../../adapters/merge-sides/MergeSidesIngestion.ts';
+import { BOARD_CONSTITUTION_PATH }                        from '../../shared/constants/BoardDocuments.ts';
 import { PRODUCT_NAMES }                                  from '../../shared/constants/ProductNames.ts';
 import { fakeAgentAdapter }                               from '../../testing/FakeAgentAdapter.ts';
 import { useRecordedGit }                                 from '../../testing/RecordedGit.ts';
@@ -57,6 +58,12 @@ testWhenGitIsRecorded('the same resolution is in scope once the reach names the 
 testWhenGitIsRecorded('a resolution that added a data folder file is refused by V5 before the reach is judged', () => {
   expect(scopeVerdictIn(GIT_SCENARIOS.RESOLUTION_CHANGES_CHECKED_FILES, { projectPrefix: PROJECT_PREFIX, reach: [] }))
     .toEqual({ verdict: 'refused', reason: 'data-folder-touched', facts: [`${PRODUCT_NAMES.DATA_FOLDER}/progress.json`] });
+});
+
+testWhenGitIsRecorded('a resolution that added the project\'s forge/constitution.md is refused by V20, whatever the reach names', () => {
+  const boardDocument = `${PROJECT_PREFIX}/${BOARD_CONSTITUTION_PATH}`;
+  expect(scopeVerdictIn(GIT_SCENARIOS.RESOLVED_BESIDE_A_BOARD_DOCUMENT, { projectPrefix: PROJECT_PREFIX, reach: [`/${RESOLVED_FILE}`] }))
+    .toEqual({ verdict: 'refused', reason: 'board-document-changed', facts: [boardDocument] });
 });
 
 testWhenGitIsRecorded('a resolution that added .claude/ inside the project\'s folder is refused by V13', () => {
