@@ -481,3 +481,40 @@ here: the package, the question, the options, the reading built, and why.
   route cannot be served without its wiring in the page server, nor recorded without its registration, and every commit must be green.
 - **The recording of a forge from before system versions.** Built: retaken with a scratch clone of `202fd249b^`, as 0.E did; it answers
   the same install version 28 and code as before.
+
+## 1.I
+
+- **Which board shows view mode.** Options: view mode only where the board's record carries an applied version; view mode in place
+  of the live flow wherever a pipeline is readable. Built: view mode wherever the record's applied version is not `absent`, its
+  `older` or `malformed` reading said in a banner; a board whose record is absent but whose old `applied` reads still shows today's
+  live flow. Why: forge 6.0 always fills both, so a real board always reaches view mode, and the board shell's spec and the painted
+  B1 boards, whose files 1.I does not own, still read the old live flow (`lines/1-I-unowned.md`, item 4); 9.A removes it.
+- **The head's "Artifacts", "Board artifacts" and "Gates".** Options: draw them now, leading nowhere; leave them out until their
+  panels exist. Built: left out. Why: their panels are stage 2's (PV3, PV7) and stage 6's (PV4), and a control that opens nothing
+  is worse than none.
+- **What "Edit pipeline" and "Continue editing" open.** Options: the draft's edit mode, which 1.J builds; today's edit mode,
+  started by `pipeline-update-start`. Built: today's, at `pipeline/edit`, so the button works between S1-I and S1-J
+  (`lines/1-I-to-1-J.md`, item 1).
+- **"Help" in Gaia's top bar.** The brand bar is the shell's, which no stage 1 package owns. Built: the key "?" and the panel; the
+  bar's button is put to the workflow (`lines/1-I-unowned.md`, item 1).
+- **An earlier version's address.** Options: view state only; a route. Built: `#forge/<trackerId>/pipeline/version/<n>`, so a
+  reload and the back button keep it; the applied version's own number shows view mode as it is.
+- **The Details of what stage 1's record holds.** Built: "Work done by" for every row ("Agent · Opus · high", "You",
+  "Hephaestus"), a gate step's "Gates" as mono chips in run order ("None placed" when empty), Re-review's "Runs when", Airlock merge's
+  "Re-review after a conflict" ("Review is off for this board" with Review off), and the two rows without a setting under "What it
+  does". Why: the specification's Details show the dialog's settings, and stage 1's record holds no instructions, context, delivers,
+  network or bound for a step; no entry is drawn for a setting stage 1 does not run.
+- **A step that is off in view mode.** Options: muted ink alone; muted ink with "Off". Built: muted, with the tag "Off" and no
+  Details. Why: view mode has no switch, so "Off" would otherwise not be said to assistive technology, and the help panel names it.
+- **When a version was applied.** Built: the footer says "just now" within a minute, the clock on the viewer's day, else "21
+  November, 11:40"; the menu says "Applied 21 November, 11:40", "Applied at setup, 3 November" for the setup's version, and "Rolled
+  back to version 1, …" for a rollback, which the specification does not draw. Why: a rollback's version copies another, and the menu
+  is where that is looked for.
+- **"More for this pipeline" opens upward.** The library's `Menu` opens only downward, so in the bottom bar its items fell off the
+  page. Built: the view's own popover over its trigger, with the library's dismissal, in the board's classes; a placement above for
+  the library's `Menu` is put to its owner (`lines/1-I-unowned.md`, item 3), and 1.J's footer needs the same.
+- **The help panel's place.** Built: the library's side panel over the page's right edge, as 1.H's `PipelineSidePanel` is, not a
+  column beside the phases. Listed in the specification's "Deviations".
+- **The key "?".** Built: it opens and closes the panel anywhere on the page but in a field, Escape closes it too. Why: the
+  specification gives "?" with `aria-keyshortcuts`; typing "?" into a field must stay typing.
+- **1.G's line in `PipelineFixture.ts`.** Accepted as made: the absent record is the base, and 1.I's fixtures `view-mode*` fill it.
