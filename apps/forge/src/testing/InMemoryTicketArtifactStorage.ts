@@ -1,6 +1,7 @@
 /** A storage of tickets' artifacts held in memory: the second subject of the port's contract, and a storage for specs that need no folder. */
 import type { StorageReachability }   from '../domain/tracker-model/@types/TicketArtifact.ts';
 import type { TicketArtifactStorage } from '../services/artifact-storage/TicketArtifactStorage.ts';
+import { ArtifactVersionUtil }        from '../shared/utils/ArtifactVersionUtil.ts';
 
 interface HeldTicket {
   versionsByFileName: Map<string, Map<string, Uint8Array>>;
@@ -10,6 +11,10 @@ interface HeldTicket {
 export interface InMemoryTicketArtifactStorageOptions {
   adapterId?:    string;
   reachability?: StorageReachability;
+}
+
+function notAVersion(version: string): { verdict: 'unreachable'; reason: string } {
+  return { verdict: 'unreachable', reason: `"${version}" is not a version this storage can hold` };
 }
 
 export function createInMemoryTicketArtifactStorage(options: InMemoryTicketArtifactStorageOptions = {}): TicketArtifactStorage {
@@ -32,6 +37,7 @@ export function createInMemoryTicketArtifactStorage(options: InMemoryTicketArtif
       ticketNumber, fileName, version, content
     }) => {
       if (reachability.verdict === 'unreachable') return reachability;
+      if (!ArtifactVersionUtil.versionIsWellFormed(version)) return notAVersion(version);
       const versions = heldTicketOf(ticketNumber).versionsByFileName.get(fileName) ?? new Map<string, Uint8Array>();
       if (!versions.has(version)) versions.set(version, content.slice());
       heldTicketOf(ticketNumber).versionsByFileName.set(fileName, versions);
@@ -46,11 +52,12 @@ export function createInMemoryTicketArtifactStorage(options: InMemoryTicketArtif
 
     readArtifactVersion: async ({ ticketNumber, fileName, version }) => {
       if (reachability.verdict === 'unreachable') return reachability;
+      if (!ArtifactVersionUtil.versionIsWellFormed(version)) return notAVersion(version);
       const content = ticketsByNumber.get(ticketNumber)?.versionsByFileName.get(fileName)?.get(version);
       return content === undefined ? { verdict: 'absent' } : { verdict: 'read', content: content.slice() };
     },
 
-    readTicketRecord: async (ticketNumber) => {
+    readStoredTicketRecord: async (ticketNumber) => {
       if (reachability.verdict === 'unreachable') return reachability;
       const record = ticketsByNumber.get(ticketNumber)?.record ?? null;
       return record === null ? { verdict: 'absent' } : { verdict: 'read', content: record.slice() };
@@ -68,6 +75,6 @@ export function createInMemoryTicketArtifactStorage(options: InMemoryTicketArtif
       return { verdict: 'written' };
     },
 
-    locationOf: () => null,
+    storedLocationOf: () => null,
   };
 }

@@ -48,7 +48,11 @@ test('a ticket\'s record is its folder\'s meta.json and each version a file name
   await storage.writeTicketRecord({ ticketNumber: TICKET, content: bytesOf('{}') });
   expect(readdirSync(ticketFolder()).sort()).toEqual(['artifacts', 'meta.json']);
   expect(readdirSync(join(ticketFolder(), 'artifacts', 'plan.md'))).toEqual([`${plan.version}.md`]);
-  expect(storage.locationOf(TICKET)).toBe(ticketFolder());
+  expect(storage.storedLocationOf(TICKET)).toBe(ticketFolder());
+});
+
+test('the files storage is always reachable', async () => {
+  expect(await storage.reachability()).toEqual({ verdict: 'reachable' });
 });
 
 test('an extension longer than 16 bytes is left off a version\'s file, and the version still lists and reads', async () => {
@@ -69,8 +73,8 @@ test('a name or a ticket number that would leave the ticket\'s folder is refused
   for (const fileName of ['..', '.', '', 'a/b.md', 'a\\b.md']) {
     expect((await storage.writeArtifactVersion(versionWrite(fileName, 'x'))).verdict).toBe('unreachable');
   }
-  expect((await storage.readTicketRecord('../003')).verdict).toBe('unreachable');
-  expect(storage.locationOf('../003')).toBeNull();
+  expect((await storage.readStoredTicketRecord('../003')).verdict).toBe('unreachable');
+  expect(storage.storedLocationOf('../003')).toBeNull();
   expect(existsSync(join(dataFolder, 'tickets'))).toBe(false);
 });
 

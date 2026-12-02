@@ -35,8 +35,15 @@ interface Scene {
   calls:     string[];
 }
 
-/** An in-memory storage whose every call is noted, so a spec can read the order of the writes. */
-function sceneOf(storageIdOfTicket: (ticketNumber: string) => string = () => STORAGE_ID, storage = createInMemoryTicketArtifactStorage()): Scene {
+const UNFILED_TICKET = '005';
+
+/** Two filed tickets on an in-memory storage whose every later call is noted, so a spec can read the order of the writes. */
+async function sceneOf(storageIdOfTicket: (ticketNumber: string) => string = () => STORAGE_ID, storage = createInMemoryTicketArtifactStorage()): Promise<Scene> {
+  const filing = createTicketArtifacts({ storages: [storage], storageIdOfTicket: () => storage.adapterId });
+  const filedTickets = [TICKET, OTHER_TICKET].map((ticketNumber) => ({
+    ticketNumber, startsRecord: true, versions: [], entries: []
+  }));
+  await filing.performArtifactWrites({ tickets: filedTickets, removedTickets: [] }, { standingOfFile: () => 'at-its-step', commitHold: () => undefined });
   const calls: string[] = [];
   const noted = new Proxy(storage, {
     get(target, property, receiver) {
@@ -84,7 +91,7 @@ async function deliver(scene: Scene, queued: QueuedTicketArtifactWrites): Promis
 
 describe('reading a file', () => {
   test('without a version it reads the current one, and with one it reads any version the record names', async () => {
-    const scene = sceneOf();
+    const scene = await sceneOf();
     await deliver(scene, delivery(TICKET, { 'plan.md': 'first plan' }));
     await deliver(scene, delivery(TICKET, { 'plan.md': 'second plan' }));
 
@@ -94,16 +101,21 @@ describe('reading a file', () => {
     expect(earlier.verdict === 'read' ? textOf(earlier.content) : earlier).toBe('first plan');
   });
 
-  test('a file never delivered, a version the record does not name and a ticket with no record read as not delivered', async () => {
-    const scene = sceneOf();
+  test('a file never delivered and a version the record does not name read as not delivered', async () => {
+    const scene = await sceneOf();
     await deliver(scene, delivery(TICKET, { 'plan.md': 'plan' }));
     expect(await scene.artifacts.readArtifact({ ticketNumber: TICKET, fileName: 'spec.md' })).toEqual({ verdict: 'not-delivered' });
     expect(await scene.artifacts.readArtifact({ ticketNumber: TICKET, fileName: 'plan.md', version: versionOf('other') })).toEqual({ verdict: 'not-delivered' });
     expect(await scene.artifacts.readArtifact({ ticketNumber: OTHER_TICKET, fileName: 'plan.md' })).toEqual({ verdict: 'not-delivered' });
   });
 
+  test('a ticket whose record is gone reads as its record unusable, never as not delivered', async () => {
+    const scene = await sceneOf();
+    expect(await scene.artifacts.readArtifact({ ticketNumber: UNFILED_TICKET, fileName: 'plan.md' })).toEqual({ verdict: 'record-unusable', reading: { verdict: 'absent' } });
+  });
+
   test('a withdrawn file reads as withdrawn, and its versions stay readable', async () => {
-    const scene = sceneOf();
+    const scene = await sceneOf();
     await deliver(scene, delivery(TICKET, { 'notes-a.md': 'notes' }));
     await deliver(scene, { ...delivery(TICKET, {}), entries: [withdrawalEntry('notes-a.md')] });
     expect(await scene.artifacts.readArtifact({ ticketNumber: TICKET, fileName: 'notes-a.md' })).toEqual({ verdict: 'withdrawn', lastVersion: versionOf('notes') });
@@ -112,9 +124,7 @@ describe('reading a file', () => {
   });
 
   test('stored content that does not hash to its version, or no content under it, reads as damaged', async () => {
-    const scene = sceneOf();
-    await deliver(scene, delivery(TICKET, { 'plan.md': 'plan', 'spec.md': 'spec' }));
-    await scene.storage.removeTicket(TICKET);
+    const scene = await sceneOf();
     await scene.storage.writeArtifactVersion({
       ticketNumber: TICKET, fileName: 'plan.md', version: versionOf('plan'), content: bytesOf('changed by hand')
     });
@@ -127,9 +137,9 @@ describe('reading a file', () => {
   });
 
   test('a record changed by hand reads as damaged, and every file of the ticket as its record unusable', async () => {
-    const scene = sceneOf();
+    const scene = await sceneOf();
     await deliver(scene, delivery(TICKET, { 'plan.md': 'plan' }));
-    const stored = await scene.storage.readTicketRecord(TICKET);
+    const stored = await scene.storage.readStoredTicketRecord(TICKET);
     const storedText = stored.verdict === 'read' ? textOf(stored.content) : '';
     await scene.storage.writeTicketRecord({ ticketNumber: TICKET, content: bytesOf(storedText.replace('"byteCount": 4', '"byteCount": 5')) });
 
@@ -139,19 +149,19 @@ describe('reading a file', () => {
   });
 
   test('a storage that is not installed or cannot be reached answers unreachable, and has no folder to open', async () => {
-    const notInstalled = sceneOf(() => 'remote');
+    const notInstalled = await sceneOf(() => 'remote');
     const notInstalledAnswer = { verdict: 'unreachable', reason: 'the storage "remote" is not installed on this machine' } as const;
     expect(await notInstalled.artifacts.readArtifact({ ticketNumber: TICKET, fileName: 'plan.md' })).toEqual(notInstalledAnswer);
     expect(notInstalled.artifacts.locationOf(TICKET)).toBeNull();
 
-    const unreachable = sceneOf(undefined, createInMemoryTicketArtifactStorage({ reachability: { verdict: 'unreachable', reason: 'offline' } }));
+    const unreachable = await sceneOf(undefined, createInMemoryTicketArtifactStorage({ reachability: { verdict: 'unreachable', reason: 'offline' } }));
     expect(await unreachable.artifacts.readTicketRecord(TICKET)).toEqual({ verdict: 'unreachable', reason: 'offline' });
   });
 });
 
 describe('the files of a run', () => {
   test('each current file a name matches is served once, at its version, a name\'s letter case and a star matching too', async () => {
-    const scene = sceneOf();
+    const scene = await sceneOf();
     await deliver(scene, delivery(TICKET, { 'Plan.md': 'plan', 'notes-a.md': 'a', 'notes-b.md': 'b' }));
     const notesEntry = versionEntry('code-approval-notes-1.md', '', { kind: 'kept-by-forge', rowId: 'approve-code' });
     await deliver(scene, { ...delivery(TICKET, { 'code-approval-notes-1.md': '' }), entries: [notesEntry] });
@@ -168,15 +178,10 @@ describe('the files of a run', () => {
   });
 
   test('a name that matches no current file is unmatched, a withdrawn file among them, and a damaged file is named and not served', async () => {
-    const scene = sceneOf();
-    await deliver(scene, delivery(TICKET, { 'spec.md': 'spec', 'notes-a.md': 'a' }));
+    const scene = await sceneOf();
+    await deliver(scene, delivery(TICKET, { 'notes-a.md': 'a' }));
     await deliver(scene, { ...delivery(TICKET, {}), entries: [withdrawalEntry('notes-a.md')] });
-    await scene.storage.writeArtifactVersion({
-      ticketNumber: OTHER_TICKET, fileName: 'x', version: versionOf('x'), content: bytesOf('x')
-    });
-    await scene.storage.removeTicket(TICKET);
-    const entriesKept = [versionEntry('spec.md', 'spec'), withdrawalEntry('notes-a.md'), versionEntry('plan.md', 'plan')];
-    await deliver(scene, { ...delivery(TICKET, { 'plan.md': 'plan' }), entries: entriesKept });
+    await deliver(scene, { ...delivery(TICKET, { 'plan.md': 'plan' }), entries: [versionEntry('spec.md', 'spec'), versionEntry('plan.md', 'plan')] });
 
     const reading = await scene.artifacts.readFilesForRun({ ticketNumber: TICKET, namedFiles: ['spec.md', 'notes-a.md', 'risks.md', 'plan.md'] });
     expect(reading).toEqual({
@@ -189,32 +194,32 @@ describe('the files of a run', () => {
     });
   });
 
-  test('a ticket with no record yet has no file to serve, and every name is unmatched', async () => {
-    expect(await sceneOf().artifacts.readFilesForRun({ ticketNumber: TICKET, namedFiles: ['ticket.md'] })).toEqual({
-      files: [], unmatched: ['ticket.md'], damaged: [], heldBy: null,
+  test('a ticket whose record is gone is held and serves nothing', async () => {
+    expect(await (await sceneOf()).artifacts.readFilesForRun({ ticketNumber: UNFILED_TICKET, namedFiles: ['ticket.md'] })).toEqual({
+      files: [], unmatched: [], damaged: [], heldBy: { verdict: 'record-unusable', reading: { verdict: 'absent' } },
     });
   });
 
   test('a damaged record, or a storage not installed, holds the ticket and serves nothing', async () => {
-    const scene = sceneOf();
+    const scene = await sceneOf();
     await scene.storage.writeTicketRecord({ ticketNumber: TICKET, content: bytesOf('not json') });
     const damaged = await scene.artifacts.readFilesForRun({ ticketNumber: TICKET, namedFiles: ['plan.md'] });
     expect(damaged.heldBy?.verdict).toBe('record-unusable');
     expect(damaged.files).toEqual([]);
 
-    const notInstalled = await sceneOf(() => 'remote').artifacts.readFilesForRun({ ticketNumber: TICKET, namedFiles: ['plan.md'] });
+    const notInstalled = await (await sceneOf(() => 'remote')).artifacts.readFilesForRun({ ticketNumber: TICKET, namedFiles: ['plan.md'] });
     expect(notInstalled.heldBy).toEqual({ verdict: 'unreachable', reason: 'the storage "remote" is not installed on this machine' });
   });
 });
 
 describe('the writes of a hold', () => {
   test('content goes first, then each ticket\'s record whole, then the hold\'s own write, then the removals', async () => {
-    const scene = sceneOf();
+    const scene = await sceneOf();
     const queue: QueuedArtifactWrites = { tickets: [delivery(TICKET, { 'plan.md': 'plan' }), delivery(OTHER_TICKET, { 'spec.md': 'spec' })], removedTickets: ['005'] };
     expect(await scene.artifacts.performArtifactWrites(queue, holdOf('at-its-step', scene.calls))).toEqual({ verdict: 'written' });
     expect(scene.calls).toEqual([
-      'readTicketRecord',
-      'readTicketRecord',
+      'readStoredTicketRecord',
+      'readStoredTicketRecord',
       'writeArtifactVersion plan.md',
       'writeArtifactVersion spec.md',
       'writeTicketRecord',
@@ -225,7 +230,7 @@ describe('the writes of a hold', () => {
   });
 
   test('entries are appended to the record as it stands', async () => {
-    const scene = sceneOf();
+    const scene = await sceneOf();
     await deliver(scene, delivery(TICKET, { 'plan.md': 'plan' }));
     await deliver(scene, delivery(TICKET, { 'spec.md': 'spec' }));
     const reading = await scene.artifacts.readTicketRecord(TICKET);
@@ -234,7 +239,7 @@ describe('the writes of a hold', () => {
 
   test('a file the standing marks before or past its step is refused, and nothing is written', async () => {
     for (const standing of ['before-its-step', 'past-its-step'] as const) {
-      const scene = sceneOf();
+      const scene = await sceneOf();
       const outcome = await scene.artifacts.performArtifactWrites({ tickets: [delivery(TICKET, { 'plan.md': 'plan' })], removedTickets: [] }, holdOf(standing, scene.calls));
       expect(outcome).toEqual({ verdict: 'not-at-its-step', ticketNumber: TICKET, fileName: 'plan.md' });
       expect(scene.calls).toEqual([]);
@@ -242,7 +247,7 @@ describe('the writes of a hold', () => {
   });
 
   test('a withdrawal is a change to its file and is judged by its standing too', async () => {
-    const scene = sceneOf();
+    const scene = await sceneOf();
     const standingOfFile = (_ticketNumber: string, fileName: string): ArtifactStepStandingKind => (fileName === 'notes-a.md' ? 'past-its-step' : 'at-its-step');
     const outcome = await scene.artifacts.performArtifactWrites(
       { tickets: [{ ...delivery(TICKET, { 'plan.md': 'plan' }, [withdrawalEntry('notes-a.md')]) }], removedTickets: [] },
@@ -252,7 +257,7 @@ describe('the writes of a hold', () => {
   });
 
   test('a version over 64 MiB is refused, one of exactly 64 MiB is stored', async () => {
-    const scene = sceneOf();
+    const scene = await sceneOf();
     const oversized = new Uint8Array(LARGEST_STORED_FILE_BYTES + 1);
     const tooLarge = await scene.artifacts.performArtifactWrites({
       tickets:        [{ ...delivery(TICKET, {}), versions: [{ fileName: 'report.bin', version: ArtifactVersionUtil.versionOf(oversized), content: oversized }] }],
@@ -271,23 +276,41 @@ describe('the writes of a hold', () => {
   });
 
   test('a damaged record is never overwritten, and the hold is not written', async () => {
-    const scene = sceneOf();
+    const scene = await sceneOf();
     await scene.storage.writeTicketRecord({ ticketNumber: TICKET, content: bytesOf('{}') });
     const outcome = await scene.artifacts.performArtifactWrites({ tickets: [delivery(TICKET, { 'plan.md': 'plan' })], removedTickets: [] }, holdOf('at-its-step', scene.calls));
     expect(outcome).toEqual({ verdict: 'record-unusable', ticketNumber: TICKET, reading: { verdict: 'damaged', problem: { code: 'missing', field: 'formatVersion' } } });
-    expect(scene.calls).toEqual(['readTicketRecord']);
-    expect(await scene.storage.readTicketRecord(TICKET)).toEqual({ verdict: 'read', content: bytesOf('{}') });
+    expect(scene.calls).toEqual(['readStoredTicketRecord']);
+    expect(await scene.storage.readStoredTicketRecord(TICKET)).toEqual({ verdict: 'read', content: bytesOf('{}') });
+  });
+
+  test('a ticket whose record is gone is refused, and no fresh record is started in its place', async () => {
+    const scene = await sceneOf();
+    const queue = { tickets: [delivery(UNFILED_TICKET, { 'plan.md': 'plan' })], removedTickets: [] };
+    const outcome = await scene.artifacts.performArtifactWrites(queue, holdOf('at-its-step', scene.calls));
+    expect(outcome).toEqual({ verdict: 'record-unusable', ticketNumber: UNFILED_TICKET, reading: { verdict: 'absent' } });
+    expect(scene.calls).toEqual(['readStoredTicketRecord']);
+  });
+
+  test('a version that is not the hash of its bytes is refused before anything is written', async () => {
+    const scene = await sceneOf();
+    const misnamed = { ...delivery(TICKET, {}), versions: [{ fileName: 'plan.md', version: versionOf('plan'), content: bytesOf('other bytes') }] };
+    const outcome = await scene.artifacts.performArtifactWrites({ tickets: [misnamed], removedTickets: [] }, holdOf('at-its-step', scene.calls));
+    expect(outcome).toEqual({
+      verdict: 'version-differs-from-content', ticketNumber: TICKET, fileName: 'plan.md', version: versionOf('plan')
+    });
+    expect(scene.calls).toEqual([]);
   });
 
   test('a storage that is not installed stops the writes before any', async () => {
-    const scene = sceneOf(() => 'remote');
+    const scene = await sceneOf(() => 'remote');
     const outcome = await scene.artifacts.performArtifactWrites({ tickets: [delivery(TICKET, { 'plan.md': 'plan' })], removedTickets: [] }, holdOf('at-its-step', scene.calls));
     expect(outcome).toEqual({ verdict: 'unreachable', ticketNumber: TICKET, reason: 'the storage "remote" is not installed on this machine' });
     expect(scene.calls).toEqual([]);
   });
 
   test('starting a record at filing removes a record a crash left under that number and writes the new one in its place', async () => {
-    const scene = sceneOf();
+    const scene = await sceneOf();
     await deliver(scene, delivery(TICKET, { 'leftover.md': 'leftover' }));
     const filing = await scene.artifacts.performArtifactWrites({ tickets: [{ ...delivery(TICKET, {}), startsRecord: true }], removedTickets: [] }, holdOf());
     expect(filing).toEqual({ verdict: 'written' });

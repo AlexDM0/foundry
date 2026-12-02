@@ -611,8 +611,18 @@ here: the package, the question, the options, the reading built, and why.
 - **A queued write to a ticket whose record cannot be used.** 2A's outcomes have no answer for it, since the Board holds
   such a ticket first. Built: the outcome `record-unusable` with the reading, and nothing is written. Why: a damaged
   record is never overwritten.
-- **A queued write to a ticket with no record that does not start one.** Built: written as a record with no earlier
-  entries. Why: only a ticket filed before 2.D can lack one, and 2.D refuses such a tracker whole as older.
+- **A ticket with no record that does not start one** (a queued write, a read, a run's files). Options: a fresh record
+  with no earlier entries, and `not-delivered` on a read; damage. Built: damage. A queued write answers `record-unusable`
+  with the reading `absent` and writes nothing; `readArtifact` answers `record-unusable`; `readFilesForRun` holds the
+  ticket. Why: from 2.D every filing writes the ticket's record, so a filed ticket with none had it removed outside
+  forge, which decision 77 reports as damage and decision 182 holds; a fresh record would drop its files and sign-offs
+  in silence. Corrected after the first review round.
+- **A queued version that is not the hash of its bytes.** Built: the outcome `version-differs-from-content`, judged
+  before anything is written. Why: a stored version is never rewritten, so wrong bytes under a version would stay
+  damaged for good.
+- **A second writing of one run's read copies.** Options: replace the folder; refuse. Built: refused as `unwritable`;
+  a run writes its copies once, into a folder the call creates. Why: a replaced copy may be open in the run's agent,
+  and a new folder needs no atomic write. A crash's leftovers go with `removeReadCopiesOfTicket` before the next run.
 - **The record's problems** (2A section 5.2 names `not-json`, `field-invalid`, `seal-differs`, `names-another-ticket`).
   Built: the stored-file problems the pipeline's records share (`StoredRecordProblem.ts`), each naming its field, with
   `not-a-version`, `seal-differs` and `names-another-ticket`. A format version below 1 reads `older-format`; one above it,

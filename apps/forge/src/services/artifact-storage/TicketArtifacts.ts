@@ -92,7 +92,7 @@ export function createTicketArtifacts(options: TicketArtifactsOptions): TicketAr
   async function readTicketRecord(ticketNumber: TicketNumber): Promise<TicketRecordReading> {
     const storage = storageOf(ticketNumber);
     if ('verdict' in storage) return storage;
-    const stored = await storage.readTicketRecord(ticketNumber);
+    const stored = await storage.readStoredTicketRecord(ticketNumber);
     if (stored.verdict !== 'read') return stored;
     return new TicketRecordIngestion(stored.content, ticketNumber).read();
   }
@@ -113,7 +113,6 @@ export function createTicketArtifacts(options: TicketArtifactsOptions): TicketAr
     const storage = storageOf(ticketNumber);
     if ('verdict' in storage) return storage;
     const recordReading = await readTicketRecord(ticketNumber);
-    if (recordReading.verdict === 'absent') return { verdict: 'not-delivered' };
     if (recordReading.verdict !== 'read') return recordReading.verdict === 'unreachable' ? recordReading : { verdict: 'record-unusable', reading: recordReading };
     const { entries } = recordReading.record;
     if (version !== undefined) {
@@ -134,9 +133,9 @@ export function createTicketArtifacts(options: TicketArtifactsOptions): TicketAr
     if ('verdict' in storage) return held(storage);
     const recordReading = await readTicketRecord(request.ticketNumber);
     if (recordReading.verdict === 'unreachable') return held(recordReading);
-    if (recordReading.verdict === 'damaged' || recordReading.verdict === 'older-format') return held({ verdict: 'record-unusable', reading: recordReading });
+    if (recordReading.verdict !== 'read') return held({ verdict: 'record-unusable', reading: recordReading });
 
-    const currentEntries = [...currentFileStatesOf(recordReading.verdict === 'read' ? recordReading.record.entries : []).values()]
+    const currentEntries = [...currentFileStatesOf(recordReading.record.entries).values()]
       .flatMap((state) => (state.kind === 'current' ? [state.entry] : []))
       .sort((a, b) => a.fileName.localeCompare(b.fileName));
     const matchedEntries = new Set<ArtifactVersionEntry>();
@@ -172,7 +171,10 @@ export function createTicketArtifacts(options: TicketArtifactsOptions): TicketAr
     })));
   }
 
-  /** What `performArtifactWrites` judges before it writes anything: every storage there, every version small enough, every file at its step. */
+  /**
+   * What `performArtifactWrites` judges before it writes anything: every storage there, every version small enough and named by the hash of
+   * its bytes, since a stored version is never rewritten, and every file at its step.
+   */
   function firstRefusalOf(queue: QueuedArtifactWrites, hold: ArtifactWritesOfAHold): ArtifactWritesOutcome | null {
     for (const ticket of queue.tickets) {
       const storage = storageOf(ticket.ticketNumber);
@@ -180,6 +182,10 @@ export function createTicketArtifacts(options: TicketArtifactsOptions): TicketAr
       const oversized = ticket.versions.find((version) => version.content.byteLength > LARGEST_STORED_FILE_BYTES);
       if (oversized !== undefined) return {
         verdict: 'too-large', ticketNumber: ticket.ticketNumber, fileName: oversized.fileName, byteCount: oversized.content.byteLength
+      };
+      const misnamed = ticket.versions.find((version) => ArtifactVersionUtil.versionOf(version.content) !== version.version);
+      if (misnamed !== undefined) return {
+        verdict: 'version-differs-from-content', ticketNumber: ticket.ticketNumber, fileName: misnamed.fileName, version: misnamed.version
       };
       const changedFileNames = [
         ...ticket.versions.map((version) => version.fileName),
@@ -199,10 +205,9 @@ export function createTicketArtifacts(options: TicketArtifactsOptions): TicketAr
     for (const ticket of queue.tickets.filter((queued) => !queued.startsRecord)) {
       const recordReading = await readTicketRecord(ticket.ticketNumber);
       if (recordReading.verdict === 'unreachable') return { ...recordReading, ticketNumber: ticket.ticketNumber };
-      if (recordReading.verdict === 'damaged' || recordReading.verdict === 'older-format') {
-        return { verdict: 'record-unusable', ticketNumber: ticket.ticketNumber, reading: recordReading };
-      }
-      earlierEntriesByTicket.set(ticket.ticketNumber, recordReading.verdict === 'read' ? recordReading.record.entries : []);
+      // Filing writes every ticket's record, so a ticket with none had it removed outside forge: damage, never a fresh record.
+      if (recordReading.verdict !== 'read') return { verdict: 'record-unusable', ticketNumber: ticket.ticketNumber, reading: recordReading };
+      earlierEntriesByTicket.set(ticket.ticketNumber, recordReading.record.entries);
     }
 
     for (const ticket of queue.tickets) {
@@ -237,7 +242,7 @@ export function createTicketArtifacts(options: TicketArtifactsOptions): TicketAr
     readFilesForRun,
     locationOf: (ticketNumber) => {
       const storage = storageOf(ticketNumber);
-      return 'verdict' in storage ? null : storage.locationOf(ticketNumber);
+      return 'verdict' in storage ? null : storage.storedLocationOf(ticketNumber);
     },
     installedStorages,
     performArtifactWrites,

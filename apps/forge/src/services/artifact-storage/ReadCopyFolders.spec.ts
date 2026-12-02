@@ -1,6 +1,12 @@
-/** A run's copies are read only, in the run's own folder under the ticket's, replaced whole by a second writing, and removed by run or by ticket. */
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { join }                               from 'node:path';
+/** A run's copies are read only, in the run's own folder under the ticket's, written once, and removed by run or by ticket, never past them. */
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync
+} from 'node:fs';
+import { join } from 'node:path';
 
 import {
   afterEach,
@@ -38,10 +44,13 @@ test('each copy is written read only, one file per name, in the run\'s folder', 
   expect(statSync(join(folder, 'plan.md')).mode & PERMISSION_BITS & WRITE_BITS).toBe(0);
 });
 
-test('a second writing for the same run replaces the first whole', () => {
+test('a second writing for the same run is refused and leaves the first copies as they are', () => {
   ReadCopyFolders.writeReadCopies(dataFolder, TICKET, 'run-1', [{ fileName: 'old.md', content: bytesOf('old') }]);
-  ReadCopyFolders.writeReadCopies(dataFolder, TICKET, 'run-1', [{ fileName: 'new.md', content: bytesOf('new') }]);
-  expect(existsSync(join(ReadCopyFolders.readCopyFolderOf(dataFolder, TICKET, 'run-1'), 'old.md'))).toBe(false);
+  const second = ReadCopyFolders.writeReadCopies(dataFolder, TICKET, 'run-1', [{ fileName: 'new.md', content: bytesOf('new') }]);
+  expect(second).toEqual({ verdict: 'unwritable', reason: 'the run "run-1" already has its read copies' });
+  const folder = join(dataFolder, 'tickets', 'read-copies', TICKET, 'run-1');
+  expect(readFileSync(join(folder, 'old.md'), 'utf8')).toBe('old');
+  expect(existsSync(join(folder, 'new.md'))).toBe(false);
 });
 
 test('a name that would leave the run\'s folder is refused and nothing is written', () => {
@@ -54,9 +63,27 @@ test('copies go by run, and every run\'s copies go with the ticket', () => {
   for (const runIdentity of ['run-1', 'run-2']) {
     ReadCopyFolders.writeReadCopies(dataFolder, TICKET, runIdentity, [{ fileName: 'plan.md', content: bytesOf('plan') }]);
   }
-  ReadCopyFolders.removeReadCopiesOfRun(dataFolder, TICKET, 'run-1');
-  expect(existsSync(ReadCopyFolders.readCopyFolderOf(dataFolder, TICKET, 'run-1'))).toBe(false);
-  expect(existsSync(ReadCopyFolders.readCopyFolderOf(dataFolder, TICKET, 'run-2'))).toBe(true);
-  ReadCopyFolders.removeReadCopiesOfTicket(dataFolder, TICKET);
+  const ticketFolder = join(dataFolder, 'tickets', 'read-copies', TICKET);
+  expect(ReadCopyFolders.removeReadCopiesOfRun(dataFolder, TICKET, 'run-1')).toEqual({ verdict: 'removed' });
+  expect(existsSync(join(ticketFolder, 'run-1'))).toBe(false);
+  expect(existsSync(join(ticketFolder, 'run-2'))).toBe(true);
+  expect(ReadCopyFolders.removeReadCopiesOfTicket(dataFolder, TICKET)).toEqual({ verdict: 'removed' });
   expect(existsSync(join(dataFolder, 'tickets', 'read-copies', TICKET))).toBe(false);
+});
+
+test('a ticket number or a run identity that would leave the ticket\'s copies is refused, and nothing outside them is removed', () => {
+  ReadCopyFolders.writeReadCopies(dataFolder, TICKET, 'run-1', [{ fileName: 'plan.md', content: bytesOf('plan') }]);
+  const storedRecord = join(dataFolder, 'tickets', TICKET, 'meta.json');
+  mkdirSync(join(dataFolder, 'tickets', TICKET), { recursive: true });
+  writeFileSync(storedRecord, '{}');
+  for (const runIdentity of ['..', '', '.', 'a/b']) {
+    expect(ReadCopyFolders.removeReadCopiesOfRun(dataFolder, TICKET, runIdentity).verdict).toBe('unremovable');
+    expect(ReadCopyFolders.readCopyFolderOf(dataFolder, TICKET, runIdentity)).toBeNull();
+  }
+  for (const ticketNumber of ['..', '', 'read-copies', 'abc']) {
+    expect(ReadCopyFolders.removeReadCopiesOfTicket(dataFolder, ticketNumber).verdict).toBe('unremovable');
+    expect(ReadCopyFolders.writeReadCopies(dataFolder, ticketNumber, 'run-2', []).verdict).toBe('unwritable');
+  }
+  expect(existsSync(storedRecord)).toBe(true);
+  expect(existsSync(join(dataFolder, 'tickets', 'read-copies', TICKET, 'run-1', 'plan.md'))).toBe(true);
 });

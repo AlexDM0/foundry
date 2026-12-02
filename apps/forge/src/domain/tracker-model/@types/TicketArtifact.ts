@@ -88,6 +88,7 @@ export interface QueuedArtifactWrites {
 export type ArtifactWritesOutcome =
   | { verdict: 'written' }
   | { verdict: 'too-large'; ticketNumber: TicketNumber; fileName: string; byteCount: number }
+  | { verdict: 'version-differs-from-content'; ticketNumber: TicketNumber; fileName: string; version: ArtifactVersion }
   | { verdict: 'not-at-its-step'; ticketNumber: TicketNumber; fileName: string }
   | { verdict: 'record-unusable'; ticketNumber: TicketNumber; reading: UnusableTicketRecordReading }
   | { verdict: 'unreachable'; ticketNumber: TicketNumber; reason: string };

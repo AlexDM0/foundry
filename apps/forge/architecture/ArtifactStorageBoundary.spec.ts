@@ -17,7 +17,7 @@ interface BoundaryReport {
   readonly unusedAllowances: readonly string[];
 }
 
-const STORAGE_ONLY_METHODS = 'writeArtifactVersion|listArtifacts|readArtifactVersion|writeTicketRecord|removeTicket|reachability';
+const STORAGE_ONLY_METHODS = 'writeArtifactVersion|listArtifacts|readArtifactVersion|readStoredTicketRecord|writeTicketRecord|removeTicket|storedLocationOf|reachability';
 
 const STORAGE_FORM_PATTERNS: Readonly<Record<StorageForm, RegExp>> = {
   'storage-call':       new RegExp(`\\.(?:${STORAGE_ONLY_METHODS})\\(`),
@@ -120,8 +120,10 @@ describe('the test names each form, planted in memory', () => {
     ['a version written', 'await storage.writeArtifactVersion(write);', 'storage-call'],
     ['a listing', 'const listing = await storage.listArtifacts(ticketNumber);', 'storage-call'],
     ['a version read', 'const stored = await storage.readArtifactVersion(address);', 'storage-call'],
+    ['a record read', 'const stored = await installedArtifactStoragesFor(workspace)[0].readStoredTicketRecord(ticketNumber);', 'storage-call'],
     ['a record written', 'await storage.writeTicketRecord({ ticketNumber, content });', 'storage-call'],
     ['a ticket removed', 'await storage.removeTicket(ticketNumber);', 'storage-call'],
+    ['a location asked', 'const folder = storage.storedLocationOf(ticketNumber);', 'storage-call'],
     ['the reachability asked', 'const answer = await storage.reachability();', 'storage-call'],
     ['the port imported', 'import type { TicketArtifactStorage } from \'../artifact-storage/TicketArtifactStorage.ts\';', 'port-import'],
     ['the from line of the port\'s import', '} from "../../services/artifact-storage/TicketArtifactStorage.ts";', 'port-import'],

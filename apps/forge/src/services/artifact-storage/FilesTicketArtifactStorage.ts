@@ -57,9 +57,10 @@ function fileNamesIn(folderPath: string): string[] {
 
 export function createFilesTicketArtifactStorage(context: ArtifactStorageContext, identity: ArtifactStorageIdentity): TicketArtifactStorage {
   const layout = filesTicketArtifactLayoutOf(context.trackerDataFolder);
-  const unstorableNameIn = (ticketNumber: string, fileName?: string): Unreachable | null => {
+  const unstorableNameIn = (ticketNumber: string, fileName?: string, version?: string): Unreachable | null => {
     if (!layout.ticketNumberIsStorable(ticketNumber)) return unstorableName(ticketNumber);
-    return fileName === undefined || layout.fileNameIsStorable(fileName) ? null : unstorableName(fileName);
+    if (fileName !== undefined && !layout.fileNameIsStorable(fileName)) return unstorableName(fileName);
+    return version === undefined || layout.versionIsStorable(version) ? null : unstorableName(version);
   };
 
   return {
@@ -72,7 +73,7 @@ export function createFilesTicketArtifactStorage(context: ArtifactStorageContext
     writeArtifactVersion: async ({
       ticketNumber, fileName, version, content
     }) => {
-      const unstorable = unstorableNameIn(ticketNumber, fileName) ?? unstorableNameIn(ticketNumber, version);
+      const unstorable = unstorableNameIn(ticketNumber, fileName, version);
       if (unstorable !== null) return unstorable;
       // A version is its bytes, so one already there is the same version and is kept as it is.
       return writtenBy(() => { createWholeFileAtomically(layout.versionPathOf(ticketNumber, fileName, version), content); });
@@ -93,11 +94,11 @@ export function createFilesTicketArtifactStorage(context: ArtifactStorageContext
     },
 
     readArtifactVersion: async ({ ticketNumber, fileName, version }) => {
-      const unstorable = unstorableNameIn(ticketNumber, fileName) ?? unstorableNameIn(ticketNumber, version);
+      const unstorable = unstorableNameIn(ticketNumber, fileName, version);
       return unstorable ?? storedBytesAt(layout.versionPathOf(ticketNumber, fileName, version));
     },
 
-    readTicketRecord: async (ticketNumber) => unstorableNameIn(ticketNumber) ?? storedBytesAt(layout.recordPathOf(ticketNumber)),
+    readStoredTicketRecord: async (ticketNumber) => unstorableNameIn(ticketNumber) ?? storedBytesAt(layout.recordPathOf(ticketNumber)),
 
     writeTicketRecord: async ({ ticketNumber, content }) => {
       const unstorable = unstorableNameIn(ticketNumber);
@@ -109,6 +110,6 @@ export function createFilesTicketArtifactStorage(context: ArtifactStorageContext
       return unstorable ?? writtenBy(() => { rmSync(layout.ticketFolderOf(ticketNumber), { recursive: true, force: true }); });
     },
 
-    locationOf: (ticketNumber) => (layout.ticketNumberIsStorable(ticketNumber) ? layout.ticketFolderOf(ticketNumber) : null),
+    storedLocationOf: (ticketNumber) => (layout.ticketNumberIsStorable(ticketNumber) ? layout.ticketFolderOf(ticketNumber) : null),
   };
 }

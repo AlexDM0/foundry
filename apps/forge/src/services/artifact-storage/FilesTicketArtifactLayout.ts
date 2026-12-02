@@ -23,9 +23,10 @@ export interface FilesTicketArtifactLayout {
   versionPathOf:          (ticketNumber: string, fileName: string, version: string) => string;
   /** The version a stored file's name holds, or null for anything else, such as a temporary file a crash left. */
   versionOfStoredName:    (fileName: string, storedName: string) => string | null;
-  /** A ticket number and a file name this layout can hold without leaving the ticket's folder. */
+  /** A ticket number, a file name and a version this layout can hold without leaving the ticket's folder, and list again. */
   ticketNumberIsStorable: (ticketNumber: string) => boolean;
   fileNameIsStorable:     (fileName: string) => boolean;
+  versionIsStorable:      (version: string) => boolean;
 }
 
 function keptExtensionOf(fileName: string): string {
@@ -60,5 +61,6 @@ export function filesTicketArtifactLayoutOf(trackerDataFolder: string): FilesTic
     versionOfStoredName,
     ticketNumberIsStorable: (ticketNumber) => TICKET_NUMBER_PATTERN.test(ticketNumber),
     fileNameIsStorable,
+    versionIsStorable:      (version) => STORED_VERSION_PATTERN.test(version),
   };
 }

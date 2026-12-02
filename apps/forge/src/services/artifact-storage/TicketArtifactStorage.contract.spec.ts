@@ -1,7 +1,7 @@
 /**
  * What any storage of tickets' artifacts must do, through the port alone: content is bytes kept as written, every version stays, a version is
- * never rewritten, tickets and names stay apart, the record is opaque bytes replaced whole, and a removed ticket reads as never written.
- * A later adapter joins `STORAGE_SUBJECTS`. An `unreachable` answer and names that differ only in letter case are not claimed.
+ * never rewritten, a version that is not a hash is refused, tickets and names stay apart, the record is opaque bytes replaced whole, and a
+ * removed ticket reads as never written. A later adapter joins `STORAGE_SUBJECTS`; an outage and names that differ in letter case are not claimed.
  */
 import { expect } from 'bun:test';
 
@@ -94,7 +94,7 @@ const CLAUSES: readonly PortClause<TicketArtifactStorage>[] = [
       expect(await readBack(storage, TICKET, 'plan.md', ArtifactVersionUtil.versionOfText('never'))).toBe('absent');
       expect(await readBack(storage, TICKET, 'spec.md', written.version)).toBe('absent');
       expect(await readBack(storage, OTHER_TICKET, 'plan.md', written.version)).toBe('absent');
-      expect(await storage.readTicketRecord(TICKET)).toEqual({ verdict: 'absent' });
+      expect(await storage.readStoredTicketRecord(TICKET)).toEqual({ verdict: 'absent' });
       expect(await listingOf(storage, OTHER_TICKET)).toEqual({});
     },
   },
@@ -118,7 +118,7 @@ const CLAUSES: readonly PortClause<TicketArtifactStorage>[] = [
       for (const name of names) {
         expect(await readBack(storage, TICKET, name, ArtifactVersionUtil.versionOfText(`text of ${name}`))).toEqual([...bytesOf(`text of ${name}`)]);
       }
-      expect(await storage.readTicketRecord(TICKET)).toEqual({ verdict: 'absent' });
+      expect(await storage.readStoredTicketRecord(TICKET)).toEqual({ verdict: 'absent' });
     },
   },
   {
@@ -126,9 +126,9 @@ const CLAUSES: readonly PortClause<TicketArtifactStorage>[] = [
     check: async (storage) => {
       const notJson = Uint8Array.of(0x7b, 0xff, 0x00);
       expect(await storage.writeTicketRecord({ ticketNumber: TICKET, content: notJson })).toEqual({ verdict: 'written' });
-      expect(await storage.readTicketRecord(TICKET)).toEqual({ verdict: 'read', content: notJson });
+      expect(await storage.readStoredTicketRecord(TICKET)).toEqual({ verdict: 'read', content: notJson });
       await storage.writeTicketRecord({ ticketNumber: TICKET, content: bytesOf('{"short":1}') });
-      expect(await storage.readTicketRecord(TICKET)).toEqual({ verdict: 'read', content: bytesOf('{"short":1}') });
+      expect(await storage.readStoredTicketRecord(TICKET)).toEqual({ verdict: 'read', content: bytesOf('{"short":1}') });
     },
   },
   {
@@ -140,16 +140,27 @@ const CLAUSES: readonly PortClause<TicketArtifactStorage>[] = [
       for (const ticketNumber of [TICKET, OTHER_TICKET]) await storage.writeTicketRecord({ ticketNumber, content: bytesOf(ticketNumber) });
       expect(await storage.removeTicket(TICKET)).toEqual({ verdict: 'written' });
       expect(await readBack(storage, TICKET, 'plan.md', removed.version)).toBe('absent');
-      expect(await storage.readTicketRecord(TICKET)).toEqual({ verdict: 'absent' });
+      expect(await storage.readStoredTicketRecord(TICKET)).toEqual({ verdict: 'absent' });
       expect(await listingOf(storage, TICKET)).toEqual({});
       expect(await readBack(storage, OTHER_TICKET, 'plan.md', kept.version)).toEqual([...kept.content]);
-      expect(await storage.readTicketRecord(OTHER_TICKET)).toEqual({ verdict: 'read', content: bytesOf(OTHER_TICKET) });
+      expect(await storage.readStoredTicketRecord(OTHER_TICKET)).toEqual({ verdict: 'read', content: bytesOf(OTHER_TICKET) });
     },
   },
   {
-    claim: 'reachability answers a verdict, and the storage names its id, its name and its description',
+    claim: 'a version that is not 64 lowercase hex digits is refused as unreachable, on a write and a read, and nothing is stored',
     check: async (storage) => {
-      expect(['reachable', 'unreachable']).toContain((await storage.reachability()).verdict);
+      for (const version of ['abc', ArtifactVersionUtil.versionOfText('plan').toUpperCase(), `${ArtifactVersionUtil.versionOfText('plan')}0`]) {
+        expect((await storage.writeArtifactVersion({ ...versionWrite('plan.md', bytesOf('plan')), version })).verdict).toBe('unreachable');
+        expect(await readBack(storage, TICKET, 'plan.md', version)).toBe('unreachable');
+      }
+      expect(await listingOf(storage, TICKET)).toEqual({});
+    },
+  },
+  {
+    claim: 'reachability answers reachable, or unreachable with a reason, and the storage names its id, its name and its description',
+    check: async (storage) => {
+      const reachability = await storage.reachability();
+      expect(reachability.verdict === 'reachable' || reachability.reason.length > 0).toBe(true);
       for (const text of [storage.adapterId, storage.adapterName, storage.description]) expect(text.length).toBeGreaterThan(0);
     },
   },

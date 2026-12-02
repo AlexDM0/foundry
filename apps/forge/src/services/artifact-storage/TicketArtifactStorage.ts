@@ -38,20 +38,20 @@ export interface TicketArtifactStorage {
 
   reachability(): Promise<StorageReachability>;
 
-  /** A version the storage already holds is left as it is, never rewritten. */
+  /** A version the storage already holds is left as it is, never rewritten; one that is not 64 lowercase hex digits is refused as unreachable. */
   writeArtifactVersion(request: ArtifactVersionWrite): Promise<StorageWriteOutcome>;
   /** Every file name of the ticket with every version held for it, in no order a caller may rely on; the record is never listed. */
   listArtifacts(ticketNumber: TicketNumber): Promise<StoredArtifactListing>;
   readArtifactVersion(request: ArtifactVersionAddress): Promise<StoredBytesReading>;
 
-  readTicketRecord(ticketNumber: TicketNumber): Promise<StoredBytesReading>;
+  readStoredTicketRecord(ticketNumber: TicketNumber): Promise<StoredBytesReading>;
   /** Replaces the record whole: a later read sees the old bytes or the new, never a mix. */
   writeTicketRecord(request: TicketRecordWrite): Promise<StorageWriteOutcome>;
 
   /** Afterwards the ticket reads as never written. */
   removeTicket(ticketNumber: TicketNumber): Promise<StorageWriteOutcome>;
   /** Where a person finds the ticket's stored files, for a report or a button to name; null when it has no place on this machine. */
-  locationOf(ticketNumber: TicketNumber): string | null;
+  storedLocationOf(ticketNumber: TicketNumber): string | null;
 }
 
 /** What a storage is built with. */

@@ -21,24 +21,30 @@ storages (2A section 12); nothing calls it yet. 2.D wires it. `architecture/Stor
    content, then each ticket's record whole, then `commitHold()`, then `removeTicket` for each of
    `queue.removedTickets`. An answer other than `written` means nothing after the failed write was done, and
    `commitHold` was not called: the command or the pass leaves as `unrepaired` with the outcome. The outcomes are
-   `too-large`, `not-at-its-step`, `record-unusable` (a damaged or older record, never overwritten) and `unreachable`.
+   `too-large`, `version-differs-from-content` (a queued version that is not the SHA-256 of its bytes, a fault of the
+   queue), `not-at-its-step`, `record-unusable` (a damaged, older or absent record, never overwritten; absent on a
+   ticket that does not start its record means it was removed outside forge) and `unreachable`.
 3. **The records the Board opens with.** `ticketArtifacts.readTicketRecord(ticketNumber)` answers `read`, `absent`,
    `damaged`, `older-format` or `unreachable` (`TicketRecordReading`, `@types/TicketRecord.ts`). Read it for every
    ticket that is neither delivered nor abandoned before the Board opens (2A section 6.2, step 1). `damaged`,
-   `older-format` and `unreachable` hold the ticket.
+   `older-format`, `unreachable` and `absent` hold the ticket: filing writes every ticket's record, so a ticket a ticket
+   state names with no record had it removed outside forge. It is listed as held like a damaged record, with the record
+   (`meta.json`) named, never filed again in silence.
 4. **A run's context.** `ticketArtifacts.readFilesForRun({ ticketNumber, namedFiles })` answers `files` (each current
    file a name matches, once, its content checked, sorted by name), `unmatched`, `damaged` and `heldBy`. A name matches
    ignoring letter case, and `*` stands for any run of characters. `meta.json` is not served until 5.H; a run that names
-   it finds it among `unmatched`. Read-only copies for a run are written through `ReadCopyFolders.writeReadCopies` and
-   removed with `removeReadCopiesOfRun`; `removeReadCopiesOfTicket` removes a crash's leftovers and, at `clear`, all of
-   a ticket's.
+   it finds it among `unmatched`; a ticket with no record is held (`record-unusable`, reading `absent`). Read-only
+   copies for a run are written once through `ReadCopyFolders.writeReadCopies`, which refuses a run that already has
+   copies, and removed with `removeReadCopiesOfRun`; `removeReadCopiesOfTicket` removes a crash's leftovers and, at
+   `clear`, all of a ticket's. Each answers a verdict: a ticket number that is not all digits, or a run identity that
+   is not one folder's name, is refused and nothing is removed.
 5. **The leftover record at filing.** The filing hold queues its ticket with `startsRecord: true`: the call removes
    whatever the storage holds under that number, a crash's leftover since ticket numbers come from the board store
    alone, and writes the new record in its place. Never set it for a ticket a ticket state already names.
 6. **Removal.** `clear` queues each ticket in `removedTickets`; they go after `commitHold`, and a removal that fails is
    left for the next filing of that number or the next `clear`.
 7. **Reads outside a hold**: `readArtifact({ ticketNumber, fileName, version? })` answers `read`, `not-delivered`,
-   `withdrawn` (with `lastVersion`), `damaged`, `unreachable` or `record-unusable`; `locationOf(ticketNumber)` for TK6's
+   `withdrawn` (with `lastVersion`), `damaged`, `unreachable` or `record-unusable` (an absent record among them); `locationOf(ticketNumber)` for TK6's
    folder; `installedStorages()` for "Stored in" (2.G serves the last two).
 8. **Names that differ from 2A.** The deliverer of a file no Delivers entry names is `{ kind: 'kept-by-forge', rowId }`,
    not `'forge'`, since `architecture/ProductNameLiterals.spec.ts` refuses the program's name alone as a literal. The
@@ -61,4 +67,6 @@ storages (2A section 12); nothing calls it yet. 2.D wires it. `architecture/Stor
    and the helpers that list `<id>-<slug>.md` files leave the store; the folder `<data>/tickets/` is then the files
    storage's alone, named by `FilesTicketArtifactLayout.ts`. The `record-folder-join` pattern keeps `tickets`.
 4. `ALLOWED_STORE_LINES` keeps exactly its two lines: the composition roots import `InstalledArtifactStorages.ts` and
-   `TicketArtifacts.ts`, which are not on `STORE_MODULE_NAMES`.
+   `TicketArtifacts.ts`, which are not on `STORE_MODULE_NAMES`. A composition root only hands the built storages to
+   `createTicketArtifacts`: every method of the port, `readStoredTicketRecord` and `storedLocationOf` among them, is a
+   `storage-call` that `architecture/ArtifactStorageBoundary.spec.ts` allows in `TicketArtifacts.ts` alone.
