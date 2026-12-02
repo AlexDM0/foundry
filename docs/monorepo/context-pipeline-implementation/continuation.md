@@ -2,7 +2,7 @@
 
 Written on 2 December 2026, when User paused the run in the middle of stage 3. It starts the next session. It is a
 map of the run's state and of User's standing instructions; the behaviour stays in
-[`../context-pipeline.md`](../context-pipeline.md) section 2 (decisions 1 to 182), the plan in
+[`../context-pipeline.md`](../context-pipeline.md) section 2 (decisions 1 to 183), the plan in
 [`../context-pipeline-handoff.md`](../context-pipeline-handoff.md) section 7, and the status per package in
 [`README.md`](README.md). Where this page and those differ, they win.
 
@@ -117,6 +117,11 @@ worktree with EnterWorktree; the prompts say so.
 
 The times assume the review loop of section 4; stage 1 took about 9 hours and stage 2 about 7 on the earlier, heavier
 loop. Each stage's leftovers file names what an earlier stage handed to it; the stage's cut gives each an owner.
+
+Added to the plan on 2 December by User, as decision 183: **the gates are each code agent's definition of done.**
+Every agent that works on the code is given every gate that will still run on its code before it lands, and runs them
+itself before it hands over, so no red gate sends work back and forth. It is built in 4.E with the function that
+answers "the gates that follow this run" (handoff section 3.9 and 4.E); 5.G, 6.B and 6.C use the same function.
 
 Known items that wait for a later stage, beside the leftovers files:
 
