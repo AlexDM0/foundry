@@ -10,9 +10,9 @@ import { type StepVerdict, StepVerdictIngestion }            from '../../adapter
 import { createStepVerdictWriter }                           from '../../adapters/step-verdict/StepVerdictWriter.ts';
 import type { GatePhase, GateRunStamp }                      from '../../domain/tracker-model/@types/GatePhase.ts';
 import type { GateCacheReportOfGate, Job, PipelineStepRun }  from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                                     from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { AppliedPipeline }                              from '../../domain/tracker-model/@types/Pipeline.ts';
 import { FIRST_CHILD_INSTANCE }                              from '../../domain/tracker-model/constants/JobStates.ts';
-import { PipelineUtil }                                      from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import { AppliedPipelineUtil }                               from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { writeFileAtomically }                               from '../../lib/atomic-file/AtomicFile.ts';
 import { GateRun }                                           from '../lifecycle/GateRun.ts';
 import type { GateProgress }                                 from './@types/BuildJobObservation.ts';
@@ -48,8 +48,9 @@ function gateRunManifestFileOf(place: GateRunPlace): string {
 }
 
 /** The steps a run of `phase` runs and the stamp it records, fixed as the run starts. */
-function manifestOf(pipeline: Readonly<Pipeline>, phase: GatePhase): GateRunManifest {
-  return { ...PipelineUtil.gateRunStampOf(pipeline, phase), prepare: [...pipeline.prepare], gates: PipelineUtil.gatesOfPhase(pipeline, phase) };
+function manifestOf(pipeline: Readonly<AppliedPipeline>, phase: GatePhase): GateRunManifest {
+  const stamp = AppliedPipelineUtil.gateRunStampOf(pipeline, phase);
+  return { ...stamp, prepare: AppliedPipelineUtil.prepareStepsOf(pipeline), gates: AppliedPipelineUtil.gatesOfPhase(pipeline, phase) };
 }
 
 /**
@@ -57,7 +58,7 @@ function manifestOf(pipeline: Readonly<Pipeline>, phase: GatePhase): GateRunMani
  * never rewritten, so every later read of the run reads the same steps. One that cannot be read is never replaced.
  */
 function gateRunManifestOf(
-  context: JobLaunchContext, job: Readonly<Job>, place: GateRunPlace, pipeline: Readonly<Pipeline>
+  context: JobLaunchContext, job: Readonly<Job>, place: GateRunPlace, pipeline: Readonly<AppliedPipeline>
 ): GateRunManifest | StoredFileUnreadable {
   const { trackerDirectory } = context.workspace;
   const manifestPath = join(WorktreeJobs.jobFolderOf(context.workspace, job), gateRunManifestFileOf(place));
@@ -167,7 +168,7 @@ function reviewLeftTheTreeAsItWas(context: JobLaunchContext, job: Readonly<Job>,
   return start !== null && WorktreeJobs.treeOfCommit(WorktreeJobs.worktreeOf(context.workspace, job), start.startCommit) === treeId;
 }
 
-function gateProgressOf(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<Pipeline>): GateProgress {
+function gateProgressOf(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): GateProgress {
   const treeId = WorktreeJobs.treeOf(WorktreeJobs.worktreeOf(context.workspace, job));
   if (treeId === null) return { verdict: 'pending' };
   const leftAsItWas = reviewLeftTheTreeAsItWas(context, job, treeId);
@@ -180,7 +181,7 @@ function gateProgressOf(context: JobLaunchContext, job: Readonly<Job>, pipeline:
 
 /** Judged by the run's manifest alone, written at its first read; a manifest that cannot be read is a run that cannot go on. */
 function gateRunProgressOf(
-  context: JobLaunchContext, job: Readonly<Job>, treeId: string, place: GateRunPlace, pipeline: Readonly<Pipeline>
+  context: JobLaunchContext, job: Readonly<Job>, treeId: string, place: GateRunPlace, pipeline: Readonly<AppliedPipeline>
 ): Exclude<GateProgress, { verdict: 'pending' }> {
   const manifest = gateRunManifestOf(context, job, place, pipeline);
   if (StoredFileUnreadable.isUnreadableFile(manifest)) return manifest;
@@ -201,7 +202,7 @@ function gateRunProgressOf(
   };
 }
 
-function gateRunStepReadsLost(context: JobLaunchContext, job: Readonly<Job>, place: GateRunPlace, pipeline: Readonly<Pipeline>, stepIndex: number): boolean {
+function gateRunStepReadsLost(context: JobLaunchContext, job: Readonly<Job>, place: GateRunPlace, pipeline: Readonly<AppliedPipeline>, stepIndex: number): boolean {
   const manifest = gateRunManifestOf(context, job, place, pipeline);
   const step = StoredFileUnreadable.isUnreadableFile(manifest) ? undefined : gateStepsOf(manifest, place)[stepIndex];
   return step !== undefined && JobLines.lineReadsLost(context, job, step.folder);
@@ -213,21 +214,21 @@ function gatePhaseOfJob(job: Readonly<Job>): GatePhase {
 }
 
 /** Read afresh, since the hold may have moved the job into gating this pass; a gate waits for a free slot of the machine, a prepare step never. */
-async function spawnNextGateStep(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<Pipeline>): Promise<void> {
+async function spawnNextGateStep(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): Promise<void> {
   const progress = gateProgressOf(context, job, pipeline);
   if (progress.verdict === 'running') await spawnGateRunStep(context, job, { place: ownGateRunOf(job), pipeline, stepIndex: progress.stepIndex });
 }
 
 /** The step at `stepIndex` of the run's manifest, never of the pipeline now, so a reorder since the run started spawns no other gate. */
 async function spawnGateRunStep(
-  context: JobLaunchContext, job: Readonly<Job>, run: { place: GateRunPlace; pipeline: Readonly<Pipeline>; stepIndex: number }
+  context: JobLaunchContext, job: Readonly<Job>, run: { place: GateRunPlace; pipeline: Readonly<AppliedPipeline>; stepIndex: number }
 ): Promise<void> {
   const manifest = gateRunManifestOf(context, job, run.place, run.pipeline);
   const step = StoredFileUnreadable.isUnreadableFile(manifest) ? undefined : gateStepsOf(manifest, run.place)[run.stepIndex];
   if (step !== undefined) await spawnGateStep(context, job, run.pipeline, step);
 }
 
-async function spawnGateStep(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<Pipeline>, step: GateStep): Promise<void> {
+async function spawnGateStep(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>, step: GateStep): Promise<void> {
   const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
   const childFolder = join(jobFolder, step.folder);
   const reportFile = stepReportFileOf(jobFolder, step);

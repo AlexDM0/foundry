@@ -15,6 +15,7 @@ import type { Ticket }                                 from '../../domain/tracke
 import type { TrackerProgress }                        from '../../domain/tracker-model/@types/TrackerProgress.ts';
 import { Board }                                       from '../../domain/tracker-model/Board.ts';
 import { createLogger }                                from '../../domain/tracker-model/Logger.ts';
+import { pipelineRecordsOf }                           from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { GitProcess, type GitHookPolicy, type GitRun } from '../../lib/git/GitProcess.ts';
 import { GitWorktrees }                                from '../../lib/git/GitWorktrees.ts';
 import { LIFECYCLE_LIMITS }                            from '../../shared/constants/LifecycleLimits.ts';
@@ -62,9 +63,9 @@ function newBoard(): Board {
     epics:            [],
     logger:           createLogger(() => undefined),
     storedLogRecords: [],
-    pipeline:         {
+    pipelineRecords:  pipelineRecordsOf({
       version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, review: { name: 'Review' }
-    },
+    }),
   });
 }
 

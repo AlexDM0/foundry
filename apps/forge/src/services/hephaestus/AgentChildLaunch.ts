@@ -101,7 +101,7 @@ function sessionPlaceOf(snapshotContext: Parameters<typeof PipelineAgentSessions
 
 /** Exactly the approved tools' folders, then the program's own, then the system's: nothing else of the inherited search path. */
 function agentSearchFoldersOf(request: DrivePassRequest, board: Board, job: Readonly<Job>, programPath: string): string[] {
-  const launch = AgentTools.forgeLaunchToolsOf(board.pipeline(), {
+  const launch = AgentTools.forgeLaunchToolsOf(AgentTools.appliedToolNamingStepsOf(board.appliedPipeline()), {
     platformPorts: request.platformPorts, homeDirectory: request.homeDirectory, monitorFolder: request.monitorFolder, rootDirectory: request.workspace.rootDirectory
   });
   for (const refused of launch.refusedTools) request.log({
@@ -145,7 +145,7 @@ async function launchAgentChild(
   }
   const billingReadiness = AgentBillingUtil.launchReadinessOf(agentAdapter.billingOptions, billing.billing, request.agentVariableIsSet);
   if (billingReadiness.verdict === 'key-missing') return { apiBillingKeyMissingFor: job.id };
-  const instructions = InstructionFiles.readingFor(workspace.rootDirectory, request.mainLine, board.pipeline(), job, board.pipelineSetup());
+  const instructions = InstructionFiles.readingFor(workspace.rootDirectory, request.mainLine, InstructionFiles.trackedConstitutionPathOf(board), job, board.pipelineSetup());
   if (instructions.verdict === 'instructions-missing') return { kind: 'instructions-missing', jobId: job.id, path: instructions.path };
   const location = projectLocationOf(workspace.rootDirectory);
   const program = LaunchAgentPrograms.agentProgramResolutionOf(request, board, job);
@@ -274,7 +274,7 @@ function sessionLaunchSettingsOf(
   const lastWorkerJobId = JobResumption.lastWorkerJobIdOf(board.logRecordsSoFar(), job);
   const lastWorkers = lastWorkerJobId === null ? null : recordedOf(lastWorkerJobId);
   if (StoredFileUnreadable.isUnreadableFile(lastWorkers)) return lastWorkers;
-  return LaunchSettings.launchSettingsOf(board.pipeline(), job, lastWorkers);
+  return LaunchSettings.launchSettingsOf(board.appliedPipeline(), job, lastWorkers);
 }
 
 /**

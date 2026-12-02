@@ -1,6 +1,6 @@
 /**
- * What a session is told from the pipeline's instruction files, read at launch as the main line holds them: list order, a content hash per file,
- * the role's built-in brief for an empty list, and a refused launch for a missing file. A git call with no recorded answer fails the case.
+ * What a session is told from its instruction files, read at launch as the main line holds them: list order, a content hash per file, and a
+ * refused launch for a missing file. A git call with no recorded answer fails the case.
  */
 import { createHash }               from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -15,10 +15,8 @@ import {
 
 
 import type { Job }                                               from '../../src/domain/tracker-model/@types/Job.ts';
-import type { InstructionEntry, Pipeline }                        from '../../src/domain/tracker-model/@types/Pipeline.ts';
 import type { JobLaunchFacts }                                    from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
 import { InstructionFiles, defaultInstructionPathOf }             from '../../src/services/hephaestus/InstructionFiles.ts';
-import { PRODUCT_NAMES }                                          from '../../src/shared/constants/ProductNames.ts';
 import { fakeAgentAdapter }                                       from '../../src/testing/FakeAgentAdapter.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../src/testing/RecordedGit.ts';
 import type { RecordedGitStep }                                   from '../../src/testing/RecordedGit.ts';
@@ -36,31 +34,11 @@ const BUILD_JOB = {
 
 const BUILDER_DEFAULT = 'Build ticket #{{ticketId}} as job {{jobId}}: {{ticketTitle}}.\n';
 
-const PIPELINE: Pipeline = {
-  version:      5,
-  prepare:      [],
-  gates:        [],
-  phases:       { build: [], review: [], merge: [] },
-  constitution: { path: 'example-constitution.md' },
-  agents:       {
-    builder: {
-      instructions: [
-        { kind: 'constitution' },
-        { kind: 'file', path: 'example-style.md' },
-        { kind: 'default-brief', role: 'builder' },
-        { kind: 'file', path: 'example-builder-extra.md' },
-      ],
-    },
-  },
-};
+const TRACKED_CONSTITUTION = 'CONSTITUTION.md';
 
 const MAIN_LINE = 'master';
 
-const MAIN_LINE_TEXTS = {
-  'example-constitution.md':  'Main line rule: name things fully.\n',
-  'example-style.md':         'Main line style: one purpose per file.\n',
-  'example-builder-extra.md': 'Main line extra: run the example checks.\n',
-} as const;
+const MAIN_LINE_TEXTS = { 'CONSTITUTION.md': 'Main line rule: name things fully.\n', } as const;
 
 let repositoryDirectory = '';
 
@@ -82,7 +60,7 @@ function missingOnTheMainLine(path: string): RecordedGitStep {
 }
 
 /** The tracked files `PIPELINE` names for a builder, in the order a launch reads them. */
-const PIPELINE_SHOWS = [shownOnTheMainLine('example-constitution.md'), shownOnTheMainLine('example-style.md'), shownOnTheMainLine('example-builder-extra.md')];
+const PIPELINE_SHOWS = [shownOnTheMainLine(TRACKED_CONSTITUTION)];
 
 function contentHashOf(text: string): string {
   return createHash('sha256').update(text).digest('hex').slice(0, 16);
@@ -119,84 +97,46 @@ afterEach(() => {
 });
 
 describeWhenGitIsRecorded('the instruction files a launch reads', () => {
-  test('a builder\'s first message holds the files of its instruction list, in list order, as the main line holds them', async () => {
-    const reading = await recordedGit.playStage(PIPELINE_SHOWS, async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, PIPELINE, BUILD_JOB));
+  test('a builder\'s first message holds the tracked constitution, then its default brief, as the main line holds them', async () => {
+    const reading = await recordedGit.playStage(PIPELINE_SHOWS, async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, TRACKED_CONSTITUTION, BUILD_JOB));
     if (reading.verdict !== 'read') throw new Error(`the reading was ${reading.verdict}`);
     const { firstMessage } = HephaestusWording.launchTextOf(BUILD_JOB, factsWith(reading.text), PROMPT_FILLS);
-    const parts = [
-      'Main line rule: name things fully.',
-      'Main line style: one purpose per file.',
-      'Build ticket #012 as job J4: Example basket total.',
-      'Main line extra: run the example checks.',
-    ];
-    const positions = parts.map((part) => firstMessage.indexOf(part));
+    const positions = ['Main line rule: name things fully.', 'Build ticket #012 as job J4: Example basket total.'].map((part) => firstMessage.indexOf(part));
 
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });
 
   test('each file read leaves its path and the content hash of the version it was given', async () => {
-    const reading = await recordedGit.playStage(PIPELINE_SHOWS, async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, PIPELINE, BUILD_JOB));
+    const reading = await recordedGit.playStage(PIPELINE_SHOWS, async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, TRACKED_CONSTITUTION, BUILD_JOB));
 
     expect(reading.verdict === 'read' ? reading.files : []).toEqual([
-      { path: 'example-constitution.md', contentHash: contentHashOf('Main line rule: name things fully.\n') },
-      { path: 'example-style.md', contentHash: contentHashOf('Main line style: one purpose per file.\n') },
+      { path: TRACKED_CONSTITUTION, contentHash: contentHashOf('Main line rule: name things fully.\n') },
       { path: defaultInstructionPathOf('builder'), contentHash: contentHashOf(BUILDER_DEFAULT) },
-      { path: 'example-builder-extra.md', contentHash: contentHashOf('Main line extra: run the example checks.\n') },
     ]);
   });
 
-  test('an empty list gives a builder its built-in brief as the first message, filled with its ticket and gates, asking git nothing', async () => {
-    const pipeline: Pipeline = { ...PIPELINE, agents: { builder: { instructions: [] } } };
-    const reading = await recordedGit.playStage([], async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, pipeline, BUILD_JOB));
-    if (reading.verdict !== 'read') throw new Error(`the reading was ${reading.verdict}`);
-    const { firstMessage } = HephaestusWording.launchTextOf(BUILD_JOB, { ...factsWith(reading.text), gates: [] }, PROMPT_FILLS);
+  test('a tracked constitution the main line lacks refuses the launch naming it', async () => {
+    const reading = await recordedGit.playStage(
+      [missingOnTheMainLine(TRACKED_CONSTITUTION)],
+      async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, TRACKED_CONSTITUTION, BUILD_JOB),
+    );
 
-    expect(firstMessage).toContain('You are the builder of ticket #012, "Example basket total", job J4, attempt 1.');
-    expect(firstMessage).toContain('A1. Example basket adds up.');
-    expect(firstMessage).not.toMatch(/\{\{\w+\}\}/);
+    expect(reading).toEqual({ verdict: 'instructions-missing', path: TRACKED_CONSTITUTION });
   });
 
-  test('a named file the main line lacks refuses the launch naming it', async () => {
-    const instructions: InstructionEntry[] = [
-      { kind: 'constitution' },
-      { kind: 'file', path: 'example-style.md' },
-      { kind: 'file', path: 'example-builder-extra.md' },
-      { kind: 'file', path: 'example-branch-only.md' },
-    ];
-    const pipeline: Pipeline = { ...PIPELINE, agents: { builder: { instructions } } };
-    const stage = [...PIPELINE_SHOWS, missingOnTheMainLine('example-branch-only.md')];
-    const reading = await recordedGit.playStage(stage, async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, pipeline, BUILD_JOB));
-
-    expect(reading).toEqual({ verdict: 'instructions-missing', path: 'example-branch-only.md' });
-  });
-
-  test('with no pipeline stored a missing default refuses too, and a path leaving the repository is read as missing, asking git nothing', async () => {
+  test('with no constitution tracked a missing installed default refuses too, asking git nothing', async () => {
     const constitutionDefault = `${dirname(defaultInstructionPathOf('builder'))}/constitution.md`;
-    const leaving: Pipeline = { ...PIPELINE, constitution: { path: '../example-outside.md' } };
-    const readings = await recordedGit.playStage([], async () => [
-      InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, null, BUILD_JOB),
-      InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, leaving, BUILD_JOB),
-    ]);
+    const reading = await recordedGit.playStage([], async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, null, BUILD_JOB));
 
-    expect(readings).toEqual([{ verdict: 'instructions-missing', path: constitutionDefault }, { verdict: 'instructions-missing', path: '../example-outside.md' }]);
-  });
-
-  test('a data-folder entry climbing out through backslashes is read as missing, though this host could read it as one file name', async () => {
-    const climbing = `${PRODUCT_NAMES.DATA_FOLDER}/..\\..\\example-outside.md`;
-    writeDataFolderFile(climbing, 'Outside the data folder on Windows.\n');
-    const pipeline: Pipeline = { ...PIPELINE, constitution: { path: climbing } };
-    const reading = await recordedGit.playStage([], async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, pipeline, BUILD_JOB));
-
-    expect(reading).toEqual({ verdict: 'instructions-missing', path: climbing });
+    expect(reading).toEqual({ verdict: 'instructions-missing', path: constitutionDefault });
   });
 });
 
 describeWhenGitIsRecorded('a git call with no recorded answer', () => {
-  test('fails the launch and is kept for the case to fail on: the stage lacks the last show the launch asks for', async () => {
-    const stageWithoutTheLastShow = PIPELINE_SHOWS.slice(0, -1);
-    const unansweredShow = `git show ${MAIN_LINE}:example-builder-extra.md in ${repositoryDirectory} has no recorded answer: the stage expected no call`;
-    const reading = recordedGit.playStage(stageWithoutTheLastShow, async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, PIPELINE, BUILD_JOB));
+  test('fails the launch and is kept for the case to fail on: the stage lacks the show the launch asks for', async () => {
+    const unansweredShow = `git show ${MAIN_LINE}:${TRACKED_CONSTITUTION} in ${repositoryDirectory} has no recorded answer: the stage expected no call`;
+    const reading = recordedGit.playStage([], async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, TRACKED_CONSTITUTION, BUILD_JOB));
 
     await expect(reading).rejects.toThrow(unansweredShow);
     expect(recordedGit.takeUnansweredCalls()).toEqual([unansweredShow]);

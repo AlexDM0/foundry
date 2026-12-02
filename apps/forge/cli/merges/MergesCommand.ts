@@ -89,11 +89,10 @@ export const mergesCommand: CommandHandler = (commandArguments, context) => {
   commandArguments.rejectUnknownOptions(['json'], USAGE);
   commandArguments.rejectExtraPositionals(0, USAGE);
   const {
-    progress, storedLog, listing, epicListing, draftListing, pipelineReading
+    progress, storedLog, listing, epicListing, draftListing, pipelineRecords
   } = boardReadsOf(context).requireBoard();
   OutputUtil.reportIgnoredTicketFiles(context, listing.unreadable);
-  const pipeline = pipelineReading.verdict === 'readable' ? pipelineReading.pipeline : null;
-  const board    = readingBoardOf(progress, listing.tickets, epicListing.epics, draftListing.drafts, storedLog.records, pipeline);
+  const board    = readingBoardOf(progress, listing.tickets, epicListing.epics, draftListing.drafts, storedLog.records, pipelineRecords);
   const report = mergesReportOf(board, storedLog.records);
   OutputUtil.printEntity(commandArguments, context, report, mergesTextOf(report));
   return Promise.resolve();

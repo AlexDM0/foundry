@@ -8,6 +8,7 @@ import { describe, expect, test } from 'bun:test';
 import type { PipelineVersionRecord }                           from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                           from '../../domain/tracker-model/Board.ts';
 import { noPipelineRecordWrites }                               from '../../domain/tracker-model/BoardRecords.ts';
+import { appliedPipelineShapeOf }                               from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                                  from '../../shared/@types/ControlContext.ts';
 import { OperationRefusal }                                     from '../../shared/OperationRefusal.ts';
@@ -139,7 +140,7 @@ describe('pipeline-update', () => {
     });
     expect(board.pipelineRecordWrites().draft).toEqual({ write: 'unchanged' });
     expect(board.pipelineDraft()).toBeNull();
-    expect(board.pipeline()?.review).toBeDefined();
+    expect(appliedPipelineShapeOf(board)?.review).toBeDefined();
     expect(records.at(-1)).toEqual({
       kind:   'pipeline-version-applied',
       fields: {

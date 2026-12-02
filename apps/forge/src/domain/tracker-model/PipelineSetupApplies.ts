@@ -27,6 +27,7 @@ import { INTERRUPTED_APPLY_REASON, PENDING_APPLY_REQUEST_STATES, PIPELINE_SETUP_
 import { PipelineChangeUtil }                                                           from './utils/PipelineChangeUtil.ts';
 import { PipelineDefinitionOfPipelineUtil }                                             from './utils/PipelineDefinitionOfPipelineUtil.ts';
 import { PipelineDefinitionUtil }                                                       from './utils/PipelineDefinitionUtil.ts';
+import { PipelineFromDefinitionUtil }                                                   from './utils/PipelineFromDefinitionUtil.ts';
 import { PipelineSetupUtil }                                                            from './utils/PipelineSetupUtil.ts';
 import { PipelineUtil }                                                                 from './utils/PipelineUtil.ts';
 
@@ -111,10 +112,10 @@ export class PipelineSetupApplies {
     const applied = this.appliedPipelineOf(setup, finishing);
     this.refuseMovedPipeline(setup, applied);
 
-    const base   = this.records.pipeline ?? PipelineUtil.minimalPipelineOf();
+    const base   = PipelineFromDefinitionUtil.setupShapeOf(this.records.appliedPipeline()) ?? PipelineUtil.minimalPipelineOf();
     const constitutionTextChanged = (setup.constitution?.baseBlob ?? null) !== (finishing.mainConstitution?.blob ?? null);
     const fields = PipelineChangeUtil.changedFieldNamesOf(base, applied, constitutionTextChanged);
-    this.trackerChanges.applyPipeline(applied);
+    this.trackerChanges.applyPipeline(applied, at);
     this.storeConstitutionSources(setup, finishing.mainConstitution);
     const logged = this.decisionRules.decisions().filter((decision) => decision.kind === 'checks-not-set')
       .flatMap((decision) => this.decisionRules.withdrawDecision(decision.id, PIPELINE_APPLIED_DECISION_REASON, at).logged);
@@ -144,7 +145,7 @@ export class PipelineSetupApplies {
    */
   finishHalfAppliedSetup(reading: ApplyMainReading, at: string): PipelineApplyChanged | null {
     const setup  = this.setupRecord.openSetupRecord();
-    const stored = this.records.pipeline;
+    const stored = PipelineFromDefinitionUtil.setupShapeOf(this.records.appliedPipeline());
     if (setup === null || stored === null || !mainHoldsTheDraftText(setup, reading.mainConstitution)) return null;
     const storedHash = PipelineUtil.contentHashOf(stored);
     if (storedHash === setup.baseContentHash || storedFormHashOf(stored) !== storedFormHashOf(this.appliedPipelineOf(setup, reading))) return null;
@@ -230,7 +231,7 @@ export class PipelineSetupApplies {
   /** Whether the stored pipeline is neither the record's base nor its draft as applied on what main holds: stage 2 would refuse it. */
   storedPipelineMovedSince(setupId: string, reading: ApplyMainReading): boolean {
     const setup  = this.setupRecord.requireOpenSetup(setupId);
-    const stored = this.records.pipeline;
+    const stored = PipelineFromDefinitionUtil.setupShapeOf(this.records.appliedPipeline());
     const contentHash = stored === null ? null : PipelineUtil.contentHashOf(stored);
     if (stored === null || contentHash === setup.baseContentHash) return contentHash !== setup.baseContentHash;
     return storedFormHashOf(stored) !== storedFormHashOf(this.appliedPipelineOf(setup, reading));
@@ -322,7 +323,7 @@ export class PipelineSetupApplies {
 
   /** The stored pipeline must be the record's base, or this draft as applied: a `gate` verb since the record opened refuses. */
   private refuseMovedPipeline(setup: Readonly<PipelineSetup>, applied: Readonly<Pipeline>): void {
-    const stored      = this.records.pipeline;
+    const stored      = PipelineFromDefinitionUtil.setupShapeOf(this.records.appliedPipeline());
     const contentHash = stored === null ? null : PipelineUtil.contentHashOf(stored);
     if (contentHash === setup.baseContentHash || (stored !== null && storedFormHashOf(stored) === storedFormHashOf(applied))) return;
     throw new BoardRefusal({

@@ -13,6 +13,7 @@ import {
 
 import type { Pipeline }                                   from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { LoadedTicketDocumentRecord, TicketDocument } from '../../domain/tracker-model/@types/TicketDocument.ts';
+import { appliedPipelineOf }                               from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { PipelineUtil }                                    from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { TicketDocumentVersionUtil }                       from '../../domain/tracker-model/utils/TicketDocumentVersionUtil.ts';
 import { OperationRefusal }                                from '../../shared/OperationRefusal.ts';
@@ -58,7 +59,7 @@ const LOADED_RECORD: LoadedTicketDocumentRecord = {
 };
 
 function pipelineWith(changes: Partial<Pipeline>): Pipeline {
-  return { gates: [], phases: { build: [], review: [], merge: [] }, ...changes } as unknown as Pipeline;
+  return { ...PipelineUtil.minimalPipelineOf(), ...changes };
 }
 
 function countingConstitutionNumbers(): ConstitutionNumbers & { asked: [string, string][] } {
@@ -74,12 +75,13 @@ function countingConstitutionNumbers(): ConstitutionNumbers & { asked: [string, 
 
 function sourceWith(changes: Partial<TicketDocumentsSource>): TicketDocumentsSource {
   return {
-    ticket:              ticketFixture({ id: '004', status: 'draft' }),
-    loadedRecord:        LOADED_RECORD,
-    pipeline:            null,
-    jobs:                [],
-    effectReadings:      [],
-    constitutionNumbers: countingConstitutionNumbers(),
+    ticket:                  ticketFixture({ id: '004', status: 'draft' }),
+    loadedRecord:            LOADED_RECORD,
+    pipeline:                null,
+    trackedConstitutionPath: null,
+    jobs:                    [],
+    effectReadings:          [],
+    constitutionNumbers:     countingConstitutionNumbers(),
     ...changes,
   };
 }
@@ -104,7 +106,7 @@ describe('TicketDocumentsAssembly.ticketDocumentsOf', () => {
     const factsOf = (source: TicketDocumentsSource) => TicketDocumentsAssembly.ticketDocumentsOf(source).documents
       .map((document) => [document.document, document.reviewer, document.editable]);
     expect(factsOf(sourceWith({}))).toEqual([['spec', 'person', true], ['plan', 'person', true]]);
-    expect(factsOf(sourceWith({ pipeline: pipelineWith({ approvals: { plan: false } }) }))).toEqual([['spec', 'person', true], ['plan', 'pipeline', false]]);
+    expect(factsOf(sourceWith({ pipeline: appliedPipelineOf(pipelineWith({ approvals: { plan: false } })) }))).toEqual([['spec', 'person', true], ['plan', 'pipeline', false]]);
     expect(factsOf(sourceWith({ ticket: ticketFixture({ id: '004', status: 'in-progress' }) }))).toEqual([['spec', 'person', false], ['plan', 'person', false]]);
   });
 
@@ -123,10 +125,9 @@ describe('TicketDocumentsAssembly.ticketDocumentsOf', () => {
     expect(TicketDocumentsAssembly.ticketDocumentsOf(sourceWith({ jobs })).documents.map((document) => document.agentJobId)).toEqual(['J7', null]);
   });
 
-  test('asks a constitution number of the path the ticket\'s pipeline names, and none without one', () => {
+  test('asks a constitution number of the tracked constitution, and none while the installed default is read', () => {
     const constitutionNumbers = countingConstitutionNumbers();
-    const pipeline = pipelineWith({ constitution: { path: 'CONSTITUTION.md' } });
-    const [spec] = TicketDocumentsAssembly.ticketDocumentsOf(sourceWith({ pipeline, constitutionNumbers })).documents;
+    const [spec] = TicketDocumentsAssembly.ticketDocumentsOf(sourceWith({ trackedConstitutionPath: 'CONSTITUTION.md', constitutionNumbers })).documents;
     expect(spec?.head?.constitutionNumber).toBe(3);
     expect(spec?.approvals[0]?.constitutionNumber).toBe(3);
     expect(new Set(constitutionNumbers.asked.map((asked) => asked.join(' ')))).toEqual(new Set([`CONSTITUTION.md ${SPEC_COMMIT}`]));
@@ -139,19 +140,17 @@ describe('TicketDocumentsAssembly.ticketDocumentsOf', () => {
 describe('TicketDocumentsAssembly.documentsSummaryOf', () => {
   const committed = ticketFixture({ id: '004', status: 'committed' });
 
-  test('a committed ticket whose plan its builder reads is not approved is held, and one whose builder never reads it is not', () => {
-    expect(TicketDocumentsAssembly.documentsSummaryOf(committed.frontmatter, LOADED_RECORD, null)?.buildHeld).toBe(true);
-    const planNeverRead = pipelineWith({ agents: { builder: { documents: { plan: 'never' } } } });
-    expect(TicketDocumentsAssembly.documentsSummaryOf(committed.frontmatter, LOADED_RECORD, planNeverRead)?.buildHeld).toBe(false);
+  test('a committed ticket whose plan its builder reads is not approved is held', () => {
+    expect(TicketDocumentsAssembly.documentsSummaryOf(committed.frontmatter, LOADED_RECORD)?.buildHeld).toBe(true);
   });
 
   test('a ticket that is not committed is never held, and a ticket with no record has no summary', () => {
-    expect(TicketDocumentsAssembly.documentsSummaryOf(ticketFixture({ id: '004', status: 'draft' }).frontmatter, LOADED_RECORD, null)).toEqual({
+    expect(TicketDocumentsAssembly.documentsSummaryOf(ticketFixture({ id: '004', status: 'draft' }).frontmatter, LOADED_RECORD)).toEqual({
       spec:      { standing: 'approved', headNumber: 1, approvedNumber: 1 },
       plan:      { standing: 'unwritten', headNumber: null, approvedNumber: null },
       buildHeld: false,
     });
-    expect(TicketDocumentsAssembly.documentsSummaryOf(committed.frontmatter, null, null)).toBeNull();
+    expect(TicketDocumentsAssembly.documentsSummaryOf(committed.frontmatter, null)).toBeNull();
   });
 });
 
@@ -163,7 +162,8 @@ describe('TicketDocumentsAssembly.fingerprintsOf', () => {
   test('moves when what is served moves outside the record: the ticket picked up, a review switched off, an agent launched', () => {
     const before = TicketDocumentsAssembly.fingerprintsOf(sourceOf()).get('004');
     const pickedUp = TicketDocumentsAssembly.fingerprintsOf(sourceOf({ tickets: [ticketFixture({ id: '004', status: 'in-progress' })] })).get('004');
-    const reviewOff = TicketDocumentsAssembly.fingerprintsOf(sourceOf({ pipeline: { ...PipelineUtil.minimalPipelineOf(), approvals: { spec: false } } })).get('004');
+    const specReviewOff = appliedPipelineOf({ ...PipelineUtil.minimalPipelineOf(), approvals: { spec: false } });
+    const reviewOff = TicketDocumentsAssembly.fingerprintsOf(sourceOf({ pipeline: specReviewOff })).get('004');
     const withAgent = TicketDocumentsAssembly.fingerprintsOf(sourceOf({ jobs: [documentAgentJobFixture('004', 'spec')] })).get('004');
     expect(new Set([before, pickedUp, reviewOff, withAgent]).size).toBe(4);
     expect(TicketDocumentsAssembly.fingerprintsOf(sourceOf()).get('004')).toBe(before);

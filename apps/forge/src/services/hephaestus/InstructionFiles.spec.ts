@@ -7,6 +7,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   writeFileSync
 } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -20,10 +21,9 @@ import {
 } from 'bun:test';
 
 import type { Job }                                               from '../../domain/tracker-model/@types/Job.ts';
-import { PIPELINE_AGENT_ROLES, type Pipeline }                    from '../../domain/tracker-model/@types/Pipeline.ts';
+import { PIPELINE_AGENT_ROLES }                                   from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineAgentRole }                                 from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetup }                                     from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import { PRODUCT_NAMES }                                          from '../../shared/constants/ProductNames.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory }         from '../../testing/ScratchWorkspace.ts';
 import { describeWhenGitIsRecorded }                              from '../../testing/ToolGuard.ts';
@@ -37,12 +37,6 @@ import {
 const recordedGit = useRecordedGit();
 
 const MAIN_LINE = 'main';
-
-const EXAMPLE_NOTES_PATH = `${PRODUCT_NAMES.DATA_FOLDER}/example-notes.md`;
-
-const MINIMAL_PIPELINE: Pipeline = {
-  version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-};
 
 const OTHER_CONSTITUTION_PATH = 'docs/CONSTITUTION.md';
 
@@ -65,14 +59,10 @@ function writeEveryDefault(): void {
   for (const role of PIPELINE_AGENT_ROLES) writeDataFolderFile(defaultInstructionPathOf(role), `${role} default\n`);
 }
 
-function pathsReadFor(pipeline: Pipeline | null, job: Readonly<Job>): string[] {
-  const reading = InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, pipeline, job);
+function pathsReadFor(trackedConstitutionPath: string | null, job: Readonly<Job>): string[] {
+  const reading = InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, trackedConstitutionPath, job);
   if (reading.verdict !== 'read') throw new Error(`the reading was ${reading.verdict} of ${reading.path}`);
   return reading.files.map((file) => file.path);
-}
-
-function pipelineWithList(role: PipelineAgentRole, instructions: NonNullable<NonNullable<Pipeline['agents']>[PipelineAgentRole]>['instructions']): Pipeline {
-  return { ...MINIMAL_PIPELINE, agents: { [role]: { instructions } } };
 }
 
 beforeEach(() => {
@@ -110,8 +100,8 @@ describe('the role whose list a job reads', () => {
 });
 
 describe('the files a reading takes', () => {
-  test('an absent list is the role\'s default list: the re-reviewers read the constitution, the reviewer\'s default, then their own', () => {
-    expect(pathsReadFor(MINIMAL_PIPELINE, jobOf('review', 're-reviewer'))).toEqual([
+  test('each role reads its default list: the re-reviewers read the constitution, the reviewer\'s default, then their own', () => {
+    expect(pathsReadFor(null, jobOf('review', 're-reviewer'))).toEqual([
       CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('reviewer'), defaultInstructionPathOf('reReviewer'),
     ]);
     expect(pathsReadFor(null, jobOf('merge-agent', 'conflict-re-reviewer'))).toEqual([
@@ -119,26 +109,6 @@ describe('the files a reading takes', () => {
     ]);
     expect(pathsReadFor(null, jobOf('build', 'builder'))).toEqual([CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('builder')]);
     expect(pathsReadFor(null, jobOf('assistant', 'assistant'))).toEqual([defaultInstructionPathOf('assistant')]);
-  });
-
-  test('a list is read in entry order, a default-brief entry naming any role\'s installed default, and the texts join in that order', () => {
-    writeDataFolderFile(EXAMPLE_NOTES_PATH, 'example notes\n');
-    const pipeline = pipelineWithList('reReviewer', [
-      { kind: 'file', path: EXAMPLE_NOTES_PATH },
-      { kind: 'default-brief', role: 'reReviewer' },
-      { kind: 'constitution' },
-      { kind: 'default-brief', role: 'builder' },
-    ]);
-    const reading = InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, pipeline, jobOf('review', 're-reviewer'));
-
-    expect(reading.verdict === 'read' ? reading.text : reading.verdict).toBe('example notes\n\nreReviewer default\n\nconstitution default\n\nbuilder default\n');
-    expect(pathsReadFor(pipeline, jobOf('review', 'reviewer'))).toEqual([CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('reviewer')]);
-  });
-
-  test('an empty list reads the role\'s built-in brief, and records no file of the board', () => {
-    const reading = InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, pipelineWithList('builder', []), jobOf('build', 'builder'));
-
-    expect(reading).toEqual({ verdict: 'read', text: readFileSync(builtInBriefPathOf('builder'), 'utf8'), files: [] });
   });
 
   test('every role has a built-in brief that names its role', () => {
@@ -163,14 +133,10 @@ describe('the files a reading takes', () => {
   });
 
   test('one missing file refuses the whole reading, naming it, though the files around it exist', () => {
-    const pipeline = pipelineWithList('builder', [
-      { kind: 'constitution' },
-      { kind: 'file', path: EXAMPLE_NOTES_PATH },
-      { kind: 'default-brief', role: 'builder' },
-    ]);
+    rmSync(join(repositoryDirectory, defaultInstructionPathOf('builder')));
 
-    expect(InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, pipeline, jobOf('build', 'builder')))
-      .toEqual({ verdict: 'instructions-missing', path: EXAMPLE_NOTES_PATH });
+    expect(InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, null, jobOf('build', 'builder')))
+      .toEqual({ verdict: 'instructions-missing', path: defaultInstructionPathOf('builder') });
   });
 });
 
@@ -210,17 +176,16 @@ describe('a pipeline agent', () => {
 });
 
 describeWhenGitIsRecorded('a constitution entry', () => {
-  test('resolves to the pipeline\'s constitution path, read from the main line, and to the installed default where it names none', async () => {
-    const pipeline: Pipeline = { ...MINIMAL_PIPELINE, constitution: { path: 'CONSTITUTION.md' } };
+  test('resolves to the tracked constitution, read from the main line, and to the installed default while none is tracked', async () => {
     const shown = {
       gitArguments: ['show', `${MAIN_LINE}:CONSTITUTION.md`],
       answeredAs:   GIT_CALL_SHAPES.FILE_ON_BRANCH,
       filledIn:     { [RECORDED_PLACEHOLDERS.TEXT]: 'Example constitution.' },
     };
-    const paths = await recordedGit.playStage([shown], async () => pathsReadFor(pipeline, jobOf('build', 'builder')));
+    const paths = await recordedGit.playStage([shown], async () => pathsReadFor('CONSTITUTION.md', jobOf('build', 'builder')));
 
     expect(paths).toEqual(['CONSTITUTION.md', defaultInstructionPathOf('builder')]);
-    expect(pathsReadFor(MINIMAL_PIPELINE, jobOf('build', 'builder'))).toEqual([CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('builder')]);
+    expect(pathsReadFor(null, jobOf('build', 'builder'))).toEqual([CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('builder')]);
   });
 });
 
@@ -295,20 +260,9 @@ describeWhenGitIsRecorded('main\'s CONSTITUTION.md', () => {
 });
 
 describe('the tracked files Customs V11 protects', () => {
-  test('every tracked path any role\'s resolved list names, the constitution\'s path once, and no data-folder file', () => {
-    const pipeline: Pipeline = {
-      ...MINIMAL_PIPELINE,
-      constitution: { path: 'CONSTITUTION.md' },
-      agents:       {
-        reReviewer:         { instructions: [{ kind: 'file', path: 'docs/example-re-review.md' }, { kind: 'constitution' }] },
-        conflictReReviewer: { instructions: [{ kind: 'file', path: 'docs/example-merge.md' }, { kind: 'file', path: EXAMPLE_NOTES_PATH }] },
-        builder:            { instructions: [] },
-      },
-    };
-
-    expect(InstructionFiles.trackedInstructionPathsOf(pipeline).sort()).toEqual(['CONSTITUTION.md', 'docs/example-merge.md', 'docs/example-re-review.md']);
+  test('the tracked constitution once, and no data-folder file of the default lists', () => {
+    expect(InstructionFiles.trackedInstructionPathsOf('CONSTITUTION.md')).toEqual(['CONSTITUTION.md']);
     expect(InstructionFiles.trackedInstructionPathsOf(null)).toEqual([]);
-    expect(InstructionFiles.trackedInstructionPathsOf(MINIMAL_PIPELINE)).toEqual([]);
   });
 
 });

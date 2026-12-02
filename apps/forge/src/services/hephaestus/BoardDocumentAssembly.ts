@@ -33,7 +33,7 @@ import { TicketDocumentsAssembly }                                              
 export interface BoardDocumentSource {
   state: BoardState;
   board:            Pick<
-    Board, 'ticketOffersOf' | 'jobOffersOf' | 'ticketDocumentRecordOf' | 'pipeline' | 'ticketDocuments' | 'ticketLineOf' | 'trackEpics' | 'trackCommandRefusalOf'
+    Board, 'ticketOffersOf' | 'jobOffersOf' | 'ticketDocumentRecordOf' | 'appliedPipeline' | 'ticketDocuments' | 'ticketLineOf' | 'trackEpics' | 'trackCommandRefusalOf'
   >;
   logRecords:       readonly LogRecord[];
   /** What git tells of each track's branch, read outside the hold by the reader of the board state. */
@@ -87,7 +87,7 @@ function ticketReadingsOf(source: BoardDocumentSource): (ticket: PageTicket) => 
     return {
       facts:     BoardReadingMappingUtil.ticketFactsOf(ticket, facts, ownRow, board.ticketLineOf(ticket.id)),
       offers:    BoardReadingMappingUtil.ticketOffersOf(board.ticketOffersOf(ticket.id, mergeWaitOf(state.mergeQueue, ticket.id))),
-      documents: TicketDocumentsAssembly.documentsSummaryOf(ticket, board.ticketDocumentRecordOf(ticket.id), board.pipeline()),
+      documents: TicketDocumentsAssembly.documentsSummaryOf(ticket, board.ticketDocumentRecordOf(ticket.id)),
       draft:     draftOf(source, ticket),
     };
   };

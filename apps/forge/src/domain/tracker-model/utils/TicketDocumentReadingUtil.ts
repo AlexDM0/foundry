@@ -2,7 +2,7 @@
  * Which version of a ticket's spec and plan each agent role reads, by the pipeline's reading rule, and the plan read where a one-ticket
  * body's Brief was: the plan takes the place of the Brief.
  */
-import type { DocumentReadingRule, Pipeline } from '../@types/Pipeline.ts';
+import type { DocumentReadingRule } from '../@types/Pipeline.ts';
 import type {
   DocumentApprover,
   LoadedTicketDocumentRecord,
@@ -10,8 +10,8 @@ import type {
   TicketDocumentKind
 } from '../@types/TicketDocument.ts';
 import { TICKET_DOCUMENT_KINDS }     from '../@types/TicketDocument.ts';
+import { AppliedPipelineUtil }       from './AppliedPipelineUtil.ts';
 import { TicketDocumentVersionUtil } from './TicketDocumentVersionUtil.ts';
-import { TicketWritingUtil }         from './TicketWritingUtil.ts';
 import type { TicketWorkAgentRole }  from './TicketWritingUtil.ts';
 
 /** One document as a role reads it: the version given, who approved it, and its text. */
@@ -76,10 +76,9 @@ function readingByRuleOf(
  */
 function readingsForRoleOf(
   loadedRecord: Readonly<LoadedTicketDocumentRecord>,
-  pipeline: Readonly<Pipeline> | null,
   role: TicketWorkAgentRole,
 ): DocumentReading[] {
-  const ruleOf     = (kind: TicketDocumentKind): DocumentReadingRule => TicketWritingUtil.documentReadingRuleOf(pipeline, role, kind);
+  const ruleOf     = (kind: TicketDocumentKind): DocumentReadingRule => AppliedPipelineUtil.documentReadingRuleOf(role, kind);
   const spec       = readingByRuleOf(loadedRecord, 'spec', ruleOf('spec'), null);
   const specOnHand = spec ?? approvedHeadOf(loadedRecord, 'spec');
   const plan       = readingByRuleOf(loadedRecord, 'plan', ruleOf('plan'), specOnHand?.contentHash ?? null);

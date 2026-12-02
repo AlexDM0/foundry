@@ -6,6 +6,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { PipelineStepRun }                                                         from '../../domain/tracker-model/@types/Job.ts';
 import type { Pipeline }                                                                from '../../domain/tracker-model/@types/Pipeline.ts';
+import { appliedPipelineOf }                                                            from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { PipelineUtil }                                                                 from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { PipelineRunRequest, PipelineVerdict }                                     from '../lifecycle/GateRun.ts';
 import { type MergedTreeGateRunRequest, type MergedTreeRunRequest, runMergedTreeGates } from './MergedTreeGateRun.ts';
@@ -63,7 +64,7 @@ function recordingRunner(redGate: string | null = null): { runs: RecordedRun[]; 
 
 function requestOf(pipeline: Readonly<Pipeline> | null, runOnePipeline: MergedTreeGateRunRequest['runOnePipeline']): MergedTreeGateRunRequest {
   return {
-    pipeline, phase: 'merge', runRequest: RUN_REQUEST, projectPrefix: PROJECT_PREFIX, runOnePipeline
+    pipeline: pipeline === null ? null : appliedPipelineOf(pipeline), phase: 'merge', runRequest: RUN_REQUEST, projectPrefix: PROJECT_PREFIX, runOnePipeline
   };
 }
 

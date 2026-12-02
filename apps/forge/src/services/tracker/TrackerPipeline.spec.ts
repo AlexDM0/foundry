@@ -24,6 +24,8 @@ import {
 import type { Pipeline }                                                     from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineRecordWrites }                                         from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import { noPipelineRecordWrites }                                            from '../../domain/tracker-model/BoardRecords.ts';
+import { appliedPipelineShapeOf }                                            from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
+import { pipelineRecordsChanged }                                            from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { TicketBodyHashUtil }                                                from '../../domain/tracker-model/utils/TicketBodyHashUtil.ts';
 import { OperationRefusal, refusalIsOperationRefusal }                       from '../../shared/OperationRefusal.ts';
 import { pipelineDraftFixture }                                              from '../../testing/BoardFixtures.ts';
@@ -37,17 +39,17 @@ import {
   storedFileContentsOf,
   writeReadableTracker
 } from '../../testing/TrackerFileFixtures.ts';
-import { readingBoardOfContents }                                          from './BoardOfContents.ts';
-import type { BoardTransaction }                                           from './BoardTransaction.ts';
-import { LockGenerationSteps }                                             from './GenerationLock.ts';
-import { commitHold }                                                      from './HoldJournal.ts';
-import { localStoreLayoutOf }                                              from './LocalStoreLayout.ts';
-import { listTickets }                                                     from './TicketStore.ts';
-import { withLock }                                                        from './TrackerLock.ts';
-import { pipelineRecordFilesOf, pipelineRecordWritesOfHold, writeTracker } from './TrackerPipeline.ts';
-import { requireLocalTracker }                                             from './TrackerReader.ts';
-import { workspacePathsFor, type Workspace }                               from './Workspace.ts';
-import { thrownFailureOf }                                                 from './testing/ThrownFailure.ts';
+import { readingBoardOfContents }              from './BoardOfContents.ts';
+import type { BoardTransaction }               from './BoardTransaction.ts';
+import { LockGenerationSteps }                 from './GenerationLock.ts';
+import { commitHold }                          from './HoldJournal.ts';
+import { localStoreLayoutOf }                  from './LocalStoreLayout.ts';
+import { listTickets }                         from './TicketStore.ts';
+import { withLock }                            from './TrackerLock.ts';
+import { pipelineRecordFilesOf, writeTracker } from './TrackerPipeline.ts';
+import { requireLocalTracker }                 from './TrackerReader.ts';
+import { workspacePathsFor, type Workspace }   from './Workspace.ts';
+import { thrownFailureOf }                     from './testing/ThrownFailure.ts';
 
 const CHANGED_AT = '2026-09-18T20:05:00+02:00';
 
@@ -543,7 +545,7 @@ describe('the pipeline record a hold writes', () => {
     expect(readFileSync(layout.boardSettingsRecordPath, 'utf8')).toBe('damaged');
   });
 
-  test('the moves\' own writes, where they set any, are the hold\'s, and the changed pipeline maps to none', () => {
+  test('a gate verb\'s move writes the next version as the hold\'s write', () => {
     writeReadableTracker(workspace);
     writePipelineVersion(workspace, pipelineVersionOf({
       version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
@@ -551,12 +553,9 @@ describe('the pipeline record a hold writes', () => {
     const { contents } = requireLocalTracker(workspace);
     const board = readingBoardOfContents(contents);
     board.addGate({ name: 'Example lint', run: 'bun run lint' }, CHANGED_AT);
-    const movesWrites = board.pipelineRecordWrites();
 
-    expect(movesWrites).toMatchObject({ appliedVersion: { versionNumber: 2, application: 'update-pipeline' }, draft: { write: 'unchanged' } });
-    expect(pipelineRecordWritesOfHold(workspace, contents, board, movesWrites, CHANGED_AT)).toBe(movesWrites);
-    expect(board.pipelineChanged()).toBe(false);
-    expect(pipelineRecordWritesOfHold(workspace, contents, board, noPipelineRecordWrites(), CHANGED_AT)).toEqual(noPipelineRecordWrites());
+    expect(board.pipelineRecordWrites()).toMatchObject({ appliedVersion: { versionNumber: 2, application: 'update-pipeline' }, draft: { write: 'unchanged' } });
+    expect(pipelineRecordsChanged(board)).toBe(true);
   });
 
   test('an update writes version N+1 and removes the draft in one hold, the version first; an edit writes the draft', async () => {
@@ -600,7 +599,7 @@ describe('the pipeline a hold hands the Board', () => {
       workspace,
       at:        CHANGED_AT,
       now,
-      mutate:    (change) => ({ pipeline: change.board.pipeline(), unreadableVerdict: change.unreadablePipeline?.verdict ?? null }),
+      mutate:    (change) => ({ pipeline: appliedPipelineShapeOf(change.board), unreadableVerdict: change.unreadablePipeline?.verdict ?? null }),
     });
 
     expect(written.result).toEqual({ pipeline: null, unreadableVerdict: verdict });
@@ -617,7 +616,7 @@ describe('the pipeline a hold hands the Board', () => {
       workspace,
       at:        CHANGED_AT,
       now,
-      mutate:    (change) => change.board.pipeline()
+      mutate:    (change) => appliedPipelineShapeOf(change.board)
     });
 
     expect(written.result).toMatchObject({

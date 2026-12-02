@@ -15,9 +15,12 @@ import type {
   PipelineSetupOpening,
   SummarisedDraftEdit
 } from './@types/PipelineSetup.ts';
-import type { Ticket }  from './@types/Ticket.ts';
-import type { Board }   from './Board.ts';
-import { PipelineUtil } from './utils/PipelineUtil.ts';
+import type { Ticket }            from './@types/Ticket.ts';
+import type { Board }             from './Board.ts';
+import { appliedPipelineShapeOf } from './testing/PipelineRecordsOfPipeline.ts';
+import { pipelineRecordsChanged } from './testing/PipelineRecordsOfPipeline.ts';
+import { storedShapeOf }          from './testing/PipelineRecordsOfPipeline.ts';
+import { PipelineUtil }           from './utils/PipelineUtil.ts';
 
 const AT = '2026-11-12T10:00:00+01:00';
 
@@ -113,7 +116,7 @@ describe('stage 1 refuses', () => {
     board.setNoGates(AT);
 
     expect(refusalDetailOf(() => board.requestApply(setupId, { draftRevision: 1, resumesBoard: false, mainConstitution: null }, AT))).toEqual({
-      reason: 'pipeline-moved', setupId, baseContentHash: null, contentHash: PipelineUtil.contentHashOf(board.pipeline() ?? PipelineUtil.minimalPipelineOf())
+      reason: 'pipeline-moved', setupId, baseContentHash: null, contentHash: PipelineUtil.contentHashOf(appliedPipelineShapeOf(board) ?? PipelineUtil.minimalPipelineOf())
     });
   });
 
@@ -215,7 +218,7 @@ describe('stage 1 while main lacks the draft\'s text', () => {
     expect(requested.logged).toEqual([{
       at: AT, kind: 'pipeline-apply-requested', setupId, fields: { revision: 1, resumesBoard: true }
     }]);
-    expect([board.pipeline(), board.pipelineChanged(), board.storedConstitutionSources()]).toEqual([null, false, null]);
+    expect([appliedPipelineShapeOf(board), pipelineRecordsChanged(board), board.storedConstitutionSources()]).toEqual([null, false, null]);
     expect(refusalDetailOf(() => board.discardDraft(setupId, AT))).toEqual({ reason: 'pipeline-apply-pending', setupId });
     expect(refusalDetailOf(() => board.addGate({ name: 'lint', run: 'bun run lint' }, AT))).toEqual({ reason: 'pipeline-apply-pending', setupId });
     expect(refusalDetailOf(() => board.setNoGates(AT))).toEqual({ reason: 'pipeline-apply-pending', setupId });
@@ -317,7 +320,7 @@ describe('stage 1 while main lacks the draft\'s text', () => {
     }]);
     expect(openSetupOf(board)).toMatchObject({ applyRequest: null, currentStep: 'design' });
     expect(openSetupOf(board).stepStates).toMatchObject({ design: 'in-progress', apply: 'not-started' });
-    expect(board.pipeline()).toBeNull();
+    expect(appliedPipelineShapeOf(board)).toBeNull();
     expect(board.discardDraft(setupId, AT).setup.draftRevision).toBe(2);
     expect(refusalDetailOf(() => board.cancelApply(setupId, AT))).toEqual({ reason: 'no-apply-pending', setupId });
   });
@@ -342,15 +345,15 @@ describe('stage 2 when main already holds the draft\'s text', () => {
     const applied = board.requestApply(setupId, { draftRevision: 1, resumesBoard: true, mainConstitution: MAIN_CONSTITUTION }, AT);
 
     expect(applied.outcome).toBe('applied');
-    expect(board.pipeline()).toEqual({
-      version:      5,
-      prepare:      [],
-      gates:        [{ name: 'types', run: 'bun run typecheck' }],
-      phases:       { build: ['types'], review: [], merge: [] },
-      billing:      { mode: 'subscription' },
-      constitution: { path: 'CONSTITUTION.md' },
-      agent:        EXAMPLE_PIPELINE_AGENT,
-    });
+    expect(appliedPipelineShapeOf(board)).toEqual(storedShapeOf({
+      version: 5,
+      prepare: [],
+      gates:   [{ name: 'types', run: 'bun run typecheck' }],
+      phases:  { build: ['types'], review: [], merge: [] },
+      billing: { mode: 'subscription' },
+      agent:   EXAMPLE_PIPELINE_AGENT,
+    }));
+    expect(board.constitutionIsTracked()).toBe(true);
     expect(board.constitutionSourcesWrite()).toEqual({
       write:   'sources',
       sources: {
@@ -386,7 +389,8 @@ describe('stage 2 when main already holds the draft\'s text', () => {
     const { setupId } = board.openSetup(FIRST_SETUP, AT).setup;
 
     expect(board.requestApply(setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, AT).outcome).toBe('applied');
-    expect(board.pipeline()).toEqual({ ...PipelineUtil.minimalPipelineOf(), agent: EXAMPLE_PIPELINE_AGENT, billing: { mode: 'subscription' } });
+    expect(appliedPipelineShapeOf(board)).toEqual(storedShapeOf({ ...PipelineUtil.minimalPipelineOf(), agent: EXAMPLE_PIPELINE_AGENT, billing: { mode: 'subscription' } }));
+    expect(board.constitutionIsTracked()).toBe(false);
     expect(board.constitutionSourcesWrite()).toEqual({ write: 'unchanged' });
   });
 });
@@ -428,7 +432,7 @@ describe('the record\'s pipeline agent once Apply lands', () => {
     first.attachSetupAgent(setupId, job.id, null);
     const setup = structuredClone(openSetupOf(first)) as PipelineSetup;
     first.requestApply(setupId, { draftRevision: 1, resumesBoard: false, mainConstitution: MAIN_CONSTITUTION }, AT);
-    const { board } = boardFixture({ pipeline: first.pipeline() as Pipeline, pipelineSetup: { verdict: 'readable', setup } });
+    const { board } = boardFixture({ pipeline: appliedPipelineShapeOf(first) as Pipeline, pipelineSetup: { verdict: 'readable', setup } });
     // The new board numbers its jobs afresh, so the agent the record names is this one, launching with no session yet.
     expect(board.startPipelineAgent(AT).job.id).toBe(job.id);
 
@@ -454,7 +458,7 @@ describe('idempotent by setup and revision', () => {
     const { board: first, setupId } = firstSetupAtApply();
     const setup = structuredClone(openSetupOf(first)) as PipelineSetup;
     first.requestApply(setupId, { draftRevision: 1, resumesBoard: false, mainConstitution: MAIN_CONSTITUTION }, AT);
-    const storedByTheCutApply = first.pipeline();
+    const storedByTheCutApply = appliedPipelineShapeOf(first);
     if (storedByTheCutApply === null) throw new Error('the Apply stored no pipeline');
     const { board } = boardFixture({ pipeline: storedByTheCutApply as Pipeline, pipelineSetup: { verdict: 'readable', setup } });
 
@@ -480,7 +484,7 @@ describe('idempotent by setup and revision', () => {
     const setup = structuredClone(openSetupOf(first)) as PipelineSetup;
     first.cancelApply(setupId, AT);
     first.requestApply(setupId, { draftRevision: 1, resumesBoard: false, mainConstitution: MAIN_CONSTITUTION }, AT);
-    const stored = first.pipeline() as Pipeline;
+    const stored = appliedPipelineShapeOf(first) as Pipeline;
     const { board } = boardFixture({ pipeline: stored, pipelineSetup: { verdict: 'readable', setup } });
     board.setHephaestusState('paused', AT);
 

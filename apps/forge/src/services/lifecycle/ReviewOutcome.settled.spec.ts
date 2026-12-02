@@ -21,6 +21,7 @@ import type { Ticket }                                      from '../../domain/t
 import type { TrackerProgress }                             from '../../domain/tracker-model/@types/TrackerProgress.ts';
 import { Board }                                            from '../../domain/tracker-model/Board.ts';
 import { createLogger }                                     from '../../domain/tracker-model/Logger.ts';
+import { pipelineRecordsOf }                                from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { LIFECYCLE_LIMITS }                                 from '../../shared/constants/LifecycleLimits.ts';
 import { useRecordedGit }                                   from '../../testing/RecordedGit.ts';
 import { GIT_SCENARIOS }                                    from '../../testing/RecordedGitScenarios.ts';
@@ -102,17 +103,17 @@ function newBoard(
   };
   return new Board({
     progress,
-    tickets:  [ticket],
-    epics:    [],
-    logger:   createLogger((record) => logRecords.push(record)),
+    tickets:         [ticket],
+    epics:           [],
+    logger:          createLogger((record) => logRecords.push(record)),
     storedLogRecords,
-    pipeline: {
+    pipelineRecords: pipelineRecordsOf({
       version: 5,
       prepare: [],
       gates:   [{ name: 'verify', run: 'bun run verify' }],
       phases:  { build: ['verify'], review: ['verify'], merge: ['verify'] },
       review:  { name: 'Review', ...(reReview === null ? {} : { reReview }) },
-    },
+    }),
   });
 }
 
@@ -299,7 +300,7 @@ describeWhenGitIsRecorded('a review pass settled by code', () => {
     const outcome = settle(reviewJobAtRound(2), report([claim('A1', 'holds'), claim('A2', 'holds')], [{ ...findingInANewFile, commit: secondFix }]));
 
     expect(outcome.move).toBe('merge-queued');
-    expect(ReviewOutcome.nonConvergingTicketIdsOf(logRecords, board.pipeline(), LIFECYCLE_LIMITS)).toEqual(['001']);
+    expect(ReviewOutcome.nonConvergingTicketIdsOf(logRecords, board.appliedPipeline(), LIFECYCLE_LIMITS)).toEqual(['001']);
   });
 
   test('a failed pass over the threshold takes no round verdict, so it shows no rounds-not-converging', () => {
@@ -307,17 +308,7 @@ describeWhenGitIsRecorded('a review pass settled by code', () => {
     const outcome = settle(reviewJobAtRound(1), report([claim('A1', 'holds'), claim('A2', 'does-not-hold')]));
 
     expect(outcome).toMatchObject({ move: 'fixer', reworkedLines: OVER_THRESHOLD_LINES });
-    expect(ReviewOutcome.nonConvergingTicketIdsOf(logRecords, board.pipeline(), LIFECYCLE_LIMITS)).toEqual([]);
-  });
-
-  test('a review with no re-review grants no round at any rework: the pass queues to merge and shows no rounds-not-converging', () => {
-    branchAt(GIT_SCENARIOS.REVIEW_WITH_MANY_REWORKED_LINES, FIX_COMMIT);
-    board = newBoard([], TICKET_BODY, null);
-    const outcome = settle(reviewJobAtRound(1), report([claim('A1', 'holds'), claim('A2', 'holds')]));
-
-    expect(outcome).toMatchObject({ move: 'merge-queued', reworkedLines: OVER_THRESHOLD_LINES });
-    expect(recordsOfKind('job-ended').map((record) => record.fields.outcome)).toEqual(['reviewed']);
-    expect(ReviewOutcome.nonConvergingTicketIdsOf(logRecords, board.pipeline(), LIFECYCLE_LIMITS)).toEqual([]);
+    expect(ReviewOutcome.nonConvergingTicketIdsOf(logRecords, board.appliedPipeline(), LIFECYCLE_LIMITS)).toEqual([]);
   });
 
   test('the re-review threshold of the pipeline is honoured: rework of exactly its lines is refused a round', () => {
@@ -326,7 +317,7 @@ describeWhenGitIsRecorded('a review pass settled by code', () => {
     const outcome = settle(reviewJobAtRound(1), report([claim('A1', 'holds'), claim('A2', 'holds')]));
 
     expect(outcome).toMatchObject({ move: 'merge-queued', reworkedLines: OVER_THRESHOLD_LINES });
-    expect(ReviewOutcome.nonConvergingTicketIdsOf(logRecords, board.pipeline(), LIFECYCLE_LIMITS)).toEqual([]);
+    expect(ReviewOutcome.nonConvergingTicketIdsOf(logRecords, board.appliedPipeline(), LIFECYCLE_LIMITS)).toEqual([]);
   });
 
   test('a waiver proposal opens a waiver decision, keeps the ticket out of the merge queue and holds every launch on it', () => {

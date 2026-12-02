@@ -24,6 +24,7 @@ import type { ChildEnd }                                from '../../domain/talos
 import type { InterruptionCause, Job }                  from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                               from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Pipeline }                                from '../../domain/tracker-model/@types/Pipeline.ts';
+import { appliedPipelineOf }                            from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { PipelineUtil }                                 from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { branchNamesOf }                                from '../../shared/BranchNames.ts';
 import { LINE_TIME_BOUND_MILLISECONDS }                 from '../../shared/constants/HephaestusLimits.ts';
@@ -103,7 +104,7 @@ function gatingScene(): GatingScene {
 }
 
 function gateOf(scene: GatingScene, kind: 'build' | 'review', stage: RecordedGitStage, pipeline: Pipeline = PIPELINE): Promise<unknown> {
-  return recordedGit.playStage(stage, () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [scene.jobOf(kind)], pipeline)[0]?.gate));
+  return recordedGit.playStage(stage, () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [scene.jobOf(kind)], appliedPipelineOf(pipeline))[0]?.gate));
 }
 
 testWhenGitIsRecorded('a review that left the tree it was given runs no gate and is judged passed', async () => {
@@ -158,7 +159,7 @@ function endStepExited(scene: GatingScene, folderName: string, exitCode: number)
 
 function setupOf(scene: GatingScene): Promise<unknown> {
   const job = { ...scene.jobOf('build'), state: 'preparing' } as Job;
-  return recordedGit.playStage([], () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [job], TWO_PREPARE_STEPS)[0]?.setup));
+  return recordedGit.playStage([], () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [job], appliedPipelineOf(TWO_PREPARE_STEPS))[0]?.setup));
 }
 
 testWhenGitIsRecorded('each prepare step installs as a line of its own: installed only once every step exited 0', async () => {
@@ -205,7 +206,7 @@ testWhenGitIsRecorded('an install step gone with no end of its own is never judg
   });
   const job = { ...scene.jobOf('build'), state: 'preparing' } as Job;
 
-  const [observation] = await recordedGit.playStage([], () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [job], TWO_PREPARE_STEPS)));
+  const [observation] = await recordedGit.playStage([], () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [job], appliedPipelineOf(TWO_PREPARE_STEPS))));
 
   expect(observation).toMatchObject({ setup: 'installing', lostLine: 'install' });
 });
@@ -240,7 +241,7 @@ testWhenGitIsRecorded('a gate Talos stopped at its time bound judges cannot-run,
 testWhenGitIsRecorded('a gate run runs each prepare step as a step of its own before the first gate', async () => {
   const scene = gatingScene();
   const gateWith = (stage: RecordedGitStage): Promise<unknown> => recordedGit.playStage([HEAD_ON_THE_START_TREE, ...stage], () => Promise.resolve(
-    BuildJobPass.observeBuildJobs(scene.context, [scene.jobOf('build')], TWO_PREPARE_STEPS)[0]?.gate
+    BuildJobPass.observeBuildJobs(scene.context, [scene.jobOf('build')], appliedPipelineOf(TWO_PREPARE_STEPS))[0]?.gate
   ));
   expect(await gateWith([])).toMatchObject({ verdict: 'running', stepIndex: 0 });
 
@@ -391,7 +392,7 @@ describe('the gate-run manifest', () => {
   testWhenGitIsRecorded('a session resumed after a red handoff starts a run of its own, with a manifest of its own', async () => {
     const scene = gatingScene();
     const resumed = { ...scene.jobOf('build'), childInstance: 2 } as Job;
-    await recordedGit.playStage([HEAD_ON_THE_START_TREE], () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [resumed], PIPELINE)));
+    await recordedGit.playStage([HEAD_ON_THE_START_TREE], () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [resumed], appliedPipelineOf(PIPELINE))));
 
     expect(existsSync(jobFileOf(scene, 'gate-run-2.json'))).toBe(true);
     expect(existsSync(jobFileOf(scene, 'gate-run.json'))).toBe(false);
@@ -551,7 +552,7 @@ describe('the step run times', () => {
   }
 
   async function observationOf(scene: GatingScene, job: Job, stage: RecordedGitStage, pipeline: Pipeline): Promise<BuildJobObservation> {
-    const [observation] = await recordedGit.playStage(stage, () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [job], pipeline)));
+    const [observation] = await recordedGit.playStage(stage, () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [job], appliedPipelineOf(pipeline))));
     if (observation === undefined) throw new Error('The scene observed no job.');
     return observation;
   }
@@ -687,7 +688,7 @@ describe('a gate line a start found lost', () => {
     };
     const change = { board, at: SETTLED_AT } as unknown as BoardTransaction;
     const pass = (stage: RecordedGitStage): Promise<void> => recordedGit.playStage(stage, async () => {
-      const observations = BuildJobPass.observeBuildJobs(context, board.jobs(), ONE_GATE);
+      const observations = BuildJobPass.observeBuildJobs(context, board.jobs(), appliedPipelineOf(ONE_GATE));
       BuildJobPass.applyBuildJobObservations(change, context, observations);
       await BuildJobPass.runBuildJobEffects(context, board, observations);
     });

@@ -43,7 +43,7 @@ function startGateProfile(command: GateProfileStartCommand, change: BoardTransac
     setupId,
     phase,
     gate:    profiledGateOf(source.gate),
-    prepare: source.pipeline.prepare,
+    prepare: [...source.prepare],
   }, change.at);
 }
 

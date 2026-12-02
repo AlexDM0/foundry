@@ -9,7 +9,7 @@ import type { GateProfilesReading }                              from './@types/
 import type { Incident }                                         from './@types/Incident.ts';
 import type { Job }                                              from './@types/Job.ts';
 import type { LogRecord }                                        from './@types/LogRecord.ts';
-import type { Pipeline }                                         from './@types/Pipeline.ts';
+import { type AppliedPipeline, BOARD_SETTINGS_FORMAT_VERSION }   from './@types/Pipeline.ts';
 import type { PipelineRecordWrites, StoredPipelineRecords }      from './@types/PipelineRecordReadings.ts';
 import type { ConstitutionSourcesReading, PipelineSetupReading } from './@types/PipelineSetup.ts';
 import type { Task, TaskStatus }                                 from './@types/Task.ts';
@@ -21,6 +21,7 @@ import { BoardRefusal }                                          from './BoardRe
 import type { Logger }                                           from './Logger.ts';
 import { REQUEST_ID_FACT }                                       from './constants/DecisionAndIncidentVocabulary.ts';
 import { SETTLED_TICKET_STATUSES }                               from './constants/Statuses.ts';
+import { AppliedPipelineUtil }                                   from './utils/AppliedPipelineUtil.ts';
 import type { TaskFiling }                                       from './utils/TaskRecordUtil.ts';
 import { TaskRecordUtil }                                        from './utils/TaskRecordUtil.ts';
 import { TicketChartUtil }                                       from './utils/TicketChartUtil.ts';
@@ -73,9 +74,6 @@ export class BoardRecords {
     },
   };
 
-  /** Set once a `gate` verb changed today's pipeline, so the hold writes it as the next version and the board settings. */
-  pipelineChanged = false;
-
   /** What the moves of the versioned record write in the hold: a version, the draft, the board settings. */
   pipelineRecordWrites: PipelineRecordWrites = noPipelineRecordWrites();
 
@@ -94,8 +92,6 @@ export class BoardRecords {
     readonly draftRecords: Draft[],
     private readonly sinkLogger: Logger,
     readonly storedLogRecords: readonly LogRecord[],
-    /** `null` when no pipeline is stored, or the stored one could not be read. */
-    public pipeline: Pipeline | null,
     /** A malformed record stays as read: every setup move refuses rather than write over it. */
     public pipelineSetupReading: PipelineSetupReading,
     /** A malformed file stays as read: every profile move refuses rather than write over it. */
@@ -106,7 +102,7 @@ export class BoardRecords {
     readonly ticketDocumentRecords: LoadedTicketDocumentRecord[],
     /** The tickets whose documents record could not be read, which no record above stands for. */
     readonly unreadableTicketDocumentIds: readonly string[] = [],
-    /** The applied versions, the one draft and the board settings as the store read them; `pipeline` above is made from them. */
+    /** The applied versions, the one draft and the board settings as the store read them. */
     readonly pipelineRecords: StoredPipelineRecords = noStoredPipelineRecords(),
   ) {}
 
@@ -232,9 +228,24 @@ export class BoardRecords {
     return task;
   }
 
-  /** Without an `approvals.merge` key, merge approval is off. */
+  /**
+   * The pipeline as stored or as this hold applied it, with the board settings as stored or as this hold set them; `null` while no version
+   * is applied, or the versions or the settings cannot be read, which reads as no gates set.
+   */
+  appliedPipeline(): AppliedPipeline | null {
+    const written = this.pipelineRecordWrites;
+    const reading = AppliedPipelineUtil.readingOf(this.pipelineRecords);
+    const stored  = reading.verdict === 'readable' ? reading.appliedPipeline : null;
+    if (written.appliedVersion === null && written.boardSettings === null) return stored;
+    const settingsAreUnreadable = reading.verdict === 'older' || reading.verdict === 'malformed';
+    const definition = written.appliedVersion?.definition ?? stored?.definition ?? null;
+    if (definition === null || (written.appliedVersion === null && settingsAreUnreadable)) return null;
+    return { definition, boardSettings: written.boardSettings ?? stored?.boardSettings ?? { formatVersion: BOARD_SETTINGS_FORMAT_VERSION } };
+  }
+
+  /** With no pipeline applied, merge approval is off. */
   mergeApprovalIsOn(): boolean {
-    return this.pipeline?.approvals?.merge === true;
+    return AppliedPipelineUtil.approvalIsOn(this.appliedPipeline(), 'merge');
   }
 
   /** Merge approval holds only landings on the main line: nothing reaches main from a track but through its Merge to main. */
@@ -242,13 +253,13 @@ export class BoardRecords {
     return this.mergeApprovalIsOn() && target === mainLine;
   }
 
-  /** Without an `approvals.tickets` key, ticket review is on. */
+  /** With no pipeline applied, ticket review is on. */
   ticketReviewIsOn(): boolean {
-    return this.pipeline?.approvals?.tickets !== false;
+    return AppliedPipelineUtil.approvalIsOn(this.appliedPipeline(), 'tickets');
   }
 
   assistantIsOn(): boolean {
-    return this.pipeline?.assistant === true;
+    return this.appliedPipeline()?.boardSettings.assistant === true;
   }
 
   /** A caller hands in an id it resolved itself, so a miss here is a programming error rather than a refusal to word. */

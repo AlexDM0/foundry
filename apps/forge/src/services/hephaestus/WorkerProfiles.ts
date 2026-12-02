@@ -13,7 +13,8 @@ import {
 import type { HephaestusLogRecord } from '../../adapters/@types/HephaestusLogRecord.ts';
 import { PRIVATE_FOLDER_NAME }      from '../../domain/talos/constants/TalosProtocol.ts';
 import type { JobRole }             from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline }            from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { AppliedPipeline }     from '../../domain/tracker-model/@types/Pipeline.ts';
+import { AppliedPipelineUtil }      from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import type {
   CommitSigning,
   NetworkDomainGuard,
@@ -256,9 +257,9 @@ export const NO_TOOLCHAIN: WorkerToolchain = Object.freeze({ networkDomains: [],
  * ticket's own `network` line is added to the gates' domains. The lines are split in the grammar they run in, so a worker is granted what
  * they invoke and no more.
  */
-function workerToolchainOf(pipeline: Readonly<Pipeline> | null, ticketNetworkDomains: readonly string[], shellLine: Pick<ShellLine, 'executablesOf'>): WorkerToolchain {
-  const gates = (pipeline?.gates ?? []).filter((gate) => gate.forgeOnly !== true);
-  const lines = [...(pipeline?.prepare ?? []).map((step) => step.run), ...gates.map((gate) => gate.run)];
+function workerToolchainOf(pipeline: Readonly<AppliedPipeline> | null, ticketNetworkDomains: readonly string[], shellLine: Pick<ShellLine, 'executablesOf'>): WorkerToolchain {
+  const gates = (pipeline === null ? [] : AppliedPipelineUtil.runGatesOf(pipeline)).filter((gate) => gate.forgeOnly !== true);
+  const lines = [...AppliedPipelineUtil.prepareStepsOf(pipeline).map((step) => step.run), ...gates.map((gate) => gate.run)];
   return {
     networkDomains: [...new Set([...ticketNetworkDomains, ...gates.flatMap((gate) => gate.network ?? [])])],
     writes:         [...new Set(gates.flatMap((gate) => gate.writes ?? []))],

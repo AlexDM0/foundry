@@ -22,6 +22,7 @@ import { Playbook, type PlaybookFacts, type PlaybookTicket } from './Playbook.ts
 import type { TicketSettings }                               from './TicketSettings.ts';
 import type { TrackerChanges }                               from './TrackerChanges.ts';
 import { PARKED_HOLD_PREFIX, RETIRED_DECISION_REASON }       from './constants/DecisionAndIncidentVocabulary.ts';
+import { AppliedPipelineUtil }                               from './utils/AppliedPipelineUtil.ts';
 
 export interface PlaybookMovesInput {
   records:         BoardRecords;
@@ -61,9 +62,9 @@ export class PlaybookMoves {
       readinessPositionByTicketId: this.input.dispatchQueries.readinessPositionByTicketId(),
       concurrencyLimit:            this.input.dispatchQueries.concurrency().limit,
       hephaestusState:             this.input.dispatchQueries.hephaestusState(),
-      pipelineIsSet:               this.input.records.pipeline !== null,
+      pipelineIsSet:               this.input.records.appliedPipeline() !== null,
       assistantIsOn:               this.input.records.assistantIsOn(),
-      reviewIsSet:                 this.input.records.pipeline?.review !== undefined,
+      reviewIsSet:                 AppliedPipelineUtil.reviewOf(this.input.records.appliedPipeline()) !== null,
       ticketDocuments:             Playbook.ticketDocumentFactsOf(this.input.records.ticketDocumentRecords),
       observations,
     };

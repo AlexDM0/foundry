@@ -5,17 +5,21 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { UnreadablePipelineReading } from '../../adapters/pipeline/PipelineFile.ts';
-import type { Job }                       from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord }                 from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { Job }          from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }    from '../../domain/tracker-model/@types/LogRecord.ts';
 import {
   PIPELINE_DEFINITION_FORMAT_VERSION,
   PIPELINE_DRAFT_FORMAT_VERSION,
   type Pipeline,
   type PipelineDraftRecord
 } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { UnreadablePipelineRecordReading }                 from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import { Board }                                                from '../../domain/tracker-model/Board.ts';
 import { createLogger }                                         from '../../domain/tracker-model/Logger.ts';
+import { pipelineRecordsOf }                                    from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
+import { appliedPipelineShapeOf }                               from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
+import { pipelineRecordsChanged }                               from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
+import { PipelineFromDefinitionUtil }                           from '../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
 import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal, type OperationRefusalDetail }        from '../../shared/OperationRefusal.ts';
 import { boardWithAppliedPipeline, boardWithAppliedVersions }   from '../../testing/AppliedPipelineBoard.ts';
@@ -81,15 +85,15 @@ function boardWithALiveAssistant(): Pick<BoardFixture, 'board' | 'records'> {
       jobs:       [{ ...LIVE_ASSISTANT }],
       tasks:      [],
     },
-    tickets:  [],
-    epics:    [],
-    logger:   createLogger((record) => records.push(record)),
-    pipeline: { ...structuredClone(STORED_PIPELINE), assistant: true },
+    tickets:         [],
+    epics:           [],
+    logger:          createLogger((record) => records.push(record)),
+    pipelineRecords: pipelineRecordsOf({ ...structuredClone(STORED_PIPELINE), assistant: true }),
   });
   return { board, records };
 }
 
-function changeOf(fixture: Pick<BoardFixture, 'board'>, unreadablePipeline: UnreadablePipelineReading | null): BoardTransaction {
+function changeOf(fixture: Pick<BoardFixture, 'board'>, unreadablePipeline: UnreadablePipelineRecordReading | null): BoardTransaction {
   return {
     board:                          fixture.board,
     workspace:                      WORKSPACE,
@@ -114,11 +118,11 @@ function refusalOf(attempt: () => unknown): OperationRefusal {
 }
 
 describe('an unreadable pipeline.json', () => {
-  test.each<[string, UnreadablePipelineReading, OperationRefusalDetail]>([
-    ['older', { verdict: 'older' }, { kind: 'older-pipeline', filePath: PIPELINE_LOCATION }],
+  test.each<[string, UnreadablePipelineRecordReading, OperationRefusalDetail]>([
+    ['older', { verdict: 'older', location: PIPELINE_LOCATION }, { kind: 'older-pipeline', filePath: PIPELINE_LOCATION }],
     [
       'malformed',
-      { verdict: 'malformed', problem: { code: 'has-no-name', field: 'gates[0]' } },
+      { verdict: 'malformed', location: PIPELINE_LOCATION, problem: { code: 'has-no-name', field: 'gates[0]' } },
       { kind: 'malformed-pipeline', filePath: PIPELINE_LOCATION, problem: { code: 'has-no-name', field: 'gates[0]' } },
     ],
   ])('an %s file refuses every pipeline write before the Board changes', (_case, reading, detail) => {
@@ -129,7 +133,7 @@ describe('an unreadable pipeline.json', () => {
 
       expect(refusal.status, command.kind).toBe('refused');
       expect(refusal.detail, command.kind).toEqual(detail);
-      expect(fixture.board.pipelineChanged(), command.kind).toBe(false);
+      expect(pipelineRecordsChanged(fixture.board), command.kind).toBe(false);
       expect(fixture.records, command.kind).toEqual([]);
     }
   });
@@ -137,7 +141,7 @@ describe('an unreadable pipeline.json', () => {
   test('the concurrency limit, which pipeline.json does not hold, is still set', () => {
     const fixture = boardFixture();
 
-    ControlService.apply({ kind: 'concurrency-set', limit: 3 }, changeOf(fixture, { verdict: 'older' }), ECHOED_CONTROL_CONTEXT);
+    ControlService.apply({ kind: 'concurrency-set', limit: 3 }, changeOf(fixture, { verdict: 'older', location: PIPELINE_LOCATION }), ECHOED_CONTROL_CONTEXT);
 
     expect(fixture.board.concurrency().limit).toBe(3);
   });
@@ -151,7 +155,7 @@ describe('the gate kinds on a readable pipeline', () => {
     ControlService.apply({ kind: 'pipeline-gate-add', gate: { name: 'lint', run: 'bun run lint' }, phases: ['review', 'merge'] }, change, ECHOED_CONTROL_CONTEXT);
     ControlService.apply({ kind: 'pipeline-gate-add', gate: { name: 'e2e', run: 'bun run e2e' } }, change, ECHOED_CONTROL_CONTEXT);
 
-    expect(fixture.board.pipeline()?.phases).toEqual({ build: ['types', 'test', 'e2e'], review: ['types', 'lint', 'e2e'], merge: ['types', 'test', 'lint', 'e2e'] });
+    expect(appliedPipelineShapeOf(fixture.board)?.phases).toEqual({ build: ['types', 'test', 'e2e'], review: ['types', 'lint', 'e2e'], merge: ['types', 'test', 'lint', 'e2e'] });
   });
 
   test('an order sets the run order of that phase and hands back the changed pipeline', () => {
@@ -160,7 +164,7 @@ describe('the gate kinds on a readable pipeline', () => {
     const applied = ControlService.apply({ kind: 'pipeline-gate-order', phase: 'merge', names: ['test', 'types'] }, changeOf(fixture, null), ECHOED_CONTROL_CONTEXT);
 
     expect(applied.outcome).toBe('done');
-    expect(applied.result.pipeline.phases).toEqual({ build: ['types', 'test'], review: ['types'], merge: ['test', 'types'] });
+    expect(PipelineFromDefinitionUtil.setupShapeOf(applied.result.appliedPipeline)?.phases).toEqual({ build: ['types', 'test'], review: ['types'], merge: ['test', 'types'] });
     expect(fixture.board.pipelineRecordWrites().appliedVersion).toMatchObject({ versionNumber: 2, application: 'update-pipeline', appliedThrough: 'command-line' });
   });
 
@@ -222,7 +226,7 @@ describe('the Assistant\'s switch', () => {
       const applied = ControlService.apply({ kind: 'pipeline-assistant-set', on: true }, changeOf(fixture, null), ECHOED_CONTROL_CONTEXT);
 
       expect(applied.outcome).toBe('done');
-      expect(applied.result.pipeline.assistant).toBe(true);
+      expect(applied.result.appliedPipeline.boardSettings.assistant).toBe(true);
       expect(fixture.board.assistantIsOn()).toBe(true);
       expect(fixture.records).toEqual([{ kind: 'pipeline-assistant-set', fields: { state: 'on' }, at: CHANGED_AT }]);
     }
@@ -233,7 +237,7 @@ describe('the Assistant\'s switch', () => {
 
     const applied = ControlService.apply({ kind: 'pipeline-assistant-set', on: false }, changeOf(fixture, null), ECHOED_CONTROL_CONTEXT);
 
-    expect(applied.result.pipeline).not.toHaveProperty('assistant');
+    expect(applied.result.appliedPipeline.boardSettings).not.toHaveProperty('assistant');
     expect(fixture.board.assistantIsOn()).toBe(false);
     expect(fixture.board.jobById(LIVE_ASSISTANT.id)).toMatchObject({ state: 'running', stopRequest: 'wind-down' });
     expect(fixture.records).toEqual([
@@ -262,7 +266,7 @@ describe('the Assistant\'s switch', () => {
     const detail = refusalDetailOf(() => ControlService.apply({ kind: 'pipeline-assistant-set', on: true }, changeOf(fixture, null), ECHOED_CONTROL_CONTEXT));
 
     expect(detail).toEqual({ reason: 'assistant-without-pipeline' });
-    expect(fixture.board.pipelineChanged()).toBe(false);
+    expect(pipelineRecordsChanged(fixture.board)).toBe(false);
     expect(fixture.records).toEqual([]);
   });
 });

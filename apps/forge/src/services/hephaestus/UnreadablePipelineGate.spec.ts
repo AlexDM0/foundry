@@ -13,6 +13,7 @@ import {
 } from 'bun:test';
 
 import { UNREADABLE_PIPELINE_STEP, unreadablePipelineGateOf } from '../../adapters/gate-outcome/UnreadablePipelineGate.ts';
+import { PipelineDefinitionUtil }                             from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { LIVE_HOLDERS_LOCK_TAKER }                            from '../../testing/LockTakers.ts';
 import { createScratchDirectory, removeScratchDirectory }     from '../../testing/ScratchWorkspace.ts';
 import { createLocalFilesBoardStore }                         from '../store/LocalFilesBoardStore.ts';
@@ -27,13 +28,13 @@ describe('a merged-tree gate run on a pipeline.json it cannot read', () => {
   });
 
   test('an older file ends the run cannot-run at the stored pipeline\'s step, with no stamp', () => {
-    expect(unreadablePipelineGateOf({ verdict: 'older' })).toEqual({
+    expect(unreadablePipelineGateOf({ verdict: 'older', location: 'pipeline-versions/1.json' })).toEqual({
       outcome: 'cannot-run', step: UNREADABLE_PIPELINE_STEP, output: 'older', stamp: null
     });
   });
 
   test('a malformed file ends the run cannot-run with the reason it is malformed', () => {
-    expect(unreadablePipelineGateOf({ verdict: 'malformed', problem: { code: 'not-a-list', field: 'gates' } }))
+    expect(unreadablePipelineGateOf({ verdict: 'malformed', location: 'pipeline-versions/1.json', problem: { code: 'not-a-list', field: 'gates' } }))
       .toEqual({
         outcome: 'cannot-run', step: UNREADABLE_PIPELINE_STEP, output: 'gates is not a list', stamp: null
       });
@@ -41,12 +42,8 @@ describe('a merged-tree gate run on a pipeline.json it cannot read', () => {
 
   test('a readable file, or no file, runs its gates as before', () => {
     expect(unreadablePipelineGateOf({ verdict: 'absent' })).toBeNull();
-    expect(unreadablePipelineGateOf({
-      verdict:  'readable',
-      pipeline: {
-        version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-      }
-    } as Parameters<typeof unreadablePipelineGateOf>[0])).toBeNull();
+    const appliedPipeline = { definition: PipelineDefinitionUtil.defaultDefinitionOf(), boardSettings: { formatVersion: 1 as const } };
+    expect(unreadablePipelineGateOf({ verdict: 'readable', appliedPipeline })).toBeNull();
   });
 });
 
@@ -81,12 +78,12 @@ describe('the merged-tree gate of a tracker whose stored pipeline holds entities
     };
     writeFileSync(store.reads.locationOf({ record: 'pipeline' }), `${JSON.stringify(pipelineWithEntities, null, 2)}\n`);
 
-    const gate = unreadablePipelineGateOf(store.reads.readPipeline());
+    const gate = unreadablePipelineGateOf(store.reads.readAppliedPipeline());
     const openedOn = await store.transactions.transact({ at: CHANGED_AT, mutate: (transaction) => transaction.unreadablePipeline });
 
     expect(gate).toEqual({
       outcome: 'cannot-run', step: UNREADABLE_PIPELINE_STEP, output: 'older', stamp: null
     });
-    expect(openedOn.result).toEqual({ verdict: 'older' });
+    expect(openedOn.result).toMatchObject({ verdict: 'older' });
   });
 });

@@ -16,6 +16,7 @@ import {
 import type { LogRecord }          from './@types/LogRecord.ts';
 import type { TrackProposal }      from './@types/Track.ts';
 import type { BoardRefusalDetail } from './BoardRefusal.ts';
+import { appliedPipelineShapeOf }  from './testing/PipelineRecordsOfPipeline.ts';
 import { TicketLineUtil }          from './utils/TicketLineUtil.ts';
 
 const CHANGED_AT = '2026-09-28T15:00:00+02:00';
@@ -230,7 +231,7 @@ describe('a proposal realised at the move to committed', () => {
     withPipeline.board.setNoGates(CHANGED_AT);
     withPipeline.board.readyDraftTickets(['001'], () => [], CHANGED_AT);
     expect(withPipeline.board.trackFactsOf(PROPOSAL.epicKey)?.kind).toBe('proto');
-    expect(withPipeline.board.pipeline()).toMatchObject({ prepare: [], gates: [], phases: { build: [], review: [], merge: [] } });
+    expect(appliedPipelineShapeOf(withPipeline.board)).toMatchObject({ prepare: [], gates: [], phases: { build: [], review: [], merge: [] } });
   });
 });
 

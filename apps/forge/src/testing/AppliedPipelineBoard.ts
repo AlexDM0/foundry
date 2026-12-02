@@ -1,6 +1,6 @@
 /**
- * An in-memory Board whose pipeline is applied as the store hands it: version 1 made from today's `Pipeline`, and that pipeline as every
- * reader still reads it, made back from the version. A spec of the `gate` verbs and the draft's moves needs both.
+ * An in-memory Board whose pipeline is applied as the store hands it: its versions, or version 1 as Apply stores a pipeline of the setup's
+ * draft shape, for the specs of the `gate` verbs and the draft's moves.
  */
 import type { LogRecord }                       from '../domain/tracker-model/@types/LogRecord.ts';
 import type { Pipeline, PipelineVersionRecord } from '../domain/tracker-model/@types/Pipeline.ts';
@@ -36,10 +36,9 @@ export function boardWithAppliedVersions(versions: readonly PipelineVersionRecor
     progress: {
       trackerId: 'example-tracker-id', project: 'Example Agency', startedAt: APPLIED_BOARD_STARTED_AT, view: { kind: 'auto' }, nextTaskId: 1, tasks: []
     },
-    tickets:  contents.tickets ?? [],
-    epics:    [],
-    logger:   createLogger((record) => records.push(record)),
-    pipeline: PipelineFromDefinitionUtil.appliedPipelineOf(versions.at(-1) ?? null, null),
+    tickets: contents.tickets ?? [],
+    epics:   [],
+    logger:  createLogger((record) => records.push(record)),
     pipelineRecords,
   });
   return { board, records };
@@ -49,7 +48,7 @@ export function boardWithAppliedPipeline(pipeline: Readonly<Pipeline>): AppliedP
   return boardWithAppliedVersions([pipelineVersionOf(pipeline)]);
 }
 
-/** Today's `Pipeline` as a board reads it once it is stored as a version: every default named. */
-export function storedFormOf(pipeline: Readonly<Pipeline>): Pipeline | null {
-  return PipelineFromDefinitionUtil.appliedPipelineOf(pipelineVersionOf(pipeline), null);
+/** A pipeline of the setup's draft shape as a board reads it once Apply stored it as a version: every default named. */
+export function storedFormOf(pipeline: Readonly<Pipeline>): Pipeline {
+  return PipelineFromDefinitionUtil.pipelineOf(pipelineVersionOf(pipeline).definition, null);
 }

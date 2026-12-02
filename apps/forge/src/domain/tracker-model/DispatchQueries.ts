@@ -10,12 +10,12 @@ import type { HephaestusState }               from './@types/TrackerProgress.ts'
 import type { BoardRecords }                  from './BoardRecords.ts';
 import { DEFAULT_HEPHAESTUS_STATE }           from './constants/HephaestusStates.ts';
 import { SETTLED_TICKET_STATUSES }            from './constants/Statuses.ts';
+import { AppliedPipelineUtil }                from './utils/AppliedPipelineUtil.ts';
 import { ConcurrencyUtil }                    from './utils/ConcurrencyUtil.ts';
 import { LaunchSlotUtil }                     from './utils/LaunchSlotUtil.ts';
 import { TicketDefaultsUtil }                 from './utils/TicketDefaultsUtil.ts';
 import { TicketDependencyUtil }               from './utils/TicketDependencyUtil.ts';
 import { TicketDocumentReadinessUtil }        from './utils/TicketDocumentReadinessUtil.ts';
-import { TicketWritingUtil }                  from './utils/TicketWritingUtil.ts';
 
 /** The hold a committed ticket's documents put on it while they are not in order; derived, never written to the ticket's `hold`. */
 export const DOCUMENTS_HOLD_REASON = 'documents-not-in-order';
@@ -62,7 +62,7 @@ export class DispatchQueries {
     if (this.records.ticketDocumentsAreUnreadable(ticket.frontmatter.id)) return true;
     const loadedRecord = this.records.ticketDocumentRecordOf(ticket.frontmatter.id);
     if (loadedRecord === undefined) return false;
-    const builderReadsPlan = TicketWritingUtil.documentReadingRuleOf(this.records.pipeline, 'builder', 'plan') !== 'never';
+    const builderReadsPlan = AppliedPipelineUtil.documentReadingRuleOf('builder', 'plan') !== 'never';
     return TicketDocumentReadinessUtil.documentGapsOf(loadedRecord, builderReadsPlan).length > 0;
   }
 

@@ -365,6 +365,12 @@ export interface BoardSettingsRecord {
   reach?:        string[];
 }
 
+/** The pipeline a board runs now: the applied version's definition, and the board settings beside it, empty where none are stored. */
+export interface AppliedPipeline {
+  definition:    PipelineDefinition;
+  boardSettings: BoardSettingsRecord;
+}
+
 export type DraftEditKind =
   | 'set-ticket-route'
   | 'set-review-phase'

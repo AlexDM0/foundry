@@ -18,6 +18,7 @@ import { createSnapshotStartWriter }                                            
 import type { EventLogEntry }                                                               from '../../domain/talos/EventLog.ts';
 import { clientEntryLineOf }                                                                from '../../domain/talos/TalosFrames.ts';
 import type { Board }                                                                       from '../../domain/tracker-model/Board.ts';
+import { appliedPipelineShapeOf }                                                           from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { REAL_WORKTREE_REMOVAL_PRIMITIVES, WORKTREE_REMOVAL_TRIES }                         from '../../lib/git/GitWorktrees.ts';
 import { branchNamesOf }                                                                    from '../../shared/BranchNames.ts';
 import { PRODUCT_NAMES }                                                                    from '../../shared/constants/ProductNames.ts';
@@ -314,7 +315,7 @@ test('an agent no record names advises on the stored pipeline, and a missing ins
 
   expect(facts?.mode).toBe('advise');
   expect(facts?.setup).toBeNull();
-  expect(facts?.storedPipeline).toEqual(board.pipeline());
+  expect(facts?.storedPipeline).toEqual(appliedPipelineShapeOf(board));
   expect(facts?.installedConstitution).toBeNull();
 });
 

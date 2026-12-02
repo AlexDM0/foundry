@@ -183,7 +183,7 @@ describeWhenGitIsRecorded('a ticket\'s documents at the route', () => {
     const fingerprintsNow = () => {
       const board = readingBoardOfContents(boardStore.reads.requireBoard());
       return TicketDocumentsAssembly.fingerprintsOf({
-        loadedRecords: board.ticketDocumentRecords(), tickets: board.tickets(), pipeline: board.pipeline(), jobs: board.jobs()
+        loadedRecords: board.ticketDocumentRecords(), tickets: board.tickets(), pipeline: board.appliedPipeline(), jobs: board.jobs()
       });
     };
     const broker = EventBroker.createEventBroker(3);

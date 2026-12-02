@@ -5,6 +5,7 @@
 import type {
   AgentStep,
   AgentStepSettings,
+  AppliedPipeline,
   BoardSettingsRecord,
   GateDefinition,
   GateId,
@@ -13,7 +14,6 @@ import type {
   PipelineDefinition,
   PipelineGate,
   PipelineStep,
-  PipelineVersionRecord,
   PrepareStep,
   TicketRoute,
   TicketWritingRoute
@@ -128,9 +128,11 @@ function pipelineOf(definition: Readonly<PipelineDefinition>, boardSettings: Rea
   };
 }
 
-/** No version applied is no pipeline, as an absent `pipeline.json` was, whatever the board settings hold. */
-function appliedPipelineOf(appliedVersion: Readonly<PipelineVersionRecord> | null, boardSettings: Readonly<BoardSettingsRecord> | null): Pipeline | null {
-  return appliedVersion === null ? null : pipelineOf(appliedVersion.definition, boardSettings);
+/** The applied pipeline in the shape a setup's draft keeps, for the setup that compares its draft with it; `null` while none is applied. */
+function setupShapeOf(applied: Readonly<AppliedPipeline> | null): Pipeline | null {
+  return applied === null ? null : pipelineOf(applied.definition, applied.boardSettings);
 }
 
-export const PipelineFromDefinitionUtil = Object.freeze({ appliedPipelineOf, pipelineOf });
+export const PipelineFromDefinitionUtil = Object.freeze({
+  gateOf, pipelineOf, prepareStepOf, runNamesOf: bridgedNamesOf, setupShapeOf
+});

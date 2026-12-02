@@ -12,22 +12,18 @@ import { BoardSettingsFileWriter }                                              
 import { ConstitutionSourcesFile }                                                                 from '../../adapters/pipeline/ConstitutionSourcesFile.ts';
 import { GateProfilesFile }                                                                        from '../../adapters/pipeline/GateProfilesFile.ts';
 import { PipelineDraftFileWriter }                                                                 from '../../adapters/pipeline/PipelineDraftFileWriter.ts';
-import type { PipelineReading, UnreadablePipelineReading }                                         from '../../adapters/pipeline/PipelineFile.ts';
 import { PipelineSetupFile }                                                                       from '../../adapters/pipeline/PipelineSetupFile.ts';
 import { PipelineVersionFileWriter }                                                               from '../../adapters/pipeline/PipelineVersionFileWriter.ts';
-import { type DefinitionBase, PipelineRecordsOfPipelineUtil }                                      from '../../adapters/pipeline/utils/PipelineRecordsOfPipelineUtil.ts';
 import { createProgressFileWriter }                                                                from '../../adapters/progress/ProgressFileWriter.ts';
 import { CommittedContentFile }                                                                    from '../../adapters/tickets/CommittedContentFile.ts';
 import { TicketDocumentsFileWriter }                                                               from '../../adapters/tickets/TicketDocumentsFileWriter.ts';
 import { createTicketFileWriter }                                                                  from '../../adapters/tickets/TicketFileWriter.ts';
-import { PIPELINE_DEFINITION_FORMAT_VERSION, type PipelineVersionRecord }                          from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineRecordWrites }                                                               from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import type { UnreadablePipelineRecordReading }                                                    from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { Board }                                                                              from '../../domain/tracker-model/Board.ts';
-import { noPipelineRecordWrites }                                                                  from '../../domain/tracker-model/BoardRecords.ts';
 import { refusalIsBoardRefusal }                                                                   from '../../domain/tracker-model/BoardRefusal.ts';
 import { createLogger }                                                                            from '../../domain/tracker-model/Logger.ts';
-import { NO_IDENTIFIERS_ISSUED }                                                                   from '../../domain/tracker-model/constants/PipelineDefaults.ts';
-import { PipelineDefinitionUtil }                                                                  from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { AppliedPipelineUtil }                                                                     from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { OperationRefusal }                                                                        from '../../shared/OperationRefusal.ts';
 import type { BoardContents, UnreadableRecords }                                                   from './@types/BoardRecords.ts';
 import { boardOfContents }                                                                         from './BoardOfContents.ts';
@@ -97,74 +93,10 @@ function movesPipelineRecordWritesOf(board: Board): PipelineRecordWrites {
   return board.pipelineRecordWrites();
 }
 
-function unreadablePipelineOf(reading: PipelineReading): UnreadablePipelineReading | null {
+/** The pipeline the board runs when the board cannot use it, older or malformed, naming the file judged; `null` when it was read or is absent. */
+function unreadablePipelineOf(contents: BoardContents): UnreadablePipelineRecordReading | null {
+  const reading = AppliedPipelineUtil.readingOf(contents.pipelineRecords);
   return reading.verdict === 'older' || reading.verdict === 'malformed' ? reading : null;
-}
-
-function versionsAreUnreadable(contents: BoardContents): boolean {
-  const { verdict } = contents.pipelineRecords.versionsReading;
-  return verdict === 'older' || verdict === 'malformed';
-}
-
-/** The applied definition a changed pipeline is built on; forge's default where none is applied or the stored versions are replaced. */
-function definitionBaseOf(contents: BoardContents, replacesUnreadableVersions: boolean): { base: DefinitionBase; appliedVersion: PipelineVersionRecord | null } {
-  const { versionsReading } = contents.pipelineRecords;
-  const appliedVersion = !replacesUnreadableVersions && versionsReading.verdict === 'readable' ? versionsReading.versions.at(-1) ?? null : null;
-  if (appliedVersion === null) return { base: { definition: PipelineDefinitionUtil.defaultDefinitionOf(), identifiersIssued: { ...NO_IDENTIFIERS_ISSUED } }, appliedVersion };
-  return { base: { definition: appliedVersion.definition, identifiersIssued: appliedVersion.identifiersIssued }, appliedVersion };
-}
-
-/**
- * A move that still changes today's `Pipeline` stores it as the record: the next version where the pipeline itself changed, applied by an
- * Apply when the setup record moves in the same hold, and the board settings where they changed. Only unreadable versions are replaced:
- * unreadable board settings alone are rewritten, and the readable versions stay.
- */
-function pipelineRecordWritesOfChangedPipeline(workspace: Workspace, contents: BoardContents, board: Board, at: string): PipelineRecordWrites {
-  const pipeline = board.pipelineChanged() ? board.pipeline() : null;
-  if (pipeline === null) return noPipelineRecordWrites();
-  const replacesUnreadableVersions = versionsAreUnreadable(contents);
-  const { base, appliedVersion } = definitionBaseOf(contents, replacesUnreadableVersions);
-  const changed = PipelineRecordsOfPipelineUtil.definitionOf(pipeline, base);
-  const versionIsNew = appliedVersion === null || !PipelineDefinitionUtil.definitionsAreEqual(appliedVersion.definition, changed.definition);
-  const nextVersion: PipelineVersionRecord | null = versionIsNew ? {
-    formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,
-    versionNumber:     (appliedVersion?.versionNumber ?? highestStoredVersionNumberOf(workspace)) + 1,
-    appliedAt:         at,
-    appliedBy:         'USER',
-    application:       board.pipelineSetupWrite().write === 'unchanged' ? 'update-pipeline' : 'apply-pipeline',
-    appliedThrough:    'command-line',
-    identifiersIssued: changed.identifiersIssued,
-    definition:        changed.definition,
-  } : null;
-
-  const boardSettings = PipelineRecordsOfPipelineUtil.boardSettingsOf(pipeline);
-  const { boardSettingsReading } = contents.pipelineRecords;
-  const settingsAreUnreadable = boardSettingsReading.verdict === 'older' || boardSettingsReading.verdict === 'malformed';
-  const storedSettingsText = boardSettingsReading.verdict === 'readable' ? BoardSettingsFileWriter.contentsOf(boardSettingsReading.boardSettings) : null;
-  const { formatVersion: _formatVersion, ...settingsSet } = boardSettings;
-  const settingsStayUnstored = boardSettingsReading.verdict === 'absent' && Object.keys(settingsSet).length === 0;
-  const settingsDiffer = !settingsStayUnstored && storedSettingsText !== BoardSettingsFileWriter.contentsOf(boardSettings);
-  const settingsChanged = replacesUnreadableVersions || settingsAreUnreadable || settingsDiffer;
-  return {
-    appliedVersion:            nextVersion,
-    draft:                     { write: 'unchanged' },
-    boardSettings:             settingsChanged ? boardSettings : null,
-    removesUnreadablePipeline: replacesUnreadableVersions,
-  };
-}
-
-function writesAnything(writes: Readonly<PipelineRecordWrites>): boolean {
-  return writes.appliedVersion !== null || writes.draft.write !== 'unchanged' || writes.boardSettings !== null || writes.removesUnreadablePipeline;
-}
-
-/**
- * What the hold writes of the pipeline record: the moves' own writes where they set any, else today's changed `Pipeline` mapped into the
- * record. Never both, so one hold never writes two versions.
- */
-export function pipelineRecordWritesOfHold(
-  workspace: Workspace, contents: BoardContents, board: Board, movesWrites: Readonly<PipelineRecordWrites>, at: string,
-): PipelineRecordWrites {
-  return writesAnything(movesWrites) ? movesWrites : pipelineRecordWritesOfChangedPipeline(workspace, contents, board, at);
 }
 
 /**
@@ -198,7 +130,7 @@ interface PlannedHold {
  * but the setup record, which goes last so an Apply's close follows everything it stored.
  */
 function plannedHoldOf(
-  workspace: Workspace, openedBoard: OpenBoard, records: LocalRecordAllocation, deletesEveryTicketFile: boolean, at: string,
+  workspace: Workspace, openedBoard: OpenBoard, records: LocalRecordAllocation, deletesEveryTicketFile: boolean,
   movesPipelineRecordWrites: Readonly<PipelineRecordWrites>,
 ): PlannedHold {
   const { contents, logRecordCollector, board } = openedBoard;
@@ -207,7 +139,7 @@ function plannedHoldOf(
   const layout  = localStoreLayoutOf(workspace);
 
   const files: JournaledFile[] = [written(layout.progressRecordPath, createProgressFileWriter(layout.progressRecordPath).contentsOf(contents.progress))];
-  files.push(...pipelineRecordFilesOf(workspace, pipelineRecordWritesOfHold(workspace, contents, board, movesPipelineRecordWrites, at)));
+  files.push(...pipelineRecordFilesOf(workspace, movesPipelineRecordWrites));
   const sourcesWrite = board.constitutionSourcesWrite();
   if (sourcesWrite.write === 'sources') files.push(written(layout.constitutionSourcesRecordPath, ConstitutionSourcesFile.contentsOf(sourcesWrite.sources)));
   const ticketFileWriter = createTicketFileWriter();
@@ -292,12 +224,12 @@ export function writeTracker<MutationResult>(request: TrackerWriteRequest<Mutati
       workspace,
       records,
       unreadableRecords,
-      unreadablePipeline:             unreadablePipelineOf(openedBoard.contents.pipelineReading),
+      unreadablePipeline:             unreadablePipelineOf(openedBoard.contents),
       storedLogEntryCount:            openedBoard.contents.storedLog.records.length,
       storedLogRecords:               openedBoard.contents.storedLog.records,
       deleteAllTicketFilesAfterwards: (onDeleted) => { deletionCallbacks.push(onDeleted); },
     });
-    const plannedHold = plannedHoldOf(workspace, openedBoard, records, deletionCallbacks.length > 0, at, movesPipelineRecordWritesOf(openedBoard.board));
+    const plannedHold = plannedHoldOf(workspace, openedBoard, records, deletionCallbacks.length > 0, movesPipelineRecordWritesOf(openedBoard.board));
     commitHold(workspace, plannedHold.files, hold, afterFileWritten);
     if (deletionCallbacks.length > 0) removeEmptyTicketDocumentFolders(workspace);
     for (const onDeleted of deletionCallbacks) onDeleted(plannedHold.deletedTicketCount);

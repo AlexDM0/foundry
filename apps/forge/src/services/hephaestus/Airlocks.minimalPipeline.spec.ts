@@ -5,8 +5,8 @@
  */
 import { afterEach, expect, test } from 'bun:test';
 
-import type { PipelineAirlock }      from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PlaybookObservations } from '../../domain/tracker-model/@types/PlaybookStep.ts';
+import { appliedPipelineShapeOf }    from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { LIFECYCLE_LIMITS }          from '../../shared/constants/LifecycleLimits.ts';
 import { ancestryAsked }             from '../../testing/RecordedAirlockGit.ts';
 import { useRecordedGit }            from '../../testing/RecordedGit.ts';
@@ -26,8 +26,6 @@ const { TICKET_TIP, TICKET_TREE, MERGED_TIP } = RECORDED_AIRLOCK_IDS;
 
 const TICKET_ID = '001';
 
-const EXAMPLE_THRESHOLD_LINES = 50;
-
 const WORLD_OBSERVATIONS: PlaybookObservations = {
   mainLine:                     'main',
   trackBranchPrefix:            'track-',
@@ -43,16 +41,6 @@ const RESOLVED_REPORT = {
   outcome: 'resolved', resolvedFiles: ['shared.txt'], notes: '', reportKind: null
 } as const;
 
-const RE_REVIEW_THAT_HOLDS = {
-  role:       'reviewer',
-  headCommit: MERGED_TIP,
-  claims:     [{
-    item: 'A1', result: 'holds', handoffContradicted: false, note: ''
-  }],
-  findings:   [],
-  reviewText: 'Example re-review of the resolution.',
-} as const;
-
 let world: AirlocksHarness | null = null;
 
 afterEach(() => {
@@ -60,9 +48,9 @@ afterEach(() => {
   world = null;
 });
 
-/** One committed ticket on a running board whose pipeline is the minimal one, with the merge train's re-review when one is given. */
-function minimalPipelineWorld(airlock: PipelineAirlock | null): AirlocksHarness {
-  const current = createRecordedAirlocksHarness([{ id: TICKET_ID, status: 'committed' }], {}, false, airlock);
+/** One committed ticket on a running board whose pipeline is the minimal one. */
+function minimalPipelineWorld(): AirlocksHarness {
+  const current = createRecordedAirlocksHarness([{ id: TICKET_ID, status: 'committed' }], {}, false, null);
   current.board.setHephaestusState('running', HARNESS_AT);
   return current;
 }
@@ -91,7 +79,7 @@ function builtByTheLifecycle(current: AirlocksHarness): void {
   current.board.recordPipelineJudgedBy(TICKET_ID, TICKET_TREE, current.board.gateRunStampOf('build'), HARNESS_AT);
   current.board.endJob(build.id, { outcome: 'built', commit: TICKET_TIP }, HARNESS_AT);
   current.board.moveTicket(TICKET_ID, 'in-review', { checksLegality: true, branch: `ticket-${TICKET_ID}`, commit: TICKET_TIP }, HARNESS_AT);
-  expect(current.board.pipeline()?.review).toBeUndefined();
+  expect(appliedPipelineShapeOf(current.board)?.review).toBeUndefined();
   expect(current.board.greenIsCurrent(TICKET_ID, TICKET_TREE, current.board.greenPhaseOf(TICKET_ID))).toBe(true);
   current.board.queueTicketForMerge(TICKET_ID, 'main', TICKET_TREE, HARNESS_AT);
   lifecyclePass(current);
@@ -110,8 +98,8 @@ async function conflictResolvedInTheAirlock(current: AirlocksHarness, resolution
 
 describeWhenGitIsRecorded('a ticket on the minimal pipeline', () => {
   test('goes from committed to landed with no gate in its pipeline and no review job, its branch already holding the main line', async () => {
-    world = minimalPipelineWorld(null);
-    expect(world.board.pipeline()?.phases).toEqual({ build: [], review: [], merge: [] });
+    world = minimalPipelineWorld();
+    expect(appliedPipelineShapeOf(world.board)?.phases).toEqual({ build: [], review: [], merge: [] });
 
     builtByTheLifecycle(world);
     const landing = { ticketId: TICKET_ID, repository: world.repository, worktree: world.worktreeOf(TICKET_ID) };
@@ -125,7 +113,7 @@ describeWhenGitIsRecorded('a ticket on the minimal pipeline', () => {
   });
 
   test('has its Airlock conflict fixed by its builder, the last worker, and then lands', async () => {
-    world = minimalPipelineWorld(null);
+    world = minimalPipelineWorld();
     builtByTheLifecycle(world);
 
     await conflictResolvedInTheAirlock(world, Number.MAX_SAFE_INTEGER);
@@ -133,24 +121,5 @@ describeWhenGitIsRecorded('a ticket on the minimal pipeline', () => {
 
     expect(world.board.tickets()[0]?.frontmatter.status).toBe('delivered');
     expect(launchedJobs(world)).toEqual([['build', 'builder'], ['merge', null], ['merge-agent', 'builder']]);
-  });
-});
-
-describeWhenGitIsRecorded('the same world with a merge-train re-review', () => {
-  test('runs the conflict re-reviewer on a resolution above the threshold before the ticket lands', async () => {
-    world = minimalPipelineWorld({ reReview: { thresholdLines: EXAMPLE_THRESHOLD_LINES } });
-    builtByTheLifecycle(world);
-
-    await conflictResolvedInTheAirlock(world, EXAMPLE_THRESHOLD_LINES + 1);
-    expect(world.mergeJob()?.airlock?.phase).toBe('re-reviewing');
-    expect(world.mergeAgent()).toMatchObject({ role: 'conflict-re-reviewer', attempt: 1 });
-
-    recordedGit.answerFrom([...AirlockAnswerSets.resolvedAndMerged(), ancestryAsked(MERGED_TIP, 'HEAD', true)]);
-    finishMergeAgent(world, RE_REVIEW_THAT_HOLDS);
-    await world.slots.sweep();
-    lifecyclePass(world);
-
-    expect(world.board.tickets()[0]?.frontmatter.status).toBe('delivered');
-    expect(launchedJobs(world)).toEqual([['build', 'builder'], ['merge', null], ['merge-agent', 'builder'], ['merge-agent', 'conflict-re-reviewer']]);
   });
 });

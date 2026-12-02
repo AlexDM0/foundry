@@ -16,6 +16,7 @@ import {
   FIXTURE_OBSERVATIONS,
   LIVE_ASSISTANT
 } from './testing/LifecycleFixtures.ts';
+import { pipelineRecordsOf } from './testing/PipelineRecordsOfPipeline.ts';
 
 const AT = FIXTURE_AT;
 
@@ -47,12 +48,12 @@ function boardWithFinding(ticketReviewIsOn: boolean, findingOverrides: Partial<T
       jobs:             [{ ...LIVE_ASSISTANT, id: 'J900' }],
       tasks:            [],
     },
-    tickets:  [ticketFixture({ id: '001', status: 'in-review', task: 1 })],
-    epics:    [],
-    logger:   createLogger(() => undefined),
-    pipeline: {
+    tickets:         [ticketFixture({ id: '001', status: 'in-review', task: 1 })],
+    epics:           [],
+    logger:          createLogger(() => undefined),
+    pipelineRecords: pipelineRecordsOf({
       version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, review: { name: 'Review' }
-    },
+    }),
   });
   board.setApproval('tickets', ticketReviewIsOn, AT);
   const builder = board.launchJob({

@@ -14,6 +14,8 @@ import {
 }                       from '../../testing/BoardFixtures.ts';
 import type { Pipeline }           from './@types/Pipeline.ts';
 import type { BoardRefusalDetail } from './BoardRefusal.ts';
+import { appliedPipelineShapeOf }  from './testing/PipelineRecordsOfPipeline.ts';
+import { storedShapeOf }           from './testing/PipelineRecordsOfPipeline.ts';
 import { PipelineUtil }            from './utils/PipelineUtil.ts';
 
 const CHANGED_AT = '2026-10-02T09:00:00+02:00';
@@ -46,7 +48,7 @@ describe('an immediate kind switch', () => {
     const { board, records } = trackFixture();
     board.setTrackKind(TRACK, 'proto', null, CHANGED_AT);
     expect(board.trackFactsOf(TRACK)?.kind).toBe('proto');
-    expect(board.pipeline()).toEqual(pipelineWithAGate());
+    expect(appliedPipelineShapeOf(board)).toEqual(storedShapeOf(pipelineWithAGate()));
 
     board.setTrackKind(TRACK, 'normal', null, CHANGED_AT);
     expect(board.trackFactsOf(TRACK)?.kind).toBe('normal');

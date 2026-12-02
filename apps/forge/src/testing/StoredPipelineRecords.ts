@@ -1,13 +1,12 @@
 /**
- * For specs that set a board's pipeline up by hand: today's `Pipeline` stored as version 1 and the board settings, as the hold stores a
- * changed pipeline, and a version file of any text at a number.
+ * For specs that set a board's pipeline up by hand: a pipeline of the setup's draft shape stored as version 1 and the board settings, as
+ * Apply stores it, a version file of any text at a number, the next version after an edit, and the board settings changed by hand.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname }                  from 'node:path';
 
-import { BoardSettingsFileWriter }       from '../adapters/pipeline/BoardSettingsFileWriter.ts';
-import { PipelineVersionFileWriter }     from '../adapters/pipeline/PipelineVersionFileWriter.ts';
-import { PipelineRecordsOfPipelineUtil } from '../adapters/pipeline/utils/PipelineRecordsOfPipelineUtil.ts';
+import { BoardSettingsFileWriter }   from '../adapters/pipeline/BoardSettingsFileWriter.ts';
+import { PipelineVersionFileWriter } from '../adapters/pipeline/PipelineVersionFileWriter.ts';
 import {
   BOARD_SETTINGS_FORMAT_VERSION,
   type BoardSettingsRecord,
@@ -18,6 +17,7 @@ import {
 import type { DraftEdit }                                     from '../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import { NO_IDENTIFIERS_ISSUED }                              from '../domain/tracker-model/constants/PipelineDefaults.ts';
 import { PipelineDefinitionEditUtil }                         from '../domain/tracker-model/utils/PipelineDefinitionEditUtil.ts';
+import { PipelineDefinitionOfPipelineUtil }                   from '../domain/tracker-model/utils/PipelineDefinitionOfPipelineUtil.ts';
 import { PipelineDefinitionUtil }                             from '../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { localStoreLayoutOf }                                 from '../services/tracker/LocalStoreLayout.ts';
 import { pipelineVersionFilePathOf, storedPipelineRecordsOf } from '../services/tracker/PipelineRecordStore.ts';
@@ -41,7 +41,7 @@ export function writePipelineVersion(workspace: Workspace, version: Readonly<Pip
 /** The version a first Apply of `pipeline` would store, numbered as asked. */
 export function pipelineVersionOf(pipeline: Readonly<Pipeline>, versionNumber = 1): PipelineVersionRecord {
   const firstSetupBase = { definition: PipelineDefinitionUtil.defaultDefinitionOf(), identifiersIssued: { ...NO_IDENTIFIERS_ISSUED } };
-  const { definition, identifiersIssued } = PipelineRecordsOfPipelineUtil.definitionOf(pipeline, firstSetupBase);
+  const { definition, identifiersIssued } = PipelineDefinitionOfPipelineUtil.definitionOf(pipeline, firstSetupBase);
   return {
     formatVersion:  PIPELINE_DEFINITION_FORMAT_VERSION,
     versionNumber,
@@ -57,7 +57,7 @@ export function pipelineVersionOf(pipeline: Readonly<Pipeline>, versionNumber = 
 /** What a spec once wrote as `pipeline.json`: the pipeline as version 1, and its settings as the board settings. */
 export function writeAppliedPipeline(workspace: Workspace, pipeline: Readonly<Pipeline>): void {
   writePipelineVersion(workspace, pipelineVersionOf(pipeline));
-  writeStoredFile(localStoreLayoutOf(workspace).boardSettingsRecordPath, BoardSettingsFileWriter.contentsOf(PipelineRecordsOfPipelineUtil.boardSettingsOf(pipeline)));
+  writeStoredFile(localStoreLayoutOf(workspace).boardSettingsRecordPath, BoardSettingsFileWriter.contentsOf(PipelineDefinitionOfPipelineUtil.boardSettingsOf(pipeline)));
 }
 
 /** The next version after the applied one with `edit` made, as `pipeline update` would store it; for a change while a pass holds the board. */

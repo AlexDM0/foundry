@@ -60,7 +60,7 @@ export function createAirlockAllocation(
     }
     if (heldTargets.has(target) || context.dispatchIsStopped()) return false;
     const queue = await context.hold((hold) => {
-      if (hold.board.airlockHolderOf(target) !== undefined || hold.board.pipeline() === null) return null;
+      if (hold.board.airlockHolderOf(target) !== undefined || hold.board.appliedPipeline() === null) return null;
       return {
         candidates:        hold.board.mergeCandidatesOf(target, targetOf, branchTreeOf),
         followsPressOrder: hold.board.mergeApprovalAppliesTo(target, mainLine),

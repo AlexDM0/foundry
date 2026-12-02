@@ -20,6 +20,7 @@ import { BoardRefusal }                                     from '../BoardRefusa
 import { createLogger }                                     from '../Logger.ts';
 import { TicketLineUtil }                                   from '../utils/TicketLineUtil.ts';
 import { FIXTURE_AT, FIXTURE_LIMITS, FIXTURE_OBSERVATIONS } from './LifecycleFixtures.ts';
+import { pipelineRecordsOf }                                from './PipelineRecordsOfPipeline.ts';
 
 const WORLD_CONCURRENCY_LIMIT = 2;
 
@@ -164,18 +165,18 @@ export class LifecycleWorld {
     this.random      = randomSourceOf(seed);
     this.witnessPass = witnessPass;
     this.board       = new Board({
-      progress: this.progress,
-      tickets:  this.tickets,
-      epics:    this.epics,
-      logger:   createLogger((record) => this.logRecords.push(record)),
-      pipeline: {
+      progress:        this.progress,
+      tickets:         this.tickets,
+      epics:           this.epics,
+      logger:          createLogger((record) => this.logRecords.push(record)),
+      pipelineRecords: pipelineRecordsOf({
         version:   5,
         prepare:   [],
         gates:     [{ name: 'verify', run: 'bun run verify' }],
         phases:    { build: ['verify'], review: ['verify'], merge: ['verify'] },
         review:    { name: 'Review' },
         assistant: true,
-      },
+      }),
     });
   }
 

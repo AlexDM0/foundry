@@ -14,7 +14,7 @@ import { agentToolForbiddenRootsOf } from '../tracker/RegisteredRepositoryRoots.
 import { COMING_AGENT_VENDORS }      from './constants/ComingAgentVendors.ts';
 
 export interface AgentFactsSource {
-  board:         Pick<Board, 'agentOfForge' | 'pipeline' | 'pipelineSetup'>;
+  board:         Pick<Board, 'agentOfForge' | 'appliedPipeline' | 'pipelineSetup'>;
   adapter:       AgentAdapter;
   platformPorts: PlatformPorts;
   homeDirectory: string;
@@ -44,7 +44,8 @@ function agentFactsOf(source: AgentFactsSource): AgentFacts {
   const programPath = choice === null ? null : AgentPrograms.chosenPathOf(choice.program, machineProgramPath);
   const { executableResolver, programFolders } = platformPorts;
   const toolPlaces = AgentTools.toolPlacesOf(platformPorts, homeDirectory, agentToolForbiddenRootsOf(source.rootDirectory, source.monitorFolder));
-  const pipeline = board.pipeline();
+  const pipeline = board.appliedPipeline();
+  const namingSteps = pipeline === null ? null : AgentTools.toolNamingStepsOf(pipeline);
   const setup = board.pipelineSetup();
   return {
     vendors: [
@@ -59,9 +60,9 @@ function agentFactsOf(source: AgentFactsSource): AgentFacts {
     programPath,
     check:       checkOfChoice(source, programPath),
     places:      vendor === adapter.vendor ? AgentPrograms.placesOf(adapter, programFolders, homeDirectory, executableResolver) : [],
-    toolsListed: pipeline?.tools !== undefined,
-    tools:       AgentTools.toolFactsOf(pipeline, toolPlaces),
-    setupTools:  setup === null ? [] : AgentTools.toolFactsOf(setup.draft ?? pipeline, toolPlaces),
+    toolsListed: pipeline?.boardSettings.tools !== undefined,
+    tools:       AgentTools.toolFactsOf(namingSteps, toolPlaces),
+    setupTools:  setup === null ? [] : AgentTools.toolFactsOf(setup.draft ?? namingSteps, toolPlaces),
   };
 }
 

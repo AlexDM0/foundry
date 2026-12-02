@@ -14,6 +14,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { talosSecretPathOf }                              from '../../domain/talos/TalosFiles.ts';
 import type { Pipeline }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
+import { appliedPipelineOf }                              from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { dataFoldersFor }                                 from '../../lib/data-folders/DataFoldersFor.ts';
 import { createPosixShellLine }                           from '../../lib/shell-line/PosixShellLine.ts';
 import { createWindowsCommandLine }                       from '../../lib/shell-line/WindowsCommandLine.ts';
@@ -79,7 +80,7 @@ describe('the pipeline\'s toolchain', () => {
   };
 
   test('gives a builder the network and writes of every gate but an forgeOnly one, its ticket\'s line added, and their executables', () => {
-    const toolchain = WorkerProfiles.workerToolchainOf(pipeline, ['docs.example.org'], POSIX_SHELL_LINE);
+    const toolchain = WorkerProfiles.workerToolchainOf(appliedPipelineOf(pipeline), ['docs.example.org'], POSIX_SHELL_LINE);
     const profile   = WorkerProfiles.profileOf('builder', ABSENT_HOME_FACTS, toolchain);
 
     expect(profile.shellNetworkDomains).toEqual(['docs.example.org', 'pypi.example.org']);
@@ -97,11 +98,11 @@ describe('the pipeline\'s toolchain', () => {
       phases:  { build: ['tests'], review: ['tests'], merge: ['tests'] },
     };
 
-    expect(WorkerProfiles.workerToolchainOf(cmdPipeline, [], windowsShellLine).executables).toEqual(['npm', 'npx', 'echo']);
+    expect(WorkerProfiles.workerToolchainOf(appliedPipelineOf(cmdPipeline), [], windowsShellLine).executables).toEqual(['npm', 'npx', 'echo']);
   });
 
   test('gives a reviewer the same, and the product owner none of the gates\' writes', () => {
-    const toolchain = WorkerProfiles.workerToolchainOf(pipeline, [], POSIX_SHELL_LINE);
+    const toolchain = WorkerProfiles.workerToolchainOf(appliedPipelineOf(pipeline), [], POSIX_SHELL_LINE);
 
     expect(WorkerProfiles.profileOf('reviewer', ABSENT_HOME_FACTS, toolchain).writableRoots).toEqual(['/example/home/alex-example/.cache/example-uv']);
     expect(WorkerProfiles.profileOf('product-owner', ABSENT_HOME_FACTS, toolchain).writableRoots).toEqual([]);

@@ -178,14 +178,14 @@ describe('the bridge to today\'s pipeline', () => {
   });
 });
 
-describe('the applied pipeline through the bridge', () => {
-  test('is none where no version is applied, whatever the board settings hold', () => {
-    expect(PipelineFromDefinitionUtil.appliedPipelineOf(null, boardSettingsFixture({ assistant: true }))).toBeNull();
+describe('the applied pipeline in the setup draft\'s shape', () => {
+  test('is none where no version is applied', () => {
+    expect(PipelineFromDefinitionUtil.setupShapeOf(null)).toBeNull();
   });
 
   test('is the applied version\'s definition with the board settings', () => {
     const version = pipelineVersionFixture();
-    expect(PipelineFromDefinitionUtil.appliedPipelineOf(version, boardSettingsFixture({ assistant: true })))
+    expect(PipelineFromDefinitionUtil.setupShapeOf({ definition: version.definition, boardSettings: boardSettingsFixture({ assistant: true }) }))
       .toEqual(PipelineFromDefinitionUtil.pipelineOf(version.definition, boardSettingsFixture({ assistant: true })));
   });
 });

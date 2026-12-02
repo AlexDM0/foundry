@@ -5,7 +5,13 @@
  */
 import { dirname } from 'node:path';
 
-import type { Pipeline, PipelineTool }        from '../../domain/tracker-model/@types/Pipeline.ts';
+import type {
+  AppliedPipeline,
+  PipelineGate,
+  PipelineStep,
+  PipelineTool
+} from '../../domain/tracker-model/@types/Pipeline.ts';
+import { AppliedPipelineUtil }                from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import type { ExecutableResolver }            from '../../lib/executable-resolver/ExecutableResolver.ts';
 import type { PlatformPorts }                 from '../../lib/platform-ports/PlatformPortsFor.ts';
 import { ProgramSearchUtil, type ToolSearch } from '../../lib/program-folders/utils/ProgramSearchUtil.ts';
@@ -14,7 +20,22 @@ import type { ToolFacts, ToolUse }            from '../../shared/@types/AgentFac
 import { agentToolForbiddenRootsOf }          from '../tracker/RegisteredRepositoryRoots.ts';
 
 /** What names the tools: the steps and gates of a pipeline, a draft or a check, and the list User kept, where there is one. */
-export type ToolNamingSteps = Pick<Pipeline, 'prepare' | 'gates' | 'tools'>;
+export interface ToolNamingSteps {
+  prepare: readonly PipelineStep[];
+  gates:   readonly PipelineGate[];
+  tools?:  readonly PipelineTool[];
+}
+
+/** The applied pipeline's steps and gates as a run executes them, with the list of tools the board settings keep. */
+function toolNamingStepsOf(applied: Readonly<AppliedPipeline>): ToolNamingSteps {
+  const { tools } = applied.boardSettings;
+  return { prepare: AppliedPipelineUtil.prepareStepsOf(applied), gates: AppliedPipelineUtil.runGatesOf(applied), ...(tools === undefined ? {} : { tools }) };
+}
+
+/** As `toolNamingStepsOf`, `null` while no pipeline is applied. */
+function appliedToolNamingStepsOf(applied: Readonly<AppliedPipeline> | null): ToolNamingSteps | null {
+  return applied === null ? null : toolNamingStepsOf(applied);
+}
 
 /** Where tools are found and judged: the shell that reads the lines, the search, the resolver, and the roots no tool may lie in. */
 export interface ToolPlaces {
@@ -188,5 +209,5 @@ function toolFoldersOf(tools: readonly PipelineTool[]): string[] {
 }
 
 export const AgentTools = Object.freeze({
-  toolUsesOf, foundPathOf, toolFactsOf, launchToolsOf, forgeLaunchToolsOf, toolPlacesOf, toolFoldersOf
+  toolUsesOf, foundPathOf, toolFactsOf, launchToolsOf, forgeLaunchToolsOf, toolPlacesOf, toolFoldersOf, toolNamingStepsOf, appliedToolNamingStepsOf
 });

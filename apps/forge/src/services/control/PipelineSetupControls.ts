@@ -18,6 +18,7 @@ import type {
 import type { Board }                                             from '../../domain/tracker-model/Board.ts';
 import { PIPELINE_SETUP_STEPS }                                   from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { PipelineChangeUtil }                                     from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
+import { PipelineFromDefinitionUtil }                             from '../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
 import { PipelineUtil }                                           from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { GitProcess }                                             from '../../lib/git/GitProcess.ts';
 import { commitCountAheadOf }                                     from '../../lib/git/MergeTree.ts';
@@ -204,9 +205,9 @@ function startSetup(command: CommandOf<'pipeline-setup-start'>, change: BoardTra
  */
 function updateOpeningOf(mode: 'update' | 'advise', change: BoardTransaction, context: ControlContext): PipelineSetupOpening {
   requireReadablePipeline(change);
-  const billing = change.board.pipeline()?.billing ?? null;
-  const agent = change.board.pipeline()?.agent ?? null;
-  const constitutionOpening = change.board.pipeline() === null ? { mainConstitution: null, storedAnnotations: [] } : openingConstitutionOf(change, context);
+  const billing = change.board.appliedPipeline()?.boardSettings.billing ?? null;
+  const agent = change.board.appliedPipeline()?.boardSettings.agent ?? null;
+  const constitutionOpening = change.board.appliedPipeline() === null ? { mainConstitution: null, storedAnnotations: [] } : openingConstitutionOf(change, context);
   return {
     mode, billing, agent, replacesUnreadablePipeline: false, ...constitutionOpening
   };
@@ -353,7 +354,7 @@ export function requireStorableDraft(setupId: string, draft: Readonly<Pipeline>)
 
 /** The draft a move works on: the record's own, else the base it starts from, the stored pipeline or the minimal one. */
 function workingDraftOf(board: Board): Pipeline {
-  return structuredClone(board.pipelineSetup()?.draft ?? board.pipeline() ?? PipelineUtil.minimalPipelineOf()) as Pipeline;
+  return structuredClone(board.pipelineSetup()?.draft ?? PipelineFromDefinitionUtil.setupShapeOf(board.appliedPipeline()) ?? PipelineUtil.minimalPipelineOf()) as Pipeline;
 }
 
 /** Each field a move changed with its value now, so the agent, which cannot read the record, keeps the draft as User left it. */
@@ -437,7 +438,7 @@ function applySetup(command: CommandOf<'pipeline-apply'>, change: BoardTransacti
  * and a pipeline are both stored, and a read git cannot answer leaves the record for the next start.
  */
 export function finishHalfAppliedSetup(change: BoardTransaction, context: ControlContext): PipelineApplyChanged | null {
-  if (change.board.pipelineSetup() === null || change.board.pipeline() === null) return null;
+  if (change.board.pipelineSetup() === null || change.board.appliedPipeline() === null) return null;
   const reading = context.mainConstitutionOf(change.workspace.rootDirectory);
   if (reading.verdict === 'unreadable') return null;
   return change.board.finishHalfAppliedSetup({ mainConstitution: reading.verdict === 'read' ? reading.constitution : null }, change.at);

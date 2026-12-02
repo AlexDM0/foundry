@@ -14,7 +14,6 @@ export function boardOfContents(contents: BoardContents, logger: Logger): Board 
     drafts:                      contents.draftListing.drafts,
     logger,
     storedLogRecords:            contents.storedLog.records,
-    pipeline:                    contents.pipelineReading.verdict === 'readable' ? contents.pipelineReading.pipeline : null,
     pipelineSetup:               contents.pipelineSetupReading,
     gateProfiles:                contents.gateProfilesReading,
     constitutionSources:         contents.constitutionSourcesReading,

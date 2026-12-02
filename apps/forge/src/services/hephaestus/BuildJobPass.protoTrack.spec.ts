@@ -17,6 +17,7 @@ import { createJobStartWriter }                                  from '../../ada
 import type { Job }                                              from '../../domain/tracker-model/@types/Job.ts';
 import type { Pipeline }                                         from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                            from '../../domain/tracker-model/Board.ts';
+import { appliedPipelineOf }                                     from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { PipelineUtil }                                          from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { branchNamesOf }                                         from '../../shared/BranchNames.ts';
 import { PRODUCT_NAMES }                                         from '../../shared/constants/ProductNames.ts';
@@ -89,7 +90,9 @@ async function buildManifestOf(target: string): Promise<unknown> {
   const job = {
     id: 'J2', kind: 'build', state: 'gating', ticketIds: ['001'], childInstance: 1, target
   } as unknown as Job;
-  const gate = await recordedGit.playStage([HEAD_ON_THE_START_TREE], () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [job], PIPELINE)[0]?.gate));
+  const gate = await recordedGit.playStage([HEAD_ON_THE_START_TREE], () => Promise.resolve(
+    BuildJobPass.observeBuildJobs(scene.context, [job], appliedPipelineOf(PIPELINE))[0]?.gate,
+  ));
   expect(gate).toMatchObject({ verdict: 'running', stepIndex: 0 });
   return JSON.parse(readFileSync(scene.gateRunFile, 'utf8'));
 }

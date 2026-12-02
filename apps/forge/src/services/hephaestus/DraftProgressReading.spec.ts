@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { Decision }                                        from '../../domain/tracker-model/@types/Decision.ts';
+import { appliedPipelineOf }                                    from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { PipelineUtil }                                         from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { PageTicket }                                      from '../../shared/@types/PagePayload.ts';
 import { attentionEntriesOf }                                   from '../../shared/monitor/AttentionEntries.ts';
@@ -44,7 +45,7 @@ function stateWith(decisions: readonly Decision[]): BoardState {
 function boardOn(route: 'spec-then-plan' | 'one-ticket'): DraftReadingBoard {
   const record = ticketDocumentRecordFixture('012', [{ kind: 'spec', texts: ['# Basket\n'] }]);
   return {
-    pipeline:               () => ({ ...PipelineUtil.minimalPipelineOf(), ticketWriting: route }),
+    appliedPipeline:        () => appliedPipelineOf({ ...PipelineUtil.minimalPipelineOf(), ticketWriting: route }),
     ticketDocumentRecordOf: () => record,
   } as unknown as DraftReadingBoard;
 }

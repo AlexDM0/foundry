@@ -7,19 +7,11 @@ import type { ControlCommandOf as CommandOf } from '../../shared/@types/ControlC
 import { OperationRefusal }                   from '../../shared/OperationRefusal.ts';
 import type { BoardTransaction }              from '../tracker/BoardTransaction.ts';
 
-/** The file a refusal of an unreadable pipeline names: the version file or board settings judged, else the pipeline's own path. */
-function unreadablePipelineLocationOf(change: BoardTransaction): string {
-  const { versionsReading, boardSettingsReading } = change.board.pipelineRecordReadings();
-  if (versionsReading.verdict === 'older' || versionsReading.verdict === 'malformed') return versionsReading.location;
-  if (boardSettingsReading.verdict === 'older' || boardSettingsReading.verdict === 'malformed') return boardSettingsReading.location;
-  return change.records.locationOf({ record: 'pipeline' });
-}
-
 /** An older or damaged pipeline is never written over: it is set up again, which replaces every version file. */
 export function requireReadablePipeline(change: BoardTransaction): void {
   const { unreadablePipeline } = change;
   if (unreadablePipeline === null) return;
-  const filePath = unreadablePipelineLocationOf(change);
+  const filePath = unreadablePipeline.location;
   if (unreadablePipeline.verdict === 'older') throw new OperationRefusal('refused', { kind: 'older-pipeline', filePath });
   throw new OperationRefusal('refused', { kind: 'malformed-pipeline', filePath, problem: unreadablePipeline.problem });
 }

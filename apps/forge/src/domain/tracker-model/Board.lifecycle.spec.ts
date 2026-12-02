@@ -26,6 +26,8 @@ import {
   stepKindsOf,
   ticketRecord
 }                                            from './testing/LifecycleFixtures.ts';
+import { pipelineRecordsOf }      from './testing/PipelineRecordsOfPipeline.ts';
+import { appliedPipelineShapeOf } from './testing/PipelineRecordsOfPipeline.ts';
 
 const WORDING = {
   questions: [{
@@ -84,9 +86,9 @@ function lifecycleBoardOf(contents: {
     epics:            contents.epics ?? [],
     logger:           createLogger((record) => records.push(record)),
     storedLogRecords: contents.storedLogRecords ?? [],
-    pipeline:         contents.pipeline === undefined ? {
+    pipelineRecords:  pipelineRecordsOf(contents.pipeline === undefined ? {
       version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, review: { name: 'Review' }
-    } : contents.pipeline,
+    } : contents.pipeline),
   });
   return { board, progress, records };
 }
@@ -122,7 +124,7 @@ describe('no pipeline and no gates on purpose are told apart', () => {
     expect(board.decisions()).toEqual([]);
     expect(board.jobs().map((job) => job.kind)).toEqual(['assistant', 'build']);
     expect(records.filter((record) => record.kind === 'pipeline-gates-none')).toHaveLength(1);
-    expect(board.pipeline()).toMatchObject({ prepare: [], gates: [], phases: { build: [], review: [], merge: [] } });
+    expect(appliedPipelineShapeOf(board)).toMatchObject({ prepare: [], gates: [], phases: { build: [], review: [], merge: [] } });
   });
 });
 

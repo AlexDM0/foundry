@@ -6,7 +6,7 @@
 import { TicketAcceptanceUtil }                from '../../adapters/tickets/utils/TicketAcceptanceUtil.ts';
 import type { PictureReference }               from '../../domain/tracker-model/@types/Job.ts';
 import type { ReadinessGap }                   from '../../domain/tracker-model/@types/Ticket.ts';
-import { TicketWritingUtil }                   from '../../domain/tracker-model/utils/TicketWritingUtil.ts';
+import { AppliedPipelineUtil }                 from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { JsonRecordUtil }                      from '../../lib/json-record/JsonRecordUtil.ts';
 import type { ControlCommandOf }               from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }                    from '../../shared/OperationRefusal.ts';
@@ -43,7 +43,7 @@ function intakeGapsOf(body: string): ReadinessGap[] {
 
 function closeIntake(command: ControlCommandOf<'intake-close'>, change: BoardTransaction) {
   if (command.jobId === undefined) throw new OperationRefusal('refused', { kind: 'intake-close-without-job' });
-  const route = TicketWritingUtil.routeOf(change.board.pipeline());
+  const route = AppliedPipelineUtil.ticketWritingRouteOf(change.board.appliedPipeline());
   const readinessGapsOf = route === 'spec-then-plan' ? intakeGapsOf : TicketAcceptanceUtil.readinessGapsOf;
   return change.board.closeIntake(command.jobId, command.proposedDraftSets, readinessGapsOf, change.at, route);
 }

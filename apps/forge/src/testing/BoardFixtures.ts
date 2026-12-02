@@ -29,6 +29,7 @@ import { Board }                           from '../domain/tracker-model/Board.t
 import type { BoardRefusalDetail }         from '../domain/tracker-model/BoardRefusal.ts';
 import { refusalIsBoardRefusal }           from '../domain/tracker-model/BoardRefusal.ts';
 import { createLogger }                    from '../domain/tracker-model/Logger.ts';
+import { pipelineRecordsOf }               from '../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { PipelineDefinitionUtil }          from '../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 
 const FIXTURE_STARTED_AT = '2026-09-18T09:00:00+02:00';
@@ -118,7 +119,7 @@ export function boardFixture(contents: {
     epics,
     drafts: contents.drafts ?? [],
     logger: createLogger((record) => records.push(record)),
-    ...(contents.pipeline === undefined ? {} : { pipeline: contents.pipeline }),
+    ...(contents.pipeline === undefined ? {} : { pipelineRecords: pipelineRecordsOf(contents.pipeline) }),
     ...(contents.pipelineSetup === undefined ? {} : { pipelineSetup: contents.pipelineSetup }),
     ...(contents.gateProfiles === undefined ? {} : { gateProfiles: contents.gateProfiles }),
     ...(contents.constitutionSources === undefined ? {} : { constitutionSources: contents.constitutionSources }),

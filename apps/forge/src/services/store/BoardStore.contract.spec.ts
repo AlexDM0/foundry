@@ -513,8 +513,8 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
       ]);
       const earlier = store.reads.readPipelineVersion(1);
       expect(earlier.verdict === 'readable' ? earlier.version.definition.gates.map((gate) => gate.gateId) : earlier).toEqual(['gate-1']);
-      const pipeline = store.reads.readPipeline();
-      expect(pipeline.verdict === 'readable' ? pipeline.pipeline.gates.map((gate) => gate.name) : pipeline).toEqual(['Example lint', 'Example tests']);
+      const pipeline = store.reads.readAppliedPipeline();
+      expect(pipeline.verdict === 'readable' ? pipeline.appliedPipeline.definition.gates.map((gate) => gate.name) : pipeline).toEqual(['Example lint', 'Example tests']);
       expect(store.reads.readPipelineVersion(3)).toEqual({ verdict: 'absent' });
     },
   },
@@ -528,8 +528,8 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
       const versions = store.reads.readPipelineVersions();
       expect(versions.verdict === 'readable' ? versions.versions.length : versions).toBe(1);
       expect(store.reads.readBoardSettings()).toEqual({ verdict: 'readable', boardSettings: { formatVersion: 1, assistant: true } });
-      const pipeline = store.reads.readPipeline();
-      expect(pipeline.verdict === 'readable' ? pipeline.pipeline.assistant : pipeline).toBe(true);
+      const pipeline = store.reads.readAppliedPipeline();
+      expect(pipeline.verdict === 'readable' ? pipeline.appliedPipeline.boardSettings.assistant : pipeline).toBe(true);
     },
   },
   {
@@ -555,12 +555,12 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
 
       placePipelineRecordBehindTheStore({ record: 'version', versionNumber: 1 }, '{ "formatVersion": 5 }\n');
       expect(store.reads.readPipelineVersions()).toMatchObject({ verdict: 'older' });
-      expect(store.reads.readPipeline()).toEqual({ verdict: 'older' });
+      expect(store.reads.readAppliedPipeline()).toMatchObject({ verdict: 'older' });
 
       placePipelineRecordBehindTheStore({ record: 'pipeline.json' }, '{ "version": 5, "prepare": [], "gates": [], "phases": { "build": [], "review": [], "merge": [] } }\n');
       expect(store.reads.readPipelineVersions()).toMatchObject({ verdict: 'older' });
       const opened = await store.transactions.transact({ at: LATER_AT, mutate: (transaction) => transaction.unreadablePipeline });
-      expect(opened.result).toEqual({ verdict: 'older' });
+      expect(opened.result).toMatchObject({ verdict: 'older' });
     },
   },
   {
@@ -573,7 +573,7 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
 
       expect(store.reads.readPipelineVersions()).toMatchObject({ verdict: 'malformed', problem: { code: 'not-json' } });
       expect(store.reads.readPipelineVersion(1)).toMatchObject({ verdict: 'readable' });
-      expect(store.reads.readPipeline()).toMatchObject({ verdict: 'malformed' });
+      expect(store.reads.readAppliedPipeline()).toMatchObject({ verdict: 'malformed' });
       expect(store.reads.readBoard().verdict).toBe('readable');
     },
   },
@@ -588,7 +588,7 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
       const versions = store.reads.readPipelineVersions();
       expect(versions.verdict === 'readable' ? versions.versions.map((version) => version.versionNumber) : versions).toEqual([2]);
       expect(store.reads.readPipelineVersion(1)).toMatchObject({ verdict: 'malformed', problem: { code: 'not-json' } });
-      expect(store.reads.readPipeline()).toMatchObject({ verdict: 'readable' });
+      expect(store.reads.readAppliedPipeline()).toMatchObject({ verdict: 'readable' });
     },
   },
 ];

@@ -23,7 +23,6 @@ import { BoardRefusal }                  from './BoardRefusal.ts';
 import { NO_IDENTIFIERS_ISSUED }         from './constants/PipelineDefaults.ts';
 import { PipelineDefinitionEditUtil }    from './utils/PipelineDefinitionEditUtil.ts';
 import { PipelineDefinitionUtil }        from './utils/PipelineDefinitionUtil.ts';
-import { PipelineFromDefinitionUtil }    from './utils/PipelineFromDefinitionUtil.ts';
 
 /** Why a definition is not one forge can run, `null` when it is: the store's own validation, handed in so the Board does no I/O. */
 export type DefinitionProblemOf = (definition: Readonly<PipelineDefinition>) => PipelineProblem | null;
@@ -242,7 +241,6 @@ export class PipelineDraftMoves {
     const writes = this.records.pipelineRecordWrites;
     writes.appliedVersion = version;
     this.dropDraft();
-    this.records.pipeline = PipelineFromDefinitionUtil.appliedPipelineOf(version, this.boardSettings());
     const fields = {
       versionNumber: version.versionNumber,
       application:   version.application,

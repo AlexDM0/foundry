@@ -21,6 +21,8 @@ import type { Pipeline }                                 from '../../domain/trac
 import { Board }                                         from '../../domain/tracker-model/Board.ts';
 import { createLogger }                                  from '../../domain/tracker-model/Logger.ts';
 import { Playbook }                                      from '../../domain/tracker-model/Playbook.ts';
+import { pipelineRecordsOf }                             from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
+import { appliedPipelineOf }                             from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { branchNamesOf }                                 from '../../shared/BranchNames.ts';
 import { PRODUCT_NAMES }                                 from '../../shared/constants/ProductNames.ts';
 import { boardFixture, ticketFixture }                   from '../../testing/BoardFixtures.ts';
@@ -91,7 +93,7 @@ function catchUpScene(pipeline: Pipeline = PIPELINE): CatchUpScene {
   const { progress, tickets } = boardFixture({ tickets: [ticketFixture({ id: '001', status: 'in-review', task: 1 })] });
   const logRecords: LogRecord[] = [];
   const board = new Board({
-    progress, tickets, epics: [], logger: createLogger((record) => logRecords.push(record)), pipeline
+    progress, tickets, epics: [], logger: createLogger((record) => logRecords.push(record)), pipelineRecords: pipelineRecordsOf(pipeline)
   });
   const build = board.launchJob({
     kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: TARGET
@@ -127,7 +129,7 @@ function catchUpScene(pipeline: Pipeline = PIPELINE): CatchUpScene {
   } as unknown as JobLaunchContext;
   const change = { board, at: AT } as unknown as BoardTransaction;
   const pass = async (): Promise<void> => {
-    const observations = BuildJobPass.observeBuildJobs(context, board.jobs(), board.pipeline());
+    const observations = BuildJobPass.observeBuildJobs(context, board.jobs(), board.appliedPipeline());
     BuildJobPass.applyBuildJobObservations(change, context, observations);
     await BuildJobPass.runBuildJobEffects(context, board, observations);
   };
@@ -238,7 +240,7 @@ testWhenGitIsRecorded('a branch behind the target gets the tip merged in by a li
 testWhenGitIsRecorded('after a clean merge the reviewer starts only once the gates on the merged tree are green', async () => {
   const scene = await cleanlyMergedScene();
   expect(scene.reviewJob()?.state).toBe('preparing');
-  expect(BuildJobPass.observeBuildJobs(scene.context, scene.board.jobs(), PIPELINE)[0]?.targetCatchUp).toEqual({ verdict: 'gating', stepIndex: 0 });
+  expect(BuildJobPass.observeBuildJobs(scene.context, scene.board.jobs(), appliedPipelineOf(PIPELINE))[0]?.targetCatchUp).toEqual({ verdict: 'gating', stepIndex: 0 });
   expect(JSON.parse(readFileSync(join(scene.jobFolder(), 'target-gate-run.json'), 'utf8'))).toMatchObject({ phase: 'build' });
 
   endLine(join(scene.jobFolder(), 'target-gate-1'), 0);

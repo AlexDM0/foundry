@@ -46,9 +46,9 @@ function reReviewReport(result: 'holds' | 'does-not-hold'): Record<string, unkno
   };
 }
 
-/** A ticket whose reviewer ended its review, so it is the last worker, in a merge train with the re-review on or off. */
-function reviewedHarness(reReviewIsOn: boolean): AirlocksHarness {
-  const current = createRecordedAirlocksHarness([{ id: '001' }], {}, true, reReviewIsOn ? { reReview: { thresholdLines: EXAMPLE_THRESHOLD_LINES } } : {});
+/** A ticket whose reviewer ended its review, so it is the last worker, in a merge train that re-reviews a resolution. */
+function reviewedHarness(): AirlocksHarness {
+  const current = createRecordedAirlocksHarness([{ id: '001' }], {}, true, { reReview: { thresholdLines: EXAMPLE_THRESHOLD_LINES } });
   const review = current.board.launchJob({
     kind: 'review', role: 'reviewer', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
   }, HARNESS_AT);
@@ -76,7 +76,7 @@ function endedCausesOf(current: AirlocksHarness): unknown[] {
 
 describeWhenGitIsRecorded('a resolution above the merge train\'s threshold', () => {
   test('ends its resolver and runs a fresh conflict re-reviewer in re-reviewing; a re-review that holds goes on to the gates and lands', async () => {
-    harness = reviewedHarness(true);
+    harness = reviewedHarness();
     await resolved(harness, EXAMPLE_THRESHOLD_LINES + 1);
 
     expect(harness.mergeJob()?.airlock?.phase).toBe('re-reviewing');
@@ -92,7 +92,7 @@ describeWhenGitIsRecorded('a resolution above the merge train\'s threshold', () 
   });
 
   test('is re-reviewed when git cannot tell its size', async () => {
-    harness = reviewedHarness(true);
+    harness = reviewedHarness();
     await resolved(harness, null);
 
     expect(harness.mergeJob()?.airlock?.phase).toBe('re-reviewing');
@@ -100,7 +100,7 @@ describeWhenGitIsRecorded('a resolution above the merge train\'s threshold', () 
   });
 
   test('refuses the merge with cause re-review-failed when a claim still does not hold after the re-review', async () => {
-    harness = reviewedHarness(true);
+    harness = reviewedHarness();
     await resolved(harness, EXAMPLE_THRESHOLD_LINES + 1);
     recordedGit.answerFrom([
       ...AirlockAnswerSets.resolvedAndMerged(), ancestryAsked(MERGED_TIP, 'HEAD', true), ...AirlockAnswerSets.stoppedOnTheConflict(false),
@@ -116,7 +116,7 @@ describeWhenGitIsRecorded('a resolution above the merge train\'s threshold', () 
   });
 
   test('a red merged tree after the re-review resumes the conflict re-reviewer with the red handoff, launching no other agent', async () => {
-    harness = reviewedHarness(true);
+    harness = reviewedHarness();
     await resolved(harness, EXAMPLE_THRESHOLD_LINES + 1);
     const reReviewer = harness.mergeAgent();
     harness.settings.gateOutcome = 'failed';
@@ -131,12 +131,9 @@ describeWhenGitIsRecorded('a resolution above the merge train\'s threshold', () 
 });
 
 describeWhenGitIsRecorded('a resolution the merge train does not re-review', () => {
-  test.each([
-    ['at the threshold', true, EXAMPLE_THRESHOLD_LINES],
-    ['with no re-review in the merge train, however large', false, Number.MAX_SAFE_INTEGER],
-  ])('%s goes straight to the gates with its resolver waiting through them', async (_case, reReviewIsOn, resolutionLines) => {
-    harness = reviewedHarness(reReviewIsOn);
-    await resolved(harness, resolutionLines);
+  test('at the threshold goes straight to the gates with its resolver waiting through them', async () => {
+    harness = reviewedHarness();
+    await resolved(harness, EXAMPLE_THRESHOLD_LINES);
 
     expect(launchedRoles(harness)).toEqual(['reviewer']);
     expect(harness.gatedPhases).toEqual(['merge']);

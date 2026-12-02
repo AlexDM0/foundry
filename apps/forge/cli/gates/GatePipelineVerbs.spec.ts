@@ -75,7 +75,8 @@ function storedBoardSettings(): Record<string, unknown> {
 /** The pipeline the verbs print and every reader still reads, made from the applied version and the board settings. */
 function storedPipeline(): Pipeline | null {
   const settings = readBoardSettings(workspace());
-  return PipelineFromDefinitionUtil.appliedPipelineOf(appliedVersion(), settings.verdict === 'readable' ? settings.boardSettings : null);
+  const version = appliedVersion();
+  return version === null ? null : PipelineFromDefinitionUtil.pipelineOf(version.definition, settings.verdict === 'readable' ? settings.boardSettings : null);
 }
 
 /** The names of the gates a phase places, in its order. */

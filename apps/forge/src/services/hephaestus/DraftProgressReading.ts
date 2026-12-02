@@ -4,20 +4,20 @@
  */
 import type { DraftProgress }  from '../../domain/tracker-model/@types/DraftProgress.ts';
 import type { Board }          from '../../domain/tracker-model/Board.ts';
+import { AppliedPipelineUtil } from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { DraftProgressUtil }   from '../../domain/tracker-model/utils/DraftProgressUtil.ts';
-import { TicketWritingUtil }   from '../../domain/tracker-model/utils/TicketWritingUtil.ts';
 import type { PageTicket }     from '../../shared/@types/PagePayload.ts';
 import type { AttentionBoard } from '../../shared/monitor/AttentionEntries.ts';
 import type { BoardState }     from './BoardState.ts';
 
-export type DraftReadingBoard = Pick<Board, 'ticketDocumentRecordOf' | 'pipeline'>;
+export type DraftReadingBoard = Pick<Board, 'ticketDocumentRecordOf' | 'appliedPipeline'>;
 
 function draftProgressOf(state: Pick<BoardState, 'decisions' | 'jobs'>, board: DraftReadingBoard, ticket: PageTicket): DraftProgress | null {
   return DraftProgressUtil.progressOf({
     ticketId:  ticket.id,
     status:    ticket.status,
     updated:   ticket.updated,
-    route:     TicketWritingUtil.routeOf(board.pipeline()),
+    route:     AppliedPipelineUtil.ticketWritingRouteOf(board.appliedPipeline()),
     documents: board.ticketDocumentRecordOf(ticket.id)?.record ?? null,
     decisions: state.decisions,
     jobs:      state.jobs,

@@ -10,9 +10,13 @@ import { GATE_PHASES, type GatePhase, type GateRunStamp } from './@types/GatePha
 import type { PipelineStepRun }                           from './@types/Job.ts';
 import type { LogRecordFieldsOf }                         from './@types/LogRecord.ts';
 import {
+  type AppliedPipeline,
+  BOARD_SETTINGS_FORMAT_VERSION,
+  type BoardSettingsRecord,
   type GateDefinition,
   type GateId,
   type NetworkReach,
+  PIPELINE_DEFINITION_FORMAT_VERSION,
   type Pipeline,
   type PipelineAgent,
   type PipelineApproval,
@@ -33,15 +37,16 @@ import type { BoardRecords }                            from './BoardRecords.ts'
 import { BoardRefusal }                                 from './BoardRefusal.ts';
 import type { DispatchQueries }                         from './DispatchQueries.ts';
 import type { DefinitionProblemOf, PipelineDraftMoves } from './PipelineDraftMoves.ts';
+import { NO_IDENTIFIERS_ISSUED }                        from './constants/PipelineDefaults.ts';
 import { PENDING_APPLY_REQUEST_STATES }                 from './constants/PipelineSetupVocabulary.ts';
 import { PipelineDefinitionEditUtil }                   from './utils/PipelineDefinitionEditUtil.ts';
 import { PipelineDefinitionOfPipelineUtil }             from './utils/PipelineDefinitionOfPipelineUtil.ts';
 import { PipelineDefinitionUtil }                       from './utils/PipelineDefinitionUtil.ts';
-import { PipelineFromDefinitionUtil }                   from './utils/PipelineFromDefinitionUtil.ts';
-import { PipelineUtil }                                 from './utils/PipelineUtil.ts';
 import { TicketChartUtil }                              from './utils/TicketChartUtil.ts';
 
 const ACCEPTS_EVERY_DEFINITION: DefinitionProblemOf = () => null;
+
+const BOARD_SETTINGS_KEYS = ['formatVersion', 'billing', 'agent', 'tools', 'assistant', 'reach'] as const satisfies readonly (keyof BoardSettingsRecord)[];
 
 const DOES_NOT_REACH: NetworkReach = Object.freeze({ kind: 'does-not-reach' });
 
@@ -78,6 +83,12 @@ function savedGateStepOf(definition: Readonly<PipelineDefinition>, phase: GatePh
     placedGateIds: [...placedGateIds],
     ...(stepKey === 'airlock-merge' ? { reReviewAfterConflictThresholdLines: definition.mergePhase.airlockMerge.reReviewAfterConflictThresholdLines } : {}),
   };
+}
+
+/** Two board settings records that would store the same file: each key the record holds, in its own order. */
+function boardSettingsAreTheSame(first: Readonly<BoardSettingsRecord>, second: Readonly<BoardSettingsRecord>): boolean {
+  const canonicalOf = (boardSettings: Readonly<BoardSettingsRecord>): string => JSON.stringify(BOARD_SETTINGS_KEYS.map((key) => boardSettings[key] ?? null));
+  return canonicalOf(first) === canonicalOf(second);
 }
 
 export class TrackerChanges {
@@ -123,24 +134,28 @@ export class TrackerChanges {
     if (pendingStates.includes(reading.setup.applyRequest.state)) throw new BoardRefusal({ reason: 'pipeline-apply-pending', setupId: reading.setup.setupId });
   }
 
-  /**
-   * A board setting the `gate` verbs set outside any draft: today's pipeline changes in place for the hold's readers, and the board settings
-   * record is written; no version is applied.
-   */
-  private changedPipelineOf(change: (pipeline: Pipeline) => void, logged: Logged['logged']): PipelineChanged {
+  /** The pipeline the board runs after a `gate` verb: the applied one, or the definition it works on where none is applied yet. */
+  private appliedPipelineNow(): AppliedPipeline {
+    return this.records.appliedPipeline() ?? {
+      definition:    this.pipelineDraftMoves.workingDefinition(),
+      boardSettings: this.pipelineDraftMoves.boardSettings() ?? { formatVersion: BOARD_SETTINGS_FORMAT_VERSION },
+    };
+  }
+
+  /** A board setting the `gate` verbs set outside any draft: the board settings are written where they change; no version is applied. */
+  private changedBoardSettingsOf(change: (boardSettings: BoardSettingsRecord) => void, logged: Logged['logged']): PipelineChanged {
     this.refusePendingApply();
-    const pipeline = this.records.pipeline ?? PipelineUtil.minimalPipelineOf();
-    change(pipeline);
-    this.records.pipeline = pipeline;
-    this.records.pipelineRecordWrites.boardSettings = PipelineDefinitionOfPipelineUtil.boardSettingsOf(pipeline);
-    return { logged, pipeline };
+    const stored = this.pipelineDraftMoves.boardSettings() ?? { formatVersion: BOARD_SETTINGS_FORMAT_VERSION };
+    const boardSettings = structuredClone(stored) as BoardSettingsRecord;
+    change(boardSettings);
+    if (!boardSettingsAreTheSame(boardSettings, stored)) this.records.pipelineRecordWrites.boardSettings = boardSettings;
+    return { logged, appliedPipeline: this.appliedPipelineNow() };
   }
 
   /** A `gate` verb's edits of the one draft, applied as the next version; its own log record comes first, as it always did. */
   private appliedGateVerbOf(edits: readonly DraftEdit[], logged: Logged['logged'], problemOf: DefinitionProblemOf, at: string): PipelineChanged {
     const applied = this.pipelineDraftMoves.applyGateVerb(edits, problemOf, at);
-    const pipeline = this.records.pipeline ?? PipelineFromDefinitionUtil.pipelineOf(this.pipelineDraftMoves.workingDefinition(), this.pipelineDraftMoves.boardSettings());
-    return { logged: [...logged, ...applied.logged], pipeline };
+    return { logged: [...logged, ...applied.logged], appliedPipeline: this.appliedPipelineNow() };
   }
 
   /** The one gate a verb names; none is `unknown-gate`, and several, which names that may repeat allow, are refused rather than guessed. */
@@ -230,10 +245,38 @@ export class TrackerChanges {
     return this.appliedGateVerbOf([savedGateStepOf(definition, phase, gateIds)], logged, problemOf, at);
   }
 
-  /** Apply's write of the whole pipeline, which replaces the stored one; Apply logs the change itself. */
-  applyPipeline(pipeline: Pipeline): void {
-    this.records.pipeline        = structuredClone(pipeline);
-    this.records.pipelineChanged = true;
+  /**
+   * Apply's write of the whole pipeline, which replaces the stored one: the next version where the pipeline itself changed, and the board
+   * settings where they changed; unreadable versions are replaced, numbered by the store. Apply logs the change itself.
+   */
+  applyPipeline(pipeline: Readonly<Pipeline>, at: string): void {
+    const { versionsReading, boardSettingsReading } = this.records.pipelineRecords;
+    const replacesUnreadableVersions = versionsReading.verdict === 'older' || versionsReading.verdict === 'malformed';
+    const appliedVersion = replacesUnreadableVersions ? null : this.pipelineDraftMoves.appliedVersion();
+    const base = appliedVersion === null
+      ? { definition: PipelineDefinitionUtil.defaultDefinitionOf(), identifiersIssued: { ...NO_IDENTIFIERS_ISSUED } }
+      : { definition: appliedVersion.definition, identifiersIssued: appliedVersion.identifiersIssued };
+    const changed = PipelineDefinitionOfPipelineUtil.definitionOf(pipeline, base);
+    const writes = this.records.pipelineRecordWrites;
+    if (appliedVersion === null || !PipelineDefinitionUtil.definitionsAreEqual(appliedVersion.definition, changed.definition)) {
+      writes.appliedVersion = {
+        formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,
+        versionNumber:     (appliedVersion?.versionNumber ?? 0) + 1,
+        appliedAt:         at,
+        appliedBy:         'USER',
+        application:       'apply-pipeline',
+        appliedThrough:    'command-line',
+        identifiersIssued: changed.identifiersIssued,
+        definition:        changed.definition,
+      };
+    }
+    const boardSettings = PipelineDefinitionOfPipelineUtil.boardSettingsOf(pipeline);
+    const storedSettings = boardSettingsReading.verdict === 'readable' ? boardSettingsReading.boardSettings : null;
+    const settingsAreUnreadable = boardSettingsReading.verdict === 'older' || boardSettingsReading.verdict === 'malformed';
+    const settingsStayUnstored = storedSettings === null && !settingsAreUnreadable && boardSettingsAreTheSame(boardSettings, { formatVersion: BOARD_SETTINGS_FORMAT_VERSION });
+    const settingsDiffer = storedSettings === null ? !settingsStayUnstored : !boardSettingsAreTheSame(boardSettings, storedSettings);
+    if (replacesUnreadableVersions || settingsAreUnreadable || settingsDiffer) writes.boardSettings = boardSettings;
+    writes.removesUnreadablePipeline = replacesUnreadableVersions;
   }
 
   /** No gates on purpose: a version that places none, which counts as set, unlike no version at all. */
@@ -254,7 +297,7 @@ export class TrackerChanges {
   /** Refused with no version applied: its version would read as no gates on purpose and lift `checks-not-set`. */
   setApproval(approval: PipelineApproval, on: boolean, at: string, problemOf: DefinitionProblemOf = ACCEPTS_EVERY_DEFINITION): PipelineChanged {
     this.refusePendingApply();
-    if (this.records.pipeline === null) throw new BoardRefusal({ reason: 'approval-without-pipeline', approval });
+    if (this.records.appliedPipeline() === null) throw new BoardRefusal({ reason: 'approval-without-pipeline', approval });
     const edit: DraftEdit = approval === 'merge'
       ? { kind: 'set-code-approver', codeApprover: on ? 'you-approve-the-code' : 'airlock-only' }
       : { kind: 'set-step-switch', stepKey: SWITCHED_APPROVAL_STEP_OF_APPROVAL[approval], enabled: on };
@@ -265,46 +308,46 @@ export class TrackerChanges {
   /** Refused with no stored pipeline, as an approval is. */
   setAssistant(on: boolean, at: string): PipelineChanged {
     this.refusePendingApply();
-    if (this.records.pipeline === null) throw new BoardRefusal({ reason: 'assistant-without-pipeline' });
+    if (this.records.appliedPipeline() === null) throw new BoardRefusal({ reason: 'assistant-without-pipeline' });
     const logged = [this.records.logger.log({ kind: 'pipeline-assistant-set', fields: { state: on ? 'on' : 'off' } }, at)];
-    return this.changedPipelineOf((pipeline) => {
-      if (on) pipeline.assistant = true;
-      else delete pipeline.assistant;
+    return this.changedBoardSettingsOf((boardSettings) => {
+      if (on) boardSettings.assistant = true;
+      else delete boardSettings.assistant;
     }, logged);
   }
 
   /** Refused with no stored pipeline, as an approval is; `null` removes the key, so the tools follow the pipeline again. */
   setTools(tools: readonly PipelineTool[] | null, at: string): PipelineChanged {
     this.refusePendingApply();
-    if (this.records.pipeline === null) throw new BoardRefusal({ reason: 'tools-without-pipeline' });
+    if (this.records.appliedPipeline() === null) throw new BoardRefusal({ reason: 'tools-without-pipeline' });
     const kept = tools === null ? [] : tools.map((tool) => ({ name: tool.name, path: tool.path }));
     const logged = [this.records.logger.log({ kind: 'pipeline-tools-set', fields: { paths: kept.map((tool) => tool.path) } }, at)];
-    return this.changedPipelineOf((pipeline) => {
-      if (tools === null) delete pipeline.tools;
-      else pipeline.tools = kept;
+    return this.changedBoardSettingsOf((boardSettings) => {
+      if (tools === null) delete boardSettings.tools;
+      else boardSettings.tools = kept;
     }, logged);
   }
 
   /** The stored pipeline's agent, with the billing sent with it, which the caller judged against the agent's vendor. */
   setAgent(agent: Readonly<PipelineAgent>, billing: Readonly<PipelineBilling> | undefined, at: string): PipelineChanged {
     this.refusePendingApply();
-    if (this.records.pipeline === null) throw new BoardRefusal({ reason: 'agent-without-pipeline' });
+    if (this.records.appliedPipeline() === null) throw new BoardRefusal({ reason: 'agent-without-pipeline' });
     const program = 'pinned' in agent.program ? agent.program.pinned : 'machine';
     const logged = [this.records.logger.log({ kind: 'pipeline-agent-set', fields: { vendor: agent.vendor, program } }, at)];
-    return this.changedPipelineOf((pipeline) => {
-      pipeline.agent = { vendor: agent.vendor, program: 'pinned' in agent.program ? { pinned: agent.program.pinned } : { follows: 'machine' } };
-      if (billing !== undefined) pipeline.billing = { ...billing };
+    return this.changedBoardSettingsOf((boardSettings) => {
+      boardSettings.agent = { vendor: agent.vendor, program: 'pinned' in agent.program ? { pinned: agent.program.pinned } : { follows: 'machine' } };
+      if (billing !== undefined) boardSettings.billing = { ...billing };
     }, logged);
   }
 
   /** Refused with no stored pipeline, as an approval is: a file holding only the reach would read as no gates on purpose. */
   setReach(paths: readonly string[], at: string): PipelineChanged {
     this.refusePendingApply();
-    if (this.records.pipeline === null) throw new BoardRefusal({ reason: 'reach-without-pipeline' });
+    if (this.records.appliedPipeline() === null) throw new BoardRefusal({ reason: 'reach-without-pipeline' });
     const logged = [this.records.logger.log({ kind: 'pipeline-reach-set', fields: { paths: [...paths] } }, at)];
-    return this.changedPipelineOf((pipeline) => {
-      if (paths.length === 0) delete pipeline.reach;
-      else pipeline.reach = [...paths];
+    return this.changedBoardSettingsOf((boardSettings) => {
+      if (paths.length === 0) delete boardSettings.reach;
+      else boardSettings.reach = [...paths];
     }, logged);
   }
 
@@ -315,7 +358,7 @@ export class TrackerChanges {
    */
   recordPipelineJudgedBy(ticketId: string, greenTree: string | null, stamp: GateRunStamp | null, at: string): void {
     const ticket       = this.records.requireTicket(ticketId);
-    const judged       = this.records.pipeline === null ? null : stamp;
+    const judged       = this.records.appliedPipeline() === null ? null : stamp;
     const row          = greenTree === null || judged === null ? this.records.linkedTaskRecordOf(ticket) : this.records.ensureTaskForTicket(ticket, at);
     if (row === undefined) return;
     if (judged === null) {

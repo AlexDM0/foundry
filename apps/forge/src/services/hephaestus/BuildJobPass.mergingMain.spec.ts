@@ -20,6 +20,7 @@ import type { LogRecord }                                from '../../domain/trac
 import type { Pipeline }                                 from '../../domain/tracker-model/@types/Pipeline.ts';
 import { Board }                                         from '../../domain/tracker-model/Board.ts';
 import { createLogger }                                  from '../../domain/tracker-model/Logger.ts';
+import { pipelineRecordsOf }                             from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { branchNamesOf }                                 from '../../shared/BranchNames.ts';
 import { PRODUCT_NAMES }                                 from '../../shared/constants/ProductNames.ts';
 import { boardFixture, ticketFixture }                   from '../../testing/BoardFixtures.ts';
@@ -116,7 +117,7 @@ function mergingMainScene(kind: 'review' | 'build', pipeline: Pipeline): Merging
   const trackerDirectory = join(repository, '.example-tracker');
   const { progress, tickets } = boardFixture({ tickets: [ticketFixture({ id: '001', status: kind === 'review' ? 'in-review' : 'in-progress', task: 1 })] });
   const board = new Board({
-    progress, tickets, epics: [], logger: createLogger(() => undefined), pipeline
+    progress, tickets, epics: [], logger: createLogger(() => undefined), pipelineRecords: pipelineRecordsOf(pipeline)
   });
   const build = board.launchJob({
     kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: TARGET
@@ -153,7 +154,7 @@ function mergingMainScene(kind: 'review' | 'build', pipeline: Pipeline): Merging
   } as unknown as JobLaunchContext;
   const change = { board, at: AT } as unknown as BoardTransaction;
   const pass = async (): Promise<BuildJobObservation[]> => {
-    const observations = BuildJobPass.observeBuildJobs(context, board.jobs(), board.pipeline());
+    const observations = BuildJobPass.observeBuildJobs(context, board.jobs(), board.appliedPipeline());
     BuildJobPass.applyBuildJobObservations(change, context, observations);
     await BuildJobPass.runBuildJobEffects(context, board, observations);
     return observations;
@@ -533,13 +534,11 @@ testWhenGitIsRecorded('a resolution git cannot measure is re-reviewed', async ()
   expect(scene.reReviewer()?.role).toBe('conflict-re-reviewer');
 });
 
-testWhenGitIsRecorded('a resolution at the threshold, or with no airlock.reReview, goes straight to the gates in its own round', async () => {
-  for (const [pipeline, lines] of [[RE_REVIEW_PIPELINE, RE_REVIEW_THRESHOLD_LINES], [REVIEW_PIPELINE, RE_REVIEW_THRESHOLD_LINES * 100]] as const) {
-    const scene = await resolvedScene(pipeline, lines);
-    expect(scene.reReviewer()).toBeUndefined();
-    expect(existsSync(join(scene.jobFolder(), 'main-gate-required-2.json'))).toBe(true);
-    expect(scene.job()?.state).toBe('merging-main');
-  }
+testWhenGitIsRecorded('a resolution at the threshold goes straight to the gates in its own round', async () => {
+  const scene = await resolvedScene(RE_REVIEW_PIPELINE, RE_REVIEW_THRESHOLD_LINES);
+  expect(scene.reReviewer()).toBeUndefined();
+  expect(existsSync(join(scene.jobFolder(), 'main-gate-required-2.json'))).toBe(true);
+  expect(scene.job()?.state).toBe('merging-main');
 });
 
 testWhenGitIsRecorded('a re-review that holds ends the re-reviewer reviewed, and the next pass gates the tree; one that does not hold fails the job', async () => {

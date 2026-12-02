@@ -9,7 +9,7 @@ import { TargetConflictIngestion }                                        from '
 import { createTargetConflictWriter }                                     from '../../adapters/target-conflict/TargetConflictWriter.ts';
 import type { Job }                                                       from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                                 from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                                                  from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { AppliedPipeline }                                           from '../../domain/tracker-model/@types/Pipeline.ts';
 import { FIRST_CHILD_INSTANCE }                                           from '../../domain/tracker-model/constants/JobStates.ts';
 import { DISPATCH_PROTOCOL }                                              from '../../shared/constants/DispatchProtocol.ts';
 import { LIFECYCLE_LIMITS }                                               from '../../shared/constants/LifecycleLimits.ts';
@@ -42,7 +42,7 @@ const TARGET_CATCH_UP_CAUSES: readonly string[] = [BUILD_JOB_CAUSES.targetConfli
 export const TARGET_GATE_RUN: GateRunPlace = { phase: 'build', childInstance: FIRST_CHILD_INSTANCE, folderPrefix: TARGET_GATE_FOLDER_PREFIX };
 
 /** Read from the job folder and the worktree alone, so a restart reads the same step again. */
-function targetCatchUpOf(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<Pipeline> | null): TargetCatchUp {
+function targetCatchUpOf(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline> | null): TargetCatchUp {
   if (job.kind !== REVIEW_JOB_KIND || job.state !== 'preparing' || pipeline === null) return { verdict: 'not-checked' };
   const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
   const record = MergeIntoTree.mergeSidesOf(context.workspace.trackerDirectory, join(jobFolder, JOB_FILES.targetMerge));
@@ -163,7 +163,7 @@ function targetCatchUpHandoverOf(trackerDirectory: string, logRecords: readonly 
 const TARGET_CATCH_UP_MERGE: MergeIntoTreeFiles = { childFolder: TARGET_MERGE_CHILD_FOLDER, settlementFile: JOB_FILES.targetMergeSettlement };
 
 /** After the hold: what a prepared review job's catch-up asks of git and Talos, read afresh like a gate step. */
-async function runTargetCatchUpEffects(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<Pipeline>): Promise<void> {
+async function runTargetCatchUpEffects(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): Promise<void> {
   if (job.kind !== REVIEW_JOB_KIND || JobPreparation.setupProgressOf(context, job, pipeline) !== 'installed') return;
   const catchUp = targetCatchUpOf(context, job, pipeline);
   const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);

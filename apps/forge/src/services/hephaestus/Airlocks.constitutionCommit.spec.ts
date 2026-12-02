@@ -13,6 +13,7 @@ import {
 } from 'bun:test';
 
 import type { LogRecord }                        from '../../domain/tracker-model/@types/LogRecord.ts';
+import { appliedPipelineShapeOf }                from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { useRecordedGit, type RecordedGitStage } from '../../testing/RecordedGit.ts';
 import { AirlockAnswerSets, MOVED_AIRLOCK_IDS }  from './testing/AirlockAnswerSets.ts';
 import {
@@ -101,8 +102,8 @@ describe('an Apply whose text main lacks', () => {
     const tail = current.board.logRecordsSoFar().map((record) => record.kind).slice(-3);
     expect(tail).toEqual(['merge-landed', 'job-ended', 'pipeline-applied']);
     expect(current.board.pipelineSetup()).toBeNull();
-    expect(current.board.pipeline()?.constitution).toEqual({ path: 'CONSTITUTION.md' });
-    expect(current.board.pipeline()?.phases.merge).toEqual([PLANTED_MERGE_GATE]);
+    expect(current.board.constitutionIsTracked()).toBe(true);
+    expect(appliedPipelineShapeOf(current.board)?.phases.merge).toEqual([PLANTED_MERGE_GATE]);
     expect(current.board.jobs()).toEqual([]);
     expect(current.board.decisions()).toEqual([]);
     expect(existsSync(commitWorktreeOf(current.repository, 'J1'))).toBe(false);

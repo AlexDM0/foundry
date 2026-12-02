@@ -14,6 +14,7 @@ import {
 import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen } from '../../testing/GreenQueue.ts';
 import { GATE_PHASES }                             from './@types/GatePhase.ts';
 import type { BranchTreeOf, MergeTargetOf }        from './AirlockClaims.ts';
+import { appliedPipelineShapeOf }                  from './testing/PipelineRecordsOfPipeline.ts';
 import { PipelineUtil }                            from './utils/PipelineUtil.ts';
 import { TicketLineUtil }                          from './utils/TicketLineUtil.ts';
 
@@ -55,7 +56,7 @@ describe('admitting only a current green to the Airlock', () => {
 describe('the phase of a green', () => {
   test('a gate run records its phase and that phase\'s hash on the row, and no pipeline removes both with the green', () => {
     const { board, progress } = queuedFixture();
-    const pipeline            = board.pipeline();
+    const pipeline            = appliedPipelineShapeOf(board);
     if (pipeline === null) throw new Error('the fixture stores a pipeline');
     expect(progress.tasks[0]).toMatchObject({ greenPhase: 'review', pipelineHash: PipelineUtil.phaseHashOf(pipeline, 'review'), greenTree: EXAMPLE_GREEN_TREE });
 

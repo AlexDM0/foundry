@@ -37,7 +37,7 @@ import {
   readTracker,
   requireProgressFile,
   requireTracker,
-  storedPipelineReadingOf
+  appliedPipelineReadingOf
 } from '../tracker/TrackerReader.ts';
 import type { Workspace } from '../tracker/Workspace.ts';
 import type {
@@ -135,7 +135,7 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
     readBoard:            () => storedBoardReadingOf(workspace),
     requireBoard:         () => requireTracker(workspace),
     requireProgress:      () => requireProgressFile(workspace),
-    readPipeline:         () => storedPipelineReadingOf(workspace),
+    readAppliedPipeline:  () => appliedPipelineReadingOf(workspace),
     storedPipelineText:   () => storedPipelineTextOf(workspace),
     readPipelineVersions: () => readPipelineVersions(workspace),
     readPipelineVersion:  (versionNumber: number) => readPipelineVersion(workspace, versionNumber),

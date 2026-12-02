@@ -4,7 +4,7 @@
  * `src/domain/tracker-model/Playbook.forecast.spec.ts` holds its first step to the step the Playbook takes.
  */
 import type { Job, JobState }                                       from './@types/Job.ts';
-import type { Pipeline }                                            from './@types/Pipeline.ts';
+import type { AppliedPipeline }                                     from './@types/Pipeline.ts';
 import type { TicketFrontmatter, TicketStatus }                     from './@types/Ticket.ts';
 import type { TicketDependent, TicketForecast, TicketForecastStep } from './@types/TicketForecast.ts';
 import type { TicketLine }                                          from './@types/Track.ts';
@@ -14,7 +14,7 @@ import type { Jobs }                                                from './Jobs
 import type { MergeQueueMarks }                                     from './MergeQueueMarks.ts';
 import type { NextLaunchNumbers }                                   from './Playbook.ts';
 import { Playbook }                                                 from './Playbook.ts';
-import { PipelineUtil }                                             from './utils/PipelineUtil.ts';
+import { AppliedPipelineUtil }                                      from './utils/AppliedPipelineUtil.ts';
 import type { DependencyStanding }                                  from './utils/TicketDependencyUtil.ts';
 import { TicketDependencyUtil }                                     from './utils/TicketDependencyUtil.ts';
 import { TicketLineUtil }                                           from './utils/TicketLineUtil.ts';
@@ -38,7 +38,7 @@ interface ForecastSteps {
 
 /** What every ticket's forecast reads alike: the pipeline, the merge targets and the Playbook's launch numbers. */
 interface ForecastReading {
-  pipeline:      Readonly<Pipeline>;
+  pipeline:      Readonly<AppliedPipeline>;
   targetOf:      MergeTargetOf | null;
   launchNumbers: ReadonlyMap<string, NextLaunchNumbers>;
 }
@@ -55,7 +55,7 @@ export class TicketForecasts {
    * since nothing launches then.
    */
   ticketForecastsOf(targetOf: MergeTargetOf | null): TicketForecast[] {
-    const { pipeline } = this.records;
+    const pipeline = this.records.appliedPipeline();
     if (pipeline === null) return [];
     const trackEpicKeys   = this.records.trackEpicKeys();
     const tickets         = this.records.ticketRecords.map((ticket) => ({ ...ticket.frontmatter, line: TicketLineUtil.lineOfTicket(ticket.frontmatter, trackEpicKeys) }));
@@ -73,11 +73,11 @@ export class TicketForecasts {
   private stepsOf(ticket: Readonly<TicketFrontmatter>, line: TicketLine, reading: ForecastReading): ForecastSteps {
     if (line.kind === 'track' && ticket.status === 'reviewed') return { steps: [{ kind: 'await-merge-with-main', track: line.epicKey }], currentStepIndex: null };
     const launchNumbers = reading.launchNumbers.get(ticket.id) ?? { buildAttempt: 1, reviewRound: FIRST_REVIEW_ROUND };
-    const gateNames     = PipelineUtil.gatesOfPhase(reading.pipeline, 'build').map((gate) => gate.name);
-    const reviewIsSet   = PipelineUtil.ticketReviewOf(reading.pipeline, ticket.trackMerge) !== null;
+    const gateNames     = AppliedPipelineUtil.gatesOfPhase(reading.pipeline, 'build').map((gate) => gate.name);
+    const reviewIsSet   = AppliedPipelineUtil.ticketReviewOf(reading.pipeline, ticket.trackMerge) !== null;
     const target        = reading.targetOf === null ? null : reading.targetOf(line);
     const landsOnMain   = line.kind === 'main-line' || line.merge === 'merge-to-main';
-    const approvalSteps: TicketForecastStep[] = landsOnMain && reading.pipeline.approvals?.merge === true && !this.mergeQueueMarks.ticketIsMergeAccepted(ticket.id)
+    const approvalSteps: TicketForecastStep[] = landsOnMain && AppliedPipelineUtil.approvalIsOn(reading.pipeline, 'merge') && !this.mergeQueueMarks.ticketIsMergeAccepted(ticket.id)
       ? [{ kind: 'merge-approval', target }]
       : [];
     const landingSteps    = [...approvalSteps, ...landingStepsOf(line, target)];

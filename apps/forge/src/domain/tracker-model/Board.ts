@@ -107,8 +107,8 @@ import type {
 } from './@types/LogRecord.ts';
 import type { QuestionOptionNotes } from './@types/OptionConsequences.ts';
 import {
+  type AppliedPipeline,
   type BoardSettingsRecord,
-  PIPELINE_DEFINITION_FORMAT_VERSION,
   type Pipeline,
   type PipelineAgent,
   type PipelineApproval,
@@ -205,35 +205,33 @@ import {
   type DraftRollback,
   PipelineDraftMoves
 } from './PipelineDraftMoves.ts';
-import { PipelineSetupApplies }                                from './PipelineSetupApplies.ts';
-import { PipelineSetupChecks }                                 from './PipelineSetupChecks.ts';
-import { PipelineSetupConstitutions }                          from './PipelineSetupConstitutions.ts';
-import { PipelineSetupDraftEdits }                             from './PipelineSetupDraftEdits.ts';
-import { PipelineSetupRecord }                                 from './PipelineSetupRecord.ts';
-import { PipelineSetups }                                      from './PipelineSetups.ts';
-import { PlaybookMoves }                                       from './PlaybookMoves.ts';
-import { ReviewBars }                                          from './ReviewBars.ts';
-import type { ReviewStatisticsReport }                         from './ReviewStatistics.ts';
-import { ReviewStatistics }                                    from './ReviewStatistics.ts';
-import { TaskRows }                                            from './TaskRows.ts';
-import { TicketClaims }                                        from './TicketClaims.ts';
-import { TicketDependencies }                                  from './TicketDependencies.ts';
-import { TicketDocuments }                                     from './TicketDocuments.ts';
-import type { TicketEdit, TicketEdited }                       from './TicketEdits.ts';
-import { TicketEdits }                                         from './TicketEdits.ts';
-import { TicketForecasts }                                     from './TicketForecasts.ts';
-import { TicketLinks }                                         from './TicketLinks.ts';
-import { TicketMoves }                                         from './TicketMoves.ts';
-import { TicketSettings }                                      from './TicketSettings.ts';
-import { TokenCredits }                                        from './TokenCredits.ts';
-import { TrackerChanges }                                      from './TrackerChanges.ts';
-import { Tracks }                                              from './Tracks.ts';
-import { DEFAULT_TICKET_WRITING_ROUTE, NO_IDENTIFIERS_ISSUED } from './constants/PipelineDefaults.ts';
-import type { MergeForecast }                                  from './utils/MergeQueueUtil.ts';
-import { OptionConsequencesUtil }                              from './utils/OptionConsequencesUtil.ts';
-import { PipelineDefinitionOfPipelineUtil }                    from './utils/PipelineDefinitionOfPipelineUtil.ts';
-import { PipelineDefinitionUtil }                              from './utils/PipelineDefinitionUtil.ts';
-import { PipelineUtil }                                        from './utils/PipelineUtil.ts';
+import { PipelineSetupApplies }          from './PipelineSetupApplies.ts';
+import { PipelineSetupChecks }           from './PipelineSetupChecks.ts';
+import { PipelineSetupConstitutions }    from './PipelineSetupConstitutions.ts';
+import { PipelineSetupDraftEdits }       from './PipelineSetupDraftEdits.ts';
+import { PipelineSetupRecord }           from './PipelineSetupRecord.ts';
+import { PipelineSetups }                from './PipelineSetups.ts';
+import { PlaybookMoves }                 from './PlaybookMoves.ts';
+import { ReviewBars }                    from './ReviewBars.ts';
+import type { ReviewStatisticsReport }   from './ReviewStatistics.ts';
+import { ReviewStatistics }              from './ReviewStatistics.ts';
+import { TaskRows }                      from './TaskRows.ts';
+import { TicketClaims }                  from './TicketClaims.ts';
+import { TicketDependencies }            from './TicketDependencies.ts';
+import { TicketDocuments }               from './TicketDocuments.ts';
+import type { TicketEdit, TicketEdited } from './TicketEdits.ts';
+import { TicketEdits }                   from './TicketEdits.ts';
+import { TicketForecasts }               from './TicketForecasts.ts';
+import { TicketLinks }                   from './TicketLinks.ts';
+import { TicketMoves }                   from './TicketMoves.ts';
+import { TicketSettings }                from './TicketSettings.ts';
+import { TokenCredits }                  from './TokenCredits.ts';
+import { TrackerChanges }                from './TrackerChanges.ts';
+import { Tracks }                        from './Tracks.ts';
+import { DEFAULT_TICKET_WRITING_ROUTE }  from './constants/PipelineDefaults.ts';
+import { AppliedPipelineUtil }           from './utils/AppliedPipelineUtil.ts';
+import type { MergeForecast }            from './utils/MergeQueueUtil.ts';
+import { OptionConsequencesUtil }        from './utils/OptionConsequencesUtil.ts';
 
 export interface BoardInput {
   progress:                     TrackerProgress;
@@ -244,8 +242,6 @@ export interface BoardInput {
   logger:                       Logger;
   /** The log as stored, which orders the ready tickets by readiness; absent reads as an empty log. */
   storedLogRecords?:            readonly LogRecord[];
-  /** The stored pipeline; absent or `null` when none is stored or it could not be read, which reads as no gates set. */
-  pipeline?:                    Pipeline | null;
   /** `pipeline-setup.json` as read; absent reads as no open record. */
   pipelineSetup?:               PipelineSetupReading;
   /** `gate-profiles.json` as read; absent reads as no run. */
@@ -258,31 +254,6 @@ export interface BoardInput {
   unreadableTicketDocumentIds?: readonly string[];
   /** The applied versions, the one draft and the board settings as the store read them; absent reads as none of them. */
   pipelineRecords?:             StoredPipelineRecords;
-}
-
-/**
- * A Board handed today's pipeline and not the records the store reads reads that pipeline as its version 1 and its board settings, so its
- * draft and its `gate` verbs start from what its readers read.
- */
-function pipelineRecordsOfAPipeline(pipeline: Readonly<Pipeline> | null): StoredPipelineRecords {
-  if (pipeline === null) return noStoredPipelineRecords();
-  const firstSetupBase = { definition: PipelineDefinitionUtil.defaultDefinitionOf(), identifiersIssued: { ...NO_IDENTIFIERS_ISSUED } };
-  const { definition, identifiersIssued } = PipelineDefinitionOfPipelineUtil.definitionOf(pipeline, firstSetupBase);
-  const version: PipelineVersionRecord = {
-    formatVersion:  PIPELINE_DEFINITION_FORMAT_VERSION,
-    versionNumber:  1,
-    appliedAt:      '',
-    appliedBy:      'USER',
-    application:    'apply-pipeline',
-    appliedThrough: 'command-line',
-    identifiersIssued,
-    definition,
-  };
-  return {
-    versionsReading:      { verdict: 'readable', versions: [version] },
-    draftReading:         { verdict: 'absent' },
-    boardSettingsReading: { verdict: 'readable', boardSettings: PipelineDefinitionOfPipelineUtil.boardSettingsOf(pipeline) },
-  };
 }
 
 export class Board {
@@ -367,9 +338,9 @@ export class Board {
   private readonly playbookMoves: PlaybookMoves;
 
   constructor(input: BoardInput) {
-    this.records            = new BoardRecords(input.progress, input.tickets, input.epics, input.drafts ?? [], input.logger, input.storedLogRecords ?? [], input.pipeline ?? null,
+    this.records            = new BoardRecords(input.progress, input.tickets, input.epics, input.drafts ?? [], input.logger, input.storedLogRecords ?? [],
       input.pipelineSetup ?? { verdict: 'absent' }, input.gateProfiles ?? { verdict: 'absent' }, input.constitutionSources ?? { verdict: 'absent' },
-      input.ticketDocumentRecords ?? [], input.unreadableTicketDocumentIds ?? [], input.pipelineRecords ?? pipelineRecordsOfAPipeline(input.pipeline ?? null));
+      input.ticketDocumentRecords ?? [], input.unreadableTicketDocumentIds ?? [], input.pipelineRecords ?? noStoredPipelineRecords());
     this.pipelineDraftMoves = new PipelineDraftMoves(this.records);
     this.reviewBars         = new ReviewBars(this.records);
     this.tracks             = new Tracks(this.records, {
@@ -643,7 +614,7 @@ export class Board {
 
   /** Whether the ticket's build goes on to a review: always for a track-merge ticket, else the pipeline's own. */
   reviewIsSetFor(ticketId: string): boolean {
-    return PipelineUtil.ticketReviewOf(this.records.pipeline, this.records.ticketRecordById(ticketId)?.frontmatter.trackMerge) !== null;
+    return AppliedPipelineUtil.ticketReviewOf(this.records.appliedPipeline(), this.records.ticketRecordById(ticketId)?.frontmatter.trackMerge) !== null;
   }
 
   ticketLineOf(ticketId: string): TicketLine {
@@ -951,7 +922,7 @@ export class Board {
 
   /** The agent named in the stored pipeline, else in the open setup record; `null` when neither names one. */
   agentOfForge(): PipelineAgent | null {
-    return this.records.pipeline?.agent ?? this.pipelineSetup()?.agent ?? null;
+    return this.records.appliedPipeline()?.boardSettings.agent ?? this.pipelineSetup()?.agent ?? null;
   }
 
   recordNotLaunched(jobId: string, notLaunched: JobNotLaunched, at: string): JobChanged {
@@ -1281,6 +1252,11 @@ export class Board {
     return this.setupApplies.storedConstitutionSources();
   }
 
+  /** Whether an Apply stored the sources of the constitution main holds: from then on agents read that tracked file, not the installed default. */
+  constitutionIsTracked(): boolean {
+    return this.setupApplies.constitutionSourcesWrite().write === 'sources' || this.records.constitutionSourcesReading.verdict !== 'absent';
+  }
+
   constitutionSourcesWrite(): { write: 'sources'; sources: StoredConstitutionSources } | { write: 'unchanged' } {
     return this.setupApplies.constitutionSourcesWrite();
   }
@@ -1471,14 +1447,12 @@ export class Board {
     return this.records.progress.branchNamespace ?? null;
   }
 
-  /** `null` when none is stored, or the stored one could not be read: either way no gate is set. */
-  pipeline(): Readonly<Pipeline> | null {
-    return this.records.pipeline;
-  }
-
-  /** Whether the hold has a changed pipeline to write. */
-  pipelineChanged(): boolean {
-    return this.records.pipelineChanged;
+  /**
+   * The pipeline the board runs now, as stored or as this hold applied it, with the board settings; `null` while none is applied or the
+   * versions or the settings cannot be read: either way no gate is set.
+   */
+  appliedPipeline(): Readonly<AppliedPipeline> | null {
+    return this.records.appliedPipeline();
   }
 
   /** What the moves of this hold write of the pipeline record: a version, the draft, the board settings. */
@@ -1582,12 +1556,12 @@ export class Board {
 
   /** What a gate run of `phase` that starts now records on a row: the hash of that phase; `null` with no pipeline stored. */
   gateRunStampOf(phase: GatePhase): GateRunStamp | null {
-    const { pipeline } = this.records;
-    return pipeline === null ? null : PipelineUtil.gateRunStampOf(pipeline, phase);
+    const applied = this.records.appliedPipeline();
+    return applied === null ? null : AppliedPipelineUtil.gateRunStampOf(applied, phase);
   }
 
   gateWritablePaths(): readonly string[] {
-    return this.records.pipeline === null ? [] : PipelineUtil.writablePathsOf(this.records.pipeline);
+    return AppliedPipelineUtil.writablePathsOf(this.records.appliedPipeline());
   }
 
   readyTickets(): readonly Readonly<Ticket>[] {

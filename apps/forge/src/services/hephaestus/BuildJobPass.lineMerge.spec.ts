@@ -14,6 +14,7 @@ import type { Job }                                               from '../../do
 import type { Pipeline }                                          from '../../domain/tracker-model/@types/Pipeline.ts';
 import { Board }                                                  from '../../domain/tracker-model/Board.ts';
 import { createLogger }                                           from '../../domain/tracker-model/Logger.ts';
+import { pipelineRecordsOf }                                      from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { branchNamesOf }                                          from '../../shared/BranchNames.ts';
 import { PRODUCT_NAMES }                                          from '../../shared/constants/ProductNames.ts';
 import { boardFixture, ticketFixture }                            from '../../testing/BoardFixtures.ts';
@@ -78,8 +79,8 @@ function lineMergeScene(trackMerge = true): LineMergeScene {
       },
       body: ''
     }],
-    logger:   createLogger(() => undefined),
-    pipeline: PIPELINE,
+    logger:          createLogger(() => undefined),
+    pipelineRecords: pipelineRecordsOf(PIPELINE),
   });
   const { job } = board.launchJob({
     kind: 'build', role: 'builder', ticketIds: ['012'], parentJobId: null, attempt: 1, target: trackMerge ? 'main' : `track-${TRACK_KEY}`
