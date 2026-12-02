@@ -1,0 +1,62 @@
+[
+  {
+    "case": "a key the format does not know",
+    "stored": "{\"formatVersion\":1,\"ticketNumber\":\"007\",\"title\":\"Example basket page\",\"request\":\"A basket.\\n\",\"type\":\"ticket\",\"status\":\"draft\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":null,\"pipelineVersion\":null,\"body\":\"A body.\"}",
+    "sentence": "ticket.body is not a key of ticket; the keys are formatVersion, ticketNumber, title, request, type, status, filed, updated, started, finished, delivered, abandonedAt, task, pipelineVersion, priority, size, model, effort, hold, trackProposal, trackMerge, branch, commit, reason, dependsOn, epics, network, introducedBy, foundInReview, filedByJob"
+  },
+  {
+    "case": "a required key missing",
+    "stored": "{\"formatVersion\":1,\"ticketNumber\":\"007\",\"title\":\"Example basket page\",\"type\":\"ticket\",\"status\":\"draft\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":null,\"pipelineVersion\":null}",
+    "sentence": "request is missing"
+  },
+  {
+    "case": "the number of another ticket",
+    "stored": "{\"formatVersion\":1,\"ticketNumber\":\"008\",\"title\":\"Example basket page\",\"request\":\"A basket.\\n\",\"type\":\"ticket\",\"status\":\"draft\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":null,\"pipelineVersion\":null}",
+    "sentence": "the file is named for #007 but its `ticketNumber` is 008"
+  },
+  {
+    "case": "a ticket number that is not digits",
+    "stored": "{\"formatVersion\":1,\"ticketNumber\":\"seven\",\"title\":\"Example basket page\",\"request\":\"A basket.\\n\",\"type\":\"ticket\",\"status\":\"draft\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":null,\"pipelineVersion\":null}",
+    "sentence": "ticketNumber is \"seven\", which is not one of a ticket number of digits"
+  },
+  {
+    "case": "an older format",
+    "stored": "{\"formatVersion\":0,\"ticketNumber\":\"007\",\"title\":\"Example basket page\",\"request\":\"A basket.\\n\",\"type\":\"ticket\",\"status\":\"draft\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":null,\"pipelineVersion\":null}",
+    "sentence": "`formatVersion` is 0, an older format of a ticket's state; if an earlier forge wrote it, run `forge update` with a release that still reads it, then use this one"
+  },
+  {
+    "case": "a format version not read",
+    "stored": "{\"formatVersion\":\"one\",\"ticketNumber\":\"007\",\"title\":\"Example basket page\",\"request\":\"A basket.\\n\",\"type\":\"ticket\",\"status\":\"draft\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":null,\"pipelineVersion\":null}",
+    "sentence": "formatVersion is \"one\", and this build reads 1"
+  },
+  {
+    "case": "a type the format does not know",
+    "stored": "{\"formatVersion\":1,\"ticketNumber\":\"007\",\"title\":\"Example basket page\",\"request\":\"A basket.\\n\",\"type\":\"feature\",\"status\":\"draft\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":null,\"pipelineVersion\":null}",
+    "sentence": "type is \"feature\", which is not one of ticket, bug, research"
+  },
+  {
+    "case": "a status the format does not know",
+    "stored": "{\"formatVersion\":1,\"ticketNumber\":\"007\",\"title\":\"Example basket page\",\"request\":\"A basket.\\n\",\"type\":\"ticket\",\"status\":\"parked\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":null,\"pipelineVersion\":null}",
+    "sentence": "status is \"parked\", which is not one of draft, ready-for-review, committed, in-progress, in-review, reviewed, delivered, abandoned"
+  },
+  {
+    "case": "a title that is not text",
+    "stored": "{\"formatVersion\":1,\"ticketNumber\":\"007\",\"title\":7,\"request\":\"A basket.\\n\",\"type\":\"ticket\",\"status\":\"draft\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":null,\"pipelineVersion\":null}",
+    "sentence": "title is not a text"
+  },
+  {
+    "case": "a task below the lowest",
+    "stored": "{\"formatVersion\":1,\"ticketNumber\":\"007\",\"title\":\"Example basket page\",\"request\":\"A basket.\\n\",\"type\":\"ticket\",\"status\":\"draft\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":0,\"pipelineVersion\":null}",
+    "sentence": "task is not a whole number of at least 1"
+  },
+  {
+    "case": "text that is not JSON",
+    "stored": "not json",
+    "sentence": "it is not valid JSON (JSON Parse error: Unexpected identifier \"not\")"
+  },
+  {
+    "case": "JSON that is not an object",
+    "stored": "[1]",
+    "sentence": "the document is not a JSON object"
+  }
+]
