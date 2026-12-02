@@ -24,6 +24,7 @@ import type {
   BoardPipelineStepDocument,
   BoardStepsDraftEditDocument,
 } from '../../../page/@types/board/BoardPipelineDocuments.ts';
+import type { BoardPipelineRecordCommandDocument } from '../../../page/@types/board/BoardPipelineRecordDocuments.ts';
 import {
   BOARD_AGENT_EFFORTS,
   BOARD_DOCUMENT_READING_RULES,
@@ -73,10 +74,11 @@ import type {
   BoardPipelineStep,
   BoardStepsDraftEdit,
 } from '../../shared/@types/board/BoardPipeline.ts';
-import type { BoardCommentAnchor }        from '../../shared/@types/board/TicketDocuments.ts';
-import { BOARD_COMMAND_BODY_BOUND_BYTES } from '../../shared/constants/Limits.ts';
-import { PAGE_CONTRACT_VERSIONS }         from '../../shared/constants/PageContractVersions.ts';
-import { ContractVersionUtil }            from '../../shared/utils/ContractVersionUtil.ts';
+import type { BoardCommentAnchor }            from '../../shared/@types/board/TicketDocuments.ts';
+import { BOARD_COMMAND_BODY_BOUND_BYTES }     from '../../shared/constants/Limits.ts';
+import { PAGE_CONTRACT_VERSIONS }             from '../../shared/constants/PageContractVersions.ts';
+import { ContractVersionUtil }                from '../../shared/utils/ContractVersionUtil.ts';
+import { PipelineRecordCommandIngestionUtil } from './PipelineRecordCommandIngestionUtil.ts';
 
 /**
  * `malformed-body` names each key that is missing or holds another type; `unknown-kind` names the kind, `null` when the body names none;
@@ -94,6 +96,8 @@ type EditDocumentOf<Edit, Target> = Extract<Edit, { readonly target: Target }>;
 
 const VERSION_KEYS = { majorKey: 'boardCommandVersion' } as const;
 const KIND_KEY = 'kind';
+/** The key a pipeline command's edits are under, named when an edit names an id the forge never issues. */
+const EDITS_KEY = 'edits';
 const RESUME_TARGET_KEY = 'target';
 const RESUME_EVERYTHING_TARGET = 'all';
 /** The kinds that may carry a ticket document's text: a save, a proposal applied as User edited it, and a comment quoting a selection. */
@@ -287,6 +291,7 @@ const COMMENT_ANCHOR_SHAPE = {
 const TICKET_DOCUMENT_HEAD = { ...PASSED_OVER_HEAD, ticketId: 'text', document: { oneOf: BOARD_TICKET_DOCUMENT_KINDS } } as const;
 
 const COMMAND_SHAPES = {
+  ...PipelineRecordCommandIngestionUtil.shapes,
   'agent-look-again':          { ...PASSED_OVER_HEAD },
   'machine-agent-program-set': { ...PASSED_OVER_HEAD, vendor: 'text', programPath: 'text' },
   'pipeline-agent-set':        { ...PASSED_OVER_HEAD, agent: PIPELINE_AGENT_RULE, billing: { optional: BILLING_RULE } },
@@ -575,8 +580,10 @@ function ticketLineChoiceIn(line: BoardTicketLineChoiceDocument): BoardTicketLin
   }
 }
 
+type RecordCommandKind = BoardPipelineRecordCommandDocument['kind'];
+
 /** The body, already checked against its kind's shape, mapped key by key. */
-function commandIn(document: Exclude<BoardCommandDocument, { readonly kind: 'interrupted-work-resume' }>): BoardCommand {
+function commandIn(document: Exclude<BoardCommandDocument, { readonly kind: 'interrupted-work-resume' | RecordCommandKind }>): BoardCommand {
   switch (document.kind) {
     case 'hephaestus-pause':
     case 'hephaestus-unpause':
@@ -788,6 +795,10 @@ export class BoardCommandIngestion {
     if (!DOCUMENT_SIZED_KINDS.has(kind) && byteLengthOf(bodyText) > BOARD_COMMAND_BODY_BOUND_BYTES) return { verdict: 'refused', refusal: 'too-large' };
     const invalidKeys = DocumentShapeUtil.invalidKeysOf(body, COMMAND_SHAPES[kind]);
     if (invalidKeys.length > 0) return malformedBody(invalidKeys);
+    if (Object.hasOwn(PipelineRecordCommandIngestionUtil.shapes, kind)) {
+      const command = PipelineRecordCommandIngestionUtil.commandIn(body as BoardPipelineRecordCommandDocument);
+      return command === null ? malformedBody([EDITS_KEY]) : { verdict: 'readable', command };
+    }
     if (kind !== 'interrupted-work-resume') return { verdict: 'readable', command: commandIn(body as Parameters<typeof commandIn>[0]) };
     const target = resumeTargetIn(JsonValueUtil.ownValueOf(body, RESUME_TARGET_KEY));
     return target === null ? malformedBody([RESUME_TARGET_KEY]) : { verdict: 'readable', command: { kind, target } };

@@ -103,7 +103,15 @@ The cut of stage 1 into packages, with their worktrees, files, lines and merge o
   [`lines/1-F-to-1-G.md`](lines/1-F-to-1-G.md), [`lines/1-F-to-1-E.md`](lines/1-F-to-1-E.md) and
   [`lines/1-F-unowned.md`](lines/1-F-unowned.md), its readings in [`run-readings.md`](run-readings.md), its reviews in
   [`reviews/1-F.md`](reviews/1-F.md).
-- 1.G Gaia's server: open, group 4, after 1.E, 1.F and 1.H.
+- 1.G Gaia's server: built on its branch. Gaia 4.8 reads forge 6.0's pipeline record: the board's `pipelineRecord` into
+  `pipeline.record` beside the old `applied`; the three routes `forgePipelineVersions`, `forgePipelineVersion` and `forgePipelineDraft`,
+  each a fetch, an ingestion, a route and a page client (`PipelineRecordClient`), under the page contract `gaiaPipelineRecord` 1; the
+  draft's five commands relayed, with the draft or version they left and a refused edit's place. `SUPPORTED_FORGE_VERSION` is forge's
+  6.0; the five `hephaestus-fetch-*` recordings are retaken from a scratch forge at install version 53, and one per new endpoint taken
+  (`hephaestus-fetch-pipeline-versions`, `-version`, `-draft`), each named in `.claude/rules/gaia.md`, whose rule 10 takes 1.H's line;
+  `bun run verify:gaia` is green with no supported-forge warning. Its page types for 1.I are in
+  [`lines/1-G-to-1-I.md`](lines/1-G-to-1-I.md); the files it changed with no owner, and a slip in a forge sentence, in
+  [`lines/1-G-unowned.md`](lines/1-G-unowned.md); its readings in [`run-readings.md`](run-readings.md).
 - 1.H The shared parts and the tokens: built on its branch, [`1H-shared-parts-and-tokens.md`](1H-shared-parts-and-tokens.md). The
   dark mapping is the library's dark theme for every screen of Gaia, with the dialog, popover, selection-ring and count pill tokens;
   the board holds the phase bars and washes. `StyleContract.spec.ts` holds the new pairs in both themes and the two argued exceptions

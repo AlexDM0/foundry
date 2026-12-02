@@ -6,14 +6,14 @@ forge never knows about it: each requirement below speaks of a client or a host,
 
 ## Status
 
-Forge 6.0 meets V1 to V5, V9, V11 to V15 and V18: it answers `/api/versions` with current 6.0 and minimum 6.0, serves identity 1, summary
+Forge 6.0 meets V1 to V5, V9, V11 to V15, V18 and V19: it answers `/api/versions` with current 6.0 and minimum 6.0, serves identity 1, summary
 3, monitor 6 and control 3 at their `/api/v<n>/` paths beside the unversioned ones, carries the system version in the monitor stream, and
 takes its documents from `forge-contracts`, every registry entry `shipped`. Gaia supports forge 6.0: 4.1 adds each forge's agent and meets
 V11, 4.2 adds a ticket's documents and the pipeline's defaults and meets V12 and V13, 4.3 puts the agent before the billing and meets V14,
 4.4 adds the document agents' questions and where each draft stands and meets V15, 4.5 adds the header warning and the
 incident kind `system-file-unreadable`, which Gaia shows as it shows any warning and incident, 5.0 replaces groups and release
-tickets with tracks and meets V18, and 6.0 runs one pipeline per board, so the board names no entity, crossing stage or proto-track
-gate set.
+tickets with tracks and meets V18, 6.0 runs one pipeline per board, so the board names no entity, crossing stage or proto-track
+gate set, and 4.8 reads the pipeline's record and meets V19.
 Since 2.0 forge serves no page of its own, so the
 requirements that let a host frame that page, V6 and V8, went with it, and V5 keeps only its half about the monitor stream. The numbers
 V6 to V8 are not used again.
@@ -236,6 +236,22 @@ all without a rule of forge's copied into Gaia.
 **Acceptance.** Met: forge 6.0 serves them; Gaia's board shapes are typed against the contract, so a key forge drops or adds fails to
 compile in Gaia, and the `hephaestus-fetch-board` recording is taken again from forge 6.0.
 
+### V19. Serve the pipeline's record: its versions, a version and its one draft (Must, met in 6.0)
+
+**Requirement.** The board document carries `pipelineRecord`: the applied version with its definition, and where the one draft stands (its
+revision, its count of changes and whether it differs from its base). `GET /api/v1/pipeline/versions`, `.../versions/{versionNumber}` and
+`.../draft` serve every version's summary, one version with its definition and the draft with its changes, each as a union of reading
+verdicts, and a number with no version file is refused `unknown-pipeline-version`. The commands endpoint takes the draft's
+`pipeline-edit`, `pipeline-edit-check`, `pipeline-update`, `pipeline-discard` and `pipeline-rollback`, answers each with the draft or the
+version it left, records a client's command as come through the API, and places a refused edit at its row and field in `fields.place`.
+
+**Reason.** Gaia's pipeline view shows the applied version, an earlier one, the draft's changes and their count, and edits the draft one
+command per change, showing a refusal at the row it falls at, without a rule of forge's copied into Gaia.
+
+**Acceptance.** Met: forge 6.0 serves them, typed in `forge-contracts/PipelineRecordDocuments`; Gaia 4.8 reads and relays them, and the
+recordings `hephaestus-fetch-pipeline-versions`, `hephaestus-fetch-pipeline-version` and `hephaestus-fetch-pipeline-draft` are taken from
+forge 6.0.
+
 ## 3. What Gaia does with a forge that misses a requirement
 
 Gaia supports exactly one forge system version (`SUPPORTED_FORGE_VERSION`, forge 6.0) and keeps nothing for an older forge: forge 1 to 5,
@@ -258,6 +274,7 @@ and a forge that serves no V1 to V3, as every forge from before system versions,
 | V16 | A forge with no pipeline reads "Not set up yet" in the rail, known by its open `checks-not-set` decision; only the forge shown in place says its step. |
 | V17 | A program chosen for every forge runs twice before the answer comes; Gaia's wait panel says what forge checks meanwhile. |
 | V18 | A forge before 5.0 is older than Gaia can talk to, and Gaia offers Update forge. |
+| V19 | Nothing: forge 6.0, the one version Gaia supports, serves it. |
 
 ## 4. Order for forge
 

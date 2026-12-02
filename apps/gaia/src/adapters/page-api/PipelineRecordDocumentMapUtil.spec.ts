@@ -1,0 +1,84 @@
+/**
+ * The pipeline record mapped out to the page's contract, on the recorded record: every value of the board's part, the versions, one version,
+ * the draft and each command's result reaches its page field, a board with an open draft reads where that draft stands, the three answers
+ * carry the page's contract version, and a refused edit's place keeps its row and field.
+ */
+import { describe, expect, test } from 'bun:test';
+
+import { BoardStateIngestion }     from '../forge-api/BoardStateIngestion.ts';
+import { CommandAnswerIngestion }  from '../forge-api/CommandAnswerIngestion.ts';
+import { PipelineRecordIngestion } from '../forge-api/PipelineRecordIngestion.ts';
+import { RECORDED_TRACKER_ID }     from '../forge-api/testing/BoardDocuments.ts';
+import {
+  recordedBoardWithADraftOf,
+  recordedPipelineCommandAnswerOf,
+  recordedPipelineDraftAnswerOf,
+  recordedPipelineVersionAnswerOf,
+  recordedPipelineVersionsAnswerOf,
+  type RecordedForgeAnswer,
+} from '../forge-api/testing/PipelineRecordRecordings.ts';
+import { PipelineRecordDocumentMapUtil }                   from './PipelineRecordDocumentMapUtil.ts';
+import { modelLeavesOf, pageLeavesOf, recordedBoardModel } from './testing/BoardModelLeaves.ts';
+
+const INGESTION = new PipelineRecordIngestion();
+
+function readOf<Reading>(reading: { readonly verdict: string; readonly reading?: Reading }): Reading {
+  if (reading.verdict !== 'read' || reading.reading === undefined) throw new Error('the recorded answer does not ingest');
+  return reading.reading;
+}
+
+async function commandResultOf(answer: Promise<RecordedForgeAnswer>) {
+  const { status, body } = await answer;
+  const commandAnswer = new CommandAnswerIngestion().answerOf(status, body);
+  if (commandAnswer.outcome !== 'applied' || commandAnswer.pipelineRecordResult === null) throw new Error('the recorded command left no record');
+  return commandAnswer.pipelineRecordResult;
+}
+
+describe('the pipeline record, out to the page', () => {
+  test('carries every value of the board\'s part to its page field', async () => {
+    const { record } = (await recordedBoardModel()).pipeline;
+    expect(Object.fromEntries(pageLeavesOf(PipelineRecordDocumentMapUtil.boardRecordOut(record)))).toEqual(Object.fromEntries(modelLeavesOf(record)));
+  });
+
+  test('reads where an open draft stands on the board, and carries every value of it to its page field', async () => {
+    const reading = new BoardStateIngestion().boardOf(RECORDED_TRACKER_ID, await recordedBoardWithADraftOf());
+    if (reading.board === null) throw new Error(`The board with a draft did not read: ${reading.reason.invalidKeys.join(', ')}.`);
+    const { record } = reading.board.pipeline;
+    expect(record.draft).toEqual({
+      readingVerdict: 'readable',
+      draft:          {
+        purpose: 'edit', baseVersionNumber: 1, revision: 1, changeCount: 1, differs: true
+      },
+    });
+    expect(Object.fromEntries(pageLeavesOf(PipelineRecordDocumentMapUtil.boardRecordOut(record)))).toEqual(Object.fromEntries(modelLeavesOf(record)));
+  });
+
+  test('carries every value of the versions, a version and the draft, each under the page\'s contract version', async () => {
+    const versionsAnswer = await recordedPipelineVersionsAnswerOf('pipeline-versions-applied');
+    const versions = readOf(INGESTION.versionsOf(versionsAnswer.status, versionsAnswer.body));
+    const versionAnswer = await recordedPipelineVersionAnswerOf('pipeline-version-readable');
+    const version = readOf(INGESTION.versionOf(versionAnswer.status, versionAnswer.body));
+    const draftAnswer = await recordedPipelineDraftAnswerOf('pipeline-draft-edited');
+    const draft = readOf(INGESTION.draftOf(draftAnswer.status, draftAnswer.body));
+    const versionsDocument = PipelineRecordDocumentMapUtil.versionsAnswerOf(versions);
+    const versionDocument = PipelineRecordDocumentMapUtil.versionAnswerOf(version);
+    const draftDocument = PipelineRecordDocumentMapUtil.draftAnswerOf(draft);
+    expect([versionsDocument, versionDocument, draftDocument].map((answer) => answer.pipelineRecordVersion)).toEqual([1, 1, 1]);
+    expect(Object.fromEntries(pageLeavesOf(versionsDocument.versions))).toEqual(Object.fromEntries(modelLeavesOf(versions)));
+    expect(Object.fromEntries(pageLeavesOf(versionDocument.version))).toEqual(Object.fromEntries(modelLeavesOf(version)));
+    expect(Object.fromEntries(pageLeavesOf(draftDocument.draft))).toEqual(Object.fromEntries(modelLeavesOf(draft)));
+  });
+
+  test('carries every value of a command\'s draft or version', async () => {
+    for (const situation of ['pipeline-draft-edited', 'pipeline-draft-updated', 'pipeline-draft-discarded'] as const) {
+      const result = await commandResultOf(recordedPipelineCommandAnswerOf(situation));
+      expect(Object.fromEntries(pageLeavesOf(PipelineRecordDocumentMapUtil.commandResultOut(result)))).toEqual(Object.fromEntries(modelLeavesOf(result)));
+    }
+  });
+
+  test('keeps a refused edit\'s row and field, and a field with no row', () => {
+    expect(PipelineRecordDocumentMapUtil.refusalPlaceOut({ row: { kind: 'prepare-step', prepareStepId: 'prepare-2' }, field: 'command' }))
+      .toEqual({ row: { kind: 'prepare-step', prepareStepId: 'prepare-2' }, field: 'command' });
+    expect(PipelineRecordDocumentMapUtil.refusalPlaceOut({ row: null, field: 'name' })).toEqual({ row: null, field: 'name' });
+  });
+});

@@ -2,7 +2,8 @@
  * What Gaia's relay of a forge's board answers the page beside the board itself: a refusal of Gaia's own, a stream's handshake, a board
  * command's answer and a picture upload's answer. A forge's refusal reads as the forge's own sentence, unchanged (decision 45).
  */
-import type { PAGE_CONTRACT_VERSIONS } from '../../../src/shared/constants/PageContractVersions.ts';
+import type { PAGE_CONTRACT_VERSIONS }                                                           from '../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardPipelineDraftRefusalPlaceDocument, BoardPipelineRecordCommandResultDocument } from './BoardPipelineRecordDocuments.ts';
 
 export type BoardRelayRefusal =
   | 'forge-not-registered'
@@ -48,15 +49,18 @@ export interface BoardCommandAnswerDocument {
   readonly boardCommandAnswerVersion: typeof PAGE_CONTRACT_VERSIONS.gaiaBoardCommandAnswer;
   readonly outcome:                   BoardCommandOutcome;
   /**
-   * The forge's outcome when applied, the job the command started, such as an intake's product owner, and the version a ticket document's
-   * save left at the head.
+   * The forge's outcome when applied, the job the command started, such as an intake's product owner, the version a ticket document's
+   * save left at the head, and the draft or version a command of the pipeline's draft left.
    */
   readonly applied:                   {
     readonly outcome:              'done' | 'nothing-to-do';
     readonly startedJobId:         string | null;
     readonly writtenVersionNumber: number | null;
+    readonly pipelineRecordResult: BoardPipelineRecordCommandResultDocument | null;
   } | null;
-  readonly refusal: BoardRefusalDocument | null;
+  readonly refusal:           BoardRefusalDocument | null;
+  /** Where a refused edit of the pipeline's draft falls: its row, or the open dialog's field; `null` on every other answer. */
+  readonly draftRefusalPlace: BoardPipelineDraftRefusalPlaceDocument | null;
 }
 
 export interface PictureUploadAnswerDocument {

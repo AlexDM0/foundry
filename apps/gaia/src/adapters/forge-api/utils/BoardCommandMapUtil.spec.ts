@@ -1,7 +1,7 @@
 /**
  * Gaia's board commands mapped to the forge's contract: each kind to the contract's command of that kind, only kinds the forge takes from a client;
- * Gaia's names reach the contract's (`ticketId` as `ticketReference`, `runsIn` as `in`); a key Gaia holds as `null` is absent; every typed draft
- * edit, line choice and track command keeps its values.
+ * Gaia's names reach the contract's (`ticketId` as `ticketReference`, `runsIn` as `in`); a key Gaia holds as `null` is absent, in a pipeline
+ * edit too; every typed edit, line choice and track command keeps its values; a rollback names `discardsDraft` only once the view warned.
  */
 import { describe, expect, test }      from 'bun:test';
 import { FORGE_CONTROL_COMMAND_KINDS } from 'forge-contracts/ForgeControlCommandKinds';
@@ -222,5 +222,39 @@ describe('contractCommandOf, on a ticket document\'s commands', () => {
     expect(BoardCommandMapUtil.contractCommandOf(save)).toEqual({
       kind: 'ticket-document-save', ticketReference: '004', document: 'spec', baseVersion: null, markdown: '# Example spec\n\n## Outcome\n',
     });
+  });
+});
+
+describe('the commands of the pipeline\'s draft', () => {
+  test('send every kind of edit, with a value Gaia holds as null left out, so the forge keeps the stored one', () => {
+    const edit = BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-edit'));
+    if (edit.kind !== 'pipeline-edit') throw new Error('an edit maps to another kind');
+    expect(edit.revision).toBe(3);
+    expect(edit.edits.map((draftEdit) => draftEdit.kind)).toEqual(EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-edit'].edits.map((draftEdit) => draftEdit.kind));
+    expect(edit.edits.filter((draftEdit) => draftEdit.kind === 'save-agent-step')).toEqual([
+      {
+        kind: 'save-agent-step', stepKey: 're-review', name: 'Re-review', model: 'opus', effort: 'high', thresholdLines: 40
+      },
+      { kind: 'save-agent-step', stepKey: 'ticket', name: 'Ticket' },
+    ]);
+    expect(edit.edits.filter((draftEdit) => draftEdit.kind === 'save-gate-step' || draftEdit.kind === 'define-gate')).toEqual([
+      {
+        kind: 'save-gate-step', stepKey: 'airlock-merge', name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-1'], reReviewAfterConflictThresholdLines: 20
+      },
+      {
+        kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: []
+      },
+      expect.objectContaining({ kind: 'define-gate', placeInGateStep: 'build-gates' }),
+    ]);
+    expect(edit.edits.find((draftEdit) => draftEdit.kind === 'define-gate')).not.toHaveProperty('forgeOnly');
+    expect(edit.edits.find((draftEdit) => draftEdit.kind === 'save-gate')).toMatchObject({ gateId: 'gate-1', forgeOnly: true });
+  });
+
+  test('name discardsDraft on a rollback only once the view warned that the draft goes', () => {
+    const warned = { kind: 'pipeline-rollback', versionNumber: 2, discardsDraft: true } as const;
+    expect(BoardCommandMapUtil.contractCommandOf(warned)).toEqual(warned);
+    expect(BoardCommandMapUtil.contractCommandOf({ kind: 'pipeline-rollback', versionNumber: 2, discardsDraft: false })).toEqual({ kind: 'pipeline-rollback', versionNumber: 2 });
+    expect([BoardCommandMapUtil.contractCommandOf({ kind: 'pipeline-update' }), BoardCommandMapUtil.contractCommandOf({ kind: 'pipeline-discard' })])
+      .toEqual([{ kind: 'pipeline-update' }, { kind: 'pipeline-discard' }]);
   });
 });

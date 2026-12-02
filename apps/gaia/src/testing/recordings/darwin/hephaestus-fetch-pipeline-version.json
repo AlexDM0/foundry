@@ -1,0 +1,33 @@
+{
+  "recordingVersion": 1,
+  "recordingMinor": 0,
+  "stamp": {
+    "recordingName": "hephaestus-fetch-pipeline-version",
+    "operatingSystem": "darwin",
+    "system": "forge",
+    "source": "recorded",
+    "systemVersion": "install version 53, code f884def8e32d"
+  },
+  "answers": [
+    {
+      "callShape": "pipeline-version-readable: GET /api/v1/pipeline/versions/2 with bearer",
+      "answer": {
+        "verdict": "answered",
+        "status": 200,
+        "contentType": "application/json;charset=utf-8",
+        "bodyText": "{\"readingVerdict\":\"readable\",\"version\":{\"versionNumber\":2,\"appliedAt\":\"2026-12-02T09:39:26+01:00\",\"appliedBy\":\"USER\",\"application\":\"update-pipeline\",\"appliedThrough\":\"command-line\",\"rolledBackTo\":null,\"definition\":{\"ticketPhase\":{\"route\":\"single-ticket\",\"spec\":{\"name\":\"Spec\",\"model\":\"sonnet\",\"effort\":\"medium\"},\"specApproval\":{\"name\":\"Approve the spec\",\"enabled\":true},\"plan\":{\"name\":\"Plan\",\"model\":\"opus\",\"effort\":\"high\"},\"planApproval\":{\"name\":\"Approve the plan and test criteria\",\"enabled\":true},\"ticket\":{\"name\":\"Ticket\",\"model\":\"opus\",\"effort\":\"medium\"},\"ticketApproval\":{\"name\":\"Approve the ticket\",\"enabled\":true}},\"buildPhase\":{\"builder\":{\"name\":\"Builder\",\"model\":\"opus\",\"effort\":\"medium\"},\"buildGates\":{\"name\":\"Build gates\",\"placedGateIds\":[\"gate-1\"]}},\"reviewPhase\":{\"enabled\":false,\"reviewGates\":{\"name\":\"Review gates\",\"placedGateIds\":[\"gate-1\"]},\"reviewer\":{\"name\":\"Reviewer\",\"model\":\"opus\",\"effort\":\"medium\"},\"reReview\":{\"name\":\"Re-review\",\"model\":\"opus\",\"effort\":\"medium\",\"thresholdLines\":750}},\"mergePhase\":{\"codeApprover\":\"airlock-only\",\"codeApproval\":{\"name\":\"Approve the code\"},\"airlockMerge\":{\"name\":\"Airlock merge\",\"placedGateIds\":[\"gate-1\"],\"reReviewAfterConflictThresholdLines\":750}},\"gates\":[{\"gateId\":\"gate-1\",\"name\":\"unit\",\"folder\":null,\"command\":\"bun test\",\"fixCommand\":null,\"network\":{\"kind\":\"reaches\",\"domains\":[\"registry.example.com\"]},\"writesOutsideWorktree\":[],\"definedBy\":[],\"forgeOnly\":false}],\"prepareSteps\":[{\"prepareStepId\":\"prepare-1\",\"name\":\"install\",\"folder\":null,\"command\":\"bun install\",\"network\":{\"kind\":\"does-not-reach\"}}]}}}",
+        "bodyBytes": null
+      }
+    },
+    {
+      "callShape": "pipeline-version-unknown: GET /api/v1/pipeline/versions/9 with bearer",
+      "answer": {
+        "verdict": "answered",
+        "status": 404,
+        "contentType": "application/json;charset=utf-8",
+        "bodyText": "{\"refusal\":\"unknown-pipeline-version\",\"fields\":{\"versionNumber\":9,\"versionNumbers\":[1,2]},\"text\":\"There is no pipeline version 9: the versions are 1, 2. Nothing was written.\"}",
+        "bodyBytes": null
+      }
+    }
+  ]
+}

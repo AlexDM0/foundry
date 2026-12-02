@@ -1,9 +1,10 @@
 /**
  * One valid body of every board command kind the page sends, keyed by kind so a kind the contract gains is a compile error here until it
- * has an example; the draft edit's body carries every kind of typed edit. Test-only.
+ * has an example; the draft edit's body and the pipeline edit's body each carry every kind of typed edit. Test-only.
  */
 import type { BoardCommandDocument, BoardCommandDocumentKind } from '../../../../page/@types/board/BoardCommandDocument.ts';
 import type { BoardDraftEditDocument }                         from '../../../../page/@types/board/BoardPipelineDocuments.ts';
+import type { BoardPipelineDraftEditDocument }                 from '../../../../page/@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardCommentAnchorDocument }                     from '../../../../page/@types/board/TicketDocumentsDocument.ts';
 import type { BoardCommand }                                   from '../../../shared/@types/board/BoardCommand.ts';
 import { PAGE_CONTRACT_VERSIONS }                              from '../../../shared/constants/PageContractVersions.ts';
@@ -49,6 +50,65 @@ export const EXAMPLE_DRAFT_EDITS: readonly BoardDraftEditDocument[] = [
   { target: 'ticket-writing', value: null },
 ];
 
+/** One edit of every kind of the pipeline's one draft, each with every key its kind carries. */
+export const EXAMPLE_PIPELINE_DRAFT_EDITS: readonly BoardPipelineDraftEditDocument[] = [
+  { kind: 'set-ticket-route', route: 'spec-then-plan' },
+  { kind: 'set-review-phase', enabled: false },
+  { kind: 'set-code-approver', codeApprover: 'airlock-only' },
+  { kind: 'set-step-switch', stepKey: 'approve-the-spec', enabled: true },
+  {
+    kind: 'save-agent-step', stepKey: 're-review', name: 'Re-review', model: 'opus', effort: 'high', thresholdLines: 40
+  },
+  {
+    kind: 'save-agent-step', stepKey: 'ticket', name: 'Ticket', model: null, effort: null, thresholdLines: null
+  },
+  {
+    kind: 'save-gate-step', stepKey: 'airlock-merge', name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-1'], reReviewAfterConflictThresholdLines: 20
+  },
+  {
+    kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: [], reReviewAfterConflictThresholdLines: null
+  },
+  { kind: 'save-approval-step', stepKey: 'approve-the-code', name: 'Approve the code' },
+  {
+    kind: 'define-gate',
+    gate: {
+      name:                  'unit',
+      folder:                '/apps/web',
+      command:               'bun test',
+      fixCommand:            'bun run lint:fix',
+      network:               { kind: 'reaches', domains: ['registry.example.com'] },
+      writesOutsideWorktree: [],
+      definedBy:             ['package.json'],
+    },
+    placeInGateStep: 'build-gates',
+    forgeOnly:       null,
+  },
+  {
+    kind:   'save-gate',
+    gateId: 'gate-1',
+    gate:   {
+      name: 'lint', folder: null, command: 'bun run lint', fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: []
+    },
+    forgeOnly: true,
+  },
+  { kind: 'remove-gate', gateId: 'gate-3' },
+  {
+    kind:        'add-prepare-step',
+    prepareStep: {
+      name: 'install', folder: '/', command: 'bun install --frozen-lockfile', network: { kind: 'reaches', domains: ['registry.npmjs.org'] }
+    }
+  },
+  {
+    kind:          'save-prepare-step',
+    prepareStepId: 'prepare-1',
+    prepareStep:   {
+      name: 'install', folder: null, command: 'bun install', network: { kind: 'does-not-reach' }
+    }
+  },
+  { kind: 'remove-prepare-step', prepareStepId: 'prepare-2' },
+  { kind: 'order-prepare-steps', prepareStepIds: ['prepare-3', 'prepare-1'] },
+];
+
 /** A comment on a diagram node in Preview, which carries every key an anchor has. */
 export const EXAMPLE_COMMENT_ANCHOR: BoardCommentAnchorDocument = {
   view:             'preview',
@@ -64,6 +124,17 @@ export const EXAMPLE_COMMENT_ANCHOR: BoardCommentAnchorDocument = {
 };
 
 export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
+  'pipeline-edit': {
+    ...VERSION, kind: 'pipeline-edit', revision: 3, edits: EXAMPLE_PIPELINE_DRAFT_EDITS
+  },
+  'pipeline-edit-check': {
+    ...VERSION, kind: 'pipeline-edit-check', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }]
+  },
+  'pipeline-update':   { ...VERSION, kind: 'pipeline-update' },
+  'pipeline-discard':  { ...VERSION, kind: 'pipeline-discard' },
+  'pipeline-rollback': {
+    ...VERSION, kind: 'pipeline-rollback', versionNumber: 2, discardsDraft: true
+  },
   'hephaestus-pause':        { ...VERSION, kind: 'hephaestus-pause' },
   'hephaestus-unpause':      { ...VERSION, kind: 'hephaestus-unpause' },
   'hephaestus-stop':         { ...VERSION, kind: 'hephaestus-stop', now: false },

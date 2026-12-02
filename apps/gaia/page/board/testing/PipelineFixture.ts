@@ -740,6 +740,7 @@ const MINIMAL_APPLIED_PIPELINE: BoardAppliedPipelineDocument = {
 /** The pipeline facts of a board with no pipeline, no setup and no flow, unless the changes say otherwise. */
 function pipelineFactsOf(changes: Partial<BoardPipelineFactsDocument>): BoardPipelineFactsDocument {
   return {
+    record:         { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' } },
     applied:        { readingVerdict: 'absent' },
     setup:          null,
     flow:           null,

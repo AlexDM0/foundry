@@ -1,7 +1,7 @@
 /**
  * The address of each route of Gaia's relay of one forge's board, at the version `GAIA_ENDPOINT_VERSIONS` names: the board, its event
- * stream, a job's and a gate profile's streams after a cursor, the pictures, the commands and a ticket's documents. Each tracker id and
- * item id is encoded once.
+ * stream, a job's and a gate profile's streams after a cursor, the pictures, the commands, a ticket's documents and the pipeline's versions,
+ * one version and its draft. Each tracker id and item id is encoded once.
  */
 import { ApiPathUtil }            from '../../../src/lib/api-paths/ApiPathUtil.ts';
 import { GAIA_ENDPOINT_VERSIONS } from '../../../src/shared/constants/GaiaSystemVersions.ts';
@@ -54,6 +54,18 @@ function ticketDocumentsPathOf(trackerId: string, ticketId: string): string {
   return ApiPathUtil.versionedPathOf(endpoint, GAIA_ENDPOINT_VERSIONS.forgeTicketDocuments);
 }
 
+function pipelineVersionsPathOf(trackerId: string): string {
+  return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, '/pipeline/versions'), GAIA_ENDPOINT_VERSIONS.forgePipelineVersions);
+}
+
+function pipelineVersionPathOf(trackerId: string, versionNumber: number): string {
+  return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, `/pipeline/versions/${versionNumber}`), GAIA_ENDPOINT_VERSIONS.forgePipelineVersion);
+}
+
+function pipelineDraftPathOf(trackerId: string): string {
+  return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, '/pipeline/draft'), GAIA_ENDPOINT_VERSIONS.forgePipelineDraft);
+}
+
 export const BoardApiPaths = {
   boardPathOf,
   boardEventsPathOf,
@@ -63,4 +75,7 @@ export const BoardApiPaths = {
   picturePathOf,
   commandsPathOf,
   ticketDocumentsPathOf,
+  pipelineVersionsPathOf,
+  pipelineVersionPathOf,
+  pipelineDraftPathOf,
 } as const;

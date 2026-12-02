@@ -1,0 +1,63 @@
+/**
+ * The ingestion of a forge's pipeline record (`GET /api/v1/pipeline/versions`, `.../versions/{versionNumber}`, `.../draft`), versioned by its
+ * endpoint. 200 is the document, checked by the shape of the reading verdict it names; 404 the forge's refusal kept unchanged; any other
+ * status, or a body that does not fit, is `unreadable` and names its keys.
+ */
+import type { PipelineDraftReadingDocument, PipelineVersionReadingDocument, PipelineVersionsDocument } from 'forge-contracts/PipelineRecordDocuments';
+
+import { DocumentShapeUtil, type DocumentShape }                                                    from '../../lib/json-value/DocumentShapeUtil.ts';
+import { JsonValueUtil }                                                                            from '../../lib/json-value/JsonValueUtil.ts';
+import type { BoardPipelineDraftReading, BoardPipelineVersionReading, BoardPipelineVersions }       from '../../shared/@types/board/BoardPipelineRecord.ts';
+import type { BoardRefusal }                                                                        from '../../shared/@types/board/BoardRefusal.ts';
+import { PIPELINE_DRAFT_READING_SHAPES, PIPELINE_VERSION_READING_SHAPES, PIPELINE_VERSIONS_SHAPES } from './constants/PipelineRecordShapes.ts';
+import { ROUTE_REFUSAL_SHAPE, type ForgeRouteRefusalAnswer }                                        from './constants/TicketDocumentsShapes.ts';
+import { PipelineRecordMapUtil }                                                                    from './utils/PipelineRecordMapUtil.ts';
+
+export type PipelineRecordReading<Reading> =
+  | { readonly verdict: 'read'; readonly reading: Reading }
+  | { readonly verdict: 'refused'; readonly refusal: BoardRefusal }
+  | { readonly verdict: 'unreadable'; readonly invalidKeys: readonly string[] };
+
+const DOCUMENT_STATUS = 200;
+const REFUSAL_STATUS = 404;
+const STATUS_KEY = 'status';
+const READING_VERDICT_KEY = 'readingVerdict';
+
+/** The keys of a body that does not fit the shape of the reading verdict it names; a verdict with no shape is named itself. */
+function invalidKeysByVerdictOf(body: unknown, shapesByVerdict: Readonly<Record<string, DocumentShape>>): readonly string[] {
+  const record = JsonValueUtil.jsonObjectOf(body);
+  const verdict = record === null ? undefined : JsonValueUtil.ownValueOf(record, READING_VERDICT_KEY);
+  if (typeof verdict !== 'string' || !Object.hasOwn(shapesByVerdict, verdict)) return [READING_VERDICT_KEY];
+  return DocumentShapeUtil.invalidKeysOf(body, shapesByVerdict[verdict] ?? {});
+}
+
+function readingOf<Document, Reading>(
+  status: number,
+  body: unknown,
+  shapesByVerdict: Readonly<Record<string, DocumentShape>>,
+  mapIn: (document: Document) => Reading,
+): PipelineRecordReading<Reading> {
+  if (status === DOCUMENT_STATUS) {
+    const invalidKeys = invalidKeysByVerdictOf(body, shapesByVerdict);
+    return invalidKeys.length > 0 ? { verdict: 'unreadable', invalidKeys } : { verdict: 'read', reading: mapIn(body as Document) };
+  }
+  if (status !== REFUSAL_STATUS) return { verdict: 'unreadable', invalidKeys: [STATUS_KEY] };
+  const invalidKeys = DocumentShapeUtil.invalidKeysOf(body, ROUTE_REFUSAL_SHAPE);
+  if (invalidKeys.length > 0) return { verdict: 'unreadable', invalidKeys };
+  const refusal = body as ForgeRouteRefusalAnswer;
+  return { verdict: 'refused', refusal: { code: refusal.refusal, fields: refusal.fields, sentence: refusal.text } };
+}
+
+export class PipelineRecordIngestion {
+  public versionsOf(status: number, body: unknown): PipelineRecordReading<BoardPipelineVersions> {
+    return readingOf<PipelineVersionsDocument, BoardPipelineVersions>(status, body, PIPELINE_VERSIONS_SHAPES, PipelineRecordMapUtil.versionsOf);
+  }
+
+  public versionOf(status: number, body: unknown): PipelineRecordReading<BoardPipelineVersionReading> {
+    return readingOf<PipelineVersionReadingDocument, BoardPipelineVersionReading>(status, body, PIPELINE_VERSION_READING_SHAPES, PipelineRecordMapUtil.versionReadingOf);
+  }
+
+  public draftOf(status: number, body: unknown): PipelineRecordReading<BoardPipelineDraftReading> {
+    return readingOf<PipelineDraftReadingDocument, BoardPipelineDraftReading>(status, body, PIPELINE_DRAFT_READING_SHAPES, PipelineRecordMapUtil.draftReadingOf);
+  }
+}

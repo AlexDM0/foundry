@@ -99,6 +99,28 @@ export const TICKET_DOCUMENTS_SITUATIONS = [
 export type TicketDocumentsSituation = typeof TICKET_DOCUMENTS_SITUATIONS[number];
 
 /**
+ * Example Catalogue's pipeline record, one recording per endpoint of it: its versions, none and then three, the last a rollback applied
+ * through the API; one version, and a number with no version; and its draft, none, opened by an edit with its changes, checked, refused at a
+ * gate's row, applied by Update, discarded, a rollback refused beside it and one that discards it.
+ */
+export const PIPELINE_RECORD_SITUATIONS = [
+  'pipeline-versions-absent',
+  'pipeline-versions-applied',
+  'pipeline-version-readable',
+  'pipeline-version-unknown',
+  'pipeline-draft-absent',
+  'pipeline-draft-edited',
+  'pipeline-draft-checked',
+  'pipeline-draft-refused',
+  'pipeline-draft-updated',
+  'pipeline-draft-discarded',
+  'pipeline-rollback-refused',
+  'pipeline-rolled-back',
+] as const;
+
+export type PipelineRecordSituation = typeof PIPELINE_RECORD_SITUATIONS[number];
+
+/**
  * Forges at another system version than the one Gaia supports: one ahead of it that still serves it, called at its versioned paths; one
  * too new to talk to; one older; and one that serves no `/api/versions`, as every forge before 1.0, which is older too.
  */
@@ -158,6 +180,9 @@ export const HEPHAESTUS_RECORDING_NAMES = [
   'hephaestus-fetch-board',
   'hephaestus-fetch-presence',
   'hephaestus-fetch-ticket-documents',
+  'hephaestus-fetch-pipeline-versions',
+  'hephaestus-fetch-pipeline-version',
+  'hephaestus-fetch-pipeline-draft',
   'hephaestus-fetch-other-programs',
 ] as const;
 
@@ -184,7 +209,7 @@ export function streamCallShapeOf(request: Pick<HephaestusStreamRequest, 'path' 
   return `${STREAM_CALL_SHAPE_PREFIX}${request.path}${bearer}${request.lastEventId === null ? '' : LAST_EVENT_ID_SUFFIX}`;
 }
 
-export type RecordedSituation = HephaestusSituation | VersionsSituation | BoardSituation | PresenceSituation | TicketDocumentsSituation;
+export type RecordedSituation = HephaestusSituation | VersionsSituation | BoardSituation | PresenceSituation | TicketDocumentsSituation | PipelineRecordSituation;
 
 export function situationCallShapeOf(situation: RecordedSituation, callShape: string): string {
   return `${situation}${SITUATION_SEPARATOR}${callShape}`;
@@ -283,6 +308,11 @@ export function recordedPresenceAnswersOf(situation: PresenceSituation, operatin
 
 /** The answers of one situation of Example Bookshop's ticket documents, each call shape without its situation. */
 export function recordedTicketDocumentsAnswersOf(situation: TicketDocumentsSituation, operatingSystem: string = process.platform): readonly RecordedHephaestusAnswer[] {
+  return answersOfSituation(everyRecordedHephaestusAnswerOf(operatingSystem), situation);
+}
+
+/** The answers of one situation of Example Catalogue's pipeline record, each call shape without its situation. */
+export function recordedPipelineRecordAnswersOf(situation: PipelineRecordSituation, operatingSystem: string = process.platform): readonly RecordedHephaestusAnswer[] {
   return answersOfSituation(everyRecordedHephaestusAnswerOf(operatingSystem), situation);
 }
 

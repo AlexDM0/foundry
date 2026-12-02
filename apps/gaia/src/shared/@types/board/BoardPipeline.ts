@@ -8,6 +8,7 @@ import type {
   BoardPipelineTool,
   BoardToolRequest
 } from './BoardAgent.ts';
+import type { BoardPipelineRecord }                      from './BoardPipelineRecord.ts';
 import type { BoardRefusal }                             from './BoardRefusal.ts';
 import type { BoardQuestionAnswer, BoardQuestionOption } from './BoardTicket.ts';
 import type {
@@ -449,6 +450,8 @@ export interface BoardPipelineChoices {
 
 /** Everything of a forge's board about its pipeline, in one place of the board. */
 export interface BoardPipelineFacts {
+  /** The applied version and where the one draft stands, beside `applied`, the same pipeline in the shape the old tab reads. */
+  readonly record:         BoardPipelineRecord;
   readonly applied:        BoardAppliedPipeline;
   readonly setup:          BoardPipelineSetup | null;
   readonly flow:           BoardPipelineFlow | null;

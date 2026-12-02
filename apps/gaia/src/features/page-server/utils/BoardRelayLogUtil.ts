@@ -26,6 +26,8 @@ function lineOf(entry: BoardRelayLogEntry): string {
       return `Gaia could not read a crash log of ${entry.trackerId}: ${entry.invalidKeys.join(', ')}.\n`;
     case 'ticket-documents-unreadable':
       return `Gaia could not read the documents of ${entry.trackerId}'s ticket ${entry.ticketId}: ${entry.invalidKeys.join(', ')}.\n`;
+    case 'pipeline-record-unreadable':
+      return `Gaia could not read the pipeline ${entry.part} of ${entry.trackerId}: ${entry.invalidKeys.join(', ')}.\n`;
   }
 }
 
