@@ -314,3 +314,65 @@ here: the package, the question, the options, the reading built, and why.
   Apply hashes in that shape. The members are named in `lines/1-F-to-1-E.md`, item 2.
 - **The routes recording.** Not retaken: `cli__hephaestus__routes` records the commands and pictures, whose answers did
   not change, and its specs pass as recorded.
+
+## 1.E
+
+- **What of the old record goes while the setup's draft is today's `Pipeline`.** Options: remove the type with every
+  part type; remove the reading and keep the shape the setup's draft and 1.F's named members use. Built: the second, as
+  `lines/1-F-to-1-E.md` item 2 and `lines/1-F-unowned.md` item 5 ask. Gone: `BoardRecords.pipeline`, `pipelineChanged`,
+  `BoardInput.pipeline` with the Board's version 1 made of a handed `Pipeline`, `Board.pipeline()`,
+  `Board.pipelineChanged()`, `BoardContents.pipelineReading`, `StoreReadFace.readPipeline()`, the bridged reading of the
+  store, `PipelineFromDefinitionUtil.appliedPipelineOf`, `PipelineFile.read` (the reading of `pipeline.json`), the
+  adapter's copy of the mapping (`PipelineRecordsOfPipelineUtil.ts`), the hold's mapping of a changed `Pipeline`, and
+  `PipelineUtil`'s readers of gates, hashes, reviews and written folders. Kept: `Pipeline` and its part types,
+  `PipelineFromDefinitionUtil.pipelineOf` (now with `setupShapeOf`), the domain's mapping for Apply, and `PipelineUtil`'s
+  `contentHashOf`, `resolvedInstructionsOf` and `minimalPipelineOf`. Why: the typecheck then fails at any reader of the
+  old reading, while the setup's draft keeps its one shape until 1.D's item 10 moves it.
+- **What the readers read.** Built: `AppliedPipeline`, the applied version's definition with the board settings (empty
+  where none are stored), `null` as an absent `pipeline.json` was: no version, or unreadable versions or settings; the
+  Board's `appliedPipeline()` reads it as stored or as the hold applied it, and `AppliedPipelineUtil` answers each
+  reader's question (review, re-reviews, switches, route, a role's step, gates and prepare steps, hashes). Why: one
+  reading that every reader shares keeps the semantics the bridge gave them, field by field (1.A section 6).
+- **The gates a run executes and records.** Options: re-key gate runs, manifests and job records by `GateId`; keep the
+  run's own shape (`PipelineGate`, `PipelineStep`), made from the definition. Built: the run's own shape, a repeated
+  name given its id beside it as the bridge did. Why: the manifests and job records store that shape, and re-keying them
+  is a stored format of its own that no decision of stage 1 asks for.
+- **The phase hash.** Built: `PipelineDefinitionUtil.phaseHashOf` everywhere a green is stamped or judged. Why: one
+  hash for every stamp and every comparison; it equals today's hash while gate names are unique and no prepare step
+  reaches the network, so only a green on such a board goes stale once (1.B's reading).
+- **The constitution agents read.** Options: the installed default always, as the bridge read it; `CONSTITUTION.md`
+  whenever main holds it; `CONSTITUTION.md` once an Apply stored the sources of main's constitution. Built: the third,
+  read through `Board.constitutionIsTracked()` (constitution sources stored or written in the hold) and
+  `InstructionFiles.trackedConstitutionPathOf`; launches, the checks-definition check and the documents' constitution
+  numbers read it. Why: an Apply stored those sources exactly when it wrote `constitution.path` into `pipeline.json`
+  before stage 1, so the boards that tracked a constitution track it again and the others read the default, as they
+  did; the bridge had dropped it. `forge/constitution.md` (2.C) replaces it.
+- **Instruction lists and reading rules per role.** Built: none in a version, so every role reads its default list and
+  its default reading rules, as the bridge already read them; the specs that configured lists or rules through
+  `pipeline.json` were removed or now test the defaults. Why: 1.A section 6, until 6.A and 6.B.
+- **A review without a re-review, a merge-train re-review without a review.** Built: neither exists; the specs that held
+  them were removed. Why: 1.A section 6, the re-review has no switch and the re-review after a conflict is off with the
+  review phase.
+- **What the `gate` verbs answer.** Options: the applied record; the pipeline document they always printed. Built: the
+  document they always printed, made from the applied version and the board settings in the setup draft's shape, its
+  content hash in that shape and its phase hashes the ones greens are judged by; the API's command answer keeps its
+  `pipeline` key (`CommandRoute.ts`). Why: an installed skill and a client read that output; nothing in stage 1 asks to
+  change it.
+- **Apply's write.** Built: `TrackerChanges.applyPipeline` maps the setup's draft into the next version and the board
+  settings in the domain, with the rules the hold's mapping had (a version only where the definition changed, the
+  settings only where they changed, unreadable versions replaced and numbered by the store); the hold writes the moves'
+  writes alone. Why: the hold's mapping read `Board.pipeline()`, which is gone.
+- **The frozen problems table.** Retaken without its three rows about `pipeline.json` as a file (a directory in its
+  place, bytes that are not UTF-8, text that is not JSON): no file is read any more. Every other row reads the setup
+  draft's document, unchanged.
+- **The frozen installed surface.** `pipelineVersion` added under 53 in `cli/FrozenInstalledSurface.json`: the installed
+  `Reference.md` names the ticket's `pipelineVersion` and `status --json` shows it, so the spec was red when 1.E was cut;
+  it is 1.D's table, named in `lines/1-E-to-1-D.md`.
+- **The drive's change of a pair while a pass runs.** Built: the next version file is written as `pipeline update`
+  writes it (`writeNextPipelineVersion`), since the case's launch callback cannot wait for a command; every other change
+  of the drive goes through the draft and `pipeline update`, or the board settings' own verb.
+- **The real-system twin.** Built: it runs to the reviewer's launch under version 2 on the real Talos and then rolls
+  back; the delivery is the default spec's. Why: the recorded flow of a real board's processes has no landing stage, and
+  `HephaestusBuildJob.integration.spec.ts` stops at the same place. The case of `HephaestusDrivePass.integration.spec.ts`
+  that named a builder file in `pipeline.json` is removed: a version names no file, and the recorded stage it played is
+  of that file.

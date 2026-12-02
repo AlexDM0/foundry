@@ -77,7 +77,17 @@ The cut of stage 1 into packages, with their worktrees, files, lines and merge o
   every version records the channel `command-line` (1.F sets `api`, `lines/1-D-to-1-F.md`). Review round 1:
   [`reviews/1-D.md`](reviews/1-D.md). Its lines are in [`lines/1-D-to-1-E.md`](lines/1-D-to-1-E.md),
   [`lines/1-D-to-1-F.md`](lines/1-D-to-1-F.md) and [`lines/1-D-unowned.md`](lines/1-D-unowned.md).
-- 1.E The readers of the pipeline: open, group 2, after 1.B; finishes after 1.D.
+- 1.E The readers of the pipeline: built on its branch. Every reader reads the applied version and the board settings
+  (`AppliedPipeline`, the Board's `appliedPipeline()`, `AppliedPipelineUtil`); `BoardRecords.pipeline`,
+  `Board.pipeline()`, the store's `pipelineReading` and `readPipeline()`, the bridged reading, `PipelineFile.read` and the
+  hold's mapping of a changed `Pipeline` are gone, and Apply writes the next version itself. The end to end spec,
+  `cli/hephaestus/HephaestusDrivePass.pipelineRecord.spec.ts` with its twin, passes; the frozen route table holds with
+  no amendment; `bun run verify:forge` is green. **Not met in full, by the exception of `lines/1-F-unowned.md` item 5:**
+  `Pipeline`, its part types and `PipelineFromDefinitionUtil.pipelineOf` stay for the setup's draft, 1.F's named members
+  and the shape a gate run records, until 1.D's item 10 moves the draft. The gate profiles' re-key (`lines/1-C-unowned.md`,
+  item 6) is not built. Its readings are in [`run-readings.md`](run-readings.md), its lines in
+  [`lines/1-E-to-1-D.md`](lines/1-E-to-1-D.md), [`lines/1-E-to-1-F.md`](lines/1-E-to-1-F.md) and
+  [`lines/1-E-unowned.md`](lines/1-E-unowned.md).
 - 1.F Contract and forge's mappers: built on its branch. Forge stays 6.0 (absorbed): the board document gains
   `pipelineRecord` (the applied version with its definition, the draft's count and whether it differs); three endpoints
   at v1, `pipeline/versions`, `pipeline/versions/{versionNumber}` and `pipeline/draft`, each with a route and a registry
