@@ -190,8 +190,15 @@ The cut of stage 2 into packages, with their worktrees, files, lines and merge o
   storages, each a route, a registry entry, a fetch, an ingestion, a page client and a recording; Delivers and the
   storage in the pipeline record and the storage's edit relayed; the attention kind `ticket-held`. `CommandRoute.ts`
   already recorded `api` (stage 1's leftover 4). First review round answered (`reviews/2-G.md`). Lines to 2.H.
-- 2.E The job folder, the hand-over and the stage's close: open; group 4, cut from S2-G, merges first; owns the end to
-  end spec and the one raise of `INSTALL_VERSION`.
+- 2.E The job folder, the hand-over and the stage's close: built on `claude/forge-context-pipeline-eb2941-2-E`; group 4,
+  cut from S2-G, merges first. The job folder `<hatch>/hand-over/` named in the first message; `artifact hand-over`
+  relayed with no name, the folder read and hashed before the hold, the answer (stored, missing, empty, too large,
+  ignored, withdrawn) in the Hatch reply; Customs V21 fails a run that ends short of an expected file or with one too
+  large; `artifact edit` and `ticket edit --request`; the prompts, briefs, templates, skills and reference on the lines
+  of 2.F, 2.D and 2.C; `INSTALL_VERSION` 54 with both frozen tables and the install recording. The end to end spec
+  `HephaestusDrivePass.ticketArtifacts.spec.ts` and its twin, run to delivery (stage 1's item 12), pass; the frozen
+  route holds with no amendment. It took `lines/2-F-to-2-E.md`, `lines/2-D-to-2-E.md` and `lines/2-C-to-2-E.md`, and
+  `lines/2-F-unowned.md` item 4 (the docs). No sentence Gaia shows changed, so no line to 2.H; `lines/2-E-unowned.md`.
 - 2.H Gaia, a ticket's artifacts, the Artifacts panel, the storage dialog: open; group 4, cut from S2-G, merges last.
   D9 and A4 are settled by decisions 165 and 163.
 
