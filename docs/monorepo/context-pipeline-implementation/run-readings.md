@@ -202,3 +202,47 @@ here: the package, the question, the options, the reading built, and why.
   draft's gate has no id until 1.D, and every reader finds the gate by its name; lines cannot move an owned job.
 - **`storedPipelineText`.** Built: an older board's `pipeline.json` while one is stored, else the applied version's
   file. Why: it shows what the board holds as its pipeline, which is that file now.
+
+## 1.D
+
+- **The setup's draft.** Options: move it into `pipeline-draft.json` now, its `Pipeline` made and stored through the
+  definition at every read and write; keep it in the setup record for stage 1 and keep the two drafts apart. Built: the
+  second; the cut's "the draft has left the setup record, whose format version rises" is not met. Why: the setup's walk,
+  its pipeline agent's edits, Apply's check and Gaia's old Pipeline tab all read and edit the draft as today's
+  `Pipeline`, field by field, with keys no definition holds (tools, the constitution's path, each role's instructions,
+  the product owner's, pipeline agent's and Assistant's pair); a round trip through the definition would drop them
+  without a word. 8.A rebuilds the setup record and its steps; until then a board has one draft at a time: an edit,
+  an update and a rollback of the one draft are refused `setup-in-progress` beside an open setup record, and the
+  refusal `pipeline-draft-open` for a setup opened beside the one draft is declared, never yet thrown.
+- **The `gate` verbs beside an open setup record.** Options: edit the setup's draft; refuse; apply a version as today.
+  Built: apply a version as today; the setup's Apply then refuses `pipeline-moved`, as it did. Why: it keeps the
+  behaviour of the base [47] and the 0.C variants, and editing the setup's draft through the verbs is 8.A's with the move
+  of that draft.
+- **A `gate` verb on an open draft.** Built: the verb's edits join the one draft, which is applied whole as the next
+  version, its other changes with it [144]; a draft the verb leaves equal to the applied version applies nothing and is
+  dropped; on a board with no version the verb applies even an unchanged draft as version 1 (`gate none`). The verb logs
+  its own record as before, then `pipeline-version-applied`, and no `pipeline-draft-changed`.
+- **The update record's verbs.** Options: keep `pipeline update`, `edit <S>`, `undo` and `discard <S>` and name the one
+  draft's verbs otherwise; give the names to the one draft. Built: the second (D16a): `pipeline edit`, `update`,
+  `discard`, `rollback` and the read-only `pipeline versions` act on the one draft and its versions; Undo goes [163]
+  (D11a). The update record's kinds stay for a client until 9.A, listed as client-only. User edits a setup's draft from
+  the command line with `pipeline propose <S>`, the pipeline agent's verb outside a job.
+- **The channel a version records.** Options: a field on every command; one on the context. Built:
+  `ControlContext.commandChannel`, absent read as `command-line`, set to `api` by the command route (`lines/1-D-to-1-F.md`).
+  An Apply still stores through the hold's mapping and records `command-line`, since its second stage runs in
+  Hephaestus's own hold with no command; 8.C, which owns Apply, records its channel with the request.
+- **The revision of a draft not yet open.** Built: `0`; the first edit makes revision 1. Why: a client that read no
+  draft sends what it read, and a draft opened in between makes it stale, as it should.
+- **The Ticket step's pair in `save-agent-step`.** Built: the edit carries no model or effort for `ticket`, refused when
+  sent, so the stored pair stays (`lines/1-B-to-1-D.md`); every other agent step must send both.
+- **A Board handed only today's `Pipeline`.** Options: no versions; that pipeline as version 1. Built: version 1, made
+  by a domain copy of 1.C's mapping (`PipelineDefinitionOfPipelineUtil.ts`), so in-memory Boards of the specs edit and
+  apply on what their readers read. The store always hands both, so no shipping path takes this branch.
+- **The content hash of an Apply.** Built: both sides hashed in stored form, the draft as the store would read it back
+  (`lines/1-C-to-1-D.md`), so a half-applied setup is finished and a retried Apply never refuses `pipeline-moved`.
+- **A ticket's `pipelineVersion`.** Built: written after `task`, `null` while no version is applied; the parser reads it
+  last of all keys, so an older ticket with another fault is told that fault first. A missing key refuses the ticket with
+  `OLDER_FORMAT_ADVICE` [46]. Stamped by the Board at every filing, never written again.
+- **Moves over unreadable versions.** Built: refused in the domain too (`pipeline-versions-unreadable`), beside the
+  commands' `older-pipeline` and `malformed-pipeline`, so no move builds a version beside a damaged history.
+

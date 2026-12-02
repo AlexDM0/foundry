@@ -68,7 +68,13 @@ The cut of stage 1 into packages, with their worktrees, files, lines and merge o
   item 6). Its lines are in [`lines/1-C-to-1-D.md`](lines/1-C-to-1-D.md),
   [`lines/1-C-to-1-E.md`](lines/1-C-to-1-E.md), [`lines/1-C-to-1-F.md`](lines/1-C-to-1-F.md) and
   [`lines/1-C-unowned.md`](lines/1-C-unowned.md), its readings in [`run-readings.md`](run-readings.md).
-- 1.D The draft's moves, the commands and the CLI: open, group 3, after 1.C and 1.E's lines.
+- 1.D The draft's moves, the commands and the CLI: built on its branch. The one draft (`pipeline-draft.json`) with the
+  closed shape of each kind of edit, one change per command; `pipeline edit`, `update`, `discard`, `rollback` and
+  `versions`, and their command kinds with the channel they came by; the `gate` verbs edit the draft and apply it as the
+  next version; a ticket keeps the `pipelineVersion` it was filed under; the Apply's hash compared in stored form;
+  `INSTALL_VERSION` 53. Not met: the setup's draft stays in the setup record, so its format does not rise
+  (`run-readings.md`, 1.D). Its lines are in [`lines/1-D-to-1-E.md`](lines/1-D-to-1-E.md),
+  [`lines/1-D-to-1-F.md`](lines/1-D-to-1-F.md) and [`lines/1-D-unowned.md`](lines/1-D-unowned.md).
 - 1.E The readers of the pipeline: open, group 2, after 1.B; finishes after 1.D.
 - 1.F Contract and forge's mappers: open, group 2, after 1.B; finishes after 1.D.
 - 1.G Gaia's server: open, group 4, after 1.E, 1.F and 1.H.
