@@ -55,6 +55,7 @@ import { useRecordedGit }                                    from '../../src/tes
 import { RECORDED_FLOW_MAIN_LINE }                           from '../../src/testing/RecordedGitFlow.ts';
 import { type RecordedTalosStages, useRecordedTalosStages }  from '../../src/testing/RecordedTalosStages.ts';
 import { createScratchDirectory, removeScratchDirectory }    from '../../src/testing/ScratchWorkspace.ts';
+import { writeBoardSettingsChangedBy }                       from '../../src/testing/StoredPipelineRecords.ts';
 import { childFilesIn, talosChildReadingsWith }              from '../../src/testing/TalosChildReadings.ts';
 import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
 import { waitUntil }                                         from '../../src/testing/WaitUntil.ts';
@@ -1095,13 +1096,11 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the Assistant\'s switch while
     expect(drivePass.state().runtimeState).toBe('serving');
   });
 
-  test('the assistant key taken out of pipeline.json by hand while an Assistant is live: the next pass asks it to wind down, and it ends closed with none booted', async () => {
+  test('the assistant key taken out of the board settings by hand while an Assistant is live: the next pass asks it to wind down; it ends closed with none booted', async () => {
     await run(['pause']);
     const drivePass = await drivePassWith(ANSWERING_SESSION);
     const idleAssistant = await assistantOnceItsSessionPrinted(drivePass, 2);
-    const { pipelineRecordPath } = localStoreLayoutOf(workspacePathsFor(repositoryDirectory));
-    const { assistant: _switchedOn, ...pipelineWithTheSwitchOff } = JSON.parse(readFileSync(pipelineRecordPath, 'utf8')) as Record<string, unknown>;
-    writeFileSync(pipelineRecordPath, `${JSON.stringify(pipelineWithTheSwitchOff, null, 2)}\n`);
+    writeBoardSettingsChangedBy(workspacePathsFor(repositoryDirectory), ({ assistant: _switchedOn, ...settingsWithTheSwitchOff }) => settingsWithTheSwitchOff);
 
     await passOnce(drivePass);
     expect(storedLogTextOf(repositoryDirectory)).toContain(`"kind":"job-stop-requested","jobId":"${idleAssistant.id}","fields":{"mode":"wind-down"}`);

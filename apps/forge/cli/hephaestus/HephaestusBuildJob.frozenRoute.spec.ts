@@ -249,7 +249,7 @@ async function landTheTicketAcceptingItsMerge(capture: RouteCapture): Promise<vo
 
 async function setUpReview(): Promise<void> {
   await run(CHECKS_GATE);
-  drive.setReviewPhase({ name: 'Security pass' }, { model: 'sonnet', effort: 'high' });
+  await drive.setReviewPhase('Security pass', { model: 'sonnet', effort: 'high' });
   buildCase.sessionStepsOfReportTitle = { 'reviewer report': drive.reviewerHoldingEveryClaim() };
 }
 

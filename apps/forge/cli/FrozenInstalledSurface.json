@@ -1431,6 +1431,7 @@
       "model",
       "note",
       "paused",
+      "pipelineVersion",
       "priority",
       "reviewOf",
       "reviewed",

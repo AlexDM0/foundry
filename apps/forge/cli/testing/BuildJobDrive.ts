@@ -3,26 +3,24 @@
  * Hephaestus pass over `src/testing/RecordedTalosStages.ts`, fake sessions that commit and report, and the reads a case makes of the store.
  * A spec calls `createBuildJobDrive` once at its top level, beside the hooks of `useRecordedGit` and `useRecordedTalosStages` it is given.
  */
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync
-} from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join }                                  from 'node:path';
 
 import { expect } from 'bun:test';
 
-import type { Job, JobState }                          from '../../src/domain/tracker-model/@types/Job.ts';
-import type { AgentStepSettings, PipelineReview }      from '../../src/domain/tracker-model/@types/Pipeline.ts';
-import type { Board }                                  from '../../src/domain/tracker-model/Board.ts';
-import type { AgentAdapter }                           from '../../src/lib/agent-launch/AgentAdapter.ts';
-import type { AgentLaunchRequest }                     from '../../src/lib/agent-launch/AgentLaunchRequest.ts';
-import type { GateConfinement }                        from '../../src/lib/gate-confinement/GateConfinement.ts';
-import type { DrivePass }                              from '../../src/services/hephaestus/DrivePass.ts';
-import { jobFolderIn }                                 from '../../src/services/hephaestus/HephaestusFiles.ts';
-import { requireWorkspace }                            from '../../src/services/tracker/Workspace.ts';
-import { createScratchDrivePass, seatbeltThatApplies } from '../../src/testing/DrivePassHarness.ts';
+import type { Job, JobState }                           from '../../src/domain/tracker-model/@types/Job.ts';
+import type { DraftEdit }                               from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
+import type { AgentPair }                               from '../../src/domain/tracker-model/@types/Ticket.ts';
+import type { Board }                                   from '../../src/domain/tracker-model/Board.ts';
+import { type AgentStepKey, DEFAULT_STEP_NAME_OF_STEP } from '../../src/domain/tracker-model/constants/PipelineDefaults.ts';
+import type { AgentAdapter }                            from '../../src/lib/agent-launch/AgentAdapter.ts';
+import type { AgentLaunchRequest }                      from '../../src/lib/agent-launch/AgentLaunchRequest.ts';
+import type { GateConfinement }                         from '../../src/lib/gate-confinement/GateConfinement.ts';
+import type { DrivePass }                               from '../../src/services/hephaestus/DrivePass.ts';
+import { jobFolderIn }                                  from '../../src/services/hephaestus/HephaestusFiles.ts';
+import { highestStoredVersionNumberOf }                 from '../../src/services/tracker/PipelineRecordStore.ts';
+import { requireWorkspace }                             from '../../src/services/tracker/Workspace.ts';
+import { createScratchDrivePass, seatbeltThatApplies }  from '../../src/testing/DrivePassHarness.ts';
 import {
   type FakeAgentStep,
   FAKE_HEAD_PLACEHOLDER,
@@ -42,6 +40,7 @@ import {
 } from '../../src/testing/RecordedGitFlow.ts';
 import type { RecordedTalosStages }                                  from '../../src/testing/RecordedTalosStages.ts';
 import { createScratchDirectory, removeScratchDirectory }            from '../../src/testing/ScratchWorkspace.ts';
+import { writeNextPipelineVersion }                                  from '../../src/testing/StoredPipelineRecords.ts';
 import { waitUntil }                                                 from '../../src/testing/WaitUntil.ts';
 import { runCommandLine }                                            from '../Main.ts';
 import { HephaestusWording }                                         from '../hephaestus/HephaestusWording.ts';
@@ -182,23 +181,42 @@ export function createBuildJobDrive({ recordedGit, world, assistant }: BuildJobD
     };
   }
 
-  /** No verb sets the review phase: `pipeline.json` is edited by hand, as User would. */
-  function setReviewPhase(review: Readonly<PipelineReview>, reviewerSettings: Readonly<AgentStepSettings>): void {
-    const pipelinePath = join(trackerDirectory(), 'pipeline.json');
-    const pipeline = JSON.parse(readFileSync(pipelinePath, 'utf8')) as Record<string, unknown>;
-    writeFileSync(pipelinePath, `${JSON.stringify({ ...pipeline, review, agents: { reviewer: reviewerSettings } }, null, 2)}\n`);
+  /** The draft's edits, made on a draft no case leaves open, applied as the next version by `pipeline update`. */
+  async function updatePipelineWith(edits: readonly DraftEdit[]): Promise<void> {
+    await run(['pipeline', 'edit', '--revision', '0', '--', JSON.stringify(edits)]);
+    await run(['pipeline', 'update']);
   }
 
-  /** As User edits the pipeline's agent settings by hand. */
-  function setAgentSettings(agents: Readonly<Record<string, AgentStepSettings>>): void {
-    const pipelinePath = join(trackerDirectory(), 'pipeline.json');
-    const pipeline = JSON.parse(readFileSync(pipelinePath, 'utf8')) as Record<string, unknown>;
-    writeFileSync(pipelinePath, `${JSON.stringify({ ...pipeline, agents }, null, 2)}\n`);
+  /** The review phase switched on, its reviewer named and paired as asked, through the draft. */
+  async function setReviewPhase(reviewerName: string, reviewerPair: Readonly<AgentPair>): Promise<void> {
+    await updatePipelineWith([
+      { kind: 'set-review-phase', enabled: true },
+      {
+        kind: 'save-agent-step', stepKey: 'reviewer', name: reviewerName, model: reviewerPair.model, effort: reviewerPair.effort
+      },
+    ]);
   }
 
-  /** A board whose Assistant is on, which a new board has off: it is switched on once the case stored its pipeline. */
+  /** Each agent step's model and effort, through the draft; the step keeps its name. */
+  async function setAgentSettings(pairOfStep: Readonly<Partial<Record<AgentStepKey, AgentPair>>>): Promise<void> {
+    await updatePipelineWith(Object.entries(pairOfStep).map(([stepKey, pair]) => ({
+      kind: 'save-agent-step', stepKey: stepKey as AgentStepKey, name: DEFAULT_STEP_NAME_OF_STEP[stepKey as AgentStepKey], model: pair.model, effort: pair.effort,
+    })));
+  }
+
+  /**
+   * An agent step's pair changed while a pass runs, where no command can wait for the board: the next version is written as `pipeline update`
+   * writes it.
+   */
+  function setAgentStepPairNow(stepKey: AgentStepKey, pair: Readonly<AgentPair>): void {
+    writeNextPipelineVersion(requireWorkspace(buildCase.repositoryDirectory), {
+      kind: 'save-agent-step', stepKey, name: DEFAULT_STEP_NAME_OF_STEP[stepKey], model: pair.model, effort: pair.effort,
+    });
+  }
+
+  /** A board whose Assistant is on, which a new board has off: it is switched on once the case applied a version. */
   async function turnTheAssistantOn(): Promise<void> {
-    if (existsSync(join(trackerDirectory(), 'pipeline.json'))) await run(['gate', 'assistant', 'on']);
+    if (highestStoredVersionNumberOf(requireWorkspace(buildCase.repositoryDirectory)) > 0) await run(['gate', 'assistant', 'on']);
   }
 
   async function drivePassPlaying(steps: readonly FakeAgentStep[], gateConfinement: GateConfinement = seatbeltThatApplies()): Promise<DrivePass> {
@@ -339,6 +357,7 @@ export function createBuildJobDrive({ recordedGit, world, assistant }: BuildJobD
     launchCapturingAdapterOf,
     setReviewPhase,
     setAgentSettings,
+    setAgentStepPairNow,
     turnTheAssistantOn,
     drivePassPlaying,
     passUntil,

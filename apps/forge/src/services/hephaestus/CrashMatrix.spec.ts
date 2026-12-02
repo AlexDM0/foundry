@@ -65,6 +65,7 @@ import type { BoardTransaction }                                            from
 import { LockGenerationSteps }                                              from '../tracker/GenerationLock.ts';
 import { readHoldJournal }                                                  from '../tracker/HoldJournal.ts';
 import { localStoreLayoutOf }                                               from '../tracker/LocalStoreLayout.ts';
+import { pipelineVersionFilePathOf }                                        from '../tracker/PipelineRecordStore.ts';
 import { writeTracker }                                                     from '../tracker/TrackerPipeline.ts';
 import { requireProgressFile }                                              from '../tracker/TrackerReader.ts';
 import { workspacePathsFor, type Workspace }                                from '../tracker/Workspace.ts';
@@ -446,7 +447,7 @@ describe('an Apply cut short', () => {
 
   test.each([
     ['progress.json', () => localStoreLayoutOf(workspace).progressRecordPath],
-    ['pipeline.json', () => localStoreLayoutOf(workspace).pipelineRecordPath],
+    ['the first version', () => pipelineVersionFilePathOf(workspace, 1)],
     ['the sources file', () => localStoreLayoutOf(workspace).constitutionSourcesRecordPath],
     ['the log', () => localStoreLayoutOf(workspace).logRecordPath],
   ])('after %s, a retried Apply finishes every missing write once and never refuses pipeline-moved', async (_cutPoint, cutFilePathOf) => {
@@ -463,14 +464,14 @@ describe('an Apply cut short', () => {
 
     expect(retried.result).toMatchObject({ outcome: 'already-applied' });
     expect(existsSync(localStoreLayoutOf(workspace).pipelineSetupRecordPath)).toBe(false);
-    expect(JSON.parse(readFileSync(localStoreLayoutOf(workspace).pipelineRecordPath, 'utf8'))).toMatchObject({ constitution: { path: 'CONSTITUTION.md' } });
+    expect(JSON.parse(readFileSync(pipelineVersionFilePathOf(workspace, 1), 'utf8'))).toMatchObject({ versionNumber: 1, application: 'apply-pipeline' });
     expect(JSON.parse(readFileSync(localStoreLayoutOf(workspace).constitutionSourcesRecordPath, 'utf8'))).toMatchObject({ blob: MAIN_CONSTITUTION.blob });
     expect(requireProgressFile(workspace).hephaestusState).toBe('running');
     expect(loggedKinds().filter((kind) => kind === 'pipeline-applied')).toHaveLength(1);
   });
 
   test.each([
-    ['pipeline.json', () => localStoreLayoutOf(workspace).pipelineRecordPath],
+    ['the first version', () => pipelineVersionFilePathOf(workspace, 1)],
     ['the log', () => localStoreLayoutOf(workspace).logRecordPath],
   ])('after %s, Hephaestus\'s start hold finishes the Apply and leaves no record open', async (_cutPoint, cutFilePathOf) => {
     await openSetupAtApply();
