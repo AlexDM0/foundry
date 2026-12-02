@@ -6,6 +6,8 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { BoardSettingsRecord, PipelineDefinition }                         from '../../domain/tracker-model/@types/Pipeline.ts';
+import { DEFAULT_AGENT_PAIR_OF_STEP }                                           from '../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { DEFAULT_AGENT_PAIR_OF_ROLE }                                           from '../../shared/constants/HephaestusLimits.ts';
 import { gateDefinitionFixture, pipelineDefinitionFixture, prepareStepFixture } from '../../testing/BoardFixtures.ts';
 import { PipelineFile }                                                         from './PipelineFile.ts';
 import { PipelineProblemWording }                                               from './PipelineProblemWording.ts';
@@ -59,10 +61,10 @@ describe('a stored definition', () => {
 
 describe('a name', () => {
   test.each<[string, (stored: StoredDefinition) => void, string]>([
-    ['a step', (stored) => { stored.reviewPhase.reviewer.name = ' '; }, 'definition.reviewPhase.reviewer.name has no name'],
-    ['an approval', (stored) => { stored.mergePhase.codeApproval.name = ''; }, 'definition.mergePhase.codeApproval.name has no name'],
-    ['a gate', (stored) => { stored.gates[0] = { ...gateDefinitionFixture(), name: '' }; }, 'definition.gates[0].name has no name'],
-    ['a prepare step', (stored) => { stored.prepareSteps[0] = { ...prepareStepFixture(), name: '' }; }, 'definition.prepareSteps[0].name has no name'],
+    ['a step', (stored) => { stored.reviewPhase.reviewer.name = ' '; }, 'definition.reviewPhase.reviewer has no name'],
+    ['an approval', (stored) => { stored.mergePhase.codeApproval.name = ''; }, 'definition.mergePhase.codeApproval has no name'],
+    ['a gate', (stored) => { stored.gates[0] = { ...gateDefinitionFixture(), name: '' }; }, 'definition.gates[0] has no name'],
+    ['a prepare step', (stored) => { stored.prepareSteps[0] = { ...prepareStepFixture(), name: '' }; }, 'definition.prepareSteps[0] has no name'],
   ])('of %s may not be empty', (_row, edit, sentence) => {
     expect(reasonOf(edit)).toBe(sentence);
   });
@@ -79,8 +81,8 @@ describe('a name', () => {
 
 describe('a command', () => {
   test.each<[string, (stored: StoredDefinition) => void, string]>([
-    ['a gate', (stored) => { stored.gates[0] = { ...gateDefinitionFixture(), command: ' ' }; }, 'definition.gates[0].command has no command'],
-    ['a prepare step', (stored) => { stored.prepareSteps[0] = { ...prepareStepFixture(), command: '' }; }, 'definition.prepareSteps[0].command has no command'],
+    ['a gate', (stored) => { stored.gates[0] = { ...gateDefinitionFixture(), command: ' ' }; }, 'definition.gates[0] has no command'],
+    ['a prepare step', (stored) => { stored.prepareSteps[0] = { ...prepareStepFixture(), command: '' }; }, 'definition.prepareSteps[0] has no command'],
   ])('of %s may not be empty', (_row, edit, sentence) => {
     expect(reasonOf(edit)).toBe(sentence);
   });
@@ -264,7 +266,7 @@ describe('the board settings', () => {
     ['a newer format version', { formatVersion: 2 }, 'formatVersion is 2, a newer format than version 1, which this build reads (newer-format)'],
     ['a format version that is no whole number', { formatVersion: '1' }, 'formatVersion is not a whole number'],
     ['no JSON object', [], 'the document is not a JSON object'],
-    ['a key of the pipeline', { formatVersion: 1, gates: [] }, '"gates" is not a pipeline key; the keys are formatVersion, billing, agent, tools, assistant, reach'],
+    ['a key of the pipeline', { formatVersion: 1, gates: [] }, '"gates" is not a board settings key; the keys are formatVersion, billing, agent, tools, assistant, reach'],
     ['a budget with a subscription', { formatVersion: 1, billing: { mode: 'subscription', maxBudgetUsd: 1 } }, 'billing.maxBudgetUsd is present with mode subscription'],
     ['an agent program that follows anything but the machine',
       { formatVersion: 1, agent: { vendor: 'example-vendor', program: { follows: 'path' } } },
@@ -277,5 +279,18 @@ describe('the board settings', () => {
     ['a reach outside the repository', { formatVersion: 1, reach: ['packages'] }, 'reach names "packages", which is not a repository path leading with /'],
   ])('with %s are refused', (_row, document, sentence) => {
     expect(settingsReasonOf(document)).toBe(sentence);
+  });
+});
+
+describe('the model and effort a new definition gives each agent step', () => {
+  test('are the launch defaults of the role that runs the step today, which the tracker model may not import', () => {
+    expect(DEFAULT_AGENT_PAIR_OF_STEP).toEqual({
+      'spec':      DEFAULT_AGENT_PAIR_OF_ROLE.specAgent,
+      'plan':      DEFAULT_AGENT_PAIR_OF_ROLE.planAgent,
+      'ticket':    DEFAULT_AGENT_PAIR_OF_ROLE.productOwner,
+      'builder':   DEFAULT_AGENT_PAIR_OF_ROLE.builder,
+      'reviewer':  DEFAULT_AGENT_PAIR_OF_ROLE.reviewer,
+      're-review': DEFAULT_AGENT_PAIR_OF_ROLE.reReviewer,
+    });
   });
 });

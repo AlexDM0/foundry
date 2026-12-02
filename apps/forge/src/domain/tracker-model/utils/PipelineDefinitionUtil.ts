@@ -6,14 +6,12 @@ import type { GatePhase, GateRunStamp } from '../@types/GatePhase.ts';
 import type {
   AgentStep,
   GateDefinition,
-  GateId,
   GateStep,
-  HookId,
+  IdentifierOfCounter,
   IssuedIdentifiers,
   NetworkReach,
   PipelineDefinition,
   PrepareStep,
-  PrepareStepId,
   SwitchableApprovalStep
 } from '../@types/Pipeline.ts';
 import {
@@ -28,12 +26,6 @@ import { TicketBodyHashUtil } from './TicketBodyHashUtil.ts';
 
 /** The prefix of each identifier forge issues, by the counter that numbers it. */
 const IDENTIFIER_PREFIX_OF_COUNTER = Object.freeze({ hooks: 'hook-', gates: 'gate-', prepareSteps: 'prepare-' } as const);
-
-interface IdentifierOfCounter {
-  hooks:        HookId;
-  gates:        GateId;
-  prepareSteps: PrepareStepId;
-}
 
 type SwitchableApprovalKey = 'approve-the-spec' | 'approve-the-plan-and-test-criteria' | 'approve-the-ticket';
 
@@ -97,9 +89,14 @@ function networkDomainsOf(network: Readonly<NetworkReach>): string[] {
   return network.kind === 'reaches' ? [...network.domains] : [];
 }
 
-/** A step with no folder hashes without one, as a stored step without `in` always did. */
+/** A step with no folder or no network hashes without them, as a stored step of `pipeline.json`, which had neither key, always did. */
 function canonicalPrepareStepOf(step: Readonly<PrepareStep>): object {
-  return step.folder === null ? { name: step.name, run: step.command } : { name: step.name, run: step.command, in: step.folder };
+  return {
+    name: step.name,
+    run:  step.command,
+    ...(step.folder === null ? {} : { in: step.folder }),
+    ...(step.network.kind === 'reaches' ? { network: [...step.network.domains] } : {}),
+  };
 }
 
 function canonicalGateOf(gate: Readonly<GateDefinition>): object {
@@ -117,7 +114,8 @@ function canonicalGateOf(gate: Readonly<GateDefinition>): object {
 
 /**
  * The green hash of a phase: the prepare steps and the phase's gates in run order, by their content and never their ids, so a gate defined
- * again unchanged stales no green. It equals the hash `pipeline.json` gave the same gates, so no recorded green moves.
+ * again unchanged stales no green. It equals the hash today's `Pipeline` gives the same gates while their names are unique and no prepare
+ * step reaches the network; otherwise a green stamped through `PipelineFromDefinitionUtil` goes stale once, when its reader moves here.
  */
 function phaseHashOf(definition: Readonly<PipelineDefinition>, phase: GatePhase): string {
   const canonical = {
@@ -195,6 +193,11 @@ function nextIdentifierOf<Counter extends keyof IssuedIdentifiers>(
   };
 }
 
+/** How an identifier of a counter is written, such as `gate-<number>`, for a sentence that names the form. */
+function identifierFormOf(counter: keyof IssuedIdentifiers): string {
+  return `${IDENTIFIER_PREFIX_OF_COUNTER[counter]}<number>`;
+}
+
 /** The number of an identifier forge issued, null for a text that is not of its counter's form. */
 function numberOfIdentifier(identifier: string, counter: keyof IssuedIdentifiers): number | null {
   const prefix = IDENTIFIER_PREFIX_OF_COUNTER[counter];
@@ -209,6 +212,7 @@ export const PipelineDefinitionUtil = Object.freeze({
   gateRunStampOf,
   gateStepOfPhase,
   gatesOfPhase,
+  identifierFormOf,
   nextIdentifierOf,
   numberOfIdentifier,
   phaseHashOf,

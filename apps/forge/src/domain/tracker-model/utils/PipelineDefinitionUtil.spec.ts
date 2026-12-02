@@ -1,7 +1,7 @@
 /**
  * A new board's definition is today's pipeline, field by field; a phase hash moves only with what changes a gate run (the prepare steps and
- * that phase's gates by content), never with an id, a name of a step or a switch, and equals the hash `pipeline.json` gave the same gates;
- * identifiers are issued once each.
+ * that phase's gates by content), never with an id, a name of a step or a switch, and equals the hash `pipeline.json` gave the same gates
+ * while their names are unique and no prepare step reaches the network; identifiers are issued once each.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -128,6 +128,24 @@ describe('the phase hash', () => {
     for (const phase of GATE_PHASES) expect(PipelineDefinitionUtil.phaseHashOf(edited, phase)).not.toBe(PipelineDefinitionUtil.phaseHashOf(definition, phase));
   });
 
+  test('moves in every phase with a prepare step\'s network and its domains, which a step that does not reach leaves out', () => {
+    const reaching = editedDefinition((changed) => { changed.prepareSteps = [prepareStepFixture({ network: { kind: 'reaches', domains: ['registry.npmjs.org'] } })]; });
+    const otherDomain = editedDefinition((changed) => { changed.prepareSteps = [prepareStepFixture({ network: { kind: 'reaches', domains: ['registry.example.com'] } })]; });
+    for (const phase of GATE_PHASES) {
+      expect(PipelineDefinitionUtil.phaseHashOf(reaching, phase)).not.toBe(PipelineDefinitionUtil.phaseHashOf(definition, phase));
+      expect(PipelineDefinitionUtil.phaseHashOf(otherDomain, phase)).not.toBe(PipelineDefinitionUtil.phaseHashOf(reaching, phase));
+    }
+  });
+
+  test.each<[string, (definition: PipelineDefinition) => void]>([
+    ['a repeated gate name', (edited) => { edited.gates = edited.gates.map((gate) => ({ ...gate, name: 'Example lint' })); }],
+    ['a prepare step that reaches the network', (edited) => { edited.prepareSteps = [prepareStepFixture({ network: { kind: 'reaches', domains: ['registry.npmjs.org'] } })]; }],
+  ])('differs from the hash today\'s pipeline gives through the bridge with %s, so such a green goes stale once when its reader moves', (_edit, edit) => {
+    const edited = editedDefinition(edit);
+    const bridged = PipelineFromDefinitionUtil.pipelineOf(edited, null);
+    expect(PipelineDefinitionUtil.phaseHashOf(edited, 'merge')).not.toBe(PipelineUtil.phaseHashOf(bridged, 'merge'));
+  });
+
   test('moves only in the phases that place a gate whose command changed', () => {
     const edited = editedDefinition((changed) => { changed.gates = changed.gates.map((gate) => (gate.gateId === 'gate-2' ? { ...gate, command: 'bun test --bail' } : gate)); });
     expect(GATE_PHASES.map((phase) => PipelineDefinitionUtil.phaseHashOf(edited, phase) === PipelineDefinitionUtil.phaseHashOf(definition, phase))).toEqual([true, true, false]);
@@ -175,6 +193,11 @@ describe('the identifiers forge issues', () => {
     expect(issued).toEqual({ identifier: 'gate-3', identifiersIssued: { hooks: 4, gates: 3, prepareSteps: 0 } });
     expect(PipelineDefinitionUtil.nextIdentifierOf(issued.identifiersIssued, 'prepareSteps').identifier).toBe('prepare-1');
     expect(PipelineDefinitionUtil.nextIdentifierOf(issued.identifiersIssued, 'hooks').identifier).toBe('hook-5');
+  });
+
+  test('are written in the form a refusal names', () => {
+    expect([PipelineDefinitionUtil.identifierFormOf('gates'), PipelineDefinitionUtil.identifierFormOf('prepareSteps'), PipelineDefinitionUtil.identifierFormOf('hooks')])
+      .toEqual(['gate-<number>', 'prepare-<number>', 'hook-<number>']);
   });
 
   test.each<[string, number | null]>([['gate-12', 12], ['gate-0', null], ['gate-01', null], ['gate-', null], ['prepare-1', null], ['gate-1x', null]])(

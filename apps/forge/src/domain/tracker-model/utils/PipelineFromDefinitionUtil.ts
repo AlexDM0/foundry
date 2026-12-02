@@ -62,7 +62,10 @@ function agentSettingsOf(step: Readonly<AgentStep>): AgentStepSettings {
   return { model: step.model, effort: step.effort };
 }
 
-/** The ticket step's agent is the product owner, which runs on forge's fixed model and effort, so its pair is handed to no role. */
+/**
+ * No job runs the Ticket step's agent yet: the product owner writes a single ticket on forge's fixed model and effort, so the Ticket step's
+ * pair is handed to no role.
+ */
 function agentsOf(definition: Readonly<PipelineDefinition>): Partial<Record<PipelineAgentRole, AgentStepSettings>> {
   const { ticketPhase, buildPhase, reviewPhase } = definition;
   return {

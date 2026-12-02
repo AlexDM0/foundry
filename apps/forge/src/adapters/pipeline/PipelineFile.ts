@@ -18,13 +18,12 @@ import {
   type GateDefinition,
   type GateId,
   type GateStep,
-  type HookId,
+  type IdentifierOfCounter,
   type IssuedIdentifiers,
   type MergePhase,
   type NetworkReach,
   type PipelineDefinition,
   type PrepareStep,
-  type PrepareStepId,
   type ReReviewStep,
   type ReviewPhase,
   type SwitchableApprovalStep,
@@ -653,7 +652,6 @@ const NETWORK_REACH_KEYS_OF_KIND = {
   'reaches':        ['kind', 'domains'],
 } as const satisfies Record<NetworkReach['kind'], readonly string[]>;
 const BOARD_SETTINGS_KEYS      = ['formatVersion', 'billing', 'agent', 'tools', 'assistant', 'reach'] as const satisfies readonly (keyof BoardSettingsRecord)[];
-const IDENTIFIER_FORM_OF_COUNTER = { hooks: 'hook-<number>', gates: 'gate-<number>', prepareSteps: 'prepare-<number>' } as const satisfies Record<keyof IssuedIdentifiers, string>;
 
 /** Every key of the closed shape is present and none other is. */
 function wholeRecordOf(value: unknown, path: string, knownKeys: readonly string[]): Mapped<Record<string, unknown>> {
@@ -716,25 +714,19 @@ function networkReachOf(value: unknown, path: string): Mapped<NetworkReach> {
   return domains.value.length === 0 ? problemOf({ code: 'reaches-no-domain', field: path }) : { value: { kind: kind.value, domains: domains.value } };
 }
 
-interface IdentifierOfCounter {
-  hooks:        HookId;
-  gates:        GateId;
-  prepareSteps: PrepareStepId;
-}
-
 function identifierIsOfCounter<Counter extends keyof IssuedIdentifiers>(value: unknown, counter: Counter): value is IdentifierOfCounter[Counter] {
   return typeof value === 'string' && PipelineDefinitionUtil.numberOfIdentifier(value, counter) !== null;
 }
 
 function identifierOf<Counter extends keyof IssuedIdentifiers>(value: unknown, path: string, counter: Counter): Mapped<IdentifierOfCounter[Counter]> {
-  return identifierIsOfCounter(value, counter) ? { value } : problemOf({ code: 'not-an-identifier', field: path, form: IDENTIFIER_FORM_OF_COUNTER[counter] });
+  return identifierIsOfCounter(value, counter) ? { value } : problemOf({ code: 'not-an-identifier', field: path, form: PipelineDefinitionUtil.identifierFormOf(counter) });
 }
 
 function agentStepOf(value: unknown, path: string): Mapped<AgentStep> {
   const record = wholeRecordOf(value, path, AGENT_STEP_KEYS);
   if ('problem' in record) return record;
   const { model, effort } = record.value;
-  const name = stepNameOf(record.value['name'], `${path}.name`);
+  const name = stepNameOf(record.value['name'], path);
   if ('problem' in name) return name;
   if (!(typeof model === 'string' && VocabularyUtil.agentModelIsKnown(model))) return problemOf({ code: 'not-a-known-model', field: `${path}.model` });
   if (!(typeof effort === 'string' && VocabularyUtil.agentEffortIsKnown(effort))) return problemOf({ code: 'not-a-known-effort', field: `${path}.effort` });
@@ -754,14 +746,14 @@ function reReviewStepOf(value: unknown, path: string): Mapped<ReReviewStep> {
 function approvalStepOf(value: unknown, path: string): Mapped<ApprovalStep> {
   const record = wholeRecordOf(value, path, APPROVAL_STEP_KEYS);
   if ('problem' in record) return record;
-  const name = stepNameOf(record.value['name'], `${path}.name`);
+  const name = stepNameOf(record.value['name'], path);
   return 'problem' in name ? name : { value: { name: name.value } };
 }
 
 function switchableApprovalStepOf(value: unknown, path: string): Mapped<SwitchableApprovalStep> {
   const record = wholeRecordOf(value, path, SWITCHABLE_APPROVAL_KEYS);
   if ('problem' in record) return record;
-  const name = stepNameOf(record.value['name'], `${path}.name`);
+  const name = stepNameOf(record.value['name'], path);
   if ('problem' in name) return name;
   const enabled = switchOf(record.value['enabled'], `${path}.enabled`);
   return 'problem' in enabled ? enabled : { value: { name: name.value, enabled: enabled.value } };
@@ -785,7 +777,7 @@ function placedGateIdsOf(value: unknown, path: string, gateIds: readonly GateId[
 function gateStepOf(value: unknown, path: string, gateIds: readonly GateId[]): Mapped<GateStep> {
   const record = wholeRecordOf(value, path, GATE_STEP_KEYS);
   if ('problem' in record) return record;
-  const name = stepNameOf(record.value['name'], `${path}.name`);
+  const name = stepNameOf(record.value['name'], path);
   if ('problem' in name) return name;
   const placedGateIds = placedGateIdsOf(record.value['placedGateIds'], `${path}.placedGateIds`, gateIds);
   return 'problem' in placedGateIds ? placedGateIds : { value: { name: name.value, placedGateIds: placedGateIds.value } };
@@ -807,11 +799,11 @@ function definedGateOf(value: unknown, path: string): Mapped<GateDefinition> {
   const fields = record.value;
   const gateId = identifierOf(fields['gateId'], `${path}.gateId`, 'gates');
   if ('problem' in gateId) return gateId;
-  const name = stepNameOf(fields['name'], `${path}.name`);
+  const name = stepNameOf(fields['name'], path);
   if ('problem' in name) return name;
   const folder = nullableFolderOf(fields['folder'], `${path}.folder`);
   if ('problem' in folder) return folder;
-  const command = commandOf(fields['command'], `${path}.command`);
+  const command = commandOf(fields['command'], path);
   if ('problem' in command) return command;
   const fixCommand = nullableCommandOf(fields['fixCommand'], `${path}.fixCommand`);
   if ('problem' in fixCommand) return fixCommand;
@@ -846,11 +838,11 @@ function prepareStepOf(value: unknown, path: string): Mapped<PrepareStep> {
   const fields = record.value;
   const prepareStepId = identifierOf(fields['prepareStepId'], `${path}.prepareStepId`, 'prepareSteps');
   if ('problem' in prepareStepId) return prepareStepId;
-  const name = stepNameOf(fields['name'], `${path}.name`);
+  const name = stepNameOf(fields['name'], path);
   if ('problem' in name) return name;
   const folder = nullableFolderOf(fields['folder'], `${path}.folder`);
   if ('problem' in folder) return folder;
-  const command = commandOf(fields['command'], `${path}.command`);
+  const command = commandOf(fields['command'], path);
   if ('problem' in command) return command;
   const network = networkReachOf(fields['network'], `${path}.network`);
   if ('problem' in network) return network;
@@ -1029,8 +1021,8 @@ function boardSettingsReadingOf(document: unknown): BoardSettingsReading {
       },
     };
   }
-  const unknownKeyProblem = unknownKeyProblemOf(document, BOARD_SETTINGS_KEYS);
-  if (unknownKeyProblem !== null) return { verdict: 'malformed', problem: unknownKeyProblem };
+  const unknownKey = Object.keys(document).find((key) => !(BOARD_SETTINGS_KEYS as readonly string[]).includes(key));
+  if (unknownKey !== undefined) return { verdict: 'malformed', problem: { code: 'unknown-board-settings-key', key: unknownKey, knownKeys: BOARD_SETTINGS_KEYS } };
   const billing = billingOf(document['billing']);
   if ('problem' in billing) return { verdict: 'malformed', problem: billing.problem };
   const agent = agentOf(document['agent']);

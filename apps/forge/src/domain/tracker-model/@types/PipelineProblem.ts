@@ -8,6 +8,7 @@ export type PipelineProblem =
   | StoredRecordProblem
   /** `field` is the path of the record holding the key, absent at the top level. */
   | { readonly code: 'unknown-pipeline-key'; readonly field?: string; readonly key: string; readonly knownKeys: readonly string[] }
+  | { readonly code: 'unknown-board-settings-key'; readonly key: string; readonly knownKeys: readonly string[] }
   | FieldProblem<'not-a-list-of-non-blank-texts'>
   | FieldProblem<'present-and-not-a-non-blank-text'>
   | FieldProblem<'has-no-name'>

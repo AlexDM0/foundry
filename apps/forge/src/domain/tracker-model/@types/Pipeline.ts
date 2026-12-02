@@ -213,6 +213,13 @@ export interface IssuedIdentifiers {
   prepareSteps: number;
 }
 
+/** The identifier each counter of `IssuedIdentifiers` numbers. */
+export interface IdentifierOfCounter {
+  hooks:        HookId;
+  gates:        GateId;
+  prepareSteps: PrepareStepId;
+}
+
 export type TicketRoute = 'single-ticket' | 'spec-then-plan';
 
 export const TICKET_ROUTES: readonly TicketRoute[] = Object.freeze(['single-ticket', 'spec-then-plan']);

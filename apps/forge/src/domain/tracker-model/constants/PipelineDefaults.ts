@@ -75,7 +75,7 @@ export const DEFAULT_STEP_NAME_OF_STEP: Readonly<Record<StepKey, string>> = Obje
   'airlock-merge':                      'Airlock merge',
 });
 
-/** Today's launch defaults of the agent each step starts, so a new board launches as before; the ticket step's is the product owner's. */
+/** Today's launch defaults of each step's agent, so a new board launches as before; the Ticket step starts on the product owner's. */
 export const DEFAULT_AGENT_PAIR_OF_STEP: Readonly<Record<AgentStepKey, Readonly<AgentPair>>> = Object.freeze({
   'spec':      Object.freeze({ model: 'sonnet', effort: 'medium' }),
   'plan':      Object.freeze({ model: 'opus', effort: 'high' }),

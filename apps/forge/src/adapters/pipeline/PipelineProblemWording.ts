@@ -7,6 +7,8 @@ function sentenceOf(problem: PipelineProblem): string {
   switch (problem.code) {
     case 'unknown-pipeline-key':
       return `${problem.field === undefined ? '' : `${problem.field}.`}${JSON.stringify(problem.key)} is not a pipeline key; the keys are ${problem.knownKeys.join(', ')}`;
+    case 'unknown-board-settings-key':
+      return `${JSON.stringify(problem.key)} is not a board settings key; the keys are ${problem.knownKeys.join(', ')}`;
     case 'not-a-list-of-non-blank-texts':      return `${problem.field} is not a list of non-blank texts`;
     case 'present-and-not-a-non-blank-text':   return `${problem.field} is present and is not a non-blank text`;
     case 'has-no-name':                        return `${problem.field} has no name`;
