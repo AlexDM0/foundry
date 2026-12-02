@@ -44,6 +44,7 @@ type Layer =
   | 'lifecycle-service'
   | 'control-service'
   | 'store-service'
+  | 'artifact-storage-service'
   | 'hephaestus-service'
   | 'test-support'
   | 'architecture'
@@ -73,33 +74,47 @@ const VENDOR_ADAPTER_SEAM = 'cli/CommandContext.ts';
 const FAKE_AGENT_ADAPTER_FILES: readonly string[] = ['src/testing/FakeAgentAdapter.ts', 'src/testing/FakeReportingSessions.ts'];
 const FAKE_AGENT_ADAPTER_FOLDER = 'src/testing/fake-agent/';
 const SOURCE_LAYERS = [
-  'lib', 'domain', 'shared', 'adapters', 'render-service', 'tracker-service', 'lifecycle-service', 'control-service', 'store-service', 'hephaestus-service',
+  'lib',
+  'domain',
+  'shared',
+  'adapters',
+  'artifact-storage-service',
+  'render-service',
+  'tracker-service',
+  'lifecycle-service',
+  'control-service',
+  'store-service',
+  'hephaestus-service',
 ] as const satisfies readonly Layer[];
+
+/** The layers every service may import: the artifact storage is the lowest service, which every other may reach. */
+const BELOW_EVERY_SERVICE = ['lib', 'domain', 'shared', 'adapters', 'artifact-storage-service'] as const satisfies readonly Layer[];
 
 /** What each layer may import, a folder in a testing folder aside: those are judged by `TESTING_FOLDER_IMPORTERS` alone. */
 const LAYER_REACH: Readonly<Record<Layer, readonly Layer[]>> = {
-  'binary':             ['cli'],
+  'binary':                   ['cli'],
   // Narrowed further to its own program by directionFinding.
-  'talos-binary':       ['talos-program'],
-  'talos-program':      ['lib', 'domain', 'talos-program'],
-  'launcher-binary':    ['shared'],
-  'setup-binary':       ['cli'],
-  'lib':                ['lib'],
-  'domain':             ['lib', 'domain'],
-  'shared':             ['lib', 'domain', 'shared', 'workspace-package'],
-  'adapters':           ['lib', 'domain', 'shared', 'adapters', 'workspace-package'],
-  'render-service':     ['lib', 'domain', 'shared', 'adapters', 'render-service', 'workspace-package'],
-  'tracker-service':    ['lib', 'domain', 'shared', 'adapters', 'render-service', 'tracker-service', 'workspace-package'],
-  'lifecycle-service':  ['lib', 'domain', 'shared', 'adapters', 'render-service', 'tracker-service', 'lifecycle-service', 'workspace-package'],
-  'control-service':    ['lib', 'domain', 'shared', 'adapters', 'render-service', 'tracker-service', 'lifecycle-service', 'control-service', 'workspace-package'],
-  'store-service':      ['lib', 'domain', 'shared', 'adapters', 'render-service', 'tracker-service', 'lifecycle-service', 'control-service', 'store-service', 'workspace-package'],
-  'hephaestus-service': [...SOURCE_LAYERS, 'workspace-package'],
-  'test-support':       [...SOURCE_LAYERS, 'workspace-package'],
-  'architecture':       [],
-  'cli':                [...SOURCE_LAYERS, 'cli', 'workspace-package'],
+  'talos-binary':             ['talos-program'],
+  'talos-program':            ['lib', 'domain', 'talos-program'],
+  'launcher-binary':          ['shared'],
+  'setup-binary':             ['cli'],
+  'lib':                      ['lib'],
+  'domain':                   ['lib', 'domain'],
+  'shared':                   ['lib', 'domain', 'shared', 'workspace-package'],
+  'adapters':                 ['lib', 'domain', 'shared', 'adapters', 'workspace-package'],
+  'render-service':           [...BELOW_EVERY_SERVICE, 'render-service', 'workspace-package'],
+  'tracker-service':          [...BELOW_EVERY_SERVICE, 'render-service', 'tracker-service', 'workspace-package'],
+  'lifecycle-service':        [...BELOW_EVERY_SERVICE, 'render-service', 'tracker-service', 'lifecycle-service', 'workspace-package'],
+  'control-service':          [...BELOW_EVERY_SERVICE, 'render-service', 'tracker-service', 'lifecycle-service', 'control-service', 'workspace-package'],
+  'artifact-storage-service': [...BELOW_EVERY_SERVICE, 'workspace-package'],
+  'store-service':            [...BELOW_EVERY_SERVICE, 'render-service', 'tracker-service', 'lifecycle-service', 'control-service', 'store-service', 'workspace-package'],
+  'hephaestus-service':       [...SOURCE_LAYERS, 'workspace-package'],
+  'test-support':             [...SOURCE_LAYERS, 'workspace-package'],
+  'architecture':             [],
+  'cli':                      [...SOURCE_LAYERS, 'cli', 'workspace-package'],
   // Narrowed further to its own package and those its package.json declares by workspacePackageDeclarationFinding.
-  'workspace-package':  ['workspace-package'],
-  'unplaced':           [],
+  'workspace-package':        ['workspace-package'],
+  'unplaced':                 [],
 };
 
 /**
@@ -226,6 +241,7 @@ const layerOf = memoisedPerPath((path: string): Layer => {
       if (unitFolder === 'lifecycle') return 'lifecycle-service';
       if (unitFolder === 'control') return 'control-service';
       if (unitFolder === 'store') return 'store-service';
+      if (unitFolder === 'artifact-storage') return 'artifact-storage-service';
       return unitFolder === 'hephaestus' ? 'hephaestus-service' : 'unplaced';
     case 'testing':
       return 'test-support';
@@ -649,7 +665,7 @@ describe('the test still names each violation, planted in memory', () => {
     ]);
     expect(plantedSentencesOf({ 'src/services/render/PlantedStep.ts': importing('../tracker/TrackerLock.ts') })).toEqual([
       'layer-imports-upward — src/services/render/PlantedStep.ts:1 imports src/services/tracker/TrackerLock.ts: '
-        + 'render-service reaches only lib, domain, shared, adapters, render-service, workspace-package, not tracker-service',
+        + 'render-service reaches only lib, domain, shared, adapters, artifact-storage-service, render-service, workspace-package, not tracker-service',
     ]);
     expect(plantedSentencesOf({ 'src/lib/git/PlantedStep.ts': importing('../../domain/tracker-model/Board.ts') })).toEqual([
       'layer-imports-upward — src/lib/git/PlantedStep.ts:1 imports src/domain/tracker-model/Board.ts: lib reaches only lib, not domain',
@@ -664,31 +680,33 @@ describe('the test still names each violation, planted in memory', () => {
     expect(plantedSentencesOf({ 'src/services/tracker/PlantedStep.ts': importing('../render/BoardFacts.ts') })).toEqual([]);
     expect(plantedSentencesOf({ 'src/services/tracker/PlantedStep.ts': importing('../hephaestus/PlantedPass.ts') })).toEqual([
       'layer-imports-upward — src/services/tracker/PlantedStep.ts:1 imports src/services/hephaestus/PlantedPass.ts: '
-        + 'tracker-service reaches only lib, domain, shared, adapters, render-service, tracker-service, workspace-package, not hephaestus-service',
+        + 'tracker-service reaches only lib, domain, shared, adapters, artifact-storage-service, render-service, tracker-service, workspace-package, not hephaestus-service',
     ]);
     expect(plantedSentencesOf({ 'src/services/hephaestus/PlantedPass.ts': importing('../tracker/TrackerLock.ts') })).toEqual([]);
     expect(plantedSentencesOf({ 'src/services/control/PlantedControl.ts': importing('../tracker/TrackerLock.ts') })).toEqual([]);
     expect(plantedSentencesOf({ 'src/services/hephaestus/PlantedPass.ts': importing('../control/ControlService.ts') })).toEqual([]);
     expect(plantedSentencesOf({ 'src/services/tracker/PlantedStep.ts': importing('../control/ControlService.ts') })).toEqual([
       'layer-imports-upward — src/services/tracker/PlantedStep.ts:1 imports src/services/control/ControlService.ts: '
-        + 'tracker-service reaches only lib, domain, shared, adapters, render-service, tracker-service, workspace-package, not control-service',
+        + 'tracker-service reaches only lib, domain, shared, adapters, artifact-storage-service, render-service, tracker-service, workspace-package, not control-service',
     ]);
     expect(plantedSentencesOf({ 'src/services/control/PlantedControl.ts': importing('../hephaestus/PlantedPass.ts') })).toEqual([
       'layer-imports-upward — src/services/control/PlantedControl.ts:1 imports src/services/hephaestus/PlantedPass.ts: '
-        + 'control-service reaches only lib, domain, shared, adapters, render-service, tracker-service, lifecycle-service, control-service, '
+        + 'control-service reaches only lib, domain, shared, adapters, artifact-storage-service, render-service, tracker-service, lifecycle-service, control-service, '
         + 'workspace-package, not hephaestus-service',
     ]);
     expect(plantedSentencesOf({ 'src/services/lifecycle/PlantedGate.ts': importing('../tracker/TrackerLock.ts') })).toEqual([]);
     expect(plantedSentencesOf({ 'src/services/control/PlantedControl.ts': importing('../lifecycle/PlantedGate.ts') })).toEqual([]);
     expect(plantedSentencesOf({ 'src/services/control/PlantedControl.ts': importing('../store/BoardStore.ts') })).toEqual([
       'layer-imports-upward — src/services/control/PlantedControl.ts:1 imports src/services/store/BoardStore.ts: '
-        + 'control-service reaches only lib, domain, shared, adapters, render-service, tracker-service, lifecycle-service, control-service, workspace-package, not store-service',
+        + 'control-service reaches only lib, domain, shared, adapters, artifact-storage-service, render-service, tracker-service, lifecycle-service, '
+        + 'control-service, workspace-package, not store-service',
     ]);
     expect(plantedSentencesOf({ 'src/services/store/PlantedStore.ts': importing('../control/ControlService.ts') })).toEqual([]);
     expect(plantedSentencesOf({ 'src/services/hephaestus/PlantedPass.ts': importing('../store/BoardStore.ts') })).toEqual([]);
     expect(plantedSentencesOf({ 'src/services/lifecycle/PlantedGate.ts': importing('../control/ControlService.ts') })).toEqual([
       'layer-imports-upward — src/services/lifecycle/PlantedGate.ts:1 imports src/services/control/ControlService.ts: '
-        + 'lifecycle-service reaches only lib, domain, shared, adapters, render-service, tracker-service, lifecycle-service, workspace-package, not control-service',
+        + 'lifecycle-service reaches only lib, domain, shared, adapters, artifact-storage-service, render-service, tracker-service, lifecycle-service, '
+        + 'workspace-package, not control-service',
     ]);
   });
 
@@ -821,12 +839,12 @@ describe('the test still names each violation, planted in memory', () => {
     expect(plantedSentencesOf({ 'talos/PlantedStep.ts': importing('../src/domain/talos/TalosFrames.ts') })).toEqual([]);
     expect(plantedSentencesOf({ 'src/services/hephaestus/PlantedPass.ts': importing('../../../talos/Talos.ts') })).toEqual([
       'layer-imports-upward — src/services/hephaestus/PlantedPass.ts:1 imports talos/Talos.ts: '
-        + 'hephaestus-service reaches only lib, domain, shared, adapters, render-service, tracker-service, lifecycle-service, control-service, '
+        + 'hephaestus-service reaches only lib, domain, shared, adapters, artifact-storage-service, render-service, tracker-service, lifecycle-service, control-service, '
         + 'store-service, hephaestus-service, workspace-package, not talos-program',
     ]);
     expect(plantedSentencesOf({ 'src/services/tracker/Planted.spec.ts': importing('../../../talos/TalosSocketServer.ts') })).toEqual([
       'layer-imports-upward — src/services/tracker/Planted.spec.ts:1 imports talos/TalosSocketServer.ts: '
-        + 'tracker-service reaches only lib, domain, shared, adapters, render-service, tracker-service, workspace-package, not talos-program',
+        + 'tracker-service reaches only lib, domain, shared, adapters, artifact-storage-service, render-service, tracker-service, workspace-package, not talos-program',
     ]);
     expect(plantedSentencesOf({ 'src/services/hephaestus/Planted.spec.ts': importing('../../../talos/TalosSocketServer.ts') })).toEqual([]);
   });

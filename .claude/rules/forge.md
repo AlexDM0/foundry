@@ -62,7 +62,7 @@ are the specs in `architecture/`; `bun run test:architecture` runs them, and `bu
 ### Imports
 
 ```
-src/lib/  →  src/domain/  →  src/shared/  →  src/adapters/  →  src/services/ (render → tracker → lifecycle → control → store → hephaestus)  →  cli/
+src/lib/  →  src/domain/  →  src/shared/  →  src/adapters/  →  src/services/ (artifact-storage → render → tracker → lifecycle → control → store → hephaestus)  →  cli/
 packages/forge-contracts/, packages/system-versions/  →  src/shared/ and every layer above it (by name)
 packages/forge-contracts/  →  src/adapters/board-document/ (the board document's mappers), src/adapters/board-commands/ (the commands')
 talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract with Hephaestus), src/lib/
@@ -74,6 +74,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   level above both, or passed as a structurally typed parameter. No command set (a folder directly under `cli/` but its
   shared folders) imports another, and the `cli/` root imports a set only in `cli/CommandTable.ts`, which composes them,
   and in test code.
+- `src/services/artifact-storage/` is the lowest service: it imports only `src/lib/`, `src/domain/`, `src/shared/`
+  and `src/adapters/`, and every other service may import it, so the tracker's write reaches forge's side of the
+  storage port.
 - A `src/lib/` package is a building block and knows nothing about its callers: no forge names, file names, wording
   or exit codes. App values arrive as parameters; a refusal leaves as a verdict. `architecture/LibNamesNoCaller.spec.ts`
   holds that no shipping file of it names Hephaestus, a job, a ticket or a tracker.
@@ -130,6 +133,15 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   Its one adapter, `LocalFilesBoardStore`, is the only code that names a record's path or judges a stored pipeline;
   `architecture/StoreBoundary.spec.ts` holds it, and `src/services/store/BoardStore.contract.spec.ts` is what any
   adapter must pass.
+- A ticket's artifacts are stored through the storage port, `TicketArtifactStorage` in
+  `src/services/artifact-storage/TicketArtifactStorage.ts`, with the ticket scope only: bytes by ticket number, file
+  name and version, and the ticket's record `meta.json` as opaque bytes. An adapter holds no rule of the pipeline and
+  names no artifact of its own. Forge's side, `TicketArtifacts.ts`, is its only caller: the version is the SHA-256 of
+  the bytes, which version is current is the record's, a damaged file or record is a verdict, and a write is queued
+  during a change and done after it, before the hold's own write. The files adapter, `FilesTicketArtifactStorage`,
+  keeps a ticket's files in `<data>/tickets/<number>/`, and `ReadCopyFolders.ts` keeps forge's read-only copies for a
+  run in `<data>/tickets/read-copies/`. `architecture/ArtifactStorageBoundary.spec.ts` holds it, and
+  `src/services/artifact-storage/TicketArtifactStorage.contract.spec.ts` is what any adapter must pass.
 - Every name the product goes by on a machine (program, data, worktrees and monitor folders, skills, storage and
   environment prefixes, Hephaestus port) is `PRODUCT_NAMES` in `src/shared/constants/ProductNames.ts`; every
   folder, marker, key and removal derives from it. The build is `forge` beside the released program; it keeps its own

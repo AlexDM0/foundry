@@ -1,0 +1,122 @@
+[
+  {
+    "case": "the bytes are not UTF-8 text (built in the spec)",
+    "stored": null,
+    "sentence": "it is not UTF-8 text"
+  },
+  {
+    "case": "the text is not JSON",
+    "stored": "{ \"formatVersion\": 1,",
+    "sentence": "it is not valid JSON ({parserError})"
+  },
+  {
+    "case": "the document is not a JSON object",
+    "stored": "[]\n",
+    "sentence": "the document is not a JSON object"
+  },
+  {
+    "case": "the format version is missing",
+    "stored": "{\"ticketNumber\": \"003\", \"entries\": [], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "formatVersion is missing"
+  },
+  {
+    "case": "the format version is a later one",
+    "stored": "{\"formatVersion\": 2, \"ticketNumber\": \"003\", \"entries\": [], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "formatVersion is 2, and this build reads 1"
+  },
+  {
+    "case": "the format version is no number",
+    "stored": "{\"formatVersion\": \"1\", \"ticketNumber\": \"003\", \"entries\": [], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "formatVersion is \"1\", and this build reads 1"
+  },
+  {
+    "case": "the record holds a key this build does not know",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\", \"commits\": []}\n",
+    "sentence": "commits is not a key of the record; the keys are formatVersion, ticketNumber, entries, seal"
+  },
+  {
+    "case": "the seal is missing",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": []}\n",
+    "sentence": "seal is missing"
+  },
+  {
+    "case": "the ticket number is no text",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": 3, \"entries\": [], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "ticketNumber is not a text"
+  },
+  {
+    "case": "the record is another ticket's",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"004\", \"entries\": [], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "it is the record of ticket #004"
+  },
+  {
+    "case": "the entries are no list",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": {}, \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries is not a list"
+  },
+  {
+    "case": "an entry is no object",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [\"plan.md\"], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0] is not an object"
+  },
+  {
+    "case": "an entry has no kind",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"fileName\": \"plan.md\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].entry is missing"
+  },
+  {
+    "case": "an entry's kind is one this build does not know",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"commit-recorded\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].entry is \"commit-recorded\", which is not one of artifact-version, artifact-withdrawn, sign-off, waiver-granted"
+  },
+  {
+    "case": "an entry holds a key its kind does not have",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"artifact-withdrawn\", \"fileName\": \"plan.md\", \"rowId\": \"plan\", \"runIdentity\": \"run-1\", \"at\": \"2026-12-02T09:00:00+01:00\", \"version\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].version is not a key of entries[0]; the keys are entry, fileName, rowId, runIdentity, at"
+  },
+  {
+    "case": "an entry lacks a key of its kind",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"artifact-withdrawn\", \"fileName\": \"plan.md\", \"rowId\": \"plan\", \"at\": \"2026-12-02T09:00:00+01:00\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].runIdentity is missing"
+  },
+  {
+    "case": "a file name is no text",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"artifact-withdrawn\", \"fileName\": 7, \"rowId\": \"plan\", \"runIdentity\": \"run-1\", \"at\": \"2026-12-02T09:00:00+01:00\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].fileName is not a text"
+  },
+  {
+    "case": "a version is not 64 lower-case hexadecimal digits",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"artifact-version\", \"fileName\": \"plan.md\", \"version\": \"2b7e\", \"byteCount\": 4, \"at\": \"2026-12-02T09:00:00+01:00\", \"deliveredBy\": {\"kind\": \"kept-by-forge\", \"rowId\": \"plan\"}}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].version is not 64 lower-case hexadecimal digits"
+  },
+  {
+    "case": "a byte count is negative",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"artifact-version\", \"fileName\": \"plan.md\", \"version\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\", \"byteCount\": -1, \"at\": \"2026-12-02T09:00:00+01:00\", \"deliveredBy\": {\"kind\": \"kept-by-forge\", \"rowId\": \"plan\"}}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].byteCount is not a whole number of at least 0"
+  },
+  {
+    "case": "a deliverer's kind is one this build does not know",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"artifact-version\", \"fileName\": \"plan.md\", \"version\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\", \"byteCount\": 4, \"at\": \"2026-12-02T09:00:00+01:00\", \"deliveredBy\": {\"kind\": \"robot\", \"rowId\": \"plan\"}}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].deliveredBy.kind is \"robot\", which is not one of agent, script, person, edit-session, kept-by-forge"
+  },
+  {
+    "case": "a sign-off is given by someone other than User",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"sign-off\", \"subject\": {\"kind\": \"code\"}, \"version\": \"a1b2c3d\", \"userId\": \"alex\", \"approvalRowId\": \"approve-code\", \"at\": \"2026-12-02T09:00:00+01:00\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].userId is \"alex\", which is not one of USER"
+  },
+  {
+    "case": "a waiver names Acceptance item zero",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"waiver-granted\", \"acceptanceItem\": 0, \"reason\": \"Covered.\", \"userId\": \"USER\", \"reviewRound\": 1, \"at\": \"2026-12-02T09:00:00+01:00\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].acceptanceItem is not a whole number of at least 1"
+  },
+  {
+    "case": "the seal is not 64 lower-case hexadecimal digits",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [], \"seal\": \"2b7e\"}\n",
+    "sentence": "seal is not 64 lower-case hexadecimal digits"
+  },
+  {
+    "case": "the seal does not match what the record holds",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "its seal does not match what it holds, so it was changed by hand"
+  }
+]

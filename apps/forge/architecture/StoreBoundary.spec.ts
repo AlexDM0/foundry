@@ -31,7 +31,7 @@ const STORE_MODULE_NAMES = 'TrackerPipeline|TrackerReader|TicketStore|EpicStore|
   + '|LogFileWriter|TicketFileIngestion|TicketFileWriter|EpicFileIngestion|EpicFileWriter|DraftFileIngestion|DraftFileWriter|HoldJournalIngestion'
   + '|HoldJournalWriter|TicketDocumentStore|TicketDocumentsFileIngestion|TicketDocumentsFileWriter|TicketDocumentContentFile|PipelineRecordStore'
   + '|PipelineVersionFileIngestion|PipelineVersionFileWriter|PipelineDraftFileIngestion|PipelineDraftFileWriter|BoardSettingsFileIngestion'
-  + '|BoardSettingsFileWriter';
+  + '|BoardSettingsFileWriter|FilesTicketArtifactStorage|FilesTicketArtifactLayout';
 
 const STORE_FORM_PATTERNS: Readonly<Record<StoreForm, readonly RegExp[]>> = {
   // Prose in a template literal is longer than the name, so help text and wording do not match.
@@ -55,6 +55,10 @@ const STORE_FORM_PATTERNS: Readonly<Record<StoreForm, readonly RegExp[]>> = {
 const STORE_FORMS = Object.keys(STORE_FORM_PATTERNS) as StoreForm[];
 
 const STORE_ADAPTER_FILES: readonly string[] = [
+  'src/services/artifact-storage/FilesTicketArtifactLayout.ts',
+  'src/services/artifact-storage/FilesTicketArtifactStorage.ts',
+  'src/services/artifact-storage/InstalledArtifactStorages.ts',
+  'src/services/artifact-storage/ReadCopyFolders.ts',
   'src/services/store/LocalFilesBoardStore.ts',
   'src/services/tracker/DraftStore.ts',
   'src/services/tracker/EpicStore.ts',
@@ -236,6 +240,8 @@ describe('the test names each form, planted in memory', () => {
     ['the versions\' folder joined', 'const folder = join(dataFolder, \'pipeline-versions\');', ['record-folder-join']],
     ['a version file\'s path helper', 'const path = pipelineVersionFilePathOf(workspace, 3);', ['record-path-name']],
     ['an import of the pipeline record\'s store', 'import { readPipelineDraft } from \'../tracker/PipelineRecordStore.ts\';', ['store-internal-import']],
+    ['an import of the files storage', 'import { createFilesTicketArtifactStorage } from \'../artifact-storage/FilesTicketArtifactStorage.ts\';', ['store-internal-import']],
+    ['an import of the files storage\'s layout', 'import { filesTicketArtifactLayoutOf } from \'../artifact-storage/FilesTicketArtifactLayout.ts\';', ['store-internal-import']],
   ];
 
   test.each(plantedForms)('%s', (_formName, plantedLine, expectedForms) => {
