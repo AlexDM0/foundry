@@ -578,3 +578,17 @@ here: the package, the question, the options, the reading built, and why.
   row's switch from its caller) moved to the pipeline folder's root, with `view/ViewModePhases.tsx` composing them; an
   earlier version opens from edit mode through the same menu and route, and the draft stays. The view model's off approval keeps its "Off" tag; a row with a switch carries
   no tag, as the switch and its "Off" say its state.
+
+## The cut of stage 2
+
+- **Who builds "Help" in Gaia's top bar and the library `Menu`'s upward placement** (`stage-1-leftovers.md`, item 6;
+  `lines/1-I-unowned.md`, items 1 and 3). Options: 2.H, Gaia's one package of stage 2; 9.D, the by-eye pass. Built:
+  9.D. Why: no screen of stage 2 needs either, since the Artifacts panel opens from the head of view and edit mode and
+  not from the footer's menu, and 9.D builds each difference between a painted screen and its artboard; giving them to
+  2.H would widen a package for work its screens do not reach.
+- **What "Open" on a ticket's markdown artifact opens in stage 2** (spec: "A ticket's artifacts", TK2). Options: the
+  markdown editor that edits and signs off (ED3), which 5.D and 6.F build; today's document preview, read only; no
+  "Open" until the editor exists. Built: today's document preview, read only, for every markdown artifact, and the
+  frame of [165] for an HTML one. Why: the specification opens an artifact read only once it is past its step, stage 2
+  has no command by which Gaia edits an artifact, and a row whose file cannot be read from Gaia leaves TK2 without its
+  one action.

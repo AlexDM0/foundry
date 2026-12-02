@@ -11,11 +11,12 @@ before a package changes it.
 
 ## Next
 
-The fourth workflow of the handoff's section 10: build 0.C, the frozen table, from the base, then 0.E, taking today's
-entities out, at high effort, with `bun run verify` green after each. Each runs in its own worktree as
-[`cut-stage-0-1.md`](cut-stage-0-1.md) section 2 says; 0.E starts from its file list,
-[`0E-entities-file-list.md`](0E-entities-file-list.md). Then the fifth: stage 1 in the groups and merge order of the
-cut's section 3.
+Stage 2, in the four groups and the merge order of [`cut-stage-2.md`](cut-stage-2.md) section 2: 2.B and 2.F from C2,
+the commit that holds the cut; then 2.D alone; then 2.C and 2.G; then 2.E and 2.H. Each package runs in its own
+worktree as [`cut-stage-0-1.md`](cut-stage-0-1.md) section 1 says, and the stage's shared forge files pass from group
+to group (`cut-stage-2.md` section 3). No package of stage 2 writes a design note. At S2-H, `bun run verify` at the
+root and the end to end spec (2.E's) are green, and User is asked whether to run `cd apps/forge && bun run
+verify:integration`.
 
 ## Status
 
@@ -148,15 +149,21 @@ The cut of stage 1 into packages, with their worktrees, files, lines and merge o
 
 ### Stage 2. Artifact storage and delivered artifacts
 
+The cut of stage 2 into packages, with their worktrees, files, lines and merge order, is
+[`cut-stage-2.md`](cut-stage-2.md); the owners of stage 1's leftovers are in its section 6.
+
 - 2.A Storage and artifacts: designed and reviewed, [`2A-storage-and-artifacts.md`](2A-storage-and-artifacts.md);
   rewinding parked (decision 154). Its three questions for User are answered as decisions 176, 181 and 182.
-- 2.B The storage port and the adapter on files: open, after 2.A.
-- 2.C The board's artifacts, `forge/`: open, after 2.A.
-- 2.D Artifacts in the model: open, after 2.A.
-- 2.E The job folder and the hand-over: open.
-- 2.F Forge's own steps deliver and receive: open, after 2.A.
-- 2.G Contract and Gaia's server: open.
-- 2.H Gaia, a ticket's artifacts, the Artifacts panel, the storage dialog: waits for D9 and A4.
+- 2.B The storage port and the adapter on files: open; group 1, cut from C2, merges first.
+- 2.F Forge's own steps deliver and receive, the frozen ticket: open; group 1, cut from C2, merges after 2.B. The
+  delivered documents, a run's context, the request and the waiver in `meta.json` pass to 2.D (cut section 5).
+- 2.D Artifacts in the model: open; group 2, alone, cut from S2-F.
+- 2.C The board's artifacts, `forge/`: open; group 3, cut from S2-D, merges first; effort high.
+- 2.G Contract and Gaia's server: open; group 3, cut from S2-D, merges after 2.C.
+- 2.E The job folder, the hand-over and the stage's close: open; group 4, cut from S2-G, merges first; owns the end to
+  end spec and the one raise of `INSTALL_VERSION`.
+- 2.H Gaia, a ticket's artifacts, the Artifacts panel, the storage dialog: open; group 4, cut from S2-G, merges last.
+  D9 and A4 are settled by decisions 165 and 163.
 
 ### Stage 3. Hook points
 
