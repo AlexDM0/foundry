@@ -154,7 +154,8 @@ The cut of stage 2 into packages, with their worktrees, files, lines and merge o
 
 - 2.A Storage and artifacts: designed and reviewed, [`2A-storage-and-artifacts.md`](2A-storage-and-artifacts.md);
   rewinding parked (decision 154). Its three questions for User are answered as decisions 176, 181 and 182.
-- 2.B The storage port and the adapter on files: open; group 1, cut from C2, merges first.
+- 2.B The storage port and the adapter on files: built on `claude/forge-context-pipeline-eb2941-2-B`, ready to merge
+  first in group 1; lines to 2.F and 2.D, and `lines/2-B-unowned.md` for `architecture/ImportDirection.spec.ts`.
 - 2.F Forge's own steps deliver and receive, the frozen ticket: open; group 1, cut from C2, merges after 2.B. The
   delivered documents, a run's context, the request and the waiver in `meta.json` pass to 2.D (cut section 5).
 - 2.D Artifacts in the model: open; group 2, alone, cut from S2-F.

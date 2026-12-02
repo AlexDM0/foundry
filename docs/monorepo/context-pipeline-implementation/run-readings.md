@@ -592,3 +592,38 @@ here: the package, the question, the options, the reading built, and why.
   frame of [165] for an HTML one. Why: the specification opens an artifact read only once it is past its step, stage 2
   has no command by which Gaia edits an artifact, and a row whose file cannot be read from Gaia leaves TK2 without its
   one action.
+
+## 2.B
+
+- **A new service folder needs a place in the layer table** (`architecture/ImportDirection.spec.ts`, which no package of
+  stage 2 owns). Options: name the file in `lines/2-B-unowned.md` and leave `src/services/artifact-storage/` unplaced,
+  which fails `verify:forge`; put the port in an existing service folder, against 2A section 4 and the cut; place the
+  folder. Built: the folder is the layer `artifact-storage-service`, the lowest service, which every other service
+  reaches, recorded in `lines/2-B-unowned.md`. Why: the tracker's write (`tracker-service`) calls forge's side, and
+  forge's side needs nothing above `src/adapters/`.
+- **The deliverer kind of a file forge keeps** (2A section 5 names it `forge`). Options: `forge`, with an allowance in
+  `architecture/ProductNameLiterals.spec.ts`; another word. Built: `kept-by-forge`. Why: the spec refuses the program's
+  name standing alone as a literal, and "Kept by forge" is the specification's own words for such a file.
+- **How `performArtifactWrites` gets the standing and the hold's own write.** Options: an injected function at
+  construction, which cannot see the Board of a hold; a second argument per call. Built: a second argument,
+  `{ standingOfFile, commitHold }`, and the call does content, the records, `commitHold()`, then the removals, the order of
+  2A section 6.2 in one call. Why: the standing is the Board's of that hold, and one call keeps the order in one place.
+- **A queued write to a ticket whose record cannot be used.** 2A's outcomes have no answer for it, since the Board holds
+  such a ticket first. Built: the outcome `record-unusable` with the reading, and nothing is written. Why: a damaged
+  record is never overwritten.
+- **A queued write to a ticket with no record that does not start one.** Built: written as a record with no earlier
+  entries. Why: only a ticket filed before 2.D can lack one, and 2.D refuses such a tracker whole as older.
+- **The record's problems** (2A section 5.2 names `not-json`, `field-invalid`, `seal-differs`, `names-another-ticket`).
+  Built: the stored-file problems the pipeline's records share (`StoredRecordProblem.ts`), each naming its field, with
+  `not-a-version`, `seal-differs` and `names-another-ticket`. A format version below 1 reads `older-format`; one above it,
+  or none, is damage. An entry kind or a key this build does not know damages the record. Why: one vocabulary of field
+  problems across the stored records, and a field named in the alert tells a person what to undo.
+- **Names in a run's context.** Built: a name matches a stored file ignoring letter case, `*` stands for any run of
+  characters, and `meta.json` is not served before 5.H. Why: 2A section 4.2 makes two names that differ only in letter
+  case one name wherever names are matched, and section 6.3 gives `meta.json`'s answer to 5.H.
+- **Bytes through the atomic-file library.** 2A section 4.2 widens `writeFileAtomically` to bytes. Built:
+  `writeBytesAtomically` beside it, and `createWholeFileAtomically` widened. Why: a spec of `cli/tickets/` that 2.D owns
+  reads `writeFileAtomically`'s calls as text, so widening it would break a file 2.B does not own ("Add beside").
+- **A name the files storage cannot hold** (empty, `.`, `..`, or with a path separator, or a ticket number that is not
+  all digits). Built: answered `unreachable` with the name, never thrown and never written. Why: the adapter answers
+  verdicts, and no such name reaches it from forge's side.
