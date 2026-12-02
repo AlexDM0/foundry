@@ -446,3 +446,38 @@ here: the package, the question, the options, the reading built, and why.
   is refused is a rule of the draft, said by the dialog's refusal in place, not by the part.
 - **The board's own popovers.** Options: move them onto `--popover-surface` in 1.H; hand it on. Built: handed on in
   `lines/1-H-unowned.md`. Why: those stylesheets are no file 1.H owns; on the library's parts the popover look holds.
+
+## 1.G
+
+- **Where the board's record lands in Gaia's model.** Options: a new top-level key `pipelineRecord` of `ForgeBoard` and the page's
+  `BoardDocument`; a key `record` of the board's pipeline facts. Built: `pipeline.record`, beside the old `applied`. Why: the facts hold
+  everything of a board about its pipeline in one place, and the page's fixtures build the facts in two places but the whole board in
+  nine, none of them 1.G's; the record's place there costs two one-line fixture changes (`lines/1-G-to-1-I.md`, `lines/1-G-unowned.md`).
+- **One page contract or three.** Options: a page contract version per route; one `gaiaPipelineRecord` (1) for the three answers, each
+  `{pipelineRecordVersion, versions | version | draft}`. Built: one. Why: the three are parts of one record, change together, and the page
+  and server ship together.
+- **Gaia's version.** Built: Gaia 4.8, a minor: three routes added, `pipeline.record`, five command kinds, and the answer's
+  `pipelineRecordResult` and `draftRefusalPlace`, each a key or kind it only adds; the board's, the command's and the answer's page
+  contract versions stay. `SUPPORTED_FORGE_VERSION` stays 6.0, forge's current version (1.F absorbed its additions into 6.0).
+- **Where a refused edit's place reaches the page.** Options: leave it in the refusal's raw `fields.place`; a typed key. Built: the answer's
+  `draftRefusalPlace`, read from `fields.place` by its shape, `null` where none is named or it does not read, so the view shows the refusal at
+  the dialog's top; the raw `fields` still carry it. Why: the page reads no forge shape, and a place Gaia cannot read must not hide the
+  refusal.
+- **An edit naming an id the forge never issues.** Options: relay it for the forge to refuse; refuse it in Gaia. Built: Gaia refuses an id not
+  of the form `gate-<n>` or `prepare-<n>` as `malformed-body` naming `edits`. Why: the page's types promise that form, and a body that
+  breaks it is a stale or broken page, as every other misshapen body.
+- **A `null` in a draft edit.** Built: Gaia's edits hold `null` where the contract leaves a key out (`model`, `effort`, `thresholdLines`,
+  `reReviewAfterConflictThresholdLines`, `forgeOnly`), and the mapper leaves it out, so the forge keeps the stored value; `discardsDraft` is a
+  boolean the page always sends, sent to the forge only when true. Why: the page's contract holds no optional key elsewhere.
+- **One recording per new endpoint.** Built: `hephaestus-fetch-pipeline-versions`, `-version` and `-draft`, each its own scratch forge of
+  Example Catalogue; the draft's recording holds the five commands' answers too, since a command is no new endpoint. Why: the cut's
+  "Done when" names one per endpoint, and the commands' answers are read by the same ingestion as the draft.
+- **The ticket documents' recording.** Built: its pipeline's route is set by `pipeline edit` and `pipeline update` from the command line,
+  and both tickets are filed after it, since a ticket runs the Ticket phase of the version it was filed under; the builder's rule to read
+  the plan only once User approved it goes, since a version holds no reading rule. The specs that read it now hold the route in both
+  readings and `one-ticket` in the old reading of a single-ticket pipeline, which the forge fills from the version.
+- **Files the relay needs that no package names.** Options: hand every line to an owner and wait; change them by the smallest change that
+  compiles, as the cut lets 1.F change a Gaia file. Built: changed, and named in `lines/1-G-unowned.md` with a proposed owner. Why: a read
+  route cannot be served without its wiring in the page server, nor recorded without its registration, and every commit must be green.
+- **The recording of a forge from before system versions.** Built: retaken with a scratch clone of `202fd249b^`, as 0.E did; it answers
+  the same install version 28 and code as before.
