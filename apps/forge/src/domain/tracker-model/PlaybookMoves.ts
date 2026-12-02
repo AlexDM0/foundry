@@ -9,20 +9,20 @@ import type {
   PlaybookObservations,
   PlaybookStep
 } from './@types/PlaybookStep.ts';
-import type { Ticket }                                       from './@types/Ticket.ts';
-import type { BoardRecords }                                 from './BoardRecords.ts';
-import type { Decisions }                                    from './Decisions.ts';
-import { DOCUMENTS_HOLD_REASON, type DispatchQueries }       from './DispatchQueries.ts';
-import type { IncidentMoves }                                from './IncidentMoves.ts';
-import type { Incidents }                                    from './Incidents.ts';
-import type { JobControls }                                  from './JobControls.ts';
-import type { Jobs }                                         from './Jobs.ts';
-import type { MergeQueueMarks }                              from './MergeQueueMarks.ts';
-import { Playbook, type PlaybookFacts, type PlaybookTicket } from './Playbook.ts';
-import type { TicketSettings }                               from './TicketSettings.ts';
-import type { TrackerChanges }                               from './TrackerChanges.ts';
-import { PARKED_HOLD_PREFIX, RETIRED_DECISION_REASON }       from './constants/DecisionAndIncidentVocabulary.ts';
-import { AppliedPipelineUtil }                               from './utils/AppliedPipelineUtil.ts';
+import type { Ticket }                                                     from './@types/Ticket.ts';
+import type { BoardRecords }                                               from './BoardRecords.ts';
+import type { Decisions }                                                  from './Decisions.ts';
+import { DOCUMENTS_HOLD_REASON, RECORD_HOLD_REASON, type DispatchQueries } from './DispatchQueries.ts';
+import type { IncidentMoves }                                              from './IncidentMoves.ts';
+import type { Incidents }                                                  from './Incidents.ts';
+import type { JobControls }                                                from './JobControls.ts';
+import type { Jobs }                                                       from './Jobs.ts';
+import type { MergeQueueMarks }                                            from './MergeQueueMarks.ts';
+import { Playbook, type PlaybookFacts, type PlaybookTicket }               from './Playbook.ts';
+import type { TicketSettings }                                             from './TicketSettings.ts';
+import type { TrackerChanges }                                             from './TrackerChanges.ts';
+import { PARKED_HOLD_PREFIX, RETIRED_DECISION_REASON }                     from './constants/DecisionAndIncidentVocabulary.ts';
+import { AppliedPipelineUtil }                                             from './utils/AppliedPipelineUtil.ts';
 
 export interface PlaybookMovesInput {
   records:         BoardRecords;
@@ -70,13 +70,20 @@ export class PlaybookMoves {
     };
   }
 
+  /** A hold the ticket's record or documents put on it, which the ticket's own `hold` never stores. */
+  private derivedHoldOf(ticket: Readonly<Ticket>): { hold?: string } {
+    if (this.input.dispatchQueries.ticketIsHeldByItsRecord(ticket.frontmatter.id)) return { hold: RECORD_HOLD_REASON };
+    if (this.input.dispatchQueries.ticketIsHeldByItsDocuments(ticket)) return { hold: DOCUMENTS_HOLD_REASON };
+    return {};
+  }
+
   /** The ticket as the Playbook reads it: its frontmatter and whether it is queued to land. */
   private playbookTicketOf(ticket: Readonly<Ticket>): PlaybookTicket {
-    const documentsHold = ticket.frontmatter.hold === undefined && this.input.dispatchQueries.ticketIsHeldByItsDocuments(ticket) ? { hold: DOCUMENTS_HOLD_REASON } : {};
+    const derivedHold = ticket.frontmatter.hold === undefined ? this.derivedHoldOf(ticket) : {};
     return {
       ...ticket.frontmatter,
       line:        this.input.records.lineOfTicket(ticket),
-      ...documentsHold,
+      ...derivedHold,
       mergeQueued: this.input.mergeQueueMarks.ticketIsMergeQueued(ticket.frontmatter.id),
     };
   }

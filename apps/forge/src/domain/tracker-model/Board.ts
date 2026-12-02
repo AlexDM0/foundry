@@ -157,10 +157,10 @@ import type {
   TicketSize,
   TicketStatus
 }                                                         from './@types/Ticket.ts';
-import type { QueuedArtifactWrites }       from './@types/TicketArtifact.ts';
-import type { LoadedTicketDocumentRecord } from './@types/TicketDocument.ts';
-import type { TicketForecast }             from './@types/TicketForecast.ts';
-import type { TicketRecordReading }        from './@types/TicketRecord.ts';
+import type { ArtifactStepStandingKind, QueuedArtifactWrites } from './@types/TicketArtifact.ts';
+import type { LoadedTicketDocumentRecord }                     from './@types/TicketDocument.ts';
+import type { TicketForecast }                                 from './@types/TicketForecast.ts';
+import type { TicketRecordReading }                            from './@types/TicketRecord.ts';
 import type {
   TicketLine,
   TicketLineChoice,
@@ -1569,6 +1569,11 @@ export class Board {
   /** The tickets whose record cannot be used: no run of them starts and no command writes to their files. */
   ticketIdsWithAnUnusableRecord(): string[] {
     return this.ticketArtifactMoves.heldTicketIds();
+  }
+
+  /** Where a queued file stood when the change queued it, which the storage checks again; a later move of the ticket does not change it. */
+  standingOfQueuedTicketFile(ticketId: string, fileName: string): ArtifactStepStandingKind {
+    return this.ticketArtifactMoves.standingWhenQueuedOf(ticketId, fileName);
   }
 
   /** What this change queued for the tickets' storage, written after it and before the hold's own write. */

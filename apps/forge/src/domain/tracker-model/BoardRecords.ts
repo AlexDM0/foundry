@@ -14,7 +14,7 @@ import type { PipelineRecordWrites, StoredPipelineRecords }                     
 import type { ConstitutionSourcesReading, PipelineSetupReading }                           from './@types/PipelineSetup.ts';
 import type { Task, TaskStatus }                                                           from './@types/Task.ts';
 import type { Ticket, TicketStatus }                                                       from './@types/Ticket.ts';
-import type { QueuedArtifactVersion, QueuedArtifactWrites }                                from './@types/TicketArtifact.ts';
+import type { ArtifactStepStandingKind, QueuedArtifactVersion, QueuedArtifactWrites }      from './@types/TicketArtifact.ts';
 import type { LoadedTicketDocumentRecord }                                                 from './@types/TicketDocument.ts';
 import type { TicketRecord, TicketRecordEntry, TicketRecordReading }                       from './@types/TicketRecord.ts';
 import type { TicketLine }                                                                 from './@types/Track.ts';
@@ -57,6 +57,9 @@ interface QueuedTicketWrites {
 export class BoardRecords {
   /** Each open ticket's record as the hold read it before the Board opened; a ticket it does not name was not read. */
   ticketRecordReadings: ReadonlyMap<string, TicketRecordReading> = new Map();
+
+  /** Where each queued file stood when the change queued it, by ticket and folded name: a later move of the ticket does not judge it again. */
+  private readonly standingsWhenQueued = new Map<string, ArtifactStepStandingKind>();
 
   /** The storage writes this change queued, per ticket in the order first queued, done after the change and before the hold's own write. */
   private readonly queuedTicketWrites = new Map<string, QueuedTicketWrites>();
@@ -141,6 +144,14 @@ export class BoardRecords {
   /** Filing: the ticket's record is started empty in its storage, a crash's leftover under its number replaced. */
   queueTicketRecordStart(ticketId: string): void {
     this.queuedWritesOf(ticketId).startsRecord = true;
+  }
+
+  recordStandingWhenQueued(ticketId: string, fileName: string, standing: ArtifactStepStandingKind): void {
+    this.standingsWhenQueued.set(`${ticketId}/${fileName.toLowerCase()}`, standing);
+  }
+
+  standingWhenQueuedOf(ticketId: string, fileName: string): ArtifactStepStandingKind | null {
+    return this.standingsWhenQueued.get(`${ticketId}/${fileName.toLowerCase()}`) ?? null;
   }
 
   queueArtifactWrites(ticketId: string, versions: readonly QueuedArtifactVersion[], entries: readonly TicketRecordEntry[]): void {

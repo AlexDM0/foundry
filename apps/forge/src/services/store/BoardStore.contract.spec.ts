@@ -13,6 +13,7 @@ import { BoardRefusal }                                       from '../../domain
 import type { ArtifactEdit }                                  from '../../domain/tracker-model/TicketArtifactMoves.ts';
 import type { ControlCommand }                                from '../../shared/@types/ControlCommand.ts';
 import { refusalIsOperationRefusal }                          from '../../shared/OperationRefusal.ts';
+import { ArtifactVersionUtil }                                from '../../shared/utils/ArtifactVersionUtil.ts';
 import { pipelineDraftFixture }                               from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                             from '../../testing/EchoedControlContext.ts';
 import { parkingLockRetries }                                 from '../../testing/LockRetryWaits.ts';
@@ -150,7 +151,31 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
         at:     LATER_AT,
         mutate: (transaction) => transaction.board.editTicketArtifact(editOfTheOwnDocument(ticketId), transaction.at),
       });
-      await expect(refused).rejects.toMatchObject({ detail: { kind: 'board-refusal', boardRefusal: { reason: 'ticket-held', ticketId, verdict: 'damaged' } } });
+      await expect(refused).rejects.toMatchObject({ detail: { kind: 'board-refusal', boardRefusal: { reason: 'ticket-record-unusable', ticketId, verdict: 'damaged' } } });
+    },
+  },
+  {
+    claim: 'a file changed at its step and the ticket moved past that step in one change is stored, judged where it stood when queued',
+    check: async (subject) => {
+      const { store } = await subject();
+      const content = new TextEncoder().encode('The basket shows its items.\n');
+      const version = ArtifactVersionUtil.versionOf(content);
+      await store.transactions.transact({
+        at:     CHANGED_AT,
+        mutate: (transaction) => {
+          const ticket = transaction.records.newTicket({
+            title: 'Example basket page', type: 'ticket', requestFor: () => 'A basket.\n', at: transaction.at
+          });
+          transaction.board.fileTicket(ticket, transaction.at);
+          const file = { version, byteCount: content.byteLength, content };
+          transaction.board.editTicketArtifact({ ticketId: ticket.frontmatter.id, fileName: 'ticket.md', file }, transaction.at);
+          transaction.board.readyDraftTickets([ticket.frontmatter.id], () => [], transaction.at);
+        },
+      });
+      const [ticket] = store.reads.listTickets().tickets;
+      expect(ticket?.frontmatter.status).toBe('committed');
+      expect(await store.reads.ticketArtifacts().readArtifact({ ticketNumber: ticket?.frontmatter.id ?? '', fileName: 'ticket.md' }))
+        .toMatchObject({ verdict: 'read', version });
     },
   },
   {

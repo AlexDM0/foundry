@@ -144,7 +144,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   `src/services/artifact-storage/TicketArtifactStorage.contract.spec.ts` is what any adapter must pass. A write reads
   the record of every ticket neither delivered nor abandoned before the Board opens; a ticket whose record cannot be
   used, or whose storage is not installed or cannot be reached, is held: every change to its files is refused
-  `ticket-held`. Filing starts a ticket's record, and `clear --all` removes it after the hold's own write.
+  `ticket-record-unusable`, and dispatch starts no run of it. Filing starts a ticket's record, and `clear --all`
+  removes it after the hold's own write.
 - A ticket's state is `<data>/ticket-states/<number>.json` in the board store (`src/adapters/ticket-states/`): its
   number, title, request, status and every other field the board keeps, never its content. The request is what the
   filer wrote; the ticket's text is its own document, an artifact of its first step. A board that still holds a ticket

@@ -119,7 +119,7 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'artifact-delivered-by-another-row': {
     reason: 'artifact-delivered-by-another-row', ticketId: '004', fileName: 'spec.md', deliveringRowId: 'spec'
   },
-  'ticket-held':                        { reason: 'ticket-held', ticketId: '004', verdict: 'damaged' },
+  'ticket-record-unusable':             { reason: 'ticket-record-unusable', ticketId: '004', verdict: 'damaged' },
   'network-of-a-ticket-past-committed': { reason: 'network-of-a-ticket-past-committed', ticketId: '004', status: 'in-progress' },
   'network-domain-not-public':          { reason: 'network-domain-not-public', ticketId: '004', domains: ['localhost'] },
   'network-unchanged':                  { reason: 'network-unchanged', ticketId: '004', domains: ['example.com'] },

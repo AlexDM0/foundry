@@ -3,8 +3,8 @@
  * and the start and removal of a ticket's record. Each is judged against the pipeline the ticket runs on and its record, and queued; the
  * tracker pipeline writes the queue after the change, so a refusal writes nothing.
  */
-import type { PipelineDefinition, StepKey } from './@types/Pipeline.ts';
-import type { QueuedArtifactVersion }       from './@types/TicketArtifact.ts';
+import type { PipelineDefinition, StepKey }                     from './@types/Pipeline.ts';
+import type { ArtifactStepStandingKind, QueuedArtifactVersion } from './@types/TicketArtifact.ts';
 import type {
   ArtifactDeliverer,
   ArtifactVersion,
@@ -103,7 +103,7 @@ export class TicketArtifactMoves {
     const record = this.records.ticketRecordOf(ticketId);
     if (record !== null) return record;
     const reading = this.records.ticketRecordReadings.get(ticketId);
-    throw new BoardRefusal({ reason: 'ticket-held', ticketId, verdict: reading === undefined || reading.verdict === 'read' ? 'absent' : reading.verdict });
+    throw new BoardRefusal({ reason: 'ticket-record-unusable', ticketId, verdict: reading === undefined || reading.verdict === 'read' ? 'absent' : reading.verdict });
   }
 
   private requireAtItsStep(ticketId: string, fileName: string): ArtifactStepStanding {
@@ -111,6 +111,7 @@ export class TicketArtifactMoves {
     if (standing.standing !== 'at-its-step') throw new BoardRefusal({
       reason: 'artifact-not-at-its-step', ticketId, fileName, standing: standing.standing
     });
+    this.records.recordStandingWhenQueued(ticketId, fileName, standing.standing);
     return standing;
   }
 
@@ -147,6 +148,7 @@ export class TicketArtifactMoves {
     const handedOverNames = matching.matched.map((file) => file.fileName);
     const withdrawn = this.currentFilesOfRow(record, rowId).filter((fileName) => !handedOverNames.some((name) => DeliversMatchingUtil.namesAreOne(name, fileName)));
     for (const fileName of withdrawn) {
+      this.records.recordStandingWhenQueued(ticketId, fileName, this.standingOfFile(ticketId, fileName).standing);
       const withdrawal: ArtifactWithdrawalEntry = {
         entry: 'artifact-withdrawn', fileName, rowId, runIdentity: handOver.runIdentity, at,
       };
@@ -186,6 +188,11 @@ export class TicketArtifactMoves {
       entry: 'waiver-granted', acceptanceItem: waiver.acceptanceItem, reason: waiver.reason, userId: 'USER', reviewRound: waiver.reviewRound, at,
     };
     this.records.queueArtifactWrites(waiver.ticketId, [], [entry]);
+  }
+
+  /** Where the file stood when this change queued it; the standing now for a file it did not queue. */
+  standingWhenQueuedOf(ticketId: string, fileName: string): ArtifactStepStandingKind {
+    return this.records.standingWhenQueuedOf(ticketId, fileName) ?? this.standingOfFile(ticketId, fileName).standing;
   }
 
   /** The waived Acceptance items of the ticket, by number, each with its reason, as the record holds them. */

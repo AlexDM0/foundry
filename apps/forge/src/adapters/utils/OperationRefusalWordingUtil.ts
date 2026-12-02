@@ -630,7 +630,7 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'artifact-delivered-by-another-row':
       return `Ticket #${detail.ticketId}'s ${detail.fileName} was not stored: the step ${detail.deliveringRowId} already delivered a file of that name, `
         + `and a name is delivered by one step only. ${NOTHING_WAS_WRITTEN}`;
-    case 'ticket-held':
+    case 'ticket-record-unusable':
       return `Ticket #${detail.ticketId} is held, and nothing of it was changed: its record meta.json ${heldRecordTextOf(detail.verdict)}. `
         + `Undo the change in the ticket's folder, or bring its storage back. ${NOTHING_WAS_WRITTEN}`;
     case 'content-of-a-committed-ticket':

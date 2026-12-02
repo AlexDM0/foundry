@@ -100,8 +100,17 @@ describe('a hand-over', () => {
   test('refuses every change to a held ticket', () => {
     const board = boardOf('in-progress', { verdict: 'damaged', problem: { code: 'seal-differs' } });
     expect(refusalDetailOf(() => board.recordArtifactHandOver(builderHandOver([fileOf('summary.md', 'a1')]), AT)))
-      .toEqual({ reason: 'ticket-held', ticketId: TICKET_ID, verdict: 'damaged' });
+      .toEqual({ reason: 'ticket-record-unusable', ticketId: TICKET_ID, verdict: 'damaged' });
     expect(board.ticketIdsWithAnUnusableRecord()).toEqual([TICKET_ID]);
+  });
+
+  test('a committed ticket whose record is damaged is held from dispatch, and one whose record reads is not', () => {
+    const held = boardOf('committed', { verdict: 'damaged', problem: { code: 'seal-differs' } });
+    expect(held.readyTickets().map((ticket) => ticket.frontmatter.id)).toEqual([]);
+    expect(held.heldTicketIds()).toEqual([TICKET_ID]);
+    const usable = boardOf('committed');
+    expect(usable.heldTicketIds()).toEqual([]);
+    expect(usable.readyTickets().map((ticket) => ticket.frontmatter.id)).toEqual([TICKET_ID]);
   });
 });
 

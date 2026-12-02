@@ -273,7 +273,7 @@ export function writeTracker<MutationResult>(request: TrackerWriteRequest<Mutati
     const queued = openedBoard.board.queuedArtifactWrites();
     const removedTickets = deletesEveryTicket ? storedTicketNumbers : queued.removedTickets;
     const outcome = await ticketArtifacts.performArtifactWrites({ ...queued, removedTickets }, {
-      standingOfFile: (ticketNumber, fileName) => openedBoard.board.standingOfTicketFile(ticketNumber, fileName).standing,
+      standingOfFile: (ticketNumber, fileName) => openedBoard.board.standingOfQueuedTicketFile(ticketNumber, fileName),
       commitHold:     () => { commitHold(workspace, plannedHold.files, hold, afterFileWritten); },
     });
     refuseAnUnwrittenOutcome(outcome);
