@@ -530,3 +530,41 @@ here: the package, the question, the options, the reading built, and why.
 - **The key "?".** Built: it opens and closes the panel anywhere on the page but in a field, Escape closes it too. Why: the
   specification gives "?" with `aria-keyshortcuts`; typing "?" into a field must stay typing.
 - **1.G's line in `PipelineFixture.ts`.** Accepted as made: the absent record is the base, and 1.I's fixtures `view-mode*` fill it.
+
+## 1.J
+
+- **Which controls stage 1 offers in edit mode.** Options: every control the specification draws; only those whose setting
+  stage 1 runs. Built: the three phase settings ("How a ticket starts", "Run the review phase", "Who approves the merge") and
+  the three approvals' switches ("Ask for approval of the spec", "… of the plan and test criteria", "… of the ticket"). No
+  switch on Build gates or Review gates, no pencil, no "Add a hook", no drag handle, no hook point and no "Artifacts", "Board
+  artifacts" or "Gates". Why: the gate steps' `enabled` is 6.C's, the dialogs are stages 4 to 6, hooks stage 4, the panels
+  stages 2 and 6 (1.A section 4); the handoff says no control is offered for a setting stage 1 does not run, and a control
+  that does nothing is worse than none. PE4 is painted with Build gates on for this reason.
+- **When the draft opens.** Options: send an open on "Edit pipeline"; let the first change open it. Built: "Edit pipeline"
+  goes to `pipeline/edit` and sends nothing; edit mode shows a copy of the applied version, "Draft · from version N", and
+  the first change sends `pipeline-edit` at revision 0, which the forge opens the draft for. Why: opening is no change
+  (1.A section 3.6), and a draft opened on every visit would be a stored file for a look. "Continue editing" goes to the
+  same route and reads the draft with its changes; today's `pipeline-update-start` is no longer sent from view mode.
+- **Which draft edit mode shows while the board and an edit's answer race.** Built: the draft an edit left (the command's
+  result) while its revision is at least the board's, else the board's standing, read whole through Gaia's relay by its
+  revision; a draft at the board's own revision needs no read. The next edit names the shown draft's revision, so a draft
+  changed elsewhere meets the forge's stale-revision refusal, shown in the footer, and is read again.
+- **A setting changed while its edit is on its way.** Options: queue the second change; ignore it; disable the controls.
+  Built: a change sent while another edit is on its way is not sent, as every board control does nothing while its command
+  waits; the row shows the state only once the forge answered (no view applies a command before the forge answers). The
+  shared row's switch has no disabled state, and a local answer takes milliseconds.
+- **Where a refusal of a change or an update stands.** Built: in the footer before "More for this pipeline", in crimson with
+  the diamond, "Not updated: " or "Not changed: " before the forge's sentence verbatim, where PE6 draws "Not updated: …".
+  A refusal of stage 1 names no row of a hook, so no row is outlined; the failure box under a row comes with the refusals
+  across hooks (stage 4).
+- **A stored draft that cannot be read.** Built: edit mode says "The draft cannot be read: <reason>. Discard it to change
+  the pipeline again.", shows the applied version read only, and offers only "Discard changes", whose question reads
+  "Discard the draft?". Why: the forge refuses every move of such a draft but its discard.
+- **A setup's draft.** Built: `pipeline/edit` stays in view mode while the one draft is a setup's, since only its Apply
+  applies it and the forge refuses an edit of it.
+- **1.I's lines.** Taken: "Edit pipeline" and "Continue editing" take their label from `ViewModeModel.editLabelOf` and the
+  way in as a prop (`editRoute`), so `view/` knows no edit mode; "More for this pipeline", the record's reads with the
+  painted context (now `PaintedPipelineScreen`) and the phases (`PipelinePhases.tsx`, which takes a phase's head and a
+  row's switch from its caller) moved to the pipeline folder's root; an earlier version opens from edit mode through the
+  same menu and route, and the draft stays. A row that is off with no switch says "Off" in its tag, drawn by the shared
+  phases, so the view model's off approval carries no tag of its own.
