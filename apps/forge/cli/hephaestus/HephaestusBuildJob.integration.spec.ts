@@ -64,6 +64,7 @@ import { createInitializedRecordedGitRepository }         from '../testing/Initi
 import { fileReadyTicket }                                from '../testing/ReadyTicketFiling.ts';
 import { storedLogTextOf }                                from '../testing/StoredLogText.ts';
 import { storedProgressOf }                               from '../testing/StoredProgress.ts';
+import { storedTicketStateTextIn }                        from '../testing/StoredTicketState.ts';
 import { HephaestusWording }                              from './HephaestusWording.ts';
 
 const recordedGit = useRecordedGit();
@@ -229,10 +230,8 @@ function openIncidentKinds(): string[] {
   return (storedProgressOf(repositoryDirectory).incidents ?? []).map((incident) => incident.kind);
 }
 
-function ticketText(): string {
-  const ticketsFolder = join(requireWorkspace(repositoryDirectory).trackerDirectory, 'tickets');
-  const [fileName = ''] = readdirSync(ticketsFolder).filter((name) => name.startsWith('001-'));
-  return readFileSync(join(ticketsFolder, fileName), 'utf8');
+function ticketStateText(): string {
+  return storedTicketStateTextIn(repositoryDirectory, '001');
 }
 
 /** Every gate name a spec here adds, claimed on HEAD by default: a claim for a gate the board lacks is ignored. */
@@ -308,7 +307,7 @@ afterEach(async () => {
 });
 
 describe('a build job end to end, on the real Talos', () => {
-  test('prepares, installs, launches, verifies, gates, writes the Handoff, finishes the ticket and gets a review job launched', async () => {
+  test('prepares, installs, launches, verifies, gates, finishes the ticket and gets a review job launched', async () => {
     await run(['gate', 'add', 'checks', '--', 'true']);
     await run(['gate', 'assistant', 'on']);
     await run(['gate', 'prepare', 'install', '--', 'true']);
@@ -326,10 +325,8 @@ describe('a build job end to end, on the real Talos', () => {
     expect(buildStates).toEqual(['launching', 'preparing', 'running', 'in-customs', 'gating', 'ended']);
     expect(buildJobEnding()).toMatchObject({ outcome: 'built' });
     expect(storedProgressOf(repositoryDirectory).jobs?.find((job) => job.kind === 'review')).toMatchObject({ role: 'reviewer', attempt: 1, ticketIds: ['001'] });
-    expect(ticketText()).toMatch(/^status: "in-review"$/m);
-    expect(ticketText()).toContain('## Handoff\n\nExample handoff by Alex Example: the example holds.\n\n- A1 — Example spec proves it\n- A2 — Example probe\n\n## Brief\n');
-    expect(ticketText().match(/^## Handoff$/gm)).toHaveLength(1);
-    expect(ticketText()).not.toContain('Filled in by the agent');
+    expect(ticketStateText()).toContain('"status": "in-review"');
+    expect(ticketStateText()).not.toContain('## Handoff');
 
     const recordedWorktree = join(RECORDED_FLOW_PLACEHOLDERS.REPOSITORY, WORKTREES_FOLDER, RECORDED_FLOW_TICKET_BRANCH);
     expect(recordedGit.flowCalls()).toContainEqual(['worktree', 'add', '-b', RECORDED_FLOW_TICKET_BRANCH, recordedWorktree, RECORDED_FLOW_MAIN_LINE]);
