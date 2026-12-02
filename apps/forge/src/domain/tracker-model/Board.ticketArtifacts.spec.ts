@@ -4,11 +4,12 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { boardWithAppliedVersions }                               from '../../testing/AppliedPipelineBoard.ts';
-import { pipelineVersionFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
-import type { TicketStatus }                                      from './@types/Ticket.ts';
-import type { TicketRecordEntry, TicketRecordReading }            from './@types/TicketRecord.ts';
-import type { ArtifactHandOver, HandedOverArtifact }              from './TicketArtifactMoves.ts';
+import { boardWithAppliedVersions }                                  from '../../testing/AppliedPipelineBoard.ts';
+import { pipelineVersionFixture, refusalDetailOf, ticketFixture }    from '../../testing/BoardFixtures.ts';
+import type { TicketStatus }                                         from './@types/Ticket.ts';
+import type { TicketRecordEntry, TicketRecordReading }               from './@types/TicketRecord.ts';
+import type { ArtifactHandOver, HandedOverArtifact }                 from './TicketArtifactMoves.ts';
+import { FIXTURE_LIMITS, FIXTURE_OBSERVATIONS, launchedTicketIdsOf } from './testing/LifecycleFixtures.ts';
 
 const AT = '2026-12-02T10:00:00.000Z';
 const TICKET_ID = '001';
@@ -111,6 +112,16 @@ describe('a hand-over', () => {
     const usable = boardOf('committed');
     expect(usable.heldTicketIds()).toEqual([]);
     expect(usable.readyTickets().map((ticket) => ticket.frontmatter.id)).toEqual([TICKET_ID]);
+  });
+
+  test('a pass logs the hold of a ticket whose record cannot be used once, and launches nothing for it', () => {
+    const board = boardOf('committed', { verdict: 'damaged', problem: { code: 'seal-differs' } });
+    const first = board.followPlaybook(FIXTURE_LIMITS, FIXTURE_OBSERVATIONS, () => ({ questions: [], context: '' }));
+    expect(first.logged.filter((record) => record.kind === 'ticket-record-held').map((record) => [record.ticketId, record.fields]))
+      .toEqual([[TICKET_ID, { verdict: 'damaged' }]]);
+    expect(launchedTicketIdsOf(first.steps)).toEqual([]);
+    const second = board.followPlaybook(FIXTURE_LIMITS, FIXTURE_OBSERVATIONS, () => ({ questions: [], context: '' }));
+    expect(second.logged.filter((record) => record.kind === 'ticket-record-held')).toEqual([]);
   });
 });
 

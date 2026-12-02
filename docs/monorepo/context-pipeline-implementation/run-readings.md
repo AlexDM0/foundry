@@ -740,3 +740,23 @@ here: the package, the question, the options, the reading built, and why.
 - **The waiver's review round.** Built: the round of the ticket's newest `review-recorded`, the review that proposed it;
   1 where none is recorded. Why: the waiver entry names its round, and the proposing review is the one the landing
   accounts from.
+- **A Ticket phase row whose approval is switched off.** Options: the row stays open for good; it closes once the flow
+  moves past it by status; it closes once it delivered a file. Built: it closes once a version of its own file is
+  delivered, so a draft on "Spec, then plan" with the spec's approval off moves to the plan when the spec arrives.
+  Why: a draft has no status of its own per row, and the delivery is the only fact the record holds of that row.
+- **The Re-review row's place.** Options: the review round from the log; the newest review job's role. Built: a ticket
+  in review is at the Re-review row while the newest review job launched on it is a re-reviewer's. Why: the launch
+  record names the role the hand-over comes from; the round count can pass a review by hand that launched no job.
+- **A queued file judged by the storage.** Built: the storage checks the standing each file had when the change queued
+  it, not the standing after the whole change. Why: a hand-over and the move it causes are one change; judged after,
+  the file is past its step and the write would be refused unrepaired.
+- **A waiver on the page.** Options: read each ticket's record on every page read; keep the records of the store's
+  newest write. Built: the store keeps the records its newest write left, and the reading Board opens on them. Why:
+  the page's read is synchronous and takes no lock; Hephaestus writes on every pass, so the page is at most one pass
+  behind, and a store that has not written answers no waiver.
+- **The held ticket's log entry.** Built: `ticket-record-held` with the record's `verdict`, and `ticket-record-released`,
+  each logged by the pass that first sees the change; the refusal is `ticket-record-unusable`. Why: `ticket-held` is
+  the user's hold's log kind already; a second meaning under one name would mislead every reader of the log.
+- **A ticket's storage when its version cannot be found.** Kept: the files storage, as `lines/2-B-to-2-D.md` item 1
+  states for a `pipelineVersion` that names no version file. Why: an unreadable pipeline is refused by every write
+  already, and 2.B's port was built and specified on this rule.

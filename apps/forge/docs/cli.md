@@ -2819,6 +2819,8 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 | `ticket-committed`, `ticket-submitted-for-review`, `ticket-unreadied`, `ticket-reopened`, `ticket-started`, `ticket-finished`, `ticket-approved`, `ticket-unheld` | `ticketId` | none |
 | `ticket-delivered` | `ticketId` | `byHand`: `true`, only when `ticket deliver --by-hand` recorded it |
 | `ticket-abandoned`, `ticket-held` | `ticketId` | `reason` |
+| `ticket-record-held` | `ticketId` | `verdict`: why the ticket's record `meta.json` cannot be used: `damaged`, `older-format`, `absent` or `unreachable`; logged by the pass that first finds it so, and no run of the ticket starts |
+| `ticket-record-released` | `ticketId` | none; logged by the pass that finds the held record usable again |
 | `ticket-interrupted-hold-lifted` | `ticketId` | `hold`: the `interrupted:` hold that `resume` lifted, logged in place of `ticket-unheld`, so no count resets |
 | `ticket-retitled` | `ticketId` | `from`, `to`: titles |
 | `ticket-content-restored` | `ticketId` | retired: read in an older log, never logged, since a ticket keeps no content of its own |

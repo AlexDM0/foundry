@@ -54,6 +54,17 @@ const TRACK_KIND_PENDING_CAUSE_TEXT: Readonly<Record<TrackKindPendingCause, stri
   'track-merged':           'the track merges to main',
 };
 
+/** Why a ticket's record holds it, as the hold logged the record's verdict. */
+function unusableRecordTextOf(verdict: string): string {
+  switch (verdict) {
+    case 'absent':       return 'is missing from its storage';
+    case 'damaged':      return 'was changed outside the program';
+    case 'older-format': return 'is of an older format';
+    case 'unreachable':  return 'cannot be reached in its storage';
+    default:             return `cannot be used (${verdict})`;
+  }
+}
+
 function trackProposalTextOf(ticketId: string, proposal: LogRecordFieldsOf<'ticket-track-proposal-set'>): string {
   if (proposal.epicKey === undefined) return `Ticket #${ticketId} proposes no new track`;
   const kindText   = proposal.trackKind === undefined ? '' : ` as ${TRACK_KIND_TEXT[proposal.trackKind]}`;
@@ -164,6 +175,10 @@ function sentenceOf(record: LogRecordContent): string {
       return record.fields.reason === '' ? `Ticket #${record.ticketId} held` : `Ticket #${record.ticketId} held: ${record.fields.reason}`;
     case 'ticket-unheld':
       return `Ticket #${record.ticketId} unheld`;
+    case 'ticket-record-held':
+      return `Ticket #${record.ticketId} held: its record meta.json ${unusableRecordTextOf(record.fields.verdict)}`;
+    case 'ticket-record-released':
+      return `Ticket #${record.ticketId} no longer held: its record meta.json can be used again`;
     case 'ticket-interrupted-hold-lifted':
       return `Ticket #${record.ticketId} no longer held ${record.fields.hold}, as User asked to resume it`;
     case 'ticket-content-restored':

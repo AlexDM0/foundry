@@ -6,7 +6,7 @@ of `INSTALL_VERSION`.
 1. **The `artifact-edit` kind for `ControlCommand.ts`, `CommandTable.ts` and `HelpText.ts`**: `{ kind: 'artifact-edit';
    ticketReference; fileName; text }`, applied as `Board.editTicketArtifact({ ticketId, fileName, file: { version,
    byteCount, content } }, at)`. The service reads the text to bytes and hashes it with `ArtifactVersionUtil` before
-   the change. The Board refuses `artifact-not-at-its-step` (before or past its step) and `ticket-held`; the write is
+   the change. The Board refuses `artifact-not-at-its-step` (before or past its step) and `ticket-record-unusable`; the write is
    queued and done by the tracker's write after the change. Its verb is `artifact edit <ticket> <file name> (--file
    <path|-> | --text <text>)`.
 2. **`ticket edit` without its body options.** Today `--body`, `--body-file` and `--append` edit the ticket's

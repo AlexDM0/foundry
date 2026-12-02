@@ -47,9 +47,27 @@ export class PlaybookMoves {
    * opens is worded by `decisionWordingOf`, since the policy holds no words.
    */
   followPlaybook(limits: LifecycleLimits, observations: PlaybookObservations, decisionWordingOf: (draft: DecisionDraft) => DecisionWording): LifecycleAdvanced {
+    const recordHolds = this.logRecordHoldChanges(limits.now);
     const steps = Playbook.nextStepsOf(this.playbookFactsOf(observations), limits);
     const logged = steps.flatMap((step) => this.applyPlaybookStep(step, decisionWordingOf, limits.now));
-    return { steps, logged };
+    return { steps, logged: [...recordHolds, ...logged] };
+  }
+
+  /** Logs each open ticket whose record became unusable since the log last said so, and each that became usable again, so no hold is silent. */
+  private logRecordHoldChanges(at: string): readonly LogRecord[] {
+    const heldByTheLog = new Set<string>();
+    for (const record of [...this.input.records.storedLogRecords, ...this.input.records.loggedRecords]) {
+      if (record.kind === 'ticket-record-held') heldByTheLog.add(record.ticketId);
+      if (record.kind === 'ticket-record-released') heldByTheLog.delete(record.ticketId);
+      if (record.kind === 'tracker-cleared') heldByTheLog.clear();
+    }
+    return [...this.input.records.ticketRecordReadings.entries()].flatMap(([ticketId, reading]) => {
+      const isHeld = reading.verdict !== 'read';
+      if (isHeld === heldByTheLog.has(ticketId)) return [];
+      return [isHeld
+        ? this.input.records.logger.log({ kind: 'ticket-record-held', ticketId, fields: { verdict: reading.verdict } }, at)
+        : this.input.records.logger.log({ kind: 'ticket-record-released', ticketId, fields: {} }, at)];
+    });
   }
 
   private playbookFactsOf(observations: PlaybookObservations): PlaybookFacts {

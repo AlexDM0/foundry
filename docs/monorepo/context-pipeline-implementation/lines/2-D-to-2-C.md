@@ -13,7 +13,7 @@ Paths are from `apps/forge/`.
    others in `src/services/lifecycle/Customs.ts`; `VerificationCheck` no longer holds `V6` or `V18`.
 3. **The shared forge files pass to 2.C at S2-D** with these changes: `Board.ts` (artifact moves, the waiver,
    `ticketRecordReadings`), `BoardRefusal.ts` (`artifact-not-at-its-step`, `artifact-delivered-by-another-row`,
-   `ticket-held`), `OperationRefusalWordingUtil.ts` (their words, `ticket-artifacts-not-written`, the older ticket
+   `ticket-record-unusable`), `OperationRefusalWordingUtil.ts` (their words, `ticket-artifacts-not-written`, the older ticket
    store), `LogRecordSchema.ts` (`ticket-content-restored` retired), `.claude/rules/forge.md` ("Stored files",
    "Tickets") and `docs/cli.md` (the ticket's state). The frozen route of 0.C reads the status from
    `ticket-states/001.json`.

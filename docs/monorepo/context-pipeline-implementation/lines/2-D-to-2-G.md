@@ -29,14 +29,18 @@ Paths are from `apps/forge/`. 2.D built the model; 2.G maps it into the contract
    `installedStorages()` (each storage with its reachability).
 5. **The held ticket.** A ticket whose `meta.json` reads `damaged`, `older-format`, `absent` or `unreachable` (its
    storage not installed or not reachable) is held: `Board.ticketIdsWithAnUnusableRecord()` names it in a write, and
-   every change to its files is refused `ticket-held` (`BoardRefusal.ts`, worded in
-   `OperationRefusalWordingUtil.ts`). The read side's Board holds no record; read a ticket's record through
-   `reads.ticketArtifacts().readTicketRecord(number)` for the attention entry. No `ticket-held` log record is written
-   yet (left open in the README's 2.D line).
+   every change to its files is refused `ticket-record-unusable` (`BoardRefusal.ts`, worded in
+   `OperationRefusalWordingUtil.ts`; renamed so it does not clash with the user's hold, logged `ticket-held`), and
+   dispatch starts no run of it. Each pass logs `ticket-record-held` (`verdict`) when a ticket becomes held and
+   `ticket-record-released` when it is usable again. The read side's Board opens on
+   `reads.ticketRecordsAsLastWritten()`, the records of the store's newest write. The attention entry is yours with
+   its kind (`BoardAttentionKind`, `MonitorAttentionKind`): build it in `src/shared/monitor/AttentionEntries.ts` from
+   the newest `ticket-record-held` without a later `ticket-record-released`, or from the held tickets of
+   `Board.ticketIdsWithAnUnusableRecord()`; 2.D built no attention kind, since the kind's type is yours.
 6. **The ticket's state.** A ticket has no `body` and no `contentHash`: `Ticket` is `{ frontmatter, request }`.
    `PageTicket` and the board documents that spread the frontmatter lose `contentHash` and `extra`. The page's
-   Acceptance items read `waived` from `documentRecords.waiversOfTicket`, which the read side's Board answers empty;
-   serve a ticket's waivers from its record (`WaiverEntry` in `meta.json`).
+   Acceptance items read `waived` from `documentRecords.waiversOfTicket`, which the read side's Board answers from
+   the records of the store's newest write (`BoardStateReader.ts`); a store that has not written yet answers empty.
 7. **`unreadableFile: 'older-ticket-store'`** is a new verdict of an unreadable tracker, served by
    `RefusalDocumentUtil.ts` with its reason; Gaia's mapping of an unreadable tracker should know it.
 8. **The old documents endpoint** still reads `ticket-documents/` as before: 2.D did not move the spec and the plan onto
