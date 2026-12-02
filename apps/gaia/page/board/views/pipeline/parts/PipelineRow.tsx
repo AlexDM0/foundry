@@ -1,0 +1,105 @@
+/**
+ * A row of the pipeline: a step or a hook as one box on the surface inside its phase's area. From the left: a hook's drag handle in edit
+ * mode, the icon of who does the work with its words for assistive technology, the name, a tag, "Off" and the switch of an optional step,
+ * the pencil, and the Details. A row with no kind is "Done on main": a check and no control.
+ */
+import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
+
+import { ForgeMark } from '../../../../lib/brand/BrandInterface.ts';
+import {
+  Icon,
+  IconButton,
+  Switch,
+  Tag
+} from '../../../../lib/design-system/DesignSystemInterface.ts';
+
+/** Who does the row's work: an agent, a command Hephaestus runs, User at an approval, or a script. */
+export type PipelineRowKind = 'agent' | 'hephaestus' | 'person' | 'script';
+
+/** Why the row carries the 2px selection ring: picked, returned to by a refused move, edited in a dialog, or traced from a file. */
+export type PipelineRowRing = 'selected' | 'returned' | 'editing' | 'traced';
+
+const KIND_WORDS: Readonly<Record<PipelineRowKind, string>> = {
+  agent:      'Run by Agent',
+  hephaestus: 'Run by Hephaestus',
+  person:     'Run by User',
+  script:     'Run by Script',
+};
+
+const FORGE_MARK_SIDE_PIXELS = 16;
+
+export interface PipelineRowSwitch {
+  readonly isOn:            boolean;
+  readonly onToggle:        () => void;
+  /** The switch's name where it is not the row's, such as "Run Build gates". */
+  readonly accessibleName?: string;
+}
+
+export interface PipelineRowDragHandle {
+  readonly onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void;
+  readonly onKeyDown:     (event: KeyboardEvent<HTMLButtonElement>) => void;
+}
+
+export interface PipelineRowProps {
+  readonly name:         string;
+  /** Absent, the row is "Done on main". */
+  readonly kind?:        PipelineRowKind;
+  readonly tag?:         string;
+  readonly isOff?:       boolean;
+  /** An optional step's switch, in edit mode only. */
+  readonly switchState?: PipelineRowSwitch;
+  /** Opens the row's dialog, in edit mode; a step that is off has none. */
+  readonly onEdit?:      () => void;
+  /** The row's `RowDetails`. */
+  readonly details?:     ReactNode;
+  /** A hook's drag handle, in edit mode. */
+  readonly dragHandle?:  PipelineRowDragHandle;
+  readonly ring?:        PipelineRowRing;
+  readonly lifted?:      boolean;
+}
+
+function KindIcon({ kind }: { readonly kind: PipelineRowKind }) {
+  if (kind === 'hephaestus') return <ForgeMark sizePixels={FORGE_MARK_SIDE_PIXELS} />;
+  return <Icon name={kind === 'agent' ? 'spark' : kind === 'person' ? 'person' : 'terminal'} label={null} />;
+}
+
+export function PipelineRow({
+  name, kind, tag, isOff = false, switchState, onEdit, details, dragHandle, ring, lifted = false
+}: PipelineRowProps) {
+  return (
+    <div className="board-pipeline-row" data-ring={ring} data-lifted={lifted ? '' : undefined} data-off={isOff ? '' : undefined}>
+      {dragHandle === undefined
+        ? null
+        : (
+          <button
+            type="button"
+            className="board-pipeline-row-handle"
+            aria-label={`Move ${name}`}
+            aria-roledescription="drag handle"
+            onPointerDown={dragHandle.onPointerDown}
+            onKeyDown={dragHandle.onKeyDown}
+          >
+            <Icon name="grip" label={null} />
+          </button>
+        )}
+      <span className="board-pipeline-row-kind" data-kind={kind ?? 'done'}>
+        <span className="board-pipeline-row-kind-icon" aria-hidden="true">{kind === undefined ? <Icon name="check" label={null} /> : <KindIcon kind={kind} />}</span>
+        {kind === undefined ? null : <span className="board-pipeline-row-kind-words">{KIND_WORDS[kind]}</span>}
+      </span>
+      <span className="board-pipeline-row-name">{name}</span>
+      {tag === undefined ? null : <Tag tone="neutral" text={tag} />}
+      <span className="board-pipeline-row-controls">
+        {switchState === undefined
+          ? null
+          : (
+            <>
+              {isOff ? <span className="board-pipeline-row-off">Off</span> : null}
+              <Switch accessibleName={switchState.accessibleName ?? name} checked={switchState.isOn} onToggle={switchState.onToggle} />
+            </>
+          )}
+        {onEdit === undefined || isOff ? null : <IconButton drawing={<Icon name="pencil" label={null} />} accessibleName={`Edit ${name}`} onPress={onEdit} />}
+      </span>
+      {details}
+    </div>
+  );
+}
