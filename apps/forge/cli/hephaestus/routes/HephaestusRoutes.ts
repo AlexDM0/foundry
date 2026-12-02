@@ -1,22 +1,25 @@
 /**
  * The routes Hephaestus's API serves, over the board, its job folders and its picture store: the state, summary, monitor snapshot,
  * presence and crash logs read fresh each request, the commands, the sentence of each refusal, a job's transcript and served files, a gate
- * profile's output, and the pictures User uploads and the ones a transcript names. Hephaestus serves no page.
+ * profile's output, the pipeline's versions and its one draft, and the pictures User uploads and the ones a transcript names. Hephaestus serves no page.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join }                     from 'node:path';
 
-import type { HephaestusLog }    from '../../../src/adapters/@types/HephaestusLogRecord.ts';
-import { RefusalDocumentUtil }   from '../../../src/adapters/utils/RefusalDocumentUtil.ts';
-import type { LogRecord }        from '../../../src/domain/tracker-model/@types/LogRecord.ts';
-import { BoardDocumentAssembly } from '../../../src/services/hephaestus/BoardDocumentAssembly.ts';
-import { BoardStateAssembly }    from '../../../src/services/hephaestus/BoardState.ts';
-import type { EventBroker }      from '../../../src/services/hephaestus/EventBroker.ts';
-import { GateProfiling }         from '../../../src/services/hephaestus/GateProfiling.ts';
-import { hephaestusFilesIn }     from '../../../src/services/hephaestus/HephaestusFiles.ts';
+import type { HephaestusLog }        from '../../../src/adapters/@types/HephaestusLogRecord.ts';
+import { PipelineRecordMappingUtil } from '../../../src/adapters/board-document/utils/PipelineRecordMappingUtil.ts';
+import { RefusalDocumentUtil }       from '../../../src/adapters/utils/RefusalDocumentUtil.ts';
+import type { LogRecord }            from '../../../src/domain/tracker-model/@types/LogRecord.ts';
+import type { BoardRefusalDetail }   from '../../../src/domain/tracker-model/BoardRefusal.ts';
+import { BoardDocumentAssembly }     from '../../../src/services/hephaestus/BoardDocumentAssembly.ts';
+import { BoardStateAssembly }        from '../../../src/services/hephaestus/BoardState.ts';
+import type { EventBroker }          from '../../../src/services/hephaestus/EventBroker.ts';
+import { GateProfiling }             from '../../../src/services/hephaestus/GateProfiling.ts';
+import { hephaestusFilesIn }         from '../../../src/services/hephaestus/HephaestusFiles.ts';
 import {
   HephaestusServer,
   type AnswerKind,
+  type PipelineRecordRequest,
   type HephaestusRoutes,
   type RouteAnswer,
   type ServerRefusal,
@@ -58,6 +61,8 @@ const SERVER_REFUSAL_TEXT: Readonly<Record<ServerRefusal, string>> = {
   'malformed-body': MALFORMED_BODY_TEXT,
   'body-too-large': 'The command body is larger than Hephaestus reads, so nothing was done.',
 };
+
+const WHOLE_VERSION_NUMBER = /^[1-9]\d*$/;
 
 /** No cursor, or empty text, starts at the first line; any text but a whole line number is no cursor. */
 function profileOutputCursorOf(after: string | null): number | null {
@@ -130,6 +135,42 @@ function ticketDocumentsAnswerOf(boardReads: StoreReadFace, reads: TicketDocumen
   }
 }
 
+function boardRefusalAnswerOf(boardRefusal: BoardRefusalDetail): RouteAnswer {
+  const { code, fields, sentence } = RefusalDocumentUtil.refusalDocumentOf(new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal }));
+  return HephaestusServer.routeAnswerOf('not-found', { refusal: code, fields, text: sentence });
+}
+
+/**
+ * One applied version by the number its path names, or the verdict on versions forge cannot read, as the sibling routes answer it; 404
+ * worded for a number no readable list holds.
+ */
+function pipelineVersionAnswerOf(boardReads: StoreReadFace, versionNumberText: string): RouteAnswer {
+  if (!WHOLE_VERSION_NUMBER.test(versionNumberText)) return HephaestusServer.routeAnswerOf('not-found', { refusal: 'not-found' });
+  const versionNumber = Number(versionNumberText);
+  const reading = boardReads.readPipelineVersion(versionNumber);
+  if (reading.verdict !== 'absent') return HephaestusServer.routeAnswerOf('answered', PipelineRecordMappingUtil.versionReadingOf(reading));
+  const versions = boardReads.readPipelineVersions();
+  if (versions.verdict === 'older' || versions.verdict === 'malformed') {
+    return HephaestusServer.routeAnswerOf('answered', PipelineRecordMappingUtil.versionReadingOf(versions));
+  }
+  const versionNumbers = versions.verdict === 'readable' ? versions.versions.map((version) => version.versionNumber) : [];
+  return boardRefusalAnswerOf({ reason: 'unknown-pipeline-version', versionNumber, versionNumbers });
+}
+
+/** The pipeline's versions, one version, or the one draft with whether it differs from its base, read fresh for the request. */
+function pipelineRecordAnswerOf(boardReads: StoreReadFace, request: PipelineRecordRequest): RouteAnswer {
+  switch (request.kind) {
+    case 'versions':
+      return HephaestusServer.routeAnswerOf('answered', PipelineRecordMappingUtil.versionsOf(boardReads.readPipelineVersions()));
+    case 'version':
+      return pipelineVersionAnswerOf(boardReads, request.versionNumber);
+    case 'draft': {
+      const board = readingBoardOfContents(boardReads.requireBoard());
+      return HephaestusServer.routeAnswerOf('answered', PipelineRecordMappingUtil.draftReadingOf(boardReads.readPipelineDraft(), (draft) => board.pipelineDraftDiffers(draft)));
+    }
+  }
+}
+
 export function hephaestusRoutesOf(request: HephaestusRouteRequest): HephaestusRoutes {
   const { context, workspace } = request;
   const boardReads = request.boardStore.reads;
@@ -151,6 +192,7 @@ export function hephaestusRoutesOf(request: HephaestusRouteRequest): HephaestusR
     started:         request.started,
     command:         (body) => answerControlCommand(body, { ...request, context }),
     ticketDocuments: (ticketReference) => ticketDocumentsAnswerOf(boardReads, ticketDocumentsReads, ticketReference),
+    pipelineRecord:  (pipelineRecordRequest) => pipelineRecordAnswerOf(boardReads, pipelineRecordRequest),
     onNudge:         request.wake,
     state:           () => readBoardState(boardStateSource).state,
     board:           () => BoardDocumentAssembly.boardDocumentOf({ ...readBoardState(boardStateSource), now: context.now() }),

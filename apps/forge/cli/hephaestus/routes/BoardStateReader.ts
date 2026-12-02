@@ -152,16 +152,17 @@ export function readBoardState(source: BoardStateSource): BoardStateRead {
   const { context, workspace, boardReads } = source;
   const boardContents = boardReads.requireBoard();
   const {
-    progress, pipelineReading, pipelineSetupReading, gateProfilesReading, storedLog, listing, epicListing, draftListing
+    progress, pipelineRecords, pipelineSetupReading, gateProfilesReading, storedLog, listing, epicListing, draftListing
   } = boardContents;
-  const pipeline = pipelineReading.verdict === 'readable' ? pipelineReading.pipeline : null;
   const board = readingBoardOfContents(boardContents);
+  const boardSettingsAreReadable = pipelineRecords.boardSettingsReading.verdict === 'readable' || pipelineRecords.boardSettingsReading.verdict === 'absent';
+  const pipelineIsApplied = board.appliedPipelineVersion() !== null && boardSettingsAreReadable;
   const confinementInForce = { confinement: context.platformPorts.gateConfinement.availability().verdict, confinementSource: 'hephaestus' } as const;
   const liveFactsSource = {
     boardChildren: source.boardChildren, trackerDirectory: workspace.trackerDirectory, adapter: context.agentAdapter, board
   };
   const assembledState = BoardStateAssembly.boardStateOf({
-    statusDocument: fullDocumentOf(progress, storedLog.records.map(LogUtil.wordedEntryOf), board, false, confinementInForce, pipeline !== null),
+    statusDocument: fullDocumentOf(progress, storedLog.records.map(LogUtil.wordedEntryOf), board, false, confinementInForce, pipelineIsApplied),
     board,
     progress,
     tickets:        listing.tickets,
@@ -178,7 +179,7 @@ export function readBoardState(source: BoardStateSource): BoardStateRead {
     }),
     notices:          source.notices(),
     hephaestus:       { ...source.hephaestus(), paused: board.hephaestusState() === 'paused' },
-    usage:            usageOf(context, pipeline?.billing?.mode === 'api'),
+    usage:            usageOf(context, board.boardSettings()?.billing?.mode === 'api'),
     mergeForecasting: source.mainLine === undefined ? null : mergeForecastingIn(
       workspace.rootDirectory,
       source.mainLine,
@@ -196,7 +197,7 @@ export function readBoardState(source: BoardStateSource): BoardStateRead {
       ...(source.agentProgramChecks === undefined ? {} : { checkOf: (programPath: string) => source.agentProgramChecks?.checkOf(programPath) ?? null }),
     }),
     pipelineSources: {
-      pipelineReading,
+      pipelineRecords,
       pipelineFileText: boardReads.storedPipelineText(),
       pipelineSetupReading,
       gateProfilesReading,

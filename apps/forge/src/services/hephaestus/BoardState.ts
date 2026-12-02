@@ -19,7 +19,6 @@ import type {
   WaitingForMergeEntry
 } from '../../adapters/@types/BoardStateParts.ts';
 import type { FullStatusDocument }                                                            from '../../adapters/@types/StatusDocument.ts';
-import type { PipelineReading }                                                               from '../../adapters/pipeline/PipelineFile.ts';
 import { StatusDocumentUtil }                                                                 from '../../adapters/utils/StatusDocumentUtil.ts';
 import type { Decision }                                                                      from '../../domain/tracker-model/@types/Decision.ts';
 import type { Draft }                                                                         from '../../domain/tracker-model/@types/Draft.ts';
@@ -29,6 +28,7 @@ import type { Incident }                                                        
 import type { Job }                                                                           from '../../domain/tracker-model/@types/Job.ts';
 import type { LaunchSlots }                                                                   from '../../domain/tracker-model/@types/LaunchSlots.ts';
 import type { LogRecord }                                                                     from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { StoredPipelineRecords }                                                         from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { PipelineSetupReading }                                                          from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Ticket }                                                                        from '../../domain/tracker-model/@types/Ticket.ts';
 import type { TicketForecast }                                                                from '../../domain/tracker-model/@types/TicketForecast.ts';
@@ -84,8 +84,8 @@ export interface BoardStateReading {
 
 /** The stored pipeline files as read, and what the main line holds, for the pipeline facts. */
 export interface PipelineSources {
-  pipelineReading:      PipelineReading;
-  /** The stored `pipeline.json` text; null when it could not be read. */
+  pipelineRecords:      StoredPipelineRecords;
+  /** The applied version's stored text, or an older `pipeline.json`'s; null when it could not be read. */
   pipelineFileText:     string | null;
   pipelineSetupReading: PipelineSetupReading;
   gateProfilesReading:  GateProfilesReading;

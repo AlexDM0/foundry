@@ -14,6 +14,7 @@ import { BoardMergeQueueMappingUtil }                                           
 import { BoardPageMappingUtil, type TicketReadings, type TrackReadings }         from '../../adapters/board-document/utils/BoardPageMappingUtil.ts';
 import { BoardPipelineMappingUtil }                                              from '../../adapters/board-document/utils/BoardPipelineMappingUtil.ts';
 import { BoardReadingMappingUtil }                                               from '../../adapters/board-document/utils/BoardReadingMappingUtil.ts';
+import { PipelineRecordMappingUtil }                                             from '../../adapters/board-document/utils/PipelineRecordMappingUtil.ts';
 import type { Decision }                                                         from '../../domain/tracker-model/@types/Decision.ts';
 import type { LogRecord }                                                        from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { LineRange }                                                        from '../../domain/tracker-model/@types/TicketDocument.ts';
@@ -116,6 +117,7 @@ function boardDocumentOf(source: BoardDocumentSource): ForgeBoardDocument {
     questionHistory:       state.questionHistory.map(BoardConversationMappingUtil.questionHistoryEntryOf),
     ticketForecasts:       state.ticketForecasts.map(BoardJobMappingUtil.ticketForecastOf),
     pipeline:              BoardPipelineMappingUtil.appliedPipelineOf(state.pipeline),
+    pipelineRecord:        PipelineRecordMappingUtil.boardPipelineRecordOf(state.pipelineRecord),
     pipelineSetup:         BoardPipelineMappingUtil.pipelineSetupOf(state.pipelineSetup, state.agent.setupTools),
     pipelineFlow:          BoardPipelineMappingUtil.pipelineFlowOf(state.pipelineFlow),
     profileRuns:           state.profileRuns.map(BoardPipelineMappingUtil.profileRunOf),

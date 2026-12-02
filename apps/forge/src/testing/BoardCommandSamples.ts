@@ -4,9 +4,10 @@
  */
 import type { ForgeBoardCommand, ForgeTicketDocumentCommand } from 'forge-contracts/BoardCommand';
 import type { PipelineDraftEditDocument }                     from 'forge-contracts/BoardPipelineDocuments';
+import type { DraftEditDocument, ForgePipelineRecordCommand } from 'forge-contracts/PipelineRecordDocuments';
 import type { CommentAnchorDocument }                         from 'forge-contracts/TicketDocumentsDocument';
 
-type BoardContractCommand = ForgeBoardCommand | ForgeTicketDocumentCommand;
+type BoardContractCommand = ForgeBoardCommand | ForgeTicketDocumentCommand | ForgePipelineRecordCommand;
 
 type BoardCommandSamples = { readonly [Kind in BoardContractCommand['kind']]: Extract<BoardContractCommand, { kind: Kind }> };
 
@@ -51,6 +52,65 @@ export const DRAFT_EDIT_SAMPLES: readonly PipelineDraftEditDocument[] = [
   { target: 'airlock', value: { reReview: { thresholdLines: 750 } } },
   { target: 'tools', value: [{ name: 'bun', path: '/opt/example/bin/bun' }] },
   { target: 'approval', approval: 'merge', value: true },
+];
+
+/** One edit of the one draft of every kind, each optional field sent where its kind takes it. */
+const ONE_DRAFT_EDIT_SAMPLES: readonly DraftEditDocument[] = [
+  { kind: 'set-ticket-route', route: 'spec-then-plan' },
+  { kind: 'set-review-phase', enabled: true },
+  { kind: 'set-code-approver', codeApprover: 'you-approve-the-code' },
+  { kind: 'set-step-switch', stepKey: 'approve-the-ticket', enabled: false },
+  {
+    kind: 'save-agent-step', stepKey: 're-review', name: 'Re-review', model: 'opus', effort: 'high', thresholdLines: 40
+  },
+  { kind: 'save-agent-step', stepKey: 'ticket', name: 'Ticket' },
+  {
+    kind: 'save-gate-step', stepKey: 'airlock-merge', name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-1'], reReviewAfterConflictThresholdLines: 30
+  },
+  { kind: 'save-approval-step', stepKey: 'approve-the-code', name: 'Approve the code' },
+  {
+    kind: 'define-gate',
+    gate: {
+      name:                  'Example lint',
+      folder:                null,
+      command:               'bun run lint',
+      fixCommand:            'bun run lint:fix',
+      network:               { kind: 'does-not-reach' },
+      writesOutsideWorktree: ['~/.cache'],
+      definedBy:             ['eslint.config.js'],
+    },
+    placeInGateStep: 'build-gates',
+    forgeOnly:       true,
+  },
+  {
+    kind:   'save-gate',
+    gateId: 'gate-2',
+    gate:   {
+      name:                  'Example tests',
+      folder:                '/apps/example',
+      command:               'bun test',
+      fixCommand:            null,
+      network:               { kind: 'reaches', domains: ['registry.example.com'] },
+      writesOutsideWorktree: [],
+      definedBy:             [],
+    },
+  },
+  { kind: 'remove-gate', gateId: 'gate-3' },
+  {
+    kind:        'add-prepare-step',
+    prepareStep: {
+      name: 'install', folder: null, command: 'bun install', network: { kind: 'reaches', domains: ['registry.example.com'] }
+    }
+  },
+  {
+    kind:          'save-prepare-step',
+    prepareStepId: 'prepare-1',
+    prepareStep:   {
+      name: 'install', folder: '/apps/example', command: 'bun install --frozen-lockfile', network: { kind: 'does-not-reach' }
+    }
+  },
+  { kind: 'remove-prepare-step', prepareStepId: 'prepare-2' },
+  { kind: 'order-prepare-steps', prepareStepIds: ['prepare-1'] },
 ];
 
 export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
@@ -114,6 +174,11 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
     kind: 'pipeline-setup-step', setupId: 'S1', step: 'design', move: 'continue'
   },
   'pipeline-update-start':  { kind: 'pipeline-update-start' },
+  'pipeline-edit':          { kind: 'pipeline-edit', revision: 0, edits: ONE_DRAFT_EDIT_SAMPLES },
+  'pipeline-edit-check':    { kind: 'pipeline-edit-check', revision: 3, edits: [{ kind: 'set-review-phase', enabled: false }] },
+  'pipeline-update':        { kind: 'pipeline-update' },
+  'pipeline-discard':       { kind: 'pipeline-discard' },
+  'pipeline-rollback':      { kind: 'pipeline-rollback', versionNumber: 2, discardsDraft: true },
   'ticket-deliver-by-hand': {
     kind: 'ticket-deliver-by-hand', ticketReference: '7', branch: 'ticket-007', commit: 'abc1234'
   },

@@ -65,6 +65,12 @@ export type BoundedBody =
 /** A `POST /api/pictures` body, bounded by the picture size limit. */
 export type PictureUpload = BoundedBody;
 
+/** What a pipeline record route asks for: every applied version, one by the number its path names, or the one draft. */
+export type PipelineRecordRequest =
+  | { kind: 'versions' }
+  | { kind: 'version'; versionNumber: string }
+  | { kind: 'draft' };
+
 /** A job's transcript after a cursor, re-read on each call. */
 export type TranscriptFollower = () => TranscriptEntry[];
 
@@ -77,6 +83,8 @@ export interface HephaestusRoutes {
   command:         (body: unknown) => Promise<RouteAnswer>;
   /** `GET /api/tickets/<id>/documents`: 200 and the ticket's `ForgeTicketDocumentsDocument`, or 404 worded for a ticket with none. */
   ticketDocuments: (ticketId: string) => RouteAnswer;
+  /** `GET /api/pipeline/versions`, `/api/pipeline/versions/<n>` and `/api/pipeline/draft`: 200 and the document, or 404 worded for an unknown version. */
+  pipelineRecord:  (request: PipelineRecordRequest) => RouteAnswer;
   /** A verb's body-less `POST /api/nudge` after its write: it only schedules a pass, so it needs no token. */
   onNudge:         () => void;
   /** `GET /api/state`: the command line's own reading, served at no versioned path. */
@@ -151,6 +159,9 @@ const JOB_FILE_PATH   = /^\/api\/jobs\/([\w.-]+)\/files\/([\w.-]+)$/;
 const PICTURE_PATH    = /^\/api\/pictures\/([0-9a-f]{64})$/;
 const PROFILE_STREAM_PATH = /^\/api\/profiles\/([\w.-]+)\/stream$/;
 const TICKET_DOCUMENTS_PATH = /^\/api\/tickets\/([\w.-]+)\/documents$/;
+const PIPELINE_VERSION_PATH = /^\/api\/pipeline\/versions\/([\w.-]+)$/;
+const PIPELINE_VERSIONS_PATH = '/api/pipeline/versions';
+const PIPELINE_DRAFT_PATH = '/api/pipeline/draft';
 
 /** The largest command body read: a ticket document's save carries the document's whole text. */
 const COMMAND_BODY_BOUND_BYTES = 1_048_576;
@@ -446,6 +457,10 @@ function dataRouteOf(request: Request, routes: HephaestusRoutes, eventStreams: E
   if (pictureId !== undefined) return () => pictureResponse(routes, pictureId);
   const documentsTicketId = TICKET_DOCUMENTS_PATH.exec(pathname)?.[1];
   if (documentsTicketId !== undefined) return () => jsonResponse(routes.ticketDocuments(documentsTicketId));
+  if (pathname === PIPELINE_VERSIONS_PATH) return () => jsonResponse(routes.pipelineRecord({ kind: 'versions' }));
+  if (pathname === PIPELINE_DRAFT_PATH) return () => jsonResponse(routes.pipelineRecord({ kind: 'draft' }));
+  const versionNumber = PIPELINE_VERSION_PATH.exec(pathname)?.[1];
+  if (versionNumber !== undefined) return () => jsonResponse(routes.pipelineRecord({ kind: 'version', versionNumber }));
   return null;
 }
 

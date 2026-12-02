@@ -86,6 +86,7 @@ function startExampleServer(
     },
     onNudge:         () => nudges.push('nudge'),
     ticketDocuments: () => ({ status: 200, body: { ticketId: '001', documents: [], effectReadings: [] } }),
+    pipelineRecord:  () => ({ status: 200, body: { readingVerdict: 'absent' } }),
     state:           () => ({ notices: [{ kind: 'install-version-changed' }] }),
     board:           () => ({ project: 'Example Agency' }),
     summary:         () => ({ summaryVersion: 3 }),

@@ -3,17 +3,21 @@
  * in-progress ticket with its row and a live build job, a decision, an incident, an open draft, an open pipeline setup with its
  * draft, and pipeline records, one of a kind the contract does not declare among them.
  */
-import type { JobLiveFactsWithSilence } from '../../../adapters/@types/BoardStateParts.ts';
-import type { FullStatusDocument }      from '../../../adapters/@types/StatusDocument.ts';
-import type { Decision }                from '../../../domain/tracker-model/@types/Decision.ts';
-import type { Draft }                   from '../../../domain/tracker-model/@types/Draft.ts';
-import type { Incident }                from '../../../domain/tracker-model/@types/Incident.ts';
-import type { LogRecord }               from '../../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                from '../../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineSetup }           from '../../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { JobLiveFactsWithSilence }                    from '../../../adapters/@types/BoardStateParts.ts';
+import type { FullStatusDocument }                         from '../../../adapters/@types/StatusDocument.ts';
+import type { Decision }                                   from '../../../domain/tracker-model/@types/Decision.ts';
+import type { Draft }                                      from '../../../domain/tracker-model/@types/Draft.ts';
+import type { Incident }                                   from '../../../domain/tracker-model/@types/Incident.ts';
+import type { LogRecord }                                  from '../../../domain/tracker-model/@types/LogRecord.ts';
+import type { PipelineDraftRecord, PipelineVersionRecord } from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineSetup }                              from '../../../domain/tracker-model/@types/PipelineSetup.ts';
+import { PipelineFromDefinitionUtil }                      from '../../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
 import {
   boardFixture,
   epicFixture,
+  pipelineDefinitionFixture,
+  pipelineDraftFixture,
+  pipelineVersionFixture,
   taskFixture,
   ticketFixture
 } from '../../../testing/BoardFixtures.ts';
@@ -24,14 +28,23 @@ import { liveJobFixture }                      from './LiveJobFixture.ts';
 
 const AT = '2026-11-19T10:00:00+01:00';
 
-export const BOARD_STATE_FIXTURE_PIPELINE: Pipeline = {
-  version: 5,
-  prepare: [{ name: 'install', run: 'bun install' }],
-  gates:   [{ name: 'test', run: 'bun test', network: ['registry.example.com'] }],
-  phases:  { build: ['test'], review: ['test'], merge: ['test'] },
-  review:  { name: 'review', reReview: { thresholdLines: 40 } },
-  agents:  { builder: { model: 'opus', effort: 'high', instructions: [{ kind: 'constitution' }] } },
-};
+/** A rollback of version 1, applied from the API. */
+export const BOARD_STATE_FIXTURE_APPLIED_VERSION: PipelineVersionRecord = pipelineVersionFixture({
+  versionNumber: 2, application: 'rollback', appliedThrough: 'api', rolledBackTo: 1,
+});
+
+/** An open draft on version 2 with one change: the review phase turned off. */
+export const BOARD_STATE_FIXTURE_DRAFT: PipelineDraftRecord = pipelineDraftFixture({
+  baseVersionNumber: 2,
+  revision:          1,
+  definition:        { ...pipelineDefinitionFixture(), reviewPhase: { ...pipelineDefinitionFixture().reviewPhase, enabled: false } },
+  changes:           [{
+    changeNumber: 1, by: 'user', through: 'api', editKinds: ['set-review-phase'], rows: [{ kind: 'phase', phase: 'review' }], at: AT
+  }],
+});
+
+/** The applied version in the shape the setup record's draft still has, which the setup's draft adds a gate to. */
+const APPLIED_PIPELINE_OF_THE_SETUP = PipelineFromDefinitionUtil.pipelineOf(BOARD_STATE_FIXTURE_APPLIED_VERSION.definition, null);
 
 const SETUP: PipelineSetup = {
   formatVersion:   5,
@@ -78,7 +91,7 @@ const SETUP: PipelineSetup = {
     baseBlob:    null,
     revision:    2,
   },
-  draft:         { ...BOARD_STATE_FIXTURE_PIPELINE, gates: [...BOARD_STATE_FIXTURE_PIPELINE.gates, { name: 'lint', run: 'bun run lint' }] },
+  draft:         { ...APPLIED_PIPELINE_OF_THE_SETUP, gates: [...APPLIED_PIPELINE_OF_THE_SETUP.gates, { name: 'lint', run: 'bun run lint' }] },
   draftRevision: 3,
   edits:         [{
     editId: 'E1', by: 'user', field: 'gate:lint', summary: 'Adds the lint gate.', undone: false
@@ -200,7 +213,7 @@ export function boardDocumentSourceFixture(): BoardDocumentSource {
     ],
     epics:         [epicFixture()],
     drafts:        [DRAFT],
-    pipeline:      BOARD_STATE_FIXTURE_PIPELINE,
+    pipeline:      APPLIED_PIPELINE_OF_THE_SETUP,
     pipelineSetup: { verdict: 'readable', setup: SETUP },
   });
   progress.jobs = [liveJobFixture({ id: 'J1', ticketIds: ['002'], interruption: 'network-outage' })];
@@ -231,8 +244,12 @@ export function boardDocumentSourceFixture(): BoardDocumentSource {
     agentTakesPictures: true,
     agent:              { ...EXAMPLE_AGENT_FACTS },
     pipelineSources:    {
-      pipelineReading:      { verdict: 'readable', pipeline: BOARD_STATE_FIXTURE_PIPELINE },
-      pipelineFileText:     `${JSON.stringify(BOARD_STATE_FIXTURE_PIPELINE)}\n`,
+      pipelineRecords: {
+        versionsReading:      { verdict: 'readable', versions: [pipelineVersionFixture(), BOARD_STATE_FIXTURE_APPLIED_VERSION] },
+        draftReading:         { verdict: 'readable', draft: BOARD_STATE_FIXTURE_DRAFT },
+        boardSettingsReading: { verdict: 'absent' },
+      },
+      pipelineFileText:     `${JSON.stringify(BOARD_STATE_FIXTURE_APPLIED_VERSION)}\n`,
       pipelineSetupReading: { verdict: 'readable', setup: SETUP },
       gateProfilesReading:  { verdict: 'absent' },
       mainLine:             null,

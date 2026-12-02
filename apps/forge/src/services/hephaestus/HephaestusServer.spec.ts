@@ -107,6 +107,7 @@ function streamRoutesOf(broker: EventBroker, profileOutputOf: HephaestusRoutes['
     started:         () => true,
     command:         neverCalled,
     ticketDocuments: neverCalled,
+    pipelineRecord:  neverCalled,
     onNudge:         neverCalled,
     state:           neverCalled,
     board:           neverCalled,
@@ -227,6 +228,9 @@ const VERSIONED_ENDPOINTS = [
   'pictures',
   'pictures/{pictureId}',
   'tickets/{ticketId}/documents',
+  'pipeline/versions',
+  'pipeline/versions/{versionNumber}',
+  'pipeline/draft',
 ];
 const EXAMPLE_PICTURE_ID = 'a'.repeat(64);
 
@@ -270,6 +274,7 @@ function versionedRoutesOf(started: () => boolean): HephaestusRoutes {
     ticketDocuments: (ticketReference) => (ticketReference === '004'
       ? { status: 200, body: { ticketId: '004', documents: [], effectReadings: [] } }
       : { status: 404, body: { refusal: 'ticket-has-no-documents', fields: { ticketId: ticketReference }, text: `Example sentence for #${ticketReference}` } }),
+    pipelineRecord: (request) => ({ status: 200, body: request }),
   } as Partial<HephaestusRoutes> as HephaestusRoutes;
 }
 
@@ -357,6 +362,9 @@ describe('the versioned paths', () => {
       { endpoint: 'pictures', method: 'POST', body: [1, 2, 3] },
       { endpoint: 'pictures/{pictureId}', values: { pictureId: EXAMPLE_PICTURE_ID } },
       { endpoint: 'tickets/{ticketId}/documents', values: { ticketId: '004' } },
+      { endpoint: 'pipeline/versions' },
+      { endpoint: 'pipeline/versions/{versionNumber}', values: { versionNumber: '2' } },
+      { endpoint: 'pipeline/draft' },
     ];
     for (const {
       endpoint, values = {}, method, body

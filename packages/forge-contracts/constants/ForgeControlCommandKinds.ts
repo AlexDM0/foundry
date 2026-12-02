@@ -1,12 +1,13 @@
 /**
- * Every command kind a client may send to `POST /api/v3/commands`: the control kinds of `ForgeControlCommand`, then the board kinds of
- * `ForgeBoardCommand`, then the ticket document kinds of `ForgeTicketDocumentCommand` from forge 4.2, each in its contract's order. A kind
- * the forge takes only from its own command line is in none of them.
+ * Every command kind a client may send to `POST /api/v3/commands`: the kinds of `ForgeControlCommand`, `ForgeBoardCommand`,
+ * `ForgeTicketDocumentCommand` (forge 4.2) and `ForgePipelineRecordCommand` (forge 6.0), each in its contract's order. A kind the forge
+ * takes only from its own command line is in none of them.
  */
 import type { ForgeBoardCommand, ForgeTicketDocumentCommand } from '../@types/BoardCommand.ts';
 import type { ForgeControlCommand }                           from '../@types/ForgeControlCommand.ts';
+import type { ForgePipelineRecordCommand }                    from '../@types/PipelineRecordDocuments.ts';
 
-export type ForgeClientCommandKind = (ForgeControlCommand | ForgeBoardCommand | ForgeTicketDocumentCommand)['kind'];
+export type ForgeClientCommandKind = (ForgeControlCommand | ForgeBoardCommand | ForgeTicketDocumentCommand | ForgePipelineRecordCommand)['kind'];
 
 export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Object.freeze([
   'hephaestus-pause',
@@ -72,4 +73,9 @@ export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Ob
   'ticket-document-approve',
   'ticket-document-effect-read',
   'ticket-document-turn-stop',
+  'pipeline-edit',
+  'pipeline-edit-check',
+  'pipeline-update',
+  'pipeline-discard',
+  'pipeline-rollback',
 ]);
