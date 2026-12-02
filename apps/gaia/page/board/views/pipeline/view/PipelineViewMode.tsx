@@ -1,6 +1,7 @@
 /**
- * View mode: the applied version of the pipeline, read only, or an earlier version under its strip. The head's title, the four phases, and
- * the footer with the note of the applied version and its draft, "More for this pipeline" and the button that opens edit mode.
+ * View mode: the applied version of the pipeline, read only, or an earlier version under its strip. The head's title with "Artifacts", the
+ * four phases, the footer with the note of the applied version and its draft, "More for this pipeline" and the button that opens edit
+ * mode, and the Artifacts panel, whose names fold a step's Details open.
  */
 import { useEffect, useState }               from 'react';
 import type { BoardPipelineVersionDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
@@ -11,16 +12,18 @@ import type { BoardClock }         from '../../../shared/BoardClock.ts';
 import { useBoardNavigation }      from '../../../shared/routing/BoardRouteLinks.ts';
 import { TimeUtil }                from '../../../utils/TimeUtil.ts';
 import { MoreForThisPipelineMenu } from '../MoreForThisPipelineMenu.tsx';
+import type { ShownPipelineRow }   from '../PipelinePhases.tsx';
 import {
   usePaintedPipelineScreen,
   useVersionReading,
   useVersionsReading,
   type RecordReading
 } from '../PipelineRecordReading.ts';
-import type { PipelineViewFacts }                from '../PipelineViewModel.ts';
-import { EarlierVersionStrip }                   from './EarlierVersionStrip.tsx';
-import { ViewModeModel, type StampSurroundings } from './ViewModeModel.ts';
-import { ViewModePhases }                        from './ViewModePhases.tsx';
+import type { PipelineViewFacts }                                  from '../PipelineViewModel.ts';
+import { ArtifactsPanel, ArtifactsPanelButton, useArtifactsPanel } from '../panels/ArtifactsPanel.tsx';
+import { EarlierVersionStrip }                                     from './EarlierVersionStrip.tsx';
+import { ViewModeModel, type StampSurroundings }                   from './ViewModeModel.ts';
+import { ViewModePhases }                                          from './ViewModePhases.tsx';
 
 const PAGE_TITLE = 'Your pipeline';
 
@@ -83,6 +86,8 @@ function ReadableViewMode({
   const earlier = useEarlierVersion(earlierNumber);
   const earlierVersion = earlier.state === 'read' && typeof earlier.reading !== 'string' ? earlier.reading : null;
   const shownDefinition = earlierNumber === null ? applied.definition : earlierVersion?.definition ?? null;
+  const artifactsPanel = useArtifactsPanel();
+  const [shownRow, setShownRow] = useState<ShownPipelineRow | null>(null);
   const footer = earlierNumber === null
     ? (
       <ActionBar
@@ -100,7 +105,10 @@ function ReadableViewMode({
   return (
     <>
       <div className="board-pipeline-view-main">
-        <Text typeRole="display" element="h2">{PAGE_TITLE}</Text>
+        <div className="board-pipeline-view-head">
+          <Text typeRole="display" element="h2">{PAGE_TITLE}</Text>
+          {shownDefinition === null ? null : <ArtifactsPanelButton panel={artifactsPanel} />}
+        </div>
         {earlierNumber === null
           ? null
           : (
@@ -122,9 +130,18 @@ function ReadableViewMode({
           )}
         {shownDefinition === null
           ? null
-          : <ViewModePhases key={`phases-${String(earlierNumber ?? 'applied')}`} phases={ViewModeModel.phasesOf(shownDefinition)} />}
+          : <ViewModePhases key={`phases-${String(earlierNumber ?? 'applied')}`} phases={ViewModeModel.phasesOf(shownDefinition)} shownRow={shownRow} />}
       </div>
       <div className="board-pipeline-view-footer">{footer}</div>
+      {artifactsPanel.state === 'closed' || shownDefinition === null
+        ? null
+        : (
+          <ArtifactsPanel
+            definition={shownDefinition}
+            panel={artifactsPanel}
+            onShowRow={(rowKey) => setShownRow({ rowKey, serial: (shownRow?.serial ?? 0) + 1 })}
+          />
+        )}
     </>
   );
 }

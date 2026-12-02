@@ -1,7 +1,7 @@
 /**
- * Edit mode: the draft, or a copy of the applied version until the first change opens one. The head's title and the draft's tag, the
- * four phases with their settings and the approvals' switches, each change one command of the draft, and the footer with "More for
- * this pipeline", "Discard changes", which asks in place, and "Update pipeline", the one primary.
+ * Edit mode: the draft, or a copy of the applied version until the first change opens one. The head's title, the draft's tag and
+ * "Artifacts"; the four phases with their settings and switches, each change one command of the draft; the footer with "More for this
+ * pipeline", "Discard changes", which asks in place, and "Update pipeline"; the Artifacts panel, whose "Change" opens the storage dialog.
  */
 import { useEffect, useRef, useState } from 'react';
 import type {
@@ -21,22 +21,24 @@ import {
   Text
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
 
-import type { BoardCommandResult }   from '../../../api/BoardCommandClient.ts';
-import type { BoardClock }           from '../../../shared/BoardClock.ts';
-import { CommandButton }             from '../../../shared/commands/CommandButton.tsx';
-import { useControlCommandSequence } from '../../../shared/commands/ControlCommandSender.ts';
-import { useBoardNavigation }        from '../../../shared/routing/BoardRouteLinks.ts';
-import { TimeUtil }                  from '../../../utils/TimeUtil.ts';
-import { MoreForThisPipelineMenu }   from '../MoreForThisPipelineMenu.tsx';
-import { PipelinePhases }            from '../PipelinePhases.tsx';
+import type { BoardCommandResult }               from '../../../api/BoardCommandClient.ts';
+import type { BoardClock }                       from '../../../shared/BoardClock.ts';
+import { CommandButton }                         from '../../../shared/commands/CommandButton.tsx';
+import { useControlCommandSequence }             from '../../../shared/commands/ControlCommandSender.ts';
+import { useBoardNavigation }                    from '../../../shared/routing/BoardRouteLinks.ts';
+import { TimeUtil }                              from '../../../utils/TimeUtil.ts';
+import { MoreForThisPipelineMenu }               from '../MoreForThisPipelineMenu.tsx';
+import { PipelinePhases, type ShownPipelineRow } from '../PipelinePhases.tsx';
 import {
   type RecordReading,
   useDraftReading,
   usePaintedPipelineScreen,
   useVersionsReading
 } from '../PipelineRecordReading.ts';
-import { PipelineViewModel, type PipelineViewFacts } from '../PipelineViewModel.ts';
-import type { PipelineRowSwitch }                    from '../parts/PipelineRow.tsx';
+import { PipelineViewModel, type PipelineViewFacts }               from '../PipelineViewModel.ts';
+import { ArtifactsPanel, ArtifactsPanelButton, useArtifactsPanel } from '../panels/ArtifactsPanel.tsx';
+import type { PipelineRowSwitch }                                  from '../parts/PipelineRow.tsx';
+import { StorageDialog }                                           from '../storage/StorageDialog.tsx';
 import {
   ViewModeModel,
   type StampSurroundings,
@@ -159,9 +161,13 @@ interface ReadableEditModeProps {
   readonly applied:      BoardPipelineVersionDocument;
   readonly standing:     BoardPipelineDraftStandingDocument;
   readonly surroundings: StampSurroundings;
+  /** How many tickets the board has: a board that has any asks once before another storage goes into the draft. */
+  readonly ticketCount:  number;
 }
 
-function ReadableEditMode({ applied, standing, surroundings }: ReadableEditModeProps) {
+function ReadableEditMode({
+  applied, standing, surroundings, ticketCount
+}: ReadableEditModeProps) {
   const navigateTo = useBoardNavigation();
   const painted = usePaintedPipelineScreen();
   const [draftAnEditLeft, setDraftAnEditLeft] = useState<DraftAnEditLeft | null>(null);
@@ -196,6 +202,9 @@ function ReadableEditMode({ applied, standing, surroundings }: ReadableEditModeP
     void update.sendCommands([EditModeModel.updateCommand]);
   };
   const definition = shown.state === 'shown' ? shown.draft.definition : applied.definition;
+  const artifactsPanel = useArtifactsPanel();
+  const [shownRow, setShownRow] = useState<ShownPipelineRow | null>(null);
+  const [storageDialogIsOpen, setStorageDialogIsOpen] = useState(painted.storageDialog !== undefined);
   const footerLine = lastSent === 'update' ? update.refusal : edits.refusal;
   const failureWords = lastSent === 'update' ? 'Not updated' : 'Not changed';
   return (
@@ -204,6 +213,7 @@ function ReadableEditMode({ applied, standing, surroundings }: ReadableEditModeP
         <div className="board-pipeline-edit-head">
           <Text typeRole="display" element="h2">{PAGE_TITLE}</Text>
           <Tag tone="neutral" text={EditModeModel.draftTagOf(shown, applied.versionNumber)} />
+          <ArtifactsPanelButton panel={artifactsPanel} />
         </div>
         {shown.state === 'unreadable'
           ? <p className="board-pipeline-edit-notice" role="status">{`The draft cannot be read: ${shown.reason}. Discard it to change the pipeline again.`}</p>
@@ -216,6 +226,7 @@ function ReadableEditMode({ applied, standing, surroundings }: ReadableEditModeP
               phases={ViewModeModel.phasesOf(definition)}
               headEndOf={draftCanChange ? (phase) => <PhaseSetting phase={phase} definition={definition} sendEdit={sendEdit} /> : settingTextOf}
               {...(draftCanChange ? { switchOf: (row: ViewRow) => approvalSwitchOf(row, sendEdit) } : {})}
+              shownRow={shownRow}
             />
           )}
       </div>
@@ -254,6 +265,29 @@ function ReadableEditMode({ applied, standing, surroundings }: ReadableEditModeP
           )}
         />
       </div>
+      {artifactsPanel.state === 'closed'
+        ? null
+        : (
+          <ArtifactsPanel
+            definition={definition}
+            panel={artifactsPanel}
+            onShowRow={(rowKey) => setShownRow({ rowKey, serial: (shownRow?.serial ?? 0) + 1 })}
+            {...(draftCanChange ? { onChangeStorage: () => setStorageDialogIsOpen(true) } : {})}
+          />
+        )}
+      {storageDialogIsOpen
+        ? (
+          <StorageDialog
+            inUseAdapterId={definition.ticketArtifactStorage.adapterId}
+            ticketCount={ticketCount}
+            onClose={() => setStorageDialogIsOpen(false)}
+            onStore={(adapterId) => {
+              setStorageDialogIsOpen(false);
+              sendEdit({ kind: 'set-ticket-artifact-storage', adapterId });
+            }}
+          />
+        )
+        : null}
     </>
   );
 }
@@ -265,7 +299,7 @@ export function PipelineEditMode({ facts, clock }: PipelineEditModeProps) {
   const surroundings: StampSurroundings = { now: clock.now(), slices: TimeUtil.timestampSlicesOf(facts) };
   return (
     <div className="board-pipeline-view">
-      <ReadableEditMode applied={appliedVersion.version} standing={draft} surroundings={surroundings} />
+      <ReadableEditMode applied={appliedVersion.version} standing={draft} surroundings={surroundings} ticketCount={facts.page.tickets.length} />
     </div>
   );
 }
