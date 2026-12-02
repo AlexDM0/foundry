@@ -39,6 +39,7 @@ network: "api.example.com, cdn.example.com"
 filedByJob: "J12"
 contentHash: "5f1d3c9a0b7e2468"
 task: 17
+pipelineVersion: 2
 ---
 # 003 — Double-click a role to edit it
 
@@ -64,6 +65,7 @@ task: 17
 | `filedByJob` | only on a ticket a job filed | the id of the job whose Hatch filed it, written `"J12"`, stamped by Hephaestus from the Hatch folder's job, never from the request |
 | `contentHash` | once the ticket was committed | the hash (64-bit FNV-1a, 16 hex digits) of the title and body kept when the ticket became committed, and moved by forge's own records in the body (the Handoff, a review, waived items, an answer); absent on a draft and on a ticket ready for review. The title and body read are always the kept ones, so a change of the file's text is undone at the next write. Any other value makes the file malformed. |
 | `task` | always | the row's id as an unquoted integer, or `null` for a draft, and for a low ticket filed before install version 17 and never started; a quoted `task` makes the file malformed |
+| `pipelineVersion` | always; required | the number of the pipeline version applied when the ticket was filed, an unquoted integer from 1, or `null` when none was applied; written once at filing and never again. A ticket file without it was written by an earlier forge and is refused; a quoted value or one below 1 makes the file malformed |
 
 **The frontmatter is a deliberately small YAML subset.** One `key: value` per line, split at the
 first `': '`, so `title: Fix: the thing` keeps its second colon; `key:` alone is an empty value.
