@@ -33,7 +33,7 @@ function EditedDelivers({ events }: { readonly events: string[] }) {
     <DeliversField
       entries={entries}
       onChange={(index, entry) => {
-        events.push(`change ${String(index)} ${entry.expects} ${String(entry.atMost)}`);
+        events.push(`change ${String(index)} ${entry.expects} ${String(entry.atMost)}${entry.refusedAtMostText === undefined ? '' : ` refused ${entry.refusedAtMostText}`}`);
         setEntries(entries.map((kept, keptIndex) => (keptIndex === index ? entry : kept)));
       }}
       onAdd={() => setEntries([...entries, { fileName: '', expects: 'exactly-one' }])}
@@ -60,7 +60,7 @@ describe('Delivers', () => {
     expect(events).toEqual(['remove 1', 'change 0 any-number undefined']);
   });
 
-  test('"at most" takes a whole number of at least one or empty, and refuses anything else as typed, keeping the last limit', () => {
+  test('"at most" takes a whole number of at least one or empty, and refuses anything else as typed, handing the refusal up beside the last limit', () => {
     const events: string[] = [];
     render(<EditedDelivers events={events} />);
     const atMostField = screen.getByRole('textbox', { name: 'at most' }) as HTMLInputElement;
@@ -74,7 +74,13 @@ describe('Delivers', () => {
     expect(looksAfterTyping('3.5')).toEqual(['3.5', true, 'alert']);
     expect(looksAfterTyping('5')).toEqual(['5', false, null]);
     expect(looksAfterTyping('')).toEqual(['', false, null]);
-    expect(events).toEqual(['change 1 at-least-one 5', 'change 1 at-least-one undefined']);
+    expect(events).toEqual([
+      'change 1 at-least-one 3 refused 0',
+      'change 1 at-least-one 3 refused 2x',
+      'change 1 at-least-one 3 refused 3.5',
+      'change 1 at-least-one 5',
+      'change 1 at-least-one undefined'
+    ]);
   });
 
   test('a refused file name is invalid and described by its alert', () => {

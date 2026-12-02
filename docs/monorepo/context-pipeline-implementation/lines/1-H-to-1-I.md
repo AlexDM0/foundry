@@ -18,11 +18,13 @@
    - `ArtifactListControl`: `label`, `entries` (`{ fileName, deliveredBy, signOffNote? }[]`; `signOffNote` is the whole suffix, such
      as " · at least one"), `onRemove(fileName)`, `menuLabel`, `before` (`{ fileName, source, state: 'add' | 'added' | { movesFrom }
      }[]`), `after` (`{ fileName, source }[]`, held back by their group), `onPick(fileName)`, `emptyLine`.
-   - `DeliversField`: `entries` (`{ fileName, expects: 'exactly-one' | 'at-least-one' | 'any-number', atMost?, refusal? }[]`),
+   - `DeliversField`: `entries` (`{ fileName, expects: 'exactly-one' | 'at-least-one' | 'any-number', atMost?, refusal?,
+     refusedAtMostText? }[]`),
      `onChange(index, entry)`, `onAdd()` (the caller appends an empty row; the part moves the focus to its name), `onAddNamed(fileName)`,
      `onRemove(index)`, `namedButMissing`, `listedButUnnamed`, `aboutFileNames` (the help text behind "About file names"). "at most"
-     hands on a whole number of at least one, or no `atMost` when emptied; any other text stays as typed under the part's own
-     refusal, and the entry keeps its last accepted limit, so a dialog that saves should not save while that refusal shows.
+     hands on a whole number of at least one, or no `atMost` when emptied; any other text comes back through `onChange` as the
+     entry's `refusedAtMostText`, drawn as typed under the part's own refusal while `atMost` keeps the last accepted limit. The caller
+     stores the entry as handed, and a dialog does not save while any entry carries `refusedAtMostText` (a `disabledReason` on its primary).
    - `NetworkControl`: `reachesNetwork`, `domains`, `onToggle`, `onAddDomain`, `onRemoveDomain`, `refusal?` (an alert that describes
      the domains).
    - `WhenItSaysNo`: `variant` (`hook` | `gate-step`), `choice` (`never-blocks` | `returns-the-work` | `halts-for-you`), `returnCount`,

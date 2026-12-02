@@ -7,7 +7,6 @@ import {
   useEffect,
   useId,
   useRef,
-  useState,
   type ReactNode
 } from 'react';
 
@@ -25,12 +24,14 @@ import {
 export type DeliveredCount = 'exactly-one' | 'at-least-one' | 'any-number';
 
 export interface DeliveredFile {
-  readonly fileName: string;
-  readonly expects:  DeliveredCount;
+  readonly fileName:           string;
+  readonly expects:            DeliveredCount;
   /** The most it may deliver, for the open counts; absent, no limit. */
-  readonly atMost?:  number;
+  readonly atMost?:            number;
   /** Why the file name is refused, drawn under its row. */
-  readonly refusal?: string;
+  readonly refusal?:           string;
+  /** The "at most" as typed while refused; `atMost` keeps the last accepted limit, and a dialog does not save while this is present. */
+  readonly refusedAtMostText?: string;
 }
 
 export interface DeliversFieldProps {
@@ -73,6 +74,7 @@ function atMostText(atMost: number | undefined): string {
   return atMost === undefined ? '' : String(atMost);
 }
 
+/** The entry with neither a limit nor a refused "at most". */
 function withoutAtMost(entry: DeliveredFile): DeliveredFile {
   return { fileName: entry.fileName, expects: entry.expects, ...(entry.refusal === undefined ? {} : { refusal: entry.refusal }) };
 }
@@ -92,19 +94,17 @@ function DeliveredRow({
   const refusalElementId = useId();
   const atMostRefusalElementId = useId();
   const refusalDescribes = entry.refusal === undefined ? {} : { invalid: true, describedBy: refusalElementId };
-  // A refused text stays as typed under its refusal, and the entry keeps its last accepted limit.
-  const [refusedAtMostText, setRefusedAtMostText] = useState<string | null>(null);
+  const { refusedAtMostText } = entry;
   const atMostChange = (typed: string) => {
     const reading = typedAtMostOf(typed);
-    setRefusedAtMostText(reading.kind === 'refused' ? typed : null);
+    if (reading.kind === 'refused') onChange(index, { ...entry, refusedAtMostText: typed });
     if (reading.kind === 'no-limit') onChange(index, withoutAtMost(entry));
-    if (reading.kind === 'limit') onChange(index, { ...entry, atMost: reading.atMost });
+    if (reading.kind === 'limit') onChange(index, { ...withoutAtMost(entry), atMost: reading.atMost });
   };
   const chooseExpects = (expects: DeliveredCount) => {
-    if (expects === 'exactly-one') setRefusedAtMostText(null);
     onChange(index, expects === 'exactly-one' ? withoutAtMost({ ...entry, expects }) : { ...entry, expects });
   };
-  const atMostRefusalDescribes = refusedAtMostText === null ? {} : { invalid: true, describedBy: atMostRefusalElementId };
+  const atMostRefusalDescribes = refusedAtMostText === undefined ? {} : { invalid: true, describedBy: atMostRefusalElementId };
   return (
     <li className="board-pipeline-delivers-entry">
       <div className="board-pipeline-delivers-line">
@@ -138,7 +138,7 @@ function DeliveredRow({
         <IconButton glyph="close" accessibleName={`Remove ${entry.fileName}`} onPress={() => onRemove(index)} />
       </div>
       {entry.refusal === undefined ? null : <p id={refusalElementId} className="board-pipeline-delivers-refusal" role="alert">{entry.refusal}</p>}
-      {refusedAtMostText === null
+      {refusedAtMostText === undefined
         ? null
         : <p id={atMostRefusalElementId} className="board-pipeline-delivers-refusal" role="alert">{AT_MOST_REFUSAL}</p>}
       {isUnnamed
