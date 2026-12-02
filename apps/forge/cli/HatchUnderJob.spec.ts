@@ -126,10 +126,6 @@ const ARGUMENTS_OF_KIND: { readonly [Kind in RelayedControlCommandKind]: readonl
   'pipeline-setup-resume':      ['pipeline', 'resume', 'S1'],
   'pipeline-setup-answer':      ['pipeline', 'answer', 'S1', 'Q1', 'a'],
   'pipeline-constitution-edit': ['pipeline', 'constitution', 'S1', '--revision', '2', '--sources', 'contributing,research'],
-  'pipeline-update-start':      ['pipeline', 'update'],
-  'pipeline-draft-edit':        ['pipeline', 'edit', 'S1', '--revision', '3', '--set', 'gate:test={"name": "test", "run": "bun test"}'],
-  'pipeline-draft-undo':        ['pipeline', 'undo', 'S1', 'E1'],
-  'pipeline-draft-discard':     ['pipeline', 'discard', 'S1'],
   'gate-profile-start':         ['pipeline', 'profile', 'test', 'merge', 'S1'],
   'gate-profile-stop':          ['pipeline', 'profile-stop', 'P1'],
   'pipeline-apply':             ['pipeline', 'apply', 'S1', '--revision', '3', '--resume'],
@@ -175,6 +171,7 @@ const ARGUMENTS_OF_READ_ONLY_VERB: Readonly<Record<string, readonly string[]>> =
   'job show':           ['job', 'show', 'J7'],
   'job attach':         ['job', 'attach', 'J7', '--json'],
   'gate list':          ['gate', 'list', '--json'],
+  'pipeline versions':  ['pipeline', 'versions', '--json'],
 };
 
 let repositoryDirectory = '';

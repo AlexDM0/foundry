@@ -31,7 +31,7 @@ export function agentSetupNamingOf(commandArguments: ArgumentParser, context: Co
   return { naming: { setupId: setupIdOf(commandArguments.positionalsBeforeSeparator()[VERB_WORD_COUNT], usage) }, consumed: VERB_WORD_COUNT + 1 };
 }
 
-async function payloadTextOf(commandArguments: ArgumentParser, context: CommandContext, consumed: number, usage: string): Promise<string> {
+export async function payloadTextOf(commandArguments: ArgumentParser, context: CommandContext, consumed: number, usage: string): Promise<string> {
   const file = commandArguments.option('file');
   if (file === undefined) {
     if (commandArguments.positionalsBeforeSeparator().length > consumed) refuseUsage('Write the payload as JSON after --.', usage);

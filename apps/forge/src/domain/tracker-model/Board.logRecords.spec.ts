@@ -15,9 +15,8 @@ const RECORD_KIND_COUNT = Object.keys(LOG_RECORD_SCHEMA).length - RETIRED_LOG_RE
 
 /**
  * Six kinds are logged twice (`draft-claimed`, `draft-opened`, `ticket-held`, `pipeline-approval-set`, `gate-profile-requested`,
- * `pipeline-setup-opened`) and four three times (`decision-opened`, `incident-opened`, `job-launched`, `job-ended`), each repeat storing
- * different fields or reaching a state the first record closes off; `pipeline-version-applied` follows each of the five `gate` verbs
- * that change the pipeline.
+ * `pipeline-setup-opened`), four three times (`decision-opened`, `incident-opened`, `job-launched`, `job-ended`) and
+ * `pipeline-version-applied` five times, once per `gate` verb that changes the pipeline, each repeat storing different fields.
  */
 const RECORD_COUNT = RECORD_KIND_COUNT + 6 + 8 + 4;
 

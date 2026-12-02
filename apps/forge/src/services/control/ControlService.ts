@@ -18,6 +18,7 @@ import { HEPHAESTUS_CONTROLS }                                       from './Hep
 import { INCIDENT_CONTROLS }                                         from './IncidentControls.ts';
 import { JOB_CONTROLS }                                              from './JobControls.ts';
 import { PIPELINE_AGENT_CONTROLS }                                   from './PipelineAgentControls.ts';
+import { PIPELINE_DRAFT_CONTROLS }                                   from './PipelineDraftControls.ts';
 import { PIPELINE_SETUP_CONTROLS }                                   from './PipelineSetupControls.ts';
 import { REPAIR_CONTROLS }                                           from './RepairControls.ts';
 import { RESUME_CONTROLS }                                           from './ResumeControls.ts';
@@ -42,6 +43,7 @@ const CONTROL_APPLIERS = {
   ...AIRLOCK_CONTROLS,
   ...TRACK_CONTROLS,
   ...PIPELINE_SETUP_CONTROLS,
+  ...PIPELINE_DRAFT_CONTROLS,
   ...GATE_PROFILE_CONTROLS,
   ...PIPELINE_AGENT_CONTROLS,
   ...BOARD_LIFETIME_CONTROLS,

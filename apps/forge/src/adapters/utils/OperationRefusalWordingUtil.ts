@@ -587,7 +587,7 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         + `${detail.appliedVersionNumber === null ? 'no version' : `version ${detail.appliedVersionNumber}`} is applied now. ${NOTHING_WAS_WRITTEN}`
         + adviceFor(channel, ` Discard it with \`${PRODUCT_NAMES.PROGRAM} pipeline discard\` and edit again.`, ' Discard the changes and edit again.');
     case 'pipeline-draft-refused':
-      return `The pipeline's draft would not be a pipeline forge can run: ${PipelineProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN}`;
+      return `The pipeline's draft would not be a pipeline the board can run: ${PipelineProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN}`;
     case 'unknown-pipeline-version':
       return `There is no pipeline version ${detail.versionNumber}: `
         + `${detail.versionNumbers.length === 0 ? 'none is applied' : `the versions are ${detail.versionNumbers.join(', ')}`}. ${NOTHING_WAS_WRITTEN}`;
@@ -595,7 +595,7 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `Version ${detail.versionNumber} is the applied pipeline already. ${NOTHING_WAS_WRITTEN}`;
     case 'names-more-than-one-gate':
       return `${detail.gateIds.length} gates are named ${detail.name}: ${detail.gateIds.join(', ')}. ${NOTHING_WAS_WRITTEN}`
-        + adviceFor(channel, ' Rename one in Gaia\'s edit mode, or edit the draft by id with `' + PRODUCT_NAMES.PROGRAM + ' pipeline edit`.', '');
+        + adviceFor(channel, ' Rename one first, or edit the draft by id with `' + PRODUCT_NAMES.PROGRAM + ' pipeline edit`.', ' Rename one first.');
     case 'names-more-than-one-prepare-step':
       return `${detail.prepareStepIds.length} prepare steps are named ${detail.name}: ${detail.prepareStepIds.join(', ')}. ${NOTHING_WAS_WRITTEN}`
         + adviceFor(channel, ' Edit the draft by id with `' + PRODUCT_NAMES.PROGRAM + ' pipeline edit`.', '');

@@ -3,6 +3,7 @@
  * of main's `CONSTITUTION.md`, which Hephaestus's instruction files own, and the live Hephaestus of a board with the effect readings only it
  * runs, which only the caller's process can judge.
  */
+import type { AppliedThrough } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type {
   ConstitutionSources,
   MainConstitutionReading,
@@ -70,4 +71,6 @@ export interface ControlContext {
   effectReadings?:          EffectReadingSource;
   /** Words the ticket a track's Merge to main or Bring main in files; absent where no track command applies (a relayed request). */
   trackMergeTicketWording?: TrackMergeTicketWording;
+  /** Where the command came from, which a pipeline version records; absent is the command line, a relayed verb's too. */
+  commandChannel?:          AppliedThrough;
 }

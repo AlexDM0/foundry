@@ -1,11 +1,11 @@
-/** `pipeline update` opens an update record on the stored pipeline, which a later Apply replaces. */
+/** `pipeline update` applies the pipeline's one draft as the next version and removes it, recorded as applied from the command line. */
 import type { CommandContext } from '../CommandContext.ts';
 import type { ArgumentParser } from '../arguments/ArgumentParser.ts';
-import { applySetupCommand }   from './SetupCommandLine.ts';
+import { applyDraftCommand }   from './DraftCommandLine.ts';
 import { PIPELINE_USAGE }      from './constants/PipelineUsage.ts';
 
-export async function startPipelineUpdate(commandArguments: ArgumentParser, context: CommandContext): Promise<void> {
+export async function updatePipeline(commandArguments: ArgumentParser, context: CommandContext): Promise<void> {
   commandArguments.rejectUnknownOptions(['json'], PIPELINE_USAGE.update);
   commandArguments.rejectExtraPositionals(1, PIPELINE_USAGE.update);
-  await applySetupCommand(commandArguments, context, { kind: 'pipeline-update-start' });
+  await applyDraftCommand(commandArguments, context, { kind: 'pipeline-update' });
 }

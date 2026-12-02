@@ -136,22 +136,50 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
     expect(storedSetup().constitution).toMatchObject({ markdown: '', revision: 2 });
   });
 
-  test('pipeline edit sets several fields in one move, pipeline undo takes one back unless that leaves no valid pipeline, and discard all', async () => {
+  test('edit opens the draft on the applied version, update applies it next, discard drops one, and rollback applies an earlier version next', async () => {
+    await run(['gate', 'none']);
+
+    const edited = JSON.parse((await run(['pipeline', 'edit', '--revision', '0', '--json', '--', '{"kind": "set-review-phase", "enabled": true}'])).outputText()) as {
+      draft: { baseVersionNumber: number; revision: number; changes: { changeNumber: number; editKinds: string[]; through: string }[] };
+    };
+    expect(edited.draft).toMatchObject({ baseVersionNumber: 1, revision: 1, changes: [{ changeNumber: 1, editKinds: ['set-review-phase'], through: 'command-line' }] });
+    expect(JSON.parse((await run(['pipeline', 'versions', '--json'])).outputText())).toMatchObject({ draft: { baseVersionNumber: 1, revision: 1, changeCount: 1 } });
+
+    const stale = await runWithExitCode(['pipeline', 'edit', '--revision', '0', '--', '{"kind": "set-ticket-route", "route": "spec-then-plan"}']);
+    expect([stale.exitCode, stale.context.errorText()]).toEqual([1, expect.stringContaining('at revision 1, not 0')]);
+
+    await run(['pipeline', 'update']);
+    const afterUpdate = JSON.parse((await run(['pipeline', 'versions', '--json'])).outputText()) as { versions: unknown[]; draft: unknown };
+    expect(afterUpdate.versions).toMatchObject([{ versionNumber: 1 }, {
+      versionNumber: 2, application: 'update-pipeline', appliedThrough: 'command-line', appliedBy: 'USER'
+    }]);
+    expect(afterUpdate.draft).toBeNull();
+    expect(existsSync(localStoreLayoutOf(workspacePathsFor(repositoryDirectory)).pipelineDraftRecordPath)).toBe(false);
+
+    const unchanged = await runWithExitCode(['pipeline', 'update']);
+    expect([unchanged.exitCode, unchanged.context.errorText()]).toEqual([1, expect.stringContaining('has no draft')]);
+
+    const twoEdits = [{ kind: 'set-review-phase', enabled: false }, { kind: 'set-code-approver', codeApprover: 'you-approve-the-code' }];
+    await run(['pipeline', 'edit', '--revision', '0', '--', JSON.stringify(twoEdits)]);
+    expect((await run(['pipeline', 'discard'])).outputText()).toContain('Pipeline draft dropped with 1 change');
+
+    await run(['pipeline', 'rollback', '1']);
+    const rolledBack = JSON.parse((await run(['pipeline', 'versions', '--json'])).outputText()) as { versions: unknown[] };
+    expect(rolledBack.versions).toMatchObject([{ versionNumber: 1 }, { versionNumber: 2 }, { versionNumber: 3, application: 'rollback', rolledBackTo: 1 }]);
+    expect(JSON.parse((await run(['gate', 'list', '--json'])).outputText())).not.toHaveProperty('review');
+    const toTheApplied = await runWithExitCode(['pipeline', 'rollback', '3']);
+    expect([toTheApplied.exitCode, toTheApplied.context.errorText()]).toEqual([1, expect.stringContaining('Version 3 is the applied pipeline already')]);
+  });
+
+  test('pipeline edit is refused beside an open setup record, whose draft its own Apply applies', async () => {
     await setupAtDesign();
-
-    await run(['pipeline', 'edit', 'S1', '--revision', '0', '--set', 'gate:test={"name": "test", "run": "bun test"}', '--set', 'phase-order:build=["test"]']);
-    expect(storedSetup()).toMatchObject({ draftRevision: 1, draft: { gates: [{ name: 'test', run: 'bun test' }], phases: { build: ['test'] } } });
-
     const before = storedFiles();
-    const refused = await runWithExitCode(['pipeline', 'undo', 'S1', 'e2']);
-    expect(refused.exitCode, 'the gate would run in no phase').toBe(1);
+
+    const refused = await runWithExitCode(['pipeline', 'edit', '--revision', '0', '--', '{"kind": "set-review-phase", "enabled": true}']);
+
+    expect(refused.exitCode).toBe(1);
+    expect(refused.context.errorText()).toContain('S1');
     expect(storedFiles()).toEqual(before);
-
-    await run(['pipeline', 'undo', 'S1', 'e1']);
-    expect(storedSetup()).toMatchObject({ draftRevision: 2, draft: { gates: [], phases: { build: [] } } });
-
-    await run(['pipeline', 'discard', 'S1']);
-    expect(storedSetup().edits.every((edit) => edit.undone)).toBe(true);
   });
 
   test('pipeline check queues the gates the draft adds, and with none refuses no-gate-to-check at exit 1 with nothing written', async () => {
@@ -163,7 +191,13 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
     expect(refused.context.errorText()).toContain('nothing to check');
     expect(storedFiles()).toEqual(before);
 
-    await run(['pipeline', 'edit', 'S1', '--revision', '0', '--set', 'gate:test={"name": "test", "run": "bun test"}', '--set', 'phase-order:build=["test"]']);
+    const gateAdded = {
+      edits: [
+        { field: 'gate:test', value: { name: 'test', run: 'bun test' }, summary: 'Adds the test gate' },
+        { field: 'phase-order:build', value: ['test'], summary: 'Runs it in the build phase' },
+      ],
+    };
+    await run(['pipeline', 'propose', 'S1', '--', JSON.stringify(gateAdded)]);
     await run(['pipeline', 'check', 's1']);
     expect(storedSetup().check).toEqual({
       draftRevision: 1, gateNames: ['test'], state: 'queued', result: null, reason: null
@@ -192,9 +226,10 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
       ['pipeline', 'continue', 'S1', 'deploy'],
       ['pipeline', 'answer', 'S1', 'Q1'],
       ['pipeline', 'constitution', 'S1', '--revision', '1'],
-      ['pipeline', 'edit', 'S1', '--revision', '0', '--set', 'gates=[]'],
-      ['pipeline', 'edit', 'S1', '--revision', '0', '--set', 'review={not json'],
-      ['pipeline', 'undo', 'S1', 'X1'],
+      ['pipeline', 'edit', '--revision', '0', '--', '{"kind": "rename-gate"}'],
+      ['pipeline', 'edit', '--revision', '0', '--', '{not json'],
+      ['pipeline', 'edit', '--', '{"kind": "set-review-phase", "enabled": true}'],
+      ['pipeline', 'rollback', 'first'],
       ['pipeline', 'check', 'S1', 'extra'],
       ['pipeline', 'rename', 'S1'],
     ]) {
@@ -202,8 +237,8 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
       expect(exitCode, commandLine.join(' ')).toBe(1);
     }
     expect(storedFiles()).toEqual(before);
-    const unknownField = await runWithExitCode(['pipeline', 'edit', 'S1', '--revision', '0', '--set', 'gates=[]']);
-    expect(unknownField.context.errorText()).toContain('approval:<approval>, ticket-writing or constitution');
+    const unknownKind = await runWithExitCode(['pipeline', 'edit', '--revision', '0', '--', '{"kind": "rename-gate"}']);
+    expect(unknownKind.context.errorText()).toContain('The pipeline-edit command\'s edits[0].kind is missing or is not of its shape.');
   });
 
   test('outside a job the pipeline agent\'s verbs name the record first and apply its moves; a misshapen payload writes nothing', async () => {
@@ -268,7 +303,7 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
     expect(storedSetup()).toMatchObject({ setupId: printed.setup.setupId, mode: 'setup', agentJobId: 'J1' });
   });
 
-  test('pipeline start-over removes the record, and pipeline update then refuses with no pipeline stored', async () => {
+  test('pipeline start-over removes the record, and pipeline update then refuses with no draft to apply', async () => {
     await runSetup(['pipeline', 'setup', '--agent', process.execPath]);
 
     await run(['pipeline', 'start-over', 'S1']);
