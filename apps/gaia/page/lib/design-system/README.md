@@ -21,7 +21,8 @@ the helpers that are not components (`ThemeCycleUtil` steps a theme choice on; `
 list gains and keeps a lost one in place through its leaving animation, its list element handed over by a ref), `@types/` the shared `StateTone` and
 `ThemeChoice`, `styles/` the tokens and the entry stylesheet, and `fonts/` Inter and Newsreader.
 
-Besides the layout and text parts, the library holds form parts (`Checkbox`, `TextField`, `NumberStepper`, `Switch`),
+Besides the layout and text parts, the library holds form parts (`Checkbox`, `TextField`, `NumberStepper`, `Switch`,
+`ChipListField`), the explanation behind a "?" (`Toggletip`), rows that open one at a time (`DisclosureList`),
 the state parts (`StateDot`, `StateBadge`, `StatePill`, `CountBadge`), figures and meters (`Figure`, `FillMeter`,
 `SlotMeter`, `SegmentMeter`), the heads of a page and a section (`PageHead`, `SectionHead`), the steps of an action
 (`PendingStep`, `FailedAction`, `ConfirmStrip`), `ThemeCycleButton`, `StatusButton` and `DataTable`.
@@ -93,6 +94,14 @@ change its look. The element is your choice, never the role's: pass `element="h2
   changes no size.
 - Every colour, space, radius, type size, shadow and time is a custom property of `styles/tokens.css`. Your own
   stylesheets can read them too.
+- The grounds step up from the page: `--bg`, `--lane-bg` (a sunken area), `--surface` (a card, a field), `--raised` (a
+  dialog, a lifted row, a key cap) and `--popover-surface` (a popover, a menu, a tooltip, a toggletip). In light the last
+  three are the same white; in dark each is a step lighter. `--surface-raised` is an older name of the wash, read by the
+  larger views; it is not `--raised`.
+- `--selection-ring` marks what is chosen, pressed, open or edited, as a 2px ring in both themes; link text keeps
+  `--link`.
+- `--count-pill-ink`, `--count-pill-tint` and `--count-pill-edge` draw a count of what waits on the reader, as the warn
+  `CountBadge` does. `--choice-checked-tint` fills a chosen card that sets the `filled` look.
 - An element with `data-state-tone` set to a `StateTone` reads its colours from that tone's row: `--s-fill`,
   `--s-tint`, `--s-ink`, `--s-edge` and `--s-head`. Each tone is named for how it looks: `neutral` (grey), `accent`
   (orange on its tint), `accent-outline` (orange on the surface), `info`, `info-outline` and `info-deep` (teal),

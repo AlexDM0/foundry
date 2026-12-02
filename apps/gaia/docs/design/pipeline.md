@@ -1417,11 +1417,20 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 
 - **The count pills keep the orange number** (2.65:1 on its 8 percent tint), under the 4.5:1 for text (FC7). The owner accepted it in the
   colour review of 29 November and again on 30 November (decision 98): one orange marks what waits on you everywhere, and the ring and the
-  rail's count say it too.
+  rail's count say it too. Its tokens are `--count-pill-ink` (`--signal`'s orange in light, #fa8c58 in dark), `--count-pill-tint` (that
+  colour at 8 percent) and `--count-pill-edge`; on the rail's hovered row it reads 2.42:1 in light, and in dark it holds 4.5:1. The
+  library's warn `CountBadge` is this pill on every screen.
 - **Selection takes `--signal`, not the link token** (decision 61): the selected runner and choice, the radio dot, the pressed panel
-  button, the selected segment and the open row of a side panel. A hook a refused move returned to takes the crimson ring instead: the
-  move failed. This changes FC2 of the colour guidelines; link text keeps the
-  link token.
+  button, the selected segment and the open row of a side panel. A hook a refused move returned to takes the same orange ring, the 2px
+  `--selection-ring`, not the crimson one (decision 163): it marks where the hook is, and the refusal says the move failed. This changes
+  FC2 of the colour guidelines; link text keeps the link token.
+- **The dark link is #ff914c,** not the mapping's #ff7a2e: link text must hold 4.5:1 on every ground it meets, and at #ff7a2e a link on a
+  hovered row reads 4.35:1, while #ff8136 still falls under on a dialog's hovered row (4.11:1) and on a warn tag in a dialog (4.36:1).
+  #ff914c, along the same hue, is the first value that holds all of them (4.57:1 and 4.85:1).
+- **The dark primary button keeps #e15306,** white on it at 3.86:1, under the 4.5:1 for text (decision 171): Forge's orange stays the
+  orange of the one primary, an argued exception held by name beside the light button's 3.31:1.
+- **The dark runner card keeps the mapping's soft fill** (rgba(250, 140, 88, 0.08)) under the `--signal` ring; a plain checked choice takes
+  the ring and no fill, and the light runner card draws no fill, as before.
 - **The phases carry colour:** a 4 px bar and a light wash (decision 60), for a screen whose structure is the phases; an argued deviation
   from a neutral base. Their values are entered in the guidelines as drawn (decision 98).
 - **The dark theme's greys are lighter than the decided values** (page `#202020`, area `#272727`, step `#2f2f2f`, dialog `#363636`), so

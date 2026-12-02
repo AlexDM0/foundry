@@ -61,7 +61,13 @@ The cut of stage 1 into packages, with their worktrees, files, lines and merge o
 - 1.E The readers of the pipeline: open, group 2, after 1.B; finishes after 1.D.
 - 1.F Contract and forge's mappers: open, group 2, after 1.B; finishes after 1.D.
 - 1.G Gaia's server: open, group 4, after 1.E, 1.F and 1.H.
-- 1.H The shared parts and the tokens: open, group 1, after 0.E; a design note first. D19 is settled (decision 163).
+- 1.H The shared parts and the tokens: built on its branch, [`1H-shared-parts-and-tokens.md`](1H-shared-parts-and-tokens.md). The
+  dark mapping is the library's dark theme for every screen of Gaia, with the dialog, popover, selection-ring and count pill tokens;
+  the board holds the phase bars and washes. `StyleContract.spec.ts` holds the new pairs in both themes and the two argued exceptions
+  by name (the primary button, the count pill). The library gained `Toggletip`, `ChipListField`, `DisclosureList`, `MenuGroup` and five
+  icons, each with its spec and story; the nine shared parts are in the pipeline view's `parts/` folder, each with its spec. Its lines
+  are [`lines/1-H-to-1-G.md`](lines/1-H-to-1-G.md) (rule 10), [`lines/1-H-to-1-I.md`](lines/1-H-to-1-I.md) and
+  [`lines/1-H-unowned.md`](lines/1-H-unowned.md); its readings are in [`run-readings.md`](run-readings.md).
 - 1.I View mode, an earlier version, the rollback, the help panel: open, group 5, after 1.G and 1.H.
 - 1.J Edit mode's frame: open, group 6, after 1.I.
 

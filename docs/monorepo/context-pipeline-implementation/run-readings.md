@@ -140,4 +140,16 @@ here: the package, the question, the options, the reading built, and why.
 - **Generic pieces in the library.** Built: `Toggletip`, `ChipListField`, `DisclosureList` and `MenuGroup`, each with
   behaviour of its own, as the library's constitution admits for one consumer; the nine parts that know the pipeline
   stay in the board's `parts/` folder.
+- **Where a closed toggletip hands the focus.** Options: back to its "?" after Esc and after a press outside; after Esc
+  only. Built: after Esc only, as the library's `Menu` does. Why: a press outside put the focus where User pressed, and
+  taking it back would move it away from there.
+- **Delivers' "at most" field.** Options: the library's `NumberStepper`, which always holds a number; a text field.
+  Built: a mono text field with the placeholder "no limit"; a whole number of at least 1 is the limit, and an empty
+  field, or anything else, is no limit. Why: the specification says an empty field means no limit, which a stepper
+  cannot show.
+- **A domain or a file name typed twice.** Options: the part refuses it; the part hands it on and the caller decides.
+  Built: `ChipListField` and Delivers hand on every non-empty value; an empty Enter adds nothing. Why: whether a value
+  is refused is a rule of the draft, said by the dialog's refusal in place, not by the part.
+- **The board's own popovers.** Options: move them onto `--popover-surface` in 1.H; hand it on. Built: handed on in
+  `lines/1-H-unowned.md`. Why: those stylesheets are no file 1.H owns; on the library's parts the popover look holds.
 
