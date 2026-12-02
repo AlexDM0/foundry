@@ -32,9 +32,13 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
     bodyText:      '## Report\nAlex Example saw the basket empty itself.\n',
   },
   'ticket-edit': {
-    kind: 'ticket-edit', ticketReference: '#3', title: 'Example title', bodyText: null, appendsBody: false
+    kind: 'ticket-edit', ticketReference: '#3', title: 'Example title', requestText: null
   },
-  'ticket-depends': {
+  'artifact-edit': {
+    kind: 'artifact-edit', ticketReference: '3', fileName: 'ticket.md', text: '# The basket keeps its items\n'
+  },
+  'artifact-hand-over': { kind: 'artifact-hand-over', jobId: 'J4' },
+  'ticket-depends':     {
     kind: 'ticket-depends', ticketReference: '3', edit: 'add', ticketIds: ['001', '002']
   },
   'ticket-priority': { kind: 'ticket-priority', ticketReference: '3', priority: 'low' },

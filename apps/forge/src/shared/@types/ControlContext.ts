@@ -15,6 +15,7 @@ import type {
   SetupQuestionReply
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { PipelineFieldValue }      from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
+import type { HandedOverFolder }        from './ArtifactHandOver.ts';
 import type { EffectReadingSource }     from './EffectReading.ts';
 import type { TrackMergeTicketWording } from './TrackMergeTicketWording.ts';
 
@@ -73,4 +74,6 @@ export interface ControlContext {
   trackMergeTicketWording?: TrackMergeTicketWording;
   /** Where the command came from, which a pipeline version records; absent is the command line, a relayed verb's too. */
   commandChannel?:          AppliedThrough;
+  /** A relayed hand-over's job folder, listed before the hold; absent everywhere else, where a hand-over is refused. */
+  handedOverFolder?:        HandedOverFolder;
 }

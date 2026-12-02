@@ -172,7 +172,7 @@ beforeEach(async () => {
     requestCount += 1;
     const requestId = `R${requestCount}`;
     writeHatchRequest(HatchInbox.hatchDirectoryOf(repositoryDirectory, job.id), {
-      hatchFormatVersion: 1,
+      hatchFormatVersion: 2,
       requestId,
       command:            {
         kind:        'ticket-document-agent-propose',

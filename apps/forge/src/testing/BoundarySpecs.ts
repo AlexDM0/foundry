@@ -16,6 +16,7 @@ const CHILD_SPAWN_OPTIONS_SPEC = 'cli/hephaestus/ChildSpawnOptions.integration.s
 const CRASH_MATRIX_SPEC = 'src/services/hephaestus/CrashMatrix.integration.spec.ts';
 const DRIVE_PASS_SPEC = 'cli/hephaestus/HephaestusDrivePass.integration.spec.ts';
 const PIPELINE_RECORD_SPEC = 'cli/hephaestus/HephaestusDrivePass.pipelineRecord.integration.spec.ts';
+const TICKET_ARTIFACTS_SPEC = 'cli/hephaestus/HephaestusDrivePass.ticketArtifacts.integration.spec.ts';
 const GUARD_EMPTY_SEARCH_PATH_SPEC = 'cli/hooks/BashDomainsHook.emptySearchPath.integration.spec.ts';
 const SUITE_SPLIT_SPEC = 'src/testing/CheckRecordingStamps.integration.spec.ts';
 const SHARED_CASE_DEADLINE_SPEC = 'src/testing/SharedCaseDeadlinePreload.integration.spec.ts';
@@ -96,6 +97,7 @@ export const BOUNDARY_SPECS: readonly BoundarySpecs[] = [
       CHILD_SPAWN_OPTIONS_SPEC,
       DRIVE_PASS_SPEC,
       PIPELINE_RECORD_SPEC,
+      TICKET_ARTIFACTS_SPEC,
       'talos/SynchronousCallsThread.integration.spec.ts',
       'talos/Talos.agents.integration.spec.ts',
       'talos/Talos.cleanQuit.integration.spec.ts',

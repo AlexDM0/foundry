@@ -1,3 +1,4 @@
+import type { RedHandoffFacts }          from '../../adapters/red-handoff/RedHandoffIngestion.ts';
 import type { DecisionAnswer }           from '../../domain/tracker-model/@types/Decision.ts';
 import type { Job }                      from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                from '../../domain/tracker-model/@types/LogRecord.ts';
@@ -5,12 +6,15 @@ import type { PipelineGate }             from '../../domain/tracker-model/@types
 import type { Board }                    from '../../domain/tracker-model/Board.ts';
 import { Playbook }                      from '../../domain/tracker-model/Playbook.ts';
 import { AppliedPipelineUtil }           from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { ArtifactStepUtil }              from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
+import { ExpectedArtifactsUtil }         from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
 import type { ShellLine }                from '../../lib/shell-line/ShellLine.ts';
 import { LIFECYCLE_LIMITS }              from '../../shared/constants/LifecycleLimits.ts';
 import type { UnreadableJobFileRefusal } from './@types/AgentLaunchRefusal.ts';
 import type { DrivePassRequest }         from './@types/DrivePassRequest.ts';
 import type {
   AirlockFacts,
+  HandOverFacts,
   JobLaunchFacts,
   LineMergeConflictFacts,
   ReviewFindingsFacts,
@@ -19,8 +23,10 @@ import type {
 import { AirlockFactsFile, type AirlockAgentPhase } from './AirlockFactsFile.ts';
 import { AssistantBoot }                            from './AssistantBoot.ts';
 import { DocumentAgentSessions }                    from './DocumentAgentSessions.ts';
+import { HatchInbox }                               from './HatchInbox.ts';
 import { jobFolderIn }                              from './HephaestusFiles.ts';
 import { IntakeSessions }                           from './IntakeSessions.ts';
+import { JobArtifactFolder }                        from './JobArtifactFolder.ts';
 import { JobResumption }                            from './JobResumption.ts';
 import { JobTicketDocuments }                       from './JobTicketDocuments.ts';
 import { LineMerge }                                from './LineMerge.ts';
@@ -229,7 +235,56 @@ function launchFactsOf(
     assistant:              AssistantBoot.assistantFactsOf(board, job),
     pipelineAgent:          PipelineAgentSessions.pipelineAgentFactsOf(board, job, pipelineAgentLaunch),
     documentAgent:          DocumentAgentSessions.documentAgentFactsOf(board, job),
+    ...handOverFactsOf(board, request, job, redHandoff),
   };
+}
+
+/**
+ * The job whose session this job carries on: the newest of its kind and ticket that ended before it launched, as the session's owner is
+ * read, or the stale-green session it resumes; `null` for a job that starts a session of its own.
+ */
+function sessionPredecessorJobIdOf(logRecords: readonly LogRecord[], job: Readonly<Job>, staleGreenSessionOwnerJobId: string | null = null): string | null {
+  if (staleGreenSessionOwnerJobId === null && JobResumption.sessionOwnerJobIdOf(logRecords, job) === job.id) return null;
+  const jobsOfItsKind = new Set<string>();
+  let newestEndedJobId: string | null = null;
+  for (const record of logRecords) {
+    if (record.kind === 'job-launched' && record.jobId === job.id) return newestEndedJobId;
+    if (record.kind === 'job-launched' && record.fields.kind === job.kind && record.fields.ticketIds.some((ticketId) => job.ticketIds.includes(ticketId))) {
+      jobsOfItsKind.add(record.jobId);
+    }
+    if (record.kind === 'job-ended' && jobsOfItsKind.has(record.jobId)) newestEndedJobId = record.jobId;
+  }
+  return newestEndedJobId;
+}
+
+/** The stale-green session a fresh job resumes, read as its launch reads it; `null` when it resumes none or the answer cannot be read. */
+function staleGreenSessionOwnerAtLaunchOf(
+  request: LaunchFactsSource, logRecords: readonly LogRecord[], job: Readonly<Job>, redHandoff: RedHandoffFacts | null
+): string | null {
+  if (redHandoff === null) return null;
+  const answer = JobResumption.staleGreenSessionOwnerOf(request.boardChildren, request.workspace.trackerDirectory, logRecords, job, request.agentAdapter);
+  return answer.verdict === 'answered' ? answer.sessionOwnerJobId : null;
+}
+
+/**
+ * The folder is made here, at launch, so the first message names a folder that is there. A resumed session gets the files of the folder it
+ * worked in, so a hand-over from its new folder withdraws nothing it delivered before; only the first instance copies, before any session
+ * of this job could write its folder.
+ */
+function handOverFactsOf(board: Board, request: LaunchFactsSource, job: Readonly<Job>, redHandoff: RedHandoffFacts | null): { handOver?: HandOverFacts } {
+  const rowId    = ExpectedArtifactsUtil.deliveringRowOfRole(job.role);
+  const ticketId = job.ticketIds[0];
+  if (rowId === null || ticketId === undefined) return {};
+  const { rootDirectory } = request.workspace;
+  const artifactFolder = JobArtifactFolder.makeArtifactFolder(HatchInbox.hatchDirectoryOf(rootDirectory, job.id));
+  if (!JobResumption.isResumedInstance(job)) {
+    const logRecords = board.logRecordsSoFar();
+    const predecessorJobId = sessionPredecessorJobIdOf(logRecords, job, staleGreenSessionOwnerAtLaunchOf(request, logRecords, job, redHandoff));
+    if (predecessorJobId !== null) {
+      JobArtifactFolder.carryOverFiles(JobArtifactFolder.artifactFolderOf(HatchInbox.hatchDirectoryOf(rootDirectory, predecessorJobId)), artifactFolder);
+    }
+  }
+  return { handOver: { artifactFolder, delivers: ArtifactStepUtil.deliversOfRow(board.ticketPipelineViewOf(ticketId), rowId) } };
 }
 
 export const LaunchFacts = Object.freeze({
@@ -238,4 +293,5 @@ export const LaunchFacts = Object.freeze({
   launchFactsOf,
   outlivedAnswersOf,
   reviewFindingsOf,
+  sessionPredecessorJobIdOf,
 });

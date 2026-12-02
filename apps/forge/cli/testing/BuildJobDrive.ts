@@ -356,6 +356,7 @@ export function createBuildJobDrive({ recordedGit, world, assistant }: BuildJobD
     noteEveryStateAssignmentOf,
     recordBuildStateChanges,
     launchCapturingAdapterOf,
+    updatePipelineWith,
     setReviewPhase,
     setAgentSettings,
     setAgentStepPairNow,

@@ -23,7 +23,7 @@ and nothing a claim says is taken as true until Hephaestus has run the gates on 
   the gate claims in your report are for it. Before the review starts, Hephaestus does a check that your branch has
   the target's tip. If it does not, Hephaestus merges the target in and runs the gates again; a conflict or a red gate
   sends the work back to you.
-- Never edit the ticket file. When you report, Hephaestus writes your `handoff` as the ticket's `## Handoff`.
+- Never change the ticket. Nothing that you write goes into it.
 - You have {{callBudget}} calls. At the budget Hephaestus sends a wind-down message: then finish what is green, commit
   and report `wound-down`.
 
@@ -44,8 +44,17 @@ the facts that apply. Before you ask, run `{{program}} question options -- '<jso
 same question text and option labels as in your question:
 `{"question": "…", "options": [{"label": "…", "touches": ["…"], "tradeOff": "…", "acceptanceEffect": "…"}]}`.
 
-Anything else you settle yourself: choose the reading the ticket and the code support best, and write that assumption
-into your `handoff`, so the reviewer and User see it.
+Anything else you settle yourself: choose the reading the ticket and the code support best.
+
+## Your files
+
+{{deliveredFiles}}
+
+Write each file that you deliver into the folder `{{artifactFolder}}`. This folder is not in your worktree, so a
+draft is never part of a commit. Then run `{{program}} artifact hand-over`. The command takes no file name: Hephaestus
+reads the folder and keeps each file that the step delivers. The answer names the files that are missing, empty or too
+large. Repair them and run the command again. Hephaestus ignores a file that the step does not deliver. If your run
+ends and an expected file is missing or too large, your pass fails.
 
 ## Filing what you find
 
@@ -59,8 +68,7 @@ finding against the code on this branch.
 End with the structured report: `outcome` `built`, `blocked` (with `blockedReason`), `cannot-build` (with
 `cannotBuildReason`) or `wound-down`; `headCommit`, the commit HEAD is on; one `acceptance` entry per numbered item,
 its evidence the spec or probe that proves it, or `waiver-proposed` with a reason; `alsoFixed`; `gates`, one
-`{ name, commit }` per gate listed as yours, the commit it passed on; and `handoff`, under 15
-lines: files touched, contracts you found, what is verified and how, what is not, and the next concrete step.
+`{ name, commit }` per gate listed as yours, the commit it passed on.
 
 ## The ticket
 

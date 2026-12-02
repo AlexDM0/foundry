@@ -1,16 +1,16 @@
-import type { RedHandoffFacts }       from '../../../adapters/red-handoff/RedHandoffIngestion.ts';
-import type { DecisionAnswer }        from '../../../domain/tracker-model/@types/Decision.ts';
-import type { PipelineGate }          from '../../../domain/tracker-model/@types/Pipeline.ts';
-import type { ReviewFinding }         from '../../../domain/tracker-model/@types/ReviewRecord.ts';
-import type { DocumentReading }       from '../../../domain/tracker-model/utils/TicketDocumentReadingUtil.ts';
-import type { AgentConfinement }      from '../../../lib/agent-launch/AgentLaunchRequest.ts';
-import type { AirlockAgentPhase }     from '../AirlockFactsFile.ts';
-import type { AssistantFacts }        from '../AssistantBoot.ts';
-import type { DocumentAgentFacts }    from '../DocumentAgentSessions.ts';
-import type { EffectReadingFacts }    from '../EffectReadings.ts';
-import type { IntakeFacts }           from '../IntakeSessions.ts';
-import type { PipelineAgentFacts }    from '../PipelineAgentSessions.ts';
-import type { TargetCatchUpHandover } from './BuildJobObservation.ts';
+import type { RedHandoffFacts }             from '../../../adapters/red-handoff/RedHandoffIngestion.ts';
+import type { DecisionAnswer }              from '../../../domain/tracker-model/@types/Decision.ts';
+import type { DeliversEntry, PipelineGate } from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { ReviewFinding }               from '../../../domain/tracker-model/@types/ReviewRecord.ts';
+import type { DocumentReading }             from '../../../domain/tracker-model/utils/TicketDocumentReadingUtil.ts';
+import type { AgentConfinement }            from '../../../lib/agent-launch/AgentLaunchRequest.ts';
+import type { AirlockAgentPhase }           from '../AirlockFactsFile.ts';
+import type { AssistantFacts }              from '../AssistantBoot.ts';
+import type { DocumentAgentFacts }          from '../DocumentAgentSessions.ts';
+import type { EffectReadingFacts }          from '../EffectReadings.ts';
+import type { IntakeFacts }                 from '../IntakeSessions.ts';
+import type { PipelineAgentFacts }          from '../PipelineAgentSessions.ts';
+import type { TargetCatchUpHandover }       from './BuildJobObservation.ts';
 
 /** What a session is told at launch; worded by the command line, since services hold no words. */
 export interface JobLaunchText {
@@ -61,6 +61,14 @@ export interface JobLaunchFacts {
   instructions:           string;
   /** What the session runs under on this platform, the one fact its settings and its prompt's confinement claims both come from. */
   confinement:            AgentConfinement;
+  /** A builder's or reviewer's job folder and its step's Delivers, which its first message names; absent for every other job. */
+  handOver?:              HandOverFacts;
+}
+
+/** Where a worker writes the files it hands over, and the file names its step delivers: none by default. */
+export interface HandOverFacts {
+  artifactFolder: string;
+  delivers:       readonly DeliversEntry[];
 }
 
 /** What the builder of a track-merge ticket is told when Hephaestus's merge of the main line into its branch conflicted. */

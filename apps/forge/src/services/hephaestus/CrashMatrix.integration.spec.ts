@@ -1145,7 +1145,7 @@ describe('the session, Talos, Hephaestus and reboot rows', () => {
       moveIsDue = false;
       const assistant = requireAssistant();
       writeHatchRequest(HatchInbox.hatchDirectoryOf(repository, assistant.id), {
-        hatchFormatVersion: 1,
+        hatchFormatVersion: 2,
         requestId:          'request-park',
         command:            {
           kind: 'ticket-park', ticketReference: '001', reason: 'Example park reason', incidentId: openIncidents()[0]?.id ?? ''

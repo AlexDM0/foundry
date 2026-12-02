@@ -283,7 +283,7 @@ A hold stops launches whatever its text says. Parking adds a decision, but answe
 | The `held:` text | What happened | Do this first |
 | --- | --- | --- |
 | `parked:failed-passes` | `FAILED_PASSES_BEFORE_PARKING` [failed passes](../glossary.md#failed-pass) | `jq` the [log](../glossary.md#log) (see [Logs worth a line](#logs-worth-a-line)) for each `job-ended` cause. |
-| `parked:red-resumes-spent` | [Red handoffs](../glossary.md#red-handoff) or sent-back reviews ran out | Read `gate-failure.md` or the newest `## Review` section. |
+| `parked:red-resumes-spent` | [Red handoffs](../glossary.md#red-handoff) or sent-back reviews ran out | Read `gate-failure.md`, or the newest `review-recorded` record of the ticket in the log. |
 | `parked:job-lost` and other incident kinds | The incident defaulted or was parked | Read the incident's record in `log.jsonl`. |
 | `parked:user` | `ticket park` | Your own reason is in the decision. |
 | `parked:merge-gate-red` | A merge aborted: the merged tree stayed red after the agent's resumes | Fix what fails on the branch. |
@@ -343,7 +343,7 @@ forge decisions
 
 | Kind | What the answer does | What you do |
 | --- | --- | --- |
-| `agent-question` | Delivered to the session, or written under `## Questions` and lifts `awaiting answer` | Answer. |
+| `agent-question` | Delivered to the session, or kept in the log for the ticket's next agent of the step that asked, and lifts `awaiting answer` | Answer. |
 | `pipeline-proposal` | Nothing: a retired kind, withdrawn at the next Pass | Set the pipeline up with `forge pipeline setup`. |
 | `parked` | Closes it | `ticket unhold`, as in [A parked ticket](#a-parked-ticket). |
 | `outage` | Closes it; closing is required but not enough | Follow [Outage](#outage). |

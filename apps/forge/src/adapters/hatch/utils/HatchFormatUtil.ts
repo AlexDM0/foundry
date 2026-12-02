@@ -37,7 +37,7 @@ interface BodyField {
  */
 const BODY_FIELD_OF_KIND: Readonly<Partial<Record<ControlCommand['kind'], BodyField>>> = {
   'ticket-add':                  { field: 'bodyText', emptied: null },
-  'ticket-edit':                 { field: 'bodyText', emptied: null },
+  'ticket-edit':                 { field: 'requestText', emptied: null },
   'epic-add':                    { field: 'bodyText', emptied: '' },
   'pipeline-constitution-draft': { field: 'markdown', emptied: '' },
 };

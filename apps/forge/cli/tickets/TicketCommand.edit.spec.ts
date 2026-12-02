@@ -1,6 +1,6 @@
 /**
- * `ticket edit` keeps a ticket body byte for byte: line endings, `---` lines, appends and the frontmatter's own bytes. A rename touches only the
- * title line, row and generated heading. From `committed` onward an edit exits 1 and nothing overrides it.
+ * `ticket edit` keeps a ticket's request byte for byte: line endings and `---` lines. A rename touches only the title, row and generated
+ * heading. From `committed` onward an edit exits 1 and nothing overrides it.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join }                        from 'node:path';
@@ -72,7 +72,7 @@ function storedTicketRequest(): string {
 interface ShownTicket {
   status:       string;
   title:        string;
-  body:         string;
+  request:      string;
   contentHash?: string;
 }
 
@@ -80,7 +80,7 @@ async function shownTicket(reference = '1'): Promise<ShownTicket> {
   return JSON.parse((await run(['ticket', 'show', reference, '--json'])).outputText()) as ShownTicket;
 }
 
-const COMMITTED_CONTENT_SENTENCE = 'Ticket #001 is committed, and its title and body were not edited: a committed ticket\'s content is fixed, since an '
+const COMMITTED_CONTENT_SENTENCE = 'Ticket #001 is committed, and its title and request were not edited: a committed ticket\'s content is fixed, since an '
   + 'agent may pick it up at any moment. Nothing was written.';
 
 const recordedGit = useRecordedGit();
@@ -94,63 +94,45 @@ afterEach(() => {
   removeScratchDirectory(repositoryDirectory);
 });
 
-describeWhenGitIsRecorded('editing a ticket body', () => {
-  test('an append to a CRLF request keeps CRLF throughout, the appended LF text included', async () => {
+describeWhenGitIsRecorded('editing a ticket request', () => {
+  test('a replacement of a CRLF request is written in CRLF throughout, the given LF text included', async () => {
     handWriteRequest('## Report\r\n\r\nFirst reproduction.\r\n');
 
-    const output = (await run(['ticket', 'edit', '1', '--append', '--body-file', '-'], '\n## Second reproduction\nOn Firefox too.\n')).outputText();
+    const output = (await run(['ticket', 'edit', '1', '--request-file', '-'], '## Report\n\nOn Firefox too.\n')).outputText();
 
-    expect(output).toContain('Ticket #001 body appended to');
-    expect(storedTicketRequest()).toBe('## Report\r\n\r\nFirst reproduction.\r\n\r\n## Second reproduction\r\nOn Firefox too.\r\n');
+    expect(output).toContain('Ticket #001 request replaced');
+    expect(storedTicketRequest()).toBe('## Report\r\n\r\nOn Firefox too.\r\n');
   });
 
-  test('a body holding a `---` line round-trips through a replacement and an append', async () => {
-    const bodyWithRules = '## Report\n\n---\n\nBelow a rule.\n---\n';
+  test('a request holding a `---` line round-trips through a replacement', async () => {
+    const requestWithRules = '## Report\n\n---\n\nBelow a rule.\n---\n';
     handWriteRequest('Old prose.\n');
 
-    await run(['ticket', 'edit', '1', '--body', bodyWithRules]);
-    expect(storedTicketRequest()).toBe(`${bodyWithRules}`);
     // A value that starts like an option is passed in the `=` form.
-    await run(['ticket', 'edit', '1', '--append', '--body=---\nAfter another rule.\n']);
+    await run(['ticket', 'edit', '1', `--request=${requestWithRules}`]);
 
-    const shown = JSON.parse((await run(['ticket', 'show', '1', '--json'])).outputText()) as { body: string };
-    expect(shown.body).toBe(`${bodyWithRules}---\nAfter another rule.\n`);
-    expect(storedTicketRequest()).toBe(`${bodyWithRules}---\nAfter another rule.\n`);
+    const shown = JSON.parse((await run(['ticket', 'show', '1', '--json'])).outputText()) as { request: string };
+    expect(shown.request).toBe(requestWithRules);
+    expect(storedTicketRequest()).toBe(requestWithRules);
   });
 
-  test('an append to a body without a final newline adds exactly one before its text', async () => {
-    handWriteRequest('## Report\n\nNo final newline');
-
-    await run(['ticket', 'edit', '1', '--append', '--body', 'Appended.']);
-
-    expect(storedTicketRequest()).toBe('## Report\n\nNo final newline\nAppended.');
-  });
-
-  test('an append to a body ending in a newline adds none of its own', async () => {
-    handWriteRequest('## Report\n\nA final newline.\n');
-
-    await run(['ticket', 'edit', '1', '--append', '--body', 'Appended.\n']);
-
-    expect(storedTicketRequest()).toBe('## Report\n\nA final newline.\nAppended.\n');
-  });
-
-  test('an empty append exits 0 and leaves the ticket file byte-identical, even a body without a final newline', async () => {
-    handWriteRequest('No final newline');
+  test('the body options and --append are gone: each is refused as an unknown option, writing nothing', async () => {
     const before = storedTicketText();
 
-    const output = (await run(['ticket', 'edit', '1', '--append', '--body-file', '-'], '')).outputText();
+    for (const [removedOption, ...value] of [['--append'], ['--body', 'x'], ['--body-file', '-']] as const) {
+      expect((await runExpectingExit(1, ['ticket', 'edit', '1', removedOption, ...value])).errorText()).toContain(removedOption);
+    }
 
-    expect(output).toContain('Ticket #001 body unchanged');
     expect(storedTicketText()).toBe(before);
   });
 
-  test('--body-file - in a terminal is refused at exit 1, writing nothing, rather than read as an empty body', async () => {
+  test('--request-file - in a terminal is refused at exit 1, writing nothing, rather than read as an empty request', async () => {
     const before   = storedTicketText();
     const terminal = createCapturedCommandContext({ currentDirectory: repositoryDirectory, now: () => FROZEN_NOW, standardInputIsTerminal: true });
 
-    expect(await runCommandLineWithHephaestusMoves(['ticket', 'edit', '1', '--append', '--body-file', '-'], terminal)).toBe(1);
+    expect(await runCommandLineWithHephaestusMoves(['ticket', 'edit', '1', '--request-file', '-'], terminal)).toBe(1);
 
-    expect(terminal.errorText()).toContain('--body-file - reads standard input, and standard input is a terminal');
+    expect(terminal.errorText()).toContain('--request-file - reads standard input, and standard input is a terminal');
     expect(storedTicketText()).toBe(before);
   });
 
@@ -158,21 +140,21 @@ describeWhenGitIsRecorded('editing a ticket body', () => {
     const logBefore = storedLogTextOf(repositoryDirectory);
     const before    = JSON.parse((await run(['ticket', 'show', '1', '--json'])).outputText()) as { updated: string };
 
-    await run(['ticket', 'edit', '1', '--body', 'Replaced prose.\n']);
+    await run(['ticket', 'edit', '1', '--request', 'Replaced prose.\n']);
 
-    const after = JSON.parse((await run(['ticket', 'show', '1', '--json'])).outputText()) as { updated: string; body: string };
+    const after = JSON.parse((await run(['ticket', 'show', '1', '--json'])).outputText()) as { updated: string; request: string };
     expect(after.updated).toBe(before.updated);
-    expect(after.body).toBe('Replaced prose.\n');
+    expect(after.request).toBe('Replaced prose.\n');
     expect(storedLogTextOf(repositoryDirectory)).toBe(logBefore);
   });
 
-  test('an empty replacement, no text at all, both text options and a missing ticket are refused, writing nothing', async () => {
+  test('an empty request, no text at all, both request options and a missing ticket are refused, writing nothing', async () => {
     const before = storedTicketText();
 
-    expect((await runExpectingExit(1, ['ticket', 'edit', '1', '--body', '  \n'])).errorText()).toContain('An empty body would erase');
-    expect((await runExpectingExit(1, ['ticket', 'edit', '1', '--append'])).errorText()).toContain('needs --title, --body or --body-file');
-    expect((await runExpectingExit(1, ['ticket', 'edit', '1', '--body', 'x', '--body-file', '-'])).errorText()).toContain('not both');
-    expect((await runExpectingExit(1, ['ticket', 'edit', '9', '--body', 'x'])).errorText()).toContain('There is no readable ticket 9');
+    expect((await runExpectingExit(1, ['ticket', 'edit', '1', '--request', '  \n'])).errorText()).toContain('An empty request would erase');
+    expect((await runExpectingExit(1, ['ticket', 'edit', '1'])).errorText()).toContain('needs --title, --request or --request-file');
+    expect((await runExpectingExit(1, ['ticket', 'edit', '1', '--request', 'x', '--request-file', '-'])).errorText()).toContain('not both');
+    expect((await runExpectingExit(1, ['ticket', 'edit', '9', '--request', 'x'])).errorText()).toContain('There is no readable ticket 9');
 
     expect(storedTicketText()).toBe(before);
   });
@@ -194,7 +176,7 @@ describeWhenGitIsRecorded('a committed ticket\'s content', () => {
     const before        = readFileSync(committedFile, 'utf8');
     const logBefore     = storedLogTextOf(repositoryDirectory);
 
-    for (const editArguments of [['--body', 'Replaced.\n'], ['--append', '--body', 'Appended.\n'], ['--title', 'Example payment page']]) {
+    for (const editArguments of [['--request', 'Replaced.\n'], ['--title', 'Example payment page']]) {
       const refused = await runExpectingExit(1, ['ticket', 'edit', '2', ...editArguments]);
       expect(refused.errorText()).toContain(COMMITTED_CONTENT_SENTENCE.replace('#001', '#002'));
     }
@@ -207,16 +189,16 @@ describeWhenGitIsRecorded('a committed ticket\'s content', () => {
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Example cart']);
     await run(['ticket', 'claim', '2']);
 
-    const refused = await runExpectingExit(1, ['ticket', 'edit', '2', '--append', '--body', 'Appended.\n']);
+    const refused = await runExpectingExit(1, ['ticket', 'edit', '2', '--request', 'Replaced.\n']);
 
-    expect(refused.errorText()).toContain('Ticket #002 is in-progress, and its title and body were not edited: a committed ticket\'s content is fixed. '
+    expect(refused.errorText()).toContain('Ticket #002 is in-progress, and its title and request were not edited: a committed ticket\'s content is fixed. '
       + 'Nothing was written.');
   });
 
   test('ticket edit --force is refused as an unknown option, writing nothing', async () => {
     const before = storedTicketText();
 
-    const refused = await runExpectingExit(1, ['ticket', 'edit', '001', '--force', '--body', 'Replaced.\n']);
+    const refused = await runExpectingExit(1, ['ticket', 'edit', '001', '--force', '--request', 'Replaced.\n']);
 
     expect(refused.errorText()).toContain('--force');
     expect(storedTicketText()).toBe(before);
@@ -227,17 +209,18 @@ describeWhenGitIsRecorded('a committed ticket\'s content', () => {
     for (let i = 0; i < rounds; i++) {
       const reference = String(i + 2);
       await run(['ticket', 'add', '--type', 'ticket', `Example race ${reference}`, ...READY_TICKET_BODY_ARGUMENTS]);
+      const shownBefore  = await shownTicket(reference);
       const appendedText = `Edited in round ${reference}.\n`;
 
       const [readyExit, editExit] = await Promise.all([
         runCommandLineWithHephaestusMoves(['ticket', 'ready', reference], contextHere()),
-        runCommandLineWithHephaestusMoves(['ticket', 'edit', reference, '--append', '--body', appendedText], contextHere()),
+        runCommandLineWithHephaestusMoves(['ticket', 'edit', reference, '--request', `${shownBefore.request}${appendedText}`], contextHere()),
       ]);
 
       expect(readyExit).toBe(0);
       const shown = await shownTicket(reference);
       // The edit either held the lock first, so the ready kept the edited content, or found the ticket committed and was refused.
-      expect(shown.body.endsWith(appendedText)).toBe(editExit === 0);
+      expect(shown.request.endsWith(appendedText)).toBe(editExit === 0);
       if (editExit !== 0) expect(editExit).toBe(1);
       expect(shown.status).toBe('committed');
     }
@@ -278,27 +261,27 @@ describeWhenGitIsRecorded('renaming a ticket', () => {
     expect(storedTicketStateIn(repositoryDirectory, FIRST_TICKET_REFERENCE)['title']).toBe('Example payment page');
   });
 
-  test('the generated heading follows the title and no other body byte changes', async () => {
+  test('the generated heading follows the title and no other request byte changes', async () => {
     const body = '# 001 — Example checkout page\n\nSee # 001 — Example checkout page.\n';
     handWriteRequest(body);
 
     await run(['ticket', 'edit', '1', '--title', 'Example payment page']);
 
-    const shown = JSON.parse((await run(['ticket', 'show', '1', '--json'])).outputText()) as { title: string; body: string; updated: string };
+    const shown = JSON.parse((await run(['ticket', 'show', '1', '--json'])).outputText()) as { title: string; request: string; updated: string };
     expect(shown.title).toBe('Example payment page');
-    expect(shown.body).toBe('# 001 — Example payment page\n\nSee # 001 — Example checkout page.\n');
+    expect(shown.request).toBe('# 001 — Example payment page\n\nSee # 001 — Example checkout page.\n');
     expect(shown.updated).toBe('2026-09-20T10:00:00+02:00');
   });
 
-  test('a title and an append apply in one write and one log line', async () => {
+  test('a title and a request apply in one write and one log line', async () => {
     handWriteRequest('## Report\n');
     const logBefore = storedLogTextOf(repositoryDirectory);
 
-    const edited = await run(['ticket', 'edit', '1', '--title', 'Example payment page', '--append', '--body', 'Appended.\n', '--json']);
-    const shown  = JSON.parse(edited.outputText()) as { title: string; body: string };
+    const edited = await run(['ticket', 'edit', '1', '--title', 'Example payment page', '--request', '## Report\nReplaced.\n', '--json']);
+    const shown  = JSON.parse(edited.outputText()) as { title: string; request: string };
 
     expect(shown.title).toBe('Example payment page');
-    expect(shown.body).toBe('## Report\nAppended.\n');
+    expect(shown.request).toBe('## Report\nReplaced.\n');
     expect(storedLogTextOf(repositoryDirectory).slice(logBefore.length).trim().split('\n')).toHaveLength(1);
   });
 
@@ -307,7 +290,7 @@ describeWhenGitIsRecorded('renaming a ticket', () => {
     const logBefore = storedLogTextOf(repositoryDirectory);
 
     expect((await runExpectingExit(1, ['ticket', 'edit', '1', '--title', '  '])).errorText()).toContain('empty --title');
-    expect((await runExpectingExit(1, ['ticket', 'edit', '1'])).errorText()).toContain('needs --title, --body or --body-file');
+    expect((await runExpectingExit(1, ['ticket', 'edit', '1'])).errorText()).toContain('needs --title, --request or --request-file');
     expect((await run(['ticket', 'edit', '1', '--title', 'Example checkout page'])).outputText()).toContain('Ticket #001 unchanged: nothing to write');
 
     expect(storedTicketText()).toBe(before);

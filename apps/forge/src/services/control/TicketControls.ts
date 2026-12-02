@@ -77,7 +77,7 @@ function readyTickets(command: CommandOf<'ticket-ready'>, change: BoardTransacti
 function editTicket(command: CommandOf<'ticket-edit'>, change: BoardTransaction) {
   return change.board.editTicket(ticketIdOfReference(change, command.ticketReference), {
     ...(command.title === undefined ? {} : { title: command.title }),
-    ...(command.bodyText === null ? {} : { body: { text: command.bodyText, appends: command.appendsBody } }),
+    ...(command.requestText === null ? {} : { body: { text: command.requestText, appends: false } }),
     writtenBy: 'command',
   }, change.at);
 }

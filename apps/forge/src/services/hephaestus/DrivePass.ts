@@ -46,6 +46,7 @@ import { ApiBillingStops }                                               from '.
 import { AssistantBoot }                                                 from './AssistantBoot.ts';
 import { AssistantSession }                                              from './AssistantSession.ts';
 import type { ChildLiveness }                                            from './BoardChildren.ts';
+import { BuildJobCustoms }                                               from './BuildJobCustoms.ts';
 import { BuildJobPass }                                                  from './BuildJobPass.ts';
 import { BuildJobSessions }                                              from './BuildJobSessions.ts';
 import { ChildEvents }                                                   from './ChildEvents.ts';
@@ -142,6 +143,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
   const forcedStopRetryJobIdsDue: string[] = [];
   let jobsAtTheLastPass: readonly Readonly<Job>[] = [];
   let targetsHeldAtTheLastPass = 0;
+  let jobWaitedOnAHeldTicketAtTheLastPass = false;
   const assistantQuietWatch = AssistantSession.createAssistantQuietWatch(QUIET_JOB_SWEEPS);
   const quietAssistantIdsDue: string[] = [];
   let assistantsMidTurnAtTheLastPass: readonly string[] = [];
@@ -695,6 +697,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     gateProfiling.followRuns(written.board);
     pipelineChecking.followChecks(written.board);
     jobsAtTheLastPass = written.board.jobs();
+    jobWaitedOnAHeldTicketAtTheLastPass = BuildJobCustoms.someJobWaitsOnAHeldTicket(written.board);
     assistantWasOnAtTheLastPass = written.board.assistantIsOn();
     assistantsMidTurnAtTheLastPass = AssistantSession.midTurnJobIdsOf(request.workspace.trackerDirectory, written.board, observation.assistantReadings);
     state = {
@@ -846,11 +849,13 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     // Another board's job that ended frees a machine slot without a change on this board, so only a sweep tries a waiting ticket again.
     const ticketsAwaitMachineSlot = state.ticketsWaitingForMachineSlot > 0;
     const heldTargetIsDue = targetsHeldAtTheLastPass > 0;
+    // A ticket record made usable again outside the board is not in the fingerprint either.
+    const heldTicketIsDue = jobWaitedOnAHeldTicketAtTheLastPass;
     // The machine's config and the program files are not in the fingerprint, so only a sweep sees a refused program fixed outside the board.
     const jobsStandNotLaunched = jobsAtTheLastPass.some((job) => job.notLaunched !== undefined);
     if (
       due.length === 0 && quietAssistants.length === 0 && !noAssistantIsLive && forcedStopRetries.length === 0 && !ticketsAwaitMachineSlot
-      && !heldTargetIsDue && !jobsStandNotLaunched
+      && !heldTargetIsDue && !heldTicketIsDue && !jobsStandNotLaunched
     ) return;
     quietJobIdsDue.push(...due);
     forcedStopRetryJobIdsDue.push(...forcedStopRetries);

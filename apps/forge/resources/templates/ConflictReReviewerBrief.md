@@ -8,4 +8,4 @@ resolution.
 - Make sure that the resolution keeps the change of the ticket and the change of the target.
 - Make sure again that each Acceptance item of the ticket is true after the merge.
 - Fix the defects that you find in the resolution. Commit each fix on the branch of the merge train.
-- Your `reviewText` tells User what the resolution changed and what you found in it.
+- Give each defect that you find in the resolution as a finding of your report.

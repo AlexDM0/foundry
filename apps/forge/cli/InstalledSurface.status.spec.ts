@@ -94,7 +94,7 @@ let repositoryDirectory = '';
 let cliSurface: CliSurface = { commands: new Set(), flags: new Set(), statusJsonFields: new Set() };
 
 /** Fields a ticket's state no longer holds that the installed reference still names; the next raise of INSTALL_VERSION drops them here. */
-const FIELDS_THE_INSTALLED_FILES_NAME_UNTIL_THE_NEXT_RAISE: readonly string[] = ['contentHash'];
+const FIELDS_THE_INSTALLED_FILES_NAME_UNTIL_THE_NEXT_RAISE: readonly string[] = [];
 
 const recordedGit = useRecordedGit();
 

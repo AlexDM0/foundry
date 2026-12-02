@@ -2,6 +2,7 @@
  * An in-memory Board whose pipeline is applied as the store hands it: its versions, or version 1 as Apply stores a pipeline of the setup's
  * draft shape, for the specs of the `gate` verbs and the draft's moves.
  */
+import type { Job }                             from '../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                       from '../domain/tracker-model/@types/LogRecord.ts';
 import type { Pipeline, PipelineVersionRecord } from '../domain/tracker-model/@types/Pipeline.ts';
 import type { StoredPipelineRecords }           from '../domain/tracker-model/@types/PipelineRecordReadings.ts';
@@ -29,6 +30,8 @@ export interface AppliedPipelineBoardContents {
   tickets?:              Ticket[];
   pipelineRecords?:      StoredPipelineRecords;
   ticketRecordReadings?: ReadonlyMap<string, TicketRecordReading>;
+  jobs?:                 Job[];
+  storedLogRecords?:     LogRecord[];
 }
 
 export function boardWithAppliedVersions(versions: readonly PipelineVersionRecord[], contents: AppliedPipelineBoardContents = {}): AppliedPipelineBoard {
@@ -36,13 +39,20 @@ export function boardWithAppliedVersions(versions: readonly PipelineVersionRecor
   const pipelineRecords = contents.pipelineRecords ?? storedRecordsOfVersions(versions);
   const board = new Board({
     progress: {
-      trackerId: 'example-tracker-id', project: 'Example Agency', startedAt: APPLIED_BOARD_STARTED_AT, view: { kind: 'auto' }, nextTaskId: 1, tasks: []
+      trackerId:  'example-tracker-id',
+      project:    'Example Agency',
+      startedAt:  APPLIED_BOARD_STARTED_AT,
+      view:       { kind: 'auto' },
+      nextTaskId: 1,
+      tasks:      [],
+      ...(contents.jobs === undefined ? {} : { jobs: contents.jobs }),
     },
     tickets: contents.tickets ?? [],
     epics:   [],
     logger:  createLogger((record) => records.push(record)),
     pipelineRecords,
     ...(contents.ticketRecordReadings === undefined ? {} : { ticketRecordReadings: contents.ticketRecordReadings }),
+    ...(contents.storedLogRecords === undefined ? {} : { storedLogRecords: contents.storedLogRecords }),
   });
   return { board, records };
 }

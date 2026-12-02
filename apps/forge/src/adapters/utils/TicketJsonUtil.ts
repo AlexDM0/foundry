@@ -12,9 +12,9 @@ function ticketDocumentOf(ticket: Ticket): TicketDocument {
   };
 }
 
-/** What the ticket subcommands print under `--json`: the ticket document with the body appended last. */
+/** What the ticket subcommands print under `--json`: the ticket document with the filer's request appended last. */
 function ticketAsJson(ticket: Ticket): Record<string, unknown> {
-  return { ...ticketDocumentOf(ticket), body: ticket.request };
+  return { ...ticketDocumentOf(ticket), request: ticket.request };
 }
 
 export const TicketJsonUtil = { ticketAsJson, ticketDocumentOf } as const;
