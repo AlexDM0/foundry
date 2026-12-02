@@ -36,7 +36,8 @@ Each writes or reads `pipeline.json` by hand, or drives a board that does. `src/
   now `pipeline-versions/1.json` and `board-settings.json`. A retried Apply compares the stored pipeline with the
   draft by `PipelineUtil.contentHashOf`; the bridge's pipeline carries `agents`, `approvals`, `ticketWriting` and
   `review` explicitly where the draft left them absent, so the hashes differ and the retry refuses `pipeline-moved`.
-  This goes when 1.D applies the draft as a version and the check compares versions.
+  This goes when 1.D hashes both sides in their stored form or compares versions (`lines/1-C-to-1-D.md`, "The content
+  hash of an Apply").
 - `src/services/hephaestus/DrivePass.heldTargets.spec.ts` (1): the same hash in one hold: `requestApply` adds a gate and
   opens an update in the hold that stores the gate, so the record's base is today's raw `Pipeline` and the next read is
   the bridge's. Storing the pipeline first (`writeAppliedPipeline`, or a hold of its own) keeps the case as it means.
@@ -44,13 +45,14 @@ Each writes or reads `pipeline.json` by hand, or drives a board that does. `src/
 ## The gate profiles' re-key
 
 1.A section 8 has gate profile runs kept by `gateId` instead of the gate's name, and `fromDraft: boolean` instead of
-`setupId`, a new format version of `gate-profiles.json`. 1.C left it (`run-readings.md`, 1.C): every reader finds the
-gate by its name in today's `Pipeline`. 1.C proposes that `src/domain/tracker-model/@types/GateProfile.ts`,
-`src/adapters/pipeline/GateProfilesFile.ts` and `FrozenGateProfilesProblems.json` pass to 1.E at S1-C, which re-keys
-them when it moves `GateProfiles.ts` and the profiling runner to `GateId` (the profile command is 1.D's). The log's
-`gate-profile-requested` and `-stopped` keep `gateName` and `setupId`.
+`setupId`, a new format version of `gate-profiles.json`. The cut gives it to 1.C, and 1.C has not built it: the run is
+made in `GateProfiles.ts`, which no package of stage 1 owns, and a draft's gate has no id until 1.D moves the draft
+(`run-readings.md`, 1.C). Whether it moves to 1.E is the workflow's to decide (`lines/1-C-unowned.md`, item 6); these
+lines change no owner.
 
 ## Readings 1.E can use
 
 - `readPipelineVersion(number)` reads any version by its number, so a ticket's `pipelineVersion` finds its own.
-- Every version is read at each read, so a damaged earlier version makes the whole pipeline malformed.
+- The applied version judges the pipeline: a damaged earlier version leaves `versions` and reads as malformed by its
+  number, so the ticket that names it can be refused when 2.D reads it. An older file of any number makes it older.
+- Renames through today's `Pipeline` keep the row's id where its command matches one base row no longer named.

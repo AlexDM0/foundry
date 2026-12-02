@@ -154,18 +154,23 @@ here: the package, the question, the options, the reading built, and why.
   1.D moves the moves; write nothing; store the changed `Pipeline` as the record. Built: the hold maps it into the
   record (`adapters/pipeline/utils/PipelineRecordsOfPipelineUtil.ts`, 1.A section 6 read backwards) and writes the next
   version where the definition changed and `board-settings.json` where a setting changed; a gate or prepare step the
-  applied version holds keeps its id, a new one takes the next. Why: from S1-C the store refuses `pipeline.json`, so
+  applied version holds keeps its id, a new one takes the next. The moves' own writes, where they set any, come first
+  and the mapping then writes nothing, so one hold never writes two versions. Why: from S1-C the store refuses `pipeline.json`, so
   writing it would make every board unreadable after its first `gate` verb, and writing nothing would lose the change;
   this keeps the `gate` verbs, the settings verbs and Apply working until 1.D writes the record itself. 1.E removes the
   mapping with the old record.
 - **How such a version is applied.** Options: always an update; an Apply when the setup record moves in the same hold.
   Built: `apply-pipeline` when the setup record is written or removed in the same hold, else `update-pipeline`, always
-  `command-line`. Why: today only an Apply changes the pipeline and the setup record together; the hold does not know
-  the command's channel, and 1.D records the real one when it writes the version itself.
-- **Which version files must be readable.** Options: the applied one and those a ticket names; every one. Built: every
-  version file is read, and one older file makes the pipeline older, one damaged file malformed. Why: tickets do not
-  name a version until 1.D; a reading that needs the tickets would tie the store to them; and 1.A section 2 says the
-  history around a damaged file can no longer be trusted, so only a setup again gets out.
+  `command-line`. Why: today only an Apply changes the pipeline and the setup record together. The hold does not know
+  the command's channel (neither `CommandRequest` nor `ControlContext` carries it, and a relayed verb arrives by the
+  API route), and the version format requires one, so a version made by Gaia between S1-C and S1-D says
+  `command-line`. No state of that window ships; 1.D's moves carry the channel and set their own writes, which the
+  mapping then leaves (`lines/1-C-to-1-D.md`).
+- **Which version files must be readable.** Options: the applied one and those a ticket names; every one. Built: the
+  applied one (the highest number) judges the pipeline; an older file of any number makes it older; a damaged earlier
+  file leaves the list of versions and reads as malformed by its number. Why: 1.A section 2 limits a malformed pipeline
+  to the applied version or one a ticket names, and no ticket names a version until 2.D, which refuses the ticket that
+  names a damaged one when it reads it; a format below the store's is the board's, whichever file shows it.
 - **A file in `pipeline-versions/` named by no number.** Options: malformed; not a version. Built: not a version, never
   read; an Apply over an unreadable pipeline removes it with the rest. Why: a stray file (an editor's backup) says
   nothing about the pipeline, and refusing a board for it would stop work for no damage to any version.
@@ -174,14 +179,26 @@ here: the package, the question, the options, the reading built, and why.
 - **The board settings in today's reading.** Options: an unreadable settings file leaves the pipeline readable; it
   makes the bridged pipeline unreadable too. Built: older or malformed settings make the bridged reading older or
   malformed. Why: they were part of `pipeline.json`, so the `gate` verbs refuse to write over them as before, and an
-  Apply over an unreadable pipeline rewrites them.
+  Apply over an unreadable pipeline rewrites them. Such an Apply removes the version files only where the versions
+  themselves are unreadable: over damaged settings alone it rewrites `board-settings.json`, keeps every version and
+  builds on the applied one, since 1.A section 2 removes versions only over an unreadable pipeline history.
+- **A gate or prepare step renamed through today's `Pipeline`.** Options: a new id; the old id, matched by position;
+  the old id, matched by command. Built: a row whose name the base no longer holds keeps the id of the one base row left
+  unmatched that runs the same command; with none or several, it takes a new id. Why: ids must not move when a name
+  changes, and a setup's Apply renames by rewriting the whole pipeline; position moves with every add or remove, while a
+  command that matches exactly one dropped row is the same gate under its new name.
+- **The content hash of an Apply.** Options: make the mapping hash-stable; hash both sides in their stored form. Built:
+  neither in 1.C; lines to 1.D. Why: the bridge's `Pipeline` names every default explicitly, so the stored hash differs
+  from the draft's, and the comparisons are in `PipelineSetupApplies.ts`, which is 1.D's. From S1-C to S1-D a
+  half-applied setup is not finished and its retry refuses `pipeline-moved`; that is why `CrashMatrix.spec.ts` (5) and
+  `DrivePass.heldTargets.spec.ts` (1) are red, not a hand-written `pipeline.json`.
 - **Write-once of a version file.** Options: a guard in the hold; the move's numbering. Built: the move numbers N+1 from
   the applied version; over an unreadable pipeline the store numbers it one above the highest removed file's name. No
   guard throws. Why: shipping code throws no `Error` (`architecture/ErrorThrows.spec.ts`), and no refusal detail names a
   version in the way; the shared detail types are not 1.C's.
-- **The gate profiles' re-key by `gateId`.** Options: re-key `gate-profiles.json` now, beside the old shape; hand it on.
-  Built: handed on (`lines/1-C-to-1-E.md`). Why: every reader of a run (the profile move, the Board's profiles, the
-  facts, the contract) finds the gate by its name in today's `Pipeline`; a format keyed by an id that no reader has yet
-  would be dead code, and changing the type in place would break the readers 1.C may not change.
+- **The gate profiles' re-key by `gateId`.** Options: re-key `gate-profiles.json` now, beside the old shape; leave it
+  for the workflow to reassign. Built: not built; the item of 1.C's entry is not met and waits on the workflow
+  (`lines/1-C-unowned.md`, item 6). Why: the run is made in `GateProfiles.ts`, which no package of stage 1 owns, a
+  draft's gate has no id until 1.D, and every reader finds the gate by its name; lines cannot move an owned job.
 - **`storedPipelineText`.** Built: an older board's `pipeline.json` while one is stored, else the applied version's
   file. Why: it shows what the board holds as its pipeline, which is that file now.
