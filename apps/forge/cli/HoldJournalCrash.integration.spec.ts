@@ -16,6 +16,7 @@ import {
 import type { HoldJournalReading }                 from '../src/adapters/hold-journal/HoldJournalIngestion.ts';
 import { readHoldJournal }                         from '../src/services/tracker/HoldJournal.ts';
 import { localStoreLayoutOf }                      from '../src/services/tracker/LocalStoreLayout.ts';
+import { ticketStateFilePathOf }                   from '../src/services/tracker/TicketStore.ts';
 import { workspacePathsFor, type Workspace }       from '../src/services/tracker/Workspace.ts';
 import { CHILD_PROCESS_CASE_TIMEOUT_MILLISECONDS } from '../src/testing/ChildProcessCaseTimeout.ts';
 import { useRecordedGit }                          from '../src/testing/RecordedGit.ts';
@@ -57,7 +58,7 @@ function killedHolderSource(): string {
 }
 
 function ticketFilePath(): string {
-  return join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, '001-example-checkout-page.md');
+  return ticketStateFilePathOf(workspace, '001');
 }
 
 function journaledContentsOf(journal: HoldJournalReading, filePath: string): string {
