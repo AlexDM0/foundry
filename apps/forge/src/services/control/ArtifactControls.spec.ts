@@ -16,6 +16,7 @@ import { ArtifactVersionUtil }                                    from '../../sh
 import { boardWithAppliedVersions }                               from '../../testing/AppliedPipelineBoard.ts';
 import { pipelineVersionFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                                 from '../../testing/EchoedControlContext.ts';
+import { ticketDocumentsFixture }                                 from '../../testing/TicketDocumentFixtures.ts';
 import type { BoardTransaction }                                  from '../tracker/BoardTransaction.ts';
 import type { ArtifactHandedOver }                                from './ArtifactControls.ts';
 import { ControlService }                                         from './ControlService.ts';
@@ -175,6 +176,49 @@ describe('a hand-over', () => {
     expect(refusalOf(() => handOver(changeOf('in-progress', [], [assistant]), folderOf([]), 'J2'))).toEqual({ kind: 'hand-over-without-job' });
     const pastItsStep = refusalDetailOf(() => handOver(changeOf('in-review'), folderOf([fileOf('summary.md', 'Done.')])));
     expect(pastItsStep).toMatchObject({ reason: 'artifact-not-at-its-step', fileName: 'summary.md', standing: 'past-its-step' });
+  });
+});
+
+describe('a document agent\'s hand-over', () => {
+  test('stores its step\'s other files and leaves its document, which its session writes, neither stored nor withdrawn', () => {
+    const version = pipelineVersionFixture();
+    version.definition.ticketPhase.route = 'spec-then-plan';
+    version.definition.ticketPhase.spec.delivers = [
+      { fileName: 'spec.md', expects: { kind: 'exactly-one' } }, { fileName: 'diagram.html', expects: { kind: 'exactly-one' } },
+    ];
+    const specVersion = ArtifactVersionUtil.versionOf(new TextEncoder().encode('## Acceptance\n'));
+    const specAgent = jobOf({
+      id: 'J9', kind: 'document-agent', role: 'spec-agent', target: null
+    });
+    const { board } = boardWithAppliedVersions([version], {
+      tickets:              [ticketFixture({ id: TICKET_ID, status: 'draft', pipelineVersion: 1 })],
+      ticketRecordReadings: new Map([[TICKET_ID, {
+        verdict: 'read',
+        record:  {
+          formatVersion: 1,
+          ticketNumber:  TICKET_ID,
+          entries:       [{
+            entry:       'artifact-version',
+            fileName:    'spec.md',
+            version:     specVersion,
+            byteCount:   14,
+            at:          AT,
+            deliveredBy: {
+              kind: 'agent', rowId: 'spec', runIdentity: 'J9/1', jobId: 'J9'
+            }
+          }],
+        },
+      }]]),
+      ticketDocuments: [ticketDocumentsFixture(TICKET_ID, [])],
+      jobs:            [specAgent],
+    });
+    const change = { board, at: AT } as unknown as BoardTransaction;
+
+    const { handOver: answer } = handOver(change, folderOf([fileOf('diagram.html', '<p>Basket</p>'), fileOf('spec.md', 'Not the spec.')]), 'J9');
+
+    expect(answer).toMatchObject({
+      stored: ['diagram.html'], ignored: ['spec.md'], withdrawn: [], missing: []
+    });
   });
 });
 

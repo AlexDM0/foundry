@@ -789,6 +789,9 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'document-snapshot-touched':
       return `The agent of the ${detail.document} of #${detail.ticketId} changed its read-only snapshot (${detail.checks.join(', ')}), `
         + `so job ${detail.jobId} ended and its moves of this turn were refused. ${NOTHING_WAS_WRITTEN}`;
+    case 'document-run-short-of-files':
+      return `The agent of the ${detail.document} of #${detail.ticketId} called it ready without the files its step expects (${detail.fileNames.join(', ')}), `
+        + `so job ${detail.jobId} ended as a failed run and its ready was refused.`;
   }
 }
 

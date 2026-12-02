@@ -32,12 +32,14 @@ export interface HandedOverArtifact {
 }
 
 export interface ArtifactHandOver {
-  ticketId:    string;
+  ticketId:         string;
   /** The row whose run hands the files over; only its own Delivers are matched. */
-  rowId:       StepKey;
-  deliverer:   Exclude<ArtifactDeliverer, { kind: 'person' | 'kept-by-forge' }>;
-  runIdentity: string;
-  files:       readonly HandedOverArtifact[];
+  rowId:            StepKey;
+  deliverer:        Exclude<ArtifactDeliverer, { kind: 'person' | 'kept-by-forge' }>;
+  runIdentity:      string;
+  files:            readonly HandedOverArtifact[];
+  /** A document agent's document, which its edit session writes: the hand-over neither stores nor withdraws a file of that name. */
+  sessionFileName?: string;
 }
 
 export interface ArtifactHandOverRecorded {
@@ -137,7 +139,10 @@ export class TicketArtifactMoves {
     const { ticketId, rowId } = handOver;
     const record = this.requireUsableRecord(ticketId);
     const view = this.ticketPipelineViewOf(ticketId);
-    const matching = DeliversMatchingUtil.handOverMatchingOf(ArtifactStepUtil.deliversOfRow(view, rowId), handOver.files);
+    const { sessionFileName } = handOver;
+    const keptBySession = (fileName: string): boolean => sessionFileName !== undefined && DeliversMatchingUtil.namesAreOne(fileName, sessionFileName);
+    const delivers = ArtifactStepUtil.deliversOfRow(view, rowId).filter((entry) => !keptBySession(entry.fileName));
+    const matching = DeliversMatchingUtil.handOverMatchingOf(delivers, handOver.files.filter((file) => !keptBySession(file.fileName)));
     const versions: QueuedArtifactVersion[] = [];
     const entries: TicketRecordEntry[] = [];
     for (const matched of matching.matched) {
@@ -160,7 +165,7 @@ export class TicketArtifactMoves {
     }
     const handedOverNames = matching.matched.map((file) => file.fileName);
     const handsOver = (fileName: string): boolean => handedOverNames.some((name) => DeliversMatchingUtil.namesAreOne(name, fileName));
-    const withdrawn = ExpectedArtifactsUtil.currentFilesOfRow(record, rowId).filter((fileName) => !handsOver(fileName));
+    const withdrawn = ExpectedArtifactsUtil.currentFilesOfRow(record, rowId).filter((fileName) => !handsOver(fileName) && !keptBySession(fileName));
     for (const fileName of withdrawn) {
       this.records.recordStandingWhenQueued(ticketId, fileName, this.standingOfFile(ticketId, fileName).standing);
       const withdrawal: ArtifactWithdrawalEntry = {

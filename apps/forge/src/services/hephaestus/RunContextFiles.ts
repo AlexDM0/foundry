@@ -1,0 +1,96 @@
+/**
+ * The ticket's files a run is given at its launch, read through the one call that serves a run: a file of text as labelled data in its
+ * first message, any other as the path of a copy it can only read, and the names that matched nothing or whose file is damaged named.
+ */
+import type { Job }              from '../../domain/tracker-model/@types/Job.ts';
+import type { StepKey }          from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { FileForRun }       from '../../domain/tracker-model/@types/TicketArtifact.ts';
+import type { Board }            from '../../domain/tracker-model/Board.ts';
+import { DocumentAgentJobUtil }  from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
+import { EditedDocumentUtil }    from '../../domain/tracker-model/utils/EditedDocumentUtil.ts';
+import { ExpectedArtifactsUtil } from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
+import { ReadCopyFolders }       from '../artifact-storage/ReadCopyFolders.ts';
+import type { TicketArtifacts }  from '../artifact-storage/TicketArtifacts.ts';
+
+/** What a run's first message names of the ticket's files beyond its text and its spec and plan, which it shows in their own places. */
+export interface RunContextFacts {
+  textFiles:  readonly { fileName: string; version: string; text: string }[];
+  readCopies: readonly { fileName: string; path: string }[];
+  /** Files of the run's context whose copy could not be written, named so the run knows they exist. */
+  notCopied:  readonly string[];
+  damaged:    readonly string[];
+  unmatched:  readonly string[];
+}
+
+/** A run with nothing to read beyond its text. */
+export const NO_RUN_CONTEXT: RunContextFacts = Object.freeze({
+  textFiles: [], readCopies: [], notCopied: [], damaged: [], unmatched: []
+});
+
+/** NUL never stands in a text a person or an agent writes, so a file holding one is read as bytes. */
+const NUL_CHARACTER = '\u0000';
+
+/** The row a run reads before: a worker's own row, or the document a document agent writes. */
+function readingRowOf(job: Readonly<Job>): StepKey | null {
+  const document = DocumentAgentJobUtil.documentOf(job);
+  if (document !== null) return EditedDocumentUtil.ROW_OF_DOCUMENT[document];
+  return ExpectedArtifactsUtil.deliveringRowOfRole(job.role);
+}
+
+/** The file's text when its bytes are UTF-8 with no NUL; `null` for any other file. */
+function textOf(content: Uint8Array): string | null {
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(content);
+    return text.includes(NUL_CHARACTER) ? null : text;
+  } catch {
+    return null;
+  }
+}
+
+export interface RunContextSource {
+  board:             Board;
+  job:               Readonly<Job>;
+  ticketArtifacts:   TicketArtifacts;
+  trackerDataFolder: string;
+}
+
+/**
+ * The files of the run's context, read at its launch; `ticket-held` when the ticket's record or storage cannot be used, so the run does not
+ * start. The ticket's own document and its spec and plan are read, as the run's hand-over names them, and shown in their own places; the
+ * ticket's text stands in for its own document until one is delivered, so that name is never named as matching nothing.
+ */
+async function runContextOf(source: RunContextSource): Promise<RunContextFacts | 'ticket-held'> {
+  const { board, job } = source;
+  const ticketId = job.ticketIds[0];
+  const rowId = readingRowOf(job);
+  if (ticketId === undefined || rowId === null) return NO_RUN_CONTEXT;
+  const namedFiles = board.namesReadByRowOf(ticketId, rowId);
+  if (namedFiles.length === 0) return NO_RUN_CONTEXT;
+  const reading = await source.ticketArtifacts.readFilesForRun({ ticketNumber: ticketId, namedFiles });
+  if (reading.heldBy !== null) return 'ticket-held';
+  const shownElsewhere = new Set([board.ownDocumentNameOf(ticketId), ...(board.editedDocumentsOf(ticketId)?.documents ?? []).map((document) => document.fileName)]);
+  const files = reading.files.filter((file) => !shownElsewhere.has(file.fileName));
+  const textFiles = files.flatMap((file) => {
+    const text = textOf(file.content);
+    return text === null || file.version === null ? [] : [{ fileName: file.fileName, version: file.version, text }];
+  });
+  const otherFiles = files.filter((file) => !textFiles.some((textFile) => textFile.fileName === file.fileName));
+  return {
+    textFiles, ...readCopiesOf(source, ticketId, otherFiles), damaged: [...reading.damaged], unmatched: reading.unmatched.filter((name) => !shownElsewhere.has(name))
+  };
+}
+
+/** One folder of copies per run, named by its job and instance. */
+function readCopiesOf(source: RunContextSource, ticketId: string, files: readonly FileForRun[]): Pick<RunContextFacts, 'readCopies' | 'notCopied'> {
+  if (files.length === 0) return { readCopies: [], notCopied: [] };
+  const runFolderName = `${source.job.id}-${source.job.childInstance}`;
+  const written = ReadCopyFolders.writeReadCopies(source.trackerDataFolder, ticketId, runFolderName, files.map((file) => ({ fileName: file.fileName, content: file.content })));
+  if (written.verdict === 'unwritable') return { readCopies: [], notCopied: files.map((file) => file.fileName) };
+  return { readCopies: files.map((file, index) => ({ fileName: file.fileName, path: written.filePaths[index] ?? '' })), notCopied: [] };
+}
+
+function runContextIsEmpty(facts: RunContextFacts): boolean {
+  return facts.textFiles.length + facts.readCopies.length + facts.notCopied.length + facts.damaged.length + facts.unmatched.length === 0;
+}
+
+export const RunContextFiles = Object.freeze({ runContextOf, runContextIsEmpty });

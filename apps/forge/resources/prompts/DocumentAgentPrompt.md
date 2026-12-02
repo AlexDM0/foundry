@@ -19,6 +19,14 @@ facts that the {{document}} needs. Do not run a script. Do not change a file. {{
   comes to you as a message from the board.
 - Hephaestus applies your commands at the end of your turn. Then stop and wait.
 
+## The other files of your step
+
+{{deliveredFiles}} Write these files into your job folder `{{artifactFolder}}`. Then send
+`{{program}} artifact hand-over`, before you send `{{program}} document ready`. The answer tells you each file that
+is missing, empty or too large, so that you can repair it. Do not put the {{document}} in this folder: you change the
+{{document}} only with `{{program}} document propose`. When you send `{{program}} document ready` and a file of your
+step is still missing, Hephaestus ends your job as a failed run.
+
 ## When you ask User
 
 - Ask User a question only when the {{document}} cannot be correct without the answer. Settle all other things

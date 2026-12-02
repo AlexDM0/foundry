@@ -10,6 +10,7 @@ import type { DocumentAgentFacts }          from '../DocumentAgentSessions.ts';
 import type { EffectReadingFacts }          from '../EffectReadings.ts';
 import type { IntakeFacts }                 from '../IntakeSessions.ts';
 import type { PipelineAgentFacts }          from '../PipelineAgentSessions.ts';
+import type { RunContextFacts }             from '../RunContextFiles.ts';
 import type { TargetCatchUpHandover }       from './BuildJobObservation.ts';
 
 /** What a session is told at launch; worded by the command line, since services hold no words. */
@@ -63,6 +64,8 @@ export interface JobLaunchFacts {
   confinement:            AgentConfinement;
   /** A builder's or reviewer's job folder and its step's Delivers, which its first message names; absent for every other job. */
   handOver?:              HandOverFacts;
+  /** The ticket's files the run reads beyond its text, spec and plan, read at its launch; absent for a run that reads none. */
+  runContext?:            RunContextFacts;
 }
 
 /** Where a worker writes the files it hands over, and the file names its step delivers: none by default. */

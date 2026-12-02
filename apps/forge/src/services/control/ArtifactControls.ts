@@ -7,6 +7,7 @@ import type { Ticket }                                           from '../../dom
 import type { ArtifactHandOverRecorded }                         from '../../domain/tracker-model/TicketArtifactMoves.ts';
 import { ArtifactStepUtil }                                      from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
 import { DeliversMatchingUtil }                                  from '../../domain/tracker-model/utils/DeliversMatchingUtil.ts';
+import { DocumentAgentJobUtil }                                  from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
 import { ExpectedArtifactsUtil }                                 from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
 import type { FolderFileSize, HandedOverFolder, HandOverAnswer } from '../../shared/@types/ArtifactHandOver.ts';
 import type { ControlCommandOf as CommandOf }                    from '../../shared/@types/ControlCommand.ts';
@@ -77,7 +78,10 @@ function handOverJobFolder(change: BoardTransaction, jobId: string | undefined, 
   if (folder === undefined || job === undefined || rowId === null || ticketId === undefined) {
     throw new OperationRefusal('refused', { kind: 'hand-over-without-job' });
   }
-  const delivers = ArtifactStepUtil.deliversOfRow(change.board.ticketPipelineViewOf(ticketId), rowId);
+  const document = DocumentAgentJobUtil.documentOf(job);
+  const sessionFileName = document === null ? null : change.board.ticketDocuments().documentOf(ticketId, document)?.fileName ?? null;
+  const delivers = ArtifactStepUtil.deliversOfRow(change.board.ticketPipelineViewOf(ticketId), rowId)
+    .filter((entry) => sessionFileName === null || !DeliversMatchingUtil.namesAreOne(entry.fileName, sessionFileName));
   const matchesAnEntry = (file: FolderFileSize): boolean => DeliversMatchingUtil.entryIndexOfFile(delivers, file.fileName) !== null;
   const tooLarge = folder.tooLarge.filter(matchesAnEntry);
   const ignored  = [...folder.listed, ...folder.tooLarge].filter((file) => !matchesAnEntry(file)).map((file) => file.fileName);
@@ -91,6 +95,7 @@ function handOverJobFolder(change: BoardTransaction, jobId: string | undefined, 
     },
     runIdentity,
     files: read.files,
+    ...(sessionFileName === null ? {} : { sessionFileName }),
   }, change.at);
   const madeFrom = { files: change.board.filesReadByRowOf(ticketId, rowId), mainCommit: folder.runStartCommit ?? null };
   const handedOver = change.board.logArtifactHandOver(ticketId, {

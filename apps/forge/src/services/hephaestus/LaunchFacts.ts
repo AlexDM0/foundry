@@ -33,6 +33,7 @@ import { LineMerge }                                from './LineMerge.ts';
 import { MainMergeRounds }                          from './MainMergeRounds.ts';
 import { PipelineAgentSessions }                    from './PipelineAgentSessions.ts';
 import { RedHandoff }                               from './RedHandoff.ts';
+import { RunContextFiles, type RunContextFacts }    from './RunContextFiles.ts';
 import { SessionConfinement }                       from './SessionConfinement.ts';
 import { SessionPlaces, type SessionPlace }         from './SessionPlace.ts';
 import { StoredFileUnreadable }                     from './StoredFileUnreadable.ts';
@@ -190,7 +191,10 @@ function lineMergeConflictOf(board: Board, request: LaunchFactsSource, job: Read
 
 /** What a job's launch text is filled from, read off the board and the tracker's job folders; a job file it reads that cannot be read stops the launch. */
 function launchFactsOf(
-  board: Board, request: LaunchFactsSource, job: Readonly<Job>, launch: { instructions: string; airlock: AirlockFacts | null; place: SessionPlace }
+  board: Board,
+  request: LaunchFactsSource,
+  job: Readonly<Job>,
+  launch: { instructions: string; airlock: AirlockFacts | null; place: SessionPlace; runContext?: RunContextFacts },
 ): JobLaunchFacts | StoredFileUnreadable {
   const { trackerDirectory } = request.workspace;
   const { instructions, airlock, place } = launch;
@@ -236,6 +240,7 @@ function launchFactsOf(
     pipelineAgent:          PipelineAgentSessions.pipelineAgentFactsOf(board, job, pipelineAgentLaunch),
     documentAgent:          DocumentAgentSessions.documentAgentFactsOf(board, job),
     ...handOverFactsOf(board, request, job, redHandoff),
+    ...(launch.runContext === undefined || RunContextFiles.runContextIsEmpty(launch.runContext) ? {} : { runContext: launch.runContext }),
   };
 }
 

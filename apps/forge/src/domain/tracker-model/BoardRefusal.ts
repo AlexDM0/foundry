@@ -241,7 +241,8 @@ export type BoardRefusalDetail =
   /** The open decisions of the document agent's questions on that document, in opening order. */
   | { reason: 'document-has-open-questions'; ticketId: string; document: TicketDocumentKind; decisionIds: readonly string[] }
   | { reason: 'document-agent-not-live'; ticketId: string; document: TicketDocumentKind; jobId: string }
-  | { reason: 'document-snapshot-touched'; ticketId: string; document: TicketDocumentKind; jobId: string; checks: readonly string[] };
+  | { reason: 'document-snapshot-touched'; ticketId: string; document: TicketDocumentKind; jobId: string; checks: readonly string[] }
+  | { reason: 'document-run-short-of-files'; ticketId: string; document: TicketDocumentKind; jobId: string; fileNames: readonly string[] };
 
 export class BoardRefusal extends Error {
   readonly detail: BoardRefusalDetail;

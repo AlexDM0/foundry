@@ -27,15 +27,21 @@ import type { TicketStatus }                                                from
 import type { BoardRefusalDetail }                                          from '../../domain/tracker-model/BoardRefusal.ts';
 import type { WorkerProfile }                                               from '../../lib/agent-launch/WorkerProfile.ts';
 import { REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPrimitives } from '../../lib/git/GitWorktrees.ts';
-import { boardFixture, ticketFixture, type BoardFixture }                   from '../../testing/BoardFixtures.ts';
-import { ECHOED_CONTROL_CONTEXT }                                           from '../../testing/EchoedControlContext.ts';
-import { fakeAgentAdapter }                                                 from '../../testing/FakeAgentAdapter.ts';
-import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS }             from '../../testing/FixtureRecordAllocation.ts';
-import { detailsLoggerOf }                                                  from '../../testing/LoggedDetails.ts';
-import { useRecordedGit }                                                   from '../../testing/RecordedGit.ts';
-import { DOCUMENT_AGENT_SNAPSHOT_FOLDER_NAME }                              from '../../testing/RecordedGitScenarioCalls.ts';
-import { GIT_SCENARIOS }                                                    from '../../testing/RecordedGitScenarios.ts';
-import { createScratchDirectory, removeScratchDirectory }                   from '../../testing/ScratchWorkspace.ts';
+import { boardWithAppliedVersions }                                         from '../../testing/AppliedPipelineBoard.ts';
+import {
+  boardFixture,
+  pipelineVersionFixture,
+  ticketFixture,
+  type BoardFixture
+} from '../../testing/BoardFixtures.ts';
+import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
+import { fakeAgentAdapter }                                     from '../../testing/FakeAgentAdapter.ts';
+import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
+import { detailsLoggerOf }                                      from '../../testing/LoggedDetails.ts';
+import { useRecordedGit }                                       from '../../testing/RecordedGit.ts';
+import { DOCUMENT_AGENT_SNAPSHOT_FOLDER_NAME }                  from '../../testing/RecordedGitScenarioCalls.ts';
+import { GIT_SCENARIOS }                                        from '../../testing/RecordedGitScenarios.ts';
+import { createScratchDirectory, removeScratchDirectory }       from '../../testing/ScratchWorkspace.ts';
 import {
   documentAgentJobFixture,
   DOCUMENT_FIXTURE_AT,
@@ -79,11 +85,30 @@ interface SessionFixture extends BoardFixture {
   log:              HephaestusLog;
 }
 
-function sessionFixture(record: TicketDocumentsFixture, jobs: Job[], status: TicketStatus = 'draft'): SessionFixture {
+/** A board whose spec step also delivers `diagram.html`, the ticket filed under it in the spec-then-plan route. */
+function boardWhoseSpecStepDeliversADiagram(record: TicketDocumentsFixture, jobs: Job[]): BoardFixture {
+  const version = pipelineVersionFixture();
+  version.definition.ticketPhase.route = 'spec-then-plan';
+  version.definition.ticketPhase.specApproval.enabled = false;
+  version.definition.ticketPhase.spec.delivers = [
+    { fileName: 'spec.md', expects: { kind: 'exactly-one' } }, { fileName: 'diagram.html', expects: { kind: 'exactly-one' } },
+  ];
+  const ticket = ticketFixture({
+    id: '004', status: 'draft', title: 'Show the basket total', pipelineVersion: 1
+  });
+  const { board, records, progress } = boardWithAppliedVersions([version], { tickets: [ticket], ticketDocuments: [record], jobs });
+  return {
+    board, records, tickets: [ticket], progress
+  };
+}
+
+function sessionFixture(record: TicketDocumentsFixture, jobs: Job[], status: TicketStatus = 'draft', withDiagram = false): SessionFixture {
   const rootDirectory = createScratchDirectory('document-agent-sessions');
   scratchFolders.push(rootDirectory);
   const { trackerDirectory } = workspacePathsFor(rootDirectory);
-  const fixture = boardFixture({ tickets: [ticketFixture({ id: '004', status, title: 'Show the basket total' })], ticketDocuments: [record] });
+  const fixture = withDiagram
+    ? boardWhoseSpecStepDeliversADiagram(record, jobs)
+    : boardFixture({ tickets: [ticketFixture({ id: '004', status, title: 'Show the basket total' })], ticketDocuments: [record] });
   fixture.progress.jobs = jobs;
   const inputs: ChildInput[] = [];
   const children = {
@@ -370,6 +395,23 @@ describe('a turn end whose snapshot Customs finds untouched', () => {
     expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.readyAtNumber).toBe(1);
     expect(fixture.board.incidents()).toEqual([]);
     expect(fixture.board.jobById('J9')?.state).toBe('running');
+  });
+});
+
+describe('a turn end whose snapshot Customs finds untouched, at the agent\'s ready', () => {
+  testWhenGitIsRecorded('V21 refuses the ready and ends the job as a failed run while a file of its step is missing', () => {
+    const job     = documentAgentJobFixture('004', 'spec');
+    const fixture = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT.replace('1. The', 'A1. The')] }]), [job], 'draft', true);
+    const repositoryDirectory = fixture.rootDirectory;
+    untouchedSnapshotFor(fixture);
+    const reading = HatchFormatUtil.requestReadingOf(JSON.stringify(HatchFormatUtil.requestOf('R1', { kind: 'ticket-document-agent-ready' })));
+
+    const request = { jobId: 'J9', requestId: 'R1', reading };
+    const replies = DocumentAgentSessions.verifyTurnEnds(transactionOf(fixture), turnEndContextOf(fixture, repositoryDirectory), ['J9'], [request], ECHOED_CONTROL_CONTEXT);
+
+    expect(replies.map((reply) => reply.reply.outcome)).toEqual(['refused']);
+    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.readyAtNumber).toBeUndefined();
+    expect(fixture.board.jobById('J9')).toBeUndefined();
   });
 });
 

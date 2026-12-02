@@ -1,6 +1,6 @@
 /**
  * What a spec or plan agent and an effect reader are told at launch: the document agent's prompt with its ticket, its documents numbered
- * by line and its task now, and the effect reader's prompt with the version and the main line's paths. Its role's instruction files are
+ * by line, its job folder and its task now, and the effect reader's prompt with the version and the main line's paths. Its role's instruction files are
  * the agent's role brief; the effect reader has none.
  */
 import { readFileSync } from 'node:fs';
@@ -13,6 +13,8 @@ import type { EffectReadingFacts }            from '../../src/services/hephaestu
 import { filledTemplateOf }                   from '../../src/shared/FilledTemplate.ts';
 import { resourceFilePathOf }                 from '../../src/shared/ResourceFilePath.ts';
 import { PRODUCT_NAMES }                      from '../../src/shared/constants/ProductNames.ts';
+import { deliveredFilesSentenceOf }           from './DeliveredFilesText.ts';
+import { runContextSectionOf }                from './RunContextText.ts';
 
 const DOCUMENT_AGENT_LIMITS = {
   'confined':             'You may write only your Hatch folder, and you have no network.',
@@ -42,7 +44,14 @@ function specSectionOf(facts: DocumentAgentFacts): string {
   return `## The approved spec, version ${facts.approvedSpec.versionNumber}\n\n${DocumentAgentWording.numberedTextOf(facts.approvedSpec.text)}\n\n`;
 }
 
-function documentAgentTextOf(job: Readonly<Job>, facts: DocumentAgentFacts, instructions: string, confinement: JobLaunchFacts['confinement']): JobLaunchText {
+/** The files of the agent's step beside its document, the first entry of its step's Delivers, which its session writes. */
+function otherDeliveredFilesSentenceOf(launch: Readonly<JobLaunchFacts>): string {
+  const otherFiles = (launch.handOver?.delivers ?? []).slice(1);
+  return deliveredFilesSentenceOf(otherFiles, 'Your step delivers no other file, so you hand over no file.', 'Your step also delivers these files');
+}
+
+function documentAgentTextOf(job: Readonly<Job>, facts: DocumentAgentFacts, launch: Readonly<JobLaunchFacts>): JobLaunchText {
+  const { instructions, confinement } = launch;
   const fills = { jobId: job.id, ticketId: facts.ticket.id, program: PRODUCT_NAMES.PROGRAM };
   const firstMessage = filledTemplateOf(promptOf('DocumentAgentPrompt.md'), {
     ...fills,
@@ -53,7 +62,9 @@ function documentAgentTextOf(job: Readonly<Job>, facts: DocumentAgentFacts, inst
     specSection:         specSectionOf(facts),
     headSection:         headSectionOf(facts),
     requestText:         requestTextOf(facts),
-  });
+    artifactFolder:      launch.handOver?.artifactFolder ?? '',
+    deliveredFiles:      otherDeliveredFilesSentenceOf(launch),
+  }) + runContextSectionOf(launch);
   return { firstMessage, roleBrief: filledTemplateOf(instructions, fills) };
 }
 
@@ -72,7 +83,7 @@ function effectReaderTextOf(job: Readonly<Job>, facts: EffectReadingFacts): JobL
 
 /** `null` for a job that is neither, which the other launch texts word. */
 export function documentLaunchTextOf(job: Readonly<Job>, facts: JobLaunchFacts): JobLaunchText | null {
-  if (facts.documentAgent !== undefined && facts.documentAgent !== null) return documentAgentTextOf(job, facts.documentAgent, facts.instructions, facts.confinement);
+  if (facts.documentAgent !== undefined && facts.documentAgent !== null) return documentAgentTextOf(job, facts.documentAgent, facts);
   if (facts.effectReading !== undefined && facts.effectReading !== null) return effectReaderTextOf(job, facts.effectReading);
   return null;
 }
