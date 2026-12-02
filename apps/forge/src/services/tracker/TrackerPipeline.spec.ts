@@ -21,8 +21,12 @@ import {
   expect,
   test,
 } from 'bun:test';
+import type { Pipeline }                                                     from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineRecordWrites }                                         from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import { noPipelineRecordWrites }                                            from '../../domain/tracker-model/BoardRecords.ts';
 import { TicketBodyHashUtil }                                                from '../../domain/tracker-model/utils/TicketBodyHashUtil.ts';
 import { OperationRefusal, refusalIsOperationRefusal }                       from '../../shared/OperationRefusal.ts';
+import { pipelineDraftFixture }                                              from '../../testing/BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT }                from '../../testing/ExamplePipelineAgent.ts';
 import { LIVE_HOLDERS_LOCK_TAKER }                                           from '../../testing/LockTakers.ts';
 import { createScratchDirectory, removeScratchDirectory }                    from '../../testing/ScratchWorkspace.ts';
@@ -33,13 +37,17 @@ import {
   storedFileContentsOf,
   writeReadableTracker
 } from '../../testing/TrackerFileFixtures.ts';
-import type { BoardTransaction }             from './BoardTransaction.ts';
-import { LockGenerationSteps }               from './GenerationLock.ts';
-import { localStoreLayoutOf }                from './LocalStoreLayout.ts';
-import { listTickets }                       from './TicketStore.ts';
-import { writeTracker }                      from './TrackerPipeline.ts';
-import { workspacePathsFor, type Workspace } from './Workspace.ts';
-import { thrownFailureOf }                   from './testing/ThrownFailure.ts';
+import { readingBoardOfContents }                                          from './BoardOfContents.ts';
+import type { BoardTransaction }                                           from './BoardTransaction.ts';
+import { LockGenerationSteps }                                             from './GenerationLock.ts';
+import { commitHold }                                                      from './HoldJournal.ts';
+import { localStoreLayoutOf }                                              from './LocalStoreLayout.ts';
+import { listTickets }                                                     from './TicketStore.ts';
+import { withLock }                                                        from './TrackerLock.ts';
+import { pipelineRecordFilesOf, pipelineRecordWritesOfHold, writeTracker } from './TrackerPipeline.ts';
+import { requireLocalTracker }                                             from './TrackerReader.ts';
+import { workspacePathsFor, type Workspace }                               from './Workspace.ts';
+import { thrownFailureOf }                                                 from './testing/ThrownFailure.ts';
 
 const CHANGED_AT = '2026-09-18T20:05:00+02:00';
 
@@ -449,7 +457,6 @@ describe('writeTracker', () => {
   });
 });
 
-// The Board's `pipelineIsSet` is "a pipeline was handed in", so the hold of resumes and new work rests on this mapping of the reading.
 describe('the pipeline record a hold writes', () => {
   test('a changed pipeline is written as the next version beside the applied one, which is never rewritten', async () => {
     writeReadableTracker(workspace);
@@ -508,8 +515,68 @@ describe('the pipeline record a hold writes', () => {
     expect(readdirSync(localStoreLayoutOf(workspace).pipelineVersionRecordsFolder)).toEqual(['1.json']);
     expect(JSON.parse(readFileSync(localStoreLayoutOf(workspace).boardSettingsRecordPath, 'utf8'))).toEqual({ formatVersion: 1, assistant: true });
   });
+  test('over readable versions and damaged board settings, the settings are rewritten and every version stays', async () => {
+    writeReadableTracker(workspace);
+    writePipelineVersion(workspace, pipelineVersionOf({
+      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
+    }));
+    const layout = localStoreLayoutOf(workspace);
+    const appliedText = readFileSync(join(layout.pipelineVersionRecordsFolder, '1.json'), 'utf8');
+    writeFileSync(layout.boardSettingsRecordPath, 'damaged');
+
+    await writeTracker({
+      lockTaker: LIVE_HOLDERS_LOCK_TAKER, workspace, at: CHANGED_AT, now, mutate: (change) => { change.board.addGate({ name: 'Example lint', run: 'bun run lint' }, change.at); },
+    });
+
+    expect(readdirSync(layout.pipelineVersionRecordsFolder)).toEqual(['1.json', '2.json']);
+    expect(readFileSync(join(layout.pipelineVersionRecordsFolder, '1.json'), 'utf8')).toBe(appliedText);
+    expect(JSON.parse(readFileSync(layout.boardSettingsRecordPath, 'utf8'))).toEqual({ formatVersion: 1 });
+  });
+
+  test('the moves\' own writes, where they set any, are the hold\'s, and the changed pipeline maps to none', () => {
+    writeReadableTracker(workspace);
+    writePipelineVersion(workspace, pipelineVersionOf({
+      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
+    }));
+    const { contents } = requireLocalTracker(workspace);
+    const board = readingBoardOfContents(contents);
+    board.addGate({ name: 'Example lint', run: 'bun run lint' }, CHANGED_AT);
+    const nextVersion = pipelineVersionOf({
+      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
+    }, 2);
+    const movesWrites: PipelineRecordWrites = { ...noPipelineRecordWrites(), appliedVersion: nextVersion, draft: { write: 'removed' } };
+
+    expect(pipelineRecordWritesOfHold(workspace, contents, board, movesWrites, CHANGED_AT)).toBe(movesWrites);
+    const mappedWrites = pipelineRecordWritesOfHold(workspace, contents, board, noPipelineRecordWrites(), CHANGED_AT);
+    expect(mappedWrites).toMatchObject({ appliedVersion: { versionNumber: 2 }, draft: { write: 'unchanged' } });
+  });
+
+  test('an update writes version N+1 and removes the draft in one hold, the version first; an edit writes the draft', async () => {
+    writeReadableTracker(workspace);
+    const emptyPipeline: Pipeline = {
+      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
+    };
+    writePipelineVersion(workspace, pipelineVersionOf(emptyPipeline));
+    const layout = localStoreLayoutOf(workspace);
+    const commitPipelineRecordWrites = (writes: PipelineRecordWrites): Promise<string[]> => withLock(workspace, (hold) => {
+      const filesWritten: string[] = [];
+      commitHold(workspace, pipelineRecordFilesOf(workspace, writes), hold, (filePath) => filesWritten.push(filePath));
+      return filesWritten;
+    }, now, LIVE_HOLDERS_LOCK_TAKER);
+    const draft = pipelineDraftFixture({ baseVersionNumber: 1, revision: 1 });
+
+    expect(await commitPipelineRecordWrites({ ...noPipelineRecordWrites(), draft: { write: 'written', draft } })).toEqual([layout.pipelineDraftRecordPath]);
+    expect(JSON.parse(readFileSync(layout.pipelineDraftRecordPath, 'utf8'))).toMatchObject({ baseVersionNumber: 1, revision: 1 });
+
+    const update: PipelineRecordWrites = { ...noPipelineRecordWrites(), appliedVersion: pipelineVersionOf(emptyPipeline, 2), draft: { write: 'removed' } };
+    const versionPath = join(layout.pipelineVersionRecordsFolder, '2.json');
+    expect(await commitPipelineRecordWrites(update)).toEqual([versionPath, layout.pipelineDraftRecordPath]);
+    expect(readdirSync(layout.pipelineVersionRecordsFolder)).toEqual(['1.json', '2.json']);
+    expect(existsSync(layout.pipelineDraftRecordPath)).toBe(false);
+  });
 });
 
+// The Board's `pipelineIsSet` is "a pipeline was handed in", so the hold of resumes and new work rests on this mapping of the reading.
 describe('the pipeline a hold hands the Board', () => {
   test.each<[string, (stored: Workspace) => void, 'older' | 'malformed' | null]>([
     ['no version', () => undefined, null],

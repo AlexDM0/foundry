@@ -44,16 +44,19 @@ export function readPipelineVersion(workspace: Workspace, versionNumber: number)
 }
 
 /**
- * Every version is read, not only the applied one: a ticket may run under any of them, so one damaged or older file makes the whole
- * pipeline unreadable until it is set up again.
+ * The applied version, the highest number, judges the pipeline; an earlier version of a lower format makes it older too. A damaged earlier
+ * version leaves the list and reads as malformed by its number, for the ticket that names it.
  */
 export function readPipelineVersions(workspace: Workspace): PipelineVersionsReading {
   const { pipelineRecordPath } = localStoreLayoutOf(workspace);
   if (existsSync(pipelineRecordPath)) return { verdict: 'older', location: pipelineRecordPath };
+  const versionNumbers = storedVersionNumbersOf(workspace);
+  const appliedVersionNumber = versionNumbers.at(-1);
   const versions: PipelineVersionRecord[] = [];
-  for (const versionNumber of storedVersionNumbersOf(workspace)) {
+  for (const versionNumber of versionNumbers) {
     const reading = readPipelineVersion(workspace, versionNumber);
-    if (reading.verdict === 'older' || reading.verdict === 'malformed') return reading;
+    if (reading.verdict === 'older') return reading;
+    if (reading.verdict === 'malformed' && versionNumber === appliedVersionNumber) return reading;
     if (reading.verdict === 'readable') versions.push(reading.version);
   }
   return versions.length === 0 ? { verdict: 'absent' } : { verdict: 'readable', versions };

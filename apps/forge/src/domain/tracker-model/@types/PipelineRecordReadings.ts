@@ -15,7 +15,7 @@ export type PipelineVersionReading =
   | { verdict: 'readable'; version: PipelineVersionRecord }
   | UnreadablePipelineRecordReading;
 
-/** Every applied version, lowest number first, so the applied one is the last; `absent` while no version is applied. */
+/** Every readable applied version, lowest number first, so the applied one is the last; `absent` while no version is applied. */
 export type PipelineVersionsReading =
   | { verdict: 'absent' }
   | { verdict: 'readable'; versions: readonly PipelineVersionRecord[] }

@@ -92,28 +92,38 @@ function unreadableRecordsOf(contents: BoardContents): UnreadableRecords {
   };
 }
 
+/** The Board hands no record writes out yet; its moves that write the record name them here. */
+function movesPipelineRecordWritesOf(_board: Board): PipelineRecordWrites {
+  return noPipelineRecordWrites();
+}
+
 function unreadablePipelineOf(reading: PipelineReading): UnreadablePipelineReading | null {
   return reading.verdict === 'older' || reading.verdict === 'malformed' ? reading : null;
 }
 
-/** The applied definition a changed pipeline is built on; forge's default where none is applied or the stored one is replaced. */
-function definitionBaseOf(contents: BoardContents, replacesUnreadablePipeline: boolean): { base: DefinitionBase; appliedVersion: PipelineVersionRecord | null } {
+function versionsAreUnreadable(contents: BoardContents): boolean {
+  const { verdict } = contents.pipelineRecords.versionsReading;
+  return verdict === 'older' || verdict === 'malformed';
+}
+
+/** The applied definition a changed pipeline is built on; forge's default where none is applied or the stored versions are replaced. */
+function definitionBaseOf(contents: BoardContents, replacesUnreadableVersions: boolean): { base: DefinitionBase; appliedVersion: PipelineVersionRecord | null } {
   const { versionsReading } = contents.pipelineRecords;
-  const appliedVersion = !replacesUnreadablePipeline && versionsReading.verdict === 'readable' ? versionsReading.versions.at(-1) ?? null : null;
+  const appliedVersion = !replacesUnreadableVersions && versionsReading.verdict === 'readable' ? versionsReading.versions.at(-1) ?? null : null;
   if (appliedVersion === null) return { base: { definition: PipelineDefinitionUtil.defaultDefinitionOf(), identifiersIssued: { ...NO_IDENTIFIERS_ISSUED } }, appliedVersion };
   return { base: { definition: appliedVersion.definition, identifiersIssued: appliedVersion.identifiersIssued }, appliedVersion };
 }
 
 /**
  * A move that still changes today's `Pipeline` stores it as the record: the next version where the pipeline itself changed, applied by an
- * Apply when the setup record moves in the same hold, and the board settings where they changed. Over an unreadable pipeline only an Apply
- * can write, and it replaces every stored version.
+ * Apply when the setup record moves in the same hold, and the board settings where they changed. Only unreadable versions are replaced:
+ * unreadable board settings alone are rewritten, and the readable versions stay.
  */
 function pipelineRecordWritesOfChangedPipeline(workspace: Workspace, contents: BoardContents, board: Board, at: string): PipelineRecordWrites {
   const pipeline = board.pipelineChanged() ? board.pipeline() : null;
   if (pipeline === null) return noPipelineRecordWrites();
-  const replacesUnreadablePipeline = unreadablePipelineOf(contents.pipelineReading) !== null;
-  const { base, appliedVersion } = definitionBaseOf(contents, replacesUnreadablePipeline);
+  const replacesUnreadableVersions = versionsAreUnreadable(contents);
+  const { base, appliedVersion } = definitionBaseOf(contents, replacesUnreadableVersions);
   const changed = PipelineRecordsOfPipelineUtil.definitionOf(pipeline, base);
   const versionIsNew = appliedVersion === null || !PipelineDefinitionUtil.definitionsAreEqual(appliedVersion.definition, changed.definition);
   const nextVersion: PipelineVersionRecord | null = versionIsNew ? {
@@ -129,23 +139,39 @@ function pipelineRecordWritesOfChangedPipeline(workspace: Workspace, contents: B
 
   const boardSettings = PipelineRecordsOfPipelineUtil.boardSettingsOf(pipeline);
   const { boardSettingsReading } = contents.pipelineRecords;
+  const settingsAreUnreadable = boardSettingsReading.verdict === 'older' || boardSettingsReading.verdict === 'malformed';
   const storedSettingsText = boardSettingsReading.verdict === 'readable' ? BoardSettingsFileWriter.contentsOf(boardSettingsReading.boardSettings) : null;
   const { formatVersion: _formatVersion, ...settingsSet } = boardSettings;
   const settingsStayUnstored = boardSettingsReading.verdict === 'absent' && Object.keys(settingsSet).length === 0;
-  const settingsChanged = replacesUnreadablePipeline || (!settingsStayUnstored && storedSettingsText !== BoardSettingsFileWriter.contentsOf(boardSettings));
+  const settingsDiffer = !settingsStayUnstored && storedSettingsText !== BoardSettingsFileWriter.contentsOf(boardSettings);
+  const settingsChanged = replacesUnreadableVersions || settingsAreUnreadable || settingsDiffer;
   return {
     appliedVersion:            nextVersion,
     draft:                     { write: 'unchanged' },
     boardSettings:             settingsChanged ? boardSettings : null,
-    removesUnreadablePipeline: replacesUnreadablePipeline,
+    removesUnreadablePipeline: replacesUnreadableVersions,
   };
+}
+
+function writesAnything(writes: Readonly<PipelineRecordWrites>): boolean {
+  return writes.appliedVersion !== null || writes.draft.write !== 'unchanged' || writes.boardSettings !== null || writes.removesUnreadablePipeline;
+}
+
+/**
+ * What the hold writes of the pipeline record: the moves' own writes where they set any, else today's changed `Pipeline` mapped into the
+ * record. Never both, so one hold never writes two versions.
+ */
+export function pipelineRecordWritesOfHold(
+  workspace: Workspace, contents: BoardContents, board: Board, movesWrites: Readonly<PipelineRecordWrites>, at: string,
+): PipelineRecordWrites {
+  return writesAnything(movesWrites) ? movesWrites : pipelineRecordWritesOfChangedPipeline(workspace, contents, board, at);
 }
 
 /**
  * The move numbers a version one above the applied one, so its file is new and no version file is rewritten; over an unreadable pipeline
  * the store numbers it, since only the store sees the names of the files it removes.
  */
-function pipelineRecordFilesOf(workspace: Workspace, writes: PipelineRecordWrites): JournaledFile[] {
+export function pipelineRecordFilesOf(workspace: Workspace, writes: PipelineRecordWrites): JournaledFile[] {
   const layout = localStoreLayoutOf(workspace);
   const files: JournaledFile[] = [];
   const removedFilePaths = writes.removesUnreadablePipeline ? [layout.pipelineRecordPath, ...everyPipelineVersionFilePathIn(workspace)] : [];
@@ -173,6 +199,7 @@ interface PlannedHold {
  */
 function plannedHoldOf(
   workspace: Workspace, openedBoard: OpenBoard, records: LocalRecordAllocation, deletesEveryTicketFile: boolean, at: string,
+  movesPipelineRecordWrites: Readonly<PipelineRecordWrites>,
 ): PlannedHold {
   const { contents, logRecordCollector, board } = openedBoard;
   const written = (filePath: string, fileContents: string): JournaledFile => ({ kind: 'written', filePath, contents: fileContents });
@@ -180,7 +207,7 @@ function plannedHoldOf(
   const layout  = localStoreLayoutOf(workspace);
 
   const files: JournaledFile[] = [written(layout.progressRecordPath, createProgressFileWriter(layout.progressRecordPath).contentsOf(contents.progress))];
-  files.push(...pipelineRecordFilesOf(workspace, pipelineRecordWritesOfChangedPipeline(workspace, contents, board, at)));
+  files.push(...pipelineRecordFilesOf(workspace, pipelineRecordWritesOfHold(workspace, contents, board, movesPipelineRecordWrites, at)));
   const sourcesWrite = board.constitutionSourcesWrite();
   if (sourcesWrite.write === 'sources') files.push(written(layout.constitutionSourcesRecordPath, ConstitutionSourcesFile.contentsOf(sourcesWrite.sources)));
   const ticketFileWriter = createTicketFileWriter();
@@ -270,7 +297,7 @@ export function writeTracker<MutationResult>(request: TrackerWriteRequest<Mutati
       storedLogRecords:               openedBoard.contents.storedLog.records,
       deleteAllTicketFilesAfterwards: (onDeleted) => { deletionCallbacks.push(onDeleted); },
     });
-    const plannedHold = plannedHoldOf(workspace, openedBoard, records, deletionCallbacks.length > 0, at);
+    const plannedHold = plannedHoldOf(workspace, openedBoard, records, deletionCallbacks.length > 0, at, movesPipelineRecordWritesOf(openedBoard.board));
     commitHold(workspace, plannedHold.files, hold, afterFileWritten);
     if (deletionCallbacks.length > 0) removeEmptyTicketDocumentFolders(workspace);
     for (const onDeleted of deletionCallbacks) onDeleted(plannedHold.deletedTicketCount);

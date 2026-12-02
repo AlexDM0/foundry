@@ -50,10 +50,10 @@ function gateDefinitionOf(gate: Readonly<PipelineGate>, gateId: GateId, name: st
 }
 
 /** Today's prepare step has no network of its own, so a kept step keeps the one it had and a new one reaches nothing. */
-function prepareStepOf(step: Readonly<PipelineStep>, kept: Readonly<PrepareStep> | undefined, prepareStepId: PrepareStepId): PrepareStep {
+function prepareStepOf(step: Readonly<PipelineStep>, kept: Readonly<PrepareStep> | undefined, prepareStepId: PrepareStepId, name: string): PrepareStep {
   return {
     prepareStepId,
-    name:    kept?.name ?? step.name,
+    name,
     folder:  step.in ?? null,
     command: step.run,
     network: kept?.network ?? { kind: 'does-not-reach' },
@@ -64,14 +64,42 @@ function agentStepOf(settings: Readonly<AgentStepSettings> | undefined, base: Re
   return { name: base.name, model: settings?.model ?? base.model, effort: settings?.effort ?? base.effort };
 }
 
-/** Every field of section 6 of the record's design, read backwards; what today's file cannot say is kept from the base. */
+interface KeptRow<Row> {
+  row:  Row;
+  /** The base row's name where the name matched, which keeps a bridged repeated name; the new name where the row was renamed. */
+  name: string;
+}
+
+/**
+ * Each row of today's pipeline to the base row it continues: by its name, else, where it was renamed, by its command when exactly one base
+ * row left unmatched runs that command; `undefined` for a new row.
+ */
+function keptRowsOf<Row extends { name: string; command: string }>(
+  rows: ReadonlyArray<{ name: string; run: string }>, rowOfNameHandedOn: ReadonlyMap<string, Row>,
+): Array<KeptRow<Row> | undefined> {
+  const namesOfRows = new Set(rows.map((row) => row.name));
+  const renamedCandidates = [...rowOfNameHandedOn].filter(([nameHandedOn]) => !namesOfRows.has(nameHandedOn)).map(([, row]) => row);
+  const claimed = new Set<Row>();
+  return rows.map((row) => {
+    const keptByName = rowOfNameHandedOn.get(row.name);
+    if (keptByName !== undefined) return { row: keptByName, name: keptByName.name };
+    const sameCommand = renamedCandidates.filter((candidate) => candidate.command === row.run && !claimed.has(candidate));
+    const renamed = sameCommand.length === 1 ? sameCommand[0] : undefined;
+    if (renamed === undefined) return undefined;
+    claimed.add(renamed);
+    return { row: renamed, name: row.name };
+  });
+}
+
+/** Every field of the definition, mapped back from today's `Pipeline`; what it cannot say is kept from the base. */
 function definitionOf(pipeline: Readonly<Pipeline>, base: Readonly<DefinitionBase>): DefinitionBase {
   let identifiersIssued = { ...base.identifiersIssued };
   const { gateOfNameHandedOn, prepareStepOfNameHandedOn } = rowsOfNamesHandedOn(base.definition);
 
-  const gates = pipeline.gates.map((gate) => {
-    const kept = gateOfNameHandedOn.get(gate.name);
-    if (kept !== undefined) return gateDefinitionOf(gate, kept.gateId, kept.name);
+  const keptGates = keptRowsOf(pipeline.gates, gateOfNameHandedOn);
+  const gates = pipeline.gates.map((gate, index) => {
+    const kept = keptGates[index];
+    if (kept !== undefined) return gateDefinitionOf(gate, kept.row.gateId, kept.name);
     const issued = PipelineDefinitionUtil.nextIdentifierOf(identifiersIssued, 'gates');
     ({ identifiersIssued } = issued);
     return gateDefinitionOf(gate, issued.identifier, gate.name);
@@ -79,12 +107,13 @@ function definitionOf(pipeline: Readonly<Pipeline>, base: Readonly<DefinitionBas
   const gateIdOfPipelineName = new Map(pipeline.gates.map((gate, index) => [gate.name, gates[index]?.gateId] as const));
   const placedGateIdsOf = (names: readonly string[]): GateId[] => names.flatMap((name) => gateIdOfPipelineName.get(name) ?? []);
 
-  const prepareSteps = pipeline.prepare.map((step) => {
-    const kept = prepareStepOfNameHandedOn.get(step.name);
-    if (kept !== undefined) return prepareStepOf(step, kept, kept.prepareStepId);
+  const keptPrepareSteps = keptRowsOf(pipeline.prepare, prepareStepOfNameHandedOn);
+  const prepareSteps = pipeline.prepare.map((step, index) => {
+    const kept = keptPrepareSteps[index];
+    if (kept !== undefined) return prepareStepOf(step, kept.row, kept.row.prepareStepId, kept.name);
     const issued = PipelineDefinitionUtil.nextIdentifierOf(identifiersIssued, 'prepareSteps');
     ({ identifiersIssued } = issued);
-    return prepareStepOf(step, undefined, issued.identifier);
+    return prepareStepOf(step, undefined, issued.identifier, step.name);
   });
 
   const {

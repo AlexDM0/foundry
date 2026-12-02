@@ -84,6 +84,35 @@ describe('definitionOf', () => {
     expect(definition.gates.map((gate) => [gate.gateId, gate.name])).toEqual([['gate-1', 'Example lint'], ['gate-2', 'Example lint']]);
   });
 
+  test('a renamed gate or prepare step keeps its id where its command matches one row the base no longer names', () => {
+    const base = pipelineDefinitionFixture();
+    const bridged = bridgedPipelineOf(base);
+    const renameGate = (name: string): string => (name === 'Example tests' ? 'Example unit tests' : name);
+    const renamed: Pipeline = {
+      ...bridged,
+      prepare: bridged.prepare.map((step) => ({ ...step, name: 'Example dependencies' })),
+      gates:   bridged.gates.map((gate) => ({ ...gate, name: renameGate(gate.name) })),
+      phases:  { build: bridged.phases.build.map(renameGate), review: bridged.phases.review.map(renameGate), merge: bridged.phases.merge.map(renameGate), },
+    };
+
+    const { definition, identifiersIssued } = PipelineRecordsOfPipelineUtil.definitionOf(renamed, { definition: base, identifiersIssued: FIXTURE_IDENTIFIERS });
+
+    expect(definition.gates.map((gate) => [gate.gateId, gate.name])).toEqual([['gate-1', 'Example lint'], ['gate-2', 'Example unit tests']]);
+    expect(definition.prepareSteps.map((step) => [step.prepareStepId, step.name])).toEqual([['prepare-1', 'Example dependencies']]);
+    expect(definition.mergePhase.airlockMerge.placedGateIds).toEqual(['gate-1', 'gate-2']);
+    expect(identifiersIssued).toEqual(FIXTURE_IDENTIFIERS);
+  });
+
+  test('a renamed gate whose command changed too is a new gate', () => {
+    const base = pipelineDefinitionFixture();
+    const bridged = bridgedPipelineOf(base);
+    const changed: Pipeline = { ...bridged, gates: [...bridged.gates.slice(0, 1), { name: 'Example unit tests', run: 'bun test --coverage' }] };
+
+    const { definition } = PipelineRecordsOfPipelineUtil.definitionOf(changed, { definition: base, identifiersIssued: FIXTURE_IDENTIFIERS });
+
+    expect(definition.gates.map((gate) => gate.gateId)).toEqual(['gate-1', 'gate-3']);
+  });
+
   test('review off keeps the reviewer\'s name and thresholds of the base, and an empty network reaches nothing', () => {
     const { definition } = PipelineRecordsOfPipelineUtil.definitionOf({
       version: 5, prepare: [], gates: [{ name: 'Example lint', run: 'bun run lint', network: [] }], phases: { build: ['Example lint'], review: [], merge: [] },

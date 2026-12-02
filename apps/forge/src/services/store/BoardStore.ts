@@ -91,7 +91,7 @@ export interface StoreReadFace {
    * cannot be read as text.
    */
   storedPipelineText():  string | null;
-  /** Every applied version, lowest number first; one older or damaged file makes the whole pipeline unreadable. */
+  /** Every readable applied version, lowest number first; an older file or a damaged applied version makes the pipeline unreadable. */
   readPipelineVersions(): PipelineVersionsReading;
   /** One version by its number, the applied one or an earlier one a ticket names. */
   readPipelineVersion(versionNumber: number): PipelineVersionReading;

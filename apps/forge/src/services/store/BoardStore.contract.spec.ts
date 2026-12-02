@@ -564,17 +564,31 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
     },
   },
   {
-    claim: 'a malformed version file, the applied one or an earlier one, is a verdict and never a throw, and the rest of the board reads',
+    claim: 'a malformed applied version is a verdict and never a throw, and the rest of the board reads',
+    check: async (subject) => {
+      const { store, placePipelineRecordBehindTheStore } = await subject();
+      await applyCommand(store, { kind: 'pipeline-gate-add', gate: { name: 'Example lint', run: 'bun run lint' } });
+      await applyCommand(store, { kind: 'pipeline-gate-add', gate: { name: 'Example tests', run: 'bun test' } }, LATER_AT);
+      placePipelineRecordBehindTheStore({ record: 'version', versionNumber: 2 }, '{ "formatVersion": 6 \n');
+
+      expect(store.reads.readPipelineVersions()).toMatchObject({ verdict: 'malformed', problem: { code: 'not-json' } });
+      expect(store.reads.readPipelineVersion(1)).toMatchObject({ verdict: 'readable' });
+      expect(store.reads.readPipeline()).toMatchObject({ verdict: 'malformed' });
+      expect(store.reads.readBoard().verdict).toBe('readable');
+    },
+  },
+  {
+    claim: 'a malformed earlier version leaves the applied pipeline readable, and reads as malformed by its number',
     check: async (subject) => {
       const { store, placePipelineRecordBehindTheStore } = await subject();
       await applyCommand(store, { kind: 'pipeline-gate-add', gate: { name: 'Example lint', run: 'bun run lint' } });
       await applyCommand(store, { kind: 'pipeline-gate-add', gate: { name: 'Example tests', run: 'bun test' } }, LATER_AT);
       placePipelineRecordBehindTheStore({ record: 'version', versionNumber: 1 }, '{ "formatVersion": 6 \n');
 
-      expect(store.reads.readPipelineVersions()).toMatchObject({ verdict: 'malformed', problem: { code: 'not-json' } });
-      expect(store.reads.readPipelineVersion(2)).toMatchObject({ verdict: 'readable' });
-      expect(store.reads.readPipeline()).toMatchObject({ verdict: 'malformed' });
-      expect(store.reads.readBoard().verdict).toBe('readable');
+      const versions = store.reads.readPipelineVersions();
+      expect(versions.verdict === 'readable' ? versions.versions.map((version) => version.versionNumber) : versions).toEqual([2]);
+      expect(store.reads.readPipelineVersion(1)).toMatchObject({ verdict: 'malformed', problem: { code: 'not-json' } });
+      expect(store.reads.readPipeline()).toMatchObject({ verdict: 'readable' });
     },
   },
 ];
