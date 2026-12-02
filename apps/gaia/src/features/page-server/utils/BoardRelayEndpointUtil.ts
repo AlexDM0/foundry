@@ -30,6 +30,14 @@ const RELAY_ENDPOINT_PATTERNS = new Map(Object.entries(GAIA_ENDPOINTS).map(([end
 /** A segment a forge's path template takes, and never `.` or `..`, which would move the forge's path up a folder. */
 const ITEM_ID = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
 
+/** A ticket's file name as forge stores and serves it, a leading `.` among them, and never `.` or `..`. */
+const FILE_NAME = /^[A-Za-z0-9_.-]+$/;
+const FOLDER_STEPS = new Set(['.', '..']);
+
+function isFileName(fileName: string): boolean {
+  return FILE_NAME.test(fileName) && !FOLDER_STEPS.has(fileName);
+}
+
 function decodedOf(encoded: string): string | null {
   try {
     const decoded = decodeURIComponent(encoded);
@@ -53,7 +61,7 @@ function valuesOf(endpointName: BoardRelayEndpointName, endpoint: string): Board
   const encodedFileName = match[3];
   if (encodedFileName === undefined) return { trackerId, itemId, fileName: null };
   const fileName = decodedOf(encodedFileName);
-  return fileName !== null && ITEM_ID.test(fileName) ? { trackerId, itemId, fileName } : null;
+  return fileName !== null && isFileName(fileName) ? { trackerId, itemId, fileName } : null;
 }
 
 function matches(endpointName: BoardRelayEndpointName): (endpoint: string) => boolean {

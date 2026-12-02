@@ -19,7 +19,10 @@ describe('a relay endpoint', () => {
   test('a ticket\'s file names its ticket and its file, and a file that would move the path up a folder names nothing', () => {
     expect(BoardRelayEndpointUtil.valuesOf('forgeTicketArtifactFile', 'forges/example/tickets/001/artifacts/notes-a.md'))
       .toEqual({ trackerId: 'example', itemId: '001', fileName: 'notes-a.md' });
+    expect(BoardRelayEndpointUtil.valuesOf('forgeTicketArtifactFile', 'forges/example/tickets/001/artifacts/.notes.md'))
+      .toEqual({ trackerId: 'example', itemId: '001', fileName: '.notes.md' });
     expect(BoardRelayEndpointUtil.valuesOf('forgeTicketArtifactFile', 'forges/example/tickets/001/artifacts/..')).toBeNull();
+    expect(BoardRelayEndpointUtil.valuesOf('forgeTicketArtifactFile', 'forges/example/tickets/001/artifacts/.')).toBeNull();
     expect(BoardRelayEndpointUtil.valuesOf('forgeTicketArtifactFile', 'forges/example/tickets/001/artifacts/a%2Fb.md')).toBeNull();
     expect(BoardRelayEndpointUtil.matches('forgeTicketArtifacts')('forges/example/tickets/001/artifacts/notes-a.md')).toBe(false);
     expect(BoardRelayEndpointUtil.valuesOf('forgeArtifactStorages', 'forges/example/artifact-storages')).toEqual({ trackerId: 'example', itemId: null, fileName: null });
