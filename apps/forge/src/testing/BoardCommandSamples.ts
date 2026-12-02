@@ -6,6 +6,7 @@ import type { ForgeBoardCommand, ForgeTicketDocumentCommand } from 'forge-contra
 import type { PipelineDraftEditDocument }                     from 'forge-contracts/BoardPipelineDocuments';
 import type { DraftEditDocument, ForgePipelineRecordCommand } from 'forge-contracts/PipelineRecordDocuments';
 import type { CommentAnchorDocument }                         from 'forge-contracts/TicketDocumentsDocument';
+import { BOARD_CONSTITUTION_PATH }                            from '../shared/constants/BoardDocuments.ts';
 
 type BoardContractCommand = ForgeBoardCommand | ForgeTicketDocumentCommand | ForgePipelineRecordCommand;
 
@@ -38,7 +39,7 @@ export const DRAFT_EDIT_SAMPLES: readonly PipelineDraftEditDocument[] = [
   { target: 'prepare', name: 'install', value: { name: 'install', run: 'bun install', in: '/apps/web' } },
   { target: 'prepare-order', names: ['install'] },
   { target: 'review', value: { name: 'review', reReview: { thresholdLines: 40 } } },
-  { target: 'constitution', value: { path: 'CONSTITUTION.md' } },
+  { target: 'constitution', value: { path: BOARD_CONSTITUTION_PATH } },
   {
     target: 'role',
     role:   'assistant',

@@ -19,6 +19,7 @@ export function boardOfContents(contents: BoardContents, logger: Logger, ticketR
     pipelineSetup:               contents.pipelineSetupReading,
     gateProfiles:                contents.gateProfilesReading,
     constitutionSources:         contents.constitutionSourcesReading,
+    constitutionInCheckout:      contents.constitutionInCheckout,
     ticketDocumentRecords:       contents.ticketDocumentListing.records,
     unreadableTicketDocumentIds: contents.ticketDocumentListing.unreadable.flatMap((unreadable) => unreadable.key ?? []),
     pipelineRecords:             contents.pipelineRecords,

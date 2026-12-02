@@ -4,8 +4,9 @@
  */
 import { join } from 'node:path';
 
-import type { MainConstitution } from '../../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { Board }            from '../../../domain/tracker-model/Board.ts';
+import type { MainConstitution }   from '../../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { Board }              from '../../../domain/tracker-model/Board.ts';
+import { BOARD_CONSTITUTION_PATH } from '../../../shared/constants/BoardDocuments.ts';
 import {
   ancestryAsked,
   commitResolved,
@@ -19,14 +20,13 @@ import {
   type RecordedGitStep
 } from '../../../testing/RecordedGit.ts';
 import { CONSTITUTION_COMMITS_FOLDER } from '../ConstitutionCommits.ts';
-import { CONSTITUTION_FILE_PATH }      from '../InstructionFiles.ts';
 import { HARNESS_AT }                  from './AirlocksHarness.ts';
 
 const MAIN_LINE = 'main';
 
 const { BLOB, COMMIT, PATH } = RECORDED_PLACEHOLDERS;
 
-/** More planted ids: the commits a constitution commit job makes, and the blobs of `CONSTITUTION.md`. */
+/** More planted ids: the commits a constitution commit job makes, and the blobs of `forge/constitution.md`. */
 export const CONSTITUTION_COMMIT_IDS = {
   COMMITTED_TIP:        '9'.repeat(40),
   SECOND_COMMITTED_TIP: `${'9'.repeat(39)}0`,
@@ -35,9 +35,9 @@ export const CONSTITUTION_COMMIT_IDS = {
   OTHER_BLOB:           `${'e'.repeat(39)}0`,
 } as const;
 
-/** What main's `CONSTITUTION.md` holds when the update record opens. */
+/** What main's `forge/constitution.md` holds when the update record opens. */
 export const MAIN_CONSTITUTION: MainConstitution = {
-  path:     CONSTITUTION_FILE_PATH,
+  path:     BOARD_CONSTITUTION_PATH,
   markdown: '# Example Agency\n\n- Keep the basket page fast.\n',
   blob:     CONSTITUTION_COMMIT_IDS.MAIN_BLOB,
 };
@@ -50,7 +50,7 @@ export const PLANTED_MERGE_GATE = 'merge-tests';
 
 export const UPDATE_SUBJECT = 'Update the repository constitution';
 
-export const SEVERAL_FILES_SUBJECT = 'Update the constitutions';
+export const SEVERAL_FILES_SUBJECT = 'Update the board documents';
 
 /** `worktreesRoot` is the Airlocks harness's unless given, such as a DrivePass's worktrees folder inside the repository. */
 export function commitWorktreeOf(repository: string, jobId: string, worktreesRoot = `${repository}-worktrees`): string {
@@ -78,18 +78,18 @@ export interface ConstitutionCommitWalk {
   jobId:              string;
   /** The main line's tip the job claims on. */
   mainTip:            string;
-  /** The constitution's path from the repository's root: `CONSTITUTION.md` unless set, as for a tracker below the root. */
+  /** The constitution's path from the repository's root: `forge/constitution.md` unless set, as for a tracker below the root. */
   constitutionPath?:  string;
   /** Every path the commit writes, from the repository's root: `constitutionPath` alone unless set; a list commits under the subject a list shares. */
   constitutionPaths?: readonly string[];
   committedTip:       string;
-  /** Main's blob of `CONSTITUTION.md` at `mainTip`; `MAIN_BLOB` unless set, `null` for no file. */
+  /** Main's blob of `forge/constitution.md` at `mainTip`; `MAIN_BLOB` unless set, `null` for no file. */
   mainBlob?:          string | null;
   /** git refuses the commit for a signer that fails, or commits. */
   commit?:            'committed' | 'unsigned';
   /** The commit changes the listed paths alone, or `base.ts` beside them. */
   paths?:             'constitution-only' | 'constitution-and-base';
-  /** The main checkout is clean, or holds a change to `CONSTITUTION.md` that stops the fast-forward. */
+  /** The main checkout is clean, or holds a change to `forge/constitution.md` that stops the fast-forward. */
   mainCheckout?:      'clean' | 'constitution-modified';
   /** The main line's tip at the landing; `mainTip` unless set, as when someone moved main by hand. */
   tipAtLanding?:      string;
@@ -154,7 +154,7 @@ function constitutionCommitAnswersOf(walk: ConstitutionCommitWalk): RecordedGitS
     paths:            'constitution-only',
     mainCheckout:     'clean',
     tipAtLanding:     walk.mainTip,
-    constitutionPath: CONSTITUTION_FILE_PATH,
+    constitutionPath: BOARD_CONSTITUTION_PATH,
     ...walk,
   } as const;
   const {

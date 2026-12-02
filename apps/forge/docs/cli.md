@@ -116,8 +116,8 @@ in a folder:
   worktree starts at the worktree's root, where it can commit, and is told the project's folder; its other sessions,
   its gates and prepare steps start in the project's folder of each checkout, and an `--in` that starts with `/` names
   a folder from the checkout's root;
-- reads its `CONSTITUTION.md` and instruction files from its own folder. A session at a job worktree's root gets the
-  repository root's `CLAUDE.md` and project settings, and the folder's `CLAUDE.md` only when it works in the folder
+- reads its `forge/constitution.md` and instruction files from its own folder. A session at a job worktree's root gets
+  the repository root's `CLAUDE.md` and project settings, and the folder's `CLAUDE.md` only when it works in the folder
   ([platform status](development/platform-status.md)). It protects `.claude/`, `.mcp.json` and any `<data>/` at any
   depth;
 - may change its own folder and the paths of `reach` (`gate reach`), which Customs holds;
@@ -239,7 +239,7 @@ forge init
 `init` creates the tracker and installs everything a session needs to use it, the six items below. `init` never writes
 `CLAUDE.md`: a repository's `CLAUDE.md` holds its own conventions only. Nor does it write a pipeline: no ticket builds
 until [`pipeline setup`](#pipeline-setup) designs one with the pipeline agent and its [Apply](#apply) stores
-`pipeline.json`, committing the constitution to the main line as the tracked `CONSTITUTION.md` first.
+`pipeline.json`, committing the constitution to the main line as the tracked `forge/constitution.md` first.
 
 Git 2.38 or newer is required: merge forecasts and merge verification use `git merge-tree --write-tree`, which came in
 2.38. `init` and `start` read `git version` first and refuse with exit 1 below it, or when no git answers, before
@@ -273,9 +273,9 @@ creates the store with an exclusive create, under the lock.
 
 The session instructions' `updated` adds "re-read it before your next brief", so a session that read them at its start
 learns its copy is stale. A first `init` prints the session instructions' path instead, and ends with three next steps:
-run `forge start`, which starts Hephaestus in the background; ask an agent session (Claude Code) in this repository
-to file a ticket; and set the pipeline up, as the board starts on Pipeline setup: choose who pays, let the pipeline
-agent read the repository, and Apply, which commits `CONSTITUTION.md` to the main line and, with Resume, starts the
+run `forge start`, which starts Hephaestus in the background; ask an agent session (Claude Code) in this repository to
+file a ticket; and set the pipeline up, as the board starts on Pipeline setup: choose who pays, let the pipeline agent
+read the repository, and Apply, which commits `forge/constitution.md` to the main line and, with Resume, starts the
 board.
 
 ### The six items
@@ -755,8 +755,8 @@ documents is judged by them ever after, whatever the route becomes. User moves t
 - Edits, messages and approvals are refused once an agent picked the ticket up (`document-not-editable`).
 - A builder reads the spec and the plan at their approved heads; a reviewer the spec and, by default, the plan only
   once a person approved it on the spec given (`agents.<builder|reviewer>.documents`). Both are added after the brief.
-  Customs V8 reads the Acceptance from the approved spec and V18 refuses a job whose ticket's document heads changed
-  since its launch; a landing accounts for the spec's items against the body's review.
+  Customs V8 reads the Acceptance from the approved spec, and a landing accounts for the spec's items from the ticket's
+  newest review record.
 
 ### Epics
 
@@ -1132,13 +1132,13 @@ question and edit id is read in either case (`s1`, `S1`).
 
 | command | what it does |
 |---|---|
-| `pipeline setup --agent machine\|<path> [--billing subscription\|api] [--max-budget-usd <n>] [--replace-unreadable] [--json]` | Open the record of a first setup (`pipeline-setup-start`), logged `pipeline-setup-opened`. The agent's program comes first, since the agent's vendor decides how it can bill: `machine` follows this machine's program, a path pins one to this forge, and the program runs once first, as `pipeline agent` runs it. With the agent alone the record opens at the billing step with the agent step done and its `billing` `null`; no pipeline agent launches before the billing step is done, and its Continue launches the record's [pipeline agent](#advise) in the same hold, `launching`, billed as the record says, and the record names it as `agentJobId`. With `--billing` too, one of the ways the agent's vendor bills (its agent adapter's `billingOptions`), with an optional cap, the record opens at the research step with both steps done, and its pipeline agent launches at once; a way the vendor does not bill is refused `billing-not-offered`. `--replace-unreadable` lets its Apply write over a `pipeline.json` the board cannot read. When main holds a `CONSTITUTION.md`, the record's constitution starts from it byte for byte, its `baseBlob` main's blob id of that file, with the sources of [`constitution-sources.json`](#dataconstitution-sourcesjson) only when they were stored for that same blob; a main whose `CONSTITUTION.md` git cannot read is refused `main-constitution-unreadable` at exit 2. Refused `setup-in-progress` beside an open record. No role an agent runs under may run it. |
+| `pipeline setup --agent machine\|<path> [--billing subscription\|api] [--max-budget-usd <n>] [--replace-unreadable] [--json]` | Open the record of a first setup (`pipeline-setup-start`), logged `pipeline-setup-opened`. The agent's program comes first, since the agent's vendor decides how it can bill: `machine` follows this machine's program, a path pins one to this forge, and the program runs once first, as `pipeline agent` runs it. With the agent alone the record opens at the billing step with the agent step done and its `billing` `null`; no pipeline agent launches before the billing step is done, and its Continue launches the record's [pipeline agent](#advise) in the same hold, `launching`, billed as the record says, and the record names it as `agentJobId`. With `--billing` too, one of the ways the agent's vendor bills (its agent adapter's `billingOptions`), with an optional cap, the record opens at the research step with both steps done, and its pipeline agent launches at once; a way the vendor does not bill is refused `billing-not-offered`. `--replace-unreadable` lets its Apply write over a `pipeline.json` the board cannot read. When main holds a `forge/constitution.md`, the record's constitution starts from it byte for byte, its `baseBlob` main's blob id of that file, with the sources of [`constitution-sources.json`](#dataconstitution-sourcesjson) only when they were stored for that same blob; a main whose `forge/constitution.md` git cannot read is refused `main-constitution-unreadable` at exit 2. Refused `setup-in-progress` beside an open record. No role an agent runs under may run it. |
 | `pipeline versions [--json]` | Print every applied version, lowest first, with how, through which channel and when it was applied and the version a rollback copied, and the one draft with its base version, its revision and its count of changes. Read-only, no lock. `--json` prints `{ versions, draft, draftIsReadable }`. |
 | `pipeline edit --revision <n> (-- <json> \| --file <path>\|-) [--json]` | Edit the pipeline's one draft (`pipeline-edit`), logged `pipeline-draft-changed`: the edits, one JSON object or a list, are one change, each a kind of edit with its closed shape (`set-ticket-route`, `set-review-phase`, `set-code-approver`, `set-step-switch`, `save-agent-step`, `save-gate-step`, `save-approval-step`, `define-gate`, `save-gate`, `remove-gate`, `add-prepare-step`, `save-prepare-step`, `remove-prepare-step`, `order-prepare-steps`); a gate or prepare step is named by its id (`gate-<n>`, `prepare-<n>`), which forge issues. The draft opens on a copy of the applied version where none is open; `--revision` is the revision read, `0` for a draft not yet open, and a stale one is refused `pipeline-draft-revision-stale`. An edit that leaves the draft equal to its base empties its changes. A misshapen edit is refused `malformed-setup-command`, an edited pipeline the board cannot run `pipeline-draft-refused` naming its field, and an edit beside an open setup record `setup-in-progress`. `--json` prints `{ draft, logged }`. |
 | `pipeline update [--json]` | Apply the draft as the next version (`pipeline-update`), logged `pipeline-version-applied`, recorded as applied by User from the command line, and remove the draft in the same hold. Refused `no-pipeline-draft`, `pipeline-draft-unchanged`, and `pipeline-draft-base-stale` for a draft made on an earlier version. `--json` prints `{ version, logged }`. |
 | `pipeline discard [--json]` | Drop the draft and its changes (`pipeline-discard`), logged `pipeline-draft-dropped` with its count of changes; a draft that cannot be read is dropped too. |
 | `pipeline rollback <version> [--json]` | Apply that earlier version's pipeline as the next version (`pipeline-rollback`), logged `pipeline-version-applied` with `rolledBackTo`; the identifier counters stay where they are, and no board document changes. A draft with changes is never dropped unwarned: the rollback is refused `pipeline-draft-open` at exit 1 until `pipeline discard` drops it, and a draft with none goes with the rollback. A client drops it with the command's `discardsDraft: true`, sent after its own warning, and the log line names the changes discarded. Refused `unknown-pipeline-version` and `rollback-to-the-applied-version`. |
-| `pipeline-update-start`, only from a client | Open an update record on the stored pipeline: its draft is the stored pipeline, billed as it is (the record's `billing` is the stored one, `null` when the pipeline stores none), at the design step, with no agent until `pipeline resume` asks for one. Its constitution starts from main's `CONSTITUTION.md` byte for byte (empty when main holds none, as a main line with no commit yet does), its `baseBlob` main's blob id of that file, with the sources of [`constitution-sources.json`](#dataconstitution-sourcesjson) only when they were stored for that same blob. An older or malformed `pipeline.json` is refused with its own reason, and no pipeline as `no-pipeline-to-update`; a main whose `CONSTITUTION.md` git cannot read is refused `main-constitution-unreadable` at exit 2. |
+| `pipeline-update-start`, only from a client | Open an update record on the stored pipeline: its draft is the stored pipeline, billed as it is (the record's `billing` is the stored one, `null` when the pipeline stores none), at the design step, with no agent until `pipeline resume` asks for one. Its constitution starts from main's `forge/constitution.md` byte for byte (empty when main holds none, as a main line with no commit yet does), its `baseBlob` main's blob id of that file, with the sources of [`constitution-sources.json`](#dataconstitution-sourcesjson) only when they were stored for that same blob. An older or malformed `pipeline.json` is refused with its own reason, and no pipeline as `no-pipeline-to-update`; a main whose `forge/constitution.md` git cannot read is refused `main-constitution-unreadable` at exit 2. |
 | `pipeline billing <S> subscription\|api [--max-budget-usd <n>] [--json]` | Choose the record's billing (`pipeline-setup-billing`), which bills its pipeline agent and which Apply stores in `pipeline.json` beside the agent, so every job after Apply launches billed that way; a record whose `billing` is `null` leaves the stored billing as it is at Apply, logged `pipeline-setup-billing-set`: one of the ways the record's agent's vendor bills, as its agent adapter names them, else refused `billing-not-offered`. A record that names no agent, an update over a pipeline without one, is refused `setup-billing-before-agent`. A cap of 0 or below is refused `billing-cap-not-positive`. It moves no step. |
 | `pipeline agent <S> machine\|<path> [--json]` | Choose the agent the record's pipeline agent runs on and Apply stores (`pipeline-setup-agent`), logged `pipeline-setup-agent-set`: `machine` follows this machine's program, a path pins one to this forge. The program runs once first, as `machine agent <path>` runs it; one that does not run is refused `agent-program-does-not-run` at exit 1 with nothing written. It moves no step, but when the new agent's vendor does not bill by the record's billing, the billing is cleared to `null` and the billing step is asked again: reopened when the record stands past it, every later done step then `needs-recheck`; a billing the vendor bills by is kept, cap and all. Every job that stood not launched launches again. No role an agent runs under may run it, nor `pipeline setup`. |
 | `pipeline continue <S> <step> [--json]` | User's Continue (`pipeline-setup-step`): the current step is done and the next opens, logged `pipeline-setup-step-moved`. On a step that needs a recheck it is the only way out. A first setup opens past the agent step, so `agent` is current only in a record a reopen left there; its Continue is refused `setup-agent-not-chosen` while the record holds no agent. The `billing` step's Continue is refused `setup-billing-not-chosen` while the record's `billing` is `null`, and launches the record's pipeline agent. Another step than the current one is refused `setup-step-not-current`, and `apply` as `setup-step-not-continued`. |
@@ -1243,39 +1243,40 @@ presses again.
 
 #### Apply
 
-Apply turns the record's draft into `pipeline.json`. The constitution is the tracked file `CONSTITUTION.md` at the
-repository root, which only a commit on the main line can change, so Apply has two stages.
+Apply turns the record's draft into `pipeline.json`. The constitution is the tracked file `forge/constitution.md` at the
+tracker's own folder, a [board document](#board-documents) that only forge's commit on the main line changes, so Apply
+has two stages.
 
 Stage 1 is the `pipeline apply` hold. It refuses, in this order: an older or malformed `pipeline.json`, unless the
-record was opened with `--replace-unreadable` (`older-pipeline`, `malformed-pipeline`); a main whose `CONSTITUTION.md`
+record was opened with `--replace-unreadable` (`older-pipeline`, `malformed-pipeline`); a main whose constitution
 git cannot read (`main-constitution-unreadable`, exit 2), since it reads that file and its blob id next (a main line
 with no commit yet holds none, so it is not refused); another revision while an earlier request waits
 (`pipeline-apply-pending`); a revision other than the draft's (`pipeline-draft-stale`); an open setup question
 (`setup-question-open`, naming the questions); a step before Apply that needs a recheck (`setup-step-needs-recheck`); a
-snapshot a turn end found touched (`setup-snapshot-touched`); a `CONSTITUTION.md` on main that is not the one the record
+snapshot a turn end found touched (`setup-snapshot-touched`); a constitution on main that is not the one the record
 opened on (`constitution-moved`), unless main already holds the draft's text; a draft with no constitution text while
 main holds one (`constitution-empty`); and a stored pipeline whose content hash is neither the record's
 `baseContentHash` nor this draft's as applied (`pipeline-moved`). Then:
 
-- When main already holds the draft's text byte for byte as `CONSTITUTION.md`, or the draft has no text and main no
-  file, stage 2 runs in the same hold and no commit is made.
+- When main already holds the draft's text byte for byte as `forge/constitution.md`, or the draft has no text and main
+  no file, stage 2 runs in the same hold and no commit is made.
 - Otherwise the record stores `applyRequest`, state `committing`, logged `pipeline-apply-requested`, and nothing else is
   written: the stored pipeline and the board stay as they are. Until stage 2 or a cancel, every other setup move and
   every `gate` write is refused `pipeline-apply-pending`, so the revision being committed and the pipeline it was
-  checked against cannot change. The commit of `CONSTITUTION.md` to the main line is the Airlock's
+  checked against cannot change. The commit of `forge/constitution.md` to the main line is the Airlock's
   ([The constitution commit](#the-constitution-commit)); until it lands the request waits.
 
 Stage 2 runs in the stage 1 hold, in the hold that records the constitution commit's landing, or in the sweep hold that
 finds main already holding the draft's text. It writes, in the hold's order: `progress.json` (the commit job ended when
 a commit landed, an open `checks-not-set` decision withdrawn, logged `decision-withdrawn`, and the board resumed with
-`--resume`, logged `hephaestus-set`); `pipeline.json`, the whole draft with `constitution.path` set to `CONSTITUTION.md`
-when the draft holds a constitution; `constitution-sources.json`, the agent's sources keyed by the blob id of the text
-main holds; `log.jsonl` (the commit job's `merge-landed` and `job-ended` when a commit landed, then `pipeline-applied`
-with the changed, new and removed field names and the constitution commit, or `null`); and last the removal of
-`pipeline-setup.json`. The same hold asks the record's live pipeline agent to stop, logged `job-stop-requested` (one
-with no session ends `closed` at once), and once no pipeline agent is left Hephaestus removes the snapshot under
-`<worktrees>/pipeline-agent/`. Nothing is written under `<data>/briefs/defaults/`, and nothing but the commit's
-fast-forward writes `CONSTITUTION.md` in the main checkout.
+`--resume`, logged `hephaestus-set`); `pipeline.json`, the whole draft with `constitution.path` set to
+`forge/constitution.md` when the draft holds a constitution; `constitution-sources.json`, the agent's sources keyed by
+the blob id of the text main holds; `log.jsonl` (the commit job's `merge-landed` and `job-ended` when a commit landed,
+then `pipeline-applied` with the changed, new and removed field names and the constitution commit, or `null`); and last
+the removal of `pipeline-setup.json`. The same hold asks the record's live pipeline agent to stop, logged
+`job-stop-requested` (one with no session ends `closed` at once), and once no pipeline agent is left Hephaestus removes
+the snapshot under `<worktrees>/pipeline-agent/`. Nothing is written under `<data>/briefs/defaults/`, and nothing but
+the commit's fast-forward writes `forge/constitution.md` in the main checkout.
 
 Apply is idempotent by setup and revision. A pipeline this draft already stored is no one else's move, so a retried
 Apply finishes what is missing and never refuses `pipeline-moved`; the same revision while its request waits answers
@@ -1980,41 +1981,73 @@ branch back at its own tip. With `airlock.reReview` absent no conflict re-review
 | the main checkout is off the main line, or its changes block the fast-forward | that target's landings wait under the `dirty-main-checkout` notice; each sweep checks the target again | clean the main checkout |
 | another process holds a file of the target's checkout open, so git cannot replace it (Windows), on each of `HELD_CHECKOUT_RETRY_TRIES` (3) tries | the files git already wrote go back to HEAD; that target's landings wait under the `target-file-held` notice, which names the held files; each sweep checks the target again | close the program that holds the file |
 
+#### Board documents
+
+A board document belongs to the board and to no ticket. The constitution is the one this program writes today, as
+`forge/constitution.md` at the tracker's own folder, which is the repository root for a tracker at the root; the
+folder's name is the program's (`PRODUCT_NAMES.PROGRAM`). Board documents are tracked, and only this program writes
+them, each change one commit of its own to the main line ([The constitution commit](#the-constitution-commit)):
+
+- **No branch lands a change to one.** Customs V20 refuses a builder's or a reviewer's work whose branch, as a whole
+  against the line it lands on, changes a path under the tracker's `forge/`, in any letter case, as
+  `board-document-changed` with the paths, and the job ends `failed` with that cause. It judges the branch, not the job:
+  a board document an earlier attempt committed is refused with the attempt that passes everything else, and an attempt
+  that undoes it passes. A path the branch holds only through a merge of its target, such as a constitution commit, is
+  the main line's and passes. For a tracker in a folder, V20 also judges an Airlock agent's work: a resolution against
+  git's automatic merge, and a red gate's fix and a conflict re-reviewer's fix on every commit since the branch tip. A
+  tracker at the root does not: its resolutions are judged by V10 alone and its fixes by no scope check, as for the data
+  folder, so there an Airlock agent's change under `forge/` can land. V20 asks git
+  only the kinds of call the other checks of the column ask, and no landing asks git anything new.
+- **Read from the main line.** A session reads the constitution from the main line at its launch, never from its branch
+  or worktree. The board has its own constitution once an Apply committed one or the main checkout shows the tracker's
+  `forge/constitution.md`, as a pull or a clone brings it. The session then reads the file at the main line's tip; only
+  where git confirms the main line holds no such file does it read the installed default
+  `<data>/briefs/defaults/constitution.md`, and a main line git cannot read refuses the launch `instructions-missing`
+  with the file's path. With no constitution of its own, the session reads the installed default and asks git nothing.
+  The served path of the board's constitution follows the same test, so a file the checkout shows but the main line
+  does not hold yet is named while the launch reads the default.
+- **A change by a pull or a merge** is taken as the main line has it: the next launch reads it, and it makes no new
+  version of the pipeline.
+- **Versions.** A board document's versions are the commits of the main line that changed its file, newest first
+  (`git rev-list <main line> -- <path>`); no second store holds them.
+
 #### The constitution commit
 
-[Apply](#apply)'s stage 1 leaves a request whose `CONSTITUTION.md` main lacks. The main line's Airlock commits that text
-in a `constitution-commit` job, role `null`, no ticket, no agent and no Customs. It is the one write of this program to
-the main line outside a ticket's landing. The job runs no gate of any phase, takes no gate slot and opens no
-`merge-refused` decision: the commit changes only the listed constitutions, and the path check below lets nothing else
-land.
+[Apply](#apply)'s stage 1 leaves a request whose `forge/constitution.md` main lacks. The main line's Airlock commits
+that text in a `constitution-commit` job, role `null`, no ticket, no agent and no Customs. It is the one write of this
+program to the main line outside a ticket's landing. The job runs no gate of any phase, takes no gate slot and opens no
+`merge-refused` decision: the commit changes only the listed [board documents](#board-documents), and the path check
+below lets nothing else land. The commit takes any set of changed board documents, one commit for all of them; an Apply
+gives it the constitution alone.
 
 - **Allocation.** Each sweep, while a request waits (`committing` with no live job, or `held`) and no job holds the
-  main line's slot, the Airlock reads main's `CONSTITUTION.md` first. Main already holding the draft's text finishes
-  Apply at once, with no job and no commit. Otherwise the job is claimed on main's tip, before any ticket candidate,
-  also while the board is paused, and the request becomes `committing` under it. While a ticket holds the slot, or the
-  main line is held, the request waits, and so does every ticket of the main line.
+  main line's slot, the Airlock reads main's `forge/constitution.md` first. Main already holding the draft's text
+  finishes Apply at once, with no job and no commit. Otherwise the job is claimed on main's tip, before any ticket
+  candidate, also while the board is paused, and the request becomes `committing` under it. While a ticket holds the
+  slot, or the main line is held, the request waits, and so does every ticket of the main line.
 - **Phases.** `committing`, then `landing`, each written in its own hold; never `merge-in`, `gating` or `fixing`. The
   job logs `job-launched`, then `merge-landed` (kind `landed`) and `job-ended` (outcome `committed`, with the commit)
   when it lands; it logs no `merge-started`.
 - **Commit.** In a detached worktree of the slot's `targetTip` at `<worktrees>/constitution-commits/<J>/`, which the
-  job owns: main's blob of `CONSTITUTION.md` at that tip must be the record's `baseBlob`; the draft's text is written
-  byte for byte, staged with `git add -- CONSTITUTION.md` and committed with
+  job owns: main's blob of each listed document at that tip must be the one the change read, the constitution's the
+  record's `baseBlob`; each text is written byte for byte, staged with `git add -- <paths>` and committed with
   `git commit --no-verify -q -m <subject>`, hooks off, in Hephaestus's own process and with the repository's own
-  configuration. The subject is `Add the repository constitution` when main had no such file, else
-  `Update the repository constitution`, with no body. No call overrides `commit.gpgsign`. The commit may change only
-  the paths it lists against the tip: `CONSTITUTION.md` alone, so its commit changes exactly that path.
+  configuration. The subject of the constitution alone is `Add the repository constitution` when main had no such
+  file, else `Update the repository constitution`; any other set shares `Update the board documents`; no body. No call
+  overrides `commit.gpgsign`. The commit may change only the paths it lists against the tip, so an Apply's commit
+  changes exactly `forge/constitution.md`.
 - **Landing.** The same compare-and-swap fast-forward of the main checkout a ticket's landing uses, with no Acceptance
   check. The landing's hold runs Apply's stage 2. The worktree is removed after the hold, and after every end of the
   job.
 
 | what happens | what Hephaestus does | moves for User |
 | --- | --- | --- |
-| main's `CONSTITUTION.md` changed since the record opened | the job ends `failed`; the request is `refused`, `constitution-moved` | start the update again |
-| git cannot make the commit where the repository sets `commit.gpgsign` (no agent, or a pinentry the detached Hephaestus cannot answer) | the job ends `failed`; the request is `refused`, `constitution-commit-unsigned`, with git's text in `pipeline-apply-refused`; no commit exists | commit the text as `CONSTITUTION.md` by hand, signed, then Apply again |
+| main's `forge/constitution.md` changed since the record opened | the job ends `failed`; the request is `refused`, `constitution-moved` | start the update again |
+| git cannot make the commit where the repository sets `commit.gpgsign` (no agent, or a pinentry the detached Hephaestus cannot answer) | the job ends `failed`; the request is `refused`, `constitution-commit-unsigned`, with git's text in `pipeline-apply-refused`; no commit exists | commit the text as `forge/constitution.md` by hand, signed, then Apply again |
 | git cannot make the commit otherwise | the same, `git-failed` | Apply again |
 | the commit changes any other path | the job ends `failed` before landing; the request is `refused`, `constitution-commit-unexpected-paths` | Apply again |
 | the stored pipeline changed by hand while the commit waited | the job ends `failed` before landing; the request is `refused`, `pipeline-moved` | start the update again |
-| the main checkout is off the main line, holds a change to `CONSTITUTION.md` that stops the fast-forward, holds a file open, or git fails | the main line is held under its notice, the job ends `stopped` (`target-held`), and the request is `held` with the reason, logged `pipeline-apply-held` with the blocking files; it is never refused for this | clean the main checkout: the next sweep commits again |
+| the main checkout is off the main line, holds a change to `forge/constitution.md` that stops the fast-forward, holds a file open, or git fails | the main line is held under its notice, the job ends `stopped` (`target-held`), and the request is `held` with the reason, logged `pipeline-apply-held` with the blocking files; it is never refused for this | clean the main checkout: the next sweep commits again |
 | main moved past the slot's tip | the job ends `stopped` with the landing's reason, and the next allocation commits again on the new tip | none |
 | the request no longer names the job: User cancelled it | the job ends `stopped` (`apply-cancelled`) before it lands | none |
 | a job is found in `committing` with its worktree already there: a run was cut short | the job ends `stopped` (`orphaned`), its worktree removed, and the next allocation replaces it | none |
@@ -2562,7 +2595,7 @@ version and the board settings, and which `gate list` and a `gate` verb's `--jso
   ],
   "phases": { "build": ["tests"], "review": ["tests"], "merge": ["tests"] },
   "review": { "name": "strict", "reReview": { "thresholdLines": 750 } },
-  "constitution": { "path": "CONSTITUTION.md" },
+  "constitution": { "path": "forge/constitution.md" },
   "agents": {
     "reviewer": {
       "model": "opus",
@@ -2582,7 +2615,7 @@ version and the board settings, and which `gate list` and a `gate` verb's `--jso
 | `phases` | yes | `build`, `review` and `merge`, each a list of gate names in run order; every gate is in at least one phase, and a phase names each gate at most once. The `gate` verbs put a new gate in every phase |
 | `review` | no | `name`, and `reReview` (`thresholdLines`, a whole number of at least 50) when a re-review after the review's fixes is on; its presence sets the review phase. |
 | `airlock` | no | the merge train: `reReview` (`thresholdLines`, a whole number of at least 50) when a re-review after a conflict merge is on: see [The Airlocks](#the-airlocks) |
-| `constitution` | no | `{ path }`, a path inside the repository, in place of `<data>/briefs/defaults/constitution.md`. An [Apply](#apply) sets it to `CONSTITUTION.md` when its draft holds a constitution |
+| `constitution` | no | `{ path }`, a path inside the repository, in place of `<data>/briefs/defaults/constitution.md`. An [Apply](#apply) sets it to `forge/constitution.md` when its draft holds a constitution |
 | `agents` | no | settings per role: `productOwner`, `specAgent`, `planAgent`, `builder`, `reviewer`, `reReviewer`, `conflictReReviewer`, `pipelineAgent`, `assistant`. Each holds an optional `model` (`haiku`, `sonnet`, `opus`, `fable`), `effort` (`low`, `medium`, `high`, `xhigh`, `max`) and `instructions`, a list read top to bottom of `{ "kind": "constitution" }`, `{ "kind": "default-brief", "role": <role> }` (`<data>/briefs/defaults/<role>.md`) and `{ "kind": "file", "path": <path> }` (a path inside the repository; one under `<data>/` is read from disk, any other from the main line). Absent `instructions` is the role's default list: the constitution then the role's default brief for `specAgent`, `planAgent`, `builder`, `reviewer` and `pipelineAgent`; the constitution, the reviewer's default brief, then the role's own for `reReviewer` and `conflictReReviewer`; the role's default brief alone for the others. A pipeline agent that an open setup record serves reads the record's draft constitution, of its own level, in place of the constitution entry's file, and no constitution while nothing is drafted. An empty list reads the role's built-in brief, a short brief the program carries and never installs, so the agent still knows its job. Each entry is listed at most once. A role's `model` and `effort` apply at each session's first launch; one it does not name is its default: `opus` and `medium`, `sonnet` and `medium` for `assistant` and `specAgent`, `opus` and `high` for `pipelineAgent` and `planAgent`. A review past its first round runs as `reReviewer` and reads its list. An Airlock agent reads the list of the role whose session it carries on, and takes the pair of the build or review job whose session it carries on. A ticket's `model` and `effort` are not applied. `builder` and `reviewer` may also hold `documents`, `{ "spec"?, "plan"? }`, each `always` (the document's approved head), `if-person-approved` (the version User approved last, only while it was approved on the spec version given) or `never`: which [ticket documents](#ticket-documents) the role reads. Absent, the builder reads both `always`, the reviewer the spec `always` and the plan `if-person-approved`; `reReviewer` and `conflictReReviewer` read the reviewer's rule. The reviewer's `spec` is `always` or absent, and `documents` on any other role makes the file malformed |
 | `approvals` | no | `tickets`: `true` or `false`, the ticket review switch `gate approval` writes; absent reads as `true`. `merge`: `true` or `false`, the merge approval switch; absent reads as `false`. `spec` and `plan`: `true` or `false`, User's review of each [ticket document](#ticket-documents); absent reads as `true`, and off, the pipeline approves the document at its agent's ready. Any other key or value makes the file malformed. It is not part of `pipelineHash`. |
 | `ticketWriting` | no | how a ticket is written: `one-ticket`, the product owner's ticket, as with no key; or `spec-then-plan`, where the product owner writes the Report and the Wanted and the spec agent and the plan agent write the [ticket documents](#ticket-documents). Any other value makes the file malformed. It is written last, only once set, and it is not part of `pipelineHash`; a pipeline without it keeps its `contentHash`, as one without `spec`, `plan` or `documents` does. |
@@ -2689,13 +2722,13 @@ the lock, atomically; a start over removes it. This is format version 5, the age
 }
 ```
 
-- The constitution's `markdown` is the whole text, as `CONSTITUTION.md` will hold it, kept byte for byte. Its sources
-  are `annotations` beside it, never in the text: each names one whole line (`lineText`, without its line ending), its
-  `occurrence` among equal lines (from 1), a `kind` (`contributing`, `research` or `installed-default`) and a `path` or
-  `null`. A source whose line the text does not hold that many times is refused (`constitution-source-unanchored`), and
-  so is a second source on one line. When User edits the text, each source stays while its line still occurs that many
-  times, so an edited line loses its source. `draftedFrom` holds the three SOURCES ticks; `baseBlob` is main's blob of
-  `CONSTITUTION.md` when the record opened, or `null`.
+- The constitution's `markdown` is the whole text, as `forge/constitution.md` will hold it, kept byte for byte. Its
+  sources are `annotations` beside it, never in the text: each names one whole line (`lineText`, without its line
+  ending), its `occurrence` among equal lines (from 1), a `kind` (`contributing`, `research` or `installed-default`) and
+  a `path` or `null`. A source whose line the text does not hold that many times is refused
+  (`constitution-source-unanchored`), and so is a second source on one line. When User edits the text, each source stays
+  while its line still occurs that many times, so an edited line loses its source. `draftedFrom` holds the three SOURCES
+  ticks; `baseBlob` is main's blob of `forge/constitution.md` when the record opened, or `null`.
 - An edit's `field` is one of `gate:<name>`, `phase-order:<phase>`, `prepare:<name>`, `prepare-order`, `role:<role>`,
   `review`, `airlock`, `tools`, `approval:<approval>`, `ticket-writing` and `constitution`. Undo writes the base
   pipeline's value of that field back: the stored pipeline's, or the minimal one's for a first setup.
@@ -2772,12 +2805,12 @@ version 1.
 
 The pipeline agent's sources of the constitution the main line holds, beside `pipeline.json`, never tracked. Only an
 [Apply](#apply)'s stage 2 writes it, through the lock and atomically; nothing ever writes a source into
-`CONSTITUTION.md`. This is format version 1.
+`forge/constitution.md`. This is format version 1.
 
 ```json
 {
   "formatVersion": 1,
-  "blob": "<the blob id of the CONSTITUTION.md text these sources belong to>",
+  "blob": "<the blob id of the forge/constitution.md text these sources belong to>",
   "annotations": [
     { "lineText": "- Keep the basket page fast.", "occurrence": 1, "kind": "research", "path": "package.json" }
   ]
@@ -2786,8 +2819,8 @@ The pipeline agent's sources of the constitution the main line holds, beside `pi
 
 An annotation is as the [setup record](#datapipeline-setupjson) holds it. The sources belong to one text: `pipeline
 setup`, `pipeline update` and `advise` start their constitution with them only when `blob` is main's blob id of
-`CONSTITUTION.md`, so the sources of another text never show. Keys the CLI does not know are kept at the top level,
-in their stored order, so a read and a write leave the file byte for byte. A file that is not JSON, has another
+`forge/constitution.md`, so the sources of another text never show. Keys the CLI does not know are kept at the top
+level, in their stored order, so a read and a write leave the file byte for byte. A file that is not JSON, has another
 `formatVersion`, has no `blob` or a malformed annotation is malformed: its sources show nowhere, nothing but an Apply
 writes over it, and every command runs as before.
 

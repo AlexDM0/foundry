@@ -300,7 +300,7 @@ export class PipelineSetupApplies {
   }
 
   /**
-   * Main's `CONSTITUTION.md` must be the one the record opened on, unless main already holds the draft's text, as after a hand commit of
+   * Main's `forge/constitution.md` must be the one the record opened on, unless main already holds the draft's text, as after a hand commit of
    * it. A draft with no text cannot remove a file main holds.
    */
   private refuseMovedConstitution(setup: Readonly<PipelineSetup>, mainConstitution: MainConstitution | null, mainHoldsText: boolean): void {

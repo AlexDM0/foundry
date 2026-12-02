@@ -39,7 +39,7 @@ describe('draftEditOf', () => {
       edit:     { target: 'review', value: { name: 'review', reReview: { thresholdLines: 100 } } },
       expected: { target: 'review', value: { name: 'review', reReview: { thresholdLines: 100 } } },
     },
-    { edit: { target: 'constitution', value: { path: 'CONSTITUTION.md' } }, expected: { target: 'constitution', constitutionPath: 'CONSTITUTION.md' } },
+    { edit: { target: 'constitution', value: { path: 'forge/constitution.md' } }, expected: { target: 'constitution', constitutionPath: 'forge/constitution.md' } },
     {
       edit:     { target: 'role', role: 'assistant', value: { model: 'opus' } },
       expected: { target: 'role', role: 'assistant', value: { model: 'opus', effort: null, instructions: null } },

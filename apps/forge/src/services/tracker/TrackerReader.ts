@@ -2,6 +2,9 @@
  * Reads one tracker's stored files without the lock, the progress file, its stored log and the ticket listing, as a verdict or a refusal.
  * The stored pipeline is judged here once, so every read and every write sees the same reading.
  */
+import { existsSync } from 'node:fs';
+import { join }       from 'node:path';
+
 import { LogFileIngestion }                                from '../../adapters/log/LogFileIngestion.ts';
 import { LogRecordMappingUtil }                            from '../../adapters/log/utils/LogRecordMappingUtil.ts';
 import { ConstitutionSourcesFile }                         from '../../adapters/pipeline/ConstitutionSourcesFile.ts';
@@ -13,6 +16,7 @@ import type { TrackerProgress }                            from '../../domain/tr
 import { AppliedPipelineUtil }                             from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import type { UnreadableTracker }                          from '../../shared/@types/UnreadableTracker.ts';
 import { OperationRefusal }                                from '../../shared/OperationRefusal.ts';
+import { BOARD_CONSTITUTION_PATH }                         from '../../shared/constants/BoardDocuments.ts';
 import type { BoardContents }                              from './@types/BoardRecords.ts';
 import { listDrafts }                                      from './DraftStore.ts';
 import { listEpics }                                       from './EpicStore.ts';
@@ -79,6 +83,7 @@ function readLocalTracker(workspace: Workspace): LocalTrackerReading {
       pipelineSetupReading:       PipelineSetupFile.read(layout.pipelineSetupRecordPath),
       gateProfilesReading:        GateProfilesFile.read(layout.gateProfilesRecordPath),
       constitutionSourcesReading: ConstitutionSourcesFile.read(layout.constitutionSourcesRecordPath),
+      constitutionInCheckout:     existsSync(join(workspace.rootDirectory, BOARD_CONSTITUTION_PATH)),
       storedLog:                  { records: storedLog.records },
       listing:                    listTickets(workspace),
       epicListing:                listEpics(workspace),

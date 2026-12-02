@@ -70,6 +70,8 @@ export interface BoardContents {
   gateProfilesReading:        GateProfilesReading;
   /** A malformed file shows no source tags, and only an Apply writes over it. */
   constitutionSourcesReading: ConstitutionSourcesReading;
+  /** The tracker's folder of the main checkout holds the board's constitution, which forge keeps at the main line's tip. */
+  constitutionInCheckout:     boolean;
   storedLog:                  StoredLog;
   listing:                    TicketListing;
   epicListing:                { epics: Epic[]; unreadable: UnreadableEpicRecord[] };

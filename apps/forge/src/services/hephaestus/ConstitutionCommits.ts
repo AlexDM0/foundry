@@ -1,18 +1,20 @@
 /**
- * The commit of an Apply's constitutions, made by Hephaestus in a detached worktree of the main line's tip: main's blob of each file must
- * still be the one the record opened on, each draft is written byte for byte, and the commit, hooks off and signed as the repository signs,
- * changes only the listed paths. Every refusal is a wordless verdict, git's own message going with it as a fact of its problem.
+ * The one commit of a set of changed board documents, an Apply's constitution its one caller yet, made by Hephaestus in a detached worktree
+ * of the main line's tip: main's blob of each file must still be the one the change read, each text is written byte for byte, and the
+ * commit, hooks off and signed as the repository signs, changes only the listed paths. A refusal is a wordless verdict with git's message.
  */
 import { mkdirSync }     from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { writeFileAtomically }                        from '../../lib/atomic-file/AtomicFile.ts';
-import type { GitRunFailure, WorktreeRemovalProblem } from '../../lib/git/@types/GitProblem.ts';
-import { GitProcess }                                 from '../../lib/git/GitProcess.ts';
-import { GitWorktrees }                               from '../../lib/git/GitWorktrees.ts';
-import type { ConstitutionCommitProblem }             from '../../shared/@types/ConstitutionCommitProblem.ts';
-import { projectLocationOf }                          from '../tracker/ProjectLocation.ts';
-import { CONSTITUTION_FILE_PATH, InstructionFiles }   from './InstructionFiles.ts';
+import { writeFileAtomically }                             from '../../lib/atomic-file/AtomicFile.ts';
+import type { GitRunFailure, WorktreeRemovalProblem }      from '../../lib/git/@types/GitProblem.ts';
+import { GitProcess }                                      from '../../lib/git/GitProcess.ts';
+import { GitWorktrees }                                    from '../../lib/git/GitWorktrees.ts';
+import type { ConstitutionCommitProblem }                  from '../../shared/@types/ConstitutionCommitProblem.ts';
+import { BOARD_CONSTITUTION_PATH, BOARD_DOCUMENTS_FOLDER } from '../../shared/constants/BoardDocuments.ts';
+import { PathNestingUtil }                                 from '../../shared/utils/PathNestingUtil.ts';
+import { projectLocationOf }                               from '../tracker/ProjectLocation.ts';
+import { InstructionFiles }                                from './InstructionFiles.ts';
 
 /** The folder under the worktrees root that holds one commit worktree per constitution commit job. */
 export const CONSTITUTION_COMMITS_FOLDER = 'constitution-commits';
@@ -24,10 +26,10 @@ const SUBJECT_OF_A_NEW_FILE = 'Add the repository constitution';
 
 const SUBJECT_OF_A_CHANGED_FILE = 'Update the repository constitution';
 
-const SUBJECT_OF_SEVERAL_FILES = 'Update the constitutions';
+const SUBJECT_OF_SEVERAL_FILES = 'Update the board documents';
 
-/** One constitution the commit writes: its project path, main's blob of it when the record opened, and the draft's text. */
-export interface ConstitutionFileCommit {
+/** One board document the commit writes: its project path, main's blob of it when the change read it, and its new text. */
+export interface BoardDocumentCommit {
   path:     string;
   /** `null` when main held no such file. */
   baseBlob: string | null;
@@ -41,8 +43,8 @@ export interface ConstitutionCommitRequest {
   jobId:          string;
   /** The main line's tip the job's slot recorded, which the commit is made on. */
   targetTip:      string;
-  /** Every path the commit may change: the one `CONSTITUTION.md`. */
-  constitutions:  readonly ConstitutionFileCommit[];
+  /** Every path the commit may change: each changed board document under `forge/`, one path once. */
+  boardDocuments: readonly BoardDocumentCommit[];
   /** The repository sets `commit.gpgsign`: a commit git cannot make is then an unsigned one, never made. */
   signsCommits:   boolean;
 }
@@ -68,13 +70,13 @@ function subjectOf(mainHoldsTheFile: boolean): string {
   return mainHoldsTheFile ? SUBJECT_OF_A_CHANGED_FILE : SUBJECT_OF_A_NEW_FILE;
 }
 
-/** The project's own `CONSTITUTION.md` alone keeps the subject that says whether main had it; any other list shares one. */
-function subjectOfFiles(constitutions: readonly ConstitutionFileCommit[], mainBlobs: readonly (string | null)[]): string {
-  const [only] = constitutions;
-  return constitutions.length === 1 && only?.path === CONSTITUTION_FILE_PATH ? subjectOf(mainBlobs[0] !== null) : SUBJECT_OF_SEVERAL_FILES;
+/** The board's constitution alone keeps the subject that says whether main had it; any other list shares one. */
+function subjectOfFiles(boardDocuments: readonly BoardDocumentCommit[], mainBlobs: readonly (string | null)[]): string {
+  const [only] = boardDocuments;
+  return boardDocuments.length === 1 && only?.path === BOARD_CONSTITUTION_PATH ? subjectOf(mainBlobs[0] !== null) : SUBJECT_OF_SEVERAL_FILES;
 }
 
-function constitutionBlobOf(projectDirectory: string, commit: string, constitutionPath = CONSTITUTION_FILE_PATH): ConstitutionBlobReading {
+function constitutionBlobOf(projectDirectory: string, commit: string, constitutionPath = BOARD_CONSTITUTION_PATH): ConstitutionBlobReading {
   const constitution = InstructionFiles.projectFileOf(projectDirectory, constitutionPath);
   const blobArguments = ['rev-parse', '--verify', '--quiet', '--end-of-options', `${commit}:${constitution.repositoryPath}`];
   const run = GitProcess.run(constitution.repositoryRoot, blobArguments);
@@ -98,21 +100,27 @@ function changesOnlyListedPaths(changedPaths: readonly string[] | null, listedPa
   return changedPaths !== null && changedPaths.length > 0 && changedPaths.every((path) => listedPaths.has(path));
 }
 
+/** A path in the board's own folder that stays inside it: the commit writes nothing anywhere else. */
+function isBoardDocumentPath(path: string): boolean {
+  return path.startsWith(`${BOARD_DOCUMENTS_FOLDER}/`) && PathNestingUtil.relativeWirePathStaysInside(path);
+}
+
 /**
- * Commits each draft's text on the recorded tip in the job's worktree, which it leaves for the caller to land or remove. Never passes an
+ * Commits each document's text on the recorded tip in the job's worktree, which it leaves for the caller to land or remove. Never passes an
  * override of `commit.gpgsign`: a commit git cannot sign fails, and nothing is committed unsigned.
  */
-function commitConstitution(request: ConstitutionCommitRequest): ConstitutionCommitVerdict {
-  const { targetTip, constitutions } = request;
-  const files = constitutions.map((constitution) => ({ constitution, file: InstructionFiles.projectFileOf(request.repositoryRoot, constitution.path) }));
+function commitBoardDocuments(request: ConstitutionCommitRequest): ConstitutionCommitVerdict {
+  const { targetTip, boardDocuments } = request;
+  if (!boardDocuments.every((document) => isBoardDocumentPath(document.path))) return refused('constitution-commit-unexpected-paths');
+  const files = boardDocuments.map((document) => ({ document, file: InstructionFiles.projectFileOf(request.repositoryRoot, document.path) }));
   const listedPaths = new Set(files.map(({ file }) => file.repositoryPath));
   const repositoryRoot = files[0]?.file.repositoryRoot;
   if (repositoryRoot === undefined || listedPaths.size !== files.length) return refused('constitution-commit-unexpected-paths');
   const mainBlobs: (string | null)[] = [];
-  for (const constitution of constitutions) {
-    const mainBlob = constitutionBlobOf(request.repositoryRoot, targetTip, constitution.path);
+  for (const document of boardDocuments) {
+    const mainBlob = constitutionBlobOf(request.repositoryRoot, targetTip, document.path);
     if (mainBlob.verdict === 'unreadable') return refused('git-failed', mainBlob.problem);
-    if (mainBlob.blob !== constitution.baseBlob) return refused('constitution-moved');
+    if (mainBlob.blob !== document.baseBlob) return refused('constitution-moved');
     mainBlobs.push(mainBlob.blob);
   }
   const worktree = commitWorktreeOf(request.worktreesRoot, request.jobId);
@@ -120,16 +128,16 @@ function commitConstitution(request: ConstitutionCommitRequest): ConstitutionCom
   const added = GitProcess.run(repositoryRoot, addArguments);
   if (!GitProcess.succeeded(added)) return refused('git-failed', GitProcess.failureOf(added, addArguments));
   const ceiling = GitWorktrees.ceilingOf(worktree);
-  for (const { constitution, file } of files) {
-    const constitutionInWorktree = join(worktree, file.repositoryPath);
-    // A project folder holding no tracked file yet is not in the checkout.
-    mkdirSync(dirname(constitutionInWorktree), { recursive: true });
-    writeFileAtomically(constitutionInWorktree, constitution.markdown);
+  for (const { document, file } of files) {
+    const documentInWorktree = join(worktree, file.repositoryPath);
+    // A folder holding no tracked file yet is not in the checkout.
+    mkdirSync(dirname(documentInWorktree), { recursive: true });
+    writeFileAtomically(documentInWorktree, document.markdown);
   }
   const stageArguments = ['add', '--', ...listedPaths];
   const staged = GitProcess.run(worktree, stageArguments, 'hooks-off', undefined, ceiling);
   if (!GitProcess.succeeded(staged)) return refused('git-failed', GitProcess.failureOf(staged, stageArguments));
-  const commitArguments = ['commit', '--no-verify', '-q', '-m', subjectOfFiles(constitutions, mainBlobs)];
+  const commitArguments = ['commit', '--no-verify', '-q', '-m', subjectOfFiles(boardDocuments, mainBlobs)];
   const committed = GitProcess.run(worktree, commitArguments, 'hooks-off', undefined, ceiling);
   if (!GitProcess.succeeded(committed)) {
     return refused(request.signsCommits ? 'constitution-commit-unsigned' : 'git-failed', GitProcess.failureOf(committed, commitArguments));
@@ -149,5 +157,5 @@ function removeCommitWorktree(projectDirectory: string, worktreesRoot: string, j
 }
 
 export const ConstitutionCommits = Object.freeze({
-  commitConstitution, commitWorktreeOf, constitutionBlobOf, removeCommitWorktree, subjectOf
+  commitBoardDocuments, commitWorktreeOf, constitutionBlobOf, removeCommitWorktree, subjectOf
 });

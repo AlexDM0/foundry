@@ -64,8 +64,9 @@ export interface CustomsSubject {
    */
   gates?:                 readonly Readonly<PipelineGate>[];
   /**
-   * For `checksDefinitionUnchanged`: the tracked files, as repository paths, each role's resolved instruction list names, the
-   * constitution's path among them, which a branch changes only where its ticket names them (`InstructionFiles.trackedInstructionPathsOf`).
+   * For `checksDefinitionUnchanged`: the tracked files, as repository paths, each role's resolved instruction list names
+   * (`InstructionFiles.trackedInstructionPathsOf`). The board's constitution among them is refused by `boardDocumentsUntouched` first,
+   * whatever the ticket names.
    */
   instructionFiles?:      readonly string[];
   /**

@@ -25,6 +25,7 @@ import { PIPELINE_AGENT_ROLES }                                   from '../../do
 import type { PipelineAgentRole }                                 from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetup }                                     from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import { PipelineUtil }                                           from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import { BOARD_CONSTITUTION_PATH }                                from '../../shared/constants/BoardDocuments.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory }         from '../../testing/ScratchWorkspace.ts';
 import { describeWhenGitIsRecorded }                              from '../../testing/ToolGuard.ts';
@@ -103,9 +104,9 @@ describe('the role whose list a job reads', () => {
 describe('the constitution an instruction entry names', () => {
   test('a pipeline that names no constitution reads the one agents read on the board, and a draft that names one reads its own', () => {
     const constitution = { kind: 'constitution' } as const;
-    expect(InstructionFiles.instructionPathOf(null, constitution, 'CONSTITUTION.md')).toBe('CONSTITUTION.md');
+    expect(InstructionFiles.instructionPathOf(null, constitution, BOARD_CONSTITUTION_PATH)).toBe(BOARD_CONSTITUTION_PATH);
     expect(InstructionFiles.instructionPathOf(null, constitution, null)).toBe(CONSTITUTION_DEFAULT_PATH);
-    expect(InstructionFiles.instructionPathOf({ ...PipelineUtil.minimalPipelineOf(), constitution: { path: 'docs/constitution.md' } }, constitution, 'CONSTITUTION.md'))
+    expect(InstructionFiles.instructionPathOf({ ...PipelineUtil.minimalPipelineOf(), constitution: { path: 'docs/constitution.md' } }, constitution, BOARD_CONSTITUTION_PATH))
       .toBe('docs/constitution.md');
   });
 });
@@ -187,20 +188,42 @@ describe('a pipeline agent', () => {
 });
 
 describeWhenGitIsRecorded('a constitution entry', () => {
-  test('resolves to the tracked constitution, read from the main line, and to the installed default while none is tracked', async () => {
-    const shown = {
-      gitArguments: ['show', `${MAIN_LINE}:CONSTITUTION.md`],
-      answeredAs:   GIT_CALL_SHAPES.FILE_ON_BRANCH,
-      filledIn:     { [RECORDED_PLACEHOLDERS.TEXT]: 'Example constitution.' },
-    };
-    const paths = await recordedGit.playStage([shown], async () => pathsReadFor('CONSTITUTION.md', jobOf('build', 'builder')));
+  const MAIN_TIP = '1'.repeat(40);
+  const mainLineHolding = (text: string) => [
+    {
+      gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_LINE}^{commit}`],
+      answeredAs:   GIT_CALL_SHAPES.BRANCH_COMMIT_RESOLVED,
+      filledIn:     { [RECORDED_PLACEHOLDERS.COMMIT]: MAIN_TIP },
+    },
+    {
+      gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:${BOARD_CONSTITUTION_PATH}`],
+      answeredAs:   GIT_CALL_SHAPES.BLOB_OF_A_PATH,
+      filledIn:     { [RECORDED_PLACEHOLDERS.BLOB]: '2'.repeat(40) },
+    },
+    { gitArguments: ['show', `${MAIN_TIP}:${BOARD_CONSTITUTION_PATH}`], answeredAs: GIT_CALL_SHAPES.FILE_ON_BRANCH, filledIn: { [RECORDED_PLACEHOLDERS.TEXT]: text } },
+  ];
 
-    expect(paths).toEqual(['CONSTITUTION.md', defaultInstructionPathOf('builder')]);
+  test('resolves to the tracked constitution, read from the main line, and to the installed default while none is tracked', async () => {
+    const paths = await recordedGit.playStage(mainLineHolding('Example constitution.'), async () => pathsReadFor(BOARD_CONSTITUTION_PATH, jobOf('build', 'builder')));
+
+    expect(paths).toEqual([BOARD_CONSTITUTION_PATH, defaultInstructionPathOf('builder')]);
     expect(pathsReadFor(null, jobOf('build', 'builder'))).toEqual([CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('builder')]);
+  });
+
+  test('reads a constitution a pull or a merge brought to the main line at the next launch, as the main line has it', async () => {
+    const readingOf = async (text: string) => recordedGit.playStage(
+      mainLineHolding(text),
+      async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, BOARD_CONSTITUTION_PATH, jobOf('build', 'builder')),
+    );
+    const beforeThePull = await readingOf('Rule before the pull.');
+    const afterThePull = await readingOf('Rule a pull brought.');
+
+    expect([beforeThePull, afterThePull].map((reading) => (reading.verdict === 'read' ? reading.text.split('\n')[0] : reading.verdict)))
+      .toEqual(['Rule before the pull.', 'Rule a pull brought.']);
   });
 });
 
-describeWhenGitIsRecorded('main\'s CONSTITUTION.md', () => {
+describeWhenGitIsRecorded('main\'s board constitution', () => {
   const MAIN_TIP = '1'.repeat(40);
   const BLOB = '2'.repeat(40);
   const tipRead = {
@@ -208,20 +231,20 @@ describeWhenGitIsRecorded('main\'s CONSTITUTION.md', () => {
     answeredAs:   GIT_CALL_SHAPES.BRANCH_COMMIT_RESOLVED,
     filledIn:     { [RECORDED_PLACEHOLDERS.COMMIT]: MAIN_TIP },
   };
-  const blobArguments = ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:CONSTITUTION.md`];
+  const blobArguments = ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:${BOARD_CONSTITUTION_PATH}`];
 
   test('is its text and its blob id, both read from the main line\'s tip', async () => {
     const reading = await recordedGit.playStage([
       tipRead,
       { gitArguments: blobArguments, answeredAs: GIT_CALL_SHAPES.BLOB_OF_A_PATH, filledIn: { [RECORDED_PLACEHOLDERS.BLOB]: BLOB } },
       {
-        gitArguments: ['show', `${MAIN_TIP}:CONSTITUTION.md`],
+        gitArguments: ['show', `${MAIN_TIP}:${BOARD_CONSTITUTION_PATH}`],
         answeredAs:   GIT_CALL_SHAPES.FILE_ON_BRANCH,
         filledIn:     { [RECORDED_PLACEHOLDERS.TEXT]: '# Example Agency' },
       },
     ], async () => InstructionFiles.mainConstitutionOf(repositoryDirectory, MAIN_LINE));
 
-    expect(reading).toEqual({ verdict: 'read', constitution: { path: 'CONSTITUTION.md', markdown: '# Example Agency\n', blob: BLOB } });
+    expect(reading).toEqual({ verdict: 'read', constitution: { path: BOARD_CONSTITUTION_PATH, markdown: '# Example Agency\n', blob: BLOB } });
   });
 
   test('at another path is read by that path and named by it', async () => {
@@ -272,7 +295,7 @@ describeWhenGitIsRecorded('main\'s CONSTITUTION.md', () => {
 
 describe('the tracked files Customs V11 protects', () => {
   test('the tracked constitution once, and no data-folder file of the default lists', () => {
-    expect(InstructionFiles.trackedInstructionPathsOf('CONSTITUTION.md')).toEqual(['CONSTITUTION.md']);
+    expect(InstructionFiles.trackedInstructionPathsOf(BOARD_CONSTITUTION_PATH)).toEqual([BOARD_CONSTITUTION_PATH]);
     expect(InstructionFiles.trackedInstructionPathsOf(null)).toEqual([]);
   });
 

@@ -8,7 +8,7 @@ import type { QuestionOptionNotes } from './OptionConsequences.ts';
 import type { TicketDocumentKind }  from './TicketDocument.ts';
 
 /**
- * `pipeline-agent` proposes or advises on the pipeline and never touches a ticket; `constitution-commit` lands an Apply's `CONSTITUTION.md`
+ * `pipeline-agent` proposes or advises on the pipeline and never touches a ticket; `constitution-commit` lands an Apply's `forge/constitution.md`
  * through the Airlock with no gate; `document-agent` writes one ticket document in a read-only snapshot of the main line; `effect-reading`
  * reads what a document version names in the main line's tree, outside the agent slots.
  */
@@ -106,7 +106,7 @@ export type InterruptionCause =
 
 /**
  * `re-reviewing`: a conflict re-reviewer judges a resolution that changed more lines than `airlock.reReview.thresholdLines`.
- * `committing`: a constitution commit job writes and commits `CONSTITUTION.md`; its next phase is `landing`, with no gate between.
+ * `committing`: a constitution commit job writes and commits `forge/constitution.md`; its next phase is `landing`, with no gate between.
  */
 export type AirlockPhase = 'merge-in' | 'resolving' | 're-reviewing' | 'gating' | 'fixing' | 'committing' | 'landing';
 

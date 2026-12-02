@@ -85,7 +85,7 @@ const PIPELINE_HISTORY_KINDS: ReadonlySet<LogRecord['kind']> = new Set<LogRecord
 export interface MainLineTexts {
   /** A file's text on main, a data-folder file's from disk; null when it is not there or no main line is known. */
   textOf:               (path: string) => string | null;
-  /** Main's constitution at the project path, `CONSTITUTION.md` when none is named; asked only when a draft is compared with it. */
+  /** Main's constitution at the project path, `forge/constitution.md` when none is named; asked only when a draft is compared with it. */
   mainConstitution:     (constitutionPath?: string) => MainConstitutionReading;
   mainMovedByCommitsOf: (snapshotCommit: string | null) => number;
 }
@@ -301,7 +301,7 @@ function agentJobStateOf(input: PipelineFactsInput, agentJobId: string | null): 
 }
 
 /**
- * The refusal an Apply of the draft would meet, judged by the Board's own stage 1 against main's `CONSTITUTION.md` as this state read it,
+ * The refusal an Apply of the draft would meet, judged by the Board's own stage 1 against main's `forge/constitution.md` as this state read it,
  * as the command reads it. A file git could not read refuses, as the command does.
  */
 function applyRefusalOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup>): ApplyRefusalFacts | null {

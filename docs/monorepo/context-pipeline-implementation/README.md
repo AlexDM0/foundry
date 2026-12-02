@@ -172,7 +172,15 @@ The cut of stage 2 into packages, with their worktrees, files, lines and merge o
   `TicketDocument.ts` removed and the session record, a run's context through `readFilesForRun`, the log's
   `madeFrom` (`lines/2-D-unowned.md` item 8); the held ticket's attention goes to 2.G. First review round answered
   (`reviews/2-D.md`). Lines to 2.G, 2.E and 2.C.
-- 2.C The board's artifacts, `forge/`: open; group 3, cut from S2-D, merges first; effort high.
+- 2.C The board's artifacts, `forge/`: built on `claude/forge-context-pipeline-eb2941-2-C`; group 3, cut from S2-D,
+  merges first. The constitution is `forge/constitution.md` at the tracker's own folder (`BoardDocuments.ts`); one
+  commit for any set of changed board documents under `forge/`, held by its spec with two; Customs V20 refuses a build
+  or review whose branch as a whole changes `forge/`, whichever attempt committed it, and a folder tracker's resolution
+  that does; a run reads the board's constitution at the main line's tip once an Apply committed one or the checkout
+  shows one, the installed default only where git confirms the main line holds none (stage 1's item 11); a board
+  document's versions are its commits on the main line; the `pipeline-draft-open` slip fixed (item 5). The frozen
+  table of 0.C holds with no amendment; the git recording is retaken. First review round answered (`reviews/2-C.md`).
+  It took `lines/2-D-to-2-C.md`; lines to 2.G, 2.E, 2.H and `lines/2-C-unowned.md`.
 - 2.G Contract and Gaia's server: built on `claude/forge-context-pipeline-eb2941-2-G`, waits on S2-C; group 3, cut from
   S2-D, merges after 2.C. Open until 2.C merges: bring S2-C in, take `lines/2-C-to-2-G.md` (the constitution's path in
   `PipelineFactsAssembly.ts` and `BoardCommandSamples.ts`), take every Gaia forge recording again from a scratch forge, one

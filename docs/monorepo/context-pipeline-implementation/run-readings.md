@@ -761,6 +761,54 @@ here: the package, the question, the options, the reading built, and why.
   states for a `pipelineVersion` that names no version file. Why: an unreadable pipeline is refused by every write
   already, and 2.B's port was built and specified on this rule.
 
+## 2.C
+
+- **Which constitution a run reads** (`stage-1-leftovers.md`, item 11). Options: ask git for `forge/constitution.md` at
+  every launch and read the installed default when the main line holds none; keep 1.E's reading, the board's once an
+  Apply stored the constitution's sources; read it from the main line while the main checkout holds the tracker's
+  `forge/constitution.md`. Built, after the first review round: the second and the third together. The board has its own
+  constitution once an Apply stored its sources or the main checkout shows the file
+  (`BoardContents.constitutionInCheckout`); a launch then reads it at the main line's tip
+  (`InstructionFiles.mainConstitutionOf`), reads the installed default only where git confirms the tip holds no such
+  file, and refuses `instructions-missing` naming the file where git cannot read the main line. Why: a checkout off the
+  main line no longer hides an applied constitution; a failing git no longer swaps in the default without a word; a
+  constitution that came by a pull or a clone is still found; and a board with neither asks git nothing, so the frozen
+  table of 0.C holds with no amendment.
+- **The served path of a constitution the main line lacks.** Options: serve the path a launch would read, which needs
+  the state read's own main line reading in `BoardState.ts` and `HephaestusRoutes.ts` (2.G's); serve
+  `InstructionFiles.trackedConstitutionPathOf` as before. Built: the second, an accepted divergence in stage 2: a
+  `forge/constitution.md` the checkout shows but the main line does not hold yet is named by the state read, V11's list
+  and the versions' numbering, while each launch reads the default. Why: forge alone writes `forge/`, so the case is a
+  hand-placed file not yet committed; the files that would close it are 2.G's (`lines/2-C-to-2-G.md`, item 10).
+- **The folder's name.** Options: the literal `forge`; derived from `PRODUCT_NAMES`. Built: `BOARD_DOCUMENTS_FOLDER` is
+  `PRODUCT_NAMES.PROGRAM`, `forge` for this build. Why: `.claude/rules/forge.md` derives every folder from
+  `PRODUCT_NAMES`, so the build and the released program never write each other's board documents in one repository.
+- **The one commit of board documents.** Options: a new module and job kind; the constitution commit made general.
+  Built: `ConstitutionCommits.commitBoardDocuments` takes any set of `BoardDocumentCommit`s; the job kind
+  `constitution-commit`, its refusal reasons and the module names stay; one constitution keeps its subject, any other
+  set shares `Update the board documents`. Why: the job kind and the reasons are stored values, and an Apply is still
+  the one caller in this stage.
+- **The refusal of a branch that changes `forge/`.** Options: a check at the landing; a Customs check of the job's own
+  range; a Customs check of the branch as a whole against its target. Built, after the first review round: Customs
+  V20, `board-document-changed`, in the builder's, the reviewer's and the Airlock agent's columns and in the resolution
+  scope of a tracker in a folder. A job with a target (every build and review) is judged on the branch's net change
+  against it (`merge-base <target> HEAD`, then the `-z` diff), so a `forge/` commit of a failed, blocked or wound-down
+  attempt is refused with the attempt that passes, and an attempt that undoes it passes; a path the branch holds only
+  through a merge of its target passes. A resolution, with no target, is judged on its own range. It fails the job as V5
+  does, never sends the session back. Why: attempts share the ticket's worktree and no path resets it, so only the
+  branch as a whole says what lands; both calls are of shapes Customs and the launch check of the agent configuration
+  ask already, which on a branch off the main tip are the same calls, so the frozen table of 0.C holds with no
+  amendment. A session that wrote a board document is not coached into another try.
+- **A root tracker's Airlock work.** Options: run V20 on every resolution, red gate fix and conflict re-reviewer fix;
+  judge a root tracker's Airlock work as its data folder and agent configuration are: a resolution by V10 alone, a fix
+  by no scope check. Built: the second. Why: a check of a root tracker's Airlock work asks git calls the frozen table of
+  0.C does not hold (the conflict flow), which the cut forbids in this package; the gap is the one V5 and V13 have, and
+  an amendment of the table with its decision closes all three. It narrows the cut's Done-when "a branch that changes
+  `forge/` never lands" for that work; `lines/2-C-unowned.md` item 9 asks the cut owner to narrow it or amend the table.
+- **A board document's versions.** Built: `BoardDocumentVersions.versionsOf`, `git rev-list <main line> -- <path>`,
+  newest first, with a recorded call shape and no caller in stage 2. Why: [134] and [173] make the commits the versions,
+  and no screen of stage 2 shows them; 6.D and 6.E read them.
+
 ## 2.G
 
 - **Forge's system version for a ticket's artifacts.** Options: a minor, 6.1, for added endpoints, keys, an edit kind and an

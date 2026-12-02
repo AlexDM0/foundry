@@ -388,7 +388,7 @@ describeWhenGitIsRecorded('the main line texts of a state read', () => {
   }
 
   const constitutionLooked = {
-    gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:CONSTITUTION.md`],
+    gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:forge/constitution.md`],
     answeredAs:   GIT_CALL_SHAPES.BLOB_OF_A_MISSING_PATH,
   };
 
@@ -412,7 +412,7 @@ describeWhenGitIsRecorded('the main line texts of a state read', () => {
 
     const moved = await recordedGit.playStage([
       { ...tipRead, filledIn: { [RECORDED_PLACEHOLDERS.COMMIT]: movedTip } },
-      { ...constitutionLooked, gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${movedTip}:CONSTITUTION.md`] },
+      { ...constitutionLooked, gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${movedTip}:forge/constitution.md`] },
       { ...briefShown, gitArguments: ['show', `${movedTip}:${BRIEF_PATH}`] },
     ], async () => stateReadOf(reads));
 

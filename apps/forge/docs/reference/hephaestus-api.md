@@ -491,7 +491,7 @@ A merge agent (its parent job stands for it), a session and the constitution com
 constitution commit shows as `pipelineSetup.applyState`. `since` is the job's newest launch, the draft's claim or the
 ticket's newest `merge-queued` record; it is only shown.
 
-**Cost of a state read.** The tracked instruction texts and main's `CONSTITUTION.md` (one `git show` each) and
+**Cost of a state read.** The tracked instruction texts and main's `forge/constitution.md` (one `git show` each) and
 `mainMovedByCommits` (a commit count) are git work. `MainLineReads` in `src/services/hephaestus/` keeps the texts by
 (main tip, path) and the count by (`snapshotCommit`, main tip) across reads, so a read whose main tip has not moved
 runs only the `rev-parse` of the tip. A data-folder file is read from disk.
