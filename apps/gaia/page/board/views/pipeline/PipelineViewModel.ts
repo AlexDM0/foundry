@@ -113,9 +113,11 @@ function screenOf(facts: Pick<BoardDocument, 'pipeline'>, route: BoardRoute): Pi
   }
   if (item === FORGE_SETTINGS_ITEM) return { screen: 'forge-settings' };
   if (record !== null) return item === CONSTITUTION_EDIT_ITEM ? { screen: 'constitution-edit' } : { screen: 'flow', stage: 'editing' };
-  if (facts.pipeline.record.appliedVersion.readingVerdict !== 'absent') return { screen: 'view', earlierVersionNumber: ViewModeModel.earlierVersionNumberOf(item) };
-  if (facts.pipeline.applied.readingVerdict === 'readable') return { screen: 'flow', stage: 'live' };
-  const unreadable = unreadablePipelineOf(facts.pipeline.applied);
+  const { appliedVersion } = facts.pipeline.record;
+  if (appliedVersion.readingVerdict === 'readable') return { screen: 'view', earlierVersionNumber: ViewModeModel.earlierVersionNumberOf(item) };
+  if (appliedVersion.readingVerdict === 'absent' && facts.pipeline.applied.readingVerdict === 'readable') return { screen: 'flow', stage: 'live' };
+  // An applied version that cannot be read is set up again, as an unreadable pipeline file is.
+  const unreadable = appliedVersion.readingVerdict === 'absent' ? unreadablePipelineOf(facts.pipeline.applied) : appliedVersion;
   return item === SETUP_START_ROUTE.item ? { screen: 'setup-start', unreadable } : { screen: 'setup-landing', unreadable };
 }
 
@@ -237,10 +239,10 @@ function flowPageWordsOf(
   return { title: 'Update your pipeline', lead: `Changes show on the steps and gates. The board runs on ${runsOn} until you apply.` };
 }
 
-/** The landing's banner for a `pipeline.json` that cannot be read: its reason, and that setting up replaces the file. */
+/** The landing's banner for a pipeline that cannot be read: its reason, and that setting up replaces it. */
 function unreadableTextOf(unreadable: UnreadablePipeline): string {
   const reason = unreadable.readingVerdict === 'older' ? 'it is in an older format' : unreadable.reason;
-  return `pipeline.json cannot be read: ${reason}. A new setup replaces the file when it is applied.`;
+  return `The pipeline cannot be read: ${reason}. A new setup replaces it when it is applied.`;
 }
 
 /** View mode or the live flow under a `#pipeline/setup/<step>` route: the setup was applied, so the route goes back to `#pipeline`. */

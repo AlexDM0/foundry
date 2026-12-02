@@ -101,7 +101,7 @@ describe('the footer and the menu', () => {
 
   test('a version applied within the last minute reads "just now"', () => {
     const justApplied = { ...versionOf(1), appliedAt: '2026-11-12T09:29:40+00:00' };
-    expect(ViewModeModel.footerNoteOf(justApplied, 0, SURROUNDINGS)).toBe('Version 1 · applied just now by you');
+    expect(ViewModeModel.footerNoteOf(justApplied, 0, SURROUNDINGS)).toBe('Version 1 · applied just now');
   });
 
   test('the edit button reads Continue editing while the draft has changes, else Edit pipeline', () => {

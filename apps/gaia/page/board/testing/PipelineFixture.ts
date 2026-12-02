@@ -3,8 +3,8 @@
  * artboards and their fixtures"), so a spec reads `pipelineBoardStateOf('A2-question-open')` and no view keeps fixtures of its own.
  * Test-only.
  */
-import { act }           from '@testing-library/react';
-import { createElement } from 'react';
+import { act }                                from '@testing-library/react';
+import { createElement, useEffect, useState } from 'react';
 
 import type { BoardAgentDocument, BoardPipelineAgentDocument } from '../../@types/board/BoardAgentDocuments.ts';
 import type { BoardDocument, BoardUsageWindowDocument }        from '../../@types/board/BoardDocument.ts';
@@ -54,7 +54,7 @@ import type {
 } from '../../@types/board/BoardVocabulary.ts';
 import type { ProfileLogFollower, TranscriptFollower } from '../@types/BoardServices.ts';
 import type { PipelineRecordClient }                   from '../api/PipelineRecordClient.ts';
-import type { BoardClock }                             from '../shared/BoardClock.ts';
+import { BoardClockContext, type BoardClock }          from '../shared/BoardClock.ts';
 import { PipelineView }                                from '../views/pipeline/PipelineView.tsx';
 import { PipelineRecordReaderContext }                 from '../views/pipeline/view/PipelineRecordReading.ts';
 import {
@@ -150,6 +150,41 @@ export function pipelineViewServicesOf(followTranscript: TranscriptFollower = ()
     followProfileLog: () => () => undefined,
     clock:            { now: () => PIPELINE_FIXTURE_NOW, everySecond: () => () => undefined, after: () => () => undefined },
     boardStore:       null,
+  };
+}
+
+/** A clock a spec moves on: it stands at the pipeline specs' moment until `moveBy`, which also runs every callback whose wait has passed. */
+export interface MovingClock {
+  readonly clock:  BoardClock;
+  readonly moveBy: (milliseconds: number) => Promise<void>;
+}
+
+export function movingClockOf(): MovingClock {
+  let nowMilliseconds = PIPELINE_FIXTURE_NOW.getTime();
+  let waits: { readonly dueAt: number; readonly callback: () => void }[] = [];
+  const clock: BoardClock = {
+    now:         () => new Date(nowMilliseconds),
+    everySecond: () => () => undefined,
+    after:       (milliseconds, callback) => {
+      const wait = { dueAt: nowMilliseconds + milliseconds, callback };
+      waits.push(wait);
+      return () => {
+        waits = waits.filter((candidate) => candidate !== wait);
+      };
+    },
+  };
+  return {
+    clock,
+    moveBy: async (milliseconds) => {
+      nowMilliseconds += milliseconds;
+      const due = waits.filter((wait) => wait.dueAt <= nowMilliseconds);
+      waits = waits.filter((wait) => wait.dueAt > nowMilliseconds);
+      await act(async () => {
+        due.forEach((wait) => wait.callback());
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+    },
   };
 }
 
@@ -911,15 +946,41 @@ export function fakePipelineRecordClient(versions: BoardPipelineVersionsDocument
     readVersions: () => Promise.resolve({ verdict: 'read', reading: versions }),
     readVersion:  (versionNumber) => {
       readVersionNumbers.push(versionNumber);
-      return Promise.resolve({ verdict: 'read', reading: pipelineVersionReadingOf(versionNumber) });
+      if (RECORD_VERSIONS.some((version) => version.versionNumber === versionNumber)) {
+        return Promise.resolve({ verdict: 'read', reading: pipelineVersionReadingOf(versionNumber) });
+      }
+      const knownNumbers = RECORD_VERSIONS.map((version) => String(version.versionNumber)).join(', ');
+      return Promise.resolve({ verdict: 'refused', refusal: `There is no pipeline version ${String(versionNumber)}: the versions are ${knownNumbers}. Nothing was written.` });
     },
     readDraft: () => Promise.resolve({ verdict: 'read', reading: { readingVerdict: 'absent' } }),
   };
 }
 
 export interface RenderedViewMode {
-  readonly controls: FakeControls;
-  readonly client:   ReturnType<typeof fakePipelineRecordClient>;
+  readonly controls:  FakeControls;
+  readonly client:    ReturnType<typeof fakePipelineRecordClient>;
+  /** Hands the view a newer board, as the board's stream does. */
+  readonly showBoard: (facts: BoardDocument) => Promise<void>;
+}
+
+type BoardShower = (facts: BoardDocument) => void;
+
+interface ViewModeHostProps {
+  readonly initialFacts:  BoardDocument;
+  readonly item:          string | null;
+  readonly clock:         BoardClock;
+  /** Receives the way to hand the mounted view a newer board. */
+  readonly onBoardShower: (showBoard: BoardShower) => void;
+}
+
+function ViewModeHost({
+  initialFacts, item, clock, onBoardShower
+}: ViewModeHostProps) {
+  const [facts, setFacts] = useState(initialFacts);
+  useEffect(() => onBoardShower(setFacts), [onBoardShower]);
+  return createElement(PipelineView, {
+    facts, route: { tab: 'pipeline', item }, ...pipelineViewServicesOf(), clock,
+  });
 }
 
 /** Lets the record's reads, which answer at once, reach the view. */
@@ -931,15 +992,37 @@ export async function recordReadsSettled(): Promise<void> {
 }
 
 /**
- * The Pipeline view at `pipeline/<item>` under enabled controls on the fixture's board, reading the pipeline record from `client`, once the
- * reads it makes as it opens have answered.
+ * The Pipeline view at `pipeline/<item>` under enabled controls on the fixture's board, reading the pipeline record from `client` and the
+ * time from `clock`, once the reads it makes as it opens have answered.
  */
-export async function renderViewMode(facts: BoardDocument, item: string | null = null, client = fakePipelineRecordClient()): Promise<RenderedViewMode> {
+export async function renderViewMode(
+  facts: BoardDocument,
+  item: string | null = null,
+  client = fakePipelineRecordClient(),
+  clock: BoardClock = pipelineViewServicesOf().clock
+): Promise<RenderedViewMode> {
   const controls = fakeControls();
-  const view = createElement(PipelineView, { facts, route: { tab: 'pipeline', item }, ...pipelineViewServicesOf() });
-  controls.render(onBoard(createElement(PipelineRecordReaderContext, { value: () => client }, view)));
+  let showBoard: BoardShower = () => undefined;
+  const view = createElement(ViewModeHost, {
+    initialFacts:  facts,
+    item,
+    clock,
+    onBoardShower: (shower) => {
+      showBoard = shower;
+    },
+  });
+  controls.render(onBoard(createElement(BoardClockContext, { value: clock }, createElement(PipelineRecordReaderContext, { value: () => client }, view))));
   await recordReadsSettled();
-  return { controls, client };
+  return {
+    controls,
+    client,
+    showBoard: async (newerFacts) => {
+      await act(async () => {
+        showBoard(newerFacts);
+        await Promise.resolve();
+      });
+    },
+  };
 }
 
 const DRAWN_DRAFT_CHANGE_COUNT = 4;

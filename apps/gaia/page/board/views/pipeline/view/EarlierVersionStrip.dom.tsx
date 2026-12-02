@@ -53,7 +53,18 @@ describe('an earlier version', () => {
     expect(screen.getByRole('status').textContent).toContain('Reading version 9…');
     answerRead();
     await recordReadsSettled();
-    expect(screen.getByRole('status').textContent).toContain('version 9 has no file');
+    expect(screen.getByRole('status').textContent).toContain('There is no pipeline version 9: the versions are 1, 2, 3. Nothing was written.');
+    expect(screen.queryByRole('button', { name: 'Roll back to this version' })).toBeNull();
+  });
+
+  test('a version whose file cannot be read says its reason with no rollback', async () => {
+    const client = fakePipelineRecordClient();
+    const malformedClient = {
+      ...client,
+      readVersion: () => Promise.resolve({ verdict: 'read', reading: { readingVerdict: 'malformed', reason: 'versions/2.json: gates[1] has no command' } } as const),
+    };
+    await renderViewMode(pipelineBoardStateOf('view-mode'), 'version/2', malformedClient);
+    expect(screen.getByRole('status').textContent).toContain('versions/2.json: gates[1] has no command');
     expect(screen.queryByRole('button', { name: 'Roll back to this version' })).toBeNull();
   });
 

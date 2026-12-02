@@ -1189,7 +1189,7 @@ const PAINTED_RECORD: PaintedViewMode = {
   versionReadings: new Map([1, 2].map((versionNumber) => [versionNumber, pipelineVersionReadingOf(versionNumber)])),
 };
 
-/** The Details the view-mode artboard draws open, of the rows stage 1 holds. */
+/** The rows whose Details the screen draws open. */
 const PV1_OPEN_DETAILS = ['plan', 'approve-the-plan-and-test-criteria', 'build-gates'] as const;
 
 /** Twenty seconds before the painted screens' clock: the setup's Apply has just made version 1. */

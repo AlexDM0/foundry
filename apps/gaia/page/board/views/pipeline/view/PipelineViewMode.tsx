@@ -1,21 +1,19 @@
 /**
  * View mode: the applied version of the pipeline, read only, or an earlier version under its strip. The head's title, the four phases, and
- * the footer with the note of the applied version and its draft, "More for this pipeline" and the button that opens edit mode; the help
- * panel opens over the column of the panels.
+ * the footer with the note of the applied version and its draft, "More for this pipeline" and the button that opens edit mode.
  */
-import { useState }                                                                 from 'react';
-import type { BoardPipelineVersionDocument, BoardUnreadablePipelineRecordDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import { ActionBar, Banner, Text }                                                  from '../../../../lib/design-system/DesignSystemInterface.ts';
+import { useEffect, useState }               from 'react';
+import type { BoardPipelineVersionDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
+import { ActionBar, Text }                   from '../../../../lib/design-system/DesignSystemInterface.ts';
 
-import { type BoardClock, useTickingNow }  from '../../../shared/BoardClock.ts';
-import { CommandButton }                   from '../../../shared/commands/CommandButton.tsx';
-import { useBoardNavigation }              from '../../../shared/routing/BoardRouteLinks.ts';
-import { TimeUtil }                        from '../../../utils/TimeUtil.ts';
-import type { PipelineViewFacts }          from '../PipelineViewModel.ts';
-import { UPDATE_START_COMMAND }            from '../flow/PipelineFlowEditSender.ts';
-import { EarlierVersionStrip }             from './EarlierVersionStrip.tsx';
-import { MoreForThisPipelineMenu }         from './MoreForThisPipelineMenu.tsx';
-import { PipelineHelpPanel, useHelpPanel } from './PipelineHelpPanel.tsx';
+import type { BoardClock }         from '../../../shared/BoardClock.ts';
+import { CommandButton }           from '../../../shared/commands/CommandButton.tsx';
+import { useBoardNavigation }      from '../../../shared/routing/BoardRouteLinks.ts';
+import { TimeUtil }                from '../../../utils/TimeUtil.ts';
+import type { PipelineViewFacts }  from '../PipelineViewModel.ts';
+import { UPDATE_START_COMMAND }    from '../flow/PipelineFlowEditSender.ts';
+import { EarlierVersionStrip }     from './EarlierVersionStrip.tsx';
+import { MoreForThisPipelineMenu } from './MoreForThisPipelineMenu.tsx';
 import {
   usePaintedViewMode,
   useVersionReading,
@@ -30,6 +28,11 @@ const PAGE_TITLE = 'Your pipeline';
 /** Today's edit mode lives at this route until the draft's edit mode takes its place. */
 const EDIT_ROUTE = Object.freeze({ tab: 'pipeline', item: 'edit' } as const);
 
+/** Today's edit mode opens the applied pipeline, never the draft, so the button reads "Edit pipeline" until edit mode reads the draft. */
+const EDIT_LABEL = 'Edit pipeline';
+
+const MILLISECONDS_PER_MINUTE = 60_000;
+
 export interface PipelineViewModeProps {
   readonly facts:                PipelineViewFacts;
   /** The earlier version the route opens; `null` for the applied one. */
@@ -37,9 +40,16 @@ export interface PipelineViewModeProps {
   readonly clock:                BoardClock;
 }
 
-function unreadableTextOf(unreadable: BoardUnreadablePipelineRecordDocument): string {
-  const reason = unreadable.readingVerdict === 'older' ? 'it is in an older format' : unreadable.reason;
-  return `The applied version of the pipeline cannot be read: ${reason}.`;
+/** The moment the footer's "applied …" is said against: read again on each new board and each minute, so "just now" ages. */
+function useViewModeNow(clock: BoardClock, board: unknown): Date {
+  const [now, setNow] = useState(() => clock.now());
+  const [readFor, setReadFor] = useState(board);
+  if (board !== readFor) {
+    setReadFor(board);
+    setNow(clock.now());
+  }
+  useEffect(() => clock.after(MILLISECONDS_PER_MINUTE, () => setNow(clock.now())), [clock, now]);
+  return now;
 }
 
 /** The strip's words for an earlier version as its reading stands. */
@@ -85,7 +95,7 @@ function ReadableViewMode({
         end={(
           <>
             <MoreForThisPipelineMenu versions={versions} surroundings={surroundings} />
-            <CommandButton label={ViewModeModel.editLabelOf(draftChangeCount)} command={UPDATE_START_COMMAND} onApplied={() => navigateTo(EDIT_ROUTE)} />
+            <CommandButton label={EDIT_LABEL} command={UPDATE_START_COMMAND} onApplied={() => navigateTo(EDIT_ROUTE)} />
           </>
         )}
       />
@@ -121,30 +131,20 @@ function ReadableViewMode({
   );
 }
 
+/** View mode is picked only for a readable applied version; an unreadable one is set up again. */
 export function PipelineViewMode({ facts, earlierVersionNumber, clock }: PipelineViewModeProps) {
-  const now = useTickingNow(clock, false);
-  const painted = usePaintedViewMode();
-  const help = useHelpPanel(painted.helpIsOpen ?? false);
+  const now = useViewModeNow(clock, facts.pipeline);
   const { appliedVersion, draft } = facts.pipeline.record;
+  if (appliedVersion.readingVerdict !== 'readable') return null;
   const surroundings: StampSurroundings = { now, slices: TimeUtil.timestampSlicesOf(facts) };
   return (
     <div className="board-pipeline-view">
-      {appliedVersion.readingVerdict === 'readable'
-        ? (
-          <ReadableViewMode
-            applied={appliedVersion.version}
-            draftChangeCount={ViewModeModel.draftChangeCountOf(draft)}
-            earlierVersionNumber={earlierVersionNumber}
-            surroundings={surroundings}
-          />
-        )
-        : (
-          <div className="board-pipeline-view-main">
-            <Text typeRole="display" element="h2">{PAGE_TITLE}</Text>
-            {appliedVersion.readingVerdict === 'absent' ? null : <Banner tone="error" text={unreadableTextOf(appliedVersion)} />}
-          </div>
-        )}
-      {help.state === 'closed' ? null : <PipelineHelpPanel isClosing={help.state === 'closing'} onClosed={help.onClosed} onClose={help.close} />}
+      <ReadableViewMode
+        applied={appliedVersion.version}
+        draftChangeCount={ViewModeModel.draftChangeCountOf(draft)}
+        earlierVersionNumber={earlierVersionNumber}
+        surroundings={surroundings}
+      />
     </div>
   );
 }

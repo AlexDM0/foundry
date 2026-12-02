@@ -284,9 +284,10 @@ function changesTextOf(changeCount: number): string {
   return changeCount === 1 ? '1 change' : `${String(changeCount)} changes`;
 }
 
-/** "Version 3 · applied 10:30 by you", with " · a draft with 4 changes" while the draft has changes. */
+/** "Version 3 · applied 10:30 by you", or "applied just now" alone, with " · a draft with 4 changes" while the draft has changes. */
 function footerNoteOf(version: BoardPipelineVersionSummaryDocument, draftChangeCount: number, surroundings: StampSurroundings): string {
-  const note = `Version ${String(version.versionNumber)} · applied ${appliedWhenTextOf(version.appliedAt, surroundings)} by you`;
+  const appliedWhen = appliedWhenTextOf(version.appliedAt, surroundings);
+  const note = `Version ${String(version.versionNumber)} · applied ${appliedWhen === 'just now' ? appliedWhen : `${appliedWhen} by you`}`;
   return draftChangeCount > 0 ? `${note} · a draft with ${changesTextOf(draftChangeCount)}` : note;
 }
 

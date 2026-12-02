@@ -617,12 +617,12 @@ describe('the pipeline document screens', () => {
 
 /** What each screen of view mode shows, in the words the page draws, by its mark. */
 const PIPELINE_VIEW_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
-  PV1: ['Your pipeline', 'Spec, then plan', 'You approve the code', 'Version 3 · applied 08:30 by you · a draft with 4 changes', 'Continue editing', 'lint'],
+  PV1: ['Your pipeline', 'Spec, then plan', 'You approve the code', 'Version 3 · applied 08:30 by you · a draft with 4 changes', 'Edit pipeline', 'lint'],
   PV2: ['Earlier versions', 'Version 2', 'Applied 10 November, 11:40', 'Version 1', 'Applied at setup, 3 November'],
   PV5: ['Version 2, applied 10 November. Read only.', 'Back to the current version', 'Roll back to this version'],
   PV6: ['Roll back to version 2? It is applied as version 4.', 'The 4 changes of your draft are discarded.', 'Cancel', 'Roll back'],
   PV8: ['Help', 'The pipeline', 'Hook point', 'Marks', 'A ticket passes it by', 'Moving a hook', 'Put it back'],
-  SU7: ['Your pipeline', 'Single ticket', 'Version 1 · applied just now by you', 'Edit pipeline'],
+  SU7: ['Your pipeline', 'Single ticket', 'Version 1 · applied just now', 'Edit pipeline'],
 };
 
 describe('the pipeline view screens', () => {

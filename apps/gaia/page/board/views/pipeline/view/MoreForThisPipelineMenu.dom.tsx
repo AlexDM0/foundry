@@ -19,10 +19,13 @@ import {
 import { clickSettled } from '../../../testing/FakeControls.ts';
 import {
   fakePipelineRecordClient,
+  movingClockOf,
   pipelineBoardStateOf,
   recordReadsSettled,
   renderViewMode
 } from '../../../testing/PipelineFixture.ts';
+
+const RETRY_WAIT_MILLISECONDS = 5_000;
 
 afterEach(() => {
   cleanup();
@@ -83,5 +86,23 @@ describe('More for this pipeline', () => {
     await renderViewMode(pipelineBoardStateOf('view-mode'), null, unreachable);
     const menu = await openMenu();
     expect(within(menu).getByText('Gaia could not be reached. The versions are read again once it answers.')).toBeDefined();
+  });
+
+  test('a read Gaia could not answer is asked again until it answers', async () => {
+    const client = fakePipelineRecordClient();
+    let readCount = 0;
+    const answersLater = {
+      ...client,
+      readVersions: () => {
+        readCount += 1;
+        return readCount === 1 ? Promise.resolve({ verdict: 'unreachable' } as const) : client.readVersions();
+      },
+    };
+    const moving = movingClockOf();
+    await renderViewMode(pipelineBoardStateOf('view-mode'), null, answersLater, moving.clock);
+    await moving.moveBy(RETRY_WAIT_MILLISECONDS);
+    const menu = await openMenu();
+    expect(readCount).toBe(2);
+    expect(within(within(menu).getByRole('group', { name: 'Earlier versions' })).getAllByRole('button')).toHaveLength(2);
   });
 });

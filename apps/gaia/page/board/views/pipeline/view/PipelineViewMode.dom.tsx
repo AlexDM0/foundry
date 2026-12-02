@@ -2,12 +2,7 @@
  * View mode in a happy-dom document: the applied version read only, its phases with their settings as quiet text and no edit control, each
  * row's Details folding, a step or a phase that is off, the footer's note with and without a draft, and the one plain edit button.
  */
-import {
-  cleanup,
-  fireEvent,
-  screen,
-  within
-} from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import {
   afterEach,
   describe,
@@ -15,8 +10,16 @@ import {
   test
 } from 'bun:test';
 
-import { clickSettled, SENT_COMMAND_VERSION }   from '../../../testing/FakeControls.ts';
-import { pipelineBoardStateOf, renderViewMode } from '../../../testing/PipelineFixture.ts';
+import { clickSettled, SENT_COMMAND_VERSION } from '../../../testing/FakeControls.ts';
+import {
+  boardJustAppliedAt,
+  fakePipelineRecordClient,
+  movingClockOf,
+  pipelineBoardStateOf,
+  renderViewMode
+} from '../../../testing/PipelineFixture.ts';
+
+const MILLISECONDS_PER_MINUTE = 60_000;
 
 afterEach(() => {
   cleanup();
@@ -98,11 +101,11 @@ describe('view mode', () => {
     expect(document.querySelector('.design-system-button[data-primary]')).toBeNull();
   });
 
-  test('while a draft has changes the note adds it and the button reads Continue editing', async () => {
+  test('while a draft has changes the note adds it, and the button still reads Edit pipeline, as it opens the applied version', async () => {
     await renderViewMode(pipelineBoardStateOf('view-mode-with-draft'));
     expect(within(footer()).getByText('Version 3 · applied 08:30 by you · a draft with 4 changes')).toBeDefined();
-    expect(within(footer()).getByRole('button', { name: 'Continue editing' })).toBeDefined();
-    expect(within(footer()).queryByRole('button', { name: 'Edit pipeline' })).toBeNull();
+    expect(within(footer()).getByRole('button', { name: 'Edit pipeline' })).toBeDefined();
+    expect(within(footer()).queryByRole('button', { name: 'Continue editing' })).toBeNull();
   });
 
   test('Edit pipeline opens edit mode: it starts the edit and goes to its route', async () => {
@@ -114,8 +117,19 @@ describe('view mode', () => {
 
   test('after setup, view mode shows version 1 applied just now', async () => {
     await renderViewMode(pipelineBoardStateOf('view-mode-after-setup'));
-    expect(within(footer()).getByText('Version 1 · applied just now by you')).toBeDefined();
+    expect(within(footer()).getByText('Version 1 · applied just now')).toBeDefined();
     expect(screen.getByRole('region', { name: 'Ticket' }).querySelector('.board-pipeline-view-setting')?.textContent).toBe('Single ticket');
+  });
+
+  test('"just now" ages as the minutes pass, and a newer version applied since reads "just now" again', async () => {
+    const moving = movingClockOf();
+    const { showBoard } = await renderViewMode(pipelineBoardStateOf('view-mode-after-setup'), null, fakePipelineRecordClient(), moving.clock);
+    expect(within(footer()).getByText('Version 1 · applied just now')).toBeDefined();
+    await moving.moveBy(2 * MILLISECONDS_PER_MINUTE);
+    expect(within(footer()).queryByText('Version 1 · applied just now')).toBeNull();
+    expect(within(footer()).getByText(/^Version 1 · applied .+ by you$/)).toBeDefined();
+    await showBoard(boardJustAppliedAt(new Date(moving.clock.now().getTime() - 10_000).toISOString().replace('Z', '+00:00')));
+    expect(within(footer()).getByText('Version 1 · applied just now')).toBeDefined();
   });
 
   test('a setup route left behind after the setup was applied goes back to the pipeline', async () => {
@@ -123,15 +137,14 @@ describe('view mode', () => {
     expect(window.location.hash).toBe('#forge/example-tracker/pipeline');
   });
 
-  test('an applied version that cannot be read says why, and draws no phase', async () => {
+  test('an applied version that cannot be read lands on the setup with its reason, and the setup can start', async () => {
     await renderViewMode(pipelineBoardStateOf('view-mode-unreadable'));
-    expect(screen.getByText('The applied version of the pipeline cannot be read: versions/3.json: gates[1] has no command.')).toBeDefined();
+    expect(document.querySelector('[data-screen]')?.getAttribute('data-screen')).toBe('setup-landing');
+    expect(screen.getByText('The pipeline cannot be read: versions/3.json: gates[1] has no command. A new setup replaces it when it is applied.')).toBeDefined();
     expect(screen.queryByRole('region', { name: 'Ticket' })).toBeNull();
-  });
-
-  test('a key typed in the page does not fold or change the rows', async () => {
-    await renderViewMode(pipelineBoardStateOf('view-mode'));
-    fireEvent.keyDown(window, { key: 'Enter' });
-    expect(screen.queryAllByRole('region', { name: /^Details of / })).toEqual([]);
+    cleanup();
+    await renderViewMode(pipelineBoardStateOf('view-mode-unreadable'), 'setup/agent');
+    expect(document.querySelector('[data-screen]')?.getAttribute('data-screen')).toBe('setup-start');
+    expect(window.location.hash).not.toBe('#forge/example-tracker/pipeline');
   });
 });

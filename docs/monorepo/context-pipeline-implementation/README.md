@@ -119,15 +119,17 @@ The cut of stage 1 into packages, with their worktrees, files, lines and merge o
   icons, each with its spec and story; the nine shared parts are in the pipeline view's `parts/` folder, each with its spec. Its lines
   are [`lines/1-H-to-1-G.md`](lines/1-H-to-1-G.md) (rule 10), [`lines/1-H-to-1-I.md`](lines/1-H-to-1-I.md) and
   [`lines/1-H-unowned.md`](lines/1-H-unowned.md); its readings are in [`run-readings.md`](run-readings.md).
-- 1.I View mode, an earlier version, the rollback, the help panel: built on its branch. A board whose record carries an applied
-  version shows view mode (`views/pipeline/view/`): "Your pipeline", the four phases read only from the version's definition with
-  each row's Details, a step or phase that is off, the footer's note with the draft's changes and "Edit pipeline" or "Continue
-  editing"; "More for this pipeline" lists the earlier versions, one opens read only at `pipeline/version/<n>` under its strip, and
-  "Roll back to this version" asks in place and sends `pipeline-rollback`; the key "?" opens the help panel. PV1, PV2, PV5, PV6, PV8
-  and SU7 are painted in both themes (`PIPELINE_VIEW_SCREENS`), each control has its `.dom.tsx` spec, `bun run verify:gaia` is green.
-  **Not met here, put to others:** "Help" in Gaia's top bar and the key cap's class rule wait for an owner
-  (`lines/1-I-unowned.md`, items 1 and 2); "Edit pipeline" opens today's edit mode until 1.J's (`lines/1-I-to-1-J.md`); the
-  Artifacts, Board artifacts and Gates buttons wait for their panels (stages 2 and 6). Its readings are in
+- 1.I View mode, an earlier version, the rollback, the help panel: built on its branch. A board whose record carries a readable
+  applied version shows view mode (`views/pipeline/view/`): "Your pipeline", the four phases read only from the version's definition
+  with each row's Details, a step or phase that is off, the footer's note with the draft's changes and "Edit pipeline"; "More for this
+  pipeline" lists the earlier versions, one opens read only at `pipeline/version/<n>` under its strip, and "Roll back to this
+  version" asks in place and sends `pipeline-rollback`; the key "?" opens the help panel over every pipeline screen. An applied
+  version that cannot be read lands on the setup with its reason. PV1, PV2, PV5, PV6, PV8 and SU7 are painted in both themes
+  (`PIPELINE_VIEW_SCREENS`), each control has its `.dom.tsx` spec, `bun run verify:gaia` is green.
+  **Not met here, put to others:** PV8's "Help" in Gaia's top bar is open until cut section 5 gives the brand bar an owner
+  (`lines/1-I-unowned.md`, item 1); the key cap's class rule waits for one too (item 2); "Continue editing" waits for 1.J's edit
+  mode, which reads the draft, so the button reads "Edit pipeline" and opens today's edit mode until then (`lines/1-I-to-1-J.md`,
+  item 1); the Artifacts, Board artifacts and Gates buttons wait for their panels (stages 2 and 6). Its readings are in
   [`run-readings.md`](run-readings.md), its lines in [`lines/1-I-to-1-J.md`](lines/1-I-to-1-J.md) and
   [`lines/1-I-unowned.md`](lines/1-I-unowned.md). No recording: no boundary changed.
 - 1.J Edit mode's frame: open, group 6, after 1.I.

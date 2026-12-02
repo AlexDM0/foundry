@@ -489,12 +489,17 @@ here: the package, the question, the options, the reading built, and why.
   `older` or `malformed` reading said in a banner; a board whose record is absent but whose old `applied` reads still shows today's
   live flow. Why: forge 6.0 always fills both, so a real board always reaches view mode, and the board shell's spec and the painted
   B1 boards, whose files 1.I does not own, still read the old live flow (`lines/1-I-unowned.md`, item 4); 9.A removes it.
+  Changed in review: view mode only for a `readable` applied version; an `older` or `malformed` one lands on the setup landing or
+  its agent step with the reason, "A new setup replaces it when it is applied", since a stored format that cannot be read is set up
+  again and a banner alone left no way out.
 - **The head's "Artifacts", "Board artifacts" and "Gates".** Options: draw them now, leading nowhere; leave them out until their
   panels exist. Built: left out. Why: their panels are stage 2's (PV3, PV7) and stage 6's (PV4), and a control that opens nothing
   is worse than none.
 - **What "Edit pipeline" and "Continue editing" open.** Options: the draft's edit mode, which 1.J builds; today's edit mode,
   started by `pipeline-update-start`. Built: today's, at `pipeline/edit`, so the button works between S1-I and S1-J
-  (`lines/1-I-to-1-J.md`, item 1).
+  (`lines/1-I-to-1-J.md`, item 1). Changed in review: the button reads "Edit pipeline" even while a draft has changes, since today's
+  edit mode opens the applied pipeline and "Continue editing" would promise the draft; the note still names the draft, and 1.J
+  brings the label back with the draft's edit mode.
 - **"Help" in Gaia's top bar.** The brand bar is the shell's, which no stage 1 package owns. Built: the key "?" and the panel; the
   bar's button is put to the workflow (`lines/1-I-unowned.md`, item 1).
 - **An earlier version's address.** Options: view state only; a route. Built: `#forge/<trackerId>/pipeline/version/<n>`, so a
@@ -514,7 +519,14 @@ here: the package, the question, the options, the reading built, and why.
   page. Built: the view's own popover over its trigger, with the library's dismissal, in the board's classes; a placement above for
   the library's `Menu` is put to its owner (`lines/1-I-unowned.md`, item 3), and 1.J's footer needs the same.
 - **The help panel's place.** Built: the library's side panel over the page's right edge, as 1.H's `PipelineSidePanel` is, not a
-  column beside the phases. Listed in the specification's "Deviations".
+  column beside the phases. Listed in the specification's "Deviations". It is mounted in `PipelineView.tsx`, so it opens on every
+  pipeline screen, setup and edit mode among them.
+- **"applied just now" after setup.** Built: "Version 1 · applied just now", without "by you", as the specification writes it after
+  setup; any other time keeps "by you". The footer's moment is read again on each new board and each minute, so "just now" ages.
+- **A read Gaia could not reach.** Options: read again on every board change; ask again on a timer; tell User to reload. Built:
+  asked again every five seconds through the board's clock until it answers, as its sentence says; the versions are otherwise read
+  again only when the applied version changes, since they change only then and a read on every board change would be a request per
+  stream update. A single version's failure has its own sentences.
 - **The key "?".** Built: it opens and closes the panel anywhere on the page but in a field, Escape closes it too. Why: the
   specification gives "?" with `aria-keyshortcuts`; typing "?" into a field must stay typing.
 - **1.G's line in `PipelineFixture.ts`.** Accepted as made: the absent record is the base, and 1.I's fixtures `view-mode*` fill it.

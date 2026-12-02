@@ -1,6 +1,6 @@
 /**
- * The help panel in a happy-dom document: the key "?" opens it on view mode with its terms, its marks and the keys for moving a hook, and
- * closes it again; "?" typed into a field does neither; its × and Escape close it.
+ * The help panel in a happy-dom document: the key "?" opens it on every pipeline screen with its terms, its marks and the keys for moving a
+ * hook, and closes it again; "?" typed into a field does neither; its × and Escape close it.
  */
 import {
   act,
@@ -85,5 +85,15 @@ describe('the help panel', () => {
     await renderViewMode(pipelineBoardStateOf('view-mode'), 'version/2');
     pressKey('?');
     expect(screen.getByRole('complementary', { name: 'Help' })).toBeDefined();
+  });
+
+  test('it opens in edit mode and in setup', async () => {
+    for (const fixtureName of ['A6', 'A0', 'A0b-at-billing'] as const) {
+      await renderViewMode(pipelineBoardStateOf(fixtureName));
+      expect(document.querySelector('[data-screen]')?.getAttribute('data-screen')).not.toBe('view');
+      pressKey('?');
+      expect(screen.getByRole('complementary', { name: 'Help' })).toBeDefined();
+      cleanup();
+    }
   });
 });
