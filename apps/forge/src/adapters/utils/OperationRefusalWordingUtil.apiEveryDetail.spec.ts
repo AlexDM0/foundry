@@ -113,11 +113,18 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   },
   'lowering-a-ticket-that-is-not-committed': { reason: 'lowering-a-ticket-that-is-not-committed', ticketId: '004', status: 'in-progress' },
   'content-of-a-committed-ticket':           { reason: 'content-of-a-committed-ticket', ticketId: '004', status: 'in-progress' },
-  'network-of-a-ticket-past-committed':      { reason: 'network-of-a-ticket-past-committed', ticketId: '004', status: 'in-progress' },
-  'network-domain-not-public':               { reason: 'network-domain-not-public', ticketId: '004', domains: ['localhost'] },
-  'network-unchanged':                       { reason: 'network-unchanged', ticketId: '004', domains: ['example.com'] },
-  'agents-of-a-settled-ticket':              { reason: 'agents-of-a-settled-ticket', ticketId: '004', status: 'delivered' },
-  'agents-unchanged':                        {
+  'artifact-not-at-its-step':                {
+    reason: 'artifact-not-at-its-step', ticketId: '004', fileName: 'plan.md', standing: 'past-its-step'
+  },
+  'artifact-delivered-by-another-row': {
+    reason: 'artifact-delivered-by-another-row', ticketId: '004', fileName: 'spec.md', deliveringRowId: 'spec'
+  },
+  'ticket-held':                        { reason: 'ticket-held', ticketId: '004', verdict: 'damaged' },
+  'network-of-a-ticket-past-committed': { reason: 'network-of-a-ticket-past-committed', ticketId: '004', status: 'in-progress' },
+  'network-domain-not-public':          { reason: 'network-domain-not-public', ticketId: '004', domains: ['localhost'] },
+  'network-unchanged':                  { reason: 'network-unchanged', ticketId: '004', domains: ['example.com'] },
+  'agents-of-a-settled-ticket':         { reason: 'agents-of-a-settled-ticket', ticketId: '004', status: 'delivered' },
+  'agents-unchanged':                   {
     reason: 'agents-unchanged', ticketId: '004', status: 'committed', agents: { model: 'opus', effort: 'medium' }
   },
   'hold-of-a-settled-ticket': {

@@ -85,7 +85,7 @@ function deliveringRowOfFile(definition: Readonly<PipelineDefinition>, route: Ti
   return deliveringRowsOf(definition, route).find((row) => DeliversMatchingUtil.entryIndexOfFile(row.delivers, fileName) !== null) ?? null;
 }
 
-/** Within one list: an entry an earlier entry fully covers can never match a file [155]. */
+/** Within one list: an entry an earlier entry fully covers can never match a file. */
 function entryNeverMatchesProblemOf(row: Readonly<DeliveringRow>): PipelineProblem | null {
   for (const [index, entry] of row.delivers.entries()) {
     const covering = DeliversMatchingUtil.coveringEntryOf(row.delivers, index);
@@ -108,7 +108,7 @@ function ownDocumentProblemOf(definition: Readonly<PipelineDefinition>, pathPref
 
 /**
  * Two rows of one route that could deliver one name, judged at the later row: a name without `*` that an earlier row matches is already
- * delivered by it [66]; two entries with `*` that a name could match both clash, with that name as the example [156].
+ * delivered by it; two entries with `*` that a name could match both clash, with that name as the example.
  */
 function crossRowProblemOf(definition: Readonly<PipelineDefinition>, options: { wildcardClashes: boolean }, pathPrefix = 'definition'): PipelineProblem | null {
   for (const route of ['single-ticket', 'spec-then-plan'] as const) {

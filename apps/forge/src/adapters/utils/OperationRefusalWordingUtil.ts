@@ -61,6 +61,16 @@ const EXAMPLE_TICKET_ID = '<id>';
 
 const CHART_RANGE_BOUND_TEXT: Readonly<Record<'from' | 'to', string>> = { from: 'The start', to: 'The end' };
 
+/** Why a held ticket's record cannot be used, as the end of a sentence. */
+function heldRecordTextOf(verdict: 'absent' | 'damaged' | 'older-format' | 'unreachable'): string {
+  switch (verdict) {
+    case 'absent':       return 'is missing from its storage';
+    case 'damaged':      return 'was changed outside the program';
+    case 'older-format': return 'is of an older format';
+    case 'unreachable':  return 'cannot be reached in its storage';
+  }
+}
+
 function adviceFor(channel: RefusalChannel, commandLineAdvice: string, apiAdvice: string): string {
   return channel === 'command-line' ? commandLineAdvice : apiAdvice;
 }
@@ -613,6 +623,15 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)}, and its priority was not changed: `
         + 'only a draft or committed ticket can be lowered to low, '
         + `since a low ticket has no row until it is started. ${NOTHING_WAS_WRITTEN}`;
+    case 'artifact-not-at-its-step':
+      return `Ticket #${detail.ticketId}'s ${detail.fileName} was not changed: it is ${detail.standing === 'before-its-step' ? 'before' : 'past'} its step, `
+        + `and a file changes only at the step that delivers it. ${NOTHING_WAS_WRITTEN}`;
+    case 'artifact-delivered-by-another-row':
+      return `Ticket #${detail.ticketId}'s ${detail.fileName} was not stored: the step ${detail.deliveringRowId} already delivered a file of that name, `
+        + `and a name is delivered by one step only. ${NOTHING_WAS_WRITTEN}`;
+    case 'ticket-held':
+      return `Ticket #${detail.ticketId} is held, and nothing of it was changed: its record meta.json ${heldRecordTextOf(detail.verdict)}. `
+        + `Undo the change in the ticket's folder, or bring its storage back. ${NOTHING_WAS_WRITTEN}`;
     case 'content-of-a-committed-ticket':
       return sentencesOf(
         `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)}, and its title and body were not edited: `
