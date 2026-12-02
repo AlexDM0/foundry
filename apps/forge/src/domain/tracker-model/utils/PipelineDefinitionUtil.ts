@@ -1,0 +1,219 @@
+/**
+ * What a pipeline definition means beside its fields: the default a new board starts from, the gate step and gates of each gate phase,
+ * the hash that says whether a green still holds, whether two definitions are the same pipeline, and the next identifier forge issues.
+ */
+import type { GatePhase, GateRunStamp } from '../@types/GatePhase.ts';
+import type {
+  AgentStep,
+  GateDefinition,
+  GateStep,
+  IdentifierOfCounter,
+  IssuedIdentifiers,
+  NetworkReach,
+  PipelineDefinition,
+  PrepareStep,
+  SwitchableApprovalStep
+} from '../@types/Pipeline.ts';
+import {
+  type AgentStepKey,
+  DEFAULT_AGENT_PAIR_OF_STEP,
+  DEFAULT_CODE_APPROVER,
+  DEFAULT_RE_REVIEW_THRESHOLD_LINES,
+  DEFAULT_STEP_NAME_OF_STEP,
+  DEFAULT_TICKET_ROUTE
+} from '../constants/PipelineDefaults.ts';
+import { TicketBodyHashUtil } from './TicketBodyHashUtil.ts';
+
+/** The prefix of each identifier forge issues, by the counter that numbers it. */
+const IDENTIFIER_PREFIX_OF_COUNTER = Object.freeze({ hooks: 'hook-', gates: 'gate-', prepareSteps: 'prepare-' } as const);
+
+type SwitchableApprovalKey = 'approve-the-spec' | 'approve-the-plan-and-test-criteria' | 'approve-the-ticket';
+
+function agentStepOf(stepKey: AgentStepKey): AgentStep {
+  return { name: DEFAULT_STEP_NAME_OF_STEP[stepKey], ...DEFAULT_AGENT_PAIR_OF_STEP[stepKey] };
+}
+
+function switchedOnApprovalOf(stepKey: SwitchableApprovalKey): SwitchableApprovalStep {
+  return { name: DEFAULT_STEP_NAME_OF_STEP[stepKey], enabled: true };
+}
+
+function emptyGateStepOf(stepKey: 'build-gates' | 'review-gates'): GateStep {
+  return { name: DEFAULT_STEP_NAME_OF_STEP[stepKey], placedGateIds: [] };
+}
+
+/** Today's pipeline: a single ticket approved by User, no review, the Airlock alone approves the merge, no gate and no prepare step. */
+function defaultDefinitionOf(): PipelineDefinition {
+  return {
+    ticketPhase: {
+      route:          DEFAULT_TICKET_ROUTE,
+      spec:           agentStepOf('spec'),
+      specApproval:   switchedOnApprovalOf('approve-the-spec'),
+      plan:           agentStepOf('plan'),
+      planApproval:   switchedOnApprovalOf('approve-the-plan-and-test-criteria'),
+      ticket:         agentStepOf('ticket'),
+      ticketApproval: switchedOnApprovalOf('approve-the-ticket'),
+    },
+    buildPhase:  { builder: agentStepOf('builder'), buildGates: emptyGateStepOf('build-gates') },
+    reviewPhase: {
+      enabled:     false,
+      reviewGates: emptyGateStepOf('review-gates'),
+      reviewer:    agentStepOf('reviewer'),
+      reReview:    { ...agentStepOf('re-review'), thresholdLines: DEFAULT_RE_REVIEW_THRESHOLD_LINES },
+    },
+    mergePhase: {
+      codeApprover: DEFAULT_CODE_APPROVER,
+      codeApproval: { name: DEFAULT_STEP_NAME_OF_STEP['approve-the-code'] },
+      airlockMerge: {
+        name:                                DEFAULT_STEP_NAME_OF_STEP['airlock-merge'],
+        placedGateIds:                       [],
+        reReviewAfterConflictThresholdLines: DEFAULT_RE_REVIEW_THRESHOLD_LINES,
+      },
+    },
+    gates:        [],
+    prepareSteps: [],
+  };
+}
+
+/** Build gates, Review gates and Airlock merge run the gates of the build, review and merge phase. */
+function gateStepOfPhase(definition: Readonly<PipelineDefinition>, phase: GatePhase): Readonly<GateStep> {
+  if (phase === 'build') return definition.buildPhase.buildGates;
+  return phase === 'review' ? definition.reviewPhase.reviewGates : definition.mergePhase.airlockMerge;
+}
+
+/** The gates a phase places, in its order; an id with no definition is left out, which a readable definition never holds. */
+function gatesOfPhase(definition: Readonly<PipelineDefinition>, phase: GatePhase): GateDefinition[] {
+  return gateStepOfPhase(definition, phase).placedGateIds.flatMap((gateId) => definition.gates.filter((gate) => gate.gateId === gateId));
+}
+
+function networkDomainsOf(network: Readonly<NetworkReach>): string[] {
+  return network.kind === 'reaches' ? [...network.domains] : [];
+}
+
+/** A step with no folder or no network hashes without them, as a stored step of `pipeline.json`, which had neither key, always did. */
+function canonicalPrepareStepOf(step: Readonly<PrepareStep>): object {
+  return {
+    name: step.name,
+    run:  step.command,
+    ...(step.folder === null ? {} : { in: step.folder }),
+    ...(step.network.kind === 'reaches' ? { network: [...step.network.domains] } : {}),
+  };
+}
+
+function canonicalGateOf(gate: Readonly<GateDefinition>): object {
+  return {
+    name:      gate.name,
+    run:       gate.command,
+    fix:       gate.fixCommand,
+    in:        gate.folder,
+    definedBy: gate.definedBy,
+    network:   networkDomainsOf(gate.network),
+    writes:    gate.writesOutsideWorktree,
+    forgeOnly: gate.forgeOnly,
+  };
+}
+
+/**
+ * The green hash of a phase: the prepare steps and the phase's gates in run order, by their content and never their ids, so a gate defined
+ * again unchanged stales no green. It equals the hash today's `Pipeline` gives the same gates while their names are unique and no prepare
+ * step reaches the network; otherwise a green stamped through `PipelineFromDefinitionUtil` goes stale once, when its reader moves here.
+ */
+function phaseHashOf(definition: Readonly<PipelineDefinition>, phase: GatePhase): string {
+  const canonical = {
+    prepare: definition.prepareSteps.map(canonicalPrepareStepOf),
+    gates:   gatesOfPhase(definition, phase).map(canonicalGateOf),
+  };
+  return TicketBodyHashUtil.bodyHashOf(JSON.stringify(canonical));
+}
+
+function gateRunStampOf(definition: Readonly<PipelineDefinition>, phase: GatePhase): GateRunStamp {
+  return { phase, phaseHash: phaseHashOf(definition, phase) };
+}
+
+function canonicalAgentStepOf(step: Readonly<AgentStep>): object {
+  return { name: step.name, model: step.model, effort: step.effort };
+}
+
+function canonicalGateStepOf(step: Readonly<GateStep>): object {
+  return { name: step.name, placedGateIds: step.placedGateIds };
+}
+
+/** Every key in its type's order, so two definitions built in another key order still compare equal. */
+function canonicalDefinitionOf(definition: Readonly<PipelineDefinition>): string {
+  const {
+    ticketPhase, buildPhase, reviewPhase, mergePhase
+  } = definition;
+  return JSON.stringify({
+    ticketPhase: {
+      route:          ticketPhase.route,
+      spec:           canonicalAgentStepOf(ticketPhase.spec),
+      specApproval:   { name: ticketPhase.specApproval.name, enabled: ticketPhase.specApproval.enabled },
+      plan:           canonicalAgentStepOf(ticketPhase.plan),
+      planApproval:   { name: ticketPhase.planApproval.name, enabled: ticketPhase.planApproval.enabled },
+      ticket:         canonicalAgentStepOf(ticketPhase.ticket),
+      ticketApproval: { name: ticketPhase.ticketApproval.name, enabled: ticketPhase.ticketApproval.enabled },
+    },
+    buildPhase:  { builder: canonicalAgentStepOf(buildPhase.builder), buildGates: canonicalGateStepOf(buildPhase.buildGates) },
+    reviewPhase: {
+      enabled:     reviewPhase.enabled,
+      reviewGates: canonicalGateStepOf(reviewPhase.reviewGates),
+      reviewer:    canonicalAgentStepOf(reviewPhase.reviewer),
+      reReview:    { ...canonicalAgentStepOf(reviewPhase.reReview), thresholdLines: reviewPhase.reReview.thresholdLines },
+    },
+    mergePhase: {
+      codeApprover: mergePhase.codeApprover,
+      codeApproval: { name: mergePhase.codeApproval.name },
+      airlockMerge: { ...canonicalGateStepOf(mergePhase.airlockMerge), reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines },
+    },
+    gates:        definition.gates.map((gate) => ({ gateId: gate.gateId, ...canonicalGateOf(gate) })),
+    prepareSteps: definition.prepareSteps.map((step) => ({
+      prepareStepId: step.prepareStepId,
+      name:          step.name,
+      folder:        step.folder,
+      command:       step.command,
+      network:       networkDomainsOf(step.network),
+      reaches:       step.network.kind === 'reaches',
+    })),
+  });
+}
+
+/** Whether two definitions hold the same pipeline: what tells a draft that still differs from its base from one that does not. */
+function definitionsAreEqual(first: Readonly<PipelineDefinition>, second: Readonly<PipelineDefinition>): boolean {
+  return canonicalDefinitionOf(first) === canonicalDefinitionOf(second);
+}
+
+/** The next identifier of a counter and the counters after issuing it; the number issued is never given again. */
+function nextIdentifierOf<Counter extends keyof IssuedIdentifiers>(
+  identifiersIssued: Readonly<IssuedIdentifiers>,
+  counter: Counter,
+): { identifier: IdentifierOfCounter[Counter]; identifiersIssued: IssuedIdentifiers } {
+  const issuedNumber = identifiersIssued[counter] + 1;
+  return {
+    identifier:        `${IDENTIFIER_PREFIX_OF_COUNTER[counter]}${issuedNumber}` as IdentifierOfCounter[Counter],
+    identifiersIssued: { ...identifiersIssued, [counter]: issuedNumber },
+  };
+}
+
+/** How an identifier of a counter is written, such as `gate-<number>`, for a sentence that names the form. */
+function identifierFormOf(counter: keyof IssuedIdentifiers): string {
+  return `${IDENTIFIER_PREFIX_OF_COUNTER[counter]}<number>`;
+}
+
+/** The number of an identifier forge issued, null for a text that is not of its counter's form. */
+function numberOfIdentifier(identifier: string, counter: keyof IssuedIdentifiers): number | null {
+  const prefix = IDENTIFIER_PREFIX_OF_COUNTER[counter];
+  if (!identifier.startsWith(prefix)) return null;
+  const digits = identifier.slice(prefix.length);
+  return /^[1-9][0-9]*$/.test(digits) ? Number(digits) : null;
+}
+
+export const PipelineDefinitionUtil = Object.freeze({
+  defaultDefinitionOf,
+  definitionsAreEqual,
+  gateRunStampOf,
+  gateStepOfPhase,
+  gatesOfPhase,
+  identifierFormOf,
+  nextIdentifierOf,
+  numberOfIdentifier,
+  phaseHashOf,
+});

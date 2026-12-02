@@ -1,14 +1,20 @@
 /**
  * What a pipeline means where it says nothing: each role's instruction list, the ticket documents the builder and the reviewer read, the
- * approvals that are on, the route a ticket is written by, and the step of a re-review threshold in lines.
+ * approvals that are on, the route a ticket is written by, and the step of a re-review threshold in lines; and what a new board's
+ * definition holds before any version is applied.
  */
 import type {
+  CodeApprover,
   DocumentReadingRule,
   InstructionEntry,
+  IssuedIdentifiers,
   PipelineAgentRole,
   PipelineApproval,
+  StepKey,
+  TicketRoute,
   TicketWritingRoute
 } from '../@types/Pipeline.ts';
+import type { AgentPair }          from '../@types/Ticket.ts';
 import type { TicketDocumentKind } from '../@types/TicketDocument.ts';
 
 /** Also the lowest threshold a pipeline may store. */
@@ -49,3 +55,44 @@ export const DEFAULT_APPROVALS: Readonly<Record<PipelineApproval, boolean>> = Ob
 
 /** Absent, and with no pipeline, a ticket is written as one ticket. */
 export const DEFAULT_TICKET_WRITING_ROUTE: TicketWritingRoute = 'one-ticket';
+
+/** The steps an agent does; each holds a model and an effort. */
+export type AgentStepKey = Extract<StepKey, 'spec' | 'plan' | 'ticket' | 'builder' | 'reviewer' | 're-review'>;
+
+export const DEFAULT_STEP_NAME_OF_STEP: Readonly<Record<StepKey, string>> = Object.freeze({
+  'spec':                               'Spec',
+  'approve-the-spec':                   'Approve the spec',
+  'plan':                               'Plan',
+  'approve-the-plan-and-test-criteria': 'Approve the plan and test criteria',
+  'ticket':                             'Ticket',
+  'approve-the-ticket':                 'Approve the ticket',
+  'builder':                            'Builder',
+  'build-gates':                        'Build gates',
+  'review-gates':                       'Review gates',
+  'reviewer':                           'Reviewer',
+  're-review':                          'Re-review',
+  'approve-the-code':                   'Approve the code',
+  'airlock-merge':                      'Airlock merge',
+});
+
+/** Today's launch defaults of each step's agent, so a new board launches as before; the Ticket step starts on the product owner's. */
+export const DEFAULT_AGENT_PAIR_OF_STEP: Readonly<Record<AgentStepKey, Readonly<AgentPair>>> = Object.freeze({
+  'spec':      Object.freeze({ model: 'sonnet', effort: 'medium' }),
+  'plan':      Object.freeze({ model: 'opus', effort: 'high' }),
+  'ticket':    Object.freeze({ model: 'opus', effort: 'medium' }),
+  'builder':   Object.freeze({ model: 'opus', effort: 'medium' }),
+  'reviewer':  Object.freeze({ model: 'opus', effort: 'medium' }),
+  're-review': Object.freeze({ model: 'opus', effort: 'medium' }),
+});
+
+export const DEFAULT_TICKET_ROUTE: TicketRoute = 'single-ticket';
+
+export const DEFAULT_CODE_APPROVER: CodeApprover = 'airlock-only';
+
+/** The re-review threshold and the re-review after a conflict both start here. */
+export const DEFAULT_RE_REVIEW_THRESHOLD_LINES = 750;
+
+/** The lowest threshold, bound or count a definition may store. */
+export const LOWEST_COUNT = 1;
+
+export const NO_IDENTIFIERS_ISSUED: Readonly<IssuedIdentifiers> = Object.freeze({ hooks: 0, gates: 0, prepareSteps: 0 });

@@ -1,4 +1,7 @@
-/** The board's pipeline, stored in `pipeline.json` beside the progress file: absent until a `gate` verb first writes it. */
+/**
+ * The board's pipeline as `pipeline.json` stores it today, absent until a `gate` verb first writes it; and beside it the record that
+ * replaces it: the applied versions of a definition, the one draft and the board settings.
+ */
 import type { GatePhase }               from './GatePhase.ts';
 import type { AgentEffort, AgentModel } from './Ticket.ts';
 import type { TicketDocumentKind }      from './TicketDocument.ts';
@@ -155,3 +158,285 @@ export interface Pipeline {
   /** Absent is `one-ticket`. */
   ticketWriting?: TicketWritingRoute;
 }
+
+/** The format of a pipeline version and of the definition a draft holds; a stored file of any other is refused. */
+export const PIPELINE_DEFINITION_FORMAT_VERSION = 6;
+
+export const BOARD_SETTINGS_FORMAT_VERSION = 1;
+
+export const PIPELINE_DRAFT_FORMAT_VERSION = 1;
+
+/** The steps of forge, each a named field of its phase, keyed so that no rename moves it. */
+export type StepKey =
+  | 'spec' | 'approve-the-spec' | 'plan' | 'approve-the-plan-and-test-criteria'
+  | 'ticket' | 'approve-the-ticket'
+  | 'builder' | 'build-gates'
+  | 'review-gates' | 'reviewer' | 're-review'
+  | 'approve-the-code' | 'airlock-merge';
+
+export const STEP_KEYS: readonly StepKey[] = Object.freeze([
+  'spec',
+  'approve-the-spec',
+  'plan',
+  'approve-the-plan-and-test-criteria',
+  'ticket',
+  'approve-the-ticket',
+  'builder',
+  'build-gates',
+  'review-gates',
+  'reviewer',
+  're-review',
+  'approve-the-code',
+  'airlock-merge',
+]);
+
+/** Rows with no setting: never stored, named only where the run order, a refusal or the log needs them. */
+export type FixedRowKey = 'merge-main-into-the-tree-in-build' | 'builder-fixes-the-merge' | 'merge-main-into-the-tree-in-review' | 'done-on-main';
+
+export type HookPointName =
+  | 'after-the-spec-or-ticket-step'
+  | 'after-the-plan'
+  | 'after-the-ticket'
+  | 'after-the-build'
+  | 'after-the-review'
+  | 'after-approve-the-code'
+  | 'after-the-merge';
+
+export type HookId = `hook-${number}`;
+export type GateId = `gate-${number}`;
+export type PrepareStepId = `prepare-${number}`;
+
+/** The last number forge issued of each identifier; never lowered, so no identifier is given to a second thing. */
+export interface IssuedIdentifiers {
+  hooks:        number;
+  gates:        number;
+  prepareSteps: number;
+}
+
+/** The identifier each counter of `IssuedIdentifiers` numbers. */
+export interface IdentifierOfCounter {
+  hooks:        HookId;
+  gates:        GateId;
+  prepareSteps: PrepareStepId;
+}
+
+export type TicketRoute = 'single-ticket' | 'spec-then-plan';
+
+export const TICKET_ROUTES: readonly TicketRoute[] = Object.freeze(['single-ticket', 'spec-then-plan']);
+
+export type CodeApprover = 'you-approve-the-code' | 'airlock-only';
+
+export const CODE_APPROVERS: readonly CodeApprover[] = Object.freeze(['you-approve-the-code', 'airlock-only']);
+
+/** What every agent step holds; its kind is the step's, never chosen. */
+export interface AgentStep {
+  name:   string;
+  model:  AgentModel;
+  effort: AgentEffort;
+}
+
+export interface ReReviewStep extends AgentStep {
+  /** A fix over this many lines is re-reviewed. */
+  thresholdLines: number;
+}
+
+export interface ApprovalStep {
+  name: string;
+}
+
+export interface SwitchableApprovalStep extends ApprovalStep {
+  enabled: boolean;
+}
+
+/** A step that only places gates, each by its id, in its own order. */
+export interface GateStep {
+  name:          string;
+  placedGateIds: GateId[];
+}
+
+/** Never off: its gates are the merge train. */
+export interface AirlockMergeStep extends GateStep {
+  /** Kept while the review phase is off, and then not run. */
+  reReviewAfterConflictThresholdLines: number;
+}
+
+/** Both routes are kept at once, so a route switch loses nothing. */
+export interface TicketPhase {
+  route:          TicketRoute;
+  spec:           AgentStep;
+  specApproval:   SwitchableApprovalStep;
+  plan:           AgentStep;
+  planApproval:   SwitchableApprovalStep;
+  ticket:         AgentStep;
+  ticketApproval: SwitchableApprovalStep;
+}
+
+export interface BuildPhase {
+  builder:    AgentStep;
+  buildGates: GateStep;
+}
+
+export interface ReviewPhase {
+  enabled:     boolean;
+  reviewGates: GateStep;
+  reviewer:    AgentStep;
+  reReview:    ReReviewStep;
+}
+
+export interface MergePhase {
+  codeApprover: CodeApprover;
+  /** Kept, dormant, while the Airlock alone approves the merge. */
+  codeApproval: ApprovalStep;
+  airlockMerge: AirlockMergeStep;
+}
+
+export type NetworkReach =
+  | { kind: 'does-not-reach' }
+  | { kind: 'reaches'; domains: string[] };
+
+/** One command, defined once and placed by id in any gate step; a gate placed nowhere runs nowhere. */
+export interface GateDefinition {
+  gateId:                GateId;
+  name:                  string;
+  /** Null runs it in the project's folder; a folder leading with `/` is from the repository's root. */
+  folder:                string | null;
+  command:               string;
+  fixCommand:            string | null;
+  network:               NetworkReach;
+  /** Absolute or `~/`. */
+  writesOutsideWorktree: string[];
+  definedBy:             string[];
+  forgeOnly:             boolean;
+}
+
+/** Runs once per worktree, and again after every merge of the main line into it, in list order. */
+export interface PrepareStep {
+  prepareStepId: PrepareStepId;
+  name:          string;
+  folder:        string | null;
+  command:       string;
+  network:       NetworkReach;
+}
+
+/** The pipeline itself: the content of a version and of the draft. */
+export interface PipelineDefinition {
+  ticketPhase:  TicketPhase;
+  buildPhase:   BuildPhase;
+  reviewPhase:  ReviewPhase;
+  mergePhase:   MergePhase;
+  gates:        GateDefinition[];
+  prepareSteps: PrepareStep[];
+}
+
+export type PipelineApplicationKind = 'apply-pipeline' | 'update-pipeline' | 'rollback';
+
+export const PIPELINE_APPLICATION_KINDS: readonly PipelineApplicationKind[] = Object.freeze(['apply-pipeline', 'update-pipeline', 'rollback']);
+
+/** Who acted, until people have an identity. */
+export type UserId = 'USER';
+
+/** Never a client's name. */
+export type AppliedThrough = 'command-line' | 'api';
+
+export const APPLIED_THROUGH_CHANNELS: readonly AppliedThrough[] = Object.freeze(['command-line', 'api']);
+
+/** One applied version, written once and never rewritten; the applied version is the highest number. */
+export interface PipelineVersionRecord {
+  formatVersion:     typeof PIPELINE_DEFINITION_FORMAT_VERSION;
+  versionNumber:     number;
+  appliedAt:         string;
+  appliedBy:         UserId;
+  application:       PipelineApplicationKind;
+  appliedThrough:    AppliedThrough;
+  /** Present on a rollback: the version whose definition this one copies. */
+  rolledBackTo?:     number;
+  identifiersIssued: IssuedIdentifiers;
+  definition:        PipelineDefinition;
+}
+
+/** The forge's settings that no version holds: set by their own commands, outside any draft. */
+export interface BoardSettingsRecord {
+  formatVersion: typeof BOARD_SETTINGS_FORMAT_VERSION;
+  billing?:      PipelineBilling;
+  agent?:        PipelineAgent;
+  tools?:        PipelineTool[];
+  assistant?:    true;
+  /** Repository paths leading with `/`. */
+  reach?:        string[];
+}
+
+export type DraftEditKind =
+  | 'set-ticket-route'
+  | 'set-review-phase'
+  | 'set-code-approver'
+  | 'set-step-switch'
+  | 'save-agent-step'
+  | 'save-gate-step'
+  | 'save-approval-step'
+  | 'define-gate'
+  | 'save-gate'
+  | 'remove-gate'
+  | 'add-prepare-step'
+  | 'save-prepare-step'
+  | 'remove-prepare-step'
+  | 'order-prepare-steps';
+
+export const DRAFT_EDIT_KINDS: readonly DraftEditKind[] = Object.freeze([
+  'set-ticket-route',
+  'set-review-phase',
+  'set-code-approver',
+  'set-step-switch',
+  'save-agent-step',
+  'save-gate-step',
+  'save-approval-step',
+  'define-gate',
+  'save-gate',
+  'remove-gate',
+  'add-prepare-step',
+  'save-prepare-step',
+  'remove-prepare-step',
+  'order-prepare-steps',
+]);
+
+export type PhaseWithASwitch = 'ticket' | 'review' | 'merge';
+
+export type RowReference =
+  | { kind: 'step'; stepKey: StepKey }
+  | { kind: 'gate'; gateId: GateId }
+  | { kind: 'prepare-step'; prepareStepId: PrepareStepId }
+  | { kind: 'phase'; phase: PhaseWithASwitch };
+
+export type DraftAuthor = 'user' | 'pipeline-agent';
+
+/** One saved dialog or one direct action. */
+export interface DraftChange {
+  changeNumber: number;
+  by:           DraftAuthor;
+  through:      AppliedThrough;
+  editKinds:    DraftEditKind[];
+  rows:         RowReference[];
+  at:           string;
+}
+
+export type PipelineDraftPurpose = 'edit' | 'setup';
+
+/** The one draft of edit mode, setup and the `gate` verbs; it holds a whole definition, so one of another definition format is refused. */
+export interface PipelineDraftRecord {
+  formatVersion:           typeof PIPELINE_DRAFT_FORMAT_VERSION;
+  definitionFormatVersion: typeof PIPELINE_DEFINITION_FORMAT_VERSION;
+  purpose:                 PipelineDraftPurpose;
+  /** Null where no version exists: the draft then starts from the default definition. */
+  baseVersionNumber:       number | null;
+  /** Raised by every edit; an edit of an earlier revision is refused. */
+  revision:                number;
+  identifiersIssued:       IssuedIdentifiers;
+  definition:              PipelineDefinition;
+  /** Emptied whenever the draft no longer differs from its base. */
+  changes:                 DraftChange[];
+}
+
+/** One row of the run order: a step, a fixed row, or the hook point between rows. */
+export type RunOrderRow =
+  | { kind: 'step'; stepKey: StepKey }
+  | { kind: 'fixed-row'; fixedRowKey: FixedRowKey }
+  | { kind: 'hook-point'; hookPoint: HookPointName };

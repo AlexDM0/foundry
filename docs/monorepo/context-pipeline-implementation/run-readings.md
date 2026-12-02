@@ -102,6 +102,52 @@ here: the package, the question, the options, the reading built, and why.
   forge's last commit at the repository root, install version 28, before system versions. Why: the clone the earlier
   recording named (code `018612099a0a`) is not in this repository's history.
 
+## 1.B
+
+- **The new format constant's name.** Options: change `PIPELINE_FORMAT_VERSION` to 6 in place; add the new one beside
+  it under another name. Built: `PIPELINE_DEFINITION_FORMAT_VERSION` (6) beside today's `PIPELINE_FORMAT_VERSION` (5).
+  Why: today's reading of `pipeline.json` and its readers stay until 1.E, and the cut adds beside, never in place.
+- **The bridge's file name.** Options: `PipelineBridgeUtil.ts`, as the cut names it; another name. Built:
+  `utils/PipelineFromDefinitionUtil.ts`. Why: "Bridge" is a retired component name, and
+  `architecture/ComponentNames.spec.ts` refuses it in any file of forge.
+- **A repeated name through the bridge.** Options: hand today's readers the repeated name; refuse the definition;
+  give a later holder of a name its id beside it. Built: the later gate or prepare step is named `<name> (<id>)` in
+  today's `Pipeline`, prepare steps first, one name space for both. Why: today's readers find a gate by its name, so a
+  repeat would run the wrong gate, and a refusal would refuse a definition the new record allows and 1.D's dialogs may
+  write ([103]). Costs, until 1.E moves each reader to `GateId`: a reader that shows, logs or keys a gate profile by
+  the bridged name shows the id, against [103]'s "Lint check, Build", which Gaia's new screens (1.F) follow from the
+  record's own names; and a green stamped through the bridge on such a board goes stale once when its reader moves to
+  `PipelineDefinitionUtil.phaseHashOf`, which hashes the raw name (pinned in `PipelineDefinitionUtil.spec.ts`).
+- **The ticket step's model and effort.** Options: hand them to `agents.productOwner`; hand them to no role. Built: no
+  role; the default is the product owner's launch default, tied to it by a spec. Why: in stage 1 no job runs the
+  Ticket step's agent: the product owner writes a single ticket, and it runs on forge's fixed model and effort [179],
+  which handing it the Ticket step's pair would break. The Ticket step is not the product owner: it is one of the six
+  agents of [142], configured as [91] says once a stage runs it as its own job. Until then the Ticket step's model and
+  effort are stored and validated but run nothing, so no dialog of stage 1 offers them (lines to 1.D, 1.E and 1.F).
+- **A prepare step's network.** Options: leave `network` out of `PrepareStep` until its runner reads it; keep it, as
+  1.A section 3.5 types it, and hash it. Built: kept, and `canonicalPrepareStepOf` hashes the domains only of a step
+  that reaches, so a step that does not reach hashes as a step of `pipeline.json` did. Why: 1.A gives the field and
+  its refusal ([107]) to 1.B, and the hash must stale a green for what changes a gate run. Until 1.E's runner reads
+  the step's own `network`, today's `GateRun.prepareConfinementOf` opens the whole network to every prepare step, and
+  a green stamped through the bridge, which drops the field, goes stale once when 1.E moves the hash.
+- **The re-review after a conflict while review is off.** Options: always hand today's `airlock.reReview`; only with
+  the review phase on. Built: only with it on, with `review` and its re-review. Why: the re-review after a conflict is
+  off when review is off, and today's default pipeline has no `airlock`, so the frozen route of a board with review off
+  holds.
+- **Refusal codes.** Options: the note's proposals (`under-one`, `names-no-gate`, a new code for a gate twice in one
+  step and for two rows with one id); today's codes where they fit. Built: `under-one`, `has-no-command`,
+  `reaches-no-domain`, `not-an-identifier`, `holds-an-identifier-twice`, `identifier-not-issued` and
+  `unknown-board-settings-key` new, an empty name or command naming the record that holds it, as today's rows do; a placement keeps
+  `names-no-gate` and `names-twice`, naming the gate's id. Why: an id read where a name was read keeps today's sentence
+  true; the new ones have no code today.
+- **Who checks the board settings.** Options: 1.B the fields and 1.C the format version; 1.B the whole document. Built:
+  `PipelineFile.boardSettingsReadingOf` reads the whole document, its format version included; 1.C's ingestion reads
+  the file and hands it the parsed document. Why: the checks of billing and the agent's program move with the record
+  (1.A section 9.3), and splitting one small document's reading in two would repeat its key list.
+- **The frozen problems table.** Options: retake today's rows; add rows of the new record beside them. Built: today's
+  rows unchanged, since no sentence of `pipeline.json` moved; rows with a `record` added for the definition and the
+  board settings, written from the sentences the validation's spec claims, since no earlier implementation has them.
+
 ## 1.H
 
 - **The light theme under [141].** Options: take the mapping's light values too; keep the library's light values.
@@ -152,4 +198,3 @@ here: the package, the question, the options, the reading built, and why.
   is refused is a rule of the draft, said by the dialog's refusal in place, not by the part.
 - **The board's own popovers.** Options: move them onto `--popover-surface` in 1.H; hand it on. Built: handed on in
   `lines/1-H-unowned.md`. Why: those stylesheets are no file 1.H owns; on the library's parts the popover look holds.
-

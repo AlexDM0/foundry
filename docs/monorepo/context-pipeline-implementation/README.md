@@ -55,7 +55,11 @@ The cut of stage 1 into packages, with their worktrees, files, lines and merge o
 
 - 1.A The record: designed and reviewed, [`1A-pipeline-record.md`](1A-pipeline-record.md). Its seven questions for
   User are answered as decisions 174 to 180.
-- 1.B Model and validation: open, group 1, after 0.E.
+- 1.B Model and validation: built on its branch. The record's types, defaults and validation beside today's
+  `Pipeline`, which every reader still reads; the run order and dormancy util, and today's `Pipeline` made from a
+  definition and the board settings in `utils/PipelineFromDefinitionUtil.ts` (the cut's bridge; "Bridge" is a retired
+  component name). Its exports and lines are in [`lines/1-B-to-spine.md`](lines/1-B-to-spine.md) and
+  [`lines/1-B-to-1-D.md`](lines/1-B-to-1-D.md), its readings in [`run-readings.md`](run-readings.md).
 - 1.C Store: versions, the draft, the board settings: open, group 2, after 1.B.
 - 1.D The draft's moves, the commands and the CLI: open, group 3, after 1.C and 1.E's lines.
 - 1.E The readers of the pipeline: open, group 2, after 1.B; finishes after 1.D.
