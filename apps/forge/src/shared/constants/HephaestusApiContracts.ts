@@ -7,6 +7,7 @@ import type { ForgeBoardCommand, ForgeTicketDocumentCommand } from 'forge-contra
 import type { ForgeControlCommand }                           from 'forge-contracts/ForgeControlCommand';
 import { HEPHAESTUS_CONTRACT_VERSIONS }                       from 'forge-contracts/HephaestusContractVersions';
 import type { ServedContractName }                            from 'forge-contracts/IdentityDocument';
+import type { ForgePipelineRecordCommand }                    from 'forge-contracts/PipelineRecordDocuments';
 
 export const IDENTITY_VERSION = HEPHAESTUS_CONTRACT_VERSIONS.identity;
 
@@ -37,9 +38,9 @@ export const CONTROL_CONTRACT_KINDS = [
 ] as const satisfies readonly ForgeControlCommand['kind'][];
 
 /**
- * The board's kinds of the contract, under the same control version: what a view sends to `POST /api/commands`, each body
- * the package's `ForgeBoardCommand`, or from forge 4.2 its `ForgeTicketDocumentCommand`, read and mapped into forge's command by
- * `src/adapters/board-commands/`, and pinned by `cli/hephaestus/routes/CommandRoute.boardContract.spec.ts`.
+ * The board's kinds of the contract, under the same control version: what a view sends to `POST /api/commands`, each body the package's
+ * `ForgeBoardCommand`, from forge 4.2 its `ForgeTicketDocumentCommand`, or from forge 6.0 its `ForgePipelineRecordCommand`, read and
+ * mapped into forge's command by `src/adapters/board-commands/`, and pinned by `cli/hephaestus/routes/CommandRoute.boardContract.spec.ts`.
  */
 export const BOARD_COMMAND_CONTRACT_KINDS = [
   'agent-look-again',
@@ -73,6 +74,11 @@ export const BOARD_COMMAND_CONTRACT_KINDS = [
   'pipeline-setup-step',
   'pipeline-tools-set',
   'pipeline-update-start',
+  'pipeline-edit',
+  'pipeline-edit-check',
+  'pipeline-update',
+  'pipeline-discard',
+  'pipeline-rollback',
   'ticket-deliver-by-hand',
   'ticket-hold',
   'ticket-network',
@@ -95,4 +101,4 @@ export const BOARD_COMMAND_CONTRACT_KINDS = [
   'ticket-document-approve',
   'ticket-document-effect-read',
   'ticket-document-turn-stop',
-] as const satisfies readonly (ForgeBoardCommand | ForgeTicketDocumentCommand)['kind'][];
+] as const satisfies readonly (ForgeBoardCommand | ForgeTicketDocumentCommand | ForgePipelineRecordCommand)['kind'][];

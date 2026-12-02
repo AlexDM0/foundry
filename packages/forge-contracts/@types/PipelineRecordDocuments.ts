@@ -1,0 +1,276 @@
+/**
+ * The pipeline record as forge serves it from forge 6.0: its definition, the applied versions, the one draft with its count of changes, and
+ * the typed edits a command sends to that draft. Values only: a view words every step key, kind and channel.
+ */
+import type { AgentEffort, AgentModel } from '../constants/BoardVocabulary.ts';
+
+export type TicketRouteDocument = 'single-ticket' | 'spec-then-plan';
+
+export type CodeApproverDocument = 'you-approve-the-code' | 'airlock-only';
+
+/** Issued by forge and never given to a second gate, so a name may repeat. */
+export type GateIdDocument = `gate-${number}`;
+
+export type PrepareStepIdDocument = `prepare-${number}`;
+
+/** Each step of forge by a key no rename moves. */
+export type StepKeyDocument =
+  | 'spec' | 'approve-the-spec' | 'plan' | 'approve-the-plan-and-test-criteria'
+  | 'ticket' | 'approve-the-ticket'
+  | 'builder' | 'build-gates'
+  | 'review-gates' | 'reviewer' | 're-review'
+  | 'approve-the-code' | 'airlock-merge';
+
+export type AgentStepKeyDocument = Extract<StepKeyDocument, 'spec' | 'plan' | 'ticket' | 'builder' | 'reviewer' | 're-review'>;
+
+export type GateStepKeyDocument = Extract<StepKeyDocument, 'build-gates' | 'review-gates' | 'airlock-merge'>;
+
+export type SwitchableApprovalStepKeyDocument = Extract<StepKeyDocument, 'approve-the-spec' | 'approve-the-plan-and-test-criteria' | 'approve-the-ticket'>;
+
+export type ApprovalStepKeyDocument = SwitchableApprovalStepKeyDocument | Extract<StepKeyDocument, 'approve-the-code'>;
+
+export interface AgentStepDocument {
+  readonly name:   string;
+  readonly model:  AgentModel;
+  readonly effort: AgentEffort;
+}
+
+export interface ReReviewStepDocument extends AgentStepDocument {
+  /** A fix over this many lines is re-reviewed. */
+  readonly thresholdLines: number;
+}
+
+export interface ApprovalStepDocument {
+  readonly name: string;
+}
+
+export interface SwitchableApprovalStepDocument extends ApprovalStepDocument {
+  readonly enabled: boolean;
+}
+
+/** A step that only places gates, each by its id, in its run order. */
+export interface GateStepDocument {
+  readonly name:          string;
+  readonly placedGateIds: readonly GateIdDocument[];
+}
+
+export interface AirlockMergeStepDocument extends GateStepDocument {
+  readonly reReviewAfterConflictThresholdLines: number;
+}
+
+/** Both routes are kept; `route` says which one runs. */
+export interface TicketPhaseDocument {
+  readonly route:          TicketRouteDocument;
+  readonly spec:           AgentStepDocument;
+  readonly specApproval:   SwitchableApprovalStepDocument;
+  readonly plan:           AgentStepDocument;
+  readonly planApproval:   SwitchableApprovalStepDocument;
+  readonly ticket:         AgentStepDocument;
+  readonly ticketApproval: SwitchableApprovalStepDocument;
+}
+
+export interface BuildPhaseDocument {
+  readonly builder:    AgentStepDocument;
+  readonly buildGates: GateStepDocument;
+}
+
+export interface ReviewPhaseDocument {
+  readonly enabled:     boolean;
+  readonly reviewGates: GateStepDocument;
+  readonly reviewer:    AgentStepDocument;
+  readonly reReview:    ReReviewStepDocument;
+}
+
+export interface MergePhaseDocument {
+  readonly codeApprover: CodeApproverDocument;
+  /** Kept, and not run, while the Airlock alone approves the merge. */
+  readonly codeApproval: ApprovalStepDocument;
+  readonly airlockMerge: AirlockMergeStepDocument;
+}
+
+export type NetworkReachDocument =
+  | { readonly kind: 'does-not-reach' }
+  | { readonly kind: 'reaches'; readonly domains: readonly string[] };
+
+/** A gate placed in no gate step runs nowhere. */
+export interface GateDefinitionDocument {
+  readonly gateId:                GateIdDocument;
+  readonly name:                  string;
+  /** `null` runs it in the project's folder; a folder leading with `/` is from the repository's root. */
+  readonly folder:                string | null;
+  readonly command:               string;
+  readonly fixCommand:            string | null;
+  readonly network:               NetworkReachDocument;
+  readonly writesOutsideWorktree: readonly string[];
+  readonly definedBy:             readonly string[];
+  readonly forgeOnly:             boolean;
+}
+
+export interface PrepareStepDefinitionDocument {
+  readonly prepareStepId: PrepareStepIdDocument;
+  readonly name:          string;
+  readonly folder:        string | null;
+  readonly command:       string;
+  readonly network:       NetworkReachDocument;
+}
+
+/** The pipeline itself, as a version and the draft hold it. */
+export interface PipelineRecordDefinitionDocument {
+  readonly ticketPhase:  TicketPhaseDocument;
+  readonly buildPhase:   BuildPhaseDocument;
+  readonly reviewPhase:  ReviewPhaseDocument;
+  readonly mergePhase:   MergePhaseDocument;
+  readonly gates:        readonly GateDefinitionDocument[];
+  /** In run order. */
+  readonly prepareSteps: readonly PrepareStepDefinitionDocument[];
+}
+
+export type PipelineApplicationKindDocument = 'apply-pipeline' | 'update-pipeline' | 'rollback';
+
+/** How a version or a change came, never a client's name. */
+export type AppliedThroughDocument = 'command-line' | 'api';
+
+/** One applied version without its definition. */
+export interface PipelineVersionSummaryDocument {
+  readonly versionNumber:  number;
+  readonly appliedAt:      string;
+  readonly appliedBy:      'USER';
+  readonly application:    PipelineApplicationKindDocument;
+  readonly appliedThrough: AppliedThroughDocument;
+  /** On a rollback, the version whose definition this one copies; `null` otherwise. */
+  readonly rolledBackTo:   number | null;
+}
+
+export interface PipelineVersionDocument extends PipelineVersionSummaryDocument {
+  readonly definition: PipelineRecordDefinitionDocument;
+}
+
+/** A record of an earlier format, which is set up again, or one that cannot be read, with the reason worded by forge. */
+export type UnreadablePipelineRecordDocument =
+  | { readonly readingVerdict: 'older' }
+  | { readonly readingVerdict: 'malformed'; readonly reason: string };
+
+/** `GET /api/v1/pipeline/versions`: every applied version, lowest number first, so the applied one is last. */
+export type PipelineVersionsDocument =
+  | { readonly readingVerdict: 'absent' }
+  | { readonly readingVerdict: 'readable'; readonly versions: readonly PipelineVersionSummaryDocument[]; readonly appliedVersionNumber: number }
+  | UnreadablePipelineRecordDocument;
+
+export type PhaseWithASwitchDocument = 'ticket' | 'review' | 'merge';
+
+export type RowReferenceDocument =
+  | { readonly kind: 'step'; readonly stepKey: StepKeyDocument }
+  | { readonly kind: 'gate'; readonly gateId: GateIdDocument }
+  | { readonly kind: 'prepare-step'; readonly prepareStepId: PrepareStepIdDocument }
+  | { readonly kind: 'phase'; readonly phase: PhaseWithASwitchDocument };
+
+export type DraftEditKindDocument = DraftEditDocument['kind'];
+
+/** One saved dialog or one direct action. */
+export interface DraftChangeDocument {
+  readonly changeNumber: number;
+  readonly by:           'user' | 'pipeline-agent';
+  readonly through:      AppliedThroughDocument;
+  readonly editKinds:    readonly DraftEditKindDocument[];
+  readonly rows:         readonly RowReferenceDocument[];
+  readonly at:           string;
+}
+
+export type PipelineDraftPurposeDocument = 'edit' | 'setup';
+
+/** The one draft: of edit mode, or of a setup, which only an Apply applies. */
+export interface PipelineDraftDocument {
+  readonly purpose:           PipelineDraftPurposeDocument;
+  /** The version the draft copies; `null` where no version exists. */
+  readonly baseVersionNumber: number | null;
+  /** The revision an edit names; an edit of an earlier one is refused. */
+  readonly revision:          number;
+  readonly definition:        PipelineRecordDefinitionDocument;
+  readonly changes:           readonly DraftChangeDocument[];
+  /** "Discard N changes?": zero whenever the draft no longer differs from its base. */
+  readonly changeCount:       number;
+  /** Update and Discard are offered only while the draft differs from its base. */
+  readonly differs:           boolean;
+}
+
+/** `GET /api/v1/pipeline/draft`. */
+export type PipelineDraftReadingDocument =
+  | { readonly readingVerdict: 'absent' }
+  | { readonly readingVerdict: 'readable'; readonly draft: PipelineDraftDocument }
+  | UnreadablePipelineRecordDocument;
+
+/** Where the draft stands, without its definition. */
+export interface PipelineDraftSummaryDocument {
+  readonly purpose:           PipelineDraftPurposeDocument;
+  readonly baseVersionNumber: number | null;
+  readonly revision:          number;
+  readonly changeCount:       number;
+  readonly differs:           boolean;
+}
+
+/** The board document's part: the applied version with its definition, and where the draft stands. */
+export interface BoardPipelineRecordDocument {
+  readonly appliedVersion:
+    | { readonly readingVerdict: 'absent' }
+    | { readonly readingVerdict: 'readable'; readonly version: PipelineVersionDocument }
+    | UnreadablePipelineRecordDocument;
+  readonly draft:
+    | { readonly readingVerdict: 'absent' }
+    | { readonly readingVerdict: 'readable'; readonly draft: PipelineDraftSummaryDocument }
+    | UnreadablePipelineRecordDocument;
+}
+
+export type GateFieldsDocument = Omit<GateDefinitionDocument, 'gateId' | 'forgeOnly'>;
+
+export type PrepareStepFieldsDocument = Omit<PrepareStepDefinitionDocument, 'prepareStepId'>;
+
+/** One edit of the draft, a closed shape carrying whole values; a command's edits count as one change. */
+export type DraftEditDocument =
+  | { readonly kind: 'set-ticket-route'; readonly route: TicketRouteDocument }
+  | { readonly kind: 'set-review-phase'; readonly enabled: boolean }
+  | { readonly kind: 'set-code-approver'; readonly codeApprover: CodeApproverDocument }
+  | { readonly kind: 'set-step-switch'; readonly stepKey: SwitchableApprovalStepKeyDocument; readonly enabled: boolean }
+  /** `model` and `effort` on every agent step but `ticket`, which keeps its stored pair; `thresholdLines` on `re-review` only. */
+  | {
+    readonly kind:            'save-agent-step';
+    readonly stepKey:         AgentStepKeyDocument;
+    readonly name:            string;
+    readonly model?:          AgentModel;
+    readonly effort?:         AgentEffort;
+    readonly thresholdLines?: number;
+  }
+  /** `reReviewAfterConflictThresholdLines` on `airlock-merge` only. */
+  | {
+    readonly kind:                                 'save-gate-step';
+    readonly stepKey:                              GateStepKeyDocument;
+    readonly name:                                 string;
+    readonly placedGateIds:                        readonly GateIdDocument[];
+    readonly reReviewAfterConflictThresholdLines?: number;
+  }
+  | { readonly kind: 'save-approval-step'; readonly stepKey: ApprovalStepKeyDocument; readonly name: string }
+  /** A new gate, placed last in `placeInGateStep`, or nowhere. */
+  | { readonly kind: 'define-gate'; readonly gate: GateFieldsDocument; readonly placeInGateStep: GateStepKeyDocument | null; readonly forgeOnly?: boolean }
+  /** An absent `forgeOnly` keeps the stored mark. */
+  | { readonly kind: 'save-gate'; readonly gateId: GateIdDocument; readonly gate: GateFieldsDocument; readonly forgeOnly?: boolean }
+  | { readonly kind: 'remove-gate'; readonly gateId: GateIdDocument }
+  | { readonly kind: 'add-prepare-step'; readonly prepareStep: PrepareStepFieldsDocument }
+  | { readonly kind: 'save-prepare-step'; readonly prepareStepId: PrepareStepIdDocument; readonly prepareStep: PrepareStepFieldsDocument }
+  | { readonly kind: 'remove-prepare-step'; readonly prepareStepId: PrepareStepIdDocument }
+  /** Every prepare step's id in the new order. */
+  | { readonly kind: 'order-prepare-steps'; readonly prepareStepIds: readonly PrepareStepIdDocument[] };
+
+/** The commands of the one draft and its versions, from forge 6.0. */
+export type ForgePipelineRecordCommand =
+  /** `revision` is the draft's as read, `0` while none is open. */
+  | { readonly kind: 'pipeline-edit'; readonly revision: number; readonly edits: readonly DraftEditDocument[] }
+  /** The draft the edits would leave, or the refusal they would meet; nothing is stored. */
+  | { readonly kind: 'pipeline-edit-check'; readonly revision: number; readonly edits: readonly DraftEditDocument[] }
+  | { readonly kind: 'pipeline-update' }
+  | { readonly kind: 'pipeline-discard' }
+  /** `discardsDraft` only after the view warned that the draft's changes go; without it a draft with changes refuses the rollback. */
+  | { readonly kind: 'pipeline-rollback'; readonly versionNumber: number; readonly discardsDraft?: boolean };
+
+/** The `result` of a command of the one draft: the draft it left, `null` once removed, or the version it applied. */
+export type PipelineRecordCommandResultDocument =
+  | { readonly kind: 'pipeline-edit' | 'pipeline-edit-check' | 'pipeline-discard'; readonly draft: PipelineDraftDocument | null }
+  | { readonly kind: 'pipeline-update' | 'pipeline-rollback'; readonly version: PipelineVersionDocument };

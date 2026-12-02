@@ -18,6 +18,7 @@ import type { FullStatusDocument }                                from '../../ad
 import type { LogRecord }                                         from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Pipeline }                                          from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { MergeTargetOf }                                     from '../../domain/tracker-model/AirlockClaims.ts';
+import { noStoredPipelineRecords }                                from '../../domain/tracker-model/BoardRecords.ts';
 import { PICTURE_SIZE_LIMIT_BYTES, PICTURES_PER_MESSAGE_LIMIT }   from '../../shared/constants/HephaestusLimits.ts';
 import { boardFixture, ticketFixture }                            from '../../testing/BoardFixtures.ts';
 import { EXAMPLE_AGENT_FACTS }                                    from '../../testing/ExampleAgentFacts.ts';
@@ -170,6 +171,7 @@ const EXAMPLE_PIPELINE: Pipeline = {
 
 const NO_PIPELINE_SOURCES: PipelineSources = {
   pipelineReading:      { verdict: 'readable', pipeline: EXAMPLE_PIPELINE },
+  pipelineRecords:      noStoredPipelineRecords(),
   pipelineFileText:     `${JSON.stringify(EXAMPLE_PIPELINE)}\n`,
   pipelineSetupReading: { verdict: 'absent' },
   gateProfilesReading:  { verdict: 'absent' },

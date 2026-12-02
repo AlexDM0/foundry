@@ -25,6 +25,7 @@ import type {
   BoardPipelineStepRunTimeDocument
 } from './BoardPipelineDocuments.ts';
 import type { BoardAttentionEntryDocument, BoardNoticeDocument, BoardTodayDocument } from './BoardReadingDocuments.ts';
+import type { BoardPipelineRecordDocument }                                          from './PipelineRecordDocuments.ts';
 
 
 export type HephaestusRuntimeState = 'serving' | 'held-by-install-change' | 'restarting' | 'down';
@@ -100,6 +101,8 @@ export interface ForgeBoardDocument {
   /** Each open ticket's steps to its landing and the tickets waiting on it. */
   readonly ticketForecasts:       readonly BoardTicketForecastDocument[];
   readonly pipeline:              BoardAppliedPipelineDocument;
+  /** From forge 6.0: the applied version with its definition, and where the one draft stands with its count of changes. */
+  readonly pipelineRecord:        BoardPipelineRecordDocument;
   /** `null` with no open setup, update or advise record. */
   readonly pipelineSetup:         BoardPipelineSetupDocument | null;
   /** `null` with neither a draft nor a readable pipeline to draw. */

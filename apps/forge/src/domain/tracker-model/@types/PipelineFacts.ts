@@ -12,6 +12,7 @@ import type {
 } from './Job.ts';
 import type { InstructionEntry, Pipeline, PipelineAgentRole } from './Pipeline.ts';
 import type { PipelineProblem }                               from './PipelineProblem.ts';
+import type { PipelineDraftReading, PipelineVersionsReading } from './PipelineRecordReadings.ts';
 import type {
   ApplyRequest,
   MainConstitutionProblem,
@@ -23,9 +24,9 @@ import type { AgentEffort, AgentModel, AgentPair } from './Ticket.ts';
 
 export type PipelineReadingVerdict = 'absent' | 'readable' | 'older' | 'malformed';
 
-/** The newest Apply, from its `pipeline-applied` record. */
+/** The applied version, with the constitution commit of the newest Apply's `pipeline-applied` record. */
 export interface PipelineApplication {
-  /** 1 for the first Apply, then one more for each. */
+  /** The applied version's number, as the stored versions hold it. */
   appliedRevision:    number;
   appliedAt:          string;
   appliedBy:          'user';
@@ -43,7 +44,7 @@ export type AppliedPipelineFacts =
     contentHash:    string;
     /** The stored text, for "View pipeline.json". */
     fileText:       string;
-    /** Null for a pipeline the `gate` verbs alone wrote. */
+    /** Null while no version is stored. */
     application:    PipelineApplication | null;
   };
 
@@ -309,4 +310,12 @@ export interface PipelineStepRunTimeFacts {
 export interface PipelineChoices {
   models:  AgentModel[];
   efforts: AgentEffort[];
+}
+
+/** The pipeline record as the store read it: its applied versions and its one draft, with whether that draft differs from its base. */
+export interface PipelineRecordFacts {
+  versionsReading: PipelineVersionsReading;
+  draftReading:    PipelineDraftReading;
+  /** False with no readable draft. */
+  draftDiffers:    boolean;
 }

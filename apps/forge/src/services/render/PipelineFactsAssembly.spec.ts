@@ -22,11 +22,12 @@ import type {
   PipelineSetupReading,
   SetupQuestion
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { Task }                  from '../../domain/tracker-model/@types/Task.ts';
-import type { Ticket }                from '../../domain/tracker-model/@types/Ticket.ts';
-import { Board }                      from '../../domain/tracker-model/Board.ts';
-import { createLogger }               from '../../domain/tracker-model/Logger.ts';
-import { taskFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
+import type { Task }                                          from '../../domain/tracker-model/@types/Task.ts';
+import type { Ticket }                                        from '../../domain/tracker-model/@types/Ticket.ts';
+import { Board }                                              from '../../domain/tracker-model/Board.ts';
+import { noStoredPipelineRecords }                            from '../../domain/tracker-model/BoardRecords.ts';
+import { createLogger }                                       from '../../domain/tracker-model/Logger.ts';
+import { pipelineVersionFixture, taskFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
 import {
   INSTRUCTION_PREVIEW_LIMIT_CHARACTERS,
   PIPELINE_HISTORY_RECORDS_SHOWN,
@@ -153,6 +154,7 @@ function inputOf(changes: Partial<PipelineFactsInput> = {}, example: ExampleBoar
   return {
     board,
     pipelineReading:      { verdict: 'readable', pipeline: FULL_PIPELINE },
+    pipelineRecords:      noStoredPipelineRecords(),
     pipelineFileText:     '{"version": 2}\n',
     pipelineSetupReading: { verdict: 'absent' },
     gateProfilesReading:  { verdict: 'absent' },
@@ -181,7 +183,7 @@ function launchedRecordOf(job: Job, at: string): LogRecord {
 }
 
 describe('the stored pipeline', () => {
-  test('a readable pipeline carries its content hash, its text and its newest Apply, counted from the first', () => {
+  test('a readable pipeline carries its content hash, its text, the applied version\'s number and the newest Apply\'s commit', () => {
     const applied = (constitutionCommit: string | null, at: string): LogRecord => ({
       kind:    'pipeline-applied',
       at,
@@ -190,18 +192,24 @@ describe('the stored pipeline', () => {
         revision: 3, resumesBoard: false, changedFields: [], newFields: [], removedFields: [], constitutionCommit
       },
     });
-    const facts = pipelineFactsOf(inputOf({}, { logRecords: [applied(null, '2026-11-11T09:00:00+01:00'), applied('a'.repeat(40), AT)] }));
+    const pipelineRecords = {
+      ...noStoredPipelineRecords(),
+      versionsReading: { verdict: 'readable', versions: [pipelineVersionFixture(), pipelineVersionFixture({ versionNumber: 4, appliedAt: AT })] },
+    } as const;
+    const logRecords = [applied(null, '2026-11-11T09:00:00+01:00'), applied('a'.repeat(40), '2026-11-11T10:00:00+01:00')];
+    const facts = pipelineFactsOf(inputOf({ pipelineRecords }, { logRecords }));
     expect(facts.pipeline).toMatchObject({
       readingVerdict: 'readable',
       fileText:       '{"version": 2}\n',
       application:    {
-        appliedRevision: 2, appliedAt: AT, appliedBy: 'user', constitutionCommit: 'a'.repeat(40)
+        appliedRevision: 4, appliedAt: AT, appliedBy: 'user', constitutionCommit: 'a'.repeat(40)
       },
     });
+    expect(facts.pipelineRecord).toEqual({ versionsReading: pipelineRecords.versionsReading, draftReading: { verdict: 'absent' }, draftDiffers: false });
     expect(facts.pipeline.readingVerdict === 'readable' && facts.pipeline.contentHash.length > 0).toBe(true);
   });
 
-  test('a pipeline only the gate verbs wrote has no Apply; an older or malformed file carries its text and draws nothing', () => {
+  test('a pipeline with no stored version has no Apply; an older or malformed file carries its text and draws nothing', () => {
     expect(pipelineFactsOf(inputOf()).pipeline).toMatchObject({ readingVerdict: 'readable', application: null });
     const unreadable = (pipelineReading: PipelineReading) => pipelineFactsOf(inputOf({ pipelineReading }));
     expect(unreadable({ verdict: 'older' }).pipeline).toEqual({ readingVerdict: 'older', fileText: '{"version": 2}\n' });

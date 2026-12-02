@@ -7,8 +7,10 @@ import type { ForgeRefusalDocument } from 'forge-contracts/ForgeRefusalDocument'
 
 import { BoardCommandMappingUtil }                                      from '../../../src/adapters/board-commands/utils/BoardCommandMappingUtil.ts';
 import { BoardCommandReadingUtil }                                      from '../../../src/adapters/board-commands/utils/BoardCommandReadingUtil.ts';
+import { PipelineRecordMappingUtil, type PipelineRecordCommandOutcome } from '../../../src/adapters/board-document/utils/PipelineRecordMappingUtil.ts';
 import { MachineConfigFile }                                            from '../../../src/adapters/machine-config/MachineConfigFile.ts';
 import { RefusalDocumentUtil }                                          from '../../../src/adapters/utils/RefusalDocumentUtil.ts';
+import type { PipelineDraftChanged, PipelineVersionApplied }            from '../../../src/domain/tracker-model/@types/BoardChanges.ts';
 import { type AgentCommandPreparationContext, AgentCommandPreparation } from '../../../src/services/control/AgentCommandPreparation.ts';
 import { AgentPrograms }                                                from '../../../src/services/control/AgentPrograms.ts';
 import { CONTROL_COMMAND_KINDS }                                        from '../../../src/services/control/ControlService.ts';
@@ -59,10 +61,30 @@ export interface CommandRouteRequest {
   agentProgramChecks?:  AgentProgramChecks;
 }
 
+/** A command a client posts came through the API, which a pipeline version and a draft change record. */
 function controlContextOf(request: CommandRouteRequest): ControlContext {
   const effectReadings = request.effectReadings?.() ?? null;
-  const insideHephaestus = insideHephaestusControlContextOf(request.context.agentAdapter);
-  return effectReadings === null ? insideHephaestus : { ...insideHephaestus, effectReadings };
+  const fromTheApi: ControlContext = { ...insideHephaestusControlContextOf(request.context.agentAdapter), commandChannel: 'api' };
+  return effectReadings === null ? fromTheApi : { ...fromTheApi, effectReadings };
+}
+
+const PIPELINE_RECORD_COMMAND_KINDS: readonly PipelineRecordCommandOutcome['kind'][] = [
+  'pipeline-edit', 'pipeline-edit-check', 'pipeline-update', 'pipeline-discard', 'pipeline-rollback'
+];
+
+function isPipelineRecordCommandKind(kind: string): kind is PipelineRecordCommandOutcome['kind'] {
+  return (PIPELINE_RECORD_COMMAND_KINDS as readonly string[]).includes(kind);
+}
+
+/** A command of the one draft answers the contract's draft or version; every other kind its applier's own result. */
+function resultOf(command: ControlCommand, result: unknown, boardStore: BoardStore): unknown {
+  const { kind } = command;
+  if (!isPipelineRecordCommandKind(kind)) return result;
+  const board = readingBoardOfContents(boardStore.reads.requireBoard());
+  const outcome: PipelineRecordCommandOutcome = kind === 'pipeline-update' || kind === 'pipeline-rollback'
+    ? { kind, version: (result as PipelineVersionApplied).version }
+    : { kind, draft: (result as PipelineDraftChanged).draft };
+  return PipelineRecordMappingUtil.commandResultOf(outcome, (draft) => board.pipelineDraftDiffers(draft));
 }
 
 const RUNTIME_COMMAND_KINDS: readonly RuntimeHephaestusCommand['kind'][] = ['hephaestus-stop', 'hephaestus-restart', 'talos-restart'];
@@ -234,7 +256,7 @@ export async function answerControlCommand(body: unknown, request: CommandRouteR
     OutputUtil.reportIgnoredTicketDocumentRecords(context, written.unreadableRecords.ticketDocuments);
     await registerWrittenTracker(context, workspace);
     request.wake();
-    return appliedAnswerOf({ outcome: written.outcome, result: written.result });
+    return appliedAnswerOf({ outcome: written.outcome, result: resultOf(command, written.result, boardStore) });
   } catch (thrown) {
     if (thrown instanceof OperationRefusal) return refusedAnswerOf(thrown);
     // An applier reading a field the body lacks fails on its shape, before anything was written.

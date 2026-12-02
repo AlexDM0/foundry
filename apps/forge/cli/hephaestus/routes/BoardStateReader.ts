@@ -152,7 +152,7 @@ export function readBoardState(source: BoardStateSource): BoardStateRead {
   const { context, workspace, boardReads } = source;
   const boardContents = boardReads.requireBoard();
   const {
-    progress, pipelineReading, pipelineSetupReading, gateProfilesReading, storedLog, listing, epicListing, draftListing
+    progress, pipelineReading, pipelineRecords, pipelineSetupReading, gateProfilesReading, storedLog, listing, epicListing, draftListing
   } = boardContents;
   const pipeline = pipelineReading.verdict === 'readable' ? pipelineReading.pipeline : null;
   const board = readingBoardOfContents(boardContents);
@@ -197,6 +197,7 @@ export function readBoardState(source: BoardStateSource): BoardStateRead {
     }),
     pipelineSources: {
       pipelineReading,
+      pipelineRecords,
       pipelineFileText: boardReads.storedPipelineText(),
       pipelineSetupReading,
       gateProfilesReading,

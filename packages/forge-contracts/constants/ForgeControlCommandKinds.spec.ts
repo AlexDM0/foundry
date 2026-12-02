@@ -1,13 +1,13 @@
 /**
- * The list of every kind a client may send against the contract's three command unions. What matters: the list names each kind of
- * `ForgeControlCommand`, of `ForgeBoardCommand` and of `ForgeTicketDocumentCommand` once and nothing else, which a record keyed by every
- * kind holds at compile time; and the list cannot be changed at run time.
+ * The list of every kind a client may send against the contract's four command unions. What matters: the list names each kind of
+ * `ForgeControlCommand`, `ForgeBoardCommand`, `ForgeTicketDocumentCommand` and `ForgePipelineRecordCommand` once and nothing else,
+ * which a record keyed by every kind holds at compile time; and the list cannot be changed at run time.
  */
 import { describe, expect, test } from 'bun:test';
 
 import { FORGE_CONTROL_COMMAND_KINDS, type ForgeClientCommandKind } from './ForgeControlCommandKinds.ts';
 
-/** One key per kind of the three unions: a kind added to any of them, or a key that is no kind, fails the typecheck. */
+/** One key per kind of the four unions: a kind added to any of them, or a key that is no kind, fails the typecheck. */
 const EVERY_CLIENT_COMMAND_KIND = {
   'hephaestus-pause':                 true,
   'hephaestus-unpause':               true,
@@ -50,6 +50,11 @@ const EVERY_CLIENT_COMMAND_KIND = {
   'pipeline-setup-step':              true,
   'pipeline-tools-set':               true,
   'pipeline-update-start':            true,
+  'pipeline-edit':                    true,
+  'pipeline-edit-check':              true,
+  'pipeline-update':                  true,
+  'pipeline-discard':                 true,
+  'pipeline-rollback':                true,
   'ticket-deliver-by-hand':           true,
   'ticket-hold':                      true,
   'ticket-network':                   true,

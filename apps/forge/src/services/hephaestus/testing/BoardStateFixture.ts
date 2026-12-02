@@ -3,17 +3,20 @@
  * in-progress ticket with its row and a live build job, a decision, an incident, an open draft, an open pipeline setup with its
  * draft, and pipeline records, one of a kind the contract does not declare among them.
  */
-import type { JobLiveFactsWithSilence } from '../../../adapters/@types/BoardStateParts.ts';
-import type { FullStatusDocument }      from '../../../adapters/@types/StatusDocument.ts';
-import type { Decision }                from '../../../domain/tracker-model/@types/Decision.ts';
-import type { Draft }                   from '../../../domain/tracker-model/@types/Draft.ts';
-import type { Incident }                from '../../../domain/tracker-model/@types/Incident.ts';
-import type { LogRecord }               from '../../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                from '../../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineSetup }           from '../../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { JobLiveFactsWithSilence }                              from '../../../adapters/@types/BoardStateParts.ts';
+import type { FullStatusDocument }                                   from '../../../adapters/@types/StatusDocument.ts';
+import type { Decision }                                             from '../../../domain/tracker-model/@types/Decision.ts';
+import type { Draft }                                                from '../../../domain/tracker-model/@types/Draft.ts';
+import type { Incident }                                             from '../../../domain/tracker-model/@types/Incident.ts';
+import type { LogRecord }                                            from '../../../domain/tracker-model/@types/LogRecord.ts';
+import type { Pipeline, PipelineDraftRecord, PipelineVersionRecord } from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineSetup }                                        from '../../../domain/tracker-model/@types/PipelineSetup.ts';
 import {
   boardFixture,
   epicFixture,
+  pipelineDefinitionFixture,
+  pipelineDraftFixture,
+  pipelineVersionFixture,
   taskFixture,
   ticketFixture
 } from '../../../testing/BoardFixtures.ts';
@@ -32,6 +35,21 @@ export const BOARD_STATE_FIXTURE_PIPELINE: Pipeline = {
   review:  { name: 'review', reReview: { thresholdLines: 40 } },
   agents:  { builder: { model: 'opus', effort: 'high', instructions: [{ kind: 'constitution' }] } },
 };
+
+/** A rollback of version 1, applied from the API. */
+export const BOARD_STATE_FIXTURE_APPLIED_VERSION: PipelineVersionRecord = pipelineVersionFixture({
+  versionNumber: 2, application: 'rollback', appliedThrough: 'api', rolledBackTo: 1,
+});
+
+/** An open draft on version 2 with one change: the review phase turned off. */
+export const BOARD_STATE_FIXTURE_DRAFT: PipelineDraftRecord = pipelineDraftFixture({
+  baseVersionNumber: 2,
+  revision:          1,
+  definition:        { ...pipelineDefinitionFixture(), reviewPhase: { ...pipelineDefinitionFixture().reviewPhase, enabled: false } },
+  changes:           [{
+    changeNumber: 1, by: 'user', through: 'api', editKinds: ['set-review-phase'], rows: [{ kind: 'phase', phase: 'review' }], at: AT
+  }],
+});
 
 const SETUP: PipelineSetup = {
   formatVersion:   5,
@@ -231,7 +249,12 @@ export function boardDocumentSourceFixture(): BoardDocumentSource {
     agentTakesPictures: true,
     agent:              { ...EXAMPLE_AGENT_FACTS },
     pipelineSources:    {
-      pipelineReading:      { verdict: 'readable', pipeline: BOARD_STATE_FIXTURE_PIPELINE },
+      pipelineReading: { verdict: 'readable', pipeline: BOARD_STATE_FIXTURE_PIPELINE },
+      pipelineRecords: {
+        versionsReading:      { verdict: 'readable', versions: [pipelineVersionFixture(), BOARD_STATE_FIXTURE_APPLIED_VERSION] },
+        draftReading:         { verdict: 'readable', draft: BOARD_STATE_FIXTURE_DRAFT },
+        boardSettingsReading: { verdict: 'absent' },
+      },
       pipelineFileText:     `${JSON.stringify(BOARD_STATE_FIXTURE_PIPELINE)}\n`,
       pipelineSetupReading: { verdict: 'readable', setup: SETUP },
       gateProfilesReading:  { verdict: 'absent' },

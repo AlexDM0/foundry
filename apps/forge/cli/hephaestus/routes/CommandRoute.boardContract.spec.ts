@@ -11,6 +11,7 @@ import {
   test
 } from 'bun:test';
 import type { ForgeBoardCommand, ForgeTicketDocumentCommand } from 'forge-contracts/BoardCommand';
+import type { ForgePipelineRecordCommand }                    from 'forge-contracts/PipelineRecordDocuments';
 
 import type { PipelineSetup }                                                  from '../../../src/domain/tracker-model/@types/PipelineSetup.ts';
 import { localStoreLayoutOf }                                                  from '../../../src/services/tracker/LocalStoreLayout.ts';
@@ -31,7 +32,7 @@ import { COMMAND_ROUTE_KINDS, answerControlCommand, type CommandRouteRequest } f
 const FROZEN_NOW = new Date('2026-11-19T10:00:00+01:00');
 
 
-type BoardCommandKind = (ForgeBoardCommand | ForgeTicketDocumentCommand)['kind'];
+type BoardCommandKind = (ForgeBoardCommand | ForgeTicketDocumentCommand | ForgePipelineRecordCommand)['kind'];
 
 type ListedBoardKind = (typeof BOARD_COMMAND_CONTRACT_KINDS)[number];
 
@@ -71,6 +72,11 @@ const EVERY_BOARD_KIND: Readonly<Record<BoardCommandKind, true>> = {
   'pipeline-setup-step':              true,
   'pipeline-tools-set':               true,
   'pipeline-update-start':            true,
+  'pipeline-edit':                    true,
+  'pipeline-edit-check':              true,
+  'pipeline-update':                  true,
+  'pipeline-discard':                 true,
+  'pipeline-rollback':                true,
   'ticket-deliver-by-hand':           true,
   'ticket-hold':                      true,
   'ticket-network':                   true,

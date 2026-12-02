@@ -26,6 +26,7 @@
     "./BoardJobDocuments": "./@types/BoardJobDocuments.ts",
     "./BoardConversationDocuments": "./@types/BoardConversationDocuments.ts",
     "./BoardPipelineDocuments": "./@types/BoardPipelineDocuments.ts",
+    "./PipelineRecordDocuments": "./@types/PipelineRecordDocuments.ts",
     "./BoardAgentDocuments": "./@types/BoardAgentDocuments.ts",
     "./BoardMergeQueueDocument": "./@types/BoardMergeQueueDocument.ts",
     "./BoardLimitsDocument": "./@types/BoardLimitsDocument.ts",

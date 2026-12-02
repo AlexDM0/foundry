@@ -54,6 +54,9 @@ sentence the command line prints, which may name a command. A bare verb such as 
 | `GET /api/events` | bearer token | Server-sent events, see [The event stream](#the-event-stream) | 401 `unauthorized`; 404 `not-ready` until the [event broker](#the-event-stream) exists | a monitor, `cli/testing/CutoverSmoke.ts` |
 | `POST /api/commands` | bearer token | `{controlVersion, outcome, result}`, see [Commands](#commands) | 400, 401, 409, 413, 423, 500 | a monitor, `stop`, `restart`, `update` |
 | `GET /api/tickets/<ticket>/documents` | bearer token | `ForgeTicketDocumentsDocument` of the ticket, read fresh for this request, from forge 4.2, see [A ticket's documents](#a-tickets-documents) | 401 `unauthorized`; 404 `{refusal, fields, text}`, the refusal document of `no-readable-ticket` for a reference that names no ticket, of `ticket-has-no-documents` for a ticket with no documents record, or of `unreadable-file-in-the-way` for a ticket whose documents record cannot be read; 500 `read-failed` when the read throws | a monitor |
+| `GET /api/pipeline/versions` | bearer token | `PipelineVersionsDocument`, every applied version without its definition, lowest number first, from forge 6.0, see [The pipeline record](#the-pipeline-record) | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
+| `GET /api/pipeline/versions/<n>` | bearer token | `PipelineVersionDocument` of version `<n>` with its definition, from forge 6.0 | 401 `unauthorized`; 404 `{refusal, fields, text}`, the refusal document of `unknown-pipeline-version` for a number no version holds, or of `pipeline-versions-unreadable` for a version forge cannot read; 404 `not-found` for `<n>` that is no whole number from 1 | a monitor |
+| `GET /api/pipeline/draft` | bearer token | `PipelineDraftReadingDocument`, the one draft with its changes, their count and whether it differs from its base, from forge 6.0 | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
 | `POST /api/pictures` | bearer token; a raw body, the picture's bytes | `{pictureId, bytes, mediaType}`: the picture stored owner-only as `<data>/pictures/<pictureId>.<extension>`, its id the sha256 of its bytes and its type read from its first bytes, never from `Content-Type` | 400 `malformed-body` for an empty body; 401 `unauthorized`; 413 `{refusal: 'picture-too-large', fields, text}` over `PICTURE_SIZE_LIMIT_BYTES`, the largest picture whose base64 fits the vendor's `PICTURE_ENCODED_SIZE_LIMIT_BYTES`, refused unread on a `Content-Length` over it and read no further than past it otherwise; 415 `{refusal: 'picture-type-unsupported', fields, text}` for a type outside `ACCEPTED_PICTURE_MEDIA_TYPES` | a monitor |
 | `GET /api/pictures/<id>` | bearer token; `<id>` 64 hex digits | The picture's bytes with its stored type, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox` and `Cache-Control: no-store` | 401 `unauthorized`; 404 `not-found` | a monitor |
 | `POST /api/nudge` | none | `{outcome: 'done'}`; schedules a [Pass](../glossary.md#pass), any body ignored | none | every CLI verb that wrote the tracker |
@@ -226,7 +229,9 @@ billing optional from forge 4.3), `pipeline-setup-start-over`, `pipeline-setup-s
 trackKind, reason? }`, the `ticket track` verb), `ticket-unhold`,
 `track-bring-main-in` and `track-merge-to-main` (from forge 5.0, `{ epicKey }`, the `track bring-main-in` and `track
 merge` verbs), `track-kind-set` (from forge 5.0, `{ epicKey, trackKind, afterTicketReference }`, the `track kind`
-verb), `track-kind-switch-cancel` (from forge 5.0, `{ epicKey }`) and `tracker-clear`. A kind in neither list may change without raising the system
+verb), `track-kind-switch-cancel` (from forge 5.0, `{ epicKey }`) and `tracker-clear`. From forge 6.0 the list also holds the five commands of
+the pipeline's one draft, `ForgePipelineRecordCommand` in `forge-contracts/PipelineRecordDocuments`, see [The pipeline
+record](#the-pipeline-record). A kind in neither list may change without raising the system
 version.
 
 From forge 4.2 the list also holds User's nine moves on a ticket's documents, `ForgeTicketDocumentCommand` in
@@ -734,7 +739,12 @@ refusal codes of entities and of a proto-track's own set. A proto-track runs the
 sends none of them, and a sent one is passed over. The monitor no longer serves the entity keys a forge with entities
 added. The board endpoint is served at v6 and v5 no more; `commands`, `monitor` and `events` keep their versions, since
 what they carry for every board this forge reads is unchanged. The minimum is 6.0 too: no client built for forge 5 is
-served.
+served. Forge 6.0 also keeps the pipeline as versions and one draft: the board document gains `pipelineRecord`, three
+endpoints serve the versions, one version and the draft ([The pipeline record](#the-pipeline-record)), and the board
+commands gain `pipeline-edit`, `pipeline-edit-check`, `pipeline-update`, `pipeline-discard` and `pipeline-rollback`. They
+only add, and nothing was released between, so they are part of 6.0 and raise no second version. The stored pipeline's
+`application` now names the applied version's number and time, read from the stored versions, beside the newest Apply's
+constitution commit, and is `null` only while no version is stored.
 
 The system version is set by interoperability, never by a package's version:
 
@@ -777,6 +787,9 @@ id check are the same. An answer carries no endpoint version. A version or an en
 | pictures | `POST /api/v1/pictures`, from 1.22 |
 | pictures/{pictureId} | `GET /api/v1/pictures/<id>`, from 1.22 |
 | tickets/{ticketId}/documents | `GET /api/v1/tickets/<ticket>/documents`, from 4.2 |
+| pipeline/versions | `GET /api/v1/pipeline/versions`, from 6.0 |
+| pipeline/versions/{versionNumber} | `GET /api/v1/pipeline/versions/<n>`, from 6.0 |
+| pipeline/draft | `GET /api/v1/pipeline/draft`, from 6.0 |
 
 Forge 4.0 serves the summary, the monitor, its stream, the board and the board's event stream, whose `board` event
 carries the board's state, at their next version and the older one no more: `/api/v2/summary`, `/api/v4/monitor`,
@@ -939,6 +952,32 @@ The document serves as finished facts what a view would otherwise recompute with
 The offers come from the predicates the Board's moves check (`MoveOffers.ts`), so an offered command is one the Board
 accepts in the ticket's or job's state, and a command not offered is one it refuses; a command's content (a body's
 readiness, a domain list) is judged only when it comes. A reader words state names, counts and tokens itself.
+
+## The pipeline record
+
+From forge 6.0 the pipeline is kept as versions, each written once, and one draft (`packages/forge-contracts`,
+`PipelineRecordDocuments`), mapped by `src/adapters/board-document/utils/PipelineRecordMappingUtil.ts`, which names every
+field. A definition holds the four phases with each step by its key, the gates defined once and placed by id, and the
+prepare steps in run order; a version also says when it was applied, by whom, how (`apply-pipeline`, `update-pipeline` or
+`rollback`, which names the version it copies) and through which channel (`command-line` or `api`, never a client's
+name). The applied version is the highest stored number.
+
+- The board document's `pipelineRecord` holds the applied version with its definition, and the draft's `purpose`,
+  `baseVersionNumber`, `revision`, `changeCount` and `differs`, so a view enables Update and Discard and counts
+  "Discard N changes?" without a second read. `changeCount` is zero whenever the draft no longer differs from its base.
+- `GET /api/pipeline/versions` lists every version without its definition, `GET /api/pipeline/versions/<n>` serves one
+  with its definition, and `GET /api/pipeline/draft` the draft with its definition and its changes, each change one
+  saved dialog or one direct action with its edit kinds and rows.
+- A record of an earlier format reads `older`, one forge cannot read `malformed` with forge's sentence as `reason`.
+
+The draft's commands are board commands of control contract 3 (`ForgePipelineRecordCommand`): `pipeline-edit`
+`{revision, edits}` (`revision` the draft's as read, `0` while none is open; `edits` one or more `DraftEditDocument`, each a
+closed shape by its `kind`), `pipeline-edit-check` with the same body, which stores nothing, `pipeline-update`,
+`pipeline-discard` and `pipeline-rollback` `{versionNumber, discardsDraft?}`. Their `result` is
+`PipelineRecordCommandResultDocument`: the draft the command left, `null` once discarded, or the version it applied. A
+client's command records the channel `api`; the same move from the command line, or relayed from a job, records
+`command-line`. An edit whose shape is not its kind's answers 400 `malformed-body`; an edit forge refuses answers 409 with
+its refusal.
 
 ## A ticket's documents
 

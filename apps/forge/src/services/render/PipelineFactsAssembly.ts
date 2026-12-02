@@ -27,12 +27,14 @@ import type {
   PipelineFlowNode,
   PipelineFlowStage,
   PipelineOccupant,
+  PipelineRecordFacts,
   PipelineSetupFacts,
   PipelineSetupSummary,
   PipelineStepRunTimeFacts,
   ResolvedInstructionEntry,
   ResolvedSourceAnnotation
 } from '../../domain/tracker-model/@types/PipelineFacts.ts';
+import type { StoredPipelineRecords } from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type {
   ConstitutionDraft,
   MainConstitutionReading,
@@ -87,6 +89,8 @@ export interface MainLineTexts {
 export interface PipelineFactsInput {
   board:                Board;
   pipelineReading:      PipelineReading;
+  /** The applied versions, the one draft and the board settings, as the store read them. */
+  pipelineRecords:      StoredPipelineRecords;
   /** The stored `pipeline.json` text; null when it could not be read. */
   pipelineFileText:     string | null;
   pipelineSetupReading: PipelineSetupReading;
@@ -105,6 +109,7 @@ export interface PipelineFactsInput {
 
 export interface PipelineFacts {
   pipeline:              AppliedPipelineFacts;
+  pipelineRecord:        PipelineRecordFacts;
   pipelineSetup:         PipelineSetupFacts | null;
   pipelineFlow:          PipelineFlowFacts | null;
   profileRuns:           GateProfileRunFacts[];
@@ -135,21 +140,34 @@ function appliedPipelineOf(input: PipelineFactsInput): AppliedPipelineFacts {
     case 'malformed':
       return { readingVerdict: 'malformed', problem: reading.problem, fileText };
     default: {
-      const applications = input.logRecords.filter((record) => record.kind === 'pipeline-applied');
-      const newest = applications.at(-1);
+      const { versionsReading } = input.pipelineRecords;
+      const appliedVersion  = versionsReading.verdict === 'readable' ? versionsReading.versions.at(-1) : undefined;
+      const newestApply     = input.logRecords.findLast((record) => record.kind === 'pipeline-applied');
       return {
         readingVerdict: 'readable',
         pipeline:       reading.pipeline,
         contentHash:    PipelineUtil.contentHashOf(reading.pipeline),
         fileText,
-        application:    newest?.kind === 'pipeline-applied'
-          ? {
-            appliedRevision: applications.length, appliedAt: newest.at, appliedBy: 'user', constitutionCommit: newest.fields.constitutionCommit
-          }
-          : null,
+        application:    appliedVersion === undefined
+          ? null
+          : {
+            appliedRevision:    appliedVersion.versionNumber,
+            appliedAt:          appliedVersion.appliedAt,
+            appliedBy:          'user',
+            constitutionCommit: newestApply?.kind === 'pipeline-applied' ? newestApply.fields.constitutionCommit : null,
+          },
       };
     }
   }
+}
+
+function pipelineRecordOf(input: PipelineFactsInput): PipelineRecordFacts {
+  const { versionsReading, draftReading } = input.pipelineRecords;
+  return {
+    versionsReading,
+    draftReading,
+    draftDiffers: draftReading.verdict === 'readable' && input.board.pipelineDraftDiffers(draftReading.draft),
+  };
 }
 
 function markdownLinesOf(markdown: string): string[] {
@@ -525,6 +543,7 @@ export function pipelineFactsOf(input: PipelineFactsInput): PipelineFacts {
   const profileRuns = profileRunsOf(input.gateProfilesReading);
   return {
     pipeline:              appliedPipelineOf(input),
+    pipelineRecord:        pipelineRecordOf(input),
     pipelineSetup:         setup === null ? null : setupFactsOf(input, setup),
     pipelineFlow:          pipelineFlowOf(input, setup),
     profileRuns,

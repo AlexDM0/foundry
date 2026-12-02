@@ -29,6 +29,7 @@ import type { Incident }                                                        
 import type { Job }                                                                           from '../../domain/tracker-model/@types/Job.ts';
 import type { LaunchSlots }                                                                   from '../../domain/tracker-model/@types/LaunchSlots.ts';
 import type { LogRecord }                                                                     from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { StoredPipelineRecords }                                                         from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { PipelineSetupReading }                                                          from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Ticket }                                                                        from '../../domain/tracker-model/@types/Ticket.ts';
 import type { TicketForecast }                                                                from '../../domain/tracker-model/@types/TicketForecast.ts';
@@ -85,6 +86,7 @@ export interface BoardStateReading {
 /** The stored pipeline files as read, and what the main line holds, for the pipeline facts. */
 export interface PipelineSources {
   pipelineReading:      PipelineReading;
+  pipelineRecords:      StoredPipelineRecords;
   /** The stored `pipeline.json` text; null when it could not be read. */
   pipelineFileText:     string | null;
   pipelineSetupReading: PipelineSetupReading;

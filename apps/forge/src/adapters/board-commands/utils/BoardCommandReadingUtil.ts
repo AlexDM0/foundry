@@ -14,6 +14,7 @@ import type {
 } from 'forge-contracts/BoardCommand';
 import type { ConstitutionSourcesDocument, PipelineBillingDocument, PipelineDraftEditDocument } from 'forge-contracts/BoardPipelineDocuments';
 import { PROPOSAL_MODES, TICKET_DOCUMENT_KINDS }                                                from 'forge-contracts/BoardVocabulary';
+import type { DraftEditDocument, ForgePipelineRecordCommand }                                   from 'forge-contracts/PipelineRecordDocuments';
 import type {
   ColumnRangeDocument,
   CommentAnchorDocument,
@@ -28,10 +29,14 @@ import { TICKET_PRIORITIES }            from '../../../domain/tracker-model/cons
 import { TRACK_KINDS }                  from '../../../domain/tracker-model/constants/TrackFields.ts';
 import { JsonRecordUtil }               from '../../../lib/json-record/JsonRecordUtil.ts';
 import { BOARD_COMMAND_CONTRACT_KINDS } from '../../../shared/constants/HephaestusApiContracts.ts';
+import { DraftEditPayloadSchemas }      from '../../pipeline-setup/DraftEditPayloadSchemas.ts';
 import { SetupPayloadSchemas }          from '../../pipeline-setup/SetupPayloadSchemas.ts';
 
-/** Every command a view sends of the contract's board kinds: the board's own, and from forge 4.2 the user's moves on a ticket's documents. */
-export type BoardContractCommand = ForgeBoardCommand | ForgeTicketDocumentCommand;
+/**
+ * Every command a view sends of the contract's board kinds: the board's own, from forge 4.2 the user's moves on a ticket's documents, and
+ * from forge 6.0 the one draft's.
+ */
+export type BoardContractCommand = ForgeBoardCommand | ForgeTicketDocumentCommand | ForgePipelineRecordCommand;
 
 type BoardCommandKind = BoardContractCommand['kind'];
 
@@ -224,6 +229,20 @@ function draftEditsOf(value: unknown): PipelineDraftEditDocument[] {
   });
 }
 
+/** Each edit of the one draft read into its closed shape, as forge's applier reads it. */
+function oneDraftEditsOf(value: unknown): DraftEditDocument[] {
+  if (!Array.isArray(value) || value.length === 0) malformed();
+  return value.map((edit: unknown, index) => {
+    const reading = DraftEditPayloadSchemas.draftEditReadingOf(edit, index);
+    if (reading.verdict === 'malformed') malformed();
+    return reading.value;
+  });
+}
+
+function optionalBooleanAt<Key extends string>(record: BodyRecord, key: Key): { [Field in Key]?: boolean } {
+  return Object.hasOwn(record, key) ? { [key]: booleanAt(record, key) } as { [Field in Key]?: boolean } : {};
+}
+
 function draftSetsOf(value: unknown): string[][] {
   if (!Array.isArray(value)) malformed();
   return value.map(textListOf);
@@ -353,6 +372,11 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
   },
   'pipeline-tools-set':     (body) => ({ kind: 'pipeline-tools-set', tools: toolRequestsOf(valueAt(body, 'tools')) }),
   'pipeline-update-start':  () => ({ kind: 'pipeline-update-start' }),
+  'pipeline-edit':          (body) => ({ kind: 'pipeline-edit', revision: wholeNumberAt(body, 'revision'), edits: oneDraftEditsOf(valueAt(body, 'edits')) }),
+  'pipeline-edit-check':    (body) => ({ kind: 'pipeline-edit-check', revision: wholeNumberAt(body, 'revision'), edits: oneDraftEditsOf(valueAt(body, 'edits')) }),
+  'pipeline-update':        () => ({ kind: 'pipeline-update' }),
+  'pipeline-discard':       () => ({ kind: 'pipeline-discard' }),
+  'pipeline-rollback':      (body) => ({ kind: 'pipeline-rollback', versionNumber: wholeNumberAt(body, 'versionNumber'), ...optionalBooleanAt(body, 'discardsDraft') }),
   'ticket-deliver-by-hand': (body) => ({
     kind: 'ticket-deliver-by-hand', ticketReference: textAt(body, 'ticketReference'), ...optionalTextAt(body, 'branch'), ...optionalTextAt(body, 'commit')
   }),
