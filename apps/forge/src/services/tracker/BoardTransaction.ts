@@ -1,6 +1,6 @@
 /** The board transaction a write hands its applier: the Board inside one exclusive hold, and what the store allocates for it without a path. */
-import type { UnreadablePipelineReading }                             from '../../adapters/pipeline/PipelineFile.ts';
 import type { LogRecord }                                             from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { UnreadablePipelineRecordReading }                       from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { Ticket }                                                from '../../domain/tracker-model/@types/Ticket.ts';
 import type { Board }                                                 from '../../domain/tracker-model/Board.ts';
 import type { CreateTicketInput, RecordReference, UnreadableRecords } from './@types/BoardRecords.ts';
@@ -13,8 +13,8 @@ export interface BoardTransaction {
   at:                             string;
   records:                        RecordAllocation;
   unreadableRecords:              UnreadableRecords;
-  /** The stored pipeline when the board cannot use it, older or malformed; `null` when it was read, or none is stored. */
-  unreadablePipeline:             UnreadablePipelineReading | null;
+  /** The stored pipeline when the board cannot use it, older or malformed, naming the file judged; `null` when it was read, or none is stored. */
+  unreadablePipeline:             UnreadablePipelineRecordReading | null;
   /** How many entries the log held when it was read, before anything this invocation logged. */
   storedLogEntryCount:            number;
   /** The log as it was read, before anything this invocation logged. */

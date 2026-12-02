@@ -9,6 +9,7 @@ import type { PipelineSetup, PipelineSetupStep }              from './@types/Pip
 import type { BoardRecords }                                  from './BoardRecords.ts';
 import { BoardRefusal }                                       from './BoardRefusal.ts';
 import { PENDING_APPLY_REQUEST_STATES, PIPELINE_SETUP_STEPS } from './constants/PipelineSetupVocabulary.ts';
+import { PipelineFromDefinitionUtil }                         from './utils/PipelineFromDefinitionUtil.ts';
 import { PipelineSetupUtil }                                  from './utils/PipelineSetupUtil.ts';
 import { PipelineUtil }                                       from './utils/PipelineUtil.ts';
 
@@ -30,7 +31,7 @@ export class PipelineSetupRecord {
 
   /** The stored pipeline, or the minimal one for a first setup: what the change list and Undo compare with. */
   basePipeline(): Pipeline {
-    return structuredClone(this.records.pipeline ?? PipelineUtil.minimalPipelineOf()) as Pipeline;
+    return structuredClone(PipelineFromDefinitionUtil.setupShapeOf(this.records.appliedPipeline()) ?? PipelineUtil.minimalPipelineOf()) as Pipeline;
   }
 
   requireOpenSetup(setupId: string): PipelineSetup {

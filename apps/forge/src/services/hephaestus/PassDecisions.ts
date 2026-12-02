@@ -33,7 +33,7 @@ function openApiKeyDecisionIdsOf(board: Board): string[] {
 
 /** The stored pipeline's billing, or the open setup record's, which bills its pipeline agent before any pipeline is stored, needs a key not set. */
 function aBillingMissesItsKey(request: DrivePassRequest, board: Board): boolean {
-  const billings = [board.pipeline()?.billing, board.pipelineSetup()?.billing ?? undefined];
+  const billings = [board.appliedPipeline()?.boardSettings.billing, board.pipelineSetup()?.billing ?? undefined];
   return billings.some((billing) => AgentBillingUtil.launchReadinessOf(request.agentAdapter.billingOptions, billing, request.agentVariableIsSet).verdict === 'key-missing');
 }
 

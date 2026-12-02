@@ -1,6 +1,7 @@
 import { HoldJournalProblemWording }                    from '../../../src/adapters/hold-journal/HoldJournalProblemWording.ts';
 import { LogUtil }                                      from '../../../src/adapters/utils/LogUtil.ts';
 import { readingBoardOf }                               from '../../../src/domain/tracker-model/ReadingBoard.ts';
+import { AppliedPipelineUtil }                          from '../../../src/domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { LocalTimeUtil }                                from '../../../src/lib/local-time/LocalTimeUtil.ts';
 import type { WordedLogEntry }                          from '../../../src/shared/@types/WordedLogEntry.ts';
 import { PRODUCT_NAMES }                                from '../../../src/shared/constants/ProductNames.ts';
@@ -42,7 +43,7 @@ export const statusCommand: CommandHandler = async (commandArguments, context) =
       + 'Every write refuses until it is repaired or removed.');
   }
   const {
-    progress, pipelineReading, storedLog, listing, epicListing, draftListing, ticketDocumentListing
+    progress, pipelineRecords, storedLog, listing, epicListing, draftListing, ticketDocumentListing
   } = store.reads.requireBoard();
   const wordedLog       = storedLog.records.map(LogUtil.wordedEntryOf);
   const logNewestFirst  = logNewestFirstOf(wordedLog);
@@ -58,9 +59,10 @@ export const statusCommand: CommandHandler = async (commandArguments, context) =
   const confinementInForce = commandArguments.flag('json')
     ? await readConfinementInForce(context, workspace)
     : confinementInForceOf(null, context.platformPorts.gateConfinement);
+  const pipelineIsReadable = AppliedPipelineUtil.readingOf(pipelineRecords).verdict === 'readable';
   const boardDocument    = showsEverything
-    ? fullDocumentOf(progress, wordedLog, board, showsTicketsOnly, confinementInForce, pipelineReading.verdict === 'readable')
-    : workingDocumentOf(progress, logNewestFirst, board, showsTicketsOnly, confinementInForce, pipelineReading.verdict === 'readable');
+    ? fullDocumentOf(progress, wordedLog, board, showsTicketsOnly, confinementInForce, pipelineIsReadable)
+    : workingDocumentOf(progress, logNewestFirst, board, showsTicketsOnly, confinementInForce, pipelineIsReadable);
   const hephaestusStatus = await readHephaestusStatus(context, workspace, progress);
   const humanText        = [
     hephaestusStatusTextOf(hephaestusStatus),

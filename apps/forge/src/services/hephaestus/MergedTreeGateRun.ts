@@ -1,8 +1,8 @@
 /** The gate run of a merged tree or a stale green, on the pipeline Hephaestus read for it, once from the tracker's project folder. */
 import type { MergedTreeGateRunEnd }                from '../../adapters/gate-outcome/@types/MergedTreeGate.ts';
 import type { GatePhase, GateRunStamp }             from '../../domain/tracker-model/@types/GatePhase.ts';
-import type { Pipeline }                            from '../../domain/tracker-model/@types/Pipeline.ts';
-import { PipelineUtil }                             from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import type { AppliedPipeline }                     from '../../domain/tracker-model/@types/Pipeline.ts';
+import { AppliedPipelineUtil }                      from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import type { PipelineRunRequest, PipelineVerdict } from '../lifecycle/GateRun.ts';
 
 /** What a run takes but its steps and its folder, which the pipeline and the tracker's project folder give. */
@@ -10,7 +10,7 @@ export type MergedTreeRunRequest = Omit<PipelineRunRequest, 'prepare' | 'gates' 
 
 export interface MergedTreeGateRunRequest {
   /** The pipeline read as the run starts; `null` when none is stored, which runs no step. */
-  pipeline:       Readonly<Pipeline> | null;
+  pipeline:       Readonly<AppliedPipeline> | null;
   phase:          GatePhase;
   runRequest:     MergedTreeRunRequest;
   /** The tracker's project folder below the repository's root, from which the pipeline runs. */
@@ -35,8 +35,8 @@ function mergedTreeGateOf(verdict: PipelineVerdict, phase: GatePhase, stamp: Gat
 }
 
 /** The pipeline's phase hash; `null` with no pipeline. */
-export function mergedTreeGateStampOf(pipeline: Readonly<Pipeline> | null, phase: GatePhase): GateRunStamp | null {
-  return pipeline === null ? null : PipelineUtil.gateRunStampOf(pipeline, phase);
+export function mergedTreeGateStampOf(pipeline: Readonly<AppliedPipeline> | null, phase: GatePhase): GateRunStamp | null {
+  return pipeline === null ? null : AppliedPipelineUtil.gateRunStampOf(pipeline, phase);
 }
 
 export async function runMergedTreeGates(request: MergedTreeGateRunRequest): Promise<MergedTreeGateRunEnd> {
@@ -45,8 +45,8 @@ export async function runMergedTreeGates(request: MergedTreeGateRunRequest): Pro
   } = request;
   const verdict = await runOnePipeline({
     ...runRequest,
-    prepare: pipeline?.prepare ?? [],
-    gates:   pipeline === null ? [] : PipelineUtil.gatesOfPhase(pipeline, phase),
+    prepare: AppliedPipelineUtil.prepareStepsOf(pipeline),
+    gates:   pipeline === null ? [] : AppliedPipelineUtil.gatesOfPhase(pipeline, phase),
     projectPrefix,
   });
   return mergedTreeGateOf(verdict, phase, mergedTreeGateStampOf(pipeline, phase));

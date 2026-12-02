@@ -6,12 +6,13 @@ import { rmSync }                        from 'node:fs';
 import { join }                          from 'node:path';
 import type { ChildEnd }                 from '../../domain/talos/ChildRecord.ts';
 import type { Job, PipelineStepRun }     from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                 from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { AppliedPipeline }          from '../../domain/tracker-model/@types/Pipeline.ts';
 import { confinedLineOf }                from '../../lib/gate-confinement/ConfinedLine.ts';
 import type { ProcessIdentity }          from '../../lib/process-identity/ProcessIdentity.ts';
 import type { ShellExitReport }          from '../../lib/shell-line/ShellLine.ts';
 import type { ConfinementRefusal }       from '../../shared/@types/ConfinementRefusal.ts';
 import { LINE_TIME_BOUND_MILLISECONDS }  from '../../shared/constants/HephaestusLimits.ts';
+import { AgentTools }                    from '../control/AgentTools.ts';
 import { type GateConfinement, GateRun } from '../lifecycle/GateRun.ts';
 import type { GateStep }                 from './@types/JobGateRun.ts';
 import type { JobLaunchContext }         from './@types/JobLaunchContext.ts';
@@ -113,7 +114,7 @@ export type LineChildSpawn =
 
 /** `pipeline` gives the line its gate environment. */
 async function spawnLineChild(
-  context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<Pipeline>, folderName: string, step: LineChildStep
+  context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>, folderName: string, step: LineChildStep
 ): Promise<LineChildSpawn> {
   const { confinement, subfolder } = step;
   const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
@@ -149,7 +150,7 @@ async function spawnLineChild(
     workingDirectory,
     argv:                  line.argv,
     verbatimArguments:     spawnRequest.verbatimArguments,
-    environment:           JobSandbox.gateEnvironmentOf(context, pipeline, step.reportFile),
+    environment:           JobSandbox.gateEnvironmentOf(context, AgentTools.toolNamingStepsOf(pipeline), step.reportFile),
     timeBoundMilliseconds: LINE_TIME_BOUND_MILLISECONDS,
   });
   if (launched.verdict === 'talos-unavailable') return launched;

@@ -1,9 +1,7 @@
 /**
- * What the stored pipeline means beside its steps: the hashes that say what judged a row and whether the file moved, the gates of each
- * phase, the instruction list a role reads and the folders its gates write. The steps stay structured: each runs as its own process, and a
- * display line is the shell grammar's to render.
+ * What a pipeline of the setup draft's shape means beside its steps: the hash that tells a setup's Apply whether the pipeline moved under
+ * it, the instruction list a role reads, and the minimal pipeline a first setup starts from.
  */
-import { GATE_PHASES, type GatePhase, type GateRunStamp } from '../@types/GatePhase.ts';
 import type {
   AgentStepSettings,
   InstructionEntry,
@@ -14,16 +12,8 @@ import type {
   PipelineStep
 } from '../@types/Pipeline.ts';
 import { PIPELINE_FORMAT_VERSION }      from '../@types/Pipeline.ts';
-import type { TrackMergeKind }          from '../@types/Track.ts';
 import { DEFAULT_INSTRUCTIONS_OF_ROLE } from '../constants/PipelineDefaults.ts';
-import { TRACK_MERGE_REVIEW }           from '../constants/TrackFields.ts';
 import { TicketBodyHashUtil }           from './TicketBodyHashUtil.ts';
-
-/** A gate defined once, with the phases that run it, in the phases' order. */
-export interface CataloguedGate {
-  gate:   PipelineGate;
-  phases: GatePhase[];
-}
 
 /** A step with no `in` hashes as it did before steps had one, so adding the key moves no green of a pipeline that never sets it. */
 function canonicalStepOf(step: Readonly<PipelineStep>): object {
@@ -82,33 +72,6 @@ function canonicalShapeOf(pipeline: Readonly<Pipeline>): object {
   };
 }
 
-/** The gates a phase runs, in its order; a name with no definition is left out, which a readable file never holds. */
-function gatesOfPhase(pipeline: Readonly<Pipeline>, phase: GatePhase): PipelineGate[] {
-  return pipeline.phases[phase].flatMap((name) => pipeline.gates.filter((gate) => gate.name === name));
-}
-
-/** Every gate in definition order, each once, whatever phases run it. */
-function gateCatalogueOf(pipeline: Readonly<Pipeline>): CataloguedGate[] {
-  return pipeline.gates.map((gate) => ({ gate, phases: GATE_PHASES.filter((phase) => pipeline.phases[phase].includes(gate.name)) }));
-}
-
-/**
- * The green hash of a phase: the prepare steps and that phase's gates in run order, every option filled. Agent settings, instructions,
- * the constitution, re-review, approvals and billing stay out of it, so editing them never makes a green stale.
- */
-function phaseHashOf(pipeline: Readonly<Pipeline>, phase: GatePhase): string {
-  const canonical = {
-    prepare: pipeline.prepare.map(canonicalStepOf),
-    gates:   gatesOfPhase(pipeline, phase).map(canonicalGateOf),
-  };
-  return TicketBodyHashUtil.bodyHashOf(JSON.stringify(canonical));
-}
-
-/** The stamp a gate run of `phase` under this pipeline records on a row: the phase and its hash now. */
-function gateRunStampOf(pipeline: Readonly<Pipeline>, phase: GatePhase): GateRunStamp {
-  return { phase, phaseHash: phaseHashOf(pipeline, phase) };
-}
-
 /** The `tickets` and `merge` switches always; `spec` and `plan` only once set, so a pipeline that sets neither keeps its hash. */
 function canonicalApprovalsOf(approvals: Readonly<Pipeline['approvals']>): object {
   return {
@@ -146,28 +109,8 @@ function minimalPipelineOf(): Pipeline {
   };
 }
 
-function writablePathsOf(pipeline: Readonly<Pipeline>): string[] {
-  return [...new Set(gateCatalogueOf(pipeline).flatMap(({ gate }) => gate.writes ?? []))];
-}
-
-/**
- * The review a ticket's build goes on to, null when it runs none: the pipeline's own. A track-merge ticket always runs one, the merge
- * review where its pipeline names none.
- */
-function ticketReviewOf(pipeline: Readonly<Pipeline> | null, trackMerge: TrackMergeKind | undefined): Readonly<PipelineReview> | null {
-  const ownReview = pipeline?.review;
-  if (ownReview !== undefined) return ownReview;
-  return trackMerge === undefined ? null : TRACK_MERGE_REVIEW;
-}
-
 export const PipelineUtil = Object.freeze({
   contentHashOf,
-  gateCatalogueOf,
-  gateRunStampOf,
-  gatesOfPhase,
   minimalPipelineOf,
-  phaseHashOf,
   resolvedInstructionsOf,
-  ticketReviewOf,
-  writablePathsOf,
 });

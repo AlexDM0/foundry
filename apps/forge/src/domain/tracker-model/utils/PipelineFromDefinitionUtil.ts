@@ -1,10 +1,11 @@
 /**
- * Today's `Pipeline` made from an applied definition and the board settings, for the readers that have not moved to the new record yet.
- * Each field maps back as the new record took it from `pipeline.json`, so those readers behave as before.
+ * A definition and the board settings in the shape a setup record's draft keeps, for the setup that compares its draft with the applied
+ * pipeline and the views drawn in that shape; and a definition's gates and prepare steps as a gate run executes them.
  */
 import type {
   AgentStep,
   AgentStepSettings,
+  AppliedPipeline,
   BoardSettingsRecord,
   GateDefinition,
   GateId,
@@ -13,7 +14,6 @@ import type {
   PipelineDefinition,
   PipelineGate,
   PipelineStep,
-  PipelineVersionRecord,
   PrepareStep,
   TicketRoute,
   TicketWritingRoute
@@ -26,18 +26,18 @@ const TICKET_WRITING_ROUTE_OF_ROUTE: Readonly<Record<TicketRoute, TicketWritingR
 });
 
 /**
- * Today's readers find a gate or a prepare step by its name, which may now repeat: a later holder of a name is given its id beside it, so
- * each name the bridge hands on is one row's.
+ * A gate run and the setup find a gate or a prepare step by its name, which may repeat: a later holder of a name is given its id beside
+ * it, so each run name is one row's.
  */
-function bridgedNamesOf(definition: Readonly<PipelineDefinition>): { prepareStepNames: string[]; gateNameOfId: Map<GateId, string> } {
+function runNamesOf(definition: Readonly<PipelineDefinition>): { prepareStepNames: string[]; gateNameOfId: Map<GateId, string> } {
   const namesGiven = new Set<string>();
-  const bridgedNameOf = (name: string, identifier: string): string => {
-    const bridgedName = namesGiven.has(name) ? `${name} (${identifier})` : name;
-    namesGiven.add(bridgedName);
-    return bridgedName;
+  const runNameOf = (name: string, identifier: string): string => {
+    const runName = namesGiven.has(name) ? `${name} (${identifier})` : name;
+    namesGiven.add(runName);
+    return runName;
   };
-  const prepareStepNames = definition.prepareSteps.map((prepareStep) => bridgedNameOf(prepareStep.name, prepareStep.prepareStepId));
-  const gateNameOfId = new Map(definition.gates.map((gate) => [gate.gateId, bridgedNameOf(gate.name, gate.gateId)] as const));
+  const prepareStepNames = definition.prepareSteps.map((prepareStep) => runNameOf(prepareStep.name, prepareStep.prepareStepId));
+  const gateNameOfId = new Map(definition.gates.map((gate) => [gate.gateId, runNameOf(gate.name, gate.gateId)] as const));
   return { prepareStepNames, gateNameOfId };
 }
 
@@ -78,7 +78,7 @@ function agentsOf(definition: Readonly<PipelineDefinition>): Partial<Record<Pipe
   };
 }
 
-/** The settings each kept beside the pipeline in `pipeline.json`. */
+/** The board settings, which the setup draft's shape keeps beside the pipeline. */
 function boardSettingsFieldsOf(boardSettings: Readonly<BoardSettingsRecord> | null): Partial<Pipeline> {
   if (boardSettings === null) return {};
   return {
@@ -98,7 +98,7 @@ function pipelineOf(definition: Readonly<PipelineDefinition>, boardSettings: Rea
   const {
     ticketPhase, buildPhase, reviewPhase, mergePhase
   } = definition;
-  const { prepareStepNames, gateNameOfId } = bridgedNamesOf(definition);
+  const { prepareStepNames, gateNameOfId } = runNamesOf(definition);
   const gateNamesOf = (placedGateIds: readonly GateId[]): string[] => placedGateIds.flatMap((gateId) => {
     const name = gateNameOfId.get(gateId);
     return name === undefined ? [] : [name];
@@ -128,9 +128,11 @@ function pipelineOf(definition: Readonly<PipelineDefinition>, boardSettings: Rea
   };
 }
 
-/** No version applied is no pipeline, as an absent `pipeline.json` was, whatever the board settings hold. */
-function appliedPipelineOf(appliedVersion: Readonly<PipelineVersionRecord> | null, boardSettings: Readonly<BoardSettingsRecord> | null): Pipeline | null {
-  return appliedVersion === null ? null : pipelineOf(appliedVersion.definition, boardSettings);
+/** The applied pipeline in the shape a setup's draft keeps, for the setup that compares its draft with it; `null` while none is applied. */
+function setupShapeOf(applied: Readonly<AppliedPipeline> | null): Pipeline | null {
+  return applied === null ? null : pipelineOf(applied.definition, applied.boardSettings);
 }
 
-export const PipelineFromDefinitionUtil = Object.freeze({ appliedPipelineOf, pipelineOf });
+export const PipelineFromDefinitionUtil = Object.freeze({
+  gateOf, pipelineOf, prepareStepOf, runNamesOf, setupShapeOf
+});

@@ -2,6 +2,7 @@ import type { Job }                      from '../../domain/tracker-model/@types
 import type { PipelineGate }             from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                    from '../../domain/tracker-model/Board.ts';
 import { Playbook }                      from '../../domain/tracker-model/Playbook.ts';
+import { AppliedPipelineUtil }           from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import type { ShellLine }                from '../../lib/shell-line/ShellLine.ts';
 import { LIFECYCLE_LIMITS }              from '../../shared/constants/LifecycleLimits.ts';
 import type { UnreadableJobFileRefusal } from './@types/AgentLaunchRefusal.ts';
@@ -126,8 +127,8 @@ function launchFactsOf(
 ): JobLaunchFacts | StoredFileUnreadable {
   const { trackerDirectory } = request.workspace;
   const { instructions, airlock, place } = launch;
-  const pipeline = board.pipeline();
-  const jobGates = pipeline?.gates ?? null;
+  const pipeline = board.appliedPipeline();
+  const jobGates = pipeline === null ? null : AppliedPipelineUtil.runGatesOf(pipeline);
   const gates = jobGates === null ? null : SessionPlaces.gatesFromStartOf(place, jobGates);
   const pipelineAgentLaunch = { lineGrammar: request.platformPorts.shellLine.lineGrammar, rootDirectory: request.workspace.rootDirectory, agentAdapter: request.agentAdapter };
   const reviewFindings = reviewFindingsOf(board, trackerDirectory, job);

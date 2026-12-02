@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { boardFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { pipelineRecordsOf }           from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { DecisionDraft }          from './@types/PlaybookStep.ts';
 import type { TicketFrontmatter }      from './@types/Ticket.ts';
 import { Board }                       from './Board.ts';
@@ -47,12 +48,12 @@ function boardWithFinding(ticketReviewIsOn: boolean, findingOverrides: Partial<T
       jobs:             [{ ...LIVE_ASSISTANT, id: 'J900' }],
       tasks:            [],
     },
-    tickets:  [ticketFixture({ id: '001', status: 'in-review', task: 1 })],
-    epics:    [],
-    logger:   createLogger(() => undefined),
-    pipeline: {
+    tickets:         [ticketFixture({ id: '001', status: 'in-review', task: 1 })],
+    epics:           [],
+    logger:          createLogger(() => undefined),
+    pipelineRecords: pipelineRecordsOf({
       version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, review: { name: 'Review' }
-    },
+    }),
   });
   board.setApproval('tickets', ticketReviewIsOn, AT);
   const builder = board.launchJob({

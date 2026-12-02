@@ -2,7 +2,8 @@
  * A seeded, clock-free world around one Board: each turn advances the lifecycle, checks the invariants against what the pass derived and
  * left, then lets a fake agent or user act at random on a live job or an open decision. It returns every invariant it saw broken.
  */
-import type { Epic } from '../@types/Epic.ts';
+import { pipelineRecordsOf } from '../../../testing/PipelineRecordsOfPipeline.ts';
+import type { Epic }         from '../@types/Epic.ts';
 import type {
   InterruptionCause,
   Job,
@@ -164,18 +165,18 @@ export class LifecycleWorld {
     this.random      = randomSourceOf(seed);
     this.witnessPass = witnessPass;
     this.board       = new Board({
-      progress: this.progress,
-      tickets:  this.tickets,
-      epics:    this.epics,
-      logger:   createLogger((record) => this.logRecords.push(record)),
-      pipeline: {
+      progress:        this.progress,
+      tickets:         this.tickets,
+      epics:           this.epics,
+      logger:          createLogger((record) => this.logRecords.push(record)),
+      pipelineRecords: pipelineRecordsOf({
         version:   5,
         prepare:   [],
         gates:     [{ name: 'verify', run: 'bun run verify' }],
         phases:    { build: ['verify'], review: ['verify'], merge: ['verify'] },
         review:    { name: 'Review' },
         assistant: true,
-      },
+      }),
     });
   }
 

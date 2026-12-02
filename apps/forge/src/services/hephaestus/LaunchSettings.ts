@@ -3,10 +3,11 @@
  * carries on the last worker's session, so it takes that worker's recorded pair.
  */
 
-import type { Job, JobRole }                from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline, PipelineAgentRole } from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { AgentPair }                   from '../../domain/tracker-model/@types/Ticket.ts';
-import type { AgentEffort }                 from '../../lib/agent-launch/AgentLaunchRequest.ts';
+import type { Job, JobRole }                       from '../../domain/tracker-model/@types/Job.ts';
+import type { AppliedPipeline, PipelineAgentRole } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { AgentPair }                          from '../../domain/tracker-model/@types/Ticket.ts';
+import { AppliedPipelineUtil }                     from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import type { AgentEffort }                        from '../../lib/agent-launch/AgentLaunchRequest.ts';
 import {
   DEFAULT_AGENT_PAIR_OF_ROLE,
   EFFECT_READER_EFFORT,
@@ -58,13 +59,13 @@ function pipelineRoleOf(job: Readonly<Pick<Job, 'role'>>): PipelineAgentRole | n
  * no worker recorded one.
  */
 function launchSettingsOf(
-  pipeline: Readonly<Pipeline> | null, job: Readonly<Pick<Job, 'kind' | 'role'>>, lastWorkerSettings: SessionLaunchSettings | null
+  pipeline: Readonly<AppliedPipeline> | null, job: Readonly<Pick<Job, 'kind' | 'role'>>, lastWorkerSettings: SessionLaunchSettings | null
 ): SessionLaunchSettings {
   if (job.kind === 'merge-agent' && job.role !== 'conflict-re-reviewer' && lastWorkerSettings !== null) return lastWorkerSettings;
   if (job.role === 'effect-reader') return EFFECT_READER_SETTINGS;
   const role = pipelineRoleOf(job);
   if (role === null) return WORKER_SETTINGS;
-  const stored   = pipeline?.agents?.[role];
+  const stored   = AppliedPipelineUtil.agentStepOfRole(pipeline, role);
   const fallback = defaultLaunchSettingsOf(role);
   return { model: stored?.model ?? fallback.model, effort: stored?.effort ?? fallback.effort };
 }

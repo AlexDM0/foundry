@@ -19,6 +19,7 @@ import { PRODUCT_NAMES }                                          from '../../sh
 import { boardFixture, ticketFixture }                            from '../../testing/BoardFixtures.ts';
 import { frameRecordingTalos }                                    from '../../testing/FrameRecordingTalos.ts';
 import { nativePlatformPorts }                                    from '../../testing/NativePlatformPorts.ts';
+import { pipelineRecordsOf }                                      from '../../testing/PipelineRecordsOfPipeline.ts';
 import { ancestryAsked, commitResolved, stepIn }                  from '../../testing/RecordedAirlockGit.ts';
 import { useRecordedGit }                                         from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory }         from '../../testing/ScratchWorkspace.ts';
@@ -78,8 +79,8 @@ function lineMergeScene(trackMerge = true): LineMergeScene {
       },
       body: ''
     }],
-    logger:   createLogger(() => undefined),
-    pipeline: PIPELINE,
+    logger:          createLogger(() => undefined),
+    pipelineRecords: pipelineRecordsOf(PIPELINE),
   });
   const { job } = board.launchJob({
     kind: 'build', role: 'builder', ticketIds: ['012'], parentJobId: null, attempt: 1, target: trackMerge ? 'main' : `track-${TRACK_KEY}`

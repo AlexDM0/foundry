@@ -2,12 +2,12 @@
  * The merge-queue mark on a ticket's row: set once its review passed on a tree Hephaestus gated green under the current pipeline, while it
  * waits in review to land. Leaving in-review clears it.
  */
-import type { Logged }       from './@types/BoardChanges.ts';
-import type { GatePhase }    from './@types/GatePhase.ts';
-import type { Task }         from './@types/Task.ts';
-import type { BoardRecords } from './BoardRecords.ts';
-import { BoardRefusal }      from './BoardRefusal.ts';
-import { PipelineUtil }      from './utils/PipelineUtil.ts';
+import type { Logged }         from './@types/BoardChanges.ts';
+import type { GatePhase }      from './@types/GatePhase.ts';
+import type { Task }           from './@types/Task.ts';
+import type { BoardRecords }   from './BoardRecords.ts';
+import { BoardRefusal }        from './BoardRefusal.ts';
+import { AppliedPipelineUtil } from './utils/AppliedPipelineUtil.ts';
 
 export class MergeQueueMarks {
   constructor(private readonly records: BoardRecords) {}
@@ -52,7 +52,7 @@ export class MergeQueueMarks {
       delete row.mergeAccepted;
       return { logged: [this.records.logger.log({ kind: 'merge-acceptance-set', ticketId, fields: { state: 'cleared' } }, at)] };
     }
-    if (this.records.pipeline?.approvals?.merge !== true) throw new BoardRefusal({ reason: 'merge-approval-off', ticketId });
+    if (!this.records.mergeApprovalIsOn()) throw new BoardRefusal({ reason: 'merge-approval-off', ticketId });
     if (row?.mergeQueued !== true) throw new BoardRefusal({ reason: 'merge-accept-of-a-ticket-not-waiting', ticketId, status: ticket.frontmatter.status });
     if (row.mergeAccepted === true) return { logged: [], changed: false };
     row.mergeAccepted = true;
@@ -81,9 +81,9 @@ export class MergeQueueMarks {
    */
   greenIsCurrent(ticketId: string, headTree: string | null, phase: GatePhase | null): boolean {
     const row          = this.rowOf(ticketId);
-    const { pipeline } = this.records;
-    return headTree !== null && phase !== null && pipeline !== null && row?.greenPhase !== undefined && row.greenTree === headTree
-      && row.pipelineHash === PipelineUtil.phaseHashOf(pipeline, phase);
+    const applied      = this.records.appliedPipeline();
+    return headTree !== null && phase !== null && applied !== null && row?.greenPhase !== undefined && row.greenTree === headTree
+      && row.pipelineHash === AppliedPipelineUtil.phaseHashOf(applied, phase);
   }
 
   /** The phase whose gates the row's `pipelineHash` hashes; `null` before its first gate run, and on a row stored without one. */

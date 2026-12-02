@@ -6,6 +6,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { boardFixture, refusalDetailOf }                      from '../../testing/BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT } from '../../testing/ExamplePipelineAgent.ts';
+import { storedShapeOf }                                      from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { Pipeline }                                      from './@types/Pipeline.ts';
 import type {
   PipelineDraftEdit,
@@ -90,8 +91,8 @@ describe('opening a record', () => {
       agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'done', apply: 'not-started'
     });
     expect(setup.currentStep).toBe('design');
-    expect(setup.draft).toEqual(STORED_PIPELINE);
-    expect(setup.baseContentHash).toBe(PipelineUtil.contentHashOf(STORED_PIPELINE));
+    expect(setup.draft).toEqual(storedShapeOf(STORED_PIPELINE));
+    expect(setup.baseContentHash).toBe(PipelineUtil.contentHashOf(storedShapeOf(STORED_PIPELINE)));
     expect(setup.constitution).toEqual({
       markdown: '', annotations: [], draftedFrom: { contributing: true, research: true, installedDefault: false }, baseBlob: null, revision: 0
     });
@@ -497,7 +498,7 @@ describe('the draft', () => {
 
     const { setup, logged } = board.undoDraftEdit(setupId, 'E1', AT);
 
-    expect(setup.draft).toEqual(STORED_PIPELINE);
+    expect(setup.draft).toEqual(storedShapeOf(STORED_PIPELINE));
     expect(setup.edits[0]?.undone).toBe(true);
     expect(logged.map((record) => record.fields)).toEqual([{ editId: 'E1', field: 'gate:types', revision: 2 }]);
     expect(refusalDetailOf(() => board.undoDraftEdit(setupId, 'E1', AT))).toEqual({ reason: 'setup-edit-already-undone', setupId, editId: 'E1' });
@@ -510,7 +511,7 @@ describe('the draft', () => {
 
     const { setup } = board.discardDraft(setupId, AT);
 
-    expect(setup.draft).toEqual(STORED_PIPELINE);
+    expect(setup.draft).toEqual(storedShapeOf(STORED_PIPELINE));
     expect(setup.edits.every((edit) => edit.undone)).toBe(true);
     expect(setup.draftRevision).toBe(2);
   });

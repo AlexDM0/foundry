@@ -11,16 +11,18 @@ import type {
   GateProfileRunEnd,
   GateProfiles as StoredGateProfiles
 } from './@types/GateProfile.ts';
-import type { BoardRecords }           from './BoardRecords.ts';
-import { BoardRefusal }                from './BoardRefusal.ts';
-import type { PipelineSetupRecord }    from './PipelineSetupRecord.ts';
+import type { PipelineGate, PipelineStep } from './@types/Pipeline.ts';
+import type { BoardRecords }               from './BoardRecords.ts';
+import { BoardRefusal }                    from './BoardRefusal.ts';
+import type { PipelineSetupRecord }        from './PipelineSetupRecord.ts';
 import {
   FIRST_GATE_PROFILE_RUN_NUMBER,
   GATE_PROFILE_RUN_ID_PREFIX,
   GATE_PROFILES_FORMAT_VERSION,
   UNFINISHED_GATE_PROFILE_RUN_STATES
 } from './constants/GateProfileVocabulary.ts';
-import { TicketBodyHashUtil } from './utils/TicketBodyHashUtil.ts';
+import { AppliedPipelineUtil } from './utils/AppliedPipelineUtil.ts';
+import { TicketBodyHashUtil }  from './utils/TicketBodyHashUtil.ts';
 
 function runIsUnfinished(run: Readonly<GateProfileRun>): boolean {
   const unfinishedStates: readonly string[] = UNFINISHED_GATE_PROFILE_RUN_STATES;
@@ -113,12 +115,18 @@ export class GateProfiles {
    * record and `unknown-gate` for a gate it lacks.
    */
   gateToProfileOf(setupId: string | null, gateName: string): GateToProfile {
-    const pipeline = setupId === null ? this.records.pipeline : this.setupRecord.openSetupOf(setupId).draft;
-    const gate     = pipeline?.gates.find((candidate) => candidate.name === gateName);
-    if (pipeline === null || gate === undefined) {
-      throw new BoardRefusal({ reason: 'unknown-gate', gateName, gateNames: pipeline?.gates.map((candidate) => candidate.name) ?? [] });
+    const source = setupId === null ? this.appliedGatesToProfile() : this.setupRecord.openSetupOf(setupId).draft;
+    const gate   = source?.gates.find((candidate) => candidate.name === gateName);
+    if (source === null || gate === undefined) {
+      throw new BoardRefusal({ reason: 'unknown-gate', gateName, gateNames: source?.gates.map((candidate) => candidate.name) ?? [] });
     }
-    return { pipeline, gate };
+    return { prepare: source.prepare, gate };
+  }
+
+  /** The applied pipeline's gates and prepare steps as a run executes them; `null` while none is applied. */
+  private appliedGatesToProfile(): { prepare: PipelineStep[]; gates: PipelineGate[] } | null {
+    const applied = this.records.appliedPipeline();
+    return applied === null ? null : { prepare: AppliedPipelineUtil.prepareStepsOf(applied), gates: AppliedPipelineUtil.runGatesOf(applied) };
   }
 
   /** What the hold writes for the profile runs: the runs, or `unchanged`. */

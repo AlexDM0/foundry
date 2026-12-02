@@ -7,7 +7,6 @@ import { join }                    from 'node:path';
 
 import { BoardSettingsFileIngestion }   from '../../adapters/pipeline/BoardSettingsFileIngestion.ts';
 import { PipelineDraftFileIngestion }   from '../../adapters/pipeline/PipelineDraftFileIngestion.ts';
-import type { PipelineReading }         from '../../adapters/pipeline/PipelineFile.ts';
 import { PipelineVersionFileIngestion } from '../../adapters/pipeline/PipelineVersionFileIngestion.ts';
 import type { PipelineVersionRecord }   from '../../domain/tracker-model/@types/Pipeline.ts';
 import type {
@@ -17,10 +16,9 @@ import type {
   PipelineVersionsReading,
   StoredPipelineRecords
 } from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
-import { PipelineFromDefinitionUtil } from '../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
-import { localStoreLayoutOf }         from './LocalStoreLayout.ts';
-import { storeFolderFileNamesIn }     from './StoreFolderListing.ts';
-import type { Workspace }             from './Workspace.ts';
+import { localStoreLayoutOf }     from './LocalStoreLayout.ts';
+import { storeFolderFileNamesIn } from './StoreFolderListing.ts';
+import type { Workspace }         from './Workspace.ts';
 
 const VERSION_FILE_EXTENSION = '.json';
 const VERSION_FILE_NAME_PATTERN = /^([1-9][0-9]*)\.json$/;
@@ -87,20 +85,4 @@ export function everyPipelineVersionFilePathIn(workspace: Workspace): string[] {
   } catch {
     return [];
   }
-}
-
-/**
- * Today's reading of the pipeline, for the readers that have not moved to the record: the applied version with the board settings, through
- * the bridge. Unreadable settings make it unreadable too, since they were part of `pipeline.json`.
- */
-export function bridgedPipelineReadingOf(records: StoredPipelineRecords): PipelineReading {
-  const { versionsReading, boardSettingsReading } = records;
-  if (versionsReading.verdict === 'older' || boardSettingsReading.verdict === 'older') return { verdict: 'older' };
-  if (versionsReading.verdict === 'malformed') return { verdict: 'malformed', problem: versionsReading.problem };
-  if (boardSettingsReading.verdict === 'malformed') return { verdict: 'malformed', problem: boardSettingsReading.problem };
-  if (versionsReading.verdict === 'absent') return { verdict: 'absent' };
-  const appliedVersion = versionsReading.versions.at(-1) ?? null;
-  const boardSettings  = boardSettingsReading.verdict === 'readable' ? boardSettingsReading.boardSettings : null;
-  const pipeline       = PipelineFromDefinitionUtil.appliedPipelineOf(appliedVersion, boardSettings);
-  return pipeline === null ? { verdict: 'absent' } : { verdict: 'readable', pipeline };
 }

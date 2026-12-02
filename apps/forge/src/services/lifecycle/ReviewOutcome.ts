@@ -10,7 +10,7 @@ import { WaiverProposalsIngestion, type WaiverProposal } from '../../adapters/wa
 import { createWaiverProposalsWriter }                   from '../../adapters/waiver-proposals/WaiverProposalsWriter.ts';
 import type { Job }                                      from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                                 from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { AppliedPipeline }                          from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { DecisionDraft, DecisionWording }           from '../../domain/tracker-model/@types/PlaybookStep.ts';
 import type { ReviewClaim, ReviewFinding }               from '../../domain/tracker-model/@types/ReviewRecord.ts';
 import type { RoundLimits }                              from '../../domain/tracker-model/@types/ReviewRound.ts';
@@ -173,7 +173,7 @@ function settleReviewPass(request: ReviewPassRequest): ReviewPassOutcome {
   const proposals = listOf(report, 'claims')
     .filter((claim) => claim['result'] === 'waiver-proposed')
     .map((claim) => ({ item: String(claim['item']).trim(), reason: String(claim['note'] ?? '').trim() }));
-  const roundLimits = RoundVerdictUtil.roundLimitsOf(board.pipeline(), request.limits);
+  const roundLimits = RoundVerdictUtil.roundLimitsOf(board.appliedPipeline(), request.limits);
   const verdict = failed ? null : RoundVerdictUtil.nextRoundVerdictOf(recordedRoundsOf(board, job), { round, findings, reworkedLines }, roundLimits);
   const move: ReviewPassMove = failed ? 'fixer' : verdict?.granted === true ? 'fresh-reviewer' : proposals.length > 0 ? 'waiver' : 'merge-queued';
   const recordedVerdict = {
@@ -298,7 +298,7 @@ type ReviewRecordedRecord = Extract<LogRecord, { kind: 'review-recorded' }>;
  * review is measured against the threshold of the pipeline's review; a review with no re-review grants no round, so no ticket of it is
  * refused one.
  */
-function nonConvergingTicketIdsOf(records: readonly LogRecord[], pipeline: Readonly<Pipeline> | null, fallbackLimits: RoundLimits): string[] {
+function nonConvergingTicketIdsOf(records: readonly LogRecord[], pipeline: Readonly<AppliedPipeline> | null, fallbackLimits: RoundLimits): string[] {
   const thresholdLines = RoundVerdictUtil.roundLimitsOf(pipeline, fallbackLimits).REWORK_ROUND_THRESHOLD_LINES;
   const newestByTicketId = new Map<string, ReviewRecordedRecord>();
   for (const record of records) {

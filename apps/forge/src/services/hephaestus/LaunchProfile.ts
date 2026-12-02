@@ -71,7 +71,7 @@ function launchProfileOf(jobLaunchContext: JobLaunchContext, board: Board, job: 
   const isAirlockAgent = job.kind === 'merge-agent';
   if (!isAirlockAgent && !WorktreeJobs.isWorktreeJob(job)) return profileOf(jobLaunchContext, job, place, hatchDirectory);
   const ticket = board.tickets().find((candidate) => candidate.frontmatter.id === job.ticketIds[0]);
-  const pipeline = board.pipeline();
+  const pipeline = board.appliedPipeline();
   const toolchain = WorkerProfiles.workerToolchainOf(pipeline, ticket?.frontmatter.network ?? [], jobLaunchContext.platformPorts.shellLine);
   const sandboxFacts = JobSandbox.sandboxFactsFor(jobLaunchContext, job, isAirlockAgent ? place.checkout : undefined);
   const profile = WorkerProfiles.profileOf(WorkerProfiles.workerRoleOf(job.role), sandboxFacts, toolchain);

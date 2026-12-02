@@ -21,6 +21,7 @@ import {
   SESSION_STOP_GRACE_MILLISECONDS
 } from '../../shared/constants/HephaestusLimits.ts';
 import { LIFECYCLE_LIMITS }                                              from '../../shared/constants/LifecycleLimits.ts';
+import { AgentTools }                                                    from '../control/AgentTools.ts';
 import type { ConfinedGateLine, GateConfinement }                        from '../lifecycle/GateRun.ts';
 import { Landing }                                                       from '../lifecycle/Landing.ts';
 import { MergeRun }                                                      from '../lifecycle/MergeRun.ts';
@@ -357,10 +358,10 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     mergedTreeGateOf: (worktreePath, treeId, phase, ownerJobId) => {
       // Read afresh at every ask, so a pipeline changed by hand or by a `gate` verb gates the next tree without a restart, and the stamp
       // keys the run: a changed pipeline is another run, and its outcome names the gates it ran.
-      const reading  = request.boardStore.reads.readPipeline();
+      const reading  = request.boardStore.reads.readAppliedPipeline();
       const unreadable = unreadablePipelineGateOf(reading);
       if (unreadable !== null) return unreadable;
-      const pipeline = reading.verdict === 'readable' ? reading.pipeline : null;
+      const pipeline = reading.verdict === 'readable' ? reading.appliedPipeline : null;
       return mergedTreeGateRuns.gateOf({
         worktreePath,
         treeId,
@@ -373,7 +374,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           runRequest: {
             shellLine:       platformPorts.shellLine,
             directory:       worktreePath,
-            environment:     JobSandbox.gateEnvironmentOf(jobLaunchContext, pipeline),
+            environment:     JobSandbox.gateEnvironmentOf(jobLaunchContext, AgentTools.appliedToolNamingStepsOf(pipeline)),
             confinedLineOf:  (commandArguments, confinement) => mergeGateLineOf(worktreePath, commandArguments, confinement),
             runLine:         (lineRequest) => request.lineRunner({ ...lineRequest, stopSignal }),
             childFolder:     runFolder,
@@ -487,7 +488,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         PassDecisions.openLeftoverWorktreeDecisions(change, request.decisionWordingOf, leftoverWorktrees.splice(0));
         const replies = HatchInbox.applyPendingRequests(change, request.workspace.rootDirectory, observation.pendingRequests);
         request.afterHoldPhase?.('relayed-commands', change.board);
-        const billing = change.board.pipeline()?.billing;
+        const billing = change.board.appliedPipeline()?.boardSettings.billing;
         const childEventFacts = { apiBilling: billing?.mode === 'api' ? billing : null, decisionWordingOf: request.decisionWordingOf };
         const {
           usageLimitHits, usageWindowObservations, stoppedSessions, pipelineAgentTurnEnds, documentAgentTurnEnds, documentAgentSessionEnds, effectReadingResults, effectReadingEnds
@@ -579,7 +580,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           usageResetsAt,
           attributionTicketIds:         BuildJobPass.attributionTicketIdsOf([...change.storedLogRecords, ...buildJobRecords]),
           agentConfigHeldTicketIds:     agentConfigHold.held,
-          nonConvergingTicketIds:       ReviewOutcome.nonConvergingTicketIdsOf(change.board.logRecordsSoFar(), change.board.pipeline(), LIFECYCLE_LIMITS),
+          nonConvergingTicketIds:       ReviewOutcome.nonConvergingTicketIdsOf(change.board.logRecordsSoFar(), change.board.appliedPipeline(), LIFECYCLE_LIMITS),
           ticketsWaitingForMachineSlot: steps.filter((step) => step.kind === 'await-machine-slot').length,
           waiverAnswersAwaitAPass,
           failedEffectReaders,
@@ -689,7 +690,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       answerMessageOf: request.answerMessageOf,
     });
     TrackBranches.makeMissingTrackBranches(trackBranchesContext, written.board, trackBranchesSeen);
-    const heldTargets = written.board.pipeline() === null && !constitutionCommitIsDue(written.board) ? [] : await airlocks.sweep();
+    const heldTargets = written.board.appliedPipeline() === null && !constitutionCommitIsDue(written.board) ? [] : await airlocks.sweep();
     targetsHeldAtTheLastPass = heldTargets.length;
     gateProfiling.followRuns(written.board);
     pipelineChecking.followChecks(written.board);

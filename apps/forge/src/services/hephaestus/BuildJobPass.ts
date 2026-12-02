@@ -9,8 +9,9 @@ import type { ReviewBarRequest }                                 from '../../dom
 import type { Decision }                                         from '../../domain/tracker-model/@types/Decision.ts';
 import type { Job, JobState, LostLineKind }                      from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                        from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                                         from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { AppliedPipeline }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                            from '../../domain/tracker-model/Board.ts';
+import { AppliedPipelineUtil }                                   from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { RED_HANDOFF_RESUME_CALL_BUDGET, WIND_DOWN_GRACE_CALLS } from '../../shared/constants/HephaestusLimits.ts';
 import type { BoardTransaction }                                 from '../tracker/BoardTransaction.ts';
 import type {
@@ -51,11 +52,11 @@ const STATES_A_LINE_IS_LOST_IN: readonly JobState[] = ['preparing', 'gating'];
 
 /** The step a preparing job's install, or its own or its review's catch-up gate run, waits on, when that step's line reads `lost`. */
 function lostLineOf(
-  context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<Pipeline> | null, reading: Pick<BuildJobObservation, 'setup' | 'gate' | 'targetCatchUp'>
+  context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline> | null, reading: Pick<BuildJobObservation, 'setup' | 'gate' | 'targetCatchUp'>
 ): LostLineKind | null {
   if (pipeline === null) return null;
   if (job.state === 'preparing' && reading.setup === 'installing') {
-    const installStepLost = pipeline.prepare
+    const installStepLost = AppliedPipelineUtil.prepareStepsOf(pipeline)
       .some((_step, stepIndex) => JobLines.lineReadsLost(context, job, JobLines.stepFolderOf(INSTALL_CHILD_FOLDER, stepIndex)));
     return installStepLost ? 'install' : null;
   }
@@ -70,11 +71,11 @@ function lostLineOf(
 }
 
 /** Read outside the lock, for every live build job. */
-function observeBuildJobs(context: JobLaunchContext, jobs: readonly Readonly<Job>[], pipeline: Readonly<Pipeline> | null): BuildJobObservation[] {
+function observeBuildJobs(context: JobLaunchContext, jobs: readonly Readonly<Job>[], pipeline: Readonly<AppliedPipeline> | null): BuildJobObservation[] {
   return jobs.filter(WorktreeJobs.isWorktreeJob).map((job) => {
     const liveness = context.boardChildren.livenessOf(WorktreeJobs.jobFolderOf(context.workspace, job), job.childInstance);
     const { setup, installStepRuns } = job.state === 'preparing'
-      ? JobPreparation.setupReadingOf(context, job, pipeline?.prepare ?? [])
+      ? JobPreparation.setupReadingOf(context, job, AppliedPipelineUtil.prepareStepsOf(pipeline))
       : { setup: 'installed' as const, installStepRuns: [] };
     const gate: GateProgress = job.state === 'gating' && pipeline !== null ? JobGateRuns.gateProgressOf(context, job, pipeline) : { verdict: 'pending' };
     const targetCatchUp: TargetCatchUp = setup === 'installed' ? TargetCatchUps.targetCatchUpOf(context, job, pipeline) : { verdict: 'not-checked' };
@@ -110,8 +111,8 @@ function answeredWaiverTreesOf(context: JobLaunchContext, jobs: readonly Readonl
 
 /** A reviewer's bar: its round, named by the pipeline's review. */
 function reviewBarRequestOf(board: Board, job: Readonly<Job>): ReviewBarRequest {
-  const review = board.pipeline()?.review;
-  return { round: job.attempt, owner: job.id, ...(review?.name === undefined ? {} : { label: review.name }) };
+  const review = AppliedPipelineUtil.reviewOf(board.appliedPipeline());
+  return { round: job.attempt, owner: job.id, ...(review === null ? {} : { label: review.name }) };
 }
 
 /** A track-merge ticket's build: its line merge of the main line comes before its install and its builder. */
@@ -248,7 +249,7 @@ function applyObservation(hold: HoldContext, observation: BuildJobObservation): 
 /** In the hold, after the relayed requests and child events, before the policy: so a ticket finished here gets its review job in this hold. */
 function applyBuildJobObservations(change: BoardTransaction, context: JobLaunchContext, observations: readonly BuildJobObservation[]): LogRecord[] {
   const hold: HoldContext = {
-    change, context, pipelineStored: change.board.pipeline() !== null, logged: []
+    change, context, pipelineStored: change.board.appliedPipeline() !== null, logged: []
   };
   for (const observation of observations) applyObservation(hold, observation);
   return hold.logged;
@@ -302,7 +303,7 @@ async function runBuildJobEffects(context: JobLaunchContext, board: Board, obser
     boardChildren: context.boardChildren, trackerDirectory: context.workspace.trackerDirectory, agentAdapter: context.agentAdapter, windDownMessage: context.windDownMessage,
   };
   for (const job of board.jobs().filter(WorktreeJobs.isWorktreeJob)) {
-    const pipeline = board.pipeline();
+    const pipeline = board.appliedPipeline();
     const linesMaySpawn = pipeline !== null && !(STATES_A_LINE_IS_LOST_IN.includes(job.state) && board.lostLineAwaitsResume(job));
     if (job.state === 'preparing') {
       const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);

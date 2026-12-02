@@ -122,8 +122,8 @@ function observe(request: DrivePassRequest, jobLaunchContext: JobLaunchContext, 
   const location        = projectLocationOf(workspace.rootDirectory);
   const targets         = [...new Set([request.mainLine, ...jobs.flatMap((job) => (job.target === null ? [] : [job.target]))])].sort();
   const targetTips      = Object.fromEntries(targets.map((target) => [target, targetTipOf(location.repositoryRoot, target)]));
-  const pipelineReading = boardStore.reads.readPipeline();
-  const pipeline        = pipelineReading.verdict === 'readable' ? pipelineReading.pipeline : null;
+  const pipelineReading = boardStore.reads.readAppliedPipeline();
+  const pipeline        = pipelineReading.verdict === 'readable' ? pipelineReading.appliedPipeline : null;
   const buildJobs = BuildJobPass.observeBuildJobs(jobLaunchContext, jobs, pipeline);
   const answeredWaiverTrees = BuildJobPass.answeredWaiverTreesOf(jobLaunchContext, jobs, progress.decisions ?? []);
   const ticketIdsTouchingAgentConfig = AgentConfigHits.ticketIdsTouchingAgentConfigOf(jobLaunchContext, jobs);

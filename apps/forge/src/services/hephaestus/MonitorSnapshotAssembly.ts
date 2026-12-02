@@ -56,7 +56,7 @@ export interface MonitorMachineFacts {
 export interface MonitorSnapshotSource {
   state:      BoardState;
   project:    string;
-  board:      Pick<Board, 'concurrency' | 'readyTicketEntries' | 'ticketCountByStatus' | 'pipeline' | 'tickets' | 'ticketDocumentRecordOf'>;
+  board:      Pick<Board, 'concurrency' | 'readyTicketEntries' | 'ticketCountByStatus' | 'pipelineOfTicket' | 'tickets' | 'ticketDocumentRecordOf'>;
   logRecords: readonly LogRecord[];
   hephaestus: MonitorHephaestusFacts;
   /** Today is this moment's local calendar date; the moment is only shown, never compared. */

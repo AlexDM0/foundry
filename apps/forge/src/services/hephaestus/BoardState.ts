@@ -290,7 +290,7 @@ function boardStateOf(reading: BoardStateReading): BoardState {
       ...reading.pipelineSources,
       board,
       logRecords:        reading.logRecords,
-      instructionPathOf: InstructionFiles.instructionPathOf,
+      instructionPathOf: (pipeline, entry) => InstructionFiles.instructionPathOf(pipeline, entry, InstructionFiles.trackedConstitutionPathOf(board)),
       defaultSettingsOf: LaunchSettings.defaultAgentPairOf,
       generatedAt:       reading.generatedAt,
     }),

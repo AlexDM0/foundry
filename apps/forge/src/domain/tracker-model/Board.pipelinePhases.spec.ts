@@ -7,6 +7,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { boardWithAppliedPipeline, storedFormOf } from '../../testing/AppliedPipelineBoard.ts';
 import { boardFixture }                           from '../../testing/BoardFixtures.ts';
+import { appliedPipelineShapeOf }                 from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { Pipeline, PipelineGate }            from './@types/Pipeline.ts';
 import { BoardRefusal, type BoardRefusalDetail }  from './BoardRefusal.ts';
 
@@ -38,7 +39,7 @@ describe('adding a gate', () => {
 
     board.addGate(TEST_GATE, CHANGED_AT);
 
-    expect(board.pipeline()).toMatchObject({ gates: [TEST_GATE], phases: { build: ['test'], review: ['test'], merge: ['test'] } });
+    expect(appliedPipelineShapeOf(board)).toMatchObject({ gates: [TEST_GATE], phases: { build: ['test'], review: ['test'], merge: ['test'] } });
     expect(board.pipelineRecordWrites().appliedVersion).toMatchObject({ versionNumber: 1, application: 'update-pipeline' });
   });
 
@@ -47,19 +48,19 @@ describe('adding a gate', () => {
 
     board.addGate({ name: 'e2e', run: 'bun run e2e' }, CHANGED_AT, ['build', 'merge']);
 
-    expect(board.pipeline()?.phases).toEqual({ build: ['types', 'test', 'lint', 'e2e'], review: ['types'], merge: ['test', 'types', 'lint', 'e2e'] });
+    expect(appliedPipelineShapeOf(board)?.phases).toEqual({ build: ['types', 'test', 'lint', 'e2e'], review: ['types'], merge: ['test', 'types', 'lint', 'e2e'] });
   });
 
   test('a replaced gate keeps its phases with no phases given, and with phases keeps its place where it stays and leaves the others', () => {
     const { board } = boardWithAppliedPipeline(pipelineWith({ build: ['types', 'test', 'lint'], review: ['test'], merge: ['test', 'types', 'lint'] }));
 
     board.addGate({ name: 'test', run: 'bun test --bail' }, CHANGED_AT);
-    expect(board.pipeline()?.phases).toEqual({ build: ['types', 'test', 'lint'], review: ['test'], merge: ['test', 'types', 'lint'] });
+    expect(appliedPipelineShapeOf(board)?.phases).toEqual({ build: ['types', 'test', 'lint'], review: ['test'], merge: ['test', 'types', 'lint'] });
 
     board.addGate({ name: 'types', run: 'tsc --noEmit' }, CHANGED_AT, ['merge', 'review']);
 
-    expect(board.pipeline()?.gates.map((gate) => gate.run)).toEqual(['tsc --noEmit', 'bun test --bail', 'bun run lint']);
-    expect(board.pipeline()?.phases).toEqual({ build: ['test', 'lint'], review: ['test', 'types'], merge: ['test', 'types', 'lint'] });
+    expect(appliedPipelineShapeOf(board)?.gates.map((gate) => gate.run)).toEqual(['tsc --noEmit', 'bun test --bail', 'bun run lint']);
+    expect(appliedPipelineShapeOf(board)?.phases).toEqual({ build: ['test', 'lint'], review: ['test', 'types'], merge: ['test', 'types', 'lint'] });
   });
 
   test.each<[string, readonly string[], BoardRefusalDetail]>([
@@ -70,7 +71,7 @@ describe('adding a gate', () => {
     const { board, records } = boardWithAppliedPipeline(pipeline);
 
     expect(refusalDetailOf(() => board.addGate({ name: 'e2e', run: 'bun run e2e' }, CHANGED_AT, phases as never))).toEqual(detail);
-    expect(board.pipeline()).toEqual(storedFormOf(pipeline));
+    expect(appliedPipelineShapeOf(board)).toEqual(storedFormOf(pipeline));
     expect(board.pipelineRecordWrites().appliedVersion).toBeNull();
     expect(records).toEqual([]);
   });
@@ -82,7 +83,7 @@ describe('ordering the gates of a phase', () => {
 
     board.orderPhaseGates('merge', ['lint', 'types', 'test'], CHANGED_AT);
 
-    expect(board.pipeline()?.phases).toEqual({ build: ['types', 'test', 'lint'], review: ['types'], merge: ['lint', 'types', 'test'] });
+    expect(appliedPipelineShapeOf(board)?.phases).toEqual({ build: ['types', 'test', 'lint'], review: ['types'], merge: ['lint', 'types', 'test'] });
     expect(board.pipelineRecordWrites().appliedVersion?.versionNumber).toBe(2);
     expect(records).toEqual([
       { at: CHANGED_AT, kind: 'pipeline-gates-ordered', fields: { phase: 'merge', names: ['lint', 'types', 'test'] } },
@@ -115,7 +116,7 @@ describe('ordering the gates of a phase', () => {
     const { board, records } = boardWithAppliedPipeline(pipeline);
 
     expect(refusalDetailOf(() => board.orderPhaseGates('review', names, CHANGED_AT))).toEqual(detail);
-    expect(board.pipeline()).toEqual(storedFormOf(pipeline));
+    expect(appliedPipelineShapeOf(board)).toEqual(storedFormOf(pipeline));
     expect(board.pipelineRecordWrites().appliedVersion).toBeNull();
     expect(records).toEqual([]);
   });
@@ -125,7 +126,7 @@ describe('ordering the gates of a phase', () => {
 
     expect(refusalDetailOf(() => board.orderPhaseGates('build', ['test'], CHANGED_AT))).toEqual({ reason: 'unknown-gate', gateName: 'test', gateNames: [] });
     expect(refusalDetailOf(() => board.orderPhaseGates('build', [], CHANGED_AT)).reason).toBe('phase-order-not-a-reorder');
-    expect(board.pipeline()).toBeNull();
+    expect(appliedPipelineShapeOf(board)).toBeNull();
     expect(board.pipelineRecordWrites().appliedVersion).toBeNull();
   });
 });

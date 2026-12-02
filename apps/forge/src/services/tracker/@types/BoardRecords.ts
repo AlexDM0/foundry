@@ -1,7 +1,6 @@
 /** The store port's record vocabulary: what a board's stored records read as, importable without importing an adapter module. */
 import type { UnreadableDraftProblem, UnreadableEpicProblem, UnreadableTicketDocumentsProblem } from '../../../adapters/@types/UnreadableRecordProblem.ts';
 import type { StoredLog }                                                                       from '../../../adapters/log/@types/StoredLog.ts';
-import type { PipelineReading }                                                                 from '../../../adapters/pipeline/PipelineFile.ts';
 import type { Draft }                                                                           from '../../../domain/tracker-model/@types/Draft.ts';
 import type { Epic }                                                                            from '../../../domain/tracker-model/@types/Epic.ts';
 import type { GateProfilesReading }                                                             from '../../../domain/tracker-model/@types/GateProfile.ts';
@@ -63,11 +62,9 @@ export interface TicketListing {
 export interface BoardContents {
   progress:                   TrackerProgress;
   /**
-   * Today's reading, made from the applied version and the board settings. A malformed pipeline leaves the rest readable: the board reads it
-   * as no pipeline, and the `gate` verbs refuse to write over it.
+   * The applied versions, the one draft and the board settings, each as read. An unreadable pipeline leaves the rest readable: the board
+   * reads it as no pipeline, and the `gate` verbs refuse to write over it.
    */
-  pipelineReading:            PipelineReading;
-  /** The applied versions, the one draft and the board settings, each as read. */
   pipelineRecords:            StoredPipelineRecords;
   /** A malformed record leaves the rest readable: every setup move refuses rather than write over it. */
   pipelineSetupReading:       PipelineSetupReading;

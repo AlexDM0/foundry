@@ -16,6 +16,7 @@ import { pipelineVersionFixture, refusalDetailOf }              from '../../test
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
 import { EXAMPLE_PIPELINE_AGENT }                               from '../../testing/ExamplePipelineAgent.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
+import { appliedPipelineShapeOf }                               from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { BoardTransaction }                                from '../tracker/BoardTransaction.ts';
 import { workspacePathsFor }                                    from '../tracker/Workspace.ts';
 import { ControlService }                                       from './ControlService.ts';
@@ -139,7 +140,7 @@ describe('pipeline-update', () => {
     });
     expect(board.pipelineRecordWrites().draft).toEqual({ write: 'unchanged' });
     expect(board.pipelineDraft()).toBeNull();
-    expect(board.pipeline()?.review).toBeDefined();
+    expect(appliedPipelineShapeOf(board)?.review).toBeDefined();
     expect(records.at(-1)).toEqual({
       kind:   'pipeline-version-applied',
       fields: {

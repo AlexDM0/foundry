@@ -8,7 +8,7 @@ import type { GateRunStamp }                      from '../../domain/tracker-mod
 import type { GateOutcome, Job }                  from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecordFieldsOf }                 from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Board }                             from '../../domain/tracker-model/Board.ts';
-import { PipelineUtil }                           from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import { AppliedPipelineUtil }                    from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { writeFileAtomically }                    from '../../lib/atomic-file/AtomicFile.ts';
 import { LIFECYCLE_LIMITS }                       from '../../shared/constants/LifecycleLimits.ts';
 import { ReviewOutcome }                          from '../lifecycle/ReviewOutcome.ts';
@@ -130,8 +130,8 @@ function settleGate(hold: HoldContext, job: Readonly<Job>, observation: BuildJob
     return;
   }
   // A run stamps the manifest it ran under; a review that ran nothing keeps the green the hold just found current.
-  const pipeline = board.pipeline();
-  const keptStamp = pipeline === null ? null : PipelineUtil.gateRunStampOf(pipeline, phase);
+  const pipeline = board.appliedPipeline();
+  const keptStamp = pipeline === null ? null : AppliedPipelineUtil.gateRunStampOf(pipeline, phase);
   if (!settleJudgedGate(hold, job, gate, gate.ran ? gate.manifest : keptStamp)) return;
   const headCommit = String(BuildReport.reportFieldOf(observation.report, 'headCommit'));
   if (job.kind === REVIEW_JOB_KIND) {

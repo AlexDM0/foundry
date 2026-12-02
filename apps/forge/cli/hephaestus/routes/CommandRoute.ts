@@ -5,42 +5,43 @@
  */
 import type { ForgeRefusalDocument } from 'forge-contracts/ForgeRefusalDocument';
 
-import { BoardCommandMappingUtil }                                      from '../../../src/adapters/board-commands/utils/BoardCommandMappingUtil.ts';
-import { BoardCommandReadingUtil }                                      from '../../../src/adapters/board-commands/utils/BoardCommandReadingUtil.ts';
-import { PipelineDraftRefusalMappingUtil }                              from '../../../src/adapters/board-document/utils/PipelineDraftRefusalMappingUtil.ts';
-import { PipelineRecordMappingUtil, type PipelineRecordCommandOutcome } from '../../../src/adapters/board-document/utils/PipelineRecordMappingUtil.ts';
-import { MachineConfigFile }                                            from '../../../src/adapters/machine-config/MachineConfigFile.ts';
-import { RefusalDocumentUtil }                                          from '../../../src/adapters/utils/RefusalDocumentUtil.ts';
-import type { PipelineDraftChanged, PipelineVersionApplied }            from '../../../src/domain/tracker-model/@types/BoardChanges.ts';
-import type { PipelineDefinition }                                      from '../../../src/domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineDraftEditRequest }                                from '../../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
-import type { StoredPipelineRecords }                                   from '../../../src/domain/tracker-model/@types/PipelineRecordReadings.ts';
-import { refusalIsBoardRefusal }                                        from '../../../src/domain/tracker-model/BoardRefusal.ts';
-import { type AgentCommandPreparationContext, AgentCommandPreparation } from '../../../src/services/control/AgentCommandPreparation.ts';
-import { AgentPrograms }                                                from '../../../src/services/control/AgentPrograms.ts';
-import { CONTROL_COMMAND_KINDS }                                        from '../../../src/services/control/ControlService.ts';
-import { definitionProblemOf }                                          from '../../../src/services/control/SettingControls.ts';
-import type { AgentProgramChecks }                                      from '../../../src/services/hephaestus/AgentProgramChecks.ts';
-import { HephaestusServer, type RouteAnswer }                           from '../../../src/services/hephaestus/HephaestusServer.ts';
-import { MachineAgentLimit }                                            from '../../../src/services/hephaestus/MachineAgentLimit.ts';
-import type { BoardStore }                                              from '../../../src/services/store/BoardStore.ts';
-import { readingBoardOfContents }                                       from '../../../src/services/tracker/BoardOfContents.ts';
-import { registeredRepositoryRootsIn }                                  from '../../../src/services/tracker/RegisteredRepositoryRoots.ts';
-import type { Workspace }                                               from '../../../src/services/tracker/Workspace.ts';
-import type { ControlCommand, ControlCommandOf }                        from '../../../src/shared/@types/ControlCommand.ts';
-import type { ControlContext }                                          from '../../../src/shared/@types/ControlContext.ts';
-import type { EffectReadingSource }                                     from '../../../src/shared/@types/EffectReading.ts';
-import type { MachineConfigUnwritableProblem }                          from '../../../src/shared/@types/MachineConfigProblem.ts';
-import { OperationRefusal }                                             from '../../../src/shared/OperationRefusal.ts';
-import { SERVED_CONTRACT_VERSIONS }                                     from '../../../src/shared/constants/HephaestusApiContracts.ts';
-import { agentCommandPreparationContextOf, preparedForgeAt }            from '../../AgentCommandContext.ts';
-import type { CommandContext }                                          from '../../CommandContext.ts';
-import { insideHephaestusControlContextOf }                             from '../../CommandControlContext.ts';
-import { registerWrittenTracker }                                       from '../../RegisterWrittenTracker.ts';
-import type { ArgumentParser }                                          from '../../arguments/ArgumentParser.ts';
-import { BY_HAND_COMMAND_KINDS }                                        from '../../constants/JobVerbs.ts';
-import { OptionValueUtil }                                              from '../../utils/OptionValueUtil.ts';
-import { OutputUtil }                                                   from '../../utils/OutputUtil.ts';
+import { BoardCommandMappingUtil }                                            from '../../../src/adapters/board-commands/utils/BoardCommandMappingUtil.ts';
+import { BoardCommandReadingUtil }                                            from '../../../src/adapters/board-commands/utils/BoardCommandReadingUtil.ts';
+import { PipelineDraftRefusalMappingUtil }                                    from '../../../src/adapters/board-document/utils/PipelineDraftRefusalMappingUtil.ts';
+import { PipelineRecordMappingUtil, type PipelineRecordCommandOutcome }       from '../../../src/adapters/board-document/utils/PipelineRecordMappingUtil.ts';
+import { MachineConfigFile }                                                  from '../../../src/adapters/machine-config/MachineConfigFile.ts';
+import { RefusalDocumentUtil }                                                from '../../../src/adapters/utils/RefusalDocumentUtil.ts';
+import type { PipelineChanged, PipelineDraftChanged, PipelineVersionApplied } from '../../../src/domain/tracker-model/@types/BoardChanges.ts';
+import type { PipelineDefinition }                                            from '../../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDraftEditRequest }                                      from '../../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
+import type { StoredPipelineRecords }                                         from '../../../src/domain/tracker-model/@types/PipelineRecordReadings.ts';
+import { refusalIsBoardRefusal }                                              from '../../../src/domain/tracker-model/BoardRefusal.ts';
+import { PipelineFromDefinitionUtil }                                         from '../../../src/domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
+import { type AgentCommandPreparationContext, AgentCommandPreparation }       from '../../../src/services/control/AgentCommandPreparation.ts';
+import { AgentPrograms }                                                      from '../../../src/services/control/AgentPrograms.ts';
+import { CONTROL_COMMAND_KINDS }                                              from '../../../src/services/control/ControlService.ts';
+import { definitionProblemOf }                                                from '../../../src/services/control/SettingControls.ts';
+import type { AgentProgramChecks }                                            from '../../../src/services/hephaestus/AgentProgramChecks.ts';
+import { HephaestusServer, type RouteAnswer }                                 from '../../../src/services/hephaestus/HephaestusServer.ts';
+import { MachineAgentLimit }                                                  from '../../../src/services/hephaestus/MachineAgentLimit.ts';
+import type { BoardStore }                                                    from '../../../src/services/store/BoardStore.ts';
+import { readingBoardOfContents }                                             from '../../../src/services/tracker/BoardOfContents.ts';
+import { registeredRepositoryRootsIn }                                        from '../../../src/services/tracker/RegisteredRepositoryRoots.ts';
+import type { Workspace }                                                     from '../../../src/services/tracker/Workspace.ts';
+import type { ControlCommand, ControlCommandOf }                              from '../../../src/shared/@types/ControlCommand.ts';
+import type { ControlContext }                                                from '../../../src/shared/@types/ControlContext.ts';
+import type { EffectReadingSource }                                           from '../../../src/shared/@types/EffectReading.ts';
+import type { MachineConfigUnwritableProblem }                                from '../../../src/shared/@types/MachineConfigProblem.ts';
+import { OperationRefusal }                                                   from '../../../src/shared/OperationRefusal.ts';
+import { SERVED_CONTRACT_VERSIONS }                                           from '../../../src/shared/constants/HephaestusApiContracts.ts';
+import { agentCommandPreparationContextOf, preparedForgeAt }                  from '../../AgentCommandContext.ts';
+import type { CommandContext }                                                from '../../CommandContext.ts';
+import { insideHephaestusControlContextOf }                                   from '../../CommandControlContext.ts';
+import { registerWrittenTracker }                                             from '../../RegisterWrittenTracker.ts';
+import type { ArgumentParser }                                                from '../../arguments/ArgumentParser.ts';
+import { BY_HAND_COMMAND_KINDS }                                              from '../../constants/JobVerbs.ts';
+import { OptionValueUtil }                                                    from '../../utils/OptionValueUtil.ts';
+import { OutputUtil }                                                         from '../../utils/OutputUtil.ts';
 
 export type RuntimeHephaestusCommand =
   | { kind: 'hephaestus-stop' | 'hephaestus-restart'; now: boolean }
@@ -82,10 +83,17 @@ function isPipelineRecordCommandKind(kind: string): kind is PipelineRecordComman
   return (PIPELINE_RECORD_COMMAND_KINDS as readonly string[]).includes(kind);
 }
 
+/** A `gate` verb answers the pipeline it leaves in the shape it always answered, the setup draft's. */
+function gateVerbResultOf(result: unknown): unknown {
+  if (typeof result !== 'object' || result === null || !('appliedPipeline' in result)) return result;
+  const { appliedPipeline, ...rest } = result as PipelineChanged;
+  return { ...rest, pipeline: PipelineFromDefinitionUtil.setupShapeOf(appliedPipeline) };
+}
+
 /** A command of the one draft answers the contract's draft or version; every other kind its applier's own result. */
 function resultOf(command: ControlCommand, result: unknown, boardStore: BoardStore): unknown {
   const { kind } = command;
-  if (!isPipelineRecordCommandKind(kind)) return result;
+  if (!isPipelineRecordCommandKind(kind)) return gateVerbResultOf(result);
   const board = readingBoardOfContents(boardStore.reads.requireBoard());
   const outcome: PipelineRecordCommandOutcome = kind === 'pipeline-update' || kind === 'pipeline-rollback'
     ? { kind, version: (result as PipelineVersionApplied).version }

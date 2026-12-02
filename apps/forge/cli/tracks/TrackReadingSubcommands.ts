@@ -21,11 +21,10 @@ const READING_OPTION_NAMES = ['json'];
 /** The log and the pipeline are read too: a track's main-last-in time and its tickets' gate sets come from them. */
 function readingBoardFor(context: CommandContext): Board {
   const {
-    progress, storedLog, listing, epicListing, draftListing, pipelineReading
+    progress, storedLog, listing, epicListing, draftListing, pipelineRecords
   } = boardReadsOf(context).requireBoard();
   OutputUtil.reportIgnoredEpicFiles(context, epicListing.unreadable);
-  const pipeline = pipelineReading.verdict === 'readable' ? pipelineReading.pipeline : null;
-  return readingBoardOf(progress, listing.tickets, epicListing.epics, draftListing.drafts, storedLog.records, pipeline);
+  return readingBoardOf(progress, listing.tickets, epicListing.epics, draftListing.drafts, storedLog.records, pipelineRecords);
 }
 
 function shownTrackOf(board: Board, epicKey: string): ShownTrack | null {

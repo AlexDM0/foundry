@@ -21,6 +21,7 @@ import {
 } from 'bun:test';
 
 import { GENERATION_RECORD_FORMAT_VERSION }                             from '../../adapters/generation-record/GenerationRecordIngestion.ts';
+import { AppliedPipelineUtil }                                          from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { TicketBodyHashUtil }                                           from '../../domain/tracker-model/utils/TicketBodyHashUtil.ts';
 import type { ControlCommand }                                          from '../../shared/@types/ControlCommand.ts';
 import { refusalIsOperationRefusal }                                    from '../../shared/OperationRefusal.ts';
@@ -313,7 +314,7 @@ describe('the records the read side reports', () => {
         return {
           boardVerdict:    reader.reads.readBoard().verdict,
           limit:           reader.reads.requireProgress().concurrencyLimit,
-          pipeline:        reader.reads.readPipeline().verdict,
+          pipeline:        reader.reads.readAppliedPipeline().verdict,
           unfinishedWrite: reader.reads.readUnfinishedWrite(),
           revision:        reader.reads.revision(),
         };
@@ -356,13 +357,13 @@ describe('the one pipeline reading', () => {
     }, null, 2)}\n`;
     writeFileSync(pipelineLocation, pipelineWithEntities);
 
-    const pipelineReading = store.reads.readPipeline();
+    const pipelineReading = store.reads.readAppliedPipeline();
     const boardReading    = store.reads.readBoard();
 
-    expect(pipelineReading).toEqual({ verdict: 'older' });
-    expect(boardReading.verdict === 'readable' ? boardReading.contents.pipelineReading : boardReading).toEqual(pipelineReading);
+    expect(pipelineReading).toMatchObject({ verdict: 'older' });
+    expect(boardReading.verdict === 'readable' ? AppliedPipelineUtil.readingOf(boardReading.contents.pipelineRecords) : boardReading).toEqual(pipelineReading);
     const openedOn = await store.transactions.transact({ at: LATER_AT, mutate: (transaction) => transaction.unreadablePipeline });
-    expect(openedOn.result).toEqual({ verdict: 'older' });
+    expect(openedOn.result).toMatchObject({ verdict: 'older' });
     expect(store.reads.storedPipelineText()).toBe(pipelineWithEntities);
   });
 });

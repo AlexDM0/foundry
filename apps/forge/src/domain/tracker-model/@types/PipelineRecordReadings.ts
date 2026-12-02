@@ -2,8 +2,13 @@
  * The stored pipeline record as the store reads it, its applied versions, its one draft and the board settings, each a verdict naming the
  * file it judged; and what one hold writes of it.
  */
-import type { BoardSettingsRecord, PipelineDraftRecord, PipelineVersionRecord } from './Pipeline.ts';
-import type { PipelineProblem }                                                 from './PipelineProblem.ts';
+import type {
+  AppliedPipeline,
+  BoardSettingsRecord,
+  PipelineDraftRecord,
+  PipelineVersionRecord
+} from './Pipeline.ts';
+import type { PipelineProblem } from './PipelineProblem.ts';
 
 /** A record of an earlier format, or one that cannot be read, names the file it was judged by, for the report a repair needs. */
 export type UnreadablePipelineRecordReading =
@@ -37,6 +42,15 @@ export interface StoredPipelineRecords {
   draftReading:         PipelineDraftReading;
   boardSettingsReading: BoardSettingsFileReading;
 }
+
+/**
+ * The pipeline the board runs, as the store read it: the applied version with the board settings. Unreadable versions or settings make it
+ * unreadable, naming the file judged; `absent` while no version is applied.
+ */
+export type AppliedPipelineReading =
+  | { verdict: 'absent' }
+  | { verdict: 'readable'; appliedPipeline: AppliedPipeline }
+  | UnreadablePipelineRecordReading;
 
 export type PipelineDraftWrite =
   | { write: 'unchanged' }

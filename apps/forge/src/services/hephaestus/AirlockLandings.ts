@@ -6,7 +6,7 @@ import type { DecisionKind }                    from '../../domain/tracker-model
 import type { Job }                             from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                           from '../../domain/tracker-model/Board.ts';
 import { PARKED_HOLD_PREFIX }                   from '../../domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts';
-import { PipelineUtil }                         from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import { AppliedPipelineUtil }                  from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { GitProcess }                           from '../../lib/git/GitProcess.ts';
 import { LANDING_OUTCOME_OF_REFUSAL, Landing }  from '../lifecycle/Landing.ts';
 import { MergeRun }                             from '../lifecycle/MergeRun.ts';
@@ -102,8 +102,8 @@ export function createAirlockLandings(context: AirlocksContext, slots: AirlockSl
     const landed = await context.hold((hold) => {
       const ticket = hold.board.tickets().find((candidate) => candidate.frontmatter.id === ticketId);
       // Only a review accounts for the Acceptance: a pipeline without a review phase lands on its gates alone.
-      const pipeline = hold.board.pipeline();
-      const acceptanceIsReviewed = pipeline === null || PipelineUtil.ticketReviewOf(pipeline, ticket?.frontmatter.trackMerge) !== null;
+      const pipeline = hold.board.appliedPipeline();
+      const acceptanceIsReviewed = pipeline === null || AppliedPipelineUtil.ticketReviewOf(pipeline, ticket?.frontmatter.trackMerge) !== null;
       const ticketRefusal = ticket === undefined || !acceptanceIsReviewed ? null : Landing.ticketRefusalOf([ticket], hold.board);
       if (ticketRefusal !== null) return ticketRefusal;
       const verdict = Landing.landOnTarget({

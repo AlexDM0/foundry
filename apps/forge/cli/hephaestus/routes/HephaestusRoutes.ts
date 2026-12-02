@@ -25,6 +25,7 @@ import {
   type ServerRefusal,
   type TranscriptFollower
 } from '../../../src/services/hephaestus/HephaestusServer.ts';
+import { InstructionFiles }                                                    from '../../../src/services/hephaestus/InstructionFiles.ts';
 import { JobTranscript }                                                       from '../../../src/services/hephaestus/JobTranscript.ts';
 import { MonitorSnapshotAssembly, type MonitorHephaestusFacts }                from '../../../src/services/hephaestus/MonitorSnapshotAssembly.ts';
 import type { MonitorStream }                                                  from '../../../src/services/hephaestus/MonitorStream.ts';
@@ -121,11 +122,12 @@ function ticketDocumentsAnswerOf(boardReads: StoreReadFace, reads: TicketDocumen
     }
     const document = TicketDocumentsAssembly.ticketDocumentsOf({
       ticket,
-      loadedRecord:        board.ticketDocumentRecordOf(ticketId),
-      pipeline:            board.pipeline(),
-      jobs:                board.jobs(),
-      effectReadings:      reads.effectReadings()?.readingsOf(ticketId) ?? [],
-      constitutionNumbers: reads.constitutionNumbers,
+      loadedRecord:            board.ticketDocumentRecordOf(ticketId),
+      pipeline:                board.pipelineOfTicket(ticketId),
+      trackedConstitutionPath: InstructionFiles.trackedConstitutionPathOf(board),
+      jobs:                    board.jobs(),
+      effectReadings:          reads.effectReadings()?.readingsOf(ticketId) ?? [],
+      constitutionNumbers:     reads.constitutionNumbers,
     });
     return HephaestusServer.routeAnswerOf('answered', document);
   } catch (thrown) {

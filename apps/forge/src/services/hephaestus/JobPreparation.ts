@@ -6,8 +6,9 @@ import { join }                                    from 'node:path';
 import type { WorktreeCreationFailure }            from '../../adapters/worktree-failure/@types/WorktreeCreationFailure.ts';
 import { createWorktreeFailureWriter }             from '../../adapters/worktree-failure/WorktreeFailureWriter.ts';
 import type { Job, PipelineStepRun }               from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline, PipelineStep }             from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { AppliedPipeline, PipelineStep }      from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                              from '../../domain/tracker-model/Board.ts';
+import { AppliedPipelineUtil }                     from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { TicketLineUtil }                          from '../../domain/tracker-model/utils/TicketLineUtil.ts';
 import { writeFileAtomically }                     from '../../lib/atomic-file/AtomicFile.ts';
 import { GitProcess }                              from '../../lib/git/GitProcess.ts';
@@ -44,8 +45,8 @@ function setupReadingOf(context: JobLaunchContext, job: Readonly<Job>, prepare: 
   return { setup: 'installed', installStepRuns };
 }
 
-function setupProgressOf(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<Pipeline> | null): SetupProgress {
-  return setupReadingOf(context, job, pipeline?.prepare ?? []).setup;
+function setupProgressOf(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline> | null): SetupProgress {
+  return setupReadingOf(context, job, AppliedPipelineUtil.prepareStepsOf(pipeline)).setup;
 }
 
 /** A checkout dirty before anyone touched it is a repository whose stored files `.gitattributes` would convert; its paths stop the install. */
@@ -107,10 +108,10 @@ function prepareWorktree(context: JobLaunchContext, board: Board, job: Readonly<
  * Launches the first prepare step with an instance due, once every step before it exited 0; a running or failed step launches none, and
  * a paused one runs again.
  */
-async function spawnNextInstallStep(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<Pipeline>): Promise<void> {
+async function spawnNextInstallStep(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): Promise<void> {
   const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
-  const confinement = GateRun.prepareConfinementOf(pipeline.gates);
-  for (const [stepIndex, step] of pipeline.prepare.entries()) {
+  const confinement = GateRun.prepareConfinementOf(AppliedPipelineUtil.runGatesOf(pipeline));
+  for (const [stepIndex, step] of AppliedPipelineUtil.prepareStepsOf(pipeline).entries()) {
     const folderName = JobLines.stepFolderOf(INSTALL_CHILD_FOLDER, stepIndex);
     const end = JobLines.lineEndOf(context.boardChildren, join(jobFolder, folderName));
     if (JobLines.lineIsUnjudged(end)) {

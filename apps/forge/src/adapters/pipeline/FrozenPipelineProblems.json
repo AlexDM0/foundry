@@ -1,20 +1,5 @@
 [
   {
-    "case": "a directory in the file's place, which cannot be read (built as a directory; the OS message is {systemError})",
-    "stored": null,
-    "sentence": "it could not be read ({systemError})"
-  },
-  {
-    "case": "the bytes are not UTF-8 (built as the byte 0xFF)",
-    "stored": null,
-    "sentence": "it is not UTF-8 text"
-  },
-  {
-    "case": "the text is not JSON",
-    "stored": "{",
-    "sentence": "it is not valid JSON (JSON Parse error: Expected '}')"
-  },
-  {
     "case": "the document is a list, not an object",
     "stored": "[]",
     "sentence": "the document is not a JSON object"
