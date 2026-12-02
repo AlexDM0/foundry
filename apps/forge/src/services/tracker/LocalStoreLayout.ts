@@ -9,6 +9,10 @@ import { LOCAL_STORE_FILES } from './constants/LocalStoreFiles.ts';
 export interface LocalStoreLayout {
   progressRecordPath:            string;
   pipelineRecordPath:            string;
+  /** One `<number>.json` per applied version, written once and never rewritten; the applied version is the highest number. */
+  pipelineVersionRecordsFolder:  string;
+  pipelineDraftRecordPath:       string;
+  boardSettingsRecordPath:       string;
   pipelineSetupRecordPath:       string;
   gateProfilesRecordPath:        string;
   constitutionSourcesRecordPath: string;
@@ -28,6 +32,9 @@ function localStoreLayoutIn(trackerDirectory: string): LocalStoreLayout {
   return {
     progressRecordPath:            join(trackerDirectory, LOCAL_STORE_FILES.PROGRESS_FILE_NAME),
     pipelineRecordPath:            join(trackerDirectory, LOCAL_STORE_FILES.PIPELINE_FILE_NAME),
+    pipelineVersionRecordsFolder:  join(trackerDirectory, LOCAL_STORE_FILES.PIPELINE_VERSIONS_DIRECTORY_NAME),
+    pipelineDraftRecordPath:       join(trackerDirectory, LOCAL_STORE_FILES.PIPELINE_DRAFT_FILE_NAME),
+    boardSettingsRecordPath:       join(trackerDirectory, LOCAL_STORE_FILES.BOARD_SETTINGS_FILE_NAME),
     pipelineSetupRecordPath:       join(trackerDirectory, LOCAL_STORE_FILES.PIPELINE_SETUP_FILE_NAME),
     gateProfilesRecordPath:        join(trackerDirectory, LOCAL_STORE_FILES.GATE_PROFILES_FILE_NAME),
     constitutionSourcesRecordPath: join(trackerDirectory, LOCAL_STORE_FILES.CONSTITUTION_SOURCES_FILE_NAME),

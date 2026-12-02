@@ -10,6 +10,7 @@ import type { Incident }                                         from './@types/
 import type { Job }                                              from './@types/Job.ts';
 import type { LogRecord }                                        from './@types/LogRecord.ts';
 import type { Pipeline }                                         from './@types/Pipeline.ts';
+import type { PipelineRecordWrites, StoredPipelineRecords }      from './@types/PipelineRecordReadings.ts';
 import type { ConstitutionSourcesReading, PipelineSetupReading } from './@types/PipelineSetup.ts';
 import type { Task, TaskStatus }                                 from './@types/Task.ts';
 import type { Ticket, TicketStatus }                             from './@types/Ticket.ts';
@@ -31,6 +32,17 @@ export type QuestionRequestStanding =
   | { standing: 'answered' }
   | { standing: 'open-decision'; decision: Decision }
   | { standing: 'open-incident'; incident: Incident };
+
+/** What a board reads before its store hands it the pipeline record: no version, no draft, no settings. */
+export function noStoredPipelineRecords(): StoredPipelineRecords {
+  return { versionsReading: { verdict: 'absent' }, draftReading: { verdict: 'absent' }, boardSettingsReading: { verdict: 'absent' } };
+}
+
+export function noPipelineRecordWrites(): PipelineRecordWrites {
+  return {
+    appliedVersion: null, draft: { write: 'unchanged' }, boardSettings: null, removesUnreadablePipeline: false
+  };
+}
 
 export class BoardRecords {
   /** In the order each ticket was first changed, once each: the order the writer writes them in. */
@@ -61,8 +73,11 @@ export class BoardRecords {
     },
   };
 
-  /** Set once a `gate` verb changed the pipeline, so the hold writes `pipeline.json`. */
+  /** Set once a `gate` verb changed today's pipeline, so the hold writes it as the next version and the board settings. */
   pipelineChanged = false;
+
+  /** What the moves of the versioned record write in the hold: a version, the draft, the board settings. */
+  pipelineRecordWrites: PipelineRecordWrites = noPipelineRecordWrites();
 
   /** Set once a setup move changed the record or removed it, so the hold writes or removes `pipeline-setup.json`. */
   pipelineSetupChanged = false;
@@ -91,6 +106,8 @@ export class BoardRecords {
     readonly ticketDocumentRecords: LoadedTicketDocumentRecord[],
     /** The tickets whose documents record could not be read, which no record above stands for. */
     readonly unreadableTicketDocumentIds: readonly string[] = [],
+    /** The applied versions, the one draft and the board settings as the store read them; `pipeline` above is made from them. */
+    readonly pipelineRecords: StoredPipelineRecords = noStoredPipelineRecords(),
   ) {}
 
   markChanged(ticket: Ticket): void {

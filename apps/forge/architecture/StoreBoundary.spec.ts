@@ -23,18 +23,20 @@ interface BoundaryReport {
 }
 
 const RECORD_FILE_NAMES = 'progress\\.json|pipeline\\.json|pipeline-setup\\.json|gate-profiles\\.json|constitution-sources\\.json|log\\.jsonl|hold-journal\\.json'
-  + '|filing-cabinet';
+  + '|filing-cabinet|pipeline-draft\\.json|board-settings\\.json';
 const RECORD_PATH_HELPER_NAMES = 'epicFilePathOf|draftFilePathOf|everyTicketFilePathIn|everyEpicFilePathIn|ticketDocumentRecordPathOf|ticketDocumentVersionPathOf'
-  + '|everyTicketDocumentFilePathIn';
+  + '|everyTicketDocumentFilePathIn|pipelineVersionFilePathOf|everyPipelineVersionFilePathIn';
 const STORE_MODULE_NAMES = 'TrackerPipeline|TrackerReader|TicketStore|EpicStore|DraftStore|StoreFolderListing|TrackerLock|HoldJournal|TrackerCreation'
   + '|LocalRecordAllocation|LocalStoreLayout|LocalStoreFiles|LocalFilesBoardStore|ProgressFileIngestion|ProgressFileWriter|LogFileIngestion'
   + '|LogFileWriter|TicketFileIngestion|TicketFileWriter|EpicFileIngestion|EpicFileWriter|DraftFileIngestion|DraftFileWriter|HoldJournalIngestion'
-  + '|HoldJournalWriter|TicketDocumentStore|TicketDocumentsFileIngestion|TicketDocumentsFileWriter|TicketDocumentContentFile';
+  + '|HoldJournalWriter|TicketDocumentStore|TicketDocumentsFileIngestion|TicketDocumentsFileWriter|TicketDocumentContentFile|PipelineRecordStore'
+  + '|PipelineVersionFileIngestion|PipelineVersionFileWriter|PipelineDraftFileIngestion|PipelineDraftFileWriter|BoardSettingsFileIngestion'
+  + '|BoardSettingsFileWriter';
 
 const STORE_FORM_PATTERNS: Readonly<Record<StoreForm, readonly RegExp[]>> = {
   // Prose in a template literal is longer than the name, so help text and wording do not match.
   'record-file-name':   [new RegExp(`(['"\`])(?:${RECORD_FILE_NAMES})\\1`)],
-  'record-folder-join': [/\bjoin\([^)]*(['"`])(?:tickets|epics|filing-cabinet|ticket-documents)\1/],
+  'record-folder-join': [/\bjoin\([^)]*(['"`])(?:tickets|epics|filing-cabinet|ticket-documents|pipeline-versions)\1/],
   'record-path-name':   [
     new RegExp(`\\b(?:${RECORD_PATH_HELPER_NAMES})\\b`),
     /\b(?:localStoreLayoutOf|LocalStoreLayout|boardIsStoredAt)\b/,
@@ -44,7 +46,10 @@ const STORE_FORM_PATTERNS: Readonly<Record<StoreForm, readonly RegExp[]>> = {
   // An import spread over several lines is matched on its `from` line, the line the allowlist names.
   'store-internal-import': [new RegExp(`\\bfrom\\s+['"][^'"]*\\/(?:${STORE_MODULE_NAMES})\\.ts['"]`)],
   // The pure members of these adapters (`contentsOf`, `documentReadingOf`, `storedDocumentOf` and kin) stay usable.
-  'stored-record-read':    [/\b(?:PipelineFile|GateProfilesFile|PipelineSetupFile|ConstitutionSourcesFile)\.read\(/],
+  'stored-record-read':    [
+    /\b(?:PipelineFile|GateProfilesFile|PipelineSetupFile|ConstitutionSourcesFile)\.read\(/,
+    /\bnew\s+(?:PipelineVersionFileIngestion|PipelineDraftFileIngestion|BoardSettingsFileIngestion)\(/,
+  ],
 };
 
 const STORE_FORMS = Object.keys(STORE_FORM_PATTERNS) as StoreForm[];
@@ -56,6 +61,7 @@ const STORE_ADAPTER_FILES: readonly string[] = [
   'src/services/tracker/HoldJournal.ts',
   'src/services/tracker/LocalRecordAllocation.ts',
   'src/services/tracker/LocalStoreLayout.ts',
+  'src/services/tracker/PipelineRecordStore.ts',
   'src/services/tracker/StoreFolderListing.ts',
   'src/services/tracker/TicketDocumentStore.ts',
   'src/services/tracker/TicketStore.ts',
@@ -223,6 +229,13 @@ describe('the test names each form, planted in memory', () => {
     ['an import of a store module', 'import { requireTracker } from \'../tracker/TrackerReader.ts\';', ['store-internal-import']],
     ['the from line of a record format adapter\'s import', '} from \'../../adapters/log/LogFileWriter.ts\';', ['store-internal-import']],
     ['a stored record read', 'const reading = PipelineFile.read(location);', ['stored-record-read']],
+    ['a version file read', 'const reading = new PipelineVersionFileIngestion(location, 2).read();', ['stored-record-read']],
+    ['the draft read', 'const reading = new PipelineDraftFileIngestion(location).read();', ['stored-record-read']],
+    ['the draft\'s name', 'const name = \'pipeline-draft.json\';', ['record-file-name']],
+    ['the board settings\' name', 'const name = "board-settings.json";', ['record-file-name']],
+    ['the versions\' folder joined', 'const folder = join(dataFolder, \'pipeline-versions\');', ['record-folder-join']],
+    ['a version file\'s path helper', 'const path = pipelineVersionFilePathOf(workspace, 3);', ['record-path-name']],
+    ['an import of the pipeline record\'s store', 'import { readPipelineDraft } from \'../tracker/PipelineRecordStore.ts\';', ['store-internal-import']],
   ];
 
   test.each(plantedForms)('%s', (_formName, plantedLine, expectedForms) => {

@@ -5,11 +5,17 @@
  */
 import type { PipelineReading }     from '../../adapters/pipeline/PipelineFile.ts';
 import type { GateProfilesReading } from '../../domain/tracker-model/@types/GateProfile.ts';
-import type { TrackerProgress }     from '../../domain/tracker-model/@types/TrackerProgress.ts';
-import type { Board }               from '../../domain/tracker-model/Board.ts';
-import type { ControlCommand }      from '../../shared/@types/ControlCommand.ts';
-import type { ControlContext }      from '../../shared/@types/ControlContext.ts';
-import type { ControlResultOf }     from '../control/ControlService.ts';
+import type {
+  BoardSettingsFileReading,
+  PipelineDraftReading,
+  PipelineVersionReading,
+  PipelineVersionsReading
+} from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import type { TrackerProgress } from '../../domain/tracker-model/@types/TrackerProgress.ts';
+import type { Board }           from '../../domain/tracker-model/Board.ts';
+import type { ControlCommand }  from '../../shared/@types/ControlCommand.ts';
+import type { ControlContext }  from '../../shared/@types/ControlContext.ts';
+import type { ControlResultOf } from '../control/ControlService.ts';
 import type {
   BoardContents,
   LogRecordsReading,
@@ -80,8 +86,17 @@ export interface StoreReadFace {
   requireProgress():     TrackerProgress;
   /** The stored pipeline as the store judges it: the reading every write opens the Board on. */
   readPipeline():        PipelineReading;
-  /** The pipeline as stored, for display; `null` when none is stored or it cannot be read as text. */
+  /**
+   * The pipeline as stored, for display: an older board's `pipeline.json`, else the applied version's file; `null` when none is stored or it
+   * cannot be read as text.
+   */
   storedPipelineText():  string | null;
+  /** Every applied version, lowest number first; one older or damaged file makes the whole pipeline unreadable. */
+  readPipelineVersions(): PipelineVersionsReading;
+  /** One version by its number, the applied one or an earlier one a ticket names. */
+  readPipelineVersion(versionNumber: number): PipelineVersionReading;
+  readPipelineDraft():   PipelineDraftReading;
+  readBoardSettings():   BoardSettingsFileReading;
   readGateProfiles():    GateProfilesReading;
   readLogRecords():      LogRecordsReading;
   listTickets():         TicketListing;
