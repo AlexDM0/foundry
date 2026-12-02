@@ -11,9 +11,9 @@ import {
   pipelineVersionFixture,
   prepareStepFixture
 } from '../../../testing/BoardFixtures.ts';
-import type { PipelineDefinition } from '../@types/Pipeline.ts';
-import { PipelineBridgeUtil }      from './PipelineBridgeUtil.ts';
-import { PipelineDefinitionUtil }  from './PipelineDefinitionUtil.ts';
+import type { PipelineDefinition }    from '../@types/Pipeline.ts';
+import { PipelineDefinitionUtil }     from './PipelineDefinitionUtil.ts';
+import { PipelineFromDefinitionUtil } from './PipelineFromDefinitionUtil.ts';
 
 function definitionWith(edit: (definition: PipelineDefinition) => void): PipelineDefinition {
   const definition = pipelineDefinitionFixture();
@@ -30,7 +30,7 @@ const REVIEW_ON = definitionWith((definition) => {
 
 describe('the bridge to today\'s pipeline', () => {
   test('writes the format of today\'s pipeline', () => {
-    expect(PipelineBridgeUtil.pipelineOf(pipelineDefinitionFixture(), null).version).toBe(5);
+    expect(PipelineFromDefinitionUtil.pipelineOf(pipelineDefinitionFixture(), null).version).toBe(5);
   });
 
   test('maps each prepare step\'s command to run and its folder to in, a step with no folder to none', () => {
@@ -39,7 +39,7 @@ describe('the bridge to today\'s pipeline', () => {
         prepareStepId: 'prepare-2', name: 'Example generate', command: 'bun run generate', folder: 'packages/example'
       })];
     });
-    expect(PipelineBridgeUtil.pipelineOf(definition, null).prepare).toEqual([
+    expect(PipelineFromDefinitionUtil.pipelineOf(definition, null).prepare).toEqual([
       { name: 'Example install', run: 'bun install --frozen-lockfile' },
       { name: 'Example generate', run: 'bun run generate', in: 'packages/example' },
     ]);
@@ -62,7 +62,7 @@ describe('the bridge to today\'s pipeline', () => {
         }),
       ];
     });
-    expect(PipelineBridgeUtil.pipelineOf(definition, null).gates).toEqual([
+    expect(PipelineFromDefinitionUtil.pipelineOf(definition, null).gates).toEqual([
       { name: 'Example lint', run: 'bun run lint' },
       {
         name:      'Example tests',
@@ -78,7 +78,7 @@ describe('the bridge to today\'s pipeline', () => {
   });
 
   test('maps each gate step\'s placed ids to the names of its phase, in the step\'s order', () => {
-    expect(PipelineBridgeUtil.pipelineOf(pipelineDefinitionFixture(), null).phases).toEqual({
+    expect(PipelineFromDefinitionUtil.pipelineOf(pipelineDefinitionFixture(), null).phases).toEqual({
       build:  ['Example lint'],
       review: ['Example lint'],
       merge:  ['Example lint', 'Example tests'],
@@ -90,19 +90,19 @@ describe('the bridge to today\'s pipeline', () => {
       edited.prepareSteps = [prepareStepFixture({ name: 'Example lint' })];
       edited.gates = [gateDefinitionFixture({ name: 'Example lint' }), gateDefinitionFixture({ gateId: 'gate-2', name: 'Example lint', command: 'bun run lint:strict' })];
     });
-    const pipeline = PipelineBridgeUtil.pipelineOf(definition, null);
+    const pipeline = PipelineFromDefinitionUtil.pipelineOf(definition, null);
     expect(pipeline.prepare.map((step) => step.name)).toEqual(['Example lint']);
     expect(pipeline.gates.map((gate) => gate.name)).toEqual(['Example lint (gate-1)', 'Example lint (gate-2)']);
     expect(pipeline.phases.merge).toEqual(['Example lint (gate-1)', 'Example lint (gate-2)']);
   });
 
   test('has no review and no re-review after a conflict while the review phase is off', () => {
-    const pipeline = PipelineBridgeUtil.pipelineOf(pipelineDefinitionFixture(), null);
+    const pipeline = PipelineFromDefinitionUtil.pipelineOf(pipelineDefinitionFixture(), null);
     expect([pipeline.review, pipeline.airlock]).toEqual([undefined, undefined]);
   });
 
   test('maps the review phase on to a review named for the reviewer, with both re-review thresholds', () => {
-    const pipeline = PipelineBridgeUtil.pipelineOf(REVIEW_ON, null);
+    const pipeline = PipelineFromDefinitionUtil.pipelineOf(REVIEW_ON, null);
     expect(pipeline.review).toEqual({ name: 'Example review', reReview: { thresholdLines: 300 } });
     expect(pipeline.airlock).toEqual({ reReview: { thresholdLines: 120 } });
   });
@@ -118,7 +118,7 @@ describe('the bridge to today\'s pipeline', () => {
         name: 'Re-review', model: 'sonnet', effort: 'high', thresholdLines: 750
       };
     });
-    expect(PipelineBridgeUtil.pipelineOf(definition, null).agents).toEqual({
+    expect(PipelineFromDefinitionUtil.pipelineOf(definition, null).agents).toEqual({
       specAgent:          { model: 'haiku', effort: 'low' },
       planAgent:          { model: 'fable', effort: 'max' },
       builder:            { model: 'sonnet', effort: 'xhigh' },
@@ -129,7 +129,7 @@ describe('the bridge to today\'s pipeline', () => {
   });
 
   test('leaves the product owner, the pipeline agent and the Assistant on forge\'s fixed settings', () => {
-    const { agents } = PipelineBridgeUtil.pipelineOf(pipelineDefinitionFixture(), null);
+    const { agents } = PipelineFromDefinitionUtil.pipelineOf(pipelineDefinitionFixture(), null);
     expect([agents?.productOwner, agents?.pipelineAgent, agents?.assistant]).toEqual([undefined, undefined, undefined]);
   });
 
@@ -139,18 +139,18 @@ describe('the bridge to today\'s pipeline', () => {
       edited.ticketPhase.planApproval.enabled = false;
       edited.mergePhase.codeApprover = 'you-approve-the-code';
     });
-    expect(PipelineBridgeUtil.pipelineOf(definition, null).approvals).toEqual({
+    expect(PipelineFromDefinitionUtil.pipelineOf(definition, null).approvals).toEqual({
       tickets: false, spec: true, plan: false, merge: true
     });
-    expect(PipelineBridgeUtil.pipelineOf(pipelineDefinitionFixture(), null).approvals?.merge).toBe(false);
+    expect(PipelineFromDefinitionUtil.pipelineOf(pipelineDefinitionFixture(), null).approvals?.merge).toBe(false);
   });
 
   test.each([['single-ticket', 'one-ticket'], ['spec-then-plan', 'spec-then-plan']] as const)('maps the route %p to the ticket writing %p', (route, ticketWriting) => {
-    expect(PipelineBridgeUtil.pipelineOf(definitionWith((edited) => { edited.ticketPhase.route = route; }), null).ticketWriting).toBe(ticketWriting);
+    expect(PipelineFromDefinitionUtil.pipelineOf(definitionWith((edited) => { edited.ticketPhase.route = route; }), null).ticketWriting).toBe(ticketWriting);
   });
 
   test('names no constitution, which stays at its default path', () => {
-    expect(PipelineBridgeUtil.pipelineOf(pipelineDefinitionFixture(), null).constitution).toBeUndefined();
+    expect(PipelineFromDefinitionUtil.pipelineOf(pipelineDefinitionFixture(), null).constitution).toBeUndefined();
   });
 
   test('takes the billing, the agent\'s program, the tools, the Assistant\'s switch and the reach from the board settings', () => {
@@ -161,31 +161,31 @@ describe('the bridge to today\'s pipeline', () => {
       assistant: true,
       reach:     ['/packages/shared'],
     });
-    const pipeline = PipelineBridgeUtil.pipelineOf(pipelineDefinitionFixture(), boardSettings);
+    const pipeline = PipelineFromDefinitionUtil.pipelineOf(pipelineDefinitionFixture(), boardSettings);
     expect([pipeline.billing, pipeline.agent, pipeline.tools, pipeline.assistant, pipeline.reach]).toEqual([
       { mode: 'api', maxBudgetUsd: 5 }, { vendor: 'example-vendor', program: { follows: 'machine' } }, [{ name: 'git', path: '/usr/bin/git' }], true, ['/packages/shared'],
     ]);
   });
 
   test('sets none of the board settings\' keys where the settings hold none', () => {
-    const pipeline = PipelineBridgeUtil.pipelineOf(pipelineDefinitionFixture(), boardSettingsFixture());
+    const pipeline = PipelineFromDefinitionUtil.pipelineOf(pipelineDefinitionFixture(), boardSettingsFixture());
     expect(['billing', 'agent', 'tools', 'assistant', 'reach'].filter((key) => key in pipeline)).toEqual([]);
   });
 
   test('makes the default definition today\'s minimal pipeline with no gates, which counts as set', () => {
-    const pipeline = PipelineBridgeUtil.pipelineOf(PipelineDefinitionUtil.defaultDefinitionOf(), null);
+    const pipeline = PipelineFromDefinitionUtil.pipelineOf(PipelineDefinitionUtil.defaultDefinitionOf(), null);
     expect([pipeline.prepare, pipeline.gates, pipeline.phases, pipeline.review]).toEqual([[], [], { build: [], review: [], merge: [] }, undefined]);
   });
 });
 
 describe('the applied pipeline through the bridge', () => {
   test('is none where no version is applied, whatever the board settings hold', () => {
-    expect(PipelineBridgeUtil.appliedPipelineOf(null, boardSettingsFixture({ assistant: true }))).toBeNull();
+    expect(PipelineFromDefinitionUtil.appliedPipelineOf(null, boardSettingsFixture({ assistant: true }))).toBeNull();
   });
 
   test('is the applied version\'s definition with the board settings', () => {
     const version = pipelineVersionFixture();
-    expect(PipelineBridgeUtil.appliedPipelineOf(version, boardSettingsFixture({ assistant: true })))
-      .toEqual(PipelineBridgeUtil.pipelineOf(version.definition, boardSettingsFixture({ assistant: true })));
+    expect(PipelineFromDefinitionUtil.appliedPipelineOf(version, boardSettingsFixture({ assistant: true })))
+      .toEqual(PipelineFromDefinitionUtil.pipelineOf(version.definition, boardSettingsFixture({ assistant: true })));
   });
 });

@@ -198,8 +198,8 @@ describe('the identifiers issued', () => {
   });
 
   test.each<[unknown, string]>([
-    [{ hooks: 0, gates: 1, prepareSteps: 1 }, 'identifiersIssued.gates is "gate-2", a number forge has not issued; it issued up to 1'],
-    [{ hooks: 0, gates: 2, prepareSteps: 0 }, 'identifiersIssued.prepareSteps is "prepare-1", a number forge has not issued; it issued up to 0'],
+    [{ hooks: 0, gates: 1, prepareSteps: 1 }, 'identifiersIssued.gates is "gate-2", a number not issued yet; the counter is at 1'],
+    [{ hooks: 0, gates: 2, prepareSteps: 0 }, 'identifiersIssued.prepareSteps is "prepare-1", a number not issued yet; the counter is at 0'],
     [{ hooks: -1, gates: 2, prepareSteps: 1 }, 'identifiersIssued.hooks is not a whole number of at least 0'],
     [{ hooks: 0, gates: 2 }, 'identifiersIssued.prepareSteps is missing'],
   ])('refuse %p', (stored, sentence) => {

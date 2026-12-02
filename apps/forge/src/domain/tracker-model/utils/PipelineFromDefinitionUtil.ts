@@ -130,4 +130,4 @@ function appliedPipelineOf(appliedVersion: Readonly<PipelineVersionRecord> | nul
   return appliedVersion === null ? null : pipelineOf(appliedVersion.definition, boardSettings);
 }
 
-export const PipelineBridgeUtil = Object.freeze({ appliedPipelineOf, pipelineOf });
+export const PipelineFromDefinitionUtil = Object.freeze({ appliedPipelineOf, pipelineOf });

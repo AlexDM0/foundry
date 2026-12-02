@@ -101,3 +101,36 @@ here: the package, the question, the options, the reading built, and why.
   in this repository's history. Built: `hephaestus-fetch-versions` is retaken with a scratch clone of `202fd249b^`,
   forge's last commit at the repository root, install version 28, before system versions. Why: the clone the earlier
   recording named (code `018612099a0a`) is not in this repository's history.
+
+## 1.B
+
+- **The new format constant's name.** Options: change `PIPELINE_FORMAT_VERSION` to 6 in place; add the new one beside
+  it under another name. Built: `PIPELINE_DEFINITION_FORMAT_VERSION` (6) beside today's `PIPELINE_FORMAT_VERSION` (5).
+  Why: today's reading of `pipeline.json` and its readers stay until 1.E, and the cut adds beside, never in place.
+- **The bridge's file name.** Options: `PipelineBridgeUtil.ts`, as the cut names it; another name. Built:
+  `utils/PipelineFromDefinitionUtil.ts`. Why: "Bridge" is a retired component name, and
+  `architecture/ComponentNames.spec.ts` refuses it in any file of forge.
+- **A repeated name through the bridge.** Options: hand today's readers the repeated name; refuse the definition;
+  give a later holder of a name its id beside it. Built: the later gate or prepare step is named `<name> (<id>)` in
+  today's `Pipeline`, prepare steps first, one name space for both. Why: today's readers find a gate by its name, so a
+  repeat would run the wrong gate; no stage 1 command writes a repeated name, and a refusal would refuse a definition
+  the new record allows.
+- **The ticket step's model and effort.** Options: hand them to the product owner; hand them to no role. Built: no
+  role; the default is the product owner's launch default. Why: the product owner runs on forge's fixed model and
+  effort, and no step of the record is the product owner's.
+- **The re-review after a conflict while review is off.** Options: always hand today's `airlock.reReview`; only with
+  the review phase on. Built: only with it on, with `review` and its re-review. Why: the re-review after a conflict is
+  off when review is off, and today's default pipeline has no `airlock`, so the frozen route of a board with review off
+  holds.
+- **Refusal codes.** Options: the note's proposals (`under-one`, `names-no-gate`, a new code for a gate twice in one
+  step and for two rows with one id); today's codes where they fit. Built: `under-one`, `has-no-command`,
+  `reaches-no-domain`, `not-an-identifier`, `holds-an-identifier-twice`, `identifier-not-issued` new; a placement keeps
+  `names-no-gate` and `names-twice`, naming the gate's id. Why: an id read where a name was read keeps today's sentence
+  true; the new ones have no code today.
+- **Who checks the board settings.** Options: 1.B the fields and 1.C the format version; 1.B the whole document. Built:
+  `PipelineFile.boardSettingsReadingOf` reads the whole document, its format version included; 1.C's ingestion reads
+  the file and hands it the parsed document. Why: the checks of billing and the agent's program move with the record
+  (1.A section 9.3), and splitting one small document's reading in two would repeat its key list.
+- **The frozen problems table.** Options: retake today's rows; add rows of the new record beside them. Built: today's
+  rows unchanged, since no sentence of `pipeline.json` moved; rows with a `record` added for the definition and the
+  board settings, written from the sentences the validation's spec claims, since no earlier implementation has them.

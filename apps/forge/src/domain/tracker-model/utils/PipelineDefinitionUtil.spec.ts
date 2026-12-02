@@ -8,8 +8,8 @@ import { describe, expect, test } from 'bun:test';
 import { gateDefinitionFixture, pipelineDefinitionFixture, prepareStepFixture } from '../../../testing/BoardFixtures.ts';
 import { GATE_PHASES }                                                          from '../@types/GatePhase.ts';
 import type { PipelineDefinition }                                              from '../@types/Pipeline.ts';
-import { PipelineBridgeUtil }                                                   from './PipelineBridgeUtil.ts';
 import { PipelineDefinitionUtil }                                               from './PipelineDefinitionUtil.ts';
+import { PipelineFromDefinitionUtil }                                           from './PipelineFromDefinitionUtil.ts';
 import { PipelineUtil }                                                         from './PipelineUtil.ts';
 
 function withKeysReversed(value: unknown): unknown {
@@ -95,7 +95,7 @@ describe('the phase hash', () => {
   const definition = pipelineDefinitionFixture();
 
   test('equals the hash today\'s pipeline gives the same prepare steps and gates in each phase', () => {
-    const bridged = PipelineBridgeUtil.pipelineOf(definition, null);
+    const bridged = PipelineFromDefinitionUtil.pipelineOf(definition, null);
     for (const phase of GATE_PHASES) expect(PipelineDefinitionUtil.phaseHashOf(definition, phase)).toBe(PipelineUtil.phaseHashOf(bridged, phase));
   });
 

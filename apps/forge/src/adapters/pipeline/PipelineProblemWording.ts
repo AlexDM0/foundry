@@ -45,7 +45,7 @@ function sentenceOf(problem: PipelineProblem): string {
     case 'not-an-identifier':                  return `${problem.field} is not an identifier of the form ${problem.form}`;
     case 'holds-an-identifier-twice':          return `${problem.field} holds the identifier ${JSON.stringify(problem.identifier)} twice`;
     case 'identifier-not-issued':
-      return `${problem.field} is ${JSON.stringify(problem.identifier)}, a number forge has not issued; it issued up to ${problem.issuedNumber}`;
+      return `${problem.field} is ${JSON.stringify(problem.identifier)}, a number not issued yet; the counter is at ${problem.issuedNumber}`;
     default:                                   return StoredRecordProblemWording.sentenceOf(problem);
   }
 }
