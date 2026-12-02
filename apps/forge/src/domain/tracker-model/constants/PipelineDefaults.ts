@@ -5,6 +5,7 @@
  */
 import type {
   CodeApprover,
+  DeliversEntry,
   DocumentReadingRule,
   InstructionEntry,
   IssuedIdentifiers,
@@ -94,5 +95,31 @@ export const DEFAULT_RE_REVIEW_THRESHOLD_LINES = 750;
 
 /** The lowest threshold, bound or count a definition may store. */
 export const LOWEST_COUNT = 1;
+
+/** A board's storage before it chooses one, and the storage of a ticket filed under no version. */
+export const DEFAULT_TICKET_ARTIFACT_STORAGE_ID = 'files';
+
+/** The ticket's own document on each route: the first Delivers entry of the route's first step. */
+export const DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE: Readonly<Record<TicketRoute, string>> = Object.freeze({
+  'single-ticket':  'ticket.md',
+  'spec-then-plan': 'spec.md',
+});
+
+/** The plan's file and the test criteria a hook of the plan delivers, as the pipeline forge proposes names them. */
+export const DEFAULT_PLAN_FILE_NAME = 'plan.md';
+export const DEFAULT_TEST_CRITERIA_FILE_NAME = 'test-criteria.md';
+
+/** What each agent step delivers in the pipeline forge proposes: the Ticket phase its documents, the builder and reviewers nothing. */
+export const DEFAULT_DELIVERS_OF_STEP: Readonly<Record<AgentStepKey, readonly DeliversEntry[]>> = Object.freeze({
+  'spec':      Object.freeze<DeliversEntry[]>([{ fileName: DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE['spec-then-plan'], expects: { kind: 'exactly-one' } }]),
+  'plan':      Object.freeze<DeliversEntry[]>([{ fileName: DEFAULT_PLAN_FILE_NAME, expects: { kind: 'exactly-one' } }]),
+  'ticket':    Object.freeze<DeliversEntry[]>([{ fileName: DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE['single-ticket'], expects: { kind: 'exactly-one' } }]),
+  'builder':   Object.freeze<DeliversEntry[]>([]),
+  'reviewer':  Object.freeze<DeliversEntry[]>([]),
+  're-review': Object.freeze<DeliversEntry[]>([]),
+});
+
+/** The files forge keeps itself, which no Delivers entry names and which count as delivered by forge when two rows are compared. */
+export const KEPT_BY_FORGE_FILE_NAMES: readonly string[] = Object.freeze(['meta.json', 'code-approval-notes-*.md']);
 
 export const NO_IDENTIFIERS_ISSUED: Readonly<IssuedIdentifiers> = Object.freeze({ hooks: 0, gates: 0, prepareSteps: 0 });

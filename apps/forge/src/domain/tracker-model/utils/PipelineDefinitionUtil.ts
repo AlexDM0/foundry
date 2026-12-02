@@ -18,8 +18,10 @@ import {
   type AgentStepKey,
   DEFAULT_AGENT_PAIR_OF_STEP,
   DEFAULT_CODE_APPROVER,
+  DEFAULT_DELIVERS_OF_STEP,
   DEFAULT_RE_REVIEW_THRESHOLD_LINES,
   DEFAULT_STEP_NAME_OF_STEP,
+  DEFAULT_TICKET_ARTIFACT_STORAGE_ID,
   DEFAULT_TICKET_ROUTE
 } from '../constants/PipelineDefaults.ts';
 import { TicketBodyHashUtil } from './TicketBodyHashUtil.ts';
@@ -30,7 +32,7 @@ const IDENTIFIER_PREFIX_OF_COUNTER = Object.freeze({ hooks: 'hook-', gates: 'gat
 type SwitchableApprovalKey = 'approve-the-spec' | 'approve-the-plan-and-test-criteria' | 'approve-the-ticket';
 
 function agentStepOf(stepKey: AgentStepKey): AgentStep {
-  return { name: DEFAULT_STEP_NAME_OF_STEP[stepKey], ...DEFAULT_AGENT_PAIR_OF_STEP[stepKey] };
+  return { name: DEFAULT_STEP_NAME_OF_STEP[stepKey], ...DEFAULT_AGENT_PAIR_OF_STEP[stepKey], delivers: structuredClone([...DEFAULT_DELIVERS_OF_STEP[stepKey]]) };
 }
 
 function switchedOnApprovalOf(stepKey: SwitchableApprovalKey): SwitchableApprovalStep {
@@ -69,8 +71,9 @@ function defaultDefinitionOf(): PipelineDefinition {
         reReviewAfterConflictThresholdLines: DEFAULT_RE_REVIEW_THRESHOLD_LINES,
       },
     },
-    gates:        [],
-    prepareSteps: [],
+    gates:                 [],
+    prepareSteps:          [],
+    ticketArtifactStorage: { adapterId: DEFAULT_TICKET_ARTIFACT_STORAGE_ID },
   };
 }
 
@@ -130,7 +133,12 @@ function gateRunStampOf(definition: Readonly<PipelineDefinition>, phase: GatePha
 }
 
 function canonicalAgentStepOf(step: Readonly<AgentStep>): object {
-  return { name: step.name, model: step.model, effort: step.effort };
+  return {
+    name:     step.name,
+    model:    step.model,
+    effort:   step.effort,
+    delivers: step.delivers.map((entry) => ({ fileName: entry.fileName, expects: { kind: entry.expects.kind, atMost: 'atMost' in entry.expects ? entry.expects.atMost : null } })),
+  };
 }
 
 function canonicalGateStepOf(step: Readonly<GateStep>): object {
@@ -173,6 +181,7 @@ function canonicalDefinitionOf(definition: Readonly<PipelineDefinition>): string
       network:       networkDomainsOf(step.network),
       reaches:       step.network.kind === 'reaches',
     })),
+    ticketArtifactStorage: { adapterId: definition.ticketArtifactStorage.adapterId },
   });
 }
 

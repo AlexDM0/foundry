@@ -6,6 +6,7 @@ import type { AgentStepKey } from '../constants/PipelineDefaults.ts';
 import type {
   AppliedThrough,
   CodeApprover,
+  DeliversEntry,
   DraftAuthor,
   GateDefinition,
   GateId,
@@ -31,7 +32,7 @@ export type PrepareStepFields = Omit<PrepareStep, 'prepareStepId'>;
 
 /**
  * A saved agent step's dialog. The Ticket step carries no model or effort, which run nothing yet and keep their stored pair; Re-review alone
- * carries its threshold.
+ * carries its threshold. An absent `delivers` keeps the stored list, so a dialog that does not show it never clears it.
  */
 export interface SaveAgentStepEdit {
   kind:            'save-agent-step';
@@ -40,6 +41,7 @@ export interface SaveAgentStepEdit {
   model?:          AgentModel;
   effort?:         AgentEffort;
   thresholdLines?: number;
+  delivers?:       DeliversEntry[];
 }
 
 /** A saved gate step's dialog; Airlock merge alone carries the threshold of the re-review after a conflict. */
@@ -69,7 +71,9 @@ export type DraftEdit =
   | { kind: 'save-prepare-step'; prepareStepId: PrepareStepId; prepareStep: PrepareStepFields }
   | { kind: 'remove-prepare-step'; prepareStepId: PrepareStepId }
   /** Every prepare step's id, in the new order: the `gate` verbs' reorder, which no screen offers. */
-  | { kind: 'order-prepare-steps'; prepareStepIds: PrepareStepId[] };
+  | { kind: 'order-prepare-steps'; prepareStepIds: PrepareStepId[] }
+  /** "Stored in": tickets filed after the version that holds it use it; a ticket already filed keeps its own. */
+  | { kind: 'set-ticket-artifact-storage'; adapterId: string };
 
 /** One command's edits of the draft: who made them, through which channel, and the revision they were made on, `null` for a `gate` verb. */
 export interface PipelineDraftEditRequest {

@@ -3,15 +3,15 @@
  * and the rollback. A body is untrusted JSON, so each edit is read into its closed shape before the Board is touched, and the edited
  * definition is checked as the store would read it back.
  */
-import { DraftEditPayloadSchemas }                                   from '../../adapters/pipeline-setup/DraftEditPayloadSchemas.ts';
-import type { Logged, PipelineDraftChanged, PipelineVersionApplied } from '../../domain/tracker-model/@types/BoardChanges.ts';
-import type { AppliedThrough, PipelineDraftRecord }                  from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { DraftEdit, PipelineDraftEditRequest }                  from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
-import type { ControlCommandKind, ControlCommandOf as CommandOf }    from '../../shared/@types/ControlCommand.ts';
-import type { ControlContext }                                       from '../../shared/@types/ControlContext.ts';
-import type { BoardTransaction }                                     from '../tracker/BoardTransaction.ts';
-import { refuseMalformedSetupCommand }                               from './PipelineSetupControls.ts';
-import { definitionProblemOf, requireReadablePipeline }              from './SettingControls.ts';
+import { DraftEditPayloadSchemas }                                       from '../../adapters/pipeline-setup/DraftEditPayloadSchemas.ts';
+import type { Logged, PipelineDraftChanged, PipelineVersionApplied }     from '../../domain/tracker-model/@types/BoardChanges.ts';
+import type { AppliedThrough, PipelineDraftRecord }                      from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { DraftEdit, PipelineDraftEditRequest }                      from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
+import type { ControlCommandKind, ControlCommandOf as CommandOf }        from '../../shared/@types/ControlCommand.ts';
+import type { ControlContext }                                           from '../../shared/@types/ControlContext.ts';
+import type { BoardTransaction }                                         from '../tracker/BoardTransaction.ts';
+import { refuseMalformedSetupCommand }                                   from './PipelineSetupControls.ts';
+import { definitionProblemOf, requireReadablePipeline, updateProblemOf } from './SettingControls.ts';
 
 interface SentCommand {
   kind: ControlCommandKind;
@@ -63,7 +63,7 @@ function checkDraftEdits(command: CommandOf<'pipeline-edit-check'>, change: Boar
 
 function updatePipeline(_command: CommandOf<'pipeline-update'>, change: BoardTransaction, context: ControlContext): PipelineVersionApplied {
   requireReadablePipeline(change);
-  return change.board.updatePipeline({ through: commandChannelOf(context), appliesUnchangedFirstDraft: false }, change.at);
+  return change.board.updatePipeline({ through: commandChannelOf(context), appliesUnchangedFirstDraft: false, problemOf: updateProblemOf }, change.at);
 }
 
 /** A draft that cannot be read is dropped too: it is its one way out. */

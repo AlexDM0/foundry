@@ -1,4 +1,5 @@
 /** The storages this forge can use, shipped with it and never loaded from the repository: Files alone. */
+import { DEFAULT_TICKET_ARTIFACT_STORAGE_ID }                                          from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import { PRODUCT_NAMES }                                                               from '../../shared/constants/ProductNames.ts';
 import { createFilesTicketArtifactStorage }                                            from './FilesTicketArtifactStorage.ts';
 import type { ArtifactStorageContext, ArtifactStorageIdentity, TicketArtifactStorage } from './TicketArtifactStorage.ts';
@@ -7,7 +8,7 @@ export interface InstalledArtifactStorage extends ArtifactStorageIdentity {
   create: (context: ArtifactStorageContext) => TicketArtifactStorage;
 }
 
-export const FILES_ARTIFACT_STORAGE_ID = 'files';
+export const FILES_ARTIFACT_STORAGE_ID = DEFAULT_TICKET_ARTIFACT_STORAGE_ID;
 
 const FILES_ARTIFACT_STORAGE_IDENTITY: ArtifactStorageIdentity = {
   adapterId:   FILES_ARTIFACT_STORAGE_ID,

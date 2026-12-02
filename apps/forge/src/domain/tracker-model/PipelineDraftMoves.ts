@@ -31,6 +31,8 @@ export type DefinitionProblemOf = (definition: Readonly<PipelineDefinition>) => 
 export interface DraftApplication {
   through:                    AppliedThrough;
   appliesUnchangedFirstDraft: boolean;
+  /** What refuses the draft at the update, beside what each edit was refused for; absent judges nothing more. */
+  problemOf?:                 DefinitionProblemOf;
 }
 
 /** A rollback drops a draft with changes only once User was warned and went on: the screen's warning, or a discard first. */
@@ -134,6 +136,8 @@ export class PipelineDraftMoves {
     }
     const appliesUnchanged = application.appliesUnchangedFirstDraft && applied === null;
     if (!appliesUnchanged && !this.draftDiffers(draft)) throw new BoardRefusal({ reason: 'pipeline-draft-unchanged' });
+    const problem = application.problemOf?.(draft.definition) ?? null;
+    if (problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem });
     const version: PipelineVersionRecord = {
       formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,
       versionNumber:     (appliedVersionNumber ?? 0) + 1,

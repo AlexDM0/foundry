@@ -91,6 +91,7 @@ function savedAgentStep(definition: PipelineDefinition, edit: SaveAgentStepEdit)
   if (edit.model !== undefined) step.model = edit.model;
   if (edit.effort !== undefined) step.effort = edit.effort;
   if (edit.stepKey === 're-review' && edit.thresholdLines !== undefined) definition.reviewPhase.reReview.thresholdLines = edit.thresholdLines;
+  if (edit.delivers !== undefined) step.delivers = structuredClone(edit.delivers);
 }
 
 function requireGate(definition: PipelineDefinition, gateId: GateId): GateDefinition {
@@ -228,6 +229,10 @@ function definitionAfterEdit(base: Readonly<PipelineDefinition>, identifiersIssu
       rows.push({ kind: 'prepare-step', prepareStepId: edit.prepareStepId });
       break;
     }
+    case 'set-ticket-artifact-storage':
+      definition.ticketArtifactStorage = { adapterId: edit.adapterId };
+      rows.push({ kind: 'phase', phase: 'ticket' });
+      break;
     case 'order-prepare-steps': {
       const storedIds = definition.prepareSteps.map((step) => step.prepareStepId);
       const isReorder = edit.prepareStepIds.length === storedIds.length && new Set(edit.prepareStepIds).size === storedIds.length

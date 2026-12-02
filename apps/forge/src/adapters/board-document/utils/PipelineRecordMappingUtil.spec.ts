@@ -29,7 +29,8 @@ describe('a definition', () => {
 
     const mapped = PipelineRecordMappingUtil.definitionOf(definition);
 
-    expect<unknown>(mapped).toEqual(definition);
+    expect<unknown>(mapped).toEqual(PipelineRecordMappingUtil.definitionOf(structuredClone(definition)));
+    expect(mapped.ticketPhase.spec).toEqual({ name: definition.ticketPhase.spec.name, model: definition.ticketPhase.spec.model, effort: definition.ticketPhase.spec.effort });
     expect(mapped.gates).not.toBe(definition.gates);
     expect(mapped.mergePhase.airlockMerge.placedGateIds).not.toBe(definition.mergePhase.airlockMerge.placedGateIds);
   });

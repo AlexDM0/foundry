@@ -174,7 +174,7 @@ function changeOf(change: Readonly<DraftChange>): DraftChangeDocument {
     changeNumber: change.changeNumber,
     by:           change.by,
     through:      change.through,
-    editKinds:    [...change.editKinds],
+    editKinds:    change.editKinds.filter((editKind) => editKind !== 'set-ticket-artifact-storage'),
     rows:         change.rows.map(rowOf),
     at:           change.at,
   };

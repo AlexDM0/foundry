@@ -24,7 +24,13 @@ const ONE_EDIT_OF_EVERY_KIND: readonly DraftEdit[] = [
   { kind: 'set-code-approver', codeApprover: 'airlock-only' },
   { kind: 'set-step-switch', stepKey: 'approve-the-ticket', enabled: false },
   {
-    kind: 'save-agent-step', stepKey: 're-review', name: 'Re-review', model: 'sonnet', effort: 'medium', thresholdLines: 750
+    kind:           'save-agent-step',
+    stepKey:        're-review',
+    name:           'Re-review',
+    model:          'sonnet',
+    effort:         'medium',
+    thresholdLines: 750,
+    delivers:       [{ fileName: 'notes-*.md', expects: { kind: 'any-number', atMost: null } }],
   },
   {
     kind: 'save-gate-step', stepKey: 'airlock-merge', name: 'Airlock merge', placedGateIds: ['gate-1'], reReviewAfterConflictThresholdLines: 750
@@ -39,6 +45,7 @@ const ONE_EDIT_OF_EVERY_KIND: readonly DraftEdit[] = [
   { kind: 'save-prepare-step', prepareStepId: 'prepare-1', prepareStep: structuredClone(PREPARE_STEP_FIELDS) as never },
   { kind: 'remove-prepare-step', prepareStepId: 'prepare-1' },
   { kind: 'order-prepare-steps', prepareStepIds: ['prepare-2', 'prepare-1'] },
+  { kind: 'set-ticket-artifact-storage', adapterId: 'files' },
 ];
 
 describe('a draft edit read from JSON', () => {

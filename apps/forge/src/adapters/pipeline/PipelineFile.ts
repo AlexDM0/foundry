@@ -15,6 +15,9 @@ import {
   type BoardSettingsRecord,
   type BuildPhase,
   CODE_APPROVERS,
+  DELIVERS_EXPECTATION_KINDS,
+  type DeliversEntry,
+  type DeliversExpectation,
   type GateDefinition,
   type GateId,
   type GateStep,
@@ -28,6 +31,7 @@ import {
   type ReviewPhase,
   type SwitchableApprovalStep,
   TICKET_ROUTES,
+  type TicketArtifactStorageChoice,
   type TicketPhase,
   type ConditionalReReview,
   type DocumentReadingRule,
@@ -57,6 +61,7 @@ import {
   LOWEST_COUNT,
   RE_REVIEW_THRESHOLD_STEP_LINES
 } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { DeliversMatchingUtil }   from '../../domain/tracker-model/utils/DeliversMatchingUtil.ts';
 import { PipelineDefinitionUtil } from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { VocabularyUtil }         from '../../domain/tracker-model/utils/VocabularyUtil.ts';
 import { JsonRecordUtil }         from '../../lib/json-record/JsonRecordUtil.ts';
@@ -608,12 +613,21 @@ export type BoardSettingsReading =
   | { verdict: 'older' }
   | { verdict: 'malformed'; problem: PipelineProblem };
 
-const DEFINITION_KEYS          = ['ticketPhase', 'buildPhase', 'reviewPhase', 'mergePhase', 'gates', 'prepareSteps'] as const satisfies readonly (keyof PipelineDefinition)[];
+const DEFINITION_KEYS          = [
+  'ticketPhase', 'buildPhase', 'reviewPhase', 'mergePhase', 'gates', 'prepareSteps', 'ticketArtifactStorage',
+] as const satisfies readonly (keyof PipelineDefinition)[];
 const TICKET_PHASE_KEYS        = ['route', 'spec', 'specApproval', 'plan', 'planApproval', 'ticket', 'ticketApproval'] as const satisfies readonly (keyof TicketPhase)[];
 const BUILD_PHASE_KEYS         = ['builder', 'buildGates'] as const satisfies readonly (keyof BuildPhase)[];
 const REVIEW_PHASE_KEYS        = ['enabled', 'reviewGates', 'reviewer', 'reReview'] as const satisfies readonly (keyof ReviewPhase)[];
 const MERGE_PHASE_KEYS         = ['codeApprover', 'codeApproval', 'airlockMerge'] as const satisfies readonly (keyof MergePhase)[];
-const AGENT_STEP_KEYS          = ['name', 'model', 'effort'] as const satisfies readonly (keyof AgentStep)[];
+const AGENT_STEP_KEYS          = ['name', 'model', 'effort', 'delivers'] as const satisfies readonly (keyof AgentStep)[];
+const DELIVERS_ENTRY_KEYS      = ['fileName', 'expects'] as const satisfies readonly (keyof DeliversEntry)[];
+const EXPECTATION_KEYS_OF_KIND = {
+  'exactly-one':  ['kind'],
+  'at-least-one': ['kind', 'atMost'],
+  'any-number':   ['kind', 'atMost'],
+} as const satisfies Record<DeliversExpectation['kind'], readonly string[]>;
+const TICKET_ARTIFACT_STORAGE_KEYS = ['adapterId'] as const satisfies readonly (keyof TicketArtifactStorageChoice)[];
 const RE_REVIEW_STEP_KEYS      = [...AGENT_STEP_KEYS, 'thresholdLines'] as const satisfies readonly (keyof ReReviewStep)[];
 const APPROVAL_STEP_KEYS       = ['name'] as const satisfies readonly (keyof ApprovalStep)[];
 const SWITCHABLE_APPROVAL_KEYS = ['name', 'enabled'] as const satisfies readonly (keyof SwitchableApprovalStep)[];
@@ -708,6 +722,31 @@ function identifierOf<Counter extends keyof IssuedIdentifiers>(value: unknown, p
   return identifierIsOfCounter(value, counter) ? { value } : problemOf({ code: 'not-an-identifier', field: path, form: PipelineDefinitionUtil.identifierFormOf(counter) });
 }
 
+/** An `atMost` is a whole number of at least one, or `null` for no limit. */
+function atMostOf(value: unknown, path: string): Mapped<number | null> {
+  return value === null ? { value: null } : countOf(value, path);
+}
+
+function expectationOf(value: unknown, path: string): Mapped<DeliversExpectation> {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) return problemOf({ code: 'not-an-object', field: path });
+  const kind = wordOf(value['kind'], `${path}.kind`, DELIVERS_EXPECTATION_KINDS);
+  if ('problem' in kind) return kind;
+  const record = wholeRecordOf(value, path, EXPECTATION_KEYS_OF_KIND[kind.value]);
+  if ('problem' in record) return record;
+  if (kind.value === 'exactly-one') return { value: { kind: kind.value } };
+  const atMost = atMostOf(record.value['atMost'], `${path}.atMost`);
+  return 'problem' in atMost ? atMost : { value: { kind: kind.value, atMost: atMost.value } };
+}
+
+function deliversEntryOf(value: unknown, path: string): Mapped<DeliversEntry> {
+  const record = wholeRecordOf(value, path, DELIVERS_ENTRY_KEYS);
+  if ('problem' in record) return record;
+  const { fileName } = record.value;
+  if (typeof fileName !== 'string' || !DeliversMatchingUtil.fileNameIsWellFormed(fileName)) return problemOf({ code: 'not-a-file-name', field: `${path}.fileName` });
+  const expects = expectationOf(record.value['expects'], `${path}.expects`);
+  return 'problem' in expects ? expects : { value: { fileName, expects: expects.value } };
+}
+
 function agentStepOf(value: unknown, path: string): Mapped<AgentStep> {
   const record = wholeRecordOf(value, path, AGENT_STEP_KEYS);
   if ('problem' in record) return record;
@@ -716,7 +755,21 @@ function agentStepOf(value: unknown, path: string): Mapped<AgentStep> {
   if ('problem' in name) return name;
   if (!(typeof model === 'string' && VocabularyUtil.agentModelIsKnown(model))) return problemOf({ code: 'not-a-known-model', field: `${path}.model` });
   if (!(typeof effort === 'string' && VocabularyUtil.agentEffortIsKnown(effort))) return problemOf({ code: 'not-a-known-effort', field: `${path}.effort` });
-  return { value: { name: name.value, model, effort } };
+  const delivers = listOf(record.value['delivers'], `${path}.delivers`, deliversEntryOf);
+  if ('problem' in delivers) return delivers;
+  return {
+    value: {
+      name: name.value, model, effort, delivers: delivers.value
+    },
+  };
+}
+
+/** The storage's id is any name; whether it is installed on this machine is judged where a version is stored, never where one is read. */
+function ticketArtifactStorageOf(value: unknown, path: string): Mapped<TicketArtifactStorageChoice> {
+  const record = wholeRecordOf(value, path, TICKET_ARTIFACT_STORAGE_KEYS);
+  if ('problem' in record) return record;
+  const { adapterId } = record.value;
+  return textIsPresent(adapterId) ? { value: { adapterId } } : problemOf({ code: 'not-a-non-blank-text', field: `${path}.adapterId` });
 }
 
 function reReviewStepOf(value: unknown, path: string): Mapped<ReReviewStep> {
@@ -935,14 +988,17 @@ function definitionOf(value: unknown, path: string): Mapped<PipelineDefinition> 
   if ('problem' in reviewPhase) return reviewPhase;
   const mergePhase = mergePhaseOf(fields['mergePhase'], `${path}.mergePhase`, gateIds);
   if ('problem' in mergePhase) return mergePhase;
+  const ticketArtifactStorage = ticketArtifactStorageOf(fields['ticketArtifactStorage'], `${path}.ticketArtifactStorage`);
+  if ('problem' in ticketArtifactStorage) return ticketArtifactStorage;
   return {
     value: {
-      ticketPhase:  ticketPhase.value,
-      buildPhase:   buildPhase.value,
-      reviewPhase:  reviewPhase.value,
-      mergePhase:   mergePhase.value,
-      gates:        gates.value,
-      prepareSteps: prepareSteps.value,
+      ticketPhase:           ticketPhase.value,
+      buildPhase:            buildPhase.value,
+      reviewPhase:           reviewPhase.value,
+      mergePhase:            mergePhase.value,
+      gates:                 gates.value,
+      prepareSteps:          prepareSteps.value,
+      ticketArtifactStorage: ticketArtifactStorage.value,
     },
   };
 }
