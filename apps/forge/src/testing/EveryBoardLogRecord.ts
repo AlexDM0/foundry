@@ -4,7 +4,6 @@
  */
 import type { LogRecord }                                     from '../domain/tracker-model/@types/LogRecord.ts';
 import type { Board }                                         from '../domain/tracker-model/Board.ts';
-import { FIXTURE_LIMITS, FIXTURE_OBSERVATIONS }               from '../domain/tracker-model/testing/LifecycleFixtures.ts';
 import { PipelineUtil }                                       from '../domain/tracker-model/utils/PipelineUtil.ts';
 import { TicketLineUtil }                                     from '../domain/tracker-model/utils/TicketLineUtil.ts';
 import { boardFixture, ticketFixture }                        from './BoardFixtures.ts';
@@ -48,25 +47,18 @@ function everyTicketDocumentRecordOf(at: string): LogRecord[] {
 }
 
 /**
- * A pass over a ticket whose record reads damaged logs its hold; its release, logged by a later pass over the repaired record, is built as
- * it is stored, since a fixture's records do not change between passes.
+ * A ticket's hold by its record and its release, built as they are stored: a pass logs them only as its record's reading changes, which a
+ * fixture's Board does not; `Board.ticketArtifacts.spec.ts` holds the pass that logs the hold.
  */
 function everyTicketRecordHoldOf(at: string): LogRecord[] {
-  const { board } = boardFixture({
-    tickets:              [ticketFixture({ id: '005', status: 'committed' })],
-    ticketRecordReadings: new Map([['005', { verdict: 'damaged', problem: { code: 'seal-differs' } }]]),
-  });
-  const wording = {
-    questions: [{
-      question: 'Carry on?', header: 'Carry on', multiSelect: false, options: [{ label: 'Yes', description: 'Carry on', isRecommended: false }],
-    }],
-    context: 'Example context',
-  };
-  const held = board.followPlaybook({ ...FIXTURE_LIMITS, now: at }, FIXTURE_OBSERVATIONS, () => wording).logged
-    .filter((record) => record.kind === 'ticket-record-held');
-  return [...held, {
-    at, kind: 'ticket-record-released', ticketId: '005', fields: {}
-  }];
+  return [
+    {
+      at, kind: 'ticket-record-held', ticketId: '005', fields: { verdict: 'damaged' }
+    },
+    {
+      at, kind: 'ticket-record-released', ticketId: '005', fields: {}
+    },
+  ];
 }
 
 /**
