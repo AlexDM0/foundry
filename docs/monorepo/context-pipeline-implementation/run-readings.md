@@ -101,3 +101,43 @@ here: the package, the question, the options, the reading built, and why.
   in this repository's history. Built: `hephaestus-fetch-versions` is retaken with a scratch clone of `202fd249b^`,
   forge's last commit at the repository root, install version 28, before system versions. Why: the clone the earlier
   recording named (code `018612099a0a`) is not in this repository's history.
+
+## 1.H
+
+- **The light theme under [141].** Options: take the mapping's light values too; keep the library's light values.
+  Built: the library's light values stay, but the review bar, which [98] enters as drawn (#007d8d). Why: [141] names
+  the dark values; the light ones were decided earlier and hold every pair.
+- **The dark link.** Options: the mapping's #ff7a2e; #ff8136, which holds `--link` on `--wash` over `--surface`; the
+  first value along the same hue that holds every ground link text meets, the dialog's included. Built: #ff914c (4.57
+  on `--wash` over `--raised`, 4.85 on `--link-tint` over `--raised`, where #ff8136 reads 4.11 and 4.36), listed as an
+  argued deviation. Why: the contract's 4.5:1 floor binds every text pair, and a third exception needs the owner.
+- **`--soft-signal` after E2.** Options: keep it as a token; fold it into the count pill. Built: the count pill's own
+  `--count-pill-ink` (light #fa5f01, dark #fa8c58); every ring is `--signal` [163]. Why: the pill is its only use left.
+- **The count pill's tint.** Options: the final artboards' 10%; the specification's 8%. Built: 8%, which gives the
+  2.65:1 on the page that [98] accepted. Why: the specification outranks the artboards.
+- **The count pill on the rail's hovered and current row.** Options: move the rail's attention count off the row's
+  wash; admit that ground in the named exception. Built: the exception holds it at a light floor of 2.4 (2.42 measured;
+  dark 5.18). Why: [98] accepted the orange number on the page, and the row's 5% wash moves it by 0.2.
+- **The graphite switch and checkbox.** Options: graphite only on the pipeline's screens, by a variant; graphite in the
+  library for every screen. Built: the library's `Switch` (track `--ink`, knob `--bg`, off `--ink-disabled`) and
+  `Checkbox` (`--ink`) in both themes. Why: [98] says a switch that is on is graphite and names no checkbox; the
+  mapping makes the code snapshot's checkbox graphite in dark only. The checkbox follows the switch beside it on every
+  screen and in both themes, and rule 12 keeps orange for work, what waits on User and the primary button; a setting
+  is none of them.
+- **The checked card's fill.** Options: the link tint on every checked card; the mapping's soft fill on the runner
+  only. Built: a plain checked card takes the `--signal` ring and no fill; a runner card sets `chosenLook="filled"`,
+  which reads `--choice-checked-tint` (dark rgba(250, 140, 88, 0.08), as the mapping draws it; light `transparent`).
+  Why: E2 moved the rings only; the light theme stays as it is.
+- **A question's checked card.** Options: the `--signal` ring; its own chosen tint and edge. Built: its own tint and
+  edge (`--decision-fill`, `--decision-edge`). Why: it answers what waits on User, which the orange tint marks; it is
+  not the selection of a setting.
+- **The board's dark epic tints.** Options: keep them; regrey them over the new step. Built: each slot's fill at 16%
+  over `--surface`, its ink on it 6.5:1 or more. Why: the old tints sat darker than the new step and read as holes.
+- **The hook a refused move returned to.** Options: the mapping's crimson ring and the specification's "Deviations"
+  line; [163]'s orange ring. Built: the 2px `--selection-ring` [163] (C3); 1.H corrects the "Deviations" line.
+- **The warn `CountBadge`.** Built: it becomes the count pill on every screen that shows what waits on User. Why: one
+  meaning per colour and form across Gaia (the guidelines' FC11).
+- **Generic pieces in the library.** Built: `Toggletip`, `ChipListField`, `DisclosureList` and `MenuGroup`, each with
+  behaviour of its own, as the library's constitution admits for one consumer; the nine parts that know the pipeline
+  stay in the board's `parts/` folder.
+
