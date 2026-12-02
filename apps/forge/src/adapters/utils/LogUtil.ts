@@ -328,6 +328,7 @@ function sentenceOf(record: LogRecordContent): string {
     case 'pipeline-version-applied':
       return record.fields.application === 'rollback'
         ? `Pipeline version ${record.fields.versionNumber} applied, rolled back to version ${record.fields.rolledBackTo ?? ''}`.trimEnd()
+          + (record.fields.changeCount === 0 ? '' : `; the draft's ${record.fields.changeCount} ${record.fields.changeCount === 1 ? 'change was' : 'changes were'} discarded`)
         : `Pipeline version ${record.fields.versionNumber} applied with ${record.fields.changeCount} ${record.fields.changeCount === 1 ? 'change' : 'changes'}`;
     case 'pipeline-gate-added':
       return `Gate ${record.fields.name} set to ${record.fields.run}`;

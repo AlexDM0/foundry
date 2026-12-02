@@ -34,6 +34,12 @@ export interface DraftApplication {
   appliesUnchangedFirstDraft: boolean;
 }
 
+/** A rollback drops a draft with changes only once User was warned and went on: the screen's warning, or a discard first. */
+export interface DraftRollback {
+  through:       AppliedThrough;
+  discardsDraft: boolean;
+}
+
 interface EditedDraft {
   draft:   PipelineDraftRecord;
   differs: boolean;
@@ -89,6 +95,14 @@ export class PipelineDraftMoves {
     if (reading.verdict === 'readable') return reading.draft;
     if (reading.verdict === 'absent') return null;
     throw new BoardRefusal({ reason: 'pipeline-draft-unreadable', location: reading.location });
+  }
+
+  /** A board has one draft: a setup opens only where the draft has no changes, and an unchanged draft is dropped with the opening. */
+  makeRoomForASetupsDraft(): void {
+    const draft = this.draft();
+    if (draft === null) return;
+    if (draft.changes.length > 0) throw new BoardRefusal({ reason: 'pipeline-draft-open', changeCount: draft.changes.length });
+    this.dropDraft();
   }
 
   /** Whether a draft is open, readable or not. */
@@ -147,10 +161,10 @@ export class PipelineDraftMoves {
   }
 
   /**
-   * An earlier version's definition applied as the next version, the counters never lowered; an open draft is dropped, which the screen
-   * warns of first. Board documents stay as the main line has them.
+   * An earlier version's definition applied as the next version, the counters never lowered. A draft with changes is dropped only when the
+   * caller warned of it first; otherwise the rollback is refused. Board documents stay as the main line has them.
    */
-  rollBack(versionNumber: number, through: AppliedThrough, at: string): PipelineVersionApplied {
+  rollBack(versionNumber: number, rollback: DraftRollback, at: string): PipelineVersionApplied {
     this.refuseBesideAnOpenSetup();
     this.refuseUnreadableVersions();
     const versions = this.versions();
@@ -162,13 +176,14 @@ export class PipelineDraftMoves {
     if (applied.versionNumber === versionNumber) throw new BoardRefusal({ reason: 'rollback-to-the-applied-version', versionNumber });
     const changeCount = this.draftIsStored() ? this.storedDraftChangeCount() : 0;
     if (this.draftIsStored()) this.refuseASetupsDraft();
+    if (changeCount > 0 && !rollback.discardsDraft) throw new BoardRefusal({ reason: 'pipeline-draft-open', changeCount });
     const version: PipelineVersionRecord = {
       formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,
       versionNumber:     applied.versionNumber + 1,
       appliedAt:         at,
       appliedBy:         'USER',
       application:       'rollback',
-      appliedThrough:    through,
+      appliedThrough:    rollback.through,
       rolledBackTo:      versionNumber,
       identifiersIssued: { ...applied.identifiersIssued },
       definition:        structuredClone(target.definition) as PipelineDefinition,
@@ -186,13 +201,14 @@ export class PipelineDraftMoves {
     };
     const draftWasStored = this.draftIsStored();
     const edited = this.editedDraftOf(request, problemOf, at, { besideAnOpenSetup: true });
-    if (!edited.differs && this.appliedVersion() !== null) {
-      if (draftWasStored) this.dropDraft();
-      return { logged: [] };
-    }
     const applied = this.appliedVersion();
+    // A stale base is refused before the no-change shortcut, which compares with the base and would drop the draft for nothing.
     if (edited.draft.baseVersionNumber !== (applied?.versionNumber ?? null)) {
       throw new BoardRefusal({ reason: 'pipeline-draft-base-stale', baseVersionNumber: edited.draft.baseVersionNumber, appliedVersionNumber: applied?.versionNumber ?? null });
+    }
+    if (!edited.differs && applied !== null) {
+      if (draftWasStored) this.dropDraft();
+      return { logged: [] };
     }
     const version: PipelineVersionRecord = {
       formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,

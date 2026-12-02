@@ -185,12 +185,12 @@ describe('pipeline-discard', () => {
 });
 
 describe('pipeline-rollback', () => {
-  test('applies an earlier version as the next, keeps the counters, drops an open draft and names what it copies', () => {
+  test('applies an earlier version as the next, keeps the counters, drops a draft it was told to and names what it copies', () => {
     const versions = versionsOneAndTwo();
     const { board, records } = boardWithAppliedVersions(versions);
     applied(board, { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'set-ticket-route', route: 'spec-then-plan' }] });
 
-    applied(board, { kind: 'pipeline-rollback', versionNumber: 1 });
+    applied(board, { kind: 'pipeline-rollback', versionNumber: 1, discardsDraft: true });
 
     expect(board.pipelineRecordWrites().appliedVersion).toMatchObject({
       versionNumber: 3, application: 'rollback', rolledBackTo: 1, appliedThrough: 'command-line', identifiersIssued: { gates: 3 }
@@ -206,11 +206,47 @@ describe('pipeline-rollback', () => {
     });
   });
 
+  test('a draft with changes is not dropped unwarned: the rollback is refused, and a draft with none goes with it', () => {
+    const { board } = boardWithAppliedVersions(versionsOneAndTwo());
+    applied(board, { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'set-review-phase', enabled: false }] });
+    const writesBefore = structuredClone(board.pipelineRecordWrites());
+
+    expect(refusalDetailOf(() => applied(board, { kind: 'pipeline-rollback', versionNumber: 1 }))).toEqual({ reason: 'pipeline-draft-open', changeCount: 1 });
+    expect(board.pipelineRecordWrites()).toEqual(writesBefore);
+    const misshapen = { kind: 'pipeline-rollback', versionNumber: 1, discardsDraft: 'yes' } as unknown as ControlCommand;
+    expect(() => applied(board, misshapen)).toThrow(OperationRefusal);
+
+    applied(board, { kind: 'pipeline-edit', revision: 1, edits: [{ kind: 'set-review-phase', enabled: true }] });
+    applied(board, { kind: 'pipeline-rollback', versionNumber: 1 });
+    expect(board.pipelineRecordWrites().appliedVersion).toMatchObject({ versionNumber: 3, rolledBackTo: 1 });
+    expect(board.pipelineDraft()).toBeNull();
+  });
+
   test('a version that does not exist or is the applied one is refused', () => {
     const { board } = boardWithAppliedVersions(versionsOneAndTwo());
     const unknown = refusalDetailOf(() => applied(board, { kind: 'pipeline-rollback', versionNumber: 7 }));
     expect(unknown).toEqual({ reason: 'unknown-pipeline-version', versionNumber: 7, versionNumbers: [1, 2] });
     expect(refusalDetailOf(() => applied(board, { kind: 'pipeline-rollback', versionNumber: 2 }))).toEqual({ reason: 'rollback-to-the-applied-version', versionNumber: 2 });
+  });
+});
+
+describe('a setup beside the one draft', () => {
+  const UPDATE_OPENING = {
+    mode: 'update', billing: null, agent: EXAMPLE_PIPELINE_AGENT, replacesUnreadablePipeline: false, mainConstitution: null, storedAnnotations: []
+  } as const;
+
+  test('opens only where the draft has no changes, and drops a draft with none in the same hold', () => {
+    const withChanges = boardWithAppliedVersions([pipelineVersionFixture()]);
+    applied(withChanges.board, SWITCH_REVIEW_ON);
+    expect(refusalDetailOf(() => withChanges.board.openSetup(UPDATE_OPENING, CHANGED_AT))).toEqual({ reason: 'pipeline-draft-open', changeCount: 1 });
+    expect(withChanges.board.pipelineSetup()).toBeNull();
+
+    const unchanged = boardWithAppliedVersions([pipelineVersionFixture()]);
+    applied(unchanged.board, SWITCH_REVIEW_ON);
+    applied(unchanged.board, { kind: 'pipeline-edit', revision: 1, edits: [{ kind: 'set-review-phase', enabled: false }] });
+    unchanged.board.openSetup(UPDATE_OPENING, CHANGED_AT);
+    expect(unchanged.board.pipelineSetup()?.setupId).toBe('S1');
+    expect(unchanged.board.pipelineDraft()).toBeNull();
   });
 });
 

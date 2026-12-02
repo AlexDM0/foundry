@@ -5,10 +5,15 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { UnreadablePipelineReading }                       from '../../adapters/pipeline/PipelineFile.ts';
-import type { Job }                                             from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord }                                       from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                                        from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { UnreadablePipelineReading } from '../../adapters/pipeline/PipelineFile.ts';
+import type { Job }                       from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }                 from '../../domain/tracker-model/@types/LogRecord.ts';
+import {
+  PIPELINE_DEFINITION_FORMAT_VERSION,
+  PIPELINE_DRAFT_FORMAT_VERSION,
+  type Pipeline,
+  type PipelineDraftRecord
+} from '../../domain/tracker-model/@types/Pipeline.ts';
 import { Board }                                                from '../../domain/tracker-model/Board.ts';
 import { createLogger }                                         from '../../domain/tracker-model/Logger.ts';
 import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
@@ -171,6 +176,41 @@ describe('the gate kinds on a readable pipeline', () => {
 
     expect(refused).toEqual({ reason: 'names-more-than-one-gate', name: 'types', gateIds: ['gate-1', 'gate-3'] });
     expect(board.pipelineRecordWrites().appliedVersion).toBeNull();
+  });
+
+  test('a verb on a draft made on an earlier version is refused, even one that leaves the draft as its base, and the draft stays', () => {
+    const first = pipelineVersionOf(structuredClone(STORED_PIPELINE));
+    const second = { ...structuredClone(first), versionNumber: 2 };
+    second.definition.reviewPhase.enabled = !first.definition.reviewPhase.enabled;
+    const [typesGate] = first.definition.gates;
+    const draftDefinition = structuredClone(first.definition);
+    if (typesGate !== undefined) draftDefinition.gates.push({ ...typesGate, gateId: 'gate-9', name: 'lint' });
+    const draft: PipelineDraftRecord = {
+      formatVersion:           PIPELINE_DRAFT_FORMAT_VERSION,
+      definitionFormatVersion: PIPELINE_DEFINITION_FORMAT_VERSION,
+      purpose:                 'edit',
+      baseVersionNumber:       1,
+      revision:                1,
+      identifiersIssued:       { ...first.identifiersIssued, gates: 9 },
+      definition:              draftDefinition,
+      changes:                 [{
+        changeNumber: 1, by: 'user', through: 'api', editKinds: ['define-gate'], rows: [], at: CHANGED_AT
+      }],
+    };
+    const { board } = boardWithAppliedVersions([first, second], {
+      pipelineRecords: {
+        versionsReading:      { verdict: 'readable', versions: [first, second] },
+        draftReading:         { verdict: 'readable', draft },
+        boardSettingsReading: { verdict: 'absent' },
+      },
+    });
+
+    const removal: ControlCommand = { kind: 'pipeline-gate-remove', name: 'lint' };
+    const refused = refusalDetailOf(() => ControlService.apply(removal, changeOf({ board }, null), ECHOED_CONTROL_CONTEXT));
+
+    expect(refused).toEqual({ reason: 'pipeline-draft-base-stale', baseVersionNumber: 1, appliedVersionNumber: 2 });
+    expect(board.pipelineRecordWrites().draft).toEqual({ write: 'unchanged' });
+    expect(board.pipelineDraft()).toEqual(draft);
   });
 });
 

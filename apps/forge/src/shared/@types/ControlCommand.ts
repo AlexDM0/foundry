@@ -238,8 +238,11 @@ export type ControlCommand =
   | { kind: 'pipeline-update' }
   /** Drops the draft and its changes. */
   | { kind: 'pipeline-discard' }
-  /** Applies an earlier version's definition as the next version; an open draft is dropped. */
-  | { kind: 'pipeline-rollback'; versionNumber: number }
+  /**
+   * Applies an earlier version's definition as the next version. A draft with changes is dropped only with `discardsDraft`, which a client
+   * sends once it warned of the drop; else the rollback is refused.
+   */
+  | { kind: 'pipeline-rollback'; versionNumber: number; discardsDraft?: boolean }
   /** Opens an update record on the stored pipeline. */
   | { kind: 'pipeline-update-start' }
   /** Typed edits, each addressed by its target. */

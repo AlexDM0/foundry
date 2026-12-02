@@ -107,7 +107,6 @@ import type {
 } from './@types/LogRecord.ts';
 import type { QuestionOptionNotes } from './@types/OptionConsequences.ts';
 import {
-  type AppliedThrough,
   type BoardSettingsRecord,
   PIPELINE_DEFINITION_FORMAT_VERSION,
   type Pipeline,
@@ -180,56 +179,61 @@ import {
   type MergeTargetOf,
   type TicketAwaitingGreen
 }                                              from './AirlockClaims.ts';
-import { BoardRecords, noStoredPipelineRecords }                               from './BoardRecords.ts';
-import { type BoardRefusalDetail }                                             from './BoardRefusal.ts';
-import { Decisions }                                                           from './Decisions.ts';
-import { DispatchQueries }                                                     from './DispatchQueries.ts';
-import { DisplayQueries }                                                      from './DisplayQueries.ts';
-import { DraftContents }                                                       from './DraftContents.ts';
-import { Drafts }                                                              from './Drafts.ts';
-import { Epics }                                                               from './Epics.ts';
-import { Findings }                                                            from './Findings.ts';
-import { GateProfiles }                                                        from './GateProfiles.ts';
-import { IncidentMoves }                                                       from './IncidentMoves.ts';
-import type { IncidentEscalation }                                             from './Incidents.ts';
-import { Incidents }                                                           from './Incidents.ts';
-import { IntakeCloses }                                                        from './IntakeCloses.ts';
-import { JobControls }                                                         from './JobControls.ts';
-import type { JobMoveOptions, SteppedJobState }                                from './Jobs.ts';
-import { Jobs }                                                                from './Jobs.ts';
-import type { Logger }                                                         from './Logger.ts';
-import { MergeQueueMarks }                                                     from './MergeQueueMarks.ts';
-import { MoveOffers, type JobOffers, type TicketOffers }                       from './MoveOffers.ts';
-import { type DefinitionProblemOf, type DraftApplication, PipelineDraftMoves } from './PipelineDraftMoves.ts';
-import { PipelineSetupApplies }                                                from './PipelineSetupApplies.ts';
-import { PipelineSetupChecks }                                                 from './PipelineSetupChecks.ts';
-import { PipelineSetupConstitutions }                                          from './PipelineSetupConstitutions.ts';
-import { PipelineSetupDraftEdits }                                             from './PipelineSetupDraftEdits.ts';
-import { PipelineSetupRecord }                                                 from './PipelineSetupRecord.ts';
-import { PipelineSetups }                                                      from './PipelineSetups.ts';
-import { PlaybookMoves }                                                       from './PlaybookMoves.ts';
-import { ReviewBars }                                                          from './ReviewBars.ts';
-import type { ReviewStatisticsReport }                                         from './ReviewStatistics.ts';
-import { ReviewStatistics }                                                    from './ReviewStatistics.ts';
-import { TaskRows }                                                            from './TaskRows.ts';
-import { TicketClaims }                                                        from './TicketClaims.ts';
-import { TicketDependencies }                                                  from './TicketDependencies.ts';
-import { TicketDocuments }                                                     from './TicketDocuments.ts';
-import type { TicketEdit, TicketEdited }                                       from './TicketEdits.ts';
-import { TicketEdits }                                                         from './TicketEdits.ts';
-import { TicketForecasts }                                                     from './TicketForecasts.ts';
-import { TicketLinks }                                                         from './TicketLinks.ts';
-import { TicketMoves }                                                         from './TicketMoves.ts';
-import { TicketSettings }                                                      from './TicketSettings.ts';
-import { TokenCredits }                                                        from './TokenCredits.ts';
-import { TrackerChanges }                                                      from './TrackerChanges.ts';
-import { Tracks }                                                              from './Tracks.ts';
-import { DEFAULT_TICKET_WRITING_ROUTE, NO_IDENTIFIERS_ISSUED }                 from './constants/PipelineDefaults.ts';
-import type { MergeForecast }                                                  from './utils/MergeQueueUtil.ts';
-import { OptionConsequencesUtil }                                              from './utils/OptionConsequencesUtil.ts';
-import { PipelineDefinitionOfPipelineUtil }                                    from './utils/PipelineDefinitionOfPipelineUtil.ts';
-import { PipelineDefinitionUtil }                                              from './utils/PipelineDefinitionUtil.ts';
-import { PipelineUtil }                                                        from './utils/PipelineUtil.ts';
+import { BoardRecords, noStoredPipelineRecords }         from './BoardRecords.ts';
+import { type BoardRefusalDetail }                       from './BoardRefusal.ts';
+import { Decisions }                                     from './Decisions.ts';
+import { DispatchQueries }                               from './DispatchQueries.ts';
+import { DisplayQueries }                                from './DisplayQueries.ts';
+import { DraftContents }                                 from './DraftContents.ts';
+import { Drafts }                                        from './Drafts.ts';
+import { Epics }                                         from './Epics.ts';
+import { Findings }                                      from './Findings.ts';
+import { GateProfiles }                                  from './GateProfiles.ts';
+import { IncidentMoves }                                 from './IncidentMoves.ts';
+import type { IncidentEscalation }                       from './Incidents.ts';
+import { Incidents }                                     from './Incidents.ts';
+import { IntakeCloses }                                  from './IntakeCloses.ts';
+import { JobControls }                                   from './JobControls.ts';
+import type { JobMoveOptions, SteppedJobState }          from './Jobs.ts';
+import { Jobs }                                          from './Jobs.ts';
+import type { Logger }                                   from './Logger.ts';
+import { MergeQueueMarks }                               from './MergeQueueMarks.ts';
+import { MoveOffers, type JobOffers, type TicketOffers } from './MoveOffers.ts';
+import {
+  type DefinitionProblemOf,
+  type DraftApplication,
+  type DraftRollback,
+  PipelineDraftMoves
+} from './PipelineDraftMoves.ts';
+import { PipelineSetupApplies }                                from './PipelineSetupApplies.ts';
+import { PipelineSetupChecks }                                 from './PipelineSetupChecks.ts';
+import { PipelineSetupConstitutions }                          from './PipelineSetupConstitutions.ts';
+import { PipelineSetupDraftEdits }                             from './PipelineSetupDraftEdits.ts';
+import { PipelineSetupRecord }                                 from './PipelineSetupRecord.ts';
+import { PipelineSetups }                                      from './PipelineSetups.ts';
+import { PlaybookMoves }                                       from './PlaybookMoves.ts';
+import { ReviewBars }                                          from './ReviewBars.ts';
+import type { ReviewStatisticsReport }                         from './ReviewStatistics.ts';
+import { ReviewStatistics }                                    from './ReviewStatistics.ts';
+import { TaskRows }                                            from './TaskRows.ts';
+import { TicketClaims }                                        from './TicketClaims.ts';
+import { TicketDependencies }                                  from './TicketDependencies.ts';
+import { TicketDocuments }                                     from './TicketDocuments.ts';
+import type { TicketEdit, TicketEdited }                       from './TicketEdits.ts';
+import { TicketEdits }                                         from './TicketEdits.ts';
+import { TicketForecasts }                                     from './TicketForecasts.ts';
+import { TicketLinks }                                         from './TicketLinks.ts';
+import { TicketMoves }                                         from './TicketMoves.ts';
+import { TicketSettings }                                      from './TicketSettings.ts';
+import { TokenCredits }                                        from './TokenCredits.ts';
+import { TrackerChanges }                                      from './TrackerChanges.ts';
+import { Tracks }                                              from './Tracks.ts';
+import { DEFAULT_TICKET_WRITING_ROUTE, NO_IDENTIFIERS_ISSUED } from './constants/PipelineDefaults.ts';
+import type { MergeForecast }                                  from './utils/MergeQueueUtil.ts';
+import { OptionConsequencesUtil }                              from './utils/OptionConsequencesUtil.ts';
+import { PipelineDefinitionOfPipelineUtil }                    from './utils/PipelineDefinitionOfPipelineUtil.ts';
+import { PipelineDefinitionUtil }                              from './utils/PipelineDefinitionUtil.ts';
+import { PipelineUtil }                                        from './utils/PipelineUtil.ts';
 
 export interface BoardInput {
   progress:                     TrackerProgress;
@@ -398,7 +402,7 @@ export class Board {
     this.mergeQueueMarks    = new MergeQueueMarks(this.records);
     this.decisionRules      = new Decisions(this.records);
     this.airlockClaims    = new AirlockClaims(this.records, this.jobRules, this.mergeQueueMarks);
-    this.pipelineSetups     = new PipelineSetups(this.records, this.setupRecord, this.trackerChanges, this.jobRules);
+    this.pipelineSetups     = new PipelineSetups(this.records, this.setupRecord, this.trackerChanges, this.jobRules, this.pipelineDraftMoves);
     this.setupConstitutions = new PipelineSetupConstitutions(this.records, this.setupRecord);
     this.setupDraftEdits    = new PipelineSetupDraftEdits(this.records, this.setupRecord);
     this.setupChecks        = new PipelineSetupChecks(this.records, this.setupRecord);
@@ -1550,9 +1554,9 @@ export class Board {
     return this.pipelineDraftMoves.updatePipeline(application, at);
   }
 
-  /** Applies an earlier version's definition as the next version and drops an open draft; no board document changes. */
-  rollBackPipeline(versionNumber: number, through: AppliedThrough, at: string): PipelineVersionApplied {
-    return this.pipelineDraftMoves.rollBack(versionNumber, through, at);
+  /** Applies an earlier version's definition as the next version; a draft with changes is dropped only when warned of. No board document changes. */
+  rollBackPipeline(versionNumber: number, rollback: DraftRollback, at: string): PipelineVersionApplied {
+    return this.pipelineDraftMoves.rollBack(versionNumber, rollback, at);
   }
 
   /** The open setup record; `null` when none is open or the stored one could not be read. */

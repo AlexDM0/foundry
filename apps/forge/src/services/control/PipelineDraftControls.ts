@@ -73,8 +73,10 @@ function discardDraft(_command: CommandOf<'pipeline-discard'>, change: BoardTran
 
 function rollBack(command: CommandOf<'pipeline-rollback'>, change: BoardTransaction, context: ControlContext): PipelineVersionApplied {
   const versionNumber = wholeNumberFieldOf(command, 'versionNumber', 1);
+  const discardsDraft = fieldOf(command, 'discardsDraft') ?? false;
+  if (typeof discardsDraft !== 'boolean') refuseMalformedSetupCommand(command.kind, 'discardsDraft');
   requireReadablePipeline(change);
-  return change.board.rollBackPipeline(versionNumber, commandChannelOf(context), change.at);
+  return change.board.rollBackPipeline(versionNumber, { through: commandChannelOf(context), discardsDraft }, change.at);
 }
 
 export const PIPELINE_DRAFT_CONTROLS = {
