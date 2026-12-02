@@ -64,7 +64,38 @@ whole; **(hot, X in stage 1)** a hot file that 0.E changes in stage 0 and packag
 
 ## Left unchanged
 
-Empty until 0.E fills it.
+The five searches, run again at 0.E's end, find 90 files. None reads an entity, a crossing stage or a proto-track's gate
+set; each is one of these.
+
+- **Another sense of the word.** `entity` as the JSON object a command prints: `apps/forge/cli/utils/OutputUtil.ts`
+  (`printEntity`, `printEntityThenNextLine`), `ProgramAnswerUtil.ts` and the command files that call them under
+  `apps/forge/cli/` (`crash-log/`, `decisions/`, `dispatch/`, `drafts/`, `epics/`, `gates/GatePipelineVerbs.ts`,
+  `hephaestus/` (`HephaestusForeground.ts`, `HephaestusStop.ts`, `PauseCommand.ts`, `RestartCommand.ts`,
+  `StopCommand.ts`, `TalosRestartCommand.ts`, `UnpauseCommand.ts`), `incidents/`, `intake/`, `jobs/`, `measurement/`,
+  `merges/`, `pipeline/` (`AdviseCommand.ts`, `PipelineApply.ts`, `SetupCommandLine.ts`), `tickets/`, `tracking/`,
+  `tracks/`, `RecordedIncidentMove.ts`). HTML entities: `apps/gaia/src/lib/markdown-render/MarkdownRenderer.ts` and its
+  spec. A crossing of lines or edges: `apps/forge/src/lib/local-endpoint/LocalEndpoint.contract.integration.spec.ts`,
+  `apps/gaia/page/board/views/waves/WavesModel.ts`, `WavesView.tsx`. A planted comment naming a ticket id:
+  `apps/forge/architecture/CommentRuns.spec.ts`, `apps/gaia/architecture/CommentRuns.spec.ts`.
+- **The refusal of an older format.** What an earlier release stored is refused or kept as an unknown key, and these
+  name the retired keys to hold that: `apps/forge/src/adapters/pipeline/PipelineFile.ts` (`RETIRED_KEYS`) and its spec,
+  `apps/forge/cli/OlderPipelineRefusal.spec.ts`, `PipelineSetupFile.spec.ts`, `GateProfilesFile.spec.ts`,
+  `UnreadablePipelineGate.spec.ts`, `LocalFilesBoardStore.spec.ts`, `DraftDocumentUtil.spec.ts`,
+  `ProgressFileMappingUtil.spec.ts`, `ProgressFileMappingUtil.jobs.spec.ts`, `SetupPayloadSchemas.spec.ts`,
+  `PipelineDraftEditUtil.spec.ts`, `BoardPipelineMappingUtil.spec.ts` (no `entities` key reaches the board),
+  `apps/forge/src/adapters/log/FrozenLogProblems.json` (a dropped retired field), and Gaia's
+  `BoardCommandIngestion.spec.ts` (a retired edit is refused).
+- **Frozen at an earlier version.** `apps/forge/cli/FrozenInstalledSurface.json` keeps the surface of every earlier
+  install version, which is never deleted; `apps/forge/cli/hephaestus/HephaestusBuildJob.spec.ts` names the commit
+  before entities as the base of its frozen table, which holds with no amendment.
+- **History and the version raise.** `apps/forge/docs/cli.md` (the older-pipeline refusal),
+  `apps/forge/docs/reference/hephaestus-api.md` (the 5.0 and 6.0 history), `apps/gaia/docs/contracts.md` (Gaia 4.6 and
+  4.7), `apps/gaia/docs/forge-requirements.md` (the status of forge 6.0),
+  `packages/forge-contracts/constants/ForgeCompatibilityRegistry.ts` (`SINGLE_PIPELINE_FORGE`) and its spec
+  (`LAST_FORGE_WITH_ENTITIES`).
+- **Background research.** `apps/forge/docs/README.md` links the monorepo entities research, which stays as written, as
+  `apps/forge/docs/research/compounding/data-and-improvements.md` does; `apps/gaia/docs/design/pipeline.md` is not 0.E's
+  (`lines/0-E-unowned.md`).
 
 ## The files, by folder
 

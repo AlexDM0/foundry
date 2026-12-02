@@ -38,3 +38,46 @@ here: the package, the question, the options, the reading built, and why.
   same calls elsewhere: the table holds distinct calls per point. The planted cases of `FrozenRouteTable.spec.ts` show a
   lost and a changed call failing; the mutations shown live were an added call, a changed closed value, a changed
   status and an added record.
+
+## 0.E
+
+- **The version raise.** Options: raise every endpoint the board's entity keys touched (board, commands, monitor,
+  events); raise only the board. Built: forge's system version 6.0, minimum 6.0, and only the board's path, `v5` to `v6`
+  from 6.0. Why: the commands only lose optional keys a 6.0 client never sends, and a sent one is passed over; the
+  monitor's entity keys were add-on keys, and the events carry no entity, so these keep their versions as forge 5.0 kept
+  theirs. Gaia supports 6.0 and raises its own page contracts as 4.6 did: `gaiaBoard` 4 to 5, `gaiaBoardCommand` 3 to 4,
+  and its system version 4.6 to 4.7.
+- **A stored `pipeline.json` of version 5 with `entities` or `tracks`.** Built: read as `older` and refused with the
+  older-pipeline wording, the file left as it was; the pipeline version stays 5. Why: a pipeline of this version
+  without those keys is today's pipeline, so a version raise would refuse every board's pipeline for no change.
+- **The pipeline setup record.** Built: `formatVersion` 5; a record of format 4 is refused as an older format and set
+  up again. Why: its draft, steps and refusals held entities and tracks, and stored formats are not migrated before 1.0.
+- **`log.jsonl` written by a forge with entities.** Built: a record of a retired kind (`entity-assigned`,
+  `need-declared`, `stage-started`, `seal-set`, `seal-lifted`, `package-return`, `dependent-fix-filed`) makes the log
+  unreadable; a retired field on a kind still logged (`entity`, `stage`, `entitiesToAssign`, a gate run's `track`) is
+  dropped on read. Why: an unknown kind is the older-format rule; a dropped field changes no meaning of its record.
+- **`progress.json` written by a forge with entities.** Built: a decision of a retired kind or a job outcome
+  `needs-declared`, `refused` or `package-return` makes the file unreadable; the retired keys on rows and jobs
+  (`entity`, `stage`, `needs`, `homeEntity`, `dependentsFixedOnTrack`) are kept as unknown keys and written back. Why:
+  the file keeps unknown keys by design, and a retired kind would otherwise read as a value no reader knows.
+- **Drafts, tickets, `start.json`, `airlock-facts.json` and `gate-profiles.json`.** Built: they keep their versions; a
+  draft's or ticket's `entity` and `crosses` stay as unknown keys, written back byte for byte; `airlock-facts.json` keeps
+  `conflictedFiles` alone; a gate profile run stored with `entity` or `track` reads as malformed. Why: each change only
+  drops keys, and a profile run of an entity names a gate set that no longer exists.
+- **A proto-track.** Built: it stays a track kind and runs the board's gates, as a normal track does; its own gate set,
+  its level of the pipeline and the draft edit `within-track` go. A track landing's merged-tree pass is still requeued
+  (`gate-set-changed`) when the board's merge gates changed while it ran. Why: decision 139 removes the gate set and
+  keeps tracks; the requeue guards the board's set now that the track runs it.
+- **A conflict resolution's settlement.** Built: it reads no kept Airlock facts; an unreadable facts file matters only to
+  the Airlock agent's first message. Why: the kept facts carried only what a crossing ticket's stages needed.
+- **A draft ticket on a board that has a pipeline.** Built: `ticket-ready` is offered to a draft as soon as it reads
+  ready, as on a board without entities before. Why: the only refusal in its way was `ticket-without-entity`.
+- **The constitution commit's list of files.** Built: the commit keeps its list, which now always holds
+  `CONSTITUTION.md` alone; its spec keeps a second file under a neutral name. Why: narrowing it to one file is a
+  refactor beyond taking entities out, and the list costs nothing.
+- **The fake builder of a scratch board.** Built: it commits a line in its working folder only, its handoff says so.
+  Why: the folders it wrote beside it were the homes and whitelisted packages of an entity.
+- **The recording of a forge from before system versions.** Built: `hephaestus-fetch-versions` is retaken with a
+  scratch clone of `202fd249b^`, forge's last commit at the repository root, install version 28, before system
+  versions. Why: the clone the earlier recording named (code `018612099a0a`) is not in this repository's history.
+
