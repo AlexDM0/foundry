@@ -3,6 +3,9 @@
  * artboards and their fixtures"), so a spec reads `pipelineBoardStateOf('A2-question-open')` and no view keeps fixtures of its own.
  * Test-only.
  */
+import { act }           from '@testing-library/react';
+import { createElement } from 'react';
+
 import type { BoardAgentDocument, BoardPipelineAgentDocument } from '../../@types/board/BoardAgentDocuments.ts';
 import type { BoardDocument, BoardUsageWindowDocument }        from '../../@types/board/BoardDocument.ts';
 import type {
@@ -29,6 +32,14 @@ import type {
   BoardSetupQuestionDocument,
   BoardSetupRecordDocument
 } from '../../@types/board/BoardPipelineDocuments.ts';
+import type {
+  BoardGateDefinitionDocument,
+  BoardPipelineRecordDefinitionDocument,
+  BoardPipelineRecordDocument,
+  BoardPipelineVersionDocument,
+  BoardPipelineVersionReadingDocument,
+  BoardPipelineVersionsDocument
+} from '../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardTicketDocument } from '../../@types/board/BoardTicketDocuments.ts';
 import type {
   BoardDerivedSettingsSource,
@@ -42,7 +53,10 @@ import type {
   BoardTicketWritingRoute
 } from '../../@types/board/BoardVocabulary.ts';
 import type { ProfileLogFollower, TranscriptFollower } from '../@types/BoardServices.ts';
+import type { PipelineRecordClient }                   from '../api/PipelineRecordClient.ts';
 import type { BoardClock }                             from '../shared/BoardClock.ts';
+import { PipelineView }                                from '../views/pipeline/PipelineView.tsx';
+import { PipelineRecordReaderContext }                 from '../views/pipeline/view/PipelineRecordReading.ts';
 import {
   EXAMPLE_AGENT_TOOLS,
   EXAMPLE_NOT_LAUNCHED,
@@ -56,6 +70,8 @@ import {
   examplePageTicketFacts,
   exampleTicket
 } from './BoardStateFixture.ts';
+import { fakeControls, type FakeControls } from './FakeControls.ts';
+import { onBoard }                         from './OnBoard.ts';
 
 export type PipelineFixtureName =
   | 'A0'
@@ -106,7 +122,12 @@ export type PipelineFixtureName =
   | 'profile-stopped'
   | 'profile-passed'
   | 'header-both-usage-windows'
-  | 'header-no-usage-windows';
+  | 'header-no-usage-windows'
+  | 'view-mode'
+  | 'view-mode-with-draft'
+  | 'view-mode-review-off'
+  | 'view-mode-unreadable'
+  | 'view-mode-after-setup';
 
 export const PIPELINE_FIXTURE_SETUP_ID = 'S1';
 
@@ -788,6 +809,169 @@ function pipelineBoardState(pipelineChanges: Partial<BoardPipelineFactsDocument>
   });
 }
 
+/** The pipeline record's gates of Example Storefront, defined once and placed per gate step. */
+const RECORD_GATES: readonly BoardGateDefinitionDocument[] = [
+  ['gate-1', 'lint', 'biome check .'],
+  ['gate-2', 'typecheck', 'tsc -b'],
+  ['gate-3', 'test', 'bun test --bail'],
+  ['gate-4', 'e2e', 'playwright test'],
+].map(([gateId, name, command]) => ({
+  gateId:                gateId as BoardGateDefinitionDocument['gateId'],
+  name:                  name ?? '',
+  folder:                null,
+  command:               command ?? '',
+  fixCommand:            null,
+  network:               gateId === 'gate-4' ? { kind: 'reaches', domains: ['staging.example.com'] } : { kind: 'does-not-reach' },
+  writesOutsideWorktree: [],
+  definedBy:             [],
+  forgeOnly:             false,
+}));
+
+const RECORD_THRESHOLD_LINES = 750;
+
+/** Example Storefront's pipeline as version 3 holds it: spec, then plan, every approval on, Review on, User approving the code. */
+export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefinitionDocument> = {}): BoardPipelineRecordDefinitionDocument {
+  const agentStep = (name: string) => ({ name, model: 'opus', effort: 'high' } as const);
+  return {
+    ticketPhase: {
+      route:          'spec-then-plan',
+      spec:           agentStep('Spec'),
+      specApproval:   { name: 'Approve the spec', enabled: true },
+      plan:           agentStep('Plan'),
+      planApproval:   { name: 'Approve the plan and test criteria', enabled: true },
+      ticket:         agentStep('Ticket'),
+      ticketApproval: { name: 'Approve the ticket', enabled: true },
+    },
+    buildPhase:  { builder: agentStep('Builder'), buildGates: { name: 'Build gates', placedGateIds: ['gate-1', 'gate-2', 'gate-3'] } },
+    reviewPhase: {
+      enabled:     true,
+      reviewGates: { name: 'Review gates', placedGateIds: ['gate-2', 'gate-3'] },
+      reviewer:    agentStep('Reviewer'),
+      reReview:    { ...agentStep('Re-review'), thresholdLines: RECORD_THRESHOLD_LINES },
+    },
+    mergePhase: {
+      codeApprover: 'you-approve-the-code',
+      codeApproval: { name: 'Approve the code' },
+      airlockMerge: { name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-3', 'gate-4'], reReviewAfterConflictThresholdLines: RECORD_THRESHOLD_LINES },
+    },
+    gates:        RECORD_GATES,
+    prepareSteps: [{
+      prepareStepId: 'prepare-1', name: 'install', folder: null, command: 'bun install', network: { kind: 'does-not-reach' },
+    }],
+    ...changes,
+  };
+}
+
+/** Version 1 ran a ticket on the one-ticket route; version 2 merged without e2e; version 3, applied today, is the definition above. */
+const BASE_DEFINITION = exampleRecordDefinition();
+
+const VERSION_DEFINITIONS: Readonly<Record<number, BoardPipelineRecordDefinitionDocument>> = {
+  1: exampleRecordDefinition({ ticketPhase: { ...BASE_DEFINITION.ticketPhase, route: 'single-ticket' } }),
+  2: exampleRecordDefinition({ mergePhase: { ...BASE_DEFINITION.mergePhase, airlockMerge: { ...BASE_DEFINITION.mergePhase.airlockMerge, placedGateIds: ['gate-2', 'gate-3'] } } }),
+  3: BASE_DEFINITION,
+};
+
+function recordVersion(
+  versionNumber: number,
+  appliedAt: string,
+  application: BoardPipelineVersionDocument['application'],
+): BoardPipelineVersionDocument {
+  return {
+    versionNumber, appliedAt, application, appliedThrough: 'api', rolledBackTo: null, definition: VERSION_DEFINITIONS[versionNumber] ?? exampleRecordDefinition(),
+  };
+}
+
+const RECORD_VERSIONS: readonly BoardPipelineVersionDocument[] = [
+  recordVersion(1, '2026-11-03T14:05:00+00:00', 'apply-pipeline'),
+  recordVersion(2, '2026-11-10T11:40:00+00:00', 'update-pipeline'),
+  recordVersion(3, '2026-11-12T08:30:00+00:00', 'update-pipeline'),
+];
+
+/** The newest of the record's three versions, which a board with a record applies. */
+const APPLIED_RECORD_VERSION: BoardPipelineVersionDocument = RECORD_VERSIONS[RECORD_VERSIONS.length - 1] ?? RECORD_VERSIONS[0] as BoardPipelineVersionDocument;
+
+/** What `PipelineRecordClient.readVersions` reads of the record: its three versions, the third applied. */
+export const PIPELINE_VERSIONS_FIXTURE: BoardPipelineVersionsDocument = {
+  readingVerdict:       'readable',
+  versions:             RECORD_VERSIONS.map(({ definition, ...summary }) => summary),
+  appliedVersionNumber: APPLIED_RECORD_VERSION.versionNumber,
+};
+
+/** What `PipelineRecordClient.readVersion` reads of the record for a number: that version, or a malformed reading for a number with none. */
+export function pipelineVersionReadingOf(versionNumber: number): BoardPipelineVersionReadingDocument {
+  const version = RECORD_VERSIONS.find((candidate) => candidate.versionNumber === versionNumber);
+  return version === undefined ? { readingVerdict: 'malformed', reason: `version ${String(versionNumber)} has no file` } : { readingVerdict: 'readable', version };
+}
+
+/** A stand-in for the relay's reads of the record: the fixture's versions, and each version by its number, noting each number read. */
+export function fakePipelineRecordClient(versions: BoardPipelineVersionsDocument = PIPELINE_VERSIONS_FIXTURE): PipelineRecordClient & { readonly readVersionNumbers: number[] } {
+  const readVersionNumbers: number[] = [];
+  return {
+    readVersionNumbers,
+    readVersions: () => Promise.resolve({ verdict: 'read', reading: versions }),
+    readVersion:  (versionNumber) => {
+      readVersionNumbers.push(versionNumber);
+      return Promise.resolve({ verdict: 'read', reading: pipelineVersionReadingOf(versionNumber) });
+    },
+    readDraft: () => Promise.resolve({ verdict: 'read', reading: { readingVerdict: 'absent' } }),
+  };
+}
+
+export interface RenderedViewMode {
+  readonly controls: FakeControls;
+  readonly client:   ReturnType<typeof fakePipelineRecordClient>;
+}
+
+/** Lets the record's reads, which answer at once, reach the view. */
+export async function recordReadsSettled(): Promise<void> {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+/**
+ * The Pipeline view at `pipeline/<item>` under enabled controls on the fixture's board, reading the pipeline record from `client`, once the
+ * reads it makes as it opens have answered.
+ */
+export async function renderViewMode(facts: BoardDocument, item: string | null = null, client = fakePipelineRecordClient()): Promise<RenderedViewMode> {
+  const controls = fakeControls();
+  const view = createElement(PipelineView, { facts, route: { tab: 'pipeline', item }, ...pipelineViewServicesOf() });
+  controls.render(onBoard(createElement(PipelineRecordReaderContext, { value: () => client }, view)));
+  await recordReadsSettled();
+  return { controls, client };
+}
+
+const DRAWN_DRAFT_CHANGE_COUNT = 4;
+
+function pipelineRecordOf(version: BoardPipelineVersionDocument, draftChangeCount: number): BoardPipelineRecordDocument {
+  return {
+    appliedVersion: { readingVerdict: 'readable', version },
+    draft:          draftChangeCount === 0
+      ? { readingVerdict: 'absent' }
+      : {
+        readingVerdict: 'readable',
+        draft:          {
+          purpose: 'edit', baseVersionNumber: version.versionNumber, revision: draftChangeCount, changeCount: draftChangeCount, differs: true,
+        },
+      },
+  };
+}
+
+/** A board whose applied pipeline is the record's `version`, with a draft of `draftChangeCount` changes or none. */
+function viewModeState(version: BoardPipelineVersionDocument, draftChangeCount: number): BoardDocument {
+  return pipelineBoardState({ record: pipelineRecordOf(version, draftChangeCount), applied: APPLIED_PIPELINE });
+}
+
+/** The board just after its setup was applied at `appliedAt`: version 1, on the one-ticket route, with no draft. */
+export function boardJustAppliedAt(appliedAt: string): BoardDocument {
+  const [firstVersion = APPLIED_RECORD_VERSION] = RECORD_VERSIONS;
+  return viewModeState({ ...firstVersion, appliedAt }, 0);
+}
+
+/** A moment twenty seconds before the pipeline specs' clock, at which `view-mode-after-setup` applied its version 1. */
+const JUST_APPLIED_AT = '2026-11-12T09:29:40+00:00';
+
 function setupState(
   record: BoardSetupRecordDocument,
   factChanges: Partial<BoardPipelineSetupDocument> = {},
@@ -1214,6 +1398,21 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
     },
   ]),
   'header-no-usage-windows': () => usageState([]),
+  'view-mode':               () => viewModeState(APPLIED_RECORD_VERSION, 0),
+  'view-mode-with-draft':    () => viewModeState(APPLIED_RECORD_VERSION, DRAWN_DRAFT_CHANGE_COUNT),
+  'view-mode-review-off':    () => viewModeState({
+    ...APPLIED_RECORD_VERSION,
+    definition: exampleRecordDefinition({
+      ticketPhase: { ...exampleRecordDefinition().ticketPhase, specApproval: { name: 'Approve the spec', enabled: false } },
+      reviewPhase: { ...exampleRecordDefinition().reviewPhase, enabled: false },
+      mergePhase:  { ...exampleRecordDefinition().mergePhase, codeApprover: 'airlock-only' },
+    }),
+  }, 0),
+  'view-mode-unreadable': () => pipelineBoardState({
+    record:  { appliedVersion: { readingVerdict: 'malformed', reason: 'versions/3.json: gates[1] has no command' }, draft: { readingVerdict: 'absent' } },
+    applied: APPLIED_PIPELINE,
+  }),
+  'view-mode-after-setup': () => boardJustAppliedAt(JUST_APPLIED_AT),
 };
 
 /** A live board running the applied pipeline, its flow drawn with no change. */

@@ -1,0 +1,360 @@
+/**
+ * View mode's model, pure: the phases and rows a version's definition draws, read only, with each row's Details; the footer's note; the
+ * earlier versions the menu offers; the strip of an earlier version and its rollback question; and the routes of an earlier version.
+ */
+import { PAGE_CONTRACT_VERSIONS }    from '../../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument } from '../../../../@types/board/BoardCommandDocument.ts';
+import type {
+  BoardGateIdDocument,
+  BoardPipelineDraftStandingDocument,
+  BoardPipelineRecordDefinitionDocument,
+  BoardPipelineVersionSummaryDocument,
+  BoardPipelineVersionsDocument
+} from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { BoardAgentEffort, BoardAgentModel } from '../../../../@types/board/BoardVocabulary.ts';
+import type { BoardRoute }                        from '../../../../shared/BoardRouter.ts';
+import { MILLISECONDS_PER_MINUTE }                from '../../../../shared/constants/TimeUnits.ts';
+import { TimeUtil, type TimestampSlices }         from '../../../utils/TimeUtil.ts';
+import type { PipelinePhase }                     from '../parts/PhaseArea.tsx';
+import type { PipelineRowKind }                   from '../parts/PipelineRow.tsx';
+
+/** A value of a row's Details: words, or gate names as mono chips with the words shown while there is none. */
+export type ViewRowDetailValue =
+  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'chips'; readonly chips: readonly string[]; readonly emptyText: string };
+
+export interface ViewRowDetail {
+  readonly label: string;
+  readonly value: ViewRowDetailValue;
+}
+
+export interface ViewRow {
+  /** Unique on the page: a step's key, or a fixed row's key with its phase. */
+  readonly rowKey:     string;
+  readonly name:       string;
+  /** The name its Details are called by: with its phase where the name repeats on the page. */
+  readonly detailName: string;
+  /** `null` is "Done on main". */
+  readonly kind:       PipelineRowKind | null;
+  readonly tag:        string | null;
+  readonly isOff:      boolean;
+  /** Empty for a row with no Details: "Done on main" and a step that is off. */
+  readonly details:    readonly ViewRowDetail[];
+}
+
+export interface ViewPhase {
+  readonly phase:   PipelinePhase;
+  readonly name:    string;
+  /** The phase's setting as quiet text, such as "Spec, then plan"; `null` for a phase with none. */
+  readonly setting: string | null;
+  /** A phase that is off is drawn as its one line. */
+  readonly isOff:   boolean;
+  readonly rows:    readonly ViewRow[];
+}
+
+export interface EarlierVersionItem {
+  readonly versionNumber: number;
+  readonly label:         string;
+  readonly description:   string;
+}
+
+/** What a stamp is shown against: the viewer's now, and the board's slices of a stamp. */
+export interface StampSurroundings {
+  readonly now:    Date;
+  readonly slices: TimestampSlices;
+}
+
+interface AgentStepSettings {
+  readonly name:   string;
+  readonly model:  BoardAgentModel;
+  readonly effort: BoardAgentEffort;
+}
+
+interface GateStepSettings {
+  readonly name:          string;
+  readonly placedGateIds: readonly BoardGateIdDocument[];
+}
+
+/** A row before its Details name is known; `phase` tells a repeated name apart. */
+interface PlacedRow extends Omit<ViewRow, 'detailName'> {
+  readonly phase: PipelinePhase;
+}
+
+const MODEL_WORDS: Readonly<Record<BoardAgentModel, string>> = {
+  haiku:  'Haiku',
+  sonnet: 'Sonnet',
+  opus:   'Opus',
+  fable:  'Fable',
+};
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+
+const PHASE_NAMES: Readonly<Record<PipelinePhase, string>> = {
+  ticket: 'Ticket',
+  build:  'Build',
+  review: 'Review',
+  merge:  'Merge',
+};
+
+const WORK_DONE_BY = 'Work done by';
+
+const OFF_WORD = 'Off';
+
+const MERGE_MAIN_INTO_THE_TREE = 'Merge main into the tree';
+
+const MERGE_MAIN_LINE = 'Merges main into the ticket\'s tree before the gates. A conflict goes to the builder.';
+
+const BUILDER_FIXES_THE_MERGE = 'Builder fixes the merge';
+
+const BUILDER_FIXES_THE_MERGE_LINE = 'The builder\'s own session, resumed. Set on Builder.';
+
+/** The one label of a row whose Details are one line. */
+const WHAT_IT_DOES = 'What it does';
+
+/** A version applied this long ago or less reads "just now". */
+const JUST_NOW_MILLISECONDS = MILLISECONDS_PER_MINUTE;
+
+const EARLIER_VERSION_ITEM_PREFIX = 'version/';
+
+const LIVE_ROUTE: BoardRoute = Object.freeze({ tab: 'pipeline', item: null });
+
+function textDetail(label: string, text: string): ViewRowDetail {
+  return { label, value: { kind: 'text', text } };
+}
+
+function agentWorkOf(step: AgentStepSettings): ViewRowDetail {
+  return textDetail(WORK_DONE_BY, `Agent · ${MODEL_WORDS[step.model]} · ${step.effort}`);
+}
+
+const BY_YOU = textDetail(WORK_DONE_BY, 'You');
+
+const BY_HEPHAESTUS = textDetail(WORK_DONE_BY, 'Hephaestus');
+
+function agentRow(rowKey: string, phase: PipelinePhase, step: AgentStepSettings): PlacedRow {
+  return {
+    rowKey, phase, name: step.name, kind: 'agent', tag: null, isOff: false, details: [agentWorkOf(step)],
+  };
+}
+
+/** An approval that is off stays in its place, muted and marked "Off", with no Details. */
+function approvalRow(rowKey: string, phase: PipelinePhase, step: { readonly name: string; readonly enabled?: boolean }): PlacedRow {
+  const isOff = step.enabled === false;
+  return {
+    rowKey, phase, name: step.name, kind: 'person', tag: isOff ? OFF_WORD : null, isOff, details: isOff ? [] : [BY_YOU],
+  };
+}
+
+function gateNamesOf(definition: BoardPipelineRecordDefinitionDocument, gateIds: readonly BoardGateIdDocument[]): string[] {
+  return gateIds.flatMap((gateId) => definition.gates.filter((gate) => gate.gateId === gateId).map((gate) => gate.name));
+}
+
+function gateStepRow(
+  rowKey: string,
+  phase: PipelinePhase,
+  step: GateStepSettings,
+  definition: BoardPipelineRecordDefinitionDocument,
+  laterDetails: readonly ViewRowDetail[] = [],
+): PlacedRow {
+  const gates: ViewRowDetail = { label: 'Gates', value: { kind: 'chips', chips: gateNamesOf(definition, step.placedGateIds), emptyText: 'None placed' } };
+  return {
+    rowKey, phase, name: step.name, kind: 'hephaestus', tag: null, isOff: false, details: [BY_HEPHAESTUS, gates, ...laterDetails],
+  };
+}
+
+function fixedRow(rowKey: string, phase: PipelinePhase, name: string, kind: PipelineRowKind, line: string): PlacedRow {
+  return {
+    rowKey: `${rowKey}-${phase}`, phase, name, kind, tag: null, isOff: false, details: [textDetail(WHAT_IT_DOES, line)],
+  };
+}
+
+function ticketRowsOf({ ticketPhase }: BoardPipelineRecordDefinitionDocument): PlacedRow[] {
+  if (ticketPhase.route === 'single-ticket') {
+    return [agentRow('ticket', 'ticket', ticketPhase.ticket), approvalRow('approve-the-ticket', 'ticket', ticketPhase.ticketApproval)];
+  }
+  return [
+    agentRow('spec', 'ticket', ticketPhase.spec),
+    approvalRow('approve-the-spec', 'ticket', ticketPhase.specApproval),
+    agentRow('plan', 'ticket', ticketPhase.plan),
+    approvalRow('approve-the-plan-and-test-criteria', 'ticket', ticketPhase.planApproval),
+  ];
+}
+
+function buildRowsOf(definition: BoardPipelineRecordDefinitionDocument): PlacedRow[] {
+  const { buildPhase } = definition;
+  return [
+    agentRow('builder', 'build', buildPhase.builder),
+    fixedRow('merge-main-into-the-tree', 'build', MERGE_MAIN_INTO_THE_TREE, 'hephaestus', MERGE_MAIN_LINE),
+    fixedRow('builder-fixes-the-merge', 'build', BUILDER_FIXES_THE_MERGE, 'agent', BUILDER_FIXES_THE_MERGE_LINE),
+    gateStepRow('build-gates', 'build', buildPhase.buildGates, definition),
+  ];
+}
+
+function reviewRowsOf(definition: BoardPipelineRecordDefinitionDocument): PlacedRow[] {
+  const { reviewPhase } = definition;
+  const { reReview } = reviewPhase;
+  const thresholdLines = String(reReview.thresholdLines);
+  return [
+    fixedRow('merge-main-into-the-tree', 'review', MERGE_MAIN_INTO_THE_TREE, 'hephaestus', MERGE_MAIN_LINE),
+    gateStepRow('review-gates', 'review', reviewPhase.reviewGates, definition),
+    agentRow('reviewer', 'review', reviewPhase.reviewer),
+    {
+      ...agentRow('re-review', 'review', reReview),
+      tag:     `If a fix is over ${thresholdLines} lines`,
+      details: [agentWorkOf(reReview), textDetail('Runs when', `A fix is over ${thresholdLines} lines`)],
+    },
+  ];
+}
+
+function mergeRowsOf(definition: BoardPipelineRecordDefinitionDocument): PlacedRow[] {
+  const { mergePhase, reviewPhase } = definition;
+  const { airlockMerge } = mergePhase;
+  const reReviewText = reviewPhase.enabled
+    ? `When the conflict fix is over ${String(airlockMerge.reReviewAfterConflictThresholdLines)} lines`
+    : 'Review is off for this board';
+  const approval = mergePhase.codeApprover === 'you-approve-the-code' ? [approvalRow('approve-the-code', 'merge', mergePhase.codeApproval)] : [];
+  const doneOnMain: PlacedRow = {
+    rowKey: 'done-on-main', phase: 'merge', name: 'Done on main', kind: null, tag: null, isOff: false, details: [],
+  };
+  return [...approval, gateStepRow('airlock-merge', 'merge', airlockMerge, definition, [textDetail('Re-review after a conflict', reReviewText)]), doneOnMain];
+}
+
+/** A row's Details name: its own, or with its phase where another row on the page has the same name. */
+function viewRowOf(placedRow: PlacedRow, placedRows: readonly PlacedRow[]): ViewRow {
+  const { phase, ...row } = placedRow;
+  const nameRepeats = placedRows.some((other) => other.rowKey !== row.rowKey && other.name === row.name);
+  return { ...row, detailName: nameRepeats ? `${row.name}, ${PHASE_NAMES[phase]}` : row.name };
+}
+
+/** The four phases of a definition in their fixed order, as view mode draws them; a phase that is off holds no row. */
+function phasesOf(definition: BoardPipelineRecordDefinitionDocument): ViewPhase[] {
+  const reviewIsOn = definition.reviewPhase.enabled;
+  const placedRows = [...ticketRowsOf(definition), ...buildRowsOf(definition), ...(reviewIsOn ? reviewRowsOf(definition) : []), ...mergeRowsOf(definition)];
+  const rowsOf = (phase: PipelinePhase): ViewRow[] => placedRows.filter((row) => row.phase === phase).map((row) => viewRowOf(row, placedRows));
+  const ticketSetting = definition.ticketPhase.route === 'single-ticket' ? 'Single ticket' : 'Spec, then plan';
+  const mergeSetting = definition.mergePhase.codeApprover === 'you-approve-the-code' ? 'You approve the code' : 'Airlock only';
+  return [
+    {
+      phase: 'ticket', name: PHASE_NAMES.ticket, setting: ticketSetting, isOff: false, rows: rowsOf('ticket'),
+    },
+    {
+      phase: 'build', name: PHASE_NAMES.build, setting: null, isOff: false, rows: rowsOf('build'),
+    },
+    {
+      phase: 'review', name: PHASE_NAMES.review, setting: reviewIsOn ? 'On' : OFF_WORD, isOff: !reviewIsOn, rows: rowsOf('review'),
+    },
+    {
+      phase: 'merge', name: PHASE_NAMES.merge, setting: mergeSetting, isOff: false, rows: rowsOf('merge'),
+    },
+  ];
+}
+
+/** "21 November" from a stamp, sliced as written, never parsed; the year is added for another year than the viewer's. */
+function dayTextOf(stamp: string, surroundings: StampSurroundings): string {
+  const [year = '', month = '', day = ''] = stamp.slice(0, surroundings.slices.calendarDateLength).split('-');
+  const monthName = MONTH_NAMES[Number(month) - 1] ?? month;
+  const [viewerYear] = TimeUtil.calendarDateOf(surroundings.now.getTime()).split('-', 1);
+  const dayAndMonth = `${String(Number(day))} ${monthName}`;
+  return year === viewerYear ? dayAndMonth : `${dayAndMonth} ${year}`;
+}
+
+function clockTextOf(stamp: string, slices: TimestampSlices): string {
+  return stamp.slice(slices.clockSliceStart, slices.clockSliceEnd);
+}
+
+function dayAndClockTextOf(stamp: string, surroundings: StampSurroundings): string {
+  return `${dayTextOf(stamp, surroundings)}, ${clockTextOf(stamp, surroundings.slices)}`;
+}
+
+/** When a version was applied, for the footer: "just now", the clock alone on the viewer's day, else the day and the clock. */
+function appliedWhenTextOf(stamp: string, surroundings: StampSurroundings): string {
+  const appliedAtMilliseconds = TimeUtil.epochMillisecondsOf(stamp);
+  // The clock decides only these words: a version applied within the last minute reads "just now".
+  const ageMilliseconds = appliedAtMilliseconds === null ? null : surroundings.now.getTime() - appliedAtMilliseconds;
+  if (ageMilliseconds !== null && ageMilliseconds >= 0 && ageMilliseconds <= JUST_NOW_MILLISECONDS) return 'just now';
+  if (TimeUtil.stampIsFromDay(stamp, TimeUtil.calendarDateOf(surroundings.now.getTime()), surroundings.slices)) return clockTextOf(stamp, surroundings.slices);
+  return dayAndClockTextOf(stamp, surroundings);
+}
+
+/** The changes of the one draft: zero while there is none, or while it no longer differs from its base. */
+function draftChangeCountOf(draft: BoardPipelineDraftStandingDocument): number {
+  return draft.readingVerdict === 'readable' ? draft.draft.changeCount : 0;
+}
+
+function changesTextOf(changeCount: number): string {
+  return changeCount === 1 ? '1 change' : `${String(changeCount)} changes`;
+}
+
+/** "Version 3 · applied 10:30 by you", with " · a draft with 4 changes" while the draft has changes. */
+function footerNoteOf(version: BoardPipelineVersionSummaryDocument, draftChangeCount: number, surroundings: StampSurroundings): string {
+  const note = `Version ${String(version.versionNumber)} · applied ${appliedWhenTextOf(version.appliedAt, surroundings)} by you`;
+  return draftChangeCount > 0 ? `${note} · a draft with ${changesTextOf(draftChangeCount)}` : note;
+}
+
+function editLabelOf(draftChangeCount: number): string {
+  return draftChangeCount > 0 ? 'Continue editing' : 'Edit pipeline';
+}
+
+function versionDescriptionOf(version: BoardPipelineVersionSummaryDocument, surroundings: StampSurroundings): string {
+  if (version.application === 'apply-pipeline') return `Applied at setup, ${dayTextOf(version.appliedAt, surroundings)}`;
+  const when = dayAndClockTextOf(version.appliedAt, surroundings);
+  if (version.application === 'rollback' && version.rolledBackTo !== null) return `Rolled back to version ${String(version.rolledBackTo)}, ${when}`;
+  return `Applied ${when}`;
+}
+
+/** Every version but the applied one, newest first; none while the versions cannot be read. */
+function earlierVersionItemsOf(versions: BoardPipelineVersionsDocument, surroundings: StampSurroundings): EarlierVersionItem[] {
+  if (versions.readingVerdict !== 'readable') return [];
+  return versions.versions
+    .filter((version) => version.versionNumber !== versions.appliedVersionNumber)
+    .toSorted((a, b) => b.versionNumber - a.versionNumber)
+    .map((version) => ({ versionNumber: version.versionNumber, label: `Version ${String(version.versionNumber)}`, description: versionDescriptionOf(version, surroundings) }));
+}
+
+/** "Version 2, applied 21 November. Read only." */
+function earlierVersionTextOf(version: BoardPipelineVersionSummaryDocument, surroundings: StampSurroundings): string {
+  return `Version ${String(version.versionNumber)}, applied ${dayTextOf(version.appliedAt, surroundings)}. Read only.`;
+}
+
+/** "Roll back to version 2? It is applied as version 4.": a rollback is applied as the version after the applied one. */
+function rollbackQuestionOf(versionNumber: number, appliedVersionNumber: number): string {
+  return `Roll back to version ${String(versionNumber)}? It is applied as version ${String(appliedVersionNumber + 1)}.`;
+}
+
+/** "The 4 changes of your draft are discarded."; `null` without a draft that has changes. */
+function rollbackConsequenceOf(draftChangeCount: number): string | null {
+  if (draftChangeCount === 0) return null;
+  return draftChangeCount === 1 ? 'The 1 change of your draft is discarded.' : `The ${String(draftChangeCount)} changes of your draft are discarded.`;
+}
+
+/** The forge discards a draft with changes only when the command says the view warned of it, which the question beside it does. */
+function rollbackCommandOf(versionNumber: number, draftChangeCount: number): BoardCommandDocument {
+  return {
+    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-rollback', versionNumber, discardsDraft: draftChangeCount > 0,
+  };
+}
+
+function earlierVersionRouteOf(versionNumber: number): BoardRoute {
+  return { tab: 'pipeline', item: `${EARLIER_VERSION_ITEM_PREFIX}${String(versionNumber)}` };
+}
+
+/** The version number `pipeline/version/<n>` names, `null` for any other item. */
+function earlierVersionNumberOf(item: string | null): number | null {
+  if (item?.startsWith(EARLIER_VERSION_ITEM_PREFIX) !== true) return null;
+  const numberText = item.slice(EARLIER_VERSION_ITEM_PREFIX.length);
+  return /^[1-9]\d*$/.test(numberText) ? Number(numberText) : null;
+}
+
+export const ViewModeModel = Object.freeze({
+  liveRoute: LIVE_ROUTE,
+  phasesOf,
+  draftChangeCountOf,
+  footerNoteOf,
+  editLabelOf,
+  earlierVersionItemsOf,
+  earlierVersionTextOf,
+  rollbackQuestionOf,
+  rollbackConsequenceOf,
+  rollbackCommandOf,
+  earlierVersionRouteOf,
+  earlierVersionNumberOf,
+});

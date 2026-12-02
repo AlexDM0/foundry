@@ -15,6 +15,7 @@ import type { StepperStatus } from '../../../lib/design-system/DesignSystemInter
 import type { BoardRoute }          from '../../../shared/BoardRouter.ts';
 import { AgentChoiceModel }         from './agent/AgentChoiceModel.ts';
 import { MinimalPipelineNoteModel } from './live/MinimalPipelineNoteModel.ts';
+import { ViewModeModel }            from './view/ViewModeModel.ts';
 
 /** The setup steps in their order. */
 export const PIPELINE_SETUP_STEPS: readonly BoardSetupStep[] = ['agent', 'billing', 'research', 'constitution', 'design', 'apply'];
@@ -79,6 +80,8 @@ export type PipelineScreen =
   | { readonly screen: 'setup-step'; readonly step: BoardSetupStep }
   | { readonly screen: 'constitution-edit' }
   | { readonly screen: 'forge-settings' }
+  /** View mode: the applied version of the pipeline record, or the earlier version the route names. */
+  | { readonly screen: 'view'; readonly earlierVersionNumber: number | null }
   | { readonly screen: 'flow'; readonly stage: 'live' | 'editing' };
 
 /** "Step 2 of 6": the step's place in the steps the record walks, and how many there are. */
@@ -110,6 +113,7 @@ function screenOf(facts: Pick<BoardDocument, 'pipeline'>, route: BoardRoute): Pi
   }
   if (item === FORGE_SETTINGS_ITEM) return { screen: 'forge-settings' };
   if (record !== null) return item === CONSTITUTION_EDIT_ITEM ? { screen: 'constitution-edit' } : { screen: 'flow', stage: 'editing' };
+  if (facts.pipeline.record.appliedVersion.readingVerdict !== 'absent') return { screen: 'view', earlierVersionNumber: ViewModeModel.earlierVersionNumberOf(item) };
   if (facts.pipeline.applied.readingVerdict === 'readable') return { screen: 'flow', stage: 'live' };
   const unreadable = unreadablePipelineOf(facts.pipeline.applied);
   return item === SETUP_START_ROUTE.item ? { screen: 'setup-start', unreadable } : { screen: 'setup-landing', unreadable };
@@ -197,6 +201,8 @@ function screenTitleOf(screen: PipelineScreen): string {
       return 'Constitution';
     case 'forge-settings':
       return 'Forge settings';
+    case 'view':
+      return 'Pipeline';
     case 'flow':
       return screen.stage === 'live' ? 'Pipeline' : 'Editing the pipeline';
   }
@@ -237,9 +243,10 @@ function unreadableTextOf(unreadable: UnreadablePipeline): string {
   return `pipeline.json cannot be read: ${reason}. A new setup replaces the file when it is applied.`;
 }
 
-/** The live flow under a `#pipeline/setup/<step>` route: the setup was applied, so the route goes back to `#pipeline`. */
+/** View mode or the live flow under a `#pipeline/setup/<step>` route: the setup was applied, so the route goes back to `#pipeline`. */
 function setupRouteIsLeftOf(screen: PipelineScreen, route: BoardRoute): boolean {
-  return screen.screen === 'flow' && screen.stage === 'live' && route.item?.startsWith(SETUP_ITEM_PREFIX) === true;
+  const showsTheAppliedPipeline = screen.screen === 'view' || (screen.screen === 'flow' && screen.stage === 'live');
+  return showsTheAppliedPipeline && route.item?.startsWith(SETUP_ITEM_PREFIX) === true;
 }
 
 const LIVE_ROUTE: BoardRoute = Object.freeze({ tab: 'pipeline', item: null });

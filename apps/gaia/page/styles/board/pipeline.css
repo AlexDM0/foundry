@@ -230,22 +230,23 @@
 
 /* The footer bar runs edge to edge, as the Flow boards draw it; its own padding keeps the page gutter. */
 .board-pipeline-focus-footer,
-.board-pipeline-resume-footer { flex: none; margin: 0 calc(-1 * var(--page-gutter)); }
+.board-pipeline-resume-footer,
+.board-pipeline-view-footer { flex: none; margin: 0 calc(-1 * var(--page-gutter)); }
 
 /* Every pipeline page is one viewport tall, as the Flow boards draw it: the main column and the panel's body scroll inside it and the
    footer bar stays at the bottom; a viewport shorter than the floor scrolls the page instead. Flint's home corner stands above the
    footer, so it never covers the footer's actions. */
-body:has(:is(.board-pipeline-focus, .board-pipeline-resume)) { height: 100dvh; }
+body:has(:is(.board-pipeline-focus, .board-pipeline-resume, .board-pipeline-view)) { height: 100dvh; }
 
-body:has(:is(.board-pipeline-focus, .board-pipeline-resume)) .board-shell { display: flex; flex-direction: column; width: 100%; height: 100%; }
+body:has(:is(.board-pipeline-focus, .board-pipeline-resume, .board-pipeline-view)) .board-shell { display: flex; flex-direction: column; width: 100%; height: 100%; }
 
-body:has(:is(.board-pipeline-focus, .board-pipeline-resume)) .board-flint-home { bottom: 72px; }
+body:has(:is(.board-pipeline-focus, .board-pipeline-resume, .board-pipeline-view)) .board-flint-home { bottom: 72px; }
 
-.board-panel[data-tab="pipeline"]:has(:is(.board-pipeline-focus, .board-pipeline-resume)) {
+.board-panel[data-tab="pipeline"]:has(:is(.board-pipeline-focus, .board-pipeline-resume, .board-pipeline-view)) {
   display: flex; flex: 1 1 auto; flex-direction: column; min-height: 560px; padding-bottom: 0;
 }
 
-.board-pipeline:has(:is(.board-pipeline-focus, .board-pipeline-resume)) { flex: 1 1 auto; min-height: 0; }
+.board-pipeline:has(:is(.board-pipeline-focus, .board-pipeline-resume, .board-pipeline-view)) { flex: 1 1 auto; min-height: 0; }
 
 .board-pipeline-glyph {
   flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round;
@@ -390,9 +391,9 @@ body:has(:is(.board-pipeline-focus, .board-pipeline-resume)) .board-flint-home {
 .board-pipeline-readiness-line { display: flex; align-items: center; gap: 10px; }
 
 @media (max-width: 1100px) {
-  body:has(:is(.board-pipeline-focus, .board-pipeline-resume)) { height: auto; }
+  body:has(:is(.board-pipeline-focus, .board-pipeline-resume, .board-pipeline-view)) { height: auto; }
 
-  body:has(:is(.board-pipeline-focus, .board-pipeline-resume)) :is(#board-root, .board-shell) { height: auto; }
+  body:has(:is(.board-pipeline-focus, .board-pipeline-resume, .board-pipeline-view)) :is(#board-root, .board-shell) { height: auto; }
 
   .board-pipeline-focus-body { flex-direction: column; align-items: stretch; }
 
@@ -1063,6 +1064,55 @@ summary.board-pipeline-research-layer-head:focus-visible { outline: 2px solid va
 .board-pipeline-side-panel-back { display: flex; padding: var(--sp-2) var(--sp-4) 0; }
 .board-pipeline-side-panel-head { padding: var(--sp-4) var(--sp-4) var(--sp-2); }
 .board-pipeline-side-panel { padding: var(--sp-2) var(--sp-4) var(--sp-4); }
+
+/* View mode: the title, an earlier version's strip and the four phases in a column that scrolls, over the footer bar. */
+.board-pipeline-view { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; }
+.board-pipeline-view-main {
+  display: flex; flex: 1 1 0; flex-direction: column; gap: var(--sp-4); min-height: 0;
+  margin: 0 -4px; padding: var(--sp-2) 4px 20px; overflow-y: auto;
+}
+.board-pipeline-view-phases { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 960px; }
+.board-pipeline-view-setting { font-size: var(--fs-small); color: var(--ink-muted); }
+.board-pipeline-view-rows { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.board-pipeline-view-chips { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.board-pipeline-view-chip {
+  padding: 0 var(--space-6); font: var(--fs-small)/20px var(--font-mono); color: var(--ink);
+  background: var(--wash); border: 1px solid var(--line); border-radius: var(--r-1);
+}
+.board-pipeline-view-menu-line { display: flex; padding: var(--space-6) var(--space-10); }
+
+/* An earlier version's strip: a neutral notice on the lane's grey, never orange; the question with a draft is the danger strip. */
+.board-pipeline-version-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); max-width: 960px; padding: var(--space-8) var(--space-12);
+  color: var(--ink); background: var(--lane-bg); border: 1px solid var(--line-strong); border-radius: var(--r-2);
+}
+.board-pipeline-version-strip[data-tone="danger"] { background: var(--err-tint); border-color: var(--err-edge); }
+.board-pipeline-version-strip-icon { display: inline-flex; flex: none; width: 16px; height: 16px; color: var(--ink-muted); }
+.board-pipeline-version-strip-text { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: var(--space-4) var(--sp-2); min-width: 0; }
+.board-pipeline-version-strip-question { font-weight: 600; }
+.board-pipeline-version-strip-actions { display: inline-flex; flex: none; align-items: center; gap: var(--sp-2); }
+
+/* The help panel: its terms, its marks each beside its words, and the keys for moving a hook as key caps that stand off the panel. */
+.board-pipeline-help { display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-2) var(--sp-4) var(--sp-4); }
+.board-pipeline-help-section { display: flex; flex-direction: column; gap: var(--sp-2); }
+.board-pipeline-help-terms { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; }
+.board-pipeline-help-term { display: flex; flex-direction: column; gap: var(--space-2); }
+.board-pipeline-help-terms[data-keys] .board-pipeline-help-term { flex-direction: row; align-items: baseline; gap: var(--sp-3); }
+.board-pipeline-help-term dt { font-weight: 600; color: var(--ink); }
+.board-pipeline-help-terms[data-keys] dt { flex: 0 0 150px; font-weight: 400; }
+.board-pipeline-help-term dd { margin: 0; color: var(--ink-muted); }
+.board-pipeline-help-lead { margin: 0; color: var(--ink-muted); }
+.board-pipeline-help-marks { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.board-pipeline-help-mark { display: flex; align-items: center; gap: var(--sp-3); color: var(--ink-muted); }
+.board-pipeline-help-mark-drawing { display: inline-flex; flex: none; align-items: center; min-width: 24px; color: var(--ink-muted); }
+.board-pipeline-help-mark-tags { display: inline-flex; flex-wrap: wrap; gap: var(--space-4); }
+.board-pipeline-help-keys { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4); }
+.board-pipeline-help-key { display: inline-flex; align-items: baseline; gap: var(--space-4); }
+.board-pipeline-help-key-or { font-size: var(--fs-small); color: var(--ink-muted); }
+.board-pipeline-help-key kbd {
+  padding: 0 var(--space-6); font: var(--fs-small)/20px var(--font-mono); color: var(--ink-muted);
+  background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-1);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .board-pipeline-row { transition: none; }

@@ -43,6 +43,7 @@ import { DesignStep }                                                     from '
 import { ResearchStep }                                                   from './setup/ResearchStep.tsx';
 import { ResumeSummary }                                                  from './setup/ResumeSummary.tsx';
 import { SetupWelcome }                                                   from './setup/SetupWelcome.tsx';
+import { PipelineViewMode }                                               from './view/PipelineViewMode.tsx';
 
 export interface PipelineViewProps {
   readonly facts:            PipelineViewFacts;
@@ -205,6 +206,7 @@ function ScreenContent({
   if (constitutionIsShown && setup !== null) return <ConstitutionStep facts={facts} setup={setup} followTranscript={followTranscript} clock={clock} />;
   if (screen.screen === 'setup-resume' && setup !== null) return <ResumeSummary setup={setup} jobs={facts.jobs} />;
   if (screen.screen === 'forge-settings') return <ForgeSettings facts={facts} />;
+  if (screen.screen === 'view') return <PipelineViewMode facts={facts} earlierVersionNumber={screen.earlierVersionNumber} clock={clock} />;
   if (screen.screen === 'setup-step' && screen.step === 'design' && setup !== null) {
     return (
       <DesignStep facts={facts} setup={setup} followTranscript={followTranscript} clock={clock} onApplySent={onApplySent} />
