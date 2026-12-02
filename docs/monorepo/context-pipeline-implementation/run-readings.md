@@ -971,3 +971,18 @@ here: the package, the question, the options, the reading built, and why.
   Tickets. Why: a held ticket is a record that failed and needs User; TK6's alert is the same failure.
 - **`--artifact-frame-ground`.** Built: set once in the light block and named in `StyleContract.spec.ts` among the tokens
   the same in both themes, read only from the frame's rule in the new `artifacts.css`.
+
+## The close of stage 2
+
+- **Who takes the move 2.D did not build.** Options: leave S2-D open and send 2.D back before stage 3; give the move to
+  the stage that first reads it (4.C, whose agent hook reads a run's context); a continuation package 2.I now. Built:
+  2.I, cut from the run's branch, beside 3.A, merged before 3.B is cut. Why: stage 2 is merged and green, so sending 2.D
+  back blocks nothing it guards; 3.B and the move both change `Board.ts` and the log's types, so the move goes first;
+  and stage 4 should not start with stage 2's Done when still open.
+- **Who shows the answered questions on the ticket.** Options: 2.G and 2.H as 2.F proposed (both merged); 5.E and 5.F;
+  6.E and 6.F. Built: 5.E, then 5.F. Why: stage 5 builds what asks User and what User answers on the ticket, so the
+  answer is shown beside the other asks.
+- **The program check spec's bound.** Options: plant the programs once and launch them before the cases; raise the
+  bound. Built: the bound raised from 500 ms to ten seconds, fixed on the run's branch since no package owns the spec.
+  Why: on this machine the first launch of a freshly written script waits one to three seconds on the system's scan,
+  and a warm-up launch cannot be made of the program that hangs; every case already has the shared 90-second deadline.

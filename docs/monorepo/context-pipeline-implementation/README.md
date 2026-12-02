@@ -11,12 +11,11 @@ before a package changes it.
 
 ## Next
 
-Stage 2, in the four groups and the merge order of [`cut-stage-2.md`](cut-stage-2.md) section 2: 2.B and 2.F from C2,
-the commit that holds the cut; then 2.D alone; then 2.C and 2.G; then 2.E and 2.H. Each package runs in its own
-worktree as [`cut-stage-0-1.md`](cut-stage-0-1.md) section 1 says, and the stage's shared forge files pass from group
-to group (`cut-stage-2.md` section 3). No package of stage 2 writes a design note. At S2-H, `bun run verify` at the
-root and the end to end spec (2.E's) are green, and User is asked whether to run `cd apps/forge && bun run
-verify:integration`.
+Stage 3, cut from the run's branch after S2-H and the close of stage 2 (`stage-2-leftovers.md`): 3.A, the design of a
+ticket's state at a hook point, made by search as the handoff's section 7 says, and beside it 2.I, the move 2.D did not
+build (`stage-2-leftovers.md` item 1), each in its own worktree as [`cut-stage-0-1.md`](cut-stage-0-1.md) section 1
+says. 3.B is cut once 3.A's note is reviewed and 2.I is merged, since both change `Board.ts` and the log's types. At
+3.B's close the frozen table of 0.C holds with only added records, and `bun run verify` at the root is green.
 
 ## Status
 
@@ -212,6 +211,10 @@ The cut of stage 2 into packages, with their worktrees, files, lines and merge o
   green. First review round answered (`reviews/2-H.md`): the frame is held to its policy on any page it navigates to. Readings in [`run-readings.md`](run-readings.md), unowned files in
   [`lines/2-H-unowned.md`](lines/2-H-unowned.md). Took `lines/2-G-to-2-H.md`, `lines/1-H-to-2-H.md`,
   `lines/2-C-to-2-H.md`.
+
+- 2.I The move 2.D did not build: open, beside 3.A (`stage-2-leftovers.md` item 1).
+- The close: `verify` green, 19 of 19; `verify:integration` green after two fixes (871 pass, 1 skip); what is left is
+  in [`stage-2-leftovers.md`](stage-2-leftovers.md).
 
 ### Stage 3. Hook points
 
