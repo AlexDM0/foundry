@@ -45,7 +45,7 @@ function stateWith(decisions: readonly Decision[]): BoardState {
 function boardOn(route: 'spec-then-plan' | 'one-ticket'): DraftReadingBoard {
   const record = ticketDocumentRecordFixture('012', [{ kind: 'spec', texts: ['# Basket\n'] }]);
   return {
-    appliedPipeline:        () => appliedPipelineOf({ ...PipelineUtil.minimalPipelineOf(), ticketWriting: route }),
+    pipelineOfTicket:       () => appliedPipelineOf({ ...PipelineUtil.minimalPipelineOf(), ticketWriting: route }),
     ticketDocumentRecordOf: () => record,
   } as unknown as DraftReadingBoard;
 }

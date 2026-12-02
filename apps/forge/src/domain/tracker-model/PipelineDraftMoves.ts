@@ -53,10 +53,7 @@ export class PipelineDraftMoves {
 
   /** Every applied version, lowest first, with one this hold applied last; none while the versions cannot be read. */
   versions(): readonly PipelineVersionRecord[] {
-    const reading = this.records.pipelineRecords.versionsReading;
-    const stored = reading.verdict === 'readable' ? reading.versions : [];
-    const appliedInThisHold = this.records.pipelineRecordWrites.appliedVersion;
-    return appliedInThisHold === null ? stored : [...stored, appliedInThisHold];
+    return this.records.pipelineVersionsSoFar();
   }
 
   appliedVersion(): PipelineVersionRecord | null {
@@ -67,15 +64,6 @@ export class PipelineDraftMoves {
   private refuseUnreadableVersions(): void {
     const reading = this.records.pipelineRecords.versionsReading;
     if (reading.verdict === 'older' || reading.verdict === 'malformed') throw new BoardRefusal({ reason: 'pipeline-versions-unreadable', location: reading.location });
-  }
-
-  /**
-   * The version a ticket runs its Ticket phase and reads its lists from: the one it was filed under, else the lowest that exists, which a
-   * ticket filed before any version or across a setup again over an unreadable pipeline runs under. `null` while none is applied.
-   */
-  versionOfTicket(pipelineVersion: number | null | undefined): PipelineVersionRecord | null {
-    const versions = this.versions();
-    return versions.find((version) => version.versionNumber === pipelineVersion) ?? versions[0] ?? null;
   }
 
   boardSettings(): BoardSettingsRecord | null {

@@ -8,14 +8,17 @@ import { dirname }                  from 'node:path';
 import { BoardSettingsFileWriter }   from '../adapters/pipeline/BoardSettingsFileWriter.ts';
 import { PipelineVersionFileWriter } from '../adapters/pipeline/PipelineVersionFileWriter.ts';
 import {
+  type AgentStep,
   BOARD_SETTINGS_FORMAT_VERSION,
   type BoardSettingsRecord,
   type Pipeline,
   type PipelineVersionRecord
 } from '../domain/tracker-model/@types/Pipeline.ts';
 import type { DraftEdit }                                     from '../domain/tracker-model/@types/PipelineDraftEdit.ts';
+import { type AgentStepKey, DEFAULT_STEP_NAME_OF_STEP }       from '../domain/tracker-model/constants/PipelineDefaults.ts';
 import { PipelineDefinitionEditUtil }                         from '../domain/tracker-model/utils/PipelineDefinitionEditUtil.ts';
 import { PipelineDefinitionOfPipelineUtil }                   from '../domain/tracker-model/utils/PipelineDefinitionOfPipelineUtil.ts';
+import { definitionProblemOf }                                from '../services/control/SettingControls.ts';
 import { localStoreLayoutOf }                                 from '../services/tracker/LocalStoreLayout.ts';
 import { pipelineVersionFilePathOf, storedPipelineRecordsOf } from '../services/tracker/PipelineRecordStore.ts';
 import type { Workspace }                                     from '../services/tracker/Workspace.ts';
@@ -47,12 +50,29 @@ export function writeAppliedPipeline(workspace: Workspace, pipeline: Readonly<Pi
   writeStoredFile(localStoreLayoutOf(workspace).boardSettingsRecordPath, BoardSettingsFileWriter.contentsOf(PipelineDefinitionOfPipelineUtil.boardSettingsOf(pipeline)));
 }
 
-/** The next version after the applied one with `edit` made, as `pipeline update` would store it; for a change while a pass holds the board. */
+/** The name the applied version gives an agent step, which a change of the step's pair keeps; forge's default while none is applied. */
+export function appliedAgentStepNameOf(workspace: Workspace, stepKey: AgentStepKey): string {
+  const { versionsReading } = storedPipelineRecordsOf(workspace);
+  const definition = versionsReading.verdict === 'readable' ? versionsReading.versions.at(-1)?.definition : undefined;
+  if (definition === undefined) return DEFAULT_STEP_NAME_OF_STEP[stepKey];
+  const { ticketPhase, buildPhase, reviewPhase } = definition;
+  const stepOfKey: Readonly<Record<AgentStepKey, Readonly<AgentStep>>> = {
+    spec: ticketPhase.spec, plan: ticketPhase.plan, ticket: ticketPhase.ticket, builder: buildPhase.builder, reviewer: reviewPhase.reviewer, 're-review': reviewPhase.reReview,
+  };
+  return stepOfKey[stepKey].name;
+}
+
+/**
+ * The next version after the applied one with `edit` made and checked, as `pipeline update` would store it; for a change while a pass holds
+ * the board.
+ */
 export function writeNextPipelineVersion(workspace: Workspace, edit: DraftEdit): void {
   const { versionsReading } = storedPipelineRecordsOf(workspace);
   const applied = versionsReading.verdict === 'readable' ? versionsReading.versions.at(-1) : undefined;
   if (applied === undefined) throw new Error('No version is applied to edit.');
   const edited = PipelineDefinitionEditUtil.definitionAfterEdit(applied.definition, applied.identifiersIssued, edit);
+  const problem = definitionProblemOf(edited.definition);
+  if (problem !== null) throw new Error(`pipeline update would refuse this version: ${JSON.stringify(problem)}`);
   writePipelineVersion(workspace, {
     ...applied,
     versionNumber:     applied.versionNumber + 1,

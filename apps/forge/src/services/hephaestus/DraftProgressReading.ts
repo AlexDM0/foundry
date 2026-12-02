@@ -10,14 +10,14 @@ import type { PageTicket }     from '../../shared/@types/PagePayload.ts';
 import type { AttentionBoard } from '../../shared/monitor/AttentionEntries.ts';
 import type { BoardState }     from './BoardState.ts';
 
-export type DraftReadingBoard = Pick<Board, 'ticketDocumentRecordOf' | 'appliedPipeline'>;
+export type DraftReadingBoard = Pick<Board, 'ticketDocumentRecordOf' | 'pipelineOfTicket'>;
 
 function draftProgressOf(state: Pick<BoardState, 'decisions' | 'jobs'>, board: DraftReadingBoard, ticket: PageTicket): DraftProgress | null {
   return DraftProgressUtil.progressOf({
     ticketId:  ticket.id,
     status:    ticket.status,
     updated:   ticket.updated,
-    route:     AppliedPipelineUtil.ticketWritingRouteOf(board.appliedPipeline()),
+    route:     AppliedPipelineUtil.ticketWritingRouteOf(board.pipelineOfTicket(ticket.id)),
     documents: board.ticketDocumentRecordOf(ticket.id)?.record ?? null,
     decisions: state.decisions,
     jobs:      state.jobs,

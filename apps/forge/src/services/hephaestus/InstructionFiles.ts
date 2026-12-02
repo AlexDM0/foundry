@@ -70,9 +70,9 @@ function instructionRoleOf(job: Readonly<Job>): PipelineAgentRole | null {
   return LaunchSettings.pipelineRoleOf(job) ?? (job.kind === 'review' ? 'reviewer' : null);
 }
 
-/** The path an entry names in a pipeline of the setup's draft shape, whose constitution may have its own path. */
-function instructionPathOf(pipeline: Readonly<Pipeline> | null, entry: Readonly<InstructionEntry>): string {
-  if (entry.kind === 'constitution') return pipeline?.constitution?.path ?? CONSTITUTION_DEFAULT_PATH;
+/** The path an entry names in a pipeline of the setup's draft shape: a draft's own constitution, else the one agents read on the board. */
+function instructionPathOf(pipeline: Readonly<Pipeline> | null, entry: Readonly<InstructionEntry>, trackedConstitutionPath: string | null): string {
+  if (entry.kind === 'constitution') return pipeline?.constitution?.path ?? trackedConstitutionPath ?? CONSTITUTION_DEFAULT_PATH;
   return appliedInstructionPathOf(entry, null);
 }
 

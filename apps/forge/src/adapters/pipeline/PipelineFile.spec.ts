@@ -2,19 +2,12 @@
  * A setup record's draft both ways: a written pipeline reads back whole and writes back byte for byte, an optional key only once set; an
  * earlier version is `older`, and a document nobody could trust whole is `malformed` with one distinct reason per rule.
  */
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  test,
-} from 'bun:test';
-import type { Pipeline }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
-import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
-import { StoredValueUtil }                                from '../utils/StoredValueUtil.ts';
-import { PipelineFile }                                   from './PipelineFile.ts';
-import type { PipelineReading }                           from './PipelineFile.ts';
-import { PipelineProblemWording }                         from './PipelineProblemWording.ts';
+import { describe, expect, test } from 'bun:test';
+import type { Pipeline }          from '../../domain/tracker-model/@types/Pipeline.ts';
+import { StoredValueUtil }        from '../utils/StoredValueUtil.ts';
+import { PipelineFile }           from './PipelineFile.ts';
+import type { PipelineReading }   from './PipelineFile.ts';
+import { PipelineProblemWording } from './PipelineProblemWording.ts';
 
 const NO_PHASES = { build: [], review: [], merge: [] };
 
@@ -49,12 +42,11 @@ const EXAMPLE_PIPELINE: Pipeline = {
   assistant: true,
 };
 
-let scratchDirectory = '';
-
-/** A draft's text as the setup record holds it, parsed and read; text that is not JSON is malformed. */
+/** A draft's text as the setup record holds it, parsed and read; every text here is written by `contentsOf` or `JSON.stringify`. */
 function readingOfText(text: string): PipelineReading {
   const parsed = StoredValueUtil.parsedJsonOf(text);
-  return parsed.verdict === 'unparseable' ? { verdict: 'malformed', problem: parsed.problem } : PipelineFile.documentReadingOf(parsed.value);
+  if (parsed.verdict === 'unparseable') throw new Error('the spec handed text that is not JSON');
+  return PipelineFile.documentReadingOf(parsed.value);
 }
 
 function readingOf(document: unknown): PipelineReading {
@@ -81,14 +73,6 @@ const RETIRED_FORGE_ONLY_KEY = ['over', 'seerOnly'].join('');
 function withTestGateAnd(fields: Record<string, unknown>): Record<string, unknown> {
   return minimalWith({ gates: [TEST_GATE], phases: { build: ['test'], review: ['test'], merge: ['test'] }, ...fields });
 }
-
-beforeEach(() => {
-  scratchDirectory = createScratchDirectory('pipeline-file');
-});
-
-afterEach(() => {
-  removeScratchDirectory(scratchDirectory);
-});
 
 describe('a readable pipeline', () => {
   test('a written pipeline reads back whole, every optional key kept, and writes back byte for byte', () => {
@@ -154,8 +138,7 @@ describe('a file an earlier release wrote', () => {
 });
 
 describe('a malformed file', () => {
-  test('that is not JSON, or not a JSON object, is malformed, never a throw', () => {
-    expect(readingOfText('{ "gates": [').verdict).toBe('malformed');
+  test('that is not a JSON object is malformed, never a throw', () => {
     expect(reasonOf([])).toBe('the document is not a JSON object');
   });
 

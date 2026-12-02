@@ -155,12 +155,12 @@ export class TicketMoves {
   }
 
   /**
-   * The filer's close of its drafts: a complete draft moves to `committed` with its row when ticket review is off, or to `ready-for-review`
-   * with no row when it is on. An incomplete draft stays a draft and is returned with its gaps. A ticket not in `draft` is refused.
+   * The filer's close of its drafts: a complete draft moves to `committed` with its row when its version's ticket review is off, or to
+   * `ready-for-review` with no row when it is on. An incomplete draft stays a draft and is returned with its gaps. A ticket not in `draft` is
+   * refused.
    */
   submitDraftTickets(
     ticketIds: readonly string[],
-    ticketReviewIsOn: boolean,
     readinessGapsOf: (body: string) => readonly ReadinessGap[],
     at: string,
   ): DraftsSubmitted {
@@ -174,13 +174,11 @@ export class TicketMoves {
       return gaps.length === 0 ? [] : [{ ticketId: ticket.frontmatter.id, gaps }];
     });
     const completeTickets = namedTickets.filter((ticket) => !incompleteTickets.some((incomplete) => incomplete.ticketId === ticket.frontmatter.id));
-    if (!ticketReviewIsOn) {
-      const completeIds = completeTickets.map((ticket) => ticket.frontmatter.id);
-      const readied     = completeIds.length === 0 ? { logged: [], tickets: [] } : this.readyDraftTickets(completeIds, readinessGapsOf, at);
-      return { ...readied, incompleteTickets };
-    }
-    const logged = completeTickets.map((ticket) => this.putBeforeReview(ticket, at));
-    return { logged, tickets: completeTickets, incompleteTickets };
+    const reviewedTickets = completeTickets.filter((ticket) => this.records.ticketReviewIsOn(ticket.frontmatter.id));
+    const committedIds    = completeTickets.filter((ticket) => !reviewedTickets.includes(ticket)).map((ticket) => ticket.frontmatter.id);
+    const readied         = committedIds.length === 0 ? { logged: [], tickets: [] } : this.readyDraftTickets(committedIds, readinessGapsOf, at);
+    const submitted       = reviewedTickets.map((ticket) => this.putBeforeReview(ticket, at));
+    return { logged: [...readied.logged, ...submitted], tickets: [...readied.tickets, ...reviewedTickets], incompleteTickets };
   }
 
   /**

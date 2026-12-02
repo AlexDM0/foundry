@@ -228,7 +228,6 @@ import { TicketSettings }                from './TicketSettings.ts';
 import { TokenCredits }                  from './TokenCredits.ts';
 import { TrackerChanges }                from './TrackerChanges.ts';
 import { Tracks }                        from './Tracks.ts';
-import { DEFAULT_TICKET_WRITING_ROUTE }  from './constants/PipelineDefaults.ts';
 import { AppliedPipelineUtil }           from './utils/AppliedPipelineUtil.ts';
 import type { MergeForecast }            from './utils/MergeQueueUtil.ts';
 import { OptionConsequencesUtil }        from './utils/OptionConsequencesUtil.ts';
@@ -470,11 +469,10 @@ export class Board {
   closeIntake(
     jobId: string,
     proposedDraftSets: readonly (readonly string[])[],
-    readinessGapsOf: (body: string) => readonly ReadinessGap[],
+    readinessGapsOfRoute: (route: TicketWritingRoute) => (body: string) => readonly ReadinessGap[],
     at: string,
-    route: TicketWritingRoute = DEFAULT_TICKET_WRITING_ROUTE,
   ): JobChanged {
-    return this.intakeCloses.closeIntake(jobId, proposedDraftSets, readinessGapsOf, at, route);
+    return this.intakeCloses.closeIntake(jobId, proposedDraftSets, readinessGapsOfRoute, at);
   }
 
   /** The product owner's short title for its intake, kept on the job and logged `intake-titled`. */
@@ -1287,17 +1285,18 @@ export class Board {
     return this.ticketMoves.readyDraftTickets(ticketIds, readinessGapsOf, at, readiableStatuses);
   }
 
-  /** The filer's close of its drafts, judged by the board's ticket review switch. */
+  /** The filer's close of its drafts, each judged by the ticket review switch of its own version. */
   submitDraftTickets(
     ticketIds: readonly string[],
     readinessGapsOf: (body: string) => readonly ReadinessGap[],
     at: string,
   ): DraftsSubmitted {
-    return this.ticketMoves.submitDraftTickets(ticketIds, this.ticketReviewIsOn(), readinessGapsOf, at);
+    return this.ticketMoves.submitDraftTickets(ticketIds, readinessGapsOf, at);
   }
 
-  ticketReviewIsOn(): boolean {
-    return this.records.ticketReviewIsOn();
+  /** The Ticket phase's pipeline of a ticket: its own version's definition with the board settings; `null` while none is applied. */
+  pipelineOfTicket(ticketId: string): Readonly<AppliedPipeline> | null {
+    return this.records.pipelineOfTicket(ticketId);
   }
 
   startReviewBar(ticketId: string, request: ReviewBarRequest, at: string): ReviewBarStarted {
@@ -1480,7 +1479,7 @@ export class Board {
    * `null` while none is applied.
    */
   pipelineVersionOfTicket(ticketId: string): PipelineVersionRecord | null {
-    return this.pipelineDraftMoves.versionOfTicket(this.records.requireTicket(ticketId).frontmatter.pipelineVersion);
+    return this.records.pipelineVersionOfTicket(ticketId);
   }
 
   /** The board settings as stored or as this hold set them; `null` while none are stored or they cannot be read. */

@@ -368,7 +368,7 @@ export class TicketDocuments {
     const proposed = this.addProposal(inHand, { ...submission, jobId }, at);
     const { proposal } = proposed;
     const isFirstWrite = submission.baseNumber === null && inHand.document.versions.length === 0;
-    const waitsForUser = inHand.document.proposalMode === 'ask-first' && AppliedPipelineUtil.documentReviewIsOn(this.records.appliedPipeline(), document);
+    const waitsForUser = inHand.document.proposalMode === 'ask-first' && AppliedPipelineUtil.documentReviewIsOn(this.records.pipelineOfTicket(ticketId), document);
     if (!isFirstWrite && waitsForUser) return proposed;
     const settled = this.settleByApplying(inHand, proposal, proposal.edits, { author: 'agent', jobId, constitutionCommit }, judges, at);
     return { proposal, logged: [...proposed.logged, ...settled] };
@@ -426,7 +426,7 @@ export class TicketDocuments {
     forSpecNumber: number | null = null
   ): DocumentMoved {
     const inHand     = this.editableDocumentOf(ticketId, document);
-    const reviewIsOn = AppliedPipelineUtil.documentReviewIsOn(this.records.appliedPipeline(), document);
+    const reviewIsOn = AppliedPipelineUtil.documentReviewIsOn(this.records.pipelineOfTicket(ticketId), document);
     const settled    = reviewIsOn ? { logged: [], allApplied: true } : this.applyOpenProposals(inHand, constitutionCommit, judges, at);
     if (!settled.allApplied) return { logged: settled.logged };
     const head = TicketDocumentVersionUtil.headOf(inHand.document);
@@ -458,7 +458,9 @@ export class TicketDocuments {
    */
   approve(ticketId: string, document: TicketDocumentKind, versionNumber: number, constitutionCommit: string, judges: DocumentMoveJudges, at: string): DocumentSettingChanged {
     const inHand = this.editableDocumentOf(ticketId, document);
-    if (!AppliedPipelineUtil.documentReviewIsOn(this.records.appliedPipeline(), document)) throw new BoardRefusal({ reason: 'document-review-is-off', ticketId, document });
+    if (!AppliedPipelineUtil.documentReviewIsOn(this.records.pipelineOfTicket(ticketId), document)) {
+      throw new BoardRefusal({ reason: 'document-review-is-off', ticketId, document });
+    }
     const head = TicketDocumentVersionUtil.headOf(inHand.document);
     if (head?.number !== versionNumber) {
       throw new BoardRefusal({
@@ -696,7 +698,7 @@ export class TicketDocuments {
   private openForUser(ticketId: string, at: string): readonly LogRecord[] {
     if (this.records.ticketDocumentRecordOf(ticketId) !== undefined) return [];
     const ticket = this.records.requireTicket(ticketId);
-    if (AppliedPipelineUtil.ticketWritingRouteOf(this.records.appliedPipeline()) !== 'spec-then-plan' || ticket.frontmatter.status !== 'draft') {
+    if (AppliedPipelineUtil.ticketWritingRouteOf(this.records.pipelineOfTicket(ticketId)) !== 'spec-then-plan' || ticket.frontmatter.status !== 'draft') {
       throw new BoardRefusal({ reason: 'ticket-has-no-documents', ticketId });
     }
     return this.open(ticketId, at).logged;
@@ -747,7 +749,7 @@ export class TicketDocuments {
 
   /** With its review off, a document is its agent's: User reads it and talks to the agent, and does not edit it. */
   private refuseAnEditOfADocumentItsAgentKeeps(inHand: DocumentInHand): void {
-    if (AppliedPipelineUtil.documentReviewIsOn(this.records.appliedPipeline(), inHand.document.kind)) return;
+    if (AppliedPipelineUtil.documentReviewIsOn(this.records.pipelineOfTicket(inHand.ticket.frontmatter.id), inHand.document.kind)) return;
     throw new BoardRefusal({
       reason: 'document-not-editable', ticketId: inHand.ticket.frontmatter.id, document: inHand.document.kind, status: inHand.ticket.frontmatter.status
     });

@@ -33,7 +33,7 @@ import { TicketDocumentsAssembly }                                              
 export interface BoardDocumentSource {
   state: BoardState;
   board:            Pick<
-    Board, 'ticketOffersOf' | 'jobOffersOf' | 'ticketDocumentRecordOf' | 'appliedPipeline' | 'ticketDocuments' | 'ticketLineOf' | 'trackEpics' | 'trackCommandRefusalOf'
+    Board, 'ticketOffersOf' | 'jobOffersOf' | 'ticketDocumentRecordOf' | 'pipelineOfTicket' | 'ticketDocuments' | 'ticketLineOf' | 'trackEpics' | 'trackCommandRefusalOf'
   >;
   logRecords:       readonly LogRecord[];
   /** What git tells of each track's branch, read outside the hold by the reader of the board state. */

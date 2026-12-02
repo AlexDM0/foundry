@@ -123,7 +123,7 @@ function ticketDocumentsAnswerOf(boardReads: StoreReadFace, reads: TicketDocumen
     const document = TicketDocumentsAssembly.ticketDocumentsOf({
       ticket,
       loadedRecord:            board.ticketDocumentRecordOf(ticketId),
-      pipeline:                board.appliedPipeline(),
+      pipeline:                board.pipelineOfTicket(ticketId),
       trackedConstitutionPath: InstructionFiles.trackedConstitutionPathOf(board),
       jobs:                    board.jobs(),
       effectReadings:          reads.effectReadings()?.readingsOf(ticketId) ?? [],

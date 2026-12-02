@@ -8,19 +8,19 @@ import { join }                                  from 'node:path';
 
 import { expect } from 'bun:test';
 
-import type { Job, JobState }                           from '../../src/domain/tracker-model/@types/Job.ts';
-import type { DraftEdit }                               from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
-import type { AgentPair }                               from '../../src/domain/tracker-model/@types/Ticket.ts';
-import type { Board }                                   from '../../src/domain/tracker-model/Board.ts';
-import { type AgentStepKey, DEFAULT_STEP_NAME_OF_STEP } from '../../src/domain/tracker-model/constants/PipelineDefaults.ts';
-import type { AgentAdapter }                            from '../../src/lib/agent-launch/AgentAdapter.ts';
-import type { AgentLaunchRequest }                      from '../../src/lib/agent-launch/AgentLaunchRequest.ts';
-import type { GateConfinement }                         from '../../src/lib/gate-confinement/GateConfinement.ts';
-import type { DrivePass }                               from '../../src/services/hephaestus/DrivePass.ts';
-import { jobFolderIn }                                  from '../../src/services/hephaestus/HephaestusFiles.ts';
-import { highestStoredVersionNumberOf }                 from '../../src/services/tracker/PipelineRecordStore.ts';
-import { requireWorkspace }                             from '../../src/services/tracker/Workspace.ts';
-import { createScratchDrivePass, seatbeltThatApplies }  from '../../src/testing/DrivePassHarness.ts';
+import type { Job, JobState }                          from '../../src/domain/tracker-model/@types/Job.ts';
+import type { DraftEdit }                              from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
+import type { AgentPair }                              from '../../src/domain/tracker-model/@types/Ticket.ts';
+import type { Board }                                  from '../../src/domain/tracker-model/Board.ts';
+import type { AgentStepKey }                           from '../../src/domain/tracker-model/constants/PipelineDefaults.ts';
+import type { AgentAdapter }                           from '../../src/lib/agent-launch/AgentAdapter.ts';
+import type { AgentLaunchRequest }                     from '../../src/lib/agent-launch/AgentLaunchRequest.ts';
+import type { GateConfinement }                        from '../../src/lib/gate-confinement/GateConfinement.ts';
+import type { DrivePass }                              from '../../src/services/hephaestus/DrivePass.ts';
+import { jobFolderIn }                                 from '../../src/services/hephaestus/HephaestusFiles.ts';
+import { highestStoredVersionNumberOf }                from '../../src/services/tracker/PipelineRecordStore.ts';
+import { requireWorkspace }                            from '../../src/services/tracker/Workspace.ts';
+import { createScratchDrivePass, seatbeltThatApplies } from '../../src/testing/DrivePassHarness.ts';
 import {
   type FakeAgentStep,
   FAKE_HEAD_PLACEHOLDER,
@@ -40,7 +40,7 @@ import {
 } from '../../src/testing/RecordedGitFlow.ts';
 import type { RecordedTalosStages }                                  from '../../src/testing/RecordedTalosStages.ts';
 import { createScratchDirectory, removeScratchDirectory }            from '../../src/testing/ScratchWorkspace.ts';
-import { writeNextPipelineVersion }                                  from '../../src/testing/StoredPipelineRecords.ts';
+import { appliedAgentStepNameOf, writeNextPipelineVersion }          from '../../src/testing/StoredPipelineRecords.ts';
 import { waitUntil }                                                 from '../../src/testing/WaitUntil.ts';
 import { runCommandLine }                                            from '../Main.ts';
 import { HephaestusWording }                                         from '../hephaestus/HephaestusWording.ts';
@@ -199,8 +199,9 @@ export function createBuildJobDrive({ recordedGit, world, assistant }: BuildJobD
 
   /** Each agent step's model and effort, through the draft; the step keeps its name. */
   async function setAgentSettings(pairOfStep: Readonly<Partial<Record<AgentStepKey, AgentPair>>>): Promise<void> {
+    const workspace = requireWorkspace(buildCase.repositoryDirectory);
     await updatePipelineWith(Object.entries(pairOfStep).map(([stepKey, pair]) => ({
-      kind: 'save-agent-step', stepKey: stepKey as AgentStepKey, name: DEFAULT_STEP_NAME_OF_STEP[stepKey as AgentStepKey], model: pair.model, effort: pair.effort,
+      kind: 'save-agent-step', stepKey: stepKey as AgentStepKey, name: appliedAgentStepNameOf(workspace, stepKey as AgentStepKey), model: pair.model, effort: pair.effort,
     })));
   }
 
@@ -209,8 +210,9 @@ export function createBuildJobDrive({ recordedGit, world, assistant }: BuildJobD
    * writes it.
    */
   function setAgentStepPairNow(stepKey: AgentStepKey, pair: Readonly<AgentPair>): void {
-    writeNextPipelineVersion(requireWorkspace(buildCase.repositoryDirectory), {
-      kind: 'save-agent-step', stepKey, name: DEFAULT_STEP_NAME_OF_STEP[stepKey], model: pair.model, effort: pair.effort,
+    const workspace = requireWorkspace(buildCase.repositoryDirectory);
+    writeNextPipelineVersion(workspace, {
+      kind: 'save-agent-step', stepKey, name: appliedAgentStepNameOf(workspace, stepKey), model: pair.model, effort: pair.effort,
     });
   }
 

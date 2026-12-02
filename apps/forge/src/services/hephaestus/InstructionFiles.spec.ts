@@ -24,6 +24,7 @@ import type { Job }                                               from '../../do
 import { PIPELINE_AGENT_ROLES }                                   from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineAgentRole }                                 from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetup }                                     from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import { PipelineUtil }                                           from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory }         from '../../testing/ScratchWorkspace.ts';
 import { describeWhenGitIsRecorded }                              from '../../testing/ToolGuard.ts';
@@ -96,6 +97,16 @@ describe('the role whose list a job reads', () => {
       InstructionFiles.instructionRoleOf(jobOf('merge-agent', 'conflict-re-reviewer')),
       InstructionFiles.instructionRoleOf(jobOf('merge', null)),
     ]).toEqual(['builder', 'reviewer', 'reReviewer', 'conflictReReviewer', null]);
+  });
+});
+
+describe('the constitution an instruction entry names', () => {
+  test('a pipeline that names no constitution reads the one agents read on the board, and a draft that names one reads its own', () => {
+    const constitution = { kind: 'constitution' } as const;
+    expect(InstructionFiles.instructionPathOf(null, constitution, 'CONSTITUTION.md')).toBe('CONSTITUTION.md');
+    expect(InstructionFiles.instructionPathOf(null, constitution, null)).toBe(CONSTITUTION_DEFAULT_PATH);
+    expect(InstructionFiles.instructionPathOf({ ...PipelineUtil.minimalPipelineOf(), constitution: { path: 'docs/constitution.md' } }, constitution, 'CONSTITUTION.md'))
+      .toBe('docs/constitution.md');
   });
 });
 

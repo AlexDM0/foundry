@@ -202,7 +202,7 @@ const HEPHAESTUS: MonitorHephaestusFacts = {
 };
 
 const BOARD = {
-  appliedPipeline:        () => null,
+  pipelineOfTicket:       () => null,
   ticketDocumentRecordOf: () => null,
   concurrency:            () => ({ limit: 3, agentsInFlight: 2, freeSlots: 1 }),
   readyTicketEntries:     () => [{ id: '003' }, { id: '004' }],
