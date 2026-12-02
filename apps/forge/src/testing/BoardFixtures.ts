@@ -2,11 +2,19 @@
  * A Board over synthetic records, with a logger that keeps every record in a list, for the Board's specs to assert reason codes, records
  * and changed tickets against. Test-only: nothing that ships may import `src/testing/`.
  */
-import type { Draft }                                            from '../domain/tracker-model/@types/Draft.ts';
-import type { Epic, EpicFrontmatter }                            from '../domain/tracker-model/@types/Epic.ts';
-import type { GateProfilesReading }                              from '../domain/tracker-model/@types/GateProfile.ts';
-import type { LogRecord }                                        from '../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                                         from '../domain/tracker-model/@types/Pipeline.ts';
+import type { Draft }                 from '../domain/tracker-model/@types/Draft.ts';
+import type { Epic, EpicFrontmatter } from '../domain/tracker-model/@types/Epic.ts';
+import type { GateProfilesReading }   from '../domain/tracker-model/@types/GateProfile.ts';
+import type { LogRecord }             from '../domain/tracker-model/@types/LogRecord.ts';
+import type {
+  BoardSettingsRecord,
+  GateDefinition,
+  Pipeline,
+  PipelineDefinition,
+  PipelineDraftRecord,
+  PipelineVersionRecord,
+  PrepareStep
+} from '../domain/tracker-model/@types/Pipeline.ts';
 import type { ConstitutionSourcesReading, PipelineSetupReading } from '../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Task }                                             from '../domain/tracker-model/@types/Task.ts';
 import type {
@@ -21,6 +29,7 @@ import { Board }                           from '../domain/tracker-model/Board.t
 import type { BoardRefusalDetail }         from '../domain/tracker-model/BoardRefusal.ts';
 import { refusalIsBoardRefusal }           from '../domain/tracker-model/BoardRefusal.ts';
 import { createLogger }                    from '../domain/tracker-model/Logger.ts';
+import { PipelineDefinitionUtil }          from '../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 
 const FIXTURE_STARTED_AT = '2026-09-18T09:00:00+02:00';
 
@@ -149,4 +158,78 @@ export function ticketInStatusFixture(status: TicketStatus, hold: string | null,
     tickets: [ticket],
     tasks:   hasARow ? [taskFixture({ ticket: '001', status })] : [],
   });
+}
+
+export function gateDefinitionFixture(overrides: Partial<GateDefinition> = {}): GateDefinition {
+  return {
+    gateId:                'gate-1',
+    name:                  'Example lint',
+    folder:                null,
+    command:               'bun run lint',
+    fixCommand:            null,
+    network:               { kind: 'does-not-reach' },
+    writesOutsideWorktree: [],
+    definedBy:             [],
+    forgeOnly:             false,
+    ...overrides,
+  };
+}
+
+export function prepareStepFixture(overrides: Partial<PrepareStep> = {}): PrepareStep {
+  return {
+    prepareStepId: 'prepare-1',
+    name:          'Example install',
+    folder:        null,
+    command:       'bun install --frozen-lockfile',
+    network:       { kind: 'does-not-reach' },
+    ...overrides,
+  };
+}
+
+/** The default definition with one prepare step and two gates, the first placed in every gate step and the second at the merge only. */
+export function pipelineDefinitionFixture(): PipelineDefinition {
+  const definition = PipelineDefinitionUtil.defaultDefinitionOf();
+  definition.prepareSteps = [prepareStepFixture()];
+  definition.gates = [
+    gateDefinitionFixture(),
+    gateDefinitionFixture({
+      gateId: 'gate-2', name: 'Example tests', command: 'bun test', folder: '/apps/example', network: { kind: 'reaches', domains: ['registry.example.com'] },
+    }),
+  ];
+  definition.buildPhase.buildGates.placedGateIds = ['gate-1'];
+  definition.reviewPhase.reviewGates.placedGateIds = ['gate-1'];
+  definition.mergePhase.airlockMerge.placedGateIds = ['gate-1', 'gate-2'];
+  return definition;
+}
+
+export function pipelineVersionFixture(overrides: Partial<PipelineVersionRecord> = {}): PipelineVersionRecord {
+  return {
+    formatVersion:     6,
+    versionNumber:     1,
+    appliedAt:         FIXTURE_STARTED_AT,
+    appliedBy:         'USER',
+    application:       'apply-pipeline',
+    appliedThrough:    'command-line',
+    identifiersIssued: { hooks: 0, gates: 2, prepareSteps: 1 },
+    definition:        pipelineDefinitionFixture(),
+    ...overrides,
+  };
+}
+
+export function boardSettingsFixture(overrides: Partial<BoardSettingsRecord> = {}): BoardSettingsRecord {
+  return { formatVersion: 1, ...overrides };
+}
+
+export function pipelineDraftFixture(overrides: Partial<PipelineDraftRecord> = {}): PipelineDraftRecord {
+  return {
+    formatVersion:           1,
+    definitionFormatVersion: 6,
+    purpose:                 'edit',
+    baseVersionNumber:       1,
+    revision:                0,
+    identifiersIssued:       { hooks: 0, gates: 2, prepareSteps: 1 },
+    definition:              pipelineDefinitionFixture(),
+    changes:                 [],
+    ...overrides,
+  };
 }
