@@ -333,6 +333,15 @@ here: the package, the question, the options, the reading built, and why.
   Board's `appliedPipeline()` reads it as stored or as the hold applied it, and `AppliedPipelineUtil` answers each
   reader's question (review, re-reviews, switches, route, a role's step, gates and prepare steps, hashes). Why: one
   reading that every reader shares keeps the semantics the bridge gave them, field by field (1.A section 6).
+- **Which version a ticket's Ticket phase reads.** Options: the applied version for every reader; the ticket's own
+  `pipelineVersion` for its route and its Ticket phase's switches. Built: the second, as 1.A section 3.7 and Question
+  3's recommendation have it. `BoardRecords.pipelineOfTicket` (the ticket's version's definition with the board
+  settings, `null` while no pipeline is applied) answers the route of User's first save, of the intake's close (per
+  draft: a spec-then-plan draft opens its documents, a one-ticket draft is submitted) and of a draft's progress, the
+  ticket approval of a submit, and the spec and plan approvals of the documents' moves and of the ticket documents
+  route. Gates, models, bounds and the review phase stay on the applied version. Why: a draft filed under a
+  spec-then-plan version keeps that route when a later version changes it, and a switch turned off later no longer
+  reaches a ticket already in its Ticket phase.
 - **The gates a run executes and records.** Options: re-key gate runs, manifests and job records by `GateId`; keep the
   run's own shape (`PipelineGate`, `PipelineStep`), made from the definition. Built: the run's own shape, a repeated
   name given its id beside it as the bridge did. Why: the manifests and job records store that shape, and re-keying them
@@ -343,8 +352,9 @@ here: the package, the question, the options, the reading built, and why.
 - **The constitution agents read.** Options: the installed default always, as the bridge read it; `CONSTITUTION.md`
   whenever main holds it; `CONSTITUTION.md` once an Apply stored the sources of main's constitution. Built: the third,
   read through `Board.constitutionIsTracked()` (constitution sources stored or written in the hold) and
-  `InstructionFiles.trackedConstitutionPathOf`; launches, the checks-definition check and the documents' constitution
-  numbers read it. Why: an Apply stored those sources exactly when it wrote `constitution.path` into `pipeline.json`
+  `InstructionFiles.trackedConstitutionPathOf`; launches, the checks-definition check, the documents' constitution
+  numbers and the Pipeline view's instruction entries read it (a setup's draft that names its own constitution path
+  shows that one). Why: an Apply stored those sources exactly when it wrote `constitution.path` into `pipeline.json`
   before stage 1, so the boards that tracked a constitution track it again and the others read the default, as they
   did; the bridge had dropped it. `forge/constitution.md` (2.C) replaces it.
 - **Instruction lists and reading rules per role.** Built: none in a version, so every role reads its default list and
@@ -369,8 +379,10 @@ here: the package, the question, the options, the reading built, and why.
   `Reference.md` names the ticket's `pipelineVersion` and `status --json` shows it, so the spec was red when 1.E was cut;
   it is 1.D's table, named in `lines/1-E-to-1-D.md`.
 - **The drive's change of a pair while a pass runs.** Built: the next version file is written as `pipeline update`
-  writes it (`writeNextPipelineVersion`), since the case's launch callback cannot wait for a command; every other change
-  of the drive goes through the draft and `pipeline update`, or the board settings' own verb.
+  writes it (`writeNextPipelineVersion`), since the case's launch callback is synchronous and cannot wait for a command;
+  the written definition is checked by the draft's own check (`definitionProblemOf`) and a definition it refuses throws.
+  Every other change of the drive goes through the draft and `pipeline update`, or the board settings' own verb. A
+  change of a pair keeps the step's applied name. Deviation from the cut's order inside 1.E, kept for this one case.
 - **The real-system twin.** Built: it runs to the reviewer's launch under version 2 on the real Talos and then rolls
   back; the delivery is the default spec's. Why: the recorded flow of a real board's processes has no landing stage, and
   `HephaestusBuildJob.integration.spec.ts` stops at the same place. The case of `HephaestusDrivePass.integration.spec.ts`
