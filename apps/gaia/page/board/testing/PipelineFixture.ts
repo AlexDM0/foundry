@@ -292,7 +292,7 @@ const MINIMAL_PIPELINE = examplePipeline();
 
 function constitutionEntry(readByRoles: BoardPipelineAgentRole[], applied: boolean): BoardResolvedInstructionDocument {
   return {
-    entry: { kind: 'constitution' }, fileName: applied ? 'CONSTITUTION.md' : 'constitution.md', readByRoles, text: CONSTITUTION_MARKDOWN, textIsCut: false,
+    entry: { kind: 'constitution' }, fileName: applied ? 'forge/constitution.md' : 'constitution.md', readByRoles, text: CONSTITUTION_MARKDOWN, textIsCut: false,
   };
 }
 
@@ -1450,7 +1450,7 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
   'A4-committing': () => setupState(setupRecord(), { applyState: applyState({ state: 'committing', ticketIdHoldingMain: '14' }) }, { flow: proposalFlow() }),
   'A4-held':       () => setupState(
     setupRecord(),
-    { applyState: applyState({ state: 'held', reason: 'dirty-checkout', blockingFiles: ['CONSTITUTION.md'] }) },
+    { applyState: applyState({ state: 'held', reason: 'dirty-checkout', blockingFiles: ['forge/constitution.md'] }) },
     { flow: proposalFlow() },
   ),
   'A4-refused-unsigned': () => setupState(

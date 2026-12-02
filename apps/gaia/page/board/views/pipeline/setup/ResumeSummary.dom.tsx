@@ -115,6 +115,6 @@ describe('the resume summary', () => {
 
   test('a pending Apply names the constitution commit on its row', () => {
     renderResume('A0b-apply-pending');
-    expect(stepRows()[5]?.textContent).toContain('Committing CONSTITUTION.md to main');
+    expect(stepRows()[5]?.textContent).toContain('Committing forge/constitution.md to main');
   });
 });

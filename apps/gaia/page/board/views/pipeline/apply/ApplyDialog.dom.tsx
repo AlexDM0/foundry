@@ -65,7 +65,7 @@ describe('Resume the board', () => {
     const checkbox = within(applyDialog()).getByRole<HTMLInputElement>('checkbox', { name: /Resume the board/u });
     expect(checkbox.checked).toBe(true);
     expect(within(applyDialog()).getByText('The 4 committed tickets start building, 2 at a time.')).toBeDefined();
-    expect(within(applyDialog()).getByText('Apply commits CONSTITUTION.md to main, then stores the pipeline.')).toBeDefined();
+    expect(within(applyDialog()).getByText('Apply commits forge/constitution.md to main, then stores the pipeline.')).toBeDefined();
   });
 
   test('the foot puts Cancel on the start side, before Apply', async () => {
@@ -119,23 +119,23 @@ describe('a pending Apply', () => {
   test('turns into the committing state once the facts show the request, and says so with a busy ring', async () => {
     const { show } = await openApply();
     show(pipelineBoardStateOf('A0b-apply-pending'));
-    expect(within(applyDialog()).getByRole('progressbar', { name: 'Committing CONSTITUTION.md to main' })).toBeDefined();
+    expect(within(applyDialog()).getByRole('progressbar', { name: 'Committing forge/constitution.md to main' })).toBeDefined();
     expect(button(applyDialog(), 'Cancel apply')).toBeDefined();
   });
 
   test('when held, shows the reason and the blocking files from the facts', () => {
     renderDesign('A4-held');
-    expect(within(applyDialog()).getByText('Main has uncommitted changes to CONSTITUTION.md.')).toBeDefined();
+    expect(within(applyDialog()).getByText('Main has uncommitted changes to forge/constitution.md.')).toBeDefined();
     expect(button(applyDialog(), 'Cancel apply')).toBeDefined();
     expect(within(applyDialog()).queryByRole('button', { name: 'Apply' })).toBeNull();
   });
 
-  test('when refused for signing, offers the exact text of CONSTITUTION.md and Apply again', async () => {
+  test('when refused for signing, offers the exact text of forge/constitution.md and Apply again', async () => {
     const board = pipelineBoardStateOf('A4-refused-unsigned');
     const { controls } = renderDesign('A4-refused-unsigned');
     expect(within(applyDialog()).getByText('Git could not sign the commit, and nothing commits unsigned.')).toBeDefined();
-    await clickSettled(button(applyDialog(), 'View CONSTITUTION.md'));
-    const textDialog = screen.getByRole('dialog', { name: 'CONSTITUTION.md' });
+    await clickSettled(button(applyDialog(), 'View forge/constitution.md'));
+    const textDialog = screen.getByRole('dialog', { name: 'forge/constitution.md' });
     expect(textDialog.querySelector('pre')?.textContent).toBe(board.pipeline.setup?.record.constitution?.markdown);
     await clickSettled(button(textDialog, 'Close'));
     await clickSettled(button(applyDialog(), 'Apply'));

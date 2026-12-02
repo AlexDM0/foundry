@@ -1,6 +1,6 @@
 /**
  * The first Apply: the board starts using the pipeline as the flow shows it, resuming if "Resume the board" stays on. While Apply commits
- * `CONSTITUTION.md` first the dialog shows the pending state. A refusal the forge serves names its tickets, each a link to its detail.
+ * `forge/constitution.md` first the dialog shows the pending state. A refusal the forge serves names its tickets, each a link to its detail.
  */
 import { useState }                        from 'react';
 import type { BoardPipelineSetupDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';

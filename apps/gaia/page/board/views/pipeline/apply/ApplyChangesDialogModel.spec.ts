@@ -43,7 +43,7 @@ describe('the rows', () => {
         field: 'gate:lint', change: 'removed', title: 'lint', location: 'build and review gate · removed',
       },
       {
-        field: 'constitution', change: 'changed', title: 'Constitution', location: 'CONSTITUTION.md · committed to main on Apply',
+        field: 'constitution', change: 'changed', title: 'Constitution', location: 'forge/constitution.md · committed to main on Apply',
       },
     ]);
   });

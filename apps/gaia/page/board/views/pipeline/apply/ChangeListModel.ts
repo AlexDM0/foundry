@@ -123,7 +123,7 @@ function fieldWordsOf(field: string): FieldWords {
     case TICKET_WRITING_FIELD:
       return { title: 'How a ticket is written', place: 'Ticket phase' };
     default:
-      return { title: 'Constitution', place: 'CONSTITUTION.md' };
+      return { title: 'Constitution', place: 'forge/constitution.md' };
   }
 }
 

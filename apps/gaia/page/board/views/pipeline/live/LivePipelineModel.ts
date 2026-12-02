@@ -44,7 +44,7 @@ function footerOf(pipeline: BoardAppliedPipelineDocument, stampFormat: StampForm
   return {
     versionText: versionTextOf(pipeline.application, stampFormat),
     hashText:    `content hash ${pipeline.contentHash.slice(0, SHORT_HASH_LENGTH)}`,
-    commitText:  constitutionCommit === null ? null : `CONSTITUTION.md ${constitutionCommit.slice(0, SHORT_COMMIT_LENGTH)}`,
+    commitText:  constitutionCommit === null ? null : `forge/constitution.md ${constitutionCommit.slice(0, SHORT_COMMIT_LENGTH)}`,
     fileText:    pipeline.fileText,
   };
 }

@@ -66,7 +66,7 @@ describe('the rows', () => {
       ['changed', 'row', 'Review agent step · changed'],
       ['new', 'row', 'browser-tests merge gate · new'],
       ['removed', 'row', 'lint build and review gate · removed'],
-      ['changed', 'row', 'Constitution CONSTITUTION.md · committed to main on Apply'],
+      ['changed', 'row', 'Constitution forge/constitution.md · committed to main on Apply'],
     ]);
   });
 
@@ -100,7 +100,7 @@ describe('Apply N changes', () => {
     const buttonNamesBefore = within(applyChangesDialog()).getAllByRole('button').map((element) => element.textContent);
     for (const refusal of [
       'pipeline.json changed since update S2 started from it: discard the update and start again. Nothing was written.',
-      'CONSTITUTION.md changed on main since update S2 started from it: discard the update and start again. Nothing was written.',
+      'forge/constitution.md changed on main since update S2 started from it: discard the update and start again. Nothing was written.',
     ]) {
       controls.answerNextWith({ verdict: 'refused', refusal });
       await clickSettled(button(applyChangesDialog(), 'Apply 4 changes'));
@@ -120,7 +120,7 @@ describe('Apply N changes', () => {
 describe('with a constitution change, a pending Apply', () => {
   test('while committing, shows the work under way and Cancel apply sends pipeline-apply-cancel', async () => {
     const controls = renderEditing(withApplyState(pendingApply({ state: 'committing' })));
-    expect(within(applyChangesDialog()).getByRole('progressbar', { name: 'Committing CONSTITUTION.md to main' })).toBeDefined();
+    expect(within(applyChangesDialog()).getByRole('progressbar', { name: 'Committing forge/constitution.md to main' })).toBeDefined();
     expect(within(applyChangesDialog()).queryByRole('button', { name: 'Back' })).toBeNull();
     expect(within(applyChangesDialog()).queryByRole('button', { name: 'Apply 4 changes' })).toBeNull();
     await clickSettled(button(applyChangesDialog(), 'Cancel apply'));
@@ -128,15 +128,15 @@ describe('with a constitution change, a pending Apply', () => {
   });
 
   test('when held, shows the reason and the blocking files', () => {
-    renderEditing(withApplyState(pendingApply({ state: 'held', reason: 'dirty-checkout', blockingFiles: ['CONSTITUTION.md'], })));
-    expect(within(applyChangesDialog()).getByText('Main has uncommitted changes to CONSTITUTION.md.')).toBeDefined();
+    renderEditing(withApplyState(pendingApply({ state: 'held', reason: 'dirty-checkout', blockingFiles: ['forge/constitution.md'], })));
+    expect(within(applyChangesDialog()).getByText('Main has uncommitted changes to forge/constitution.md.')).toBeDefined();
     expect(button(applyChangesDialog(), 'Cancel apply')).toBeDefined();
   });
 
-  test('when refused for signing, offers the text of CONSTITUTION.md and Apply again', async () => {
+  test('when refused for signing, offers the text of forge/constitution.md and Apply again', async () => {
     const controls = renderEditing(withApplyState(pendingApply({ state: 'refused', reason: 'constitution-commit-unsigned' })));
     expect(within(applyChangesDialog()).getByText('Git could not sign the commit, and nothing commits unsigned.')).toBeDefined();
-    expect(button(applyChangesDialog(), 'View CONSTITUTION.md')).toBeDefined();
+    expect(button(applyChangesDialog(), 'View forge/constitution.md')).toBeDefined();
     await clickSettled(button(applyChangesDialog(), 'Apply 4 changes'));
     expect(controls.sent.at(-1)).toEqual({
       ...SENT_COMMAND_VERSION, kind: 'pipeline-apply', setupId: 'S2', draftRevision: 7, resumesBoard: false,
