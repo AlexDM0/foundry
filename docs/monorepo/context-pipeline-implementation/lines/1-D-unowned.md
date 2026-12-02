@@ -24,3 +24,12 @@ without it; each names the owner 1.D proposes. The workflow gives them their own
 8. `src/testing/AppliedPipelineBoard.ts`: created by 1.D, an in-memory Board with applied versions for the specs of the
    draft and the `gate` verbs. Proposed 1.D at creation, 1.E at S1-D (`lines/1-D-to-1-E.md`).
 9. `src/services/hephaestus/MonitorSnapshotAssembly.ts` is 1.E's: three rows, named in `lines/1-D-to-1-E.md`.
+10. Not a file: a change of the cut only the workflow can make. 1.D's "Done when" item "the draft has left the setup
+    record, whose format version rises" is **not met**, and 1.D cannot meet it in its own files: the setup's edits of
+    keys no definition holds (`tools`, the constitution's path, the role pairs) leave the draft by changing the setup
+    walk and the pipeline agent's proposals (8.A, 8.B); the setup record's edit list and its Undo are read and sent by
+    Gaia's old Pipeline tab through 1.F's mappers until 9.A; and Apply's holds are 8.C's. Proposed: the workflow moves
+    the item, with `PipelineSetupFile.ts`'s format rise and `FrozenPipelineSetupProblems.json`, to 8.A (with 8.C for
+    Apply's draft and the `gate` verbs during a setup, 1.A section 3.6), in the cut's section 4 and the handoff's
+    section 7, and drops it from 1.D's entry. Until then 1.D's entry is not met on this item, and the integrating step
+    should not count it done.

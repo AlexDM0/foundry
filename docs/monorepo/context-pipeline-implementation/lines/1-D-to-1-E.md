@@ -53,5 +53,11 @@ Each keeps the old record; 1.E removes it there when the last reader has moved.
   `HephaestusDrivePass.apiBilling.spec.ts`, `HephaestusDrivePass.spec.ts`, which write or read `pipeline.json` by hand.
   `CrashMatrix.spec.ts` ("an Apply cut short", 5) no longer refuses `pipeline-moved`: it is red only because it cuts the
   hold after `pipeline.json` and reads it back; cut after `pipeline-versions/1.json` and read the version instead.
+- `src/domain/tracker-model/ReadingBoard.ts` (`readingBoardOf`) hands the Board a `pipeline` and no `pipelineRecords`,
+  so the Board makes a version 1 of it (`appliedAt: ''`) and `pipelineVersionOfTicket` reads every ticket under it.
+  Its callers that pass a stored pipeline, `cli/hephaestus/routes/PresenceReader.ts:64`,
+  `cli/tracks/TrackReadingSubcommands.ts:28` and `cli/merges/MergesCommand.ts:96`, must pass the store's
+  `pipelineRecords` (or `readingBoardOf` take them) before a reader of theirs moves to `appliedPipelineVersion()`,
+  `pipelineVersions()` or `pipelineVersionOfTicket()`.
 - Gate profile runs are still keyed by the gate's name (`lines/1-C-unowned.md`, item 6): a draft's gate now has a
   `gateId`, so the re-key can be built on `PipelineDraftMoves.workingDefinition()`.

@@ -205,30 +205,47 @@ here: the package, the question, the options, the reading built, and why.
 
 ## 1.D
 
-- **The setup's draft.** Options: move it into `pipeline-draft.json` now, its `Pipeline` made and stored through the
-  definition at every read and write; keep it in the setup record for stage 1 and keep the two drafts apart. Built: the
-  second; the cut's "the draft has left the setup record, whose format version rises" is not met. Why: the setup's walk,
-  its pipeline agent's edits, Apply's check and Gaia's old Pipeline tab all read and edit the draft as today's
-  `Pipeline`, field by field, with keys no definition holds (tools, the constitution's path, each role's instructions,
-  the product owner's, pipeline agent's and Assistant's pair); a round trip through the definition would drop them
-  without a word. 8.A rebuilds the setup record and its steps; until then a board has one draft at a time: an edit,
-  an update and a rollback of the one draft are refused `setup-in-progress` beside an open setup record, and the
-  refusal `pipeline-draft-open` for a setup opened beside the one draft is declared, never yet thrown.
+- **The setup's draft.** Not a reading: the cut's 1.D "Done when" settles it ("the draft has left the setup record,
+  whose format version rises"), and the item is **not met**. It stays in the setup record because moving it reaches
+  past 1.D's files: the setup's edits of keys no definition holds (`tools`, the constitution's path, the role pairs),
+  which 1.A section 8 takes out of the draft, are the setup walk's and the pipeline agent's (8.A, 8.B); the setup
+  record's edit list and Undo are what Gaia's old Pipeline tab reads and sends through the contract until 9.A removes
+  them ("Add beside, remove last"); and Apply's two holds are 8.C's. A copy in `pipeline-draft.json` beside the setup
+  record's would make two drafts, not one. Put to the workflow as a change of the cut (`lines/1-D-unowned.md`, item 10).
+  Until then a board has one draft at a time: an edit, an update and a rollback of the one draft are refused
+  `setup-in-progress` beside an open setup record, and a setup or update record opened beside the one draft with
+  changes is refused `pipeline-draft-open` (a draft with none is dropped with the opening).
 - **The `gate` verbs beside an open setup record.** Options: edit the setup's draft; refuse; apply a version as today.
   Built: apply a version as today; the setup's Apply then refuses `pipeline-moved`, as it did. Why: it keeps the
-  behaviour of the base [47] and the 0.C variants, and editing the setup's draft through the verbs is 8.A's with the move
-  of that draft.
+  behaviour of the base [47] and the 0.C variants. This is not 1.A section 3.6 ("a `gate` verb during setup edits that
+  draft"): it follows from the setup's draft not having left the setup record, and goes with that item.
 - **A `gate` verb on an open draft.** Built: the verb's edits join the one draft, which is applied whole as the next
   version, its other changes with it [144]; a draft the verb leaves equal to the applied version applies nothing and is
   dropped; on a board with no version the verb applies even an unchanged draft as version 1 (`gate none`). The verb logs
-  its own record as before, then `pipeline-version-applied`, and no `pipeline-draft-changed`.
+  its own record as before, then `pipeline-version-applied`, and no `pipeline-draft-changed`. A draft made on another
+  version than the applied one is refused `pipeline-draft-base-stale` before that shortcut, so it is never dropped
+  for nothing.
+- **The `gate` verbs from a session.** Options: refuse a relayed verb while a draft has changes; apply only its own
+  edits; relay none. Built: relay none: `gate prepare`, `add`, `order`, `none`, `remove` and `approval` are User's
+  only (`UNRELAYED_VERB_OF_CONTROL_KIND`), as `pipeline edit`, `update` and `rollback` are. Why: each applies the one
+  draft, User's unfinished changes with it, and a version records `appliedBy: 'USER'`; a session that applied the
+  pipeline would both publish User's draft and be recorded as User. `gate assistant` and `gate reach` write the board
+  settings, apply no version, and still relay.
+- **A rollback beside a draft with changes.** Options: drop the draft as before; refuse unless warned. Built: refused
+  `pipeline-draft-open` unless the command carries `discardsDraft: true`, which a client sends after its own warning
+  [110]; at the command line `pipeline discard` is the warning, so the CLI has no flag. A draft with no changes goes
+  with the rollback, and the log sentence names the changes a rollback discarded.
 - **The update record's verbs.** Options: keep `pipeline update`, `edit <S>`, `undo` and `discard <S>` and name the one
   draft's verbs otherwise; give the names to the one draft. Built: the second (D16a): `pipeline edit`, `update`,
   `discard`, `rollback` and the read-only `pipeline versions` act on the one draft and its versions; Undo goes [163]
-  (D11a). The update record's kinds stay for a client until 9.A, listed as client-only. User edits a setup's draft from
-  the command line with `pipeline propose <S>`, the pipeline agent's verb outside a job.
+  (D11a) for the one draft: it has no Undo. The update record's kinds, `pipeline-draft-undo` among them, stay for a
+  client until 9.A removes them with Gaia's old Pipeline tab, listed as client-only and named to 1.F; they edit the
+  setup record's draft, not the one draft, and go with it. User edits a setup's draft from the command line with
+  `pipeline propose <S>`, the pipeline agent's verb outside a job.
 - **The channel a version records.** Options: a field on every command; one on the context. Built:
-  `ControlContext.commandChannel`, absent read as `command-line`, set to `api` by the command route (`lines/1-D-to-1-F.md`).
+  `ControlContext.commandChannel`, absent read as `command-line`. Nothing sets it yet: `CommandRoute.ts` is 1.F's, and
+  1.F is asked to set `api` there (`lines/1-D-to-1-F.md`). Until S1-F every version and draft change records
+  `command-line`, whichever channel it came by.
   An Apply still stores through the hold's mapping and records `command-line`, since its second stage runs in
   Hephaestus's own hold with no command; 8.C, which owns Apply, records its channel with the request.
 - **The revision of a draft not yet open.** Built: `0`; the first edit makes revision 1. Why: a client that read no
@@ -237,12 +254,16 @@ here: the package, the question, the options, the reading built, and why.
   sent, so the stored pair stays (`lines/1-B-to-1-D.md`); every other agent step must send both.
 - **A Board handed only today's `Pipeline`.** Options: no versions; that pipeline as version 1. Built: version 1, made
   by a domain copy of 1.C's mapping (`PipelineDefinitionOfPipelineUtil.ts`), so in-memory Boards of the specs edit and
-  apply on what their readers read. The store always hands both, so no shipping path takes this branch.
+  apply on what their readers read. Shipping paths take it too: `readingBoardOf` (`ReadingBoard.ts`) hands the Board a
+  `pipeline` and no records, from `PresenceReader.ts`, `TrackReadingSubcommands.ts` and `MergesCommand.ts`. On those
+  read-only Boards the applied version reads as a made-up version 1 (`appliedAt: ''`), so a reader moved to the version
+  accessors must first have its records passed (`lines/1-D-to-1-E.md`). No move runs on them, so nothing is written.
 - **The content hash of an Apply.** Built: both sides hashed in stored form, the draft as the store would read it back
   (`lines/1-C-to-1-D.md`), so a half-applied setup is finished and a retried Apply never refuses `pipeline-moved`.
 - **A ticket's `pipelineVersion`.** Built: written after `task`, `null` while no version is applied; the parser reads it
   last of all keys, so an older ticket with another fault is told that fault first. A missing key refuses the ticket with
-  `OLDER_FORMAT_ADVICE` [46]. Stamped by the Board at every filing, never written again.
+  `OLDER_FORMAT_ADVICE` [46]. Stamped by the Board at every filing, never written again. A value below 1 is refused
+  `not-a-version-number`, and a quoted one is worded as a version, not a task.
 - **Moves over unreadable versions.** Built: refused in the domain too (`pipeline-versions-unreadable`), beside the
   commands' `older-pipeline` and `malformed-pipeline`, so no move builds a version beside a damaged history.
 

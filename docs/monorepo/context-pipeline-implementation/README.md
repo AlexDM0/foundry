@@ -72,8 +72,10 @@ The cut of stage 1 into packages, with their worktrees, files, lines and merge o
   closed shape of each kind of edit, one change per command; `pipeline edit`, `update`, `discard`, `rollback` and
   `versions`, and their command kinds with the channel they came by; the `gate` verbs edit the draft and apply it as the
   next version; a ticket keeps the `pipelineVersion` it was filed under; the Apply's hash compared in stored form;
-  `INSTALL_VERSION` 53. Not met: the setup's draft stays in the setup record, so its format does not rise
-  (`run-readings.md`, 1.D). Its lines are in [`lines/1-D-to-1-E.md`](lines/1-D-to-1-E.md),
+  `INSTALL_VERSION` 53. **Not met:** the setup's draft stays in the setup record, so its format does not rise; the
+  item is put to the workflow (`lines/1-D-unowned.md`, item 10), and until it is moved 1.D is not done. Until S1-F
+  every version records the channel `command-line` (1.F sets `api`, `lines/1-D-to-1-F.md`). Review round 1:
+  [`reviews/1-D.md`](reviews/1-D.md). Its lines are in [`lines/1-D-to-1-E.md`](lines/1-D-to-1-E.md),
   [`lines/1-D-to-1-F.md`](lines/1-D-to-1-F.md) and [`lines/1-D-unowned.md`](lines/1-D-unowned.md).
 - 1.E The readers of the pipeline: open, group 2, after 1.B; finishes after 1.D.
 - 1.F Contract and forge's mappers: open, group 2, after 1.B; finishes after 1.D.
