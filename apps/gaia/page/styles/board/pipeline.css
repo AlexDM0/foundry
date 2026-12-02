@@ -1155,7 +1155,15 @@ summary.board-pipeline-research-layer-head:focus-visible { outline: 2px solid va
 .board-pipeline-view-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
 
 /* The Artifacts panel: a closed row's one line, the names an open row links, and the foot that says where the files are stored. */
-.board-pipeline-artifacts-line { font-size: var(--fs-small); color: var(--ink-muted); }
+.board-pipeline-artifacts-line {
+  display: block;
+  max-width: 200px;
+  overflow: hidden;
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .board-pipeline-artifacts-names { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
 .board-pipeline-artifacts-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); font-size: var(--fs-small); color: var(--ink-muted); }
 

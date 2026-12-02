@@ -36,6 +36,9 @@ import {
   pipelineDocumentScreenDocumentOf,
   pipelineDocumentScreenMarkupOf,
   PIPELINE_EDIT_SCREENS,
+  TICKET_ARTIFACTS_SCREENS,
+  ticketArtifactsScreenDocumentOf,
+  ticketArtifactsScreenMarkupOf,
   PIPELINE_VIEW_SCREENS,
   pipelineViewScreenDocumentOf,
   pipelineViewScreenMarkupOf,
@@ -620,6 +623,7 @@ describe('the pipeline document screens', () => {
 const PIPELINE_VIEW_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
   PV1: ['Your pipeline', 'Spec, then plan', 'You approve the code', 'Version 3 · applied 08:30 by you · a draft with 4 changes', 'Continue editing', 'lint'],
   PV2: ['Earlier versions', 'Version 2', 'Applied 10 November, 11:40', 'Version 1', 'Applied at setup, 3 November'],
+  PV3: ['Artifacts', 'With the ticket', 'Delivered by Spec', 'Delivered by Plan', 'Delivered by Builder', 'Expects', 'Exactly one', 'Signed off at', 'Stored in: Files'],
   PV5: ['Version 2, applied 10 November. Read only.', 'Back to the current version', 'Roll back to this version'],
   PV6: ['Roll back to version 2? It is applied as version 4.', 'The 4 changes of your draft are discarded.', 'Cancel', 'Roll back'],
   PV8: ['Help', 'The pipeline', 'Hook point', 'Marks', 'A ticket passes it by', 'Moving a hook', 'Put it back'],
@@ -628,17 +632,21 @@ const PIPELINE_VIEW_SCREEN_STATES: Readonly<Record<string, readonly string[]>> =
 
 /** What each screen of edit mode shows, in the words the page draws, by its mark. */
 const PIPELINE_EDIT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
-  PE1: ['Your pipeline', 'Draft · from version 3', 'Single ticket', 'Spec, then plan', 'You approve the code', 'Airlock only', 'Discard changes', 'Update pipeline'],
-  PE2: ['Draft · from version 1', 'Approve the ticket', 'Nothing changed yet', 'Discard changes', 'Update pipeline'],
-  PE4: ['Draft · from version 3', 'ReviewOff', 'Airlock merge', 'Done on main', 'Update pipeline'],
-  PE7: ['Discard 4 changes?', 'Keep editing', 'Discard'],
+  PE1:  ['Your pipeline', 'Draft · from version 3', 'Single ticket', 'Spec, then plan', 'You approve the code', 'Airlock only', 'Discard changes', 'Update pipeline'],
+  PE8:  ['Artifacts', 'Delivered by Plan', 'plan.md', 'Used by', 'Builder', 'Stored in: Files', 'Change'],
+  PD15: ['Where tickets\' artifacts are stored', 'Stored in', 'In use', 'Team database', 'Not reachable from this machine', 'Choose another place to save', 'Cancel', 'Save'],
+  PD16: ['Store new tickets\' artifacts in Team database?', 'The change takes effect with Update pipeline.', 'Store in Team database', 'Keep Files'],
+  PE2:  ['Draft · from version 1', 'Approve the ticket', 'Nothing changed yet', 'Discard changes', 'Update pipeline'],
+  PE4:  ['Draft · from version 3', 'ReviewOff', 'Airlock merge', 'Done on main', 'Update pipeline'],
+  PE7:  ['Discard 4 changes?', 'Keep editing', 'Discard'],
 };
 
 describe('the pipeline view screens', () => {
-  test('PV1, PV2, PV5, PV6, PV8 and SU7 are each painted once, from their own artboard source', () => {
+  test('PV1, PV2, PV3, PV5, PV6, PV8 and SU7 are each painted once, from their own artboard source', () => {
     expect(PIPELINE_VIEW_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
       ['PV1', 'colour-PG-LeftBar.dc.html'],
       ['PV2', 'colour-PA-EarlierVersions.dc.html'],
+      ['PV3', 'colour-PA-ViewArtifacts.dc.html'],
       ['PV5', 'colour-PC-VersionOpened.dc.html'],
       ['PV6', 'colour-PC-RollbackConfirm.dc.html'],
       ['PV8', 'colour-PC-Help.dc.html'],
@@ -678,12 +686,15 @@ describe('the pipeline view screens', () => {
 });
 
 describe('the pipeline edit screens', () => {
-  test('PE1, PE2, PE4 and PE7 are each painted once, from their own artboard source', () => {
+  test('PE1, PE2, PE4, PE7, PE8, PD15 and PD16 are each painted once, from their own artboard source', () => {
     expect(PIPELINE_EDIT_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
       ['PE1', 'colour-PG-LeftBarEdit.dc.html'],
       ['PE2', 'colour-PA-PipelineEmpty.dc.html'],
       ['PE4', 'colour-PG-ReviewOff.dc.html'],
       ['PE7', 'colour-PA-DiscardConfirm.dc.html'],
+      ['PE8', 'colour-PG-Artifacts.dc.html'],
+      ['PD15', 'colour-PA-Storage.dc.html'],
+      ['PD16', 'colour-PA-StorageChange.dc.html'],
     ]);
   });
 
@@ -864,6 +875,63 @@ describe('the Tracks screens', () => {
         expect([screen.artboard, screenDocument.includes(`<html lang="en" data-theme="${theme}">`), screenDocument.includes('showModal()')])
           .toEqual([screen.artboard, true, false]);
       }
+    }
+  });
+});
+
+/** What each screen of a ticket's artifacts shows, in the words the page draws, by its mark. */
+const TICKET_ARTIFACTS_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
+  'TK2': ['Tickets',
+    '#142 · Retry failed webhook deliveries',
+    'File',
+    'Delivered',
+    'Sign-off',
+    'Ticket',
+    'Build',
+    'Version 2b7e · Spec, yesterday 15:40',
+    '2 earlier versions',
+    'Signed off by you at 2b7e',
+    'Also available',
+    'Kept by forge',
+    'Not delivered yet · Builder',
+    'Preview',
+    'Stored in: Files'],
+  'TK5':         ['Not delivered yet · Spec', 'Not delivered yet · Plan, any number', 'Not delivered yet · Plan, at least one, at most 5'],
+  'TK6':         ['test-criteria.md no longer matches its record', 'Its content was changed outside forge after version 7d02.', 'Open the ticket\'s folder', 'Damaged'],
+  'TK6-meta':    ['meta.json no longer matches its record', 'No run of this ticket starts until the change is undone.', 'Open the ticket\'s folder'],
+  'TK6-storage': ['The ticket\'s storage cannot be reached', 'No run of this ticket starts until the storage can be reached again.'],
+};
+
+describe('the ticket\'s artifacts screens', () => {
+  test('TK2, TK5 and TK6 are each painted once from their own artboard source, with the two held variants no artboard draws', () => {
+    expect(TICKET_ARTIFACTS_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
+      ['TK2', 'colour-PA-TicketArtifacts.dc.html'],
+      ['TK5', 'colour-PB-TicketNothingDelivered.dc.html'],
+      ['TK6', 'colour-PC-TicketRecordDamaged.dc.html'],
+      ['TK6-meta', null],
+      ['TK6-storage', null],
+    ]);
+  });
+
+  test('each screen shows the state its artboard draws, a damaged or held one under its alert', () => {
+    for (const screen of TICKET_ARTIFACTS_SCREENS) {
+      const tree = MarkupTree.parse(ticketArtifactsScreenMarkupOf(screen, 'light'));
+      const text = MarkupTree.textOf(tree);
+      for (const shown of TICKET_ARTIFACTS_SCREEN_STATES[screen.mark] ?? []) expect([screen.mark, shown, text.includes(shown)]).toEqual([screen.mark, shown, true]);
+      const isAlerted = screen.mark.startsWith('TK6');
+      expect([screen.mark, MarkupTree.elementsIn(tree, MarkupTree.withRole('alert')).length]).toEqual([screen.mark, isAlerted ? 1 : 0]);
+    }
+  });
+
+  test('a screen holds no colour of its own, its document names its theme, and both themes paint the same words', () => {
+    for (const screen of TICKET_ARTIFACTS_SCREENS) {
+      const texts = SCREEN_THEMES.map((theme) => {
+        const markup = ticketArtifactsScreenMarkupOf(screen, theme);
+        for (const inlineStyle of inlineStylesOf(markup)) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
+        expect([screen.mark, ticketArtifactsScreenDocumentOf(screen, theme).includes(`<html lang="en" data-theme="${theme}">`)]).toEqual([screen.mark, true]);
+        return MarkupTree.textOf(MarkupTree.parse(markup)).replace(/Theme: \w+/, '');
+      });
+      expect([screen.mark, texts[0] === texts[1]]).toEqual([screen.mark, true]);
     }
   });
 });

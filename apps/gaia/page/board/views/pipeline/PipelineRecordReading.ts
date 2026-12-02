@@ -36,8 +36,8 @@ export interface PaintedPipelineScreen {
   readonly artifactsPanel?:    { readonly openRowId: string | null };
   /** The storages installed on the machine, as the storage dialog reads them. */
   readonly storages?:          GaiaArtifactStoragesDocument;
-  /** The storage dialog is open with this choice picked; `asksToConfirm` shows its question. */
-  readonly storageDialog?:     { readonly pickedAdapterId: string | null; readonly asksToConfirm: boolean };
+  /** The storage dialog is open with this choice picked, `null` for the one in use; another on a board with tickets asks its question. */
+  readonly storageDialog?:     { readonly pickedAdapterId: string | null };
 }
 
 export const PaintedPipelineScreenContext = createContext<PaintedPipelineScreen>({});

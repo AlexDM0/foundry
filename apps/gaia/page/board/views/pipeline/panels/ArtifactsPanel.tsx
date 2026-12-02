@@ -72,7 +72,7 @@ export function ArtifactsPanel({
     rows:    group.rows.map((row) => ({
       id:      row.id,
       label:   row.fileName,
-      end:     <span className="board-pipeline-artifacts-line">{row.line}</span>,
+      end:     <span className="board-pipeline-artifacts-line" title={row.line}>{row.line}</span>,
       details: (
         <FactList
           layout="grid"
