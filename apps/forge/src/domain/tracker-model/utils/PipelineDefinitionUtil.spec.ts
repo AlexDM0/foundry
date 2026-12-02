@@ -1,0 +1,209 @@
+/**
+ * A new board's definition is today's pipeline, field by field; a phase hash moves only with what changes a gate run (the prepare steps and
+ * that phase's gates by content), never with an id, a name of a step or a switch, and equals the hash `pipeline.json` gave the same gates
+ * while their names are unique and no prepare step reaches the network; identifiers are issued once each.
+ */
+import { describe, expect, test } from 'bun:test';
+
+import { gateDefinitionFixture, pipelineDefinitionFixture, prepareStepFixture } from '../../../testing/BoardFixtures.ts';
+import { GATE_PHASES }                                                          from '../@types/GatePhase.ts';
+import type { PipelineDefinition }                                              from '../@types/Pipeline.ts';
+import { PipelineDefinitionUtil }                                               from './PipelineDefinitionUtil.ts';
+import { PipelineFromDefinitionUtil }                                           from './PipelineFromDefinitionUtil.ts';
+import { PipelineUtil }                                                         from './PipelineUtil.ts';
+
+function withKeysReversed(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withKeysReversed);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).reverse().map(([key, entry]) => [key, withKeysReversed(entry)]));
+}
+
+function editedDefinition(edit: (definition: PipelineDefinition) => void): PipelineDefinition {
+  const definition = pipelineDefinitionFixture();
+  edit(definition);
+  return definition;
+}
+
+describe('the default definition of a new board', () => {
+  const definition = PipelineDefinitionUtil.defaultDefinitionOf();
+
+  test('writes a ticket as a single ticket, approved by User, with the spec and plan approvals on for the other route', () => {
+    expect(definition.ticketPhase.route).toBe('single-ticket');
+    expect([definition.ticketPhase.ticketApproval.enabled, definition.ticketPhase.specApproval.enabled, definition.ticketPhase.planApproval.enabled])
+      .toEqual([true, true, true]);
+  });
+
+  test('runs no review phase, and the Airlock alone approves the merge', () => {
+    expect(definition.reviewPhase.enabled).toBe(false);
+    expect(definition.mergePhase.codeApprover).toBe('airlock-only');
+  });
+
+  test('defines no gate and no prepare step and places none', () => {
+    expect([definition.gates, definition.prepareSteps]).toEqual([[], []]);
+    expect(GATE_PHASES.map((phase) => PipelineDefinitionUtil.gateStepOfPhase(definition, phase).placedGateIds)).toEqual([[], [], []]);
+  });
+
+  test('starts both re-review thresholds at 750 lines', () => {
+    expect([definition.reviewPhase.reReview.thresholdLines, definition.mergePhase.airlockMerge.reReviewAfterConflictThresholdLines]).toEqual([750, 750]);
+  });
+
+  test('names every step as the screens draw it', () => {
+    expect([
+      definition.ticketPhase.spec.name,
+      definition.ticketPhase.specApproval.name,
+      definition.ticketPhase.plan.name,
+      definition.ticketPhase.planApproval.name,
+      definition.ticketPhase.ticket.name,
+      definition.ticketPhase.ticketApproval.name,
+      definition.buildPhase.builder.name,
+      definition.buildPhase.buildGates.name,
+      definition.reviewPhase.reviewGates.name,
+      definition.reviewPhase.reviewer.name,
+      definition.reviewPhase.reReview.name,
+      definition.mergePhase.codeApproval.name,
+      definition.mergePhase.airlockMerge.name,
+    ]).toEqual([
+      'Spec',
+      'Approve the spec',
+      'Plan',
+      'Approve the plan and test criteria',
+      'Ticket',
+      'Approve the ticket',
+      'Builder',
+      'Build gates',
+      'Review gates',
+      'Reviewer',
+      'Re-review',
+      'Approve the code',
+      'Airlock merge',
+    ]);
+  });
+
+  test('launches each agent step on today\'s default model and effort', () => {
+    const { ticketPhase, buildPhase, reviewPhase } = definition;
+    const agentSteps = [ticketPhase.spec, ticketPhase.plan, ticketPhase.ticket, buildPhase.builder, reviewPhase.reviewer, reviewPhase.reReview];
+    expect(agentSteps.map(({ model, effort }) => `${model}/${effort}`)).toEqual(['sonnet/medium', 'opus/high', 'opus/medium', 'opus/medium', 'opus/medium', 'opus/medium']);
+  });
+
+  test('is a fresh record on every call, so a draft that edits it leaves the next default whole', () => {
+    PipelineDefinitionUtil.defaultDefinitionOf().gates.push(gateDefinitionFixture());
+    expect(PipelineDefinitionUtil.defaultDefinitionOf().gates).toEqual([]);
+  });
+});
+
+describe('the phase hash', () => {
+  const definition = pipelineDefinitionFixture();
+
+  test('equals the hash today\'s pipeline gives the same prepare steps and gates in each phase', () => {
+    const bridged = PipelineFromDefinitionUtil.pipelineOf(definition, null);
+    for (const phase of GATE_PHASES) expect(PipelineDefinitionUtil.phaseHashOf(definition, phase)).toBe(PipelineUtil.phaseHashOf(bridged, phase));
+  });
+
+  test('does not move with the ids of the gates and prepare steps, so a gate defined again unchanged stales no green', () => {
+    const renumbered = editedDefinition((edited) => {
+      edited.gates = edited.gates.map((gate, index) => ({ ...gate, gateId: index === 0 ? 'gate-7' : 'gate-8' }));
+      edited.prepareSteps = [prepareStepFixture({ prepareStepId: 'prepare-4' })];
+      edited.buildPhase.buildGates.placedGateIds = ['gate-7'];
+      edited.reviewPhase.reviewGates.placedGateIds = ['gate-7'];
+      edited.mergePhase.airlockMerge.placedGateIds = ['gate-7', 'gate-8'];
+    });
+    for (const phase of GATE_PHASES) expect(PipelineDefinitionUtil.phaseHashOf(renumbered, phase)).toBe(PipelineDefinitionUtil.phaseHashOf(definition, phase));
+  });
+
+  test.each<[string, (definition: PipelineDefinition) => void]>([
+    ['a step\'s name', (edited) => { edited.buildPhase.buildGates.name = 'Example checks'; }],
+    ['an agent\'s model', (edited) => { edited.buildPhase.builder.model = 'sonnet'; }],
+    ['the review phase\'s switch', (edited) => { edited.reviewPhase.enabled = true; }],
+    ['an approval\'s switch', (edited) => { edited.ticketPhase.ticketApproval.enabled = false; }],
+    ['the route', (edited) => { edited.ticketPhase.route = 'spec-then-plan'; }],
+    ['a re-review threshold', (edited) => { edited.reviewPhase.reReview.thresholdLines = 20; }],
+    ['a gate placed nowhere', (edited) => { edited.gates.push(gateDefinitionFixture({ gateId: 'gate-3', command: 'bun run smoke' })); }],
+  ])('does not move with %s', (_edit, edit) => {
+    const edited = editedDefinition(edit);
+    for (const phase of GATE_PHASES) expect(PipelineDefinitionUtil.phaseHashOf(edited, phase)).toBe(PipelineDefinitionUtil.phaseHashOf(definition, phase));
+  });
+
+  test('moves in every phase with a prepare step\'s command', () => {
+    const edited = editedDefinition((changed) => { changed.prepareSteps = [prepareStepFixture({ command: 'bun install' })]; });
+    for (const phase of GATE_PHASES) expect(PipelineDefinitionUtil.phaseHashOf(edited, phase)).not.toBe(PipelineDefinitionUtil.phaseHashOf(definition, phase));
+  });
+
+  test('moves in every phase with a prepare step\'s network and its domains, which a step that does not reach leaves out', () => {
+    const reaching = editedDefinition((changed) => { changed.prepareSteps = [prepareStepFixture({ network: { kind: 'reaches', domains: ['registry.npmjs.org'] } })]; });
+    const otherDomain = editedDefinition((changed) => { changed.prepareSteps = [prepareStepFixture({ network: { kind: 'reaches', domains: ['registry.example.com'] } })]; });
+    for (const phase of GATE_PHASES) {
+      expect(PipelineDefinitionUtil.phaseHashOf(reaching, phase)).not.toBe(PipelineDefinitionUtil.phaseHashOf(definition, phase));
+      expect(PipelineDefinitionUtil.phaseHashOf(otherDomain, phase)).not.toBe(PipelineDefinitionUtil.phaseHashOf(reaching, phase));
+    }
+  });
+
+  test.each<[string, (definition: PipelineDefinition) => void]>([
+    ['a repeated gate name', (edited) => { edited.gates = edited.gates.map((gate) => ({ ...gate, name: 'Example lint' })); }],
+    ['a prepare step that reaches the network', (edited) => { edited.prepareSteps = [prepareStepFixture({ network: { kind: 'reaches', domains: ['registry.npmjs.org'] } })]; }],
+  ])('differs from the hash today\'s pipeline gives through the bridge with %s, so such a green goes stale once when its reader moves', (_edit, edit) => {
+    const edited = editedDefinition(edit);
+    const bridged = PipelineFromDefinitionUtil.pipelineOf(edited, null);
+    expect(PipelineDefinitionUtil.phaseHashOf(edited, 'merge')).not.toBe(PipelineUtil.phaseHashOf(bridged, 'merge'));
+  });
+
+  test('moves only in the phases that place a gate whose command changed', () => {
+    const edited = editedDefinition((changed) => { changed.gates = changed.gates.map((gate) => (gate.gateId === 'gate-2' ? { ...gate, command: 'bun test --bail' } : gate)); });
+    expect(GATE_PHASES.map((phase) => PipelineDefinitionUtil.phaseHashOf(edited, phase) === PipelineDefinitionUtil.phaseHashOf(definition, phase))).toEqual([true, true, false]);
+  });
+
+  test('moves with the order a phase places its gates in', () => {
+    const edited = editedDefinition((changed) => { changed.mergePhase.airlockMerge.placedGateIds = ['gate-2', 'gate-1']; });
+    expect(PipelineDefinitionUtil.phaseHashOf(edited, 'merge')).not.toBe(PipelineDefinitionUtil.phaseHashOf(definition, 'merge'));
+  });
+
+  test('is stamped on a gate run with its phase', () => {
+    expect(PipelineDefinitionUtil.gateRunStampOf(definition, 'review')).toEqual({ phase: 'review', phaseHash: PipelineDefinitionUtil.phaseHashOf(definition, 'review') });
+  });
+});
+
+describe('the gates of a phase', () => {
+  test('are the placed gates in the step\'s own order, one gate placed in several steps', () => {
+    const definition = pipelineDefinitionFixture();
+    expect(GATE_PHASES.map((phase) => PipelineDefinitionUtil.gatesOfPhase(definition, phase).map((gate) => gate.gateId))).toEqual([['gate-1'], ['gate-1'], ['gate-1', 'gate-2']]);
+  });
+});
+
+describe('whether two definitions are the same pipeline', () => {
+  test('holds for the same values built in another key order', () => {
+    const definition = pipelineDefinitionFixture();
+    const reordered  = withKeysReversed(definition) as PipelineDefinition;
+    expect(JSON.stringify(reordered)).not.toBe(JSON.stringify(definition));
+    expect(PipelineDefinitionUtil.definitionsAreEqual(reordered, definition)).toBe(true);
+  });
+
+  test('fails on a switch turned off', () => {
+    const edited = editedDefinition((changed) => { changed.ticketPhase.specApproval.enabled = false; });
+    expect(PipelineDefinitionUtil.definitionsAreEqual(edited, pipelineDefinitionFixture())).toBe(false);
+  });
+
+  test('fails on a prepare step\'s network switched on with no domain yet', () => {
+    const edited = editedDefinition((changed) => { changed.prepareSteps = [prepareStepFixture({ network: { kind: 'reaches', domains: [] } })]; });
+    expect(PipelineDefinitionUtil.definitionsAreEqual(edited, pipelineDefinitionFixture())).toBe(false);
+  });
+});
+
+describe('the identifiers forge issues', () => {
+  test('are the next number of their counter, and the counter keeps it', () => {
+    const issued = PipelineDefinitionUtil.nextIdentifierOf({ hooks: 4, gates: 2, prepareSteps: 0 }, 'gates');
+    expect(issued).toEqual({ identifier: 'gate-3', identifiersIssued: { hooks: 4, gates: 3, prepareSteps: 0 } });
+    expect(PipelineDefinitionUtil.nextIdentifierOf(issued.identifiersIssued, 'prepareSteps').identifier).toBe('prepare-1');
+    expect(PipelineDefinitionUtil.nextIdentifierOf(issued.identifiersIssued, 'hooks').identifier).toBe('hook-5');
+  });
+
+  test('are written in the form a refusal names', () => {
+    expect([PipelineDefinitionUtil.identifierFormOf('gates'), PipelineDefinitionUtil.identifierFormOf('prepareSteps'), PipelineDefinitionUtil.identifierFormOf('hooks')])
+      .toEqual(['gate-<number>', 'prepare-<number>', 'hook-<number>']);
+  });
+
+  test.each<[string, number | null]>([['gate-12', 12], ['gate-0', null], ['gate-01', null], ['gate-', null], ['prepare-1', null], ['gate-1x', null]])(
+    'reads %p as the gate number %p',
+    (identifier, expectedNumber) => {
+      expect(PipelineDefinitionUtil.numberOfIdentifier(identifier, 'gates')).toBe(expectedNumber);
+    },
+  );
+});

@@ -7,6 +7,8 @@ function sentenceOf(problem: PipelineProblem): string {
   switch (problem.code) {
     case 'unknown-pipeline-key':
       return `${problem.field === undefined ? '' : `${problem.field}.`}${JSON.stringify(problem.key)} is not a pipeline key; the keys are ${problem.knownKeys.join(', ')}`;
+    case 'unknown-board-settings-key':
+      return `${JSON.stringify(problem.key)} is not a board settings key; the keys are ${problem.knownKeys.join(', ')}`;
     case 'not-a-list-of-non-blank-texts':      return `${problem.field} is not a list of non-blank texts`;
     case 'present-and-not-a-non-blank-text':   return `${problem.field} is present and is not a non-blank text`;
     case 'has-no-name':                        return `${problem.field} has no name`;
@@ -39,6 +41,13 @@ function sentenceOf(problem: PipelineProblem): string {
     case 'step-and-gate-share-a-name':         return `${JSON.stringify(problem.name)} names both a prepare step and a gate`;
     case 'newer-format':
       return `${problem.field} is ${problem.storedVersion}, a newer format than version ${problem.readVersion}, which this build reads (newer-format)`;
+    case 'has-no-command':                     return `${problem.field} has no command`;
+    case 'under-one':                          return `${problem.field} is under one`;
+    case 'reaches-no-domain':                  return `${problem.field} reaches the network and names no domain`;
+    case 'not-an-identifier':                  return `${problem.field} is not an identifier of the form ${problem.form}`;
+    case 'holds-an-identifier-twice':          return `${problem.field} holds the identifier ${JSON.stringify(problem.identifier)} twice`;
+    case 'identifier-not-issued':
+      return `${problem.field} is ${JSON.stringify(problem.identifier)}, a number not issued yet; the counter is at ${problem.issuedNumber}`;
     default:                                   return StoredRecordProblemWording.sentenceOf(problem);
   }
 }

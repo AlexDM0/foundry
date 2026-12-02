@@ -1,12 +1,34 @@
 /**
  * `pipeline.json` beside the progress file, in its one format: a file that cannot be mapped whole is `malformed` and one of an earlier
  * version, or one that still holds entities or proto-track gate sets, `older`, never a throw. A setup record's draft is read the same way.
+ * Beside it, the validation of the record that replaces it: a stored definition with its issued identifiers, and the board settings.
  */
 import { posix, win32 } from 'node:path';
 
 import type { GatePhase }   from '../../domain/tracker-model/@types/GatePhase.ts';
 import {
+  type AgentStep,
   type AgentStepSettings,
+  type AirlockMergeStep,
+  type ApprovalStep,
+  BOARD_SETTINGS_FORMAT_VERSION,
+  type BoardSettingsRecord,
+  type BuildPhase,
+  CODE_APPROVERS,
+  type GateDefinition,
+  type GateId,
+  type GateStep,
+  type IdentifierOfCounter,
+  type IssuedIdentifiers,
+  type MergePhase,
+  type NetworkReach,
+  type PipelineDefinition,
+  type PrepareStep,
+  type ReReviewStep,
+  type ReviewPhase,
+  type SwitchableApprovalStep,
+  TICKET_ROUTES,
+  type TicketPhase,
   type ConditionalReReview,
   type DocumentReadingRule,
   type InstructionEntry,
@@ -32,14 +54,16 @@ import {
   DEFAULT_DOCUMENTS_OF_ROLE,
   type DocumentReadingRole,
   FIXED_DOCUMENTS_OF_ROLE,
+  LOWEST_COUNT,
   RE_REVIEW_THRESHOLD_STEP_LINES
 } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
-import { VocabularyUtil }   from '../../domain/tracker-model/utils/VocabularyUtil.ts';
-import { JsonRecordUtil }   from '../../lib/json-record/JsonRecordUtil.ts';
-import { JsonTextUtil }     from '../../shared/utils/JsonTextUtil.ts';
-import { PathNestingUtil }  from '../../shared/utils/PathNestingUtil.ts';
-import { storedFileTextOf } from '../StoredFileText.ts';
-import { StoredValueUtil }  from '../utils/StoredValueUtil.ts';
+import { PipelineDefinitionUtil } from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { VocabularyUtil }         from '../../domain/tracker-model/utils/VocabularyUtil.ts';
+import { JsonRecordUtil }         from '../../lib/json-record/JsonRecordUtil.ts';
+import { JsonTextUtil }           from '../../shared/utils/JsonTextUtil.ts';
+import { PathNestingUtil }        from '../../shared/utils/PathNestingUtil.ts';
+import { storedFileTextOf }       from '../StoredFileText.ts';
+import { StoredValueUtil }        from '../utils/StoredValueUtil.ts';
 
 export type PipelineReading =
   | { verdict: 'absent' }
@@ -589,6 +613,447 @@ function contentsOf(pipeline: Readonly<Pipeline>): string {
   return JsonTextUtil.storedFileTextOf(reading.verdict === 'readable' ? reading.pipeline : document);
 }
 
+export type PipelineDefinitionReading =
+  | { verdict: 'readable'; definition: PipelineDefinition }
+  | { verdict: 'malformed'; problem: PipelineProblem };
+
+export type BoardSettingsReading =
+  | { verdict: 'readable'; boardSettings: BoardSettingsRecord }
+  | { verdict: 'older' }
+  | { verdict: 'malformed'; problem: PipelineProblem };
+
+const DEFINITION_KEYS          = ['ticketPhase', 'buildPhase', 'reviewPhase', 'mergePhase', 'gates', 'prepareSteps'] as const satisfies readonly (keyof PipelineDefinition)[];
+const TICKET_PHASE_KEYS        = ['route', 'spec', 'specApproval', 'plan', 'planApproval', 'ticket', 'ticketApproval'] as const satisfies readonly (keyof TicketPhase)[];
+const BUILD_PHASE_KEYS         = ['builder', 'buildGates'] as const satisfies readonly (keyof BuildPhase)[];
+const REVIEW_PHASE_KEYS        = ['enabled', 'reviewGates', 'reviewer', 'reReview'] as const satisfies readonly (keyof ReviewPhase)[];
+const MERGE_PHASE_KEYS         = ['codeApprover', 'codeApproval', 'airlockMerge'] as const satisfies readonly (keyof MergePhase)[];
+const AGENT_STEP_KEYS          = ['name', 'model', 'effort'] as const satisfies readonly (keyof AgentStep)[];
+const RE_REVIEW_STEP_KEYS      = [...AGENT_STEP_KEYS, 'thresholdLines'] as const satisfies readonly (keyof ReReviewStep)[];
+const APPROVAL_STEP_KEYS       = ['name'] as const satisfies readonly (keyof ApprovalStep)[];
+const SWITCHABLE_APPROVAL_KEYS = ['name', 'enabled'] as const satisfies readonly (keyof SwitchableApprovalStep)[];
+const GATE_STEP_KEYS           = ['name', 'placedGateIds'] as const satisfies readonly (keyof GateStep)[];
+const AIRLOCK_MERGE_KEYS       = [...GATE_STEP_KEYS, 'reReviewAfterConflictThresholdLines'] as const satisfies readonly (keyof AirlockMergeStep)[];
+const GATE_DEFINITION_KEYS     = [
+  'gateId',
+  'name',
+  'folder',
+  'command',
+  'fixCommand',
+  'network',
+  'writesOutsideWorktree',
+  'definedBy',
+  'forgeOnly'
+] as const satisfies readonly (keyof GateDefinition)[];
+const PREPARE_STEP_KEYS        = ['prepareStepId', 'name', 'folder', 'command', 'network'] as const satisfies readonly (keyof PrepareStep)[];
+const ISSUED_IDENTIFIER_KEYS   = ['hooks', 'gates', 'prepareSteps'] as const satisfies readonly (keyof IssuedIdentifiers)[];
+const NETWORK_REACH_KINDS      = ['does-not-reach', 'reaches'] as const satisfies readonly NetworkReach['kind'][];
+const NETWORK_REACH_KEYS_OF_KIND = {
+  'does-not-reach': ['kind'],
+  'reaches':        ['kind', 'domains'],
+} as const satisfies Record<NetworkReach['kind'], readonly string[]>;
+const BOARD_SETTINGS_KEYS      = ['formatVersion', 'billing', 'agent', 'tools', 'assistant', 'reach'] as const satisfies readonly (keyof BoardSettingsRecord)[];
+
+/** Every key of the closed shape is present and none other is. */
+function wholeRecordOf(value: unknown, path: string, knownKeys: readonly string[]): Mapped<Record<string, unknown>> {
+  const record = closedRecordOf(value, path, knownKeys);
+  if ('problem' in record) return record;
+  const missingKey = knownKeys.find((key) => record.value[key] === undefined);
+  return missingKey === undefined ? record : problemOf({ code: 'missing', field: `${path}.${missingKey}` });
+}
+
+function stepNameOf(value: unknown, path: string): Mapped<string> {
+  return typeof value === 'string' && textIsPresent(value) ? { value } : problemOf({ code: 'has-no-name', field: path });
+}
+
+function commandOf(value: unknown, path: string): Mapped<string> {
+  return textIsPresent(value) ? { value } : problemOf({ code: 'has-no-command', field: path });
+}
+
+function switchOf(value: unknown, path: string): Mapped<boolean> {
+  return typeof value === 'boolean' ? { value } : problemOf({ code: 'not-true-or-false', field: path });
+}
+
+function wordOf<Word extends string>(value: unknown, path: string, words: readonly Word[]): Mapped<Word> {
+  const word = words.find((known) => known === value);
+  return word === undefined ? problemOf({ code: 'not-one-of', field: path, choices: words }) : { value: word };
+}
+
+/** A threshold, bound or count: a whole number of at least one. */
+function countOf(value: unknown, path: string): Mapped<number> {
+  if (typeof value !== 'number' || !Number.isInteger(value)) return problemOf({ code: 'not-a-whole-number', field: path });
+  return value < LOWEST_COUNT ? problemOf({ code: 'under-one', field: path }) : { value };
+}
+
+/** Null is the project's folder; a folder leading with `/` is from the repository's root. */
+function nullableFolderOf(value: unknown, path: string): Mapped<string | null> {
+  if (value === null) return { value: null };
+  if (!textIsPresent(value) || !PathNestingUtil.projectWirePathStaysInside(value)) return problemOf({ code: 'not-a-folder-inside-the-repository', field: path });
+  return { value };
+}
+
+function nullableCommandOf(value: unknown, path: string): Mapped<string | null> {
+  if (value === null) return { value: null };
+  return textIsPresent(value) ? { value } : problemOf({ code: 'not-a-non-blank-text', field: path });
+}
+
+function nonBlankTextsOf(value: unknown, path: string): Mapped<string[]> {
+  if (!Array.isArray(value) || !value.every(textIsPresent)) return problemOf({ code: 'not-a-list-of-non-blank-texts', field: path });
+  return { value: [...value] };
+}
+
+/** Reaching the network names at least one domain. */
+function networkReachOf(value: unknown, path: string): Mapped<NetworkReach> {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) return problemOf({ code: 'not-an-object', field: path });
+  const kind = wordOf(value['kind'], `${path}.kind`, NETWORK_REACH_KINDS);
+  if ('problem' in kind) return kind;
+  const record = wholeRecordOf(value, path, NETWORK_REACH_KEYS_OF_KIND[kind.value]);
+  if ('problem' in record) return record;
+  if (kind.value === 'does-not-reach') return { value: { kind: kind.value } };
+  const domains = nonBlankTextsOf(record.value['domains'], `${path}.domains`);
+  if ('problem' in domains) return domains;
+  return domains.value.length === 0 ? problemOf({ code: 'reaches-no-domain', field: path }) : { value: { kind: kind.value, domains: domains.value } };
+}
+
+function identifierIsOfCounter<Counter extends keyof IssuedIdentifiers>(value: unknown, counter: Counter): value is IdentifierOfCounter[Counter] {
+  return typeof value === 'string' && PipelineDefinitionUtil.numberOfIdentifier(value, counter) !== null;
+}
+
+function identifierOf<Counter extends keyof IssuedIdentifiers>(value: unknown, path: string, counter: Counter): Mapped<IdentifierOfCounter[Counter]> {
+  return identifierIsOfCounter(value, counter) ? { value } : problemOf({ code: 'not-an-identifier', field: path, form: PipelineDefinitionUtil.identifierFormOf(counter) });
+}
+
+function agentStepOf(value: unknown, path: string): Mapped<AgentStep> {
+  const record = wholeRecordOf(value, path, AGENT_STEP_KEYS);
+  if ('problem' in record) return record;
+  const { model, effort } = record.value;
+  const name = stepNameOf(record.value['name'], path);
+  if ('problem' in name) return name;
+  if (!(typeof model === 'string' && VocabularyUtil.agentModelIsKnown(model))) return problemOf({ code: 'not-a-known-model', field: `${path}.model` });
+  if (!(typeof effort === 'string' && VocabularyUtil.agentEffortIsKnown(effort))) return problemOf({ code: 'not-a-known-effort', field: `${path}.effort` });
+  return { value: { name: name.value, model, effort } };
+}
+
+function reReviewStepOf(value: unknown, path: string): Mapped<ReReviewStep> {
+  const record = wholeRecordOf(value, path, RE_REVIEW_STEP_KEYS);
+  if ('problem' in record) return record;
+  const { thresholdLines, ...agentFields } = record.value;
+  const agentStep = agentStepOf(agentFields, path);
+  if ('problem' in agentStep) return agentStep;
+  const threshold = countOf(thresholdLines, `${path}.thresholdLines`);
+  return 'problem' in threshold ? threshold : { value: { ...agentStep.value, thresholdLines: threshold.value } };
+}
+
+function approvalStepOf(value: unknown, path: string): Mapped<ApprovalStep> {
+  const record = wholeRecordOf(value, path, APPROVAL_STEP_KEYS);
+  if ('problem' in record) return record;
+  const name = stepNameOf(record.value['name'], path);
+  return 'problem' in name ? name : { value: { name: name.value } };
+}
+
+function switchableApprovalStepOf(value: unknown, path: string): Mapped<SwitchableApprovalStep> {
+  const record = wholeRecordOf(value, path, SWITCHABLE_APPROVAL_KEYS);
+  if ('problem' in record) return record;
+  const name = stepNameOf(record.value['name'], path);
+  if ('problem' in name) return name;
+  const enabled = switchOf(record.value['enabled'], `${path}.enabled`);
+  return 'problem' in enabled ? enabled : { value: { name: name.value, enabled: enabled.value } };
+}
+
+/** Each placed id names a defined gate, once in the step; the same gate may be placed in other steps. */
+function placedGateIdsOf(value: unknown, path: string, gateIds: readonly GateId[]): Mapped<GateId[]> {
+  if (!Array.isArray(value)) return problemOf({ code: 'not-a-list', field: path });
+  const placed: GateId[] = [];
+  for (const [index, placedValue] of value.entries()) {
+    const identifier = identifierOf(placedValue, `${path}[${index}]`, 'gates');
+    if ('problem' in identifier) return identifier;
+    const gateId = identifier.value;
+    if (!gateIds.includes(gateId)) return problemOf({ code: 'names-no-gate', field: path, name: gateId });
+    if (placed.includes(gateId)) return problemOf({ code: 'names-twice', field: path, name: gateId });
+    placed.push(gateId);
+  }
+  return { value: placed };
+}
+
+function gateStepOf(value: unknown, path: string, gateIds: readonly GateId[]): Mapped<GateStep> {
+  const record = wholeRecordOf(value, path, GATE_STEP_KEYS);
+  if ('problem' in record) return record;
+  const name = stepNameOf(record.value['name'], path);
+  if ('problem' in name) return name;
+  const placedGateIds = placedGateIdsOf(record.value['placedGateIds'], `${path}.placedGateIds`, gateIds);
+  return 'problem' in placedGateIds ? placedGateIds : { value: { name: name.value, placedGateIds: placedGateIds.value } };
+}
+
+function airlockMergeStepOf(value: unknown, path: string, gateIds: readonly GateId[]): Mapped<AirlockMergeStep> {
+  const record = wholeRecordOf(value, path, AIRLOCK_MERGE_KEYS);
+  if ('problem' in record) return record;
+  const { reReviewAfterConflictThresholdLines, ...gateStepFields } = record.value;
+  const gateStep = gateStepOf(gateStepFields, path, gateIds);
+  if ('problem' in gateStep) return gateStep;
+  const threshold = countOf(reReviewAfterConflictThresholdLines, `${path}.reReviewAfterConflictThresholdLines`);
+  return 'problem' in threshold ? threshold : { value: { ...gateStep.value, reReviewAfterConflictThresholdLines: threshold.value } };
+}
+
+function definedGateOf(value: unknown, path: string): Mapped<GateDefinition> {
+  const record = wholeRecordOf(value, path, GATE_DEFINITION_KEYS);
+  if ('problem' in record) return record;
+  const fields = record.value;
+  const gateId = identifierOf(fields['gateId'], `${path}.gateId`, 'gates');
+  if ('problem' in gateId) return gateId;
+  const name = stepNameOf(fields['name'], path);
+  if ('problem' in name) return name;
+  const folder = nullableFolderOf(fields['folder'], `${path}.folder`);
+  if ('problem' in folder) return folder;
+  const command = commandOf(fields['command'], path);
+  if ('problem' in command) return command;
+  const fixCommand = nullableCommandOf(fields['fixCommand'], `${path}.fixCommand`);
+  if ('problem' in fixCommand) return fixCommand;
+  const network = networkReachOf(fields['network'], `${path}.network`);
+  if ('problem' in network) return network;
+  const writesOutsideWorktree = nonBlankTextsOf(fields['writesOutsideWorktree'], `${path}.writesOutsideWorktree`);
+  if ('problem' in writesOutsideWorktree) return writesOutsideWorktree;
+  // A relative folder would resolve against wherever Hephaestus runs.
+  if (!writesOutsideWorktree.value.every(PathNestingUtil.wirePathIsWellFormed)) return problemOf({ code: 'holds-a-relative-folder', field: `${path}.writesOutsideWorktree` });
+  const definedBy = nonBlankTextsOf(fields['definedBy'], `${path}.definedBy`);
+  if ('problem' in definedBy) return definedBy;
+  const forgeOnly = switchOf(fields['forgeOnly'], `${path}.forgeOnly`);
+  if ('problem' in forgeOnly) return forgeOnly;
+  return {
+    value: {
+      gateId:                gateId.value,
+      name:                  name.value,
+      folder:                folder.value,
+      command:               command.value,
+      fixCommand:            fixCommand.value,
+      network:               network.value,
+      writesOutsideWorktree: writesOutsideWorktree.value,
+      definedBy:             definedBy.value,
+      forgeOnly:             forgeOnly.value,
+    },
+  };
+}
+
+function prepareStepOf(value: unknown, path: string): Mapped<PrepareStep> {
+  const record = wholeRecordOf(value, path, PREPARE_STEP_KEYS);
+  if ('problem' in record) return record;
+  const fields = record.value;
+  const prepareStepId = identifierOf(fields['prepareStepId'], `${path}.prepareStepId`, 'prepareSteps');
+  if ('problem' in prepareStepId) return prepareStepId;
+  const name = stepNameOf(fields['name'], path);
+  if ('problem' in name) return name;
+  const folder = nullableFolderOf(fields['folder'], `${path}.folder`);
+  if ('problem' in folder) return folder;
+  const command = commandOf(fields['command'], path);
+  if ('problem' in command) return command;
+  const network = networkReachOf(fields['network'], `${path}.network`);
+  if ('problem' in network) return network;
+  return {
+    value: {
+      prepareStepId: prepareStepId.value, name: name.value, folder: folder.value, command: command.value, network: network.value,
+    },
+  };
+}
+
+/** Names may repeat; an identifier names one row. */
+function identifiedListOf<Item>(value: unknown, path: string, itemOf: (item: unknown, itemPath: string) => Mapped<Item>, identifierOfItem: (item: Item) => string): Mapped<Item[]> {
+  const items = listOf(value, path, itemOf);
+  if ('problem' in items) return items;
+  const identifiers = items.value.map(identifierOfItem);
+  const repeated    = identifiers.find((identifier, index) => identifiers.indexOf(identifier) !== index);
+  return repeated === undefined ? items : problemOf({ code: 'holds-an-identifier-twice', field: path, identifier: repeated });
+}
+
+function ticketPhaseOf(value: unknown, path: string): Mapped<TicketPhase> {
+  const record = wholeRecordOf(value, path, TICKET_PHASE_KEYS);
+  if ('problem' in record) return record;
+  const fields = record.value;
+  const route = wordOf(fields['route'], `${path}.route`, TICKET_ROUTES);
+  if ('problem' in route) return route;
+  const spec = agentStepOf(fields['spec'], `${path}.spec`);
+  if ('problem' in spec) return spec;
+  const specApproval = switchableApprovalStepOf(fields['specApproval'], `${path}.specApproval`);
+  if ('problem' in specApproval) return specApproval;
+  const plan = agentStepOf(fields['plan'], `${path}.plan`);
+  if ('problem' in plan) return plan;
+  const planApproval = switchableApprovalStepOf(fields['planApproval'], `${path}.planApproval`);
+  if ('problem' in planApproval) return planApproval;
+  const ticket = agentStepOf(fields['ticket'], `${path}.ticket`);
+  if ('problem' in ticket) return ticket;
+  const ticketApproval = switchableApprovalStepOf(fields['ticketApproval'], `${path}.ticketApproval`);
+  if ('problem' in ticketApproval) return ticketApproval;
+  return {
+    value: {
+      route:          route.value,
+      spec:           spec.value,
+      specApproval:   specApproval.value,
+      plan:           plan.value,
+      planApproval:   planApproval.value,
+      ticket:         ticket.value,
+      ticketApproval: ticketApproval.value,
+    },
+  };
+}
+
+function buildPhaseOf(value: unknown, path: string, gateIds: readonly GateId[]): Mapped<BuildPhase> {
+  const record = wholeRecordOf(value, path, BUILD_PHASE_KEYS);
+  if ('problem' in record) return record;
+  const builder = agentStepOf(record.value['builder'], `${path}.builder`);
+  if ('problem' in builder) return builder;
+  const buildGates = gateStepOf(record.value['buildGates'], `${path}.buildGates`, gateIds);
+  return 'problem' in buildGates ? buildGates : { value: { builder: builder.value, buildGates: buildGates.value } };
+}
+
+function reviewPhaseOf(value: unknown, path: string, gateIds: readonly GateId[]): Mapped<ReviewPhase> {
+  const record = wholeRecordOf(value, path, REVIEW_PHASE_KEYS);
+  if ('problem' in record) return record;
+  const enabled = switchOf(record.value['enabled'], `${path}.enabled`);
+  if ('problem' in enabled) return enabled;
+  const reviewGates = gateStepOf(record.value['reviewGates'], `${path}.reviewGates`, gateIds);
+  if ('problem' in reviewGates) return reviewGates;
+  const reviewer = agentStepOf(record.value['reviewer'], `${path}.reviewer`);
+  if ('problem' in reviewer) return reviewer;
+  const reReview = reReviewStepOf(record.value['reReview'], `${path}.reReview`);
+  if ('problem' in reReview) return reReview;
+  return {
+    value: {
+      enabled: enabled.value, reviewGates: reviewGates.value, reviewer: reviewer.value, reReview: reReview.value,
+    },
+  };
+}
+
+function mergePhaseOf(value: unknown, path: string, gateIds: readonly GateId[]): Mapped<MergePhase> {
+  const record = wholeRecordOf(value, path, MERGE_PHASE_KEYS);
+  if ('problem' in record) return record;
+  const codeApprover = wordOf(record.value['codeApprover'], `${path}.codeApprover`, CODE_APPROVERS);
+  if ('problem' in codeApprover) return codeApprover;
+  const codeApproval = approvalStepOf(record.value['codeApproval'], `${path}.codeApproval`);
+  if ('problem' in codeApproval) return codeApproval;
+  const airlockMerge = airlockMergeStepOf(record.value['airlockMerge'], `${path}.airlockMerge`, gateIds);
+  if ('problem' in airlockMerge) return airlockMerge;
+  return { value: { codeApprover: codeApprover.value, codeApproval: codeApproval.value, airlockMerge: airlockMerge.value } };
+}
+
+function definitionOf(value: unknown, path: string): Mapped<PipelineDefinition> {
+  const record = wholeRecordOf(value, path, DEFINITION_KEYS);
+  if ('problem' in record) return record;
+  const fields = record.value;
+  const gates = identifiedListOf(fields['gates'], `${path}.gates`, definedGateOf, (gate) => gate.gateId);
+  if ('problem' in gates) return gates;
+  const prepareSteps = identifiedListOf(fields['prepareSteps'], `${path}.prepareSteps`, prepareStepOf, (step) => step.prepareStepId);
+  if ('problem' in prepareSteps) return prepareSteps;
+  const gateIds = gates.value.map((gate) => gate.gateId);
+  const ticketPhase = ticketPhaseOf(fields['ticketPhase'], `${path}.ticketPhase`);
+  if ('problem' in ticketPhase) return ticketPhase;
+  const buildPhase = buildPhaseOf(fields['buildPhase'], `${path}.buildPhase`, gateIds);
+  if ('problem' in buildPhase) return buildPhase;
+  const reviewPhase = reviewPhaseOf(fields['reviewPhase'], `${path}.reviewPhase`, gateIds);
+  if ('problem' in reviewPhase) return reviewPhase;
+  const mergePhase = mergePhaseOf(fields['mergePhase'], `${path}.mergePhase`, gateIds);
+  if ('problem' in mergePhase) return mergePhase;
+  return {
+    value: {
+      ticketPhase:  ticketPhase.value,
+      buildPhase:   buildPhase.value,
+      reviewPhase:  reviewPhase.value,
+      mergePhase:   mergePhase.value,
+      gates:        gates.value,
+      prepareSteps: prepareSteps.value,
+    },
+  };
+}
+
+/**
+ * A stored definition, of a version or of the draft, mapped whole or refused with its first problem; `path` names the key that holds it,
+ * so each problem names its field in the stored file.
+ */
+function definitionReadingOf(value: unknown, path: string): PipelineDefinitionReading {
+  const definition = definitionOf(value, path);
+  return 'problem' in definition ? { verdict: 'malformed', problem: definition.problem } : { verdict: 'readable', definition: definition.value };
+}
+
+function issuedCountOf(value: unknown, path: string): Mapped<number> {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) return problemOf({ code: 'not-a-whole-number-of-at-least', field: path, lowest: 0 });
+  return { value };
+}
+
+/** The counters cover every identifier the definition holds, so the next one issued is given to nothing yet. */
+function identifiersIssuedOf(value: unknown, path: string, definition: Readonly<PipelineDefinition>): Mapped<IssuedIdentifiers> {
+  const record = wholeRecordOf(value, path, ISSUED_IDENTIFIER_KEYS);
+  if ('problem' in record) return record;
+  const hooks = issuedCountOf(record.value['hooks'], `${path}.hooks`);
+  if ('problem' in hooks) return hooks;
+  const gates = issuedCountOf(record.value['gates'], `${path}.gates`);
+  if ('problem' in gates) return gates;
+  const prepareSteps = issuedCountOf(record.value['prepareSteps'], `${path}.prepareSteps`);
+  if ('problem' in prepareSteps) return prepareSteps;
+  const issued: IssuedIdentifiers = { hooks: hooks.value, gates: gates.value, prepareSteps: prepareSteps.value };
+  const held: [keyof IssuedIdentifiers, string][] = [
+    ...definition.gates.map((gate): [keyof IssuedIdentifiers, string] => ['gates', gate.gateId]),
+    ...definition.prepareSteps.map((step): [keyof IssuedIdentifiers, string] => ['prepareSteps', step.prepareStepId]),
+  ];
+  const notIssued = held.find(([counter, identifier]) => (PipelineDefinitionUtil.numberOfIdentifier(identifier, counter) ?? 0) > issued[counter]);
+  if (notIssued === undefined) return { value: issued };
+  const [counter, identifier] = notIssued;
+  return problemOf({
+    code: 'identifier-not-issued', field: `${path}.${counter}`, identifier, issuedNumber: issued[counter]
+  });
+}
+
+/** The counters of a version or the draft, read against the definition stored beside them. */
+function identifiersIssuedReadingOf(
+  value: unknown, path: string, definition: Readonly<PipelineDefinition>,
+): { verdict: 'readable'; identifiersIssued: IssuedIdentifiers } | { verdict: 'malformed'; problem: PipelineProblem } {
+  const issued = identifiersIssuedOf(value, path, definition);
+  return 'problem' in issued ? { verdict: 'malformed', problem: issued.problem } : { verdict: 'readable', identifiersIssued: issued.value };
+}
+
+/** One of a lower format is `older`, a higher one malformed; the settings keep the checks they had in `pipeline.json`. */
+function boardSettingsReadingOf(document: unknown): BoardSettingsReading {
+  if (!JsonRecordUtil.valueIsAPlainObject(document)) return { verdict: 'malformed', problem: { code: 'not-a-json-object' } };
+  const { formatVersion } = document;
+  if (formatVersion === undefined) return { verdict: 'older' };
+  if (typeof formatVersion !== 'number' || !Number.isInteger(formatVersion)) return { verdict: 'malformed', problem: { code: 'not-a-whole-number', field: 'formatVersion' } };
+  if (formatVersion < BOARD_SETTINGS_FORMAT_VERSION) return { verdict: 'older' };
+  if (formatVersion > BOARD_SETTINGS_FORMAT_VERSION) {
+    return {
+      verdict: 'malformed',
+      problem: {
+        code: 'newer-format', field: 'formatVersion', storedVersion: formatVersion, readVersion: BOARD_SETTINGS_FORMAT_VERSION
+      },
+    };
+  }
+  const unknownKey = Object.keys(document).find((key) => !(BOARD_SETTINGS_KEYS as readonly string[]).includes(key));
+  if (unknownKey !== undefined) return { verdict: 'malformed', problem: { code: 'unknown-board-settings-key', key: unknownKey, knownKeys: BOARD_SETTINGS_KEYS } };
+  const billing = billingOf(document['billing']);
+  if ('problem' in billing) return { verdict: 'malformed', problem: billing.problem };
+  const agent = agentOf(document['agent']);
+  if ('problem' in agent) return { verdict: 'malformed', problem: agent.problem };
+  const tools = toolsOf(document['tools']);
+  if ('problem' in tools) return { verdict: 'malformed', problem: tools.problem };
+  const assistant = assistantOf(document['assistant']);
+  if ('problem' in assistant) return { verdict: 'malformed', problem: assistant.problem };
+  const reach = repositoryPathsOf(document['reach'], 'reach');
+  if ('problem' in reach) return { verdict: 'malformed', problem: reach.problem };
+  return {
+    verdict:       'readable',
+    boardSettings: {
+      formatVersion: BOARD_SETTINGS_FORMAT_VERSION,
+      ...(billing.value === undefined ? {} : { billing: billing.value }),
+      ...(agent.value === undefined ? {} : { agent: agent.value }),
+      ...(tools.value === undefined ? {} : { tools: tools.value }),
+      ...(assistant.value === undefined ? {} : { assistant: assistant.value }),
+      ...(reach.value === undefined ? {} : { reach: reach.value }),
+    },
+  };
+}
+
 export const PipelineFile = Object.freeze({
-  read, contentsOf, documentReadingOf, storedDocumentOf, billingOf, agentOf
+  read,
+  contentsOf,
+  documentReadingOf,
+  storedDocumentOf,
+  billingOf,
+  agentOf,
+  definitionReadingOf,
+  identifiersIssuedReadingOf,
+  boardSettingsReadingOf,
 });
