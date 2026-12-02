@@ -10,9 +10,9 @@ export type FleetAlertKind = 'agents-ended-on-outage';
  * One entry of what waits on User in one forge, as that forge orders and words it, a forge alert Gaia raises from its presence, or the
  * fleet's alert of the agents a network outage stopped.
  */
-export type AttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept' | ForgeAlertKind | FleetAlertKind;
+export type AttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept' | 'ticket-held' | ForgeAlertKind | FleetAlertKind;
 
-export type AttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'crashed' | 'last reported';
+export type AttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since' | 'crashed' | 'last reported';
 
 /** `Start` sends the forge's start; a forge alert without it opens the forge's route. */
 export type AttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Start' | 'Open';

@@ -8,11 +8,12 @@ import type { MONITOR_INTERRUPTION_CAUSES } from '../constants/MonitorInterrupti
 import type { BoardTarget }                 from './BoardReadingDocuments.ts';
 
 
-export type MonitorAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept';
+/** `ticket-held` from forge 6.1. */
+export type MonitorAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept' | 'ticket-held';
 
-export type MonitorAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed';
+export type MonitorAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since';
 
-export type MonitorAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept';
+export type MonitorAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Open';
 
 export type MonitorJobTurn = 'between-turns' | 'mid-turn';
 

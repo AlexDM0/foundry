@@ -13,6 +13,7 @@ import {
   BOARD_SITUATIONS,
   PIPELINE_RECORD_SITUATIONS,
   PRESENCE_SITUATIONS,
+  TICKET_ARTIFACTS_SITUATIONS,
   TICKET_DOCUMENTS_SITUATIONS,
   everyRecordedHephaestusAnswerOf,
   everyRecordedVersionsAnswerOf,
@@ -68,7 +69,9 @@ describe('the call shapes', () => {
 describe('the recorded hephaestus answers', () => {
   test('lead every call shape with a known situation, once over every recording', () => {
     const callShapes = everyRecordedHephaestusAnswerOf().map(({ callShape }) => callShape);
-    const situations = [...HEPHAESTUS_SITUATIONS, ...BOARD_SITUATIONS, ...PRESENCE_SITUATIONS, ...TICKET_DOCUMENTS_SITUATIONS, ...PIPELINE_RECORD_SITUATIONS];
+    const situations = [
+      ...HEPHAESTUS_SITUATIONS, ...BOARD_SITUATIONS, ...PRESENCE_SITUATIONS, ...TICKET_DOCUMENTS_SITUATIONS, ...PIPELINE_RECORD_SITUATIONS, ...TICKET_ARTIFACTS_SITUATIONS,
+    ];
     for (const callShape of callShapes) expect([callShape, situations.some((situation) => callShape.startsWith(situationCallShapeOf(situation, '')))]).toEqual([callShape, true]);
     expect(new Set(callShapes).size).toBe(callShapes.length);
   });

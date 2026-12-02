@@ -234,7 +234,7 @@ function oneDraftEditsOf(value: unknown): DraftEditDocument[] {
   if (!Array.isArray(value) || value.length === 0) malformed();
   return value.map((edit: unknown, index) => {
     const reading = DraftEditPayloadSchemas.draftEditReadingOf(edit, index);
-    if (reading.verdict === 'malformed' || reading.value.kind === 'set-ticket-artifact-storage') malformed();
+    if (reading.verdict === 'malformed') malformed();
     return reading.value;
   });
 }

@@ -114,6 +114,15 @@ export interface BoardState extends Omit<FullStatusDocument, 'jobs' | 'decisions
   pictureLimits:   PictureLimits | null;
   /** The forge's agent, its program and its tools; never in `status --json`. */
   agent:           AgentFacts;
+  /** Each open ticket whose record cannot be used, so no run of it starts; never in `status --json`. */
+  heldTickets:     HeldTicketFacts[];
+}
+
+/** A held ticket: why its record cannot be used, and since when the log says so, `null` before a pass logged it. */
+export interface HeldTicketFacts {
+  ticketId: string;
+  verdict:  string;
+  since:    string | null;
 }
 
 /** The package's `BoardSummaryDocument`, with every key forge sends. */
@@ -311,8 +320,27 @@ function boardStateOf(reading: BoardStateReading): BoardState {
     pictureLimits:   reading.agentTakesPictures
       ? { perMessage: PICTURES_PER_MESSAGE_LIMIT, sizeLimitBytes: PICTURE_SIZE_LIMIT_BYTES, mediaTypes: [...ACCEPTED_PICTURE_MEDIA_TYPES] }
       : null,
-    agent: reading.agent,
+    agent:       reading.agent,
+    heldTickets: heldTicketsOf(board, reading.logRecords),
   };
+}
+
+/**
+ * The held tickets the log names, the newest `ticket-record-held` of each without a later release, and those the Board holds that no pass
+ * has logged yet. A clear of the tracker releases every one.
+ */
+function heldTicketsOf(board: Board, logRecords: readonly LogRecord[]): HeldTicketFacts[] {
+  const heldByTheLog = new Map<string, HeldTicketFacts>();
+  for (const record of logRecords) {
+    if (record.kind === 'ticket-record-held') heldByTheLog.set(record.ticketId, { ticketId: record.ticketId, verdict: record.fields.verdict, since: record.at });
+    if (record.kind === 'ticket-record-released') heldByTheLog.delete(record.ticketId);
+    if (record.kind === 'tracker-cleared') heldByTheLog.clear();
+  }
+  const readings = board.ticketRecordReadingsAsWritten();
+  const heldByTheBoard: HeldTicketFacts[] = board.ticketIdsWithAnUnusableRecord()
+    .filter((ticketId) => !heldByTheLog.has(ticketId))
+    .map((ticketId) => ({ ticketId, verdict: readings.get(ticketId)?.verdict ?? 'unreachable', since: null }));
+  return [...heldByTheLog.values(), ...heldByTheBoard];
 }
 
 function summaryOf(state: BoardState, project: string, readyTicketIds: readonly string[]): BoardSummary {
@@ -332,5 +360,5 @@ function summaryOf(state: BoardState, project: string, readyTicketIds: readonly 
 }
 
 export const BoardStateAssembly = Object.freeze({
-  boardStateOf, summaryOf, mergeQueueOf, questionHistoryOf, endedJobsOf, mainLineTextsOf, NO_MAIN_LINE_TEXTS
+  boardStateOf, summaryOf, mergeQueueOf, questionHistoryOf, heldTicketsOf, endedJobsOf, mainLineTextsOf, NO_MAIN_LINE_TEXTS
 });

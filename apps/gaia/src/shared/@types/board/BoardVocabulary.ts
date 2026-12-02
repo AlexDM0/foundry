@@ -64,11 +64,11 @@ export type BoardHephaestusState = 'serving' | 'held-by-install-change' | 'resta
 /** Where the user left the board: `paused` starts no new job until the user's go. */
 export type BoardHephaestusSetting = 'running' | 'paused';
 
-export type BoardAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept';
+export type BoardAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept' | 'ticket-held';
 
-export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed';
+export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since';
 
-export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept';
+export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Open';
 
 /** A tab of a forge's board, where a board route opens. */
 export type BoardTabName = 'kanban' | 'waves' | 'progress' | 'epics' | 'tickets' | 'agents' | 'questions' | 'assistant' | 'intake' | 'pipeline';

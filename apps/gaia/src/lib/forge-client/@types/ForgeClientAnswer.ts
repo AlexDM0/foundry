@@ -62,6 +62,12 @@ export type ForgePictureAnswer =
   | { readonly verdict: 'answered'; readonly status: number; readonly contentType: string | null; readonly bytes: Uint8Array }
   | ForgeClientFailure;
 
+/** A ticket's artifacts, or the storages installed on the forge's machine: 200 the document, 404 the forge's refusal, each body unchecked. */
+export type ForgeTicketArtifactsAnswer = ForgeBoardCommandAnswer;
+
+/** A ticket's file as the forge served it: its bytes, unchanged, or the forge's refusal's status with its body's bytes. */
+export type ForgeTicketArtifactFileAnswer = ForgePictureAnswer;
+
 export interface MonitorFollow {
   /** Rejects only with what the caller's snapshot handler threw, and closes the stream all the same. */
   readonly ended: Promise<MonitorFollowEnd>;

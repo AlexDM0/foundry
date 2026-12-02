@@ -8,6 +8,7 @@ import type {
   AgentStepDocument,
   ApprovalStepDocument,
   BoardPipelineRecordDocument,
+  DeliversEntryDocument,
   DraftChangeDocument,
   DraftEditDocument,
   ForgePipelineRecordCommand,
@@ -34,6 +35,7 @@ import type {
   BoardAgentStep,
   BoardAppliedPipelineVersion,
   BoardApprovalStep,
+  BoardDeliversEntry,
   BoardGateDefinition,
   BoardGateFields,
   BoardGateStep,
@@ -107,20 +109,21 @@ const CHANGE_AUTHOR = { 'user': 'user', 'pipeline-agent': 'pipeline-agent' } as 
 const PHASE_WITH_A_SWITCH = { ticket: 'ticket', review: 'review', merge: 'merge' } as const satisfies BothWays<Gaia.BoardPhaseWithASwitch, Gaia.BoardPhaseWithASwitch>;
 
 const DRAFT_EDIT_KIND = {
-  'set-ticket-route':    'set-ticket-route',
-  'set-review-phase':    'set-review-phase',
-  'set-code-approver':   'set-code-approver',
-  'set-step-switch':     'set-step-switch',
-  'save-agent-step':     'save-agent-step',
-  'save-gate-step':      'save-gate-step',
-  'save-approval-step':  'save-approval-step',
-  'define-gate':         'define-gate',
-  'save-gate':           'save-gate',
-  'remove-gate':         'remove-gate',
-  'add-prepare-step':    'add-prepare-step',
-  'save-prepare-step':   'save-prepare-step',
-  'remove-prepare-step': 'remove-prepare-step',
-  'order-prepare-steps': 'order-prepare-steps',
+  'set-ticket-route':            'set-ticket-route',
+  'set-review-phase':            'set-review-phase',
+  'set-code-approver':           'set-code-approver',
+  'set-step-switch':             'set-step-switch',
+  'save-agent-step':             'save-agent-step',
+  'save-gate-step':              'save-gate-step',
+  'save-approval-step':          'save-approval-step',
+  'define-gate':                 'define-gate',
+  'save-gate':                   'save-gate',
+  'remove-gate':                 'remove-gate',
+  'add-prepare-step':            'add-prepare-step',
+  'save-prepare-step':           'save-prepare-step',
+  'remove-prepare-step':         'remove-prepare-step',
+  'order-prepare-steps':         'order-prepare-steps',
+  'set-ticket-artifact-storage': 'set-ticket-artifact-storage',
 } as const satisfies BothWays<DraftEditDocument['kind'], Gaia.BoardPipelineDraftEditKind>;
 
 const RECORD_COMMAND_KIND = {
@@ -154,8 +157,21 @@ function forgeValuesOf(name: PipelineRecordVocabularyName): readonly string[] {
   return Object.keys(RECORD_VOCABULARIES[name]);
 }
 
+/** The same shape both ways: a Delivers entry carries no value list of its own. */
+function deliversEntryOf(entry: DeliversEntryDocument): BoardDeliversEntry {
+  const { expects } = entry;
+  return { fileName: entry.fileName, expects: expects.kind === 'exactly-one' ? { kind: 'exactly-one' } : { kind: expects.kind, atMost: expects.atMost } };
+}
+
+function deliversEntryOut(entry: BoardDeliversEntry): DeliversEntryDocument {
+  const { expects } = entry;
+  return { fileName: entry.fileName, expects: expects.kind === 'exactly-one' ? { kind: 'exactly-one' } : { kind: expects.kind, atMost: expects.atMost } };
+}
+
 function agentStepOf(step: AgentStepDocument): BoardAgentStep {
-  return { name: step.name, model: AGENT_MODEL[step.model], effort: AGENT_EFFORT[step.effort] };
+  return {
+    name: step.name, model: AGENT_MODEL[step.model], effort: AGENT_EFFORT[step.effort], delivers: step.delivers.map(deliversEntryOf)
+  };
 }
 
 function approvalStepOf(step: ApprovalStepDocument): BoardApprovalStep {
@@ -220,8 +236,9 @@ function definitionOf(definition: PipelineRecordDefinitionDocument): BoardPipeli
       codeApproval: approvalStepOf(mergePhase.codeApproval),
       airlockMerge: { ...gateStepOf(mergePhase.airlockMerge), reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines },
     },
-    gates:        definition.gates.map(gateDefinitionOf),
-    prepareSteps: definition.prepareSteps.map(prepareStepDefinitionOf),
+    gates:                 definition.gates.map(gateDefinitionOf),
+    prepareSteps:          definition.prepareSteps.map(prepareStepDefinitionOf),
+    ticketArtifactStorage: { adapterId: definition.ticketArtifactStorage.adapterId },
   };
 }
 
@@ -401,6 +418,7 @@ function draftEditOut(edit: BoardPipelineDraftEdit): DraftEditDocument {
         ...presentKeyOf('model', edit.model === null ? null : AGENT_MODEL[edit.model]),
         ...presentKeyOf('effort', edit.effort === null ? null : AGENT_EFFORT[edit.effort]),
         ...presentKeyOf('thresholdLines', edit.thresholdLines),
+        ...presentKeyOf('delivers', edit.delivers === null ? null : edit.delivers.map(deliversEntryOut)),
       };
     case 'save-gate-step':
       return {
@@ -433,6 +451,8 @@ function draftEditOut(edit: BoardPipelineDraftEdit): DraftEditDocument {
       return { kind: edit.kind, prepareStepId: edit.prepareStepId };
     case 'order-prepare-steps':
       return { kind: edit.kind, prepareStepIds: edit.prepareStepIds };
+    case 'set-ticket-artifact-storage':
+      return { kind: edit.kind, adapterId: edit.adapterId };
   }
 }
 

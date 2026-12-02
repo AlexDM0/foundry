@@ -103,26 +103,29 @@ function streamRoutesOf(broker: EventBroker, profileOutputOf: HephaestusRoutes['
     throw new Error('a route the stream cases never call');
   };
   return {
-    token:           () => null,
-    started:         () => true,
-    command:         neverCalled,
-    ticketDocuments: neverCalled,
-    pipelineRecord:  neverCalled,
-    onNudge:         neverCalled,
-    state:           neverCalled,
-    board:           neverCalled,
-    summary:         neverCalled,
-    monitor:         neverCalled,
-    presence:        neverCalled,
-    crashLog:        neverCalled,
-    monitorStream:   () => null,
-    refusalTextOf:   neverCalled,
-    events:          () => broker,
-    transcriptOf:    () => null,
+    token:              () => null,
+    started:            () => true,
+    command:            neverCalled,
+    ticketDocuments:    neverCalled,
+    pipelineRecord:     neverCalled,
+    ticketArtifacts:    neverCalled,
+    ticketArtifactFile: neverCalled,
+    artifactStorages:   neverCalled,
+    onNudge:            neverCalled,
+    state:              neverCalled,
+    board:              neverCalled,
+    summary:            neverCalled,
+    monitor:            neverCalled,
+    presence:           neverCalled,
+    crashLog:           neverCalled,
+    monitorStream:      () => null,
+    refusalTextOf:      neverCalled,
+    events:             () => broker,
+    transcriptOf:       () => null,
     profileOutputOf,
-    jobFileText:     () => null,
-    storePicture:    neverCalled,
-    picture:         () => null,
+    jobFileText:        () => null,
+    storePicture:       neverCalled,
+    picture:            () => null,
   };
 }
 
@@ -130,7 +133,9 @@ function answerOf(routes: HephaestusRoutes, path: string, headers: Record<string
   const request = new Request(new URL(path, EXAMPLE_API_ORIGIN).href, { headers });
   const route = HephaestusServer.dataRouteOf(request, routes, eventStreams, FORGE_SYSTEM_VERSIONS.current);
   if (route === null) throw new Error(`no data route for ${path}`);
-  return route();
+  const response = route();
+  if (response instanceof Promise) throw new Error(`the stream cases call no route that answers later: ${path}`);
+  return response;
 }
 
 /** Reads a stream until its text satisfies `isComplete`; `whenFirstRead` runs on its first chunk, once the stream is following. */
@@ -231,7 +236,12 @@ const VERSIONED_ENDPOINTS = [
   'pipeline/versions',
   'pipeline/versions/{versionNumber}',
   'pipeline/draft',
+  'tickets/{ticketId}/artifacts',
+  'tickets/{ticketId}/artifacts/{fileName}',
+  'artifact-storages',
 ];
+const EXAMPLE_ARTIFACT_BYTES = Uint8Array.from([0x23, 0x20, 0x00, 0xff, 0x0a]);
+const EXAMPLE_ARTIFACT_VERSION = 'b'.repeat(64);
 const EXAMPLE_PICTURE_ID = 'a'.repeat(64);
 
 const openHandlers: HephaestusRequestHandler[] = [];
@@ -274,7 +284,18 @@ function versionedRoutesOf(started: () => boolean): HephaestusRoutes {
     ticketDocuments: (ticketReference) => (ticketReference === '004'
       ? { status: 200, body: { ticketId: '004', documents: [], effectReadings: [] } }
       : { status: 404, body: { refusal: 'ticket-has-no-documents', fields: { ticketId: ticketReference }, text: `Example sentence for #${ticketReference}` } }),
-    pipelineRecord: (request) => ({ status: 200, body: request }),
+    pipelineRecord:  (request) => ({ status: 200, body: request }),
+    ticketArtifacts: (ticketReference) => Promise.resolve({
+      status: 200,
+      body:   {
+        ticketId: ticketReference, storageAdapterId: 'files', folder: null, listing: { verdict: 'listed', artifacts: [] }
+      }
+    }),
+    ticketArtifactFile: (ticketReference, fileName, version) => Promise.resolve(ticketReference === '004' && fileName === 'summary.md'
+      && (version === null || version === EXAMPLE_ARTIFACT_VERSION)
+      ? { verdict: 'read', content: EXAMPLE_ARTIFACT_BYTES }
+      : { verdict: 'refused', answer: { status: 404, body: { refusal: 'artifact-not-served', verdict: 'not-delivered' } } }),
+    artifactStorages: () => Promise.resolve({ status: 200, body: { storages: [], boardChoice: null } }),
   } as Partial<HephaestusRoutes> as HephaestusRoutes;
 }
 
@@ -365,6 +386,9 @@ describe('the versioned paths', () => {
       { endpoint: 'pipeline/versions' },
       { endpoint: 'pipeline/versions/{versionNumber}', values: { versionNumber: '2' } },
       { endpoint: 'pipeline/draft' },
+      { endpoint: 'tickets/{ticketId}/artifacts', values: { ticketId: '004' } },
+      { endpoint: 'tickets/{ticketId}/artifacts/{fileName}', values: { ticketId: '004', fileName: 'summary.md' } },
+      { endpoint: 'artifact-storages' },
     ];
     for (const {
       endpoint, values = {}, method, body
@@ -569,6 +593,9 @@ const DATA_ROUTE_PATHS = [
   '/api/profiles/P1/stream',
   `/api/pictures/${EXAMPLE_PICTURE_ID}`,
   '/api/tickets/004/documents',
+  '/api/tickets/004/artifacts',
+  '/api/tickets/004/artifacts/summary.md',
+  '/api/artifact-storages',
 ];
 /** A cookie named as a browser session of this server once was. */
 const COOKIE_HEADERS = { ...HOST_HEADERS, cookie: `forge-session-${PORT}=example-secret` };
@@ -629,12 +656,31 @@ describe('the content security policy', () => {
     }
   });
 
-  test('a picture and a job file keep their sandbox', async () => {
+  test('a picture, a job file and a ticket\'s file keep their sandbox', async () => {
     const handler = versionedHandlerOf();
-    for (const path of [`/api/pictures/${EXAMPLE_PICTURE_ID}`, '/api/jobs/J1/files/report.json']) {
+    for (const path of [`/api/pictures/${EXAMPLE_PICTURE_ID}`, '/api/jobs/J1/files/report.json', '/api/tickets/004/artifacts/summary.md']) {
       const answer = await handler.answer(requestTo(path), PORT);
       expect([answer.status, answer.headers.get('content-security-policy')], path).toEqual([200, 'sandbox']);
     }
+  });
+});
+
+describe('a ticket\'s file', () => {
+  test('passes as its stored bytes, unchanged, never sniffed or cached, at the version asked or the current one', async () => {
+    const handler = versionedHandlerOf();
+    for (const path of ['/api/tickets/004/artifacts/summary.md', `/api/tickets/004/artifacts/summary.md?version=${EXAMPLE_ARTIFACT_VERSION}`]) {
+      const answer = await handler.answer(requestTo(path), PORT);
+      expect(answer.status, path).toBe(200);
+      expect(new Uint8Array(await answer.arrayBuffer()), path).toEqual(EXAMPLE_ARTIFACT_BYTES);
+      expect([answer.headers.get('content-type'), answer.headers.get('x-content-type-options'), answer.headers.get('cache-control')], path)
+        .toEqual(['application/octet-stream', 'nosniff', 'no-store']);
+    }
+  });
+
+  test('a file the route does not serve answers its JSON refusal under the API\'s policy', async () => {
+    const answer = await versionedHandlerOf().answer(requestTo('/api/tickets/004/artifacts/risks.md'), PORT);
+    expect([answer.status, await answer.json()]).toEqual([404, { refusal: 'artifact-not-served', verdict: 'not-delivered' }]);
+    expect(answer.headers.get('content-security-policy')).toBe(HephaestusServer.API_CONTENT_SECURITY_POLICY);
   });
 });
 

@@ -34,6 +34,7 @@ import { healthAnswerOf }                                                       
 import { pageFileAnswerFor, type PageFilesSource }                                       from './routes/PageFilesRoute.ts';
 import { createPipelineRecordRoutes, type PipelineRecordRoutes }                         from './routes/PipelineRecordRoutes.ts';
 import { sessionCodeAnswerOf, sessionCookieNameFor, sessionExchangeAnswerFor }           from './routes/SessionRoutes.ts';
+import { createTicketArtifactsRoutes, type TicketArtifactsRoutes }                       from './routes/TicketArtifactsRoutes.ts';
 import { ticketDocumentsAnswerFor, ticketDocumentsReaderOf, type TicketDocumentsReader } from './routes/TicketDocumentsRoute.ts';
 import { versionsAnswerOf }                                                              from './routes/VersionsRoute.ts';
 import { BoardRelayEndpointUtil, type BoardRelayEndpointName }                           from './utils/BoardRelayEndpointUtil.ts';
@@ -101,6 +102,8 @@ const ROUTE_BODY_BOUND_BYTES = 65_536;
 
 const NO_IDLE_TIMEOUT = 0;
 
+const ARTIFACT_VERSION_QUERY_PARAMETER = 'version';
+
 const JSON_CONTENT_TYPE = 'application/json;charset=utf-8';
 
 function urlOfPort(port: number): URL {
@@ -119,6 +122,7 @@ interface RouteContext {
   readonly crashLogRoute:       ForgeCrashLogRoute;
   readonly readTicketDocuments: TicketDocumentsReader;
   readonly pipelineRecord:      PipelineRecordRoutes;
+  readonly ticketArtifacts:     TicketArtifactsRoutes;
   readonly sessionCodes:        SessionCodes;
   readonly token:               string;
   readonly options:             PageServerOptions;
@@ -151,7 +155,7 @@ function relayValuesOf(endpointName: BoardRelayEndpointName, endpoint: string): 
 
 function boardRelayRoutesOf(context: RouteContext): readonly PageServerRoute[] {
   const {
-    boardStreams, boardStateRoute, crashLogRoute, readTicketDocuments, pipelineRecord, options
+    boardStreams, boardStateRoute, crashLogRoute, readTicketDocuments, pipelineRecord, ticketArtifacts, options
   } = context;
   const forgeAccess = options.forgeAccessSources;
   const streamSources = { forgeAccess, boardStreams };
@@ -208,6 +212,17 @@ function boardRelayRoutesOf(context: RouteContext): readonly PageServerRoute[] {
       return pipelineRecord.versionAnswerFor(trackerId, itemId);
     }),
     relayRoute('GET', 'forgePipelineDraft', (_request, endpoint) => pipelineRecord.draftAnswerFor(relayValuesOf('forgePipelineDraft', endpoint).trackerId)),
+    relayRoute('GET', 'forgeTicketArtifacts', (_request, endpoint) => {
+      const { trackerId, itemId } = relayValuesOf('forgeTicketArtifacts', endpoint);
+      return ticketArtifacts.artifactsAnswerFor(trackerId, itemId);
+    }),
+    relayRoute('GET', 'forgeTicketArtifactFile', (request, endpoint) => {
+      const values = BoardRelayEndpointUtil.valuesOf('forgeTicketArtifactFile', endpoint);
+      if (values?.itemId == null || values.fileName === null) throw new Error(`The forgeTicketArtifactFile route answered ${endpoint}, which it does not match.`);
+      const version = new URL(request.url).searchParams.get(ARTIFACT_VERSION_QUERY_PARAMETER);
+      return ticketArtifacts.fileAnswerFor(values.trackerId, values.itemId, values.fileName, version);
+    }),
+    relayRoute('GET', 'forgeArtifactStorages', (_request, endpoint) => ticketArtifacts.storagesAnswerFor(relayValuesOf('forgeArtifactStorages', endpoint).trackerId)),
   ];
 }
 
@@ -374,6 +389,7 @@ export async function startPageServer(options: PageServerOptions): Promise<PageS
     crashLogRoute:       createForgeCrashLogRoute(options.forgeAccessSources, options.logBoardRelay),
     readTicketDocuments: ticketDocumentsReaderOf(options.forgeAccessSources, options.logBoardRelay),
     pipelineRecord:      createPipelineRecordRoutes(options.forgeAccessSources, options.logBoardRelay),
+    ticketArtifacts:     createTicketArtifactsRoutes(options.forgeAccessSources, options.logBoardRelay),
     sessionCodes:        createSessionCodes({ cookieName: sessionCookieNameFor(port), now: options.monotonicNow ?? monotonicMillisecondsOfNow }),
     token:               tokenWrite.token,
     options,

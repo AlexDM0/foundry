@@ -56,6 +56,9 @@ sentence the command line prints, which may name a command. A bare verb such as 
 | `GET /api/tickets/<ticket>/documents` | bearer token | `ForgeTicketDocumentsDocument` of the ticket, read fresh for this request, from forge 4.2, see [A ticket's documents](#a-tickets-documents) | 401 `unauthorized`; 404 `{refusal, fields, text}`, the refusal document of `no-readable-ticket` for a reference that names no ticket, of `ticket-has-no-documents` for a ticket with no documents record, or of `unreadable-file-in-the-way` for a ticket whose documents record cannot be read; 500 `read-failed` when the read throws | a monitor |
 | `GET /api/pipeline/versions` | bearer token | `PipelineVersionsDocument`, every applied version without its definition, lowest number first, from forge 6.0, see [The pipeline record](#the-pipeline-record) | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
 | `GET /api/pipeline/versions/<n>` | bearer token | `PipelineVersionReadingDocument`: `readable` with version `<n>` and its definition, or `older` or `malformed` for versions forge cannot read, as the two sibling routes answer them, from forge 6.0 | 401 `unauthorized`; 404 `{refusal, fields, text}`, the refusal document of `unknown-pipeline-version` for a number no readable list holds; 404 `not-found` for `<n>` that is no whole number from 1 | a monitor |
+| `GET /api/tickets/<ticket>/artifacts` | bearer token | `ForgeTicketArtifactsDocument` of the ticket, read fresh for this request through the storage port, from forge 6.1, see [A ticket's artifacts](#a-tickets-artifacts) | 401 `unauthorized`; 404 `{refusal, fields, text}`, the refusal document of `no-readable-ticket` for a reference that names no ticket; 500 `read-failed` when the read throws | a monitor |
+| `GET /api/tickets/<ticket>/artifacts/<name>?version=<v>` | bearer token; `<name>` a file name of letters, digits, `.`, `-` and `_` | The file's bytes at `<v>`, at its current version without one, as `application/octet-stream` with `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox` and `Cache-Control: no-store`, from forge 6.1 | 401 `unauthorized`; 404 `{refusal: 'artifact-not-served', verdict}` for a file not delivered, withdrawn (without a version), damaged, unreachable or of a record that cannot be used; 404 the refusal document of `no-readable-ticket`; 404 `not-found` for a version that is no SHA-256 | a monitor |
+| `GET /api/artifact-storages` | bearer token | `ForgeArtifactStoragesDocument`: each storage installed on the machine with its reachability, and the applied version's choice, `null` while none is applied, from forge 6.1 | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
 | `GET /api/pipeline/draft` | bearer token | `PipelineDraftReadingDocument`, the one draft with its changes, their count and whether it differs from its base, from forge 6.0 | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
 | `POST /api/pictures` | bearer token; a raw body, the picture's bytes | `{pictureId, bytes, mediaType}`: the picture stored owner-only as `<data>/pictures/<pictureId>.<extension>`, its id the sha256 of its bytes and its type read from its first bytes, never from `Content-Type` | 400 `malformed-body` for an empty body; 401 `unauthorized`; 413 `{refusal: 'picture-too-large', fields, text}` over `PICTURE_SIZE_LIMIT_BYTES`, the largest picture whose base64 fits the vendor's `PICTURE_ENCODED_SIZE_LIMIT_BYTES`, refused unread on a `Content-Length` over it and read no further than past it otherwise; 415 `{refusal: 'picture-type-unsupported', fields, text}` for a type outside `ACCEPTED_PICTURE_MEDIA_TYPES` | a monitor |
 | `GET /api/pictures/<id>` | bearer token; `<id>` 64 hex digits | The picture's bytes with its stored type, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox` and `Cache-Control: no-store` | 401 `unauthorized`; 404 `not-found` | a monitor |
@@ -488,7 +491,7 @@ A merge agent (its parent job stands for it), a session and the constitution com
 constitution commit shows as `pipelineSetup.applyState`. `since` is the job's newest launch, the draft's claim or the
 ticket's newest `merge-queued` record; it is only shown.
 
-**Cost of a state read.** The tracked instruction texts and main's `CONSTITUTION.md` (one `git show` each) and
+**Cost of a state read.** The tracked instruction texts and main's `forge/constitution.md` (one `git show` each) and
 `mainMovedByCommits` (a commit count) are git work. `MainLineReads` in `src/services/hephaestus/` keeps the texts by
 (main tip, path) and the count by (`snapshotCommit`, main tip) across reads, so a read whose main tip has not moved
 runs only the `rev-parse` of the tip. A data-folder file is read from disk.
@@ -638,7 +641,7 @@ session's last line from the board document.
 `GET /api/versions` answers `{current, minimumSupported}`, each `{major, minor}`: forge's system version, and the oldest
 forge version a client may have been built for and still be served. Both are `FORGE_SYSTEM_VERSIONS` in
 `packages/forge-contracts`. The path is never versioned and never removed, it needs no token, and it answers at every
-moment the server answers, while Hephaestus starts too. This forge answers `6.0` and `6.0`.
+moment the server answers, while Hephaestus starts too. This forge answers `6.1` and `6.0`.
 
 Forge 2.0 is the headless forge: it serves an API and no page. Against forge 1 it has no page, no browser
 session and no one-time code for one, no contract for a framed page and no record of framing origins; the monitor and
@@ -748,6 +751,16 @@ only add, and nothing was released between, so they are part of 6.0 and raise no
 commit of the Apply that wrote that version, `null` for a version an Update or a rollback wrote, and `application` is
 `null` only while no version is stored.
 
+Forge 6.1 keeps a ticket's artifacts in a storage, and only adds: the endpoints of [a ticket's artifacts](#a-tickets-artifacts), a
+file's bytes and the installed storages; each agent step's `delivers` and the definition's `ticketArtifactStorage` in the pipeline
+record; the draft edit `set-ticket-artifact-storage` and a `save-agent-step`'s `delivers`; a refused edit's place at a Delivers entry,
+`delivers[<n>]`, and at the storage, the field `ticketArtifactStorage` with no row; and what waits on User's kind `ticket-held`, with the
+stamp word `held since` and the action label `Open`, in the board document and the monitor. No endpoint changes its version, and
+`monitor` stays 6. The attention kind, the stamp word and the action label are closed value lists that a client checks, so by the rules
+below they would raise `monitor`, the board's path version and the major. They do not, because forge 6 is not released (see "A major
+not yet released" below). A client built for 6.0, which was never released either, cannot read the board document or the monitor of a
+6.1 forge that holds a ticket.
+
 The system version is set by interoperability, never by a package's version:
 
 - A change that only adds, such as a key, a route, a command kind, a message kind or an event, raises the minor. Every
@@ -792,6 +805,9 @@ id check are the same. An answer carries no endpoint version. A version or an en
 | pipeline/versions | `GET /api/v1/pipeline/versions`, from 6.0 |
 | pipeline/versions/{versionNumber} | `GET /api/v1/pipeline/versions/<n>`, from 6.0 |
 | pipeline/draft | `GET /api/v1/pipeline/draft`, from 6.0 |
+| tickets/{ticketId}/artifacts | `GET /api/v1/tickets/<ticket>/artifacts`, from 6.1 |
+| tickets/{ticketId}/artifacts/{fileName} | `GET /api/v1/tickets/<ticket>/artifacts/<name>?version=<v>`, from 6.1 |
+| artifact-storages | `GET /api/v1/artifact-storages`, from 6.1 |
 
 Forge 4.0 serves the summary, the monitor, its stream, the board and the board's event stream, whose `board` event
 carries the board's state, at their next version and the older one no more: `/api/v2/summary`, `/api/v4/monitor`,
@@ -818,7 +834,12 @@ A change of shape in a contract raises its number in the same change, and the sy
 removed or renamed, a value that changes type or meaning, or a union that gains or loses a value. The numbers are
 `HEPHAESTUS_CONTRACT_VERSIONS` in `packages/forge-contracts`, served through `SERVED_CONTRACT_VERSIONS` in
 `src/shared/constants/HephaestusApiContracts.ts`; `control` keeps its number while a minor adds commands under the system
-version. Forge 4.0 raised `summary` to 3 and `monitor` to 6. Each document forge sends extends the
+version. Forge 4.0 raised `summary` to 3 and `monitor` to 6.
+
+A major not yet released: a raised major whose minimum supported version is that major is read by no released client, since the system
+version refuses a client built for an older major before it reads any document. Until that major is released, a change that would raise
+a contract number, a path version or the major again raises only the minor, and no client built for an earlier minor of it is kept.
+Forge 6 is such a major: forge 5.0 is the newest release. The release fixes the numbers again. Each document forge sends extends the
 package's type of it. A client reads a contract only at a number it knows.
 
 ## The monitor contract
@@ -849,7 +870,7 @@ warning of a failed restart `restart-failed`. `src/services/hephaestus/testing/f
 | `ticketCountByStatus` | Every status counted |
 | `readyTicketIds` | The ready tickets' ids, in dispatch order |
 | `openIncidents` | A count |
-| `attention[]` | What waits on User, the board document's Waiting on User list entry for entry: escalated questions first, then every other entry oldest first, a tie in key order. Each is `{key, kind, idText, ticketIds, subject, jobId, askedBy, decisionKind, escalatedFromIncidentId, metaText, stamp, stampWord, actionLabel, target}`; `kind` is `escalated-question`, `question`, `draft-ticket`, `filing-draft`, `review` or `merge-accept`; `stamp` is empty when the board does not hold it; `target` is the thing the entry opens, `{subject, id}` with the subject `decision`, `ticket`, `draft`, `job` or `incident`, such as `{subject: 'decision', id: 'E3'}`; a reader routes it to its own place for that subject. |
+| `attention[]` | What waits on User, the board document's Waiting on User list entry for entry: escalated questions first, then every other entry oldest first, a tie in key order. Each is `{key, kind, idText, ticketIds, subject, jobId, askedBy, decisionKind, escalatedFromIncidentId, metaText, stamp, stampWord, actionLabel, target}`; `kind` is `escalated-question`, `question`, `draft-ticket`, `filing-draft`, `review`, `merge-accept` or, from forge 6.1, `ticket-held` (a ticket whose `meta.json` cannot be used, its `stampWord` `held since`, its `actionLabel` `Open`); `stamp` is empty when the board does not hold it; `target` is the thing the entry opens, `{subject, id}` with the subject `decision`, `ticket`, `draft`, `job` or `incident`, such as `{subject: 'decision', id: 'E3'}`; a reader routes it to its own place for that subject. |
 | `jobs[]` | Each job on the board but a ticket document's agent and an effect reading, which version 6 has no kind for: `{id, kind, role, state, ticketIds, ticketTitle, attempt, startedAt, calls, callBudget, tokens, toolCalls, lastToolCall, runningSubagents, silentSweeps, quiet, turn, messagesWaiting, lastLine, waitingOnDecisionId, target}`. `startedAt` is the newest launch's stamp, empty when the log lost it; `lastToolCall` is the tool's name; `quiet` is true while a `quiet-job` incident is open for the job; `turn` is `between-turns`, `mid-turn` or `null`, as in [Job live facts](#job-live-facts); `lastLine` is an Assistant's or a product owner's newest line; `interruption` is why an `interrupted` job stands interrupted, one of `MONITOR_INTERRUPTION_CAUSES` (`child-lost`, `agent-crashed`, `reboot`, `answer-delivery`, `usage-limit`, `handoff-red`, `forced-stop-refused`, `authentication-failed`, `talos-paused`, `lease-ended`, `network-outage`, `forge-stopped`, `forge-crashed`; the stored `talos-lost` is served as `child-lost`), `null` otherwise, and absent from a forge before 1.19; `lease-ended`, `network-outage`, `forge-stopped` and `forge-crashed` wait for User's resume; `target` is `{subject: 'job', id: <J>}`. |
 | `notices[]` | Each open notice as `{kind, text}`, the sentence the board document carries for it, an incident default included |
 | `warnings[]` | Each of the header's warnings as `{kind, text}`, the sentence the board document carries for it: `kind` is `restart-failed` for a failed restart, `assistant-down` for an Assistant that cannot come up, or, from forge 4.5, `system-file-unreadable` for a board-wide file of forge's own that Hephaestus cannot read. Versions 1 and 2 held the sentences alone, as strings. |
@@ -1012,6 +1033,27 @@ reading of the board, through `TicketDocumentsMappingUtil`, which names every fi
 - `effectReadings[]`: the newest effect reading of each document, held in memory only, so a restart forgets them.
 
 The Markdown is agent-written: a reader renders it with raw HTML as text. The `documents` event says when to read again.
+
+## A ticket's artifacts
+
+From forge 6.1 a ticket's files are kept in the storage its pipeline version names (`packages/forge-contracts`,
+`TicketArtifactsDocuments`), read through forge's side of the storage port and mapped by
+`src/adapters/board-document/utils/TicketArtifactsMappingUtil.ts`, which names every field; no route names a ticket's path but the
+folder a person opens. `TicketArtifactsAssembly` in `src/services/hephaestus/TicketArtifactsAssembly.ts` builds each answer.
+
+- `GET /api/tickets/<ticket>/artifacts` lists the ticket's files in the pipeline's order: its own document, `meta.json`, the files forge
+  keeps, then each row's. Each names its `group`, the `deliveringRowId` and the Delivers entry it matched (`null` for a file forge
+  keeps), its `standing` (`not-delivered-yet`, `delivered`, `withdrawn` or `damaged`), its current and earlier versions, each with who
+  delivered it and when, its sign-offs and its step's standing. A ticket whose `meta.json` cannot be used answers `held` with the
+  record's verdict, `damaged` with forge's sentence as `reason`, and its runs are held. The document also names the storage the
+  ticket's version names, `storageAdapterId`, and its `folder`, `null` for a storage that offers none.
+- `GET /api/tickets/<ticket>/artifacts/<name>` serves a file's bytes as they were stored, checked against the version the record names;
+  `?version=<v>` serves an earlier version, a withdrawn file's among them.
+- `GET /api/artifact-storages` serves what "Stored in" offers: each installed storage with its name, description and reachability, and
+  `boardChoice`, the applied version's storage.
+
+The draft's edit `set-ticket-artifact-storage` `{adapterId}` sets the storage of tickets filed after the version that holds it; a storage
+that is not installed is refused `pipeline-draft-refused` with `storage-not-installed`.
 
 ## The summary contract
 

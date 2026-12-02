@@ -29,10 +29,23 @@ export type BoardSwitchableApprovalStepKey = Extract<BoardStepKey, 'approve-the-
 
 export type BoardApprovalStepKey = BoardSwitchableApprovalStepKey | Extract<BoardStepKey, 'approve-the-code'>;
 
+/** How many files a Delivers entry expects; `atMost` is `null` for no bound. */
+export type BoardDeliversExpectation =
+  | { readonly kind: 'exactly-one' }
+  | { readonly kind: 'at-least-one'; readonly atMost: number | null }
+  | { readonly kind: 'any-number'; readonly atMost: number | null };
+
+/** One file name a step delivers, in which `*` stands for any run of characters. */
+export interface BoardDeliversEntry {
+  readonly fileName: string;
+  readonly expects:  BoardDeliversExpectation;
+}
+
 export interface BoardAgentStep {
-  readonly name:   string;
-  readonly model:  BoardAgentModel;
-  readonly effort: BoardAgentEffort;
+  readonly name:     string;
+  readonly model:    BoardAgentModel;
+  readonly effort:   BoardAgentEffort;
+  readonly delivers: readonly BoardDeliversEntry[];
 }
 
 export interface BoardReReviewStep extends BoardAgentStep {
@@ -114,13 +127,15 @@ export interface BoardPrepareStepDefinition {
 
 /** The pipeline itself, as a version and the draft hold it. */
 export interface BoardPipelineRecordDefinition {
-  readonly ticketPhase:  BoardTicketPhase;
-  readonly buildPhase:   BoardBuildPhase;
-  readonly reviewPhase:  BoardReviewPhase;
-  readonly mergePhase:   BoardMergePhase;
-  readonly gates:        readonly BoardGateDefinition[];
+  readonly ticketPhase:           BoardTicketPhase;
+  readonly buildPhase:            BoardBuildPhase;
+  readonly reviewPhase:           BoardReviewPhase;
+  readonly mergePhase:            BoardMergePhase;
+  readonly gates:                 readonly BoardGateDefinition[];
   /** In run order. */
-  readonly prepareSteps: readonly BoardPrepareStepDefinition[];
+  readonly prepareSteps:          readonly BoardPrepareStepDefinition[];
+  /** Where a ticket's artifacts are stored: an installed storage by its id. */
+  readonly ticketArtifactStorage: { readonly adapterId: string };
 }
 
 export type BoardPipelineApplicationKind = 'apply-pipeline' | 'update-pipeline' | 'rollback';
@@ -239,6 +254,8 @@ export type BoardPipelineDraftEdit =
     readonly model:          BoardAgentModel | null;
     readonly effort:         BoardAgentEffort | null;
     readonly thresholdLines: number | null;
+    /** `null` keeps the stored list. */
+    readonly delivers:       readonly BoardDeliversEntry[] | null;
   }
   /** `reReviewAfterConflictThresholdLines` on `airlock-merge` only. */
   | {
@@ -257,7 +274,9 @@ export type BoardPipelineDraftEdit =
   | { readonly kind: 'save-prepare-step'; readonly prepareStepId: BoardPrepareStepId; readonly prepareStep: BoardPrepareStepFields }
   | { readonly kind: 'remove-prepare-step'; readonly prepareStepId: BoardPrepareStepId }
   /** Every prepare step's id in the new order. */
-  | { readonly kind: 'order-prepare-steps'; readonly prepareStepIds: readonly BoardPrepareStepId[] };
+  | { readonly kind: 'order-prepare-steps'; readonly prepareStepIds: readonly BoardPrepareStepId[] }
+  /** "Stored in": tickets filed after the version that holds it use it. */
+  | { readonly kind: 'set-ticket-artifact-storage'; readonly adapterId: string };
 
 export type BoardPipelineDraftEditKind = BoardPipelineDraftEdit['kind'];
 

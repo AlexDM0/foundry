@@ -233,6 +233,7 @@ const KIND_TEXTS: Readonly<Record<FleetDocumentAttentionKind, string>> = {
   'filing-draft':           'Draft',
   'review':                 'Review',
   'merge-accept':           'Accept',
+  'ticket-held':            'Held',
   'forge-crashed':          'Crashed',
   'forge-down':             'Down',
   'forge-hung':             'Not supervised',

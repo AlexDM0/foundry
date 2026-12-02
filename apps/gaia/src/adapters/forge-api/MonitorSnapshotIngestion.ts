@@ -50,7 +50,7 @@ const CONCURRENCY_SHAPE = {
 
 const ATTENTION_ENTRY_SHAPE = {
   key:                     'text',
-  kind:                    { oneOf: ['escalated-question', 'question', 'draft-ticket', 'filing-draft', 'review', 'merge-accept'] },
+  kind:                    { oneOf: ['escalated-question', 'question', 'draft-ticket', 'filing-draft', 'review', 'merge-accept', 'ticket-held'] },
   idText:                  'text',
   ticketIds:               'text-list',
   subject:                 'text',
@@ -60,8 +60,8 @@ const ATTENTION_ENTRY_SHAPE = {
   escalatedFromIncidentId: NULLABLE_TEXT,
   metaText:                NULLABLE_TEXT,
   stamp:                   'text',
-  stampWord:               { oneOf: ['opened', 'filed', 'ready since', 'reviewed'] },
-  actionLabel:             { oneOf: ['Answer', 'Ready', 'Review', 'Accept'] },
+  stampWord:               { oneOf: ['opened', 'filed', 'ready since', 'reviewed', 'held since'] },
+  actionLabel:             { oneOf: ['Answer', 'Ready', 'Review', 'Accept', 'Open'] },
   target:                  TARGET_OBJECT,
 } as const satisfies ShapeOf<MonitorAttentionEntryDocument>;
 

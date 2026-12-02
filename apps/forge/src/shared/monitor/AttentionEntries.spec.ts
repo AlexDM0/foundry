@@ -1,7 +1,7 @@
 /**
- * The Waiting on User list. What matters: each kind comes from its own source; an escalated decision leads, then every other entry oldest
- * first across kinds, a tie in key order, so no clock orders it; each entry names the thing it opens as a typed target; a draft an agent
- * is writing waits on its agent, not on User; and a board without its optional slices lists its decisions alone.
+ * The Waiting on User list. What matters: each kind comes from its own source; an escalated decision leads, then the rest oldest first, a
+ * tie in key order, so no clock orders it; each entry names what it opens as a typed target; a draft its agent writes waits on its agent;
+ * a held ticket waits on User with why; and a board without its optional slices lists its decisions alone.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -75,6 +75,36 @@ describe('attentionEntriesOf', () => {
     });
     expect(attentionEntriesOf(draftOf(null))).toEqual([]);
     expect(attentionEntriesOf(draftOf('answer')).map((entry) => entry.key)).toEqual(['ticket:012']);
+  });
+
+  test('a held ticket waits on User since the log held it, worded by its record\'s verdict; a held ticket no longer on the board is left out', () => {
+    const held: AttentionBoard = {
+      ...BOARD,
+      heldTickets: [
+        { ticketId: '006', verdict: 'damaged', since: '2026-11-12T05:00:00' },
+        { ticketId: '009', verdict: 'unreachable', since: null },
+        { ticketId: '404', verdict: 'damaged', since: '2026-11-12T05:00:00' },
+      ],
+    };
+
+    const heldEntries = attentionEntriesOf(held).filter((entry) => entry.kind === 'ticket-held');
+
+    const factsOf = (entry: (typeof heldEntries)[number]): unknown[] => [
+      entry.key, entry.idText, entry.subject, entry.metaText, entry.stamp, entry.stampWord, entry.actionLabel, entry.target,
+    ];
+    expect(heldEntries.map(factsOf)).toEqual([
+      ['ticket-held:009', '#009', 'Example draft', 'its storage cannot be reached, so no run starts', '', 'held since', 'Open', { subject: 'ticket', id: '009' }],
+      [
+        'ticket-held:006',
+        '#006',
+        'Example review',
+        'its meta.json was changed by hand, so no run starts',
+        '2026-11-12T05:00:00',
+        'held since',
+        'Open',
+        { subject: 'ticket', id: '006' },
+      ],
+    ]);
   });
 
   test('a board without its optional slices lists its decisions alone', () => {

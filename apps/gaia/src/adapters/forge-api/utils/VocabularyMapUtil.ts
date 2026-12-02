@@ -207,6 +207,7 @@ const ATTENTION_KIND = {
   'filing-draft':       'filing-draft',
   'review':             'review',
   'merge-accept':       'merge-accept',
+  'ticket-held':        'ticket-held',
 } as const satisfies Record<BoardAttentionKind, Gaia.BoardAttentionKind>;
 
 const ATTENTION_STAMP_WORD = {
@@ -214,6 +215,7 @@ const ATTENTION_STAMP_WORD = {
   'filed':       'filed',
   'ready since': 'ready since',
   'reviewed':    'reviewed',
+  'held since':  'held since',
 } as const satisfies Record<BoardAttentionStampWord, Gaia.BoardAttentionStampWord>;
 
 const ATTENTION_ACTION_LABEL = {
@@ -221,6 +223,7 @@ const ATTENTION_ACTION_LABEL = {
   Ready:  'Ready',
   Review: 'Review',
   Accept: 'Accept',
+  Open:   'Open',
 } as const satisfies Record<BoardAttentionActionLabel, Gaia.BoardAttentionActionLabel>;
 
 const TARGET_SUBJECT = {

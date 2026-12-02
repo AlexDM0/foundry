@@ -870,7 +870,9 @@ const RECORD_THRESHOLD_LINES = 750;
 
 /** Example Storefront's pipeline as version 3 holds it: spec, then plan, every approval on, Review on, User approving the code. */
 export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefinitionDocument> = {}): BoardPipelineRecordDefinitionDocument {
-  const agentStep = (name: string) => ({ name, model: 'opus', effort: 'high' } as const);
+  const agentStep = (name: string) => ({
+    name, model: 'opus', effort: 'high', delivers: []
+  } as const);
   return {
     ticketPhase: {
       route:          'spec-then-plan',
@@ -897,6 +899,7 @@ export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefi
     prepareSteps: [{
       prepareStepId: 'prepare-1', name: 'install', folder: null, command: 'bun install', network: { kind: 'does-not-reach' },
     }],
+    ticketArtifactStorage: { adapterId: 'files' },
     ...changes,
   };
 }

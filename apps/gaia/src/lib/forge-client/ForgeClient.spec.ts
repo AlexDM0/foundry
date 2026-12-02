@@ -12,7 +12,9 @@ import {
   everyRecordedHephaestusAnswerOf,
   HEPHAESTUS_SITUATIONS,
   PIPELINE_RECORD_SITUATIONS,
+  TICKET_ARTIFACTS_SITUATIONS,
   recordedPipelineRecordAnswersOf,
+  recordedTicketArtifactsAnswersOf,
   recordedBoardAnswersOf,
   recordedHephaestusAnswersOf,
   recordedHephaestusFetch,
@@ -23,6 +25,7 @@ import {
   type BoardSituation,
   type HephaestusSituation,
   type PipelineRecordSituation,
+  type TicketArtifactsSituation,
   type RecordedHephaestusFetch,
   type TicketDocumentsSituation,
 } from '../../testing/RecordedAnswers.ts';
@@ -449,8 +452,11 @@ describe('the paths a Hephaestus is called at', () => {
       'pipelineVersions',
       'pipelineVersion',
       'pipelineDraft',
+      'ticketArtifacts',
+      'ticketArtifactFile',
+      'artifactStorages',
     ];
-    expect(endpointNames.map((endpointName) => forgeEndpointVersionOf(endpointName, SUPPORTED_FORGE_VERSION))).toEqual([1, 3, 5, 5, 3, 6, 1, 4, 1, 1, 1, 1, 1, 1, 1, 1]);
+    expect(endpointNames.map((endpointName) => forgeEndpointVersionOf(endpointName, SUPPORTED_FORGE_VERSION))).toEqual([1, 3, 5, 5, 3, 6, 1, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
   });
 
   test('answer the refusal a forge from before system versions gives its versions, as it gives any unknown path', async () => {
@@ -1131,5 +1137,105 @@ describe('each outcome of each pipeline record call', () => {
     const hephaestusFetch = pipelineRecordFetchOf('pipeline-version-readable');
     await clientOf(hephaestusFetch).pipelineVersionOf(ACCESS, READ_VERSION_NUMBER);
     expect(hephaestusFetch.callsAnswered().map(({ bearerToken }) => bearerToken)).toEqual([EXAMPLE_TOKEN]);
+  });
+});
+
+interface TicketArtifactsOutcomeCase {
+  readonly call:      string;
+  readonly situation: TicketArtifactsSituation;
+  readonly callShape: string;
+  readonly answerOf:  (hephaestusFetch: RecordedHephaestusFetch) => Promise<unknown>;
+  readonly expected:  unknown;
+}
+
+const STORAGES_PATH = 'GET /api/v1/artifact-storages with bearer';
+const LISTED_TICKET_PATH = 'GET /api/v1/tickets/001/artifacts with bearer';
+/** The recorded own document: its current bytes, which no text decoding keeps, and its earlier version's text. */
+const SERVED_FILE_BYTES = Uint8Array.from([0x23, 0x20, 0x46, 0x69, 0x74, 0x0d, 0x0a, 0x00, 0xff, 0xfe, 0x80, 0x0a]);
+const EARLIER_FILE_VERSION = 'd1d6d5fef553f524af12749d7eb00c8481f1c69cfa24aa3a9e66a8854e787c0a';
+const EARLIER_FILE_TEXT = '# Example fitting room\r\n\r\nA fitting room with a mirror of caf\u00e9 glass.\n';
+
+const TICKET_ARTIFACTS_OUTCOME_CASES: readonly TicketArtifactsOutcomeCase[] = [
+  {
+    call:      'artifactStoragesOf',
+    situation: 'artifact-storages-before-apply',
+    callShape: STORAGES_PATH,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).artifactStoragesOf(ACCESS),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ boardChoice: null }) },
+  },
+  {
+    call:      'artifactStoragesOf',
+    situation: 'artifact-storages-applied',
+    callShape: STORAGES_PATH,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).artifactStoragesOf(ACCESS),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ boardChoice: { adapterId: 'files' } }) },
+  },
+  {
+    call:      'ticketArtifactsOf',
+    situation: 'ticket-artifacts-listed',
+    callShape: LISTED_TICKET_PATH,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketArtifactsOf(ACCESS, '001'),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ listing: expect.objectContaining({ verdict: 'listed' }) }) },
+  },
+  {
+    call:      'ticketArtifactsOf',
+    situation: 'ticket-artifacts-held',
+    callShape: LISTED_TICKET_PATH,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketArtifactsOf(ACCESS, '001'),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ listing: expect.objectContaining({ verdict: 'held' }) }) },
+  },
+  {
+    call:      'ticketArtifactsOf',
+    situation: 'ticket-artifacts-unknown-ticket',
+    callShape: 'GET /api/v1/tickets/999/artifacts with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketArtifactsOf(ACCESS, '999'),
+    expected:  { verdict: 'answered', status: 404, body: expect.objectContaining({ refusal: 'no-readable-ticket' }) },
+  },
+  {
+    call:      'ticketArtifactFileOf',
+    situation: 'ticket-artifact-file-not-delivered',
+    callShape: 'GET /api/v1/tickets/001/artifacts/ticket.md with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketArtifactFileOf(ACCESS, '001', 'ticket.md', null),
+    expected:  expect.objectContaining({ verdict: 'answered', status: 404 }),
+  },
+  {
+    call:      'ticketArtifactsOf',
+    situation: 'ticket-artifacts-delivered',
+    callShape: LISTED_TICKET_PATH,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketArtifactsOf(ACCESS, '001'),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ listing: expect.objectContaining({ verdict: 'listed' }) }) },
+  },
+  {
+    call:      'ticketArtifactFileOf',
+    situation: 'ticket-artifact-file-served',
+    callShape: 'GET /api/v1/tickets/001/artifacts/ticket.md with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketArtifactFileOf(ACCESS, '001', 'ticket.md', null),
+    expected:  {
+      verdict: 'answered', status: 200, contentType: 'application/octet-stream', bytes: SERVED_FILE_BYTES
+    },
+  },
+  {
+    call:      'ticketArtifactFileOf',
+    situation: 'ticket-artifact-file-at-version',
+    callShape: `GET /api/v1/tickets/001/artifacts/ticket.md?version=${EARLIER_FILE_VERSION} with bearer`,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketArtifactFileOf(ACCESS, '001', 'ticket.md', EARLIER_FILE_VERSION),
+    expected:  {
+      verdict: 'answered', status: 200, contentType: 'application/octet-stream', bytes: new TextEncoder().encode(EARLIER_FILE_TEXT)
+    },
+  },
+];
+
+describe('each outcome of each ticket artifacts call', () => {
+  for (const outcomeCase of TICKET_ARTIFACTS_OUTCOME_CASES) {
+    test(`${outcomeCase.call} answers ${JSON.stringify(outcomeCase.expected)} where the ticket is ${outcomeCase.situation}`, async () => {
+      expect(await outcomeCase.answerOf(recordedHephaestusFetch(recordedTicketArtifactsAnswersOf(outcomeCase.situation)))).toEqual(outcomeCase.expected);
+    });
+  }
+
+  test('is proven by exactly the recorded answers of the artifacts\' situations, each used once', () => {
+    const provenCallShapes   = TICKET_ARTIFACTS_OUTCOME_CASES.map(({ situation, callShape }) => situationCallShapeOf(situation, callShape));
+    const recordedCallShapes = everyRecordedHephaestusAnswerOf().map(({ callShape }) => callShape)
+      .filter((callShape) => TICKET_ARTIFACTS_SITUATIONS.some((situation) => callShape.startsWith(situationCallShapeOf(situation, ''))));
+    expect([...provenCallShapes].sort()).toEqual([...recordedCallShapes].sort());
   });
 });

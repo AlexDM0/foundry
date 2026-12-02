@@ -1,6 +1,7 @@
 /**
  * The endpoints of Gaia's relay of a forge's board, below `/api/` and its version: each names the forge by its tracker id, percent-decoded
- * once, and some an item of it, a job, a profile run, a picture, a crash log or a ticket, whose id must be one the forge's path template takes.
+ * once, and some an item of it, a job, a profile run, a picture, a crash log or a ticket, and a ticket's file, each a segment the forge's
+ * path template takes.
  */
 import { GAIA_ENDPOINTS } from '../../../shared/constants/GaiaCompatibilityRegistry.ts';
 
@@ -11,6 +12,8 @@ export interface BoardRelayEndpointValues {
   readonly trackerId: string;
   /** The job, profile run, picture, crash log or ticket the endpoint names; `null` for an endpoint that names the forge alone. */
   readonly itemId:    string | null;
+  /** The file a ticket's file endpoint names after its ticket; `null` for every other endpoint. */
+  readonly fileName:  string | null;
 }
 
 const PLACEHOLDER = /<[^>]+>/g;
@@ -26,6 +29,14 @@ const RELAY_ENDPOINT_PATTERNS = new Map(Object.entries(GAIA_ENDPOINTS).map(([end
 
 /** A segment a forge's path template takes, and never `.` or `..`, which would move the forge's path up a folder. */
 const ITEM_ID = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
+
+/** A ticket's file name as forge stores and serves it, a leading `.` among them, and never `.` or `..`. */
+const FILE_NAME = /^[A-Za-z0-9_.-]+$/;
+const FOLDER_STEPS = new Set(['.', '..']);
+
+function isFileName(fileName: string): boolean {
+  return FILE_NAME.test(fileName) && !FOLDER_STEPS.has(fileName);
+}
 
 function decodedOf(encoded: string): string | null {
   try {
@@ -44,9 +55,13 @@ function valuesOf(endpointName: BoardRelayEndpointName, endpoint: string): Board
   const trackerId = decodedOf(encodedTrackerId);
   if (trackerId === null) return null;
   const encodedItemId = match[2];
-  if (encodedItemId === undefined) return { trackerId, itemId: null };
+  if (encodedItemId === undefined) return { trackerId, itemId: null, fileName: null };
   const itemId = decodedOf(encodedItemId);
-  return itemId !== null && ITEM_ID.test(itemId) ? { trackerId, itemId } : null;
+  if (itemId === null || !ITEM_ID.test(itemId)) return null;
+  const encodedFileName = match[3];
+  if (encodedFileName === undefined) return { trackerId, itemId, fileName: null };
+  const fileName = decodedOf(encodedFileName);
+  return fileName !== null && isFileName(fileName) ? { trackerId, itemId, fileName } : null;
 }
 
 function matches(endpointName: BoardRelayEndpointName): (endpoint: string) => boolean {

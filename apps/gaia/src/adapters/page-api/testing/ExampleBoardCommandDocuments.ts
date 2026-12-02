@@ -57,10 +57,23 @@ export const EXAMPLE_PIPELINE_DRAFT_EDITS: readonly BoardPipelineDraftEditDocume
   { kind: 'set-code-approver', codeApprover: 'airlock-only' },
   { kind: 'set-step-switch', stepKey: 'approve-the-spec', enabled: true },
   {
-    kind: 'save-agent-step', stepKey: 're-review', name: 'Re-review', model: 'opus', effort: 'high', thresholdLines: 40
+    kind: 'save-agent-step', stepKey: 're-review', name: 'Re-review', model: 'opus', effort: 'high', thresholdLines: 40, delivers: null
   },
   {
-    kind: 'save-agent-step', stepKey: 'ticket', name: 'Ticket', model: null, effort: null, thresholdLines: null
+    kind: 'save-agent-step', stepKey: 'ticket', name: 'Ticket', model: null, effort: null, thresholdLines: null, delivers: null
+  },
+  {
+    kind:           'save-agent-step',
+    stepKey:        'builder',
+    name:           'Builder',
+    model:          'sonnet',
+    effort:         'medium',
+    thresholdLines: null,
+    delivers:       [
+      { fileName: 'summary.md', expects: { kind: 'exactly-one' } },
+      { fileName: 'notes-*.md', expects: { kind: 'any-number', atMost: null } },
+      { fileName: 'risks-*.md', expects: { kind: 'at-least-one', atMost: 3 } },
+    ],
   },
   {
     kind: 'save-gate-step', stepKey: 'airlock-merge', name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-1'], reReviewAfterConflictThresholdLines: 20
@@ -107,6 +120,7 @@ export const EXAMPLE_PIPELINE_DRAFT_EDITS: readonly BoardPipelineDraftEditDocume
   },
   { kind: 'remove-prepare-step', prepareStepId: 'prepare-2' },
   { kind: 'order-prepare-steps', prepareStepIds: ['prepare-3', 'prepare-1'] },
+  { kind: 'set-ticket-artifact-storage', adapterId: 'files' },
 ];
 
 /** A comment on a diagram node in Preview, which carries every key an anchor has. */

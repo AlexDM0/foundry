@@ -3,13 +3,14 @@
  * copied; an optional field the document leaves out stays out.
  */
 import type {
+  DeliversEntryDocument,
   DraftEditDocument,
   GateFieldsDocument,
   NetworkReachDocument,
   PrepareStepFieldsDocument
 } from 'forge-contracts/PipelineRecordDocuments';
 
-import type { NetworkReach }                             from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { DeliversEntry, NetworkReach }              from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { DraftEdit, GateFields, PrepareStepFields } from '../../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 
 type DraftEditDocumentOf<Kind extends DraftEditDocument['kind']> = Extract<DraftEditDocument, { kind: Kind }>;
@@ -40,6 +41,11 @@ function forgeOnlyOf(edit: DraftEditDocumentOf<'define-gate' | 'save-gate'>): { 
   return edit.forgeOnly === undefined ? {} : { forgeOnly: edit.forgeOnly };
 }
 
+function deliversEntryOf(entry: DeliversEntryDocument): DeliversEntry {
+  const { expects } = entry;
+  return { fileName: entry.fileName, expects: expects.kind === 'exactly-one' ? { kind: 'exactly-one' } : { kind: expects.kind, atMost: expects.atMost } };
+}
+
 function saveAgentStepOf(edit: DraftEditDocumentOf<'save-agent-step'>): DraftEdit {
   return {
     kind:    'save-agent-step',
@@ -48,6 +54,7 @@ function saveAgentStepOf(edit: DraftEditDocumentOf<'save-agent-step'>): DraftEdi
     ...(edit.model === undefined ? {} : { model: edit.model }),
     ...(edit.effort === undefined ? {} : { effort: edit.effort }),
     ...(edit.thresholdLines === undefined ? {} : { thresholdLines: edit.thresholdLines }),
+    ...(edit.delivers === undefined ? {} : { delivers: edit.delivers.map(deliversEntryOf) }),
   };
 }
 
@@ -95,6 +102,8 @@ function draftEditOf(edit: DraftEditDocument): DraftEdit {
       return { kind: 'remove-prepare-step', prepareStepId: edit.prepareStepId };
     case 'order-prepare-steps':
       return { kind: 'order-prepare-steps', prepareStepIds: [...edit.prepareStepIds] };
+    case 'set-ticket-artifact-storage':
+      return { kind: 'set-ticket-artifact-storage', adapterId: edit.adapterId };
   }
 }
 

@@ -6,6 +6,7 @@ import type { ForgeBoardCommand, ForgeTicketDocumentCommand } from 'forge-contra
 import type { PipelineDraftEditDocument }                     from 'forge-contracts/BoardPipelineDocuments';
 import type { DraftEditDocument, ForgePipelineRecordCommand } from 'forge-contracts/PipelineRecordDocuments';
 import type { CommentAnchorDocument }                         from 'forge-contracts/TicketDocumentsDocument';
+import { BOARD_CONSTITUTION_PATH }                            from '../shared/constants/BoardDocuments.ts';
 
 type BoardContractCommand = ForgeBoardCommand | ForgeTicketDocumentCommand | ForgePipelineRecordCommand;
 
@@ -38,7 +39,7 @@ export const DRAFT_EDIT_SAMPLES: readonly PipelineDraftEditDocument[] = [
   { target: 'prepare', name: 'install', value: { name: 'install', run: 'bun install', in: '/apps/web' } },
   { target: 'prepare-order', names: ['install'] },
   { target: 'review', value: { name: 'review', reReview: { thresholdLines: 40 } } },
-  { target: 'constitution', value: { path: 'CONSTITUTION.md' } },
+  { target: 'constitution', value: { path: BOARD_CONSTITUTION_PATH } },
   {
     target: 'role',
     role:   'assistant',
@@ -64,6 +65,16 @@ const ONE_DRAFT_EDIT_SAMPLES: readonly DraftEditDocument[] = [
     kind: 'save-agent-step', stepKey: 're-review', name: 'Re-review', model: 'opus', effort: 'high', thresholdLines: 40
   },
   { kind: 'save-agent-step', stepKey: 'ticket', name: 'Ticket' },
+  {
+    kind:     'save-agent-step',
+    stepKey:  'builder',
+    name:     'Builder',
+    delivers: [
+      { fileName: 'summary.md', expects: { kind: 'exactly-one' } },
+      { fileName: 'notes-*.md', expects: { kind: 'any-number', atMost: null } },
+      { fileName: 'risks-*.md', expects: { kind: 'at-least-one', atMost: 3 } },
+    ],
+  },
   {
     kind: 'save-gate-step', stepKey: 'airlock-merge', name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-1'], reReviewAfterConflictThresholdLines: 30
   },
@@ -111,6 +122,7 @@ const ONE_DRAFT_EDIT_SAMPLES: readonly DraftEditDocument[] = [
   },
   { kind: 'remove-prepare-step', prepareStepId: 'prepare-2' },
   { kind: 'order-prepare-steps', prepareStepIds: ['prepare-1'] },
+  { kind: 'set-ticket-artifact-storage', adapterId: 'files' },
 ];
 
 export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {

@@ -4,6 +4,7 @@
  */
 import type {
   BoardAgentStepDocument,
+  BoardDeliversEntryDocument,
   BoardAppliedPipelineVersionDocument,
   BoardGateDefinitionDocument,
   BoardGateStepDocument,
@@ -28,6 +29,7 @@ import type {
 } from '../../../page/@types/board/BoardPipelineRecordDocuments.ts';
 import type {
   BoardAgentStep,
+  BoardDeliversEntry,
   BoardAppliedPipelineVersion,
   BoardGateDefinition,
   BoardGateStep,
@@ -49,8 +51,15 @@ import type {
 } from '../../shared/@types/board/BoardPipelineRecord.ts';
 import { PAGE_CONTRACT_VERSIONS } from '../../shared/constants/PageContractVersions.ts';
 
+function deliversEntryOut(entry: BoardDeliversEntry): BoardDeliversEntryDocument {
+  const { expects } = entry;
+  return { fileName: entry.fileName, expects: expects.kind === 'exactly-one' ? { kind: 'exactly-one' } : { kind: expects.kind, atMost: expects.atMost } };
+}
+
 function agentStepOut(step: BoardAgentStep): BoardAgentStepDocument {
-  return { name: step.name, model: step.model, effort: step.effort };
+  return {
+    name: step.name, model: step.model, effort: step.effort, delivers: step.delivers.map(deliversEntryOut)
+  };
 }
 
 function gateStepOut(step: BoardGateStep): BoardGateStepDocument {
@@ -111,8 +120,9 @@ function definitionOut(definition: BoardPipelineRecordDefinition): BoardPipeline
       codeApproval: { name: mergePhase.codeApproval.name },
       airlockMerge: { ...gateStepOut(mergePhase.airlockMerge), reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines },
     },
-    gates:        definition.gates.map(gateDefinitionOut),
-    prepareSteps: definition.prepareSteps.map(prepareStepDefinitionOut),
+    gates:                 definition.gates.map(gateDefinitionOut),
+    prepareSteps:          definition.prepareSteps.map(prepareStepDefinitionOut),
+    ticketArtifactStorage: { adapterId: definition.ticketArtifactStorage.adapterId },
   };
 }
 

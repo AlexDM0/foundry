@@ -121,6 +121,24 @@ export const PIPELINE_RECORD_SITUATIONS = [
 export type PipelineRecordSituation = typeof PIPELINE_RECORD_SITUATIONS[number];
 
 /**
+ * Example Atelier's ticket artifacts and storages: Files before and after the first version is applied, a filed ticket's list, its own
+ * document not delivered yet, an unknown ticket, and the ticket held once its `meta.json` is changed by hand.
+ */
+export const TICKET_ARTIFACTS_SITUATIONS = [
+  'artifact-storages-before-apply',
+  'artifact-storages-applied',
+  'ticket-artifacts-listed',
+  'ticket-artifact-file-not-delivered',
+  'ticket-artifacts-unknown-ticket',
+  'ticket-artifacts-delivered',
+  'ticket-artifact-file-served',
+  'ticket-artifact-file-at-version',
+  'ticket-artifacts-held',
+] as const;
+
+export type TicketArtifactsSituation = typeof TICKET_ARTIFACTS_SITUATIONS[number];
+
+/**
  * Forges at another system version than the one Gaia supports: one ahead of it that still serves it, called at its versioned paths; one
  * too new to talk to; one older; and one that serves no `/api/versions`, as every forge before 1.0, which is older too.
  */
@@ -183,6 +201,7 @@ export const HEPHAESTUS_RECORDING_NAMES = [
   'hephaestus-fetch-pipeline-versions',
   'hephaestus-fetch-pipeline-version',
   'hephaestus-fetch-pipeline-draft',
+  'hephaestus-fetch-ticket-artifacts',
   'hephaestus-fetch-other-programs',
 ] as const;
 
@@ -209,7 +228,14 @@ export function streamCallShapeOf(request: Pick<HephaestusStreamRequest, 'path' 
   return `${STREAM_CALL_SHAPE_PREFIX}${request.path}${bearer}${request.lastEventId === null ? '' : LAST_EVENT_ID_SUFFIX}`;
 }
 
-export type RecordedSituation = HephaestusSituation | VersionsSituation | BoardSituation | PresenceSituation | TicketDocumentsSituation | PipelineRecordSituation;
+export type RecordedSituation =
+  | HephaestusSituation
+  | VersionsSituation
+  | BoardSituation
+  | PresenceSituation
+  | TicketDocumentsSituation
+  | PipelineRecordSituation
+  | TicketArtifactsSituation;
 
 export function situationCallShapeOf(situation: RecordedSituation, callShape: string): string {
   return `${situation}${SITUATION_SEPARATOR}${callShape}`;
@@ -313,6 +339,11 @@ export function recordedTicketDocumentsAnswersOf(situation: TicketDocumentsSitua
 
 /** The answers of one situation of Example Catalogue's pipeline record, each call shape without its situation. */
 export function recordedPipelineRecordAnswersOf(situation: PipelineRecordSituation, operatingSystem: string = process.platform): readonly RecordedHephaestusAnswer[] {
+  return answersOfSituation(everyRecordedHephaestusAnswerOf(operatingSystem), situation);
+}
+
+/** The answers of one situation of Example Atelier's ticket artifacts and storages, each call shape without its situation. */
+export function recordedTicketArtifactsAnswersOf(situation: TicketArtifactsSituation, operatingSystem: string = process.platform): readonly RecordedHephaestusAnswer[] {
   return answersOfSituation(everyRecordedHephaestusAnswerOf(operatingSystem), situation);
 }
 
