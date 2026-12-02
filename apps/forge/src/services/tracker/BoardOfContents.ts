@@ -20,6 +20,7 @@ export function boardOfContents(contents: BoardContents, logger: Logger): Board 
     constitutionSources:         contents.constitutionSourcesReading,
     ticketDocumentRecords:       contents.ticketDocumentListing.records,
     unreadableTicketDocumentIds: contents.ticketDocumentListing.unreadable.flatMap((unreadable) => unreadable.key ?? []),
+    pipelineRecords:             contents.pipelineRecords,
   });
 }
 

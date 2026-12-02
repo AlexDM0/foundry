@@ -10,26 +10,81 @@ import { GATE_PHASES, type GatePhase, type GateRunStamp } from './@types/GatePha
 import type { PipelineStepRun }                           from './@types/Job.ts';
 import type { LogRecordFieldsOf }                         from './@types/LogRecord.ts';
 import {
+  type GateDefinition,
+  type GateId,
+  type NetworkReach,
   type Pipeline,
   type PipelineAgent,
   type PipelineApproval,
   type PipelineBilling,
+  type PipelineDefinition,
   type PipelineGate,
   type PipelineStep,
   type PipelineTool
 } from './@types/Pipeline.ts';
-import type { HephaestusState, ViewRange } from './@types/TrackerProgress.ts';
-import type { BoardRecords }               from './BoardRecords.ts';
-import { BoardRefusal }                    from './BoardRefusal.ts';
-import type { DispatchQueries }            from './DispatchQueries.ts';
-import { PENDING_APPLY_REQUEST_STATES }    from './constants/PipelineSetupVocabulary.ts';
-import { PipelineUtil }                    from './utils/PipelineUtil.ts';
-import { TicketChartUtil }                 from './utils/TicketChartUtil.ts';
+import type {
+  DraftEdit,
+  GateFields,
+  GateStepKey,
+  SwitchableApprovalStepKey
+} from './@types/PipelineDraftEdit.ts';
+import type { HephaestusState, ViewRange }              from './@types/TrackerProgress.ts';
+import type { BoardRecords }                            from './BoardRecords.ts';
+import { BoardRefusal }                                 from './BoardRefusal.ts';
+import type { DispatchQueries }                         from './DispatchQueries.ts';
+import type { DefinitionProblemOf, PipelineDraftMoves } from './PipelineDraftMoves.ts';
+import { PENDING_APPLY_REQUEST_STATES }                 from './constants/PipelineSetupVocabulary.ts';
+import { PipelineDefinitionEditUtil }                   from './utils/PipelineDefinitionEditUtil.ts';
+import { PipelineDefinitionOfPipelineUtil }             from './utils/PipelineDefinitionOfPipelineUtil.ts';
+import { PipelineDefinitionUtil }                       from './utils/PipelineDefinitionUtil.ts';
+import { PipelineFromDefinitionUtil }                   from './utils/PipelineFromDefinitionUtil.ts';
+import { PipelineUtil }                                 from './utils/PipelineUtil.ts';
+import { TicketChartUtil }                              from './utils/TicketChartUtil.ts';
+
+const ACCEPTS_EVERY_DEFINITION: DefinitionProblemOf = () => null;
+
+const DOES_NOT_REACH: NetworkReach = Object.freeze({ kind: 'does-not-reach' });
+
+const GATE_STEP_OF_PHASE: Readonly<Record<GatePhase, GateStepKey>> = Object.freeze({ build: 'build-gates', review: 'review-gates', merge: 'airlock-merge' });
+
+const SWITCHED_APPROVAL_STEP_OF_APPROVAL: Readonly<Record<Exclude<PipelineApproval, 'merge'>, SwitchableApprovalStepKey>> = Object.freeze({
+  tickets: 'approve-the-ticket',
+  spec:    'approve-the-spec',
+  plan:    'approve-the-plan-and-test-criteria',
+});
+
+/** Today's gate as the draft's gate fields: no domain is no network. */
+function gateFieldsOf(gate: Readonly<PipelineGate>): GateFields {
+  const domains = gate.network ?? [];
+  return {
+    name:                  gate.name,
+    folder:                gate.in ?? null,
+    command:               gate.run,
+    fixCommand:            gate.fix ?? null,
+    network:               domains.length === 0 ? { kind: 'does-not-reach' } : { kind: 'reaches', domains: [...domains] },
+    writesOutsideWorktree: [...(gate.writes ?? [])],
+    definedBy:             [...(gate.definedBy ?? [])],
+  };
+}
+
+/** A gate step saved with new placements, its name and threshold as they are. */
+function savedGateStepOf(definition: Readonly<PipelineDefinition>, phase: GatePhase, placedGateIds: readonly GateId[]): DraftEdit {
+  const stepKey = GATE_STEP_OF_PHASE[phase];
+  const step = PipelineDefinitionUtil.gateStepOfPhase(definition, phase);
+  return {
+    kind:          'save-gate-step',
+    stepKey,
+    name:          step.name,
+    placedGateIds: [...placedGateIds],
+    ...(stepKey === 'airlock-merge' ? { reReviewAfterConflictThresholdLines: definition.mergePhase.airlockMerge.reReviewAfterConflictThresholdLines } : {}),
+  };
+}
 
 export class TrackerChanges {
   constructor(
     private readonly records: BoardRecords,
     private readonly dispatchQueries: DispatchQueries,
+    private readonly pipelineDraftMoves: PipelineDraftMoves,
   ) {}
 
   setChartRange(view: ViewRange, at: string): Logged {
@@ -69,52 +124,87 @@ export class TrackerChanges {
   }
 
   /**
-   * Every pipeline change is accepted with tickets in flight: no row is stamped here, and each row records the hash of the pipeline it is
-   * judged by at its next gate run.
+   * A board setting the `gate` verbs set outside any draft: today's pipeline changes in place for the hold's readers, and the board settings
+   * record is written; no version is applied.
    */
   private changedPipelineOf(change: (pipeline: Pipeline) => void, logged: Logged['logged']): PipelineChanged {
     this.refusePendingApply();
     const pipeline = this.records.pipeline ?? PipelineUtil.minimalPipelineOf();
     change(pipeline);
-    this.records.pipeline        = pipeline;
-    this.records.pipelineChanged = true;
+    this.records.pipeline = pipeline;
+    this.records.pipelineRecordWrites.boardSettings = PipelineDefinitionOfPipelineUtil.boardSettingsOf(pipeline);
     return { logged, pipeline };
   }
 
-  /** A step of the same name is replaced where it stands, so a prepare step is set rather than added twice. */
-  setPrepareStep(step: PipelineStep, at: string): PipelineChanged {
+  /** A `gate` verb's edits of the one draft, applied as the next version; its own log record comes first, as it always did. */
+  private appliedGateVerbOf(edits: readonly DraftEdit[], logged: Logged['logged'], problemOf: DefinitionProblemOf, at: string): PipelineChanged {
+    const applied = this.pipelineDraftMoves.applyGateVerb(edits, problemOf, at);
+    const pipeline = this.records.pipeline ?? PipelineFromDefinitionUtil.pipelineOf(this.pipelineDraftMoves.workingDefinition(), this.pipelineDraftMoves.boardSettings());
+    return { logged: [...logged, ...applied.logged], pipeline };
+  }
+
+  /** The one gate a verb names; none is `unknown-gate`, and several, which names that may repeat allow, are refused rather than guessed. */
+  private requireOneGateNamed(name: string): GateDefinition {
+    const definition = this.pipelineDraftMoves.workingDefinition();
+    const named = PipelineDefinitionEditUtil.gatesNamed(definition, name);
+    if (named.length > 1) throw new BoardRefusal({ reason: 'names-more-than-one-gate', name, gateIds: named.map((gate) => gate.gateId) });
+    const [gate] = named;
+    if (gate === undefined) throw new BoardRefusal({ reason: 'unknown-gate', gateName: name, gateNames: definition.gates.map((candidate) => candidate.name) });
+    return gate;
+  }
+
+  /** A step of the same name is replaced where it stands, keeping the network it has, so a prepare step is set rather than added twice. */
+  setPrepareStep(step: PipelineStep, at: string, problemOf: DefinitionProblemOf = ACCEPTS_EVERY_DEFINITION): PipelineChanged {
+    this.refusePendingApply();
+    const definition = this.pipelineDraftMoves.workingDefinition();
+    const named = definition.prepareSteps.filter((candidate) => candidate.name === step.name);
+    const prepareStepIds = named.map((candidate) => candidate.prepareStepId);
+    if (named.length > 1) throw new BoardRefusal({ reason: 'names-more-than-one-prepare-step', name: step.name, prepareStepIds });
+    const [stored] = named;
+    const fields = {
+      name: step.name, folder: step.in ?? null, command: step.run, network: stored?.network ?? DOES_NOT_REACH
+    };
+    const edit: DraftEdit = stored === undefined
+      ? { kind: 'add-prepare-step', prepareStep: fields }
+      : { kind: 'save-prepare-step', prepareStepId: stored.prepareStepId, prepareStep: fields };
     const logged = [this.records.logger.log({ kind: 'pipeline-prepare-step-set', fields: { name: step.name, run: step.run } }, at)];
-    return this.changedPipelineOf((pipeline) => {
-      const index = pipeline.prepare.findIndex((candidate) => candidate.name === step.name);
-      if (index === -1) pipeline.prepare.push({ ...step });
-      else pipeline.prepare[index] = { ...step };
-    }, logged);
+    return this.appliedGateVerbOf([edit], logged, problemOf, at);
   }
 
   /**
    * A gate of the same name is replaced where it stands. With no `phases`, a new gate runs last in every phase and a replaced one keeps its
    * phases; with them, the gate runs in exactly those phases, keeping its place in a phase it was in and running last in one it joins.
    */
-  addGate(gate: PipelineGate, at: string, phases: readonly GatePhase[] | null = null): PipelineChanged {
+  addGate(gate: PipelineGate, at: string, phases: readonly GatePhase[] | null = null, problemOf: DefinitionProblemOf = ACCEPTS_EVERY_DEFINITION): PipelineChanged {
     this.refusePendingApply();
     if (phases !== null) this.refuseUnusablePhases(gate.name, phases);
-    const logged = [this.records.logger.log({ kind: 'pipeline-gate-added', fields: { name: gate.name, run: gate.run } }, at)];
-    return this.changedPipelineOf((pipeline) => {
-      const index    = pipeline.gates.findIndex((candidate) => candidate.name === gate.name);
-      const replaced = index !== -1;
-      if (replaced) pipeline.gates[index] = { ...gate };
-      else pipeline.gates.push({ ...gate });
-      if (phases === null && replaced) return;
-      for (const phase of GATE_PHASES) {
-        const runsInPhase = phases === null || phases.includes(phase);
-        const isInPhase   = pipeline.phases[phase].includes(gate.name);
-        if (runsInPhase && !isInPhase) pipeline.phases[phase].push(gate.name);
-        if (!runsInPhase && isInPhase) pipeline.phases[phase] = pipeline.phases[phase].filter((gateName) => gateName !== gate.name);
+    const definition = this.pipelineDraftMoves.workingDefinition();
+    const named = PipelineDefinitionEditUtil.gatesNamed(definition, gate.name);
+    if (named.length > 1) throw new BoardRefusal({ reason: 'names-more-than-one-gate', name: gate.name, gateIds: named.map((candidate) => candidate.gateId) });
+    const [stored] = named;
+    const forgeOnly = gate.forgeOnly === true;
+    const gateId = stored?.gateId ?? PipelineDefinitionUtil.nextIdentifierOf(this.pipelineDraftMoves.workingIdentifiersIssued(), 'gates').identifier;
+    const edits: DraftEdit[] = [stored === undefined
+      ? {
+        kind: 'define-gate', gate: gateFieldsOf(gate), placeInGateStep: null, forgeOnly
       }
-    }, logged);
+      : {
+        kind: 'save-gate', gateId, gate: gateFieldsOf(gate), forgeOnly
+      }];
+    if (stored === undefined || phases !== null) {
+      for (const phase of GATE_PHASES) {
+        const step = PipelineDefinitionUtil.gateStepOfPhase(definition, phase);
+        const runsInPhase = phases === null || phases.includes(phase);
+        const isInPhase = step.placedGateIds.includes(gateId);
+        if (runsInPhase && !isInPhase) edits.push(savedGateStepOf(definition, phase, [...step.placedGateIds, gateId]));
+        if (!runsInPhase && isInPhase) edits.push(savedGateStepOf(definition, phase, step.placedGateIds.filter((placedGateId) => placedGateId !== gateId)));
+      }
+    }
+    const logged = [this.records.logger.log({ kind: 'pipeline-gate-added', fields: { name: gate.name, run: gate.run } }, at)];
+    return this.appliedGateVerbOf(edits, logged, problemOf, at);
   }
 
-  /** A gate in no phase would never run and leave the file unreadable, and a phase the pipeline does not know has no place to run it. */
+  /** A gate in no phase would never run, and a phase the pipeline does not know has no place to run it. */
   private refuseUnusablePhases(gateName: string, phases: readonly GatePhase[]): void {
     if (phases.length === 0) throw new BoardRefusal({ reason: 'gate-without-phase', gateName });
     const unknownPhase = phases.find((phase) => !GATE_PHASES.includes(phase));
@@ -122,22 +212,22 @@ export class TrackerChanges {
   }
 
   /** Only a new order of the gates the phase already runs: a gate joins or leaves a phase through `addGate`, so no gate is left in none. */
-  orderPhaseGates(phase: GatePhase, names: readonly string[], at: string): PipelineChanged {
+  orderPhaseGates(phase: GatePhase, names: readonly string[], at: string, problemOf: DefinitionProblemOf = ACCEPTS_EVERY_DEFINITION): PipelineChanged {
     this.refusePendingApply();
     if (!GATE_PHASES.includes(phase)) throw new BoardRefusal({ reason: 'unknown-gate-phase', phase, phases: GATE_PHASES });
-    const gateNames   = this.records.pipeline?.gates.map((gate) => gate.name) ?? [];
-    const unknownName = names.find((name) => !gateNames.includes(name));
-    if (unknownName !== undefined) throw new BoardRefusal({ reason: 'unknown-gate', gateName: unknownName, gateNames });
-    const phaseGateNames = this.records.pipeline?.phases[phase] ?? [];
-    const namesEachOnce  = names.length > 0 && new Set(names).size === names.length;
-    const isReorder      = namesEachOnce && names.length === phaseGateNames.length && names.every((name) => phaseGateNames.includes(name));
-    if (!isReorder) throw new BoardRefusal({
-      reason: 'phase-order-not-a-reorder', phase, names, phaseGateNames
-    });
+    const gateIds = names.map((name) => this.requireOneGateNamed(name).gateId);
+    const definition = this.pipelineDraftMoves.workingDefinition();
+    const { placedGateIds } = PipelineDefinitionUtil.gateStepOfPhase(definition, phase);
+    const isReorder = gateIds.length > 0 && new Set(gateIds).size === gateIds.length && gateIds.length === placedGateIds.length
+      && gateIds.every((gateId) => placedGateIds.includes(gateId));
+    if (!isReorder) {
+      const phaseGateNames = PipelineDefinitionUtil.gatesOfPhase(definition, phase).map((gate) => gate.name);
+      throw new BoardRefusal({
+        reason: 'phase-order-not-a-reorder', phase, names, phaseGateNames
+      });
+    }
     const logged = [this.records.logger.log({ kind: 'pipeline-gates-ordered', fields: { phase, names: [...names] } }, at)];
-    return this.changedPipelineOf((pipeline) => {
-      pipeline.phases[phase] = [...names];
-    }, logged);
+    return this.appliedGateVerbOf([savedGateStepOf(definition, phase, gateIds)], logged, problemOf, at);
   }
 
   /** Apply's write of the whole pipeline, which replaces the stored one; Apply logs the change itself. */
@@ -146,34 +236,30 @@ export class TrackerChanges {
     this.records.pipelineChanged = true;
   }
 
-  /** No gates on purpose: an empty list stored, which counts as set, unlike no pipeline at all. */
-  setNoGates(at: string): PipelineChanged {
-    const logged = [this.records.logger.log({ kind: 'pipeline-gates-none', fields: {} }, at)];
-    return this.changedPipelineOf((pipeline) => {
-      pipeline.gates.length = 0;
-      for (const phase of GATE_PHASES) pipeline.phases[phase].length = 0;
-    }, logged);
-  }
-
-  removeGate(name: string, at: string): PipelineChanged {
+  /** No gates on purpose: a version that places none, which counts as set, unlike no version at all. */
+  setNoGates(at: string, problemOf: DefinitionProblemOf = ACCEPTS_EVERY_DEFINITION): PipelineChanged {
     this.refusePendingApply();
-    const gateNames = this.records.pipeline?.gates.map((gate) => gate.name) ?? [];
-    if (!gateNames.includes(name)) throw new BoardRefusal({ reason: 'unknown-gate', gateName: name, gateNames });
-    const logged = [this.records.logger.log({ kind: 'pipeline-gate-removed', fields: { name } }, at)];
-    return this.changedPipelineOf((pipeline) => {
-      pipeline.gates.splice(pipeline.gates.findIndex((gate) => gate.name === name), 1);
-      for (const phase of GATE_PHASES) pipeline.phases[phase] = pipeline.phases[phase].filter((gateName) => gateName !== name);
-    }, logged);
+    const edits = this.pipelineDraftMoves.workingDefinition().gates.map((gate): DraftEdit => ({ kind: 'remove-gate', gateId: gate.gateId }));
+    const logged = [this.records.logger.log({ kind: 'pipeline-gates-none', fields: {} }, at)];
+    return this.appliedGateVerbOf(edits, logged, problemOf, at);
   }
 
-  /** Refused with no stored pipeline: a file holding only the switch would read as no gates on purpose and lift `checks-not-set`. */
-  setApproval(approval: PipelineApproval, on: boolean, at: string): PipelineChanged {
+  removeGate(name: string, at: string, problemOf: DefinitionProblemOf = ACCEPTS_EVERY_DEFINITION): PipelineChanged {
+    this.refusePendingApply();
+    const { gateId } = this.requireOneGateNamed(name);
+    const logged = [this.records.logger.log({ kind: 'pipeline-gate-removed', fields: { name } }, at)];
+    return this.appliedGateVerbOf([{ kind: 'remove-gate', gateId }], logged, problemOf, at);
+  }
+
+  /** Refused with no version applied: its version would read as no gates on purpose and lift `checks-not-set`. */
+  setApproval(approval: PipelineApproval, on: boolean, at: string, problemOf: DefinitionProblemOf = ACCEPTS_EVERY_DEFINITION): PipelineChanged {
     this.refusePendingApply();
     if (this.records.pipeline === null) throw new BoardRefusal({ reason: 'approval-without-pipeline', approval });
+    const edit: DraftEdit = approval === 'merge'
+      ? { kind: 'set-code-approver', codeApprover: on ? 'you-approve-the-code' : 'airlock-only' }
+      : { kind: 'set-step-switch', stepKey: SWITCHED_APPROVAL_STEP_OF_APPROVAL[approval], enabled: on };
     const logged = [this.records.logger.log({ kind: 'pipeline-approval-set', fields: { approval, state: on ? 'on' : 'off' } }, at)];
-    return this.changedPipelineOf((pipeline) => {
-      pipeline.approvals = { ...pipeline.approvals, [approval]: on };
-    }, logged);
+    return this.appliedGateVerbOf([edit], logged, problemOf, at);
   }
 
   /** Refused with no stored pipeline, as an approval is. */

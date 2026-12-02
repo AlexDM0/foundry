@@ -13,9 +13,11 @@ import { Board }                                                from '../../doma
 import { createLogger }                                         from '../../domain/tracker-model/Logger.ts';
 import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal, type OperationRefusalDetail }        from '../../shared/OperationRefusal.ts';
+import { boardWithAppliedPipeline, boardWithAppliedVersions }   from '../../testing/AppliedPipelineBoard.ts';
 import { boardFixture, type BoardFixture, refusalDetailOf }     from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
+import { pipelineVersionOf }                                    from '../../testing/StoredPipelineRecords.ts';
 import type { BoardTransaction }                                from '../tracker/BoardTransaction.ts';
 import { workspacePathsFor }                                    from '../tracker/Workspace.ts';
 import { ControlService }                                       from './ControlService.ts';
@@ -138,7 +140,7 @@ describe('an unreadable pipeline.json', () => {
 
 describe('the gate kinds on a readable pipeline', () => {
   test('a gate added with phases runs in those phases, and one added without runs in every phase', () => {
-    const fixture = boardFixture({ pipeline: structuredClone(STORED_PIPELINE) });
+    const fixture = boardWithAppliedPipeline(structuredClone(STORED_PIPELINE));
     const change  = changeOf(fixture, null);
 
     ControlService.apply({ kind: 'pipeline-gate-add', gate: { name: 'lint', run: 'bun run lint' }, phases: ['review', 'merge'] }, change, ECHOED_CONTROL_CONTEXT);
@@ -148,12 +150,27 @@ describe('the gate kinds on a readable pipeline', () => {
   });
 
   test('an order sets the run order of that phase and hands back the changed pipeline', () => {
-    const fixture = boardFixture({ pipeline: structuredClone(STORED_PIPELINE) });
+    const fixture = boardWithAppliedPipeline(structuredClone(STORED_PIPELINE));
 
     const applied = ControlService.apply({ kind: 'pipeline-gate-order', phase: 'merge', names: ['test', 'types'] }, changeOf(fixture, null), ECHOED_CONTROL_CONTEXT);
 
     expect(applied.outcome).toBe('done');
     expect(applied.result.pipeline.phases).toEqual({ build: ['types', 'test'], review: ['types'], merge: ['test', 'types'] });
+    expect(fixture.board.pipelineRecordWrites().appliedVersion).toMatchObject({ versionNumber: 2, application: 'update-pipeline', appliedThrough: 'command-line' });
+  });
+
+  test('a verb naming a name more than one gate holds is refused with their ids, and nothing is applied', () => {
+    const version = pipelineVersionOf(structuredClone(STORED_PIPELINE));
+    const [typesGate] = version.definition.gates;
+    if (typesGate !== undefined) version.definition.gates.push({ ...typesGate, gateId: 'gate-3' });
+    version.identifiersIssued.gates = 3;
+    const { board } = boardWithAppliedVersions([version]);
+    const removal: ControlCommand = { kind: 'pipeline-gate-remove', name: 'types' };
+
+    const refused = refusalDetailOf(() => ControlService.apply(removal, changeOf({ board }, null), ECHOED_CONTROL_CONTEXT));
+
+    expect(refused).toEqual({ reason: 'names-more-than-one-gate', name: 'types', gateIds: ['gate-1', 'gate-3'] });
+    expect(board.pipelineRecordWrites().appliedVersion).toBeNull();
   });
 });
 

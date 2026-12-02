@@ -168,6 +168,7 @@ const TICKET_SIX_TEXT = [
   'delivered: null',
   'abandonedAt: null',
   'task: null',
+  'pipelineVersion: null',
   '---',
   '',
 ].join('\n');

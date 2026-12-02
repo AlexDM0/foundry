@@ -42,6 +42,7 @@ function sentenceOf(problem: TicketFileProblem): string {
     case 'names-a-non-epic-key':            return `\`${problem.field}\` names something that is not an epic key: ${problem.storedValue}`;
     case 'names-a-non-public-domain':       return `\`${problem.field}\` names something that is not a public domain: ${problem.storedValue}`;
     case 'content-hash-malformed':          return `\`${problem.field}\` is not a content hash of sixteen hex digits: ${problem.storedValue}`;
+    case 'pipeline-version-missing':        return `\`${problem.field}\` is missing, so the ticket names no pipeline version it was filed under; ${OLDER_FORMAT_ADVICE}`;
     default:                                return FrontmatterProblemWording.sentenceOf(problem);
   }
 }

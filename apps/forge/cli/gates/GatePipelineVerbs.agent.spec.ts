@@ -41,8 +41,11 @@ async function run(commandLineArguments: readonly string[]): Promise<ReturnType<
   return context;
 }
 
-function storedPipeline(): Record<string, unknown> {
-  return JSON.parse(readFileSync(localStoreLayoutOf(workspacePathsFor(repositoryDirectory)).pipelineRecordPath, 'utf8')) as Record<string, unknown>;
+const boardSettingsFilePath = (): string => localStoreLayoutOf(workspacePathsFor(repositoryDirectory)).boardSettingsRecordPath;
+
+/** The agent and the tools are board settings, kept outside every pipeline version. */
+function storedBoardSettings(): Record<string, unknown> {
+  return JSON.parse(readFileSync(boardSettingsFilePath(), 'utf8')) as Record<string, unknown>;
 }
 
 function monitorFolder(): string {
@@ -64,13 +67,13 @@ describeWhenGitIsRecorded('the agent verbs', () => {
   test('gate agent keeps a program that runs as its path names it, and refuses one that is not there with nothing written', async () => {
     await run(['gate', 'none']);
     await run(['gate', 'agent', process.execPath]);
-    expect(storedPipeline()['agent']).toEqual({ vendor: VENDOR, program: { pinned: process.execPath } });
+    expect(storedBoardSettings()['agent']).toEqual({ vendor: VENDOR, program: { pinned: process.execPath } });
 
-    const before = readFileSync(localStoreLayoutOf(workspacePathsFor(repositoryDirectory)).pipelineRecordPath, 'utf8');
+    const before = readFileSync(boardSettingsFilePath(), 'utf8');
     const refused = await runWithExitCode(['gate', 'agent', '/opt/example/bin/missing-agent']);
     expect(refused.exitCode).toBe(1);
     expect(refused.context.errorText()).toContain('is not there');
-    expect(readFileSync(localStoreLayoutOf(workspacePathsFor(repositoryDirectory)).pipelineRecordPath, 'utf8')).toBe(before);
+    expect(readFileSync(boardSettingsFilePath(), 'utf8')).toBe(before);
   });
 
   test('gate agent machine is refused while the machine names no program, and kept once machine agent stored one that runs', async () => {
@@ -81,7 +84,7 @@ describeWhenGitIsRecorded('the agent verbs', () => {
     expect(JSON.parse((await run(['machine', 'agent', process.execPath, '--json'])).outputText())).toMatchObject({ outcome: 'done', programPath: process.execPath });
     expect(MachineConfigFile.programPathOf(MachineConfigFile.read(monitorFolder()), VENDOR)).toBe(process.execPath);
     await run(['gate', 'agent', 'machine']);
-    expect(storedPipeline()['agent']).toEqual({ vendor: VENDOR, program: { follows: 'machine' } });
+    expect(storedBoardSettings()['agent']).toEqual({ vendor: VENDOR, program: { follows: 'machine' } });
     expect(JSON.parse((await run(['machine', 'agent', '--json'])).outputText())).toMatchObject({ vendor: VENDOR, programPath: process.execPath });
   });
 
@@ -98,10 +101,10 @@ describeWhenGitIsRecorded('the agent verbs', () => {
   test('gate tools keeps a named path, refuses a name found nowhere, and pipeline removes the list', async () => {
     await run(['gate', 'none']);
     await run(['gate', 'tools', `bun=${process.execPath}`]);
-    expect(storedPipeline()['tools']).toEqual([{ name: 'bun', path: process.execPath }]);
+    expect(storedBoardSettings()['tools']).toEqual([{ name: 'bun', path: process.execPath }]);
     expect((await runWithExitCode(['gate', 'tools', 'example-missing-tool'])).exitCode).toBe(1);
     await run(['gate', 'tools', 'pipeline']);
-    expect(Object.hasOwn(storedPipeline(), 'tools')).toBe(false);
+    expect(Object.hasOwn(storedBoardSettings(), 'tools')).toBe(false);
     expect(storedLogTextOf(repositoryDirectory).split('\n').filter((line) => line.includes('"pipeline-tools-set"'))).toHaveLength(2);
   });
 

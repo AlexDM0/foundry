@@ -23,6 +23,7 @@ function ticketDocumentIn(storedStatus: string): string {
     'delivered: null',
     'abandonedAt: null',
     'task: null',
+    'pipelineVersion: null',
     '---',
     '# 003 — Fix: the export dialog forgets the folder',
     '',

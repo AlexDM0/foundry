@@ -5,9 +5,10 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { boardFixture }                          from '../../testing/BoardFixtures.ts';
-import type { Pipeline, PipelineGate }           from './@types/Pipeline.ts';
-import { BoardRefusal, type BoardRefusalDetail } from './BoardRefusal.ts';
+import { boardWithAppliedPipeline, storedFormOf } from '../../testing/AppliedPipelineBoard.ts';
+import { boardFixture }                           from '../../testing/BoardFixtures.ts';
+import type { Pipeline, PipelineGate }            from './@types/Pipeline.ts';
+import { BoardRefusal, type BoardRefusalDetail }  from './BoardRefusal.ts';
 
 const CHANGED_AT = '2026-11-12T10:00:00+01:00';
 
@@ -37,13 +38,12 @@ describe('adding a gate', () => {
 
     board.addGate(TEST_GATE, CHANGED_AT);
 
-    expect(board.pipeline()).toEqual({
-      version: 5, prepare: [], gates: [TEST_GATE], phases: { build: ['test'], review: ['test'], merge: ['test'] }
-    });
+    expect(board.pipeline()).toMatchObject({ gates: [TEST_GATE], phases: { build: ['test'], review: ['test'], merge: ['test'] } });
+    expect(board.pipelineRecordWrites().appliedVersion).toMatchObject({ versionNumber: 1, application: 'update-pipeline' });
   });
 
   test('with phases, a new gate runs last in exactly those phases', () => {
-    const { board } = boardFixture({ pipeline: pipelineWith({ build: ['types', 'test', 'lint'], review: ['types'], merge: ['test', 'types', 'lint'] }) });
+    const { board } = boardWithAppliedPipeline(pipelineWith({ build: ['types', 'test', 'lint'], review: ['types'], merge: ['test', 'types', 'lint'] }));
 
     board.addGate({ name: 'e2e', run: 'bun run e2e' }, CHANGED_AT, ['build', 'merge']);
 
@@ -51,7 +51,7 @@ describe('adding a gate', () => {
   });
 
   test('a replaced gate keeps its phases with no phases given, and with phases keeps its place where it stays and leaves the others', () => {
-    const { board } = boardFixture({ pipeline: pipelineWith({ build: ['types', 'test', 'lint'], review: ['test'], merge: ['test', 'types', 'lint'] }) });
+    const { board } = boardWithAppliedPipeline(pipelineWith({ build: ['types', 'test', 'lint'], review: ['test'], merge: ['test', 'types', 'lint'] }));
 
     board.addGate({ name: 'test', run: 'bun test --bail' }, CHANGED_AT);
     expect(board.pipeline()?.phases).toEqual({ build: ['types', 'test', 'lint'], review: ['test'], merge: ['test', 'types', 'lint'] });
@@ -67,24 +67,33 @@ describe('adding a gate', () => {
     ['an unknown phase', ['build', 'deploy'], { reason: 'unknown-gate-phase', phase: 'deploy', phases: ['build', 'review', 'merge'] }],
   ])('%s is refused, with nothing changed or logged', (_case, phases, detail) => {
     const pipeline = pipelineWith({ build: ['types', 'test', 'lint'], review: ['types'], merge: ['lint'] });
-    const { board, records } = boardFixture({ pipeline: structuredClone(pipeline) });
+    const { board, records } = boardWithAppliedPipeline(pipeline);
 
     expect(refusalDetailOf(() => board.addGate({ name: 'e2e', run: 'bun run e2e' }, CHANGED_AT, phases as never))).toEqual(detail);
-    expect(board.pipeline()).toEqual(pipeline);
-    expect(board.pipelineChanged()).toBe(false);
+    expect(board.pipeline()).toEqual(storedFormOf(pipeline));
+    expect(board.pipelineRecordWrites().appliedVersion).toBeNull();
     expect(records).toEqual([]);
   });
 });
 
 describe('ordering the gates of a phase', () => {
   test('a new order of the gates the phase runs is stored for that phase alone and logged once', () => {
-    const { board, records } = boardFixture({ pipeline: pipelineWith({ build: ['types', 'test', 'lint'], review: ['types'], merge: ['types', 'test', 'lint'] }) });
+    const { board, records } = boardWithAppliedPipeline(pipelineWith({ build: ['types', 'test', 'lint'], review: ['types'], merge: ['types', 'test', 'lint'] }));
 
     board.orderPhaseGates('merge', ['lint', 'types', 'test'], CHANGED_AT);
 
     expect(board.pipeline()?.phases).toEqual({ build: ['types', 'test', 'lint'], review: ['types'], merge: ['lint', 'types', 'test'] });
-    expect(board.pipelineChanged()).toBe(true);
-    expect(records).toEqual([{ at: CHANGED_AT, kind: 'pipeline-gates-ordered', fields: { phase: 'merge', names: ['lint', 'types', 'test'] } }]);
+    expect(board.pipelineRecordWrites().appliedVersion?.versionNumber).toBe(2);
+    expect(records).toEqual([
+      { at: CHANGED_AT, kind: 'pipeline-gates-ordered', fields: { phase: 'merge', names: ['lint', 'types', 'test'] } },
+      {
+        at:     CHANGED_AT,
+        kind:   'pipeline-version-applied',
+        fields: {
+          versionNumber: 2, application: 'update-pipeline', through: 'command-line', changeCount: 1
+        }
+      },
+    ]);
   });
 
   test.each<[string, readonly string[], BoardRefusalDetail]>([
@@ -103,11 +112,11 @@ describe('ordering the gates of a phase', () => {
     }],
   ])('%s is refused, with nothing changed or logged', (_case, names, detail) => {
     const pipeline = pipelineWith({ build: ['types', 'test', 'lint'], review: ['types', 'test'], merge: ['lint'] });
-    const { board, records } = boardFixture({ pipeline: structuredClone(pipeline) });
+    const { board, records } = boardWithAppliedPipeline(pipeline);
 
     expect(refusalDetailOf(() => board.orderPhaseGates('review', names, CHANGED_AT))).toEqual(detail);
-    expect(board.pipeline()).toEqual(pipeline);
-    expect(board.pipelineChanged()).toBe(false);
+    expect(board.pipeline()).toEqual(storedFormOf(pipeline));
+    expect(board.pipelineRecordWrites().appliedVersion).toBeNull();
     expect(records).toEqual([]);
   });
 
@@ -117,6 +126,6 @@ describe('ordering the gates of a phase', () => {
     expect(refusalDetailOf(() => board.orderPhaseGates('build', ['test'], CHANGED_AT))).toEqual({ reason: 'unknown-gate', gateName: 'test', gateNames: [] });
     expect(refusalDetailOf(() => board.orderPhaseGates('build', [], CHANGED_AT)).reason).toBe('phase-order-not-a-reorder');
     expect(board.pipeline()).toBeNull();
-    expect(board.pipelineChanged()).toBe(false);
+    expect(board.pipelineRecordWrites().appliedVersion).toBeNull();
   });
 });

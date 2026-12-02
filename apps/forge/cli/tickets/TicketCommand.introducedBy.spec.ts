@@ -42,6 +42,7 @@ const FROZEN_FRONTMATTER_FILED_WITHOUT_LINKS = [
   'abandonedAt: null',
   'contentHash: "2794112cd0a9aa01"',
   'task: 1',
+  'pipelineVersion: null',
   '---',
   '',
 ].join('\n');

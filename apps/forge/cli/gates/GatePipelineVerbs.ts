@@ -279,13 +279,22 @@ function pipelineTextOf(pipeline: Readonly<Pipeline> | null): string {
   return [...(prepare.length === 0 ? [] : ['Prepare:', ...prepare]), 'Gates:', ...gates, ticketReview, mergeApproval, ...documentReviews, assistant, ...reach].join('\n');
 }
 
+/** The file an unreadable pipeline is judged by: a version file or the board settings, else the pipeline's own path. */
+function unreadablePipelineLocationOf(reads: ReturnType<typeof boardReadsOf>): string {
+  const versionsReading = reads.readPipelineVersions();
+  if (versionsReading.verdict === 'older' || versionsReading.verdict === 'malformed') return versionsReading.location;
+  const boardSettingsReading = reads.readBoardSettings();
+  if (boardSettingsReading.verdict === 'older' || boardSettingsReading.verdict === 'malformed') return boardSettingsReading.location;
+  return reads.locationOf({ record: 'pipeline' });
+}
+
 /** Takes no lock and writes nothing; a pipeline the store judges malformed, older or out of place is refused, since nothing could be listed from it. */
 export function listPipeline(commandArguments: ArgumentParser, context: CommandContext): void {
   commandArguments.rejectUnknownOptions(['json'], GATE_PIPELINE_USAGE.list);
   commandArguments.rejectExtraPositionals(1, GATE_PIPELINE_USAGE.list);
   const reads            = boardReadsOf(context);
   const reading          = reads.readPipeline();
-  const pipelineLocation = reads.locationOf({ record: 'pipeline' });
+  const pipelineLocation = unreadablePipelineLocationOf(reads);
   if (reading.verdict === 'malformed') throw new OperationRefusal('refused', { kind: 'malformed-pipeline', filePath: pipelineLocation, problem: reading.problem });
   if (reading.verdict === 'older') throw new OperationRefusal('refused', { kind: 'older-pipeline', filePath: pipelineLocation });
   const pipeline = reading.verdict === 'readable' ? reading.pipeline : null;

@@ -7,6 +7,8 @@ import type {
   JobState,
   RetiredJobKind
 } from './@types/Job.ts';
+import type { StepKey }                                                    from './@types/Pipeline.ts';
+import type { PipelineProblem }                                            from './@types/PipelineProblem.ts';
 import type { PipelineSetupMode, PipelineSetupStep, SourceAnnotationKind } from './@types/PipelineSetup.ts';
 import type { PipelineSetupProblem }                                       from './@types/PipelineSetupProblem.ts';
 import type { TaskStatus }                                                 from './@types/Task.ts';
@@ -149,6 +151,26 @@ export type BoardRefusalDetail =
   | { reason: 'draft-edit-name-mismatch'; field: string; name: string }
   | { reason: 'prepare-order-not-a-reorder'; names: readonly string[]; prepareNames: readonly string[] }
   | { reason: 'unknown-setup-edit'; setupId: string; editId: string }
+  | { reason: 'draft-edit-field-not-of-its-step'; stepKey: StepKey; field: string }
+  | { reason: 'unknown-gate-identifier'; gateId: string; gateIds: readonly string[] }
+  | { reason: 'unknown-prepare-step-identifier'; prepareStepId: string; prepareStepIds: readonly string[] }
+  | { reason: 'prepare-step-order-not-a-reorder'; prepareStepIds: readonly string[]; storedPrepareStepIds: readonly string[] }
+  | { reason: 'pipeline-draft-revision-stale'; revision: number; currentRevision: number }
+  | { reason: 'no-pipeline-draft' }
+  | { reason: 'pipeline-draft-unreadable'; location: string }
+  /** The versions are of an earlier format or damaged: nothing is built on them, and a setup again replaces them. */
+  | { reason: 'pipeline-versions-unreadable'; location: string }
+  /** The draft is a setup's: only that setup's Apply applies it. */
+  | { reason: 'pipeline-draft-of-a-setup' }
+  /** A setup record opens beside no other draft: there is one draft. */
+  | { reason: 'pipeline-draft-open'; changeCount: number }
+  | { reason: 'pipeline-draft-unchanged' }
+  | { reason: 'pipeline-draft-base-stale'; baseVersionNumber: number | null; appliedVersionNumber: number | null }
+  | { reason: 'pipeline-draft-refused'; problem: PipelineProblem }
+  | { reason: 'unknown-pipeline-version'; versionNumber: number; versionNumbers: readonly number[] }
+  | { reason: 'rollback-to-the-applied-version'; versionNumber: number }
+  | { reason: 'names-more-than-one-gate'; name: string; gateIds: readonly string[] }
+  | { reason: 'names-more-than-one-prepare-step'; name: string; prepareStepIds: readonly string[] }
   | { reason: 'setup-edit-already-undone'; setupId: string; editId: string }
   | { reason: 'gate-profiles-unreadable'; problem: GateProfilesProblem }
   | { reason: 'gate-profile-running'; gateName: string; phase: GatePhase; profileRunId: string }
