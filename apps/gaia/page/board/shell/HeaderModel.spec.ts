@@ -15,7 +15,6 @@ import {
   FIXTURE_ASSISTANT_JOB,
   FIXTURE_NOW
 } from '../testing/BoardStateFixture.ts';
-import { entitiesStepBoardOf }                          from '../testing/EntitiesStepFixture.ts';
 import { pipelineBoardStateOf }                         from '../testing/PipelineFixture.ts';
 import { headerModelOf, setupProgressOnStartingStepOf } from './HeaderModel.ts';
 
@@ -113,24 +112,8 @@ describe('the header in setup', () => {
     ]);
   });
 
-  test('a record in monorepo mode shows seven steps, the entities step after the research; one that declined it shows six', () => {
-    const monorepo = headerModelOf(entitiesStepBoardOf(), FIXTURE_NOW, 'live');
-    expect(monorepo.setupSteps?.map(({ key, status }) => [key, status])).toEqual([
-      ['agent', 'done'], ['billing', 'done'], ['research', 'done'], ['entities', 'current'], ['constitution', 'upcoming'], ['design', 'upcoming'], ['apply', 'upcoming'],
-    ]);
-    const declined = entitiesStepBoardOf({
-      currentStep: 'constitution',
-      stepStates:  {
-        agent: 'done', billing: 'done', research: 'done', entities: 'done', constitution: 'in-progress', design: 'not-started', apply: 'not-started'
-      },
-      draft: null,
-    });
-    expect(headerModelOf(declined, FIXTURE_NOW, 'live').setupSteps?.map(({ key }) => key)).toEqual(['agent', 'billing', 'research', 'constitution', 'design', 'apply']);
-  });
-
   test('the setup stands at the record\'s current step among the steps it walks, and has not started before a record opens', () => {
     expect(headerModelOf(pipelineBoardStateOf('A0b-recheck'), FIXTURE_NOW, 'live').setupProgress).toEqual({ stage: 'setting-up', stepNumber: 3, stepCount: 6 });
-    expect(headerModelOf(entitiesStepBoardOf(), FIXTURE_NOW, 'live').setupProgress).toEqual({ stage: 'setting-up', stepNumber: 4, stepCount: 7 });
     expect(headerModelOf(pipelineBoardStateOf('A0'), FIXTURE_NOW, 'live').setupProgress).toEqual({ stage: 'not-started' });
     expect(headerModelOf(pipelineBoardStateOf('A5'), FIXTURE_NOW, 'live').setupProgress).toBeNull();
   });

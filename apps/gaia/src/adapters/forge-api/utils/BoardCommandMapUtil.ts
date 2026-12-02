@@ -15,7 +15,6 @@ import type {
 import type {
   AgentStepSettingsDocument,
   ConditionalReReviewDocument,
-  EntityDraftEditDocument,
   InstructionEntryDocument,
   PipelineApproval,
   PipelineBillingDocument,
@@ -24,22 +23,19 @@ import type {
   PipelineReviewDocument,
   PipelineSetupStep,
   PipelineStepDocument,
-  PipelineStepsDraftEditDocument,
-  TrackDraftEditDocument,
+  PipelineStepsDraftEditDocument
 } from 'forge-contracts/BoardPipelineDocuments';
 import type {
   AgentEffort,
   AgentModel,
   BoardTrackKindDocument,
   DocumentReadingRule,
-  EntityAgentRole,
-  EntityKind,
   GatePhase,
   PipelineAgentRole,
   ProposalMode,
   TicketDocumentKind,
   TicketPriority,
-  TicketWritingRoute,
+  TicketWritingRoute
 } from 'forge-contracts/BoardVocabulary';
 import type { ForgeControlCommand, ForgeJobStopMode, ForgeResumeTarget } from 'forge-contracts/ForgeControlCommand';
 import type { CommentAnchorDocument, LineRangeDocument }                 from 'forge-contracts/TicketDocumentsDocument';
@@ -59,13 +55,11 @@ import type {
   BoardBilling,
   BoardConditionalReReview,
   BoardDraftEdit,
-  BoardEntityDraftEdit,
   BoardInstruction,
   BoardPipelineGate,
   BoardPipelineReview,
   BoardPipelineStep,
-  BoardStepsDraftEdit,
-  BoardTrackDraftEdit,
+  BoardStepsDraftEdit
 } from '../../../shared/@types/board/BoardPipeline.ts';
 import type { BoardTrackKind }                     from '../../../shared/@types/board/BoardTicket.ts';
 import type * as Gaia                              from '../../../shared/@types/board/BoardVocabulary.ts';
@@ -84,20 +78,16 @@ const JOB_STOP_MODE = { 'stop': 'stop', 'wind-down': 'wind-down' } as const sati
 
 const TICKET_PRIORITY = { low: 'low', normal: 'normal', high: 'high' } as const satisfies Record<Gaia.BoardTicketPriority, TicketPriority>;
 
-const ENTITY_AGENT_ROLE = {
+const PIPELINE_AGENT_ROLE = {
   builder:            'builder',
   reviewer:           'reviewer',
   reReviewer:         'reReviewer',
   conflictReReviewer: 'conflictReReviewer',
-} as const satisfies Record<Gaia.BoardEntityAgentRole, EntityAgentRole>;
-
-const PIPELINE_AGENT_ROLE = {
-  ...ENTITY_AGENT_ROLE,
-  productOwner:  'productOwner',
-  specAgent:     'specAgent',
-  planAgent:     'planAgent',
-  pipelineAgent: 'pipelineAgent',
-  assistant:     'assistant',
+  productOwner:       'productOwner',
+  specAgent:          'specAgent',
+  planAgent:          'planAgent',
+  pipelineAgent:      'pipelineAgent',
+  assistant:          'assistant',
 } as const satisfies Record<Gaia.BoardPipelineAgentRole, PipelineAgentRole>;
 
 const AGENT_MODEL = {
@@ -121,13 +111,10 @@ const PIPELINE_APPROVAL = {
 
 const TICKET_WRITING_ROUTE = { 'one-ticket': 'one-ticket', 'spec-then-plan': 'spec-then-plan' } as const satisfies Record<Gaia.BoardTicketWritingRoute, TicketWritingRoute>;
 
-const ENTITY_KIND = { app: 'app', package: 'package', root: 'root' } as const satisfies Record<Gaia.BoardEntityKind, EntityKind>;
-
 const SETUP_STEP = {
   agent:        'agent',
   billing:      'billing',
   research:     'research',
-  entities:     'entities',
   constitution: 'constitution',
   design:       'design',
   apply:        'apply',
@@ -281,32 +268,6 @@ function stepsDraftEditOut(edit: BoardStepsDraftEdit): PipelineStepsDraftEditDoc
   }
 }
 
-function trackDraftEditOut(edit: BoardTrackDraftEdit): TrackDraftEditDocument {
-  switch (edit.target) {
-    case 'gate':
-      return { target: 'gate', name: edit.name, value: edit.value === null ? null : gateOut(edit.value) };
-    case 'phase-order':
-      return { target: 'phase-order', phase: GATE_PHASE[edit.phase], names: edit.names };
-  }
-}
-
-function entityDraftEditOut(edit: BoardEntityDraftEdit): EntityDraftEditDocument {
-  switch (edit.target) {
-    case 'role':
-      return { target: 'role', role: ENTITY_AGENT_ROLE[edit.role], value: agentStepSettingsOut(edit.value) };
-    case 'whitelist':
-      return { target: 'whitelist', value: edit.value };
-    case 'reach':
-      return { target: 'reach', value: edit.value };
-    case 'depends-on':
-      return { target: 'depends-on', value: edit.value };
-    case 'concurrency':
-      return { target: 'concurrency', value: edit.value };
-    default:
-      return stepsDraftEditOut(edit);
-  }
-}
-
 function draftEditOut(edit: BoardDraftEdit): PipelineDraftEditDocument {
   switch (edit.target) {
     case 'role':
@@ -319,16 +280,6 @@ function draftEditOut(edit: BoardDraftEdit): PipelineDraftEditDocument {
       return { target: 'approval', approval: PIPELINE_APPROVAL[edit.approval], value: edit.value };
     case 'ticket-writing':
       return { target: 'ticket-writing', value: edit.value === null ? null : TICKET_WRITING_ROUTE[edit.value] };
-    case 'entity':
-      return {
-        target:    'entity',
-        entityKey: edit.entityKey,
-        value:     edit.value === null ? null : { kind: ENTITY_KIND[edit.value.kind], home: edit.value.home, ...presentKeyOf('summary', edit.value.summary) },
-      };
-    case 'within-entity':
-      return { target: 'within-entity', entityKey: edit.entityKey, edit: entityDraftEditOut(edit.edit) };
-    case 'within-track':
-      return { target: 'within-track', epicKey: edit.epicKey, edit: trackDraftEditOut(edit.edit) };
     default:
       return stepsDraftEditOut(edit);
   }
@@ -350,8 +301,6 @@ const CONTRACT_COMMAND_OF_KIND: { readonly [Kind in BoardCommandKind]: (command:
     setupId:  command.setupId,
     gateName: command.gateName,
     phase:    GATE_PHASE[command.phase],
-    ...presentKeyOf('entity', command.entity),
-    ...presentKeyOf('track', command.track),
   }),
   'gate-profile-stop': (command) => ({ kind: command.kind, profileRunId: command.profileRunId }),
   'intake-close':      (command) => ({ kind: command.kind, ...presentKeyOf('jobId', command.jobId), proposedDraftSets: command.proposedDraftSets }),
@@ -367,7 +316,7 @@ const CONTRACT_COMMAND_OF_KIND: { readonly [Kind in BoardCommandKind]: (command:
   'job-stop':              (command) => ({ kind: command.kind, jobId: command.jobId, mode: JOB_STOP_MODE[command.mode] }),
   'merge-accept':          (command) => ({ kind: command.kind, ticketReference: command.ticketId }),
   'merge-update':          (command) => ({ kind: command.kind, ticketReference: command.ticketId }),
-  'pipeline-agent-advise': (command) => ({ kind: command.kind, ...presentKeyOf('entity', command.entity), ...presentKeyOf('track', command.track) }),
+  'pipeline-agent-advise': (command) => ({ kind: command.kind }),
   'pipeline-apply':        (command) => ({
     kind:          command.kind,
     setupId:       command.setupId,
@@ -387,7 +336,6 @@ const CONTRACT_COMMAND_OF_KIND: { readonly [Kind in BoardCommandKind]: (command:
       research:         command.draftedFrom.research,
       installedDefault: command.draftedFrom.installedDefault,
     }),
-    ...presentKeyOf('entity', command.entity),
   }),
   'pipeline-draft-discard': (command) => ({ kind: command.kind, setupId: command.setupId }),
   'pipeline-draft-edit':    (command) => ({
@@ -395,14 +343,8 @@ const CONTRACT_COMMAND_OF_KIND: { readonly [Kind in BoardCommandKind]: (command:
     setupId:       command.setupId,
     draftRevision: command.draftRevision,
     edits:         command.edits.map(draftEditOut),
-    ...(command.isACopy ? { isACopy: true } : {}),
   }),
-  'pipeline-draft-undo': (command) => ({
-    kind:    command.kind,
-    setupId: command.setupId,
-    editId:  command.editId,
-    ...(command.wholeBatch ? { wholeBatch: true } : {}),
-  }),
+  'pipeline-draft-undo':   (command) => ({ kind: command.kind, setupId: command.setupId, editId: command.editId }),
   'pipeline-setup-answer': (command) => ({
     kind:       command.kind,
     setupId:    command.setupId,
@@ -430,7 +372,7 @@ const CONTRACT_COMMAND_OF_KIND: { readonly [Kind in BoardCommandKind]: (command:
     step:    SETUP_STEP[command.step],
     move:    command.move,
   }),
-  'pipeline-update-start':  (command) => ({ kind: command.kind, ...presentKeyOf('entity', command.entity), ...presentKeyOf('track', command.track) }),
+  'pipeline-update-start':  (command) => ({ kind: command.kind }),
   'ticket-deliver-by-hand': (command) => ({
     kind:            command.kind,
     ticketReference: command.ticketId,

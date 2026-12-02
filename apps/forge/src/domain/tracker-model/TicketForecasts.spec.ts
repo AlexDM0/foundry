@@ -1,14 +1,14 @@
 /**
  * The ticket forecast Hephaestus serves: only a committed, in-progress or in-review ticket with a pipeline has one, and a ticket landed on
  * its track, starting at the step under way or the next; its steps follow the pipeline's gates, review, merge approval and line with the
- * Playbook's own attempt and round, and on a pipeline with entities Customs names the ticket's own entity's gates.
+ * Playbook's own attempt and round.
  */
 import { describe, expect, test } from 'bun:test';
 
 import { boardFixture, epicFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
 import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen }  from '../../testing/GreenQueue.ts';
 import type { JobLaunch }                           from './@types/Job.ts';
-import type { Pipeline, PipelineEntity }            from './@types/Pipeline.ts';
+import type { Pipeline }                            from './@types/Pipeline.ts';
 import type { Ticket, TicketStatus }                from './@types/Ticket.ts';
 import type { TicketForecast }                      from './@types/TicketForecast.ts';
 import type { MergeTargetOf }                       from './AirlockClaims.ts';
@@ -82,20 +82,6 @@ describe('the steps of a ticket nothing runs on', () => {
     };
     const board = boardOf([ticketFixture({ id: '001', status: 'committed' })], pipeline);
     expect(forecastOf(board, '001')?.steps[1]).toEqual({ kind: 'customs-and-gates', gateNames: ['test', 'typecheck'], jobId: null });
-  });
-
-  test('on a pipeline with entities, Customs names the build gates of the ticket\'s own entity, not the forge\'s top level', () => {
-    const entityOf = (gateName: string, home: string): PipelineEntity => ({
-      kind:    'app',
-      home:    [home],
-      prepare: [],
-      gates:   [{ name: gateName, run: `bun run ${gateName}` }],
-      phases:  { build: [gateName], review: [], merge: [gateName] },
-    });
-    const pipeline: Pipeline = { ...PIPELINE_WITHOUT_REVIEW, entities: { 'web': entityOf('gate:web', '/apps/web'), 'api': entityOf('gate:api', '/apps/api') } };
-    const board = boardOf([ticketFixture({ id: '001', status: 'committed', entity: 'web' }), ticketFixture({ id: '002', status: 'committed', entity: 'api' })], pipeline);
-    expect(forecastOf(board, '001')?.steps[1]).toEqual({ kind: 'customs-and-gates', gateNames: ['gate:web'], jobId: null });
-    expect(forecastOf(board, '002')?.steps[1]).toEqual({ kind: 'customs-and-gates', gateNames: ['gate:api'], jobId: null });
   });
 
   test('an in-progress ticket whose build failed launches the next attempt', () => {

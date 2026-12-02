@@ -40,12 +40,6 @@ describe('the track cards', () => {
     expect(TrackCardModelUtil.offerOf({ offers: [] }, 'track-bring-main-in')).toEqual({ kind: 'track-bring-main-in', offered: false, refusalText: null });
   });
 
-  test('a normal track links no gates of its own; a proto-track links its level of the pipeline', () => {
-    expect(card?.gatesRoute).toBeNull();
-    const [proto] = TrackCardModelUtil.trackCardsOf([exampleTrackEpic({ track: exampleTrack({ kind: 'proto' }) })], MOMENT);
-    expect([proto?.kindWord, proto?.gatesRoute]).toEqual(['Proto-track', { tab: 'pipeline', item: 'track/example-checkout' }]);
-  });
-
   test('a merging track names its merge ticket, a waiting switch its ticket, and a branch not made yet says so', () => {
     const [merging] = TrackCardModelUtil.trackCardsOf([exampleTrackEpic({
       track: exampleTrack({

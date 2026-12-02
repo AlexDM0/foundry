@@ -101,8 +101,6 @@ export function createScratchDrivePass(request: ScratchDrivePassRequest): DriveP
     applyRefusalSentenceOf:       ConstitutionCommitProblemWording.sentenceOf,
     checkReasonSentenceOf:        PipelineCheckProblemWording.sentenceOf,
     findingSentenceOf:            TurboConfigurationProblemWording.sentenceOf,
-    packageNeedWordingOf:         () => ({ title: 'Example need', body: '' }),
-    dependentFixWordingOf:        () => ({ title: 'Example fix', body: '', crossingTrackTitle: 'Example crossing' }),
     launchTextOf:                 () => ({ firstMessage: 'Example first message', roleBrief: 'Example role' }),
     assistantChatTextOf:          (facts) => `Example chat ${facts.sequence}`,
     windDownMessage:              'Example wind-down message',

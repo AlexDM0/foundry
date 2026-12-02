@@ -72,7 +72,6 @@ describe('the command table', () => {
       'merge',
       'merges',
       'namespace',
-      'need',
       'pause',
       'pipeline',
       'question',

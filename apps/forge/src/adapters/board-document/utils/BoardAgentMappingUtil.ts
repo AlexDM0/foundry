@@ -36,7 +36,7 @@ function checkOf(check: AgentProgramCheck | null, agentName: string): AgentProgr
 }
 
 function toolUseOf(use: ToolUse): AgentToolUseDocument {
-  return use.kind === 'every-job' ? { kind: 'every-job' } : { kind: use.kind, name: use.name, entity: use.entity };
+  return use.kind === 'every-job' ? { kind: 'every-job' } : { kind: use.kind, name: use.name };
 }
 
 function toolOf(tool: ToolFacts): AgentToolDocument {

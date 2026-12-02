@@ -2,12 +2,9 @@
  * Which relayed control commands each job role may run, as a pure table over the job record and the command. The
  * role and the job id come from the Hatch folder's job record, never from the request; an admitted filing comes back stamped with both.
  */
-import { TicketAcceptanceUtil }                                      from '../../adapters/tickets/utils/TicketAcceptanceUtil.ts';
 import type { Incident }                                             from '../../domain/tracker-model/@types/Incident.ts';
 import type { JobRole }                                              from '../../domain/tracker-model/@types/Job.ts';
-import type { EntityKey }                                            from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { TicketStatus }                                         from '../../domain/tracker-model/@types/Ticket.ts';
-import { NeedUtil }                                                  from '../../domain/tracker-model/utils/NeedUtil.ts';
 import { TicketIdUtil }                                              from '../../domain/tracker-model/utils/TicketIdUtil.ts';
 import type { ControlCommand, ControlCommandKind, ControlCommandOf } from '../../shared/@types/ControlCommand.ts';
 import type { RoleCommandRefusalReason }                             from '../../shared/@types/RoleCommandRefusalReason.ts';
@@ -19,21 +16,13 @@ import { ALLOWED_MOVES_BY_INCIDENT_KIND }                            from './con
  * delivered.
  */
 export interface RelayingJob {
-  id:                                 string;
-  role:                               JobRole | null;
-  ticketIds:                          readonly string[];
-  filedTickets:                       ReadonlyArray<{ id: string; status: TicketStatus }>;
-  deliveredIncidents:                 ReadonlyArray<Pick<Incident, 'id' | 'kind' | 'ticketIds' | 'jobId'>>;
-  /** The board's tickets in `ready-for-review` or `committed`, whatever job filed them, since a product owner assigns the entity of each. */
-  ticketIdsReadyForReviewOrCommitted: readonly string[];
+  id:                 string;
+  role:               JobRole | null;
+  ticketIds:          readonly string[];
+  filedTickets:       ReadonlyArray<{ id: string; status: TicketStatus }>;
+  deliveredIncidents: ReadonlyArray<Pick<Incident, 'id' | 'kind' | 'ticketIds' | 'jobId'>>;
   /** For a pipeline agent: the open setup record whose agent this job is; null when it serves none. */
-  setupId:                            string | null;
-  /** For a pipeline agent of one entity's part of that record: the entity; absent for the forge's session. */
-  setupEntity?:                       EntityKey;
-  /** The entity whose stage the job runs; absent on a forge without entities. */
-  entity?:                            EntityKey;
-  /** The packages whose change for the job's ticket a package review sealed; absent when none is sealed. */
-  sealedPackages?:                    readonly EntityKey[];
+  setupId:            string | null;
 }
 
 function incidentListsTicket(incident: Pick<Incident, 'ticketIds'>, reference: unknown): boolean {
@@ -118,8 +107,8 @@ function fieldOf(command: ControlCommand, field: string): unknown {
 }
 
 /**
- * A worker's one filing is a low finding: only `--priority low`, `--type`, `--size`, the body and the two ticket links, with no entity
- * and no line: Hephaestus puts it on its finders' track after admission.
+ * A worker's one filing is a low finding: only `--priority low`, `--type`, `--size`, the body and the two ticket links, with no line:
+ * Hephaestus puts it on its finders' track after admission.
  */
 function workerFilingIsShaped(command: ControlCommandOf<'ticket-add'>): boolean {
   return command.priority === 'low'
@@ -129,8 +118,7 @@ function workerFilingIsShaped(command: ControlCommandOf<'ticket-add'>): boolean 
     && command.trackProposal === undefined
     && command.dependsOn.length === 0
     && command.epics.length === 0
-    && command.network.length === 0
-    && command.entity === undefined;
+    && command.network.length === 0;
 }
 
 /** Builders, reviewers and product owners ask User questions, so each may note the options of its own next question. */
@@ -138,24 +126,8 @@ function questionOptionsOfOwnJob(job: RelayingJob, command: ControlCommandOf<'qu
   return { verdict: 'admitted', command: { ...command, jobId: job.id } };
 }
 
-/**
- * Only the builder of an entity's stage declares a need, and only a complete one: what its ticket needs to be readied. The fields are read
- * as untrusted JSON, so one that is no text is an incomplete need. A need names no package whose change for the ticket is sealed: only a
- * `package-return` changes a sealed package.
- */
-function needVerdictOf(job: RelayingJob, command: ControlCommandOf<'need-declare'>): BouncerVerdict {
-  if (job.role !== 'builder' || job.entity === undefined) return refused('need-outside-an-entity');
-  const fields: readonly unknown[] = [command.entity, command.title, command.bodyText];
-  if (!fields.every((field) => typeof field === 'string')) return refused('need-incomplete');
-  const declaration = { entity: command.entity, title: command.title, body: command.bodyText };
-  if (NeedUtil.gapsOf(declaration, TicketAcceptanceUtil.readinessGapsOf).length > 0) return refused('need-incomplete');
-  if (job.sealedPackages?.includes(declaration.entity) === true) return refused('need-for-sealed-package');
-  return { verdict: 'admitted', command: { ...command, jobId: job.id } };
-}
-
 function workerVerdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {
   if (command.kind === 'question-options') return questionOptionsOfOwnJob(job, command);
-  if (command.kind === 'need-declare') return needVerdictOf(job, command);
   if (command.kind !== 'ticket-add') return refused('command-not-allowed-for-role');
   if (!workerFilingIsShaped(command)) return refused('worker-filing-flag');
   if (job.filedTickets.length >= WORKER_FILINGS_PER_JOB) return refused('worker-filing-limit');
@@ -171,16 +143,6 @@ function isOwnDraft(job: RelayingJob, ticketId: string | null): boolean {
   return job.filedTickets.some((filed) => filed.id === ticketId && filed.status === 'draft');
 }
 
-/**
- * Its own draft at intake, and any ticket in `ready-for-review` or `committed` after its close or a first Apply; stamped with its job, so the
- * log names the product owner.
- */
-function entityAssignmentVerdictOf(job: RelayingJob, command: ControlCommandOf<'ticket-entity'>): BouncerVerdict {
-  const ticketId = namedTicketIdOf(command);
-  const reaches  = isOwnDraft(job, ticketId) || (ticketId !== null && job.ticketIdsReadyForReviewOrCommitted.includes(ticketId));
-  return reaches ? { verdict: 'admitted', command: { ...command, jobId: job.id } } : refused('not-own-draft-or-unclaimed-ticket');
-}
-
 /** The product owner changes the line of its own drafts only, so every ticket the command names is checked. */
 function lineChoiceVerdictOf(job: RelayingJob, command: ControlCommandOf<'ticket-track-set'>): BouncerVerdict {
   const references       = Array.isArray(command.ticketReferences) ? command.ticketReferences : [];
@@ -194,7 +156,6 @@ function productOwnerVerdictOf(job: RelayingJob, command: ControlCommand): Bounc
   if (command.kind === 'ticket-add') return { verdict: 'admitted', command: { ...command, admission: { filedByJob: job.id } } };
   if (command.kind === 'intake-close' || command.kind === 'intake-title') return { verdict: 'admitted', command: { ...command, jobId: job.id } };
   if (command.kind === 'question-options') return questionOptionsOfOwnJob(job, command);
-  if (command.kind === 'ticket-entity') return entityAssignmentVerdictOf(job, command);
   if (PRODUCT_OWNER_KINDS.has(command.kind)) return { verdict: 'admitted', command };
   if (!PRODUCT_OWNER_OWN_DRAFT_KINDS.has(command.kind)) return refused('command-not-allowed-for-role');
   return isOwnDraft(job, namedTicketIdOf(command)) ? { verdict: 'admitted', command } : refused('not-own-draft');
@@ -207,15 +168,9 @@ function pipelineAgentVerdictOf(job: RelayingJob, command: ControlCommand): Boun
   if (command.kind === 'question-options') return questionOptionsOfOwnJob(job, command);
   if (!PIPELINE_AGENT_KINDS.has(command.kind)) return refused('command-not-allowed-for-role');
   if (command.kind === 'pipeline-draft-propose' && command.edits.some((edit) => edit.field === USER_ONLY_DRAFT_FIELD)) return refused('tools-set-by-user-only');
-  if (Object.hasOwn(command, 'setupId') || Object.hasOwn(command, 'entity')) return refused('hatch-identity-mismatch');
+  if (Object.hasOwn(command, 'setupId')) return refused('hatch-identity-mismatch');
   if (job.setupId === null) return refused('job-serves-no-setup');
-  const entity = job.setupEntity === undefined ? {} : { entity: job.setupEntity };
-  return {
-    verdict: 'admitted',
-    command: {
-      ...command, jobId: job.id, setupId: job.setupId, ...entity
-    } as ControlCommand
-  };
+  return { verdict: 'admitted', command: { ...command, jobId: job.id, setupId: job.setupId } as ControlCommand };
 }
 
 function documentAgentVerdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {

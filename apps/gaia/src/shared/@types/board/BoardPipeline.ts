@@ -1,7 +1,6 @@
 /**
- * A forge's pipeline facts as Gaia holds them: the stored and effective pipelines, the open setup record and its refusals, the flow a view draws,
- * the gates' runs, cache marks and run times, the history, and a step's choices. Values only: the forge words only its refusals and a refusal fix's
- * label.
+ * A forge's pipeline facts as Gaia holds them: the stored pipeline, the open setup record and its Apply refusal, the flow a view draws, the
+ * gates' runs, cache marks and run times, the history, and a step's choices. Values only: the forge words only its refusals.
  */
 import type {
   BoardAgentTool,
@@ -16,7 +15,6 @@ import type {
   BoardAgentModel,
   BoardApplyRequestReason,
   BoardApplyRequestState,
-  BoardAssignedBy,
   BoardCacheReport,
   BoardChangeKind,
   BoardCheckedGateVerdict,
@@ -25,9 +23,6 @@ import type {
   BoardEdgeLabelKind,
   BoardEdgeTone,
   BoardEditAuthor,
-  BoardEntityAgentRole,
-  BoardEntityKind,
-  BoardEntityRefusalReason,
   BoardFindingTopic,
   BoardFlowStage,
   BoardGateCandidacy,
@@ -112,29 +107,6 @@ export type BoardBilling =
   | { readonly mode: 'subscription' }
   | { readonly mode: 'api'; readonly maximumBudgetDollars: number | null };
 
-export interface BoardPipelineEntity {
-  readonly kind:             BoardEntityKind;
-  readonly home:             readonly string[];
-  readonly summary:          string | null;
-  /** `null`: the installed default constitution. */
-  readonly constitutionPath: string | null;
-  readonly prepare:          readonly BoardPipelineStep[];
-  readonly gates:            readonly BoardPipelineGate[];
-  readonly phases:           BoardPhaseOrders;
-  readonly review:           BoardPipelineReview | null;
-  readonly agents:           Readonly<Partial<Record<BoardEntityAgentRole, BoardAgentStepSettings>>>;
-  readonly whitelist:        readonly string[];
-  readonly reach:            readonly string[];
-  readonly dependsOn:        readonly string[];
-  readonly concurrency:      number | null;
-}
-
-/** A proto-track's own gates and the order each phase runs them in; every other part of the pipeline stays the board's. */
-export interface BoardPipelineTrackGates {
-  readonly gates:  readonly BoardPipelineGate[];
-  readonly phases: BoardPhaseOrders;
-}
-
 /** A pipeline as the forge holds it; the forge's rules for what it leaves out stay the forge's, so absent stays absent here. */
 export interface BoardPipelineDefinition {
   readonly version:          number;
@@ -152,10 +124,6 @@ export interface BoardPipelineDefinition {
   /** `null`: the tools follow the pipeline's programs. */
   readonly tools:            readonly BoardPipelineTool[] | null;
   readonly reach:            readonly string[];
-  /** `null` for a forge over no entities. */
-  readonly entities:         Readonly<Record<string, BoardPipelineEntity>> | null;
-  /** The gate sets of the proto-tracks, by epic key; `null` when none, and never beside entities. */
-  readonly tracks:           Readonly<Record<string, BoardPipelineTrackGates>> | null;
   /** Absent is `one-ticket`. */
   readonly ticketWriting?:   BoardTicketWritingRoute;
 }
@@ -171,30 +139,14 @@ export type BoardAppliedPipeline =
   | { readonly readingVerdict: 'older'; readonly fileText: string }
   | { readonly readingVerdict: 'malformed'; readonly reason: string; readonly fileText: string }
   | {
-    readonly readingVerdict:  'readable';
-    readonly pipeline:        BoardPipelineDefinition;
-    readonly contentHash:     string;
-    readonly fileText:        string;
-    readonly application:     BoardPipelineApplication | null;
-    /** Each entity's pipeline as it runs, as the forge joined it; empty without entities. */
-    readonly entityPipelines: Readonly<Record<string, BoardPipelineDefinition>>;
-    /** One per proto-track, in epic key order; empty when none. The open draft's sets are its `draft.tracks`. */
-    readonly trackLevels:     readonly BoardPipelineTrackLevel[];
+    readonly readingVerdict: 'readable';
+    readonly pipeline:       BoardPipelineDefinition;
+    readonly contentHash:    string;
+    readonly fileText:       string;
+    readonly application:    BoardPipelineApplication | null;
   };
 
-export interface BoardPipelineTrackLevel {
-  readonly epicKey:           string;
-  readonly title:             string;
-  /** The stored set; the board's copy for a proto-track with none stored. */
-  readonly gates:             BoardPipelineTrackGates;
-  /** The track's tickets in progress, in review or queued for merge: what an Apply or a switch regates. */
-  readonly inFlightTicketIds: readonly string[];
-}
-
-export type BoardSetupStepStates = Readonly<Record<Exclude<BoardSetupStep, 'entities'>, BoardSetupStepState>> & {
-  /** `null` until the record walks the step. */
-  readonly entities: BoardSetupStepState | null;
-};
+export type BoardSetupStepStates = Readonly<Record<BoardSetupStep, BoardSetupStepState>>;
 
 export interface BoardResearchScript {
   readonly name:          string;
@@ -254,11 +206,10 @@ export interface BoardConstitutionDraft {
 export interface BoardSetupEdit {
   readonly editId:  string;
   readonly by:      BoardEditAuthor;
-  /** The draft field the forge names, such as `gate:unit`, `entity:web/reach` or `track:example-track/gate:unit`. */
+  /** The draft field the forge names, such as `gate:unit`. */
   readonly field:   string;
   readonly summary: string;
   readonly undone:  boolean;
-  readonly batch:   string | null;
 }
 
 export interface BoardCheckedGate {
@@ -280,20 +231,6 @@ export interface BoardPipelineCheck {
   readonly state:         BoardCheckState;
   readonly result:        BoardCheckResult | null;
   readonly reason:        string | null;
-}
-
-export interface BoardSetupEntity {
-  readonly agentJobId:   string | null;
-  readonly findings:     readonly BoardResearchFinding[];
-  readonly questions:    readonly BoardSetupQuestion[];
-  readonly constitution: BoardConstitutionDraft | null;
-  readonly check:        BoardPipelineCheck | null;
-}
-
-/** One proto-track's part of the setup record. */
-export interface BoardSetupTrack {
-  /** `null` until a check of this track's set ran. */
-  readonly check: BoardPipelineCheck | null;
 }
 
 export interface BoardSetupRecord {
@@ -318,24 +255,15 @@ export interface BoardSetupRecord {
   readonly edits:                      readonly BoardSetupEdit[];
   readonly replacesUnreadablePipeline: boolean;
   readonly check:                      BoardPipelineCheck | null;
-  /** `null` on a forge over no entities. */
-  readonly entities:                   Readonly<Record<string, BoardSetupEntity>> | null;
-  /** An update or advise opened at a proto-track: its epic key; `null` at the board or an entity. */
-  readonly openedAtTrack:              string | null;
-  /** Each proto-track the draft edited, by its key; `null` when it edited none. */
-  readonly tracks:                     Readonly<Record<string, BoardSetupTrack>> | null;
 }
 
-export interface BoardSetupEntitySummary {
+export interface BoardSetupSummary {
   readonly stackItemCount:                number;
   readonly scriptCount:                   number;
   readonly answeredResearchQuestionCount: number;
   readonly prepareStepCount:              number;
   readonly gateCountByPhase:              Readonly<Record<BoardGatePhase, number>>;
-}
-
-export interface BoardSetupSummary extends BoardSetupEntitySummary {
-  readonly userEditsKeptCount: number;
+  readonly userEditsKeptCount:            number;
 }
 
 export interface BoardConstitutionOutline {
@@ -352,28 +280,6 @@ export interface BoardApplyState {
   readonly ticketIdHoldingMain: string | null;
 }
 
-export interface BoardSetupEntityFacts {
-  readonly summary:              BoardSetupEntitySummary;
-  readonly openQuestionCount:    number;
-  readonly agentJobState:        BoardJobState | null;
-  readonly constitutionMarkdown: string | null;
-  readonly constitutionOutline:  BoardConstitutionOutline | null;
-  readonly annotations:          readonly BoardSourceAnnotation[];
-  readonly readByRoles:          readonly BoardEntityAgentRole[];
-}
-
-/** What a view shows of one entity of the draft: its pipeline as it would run, and every entity that consumes it. */
-export interface BoardDraftEntityFacts {
-  readonly effectivePipeline:   BoardPipelineDefinition;
-  readonly dependentEntityKeys: readonly string[];
-}
-
-export interface BoardPipelineEntityDefinition {
-  readonly kind:    BoardEntityKind;
-  readonly home:    readonly string[];
-  readonly summary: string | null;
-}
-
 export type BoardStepsDraftEdit =
   | { readonly target: 'gate'; readonly name: string; readonly value: BoardPipelineGate | null }
   | { readonly target: 'phase-order'; readonly phase: BoardGatePhase; readonly names: readonly string[] }
@@ -381,15 +287,6 @@ export type BoardStepsDraftEdit =
   | { readonly target: 'prepare-order'; readonly names: readonly string[] }
   | { readonly target: 'review'; readonly value: BoardPipelineReview | null }
   | { readonly target: 'constitution'; readonly constitutionPath: string | null };
-
-export type BoardEntityDraftEdit =
-  | BoardStepsDraftEdit
-  | { readonly target: 'role'; readonly role: BoardEntityAgentRole; readonly value: BoardAgentStepSettings | null }
-  | { readonly target: 'whitelist' | 'reach' | 'depends-on'; readonly value: readonly string[] | null }
-  | { readonly target: 'concurrency'; readonly value: number | null };
-
-/** An edit inside one proto-track's set; a `null` gate value removes the gate from the track. */
-export type BoardTrackDraftEdit = Extract<BoardStepsDraftEdit, { readonly target: 'gate' | 'phase-order' }>;
 
 /** One typed edit of the draft, as a refusal's fix carries it; a `null` value removes what it names. */
 export type BoardDraftEdit =
@@ -399,25 +296,7 @@ export type BoardDraftEdit =
   /** `null` follows the draft's programs again. */
   | { readonly target: 'tools'; readonly value: readonly BoardToolRequest[] | null }
   | { readonly target: 'approval'; readonly approval: BoardPipelineApproval; readonly value: boolean | null }
-  | { readonly target: 'ticket-writing'; readonly value: BoardTicketWritingRoute | null }
-  | { readonly target: 'entity'; readonly entityKey: string; readonly value: BoardPipelineEntityDefinition | null }
-  | { readonly target: 'within-entity'; readonly entityKey: string; readonly edit: BoardEntityDraftEdit }
-  | { readonly target: 'within-track'; readonly epicKey: string; readonly edit: BoardTrackDraftEdit };
-
-/** The one gesture that resolves a refusal; its label is the forge's. */
-export interface BoardEntityRefusalFix {
-  readonly label: string;
-  readonly edits: readonly BoardDraftEdit[];
-}
-
-/** A refusal the draft's entities hold, which Continue and Apply wait on, shown on the row of `shownOn`. */
-export interface BoardEntityRefusal {
-  readonly reason:     BoardEntityRefusalReason;
-  readonly entityKeys: readonly string[];
-  readonly shownOn:    string;
-  readonly sentence:   string;
-  readonly fix:        BoardEntityRefusalFix | null;
-}
+  | { readonly target: 'ticket-writing'; readonly value: BoardTicketWritingRoute | null };
 
 export interface BoardPipelineSetup {
   readonly record:               BoardSetupRecord;
@@ -430,12 +309,8 @@ export interface BoardPipelineSetup {
   readonly annotations:          readonly BoardSourceAnnotation[];
   readonly readByRoles:          readonly BoardPipelineAgentRole[];
   readonly applyState:           BoardApplyState | null;
-  /** `null` on a forge over no entities. */
-  readonly entities:             Readonly<Record<string, BoardSetupEntityFacts>> | null;
-  readonly draftEntities:        Readonly<Record<string, BoardDraftEntityFacts>>;
   /** The refusal an Apply of the current draft meets now, as the forge serves it; `null` when it would proceed. */
   readonly applyRefusal:         BoardRefusal | null;
-  readonly entityRefusals:       readonly BoardEntityRefusal[];
 }
 
 export interface BoardResolvedInstruction {
@@ -510,27 +385,19 @@ export interface BoardPipelineChange {
   readonly editId:     string | null;
 }
 
-export interface BoardEntityFlow {
-  readonly nodes:       readonly BoardFlowNode[];
-  readonly edges:       readonly BoardFlowEdge[];
-  readonly insertSlots: readonly BoardInsertSlot[];
-  readonly gateRows:    BoardGateRows;
-}
-
-export interface BoardPipelineFlow extends BoardEntityFlow {
+export interface BoardPipelineFlow {
+  readonly nodes:             readonly BoardFlowNode[];
+  readonly edges:             readonly BoardFlowEdge[];
+  readonly insertSlots:       readonly BoardInsertSlot[];
+  readonly gateRows:          BoardGateRows;
   readonly occupants:         readonly BoardFlowOccupant[];
   readonly changeList:        readonly BoardPipelineChange[];
   readonly ticketIdsInFlight: readonly string[];
   readonly toolbarStage:      BoardFlowStage;
-  /** `null` on a forge over no entities. */
-  readonly entityFlows:       Readonly<Record<string, BoardEntityFlow>> | null;
 }
 
 export interface BoardGateProfileRun {
   readonly profileRunId:        string;
-  readonly entity:              string | null;
-  /** The proto-track whose own gate it is; `null` for the board's gates. */
-  readonly track:               string | null;
   readonly gateName:            string;
   readonly phase:               BoardGatePhase;
   readonly state:               BoardProfileRunState;
@@ -539,9 +406,6 @@ export interface BoardGateProfileRun {
 }
 
 export interface BoardGateCacheMark {
-  readonly entity:      string | null;
-  /** The proto-track whose own gate it is; `null` for the board's gates. */
-  readonly track:       string | null;
   readonly gateName:    string;
   readonly phase:       BoardGatePhase;
   readonly cacheReport: BoardCacheReport;
@@ -549,7 +413,6 @@ export interface BoardGateCacheMark {
 
 /** The newest run of one step line, in the measure of the line's bound: a sleep does not count. */
 export interface BoardStepRunTime {
-  readonly entity:          string | null;
   readonly stepKind:        BoardStepKind;
   readonly stepName:        string;
   /** `null` for an install step. */
@@ -584,30 +447,15 @@ export interface BoardPipelineChoices {
   readonly efforts: readonly BoardAgentEffort[];
 }
 
-export interface BoardEntityAssignmentTicket {
-  readonly ticketId:   string;
-  readonly title:      string | null;
-  readonly entity:     string | null;
-  readonly reason:     string | null;
-  readonly assignedBy: BoardAssignedBy | null;
-}
-
-export interface BoardEntityAssignment {
-  readonly jobId:    string;
-  readonly jobState: BoardJobState | null;
-  readonly tickets:  readonly BoardEntityAssignmentTicket[];
-}
-
 /** Everything of a forge's board about its pipeline, in one place of the board. */
 export interface BoardPipelineFacts {
-  readonly applied:          BoardAppliedPipeline;
-  readonly setup:            BoardPipelineSetup | null;
-  readonly flow:             BoardPipelineFlow | null;
-  readonly profileRuns:      readonly BoardGateProfileRun[];
-  readonly gateCacheMarks:   readonly BoardGateCacheMark[];
-  readonly stepRunTimes:     readonly BoardStepRunTime[];
-  readonly history:          readonly BoardPipelineHistoryEntry[];
-  readonly choices:          BoardPipelineChoices;
-  readonly agentDefaults:    BoardAgentPair;
-  readonly entityAssignment: BoardEntityAssignment | null;
+  readonly applied:        BoardAppliedPipeline;
+  readonly setup:          BoardPipelineSetup | null;
+  readonly flow:           BoardPipelineFlow | null;
+  readonly profileRuns:    readonly BoardGateProfileRun[];
+  readonly gateCacheMarks: readonly BoardGateCacheMark[];
+  readonly stepRunTimes:   readonly BoardStepRunTime[];
+  readonly history:        readonly BoardPipelineHistoryEntry[];
+  readonly choices:        BoardPipelineChoices;
+  readonly agentDefaults:  BoardAgentPair;
 }

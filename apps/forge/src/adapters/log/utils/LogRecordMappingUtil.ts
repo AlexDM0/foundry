@@ -117,7 +117,6 @@ const COPY_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, (value: unknown) => u
   'gate-profile-ending':      sameValue,
   'flint-brain-starter':      sameValue,
   'flint-brain-ended-reason': sameValue,
-  'entity-assigner':          sameValue,
   'customs-checks':           listCopyOf,
   'track-kind':               sameValue,
   'optional-track-kind':      sameValue,

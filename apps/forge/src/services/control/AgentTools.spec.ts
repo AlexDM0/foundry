@@ -45,24 +45,12 @@ describe('toolUsesOf', () => {
   test('names git for every job, then each program the prepare steps and gates run, with where each runs it', () => {
     const uses = AgentTools.toolUsesOf(PIPELINE, SHELL_LINE);
     expect([...uses.keys()]).toEqual(['git', 'bun', 'make', 'docker']);
-    expect(uses.get('bun')).toEqual([{ kind: 'prepare', name: 'install', entity: null }, { kind: 'gate', name: 'types', entity: null }]);
-    expect(uses.get('make')).toEqual([{ kind: 'gate', name: 'types', entity: null }]);
+    expect(uses.get('bun')).toEqual([{ kind: 'prepare', name: 'install' }, { kind: 'gate', name: 'types' }]);
+    expect(uses.get('make')).toEqual([{ kind: 'gate', name: 'types' }]);
     expect(uses.get('git')).toEqual([{ kind: 'every-job' }]);
   });
 
-  test('names an entity\'s programs with the entity, and with no pipeline only git', () => {
-    const overEntities: Pipeline = {
-      ...PIPELINE,
-      prepare:  [],
-      gates:    [],
-      phases:   { build: [], review: [], merge: [] },
-      entities: {
-        web: {
-          kind: 'root', home: ['/'], prepare: [], gates: [{ name: 'lint', run: 'bun run lint' }], phases: { build: ['lint'], review: [], merge: [] }
-        }
-      },
-    };
-    expect(AgentTools.toolUsesOf(overEntities, SHELL_LINE).get('bun')).toEqual([{ kind: 'gate', name: 'lint', entity: 'web' }]);
+  test('with no pipeline names only git', () => {
     expect([...AgentTools.toolUsesOf(null, SHELL_LINE).keys()]).toEqual(['git']);
   });
 });

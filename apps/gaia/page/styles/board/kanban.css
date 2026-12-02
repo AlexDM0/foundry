@@ -1,6 +1,6 @@
 /*
- * The Kanban (`page/board/views/kanban/`): its lanes and cards, the hover arrows, the entity rail in monorepo mode, and the filter menu's
- * Kanban sections. A card that an agent works on pulses only while the board's stream is live (`.board-kanban[data-freshness="live"]`).
+ * The Kanban (`page/board/views/kanban/`): its lanes and cards, the hover arrows, and the filter menu's Kanban sections. A card that
+ * an agent works on pulses only while the board's stream is live (`.board-kanban[data-freshness="live"]`).
  */
 /* ----------------------------------------------------------------- kanban -- */
 /* Lanes share the width, stretch to the tallest and grow with their cards (the page scrolls, never a lane); a narrow window scrolls the
@@ -67,20 +67,6 @@
 .board-lane-wave { display: flex; flex-direction: column; gap: var(--sp-2); }
 .board-lane-wave[data-narrow] { padding: 4px; border-radius: var(--r-3); background: var(--wave-bottleneck-tint); }
 .board-lane-group-note { font-weight: 400; text-transform: none; letter-spacing: 0; }
-/* A swimlane names its entity by its key, machine text, so the key keeps its case. */
-.board-lane-group[data-swimlane] { padding-top: var(--sp-1); color: var(--ink-muted); }
-.board-lane-swimlane-title { font-family: var(--font-mono); font-weight: 600; text-transform: none; letter-spacing: 0; }
-/* The lane of the tickets without an entity is named in words, not by a key. */
-.board-lane-group[data-swimlane="none"] .board-lane-swimlane-title { font-family: var(--font-ui); }
-
-/* Monorepo mode: the entity filter beside the lanes. */
-.board-kanban-body { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
-.board-kanban-body > .board-kanban-frame { flex: 1 1 auto; min-width: 0; }
-.board-kanban-entity-rail { display: flex; flex: 0 0 232px; flex-direction: column; min-width: 0; }
-@media (max-width: 900px) {
-  .board-kanban-body { flex-direction: column; align-items: stretch; }
-  .board-kanban-entity-rail { flex-basis: auto; }
-}
 .board-lane-wave[data-narrow] .board-lane-group-note { color: var(--link); }
 
 .board-lane-more {
@@ -151,19 +137,6 @@
 }
 .board-kanban-no-row { font-size: var(--fs-micro); color: var(--ink-4); cursor: help; }
 .board-kanban-note { margin: 0; font-size: var(--fs-small); line-height: 18px; color: var(--ink-muted); }
-.board-kanban-entity {
-  flex: none; padding: 0 6px; font: 500 var(--fs-micro)/16px var(--font-mono); color: var(--ink-muted);
-  border: 1px solid var(--line); border-radius: var(--r-pill);
-}
-/* A crossing's stages: done filled, the current one in the accent edge, the rest outlined; a package's stages dashed and tinted neutral, so
-   they differ without colour. */
-.board-kanban-crossing { display: flex; flex-direction: column; gap: 4px; }
-.board-kanban-crossing-stages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
-.board-kanban-crossing-stage { height: 6px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--see-through); }
-.board-kanban-crossing-stage[data-owner="package"] { border-style: dashed; background: var(--wash); }
-.board-kanban-crossing-stage[data-status="done"] { border-color: var(--done-edge); background: var(--done-fill); }
-.board-kanban-crossing-stage[data-status="current"] { border-color: var(--accent-edge); background: var(--link-tint); }
-.board-kanban-crossing-text { font-size: var(--fs-micro); line-height: 16px; color: var(--ink-muted); }
 .board-kanban-state { display: flex; align-items: center; gap: 4px; min-height: 20px; font-size: var(--fs-small); color: var(--s-ink); }
 .board-kanban-reviewed-mark { font: 600 var(--fs-small)/1 var(--font-ui); color: var(--s-fill); cursor: help; }
 .board-kanban-state > span:not(.board-kanban-reviewed-mark) { color: var(--pass-ink); }

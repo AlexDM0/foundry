@@ -1,31 +1,29 @@
-import type { HephaestusLog }                          from '../../../adapters/@types/HephaestusLogRecord.ts';
-import type { MergeDecisionProblem }                   from '../../../adapters/MergeDecisionWording.ts';
-import type { PipelineCheckProblem }                   from '../../../adapters/pipeline/PipelineCheckProblemWording.ts';
-import type { StartClassificationVerdict }             from '../../../adapters/presence/@types/StartClassificationVerdict.ts';
-import type { RedHandoffFacts }                        from '../../../adapters/red-handoff/RedHandoffIngestion.ts';
-import type { TurboConfigurationProblem }              from '../../../adapters/turbo-configuration/@types/TurboConfigurationProblem.ts';
-import type { DecisionAnswer }                         from '../../../domain/tracker-model/@types/Decision.ts';
-import type { Job }                                    from '../../../domain/tracker-model/@types/Job.ts';
-import type { DecisionDraft, DecisionWording }         from '../../../domain/tracker-model/@types/PlaybookStep.ts';
-import type { Board }                                  from '../../../domain/tracker-model/Board.ts';
-import type { AgentAdapter }                           from '../../../lib/agent-launch/AgentAdapter.ts';
-import type { PlatformPorts }                          from '../../../lib/platform-ports/PlatformPortsFor.ts';
-import type { ConstitutionCommitProblem }              from '../../../shared/@types/ConstitutionCommitProblem.ts';
-import type { SetupMessage }                           from '../../../shared/@types/ControlContext.ts';
-import type { BranchNames }                            from '../../../shared/BranchNames.ts';
-import type { AgentProgramResolution }                 from '../../control/AgentPrograms.ts';
-import type { LineRunner }                             from '../../lifecycle/GateRun.ts';
-import type { BoardStore }                             from '../../store/BoardStore.ts';
-import type { LockTaker }                              from '../../tracker/GenerationLock.ts';
-import type { Workspace }                              from '../../tracker/Workspace.ts';
-import type { AssistantChatFacts }                     from '../AssistantSession.ts';
-import type { BoardChildren }                          from '../BoardChildren.ts';
-import type { DependentFixFacts, DependentFixWording } from '../DependentFixTickets.ts';
-import type { PackageNeedFacts, PackageNeedWording }   from '../EntityDecisionAnswers.ts';
-import type { ProcessStarts }                          from '../ProcessStarts.ts';
-import type { UnreadableBoardFiles }                   from '../UnreadableBoardFiles.ts';
-import type { FolderMaker }                            from '../WorkerProfiles.ts';
-import type { JobLaunchFacts, JobLaunchText }          from './JobLaunchFacts.ts';
+import type { HephaestusLog }                  from '../../../adapters/@types/HephaestusLogRecord.ts';
+import type { MergeDecisionProblem }           from '../../../adapters/MergeDecisionWording.ts';
+import type { PipelineCheckProblem }           from '../../../adapters/pipeline/PipelineCheckProblemWording.ts';
+import type { StartClassificationVerdict }     from '../../../adapters/presence/@types/StartClassificationVerdict.ts';
+import type { RedHandoffFacts }                from '../../../adapters/red-handoff/RedHandoffIngestion.ts';
+import type { TurboConfigurationProblem }      from '../../../adapters/turbo-configuration/@types/TurboConfigurationProblem.ts';
+import type { DecisionAnswer }                 from '../../../domain/tracker-model/@types/Decision.ts';
+import type { Job }                            from '../../../domain/tracker-model/@types/Job.ts';
+import type { DecisionDraft, DecisionWording } from '../../../domain/tracker-model/@types/PlaybookStep.ts';
+import type { Board }                          from '../../../domain/tracker-model/Board.ts';
+import type { AgentAdapter }                   from '../../../lib/agent-launch/AgentAdapter.ts';
+import type { PlatformPorts }                  from '../../../lib/platform-ports/PlatformPortsFor.ts';
+import type { ConstitutionCommitProblem }      from '../../../shared/@types/ConstitutionCommitProblem.ts';
+import type { SetupMessage }                   from '../../../shared/@types/ControlContext.ts';
+import type { BranchNames }                    from '../../../shared/BranchNames.ts';
+import type { AgentProgramResolution }         from '../../control/AgentPrograms.ts';
+import type { LineRunner }                     from '../../lifecycle/GateRun.ts';
+import type { BoardStore }                     from '../../store/BoardStore.ts';
+import type { LockTaker }                      from '../../tracker/GenerationLock.ts';
+import type { Workspace }                      from '../../tracker/Workspace.ts';
+import type { AssistantChatFacts }             from '../AssistantSession.ts';
+import type { BoardChildren }                  from '../BoardChildren.ts';
+import type { ProcessStarts }                  from '../ProcessStarts.ts';
+import type { UnreadableBoardFiles }           from '../UnreadableBoardFiles.ts';
+import type { FolderMaker }                    from '../WorkerProfiles.ts';
+import type { JobLaunchFacts, JobLaunchText }  from './JobLaunchFacts.ts';
 
 export interface DrivePassRequest {
   platformPorts:                 PlatformPorts;
@@ -70,10 +68,6 @@ export interface DrivePassRequest {
   checkReasonSentenceOf:         (problem: PipelineCheckProblem) => string;
   /** An unreadable turbo configuration as the stored value of a gate profile's research finding names it. */
   findingSentenceOf:             (problem: TurboConfigurationProblem) => string;
-  /** The ticket a crossing ticket's package change becomes once User turns it into a need. */
-  packageNeedWordingOf:          (facts: PackageNeedFacts) => PackageNeedWording;
-  /** The ticket of a dependent that a crossing ticket's package change breaks, once User has it fixed in the group. */
-  dependentFixWordingOf:         (facts: DependentFixFacts) => DependentFixWording;
   launchTextOf:                  (job: Readonly<Job>, facts: JobLaunchFacts) => JobLaunchText;
   /** One numbered chat to the Assistant listing the incidents it delivers, their facts and allowed moves. */
   assistantChatTextOf:           (facts: AssistantChatFacts) => string;

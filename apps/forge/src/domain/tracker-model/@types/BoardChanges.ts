@@ -1,21 +1,19 @@
 /** What the Board's changes take and give back. Every change that logs returns the records it logged, in order. */
-import type { Concurrency }                   from './Concurrency.ts';
-import type { Decision, DecisionAnswer }      from './Decision.ts';
-import type { Draft }                         from './Draft.ts';
-import type { Epic }                          from './Epic.ts';
-import type { GateProfileRun }                from './GateProfile.ts';
-import type { Incident }                      from './Incident.ts';
-import type { Job }                           from './Job.ts';
-import type { LogRecord, LogRecordFieldsOf }  from './LogRecord.ts';
-import type { DeclaredNeed }                  from './Need.ts';
-import type { Pipeline }                      from './Pipeline.ts';
-import type { PipelineSetup }                 from './PipelineSetup.ts';
-import type { PlaybookStep }                  from './PlaybookStep.ts';
-import type { Task, TaskStatus, TicketStage } from './Task.ts';
+import type { Concurrency }                  from './Concurrency.ts';
+import type { Decision, DecisionAnswer }     from './Decision.ts';
+import type { Draft }                        from './Draft.ts';
+import type { Epic }                         from './Epic.ts';
+import type { GateProfileRun }               from './GateProfile.ts';
+import type { Incident }                     from './Incident.ts';
+import type { Job }                          from './Job.ts';
+import type { LogRecord, LogRecordFieldsOf } from './LogRecord.ts';
+import type { Pipeline }                     from './Pipeline.ts';
+import type { PipelineSetup }                from './PipelineSetup.ts';
+import type { PlaybookStep }                 from './PlaybookStep.ts';
+import type { Task, TaskStatus }             from './Task.ts';
 import type {
   AgentEffort,
   AgentModel,
-  EntityAssigner,
   IncompleteTicket,
   Ticket
 } from './Ticket.ts';
@@ -24,13 +22,6 @@ import type { HephaestusState } from './TrackerProgress.ts';
 export interface AgentChoice {
   model?:  AgentModel;
   effort?: AgentEffort;
-}
-
-/** The entity a ticket is built in, why, and who chose it: a product owner's job, or User's own command. */
-export interface EntityAssignment {
-  entity: string;
-  reason: string;
-  by:     EntityAssigner;
 }
 
 export interface AgentAssignment {
@@ -44,12 +35,9 @@ export interface TicketClaim extends AgentAssignment {
 }
 
 export interface ReviewBarRequest extends AgentAssignment {
-  /** On a forge with entities, the round within the bar's stage: another stage's review never counts. */
   round:  number;
   /** The pipeline review's `name`, which the bar's name ends with. */
   label?: string;
-  /** On a forge with entities, the stage the reviewer runs: the bar stores it and its name carries the stage's entity. */
-  stage?: TicketStage;
 }
 
 export interface ReviewBarLink {
@@ -255,20 +243,12 @@ export interface GateProfileChanged extends Logged {
  * `already-applied` with no record, when an earlier Apply of the same revision already closed it.
  */
 export interface PipelineApplyChanged extends Logged {
-  outcome:                'committing' | 'applied' | 'already-applied';
-  setup:                  Readonly<PipelineSetup> | null;
-  /** Set only by the first Apply that stores entities: the committed tickets without one, which the product owner gives one. */
-  ticketsAwaitingEntity?: readonly string[];
+  outcome: 'committing' | 'applied' | 'already-applied';
+  setup:   Readonly<PipelineSetup> | null;
 }
 
 export interface TrackerCleared extends Logged {
   removedTaskCount:     number;
   survivingTicketCount: number;
   removedEpicCount:     number;
-}
-
-/** `changed` is false for a declaration the job already made, with the same entity, title and body. */
-export interface NeedDeclared extends Logged {
-  need:    Readonly<DeclaredNeed>;
-  changed: boolean;
 }

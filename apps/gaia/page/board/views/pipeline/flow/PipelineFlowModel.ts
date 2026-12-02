@@ -357,12 +357,12 @@ function changeTextOf(node: BoardFlowNodeDocument, change: FlowChange | null): s
   return CHANGE_WORDS[change];
 }
 
-/** The flow draws the board's or an entity's gates, never a proto-track's own. */
+/** Each gate of a gates node, with its cache mark and change. */
 function gatePillsOf(node: BoardFlowNodeDocument, gateCacheMarks: readonly BoardGateCacheMarkDocument[]): FlowGatePillView[] {
   const { phase } = node;
   return node.gateChips.map((chip) => ({
     gateName: chip.gateName,
-    text:     GateCacheMarkModel.withCacheWordOf(chip.gateName, phase === null ? null : GateCacheMarkModel.gateCacheReportOf(gateCacheMarks, chip.gateName, phase, null)),
+    text:     GateCacheMarkModel.withCacheWordOf(chip.gateName, phase === null ? null : GateCacheMarkModel.gateCacheReportOf(gateCacheMarks, chip.gateName, phase)),
     change:   changeOfMark(chip.mark),
   }));
 }
@@ -469,7 +469,7 @@ function switchEditOf(switchView: FlowSwitchView): BoardDraftEditDocument {
 
 function draftEditCommandOf(target: DraftEditTarget, edits: readonly BoardDraftEditDocument[]): BoardCommandDocument {
   return {
-    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-draft-edit', setupId: target.setupId, draftRevision: target.draftRevision, edits, isACopy: false,
+    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-draft-edit', setupId: target.setupId, draftRevision: target.draftRevision, edits,
   };
 }
 

@@ -16,16 +16,12 @@ const STEP_KIND_VALUES: readonly unknown[] = PIPELINE_STEP_KINDS;
 
 const STEP_ENDING_VALUES: readonly unknown[] = PIPELINE_STEP_ENDINGS;
 
-function isATextRecord(value: unknown): boolean {
-  return JsonRecordUtil.valueIsAPlainObject(value) && Object.values(value).every((entry) => typeof entry === 'string');
-}
-
 function stampProblemOf(stamp: unknown): MergedTreeGateProblem | null {
   if (stamp === null) return null;
   if (!JsonRecordUtil.valueIsAPlainObject(stamp) || !GATE_PHASE_VALUES.includes(stamp['phase']) || typeof stamp['phaseHash'] !== 'string') {
     return { code: 'neither-null-nor-a-stamp', field: 'gate.stamp' };
   }
-  return stamp['entityPhaseHashes'] === undefined || isATextRecord(stamp['entityPhaseHashes']) ? null : { code: 'not-a-hash-by-entity', field: 'gate.stamp.entityPhaseHashes' };
+  return null;
 }
 
 function cacheReportsProblemOf(cacheReports: unknown): MergedTreeGateProblem | null {
@@ -38,7 +34,6 @@ function cacheReportsProblemOf(cacheReports: unknown): MergedTreeGateProblem | n
 
 function stepRunIsWellFormed(stepRun: unknown): boolean {
   return JsonRecordUtil.valueIsAPlainObject(stepRun) && STEP_KIND_VALUES.includes(stepRun['stepKind']) && typeof stepRun['stepName'] === 'string'
-    && (stepRun['entity'] === undefined || typeof stepRun['entity'] === 'string')
     && typeof stepRun['runMilliseconds'] === 'number' && STEP_ENDING_VALUES.includes(stepRun['ending']);
 }
 
@@ -53,7 +48,6 @@ function gateProblemOf(gate: unknown): MergedTreeGateProblem | null {
   if (!JsonRecordUtil.valueIsAPlainObject(gate)) return { code: 'gate-not-an-object', field: 'gate' };
   if (!KEPT_GATE_OUTCOMES.includes(gate['outcome'])) return { code: 'not-a-gate-outcome', field: 'gate.outcome' };
   if (gate['step'] !== null && typeof gate['step'] !== 'string') return { code: 'neither-null-nor-a-step-name', field: 'gate.step' };
-  if (gate['entity'] !== undefined && typeof gate['entity'] !== 'string') return { code: 'not-an-entity-key', field: 'gate.entity' };
   if (typeof gate['output'] !== 'string') return { code: 'output-not-text', field: 'gate.output' };
   return stampProblemOf(gate['stamp']) ?? cacheReportsProblemOf(gate['cacheReports']) ?? stepRunsProblemOf(gate['stepRuns']);
 }

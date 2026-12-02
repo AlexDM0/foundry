@@ -154,7 +154,6 @@ describe('a Save', () => {
       setupId:       'S1',
       draftRevision: 7,
       edits:         [{ target: 'role', role: 'builder', value: { model: 'opus', effort: 'medium', instructions: BUILDER_DEFAULT_INSTRUCTIONS } }],
-      isACopy:       false
     }]);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -169,15 +168,13 @@ describe('a Save', () => {
   test('on a live board it opens the update first, and the edit goes once the record shows', async () => {
     const { controls, handle } = renderDialog('A5');
     await save();
-    expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
-    }]);
+    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start' }]);
     await act(async () => {
       handle.showFacts(pipelineBoardStateOf('A6'));
       await Promise.resolve();
     });
     expect(controls.sent[1]).toMatchObject({
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', edits: [{ target: 'role', role: 'builder' }], isACopy: false
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', edits: [{ target: 'role', role: 'builder' }]
     });
   });
 });
@@ -236,9 +233,7 @@ describe('Ask the pipeline agent', () => {
   test('on a live board opens an advise session first', async () => {
     const { controls } = renderDialog('A5');
     await clickSettled(within(dialog()).getByRole('button', { name: 'Ask the pipeline agent' }));
-    expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-agent-advise', entity: null, track: null
-    }]);
+    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-agent-advise' }]);
   });
 });
 

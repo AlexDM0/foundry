@@ -2,7 +2,7 @@
  * The board document's jobs: each job on the board with its live facts, the jobs that left it, and what lies ahead of each open ticket.
  * Values only; a view words them.
  */
-import type { EntityKey, JobState }                               from '../constants/BoardVocabulary.ts';
+import type { JobState }                                          from '../constants/BoardVocabulary.ts';
 import type { MONITOR_INTERRUPTION_CAUSES }                       from '../constants/MonitorInterruptionCauses.ts';
 import type { AgentProgramRefusalCause }                          from './BoardAgentDocuments.ts';
 import type { BoardJobOffersDocument, BoardJobStopHoldsDocument } from './BoardReadingDocuments.ts';
@@ -116,8 +116,6 @@ export interface BoardJobDocument {
   readonly stopRequest:   BoardJobStopRequest | null;
   /** On a product-owner job only. */
   readonly intake:        BoardJobIntakeDocument | null;
-  /** On a forge with entities: the entity whose stage the job runs. */
-  readonly entity:        EntityKey | null;
   /** Set while the job's launch stands refused for its agent's program: the forge does not try it again until that changes. From forge 4.1. */
   readonly notLaunched:   BoardJobNotLaunchedDocument | null;
   readonly live:          BoardJobLiveFactsDocument;

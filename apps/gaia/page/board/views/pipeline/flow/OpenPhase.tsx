@@ -11,30 +11,21 @@ import {
   Tag,
   Text
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { useBoardHrefOf }                                                   from '../../../shared/routing/BoardRouteLinks.ts';
-import { StateToneUtil }                                                    from '../../../utils/StateToneUtil.ts';
-import type { PipelineViewFacts }                                           from '../PipelineViewModel.ts';
-import { PipelineAgentPanelModel }                                          from '../agent-panel/PipelineAgentPanelModel.ts';
-import { EntityLevelFactsModel }                                            from '../entities/EntityLevelFactsModel.ts';
-import { entityKeyOfScope, useMonorepoLevelScope, type MonorepoLevelScope } from '../entities/MonorepoLevelContext.ts';
-import { CopyToEntityMenu }                                                 from '../gates/CopyToEntityMenu.tsx';
-import { GatesTable }                                                       from '../gates/GatesTable.tsx';
-import { FlowActivityPanelModel, type OccupantChipView }                    from '../live/FlowActivityPanelModel.ts';
+import { useBoardHrefOf }                                from '../../../shared/routing/BoardRouteLinks.ts';
+import { StateToneUtil }                                 from '../../../utils/StateToneUtil.ts';
+import type { PipelineViewFacts }                        from '../PipelineViewModel.ts';
+import { PipelineAgentPanelModel }                       from '../agent-panel/PipelineAgentPanelModel.ts';
+import { GatesTable }                                    from '../gates/GatesTable.tsx';
+import { FlowActivityPanelModel, type OccupantChipView } from '../live/FlowActivityPanelModel.ts';
 
 import { FlowGlyph }                                                      from './FlowGlyph.tsx';
 import { selectedGateRowKeyOf, selectedStepNodeIdOf, type FlowSelection } from './FlowSelection.ts';
 import { InsertSlot }                                                     from './InsertSlot.tsx';
 import { usePipelineFlowEditSender }                                      from './PipelineFlowEditSender.ts';
-import { PipelineFlowModel, type FlowSlotView }                           from './PipelineFlowModel.ts';
-import {
-  ENTITY_PHASES,
-  PIPELINE_PHASES,
-  PipelinePhaseModel,
-  type PhaseStepItem,
-  type PipelinePhase
-} from './PipelinePhaseModel.ts';
-import { StepCard }            from './StepCard.tsx';
-import { TicketWritingChoice } from './TicketWritingChoice.tsx';
+import { PipelineFlowModel }                                              from './PipelineFlowModel.ts';
+import { PipelinePhaseModel, type PhaseStepItem, type PipelinePhase }     from './PipelinePhaseModel.ts';
+import { StepCard }                                                       from './StepCard.tsx';
+import { TicketWritingChoice }                                            from './TicketWritingChoice.tsx';
 
 export interface OpenPhaseProps {
   readonly facts:     PipelineViewFacts;
@@ -81,14 +72,11 @@ function MergeTrainLines({ flow }: { readonly flow: BoardPipelineFlowDocument })
 interface PhaseHeadProps {
   readonly flow:   BoardPipelineFlowDocument;
   readonly phase:  PipelinePhase;
-  readonly phases: readonly PipelinePhase[];
   readonly onOpen: (phase: PipelinePhase) => void;
 }
 
-function PhaseHead({
-  flow, phase, phases, onOpen
-}: PhaseHeadProps) {
-  const header = PipelinePhaseModel.headerOf(flow, phase, phases);
+function PhaseHead({ flow, phase, onOpen }: PhaseHeadProps) {
+  const header = PipelinePhaseModel.headerOf(flow, phase);
   const { nextPhase } = header;
   return (
     <header className="board-pipeline-phase-head">
@@ -132,19 +120,7 @@ function TicketReadiness({ flow }: { readonly flow: BoardPipelineFlowDocument })
   );
 }
 
-/** At an entity, the add choices that would set what the forge sets for every entity are left out. */
-function slotViewAtLevelOf(slot: FlowSlotView, scope: MonorepoLevelScope | null): FlowSlotView {
-  if (scope?.level.kind !== 'entity') return slot;
-  return {
-    ...slot,
-    choices: slot.choices.filter((choice) => choice.action.kind !== 'edit' || !choice.action.edits.some((edit) => EntityLevelFactsModel.editIsSetAtTheForge(edit))),
-  };
-}
-
 export function OpenPhase({ facts, flow, selection }: OpenPhaseProps) {
-  const scope = useMonorepoLevelScope();
-  const entityKey = entityKeyOfScope(scope);
-  const phases = entityKey === null ? PIPELINE_PHASES : ENTITY_PHASES;
   const record = facts.pipeline.setup?.record ?? null;
   const live = flow.toolbarStage === 'live';
   const editTarget = record === null ? null : { setupId: record.setupId, draftRevision: record.draftRevision };
@@ -159,7 +135,7 @@ export function OpenPhase({ facts, flow, selection }: OpenPhaseProps) {
 
   const cardOf = (item: PhaseStepItem): ReactNode => {
     if (item.kind === 'add') {
-      const slot = slotViewAtLevelOf(PipelineFlowModel.slotViewOf(item.slot, item.place, draft, facts.limits.reworkRoundThresholdLines), scope);
+      const slot = PipelineFlowModel.slotViewOf(item.slot, item.place, draft, facts.limits.reworkRoundThresholdLines);
       if (slot.choices.length === 0) return null;
       return (
         <InsertSlot
@@ -183,7 +159,6 @@ export function OpenPhase({ facts, flow, selection }: OpenPhaseProps) {
         editable={editSender.enabled}
         onOpen={selection.open}
         onEdits={editSender.sendEdits}
-        {...(scope === null || entityKey === null ? {} : { setAtTheForgeHref: scope.forgeLevelHref })}
       />
     );
   };
@@ -195,8 +170,8 @@ export function OpenPhase({ facts, flow, selection }: OpenPhaseProps) {
   }, []);
 
   return (
-    <section className="board-pipeline-phase" aria-label={PipelinePhaseModel.phaseLabelOf(phase, phases)} data-phase={phase} data-stage={flow.toolbarStage}>
-      <PhaseHead flow={flow} phase={phase} phases={phases} onOpen={selection.openPhaseOf} />
+    <section className="board-pipeline-phase" aria-label={PipelinePhaseModel.phaseLabelOf(phase)} data-phase={phase} data-stage={flow.toolbarStage}>
+      <PhaseHead flow={flow} phase={phase} onOpen={selection.openPhaseOf} />
       {editSender.refusal === null ? null : <span className="board-refusal" role="status">{editSender.refusal}</span>}
       {phase === 'ticket' ? <TicketWritingChoice draft={draft} defaults={facts.limits} editSender={editSender} /> : null}
       {stepRow.length === 0 ? null : <div className="board-pipeline-phase-steps">{stepRow}</div>}
@@ -214,9 +189,6 @@ export function OpenPhase({ facts, flow, selection }: OpenPhaseProps) {
             selectedRowKey={selectedGateRowKeyOf(selection)}
             editSender={editSender}
             onOpen={selection.open}
-            headStart={entityKey !== null && !live && editTarget !== null && scope !== null && scope.wholeDraft !== null
-              ? <CopyToEntityMenu phase={gatePhase} fromEntityKey={entityKey} wholeDraft={scope.wholeDraft} target={editTarget} />
-              : null}
           />
         )}
     </section>

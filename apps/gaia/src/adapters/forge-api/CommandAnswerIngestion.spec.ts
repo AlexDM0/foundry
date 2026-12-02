@@ -31,7 +31,7 @@ describe('answerOf, on the recorded answers', () => {
   test('names the product owner an applied intake started', async () => {
     const { status, body } = await recordedCommandAnswerOf('intake-conversation');
     expect(INGESTION.answerOf(status, body)).toEqual({
-      outcome: 'applied', applied: 'done', startedJobId: 'J4', writtenVersionNumber: null
+      outcome: 'applied', applied: 'done', startedJobId: 'J3', writtenVersionNumber: null
     });
   });
 

@@ -57,12 +57,6 @@ export class TrackerChanges {
     return { logged: [this.records.logger.log({ kind: 'hephaestus-set', fields: { state } }, at)], previousState };
   }
 
-  /** A ticket of each dependent that the crossing ticket's package change breaks was filed on the crossing ticket's track. */
-  recordDependentFixFiled(ticketId: string, fix: LogRecordFieldsOf<'dependent-fix-filed'>, at: string): Logged {
-    this.records.requireTicket(ticketId);
-    return { logged: [this.records.logger.log({ kind: 'dependent-fix-filed', ticketId, fields: { entity: fix.entity, fixTicketIds: [...fix.fixTicketIds] } }, at)] };
-  }
-
   /**
    * While an Apply waits for its constitution commit, a `gate` verb would change the pipeline the request was checked against, so it
    * refuses, and the request's `pipeline-moved` check stays true until its stage 2.
@@ -72,12 +66,6 @@ export class TrackerChanges {
     if (reading.verdict !== 'readable' || reading.setup.applyRequest === null) return;
     const pendingStates: readonly string[] = PENDING_APPLY_REQUEST_STATES;
     if (pendingStates.includes(reading.setup.applyRequest.state)) throw new BoardRefusal({ reason: 'pipeline-apply-pending', setupId: reading.setup.setupId });
-  }
-
-  /** Beside `entities` the forge's own prepare steps, gates and reach stay empty, and each entity's are set in the pipeline builder. */
-  private refuseEntityPipeline(): void {
-    const entities = this.records.pipeline?.entities;
-    if (entities !== undefined) throw new BoardRefusal({ reason: 'pipeline-set-per-entity', entityKeys: Object.keys(entities) });
   }
 
   /**
@@ -95,7 +83,6 @@ export class TrackerChanges {
 
   /** A step of the same name is replaced where it stands, so a prepare step is set rather than added twice. */
   setPrepareStep(step: PipelineStep, at: string): PipelineChanged {
-    this.refuseEntityPipeline();
     const logged = [this.records.logger.log({ kind: 'pipeline-prepare-step-set', fields: { name: step.name, run: step.run } }, at)];
     return this.changedPipelineOf((pipeline) => {
       const index = pipeline.prepare.findIndex((candidate) => candidate.name === step.name);
@@ -109,7 +96,6 @@ export class TrackerChanges {
    * phases; with them, the gate runs in exactly those phases, keeping its place in a phase it was in and running last in one it joins.
    */
   addGate(gate: PipelineGate, at: string, phases: readonly GatePhase[] | null = null): PipelineChanged {
-    this.refuseEntityPipeline();
     this.refusePendingApply();
     if (phases !== null) this.refuseUnusablePhases(gate.name, phases);
     const logged = [this.records.logger.log({ kind: 'pipeline-gate-added', fields: { name: gate.name, run: gate.run } }, at)];
@@ -137,7 +123,6 @@ export class TrackerChanges {
 
   /** Only a new order of the gates the phase already runs: a gate joins or leaves a phase through `addGate`, so no gate is left in none. */
   orderPhaseGates(phase: GatePhase, names: readonly string[], at: string): PipelineChanged {
-    this.refuseEntityPipeline();
     this.refusePendingApply();
     if (!GATE_PHASES.includes(phase)) throw new BoardRefusal({ reason: 'unknown-gate-phase', phase, phases: GATE_PHASES });
     const gateNames   = this.records.pipeline?.gates.map((gate) => gate.name) ?? [];
@@ -163,7 +148,6 @@ export class TrackerChanges {
 
   /** No gates on purpose: an empty list stored, which counts as set, unlike no pipeline at all. */
   setNoGates(at: string): PipelineChanged {
-    this.refuseEntityPipeline();
     const logged = [this.records.logger.log({ kind: 'pipeline-gates-none', fields: {} }, at)];
     return this.changedPipelineOf((pipeline) => {
       pipeline.gates.length = 0;
@@ -172,7 +156,6 @@ export class TrackerChanges {
   }
 
   removeGate(name: string, at: string): PipelineChanged {
-    this.refuseEntityPipeline();
     this.refusePendingApply();
     const gateNames = this.records.pipeline?.gates.map((gate) => gate.name) ?? [];
     if (!gateNames.includes(name)) throw new BoardRefusal({ reason: 'unknown-gate', gateName: name, gateNames });
@@ -193,7 +176,7 @@ export class TrackerChanges {
     }, logged);
   }
 
-  /** Refused with no stored pipeline, as an approval is; a pipeline with entities takes it, since the switch is the board's own. */
+  /** Refused with no stored pipeline, as an approval is. */
   setAssistant(on: boolean, at: string): PipelineChanged {
     this.refusePendingApply();
     if (this.records.pipeline === null) throw new BoardRefusal({ reason: 'assistant-without-pipeline' });
@@ -230,7 +213,6 @@ export class TrackerChanges {
 
   /** Refused with no stored pipeline, as an approval is: a file holding only the reach would read as no gates on purpose. */
   setReach(paths: readonly string[], at: string): PipelineChanged {
-    this.refuseEntityPipeline();
     this.refusePendingApply();
     if (this.records.pipeline === null) throw new BoardRefusal({ reason: 'reach-without-pipeline' });
     const logged = [this.records.logger.log({ kind: 'pipeline-reach-set', fields: { paths: [...paths] } }, at)];
@@ -252,14 +234,11 @@ export class TrackerChanges {
     if (row === undefined) return;
     if (judged === null) {
       delete row.pipelineHash;
-      delete row.pipelineHashes;
       delete row.greenPhase;
       delete row.greenTree;
       return;
     }
     row.pipelineHash = judged.phaseHash;
-    if (judged.entityPhaseHashes === undefined) delete row.pipelineHashes;
-    else row.pipelineHashes = { ...judged.entityPhaseHashes };
     row.greenPhase   = judged.phase;
     if (greenTree === null) delete row.greenTree;
     else row.greenTree = greenTree;
@@ -276,14 +255,14 @@ export class TrackerChanges {
    */
   recordGateRan(fields: LogRecordFieldsOf<'gate-ran'>, at: string): Logged {
     const {
-      tree, outcome, cached, cacheReports, track
+      tree, outcome, cached, cacheReports
     } = fields;
     const keepsCacheReports = cacheReports !== undefined && (cacheReports.gates.some((gate) => gate.cacheReport !== null) || this.logHoldsGateCacheReports());
     return {
       logged: [this.records.logger.log({
         kind:   'gate-ran',
         fields: {
-          tree, outcome, cached, ...(keepsCacheReports ? { cacheReports } : {}), ...(track === undefined ? {} : { track })
+          tree, outcome, cached, ...(keepsCacheReports ? { cacheReports } : {})
         }
       }, at)]
     };
@@ -293,11 +272,11 @@ export class TrackerChanges {
   recordPipelineStepsRan(stepRuns: readonly PipelineStepRun[], phase: GatePhase | null, at: string): Logged {
     return {
       logged: stepRuns.map(({
-        stepKind, stepName, entity, runMilliseconds, ending
+        stepKind, stepName, runMilliseconds, ending
       }) => this.records.logger.log({
         kind:   'pipeline-step-ran',
         fields: {
-          stepKind, stepName, ...(phase === null ? {} : { phase }), ...(entity === undefined ? {} : { entity }), runMilliseconds, ending
+          stepKind, stepName, ...(phase === null ? {} : { phase }), runMilliseconds, ending
         }
       }, at))
     };

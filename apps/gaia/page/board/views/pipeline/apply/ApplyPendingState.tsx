@@ -3,24 +3,22 @@
  * do next, and the dialogs' shared foot, whose commands' refusals show verbatim beside their buttons.
  */
 
-import { useState }                                             from 'react';
-import type { BoardCommandDocument }                            from '../../../../@types/board/BoardCommandDocument.ts';
-import type { BoardApplyStateDocument }                         from '../../../../@types/board/BoardPipelineDocuments.ts';
-import { BusyIndicator, Button, Dialog }                        from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { CommandButton }                                        from '../../../shared/commands/CommandButton.tsx';
-import { ApplyPendingStateModel, type EntityConstitutionCount } from './ApplyPendingStateModel.ts';
+import { useState }                      from 'react';
+import type { BoardCommandDocument }     from '../../../../@types/board/BoardCommandDocument.ts';
+import type { BoardApplyStateDocument }  from '../../../../@types/board/BoardPipelineDocuments.ts';
+import { BusyIndicator, Button, Dialog } from '../../../../lib/design-system/DesignSystemInterface.ts';
+import { CommandButton }                 from '../../../shared/commands/CommandButton.tsx';
+import { ApplyPendingStateModel }        from './ApplyPendingStateModel.ts';
 
 export interface ApplyPendingStateProps {
-  readonly applyState:               BoardApplyStateDocument;
+  readonly applyState:           BoardApplyStateDocument;
   /** The draft's text of `CONSTITUTION.md`, byte for byte; null when the draft has none. */
-  readonly constitutionMarkdown:     string | null;
-  /** Over entities, how many drafted constitutions the commit holds; absent on a forge without entities. */
-  readonly entityConstitutionCount?: EntityConstitutionCount;
+  readonly constitutionMarkdown: string | null;
 }
 
-export function ApplyPendingState({ applyState, constitutionMarkdown, entityConstitutionCount = null }: ApplyPendingStateProps) {
+export function ApplyPendingState({ applyState, constitutionMarkdown }: ApplyPendingStateProps) {
   const [constitutionIsShown, setConstitutionIsShown] = useState(false);
-  const view = ApplyPendingStateModel.pendingViewOf(applyState, entityConstitutionCount);
+  const view = ApplyPendingStateModel.pendingViewOf(applyState);
   return (
     <div className="board-pipeline-apply-pending" data-state={view.state} role="status">
       <p className="board-pipeline-apply-pending-line">

@@ -1,30 +1,26 @@
 /**
  * What a draft pipeline changes against a base one, field by field, for the list User reads before Apply and Apply's log record. Fields
- * compare with the tracker model's defaults filled in, so writing a default out is no change; an entity only one side holds compares with
- * an empty one.
+ * compare with the tracker model's defaults filled in, so writing a default out is no change.
  */
 import { GATE_PHASES, type GatePhase } from '../@types/GatePhase.ts';
 import type {
   AgentStepSettings,
-  EntityKey,
   Pipeline,
   PipelineAgentRole,
   PipelineAirlock,
   PipelineApproval,
   PipelineConstitution,
-  PipelineEntity,
   PipelineGate,
   PipelineReview,
   PipelineStep,
   TicketWritingRoute
 } from '../@types/Pipeline.ts';
-import { ENTITY_AGENT_ROLES, PIPELINE_AGENT_ROLES }                            from '../@types/Pipeline.ts';
-import type { EntityDraftField, PipelineDraftField, PipelineEntityDefinition } from '../@types/PipelineSetup.ts';
-import { TICKET_DOCUMENT_KINDS }                                               from '../@types/TicketDocument.ts';
-import { DEFAULT_APPROVALS }                                                   from '../constants/PipelineDefaults.ts';
-import { PipelineDraftEditUtil }                                               from './PipelineDraftEditUtil.ts';
-import { PipelineUtil }                                                        from './PipelineUtil.ts';
-import { TicketWritingUtil }                                                   from './TicketWritingUtil.ts';
+import { PIPELINE_AGENT_ROLES }    from '../@types/Pipeline.ts';
+import type { PipelineDraftField } from '../@types/PipelineSetup.ts';
+import { TICKET_DOCUMENT_KINDS }   from '../@types/TicketDocument.ts';
+import { DEFAULT_APPROVALS }       from '../constants/PipelineDefaults.ts';
+import { PipelineUtil }            from './PipelineUtil.ts';
+import { TicketWritingUtil }       from './TicketWritingUtil.ts';
 
 export type PipelineChangeKind = 'changed' | 'new' | 'removed';
 
@@ -37,9 +33,7 @@ export type PipelineFieldValue =
   | PipelineAirlock
   | boolean
   | PipelineConstitution
-  | PipelineEntityDefinition
-  | TicketWritingRoute
-  | number;
+  | TicketWritingRoute;
 
 /** `before` is null on a new field and `after` on a removed one. */
 export interface PipelineChange<Field extends string = PipelineDraftField> {
@@ -153,8 +147,8 @@ function comparableSettingsOf(pipeline: Readonly<Pipeline>, role: PipelineAgentR
 }
 
 /** A role's step always exists, so its settings only change. */
-function roleChangesOf<Role extends PipelineAgentRole>(base: Readonly<Pipeline>, draft: Readonly<Pipeline>, roles: readonly Role[]): PipelineChange<`role:${Role}`>[] {
-  return roles.flatMap((role) => (sameValue(comparableSettingsOf(base, role), comparableSettingsOf(draft, role))
+function roleChangesOf(base: Readonly<Pipeline>, draft: Readonly<Pipeline>): PipelineChange<`role:${PipelineAgentRole}`>[] {
+  return PIPELINE_AGENT_ROLES.flatMap((role) => (sameValue(comparableSettingsOf(base, role), comparableSettingsOf(draft, role))
     ? []
     : [{
       field: `role:${role}` as const, change: 'changed' as const, before: base.agents?.[role] ?? {}, after: draft.agents?.[role] ?? {}
@@ -189,75 +183,9 @@ function constitutionChangesOf(base: Readonly<Pipeline>, draft: Readonly<Pipelin
   }];
 }
 
-function entityOf(pipeline: Readonly<Pipeline>, entityKey: EntityKey): PipelineEntity | undefined {
-  const { entities } = pipeline;
-  return entities !== undefined && Object.hasOwn(entities, entityKey) ? entities[entityKey] : undefined;
-}
-
-/** An empty list reads as absent, as an absent whitelist crosses into none and an absent reach reaches none. */
-function listOrAbsentOf(list: readonly string[] | undefined): string[] | undefined {
-  return list === undefined || list.length === 0 ? undefined : [...list];
-}
-
-/**
- * The fields inside one entity, in the flow's order and then its whitelist, reach, dependencies and cap. The constitution compares by its
- * path only: whether an entity's text changed is the caller's, per entity.
- */
-function withinEntityChangesOf(base: Readonly<Pipeline>, draft: Readonly<Pipeline>, entityKey: EntityKey): PipelineChange[] {
-  const before         = entityOf(base, entityKey);
-  const after          = entityOf(draft, entityKey);
-  const basePipeline   = PipelineUtil.pipelineOfEntity(base, entityKey) ?? PipelineUtil.minimalPipelineOf();
-  const draftPipeline  = PipelineUtil.pipelineOfEntity(draft, entityKey) ?? PipelineUtil.minimalPipelineOf();
-  const changes: PipelineChange<EntityDraftField>[] = [
-    ...prepareChangesOf(basePipeline, draftPipeline),
-    ...gateChangesOf(basePipeline, draftPipeline),
-    ...phaseOrderChangesOf(basePipeline, draftPipeline),
-    ...changeOf('review', basePipeline.review, draftPipeline.review),
-    ...roleChangesOf(basePipeline, draftPipeline, ENTITY_AGENT_ROLES),
-    ...changeOf('constitution', basePipeline.constitution, draftPipeline.constitution),
-    ...changeOf('whitelist', listOrAbsentOf(before?.whitelist), listOrAbsentOf(after?.whitelist)),
-    ...changeOf('reach', listOrAbsentOf(before?.reach), listOrAbsentOf(after?.reach)),
-    ...changeOf('depends-on', listOrAbsentOf(before?.dependsOn), listOrAbsentOf(after?.dependsOn)),
-    ...changeOf('concurrency', before?.concurrency, after?.concurrency),
-  ];
-  return changes.map((change) => ({ ...change, field: `entity:${entityKey}/${change.field}` as const }));
-}
-
-/** Each entity of either side, in base order and then the draft's new ones: its definition's row, then the rows inside it. */
-function entityChangesOf(base: Readonly<Pipeline>, draft: Readonly<Pipeline>): PipelineChange[] {
-  const entityKeys = namesOfBoth(Object.keys(base.entities ?? {}), Object.keys(draft.entities ?? {}));
-  return entityKeys.flatMap((entityKey) => {
-    const before = entityOf(base, entityKey);
-    const after  = entityOf(draft, entityKey);
-    return [
-      ...changeOf(
-        `entity:${entityKey}` as const,
-        before === undefined ? undefined : PipelineDraftEditUtil.definitionOf(before),
-        after === undefined ? undefined : PipelineDraftEditUtil.definitionOf(after),
-      ),
-      ...withinEntityChangesOf(base, draft, entityKey),
-    ];
-  });
-}
-
-/**
- * The gates and phase orders of each proto-track whose set the draft holds, in key order, against the base's set or the base board's
- * gates where the base stores none. A set only the base holds is no change of the draft's: an Apply keeps the stored one.
- */
-function trackChangesOf(base: Readonly<Pipeline>, draft: Readonly<Pipeline>): PipelineChange[] {
-  const epicKeys = Object.keys(draft.tracks ?? {}).sort((a, b) => (a < b ? -1 : Number(a > b)));
-  return epicKeys.flatMap((epicKey) => {
-    const baseSet  = PipelineUtil.trackPipelineOf(base, epicKey);
-    const draftSet = PipelineUtil.trackPipelineOf(draft, epicKey);
-    return [...gateChangesOf(baseSet, draftSet), ...phaseOrderChangesOf(baseSet, draftSet)]
-      .map((change) => ({ ...change, field: `track:${epicKey}/${change.field}` as const }));
-  });
-}
-
 /**
  * Every field the draft changes, in the flow's order: prepare steps, gates, phase orders, review, merge train, roles, approvals, the
- * ticket writing route, the constitution, then each entity and each proto-track. Billing is never a change row, as it is no part of the
- * content hash.
+ * ticket writing route and the constitution. Billing is never a change row, as it is no part of the content hash.
  */
 function changesBetween(base: Readonly<Pipeline>, draft: Readonly<Pipeline>, constitutionTextChanged: boolean): PipelineChange[] {
   return [
@@ -266,12 +194,10 @@ function changesBetween(base: Readonly<Pipeline>, draft: Readonly<Pipeline>, con
     ...phaseOrderChangesOf(base, draft),
     ...changeOf('review', base.review, draft.review),
     ...changeOf('airlock', base.airlock, draft.airlock),
-    ...roleChangesOf(base, draft, PIPELINE_AGENT_ROLES),
+    ...roleChangesOf(base, draft),
     ...approvalChangesOf(base, draft),
     ...ticketWritingChangesOf(base, draft),
     ...constitutionChangesOf(base, draft, constitutionTextChanged),
-    ...entityChangesOf(base, draft),
-    ...trackChangesOf(base, draft),
   ];
 }
 

@@ -61,7 +61,7 @@ const STOREFRONT = {
 } as const;
 /** Forge's test setting that keeps each fake agent's session working until it is stopped, so a conversation stays open while it is recorded. */
 const FAKE_AGENT_KEEPS_WORKING_VARIABLE = 'FORGE_FAKE_AGENT_KEEPS_WORKING';
-/** Room for the Assistant, both setups' pipeline agents, the product owner giving tickets an entity and the intake's product owner at once. */
+/** Room for the Assistant, both setups' pipeline agents and the intake's product owner at once. */
 const RAISED_CONCURRENCY_LIMIT = 6;
 const EVENTS_LOOKED_AT_MOST = 60;
 /** A one-pixel PNG, a picture the forge takes. */
@@ -78,15 +78,13 @@ const INSTALL_MANIFEST_PATH = ['.forge', 'version.json'] as const;
 /** The forge's own route a verb calls after a write so a pass runs at once; it carries nothing a recording keeps. */
 const NUDGE_PATH = '/api/nudge';
 const PIPELINE_GATE_NAME = 'unit';
-/** Two apps whose layout the pipeline agent reports, so pipeline setup reaches its entities step. */
+/** Two example apps, the repository the pipeline agent reads. */
 const APP_FOLDERS = ['apps/web', 'apps/api'] as const;
-/** The entity whose gate a profile runs. */
-const PROFILED_ENTITY_KEY = 'web';
 const EXAMPLE_GATE = { name: PIPELINE_GATE_NAME, run: 'echo Example gate passed' } as const;
 /** Where in the scratch home the agent's program is pinned to a link to the program found, which is then taken away. */
 const VANISHING_AGENT_PROGRAM_PATH = ['.local', 'bin', 'example-agent'] as const;
-/** The refusal Apply meets while an entity refusal stands. */
-const ENTITY_REFUSALS_STAND = 'entity-refusals-stand';
+/** The refusal Apply meets while a setup question is open. */
+const SETUP_QUESTION_OPEN = 'setup-question-open';
 const PROGRESS_STORE_PATH = ['.forge', 'progress.json'] as const;
 /** A job of an earlier Hephaestus's Assistant, gone from this board, whose turn the left incidents went out in. */
 const ENDED_ASSISTANT_TURN = { jobId: 'J90', chatSequence: 1 } as const;
@@ -115,7 +113,6 @@ let hephaestusUrl = '';
 let bearerToken = '';
 let setupId = '';
 let committedTicketId = '';
-let updateDraftRevision = 0;
 const keptAnswers: KeptAnswer[] = [];
 
 function keep(situation: BoardSituation, callShape: string, answer: HephaestusAnswer | RecordedStream): void {
@@ -238,10 +235,6 @@ function recordOf(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? value as Record<string, unknown> : {};
 }
 
-function standingEntityRefusalsOf(board: Record<string, unknown>): Record<string, unknown>[] {
-  return listOf(recordOf(board['pipelineSetup'])['entityRefusals']);
-}
-
 function applyRefusalCodeOf(board: Record<string, unknown>): unknown {
   return recordOf(recordOf(board['pipelineSetup'])['applyRefusal'])['code'];
 }
@@ -351,14 +344,11 @@ async function draftRevisionAfterEditing(draftRevision: number, edits: readonly 
   return Number(setupOfAnswer(edited)['draftRevision']);
 }
 
-/** The edits that set one app's entity with one gate in its build phase. */
-function appEntityEditsOf(entityKey: string, home: string): Record<string, unknown>[] {
-  return [
-    { target: 'entity', entityKey, value: { kind: 'app', home: [home] } },
-    { target: 'within-entity', entityKey, edit: { target: 'gate', name: PIPELINE_GATE_NAME, value: EXAMPLE_GATE } },
-    { target: 'within-entity', entityKey, edit: { target: 'phase-order', phase: 'build', names: [PIPELINE_GATE_NAME] } },
-  ];
-}
+/** The edits that set one gate in the build phase. */
+const ONE_GATE_EDITS: readonly Record<string, unknown>[] = [
+  { target: 'gate', name: PIPELINE_GATE_NAME, value: EXAMPLE_GATE },
+  { target: 'phase-order', phase: 'build', names: [PIPELINE_GATE_NAME] },
+];
 
 /** Keeps the board as it shows `wanted`, read once the board's event stream brought it there. */
 async function keepTheBoardOnceItShows(situation: BoardSituation, wanted: string, boardShows: (board: Record<string, unknown>) => boolean): Promise<Record<string, unknown>> {
@@ -377,8 +367,8 @@ function agentOf(board: Record<string, unknown>): Record<string, unknown> {
 
 /**
  * Starts pipeline setup with the agent the board offers, which leaves the record at its billing step with no billing chosen, which the
- * recording keeps; chooses the subscription and continues, which launches the pipeline agent; has the layout of both apps found as the
- * pipeline agent reports it, drafts an entity of each app with one gate and applies it.
+ * recording keeps; chooses the subscription and continues, which launches the pipeline agent; has a note of each app found as the pipeline
+ * agent reports it, drafts one gate and applies it.
  */
 async function applyAPipelineOverTheApps(): Promise<void> {
   const boardBeforeTheSetup = await boardOnceItShows('a board with no setup record', (board) => board['pipelineSetup'] === null);
@@ -395,7 +385,7 @@ async function applyAPipelineOverTheApps(): Promise<void> {
   })).toMatchObject({ status: SUCCESS_STATUS });
   for (const appFolder of APP_FOLDERS) {
     const finding = {
-      topic: 'layout', label: `${appFolder} is a stand-alone codebase`, value: appFolder, sourcePaths: [`${appFolder}/package.json`], script: null,
+      topic: 'note', label: `${appFolder} is a stand-alone codebase`, value: appFolder, sourcePaths: [`${appFolder}/package.json`], script: null,
     };
     await scratchForge.runForDocument(repository, ['pipeline', 'finding', firstSetupId, '--json', '--', JSON.stringify(finding)]);
   }
@@ -403,10 +393,7 @@ async function applyAPipelineOverTheApps(): Promise<void> {
     kind: 'pipeline-setup-step', setupId: firstSetupId, step: 'research', move: 'continue'
   })).toMatchObject({ status: SUCCESS_STATUS });
   const firstDraftRevision = 0;
-  const draftRevisionToApply = await draftRevisionAfterEditing(firstDraftRevision, [
-    ...appEntityEditsOf('web', '/apps/web'),
-    ...appEntityEditsOf('api', '/apps/api'),
-  ]);
+  const draftRevisionToApply = await draftRevisionAfterEditing(firstDraftRevision, ONE_GATE_EDITS);
   expect(await sendCommand({
     kind: 'pipeline-apply', setupId: firstSetupId, draftRevision: draftRevisionToApply, resumesBoard: false
   })).toMatchObject({ status: SUCCESS_STATUS });
@@ -414,24 +401,20 @@ async function applyAPipelineOverTheApps(): Promise<void> {
     && appliedPipelineOf(board)['application'] !== null && board['pipelineSetup'] === null);
 }
 
-/** Opens an update of the stored pipeline, whose draft the recording then edits. */
+/** Opens an update of the stored pipeline, whose agent the recording then has ask a question. */
 async function openAnUpdateOfThePipeline(): Promise<void> {
   const update = await sendCommand({ kind: 'pipeline-update-start' });
   expect(update).toMatchObject({ status: SUCCESS_STATUS });
   setupId = String(setupOfAnswer(update)['setupId']);
-  updateDraftRevision = Number(setupOfAnswer(update)['draftRevision']);
 }
 
-/**
- * Moves the update's draft to the second app keeping its own home beside the first one's, which the entities draft keeps with its refusal
- * standing and the forge's fix of it, the second app giving the shared home up, and which Apply refuses while it stands.
- */
-async function leaveTheEntitiesDraftRefused(): Promise<void> {
-  updateDraftRevision = await draftRevisionAfterEditing(updateDraftRevision, [
-    { target: 'entity', entityKey: 'api', value: { kind: 'app', home: ['/apps/api', '/apps/web'] } },
-  ]);
-  await boardOnceItShows('a standing entity refusal with its fix, which Apply refuses', (board) => standingEntityRefusalsOf(board)
-    .some((refusal) => refusal['fix'] !== null) && applyRefusalCodeOf(board) === ENTITY_REFUSALS_STAND);
+/** Has the update's pipeline agent ask a question at the design step, which Apply refuses while it is open. */
+async function leaveTheUpdateWithAnOpenQuestion(): Promise<void> {
+  const question = {
+    step: 'design', question: 'Run the example gate in the merge phase too?', options: ['Yes', 'No'], recommended: ['a'],
+  };
+  await scratchForge.runForDocument(repository, ['pipeline', 'ask', setupId, '--json', '--', JSON.stringify(question)]);
+  await boardOnceItShows('an open setup question, which Apply refuses', (board) => applyRefusalCodeOf(board) === SETUP_QUESTION_OPEN);
 }
 
 beforeAll(async () => {
@@ -484,7 +467,7 @@ afterAll(async () => {
 describe('Example Storefront\'s board, read as the relay reads it', () => {
   test('starts a profile of the draft\'s gate, and streams its output lines', async () => {
     const started = await keepCommand('gate-profile-run', {
-      kind: 'gate-profile-start', setupId, gateName: PIPELINE_GATE_NAME, phase: 'build', entity: PROFILED_ENTITY_KEY
+      kind: 'gate-profile-start', setupId, gateName: PIPELINE_GATE_NAME, phase: 'build'
     });
     expect(started).toMatchObject({ status: SUCCESS_STATUS });
     const board = await boardOnceItShows('a profile run', (shown) => listOf(shown['profileRuns']).length > 0);
@@ -495,9 +478,9 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     keep('gate-profile-run', streamCallShapeOf(profileStreamRequest), { verdict: 'streaming', chunks, ending: 'stays-open' });
   }, STEP_TIMEOUT_MILLISECONDS);
 
-  test('answers its board with a recommended question, an open incident, a default\'s notice, an applied pipeline over entities and an update '
-    + 'draft whose refusal with its fix Apply refuses, and 401 to another token', async () => {
-    await leaveTheEntitiesDraftRefused();
+  test('answers its board with a recommended question, an open incident, a default\'s notice, an applied pipeline and an update whose open '
+    + 'question Apply refuses, and 401 to another token', async () => {
+    await leaveTheUpdateWithAnOpenQuestion();
     const boardRequest = requestOf('GET', forgeEndpointPathOf('board', SUPPORTED_FORGE_VERSION));
     const answer = await realHephaestusFetch().request(boardRequest);
     const board = bodyOf(answer);
@@ -507,14 +490,11 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     expect(listOf(board['escalatedDecisionIds']).length).toBeGreaterThan(0);
     expect(listOf(board['incidents']).length).toBeGreaterThan(0);
     expect(listOf(board['notices']).some((notice) => typeof notice['causeSentence'] === 'string')).toBe(true);
-    expect(standingEntityRefusalsOf(board).some((refusal) => refusal['reason'] === 'equal-homes' && refusal['fix'] !== null)).toBe(true);
-    expect(applyRefusalCodeOf(board)).toBe(ENTITY_REFUSALS_STAND);
-    expect(Object.keys(recordOf(recordOf(board['pipelineSetup'])['draftEntities'])).length).toBeGreaterThan(0);
+    expect(applyRefusalCodeOf(board)).toBe(SETUP_QUESTION_OPEN);
     const appliedPipeline = appliedPipelineOf(board);
     expect(appliedPipeline).toMatchObject({
       readingVerdict: 'readable', contentHash: expect.any(String), fileText: expect.any(String), application: expect.any(Object),
     });
-    expect(Object.keys(recordOf(appliedPipeline['entityPipelines'])).sort()).toEqual(['api', 'web']);
     keep('board-at-work', requestCallShapeOf(boardRequest), answer);
     const wrongTokenRequest = requestOf('GET', forgeEndpointPathOf('board', SUPPORTED_FORGE_VERSION), { bearerToken: WRONG_TOKEN });
     const wrongToken = await realHephaestusFetch().request(wrongTokenRequest);
@@ -571,10 +551,9 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     const picture = await realHephaestusFetch().request(pictureRequest);
     expect(picture).toMatchObject({ status: SUCCESS_STATUS, contentType: 'image/png', bodyBytes: EXAMPLE_PICTURE });
     keep('picture-accepted', requestCallShapeOf(pictureRequest), picture);
-    const intakeProductOwnerIsAtWork = (shown: Record<string, unknown>, job: Record<string, unknown>): boolean => job['role'] === 'product-owner'
-      && job['lastLine'] !== null && job['id'] !== recordOf(shown['entityAssignment'])['jobId'];
-    const board = await boardOnceItShows('the intake\'s product owner at work', (shown) => listOf(shown['jobs']).some((job) => intakeProductOwnerIsAtWork(shown, job)));
-    const jobId = String(listOf(board['jobs']).find((job) => intakeProductOwnerIsAtWork(board, job))?.['id']);
+    const intakeProductOwnerIsAtWork = (job: Record<string, unknown>): boolean => job['role'] === 'product-owner' && job['lastLine'] !== null;
+    const board = await boardOnceItShows('the intake\'s product owner at work', (shown) => listOf(shown['jobs']).some(intakeProductOwnerIsAtWork));
+    const jobId = String(listOf(board['jobs']).find(intakeProductOwnerIsAtWork)?.['id']);
     const jobStreamRequest = streamRequestOf(forgeEndpointPathOf('jobStream', SUPPORTED_FORGE_VERSION, { jobId }));
     const chunks = await historyWithItsFirstEntry(jobStreamRequest);
     keep('intake-conversation', streamCallShapeOf(jobStreamRequest), { verdict: 'streaming', chunks, ending: 'stays-open' });

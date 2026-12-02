@@ -238,7 +238,6 @@ export function exampleDetailBoard(fields: ExampleDetailBoardFields): BoardDocum
           reviewBarPositions: positionsOf((row) => row.reviewOf === ticket.id),
           displayState:       fields.displayStates?.[ticket.id] ?? ticket.status,
           waitingOnTicketIds: fields.waitingOn?.[ticket.id] ?? [],
-          entity:             null,
           stage:              null,
         })),
         epics:        fields.withoutEpics === true ? [] : [...EXAMPLE_EPICS, ...fields.trackEpics ?? []],

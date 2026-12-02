@@ -18,7 +18,7 @@ import { TRACK_MERGE_TICKET_WORDS }            from './TrackMergeTicketWords.ts'
 function controlContextWith(liveHephaestusOf: ControlContext['liveHephaestusOf'], agentAdapter: AgentAdapter): ControlContext {
   return Object.freeze<ControlContext>({
     setupMessageWordingOf:   (message) => PipelineAgentWording.setupMessageWordingOf(message, agentAdapterOfThisProcess().promptFills),
-    mainConstitutionOf:      (rootDirectory: string, constitutionPath?: string) => InstructionFiles.mainConstitutionOf(rootDirectory, mainLineOf(rootDirectory), constitutionPath),
+    mainConstitutionOf:      (rootDirectory: string) => InstructionFiles.mainConstitutionOf(rootDirectory, mainLineOf(rootDirectory)),
     liveHephaestusOf,
     offeredBillingModesOf:   (vendor: string) => AgentBillingUtil.offeredModesOf(agentAdapter, vendor),
     trackMergeTicketWording: TRACK_MERGE_TICKET_WORDS,

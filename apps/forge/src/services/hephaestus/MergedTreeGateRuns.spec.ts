@@ -1,6 +1,6 @@
 /**
  * The merged-tree gate runs beside the drive pass, over a fake run: an ask starts one run and answers `running`, a second ask while it runs
- * starts nothing, a later ask answers the kept outcome, and a changed pipeline or entity set is another run; `settleAtStart` stops the lines
+ * starts nothing, a later ask answers the kept outcome, and a changed pipeline is another run; `settleAtStart` stops the lines
  * an earlier Hephaestus left and removes unfinished runs' folders, and a stopped run keeps no outcome.
  */
 import {
@@ -84,13 +84,12 @@ function runsUnderTest(): RunsUnderTest {
     stopLiveLinesUnder: () => Promise.resolve(),
   });
   const requestOf = (overrides: Partial<MergedTreeGateRunRequest> = {}): MergedTreeGateRunRequest => ({
-    worktreePath:  join(boardFolder, 'worktrees', 'ticket-7'),
-    treeId:        'b'.repeat(40),
-    phase:         'merge',
-    gatedEntities: undefined,
-    stamp:         STAMP,
-    ownerJobId:    'J4',
-    run:           (runFolder, stopSignal) => new Promise<MergedTreeGateRunEnd>((resolve, reject) => {
+    worktreePath: join(boardFolder, 'worktrees', 'ticket-7'),
+    treeId:       'b'.repeat(40),
+    phase:        'merge',
+    stamp:        STAMP,
+    ownerJobId:   'J4',
+    run:          (runFolder, stopSignal) => new Promise<MergedTreeGateRunEnd>((resolve, reject) => {
       fakeRun.started += 1;
       fakeRun.runFolder = runFolder;
       fakeRun.stopSignal = stopSignal;
@@ -159,17 +158,6 @@ describe('an ask', () => {
     expect(subject.runs.gateOf(changedPipeline)).toBe('running');
     expect(subject.fakeRun.started).toBe(2);
     expect(subject.runFolders()).toHaveLength(2);
-  });
-
-  test('another entity set or other entity phase hashes are other run folders', () => {
-    const subject = runsUnderTest();
-    const entityStamp: GateRunStamp = { ...STAMP, entityPhaseHashes: { shop: 'shop-hash' } };
-    subject.runs.gateOf(subject.requestOf({ worktreePath: '/example/one', gatedEntities: ['shop'], stamp: entityStamp }));
-    subject.runs.gateOf(subject.requestOf({ worktreePath: '/example/two', gatedEntities: ['shop', 'tokens'], stamp: entityStamp }));
-    subject.runs.gateOf(subject.requestOf({ worktreePath: '/example/three', gatedEntities: ['shop'], stamp: { ...STAMP, entityPhaseHashes: { shop: 'other-hash' } } }));
-    const folderNames = subject.runFolders();
-    expect(folderNames).toHaveLength(3);
-    expect(new Set(folderNames).size).toBe(3);
   });
 
   test('a run that throws keeps no outcome and wakes nothing, so the next ask runs it again', async () => {

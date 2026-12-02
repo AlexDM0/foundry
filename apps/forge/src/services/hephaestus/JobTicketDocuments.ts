@@ -18,8 +18,7 @@ function ticketDocumentReadingsOf(board: Board, job: Readonly<Job>, ticketId: st
   const loadedRecord = board.ticketDocumentRecordOf(ticketId);
   const role         = documentReadingRoleOf(job);
   if (loadedRecord === null || role === null) return [];
-  const entityKey = board.tickets().find((candidate) => candidate.frontmatter.id === ticketId)?.frontmatter.entity;
-  return TicketDocumentReadingUtil.readingsForRoleOf(loadedRecord, board.pipeline(), role, entityKey);
+  return TicketDocumentReadingUtil.readingsForRoleOf(loadedRecord, board.pipeline(), role);
 }
 
 /** Each document's head as `<kind>:<content hash>`, in pipeline order, as Customs compares them; empty for a ticket without documents. */

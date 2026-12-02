@@ -113,8 +113,6 @@ function ticketOf(ticket: PageTicket, readings: TicketReadings, trackEpicKeys: R
     ...(ticket.commit === undefined ? {} : { commit: ticket.commit }),
     ...(ticket.reason === undefined ? {} : { reason: ticket.reason }),
     ...(ticket.network === undefined ? {} : { network: [...ticket.network] }),
-    ...(ticket.entity === undefined ? {} : { entity: ticket.entity }),
-    ...(ticket.crosses === undefined ? {} : { crosses: [...ticket.crosses] }),
     ...(ticket.introducedBy === undefined ? {} : { introducedBy: ticket.introducedBy }),
     ...(ticket.foundInReview === undefined ? {} : { foundInReview: ticket.foundInReview }),
     ...(ticket.filedByJob === undefined ? {} : { filedByJob: ticket.filedByJob }),
@@ -191,8 +189,6 @@ function ticketFactsOf(facts: PageTicketFacts): BoardPageTicketFactsDocument {
     reviewBarPositions: [...facts.reviewBarPositions],
     displayState:       facts.displayState,
     waitingOnTicketIds: [...facts.waitingOnTicketIds],
-    ...(facts.entity === undefined ? {} : { entity: facts.entity }),
-    ...(facts.stage === undefined ? {} : { stage: { name: facts.stage.name, entity: facts.stage.entity } }),
   };
 }
 

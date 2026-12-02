@@ -3,6 +3,7 @@ import { PIPELINE_SETUP_STEPS }                                from '../../domai
 import type { LogFileProblem, LogListItems, LogRecordProblem } from '../../shared/@types/LogFileProblem.ts';
 import type { BaseStoredFileProblem }                          from '../../shared/@types/StoredFileProblem.ts';
 import { StoredFileProblemWording }                            from '../StoredFileProblemWording.ts';
+import { OLDER_FORMAT_ADVICE }                                 from '../constants/OlderFormatAdvice.ts';
 
 const LIST_ITEMS_TEXT: Readonly<Record<LogListItems, string>> = {
   'ticket-ids':       'ticket ids',
@@ -20,7 +21,7 @@ function recordSentenceOf(problem: BaseStoredFileProblem | LogRecordProblem): st
   switch (problem.code) {
     case 'record-not-an-object':       return 'it is not an object';
     case 'at-not-text':                return 'at is not a string';
-    case 'kind-unknown':               return `kind is ${String(problem.storedValue)}, which is not a kind of log record`;
+    case 'kind-unknown':               return `kind is ${String(problem.storedValue)}, which is not a kind of log record; ${OLDER_FORMAT_ADVICE}`;
     case 'fields-not-an-object':       return 'fields is not an object';
     case 'field-not-text':             return `${problem.field} is not a string`;
     case 'field-blank':                return `${problem.field} is not a text that is not blank`;
@@ -30,6 +31,8 @@ function recordSentenceOf(problem: BaseStoredFileProblem | LogRecordProblem): st
     case 'field-not-a-list':           return `${problem.field} is not a list`;
     case 'field-not-a-list-of':        return `${problem.field} is not a list of ${LIST_ITEMS_TEXT[problem.items]}`;
     case 'field-not-one-of':           return `${problem.field} is ${String(problem.storedValue)}, which is not one of ${problem.allowedValues.join(', ')}`;
+    case 'field-not-one-of-this-release':
+      return `${problem.field} is ${String(problem.storedValue)}, which is not one of ${problem.allowedValues.join(', ')}; ${OLDER_FORMAT_ADVICE}`;
     case 'field-not-an-object':        return `${problem.field} is not an object`;
     case 'model-unknown':              return `${problem.field} is ${String(problem.storedValue)}, which is not a known model`;
     case 'effort-unknown':             return `${problem.field} is ${String(problem.storedValue)}, which is not a known effort`;

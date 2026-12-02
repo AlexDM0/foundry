@@ -11,8 +11,6 @@ import type { Job, JobState, LostLineKind }                      from '../../dom
 import type { LogRecord }                                        from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Pipeline }                                         from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                            from '../../domain/tracker-model/Board.ts';
-import { PipelineUtil }                                          from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import { TicketStageUtil }                                       from '../../domain/tracker-model/utils/TicketStageUtil.ts';
 import { RED_HANDOFF_RESUME_CALL_BUDGET, WIND_DOWN_GRACE_CALLS } from '../../shared/constants/HephaestusLimits.ts';
 import type { BoardTransaction }                                 from '../tracker/BoardTransaction.ts';
 import type {
@@ -29,7 +27,6 @@ import { type BuildJobFrameRequest, BuildJobSessions } from './BuildJobSessions.
 import { GateSettlement }                              from './GateSettlement.ts';
 import { JobGateRuns }                                 from './JobGateRuns.ts';
 import { JobLines }                                    from './JobLines.ts';
-import { JobPipelines }                                from './JobPipelines.ts';
 import { INSTALL_CHILD_FOLDER, JobPreparation }        from './JobPreparation.ts';
 import { JobSandbox }                                  from './JobSandbox.ts';
 import { LineMerge }                                   from './LineMerge.ts';
@@ -58,7 +55,7 @@ function lostLineOf(
 ): LostLineKind | null {
   if (pipeline === null) return null;
   if (job.state === 'preparing' && reading.setup === 'installing') {
-    const installStepLost = JobPipelines.installStepsOf(pipeline, job)
+    const installStepLost = pipeline.prepare
       .some((_step, stepIndex) => JobLines.lineReadsLost(context, job, JobLines.stepFolderOf(INSTALL_CHILD_FOLDER, stepIndex)));
     return installStepLost ? 'install' : null;
   }
@@ -72,13 +69,12 @@ function lostLineOf(
   return null;
 }
 
-/** Read outside the lock, for every live build job; each job reads the gates of its line, a proto-track's set on a track. */
-function observeBuildJobs(context: JobLaunchContext, jobs: readonly Readonly<Job>[], storedPipeline: Readonly<Pipeline> | null): BuildJobObservation[] {
+/** Read outside the lock, for every live build job. */
+function observeBuildJobs(context: JobLaunchContext, jobs: readonly Readonly<Job>[], pipeline: Readonly<Pipeline> | null): BuildJobObservation[] {
   return jobs.filter(WorktreeJobs.isWorktreeJob).map((job) => {
-    const pipeline = JobPipelines.lineGatePipelineOfJob(storedPipeline, job, context.branchNames.trackBranchPrefix);
     const liveness = context.boardChildren.livenessOf(WorktreeJobs.jobFolderOf(context.workspace, job), job.childInstance);
     const { setup, installStepRuns } = job.state === 'preparing'
-      ? JobPreparation.setupReadingOf(context, job, JobPipelines.installStepsOf(pipeline, job), JobPipelines.installEntityOf(pipeline, job))
+      ? JobPreparation.setupReadingOf(context, job, pipeline?.prepare ?? [])
       : { setup: 'installed' as const, installStepRuns: [] };
     const gate: GateProgress = job.state === 'gating' && pipeline !== null ? JobGateRuns.gateProgressOf(context, job, pipeline) : { verdict: 'pending' };
     const targetCatchUp: TargetCatchUp = setup === 'installed' ? TargetCatchUps.targetCatchUpOf(context, job, pipeline) : { verdict: 'not-checked' };
@@ -112,16 +108,10 @@ function answeredWaiverTreesOf(context: JobLaunchContext, jobs: readonly Readonl
   return new Map(answeredReviews.map((job) => [job.id, WorktreeJobs.treeOf(WorktreeJobs.worktreeOf(context.workspace, job))]));
 }
 
-/** A reviewer's bar: its round, and on a forge with entities its stage, named by the review of the stage's entity, else of the ticket's own. */
+/** A reviewer's bar: its round, named by the pipeline's review. */
 function reviewBarRequestOf(board: Board, job: Readonly<Job>): ReviewBarRequest {
-  const stage    = TicketStageUtil.stageOfJob(job);
-  const pipeline = board.pipeline();
-  const review   = stage === null || pipeline === null
-    ? board.ticketPipelineOf(WorktreeJobs.ticketIdOf(job))?.review
-    : PipelineUtil.pipelineOfEntity(pipeline, stage.entity)?.review;
-  return {
-    round: job.attempt, owner: job.id, ...(review?.name === undefined ? {} : { label: review.name }), ...(stage === null ? {} : { stage })
-  };
+  const review = board.pipeline()?.review;
+  return { round: job.attempt, owner: job.id, ...(review?.name === undefined ? {} : { label: review.name }) };
 }
 
 /** A track-merge ticket's build: its line merge of the main line comes before its install and its builder. */
@@ -312,11 +302,10 @@ async function runBuildJobEffects(context: JobLaunchContext, board: Board, obser
     boardChildren: context.boardChildren, trackerDirectory: context.workspace.trackerDirectory, agentAdapter: context.agentAdapter, windDownMessage: context.windDownMessage,
   };
   for (const job of board.jobs().filter(WorktreeJobs.isWorktreeJob)) {
-    const pipeline = board.lineGatePipelineOf(WorktreeJobs.ticketIdOf(job));
+    const pipeline = board.pipeline();
     const linesMaySpawn = pipeline !== null && !(STATES_A_LINE_IS_LOST_IN.includes(job.state) && board.lostLineAwaitsResume(job));
     if (job.state === 'preparing') {
       const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
-      JobPreparation.startAfreshInTheNewEntity(context, board, job, jobFolder);
       const worktreeIsReady = JobPreparation.prepareWorktree(context, board, job, jobFolder);
       const unnormalised = existsSync(join(jobFolder, JOB_FILES.worktreeUnnormalised));
       const mergesMain = mergesMainIn(board, job);

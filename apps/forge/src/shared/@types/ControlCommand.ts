@@ -10,7 +10,6 @@ import type { GatePhase }                                       from '../../doma
 import type { JobStopMode, PictureReference }                   from '../../domain/tracker-model/@types/Job.ts';
 import type { OptionNote }                                      from '../../domain/tracker-model/@types/OptionConsequences.ts';
 import type {
-  EntityKey,
   PipelineAgent,
   PipelineApproval,
   PipelineBilling,
@@ -108,8 +107,6 @@ export type ControlCommand =
     network:        string[];
     introducedBy:   string | null;
     foundInReview:  string | null;
-    /** The key of the entity whose pipeline builds the ticket, in a forge with entities; absent files it with none. */
-    entity?:        string;
     /** Null files the ticket template's body. */
     bodyText:       string | null;
     /** Set only by `Bouncer`'s admission of a relayed filing, never by a request: a request carrying it is refused. */
@@ -143,11 +140,6 @@ export type ControlCommand =
   | { kind: 'incident-note'; incidentId: string; text: string }
   | { kind: 'incident-escalate'; incidentId: string }
   | { kind: 'ticket-network'; ticketReference: string; domains: string[] }
-  /**
-   * The entity a ticket is built in, with why. Relayed by a product owner without `jobId`: the role policy stamps its own job, and the log
-   * names the product owner as the one who assigned it; without one it is User's own command.
-   */
-  | { kind: 'ticket-entity'; ticketReference: string; entity: string; reason: string; jobId?: string }
   /** Sets the line of tickets no agent has picked up: the main line, an existing track or a proposed new track. */
   | { kind: 'ticket-track-set'; ticketReferences: string[]; line: TicketLineChoice }
   | { kind: 'track-merge-to-main'; epicKey: string }
@@ -192,19 +184,13 @@ export type ControlCommand =
   | { kind: 'job-message'; jobId: string; text: string; pictures?: PictureReference[]; incidentId?: string }
   /** With pictures the text may be blank. */
   | { kind: 'intake-start'; text: string; pictures?: PictureReference[] }
-  /** `entity` or `track` names the level the session advises on, an entity or a proto-track of the stored pipeline; absent is the forge. */
-  | { kind: 'pipeline-agent-advise'; entity?: EntityKey; track?: string }
+  | { kind: 'pipeline-agent-advise' }
   /** Relayed by a product owner without `jobId`: the role policy stamps its own job, from the Hatch folder. */
   | { kind: 'intake-close'; jobId?: string; proposedDraftSets: string[][] }
   /** The product owner's short title for its intake; relayed without `jobId` like `intake-close`. */
   | { kind: 'intake-title'; jobId?: string; title: string }
   /** An agent's notes for the options of the question it asks next; relayed without `jobId`, the role policy stamps its own job. */
   | { kind: 'question-options'; jobId?: string; question: string; options: OptionNote[] }
-  /**
-   * A build job's need for another entity: that entity, a title and the body of the ticket it becomes, with a numbered `## Acceptance` that
-   * holds the intended use and a `## Brief`. Relayed by the builder without `jobId`: the role policy stamps its own job.
-   */
-  | { kind: 'need-declare'; jobId?: string; entity: EntityKey; title: string; bodyText: string }
   | { kind: 'concurrency-set'; limit: number }
   /** Machine-wide, never a board change: Hephaestus writes `<monitor>/machine-limits.json`; applied to a board it is refused as runtime only. */
   | { kind: 'machine-agent-limit-set'; limit: number }
@@ -242,24 +228,15 @@ export type ControlCommand =
     revision:     number;
     markdown?:    string;
     draftedFrom?: ConstitutionSources;
-    /** The entity whose constitution it edits; absent is the forge's. */
-    entity?:      EntityKey;
   }
-  /** Opens an update record on the stored pipeline; `entity` or `track` names the level it opens at; absent is the forge. */
-  | { kind: 'pipeline-update-start'; entity?: EntityKey; track?: string }
-  /**
-   * Typed edits, each addressed by its target. `isACopy`: the edits copy one entity's settings to others, and the set is stored under one
-   * `batch` that can be undone at once.
-   */
-  | { kind: 'pipeline-draft-edit'; setupId: string; draftRevision: number; edits: readonly PipelineDraftEdit[]; isACopy?: true }
-  /** `wholeBatch`: every edit of the copy that `editId` belongs to, at `editId`'s level, that still stands is undone at once, as one set. */
-  | { kind: 'pipeline-draft-undo'; setupId: string; editId: string; wholeBatch?: true }
+  /** Opens an update record on the stored pipeline. */
+  | { kind: 'pipeline-update-start' }
+  /** Typed edits, each addressed by its target. */
+  | { kind: 'pipeline-draft-edit'; setupId: string; draftRevision: number; edits: readonly PipelineDraftEdit[] }
+  | { kind: 'pipeline-draft-undo'; setupId: string; editId: string }
   | { kind: 'pipeline-draft-discard'; setupId: string }
-  /**
-   * User's press: one gate in one phase, from the open setup's draft, or with `setupId` `null` from the stored pipeline; on a forge over
-   * entities, the gate of the `entity` named; with `track`, the gate of that proto-track's set.
-   */
-  | { kind: 'gate-profile-start'; setupId: string | null; gateName: string; phase: GatePhase; entity?: EntityKey; track?: string }
+  /** User's press: one gate in one phase, from the open setup's draft, or with `setupId` `null` from the stored pipeline. */
+  | { kind: 'gate-profile-start'; setupId: string | null; gateName: string; phase: GatePhase }
   | { kind: 'gate-profile-stop'; profileRunId: string }
   /** Stage 1 of an Apply of the draft at `draftRevision`; `resumesBoard` resumes a paused board once the pipeline is stored. */
   | { kind: 'pipeline-apply'; setupId: string; draftRevision: number; resumesBoard: boolean }
@@ -267,16 +244,15 @@ export type ControlCommand =
   /** User's press: Hephaestus runs the gates the draft changes or adds twice, in a fresh worktree of main, and tells the agent. */
   | { kind: 'pipeline-check'; setupId: string }
   /**
-   * The pipeline agent's moves on the setup record it serves. Relayed without `jobId`, `setupId` or `entity`: the role policy stamps its
-   * own job, that job's setup and, for the session of one entity, that entity, from the Hatch folder and the record.
+   * The pipeline agent's moves on the setup record it serves. Relayed without `jobId` or `setupId`: the role policy stamps its own job and
+   * that job's setup, from the Hatch folder and the record.
    */
-  | ({ kind: 'pipeline-finding-record'; jobId?: string; setupId?: string; entity?: EntityKey } & ResearchFindingRecording)
+  | ({ kind: 'pipeline-finding-record'; jobId?: string; setupId?: string } & ResearchFindingRecording)
   /** `options` are the option texts in letter order, `a` first; `recommended` their letters. */
   | {
     kind:        'pipeline-question-ask';
     jobId?:      string;
     setupId?:    string;
-    entity?:     EntityKey;
     step:        SetupQuestionStep;
     subject:     SetupQuestionSubject | null;
     question:    string;
@@ -287,11 +263,11 @@ export type ControlCommand =
   }
   /** The whole document each time, never a section; `sources` name the lines a source stands behind. */
   | {
-    kind: 'pipeline-constitution-draft'; jobId?: string; setupId?: string; entity?: EntityKey; markdown: string; sources: SourceAnnotation[]
+    kind: 'pipeline-constitution-draft'; jobId?: string; setupId?: string; markdown: string; sources: SourceAnnotation[]
   }
-  | { kind: 'pipeline-draft-propose'; jobId?: string; setupId?: string; entity?: EntityKey; edits: ProposedFieldEdit[] }
+  | { kind: 'pipeline-draft-propose'; jobId?: string; setupId?: string; edits: ProposedFieldEdit[] }
   /** The agent's suggestion that User may continue the step; it never moves a step. */
-  | { kind: 'pipeline-step-ready'; jobId?: string; setupId?: string; entity?: EntityKey; step: SetupQuestionStep }
+  | { kind: 'pipeline-step-ready'; jobId?: string; setupId?: string; step: SetupQuestionStep }
   /** With merge approval on: User's accept of a ticket waiting for merge, refused unless git predicts a clean merge into its target. */
   | { kind: 'merge-accept'; ticketReference: string }
   /** With merge approval on: the target merged into the ticket's worktree in the hold, with no Airlock; a conflict is aborted. */

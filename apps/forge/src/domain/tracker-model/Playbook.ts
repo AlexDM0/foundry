@@ -15,9 +15,7 @@ import type {
 } from './@types/Job.ts';
 import type { LifecycleLimits, LifecycleThresholds } from './@types/LifecycleLimits.ts';
 import type { LogRecord }                            from './@types/LogRecord.ts';
-import type { EntityKey }                            from './@types/Pipeline.ts';
 import type { PlaybookObservations, PlaybookStep }   from './@types/PlaybookStep.ts';
-import type { TicketStage, TicketStageName }         from './@types/Task.ts';
 import type { TicketPriority, TicketStatus }         from './@types/Ticket.ts';
 import type {
   DocumentStanding,
@@ -29,18 +27,16 @@ import type { TicketLine, TrackMergeKind }                                      
 import type { HephaestusState }                                                                  from './@types/TrackerProgress.ts';
 import { CRASH_INTERRUPTION_CAUSES, FORCED_STOP_REFUSED_INTERRUPTION, HANDOFF_RED_INTERRUPTION } from './constants/JobStates.ts';
 import { RESUME_POLICY_OF_CAUSE, type ResumePolicy }                                             from './constants/ResumePolicy.ts';
-import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP, TICKET_STATUSES_THAT_CLOSE_A_TICKET }           from './constants/Statuses.ts';
+import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }                                                from './constants/Statuses.ts';
 import { ConcurrencyUtil }                                                                       from './utils/ConcurrencyUtil.ts';
 import { DocumentAgentJobUtil }                                                                  from './utils/DocumentAgentJobUtil.ts';
 import { FailedPassUtil }                                                                        from './utils/FailedPassUtil.ts';
-import { LaunchSlotUtil }                                                                        from './utils/LaunchSlotUtil.ts';
 import { TicketDefaultsUtil }                                                                    from './utils/TicketDefaultsUtil.ts';
 import type { DependencyStanding }                                                               from './utils/TicketDependencyUtil.ts';
 import { TicketDependencyUtil }                                                                  from './utils/TicketDependencyUtil.ts';
 import { TicketDocumentStandingUtil }                                                            from './utils/TicketDocumentStandingUtil.ts';
 import { TicketDocumentVersionUtil }                                                             from './utils/TicketDocumentVersionUtil.ts';
 import { TicketLineUtil }                                                                        from './utils/TicketLineUtil.ts';
-import { TicketStageUtil }                                                                       from './utils/TicketStageUtil.ts';
 
 export interface PlaybookTicket {
   id:           string;
@@ -50,25 +46,18 @@ export interface PlaybookTicket {
   hold?:        string;
   /** Where it lands, derived from its epics and their track marks. */
   line:         TicketLine;
-  /** Present on a track-merge ticket, which builds and is reviewed with no entity. */
+  /** Present on a track-merge ticket, which is always reviewed. */
   trackMerge?:  TrackMergeKind;
   /** A passed review queued it to land: it waits for its Airlock, never for another review. */
   mergeQueued?: boolean;
-  /** The job that filed it; a need's ticket names the build job of the ticket that waits on it. */
+  /** The job that filed it. */
   filedByJob?:  string;
-  /** On a pipeline with entities: the entity it belongs to, whose build and review its jobs run while it crosses into no package. */
-  entity?:      string;
-  /** The stage its row stores once it crosses into a whitelisted package: its next launch comes from the stage, not from its status. */
-  stage?:       TicketStage;
 }
 
 /** The decisions naming a ticket that hold every launch on it until User answers. */
 const TICKET_HOLDING_DECISION_KINDS: readonly Decision['kind'][] = [
-  'waiver', 'branch-touches-agent-config', 'forced-stop-refused', 'budget-reached', 'need-for-root', 'need-closes-circle', 'need-abandoned', 'work-in-other-entity'
+  'waiver', 'branch-touches-agent-config', 'forced-stop-refused', 'budget-reached'
 ];
-
-/** The decisions a crossing ticket's package stages open, which hold it the same way. */
-const CROSSING_HOLDING_DECISION_KINDS: readonly Decision['kind'][] = ['package-refused', 'second-return', 'dependent-broken', 'whitelist-removed-mid-crossing'];
 
 /** What a job that waits to run again waits for; `nothing` is a job that resumes by itself at the next pass. */
 export type ResumeWait = 'instruction' | 'answer' | 'decision' | 'nothing' | 'never';
@@ -88,15 +77,6 @@ export interface PlaybookFacts {
   assistantIsOn:               boolean;
   /** The pipeline has a `review` phase; without one no reviewer is ever launched, and a gated build queues to merge. */
   reviewIsSet:                 boolean;
-  /**
-   * The pipeline names entities: a ticket with an unsettled dependency launches nothing whatever its status, and a need's ticket runs at
-   * the highest priority of the tickets that wait on it.
-   */
-  pipelineHasEntities:         boolean;
-  /** The entities whose own pipeline has a `review` phase: only these launch a reviewer for a review stage of a crossing ticket. */
-  entitiesWithReview:          readonly string[];
-  /** Each entity's cap: the most of its jobs that hold a slot at once, under `concurrencyLimit`. An entity without one has the board's limit alone. */
-  concurrencyByEntity:         Readonly<Record<EntityKey, number>>;
   /** The spec and plan of each ticket in the spec-then-plan route, as their agents' launches read them; absent reads as none. */
   ticketDocuments?:            readonly PlaybookTicketDocuments[];
   observations:                PlaybookObservations;
@@ -140,16 +120,8 @@ const VERIFIED_OUTCOMES: readonly LoggedJobOutcome[] = ['built', 'reviewed', 'ro
 
 const PRIORITY_RANK: Readonly<Record<TicketPriority, number>> = { high: 0, normal: 1, low: 2 };
 
-/**
- * Within a priority rank a review goes first (it holds finished work), then the next build stage of a ticket between stages, so started
- * work finishes first, then a rebuild, then a ready build.
- */
-const WORK_PHASE_RANK = {
-  review: 0, stage: 1, rebuild: 2, build: 3
-} as const;
-
-/** The stages of a crossing ticket a reviewer runs; a builder runs every other one. */
-const REVIEW_STAGE_NAMES: readonly TicketStageName[] = ['package-review', 'review'];
+/** Within a priority rank a review goes first (it holds finished work), so started work finishes first, then a rebuild, then a ready build. */
+const WORK_PHASE_RANK = { review: 0, rebuild: 1, build: 2 } as const;
 
 type WorkPhase = keyof typeof WORK_PHASE_RANK;
 
@@ -167,14 +139,6 @@ interface JobLaunch {
   role:      JobRole | null;
   ticketIds: readonly string[];
   attempt:   number;
-  entity?:   string;
-  stage?:    number;
-}
-
-/** What a launch on a pipeline with entities names: the entity whose stage the job runs, and the stage's number. */
-interface LaunchStage {
-  entity: string;
-  stage:  number;
 }
 
 type JobLaunchesByJobId = ReadonlyMap<string, JobLaunch>;
@@ -208,10 +172,10 @@ function jobLaunchesByJobIdOf(logRecords: readonly LogRecord[]): JobLaunchesByJo
   for (const record of logRecords) {
     if (record.kind !== 'job-launched') continue;
     const {
-      kind, role, ticketIds, attempt, entity, stage
+      kind, role, ticketIds, attempt
     } = record.fields;
     launches.set(record.jobId, {
-      kind, role, ticketIds, attempt, ...(entity === undefined ? {} : { entity }), ...(stage === undefined ? {} : { stage })
+      kind, role, ticketIds, attempt
     });
   }
   return launches;
@@ -289,28 +253,6 @@ function nextReviewRoundOf(ticketId: string, facts: IndexedLog): number {
   return grantedRounds + 1;
 }
 
-/**
- * The round of a review stage's next pass: one past the rounds that the ticket's reviews of the same entity and stage were granted. Rounds
- * are numbered per stage, so another stage's review never counts, and kept when the ticket returns to the stage.
- */
-function nextStageReviewRoundOf(ticketId: string, launchStage: LaunchStage, facts: IndexedLog): number {
-  const launches = facts.launchesByJobId;
-  const stageKey = FailedPassUtil.stageKeyOf(launchStage);
-  let stageRoundsGranted = 0;
-  for (const record of facts.logRecords) {
-    if (record.kind === 'tracker-cleared') stageRoundsGranted = 0;
-    if (record.kind !== 'job-ended' || record.fields.outcome !== 'round-granted') continue;
-    const launch = launches.get(record.jobId);
-    if (launch?.kind === 'review' && launch.ticketIds.includes(ticketId) && FailedPassUtil.stageKeyOf(launch) === stageKey) stageRoundsGranted += 1;
-  }
-  return stageRoundsGranted + 1;
-}
-
-/** The ticket's newest build launch, whose entity and stage a returning builder's cycle runs in. */
-function newestBuildLaunchOf(ticketId: string, facts: IndexedLog): JobLaunch | undefined {
-  return [...facts.launchesByJobId.values()].findLast((launch) => launch.kind === 'build' && launch.ticketIds.includes(ticketId));
-}
-
 /** Zero for a ticket no build job was launched for. */
 function lastBuildAttemptOf(ticketId: string, facts: IndexedLog): number {
   const buildAttempts = [...facts.launchesByJobId.values()]
@@ -323,14 +265,11 @@ interface HandoffCycle {
   kind:      JobKind;
   ticketIds: readonly string[];
   attempt:   number;
-  entity?:   string;
-  stage?:    number;
 }
 
 /**
  * The resumes of a handoff cycle, across fresh sessions that took over one the vendor could not resume: its red-handoff resumes and, for
- * a build cycle, each later review of its tickets that did not hold, since the builder is resumed with that review's findings. A package
- * review counts only against the package's own builder.
+ * a build cycle, each later review of its tickets that did not hold, since the builder is resumed with that review's findings.
  */
 function handoffCycleResumesOf(cycle: HandoffCycle, logRecords: readonly LogRecord[]): number {
   return handoffCycleResumesWith(cycle, logRecords, jobLaunchesByJobIdOf(logRecords));
@@ -340,8 +279,7 @@ function handoffCycleResumesWith(cycle: HandoffCycle, logRecords: readonly LogRe
   const ticketKey = [...cycle.ticketIds].sort().join(',');
   const inTheCycle = (jobId: string): boolean => {
     const launch = launches.get(jobId);
-    return launch !== undefined && launch.kind === cycle.kind && launch.attempt === cycle.attempt && [...launch.ticketIds].sort().join(',') === ticketKey
-      && FailedPassUtil.stageKeyOf(launch) === FailedPassUtil.stageKeyOf(cycle);
+    return launch !== undefined && launch.kind === cycle.kind && launch.attempt === cycle.attempt && [...launch.ticketIds].sort().join(',') === ticketKey;
   };
   let cycleBegan = false;
   let resumes = 0;
@@ -349,8 +287,7 @@ function handoffCycleResumesWith(cycle: HandoffCycle, logRecords: readonly LogRe
     if (record.kind === 'job-launched' && inTheCycle(record.jobId)) cycleBegan = true;
     if (record.kind === 'job-resumed' && record.fields.cause === HANDOFF_RED_INTERRUPTION && inTheCycle(record.jobId)) resumes += 1;
     const endedReview = record.kind === 'job-ended' && record.fields.outcome === 'does-not-hold' ? launches.get(record.jobId) : undefined;
-    const reviewOfTheCycle = endedReview?.kind === 'review' && endedReview.ticketIds.some((ticketId) => cycle.ticketIds.includes(ticketId))
-      && (cycle.entity === undefined || endedReview.entity === undefined || endedReview.entity === cycle.entity);
+    const reviewOfTheCycle = endedReview?.kind === 'review' && endedReview.ticketIds.some((ticketId) => cycle.ticketIds.includes(ticketId));
     if (cycleBegan && cycle.kind === 'build' && reviewOfTheCycle) resumes += 1;
   }
   return resumes;
@@ -376,22 +313,6 @@ function builderReturnsFromReview(ticketId: string, facts: IndexedLog): boolean 
   return returns;
 }
 
-/**
- * The ticket's newest ended build job declared needs: once they are settled, the stage that declared them runs again in the same attempt.
- * An unhold since then starts a fresh attempt instead.
- */
-function builderReturnsFromItsNeeds(ticketId: string, facts: IndexedLog): boolean {
-  const launches = facts.launchesByJobId;
-  let returns = false;
-  for (const record of facts.logRecords) {
-    if (record.kind === 'ticket-unheld' && record.ticketId === ticketId) returns = false;
-    if (record.kind !== 'job-ended') continue;
-    const launch = launches.get(record.jobId);
-    if (launch?.kind === 'build' && launch.ticketIds.includes(ticketId)) returns = record.fields.outcome === 'needs-declared';
-  }
-  return returns;
-}
-
 /** The ticket's newest ended build job was replaced while interrupted on a red handoff: its fresh successor keeps the attempt. */
 function redHandoffCarriesOver(ticketId: string, facts: IndexedLog): boolean {
   const launches = facts.launchesByJobId;
@@ -407,13 +328,9 @@ function redHandoffCarriesOver(ticketId: string, facts: IndexedLog): boolean {
   return carriesOver;
 }
 
-/**
- * A fresh build is one attempt past the last; a red handoff's successor, a builder a review sent back, or a builder whose needs are settled
- * keeps the last attempt.
- */
+/** A fresh build is one attempt past the last; a red handoff's successor or a builder a review sent back keeps the last attempt. */
 function nextBuildOf(ticket: Pick<PlaybookTicket, 'id' | 'status'>, facts: IndexedLog): { attempt: number; carriesOver: boolean } {
-  const returnsToTheBuilder = builderReturnsFromReview(ticket.id, facts) || builderReturnsFromItsNeeds(ticket.id, facts);
-  const carriesOver = redHandoffCarriesOver(ticket.id, facts) || (ticket.status === 'in-progress' && returnsToTheBuilder);
+  const carriesOver = redHandoffCarriesOver(ticket.id, facts) || (ticket.status === 'in-progress' && builderReturnsFromReview(ticket.id, facts));
   return { attempt: lastBuildAttemptOf(ticket.id, facts) + (carriesOver ? 0 : 1), carriesOver };
 }
 
@@ -444,7 +361,6 @@ function ticketIsHeld(ticket: PlaybookTicket, facts: PlaybookFacts): boolean {
   if (ticket.hold !== undefined || ticket.mergeQueued === true) return true;
   if (facts.observations.ticketIdsTouchingAgentConfig.includes(ticket.id)) return true;
   if (facts.decisions.some((decision) => TICKET_HOLDING_DECISION_KINDS.includes(decision.kind) && decision.ticketIds.includes(ticket.id))) return true;
-  if (facts.decisions.some((decision) => CROSSING_HOLDING_DECISION_KINDS.includes(decision.kind) && decision.ticketIds.includes(ticket.id))) return true;
   // A question whose job ended holds its ticket until answered, whatever else holds it, so no fresh agent races the answer.
   if (facts.decisions.some((decision) => decision.kind === 'agent-question' && decision.jobId === null && decision.ticketIds.includes(ticket.id))) return true;
   return facts.incidents.some((incident) => incident.ticketIds.includes(ticket.id));
@@ -613,14 +529,7 @@ function crashBoundStepsOf(facts: IndexedPlaybookFacts, limits: LifecycleLimits,
 /** A builder a review sent back past its cycle's resumes is never resumed again: the review that did not hold is one past the last. */
 function reviewResumesAreSpent(ticket: PlaybookTicket, facts: IndexedPlaybookFacts, limits: LifecycleLimits): boolean {
   if (ticket.status !== 'in-progress' || !builderReturnsFromReview(ticket.id, facts)) return false;
-  const newestBuild = newestBuildLaunchOf(ticket.id, facts);
-  const cycle: HandoffCycle = {
-    kind:      'build',
-    ticketIds: [ticket.id],
-    attempt:   lastBuildAttemptOf(ticket.id, facts),
-    ...(newestBuild?.entity === undefined ? {} : { entity: newestBuild.entity }),
-    ...(newestBuild?.stage === undefined ? {} : { stage: newestBuild.stage }),
-  };
+  const cycle: HandoffCycle = { kind: 'build', ticketIds: [ticket.id], attempt: lastBuildAttemptOf(ticket.id, facts) };
   return handoffCycleResumesWith(cycle, facts.logRecords, facts.launchesByJobId) > limits.RED_HANDOFF_RESUMES_BEFORE_PARKING;
 }
 
@@ -645,121 +554,13 @@ function jobLostStepsOf(facts: IndexedPlaybookFacts, limits: LifecycleLimits): P
     }));
 }
 
-/**
- * The tickets filed for the needs that `ticket` declared: each one it waits on that a job of its own filed. A worker's finding waits on its
- * finder instead, so it is never one.
- */
-function needTicketIdsOf(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): string[] {
-  return (ticket.dependsOn ?? []).filter((dependencyId) => {
-    const filedByJob = facts.ticketById.get(dependencyId)?.filedByJob;
-    return filedByJob !== undefined && (facts.launchesByJobId.get(filedByJob)?.ticketIds.includes(ticket.id) ?? false);
-  });
-}
-
-function ticketIsClosed(ticket: PlaybookTicket): boolean {
-  return TICKET_STATUSES_THAT_CLOSE_A_TICKET.includes(ticket.status);
-}
-
-/**
- * The rank a ticket launches at. On a pipeline with entities a need's ticket takes the highest priority of itself and every open ticket
- * that waits on it, also through a need of a need, so raising a waiting ticket raises its needs at the next pass.
- */
-function launchRankOf(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): number {
-  const ownRank = PRIORITY_RANK[TicketDefaultsUtil.ticketPriorityOf(ticket)];
-  if (!facts.pipelineHasEntities) return ownRank;
-  const rankedTicketIds = new Set([ticket.id]);
-  const waitersOf = (needTicketId: string): PlaybookTicket[] => facts.tickets.filter((waiter) => !ticketIsClosed(waiter) && !rankedTicketIds.has(waiter.id)
-    && needTicketIdsOf(waiter, facts).includes(needTicketId));
-  let rank = ownRank;
-  let needTicketIds = [ticket.id];
-  while (needTicketIds.length > 0) {
-    const waiters = needTicketIds.flatMap(waitersOf);
-    for (const waiter of waiters) {
-      rankedTicketIds.add(waiter.id);
-      rank = Math.min(rank, PRIORITY_RANK[TicketDefaultsUtil.ticketPriorityOf(waiter)]);
-    }
-    needTicketIds = waiters.map((waiter) => waiter.id);
-  }
-  return rank;
-}
-
-/** On a pipeline with entities a need's ticket abandoned no longer holds the ticket that waits on it: the dependency drops and User decides. */
-function abandonedNeedStepsOf(facts: IndexedPlaybookFacts): PlaybookStep[] {
-  if (!facts.pipelineHasEntities) return [];
-  return facts.tickets.filter((ticket) => !ticketIsClosed(ticket)).flatMap((ticket) => needTicketIdsOf(ticket, facts)
-    .filter((needTicketId) => facts.statusById.get(needTicketId) === 'abandoned')
-    .map((needTicketId): PlaybookStep => ({ kind: 'release-abandoned-need', ticketId: ticket.id, needTicketId })));
-}
-
-/**
- * A need's ticket settles where the stage it reruns merges first, the declaring ticket's landing target: at delivery, or at its landing on
- * the declaring ticket's own track.
- */
-function needSettlesFor(needTicketId: string, ticket: PlaybookTicket, facts: IndexedPlaybookFacts): boolean {
-  const need = facts.ticketById.get(needTicketId);
-  if (need === undefined) return false;
-  return need.status === 'delivered' || (need.status === 'reviewed' && need.line.kind === 'track' && TicketLineUtil.linesAreTheSame(need.line, ticket.line));
-}
-
-/** On a pipeline with entities: a dependency is unsettled, or a need's ticket has not settled. */
-function waitsOnADependency(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): boolean {
-  if (TicketDependencyUtil.unsettledDependenciesOf(ticket.dependsOn ?? [], facts.standingById, ticket.line).length > 0) return true;
-  return needTicketIdsOf(ticket, facts).some((needTicketId) => !needSettlesFor(needTicketId, ticket, facts));
-}
-
-/**
- * The stage a launch of a ticket that crosses into no package runs: its own entity's build (stage 1) or review (stage 5). Nothing on a forge
- * without entities, whose launch names no stage.
- */
-function ownEntityLaunchStageOf(ticket: PlaybookTicket, facts: IndexedPlaybookFacts, stageName: 'build' | 'review'): Partial<LaunchStage> {
-  if (!facts.pipelineHasEntities || ticket.entity === undefined) return {};
-  return { entity: ticket.entity, stage: TicketStageUtil.stageNumberOf(stageName) };
-}
-
-/**
- * A ticket whose row stores a stage launches that stage's job whatever its status, a review stage only for an entity with a review phase.
- * Its attempt is read as any build's, its round within its stage.
- */
-function stageCandidateOf(ticket: PlaybookTicket, stage: TicketStage, facts: IndexedPlaybookFacts): Candidate | null {
-  const launchStage: LaunchStage = { entity: stage.entity, stage: TicketStageUtil.stageNumberOf(stage.name) };
-  const { base, target } = lineBranchesOf(ticket, facts.observations);
-  if (REVIEW_STAGE_NAMES.includes(stage.name)) {
-    if (!facts.entitiesWithReview.includes(stage.entity)) return null;
-    return {
-      ticket,
-      phase: 'review',
-      step:  {
-        kind: 'launch-review', ticketId: ticket.id, round: nextStageReviewRoundOf(ticket.id, launchStage, facts), target, ...launchStage
-      }
-    };
-  }
-  return {
-    ticket,
-    phase: 'stage',
-    step:  {
-      kind: 'launch-build', ticketId: ticket.id, attempt: nextBuildOf(ticket, facts).attempt, base, target, ...launchStage
-    }
-  };
-}
-
-/**
- * A track-merge ticket is always reviewed. On a pipeline with entities a ticket is reviewed when its entity has a review phase; on any
- * other, when the pipeline has one.
- */
+/** A track-merge ticket is always reviewed; any other is when the pipeline has a review phase. */
 function reviewIsSetFor(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): boolean {
-  if (ticket.trackMerge !== undefined) return true;
-  if (!facts.pipelineHasEntities || ticket.entity === undefined) return facts.reviewIsSet;
-  return facts.entitiesWithReview.includes(ticket.entity);
+  return ticket.trackMerge !== undefined || facts.reviewIsSet;
 }
 
 function candidateOf(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): Candidate | null {
   if (ticket.status !== 'in-review' && ticket.status !== 'in-progress' && ticket.status !== 'committed') return null;
-  // On a pipeline with entities a ticket builds only in its entity's pipeline, and a started one also waits for its dependencies and needs.
-  // A track-merge ticket is of no entity: a merge of main touches every entity, and no entity owns it.
-  const buildsInAnEntity = facts.pipelineHasEntities && ticket.trackMerge === undefined;
-  if (buildsInAnEntity && ticket.entity === undefined) return null;
-  if (buildsInAnEntity && waitsOnADependency(ticket, facts)) return null;
-  if (buildsInAnEntity && ticket.stage !== undefined && ticket.status !== 'committed') return stageCandidateOf(ticket, ticket.stage, facts);
   const { base, target } = lineBranchesOf(ticket, facts.observations);
   if (ticket.status === 'in-review') {
     if (!reviewIsSetFor(ticket, facts)) return null;
@@ -767,7 +568,7 @@ function candidateOf(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): Candi
       ticket,
       phase: 'review',
       step:  {
-        kind: 'launch-review', ticketId: ticket.id, round: nextReviewRoundOf(ticket.id, facts), target, ...ownEntityLaunchStageOf(ticket, facts, 'review')
+        kind: 'launch-review', ticketId: ticket.id, round: nextReviewRoundOf(ticket.id, facts), target
       }
     };
   }
@@ -776,7 +577,7 @@ function candidateOf(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): Candi
     ticket,
     phase: 'rebuild',
     step:  {
-      kind: 'launch-build', ticketId: ticket.id, attempt, base, target, ...ownEntityLaunchStageOf(ticket, facts, 'build')
+      kind: 'launch-build', ticketId: ticket.id, attempt, base, target
     }
   };
   if (ticket.status !== 'committed') return null;
@@ -785,19 +586,14 @@ function candidateOf(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): Candi
     ticket,
     phase: 'build',
     step:  {
-      kind: 'launch-build', ticketId: ticket.id, attempt, base, target, ...ownEntityLaunchStageOf(ticket, facts, 'build')
+      kind: 'launch-build', ticketId: ticket.id, attempt, base, target
     }
   };
 }
 
 function candidateOrder(facts: IndexedPlaybookFacts): (a: Candidate, b: Candidate) => number {
   const readinessOf = (candidate: Candidate): number => facts.readinessPositionByTicketId.get(candidate.ticket.id) ?? UNRECORDED_READINESS_POSITION;
-  const launchRankByTicketId = new Map<string, number>();
-  const rankOf      = (candidate: Candidate): number => {
-    const rank = launchRankByTicketId.get(candidate.ticket.id) ?? launchRankOf(candidate.ticket, facts);
-    launchRankByTicketId.set(candidate.ticket.id, rank);
-    return rank;
-  };
+  const rankOf      = (candidate: Candidate): number => PRIORITY_RANK[TicketDefaultsUtil.ticketPriorityOf(candidate.ticket)];
   return (a, b) => (
     rankOf(a) - rankOf(b)
     || WORK_PHASE_RANK[a.phase] - WORK_PHASE_RANK[b.phase]
@@ -808,30 +604,6 @@ function candidateOrder(facts: IndexedPlaybookFacts): (a: Candidate, b: Candidat
 
 function freeSlotsOf(facts: PlaybookFacts): number {
   return ConcurrencyUtil.concurrencyOf(facts.jobs, facts.concurrencyLimit).freeSlots;
-}
-
-function launchEntityOf(step: PlaybookStep): EntityKey | undefined {
-  return step.kind === 'launch-build' || step.kind === 'launch-review' ? step.entity : undefined;
-}
-
-/**
- * The candidates, in order, that their entity's cap leaves room for: an entity's running jobs that hold a slot, whatever ticket they
- * serve, and the candidates of it kept before, count against its cap. A candidate past its cap gives its place to the next one.
- */
-function candidatesWithinEntityCapsOf(candidates: readonly Candidate[], facts: PlaybookFacts): Candidate[] {
-  if (!facts.pipelineHasEntities) return [...candidates];
-  const jobsByEntity = new Map<EntityKey, number>();
-  for (const job of facts.jobs) {
-    if (job.entity !== undefined && LaunchSlotUtil.jobHoldsLaunchSlot(job)) jobsByEntity.set(job.entity, (jobsByEntity.get(job.entity) ?? 0) + 1);
-  }
-  return candidates.filter((candidate) => {
-    const entity = launchEntityOf(candidate.step);
-    if (entity === undefined || !Object.hasOwn(facts.concurrencyByEntity, entity)) return true;
-    const entityJobs = jobsByEntity.get(entity) ?? 0;
-    if (entityJobs >= (facts.concurrencyByEntity[entity] ?? 0)) return false;
-    jobsByEntity.set(entity, entityJobs + 1);
-    return true;
-  });
 }
 
 const DOCUMENT_AGENT_KIND: JobKind = 'document-agent';
@@ -910,9 +682,8 @@ function documentAgentCandidatesOf(facts: IndexedPlaybookFacts): PlaybookStep[] 
 }
 
 /**
- * A document agent's turn is first in line, before any build: it takes the free slots first, and past them it waits. Then each entity's
- * cap passes the launches, then the board's free slots left bound them; of all of them, the ones past the machine's free slots wait as
- * `await-machine-slot`.
+ * A document agent's turn is first in line, before any build: it takes the free slots first, and past them it waits. Then the board's free
+ * slots left bound the launches; of all of them, the ones past the machine's free slots wait as `await-machine-slot`.
  */
 function launchStepsOf(facts: IndexedPlaybookFacts, ticketIdsSettledThisPass: ReadonlySet<string>): PlaybookStep[] {
   const freeSlots     = freeSlotsOf(facts);
@@ -921,8 +692,7 @@ function launchStepsOf(facts: IndexedPlaybookFacts, ticketIdsSettledThisPass: Re
     .filter((ticket) => !ticketIdsSettledThisPass.has(ticket.id) && !ticketHasAJob(ticket.id, facts) && !ticketIsHeld(ticket, facts))
     .flatMap((ticket) => candidateOf(ticket, facts) ?? [])
     .sort(candidateOrder(facts));
-  const launchable = candidatesWithinEntityCapsOf(candidates, facts)
-    .slice(0, freeSlots - documentSteps.length);
+  const launchable = candidates.slice(0, freeSlots - documentSteps.length);
   const steps = [...documentSteps, ...launchable.map((candidate) => candidate.step)];
   const machineSlotsFree = facts.observations.machineAgentSlotsFree ?? steps.length;
   return steps.map((step, index): PlaybookStep => {
@@ -984,7 +754,7 @@ function boardDecisionStepOf(kind: Decision['kind']): PlaybookStep {
 }
 
 function ticketIdsOfStep(step: PlaybookStep): readonly string[] {
-  if (step.kind === 'park' || step.kind === 'release-abandoned-need') return [step.ticketId];
+  if (step.kind === 'park') return [step.ticketId];
   return step.kind === 'open-incident' ? step.incident.ticketIds : [];
 }
 
@@ -1012,11 +782,10 @@ function nextStepsOf(playbookFacts: PlaybookFacts, limits: LifecycleLimits): Pla
   steps.push(...crashBoundStepsOf(facts, limits, { resumesAreHeld, pipelineAgentResumesAreHeld: versionOrUsageHolds || outageHolds }));
   steps.push(...waiverAnswerStepsOf(facts));
   if (!assistantIsLive && facts.assistantIsOn && assistantMayBoot && !facts.observations.installVersionChanged) steps.push({ kind: 'boot-assistant' });
-  const parkSteps          = parkStepsOf(facts, limits);
-  const jobLostSteps       = jobLostStepsOf(facts, limits);
-  const abandonedNeedSteps = abandonedNeedStepsOf(facts);
-  steps.push(...parkSteps, ...jobLostSteps, ...abandonedNeedSteps);
-  const ticketIdsSettledThisPass = new Set([...parkSteps, ...jobLostSteps, ...abandonedNeedSteps].flatMap(ticketIdsOfStep));
+  const parkSteps    = parkStepsOf(facts, limits);
+  const jobLostSteps = jobLostStepsOf(facts, limits);
+  steps.push(...parkSteps, ...jobLostSteps);
+  const ticketIdsSettledThisPass = new Set([...parkSteps, ...jobLostSteps].flatMap(ticketIdsOfStep));
   // Without a review phase the Airlocks queue a ticket in review once its branch HEAD's tree is gated green, so no step queues one.
   if (!newWorkIsHeld) steps.push(...launchStepsOf(facts, ticketIdsSettledThisPass));
   steps.push(...incidentDefaultStepsOf(facts, noAssistantCanComeUp));

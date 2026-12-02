@@ -41,7 +41,7 @@ export interface ConstitutionCommitRequest {
   jobId:          string;
   /** The main line's tip the job's slot recorded, which the commit is made on. */
   targetTip:      string;
-  /** Every path the commit may change; a forge without entities lists its one `CONSTITUTION.md`. */
+  /** Every path the commit may change: the one `CONSTITUTION.md`. */
   constitutions:  readonly ConstitutionFileCommit[];
   /** The repository sets `commit.gpgsign`: a commit git cannot make is then an unsigned one, never made. */
   signsCommits:   boolean;

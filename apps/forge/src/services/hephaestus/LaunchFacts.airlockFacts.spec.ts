@@ -32,7 +32,7 @@ test('a red handoff in the merge job\'s folder that cannot be read stops the age
   }, AT);
   const mergeJobFolder = jobFolderIn(trackerDirectory, mergeJob.id);
   mkdirSync(mergeJobFolder, { recursive: true });
-  AirlockFactsFile.keep(mergeJobFolder, { conflictedFiles: ['shared.txt'], leavesTheMergeOpen: false, filesResolvedBefore: [] });
+  AirlockFactsFile.keep(mergeJobFolder, { conflictedFiles: ['shared.txt'] });
   writeFileSync(join(mergeJobFolder, 'red-handoff.json'), '{"resume": ');
 
   const facts = LaunchFacts.airlockFactsOf(board, trackerDirectory, mergeAgent, join(trackerDirectory, 'example-airlock-worktree'));

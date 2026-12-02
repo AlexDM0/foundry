@@ -1,14 +1,10 @@
-/**
- * The filing draft's `entity` and `crosses` keys. What matters: a draft stored without them reads and writes back byte for byte, so a
- * forge without entities never changes a draft file; one with them reads them back and keeps them in place; and a value of the wrong
- * shape is a `malformed` verdict, never a throw.
- */
+/** A filing draft reads and writes back byte for byte, and keeps a key it does not own, as one an older build wrote, in place. */
 
 import { describe, expect, test } from 'bun:test';
 import type { Draft }             from '../../../domain/tracker-model/@types/Draft.ts';
 import { DraftDocumentUtil }      from './DraftDocumentUtil.ts';
 
-const DRAFT_WITHOUT_ENTITY = `${JSON.stringify({
+const DRAFT_TEXT = `${JSON.stringify({
   version:            1,
   id:                 'D1',
   title:              'Tidy the checkout seed data',
@@ -22,7 +18,7 @@ const DRAFT_WITHOUT_ENTITY = `${JSON.stringify({
   pairedWith:         'Alex Example',
 }, null, 2)}\n`;
 
-const DRAFT_WITH_ENTITY = DRAFT_WITHOUT_ENTITY.replace(
+const DRAFT_OF_AN_OLDER_BUILD = DRAFT_TEXT.replace(
   '"nextQuestionNumber": 1,\n',
   '"nextQuestionNumber": 1,\n  "entity": "checkout-app",\n  "crosses": [\n    "design-system"\n  ],\n',
 );
@@ -33,43 +29,18 @@ function parsedDraft(text: string): Draft {
   return parsing.draft;
 }
 
-describe('entity and crosses on a filing draft', () => {
-  test('a draft without the keys reads neither and writes back byte for byte', () => {
-    const draft = parsedDraft(DRAFT_WITHOUT_ENTITY);
+describe('a filing draft\'s keys', () => {
+  test('a draft reads and writes back byte for byte, a key it does not own kept in extra', () => {
+    const draft = parsedDraft(DRAFT_TEXT);
 
-    expect(Object.hasOwn(draft, 'entity')).toBe(false);
-    expect(Object.hasOwn(draft, 'crosses')).toBe(false);
-    expect(DraftDocumentUtil.draftDocumentTextOf(draft)).toBe(DRAFT_WITHOUT_ENTITY);
-  });
-
-  test('a draft with the keys reads them back, keeps them out of extra and writes back byte for byte', () => {
-    const draft = parsedDraft(DRAFT_WITH_ENTITY);
-
-    expect(draft.entity).toBe('checkout-app');
-    expect(draft.crosses).toEqual(['design-system']);
     expect(draft.extra).toEqual([['pairedWith', 'Alex Example']]);
-    expect(DraftDocumentUtil.draftDocumentTextOf(draft)).toBe(DRAFT_WITH_ENTITY);
+    expect(DraftDocumentUtil.draftDocumentTextOf(draft)).toBe(DRAFT_TEXT);
   });
 
-  test('setting the keys writes them after the item numbers, and removing them leaves the draft as one that never had them', () => {
-    const draft = parsedDraft(DRAFT_WITHOUT_ENTITY);
-    draft.entity  = 'checkout-app';
-    draft.crosses = ['design-system'];
+  test('a draft an older build stored with an entity keeps those keys in extra, in their stored order, and writes back byte for byte', () => {
+    const draft = parsedDraft(DRAFT_OF_AN_OLDER_BUILD);
 
-    expect(DraftDocumentUtil.draftDocumentTextOf(draft)).toBe(DRAFT_WITH_ENTITY);
-    delete draft.entity;
-    delete draft.crosses;
-    expect(DraftDocumentUtil.draftDocumentTextOf(draft)).toBe(DRAFT_WITHOUT_ENTITY);
-  });
-
-  test('a blank entity or a crosses that is not a list of keys is malformed', () => {
-    expect(DraftDocumentUtil.parsedDraftDocumentOf(DRAFT_WITH_ENTITY.replace('"checkout-app"', '" "'))).toEqual({
-      verdict: 'malformed',
-      problem: { code: 'entity-not-an-entity-key', field: 'entity' },
-    });
-    expect(DraftDocumentUtil.parsedDraftDocumentOf(DRAFT_WITH_ENTITY.replace('"design-system"', '7'))).toEqual({
-      verdict: 'malformed',
-      problem: { code: 'crosses-malformed', field: 'crosses' },
-    });
+    expect(draft.extra).toEqual([['entity', 'checkout-app'], ['crosses', ['design-system']], ['pairedWith', 'Alex Example']]);
+    expect(DraftDocumentUtil.draftDocumentTextOf(draft)).toBe(DRAFT_OF_AN_OLDER_BUILD);
   });
 });

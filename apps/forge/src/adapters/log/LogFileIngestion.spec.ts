@@ -110,29 +110,6 @@ test('a product-owner launch stored before intakeText existed still reads, and o
   expect(reading).toEqual({ verdict: 'readable', records: [older, withText] });
 });
 
-test('a launch stored without entity and stage reads back without them, and one stored with them reads them back', () => {
-  const fields = {
-    kind: 'build', role: 'builder', ticketIds: ['001'], attempt: 1, target: 'main', parentJobId: null
-  } as const;
-  const withoutStage: LogRecord = {
-    at: STARTED_AT, kind: 'job-launched', jobId: 'J4', fields: { ...fields, ticketIds: ['001'] }
-  };
-  const withStage: LogRecord = {
-    at:     STARTED_AT,
-    kind:   'job-launched',
-    jobId:  'J5',
-    fields: {
-      ...fields, ticketIds: ['001'], entity: 'shop', stage: 1
-    }
-  };
-  const text = `${JSON.stringify(withoutStage)}\n${JSON.stringify(withStage)}\n`;
-  const { logFilePath, reading } = readBack('log-launch-stage', text);
-  expect(reading).toEqual({ verdict: 'readable', records: [withoutStage, withStage] });
-  expect(readFileSync(logFilePath, 'utf8')).toBe(text);
-  const firstFields = reading.verdict === 'readable' ? reading.records[0]?.fields : undefined;
-  expect(Object.keys(firstFields ?? {})).toEqual(['kind', 'role', 'ticketIds', 'attempt', 'target', 'parentJobId']);
-});
-
 test('a start classification and a resume instruction read back as stored, the start\'s optional fields only where written', () => {
   const firstStart: LogRecord = { at: STARTED_AT, kind: 'start-classified', fields: { kind: 'first-start', startOrigin: 'user' } };
   const suspectedCrash: LogRecord = {

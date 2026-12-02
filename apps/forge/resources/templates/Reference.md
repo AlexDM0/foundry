@@ -36,8 +36,6 @@ reason: "…"
 dependsOn: "001, 002"
 epics: "loyalty-programme, checkout-redesign"
 network: "api.example.com, cdn.example.com"
-entity: "web"
-crosses: "design-system"
 filedByJob: "J12"
 contentHash: "5f1d3c9a0b7e2468"
 task: 17
@@ -61,8 +59,6 @@ task: 17
 | `proposedTrack`, `proposedTrackTitle`, `proposedTrackKind`, `proposedTrackReason` | only on a ticket that carries a track proposal, a draft or one ready for review, written in this order after `epics` | the proposed track's epic key, its title, `normal` or `proto`, and the reason when given, each quoted text. The first three come together, or the file is malformed (`track-proposal-incomplete`), and so is a key that is not an epic key or a kind outside the two. Set with `ticket add --new-track` or `ticket track --new`; removed together when the proposal is realised at the move to committed, or cleared. |
 | `group`, `releasesGroup` | never | retired keys: a file that holds either, whatever its value, `null` included, is malformed (`retired-key`). Tracks replaced groups and release tickets. |
 | `network` | only once set | the public domains the ticket's agents may reach, written `"api.example.com, cdn.example.com"` and read like `epics`, lower case, in order. A domain that is not public makes the file malformed. Set it with `ticket add --network` or `ticket network`, only while the ticket is a draft or committed; `--clear` removes it. |
-| `entity` | only once assigned | the key of the entity whose pipeline builds the ticket, in a forge with entities, written `"web"`; a blank one makes the file malformed. Set it with `ticket add --entity` or `ticket entity`, only while the ticket is a draft, ready for review or committed; the reason goes to the `entity-assigned` log record, never the file. In a forge with entities a ticket without one never becomes `committed`. |
-| `crosses` | only once set | the keys of the whitelisted packages intake expects the ticket to cross into, written `"design-system, contracts"` and read like `epics`: a forecast for the board, never what decides the stages. No verb sets it. |
 | `introducedBy` | only once named, on a bug | one ticket id, written `"005"`, read like a `dependsOn` entry: the delivered ticket whose change introduced the bug. Set it with `ticket add --introduced-by` or `ticket introduced-by`, which refuse a ticket that is not a bug and a cause that is missing, the ticket itself or not delivered; an empty cause removes it. |
 | `foundInReview` | only once named | one ticket id, written and read like `introducedBy`: the ticket whose review found this one. Set only at filing, with `ticket add --found-in-review`, which refuses a ticket that does not exist. |
 | `filedByJob` | only on a ticket a job filed | the id of the job whose Hatch filed it, written `"J12"`, stamped by Hephaestus from the Hatch folder's job, never from the request |
@@ -146,11 +142,11 @@ skips it. **its row** is the status stored; **pill** is what that row then reads
 | move | from | ticket status | its row | pill | stamps written | log line |
 |---|---|---|---|---|---|---|
 | `ticket add` | — | draft | none, at any priority | `Draft` | `filed` | `Ticket #003 filed: <title>` |
-| `ticket ready` | draft, for every id named, each with a numbered `## Acceptance`, a `## Brief` holding a non-blank line and, in a forge with entities, an `entity` and no path on its `Work belongs in:` line outside that entity (`work-outside-entity`); ready-for-review too when User runs it without `--incident` | committed | created `committed`, at any priority | `To do` | — | `Ticket #003 committed`, one per ticket |
-| `intake close` where the pipeline writes a spec, then a plan | draft, each with its `## Report` and `## Wanted` and, in a forge with entities, an `entity`; one without stays draft with nothing opened | draft, unchanged | none | `Draft` | — | `Ticket #003 opened its spec and plan`, one per ticket |
-| the approval, User's or the pipeline's at its agent's ready, that leaves a draft's spec and plan both approved | draft, its spec holding a numbered Acceptance and, in a forge with entities, an `entity` and no path on its plan's `Work belongs in:` line outside that entity | committed | created `committed`, at any priority | `To do` | — | the approval's line, then `Ticket #003 committed` |
-| `ticket submit`, `intake close` with ticket review on | draft, each complete one, with no path on its `Work belongs in:` line outside its `entity` in a forge with entities; an incomplete one stays draft | ready-for-review | none | `Ready for review` | — | `Ticket #003 ready for review`, one per ticket |
-| `ticket submit`, `intake close` with ticket review off | draft, each complete one, with an `entity` and no path on its `Work belongs in:` line outside that entity in a forge with entities; an incomplete one stays draft | committed | created `committed`, at any priority | `To do` | — | `Ticket #003 committed`, one per ticket |
+| `ticket ready` | draft, for every id named, each with a numbered `## Acceptance`, a `## Brief` holding a non-blank line; ready-for-review too when User runs it without `--incident` | committed | created `committed`, at any priority | `To do` | — | `Ticket #003 committed`, one per ticket |
+| `intake close` where the pipeline writes a spec, then a plan | draft, each with its `## Report` and `## Wanted`; one without stays draft with nothing opened | draft, unchanged | none | `Draft` | — | `Ticket #003 opened its spec and plan`, one per ticket |
+| the approval, User's or the pipeline's at its agent's ready, that leaves a draft's spec and plan both approved | draft, its spec holding a numbered Acceptance | committed | created `committed`, at any priority | `To do` | — | the approval's line, then `Ticket #003 committed` |
+| `ticket submit`, `intake close` with ticket review on | draft, each complete one; an incomplete one stays draft | ready-for-review | none | `Ready for review` | — | `Ticket #003 ready for review`, one per ticket |
+| `ticket submit`, `intake close` with ticket review off | draft, each complete one; an incomplete one stays draft | committed | created `committed`, at any priority | `To do` | — | `Ticket #003 committed`, one per ticket |
 | a build job prepares its worktree, or a review finds an item that does not hold | committed; in-review | in-progress | `in-progress`; created for a ticket without one | `In progress` | `started` if null; the row's end cleared | `Ticket #003 started` |
 | a build job passes its gate | in-progress | in-review | `in-review` | `Awaiting review`; `Reviewing` while a review bar of the ticket is in progress | `finished` if null | `Ticket #003 in review` |
 | a review job launches | in-review | in-review, unchanged | `in-review`, plus an in-progress review row for the job's round | `Reviewing` | — | `Review row #18 started: <name>` |
@@ -177,16 +173,6 @@ bar, never as a move. A ticket taken straight to in-review, reviewed or delivere
 never started, gets a row whose start is stamped along with its end — an end without a start would draw from the
 origin of the chart. There is no `paused` ticket status: `task pause <id>` records a waiting row and the ticket
 stays where it was.
-
-**`Done` on the chart means merged**: a row stored as `in-review` is waiting for its review or its merge, and one
-stored as `reviewed` waits for its track's merge to main. A free-standing row — a chore, anything with no branch to
-merge — reaches `Done` through `{{program}} task deliver <id>` once its work is accepted.
-
-**A draft in the spec-then-plan route** has only its `## Report` and `## Wanted`, and a submit does not ready it: the
-approval of its spec and plan readies it. Under Hephaestus, the product owner runs `{{program}} intake close`, which
-keeps each draft as a draft and opens its spec and plan; in a board with entities it refuses a draft that has no
-entity. In the user's own session, the product owner does not run `{{program}} ticket submit`. It tells the user that
-each draft stays a draft, and that its spec and plan open when the user writes or comments in them in a client.
 
 ## Jobs, decisions and incidents
 
@@ -265,20 +251,6 @@ on standard input with `--file <path>` or `--file -`.
 - `pipeline ready` only tells User that the step can continue. It does not move a step.
 - The pipeline agent may also run `{{program}} question options`. It cannot run a ticket command.
 
-In a forge with entities, a builder changes only the homes and the `reach` of its own entity. In stage 1 it can also
-write a proposal in the home of a package that its entity whitelists. When the work needs a change in a different
-entity, do not make that change. Declare a need with
-`{{program}} need declare "<title>" --entity <key> --body-file <path>`. The body is the body of a ticket: a numbered
-`## Acceptance` that gives the intended use, and a `## Brief`. Under the job, do not name the job: Hephaestus adds
-it. Hephaestus refuses these needs:
-
-- A need that is not complete (`need-incomplete`).
-- A need for an entity that the pipeline does not name (`need-entity-unknown`).
-- A need for the entity of the job (`need-of-own-entity`).
-- A need from a job that is not a build job of an entity (`need-outside-an-entity-build`).
-- A sixth need from one job (`need-limit-reached`).
-- A need for a package whose change for the ticket a package review sealed (`need-for-sealed-package`).
-
 ## Where a review bar is drawn
 
 A review job's bar stores the ticket it reviews in its `reviewOf` field. On the Progress tab a review pass is drawn
@@ -310,7 +282,7 @@ means the last two hours.
 
 | code | meaning | examples |
 |---|---|---|
-| **0** | done, or there was nothing to do | also a command under a job that printed `done`, `nothing-to-do` or `queued` with its request id, `stop` with no live Hephaestus, every `hook session-start` run, and every `hook bash-domains` and `hook stage-edits` run, a deny answered through its JSON |
+| **0** | done, or there was nothing to do | also a command under a job that printed `done`, `nothing-to-do` or `queued` with its request id, `stop` with no live Hephaestus, every `hook session-start` run, and every `hook bash-domains` run, a deny answered through its JSON |
 | **1** | a refusal the caller can act on | no tracker here (run `{{program}} init`), no such task or ticket, a missing `--reason`, a move the matrix refuses, readying a ticket that is not a draft or lacks a numbered Acceptance or a Brief (`incomplete-tickets`), lowering a ticket that is not a draft or committed, a `network` domain that is not public, `ticket deliver --by-hand` while a Hephaestus is live (`hephaestus-owns-the-lifecycle`), an answer to a decision already answered, a move its incident does not allow, a command under a job that its role may not run or that Hephaestus refused, a second Hephaestus (`hephaestus-already-running`), installed files of another install version (every command but `init`, `update`, `help`, `status`, `version`, `stop`, `talos-restart` and `machine`; run `{{program}} update`), `init` or `update` over files a newer {{program}} installed, `hook` given a wrong event word, an extra argument or an option, and an unknown command |
 | **2** | a state the tool will not repair on its own | an unreadable or malformed progress file, an unreadable or malformed log.jsonl, a malformed ticket file a command names, a lock it could not take, a Hephaestus whose Hephaestus lock a newer generation took (`hephaestus-lock-taken`), and any error the tool did not expect |
 

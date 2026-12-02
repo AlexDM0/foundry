@@ -42,7 +42,7 @@ export const BOARD_TAB_VIEWS: BoardTabViewTable = {
   gantt:   ProgressTabView,
   epics:   ({ board, route, connection }) => {
     const trackKey = DetailRoute.trackKeyOfRoute(route);
-    if (trackKey !== null) return <TrackPage board={board} queuedTicketIds={board.mergeQueue.queuedTicketIds} epicKey={trackKey} />;
+    if (trackKey !== null) return <TrackPage board={board} epicKey={trackKey} />;
     return <EpicsView board={board} pointedEpicKey={DetailRoute.pointedEpicKeyOf(route)} connection={connection} />;
   },
   questions: QuestionsTabView,

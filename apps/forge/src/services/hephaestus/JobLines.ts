@@ -18,7 +18,6 @@ import type { JobLaunchContext }         from './@types/JobLaunchContext.ts';
 import type { BoardChildren }            from './BoardChildren.ts';
 import { JobSandbox }                    from './JobSandbox.ts';
 import { LineSandbox }                   from './LineSandbox.ts';
-import { WorkerProfiles }                from './WorkerProfiles.ts';
 import { JOB_FILES, WorktreeJobs }       from './WorktreeJobs.ts';
 
 const FIRST_STEP_INDEX = 0;
@@ -77,10 +76,9 @@ function stepPassed(context: JobLaunchContext, end: ChildEnd, jobFolder: string,
   return context.platformPorts.shellLine.exitMeaningOf(stepExitReportOf(end, jobFolder, folderName)) === 'passed';
 }
 
-/** A step's ended line with its run time, named by the step's entity; none for a line that never ran. */
-function stepRunsOfLine(step: Pick<GateStep, 'kind' | 'stepName' | 'entity'>, end: ChildEnd, passed: boolean): PipelineStepRun[] {
-  return GateRun.stepRunsOf(step.kind, step.stepName, { endReason: end.reason, runMilliseconds: end.runMilliseconds }, passed)
-    .map((stepRun) => (step.entity === undefined ? stepRun : { ...stepRun, entity: step.entity }));
+/** A step's ended line with its run time; none for a line that never ran. */
+function stepRunsOfLine(step: Pick<GateStep, 'kind' | 'stepName'>, end: ChildEnd, passed: boolean): PipelineStepRun[] {
+  return GateRun.stepRunsOf(step.kind, step.stepName, { endReason: end.reason, runMilliseconds: end.runMilliseconds }, passed);
 }
 
 /** What the newest instance of the line printed; a line stopped at its time bound gets one more line naming the bound. */
@@ -113,7 +111,7 @@ export type LineChildSpawn =
   | { verdict: 'talos-unavailable' }
   | { verdict: 'spawned'; supervisor: ProcessIdentity | null };
 
-/** `pipeline` names the entity homes whose configuration folder the step's sandbox denies, as a session's does. */
+/** `pipeline` gives the line its gate environment. */
 async function spawnLineChild(
   context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<Pipeline>, folderName: string, step: LineChildStep
 ): Promise<LineChildSpawn> {
@@ -130,13 +128,13 @@ async function spawnLineChild(
     JobSandbox.recordSandboxRefusal(context, job, { step: folderName, refusal: { code: 'shell-run-refused', refusal: runRefusal, directory: workingDirectory } });
     return { verdict: 'refused' };
   }
-  if (JobSandbox.deniedRootRefusalRecorded(context, job, folderName, WorkerProfiles.entityFactsOf(pipeline))) return { verdict: 'refused' };
+  if (JobSandbox.deniedRootRefusalRecorded(context, job, folderName)) return { verdict: 'refused' };
   const spawnRequest = shellLine.spawnRequestOf(step.line, lineStatusFileOf(jobFolder, folderName));
   if (spawnRequest.verdict === 'refused') {
     JobSandbox.recordSandboxRefusal(context, job, { step: folderName, refusal: { code: 'shell-run-refused', refusal: spawnRequest.refusal, directory: workingDirectory } });
     return { verdict: 'refused' };
   }
-  const sandboxRequestOf = () => JobSandbox.processSandboxRequestOf(context, JobSandbox.sandboxFactsFor(context, job, pipeline), confinement);
+  const sandboxRequestOf = () => JobSandbox.processSandboxRequestOf(context, JobSandbox.sandboxFactsFor(context, job), confinement);
   const planOf = () => LineSandbox.planOf(sandboxRequestOf(), join(lineFolder, JOB_FILES.profile));
   const line = confinedLineOf(gateConfinement, planOf, spawnRequest.argv);
   if (line.verdict === 'refused') {

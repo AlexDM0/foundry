@@ -17,8 +17,7 @@ import {
   JOB_STATES,
   JOB_STOP_MODES
 }                                from '../../domain/tracker-model/constants/JobStates.ts';
-import { TASK_STATUSES }      from '../../domain/tracker-model/constants/Statuses.ts';
-import { TICKET_STAGE_NAMES } from '../../domain/tracker-model/constants/TicketStages.ts';
+import { TASK_STATUSES }    from '../../domain/tracker-model/constants/Statuses.ts';
 import type {
   ProgressFieldExpectation,
   ProgressFileProblem,
@@ -55,16 +54,12 @@ const EXPECTATION_WORDS: Readonly<Record<ProgressFieldExpectation, string>> = {
   'a-branch':                             'a branch',
   'a-path':                               'a path',
   'a-whole-number-of-tokens':             'a whole number of tokens',
-  'an-entity-key':                        'an entity key',
   'the-key-of-the-claim-that-started-it': 'the key of the claim that started it',
   'the-id-of-the-ticket-it-reviews':      'the id of the ticket it reviews',
   'a-hash':                               'a hash',
-  'a-record-of-entity-hashes':            'a record of a hash for each entity key',
   'a-tree':                               'a tree',
   'true':                                 'true',
   'a-gate-phase':                         `one of ${GATE_PHASES.join(', ')}`,
-  'a-ticket-stage':                       `a stage name, one of ${TICKET_STAGE_NAMES.join(', ')}, with the key of the entity that runs it`,
-  'a-record-of-package-seals':            'a record of a seal for each package entity key',
   'a-list-of-task-phases':                `a list of phases, each a known status with the timestamp it was reached at; ${OLDER_FORMAT_ADVICE}`,
 };
 
@@ -92,7 +87,7 @@ const VOCABULARY_WORDS: Readonly<Record<ProgressVocabulary, readonly string[]>> 
 };
 
 /** A kind or status an earlier release wrote is a row only that release reads, so its sentence says how to read it. */
-const VOCABULARIES_AN_EARLIER_RELEASE_WROTE: readonly ProgressVocabulary[] = ['task-status', 'job-kind'];
+const VOCABULARIES_AN_EARLIER_RELEASE_WROTE: readonly ProgressVocabulary[] = ['task-status', 'job-kind', 'job-outcome', 'decision-kind'];
 
 const UNIT_WORDS: Readonly<Record<ProgressWholeNumberUnit, string>> = { 'whole-number': 'a whole number', 'whole-round': 'a whole round' };
 

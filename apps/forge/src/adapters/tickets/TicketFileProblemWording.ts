@@ -41,7 +41,6 @@ function sentenceOf(problem: TicketFileProblem): string {
     case 'names-a-non-ticket-number':       return `\`${problem.field}\` names something that is not a ticket number: ${problem.storedValue}`;
     case 'names-a-non-epic-key':            return `\`${problem.field}\` names something that is not an epic key: ${problem.storedValue}`;
     case 'names-a-non-public-domain':       return `\`${problem.field}\` names something that is not a public domain: ${problem.storedValue}`;
-    case 'entity-blank':                    return `\`${problem.field}\` is blank, and it has to name an entity`;
     case 'content-hash-malformed':          return `\`${problem.field}\` is not a content hash of sixteen hex digits: ${problem.storedValue}`;
     default:                                return FrontmatterProblemWording.sentenceOf(problem);
   }

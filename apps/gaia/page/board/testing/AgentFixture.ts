@@ -20,19 +20,19 @@ export const EXAMPLE_PIPELINE_AGENT: BoardPipelineAgentDocument = { vendor: EXAM
 
 export const EXAMPLE_AGENT_TOOLS: readonly BoardAgentToolDocument[] = [
   {
-    name: 'git', path: '/usr/bin/git', approved: true, usedBy: [{ kind: 'every-job', name: null, entity: null }]
+    name: 'git', path: '/usr/bin/git', approved: true, usedBy: [{ kind: 'every-job', name: null }]
   },
   {
     name:     'bun',
     path:     '/Users/example/.bun/bin/bun',
     approved: true,
-    usedBy:   [{ kind: 'gate', name: 'typecheck', entity: null }, { kind: 'gate', name: 'lint', entity: null }, { kind: 'prepare', name: 'install', entity: null }],
+    usedBy:   [{ kind: 'gate', name: 'typecheck' }, { kind: 'gate', name: 'lint' }, { kind: 'prepare', name: 'install' }],
   },
   {
-    name: 'gh', path: '/opt/homebrew/bin/gh', approved: true, usedBy: [{ kind: 'gate', name: 'release', entity: null }]
+    name: 'gh', path: '/opt/homebrew/bin/gh', approved: true, usedBy: [{ kind: 'gate', name: 'release' }]
   },
   {
-    name: 'docker', path: null, approved: false, usedBy: [{ kind: 'gate', name: 'integration', entity: null }]
+    name: 'docker', path: null, approved: false, usedBy: [{ kind: 'gate', name: 'integration' }]
   },
 ];
 

@@ -3,30 +3,19 @@
  * among them, a refusal as the forge's sentence byte for byte, a command-naming notice in Gaia's words; lists keep the forge's order; and an
  * agent's Markdown reaches the page as HTML rendered here, its raw HTML escaped and a script-scheme link dropped.
  */
-import { describe, expect, test } from 'bun:test';
-import {
-  AGENT_EFFORTS,
-  FORGE_LEVEL_AGENT_ROLES,
-  GATE_PHASES,
-  PIPELINE_AGENT_ROLES,
-} from 'forge-contracts/BoardVocabulary';
+import { describe, expect, test }                           from 'bun:test';
+import { AGENT_EFFORTS, GATE_PHASES, PIPELINE_AGENT_ROLES } from 'forge-contracts/BoardVocabulary';
 
-import {
-  BOARD_AGENT_EFFORTS,
-  BOARD_FORGE_LEVEL_AGENT_ROLES,
-  BOARD_GATE_PHASES,
-  BOARD_PIPELINE_AGENT_ROLES,
-} from '../../../page/@types/board/BoardVocabulary.ts';
-import { createMarkdownRenderer }                          from '../../lib/markdown-render/MarkdownRenderer.ts';
-import type { BoardTranscriptEntry }                       from '../../shared/@types/board/BoardConversation.ts';
-import type { BoardPipelineTrackGates }                    from '../../shared/@types/board/BoardPipeline.ts';
-import type { BoardEpic, BoardTrack }                      from '../../shared/@types/board/BoardTicket.ts';
-import type { ForgeBoard }                                 from '../../shared/@types/board/ForgeBoard.ts';
-import { PAGE_CONTRACT_VERSIONS }                          from '../../shared/constants/PageContractVersions.ts';
-import { CommandAnswerIngestion }                          from '../forge-api/CommandAnswerIngestion.ts';
-import { recordedCalendarDateOf, recordedCommandAnswerOf } from '../forge-api/testing/BoardDocuments.ts';
-import { BoardDocumentMapUtil }                            from './BoardDocumentMapUtil.ts';
-import { ForgeSentenceUtil }                               from './ForgeSentenceUtil.ts';
+import { BOARD_AGENT_EFFORTS, BOARD_GATE_PHASES, BOARD_PIPELINE_AGENT_ROLES } from '../../../page/@types/board/BoardVocabulary.ts';
+import { createMarkdownRenderer }                                             from '../../lib/markdown-render/MarkdownRenderer.ts';
+import type { BoardTranscriptEntry }                                          from '../../shared/@types/board/BoardConversation.ts';
+import type { BoardEpic, BoardTrack }                                         from '../../shared/@types/board/BoardTicket.ts';
+import type { ForgeBoard }                                                    from '../../shared/@types/board/ForgeBoard.ts';
+import { PAGE_CONTRACT_VERSIONS }                                             from '../../shared/constants/PageContractVersions.ts';
+import { CommandAnswerIngestion }                                             from '../forge-api/CommandAnswerIngestion.ts';
+import { recordedCalendarDateOf, recordedCommandAnswerOf }                    from '../forge-api/testing/BoardDocuments.ts';
+import { BoardDocumentMapUtil }                                               from './BoardDocumentMapUtil.ts';
+import { ForgeSentenceUtil }                                                  from './ForgeSentenceUtil.ts';
 import {
   markdownLeftAsWritten,
   modelLeavesOf,
@@ -117,13 +106,12 @@ describe('boardDocumentOf, on the recorded board', () => {
     expect(assistant?.offers).toEqual({ stopModes: ['stop', 'wind-down'], takesFresh: false, takesMessage: true });
   });
 
-  test('keeps the step run times, the entities draft\'s refusals with their typed fix, and the Apply refusal', async () => {
+  test('keeps the step run times and the Apply refusal', async () => {
     const boardModel = await recordedBoardModel();
     const { setup, stepRunTimes } = BoardDocumentMapUtil.boardDocumentOf(boardModel, markdownLeftAsWritten).pipeline;
     const [recordedRunTime] = boardModel.pipeline.stepRunTimes;
     if (recordedRunTime === undefined) throw new Error('The recorded board holds no step run time.');
     expect(stepRunTimes).toEqual([{
-      entity:          'web',
       stepKind:        'gate',
       stepName:        'unit',
       phase:           'build',
@@ -131,13 +119,11 @@ describe('boardDocumentOf, on the recorded board', () => {
       ending:          'passed',
       at:              recordedRunTime.at,
     }]);
-    expect(setup?.entityRefusals[0]).toMatchObject({ reason: 'equal-homes', shownOn: 'api', fix: { label: 'Remove apps/web from api' } });
-    expect(setup?.entityRefusals[0]?.fix?.edits).toEqual([{ target: 'entity', entityKey: 'api', value: { kind: 'app', home: ['/apps/api'], summary: null } }]);
     expect(setup?.applyRefusal).toEqual({
       refusedBy: 'forge',
-      code:      'entity-refusals-stand',
-      fields:    { setupId: 'S2', reasons: ['equal-homes'] },
-      text:      'Pipeline setup S2\'s draft still holds 1 entity refusal (equal-homes): resolve every one before a step continues or the draft is applied. Nothing was written.',
+      code:      'setup-question-open',
+      fields:    expect.objectContaining({ setupId: 'S2' }),
+      text:      expect.stringMatching(/^Pipeline setup S2/),
     });
   });
 
@@ -191,7 +177,6 @@ describe('boardDocumentOf, on Markdown an agent wrote', () => {
     const [firstTicket, ...otherTickets] = board.page.tickets;
     const { setup } = board.pipeline;
     if (firstTicket === undefined || setup === null) throw new Error('The recorded board holds no ticket or no pipeline setup.');
-    const entityFacts = Object.fromEntries(Object.entries(setup.entities ?? {}).map(([entityKey, facts]) => [entityKey, { ...facts, constitutionMarkdown: HOSTILE_MARKDOWN }]));
     return {
       ...board,
       page: {
@@ -199,7 +184,7 @@ describe('boardDocumentOf, on Markdown an agent wrote', () => {
         tickets:          [{ ...firstTicket, bodyMarkdown: HOSTILE_MARKDOWN }, ...otherTickets],
         epicDescriptions: [{ key: 'example-checkout', descriptionMarkdown: HOSTILE_MARKDOWN }],
       },
-      pipeline: { ...board.pipeline, setup: { ...setup, constitutionMarkdown: HOSTILE_MARKDOWN, entities: entityFacts } },
+      pipeline: { ...board.pipeline, setup: { ...setup, constitutionMarkdown: HOSTILE_MARKDOWN } },
     };
   }
 
@@ -213,16 +198,13 @@ describe('boardDocumentOf, on Markdown an agent wrote', () => {
     expect(html).not.toContain('javascript:');
   }
 
-  test('a ticket body, an epic description and each constitution reach the page escaped and without the script link', async () => {
+  test('a ticket body, an epic description and the constitution reach the page escaped and without the script link', async () => {
     const { renderMarkdown } = createMarkdownRenderer();
     const document = BoardDocumentMapUtil.boardDocumentOf(boardWithHostileMarkdown(await recordedBoardModel()), renderMarkdown);
-    const entityConstitutions = Object.values(document.pipeline.setup?.entities ?? {}).map((facts) => facts.constitutionHtml);
 
     expectEscapedAndWithoutTheScriptLink(document.page.tickets[0]?.bodyHtml);
     expectEscapedAndWithoutTheScriptLink(document.page.epicDescriptions[0]?.descriptionHtml);
     expectEscapedAndWithoutTheScriptLink(document.pipeline.setup?.constitutionHtml);
-    expect(entityConstitutions.length).toBeGreaterThan(0);
-    entityConstitutions.forEach(expectEscapedAndWithoutTheScriptLink);
   });
 
   test('no constitution stays null, and no Markdown key reaches the page', async () => {
@@ -318,13 +300,6 @@ const EXAMPLE_TRACK: BoardTrack = {
   ],
 };
 
-const EXAMPLE_TRACK_GATES: BoardPipelineTrackGates = {
-  gates: [{
-    name: 'smoke', run: 'bun run smoke', fix: null, runsIn: null, network: [], writes: []
-  }],
-  phases: { build: ['smoke'], review: [], merge: [] },
-};
-
 function boardWithTracks(board: ForgeBoard): ForgeBoard {
   const [firstTicket, secondTicket, ...otherTickets] = board.page.tickets;
   if (firstTicket === undefined || secondTicket === undefined) throw new Error('The recorded board holds two tickets.');
@@ -360,28 +335,15 @@ function boardWithTracks(board: ForgeBoard): ForgeBoard {
     currentStepIndex: null,
     dependents:       [],
   }] as const;
-  const { applied, setup } = board.pipeline;
-  if (applied.readingVerdict !== 'readable' || setup === null) throw new Error('The recorded board holds a readable pipeline and an open setup.');
   return {
     ...board,
     page:            { ...board.page, tickets, facts: { ...board.page.facts, epics: [trackEpic, formerTrack] } },
     ticketForecasts: forecasts,
-    pipeline:        {
-      ...board.pipeline,
-      applied: {
-        ...applied,
-        pipeline:    { ...applied.pipeline, tracks: { 'example-track': EXAMPLE_TRACK_GATES } },
-        trackLevels: [{
-          epicKey: 'example-track', title: 'Example track', gates: EXAMPLE_TRACK_GATES, inFlightTicketIds: ['227']
-        }],
-      },
-      setup: { ...setup, record: { ...setup.record, openedAtTrack: 'example-track', tracks: { 'example-track': { check: null } } } },
-    },
   };
 }
 
 describe('boardDocumentOf, on a board with tracks', () => {
-  test('carries every value of a track, a ticket\'s line and proposal, the track forecast steps and a proto-track\'s gates to the page', async () => {
+  test('carries every value of a track, a ticket\'s line and proposal, and the track forecast steps to the page', async () => {
     const board = boardWithTracks(await recordedBoardModel());
     const document = BoardDocumentMapUtil.boardDocumentOf(board, markdownLeftAsWritten);
     expect(Object.fromEntries(pageLeavesOf(document))).toEqual(Object.fromEntries(modelLeavesOf(board)));
@@ -394,7 +356,6 @@ describe('the ordered lists the views iterate', () => {
   test('keep the forge\'s values in the forge\'s order', () => {
     expect(BOARD_GATE_PHASES).toEqual([...GATE_PHASES]);
     expect(BOARD_PIPELINE_AGENT_ROLES).toEqual([...PIPELINE_AGENT_ROLES]);
-    expect(BOARD_FORGE_LEVEL_AGENT_ROLES).toEqual([...FORGE_LEVEL_AGENT_ROLES]);
     expect(BOARD_AGENT_EFFORTS).toEqual([...AGENT_EFFORTS]);
   });
 });

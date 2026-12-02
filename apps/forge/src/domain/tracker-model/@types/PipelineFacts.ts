@@ -10,15 +10,8 @@ import type {
   PipelineStepEnding,
   PipelineStepKind
 } from './Job.ts';
-import type {
-  EntityAgentRole,
-  EntityKey,
-  InstructionEntry,
-  Pipeline,
-  PipelineAgentRole,
-  PipelineTrackGates
-} from './Pipeline.ts';
-import type { PipelineProblem } from './PipelineProblem.ts';
+import type { InstructionEntry, Pipeline, PipelineAgentRole } from './Pipeline.ts';
+import type { PipelineProblem }                               from './PipelineProblem.ts';
 import type {
   ApplyRequest,
   MainConstitutionProblem,
@@ -26,12 +19,7 @@ import type {
   PipelineSetup,
   SourceAnnotation
 } from './PipelineSetup.ts';
-import type {
-  AgentEffort,
-  AgentModel,
-  AgentPair,
-  EntityAssigner
-} from './Ticket.ts';
+import type { AgentEffort, AgentModel, AgentPair } from './Ticket.ts';
 
 export type PipelineReadingVerdict = 'absent' | 'readable' | 'older' | 'malformed';
 
@@ -57,36 +45,7 @@ export type AppliedPipelineFacts =
     fileText:       string;
     /** Null for a pipeline the `gate` verbs alone wrote. */
     application:    PipelineApplication | null;
-    /** One per proto-track, in epic key order; empty when none. */
-    trackLevels:    PipelineTrackLevelFacts[];
   };
-
-/** A proto-track's level of the pipeline: its stored set, or the board's copy when none is stored, and the tickets a change regates. */
-export interface PipelineTrackLevelFacts {
-  epicKey:           string;
-  title:             string;
-  gates:             PipelineTrackGates;
-  inFlightTicketIds: string[];
-}
-
-/** One ticket the product owner gives an entity after the first Apply over entities; `entity`, `reason` and `assignedBy` are null while it waits. */
-export interface EntityAssignmentTicket {
-  ticketId:   string;
-  /** Null when the board no longer holds the ticket. */
-  title:      string | null;
-  entity:     EntityKey | null;
-  /** The reason of the ticket's newest `entity-assigned` record since the job's launch. */
-  reason:     string | null;
-  assignedBy: EntityAssigner | null;
-}
-
-/** The product owner the first Apply over entities started, from its launch record, and each of its tickets in the record's order. */
-export interface EntityAssignmentFacts {
-  jobId:    string;
-  /** The job's state while it is on the board; null once it ended. */
-  jobState: JobState | null;
-  tickets:  EntityAssignmentTicket[];
-}
 
 /** What A0bResume summarises each step with, as counts. */
 export interface PipelineSetupSummary {
@@ -117,22 +76,6 @@ export interface ApplyStateFacts extends ApplyRequest {
   ticketIdHoldingMain: string | null;
 }
 
-/** What the summary counts of one entity: the entity's own findings, questions and steps; User's edits are counted for the whole draft. */
-export type PipelineSetupEntitySummary = Omit<PipelineSetupSummary, 'userEditsKeptCount'>;
-
-/** One entity's part of the setup facts, from its part of the record and its pipeline in the draft, else in the stored pipeline. */
-export interface PipelineSetupEntityFacts {
-  summary:              PipelineSetupEntitySummary;
-  openQuestionCount:    number;
-  /** The state of the entity's pipeline-agent job; null when none is on the board. */
-  agentJobState:        JobState | null;
-  constitutionMarkdown: string | null;
-  constitutionOutline:  ConstitutionOutline | null;
-  annotations:          ResolvedSourceAnnotation[];
-  /** The entity's roles whose instruction lists hold its constitution. */
-  readByRoles:          EntityAgentRole[];
-}
-
 /** The refusal an Apply of the current draft meets now: the Board's, or main's constitution that git could not read, which an Apply refuses too. */
 export type ApplyRefusalFacts =
   | { kind: 'board-refusal'; boardRefusal: BoardRefusalDetail }
@@ -155,8 +98,6 @@ export interface PipelineSetupFacts {
   applyState:           ApplyStateFacts | null;
   /** Read against main's texts as this state read them; `null` when an Apply would proceed. */
   applyRefusal:         ApplyRefusalFacts | null;
-  /** Absent on a forge without entities: each entity of the draft, else of the stored pipeline, then of the record, by its key. */
-  entities?:            Record<EntityKey, PipelineSetupEntityFacts>;
 }
 
 export type PipelineNodeKind =
@@ -313,14 +254,6 @@ export interface PipelineChange {
 
 export type PipelineFlowStage = 'proposal' | 'live' | 'editing';
 
-/** The flow of one entity's pipeline, drawn and marked as the flow of a single pipeline is; its tickets stand on the forge's flow. */
-export interface PipelineEntityFlowFacts {
-  nodes:       PipelineFlowNode[];
-  edges:       PipelineFlowEdge[];
-  insertSlots: PipelineInsertSlot[];
-  gateRows:    Record<GatePhase, PipelineGateRow[]>;
-}
-
 export interface PipelineFlowFacts {
   nodes:             PipelineFlowNode[];
   edges:             PipelineFlowEdge[];
@@ -330,19 +263,13 @@ export interface PipelineFlowFacts {
   changeList:        PipelineChange[];
   ticketIdsInFlight: string[];
   toolbarStage:      PipelineFlowStage;
-  /** Absent on a forge without entities: the flow of each entity the drawn pipeline holds, by its key; the flow above is the forge's. */
-  entityFlows?:      Record<EntityKey, PipelineEntityFlowFacts>;
 }
 
 export type GateProfileRunState = 'queued' | 'running' | 'passed' | 'red' | 'cannot-run' | 'timed-out' | 'stopped';
 
-/** The newest profile run of one gate in one phase, of one entity on a forge over entities; a run starts only on User's press. */
+/** The newest profile run of one gate in one phase; a run starts only on User's press. */
 export interface GateProfileRunFacts {
   profileRunId:        string;
-  /** Only on a run of an entity's gate. */
-  entity?:             EntityKey;
-  /** Only on a run of a proto-track's gate: the track's epic key. */
-  track?:              string;
   gateName:            string;
   phase:               GatePhase;
   state:               GateProfileRunState;
@@ -354,26 +281,19 @@ export interface GateProfileRunFacts {
 
 /**
  * What the newest run of a gate in a phase reported of its cache, a job's gate run or a profile run, whichever ended last; a gate whose
- * newest run reported nothing has none. On a forge over entities a gate is an entity's, and a proto-track's own set is apart from the
- * board's: the mark is kept by entity, track, gate and phase.
+ * newest run reported nothing has none. The mark is kept by gate and phase.
  */
 export interface GateCacheMarkFacts {
-  /** Only on a mark of an entity's gate. */
-  entity?:     EntityKey;
-  /** Only on a mark of a proto-track's gate: the track's epic key. */
-  track?:      string;
   gateName:    string;
   phase:       GatePhase;
   cacheReport: GateCacheReport;
 }
 
 /**
- * The newest run of one step line, kept by entity, step kind, step name and phase, from its `pipeline-step-ran` record: what the pipeline
- * overview shows, so a slow step can be found and made faster.
+ * The newest run of one step line, kept by step kind, step name and phase, from its `pipeline-step-ran` record: what the pipeline overview
+ * shows, so a slow step can be found and made faster.
  */
 export interface PipelineStepRunTimeFacts {
-  /** Only on a step of an entity's pipeline. */
-  entity?:         EntityKey;
   stepKind:        PipelineStepKind;
   stepName:        string;
   /** The gate run's phase; absent for an install step. */

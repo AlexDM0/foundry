@@ -13,14 +13,13 @@ import {
   test,
 } from 'bun:test';
 
-import type { Pipeline, PipelineEntity }                  from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetup }                             from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
 import { PipelineSetupFile }                              from './PipelineSetupFile.ts';
 import { PipelineSetupProblemWording }                    from './PipelineSetupProblemWording.ts';
 
 const EXAMPLE_SETUP: PipelineSetup = {
-  formatVersion:   4,
+  formatVersion:   5,
   setupId:         'S2',
   mode:            'setup',
   baseContentHash: null,
@@ -114,122 +113,6 @@ const EXAMPLE_CHECKED: PipelineSetup = {
   },
 };
 
-/** An open record as a build that knew no entities stored it, written by hand so the new build cannot shape it. */
-const STORED_BEFORE_ENTITIES_TEXT = `{
-  "formatVersion": 4,
-  "setupId": "S1",
-  "mode": "setup",
-  "baseContentHash": null,
-  "stepStates": {
-    "agent": "done",
-    "billing": "done",
-    "research": "in-progress",
-    "constitution": "not-started",
-    "design": "not-started",
-    "apply": "not-started"
-  },
-  "currentStep": "research",
-  "billing": {
-    "mode": "subscription"
-  },
-  "agent": {
-    "vendor": "example-agent",
-    "program": {
-      "follows": "machine"
-    }
-  },
-  "agentJobId": "J1",
-  "snapshotCommit": null,
-  "readyToContinue": [],
-  "findings": [
-    {
-      "findingId": "F1",
-      "topic": "stack",
-      "label": "Bun",
-      "value": "1.3",
-      "sourcePaths": [
-        "package.json"
-      ],
-      "script": null,
-      "needsRecheck": false
-    }
-  ],
-  "questions": [],
-  "constitution": null,
-  "draft": null,
-  "draftRevision": 0,
-  "edits": [],
-  "replacesUnreadablePipeline": false,
-  "applyRequest": null,
-  "nextNumbers": {
-    "finding": 2,
-    "question": 1,
-    "edit": 1
-  }
-}
-`;
-
-/** An open record with edits as a build that knew no copy stored it, written by hand so the new build cannot shape it. */
-const STORED_EDITS_BEFORE_BATCH_TEXT = STORED_BEFORE_ENTITIES_TEXT.replace('"edits": []', `"edits": [
-    {
-      "editId": "E1",
-      "by": "agent",
-      "field": "gate:test",
-      "summary": "Run the tests.",
-      "undone": false
-    },
-    {
-      "editId": "E2",
-      "by": "user",
-      "field": "review",
-      "summary": "",
-      "undone": true
-    }
-  ]`);
-
-const EXAMPLE_COPIED: PipelineSetup = {
-  ...EXAMPLE_SETUP,
-  edits: [
-    ...EXAMPLE_SETUP.edits,
-    {
-      editId: 'E2', by: 'user', field: 'entity:api/gate:test', summary: 'Copy the tests from web.', undone: false, batch: 'E2'
-    },
-    {
-      editId: 'E3', by: 'user', field: 'entity:api/role:builder', summary: 'Copy the builder from web.', undone: true, batch: 'E2'
-    },
-  ],
-  nextNumbers: { finding: 3, question: 3, edit: 4 },
-};
-
-const EXAMPLE_OVER_ENTITIES: PipelineSetup = {
-  ...EXAMPLE_SETUP,
-  stepStates: {
-    agent: 'done', billing: 'done', research: 'done', entities: 'done', constitution: 'needs-recheck', design: 'in-progress', apply: 'not-started'
-  },
-  findings: [
-    ...EXAMPLE_SETUP.findings,
-    {
-      findingId: 'F3', topic: 'layout', label: 'Two apps', value: 'apps/web, apps/api', sourcePaths: ['package.json'], script: null, needsRecheck: false
-    },
-  ],
-  entities: {
-    web: {
-      agentJobId: 'J8',
-      findings:   [{
-        findingId: 'F4', topic: 'stack', label: 'React', value: '19', sourcePaths: ['apps/web/package.json'], script: null, needsRecheck: false
-      }],
-      questions:    [],
-      constitution: null,
-      check:        {
-        draftRevision: 4, gateNames: ['test'], state: 'queued', result: null, reason: null
-      },
-    },
-    api: {
-      agentJobId: null, findings: [], questions: [], constitution: null
-    },
-  },
-};
-
 let scratchDirectory = '';
 let setupFilePath    = '';
 
@@ -316,116 +199,6 @@ describe('a readable record', () => {
     expect(keys.slice(keys.indexOf('applyRequest'), keys.indexOf('nextNumbers') + 1)).toEqual(['applyRequest', 'check', 'nextNumbers']);
   });
 
-  test('an open record stored without entities reads, then writes back byte for byte with no entities key or step state', () => {
-    writeFileSync(setupFilePath, STORED_BEFORE_ENTITIES_TEXT);
-
-    const reading = PipelineSetupFile.read(setupFilePath);
-
-    if (reading.verdict !== 'readable') throw new Error('the record did not read');
-    expect(reading.setup.entities).toBeUndefined();
-    expect(Object.hasOwn(reading.setup.stepStates, 'entities')).toBe(false);
-    expect(PipelineSetupFile.contentsOf(reading.setup)).toBe(STORED_BEFORE_ENTITIES_TEXT);
-  });
-
-  test('a record over entities keeps its entities step state, its layout finding and each entity\'s part, before nextNumbers', () => {
-    const text = PipelineSetupFile.contentsOf(EXAMPLE_OVER_ENTITIES);
-    writeFileSync(setupFilePath, text);
-
-    const reading = PipelineSetupFile.read(setupFilePath);
-
-    expect(reading).toEqual({ verdict: 'readable', setup: EXAMPLE_OVER_ENTITIES });
-    if (reading.verdict !== 'readable') throw new Error('the record did not read');
-    expect(PipelineSetupFile.contentsOf(reading.setup)).toBe(text);
-    const document = JSON.parse(text) as { stepStates: object; entities: Record<string, object> };
-    expect(Object.keys(document.stepStates)).toEqual(['agent', 'billing', 'research', 'entities', 'constitution', 'design', 'apply']);
-    const keys = Object.keys(document);
-    expect(keys.slice(keys.indexOf('applyRequest'), keys.indexOf('nextNumbers') + 1)).toEqual(['applyRequest', 'entities', 'nextNumbers']);
-    expect(Object.keys(document.entities['api'] ?? {})).toEqual(['agentJobId', 'findings', 'questions', 'constitution']);
-    expect(Object.hasOwn(document, 'openedAtEntity')).toBe(false);
-  });
-
-  test('a record whose draft holds refused entities reads and writes back unchanged, the refusals kept for User to resolve', () => {
-    const appOn = (home: string): PipelineEntity => ({
-      kind: 'app', home: [home], prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-    });
-    const refusedDraft: Pipeline = {
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }, entities: { web: appOn('/apps/web'), admin: appOn('/apps/web') }
-    };
-    const record: PipelineSetup = { ...EXAMPLE_OVER_ENTITIES, draft: refusedDraft };
-    const text = PipelineSetupFile.contentsOf(record);
-    writeFileSync(setupFilePath, text);
-
-    const reading = PipelineSetupFile.read(setupFilePath);
-
-    expect(reading).toEqual({ verdict: 'readable', setup: record });
-    if (reading.verdict !== 'readable') throw new Error('the record did not read');
-    expect(PipelineSetupFile.contentsOf(reading.setup)).toBe(text);
-  });
-
-  test('a record opened at an entity keeps openedAtEntity after the parts and writes back byte for byte', () => {
-    const openedAtWeb: PipelineSetup = { ...EXAMPLE_OVER_ENTITIES, mode: 'advise', openedAtEntity: 'web' };
-    const text = PipelineSetupFile.contentsOf(openedAtWeb);
-    writeFileSync(setupFilePath, text);
-
-    const reading = PipelineSetupFile.read(setupFilePath);
-
-    expect(reading).toEqual({ verdict: 'readable', setup: openedAtWeb });
-    if (reading.verdict !== 'readable') throw new Error('the record did not read');
-    expect(PipelineSetupFile.contentsOf(reading.setup)).toBe(text);
-    const keys = Object.keys(JSON.parse(text) as object);
-    expect(keys.slice(keys.indexOf('applyRequest'), keys.indexOf('nextNumbers') + 1)).toEqual(['applyRequest', 'entities', 'openedAtEntity', 'nextNumbers']);
-  });
-
-  test('a record opened at a proto-track keeps its track keys after the parts and writes back byte for byte', () => {
-    const check = {
-      draftRevision: 1, gateNames: ['test'], state: 'queued' as const, result: null, reason: null
-    };
-    const openedAtTrack: PipelineSetup = {
-      ...EXAMPLE_SETUP,
-      mode:                   'update',
-      openedAtTrack:          'checkout-redesign',
-      trackBaseContentHashes: { 'checkout-redesign': '0123456789abcdef' },
-      tracks:                 { 'checkout-redesign': { check }, 'search': {} },
-    };
-    const text = PipelineSetupFile.contentsOf(openedAtTrack);
-    writeFileSync(setupFilePath, text);
-
-    const reading = PipelineSetupFile.read(setupFilePath);
-
-    expect(reading).toEqual({ verdict: 'readable', setup: openedAtTrack });
-    if (reading.verdict !== 'readable') throw new Error('the record did not read');
-    expect(PipelineSetupFile.contentsOf(reading.setup)).toBe(text);
-    const keys = Object.keys(JSON.parse(text) as object);
-    expect(keys.slice(keys.indexOf('openedAtTrack'), keys.indexOf('nextNumbers') + 1)).toEqual(['openedAtTrack', 'trackBaseContentHashes', 'tracks', 'nextNumbers']);
-  });
-
-  test('edits stored without a batch read, then write back byte for byte with no batch key', () => {
-    writeFileSync(setupFilePath, STORED_EDITS_BEFORE_BATCH_TEXT);
-
-    const reading = PipelineSetupFile.read(setupFilePath);
-
-    if (reading.verdict !== 'readable') throw new Error('the record did not read');
-    expect(reading.setup.edits.map((edit) => Object.hasOwn(edit, 'batch'))).toEqual([false, false]);
-    expect(PipelineSetupFile.contentsOf(reading.setup)).toBe(STORED_EDITS_BEFORE_BATCH_TEXT);
-  });
-
-  test('a copy\'s edits keep their batch after undone, and an entity\'s field reads back as stored', () => {
-    const text = PipelineSetupFile.contentsOf(EXAMPLE_COPIED);
-    writeFileSync(setupFilePath, text);
-
-    const reading = PipelineSetupFile.read(setupFilePath);
-
-    expect(reading).toEqual({ verdict: 'readable', setup: EXAMPLE_COPIED });
-    if (reading.verdict !== 'readable') throw new Error('the record did not read');
-    expect(PipelineSetupFile.contentsOf(reading.setup)).toBe(text);
-    const document = JSON.parse(text) as { edits: object[] };
-    expect(document.edits.map((edit) => Object.keys(edit))).toEqual([
-      ['editId', 'by', 'field', 'summary', 'undone'],
-      ['editId', 'by', 'field', 'summary', 'undone', 'batch'],
-      ['editId', 'by', 'field', 'summary', 'undone', 'batch'],
-    ]);
-  });
-
   test('a nested record built in another key order is written in the read\'s order', () => {
     const [firstFinding] = EXAMPLE_SETUP.findings;
     if (firstFinding === undefined) throw new Error('the example has a finding');
@@ -439,8 +212,9 @@ describe('a readable record', () => {
 describe('a malformed record', () => {
   test.each<[string, (document: Record<string, unknown>) => unknown, string]>([
     ['not an object', () => [], 'the document is not a JSON object'],
-    ['an older format version', (document) => ({ ...document, formatVersion: 1 }), 'formatVersion is 1, and this build reads 4'],
-    ['a record of the format whose billing came before the agent', (document) => ({ ...document, formatVersion: 3 }), 'formatVersion is 3, and this build reads 4'],
+    ['an older format version', (document) => ({ ...document, formatVersion: 1 }), 'formatVersion is 1, and this build reads 5'],
+    ['a record of the format whose billing came before the agent', (document) => ({ ...document, formatVersion: 3 }), 'formatVersion is 3, and this build reads 5'],
+    ['a record of the format that kept entities and tracks', (document) => ({ ...document, formatVersion: 4 }), 'formatVersion is 4, and this build reads 5'],
     ['a missing billing', (document) => Object.fromEntries(Object.entries(document).filter(([key]) => key !== 'billing')), 'billing is missing'],
     ['a missing key', ({ setupId: _setupId, ...rest }) => rest, 'setupId is missing'],
     ['a setup id of another shape', (document) => ({ ...document, setupId: 'D1' }), 'setupId is "D1", and it has to be a setup id such as S1'],
@@ -461,22 +235,6 @@ describe('a malformed record', () => {
         ...document,
         edits: [{
           editId: 'E1', by: 'user', field: 'rule:R1', summary: 'x', undone: false
-        }]
-      }),
-      'edits[0].field is not a draft field'],
-    ['an edit whose batch is not a text',
-      (document) => ({
-        ...document,
-        edits: [{
-          editId: 'E1', by: 'user', field: 'entity:web/concurrency', summary: 'x', undone: false, batch: 1
-        }]
-      }),
-      'edits[0].batch is not a text'],
-    ['an edit naming a forge field inside an entity',
-      (document) => ({
-        ...document,
-        edits: [{
-          editId: 'E1', by: 'user', field: 'entity:web/approval:merge', summary: 'x', undone: false
         }]
       }),
       'edits[0].field is not a draft field'],
@@ -515,37 +273,6 @@ describe('a malformed record', () => {
         }
       }),
       'check.result.gates[0].outcomes[0] is "flaky", which is not one of passed, failed, cannot-run'],
-    ['an entities step state the read does not know',
-      (document) => ({ ...document, stepStates: { ...(document['stepStates'] as object), entities: 'paused' } }),
-      'stepStates.entities is "paused", which is not one of not-started, in-progress, done, needs-recheck'],
-    ['entities that are not an object', (document) => ({ ...document, entities: [] }), 'entities is not an object'],
-    ['an empty openedAtEntity', (document) => ({ ...document, openedAtEntity: '' }), 'openedAtEntity is not an entity key'],
-    ['an entity part with a key the read does not know',
-      (document) => ({
-        ...document,
-        entities: {
-          web: {
-            agentJobId: null, findings: [], questions: [], constitution: null, gates: []
-          }
-        }
-      }),
-      'entities.web.gates is not a key of entities.web; the keys are agentJobId, findings, questions, constitution'],
-    ['an entity\'s check in an unknown state',
-      (document) => ({
-        ...document,
-        entities: {
-          web: {
-            agentJobId:   null,
-            findings:     [],
-            questions:    [],
-            constitution: null,
-            check:        {
-              draftRevision: 1, gateNames: [], state: 'paused', result: null, reason: null
-            },
-          }
-        }
-      }),
-      'entities.web.check.state is "paused", which is not one of queued, running, checked, cannot-run, stopped'],
     ['a billing cap with a subscription',
       (document) => ({ ...document, billing: { mode: 'subscription', maxBudgetUsd: 2 } }),
       'billing.maxBudgetUsd is present with mode subscription'],

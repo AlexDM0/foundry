@@ -107,9 +107,7 @@ function landedTrackFixture(overrides: { thirdStatus?: TicketStatus } = {}): Boa
 }
 
 function mergeTicketDraft(ticketId = '009'): ReturnType<typeof ticketFixture> {
-  return ticketFixture({
-    id: ticketId, title: 'Merge track-example-shop into main', status: 'draft', entity: 'web'
-  });
+  return ticketFixture({ id: ticketId, title: 'Merge track-example-shop into main', status: 'draft' });
 }
 
 function fileAndStartMergeToMain(board: Board): void {
@@ -119,7 +117,7 @@ function fileAndStartMergeToMain(board: Board): void {
 }
 
 describe('filing a track-merge ticket', () => {
-  test('Merge to main files the ticket committed, high, on the track and of no entity, and freezes the track', () => {
+  test('Merge to main files the ticket committed, high, on the track, and freezes the track', () => {
     const { board, records } = landedTrackFixture();
     const filed              = board.fileTrackMergeTicket(TRACK, 'merge-to-main', mergeTicketDraft(), RELEASED_AT);
 
@@ -127,7 +125,6 @@ describe('filing a track-merge ticket', () => {
     expect(board.ticketByReference('009')?.frontmatter).toMatchObject({
       status: 'committed', priority: 'high', type: 'ticket', epics: [TRACK], trackMerge: 'merge-to-main',
     });
-    expect(board.ticketByReference('009')?.frontmatter.entity).toBeUndefined();
     expect(board.ticketLineOf('009')).toEqual({ kind: 'track', epicKey: TRACK, merge: 'merge-to-main' });
     expect(board.trackIsFrozen(TRACK)).toBe(true);
     expect(board.trackFactsOf(TRACK)).toMatchObject({ state: 'merging-to-main', mergeTicketId: '009' });
@@ -185,20 +182,6 @@ describe('delivering a track on its merge to main', () => {
     expect(board.ticketLineOf('001')).toEqual({ kind: 'main-line' });
     expect(records.at(-1)).toMatchObject({ kind: 'track-merged-to-main', epicKey: TRACK, fields: { commit: MERGE_LANDING.commit, ticketIds: ['009', '001', '002'] } });
     expect(records.filter((record) => record.kind === 'ticket-approved').map((record) => 'ticketId' in record && record.ticketId)).toEqual(['009']);
-  });
-
-  test('a proto-track\'s own gate set leaves pipeline.json with its mark', () => {
-    const { board, records, tickets } = landedTrackFixture();
-    board.setNoGates(RELEASED_AT);
-    board.setTrackKind(TRACK, 'proto', null, RELEASED_AT);
-    expect(board.pipeline()?.tracks).toBeDefined();
-    fileAndStartMergeToMain(board);
-    board.deliverTrack(TRACK, '009', MERGE_LANDING, RELEASED_AT);
-
-    expect(board.pipeline()?.tracks).toBeUndefined();
-    expect(board.pipelineChanged()).toBe(true);
-    expect(tickets.length).toBe(5);
-    expect(records.some((record) => record.kind === 'track-merged-to-main')).toBe(true);
   });
 
   test('a former track is a plain epic that awaits its cleanup once no job works a ticket naming it', () => {

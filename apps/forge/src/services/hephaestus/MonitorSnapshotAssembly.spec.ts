@@ -1,7 +1,7 @@
 /**
  * The `GET /api/monitor` document: for a board with one entry of every attention kind and one job of every role, `monitorSnapshotOf` answers
  * `monitorVersion: 6` exactly as `testing/fixtures/monitor-v6.json` holds it, so a shape change fails here; a new shape is a new version and
- * a new fixture, never an edit of a frozen one. Beside it: the activity feed, the usage window, entity keys and a job's `interruption`.
+ * a new fixture, never an edit of a frozen one. Beside it: the activity feed, the usage window and a job's `interruption`.
  */
 import { readFileSync }           from 'node:fs';
 import { join }                   from 'node:path';
@@ -9,9 +9,6 @@ import { describe, expect, test } from 'bun:test';
 
 import type { JobLiveFactsWithSilence, JobWithLiveFacts }                                   from '../../adapters/@types/BoardStateParts.ts';
 import type { LogRecord }                                                                   from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                                                                    from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { TicketStage }                                                                 from '../../domain/tracker-model/@types/Task.ts';
-import type { Ticket }                                                                      from '../../domain/tracker-model/@types/Ticket.ts';
 import type { MonitorSnapshot }                                                             from '../../shared/monitor/@types/MonitorSnapshot.ts';
 import type { BoardState }                                                                  from './BoardState.ts';
 import { MonitorSnapshotAssembly, type MonitorHephaestusFacts, type MonitorSnapshotSource } from './MonitorSnapshotAssembly.ts';
@@ -399,80 +396,5 @@ describe('MonitorSnapshotAssembly.activityOf', () => {
     const notes = Array.from({ length: 60 }, (_unused, index) => ({ kind: 'note', at: '2026-11-12T08:00:00+01:00', fields: { text: `Example note ${index}` } }));
     const activity = MonitorSnapshotAssembly.activityOf(notes as unknown as LogRecord[]);
     expect([activity.length, activity[0]?.logPosition, activity.at(-1)?.logPosition]).toEqual([50, 10, 59]);
-  });
-});
-
-const ENTITY_PIPELINE = {
-  entities: {
-    'forge':     { kind: 'app', home: ['/apps/forge'] },
-    'contracts': { kind: 'package', home: ['/packages/contracts'] },
-    'root':      { kind: 'root', home: ['/'] },
-  },
-} as unknown as Pipeline;
-
-const ENTITY_TICKETS = [
-  { frontmatter: { id: '001', status: 'in-progress', entity: 'forge' } },
-  { frontmatter: { id: '002', status: 'delivered', entity: 'forge' } },
-  { frontmatter: { id: '003', status: 'committed', entity: 'contracts' } },
-  { frontmatter: { id: '008', status: 'abandoned' } },
-  { frontmatter: { id: '009', status: 'draft' } },
-] as unknown as Ticket[];
-
-const TICKET_STAGES: Readonly<Record<string, TicketStage>> = { '001': { name: 'package-build', entity: 'contracts' } };
-
-const ENTITY_BOARD = {
-  ...BOARD,
-  pipeline:      () => ENTITY_PIPELINE,
-  tickets:       () => ENTITY_TICKETS,
-  ticketStageOf: (ticketId: string) => TICKET_STAGES[ticketId] ?? null,
-} as unknown as MonitorSnapshotSource['board'];
-
-const ENTITY_JOBS: JobWithLiveFacts[] = [
-  jobWith({
-    id: 'J1', ticketIds: ['001'], entity: 'contracts', stage: 2
-  }, {}, '2026-11-12T11:00:00+01:00'),
-  jobWith({
-    id: 'J5', kind: 'pipeline-agent', role: 'pipeline-agent', target: null, entity: 'forge'
-  }, {}, '2026-11-12T10:05:00+01:00'),
-  jobWith({
-    id: 'J6', kind: 'merge', role: null, ticketIds: ['007'], state: 'merging'
-  }, {}, '2026-11-12T11:45:00+01:00'),
-];
-
-const ENTITY_SOURCE: MonitorSnapshotSource = { ...SOURCE, board: ENTITY_BOARD, state: { ...STATE, jobs: ENTITY_JOBS } as unknown as BoardState };
-
-describe('entities in the monitor snapshot', () => {
-  test('a forge without entities gets no entity key on the snapshot or on any job', () => {
-    const snapshot = MonitorSnapshotAssembly.monitorSnapshotOf(SOURCE);
-    expect(Object.keys(snapshot)).not.toContain('entities');
-    expect(Object.keys(snapshot)).not.toContain('openTickets');
-    for (const job of snapshot.jobs) expect(Object.keys(job).filter((key) => key === 'entity' || key === 'stage'), job.id).toEqual([]);
-  });
-
-  test('lists each entity in the pipeline\'s order with its kind and home', () => {
-    expect(MonitorSnapshotAssembly.monitorSnapshotOf(ENTITY_SOURCE).entities).toEqual([
-      { key: 'forge', kind: 'app', home: ['/apps/forge'] },
-      { key: 'contracts', kind: 'package', home: ['/packages/contracts'] },
-      { key: 'root', kind: 'root', home: ['/'] },
-    ]);
-  });
-
-  test('lists each open ticket in board order with its entity and stage, null where unassigned or uncrossed', () => {
-    expect(MonitorSnapshotAssembly.monitorSnapshotOf(ENTITY_SOURCE).openTickets).toEqual([
-      { id: '001', entity: 'forge', stage: { name: 'package-build', entity: 'contracts' } },
-      { id: '003', entity: 'contracts', stage: null },
-      { id: '009', entity: null, stage: null },
-    ]);
-  });
-
-  test('gives a job its entity, and its stage\'s name only where it runs a stage', () => {
-    const { jobs } = MonitorSnapshotAssembly.monitorSnapshotOf(ENTITY_SOURCE);
-    expect(jobs.map(({ id, entity, stage }) => ({ id, entity, stage }))).toEqual([
-      { id: 'J1', entity: 'contracts', stage: 'package-build' },
-      { id: 'J5', entity: 'forge', stage: undefined },
-      { id: 'J6', entity: undefined, stage: undefined },
-    ]);
-    expect(Object.keys(jobs[1] ?? {})).not.toContain('stage');
-    expect(Object.keys(jobs[2] ?? {})).not.toContain('entity');
   });
 });

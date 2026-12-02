@@ -1,22 +1,20 @@
 /**
  * The live flow's activity, pure: the chips on each node, the panel head, the "Now" rows and the "Earlier" lines worded from the
- * pipeline records, every one of which has its line. Over entities a row names its level and the crossing a package stage runs.
+ * pipeline records, every one of which has its line.
  */
 import type {
   BoardFlowNodeDocument,
   BoardFlowOccupantDocument,
-  BoardGateProfileRunDocument,
   BoardPipelineFlowDocument,
   BoardPipelineHistoryEntryDocument
 } from '../../../../@types/board/BoardPipelineDocuments.ts';
-import type { BoardProfileRunState, BoardSetupMode }               from '../../../../@types/board/BoardVocabulary.ts';
+import type { BoardSetupMode }                                     from '../../../../@types/board/BoardVocabulary.ts';
 import type { BoardRoute }                                         from '../../../../shared/BoardRouter.ts';
 import { CountTextUtil }                                           from '../../../../shared/utils/CountTextUtil.ts';
 import { DetailRoute, type DetailItem }                            from '../../../shared/routing/DetailRoute.ts';
 import { ElapsedTimeUtil }                                         from '../../../utils/ElapsedTimeUtil.ts';
 import { TimeUtil, type TimestampSlices }                          from '../../../utils/TimeUtil.ts';
 import type { PanelStatus }                                        from '../PipelinePanel.tsx';
-import { FORGE_LEVEL, PipelineLevelModel }                         from '../entities/PipelineLevelModel.ts';
 import { PipelineFlowModel, type FlowMeterView, type FlowWording } from '../flow/PipelineFlowModel.ts';
 
 /** The board tab a chip or a row opens the detail panel over. */
@@ -113,71 +111,25 @@ function stepTextOf(node: BoardFlowNodeDocument, wording: FlowWording): string {
   return node.phase === null ? title : `${title} · ${node.phase}`;
 }
 
-/** The name of the level an occupant is at on a forge over entities ("web", "Forge"); null when it names none. */
-export type OccupantLevelNamer = (occupant: BoardFlowOccupantDocument, node: BoardFlowNodeDocument) => string | null;
-
-/** The crossing a ticket runs a package stage of ("Package build of a crossing from web"); null for any other occupant. */
-export type OccupantCrossingNamer = (occupant: BoardFlowOccupantDocument) => string | null;
-
-/**
- * One row per occupant, in the facts' order; an occupant on a node the flow does not draw is left out. On a forge over entities each row
- * leads its step with the level the namer gives ("web · Builder") and ends it with the crossing it runs, when it runs one.
- */
+/** One row per occupant, in the facts' order; an occupant on a node the flow does not draw is left out. */
 function activityRowsOf(
   flow: Pick<BoardPipelineFlowDocument, 'nodes' | 'occupants'>,
   wording: FlowWording,
   now: Date,
-  levelNameOf: OccupantLevelNamer | null = null,
-  crossingTextOf: OccupantCrossingNamer | null = null,
 ): ActivityRowView[] {
   return flow.occupants.flatMap((occupant) => {
     const node = flow.nodes.find((candidate) => candidate.nodeId === occupant.nodeId);
     if (node === undefined) return [];
     const runByAgent = node.role !== null;
-    const levelName = levelNameOf === null ? null : levelNameOf(occupant, node);
-    const crossingText = crossingTextOf === null ? null : crossingTextOf(occupant);
-    const nodeText = stepTextOf(node, wording);
-    const stepText = crossingText === null ? nodeText : `${nodeText} · ${crossingText}`;
     return [{
       key:      `${occupant.occupantKind}-${occupant.occupantId}`,
       route:    occupantRouteOf(occupant),
       status:   runByAgent ? 'step' : 'check',
       idText:   occupant.occupantId,
-      stepText: levelName === null ? stepText : `${levelName} · ${stepText}`,
+      stepText: stepTextOf(node, wording),
       meter:    runByAgent ? PipelineFlowModel.nodeViewOf(node, wording).meter : null,
       elapsed:  ElapsedTimeUtil.ageSinceText(occupant.since, now) ?? '',
     }];
-  });
-}
-
-const UNDER_WAY_PROFILE_STATES: readonly BoardProfileRunState[] = ['queued', 'running'];
-
-/** A profile run that is queued or running. */
-function profileRunIsUnderWay(profileRun: Pick<BoardGateProfileRunDocument, 'state'>): boolean {
-  return UNDER_WAY_PROFILE_STATES.includes(profileRun.state);
-}
-
-/** The id a profile run's row shows in place of a ticket's. */
-const PROFILE_ROW_ID_TEXT = 'Profile';
-
-/**
- * One row per gate profile that is queued or running, in the facts' order: "web · profiling typecheck · Build phase", linking to the
- * level of the run's entity, with the time the run recorded.
- */
-function profileActivityRowsOf(profileRuns: readonly BoardGateProfileRunDocument[]): ActivityRowView[] {
-  return profileRuns.filter((profileRun) => profileRunIsUnderWay(profileRun)).map((profileRun) => {
-    const phaseText = `${profileRun.phase.charAt(0).toUpperCase()}${profileRun.phase.slice(1)} phase`;
-    const profilingText = `profiling ${profileRun.gateName} · ${phaseText}`;
-    const runLevel = profileRun.entity === null ? FORGE_LEVEL : PipelineLevelModel.entityLevelOf(profileRun.entity);
-    return {
-      key:      `profile-${profileRun.profileRunId}`,
-      route:    PipelineLevelModel.routeAtLevel(runLevel, null),
-      status:   'check',
-      idText:   PROFILE_ROW_ID_TEXT,
-      stepText: profileRun.entity === null ? profilingText : `${profileRun.entity} · ${profilingText}`,
-      meter:    null,
-      elapsed:  profileRun.elapsedMilliseconds === null ? '' : ElapsedTimeUtil.formatElapsed(profileRun.elapsedMilliseconds),
-    };
   });
 }
 
@@ -194,11 +146,6 @@ function flowStatusOf(rowCount: number): PanelStatus {
 /** "2 builds at a time", from the board's concurrency limit. */
 function buildsAtATimeTextOf(concurrencyLimit: number): string {
   return `${CountTextUtil.countedPhrase(concurrencyLimit, 'build', 'builds')} at a time`;
-}
-
-/** "Every entity · 6 jobs at a time": a forge over entities counts jobs over every entity. */
-function everyEntityHeadTextOf(concurrencyLimit: number | null): string {
-  return concurrencyLimit === null ? 'Every entity' : `Every entity · ${CountTextUtil.countedPhrase(concurrencyLimit, 'job', 'jobs')} at a time`;
 }
 
 function historyTextOf(record: BoardPipelineHistoryEntryDocument): string {
@@ -243,11 +190,8 @@ export const FlowActivityPanelModel = Object.freeze({
   occupantChipsOf,
   inFlightChipsOf,
   activityRowsOf,
-  profileRunIsUnderWay,
-  profileActivityRowsOf,
   nowHeadingOf,
   flowStatusOf,
   buildsAtATimeTextOf,
-  everyEntityHeadTextOf,
   historyLinesOf,
 });

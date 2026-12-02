@@ -16,7 +16,7 @@ export type DraftDocumentParsing =
   | { verdict: 'malformed'; problem: DraftFileProblem };
 
 const OWNED_KEYS = [
-  'version', 'id', 'title', 'request', 'openedAt', 'claim', 'notes', 'questions', 'nextNoteNumber', 'nextQuestionNumber', 'entity', 'crosses'
+  'version', 'id', 'title', 'request', 'openedAt', 'claim', 'notes', 'questions', 'nextNoteNumber', 'nextQuestionNumber'
 ] as const;
 
 const INDENTATION_SPACES = 2;
@@ -41,24 +41,6 @@ function claimOf(value: unknown): DraftClaim | null | undefined {
   const { owner, claimedAt } = claim;
   if (typeof owner !== 'string' || owner.trim() === '' || typeof claimedAt !== 'string') return undefined;
   return { owner, claimedAt };
-}
-
-/** Absent stays absent, so a draft stored before entities existed writes back byte for byte. */
-function entityFieldsOf(document: Record<string, unknown>): { verdict: 'read'; fields: Pick<Draft, 'entity' | 'crosses'> } | { verdict: 'malformed'; problem: DraftFileProblem } {
-  const fields: Pick<Draft, 'entity' | 'crosses'> = {};
-  if (Object.hasOwn(document, 'entity')) {
-    const { entity } = document;
-    if (typeof entity !== 'string' || entity.trim() === '') return malformed({ code: 'entity-not-an-entity-key', field: 'entity' });
-    fields.entity = entity;
-  }
-  if (Object.hasOwn(document, 'crosses')) {
-    const { crosses } = document;
-    if (!Array.isArray(crosses) || !crosses.every((crossedEntityKey) => typeof crossedEntityKey === 'string' && crossedEntityKey.trim() !== '')) {
-      return malformed({ code: 'crosses-malformed', field: 'crosses' });
-    }
-    fields.crosses = crosses;
-  }
-  return { verdict: 'read', fields };
 }
 
 function parsedDraftDocumentOf(text: string): DraftDocumentParsing {
@@ -90,15 +72,12 @@ function parsedDraftDocumentOf(text: string): DraftDocumentParsing {
     return malformed({ code: 'item-numbers-below-first', firstItemNumber: FIRST_DRAFT_ITEM_NUMBER });
   }
 
-  const entityFieldsReading = entityFieldsOf(document);
-  if (entityFieldsReading.verdict === 'malformed') return entityFieldsReading;
-
   const ownedKeys: readonly string[] = OWNED_KEYS;
   const extra = Object.entries(document).filter(([key]) => !ownedKeys.includes(key));
   return {
     verdict: 'parsed',
     draft:   {
-      id, title, request, openedAt, claim, notes, questions, nextNoteNumber, nextQuestionNumber, ...entityFieldsReading.fields, extra
+      id, title, request, openedAt, claim, notes, questions, nextNoteNumber, nextQuestionNumber, extra
     },
   };
 }
@@ -117,8 +96,6 @@ function draftDocumentOf(draft: Readonly<Draft>): Record<string, unknown> {
     ['questions', draft.questions],
     ['nextNoteNumber', draft.nextNoteNumber],
     ['nextQuestionNumber', draft.nextQuestionNumber],
-    ...(draft.entity === undefined ? [] : [['entity', draft.entity]]),
-    ...(draft.crosses === undefined ? [] : [['crosses', draft.crosses]]),
     ...draft.extra,
   ]);
 }

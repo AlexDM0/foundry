@@ -26,8 +26,6 @@ export type BoardDisplayState =
   | 'delivered'
   | 'abandoned';
 
-export type BoardTicketStage = 'build' | 'package-build' | 'package-review' | 'adapt' | 'review';
-
 export type BoardDraftState = 'waiting' | 'researching' | 'resumable';
 
 export type BoardJobState =
@@ -63,18 +61,6 @@ export const BOARD_PIPELINE_AGENT_ROLES = [
 ] as const;
 
 export type BoardPipelineAgentRole = (typeof BOARD_PIPELINE_AGENT_ROLES)[number];
-
-/** The roles a forge runs once for all its entities. */
-export const BOARD_FORGE_LEVEL_AGENT_ROLES = ['productOwner', 'specAgent', 'planAgent', 'pipelineAgent', 'assistant'] as const satisfies readonly BoardPipelineAgentRole[];
-
-export type BoardForgeLevelAgentRole = (typeof BOARD_FORGE_LEVEL_AGENT_ROLES)[number];
-
-export type BoardEntityAgentRole = Exclude<BoardPipelineAgentRole, BoardForgeLevelAgentRole>;
-
-/** The roles each entity runs for itself, in the order a view lists them. */
-export const BOARD_ENTITY_AGENT_ROLES = ['builder', 'reviewer', 'reReviewer', 'conflictReReviewer'] as const satisfies readonly BoardEntityAgentRole[];
-
-export type BoardEntityKind = 'app' | 'package' | 'root';
 
 /** From the least effort to the most. */
 export const BOARD_AGENT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
@@ -175,7 +161,7 @@ export type BoardOfferedCommandKind =
   | 'track-merge-to-main'
   | 'tracker-clear';
 
-/** `normal` runs the board's gates; `proto` runs the track's own gate set. */
+/** Both kinds run the board's gates. */
 export type BoardTrackKind = 'normal' | 'proto';
 
 export type BoardTrackMergeKind = 'merge-to-main' | 'bring-main-in';
@@ -193,7 +179,7 @@ export type BoardPipelineApproval = 'tickets' | 'merge' | 'spec' | 'plan';
 
 export type BoardBillingMode = 'subscription' | 'api';
 
-export type BoardSetupStep = 'agent' | 'billing' | 'research' | 'entities' | 'constitution' | 'design' | 'apply';
+export type BoardSetupStep = 'agent' | 'billing' | 'research' | 'constitution' | 'design' | 'apply';
 
 /** Why an agent's program does not run: what the choice names, where the program lies, or how its run with its version arguments ended. */
 export type BoardAgentProgramRefusalCause =
@@ -219,11 +205,11 @@ export type BoardSetupStepState = 'not-started' | 'in-progress' | 'done' | 'need
 
 export type BoardSetupMode = 'setup' | 'update' | 'advise';
 
-export type BoardFindingTopic = 'stack' | 'scripts' | 'conventions' | 'continuous-integration' | 'note' | 'layout';
+export type BoardFindingTopic = 'stack' | 'scripts' | 'conventions' | 'continuous-integration' | 'note';
 
 export type BoardGateCandidacy = 'gate' | 'not-a-gate' | 'unsure';
 
-export type BoardSetupQuestionStep = Extract<BoardSetupStep, 'research' | 'entities' | 'constitution' | 'design'>;
+export type BoardSetupQuestionStep = Extract<BoardSetupStep, 'research' | 'constitution' | 'design'>;
 
 export type BoardSetupQuestionSubjectKind = 'node' | 'gate' | 'rule' | 'finding';
 
@@ -242,27 +228,11 @@ export type BoardApplyRequestReason =
   | 'constitution-commit-unsigned'
   | 'constitution-commit-unexpected-paths'
   | 'constitution-moved'
-  | 'pipeline-moved'
-  | 'entity-named-by-tickets'
-  | 'entities-while-tickets-in-flight'
-  | 'track-gates-moved'
-  | 'track-edits-of-a-normal-track'
-  | 'entities-beside-proto-tracks'
-  | 'track-is-landing';
+  | 'pipeline-moved';
 
 export type BoardCheckState = 'queued' | 'running' | 'checked' | 'cannot-run' | 'stopped';
 
 export type BoardCheckedGateVerdict = 'green' | 'red' | 'cannot-run' | 'disagreeing';
-
-export type BoardEntityRefusalReason =
-  | 'more-than-one-root'
-  | 'equal-homes'
-  | 'reach-inside-another-home'
-  | 'unknown-whitelist-key'
-  | 'unknown-dependency-key'
-  | 'whitelisted-entity-not-package'
-  | 'whitelisted-package-without-review'
-  | 'dependency-circle';
 
 export type BoardPipelineNodeKind =
   | 'ticket-creation'
@@ -318,8 +288,6 @@ export type BoardCacheReport = 'hit' | 'partial' | 'miss';
 export type BoardStepKind = 'prepare' | 'gate';
 
 export type BoardStepEnding = 'passed' | 'failed' | 'time-bound';
-
-export type BoardAssignedBy = 'product-owner' | 'user';
 
 /** The pipeline records the live view's history shows. */
 export type BoardPipelineHistoryKind =

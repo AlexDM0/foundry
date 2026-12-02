@@ -29,8 +29,8 @@ function sourceTagsOf(annotations: readonly BoardSourceAnnotationDocument[]): (l
   return (line) => tagsByLineKey.get(line.lineKey) ?? null;
 }
 
-/** The whole markdown at the revision User saw, with the entity it edits; `null` while the text is what that revision holds. */
-function saveCommandOf(setupId: string, editorText: EditorText, entityKey: string | null = null): BoardCommandDocument | null {
+/** The whole markdown at the revision User saw; `null` while the text is what that revision holds. */
+function saveCommandOf(setupId: string, editorText: EditorText): BoardCommandDocument | null {
   if (!MarkdownEditorModel.textIsUnsaved(editorText)) return null;
   return {
     boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand,
@@ -39,7 +39,6 @@ function saveCommandOf(setupId: string, editorText: EditorText, entityKey: strin
     revision:            editorText.baseRevision,
     markdown:            editorText.text,
     draftedFrom:         null,
-    entity:              entityKey,
   };
 }
 

@@ -49,34 +49,12 @@ const SENTENCE_FOR_RECORD: readonly (readonly [LogRecordContent, string])[] = [
   ],
   [{ kind: 'ticket-size-changed', ticketId: '001', fields: { to: 'M' } }, 'Ticket #001 sized M'],
   [{ kind: 'ticket-size-changed', ticketId: '001', fields: { from: 'M', to: 'XL' } }, 'Ticket #001 size M → XL'],
-  [
-    { kind: 'entity-assigned', ticketId: '001', fields: { entity: 'web', reason: 'The basket page lives in the web app', by: 'product-owner' } },
-    'Ticket #001 belongs to entity web: The basket page lives in the web app',
-  ],
-  [
-    { kind: 'need-declared', ticketId: '001', fields: { entity: 'api', title: 'Example basket total endpoint', byJob: 'J3' } },
-    'Ticket #001 needs work in entity api, declared by job J3: Example basket total endpoint',
-  ],
-  [
-    { kind: 'stage-started', ticketId: '001', fields: { stage: 'package-build', entity: 'ui' } },
-    'Ticket #001 started the stage package-build of entity ui',
-  ],
-  [{ kind: 'seal-set', ticketId: '001', fields: { entity: 'ui', seal: 'example-seal' } }, 'Ticket #001 sealed its change to entity ui'],
-  [{ kind: 'seal-lifted', ticketId: '001', fields: { entity: 'ui' } }, 'Ticket #001 lifted the seal of its change to entity ui'],
-  [
-    { kind: 'package-return', ticketId: '001', fields: { entity: 'ui', fromStage: 'adapt', returns: 1 } },
-    'Ticket #001 returned from the stage adapt to the package build of entity ui (package return 1)',
-  ],
   [{ kind: 'ticket-held', ticketId: '001', fields: { reason: 'waiting on design' } }, 'Ticket #001 held: waiting on design'],
   [{ kind: 'ticket-held', ticketId: '001', fields: { reason: '' } }, 'Ticket #001 held'],
   [{ kind: 'ticket-unheld', ticketId: '001', fields: {} }, 'Ticket #001 unheld'],
   [{ kind: 'ticket-release-marked', ticketId: '001', fields: { group: 'example-shop' } }, 'Ticket #001 marked as the release ticket of group example-shop'],
   [{ kind: 'ticket-release-cleared', ticketId: '001', fields: {} }, 'Ticket #001 no longer marked as its group\'s release ticket'],
   [{ kind: 'ticket-grouped', ticketId: '001', fields: { group: 'example-shop' } }, 'Ticket #001 in group example-shop'],
-  [
-    { kind: 'dependent-fix-filed', ticketId: '001', fields: { entity: 'admin', fixTicketIds: ['004'] } },
-    'Ticket #001 breaks entity admin: #004 filed on its track to fix it',
-  ],
   [
     {
       kind:     'ticket-track-proposal-set',
@@ -184,7 +162,7 @@ const SENTENCE_FOR_RECORD: readonly (readonly [LogRecordContent, string])[] = [
   ],
 ];
 
-const RECORD_KIND_COUNT = 47;
+const RECORD_KIND_COUNT = 40;
 
 test('every kind of record reads as the sentence the log held before there were records', () => {
   expect(new Set(SENTENCE_FOR_RECORD.map(([record]) => record.kind)).size, 'the table covers every kind').toBe(RECORD_KIND_COUNT);
@@ -385,29 +363,10 @@ describe('the entry the page reads', () => {
       ],
       [{ kind: 'ticket-size-changed', ticketId: '003', fields: { to: 'S' } }, { taskIds: [], ticketIds: ['003'] }],
       [{ kind: 'ticket-held', ticketId: '003', fields: { reason: 'waits on #005' } }, { taskIds: [], ticketIds: ['003'] }],
-      [
-        { kind: 'entity-assigned', ticketId: '003', fields: { entity: 'web', reason: 'like #005', by: 'user' } },
-        { taskIds: [], ticketIds: ['003'] },
-      ],
-      [
-        { kind: 'need-declared', ticketId: '003', fields: { entity: 'api', title: 'Like #005', byJob: 'J3' } },
-        { taskIds: [], ticketIds: ['003'] },
-      ],
-      [{ kind: 'stage-started', ticketId: '003', fields: { stage: 'adapt', entity: 'web' } }, { taskIds: [], ticketIds: ['003'] }],
-      [{ kind: 'seal-set', ticketId: '003', fields: { entity: 'ui', seal: 'like-005' } }, { taskIds: [], ticketIds: ['003'] }],
-      [{ kind: 'seal-lifted', ticketId: '003', fields: { entity: 'ui' } }, { taskIds: [], ticketIds: ['003'] }],
-      [
-        { kind: 'package-return', ticketId: '003', fields: { entity: 'ui', fromStage: 'review', returns: 2 } },
-        { taskIds: [], ticketIds: ['003'] },
-      ],
       [{ kind: 'ticket-unheld', ticketId: '001', fields: {} }, { taskIds: [], ticketIds: ['001'] }],
       [{ kind: 'ticket-release-marked', ticketId: '007', fields: { group: 'release #002' } }, { taskIds: [], ticketIds: ['007'] }],
       [{ kind: 'ticket-release-cleared', ticketId: '007', fields: {} }, { taskIds: [], ticketIds: ['007'] }],
       [{ kind: 'ticket-grouped', ticketId: '007', fields: { group: 'release-002' } }, { taskIds: [], ticketIds: ['007'] }],
-      [
-        { kind: 'dependent-fix-filed', ticketId: '007', fields: { entity: 'admin', fixTicketIds: ['008'] } },
-        { taskIds: [], ticketIds: ['007', '008'] },
-      ],
       [{ kind: 'ticket-check-command-restamped', ticketId: '007', fields: { command: 'bun run example-checks' } }, { taskIds: [], ticketIds: ['007'] }],
       [
         {
@@ -613,15 +572,6 @@ test.each<[LogRecordContent, string]>([
     {
       kind:   'pipeline-step-ran',
       fields: {
-        stepKind: 'gate', stepName: 'verify', phase: 'merge', entity: 'web', runMilliseconds: 4200, ending: 'failed'
-      }
-    },
-    'Gate verify in the merge phase of entity web failed after 4200 ms',
-  ],
-  [
-    {
-      kind:   'pipeline-step-ran',
-      fields: {
         stepKind: 'prepare', stepName: 'install', phase: 'build', runMilliseconds: 61_000, ending: 'passed'
       }
     },
@@ -636,6 +586,6 @@ test.each<[LogRecordContent, string]>([
     },
     'Install step codegen was stopped at its time bound after 900000 ms',
   ],
-])('the pipeline step record %o names the step, its phase, its entity, its ending and its run time', (record, sentence) => {
+])('the pipeline step record %o names the step, its phase, its ending and its run time', (record, sentence) => {
   expect(sentenceOf(record)).toBe(sentence);
 });

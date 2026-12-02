@@ -15,7 +15,6 @@ import type { Epic, EpicAddition }   from './@types/Epic.ts';
 import type { GatePhase }            from './@types/GatePhase.ts';
 import type { Job }                  from './@types/Job.ts';
 import type { LogRecord }            from './@types/LogRecord.ts';
-import type { Pipeline }             from './@types/Pipeline.ts';
 import type { Ticket, TicketStatus } from './@types/Ticket.ts';
 import type {
   DependencyNotBroughtIn,
@@ -61,24 +60,12 @@ export class Tracks {
     return line.kind === 'track' ? line.epicKey : null;
   }
 
-  /** A merge-to-main ticket runs the board's gates: what reaches main is judged by main's gates. */
-  protoTrackKeyOf(ticketId: string): string | null {
-    const line = this.ticketLineOf(ticketId);
-    if (line.kind !== 'track' || line.merge === 'merge-to-main') return null;
-    return this.records.epicRecordByKey(line.epicKey)?.frontmatter.track?.kind === 'proto' ? line.epicKey : null;
-  }
-
   trackEpics(): readonly Readonly<Epic>[] {
     return this.records.epicRecords.filter((epic) => epic.frontmatter.track !== undefined);
   }
 
   trackIsFrozen(epicKey: string): boolean {
     return this.records.openMergeToMainTicketIdOf(epicKey) !== null;
-  }
-
-  lineGatePipelineOf(ticketId: string): Readonly<Pipeline> | null {
-    const { pipeline } = this.records;
-    return pipeline === null ? null : PipelineUtil.trackPipelineOf(pipeline, this.protoTrackKeyOf(ticketId));
   }
 
   trackFactsOf(epicKey: string): TrackFacts | null {
@@ -259,8 +246,8 @@ export class Tracks {
   }
 
   /**
-   * Merge to main or Bring main in: the ticket the caller allocated is filed committed, high, on the track and of no entity, since no
-   * entity owns a merge of main; User pressed it, so it needs no ticket review. Merge to main freezes the track from here.
+   * Merge to main or Bring main in: the ticket the caller allocated is filed committed, high and on the track; User pressed it, so it needs
+   * no ticket review. Merge to main freezes the track from here.
    */
   fileTrackMergeTicket(epicKey: string, merge: TrackMergeKind, ticket: Ticket, at: string): Logged & { ticketId: string } {
     const refusal = merge === 'merge-to-main' ? this.mergeToMainRefusalOf(epicKey) : this.bringMainInRefusalOf(epicKey);
@@ -271,7 +258,6 @@ export class Tracks {
     frontmatter.priority   = 'high';
     frontmatter.epics      = [epicKey];
     frontmatter.trackMerge = merge;
-    delete frontmatter.entity;
     const logged: LogRecord[] = [...this.hands.fileTicket(ticket, at).logged];
     frontmatter.status      = 'committed';
     frontmatter.updated     = at;
@@ -315,9 +301,6 @@ export class Tracks {
     const epic    = epicKey === null ? undefined : this.records.epicRecordByKey(epicKey);
     const pending = epic?.frontmatter.track?.pendingKindSwitch;
     if (epic === undefined || pending?.afterTicketId !== ticketId) return { logged: moved.logged };
-    if (pending.kind === 'proto' && this.records.pipeline?.entities !== undefined) {
-      return { logged: [...moved.logged, ...this.clearPendingSwitch(epic.frontmatter.key, 'proto-track-beside-entities', at)] };
-    }
     return { logged: [...moved.logged, ...this.applyKind(epic, pending.kind, ticketId, at)] };
   }
 
@@ -330,20 +313,8 @@ export class Tracks {
     delete epic.frontmatter.track;
     epic.frontmatter.mergedToMainAt = at;
     this.records.markEpicChanged(epic);
-    this.removeStoredTrackGates(epicKey);
     const merged = this.records.logger.log({ kind: 'track-merged-to-main', epicKey, fields: { commit: landing.commit, ticketIds: deliveredIds } }, at);
     return { logged: [...released.logged, merged] };
-  }
-
-  /** A started crossing ticket on no track goes on a new normal track of its own, made in this write. */
-  putStartedTicketOnNewTrack(ticketId: string, epicKey: string, title: string, at: string): Logged {
-    const ticket = this.records.requireTicket(ticketId);
-    const line   = this.records.lineOfTicket(ticket);
-    if (line.kind === 'track') throw new BoardRefusal({ reason: 'ticket-on-two-tracks', ticketId, epicKeys: [line.epicKey, epicKey] });
-    const added  = this.hands.addEpic({ key: epicKey, title, body: '' }, at).logged;
-    const marked = this.markTrack(epicKey, 'normal', ticketId, at);
-    const placed = this.writeTicketEpics(ticket, [epicKey, ...(ticket.frontmatter.epics ?? [])], at);
-    return { logged: [...added, ...marked, ...placed] };
   }
 
   /** Refused for a track: removing it would put its tickets on the main line behind User's back. */
@@ -373,7 +344,6 @@ export class Tracks {
     if (common !== null) return common;
     if (this.records.epicRecordByKey(epicKey)?.frontmatter.track?.kind === kind) return { reason: 'track-already-of-that-kind', epicKey, trackKind: kind };
     if (kind === 'proto' && this.records.pipeline === null) return { reason: 'proto-track-without-a-pipeline', epicKey };
-    if (kind === 'proto' && this.records.pipeline?.entities !== undefined) return { reason: 'proto-track-beside-entities', epicKey };
     if (afterTicketId === null) {
       const landingJob = this.records.landingMergeJobOfTrack(epicKey, jobs);
       return landingJob === undefined ? null : { reason: 'track-is-landing', epicKey, ticketId: landingJob.ticketIds[0] ?? '' };
@@ -452,7 +422,7 @@ export class Tracks {
   private markTrack(epicKey: string, kind: TrackKind, byTicketId: string, at: string): LogRecord[] {
     const epic = this.records.epicRecordByKey(epicKey);
     if (epic === undefined) return [];
-    if (kind === 'proto') this.storeTrackGatesCopiedFromTheBoard(epicKey);
+    this.refuseAProtoTrackWithoutAPipeline(epicKey, kind);
     epic.frontmatter.track = { kind };
     this.records.markEpicChanged(epic);
     return [this.records.logger.log({ kind: 'epic-track-marked', epicKey, fields: { trackKind: kind, byTicketId } }, at)];
@@ -460,31 +430,16 @@ export class Tracks {
 
   private applyKind(epic: Epic, kind: TrackKind, afterTicketId: string | null, at: string): LogRecord[] {
     const epicKey = epic.frontmatter.key;
-    if (kind === 'proto') this.storeTrackGatesCopiedFromTheBoard(epicKey);
-    else this.removeStoredTrackGates(epicKey);
+    this.refuseAProtoTrackWithoutAPipeline(epicKey, kind);
     epic.frontmatter.track = { kind };
     this.records.markEpicChanged(epic);
     const fields = afterTicketId === null ? { trackKind: kind } : { trackKind: kind, afterTicketId };
     return [this.records.logger.log({ kind: 'track-kind-set', epicKey, fields }, at)];
   }
 
-  /** A proto-track's own set starts as the board's gates; refused without a pipeline or beside entities, a forge that runs normal tracks only. */
-  private storeTrackGatesCopiedFromTheBoard(epicKey: string): void {
-    const { pipeline } = this.records;
-    if (pipeline === null) throw new BoardRefusal({ reason: 'proto-track-without-a-pipeline', epicKey });
-    if (pipeline.entities !== undefined) throw new BoardRefusal({ reason: 'proto-track-beside-entities', epicKey });
-    pipeline.tracks = { ...pipeline.tracks, [epicKey]: PipelineUtil.trackGatesCopiedFromTheBoard(pipeline) };
-    this.records.pipelineChanged = true;
-  }
-
-  private removeStoredTrackGates(epicKey: string): void {
-    const { pipeline } = this.records;
-    if (pipeline?.tracks === undefined || !Object.hasOwn(pipeline.tracks, epicKey)) return;
-    const { [epicKey]: removedTrackGates, ...otherTracks } = pipeline.tracks;
-    if (removedTrackGates === undefined) return;
-    if (Object.keys(otherTracks).length === 0) delete pipeline.tracks;
-    else pipeline.tracks = otherTracks;
-    this.records.pipelineChanged = true;
+  /** A proto-track's tickets run the board's gates, so a forge without a pipeline runs normal tracks only. */
+  private refuseAProtoTrackWithoutAPipeline(epicKey: string, kind: TrackKind): void {
+    if (kind === 'proto' && this.records.pipeline === null) throw new BoardRefusal({ reason: 'proto-track-without-a-pipeline', epicKey });
   }
 
   private clearPendingSwitch(epicKey: string, cause: TrackKindPendingCause, at: string): LogRecord[] {
@@ -543,13 +498,13 @@ export class Tracks {
     return tickets.filter((ticket) => !TICKET_STATUSES_SETTLED_ON_A_TRACK.includes(ticket.frontmatter.status)).map((ticket) => ticket.frontmatter.id);
   }
 
-  /** Judged by the phase hash of the gate set the ticket runs now, so a switch between identical sets keeps the green current. */
+  /** Judged by the phase hash of the board's gates now, so a change that leaves the gates identical keeps the green current. */
   private ticketGateSetOf(ticket: Readonly<Ticket>): TicketGateSet {
     const row          = this.records.linkedTaskRecordOf(ticket);
     const phase        = row?.greenPhase;
-    const linePipeline = this.lineGatePipelineOf(ticket.frontmatter.id);
-    if (row === undefined || phase === undefined || row.pipelineHash === undefined || linePipeline === null || !GATE_PHASES_OF_A_GREEN.includes(phase)) return 'none-yet';
-    return row.pipelineHash === PipelineUtil.phaseHashOf(linePipeline, phase) ? 'current' : 'an-earlier-set';
+    const { pipeline } = this.records;
+    if (row === undefined || phase === undefined || row.pipelineHash === undefined || pipeline === null || !GATE_PHASES_OF_A_GREEN.includes(phase)) return 'none-yet';
+    return row.pipelineHash === PipelineUtil.phaseHashOf(pipeline, phase) ? 'current' : 'an-earlier-set';
   }
 
   /**

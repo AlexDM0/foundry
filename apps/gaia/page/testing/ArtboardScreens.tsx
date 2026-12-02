@@ -61,7 +61,7 @@ import { DesignSystemStylesheet }                                               
 import { PackageStylesheet }                                                                          from './PackageStylesheet.ts';
 import { type PipelineDocumentArtboard, pipelineDocumentDialogMarkupOf, type PipelineDocumentScreen } from './PipelineDocumentArtboards.tsx';
 import { forgeViewSurroundingsAt, silentBoardServicesOf }                                             from './ShellSurroundingsAt.ts';
-import { type TrackScreen, trackDialogMarkupOf }                                                      from './TrackArtboards.tsx';
+import type { TrackScreen }                                                                           from './TrackArtboards.tsx';
 import { FLEET_AT_LIMIT }                                                                             from './fixtures/fleet-at-limit.ts';
 import { FLEET_DEGRADED }                                                                             from './fixtures/fleet-degraded.ts';
 import { FLEET_EMPTY }                                                                                from './fixtures/fleet-empty.ts';
@@ -1141,7 +1141,7 @@ export function setupScreenDocumentOf(screen: SetupScreen, theme: ScreenTheme): 
   return documentAround(`Onboarding ${screen.title}, ${theme}`, theme, `<div id="gaia-root">${setupScreenMarkupOf(screen, theme)}</div>`);
 }
 
-/** Example Storefront in place at the track screen's board route, drawn from its board with its chats, and the dialog it draws over it. */
+/** Example Storefront in place at the track screen's board route, drawn from its board with its chats. */
 export function trackScreenMarkupOf(screen: TrackScreen, theme: ScreenTheme): string {
   const storefrontInPlace: ArtboardScreen = {
     artboard:      'B1',
@@ -1151,13 +1151,11 @@ export function trackScreenMarkupOf(screen: TrackScreen, theme: ScreenTheme): st
     fragment:      HashRouter.fragmentOf({ view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute: screen.boardRoute }),
     viewState:     'as-routed',
   };
-  const boardMarkup = screenMarkupOf(storefrontInPlace, theme, screen.board, 'build', screen.transcripts);
-  return boardMarkup + trackDialogMarkupOf(screen, TRACKER_IDS.exampleStorefront);
+  return screenMarkupOf(storefrontInPlace, theme, screen.board, 'build', screen.transcripts);
 }
 
-/** A whole page for a browser at the page's artboard size, in the screen's theme, its chats at their end and its dialog shown as a modal. */
+/** A whole page for a browser at the page's artboard size, in the screen's theme, its chats at their end. */
 export function trackScreenDocumentOf(screen: TrackScreen, theme: ScreenTheme): string {
-  const dialogScript = screen.dialog === 'none' ? '' : `\n${SHOW_DIALOGS_OPENED_BY_POINTER_SCRIPT}`;
-  const bodyMarkup = `<div id="gaia-root">${trackScreenMarkupOf(screen, theme)}</div>\n${OPEN_CHATS_AT_THEIR_END_SCRIPT}${dialogScript}`;
+  const bodyMarkup = `<div id="gaia-root">${trackScreenMarkupOf(screen, theme)}</div>\n${OPEN_CHATS_AT_THEIR_END_SCRIPT}`;
   return documentAround(`Tracks ${screen.artboard} ${screen.title}, ${theme}`, theme, bodyMarkup);
 }

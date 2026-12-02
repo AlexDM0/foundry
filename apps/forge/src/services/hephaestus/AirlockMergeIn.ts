@@ -52,11 +52,8 @@ export function createAirlockMergeIn(context: AirlocksContext, slots: AirlockSlo
     }
     if (merge.verdict === 'conflicted') {
       await context.hold((hold) => {
-        const landing = AirlockReadings.crossingLandingOf(hold.board, AirlockReadings.ticketIdOf(job));
-        const part = (landing === null ? null : MergeRun.firstConflictPartOf(landing, merge.conflictedFiles))
-          ?? { packageEntity: null, files: merge.conflictedFiles, leavesTheMergeOpen: false };
-        context.keepAirlockFacts(job, AirlockAgentHistory.conflictPartFactsOf(part, []));
-        launchAirlockAgent(hold, job, 1, AirlockAgentHistory.conflictPartScopeOf(part, AirlockAgentHistory.homeWorkerScopeOf(hold.board, AirlockReadings.ticketIdOf(job))));
+        context.keepAirlockFacts(job, { conflictedFiles: merge.conflictedFiles });
+        launchAirlockAgent(hold, job, 1, AirlockAgentHistory.homeWorkerScopeOf(hold.board, AirlockReadings.ticketIdOf(job)));
         setPhase(hold, job, 'resolving');
       });
       return true;

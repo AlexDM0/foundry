@@ -897,8 +897,6 @@ async function serveInTheForeground(request: ForegroundRunRequest, crashPathReac
         applyRefusalSentenceOf:    ConstitutionCommitProblemWording.sentenceOf,
         checkReasonSentenceOf:     PipelineCheckProblemWording.sentenceOf,
         findingSentenceOf:         TurboConfigurationProblemWording.sentenceOf,
-        packageNeedWordingOf:      HephaestusWording.packageNeedWordingOf,
-        dependentFixWordingOf:     HephaestusWording.dependentFixWordingOf,
         launchTextOf:              (job, facts) => HephaestusWording.launchTextOf(job, facts, context.agentAdapter.promptFills),
         assistantChatTextOf:       HephaestusWording.assistantChatTextOf,
         windDownMessage:           HephaestusWording.windDownMessage(),

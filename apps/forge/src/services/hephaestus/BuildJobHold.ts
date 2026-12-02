@@ -51,9 +51,8 @@ function endJob(hold: HoldContext, job: Readonly<Job>, ending: Parameters<Board[
 function interruptOnRedHandoff(hold: HoldContext, job: Readonly<Job>, cause: RedHandoffCause): void {
   const jobFolder = WorktreeJobs.jobFolderOf(hold.context.workspace, job);
   const earlier = ownRedHandoffInTheHoldOf(hold.context, job);
-  const { output, scopeResumed: sentBackForScope, ...named } = cause;
+  const { output, ...named } = cause;
   mkdirSync(jobFolder, { recursive: true });
-  const scopeResumed = sentBackForScope === true || scopeResumeSpent(hold.context, job);
   RedHandoff.writeRedHandoff(jobFolder, {
     ...named,
     commit: GitProcess.resolvedCommitOf(
@@ -64,7 +63,6 @@ function interruptOnRedHandoff(hold: HoldContext, job: Readonly<Job>, cause: Red
     resumesAllowed:      LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING,
     callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
     interruptedInstance: job.childInstance,
-    ...(scopeResumed ? { scopeResumed: true as const } : {}),
   }, output);
   hold.logged.push(...hold.change.board.interruptJob(job.id, HANDOFF_RED_INTERRUPTION, hold.change.at).logged);
 }
@@ -86,14 +84,6 @@ function redHandoffCauseOf(context: Pick<JobLaunchContext, 'workspace'>, job: Re
   };
 }
 
-/**
- * A red handoff of the job sent it back for a scope refusal before: its one scope check resume is spent, also when a red gate or another
- * check came after. A `git-failed` scope check spends nothing.
- */
-function scopeResumeSpent(context: Pick<JobLaunchContext, 'workspace'>, job: Readonly<Job>): boolean {
-  return ownRedHandoffInTheHoldOf(context, job)?.scopeResumed === true;
-}
-
 /** A job User stopped ends `stopped`; one User freshened ends `replaced`, so the next attempt starts on the same worktree. */
 function userStopEndingOf(job: Readonly<Job>): Parameters<Board['endJob']>[1] | null {
   if (job.stopRequest === 'fresh') return { outcome: 'replaced', cause: FRESH_AGENT_CAUSE };
@@ -108,6 +98,5 @@ export const BuildJobHold = Object.freeze({
   interruptOnRedHandoff,
   workingOffARedHandoff,
   redHandoffCauseOf,
-  scopeResumeSpent,
   userStopEndingOf,
 });

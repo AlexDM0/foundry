@@ -27,7 +27,7 @@
   {
     "case": "a record of an unknown kind",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"constructor\",\"fields\":{\"text\":\"Example note from the orchestrator\"}}\n",
-    "sentence": "{file}, line 1: kind is \"constructor\", which is not a kind of log record"
+    "sentence": "{file}, line 1: kind is \"constructor\", which is not a kind of log record; if an earlier forge wrote it, run `forge update` with a release that still reads it, then use this one"
   },
   {
     "case": "a record whose fields is not an object",
@@ -92,7 +92,7 @@
   {
     "case": "the decision-kind field kind of decision-opened holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"decision-opened\",\"decisionId\":\"E1\",\"fields\":{\"kind\":{},\"ticketIds\":[\"002\"]}}\n",
-    "sentence": "{file}, line 1: fields.kind is {}, which is not one of agent-question, parked, waiver, landing-refused, merge-refused, checks-not-set, target-moved, branch-touches-agent-config, outage, quiet-job, leftover-worktree, forced-stop-refused, pipeline-proposal, api-key-not-set, api-authentication-failed, budget-reached, need-for-root, need-closes-circle, need-abandoned, work-in-other-entity, whitelist-removed-mid-crossing, package-refused, second-return, dependent-broken"
+    "sentence": "{file}, line 1: fields.kind is {}, which is not one of agent-question, parked, waiver, landing-refused, merge-refused, checks-not-set, target-moved, branch-touches-agent-config, outage, quiet-job, leftover-worktree, forced-stop-refused, pipeline-proposal, api-key-not-set, api-authentication-failed, budget-reached; if an earlier forge wrote it, run `forge update` with a release that still reads it, then use this one"
   },
   {
     "case": "the dispatcher-run-id field runId of dispatcher-set holds an empty object",
@@ -108,11 +108,6 @@
     "case": "the draft-fields field fields of pipeline-draft-edited holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"pipeline-draft-edited\",\"setupId\":\"S1\",\"fields\":{\"by\":\"agent\",\"revision\":1,\"editIds\":[\"E1\",\"E2\"],\"fields\":{}}}\n",
     "sentence": "{file}, line 1: fields.fields is not a list of draft fields"
-  },
-  {
-    "case": "the entity-assigner field by of entity-assigned holds an empty object",
-    "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"entity-assigned\",\"ticketId\":\"003\",\"fields\":{\"entity\":\"web\",\"reason\":\"The search page lives in the web app\",\"by\":{}}}\n",
-    "sentence": "{file}, line 1: fields.by is {}, which is not one of product-owner, user"
   },
   {
     "case": "the epic-keys field epics of ticket-epics-set holds an empty object",
@@ -197,7 +192,7 @@
   {
     "case": "the job-outcome field outcome of job-ended holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"job-ended\",\"jobId\":\"J1\",\"fields\":{\"outcome\":{},\"commit\":\"d4e5f60718293a4b5c6d7e8f9012345678901234\",\"deniedPermissions\":[]}}\n",
-    "sentence": "{file}, line 1: fields.outcome is {}, which is not one of built, reviewed, round-granted, does-not-hold, resolved, cannot-resolve, landed, integrated, committed, wound-down, needs-declared, refused, package-return, failed, blocked, replaced, stopped, closed, refreshed"
+    "sentence": "{file}, line 1: fields.outcome is {}, which is not one of built, reviewed, round-granted, does-not-hold, resolved, cannot-resolve, landed, integrated, committed, wound-down, failed, blocked, replaced, stopped, closed, refreshed; if an earlier forge wrote it, run `forge update` with a release that still reads it, then use this one"
   },
   {
     "case": "the job-role field role of job-launched holds an empty object",
@@ -240,11 +235,6 @@
     "sentence": "{file}, line 1: fields.costUsd is not a cost of at least 0"
   },
   {
-    "case": "the optional-count field stage of job-launched holds an empty object",
-    "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"job-launched\",\"jobId\":\"J1\",\"fields\":{\"kind\":\"merge\",\"role\":null,\"ticketIds\":[\"001\"],\"attempt\":1,\"target\":\"main\",\"parentJobId\":null,\"stage\":{}}}\n",
-    "sentence": "{file}, line 1: fields.stage is not a whole number of at least 0"
-  },
-  {
     "case": "the optional-flag field byHand of ticket-delivered holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"ticket-delivered\",\"ticketId\":\"001\",\"fields\":{\"byHand\":{}}}\n",
     "sentence": "{file}, line 1: fields.byHand is not true or false"
@@ -278,11 +268,6 @@
     "case": "the optional-text field status of ticket-filed holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"ticket-filed\",\"ticketId\":\"003\",\"fields\":{\"title\":\"Example search page\",\"status\":{}}}\n",
     "sentence": "{file}, line 1: fields.status is not a string"
-  },
-  {
-    "case": "the optional-ticket-ids field entitiesToAssign of job-launched holds an empty object",
-    "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"job-launched\",\"jobId\":\"J1\",\"fields\":{\"kind\":\"merge\",\"role\":null,\"ticketIds\":[\"001\"],\"attempt\":1,\"target\":\"main\",\"parentJobId\":null,\"entitiesToAssign\":{}}}\n",
-    "sentence": "{file}, line 1: fields.entitiesToAssign is not a list of ticket ids"
   },
   {
     "case": "the permission-names field deniedPermissions of job-ended holds an empty object",
@@ -342,7 +327,7 @@
   {
     "case": "the setup-step field step of pipeline-question-asked holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"pipeline-question-asked\",\"setupId\":\"S1\",\"fields\":{\"questionId\":\"Q1\",\"step\":{}}}\n",
-    "sentence": "{file}, line 1: fields.step is {}, which is not one of agent, billing, research, entities, constitution, design, apply"
+    "sentence": "{file}, line 1: fields.step is {}, which is not one of agent, billing, research, constitution, design, apply"
   },
   {
     "case": "the setup-step-state field state of pipeline-setup-step-moved holds an empty object",
@@ -352,7 +337,7 @@
   {
     "case": "the setup-steps field needsRecheck of pipeline-setup-step-moved holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"pipeline-setup-step-moved\",\"setupId\":\"S1\",\"fields\":{\"step\":\"research\",\"state\":\"done\",\"currentStep\":\"constitution\",\"needsRecheck\":{}}}\n",
-    "sentence": "{file}, line 1: fields.needsRecheck is not a list of setup steps, each one of agent, billing, research, entities, constitution, design, apply"
+    "sentence": "{file}, line 1: fields.needsRecheck is not a list of setup steps, each one of agent, billing, research, constitution, design, apply"
   },
   {
     "case": "the start-kind field kind of start-classified holds an empty object",

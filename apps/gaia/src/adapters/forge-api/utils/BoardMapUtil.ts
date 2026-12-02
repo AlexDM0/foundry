@@ -154,8 +154,6 @@ function ticketOf(ticket: BoardTicketDocument): BoardTicket {
     commit:          ticket.commit ?? null,
     reason:          ticket.reason ?? null,
     network:         ticket.network ?? [],
-    entity:          ticket.entity ?? null,
-    crosses:         ticket.crosses ?? [],
     introducedBy:    ticket.introducedBy ?? null,
     foundInReview:   ticket.foundInReview ?? null,
     filedByJob:      ticket.filedByJob ?? null,
@@ -220,8 +218,6 @@ function pageTicketFactsOf(facts: BoardPageTicketFactsDocument): BoardPageTicket
     reviewBarPositions: facts.reviewBarPositions,
     displayState:       VocabularyMapUtil.gaiaValueOf(VOCABULARIES.displayState, facts.displayState),
     waitingOnTicketIds: facts.waitingOnTicketIds,
-    entity:             facts.entity ?? null,
-    stage:              facts.stage === undefined ? null : { name: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.ticketStage, facts.stage.name), entity: facts.stage.entity },
   };
 }
 
@@ -374,7 +370,6 @@ function jobOf(job: BoardJobDocument, resumeWaits: ResumeWaitsOfJobs): BoardJob 
     waitsFor:    resumeWaits.get(job.id) ?? null,
     stopRequest: VocabularyMapUtil.nullableGaiaValueOf(VOCABULARIES.jobStopRequest, job.stopRequest),
     intake:      job.intake === null ? null : { text: job.intake.text, title: job.intake.title },
-    entity:      job.entity,
     notLaunched: BoardAgentMapUtil.notLaunchedOf(job.notLaunched),
     live:        jobLiveFactsOf(job.live),
     stopHolds:   { stop: job.stopHolds.stop, windDown: job.stopHolds.windDown },

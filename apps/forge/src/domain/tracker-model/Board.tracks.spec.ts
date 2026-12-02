@@ -220,7 +220,7 @@ describe('a proposal realised at the move to committed', () => {
       .toEqual({ reason: 'ticket-on-two-tracks', ticketId: '002', epicKeys: [PROPOSAL.epicKey, TRACK] });
   });
 
-  test('a proto proposal copies the board\'s gates into the track\'s set, and is refused without a pipeline', () => {
+  test('a proto proposal makes a proto-track running the board\'s gates, and is refused without a pipeline', () => {
     const proto = { ...PROPOSAL, kind: 'proto' as const };
     const withoutPipeline = boardFixture({ tickets: [ticketFixture({ id: '001', status: 'draft', trackProposal: proto })] });
     expect(refusalDetailOf(() => withoutPipeline.board.readyDraftTickets(['001'], () => [], CHANGED_AT)))
@@ -229,8 +229,10 @@ describe('a proposal realised at the move to committed', () => {
     const withPipeline = boardFixture({ tickets: [ticketFixture({ id: '001', status: 'draft', trackProposal: proto })] });
     withPipeline.board.setNoGates(CHANGED_AT);
     withPipeline.board.readyDraftTickets(['001'], () => [], CHANGED_AT);
-    expect(withPipeline.board.pipeline()?.tracks?.[PROPOSAL.epicKey]).toEqual({ gates: [], phases: { build: [], review: [], merge: [] } });
-    expect(withPipeline.board.protoTrackKeyOf('001')).toBe(PROPOSAL.epicKey);
+    expect(withPipeline.board.trackFactsOf(PROPOSAL.epicKey)?.kind).toBe('proto');
+    expect(withPipeline.board.pipeline()).toEqual({
+      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
+    });
   });
 });
 

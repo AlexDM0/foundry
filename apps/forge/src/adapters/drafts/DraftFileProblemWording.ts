@@ -21,8 +21,6 @@ function sentenceOf(problem: DraftFileProblem): string {
     case 'notes-malformed':           return `${problem.field} is not a list of notes, each holding an id, a kind of fact or assumption, and a text`;
     case 'questions-malformed':       return `${problem.field} is not a list of questions, each with its options, recommendation, answer and follow-ups`;
     case 'item-numbers-below-first':  return `nextNoteNumber and nextQuestionNumber have to be whole numbers of at least ${problem.firstItemNumber}`;
-    case 'entity-not-an-entity-key':  return `${problem.field} is not an entity key that is not blank`;
-    case 'crosses-malformed':         return `${problem.field} is not a list of entity keys that are not blank`;
     default:                          return StoredFileProblemWording.sentenceOf(problem);
   }
 }

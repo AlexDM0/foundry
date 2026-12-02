@@ -4,7 +4,6 @@
  */
 import { readFileSync } from 'node:fs';
 
-import { EntityRefusalWording } from '../src/adapters/pipeline/EntityRefusalWording.ts';
 import type {
   CheckedGate,
   ConstitutionSources,
@@ -13,7 +12,6 @@ import type {
   PipelineSetupMode,
   PipelineSetupStep
 } from '../src/domain/tracker-model/@types/PipelineSetup.ts';
-import type { EntityRefusal }                 from '../src/domain/tracker-model/utils/EntityValidationUtil.ts';
 import type { AgentAdapter }                  from '../src/lib/agent-launch/AgentAdapter.ts';
 import type { DraftFieldValue, SetupMessage } from '../src/shared/@types/ControlContext.ts';
 import { filledTemplateOf }                   from '../src/shared/FilledTemplate.ts';
@@ -37,9 +35,8 @@ function fencedBlockOf(text: string, language: string): string {
 }
 
 /**
- * The step blocks a step works under: the research block also while the agent or billing is open, since the agent starts reading at once; the entities
- * block, which turns the layout the research found into entities; the design block also at Apply, so the agent still answers User's
- * changes there. An advise session reads the design rules too.
+ * The step blocks a step works under: the research block also while the agent or billing is open, since the agent starts reading at once;
+ * the design block also at Apply, so the agent still answers User's changes there. An advise session reads the design rules too.
  */
 function stepPromptFilesOf(mode: PipelineSetupMode, step: PipelineSetupStep): readonly string[] {
   if (mode === 'advise') return ['PipelineAgentAdvise.md', 'PipelineAgentDesign.md'];
@@ -48,8 +45,6 @@ function stepPromptFilesOf(mode: PipelineSetupMode, step: PipelineSetupStep): re
     case 'billing':
     case 'research':
       return ['PipelineAgentResearch.md'];
-    case 'entities':
-      return ['PipelineAgentEntities.md'];
     case 'constitution':
       return ['PipelineAgentConstitution.md'];
     case 'design':
@@ -120,13 +115,6 @@ function draftChangesTextOf(changes: readonly DraftFieldValue[]): string {
   return ['The draft now holds these values:', ...lines].join('\n');
 }
 
-/** The refusals the draft's entities still hold, which Continue and Apply wait on; nothing when none stands. */
-function standingEntityRefusalsTextOf(standingEntityRefusals: readonly EntityRefusal[]): string[] {
-  if (standingEntityRefusals.length === 0) return [];
-  const lines = standingEntityRefusals.map((refusal) => `- ${EntityRefusalWording.reasonOf(refusal)}`);
-  return [['The draft\'s entities still hold these refusals, so Continue and Apply wait until User resolves them:', ...lines].join('\n')];
-}
-
 /**
  * What the pipeline agent reads when User answers, edits, undoes, discards, continues or asks for a check on its setup record, and when
  * User's check ends. The agent has no read of the record, so each message carries what changed.
@@ -146,14 +134,10 @@ function setupMessageWordingOf(message: SetupMessage, promptFills: PromptFills):
         `User changed the draft pipeline (revision ${message.draftRevision}): ${message.fields.join(', ')}. `
           + 'Keep User\'s change when you propose a change.',
         draftChangesTextOf(message.changes),
-        ...standingEntityRefusalsTextOf(message.standingEntityRefusals),
       ].join('\n\n');
     case 'draft-edit-undone':
       return `User undid edit ${message.editId} (${message.field}) of the draft pipeline (revision ${message.draftRevision}).\n\n`
         + draftChangesTextOf(message.changes);
-    case 'draft-batch-undone':
-      return `User undid the edits ${message.editIds.join(', ')} (${message.fields.join(', ')}) of the draft pipeline together `
-        + `(revision ${message.draftRevision}).\n\n${draftChangesTextOf(message.changes)}`;
     case 'draft-discarded':
       return `User discarded all proposed changes to the draft pipeline (revision ${message.draftRevision}).\n\n${draftChangesTextOf(message.changes)}`;
     case 'setup-resumed':

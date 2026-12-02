@@ -2,9 +2,8 @@
  * What the setup's pages say around their step: what a pipeline is, the billing step's title row with the pipeline's state and the
  * waiting tickets, and the head of a step's card with its place in the steps' order.
  */
-import type { ReactNode }                from 'react';
-import type { BoardSetupRecordDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
-import type { BoardSetupStep }           from '../../../../@types/board/BoardVocabulary.ts';
+import type { ReactNode }      from 'react';
+import type { BoardSetupStep } from '../../../../@types/board/BoardVocabulary.ts';
 import {
   PageHead,
   Row,
@@ -34,23 +33,19 @@ export function SetupTitleRow({ facts }: { readonly facts: PipelineViewFacts }) 
 }
 
 export interface SetupStepHeadProps {
-  readonly step:   BoardSetupStep;
-  /** The steps the record walks: the stepper's, with `entities` only in monorepo mode; `null` on the landing. */
-  readonly record: BoardSetupRecordDocument | null;
-  readonly lead:   string;
-  readonly end?:   ReactNode;
+  readonly step: BoardSetupStep;
+  readonly lead: string;
+  readonly end?: ReactNode;
 }
 
-/** "Step 1 of 6" after the signal dot, from the step's place in the steps the record walks, the step's name and what it decides. */
-export function SetupStepHead({
-  step, record, lead, end = null
-}: SetupStepHeadProps) {
+/** "Step 1 of 6" after the signal dot, from the step's place in the setup's steps, the step's name and what it decides. */
+export function SetupStepHead({ step, lead, end = null }: SetupStepHeadProps) {
   return (
     <header className="board-pipeline-setup-card-head">
       <View gap="two">
         <Row centerY gap="seven">
           <span className="board-pipeline-setup-step-dot" aria-hidden="true" />
-          <Text typeRole="small" muted>{PipelineViewModel.stepPositionTextOf(record, step)}</Text>
+          <Text typeRole="small" muted>{PipelineViewModel.stepPositionTextOf(step)}</Text>
         </Row>
         <Text typeRole="phase" element="h3">{SETUP_STEP_LABELS[step]}</Text>
         <Text typeRole="lead" muted>{lead}</Text>

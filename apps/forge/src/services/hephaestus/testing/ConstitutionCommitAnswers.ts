@@ -80,10 +80,7 @@ export interface ConstitutionCommitWalk {
   mainTip:            string;
   /** The constitution's path from the repository's root: `CONSTITUTION.md` unless set, as for a tracker below the root. */
   constitutionPath?:  string;
-  /**
-   * Every path the commit writes, from the repository's root: `constitutionPath` alone unless set, as for a forge with entities, whose
-   * list commits under the subject a list shares.
-   */
+  /** Every path the commit writes, from the repository's root: `constitutionPath` alone unless set; a list commits under the subject a list shares. */
   constitutionPaths?: readonly string[];
   committedTip:       string;
   /** Main's blob of `CONSTITUTION.md` at `mainTip`; `MAIN_BLOB` unless set, `null` for no file. */

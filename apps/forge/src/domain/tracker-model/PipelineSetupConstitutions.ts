@@ -1,7 +1,6 @@
-/** The setup record's constitution drafts, of the forge or of one entity: the agent's whole document with its sources, and User's edits. */
+/** The setup record's constitution draft: the agent's whole document with its sources, and User's edits. */
 import type { PipelineSetupChanged } from './@types/BoardChanges.ts';
 import type { LogRecord }            from './@types/LogRecord.ts';
-import type { EntityKey }            from './@types/Pipeline.ts';
 import type {
   ConstitutionDraft,
   ConstitutionEdit,
@@ -29,16 +28,12 @@ export class PipelineSetupConstitutions {
     private readonly setupRecord: PipelineSetupRecord,
   ) {}
 
-  /**
-   * The agent's whole document and its sources, of the forge or, with an entity key, of that entity; a source must name a line the text
-   * holds, once, of a kind the SOURCES ticks select.
-   */
-  setConstitution(setupId: string, setting: ConstitutionSetting, at: string, entityKey?: EntityKey): PipelineSetupChanged {
+  /** The agent's whole document and its sources; a source must name a line the text holds, once, of a kind the SOURCES ticks select. */
+  setConstitution(setupId: string, setting: ConstitutionSetting, at: string): PipelineSetupChanged {
     const setup = this.setupRecord.requireMovableSetup(setupId);
     if (setting.markdown.trim() === '') throw new BoardRefusal({ reason: 'constitution-empty' });
     this.refuseOverlongConstitution(setting.markdown);
-    const holder = entityKey === undefined ? setup : this.setupRecord.entityPartOf(setup, entityKey);
-    const ticks = holder.constitution?.draftedFrom ?? DEFAULT_CONSTITUTION_SOURCES;
+    const ticks = setup.constitution?.draftedFrom ?? DEFAULT_CONSTITUTION_SOURCES;
     const anchoredLines = new Set<string>();
     for (const annotation of setting.annotations) {
       const { lineText, occurrence, kind } = annotation;
@@ -52,8 +47,8 @@ export class PipelineSetupConstitutions {
       anchoredLines.add(lineKey);
     }
 
-    const previous = holder.constitution;
-    holder.constitution = {
+    const previous = setup.constitution;
+    setup.constitution = {
       markdown:    setting.markdown,
       annotations: setting.annotations.map((annotation) => ({ ...annotation })),
       draftedFrom: previous === null ? { ...DEFAULT_CONSTITUTION_SOURCES } : previous.draftedFrom,
@@ -61,17 +56,13 @@ export class PipelineSetupConstitutions {
       revision:    (previous?.revision ?? 0) + 1,
     };
     this.setupRecord.store(setup);
-    return { logged: [this.constitutionSetRecord(setup.setupId, 'agent', holder.constitution, at)], setup };
+    return { logged: [this.constitutionSetRecord(setup.setupId, 'agent', setup.constitution, at)], setup };
   }
 
-  /**
-   * User's markdown or SOURCES ticks, of the forge or, with an entity key, of that entity, at the revision User saw; the sources re-anchor,
-   * so an edited line loses its tag.
-   */
-  editConstitution(setupId: string, edit: ConstitutionEdit, at: string, entityKey?: EntityKey): PipelineSetupChanged {
+  /** User's markdown or SOURCES ticks at the revision User saw; the sources re-anchor, so an edited line loses its tag. */
+  editConstitution(setupId: string, edit: ConstitutionEdit, at: string): PipelineSetupChanged {
     const setup   = this.setupRecord.requireMovableSetup(setupId);
-    const holder  = entityKey === undefined ? setup : this.setupRecord.entityPartOf(setup, entityKey);
-    const current = holder.constitution ?? {
+    const current = setup.constitution ?? {
       markdown: '', annotations: [], draftedFrom: { ...DEFAULT_CONSTITUTION_SOURCES }, baseBlob: null, revision: 0
     };
     if (edit.revision !== current.revision) {
@@ -83,7 +74,7 @@ export class PipelineSetupConstitutions {
     this.refuseOverlongConstitution(markdown);
 
     const reopened = this.setupRecord.userEditReopenRecords(setup, 'constitution', at);
-    holder.constitution = {
+    setup.constitution = {
       markdown,
       annotations: PipelineSetupUtil.reanchoredAnnotationsOf(markdown, current.annotations),
       draftedFrom: { ...(edit.draftedFrom ?? current.draftedFrom) },
@@ -91,7 +82,7 @@ export class PipelineSetupConstitutions {
       revision:    current.revision + 1,
     };
     this.setupRecord.store(setup);
-    return { logged: [...reopened, this.constitutionSetRecord(setupId, 'user', holder.constitution, at)], setup };
+    return { logged: [...reopened, this.constitutionSetRecord(setupId, 'user', setup.constitution, at)], setup };
   }
 
   private constitutionSetRecord(setupId: string, by: SetupEditAuthor, constitution: ConstitutionDraft, at: string): LogRecord {

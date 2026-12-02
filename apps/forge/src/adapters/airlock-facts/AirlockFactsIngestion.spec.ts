@@ -22,7 +22,7 @@ let factsFilePath = '';
 
 const reading = (): ReturnType<AirlockFactsIngestion['read']> => new AirlockFactsIngestion(factsFilePath).read();
 
-const VALID_FIELDS = '"conflictedFiles":["src/Example.ts"],"leavesTheMergeOpen":false,"filesResolvedBefore":[]';
+const VALID_FIELDS = '"conflictedFiles":["src/Example.ts"]';
 
 beforeEach(() => {
   scratchDirectory = createScratchDirectory('airlock-facts-ingestion');
@@ -39,7 +39,7 @@ test('no file is absent', () => {
 });
 
 test('what the writer stores reads back as the same facts', () => {
-  const facts: KeptAirlockFacts = { conflictedFiles: ['src/Example.ts', 'src/Other.ts'], leavesTheMergeOpen: true, filesResolvedBefore: ['packages/a/A.ts'] };
+  const facts: KeptAirlockFacts = { conflictedFiles: ['src/Example.ts', 'src/Other.ts'] };
 
   createAirlockFactsWriter(factsFilePath).write(facts);
 
@@ -51,11 +51,9 @@ test.each([
   ['not an object', '[]', 'it is not a JSON object'],
   ['no version', `{${VALID_FIELDS}}`, 'its version is not 1'],
   ['another version', `{"version":2,${VALID_FIELDS}}`, 'its version is not 1'],
-  ['conflicted files as one text', '{"version":1,"conflictedFiles":"src/Example.ts","leavesTheMergeOpen":false,"filesResolvedBefore":[]}', '"conflictedFiles"'],
-  ['an empty conflicted file path', '{"version":1,"conflictedFiles":[""],"leavesTheMergeOpen":false,"filesResolvedBefore":[]}', '"conflictedFiles"'],
-  ['no open-merge fact', '{"version":1,"conflictedFiles":[],"filesResolvedBefore":[]}', '"leavesTheMergeOpen"'],
-  ['an open-merge fact as text', '{"version":1,"conflictedFiles":[],"leavesTheMergeOpen":"true","filesResolvedBefore":[]}', '"leavesTheMergeOpen"'],
-  ['no files resolved before', '{"version":1,"conflictedFiles":[],"leavesTheMergeOpen":false}', '"filesResolvedBefore"'],
+  ['conflicted files as one text', '{"version":1,"conflictedFiles":"src/Example.ts"}', '"conflictedFiles"'],
+  ['an empty conflicted file path', '{"version":1,"conflictedFiles":[""]}', '"conflictedFiles"'],
+  ['no conflicted files', '{"version":1}', '"conflictedFiles"'],
 ])('%s is unreadable, never a throw', (_case, storedText, reason) => {
   writeFileSync(factsFilePath, storedText);
 

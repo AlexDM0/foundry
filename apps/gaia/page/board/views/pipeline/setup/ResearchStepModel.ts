@@ -12,8 +12,8 @@ import { ElapsedTimeUtil }                                               from '.
 import type { PanelStatus }                                              from '../PipelinePanel.tsx';
 import { NOT_LAUNCHED_PANEL_STATUS, type AgentSessionState }             from '../agent-panel/AgentSessionModel.ts';
 
-/** The layout belongs to the `entities` step; every other topic is a layer of the research. */
-export type LayerTopic = Exclude<BoardFindingTopic, 'layout'>;
+/** Every topic is a layer of the research. */
+export type LayerTopic = BoardFindingTopic;
 
 /** The layers in the order the research builds them up, drawn from the start so the approach shows before anything is found. */
 const LAYER_TOPICS: readonly LayerTopic[] = ['stack', 'scripts', 'conventions', 'continuous-integration', 'note'];
@@ -30,8 +30,6 @@ const LAYER_TITLES: Readonly<Record<LayerTopic, string>> = {
 export type LayerProgress = 'waiting' | 'reading' | 'found' | 'none-found';
 
 const SHORT_COMMIT_LENGTH = 7;
-
-const SESSION_PER_ENTITY_TEXT = 'one session per entity';
 
 export type ResearchState = 'researching' | 'ready' | 'not-launched' | 'stopped';
 
@@ -76,10 +74,9 @@ function uniqueSourcePathsOf(findings: readonly BoardResearchFindingDocument[]):
   return [...new Set(findings.flatMap((finding) => finding.sourcePaths))];
 }
 
-/** A script is a row of the scripts layer whatever topic it was filed under; `null` for the layout. */
-function layerTopicOf(finding: BoardResearchFindingDocument): LayerTopic | null {
-  if (finding.script !== null) return 'scripts';
-  return finding.topic === 'layout' ? null : finding.topic;
+/** A script is a row of the scripts layer whatever topic it was filed under. */
+function layerTopicOf(finding: BoardResearchFindingDocument): LayerTopic {
+  return finding.script === null ? finding.topic : 'scripts';
 }
 
 function layerProgressOf(topic: LayerTopic, count: number, newestTopic: LayerTopic | null, researching: boolean): LayerProgress {
@@ -97,7 +94,7 @@ const PROGRESS_TEXTS: Readonly<Record<LayerProgress, (count: number) => string>>
 
 /** Every layer in research order with its findings and its progress; `researching` while the session's agent still researches. */
 function layersOf(findings: readonly BoardResearchFindingDocument[], researching: boolean): ResearchLayer[] {
-  const newestTopic = findings.map(layerTopicOf).findLast((topic) => topic !== null) ?? null;
+  const newestTopic = findings.map(layerTopicOf).at(-1) ?? null;
   return LAYER_TOPICS.map((topic) => {
     const ofLayer = findings.filter((finding) => layerTopicOf(finding) === topic);
     const progress = layerProgressOf(topic, ofLayer.length, newestTopic, researching);
@@ -160,40 +157,18 @@ const STATE_WORDS: Readonly<Record<ResearchState, string>> = {
 /**
  * The status line: the pipeline agent's job, its state, the snapshot of main and its time, or "not launched" while forge refused its launch;
  * the time only while the agent runs and its launch is known.
- * Once entities have sessions of their own, the line says so after the state.
  */
 function statusLineOf(facts: ResearchFacts, now: Date): string {
   const { record } = facts.setup;
   const state = researchStateOf(facts.setup, facts.sessionState);
   const agent = record.agentJobId === null ? 'Pipeline agent' : `Pipeline agent ${record.agentJobId}`;
-  const perEntity = Object.keys(record.entities ?? {}).length === 0 ? [] : [SESSION_PER_ENTITY_TEXT];
   const snapshot = record.snapshotCommit === null ? [] : [`snapshot of main at ${record.snapshotCommit.slice(0, SHORT_COMMIT_LENGTH)}`];
   const elapsed = researchIsUnderWay(state) ? ElapsedTimeUtil.elapsedSinceText(facts.agentLaunchedAt, now) : null;
-  return [agent, STATE_WORDS[state], ...perEntity, ...snapshot, ...(elapsed === null ? [] : [elapsed])].join(' · ');
+  return [agent, STATE_WORDS[state], ...snapshot, ...(elapsed === null ? [] : [elapsed])].join(' · ');
 }
 
-/** One stand-alone codebase the layout reports: its folder, and what it is when the agent said. */
-export interface LayoutItem {
-  readonly findingId:   string;
-  readonly folder:      string;
-  readonly description: string | null;
-}
-
-/** The layout the agent reports first, in the order found: the codebases from which the `entities` step proposes entities. */
-function layoutItemsOf(findings: readonly BoardResearchFindingDocument[]): LayoutItem[] {
-  return findings
-    .filter((finding) => finding.topic === 'layout')
-    .map((finding) => ({ findingId: finding.findingId, folder: finding.label, description: finding.value }));
-}
-
-function layoutSourcePathsOf(findings: readonly BoardResearchFindingDocument[]): string[] {
-  return uniqueSourcePathsOf(findings.filter((finding) => finding.topic === 'layout'));
-}
-
-/** The step Continue opens: the next one the record walks, `entities` while monorepo mode is open, else `constitution`. */
-function continueStepOf(walkedSteps: readonly BoardSetupStep[]): BoardSetupStep {
-  return walkedSteps[walkedSteps.indexOf('research') + 1] ?? 'constitution';
-}
+/** The step Continue opens. */
+const CONTINUE_STEP: BoardSetupStep = 'constitution';
 
 const PANEL_STATUSES: Readonly<Record<ResearchState, PanelStatus>> = {
   'researching':  { tone: 'working', text: 'Researching' },
@@ -241,9 +216,7 @@ export const ResearchStepModel = Object.freeze({
   scriptRowsOf,
   researchStateOf,
   statusLineOf,
-  layoutItemsOf,
-  layoutSourcePathsOf,
-  continueStepOf,
+  CONTINUE_STEP,
   panelStatusOf,
   researchIsUnderWay,
   notLaunchedOf,

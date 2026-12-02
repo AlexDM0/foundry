@@ -16,7 +16,6 @@ import type { BoardPageDocument }                                               
 import type {
   AgentPairDocument,
   BoardAppliedPipelineDocument,
-  BoardEntityAssignmentDocument,
   BoardGateCacheMarkDocument,
   BoardGateProfileRunDocument,
   BoardPipelineChoicesDocument,
@@ -105,7 +104,7 @@ export interface ForgeBoardDocument {
   readonly pipelineSetup:         BoardPipelineSetupDocument | null;
   /** `null` with neither a draft nor a readable pipeline to draw. */
   readonly pipelineFlow:          BoardPipelineFlowDocument | null;
-  /** The newest profile run of each gate in each phase, of each entity on a forge over entities. */
+  /** The newest profile run of each gate in each phase. */
   readonly profileRuns:           readonly BoardGateProfileRunDocument[];
   /** The cache mark of each gate in each phase whose newest run reported one. */
   readonly gateCacheMarks:        readonly BoardGateCacheMarkDocument[];
@@ -116,8 +115,6 @@ export interface ForgeBoardDocument {
   readonly pipelineChoices:       BoardPipelineChoicesDocument;
   /** The pipeline agent's model and effort while no draft names them. */
   readonly pipelineAgentDefaults: AgentPairDocument;
-  /** `null` until the first Apply over entities started a product owner to give committed tickets an entity. */
-  readonly entityAssignment:      BoardEntityAssignmentDocument | null;
   /** `null` while no picture can be sent. */
   readonly pictureLimits:         BoardPictureLimitsDocument | null;
   /** The forge's agent, its program and its tools. From forge 4.1. */

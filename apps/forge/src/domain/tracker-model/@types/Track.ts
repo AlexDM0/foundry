@@ -1,4 +1,4 @@
-/** `normal` runs the board's gates; `proto` runs the track's own gate set, stored in `pipeline.json` under its epic key. */
+/** Both kinds run the board's gates. */
 export type TrackKind = 'normal' | 'proto';
 
 /** The two tickets a track's own commands file: the merge of the track to main, and main brought into the track. */
@@ -6,7 +6,7 @@ export type TrackMergeKind = 'merge-to-main' | 'bring-main-in';
 
 /** Why a waiting kind switch went without firing. */
 export type TrackKindPendingCause =
-  | 'user' | 'ticket-left-the-track' | 'ticket-abandoned' | 'ticket-settled-by-hand' | 'proto-track-beside-entities' | 'track-merged';
+  | 'user' | 'ticket-left-the-track' | 'ticket-abandoned' | 'ticket-settled-by-hand' | 'track-merged';
 
 /** A kind switch applied inside the hold that lands `afterTicketId` on the track. */
 export interface PendingTrackKindSwitch {
@@ -42,10 +42,7 @@ export type TicketLineChoice =
 /** `merging-to-main`: an open merge-to-main ticket freezes the track. */
 export type TrackState = 'open' | 'merging-to-main';
 
-/**
- * Whether a ticket's newest green was judged by the gate set its track runs now (by phase hash): a client words `current` by the
- * track's kind. A switch between two identical sets (normal to a fresh proto copy) keeps the green `current`: it ran the same gates.
- */
+/** Whether a ticket's newest green was judged by the board's gates as they are now, by phase hash. */
 export type TicketGateSet = 'current' | 'an-earlier-set' | 'none-yet';
 
 /** A track ticket whose dependency on another line was delivered after main last came into the track: the track lacks that code. */

@@ -8,7 +8,6 @@ import type { UnstartableGuardReason }                                   from '.
 import { type SandboxRefusal, SandboxRefusalIngestion }                  from '../../adapters/sandbox-refusal/SandboxRefusalIngestion.ts';
 import { createSandboxRefusalWriter }                                    from '../../adapters/sandbox-refusal/SandboxRefusalWriter.ts';
 import type { Job }                                                      from '../../domain/tracker-model/@types/Job.ts';
-import type { EntityKey, Pipeline }                                      from '../../domain/tracker-model/@types/Pipeline.ts';
 import { GitProcess }                                                    from '../../lib/git/GitProcess.ts';
 import { GitWorktrees }                                                  from '../../lib/git/GitWorktrees.ts';
 import { PORTABLE_GIT_SETTINGS }                                         from '../../lib/git/constants/GitConventions.ts';
@@ -17,7 +16,6 @@ import type { RefusedStep }                                              from '.
 import { AgentTools, type ToolNamingSteps }                              from '../control/AgentTools.ts';
 import { type GateConfinement, GateRun }                                 from '../lifecycle/GateRun.ts';
 import type { GateEnvironmentContext, JobLaunchContext, SandboxContext } from './@types/JobLaunchContext.ts';
-import { CrossingStages }                                                from './CrossingStages.ts';
 import { GuardCommand }                                                  from './GuardCommand.ts';
 import { HatchInbox }                                                    from './HatchInbox.ts';
 import type { ProcessSandboxRequest }                                    from './LineSandbox.ts';
@@ -25,18 +23,8 @@ import { StoredFileUnreadable }                                          from '.
 import { type SandboxFacts, type SandboxFactsRequest, WorkerProfiles }   from './WorkerProfiles.ts';
 import { JOB_FILES, WorktreeJobs }                                       from './WorktreeJobs.ts';
 
-/**
- * `worktree` is the ticket's own unless named, as an Airlock agent names the Airlock worktree it works in. On a forge with entities the facts
- * also name every entity home, whose configuration folder is denied, and the job's entity with the homes its stage 1 may write a proposal in, a package
- * of `refusedPackages` left out.
- */
-function sandboxFactsFor(
-  context: JobLaunchContext,
-  job: Readonly<Job>,
-  pipeline: Readonly<Pipeline> | null,
-  worktree: string = WorktreeJobs.worktreeOf(context.workspace, job),
-  refusedPackages: readonly EntityKey[] = []
-): SandboxFacts {
+/** `worktree` is the ticket's own unless named, as an Airlock agent names the Airlock worktree it works in. */
+function sandboxFactsFor(context: JobLaunchContext, job: Readonly<Job>, worktree: string = WorktreeJobs.worktreeOf(context.workspace, job)): SandboxFacts {
   const { workspace } = context;
   const { repositoryRoot, projectPrefix } = WorktreeJobs.projectLocationOfContext(context);
   const facts = WorkerProfiles.sandboxFactsOf({
@@ -56,7 +44,7 @@ function sandboxFactsFor(
     guardCommand:                  guardCommandOf(context),
     ...cacheFolderFactsOf(context),
   });
-  return { ...facts, ...WorkerProfiles.entityFactsOf(pipeline, job.entity, CrossingStages.proposalHomesOf(pipeline, job, refusedPackages)) };
+  return facts;
 }
 
 function guardCommandOf(context: Pick<JobLaunchContext, 'programCommand' | 'workspace'>): readonly string[] | null {
@@ -64,12 +52,9 @@ function guardCommandOf(context: Pick<JobLaunchContext, 'programCommand' | 'work
   return verdict.verdict === 'found' ? verdict.command : null;
 }
 
-/** The guards a Hephaestus renders into a job's settings: the network guard and, for a job of an entity, the stage edit guard. */
-type ToolCallGuardKind = 'network' | 'stage-edits';
-
 /** Called for a launch whose guard renders no hook, so the owner reads why the calls it would check are denied. */
 function logUnstartableGuard(
-  context: Pick<JobLaunchContext, 'programCommand' | 'workspace' | 'log'>, job: Readonly<Job>, guardKind: ToolCallGuardKind = 'network'
+  context: Pick<JobLaunchContext, 'programCommand' | 'workspace' | 'log'>, job: Readonly<Job>
 ): void {
   const repositoryRoot = context.workspace.rootDirectory;
   const verdict = GuardCommand.guardCommandOf(context.programCommand, repositoryRoot);
@@ -79,7 +64,7 @@ function logUnstartableGuard(
     }
     : { kind: 'not-an-absolute-runtime-path' };
   context.log({
-    kind: 'guard-cannot-start', jobId: job.id, ticketId: WorktreeJobs.ticketIdOf(job), guard: guardKind, reason
+    kind: 'guard-cannot-start', jobId: job.id, ticketId: WorktreeJobs.ticketIdOf(job), guard: 'network', reason
   });
 }
 
@@ -132,18 +117,14 @@ function recordSandboxRefusal(context: JobLaunchContext, job: Readonly<Job>, ref
   });
 }
 
-/**
- * Makes the denied roots a launch in the job's worktree needs, every entity home's configuration folder among them when `entityHomes` names them; when
- * one cannot be made, records the refusal and answers true, so `step` never starts.
- */
-function deniedRootRefusalRecorded(context: JobLaunchContext, job: Readonly<Job>, step: string, entityFacts: Pick<SandboxFacts, 'entityHomes'> = {}): boolean {
+/** Makes the denied roots a launch in the job's worktree needs; when one cannot be made, records the refusal and answers true, so `step` never starts. */
+function deniedRootRefusalRecorded(context: JobLaunchContext, job: Readonly<Job>, step: string): boolean {
   const { projectPrefix } = WorktreeJobs.projectLocationOfContext(context);
   const deniedRoot = WorkerProfiles.unmadeDeniedRootOf({
     worktree:                      WorktreeJobs.worktreeOf(context.workspace, job),
     sandboxDenyShape:              context.agentAdapter.sandboxDenyShape,
     agentConfigurationFolderNames: context.agentAdapter.configurationNames.folderNames,
     projectPrefix,
-    ...entityFacts,
   });
   if (deniedRoot === null) return false;
   recordSandboxRefusal(context, job, { step, refusal: { code: 'denied-root-unmade', deniedRoot } });

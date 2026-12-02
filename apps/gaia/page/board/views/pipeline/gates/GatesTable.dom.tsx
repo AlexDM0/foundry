@@ -98,11 +98,9 @@ async function settle(): Promise<void> {
   });
 }
 
-/** A line's run as the forge serves it, of the forge's own pipeline unless an entity is named. */
+/** A line's run as the forge serves it. */
 function stepRunTime(changes: Partial<BoardStepRunTimeDocument> & Pick<BoardStepRunTimeDocument, 'stepKind' | 'stepName' | 'phase' | 'runMilliseconds'>): BoardStepRunTimeDocument {
-  return {
-    entity: null, ending: 'passed', at: '2026-11-12T09:00:00', ...changes,
-  };
+  return { ending: 'passed', at: '2026-11-12T09:00:00', ...changes, };
 }
 
 const STEP_RUN_TIMES: readonly BoardStepRunTimeDocument[] = [
@@ -124,9 +122,6 @@ const STEP_RUN_TIMES: readonly BoardStepRunTimeDocument[] = [
   stepRunTime({
     stepKind: 'gate', stepName: 'unit-tests', phase: 'merge', runMilliseconds: 5_000
   }),
-  stepRunTime({
-    entity: 'web', stepKind: 'gate', stepName: 'typecheck', phase: 'merge', runMilliseconds: 7_000
-  }),
 ];
 
 function lastRunOf(name: string): HTMLElement | null {
@@ -147,7 +142,7 @@ describe('the last run of each line', () => {
     expect(lastRunOf('lint')?.textContent).toBe('4 s');
   });
 
-  test('another phase shows that phase\'s runs, and a line with no recorded run there, or only another entity\'s, shows no time', () => {
+  test('another phase shows that phase\'s runs, and a line with no recorded run there shows no time', () => {
     renderGatesOn(withPipelineFacts(pipelineBoardStateOf('A2'), { stepRunTimes: STEP_RUN_TIMES }), 'merge');
     expect(lastRunOf('unit-tests')?.getAttribute('aria-label')).toBe('Last run 5 s, passed');
     expect(lastRunOf('install')?.getAttribute('aria-label')).toBe('Last run 41 s, passed');
@@ -188,7 +183,7 @@ describe('the rows', () => {
     const { controls } = renderGates('A2');
     await clickSettled(within(rowOf('lint')).getByRole('button', { name: /not measured/ }));
     expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: 'S1', gateName: 'lint', phase: 'build', entity: null, track: null
+      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: 'S1', gateName: 'lint', phase: 'build'
     }]);
   });
 
@@ -231,7 +226,6 @@ describe('reorder and Delete', () => {
       setupId:       'S1',
       draftRevision: 7,
       edits:         [{ target: 'phase-order', phase: 'build', names: ['typecheck', 'unit-tests', 'lint'] }],
-      isACopy:       false,
     }]);
   });
 
@@ -276,7 +270,6 @@ describe('reorder and Delete', () => {
       setupId:       'S1',
       draftRevision: 7,
       edits:         [{ target: 'phase-order', phase: 'build', names: ['typecheck', 'unit-tests'] }],
-      isACopy:       false,
     }]);
   });
 
@@ -291,16 +284,13 @@ describe('reorder and Delete', () => {
       await Promise.resolve();
     });
     expect(controls.sent).toEqual([
-      {
-        ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
-      },
+      { ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start' },
       {
         ...SENT_COMMAND_VERSION,
         kind:          'pipeline-draft-edit',
         setupId:       'S2',
         draftRevision: 7,
         edits:         [{ target: 'phase-order', phase: 'build', names: ['typecheck', 'unit-tests', 'lint'] }],
-        isACopy:       false,
       },
     ]);
   });
@@ -311,24 +301,19 @@ describe('reorder and Delete', () => {
     expect(screen.queryByRole('button', { name: 'Add prepare step' })).toBeNull();
     moveByKeyboard('lint', ['ArrowDown']);
     await settle();
-    expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
-    }]);
+    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start' }]);
     await act(async () => {
       handle.showFacts(pipelineBoardStateOf('A6'));
       await Promise.resolve();
     });
     expect(controls.sent).toEqual([
-      {
-        ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
-      },
+      { ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start' },
       {
         ...SENT_COMMAND_VERSION,
         kind:          'pipeline-draft-edit',
         setupId:       'S2',
         draftRevision: 7,
         edits:         [{ target: 'phase-order', phase: 'build', names: ['typecheck', 'unit-tests', 'lint'] }],
-        isACopy:       false,
       },
     ]);
   });
@@ -351,7 +336,7 @@ describe('reorder and Delete', () => {
     const { controls } = renderGates('A5');
     await clickSettled(within(rowOf('typecheck')).getByRole('button', { name: /not measured/ }));
     expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: null, gateName: 'typecheck', phase: 'build', entity: null, track: null
+      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: null, gateName: 'typecheck', phase: 'build'
     }]);
   });
 });

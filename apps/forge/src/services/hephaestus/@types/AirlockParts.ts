@@ -1,19 +1,15 @@
 import type { DecisionKind }                 from '../../../domain/tracker-model/@types/Decision.ts';
 import type { Job, JobEnding, AirlockPhase } from '../../../domain/tracker-model/@types/Job.ts';
-import type { EntityKey }                    from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { BranchTreeOf, MergeTargetOf }  from '../../../domain/tracker-model/AirlockClaims.ts';
 import type { SharedRepositoryLanding }      from '../../lifecycle/Landing.ts';
-import type { RedGateOwner }                 from '../../lifecycle/MergeRun.ts';
 import type { AirlockAgentScope }            from './AirlockAgentScope.ts';
 import type { AirlockHold, HeldTarget }      from './Airlocks.ts';
 
 export interface StaleGreenRed {
-  treeId:  string;
-  step:    string;
-  /** The entity whose gate went red, on a pipeline with entities. */
-  entity?: EntityKey;
-  output:  string;
-  commit:  string;
+  treeId: string;
+  step:   string;
+  output: string;
+  commit: string;
 }
 
 /** What every phase of a slot shares: the target rule, the held targets, and the slot's decision, phase, freeing and refusal. */
@@ -34,7 +30,6 @@ export interface AirlockSlots {
 /** The merged-tree red the ticket's last worker is resumed with in the Airlock. */
 export interface AirlockRed {
   step:     string;
-  entity?:  EntityKey;
   output:   string;
   worktree: string;
 }
@@ -47,7 +42,6 @@ export interface AirlockAgents {
 
 export interface StaleGreenRegates {
   settleTicketsAwaitingGreen: (target: string) => Promise<boolean>;
-  returnRedGateToItsOwner:    (hold: AirlockHold, ticketId: string, route: Readonly<{ owner: RedGateOwner; homeEntity: EntityKey }>, red: StaleGreenRed) => void;
 }
 
 export interface MergedTreeGating {

@@ -6,13 +6,14 @@ forge never knows about it: each requirement below speaks of a client or a host,
 
 ## Status
 
-Forge 5.0 meets V1 to V5, V9, V11 to V15 and V18: it answers `/api/versions` with current 5.0 and minimum 5.0, serves identity 1, summary
+Forge 6.0 meets V1 to V5, V9, V11 to V15 and V18: it answers `/api/versions` with current 6.0 and minimum 6.0, serves identity 1, summary
 3, monitor 6 and control 3 at their `/api/v<n>/` paths beside the unversioned ones, carries the system version in the monitor stream, and
-takes its documents from `forge-contracts`, every registry entry `shipped`. Gaia supports forge 5.0: 4.1 adds each forge's agent and meets
+takes its documents from `forge-contracts`, every registry entry `shipped`. Gaia supports forge 6.0: 4.1 adds each forge's agent and meets
 V11, 4.2 adds a ticket's documents and the pipeline's defaults and meets V12 and V13, 4.3 puts the agent before the billing and meets V14,
 4.4 adds the document agents' questions and where each draft stands and meets V15, 4.5 adds the header warning and the
-incident kind `system-file-unreadable`, which Gaia shows as it shows any warning and incident, and 5.0 replaces groups and release
-tickets with tracks and meets V18.
+incident kind `system-file-unreadable`, which Gaia shows as it shows any warning and incident, 5.0 replaces groups and release
+tickets with tracks and meets V18, and 6.0 runs one pipeline per board, so the board names no entity, crossing stage or proto-track
+gate set.
 Since 2.0 forge serves no page of its own, so the
 requirements that let a host frame that page, V6 and V8, went with it, and V5 keeps only its half about the monitor stream. The numbers
 V6 to V8 are not used again.
@@ -194,7 +195,7 @@ the board document's draft of that ticket and the refused approval.
 
 **Requirement.** The monitor snapshot, and every monitor event, carries `pipeline`: the stored pipeline's reading verdict (`readable`,
 `absent`, `older`, `malformed`, as the board's `pipeline.applied.readingVerdict`) and, while a setup record is open, its `mode`, its
-`currentStep` and the number of steps it walks (six, or seven with the entities step), else `null`. Forge adds it in a minor.
+`currentStep` and the number of steps it walks, else `null`. Forge adds it in a minor.
 
 **Reason.** Gaia's rail says of every forge with no pipeline whether it is not set up yet or where its setup stands ("Setting up · step 3
 of 6"), and offers Set up in its count's place. Today Gaia knows a forge has no pipeline only by its open `checks-not-set` decision in
@@ -222,22 +223,22 @@ panel past a second, but cannot shorten it.
 (`settlesADependencyOnAnotherLine`); an epic's roll-up names its `track` (kind, branch, pending kind switch, state, merge tickets,
 unsettled tickets, ahead of and behind main, when main last came in, each ticket's gate set, the dependencies not brought in, and one
 offer per track command with the refusal it would meet, worded for the API) and `mergedToMainAt`. The forecast names the track a step
-lands on and `await-merge-with-main`; the pipeline names each proto-track's gate set in `tracks` and its level in `trackLevels`, and the
-setup record its `openedAtTrack` and `tracks`. The commands endpoint takes `ticket-track-set`, `track-merge-to-main`,
-`track-bring-main-in`, `track-kind-set`, `track-kind-switch-cancel`, the draft edit `within-track`, and `track` on
-`pipeline-update-start`, `pipeline-agent-advise` and `gate-profile-start`. The board document drops `group` and `releasesGroup`, so the
+lands on and `await-merge-with-main`. The commands endpoint takes `ticket-track-set`, `track-merge-to-main`,
+`track-bring-main-in`, `track-kind-set` and `track-kind-switch-cancel`. From forge 6.0 a proto-track runs the board's gates, so the
+pipeline names no track's gate set and the board `v6` drops forge 5.0's `tracks`, `trackLevels`, `openedAtTrack`, `within-track` and
+`track` on `pipeline-update-start`, `pipeline-agent-advise` and `gate-profile-start`. The board document drops `group` and `releasesGroup`, so the
 `board` endpoint goes to v5 in forge 5.0, a major; the commands endpoint only adds and stays v3.
 
 **Reason.** Gaia's Tickets, Epics, track and pipeline views show where each ticket lands, let User put a ticket on a line, merge a track
-to main or bring main into it, switch its kind and edit a proto-track's gates, and show a refused command with the forge's own sentence,
+to main or bring main into it, switch its kind, and show a refused command with the forge's own sentence,
 all without a rule of forge's copied into Gaia.
 
-**Acceptance.** Met: forge 5.0 serves them; Gaia's board shapes are typed against the contract, so a key forge drops or adds fails to
-compile in Gaia, and the `hephaestus-fetch-board` recording is taken again from forge 5.0.
+**Acceptance.** Met: forge 6.0 serves them; Gaia's board shapes are typed against the contract, so a key forge drops or adds fails to
+compile in Gaia, and the `hephaestus-fetch-board` recording is taken again from forge 6.0.
 
 ## 3. What Gaia does with a forge that misses a requirement
 
-Gaia supports exactly one forge system version (`SUPPORTED_FORGE_VERSION`, forge 5.0) and keeps nothing for an older forge: forge 1, 2 or 3,
+Gaia supports exactly one forge system version (`SUPPORTED_FORGE_VERSION`, forge 6.0) and keeps nothing for an older forge: forge 1 to 5,
 and a forge that serves no V1 to V3, as every forge from before system versions, read as older, and Gaia offers Update forge.
 
 | Missing | Gaia shows |

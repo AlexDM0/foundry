@@ -2,28 +2,23 @@
  * `gate-run.json` and its kin, the steps a job's gate run fixed as it started, read into the run's manifest: read, validate, map. A manifest
  * is read for one phase, the one its file name stands for, so a manifest of another phase is unreadable.
  */
-import type { GatePhase, GateRunStamp }               from '../../domain/tracker-model/@types/GatePhase.ts';
-import type { EntityKey, PipelineGate, PipelineStep } from '../../domain/tracker-model/@types/Pipeline.ts';
-import { JsonRecordUtil }                             from '../../lib/json-record/JsonRecordUtil.ts';
-import type { JobFileFieldProblem }                   from '../@types/JobFileFieldProblem.ts';
-import { type ExpectationCheck, JobFileShapeUtil }    from '../utils/JobFileShapeUtil.ts';
-import { StoredJsonDocumentUtil }                     from '../utils/StoredJsonDocumentUtil.ts';
-import type { GateRunManifestProblem }                from './@types/GateRunManifestProblem.ts';
+import type { GatePhase, GateRunStamp }            from '../../domain/tracker-model/@types/GatePhase.ts';
+import type { PipelineGate, PipelineStep }         from '../../domain/tracker-model/@types/Pipeline.ts';
+import { JsonRecordUtil }                          from '../../lib/json-record/JsonRecordUtil.ts';
+import type { JobFileFieldProblem }                from '../@types/JobFileFieldProblem.ts';
+import { type ExpectationCheck, JobFileShapeUtil } from '../utils/JobFileShapeUtil.ts';
+import { StoredJsonDocumentUtil }                  from '../utils/StoredJsonDocumentUtil.ts';
+import type { GateRunManifestProblem }             from './@types/GateRunManifestProblem.ts';
 
 export const GATE_RUN_MANIFEST_FORMAT_VERSION = 1;
-
-/** A package build's manifest names the dependent whose step a step is; the job's own steps name none. */
-export interface ManifestStepEntity {
-  entity?: EntityKey;
-}
 
 /**
  * A gate run's phase, its phase hash and the steps it runs, fixed as the run starts: a pipeline edited or reordered mid-run changes neither
  * the gate a step folder runs nor the hash the settlement stamps.
  */
 export interface GateRunManifest extends GateRunStamp {
-  prepare: (PipelineStep & ManifestStepEntity)[];
-  gates:   (PipelineGate & ManifestStepEntity)[];
+  prepare: PipelineStep[];
+  gates:   PipelineGate[];
 }
 
 export type GateRunManifestReading =
@@ -35,10 +30,9 @@ const OPTIONAL_TEXT: ExpectationCheck = [JobFileShapeUtil.optional(JobFileShapeU
 const OPTIONAL_TEXT_LIST: ExpectationCheck = [JobFileShapeUtil.optional(JobFileShapeUtil.valueIsATextList), 'a-list-of-text'];
 
 const PREPARE_STEP_CHECKS: Readonly<Record<string, ExpectationCheck>> = {
-  name:   [JobFileShapeUtil.valueIsText, 'text'],
-  run:    [JobFileShapeUtil.valueIsText, 'text'],
-  in:     OPTIONAL_TEXT,
-  entity: OPTIONAL_TEXT,
+  name: [JobFileShapeUtil.valueIsText, 'text'],
+  run:  [JobFileShapeUtil.valueIsText, 'text'],
+  in:   OPTIONAL_TEXT,
 };
 
 const GATE_CHECKS: Readonly<Record<string, ExpectationCheck>> = {
@@ -75,13 +69,11 @@ function storedFieldsOf<Entry>(entry: Readonly<Record<string, unknown>>, checks:
 }
 
 function manifestOf(document: Readonly<Record<string, unknown>>): GateRunManifest {
-  const entityPhaseHashes = document['entityPhaseHashes'] as Record<string, string> | undefined;
   return {
     phase:     document['phase'] as GatePhase,
     phaseHash: document['phaseHash'] as string,
-    ...(entityPhaseHashes === undefined ? {} : { entityPhaseHashes: { ...entityPhaseHashes } }),
-    prepare:   (document['prepare'] as Record<string, unknown>[]).map((step) => storedFieldsOf<PipelineStep & ManifestStepEntity>(step, PREPARE_STEP_CHECKS)),
-    gates:     (document['gates'] as Record<string, unknown>[]).map((gate) => storedFieldsOf<PipelineGate & ManifestStepEntity>(gate, GATE_CHECKS)),
+    prepare:   (document['prepare'] as Record<string, unknown>[]).map((step) => storedFieldsOf<PipelineStep>(step, PREPARE_STEP_CHECKS)),
+    gates:     (document['gates'] as Record<string, unknown>[]).map((gate) => storedFieldsOf<PipelineGate>(gate, GATE_CHECKS)),
   };
 }
 
@@ -94,10 +86,10 @@ export class GateRunManifestIngestion {
     if (stored.verdict !== 'readable') return stored;
     const { document } = stored;
     const phaseProblem: GateRunManifestProblem | null = document['phase'] === this.phase ? null : { code: 'not-the-phase', field: 'phase', expectedPhase: this.phase };
-    const problem = phaseProblem ?? JobFileShapeUtil.firstMistypedFieldOf(document, {
-      phaseHash:         [JobFileShapeUtil.valueIsText, 'text'],
-      entityPhaseHashes: [JobFileShapeUtil.optional(JobFileShapeUtil.valueIsATextRecord), 'a-record-of-phase-hashes'],
-    }) ?? listProblemOf(document, 'prepare', PREPARE_STEP_CHECKS) ?? listProblemOf(document, 'gates', GATE_CHECKS);
+    const problem = phaseProblem
+      ?? JobFileShapeUtil.firstMistypedFieldOf(document, { phaseHash: [JobFileShapeUtil.valueIsText, 'text'] })
+      ?? listProblemOf(document, 'prepare', PREPARE_STEP_CHECKS)
+      ?? listProblemOf(document, 'gates', GATE_CHECKS);
     if (problem !== null) return { verdict: 'unreadable', problem };
     return { verdict: 'readable', manifest: manifestOf(document) };
   }

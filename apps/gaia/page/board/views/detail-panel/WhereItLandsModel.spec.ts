@@ -1,14 +1,14 @@
 /**
  * "Where it lands". What matters: the line reads from the ticket, its track first, then its proposal as a new track; only an open track is
- * offered to join; a proto-track only beside a readable pipeline without entities; the proposal box names the other tickets proposing the
+ * offered to join; a proto-track only beside a readable pipeline; the proposal box names the other tickets proposing the
  * same key; the foreseen branch keeps the board's namespace; and Make ready sends the line before the ready.
  */
 import { describe, expect, test } from 'bun:test';
 
-import { exampleEntity, examplePipeline, withPipelineFacts } from '../../testing/PipelineFixture.ts';
-import { exampleTicketsBoard, exampleTicketsTicket }         from '../../testing/TicketsBoardFixture.ts';
-import { exampleTrack }                                      from '../../testing/TrackBoardFixture.ts';
-import { WhereItLandsModelUtil }                             from './WhereItLandsModel.ts';
+import { examplePipeline, withPipelineFacts }        from '../../testing/PipelineFixture.ts';
+import { exampleTicketsBoard, exampleTicketsTicket } from '../../testing/TicketsBoardFixture.ts';
+import { exampleTrack }                              from '../../testing/TrackBoardFixture.ts';
+import { WhereItLandsModelUtil }                     from './WhereItLandsModel.ts';
 
 const PROPOSAL = {
   epicKey: 'example-search', title: 'Example search', kind: 'proto', reason: 'Search lands apart from main.'
@@ -51,22 +51,18 @@ describe('where a ticket lands', () => {
     expect(model.proposal?.siblingTicketIds).toEqual(['32']);
   });
 
-  test('a proto-track is offered only on a readable pipeline without entities', () => {
+  test('a proto-track is offered only on a readable pipeline', () => {
     const withPipeline = (pipeline: ReturnType<typeof examplePipeline>) => withPipelineFacts(BOARD, {
       applied: {
-        readingVerdict:  'readable',
+        readingVerdict: 'readable',
         pipeline,
-        contentHash:     'example',
-        fileText:        '',
-        application:     null,
-        entityPipelines: {},
-        trackLevels:     [],
+        contentHash:    'example',
+        fileText:       '',
+        application:    null,
       },
     });
-    const withEntities = withPipeline(examplePipeline({ entities: { web: exampleEntity('app', ['/apps/web']) } }));
     expect([BOARD.pipeline.applied.readingVerdict, model.protoIsOffered]).toEqual(['absent', false]);
     expect(WhereItLandsModelUtil.whereItLandsOf(PROPOSING, withPipeline(examplePipeline())).protoIsOffered).toBe(true);
-    expect(WhereItLandsModelUtil.whereItLandsOf(PROPOSING, withEntities).protoIsOffered).toBe(false);
   });
 
   test('the branch a new track will get keeps the board\'s namespace', () => {
@@ -97,7 +93,7 @@ describe('the choices', () => {
     } as const;
     expect(WhereItLandsModelUtil.commandsOf('33', choice, true).map((command) => command.kind)).toEqual(['ticket-track-set', 'ticket-ready']);
     expect(WhereItLandsModelUtil.commandsOf('33', choice, false)).toEqual([{
-      boardCommandVersion: 3,
+      boardCommandVersion: 4,
       kind:                'ticket-track-set',
       ticketIds:           ['33'],
       line:                {

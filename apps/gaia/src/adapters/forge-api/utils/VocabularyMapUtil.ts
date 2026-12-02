@@ -17,12 +17,10 @@ import type { BoardHephaestusSetting } from 'forge-contracts/BoardPageDocuments'
 import type {
   ApplyRequestReason,
   ApplyRequestState,
-  BoardEntityRefusalReason,
   BoardPipelineHistoryEntryDocument,
   BoardPipelineStepRunTimeDocument,
   CheckedGateVerdict,
   DerivedSettingsSource,
-  EntityAssignmentTicketDocument,
   GateCacheReport,
   GateCandidacy,
   GateProfileRunState,
@@ -69,9 +67,6 @@ import type {
   DraftState,
   DraftWait,
   EffectChange,
-  EntityAgentRole,
-  EntityKind,
-  ForgeLevelAgentRole,
   GatePhase,
   JobState,
   PipelineAgentRole,
@@ -85,7 +80,6 @@ import type {
   TicketDocumentKind,
   TicketPriority,
   TicketSize,
-  TicketStageName,
   TicketStatus,
   TicketType,
   TicketWritingRoute,
@@ -151,14 +145,6 @@ const DISPLAY_STATE = {
   'abandoned':        'abandoned',
 } as const satisfies Record<DisplayState, Gaia.BoardDisplayState>;
 
-const TICKET_STAGE = {
-  'build':          'build',
-  'package-build':  'package-build',
-  'package-review': 'package-review',
-  'adapt':          'adapt',
-  'review':         'review',
-} as const satisfies Record<TicketStageName, Gaia.BoardTicketStage>;
-
 const DRAFT_STATE = { waiting: 'waiting', researching: 'researching', resumable: 'resumable' } as const satisfies Record<DraftState, Gaia.BoardDraftState>;
 
 const JOB_STATE = {
@@ -189,23 +175,6 @@ const PIPELINE_AGENT_ROLE = {
   pipelineAgent:      'pipelineAgent',
   assistant:          'assistant',
 } as const satisfies Record<PipelineAgentRole, Gaia.BoardPipelineAgentRole>;
-
-const FORGE_LEVEL_AGENT_ROLE = {
-  productOwner:  'productOwner',
-  specAgent:     'specAgent',
-  planAgent:     'planAgent',
-  pipelineAgent: 'pipelineAgent',
-  assistant:     'assistant',
-} as const satisfies Record<ForgeLevelAgentRole, Gaia.BoardForgeLevelAgentRole>;
-
-const ENTITY_AGENT_ROLE = {
-  builder:            'builder',
-  reviewer:           'reviewer',
-  reReviewer:         'reReviewer',
-  conflictReReviewer: 'conflictReReviewer',
-} as const satisfies Record<EntityAgentRole, Gaia.BoardEntityAgentRole>;
-
-const ENTITY_KIND = { app: 'app', package: 'package', root: 'root' } as const satisfies Record<EntityKind, Gaia.BoardEntityKind>;
 
 const AGENT_EFFORT = {
   low:    'low',
@@ -433,7 +402,6 @@ const SETUP_STEP = {
   agent:        'agent',
   billing:      'billing',
   research:     'research',
-  entities:     'entities',
   constitution: 'constitution',
   design:       'design',
   apply:        'apply',
@@ -477,14 +445,12 @@ const FINDING_TOPIC = {
   'conventions':            'conventions',
   'continuous-integration': 'continuous-integration',
   'note':                   'note',
-  'layout':                 'layout',
 } as const satisfies Record<ResearchFindingTopic, Gaia.BoardFindingTopic>;
 
 const GATE_CANDIDACY = { 'gate': 'gate', 'not-a-gate': 'not-a-gate', 'unsure': 'unsure' } as const satisfies Record<GateCandidacy, Gaia.BoardGateCandidacy>;
 
 const SETUP_QUESTION_STEP = {
   research:     'research',
-  entities:     'entities',
   constitution: 'constitution',
   design:       'design',
 } as const satisfies Record<SetupQuestionStep, Gaia.BoardSetupQuestionStep>;
@@ -516,12 +482,6 @@ const APPLY_REQUEST_REASON = {
   'constitution-commit-unexpected-paths': 'constitution-commit-unexpected-paths',
   'constitution-moved':                   'constitution-moved',
   'pipeline-moved':                       'pipeline-moved',
-  'entity-named-by-tickets':              'entity-named-by-tickets',
-  'entities-while-tickets-in-flight':     'entities-while-tickets-in-flight',
-  'track-gates-moved':                    'track-gates-moved',
-  'track-edits-of-a-normal-track':        'track-edits-of-a-normal-track',
-  'entities-beside-proto-tracks':         'entities-beside-proto-tracks',
-  'track-is-landing':                     'track-is-landing',
 } as const satisfies Record<ApplyRequestReason, Gaia.BoardApplyRequestReason>;
 
 const CHECK_STATE = {
@@ -538,17 +498,6 @@ const CHECKED_GATE_VERDICT = {
   'cannot-run':  'cannot-run',
   'disagreeing': 'disagreeing',
 } as const satisfies Record<CheckedGateVerdict, Gaia.BoardCheckedGateVerdict>;
-
-const ENTITY_REFUSAL_REASON = {
-  'more-than-one-root':                 'more-than-one-root',
-  'equal-homes':                        'equal-homes',
-  'reach-inside-another-home':          'reach-inside-another-home',
-  'unknown-whitelist-key':              'unknown-whitelist-key',
-  'unknown-dependency-key':             'unknown-dependency-key',
-  'whitelisted-entity-not-package':     'whitelisted-entity-not-package',
-  'whitelisted-package-without-review': 'whitelisted-package-without-review',
-  'dependency-circle':                  'dependency-circle',
-} as const satisfies Record<BoardEntityRefusalReason, Gaia.BoardEntityRefusalReason>;
 
 const PIPELINE_NODE_KIND = {
   'ticket-creation':      'ticket-creation',
@@ -643,11 +592,6 @@ const STEP_KIND = { prepare: 'prepare', gate: 'gate' } as const satisfies Record
 
 const STEP_ENDING = { 'passed': 'passed', 'failed': 'failed', 'time-bound': 'time-bound' } as const satisfies Record<PipelineStepEnding, Gaia.BoardStepEnding>;
 
-const ASSIGNED_BY = {
-  'product-owner': 'product-owner',
-  'user':          'user',
-} as const satisfies Record<NonNullable<EntityAssignmentTicketDocument['assignedBy']>, Gaia.BoardAssignedBy>;
-
 const PIPELINE_HISTORY_KIND = {
   'pipeline-gate-added':       'pipeline-gate-added',
   'pipeline-gate-removed':     'pipeline-gate-removed',
@@ -670,14 +614,10 @@ const BOARD_VOCABULARIES = {
   ticketSize:               TICKET_SIZE,
   taskStatus:               TASK_STATUS,
   displayState:             DISPLAY_STATE,
-  ticketStage:              TICKET_STAGE,
   draftState:               DRAFT_STATE,
   jobState:                 JOB_STATE,
   gatePhase:                GATE_PHASE,
   pipelineAgentRole:        PIPELINE_AGENT_ROLE,
-  forgeLevelAgentRole:      FORGE_LEVEL_AGENT_ROLE,
-  entityAgentRole:          ENTITY_AGENT_ROLE,
-  entityKind:               ENTITY_KIND,
   agentEffort:              AGENT_EFFORT,
   agentModel:               AGENT_MODEL,
   hephaestusState:          HEPHAESTUS_STATE,
@@ -728,7 +668,6 @@ const BOARD_VOCABULARIES = {
   applyRequestReason:       APPLY_REQUEST_REASON,
   checkState:               CHECK_STATE,
   checkedGateVerdict:       CHECKED_GATE_VERDICT,
-  entityRefusalReason:      ENTITY_REFUSAL_REASON,
   pipelineNodeKind:         PIPELINE_NODE_KIND,
   pipelineNodeMark:         PIPELINE_NODE_MARK,
   mergePlacement:           MERGE_PLACEMENT,
@@ -746,7 +685,6 @@ const BOARD_VOCABULARIES = {
   cacheReport:              CACHE_REPORT,
   stepKind:                 STEP_KIND,
   stepEnding:               STEP_ENDING,
-  assignedBy:               ASSIGNED_BY,
   pipelineHistoryKind:      PIPELINE_HISTORY_KIND,
 } as const;
 

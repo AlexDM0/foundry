@@ -11,7 +11,6 @@ export function requireReadablePipeline(change: BoardTransaction): void {
   const filePath = change.records.locationOf({ record: 'pipeline' });
   if (unreadablePipeline === null) return;
   if (unreadablePipeline.verdict === 'older') throw new OperationRefusal('refused', { kind: 'older-pipeline', filePath });
-  if (unreadablePipeline.unsupportedEntities !== undefined) throw new OperationRefusal('refused', { ...unreadablePipeline.unsupportedEntities, filePath });
   throw new OperationRefusal('refused', { kind: 'malformed-pipeline', filePath, problem: unreadablePipeline.problem });
 }
 

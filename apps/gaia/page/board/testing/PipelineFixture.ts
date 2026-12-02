@@ -1,42 +1,35 @@
 /**
  * Synthetic pipeline facts in the page's board contract, one whole board per artboard state by name (`docs/design/board.md`, "The pipeline
  * artboards and their fixtures"), so a spec reads `pipelineBoardStateOf('A2-question-open')` and no view keeps fixtures of its own.
- * The `mono-` states are a forge over entities. Test-only.
+ * Test-only.
  */
 import type { BoardAgentDocument, BoardPipelineAgentDocument } from '../../@types/board/BoardAgentDocuments.ts';
 import type { BoardDocument, BoardUsageWindowDocument }        from '../../@types/board/BoardDocument.ts';
-import type { BoardJobDocument }                               from '../../@types/board/BoardJobDocuments.ts';
 import type {
   BoardAgentPairDocument,
   BoardAppliedPipelineDocument,
   BoardApplyStateDocument,
   BoardBillingDocument,
   BoardConstitutionDraftDocument,
-  BoardDraftEntityFactsDocument,
-  BoardEntityFlowDocument,
   BoardFlowEdgeDocument,
   BoardFlowNodeDocument,
   BoardFlowOccupantDocument,
-  BoardGateCacheMarkDocument,
   BoardGateProfileRunDocument,
   BoardGateRowDocument,
   BoardInsertSlotDocument,
   BoardPipelineChangeDocument,
   BoardPipelineChoicesDocument,
   BoardPipelineDefinitionDocument,
-  BoardPipelineEntityDocument,
   BoardPipelineFactsDocument,
   BoardPipelineFlowDocument,
   BoardPipelineGateDocument,
   BoardPipelineSetupDocument,
-  BoardPipelineTrackGatesDocument,
   BoardResolvedInstructionDocument,
   BoardSetupEditDocument,
-  BoardSetupEntityFactsDocument,
   BoardSetupQuestionDocument,
   BoardSetupRecordDocument
 } from '../../@types/board/BoardPipelineDocuments.ts';
-import type { BoardPageTicketFactsDocument, BoardTicketDocument, BoardTicketFactsDocument } from '../../@types/board/BoardTicketDocuments.ts';
+import type { BoardTicketDocument } from '../../@types/board/BoardTicketDocuments.ts';
 import type {
   BoardDerivedSettingsSource,
   BoardFlowStage,
@@ -48,7 +41,6 @@ import type {
   BoardProfileRunState,
   BoardTicketWritingRoute
 } from '../../@types/board/BoardVocabulary.ts';
-import { BOARD_FORGE_LEVEL_AGENT_ROLES }               from '../../@types/board/BoardVocabulary.ts';
 import type { ProfileLogFollower, TranscriptFollower } from '../@types/BoardServices.ts';
 import type { BoardClock }                             from '../shared/BoardClock.ts';
 import {
@@ -114,12 +106,7 @@ export type PipelineFixtureName =
   | 'profile-stopped'
   | 'profile-passed'
   | 'header-both-usage-windows'
-  | 'header-no-usage-windows'
-  | 'mono-design'
-  | 'mono-editing'
-  | 'mono-live'
-  | 'proto-track-live'
-  | 'proto-track-editing';
+  | 'header-no-usage-windows';
 
 export const PIPELINE_FIXTURE_SETUP_ID = 'S1';
 
@@ -212,8 +199,6 @@ export function examplePipeline(changes: Partial<BoardPipelineDefinitionDocument
     agent:            EXAMPLE_PIPELINE_AGENT,
     tools:            null,
     reach:            [],
-    entities:         null,
-    tracks:           null,
     ...changes,
   };
 }
@@ -510,7 +495,6 @@ function flowOf(shape: FlowShape, changes: Partial<BoardPipelineFlowDocument> = 
     changeList:        [],
     ticketIdsInFlight: [],
     toolbarStage:      shape.stage,
-    entityFlows:       null,
     ...changes,
   };
 }
@@ -561,7 +545,6 @@ function minimalFlow(changes: Partial<BoardPipelineFlowDocument> = {}): BoardPip
     changeList:        [],
     ticketIdsInFlight: [],
     toolbarStage:      'editing',
-    entityFlows:       null,
     ...changes,
   };
 }
@@ -617,7 +600,7 @@ const OPEN_DESIGN_QUESTION = setupQuestion({ questionId: 'Q3', step: 'design', s
 
 function exampleEdit(changes: Partial<BoardSetupEditDocument> & Pick<BoardSetupEditDocument, 'editId' | 'field'>): BoardSetupEditDocument {
   return {
-    by: 'user', summary: '', undone: false, batch: null, ...changes,
+    by: 'user', summary: '', undone: false, ...changes,
   };
 }
 
@@ -659,7 +642,7 @@ function setupRecord(changes: Partial<BoardSetupRecordDocument> = {}): BoardSetu
     setupId:    PIPELINE_FIXTURE_SETUP_ID,
     mode:       'setup',
     stepStates: {
-      agent: 'done', billing: 'done', research: 'done', entities: null, constitution: 'done', design: 'in-progress', apply: 'not-started',
+      agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'in-progress', apply: 'not-started',
     },
     currentStep:     'design',
     billing:         { mode: 'subscription' },
@@ -705,9 +688,6 @@ function setupRecord(changes: Partial<BoardSetupRecordDocument> = {}): BoardSetu
     edits:                      [...USER_EDITS],
     replacesUnreadablePipeline: false,
     check:                      null,
-    entities:                   null,
-    openedAtTrack:              null,
-    tracks:                     null,
     ...changes,
   };
 }
@@ -736,47 +716,39 @@ function setupFacts(record: BoardSetupRecordDocument, changes: Partial<BoardPipe
     annotations:         constitution === null ? [] : constitution.annotations,
     readByRoles:         ['builder', 'reviewer', 'reReviewer', 'conflictReReviewer'],
     applyState:          null,
-    entities:            null,
-    draftEntities:       {},
     applyRefusal:        null,
-    entityRefusals:      [],
     ...changes,
   };
 }
 
 const APPLIED_PIPELINE: BoardAppliedPipelineDocument = {
-  readingVerdict:  'readable',
-  pipeline:        PROPOSED_PIPELINE,
-  contentHash:     'example-content-hash-0001',
-  fileText:        `${JSON.stringify(PROPOSED_PIPELINE, null, 2)}\n`,
-  application:     { appliedRevision: 2, appliedAt: '2026-11-12T10:30:00', constitutionCommit: '2222222222222222222222222222222222222222' },
-  entityPipelines: {},
-  trackLevels:     [],
+  readingVerdict: 'readable',
+  pipeline:       PROPOSED_PIPELINE,
+  contentHash:    'example-content-hash-0001',
+  fileText:       `${JSON.stringify(PROPOSED_PIPELINE, null, 2)}\n`,
+  application:    { appliedRevision: 2, appliedAt: '2026-11-12T10:30:00', constitutionCommit: '2222222222222222222222222222222222222222' },
 };
 
 const MINIMAL_APPLIED_PIPELINE: BoardAppliedPipelineDocument = {
-  readingVerdict:  'readable',
-  pipeline:        MINIMAL_PIPELINE,
-  contentHash:     'example-content-hash-0002',
-  fileText:        `${JSON.stringify(MINIMAL_PIPELINE)}\n`,
-  application:     null,
-  entityPipelines: {},
-  trackLevels:     [],
+  readingVerdict: 'readable',
+  pipeline:       MINIMAL_PIPELINE,
+  contentHash:    'example-content-hash-0002',
+  fileText:       `${JSON.stringify(MINIMAL_PIPELINE)}\n`,
+  application:    null,
 };
 
 /** The pipeline facts of a board with no pipeline, no setup and no flow, unless the changes say otherwise. */
 function pipelineFactsOf(changes: Partial<BoardPipelineFactsDocument>): BoardPipelineFactsDocument {
   return {
-    applied:          { readingVerdict: 'absent' },
-    setup:            null,
-    flow:             null,
-    profileRuns:      [],
-    gateCacheMarks:   [],
-    stepRunTimes:     [],
-    history:          [],
-    choices:          PIPELINE_CHOICES_FIXTURE,
-    agentDefaults:    PIPELINE_AGENT_DEFAULTS_FIXTURE,
-    entityAssignment: null,
+    applied:        { readingVerdict: 'absent' },
+    setup:          null,
+    flow:           null,
+    profileRuns:    [],
+    gateCacheMarks: [],
+    stepRunTimes:   [],
+    history:        [],
+    choices:        PIPELINE_CHOICES_FIXTURE,
+    agentDefaults:  PIPELINE_AGENT_DEFAULTS_FIXTURE,
     ...changes,
   };
 }
@@ -832,7 +804,7 @@ function applyState(changes: Partial<BoardApplyStateDocument> & Pick<BoardApplyS
 
 function profileRun(state: BoardProfileRunState, elapsedMilliseconds: number | null): BoardGateProfileRunDocument {
   return {
-    profileRunId: 'P1', entity: null, track: null, gateName: 'browser-tests', phase: 'merge', state, elapsedMilliseconds, cacheReport: null,
+    profileRunId: 'P1', gateName: 'browser-tests', phase: 'merge', state, elapsedMilliseconds, cacheReport: null,
   };
 }
 
@@ -866,7 +838,7 @@ function updateRecord(changes: Partial<BoardSetupRecordDocument> = {}): BoardSet
     setupId:    'S2',
     mode:       'update',
     stepStates: {
-      agent: 'done', billing: 'done', research: 'done', entities: null, constitution: 'done', design: 'done', apply: 'not-started',
+      agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'done', apply: 'not-started',
     },
     currentStep: 'apply',
     agentJobId:  null,
@@ -955,7 +927,7 @@ function drawnChangesState(): BoardDocument {
 function reReviewRemovedState(): BoardDocument {
   const draft = examplePipeline({ ...PROPOSED_PIPELINE, airlock: { reReview: null } });
   const edits: BoardSetupEditDocument[] = [{
-    editId: 'E14', by: 'user', field: 'airlock', summary: 'Example: the merge train runs no re-review.', undone: false, batch: null,
+    editId: 'E14', by: 'user', field: 'airlock', summary: 'Example: the merge train runs no re-review.', undone: false,
   }];
   return setupState(updateRecord({ draft, edits }), { agentJobState: null }, {
     applied: APPLIED_PIPELINE,
@@ -977,385 +949,6 @@ function minimalState(): BoardDocument {
 
 function usageState(windows: readonly BoardUsageWindowDocument[]): BoardDocument {
   return pipelineBoardState({ applied: APPLIED_PIPELINE, flow: liveFlow() }, { usage: { resetsAt: null, window: null, windows } });
-}
-
-export function exampleEntity(kind: BoardPipelineEntityDocument['kind'], home: string[], changes: Partial<BoardPipelineEntityDocument> = {}): BoardPipelineEntityDocument {
-  return {
-    kind,
-    home,
-    summary:          null,
-    constitutionPath: null,
-    prepare:          [],
-    gates:            [],
-    phases:           NO_PHASES,
-    review:           null,
-    agents:           {},
-    whitelist:        [],
-    reach:            [],
-    dependsOn:        [],
-    concurrency:      null,
-    ...changes,
-  };
-}
-
-/** An app that crosses into the design system, the design system as a whitelisted package with a review, and the root kept for a person. */
-const WEB_ENTITY = exampleEntity('app', ['/apps/web'], {
-  summary:   'The Example Agency storefront.',
-  prepare:   [{ name: 'install', run: 'bun install --frozen-lockfile', runsIn: '/' }],
-  gates:     [exampleGate('typecheck', 'bun run typecheck'), exampleGate('unit-tests', 'bun test')],
-  phases:    { build: ['typecheck', 'unit-tests'], review: ['typecheck', 'unit-tests'], merge: ['typecheck', 'unit-tests'] },
-  review:    { name: 'review', reReview: null },
-  agents:    { builder: WORKER_PAIR, reviewer: WORKER_PAIR },
-  whitelist: ['design-system'],
-  dependsOn: ['design-system'],
-});
-
-const DESIGN_SYSTEM_ENTITY = exampleEntity('package', ['/packages/design-system'], {
-  summary:          'The Example Agency components.',
-  constitutionPath: '/packages/design-system/CONSTITUTION.md',
-  gates:            [exampleGate('typecheck', 'bun run typecheck')],
-  phases:           { build: ['typecheck'], review: ['typecheck'], merge: ['typecheck'] },
-  review:           { name: 'review', reReview: null },
-});
-
-const ROOT_ENTITY = exampleEntity('root', ['/']);
-
-const MONOREPO_PIPELINE = examplePipeline({
-  airlock:   { reReview: { thresholdLines: FIXTURE_THRESHOLD_LINES } },
-  agents:    { productOwner: WORKER_PAIR },
-  approvals: { tickets: true, merge: false },
-  billing:   { mode: 'subscription' },
-  entities:  { 'web': WEB_ENTITY, 'design-system': DESIGN_SYSTEM_ENTITY, 'root': ROOT_ENTITY },
-});
-
-/** Each entity as the single pipeline its flow is drawn from: its own steps and review, the forge's merge train and approvals. */
-function entityPipelineOf(entity: BoardPipelineEntityDocument): BoardPipelineDefinitionDocument {
-  return examplePipeline({
-    prepare:   entity.prepare,
-    gates:     entity.gates,
-    phases:    entity.phases,
-    review:    entity.review,
-    airlock:   MONOREPO_PIPELINE.airlock,
-    approvals: { tickets: true, merge: false },
-  });
-}
-
-function entityFlowsOf(stage: BoardFlowStage, mark: BoardPipelineNodeMark, applied: boolean): Record<string, BoardEntityFlowDocument> {
-  return Object.fromEntries(Object.entries(MONOREPO_PIPELINE.entities ?? {}).map(([entityKey, entity]) => {
-    const flow = flowOf({
-      pipeline: entityPipelineOf(entity), stage, mark, humanCodeReview: false, applied,
-    });
-    return [entityKey, {
-      nodes: flow.nodes, edges: flow.edges, insertSlots: flow.insertSlots, gateRows: flow.gateRows
-    }] as const;
-  }));
-}
-
-/** The forge's flow, which holds no gate, with each entity's flow beside it. */
-/**
- * The entity's pipeline as the forge serves it: the entity's own steps, review, constitution, reach and agents, with the forge's merge
- * train, approvals, billing and forge-level agents.
- */
-function servedEntityPipelineOf(pipeline: BoardPipelineDefinitionDocument, entity: BoardPipelineEntityDocument): BoardPipelineDefinitionDocument {
-  const forgeLevelAgents = Object.fromEntries(Object.entries(pipeline.agents).filter(([role]) => (BOARD_FORGE_LEVEL_AGENT_ROLES as readonly string[]).includes(role)));
-  return examplePipeline({
-    prepare:          entity.prepare,
-    gates:            entity.gates,
-    phases:           entity.phases,
-    review:           entity.review,
-    airlock:          pipeline.airlock,
-    constitutionPath: entity.constitutionPath,
-    agents:           { ...forgeLevelAgents, ...entity.agents },
-    approvals:        pipeline.approvals,
-    billing:          pipeline.billing,
-    reach:            entity.reach,
-  });
-}
-
-function servedEntityPipelinesOf(pipeline: BoardPipelineDefinitionDocument): Record<string, BoardPipelineDefinitionDocument> {
-  return Object.fromEntries(Object.entries(pipeline.entities ?? {}).map(([entityKey, entity]) => [entityKey, servedEntityPipelineOf(pipeline, entity)]));
-}
-
-/** The entities that depend on one, directly or through another, as the forge serves them. */
-function servedDependentKeysOf(entities: Readonly<Record<string, BoardPipelineEntityDocument>>, entityKey: string): string[] {
-  const reachedKeys = new Set([entityKey]);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const [candidateKey, candidate] of Object.entries(entities)) {
-      if (!reachedKeys.has(candidateKey) && candidate.dependsOn.some((dependencyKey) => reachedKeys.has(dependencyKey))) {
-        reachedKeys.add(candidateKey);
-        grew = true;
-      }
-    }
-  }
-  return Object.keys(entities).filter((candidateKey) => candidateKey !== entityKey && reachedKeys.has(candidateKey));
-}
-
-/** Each entity of a draft as the forge serves it: its pipeline as it would run, and every entity that consumes it. */
-export function servedDraftEntitiesOf(draft: BoardPipelineDefinitionDocument): Record<string, BoardDraftEntityFactsDocument> {
-  const entities = draft.entities ?? {};
-  return Object.fromEntries(Object.entries(entities).map(([entityKey, entity]) => [entityKey, {
-    effectivePipeline:   servedEntityPipelineOf(draft, entity),
-    dependentEntityKeys: servedDependentKeysOf(entities, entityKey),
-  }]));
-}
-
-function monorepoFlowOf(stage: BoardFlowStage, mark: BoardPipelineNodeMark, applied: boolean, changes: Partial<BoardPipelineFlowDocument> = {}): BoardPipelineFlowDocument {
-  return flowOf({
-    pipeline: MONOREPO_PIPELINE, stage, mark, humanCodeReview: false, applied,
-  }, { entityFlows: entityFlowsOf(stage, mark, applied), ...changes });
-}
-
-const MONOREPO_APPLIED_PIPELINE: BoardAppliedPipelineDocument = {
-  readingVerdict:  'readable',
-  pipeline:        MONOREPO_PIPELINE,
-  contentHash:     'example-content-hash-0004',
-  fileText:        `${JSON.stringify({ ...MONOREPO_PIPELINE, version: 5 }, null, 2)}\n`,
-  application:     { appliedRevision: 1, appliedAt: '2026-11-12T10:30:00', constitutionCommit: '4444444444444444444444444444444444444444' },
-  entityPipelines: servedEntityPipelinesOf(MONOREPO_PIPELINE),
-  trackLevels:     [],
-};
-
-/** A profile of the web entity's typecheck while the design system's typecheck of the same phase keeps its own newest run. */
-const MONOREPO_PROFILE_RUNS: readonly BoardGateProfileRunDocument[] = [
-  {
-    profileRunId: 'P1', entity: 'design-system', track: null, gateName: 'typecheck', phase: 'build', state: 'passed', elapsedMilliseconds: 18_000, cacheReport: 'hit',
-  },
-  {
-    profileRunId: 'P2', entity: 'web', track: null, gateName: 'typecheck', phase: 'build', state: 'running', elapsedMilliseconds: null, cacheReport: null,
-  },
-];
-
-const MONOREPO_CACHE_MARKS: readonly BoardGateCacheMarkDocument[] = [{
-  entity: 'design-system', track: null, gateName: 'typecheck', phase: 'build', cacheReport: 'hit'
-}];
-
-const WEB_SETUP_JOB_ID = 'J5';
-
-function setupEntityFacts(changes: Partial<BoardSetupEntityFactsDocument> = {}): BoardSetupEntityFactsDocument {
-  return {
-    summary: {
-      stackItemCount: 0, scriptCount: 0, answeredResearchQuestionCount: 0, prepareStepCount: 0, gateCountByPhase: { build: 0, review: 0, merge: 0 },
-    },
-    openQuestionCount:   0,
-    agentJobState:       null,
-    constitutionHtml:    null,
-    constitutionOutline: null,
-    annotations:         [],
-    readByRoles:         ['builder', 'reviewer', 'reReviewer', 'conflictReReviewer'],
-    ...changes,
-  };
-}
-
-/** A setup over the three entities at its design step: the web entity's session runs and asks about a gate; the root has no part yet. */
-function monorepoDesignState(): BoardDocument {
-  const webQuestion = setupQuestion({ questionId: 'Q4', step: 'design', subject: { kind: 'gate', reference: 'unit-tests' } });
-  const record = setupRecord({
-    stepStates: {
-      agent: 'done', billing: 'done', research: 'done', entities: 'done', constitution: 'done', design: 'in-progress', apply: 'not-started',
-    },
-    draft:    MONOREPO_PIPELINE,
-    edits:    [],
-    entities: {
-      'web': {
-        agentJobId: WEB_SETUP_JOB_ID, findings: [], questions: [webQuestion], constitution: constitutionDraft(), check: null,
-      },
-      'design-system': {
-        agentJobId: null, findings: [], questions: [], constitution: null, check: null,
-      },
-    },
-  });
-  const webFacts = setupEntityFacts({
-    summary: {
-      stackItemCount: 0, scriptCount: 0, answeredResearchQuestionCount: 0, prepareStepCount: 1, gateCountByPhase: { build: 2, review: 2, merge: 2 },
-    },
-    openQuestionCount:   1,
-    agentJobState:       'running',
-    constitutionHtml:    '<h1>Example Agency constitution</h1>',
-    constitutionOutline: { sectionCount: 4, ruleCount: 6 },
-    annotations:         constitutionDraft().annotations,
-  });
-  const designSystemFacts = setupEntityFacts({
-    summary: {
-      stackItemCount: 0, scriptCount: 0, answeredResearchQuestionCount: 0, prepareStepCount: 0, gateCountByPhase: { build: 1, review: 1, merge: 1 },
-    },
-  });
-  const flow = monorepoFlowOf('proposal', 'proposed', false);
-  const webFlow = flow.entityFlows?.['web'];
-  const entityFlows = webFlow === undefined ? flow.entityFlows : {
-    ...flow.entityFlows,
-    web: { ...webFlow, nodes: webFlow.nodes.map((node) => (node.nodeId === 'gates-build' ? { ...node, questionIds: ['Q4'] } : node)) },
-  };
-  const entities = { 'web': webFacts, 'design-system': designSystemFacts, 'root': setupEntityFacts() };
-  return setupState(record, { entities, draftEntities: servedDraftEntitiesOf(MONOREPO_PIPELINE) }, { flow: { ...flow, entityFlows } });
-}
-
-/** The product owner's draft, a builder in web and one in the design system, web's ticket in the Airlock, and a ticket queued with no job. */
-const MONOREPO_LIVE_OCCUPANTS: readonly BoardFlowOccupantDocument[] = [
-  {
-    occupantKind: 'draft', occupantId: 'D3', nodeId: 'ticket-creation', jobId: 'J7', since: '2026-11-12T11:40:00',
-  },
-  {
-    occupantKind: 'ticket', occupantId: '21', nodeId: 'builder', jobId: 'J21', since: '2026-11-12T11:20:00',
-  },
-  {
-    occupantKind: 'ticket', occupantId: '22', nodeId: 'builder', jobId: 'J22', since: '2026-11-12T11:50:00',
-  },
-  {
-    occupantKind: 'ticket', occupantId: '19', nodeId: 'merge-in-airlock', jobId: 'J19', since: '2026-11-12T11:58:00',
-  },
-  {
-    occupantKind: 'ticket', occupantId: '23', nodeId: 'ready-for-airlock', jobId: null, since: '2026-11-12T11:55:00',
-  },
-];
-
-/** Each job of a live monorepo with the entity the forge set at its launch; the product owner's job names none. */
-const MONOREPO_LIVE_JOBS: readonly BoardJobDocument[] = [
-  exampleAgentJob({
-    id: 'J7', kind: 'product-owner', role: 'product-owner', ticketIds: [],
-  }),
-  exampleAgentJob({ id: 'J21', ticketIds: ['21'], entity: 'web' }),
-  exampleAgentJob({ id: 'J22', ticketIds: ['22'], entity: 'design-system' }),
-  exampleAgentJob({
-    id: 'J19', kind: 'merge', role: null, ticketIds: ['19'], entity: 'web',
-  }),
-];
-
-/** The facts the forge serves for a ticket an agent has picked up, and for a delivered one. */
-const PICKED_UP_FACTS: BoardTicketFactsDocument = {
-  resolvedPriority:                'normal',
-  settlesADependency:              false,
-  settlesADependencyOnAnotherLine: false,
-  isClosed:                        false,
-  noAgentHasPickedItUp:            false,
-  reviewRound:                     null,
-  isRepeatReview:                  false,
-};
-
-const DELIVERED_FACTS: BoardTicketFactsDocument = {
-  ...PICKED_UP_FACTS, settlesADependency: true, settlesADependencyOnAnotherLine: true, isClosed: true
-};
-
-/**
- * The tickets of the monorepo boards: web's builds and its ticket in the Airlock, web's crossing ticket going into the design system in its
- * package build, the design system's ticket queued for the Airlock, web's committed ticket that waits for a slot, and web's delivered one.
- */
-const MONOREPO_TICKETS: readonly BoardTicketDocument[] = [
-  exampleTicket({
-    id: '21', title: 'Example web build', status: 'in-progress', entity: 'web', facts: PICKED_UP_FACTS,
-  }),
-  exampleTicket({
-    id: '22', title: 'Example crossing build', status: 'in-progress', entity: 'web', facts: PICKED_UP_FACTS,
-  }),
-  exampleTicket({
-    id: '19', title: 'Example web landing', status: 'in-progress', entity: 'web', facts: PICKED_UP_FACTS,
-  }),
-  exampleTicket({
-    id: '23', title: 'Example design system landing', status: 'in-progress', entity: 'design-system', facts: PICKED_UP_FACTS,
-  }),
-  exampleTicket({
-    id: '24', title: 'Example web ready', status: 'committed', entity: 'web',
-  }),
-  exampleTicket({
-    id:        '18',
-    title:     'Example web delivered',
-    status:    'delivered',
-    entity:    'web',
-    delivered: '2026-11-12T08:00:00',
-    facts:     DELIVERED_FACTS,
-  }),
-];
-
-const MONOREPO_TICKET_FACTS: readonly BoardPageTicketFactsDocument[] = [
-  { ...examplePageTicketFacts({ id: '21', status: 'in-progress' }), entity: 'web' },
-  { ...examplePageTicketFacts({ id: '22', status: 'in-progress' }), entity: 'web', stage: { name: 'package-build', entity: 'design-system' } },
-  { ...examplePageTicketFacts({ id: '19', status: 'in-progress' }), entity: 'web' },
-  { ...examplePageTicketFacts({ id: '23', status: 'in-progress' }), entity: 'design-system' },
-  { ...examplePageTicketFacts({ id: '24', status: 'committed' }), entity: 'web' },
-  { ...examplePageTicketFacts({ id: '18', status: 'delivered' }), entity: 'web' },
-];
-
-/** The page with the monorepo's tickets beside the base board's, and web's committed ticket first in line. */
-function withMonorepoTickets(board: BoardDocument): BoardDocument {
-  const { page } = board;
-  return {
-    ...board,
-    page: {
-      ...page,
-      tickets: [...page.tickets, ...MONOREPO_TICKETS],
-      facts:   { ...page.facts, tickets: [...page.facts.tickets, ...MONOREPO_TICKET_FACTS], readyTickets: [{ id: '24', isHeld: false }] },
-    },
-  };
-}
-
-/** Web holds at most one job at once, so its committed ticket waits for a slot while its build runs. */
-const MONOREPO_LIVE_DEFINITION = examplePipeline({ ...MONOREPO_PIPELINE, entities: { ...MONOREPO_PIPELINE.entities, web: { ...WEB_ENTITY, concurrency: 1 } } });
-
-const MONOREPO_LIVE_PIPELINE: BoardAppliedPipelineDocument = {
-  ...MONOREPO_APPLIED_PIPELINE,
-  pipeline:        MONOREPO_LIVE_DEFINITION,
-  entityPipelines: servedEntityPipelinesOf(MONOREPO_LIVE_DEFINITION),
-  trackLevels:     [],
-};
-
-function monorepoLiveState(): BoardDocument {
-  return withMonorepoTickets(pipelineBoardState({
-    applied:        MONOREPO_LIVE_PIPELINE,
-    flow:           monorepoFlowOf('live', 'unchanged', true, { occupants: [...MONOREPO_LIVE_OCCUPANTS], ticketIdsInFlight: ['21', '22', '19'] }),
-    profileRuns:    [...MONOREPO_PROFILE_RUNS],
-    gateCacheMarks: [...MONOREPO_CACHE_MARKS],
-  }, {
-    jobs:        [...MONOREPO_LIVE_JOBS],
-    concurrency: { limit: 2, agentsInFlight: 2 },
-    launchSlots: { limit: 2, slotJobIds: ['J21', 'J22'], inProgressTicketIdsWithoutJob: [] },
-  }));
-}
-
-/** The edits of an update over entities: merge approval at the forge, web's typecheck, and a copy of web's unit tests to the design system. */
-const MONOREPO_EDITS: readonly BoardSetupEditDocument[] = [
-  {
-    editId: 'E1', by: 'user', field: 'approval:merge', summary: '', undone: false, batch: null,
-  },
-  {
-    editId: 'E2', by: 'user', field: 'entity:web/gate:typecheck', summary: 'Example: typecheck runs incrementally.', undone: false, batch: null,
-  },
-  {
-    editId: 'E3', by: 'user', field: 'entity:design-system/gate:unit-tests', summary: 'Copied gates from web', undone: false, batch: 'E3',
-  },
-  {
-    editId: 'E4', by: 'user', field: 'entity:design-system/phase-order:build', summary: 'Copied gates from web', undone: false, batch: 'E3',
-  },
-];
-
-const MONOREPO_EDITED_DRAFT = examplePipeline({
-  ...MONOREPO_PIPELINE,
-  approvals: { tickets: true, merge: true },
-  entities:  {
-    'web':           { ...WEB_ENTITY, gates: [exampleGate('typecheck', 'bun run typecheck --incremental'), exampleGate('unit-tests', 'bun test')] },
-    'design-system': {
-      ...DESIGN_SYSTEM_ENTITY,
-      gates:  [...DESIGN_SYSTEM_ENTITY.gates, exampleGate('unit-tests', 'bun test')],
-      phases: { ...DESIGN_SYSTEM_ENTITY.phases, build: ['typecheck', 'unit-tests'] },
-    },
-    'root': ROOT_ENTITY,
-  },
-});
-
-/** An update of the pipeline over entities: four changes in three levels, two of them one copy, and two tickets in flight. */
-function monorepoEditingState(): BoardDocument {
-  const record = updateRecord({ draft: MONOREPO_EDITED_DRAFT, draftRevision: 4, edits: [...MONOREPO_EDITS] });
-  const changeList: BoardPipelineChangeDocument[] = [
-    { field: 'approval:merge', changeKind: 'changed', editId: 'E1' },
-    { field: 'entity:web/gate:typecheck', changeKind: 'changed', editId: 'E2' },
-    { field: 'entity:design-system/gate:unit-tests', changeKind: 'new', editId: 'E3' },
-    { field: 'entity:design-system/phase-order:build', changeKind: 'changed', editId: 'E4' },
-  ];
-  const entities = { 'web': setupEntityFacts(), 'design-system': setupEntityFacts(), 'root': setupEntityFacts() };
-  return withMonorepoTickets(setupState(record, { agentJobState: null, entities, draftEntities: servedDraftEntitiesOf(MONOREPO_EDITED_DRAFT) }, {
-    applied: MONOREPO_APPLIED_PIPELINE,
-    flow:    monorepoFlowOf('editing', 'unchanged', true, { changeList, ticketIdsInFlight: ['21', '22'] }),
-  }));
 }
 
 /**
@@ -1390,7 +983,7 @@ function specThenPlanState(documentReview: 'on' | 'off'): BoardDocument {
 /** A record whose agent step was reopened after billing was chosen, so billing waits for a recheck. */
 const AGENT_STEP_RECORD = {
   stepStates: {
-    agent: 'in-progress', billing: 'needs-recheck', research: 'not-started', entities: null, constitution: 'not-started', design: 'not-started', apply: 'not-started',
+    agent: 'in-progress', billing: 'needs-recheck', research: 'not-started', constitution: 'not-started', design: 'not-started', apply: 'not-started',
   },
   currentStep:     'agent',
   agentJobId:      null,
@@ -1413,7 +1006,7 @@ function agentStepState(recordAgent: BoardPipelineAgentDocument | null, agent: B
 function billingStepState(billing: BoardBillingDocument | null): BoardDocument {
   return setupState(setupRecord({
     stepStates: {
-      agent: 'done', billing: 'in-progress', research: 'not-started', entities: null, constitution: 'not-started', design: 'not-started', apply: 'not-started',
+      agent: 'done', billing: 'in-progress', research: 'not-started', constitution: 'not-started', design: 'not-started', apply: 'not-started',
     },
     currentStep:     'billing',
     billing,
@@ -1447,7 +1040,7 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
   'agent-step-refused':    () => agentStepState(EXAMPLE_PIPELINE_AGENT, exampleBoardAgent({ check: NOT_RUNNING_CHECK })),
   'A1-not-launched':       () => setupState(setupRecord({
     stepStates: {
-      agent: 'done', billing: 'done', research: 'in-progress', entities: null, constitution: 'not-started', design: 'not-started', apply: 'not-started',
+      agent: 'done', billing: 'done', research: 'in-progress', constitution: 'not-started', design: 'not-started', apply: 'not-started',
     },
     currentStep:     'research',
     findings:        [],
@@ -1484,13 +1077,13 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
   'A0b-apply-pending':  () => setupState(setupRecord(), { applyState: applyState({ state: 'committing' }) }),
   'A0b-recheck':        () => setupState(setupRecord({
     stepStates: {
-      agent: 'done', billing: 'done', research: 'in-progress', entities: null, constitution: 'needs-recheck', design: 'needs-recheck', apply: 'not-started',
+      agent: 'done', billing: 'done', research: 'in-progress', constitution: 'needs-recheck', design: 'needs-recheck', apply: 'not-started',
     },
     currentStep: 'research',
   })),
   'A1': () => setupState(setupRecord({
     stepStates: {
-      agent: 'done', billing: 'done', research: 'in-progress', entities: null, constitution: 'not-started', design: 'not-started', apply: 'not-started',
+      agent: 'done', billing: 'done', research: 'in-progress', constitution: 'not-started', design: 'not-started', apply: 'not-started',
     },
     currentStep:     'research',
     constitution:    null,
@@ -1502,7 +1095,7 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
   }), {}, {}, { jobs: [...boardStateFixture().jobs, PIPELINE_AGENT_JOB] }),
   'A3b': () => setupState(setupRecord({
     stepStates: {
-      agent: 'done', billing: 'done', research: 'done', entities: null, constitution: 'in-progress', design: 'not-started', apply: 'not-started',
+      agent: 'done', billing: 'done', research: 'done', constitution: 'in-progress', design: 'not-started', apply: 'not-started',
     },
     currentStep: 'constitution',
     draft:       null,
@@ -1512,7 +1105,7 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
     const keptAnnotations = constitutionDraft().annotations.filter((annotation) => annotation.lineText !== ANCHORED_LINE);
     return setupState(setupRecord({
       stepStates: {
-        agent: 'done', billing: 'done', research: 'done', entities: null, constitution: 'in-progress', design: 'not-started', apply: 'not-started',
+        agent: 'done', billing: 'done', research: 'done', constitution: 'in-progress', design: 'not-started', apply: 'not-started',
       },
       currentStep:  'constitution',
       draft:        null,
@@ -1620,101 +1213,11 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
     },
   ]),
   'header-no-usage-windows': () => usageState([]),
-  'mono-design':             () => monorepoDesignState(),
-  'mono-editing':            () => monorepoEditingState(),
-  'mono-live':               () => monorepoLiveState(),
-  'proto-track-live':        () => protoTrackLiveState(),
-  'proto-track-editing':     () => protoTrackEditingState(),
 };
 
-/** The proto-track the track fixtures run: the search track, whose merge phase runs a11y in place of browser-tests and a changed typecheck. */
-export const PROTO_TRACK_FIXTURE_KEY = 'example-search';
-
-const PROTO_TRACK_GATES: BoardPipelineTrackGatesDocument = {
-  gates: [
-    exampleGate('typecheck', 'bun run typecheck --incremental'),
-    exampleGate('lint', 'bun run lint', { fix: 'bun run lint:fix' }),
-    exampleGate('unit-tests', 'bun test'),
-    exampleGate('a11y', 'bun run a11y'),
-  ],
-  phases: {
-    build:  ['typecheck', 'lint', 'unit-tests'],
-    review: ['typecheck', 'lint', 'unit-tests'],
-    merge:  ['typecheck', 'unit-tests', 'a11y'],
-  },
-};
-
-/** The draft's set of the search track: lint is turned off in the build phase. */
-const DRAFTED_PROTO_TRACK_GATES: BoardPipelineTrackGatesDocument = {
-  ...PROTO_TRACK_GATES,
-  phases: { ...PROTO_TRACK_GATES.phases, build: ['typecheck', 'unit-tests'] },
-};
-
-/** A proto-track's level as a track fixture sets it: its stored set, and the track's tickets an Apply would regate. */
-export interface ProtoTrackFixtureLevel {
-  readonly epicKey:           string;
-  readonly title:             string;
-  readonly gates:             BoardPipelineTrackGatesDocument;
-  readonly inFlightTicketIds: readonly string[];
-}
-
-/**
- * An update opened at a proto-track: the draft's set of the track, its change list, the edits that made it (the record's examples when
- * absent), and the pipeline agent's job, `null` with none.
- */
-export interface ProtoTrackFixtureDraft {
-  readonly gates:      BoardPipelineTrackGatesDocument;
-  readonly changeList: readonly BoardPipelineChangeDocument[];
-  readonly edits?:     readonly BoardSetupEditDocument[];
-  readonly agentJobId: string | null;
-}
-
-const EXAMPLE_SEARCH_LEVEL: ProtoTrackFixtureLevel = {
-  epicKey: PROTO_TRACK_FIXTURE_KEY, title: 'Example search track', gates: PROTO_TRACK_GATES, inFlightTicketIds: ['14'],
-};
-
-function protoTrackAppliedPipelineOf(level: ProtoTrackFixtureLevel): BoardAppliedPipelineDocument {
-  if (APPLIED_PIPELINE.readingVerdict !== 'readable') throw new Error('The applied pipeline fixture reads as readable.');
-  return {
-    ...APPLIED_PIPELINE,
-    pipeline:    { ...PROPOSED_PIPELINE, tracks: { [level.epicKey]: level.gates } },
-    trackLevels: [level],
-  };
-}
-
-/** A live board whose applied pipeline holds the one proto-track level given. */
-export function protoTrackLiveBoardOf(level: ProtoTrackFixtureLevel): BoardDocument {
-  return pipelineBoardState({ applied: protoTrackAppliedPipelineOf(level), flow: liveFlow() });
-}
-
-/** A board with an update open at the proto-track, its draft holding the track's drafted set and nothing else changed. */
-export function protoTrackEditingBoardOf(level: ProtoTrackFixtureLevel, draftOfTrack: ProtoTrackFixtureDraft): BoardDocument {
-  const draft = examplePipeline({ ...PROPOSED_PIPELINE, tracks: { [level.epicKey]: draftOfTrack.gates } });
-  const record = updateRecord({
-    draft,
-    openedAtTrack: level.epicKey,
-    tracks:        { [level.epicKey]: { check: null } },
-    agentJobId:    draftOfTrack.agentJobId,
-    ...draftOfTrack.edits === undefined ? {} : { edits: [...draftOfTrack.edits] },
-  });
-  return setupState(record, { agentJobState: draftOfTrack.agentJobId === null ? null : 'running' }, {
-    applied: protoTrackAppliedPipelineOf(level),
-    flow:    flowOf({
-      pipeline: draft, stage: 'editing', mark: 'unchanged', humanCodeReview: false, applied: true,
-    }, { changeList: draftOfTrack.changeList, ticketIdsInFlight: level.inFlightTicketIds }),
-  });
-}
-
-function protoTrackLiveState(): BoardDocument {
-  return protoTrackLiveBoardOf(EXAMPLE_SEARCH_LEVEL);
-}
-
-function protoTrackEditingState(): BoardDocument {
-  return protoTrackEditingBoardOf(EXAMPLE_SEARCH_LEVEL, {
-    gates:      DRAFTED_PROTO_TRACK_GATES,
-    changeList: [{ field: `track:${PROTO_TRACK_FIXTURE_KEY}/phase-order:build`, changeKind: 'changed', editId: 'E8' }],
-    agentJobId: null,
-  });
+/** A live board running the applied pipeline, its flow drawn with no change. */
+export function exampleLivePipelineBoard(): BoardDocument {
+  return pipelineBoardState({ applied: APPLIED_PIPELINE, flow: liveFlow() });
 }
 
 /** The board of one named pipeline state; each call builds a fresh copy, so a spec may change what it gets. */

@@ -197,7 +197,6 @@ describeWhenGitIsRecorded('the keys of the --json --full document', () => {
     incidents:                true,
     hephaestusFirstStartedAt: true,
     branchNamespace:          true,
-    needs:                    true,
     tickets:                  true,
     epics:                    true,
     drafts:                   true,
@@ -226,7 +225,6 @@ describeWhenGitIsRecorded('the keys of the --json --full document', () => {
     incidents:                [],
     hephaestusFirstStartedAt: FROZEN_NOW.toISOString(),
     branchNamespace:          'example',
-    needs:                    [],
   };
 
   function plantEveryOptionalProgressKey(): void {

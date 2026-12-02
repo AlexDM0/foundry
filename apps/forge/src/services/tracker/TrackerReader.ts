@@ -9,7 +9,6 @@ import { GateProfilesFile }                                from '../../adapters/
 import { PipelineFile, type PipelineReading }              from '../../adapters/pipeline/PipelineFile.ts';
 import { PipelineSetupFile }                               from '../../adapters/pipeline/PipelineSetupFile.ts';
 import { ProgressFileIngestion, type ProgressFileReading } from '../../adapters/progress/ProgressFileIngestion.ts';
-import type { Pipeline }                                   from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { TrackerProgress }                            from '../../domain/tracker-model/@types/TrackerProgress.ts';
 import type { UnreadableTracker }                          from '../../shared/@types/UnreadableTracker.ts';
 import { OperationRefusal }                                from '../../shared/OperationRefusal.ts';
@@ -17,7 +16,6 @@ import type { BoardContents }                              from './@types/BoardR
 import { listDrafts }                                      from './DraftStore.ts';
 import { listEpics }                                       from './EpicStore.ts';
 import { localStoreLayoutOf }                              from './LocalStoreLayout.ts';
-import { projectLocationOf }                               from './ProjectLocation.ts';
 import { listTicketDocuments }                             from './TicketDocumentStore.ts';
 import { listTickets, ticketListingOf }                    from './TicketStore.ts';
 import type { Workspace }                                  from './Workspace.ts';
@@ -47,22 +45,9 @@ function progressFileReadingOf(workspace: Workspace): Extract<ProgressFileReadin
   return progressReading;
 }
 
-/**
- * Only a tracker at its repository's root holds entities, since an entity's home is a repository folder. The prefix is read only for a
- * pipeline that holds entities, so a pipeline without them reads no more than before.
- */
-export function folderPrefixHoldingEntitiesOf(workspace: Workspace, pipeline: Readonly<Pipeline> | null): string | null {
-  if (pipeline?.entities === undefined) return null;
-  const { projectPrefix } = projectLocationOf(workspace.rootDirectory);
-  return projectPrefix === '' ? null : projectPrefix;
-}
-
-/** The stored pipeline as the store judges it: one with entities in a tracker in a folder reads as malformed, the reading a write opens the Board on. */
+/** The stored pipeline as the store judges it, the reading a write opens the Board on. */
 export function storedPipelineReadingOf(workspace: Workspace): PipelineReading {
-  const reading = PipelineFile.read(localStoreLayoutOf(workspace).pipelineRecordPath);
-  if (reading.verdict !== 'readable') return reading;
-  const projectPrefix = folderPrefixHoldingEntitiesOf(workspace, reading.pipeline);
-  return projectPrefix === null ? reading : PipelineFile.entitiesInAFolderReadingOf(projectPrefix);
+  return PipelineFile.read(localStoreLayoutOf(workspace).pipelineRecordPath);
 }
 
 /** A broken progress file is the verdict even beside a broken log. */

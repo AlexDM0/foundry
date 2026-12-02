@@ -1,7 +1,6 @@
 /**
  * The Focus layout's model, pure: which of the four phases holds each node, the stepper's tabs, the open phase's header and the Ticket
- * phase's readiness lines. The Merge header stands for the merge train's frame and end; an entity draws three phases, since its tickets
- * are made at the forge.
+ * phase's readiness lines. The Merge header stands for the merge train's frame and end.
  */
 import type { BoardFlowNodeDocument, BoardInsertSlotDocument, BoardPipelineFlowDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import type {
@@ -16,9 +15,6 @@ import { PipelineFlowModel, type FlowSlotPlace, type StepKind } from './Pipeline
 export type PipelinePhase = 'ticket' | 'build' | 'review' | 'merge';
 
 export const PIPELINE_PHASES: readonly PipelinePhase[] = Object.freeze(['ticket', 'build', 'review', 'merge']);
-
-/** An entity's phases: Build, Review and Merge. */
-export const ENTITY_PHASES: readonly PipelinePhase[] = Object.freeze(['build', 'review', 'merge']);
 
 /** A card in the open phase's step row: a node's step, or an add card where the facts name a missing step. */
 export type PhaseStepItem =
@@ -57,8 +53,6 @@ export interface PhaseTabContext {
   readonly stage:           BoardFlowStage;
   readonly minimal:         boolean;
   readonly openQuestionIds: readonly string[];
-  /** The phases drawn, in order; absent draws all four. */
-  readonly phases?:         readonly PipelinePhase[];
 }
 
 export interface ReadinessLine {
@@ -253,7 +247,7 @@ function pillOf(flow: BoardPipelineFlowDocument, phase: PipelinePhase, context: 
 }
 
 function tabViewsOf(flow: BoardPipelineFlowDocument, context: PhaseTabContext): PhaseTabView[] {
-  return (context.phases ?? PIPELINE_PHASES).map((phase) => ({
+  return PIPELINE_PHASES.map((phase) => ({
     phase,
     name:       PHASE_NAMES[phase],
     subText:    subTextOf(flow, phase, context.stage),
@@ -262,8 +256,8 @@ function tabViewsOf(flow: BoardPipelineFlowDocument, context: PhaseTabContext): 
   }));
 }
 
-function nextPhaseOf(phase: PipelinePhase, phases: readonly PipelinePhase[]): PipelinePhase | null {
-  return phases[phases.indexOf(phase) + 1] ?? null;
+function nextPhaseOf(phase: PipelinePhase): PipelinePhase | null {
+  return PIPELINE_PHASES[PIPELINE_PHASES.indexOf(phase) + 1] ?? null;
 }
 
 function buildHeaderOf(flow: BoardPipelineFlowDocument): Pick<PhaseHeaderView, 'purpose' | 'endText'> {
@@ -278,9 +272,9 @@ function reviewPurposeOf(flow: BoardPipelineFlowDocument): string {
 }
 
 /** The open phase's header; a phase with no step that runs is skipped, and the Merge phase ends on main. */
-function headerOf(flow: BoardPipelineFlowDocument, phase: PipelinePhase, phases: readonly PipelinePhase[] = PIPELINE_PHASES): PhaseHeaderView {
-  const number = phases.indexOf(phase) + 1;
-  const shared = { numberText: `Phase ${number} of ${phases.length}`, name: PHASE_NAMES[phase], nextPhase: nextPhaseOf(phase, phases) };
+function headerOf(flow: BoardPipelineFlowDocument, phase: PipelinePhase): PhaseHeaderView {
+  const number = PIPELINE_PHASES.indexOf(phase) + 1;
+  const shared = { numberText: `Phase ${number} of ${PIPELINE_PHASES.length}`, name: PHASE_NAMES[phase], nextPhase: nextPhaseOf(phase) };
   if (phase === 'merge') {
     return {
       ...shared, purpose: 'The merge train. The Airlock lets one ticket onto main at a time.', endLead: 'Ends', endText: 'on main, by fast-forward',
@@ -311,9 +305,9 @@ function phaseNameOf(phase: PipelinePhase): string {
   return PHASE_NAMES[phase];
 }
 
-/** "Phase 2: Build", the open phase's accessible name; "Phase 1: Build" among an entity's three. */
-function phaseLabelOf(phase: PipelinePhase, phases: readonly PipelinePhase[] = PIPELINE_PHASES): string {
-  return `Phase ${phases.indexOf(phase) + 1}: ${PHASE_NAMES[phase]}`;
+/** "Phase 2: Build", the open phase's accessible name. */
+function phaseLabelOf(phase: PipelinePhase): string {
+  return `Phase ${PIPELINE_PHASES.indexOf(phase) + 1}: ${PHASE_NAMES[phase]}`;
 }
 
 /** A live step's state word: an agent's or a merge's tickets are worked on, gates run, and User's step waits. */

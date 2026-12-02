@@ -1,7 +1,6 @@
 /**
  * The Playbook's launches of a track's tickets: each forks off and lands on the track branch, and a merge-to-main ticket forks off its
- * track and lands on main. A track-merge ticket has no entity, so on a pipeline with entities it is still a build candidate and is
- * always reviewed, or its track would stay frozen.
+ * track and lands on main. A track-merge ticket is always reviewed, or its track would stay frozen.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -45,20 +44,12 @@ describe('the fork point and landing target of a track\'s launches', () => {
   });
 });
 
-describe('a track-merge ticket on a pipeline with entities', () => {
-  test('an entity-less track-merge ticket is a build candidate, where an entity-less ticket of any other kind is not', () => {
-    const steps = Playbook.nextStepsOf(factsWith({
-      pipelineHasEntities: true,
-      tickets:             [ticketOf('001', 'committed', { line: MERGE_TO_MAIN_LINE, trackMerge: 'merge-to-main' }), ticketOf('002', 'committed', { line: TRACK_LINE })],
-    }), FIXTURE_LIMITS);
-    expect(launchesOf(steps).map((step) => ('ticketId' in step ? step.ticketId : null))).toEqual(['001']);
-  });
+describe('a track-merge ticket', () => {
 
   test('it is reviewed though the top level has no review', () => {
     const steps = Playbook.nextStepsOf(factsWith({
-      pipelineHasEntities: true,
-      reviewIsSet:         false,
-      tickets:             [ticketOf('001', 'in-review', { line: BRING_MAIN_IN_LINE, trackMerge: 'bring-main-in' })],
+      reviewIsSet: false,
+      tickets:     [ticketOf('001', 'in-review', { line: BRING_MAIN_IN_LINE, trackMerge: 'bring-main-in' })],
     }), FIXTURE_LIMITS);
     expect(launchesOf(steps)).toEqual([{
       kind: 'launch-review', ticketId: '001', round: 1, target: 'track-example-shop'

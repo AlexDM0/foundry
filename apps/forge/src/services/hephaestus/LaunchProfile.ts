@@ -5,7 +5,6 @@ import type { Board }            from '../../domain/tracker-model/Board.ts';
 import type { WorkerProfile }    from '../../lib/agent-launch/WorkerProfile.ts';
 import { projectLocationOf }     from '../tracker/ProjectLocation.ts';
 import { type JobLaunchContext } from './@types/JobLaunchContext.ts';
-import { CrossingStages }        from './CrossingStages.ts';
 import { DocumentAgentSessions } from './DocumentAgentSessions.ts';
 import { EffectReadings }        from './EffectReadings.ts';
 import { GpgDirectories }        from './GpgDirectories.ts';
@@ -73,9 +72,8 @@ function launchProfileOf(jobLaunchContext: JobLaunchContext, board: Board, job: 
   if (!isAirlockAgent && !WorktreeJobs.isWorktreeJob(job)) return profileOf(jobLaunchContext, job, place, hatchDirectory);
   const ticket = board.tickets().find((candidate) => candidate.frontmatter.id === job.ticketIds[0]);
   const pipeline = board.pipeline();
-  const toolchain = WorkerProfiles.workerToolchainOf(pipeline, ticket?.frontmatter.network ?? [], jobLaunchContext.platformPorts.shellLine, job.entity);
-  const refusedPackages = pipeline?.entities === undefined ? [] : CrossingStages.refusedPackagesOf(board.logRecordsSoFar(), job.ticketIds[0] ?? '');
-  const sandboxFacts = JobSandbox.sandboxFactsFor(jobLaunchContext, job, pipeline, isAirlockAgent ? place.checkout : undefined, refusedPackages);
+  const toolchain = WorkerProfiles.workerToolchainOf(pipeline, ticket?.frontmatter.network ?? [], jobLaunchContext.platformPorts.shellLine);
+  const sandboxFacts = JobSandbox.sandboxFactsFor(jobLaunchContext, job, isAirlockAgent ? place.checkout : undefined);
   const profile = WorkerProfiles.profileOf(WorkerProfiles.workerRoleOf(job.role), sandboxFacts, toolchain);
   // In the Airlock the agent cannot ask User: the slot stays held while it works.
   return isAirlockAgent ? { ...profile, askUser: false } : profile;

@@ -7,7 +7,6 @@ import type {
   JobState,
   RetiredJobKind
 } from './@types/Job.ts';
-import type { NeedGap }                                                    from './@types/Need.ts';
 import type { PipelineSetupMode, PipelineSetupStep, SourceAnnotationKind } from './@types/PipelineSetup.ts';
 import type { PipelineSetupProblem }                                       from './@types/PipelineSetupProblem.ts';
 import type { TaskStatus }                                                 from './@types/Task.ts';
@@ -22,15 +21,7 @@ import type {
 } from './@types/Ticket.ts';
 import type { DocumentMessageState, DocumentProposalState, TicketDocumentKind } from './@types/TicketDocument.ts';
 import type { TrackKind }                                                       from './@types/Track.ts';
-import type { EntityRefusalReason }                                             from './utils/EntityValidationUtil.ts';
 import type { OptionNotesProblem }                                              from './utils/OptionConsequencesUtil.ts';
-
-/** A ticket whose Brief names files that neither its entity nor a package it whitelists owns, outside its `reach`. */
-export interface TicketWorkOutsideEntity {
-  ticketId: string;
-  entity:   string;
-  paths:    readonly string[];
-}
 
 export type BoardRefusalDetail =
   | { reason: 'unknown-task'; taskId: number }
@@ -49,9 +40,6 @@ export type BoardRefusalDetail =
   | { reason: 'move-of-a-ticket-ready-for-review'; ticketId: string; targetStatus: RowedTicketStatus }
   | { reason: 'ready-of-a-ticket-not-in-draft'; ticketId: string; status: TicketStatus }
   | { reason: 'incomplete-tickets'; incompleteTickets: readonly IncompleteTicket[] }
-  /** In a forge with entities: the tickets named to ready that have none. */
-  | { reason: 'ticket-without-entity'; ticketIds: readonly string[] }
-  | { reason: 'work-outside-entity'; ticketsOutside: readonly TicketWorkOutsideEntity[] }
   | { reason: 'abandon-without-reason'; ticketId: string }
   | { reason: 'tokens-without-a-row'; ticketId: string }
   | { reason: 'rereview-outside-review'; ticketId: string; status: TicketStatus }
@@ -80,18 +68,6 @@ export type BoardRefusalDetail =
   | { reason: 'network-of-a-ticket-past-committed'; ticketId: string; status: TicketStatus }
   | { reason: 'network-domain-not-public'; ticketId: string; domains: readonly string[] }
   | { reason: 'network-unchanged'; ticketId: string; domains: readonly string[] }
-  /** `entityKeys` is empty when the pipeline names no entity. */
-  | { reason: 'unknown-entity'; ticketId: string; entity: string; entityKeys: readonly string[] }
-  | { reason: 'entity-of-a-ticket-past-committed'; ticketId: string; status: TicketStatus }
-  | { reason: 'entity-unchanged'; ticketId: string; entity: string }
-  | { reason: 'entity-without-reason'; ticketId: string }
-  /** A need declared by a job that is not a build job of an entity, as every job of a forge without entities. */
-  | { reason: 'need-outside-an-entity-build'; jobId: string }
-  /** `entityKeys` is empty when the pipeline names no entity. */
-  | { reason: 'need-entity-unknown'; jobId: string; entity: string; entityKeys: readonly string[] }
-  | { reason: 'need-of-own-entity'; jobId: string; entity: string }
-  | { reason: 'need-incomplete'; jobId: string; gaps: readonly NeedGap[] }
-  | { reason: 'need-limit-reached'; jobId: string; limit: number }
   | { reason: 'agents-of-a-settled-ticket'; ticketId: string; status: TicketStatus }
   | { reason: 'agents-unchanged'; ticketId: string; status: TicketStatus; agents: AgentPair }
   | { reason: 'hold-of-a-settled-ticket'; ticketId: string; status: TicketStatus; action: 'hold' | 'unhold' }
@@ -107,7 +83,6 @@ export type BoardRefusalDetail =
   | { reason: 'track-has-nothing-landed'; epicKey: string }
   | { reason: 'bring-main-in-already-open'; epicKey: string; ticketId: string }
   | { reason: 'track-already-of-that-kind'; epicKey: string; trackKind: TrackKind }
-  | { reason: 'proto-track-beside-entities'; epicKey: string }
   | { reason: 'proto-track-without-a-pipeline'; epicKey: string }
   | { reason: 'switch-after-a-ticket-off-the-track'; epicKey: string; ticketId: string }
   | { reason: 'switch-after-a-settled-ticket'; epicKey: string; ticketId: string; status: TicketStatus }
@@ -117,10 +92,6 @@ export type BoardRefusalDetail =
   | { reason: 'track-mark-over-open-tickets'; epicKey: string; ticketIds: readonly string[] }
   | { reason: 'track-merge-ticket-line-fixed'; ticketId: string }
   | { reason: 'epic-is-a-track'; epicKey: string }
-  | { reason: 'track-level-of-a-normal-track'; epicKey: string }
-  | { reason: 'track-gates-moved'; epicKey: string }
-  | { reason: 'track-edits-of-a-normal-track'; epicKeys: readonly string[] }
-  | { reason: 'entities-beside-proto-tracks'; epicKeys: readonly string[] }
   | { reason: 'track-is-landing'; epicKey: string; ticketId: string }
   | { reason: 'track-merge-ticket-closed'; ticketId: string; status: TicketStatus }
   | { reason: 'track-ticket-awaits-its-merge'; ticketId: string; epicKey: string }
@@ -137,8 +108,6 @@ export type BoardRefusalDetail =
   | { reason: 'agent-without-pipeline' }
   | { reason: 'tools-without-pipeline' }
   | { reason: 'reach-without-pipeline' }
-  /** A `gate` write of the forge's own steps, gates or reach while each entity of `entityKeys` holds its own. */
-  | { reason: 'pipeline-set-per-entity'; entityKeys: readonly string[] }
   | { reason: 'setup-in-progress'; setupId: string }
   | { reason: 'no-setup-open'; setupId: string }
   | { reason: 'pipeline-setup-unreadable'; problem: PipelineSetupProblem }
@@ -147,20 +116,11 @@ export type BoardRefusalDetail =
   | { reason: 'no-apply-pending'; setupId: string }
   | { reason: 'pipeline-check-running'; setupId: string }
   | { reason: 'no-gate-to-check'; setupId: string }
-  /** A pipeline-agent level named by an entity the pipeline it reads does not hold; `entityKeys` is empty when it holds none. */
-  | { reason: 'setup-entity-unknown'; entity: string; entityKeys: readonly string[] }
   | { reason: 'setup-question-open'; setupId: string; questionIds: readonly string[] }
   | { reason: 'setup-step-needs-recheck'; setupId: string; steps: readonly PipelineSetupStep[] }
-  /** Continue and Apply wait while the draft's entities hold any refusal of the entity validator. */
-  | { reason: 'entity-refusals-stand'; setupId: string; reasons: readonly EntityRefusalReason[] }
   | { reason: 'setup-snapshot-touched'; setupId: string }
   | { reason: 'pipeline-moved'; setupId: string; baseContentHash: string | null; contentHash: string | null }
-  /** `entity` names the entity whose constitution file moved; absent for the forge's own `CONSTITUTION.md`. */
-  | { reason: 'constitution-moved'; setupId: string; baseBlob: string | null; mainBlob: string | null; entity?: string }
-  /** E91: the draft removes or renames an entity that tickets not yet delivered or abandoned name. */
-  | { reason: 'entity-named-by-tickets'; setupId: string; entity: string; ticketIds: readonly string[] }
-  /** E94: the draft turns a stored pipeline without entities into entities while these tickets are in progress, in review or reviewed. */
-  | { reason: 'entities-while-tickets-in-flight'; setupId: string; ticketIds: readonly string[] }
+  | { reason: 'constitution-moved'; setupId: string; baseBlob: string | null; mainBlob: string | null }
   | { reason: 'billing-cap-not-positive'; maxBudgetUsd: number }
   | { reason: 'setup-agent-not-chosen'; setupId: string }
   | { reason: 'setup-billing-not-chosen'; setupId: string }
@@ -186,8 +146,6 @@ export type BoardRefusalDetail =
   | { reason: 'constitution-draft-stale'; setupId: string; revision: number; currentRevision: number }
   | { reason: 'pipeline-draft-stale'; setupId: string; revision: number; currentRevision: number }
   | { reason: 'no-draft-edits'; setupId: string }
-  /** The pipeline agent proposed a field outside its record's level: `openedAtTrack` is `null` for an agent at the board or an entity. */
-  | { reason: 'agent-draft-edit-outside-its-level'; setupId: string; field: string; openedAtTrack: string | null }
   | { reason: 'draft-edit-name-mismatch'; field: string; name: string }
   | { reason: 'prepare-order-not-a-reorder'; names: readonly string[]; prepareNames: readonly string[] }
   | { reason: 'unknown-setup-edit'; setupId: string; editId: string }

@@ -44,7 +44,7 @@ function listOf(items: JsonSchema): JsonSchema {
 
 const BUILDER_REPORT_PROPERTIES: Readonly<Record<string, JsonSchema>> = {
   role:       { const: 'builder' },
-  outcome:    { enum: ['built', 'blocked', 'cannot-build', 'wound-down', 'needs-declared'] },
+  outcome:    { enum: ['built', 'blocked', 'cannot-build', 'wound-down'] },
   headCommit: COMMIT_SHA,
   acceptance: listOf(closedObject({
     item:         ACCEPTANCE_LABEL,
@@ -67,69 +67,12 @@ const BLOCKED_NEEDS_ITS_REASON: JsonSchema = {
 /**
  * `blocked` stays for a session that cannot continue at all, with a reason; a question is asked live, so there is no `blockedOn`. `gates`
  * claims each gate the agent ran green and the commit it passed on: never trusted, only held against HEAD before any gate runs.
- * `needs-declared` ends a stage that declared a need on another entity; its branch and commits stay.
  */
 export const BUILDER_REPORT_SCHEMA: JsonSchema = {
   $schema: DRAFT_07,
   title:   'builder report',
   ...closedObject(BUILDER_REPORT_PROPERTIES),
   ...BLOCKED_NEEDS_ITS_REASON,
-};
-
-const PACKAGE_BUILDER_REPORT_PROPERTIES: Readonly<Record<string, JsonSchema>> = {
-  ...BUILDER_REPORT_PROPERTIES,
-  outcome:               { enum: ['built', 'blocked', 'cannot-build', 'wound-down', 'needs-declared', 'refused'] },
-  exposedSurfaceChanged: { type: 'boolean' },
-  refusedReason:         NULLABLE_TEXT,
-};
-
-const PACKAGE_BUILDER_REQUIRED_PROPERTIES = Object.keys(PACKAGE_BUILDER_REPORT_PROPERTIES).filter((property) => property !== 'refusedReason');
-
-const REFUSED_NEEDS_ITS_REASON: JsonSchema = {
-  if:   { properties: { outcome: { const: 'refused' } } },
-  then: { properties: { refusedReason: { type: 'string', minLength: 1 } }, required: ['refusedReason'] },
-};
-
-/**
- * Stage 2 of a crossing ticket, the package build: a builder report that also states whether what the package exposes changed from the
- * stage 1 proposal, which with the package reviewer's confirmation decides whether the adapt stage runs. `refused`, with its reason, ends
- * a package build whose constitution forbids the change; only a package build may report it.
- */
-export const PACKAGE_BUILDER_REPORT_SCHEMA: JsonSchema = {
-  $schema: DRAFT_07,
-  title:   'package builder report',
-  ...closedObject(PACKAGE_BUILDER_REPORT_PROPERTIES, PACKAGE_BUILDER_REQUIRED_PROPERTIES),
-  ...BLOCKED_NEEDS_ITS_REASON,
-  // The subset has no `allOf`: a one-entry `anyOf` holds the second condition beside the first.
-  anyOf:   [REFUSED_NEEDS_ITS_REASON],
-};
-
-const ADAPT_BUILDER_REPORT_PROPERTIES: Readonly<Record<string, JsonSchema>> = {
-  ...BUILDER_REPORT_PROPERTIES,
-  outcome:             { enum: ['built', 'blocked', 'cannot-build', 'wound-down', 'needs-declared', 'package-return'] },
-  packageReturnReason: NULLABLE_TEXT,
-  packageReturnEntity: NULLABLE_TEXT,
-};
-
-const ADAPT_BUILDER_REQUIRED_PROPERTIES = Object.keys(BUILDER_REPORT_PROPERTIES);
-
-const PACKAGE_RETURN_NEEDS_ITS_REASON: JsonSchema = {
-  if:   { properties: { outcome: { const: 'package-return' } } },
-  then: { properties: { packageReturnReason: { type: 'string', minLength: 1 } }, required: ['packageReturnReason'] },
-};
-
-/**
- * Stage 4 of a crossing ticket, adapt: a builder report that may send the ticket back to a sealed package's build. `package-return`,
- * with what the package must give in `packageReturnReason`, ends the stage; `packageReturnEntity` names the package when more than one is
- * sealed. Only an adapt build may report it.
- */
-export const ADAPT_BUILDER_REPORT_SCHEMA: JsonSchema = {
-  $schema: DRAFT_07,
-  title:   'adapt builder report',
-  ...closedObject(ADAPT_BUILDER_REPORT_PROPERTIES, ADAPT_BUILDER_REQUIRED_PROPERTIES),
-  ...BLOCKED_NEEDS_ITS_REASON,
-  // The subset has no `allOf`: a one-entry `anyOf` holds the second condition beside the first.
-  anyOf:   [PACKAGE_RETURN_NEEDS_ITS_REASON],
 };
 
 const FINDING_DESCRIPTION: Readonly<Record<string, JsonSchema>> = {
@@ -168,13 +111,6 @@ export const REVIEWER_REPORT_SCHEMA: JsonSchema = {
   $schema: DRAFT_07,
   title:   'reviewer report',
   ...closedObject(REVIEWER_REPORT_PROPERTIES),
-};
-
-/** Stage 3 of a crossing ticket, the package review: a reviewer report that confirms or corrects the package builder's statement. */
-export const PACKAGE_REVIEWER_REPORT_SCHEMA: JsonSchema = {
-  $schema: DRAFT_07,
-  title:   'package reviewer report',
-  ...closedObject({ ...REVIEWER_REPORT_PROPERTIES, exposedSurfaceConfirmed: { type: 'boolean' } }),
 };
 
 /** A builder's or reviewer's report from the Airlock, on a conflict or a red merged tree: `reportKind` is non-null only with `cannot-resolve`. */

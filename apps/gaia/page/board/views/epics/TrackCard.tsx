@@ -3,14 +3,9 @@
  * stands from main and when main last came in, and its two merge commands. A command the forge refuses stays disabled, the forge's own
  * sentence beside it.
  */
-import { PAGE_CONTRACT_VERSIONS }    from '../../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardCommandDocument } from '../../../@types/board/BoardCommandDocument.ts';
-import {
-  Icon,
-  SegmentMeter,
-  StateDot,
-  TextButton
-} from '../../../lib/design-system/DesignSystemInterface.ts';
+import { PAGE_CONTRACT_VERSIONS }               from '../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument }            from '../../../@types/board/BoardCommandDocument.ts';
+import { Icon, SegmentMeter, StateDot }         from '../../../lib/design-system/DesignSystemInterface.ts';
 import { CommandButton }                        from '../../shared/commands/CommandButton.tsx';
 import { useBoardHrefOf }                       from '../../shared/routing/BoardRouteLinks.ts';
 import { StateToneUtil }                        from '../../utils/StateToneUtil.ts';
@@ -78,7 +73,6 @@ export function TrackCard({ card }: { readonly card: TrackCardModel }) {
             label="Bring main in"
             command={{ boardCommandVersion: COMMAND_VERSION, kind: 'track-bring-main-in', epicKey: card.key }}
           />
-          {card.gatesRoute === null ? null : <TextButton label="Gates" href={hrefOf(card.gatesRoute)} />}
         </div>
       </div>
     </article>

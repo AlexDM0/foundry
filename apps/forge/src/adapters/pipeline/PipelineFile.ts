@@ -1,7 +1,6 @@
 /**
  * `pipeline.json` beside the progress file, in its one format: a file that cannot be mapped whole is `malformed` and one of an earlier
- * version `older`, never a throw. A setup record's draft is read the same way but for the entities' set check, so it may hold refusals User
- * has not resolved yet.
+ * version, or one that still holds entities or proto-track gate sets, `older`, never a throw. A setup record's draft is read the same way.
  */
 import { posix, win32 } from 'node:path';
 
@@ -10,8 +9,6 @@ import {
   type AgentStepSettings,
   type ConditionalReReview,
   type DocumentReadingRule,
-  type EntityAgentRole,
-  type EntityKey,
   type InstructionEntry,
   PIPELINE_FORMAT_VERSION,
   type Pipeline,
@@ -21,14 +18,11 @@ import {
   type PipelineApproval,
   type PipelineBilling,
   type PipelineConstitution,
-  type PipelineEntity,
-  type PipelineEntityKind,
   type PipelineGate,
   type PipelinePhaseOrders,
   type PipelineReview,
   type PipelineStep,
   type PipelineTool,
-  type PipelineTrackGates,
   TICKET_WRITING_ROUTES,
   type TicketWritingRoute
 } from '../../domain/tracker-model/@types/Pipeline.ts';
@@ -40,23 +34,18 @@ import {
   FIXED_DOCUMENTS_OF_ROLE,
   RE_REVIEW_THRESHOLD_STEP_LINES
 } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
-import { EntityValidationUtil } from '../../domain/tracker-model/utils/EntityValidationUtil.ts';
-import { EpicUtil }             from '../../domain/tracker-model/utils/EpicUtil.ts';
-import { VocabularyUtil }       from '../../domain/tracker-model/utils/VocabularyUtil.ts';
-import { JsonRecordUtil }       from '../../lib/json-record/JsonRecordUtil.ts';
-import { JsonTextUtil }         from '../../shared/utils/JsonTextUtil.ts';
-import { PathNestingUtil }      from '../../shared/utils/PathNestingUtil.ts';
-import { storedFileTextOf }     from '../StoredFileText.ts';
-import { StoredValueUtil }      from '../utils/StoredValueUtil.ts';
-
-/** Entities that are sound as stored but that this tracker cannot hold, which a refusal names instead of a repair. */
-export type UnsupportedEntities = { kind: 'entities-in-a-folder'; projectPrefix: string };
+import { VocabularyUtil }   from '../../domain/tracker-model/utils/VocabularyUtil.ts';
+import { JsonRecordUtil }   from '../../lib/json-record/JsonRecordUtil.ts';
+import { JsonTextUtil }     from '../../shared/utils/JsonTextUtil.ts';
+import { PathNestingUtil }  from '../../shared/utils/PathNestingUtil.ts';
+import { storedFileTextOf } from '../StoredFileText.ts';
+import { StoredValueUtil }  from '../utils/StoredValueUtil.ts';
 
 export type PipelineReading =
   | { verdict: 'absent' }
   | { verdict: 'readable'; pipeline: Pipeline }
   | { verdict: 'older' }
-  | { verdict: 'malformed'; problem: PipelineProblem; unsupportedEntities?: UnsupportedEntities };
+  | { verdict: 'malformed'; problem: PipelineProblem };
 
 /** A stored file the board cannot use, which nothing writes over. */
 export type UnreadablePipelineReading = Extract<PipelineReading, { verdict: 'older' | 'malformed' }>;
@@ -73,36 +62,14 @@ const PIPELINE_KEYS = [
   'approvals',
   'billing',
   'reach',
-  'entities',
   'assistant',
   'agent',
   'tools',
-  'ticketWriting',
-  'tracks'
+  'ticketWriting'
 ] as const satisfies readonly (keyof Pipeline)[];
-const TRACK_GATES_KEYS = ['gates', 'phases'] as const satisfies readonly (keyof PipelineTrackGates)[];
+/** The keys an earlier pipeline of this version held for apps and packages and for the proto-tracks' own gates, which no release reads. */
+const RETIRED_KEYS = ['entities', 'tracks'] as const;
 const REQUIRED_KEYS = ['version', 'prepare', 'gates', 'phases'] as const;
-/** Each entity holds its own steps, gates, constitution and reach, so beside `entities` the forge's own stay empty. */
-const KEYS_EMPTY_BESIDE_ENTITIES = ['prepare', 'gates', 'constitution', 'reach'] as const satisfies readonly (keyof Pipeline)[];
-const ENTITY_KEYS = [
-  'kind',
-  'home',
-  'summary',
-  'constitution',
-  'prepare',
-  'gates',
-  'phases',
-  'review',
-  'agents',
-  'whitelist',
-  'reach',
-  'dependsOn',
-  'concurrency'
-] as const satisfies readonly (keyof PipelineEntity)[];
-const REQUIRED_ENTITY_KEYS = ['kind', 'home', 'prepare', 'gates', 'phases'] as const satisfies readonly (keyof PipelineEntity)[];
-const ENTITY_KINDS         = ['app', 'package', 'root'] as const satisfies readonly PipelineEntityKind[];
-const REPOSITORY_ROOT_HOME = '/';
-const ENTITY_AGENT_ROLES   = ['builder', 'reviewer', 'reReviewer', 'conflictReReviewer'] as const satisfies readonly EntityAgentRole[];
 const BILLING_KEYS         = ['mode', 'maxBudgetUsd'] as const;
 const AGENT_KEYS           = ['vendor', 'program'] as const;
 const AGENT_PROGRAM_CHOICES = ['follows', 'pinned'] as const;
@@ -499,7 +466,7 @@ interface OwnSteps {
   phases:  PipelinePhaseOrders;
 }
 
-/** The prepare steps, gates and phases a pipeline or an entity runs, each path named under `keyPrefix`. */
+/** The prepare steps, gates and phases a pipeline runs, each path named under `keyPrefix`. */
 function ownStepsOf(record: Record<string, unknown>, keyPrefix: string): Mapped<OwnSteps> {
   const prepare = namedListOf(record['prepare'], `${keyPrefix}prepare`, stepOf);
   if ('problem' in prepare) return prepare;
@@ -510,132 +477,6 @@ function ownStepsOf(record: Record<string, unknown>, keyPrefix: string): Mapped<
   const phases = phasesOf(record['phases'], gates.value, keyPrefix);
   return 'problem' in phases ? phases : { value: { prepare: prepare.value, gates: gates.value, phases: phases.value } };
 }
-
-function entityKindOf(value: unknown, path: string): Mapped<PipelineEntityKind> {
-  const entityKind = ENTITY_KINDS.find((knownKind) => knownKind === value);
-  return entityKind === undefined ? problemOf({ code: 'not-one-of', field: path, choices: ENTITY_KINDS }) : { value: entityKind };
-}
-
-function concurrencyOf(value: unknown, path: string): Mapped<number | undefined> {
-  if (value === undefined) return { value: undefined };
-  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? { value } : problemOf({ code: 'not-a-positive-whole-number', field: path });
-}
-
-/** The root entity's home may be the repository's root alone, `/`, as a client writes it; any other home names folders below the root. */
-function homeOf(value: unknown, path: string, entityKind: PipelineEntityKind): Mapped<string[]> {
-  if (entityKind === 'root' && Array.isArray(value) && value.length === 1 && value[0] === REPOSITORY_ROOT_HOME) return { value: [REPOSITORY_ROOT_HOME] };
-  const folders = repositoryPathsOf(value, path);
-  if ('problem' in folders) return folders;
-  return folders.value === undefined || folders.value.length === 0 ? problemOf({ code: 'names-no-folder', field: path }) : { value: folders.value };
-}
-
-function entityOf(value: unknown, entityKey: EntityKey): Mapped<PipelineEntity> {
-  const path   = `entities.${entityKey}`;
-  const record = closedRecordOf(value, path, ENTITY_KEYS);
-  if ('problem' in record) return record;
-  const fields     = record.value;
-  const missingKey = REQUIRED_ENTITY_KEYS.find((key) => fields[key] === undefined);
-  if (missingKey !== undefined) return problemOf({ code: 'missing', field: `${path}.${missingKey}` });
-  const entityKind = entityKindOf(fields['kind'], `${path}.kind`);
-  if ('problem' in entityKind) return entityKind;
-  const home = homeOf(fields['home'], `${path}.home`, entityKind.value);
-  if ('problem' in home) return home;
-  const ownSteps = ownStepsOf(fields, `${path}.`);
-  if ('problem' in ownSteps) return ownSteps;
-  const summary      = optionalTextOf(fields['summary'], `${path}.summary`);
-  const constitution = constitutionOf(fields['constitution'], `${path}.constitution`);
-  const review       = reviewOf(fields['review'], `${path}.review`);
-  const agents       = agentsOf(fields['agents'], `${path}.agents`, ENTITY_AGENT_ROLES);
-  const whitelist    = textListOf(fields['whitelist'], `${path}.whitelist`);
-  const reach        = repositoryPathsOf(fields['reach'], `${path}.reach`);
-  const dependsOn    = textListOf(fields['dependsOn'], `${path}.dependsOn`);
-  const concurrency  = concurrencyOf(fields['concurrency'], `${path}.concurrency`);
-  if ('problem' in summary) return summary;
-  if ('problem' in constitution) return constitution;
-  if ('problem' in review) return review;
-  if ('problem' in agents) return agents;
-  if ('problem' in whitelist) return whitelist;
-  if ('problem' in reach) return reach;
-  if ('problem' in dependsOn) return dependsOn;
-  if ('problem' in concurrency) return concurrency;
-  return {
-    value: {
-      kind: entityKind.value,
-      home: home.value,
-      ...(summary.value === undefined ? {} : { summary: summary.value }),
-      ...(constitution.value === undefined ? {} : { constitution: constitution.value }),
-      ...ownSteps.value,
-      ...(review.value === undefined ? {} : { review: review.value }),
-      ...(agents.value === undefined ? {} : { agents: agents.value }),
-      ...(whitelist.value === undefined ? {} : { whitelist: whitelist.value }),
-      ...(reach.value === undefined ? {} : { reach: reach.value }),
-      ...(dependsOn.value === undefined ? {} : { dependsOn: dependsOn.value }),
-      ...(concurrency.value === undefined ? {} : { concurrency: concurrency.value }),
-    },
-  };
-}
-
-/** Each entity mapped on its own; whether the entities stand together is `entitySetProblemOf`'s. */
-function entitiesOf(value: unknown): Mapped<Record<EntityKey, PipelineEntity> | undefined> {
-  if (value === undefined) return { value: undefined };
-  if (!JsonRecordUtil.valueIsAPlainObject(value)) return problemOf({ code: 'not-an-object', field: 'entities' });
-  const entities: Record<EntityKey, PipelineEntity> = {};
-  for (const [entityKey, entityValue] of Object.entries(value)) {
-    if (!textIsPresent(entityKey)) return problemOf({ code: 'holds-a-blank-key', field: 'entities' });
-    const entity = entityOf(entityValue, entityKey);
-    if ('problem' in entity) return entity;
-    entities[entityKey] = entity.value;
-  }
-  return { value: entities };
-}
-
-/** The first refusal of the entities checked together by the validator the entities draft shares, which a stored pipeline must pass. */
-function entitySetProblemOf(entities: Readonly<Record<EntityKey, PipelineEntity>> | undefined): { problem: PipelineProblem } | null {
-  const firstRefusal = entities === undefined ? undefined : EntityValidationUtil.refusalsOf(entities)[0];
-  return firstRefusal === undefined ? null : problemOf({ code: 'entities-refused', refusal: firstRefusal });
-}
-
-/** Beside entities the forge's own steps, gates, constitution and reach stay empty. */
-function entitiesProblemOf(document: Record<string, unknown>): { problem: PipelineProblem } | null {
-  if (document['entities'] === undefined) return null;
-  const keyNotEmpty = KEYS_EMPTY_BESIDE_ENTITIES.find((key) => {
-    const keyValue = document[key];
-    return keyValue !== undefined && !(Array.isArray(keyValue) && keyValue.length === 0);
-  });
-  return keyNotEmpty === undefined ? null : problemOf({ code: 'not-empty-beside-entities', field: keyNotEmpty });
-}
-
-function trackGatesOf(value: unknown, epicKey: string): Mapped<PipelineTrackGates> {
-  const path   = `tracks.${epicKey}`;
-  const record = closedRecordOf(value, path, TRACK_GATES_KEYS);
-  if ('problem' in record) return record;
-  const missingKey = TRACK_GATES_KEYS.find((key) => record.value[key] === undefined);
-  if (missingKey !== undefined) return problemOf({ code: 'missing', field: `${path}.${missingKey}` });
-  const gates = namedListOf(record.value['gates'], `${path}.gates`, gateOf);
-  if ('problem' in gates) return gates;
-  const phases = phasesOf(record.value['phases'], gates.value, `${path}.`);
-  return 'problem' in phases ? phases : { value: { gates: gates.value, phases: phases.value } };
-}
-
-/** Each proto-track's set, checked like the top level's gates and phases; whether its epic is a proto-track is the Board's to say. */
-function tracksOf(value: unknown): Mapped<Record<string, PipelineTrackGates> | undefined> {
-  if (value === undefined) return { value: undefined };
-  if (!JsonRecordUtil.valueIsAPlainObject(value)) return problemOf({ code: 'not-an-object', field: 'tracks' });
-  const tracks: Record<string, PipelineTrackGates> = {};
-  for (const [epicKey, trackValue] of Object.entries(value)) {
-    if (!EpicUtil.epicKeyIsWellFormed(epicKey)) return problemOf({ code: 'track-key-not-an-epic-key', key: epicKey });
-    const trackGates = trackGatesOf(trackValue, epicKey);
-    if ('problem' in trackGates) return trackGates;
-    tracks[epicKey] = trackGates.value;
-  }
-  return { value: tracks };
-}
-
-/**
- * `stored`: the pipeline a board runs, whose entities must stand together. `draft`: a setup record's unfinished draft, whose entities are
- * mapped each on its own and may hold refusals while User works on them.
- */
-type PipelineReadingPurpose = 'stored' | 'draft';
 
 function ticketWritingOf(value: unknown): Mapped<TicketWritingRoute | undefined> {
   if (value === undefined) return { value: undefined };
@@ -649,13 +490,11 @@ function assistantOf(value: unknown): Mapped<true | undefined> {
   return problemOf({ code: 'present-and-not-true', field: 'assistant' });
 }
 
-function pipelineOf(document: Record<string, unknown>, purpose: PipelineReadingPurpose): Mapped<Pipeline> {
+function pipelineOf(document: Record<string, unknown>): Mapped<Pipeline> {
   const unknownKeyProblem = unknownKeyProblemOf(document, PIPELINE_KEYS);
   if (unknownKeyProblem !== null) return problemOf(unknownKeyProblem);
   const missingKey = REQUIRED_KEYS.find((key) => document[key] === undefined);
   if (missingKey !== undefined) return problemOf({ code: 'missing', field: missingKey });
-  const entitiesProblem = entitiesProblemOf(document);
-  if (entitiesProblem !== null) return entitiesProblem;
   const ownSteps = ownStepsOf(document, '');
   if ('problem' in ownSteps) return ownSteps;
   const review       = reviewOf(document['review'], 'review');
@@ -665,12 +504,10 @@ function pipelineOf(document: Record<string, unknown>, purpose: PipelineReadingP
   const approvals    = approvalsOf(document['approvals']);
   const billing      = billingOf(document['billing']);
   const reach        = repositoryPathsOf(document['reach'], 'reach');
-  const entities     = entitiesOf(document['entities']);
   const assistant    = assistantOf(document['assistant']);
   const agent        = agentOf(document['agent']);
   const tools        = toolsOf(document['tools']);
   const ticketWriting = ticketWritingOf(document['ticketWriting']);
-  const tracks       = tracksOf(document['tracks']);
   if ('problem' in review) return review;
   if ('problem' in airlock) return airlock;
   if ('problem' in constitution) return constitution;
@@ -678,16 +515,10 @@ function pipelineOf(document: Record<string, unknown>, purpose: PipelineReadingP
   if ('problem' in approvals) return approvals;
   if ('problem' in billing) return billing;
   if ('problem' in reach) return reach;
-  if ('problem' in entities) return entities;
   if ('problem' in assistant) return assistant;
   if ('problem' in agent) return agent;
   if ('problem' in tools) return tools;
   if ('problem' in ticketWriting) return ticketWriting;
-  if ('problem' in tracks) return tracks;
-  // A draft may add entities beside the proto-tracks it copied: Apply refuses that with its own reason, so only a stored file is refused here.
-  if (purpose === 'stored' && tracks.value !== undefined && entities.value !== undefined) return problemOf({ code: 'tracks-beside-entities' });
-  const entitySetProblem = purpose === 'stored' ? entitySetProblemOf(entities.value) : null;
-  if (entitySetProblem !== null) return entitySetProblem;
   return {
     value: {
       version: PIPELINE_FORMAT_VERSION,
@@ -699,18 +530,19 @@ function pipelineOf(document: Record<string, unknown>, purpose: PipelineReadingP
       ...(approvals.value === undefined ? {} : { approvals: approvals.value }),
       ...(billing.value === undefined ? {} : { billing: billing.value }),
       ...(reach.value === undefined ? {} : { reach: reach.value }),
-      ...(entities.value === undefined ? {} : { entities: entities.value }),
       ...(assistant.value === undefined ? {} : { assistant: assistant.value }),
       ...(agent.value === undefined ? {} : { agent: agent.value }),
       ...(tools.value === undefined ? {} : { tools: tools.value }),
       ...(ticketWriting.value === undefined ? {} : { ticketWriting: ticketWriting.value }),
-      ...(tracks.value === undefined ? {} : { tracks: tracks.value }),
     },
   };
 }
 
-/** Only the one format is mapped; no release converts an earlier file, so one with no version or a lower one is `older`, and a higher one is malformed. */
-function readingOf(document: unknown, purpose: PipelineReadingPurpose): PipelineReading {
+/**
+ * Only the one format is mapped; no release converts an earlier file, so one with no version, a lower one or a retired key is `older`, and a
+ * higher one is malformed.
+ */
+function readingOf(document: unknown): PipelineReading {
   if (!JsonRecordUtil.valueIsAPlainObject(document)) return { verdict: 'malformed', problem: { code: 'not-a-json-object' } };
   const { version } = document;
   if (version === undefined) return { verdict: 'older' };
@@ -724,26 +556,13 @@ function readingOf(document: unknown, purpose: PipelineReadingPurpose): Pipeline
       }
     };
   }
-  const pipeline = pipelineOf(document, purpose);
+  if (RETIRED_KEYS.some((key) => document[key] !== undefined)) return { verdict: 'older' };
+  const pipeline = pipelineOf(document);
   return 'problem' in pipeline ? { verdict: 'malformed', problem: pipeline.problem } : { verdict: 'readable', pipeline: pipeline.value };
 }
 
 function documentReadingOf(document: unknown): PipelineReading {
-  return readingOf(document, 'stored');
-}
-
-/** A setup record's draft, read as a stored pipeline is but for the entities' set check, so a draft with refused entities is kept. */
-function draftReadingOf(document: unknown): PipelineReading {
-  return readingOf(document, 'draft');
-}
-
-/** A stored pipeline with entities in a tracker in a folder, which the board cannot use, as any malformed one. */
-function entitiesInAFolderReadingOf(projectPrefix: string): PipelineReading {
-  return {
-    verdict:             'malformed',
-    problem:             { code: 'entities-in-a-folder', projectPrefix },
-    unsupportedEntities: { kind: 'entities-in-a-folder', projectPrefix },
-  };
+  return readingOf(document);
 }
 
 function read(pipelineFilePath: string): PipelineReading {
@@ -764,21 +583,12 @@ function storedDocumentOf(pipeline: Readonly<Pipeline>): Record<string, unknown>
  * Mapped through the read, so `version` is written first and every key in the order the read lists them; the required keys are always
  * written, so an empty gate list stays the deliberate "no gates" it was set as, and an optional key only once set.
  */
-function textOf(pipeline: Readonly<Pipeline>, purpose: PipelineReadingPurpose): string {
+function contentsOf(pipeline: Readonly<Pipeline>): string {
   const document = storedDocumentOf(pipeline);
-  const reading  = readingOf(document, purpose);
+  const reading  = readingOf(document);
   return JsonTextUtil.storedFileTextOf(reading.verdict === 'readable' ? reading.pipeline : document);
 }
 
-function contentsOf(pipeline: Readonly<Pipeline>): string {
-  return textOf(pipeline, 'stored');
-}
-
-/** A setup record's draft as its record stores it, mapped through the draft's read, refused entities included. */
-function draftContentsOf(pipeline: Readonly<Pipeline>): string {
-  return textOf(pipeline, 'draft');
-}
-
 export const PipelineFile = Object.freeze({
-  read, contentsOf, documentReadingOf, draftReadingOf, draftContentsOf, entitiesInAFolderReadingOf, storedDocumentOf, billingOf, agentOf
+  read, contentsOf, documentReadingOf, storedDocumentOf, billingOf, agentOf
 });

@@ -97,7 +97,7 @@ describe('Human code review', () => {
     expect(stepIds()).not.toContain('merge-before-human-code-review');
     await clickSettled(within(stepOf('human-code-review')).getByRole('switch', { name: 'Human code review' }));
     expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 7, edits: [{ target: 'approval', approval: 'merge', value: true }], isACopy: false
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 7, edits: [{ target: 'approval', approval: 'merge', value: true }]
     }]);
     cleanup();
     renderEditing('A6-drawn-changes');
@@ -137,7 +137,7 @@ describe('the aside', () => {
     expect(controls.sent).toEqual([]);
     await clickSettled(within(cardOf('a11y')).getByRole('button', { name: 'Benchmark in the merge phase: a11y' }));
     expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: 'S2', gateName: 'a11y', phase: 'merge', entity: null, track: null
+      ...SENT_COMMAND_VERSION, kind: 'gate-profile-start', setupId: 'S2', gateName: 'a11y', phase: 'merge'
     }]);
   });
 

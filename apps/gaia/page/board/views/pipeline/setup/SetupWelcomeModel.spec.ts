@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { EXAMPLE_AGENT_PROGRAM_PATH, exampleBoardAgent, nothingFoundBoardAgent } from '../../../testing/AgentFixture.ts';
-import { PipelineViewModel }                                                     from '../PipelineViewModel.ts';
+import { PIPELINE_SETUP_STEPS }                                                  from '../PipelineViewModel.ts';
 import { SetupWelcomeModel }                                                     from './SetupWelcomeModel.ts';
 
 describe('the title', () => {
@@ -17,10 +17,9 @@ describe('the title', () => {
 describe('the steps', () => {
   test('are the steps a setup with no record walks, numbered in order, the agent first and current', () => {
     const rows = SetupWelcomeModel.stepRowsOf();
-    expect(rows.map((row) => row.step)).toEqual([...PipelineViewModel.setupStepsOf(null)]);
+    expect(rows.map((row) => row.step)).toEqual([...PIPELINE_SETUP_STEPS]);
     expect(rows.map((row) => row.position)).toEqual(rows.map((_row, index) => index + 1));
     expect(rows.filter((row) => row.isCurrent).map((row) => row.step)).toEqual(['agent']);
-    expect(rows.map((row) => row.step)).not.toContain('entities');
   });
 
   test('each says what it decides in one line', () => {

@@ -93,7 +93,6 @@ export function exampleProgressBoard(fields: ExampleProgressBoardFields = {}): B
           reviewBarPositions: (fields.ticketRows?.[ticket.id]?.reviewTaskIds ?? []).flatMap((taskId) => positionOf(taskId) ?? []),
           displayState:       fields.displayStates?.[ticket.id] ?? ticket.status,
           waitingOnTicketIds: fields.waitingOn?.[ticket.id] ?? [],
-          entity:             null,
           stage:              null,
         })),
         readyTickets: (fields.readyTicketIds ?? []).map((id) => ({ id, isHeld: false })),

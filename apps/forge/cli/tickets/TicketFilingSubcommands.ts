@@ -29,7 +29,6 @@ const ADD_OPTION_NAMES = [
   'depends-on',
   'epic',
   'network',
-  'entity',
   'introduced-by',
   'found-in-review',
   'body',
@@ -95,7 +94,6 @@ async function addOneTicket(commandArguments: ArgumentParser, context: CommandCo
   const dependsOn = TicketArgumentUtil.dependencyListFrom([commandArguments.option('depends-on') ?? '']);
   const epics     = TicketArgumentUtil.epicKeyListFrom([commandArguments.option('epic') ?? '']);
   const network   = TicketArgumentUtil.networkDomainListFrom([commandArguments.option('network') ?? '']);
-  const entity    = commandArguments.option('entity');
   const introducedBy  = TicketArgumentUtil.linkedTicketIdFrom(commandArguments.option('introduced-by'));
   const foundInReview = TicketArgumentUtil.linkedTicketIdFrom(commandArguments.option('found-in-review'));
 
@@ -117,7 +115,6 @@ async function addOneTicket(commandArguments: ArgumentParser, context: CommandCo
     network,
     introducedBy,
     foundInReview,
-    ...(entity === undefined ? {} : { entity }),
     bodyText: suppliedBody ?? null,
   };
   await hatchWhenUnderJob(context, command);

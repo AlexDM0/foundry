@@ -42,7 +42,7 @@ import {
   PIPELINE_SETUP_STEPS
 } from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { FIRST_REPEAT_REVIEW_ROUND, FIRST_REVIEW_BAR_ROUND }         from '../../domain/tracker-model/constants/ReviewRounds.ts';
-import { ENTITY_ASSIGNERS, TICKET_PRIORITIES, TICKET_SIZES }         from '../../domain/tracker-model/constants/TicketFields.ts';
+import { TICKET_PRIORITIES, TICKET_SIZES }                           from '../../domain/tracker-model/constants/TicketFields.ts';
 import { TRACK_KIND_PENDING_CAUSES, TRACK_KINDS, TRACK_MERGE_KINDS } from '../../domain/tracker-model/constants/TrackFields.ts';
 import { BoardSettingsUtil }                                         from '../../domain/tracker-model/utils/BoardSettingsUtil.ts';
 import { VocabularyUtil }                                            from '../../domain/tracker-model/utils/VocabularyUtil.ts';
@@ -83,6 +83,12 @@ function notOneOfProblem(value: unknown, path: string, vocabulary: readonly stri
 
 function vocabularyProblem(value: unknown, path: string, vocabulary: readonly string[]): LogRecordProblem | null {
   return typeof value === 'string' && vocabulary.includes(value) ? null : notOneOfProblem(value, path, vocabulary);
+}
+
+/** A word of a vocabulary an earlier release logged more of, so its problem says how to read that release's log. */
+function earlierReleaseVocabularyProblem(value: unknown, path: string, vocabulary: readonly string[]): LogRecordProblem | null {
+  const problem = vocabularyProblem(value, path, vocabulary);
+  return problem?.code === 'field-not-one-of' ? { ...problem, code: 'field-not-one-of-this-release' } : problem;
 }
 
 function setupStepsProblem(value: unknown, path: string): LogRecordProblem | null {
@@ -197,7 +203,7 @@ const CHECK_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, FieldShapeCheck>> = 
   'nullable-text':            (value, path) => (value === null ? null : textProblem(value, path)),
   'job-kind':                 (value, path) => vocabularyProblem(LogRecordMappingUtil.currentJobNameOf(value), path, LOGGED_JOB_KINDS),
   'job-role':                 (value, path) => (value === null ? null : vocabularyProblem(LogRecordMappingUtil.currentJobNameOf(value), path, JOB_ROLES)),
-  'job-outcome':              (value, path) => vocabularyProblem(value, path, LOGGED_JOB_OUTCOMES),
+  'job-outcome':              (value, path) => earlierReleaseVocabularyProblem(value, path, LOGGED_JOB_OUTCOMES),
   'interruption-cause':       (value, path) => vocabularyProblem(value, path, INTERRUPTION_CAUSES),
   'child-instance':           (value, path) => wholeNumberAtLeastProblem(value, path, FIRST_CHILD_INSTANCE),
   'permission-names':         (value, path) => listOfTextProblem(value, path, 'permission-names'),
@@ -205,7 +211,7 @@ const CHECK_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, FieldShapeCheck>> = 
   'start-kind':               (value, path) => vocabularyProblem(value, path, START_KINDS),
   'start-origin':             (value, path) => vocabularyProblem(value, path, START_ORIGINS),
   'job-stop-mode':            (value, path) => vocabularyProblem(value, path, JOB_STOP_MODES),
-  'decision-kind':            (value, path) => vocabularyProblem(value, path, DECISION_KINDS),
+  'decision-kind':            (value, path) => earlierReleaseVocabularyProblem(value, path, DECISION_KINDS),
   'decision-answer':          decisionAnswerProblem,
   'incident-kind':            (value, path) => vocabularyProblem(value, path, INCIDENT_KINDS),
   'incident-move':            (value, path) => vocabularyProblem(value, path, INCIDENT_MOVES),
@@ -238,7 +244,6 @@ const CHECK_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, FieldShapeCheck>> = 
   'gate-profile-ending':      (value, path) => vocabularyProblem(value, path, GATE_PROFILE_RUN_ENDINGS),
   'flint-brain-starter':      (value, path) => vocabularyProblem(value, path, FLINT_BRAIN_STARTERS),
   'flint-brain-ended-reason': (value, path) => vocabularyProblem(value, path, FLINT_BRAIN_ENDED_REASONS),
-  'entity-assigner':          (value, path) => vocabularyProblem(value, path, ENTITY_ASSIGNERS),
   'track-kind':               (value, path) => vocabularyProblem(value, path, TRACK_KINDS),
   'optional-track-kind':      (value, path) => (value === undefined ? null : vocabularyProblem(value, path, TRACK_KINDS)),
   'track-merge-kind':         (value, path) => vocabularyProblem(value, path, TRACK_MERGE_KINDS),

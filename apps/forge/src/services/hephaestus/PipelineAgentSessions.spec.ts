@@ -343,45 +343,6 @@ testWhenGitIsRecorded('a record whose agent has no snapshot commit takes main\'s
   expect(board.pipelineSetup()?.snapshotCommit).toBe(START_COMMIT);
 });
 
-test('an entity\'s session serves its entity\'s part of the record, from the record\'s snapshot and billing, and its facts name the entity', () => {
-  const { board, jobId } = boardWithSetupAgent();
-  const { job } = board.startPipelineAgent(AT, { kind: 'entity', entityKey: 'web' });
-  board.attachSetupAgent(SETUP_ID, job.id, null, 'web');
-
-  expect(PipelineAgentSessions.servedLevelOf(board, jobId)).toMatchObject({ entityKey: null });
-  expect(PipelineAgentSessions.servedLevelOf(board, job.id)).toMatchObject({ entityKey: 'web' });
-  expect(PipelineAgentSessions.servedLevelOf(board, 'J99')).toBeNull();
-  expect(PipelineAgentSessions.launchBillingOf(board, job)).toEqual({ verdict: 'chosen', billing: { mode: 'api', maxBudgetUsd: 5 } });
-  expect(PipelineAgentSessions.pipelineAgentFactsOf(board, job, factsLaunch())).toMatchObject({ mode: 'setup', entity: 'web' });
-  expect(PipelineAgentSessions.pipelineAgentFactsOf(board, { ...job, id: jobId }, factsLaunch())?.entity).toBeNull();
-});
-
-testWhenGitIsRecorded('a record whose sessions are only at entities takes main\'s tip, once', async () => {
-  const { board } = boardFixture();
-  board.openSetup({
-    mode:                       'setup',
-    billing:                    { mode: 'subscription' },
-    agent:                      EXAMPLE_PIPELINE_AGENT,
-    offeredBillingModesOf:      EVERY_BILLING_MODE_OFFERED,
-    replacesUnreadablePipeline: false,
-    mainConstitution:           null,
-    storedAnnotations:          [],
-  }, AT);
-  const { job } = board.startPipelineAgent(AT, { kind: 'entity', entityKey: 'web' });
-  board.attachSetupAgent(SETUP_ID, job.id, null, 'web');
-  const mainResolved: RecordedGitStep = {
-    gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', 'main^{commit}'],
-    answeredAs:   GIT_CALL_SHAPES.BRANCH_COMMIT_RESOLVED,
-    filledIn:     { [RECORDED_PLACEHOLDERS.COMMIT]: START_COMMIT },
-  };
-
-  await recordedGit.playStage([mainResolved], async () => PipelineAgentSessions.pinSnapshotCommit(changeOf(board), 'main'));
-
-  expect(board.pipelineSetup()?.snapshotCommit).toBe(START_COMMIT);
-  expect(board.pipelineSetup()?.agentJobId).toBeNull();
-  expect(board.pipelineSetup()?.entities?.['web']?.agentJobId).toBe(job.id);
-});
-
 testWhenGitIsRecorded('a snapshot no open record holds is removed once with no agent running, and one the removal leaves is a leftover', async () => {
   const { board } = boardFixture();
   board.openSetup({

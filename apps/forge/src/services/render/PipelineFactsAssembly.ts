@@ -10,8 +10,6 @@ import type { GateCacheReport, Job } from '../../domain/tracker-model/@types/Job
 import type { LogRecord }            from '../../domain/tracker-model/@types/LogRecord.ts';
 import {
   PIPELINE_AGENT_ROLES,
-  type EntityAgentRole,
-  type EntityKey,
   type InstructionEntry,
   type Pipeline,
   type PipelineAgentRole
@@ -21,8 +19,6 @@ import type {
   ApplyRefusalFacts,
   ApplyStateFacts,
   ConstitutionOutline,
-  EntityAssignmentFacts,
-  EntityAssignmentTicket,
   GateCacheMarkFacts,
   GateProfileRunFacts,
   PipelineChange,
@@ -31,32 +27,27 @@ import type {
   PipelineFlowNode,
   PipelineFlowStage,
   PipelineOccupant,
-  PipelineSetupEntityFacts,
-  PipelineSetupEntitySummary,
   PipelineSetupFacts,
+  PipelineSetupSummary,
   PipelineStepRunTimeFacts,
-  PipelineTrackLevelFacts,
   ResolvedInstructionEntry,
   ResolvedSourceAnnotation
 } from '../../domain/tracker-model/@types/PipelineFacts.ts';
 import type {
   ConstitutionDraft,
-  MainConstitution,
   MainConstitutionReading,
   PipelineSetup,
-  PipelineSetupEntity,
   PipelineSetupReading,
   ResearchFinding,
   SetupQuestion,
   SourceAnnotation
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { AgentPair }                                                  from '../../domain/tracker-model/@types/Ticket.ts';
-import type { Board }                                                      from '../../domain/tracker-model/Board.ts';
-import { AGENT_EFFORTS, AGENT_MODELS }                                     from '../../domain/tracker-model/constants/AgentSettings.ts';
-import { PipelineChangeUtil }                                              from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
-import { PipelineUtil }                                                    from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import { EntityFoldersUtil }                                               from '../../shared/utils/EntityFoldersUtil.ts';
-import { PIPELINE_FLOW_NODE_IDS, entityFlowGraphsOf, pipelineFlowGraphOf } from './PipelineFlowGraph.ts';
+import type { AgentPair }                              from '../../domain/tracker-model/@types/Ticket.ts';
+import type { Board }                                  from '../../domain/tracker-model/Board.ts';
+import { AGENT_EFFORTS, AGENT_MODELS }                 from '../../domain/tracker-model/constants/AgentSettings.ts';
+import { PipelineChangeUtil }                          from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
+import { PipelineUtil }                                from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import { PIPELINE_FLOW_NODE_IDS, pipelineFlowGraphOf } from './PipelineFlowGraph.ts';
 
 /** How much of an instruction file the flow carries for its preview; the editor reads the rest itself. */
 export const INSTRUCTION_PREVIEW_LIMIT_CHARACTERS = 4000;
@@ -123,8 +114,6 @@ export interface PipelineFacts {
   pipelineChoices:       PipelineChoices;
   /** The pipeline agent's model and effort while no draft names them, which the setup steps show. */
   pipelineAgentDefaults: AgentPair;
-  /** Absent until the first Apply over entities started a product owner to give committed tickets an entity: its progress per ticket. */
-  entityAssignment?:     EntityAssignmentFacts;
 }
 
 const NODE_IDS = PIPELINE_FLOW_NODE_IDS;
@@ -133,27 +122,6 @@ const IN_FLIGHT_TICKET_STATUSES: ReadonlySet<string> = new Set(['in-progress', '
 
 function storedPipelineOf(input: PipelineFactsInput): Pipeline | null {
   return input.pipelineReading.verdict === 'readable' ? input.pipelineReading.pipeline : null;
-}
-
-/** A track ticket an Apply of its track's set or a kind switch regates: in progress, in review, or queued for merge. */
-const TRACK_IN_FLIGHT_TICKET_STATUSES: ReadonlySet<string> = new Set(['in-progress', 'in-review']);
-
-/** One level per proto-track, in epic key order: its stored set, or the board's copy for a proto-track with none stored. */
-function trackLevelsOf(board: Board, pipeline: Readonly<Pipeline>): PipelineTrackLevelFacts[] {
-  const storedSets = pipeline.tracks ?? {};
-  return board.trackEpics()
-    .filter((epic) => epic.frontmatter.track?.kind === 'proto')
-    .map((epic) => epic.frontmatter)
-    .sort((a, b) => a.key.localeCompare(b.key))
-    .map(({ key, title }) => ({
-      epicKey:           key,
-      title,
-      gates:             (Object.hasOwn(storedSets, key) ? storedSets[key] : undefined) ?? PipelineUtil.trackGatesCopiedFromTheBoard(pipeline),
-      inFlightTicketIds: (board.trackFactsOf(key)?.ticketIds ?? []).filter((ticketId) => {
-        const status = board.ticketByReference(ticketId)?.frontmatter.status;
-        return (status !== undefined && TRACK_IN_FLIGHT_TICKET_STATUSES.has(status)) || board.ticketIsMergeQueued(ticketId);
-      }),
-    }));
 }
 
 function appliedPipelineOf(input: PipelineFactsInput): AppliedPipelineFacts {
@@ -174,7 +142,6 @@ function appliedPipelineOf(input: PipelineFactsInput): AppliedPipelineFacts {
         pipeline:       reading.pipeline,
         contentHash:    PipelineUtil.contentHashOf(reading.pipeline),
         fileText,
-        trackLevels:    trackLevelsOf(input.board, reading.pipeline),
         application:    newest?.kind === 'pipeline-applied'
           ? {
             appliedRevision: applications.length, appliedAt: newest.at, appliedBy: 'user', constitutionCommit: newest.fields.constitutionCommit
@@ -245,13 +212,13 @@ function applyStateOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup>)
   };
 }
 
-/** The parts of a record or of one entity's part of it that the summary counts. */
+/** The parts of a record that the summary counts. */
 interface SummarisedPart {
   findings:  readonly ResearchFinding[];
   questions: readonly SetupQuestion[];
 }
 
-function summaryOf(part: SummarisedPart, pipeline: Readonly<Pipeline> | null): PipelineSetupEntitySummary {
+function summaryOf(part: SummarisedPart, pipeline: Readonly<Pipeline> | null): Omit<PipelineSetupSummary, 'userEditsKeptCount'> {
   return {
     stackItemCount:                part.findings.filter((finding) => finding.topic === 'stack').length,
     scriptCount:                   part.findings.filter((finding) => finding.script !== null).length,
@@ -275,60 +242,20 @@ function agentJobStateOf(input: PipelineFactsInput, agentJobId: string | null): 
   return input.board.jobs().find((job) => job.id === agentJobId)?.state ?? null;
 }
 
-function roleIsAnEntityRole(role: PipelineAgentRole): role is EntityAgentRole {
-  return role === 'builder' || role === 'reviewer' || role === 'reReviewer' || role === 'conflictReReviewer';
-}
-
-const NO_ENTITY_PART: Readonly<PipelineSetupEntity> = {
-  agentJobId: null, findings: [], questions: [], constitution: null
-};
-
-/** The entities of the draft, else of the stored pipeline, then those only the record names, each once, in that order. */
-function setupEntityKeysOf(setup: Readonly<PipelineSetup>, readPipeline: Readonly<Pipeline> | null): EntityKey[] {
-  return [...new Set([...Object.keys(readPipeline?.entities ?? {}), ...Object.keys(setup.entities ?? {})])];
-}
-
-function setupEntityFactsOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup>, readPipeline: Readonly<Pipeline> | null): Record<EntityKey, PipelineSetupEntityFacts> {
-  return Object.fromEntries(setupEntityKeysOf(setup, readPipeline).map((entityKey) => {
-    const part = setup.entities !== undefined && Object.hasOwn(setup.entities, entityKey) ? setup.entities[entityKey] ?? NO_ENTITY_PART : NO_ENTITY_PART;
-    const entityPipeline = readPipeline === null ? null : PipelineUtil.pipelineOfEntity(readPipeline, entityKey);
-    const facts: PipelineSetupEntityFacts = {
-      summary:           summaryOf(part, entityPipeline),
-      openQuestionCount: part.questions.filter((question) => question.answer === null).length,
-      agentJobState:     agentJobStateOf(input, part.agentJobId),
-      ...constitutionFactsOf(part.constitution),
-      readByRoles:       rolesReadingOf(entityPipeline, { kind: 'constitution' }).filter(roleIsAnEntityRole),
-    };
-    return [entityKey, facts] as const;
-  }));
-}
-
 /**
- * The refusal an Apply of the draft would meet, judged by the Board's own stage 1 against main's texts as this state read them: the forge's
- * `CONSTITUTION.md` and, on a draft over entities, each entity's file, as the command reads them. A file git could not read refuses, as
- * the command does.
+ * The refusal an Apply of the draft would meet, judged by the Board's own stage 1 against main's `CONSTITUTION.md` as this state read it,
+ * as the command reads it. A file git could not read refuses, as the command does.
  */
 function applyRefusalOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup>): ApplyRefusalFacts | null {
   const forgeConstitution = input.mainLineTexts.mainConstitution();
   if (forgeConstitution.verdict === 'unreadable') return { kind: 'main-constitution-unreadable', problem: forgeConstitution.problem };
-  const draftEntities = setup.draft?.entities;
-  const entityConstitutions: Record<EntityKey, MainConstitution | null> = {};
-  for (const [entityKey, entity] of Object.entries(draftEntities ?? {})) {
-    const reading = input.mainLineTexts.mainConstitution(EntityFoldersUtil.constitutionPathOf(entity));
-    if (reading.verdict === 'unreadable') return { kind: 'main-constitution-unreadable', problem: reading.problem };
-    entityConstitutions[entityKey] = reading.verdict === 'read' ? reading.constitution : null;
-  }
-  const refusal = input.board.applyRefusalOf(setup.setupId, {
-    mainConstitution: forgeConstitution.verdict === 'read' ? forgeConstitution.constitution : null,
-    ...(draftEntities === undefined ? {} : { entityConstitutions }),
-  });
+  const refusal = input.board.applyRefusalOf(setup.setupId, { mainConstitution: forgeConstitution.verdict === 'read' ? forgeConstitution.constitution : null, });
   return refusal === null ? null : { kind: 'board-refusal', boardRefusal: refusal };
 }
 
 function setupFactsOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup>): PipelineSetupFacts {
   const { constitution, draft } = setup;
   const readPipeline = draft ?? storedPipelineOf(input);
-  const holdsEntities = readPipeline?.entities !== undefined || setup.entities !== undefined;
   return {
     record:  setup,
     summary: {
@@ -342,16 +269,12 @@ function setupFactsOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup>)
     readByRoles:        rolesReadingOf(readPipeline, { kind: 'constitution' }),
     applyState:         applyStateOf(input, setup),
     applyRefusal:       applyRefusalOf(input, setup),
-    ...(holdsEntities ? { entities: setupEntityFactsOf(input, setup, readPipeline) } : {}),
   };
 }
 
-/**
- * A drafted text that main does not hold is a change; a main that git could not read is never taken to hold it. A draft over entities gives
- * the forge no constitution of its own, so the forge's text is never a change there: each entity's is its own row.
- */
+/** A drafted text that main does not hold is a change; a main that git could not read is never taken to hold it. */
 function constitutionTextChanged(input: PipelineFactsInput, setup: Readonly<PipelineSetup>): boolean {
-  if (setup.constitution === null || setup.draft?.entities !== undefined) return false;
+  if (setup.constitution === null) return false;
   const main = input.mainLineTexts.mainConstitution();
   return main.verdict !== 'read' || main.constitution.markdown !== setup.constitution.markdown;
 }
@@ -511,33 +434,6 @@ function flowStageOf(setup: Readonly<PipelineSetup> | null): PipelineFlowStage {
   return setup.mode === 'setup' ? 'proposal' : 'editing';
 }
 
-function entityQuestionsOf(setup: Readonly<PipelineSetup> | null, entityKey: EntityKey): readonly SetupQuestion[] {
-  const entities = setup?.entities;
-  return entities !== undefined && Object.hasOwn(entities, entityKey) ? entities[entityKey]?.questions ?? [] : [];
-}
-
-/** Each entity's graph, its nodes marked with the questions of the entity's part of the record; absent without entities. */
-function entityFlowsOf(
-  input: PipelineFactsInput,
-  setup: Readonly<PipelineSetup> | null,
-  drawn: Readonly<Pipeline>,
-  stage: PipelineFlowStage,
-): Pick<PipelineFlowFacts, 'entityFlows'> {
-  const graphs = entityFlowGraphsOf({
-    pipeline:             drawn,
-    appliedPipeline:      storedPipelineOf(input),
-    stage,
-    defaultSettingsOf:    input.defaultSettingsOf,
-    instructionEntriesOf: (entityPipeline, role) => resolvedEntriesOf(input, entityPipeline, role),
-  });
-  if (graphs === null) return {};
-  const entityFlows = Object.fromEntries(Object.entries(graphs).map(([entityKey, graph]) => {
-    const questions = entityQuestionsOf(setup, entityKey);
-    return [entityKey, { ...graph, nodes: graph.nodes.map((node) => ({ ...node, questionIds: questionIdsOf(node, questions) })) }] as const;
-  }));
-  return { entityFlows };
-}
-
 function pipelineFlowOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup> | null): PipelineFlowFacts | null {
   const stored = storedPipelineOf(input);
   const stage  = flowStageOf(setup);
@@ -559,7 +455,6 @@ function pipelineFlowOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup
     ticketIdsInFlight: input.board.tickets().map(({ frontmatter }) => frontmatter).filter((frontmatter) => IN_FLIGHT_TICKET_STATUSES.has(frontmatter.status))
       .map((frontmatter) => frontmatter.id),
     toolbarStage: stage,
-    ...entityFlowsOf(input, setup, drawn, stage),
   };
 }
 
@@ -567,8 +462,6 @@ function profileRunsOf(reading: GateProfilesReading): GateProfileRunFacts[] {
   if (reading.verdict !== 'readable') return [];
   return reading.profiles.runs.map((run) => ({
     profileRunId:        run.profileRunId,
-    ...(run.entity === undefined ? {} : { entity: run.entity }),
-    ...(run.track === undefined ? {} : { track: run.track }),
     gateName:            run.gate.name,
     phase:               run.phase,
     state:               run.state,
@@ -577,93 +470,50 @@ function profileRunsOf(reading: GateProfilesReading): GateProfileRunFacts[] {
   }));
 }
 
-/** A gate of one phase, of one entity or proto-track where it is theirs, with what its newest run reported; null while that reported nothing. */
+/** A gate of one phase, with what its newest run reported; null while that reported nothing. */
 interface NewestCacheReport {
-  entity:      EntityKey | undefined;
-  track:       string | undefined;
   gateName:    string;
   phase:       GatePhase;
   cacheReport: GateCacheReport | null;
 }
 
 /**
- * Walks the log in order: a job's gate run sets the report of each gate it ran in its phase, of the proto-track whose set it ran, and a
- * profile run that ended sets the report the profile file keeps for its entity, track, gate and phase, so the run that ended last stands. A
- * profile run the log does not name stands until a job's run of its gate does. A job's gate run names no entity.
+ * Walks the log in order: a job's gate run sets the report of each gate it ran in its phase, and a profile run that ended sets the report
+ * the profile file keeps for its gate and phase, so the run that ended last stands. A profile run the log does not name stands until a
+ * job's run of its gate does.
  */
 function gateCacheMarksOf(logRecords: readonly LogRecord[], profileRuns: readonly GateProfileRunFacts[]): GateCacheMarkFacts[] {
-  const keyOf = (entity: EntityKey | undefined, track: string | undefined, gateName: string, phase: GatePhase): string => JSON.stringify([
-    entity ?? null, track ?? null, gateName, phase
-  ]);
-  const profileReportOf = (entity: EntityKey | undefined, track: string | undefined, gateName: string, phase: GatePhase): GateCacheReport | null => profileRuns
-    .find((run) => keyOf(run.entity, run.track, run.gateName, run.phase) === keyOf(entity, track, gateName, phase))?.cacheReport ?? null;
+  const keyOf = (gateName: string, phase: GatePhase): string => JSON.stringify([gateName, phase]);
+  const profileReportOf = (gateName: string, phase: GatePhase): GateCacheReport | null => profileRuns
+    .find((run) => keyOf(run.gateName, run.phase) === keyOf(gateName, phase))?.cacheReport ?? null;
   const newestByGate = new Map<string, NewestCacheReport>(profileRuns.map((run) => [
-    keyOf(run.entity, run.track, run.gateName, run.phase), {
-      entity: run.entity, track: run.track, gateName: run.gateName, phase: run.phase, cacheReport: run.cacheReport
-    },
+    keyOf(run.gateName, run.phase), { gateName: run.gateName, phase: run.phase, cacheReport: run.cacheReport },
   ]));
   for (const record of logRecords) {
     if (record.kind === 'gate-profiled') {
       const { gateName, phase } = record.fields;
-      const { entity, track } = profileRuns.find((run) => run.profileRunId === record.profileRunId) ?? {};
-      newestByGate.set(keyOf(entity, track, gateName, phase), {
-        entity, track, gateName, phase, cacheReport: profileReportOf(entity, track, gateName, phase)
-      });
+      newestByGate.set(keyOf(gateName, phase), { gateName, phase, cacheReport: profileReportOf(gateName, phase) });
     }
     if (record.kind !== 'gate-ran' || record.fields.cacheReports === undefined) continue;
     const { phase, gates } = record.fields.cacheReports;
-    const { track } = record.fields;
-    for (const gate of gates) {
-      newestByGate.set(keyOf(undefined, track, gate.gateName, phase), {
-        entity: undefined, track, gateName: gate.gateName, phase, cacheReport: gate.cacheReport
-      });
-    }
+    for (const gate of gates) newestByGate.set(keyOf(gate.gateName, phase), { gateName: gate.gateName, phase, cacheReport: gate.cacheReport });
   }
-  return [...newestByGate.values()].flatMap(({
-    entity, track, gateName, phase, cacheReport
-  }) => (cacheReport === null ? [] : [{
-    ...(entity === undefined ? {} : { entity }), ...(track === undefined ? {} : { track }), gateName, phase, cacheReport
-  }]));
+  return [...newestByGate.values()].flatMap(({ gateName, phase, cacheReport }) => (cacheReport === null ? [] : [{ gateName, phase, cacheReport }]));
 }
 
-/** The newest run of each step line in the log, by entity, step kind, step name and phase, in the order each was first recorded. */
+/** The newest run of each step line in the log, by step kind, step name and phase, in the order each was first recorded. */
 function stepRunTimesOf(logRecords: readonly LogRecord[]): PipelineStepRunTimeFacts[] {
   const newestByStep = new Map<string, PipelineStepRunTimeFacts>();
   for (const record of logRecords) {
     if (record.kind !== 'pipeline-step-ran') continue;
     const {
-      entity, stepKind, stepName, phase, runMilliseconds, ending
+      stepKind, stepName, phase, runMilliseconds, ending
     } = record.fields;
-    newestByStep.set(JSON.stringify([entity ?? null, stepKind, stepName, phase ?? null]), {
-      ...(entity === undefined ? {} : { entity }), stepKind, stepName, ...(phase === undefined ? {} : { phase }), runMilliseconds, ending, at: record.at
+    newestByStep.set(JSON.stringify([stepKind, stepName, phase ?? null]), {
+      stepKind, stepName, ...(phase === undefined ? {} : { phase }), runMilliseconds, ending, at: record.at
     });
   }
   return [...newestByStep.values()];
-}
-
-/**
- * The newest product owner launched to give committed tickets an entity, from its launch record, with each ticket's entity and reason from
- * its newest `entity-assigned` record after that launch; absent when no such product owner was launched.
- */
-function entityAssignmentOf(input: PipelineFactsInput): Pick<PipelineFacts, 'entityAssignment'> {
-  const { logRecords, board } = input;
-  const launchIndex = logRecords.findLastIndex((record) => record.kind === 'job-launched' && record.fields.entitiesToAssign !== undefined);
-  const launch = logRecords[launchIndex];
-  if (launch?.kind !== 'job-launched' || launch.fields.entitiesToAssign === undefined) return {};
-  const later = logRecords.slice(launchIndex + 1);
-  const tickets = launch.fields.entitiesToAssign.map((ticketId): EntityAssignmentTicket => {
-    const assigned = later.findLast((record) => record.kind === 'entity-assigned' && record.ticketId === ticketId);
-    const title = board.tickets().find(({ frontmatter }) => frontmatter.id === ticketId)?.frontmatter.title ?? null;
-    if (assigned?.kind !== 'entity-assigned') {
-      return {
-        ticketId, title, entity: null, reason: null, assignedBy: null
-      };
-    }
-    return {
-      ticketId, title, entity: assigned.fields.entity, reason: assigned.fields.reason, assignedBy: assigned.fields.by
-    };
-  });
-  return { entityAssignment: { jobId: launch.jobId, jobState: board.jobById(launch.jobId)?.state ?? null, tickets } };
 }
 
 function pipelineHistoryOf(logRecords: readonly LogRecord[]): LogRecord[] {
@@ -683,6 +533,5 @@ export function pipelineFactsOf(input: PipelineFactsInput): PipelineFacts {
     pipelineHistory:       pipelineHistoryOf(input.logRecords),
     pipelineChoices:       { models: [...AGENT_MODELS], efforts: [...AGENT_EFFORTS] },
     pipelineAgentDefaults: input.defaultSettingsOf('pipelineAgent'),
-    ...entityAssignmentOf(input),
   };
 }

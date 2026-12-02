@@ -31,7 +31,7 @@ export interface IntakeChatPaneProps {
   readonly todayCalendarDate:   string;
   /** The board's open filing drafts. */
   readonly filingDrafts:        readonly CuedDraft[];
-  /** Only a forge with a readable pipeline and no entities runs a proto-track. */
+  /** Only a forge with a readable pipeline runs a proto-track. */
   readonly protoTrackIsOffered: boolean;
 }
 

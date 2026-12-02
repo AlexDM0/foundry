@@ -45,16 +45,6 @@
     "sentence": "its \"documentVersionsAtLaunch\" is not text"
   },
   {
-    "case": "a homeEntity that is a number",
-    "stored": "{\"version\":1,\"startCommit\":\"abc\",\"contentHashAtLaunch\":\"def\",\"launchSnapshot\":{\"refs\":{\"main\":\"abc\"},\"hooksFolderDigest\":null},\"homeEntity\":1}",
-    "sentence": "its \"homeEntity\" is not an entity key"
-  },
-  {
-    "case": "dependentsFixedOnTrack as text",
-    "stored": "{\"version\":1,\"startCommit\":\"abc\",\"contentHashAtLaunch\":\"def\",\"launchSnapshot\":{\"refs\":{\"main\":\"abc\"},\"hooksFolderDigest\":null},\"dependentsFixedOnTrack\":\"web\"}",
-    "sentence": "its \"dependentsFixedOnTrack\" is not a list of entity keys"
-  },
-  {
     "case": "no launchSnapshot",
     "stored": "{\"version\":1,\"startCommit\":\"abc\",\"contentHashAtLaunch\":\"def\"}",
     "sentence": "its \"launchSnapshot\" is not an object"

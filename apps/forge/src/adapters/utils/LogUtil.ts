@@ -47,12 +47,11 @@ const TRACK_MERGE_TEXT: Readonly<Record<TrackMergeKind, string>> = {
 };
 
 const TRACK_KIND_PENDING_CAUSE_TEXT: Readonly<Record<TrackKindPendingCause, string>> = {
-  'user':                        'User cancelled it',
-  'ticket-left-the-track':       'its ticket left the track',
-  'ticket-abandoned':            'its ticket was abandoned',
-  'ticket-settled-by-hand':      'its ticket was settled by hand',
-  'proto-track-beside-entities': 'the board holds entities now',
-  'track-merged':                'the track merges to main',
+  'user':                   'User cancelled it',
+  'ticket-left-the-track':  'its ticket left the track',
+  'ticket-abandoned':       'its ticket was abandoned',
+  'ticket-settled-by-hand': 'its ticket was settled by hand',
+  'track-merged':           'the track merges to main',
 };
 
 function trackProposalTextOf(ticketId: string, proposal: LogRecordFieldsOf<'ticket-track-proposal-set'>): string {
@@ -184,12 +183,6 @@ function sentenceOf(record: LogRecordContent): string {
       return record.fields.domains.length === 0
         ? `Ticket #${record.ticketId} needs no network`
         : `Ticket #${record.ticketId} network: ${record.fields.domains.join(', ')}`;
-    case 'entity-assigned':
-      return `Ticket #${record.ticketId} belongs to entity ${record.fields.entity}: ${record.fields.reason}`;
-    case 'need-declared':
-      return `Ticket #${record.ticketId} needs work in entity ${record.fields.entity}, declared by job ${record.fields.byJob}: ${record.fields.title}`;
-    case 'dependent-fix-filed':
-      return `Ticket #${record.ticketId} breaks entity ${record.fields.entity}: ${TicketPhraseUtil.ticketReferencesText(record.fields.fixTicketIds)} filed on its track to fix it`;
     case 'ticket-documents-opened':
       return `Ticket #${record.ticketId} opened its spec and plan`;
     case 'ticket-document-versioned':
@@ -209,15 +202,6 @@ function sentenceOf(record: LogRecordContent): string {
     case 'ticket-document-snapshot-touched':
       return `Job ${record.fields.jobId}, the agent of the ${record.fields.document} of #${record.ticketId}, changed its read-only snapshot `
         + `(${record.fields.checks.join(', ')}) and ended`;
-    case 'stage-started':
-      return `Ticket #${record.ticketId} started the stage ${record.fields.stage} of entity ${record.fields.entity}`;
-    case 'seal-set':
-      return `Ticket #${record.ticketId} sealed its change to entity ${record.fields.entity}`;
-    case 'seal-lifted':
-      return `Ticket #${record.ticketId} lifted the seal of its change to entity ${record.fields.entity}`;
-    case 'package-return':
-      return `Ticket #${record.ticketId} returned from the stage ${record.fields.fromStage} to the package build of entity ${record.fields.entity} `
-        + `(package return ${record.fields.returns})`;
     case 'ticket-check-command-restamped':
       return record.fields.command === null
         ? `Ticket #${record.ticketId} restamped with no check command`
@@ -496,8 +480,7 @@ function pipelineStepRanTextOf(step: LogRecordFieldsOf<'pipeline-step-ran'>): st
   const kindAndName = step.phase === undefined
     ? `Install step ${step.stepName}`
     : `${step.stepKind === 'prepare' ? 'Prepare step' : 'Gate'} ${step.stepName} in the ${step.phase} phase`;
-  const entity = step.entity === undefined ? '' : ` of entity ${step.entity}`;
-  return `${kindAndName}${entity} ${PIPELINE_STEP_ENDING_PHRASES[step.ending]} after ${step.runMilliseconds} ms`;
+  return `${kindAndName} ${PIPELINE_STEP_ENDING_PHRASES[step.ending]} after ${step.runMilliseconds} ms`;
 }
 
 /** Names no client: who started the run is the record's fact, not the sentence's. */
@@ -547,7 +530,6 @@ function taskIdsConcernedBy(record: LogRecordContent): number[] {
 
 function ticketIdsConcernedBy(record: LogRecordContent): string[] {
   if (record.kind === 'ticket-dependencies-set') return [...new Set([record.ticketId, ...record.fields.dependsOn])];
-  if (record.kind === 'dependent-fix-filed') return [...new Set([record.ticketId, ...record.fields.fixTicketIds])];
   if (record.kind === 'ticket-introduced-by-set' && record.fields.introducedBy !== undefined) return [record.ticketId, record.fields.introducedBy];
   if (record.kind === 'draft-closed' || record.kind === 'job-launched' || record.kind === 'decision-opened' || record.kind === 'incident-opened') {
     return [...record.fields.ticketIds];

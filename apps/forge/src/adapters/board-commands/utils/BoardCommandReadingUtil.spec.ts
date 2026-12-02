@@ -41,7 +41,6 @@ describe('a body of a board kind', () => {
     ['no draft edit', {
       kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: []
     }],
-    ['a level at an entity and a track at once', { kind: 'pipeline-update-start', entity: 'web', track: 'checkout-redesign' }],
     ['a line choice of no known kind', { kind: 'ticket-track-set', ticketReferences: ['7'], line: { kind: 'group', epicKey: 'checkout' } }],
     ['a new track of no known kind', {
       kind:             'ticket-track-set',
@@ -52,9 +51,6 @@ describe('a body of a board kind', () => {
     }],
     ['a kind switch after no ticket and not null', {
       kind: 'track-kind-set', epicKey: 'checkout-redesign', trackKind: 'proto', afterTicketReference: 7
-    }],
-    ['a copy flag that is not true', {
-      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: [{ target: 'review', value: null }], isACopy: false
     }],
     ['an answer of no form', { kind: 'decision-answer', decisionId: 'D1', answer: { choices: ['a'] } }],
     ['a picture with no name', { kind: 'intake-start', text: 'Add a page.', pictures: [{ pictureId: 'a1b2' }] }],
@@ -111,9 +107,7 @@ describe('a body of a board kind', () => {
     });
   });
 
-  test('a pipeline command reads at a proto-track, and a kind switch that waits for no ticket reads with a null ticket', () => {
-    expect(BoardCommandReadingUtil.boardCommandOf({ kind: 'pipeline-agent-advise', track: 'checkout-redesign' }))
-      .toEqual({ kind: 'pipeline-agent-advise', track: 'checkout-redesign' });
+  test('a kind switch that waits for no ticket reads with a null ticket', () => {
     expect(BoardCommandReadingUtil.boardCommandOf({
       kind: 'track-kind-set', epicKey: 'checkout-redesign', trackKind: 'proto', afterTicketReference: null
     }))

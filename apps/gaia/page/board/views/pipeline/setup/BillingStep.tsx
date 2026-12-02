@@ -112,10 +112,9 @@ export function BillingStep({ facts, setup }: BillingStepProps) {
   const main = (
     <>
       <SetupTitleRow facts={facts} />
-      <section className="board-pipeline-setup-card" aria-label={`${PipelineViewModel.stepPositionTextOf(record, 'billing')}: Billing`}>
+      <section className="board-pipeline-setup-card" aria-label={`${PipelineViewModel.stepPositionTextOf('billing')}: Billing`}>
         <SetupStepHead
           step="billing"
-          record={record}
           lead="Who pays for the agents. The pipeline agent is billed this way too."
           end={recordIsAtBilling
             ? <Text typeRole="tab" muted>You can change it later</Text>

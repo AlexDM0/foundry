@@ -37,9 +37,12 @@ One line per package. "Open" is not started; "Waits" names the questions of the 
   delivery and hooks (a track board); a merge acceptance cleared (a cleared acceptance); gate retry (a gate that could
   not run).
 - 0.D The run's notes: done, this folder.
-- 0.E Take today's entities out (decision 139): open, after 0.C and before stage 1's build. Its list of 714 files,
-  made by search, is [`0E-entities-file-list.md`](0E-entities-file-list.md); it changes hot files that stage 1 owns,
-  so stage 1 is cut from the commit after 0.E is merged.
+- 0.E Take today's entities out (decision 139): built on its branch. Forge is 6.0, one pipeline per board, its board at
+  `/api/v6/board`; Gaia 4.7 supports it; the install version is 52. Its list of 714 files, made by search, is
+  [`0E-entities-file-list.md`](0E-entities-file-list.md), with what the searches still find under "Left unchanged"; it
+  changes hot files that stage 1 owns, so stage 1 is cut from the commit after 0.E is merged. Its readings are in
+  [`run-readings.md`](run-readings.md), and the lines it hands the files it does not own in
+  [`lines/0-E-unowned.md`](lines/0-E-unowned.md).
 
 Commits: User gave a standing yes on 1 December 2026 for commits on this run's branch and on its package branches;
 never `main`, never a push. The run's branch is `claude/forge-context-pipeline-eb2941`, fast-forwarded to the earlier

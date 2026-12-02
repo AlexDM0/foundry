@@ -1,6 +1,5 @@
 /**
- * The research step's model: findings by topic, scripts with their notes, the status lines, Continue and Stop, and in monorepo mode the layout
- * findings apart and Continue to `entities`.
+ * The research step's model: findings by topic, scripts with their notes, the status lines, Continue and Stop.
  */
 import { describe, expect, test }                                        from 'bun:test';
 import type { BoardPipelineSetupDocument, BoardResearchFindingDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
@@ -36,11 +35,8 @@ describe('the findings', () => {
     expect(layers.map((layer) => layer.progress)).toEqual(['found', 'found', 'found', 'none-found', 'none-found']);
   });
 
-  test('the layout is no layer, and a script filed under another topic is a script', () => {
+  test('a script filed under another topic is a script', () => {
     const findings: BoardResearchFindingDocument[] = [
-      {
-        findingId: 'F8', topic: 'layout', label: 'apps/web', value: 'Next.js', sourcePaths: ['apps/web/package.json'], script: null, needsRecheck: false,
-      },
       {
         findingId:   'F9',
         topic:       'note',
@@ -126,7 +122,7 @@ describe('the commands', () => {
   test('Continue is a command while the agent still researches, with attention only once it marked the research ready', () => {
     const researching = withRecord(researchSetup(), { readyToContinue: [] });
     expect(ResearchStepModel.continueCommandOf(researching)).toEqual({
-      boardCommandVersion: 3, kind: 'pipeline-setup-step', setupId: 'S1', step: 'research', move: 'continue'
+      boardCommandVersion: 4, kind: 'pipeline-setup-step', setupId: 'S1', step: 'research', move: 'continue'
     });
     expect(ResearchStepModel.continueHasAttention(researching)).toBe(false);
     expect(ResearchStepModel.continueHasAttention(researchSetup())).toBe(true);
@@ -134,38 +130,8 @@ describe('the commands', () => {
 
   test('Stop stops the agent job, and has nothing to stop once it stopped', () => {
     expect(ResearchStepModel.stopCommandOf(researchSetup())).toEqual({
-      boardCommandVersion: 3, kind: 'job-stop', jobId: 'J4', mode: 'stop'
+      boardCommandVersion: 4, kind: 'job-stop', jobId: 'J4', mode: 'stop'
     });
     expect(ResearchStepModel.stopCommandOf({ ...researchSetup(), agentJobState: null })).toBeNull();
-  });
-});
-
-describe('monorepo mode', () => {
-  const layoutFinding: BoardResearchFindingDocument = {
-    findingId: 'F9', topic: 'layout', label: 'apps/web', value: 'Next.js', sourcePaths: ['package.json'], script: null, needsRecheck: false,
-  };
-
-  test('the layout findings are their own list, with their sources, and never a layer', () => {
-    const findings = [...researchSetup().record.findings, layoutFinding];
-    expect(ResearchStepModel.layoutItemsOf(findings)).toEqual([{ findingId: 'F9', folder: 'apps/web', description: 'Next.js' }]);
-    expect(ResearchStepModel.layoutSourcePathsOf(findings)).toEqual(['package.json']);
-    expect(ResearchStepModel.layersOf(findings, false)).toEqual(ResearchStepModel.layersOf(researchSetup().record.findings, false));
-  });
-
-  test('the status line says that each entity has a session once one has a part of the record', () => {
-    const setup = withRecord(researchSetup(), {
-      entities: {
-        web: {
-          agentJobId: 'J5', findings: [], questions: [], constitution: null, check: null,
-        }
-      }
-    });
-    expect(ResearchStepModel.statusLineOf({ setup, sessionState: 'running', agentLaunchedAt: null }, PIPELINE_FIXTURE_NOW))
-      .toBe('Pipeline agent J4 · research done · one session per entity · snapshot of main at 1111111');
-  });
-
-  test('Continue opens the next step the record walks', () => {
-    expect(ResearchStepModel.continueStepOf(['billing', 'research', 'entities', 'constitution', 'design', 'apply'])).toBe('entities');
-    expect(ResearchStepModel.continueStepOf(['billing', 'research', 'constitution', 'design', 'apply'])).toBe('constitution');
   });
 });

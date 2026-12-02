@@ -126,7 +126,6 @@ function servedFactsOf(detail: OperationRefusalDetail): Record<string, ForgeJson
     case 'no-readable-ticket':
     case 'unreadable-file-in-the-way':
     case 'older-pipeline':
-    case 'entities-in-a-folder':
     case 'role-command-refused':
     case 'verb-not-relayable':
     case 'malformed-hatch-reply':
@@ -146,9 +145,7 @@ function servedFactsOf(detail: OperationRefusalDetail): Record<string, ForgeJson
     case 'intake-close-without-job':
     case 'intake-title-without-job':
     case 'question-options-without-job':
-    case 'need-declare-without-job':
     case 'malformed-setup-command':
-    case 'draft-copy-outside-entities':
     case 'agent-program-does-not-run':
     case 'tool-not-found':
     case 'picture-unknown':

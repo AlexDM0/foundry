@@ -7,11 +7,9 @@ import { basename, dirname, join } from 'node:path';
 
 import { unreadablePipelineGateOf }         from '../../adapters/gate-outcome/UnreadablePipelineGate.ts';
 import type { Job }                         from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                    from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                       from '../../domain/tracker-model/Board.ts';
 import { FORCED_STOP_REFUSED_INTERRUPTION } from '../../domain/tracker-model/constants/JobStates.ts';
 import { LaunchSlotUtil }                   from '../../domain/tracker-model/utils/LaunchSlotUtil.ts';
-import { PipelineUtil }                     from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { confinedLineOf }                   from '../../lib/gate-confinement/ConfinedLine.ts';
 import type { EffectReadingSource }         from '../../shared/@types/EffectReading.ts';
 import { WorktreesFolder }                  from '../../shared/WorktreesFolder.ts';
@@ -53,7 +51,6 @@ import { ChildEvents }                                                   from '.
 import { DocumentAgentSessions }                                         from './DocumentAgentSessions.ts';
 import { EffectReadings }                                                from './EffectReadings.ts';
 import { EndedJobTokens }                                                from './EndedJobTokens.ts';
-import { EntityDecisionAnswers }                                         from './EntityDecisionAnswers.ts';
 import { GateProfiling }                                                 from './GateProfiling.ts';
 import { GateRunSlots }                                                  from './GateRunSlots.ts';
 import { HatchInbox }                                                    from './HatchInbox.ts';
@@ -222,13 +219,8 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
   const triedPipelineAgentSnapshots = new Set<string>();
   const triedDocumentAgentSnapshots = new Set<string>();
 
-  /**
-   * A gate step Hephaestus runs itself, under the profile a gate line child gets, its own network and `writes`, in `worktreePath`; `pipeline`
-   * names the entity homes whose configuration folder it denies.
-   */
-  function hephaestusGateLineOf(
-    worktreePath: string, profilePath: string, pipeline: Readonly<Pipeline> | null, commandArguments: readonly string[], confinement: GateConfinement
-  ): ConfinedGateLine {
+  /** A gate step Hephaestus runs itself, under the profile a gate line child gets, its own network and `writes`, in `worktreePath`. */
+  function hephaestusGateLineOf(worktreePath: string, profilePath: string, commandArguments: readonly string[], confinement: GateConfinement): ConfinedGateLine {
     const sandboxFacts = WorkerProfiles.sandboxFactsOf({
       repositoryRoot:                projectLocation.repositoryRoot,
       projectPrefix:                 projectLocation.projectPrefix,
@@ -247,9 +239,8 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       guardCommand:                  null,
       ...JobSandbox.cacheFolderFactsOf(jobLaunchContext),
     });
-    const facts = { ...sandboxFacts, ...WorkerProfiles.entityFactsOf(pipeline) };
-    const planOf = () => LineSandbox.planOf(JobSandbox.processSandboxRequestOf(jobLaunchContext, facts, confinement), profilePath);
-    const deniedRoot = WorkerProfiles.unmadeDeniedRootOf(facts);
+    const planOf = () => LineSandbox.planOf(JobSandbox.processSandboxRequestOf(jobLaunchContext, sandboxFacts, confinement), profilePath);
+    const deniedRoot = WorkerProfiles.unmadeDeniedRootOf(sandboxFacts);
     if (deniedRoot !== null) return { verdict: 'refused', refusal: { code: 'denied-root-unmade', deniedRoot } };
     const line = confinedLineOf(platformPorts.gateConfinement, planOf, commandArguments);
     if (line.verdict === 'runs') return line;
@@ -257,15 +248,9 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
   }
 
   /** A merge gate step in the slot's worktree; one profile file per worktree. */
-  function mergeGateLineOf(worktreePath: string, pipeline: Readonly<Pipeline> | null, commandArguments: readonly string[], confinement: GateConfinement): ConfinedGateLine {
+  function mergeGateLineOf(worktreePath: string, commandArguments: readonly string[], confinement: GateConfinement): ConfinedGateLine {
     const profileFolder = join(hephaestusFilesIn(request.workspace.trackerDirectory).hephaestusDirectory, MERGE_GATE_PROFILES_FOLDER);
-    return hephaestusGateLineOf(worktreePath, join(profileFolder, `${basename(worktreePath)}.sb`), pipeline, commandArguments, confinement);
-  }
-
-  /** The stored pipeline as the store judges it, read at each confined line of a gate profile or a pipeline check; `null` when unreadable. */
-  function storedPipeline(): Readonly<Pipeline> | null {
-    const reading = request.boardStore.reads.readPipeline();
-    return reading.verdict === 'readable' ? reading.pipeline : null;
+    return hephaestusGateLineOf(worktreePath, join(profileFolder, `${basename(worktreePath)}.sb`), commandArguments, confinement);
   }
 
   const processStarts = request.processStarts ?? REAL_PROCESS_STARTS;
@@ -300,13 +285,12 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     workspace:       request.workspace,
     worktreesRoot,
     mainLine:        request.mainLine,
-    trackBranchOf:   request.branchNames.trackBranchOf,
     platformPorts,
     gateSlots,
     gateEnvironment: (profiledSteps) => JobSandbox.gateEnvironmentOf(jobLaunchContext, profiledSteps),
     confinedLineIn:  (worktreePath, profileRunId) => (commandArguments, confinement) => {
       const profileFolder = join(hephaestusFilesIn(request.workspace.trackerDirectory).hephaestusDirectory, GATE_PROFILE_SANDBOXES_FOLDER);
-      return hephaestusGateLineOf(worktreePath, join(profileFolder, `${profileRunId}.sb`), storedPipeline(), commandArguments, confinement);
+      return hephaestusGateLineOf(worktreePath, join(profileFolder, `${profileRunId}.sb`), commandArguments, confinement);
     },
     hold:              holdTracker,
     wake:              () => wake(true),
@@ -321,13 +305,12 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     workspace:       request.workspace,
     worktreesRoot,
     mainLine:        request.mainLine,
-    trackBranchOf:   request.branchNames.trackBranchOf,
     platformPorts,
     gateSlots,
     gateEnvironment: (checkedSteps) => JobSandbox.gateEnvironmentOf(jobLaunchContext, checkedSteps),
     confinedLineIn:  (worktreePath, setupId) => (commandArguments, confinement) => {
       const profileFolder = join(hephaestusFilesIn(request.workspace.trackerDirectory).hephaestusDirectory, PIPELINE_CHECK_SANDBOXES_FOLDER);
-      return hephaestusGateLineOf(worktreePath, join(profileFolder, `${setupId}.sb`), storedPipeline(), commandArguments, confinement);
+      return hephaestusGateLineOf(worktreePath, join(profileFolder, `${setupId}.sb`), commandArguments, confinement);
     },
     hold:                  holdTracker,
     wake:                  () => wake(true),
@@ -371,29 +354,27 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       return LineSandbox.refDeniesHoldUnder(platformPorts.gateConfinement);
     },
     hold:             holdTracker,
-    mergedTreeGateOf: (worktreePath, treeId, phase, gatedEntities, ownerJobId, protoTrackKey) => {
+    mergedTreeGateOf: (worktreePath, treeId, phase, ownerJobId) => {
       // Read afresh at every ask, so a pipeline changed by hand or by a `gate` verb gates the next tree without a restart, and the stamp
       // keys the run: a changed pipeline is another run, and its outcome names the gates it ran.
       const reading  = request.boardStore.reads.readPipeline();
       const unreadable = unreadablePipelineGateOf(reading);
       if (unreadable !== null) return unreadable;
-      const pipeline = reading.verdict === 'readable' ? PipelineUtil.trackPipelineOf(reading.pipeline, protoTrackKey) : null;
+      const pipeline = reading.verdict === 'readable' ? reading.pipeline : null;
       return mergedTreeGateRuns.gateOf({
         worktreePath,
         treeId,
         phase,
-        gatedEntities,
-        stamp: mergedTreeGateStampOf(pipeline, phase, gatedEntities),
+        stamp: mergedTreeGateStampOf(pipeline, phase),
         ownerJobId,
         run:   async (runFolder, stopSignal) => await runMergedTreeGates({
           pipeline,
           phase,
-          gatedEntities,
           runRequest: {
             shellLine:       platformPorts.shellLine,
             directory:       worktreePath,
             environment:     JobSandbox.gateEnvironmentOf(jobLaunchContext, pipeline),
-            confinedLineOf:  (commandArguments, confinement) => mergeGateLineOf(worktreePath, pipeline, commandArguments, confinement),
+            confinedLineOf:  (commandArguments, confinement) => mergeGateLineOf(worktreePath, commandArguments, confinement),
             runLine:         (lineRequest) => request.lineRunner({ ...lineRequest, stopSignal }),
             childFolder:     runFolder,
             acquireGateSlot: (holder) => acquireGateSlotFor(holder, stopSignal),
@@ -403,9 +384,9 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         }),
       });
     },
-    mergedTreeGateSettled: (worktreePath, treeId, phase, gatedEntities, gate) => {
+    mergedTreeGateSettled: (worktreePath, treeId, phase, gate) => {
       mergedTreeGateRuns.settled({
-        worktreePath, treeId, phase, gatedEntities, stamp: gate.stamp
+        worktreePath, treeId, phase, stamp: gate.stamp
       });
     },
     stopMergedTreeGatesIn: mergedTreeGateRuns.stopRunsIn,
@@ -421,7 +402,6 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     mergeDecisionSentenceOf: request.mergeDecisionSentenceOf,
     applyRefusalSentenceOf:  request.applyRefusalSentenceOf,
     keepAirlockFacts:        (mergeJob, facts) => AirlockFactsFile.keep(request.boardChildren.jobFolderOf(mergeJob.id), facts),
-    keptAirlockFactsOf:      (mergeJob) => AirlockFactsFile.keptFactsOf(request.boardChildren.jobFolderOf(mergeJob.id), mergeJob.id),
     jobFolderOf:             (job) => request.boardChildren.jobFolderOf(job.id),
     jobFolderOfId:           (jobId) => request.boardChildren.jobFolderOf(jobId),
     redHandoffResumes:       LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING,
@@ -550,15 +530,6 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         const buildJobRecords = BuildJobPass.applyBuildJobObservations(change, jobLaunchContext, observation.buildJobs);
         const usageResetsAt = UsageLimits.usageResetsAtOf(observation.usageMarker, usageLimitHits);
         const agentConfigHold = AgentConfigHits.holdAgentConfigHits(change, jobLaunchContext, observation.ticketIdsTouchingAgentConfig);
-        EntityDecisionAnswers.actOnAnswers(change, {
-          decisionWordingOf:     request.decisionWordingOf,
-          packageNeedWordingOf:  request.packageNeedWordingOf,
-          dependentFixWordingOf: request.dependentFixWordingOf,
-          branchNames:           request.branchNames,
-          mainLine:              request.mainLine,
-          repositoryRoot:        projectLocation.repositoryRoot,
-        });
-        EntityDecisionAnswers.openWhitelistRemovedDecisions(change.board, request.decisionWordingOf, change.at);
         const observations = {
           mainLine:                     request.mainLine,
           trackBranchPrefix:            request.branchNames.trackBranchPrefix,
@@ -596,9 +567,6 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         effectReadings.launchDue(change.board, change.at);
         if (usageResetsAt === null) AssistantSession.deliverIncidentsWhenIdle(change.board, assistantReadings, request.workspace.trackerDirectory);
         request.afterHoldPhase?.('lifecycle', change.board);
-        const recordedReviewPipelineOf = (record: Parameters<typeof ReviewOutcome.recordedReviewPipelineOf>[1]): ReturnType<typeof ReviewOutcome.recordedReviewPipelineOf> => {
-          return ReviewOutcome.recordedReviewPipelineOf(change.board, record);
-        };
         // Also credits every job this hold ended, since its `job-ended` record is already in the log the scan reads.
         const endedJobIdsExaminedThisPass = EndedJobTokens.creditJobsTheLogEndedUncredited(change.board, endedJobTokensContext, endedJobIdsExamined, change.at);
         return {
@@ -611,7 +579,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           usageResetsAt,
           attributionTicketIds:         BuildJobPass.attributionTicketIdsOf([...change.storedLogRecords, ...buildJobRecords]),
           agentConfigHeldTicketIds:     agentConfigHold.held,
-          nonConvergingTicketIds:       ReviewOutcome.nonConvergingTicketIdsOf(change.board.logRecordsSoFar(), recordedReviewPipelineOf, LIFECYCLE_LIMITS),
+          nonConvergingTicketIds:       ReviewOutcome.nonConvergingTicketIdsOf(change.board.logRecordsSoFar(), change.board.pipeline(), LIFECYCLE_LIMITS),
           ticketsWaitingForMachineSlot: steps.filter((step) => step.kind === 'await-machine-slot').length,
           waiverAnswersAwaitAPass,
           failedEffectReaders,

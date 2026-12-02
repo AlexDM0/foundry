@@ -1,20 +1,12 @@
 /**
  * A track's page, `#epics/track/<key>`, as data: its card's facts, its kind and switch, its tickets and the gate set each ran, the delivered
- * dependencies it lacks, its Merge to main steps and its gates. The forge offers or refuses each command; a switch's regated tickets show first.
+ * dependencies it lacks and its Merge to main steps. The forge offers or refuses each command.
  */
 import type { BoardDocument }                                              from '../../../@types/board/BoardDocument.ts';
 import type { BoardEpicDocument, BoardTicketDocument, BoardTrackDocument } from '../../../@types/board/BoardTicketDocuments.ts';
-import {
-  BOARD_GATE_PHASES,
-  type BoardDisplayState,
-  type BoardGatePhase,
-  type BoardTicketGateSet,
-  type BoardTrackKind
-} from '../../../@types/board/BoardVocabulary.ts';
-import type { BoardRoute }         from '../../../shared/BoardRouter.ts';
-import { TrackChipUtil }           from '../../chips/TrackChipUtil.ts';
-import { BoardRouteLinks }         from '../../shared/routing/BoardRouteLinks.ts';
-import { DisplayStateWordingUtil } from '../../utils/DisplayStateWordingUtil.ts';
+import type { BoardDisplayState, BoardTicketGateSet, BoardTrackKind }      from '../../../@types/board/BoardVocabulary.ts';
+import { TrackChipUtil }                                                   from '../../chips/TrackChipUtil.ts';
+import { DisplayStateWordingUtil }                                         from '../../utils/DisplayStateWordingUtil.ts';
 import {
   TrackCardModelUtil,
   type TrackCardModel,
@@ -26,21 +18,19 @@ import { TrackMergeStepsModel, type TrackMergeStepModel } from './TrackMergeStep
 export type TrackPageBoard = Pick<BoardDocument, 'page' | 'pipeline' | 'limits' | 'mergeQueue'>;
 
 export interface TrackKindSwitchModel {
-  readonly kind:              BoardTrackKind;
-  readonly otherKind:         BoardTrackKind;
+  readonly kind:             BoardTrackKind;
+  readonly otherKind:        BoardTrackKind;
   /** "Switch to a proto-track". */
-  readonly switchLabel:       string;
+  readonly switchLabel:      string;
   /** The switch now, as the forge judges it. */
-  readonly switchOffer:       TrackOfferModel;
+  readonly switchOffer:      TrackOfferModel;
   /** A switch after one of the track's tickets lands, which the forge takes while the track lands a ticket. */
-  readonly afterTicketOffer:  TrackOfferModel;
-  readonly cancelOffer:       TrackOfferModel;
+  readonly afterTicketOffer: TrackOfferModel;
+  readonly cancelOffer:      TrackOfferModel;
   /** "Becomes a normal track after #226 lands"; `null` with no switch waiting. */
-  readonly pendingText:       string | null;
+  readonly pendingText:      string | null;
   /** The track's tickets still to land, each a ticket the switch may wait for. */
-  readonly afterTicketIds:    readonly string[];
-  /** The tickets a switch regates: in progress, in review or queued. */
-  readonly inFlightTicketIds: readonly string[];
+  readonly afterTicketIds:   readonly string[];
 }
 
 export interface TrackTicketLine {
@@ -49,18 +39,10 @@ export interface TrackTicketLine {
   readonly stateToken:  BoardDisplayState;
   readonly stateLabel:  string;
   readonly gateSet:     BoardTicketGateSet;
-  /** "the track's gates", "the board's gates", "an earlier gate set: regates" or "not gated yet". */
+  /** "the board's gates", "an earlier gate set: regates" or "not gated yet". */
   readonly gateSetText: string;
   /** "merges the track to main" or "brings main in" for the track's own merge tickets. */
   readonly mergeText:   string | null;
-}
-
-export interface TrackGatesSummaryModel {
-  /** "Runs its own gates." or "Runs the board's gates." */
-  readonly text:      string;
-  /** The gates each phase runs, in order: the track's own set for a proto-track, the board's for a normal one. */
-  readonly phases:    readonly { readonly phase: BoardGatePhase; readonly gateNames: readonly string[] }[];
-  readonly editRoute: BoardRoute | null;
 }
 
 export interface TrackPageModel {
@@ -70,10 +52,7 @@ export interface TrackPageModel {
   /** "#228 waits on #219, delivered to main after main last came into this track: Bring main in to build with it." */
   readonly dependencyNotes: readonly string[];
   readonly mergeSteps:      readonly TrackMergeStepModel[];
-  readonly gates:           TrackGatesSummaryModel;
 }
-
-const IN_FLIGHT_STATUSES: ReadonlySet<string> = new Set(['in-progress', 'in-review']);
 
 const GATE_SET_EARLIER_TEXT = 'an earlier gate set: regates';
 
@@ -88,11 +67,10 @@ function otherKindOf(kind: BoardTrackKind): BoardTrackKind {
   return kind === 'proto' ? 'normal' : 'proto';
 }
 
-/** `current` worded by the track's kind: a proto-track's tickets ran its own gates, a normal track's the board's. */
-function gateSetTextOf(gateSet: BoardTicketGateSet, kind: BoardTrackKind): string {
+function gateSetTextOf(gateSet: BoardTicketGateSet): string {
   if (gateSet === 'an-earlier-set') return GATE_SET_EARLIER_TEXT;
   if (gateSet === 'none-yet') return GATE_SET_NONE_YET_TEXT;
-  return kind === 'proto' ? 'the track\'s gates' : 'the board\'s gates';
+  return 'the board\'s gates';
 }
 
 function trackTicketsOf(epic: BoardEpicDocument, board: TrackPageBoard): BoardTicketDocument[] {
@@ -109,18 +87,10 @@ function ticketLinesOf(epic: BoardEpicDocument, track: BoardTrackDocument, board
       stateToken,
       stateLabel:  DisplayStateWordingUtil.ticketStateLabelOf(stateToken, ticket.facts.reviewRound ?? board.limits.firstRepeatReviewRound, ticket),
       gateSet,
-      gateSetText: gateSetTextOf(gateSet, track.kind),
+      gateSetText: gateSetTextOf(gateSet),
       mergeText:   ticket.trackMerge === null ? null : MERGE_TEXTS[ticket.trackMerge],
     };
   });
-}
-
-/** A proto-track's in-flight tickets are the forge's; a normal track's are read from its tickets' statuses and the merge queue. */
-function inFlightTicketIdsOf(epic: BoardEpicDocument, board: TrackPageBoard, queuedTicketIds: ReadonlySet<string>): string[] {
-  const { applied } = board.pipeline;
-  const level = applied.readingVerdict === 'readable' ? applied.trackLevels.find((candidate) => candidate.epicKey === epic.key) : undefined;
-  if (level !== undefined) return [...level.inFlightTicketIds];
-  return trackTicketsOf(epic, board).filter((ticket) => IN_FLIGHT_STATUSES.has(ticket.status) || queuedTicketIds.has(ticket.id)).map((ticket) => ticket.id);
 }
 
 /** The Airlock holds one of the track's tickets in its landing step, the one moment the forge refuses only an immediate switch. */
@@ -134,19 +104,18 @@ function afterTicketOfferOf(switchOffer: TrackOfferModel, epic: BoardEpicDocumen
   return { kind: switchOffer.kind, offered: true, refusalText: null };
 }
 
-function kindSwitchOf(epic: BoardEpicDocument, track: BoardTrackDocument, board: TrackPageBoard, queuedTicketIds: ReadonlySet<string>): TrackKindSwitchModel {
+function kindSwitchOf(epic: BoardEpicDocument, track: BoardTrackDocument, board: TrackPageBoard): TrackKindSwitchModel {
   const otherKind = otherKindOf(track.kind);
   const switchOffer = TrackCardModelUtil.offerOf(track, 'track-kind-set');
   return {
-    kind:              track.kind,
+    kind:             track.kind,
     otherKind,
-    switchLabel:       `Switch to a ${TrackChipUtil.kindWordOf(otherKind).toLowerCase()}`,
+    switchLabel:      `Switch to a ${TrackChipUtil.kindWordOf(otherKind).toLowerCase()}`,
     switchOffer,
-    afterTicketOffer:  afterTicketOfferOf(switchOffer, epic, board),
-    cancelOffer:       TrackCardModelUtil.offerOf(track, 'track-kind-switch-cancel'),
-    pendingText:       TrackCardModelUtil.pendingSwitchTextOf(track),
-    afterTicketIds:    trackTicketsOf(epic, board).filter((ticket) => ticket.trackMerge === null && track.unsettledTicketIds.includes(ticket.id)).map((ticket) => ticket.id),
-    inFlightTicketIds: inFlightTicketIdsOf(epic, board, queuedTicketIds),
+    afterTicketOffer: afterTicketOfferOf(switchOffer, epic, board),
+    cancelOffer:      TrackCardModelUtil.offerOf(track, 'track-kind-switch-cancel'),
+    pendingText:      TrackCardModelUtil.pendingSwitchTextOf(track),
+    afterTicketIds:   trackTicketsOf(epic, board).filter((ticket) => ticket.trackMerge === null && track.unsettledTicketIds.includes(ticket.id)).map((ticket) => ticket.id),
   };
 }
 
@@ -156,34 +125,19 @@ function dependencyNotesOf(track: BoardTrackDocument): string[] {
   ));
 }
 
-function gatesSummaryOf(epic: BoardEpicDocument, track: BoardTrackDocument, board: TrackPageBoard): TrackGatesSummaryModel {
-  const { applied } = board.pipeline;
-  if (applied.readingVerdict !== 'readable') return { text: 'The board has no pipeline yet.', phases: [], editRoute: null };
-  const level = applied.trackLevels.find((candidate) => candidate.epicKey === epic.key);
-  const ownSet = track.kind === 'proto' && level !== undefined ? level.gates.phases : null;
-  const phaseOrders = ownSet ?? applied.pipeline.phases;
-  return {
-    text:      ownSet === null ? 'Runs the board\'s gates.' : 'Runs its own gates; its merge to main runs the board\'s merge gates.',
-    phases:    BOARD_GATE_PHASES.map((phase) => ({ phase, gateNames: phaseOrders[phase] })),
-    editRoute: track.kind === 'proto' ? BoardRouteLinks.trackPipelineRouteOf(epic.key) : { tab: 'pipeline', item: null },
-  };
-}
-
 /** `null` for a key that names no track: a plain epic, a former track or an unknown key. */
-function trackPageModelOf(board: TrackPageBoard, queuedTicketIds: readonly string[], epicKey: string, moment: TrackCardMoment): TrackPageModel | null {
+function trackPageModelOf(board: TrackPageBoard, epicKey: string, moment: TrackCardMoment): TrackPageModel | null {
   const epic = board.page.facts.epics.find((candidate) => candidate.key === epicKey);
   const track = epic?.track ?? null;
   const [card] = epic === undefined ? [] : TrackCardModelUtil.trackCardsOf([epic], moment);
   if (epic === undefined || track === null || card === undefined) return null;
-  const queued = new Set(queuedTicketIds);
   const mergeTicket = track.mergeTicketId === null ? null : board.page.tickets.find((ticket) => ticket.id === track.mergeTicketId) ?? null;
   return {
     card,
-    kindSwitch:      kindSwitchOf(epic, track, board, queued),
+    kindSwitch:      kindSwitchOf(epic, track, board),
     tickets:         ticketLinesOf(epic, track, board),
     dependencyNotes: dependencyNotesOf(track),
     mergeSteps:      TrackMergeStepsModel.mergeStepsOf(track.branch, mergeTicket),
-    gates:           gatesSummaryOf(epic, track, board),
   };
 }
 

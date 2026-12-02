@@ -2,11 +2,16 @@
  * The setup welcome's model, pure: its title, the steps the setup will walk with what each decides, the first one current, whether forge
  * found this machine's program of the agent and where, and the line for the tickets that wait for the pipeline.
  */
-import type { BoardAgentDocument }                                    from '../../../../@types/board/BoardAgentDocuments.ts';
-import type { BoardSetupStep }                                        from '../../../../@types/board/BoardVocabulary.ts';
-import { PipelineViewModel, SETUP_STEP_LABELS, SETUP_STEP_SUMMARIES } from '../PipelineViewModel.ts';
-import { AgentChoiceModel }                                           from '../agent/AgentChoiceModel.ts';
-import { BillingStepModel }                                           from './BillingStepModel.ts';
+import type { BoardAgentDocument } from '../../../../@types/board/BoardAgentDocuments.ts';
+import type { BoardSetupStep }     from '../../../../@types/board/BoardVocabulary.ts';
+import {
+  PIPELINE_SETUP_STEPS,
+  PipelineViewModel,
+  SETUP_STEP_LABELS,
+  SETUP_STEP_SUMMARIES
+} from '../PipelineViewModel.ts';
+import { AgentChoiceModel } from '../agent/AgentChoiceModel.ts';
+import { BillingStepModel } from './BillingStepModel.ts';
 
 export interface WelcomeStepRow {
   readonly step:      BoardSetupStep;
@@ -24,9 +29,9 @@ function titleOf(project: string): string {
   return project === '' ? 'Set up the pipeline' : `Set up ${project}'s pipeline`;
 }
 
-/** The steps a setup with no record walks, so a monorepo's `entities` step shows only once the record holds it. */
+/** The steps a setup walks, the first current. */
 function stepRowsOf(): readonly WelcomeStepRow[] {
-  return PipelineViewModel.setupStepsOf(null).map((step, index) => ({
+  return PIPELINE_SETUP_STEPS.map((step, index) => ({
     step,
     position:  index + 1,
     label:     SETUP_STEP_LABELS[step],

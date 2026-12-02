@@ -106,18 +106,6 @@ function optionalTextAt<Key extends string>(record: BodyRecord, key: Key): { [Fi
   return Object.hasOwn(record, key) ? { [key]: textAt(record, key) } as { [Field in Key]?: string } : {};
 }
 
-function optionalTrueAt<Key extends string>(record: BodyRecord, key: Key): { [Field in Key]?: true } {
-  if (!Object.hasOwn(record, key)) return {};
-  if (record[key] !== true) malformed();
-  return { [key]: true } as { [Field in Key]?: true };
-}
-
-/** The level a pipeline command acts at: an entity or a proto-track, never both, as the command line's flags are exclusive. */
-function levelAt(record: BodyRecord): { entity?: string; track?: string } {
-  if (Object.hasOwn(record, 'entity') && Object.hasOwn(record, 'track')) malformed();
-  return { ...optionalTextAt(record, 'entity'), ...optionalTextAt(record, 'track') };
-}
-
 function lineChoiceOf(value: unknown): BoardTicketLineChoiceDocument {
   const line = recordOf(value);
   switch (valueAt(line, 'kind')) {
@@ -308,7 +296,7 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
     const setupId = valueAt(body, 'setupId');
     if (setupId !== null && typeof setupId !== 'string') malformed();
     return {
-      kind: 'gate-profile-start', setupId, gateName: textAt(body, 'gateName'), phase: oneOf(GATE_PHASES, body, 'phase'), ...levelAt(body)
+      kind: 'gate-profile-start', setupId, gateName: textAt(body, 'gateName'), phase: oneOf(GATE_PHASES, body, 'phase')
     };
   },
   'gate-profile-stop': (body) => ({ kind: 'gate-profile-stop', profileRunId: textAt(body, 'profileRunId') }),
@@ -321,7 +309,7 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
   'job-stop':              (body) => ({ kind: 'job-stop', jobId: textAt(body, 'jobId'), mode: oneOf(JOB_STOP_MODES, body, 'mode') }),
   'merge-accept':          (body) => ({ kind: 'merge-accept', ticketReference: textAt(body, 'ticketReference') }),
   'merge-update':          (body) => ({ kind: 'merge-update', ticketReference: textAt(body, 'ticketReference') }),
-  'pipeline-agent-advise': (body) => ({ kind: 'pipeline-agent-advise', ...levelAt(body) }),
+  'pipeline-agent-advise': () => ({ kind: 'pipeline-agent-advise' }),
   'pipeline-apply':        (body) => ({
     kind: 'pipeline-apply', setupId: textAt(body, 'setupId'), draftRevision: wholeNumberAt(body, 'draftRevision'), resumesBoard: booleanAt(body, 'resumesBoard')
   }),
@@ -335,7 +323,6 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
     revision: wholeNumberAt(body, 'revision'),
     ...optionalTextAt(body, 'markdown'),
     ...constitutionSourcesOf(body),
-    ...optionalTextAt(body, 'entity'),
   }),
   'pipeline-draft-discard': (body) => ({ kind: 'pipeline-draft-discard', setupId: textAt(body, 'setupId') }),
   'pipeline-draft-edit':    (body) => ({
@@ -343,11 +330,8 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
     setupId:       textAt(body, 'setupId'),
     draftRevision: wholeNumberAt(body, 'draftRevision'),
     edits:         draftEditsOf(valueAt(body, 'edits')),
-    ...optionalTrueAt(body, 'isACopy'),
   }),
-  'pipeline-draft-undo': (body) => ({
-    kind: 'pipeline-draft-undo', setupId: textAt(body, 'setupId'), editId: textAt(body, 'editId'), ...optionalTrueAt(body, 'wholeBatch')
-  }),
+  'pipeline-draft-undo':   (body) => ({ kind: 'pipeline-draft-undo', setupId: textAt(body, 'setupId'), editId: textAt(body, 'editId') }),
   'pipeline-setup-answer': (body) => ({
     kind: 'pipeline-setup-answer', setupId: textAt(body, 'setupId'), questionId: textAt(body, 'questionId'), answer: answerOf(valueAt(body, 'answer'))
   }),
@@ -368,7 +352,7 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
     };
   },
   'pipeline-tools-set':     (body) => ({ kind: 'pipeline-tools-set', tools: toolRequestsOf(valueAt(body, 'tools')) }),
-  'pipeline-update-start':  (body) => ({ kind: 'pipeline-update-start', ...levelAt(body) }),
+  'pipeline-update-start':  () => ({ kind: 'pipeline-update-start' }),
   'ticket-deliver-by-hand': (body) => ({
     kind: 'ticket-deliver-by-hand', ticketReference: textAt(body, 'ticketReference'), ...optionalTextAt(body, 'branch'), ...optionalTextAt(body, 'commit')
   }),

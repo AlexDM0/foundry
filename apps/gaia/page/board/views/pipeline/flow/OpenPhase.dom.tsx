@@ -141,7 +141,6 @@ describe('the smallest pipeline', () => {
       setupId:       'S2',
       draftRevision: 7,
       edits:         [{ target: 'review', value: { name: 'review', reReview: null } }],
-      isACopy:       false,
     }]);
   });
 
@@ -214,26 +213,22 @@ describe('switches', () => {
     const { controls } = renderPhase('A6', 'ticket');
     await clickSettled(within(stepOf('human-ticket-review')).getByRole('switch', { name: 'Human ticket review' }));
     expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 7, edits: [{ target: 'approval', approval: 'tickets', value: false }], isACopy: false
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 7, edits: [{ target: 'approval', approval: 'tickets', value: false }]
     }]);
   });
 
   test('on a live board, a switch opens the update first and sends its edit once the update record shows', async () => {
     const { controls, handle } = renderPhase('A5', 'review');
     await clickSettled(within(stepOf('human-code-review')).getByRole('switch', { name: 'Human code review' }));
-    expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
-    }]);
+    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start' }]);
     await act(async () => {
       handle.showFacts(pipelineBoardStateOf('A6'));
       await Promise.resolve();
     });
     expect(controls.sent).toEqual([
+      { ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start' },
       {
-        ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
-      },
-      {
-        ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 7, edits: [{ target: 'approval', approval: 'merge', value: true }], isACopy: false
+        ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 7, edits: [{ target: 'approval', approval: 'merge', value: true }]
       },
     ]);
   });
@@ -247,9 +242,7 @@ describe('switches', () => {
       handle.showFacts(pipelineBoardStateOf('A6'));
       await Promise.resolve();
     });
-    expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
-    }]);
+    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start' }]);
   });
 
   test('after a refused start, a record opened elsewhere takes the next gesture\'s edit', async () => {
@@ -262,11 +255,9 @@ describe('switches', () => {
     });
     await clickSettled(within(stepOf('human-code-review')).getByRole('switch', { name: 'Human code review' }));
     expect(controls.sent).toEqual([
+      { ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start' },
       {
-        ...SENT_COMMAND_VERSION, kind: 'pipeline-update-start', entity: null, track: null
-      },
-      {
-        ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 7, edits: [{ target: 'approval', approval: 'merge', value: true }], isACopy: false
+        ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 7, edits: [{ target: 'approval', approval: 'merge', value: true }]
       },
     ]);
   });
@@ -331,7 +322,7 @@ describe('how a ticket is written', () => {
     expect(controls.sent).toEqual([]);
     await clickSettled(within(choice).getByRole('button', { name: 'Spec, then plan' }));
     expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 7, edits: [{ target: 'ticket-writing', value: 'spec-then-plan' }], isACopy: false
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 7, edits: [{ target: 'ticket-writing', value: 'spec-then-plan' }]
     }]);
   });
 

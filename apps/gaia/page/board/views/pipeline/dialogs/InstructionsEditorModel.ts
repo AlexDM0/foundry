@@ -4,7 +4,6 @@
  * file name and text Hephaestus resolved on main when the facts carry the same entry; an entry added in the dialog is worded here.
  */
 import type { BoardInstructionDocument, BoardPipelineDefinitionDocument, BoardResolvedInstructionDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
-import type { ConstitutionState }                                                                           from '../entities/ConstitutionStateTagModel.ts';
 import type { StepDialogRole }                                                                              from './AgentStepDialogModel.ts';
 
 /** Before Apply the draft constitution is this file; Apply commits it under the path the pipeline then names. */
@@ -18,12 +17,11 @@ const OWN_BRIEF_NOTES: Readonly<Partial<Record<StepDialogRole, string>>> = Objec
   conflictReReviewer: 'only this re-review',
 });
 
-/** Where the constitution stands: its file name, whether it is still a draft or the installed default, and where its Edit link goes. */
+/** Where the constitution stands: its file name, whether it is still a draft, and where its Edit link goes. */
 export interface ConstitutionPlace {
-  readonly fileName:        string;
-  readonly isDrafted:       boolean;
-  readonly readsTheDefault: boolean;
-  readonly editHref:        string;
+  readonly fileName:  string;
+  readonly isDrafted: boolean;
+  readonly editHref:  string;
 }
 
 export interface InstructionRowView {
@@ -46,29 +44,12 @@ function sameEntry(first: BoardInstructionDocument, second: BoardInstructionDocu
   return first.path === second.path;
 }
 
-const DEFAULT_CONSTITUTION_STATES: readonly ConstitutionState[] = ['default', 'not-started'];
-
-/**
- * In single mode a pipeline that names no file has its constitution drafted; at an entity, the entity's own state says whether its
- * document is drafted, its file adopted, or the installed default read, and the Edit link opens that entity's document.
- */
-function constitutionPlaceOf(draft: BoardPipelineDefinitionDocument | null, editHref: string, entityState: ConstitutionState | null = null): ConstitutionPlace {
+/** A pipeline that names no file has its constitution drafted. */
+function constitutionPlaceOf(draft: BoardPipelineDefinitionDocument | null, editHref: string): ConstitutionPlace {
   const path = draft?.constitutionPath ?? null;
-  if (entityState !== null) {
-    return {
-      fileName:        path ?? DRAFTED_CONSTITUTION_FILE_NAME,
-      isDrafted:       entityState === 'drafted',
-      readsTheDefault: DEFAULT_CONSTITUTION_STATES.includes(entityState),
-      editHref,
-    };
-  }
   return path === null
-    ? {
-      fileName: DRAFTED_CONSTITUTION_FILE_NAME, isDrafted: true, readsTheDefault: false, editHref
-    }
-    : {
-      fileName: path, isDrafted: false, readsTheDefault: false, editHref
-    };
+    ? { fileName: DRAFTED_CONSTITUTION_FILE_NAME, isDrafted: true, editHref }
+    : { fileName: path, isDrafted: false, editHref };
 }
 
 function fileNameOf(entry: BoardInstructionDocument, constitution: ConstitutionPlace): string {
@@ -85,8 +66,7 @@ function fileNameOf(entry: BoardInstructionDocument, constitution: ConstitutionP
 function roleTextOf(entry: BoardInstructionDocument, listRole: StepDialogRole, constitution: ConstitutionPlace): string {
   switch (entry.kind) {
     case 'constitution':
-      if (constitution.isDrafted) return 'constitution · drafted';
-      return constitution.readsTheDefault ? 'constitution · default' : 'constitution';
+      return constitution.isDrafted ? 'constitution · drafted' : 'constitution';
     case 'default-brief':
       return entry.role === listRole ? OWN_BRIEF_NOTES[listRole] ?? 'default' : 'default';
     case 'file':

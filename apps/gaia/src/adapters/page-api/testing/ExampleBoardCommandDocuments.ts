@@ -47,16 +47,6 @@ export const EXAMPLE_DRAFT_EDITS: readonly BoardDraftEditDocument[] = [
   { target: 'approval', approval: 'plan', value: false },
   { target: 'ticket-writing', value: 'spec-then-plan' },
   { target: 'ticket-writing', value: null },
-  { target: 'entity', entityKey: 'api', value: { kind: 'app', home: ['/apps/api'], summary: null } },
-  { target: 'entity', entityKey: 'retired', value: null },
-  { target: 'within-entity', entityKey: 'web', edit: { target: 'role', role: 'reviewer', value: { model: 'sonnet', effort: null, instructions: null } } },
-  { target: 'within-entity', entityKey: 'web', edit: { target: 'reach', value: ['/packages/design-system'] } },
-  { target: 'within-entity', entityKey: 'web', edit: { target: 'whitelist', value: null } },
-  { target: 'within-entity', entityKey: 'web', edit: { target: 'depends-on', value: ['api'] } },
-  { target: 'within-entity', entityKey: 'web', edit: { target: 'concurrency', value: 2 } },
-  { target: 'within-entity', entityKey: 'web', edit: { target: 'constitution', constitutionPath: null } },
-  { target: 'within-track', epicKey: 'example-track', edit: { target: 'gate', name: 'retired', value: null } },
-  { target: 'within-track', epicKey: 'example-track', edit: { target: 'phase-order', phase: 'merge', names: ['unit'] } },
 ];
 
 /** A comment on a diagram node in Preview, which carries every key an anchor has. */
@@ -91,7 +81,7 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
     ...VERSION, kind: 'decision-answer', decisionId: 'E2', answer: { form: 'letters', choices: ['b'], note: 'Keep the old basket too.' }
   },
   'gate-profile-start': {
-    ...VERSION, kind: 'gate-profile-start', setupId: null, gateName: 'unit', phase: 'build', entity: 'web', track: null
+    ...VERSION, kind: 'gate-profile-start', setupId: null, gateName: 'unit', phase: 'build'
   },
   'gate-profile-stop': { ...VERSION, kind: 'gate-profile-stop', profileRunId: 'P1' },
   'intake-close':      {
@@ -111,10 +101,8 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   },
   'merge-accept':          { ...VERSION, kind: 'merge-accept', ticketId: '002' },
   'merge-update':          { ...VERSION, kind: 'merge-update', ticketId: '002' },
-  'pipeline-agent-advise': {
-    ...VERSION, kind: 'pipeline-agent-advise', entity: null, track: 'example-track'
-  },
-  'pipeline-apply': {
+  'pipeline-agent-advise': { ...VERSION, kind: 'pipeline-agent-advise' },
+  'pipeline-apply':        {
     ...VERSION, kind: 'pipeline-apply', setupId: 'S2', draftRevision: 4, resumesBoard: true
   },
   'pipeline-apply-cancel':      { ...VERSION, kind: 'pipeline-apply-cancel', setupId: 'S2' },
@@ -127,14 +115,13 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
     revision:    1,
     markdown:    '# Example constitution',
     draftedFrom: { contributing: true, research: false, installedDefault: true },
-    entity:      'web',
   },
   'pipeline-draft-discard': { ...VERSION, kind: 'pipeline-draft-discard', setupId: 'S2' },
   'pipeline-draft-edit':    {
-    ...VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 4, edits: EXAMPLE_DRAFT_EDITS, isACopy: false
+    ...VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 4, edits: EXAMPLE_DRAFT_EDITS
   },
   'pipeline-draft-undo': {
-    ...VERSION, kind: 'pipeline-draft-undo', setupId: 'S2', editId: 'X3', wholeBatch: true
+    ...VERSION, kind: 'pipeline-draft-undo', setupId: 'S2', editId: 'X3'
   },
   'pipeline-setup-answer': {
     ...VERSION, kind: 'pipeline-setup-answer', setupId: 'S2', questionId: 'Q1', answer: { form: 'text', text: 'Bun, not Node.' }
@@ -162,11 +149,9 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   },
   'pipeline-setup-start-over': { ...VERSION, kind: 'pipeline-setup-start-over', setupId: 'S2' },
   'pipeline-setup-step':       {
-    ...VERSION, kind: 'pipeline-setup-step', setupId: 'S2', step: 'entities', move: 'continue'
+    ...VERSION, kind: 'pipeline-setup-step', setupId: 'S2', step: 'constitution', move: 'continue'
   },
-  'pipeline-update-start': {
-    ...VERSION, kind: 'pipeline-update-start', entity: 'api', track: null
-  },
+  'pipeline-update-start':  { ...VERSION, kind: 'pipeline-update-start' },
   'ticket-deliver-by-hand': {
     ...VERSION, kind: 'ticket-deliver-by-hand', ticketId: '002', branch: null, commit: '0123abc'
   },

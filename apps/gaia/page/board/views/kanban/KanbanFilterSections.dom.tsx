@@ -35,15 +35,6 @@ import { KanbanView }                                   from './KanbanView.tsx';
 
 const EPICS_KEY = 'gaia:board:example-tracker:kanban-epics';
 const ORDER_KEY = 'gaia:board:example-tracker:kanban-todo-order';
-const ENTITY_KEY = 'gaia:board:example-tracker:kanban-entity';
-const SWIMLANES_KEY = 'gaia:board:example-tracker:kanban-swimlanes';
-
-const MONOREPO_BOARD = exampleBoard({
-  filingDrafts: [],
-  tickets:      [exampleTicket('001'), exampleTicket('002')],
-  entities:     { 'web': { kind: 'app' }, 'example-ui': { kind: 'package' } },
-  entityById:   { '001': 'web', '002': 'example-ui' },
-});
 
 const BOARD = exampleBoard({
   filingDrafts: [],
@@ -81,12 +72,10 @@ function KanbanWithFilters({ board, store, epicRollups }: {
 }) {
   const [choice, choose] = useFinishedWorkChoice(store);
   const choices = useKanbanFilterChoices(store);
-  const {
-    storedPressedChips, storedReadyOrder, storedEntity, storedSwimlanes
-  } = choices;
+  const { storedPressedChips, storedReadyOrder } = choices;
   const filters = useMemo(
-    () => KanbanModel.kanbanFilterModelOf(board, storedPressedChips, storedReadyOrder, storedEntity, storedSwimlanes),
-    [board, storedPressedChips, storedReadyOrder, storedEntity, storedSwimlanes],
+    () => KanbanModel.kanbanFilterModelOf(board, storedPressedChips, storedReadyOrder),
+    [board, storedPressedChips, storedReadyOrder],
   );
   return routedOnTab('kanban', (
     <>
@@ -111,7 +100,6 @@ function KanbanWithFilters({ board, store, epicRollups }: {
         draftsWaitingCount={0}
         ticketsHref="#forge/example-tracker/tickets"
         onShowAllFinished={() => undefined}
-        onChooseEntity={choices.chooseEntity}
       />
     </>
   )).element;
@@ -180,21 +168,6 @@ describe('the Order Ready section', () => {
   });
 });
 
-describe('the Swimlanes section', () => {
-  test('a board without entities has no Swimlanes section', () => {
-    renderKanbanWithFilters();
-    expect(screen.queryByRole('group', { name: 'Swimlanes' })).toBeNull();
-  });
-
-  test('in monorepo mode, turns the entity heads off and stores that', () => {
-    const storage = renderKanbanWithFilters(MONOREPO_BOARD);
-    expect(document.querySelectorAll('[data-swimlane]').length).toBe(2);
-    clicked(within(screen.getByRole('group', { name: 'Swimlanes' })).getByRole('button', { name: 'none' }));
-    expect(document.querySelectorAll('[data-swimlane]').length).toBe(0);
-    expect(storage.get(SWIMLANES_KEY)).toBe('none');
-  });
-});
-
 describe('Reset filters', () => {
   test('releases every epic row and files the Ready lane again, clearing both keys', () => {
     const storage = renderKanbanWithFilters();
@@ -206,13 +179,4 @@ describe('Reset filters', () => {
     expect(document.querySelector('.board-filter-epic')).toBeNull();
   });
 
-  test('in monorepo mode, also shows every entity and puts the swimlanes back by entity, clearing their keys', () => {
-    const storage = renderKanbanWithFilters(MONOREPO_BOARD);
-    clicked(within(screen.getByRole('region', { name: 'Kanban entities' })).getByRole('button', { name: /^web,/u }));
-    clicked(within(screen.getByRole('group', { name: 'Swimlanes' })).getByRole('button', { name: 'none' }));
-    expect([storage.get(ENTITY_KEY), readyCardIds()]).toEqual(['web', ['#001']]);
-    clicked(screen.getByRole('button', { name: 'Reset filters' }));
-    expect([storage.has(ENTITY_KEY), storage.has(SWIMLANES_KEY)]).toEqual([false, false]);
-    expect(readyCardIds()).toEqual(['#001', '#002']);
-  });
 });

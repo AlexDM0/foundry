@@ -5,7 +5,6 @@
  */
 import type {
   BoardTrackKindDocument,
-  EntityKey,
   GatePhase,
   ProposalMode,
   TicketDocumentKind,
@@ -91,14 +90,7 @@ export type ForgeBoardCommand =
   | { readonly kind: 'agent-look-again' }
   | { readonly kind: 'chart-range-set'; readonly range: ChartRangeRequest }
   | { readonly kind: 'decision-answer'; readonly decisionId: string; readonly answer: DecisionAnswerFormDocument }
-  | {
-    readonly kind:     'gate-profile-start';
-    readonly setupId:  string | null;
-    readonly gateName: string;
-    readonly phase:    GatePhase;
-    readonly entity?:  EntityKey;
-    readonly track?:   string;
-  }
+  | { readonly kind: 'gate-profile-start'; readonly setupId: string | null; readonly gateName: string; readonly phase: GatePhase }
   | { readonly kind: 'gate-profile-stop'; readonly profileRunId: string }
   | { readonly kind: 'intake-close'; readonly jobId?: string; readonly proposedDraftSets: readonly (readonly string[])[] }
   | { readonly kind: 'intake-start'; readonly text: string; readonly pictures?: readonly PictureReferenceDocument[] }
@@ -113,7 +105,7 @@ export type ForgeBoardCommand =
   | { readonly kind: 'job-stop'; readonly jobId: string; readonly mode: ForgeJobStopMode }
   | { readonly kind: 'merge-accept'; readonly ticketReference: string }
   | { readonly kind: 'merge-update'; readonly ticketReference: string }
-  | { readonly kind: 'pipeline-agent-advise'; readonly entity?: EntityKey; readonly track?: string }
+  | { readonly kind: 'pipeline-agent-advise' }
   /**
    * The forge's agent, kept only once its program runs; the open setup record follows it. From forge 4.1. `billing`, from forge 4.3, is
    * stored with it; without one, a stored billing the new vendor does not bill by is refused `billing-not-offered`.
@@ -130,7 +122,6 @@ export type ForgeBoardCommand =
     readonly revision:     number;
     readonly markdown?:    string;
     readonly draftedFrom?: ConstitutionSourcesDocument;
-    readonly entity?:      EntityKey;
   }
   | { readonly kind: 'pipeline-draft-discard'; readonly setupId: string }
   | {
@@ -138,9 +129,8 @@ export type ForgeBoardCommand =
     readonly setupId:       string;
     readonly draftRevision: number;
     readonly edits:         readonly PipelineDraftEditDocument[];
-    readonly isACopy?:      true;
   }
-  | { readonly kind: 'pipeline-draft-undo'; readonly setupId: string; readonly editId: string; readonly wholeBatch?: true }
+  | { readonly kind: 'pipeline-draft-undo'; readonly setupId: string; readonly editId: string }
   | { readonly kind: 'pipeline-setup-answer'; readonly setupId: string; readonly questionId: string; readonly answer: DecisionAnswerFormDocument }
   /** The record's agent, kept only once its program runs. From forge 4.1. */
   | { readonly kind: 'pipeline-setup-agent'; readonly setupId: string; readonly agent: PipelineAgentDocument }
@@ -161,7 +151,7 @@ export type ForgeBoardCommand =
   | { readonly kind: 'pipeline-setup-step'; readonly setupId: string; readonly step: PipelineSetupStep; readonly move: 'continue' }
   /** The stored pipeline's tools, a tool named alone found by forge; `null` follows the pipeline's programs again. From forge 4.1. */
   | { readonly kind: 'pipeline-tools-set'; readonly tools: readonly PipelineToolRequestDocument[] | null }
-  | { readonly kind: 'pipeline-update-start'; readonly entity?: EntityKey; readonly track?: string }
+  | { readonly kind: 'pipeline-update-start' }
   | { readonly kind: 'ticket-deliver-by-hand'; readonly ticketReference: string; readonly branch?: string; readonly commit?: string }
   | { readonly kind: 'ticket-hold'; readonly ticketReference: string; readonly reason: string }
   | { readonly kind: 'ticket-network'; readonly ticketReference: string; readonly domains: readonly string[] }

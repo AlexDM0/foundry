@@ -23,13 +23,11 @@ const startFilePath = (): string => join(scratchDirectory, 'start.json');
 
 const reading = (): ReturnType<JobStartIngestion['read']> => new JobStartIngestion(startFilePath()).read();
 
-const PACKAGE_BUILD_START: JobStart = {
+const BUILD_START: JobStart = {
   startCommit:              'a1b2c3',
   contentHashAtLaunch:      'content-hash',
   documentVersionsAtLaunch: 'spec:hash-1',
   launchSnapshot:           { refs: { 'refs/heads/main': 'a1b2c3' }, hooksFolderDigest: null },
-  homeEntity:               'app',
-  dependentsFixedOnTrack:   ['tool'],
 };
 
 function storeDocument(document: Record<string, unknown>): void {
@@ -49,8 +47,8 @@ test('no file is absent', () => {
 });
 
 test('what the writer stores reads back as the same start, with its version', () => {
-  createJobStartWriter(startFilePath()).write(PACKAGE_BUILD_START);
-  expect(reading()).toEqual({ verdict: 'readable', start: PACKAGE_BUILD_START });
+  createJobStartWriter(startFilePath()).write(BUILD_START);
+  expect(reading()).toEqual({ verdict: 'readable', start: BUILD_START });
 });
 
 test('a start without its optional fields reads back without them', () => {
@@ -65,9 +63,9 @@ test('a file that is not JSON is unreadable', () => {
 });
 
 test('a start of another version, or of none, is unreadable', () => {
-  storeDocument({ ...PACKAGE_BUILD_START, version: JOB_START_FORMAT_VERSION + 1 });
+  storeDocument({ ...BUILD_START, version: JOB_START_FORMAT_VERSION + 1 });
   expect(reading()).toEqual({ verdict: 'unreadable', problem: { code: 'version-differs', field: 'version', expectedVersion: JOB_START_FORMAT_VERSION } });
-  storeDocument({ ...PACKAGE_BUILD_START });
+  storeDocument({ ...BUILD_START });
   expect(reading()).toEqual({ verdict: 'unreadable', problem: { code: 'version-differs', field: 'version', expectedVersion: JOB_START_FORMAT_VERSION } });
 });
 
@@ -75,8 +73,6 @@ test.each<[string, Record<string, unknown>, JobStartProblem]>([
   ['startCommit', { startCommit: 7 }, { code: 'field-is-not', field: 'startCommit', expected: 'text' }],
   ['contentHashAtLaunch', { contentHashAtLaunch: null }, { code: 'field-is-not', field: 'contentHashAtLaunch', expected: 'text' }],
   ['documentVersionsAtLaunch', { documentVersionsAtLaunch: [] }, { code: 'field-is-not', field: 'documentVersionsAtLaunch', expected: 'text' }],
-  ['homeEntity', { homeEntity: 1 }, { code: 'field-is-not', field: 'homeEntity', expected: 'an-entity-key' }],
-  ['dependentsFixedOnTrack', { dependentsFixedOnTrack: ['tool', 2] }, { code: 'field-is-not', field: 'dependentsFixedOnTrack', expected: 'a-list-of-entity-keys' }],
   ['launchSnapshot', { launchSnapshot: [] }, { code: 'field-is-not', field: 'launchSnapshot', expected: 'an-object' }],
   [
     'launchSnapshot.refs',
@@ -85,7 +81,7 @@ test.each<[string, Record<string, unknown>, JobStartProblem]>([
   ],
   ['launchSnapshot.hooksFolderDigest', { launchSnapshot: { refs: {} } }, { code: 'field-is-not', field: 'launchSnapshot.hooksFolderDigest', expected: 'text-or-null' }],
 ])('a wrong %s is unreadable', (_field, change, problem) => {
-  storeDocument({ version: JOB_START_FORMAT_VERSION, ...PACKAGE_BUILD_START, ...change });
+  storeDocument({ version: JOB_START_FORMAT_VERSION, ...BUILD_START, ...change });
   expect(reading()).toEqual({ verdict: 'unreadable', problem });
 });
 

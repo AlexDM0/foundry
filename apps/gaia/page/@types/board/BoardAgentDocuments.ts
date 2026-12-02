@@ -49,11 +49,10 @@ export type BoardAgentProgramCheckDocument =
   | { readonly verdict: 'runs'; readonly version: string }
   | { readonly verdict: 'does-not-run'; readonly cause: BoardAgentProgramRefusalCause; readonly text: string };
 
-/** `name` and `entity` are `null` for a tool every job runs. */
+/** `name` is `null` for a tool every job runs. */
 export interface BoardAgentToolUseDocument {
-  readonly kind:   BoardAgentToolUseKind;
-  readonly name:   string | null;
-  readonly entity: string | null;
+  readonly kind: BoardAgentToolUseKind;
+  readonly name: string | null;
 }
 
 export interface BoardAgentToolDocument {

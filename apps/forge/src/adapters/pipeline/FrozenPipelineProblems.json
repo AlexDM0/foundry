@@ -32,17 +32,12 @@
   {
     "case": "a top-level key this build does not know",
     "stored": "{\"version\":5,\"prepare\":[],\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[\"build\"],\"review\":[],\"merge\":[]},\"colour\":\"red\"}",
-    "sentence": "\"colour\" is not a pipeline key; the keys are version, prepare, gates, phases, review, airlock, constitution, agents, approvals, billing, reach, entities, assistant, agent, tools, ticketWriting, tracks"
+    "sentence": "\"colour\" is not a pipeline key; the keys are version, prepare, gates, phases, review, airlock, constitution, agents, approvals, billing, reach, assistant, agent, tools, ticketWriting"
   },
   {
     "case": "a required top-level key is missing",
     "stored": "{\"version\":5,\"prepare\":[],\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}]}",
     "sentence": "phases is missing"
-  },
-  {
-    "case": "prepare is not empty beside entities",
-    "stored": "{\"version\":5,\"prepare\":[{\"name\":\"install\",\"run\":\"x\"}],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}}}",
-    "sentence": "prepare is not empty beside entities; each entity holds its own"
   },
   {
     "case": "prepare is not a list",
@@ -163,11 +158,6 @@
     "case": "a gate runs in no phase",
     "stored": "{\"version\":5,\"prepare\":[],\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}",
     "sentence": "the gate \"build\" runs in no phase"
-  },
-  {
-    "case": "an entity gate runs in no phase",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}}}",
-    "sentence": "the gate \"build\" of entities.web.gates runs in no phase"
   },
   {
     "case": "review has no name",
@@ -310,101 +300,6 @@
     "sentence": "reach names \"/bun.lock\" twice"
   },
   {
-    "case": "entities is not an object",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":[]}",
-    "sentence": "entities is not an object"
-  },
-  {
-    "case": "entities holds a blank key",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\" \":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}}}",
-    "sentence": "entities holds a blank key"
-  },
-  {
-    "case": "an entity is not an object",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":[]}}",
-    "sentence": "entities.web is not an object"
-  },
-  {
-    "case": "an entity has a key it does not know",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"colour\":\"red\"}}}",
-    "sentence": "entities.web.\"colour\" is not a pipeline key; the keys are kind, home, summary, constitution, prepare, gates, phases, review, agents, whitelist, reach, dependsOn, concurrency"
-  },
-  {
-    "case": "an entity lacks a required key",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}}}",
-    "sentence": "entities.web.home is missing"
-  },
-  {
-    "case": "an entity kind is not known",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"library\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}}}",
-    "sentence": "entities.web.kind is not one of app, package, root"
-  },
-  {
-    "case": "an entity home names no folder",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}}}",
-    "sentence": "entities.web.home names no folder"
-  },
-  {
-    "case": "a non-root entity home is the repository root",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}}}",
-    "sentence": "entities.web.home names \"/\", which is not a repository path leading with /"
-  },
-  {
-    "case": "an entity summary is blank",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"summary\":\"\"}}}",
-    "sentence": "entities.web.summary is present and is not a non-blank text"
-  },
-  {
-    "case": "an entity whitelist is not a list of non-blank texts",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"whitelist\":\"x\"}}}",
-    "sentence": "entities.web.whitelist is not a list of non-blank texts"
-  },
-  {
-    "case": "an entity concurrency is not a positive whole number",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"concurrency\":0}}}",
-    "sentence": "entities.web.concurrency is not a positive whole number"
-  },
-  {
-    "case": "entities hold more than one root",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"one\":{\"kind\":\"root\",\"home\":[\"/\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}},\"two\":{\"kind\":\"root\",\"home\":[\"/\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}}}",
-    "sentence": "the entities one, two are each of kind root, and one at most is"
-  },
-  {
-    "case": "two entities share a home",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}},\"shop\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}}}",
-    "sentence": "the entities web, shop share the home \"/apps/web\""
-  },
-  {
-    "case": "an entity reach reaches into another entity home",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"reach\":[\"/packages/kit/x\"]},\"kit\":{\"kind\":\"package\",\"home\":[\"/packages/kit\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}}}",
-    "sentence": "entities.web.reach names \"/packages/kit/x\", which reaches into the home of the entity kit; reach names only paths the root entity owns"
-  },
-  {
-    "case": "an entity whitelist names an unknown entity",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"whitelist\":[\"kit\"]}}}",
-    "sentence": "entities.web.whitelist names \"kit\", which is not an entity"
-  },
-  {
-    "case": "an entity dependsOn names an unknown entity",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"dependsOn\":[\"kit\"]}}}",
-    "sentence": "entities.web.dependsOn names \"kit\", which is not an entity"
-  },
-  {
-    "case": "an entity whitelist names an entity that is not a package",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"whitelist\":[\"shop\"]},\"shop\":{\"kind\":\"app\",\"home\":[\"/apps/shop\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}}}",
-    "sentence": "entities.web.whitelist names \"shop\", which is not a package"
-  },
-  {
-    "case": "an entity whitelist names a package without a review",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"whitelist\":[\"kit\"]},\"kit\":{\"kind\":\"package\",\"home\":[\"/packages/kit\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}}}",
-    "sentence": "entities.web.whitelist names \"kit\", a package without a review"
-  },
-  {
-    "case": "entities depend on each other in a circle",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"dependsOn\":[\"shop\"]},\"shop\":{\"kind\":\"app\",\"home\":[\"/apps/shop\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"dependsOn\":[\"web\"]}}}",
-    "sentence": "the entities web -> shop -> web depend on each other in a circle"
-  },
-  {
     "case": "assistant is present and not true",
     "stored": "{\"version\":5,\"prepare\":[],\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[\"build\"],\"review\":[],\"merge\":[]},\"assistant\":false}",
     "sentence": "assistant is present and is not true"
@@ -468,25 +363,5 @@
     "case": "ticketWriting is not a known route",
     "stored": "{\"version\":5,\"prepare\":[],\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[\"build\"],\"review\":[],\"merge\":[]},\"ticketWriting\":\"fax\"}",
     "sentence": "ticketWriting is not one of one-ticket, spec-then-plan"
-  },
-  {
-    "case": "tracks beside entities",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]},\"entities\":{\"web\":{\"kind\":\"app\",\"home\":[\"/apps/web\"],\"prepare\":[],\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}},\"tracks\":{\"checkout-redesign\":{\"gates\":[],\"phases\":{\"build\":[],\"review\":[],\"merge\":[]}}}}",
-    "sentence": "it holds tracks beside entities, and a forge with entities runs normal tracks only (tracks-beside-entities)"
-  },
-  {
-    "case": "a track key that is not an epic key",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[\"build\"],\"review\":[],\"merge\":[]},\"tracks\":{\"Checkout Redesign\":{\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[\"build\"],\"review\":[],\"merge\":[]}}}}",
-    "sentence": "tracks holds \"Checkout Redesign\", which is not an epic key"
-  },
-  {
-    "case": "a track's phase names a gate the track does not define",
-    "stored": "{\"version\":5,\"prepare\":[],\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[\"build\"],\"review\":[],\"merge\":[]},\"tracks\":{\"checkout-redesign\":{\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[\"build\",\"lint\"],\"review\":[],\"merge\":[]}}}}",
-    "sentence": "tracks.checkout-redesign.phases.build names \"lint\", which is not a gate"
-  },
-  {
-    "case": "a pipeline with entities in a tracker in a folder (built with entitiesInAFolderReadingOf(\"apps/web\"), not from stored text)",
-    "stored": null,
-    "sentence": "it holds entities, and only a tracker at the repository's root may hold them, not one in the folder apps/web (entities-in-a-folder)"
   }
 ]

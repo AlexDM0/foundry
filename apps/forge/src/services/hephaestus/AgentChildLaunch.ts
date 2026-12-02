@@ -3,19 +3,14 @@ import { mkdirSync }     from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import {
-  ADAPT_BUILDER_REPORT_SCHEMA,
   AIRLOCK_AGENT_REPORT_SCHEMA,
   BUILDER_REPORT_SCHEMA,
   EFFECT_READING_REPORT_SCHEMA,
-  PACKAGE_BUILDER_REPORT_SCHEMA,
-  PACKAGE_REVIEWER_REPORT_SCHEMA,
   REVIEWER_REPORT_SCHEMA
 } from '../../adapters/reports/ReportSchemas.ts';
 import type { JsonSchema }                           from '../../adapters/reports/ReportValidation.ts';
 import type { Job, JobKind }                         from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                             from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                from '../../domain/tracker-model/Board.ts';
-import { TicketStageUtil }                           from '../../domain/tracker-model/utils/TicketStageUtil.ts';
 import type { AgentLaunchRequest }                   from '../../lib/agent-launch/AgentLaunchRequest.ts';
 import { AgentBillingUtil }                          from '../../lib/agent-launch/utils/AgentBillingUtil.ts';
 import { GitProcess }                                from '../../lib/git/GitProcess.ts';
@@ -68,17 +63,9 @@ const REPORT_SCHEMA_OF_JOB_KIND: Partial<Record<JobKind, JsonSchema>> = {
   'merge-agent':    AIRLOCK_AGENT_REPORT_SCHEMA,
 };
 
-/**
- * A conflict re-reviewer reports as a reviewer while it re-reviews; resumed for a red merged tree, it reports as any Airlock agent. A package
- * stage's report also states what the package exposes: the package builder states it, the package reviewer confirms it. An
- * adapt build's report may send the ticket back to a sealed package.
- */
+/** A conflict re-reviewer reports as a reviewer while it re-reviews; resumed for a red merged tree, it reports as any Airlock agent. */
 function reportSchemaOf(board: Board, job: Readonly<Job>): JsonSchema | null {
   if (job.kind === 'merge-agent' && LaunchFacts.airlockAgentPhaseOf(board, job) === 're-reviewing') return REVIEWER_REPORT_SCHEMA;
-  const stageName = TicketStageUtil.stageOfJob(job)?.name;
-  if (job.kind === 'build' && stageName === 'package-build') return PACKAGE_BUILDER_REPORT_SCHEMA;
-  if (job.kind === 'review' && stageName === 'package-review') return PACKAGE_REVIEWER_REPORT_SCHEMA;
-  if (job.kind === 'build' && stageName === 'adapt') return ADAPT_BUILDER_REPORT_SCHEMA;
   return REPORT_SCHEMA_OF_JOB_KIND[job.kind] ?? null;
 }
 
@@ -158,7 +145,7 @@ async function launchAgentChild(
   }
   const billingReadiness = AgentBillingUtil.launchReadinessOf(agentAdapter.billingOptions, billing.billing, request.agentVariableIsSet);
   if (billingReadiness.verdict === 'key-missing') return { apiBillingKeyMissingFor: job.id };
-  const instructions = InstructionFiles.readingFor(workspace.rootDirectory, request.mainLine, gatesPipelineOfJob(board, job), job, board.pipelineSetup());
+  const instructions = InstructionFiles.readingFor(workspace.rootDirectory, request.mainLine, board.pipeline(), job, board.pipelineSetup());
   if (instructions.verdict === 'instructions-missing') return { kind: 'instructions-missing', jobId: job.id, path: instructions.path };
   const location = projectLocationOf(workspace.rootDirectory);
   const program = LaunchAgentPrograms.agentProgramResolutionOf(request, board, job);
@@ -170,8 +157,7 @@ async function launchAgentChild(
   request.watchHatchFolder?.(hatchDirectory);
   const snapshotContext = { workspace, worktreesRoot: WorktreesFolder.worktreesRootOf(workspace.rootDirectory), mainLine: request.mainLine };
   const place = sessionPlaceOf(snapshotContext, board, job);
-  const entityHomeFacts = WorkerProfiles.entityFactsOf(board.pipeline());
-  if (WorktreeJobs.isWorktreeJob(job) && JobSandbox.deniedRootRefusalRecorded(jobLaunchContext, job, WORKER_LAUNCH_STEP, entityHomeFacts)) return null;
+  if (WorktreeJobs.isWorktreeJob(job) && JobSandbox.deniedRootRefusalRecorded(jobLaunchContext, job, WORKER_LAUNCH_STEP)) return null;
   if (job.kind === 'merge-agent') {
     const unmadeRoot = AirlockSandboxIncident.unmadeRootOf(
       job.id,
@@ -180,7 +166,6 @@ async function launchAgentChild(
         sandboxDenyShape:              agentAdapter.sandboxDenyShape,
         agentConfigurationFolderNames: agentAdapter.configurationNames.folderNames,
         projectPrefix:                 location.projectPrefix,
-        ...entityHomeFacts,
       },
       request.folderMaker,
     );
@@ -253,7 +238,6 @@ async function launchAgentChild(
     if (notice !== null) request.log(notice);
   }
   if (launchRequest.profile.networkDomainGuard?.programPath === null) JobSandbox.logUnstartableGuard(jobLaunchContext, job);
-  if (launchRequest.profile.stageEditGuard?.programPath === null) JobSandbox.logUnstartableGuard(jobLaunchContext, job, 'stage-edits');
   JobLaunch.recordInstructionsRead(jobFolder, job.childInstance, instructions.files);
   JobLaunch.recordLaunchSettings(jobFolder, launchSettings);
   const sessionLaunch = SessionConfinement.sessionLaunchOf(agentAdapter, request.platformPorts.gateConfinement, launchRequest);
@@ -290,13 +274,7 @@ function sessionLaunchSettingsOf(
   const lastWorkerJobId = JobResumption.lastWorkerJobIdOf(board.logRecordsSoFar(), job);
   const lastWorkers = lastWorkerJobId === null ? null : recordedOf(lastWorkerJobId);
   if (StoredFileUnreadable.isUnreadableFile(lastWorkers)) return lastWorkers;
-  return LaunchSettings.launchSettingsOf(gatesPipelineOfJob(board, job), job, lastWorkers);
-}
-
-/** A ticket job reads the gates of its line, a proto-track's set on a track; a job of no ticket reads the board's. */
-function gatesPipelineOfJob(board: Board, job: Readonly<Job>): Readonly<Pipeline> | null {
-  const [ticketId] = job.ticketIds;
-  return ticketId === undefined ? board.pipeline() : board.lineGatePipelineOf(ticketId);
+  return LaunchSettings.launchSettingsOf(board.pipeline(), job, lastWorkers);
 }
 
 /**

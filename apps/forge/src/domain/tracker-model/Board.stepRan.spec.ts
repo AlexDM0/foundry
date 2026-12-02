@@ -1,6 +1,6 @@
 /**
  * A pipeline step line's run in the log. What matters: each step line of a run is one `pipeline-step-ran` record in run order, with the
- * run's phase and the step's entity only where they exist, so an install step on a forge without entities stores neither. The log's check,
+ * run's phase only where it exists, so an install step stores none. The log's check,
  * the read back and the printed line are the log adapters' specs.
  */
 import { expect, test } from 'bun:test';
@@ -19,11 +19,11 @@ const INSTALL_STEP_RUNS: PipelineStepRun[] = [
   },
 ];
 
-const ENTITY_GATE_RUN: PipelineStepRun = {
-  stepKind: 'gate', stepName: 'verify', entity: 'web', runMilliseconds: 4200, ending: 'failed'
+const GATE_RUN: PipelineStepRun = {
+  stepKind: 'gate', stepName: 'verify', runMilliseconds: 4200, ending: 'failed'
 };
 
-test('an install\'s step lines are one record each, in run order, with no phase and no entity', () => {
+test('an install\'s step lines are one record each, in run order, with no phase', () => {
   const { board, records } = boardFixture();
 
   const { logged } = board.recordPipelineStepsRan(INSTALL_STEP_RUNS, null, AT);
@@ -39,13 +39,13 @@ test('an install\'s step lines are one record each, in run order, with no phase 
   ]);
 });
 
-test('a gate run\'s step of an entity carries the run\'s phase and the entity, and a run that ran no line records none', () => {
+test('a gate run\'s step carries the run\'s phase, and a run that ran no line records none', () => {
   const { board, records } = boardFixture();
 
   board.recordPipelineStepsRan([], 'merge', AT);
-  board.recordPipelineStepsRan([ENTITY_GATE_RUN], 'merge', AT);
+  board.recordPipelineStepsRan([GATE_RUN], 'merge', AT);
 
   expect(records.map((record) => record.fields)).toEqual([{
-    stepKind: 'gate', stepName: 'verify', phase: 'merge', entity: 'web', runMilliseconds: 4200, ending: 'failed'
+    stepKind: 'gate', stepName: 'verify', phase: 'merge', runMilliseconds: 4200, ending: 'failed'
   }]);
 });

@@ -5,16 +5,13 @@
 import { readFileSync }                                       from 'node:fs';
 import type { RedHandoffFacts }                               from '../../src/adapters/red-handoff/RedHandoffIngestion.ts';
 import { UnreadableFileProblemWordingUtil }                   from '../../src/adapters/utils/UnreadableFileProblemWordingUtil.ts';
-import type { DecisionQuestionOption }                        from '../../src/domain/tracker-model/@types/Decision.ts';
 import type { Incident }                                      from '../../src/domain/tracker-model/@types/Incident.ts';
 import type { Job }                                           from '../../src/domain/tracker-model/@types/Job.ts';
 import type { Pipeline, PipelineGate }                        from '../../src/domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetup, ResearchFinding, SetupQuestion } from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
 import type { DecisionDraft, DecisionWording }                from '../../src/domain/tracker-model/@types/PlaybookStep.ts';
 import type { DocumentApprover, TicketDocumentKind }          from '../../src/domain/tracker-model/@types/TicketDocument.ts';
-import { ENTITY_DECISION_ANSWERS }                            from '../../src/domain/tracker-model/constants/EntityDecisionAnswers.ts';
 import { DEFAULT_CONSTITUTION_SOURCES }                       from '../../src/domain/tracker-model/constants/PipelineSetupVocabulary.ts';
-import { ROOT_ENTITY_KEY }                                    from '../../src/domain/tracker-model/utils/EntityOwnershipUtil.ts';
 import type { AgentAdapter }                                  from '../../src/lib/agent-launch/AgentAdapter.ts';
 import { AgentBillingUtil }                                   from '../../src/lib/agent-launch/utils/AgentBillingUtil.ts';
 import { ALLOWED_MOVES_BY_INCIDENT_KIND }                     from '../../src/services/control/constants/AllowedMovesByIncidentKind.ts';
@@ -24,17 +21,8 @@ import type {
   JobLaunchText,
   ReviewFindingsFacts
 } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
-import type { AssistantFacts }     from '../../src/services/hephaestus/AssistantBoot.ts';
-import type { AssistantChatFacts } from '../../src/services/hephaestus/AssistantSession.ts';
-import type {
-  CrossedPackageResult,
-  CrossingStageFacts,
-  RefusedPackageChange,
-  SealedPackageReview
-} from '../../src/services/hephaestus/CrossingStages.ts';
-import type { DependentFixFacts, DependentFixWording }                from '../../src/services/hephaestus/DependentFixTickets.ts';
-import type { PackageNeedFacts, PackageNeedWording }                  from '../../src/services/hephaestus/EntityDecisionAnswers.ts';
-import type { NeedsSettledFacts }                                     from '../../src/services/hephaestus/NeedTickets.ts';
+import type { AssistantFacts }                                        from '../../src/services/hephaestus/AssistantBoot.ts';
+import type { AssistantChatFacts }                                    from '../../src/services/hephaestus/AssistantSession.ts';
 import { filledTemplateOf }                                           from '../../src/shared/FilledTemplate.ts';
 import { resourceFilePathOf }                                         from '../../src/shared/ResourceFilePath.ts';
 import { DISPATCH_PROTOCOL }                                          from '../../src/shared/constants/DispatchProtocol.ts';
@@ -110,110 +98,12 @@ function budgetReachedWordingOf(draft: DecisionDraft): DecisionWording {
   };
 }
 
-/** A decision of one question; with options, its answer is the label of the option User chose. */
-function oneQuestionWordingOf(draft: DecisionDraft, question: string, options: DecisionQuestionOption[], context: string): DecisionWording {
-  return {
-    questions: [{
-      question, header: draft.kind, multiSelect: false, options
-    }],
-    context,
-  };
-}
-
-function optionOf(label: string, description: string): DecisionQuestionOption {
-  return { label, description, isRecommended: false };
-}
-
-/** The need as the decision names it, `<entity>: <title>`, or a plain phrase when the draft names none. */
-function needPhraseOf(draft: DecisionDraft): string {
-  return draft.subject?.need === undefined ? 'a need' : `the need "${draft.subject.need}"`;
-}
-
-function packagePhraseOf(draft: DecisionDraft): string {
-  return draft.subject?.packageEntity === undefined ? 'a package' : `the package \`${draft.subject.packageEntity}\``;
-}
-
-function sentenceStartOf(phrase: string): string {
-  return `${phrase.charAt(0).toUpperCase()}${phrase.slice(1)}`;
-}
-
-const CONTINUE_WITHOUT_THE_NEED = optionOf('Continue without the need', 'The ticket runs its stage again without the change.');
-
-/**
- * The entity decisions, each with the choices `docs/cli.md` gives it. Only `work-in-other-entity`, `package-refused`,
- * `whitelist-removed-mid-crossing` and `dependent-broken` are acted on, so only they offer a choice Hephaestus carries out; the others
- * release the ticket.
- */
-function entityDecisionWordingOf(draft: DecisionDraft): DecisionWording | null {
-  const tickets = ticketsPhraseOf(draft.ticketIds);
-  const answers = ENTITY_DECISION_ANSWERS;
-  switch (draft.kind) {
-    case 'need-for-root':
-      return oneQuestionWordingOf(draft, `${tickets} declared ${needPhraseOf(draft)} for the root entity, which has no gates to check the change. `
-        + 'Make the change yourself, or decline it.', [
-        optionOf('The change is made', 'You made the change in the root entity. The ticket runs its stage again.'),
-        CONTINUE_WITHOUT_THE_NEED,
-      ], 'No ticket is filed for a need of the root entity while it has no gates.');
-    case 'need-closes-circle':
-      return oneQuestionWordingOf(draft, `${tickets} declared ${needPhraseOf(draft)}, which would close a circle in the entities' dependsOn. `
-        + 'The need is refused.', [CONTINUE_WITHOUT_THE_NEED], 'To stop the ticket instead, abandon it on the board.');
-    case 'need-abandoned':
-      return oneQuestionWordingOf(draft, `The ticket filed for a need of ${tickets} was abandoned. The ticket no longer waits on it.`, [CONTINUE_WITHOUT_THE_NEED],
-        'To stop the ticket instead, abandon it on the board.');
-    case 'work-in-other-entity': {
-      const owningEntities = draft.subject?.owningEntities ?? [];
-      const paths = draft.subject?.paths ?? [];
-      return oneQuestionWordingOf(draft, `All the work of ${tickets} belongs to another entity${owningEntities.length === 0 ? '' : ` (${codeListOf(owningEntities)})`}. `
-        + 'Move the ticket to that entity, or abandon it.', [
-        ...owningEntities.map((entityKey) => optionOf(
-          `${answers.moveToEntityPrefix}${entityKey}`,
-          `The ticket moves to \`${entityKey}\`. Its branch and worktree are dropped, and it builds again from the start in \`${entityKey}\`.`
-        )),
-        optionOf(answers.abandon, 'The ticket is abandoned.'),
-      ], paths.length === 0 ? '' : `The build changed only these files: ${codeListOf(paths)}.`);
-    }
-    case 'package-refused':
-      return oneQuestionWordingOf(draft, `The builder of ${packagePhraseOf(draft)} refused the change of ${tickets}: its constitution forbids it. `
-        + 'Drop the package change, turn it into a need, or abandon the ticket.', [
-        optionOf(answers.dropThePackageChange, 'The ticket goes back to stage 1, whose builder is told the reason and takes the change out of the package.'),
-        optionOf(answers.turnItIntoANeed, 'The change goes to a ticket of the package, which this ticket waits on, and the ticket goes back to stage 1.'),
-        optionOf(answers.abandon, 'The ticket is abandoned.'),
-      ], '');
-    case 'whitelist-removed-mid-crossing':
-      return oneQuestionWordingOf(draft, `${sentenceStartOf(packagePhraseOf(draft))} left the whitelist while ${tickets} crossed into it. `
-        + 'Finish the ticket under the old whitelist, or turn the package change into a need.', [
-        optionOf(answers.finishUnderTheOldWhitelist, 'The stages of the ticket continue as its crossing stored them.'),
-        optionOf(answers.turnThePackageChangeIntoANeed, 'The change goes to a ticket of the package, which this ticket waits on, and the ticket goes back to stage 1.'),
-      ], '');
-    case 'dependent-broken': {
-      const dependentEntity = draft.subject?.dependentEntity;
-      const dependentPhrase = dependentEntity === undefined ? 'a dependent entity' : `\`${dependentEntity}\``;
-      return oneQuestionWordingOf(draft, `The change of ${packagePhraseOf(draft)} by ${tickets} breaks ${dependentPhrase}: its gate is still red `
-        + 'after the package builder tried to fix it. File a fix ticket for it on the track of the ticket, or abandon the ticket.', [
-        ...(dependentEntity === undefined ? [] : [optionOf(
-          `${answers.fileAFixTicketForPrefix}${dependentEntity}`,
-          `A ticket of \`${dependentEntity}\` that waits on this ticket goes on its track. The package build no longer runs the gates of `
-          + `\`${dependentEntity}\`; the merge of the track to main runs them, with both tickets.`
-        )]),
-        optionOf(answers.abandon, 'The ticket is abandoned.'),
-      ], 'A ticket on no track goes on a new track named after it.');
-    }
-    case 'second-return':
-      return oneQuestionWordingOf(draft, `${tickets} would go back to ${packagePhraseOf(draft)} a second time. The owner agreed to one way back, `
-        + 'so the ticket stays at its stage.', [optionOf('Keep the ticket at its stage', 'The stage runs again.')], 'To stop the ticket instead, abandon it on the board.');
-    default:
-      return null;
-  }
-}
-
 /** `adapter` is the agent adapter, whose billing and credentials the API billing decisions name. */
 function decisionWordingOf(draft: DecisionDraft, adapter: BillingFactsOfAdapter): DecisionWording {
   if (draft.kind === 'checks-not-set') return CHECKS_NOT_SET_WORDING;
   if (draft.kind === 'api-key-not-set') return apiKeyNotSetWordingOf(adapter);
   if (draft.kind === 'api-authentication-failed') return apiAuthenticationFailedWordingOf(adapter);
   if (draft.kind === 'budget-reached') return budgetReachedWordingOf(draft);
-  const entityDecisionWording = entityDecisionWordingOf(draft);
-  if (entityDecisionWording !== null) return entityDecisionWording;
   return {
     questions: [{
       question:    `Hephaestus needs a decision (${draft.kind}) about ${ticketsPhraseOf(draft.ticketIds)}.`,
@@ -305,205 +195,8 @@ function airlockCallBudgetOf(role: string, resumesSession: boolean): number {
 
 type LaunchTicket = JobLaunchFacts['tickets'][number];
 
-const EXPOSED_SURFACE_DEFINITION = 'What the package exposes is all that a different entity can use: the entry points, the exported names, '
-  + 'their types and their behaviour.';
-
 function codeListOf(names: readonly string[]): string {
   return names.map((name) => `\`${name}\``).join(', ');
-}
-
-/** Bullets that a placeholder on its own line under a heading takes: empty, the heading keeps its one blank line. */
-function placeholderBulletsOf(lines: readonly string[]): string {
-  return lines.map((line) => `\n- ${line}`).join('');
-}
-
-/** The entities a need may name, by stage: not the stage 1 whitelist, not the home entity in stage 2, not the sealed packages in stage 4. */
-function needEntityPhraseOf(crossingStage: CrossingStageFacts | null): string {
-  if (crossingStage?.stage === 'build' && crossingStage.whitelistedPackages.length > 0) return 'a different entity that the whitelist does not name';
-  if (crossingStage?.stage === 'package-build') return `an entity that is not this package and not \`${crossingStage.homeEntity}\``;
-  if (crossingStage?.stage === 'adapt' && crossingStage.crossedPackages.length > 0) {
-    return `a different entity that is not a sealed package (${codeListOf(crossingStage.crossedPackages.map((result) => result.entity))})`;
-  }
-  return 'a different entity';
-}
-
-function needDeclarationLineOf(crossingStage: CrossingStageFacts | null): string {
-  return `When the work needs a change in ${needEntityPhraseOf(crossingStage)}, do not make that change. Declare a need before you write there: `
-    + `\`${PRODUCT_NAMES.PROGRAM} need declare "<title>" --entity <key> --body-file <path>\`. The body is the body of a ticket: a numbered `
-    + '`## Acceptance` that gives the intended use, and a `## Brief`. Do not name the job: Hephaestus adds it. Then commit your work, '
-    + 'and end with the outcome `needs-declared`. When each need is settled, Hephaestus starts this stage again.';
-}
-
-/** A package whose builder refused the ticket's change: stage 1 takes the change back out of the package. */
-function refusedPackageChangeLineOf(refused: Readonly<RefusedPackageChange>): string {
-  const reason = refused.refusedReason.trim();
-  const reasonText = reason === '' ? 'It gave no reason.' : `Its reason:\n\n${reason.split('\n').map((line) => (line === '' ? '' : `  ${line}`)).join('\n')}\n`;
-  return `The builder of \`${refused.entity}\` refused the change of this ticket in that package. ${reasonText}\n  Remove each change of `
-    + `\`${refused.entity}\` from the branch. Customs sends your session back for a change of \`${refused.entity}\`.`;
-}
-
-/**
- * A builder of an entity: where it writes, the proposal its whitelist permits in stage 1, and how it declares a need for another entity. A
- * job of the root entity declares no need, since every entity consumes the root entity and each need would close a circle.
- */
-function builderEntityScopeOf(job: Readonly<Job>, facts: JobLaunchFacts): string {
-  if (job.entity === undefined) return '';
-  const { entity } = job;
-  const crossingStage = facts.crossingStage ?? null;
-  const whitelistedPackages = crossingStage?.stage === 'build' ? crossingStage.whitelistedPackages : [];
-  const proposalLines = whitelistedPackages.length === 0 ? [] : [
-    `In this stage you can also change the files of a package that the whitelist of \`${entity}\` names: ${codeListOf(whitelistedPackages)}. `
-    + 'This change is a proposal. After your report, the builder of each package builds it in its own stage, and its reviewer seals it.',
-  ];
-  const isRootEntityJob = entity === (facts.rootEntityKey ?? ROOT_ENTITY_KEY);
-  const refusedLines = crossingStage?.stage === 'build' ? (crossingStage.refusedPackageChanges ?? []).map(refusedPackageChangeLineOf) : [];
-  return placeholderBulletsOf([
-    `This job builds in the entity \`${entity}\`. Change only the files in the homes of \`${entity}\` and in its \`reach\`. Customs sends `
-    + 'your session back one time for a change to a different file, and a second such change fails the job.',
-    ...proposalLines,
-    ...refusedLines,
-    ...(isRootEntityJob ? [] : [needDeclarationLineOf(crossingStage)]),
-  ]);
-}
-
-/** The package reviewer confirms or corrects the package builder's statement, which decides whether the adapt stage runs. */
-function exposedSurfaceConfirmationLineOf(packageEntity: string, exposedSurfaceChanged: boolean): string {
-  return `The builder of \`${packageEntity}\` stated that what the package exposes ${exposedSurfaceChanged ? 'changed' : 'did not change'} `
-    + `from the proposal of stage 1. ${EXPOSED_SURFACE_DEFINITION} Compare the proposal with the branch at your HEAD, with your own fixes. `
-    + 'In your report, set `exposedSurfaceConfirmed` to true when the statement is correct, and to false when it is not correct. When it '
-    + 'is false, write in your `reviewText` what changed.';
-}
-
-/** The package reviewer's text, which can name problems in the home's files, indented under its bullet. */
-function packageReviewLineOf(homeEntity: string, packageReview: Readonly<SealedPackageReview>): string {
-  const reviewText = packageReview.reviewText.trim();
-  if (reviewText === '') return `The reviewer of \`${packageReview.entity}\` wrote no review text.`;
-  const indentedText = reviewText.split('\n').map((line) => (line === '' ? '' : `  ${line}`)).join('\n');
-  return `The reviewer of \`${packageReview.entity}\` wrote this review. Examine each problem that it gives in the files of \`${homeEntity}\`:\n\n`
-    + indentedText;
-}
-
-/** A reviewer of an entity: what it reviews and where it may fix, by the stage of a crossing ticket. */
-function reviewerEntityScopeOf(job: Readonly<Job>, crossingStage: CrossingStageFacts | null): string {
-  if (job.entity === undefined) return '';
-  const { entity } = job;
-  const fixScope = `Fix only in the files in the homes of \`${entity}\` and in its \`reach\`.`;
-  if (crossingStage?.stage === 'package-review') {
-    const home = crossingStage.homeEntity;
-    return placeholderBulletsOf([
-      `This review is stage 3 of the ticket: the package review of \`${entity}\`. The ticket belongs to the entity \`${home}\`. Review the `
-      + `change of the branch in the files of \`${entity}\` and its \`reach\`. ${fixScope}`,
-      `When you see a problem in the files of \`${home}\`, write it in your \`reviewText\`. Do not fix it, and do not file a ticket for it. `
-      + `The builder and the reviewer of \`${home}\` get your \`reviewText\`.`,
-      `After your review, Hephaestus seals the change of the ticket in \`${entity}\`. No later stage of the ticket can change it.`,
-      exposedSurfaceConfirmationLineOf(entity, crossingStage.exposedSurfaceChanged),
-    ]);
-  }
-  if (crossingStage?.stage === 'review' && crossingStage.crossedPackages.length > 0) {
-    return placeholderBulletsOf([
-      `This review is stage 5 of the ticket: the review of \`${entity}\`. ${fixScope}`,
-      `The change of the ticket in ${codeListOf(crossingStage.crossedPackages.map(({ entity: packageEntity }) => packageEntity))} is sealed. `
-      + 'Do not change the files of these packages. When the cause of a problem is in a package, write it in your `reviewText`, and claim '
-      + 'the item `does-not-hold`. The ticket then goes back to the builder of the adapt stage, which can send it back to the package.',
-      ...crossingStage.crossedPackages.map((packageReview) => packageReviewLineOf(entity, packageReview)),
-    ]);
-  }
-  return placeholderBulletsOf([`This review is of the entity \`${entity}\`. ${fixScope}`]);
-}
-
-function crossedPackageResultOf(result: Readonly<CrossedPackageResult>): string {
-  const exposed = result.exposedSurfaceChanged
-    ? 'What the package exposes changed from the proposal.'
-    : 'What the package exposes is the same as in the proposal.';
-  return [`### The package \`${result.entity}\``, '', exposed, '', result.reviewText.trim()].join('\n');
-}
-
-/**
- * Stage 4: the resumed session of stage 1 gets the adapt message alone; a fresh one, since that session cannot continue, gets it
- * before its build prompt, whose ticket holds the handoff of stage 1.
- */
-function adaptMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts, adapt: Extract<CrossingStageFacts, { stage: 'adapt' }>): string {
-  const homeEntity = job.entity ?? '';
-  const message = filledTemplateOf(promptOf('AdaptMessage.md'), {
-    opening: adapt.resumesSession
-      ? `The package stages of #${ticket.id} are complete. Your session of stage 1 continues.`
-      : `The session of stage 1 of #${ticket.id} cannot continue. You continue its work on the same branch. The ticket below holds its handoff.`,
-    ticketId:       ticket.id,
-    packageResults: adapt.crossedPackages.map(crossedPackageResultOf).join('\n\n'),
-    stageRules:     adaptStageRulesOf(homeEntity, adapt),
-    closing:        adapt.resumesSession
-      ? `Run the gates of \`${homeEntity}\` again, and end with your report.`
-      : `The build prompt of \`${homeEntity}\` follows.`,
-  }).trim();
-  return adapt.resumesSession ? message : `${message}\n\n${builderInstructionsOf(job, ticket, facts)}`;
-}
-
-/** The rules of stage 4: the sealed packages, where the builder writes, the way back to a package, and the Acceptance evidence it owns. */
-function adaptStageRulesOf(homeEntity: string, adapt: Extract<CrossingStageFacts, { stage: 'adapt' }>): string {
-  return filledTemplateOf(promptOf('AdaptStageRules.md'), {
-    homeEntity,
-    sealedPackages: codeListOf(adapt.crossedPackages.map((result) => result.entity)),
-  }).trim();
-}
-
-/**
- * A home review that did not hold sends the ticket back to stage 4. The session it resumes may not have run stage 4, since `adapt` was
- * skipped, so it is told the stage's rules after the findings.
- */
-function adaptAfterTheHomeReviewOf(ticketId: string, homeEntity: string, findingsMessage: string, adapt: Extract<CrossingStageFacts, { stage: 'adapt' }>): string {
-  return [
-    findingsMessage,
-    '',
-    `Your session continues as stage 4 of ticket #${ticketId}: adapt. The rules of this stage apply to your fix.`,
-    '',
-    adaptStageRulesOf(homeEntity, adapt),
-  ].join('\n');
-}
-
-/** What the package review wrote when it did not hold, which the package build it sent back fixes. */
-function packageReviewFindingsSectionOf(packageEntity: string, packageReviewFindings: string): string {
-  return [
-    `## Why the package build of \`${packageEntity}\` runs again`,
-    '',
-    `The package review of \`${packageEntity}\` found a claim that does not hold. Fix what does not hold. Its review follows:`,
-    '',
-    packageReviewFindings.trim(),
-  ].join('\n');
-}
-
-/** What the adapt builder wrote the package must give, when it sent the ticket back to this package build. */
-function packageReturnSectionOf(homeEntity: string, packageEntity: string, packageReturnReason: string): string {
-  const indentedReason = packageReturnReason.trim().split('\n').map((line) => (line === '' ? '' : `  ${line}`)).join('\n');
-  return [
-    `## Why the ticket is back in \`${packageEntity}\``,
-    '',
-    `In stage 4, the builder of \`${homeEntity}\` sent the ticket back to \`${packageEntity}\`. Hephaestus lifted the seal of `
-    + `\`${packageEntity}\`. The builder of \`${homeEntity}\` wrote what the package must give:`,
-    '',
-    indentedReason,
-    '',
-    `Make this change in \`${packageEntity}\`, if its constitution allows it. This ticket goes back one time only.`,
-  ].join('\n');
-}
-
-/** Stage 2: the package builder reads why the ticket came back to it, if it did, then the rules of its stage, then the build prompt of its package. */
-function packageBuildMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts, packageBuild: Extract<CrossingStageFacts, { stage: 'package-build' }>): string {
-  const packageEntity = job.entity ?? '';
-  const stageRules = filledTemplateOf(promptOf('PackageBuildPrompt.md'), {
-    ticketId:                 ticket.id,
-    ticketBranch:             ticket.branch,
-    target:                   job.target ?? '',
-    homeEntity:               packageBuild.homeEntity,
-    packageEntity,
-    exposedSurfaceDefinition: EXPOSED_SURFACE_DEFINITION,
-  }).trim();
-  const packageReturn = packageBuild.packageReturnReason === undefined
-    ? ''
-    : `${packageReturnSectionOf(packageBuild.homeEntity, packageEntity, packageBuild.packageReturnReason)}\n\n`;
-  const packageReviewFindings = packageBuild.packageReviewFindings === undefined
-    ? ''
-    : `${packageReviewFindingsSectionOf(packageEntity, packageBuild.packageReviewFindings)}\n\n`;
-  return `${packageReturn}${packageReviewFindings}${stageRules}\n\n${builderInstructionsOf(job, ticket, facts)}`;
 }
 
 /** Where a session at the root of a folder tracker's worktree finds its project, since its ticket names paths from the project's folder. */
@@ -562,7 +255,6 @@ function builderInstructionsOf(job: Readonly<Job>, ticket: LaunchTicket, facts: 
     callBudget:     String(DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET),
     program:        PRODUCT_NAMES.PROGRAM,
     sandboxRefusal: CONFINEMENT_WORDING[facts.confinement].sandboxRefusal,
-    entityScope:    builderEntityScopeOf(job, facts),
   }) + ticketDocumentsSectionOf(ticket);
 }
 
@@ -583,20 +275,18 @@ function reviewerInstructionsOf(job: Readonly<Job>, ticket: LaunchTicket, facts:
     program:        PRODUCT_NAMES.PROGRAM,
     mergeApprovalStep,
     sandboxRefusal: CONFINEMENT_WORDING[facts.confinement].sandboxRefusal,
-    reviewScope:    reviewerEntityScopeOf(job, facts.crossingStage ?? null),
   }) + ticketDocumentsSectionOf(ticket);
 }
 
 /**
- * The ticket's builder or reviewer resumed into the Airlock is told the conflict or the red gate on the merged tree; a package's builder
- * resolving its part of a crossing ticket's conflict is told to leave the merge open. A fresh agent in place of a session that could not
- * resume first reads its role's instruction files, the ticket, its Handoff and Review; a resumed session read them at its own launch.
+ * The ticket's builder or reviewer resumed into the Airlock is told the conflict or the red gate on the merged tree. A fresh agent in place of a
+ * session that could not resume first reads its role's instruction files, the ticket, its Handoff and Review; a resumed session read them at its own
+ * launch.
  */
 function airlockAgentMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts, airlock: AirlockFacts, promptFills: PromptFills): string {
   const role = job.role ?? job.kind;
-  const conflictTemplate = airlock.leavesTheMergeOpen === true ? 'AirlockOpenMergeMessage.md' : 'AirlockConflictMessage.md';
   const task = airlock.phase === 'resolving' || airlock.redHandoff === null
-    ? filledTemplateOf(readFileSync(resourceFilePathOf('prompts', conflictTemplate), 'utf8'), {
+    ? filledTemplateOf(readFileSync(resourceFilePathOf('prompts', 'AirlockConflictMessage.md'), 'utf8'), {
       ticketId:        ticket.id,
       role,
       jobId:           job.id,
@@ -719,29 +409,6 @@ function reviewFindingsMessageOf(ticketId: string, facts: Readonly<ReviewFinding
   ].join('\n');
 }
 
-function settledNeedLineOf(need: Readonly<NeedsSettledFacts['needs'][number]>): string {
-  const ticket = need.ticketId === null ? 'no ticket: User decided it' : `#${need.ticketId}, ${need.status ?? 'gone'}`;
-  return `- ${need.entity}: ${need.title} (${ticket})`;
-}
-
-/**
- * The first line of a build that runs its stage again once the needs the stage declared are settled: the resumed session continues, and a
- * fresh session gets it before its build prompt, as the notes of the session before it.
- */
-function needsSettledMessageOf(ticketId: string, facts: Readonly<NeedsSettledFacts>): string {
-  const opening = facts.resumesSession
-    ? `The needs that you declared for #${ticketId} are settled. Your session continues.`
-    : `An earlier session of #${ticketId} declared needs in other entities. They are settled now. The commits of that session are on your branch.`;
-  return [
-    opening,
-    '',
-    ...facts.needs.map(settledNeedLineOf),
-    '',
-    `Before you continue the work, merge \`${facts.lineBranch}\` into your branch: \`git merge --no-edit ${facts.lineBranch}\`. If a conflict occurs, `
-    + 'resolve it and commit the merge. Then continue the work of the ticket and end with your report.',
-  ].join('\n');
-}
-
 type SessionConfinement = JobLaunchFacts['confinement'];
 
 type PipelineAgentFacts = NonNullable<JobLaunchFacts['pipelineAgent']>;
@@ -786,19 +453,6 @@ function pipelineBlockOf(pipeline: Readonly<Pipeline>): string {
   return PipelineAgentWording.fencedBlockOf(JSON.stringify(pipeline, null, 2), 'json');
 }
 
-/** The session's own part of the record: the forge's, or its entity's, which holds nothing until the session records into it. */
-function levelPartOf(setup: Readonly<PipelineSetup>, entityKey: string | null): Pick<PipelineSetup, 'findings' | 'questions' | 'constitution'> {
-  if (entityKey === null) return setup;
-  const parts = setup.entities ?? {};
-  return (Object.hasOwn(parts, entityKey) ? parts[entityKey] : undefined) ?? { findings: [], questions: [], constitution: null };
-}
-
-/** For the session of one entity: what it works on, and what it must not change. */
-function entityLevelLineOf(entityKey: string): string {
-  return `This session works on the entity ${entityKey} only. The findings, questions and constitution below are of this entity. `
-    + `Propose edits only of the fields entity:${entityKey}/<field>. Another session works on each other entity.`;
-}
-
 /** The record as the agent reads it in its first message: a fresh session in place of a replaced one starts from it. */
 function setupFactsTextOf(facts: PipelineAgentFacts): string {
   const { setup } = facts;
@@ -809,13 +463,11 @@ function setupFactsTextOf(facts: PipelineAgentFacts): string {
   } else {
     const stepStates = Object.entries(setup.stepStates).map(([step, state]) => `${step} ${state}`).join(', ');
     const edits = setup.edits.map((edit) => `- ${edit.editId} by ${edit.by}, ${edit.field}: ${edit.summary}${edit.undone ? ' (undone)' : ''}`);
-    const part = levelPartOf(setup, facts.entity);
     sections.push(
       `Setup ${setup.setupId}, mode ${setup.mode}. The current step is ${setup.currentStep}. Steps: ${stepStates}.`,
-      ...(facts.entity === null ? [] : [entityLevelLineOf(facts.entity)]),
-      `### Findings\n\n${part.findings.length === 0 ? 'None yet.' : part.findings.map(findingLineOf).join('\n')}`,
-      `### Questions\n\n${part.questions.length === 0 ? 'None yet.' : part.questions.flatMap(questionLinesOf).join('\n')}`,
-      `### Constitution\n\n${constitutionLinesOf(part.constitution).join('\n\n')}`,
+      `### Findings\n\n${setup.findings.length === 0 ? 'None yet.' : setup.findings.map(findingLineOf).join('\n')}`,
+      `### Questions\n\n${setup.questions.length === 0 ? 'None yet.' : setup.questions.flatMap(questionLinesOf).join('\n')}`,
+      `### Constitution\n\n${constitutionLinesOf(setup.constitution).join('\n\n')}`,
       `### Draft pipeline\n\n${setup.draft === null ? 'No draft yet.' : `Revision ${setup.draftRevision}.\n\n${pipelineBlockOf(setup.draft)}`}`,
       `### Edits\n\n${edits.length === 0 ? 'None yet.' : edits.join('\n')}`,
     );
@@ -827,12 +479,6 @@ function setupFactsTextOf(facts: PipelineAgentFacts): string {
     sections.push(`### Gate history, newest last\n\n${facts.gateHistory.length === 0 ? 'None recorded.' : facts.gateHistory.join('\n')}`);
   }
   return sections.join('\n\n');
-}
-
-/** At a proto-track the session proposes that track's fields alone; it follows the record's facts, empty at the board or an entity. */
-function trackLevelTextOf(facts: PipelineAgentFacts): string {
-  if (facts.track === null) return '';
-  return `\n\n${filledTemplateOf(promptOf('PipelineAgentTrackLevel.md'), { trackKey: facts.track.epicKey, trackTitle: facts.track.title }).trim()}`;
 }
 
 /**
@@ -853,7 +499,6 @@ function pipelineAgentTextOf(
     pipelineAgentLimits: CONFINEMENT_WORDING[confinement].pipelineAgentLimits,
     lineGrammar:         LINE_GRAMMAR_WORDING[facts.lineGrammar],
     setupFacts:          setupFactsTextOf(facts),
-    trackLevel:          trackLevelTextOf(facts),
     stepInstructions:    PipelineAgentWording.stepInstructionsOf(facts.mode, facts.setup?.currentStep ?? 'research', promptFills),
   });
   return { firstMessage: `${facts.firstLine}\n\n${procedure}`, roleBrief: filledTemplateOf(instructions, fills) };
@@ -881,34 +526,13 @@ function launchTextOf(job: Readonly<Job>, unfilledFacts: JobLaunchFacts, promptF
     return { firstMessage: airlockAgentMessageOf(job, ticket, facts, facts.airlock, promptFills), roleBrief };
   }
   if (job.kind === 'review' && ticket !== undefined) {
-    // Merge approval is once per ticket, at its end: a package review of stage 3 does not merge the target in.
-    const approvesTheMerge = facts.mergeApprovalIsOn === true && facts.crossingStage?.stage !== 'package-review';
-    const mergeApprovalStep = approvesTheMerge && job.target !== null ? mergeApprovalStepOf(job.target, ticket.branch) : '';
+    const mergeApprovalStep = facts.mergeApprovalIsOn === true && job.target !== null ? mergeApprovalStepOf(job.target, ticket.branch) : '';
     return { firstMessage: reviewerInstructionsOf(job, ticket, facts, mergeApprovalStep), roleBrief };
   }
   if (job.kind !== 'build' || ticket === undefined) return { firstMessage: `Job ${job.id}: work as the ${job.role ?? job.kind} on ${subject}, attempt ${job.attempt}.`, roleBrief };
-  const needsSettled = facts.needsSettled ?? null;
-  if (needsSettled?.resumesSession === true) return { firstMessage: needsSettledMessageOf(ticket.id, needsSettled), roleBrief };
-  if (needsSettled !== null) {
-    return { firstMessage: `${needsSettledMessageOf(ticket.id, needsSettled)}\n\n${freshBuilderMessageOf(job, ticket, facts, true)}`, roleBrief };
-  }
   const reviewFindings = facts.reviewFindings ?? null;
-  const crossingStage = facts.crossingStage ?? null;
-  if (reviewFindings !== null && crossingStage?.stage === 'adapt') {
-    return { firstMessage: adaptAfterTheHomeReviewOf(ticket.id, job.entity ?? '', reviewFindingsMessageOf(ticket.id, reviewFindings), crossingStage), roleBrief };
-  }
   if (reviewFindings !== null) return { firstMessage: reviewFindingsMessageOf(ticket.id, reviewFindings), roleBrief };
-  return { firstMessage: freshBuilderMessageOf(job, ticket, facts, false), roleBrief };
-}
-
-/** A builder's message by the stage of its ticket; after settled needs no earlier session continues, so an adapt stage starts fresh too. */
-function freshBuilderMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts, afterSettledNeeds: boolean): string {
-  const crossingStage = facts.crossingStage ?? null;
-  if (crossingStage?.stage === 'adapt') {
-    return adaptMessageOf(job, ticket, facts, afterSettledNeeds ? { ...crossingStage, resumesSession: false } : crossingStage);
-  }
-  if (crossingStage?.stage === 'package-build') return packageBuildMessageOf(job, ticket, facts, crossingStage);
-  return builderInstructionsOf(job, ticket, facts);
+  return { firstMessage: builderInstructionsOf(job, ticket, facts), roleBrief };
 }
 
 function windDownMessage(): string {
@@ -967,65 +591,8 @@ function launchTextWithEarlierSessionNoteOf(job: Readonly<Job>, facts: JobLaunch
   return { ...text, firstMessage: `${opening}\n\n${text.firstMessage}` };
 }
 
-/** The proposal of the crossing ticket as a fenced diff, which a diff's own backtick fences cannot close. */
-function proposalBlockOf(proposal: string): string {
-  if (proposal.trim() === '') return 'Git could not show the proposal. Read it on the branch of the ticket.';
-  return ['~~~~diff', proposal.trimEnd(), '~~~~'].join('\n');
-}
-
-/** The need's ticket of a package change that User turned into a need: what the package must hold, why, and the proposal. */
-function packageNeedWordingOf(facts: PackageNeedFacts): PackageNeedWording {
-  const cause = facts.cause === 'package-refused'
-    ? `The builder of \`${facts.packageEntity}\` refused this change, because the constitution of the package forbids it. Its reason:\n\n`
-      + `${(facts.refusedReason ?? '').trim() === '' ? '(no reason given)' : (facts.refusedReason ?? '').trim()}`
-    : `\`${facts.packageEntity}\` left the whitelist of \`${facts.homeEntity}\` while the ticket crossed into it.`;
-  return {
-    title: `Change ${facts.packageEntity} for #${facts.ticketId} of ${facts.homeEntity}`,
-    body:  [
-      '## Acceptance',
-      '',
-      `A1. \`${facts.packageEntity}\` holds the change that ticket #${facts.ticketId} of \`${facts.homeEntity}\` proposed for it, as far as `
-      + `the constitution of \`${facts.packageEntity}\` permits.`,
-      '',
-      '## Brief',
-      '',
-      `Ticket #${facts.ticketId} of \`${facts.homeEntity}\` proposed a change of \`${facts.packageEntity}\`. ${cause}`,
-      '',
-      `User turned the change into this ticket. Ticket #${facts.ticketId} waits for it. The proposal, from the branch \`${facts.ticketBranch}\`:`,
-      '',
-      proposalBlockOf(facts.proposal),
-      '',
-    ].join('\n'),
-  };
-}
-
-/** The fix ticket of a dependent that a crossing ticket's package change breaks: bring the dependent in line with the change. */
-function dependentFixWordingOf(facts: DependentFixFacts): DependentFixWording {
-  return {
-    title: `Fix ${facts.dependentEntity} for the change of ${facts.packageEntity} in #${facts.ticketId}`,
-    body:  [
-      '## Acceptance',
-      '',
-      `A1. The gates of \`${facts.dependentEntity}\` pass with the change of \`${facts.packageEntity}\` that ticket #${facts.ticketId} makes.`,
-      '',
-      '## Brief',
-      '',
-      `Ticket #${facts.ticketId} of \`${facts.homeEntity}\` changes \`${facts.packageEntity}\`. The change breaks \`${facts.dependentEntity}\`: `
-      + `a gate of \`${facts.dependentEntity}\` is red with it. User filed this ticket on the track \`${facts.track}\` with ticket `
-      + `#${facts.ticketId}. This ticket waits on it and starts from the branch of the track, which holds the change. The merge of the track `
-      + 'to main lands both tickets on the main line together.',
-      '',
-      `Change only \`${facts.dependentEntity}\`. Do not change \`${facts.packageEntity}\`. The change is on the branch \`${facts.ticketBranch}\`.`,
-      '',
-    ].join('\n'),
-    crossingTrackTitle: `Crossing of #${facts.ticketId}`,
-  };
-}
-
 export const HephaestusWording = Object.freeze({
   decisionWordingOf,
-  packageNeedWordingOf,
-  dependentFixWordingOf,
   launchTextOf: launchTextWithEarlierSessionNoteOf,
   assistantChatTextOf,
   windDownMessage,

@@ -33,16 +33,12 @@ export function boardFactsOf(board: Board): PageBoardFacts {
 
   const tickets = board.tickets().map((ticket): PageTicketFacts => {
     const ownRow = board.ownRowOf(ticket.frontmatter.id);
-    const { entity } = ticket.frontmatter;
-    const stage = ownRow?.stage;
     return {
       ticketId:           ticket.frontmatter.id,
       ownRowPosition:     positionOf(ownRow, rowPositions),
       reviewBarPositions: board.reviewBarsOf(ticket.frontmatter.id).flatMap((bar) => positionOf(bar, rowPositions) ?? []),
       displayState:       board.ticketDisplayStateOf(ticket),
       waitingOnTicketIds: board.waitingOnOf(ticket),
-      ...entity === undefined ? {} : { entity },
-      ...stage === undefined ? {} : { stage: { ...stage } },
     };
   });
 

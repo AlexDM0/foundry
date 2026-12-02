@@ -28,7 +28,7 @@ export interface WhereItLandsModel {
   readonly choice:         BoardTicketLineChoiceDocument;
   readonly proposal:       TrackProposalBoxModel | null;
   readonly existingTracks: readonly ExistingTrackChoice[];
-  /** Only a forge with a readable pipeline and no entities runs a proto-track. */
+  /** Only a forge with a readable pipeline runs a proto-track. */
   readonly protoIsOffered: boolean;
   /** The forge offers `ticket-ready`, so Make ready shows beside Save. */
   readonly readies:        boolean;

@@ -5,14 +5,12 @@
 import { existsSync }              from 'node:fs';
 import type { Job }                from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }          from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }           from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { DecisionDraft }      from '../../domain/tracker-model/@types/PlaybookStep.ts';
 import type { Board }              from '../../domain/tracker-model/Board.ts';
 import { CustomsAgentConfigCheck } from '../lifecycle/CustomsAgentConfigCheck.ts';
 import type { BoardTransaction }   from '../tracker/BoardTransaction.ts';
 import type { HoldContext }        from './@types/HoldContext.ts';
 import type { JobLaunchContext }   from './@types/JobLaunchContext.ts';
-import { JobPipelines }            from './JobPipelines.ts';
 import { WorktreeJobs }            from './WorktreeJobs.ts';
 
 const AGENT_CONFIG_DECISION = 'branch-touches-agent-config';
@@ -45,19 +43,17 @@ function agentConfigHitIsSettled(board: Board, ticketId: string): boolean {
 
 /**
  * The agent-configuration check before every launch on a branch, resumes included: the tickets of live worktree jobs whose branch past
- * its target, or whose worktree, changes agent configuration, and those with the decision still open. On a pipeline with entities, every
- * entity home is protected too. Read outside the lock.
+ * its target, or whose worktree, changes agent configuration, and those with the decision still open. Read outside the lock.
  */
-function ticketIdsTouchingAgentConfigOf(context: JobLaunchContext, jobs: readonly Readonly<Job>[], pipeline: Readonly<Pipeline> | null = null): string[] {
+function ticketIdsTouchingAgentConfigOf(context: JobLaunchContext, jobs: readonly Readonly<Job>[]): string[] {
   const { projectPrefix } = WorktreeJobs.projectLocationOfContext(context);
-  const entityHomes = JobPipelines.entityHomesOf(pipeline);
   return jobs.filter(WorktreeJobs.isWorktreeJob).filter((job) => {
     const worktree = WorktreeJobs.worktreeOf(context.workspace, job);
     if (!existsSync(worktree)) return false;
     const target = job.target ?? context.mainLine;
     const { configurationNames } = context.agentAdapter;
     return CustomsAgentConfigCheck.agentConfigTouchedBeforeLaunch(
-      worktree, target, configurationNames, context.platformPorts.dataFolders, projectPrefix, entityHomes,
+      worktree, target, configurationNames, context.platformPorts.dataFolders, projectPrefix,
     ).verdict === 'refused';
   }).map(WorktreeJobs.ticketIdOf);
 }

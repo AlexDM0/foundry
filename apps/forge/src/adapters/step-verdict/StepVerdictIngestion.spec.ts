@@ -23,16 +23,15 @@ const verdictFilePath = (): string => join(scratchDirectory, 'gate-1-verdict.jso
 const reading = (): ReturnType<StepVerdictIngestion['read']> => new StepVerdictIngestion(verdictFilePath()).read();
 
 const GATE_VERDICT: StepVerdict = {
-  treeId:            'example-tree',
-  phase:             'build',
-  phaseHash:         'example-phase-hash',
-  entityPhaseHashes: { shop: 'shop-phase-hash' },
-  outcome:           'failed',
-  output:            'one test failed\n',
-  exitCode:          1,
-  cacheReport:       'partial',
-  stepRun:           {
-    stepKind: 'gate', stepName: 'tests', entity: 'shop', runMilliseconds: 1200, ending: 'failed'
+  treeId:      'example-tree',
+  phase:       'build',
+  phaseHash:   'example-phase-hash',
+  outcome:     'failed',
+  output:      'one test failed\n',
+  exitCode:    1,
+  cacheReport: 'partial',
+  stepRun:     {
+    stepKind: 'gate', stepName: 'tests', runMilliseconds: 1200, ending: 'failed'
   },
 };
 
@@ -81,7 +80,6 @@ test.each<[string, Record<string, unknown>, StepVerdictProblem]>([
   ['treeId', { treeId: null }, { code: 'field-is-not', field: 'treeId', expected: 'text' }],
   ['phase', { phase: 'deploy' }, { code: 'field-is-not', field: 'phase', expected: 'a-gate-phase' }],
   ['phaseHash', { phaseHash: 3 }, { code: 'field-is-not', field: 'phaseHash', expected: 'text' }],
-  ['entityPhaseHashes', { entityPhaseHashes: { shop: 1 } }, { code: 'field-is-not', field: 'entityPhaseHashes', expected: 'a-record-of-phase-hashes' }],
   ['outcome', { outcome: 'red' }, { code: 'field-is-not', field: 'outcome', expected: 'a-step-outcome' }],
   ['output', { output: ['line'] }, { code: 'field-is-not', field: 'output', expected: 'text' }],
   ['exitCode', { exitCode: '1' }, { code: 'field-is-not', field: 'exitCode', expected: 'an-exit-code-or-null' }],

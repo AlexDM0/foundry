@@ -31,16 +31,7 @@ function writeStored(filePath: string, caseText: string, stored: string | null):
   else mkdirSync(filePath);
 }
 
-/** Not a stored text: the reason of a pipeline with entities in a tracker in a folder, as the tracker's read builds it. */
-const ENTITIES_IN_A_FOLDER_CASE = 'entitiesInAFolderReadingOf';
-
 test.each(frozenProblems)('$case', ({ case: caseText, stored, sentence }) => {
-  if (caseText.includes(ENTITIES_IN_A_FOLDER_CASE)) {
-    const entitiesInAFolder = PipelineFile.entitiesInAFolderReadingOf('apps/web');
-    if (entitiesInAFolder.verdict !== 'malformed') throw new Error(`expected a malformed reading, read ${entitiesInAFolder.verdict}`);
-    expect(PipelineProblemWording.sentenceOf(entitiesInAFolder.problem)).toBe(sentence);
-    return;
-  }
   scratchDirectory = createScratchDirectory('frozen-pipeline-problems');
   const filePath = join(scratchDirectory, 'pipeline.json');
   writeStored(filePath, caseText, stored);

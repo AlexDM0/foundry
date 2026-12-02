@@ -1,16 +1,16 @@
 /**
  * The product owner's close of its intake: the drafts its intake chain filed are submitted, or in the spec-then-plan route each complete
- * one opens its spec and plan, with work outside an entity refused before the job moves.
+ * one opens its spec and plan.
  */
-import type { JobChanged }               from './@types/BoardChanges.ts';
-import type { TicketWritingRoute }       from './@types/Pipeline.ts';
-import type { ReadinessGap, Ticket }     from './@types/Ticket.ts';
-import type { BoardRecords }             from './BoardRecords.ts';
-import type { JobControls }              from './JobControls.ts';
-import type { Jobs }                     from './Jobs.ts';
-import type { TicketDocuments }          from './TicketDocuments.ts';
-import type { TicketMoves, WorkFilesOf } from './TicketMoves.ts';
-import { DEFAULT_TICKET_WRITING_ROUTE }  from './constants/PipelineDefaults.ts';
+import type { JobChanged }              from './@types/BoardChanges.ts';
+import type { TicketWritingRoute }      from './@types/Pipeline.ts';
+import type { ReadinessGap, Ticket }    from './@types/Ticket.ts';
+import type { BoardRecords }            from './BoardRecords.ts';
+import type { JobControls }             from './JobControls.ts';
+import type { Jobs }                    from './Jobs.ts';
+import type { TicketDocuments }         from './TicketDocuments.ts';
+import type { TicketMoves }             from './TicketMoves.ts';
+import { DEFAULT_TICKET_WRITING_ROUTE } from './constants/PipelineDefaults.ts';
 
 export class IntakeCloses {
   constructor(
@@ -22,31 +22,26 @@ export class IntakeCloses {
   ) {}
 
   /**
-   * The product owner's close submits every draft its intake chain filed: readied, or ready for review when ticket review is on. Work
-   * outside an entity is refused before the job moves, so a corrected retry can still close. In the spec-then-plan `route` a complete draft
-   * opens its spec and plan, which ready it; on a forge with entities one without an entity is refused there too, as nothing could ready it.
+   * The product owner's close submits every draft its intake chain filed: readied, or ready for review when ticket review is on. In the
+   * spec-then-plan `route` a complete draft opens its spec and plan, which ready it.
    */
   closeIntake(
     jobId: string,
     proposedDraftSets: readonly (readonly string[])[],
     readinessGapsOf: (body: string) => readonly ReadinessGap[],
     at: string,
-    workFilesOf?: WorkFilesOf,
     route: TicketWritingRoute = DEFAULT_TICKET_WRITING_ROUTE,
   ): JobChanged {
     if (route === 'spec-then-plan') {
       const completeDrafts = this.draftsFiledByIntakeOf(jobId)
         .filter((ticket) => ticket.frontmatter.status === 'draft' && readinessGapsOf(ticket.body).length === 0);
-      this.ticketMoves.refuseASubmitWithoutAnEntity(completeDrafts, false, readinessGapsOf);
       const closed = this.jobControls.closeIntake(jobId, proposedDraftSets, at);
       const opened = completeDrafts.flatMap((ticket) => this.ticketDocumentRules.open(ticket.frontmatter.id, at).logged);
       return { job: closed.job, logged: [...closed.logged, ...opened] };
     }
-    const drafts = this.draftsFiledByIntakeOf(jobId);
-    if (workFilesOf !== undefined) this.ticketMoves.refuseWorkOutsideTheEntityOfCompleteTickets(drafts, readinessGapsOf, workFilesOf);
     const closed    = this.jobControls.closeIntake(jobId, proposedDraftSets, at);
     const draftIds  = this.draftsFiledByIntakeOf(jobId).map((ticket) => ticket.frontmatter.id);
-    const submitted = draftIds.length === 0 ? [] : this.ticketMoves.submitDraftTickets(draftIds, this.records.ticketReviewIsOn(), readinessGapsOf, at, workFilesOf).logged;
+    const submitted = draftIds.length === 0 ? [] : this.ticketMoves.submitDraftTickets(draftIds, this.records.ticketReviewIsOn(), readinessGapsOf, at).logged;
     return { job: closed.job, logged: [...closed.logged, ...submitted] };
   }
 

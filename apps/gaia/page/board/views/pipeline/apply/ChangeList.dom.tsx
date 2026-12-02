@@ -26,7 +26,7 @@ const CHANGES: readonly BoardPipelineChangeDocument[] = [
 
 const EDITS: readonly BoardSetupEditDocument[] = [
   {
-    editId: 'E1', by: 'agent', field: 'gate:typecheck', summary: 'Example: typecheck runs in the merge phase only.', undone: false, batch: null,
+    editId: 'E1', by: 'agent', field: 'gate:typecheck', summary: 'Example: typecheck runs in the merge phase only.', undone: false,
   },
 ];
 
@@ -42,7 +42,7 @@ describe('the change list', () => {
     controls.answerNextWith({ verdict: 'refused', refusal: 'Example refusal: the draft moved.' });
     await clickSettled(screen.getByRole('button', { name: 'Undo the change to typecheck' }));
     expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-undo', setupId: 'S1', editId: 'E1', wholeBatch: false
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-undo', setupId: 'S1', editId: 'E1'
     }]);
     expect(screen.getByRole('status').textContent).toBe('Example refusal: the draft moved.');
   });

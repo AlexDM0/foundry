@@ -105,7 +105,7 @@ describe('boardOf, on the board of a forge at work', () => {
       reviewRound:                     null,
       isRepeatReview:                  false,
     });
-    const draftOfferKinds = ['ticket-hold', 'ticket-park', 'ticket-network', 'ticket-priority', 'ticket-track-set'];
+    const draftOfferKinds = ['ticket-ready', 'ticket-hold', 'ticket-park', 'ticket-network', 'ticket-priority', 'ticket-track-set'];
     expect(draftTicket?.offers.kinds).toHaveLength(draftOfferKinds.length);
     expect(draftTicket?.offers).toEqual({ kinds: expect.arrayContaining(draftOfferKinds), priorityChoices: ['high', 'low'] });
     expect(draftTicket).toMatchObject({ track: null, trackMerge: null, trackProposal: null });
@@ -157,14 +157,11 @@ describe('boardOf, on the board of a forge at work', () => {
     expect(limits.defaultTicketWritingRoute).toBe('one-ticket');
   });
 
-  test('keeps the applied pipeline with each entity\'s effective pipeline', async () => {
+  test('keeps the applied pipeline with its application', async () => {
     const { pipeline } = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument()));
     if (pipeline.applied.readingVerdict !== 'readable') throw new Error('The recorded pipeline is readable.');
-    expect(Object.keys(pipeline.applied.entityPipelines)).toEqual(['web', 'api']);
     expect(pipeline.applied.application).toMatchObject({ appliedRevision: 1 });
-    expect(pipeline.applied.pipeline.entities?.['web']).toMatchObject({
-      kind: 'app', home: ['/apps/web'], whitelist: [], concurrency: null
-    });
+    expect(pipeline.applied.pipeline.gates.map(({ name }) => name)).toEqual(['unit']);
   });
 
   test('reads the Assistant\'s switch from the stored pipeline as the forge served it: off once switched off, the key gone, and on once switched on again', async () => {
@@ -181,45 +178,21 @@ describe('boardOf, on the board of a forge at work', () => {
     expect(boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, withoutPipeline)).assistantIsOn).toBe(false);
   });
 
-  test('keeps the entities draft: each entity\'s effective pipeline and dependents, its refusals with their row and typed fix', async () => {
-    const { setup } = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument())).pipeline;
-    expect(Object.keys(setup?.draftEntities ?? {})).toEqual(['web', 'api']);
-    expect(setup?.draftEntities['web']).toEqual({
-      effectivePipeline: expect.objectContaining({
-        gates: [{
-          name: 'unit', run: 'echo Example gate passed', fix: null, runsIn: null, network: [], writes: []
-        }]
-      }),
-      dependentEntityKeys: [],
-    });
-    expect(setup?.entityRefusals).toEqual([{
-      reason:     'equal-homes',
-      entityKeys: ['web', 'api'],
-      shownOn:    'api',
-      sentence:   'Pipeline setup S2\'s draft cannot be stored as it is: the entities web, api share the home "/apps/web". Continue and Apply wait until it is fixed.',
-      fix:        {
-        label: 'Remove apps/web from api',
-        edits: [{ target: 'entity', entityKey: 'api', value: { kind: 'app', home: ['/apps/api'], summary: null } }],
-      },
-    }]);
-  });
-
   test('keeps the Apply refusal the forge serves, its code, fields and sentence unchanged', async () => {
     const { setup } = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument())).pipeline;
     expect(setup?.applyRefusal).toEqual({
-      code:     'entity-refusals-stand',
-      fields:   { setupId: 'S2', reasons: ['equal-homes'] },
-      sentence: expect.stringMatching(/^Pipeline setup S2's draft still holds 1 entity refusal \(equal-homes\)/),
+      code:     'setup-question-open',
+      fields:   expect.objectContaining({ setupId: 'S2' }),
+      sentence: expect.stringMatching(/^Pipeline setup S2/),
     });
     expect(setup?.record.stepStates).toEqual({
-      agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'done', apply: 'not-started', entities: 'done'
+      agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'done', apply: 'not-started'
     });
   });
 
-  test('keeps each step line\'s newest run time with its entity, kind, name, phase and ending', async () => {
+  test('keeps each step line\'s newest run time with its kind, name, phase and ending', async () => {
     const { pipeline } = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument()));
     expect(pipeline.stepRunTimes).toEqual([{
-      entity:          'web',
       stepKind:        'gate',
       stepName:        'unit',
       phase:           'build',
@@ -252,7 +225,7 @@ describe('boardOf, on a forge\'s agent', () => {
       ],
       toolsListed: false,
       tools:       [{
-        name: 'git', path: expect.any(String), approved: true, usedBy: [{ kind: 'every-job', name: null, entity: null }]
+        name: 'git', path: expect.any(String), approved: true, usedBy: [{ kind: 'every-job', name: null }]
       }],
     });
     const record = board.pipeline.setup?.record;
@@ -293,10 +266,10 @@ describe('boardOf, on a document Gaia cannot read', () => {
     const document = await boardAtWorkDocument();
     delete recordAt(document, ['today'])['calendarDate'];
     delete document['openDecisionIds'];
-    delete recordAt(document, ['pipelineSetup', 'entityRefusals', 0])['shownOn'];
+    delete recordAt(document, ['pipelineSetup', 'record'])['currentStep'];
     expect(INGESTION.boardOf(RECORDED_TRACKER_ID, document)).toEqual({
       board:  null,
-      reason: { invalidKeys: ['pipelineSetup.entityRefusals[0].shownOn', 'today.calendarDate', 'openDecisionIds'] },
+      reason: { invalidKeys: ['pipelineSetup.record.currentStep', 'today.calendarDate', 'openDecisionIds'] },
     });
   });
 

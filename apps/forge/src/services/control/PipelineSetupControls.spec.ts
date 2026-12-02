@@ -3,12 +3,10 @@
  * draft edit is checked against the revision User saw and the `pipeline.json` validator; a start with a billing and an advise launch the agent, and
  * every move that changes the record messages it in the same hold with what changed.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { describe, expect, test } from 'bun:test';
 
 import type { UnreadablePipelineReading }                         from '../../adapters/pipeline/PipelineFile.ts';
-import { PipelineSetupFile }                                      from '../../adapters/pipeline/PipelineSetupFile.ts';
 import type { Pipeline }                                          from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { MainConstitution, PipelineSetup }                   from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import { BoardRefusal }                                           from '../../domain/tracker-model/BoardRefusal.ts';
@@ -18,15 +16,10 @@ import { boardFixture, type BoardFixture }                        from '../../te
 import { ECHOED_CONTROL_CONTEXT, echoedControlContextWith }       from '../../testing/EchoedControlContext.ts';
 import { EXAMPLE_PIPELINE_AGENT }                                 from '../../testing/ExamplePipelineAgent.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS }   from '../../testing/FixtureRecordAllocation.ts';
-import { LIVE_HOLDERS_LOCK_TAKER }                                from '../../testing/LockTakers.ts';
 import type { RecordedGitStep }                                   from '../../testing/RecordedGit.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../testing/RecordedGit.ts';
-import { createScratchDirectory, removeScratchDirectory }         from '../../testing/ScratchWorkspace.ts';
 import { testWhenGitIsRecorded }                                  from '../../testing/ToolGuard.ts';
-import { writeReadableTracker }                                   from '../../testing/TrackerFileFixtures.ts';
 import type { BoardTransaction }                                  from '../tracker/BoardTransaction.ts';
-import { localStoreLayoutOf }                                     from '../tracker/LocalStoreLayout.ts';
-import { writeTracker }                                           from '../tracker/TrackerPipeline.ts';
 import { workspacePathsFor }                                      from '../tracker/Workspace.ts';
 import { ControlService }                                         from './ControlService.ts';
 
@@ -69,15 +62,6 @@ function apply(fixture: BoardFixture, command: ControlCommand): unknown {
 function thrownBy(attempt: () => unknown): unknown {
   try {
     attempt();
-  } catch (error) {
-    return error;
-  }
-  throw new Error('the command was not refused');
-}
-
-async function rejectionOf(attempt: () => Promise<unknown>): Promise<unknown> {
-  try {
-    await attempt();
   } catch (error) {
     return error;
   }
@@ -167,13 +151,7 @@ const MALFORMED_COMMANDS: readonly [string, Record<string, unknown>][] = [
   ['edits[0].value', {
     kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: [{ target: 'approval', approval: 'merge', value: 'on' }]
   }],
-  ['isACopy', {
-    kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: [{ target: 'approval', approval: 'merge', value: true }], isACopy: 'yes'
-  }],
   ['editId', { kind: 'pipeline-draft-undo', setupId: 'S1' }],
-  ['wholeBatch', {
-    kind: 'pipeline-draft-undo', setupId: 'S1', editId: 'E1', wholeBatch: 'yes'
-  }],
   ['setupId', { kind: 'pipeline-draft-discard', setupId: '  ' }],
   ['draftRevision', { kind: 'pipeline-apply', setupId: 'S1', resumesBoard: false }],
   ['resumesBoard', {
@@ -269,44 +247,6 @@ describe('a draft edit', () => {
     ]);
   });
 
-  test('a forge without entities never stores a batch: a copy is refused and the record file stays byte for byte', async () => {
-    const workspace = workspacePathsFor(createScratchDirectory('pipeline-setup-copy'));
-    try {
-      mkdirSync(localStoreLayoutOf(workspace).ticketRecordsFolder, { recursive: true });
-      writeReadableTracker(workspace);
-      const setup = boardAtDesign().board.pipelineSetup();
-      if (setup === null) throw new Error('no setup record is open');
-      writeFileSync(localStoreLayoutOf(workspace).pipelineSetupRecordPath, PipelineSetupFile.contentsOf(setup));
-      const storedRecord = readFileSync(localStoreLayoutOf(workspace).pipelineSetupRecordPath, 'utf8');
-
-      const failure = await rejectionOf(() => writeTracker({
-        lockTaker: LIVE_HOLDERS_LOCK_TAKER,
-        workspace,
-        at:        CHANGED_AT,
-        now:       () => new Date(CHANGED_AT),
-        mutate:    (change) => ControlService.apply({
-          kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: [{ target: 'approval', approval: 'merge', value: true }], isACopy: true
-        }, change, ECHOED_CONTROL_CONTEXT).result,
-      }));
-
-      expect(failure instanceof OperationRefusal ? failure.detail : failure).toEqual({ kind: 'draft-copy-outside-entities', setupId: 'S1', fields: [] });
-      expect(readFileSync(localStoreLayoutOf(workspace).pipelineSetupRecordPath, 'utf8')).toBe(storedRecord);
-      expect(storedRecord).not.toContain('"batch"');
-    } finally {
-      removeScratchDirectory(workspace.rootDirectory);
-    }
-  });
-
-  test('an edit that is no copy stores no batch', () => {
-    const fixture = boardAtDesign();
-
-    apply(fixture, {
-      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: [{ target: 'approval', approval: 'merge', value: true }]
-    });
-
-    expect(Object.hasOwn(fixture.board.pipelineSetup()?.edits[0] ?? {}, 'batch')).toBe(false);
-  });
-
   test('refuses pipeline-draft-invalid with the validator\'s reason when the draft it leaves cannot be stored', () => {
     const fixture = boardAtDesign();
     const gateWithAnUnknownKey = { name: 'test', run: 'bun test', retries: 3 };
@@ -387,7 +327,6 @@ describe('the message to the pipeline agent', () => {
             { field: 'gate:lint', value: { name: 'lint', run: 'bun run lint' } },
             { field: 'phase-order:merge', value: ['test', 'lint'] },
           ],
-          standingEntityRefusals: [],
         }
       },
       {

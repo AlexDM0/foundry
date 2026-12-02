@@ -1,6 +1,6 @@
 /**
  * The page of every pipeline stage that draws the flow, in the Focus layout of `PipelinePage`. With no flow yet, the title row, the panel
- * and the footer still stand. In monorepo mode an entity's level draws its three phases, and the forge's level its own page in their place.
+ * and the footer still stand.
  */
 
 import { useEffect, useRef, type ReactNode } from 'react';
@@ -11,30 +11,23 @@ import type { PipelineViewFacts }            from './PipelineViewModel.ts';
 import { useProfileLogFollower }             from './ProfileLogFollowerContext.ts';
 import { PipelineAgentPanelModel }           from './agent-panel/PipelineAgentPanelModel.ts';
 import { PipelineDialogs }                   from './dialogs/PipelineDialogs.tsx';
-import { useMonorepoLevelScope }             from './entities/MonorepoLevelContext.ts';
 import type { FlowSelection, FlowShownItem } from './flow/FlowSelection.ts';
 import { OpenPhase }                         from './flow/OpenPhase.tsx';
 import { PhaseStepper }                      from './flow/PhaseStepper.tsx';
-import { ENTITY_PHASES, PipelinePhaseModel } from './flow/PipelinePhaseModel.ts';
+import { PipelinePhaseModel }                from './flow/PipelinePhaseModel.ts';
 import { MinimalPipelineNoteModel }          from './live/MinimalPipelineNoteModel.ts';
 
 export interface FlowWorkspaceProps {
-  readonly facts:       PipelineViewFacts;
-  readonly selection:   FlowSelection;
-  readonly title:       string;
-  readonly lead:        string;
+  readonly facts:     PipelineViewFacts;
+  readonly selection: FlowSelection;
+  readonly title:     string;
+  readonly lead:      string;
   /** A line over the phases, such as the agent still designing. */
-  readonly notice?:     ReactNode;
+  readonly notice?:   ReactNode;
   /** The right column: the stage's panel. */
-  readonly aside:       ReactNode;
+  readonly aside:     ReactNode;
   /** The full-width bar under the phase and the panel. */
-  readonly footer:      ReactNode;
-  /** Monorepo mode's level rail, left of the page. */
-  readonly rail?:       ReactNode;
-  /** Monorepo mode's level, over the title. */
-  readonly breadcrumb?: ReactNode;
-  /** The forge level's page, drawn in place of the phase stepper and the open phase. */
-  readonly levelPage?:  ReactNode;
+  readonly footer:    ReactNode;
 }
 
 /** The element that stands for a shown item: a step card, a gate row or the open phase's gates table. */
@@ -48,9 +41,8 @@ function elementOf(layout: HTMLElement | null, item: FlowShownItem): HTMLElement
 }
 
 export function FlowWorkspace({
-  facts, selection, title, lead, notice = null, aside, footer, rail = null, breadcrumb = null, levelPage = null
+  facts, selection, title, lead, notice = null, aside, footer
 }: FlowWorkspaceProps) {
-  const scope = useMonorepoLevelScope();
   const followProfileLog = useProfileLogFollower();
   const layoutRef = useRef<HTMLDivElement | null>(null);
   const { scrollRequest } = selection;
@@ -62,10 +54,9 @@ export function FlowWorkspace({
   const record = facts.pipeline.setup?.record ?? null;
   const main = (
     <>
-      {breadcrumb}
       <PageHead titleElement="h2" title={title} lead={lead} />
       {notice}
-      {levelPage ?? (flow === null
+      {flow === null
         ? null
         : (
           <>
@@ -74,19 +65,18 @@ export function FlowWorkspace({
                 stage:           flow.toolbarStage,
                 minimal:         MinimalPipelineNoteModel.noteIsShownFor(flow),
                 openQuestionIds: PipelineAgentPanelModel.openQuestionIdsOf(record?.questions ?? []),
-                ...(scope?.level.kind === 'entity' ? { phases: ENTITY_PHASES } : {}),
               })}
               openPhase={selection.openPhase}
               onOpen={selection.openPhaseOf}
             />
             <OpenPhase facts={facts} flow={flow} selection={selection} />
           </>
-        ))}
+        )}
     </>
   );
   return (
     <>
-      <PipelinePage ref={layoutRef} main={main} panel={aside} footer={footer} rail={rail} />
+      <PipelinePage ref={layoutRef} main={main} panel={aside} footer={footer} />
       <PipelineDialogs
         facts={facts}
         request={selection.openRequest}

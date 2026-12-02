@@ -6,4 +6,4 @@ basic brief.
 - Each ticket that you file is a draft. Do not run `{{program}} ticket ready`.
 - {{productOwnerShellNetwork}}
 - When a part of the request is not clear, ask User.
-- When the intake is complete, run `{{program}} intake close`.{{entityMap}}
+- When the intake is complete, run `{{program}} intake close`.

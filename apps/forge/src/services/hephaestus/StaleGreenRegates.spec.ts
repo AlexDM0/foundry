@@ -1,7 +1,7 @@
 /**
- * A kind switch on a track whose two gate sets differ makes the greens of the track's queued tickets stale, judged by phase hash: the sweep
- * gates each again beside the pass under the set the track runs now, before its Airlock lands it. A main-line ticket's green is not
- * touched, and a switch between identical sets keeps the greens, which ran the same gates. Git answers from recorded answer sets.
+ * A change to the board's gates makes the greens of queued tickets stale, judged by phase hash: the sweep gates each again beside the pass
+ * under the gates the board runs now, before its Airlock lands it. A kind switch keeps the greens, since a proto-track runs the board's gates
+ * too. Git answers from recorded answer sets.
  */
 import {
   afterEach,
@@ -10,15 +10,13 @@ import {
   test
 } from 'bun:test';
 
-import type { PipelineTrackGates }                                     from '../../domain/tracker-model/@types/Pipeline.ts';
 import { commitResolved, linkedWorktreeRead, stepIn }                  from '../../testing/RecordedAirlockGit.ts';
 import { useRecordedGit, type RecordedGitStage, type RecordedGitStep } from '../../testing/RecordedGit.ts';
 import {
   createRecordedAirlocksHarness,
   HARNESS_AT,
   RECORDED_AIRLOCK_IDS,
-  type AirlocksHarness,
-  type HarnessTicket
+  type AirlocksHarness
 } from './testing/AirlocksHarness.ts';
 import {
   candidateReads,
@@ -32,26 +30,12 @@ const recordedGit = useRecordedGit();
 
 const { TICKET_TIP, TICKET_TREE, TRACK_TIP } = RECORDED_AIRLOCK_IDS;
 
-/** A set of the track's own whose review phase runs a gate the board's lacks: its review phase hash is another. */
-const TRACK_GATES_UNLIKE_THE_BOARDS: PipelineTrackGates = {
-  gates:  [{ name: 'track-tests', run: 'bun test' }],
-  phases: { build: [], review: ['track-tests'], merge: [] },
-};
-
-/** The harness board's own set, copied as a fresh proto-track holds it. */
-const TRACK_GATES_LIKE_THE_BOARDS: PipelineTrackGates = { gates: [], phases: { build: [], review: [], merge: [] } };
-
 let harness: AirlocksHarness | null = null;
 
 afterEach(() => {
   harness?.remove();
   harness = null;
 });
-
-function protoTrackHarness(tickets: readonly HarnessTicket[], trackGates: PipelineTrackGates): AirlocksHarness {
-  harness = createRecordedAirlocksHarness(tickets, {}, true, null, false, null, null, { [TRACK_KEY]: trackGates });
-  return harness;
-}
 
 /** Ticket `010` read on the track and fast-forwarded onto it, each read answering as often as asked. */
 function trackLandingAnswersOf(current: AirlocksHarness): RecordedGitStage {
@@ -63,37 +47,39 @@ function trackLandingAnswersOf(current: AirlocksHarness): RecordedGitStage {
   return [...beforeTheLanding, ...fastForwardIn(trackWorktree, TRACK, TRACK_TIP, TICKET_TIP, landed)];
 }
 
-describe('a kind switch', () => {
-  test('makes the green of a queued ticket on the track stale, and leaves a main-line ticket\'s current', () => {
-    const current = protoTrackHarness([{ id: '001' }, { id: '010', track: TRACK_KEY }], TRACK_GATES_UNLIKE_THE_BOARDS);
-    expect(current.board.greenIsCurrent('010', TICKET_TREE, 'review')).toBe(true);
+describe('a change to the board\'s gates', () => {
+  test('makes the green of a queued ticket stale, on a track and on the main line alike', () => {
+    harness = createRecordedAirlocksHarness([{ id: '001' }, { id: '010', track: TRACK_KEY }]);
+    expect(harness.board.greenIsCurrent('010', TICKET_TREE, 'review')).toBe(true);
 
-    current.board.setTrackKind(TRACK_KEY, 'normal', null, HARNESS_AT);
+    harness.board.addGate({ name: 'smoke', run: 'bun run smoke' }, HARNESS_AT, ['review']);
 
-    expect(current.board.greenIsCurrent('010', TICKET_TREE, 'review')).toBe(false);
-    expect(current.board.greenIsCurrent('001', TICKET_TREE, 'review')).toBe(true);
+    expect(harness.board.greenIsCurrent('010', TICKET_TREE, 'review')).toBe(false);
+    expect(harness.board.greenIsCurrent('001', TICKET_TREE, 'review')).toBe(false);
   });
 
-  test('regates the track\'s queued greens under the set the track runs now, and the track\'s Airlock lands the new green', async () => {
-    const current = protoTrackHarness([{ id: '010', track: TRACK_KEY }], TRACK_GATES_UNLIKE_THE_BOARDS);
+  test('regates the track\'s queued green under the board\'s gates, and the track\'s Airlock lands the new green', async () => {
+    const current = createRecordedAirlocksHarness([{ id: '010', track: TRACK_KEY }]);
+    harness = current;
     recordedGit.answerFrom(trackLandingAnswersOf(current));
-    current.board.setTrackKind(TRACK_KEY, 'normal', null, HARNESS_AT);
+    current.board.addGate({ name: 'smoke', run: 'bun run smoke' }, HARNESS_AT, ['review', 'merge']);
 
     await current.slots.sweep();
 
     // The merged tree is the tree the regate passed, so the Airlock lands it on that pass without gating it again.
     expect(current.gatedPhases).toEqual(['review']);
-    expect(current.gatedProtoTrackKeys).toEqual([null]);
     const kinds = current.board.logRecordsSoFar().map((record) => record.kind);
     expect(kinds.indexOf('gate-ran')).toBeLessThan(kinds.indexOf('merge-started'));
     expect(current.board.tickets()[0]?.frontmatter.status).toBe('reviewed');
   });
+});
 
-  test('between identical sets keeps the track\'s greens current: they ran the same gates', () => {
-    const current = protoTrackHarness([{ id: '010', track: TRACK_KEY }], TRACK_GATES_LIKE_THE_BOARDS);
+describe('a kind switch', () => {
+  test('keeps the track\'s greens current: a proto-track runs the board\'s gates', () => {
+    harness = createRecordedAirlocksHarness([{ id: '010', track: TRACK_KEY }]);
 
-    current.board.setTrackKind(TRACK_KEY, 'normal', null, HARNESS_AT);
+    harness.board.setTrackKind(TRACK_KEY, 'proto', null, HARNESS_AT);
 
-    expect(current.board.greenIsCurrent('010', TICKET_TREE, 'review')).toBe(true);
+    expect(harness.board.greenIsCurrent('010', TICKET_TREE, 'review')).toBe(true);
   });
 });

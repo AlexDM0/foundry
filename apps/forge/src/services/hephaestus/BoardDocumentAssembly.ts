@@ -1,5 +1,5 @@
 /**
- * The contract's board document of `GET /api/v5/board`, built from the same reading as `GET /api/state` and the monitor, part
+ * The contract's board document of `GET /api/v6/board`, built from the same reading as `GET /api/state` and the monitor, part
  * by part through the board document's mappers, with the Board's offers and the readings a view would otherwise recompute. Its return
  * type is the proof that the served document is the contract's.
  */
@@ -124,7 +124,6 @@ function boardDocumentOf(source: BoardDocumentSource): ForgeBoardDocument {
     pipelineHistory:       BoardPipelineMappingUtil.pipelineHistoryOf(state.pipelineHistory),
     pipelineChoices:       BoardPipelineMappingUtil.pipelineChoicesOf(state.pipelineChoices),
     pipelineAgentDefaults: BoardPipelineMappingUtil.agentPairOf(state.pipelineAgentDefaults),
-    entityAssignment:      BoardPipelineMappingUtil.entityAssignmentOf(state.entityAssignment),
     pictureLimits:         BoardConversationMappingUtil.pictureLimitsOf(state.pictureLimits),
     agent:                 BoardAgentMappingUtil.agentOf(state.agent),
     limits:                BoardPageMappingUtil.limitsOf(state.page.payload.limits),

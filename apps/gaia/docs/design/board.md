@@ -106,15 +106,15 @@ commands; it decides none.
 
 Built in: `page/board/chips/TrackChip.tsx`, `TrackChipUtil.ts`, `page/board/views/epics/` (`TracksSection.tsx`, `TrackCard.tsx`,
 `TrackCardModel.ts`, `TrackPage.tsx`, `TrackPageModel.ts`, `TrackKindSwitch.tsx`, `TrackTicketsTable.tsx`, `TrackMergeSteps.tsx`,
-`TrackMergeStepsModel.ts`, `TrackGatesSummary.tsx`), `page/board/views/detail-panel/DetailFactsModel.ts` (`trackLandingOf`).
+`TrackMergeStepsModel.ts`), `page/board/views/detail-panel/DetailFactsModel.ts` (`trackLandingOf`).
 Held by: `TrackChipUtil.spec.ts`, `TrackCardModel.spec.ts`, `TrackPageModel.spec.ts`, `TrackMergeStepsModel.spec.ts`,
 `TrackPage.dom.tsx`, `DetailFactsModel.spec.ts`, `KanbanModel.spec.ts`, `DisplayStateWordingUtil.spec.ts`.
 
 | Where | Shows |
 | --- | --- |
 | A chip | A track's chip is solid, with the branch mark in the epic's colour, and links to the track's page; a proposed track's chip is dashed, since it waits on User's review, and links nowhere. A plain epic keeps its square chip. Wherever an item's epics show as chips, a track epic is drawn once, as its track chip. |
-| The Epics tab | The Tracks section first, one card per track: its title linking to its page, its kind ("Track" or "Proto-track"), "2 of 5 landed", its branch, the roll-up meter and legend ("Awaiting merge with main" for its landed tickets), "3 ahead of main · 1 behind · main last in 09:00", a merge under way or a waiting switch, then Merge to main (the primary), Bring main in and, for a proto-track, Gates. Then the epics; a former track's card says "Was a track; merged to main <time>". |
-| A track's page | `#epics/track/<key>`: the card's facts as the lead; its kind and the switch to the other kind, now or after one of its unsettled tickets lands ("Becomes a normal track after #226 lands", with Change and Remove), the tickets a switch regates listed first; its tickets, each with the gate set its newest green ran ("the track's gates" or "the board's gates" by its kind, "an earlier gate set: regates", "not gated yet"); each delivered dependency the track has not brought in; Merge to main as three steps; its gates. |
+| The Epics tab | The Tracks section first, one card per track: its title linking to its page, its kind ("Track" or "Proto-track"), "2 of 5 landed", its branch, the roll-up meter and legend ("Awaiting merge with main" for its landed tickets), "3 ahead of main · 1 behind · main last in 09:00", a merge under way or a waiting switch, then Merge to main (the primary) and Bring main in. Then the epics; a former track's card says "Was a track; merged to main <time>". |
+| A track's page | `#epics/track/<key>`: the card's facts as the lead; its kind and the switch to the other kind, now or after one of its unsettled tickets lands ("Becomes a normal track after #226 lands", with Change and Remove), the tickets a switch regates listed first; its tickets, each with the gate set its newest green ran ("the board's gates", "an earlier gate set: regates", "not gated yet"); each delivered dependency the track has not brought in; Merge to main as three steps. |
 | The detail's facts | Track: the branch, and "lands there; delivered when the track merges to main", "landed; …", or, while the merge runs, "delivered when #240 merges the track to main"; the merge ticket "merges the track into main", the bring-main-in ticket "brings main into the track". Next words `integrate` as "It lands on track-x" and `await-merge-with-main` as "It waits for its track's merge to main." |
 | A state | A track's ticket stored `reviewed` reads "Awaiting merge with main" wherever its state is worded; a main-line one stays "Awaiting merge". |
 | The merge queue | A track's branch is a target like main, named as the forge names it; a merge-to-main ticket's line says "merges track-x". |
@@ -123,28 +123,9 @@ A command the forge refuses stays disabled with the forge's sentence beside it, 
 main steps stand where the merge ticket's status is: committed or in progress at "Bring main in and resolve", in review at "Review",
 reviewed at "Main's gates and fast-forward".
 
-### A proto-track's level of the pipeline
+### A proto-track's gates
 
-On a forge without entities, a proto-track runs its own gate set. The pipeline page shows a level switch, Board then each
-proto-track marked Proto, over the board's page and the track's (`#pipeline/track/<key>`). A track's level draws its three phase
-tables instead of the flow, the strip "The merge to main runs the board's merge gates.", the editing bar, and the pipeline agent's
-panel scoped to the track; on a live board Edit gates, or a first edit, opens an update at the track. Its gate dialog names the track,
-shows the board's value with Use the board's, profiles on the track's branch, and offers Turn off on this track; every gate and phase
-edit goes inside the track (`within-track`). The Changes and Apply lists put a track's changes in a level of their own, and Apply
-lists the track's tickets in flight.
-
-Built in: `page/board/views/pipeline/tracks/`, `entities/PipelineLevelModel.ts` (`track/<key>`, `track:` fields),
-`PipelineViewModel.ts` (`levelsModeOf`, `trackLevelShownOf`), `dialogs/GateDialogModel.ts`, `apply/ApplyChangesDialogModel.ts`.
-Held by: `TrackGateMarkModel.spec.ts`, `TrackLevelSwitchModel.spec.ts`, `TrackLevelPage.dom.tsx`, `PipelineLevelModel.spec.ts`,
-`PipelineViewModel.levels.spec.ts`, `GateDialogModel.spec.ts`, `ChangeGroupModel.spec.ts`, `ApplyChangesDialogModel.spec.ts`.
-
-| Mark | A gate in this phase of the track |
-| --- | --- |
-| the board's | runs here as the board runs it |
-| changed | runs here with another definition than the board's |
-| this track | runs here, and the board does not run it in this phase |
-| off | the board runs it in this phase, the track does not |
-| draft | the open draft changes it, or whether it runs here, since the stored set |
+A proto-track runs the board's gates, as a normal track does; the pipeline page has one level, the board's.
 
 ## Agent-written HTML in a sandboxed frame
 
@@ -207,7 +188,6 @@ A fixture named by an artboard's mark is that artboard's state, and a suffix nam
 | A6 | Editing a running board's pipeline |
 | A6b | Apply changes: the change list |
 | A7 | The minimal pipeline |
-| `Mono…` | A forge over entities: `MonoEntities`, `MonoEntitiesFold`, `MonoResearch`, `MonoConstitution`, `MonoDesignEntity`, `MonoDesignForge`, `MonoCrossing`, `MonoCopyGates`, `MonoApply`, `MonoAssignTickets`, `MonoEditing`, `MonoApplyChanges`, `MonoLive`; fixtures `mono-design`, `mono-editing`, `mono-live` and `page/board/testing/EntitiesStepFixture.ts` |
 
 The fixtures named `flow-…`, `profile-…` and `header-…` are states of the flow, of a gate profile and of the header that no
 artboard draws as a whole.

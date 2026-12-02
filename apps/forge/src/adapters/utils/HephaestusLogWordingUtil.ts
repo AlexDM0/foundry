@@ -67,10 +67,7 @@ function launchedJobWordsOf(launched: { readonly jobKind: string; readonly ticke
   return `${launched.jobKind}${launched.ticketIds.length === 0 ? '' : ` #${launched.ticketIds.join(', #')}`}`;
 }
 
-const UNSTARTABLE_GUARD_WORDS: Readonly<Record<'network' | 'stage-edits', { guard: string; calls: string }>> = {
-  'network':     { guard: 'network guard', calls: 'shell commands and web fetches' },
-  'stage-edits': { guard: 'stage edit guard', calls: 'file edits' },
-};
+const UNSTARTABLE_GUARD_WORDS: Readonly<Record<'network', { guard: string; calls: string }>> = { network: { guard: 'network guard', calls: 'shell commands and web fetches' }, };
 
 const GUARD_COMMAND_PART_NAMES: Readonly<Record<'runtime' | 'entry-script', string>> = { 'runtime': 'the Bun runtime', 'entry-script': 'the entry script' };
 

@@ -13,18 +13,11 @@ import type {
   BoardConstitutionDraftDocument,
   BoardConstitutionOutlineDocument,
   BoardConstitutionSourcesDocument,
-  BoardDraftEditDocument,
-  BoardDraftEntityFactsDocument,
-  BoardEntityAssignmentDocument,
-  BoardEntityDraftEditDocument,
-  BoardEntityFlowDocument,
-  BoardEntityRefusalDocument,
   BoardFlowNodeDocument,
   BoardGateRowsDocument,
   BoardInstructionDocument,
   BoardPipelineCheckDocument,
   BoardPipelineDefinitionDocument,
-  BoardPipelineEntityDocument,
   BoardPipelineFactsDocument,
   BoardPipelineFlowDocument,
   BoardPipelineGateDocument,
@@ -33,15 +26,10 @@ import type {
   BoardPipelineSetupDocument,
   BoardPipelineStepDocument,
   BoardResearchFindingDocument,
-  BoardSetupEntityDocument,
-  BoardSetupEntityFactsDocument,
-  BoardSetupEntitySummaryDocument,
   BoardSetupQuestionDocument,
   BoardSetupRecordDocument,
-  BoardSourceAnnotationDocument,
-  BoardStepsDraftEditDocument,
-  BoardPipelineTrackGatesDocument,
-  BoardTrackDraftEditDocument,
+  BoardSetupSummaryDocument,
+  BoardSourceAnnotationDocument
 } from '../../../page/@types/board/BoardPipelineDocuments.ts';
 import type { BoardForgeRefusalDocument }                                from '../../../page/@types/board/BoardRelayDocuments.ts';
 import type { BoardQuestionAnswerDocument, BoardQuestionOptionDocument } from '../../../page/@types/board/BoardTicketDocuments.ts';
@@ -57,18 +45,11 @@ import type {
   BoardConstitutionDraft,
   BoardConstitutionOutline,
   BoardConstitutionSources,
-  BoardDraftEdit,
-  BoardDraftEntityFacts,
-  BoardEntityAssignment,
-  BoardEntityDraftEdit,
-  BoardEntityFlow,
-  BoardEntityRefusal,
   BoardFlowNode,
   BoardGateRows,
   BoardInstruction,
   BoardPipelineCheck,
   BoardPipelineDefinition,
-  BoardPipelineEntity,
   BoardPipelineFacts,
   BoardPipelineFlow,
   BoardPipelineGate,
@@ -77,15 +58,10 @@ import type {
   BoardPipelineSetup,
   BoardPipelineStep,
   BoardResearchFinding,
-  BoardSetupEntity,
-  BoardSetupEntityFacts,
-  BoardSetupEntitySummary,
   BoardSetupQuestion,
   BoardSetupRecord,
-  BoardSourceAnnotation,
-  BoardStepsDraftEdit,
-  BoardPipelineTrackGates,
-  BoardTrackDraftEdit,
+  BoardSetupSummary,
+  BoardSourceAnnotation
 } from '../../shared/@types/board/BoardPipeline.ts';
 import type { BoardRefusal }                             from '../../shared/@types/board/BoardRefusal.ts';
 import type { BoardQuestionAnswer, BoardQuestionOption } from '../../shared/@types/board/BoardTicket.ts';
@@ -103,12 +79,6 @@ function partialRecordOutOf<ModelValue, PageValue, Key extends string>(
 ): Readonly<Partial<Record<Key, PageValue>>> {
   const entries = Object.entries(record) as [Key, ModelValue | undefined][];
   return Object.fromEntries(entries.flatMap(([key, modelValue]) => modelValue === undefined ? [] : [[key, pageValueOf(modelValue)]])) as Partial<Record<Key, PageValue>>;
-}
-
-function nullableRecordOutOf<ModelValue, PageValue>(
-  record: Readonly<Record<string, ModelValue>> | null, pageValueOf: (modelValue: ModelValue) => PageValue,
-): Readonly<Record<string, PageValue>> | null {
-  return record === null ? null : recordOutOf(record, pageValueOf);
 }
 
 /** A forge's refusal as the page shows it: its code, its fields and the forge's sentence, byte for byte. */
@@ -177,28 +147,6 @@ function billingOut(billing: BoardBilling): BoardBillingDocument {
   return billing.mode === 'subscription' ? { mode: 'subscription' } : { mode: 'api', maximumBudgetDollars: billing.maximumBudgetDollars };
 }
 
-function pipelineEntityOut(entity: BoardPipelineEntity): BoardPipelineEntityDocument {
-  return {
-    kind:             entity.kind,
-    home:             entity.home,
-    summary:          entity.summary,
-    constitutionPath: entity.constitutionPath,
-    prepare:          entity.prepare.map(stepOut),
-    gates:            entity.gates.map(gateOut),
-    phases:           recordOutOf(entity.phases, (names) => names),
-    review:           reviewOut(entity.review),
-    agents:           partialRecordOutOf(entity.agents, agentStepSettingsOut),
-    whitelist:        entity.whitelist,
-    reach:            entity.reach,
-    dependsOn:        entity.dependsOn,
-    concurrency:      entity.concurrency,
-  };
-}
-
-function trackGatesOut(trackGates: BoardPipelineTrackGates): BoardPipelineTrackGatesDocument {
-  return { gates: trackGates.gates.map(gateOut), phases: recordOutOf(trackGates.phases, (names) => names) };
-}
-
 function pipelineDefinitionOut(pipeline: BoardPipelineDefinition): BoardPipelineDefinitionDocument {
   return {
     version:          pipeline.version,
@@ -214,8 +162,6 @@ function pipelineDefinitionOut(pipeline: BoardPipelineDefinition): BoardPipeline
     agent:            pipeline.agent === null ? null : BoardAgentDocumentMapUtil.pipelineAgentOut(pipeline.agent),
     tools:            pipeline.tools === null ? null : pipeline.tools.map((tool) => ({ name: tool.name, path: tool.path })),
     reach:            pipeline.reach,
-    entities:         nullableRecordOutOf(pipeline.entities, pipelineEntityOut),
-    tracks:           nullableRecordOutOf(pipeline.tracks, trackGatesOut),
     ...pipeline.ticketWriting === undefined ? {} : { ticketWriting: pipeline.ticketWriting },
   };
 }
@@ -239,13 +185,6 @@ function appliedPipelineOut(applied: BoardAppliedPipeline): BoardAppliedPipeline
           appliedAt:          applied.application.appliedAt,
           constitutionCommit: applied.application.constitutionCommit,
         },
-        entityPipelines: recordOutOf(applied.entityPipelines, pipelineDefinitionOut),
-        trackLevels:     applied.trackLevels.map((level) => ({
-          epicKey:           level.epicKey,
-          title:             level.title,
-          gates:             trackGatesOut(level.gates),
-          inFlightTicketIds: level.inFlightTicketIds,
-        })),
       };
   }
 }
@@ -335,16 +274,6 @@ function checkOut(check: BoardPipelineCheck | null): BoardPipelineCheckDocument 
   };
 }
 
-function setupEntityOut(entity: BoardSetupEntity): BoardSetupEntityDocument {
-  return {
-    agentJobId:   entity.agentJobId,
-    findings:     entity.findings.map(researchFindingOut),
-    questions:    entity.questions.map(setupQuestionOut),
-    constitution: constitutionDraftOut(entity.constitution),
-    check:        checkOut(entity.check),
-  };
-}
-
 function setupRecordOut(record: BoardSetupRecord): BoardSetupRecordDocument {
   return {
     setupId:    record.setupId,
@@ -353,7 +282,6 @@ function setupRecordOut(record: BoardSetupRecord): BoardSetupRecordDocument {
       agent:        record.stepStates.agent,
       billing:      record.stepStates.billing,
       research:     record.stepStates.research,
-      entities:     record.stepStates.entities,
       constitution: record.stepStates.constitution,
       design:       record.stepStates.design,
       apply:        record.stepStates.apply,
@@ -376,23 +304,20 @@ function setupRecordOut(record: BoardSetupRecord): BoardSetupRecordDocument {
       field:   edit.field,
       summary: edit.summary,
       undone:  edit.undone,
-      batch:   edit.batch,
     })),
     replacesUnreadablePipeline: record.replacesUnreadablePipeline,
     check:                      checkOut(record.check),
-    entities:                   nullableRecordOutOf(record.entities, setupEntityOut),
-    openedAtTrack:              record.openedAtTrack,
-    tracks:                     nullableRecordOutOf(record.tracks, (track) => ({ check: checkOut(track.check) })),
   };
 }
 
-function setupEntitySummaryOut(summary: BoardSetupEntitySummary): BoardSetupEntitySummaryDocument {
+function setupSummaryOut(summary: BoardSetupSummary): BoardSetupSummaryDocument {
   return {
     stackItemCount:                summary.stackItemCount,
     scriptCount:                   summary.scriptCount,
     answeredResearchQuestionCount: summary.answeredResearchQuestionCount,
     prepareStepCount:              summary.prepareStepCount,
     gateCountByPhase:              recordOutOf(summary.gateCountByPhase, (count) => count),
+    userEditsKeptCount:            summary.userEditsKeptCount,
   };
 }
 
@@ -412,105 +337,11 @@ function applyStateOut(applyState: BoardApplyState | null): BoardApplyStateDocum
   };
 }
 
-function setupEntityFactsOut(facts: BoardSetupEntityFacts, renderMarkdown: MarkdownRendering): BoardSetupEntityFactsDocument {
-  return {
-    summary:             setupEntitySummaryOut(facts.summary),
-    openQuestionCount:   facts.openQuestionCount,
-    agentJobState:       facts.agentJobState,
-    constitutionHtml:    facts.constitutionMarkdown === null ? null : renderMarkdown(facts.constitutionMarkdown),
-    constitutionOutline: constitutionOutlineOut(facts.constitutionOutline),
-    annotations:         facts.annotations.map(sourceAnnotationOut),
-    readByRoles:         facts.readByRoles,
-  };
-}
-
-function draftEntityFactsOut(facts: BoardDraftEntityFacts): BoardDraftEntityFactsDocument {
-  return { effectivePipeline: pipelineDefinitionOut(facts.effectivePipeline), dependentEntityKeys: facts.dependentEntityKeys };
-}
-
-function stepsDraftEditOut(edit: BoardStepsDraftEdit): BoardStepsDraftEditDocument {
-  switch (edit.target) {
-    case 'gate':
-      return { target: 'gate', name: edit.name, value: edit.value === null ? null : gateOut(edit.value) };
-    case 'phase-order':
-      return { target: 'phase-order', phase: edit.phase, names: edit.names };
-    case 'prepare':
-      return { target: 'prepare', name: edit.name, value: edit.value === null ? null : stepOut(edit.value) };
-    case 'prepare-order':
-      return { target: 'prepare-order', names: edit.names };
-    case 'review':
-      return { target: 'review', value: reviewOut(edit.value) };
-    case 'constitution':
-      return { target: 'constitution', constitutionPath: edit.constitutionPath };
-  }
-}
-
-function trackDraftEditOut(edit: BoardTrackDraftEdit): BoardTrackDraftEditDocument {
-  switch (edit.target) {
-    case 'gate':
-      return { target: 'gate', name: edit.name, value: edit.value === null ? null : gateOut(edit.value) };
-    case 'phase-order':
-      return { target: 'phase-order', phase: edit.phase, names: edit.names };
-  }
-}
-
-function entityDraftEditOut(edit: BoardEntityDraftEdit): BoardEntityDraftEditDocument {
-  switch (edit.target) {
-    case 'role':
-      return { target: 'role', role: edit.role, value: edit.value === null ? null : agentStepSettingsOut(edit.value) };
-    case 'whitelist':
-    case 'reach':
-    case 'depends-on':
-      return { target: edit.target, value: edit.value };
-    case 'concurrency':
-      return { target: 'concurrency', value: edit.value };
-    default:
-      return stepsDraftEditOut(edit);
-  }
-}
-
-function draftEditOut(edit: BoardDraftEdit): BoardDraftEditDocument {
-  switch (edit.target) {
-    case 'role':
-      return { target: 'role', role: edit.role, value: edit.value === null ? null : agentStepSettingsOut(edit.value) };
-    case 'airlock':
-      return { target: 'airlock', value: edit.value === null ? null : { reReview: reReviewOut(edit.value.reReview) } };
-    case 'approval':
-      return { target: 'approval', approval: edit.approval, value: edit.value };
-    case 'ticket-writing':
-      return { target: 'ticket-writing', value: edit.value };
-    case 'entity':
-      return {
-        target:    'entity',
-        entityKey: edit.entityKey,
-        value:     edit.value === null ? null : { kind: edit.value.kind, home: edit.value.home, summary: edit.value.summary },
-      };
-    case 'within-entity':
-      return { target: 'within-entity', entityKey: edit.entityKey, edit: entityDraftEditOut(edit.edit) };
-    case 'within-track':
-      return { target: 'within-track', epicKey: edit.epicKey, edit: trackDraftEditOut(edit.edit) };
-    case 'tools':
-      return { target: 'tools', value: edit.value === null ? null : edit.value.map(BoardAgentDocumentMapUtil.toolRequestOut) };
-    default:
-      return stepsDraftEditOut(edit);
-  }
-}
-
-function entityRefusalOut(refusal: BoardEntityRefusal): BoardEntityRefusalDocument {
-  return {
-    reason:     refusal.reason,
-    entityKeys: refusal.entityKeys,
-    shownOn:    refusal.shownOn,
-    text:       refusal.sentence,
-    fix:        refusal.fix === null ? null : { label: refusal.fix.label, edits: refusal.fix.edits.map(draftEditOut) },
-  };
-}
-
 function pipelineSetupOut(setup: BoardPipelineSetup | null, renderMarkdown: MarkdownRendering): BoardPipelineSetupDocument | null {
   if (setup === null) return null;
   return {
     record:              setupRecordOut(setup.record),
-    summary:             { ...setupEntitySummaryOut(setup.summary), userEditsKeptCount: setup.summary.userEditsKeptCount },
+    summary:             setupSummaryOut(setup.summary),
     openQuestionCount:   setup.openQuestionCount,
     agentJobState:       setup.agentJobState,
     mainMovedByCommits:  setup.mainMovedByCommits,
@@ -519,10 +350,7 @@ function pipelineSetupOut(setup: BoardPipelineSetup | null, renderMarkdown: Mark
     annotations:         setup.annotations.map(sourceAnnotationOut),
     readByRoles:         setup.readByRoles,
     applyState:          applyStateOut(setup.applyState),
-    entities:            nullableRecordOutOf(setup.entities, (facts) => setupEntityFactsOut(facts, renderMarkdown)),
-    draftEntities:       recordOutOf(setup.draftEntities, draftEntityFactsOut),
     applyRefusal:        setup.applyRefusal === null ? null : refusalOut(setup.applyRefusal),
-    entityRefusals:      setup.entityRefusals.map(entityRefusalOut),
   };
 }
 
@@ -565,7 +393,7 @@ function gateRowsOut(gateRows: BoardGateRows): BoardGateRowsDocument {
   })));
 }
 
-function entityFlowOut(flow: BoardEntityFlow): BoardEntityFlowDocument {
+function flowShapeOut(flow: BoardPipelineFlow): Pick<BoardPipelineFlowDocument, 'nodes' | 'edges' | 'insertSlots' | 'gateRows'> {
   return {
     nodes: flow.nodes.map(flowNodeOut),
     edges: flow.edges.map((edge) => ({
@@ -583,7 +411,7 @@ function entityFlowOut(flow: BoardEntityFlow): BoardEntityFlowDocument {
 function pipelineFlowOut(flow: BoardPipelineFlow | null): BoardPipelineFlowDocument | null {
   if (flow === null) return null;
   return {
-    ...entityFlowOut(flow),
+    ...flowShapeOut(flow),
     occupants: flow.occupants.map((occupant) => ({
       occupantKind: occupant.occupantKind,
       occupantId:   occupant.occupantId,
@@ -594,7 +422,6 @@ function pipelineFlowOut(flow: BoardPipelineFlow | null): BoardPipelineFlowDocum
     changeList:        flow.changeList.map((change) => ({ field: change.field, changeKind: change.changeKind, editId: change.editId })),
     ticketIdsInFlight: flow.ticketIdsInFlight,
     toolbarStage:      flow.toolbarStage,
-    entityFlows:       nullableRecordOutOf(flow.entityFlows, entityFlowOut),
   };
 }
 
@@ -641,21 +468,6 @@ function historyEntryOut(entry: BoardPipelineHistoryEntry): BoardPipelineHistory
   }
 }
 
-function entityAssignmentOut(assignment: BoardEntityAssignment | null): BoardEntityAssignmentDocument | null {
-  if (assignment === null) return null;
-  return {
-    jobId:    assignment.jobId,
-    jobState: assignment.jobState,
-    tickets:  assignment.tickets.map((ticket) => ({
-      ticketId:   ticket.ticketId,
-      title:      ticket.title,
-      entity:     ticket.entity,
-      reason:     ticket.reason,
-      assignedBy: ticket.assignedBy,
-    })),
-  };
-}
-
 function pipelineFactsOut(pipeline: BoardPipelineFacts, renderMarkdown: MarkdownRendering): BoardPipelineFactsDocument {
   return {
     applied:     appliedPipelineOut(pipeline.applied),
@@ -663,8 +475,6 @@ function pipelineFactsOut(pipeline: BoardPipelineFacts, renderMarkdown: Markdown
     flow:        pipelineFlowOut(pipeline.flow),
     profileRuns: pipeline.profileRuns.map((run) => ({
       profileRunId:        run.profileRunId,
-      entity:              run.entity,
-      track:               run.track,
       gateName:            run.gateName,
       phase:               run.phase,
       state:               run.state,
@@ -672,14 +482,11 @@ function pipelineFactsOut(pipeline: BoardPipelineFacts, renderMarkdown: Markdown
       cacheReport:         run.cacheReport,
     })),
     gateCacheMarks: pipeline.gateCacheMarks.map((mark) => ({
-      entity:      mark.entity,
-      track:       mark.track,
       gateName:    mark.gateName,
       phase:       mark.phase,
       cacheReport: mark.cacheReport,
     })),
     stepRunTimes: pipeline.stepRunTimes.map((runTime) => ({
-      entity:          runTime.entity,
       stepKind:        runTime.stepKind,
       stepName:        runTime.stepName,
       phase:           runTime.phase,
@@ -687,10 +494,9 @@ function pipelineFactsOut(pipeline: BoardPipelineFacts, renderMarkdown: Markdown
       ending:          runTime.ending,
       at:              runTime.at,
     })),
-    history:          pipeline.history.map(historyEntryOut),
-    choices:          { models: pipeline.choices.models, efforts: pipeline.choices.efforts },
-    agentDefaults:    agentPairOut(pipeline.agentDefaults),
-    entityAssignment: entityAssignmentOut(pipeline.entityAssignment),
+    history:       pipeline.history.map(historyEntryOut),
+    choices:       { models: pipeline.choices.models, efforts: pipeline.choices.efforts },
+    agentDefaults: agentPairOut(pipeline.agentDefaults),
   };
 }
 

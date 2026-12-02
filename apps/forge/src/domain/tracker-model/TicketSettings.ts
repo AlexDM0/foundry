@@ -1,22 +1,22 @@
 /**
- * What a ticket is set to run with, outside its moves: its priority, which gives or takes its row, its agent pair, its network, the entity
- * it is built in, and its hold.
+ * What a ticket is set to run with, outside its moves: its priority, which gives or takes its row, its agent pair, its network and its
+ * hold.
  */
-import type { AgentChoice, EntityAssignment, TicketChanged } from './@types/BoardChanges.ts';
+import type { AgentChoice, TicketChanged } from './@types/BoardChanges.ts';
 import type {
   AgentPair,
   Ticket,
   TicketPriority,
   TicketSize
 } from './@types/Ticket.ts';
-import type { BoardRecords }                                               from './BoardRecords.ts';
-import { BoardRefusal }                                                    from './BoardRefusal.ts';
-import { INTERRUPTED_HOLD_PREFIX }                                         from './constants/DecisionAndIncidentVocabulary.ts';
-import { SETTLED_TICKET_STATUSES, TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP } from './constants/Statuses.ts';
-import { NetworkDomainUtil }                                               from './utils/NetworkDomainUtil.ts';
-import { TicketChartUtil }                                                 from './utils/TicketChartUtil.ts';
-import { TicketDefaultsUtil }                                              from './utils/TicketDefaultsUtil.ts';
-import { type HoldAction, TicketSettingRuleUtil }                          from './utils/TicketSettingRuleUtil.ts';
+import type { BoardRecords }                      from './BoardRecords.ts';
+import { BoardRefusal }                           from './BoardRefusal.ts';
+import { INTERRUPTED_HOLD_PREFIX }                from './constants/DecisionAndIncidentVocabulary.ts';
+import { SETTLED_TICKET_STATUSES }                from './constants/Statuses.ts';
+import { NetworkDomainUtil }                      from './utils/NetworkDomainUtil.ts';
+import { TicketChartUtil }                        from './utils/TicketChartUtil.ts';
+import { TicketDefaultsUtil }                     from './utils/TicketDefaultsUtil.ts';
+import { type HoldAction, TicketSettingRuleUtil } from './utils/TicketSettingRuleUtil.ts';
 
 export class TicketSettings {
   constructor(private readonly records: BoardRecords) {}
@@ -112,35 +112,6 @@ export class TicketSettings {
     const nonPublicDomains = requestedDomains.filter((domain) => !NetworkDomainUtil.domainIsPublic(domain));
     if (nonPublicDomains.length > 0) throw new BoardRefusal({ reason: 'network-domain-not-public', ticketId, domains: nonPublicDomains });
     if (requestedDomains.length === 0) throw new BoardRefusal({ reason: 'network-unchanged', ticketId, domains: [] });
-  }
-
-  /** A key the pipeline's entities do not name is refused, and so is any key when the pipeline names no entity. */
-  refuseAnUnknownEntity(ticketId: string, entity: string): void {
-    const entityKeys = Object.keys(this.records.pipeline?.entities ?? {});
-    if (!entityKeys.includes(entity)) throw new BoardRefusal({
-      reason: 'unknown-entity', ticketId, entity, entityKeys
-    });
-  }
-
-  /**
-   * Set only while no agent has claimed the ticket, as its network is; `updated` is not stamped, and the reason is logged, never stored.
-   * Hephaestus acting on User's answer to `work-in-other-entity` moves a started ticket too, so its next build starts afresh there.
-   */
-  setTicketEntity(ticketId: string, assignment: EntityAssignment, at: string, options: { allowsPastCommitted?: boolean } = {}): TicketChanged {
-    const ticket          = this.records.requireTicket(ticketId);
-    const { frontmatter } = ticket;
-    const { status }      = frontmatter;
-    this.refuseAnUnknownEntity(ticketId, assignment.entity);
-    if (options.allowsPastCommitted !== true && !TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status)) {
-      throw new BoardRefusal({ reason: 'entity-of-a-ticket-past-committed', ticketId, status });
-    }
-    if (frontmatter.entity === assignment.entity) throw new BoardRefusal({ reason: 'entity-unchanged', ticketId, entity: assignment.entity });
-    if (assignment.reason.trim() === '') throw new BoardRefusal({ reason: 'entity-without-reason', ticketId });
-
-    frontmatter.entity = assignment.entity;
-    this.records.markChanged(ticket);
-    const fields = { entity: assignment.entity, reason: assignment.reason, by: assignment.by };
-    return { logged: [this.records.logger.log({ kind: 'entity-assigned', ticketId, fields }, at)], ticket };
   }
 
   /** An empty reason still holds: the hold is the key's presence, not its text. */

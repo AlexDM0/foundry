@@ -51,7 +51,6 @@ import { INCIDENT_SUBCOMMAND_NAMES }                                            
 import { INTAKE_SUBCOMMAND_NAMES }                                                                   from './intake/IntakeCommand.ts';
 import { JOB_SUBCOMMAND_NAMES }                                                                      from './jobs/JobCommand.ts';
 import { MERGE_SUBCOMMAND_NAMES }                                                                    from './merges/MergeCommand.ts';
-import { NEED_SUBCOMMAND_NAMES }                                                                     from './needs/NeedCommand.ts';
 import { PIPELINE_SUBCOMMAND_NAMES }                                                                 from './pipeline/PipelineCommand.ts';
 import { createCapturedCommandContext, type CapturedCommandContext }                                 from './testing/CapturedCommandContext.ts';
 import { createInitializedRecordedGitRepository }                                                    from './testing/InitializedScratchRepository.ts';
@@ -64,8 +63,6 @@ const SPEC_CLOCK = (): Date => new Date('2026-09-18T20:11:03Z');
 const CONSTITUTION_TEXT = '# Example Agency\n\n- Keep the basket page fast.\n';
 
 const FINDER_BODY_TEXT = '## Acceptance\n\nA1. The basket keeps its items.\n\n## Brief\n\nWork belongs in: the basket page.\n';
-
-const NEED_BODY_TEXT = '## Acceptance\n\nA1. The web app reads the basket total.\n\n## Brief\n\nAlex Example needs the total.\n';
 
 const ARGUMENTS_OF_KIND: { readonly [Kind in RelayedControlCommandKind]: readonly string[] } = {
   'ticket-add':                 ['ticket', 'add', 'Found beside the work', '--type', 'bug', '--priority', 'low', '--body', '## Report\nSeen.\n'],
@@ -81,7 +78,6 @@ const ARGUMENTS_OF_KIND: { readonly [Kind in RelayedControlCommandKind]: readonl
   'incident-note':              ['incident', 'note', 'I1', '--', 'Seen twice'],
   'incident-escalate':          ['incident', 'escalate', 'I1'],
   'ticket-network':             ['ticket', 'network', '1', 'api.example.com'],
-  'ticket-entity':              ['ticket', 'entity', '1', 'web', '--reason', 'The basket page is the web app\'s'],
   'ticket-track-set':           ['ticket', 'track', '1', '--main-line'],
   'ticket-hold':                ['ticket', 'hold', '1', '--reason', 'waiting on Alex Example'],
   'ticket-unhold':              ['ticket', 'unhold', '1'],
@@ -107,7 +103,6 @@ const ARGUMENTS_OF_KIND: { readonly [Kind in RelayedControlCommandKind]: readonl
   'intake-close':               ['intake', 'close', '--set', '1'],
   'intake-title':               ['intake', 'title', '--', 'Example basket'],
   'question-options':           ['question', 'options', '--', '{"question": "Which basket?", "options": [{"label": "Wicker", "tradeOff": "Lighter, less sturdy."}]}'],
-  'need-declare':               ['need', 'declare', 'Export the basket total', '--entity', 'shared', '--body', NEED_BODY_TEXT],
   'hephaestus-pause':           ['pause'],
   'hephaestus-unpause':         ['unpause'],
   'interrupted-work-resume':    ['resume', '--all'],
@@ -172,7 +167,6 @@ const ARGUMENTS_OF_READ_ONLY_VERB: Readonly<Record<string, readonly string[]>> =
   'draft list':         ['draft', 'list'],
   'hook bash-domains':  ['hook', 'bash-domains', '--allow', 'registry.example.com'],
   'hook session-start': ['hook', 'session-start'],
-  'hook stage-edits':   ['hook', 'stage-edits', '--allow', '/example/worktree/apps/example'],
   'version':            ['version'],
   'decisions':          ['decisions'],
   'incidents':          ['incidents'],
@@ -257,7 +251,7 @@ function everyVerb(): string[] {
     if (command === 'epic') return EPIC_SUBCOMMAND_NAMES.map((subcommand) => `epic ${subcommand}`);
     if (command === 'track') return TRACK_SUBCOMMAND_NAMES.map((subcommand) => `track ${subcommand}`);
     if (command === 'draft') return DRAFT_SUBCOMMAND_NAMES.map((subcommand) => `draft ${subcommand}`);
-    if (command === 'hook') return [command, 'hook bash-domains', 'hook session-start', 'hook stage-edits'];
+    if (command === 'hook') return [command, 'hook bash-domains', 'hook session-start'];
     if (command === 'job') return JOB_SUBCOMMAND_NAMES.map((subcommand) => `job ${subcommand}`);
     if (command === 'incident') return INCIDENT_SUBCOMMAND_NAMES.map((subcommand) => `incident ${subcommand}`);
     if (command === 'worktree') return WORKTREE_SUBCOMMAND_NAMES.map((subcommand) => `worktree ${subcommand}`);
@@ -265,7 +259,6 @@ function everyVerb(): string[] {
     if (command === 'gate') return GATE_SUBCOMMAND_NAMES.map((subcommand) => `gate ${subcommand}`);
     if (command === 'intake') return [command, ...INTAKE_SUBCOMMAND_NAMES.map((subcommand) => `intake ${subcommand}`)];
     if (command === 'question') return QUESTION_SUBCOMMAND_NAMES.map((subcommand) => `question ${subcommand}`);
-    if (command === 'need') return NEED_SUBCOMMAND_NAMES.map((subcommand) => `need ${subcommand}`);
     if (command === 'document') return DOCUMENT_SUBCOMMAND_NAMES.map((subcommand) => `document ${subcommand}`);
     if (command === 'pipeline') return PIPELINE_SUBCOMMAND_NAMES.map((subcommand) => `pipeline ${subcommand}`);
     if (command === 'machine') return MACHINE_SUBCOMMAND_NAMES.map((subcommand) => `machine ${subcommand}`);
@@ -309,16 +302,6 @@ describeWhenGitIsRecorded('relayed verbs', () => {
     expect(request?.command).toEqual({ kind: 'pipeline-constitution-draft', markdown: '', sources: [] });
     const reading = HatchFormatUtil.requestReadingOf(JSON.stringify(request));
     expect(reading).toMatchObject({ verdict: 'read', command: { kind: 'pipeline-constitution-draft', markdown: CONSTITUTION_TEXT, sources: [] } });
-  });
-
-  test('a need carries its body beside the command, and names no job', async () => {
-    const context = jobContext();
-    expect(await runCommandLine(ARGUMENTS_OF_KIND['need-declare'], context)).toBe(0);
-    const [request] = requestsWritten();
-    expect(request?.bodyText).toBe(NEED_BODY_TEXT);
-    expect(request?.command).toEqual({
-      kind: 'need-declare', entity: 'shared', title: 'Export the basket total', bodyText: ''
-    });
   });
 
   test('a misshapen payload is refused before anything is relayed, naming the field', async () => {
@@ -400,7 +383,7 @@ describeWhenGitIsRecorded('Hephaestus applying an admitted filing', () => {
     const reading = HatchFormatUtil.requestReadingOf(JSON.stringify(requestsWritten()[0]));
     if (reading.verdict !== 'read') throw new Error(`the request did not read back: ${reading.reason}`);
     const verdict = Bouncer.verdictOf({
-      id: 'J7', role: 'builder', ticketIds: [finder.id], filedTickets: [], deliveredIncidents: [], ticketIdsReadyForReviewOrCommitted: [], setupId: null
+      id: 'J7', role: 'builder', ticketIds: [finder.id], filedTickets: [], deliveredIncidents: [], setupId: null
     }, reading.command);
     if (verdict.verdict !== 'admitted') throw new Error(`the filing was refused: ${verdict.reason}`);
 

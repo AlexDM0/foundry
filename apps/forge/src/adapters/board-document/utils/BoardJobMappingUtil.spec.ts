@@ -53,7 +53,7 @@ const AGENT_NAME = 'Example Agent';
 const OFFERS = { stopModes: ['stop', 'wind-down'], takesFresh: true, takesMessage: true } as const;
 
 describe('BoardJobMappingUtil.jobOf', () => {
-  test('maps a job field by field, an absent interruption, stop request, intake and entity as null, and leaves its bookkeeping out', () => {
+  test('maps a job field by field, an absent interruption, stop request and intake as null, and leaves its bookkeeping out', () => {
     expect(BoardJobMappingUtil.jobOf(jobWith({}), OFFERS, AGENT_NAME)).toEqual({
       id:            'J1',
       kind:          'build',
@@ -69,7 +69,6 @@ describe('BoardJobMappingUtil.jobOf', () => {
       lostLine:      null,
       stopRequest:   null,
       intake:        null,
-      entity:        null,
       notLaunched:   null,
       live:          {
         calls:        4,
@@ -96,17 +95,16 @@ describe('BoardJobMappingUtil.jobOf', () => {
     expect([document.interruption, document.lostLine]).toEqual(['child-lost', { line: 'gate', cause: 'forge-crashed' }]);
   });
 
-  test('keeps the Airlock\'s phase alone, an intake with no title yet, the stop request and the entity', () => {
+  test('keeps the Airlock\'s phase alone, an intake with no title yet and the stop request', () => {
     const document = BoardJobMappingUtil.jobOf(jobWith({
       airlock: {
         target: 'main', targetTip: 'a', branchTip: 'b', phase: 'landing'
       },
       intake:      { text: 'Export the orders.', proposedDraftSets: [['D1']] },
       stopRequest: 'wind-down',
-      entity:      'web',
     }), OFFERS, AGENT_NAME);
-    expect([document.airlock, document.intake, document.stopRequest, document.entity])
-      .toEqual([{ phase: 'landing' }, { text: 'Export the orders.', title: null }, 'wind-down', 'web']);
+    expect([document.airlock, document.intake, document.stopRequest])
+      .toEqual([{ phase: 'landing' }, { text: 'Export the orders.', title: null }, 'wind-down']);
   });
 });
 

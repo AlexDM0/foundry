@@ -26,16 +26,12 @@ export type ProgressFieldExpectation =
   | 'a-branch'
   | 'a-path'
   | 'a-whole-number-of-tokens'
-  | 'an-entity-key'
   | 'the-key-of-the-claim-that-started-it'
   | 'the-id-of-the-ticket-it-reviews'
   | 'a-hash'
-  | 'a-record-of-entity-hashes'
   | 'a-tree'
   | 'true'
   | 'a-gate-phase'
-  | 'a-ticket-stage'
-  | 'a-record-of-package-seals'
   | 'a-list-of-task-phases';
 
 /** A stored value a present field must be, as its problem names it with the value it holds. */

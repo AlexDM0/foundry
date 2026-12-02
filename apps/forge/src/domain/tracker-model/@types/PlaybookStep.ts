@@ -9,25 +9,10 @@ import type { TicketDocumentKind }                                          from
 export type ParkCause = 'failed-passes' | 'red-resumes-spent';
 
 /** A decision code opens from the facts; its questions are worded by the caller, never by the policy. */
-/** What a decision Hephaestus opens about entities is about, which its wording names and its options offer. */
-export interface DecisionDraftSubject {
-  /** The entities that own the paths a ticket's build changed outside its own entity: the answer may move the ticket to one. */
-  owningEntities?:  readonly string[];
-  /** The paths a ticket's build changed outside its own entity. */
-  paths?:           readonly string[];
-  /** The package a crossing ticket's decision is about. */
-  packageEntity?:   string;
-  /** The need a decision was opened for, as `<entity>: <title>`. */
-  need?:            string;
-  /** The dependent entity whose gate a crossing ticket's package change breaks. */
-  dependentEntity?: string;
-}
-
 export interface DecisionDraft {
   kind:      DecisionKind;
   ticketIds: readonly string[];
   jobId:     string | null;
-  subject?:  DecisionDraftSubject;
 }
 
 export interface DecisionWording {
@@ -35,16 +20,10 @@ export interface DecisionWording {
   context:   string;
 }
 
-/** On a pipeline with entities, a launch of a ticket of an entity names the entity whose stage the job runs and the stage's number. */
-export interface PlaybookLaunchStage {
-  entity?: string;
-  stage?:  number;
-}
-
 export type PlaybookStep =
   // `base` is where a fresh worktree forks off, `target` where the ticket lands: they differ only for a merge-to-main ticket.
-  | { kind: 'launch-build'; ticketId: string; attempt: number; base: string; target: string } & PlaybookLaunchStage
-  | { kind: 'launch-review'; ticketId: string; round: number; target: string } & PlaybookLaunchStage
+  | { kind: 'launch-build'; ticketId: string; attempt: number; base: string; target: string }
+  | { kind: 'launch-review'; ticketId: string; round: number; target: string }
   // `instructed`: User's resume, or an answer to the job's question, came after its newest interruption; it sets `crashResumes` back to 0.
   | { kind: 'resume-job'; jobId: string; instructed: boolean }
   // Only an Assistant that went down: ended `replaced`, and a fresh one boots.
@@ -60,8 +39,6 @@ export type PlaybookStep =
   | { kind: 'withdraw-retired-decision'; decisionId: string }
   // `jobId` names a job interrupted on a red handoff with its resumes spent, which ends `failed` as its ticket parks.
   | { kind: 'park'; ticketId: string; cause: ParkCause; jobId?: string }
-  // On a pipeline with entities: the ticket filed for a need of `ticketId` was abandoned, so it leaves its `dependsOn` and User decides.
-  | { kind: 'release-abandoned-need'; ticketId: string; needTicketId: string }
   | { kind: 'open-decision'; decision: DecisionDraft }
   | { kind: 'open-incident'; incident: IncidentOpening }
   | { kind: 'default-incident'; incidentId: string; cause: IncidentDefaultCause }

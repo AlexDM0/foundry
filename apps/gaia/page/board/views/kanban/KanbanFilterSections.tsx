@@ -1,7 +1,6 @@
 /**
  * The filter menu's Kanban sections: Epic, one checkable row per epic holding open work (each pressed epic's roll-up under its row, a track
- * epic's row led by its track chip's branch mark), Order Ready, filed or by wave, shown only on a board with dependencies, and Swimlanes,
- * by entity or none, shown only in monorepo mode.
+ * epic's row led by its track chip's branch mark) and Order Ready, filed or by wave, shown only on a board with dependencies.
  */
 
 import { Fragment, useId } from 'react';
@@ -17,7 +16,6 @@ import {
 import { CountTextUtil }                                                      from '../../../shared/utils/CountTextUtil.ts';
 import { BoardRouteLinks, useBoardHrefOf }                                    from '../../shared/routing/BoardRouteLinks.ts';
 import { EpicRollupUtil }                                                     from '../../utils/EpicRollupUtil.ts';
-import { KANBAN_SWIMLANES, type KanbanSwimlanes }                             from './KanbanEntityFilterModel.ts';
 import type { KanbanFilterChoices }                                           from './KanbanFilterChoices.ts';
 import { KANBAN_READY_ORDERS, type KanbanFilterModel, type KanbanReadyOrder } from './KanbanModel.ts';
 
@@ -29,8 +27,6 @@ export interface KanbanFilterSectionsProps {
 }
 
 const READY_ORDER_LABEL: Readonly<Record<KanbanReadyOrder, string>> = { 'filed': 'filed', 'by-wave': 'by wave' };
-
-const SWIMLANES_LABEL: Readonly<Record<KanbanSwimlanes, string>> = { 'by-entity': 'by entity', 'none': 'none' };
 
 const HELD_COUNT_HINT = '↦ N on a card: tickets that wait on it, directly or further down the chain.';
 
@@ -48,7 +44,6 @@ function EpicStripRollup({ epic }: { readonly epic: BoardEpicDocument }) {
 export function KanbanFilterSections({ filters, choices, epicRollups }: KanbanFilterSectionsProps) {
   const epicLabelId = useId();
   const orderLabelId = useId();
-  const swimlanesLabelId = useId();
   const rollupByKey = new Map(epicRollups.map((epic) => [epic.key, epic]));
   return (
     <>
@@ -107,22 +102,6 @@ export function KanbanFilterSections({ filters, choices, epicRollups }: KanbanFi
           </section>
         )
         : null}
-      {filters.entityFilter === null
-        ? null
-        : (
-          <section className="board-filter-section">
-            <div className="board-filter-section-head">
-              <MicroCapsLabel text="Swimlanes" id={swimlanesLabelId} />
-              <span className="board-filter-scope">Kanban</span>
-            </div>
-            <SegmentedControl
-              labelledBy={swimlanesLabelId}
-              options={KANBAN_SWIMLANES.map((swimlanes) => ({ value: swimlanes, label: SWIMLANES_LABEL[swimlanes] }))}
-              selected={filters.entityFilter.swimlanes}
-              onSelect={choices.chooseSwimlanes}
-            />
-          </section>
-        )}
     </>
   );
 }

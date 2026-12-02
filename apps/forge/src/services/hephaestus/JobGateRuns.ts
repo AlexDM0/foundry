@@ -2,29 +2,26 @@
  * A job's gate run: its manifest written once, each prepare step and gate spawned in order, and each step's verdict kept and read into the
  * run's progress.
  */
-import { existsSync, mkdirSync }                                                   from 'node:fs';
-import { dirname, join }                                                           from 'node:path';
-import { type GateRunManifest, GateRunManifestIngestion, type ManifestStepEntity } from '../../adapters/gate-manifest/GateRunManifestIngestion.ts';
-import { createGateRunManifestWriter }                                             from '../../adapters/gate-manifest/GateRunManifestWriter.ts';
-import { type StepVerdict, StepVerdictIngestion }                                  from '../../adapters/step-verdict/StepVerdictIngestion.ts';
-import { createStepVerdictWriter }                                                 from '../../adapters/step-verdict/StepVerdictWriter.ts';
-import type { GatePhase, GateRunStamp }                                            from '../../domain/tracker-model/@types/GatePhase.ts';
-import type { GateCacheReportOfGate, Job, PipelineStepRun }                        from '../../domain/tracker-model/@types/Job.ts';
-import type { EntityKey, Pipeline, PipelineGate }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
-import { FIRST_CHILD_INSTANCE }                                                    from '../../domain/tracker-model/constants/JobStates.ts';
-import { EntityOwnershipUtil }                                                     from '../../domain/tracker-model/utils/EntityOwnershipUtil.ts';
-import { PipelineUtil }                                                            from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import { TicketStageUtil }                                                         from '../../domain/tracker-model/utils/TicketStageUtil.ts';
-import { writeFileAtomically }                                                     from '../../lib/atomic-file/AtomicFile.ts';
-import { GateRun }                                                                 from '../lifecycle/GateRun.ts';
-import type { GateProgress }                                                       from './@types/BuildJobObservation.ts';
-import type { GateRunPlace, GateStep, PackageBuildStart }                          from './@types/JobGateRun.ts';
-import type { JobLaunchContext }                                                   from './@types/JobLaunchContext.ts';
-import { JobLaunch }                                                               from './JobLaunch.ts';
-import { JobLines, type LineChildSpawn, type LineChildStep }                       from './JobLines.ts';
-import { JobPipelines }                                                            from './JobPipelines.ts';
-import { StoredFileUnreadable }                                                    from './StoredFileUnreadable.ts';
-import { REVIEW_JOB_KIND, WorktreeJobs }                                           from './WorktreeJobs.ts';
+import { existsSync, mkdirSync }                             from 'node:fs';
+import { dirname, join }                                     from 'node:path';
+import { type GateRunManifest, GateRunManifestIngestion }    from '../../adapters/gate-manifest/GateRunManifestIngestion.ts';
+import { createGateRunManifestWriter }                       from '../../adapters/gate-manifest/GateRunManifestWriter.ts';
+import { type StepVerdict, StepVerdictIngestion }            from '../../adapters/step-verdict/StepVerdictIngestion.ts';
+import { createStepVerdictWriter }                           from '../../adapters/step-verdict/StepVerdictWriter.ts';
+import type { GatePhase, GateRunStamp }                      from '../../domain/tracker-model/@types/GatePhase.ts';
+import type { GateCacheReportOfGate, Job, PipelineStepRun }  from '../../domain/tracker-model/@types/Job.ts';
+import type { Pipeline }                                     from '../../domain/tracker-model/@types/Pipeline.ts';
+import { FIRST_CHILD_INSTANCE }                              from '../../domain/tracker-model/constants/JobStates.ts';
+import { PipelineUtil }                                      from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import { writeFileAtomically }                               from '../../lib/atomic-file/AtomicFile.ts';
+import { GateRun }                                           from '../lifecycle/GateRun.ts';
+import type { GateProgress }                                 from './@types/BuildJobObservation.ts';
+import type { GateRunPlace, GateStep }                       from './@types/JobGateRun.ts';
+import type { JobLaunchContext }                             from './@types/JobLaunchContext.ts';
+import { JobLaunch }                                         from './JobLaunch.ts';
+import { JobLines, type LineChildSpawn, type LineChildStep } from './JobLines.ts';
+import { StoredFileUnreadable }                              from './StoredFileUnreadable.ts';
+import { REVIEW_JOB_KIND, WorktreeJobs }                     from './WorktreeJobs.ts';
 
 const GATE_PREPARE_CHILD_FOLDER = 'gate-prepare';
 const GATE_CHILD_FOLDER_PREFIX = 'gate-';
@@ -50,74 +47,24 @@ function gateRunManifestFileOf(place: GateRunPlace): string {
   return `${place.folderPrefix}${GATE_RUN_MANIFEST_NAME}${instanceSuffixOf(place.childInstance)}${GATE_RUN_MANIFEST_EXTENSION}`;
 }
 
-/**
- * The entities a package build's gate run checks after the package's own: the package's dependents but its home entity, whose
- * app the adapt stage brings in line, and but those whose fix tickets are on the ticket's track, which the track's Merge to main gates. None
- * for every other job.
- */
-function dependentsGatedOf(pipeline: Readonly<Pipeline>, job: Readonly<Job>, start: Readonly<PackageBuildStart>): EntityKey[] {
-  if (pipeline.entities === undefined || job.entity === undefined || TicketStageUtil.stageOfJob(job)?.name !== 'package-build') return [];
-  const leftOut = [start.homeEntity, ...start.dependentsFixedOnTrack ?? []];
-  return EntityOwnershipUtil.dependentsOf(pipeline.entities, [job.entity]).filter((entityKey) => !leftOut.includes(entityKey));
-}
-
-function dependentGateNamePrefixOf(entityKey: EntityKey): string {
-  return `${entityKey}: `;
-}
-
-/** A dependent's gate, named for its entity, so a red one tells the package builder whose gate it is, and naming the entity it is of. */
-function dependentGateOf(entityKey: EntityKey, gate: Readonly<PipelineGate>): PipelineGate & ManifestStepEntity {
-  return { ...gate, name: `${dependentGateNamePrefixOf(entityKey)}${gate.name}`, entity: entityKey };
-}
-
-/** A manifest gate's own name in its entity's pipeline: a dependent's gate without the entity it was named for. */
-function ownGateNameOf(gate: Readonly<PipelineGate & ManifestStepEntity>): string {
-  const prefix = gate.entity === undefined ? '' : dependentGateNamePrefixOf(gate.entity);
-  return gate.name.startsWith(prefix) ? gate.name.slice(prefix.length) : gate.name;
-}
-
-/**
- * `null` when the pipeline no longer holds the job's entity. A package build runs the package's steps, then each gated dependent's, each
- * from its own first home.
- */
-function manifestOf(pipeline: Readonly<Pipeline>, job: Readonly<Job>, phase: GatePhase, start: Readonly<PackageBuildStart>): GateRunManifest | null {
-  const stepsPipeline = JobPipelines.stepsPipelineOf(pipeline, job);
-  if (stepsPipeline === null) return null;
-  const manifest = { ...JobPipelines.jobGateRunStampOf(pipeline, job, phase), prepare: [...stepsPipeline.prepare], gates: PipelineUtil.gatesOfPhase(stepsPipeline, phase) };
-  const dependents = dependentsGatedOf(pipeline, job, start);
-  if (dependents.length === 0 || job.entity === undefined) return manifest;
-  const dependentPipelines = dependents.flatMap((entityKey) => {
-    const dependentPipeline = JobPipelines.stepsPipelineOf(pipeline, { entity: entityKey });
-    return dependentPipeline === null ? [] : [{ entityKey, dependentPipeline }];
-  });
-  return {
-    ...PipelineUtil.entitiesGateRunStampOf(pipeline, phase, [job.entity, ...dependentPipelines.map(({ entityKey }) => entityKey)]),
-    prepare: [...manifest.prepare, ...dependentPipelines.flatMap(({ entityKey, dependentPipeline }) => dependentPipeline.prepare.map((step) => ({ ...step, entity: entityKey })))],
-    gates:   [
-      ...manifest.gates,
-      ...dependentPipelines.flatMap(({ entityKey, dependentPipeline }) => PipelineUtil.gatesOfPhase(dependentPipeline, phase).map((gate) => dependentGateOf(entityKey, gate))),
-    ],
-  };
+/** The steps a run of `phase` runs and the stamp it records, fixed as the run starts. */
+function manifestOf(pipeline: Readonly<Pipeline>, phase: GatePhase): GateRunManifest {
+  return { ...PipelineUtil.gateRunStampOf(pipeline, phase), prepare: [...pipeline.prepare], gates: PipelineUtil.gatesOfPhase(pipeline, phase) };
 }
 
 /**
  * The run's manifest. A run with none has not started: the manifest is written atomically from `pipeline` before its first step runs, and
- * never rewritten, so every later read of the run reads the same steps. One that cannot be read is never replaced; `cannot-run` when none
- * can be written, since the pipeline no longer holds the job's entity.
+ * never rewritten, so every later read of the run reads the same steps. One that cannot be read is never replaced.
  */
 function gateRunManifestOf(
   context: JobLaunchContext, job: Readonly<Job>, place: GateRunPlace, pipeline: Readonly<Pipeline>
-): GateRunManifest | 'cannot-run' | StoredFileUnreadable {
+): GateRunManifest | StoredFileUnreadable {
   const { trackerDirectory } = context.workspace;
   const manifestPath = join(WorktreeJobs.jobFolderOf(context.workspace, job), gateRunManifestFileOf(place));
   const stored = new GateRunManifestIngestion(manifestPath, place.phase).read();
   if (stored.verdict === 'readable') return stored.manifest;
   if (stored.verdict === 'unreadable') return StoredFileUnreadable.unreadableFileOf(trackerDirectory, manifestPath, stored.problem);
-  // A package build's start names the entities its run leaves out, so no run starts from a start that cannot be read.
-  const start = JobLaunch.jobStartOf(trackerDirectory, job.id);
-  if (StoredFileUnreadable.isUnreadableFile(start)) return start;
-  const manifest = manifestOf(pipeline, job, place.phase, start ?? {});
-  if (manifest === null) return 'cannot-run';
+  const manifest = manifestOf(pipeline, place.phase);
   mkdirSync(dirname(manifestPath), { recursive: true });
   createGateRunManifestWriter(manifestPath).write(manifest);
   return manifest;
@@ -126,17 +73,15 @@ function gateRunManifestOf(
 /**
  * Each prepare step, then each gate of the manifest in its run order, each in a child folder named by its position; a manifest with no gates
  * passes at once. A session resumed after a red handoff gates again in folders suffixed with its child instance, since a child folder runs
- * once. A step is of the job's entity on a pipeline with entities, unless the manifest names a dependent's.
+ * once.
  */
-function gateStepsOf(manifest: Readonly<GateRunManifest>, place: GateRunPlace, job: Readonly<Pick<Job, 'entity'>>): GateStep[] {
+function gateStepsOf(manifest: Readonly<GateRunManifest>, place: GateRunPlace): GateStep[] {
   if (manifest.gates.length === 0) return [];
   const suffix = instanceSuffixOf(place.childInstance);
-  const jobEntity = manifest.entityPhaseHashes === undefined ? undefined : job.entity;
   const prepare = manifest.prepare.map((step, stepIndex): GateStep => ({
     kind:        'prepare',
     name:        PREPARE_STEP_NAME,
     stepName:    step.name,
-    entity:      step.entity ?? jobEntity,
     line:        step.run,
     folder:      `${place.folderPrefix}${JobLines.stepFolderOf(GATE_PREPARE_CHILD_FOLDER, stepIndex)}${suffix}`,
     in:          step.in ?? null,
@@ -145,8 +90,7 @@ function gateStepsOf(manifest: Readonly<GateRunManifest>, place: GateRunPlace, j
   return [...prepare, ...manifest.gates.map((gate, index): GateStep => ({
     kind:        'gate',
     name:        gate.name,
-    stepName:    ownGateNameOf(gate),
-    entity:      gate.entity ?? jobEntity,
+    stepName:    gate.name,
     line:        gate.run,
     folder:      `${place.folderPrefix}${GATE_CHILD_FOLDER_PREFIX}${index + 1}${suffix}`,
     in:          gate.in ?? null,
@@ -156,7 +100,7 @@ function gateStepsOf(manifest: Readonly<GateRunManifest>, place: GateRunPlace, j
 
 /** The stamp alone, never the manifest's steps it may carry. */
 function gateRunStampOnlyOf(stamp: Readonly<GateRunStamp>): GateRunStamp {
-  return { phase: stamp.phase, phaseHash: stamp.phaseHash, ...(stamp.entityPhaseHashes === undefined ? {} : { entityPhaseHashes: stamp.entityPhaseHashes }) };
+  return { phase: stamp.phase, phaseHash: stamp.phaseHash };
 }
 
 /** A gate step's report path; a prepare step is no gate run and is handed none. */
@@ -240,12 +184,9 @@ function gateRunProgressOf(
 ): Exclude<GateProgress, { verdict: 'pending' }> {
   const manifest = gateRunManifestOf(context, job, place, pipeline);
   if (StoredFileUnreadable.isUnreadableFile(manifest)) return manifest;
-  if (manifest === 'cannot-run') return {
-    verdict: 'judged', treeId, outcome: 'cannot-run', step: gateRunManifestFileOf(place), output: '', ran: true, manifest: null, cacheReports: [], stepRuns: []
-  };
   const cacheReports: GateCacheReportOfGate[] = [];
   const stepRuns: PipelineStepRun[] = [];
-  for (const [stepIndex, step] of gateStepsOf(manifest, place, job).entries()) {
+  for (const [stepIndex, step] of gateStepsOf(manifest, place).entries()) {
     const verdict = stepVerdictOf(context, job, treeId, step, manifest);
     if (verdict === null) return { verdict: 'running', treeId, stepIndex };
     if (StoredFileUnreadable.isUnreadableFile(verdict)) return verdict;
@@ -262,7 +203,7 @@ function gateRunProgressOf(
 
 function gateRunStepReadsLost(context: JobLaunchContext, job: Readonly<Job>, place: GateRunPlace, pipeline: Readonly<Pipeline>, stepIndex: number): boolean {
   const manifest = gateRunManifestOf(context, job, place, pipeline);
-  const step = manifest === 'cannot-run' || StoredFileUnreadable.isUnreadableFile(manifest) ? undefined : gateStepsOf(manifest, place, job)[stepIndex];
+  const step = StoredFileUnreadable.isUnreadableFile(manifest) ? undefined : gateStepsOf(manifest, place)[stepIndex];
   return step !== undefined && JobLines.lineReadsLost(context, job, step.folder);
 }
 
@@ -282,7 +223,7 @@ async function spawnGateRunStep(
   context: JobLaunchContext, job: Readonly<Job>, run: { place: GateRunPlace; pipeline: Readonly<Pipeline>; stepIndex: number }
 ): Promise<void> {
   const manifest = gateRunManifestOf(context, job, run.place, run.pipeline);
-  const step = manifest === 'cannot-run' || StoredFileUnreadable.isUnreadableFile(manifest) ? undefined : gateStepsOf(manifest, run.place, job)[run.stepIndex];
+  const step = StoredFileUnreadable.isUnreadableFile(manifest) ? undefined : gateStepsOf(manifest, run.place)[run.stepIndex];
   if (step !== undefined) await spawnGateStep(context, job, run.pipeline, step);
 }
 

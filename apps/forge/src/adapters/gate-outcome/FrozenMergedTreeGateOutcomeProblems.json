@@ -45,11 +45,6 @@
     "sentence": "\"gate.step\" is neither null nor a step name"
   },
   {
-    "case": "an entity that is a number",
-    "stored": "{\"formatVersion\":1,\"gate\":{\"outcome\":\"passed\",\"step\":null,\"output\":\"\",\"stamp\":null,\"entity\":1}}",
-    "sentence": "\"gate.entity\" is not an entity key"
-  },
-  {
     "case": "no output",
     "stored": "{\"formatVersion\":1,\"gate\":{\"outcome\":\"passed\",\"step\":null,\"stamp\":null}}",
     "sentence": "\"gate.output\" is not text"
@@ -58,11 +53,6 @@
     "case": "a stamp of no phase",
     "stored": "{\"formatVersion\":1,\"gate\":{\"outcome\":\"passed\",\"step\":null,\"output\":\"\",\"stamp\":{\"phase\":\"deploy\",\"phaseHash\":\"abc\"}}}",
     "sentence": "\"gate.stamp\" is neither null nor a phase with its hash"
-  },
-  {
-    "case": "a stamp whose entityPhaseHashes is a list",
-    "stored": "{\"formatVersion\":1,\"gate\":{\"outcome\":\"passed\",\"step\":null,\"output\":\"\",\"stamp\":{\"phase\":\"build\",\"phaseHash\":\"abc\",\"entityPhaseHashes\":[]}}}",
-    "sentence": "\"gate.stamp.entityPhaseHashes\" is not a hash by entity"
   },
   {
     "case": "cacheReports with an unknown report",

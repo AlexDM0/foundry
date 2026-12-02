@@ -37,9 +37,9 @@ const recordedGit = useRecordedGit();
 const { MAIN_TIP } = RECORDED_AIRLOCK_IDS;
 const { COMMITTED_TIP, MAIN_BLOB, OTHER_BLOB } = CONSTITUTION_COMMIT_IDS;
 
-const ENTITY_CONSTITUTION_PATH = 'packages/design-system/CONSTITUTION.md';
+const SECOND_CONSTITUTION_PATH = 'packages/design-system/CONSTITUTION.md';
 
-const ENTITY_CONSTITUTION_TEXT = '# Design system\n\n- Compose before you add a part.\n';
+const SECOND_CONSTITUTION_TEXT = '# Design system\n\n- Compose before you add a part.\n';
 
 let repository: string | null = null;
 
@@ -63,10 +63,10 @@ function plantedRequest(changes: Partial<ConstitutionCommitRequest> = {}): Const
   };
 }
 
-function entityConstitutions(): ConstitutionCommitRequest['constitutions'] {
+function twoConstitutions(): ConstitutionCommitRequest['constitutions'] {
   return [
     { path: 'CONSTITUTION.md', baseBlob: MAIN_BLOB, markdown: DRAFT_CONSTITUTION_TEXT },
-    { path: ENTITY_CONSTITUTION_PATH, baseBlob: MAIN_BLOB, markdown: ENTITY_CONSTITUTION_TEXT },
+    { path: SECOND_CONSTITUTION_PATH, baseBlob: MAIN_BLOB, markdown: SECOND_CONSTITUTION_TEXT },
   ];
 }
 
@@ -120,23 +120,23 @@ describe('a commit', () => {
   });
 
   test('of a list writes each draft, stages every listed path and commits them in one commit with one subject', () => {
-    const request = plantedRequest({ constitutions: entityConstitutions() });
-    answering(request, { constitutionPaths: ['CONSTITUTION.md', ENTITY_CONSTITUTION_PATH] });
+    const request = plantedRequest({ constitutions: twoConstitutions() });
+    answering(request, { constitutionPaths: ['CONSTITUTION.md', SECOND_CONSTITUTION_PATH] });
 
     expect(ConstitutionCommits.commitConstitution(request)).toEqual({ verdict: 'committed', commit: COMMITTED_TIP });
     const worktree = commitWorktreeOf(request.repositoryRoot, 'J1');
     expect(readFileSync(join(worktree, 'CONSTITUTION.md'), 'utf8')).toBe(DRAFT_CONSTITUTION_TEXT);
-    expect(readFileSync(join(worktree, ENTITY_CONSTITUTION_PATH), 'utf8')).toBe(ENTITY_CONSTITUTION_TEXT);
-    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', 'CONSTITUTION.md', ENTITY_CONSTITUTION_PATH]);
+    expect(readFileSync(join(worktree, SECOND_CONSTITUTION_PATH), 'utf8')).toBe(SECOND_CONSTITUTION_TEXT);
+    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', 'CONSTITUTION.md', SECOND_CONSTITUTION_PATH]);
     expect(commitCallsAsked()).toEqual([['commit', '--no-verify', '-q', '-m', SEVERAL_FILES_SUBJECT]]);
   });
 
-  test('of one entity\'s file alone commits it under the subject a list shares, since it is not the repository constitution', () => {
-    const request = plantedRequest({ constitutions: [{ path: ENTITY_CONSTITUTION_PATH, baseBlob: MAIN_BLOB, markdown: ENTITY_CONSTITUTION_TEXT }] });
-    answering(request, { constitutionPaths: [ENTITY_CONSTITUTION_PATH] });
+  test('of one file other than the repository constitution commits it under the subject a list shares', () => {
+    const request = plantedRequest({ constitutions: [{ path: SECOND_CONSTITUTION_PATH, baseBlob: MAIN_BLOB, markdown: SECOND_CONSTITUTION_TEXT }] });
+    answering(request, { constitutionPaths: [SECOND_CONSTITUTION_PATH] });
 
     expect(ConstitutionCommits.commitConstitution(request)).toEqual({ verdict: 'committed', commit: COMMITTED_TIP });
-    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', ENTITY_CONSTITUTION_PATH]);
+    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', SECOND_CONSTITUTION_PATH]);
     expect(commitCallsAsked()).toEqual([['commit', '--no-verify', '-q', '-m', SEVERAL_FILES_SUBJECT]]);
   });
 
@@ -181,8 +181,8 @@ describe('a refused commit', () => {
   });
 
   test('a list whose commit changes a path outside it is refused, so that path never lands', () => {
-    const request = plantedRequest({ constitutions: entityConstitutions() });
-    answering(request, { constitutionPaths: ['CONSTITUTION.md', ENTITY_CONSTITUTION_PATH], paths: 'constitution-and-base' });
+    const request = plantedRequest({ constitutions: twoConstitutions() });
+    answering(request, { constitutionPaths: ['CONSTITUTION.md', SECOND_CONSTITUTION_PATH], paths: 'constitution-and-base' });
 
     expect(ConstitutionCommits.commitConstitution(request)).toEqual({ verdict: 'refused', reason: 'constitution-commit-unexpected-paths', problem: null });
   });

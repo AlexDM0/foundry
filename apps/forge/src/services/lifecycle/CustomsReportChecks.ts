@@ -1,16 +1,8 @@
 /** The checks that hold the report's own claims: its schema and head, its Acceptance, its findings and its gates. */
-import {
-  ADAPT_BUILDER_REPORT_SCHEMA,
-  AIRLOCK_AGENT_REPORT_SCHEMA,
-  BUILDER_REPORT_SCHEMA,
-  PACKAGE_BUILDER_REPORT_SCHEMA,
-  PACKAGE_REVIEWER_REPORT_SCHEMA,
-  REVIEWER_REPORT_SCHEMA
-} from '../../adapters/reports/ReportSchemas.ts';
-import { reportVerdictOf, type JsonSchema } from '../../adapters/reports/ReportValidation.ts';
-import { TicketAcceptanceUtil }             from '../../adapters/tickets/utils/TicketAcceptanceUtil.ts';
-import type { LogRecord }                   from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { TicketStageName }             from '../../domain/tracker-model/@types/Task.ts';
+import { AIRLOCK_AGENT_REPORT_SCHEMA, BUILDER_REPORT_SCHEMA, REVIEWER_REPORT_SCHEMA } from '../../adapters/reports/ReportSchemas.ts';
+import { reportVerdictOf, type JsonSchema }                                           from '../../adapters/reports/ReportValidation.ts';
+import { TicketAcceptanceUtil }                                                       from '../../adapters/tickets/utils/TicketAcceptanceUtil.ts';
+import type { LogRecord }                                                             from '../../domain/tracker-model/@types/LogRecord.ts';
 
 import type { CustomsSubject, ReportingRole } from './@types/CustomsSubject.ts';
 import type { CheckVerdict }                  from './@types/CustomsVerdict.ts';
@@ -22,20 +14,9 @@ const REPORT_SCHEMA_OF_ROLE: Readonly<Record<ReportingRole, JsonSchema>> = {
   'airlock-agent': AIRLOCK_AGENT_REPORT_SCHEMA,
 };
 
-/**
- * A package stage's report carries the statement of what the package exposes: the package builder states it, its reviewer confirms it.
- * An adapt build's report may send the ticket back to a sealed package.
- */
-function reportSchemaOf(role: ReportingRole, stageName: TicketStageName | null): JsonSchema {
-  if (role === 'builder' && stageName === 'package-build') return PACKAGE_BUILDER_REPORT_SCHEMA;
-  if (role === 'reviewer' && stageName === 'package-review') return PACKAGE_REVIEWER_REPORT_SCHEMA;
-  if (role === 'builder' && stageName === 'adapt') return ADAPT_BUILDER_REPORT_SCHEMA;
-  return REPORT_SCHEMA_OF_ROLE[role];
-}
-
 function reportIsValidWithItsHead(subject: CustomsSubject): CheckVerdict {
   if (subject.role === 'pipeline-agent' || subject.role === 'document-agent') return CustomsReadings.refused('report-invalid', ['no report']);
-  const verdict = reportVerdictOf(reportSchemaOf(subject.role, CustomsReadings.crossingStageNameOf(subject)), subject.report);
+  const verdict = reportVerdictOf(REPORT_SCHEMA_OF_ROLE[subject.role], subject.report);
   if (verdict.verdict === 'invalid') return {
     verdict: 'refused', reason: 'report-invalid', facts: [], reportProblems: verdict.problems
   };
@@ -45,12 +26,8 @@ function reportIsValidWithItsHead(subject: CustomsSubject): CheckVerdict {
   return reportedHead === headCommit ? PASSED : CustomsReadings.refused('head-not-reported', [reportedHead, headCommit]);
 }
 
-/**
- * A builder accounts for each item with evidence or a waiver proposal; a reviewer with a claim. An item the Acceptance waives needs neither,
- * and a package stage accounts for none: the home stages own the evidence for the ticket's Acceptance.
- */
+/** A builder accounts for each item with evidence or a waiver proposal; a reviewer with a claim. An item the Acceptance waives needs neither. */
 function everyAcceptanceItemAccountedFor(subject: CustomsSubject): CheckVerdict {
-  if (CustomsReadings.inAPackageStage(subject)) return PASSED;
   const labels  = TicketAcceptanceUtil.acceptanceItemsOf(subject.acceptanceText ?? subject.ticketBody)
     .filter(({ waivedReason }) => waivedReason === null)
     .map(({ label }) => label);

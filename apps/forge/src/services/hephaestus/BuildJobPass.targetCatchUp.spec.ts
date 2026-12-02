@@ -1,6 +1,6 @@
 /**
  * A review job brings its branch up to the target's tip before its reviewer starts: a merge under Talos with every hook off, gated by the
- * build phase's gates, a red gate or conflict sent back to the builder, and on a crossing ticket each cause sent to the entity that owns it.
+ * build phase's gates, and a red gate or conflict sent back to the builder.
  * Git answers from recorded answer sets, one for each state of the worktree, and the launcher is fake.
  */
 import {
@@ -78,35 +78,8 @@ interface CatchUpScene {
   jobFolder:      () => string;
 }
 
-const SHOP_AND_TOKENS: Pipeline = {
-  ...PIPELINE,
-  entities: {
-    shop: {
-      kind: 'app', home: ['/apps/shop'], prepare: [], gates: PIPELINE.gates, phases: PIPELINE.phases, review: { name: 'Review' }, whitelist: ['tokens'], dependsOn: ['tokens'],
-    },
-    tokens: {
-      kind: 'package', home: ['/packages/tokens'], prepare: [], gates: PIPELINE.gates, phases: PIPELINE.phases, review: { name: 'Review' },
-    },
-  },
-};
-
-/** The stage moves of a ticket of the shop that crossed into `tokens` up to its home review, `packageRuns` times, with its seal. */
-function crossIntoTokens(board: Board, packageRuns: number): void {
-  for (let run = 0; run < packageRuns; run += 1) {
-    if (run === 0) board.moveTicketStage('001', { name: 'package-build', entity: 'tokens' }, AT);
-    else board.moveTicketStage('001', { name: 'package-build', entity: 'tokens' }, AT);
-    board.moveTicketStage('001', { name: 'package-review', entity: 'tokens' }, AT);
-    board.sealTicketPackage('001', 'tokens', 'example-tokens-seal', AT);
-    board.moveTicketStage('001', { name: 'review', entity: 'shop' }, AT);
-  }
-}
-
-/**
- * The builder of #001 built on `ticket-001`, ended `built`, and its review job stands installed in `preparing`, its reviewer not started.
- * With `packageRuns`, #001 is a ticket of the shop that crossed into `tokens` that many times and the job is its home review; with
- * `reviewsThePackage`, #001 crossed into `tokens` and the job is the package's review, the ticket still in progress.
- */
-function catchUpScene(pipeline: Pipeline = PIPELINE, packageRuns = 0, reviewsThePackage = false): CatchUpScene {
+/** The builder of #001 built on `ticket-001`, ended `built`, and its review job stands installed in `preparing`, its reviewer not started. */
+function catchUpScene(pipeline: Pipeline = PIPELINE): CatchUpScene {
   const repository = realpathSync(createScratchDirectory('catch-up'));
   const monitorFolder = createScratchDirectory('m');
   folders.push(repository, monitorFolder);
@@ -115,13 +88,7 @@ function catchUpScene(pipeline: Pipeline = PIPELINE, packageRuns = 0, reviewsThe
   const worktree = join(repository, PRODUCT_NAMES.WORKTREES_FOLDER, 'ticket-001');
   mkdirSync(worktree, { recursive: true });
   const trackerDirectory = join(repository, '.example-tracker');
-  const crossing = packageRuns > 0 || reviewsThePackage;
-  const status = reviewsThePackage ? 'in-progress' : 'in-review';
-  const { progress, tickets } = boardFixture({
-    tickets: [ticketFixture({
-      id: '001', status, task: 1, ...(crossing ? { entity: 'shop' } : {})
-    })]
-  });
+  const { progress, tickets } = boardFixture({ tickets: [ticketFixture({ id: '001', status: 'in-review', task: 1 })] });
   const logRecords: LogRecord[] = [];
   const board = new Board({
     progress, tickets, epics: [], logger: createLogger((record) => logRecords.push(record)), pipeline
@@ -131,14 +98,8 @@ function catchUpScene(pipeline: Pipeline = PIPELINE, packageRuns = 0, reviewsThe
   }, AT);
   for (const state of ['preparing', 'running', 'in-customs', 'gating'] as const) board.moveJob(build.job.id, state, AT);
   board.endJob(build.job.id, { outcome: 'built' }, AT);
-  if (packageRuns > 0) crossIntoTokens(board, packageRuns);
-  if (reviewsThePackage) {
-    board.moveTicketStage('001', { name: 'package-build', entity: 'tokens' }, AT);
-    board.moveTicketStage('001', { name: 'package-review', entity: 'tokens' }, AT);
-  }
-  const reviewScope = reviewsThePackage ? { entity: 'tokens', stage: 3 } : { entity: 'shop', stage: 5 };
   const review = board.launchJob({
-    kind: 'review', role: 'reviewer', ticketIds: ['001'], parentJobId: null, attempt: 1, target: TARGET, ...(crossing ? reviewScope : {})
+    kind: 'review', role: 'reviewer', ticketIds: ['001'], parentJobId: null, attempt: 1, target: TARGET
   }, AT);
   board.startReviewBar('001', { round: 1, owner: review.job.id }, AT);
   board.moveJob(review.job.id, 'preparing', AT);
@@ -240,8 +201,8 @@ function handoffCycleResumes(scene: CatchUpScene): number {
 }
 
 /** The branch behind the target, its merge launched and ended clean, and the passes that follow up to the gate. */
-async function cleanlyMergedScene(pipeline: Pipeline = PIPELINE, packageRuns = 0, reviewsThePackage = false): Promise<CatchUpScene> {
-  const scene = catchUpScene(pipeline, packageRuns, reviewsThePackage);
+async function cleanlyMergedScene(pipeline: Pipeline = PIPELINE): Promise<CatchUpScene> {
+  const scene = catchUpScene(pipeline);
   recordedGit.answerFrom(branchBeforeTheMerge(scene, false));
   await scene.pass();
   endMergeLine(scene, CLEAN_EXIT_CODE);
@@ -393,95 +354,4 @@ testWhenGitIsRecorded('with no build gates the reviewer starts once the merge is
 
   expect(scene.reviewJob()?.state).toBe('running');
   expect(scene.spawnedFolders()).toEqual([join(scene.jobFolder(), 'target-merge')]);
-});
-
-/** A crossing ticket's home review, or its package's review, whose catch-up stopped on a conflict in `conflictedFile`, settled. */
-async function crossingConflictScene(conflictedFile: string, packageRuns = 1, reviewsThePackage = false): Promise<CatchUpScene> {
-  const scene = catchUpScene(SHOP_AND_TOKENS, reviewsThePackage ? 0 : packageRuns, reviewsThePackage);
-  recordedGit.answerFrom(branchBeforeTheMerge(scene, false));
-  await scene.pass();
-  endMergeLine(scene, CONFLICT_EXIT_CODE);
-  recordedGit.answerFrom(stoppedOnAConflict(scene, conflictedFile));
-  await scene.pass();
-  await scene.pass();
-  return scene;
-}
-
-testWhenGitIsRecorded('a crossing ticket\'s conflict in a sealed package\'s files returns it to the package\'s build, its seal lifted (E66)', async () => {
-  const scene = await crossingConflictScene('packages/tokens/Colour.ts');
-
-  expect(scene.reviewJob()).toBeUndefined();
-  expect(scene.board.tickets()[0]?.frontmatter.status).toBe('in-progress');
-  expect(scene.board.ticketStageOf('001')).toEqual({ name: 'package-build', entity: 'tokens' });
-  expect(scene.board.ticketSealsOf('001')).toEqual({});
-  expect(scene.board.ticketPackageReturnsOf('001')).toBe(1);
-});
-
-testWhenGitIsRecorded('a crossing ticket\'s conflict in home files goes back to adapt, not to whichever builder ran last (E66)', async () => {
-  const scene = await crossingConflictScene('apps/shop/Cart.ts');
-
-  expect(scene.board.ticketStageOf('001')).toEqual({ name: 'adapt', entity: 'shop' });
-  expect(scene.board.ticketSealsOf('001')).toEqual({ tokens: 'example-tokens-seal' });
-});
-
-testWhenGitIsRecorded('a crossing ticket\'s conflict in package files that would be its second package return opens second-return (E66, E45)', async () => {
-  const scene = await crossingConflictScene('packages/tokens/Colour.ts', 2);
-
-  expect(scene.board.decisions()).toMatchObject([{ kind: 'second-return', ticketIds: ['001'], context: 'tokens' }]);
-  expect(scene.board.tickets()[0]?.frontmatter.hold).toBeUndefined();
-  expect(scene.board.ticketStageOf('001')).toEqual({ name: 'review', entity: 'shop' });
-  expect(scene.board.ticketSealsOf('001')).toEqual({ tokens: 'example-tokens-seal' });
-  expect(scene.board.ticketPackageReturnsOf('001')).toBe(1);
-});
-
-testWhenGitIsRecorded('a crossing ticket\'s home review whose catch-up gate runs red goes back to adapt, the seal kept (E66)', async () => {
-  const scene = await cleanlyMergedScene(SHOP_AND_TOKENS, 1);
-
-  endLine(join(scene.jobFolder(), 'target-gate-1'), 1);
-  await scene.pass();
-
-  expect(scene.reviewJob()).toBeUndefined();
-  expect(scene.board.tickets()[0]?.frontmatter.status).toBe('in-progress');
-  expect(scene.board.ticketStageOf('001')).toEqual({ name: 'adapt', entity: 'shop' });
-  expect(scene.board.ticketSealsOf('001')).toEqual({ tokens: 'example-tokens-seal' });
-  expect(scene.board.ticketPackageReturnsOf('001')).toBe(0);
-});
-
-testWhenGitIsRecorded('a crossing ticket\'s package review whose catch-up gate runs red goes back to the package\'s build, no return counted (E66)', async () => {
-  const scene = await cleanlyMergedScene(SHOP_AND_TOKENS, 0, true);
-
-  endLine(join(scene.jobFolder(), 'target-gate-1'), 1);
-  await scene.pass();
-
-  expect(scene.reviewJob()).toBeUndefined();
-  expect(scene.board.tickets()[0]?.frontmatter.status).toBe('in-progress');
-  expect(scene.board.ticketStageOf('001')).toEqual({ name: 'package-build', entity: 'tokens' });
-  expect(scene.board.ticketSealsOf('001')).toEqual({});
-  expect(scene.board.ticketPackageReturnsOf('001')).toBe(0);
-});
-
-testWhenGitIsRecorded('a crossing ticket\'s package review whose catch-up conflicts goes back to the package\'s build, still in progress (E66)', async () => {
-  const scene = await crossingConflictScene('packages/tokens/Colour.ts', 0, true);
-
-  expect(scene.reviewJob()).toBeUndefined();
-  expect(scene.board.tickets()[0]?.frontmatter.status).toBe('in-progress');
-  expect(scene.board.ticketStageOf('001')).toEqual({ name: 'package-build', entity: 'tokens' });
-  expect(scene.board.ticketPackageReturnsOf('001')).toBe(0);
-});
-
-testWhenGitIsRecorded('a crossing ticket\'s home review whose catch-up conflicts in a package\'s and the home\'s files parks it for User (E66)', async () => {
-  const scene = await crossingConflictScene(['packages/tokens/Colour.ts', 'apps/shop/Cart.ts'].join('\0'));
-
-  expect(scene.board.tickets()[0]?.frontmatter.hold).toBe('parked:conflict-without-one-owner');
-  expect(scene.board.decisions().map((decision) => decision.kind)).toEqual(['parked']);
-  expect(scene.board.ticketStageOf('001')).toEqual({ name: 'review', entity: 'shop' });
-  expect(scene.board.ticketSealsOf('001')).toEqual({ tokens: 'example-tokens-seal' });
-  expect(scene.board.ticketPackageReturnsOf('001')).toBe(0);
-});
-
-testWhenGitIsRecorded('a crossing ticket\'s package review whose catch-up conflicts in home files parks it: no package stage changes them (E66)', async () => {
-  const scene = await crossingConflictScene('apps/shop/Cart.ts', 0, true);
-
-  expect(scene.board.tickets()[0]?.frontmatter.hold).toBe('parked:conflict-without-one-owner');
-  expect(scene.board.ticketStageOf('001')).toEqual({ name: 'package-review', entity: 'tokens' });
 });

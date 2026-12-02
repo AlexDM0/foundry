@@ -19,7 +19,6 @@ import { PresenceProblemWording }               from '../presence/PresenceProble
 import { RefusedForcedStopsProblemWording }     from '../refused-forced-stops/RefusedForcedStopsProblemWording.ts';
 import { StaleGreenSessionOwnerProblemWording } from '../session-owner/StaleGreenSessionOwnerProblemWording.ts';
 import { SnapshotStartProblemWording }          from '../snapshot-start/SnapshotStartProblemWording.ts';
-import { StageStatementProblemWording }         from '../stage-statement/StageStatementProblemWording.ts';
 import { WaiverProposalsProblemWording }        from '../waiver-proposals/WaiverProposalsProblemWording.ts';
 import { JobFileShapeUtil }                     from './JobFileShapeUtil.ts';
 import { StepIncidentFactsWordingUtil }         from './StepIncidentFactsWordingUtil.ts';
@@ -41,7 +40,6 @@ function sentenceOf(problem: UnreadableFileProblem): string {
     case 'not-the-phase':
       return GateRunManifestProblemWording.sentenceOf(problem);
     case 'not-a-list-of-file-paths':
-    case 'neither-true-nor-false':
       return AirlockFactsProblemWording.sentenceOf(problem);
     case 'chats-not-a-list':
     case 'chat-not-an-object':
@@ -55,8 +53,6 @@ function sentenceOf(problem: UnreadableFileProblem): string {
       return MergeSettlementProblemWording.sentenceOf(problem);
     case 'start-commit-not-a-commit':
       return SnapshotStartProblemWording.sentenceOf(problem);
-    case 'not-a-statement-stage':
-      return StageStatementProblemWording.sentenceOf(problem);
     case 'neither-a-job-id-nor-null':
       return StaleGreenSessionOwnerProblemWording.sentenceOf(problem);
     case 'not-a-list-of-proposals':

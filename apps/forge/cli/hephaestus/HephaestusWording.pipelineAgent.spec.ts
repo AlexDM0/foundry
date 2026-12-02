@@ -1,6 +1,6 @@
 /**
  * The pipeline agent's first message: the current step's block and the record's facts, so a fresh session starts from the record alone, plus the
- * confinement claims and the line grammar. An entity's session reads its own entity's part; the first line runs the setup skill.
+ * confinement claims and the line grammar; the first line runs the setup skill.
  */
 import { readFileSync }           from 'node:fs';
 import { join }                   from 'node:path';
@@ -43,7 +43,7 @@ const CONSTITUTION_MARKDOWN = '# Constitution\n\n## Tests\n\n- Each module has a
 
 function setupAt(currentStep: PipelineSetup['currentStep']): PipelineSetup {
   return {
-    formatVersion:   4,
+    formatVersion:   5,
     setupId:         'S1',
     mode:            'setup',
     baseContentHash: null,
@@ -113,8 +113,6 @@ function factsWith(pipelineAgent: Partial<PipelineAgentFacts>, confinement: JobL
       mode:                  'setup',
       firstLine:             SKILL_LINE,
       setup:                 null,
-      entity:                null,
-      track:                 null,
       storedPipeline:        null,
       installedConstitution: null,
       gateHistory:           [],
@@ -168,7 +166,6 @@ describe('the current step\'s block', () => {
   test.each([
     ['billing', '### Research'],
     ['research', '### Research'],
-    ['entities', '### Entities'],
     ['constitution', '### Constitution'],
     ['design', '### Pipeline design'],
     ['apply', '### Pipeline design'],
@@ -203,22 +200,10 @@ describe('the current step\'s block', () => {
   });
 
   test('each step block names its step of the skill only', () => {
-    const stepNames = [['research', 'research'], ['entities', 'entities'], ['constitution', 'constitution'], ['design', 'pipeline design']] as const;
+    const stepNames = [['research', 'research'], ['constitution', 'constitution'], ['design', 'pipeline design']] as const;
     for (const [currentStep, stepName] of stepNames) {
       expect(firstMessageOf(factsWith({ setup: setupAt(currentStep) }))).toContain(`Do the ${stepName} step of the \`${PRODUCT_NAMES.PIPELINE_SETUP_SKILL}\` skill.`);
     }
-  });
-
-  test('the skill\'s entities step proposes an entity per layout finding, leaves the root, whitelist and reach to User, and asks at its step', () => {
-    expect(SKILL_TEXT).toContain('Use the `layout` findings of the setup record.');
-    expect(SKILL_TEXT).toContain('Give each entity one edit of the field `entity:<key>`. The value is `{kind, home, summary?}`.');
-    expect(SKILL_TEXT).toContain('also give the\n  edit `entity:<key>/depends-on`.');
-    expect(SKILL_TEXT).toContain('Do not propose an entity for the root of the repository.');
-    expect(SKILL_TEXT).toContain('Do not propose a whitelist or a reach. The user sets them in this step.');
-    expect(SKILL_TEXT).toContain('ask with the step `entities`');
-    expect(SKILL_TEXT).toContain('pipeline ready entities`');
-    expect(SKILL_TEXT).toContain('the step is `research`, `entities`, `constitution` or `design`');
-    expect(SKILL_TEXT).toContain('Continue and Apply are refused while a refusal stands.');
   });
 
   test('the skill\'s constitution step asks for one whole document, its sources only in the sources list', () => {
@@ -253,27 +238,6 @@ test('carries the record\'s facts: findings, questions with answers, the constit
   expect(message).toContain('# Installed default');
 });
 
-test('an entity\'s session reads its entity\'s part of the record and that it works on that entity only', () => {
-  const setup = setupAt('constitution');
-  const withWeb: PipelineSetup = {
-    ...setup,
-    entities: {
-      web: {
-        agentJobId: 'J9', findings: [], questions: [], constitution: { ...setup.constitution, markdown: '# Web rules\n', revision: 1 } as PipelineSetup['constitution']
-      }
-    },
-  };
-
-  const message = firstMessageOf(factsWith({ setup: withWeb, entity: 'web' }));
-
-  expect(message).toContain('This session works on the entity web only.');
-  expect(message).toContain('Propose edits only of the fields entity:web/<field>.');
-  expect(message).toContain('# Web rules');
-  expect(message).not.toContain('- F1 scripts, Unit tests');
-  expect(message).toContain('### Findings\n\nNone yet.');
-  expect(firstMessageOf(factsWith({ setup: withWeb }))).not.toContain('This session works on the entity');
-});
-
 test('a record with no constitution yet names the SOURCES ticks a first draft is held to', () => {
   const message = firstMessageOf(factsWith({ setup: { ...setupAt('constitution'), constitution: null } }));
 
@@ -285,12 +249,4 @@ test('a fresh session in place of a replaced one gets the same first message, af
   const replaced = firstMessageOf({ ...facts, earlierSessionReplaced: true });
 
   expect(replaced.endsWith(`\n\n${firstMessageOf(facts)}`)).toBe(true);
-});
-
-test('a session opened at a proto-track is told to propose only that track\'s fields, and one at the board is told nothing of tracks', () => {
-  const atTheTrack = firstMessageOf(factsWith({ track: { epicKey: 'checkout-redesign', title: 'Example checkout redesign' } }));
-  expect(atTheTrack).toContain('This session opened at the proto-track `checkout-redesign` (Example checkout redesign).');
-  expect(atTheTrack).toContain('`track:checkout-redesign/gate:<name>`');
-  expect(atTheTrack).not.toContain('{{');
-  expect(firstMessageOf(factsWith({}))).not.toContain('proto-track');
 });

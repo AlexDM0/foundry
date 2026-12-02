@@ -147,7 +147,6 @@ describe('a track\'s Merge to main', () => {
     expect(landing).toMatchObject({ kind: 'landed', commit: MERGED_TIP });
     expect(recordedGit.flowCalls().filter((call) => call[0] === 'merge' && call[1] === '--no-ff')).toEqual([['merge', '--no-ff', '--no-edit', '--quiet', MAIN_TIP]]);
     expect(harness.gatedTrees).toEqual([MERGED_TREE]);
-    expect(harness.gatedProtoTrackKeys).toEqual([null]);
     expect(harness.board.tickets().map((ticket) => ticket.frontmatter.status)).toEqual(['delivered', 'delivered', 'delivered']);
     const epic = harness.board.epicByKey(TRACK_KEY)?.frontmatter;
     expect(epic?.track).toBeUndefined();

@@ -43,25 +43,21 @@ function stepRunProblemOf(stepRun: unknown): JobFileFieldProblem | null {
   return JobFileShapeUtil.firstMistypedFieldOf(stepRun, {
     stepKind:        [JobFileShapeUtil.oneOf(PIPELINE_STEP_KINDS), 'a-step-kind'],
     stepName:        [JobFileShapeUtil.valueIsText, 'text'],
-    entity:          [JobFileShapeUtil.optional(JobFileShapeUtil.valueIsText), 'an-entity-key'],
     runMilliseconds: [valueIsARunTime, 'a-run-time'],
     ending:          [JobFileShapeUtil.oneOf(PIPELINE_STEP_ENDINGS), 'a-step-ending'],
   }, 'stepRun.');
 }
 
 function stepRunOf(stored: Readonly<Record<string, unknown>>): PipelineStepRun {
-  const entity = stored['entity'] as string | undefined;
   return {
     stepKind:        stored['stepKind'] as PipelineStepRun['stepKind'],
     stepName:        stored['stepName'] as string,
-    ...(entity === undefined ? {} : { entity }),
     runMilliseconds: stored['runMilliseconds'] as number,
     ending:          stored['ending'] as PipelineStepRun['ending'],
   };
 }
 
 function stepVerdictOf(document: Readonly<Record<string, unknown>>): StepVerdict {
-  const entityPhaseHashes = document['entityPhaseHashes'] as Record<string, string> | undefined;
   const exitCode = document['exitCode'] as number | null | undefined;
   const cacheReport = document['cacheReport'] as GateCacheReport | undefined;
   const stepRun = document['stepRun'] as Record<string, unknown> | undefined;
@@ -69,7 +65,6 @@ function stepVerdictOf(document: Readonly<Record<string, unknown>>): StepVerdict
     treeId:    document['treeId'] as string,
     phase:     document['phase'] as StepVerdict['phase'],
     phaseHash: document['phaseHash'] as string,
-    ...(entityPhaseHashes === undefined ? {} : { entityPhaseHashes: { ...entityPhaseHashes } }),
     outcome:   document['outcome'] as GateStepOutcome,
     output:    document['output'] as string,
     ...(exitCode === undefined ? {} : { exitCode }),
@@ -87,14 +82,13 @@ export class StepVerdictIngestion {
     if (stored.verdict !== 'readable') return stored;
     const { document } = stored;
     const problem = JobFileShapeUtil.firstMistypedFieldOf(document, {
-      treeId:            [JobFileShapeUtil.valueIsText, 'text'],
-      phase:             [JobFileShapeUtil.oneOf(GATE_PHASES), 'a-gate-phase'],
-      phaseHash:         [JobFileShapeUtil.valueIsText, 'text'],
-      entityPhaseHashes: [JobFileShapeUtil.optional(JobFileShapeUtil.valueIsATextRecord), 'a-record-of-phase-hashes'],
-      outcome:           [JobFileShapeUtil.oneOf(GATE_STEP_OUTCOMES), 'a-step-outcome'],
-      output:            [JobFileShapeUtil.valueIsText, 'text'],
-      exitCode:          [JobFileShapeUtil.optional(JobFileShapeUtil.valueIsANumberOrNull), 'an-exit-code-or-null'],
-      cacheReport:       [JobFileShapeUtil.optional(JobFileShapeUtil.oneOf(GATE_CACHE_REPORTS)), 'a-cache-report'],
+      treeId:      [JobFileShapeUtil.valueIsText, 'text'],
+      phase:       [JobFileShapeUtil.oneOf(GATE_PHASES), 'a-gate-phase'],
+      phaseHash:   [JobFileShapeUtil.valueIsText, 'text'],
+      outcome:     [JobFileShapeUtil.oneOf(GATE_STEP_OUTCOMES), 'a-step-outcome'],
+      output:      [JobFileShapeUtil.valueIsText, 'text'],
+      exitCode:    [JobFileShapeUtil.optional(JobFileShapeUtil.valueIsANumberOrNull), 'an-exit-code-or-null'],
+      cacheReport: [JobFileShapeUtil.optional(JobFileShapeUtil.oneOf(GATE_CACHE_REPORTS)), 'a-cache-report'],
     }) ?? stepRunProblemOf(document['stepRun']);
     if (problem !== null) return { verdict: 'unreadable', problem };
     return { verdict: 'readable', stepVerdict: stepVerdictOf(document) };

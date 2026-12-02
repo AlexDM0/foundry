@@ -38,7 +38,7 @@ describe('boardOf', () => {
     } as const;
     const mapped = boardOf({ ...document, page: { ...document.page, tickets: [recordedTicket, named] } }).page.tickets;
     expect(mapped[0]).toMatchObject({
-      priority: null, size: null, hold: null, epics: [], track: null, trackMerge: null, trackProposal: null, dependsOn: [], entity: null, crosses: []
+      priority: null, size: null, hold: null, epics: [], track: null, trackMerge: null, trackProposal: null, dependsOn: []
     });
     expect(mapped[0]).toMatchObject({ introducedBy: null, foundInReview: null });
     expect(mapped[1]).toMatchObject({

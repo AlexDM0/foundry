@@ -1,11 +1,10 @@
 /**
- * The instruction list's model: how the constitution reads before and after Apply and at an entity, the names and texts of briefs, where
+ * The instruction list's model: how the constitution reads before and after Apply, the names and texts of briefs, where
  * a removed constitution and an added path go, and which roles are offered the constitution.
  */
 import { describe, expect, test }                                                                           from 'bun:test';
 import type { BoardInstructionDocument, BoardPipelineDefinitionDocument, BoardResolvedInstructionDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import { examplePipeline }                                                                                  from '../../../testing/PipelineFixture.ts';
-import type { ConstitutionState }                                                                           from '../entities/ConstitutionStateTagModel.ts';
 import { InstructionsEditorModel }                                                                          from './InstructionsEditorModel.ts';
 
 const EDIT_HREF = '#pipeline/setup/constitution';
@@ -27,18 +26,6 @@ describe('the rows', () => {
     expect(row).toMatchObject({
       fileName: 'constitution.md', roleText: 'constitution · drafted', editHref: EDIT_HREF, text: null
     });
-  });
-
-  test('at an entity its own state says whether it is drafted, adopted or the installed default', () => {
-    const rowOf = (state: ConstitutionState, draft: BoardPipelineDefinitionDocument): string | undefined => {
-      const constitution = InstructionsEditorModel.constitutionPlaceOf(draft, EDIT_HREF, state);
-      return InstructionsEditorModel.rowsOf([{ kind: 'constitution' }], 'builder', constitution, [])[0]?.roleText;
-    };
-    const adoptedDraft = { ...MINIMAL_DRAFT, constitutionPath: '/apps/web/CONSTITUTION.md' };
-    expect(rowOf('drafted', MINIMAL_DRAFT)).toBe('constitution · drafted');
-    expect(rowOf('adopted', adoptedDraft)).toBe('constitution');
-    expect(rowOf('default', MINIMAL_DRAFT)).toBe('constitution · default');
-    expect(rowOf('not-started', MINIMAL_DRAFT)).toBe('constitution · default');
   });
 
   test('after Apply it is the path the pipeline names', () => {

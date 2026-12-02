@@ -114,25 +114,13 @@ describe('a readable pipeline', () => {
     expect(readingOfText(contents)).toEqual({ verdict: 'readable', pipeline: MINIMAL_PIPELINE });
   });
 
-  test('the gate sets of the proto-tracks read back whole and are written last, byte for byte', () => {
-    const withTracks: Pipeline = {
-      ...MINIMAL_PIPELINE,
-      tracks: { 'checkout-redesign': { gates: [{ name: 'test', run: 'bun test' }], phases: { build: ['test'], review: [], merge: ['test'] } } },
-    };
-    const contents = PipelineFile.contentsOf(withTracks);
-
-    expect(Object.keys(JSON.parse(contents) as object)).toEqual(['version', 'prepare', 'gates', 'phases', 'tracks']);
-    expect(readingOfText(contents)).toEqual({ verdict: 'readable', pipeline: withTracks });
-  });
-
-  test('a draft may hold tracks beside entities, which only a stored pipeline refuses', () => {
+  test('a document of this version that holds entities or a proto-track\'s own gates reads as older', () => {
     const entity = {
-      kind: 'root' as const, home: ['/'], prepare: [], gates: [], phases: NO_PHASES
+      kind: 'root', home: ['/'], prepare: [], gates: [], phases: NO_PHASES
     };
-    const document = { ...MINIMAL_PIPELINE, entities: { root: entity }, tracks: { 'checkout-redesign': { gates: [], phases: NO_PHASES } } };
 
-    expect(PipelineFile.draftReadingOf(document).verdict).toBe('readable');
-    expect(PipelineFile.documentReadingOf(document)).toEqual({ verdict: 'malformed', problem: { code: 'tracks-beside-entities' } });
+    expect(PipelineFile.documentReadingOf({ ...MINIMAL_PIPELINE, entities: { root: entity } })).toEqual({ verdict: 'older' });
+    expect(PipelineFile.documentReadingOf({ ...MINIMAL_PIPELINE, tracks: { 'checkout-redesign': { gates: [], phases: NO_PHASES } } })).toEqual({ verdict: 'older' });
   });
 
   test('keys written in another order are read and written back in the format\'s order', () => {
@@ -186,7 +174,7 @@ describe('a malformed file', () => {
   test('an unknown key at every level is refused with a reason naming it', () => {
     expect(reasonOf(minimalWith({ checks: 'bun test' })))
       .toBe('"checks" is not a pipeline key; the keys are version, prepare, gates, phases, review, airlock, constitution, agents, approvals, billing, reach, '
-        + 'entities, assistant, agent, tools, ticketWriting, tracks');
+        + 'assistant, agent, tools, ticketWriting');
     expect(reasonOf(withTestGateAnd({ gates: [{ ...TEST_GATE, cache: true }] }))).toContain('gates[0]."cache" is not a pipeline key');
     expect(reasonOf(minimalWith({ prepare: [{ name: 'install', run: 'bun install', network: [] }] }))).toContain('prepare[0]."network" is not a pipeline key');
     expect(reasonOf(minimalWith({ phases: { ...NO_PHASES, deploy: [] } }))).toContain('phases."deploy" is not a pipeline key');
@@ -296,19 +284,15 @@ describe('a malformed file', () => {
 });
 
 describe('the Assistant\'s switch', () => {
-  test('is on while the key holds true and off without it, with and without entities, and writes back byte for byte', () => {
-    const packageEntity = {
-      kind: 'package', home: ['/packages/shared'], prepare: [], gates: [TEST_GATE], phases: { build: ['test'], review: ['test'], merge: ['test'] }
-    };
-    for (const document of [withTestGateAnd({ assistant: true }), minimalWith({ assistant: true, entities: { shared: packageEntity } })]) {
-      const reading  = readingOf(document);
-      const contents = reading.verdict === 'readable' ? PipelineFile.contentsOf(reading.pipeline) : '';
+  test('is on while the key holds true and off without it, and writes back byte for byte', () => {
+    const document = withTestGateAnd({ assistant: true });
+    const reading  = readingOf(document);
+    const contents = reading.verdict === 'readable' ? PipelineFile.contentsOf(reading.pipeline) : '';
 
-      expect(reading).toMatchObject({ verdict: 'readable', pipeline: { assistant: true } });
-      expect(JSON.parse(contents)).toEqual(document);
-      const readAgain = readingOfText(contents);
-      expect(readAgain.verdict === 'readable' ? PipelineFile.contentsOf(readAgain.pipeline) : '').toBe(contents);
-    }
+    expect(reading).toMatchObject({ verdict: 'readable', pipeline: { assistant: true } });
+    expect(JSON.parse(contents)).toEqual(document);
+    const readAgain = readingOfText(contents);
+    expect(readAgain.verdict === 'readable' ? PipelineFile.contentsOf(readAgain.pipeline) : '').toBe(contents);
     expect(readingOf(withTestGateAnd({}))).not.toMatchObject({ pipeline: { assistant: true } });
   });
 
@@ -383,22 +367,6 @@ describe('the ticket writing keys', () => {
     expect(reasonOf(minimalWith({ agents: { builder: { documents: 'always' } } }))).toBe('agents.builder.documents is not an object');
   });
 
-  test('an entity\'s builder and reviewer read their documents under the same rules', () => {
-    const entityWith = (agents: Record<string, unknown>): Record<string, unknown> => minimalWith({
-      entities: {
-        shared: {
-          kind: 'package', home: ['/packages/shared'], prepare: [], gates: [TEST_GATE], phases: { build: ['test'], review: ['test'], merge: ['test'] }, agents,
-        },
-      },
-    });
-
-    expect(readingOf(entityWith({ builder: { documents: { plan: 'never' } } })))
-      .toMatchObject({ verdict: 'readable', pipeline: { entities: { shared: { agents: { builder: { documents: { plan: 'never' } } } } } } });
-    expect(reasonOf(entityWith({ reviewer: { documents: { spec: 'never' } } })))
-      .toBe('entities.shared.agents.reviewer.documents.spec is never; the reviewer always reads the spec');
-    expect(reasonOf(entityWith({ reReviewer: { documents: { plan: 'always' } } })))
-      .toBe('entities.shared.agents.reReviewer."documents" is not a pipeline key; the keys are model, effort, instructions');
-  });
 });
 
 describe('the agent and the tools', () => {

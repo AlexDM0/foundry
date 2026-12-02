@@ -27,7 +27,6 @@ import { INCIDENT_SUBCOMMAND_NAMES } from './incidents/IncidentCommand.ts';
 import { INTAKE_SUBCOMMAND_NAMES }   from './intake/IntakeCommand.ts';
 import { JOB_SUBCOMMAND_NAMES }      from './jobs/JobCommand.ts';
 import { MERGE_SUBCOMMAND_NAMES }    from './merges/MergeCommand.ts';
-import { NEED_SUBCOMMAND_NAMES }     from './needs/NeedCommand.ts';
 import { PIPELINE_SUBCOMMAND_NAMES } from './pipeline/PipelineCommand.ts';
 import { TICKET_SUBCOMMAND_NAMES }   from './tickets/TicketCommand.ts';
 import { TRACK_SUBCOMMAND_NAMES }    from './tracks/TrackCommand.ts';
@@ -89,12 +88,11 @@ function tableVerbsOf(commandNames: readonly string[]): string[] {
     if (command === 'gate') return subcommandVerbsOf(command, GATE_SUBCOMMAND_NAMES);
     if (command === 'intake') return [command, ...subcommandVerbsOf(command, INTAKE_SUBCOMMAND_NAMES)];
     if (command === 'question') return subcommandVerbsOf(command, QUESTION_SUBCOMMAND_NAMES);
-    if (command === 'need') return subcommandVerbsOf(command, NEED_SUBCOMMAND_NAMES);
     if (command === 'document') return subcommandVerbsOf(command, DOCUMENT_SUBCOMMAND_NAMES);
     if (command === 'pipeline') return subcommandVerbsOf(command, PIPELINE_SUBCOMMAND_NAMES);
     if (command === 'machine') return subcommandVerbsOf(command, MACHINE_SUBCOMMAND_NAMES);
     // The measurement events retire as `hook`; the guards a Hephaestus renders into a job's settings stay.
-    if (command === 'hook') return [command, 'hook bash-domains', 'hook session-start', 'hook stage-edits'];
+    if (command === 'hook') return [command, 'hook bash-domains', 'hook session-start'];
     return [command];
   });
 }

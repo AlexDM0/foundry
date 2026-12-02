@@ -1,12 +1,10 @@
 /**
- * The first Apply's model: the "Resume the board" line, the constitution note, the command as given, and over entities the description,
- * the pace in jobs, the line about tickets without an entity, the served refusal unchanged, and which entities are worth a look.
+ * The first Apply's model: the "Resume the board" line, the constitution note, the command as given and the served refusal unchanged.
  */
-import { describe, expect, test }                                                                      from 'bun:test';
-import type { BoardPipelineDefinitionDocument, BoardPipelineEntityDocument, BoardSetupRecordDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
-import type { BoardForgeRefusalDocument }                                                              from '../../../../@types/board/BoardRelayDocuments.ts';
-import { pipelineBoardStateOf }                                                                        from '../../../testing/PipelineFixture.ts';
-import { ApplyDialogModel }                                                                            from './ApplyDialogModel.ts';
+import { describe, expect, test }         from 'bun:test';
+import type { BoardForgeRefusalDocument } from '../../../../@types/board/BoardRelayDocuments.ts';
+import { pipelineBoardStateOf }           from '../../../testing/PipelineFixture.ts';
+import { ApplyDialogModel }               from './ApplyDialogModel.ts';
 
 function record() {
   const { setup } = pipelineBoardStateOf('A4').pipeline;
@@ -30,111 +28,37 @@ describe('the constitution note and the command', () => {
 
   test('the command carries the record, its draft revision and resumesBoard as given', () => {
     expect(ApplyDialogModel.applyCommandOf(record(), false)).toEqual({
-      boardCommandVersion: 3, kind: 'pipeline-apply', setupId: 'S1', draftRevision: 7, resumesBoard: false,
+      boardCommandVersion: 4, kind: 'pipeline-apply', setupId: 'S1', draftRevision: 7, resumesBoard: false,
     });
   });
 });
 
-function monorepoRecord(): BoardSetupRecordDocument {
-  const { setup } = pipelineBoardStateOf('mono-design').pipeline;
-  if (setup === null) throw new Error('the fixture mono-design has no setup');
-  return setup.record;
-}
-
-const STORED_MONOREPO_PIPELINE = pipelineBoardStateOf('mono-live').pipeline.applied;
-
-const ADMIN_ENTITY: BoardPipelineEntityDocument = {
-  kind:             'app',
-  home:             ['/apps/admin'],
-  summary:          null,
-  constitutionPath: null,
-  prepare:          [],
-  gates:            [],
-  phases:           { build: [], review: [], merge: [] },
-  review:           null,
-  agents:           {},
-  whitelist:        [],
-  reach:            [],
-  dependsOn:        [],
-  concurrency:      null,
-};
-
-const NOTHING_STORED = pipelineBoardStateOf('A0').pipeline.applied;
-
-function withAdmin(record: BoardSetupRecordDocument): BoardSetupRecordDocument {
-  const draft: BoardPipelineDefinitionDocument | null = record.draft === null ? null : { ...record.draft, entities: { ...record.draft.entities, admin: ADMIN_ENTITY } };
-  return { ...record, draft };
-}
-
-describe('over entities', () => {
-  test('the description counts the entities and names the version Apply stores', () => {
-    expect(ApplyDialogModel.descriptionOf(monorepoRecord(), NOTHING_STORED))
-      .toBe('Nothing is stored yet. Apply stores the Forge level and 3 entities as one pipeline, version 1.');
-    expect(ApplyDialogModel.descriptionOf(monorepoRecord(), STORED_MONOREPO_PIPELINE))
-      .toBe('Apply stores the Forge level and 3 entities as one pipeline, version 2.');
-    expect(ApplyDialogModel.descriptionOf(record(), NOTHING_STORED)).toBe('The board starts using it as shown on the flow.');
-  });
-
-  test('the pace is worded in jobs, and the single note of CONSTITUTION.md gives way to the list', () => {
-    expect(ApplyDialogModel.resumeTextOf(3, 2, ApplyDialogModel.resumePaceOf(monorepoRecord()))).toBe('The 3 committed tickets start building, 2 jobs at once.');
-    expect(ApplyDialogModel.resumePaceOf(record())).toBe('at-a-time');
-    expect(ApplyDialogModel.constitutionNoteOf(monorepoRecord())).toBeNull();
-  });
-
-  test('the committed tickets without an entity are counted only when Apply turns the pipeline into entities', () => {
-    const tickets = [{ status: 'committed', entity: null }, { status: 'committed', entity: 'web' }, { status: 'draft', entity: null }];
-    expect(ApplyDialogModel.pendingTicketWithoutEntityCountOf(tickets)).toBe(1);
-    expect(ApplyDialogModel.pendingWithoutEntityTextOf(monorepoRecord(), NOTHING_STORED, 2))
-      .toBe('2 committed tickets name no entity. After Apply the product owner gives each one an entity.');
-    expect(ApplyDialogModel.pendingWithoutEntityTextOf(monorepoRecord(), NOTHING_STORED, 1))
-      .toBe('1 committed ticket names no entity. After Apply the product owner gives it an entity.');
-    expect(ApplyDialogModel.pendingWithoutEntityTextOf(monorepoRecord(), NOTHING_STORED, 0)).toBeNull();
-    expect(ApplyDialogModel.pendingWithoutEntityTextOf(monorepoRecord(), STORED_MONOREPO_PIPELINE, 2)).toBeNull();
-    expect(ApplyDialogModel.pendingWithoutEntityTextOf(record(), NOTHING_STORED, 2)).toBeNull();
-  });
-});
-
-/** The refusal the forge serves for turning a pipeline into entities while tickets are in flight, with a sentence as forge words it. */
-const SERVED_IN_FLIGHT_REFUSAL: BoardForgeRefusalDocument = {
+/** A refusal whose facts name tickets, as the forge serves one: the page reads only its sentence and its ticket ids. */
+const SERVED_REFUSAL_NAMING_TICKETS: BoardForgeRefusalDocument = {
   refusedBy: 'forge',
-  code:      'entities-while-tickets-in-flight',
+  code:      'example-refusal',
   fields:    { setupId: 'S2', ticketIds: ['14', '15'] },
-  text:      'Example: this pipeline cannot turn into entities yet: tickets #14, #15 are in flight. Apply once they land.',
+  text:      'Example: tickets #14, #15 hold this Apply. Apply once they land.',
 };
 
 describe('the Apply refusal the forge serves', () => {
   test('shows the served refusal in its sentence unchanged, with a link to each ticket its facts name', () => {
-    expect(ApplyDialogModel.applyRefusalOf(SERVED_IN_FLIGHT_REFUSAL)).toEqual({
+    expect(ApplyDialogModel.applyRefusalOf(SERVED_REFUSAL_NAMING_TICKETS)).toEqual({
       title:       'Apply is refused',
-      text:        SERVED_IN_FLIGHT_REFUSAL.text,
+      text:        SERVED_REFUSAL_NAMING_TICKETS.text,
       ticketLinks: [
         { ticketId: '14', text: 'Open 14', route: { tab: 'tickets', item: 'ticket/14' } },
         { ticketId: '15', text: 'Open 15', route: { tab: 'tickets', item: 'ticket/15' } },
       ],
-      disabledReason: SERVED_IN_FLIGHT_REFUSAL.text,
+      disabledReason: SERVED_REFUSAL_NAMING_TICKETS.text,
     });
   });
 
   test('a refusal whose facts name no ticket shows its sentence with no link', () => {
     const standing: BoardForgeRefusalDocument = {
-      refusedBy: 'forge', code: 'entity-refusals-stand', fields: { setupId: 'S1' }, text: 'Example: the draft holds a refusal.',
+      refusedBy: 'forge', code: 'setup-question-open', fields: { setupId: 'S1' }, text: 'Example: the setup still asks a question.',
     };
     expect(ApplyDialogModel.applyRefusalOf(standing)?.ticketLinks).toEqual([]);
   });
 
-  test('predicts none on a board whose served facts carry none, whatever the draft and the tickets in flight', () => {
-    const board = pipelineBoardStateOf('mono-editing');
-    expect(board.pipeline.flow?.ticketIdsInFlight.length).toBeGreaterThan(0);
-    expect(ApplyDialogModel.applyRefusalOf(board.pipeline.setup?.applyRefusal ?? null)).toBeNull();
-  });
-});
-
-describe('worth a look', () => {
-  test('an entity without gates and one with the default constitution, never the root kept for a person', () => {
-    expect(ApplyDialogModel.worthALookOf(monorepoRecord())).toEqual([]);
-    expect(ApplyDialogModel.worthALookOf(withAdmin(monorepoRecord())).map((item) => [item.reason, item.title, item.linkText])).toEqual([
-      ['no-gates', 'admin has no gates', 'Open admin'],
-      ['default-constitution', 'admin reads the default constitution', 'Open admin'],
-    ]);
-  });
 });

@@ -4,6 +4,7 @@
  */
 import { PAGE_CONTRACT_VERSIONS }    from '../../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardCommandDocument } from '../../../../@types/board/BoardCommandDocument.ts';
+import type { BoardLimitsDocument }  from '../../../../@types/board/BoardFactDocuments.ts';
 import type {
   BoardGateProfileRunDocument,
   BoardPipelineChangeDocument,
@@ -20,9 +21,11 @@ import {
   type BoardPipelineAgentRole,
   type BoardPipelineApproval
 } from '../../../../@types/board/BoardVocabulary.ts';
-import type { ApprovalDefaults } from '../entities/ForgeLevelPageModel.ts';
-import { PipelineFlowModel }     from '../flow/PipelineFlowModel.ts';
-import { GatesAreaModel }        from '../gates/GatesAreaModel.ts';
+import { PipelineFlowModel } from '../flow/PipelineFlowModel.ts';
+import { GatesAreaModel }    from '../gates/GatesAreaModel.ts';
+
+/** What an approval or a route the draft leaves out reads as, as the forge serves it. */
+export type ApprovalDefaults = Pick<BoardLimitsDocument, 'defaultApprovals' | 'defaultTicketWritingRoute'>;
 
 export interface ChangeRowView {
   readonly field:      string;
@@ -205,7 +208,7 @@ function benchmarkOf(change: BoardPipelineChangeDocument, name: string, editing:
   if (change.changeKind !== 'new') return null;
   const phase = benchmarkPhaseOf(name, editing.flow);
   if (phase === null) return null;
-  const run = editing.profileRuns.find((candidate) => candidate.gateName === name && candidate.phase === phase && candidate.track === null) ?? null;
+  const run = editing.profileRuns.find((candidate) => candidate.gateName === name && candidate.phase === phase) ?? null;
   return {
     gateName:   name,
     phase,
@@ -272,7 +275,7 @@ function benchmarkCommandOf(setupId: string, benchmark: BenchmarkView): BoardCom
 
 function undoCommandOf(setupId: string, editId: string): BoardCommandDocument {
   return {
-    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-draft-undo', setupId, editId, wholeBatch: false
+    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-draft-undo', setupId, editId
   };
 }
 

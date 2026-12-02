@@ -16,7 +16,7 @@ import type {
   JobStopMode,
   AirlockPhase
 }                                             from '../../../domain/tracker-model/@types/Job.ts';
-import type { TaskStatus, TicketStageName }       from '../../../domain/tracker-model/@types/Task.ts';
+import type { TaskStatus }                        from '../../../domain/tracker-model/@types/Task.ts';
 import type { CommentAnchor, TicketDocumentKind } from '../../../domain/tracker-model/@types/TicketDocument.ts';
 import type { HephaestusState, ViewRange }        from '../../../domain/tracker-model/@types/TrackerProgress.ts';
 import type { CURRENT_PROGRESS_FILE_VERSION }     from '../constants/ProgressFileVersions.ts';
@@ -43,19 +43,10 @@ export interface StoredTask {
   reviewOf?:       string;
   reviewBarRound?: number;
   pipelineHash?:   string;
-  pipelineHashes?: Record<string, string>;
   greenPhase?:     GatePhase;
   greenTree?:      string;
   mergeQueued?:    true;
   mergeAccepted?:  true;
-  stage?:          StoredTicketStage;
-  seals?:          Record<string, string>;
-  packageReturns?: number;
-}
-
-export interface StoredTicketStage {
-  name:   TicketStageName;
-  entity: string;
 }
 
 export interface StoredJobEventCursor {
@@ -101,8 +92,6 @@ export interface StoredJob {
   intake?:             JobIntake;
   pendingOptionNotes?: StoredQuestionOptionNotes[];
   outcome?:            JobOutcome;
-  entity?:             string;
-  stage?:              number;
   notLaunched?:        JobNotLaunched;
 }
 
@@ -126,15 +115,6 @@ export interface StoredProgressFile {
   hephaestusFirstStartedAt?: string;
   branchNamespace?:          string;
   tasks:                     StoredTask[];
-  needs?:                    StoredDeclaredNeed[];
-}
-
-export interface StoredDeclaredNeed {
-  jobId:     string;
-  ticketIds: string[];
-  entity:    string;
-  title:     string;
-  body:      string;
 }
 
 export interface StoredDecisionQuestionOption {

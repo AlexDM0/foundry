@@ -1,7 +1,7 @@
 /**
  * Hephaestus's pipeline checks on recorded git, a fake line runner and a stand-in for the two runs: User's queued check runs the draft's
  * prepare steps and changed gates twice in a fresh worktree of main's tip, stores its result and messages the record's agent; a refused line
- * ends it `cannot-run`, a stop reads `stopped`, and on a draft over entities each entity's check runs in its own worktree.
+ * ends it `cannot-run`, and a stop reads `stopped`.
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join }                                from 'node:path';
@@ -13,17 +13,15 @@ import {
   test
 } from 'bun:test';
 
-import { PipelineCheckProblemWording }                            from '../../adapters/pipeline/PipelineCheckProblemWording.ts';
-import type { PipelineCheck, PipelineSetup }                      from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { Board }                                             from '../../domain/tracker-model/Board.ts';
-import { CHECK_OUTPUT_LIMIT_CHARACTERS }                          from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
-import type { ControlCommand }                                    from '../../shared/@types/ControlCommand.ts';
-import { WorktreesFolder }                                        from '../../shared/WorktreesFolder.ts';
-import { boardFixture, entityPipelineFixture, type BoardFixture } from '../../testing/BoardFixtures.ts';
-import { ECHOED_CONTROL_CONTEXT }                                 from '../../testing/EchoedControlContext.ts';
-import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS }   from '../../testing/FixtureRecordAllocation.ts';
-import { LIVE_HOLDERS_LOCK_TAKER }                                from '../../testing/LockTakers.ts';
-import { nativePlatformPorts }                                    from '../../testing/NativePlatformPorts.ts';
+import { PipelineCheckProblemWording }   from '../../adapters/pipeline/PipelineCheckProblemWording.ts';
+import type { PipelineCheck }            from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { Board }                    from '../../domain/tracker-model/Board.ts';
+import { CHECK_OUTPUT_LIMIT_CHARACTERS } from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
+import type { ControlCommand }           from '../../shared/@types/ControlCommand.ts';
+import { WorktreesFolder }               from '../../shared/WorktreesFolder.ts';
+import { ECHOED_CONTROL_CONTEXT }        from '../../testing/EchoedControlContext.ts';
+import { LIVE_HOLDERS_LOCK_TAKER }       from '../../testing/LockTakers.ts';
+import { nativePlatformPorts }           from '../../testing/NativePlatformPorts.ts';
 import {
   GIT_CALL_SHAPES,
   RECORDED_PLACEHOLDERS,
@@ -37,7 +35,6 @@ import { waitUntil }                                      from '../../testing/Wa
 import { ControlService }                                 from '../control/ControlService.ts';
 import type { LineRunEnd, LineRunRequest }                from '../lifecycle/GateRun.ts';
 import type { ProposalRunRecord, ProposalRunRequest }     from '../lifecycle/ProposalTwiceRun.ts';
-import type { BoardTransaction }                          from '../tracker/BoardTransaction.ts';
 import { localStoreLayoutOf }                             from '../tracker/LocalStoreLayout.ts';
 import { writeTracker }                                   from '../tracker/TrackerPipeline.ts';
 import { workspacePathsFor, type Workspace }              from '../tracker/Workspace.ts';
@@ -80,20 +77,6 @@ beforeEach(() => {
 afterEach(() => {
   removeScratchDirectory(repository);
 });
-
-function changeOfFixture(fixture: BoardFixture): BoardTransaction {
-  return {
-    board:                          fixture.board,
-    workspace,
-    at:                             CHANGED_AT,
-    records:                        createFixtureRecordAllocation(fixture.board),
-    unreadableRecords:              NO_UNREADABLE_RECORDS,
-    unreadablePipeline:             null,
-    storedLogEntryCount:            0,
-    storedLogRecords:               [],
-    deleteAllTicketFilesAfterwards: () => undefined,
-  };
-}
 
 async function applied(command: ControlCommand): Promise<void> {
   await writeTracker({
@@ -168,7 +151,6 @@ function checkingWith(
     workspace,
     worktreesRoot: WorktreesFolder.worktreesRootOf(repository),
     mainLine:      MAIN_LINE,
-    trackBranchOf: (epicKey) => `track-${epicKey}`,
     platformPorts: { shellLine: native.shellLine },
     gateSlots:     {
       tryAcquireAfterRealGates: (holder) => {
@@ -346,7 +328,7 @@ testWhenGitIsRecorded('a Hephaestus start stops the lines left running, then rea
     workspace,
     at:        CHANGED_AT,
     now,
-    mutate:    (change) => change.board.startPipelineCheck('S1', { kind: 'board' })
+    mutate:    (change) => change.board.startPipelineCheck('S1')
   });
   mkdirSync(worktreeOf('S1'), { recursive: true });
   const checking = checkingWith((request) => Promise.resolve(recordOf(request, '')));
@@ -361,41 +343,4 @@ testWhenGitIsRecorded('a Hephaestus start stops the lines left running, then rea
   expect(runRequests).toEqual([]);
   expect(leftoverLineStops).toEqual([{ folder: join(workspace.trackerDirectory, PIPELINE_CHECK_RUNS_FOLDER), worktreesThen: true }]);
   expect(existsSync(worktreeOf('S1'))).toBe(false);
-});
-
-testWhenGitIsRecorded('an entity\'s check runs from its first home in a worktree of its own, and only that entity\'s session hears the end', async () => {
-  const pipeline = entityPipelineFixture();
-  const fixture = boardFixture({ pipeline });
-  ControlService.apply({ kind: 'pipeline-agent-advise' }, changeOfFixture(fixture), ECHOED_CONTROL_CONTEXT);
-  const setup = fixture.board.pipelineSetup() as PipelineSetup | null;
-  if (setup === null) throw new Error('the advise opened no record');
-  setup.draft = structuredClone(pipeline);
-  const draftWeb = setup.draft.entities?.['web'];
-  if (draftWeb === undefined) throw new Error('the draft has no web entity');
-  draftWeb.prepare = [{ name: 'install', run: 'bun install', in: 'tools' }];
-  draftWeb.gates = [{ name: 'test', run: 'bun test' }];
-  draftWeb.phases.build = ['test'];
-  fixture.board.startPipelineAgent(CHANGED_AT, { kind: 'entity', entityKey: 'web' });
-  fixture.board.attachSetupAgent('S1', 'J2', null, 'web');
-  fixture.board.requestPipelineCheck('S1', CHANGED_AT);
-  fixture.records.length = 0;
-  const checking = checkingWith((request) => Promise.resolve(recordOf(request, '')), (mutate) => Promise.resolve(mutate({ board: fixture.board, at: CHANGED_AT })));
-
-  await recordedGit.playStage(worktreeOfMainTipAddedAndRemoved('S1-web'), async () => {
-    checking.followChecks(fixture.board);
-    await checking.idle();
-  });
-
-  expect(runRequests).toHaveLength(1);
-  expect(runRequests[0]).toMatchObject({
-    directory: worktreeOf('S1-web'),
-    prepare:   [{ name: 'install', run: 'bun install', in: '/apps/web/tools' }],
-    gates:     [{ name: 'test', run: 'bun test', in: '/apps/web' }],
-  });
-  const check = fixture.board.pipelineSetup()?.entities?.['web']?.check;
-  expect(check).toMatchObject({ gateNames: ['test'], state: 'checked' });
-  expect(fixture.board.pipelineSetup()?.check).toBeUndefined();
-  expect(fixture.records.filter((record) => record.kind === 'job-messaged').map((record) => [record.jobId, JSON.parse(String((record.fields as { text: string }).text))])).toEqual([
-    ['J2', { kind: 'check-ended', setupId: 'S1', check }],
-  ]);
 });

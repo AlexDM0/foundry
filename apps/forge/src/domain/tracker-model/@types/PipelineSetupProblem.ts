@@ -8,13 +8,7 @@ export type PipelineSetupProblem =
   | { readonly code: 'neither-null-nor-a-text'; readonly field: string }
   | { readonly code: 'not-a-list-of-texts'; readonly field: string }
   | { readonly code: 'not-a-draft-field'; readonly field: string }
-  | { readonly code: 'not-an-entity-key'; readonly field: 'openedAtEntity' }
-  | { readonly code: 'has-an-empty-entity-key'; readonly field: 'entities' }
   | { readonly code: 'not-a-setup-id'; readonly field: 'setupId'; readonly storedValue: unknown }
-  | { readonly code: 'opened-at-track-not-an-epic-key'; readonly value: unknown }
-  | { readonly code: 'opened-at-track-beside-opened-at-entity' }
-  | { readonly code: 'track-base-hash-malformed'; readonly key: string }
-  | { readonly code: 'track-draft-field-malformed'; readonly field: string }
   /** The draft's own problem, or null when the draft is of an older version. */
   | { readonly code: 'draft-not-a-pipeline'; readonly field: 'draft'; readonly draftProblem: PipelineProblem | null };
 

@@ -12,15 +12,6 @@ export type TaskStatus = 'committed' | 'in-progress' | 'paused' | 'in-review' | 
  */
 export type DisplayState = TaskStatus | 'reviewing' | 'draft' | 'ready-for-review';
 
-/** The stages of a ticket that crosses into a whitelisted package, in the order a crossing first runs them. */
-export type TicketStageName = 'build' | 'package-build' | 'package-review' | 'adapt' | 'review';
-
-export interface TicketStage {
-  name:   TicketStageName;
-  /** The key of the entity whose agent runs the stage: the ticket's home entity, or the crossed package for a package stage. */
-  entity: string;
-}
-
 /** One status a row actually reached, and when. A correction never files one: a correction is not something that happened. */
 export interface TaskPhase {
   status: TaskStatus;
@@ -62,11 +53,6 @@ export interface Task {
    * was stored then.
    */
   pipelineHash?:   string;
-  /**
-   * On a forge with entities: the phase hash of each entity whose gates that run ran, by entity key, beside `pipelineHash`. Never written on
-   * a forge without entities.
-   */
-  pipelineHashes?: Record<string, string>;
   /** The phase of that gate run; written with `pipelineHash`. A row with `pipelineHash` and no `greenPhase` has no current green. */
   greenPhase?:     GatePhase;
   /**
@@ -78,14 +64,4 @@ export interface Task {
   mergeQueued?:    true;
   /** With merge approval on: User accepted the queued ticket for its Airlock. Cleared with `mergeQueued`, and by a conflicting merge-in. */
   mergeAccepted?:  true;
-  /**
-   * On a forge with entities, once the ticket crosses into a whitelisted package: the stage it is in, which its next launch comes from. On a
-   * review bar of a forge with entities: the stage its reviewer runs. Absent on a ticket that stays in one entity and on every row of a forge
-   * without entities.
-   */
-  stage?:          TicketStage;
-  /** The seal of each crossed package whose change a package review sealed, by package entity key: a hash of the ticket's own change to it. */
-  seals?:          Record<string, string>;
-  /** How many times the ticket returned to a package build from `adapt` or `review`; written at the first return. */
-  packageReturns?: number;
 }

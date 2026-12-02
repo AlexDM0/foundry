@@ -1,6 +1,6 @@
 /**
  * The merge step dialog, for the merge of main into the tree after the review. The merge itself has no setting, only its derived meter;
- * its one setting is the conditional re-review after a conflict merge, split in monorepo mode between the forge and each entity.
+ * its one setting is the conditional re-review after a conflict merge.
  */
 
 import { useRef, useState }                                                                          from 'react';
@@ -18,11 +18,11 @@ import {
 import type { PipelineFlowEditSender } from '../flow/PipelineFlowEditSender.ts';
 import { PipelineFlowModel }           from '../flow/PipelineFlowModel.ts';
 
-import type { ConstitutionPlace }                                           from './InstructionsEditorModel.ts';
-import { MergeStepDialogModel }                                             from './MergeStepDialogModel.ts';
-import { RereviewSettings }                                                 from './RereviewSettings.tsx';
-import { RereviewSettingsModel, type ReReviewForm, type ReReviewLevelPart } from './RereviewSettingsModel.ts';
-import { StepDialogFoot }                                                   from './StepDialogFoot.tsx';
+import type { ConstitutionPlace }                   from './InstructionsEditorModel.ts';
+import { MergeStepDialogModel }                     from './MergeStepDialogModel.ts';
+import { RereviewSettings }                         from './RereviewSettings.tsx';
+import { RereviewSettingsModel, type ReReviewForm } from './RereviewSettingsModel.ts';
+import { StepDialogFoot }                           from './StepDialogFoot.tsx';
 
 export interface MergeStepDialogProps {
   /** The merge node the dialog is about; opened from a re-review node, the merge before it. */
@@ -37,31 +37,23 @@ export interface MergeStepDialogProps {
   readonly focusesReReview: boolean;
   readonly editSender:      PipelineFlowEditSender;
   readonly onClose:         () => void;
-  /** Which part a monorepo level sets; absent sets the whole step. */
-  readonly levelPart?:      ReReviewLevelPart;
-  /** Where the forge sets the merge train's re-review, linked from an entity's dialog. */
-  readonly forgeLevelHref?: string;
 }
 
-const AIRLOCK_TITLE = 'The Airlock';
-
-const AIRLOCK_DESCRIPTION = 'Lets one ticket onto main at a time, by fast-forward, after the entity’s merge gates. These settings apply to every entity.';
-
 export function MergeStepDialog({
-  mergeNode, reReviewNode, draft, choices, limits, constitution, focusesReReview, editSender, onClose, levelPart = 'whole', forgeLevelHref
+  mergeNode, reReviewNode, draft, choices, limits, constitution, focusesReReview, editSender, onClose
 }: MergeStepDialogProps) {
   const [reReviewForm, setReReviewForm] = useState<ReReviewForm>(
     () => RereviewSettingsModel.formOf('merge', draft?.airlock?.reReview, draft, reReviewNode?.settings ?? null, limits),
   );
   const reReviewSwitch = useRef<HTMLElement | null>(null);
   const head = MergeStepDialogModel.headOf(mergeNode.mergePlacement);
-  const saveEdits = MergeStepDialogModel.saveEditsOf(reReviewForm, limits, levelPart);
+  const saveEdits = MergeStepDialogModel.saveEditsOf(reReviewForm, limits);
   const { meter } = PipelineFlowModel.nodeViewOf(mergeNode, { efforts: choices.efforts, reworkThresholdLines: limits.reworkRoundThresholdLines });
   return (
     <Dialog
-      title={levelPart === 'merge-train' ? AIRLOCK_TITLE : head.title}
+      title={head.title}
       kicker={head.kicker}
-      description={levelPart === 'merge-train' ? AIRLOCK_DESCRIPTION : head.description}
+      description={head.description}
       isOpen
       onDismiss={onClose}
       closeLabel="Close"
@@ -79,29 +71,25 @@ export function MergeStepDialog({
       )}
     >
       <View gap="sixteen">
-        {levelPart === 'merge-train'
-          ? null
-          : (
-            <Card step padding="fourteen" paddingVertical="twelve" gap="two">
-              <Row centerY gap="ten" wrap>
-                <Text typeRole="title">{MergeStepDialogModel.CONFLICT_FIXER_TITLE}</Text>
-                {meter === null
-                  ? null
-                  : (
-                    <ModelEffortMeter
-                      model={meter.model}
-                      effort={meter.effort}
-                      level={meter.level}
-                      levelCount={meter.levelCount}
-                      accessibleName={meter.accessibleName}
-                      size="node"
-                      {...(meter.derivedNote === null ? {} : { derivedNote: meter.derivedNote })}
-                    />
-                  )}
-              </Row>
-              <Text muted>{MergeStepDialogModel.conflictTextOf(mergeNode.derivedFrom)}</Text>
-            </Card>
-          )}
+        <Card step padding="fourteen" paddingVertical="twelve" gap="two">
+          <Row centerY gap="ten" wrap>
+            <Text typeRole="title">{MergeStepDialogModel.CONFLICT_FIXER_TITLE}</Text>
+            {meter === null
+              ? null
+              : (
+                <ModelEffortMeter
+                  model={meter.model}
+                  effort={meter.effort}
+                  level={meter.level}
+                  levelCount={meter.levelCount}
+                  accessibleName={meter.accessibleName}
+                  size="node"
+                  {...(meter.derivedNote === null ? {} : { derivedNote: meter.derivedNote })}
+                />
+              )}
+          </Row>
+          <Text muted>{MergeStepDialogModel.conflictTextOf(mergeNode.derivedFrom)}</Text>
+        </Card>
         <RereviewSettings
           place="merge"
           form={reReviewForm}
@@ -111,8 +99,6 @@ export function MergeStepDialog({
           constitution={constitution}
           onChange={setReReviewForm}
           switchRef={reReviewSwitch}
-          levelPart={levelPart}
-          {...(forgeLevelHref === undefined ? {} : { forgeLevelHref })}
         />
       </View>
     </Dialog>

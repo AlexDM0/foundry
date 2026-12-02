@@ -27,13 +27,6 @@ import { HeldCountUtil }                                           from '../../u
 import type { KanbanBoard }                                        from './@types/KanbanBoard.ts';
 import type { KanbanCardStamp, KanbanCardTextFormat }              from './KanbanCardTextUtil.ts';
 import { KanbanCardTextUtil }                                      from './KanbanCardTextUtil.ts';
-import {
-  DEFAULT_KANBAN_SWIMLANES,
-  KanbanEntityFilterModel,
-  type KanbanCrossing,
-  type KanbanEntityFilter,
-  type KanbanSwimlanes
-} from './KanbanEntityFilterModel.ts';
 
 export const KANBAN_LANES = ['ready', 'building', 'in-review', 'merge-queue', 'done', 'abandoned'] as const;
 
@@ -173,10 +166,6 @@ export interface KanbanCardModel {
   readonly dependsOnTicketIds: readonly string[];
   /** The first open decision naming the ticket, in the order User answers them: the card's asks pill opens the question panel at it. */
   readonly asksDecisionId:     string | null;
-  /** The ticket's entity in monorepo mode; absent in single mode and on a ticket with no entity yet. */
-  readonly entityKey?:         string;
-  /** The stages of a ticket that crosses into a package; absent on every other card. */
-  readonly crossing?:          KanbanCrossing;
 }
 
 /**
@@ -208,15 +197,6 @@ export type KanbanCardGroupModel =
     readonly title:      string;
     readonly count:      number;
     readonly cards:      readonly KanbanCardModel[];
-  }
-  | {
-    readonly kind:      'entity';
-    readonly key:       string;
-    /** `null` for the tickets with no entity yet. */
-    readonly entityKey: string | null;
-    readonly title:     string;
-    readonly count:     number;
-    readonly cards:     readonly KanbanCardModel[];
   }
   | {
     readonly kind:     'wave';
@@ -352,8 +332,6 @@ export interface KanbanFilterModel {
   /** `filed` on a board without dependencies, whatever was stored. */
   readonly readyOrder:           KanbanReadyOrder;
   readonly lineEpic:             KanbanFilterLineEpic | null;
-  /** The entity filter and the swimlanes in monorepo mode; `null` in single mode. */
-  readonly entityFilter:         KanbanEntityFilter | null;
 }
 
 /** Within one pixel the board counts as scrolled to that edge, so rounding never leaves a fade over a card. */
@@ -435,9 +413,6 @@ function ticketCardOf(ticket: BoardTicketDocument, lane: KanbanLaneKey, sources:
   const textSource    = {
     ticket, displayState, ownRow, reviewRows: (facts?.reviewBarPositions ?? []).flatMap((position) => sources.rowAt(position) ?? [])
   };
-  const crossing      = KanbanEntityFilterModel.crossingOf(facts?.stage ?? null, facts?.entity ?? null, ticket.crosses);
-  const ariaLabel     = ariaLabelOf(ticket, displayState, sources.textFormat.limits.firstRepeatReviewRound);
-  const entityKey     = facts?.entity ?? null;
   return {
     key:        `ticket:${ticket.id}`,
     ticketId:   ticket.id,
@@ -465,13 +440,11 @@ function ticketCardOf(ticket: BoardTicketDocument, lane: KanbanLaneKey, sources:
       ? KanbanCardTextUtil.reviewedTitleOf(ownRow, sources.textFormat)
       : null,
     stamp:              KanbanCardTextUtil.cardStampOf(textSource, sources.textFormat, lane === 'merge-queue'),
-    ariaLabel:          crossing === null ? ariaLabel : `${ariaLabel}, ${crossing.text}`,
+    ariaLabel:          ariaLabelOf(ticket, displayState, sources.textFormat.limits.firstRepeatReviewRound),
     hasNeededFirst:     sources.dependedOnTicketIds.has(ticket.id),
     heldCount:          heldCountOf(ticket.id, lane, sources.graph),
     dependsOnTicketIds: ticket.dependsOn,
     asksDecisionId:     sources.asksDecisionIdOf(ticket.id),
-    ...entityKey === null ? {} : { entityKey },
-    ...crossing === null ? {} : { crossing },
   };
 }
 
@@ -619,18 +592,6 @@ function stateGroupsOf(cards: readonly KanbanCardModel[]): KanbanCardGroupModel[
   return groups;
 }
 
-/** Each entity's cards under its swimlane head, in the lane's order, counted; then the tickets with no entity yet. */
-function swimlaneGroupsOf(cards: readonly KanbanCardModel[], entityFilter: KanbanEntityFilter): KanbanCardGroupModel[] {
-  return KanbanEntityFilterModel.swimlanesOf(cards, (card) => card.entityKey ?? null, entityFilter).map((swimlane): KanbanCardGroupModel => ({
-    kind:      'entity',
-    key:       `entity-${swimlane.entityKey ?? 'none'}`,
-    entityKey: swimlane.entityKey,
-    title:     swimlane.title,
-    count:     swimlane.cards.length,
-    cards:     swimlane.cards,
-  }));
-}
-
 /** Ready and the merge queue divide by priority, but only while they hold more than one. */
 function laneIsDividedByPriority(lane: KanbanLaneKey, cards: readonly KanbanCardModel[]): boolean {
   return (lane === 'ready' || lane === 'merge-queue') && new Set(cards.map((card) => card.priority)).size > 1;
@@ -721,8 +682,6 @@ function kanbanFilterModelOf(
   board: KanbanBoard,
   storedPressedChips: readonly string[],
   storedReadyOrder: KanbanReadyOrder,
-  storedEntity: string | null = null,
-  storedSwimlanes: KanbanSwimlanes = DEFAULT_KANBAN_SWIMLANES,
 ): KanbanFilterModel {
   const epicChips    = epicChipModelsOf(board);
   const pressedChips = ChipFilterUtil.knownPressedChips(storedPressedChips, new Set(epicChips.map((chip) => chip.value)));
@@ -731,11 +690,10 @@ function kanbanFilterModelOf(
   return {
     epicChips,
     pressedChips,
-    countByChip:  ChipFilterUtil.chipCountsOf(board.page.tickets, () => true, [epicFilter], epicFilter, epicChips.map((chip) => chip.value)),
+    countByChip: ChipFilterUtil.chipCountsOf(board.page.tickets, () => true, [epicFilter], epicFilter, epicChips.map((chip) => chip.value)),
     boardHasDependencies,
-    readyOrder:   boardHasDependencies ? storedReadyOrder : DEFAULT_KANBAN_READY_ORDER,
-    lineEpic:     filterLineEpicOf(epicChips, pressedChips),
-    entityFilter: KanbanEntityFilterModel.entityFilterOf(board, storedEntity, storedSwimlanes),
+    readyOrder:  boardHasDependencies ? storedReadyOrder : DEFAULT_KANBAN_READY_ORDER,
+    lineEpic:    filterLineEpicOf(epicChips, pressedChips),
   };
 }
 
@@ -754,15 +712,10 @@ function asksDecisionIdOfTicket(board: Pick<KanbanBoard, 'decisions' | 'openDeci
 function kanbanModelOf(board: KanbanBoard, filters: KanbanFilterModel, layout: KanbanLayoutChoices, surroundings: KanbanSurroundings): KanbanViewModel {
   const { facts: boardFacts, progress } = board.page;
   const { limits } = board;
-  const { pressedChips, readyOrder, entityFilter } = filters;
+  const { pressedChips, readyOrder } = filters;
   const epicFilter   = { pressed: pressedChips, chipsOf: epicChipsOf };
-  const chosenEntity = entityFilter?.chosenEntity ?? null;
   const factsById    = new Map(boardFacts.tickets.map((facts) => [facts.ticketId, facts]));
-  const isInChosenEntity = (ticket: BoardTicketDocument): boolean => chosenEntity === null
-    || KanbanEntityFilterModel.ticketIsInEntity(factsById.get(ticket.id), chosenEntity);
-  const shownTickets = board.page.tickets.filter((ticket) => ticketIsOnKanban(ticket) && isInChosenEntity(ticket)
-    && ChipFilterUtil.itemMatches(ticket, () => true, [epicFilter]));
-  const isBySwimlane = entityFilter !== null && entityFilter.swimlanes === 'by-entity' && chosenEntity === null;
+  const shownTickets = board.page.tickets.filter((ticket) => ticketIsOnKanban(ticket) && ChipFilterUtil.itemMatches(ticket, () => true, [epicFilter]));
   const queuedTicketIds = new Set(board.mergeQueue.queuedTicketIds);
   const rowAt = (position: number | null): BoardTaskDocument | null => (position === null ? null : progress.tasks[position] ?? null);
   const sources: CardSources = {
@@ -787,10 +740,7 @@ function kanbanModelOf(board: KanbanBoard, filters: KanbanFilterModel, layout: K
     const leadingCardKeys = new Set(leadingGroups.flatMap((group) => group.cards.map((card) => card.key)));
     const otherCards = ticketCards.filter((card) => !leadingCardKeys.has(card.key));
     const isByWave = lane === 'ready' && readyOrder === 'by-wave';
-    // Ready by wave is a choice User makes on purpose, so it wins over the swimlanes, which are on by default.
-    const otherGroups = isByWave
-      ? waveGroupsOf(otherCards, sources.graph, readyTicketIds)
-      : entityFilter !== null && isBySwimlane ? swimlaneGroupsOf(otherCards, entityFilter) : cardGroupsOf(lane, otherCards);
+    const otherGroups = isByWave ? waveGroupsOf(otherCards, sources.graph, readyTicketIds) : cardGroupsOf(lane, otherCards);
     const groups = [...leadingGroups, ...otherGroups];
     const readyByWave = isByWave ? { readyCount: otherCards.filter((card) => readyTicketIds.has(card.ticketId ?? '')).length } : null;
     const subtitleParts = [...leadingCountsTextOf(leadingGroups), ...laneSubtitlePartsOf(lane, otherCards, readyByWave)];

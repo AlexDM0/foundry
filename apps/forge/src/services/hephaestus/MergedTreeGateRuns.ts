@@ -17,7 +17,6 @@ import type { MergedTreeGate, MergedTreeGateRunEnd }                         fro
 import { MergedTreeGateOutcomeIngestion, type MergedTreeGateOutcomeReading } from '../../adapters/gate-outcome/MergedTreeGateOutcomeIngestion.ts';
 import { createMergedTreeGateOutcomeWriter }                                 from '../../adapters/gate-outcome/MergedTreeGateOutcomeWriter.ts';
 import type { GatePhase, GateRunStamp }                                      from '../../domain/tracker-model/@types/GatePhase.ts';
-import type { EntityKey }                                                    from '../../domain/tracker-model/@types/Pipeline.ts';
 import { LinePausedError }                                                   from '../lifecycle/GateRun.ts';
 
 export const MERGED_TREE_GATE_RUNS_FOLDER = 'merge-gates';
@@ -26,22 +25,21 @@ export const MERGED_TREE_GATE_OUTCOME_FILE = 'outcome.json';
 const RUN_FOLDER_NAME_CHARACTERS = 16;
 
 export interface MergedTreeGateRunRequest {
-  worktreePath:  string;
-  treeId:        string;
-  phase:         GatePhase;
-  gatedEntities: readonly EntityKey[] | undefined;
+  worktreePath: string;
+  treeId:       string;
+  phase:        GatePhase;
   /** The gate-run stamp of the pipeline read for this ask; its hashes key the run folder. `null` when no pipeline is stored. */
-  stamp:         GateRunStamp | null;
+  stamp:        GateRunStamp | null;
   /** The merge job whose slot waits on the run; `null` for a stale green's, which no job holds. Not part of the key: a later ask takes it over. */
-  ownerJobId:    string | null;
+  ownerJobId:   string | null;
   /**
    * Starts the run with its lines in `runFolder`; called once per run folder. A run that throws keeps no outcome, and so does one whose
    * `stopSignal` was aborted.
    */
-  run:           (runFolder: string, stopSignal: AbortSignal) => Promise<MergedTreeGateRunEnd>;
+  run:          (runFolder: string, stopSignal: AbortSignal) => Promise<MergedTreeGateRunEnd>;
 }
 
-export type MergedTreeGateRunKey = Pick<MergedTreeGateRunRequest, 'worktreePath' | 'treeId' | 'phase' | 'gatedEntities' | 'stamp'>;
+export type MergedTreeGateRunKey = Pick<MergedTreeGateRunRequest, 'worktreePath' | 'treeId' | 'phase' | 'stamp'>;
 
 export interface MergedTreeGateRuns {
   readonly gateOf:              (request: MergedTreeGateRunRequest) => MergedTreeGate | 'running';
@@ -83,12 +81,8 @@ interface RunInFlight {
 }
 
 function runFolderNameOf(key: MergedTreeGateRunKey): string {
-  const gatedEntityKeys = [...key.gatedEntities ?? []].toSorted().join(',');
-  const entityPhaseHashes = Object.entries(key.stamp?.entityPhaseHashes ?? {})
-    .map(([entityKey, phaseHash]) => `${entityKey}=${phaseHash}`)
-    .toSorted()
-    .join(',');
-  const keyText = [key.worktreePath, key.treeId, key.phase, gatedEntityKeys, key.stamp?.phaseHash ?? '', entityPhaseHashes].join('\n');
+  // The two empty fields keep the folder names that runs were given before, so a kept run is found again.
+  const keyText = [key.worktreePath, key.treeId, key.phase, '', key.stamp?.phaseHash ?? '', ''].join('\n');
   return createHash('sha256').update(keyText).digest('hex').slice(0, RUN_FOLDER_NAME_CHARACTERS);
 }
 

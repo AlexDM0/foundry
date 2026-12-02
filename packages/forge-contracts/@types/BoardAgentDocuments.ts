@@ -77,9 +77,9 @@ export type AgentProgramCheckDocument =
   | { readonly verdict: 'runs'; readonly version: string }
   | { readonly verdict: 'does-not-run'; readonly cause: AgentProgramRefusalCause; readonly sentence: string };
 
-/** Where a pipeline runs a tool: a prepare step or a gate, of an entity or of the forge; git is run by every job. */
+/** Where a pipeline runs a tool: a prepare step or a gate; git is run by every job. */
 export type AgentToolUseDocument =
-  | { readonly kind: 'prepare' | 'gate'; readonly name: string; readonly entity: string | null }
+  | { readonly kind: 'prepare' | 'gate'; readonly name: string }
   | { readonly kind: 'every-job' };
 
 /** One tool as a view lists it: where it was found, `null` when the machine lacks it, whether the forge's list holds it, and its uses. */

@@ -11,8 +11,7 @@ import {
   Row,
   Switch,
   Tag,
-  Text,
-  TextButton
+  Text
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
 import { useBoardHrefOf }        from '../../../shared/routing/BoardRouteLinks.ts';
 import { StateToneUtil }         from '../../../utils/StateToneUtil.ts';
@@ -33,21 +32,17 @@ const KIND_WORDS: Readonly<Record<StepKind, string>> = Object.freeze({
 
 const NO_TICKET_TEXT = 'No ticket here now';
 
-const SET_AT_THE_FORGE_TEXT = 'Set at the Forge level';
-
 /** The tickets on a live step; null on a board that is not live. */
 export type LiveOccupants = readonly OccupantChipView[] | null;
 
 export interface StepCardProps {
-  readonly view:               FlowNodeView;
-  readonly occupants:          LiveOccupants;
-  readonly questionCount:      number;
-  readonly selected:           boolean;
-  readonly editable:           boolean;
-  readonly onOpen:             (request: FlowOpenRequest) => void;
-  readonly onEdits:            (edits: readonly BoardDraftEditDocument[]) => void;
-  /** Where the forge sets this step's switch, shown in its place; absent shows the switch. */
-  readonly setAtTheForgeHref?: string;
+  readonly view:          FlowNodeView;
+  readonly occupants:     LiveOccupants;
+  readonly questionCount: number;
+  readonly selected:      boolean;
+  readonly editable:      boolean;
+  readonly onOpen:        (request: FlowOpenRequest) => void;
+  readonly onEdits:       (edits: readonly BoardDraftEditDocument[]) => void;
 }
 
 /** A step waiting on a question opens on the question; any other step opens what its facts name, if anything. */
@@ -82,7 +77,7 @@ function LiveTickets({ occupants }: { readonly occupants: readonly OccupantChipV
 }
 
 export function StepCard({
-  view, occupants, questionCount, selected, editable, onOpen, onEdits, setAtTheForgeHref
+  view, occupants, questionCount, selected, editable, onOpen, onEdits
 }: StepCardProps) {
   const openRequest = openRequestOf(view, questionCount);
   const liveStateText = occupants === null ? null : PipelinePhaseModel.liveStateTextOf(view.kind, occupants.length);
@@ -131,8 +126,7 @@ export function StepCard({
               : null}
             {liveStateText === null ? null : <Tag text={liveStateText} tone="warn" pops />}
             <ChangeMarker view={view} />
-            {switchView !== null && setAtTheForgeHref !== undefined ? <TextButton label={SET_AT_THE_FORGE_TEXT} href={setAtTheForgeHref} /> : null}
-            {switchView === null || setAtTheForgeHref !== undefined
+            {switchView === null
               ? null
               : (
                 <Switch

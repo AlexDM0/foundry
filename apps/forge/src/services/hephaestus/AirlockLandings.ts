@@ -103,7 +103,7 @@ export function createAirlockLandings(context: AirlocksContext, slots: AirlockSl
       const ticket = hold.board.tickets().find((candidate) => candidate.frontmatter.id === ticketId);
       // Only a review accounts for the Acceptance: a pipeline without a review phase lands on its gates alone.
       const pipeline = hold.board.pipeline();
-      const acceptanceIsReviewed = pipeline === null || PipelineUtil.ticketReviewOf(pipeline, ticket?.frontmatter.entity, ticket?.frontmatter.trackMerge) !== null;
+      const acceptanceIsReviewed = pipeline === null || PipelineUtil.ticketReviewOf(pipeline, ticket?.frontmatter.trackMerge) !== null;
       const ticketRefusal = ticket === undefined || !acceptanceIsReviewed ? null : Landing.ticketRefusalOf([ticket], hold.board);
       if (ticketRefusal !== null) return ticketRefusal;
       const verdict = Landing.landOnTarget({

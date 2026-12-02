@@ -111,7 +111,7 @@ export interface MainLineLanding {
   changedPath?:   string;
   /** What else answers once the branch landed, such as the next candidate's reads. */
   afterLanding?:  RecordedGitStage;
-  /** What else answers before the landing, merged in or not, such as the paths a landing with entities gates. */
+  /** What else answers before the landing, merged in or not. */
   beforeLanding?: RecordedGitStage;
 }
 

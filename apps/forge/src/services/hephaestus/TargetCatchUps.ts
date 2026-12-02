@@ -10,14 +10,11 @@ import { createTargetConflictWriter }                                     from '
 import type { Job }                                                       from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                                 from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Pipeline }                                                  from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { DecisionDraft }                                             from '../../domain/tracker-model/@types/PlaybookStep.ts';
-import { PARKED_HOLD_PREFIX }                                             from '../../domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts';
 import { FIRST_CHILD_INSTANCE }                                           from '../../domain/tracker-model/constants/JobStates.ts';
-import { TicketStageUtil }                                                from '../../domain/tracker-model/utils/TicketStageUtil.ts';
 import { DISPATCH_PROTOCOL }                                              from '../../shared/constants/DispatchProtocol.ts';
 import { LIFECYCLE_LIMITS }                                               from '../../shared/constants/LifecycleLimits.ts';
 import { StepProblemFactsUtil }                                           from '../../shared/utils/StepProblemFactsUtil.ts';
-import { CONFLICT_WITHOUT_ONE_OWNER_PARK_CAUSE, MergeRun }                from '../lifecycle/MergeRun.ts';
+import { MergeRun }                                                       from '../lifecycle/MergeRun.ts';
 import type { GateProgress, TargetCatchUp, TargetCatchUpHandover }        from './@types/BuildJobObservation.ts';
 import type { HoldContext }                                               from './@types/HoldContext.ts';
 import type { GateRunPlace }                                              from './@types/JobGateRun.ts';
@@ -70,15 +67,10 @@ function targetCatchUpOf(context: JobLaunchContext, job: Readonly<Job>, pipeline
 /**
  * The review ends `does-not-hold` and its ticket goes back `in-progress`, as a review whose claim did not hold: the builder's session is
  * resumed with the handover kept in the review's job folder, and the return counts in its handoff cycle, which parks the ticket past its resumes.
- * A package review runs while its ticket stays in progress, so only its bar closes.
  */
 function returnToBuilder(hold: HoldContext, job: Readonly<Job>, cause: string): void {
   const { board, at } = hold.change;
   BuildJobHold.endJob(hold, job, { outcome: 'does-not-hold', cause });
-  if (TicketStageUtil.stageOfJob(job)?.name === 'package-review') {
-    hold.logged.push(...board.closeStageReviewBars(WorktreeJobs.ticketIdOf(job), at).logged);
-    return;
-  }
   hold.logged.push(...board.moveTicket(WorktreeJobs.ticketIdOf(job), 'in-progress', { checksLegality: true }, at).logged);
 }
 
@@ -104,50 +96,6 @@ function returnRedTargetGate(hold: HoldContext, job: Readonly<Job>, gate: Extrac
   returnToBuilder(hold, job, BUILD_JOB_CAUSES.targetGateRed);
 }
 
-/**
- * A crossing ticket's review sent back by its catch-up goes to the entity that owns the cause, not to whichever builder ran last. A conflict
- * goes to the one stage whose files it touches, a package's build (its seal lifted, the return counted; a second return opens
- * `second-return`) or the home's `adapt`; a conflict no one stage may resolve parks the ticket for User.
- */
-function routeCatchUpToItsOwner(hold: HoldContext, job: Readonly<Job>, conflictedFiles: readonly string[]): void {
-  const { board, at } = hold.change;
-  const ticketId = WorktreeJobs.ticketIdOf(job);
-  const rowStage = board.ticketStageOf(ticketId);
-  const entities = board.pipeline()?.entities;
-  const homeEntity = board.tickets().find((ticket) => ticket.frontmatter.id === ticketId)?.frontmatter.entity;
-  if (rowStage === null || entities === undefined || homeEntity === undefined) return;
-  if (rowStage.name === 'package-review') {
-    const part = MergeRun.firstConflictPartOf({ entities, homeEntity, sealedPackages: [rowStage.entity] }, conflictedFiles);
-    if (part === null || (part.packageEntity === rowStage.entity && !part.leavesTheMergeOpen)) {
-      board.moveTicketStage(ticketId, { name: 'package-build', entity: rowStage.entity }, at);
-      return;
-    }
-    parkTheCatchUp(hold, ticketId, CONFLICT_WITHOUT_ONE_OWNER_PARK_CAUSE, conflictedFiles);
-    return;
-  }
-  if (rowStage.name !== 'review') return;
-  const part = MergeRun.firstConflictPartOf({ entities, homeEntity, sealedPackages: Object.keys(board.ticketSealsOf(ticketId)) }, conflictedFiles);
-  if (part === null || part.packageEntity === null) {
-    board.moveTicketStage(ticketId, { name: 'adapt', entity: homeEntity }, at);
-    return;
-  }
-  if (part.leavesTheMergeOpen) {
-    parkTheCatchUp(hold, ticketId, CONFLICT_WITHOUT_ONE_OWNER_PARK_CAUSE, conflictedFiles);
-    return;
-  }
-  hold.logged.push(...board.returnTicketToThePackage(ticketId, part.packageEntity, hold.context.decisionWordingOf, at).logged);
-}
-
-/** The ticket of a review sent back by its catch-up, parked for User with the conflicted files as the decision's context. */
-function parkTheCatchUp(hold: HoldContext, ticketId: string, parkCause: string, conflictedFiles: readonly string[]): void {
-  const { board, at } = hold.change;
-  const draft: DecisionDraft = { kind: 'parked', ticketIds: [ticketId], jobId: null };
-  hold.logged.push(...board.holdTicket(ticketId, `${PARKED_HOLD_PREFIX}${parkCause}`, at).logged);
-  hold.logged.push(...board.openDecision({
-    ...draft, askedBy: 'hephaestus', requestId: null, questions: hold.context.decisionWordingOf(draft).questions, context: conflictedFiles.join(' ')
-  }, at).logged);
-}
-
 /** In the hold, once a review job is installed: its reviewer starts only on a branch that holds the target tip it was checked against. */
 function settleTargetCatchUp(hold: HoldContext, job: Readonly<Job>, catchUp: TargetCatchUp): void {
   const { board, at } = hold.change;
@@ -164,7 +112,6 @@ function settleTargetCatchUp(hold: HoldContext, job: Readonly<Job>, catchUp: Tar
       mkdirSync(jobFolder, { recursive: true });
       createTargetConflictWriter(join(jobFolder, JOB_FILES.targetConflict)).write({ targetTip: catchUp.targetTip, conflictedFiles: catchUp.conflictedFiles });
       returnToBuilder(hold, job, BUILD_JOB_CAUSES.targetConflict);
-      routeCatchUpToItsOwner(hold, job, catchUp.conflictedFiles);
       return;
     }
     case 'gated': {
@@ -175,14 +122,10 @@ function settleTargetCatchUp(hold: HoldContext, job: Readonly<Job>, catchUp: Tar
         BuildJobHold.endJob(hold, job, { outcome: 'stopped', cause: BUILD_JOB_CAUSES.setupFailed });
         return;
       }
-      if (gate.ran) {
-        const protoTrackKey = board.protoTrackKeyOf(WorktreeJobs.ticketIdOf(job));
-        hold.logged.push(...board.recordGateRan(GateSettlement.gateRanFieldsOf(gate, gate.outcome, protoTrackKey), at).logged);
-      }
+      if (gate.ran) hold.logged.push(...board.recordGateRan(GateSettlement.gateRanFieldsOf(gate, gate.outcome), at).logged);
       if (gate.outcome === 'passed') hold.logged.push(...board.moveJob(job.id, 'running', at).logged);
       else if (gate.outcome === 'failed') {
         returnRedTargetGate(hold, job, gate);
-        routeCatchUpToItsOwner(hold, job, []);
       } else {
         BuildJobHold.openIncidentFor(hold, job, 'gate-cannot-run', { tree: gate.treeId, gate: gate.step ?? '' });
         BuildJobHold.endJob(hold, job, { outcome: 'stopped', cause: BUILD_JOB_CAUSES.gateCannotRun });

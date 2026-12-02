@@ -1,14 +1,13 @@
 /**
  * The merge step dialog's model, pure: its head for the merge it was opened from (before User's code review, or in the merge train), the
  * line beside its derived meter on who fixes the conflicts, and the edits a Save sends: the merge train's `reReview` and, while it is on,
- * the conflict re-reviewer's settings; in monorepo mode, only the part the level sets.
+ * the conflict re-reviewer's settings.
  */
-import type { BoardDraftEditDocument, BoardPipelineAirlockDocument }        from '../../../../@types/board/BoardPipelineDocuments.ts';
-import type { BoardDerivedSettingsSource, BoardMergePlacement }             from '../../../../@types/board/BoardVocabulary.ts';
-import { PipelineLevelModel, type PipelineLevel }                           from '../entities/PipelineLevelModel.ts';
-import { AgentStepDialogModel }                                             from './AgentStepDialogModel.ts';
-import type { DocumentReadingDefaults }                                     from './PipelineDocumentsSectionModel.ts';
-import { RereviewSettingsModel, type ReReviewForm, type ReReviewLevelPart } from './RereviewSettingsModel.ts';
+import type { BoardDraftEditDocument, BoardPipelineAirlockDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
+import type { BoardDerivedSettingsSource, BoardMergePlacement }      from '../../../../@types/board/BoardVocabulary.ts';
+import { AgentStepDialogModel }                                      from './AgentStepDialogModel.ts';
+import type { DocumentReadingDefaults }                              from './PipelineDocumentsSectionModel.ts';
+import { RereviewSettingsModel, type ReReviewForm }                  from './RereviewSettingsModel.ts';
 
 export interface MergeStepHead {
   readonly kicker:      string;
@@ -47,22 +46,14 @@ function conflictTextOf(derivedFrom: BoardDerivedSettingsSource | null): string 
   return CONFLICT_TEXTS[derivedFrom ?? 'last-worker'];
 }
 
-/** The forge's part is the merge train alone, an entity's the conflict re-reviewer alone, while the forge has the re-review on. */
-function saveEditsOf(reReviewForm: ReReviewForm, defaults: DocumentReadingDefaults, levelPart: ReReviewLevelPart = 'whole'): BoardDraftEditDocument[] {
+/** The merge train's `reReview`, and the conflict re-reviewer's settings while the re-review is on. */
+function saveEditsOf(reReviewForm: ReReviewForm, defaults: DocumentReadingDefaults): BoardDraftEditDocument[] {
   const airlockValue: BoardPipelineAirlockDocument = { reReview: RereviewSettingsModel.reReviewOf(reReviewForm) };
-  const airlockEdits: BoardDraftEditDocument[] = levelPart === 'conflict-re-reviewer' ? [] : [{ target: 'airlock', value: airlockValue }];
-  const reReviewerEdits = reReviewForm.isOn && levelPart !== 'merge-train' ? [AgentStepDialogModel.roleEditOf('conflictReReviewer', reReviewForm.settings, defaults)] : [];
-  return [...airlockEdits, ...reReviewerEdits];
-}
-
-/** The forge sets the merge train's part, an entity its conflict re-reviewer; single mode sets the whole step. */
-function levelPartOf(level: PipelineLevel | null): ReReviewLevelPart {
-  if (level === null) return 'whole';
-  return PipelineLevelModel.isForgeLevel(level) ? 'merge-train' : 'conflict-re-reviewer';
+  const reReviewerEdits = reReviewForm.isOn ? [AgentStepDialogModel.roleEditOf('conflictReReviewer', reReviewForm.settings, defaults)] : [];
+  return [{ target: 'airlock', value: airlockValue }, ...reReviewerEdits];
 }
 
 export const MergeStepDialogModel = Object.freeze({
-  levelPartOf,
   CONFLICT_FIXER_TITLE,
   conflictTextOf,
   headOf,

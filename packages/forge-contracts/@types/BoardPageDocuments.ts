@@ -13,11 +13,9 @@ import type {
   DraftStage,
   DraftState,
   DraftWait,
-  EntityKey,
   TaskStatus,
   TicketPriority,
   TicketSize,
-  TicketStageName,
   TicketStatus,
   TicketType
 } from '../constants/BoardVocabulary.ts';
@@ -109,10 +107,6 @@ export interface BoardTicketDocument {
   readonly reason?:         string;
   /** The public domains the ticket's agents may reach. */
   readonly network?:        readonly string[];
-  /** On a forge with entities, once the ticket names the entity whose pipeline builds it. */
-  readonly entity?:         EntityKey;
-  /** The packages intake expects the ticket to cross into: a forecast only. */
-  readonly crosses?:        readonly EntityKey[];
   /** On a bug only: the delivered ticket whose change introduced it. */
   readonly introducedBy?:   string;
   /** The ticket whose review found this one. */
@@ -204,12 +198,6 @@ export interface BoardRowFactsDocument {
   readonly ownRowPositionOfReviewedTicket: number | null;
 }
 
-/** The stage a crossing ticket is in, and the entity whose agent runs it: the ticket's home entity, or the crossed package. */
-export interface BoardTicketStageDocument {
-  readonly name:   TicketStageName;
-  readonly entity: EntityKey;
-}
-
 /** The Board's facts of one ticket, joined to the ticket by `ticketId`. */
 export interface BoardPageTicketFactsDocument {
   readonly ticketId:           string;
@@ -219,10 +207,6 @@ export interface BoardPageTicketFactsDocument {
   readonly displayState:       DisplayState;
   /** Empty for a closed ticket and for one whose dependencies are all settled. */
   readonly waitingOnTicketIds: readonly string[];
-  /** On a forge with entities, once the ticket names its entity. */
-  readonly entity?:            EntityKey;
-  /** The stage a crossing ticket is in; absent on a ticket that crosses into no package. */
-  readonly stage?:             BoardTicketStageDocument;
 }
 
 /** From the epic's first start to its last end, the end `null` while any of its work is open. */

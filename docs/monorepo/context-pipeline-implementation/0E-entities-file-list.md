@@ -64,7 +64,40 @@ whole; **(hot, X in stage 1)** a hot file that 0.E changes in stage 0 and packag
 
 ## Left unchanged
 
-Empty until 0.E fills it.
+The five searches, run again at 0.E's end, find 90 files: 88 after its first commits, and the two specs its first
+review round adds (`LogRecordProblem.spec.ts`, `StoredJobValidationUtil.spec.ts`). None reads an entity, a crossing
+stage or a proto-track's gate set; each is one of these.
+
+- **Another sense of the word.** `entity` as the JSON object a command prints: `apps/forge/cli/utils/OutputUtil.ts`
+  (`printEntity`, `printEntityThenNextLine`), `ProgramAnswerUtil.ts` and the command files that call them under
+  `apps/forge/cli/` (`crash-log/`, `decisions/`, `dispatch/`, `drafts/`, `epics/`, `gates/GatePipelineVerbs.ts`,
+  `hephaestus/` (`HephaestusForeground.ts`, `HephaestusStop.ts`, `PauseCommand.ts`, `RestartCommand.ts`,
+  `StopCommand.ts`, `TalosRestartCommand.ts`, `UnpauseCommand.ts`), `incidents/`, `intake/`, `jobs/`, `measurement/`,
+  `merges/`, `pipeline/` (`AdviseCommand.ts`, `PipelineApply.ts`, `SetupCommandLine.ts`), `tickets/`, `tracking/`,
+  `tracks/`, `RecordedIncidentMove.ts`). HTML entities: `apps/gaia/src/lib/markdown-render/MarkdownRenderer.ts` and its
+  spec. A crossing of lines or edges: `apps/forge/src/lib/local-endpoint/LocalEndpoint.contract.integration.spec.ts`,
+  `apps/gaia/page/board/views/waves/WavesModel.ts`, `WavesView.tsx`. A planted comment naming a ticket id:
+  `apps/forge/architecture/CommentRuns.spec.ts`, `apps/gaia/architecture/CommentRuns.spec.ts`.
+- **The refusal of an older format.** What an earlier release stored is refused or kept as an unknown key, and these
+  name the retired keys to hold that: `apps/forge/src/adapters/pipeline/PipelineFile.ts` (`RETIRED_KEYS`) and its spec,
+  `apps/forge/cli/OlderPipelineRefusal.spec.ts`, `PipelineSetupFile.spec.ts`, `GateProfilesFile.spec.ts`,
+  `UnreadablePipelineGate.spec.ts`, `LocalFilesBoardStore.spec.ts`, `DraftDocumentUtil.spec.ts`,
+  `ProgressFileMappingUtil.spec.ts`, `ProgressFileMappingUtil.jobs.spec.ts`, `StoredJobValidationUtil.spec.ts` (a job
+  outcome only a forge with entities wrote), `LogRecordProblem.spec.ts` (a record kind and a decision kind only a forge
+  with entities logged), `SetupPayloadSchemas.spec.ts`,
+  `PipelineDraftEditUtil.spec.ts`, `BoardPipelineMappingUtil.spec.ts` (no `entities` key reaches the board),
+  `apps/forge/src/adapters/log/FrozenLogProblems.json` (a dropped retired field), and Gaia's
+  `BoardCommandIngestion.spec.ts` (a retired edit is refused).
+- **Frozen at an earlier version.** `apps/forge/cli/FrozenInstalledSurface.json` keeps the surface of every earlier
+  install version, which is never deleted; `apps/forge/cli/hephaestus/HephaestusBuildJob.spec.ts` names the commit
+  before entities as the base of its frozen table, which holds with no amendment.
+- **History and the version raise.** `apps/forge/docs/cli.md` (the older-pipeline refusal),
+  `apps/forge/docs/reference/hephaestus-api.md` (the 5.0 and 6.0 history), `apps/gaia/docs/contracts.md` (Gaia 4.6 and
+  4.7), `apps/gaia/docs/forge-requirements.md` (the status of forge 6.0),
+  `packages/forge-contracts/constants/ForgeCompatibilityRegistry.ts` (`SINGLE_PIPELINE_FORGE`).
+- **Background research.** `apps/forge/docs/README.md` links the monorepo entities research, which stays as written, as
+  `apps/forge/docs/research/compounding/data-and-improvements.md` does; `apps/gaia/docs/design/pipeline.md` is not 0.E's
+  (`lines/0-E-unowned.md`).
 
 ## The files, by folder
 
@@ -233,3 +266,72 @@ Empty until 0.E fills it.
 - `packages/forge-contracts/@types/` (7): `BoardAgentDocuments.ts`, `BoardCommand.ts` (hot, 1.F in stage 1), `BoardJobDocuments.ts`, `BoardPageDocuments.ts`, `BoardPipelineDocuments.ts` (hot, 1.F in stage 1), `ForgeBoardDocument.ts`, `MonitorSnapshotDocument.ts` (hot, 1.F in stage 1)
 - `packages/forge-contracts/` (1): `README.md` (hot, 1.F in stage 1)
 - `packages/forge-contracts/constants/` (1): `BoardVocabulary.ts`
+
+## Changed beside the list
+
+0.E also changed 126 files that neither the search nor the cut's "Owns" names. Each reads a removed type, field,
+kind or prompt, or pins a version the raise moved, so it changed in the commit that removed what it read; none is named
+for entities. Marks: **(hot, X in stage 1)** as above; `BuildJobDrive.ts` is 0.C's, and its change, one argument
+fewer to `reviewerReportOf`, is handed to 0.C in `lines/0-E-to-0-C.md`. The search finds none of them, since none
+names an entity, a crossing stage or a proto-track's gate set by the searched words.
+
+- `apps/forge/cli/` (4): `CommandControlContext.ts`, `CommandTable.spec.ts` (hot, 1.D in stage 1), `ControlContract.spec.ts`, `OlderPipelineRefusal.spec.ts`
+- `apps/forge/cli/hooks/` (1): `HookCommand.ts`
+- `apps/forge/cli/pipeline/` (2): `PipelineProfile.ts`, `PipelineUpdate.ts`
+- `apps/forge/cli/testing/` (1): `BuildJobDrive.ts` (0.C's; hot, 1.E in stage 1)
+- `apps/forge/cli/tracking/status/` (1): `StatusCommand.spec.ts`
+- `apps/forge/docs/development/` (1): `contributing.md`
+- `apps/forge/resources/prompts/` (8): `AdaptMessage.md`, `AirlockOpenMergeMessage.md`, `BringMainInTicketBody.md`, `MergeToMainTicketBody.md`, `PipelineAgentAdvise.md`, `PipelineAgentPrompt.md`, `PipelineAgentTrackLevel.md`, `ReviewPrompt.md`
+- `apps/forge/src/adapters/@types/` (1): `HephaestusLogRecord.ts`
+- `apps/forge/src/adapters/airlock-facts/@types/` (1): `AirlockFactsProblem.ts`
+- `apps/forge/src/adapters/airlock-facts/` (4): `AirlockFactsIngestion.spec.ts`, `AirlockFactsProblemWording.ts`, `AirlockFactsWriter.ts`, `FrozenAirlockFactsProblems.json`
+- `apps/forge/src/adapters/hatch/utils/` (1): `HatchFormatUtil.ts`
+- `apps/forge/src/adapters/log/` (2): `LogFileProblemWording.ts`, `LogRecordProblem.spec.ts`
+- `apps/forge/src/adapters/progress/utils/` (1): `StoredJobValidationUtil.spec.ts`
+- `apps/forge/src/adapters/red-handoff/` (2): `FrozenRedHandoffProblems.json`, `RedHandoffIngestion.spec.ts`
+- `apps/forge/src/adapters/stage-statement/` (1): `FrozenStageStatementProblems.json`
+- `apps/forge/src/adapters/tickets/utils/` (1): `TicketAcceptanceUtil.ts`
+- `apps/forge/src/adapters/utils/` (2): `FrozenHephaestusLogDetails.json`, `HephaestusLogWordingUtil.ts`
+- `apps/forge/src/domain/tracker-model/` (2): `Playbook.interleavings.spec.ts`, `TicketDocuments.ts`
+- `apps/forge/src/domain/tracker-model/constants/` (1): `JobStates.ts`
+- `apps/forge/src/domain/tracker-model/testing/` (1): `LifecycleWorld.ts`
+- `apps/forge/src/lib/agent-launch/` (1): `WorkerProfile.ts`
+- `apps/forge/src/lib/claude-code/` (1): `ClaudeCodeAdapter.ts`
+- `apps/forge/src/services/control/` (3): `SettingControls.ts`, `TicketDocumentControls.spec.ts`, `TicketDocumentMoveJudges.ts`
+- `apps/forge/src/services/hephaestus/@types/` (1): `HoldContext.ts`
+- `apps/forge/src/services/hephaestus/` (15): `AirlockFactsFile.spec.ts`, `Airlocks.airlockAgents.spec.ts`, `Airlocks.mainLine.spec.ts`, `Airlocks.minimalPipeline.spec.ts`, `Airlocks.tracks.spec.ts`, `Airlocks.ts` (hot, 1.E in stage 1), `BuildJobHold.ts`, `BuildJobPass.mergingMain.spec.ts`, `BuildJobPass.protoTrack.spec.ts`, `CrashMatrix.spec.ts`, `GateProfiling.integration.spec.ts`, `HephaestusServer.spec.ts`, `LaunchFacts.airlockFacts.spec.ts`, `PassObservation.ts`, `WorktreeJobs.ts`
+- `apps/forge/src/services/hephaestus/testing/` (1): `BoardStateFixture.ts` (hot, 1.F in stage 1)
+- `apps/forge/src/services/lifecycle/` (2): `ReviewOutcome.settled.spec.ts`, `ReviewOutcome.spec.ts`
+- `apps/forge/src/services/tracker/` (1): `TrackerPipeline.spec.ts`
+- `apps/forge/src/shared/@types/` (1): `LogFileProblem.ts`
+- `apps/forge/src/testing/` (2): `FakeReportingSessions.spec.ts`, `GreenQueue.ts`
+- `apps/gaia/page/board/api/` (5): `BoardCommandClient.spec.ts`, `BoardEventStreamClient.spec.ts`, `BoardReadClient.spec.ts`, `ProfileStreamClient.spec.ts`, `TranscriptStreamClient.spec.ts`
+- `apps/gaia/page/board/conversation/` (1): `Composer.dom.tsx`
+- `apps/gaia/page/board/shared/commands/` (2): `CommandButton.dom.tsx`, `ControlCommandSender.dom.tsx`
+- `apps/gaia/page/board/shared/routing/` (1): `BoardRouteLinks.ts`
+- `apps/gaia/page/board/shell/` (3): `BoardStateUpdate.spec.ts`, `BoardTabViews.tsx`, `HeaderModel.ts`
+- `apps/gaia/page/board/views/agents/` (1): `AgentsView.dom.tsx`
+- `apps/gaia/page/board/views/assistant/` (2): `AssistantModel.spec.ts`, `AssistantView.dom.tsx`
+- `apps/gaia/page/board/views/detail-panel/` (2): `DetailPanel.dom.tsx`, `TicketDetail.dom.tsx`
+- `apps/gaia/page/board/views/documents/` (1): `TicketDocumentsView.dom.tsx`
+- `apps/gaia/page/board/views/epics/` (5): `TrackCard.tsx`, `TrackCardModel.spec.ts`, `TrackCardModel.ts`, `TrackKindSwitch.tsx`, `TrackPage.dom.tsx`
+- `apps/gaia/page/board/views/intake/` (3): `IntakeView.dom.tsx`, `PictureAttachments.dom.tsx`, `ProposedTrackAsideModel.spec.ts`
+- `apps/gaia/page/board/views/pipeline/` (1): `PipelinePage.tsx` (hot, 1.I in stage 1)
+- `apps/gaia/page/board/views/pipeline/agent-panel/` (1): `AgentMeter.tsx`
+- `apps/gaia/page/board/views/pipeline/agent/` (2): `AgentChoiceModel.spec.ts`, `AgentLaunchAndTools.dom.tsx`
+- `apps/gaia/page/board/views/pipeline/apply/` (2): `ApplyChangesDialogModel.spec.ts`, `ChangeList.dom.tsx`
+- `apps/gaia/page/board/views/pipeline/dialogs/` (3): `GateDialogModel.ts`, `MergeStepDialog.dom.tsx`, `ReviewStepDialog.dom.tsx`
+- `apps/gaia/page/board/views/pipeline/entities/` (1): `OtherLevelQuestionsStrip.tsx`
+- `apps/gaia/page/board/views/pipeline/flow/` (1): `StepCard.tsx`
+- `apps/gaia/page/board/views/pipeline/gates/` (1): `GateCacheMarkModel.ts`
+- `apps/gaia/page/board/views/pipeline/setup/` (4): `AgentStep.tsx`, `BillingStep.tsx`, `BillingStepModel.spec.ts`, `DesignStepModel.spec.ts`
+- `apps/gaia/page/board/views/pipeline/tracks/` (4): `MergeToMainGatesStrip.tsx`, `TrackLevelSwitch.tsx`, `TrackLevelSwitchModel.spec.ts`, `TrackLevelSwitchModel.ts`
+- `apps/gaia/page/board/views/questions/` (1): `QuestionsView.dom.tsx`
+- `apps/gaia/page/board/views/questions/panel/` (1): `QuestionPanel.dom.tsx`
+- `apps/gaia/page/styles/board/` (1): `epics.css`
+- `apps/gaia/src/adapters/forge-api/` (2): `BoardStateIngestion.ts`, `CommandAnswerIngestion.spec.ts`
+- `apps/gaia/src/features/page-server/` (1): `PageServer.spec.ts`
+- `apps/gaia/src/features/page-server/routes/` (3): `BoardCommandRoute.spec.ts`, `BoardStateRoute.spec.ts`, `BoardStreamRoutes.spec.ts`
+- `apps/gaia/src/shared/constants/` (3): `GaiaCompatibilityRegistry.spec.ts`, `GaiaSystemVersions.ts`, `PageContractVersions.ts`
+- the root (1): `bun.lock`
+- `packages/forge-contracts/` (1): `package.json`

@@ -10,14 +10,13 @@ import type {
   JobIntake,
   Airlock
 } from '../../../domain/tracker-model/@types/Job.ts';
-import type { DeclaredNeed }                 from '../../../domain/tracker-model/@types/Need.ts';
-import type { QuestionOptionNotes }          from '../../../domain/tracker-model/@types/OptionConsequences.ts';
-import type { Task, TaskPhase, TicketStage } from '../../../domain/tracker-model/@types/Task.ts';
-import type { TrackerProgress }              from '../../../domain/tracker-model/@types/TrackerProgress.ts';
-import { CommentAnchorUtil }                 from '../../../domain/tracker-model/utils/CommentAnchorUtil.ts';
-import { OptionConsequencesUtil }            from '../../../domain/tracker-model/utils/OptionConsequencesUtil.ts';
-import type { WordedLogEntry }               from '../../../shared/@types/WordedLogEntry.ts';
-import type { WordedProgressDocument }       from '../../../shared/@types/WordedProgressDocument.ts';
+import type { QuestionOptionNotes }    from '../../../domain/tracker-model/@types/OptionConsequences.ts';
+import type { Task, TaskPhase }        from '../../../domain/tracker-model/@types/Task.ts';
+import type { TrackerProgress }        from '../../../domain/tracker-model/@types/TrackerProgress.ts';
+import { CommentAnchorUtil }           from '../../../domain/tracker-model/utils/CommentAnchorUtil.ts';
+import { OptionConsequencesUtil }      from '../../../domain/tracker-model/utils/OptionConsequencesUtil.ts';
+import type { WordedLogEntry }         from '../../../shared/@types/WordedLogEntry.ts';
+import type { WordedProgressDocument } from '../../../shared/@types/WordedProgressDocument.ts';
 import type {
   StoredDecision,
   StoredDecisionQuestion,
@@ -27,11 +26,9 @@ import type {
   StoredJob,
   StoredJobEventCursor,
   StoredAirlock,
-  StoredDeclaredNeed,
   StoredProgressFile,
   StoredTask,
   StoredTaskPhase,
-  StoredTicketStage
 }                                                                            from '../@types/StoredProgressFile.ts';
 import { CURRENT_PROGRESS_FILE_VERSION, EMBEDDED_LOG_PROGRESS_FILE_VERSION } from '../constants/ProgressFileVersions.ts';
 
@@ -58,12 +55,7 @@ const KNOWN_PROGRESS_KEYS = {
   hephaestusFirstStartedAt: true,
   branchNamespace:          true,
   tasks:                    true,
-  needs:                    true,
 } as const satisfies Record<keyof TrackerProgress | keyof StoredProgressFile, true>;
-
-const KNOWN_NEED_KEYS = {
-  jobId: true, ticketIds: true, entity: true, title: true, body: true
-} as const satisfies Record<keyof DeclaredNeed | keyof StoredDeclaredNeed, true>;
 
 const KNOWN_JOB_KEYS = {
   id:                 true,
@@ -84,8 +76,6 @@ const KNOWN_JOB_KEYS = {
   intake:             true,
   pendingOptionNotes: true,
   outcome:            true,
-  entity:             true,
-  stage:              true,
   notLaunched:        true,
 } as const satisfies Record<keyof Job | keyof StoredJob, true>;
 
@@ -170,19 +160,13 @@ const KNOWN_TASK_KEYS = {
   reviewOf:       true,
   reviewBarRound: true,
   pipelineHash:   true,
-  pipelineHashes: true,
   greenPhase:     true,
   greenTree:      true,
   mergeQueued:    true,
   mergeAccepted:  true,
-  stage:          true,
-  seals:          true,
-  packageReturns: true,
 } as const satisfies Record<keyof Task | keyof StoredTask, true>;
 
 const KNOWN_TASK_PHASE_KEYS = { status: true, at: true } as const satisfies Record<keyof TaskPhase | keyof StoredTaskPhase, true>;
-
-const KNOWN_TICKET_STAGE_KEYS = { name: true, entity: true } as const satisfies Record<keyof TicketStage | keyof StoredTicketStage, true>;
 
 /** Non-enumerable, so it never shows in a listing, a comparison or a JSON dump of the model, and stays on an object the Board changes in place. */
 const UNKNOWN_STORED_KEYS = Symbol('the keys the file held that the tool does not know');
@@ -223,10 +207,6 @@ function taskPhaseOf(stored: StoredTaskPhase): TaskPhase {
   return readInFileOrder(stored, KNOWN_TASK_PHASE_KEYS, { status: stored.status, at: stored.at });
 }
 
-function ticketStageOf(stored: StoredTicketStage): TicketStage {
-  return readInFileOrder(stored, KNOWN_TICKET_STAGE_KEYS, { name: stored.name, entity: stored.entity });
-}
-
 function taskOf(stored: StoredTask): Task {
   return readInFileOrder(stored, KNOWN_TASK_KEYS, {
     id:     stored.id,
@@ -245,14 +225,10 @@ function taskOf(stored: StoredTask): Task {
     ...(stored.reviewOf === undefined ? {} : { reviewOf: stored.reviewOf }),
     ...(stored.reviewBarRound === undefined ? {} : { reviewBarRound: stored.reviewBarRound }),
     ...(stored.pipelineHash === undefined ? {} : { pipelineHash: stored.pipelineHash }),
-    ...(stored.pipelineHashes === undefined ? {} : { pipelineHashes: { ...stored.pipelineHashes } }),
     ...(stored.greenPhase === undefined ? {} : { greenPhase: stored.greenPhase }),
     ...(stored.greenTree === undefined ? {} : { greenTree: stored.greenTree }),
     ...(stored.mergeQueued === undefined ? {} : { mergeQueued: stored.mergeQueued }),
     ...(stored.mergeAccepted === undefined ? {} : { mergeAccepted: stored.mergeAccepted }),
-    ...(stored.stage === undefined ? {} : { stage: ticketStageOf(stored.stage) }),
-    ...(stored.seals === undefined ? {} : { seals: { ...stored.seals } }),
-    ...(stored.packageReturns === undefined ? {} : { packageReturns: stored.packageReturns }),
   });
 }
 
@@ -336,15 +312,7 @@ function jobOf(stored: StoredJob): Job {
     ...(stored.intake === undefined ? {} : { intake: intakeCopyOf(stored.intake) }),
     ...(stored.pendingOptionNotes === undefined ? {} : { pendingOptionNotes: optionNotesCopyOf(stored.pendingOptionNotes) }),
     ...(stored.outcome === undefined ? {} : { outcome: stored.outcome }),
-    ...(stored.entity === undefined ? {} : { entity: stored.entity }),
-    ...(stored.stage === undefined ? {} : { stage: stored.stage }),
     ...(stored.notLaunched === undefined ? {} : { notLaunched: { cause: stored.notLaunched.cause, programPath: stored.notLaunched.programPath } }),
-  });
-}
-
-function needOf(stored: StoredDeclaredNeed): DeclaredNeed {
-  return readInFileOrder(stored, KNOWN_NEED_KEYS, {
-    jobId: stored.jobId, ticketIds: [...stored.ticketIds], entity: stored.entity, title: stored.title, body: stored.body
   });
 }
 
@@ -368,16 +336,11 @@ function progressOf(document: StoredProgressFile): TrackerProgress {
     ...(document.hephaestusFirstStartedAt === undefined ? {} : { hephaestusFirstStartedAt: document.hephaestusFirstStartedAt }),
     ...(document.branchNamespace === undefined ? {} : { branchNamespace: document.branchNamespace }),
     tasks:      document.tasks.map(taskOf),
-    ...(document.needs === undefined ? {} : { needs: document.needs.map(needOf) }),
   });
 }
 
 function storedTaskPhaseOf(phase: TaskPhase): StoredTaskPhase {
   return writtenInModelOrder(phase, [], { status: phase.status, at: phase.at });
-}
-
-function storedTicketStageOf(stage: TicketStage): StoredTicketStage {
-  return writtenInModelOrder(stage, [], { name: stage.name, entity: stage.entity });
 }
 
 function storedTaskOf(task: Task): StoredTask {
@@ -398,14 +361,10 @@ function storedTaskOf(task: Task): StoredTask {
     ...(task.reviewOf === undefined ? {} : { reviewOf: task.reviewOf }),
     ...(task.reviewBarRound === undefined ? {} : { reviewBarRound: task.reviewBarRound }),
     ...(task.pipelineHash === undefined ? {} : { pipelineHash: task.pipelineHash }),
-    ...(task.pipelineHashes === undefined ? {} : { pipelineHashes: { ...task.pipelineHashes } }),
     ...(task.greenPhase === undefined ? {} : { greenPhase: task.greenPhase }),
     ...(task.greenTree === undefined ? {} : { greenTree: task.greenTree }),
     ...(task.mergeQueued === undefined ? {} : { mergeQueued: task.mergeQueued }),
     ...(task.mergeAccepted === undefined ? {} : { mergeAccepted: task.mergeAccepted }),
-    ...(task.stage === undefined ? {} : { stage: storedTicketStageOf(task.stage) }),
-    ...(task.seals === undefined ? {} : { seals: { ...task.seals } }),
-    ...(task.packageReturns === undefined ? {} : { packageReturns: task.packageReturns }),
   });
 }
 
@@ -481,15 +440,7 @@ function storedJobOf(job: Job): StoredJob {
     ...(job.intake === undefined ? {} : { intake: intakeCopyOf(job.intake) }),
     ...(job.pendingOptionNotes === undefined ? {} : { pendingOptionNotes: optionNotesCopyOf(job.pendingOptionNotes) }),
     ...(job.outcome === undefined ? {} : { outcome: job.outcome }),
-    ...(job.entity === undefined ? {} : { entity: job.entity }),
-    ...(job.stage === undefined ? {} : { stage: job.stage }),
     ...(job.notLaunched === undefined ? {} : { notLaunched: { cause: job.notLaunched.cause, programPath: job.notLaunched.programPath } }),
-  });
-}
-
-function storedNeedOf(need: DeclaredNeed): StoredDeclaredNeed {
-  return writtenInModelOrder(need, [], {
-    jobId: need.jobId, ticketIds: [...need.ticketIds], entity: need.entity, title: need.title, body: need.body
   });
 }
 
@@ -515,7 +466,6 @@ function storedDocumentOf(progress: TrackerProgress): StoredProgressFile {
     ...(progress.hephaestusFirstStartedAt === undefined ? {} : { hephaestusFirstStartedAt: progress.hephaestusFirstStartedAt }),
     ...(progress.branchNamespace === undefined ? {} : { branchNamespace: progress.branchNamespace }),
     tasks:      progress.tasks.map(storedTaskOf),
-    ...(progress.needs === undefined ? {} : { needs: progress.needs.map(storedNeedOf) }),
   });
 }
 

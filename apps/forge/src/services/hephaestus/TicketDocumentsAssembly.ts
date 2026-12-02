@@ -13,7 +13,6 @@ import type { Ticket, TicketFrontmatter }                       from '../../doma
 import type { LoadedTicketDocumentRecord, TicketDocumentKind }  from '../../domain/tracker-model/@types/TicketDocument.ts';
 import { TICKET_DOCUMENT_KINDS }                                from '../../domain/tracker-model/@types/TicketDocument.ts';
 import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }               from '../../domain/tracker-model/constants/Statuses.ts';
-import { PipelineUtil }                                         from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { TicketDocumentReadinessUtil }                          from '../../domain/tracker-model/utils/TicketDocumentReadinessUtil.ts';
 import { TicketWritingUtil }                                    from '../../domain/tracker-model/utils/TicketWritingUtil.ts';
 import { GitProcess }                                           from '../../lib/git/GitProcess.ts';
@@ -59,11 +58,9 @@ function constitutionNumbersIn(projectDirectory: string): ConstitutionNumbers {
   };
 }
 
-/** The tracked constitution the ticket's pipeline names; `null` for the installed default, which no commit changes. */
-function constitutionPathOf(pipeline: Readonly<Pipeline> | null, ticket: Readonly<Ticket>): string | null {
-  if (pipeline === null) return null;
-  // A proto-track's set holds gates and phases only, so the constitution is the board's or the entity's on every line.
-  return PipelineUtil.ticketPipelineOf(pipeline, ticket.frontmatter.entity, null).constitution?.path ?? null;
+/** The tracked constitution the pipeline names; `null` for the installed default, which no commit changes. */
+function constitutionPathOf(pipeline: Readonly<Pipeline> | null): string | null {
+  return pipeline?.constitution?.path ?? null;
 }
 
 function documentFactsOf(source: Pick<TicketDocumentsSource, 'ticket' | 'pipeline' | 'jobs'>, document: TicketDocumentKind): TicketDocumentFacts {
@@ -84,7 +81,7 @@ function ticketDocumentsOf(source: TicketDocumentsSource): ForgeTicketDocumentsD
   if (loadedRecord === null) {
     throw new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal: { reason: 'ticket-has-no-documents', ticketId: ticket.frontmatter.id } });
   }
-  const constitutionPath = constitutionPathOf(source.pipeline, ticket);
+  const constitutionPath = constitutionPathOf(source.pipeline);
   return TicketDocumentsMappingUtil.ticketDocumentsOf({
     loadedRecord,
     factsOf:              (document) => documentFactsOf(source, document),
@@ -96,7 +93,7 @@ function ticketDocumentsOf(source: TicketDocumentsSource): ForgeTicketDocumentsD
 /** A committed ticket waits for its build while the readiness rule finds a gap in its documents, the rule Hephaestus holds it by. */
 function buildIsHeld(ticket: Readonly<TicketFrontmatter>, loadedRecord: Readonly<LoadedTicketDocumentRecord>, pipeline: Readonly<Pipeline> | null): boolean {
   if (ticket.status !== 'committed') return false;
-  const builderReadsThePlan = TicketWritingUtil.documentReadingRuleOf(pipeline, 'builder', 'plan', ticket.entity) !== 'never';
+  const builderReadsThePlan = TicketWritingUtil.documentReadingRuleOf(pipeline, 'builder', 'plan') !== 'never';
   return TicketDocumentReadinessUtil.documentGapsOf(loadedRecord, builderReadsThePlan).length > 0;
 }
 

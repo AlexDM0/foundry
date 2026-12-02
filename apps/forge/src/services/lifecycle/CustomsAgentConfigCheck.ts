@@ -19,12 +19,7 @@ import { GitProcess }                   from '../../lib/git/GitProcess.ts';
 
 import type { CustomsSubject, MergeUnderVerification } from './@types/CustomsSubject.ts';
 import type { CheckVerdict }                           from './@types/CustomsVerdict.ts';
-import {
-  CustomsReadings,
-  GIT_SEPARATOR,
-  HOST_PATH_STYLE,
-  PASSED
-} from './CustomsReadings.ts';
+import { CustomsReadings, HOST_PATH_STYLE, PASSED }    from './CustomsReadings.ts';
 
 interface AgentConfigurationPatterns {
   atTheRoot:  readonly RegExp[];
@@ -99,30 +94,20 @@ function hooksFolderReadingOf(worktreePath: string): HooksFolderReading {
   }
 }
 
-/** The agent configuration directly in an entity home, as the root's patterns name it there; lower case, matched against a protected form. */
-function agentConfigInAnEntityHome(protectedForm: string, protectedHomeFolders: readonly string[], patternsAtTheRoot: readonly RegExp[]): boolean {
-  return protectedHomeFolders.some((home) => {
-    const inHome = protectedForm.startsWith(`${home}${GIT_SEPARATOR}`) ? protectedForm.slice(home.length + 1) : null;
-    return inHome !== null && patternsAtTheRoot.some((pattern) => pattern.test(inHome));
-  });
-}
-
 /**
  * The git paths among `gitPaths` in the agent's configuration, which `configurationNames` names, or under the hooks folder, given as git
- * spells it inside the worktree; any case matches. The agent's configuration is protected at the root for a tracker at the root, as always,
- * and also in each of `entityHomes` on a pipeline with entities; at any depth for a project tracker.
+ * spells it inside the worktree; any case matches. The agent's configuration is protected at the root for a tracker at the root, as always;
+ * at any depth for a project tracker.
  */
 function agentConfigPathsAmong(
-  gitPaths: readonly string[], configurationNames: AgentConfigurationNames, hooksFolderGitPath: string | null, projectPrefix = '', entityHomes: readonly string[] = []
+  gitPaths: readonly string[], configurationNames: AgentConfigurationNames, hooksFolderGitPath: string | null, projectPrefix = ''
 ): string[] {
   const hooksFolder = hooksFolderGitPath === null ? null : CustomsReadings.protectedFormOf(hooksFolderGitPath);
   const configurationPatterns = agentConfigurationPatternsOf(configurationNames);
   const patterns = projectPrefix === '' ? configurationPatterns.atTheRoot : configurationPatterns.atAnyDepth;
-  const protectedHomeFolders = projectPrefix === '' ? CustomsReadings.protectedHomeFoldersOf(entityHomes) : [];
   return gitPaths.filter((gitPath) => {
     const protectedForm = CustomsReadings.protectedFormOf(gitPath);
     if (patterns.some((pattern) => pattern.test(protectedForm))) return true;
-    if (agentConfigInAnEntityHome(protectedForm, protectedHomeFolders, configurationPatterns.atTheRoot)) return true;
     return hooksFolder !== null && (protectedForm === hooksFolder || protectedForm.startsWith(`${hooksFolder}/`));
   });
 }
@@ -131,7 +116,6 @@ interface AgentConfigurationScope {
   commit:             string;
   configurationNames: AgentConfigurationNames;
   projectPrefix:      string;
-  entityHomes:        readonly string[];
   merge?:             MergeUnderVerification | undefined;
 }
 
@@ -142,7 +126,7 @@ function agentConfigPathsTouched(style: GitPathStyle, worktreePath: string, sinc
   if (paths === null || status === null) return null;
   const worktreePaths = status.map((entry) => entry.slice('XY '.length));
   const hooksFolder = hooksFolderInsideWorktree(style, worktreePath);
-  return agentConfigPathsAmong([...new Set([...paths, ...worktreePaths])], since.configurationNames, hooksFolder, since.projectPrefix, since.entityHomes).sort();
+  return agentConfigPathsAmong([...new Set([...paths, ...worktreePaths])], since.configurationNames, hooksFolder, since.projectPrefix).sort();
 }
 
 function agentConfigUntouched(subject: CustomsSubject): CheckVerdict {
@@ -151,7 +135,6 @@ function agentConfigUntouched(subject: CustomsSubject): CheckVerdict {
     commit:             subject.startCommit,
     configurationNames: subject.agentNaming.configurationNames,
     projectPrefix:      CustomsReadings.projectPrefixOf(subject),
-    entityHomes:        CustomsReadings.entityHomesOf(subject),
     merge:              subject.merge,
   });
   if (touched === null) return CustomsReadings.refused('git-failed', [CustomsReadings.rangeOf(subject)]);
@@ -166,21 +149,18 @@ function agentConfigUntouched(subject: CustomsSubject): CheckVerdict {
 
 /**
  * The agent-configuration check before a launch on the branch, resumes included: the branch's own commits past its target, and the worktree
- * as it stands. On a pipeline with entities, `entityHomes` names every entity home.
+ * as it stands.
  */
 function agentConfigTouchedBeforeLaunch(
   worktreePath: string,
   target: string,
   configurationNames: AgentConfigurationNames,
   style: GitPathStyle = HOST_PATH_STYLE,
-  projectPrefix = '',
-  entityHomes: readonly string[] = []
+  projectPrefix = ''
 ): CheckVerdict {
   const base = CustomsReadings.worktreeGitRun(worktreePath, ['merge-base', target, 'HEAD']);
   if (!GitProcess.succeeded(base)) return CustomsReadings.refused('git-failed', [target]);
-  const touched = agentConfigPathsTouched(style, worktreePath, {
-    commit: base.standardOutput.trim(), configurationNames, projectPrefix, entityHomes
-  });
+  const touched = agentConfigPathsTouched(style, worktreePath, { commit: base.standardOutput.trim(), configurationNames, projectPrefix });
   if (touched === null) return CustomsReadings.refused('git-failed', [target]);
   return touched.length === 0 ? PASSED : CustomsReadings.refused('branch-touches-agent-config', touched);
 }

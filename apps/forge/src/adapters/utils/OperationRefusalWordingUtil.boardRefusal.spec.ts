@@ -170,51 +170,6 @@ const MESSAGE_FOR_REFUSAL: readonly (readonly [BoardRefusalDetail, string])[] = 
     'Ticket #002\'s network line was not changed: it already reads no domain. Nothing was written.',
   ],
   [
-    {
-      reason: 'unknown-entity', ticketId: '002', entity: 'web', entityKeys: []
-    },
-    'Ticket #002 was not given the entity web: the pipeline names no entity. Nothing was written.',
-  ],
-  [
-    {
-      reason: 'unknown-entity', ticketId: '002', entity: 'shop', entityKeys: ['root', 'web']
-    },
-    'Ticket #002 was not given the entity shop: the pipeline names no such entity, only root, web. Nothing was written.',
-  ],
-  [
-    { reason: 'entity-of-a-ticket-past-committed', ticketId: '006', status: 'in-progress' },
-    'Ticket #006 is in-progress, and its entity was not changed: it is set only while the ticket is draft, ready for review or committed. '
-      + 'Nothing was written.',
-  ],
-  [{ reason: 'entity-unchanged', ticketId: '002', entity: 'web' }, 'Ticket #002\'s entity was not changed: it already is web. Nothing was written.'],
-  [
-    { reason: 'entity-without-reason', ticketId: '002' },
-    'Ticket #002\'s entity was not changed: it needs --reason. Say why the ticket belongs to that entity. Nothing was written.',
-  ],
-  [
-    { reason: 'need-outside-an-entity-build', jobId: 'J3' },
-    'Job J3 declared no need: only a build job of an entity declares one. Nothing was written.',
-  ],
-  [
-    {
-      reason: 'need-entity-unknown', jobId: 'J3', entity: 'shop', entityKeys: ['root', 'web']
-    },
-    'Job J3 declared no need for shop: the pipeline names no such entity, only root, web. Nothing was written.',
-  ],
-  [
-    { reason: 'need-of-own-entity', jobId: 'J3', entity: 'web' },
-    'Job J3 declared no need for web: it builds in that entity, so it makes the change itself. Nothing was written.',
-  ],
-  [
-    { reason: 'need-incomplete', jobId: 'J3', gaps: ['title-missing', 'acceptance-unnumbered'] },
-    'Job J3 declared no need: the need is incomplete: it has no title (title-missing), and its `## Acceptance` holds no numbered item '
-      + '(acceptance-unnumbered). Nothing was written.',
-  ],
-  [
-    { reason: 'need-limit-reached', jobId: 'J3', limit: 5 },
-    'Job J3 declared no need: it has already declared 5, as many as one job may. Nothing was written.',
-  ],
-  [
     { reason: 'claim-under-review', ticketId: '004', reviewBarTaskId: 7 },
     'Ticket #004 is under review: its review row #7 is in progress. Nothing was written.',
   ],
@@ -324,28 +279,6 @@ const MESSAGE_FOR_REFUSAL: readonly (readonly [BoardRefusalDetail, string])[] = 
     + 'Number every Acceptance item as `A1.` at the start of a line and write a `## Brief`, then ready them again.',
   ],
   [
-    { reason: 'ticket-without-entity', ticketIds: ['003'] },
-    'Nothing was readied: ticket #003 has no entity, and each ticket builds in the pipeline of its entity. '
-    + 'Give it one with `agent-progress ticket entity <id> <key> --reason <text>`, then ready it again.',
-  ],
-  [
-    { reason: 'ticket-without-entity', ticketIds: ['003', '004'] },
-    'Nothing was readied: ticket #003, ticket #004 have no entity, and each ticket builds in the pipeline of its entity. '
-    + 'Give each one with `agent-progress ticket entity <id> <key> --reason <text>`, then ready them again.',
-  ],
-  [
-    {
-      reason:         'work-outside-entity',
-      ticketsOutside: [
-        { ticketId: '003', entity: 'shop', paths: ['/apps/admin/src/Example.ts', '/scripts/Example.ts'] },
-        { ticketId: '004', entity: 'admin', paths: ['/apps/shop/src/Example.ts'] },
-      ],
-    },
-    'Nothing was readied: ticket #003 of shop names /apps/admin/src/Example.ts, /scripts/Example.ts as its work; '
-    + 'ticket #004 of admin names /apps/shop/src/Example.ts as its work, outside its entity and the packages it may cross into. '
-    + 'A ticket builds only in its own entity: file that work as a ticket of the entity that owns it, or correct the Brief, then ready it again.',
-  ],
-  [
     { reason: 'agents-of-a-settled-ticket', ticketId: '004', status: 'delivered' },
     'Ticket #004 is delivered, and its agents were not changed: no agent will work it again. Nothing was written.',
   ],
@@ -420,7 +353,7 @@ const MESSAGE_FOR_REFUSAL: readonly (readonly [BoardRefusalDetail, string])[] = 
   ],
 ];
 
-const REFUSAL_REASON_COUNT = 57;
+const REFUSAL_REASON_COUNT = 46;
 
 test('every reason words as the refusal the command printed before the Board refused for it', () => {
   expect(new Set(MESSAGE_FOR_REFUSAL.map(([detail]) => detail.reason)).size, 'the table covers every reason').toBe(REFUSAL_REASON_COUNT);
@@ -577,18 +510,6 @@ test.each<[BoardRefusalDetail, string]>([
   ],
   [{ reason: 'no-draft-edits', setupId: 'S1' }, 'The edit of pipeline setup S1 names no change. Nothing was written.'],
   [
-    {
-      reason: 'agent-draft-edit-outside-its-level', setupId: 'S1', field: 'track:checkout/gate:test', openedAtTrack: null
-    },
-    'Pipeline setup S1 was not opened at a track, and its agent proposed track:checkout/gate:test, a track\'s field. Nothing was written.',
-  ],
-  [
-    {
-      reason: 'agent-draft-edit-outside-its-level', setupId: 'S1', field: 'gate:test', openedAtTrack: 'checkout'
-    },
-    'Pipeline setup S1 was opened at track checkout, and its agent proposed gate:test, outside that track. Nothing was written.',
-  ],
-  [
     { reason: 'draft-edit-name-mismatch', field: 'gate:test', name: 'lint' },
     'The edit of gate:test names lint: a gate or prepare step keeps the name its field gives it. Nothing was written.',
   ],
@@ -602,37 +523,14 @@ test.each<[BoardRefusalDetail, string]>([
   expect(messageOf(detail)).toBe(message);
 });
 
-const ENTITY_APPLY_REFUSALS: readonly (readonly [BoardRefusalDetail, string, string])[] = [
-  [
-    {
-      reason: 'entity-named-by-tickets', setupId: 'S1', entity: 'docs', ticketIds: ['019']
-    },
-    'The Apply would remove or rename entity docs, and ticket #019 names it. Nothing was written. '
-      + `Give it another entity with \`${PRODUCT_NAMES.PROGRAM} ticket entity <id> <key> --reason <text>\`, or let it land, then apply again.`,
-    'The Apply would remove or rename entity docs, and ticket #019 names it. Nothing was written. '
-      + 'The product owner gives it another entity, or it lands; then apply again.',
-  ],
-  [
-    { reason: 'entities-while-tickets-in-flight', setupId: 'S1', ticketIds: ['014', '015'] },
-    'This pipeline cannot turn into entities yet: tickets #014, #015 are in progress, in review or reviewed under the pipeline without '
-      + 'entities. Nothing was written. Apply once they land.',
-    'This pipeline cannot turn into entities yet: tickets #014, #015 are in progress, in review or reviewed under the pipeline without '
-      + 'entities. Nothing was written. Apply once they land.',
-  ],
-  [
-    {
-      reason: 'constitution-moved', setupId: 'S1', baseBlob: 'a1', mainBlob: 'b2', entity: 'web'
-    },
-    'The constitution of entity web on the main line changed since the Apply of pipeline setup S1 read it (blob b2, not a1), so the Apply '
-      + 'would overwrite that change. Nothing was written. Apply again.',
-    'The constitution of entity web on the main line changed since the Apply of pipeline setup S1 read it (blob b2, not a1), so the Apply '
-      + 'would overwrite that change. Nothing was written. Apply again.',
-  ],
-];
-
-test.each(ENTITY_APPLY_REFUSALS)('the entity Apply refusal %o words as its sentence on the command line and through the API', (detail, message, apiMessage) => {
+test('the moved constitution Apply refusal words as its sentence on the command line and through the API', () => {
+  const detail: BoardRefusalDetail = {
+    reason: 'constitution-moved', setupId: 'S1', baseBlob: 'a1', mainBlob: 'b2'
+  };
+  const message = 'CONSTITUTION.md on the main line changed since pipeline setup S1 opened (blob b2, not a1), so the Apply would overwrite that '
+    + 'change. Nothing was written. Start the update again.';
   expect(messageOf(detail)).toBe(message);
-  expect(OperationRefusalWordingUtil.apiMessageOf(new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal: detail }))).toBe(apiMessage);
+  expect(OperationRefusalWordingUtil.apiMessageOf(new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal: detail }))).toBe(message);
 });
 
 // A track refusal's API sentence is what a client shows on a command it cannot press; the command line adds a verb where one helps.
@@ -663,18 +561,6 @@ test.each<[BoardRefusalDetail, string, string]>([
     'Ticket #240 merged its track and is abandoned: run `agent-progress track merge <key>` or `agent-progress track bring-main-in <key>` '
       + 'again instead. Nothing was written.',
     'Ticket #240 merged its track and is abandoned: press Merge to main or Bring main in again instead.',
-  ],
-  [
-    { reason: 'proto-track-beside-entities', epicKey: 'search' },
-    'A forge with entities runs normal tracks only. Nothing was written.',
-    'A forge with entities runs normal tracks only.',
-  ],
-  [
-    { reason: 'entities-beside-proto-tracks', epicKeys: ['checkout-redesign', 'search'] },
-    'The draft adds entities, and checkout-redesign, search run their own gates: a forge with entities runs normal tracks only. '
-      + 'Switch them to normal tracks first. Nothing was written.',
-    'The draft adds entities, and checkout-redesign, search run their own gates: a forge with entities runs normal tracks only. '
-      + 'Switch them to normal tracks first.',
   ],
   [
     { reason: 'job-of-a-retired-kind', jobId: 'J9', kind: 'refresh' },

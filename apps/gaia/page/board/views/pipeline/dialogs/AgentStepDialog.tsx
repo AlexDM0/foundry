@@ -32,25 +32,23 @@ export interface PipelineAgentAsker {
 }
 
 export interface AgentStepDialogProps {
-  readonly role:          AgentStepRole;
-  readonly node:          BoardFlowNodeDocument;
-  readonly draft:         BoardPipelineDefinitionDocument | null;
-  readonly choices:       BoardPipelineChoicesDocument;
+  readonly role:         AgentStepRole;
+  readonly node:         BoardFlowNodeDocument;
+  readonly draft:        BoardPipelineDefinitionDocument | null;
+  readonly choices:      BoardPipelineChoicesDocument;
   /** The forge's defaults a Reset puts back. */
-  readonly limits:        BoardLimitsDocument;
-  readonly constitution:  ConstitutionPlace;
-  readonly editSender:    PipelineFlowEditSender;
-  readonly asker:         PipelineAgentAsker;
-  readonly onClose:       () => void;
-  /** The forge holds entities, so the product owner also routes each ticket to one. */
-  readonly overEntities?: boolean;
+  readonly limits:       BoardLimitsDocument;
+  readonly constitution: ConstitutionPlace;
+  readonly editSender:   PipelineFlowEditSender;
+  readonly asker:        PipelineAgentAsker;
+  readonly onClose:      () => void;
 }
 
 export function AgentStepDialog({
-  role, node, draft, choices, limits, constitution, editSender, asker, onClose, overEntities = false
+  role, node, draft, choices, limits, constitution, editSender, asker, onClose
 }: AgentStepDialogProps) {
   const [form, setForm] = useState<AgentStepForm>(() => AgentStepDialogModel.formOf(role, draft, node.settings, limits));
-  const words = AgentStepDialogModel.wordsOf(role, overEntities);
+  const words = AgentStepDialogModel.wordsOf(role);
   const meter = (
     <ModelEffortMeter
       model={form.model}

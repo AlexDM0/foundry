@@ -109,16 +109,7 @@ function pendingRequestsOf(repositoryRoot: string, jobs: readonly Readonly<Job>[
   });
 }
 
-/** The packages sealed for the ticket of a job of an entity, which no need may name; nothing for any other job. */
-function sealedPackagesOf(board: Board, job: Readonly<Job>): Pick<RelayingJob, 'sealedPackages'> {
-  const [ticketId] = job.ticketIds;
-  if (job.entity === undefined || ticketId === undefined) return {};
-  const sealedPackages = Object.keys(board.ticketSealsOf(ticketId));
-  return sealedPackages.length === 0 ? {} : { sealedPackages };
-}
-
 function relayingJobOf(board: Board, job: Readonly<Job>): RelayingJob {
-  const served = PipelineAgentSessions.servedLevelOf(board, job.id);
   return {
     id:           job.id,
     role:         job.role,
@@ -126,14 +117,8 @@ function relayingJobOf(board: Board, job: Readonly<Job>): RelayingJob {
     filedTickets: board.tickets()
       .filter((ticket) => ticket.frontmatter.filedByJob === job.id)
       .map((ticket) => ({ id: ticket.frontmatter.id, status: ticket.frontmatter.status })),
-    deliveredIncidents:                 board.incidents().filter((incident) => incident.deliveredInTurn?.jobId === job.id),
-    ticketIdsReadyForReviewOrCommitted: board.tickets()
-      .filter((ticket) => ticket.frontmatter.status === 'ready-for-review' || ticket.frontmatter.status === 'committed')
-      .map((ticket) => ticket.frontmatter.id),
-    setupId: served?.setup.setupId ?? null,
-    ...(served === null || served.entityKey === null ? {} : { setupEntity: served.entityKey }),
-    ...(job.entity === undefined ? {} : { entity: job.entity }),
-    ...sealedPackagesOf(board, job),
+    deliveredIncidents: board.incidents().filter((incident) => incident.deliveredInTurn?.jobId === job.id),
+    setupId:            PipelineAgentSessions.servedSetupOf(board, job.id)?.setupId ?? null,
   };
 }
 

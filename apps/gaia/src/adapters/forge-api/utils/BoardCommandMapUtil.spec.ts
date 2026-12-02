@@ -67,13 +67,6 @@ describe('contractCommandOf', () => {
     });
   });
 
-  test('sends a flag the contract marks only when true as present or absent', () => {
-    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-draft-undo'))).toEqual({
-      kind: 'pipeline-draft-undo', setupId: 'S2', editId: 'X3', wholeBatch: true
-    });
-    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-draft-edit'))).not.toHaveProperty('isACopy');
-  });
-
   test('maps every typed draft edit to the contract\'s typed edit', () => {
     const contractCommand = BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-draft-edit'));
     expect(contractCommand).toEqual({
@@ -109,16 +102,6 @@ describe('contractCommandOf', () => {
         { target: 'approval', approval: 'plan', value: false },
         { target: 'ticket-writing', value: 'spec-then-plan' },
         { target: 'ticket-writing', value: null },
-        { target: 'entity', entityKey: 'api', value: { kind: 'app', home: ['/apps/api'] } },
-        { target: 'entity', entityKey: 'retired', value: null },
-        { target: 'within-entity', entityKey: 'web', edit: { target: 'role', role: 'reviewer', value: { model: 'sonnet' } } },
-        { target: 'within-entity', entityKey: 'web', edit: { target: 'reach', value: ['/packages/design-system'] } },
-        { target: 'within-entity', entityKey: 'web', edit: { target: 'whitelist', value: null } },
-        { target: 'within-entity', entityKey: 'web', edit: { target: 'depends-on', value: ['api'] } },
-        { target: 'within-entity', entityKey: 'web', edit: { target: 'concurrency', value: 2 } },
-        { target: 'within-entity', entityKey: 'web', edit: { target: 'constitution', value: null } },
-        { target: 'within-track', epicKey: 'example-track', edit: { target: 'gate', name: 'retired', value: null } },
-        { target: 'within-track', epicKey: 'example-track', edit: { target: 'phase-order', phase: 'merge', names: ['unit'] } },
       ],
     });
   });
@@ -158,16 +141,6 @@ describe('contractCommandOf', () => {
       kind: 'track-kind-set', epicKey: 'example-track', trackKind: 'proto', afterTicketId: null
     })).toEqual({
       kind: 'track-kind-set', epicKey: 'example-track', trackKind: 'proto', afterTicketReference: null
-    });
-  });
-
-  test('sends a pipeline level\'s track only when it names one, beside or instead of its entity', () => {
-    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-agent-advise'))).toEqual({ kind: 'pipeline-agent-advise', track: 'example-track' });
-    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-update-start'))).toEqual({ kind: 'pipeline-update-start', entity: 'api' });
-    expect(BoardCommandMapUtil.contractCommandOf({
-      kind: 'gate-profile-start', setupId: null, gateName: 'unit', phase: 'build', entity: null, track: 'example-track'
-    })).toEqual({
-      kind: 'gate-profile-start', setupId: null, gateName: 'unit', phase: 'build', track: 'example-track'
     });
   });
 

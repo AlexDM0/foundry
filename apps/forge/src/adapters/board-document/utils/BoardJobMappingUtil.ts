@@ -64,7 +64,6 @@ function jobOf(job: JobWithLiveFacts, offers: BoardJobOffersDocument, agentName:
     lostLine:      job.lostLine === null ? null : { line: job.lostLine.line, cause: MONITOR_INTERRUPTION_CAUSE_OF_CAUSE[job.lostLine.cause] },
     stopRequest:   job.stopRequest ?? null,
     intake:        job.intake === undefined ? null : { text: job.intake.text, title: job.intake.title ?? null },
-    entity:        job.entity ?? null,
     notLaunched:   job.notLaunched === undefined ? null : {
       cause:       job.notLaunched.cause,
       programPath: job.notLaunched.programPath,

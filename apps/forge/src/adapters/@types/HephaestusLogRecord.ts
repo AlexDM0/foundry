@@ -170,7 +170,7 @@ export type HephaestusLogRecord =
   | { readonly kind: 'child-instance-lost'; readonly jobId: string; readonly childInstance: number; readonly cause: InterruptionCause }
   // A job's launch, its lines and its worktree, and the document and pipeline agent sessions.
   | { readonly kind: 'gate-red'; readonly gate: string; readonly treeId: string; readonly outputFile: string } & JobNamed
-  | { readonly kind: 'guard-cannot-start'; readonly guard: 'network' | 'stage-edits'; readonly reason: UnstartableGuardReason } & JobNamed
+  | { readonly kind: 'guard-cannot-start'; readonly guard: 'network'; readonly reason: UnstartableGuardReason } & JobNamed
   /** `lineRefusal` is what the job's `sandbox-refusal.json` keeps, worded. */
   | { readonly kind: 'line-refused'; readonly step: string; readonly lineRefusal: LineRefusal } & JobNamed
   /** A `null` confinement is a line unconfined by design. */

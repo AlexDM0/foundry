@@ -2,9 +2,6 @@
  * A session's closing report: its fields read without trusting its shape, and the Handoff code writes from a verified build into the
  * ticket body.
  */
-import { TicketHandoffUtil } from '../../adapters/tickets/utils/TicketHandoffUtil.ts';
-import type { Job }          from '../../domain/tracker-model/@types/Job.ts';
-import { TicketStageUtil }   from '../../domain/tracker-model/utils/TicketStageUtil.ts';
 
 const HANDOFF_HEADING = /^## Handoff[ \t]*\r?$/;
 const SECTION_HEADING = /^## /;
@@ -27,18 +24,9 @@ function handoffSectionOf(report: unknown): string {
   return `## Handoff\n\n${String(reportFieldOf(report, 'handoff') ?? '').trim()}\n${evidenceLines.length === 0 ? '' : `\n${evidenceLines.join('\n')}\n`}`;
 }
 
-/**
- * The ticket body with the Handoff of a verified build. A build of a crossing ticket replaces only its own stage's part, and only a home
- * build stage writes the Acceptance evidence, so the last one owns it; a ticket that stays in one entity gets the whole section, as always.
- */
-function bodyWithBuildHandoffOf(ticketBody: string, job: Readonly<Job>, report: unknown, ticketCrosses: boolean): string {
-  const jobStage = TicketStageUtil.stageOfJob(job);
-  if (!ticketCrosses || jobStage === null) return bodyWithHandoffOf(ticketBody, handoffSectionOf(report));
-  return bodyWithHandoffOf(ticketBody, TicketHandoffUtil.handoffSectionWithStagePartOf(ticketBody, {
-    stage:              jobStage,
-    text:               String(reportFieldOf(report, 'handoff') ?? ''),
-    acceptanceEvidence: jobStage.name === 'package-build' ? null : acceptanceEvidenceLinesOf(report),
-  }));
+/** The ticket body with the Handoff of a verified build. */
+function bodyWithBuildHandoffOf(ticketBody: string, report: unknown): string {
+  return bodyWithHandoffOf(ticketBody, handoffSectionOf(report));
 }
 
 /** The body with its `## Handoff` section, the filing template's guidance included, replaced by code's; appended when it has none. */

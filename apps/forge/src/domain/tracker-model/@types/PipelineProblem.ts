@@ -1,4 +1,3 @@
-import type { EntityRefusal }       from '../utils/EntityValidationUtil.ts';
 import type { InstructionEntry }    from './Pipeline.ts';
 import type { StoredRecordProblem } from './StoredRecordProblem.ts';
 
@@ -28,21 +27,12 @@ export type PipelineProblem =
   | FieldProblem<'not-a-name'>
   | FieldProblem<'not-machine'>
   | FieldProblem<'neither-follows-nor-pinned'>
-  | FieldProblem<'not-a-positive-whole-number'>
-  | FieldProblem<'names-no-folder'>
-  | FieldProblem<'holds-a-blank-key'>
-  | FieldProblem<'not-empty-beside-entities'>
   | FieldProblem<'not-a-whole-number'>
   | { readonly code: 'not-a-repository-path'; readonly field: string; readonly path: string }
   | { readonly code: 'names-no-gate'; readonly field: string; readonly name: string }
-  /** `field` is the gates the gate is one of, `gates` or `entities.<key>.gates`. */
   | { readonly code: 'gate-runs-in-no-phase'; readonly field: string; readonly gateName: string }
   | { readonly code: 'not-one-of'; readonly field: string; readonly choices: readonly string[] }
   | { readonly code: 'always-read-document'; readonly field: string; readonly rule: string; readonly role: string; readonly document: string }
   | { readonly code: 'lists-twice'; readonly field: string; readonly entry: InstructionEntry }
   | { readonly code: 'step-and-gate-share-a-name'; readonly name: string }
-  | { readonly code: 'entities-refused'; readonly refusal: EntityRefusal }
-  | { readonly code: 'newer-format'; readonly field: 'version'; readonly storedVersion: number; readonly readVersion: number }
-  | { readonly code: 'entities-in-a-folder'; readonly projectPrefix: string }
-  | { readonly code: 'tracks-beside-entities' }
-  | { readonly code: 'track-key-not-an-epic-key'; readonly key: string };
+  | { readonly code: 'newer-format'; readonly field: 'version'; readonly storedVersion: number; readonly readVersion: number };

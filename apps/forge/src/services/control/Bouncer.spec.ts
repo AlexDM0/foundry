@@ -5,19 +5,19 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { IncidentKind, IncidentMove }                from '../../domain/tracker-model/@types/Incident.ts';
-import type { JobRole }                                   from '../../domain/tracker-model/@types/Job.ts';
-import { INCIDENT_KINDS }                                 from '../../domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts';
-import { JOB_ROLES }                                      from '../../domain/tracker-model/constants/JobStates.ts';
-import type { ControlCommand, ControlCommandOf }          from '../../shared/@types/ControlCommand.ts';
-import { WORKER_FILINGS_PER_JOB }                         from '../../shared/constants/HephaestusLimits.ts';
-import { Bouncer, type BouncerVerdict, type RelayingJob } from './Bouncer.ts';
-import { CONTROL_COMMAND_KINDS }                          from './ControlService.ts';
-import { ALLOWED_MOVES_BY_INCIDENT_KIND }                 from './constants/AllowedMovesByIncidentKind.ts';
+import type { IncidentKind, IncidentMove }       from '../../domain/tracker-model/@types/Incident.ts';
+import type { JobRole }                          from '../../domain/tracker-model/@types/Job.ts';
+import { INCIDENT_KINDS }                        from '../../domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts';
+import { JOB_ROLES }                             from '../../domain/tracker-model/constants/JobStates.ts';
+import type { ControlCommand, ControlCommandOf } from '../../shared/@types/ControlCommand.ts';
+import { WORKER_FILINGS_PER_JOB }                from '../../shared/constants/HephaestusLimits.ts';
+import { Bouncer, type RelayingJob }             from './Bouncer.ts';
+import { CONTROL_COMMAND_KINDS }                 from './ControlService.ts';
+import { ALLOWED_MOVES_BY_INCIDENT_KIND }        from './constants/AllowedMovesByIncidentKind.ts';
 
 function jobOf(role: JobRole | null, overrides: Partial<RelayingJob> = {}): RelayingJob {
   return {
-    id: 'J12', role, ticketIds: ['003'], filedTickets: [], deliveredIncidents: [], ticketIdsReadyForReviewOrCommitted: [], setupId: null, ...overrides
+    id: 'J12', role, ticketIds: ['003'], filedTickets: [], deliveredIncidents: [], setupId: null, ...overrides
   };
 }
 
@@ -66,7 +66,6 @@ describe('builder and reviewer', () => {
     ['dependencies', { dependsOn: ['004'] }],
     ['epics', { epics: ['checkout'] }],
     ['network', { network: ['example.com'] }],
-    ['an entity', { entity: 'web' }],
   ] as const)('a filing with %s is refused worker-filing-flag', (caseName, overrides) => {
     // Every case but the priority ones keeps `--priority low`, so the flag alone is what refuses it.
     const { priority: _lowPriority, ...withoutPriority } = lowFinding();
@@ -190,35 +189,6 @@ describe('product-owner', () => {
   });
 });
 
-describe('ticket entity', () => {
-  const ASSIGNMENT_OF_TICKET_7: ControlCommandOf<'ticket-entity'> = {
-    kind: 'ticket-entity', ticketReference: '#7', entity: 'web', reason: 'The basket page lives in the web app'
-  };
-
-  test('a product owner assigns the entity of its own draft and of any ticket ready for review or pending, stamped with its own job', () => {
-    const admitted: BouncerVerdict = { verdict: 'admitted', command: { ...ASSIGNMENT_OF_TICKET_7, jobId: 'J12' } };
-    expect(Bouncer.verdictOf(jobOf('product-owner', { filedTickets: [{ id: '007', status: 'draft' }] }), ASSIGNMENT_OF_TICKET_7)).toEqual(admitted);
-    expect(Bouncer.verdictOf(jobOf('product-owner', { ticketIdsReadyForReviewOrCommitted: ['005', '007'] }), ASSIGNMENT_OF_TICKET_7)).toEqual(admitted);
-  });
-
-  test('a draft another job filed, and a ticket neither its own draft nor ready for review or pending, are refused not-own-draft-or-unclaimed-ticket', () => {
-    const refusedVerdict: BouncerVerdict = { verdict: 'refused', reason: 'not-own-draft-or-unclaimed-ticket' };
-    expect(Bouncer.verdictOf(jobOf('product-owner', { filedTickets: [{ id: '008', status: 'draft' }] }), ASSIGNMENT_OF_TICKET_7)).toEqual(refusedVerdict);
-    expect(Bouncer.verdictOf(jobOf('product-owner', { filedTickets: [{ id: '007', status: 'in-progress' }] }), ASSIGNMENT_OF_TICKET_7)).toEqual(refusedVerdict);
-    expect(Bouncer.verdictOf(jobOf('product-owner', { ticketIdsReadyForReviewOrCommitted: ['008'] }), ASSIGNMENT_OF_TICKET_7)).toEqual(refusedVerdict);
-  });
-
-  test('an assignment naming a job of its own choosing is refused hatch-identity-mismatch, so no session words itself the product owner', () => {
-    const forged = { ...ASSIGNMENT_OF_TICKET_7, jobId: 'J1' };
-    expect(Bouncer.verdictOf(jobOf('product-owner', { ticketIdsReadyForReviewOrCommitted: ['007'] }), forged)).toEqual({ verdict: 'refused', reason: 'hatch-identity-mismatch' });
-  });
-
-  test.each(['builder', 'reviewer', 'assistant', 'pipeline-agent'] as const)('a %s is refused it, whatever the ticket', (role) => {
-    const job = jobOf(role, { filedTickets: [{ id: '007', status: 'draft' }], ticketIdsReadyForReviewOrCommitted: ['007'], setupId: 'S2' });
-    expect(Bouncer.verdictOf(job, ASSIGNMENT_OF_TICKET_7).verdict).toBe('refused');
-  });
-});
-
 describe('option notes', () => {
   const command: ControlCommandOf<'question-options'> = { kind: 'question-options', question: 'Which basket?', options: [{ label: 'Wicker' }] };
 
@@ -232,48 +202,6 @@ describe('option notes', () => {
 
   test('an assistant, which never asks User, is refused its question-options', () => {
     expect(Bouncer.verdictOf(jobOf('assistant'), command).verdict).toBe('refused');
-  });
-});
-
-describe('a need for another entity', () => {
-  const NEED: ControlCommandOf<'need-declare'> = {
-    kind:     'need-declare',
-    entity:   'shared',
-    title:    'Export the basket total',
-    bodyText: '## Acceptance\n\nA1. The web app reads the basket total.\n\n## Brief\n\nAlex Example needs the total.\n',
-  };
-
-  test('the builder of an entity\'s stage declares a complete need, stamped with its own job', () => {
-    expect(Bouncer.verdictOf(jobOf('builder', { entity: 'web' }), NEED)).toEqual({ verdict: 'admitted', command: { ...NEED, jobId: 'J12' } });
-  });
-
-  test('a builder of a forge without entities, and a reviewer of an entity, are refused need-outside-an-entity', () => {
-    expect(Bouncer.verdictOf(jobOf('builder'), NEED)).toEqual({ verdict: 'refused', reason: 'need-outside-an-entity' });
-    expect(Bouncer.verdictOf(jobOf('reviewer', { entity: 'web' }), NEED)).toEqual({ verdict: 'refused', reason: 'need-outside-an-entity' });
-  });
-
-  test.each(['product-owner', 'pipeline-agent', 'assistant'] as const)('a %s is refused it', (role) => {
-    expect(Bouncer.verdictOf(jobOf(role, { entity: 'web' }), NEED).verdict).toBe('refused');
-  });
-
-  test.each([
-    ['a blank entity', { entity: ' ' }],
-    ['a blank title', { title: '' }],
-    ['no numbered Acceptance', { bodyText: '## Acceptance\n\nThe total.\n\n## Brief\n\nNeeded.\n' }],
-    ['no Brief', { bodyText: '## Acceptance\n\nA1. The total.\n' }],
-    ['a title that is no text', { title: 7 }],
-  ] as const)('a need with %s is refused need-incomplete', (_caseName, overrides) => {
-    const command = { ...NEED, ...overrides } as unknown as ControlCommand;
-    expect(Bouncer.verdictOf(jobOf('builder', { entity: 'web' }), command)).toEqual({ verdict: 'refused', reason: 'need-incomplete' });
-  });
-
-  test('a need for a package whose change for the ticket is sealed is refused need-for-sealed-package (E42)', () => {
-    expect(Bouncer.verdictOf(jobOf('builder', { entity: 'web', sealedPackages: ['shared'] }), NEED)).toEqual({ verdict: 'refused', reason: 'need-for-sealed-package' });
-    expect(Bouncer.verdictOf(jobOf('builder', { entity: 'web', sealedPackages: ['ui-kit'] }), NEED)).toEqual({ verdict: 'admitted', command: { ...NEED, jobId: 'J12' } });
-  });
-
-  test('a need naming a job of its own choosing is refused hatch-identity-mismatch', () => {
-    expect(Bouncer.verdictOf(jobOf('builder', { entity: 'web' }), { ...NEED, jobId: 'J1' })).toEqual({ verdict: 'refused', reason: 'hatch-identity-mismatch' });
   });
 });
 
@@ -315,21 +243,6 @@ describe('pipeline agent', () => {
 
   test('a request naming a setup of its own choosing is refused hatch-identity-mismatch', () => {
     const command: ControlCommand = { kind: 'pipeline-step-ready', setupId: 'S1', step: 'research' };
-    expect(Bouncer.verdictOf(agent, command)).toEqual({ verdict: 'refused', reason: 'hatch-identity-mismatch' });
-  });
-
-  test.each(PIPELINE_AGENT_COMMANDS.map((command) => [command.kind, command] as const))('%s of an entity\'s session is stamped with its entity too', (_kind, command) => {
-    const entityAgent = jobOf('pipeline-agent', { ticketIds: [], setupId: 'S2', setupEntity: 'web' });
-    expect(Bouncer.verdictOf(entityAgent, command)).toEqual({
-      verdict: 'admitted',
-      command: {
-        ...command, jobId: 'J12', setupId: 'S2', entity: 'web'
-      } as ControlCommand
-    });
-  });
-
-  test('a request naming an entity of its own choosing is refused hatch-identity-mismatch', () => {
-    const command: ControlCommand = { kind: 'pipeline-step-ready', entity: 'web', step: 'research' };
     expect(Bouncer.verdictOf(agent, command)).toEqual({ verdict: 'refused', reason: 'hatch-identity-mismatch' });
   });
 
