@@ -589,7 +589,7 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'pipeline-draft-of-a-setup':
       return `The pipeline's draft is the setup's, which only its Apply applies. ${NOTHING_WAS_WRITTEN}`;
     case 'pipeline-draft-open':
-      return `The pipeline has a draft with ${countedText(detail.changeCount, 'change')}, and a board has one draft: update the pipeline or `
+      return `The pipeline has a draft with ${detail.changeCount} ${detail.changeCount === 1 ? 'change' : 'changes'}, and a board has one draft: update the pipeline or `
         + `discard the changes first. ${NOTHING_WAS_WRITTEN}`;
     case 'pipeline-draft-unchanged':
       return `The pipeline's draft changes nothing against the version it was made on. ${NOTHING_WAS_WRITTEN}`;

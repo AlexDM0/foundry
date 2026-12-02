@@ -517,6 +517,14 @@ test.each<[BoardRefusalDetail, string]>([
     { reason: 'prepare-order-not-a-reorder', names: ['build'], prepareNames: ['install', 'build'] },
     'The prepare steps were not reordered: name each of install, build once, and no other step. Nothing was written.',
   ],
+  [
+    { reason: 'pipeline-draft-open', changeCount: 1 },
+    'The pipeline has a draft with 1 change, and a board has one draft: update the pipeline or discard the changes first. Nothing was written.',
+  ],
+  [
+    { reason: 'pipeline-draft-open', changeCount: 2 },
+    'The pipeline has a draft with 2 changes, and a board has one draft: update the pipeline or discard the changes first. Nothing was written.',
+  ],
   [{ reason: 'unknown-setup-edit', setupId: 'S1', editId: 'E9' }, 'Pipeline setup S1 has no edit E9. Nothing was written.'],
   [{ reason: 'setup-edit-already-undone', setupId: 'S1', editId: 'E1' }, 'Edit E1 of pipeline setup S1 is already undone. Nothing was written.'],
 ])('the pipeline setup refusal %o words as its sentence', (detail, message) => {
