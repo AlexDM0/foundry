@@ -102,6 +102,11 @@ export function writeFileAtomically(targetPath: string, contents: string, fileRe
   replaceFileAtomically(targetPath, contents, fileReplace, null);
 }
 
+/** As `writeFileAtomically`, for bytes that need not be text: they are written as they are. */
+export function writeBytesAtomically(targetPath: string, contents: Uint8Array, fileReplace: FileReplace = fileReplaceOfThisProcess()): void {
+  replaceFileAtomically(targetPath, contents, fileReplace, null);
+}
+
 /** The temporary file is created at 0600, so a secret is never readable by others, from its creation through its rename. Bytes are written as they are. */
 export function writeOwnerOnlyFileAtomically(targetPath: string, contents: string | Uint8Array, fileReplace: FileReplace = fileReplaceOfThisProcess()): void {
   replaceFileAtomically(targetPath, contents, fileReplace, OWNER_ONLY_FILE_MODE);
@@ -127,7 +132,7 @@ export function removeHeldFile(path: string, fileReplace: FileReplace = fileRepl
 
 function createdBesideTemporaryFile(
   targetPath: string,
-  contents: string,
+  contents: string | Uint8Array,
   fileReplace: FileReplace,
   moveIntoPlace: (temporaryPath: string) => ExclusiveCreation,
 ): ExclusiveCreation {
@@ -159,7 +164,10 @@ export function createFileAtomically(targetPath: string, contents: string, fileR
   return createdBesideTemporaryFile(targetPath, contents, fileReplace, (temporaryPath) => fileReplace.createExclusively(temporaryPath, targetPath, contents));
 }
 
-/** For a file a partial reading would mislead on: a reader sees it whole or absent, and where links fail the link's failure is thrown. */
-export function createWholeFileAtomically(targetPath: string, contents: string, fileReplace: FileReplace = fileReplaceOfThisProcess()): ExclusiveCreation {
+/**
+ * For a file a partial reading would mislead on: a reader sees it whole or absent, and where links fail the link's failure is thrown. Bytes
+ * are written as they are.
+ */
+export function createWholeFileAtomically(targetPath: string, contents: string | Uint8Array, fileReplace: FileReplace = fileReplaceOfThisProcess()): ExclusiveCreation {
   return createdBesideTemporaryFile(targetPath, contents, fileReplace, (temporaryPath) => fileReplace.createWholeExclusively(temporaryPath, targetPath));
 }
