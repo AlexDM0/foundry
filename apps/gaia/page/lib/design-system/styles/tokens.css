@@ -278,7 +278,7 @@
   --change-removed-fill: var(--err-tint); --change-removed-ink: var(--err-ink); --change-removed-row-edge: var(--err-edge);
   --change-changed-edge: transparent; --change-new-edge: transparent; --change-removed-edge: transparent;
 
-  --segment-track: var(--wash); --segment-pressed-ink: var(--ink); --segment-pressed-edge: var(--line); --segment-pressed-fill: var(--raised);
+  --segment-track: var(--wash); --segment-pressed-ink: var(--ink); --segment-pressed-fill: var(--raised);
 
   --badge-accent-tint: var(--link-tint); --badge-accent-ink: var(--link);  --badge-accent-edge: var(--accent-edge);
   --badge-ink-tint:    var(--wash);      --badge-ink-ink:    var(--ink);   --badge-ink-edge:    var(--line-strong);

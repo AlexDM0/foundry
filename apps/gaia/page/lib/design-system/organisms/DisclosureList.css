@@ -1,0 +1,27 @@
+/* A disclosure list: sentence-case headings in small muted type over ruled rows; a row is a full-width button that a hover washes, and the
+   open row takes the 2px selection ring across its width round its button, its details and its action. */
+.design-system-disclosure-list { display: flex; flex-direction: column; gap: var(--sp-4); }
+.design-system-disclosure-list-group { display: flex; flex-direction: column; gap: var(--space-4); }
+.design-system-disclosure-list-heading { margin: 0; font: 600 var(--fs-small)/var(--line-height-small) var(--font-ui); color: var(--ink-muted); }
+.design-system-disclosure-list-rows { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.design-system-disclosure-list-row { border-radius: var(--r-2); transition: var(--feedback-transition); }
+.design-system-disclosure-list-row[data-open] { box-shadow: inset 0 0 0 2px var(--selection-ring); }
+.design-system-disclosure-list-row-head { display: flex; align-items: center; gap: var(--sp-2); border-radius: var(--r-2); }
+.design-system-disclosure-list-row:not([data-open]) > .design-system-disclosure-list-row-head:hover { background: var(--wash); }
+.design-system-disclosure-list-row-button {
+  flex: 1 1 auto; min-width: 0; min-height: 32px; padding: var(--space-6) var(--space-10);
+  font: 500 var(--fs-body)/var(--line-height-body) var(--font-ui); text-align: left; color: var(--ink);
+  background: transparent; border: 0; border-radius: var(--r-2); cursor: pointer;
+}
+.design-system-disclosure-list-row[data-open] .design-system-disclosure-list-row-button { font-weight: 600; }
+.design-system-disclosure-list-row-button:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.design-system-disclosure-list-row-end { flex: none; padding-right: var(--space-10); font-size: var(--fs-small); color: var(--ink-muted); }
+.design-system-disclosure-list-details {
+  display: flex; flex-direction: column; gap: var(--sp-2); padding: 0 var(--space-10) var(--space-10);
+  font-size: var(--fs-small); line-height: var(--line-height-small); color: var(--ink-muted);
+}
+.design-system-disclosure-list-action { display: flex; gap: var(--sp-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .design-system-disclosure-list-row { transition: none; }
+}

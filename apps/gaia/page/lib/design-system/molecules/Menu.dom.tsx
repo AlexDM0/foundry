@@ -17,7 +17,12 @@ import {
 } from 'bun:test';
 import type { ReactNode } from 'react';
 
-import { Menu, MenuItem, MenuSeparator } from './Menu.tsx';
+import {
+  Menu,
+  MenuGroup,
+  MenuItem,
+  MenuSeparator
+} from './Menu.tsx';
 
 const NOTHING = (): void => undefined;
 
@@ -317,6 +322,31 @@ describe('the trigger', () => {
       .toEqual([['segment', 'true'], ['segment', 'false'], ['outlined', null]]);
     fireEvent.click(triggers[0] ?? document.body);
     expect(screen.getByRole('dialog', { name: 'More examples' }).getAttribute('data-trigger')).toBe('segment');
+  });
+
+  test('a group is named by its heading; a group that holds its items back leaves each focusable, aria-disabled, described by the heading and calling nothing', () => {
+    const chosen: string[] = [];
+    render(
+      <Menu label="Example files" trigger="outlined" align="start" triggerContent="Add">
+        <MenuGroup heading="Earlier">
+          <MenuItem label="plan.md" closing="return-focus" onChoose={() => chosen.push('plan.md')} />
+        </MenuGroup>
+        <MenuGroup heading="Later, not yet there" holdsBack>
+          <MenuItem label="report.md" closing="return-focus" onChoose={() => chosen.push('report.md')} />
+        </MenuGroup>
+      </Menu>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    const laterGroup = screen.getByRole('group', { name: 'Later, not yet there' });
+    const heldItem = screen.getByRole('button', { name: 'report.md' });
+    expect(laterGroup.contains(heldItem)).toBe(true);
+    expect([heldItem.getAttribute('aria-disabled'), heldItem.hasAttribute('disabled')]).toEqual(['true', false]);
+    expect(document.getElementById(heldItem.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Later, not yet there');
+    fireEvent.click(heldItem);
+    expect(screen.getByRole('dialog', { name: 'Example files' }).hidden).toBe(false);
+    expect(screen.getByRole('button', { name: 'plan.md' }).getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'plan.md' }));
+    expect(chosen).toEqual(['plan.md']);
   });
 
   test('the words are text, never markup', () => {

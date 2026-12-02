@@ -25,6 +25,11 @@ const ICON_NAMES: readonly IconName[] = [
   'plus',
   'exclamation-triangle',
   'stopwatch',
+  'spark',
+  'person',
+  'terminal',
+  'grip',
+  'pencil',
 ];
 
 /** An icon fills its holder, so each story holds it in a box of a size a host gives it. */

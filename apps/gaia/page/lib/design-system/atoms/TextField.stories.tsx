@@ -18,3 +18,4 @@ export const Mono: Story = { args: { label: 'Folder', value: '/Users/example/sto
 export const Placeholder: Story = { args: { value: '', placeholder: 'Example Storefront' } };
 export const LabelHidden: Story = { args: { labelHidden: true } };
 export const Disabled: Story = { args: { disabled: true } };
+export const Invalid: Story = { args: { value: 'Example Name.md', mono: true, invalid: true } };
