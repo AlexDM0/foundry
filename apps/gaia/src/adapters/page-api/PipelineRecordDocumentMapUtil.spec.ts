@@ -1,13 +1,16 @@
 /**
  * The pipeline record mapped out to the page's contract, on the recorded record: every value of the board's part, the versions, one version,
- * the draft and each command's result reaches its page field, the three answers carry the page's contract version, and a refused edit's
- * place keeps its row and field.
+ * the draft and each command's result reaches its page field, a board with an open draft reads where that draft stands, the three answers
+ * carry the page's contract version, and a refused edit's place keeps its row and field.
  */
 import { describe, expect, test } from 'bun:test';
 
+import { BoardStateIngestion }     from '../forge-api/BoardStateIngestion.ts';
 import { CommandAnswerIngestion }  from '../forge-api/CommandAnswerIngestion.ts';
 import { PipelineRecordIngestion } from '../forge-api/PipelineRecordIngestion.ts';
+import { RECORDED_TRACKER_ID }     from '../forge-api/testing/BoardDocuments.ts';
 import {
+  recordedBoardWithADraftOf,
   recordedPipelineCommandAnswerOf,
   recordedPipelineDraftAnswerOf,
   recordedPipelineVersionAnswerOf,
@@ -34,6 +37,19 @@ async function commandResultOf(answer: Promise<RecordedForgeAnswer>) {
 describe('the pipeline record, out to the page', () => {
   test('carries every value of the board\'s part to its page field', async () => {
     const { record } = (await recordedBoardModel()).pipeline;
+    expect(Object.fromEntries(pageLeavesOf(PipelineRecordDocumentMapUtil.boardRecordOut(record)))).toEqual(Object.fromEntries(modelLeavesOf(record)));
+  });
+
+  test('reads where an open draft stands on the board, and carries every value of it to its page field', async () => {
+    const reading = new BoardStateIngestion().boardOf(RECORDED_TRACKER_ID, await recordedBoardWithADraftOf());
+    if (reading.board === null) throw new Error(`The board with a draft did not read: ${reading.reason.invalidKeys.join(', ')}.`);
+    const { record } = reading.board.pipeline;
+    expect(record.draft).toEqual({
+      readingVerdict: 'readable',
+      draft:          {
+        purpose: 'edit', baseVersionNumber: 1, revision: 1, changeCount: 1, differs: true
+      },
+    });
     expect(Object.fromEntries(pageLeavesOf(PipelineRecordDocumentMapUtil.boardRecordOut(record)))).toEqual(Object.fromEntries(modelLeavesOf(record)));
   });
 

@@ -43,4 +43,5 @@ top. Both keys are optional on `BoardCommandResult` and the refused outcome, so 
 
 - `page/board/testing/PipelineFixture.ts` (1.I's from S1-G): `pipelineFactsOf` gains the one line
   `record: { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' } }`, the smallest change that compiles.
-  1.I fills it for its screens.
+  1.I fills it for its screens. 1.G made the change before S1-G, in 1.I's file (review 1.G-D1): 1.I accepts it, or names the change it
+  wants, in its own entry.

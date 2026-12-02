@@ -210,8 +210,9 @@ is a separate document Gaia serves.
   key: its version is the endpoint's. `src/adapters/forge-api/TicketDocumentsIngestion.ts` checks it against
   `constants/TicketDocumentsShapes.ts` and maps it through `utils/TicketDocumentsMapUtil.ts`, the Markdown kept as source text; the
   forge's 404 for a ticket with no documents, or for no ticket, keeps its code, fields and sentence. The board carries only each
-  ticket's documents summary, and the board stream's `documents` event asks the page to read them again. A stored pipeline's
-  `ticketWriting` and a builder's or reviewer's `documents` read only where the forge serves them, so a one-ticket pipeline gains no key.
+  ticket's documents summary, and the board stream's `documents` event asks the page to read them again. The forge fills the old
+  pipeline's `ticketWriting` from the applied version's Ticket phase route, `one-ticket` for the single-ticket route; a builder's or
+  reviewer's `documents` read only where the forge still serves them, and a version holds none.
 - **The pipeline's record**, from forge 6.0, is read twice over. The board's `pipelineRecord` (the applied version with its definition,
   and where the one draft stands: its revision, its count of changes and whether it differs) maps into the board's `pipeline.record`,
   beside the old `applied`, which the forge fills from the same version and its board settings for the old Pipeline tab. The versions,
