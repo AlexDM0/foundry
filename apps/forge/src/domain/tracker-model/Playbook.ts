@@ -593,12 +593,7 @@ function candidateOf(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): Candi
 
 function candidateOrder(facts: IndexedPlaybookFacts): (a: Candidate, b: Candidate) => number {
   const readinessOf = (candidate: Candidate): number => facts.readinessPositionByTicketId.get(candidate.ticket.id) ?? UNRECORDED_READINESS_POSITION;
-  const launchRankByTicketId = new Map<string, number>();
-  const rankOf      = (candidate: Candidate): number => {
-    const rank = launchRankByTicketId.get(candidate.ticket.id) ?? PRIORITY_RANK[TicketDefaultsUtil.ticketPriorityOf(candidate.ticket)];
-    launchRankByTicketId.set(candidate.ticket.id, rank);
-    return rank;
-  };
+  const rankOf      = (candidate: Candidate): number => PRIORITY_RANK[TicketDefaultsUtil.ticketPriorityOf(candidate.ticket)];
   return (a, b) => (
     rankOf(a) - rankOf(b)
     || WORK_PHASE_RANK[a.phase] - WORK_PHASE_RANK[b.phase]

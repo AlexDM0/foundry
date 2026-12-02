@@ -285,15 +285,14 @@ describe('a malformed file', () => {
 
 describe('the Assistant\'s switch', () => {
   test('is on while the key holds true and off without it, and writes back byte for byte', () => {
-    for (const document of [withTestGateAnd({ assistant: true })]) {
-      const reading  = readingOf(document);
-      const contents = reading.verdict === 'readable' ? PipelineFile.contentsOf(reading.pipeline) : '';
+    const document = withTestGateAnd({ assistant: true });
+    const reading  = readingOf(document);
+    const contents = reading.verdict === 'readable' ? PipelineFile.contentsOf(reading.pipeline) : '';
 
-      expect(reading).toMatchObject({ verdict: 'readable', pipeline: { assistant: true } });
-      expect(JSON.parse(contents)).toEqual(document);
-      const readAgain = readingOfText(contents);
-      expect(readAgain.verdict === 'readable' ? PipelineFile.contentsOf(readAgain.pipeline) : '').toBe(contents);
-    }
+    expect(reading).toMatchObject({ verdict: 'readable', pipeline: { assistant: true } });
+    expect(JSON.parse(contents)).toEqual(document);
+    const readAgain = readingOfText(contents);
+    expect(readAgain.verdict === 'readable' ? PipelineFile.contentsOf(readAgain.pipeline) : '').toBe(contents);
     expect(readingOf(withTestGateAnd({}))).not.toMatchObject({ pipeline: { assistant: true } });
   });
 

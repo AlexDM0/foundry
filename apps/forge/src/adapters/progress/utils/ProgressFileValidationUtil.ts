@@ -47,7 +47,6 @@ function gatePhaseIsKnown(value: unknown): boolean {
   return typeof value === 'string' && GATE_PHASES.some((phase) => phase === value);
 }
 
-
 function taskStatusIsKnown(value: unknown): boolean {
   return typeof value === 'string' && VocabularyUtil.taskStatusIsKnown(value);
 }

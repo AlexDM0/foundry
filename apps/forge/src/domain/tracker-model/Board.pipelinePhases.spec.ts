@@ -1,7 +1,7 @@
 /**
  * The gate writes for which phases a gate runs in and their order: with no phases a new gate runs in every phase and a replaced one keeps
  * its own, so the verbs typed before phases existed mean the same; a reorder takes only the phase's gates, each once; a refusal writes and
- * logs nothing. The verbs act on the board's level only, a proto-track's stored set left as it is.
+ * logs nothing. The verbs act on the board's one pipeline.
  */
 import { describe, expect, test } from 'bun:test';
 

@@ -12,7 +12,6 @@ import type { ChildLiveness }         from './BoardChildren.ts';
 
 export const PRODUCT_OWNER_KIND = 'product-owner';
 
-
 /** What a product owner's first message is filled from; a fresh session after a replaced one also gets its drafts and answers. */
 export interface IntakeFacts {
   text:           string;

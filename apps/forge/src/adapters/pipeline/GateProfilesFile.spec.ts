@@ -87,7 +87,7 @@ describe('a well-formed file', () => {
     expect(written.runs.map((run) => Object.hasOwn(run, 'cacheReport'))).toEqual([true, false]);
   });
 
-  test('a file written before entities, as stored text, writes back byte for byte', () => {
+  test('a file as stored text writes back byte for byte', () => {
     const storedText = `${JSON.stringify(JSON.parse(GateProfilesFile.contentsOf(EXAMPLE_PROFILES)), null, 2)}\n`;
     writeFileSync(filePath, storedText);
 
@@ -114,6 +114,8 @@ describe('a file nobody can trust whole is malformed, never a throw', () => {
     ['a missing run list', JSON.stringify({ formatVersion: 1, nextRunNumber: 1 }), 'runs is missing'],
     ['a run number below 1', documentWith({ nextRunNumber: 0 }), 'nextRunNumber'],
     ['a key in a run the read does not know', documentWith({ runs: [runOf({ startedAt: 'now' })] }), 'runs[0].startedAt is not a key'],
+    ['a run of an entity', documentWith({ runs: [runOf({ entity: 'web' })] }), 'runs[0].entity is not a key'],
+    ['a run of a proto-track\'s own gates', documentWith({ runs: [runOf({ track: 'example-track' })] }), 'runs[0].track is not a key'],
     ['an unknown state', documentWith({ runs: [runOf({ state: 'finished' })] }), 'runs[0].state is "finished"'],
     ['an unknown phase', documentWith({ runs: [runOf({ phase: 'deploy' })] }), 'runs[0].phase is "deploy"'],
     ['a run id that is no run id', documentWith({ runs: [runOf({ profileRunId: 'R1' })] }), 'runs[0].profileRunId'],

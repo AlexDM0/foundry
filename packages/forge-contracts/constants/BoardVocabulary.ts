@@ -128,7 +128,7 @@ export type DocumentProposalState = (typeof DOCUMENT_PROPOSAL_STATES)[number];
 export const EFFECT_CHANGES = ['adds', 'changes', 'removes', 'unresolved'] as const;
 export type EffectChange = (typeof EFFECT_CHANGES)[number];
 
-/** `normal` runs the board's gates; `proto` runs the track's own gate set. */
+/** Both kinds run the board's gates. */
 export type BoardTrackKindDocument        = 'normal' | 'proto';
 /** The two tickets a track's own commands file. */
 export type BoardTrackMergeKindDocument   = 'merge-to-main' | 'bring-main-in';

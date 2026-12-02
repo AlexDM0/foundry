@@ -230,15 +230,15 @@ pipeline names no track's gate set and the board `v6` drops forge 5.0's `tracks`
 `board` endpoint goes to v5 in forge 5.0, a major; the commands endpoint only adds and stays v3.
 
 **Reason.** Gaia's Tickets, Epics, track and pipeline views show where each ticket lands, let User put a ticket on a line, merge a track
-to main or bring main into it, switch its kind and edit a proto-track's gates, and show a refused command with the forge's own sentence,
+to main or bring main into it, switch its kind, and show a refused command with the forge's own sentence,
 all without a rule of forge's copied into Gaia.
 
-**Acceptance.** Met: forge 5.0 serves them; Gaia's board shapes are typed against the contract, so a key forge drops or adds fails to
-compile in Gaia, and the `hephaestus-fetch-board` recording is taken again from forge 5.0.
+**Acceptance.** Met: forge 6.0 serves them; Gaia's board shapes are typed against the contract, so a key forge drops or adds fails to
+compile in Gaia, and the `hephaestus-fetch-board` recording is taken again from forge 6.0.
 
 ## 3. What Gaia does with a forge that misses a requirement
 
-Gaia supports exactly one forge system version (`SUPPORTED_FORGE_VERSION`, forge 5.0) and keeps nothing for an older forge: forge 1, 2 or 3,
+Gaia supports exactly one forge system version (`SUPPORTED_FORGE_VERSION`, forge 6.0) and keeps nothing for an older forge: forge 1 to 5,
 and a forge that serves no V1 to V3, as every forge from before system versions, read as older, and Gaia offers Update forge.
 
 | Missing | Gaia shows |

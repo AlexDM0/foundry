@@ -62,7 +62,6 @@ export interface SandboxFacts {
   guardCommand:                  readonly string[] | null;
 }
 
-
 /** The host's file tree as a `mount-points` profile is rendered against it, read afresh at every launch. */
 export interface HostPathCheck {
   exists(path: string): boolean;

@@ -24,7 +24,6 @@ const FIRST_ATTEMPT = 1;
 
 const FIRST_EVENT_SEQUENCE = 0;
 
-
 type Problem = ProgressFileProblem | null;
 
 function storedJsonOf(value: unknown): string {

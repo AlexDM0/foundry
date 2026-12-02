@@ -15,7 +15,7 @@ import type {
   InstructionEntryDocument,
   PipelineDraftEditDocument,
   PipelineGateDocument,
-  PipelineStepsDraftEditDocument,
+  PipelineStepsDraftEditDocument
 } from 'forge-contracts/BoardPipelineDocuments';
 import type { CommentAnchorDocument, DiagramAnchorDocument, LineRangeDocument } from 'forge-contracts/TicketDocumentsDocument';
 

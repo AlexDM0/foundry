@@ -136,8 +136,7 @@ The trackers of a repository meet in `<git common dir>/forge/`, which every work
 
 Every mutating command takes the tracker's lock. It reads, changes and writes in one hold, in this order:
 `progress.json`, `pipeline.json` when it changed, `constitution-sources.json` when an Apply stored the constitution's
-sources, the tickets, each changed ticket's documents (every version's text before the record naming it), the epics
-(after `pipeline.json`, so a track's gate set is stored before its mark),
+sources, the tickets, each changed ticket's documents (every version's text before the record naming it), the epics,
 the filing drafts, `gate-profiles.json` when a profile move changed it, `log.jsonl`
 when it logged something, then `pipeline-setup.json` when a setup move changed or removed it. A ticket file is
 therefore never ahead of the progress file, a log line never describes a change that was not stored, and an Apply

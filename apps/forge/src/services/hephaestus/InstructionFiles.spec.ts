@@ -311,5 +311,4 @@ describe('the tracked files Customs V11 protects', () => {
     expect(InstructionFiles.trackedInstructionPathsOf(MINIMAL_PIPELINE)).toEqual([]);
   });
 
-
 });

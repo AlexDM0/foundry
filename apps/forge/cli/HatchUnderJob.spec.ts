@@ -64,7 +64,6 @@ const CONSTITUTION_TEXT = '# Example Agency\n\n- Keep the basket page fast.\n';
 
 const FINDER_BODY_TEXT = '## Acceptance\n\nA1. The basket keeps its items.\n\n## Brief\n\nWork belongs in: the basket page.\n';
 
-
 const ARGUMENTS_OF_KIND: { readonly [Kind in RelayedControlCommandKind]: readonly string[] } = {
   'ticket-add':                 ['ticket', 'add', 'Found beside the work', '--type', 'bug', '--priority', 'low', '--body', '## Report\nSeen.\n'],
   'ticket-edit':                ['ticket', 'edit', '1', '--title', 'Sharper title'],

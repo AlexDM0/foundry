@@ -89,6 +89,12 @@ test.each<[string, Record<string, unknown>, string]>([
   expect(problem).toEndWith(OLDER_FORMAT_ADVICE);
 });
 
+test('a job outcome a forge with entities wrote is refused with the older-format advice', () => {
+  const problem = jobsProblemOf({ jobs: [{ ...WELL_FORMED_JOB, outcome: 'needs-declared' }] });
+  expect(problem).toStartWith('jobs[0].outcome is "needs-declared"');
+  expect(problem).toEndWith(OLDER_FORMAT_ADVICE);
+});
+
 test('a job counter below 1 and jobs that are not a list are problems', () => {
   expect(jobsProblemOf({ nextJobId: 0 })).toStartWith('nextJobId');
   expect(jobsProblemOf({ jobs: {} })).toBe('jobs is present but not an array');

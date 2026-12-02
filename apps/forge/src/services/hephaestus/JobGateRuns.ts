@@ -58,7 +58,7 @@ function manifestOf(pipeline: Readonly<Pipeline>, phase: GatePhase): GateRunMani
  */
 function gateRunManifestOf(
   context: JobLaunchContext, job: Readonly<Job>, place: GateRunPlace, pipeline: Readonly<Pipeline>
-): GateRunManifest | 'cannot-run' | StoredFileUnreadable {
+): GateRunManifest | StoredFileUnreadable {
   const { trackerDirectory } = context.workspace;
   const manifestPath = join(WorktreeJobs.jobFolderOf(context.workspace, job), gateRunManifestFileOf(place));
   const stored = new GateRunManifestIngestion(manifestPath, place.phase).read();
@@ -184,9 +184,6 @@ function gateRunProgressOf(
 ): Exclude<GateProgress, { verdict: 'pending' }> {
   const manifest = gateRunManifestOf(context, job, place, pipeline);
   if (StoredFileUnreadable.isUnreadableFile(manifest)) return manifest;
-  if (manifest === 'cannot-run') return {
-    verdict: 'judged', treeId, outcome: 'cannot-run', step: gateRunManifestFileOf(place), output: '', ran: true, manifest: null, cacheReports: [], stepRuns: []
-  };
   const cacheReports: GateCacheReportOfGate[] = [];
   const stepRuns: PipelineStepRun[] = [];
   for (const [stepIndex, step] of gateStepsOf(manifest, place).entries()) {
@@ -206,7 +203,7 @@ function gateRunProgressOf(
 
 function gateRunStepReadsLost(context: JobLaunchContext, job: Readonly<Job>, place: GateRunPlace, pipeline: Readonly<Pipeline>, stepIndex: number): boolean {
   const manifest = gateRunManifestOf(context, job, place, pipeline);
-  const step = manifest === 'cannot-run' || StoredFileUnreadable.isUnreadableFile(manifest) ? undefined : gateStepsOf(manifest, place)[stepIndex];
+  const step = StoredFileUnreadable.isUnreadableFile(manifest) ? undefined : gateStepsOf(manifest, place)[stepIndex];
   return step !== undefined && JobLines.lineReadsLost(context, job, step.folder);
 }
 
@@ -226,7 +223,7 @@ async function spawnGateRunStep(
   context: JobLaunchContext, job: Readonly<Job>, run: { place: GateRunPlace; pipeline: Readonly<Pipeline>; stepIndex: number }
 ): Promise<void> {
   const manifest = gateRunManifestOf(context, job, run.place, run.pipeline);
-  const step = manifest === 'cannot-run' || StoredFileUnreadable.isUnreadableFile(manifest) ? undefined : gateStepsOf(manifest, run.place)[run.stepIndex];
+  const step = StoredFileUnreadable.isUnreadableFile(manifest) ? undefined : gateStepsOf(manifest, run.place)[run.stepIndex];
   if (step !== undefined) await spawnGateStep(context, job, run.pipeline, step);
 }
 

@@ -31,6 +31,7 @@ export type LogRecordProblem =
   | FieldProblem<'field-not-a-list'>
   | FieldProblem<'field-not-a-list-of'> & { readonly items: LogListItems }
   | FieldProblem<'field-not-one-of'> & { readonly storedValue: string | undefined; readonly allowedValues: readonly string[] }
+  | FieldProblem<'field-not-one-of-this-release'> & { readonly storedValue: string | undefined; readonly allowedValues: readonly string[] }
   | FieldProblem<'field-not-an-object'>
   | FieldProblem<'model-unknown'> & { readonly storedValue: string | undefined }
   | FieldProblem<'effort-unknown'> & { readonly storedValue: string | undefined }

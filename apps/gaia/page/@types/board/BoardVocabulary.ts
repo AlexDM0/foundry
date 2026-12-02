@@ -62,7 +62,6 @@ export const BOARD_PIPELINE_AGENT_ROLES = [
 
 export type BoardPipelineAgentRole = (typeof BOARD_PIPELINE_AGENT_ROLES)[number];
 
-
 /** From the least effort to the most. */
 export const BOARD_AGENT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 
@@ -234,7 +233,6 @@ export type BoardApplyRequestReason =
 export type BoardCheckState = 'queued' | 'running' | 'checked' | 'cannot-run' | 'stopped';
 
 export type BoardCheckedGateVerdict = 'green' | 'red' | 'cannot-run' | 'disagreeing';
-
 
 export type BoardPipelineNodeKind =
   | 'ticket-creation'

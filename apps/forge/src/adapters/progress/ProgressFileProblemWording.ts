@@ -87,7 +87,7 @@ const VOCABULARY_WORDS: Readonly<Record<ProgressVocabulary, readonly string[]>> 
 };
 
 /** A kind or status an earlier release wrote is a row only that release reads, so its sentence says how to read it. */
-const VOCABULARIES_AN_EARLIER_RELEASE_WROTE: readonly ProgressVocabulary[] = ['task-status', 'job-kind'];
+const VOCABULARIES_AN_EARLIER_RELEASE_WROTE: readonly ProgressVocabulary[] = ['task-status', 'job-kind', 'job-outcome', 'decision-kind'];
 
 const UNIT_WORDS: Readonly<Record<ProgressWholeNumberUnit, string>> = { 'whole-number': 'a whole number', 'whole-round': 'a whole round' };
 

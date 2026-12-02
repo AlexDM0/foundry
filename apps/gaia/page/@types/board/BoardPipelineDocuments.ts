@@ -298,7 +298,6 @@ export type BoardDraftEditDocument =
   | { readonly target: 'approval'; readonly approval: BoardPipelineApproval; readonly value: boolean | null }
   | { readonly target: 'ticket-writing'; readonly value: BoardTicketWritingRoute | null };
 
-
 export interface BoardPipelineSetupDocument {
   readonly record:              BoardSetupRecordDocument;
   readonly summary:             BoardSetupSummaryDocument;

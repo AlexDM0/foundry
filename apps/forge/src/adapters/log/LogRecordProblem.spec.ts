@@ -18,6 +18,7 @@ import { START_KINDS }                                    from '../../domain/tra
 import { LOG_RECORD_SCHEMA, LOG_RECORD_SUBJECT_IDS }      from '../../domain/tracker-model/constants/LogRecordSchema.ts';
 import { everyRecordKindTheBoardLogs }                    from '../../testing/EveryBoardLogRecord.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
+import { OLDER_FORMAT_ADVICE }                            from '../constants/OlderFormatAdvice.ts';
 import { LogFileIngestion }                               from './LogFileIngestion.ts';
 import { LogFileProblemWording }                          from './LogFileProblemWording.ts';
 import { logRecordProblemOf as recordProblemOf }          from './LogRecordProblem.ts';
@@ -101,7 +102,7 @@ const EXACT_REASONS: readonly (readonly [string, Record<string, unknown>, string
   ['dispatcher run id', withFields('dispatcher-set', { runId: '  ' }), 'fields.runId is neither null nor a run id'],
   ['check command', withFields('check-command-set', { command: ' ' }), 'fields.command is neither null nor a shell line that is not blank'],
   ['count', withFields('agent-stopped', { cacheReadInputTokens: -1 }), 'fields.cacheReadInputTokens is not a whole number of at least 0'],
-  ['decision kind', withFields('decision-opened', { kind: 'first-run' }), `fields.kind is "first-run", which is not one of ${DECISION_KINDS.join(', ')}`],
+  ['decision kind', withFields('decision-opened', { kind: 'first-run' }), `fields.kind is "first-run", which is not one of ${DECISION_KINDS.join(', ')}; ${OLDER_FORMAT_ADVICE}`],
   ['decision answer', withFields('decision-answered', { answer: { 'Ship it?': 1 } }), 'fields.answer is not an object of at least one answer keyed by its question'],
   ['empty decision answer', withFields('decision-answered', { answer: {} }), 'fields.answer is not an object of at least one answer keyed by its question'],
   ['incident kind', withFields('incident-opened', { kind: 'outage' }), `fields.kind is "outage", which is not one of ${INCIDENT_KINDS.join(', ')}`],
@@ -204,10 +205,17 @@ describe('a malformed record', () => {
     expect(logRecordProblemOf(withKeys('note', { at: 1_700_000_000 }))).toBe('at is not a string');
   });
 
-  test('an unknown kind is refused, and so is constructor, which every object carries', () => {
-    expect(logRecordProblemOf(withKeys('note', { kind: 'ticket-done' }))).toBe('kind is "ticket-done", which is not a kind of log record');
-    expect(logRecordProblemOf(withKeys('note', { kind: 'constructor' }))).toBe('kind is "constructor", which is not a kind of log record');
-    expect(logRecordProblemOf(withKeys('note', { kind: undefined }))).toBe('kind is undefined, which is not a kind of log record');
+  test('an unknown kind is refused as an earlier release\'s, and so is constructor, which every object carries', () => {
+    expect(logRecordProblemOf(withKeys('note', { kind: 'ticket-done' }))).toBe(`kind is "ticket-done", which is not a kind of log record; ${OLDER_FORMAT_ADVICE}`);
+    expect(logRecordProblemOf(withKeys('note', { kind: 'constructor' }))).toBe(`kind is "constructor", which is not a kind of log record; ${OLDER_FORMAT_ADVICE}`);
+    expect(logRecordProblemOf(withKeys('note', { kind: undefined }))).toBe(`kind is undefined, which is not a kind of log record; ${OLDER_FORMAT_ADVICE}`);
+  });
+
+  test('a record a forge with entities logged is refused as an earlier release\'s', () => {
+    expect(logRecordProblemOf(withKeys('note', { kind: 'entity-assigned' })))
+      .toBe(`kind is "entity-assigned", which is not a kind of log record; ${OLDER_FORMAT_ADVICE}`);
+    expect(logRecordProblemOf(withFields('decision-opened', { kind: 'need-for-root' })))
+      .toBe(`fields.kind is "need-for-root", which is not one of ${DECISION_KINDS.join(', ')}; ${OLDER_FORMAT_ADVICE}`);
   });
 
   test('a record whose fields are missing or not an object is refused naming fields', () => {

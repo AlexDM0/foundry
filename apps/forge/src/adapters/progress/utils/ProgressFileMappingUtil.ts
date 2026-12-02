@@ -168,7 +168,6 @@ const KNOWN_TASK_KEYS = {
 
 const KNOWN_TASK_PHASE_KEYS = { status: true, at: true } as const satisfies Record<keyof TaskPhase | keyof StoredTaskPhase, true>;
 
-
 /** Non-enumerable, so it never shows in a listing, a comparison or a JSON dump of the model, and stays on an object the Board changes in place. */
 const UNKNOWN_STORED_KEYS = Symbol('the keys the file held that the tool does not know');
 
@@ -207,7 +206,6 @@ function writtenInModelOrder<Stored extends object>(modelObject: object, leading
 function taskPhaseOf(stored: StoredTaskPhase): TaskPhase {
   return readInFileOrder(stored, KNOWN_TASK_PHASE_KEYS, { status: stored.status, at: stored.at });
 }
-
 
 function taskOf(stored: StoredTask): Task {
   return readInFileOrder(stored, KNOWN_TASK_KEYS, {
@@ -318,7 +316,6 @@ function jobOf(stored: StoredJob): Job {
   });
 }
 
-
 function progressOf(document: StoredProgressFile): TrackerProgress {
   return readInFileOrder(document, KNOWN_PROGRESS_KEYS, {
     trackerId:  document.trackerId,
@@ -345,7 +342,6 @@ function progressOf(document: StoredProgressFile): TrackerProgress {
 function storedTaskPhaseOf(phase: TaskPhase): StoredTaskPhase {
   return writtenInModelOrder(phase, [], { status: phase.status, at: phase.at });
 }
-
 
 function storedTaskOf(task: Task): StoredTask {
   return writtenInModelOrder(task, [], {
@@ -447,7 +443,6 @@ function storedJobOf(job: Job): StoredJob {
     ...(job.notLaunched === undefined ? {} : { notLaunched: { cause: job.notLaunched.cause, programPath: job.notLaunched.programPath } }),
   });
 }
-
 
 /** `version` first, then every key in the progress's order. */
 function storedDocumentOf(progress: TrackerProgress): StoredProgressFile {

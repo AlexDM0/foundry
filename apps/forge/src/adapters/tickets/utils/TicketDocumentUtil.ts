@@ -68,7 +68,6 @@ const TICKET_LINK_KEYS = ['introducedBy', 'foundInReview'] as const;
 
 const FILED_BY_JOB_KEY = 'filedByJob';
 
-
 const KNOWN_KEYS = new Set<string>([
   'id',
   'title',

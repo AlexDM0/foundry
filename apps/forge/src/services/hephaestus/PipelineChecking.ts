@@ -31,7 +31,6 @@ export const PIPELINE_CHECK_RUNS_FOLDER = 'pipeline-checks';
 /** The stored reason of a check whose main line resolved to no commit. */
 const MAIN_LINE_UNRESOLVED_REASON = 'main-line-unresolved';
 
-
 export interface PipelineCheckHold {
   board: Board;
   at:    string;

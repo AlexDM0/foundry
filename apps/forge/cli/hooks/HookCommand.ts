@@ -12,7 +12,6 @@ const BASH_DOMAINS_EVENT = 'bash-domains';
 
 const SESSION_START_EVENT = 'session-start';
 
-
 const USAGE = `${PRODUCT_NAMES.PROGRAM} hook session-start|bash-domains --allow <domains>  (the hook input arrives on standard input)`;
 
 /** The three events refuse nothing and exit 0 whatever they are given; any other event is a person typing the command by hand, refused at exit 1. */

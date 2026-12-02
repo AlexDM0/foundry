@@ -296,7 +296,6 @@ export class Board {
 
   private readonly mergeQueueMarks: MergeQueueMarks;
 
-
   private readonly airlockClaims: AirlockClaims;
 
   private readonly decisionRules: Decisions;
@@ -306,7 +305,6 @@ export class Board {
   private readonly agentQuestions: AgentQuestions;
 
   private readonly jobControls: JobControls;
-
 
   private readonly incidentMoves: IncidentMoves;
 

@@ -72,7 +72,6 @@ function parsedDraftDocumentOf(text: string): DraftDocumentParsing {
     return malformed({ code: 'item-numbers-below-first', firstItemNumber: FIRST_DRAFT_ITEM_NUMBER });
   }
 
-
   const ownedKeys: readonly string[] = OWNED_KEYS;
   const extra = Object.entries(document).filter(([key]) => !ownedKeys.includes(key));
   return {
