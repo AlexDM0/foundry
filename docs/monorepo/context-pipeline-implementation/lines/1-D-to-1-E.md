@@ -41,6 +41,9 @@ Each keeps the old record; 1.E removes it there when the last reader has moved.
   new log kinds `pipeline-draft-changed`, `pipeline-draft-dropped` and `pipeline-version-applied`; the map is exhaustive,
   so without them the root did not typecheck. Give them a category if the monitor should show them.
 
+- `cli/hephaestus/HephaestusWording.pipelineAgent.spec.ts`: one line; the pipeline agent's skill now names `advise`,
+  not `pipeline update`, as the way into an advise record over a stored pipeline.
+
 ## The drive and the specs
 
 - `cli/testing/BuildJobDrive.ts` can set the review phase and the agents through the draft as the cut asks:
