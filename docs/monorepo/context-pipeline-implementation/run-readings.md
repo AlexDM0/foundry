@@ -760,3 +760,32 @@ here: the package, the question, the options, the reading built, and why.
 - **A ticket's storage when its version cannot be found.** Kept: the files storage, as `lines/2-B-to-2-D.md` item 1
   states for a `pipelineVersion` that names no version file. Why: an unreadable pipeline is refused by every write
   already, and 2.B's port was built and specified on this rule.
+
+## 2.C
+
+- **Which constitution a run reads** (`stage-1-leftovers.md`, item 11). Options: ask git for `forge/constitution.md` at
+  every launch and read the installed default when the main line holds none; keep 1.E's reading, the board's once an
+  Apply stored the constitution's sources; read it from the main line while the main checkout holds the tracker's
+  `forge/constitution.md`. Built: the third. The store reads whether the main checkout holds the file
+  (`BoardContents.constitutionInCheckout`), `Board.constitutionIsTracked()` answers it, and a launch reads the file at
+  the main line with `git show`; when the main line does not hold the file the checkout shows, the installed default is
+  read in its place, never a refused launch. Why: forge keeps the main checkout on the main line, so the file there is
+  the main line's; a board without one asks git nothing new, so the frozen table of 0.C holds with no amendment; and a
+  constitution that came by a pull or a clone is read, which a reading through the stored sources would miss.
+- **The folder's name.** Options: the literal `forge`; derived from `PRODUCT_NAMES`. Built: `BOARD_DOCUMENTS_FOLDER` is
+  `PRODUCT_NAMES.PROGRAM`, `forge` for this build. Why: `.claude/rules/forge.md` derives every folder from
+  `PRODUCT_NAMES`, so the build and the released program never write each other's board documents in one repository.
+- **The one commit of board documents.** Options: a new module and job kind; the constitution commit made general.
+  Built: `ConstitutionCommits.commitBoardDocuments` takes any set of `BoardDocumentCommit`s; the job kind
+  `constitution-commit`, its refusal reasons and the module names stay; one constitution keeps its subject, any other
+  set shares `Update the board documents`. Why: the job kind and the reasons are stored values, and an Apply is still
+  the one caller in this stage.
+- **The refusal of a branch that changes `forge/`.** Options: a check at the landing; a Customs check. Built: Customs
+  V20, `board-document-changed`, in the builder's, the reviewer's and the Airlock agent's columns and in the
+  resolution scope of a tracker in a folder; it fails the job as V5 does, never sends the session back. A path the
+  branch holds only through a merge of its target passes, as V11 judges an instruction file. Why: the cut places it
+  in Customs, which reads the changed paths already, so no landing asks git anything new; a session that wrote a
+  board document is not to be coached into another try.
+- **A board document's versions.** Built: `BoardDocumentVersions.versionsOf`, `git rev-list <main line> -- <path>`,
+  newest first, with a recorded call shape and no caller in stage 2. Why: [134] and [173] make the commits the versions,
+  and no screen of stage 2 shows them; 6.D and 6.E read them.

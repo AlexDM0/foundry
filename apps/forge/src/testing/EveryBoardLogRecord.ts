@@ -6,6 +6,7 @@ import type { LogRecord }                                     from '../domain/tr
 import type { Board }                                         from '../domain/tracker-model/Board.ts';
 import { PipelineUtil }                                       from '../domain/tracker-model/utils/PipelineUtil.ts';
 import { TicketLineUtil }                                     from '../domain/tracker-model/utils/TicketLineUtil.ts';
+import { BOARD_CONSTITUTION_PATH }                            from '../shared/constants/BoardDocuments.ts';
 import { boardFixture, ticketFixture }                        from './BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT } from './ExamplePipelineAgent.ts';
 import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen }            from './GreenQueue.ts';
@@ -109,7 +110,7 @@ function logEverySetupRecordKind(board: Board, at: string): void {
   board.discardDraft(setupId, at);
   // The edit, its Undo and the discard each took the draft one revision further.
   board.requestApply(setupId, { draftRevision: 3, resumesBoard: false, mainConstitution: null }, at);
-  board.holdApply(setupId, { reason: 'dirty-checkout', blockingFiles: ['CONSTITUTION.md'] }, at);
+  board.holdApply(setupId, { reason: 'dirty-checkout', blockingFiles: [BOARD_CONSTITUTION_PATH] }, at);
   board.refuseApply(setupId, { reason: 'git-failed', gitFailure: 'fatal: example failure' }, at);
   board.cancelApply(setupId, at);
   board.startOverSetup(setupId, at);

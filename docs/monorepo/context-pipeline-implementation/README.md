@@ -172,7 +172,13 @@ The cut of stage 2 into packages, with their worktrees, files, lines and merge o
   `TicketDocument.ts` removed and the session record, a run's context through `readFilesForRun`, the log's
   `madeFrom` (`lines/2-D-unowned.md` item 8); the held ticket's attention goes to 2.G. First review round answered
   (`reviews/2-D.md`). Lines to 2.G, 2.E and 2.C.
-- 2.C The board's artifacts, `forge/`: open; group 3, cut from S2-D, merges first; effort high.
+- 2.C The board's artifacts, `forge/`: built on `claude/forge-context-pipeline-eb2941-2-C`; group 3, cut from S2-D,
+  merges first. The constitution is `forge/constitution.md` at the tracker's own folder (`BoardDocuments.ts`); one
+  commit for any set of changed board documents, held by its spec with two; Customs V20 refuses a branch that changes
+  `forge/`, so it never lands; a run reads the constitution from the main line while the main checkout holds it, else
+  the installed default (stage 1's item 11); a board document's versions are its commits on the main line; the
+  `pipeline-draft-open` slip fixed (item 5). The frozen table of 0.C holds with no amendment; the git recording is
+  retaken. It took `lines/2-D-to-2-C.md`; lines to 2.G, 2.E, 2.H and `lines/2-C-unowned.md`.
 - 2.G Contract and Gaia's server: open; group 3, cut from S2-D, merges after 2.C.
 - 2.E The job folder, the hand-over and the stage's close: open; group 4, cut from S2-G, merges first; owns the end to
   end spec and the one raise of `INSTALL_VERSION`.

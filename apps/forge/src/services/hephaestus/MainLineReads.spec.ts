@@ -68,12 +68,12 @@ testWhenGitIsRecorded('main\'s constitution is read once per main tip', async ()
   const reads = new MainLineReads(repositoryDirectory);
   const constitutionRead = [
     {
-      gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:CONSTITUTION.md`],
+      gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:forge/constitution.md`],
       answeredAs:   GIT_CALL_SHAPES.BLOB_OF_A_PATH,
       filledIn:     { [RECORDED_PLACEHOLDERS.BLOB]: BLOB },
     },
     {
-      gitArguments: ['show', `${MAIN_TIP}:CONSTITUTION.md`],
+      gitArguments: ['show', `${MAIN_TIP}:forge/constitution.md`],
       answeredAs:   GIT_CALL_SHAPES.FILE_ON_BRANCH,
       filledIn:     { [RECORDED_PLACEHOLDERS.TEXT]: '# Example Agency' },
     },
@@ -83,7 +83,7 @@ testWhenGitIsRecorded('main\'s constitution is read once per main tip', async ()
   const again = await recordedGit.playStage([], async () => reads.mainConstitutionAt(MAIN_TIP));
 
   expect(again).toEqual(first);
-  expect(first).toEqual({ verdict: 'read', constitution: { path: 'CONSTITUTION.md', markdown: '# Example Agency\n', blob: BLOB } });
+  expect(first).toEqual({ verdict: 'read', constitution: { path: 'forge/constitution.md', markdown: '# Example Agency\n', blob: BLOB } });
 });
 
 testWhenGitIsRecorded('a data-folder file is read from disk on each read, with no git', async () => {

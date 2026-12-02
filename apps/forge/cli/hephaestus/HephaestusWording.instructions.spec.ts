@@ -14,15 +14,16 @@ import {
 } from 'bun:test';
 
 
-import type { Job }                                               from '../../src/domain/tracker-model/@types/Job.ts';
-import type { JobLaunchFacts }                                    from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
-import { InstructionFiles, defaultInstructionPathOf }             from '../../src/services/hephaestus/InstructionFiles.ts';
-import { fakeAgentAdapter }                                       from '../../src/testing/FakeAgentAdapter.ts';
-import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../src/testing/RecordedGit.ts';
-import type { RecordedGitStep }                                   from '../../src/testing/RecordedGit.ts';
-import { createScratchDirectory, removeScratchDirectory }         from '../../src/testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }                              from '../../src/testing/ToolGuard.ts';
-import { HephaestusWording }                                      from './HephaestusWording.ts';
+import type { Job }                                                              from '../../src/domain/tracker-model/@types/Job.ts';
+import type { JobLaunchFacts }                                                   from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
+import { CONSTITUTION_DEFAULT_PATH, InstructionFiles, defaultInstructionPathOf } from '../../src/services/hephaestus/InstructionFiles.ts';
+import { BOARD_CONSTITUTION_PATH }                                               from '../../src/shared/constants/BoardDocuments.ts';
+import { fakeAgentAdapter }                                                      from '../../src/testing/FakeAgentAdapter.ts';
+import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit }                from '../../src/testing/RecordedGit.ts';
+import type { RecordedGitStep }                                                  from '../../src/testing/RecordedGit.ts';
+import { createScratchDirectory, removeScratchDirectory }                        from '../../src/testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                                             from '../../src/testing/ToolGuard.ts';
+import { HephaestusWording }                                                     from './HephaestusWording.ts';
 
 const PROMPT_FILLS = fakeAgentAdapter().promptFills;
 
@@ -34,20 +35,20 @@ const BUILD_JOB = {
 
 const BUILDER_DEFAULT = 'Build ticket #{{ticketId}} as job {{jobId}}: {{ticketTitle}}.\n';
 
-const TRACKED_CONSTITUTION = 'CONSTITUTION.md';
+const TRACKED_CONSTITUTION = BOARD_CONSTITUTION_PATH;
 
 const MAIN_LINE = 'master';
 
-const MAIN_LINE_TEXTS = { 'CONSTITUTION.md': 'Main line rule: name things fully.\n', } as const;
+const MAIN_LINE_TEXTS: Readonly<Record<string, string>> = { [BOARD_CONSTITUTION_PATH]: 'Main line rule: name things fully.\n' };
 
 let repositoryDirectory = '';
 
 /** The main line's version of `path`, as `git show` prints a file byte for byte. */
-function shownOnTheMainLine(path: keyof typeof MAIN_LINE_TEXTS): RecordedGitStep {
+function shownOnTheMainLine(path: string): RecordedGitStep {
   return {
     gitArguments: ['show', `${MAIN_LINE}:${path}`],
     answeredAs:   GIT_CALL_SHAPES.FILE_ON_BRANCH,
-    filledIn:     { [RECORDED_PLACEHOLDERS.TEXT]: MAIN_LINE_TEXTS[path].trimEnd() },
+    filledIn:     { [RECORDED_PLACEHOLDERS.TEXT]: (MAIN_LINE_TEXTS[path] ?? '').trimEnd() },
   };
 }
 
@@ -116,13 +117,23 @@ describeWhenGitIsRecorded('the instruction files a launch reads', () => {
     ]);
   });
 
-  test('a tracked constitution the main line lacks refuses the launch naming it', async () => {
+  test('a board constitution the main line does not hold yet is read as the installed default in its place', async () => {
+    writeDataFolderFile(CONSTITUTION_DEFAULT_PATH, 'Installed rule: keep it small.\n');
     const reading = await recordedGit.playStage(
       [missingOnTheMainLine(TRACKED_CONSTITUTION)],
       async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, TRACKED_CONSTITUTION, BUILD_JOB),
     );
 
-    expect(reading).toEqual({ verdict: 'instructions-missing', path: TRACKED_CONSTITUTION });
+    expect(reading.verdict === 'read' ? reading.files.map((file) => file.path) : reading).toEqual([CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('builder')]);
+  });
+
+  test('a board constitution the main line does not hold, with no installed default, refuses the launch naming the default', async () => {
+    const reading = await recordedGit.playStage(
+      [missingOnTheMainLine(TRACKED_CONSTITUTION)],
+      async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, TRACKED_CONSTITUTION, BUILD_JOB),
+    );
+
+    expect(reading).toEqual({ verdict: 'instructions-missing', path: CONSTITUTION_DEFAULT_PATH });
   });
 
   test('with no constitution tracked a missing installed default refuses too, asking git nothing', async () => {

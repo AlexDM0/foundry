@@ -69,7 +69,7 @@ export type OperationRefusalDetail =
   | { kind: 'malformed-setup-command'; commandKind: string; field: string }
   /** `problem` is null when the draft is of an older version. */
   | { kind: 'pipeline-draft-invalid'; setupId: string; problem: PipelineProblem | null }
-  /** Git could not tell what main's `CONSTITUTION.md` holds. */
+  /** Git could not tell what main's `forge/constitution.md` holds. */
   | { kind: 'main-constitution-unreadable'; problem: MainConstitutionProblem }
   /**
    * A chosen agent program that does not run is not kept; `agentName` is the agent's name as a person knows it, `outputLine` the first line

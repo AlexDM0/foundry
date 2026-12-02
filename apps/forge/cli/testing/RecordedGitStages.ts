@@ -5,6 +5,7 @@
  */
 import { realpathSync } from 'node:fs';
 
+import { BOARD_CONSTITUTION_PATH }                              from '../../src/shared/constants/BoardDocuments.ts';
 import { PRODUCT_NAMES, type ProductNames }                     from '../../src/shared/constants/ProductNames.ts';
 import type { GitCallShape, RecordedGitStage, RecordedGitStep } from '../../src/testing/RecordedGit.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS }               from '../../src/testing/RecordedGit.ts';
@@ -97,7 +98,7 @@ export function idleHephaestusAnswersIn(repositoryDirectory: string): RecordedGi
   ];
 }
 
-/** The read of main's `CONSTITUTION.md` that a pipeline setup opens on, on a main line with one commit that holds none. */
+/** The read of main's `forge/constitution.md` that a pipeline setup opens on, on a main line with one commit that holds none. */
 export const MAIN_WITHOUT_A_CONSTITUTION: RecordedGitStage = [
   {
     gitArguments: ['symbolic-ref', '--quiet', '--short', 'HEAD'],
@@ -109,7 +110,7 @@ export const MAIN_WITHOUT_A_CONSTITUTION: RecordedGitStage = [
     answeredAs:   GIT_CALL_SHAPES.BRANCH_COMMIT_RESOLVED,
     filledIn:     { [RECORDED_PLACEHOLDERS.BRANCH]: IDLE_BRANCH, [RECORDED_PLACEHOLDERS.COMMIT]: IDLE_COMMIT },
   },
-  { gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${IDLE_COMMIT}:CONSTITUTION.md`], answeredAs: GIT_CALL_SHAPES.BLOB_OF_A_MISSING_PATH },
+  { gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${IDLE_COMMIT}:${BOARD_CONSTITUTION_PATH}`], answeredAs: GIT_CALL_SHAPES.BLOB_OF_A_MISSING_PATH },
 ];
 
 export const INIT_IN_A_NEW_REPOSITORY: RecordedGitStage = initInANewRepositoryOf(PRODUCT_NAMES);

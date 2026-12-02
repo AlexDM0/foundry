@@ -171,6 +171,8 @@ export const GIT_CALL_SHAPES = {
   FAST_FORWARD_BLOCKED_BY_A_PATH:      'merge --ff-only --quiet <commit>, a modified <path> in the way',
   COMMITS_OF_A_PATH_TWO:               'rev-list --count --end-of-options <commit> -- <path>, two of three commits changed <path>',
   COMMITS_OF_A_PATH_AT_NO_COMMIT:      'rev-list --count --end-of-options <commit> -- <path>, a commit the repository does not hold',
+  COMMITS_OF_A_PATH_LISTED:            'rev-list --end-of-options <second tip> -- <path>, <second tip> and <first tip> changed <path>, newest first',
+  COMMITS_OF_A_PATH_AT_A_MISSING_LINE: 'rev-list --end-of-options <branch> -- <path>, a branch the repository does not hold',
 } as const;
 
 const LONG_CONFLICTED_PATH_COUNT = 300;

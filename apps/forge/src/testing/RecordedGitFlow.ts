@@ -6,6 +6,7 @@
 import { join } from 'node:path';
 
 import { branchNamesOf }                     from '../shared/BranchNames.ts';
+import { BOARD_CONSTITUTION_PATH }           from '../shared/constants/BoardDocuments.ts';
 import { PRODUCT_NAMES }                     from '../shared/constants/ProductNames.ts';
 import { SCRATCH_COMMIT_IDENTITY_ARGUMENTS } from './ScratchWorkspace.ts';
 
@@ -312,7 +313,7 @@ const DOCUMENT_AGENT_WORKTREE_ADD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, 
 
 /** A setup's start and its Apply read main's constitution: the main line holds none. */
 const MAIN_CONSTITUTION_READ = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [
-  { gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:CONSTITUTION.md`], exitCode: NEGATIVE },
+  { gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:${BOARD_CONSTITUTION_PATH}`], exitCode: NEGATIVE },
 ]);
 
 /** The agent's first proposal reads the snapshot commit's tree. */

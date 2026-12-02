@@ -6,9 +6,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join }            from 'node:path';
 
-import { branchNamesOf }   from '../shared/BranchNames.ts';
-import { WorktreesFolder } from '../shared/WorktreesFolder.ts';
-import { PRODUCT_NAMES }   from '../shared/constants/ProductNames.ts';
+import { branchNamesOf }           from '../shared/BranchNames.ts';
+import { WorktreesFolder }         from '../shared/WorktreesFolder.ts';
+import { BOARD_CONSTITUTION_PATH } from '../shared/constants/BoardDocuments.ts';
+import { PRODUCT_NAMES }           from '../shared/constants/ProductNames.ts';
 
 export const TWO_TRACKER_MAIN_LINE = 'main';
 export const TWO_TRACKER_HOOKS_FOLDER = '.githooks';
@@ -85,7 +86,7 @@ function projectFilesOf(project: TwoTrackerProject): Record<string, string> {
     [`${project.folder}/package.json`]:                       `{ "name": "example-${project.namespace}", "private": true }\n`,
     [`${project.folder}/.gitignore`]:                         IGNORED_BY_A_TRACKER,
     [`${project.folder}/CLAUDE.md`]:                          `# Example ${project.namespace} instructions\n`,
-    [`${project.folder}/CONSTITUTION.md`]:                    `# Example ${project.namespace} rules\n`,
+    [`${project.folder}/${BOARD_CONSTITUTION_PATH}`]:         `# Example ${project.namespace} rules\n`,
     [`${project.folder}/${TWO_TRACKER_PROJECT_SOURCE_FILE}`]: `export const ${project.namespace}Example = 1;\n`,
   };
 }
@@ -97,7 +98,7 @@ export const TWO_TRACKER_TRACKED_FILES: Readonly<Record<string, string>> = {
   'turbo.json':                                          '{ "tasks": { "verify": {} } }\n',
   '.gitignore':                                          '.claude/worktrees/\nnode_modules/\n.turbo/\n',
   'CLAUDE.md':                                           '# Example workspace instructions\n',
-  'CONSTITUTION.md':                                     '# Example workspace rules\n',
+  [BOARD_CONSTITUTION_PATH]:                             '# Example workspace rules\n',
   [`${TWO_TRACKER_HOOKS_FOLDER}/pre-commit`]:            PASSING_HOOK,
   [`${TWO_TRACKER_SHARED_PACKAGE_FOLDER}/package.json`]: '{ "name": "example-design-system", "private": true }\n',
   [TWO_TRACKER_SHARED_PACKAGE_SOURCE_FILE]:              'export const sharedExample = 1;\n',

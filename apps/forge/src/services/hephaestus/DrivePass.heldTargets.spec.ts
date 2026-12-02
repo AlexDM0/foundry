@@ -161,7 +161,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a main line held by its check
       return current.state().passes === passes;
     }, () => 'the passes settling');
     expect(current.state().notices).toEqual([{
-      kind: 'dirty-main-checkout', target: MAIN_LINE, branch: MAIN_LINE, blockingFiles: ['CONSTITUTION.md']
+      kind: 'dirty-main-checkout', target: MAIN_LINE, branch: MAIN_LINE, blockingFiles: ['forge/constitution.md']
     }]);
     expect(loggedKinds()).toContain('pipeline-apply-held');
 

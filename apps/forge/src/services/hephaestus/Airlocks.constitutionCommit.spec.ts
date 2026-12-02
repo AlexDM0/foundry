@@ -1,7 +1,7 @@
 /**
  * The constitution commit through the main line's Airlock: an Apply whose text main lacks gets one `constitution-commit` job that commits only
- * `CONSTITUTION.md` and lands it with no gate; a dirty main holds it, a moved main gets a fresh job, a changed `CONSTITUTION.md` or a signing failure
- * refuses it, no call overriding the signing, and no `merge-refused` decision ever opens for it.
+ * `forge/constitution.md` and lands it with no gate; a dirty main holds it, a moved main gets a fresh job, a changed constitution or a signing
+ * failure refuses it, no call overriding the signing, and no `merge-refused` decision ever opens for it.
  */
 import { existsSync } from 'node:fs';
 
@@ -81,7 +81,7 @@ function fastForwardsAsked(): string[] {
 }
 
 describe('an Apply whose text main lacks', () => {
-  test('gets one constitution-commit job on the main line that commits only CONSTITUTION.md, lands it ungated and runs stage 2', async () => {
+  test('gets one constitution-commit job on the main line that commits only forge/constitution.md, lands it ungated and runs stage 2', async () => {
     const { current, setupId } = harnessWithAnApply();
     current.settings.gateOutcome = 'failed';
     recordedGit.answerFrom(walkOf(current));
@@ -102,7 +102,6 @@ describe('an Apply whose text main lacks', () => {
     const tail = current.board.logRecordsSoFar().map((record) => record.kind).slice(-3);
     expect(tail).toEqual(['merge-landed', 'job-ended', 'pipeline-applied']);
     expect(current.board.pipelineSetup()).toBeNull();
-    expect(current.board.constitutionIsTracked()).toBe(true);
     expect(appliedPipelineShapeOf(current.board)?.phases.merge).toEqual([PLANTED_MERGE_GATE]);
     expect(current.board.jobs()).toEqual([]);
     expect(current.board.decisions()).toEqual([]);
@@ -157,18 +156,18 @@ describe('an Apply whose text main lacks', () => {
 });
 
 describe('a main line that stops the commit', () => {
-  test('a main checkout holding a change to CONSTITUTION.md holds the target and the request with its files, and never refuses it', async () => {
+  test('a main checkout holding a change to the constitution holds the target and the request with its files, and never refuses it', async () => {
     const { current, setupId } = harnessWithAnApply();
     recordedGit.answerFrom(walkOf(current, { mainCheckout: 'constitution-modified' }));
 
     const held = await current.slots.sweep();
 
     expect(held).toEqual([{
-      target: 'main', branch: 'main', blockingFiles: ['CONSTITUTION.md'], heldFiles: []
+      target: 'main', branch: 'main', blockingFiles: ['forge/constitution.md'], heldFiles: []
     }]);
     expect(fieldsOf(current, 'job-ended')).toEqual([{ outcome: 'stopped', cause: 'target-held', deniedPermissions: [] }]);
     expect(current.board.pipelineSetup()?.applyRequest).toMatchObject({ state: 'held', reason: 'dirty-checkout', commitJobId: null });
-    expect(fieldsOf(current, 'pipeline-apply-held')).toEqual([{ reason: 'dirty-checkout', blockingFiles: ['CONSTITUTION.md'] }]);
+    expect(fieldsOf(current, 'pipeline-apply-held')).toEqual([{ reason: 'dirty-checkout', blockingFiles: ['forge/constitution.md'] }]);
     expect(recordsOf(current, 'pipeline-apply-refused')).toEqual([]);
     expect(current.board.jobs()).toEqual([]);
     expect(existsSync(commitWorktreeOf(current.repository, 'J1'))).toBe(false);
@@ -197,7 +196,7 @@ describe('a main line that stops the commit', () => {
     expect(recordsOf(current, 'pipeline-applied')).toHaveLength(1);
   });
 
-  test('a CONSTITUTION.md changed on main since the record opened refuses constitution-moved, and nothing is committed', async () => {
+  test('a constitution changed on main since the record opened refuses constitution-moved, and nothing is committed', async () => {
     const { current } = harnessWithAnApply();
     recordedGit.answerFrom(walkOf(current, { mainBlob: OTHER_BLOB }));
 

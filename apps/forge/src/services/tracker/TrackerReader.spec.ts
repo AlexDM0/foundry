@@ -10,7 +10,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   afterEach,
   beforeEach,
@@ -23,13 +23,16 @@ import { createProgressFileWriter }                       from '../../adapters/p
 import { TicketStateFile }                                from '../../adapters/ticket-states/TicketStateFile.ts';
 import type { LogRecord }                                 from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { TrackerProgress }                           from '../../domain/tracker-model/@types/TrackerProgress.ts';
+import { createLogger }                                   from '../../domain/tracker-model/Logger.ts';
 import type { UnreadableTracker }                         from '../../shared/@types/UnreadableTracker.ts';
 import { refusalIsOperationRefusal }                      from '../../shared/OperationRefusal.ts';
+import { BOARD_CONSTITUTION_PATH }                        from '../../shared/constants/BoardDocuments.ts';
 import { ticketFixture }                                  from '../../testing/BoardFixtures.ts';
 import { emptyProgress, fileRow }                         from '../../testing/ProgressFixtures.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
 import { BROKEN_LOG_TEXT }                                from '../../testing/TrackerFileFixtures.ts';
 import type { BoardContents }                             from './@types/BoardRecords.ts';
+import { boardOfContents }                                from './BoardOfContents.ts';
 import { localStoreLayoutOf }                             from './LocalStoreLayout.ts';
 import {
   readTracker,
@@ -112,6 +115,16 @@ describe('readTracker', () => {
     expect(contents.listing.tickets.map((ticket) => ticket.frontmatter.id)).toEqual(['001']);
     expect(contents.listing.unreadable.map((unreadable) => unreadable.location)).toEqual([join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, '002.json')]);
     expect(trackerFileContents()).toEqual(filesBefore);
+  });
+
+  test('the board has its own constitution while the tracker\'s folder of the main checkout holds it, and the installed default before', () => {
+    writeReadableTracker();
+    const boardOf = (): boolean => boardOfContents(contentsOf(readTracker(workspace)), createLogger(() => undefined)).constitutionIsTracked();
+    const before = boardOf();
+    mkdirSync(dirname(join(workspace.rootDirectory, BOARD_CONSTITUTION_PATH)), { recursive: true });
+    writeFileSync(join(workspace.rootDirectory, BOARD_CONSTITUTION_PATH), '# Example rules\n');
+
+    expect([before, boardOf()]).toEqual([false, true]);
   });
 
   test('an absent progress file is absent, with its path', () => {

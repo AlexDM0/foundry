@@ -3,11 +3,11 @@ import { basename }   from 'node:path';
 
 import { ensureIgnored }                                  from '../../../src/lib/git/GitIgnore.ts';
 import { LocalTimeUtil }                                  from '../../../src/lib/local-time/LocalTimeUtil.ts';
-import { CONSTITUTION_FILE_PATH }                         from '../../../src/services/hephaestus/InstructionFiles.ts';
 import { listTracker }                                    from '../../../src/services/tracker/RepositoryTrackerList.ts';
 import { findWorkspace, workspacePathsFor }               from '../../../src/services/tracker/Workspace.ts';
 import { BranchNamespaceUtil, branchNamesOf }             from '../../../src/shared/BranchNames.ts';
 import { OperationRefusal }                               from '../../../src/shared/OperationRefusal.ts';
+import { BOARD_CONSTITUTION_PATH }                        from '../../../src/shared/constants/BoardDocuments.ts';
 import { PRODUCT_NAMES }                                  from '../../../src/shared/constants/ProductNames.ts';
 import { JsonTextUtil }                                   from '../../../src/shared/utils/JsonTextUtil.ts';
 import { boardStoreIn }                                   from '../../BoardStoreOf.ts';
@@ -48,7 +48,7 @@ function nextStepLinesOf(agentDisplayName: string): readonly string[] {
     `  2. Ask an agent session (${agentDisplayName}) in this repository to file a ticket. It loads the ${PRODUCT_OWNER_SKILL} skill,`,
     '     files the ticket as a draft and readies it on your yes.',
     '  3. The board starts on Pipeline setup. Choose who pays, then let the pipeline agent read the repository.',
-    `     Apply commits ${CONSTITUTION_FILE_PATH} to main; with Resume it starts the board.`,
+    `     Apply commits ${BOARD_CONSTITUTION_PATH} to main; with Resume it starts the board.`,
     `  Stop Hephaestus with \`${PROGRAM} stop\`; \`${PROGRAM} help\` lists every command.`,
   ];
 }

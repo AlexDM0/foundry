@@ -45,6 +45,9 @@ import {
 import { describeWhenGitIsPresent } from '../../testing/ToolGuard.ts';
 import { GitProcess, type GitRun }  from './GitProcess.ts';
 
+/** The board's constitution as a board names it, written out: lib reads no shared constant. */
+const BOARD_CONSTITUTION_FILE = 'forge/constitution.md';
+
 const PLACEHOLDER_PATTERN = /<[^<>]+>/g;
 const OBJECT_ID_PATTERN = /^[0-9a-f]{40,64}$/;
 const ATTRIBUTION_TRAILER = '\n\nCo-Authored-By: Claude <noreply@example.com>';
@@ -112,6 +115,12 @@ function recordScenario(scenario: string, values: ScenarioValues, scenarioCalls:
 }
 
 /** Records the repository's state as `scenario`: the commits named, and HEAD as `<head>` when no other name holds it. */
+/** Commits the board's constitution, whose folder a fresh repository does not hold yet. */
+function commitBoardConstitution(directory: string, text: string): string {
+  mkdirSync(join(directory, dirname(BOARD_CONSTITUTION_FILE)), { recursive: true });
+  return commitFile(directory, BOARD_CONSTITUTION_FILE, text);
+}
+
 function recordStateOf(scenario: string, directory: string, namedCommits: Record<string, string>, scenarioCalls = CUSTOMS_SCENARIO_CALLS): void {
   const head = gitOutputIn(directory, ['rev-parse', 'HEAD']);
   const commits: Record<string, string> = { ...namedCommits };
@@ -337,6 +346,10 @@ const VERIFICATION_PLANTS: readonly (readonly [string, (built: BuiltRepository) 
     commitFile(directory, 'example-constitution.md', '# Example rules\n');
     return {};
   }],
+  [GIT_SCENARIOS.BOARD_DOCUMENT_COMMITTED, ({ directory }) => {
+    commitBoardConstitution(directory, '# Example rules\n');
+    return {};
+  }],
 ];
 
 describeWhenGitIsPresent('the git scenarios the Customs verification spec replays', () => {
@@ -350,14 +363,15 @@ describeWhenGitIsPresent('the git scenarios the Customs verification spec replay
 describeWhenGitIsPresent('the git scenarios of a branch that merged the main line in, which the Customs verification spec replays', () => {
   const MERGE_MAIN = [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'merge', '-q', '--no-ff', '-m', 'Merge the main line', SCENARIO_MAIN_LINE];
 
-  /** Main at the start with base.ts, ticket-001 off it with feature.ts, then main's own example-constitution.md, ticket-001 checked out. */
-  function branchBesideMain(): { directory: string; commits: Record<string, string> } {
+  /** Main at the start with base.ts, ticket-001 off it with feature.ts, then main's own `mainFile`, ticket-001 checked out. */
+  function branchBesideMain(mainFile = 'example-constitution.md'): { directory: string; commits: Record<string, string> } {
     const directory = scratchRepository('customs-main-merge-scenarios');
     const startCommit = commitFile(directory, 'base.ts', 'export const base = true;\n');
     gitOutputIn(directory, ['checkout', '-q', '-b', 'ticket-001']);
     commitFile(directory, 'feature.ts', 'export const feature = true;\n');
     gitOutputIn(directory, ['checkout', '-q', SCENARIO_MAIN_LINE]);
-    const mainTip = commitFile(directory, 'example-constitution.md', '# Example rules\n');
+    mkdirSync(join(directory, dirname(mainFile)), { recursive: true });
+    const mainTip = commitFile(directory, mainFile, '# Example rules\n');
     gitOutputIn(directory, ['checkout', '-q', 'ticket-001']);
     return { directory, commits: { '<start>': startCommit, '<main tip>': mainTip } };
   }
@@ -382,6 +396,19 @@ describeWhenGitIsPresent('the git scenarios of a branch that merged the main lin
     gitOutputIn(directory, ['add', '--', 'example-constitution.md']);
     commitAll(directory, 'Merge the main line');
     recordStateOf(GIT_SCENARIOS.INSTRUCTION_EDIT_IN_THE_MERGE, directory, commits, CUSTOMS_MAIN_MERGE_SCENARIO_CALLS);
+  });
+
+  test(GIT_SCENARIOS.MAIN_BOARD_DOCUMENT_MERGED, () => {
+    const { directory, commits } = branchBesideMain(BOARD_CONSTITUTION_FILE);
+    gitOutputIn(directory, MERGE_MAIN);
+    recordStateOf(GIT_SCENARIOS.MAIN_BOARD_DOCUMENT_MERGED, directory, commits, CUSTOMS_MAIN_MERGE_SCENARIO_CALLS);
+  });
+
+  test(GIT_SCENARIOS.OWN_BOARD_DOCUMENT_EDIT_AFTER_MERGE, () => {
+    const { directory, commits } = branchBesideMain(BOARD_CONSTITUTION_FILE);
+    gitOutputIn(directory, MERGE_MAIN);
+    commitBoardConstitution(directory, '# Example rules\n\n- A rule the worker added.\n');
+    recordStateOf(GIT_SCENARIOS.OWN_BOARD_DOCUMENT_EDIT_AFTER_MERGE, directory, commits, CUSTOMS_MAIN_MERGE_SCENARIO_CALLS);
   });
 });
 
@@ -514,7 +541,7 @@ describeWhenGitIsPresent('the git scenarios the Customs provenance spec replays'
     git(commitWorktree, ['checkout', '-q', '--detach', startCommit]);
     git(directory, ['branch', '-D', 'worktree/constitution-commit-example']);
     recordStateOf(GIT_SCENARIOS.COMMIT_WORKTREE_ADDED, directory, { '<start>': startCommit });
-    const moved = commitPath(commitWorktree, 'CONSTITUTION.md', '# Example Agency\n');
+    const moved = commitPath(commitWorktree, BOARD_CONSTITUTION_FILE, '# Example Agency\n');
     recordStateOf(GIT_SCENARIOS.COMMIT_WORKTREE_COMMITTED_IN, directory, { '<start>': startCommit, '<moved>': moved });
     git(directory, ['worktree', 'remove', '--force', commitWorktree]);
     recordStateOf(GIT_SCENARIOS.COMMIT_WORKTREE_REMOVED, directory, { '<start>': startCommit, '<moved>': moved });

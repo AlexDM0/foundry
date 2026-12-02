@@ -1,6 +1,6 @@
 /**
  * What the control service takes from its caller besides the command and the hold: the message wording, which lives in `cli/`, the reading
- * of main's `CONSTITUTION.md`, which Hephaestus's instruction files own, and the live Hephaestus of a board with the effect readings only it
+ * of main's `forge/constitution.md`, which Hephaestus's instruction files own, and the live Hephaestus of a board with the effect readings only it
  * runs, which only the caller's process can judge.
  */
 import type { AppliedThrough } from '../../domain/tracker-model/@types/Pipeline.ts';
@@ -58,7 +58,7 @@ export interface LiveHephaestus {
 
 export interface ControlContext {
   setupMessageWordingOf:    (message: SetupMessage) => string;
-  /** Main's `CONSTITUTION.md` in the repository at `rootDirectory`, as git answers for it on the main line. */
+  /** Main's `forge/constitution.md` in the repository at `rootDirectory`, as git answers for it on the main line. */
   mainConstitutionOf:       (rootDirectory: string) => MainConstitutionReading;
   /**
    * The live Hephaestus that owns the lifecycle of the board in this data folder; `null` where the applier runs inside it, which applies its

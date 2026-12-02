@@ -112,7 +112,7 @@ export interface AirlocksHarness {
     beforeGate:        () => void;
     /** The gate's run in this worktree is still in flight beside the pass, so its ask answers `running`; in none unless set. */
     gateIsRunningIn:   (worktreePath: string) => boolean;
-    /** Main's `CONSTITUTION.md` as git would answer for the main line's tip; absent unless set. */
+    /** Main's `forge/constitution.md` as git would answer for the main line's tip; absent unless set. */
     mainConstitution:  MainConstitutionReading;
     /** The repository sets `commit.gpgsign`; false unless set. */
     signsCommits:      boolean;

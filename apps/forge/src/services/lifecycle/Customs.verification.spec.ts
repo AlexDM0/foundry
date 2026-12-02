@@ -11,6 +11,7 @@ import {
 
 import type { LaunchSnapshot }                            from '../../adapters/@types/LaunchSnapshot.ts';
 import type { PipelineGate }                              from '../../domain/tracker-model/@types/Pipeline.ts';
+import { BOARD_CONSTITUTION_PATH }                        from '../../shared/constants/BoardDocuments.ts';
 import { PRODUCT_NAMES }                                  from '../../shared/constants/ProductNames.ts';
 import { fakeAgentAdapter }                               from '../../testing/FakeAgentAdapter.ts';
 import { useRecordedGit }                                 from '../../testing/RecordedGit.ts';
@@ -329,6 +330,30 @@ describeWhenGitIsRecorded('verification by code', () => {
 
     enter(GIT_SCENARIOS.INSTRUCTION_EDIT_IN_THE_MERGE);
     expect(CUSTOMS_CHECKS.V11(builderSubject({ instructionFiles, target: 'main' }))).toEqual(refused);
+  });
+
+  test('V20 refuses a branch that commits a board document, naming it, whatever the ticket names', () => {
+    enter(GIT_SCENARIOS.BOARD_DOCUMENT_COMMITTED);
+    const refused = { verdict: 'refused', reason: 'board-document-changed', facts: [BOARD_CONSTITUTION_PATH] } as const;
+
+    expect(CUSTOMS_CHECKS.V20(builderSubject())).toEqual(refused);
+    expect(CUSTOMS_CHECKS.V20(builderSubject({ ticketBody: `${TICKET_BODY}\nScope: ${BOARD_CONSTITUTION_PATH}\n` }))).toEqual(refused);
+    expect(clearCustoms(builderSubject())).toMatchObject({ verdict: 'refused', check: 'V20', reason: 'board-document-changed' });
+  });
+
+  test('V20 passes a board document a merge of the main line brought in, and refuses the branch\'s own change of it after that merge', () => {
+    enter(GIT_SCENARIOS.MAIN_BOARD_DOCUMENT_MERGED);
+    expect(refusalOf('V20', builderSubject({ target: 'main' }))).toBeNull();
+
+    enter(GIT_SCENARIOS.OWN_BOARD_DOCUMENT_EDIT_AFTER_MERGE);
+    expect(CUSTOMS_CHECKS.V20(builderSubject({ target: 'main' }))).toEqual({ verdict: 'refused', reason: 'board-document-changed', facts: [BOARD_CONSTITUTION_PATH] });
+  });
+
+  test('V20 passes a branch that leaves the board\'s folder alone, and runs in the builder\'s, the reviewer\'s and the Airlock agent\'s columns', () => {
+    enter(GIT_SCENARIOS.INSTRUCTION_FILE_COMMITTED);
+
+    expect(refusalOf('V20', builderSubject())).toBeNull();
+    expect([CHECKS_OF_ROLE.builder, CHECKS_OF_ROLE.reviewer, CHECKS_OF_ROLE['airlock-agent']].every((column) => column.includes('V20'))).toBe(true);
   });
 
   test('V15 refuses a gate claimed on an older commit, naming only it, and clearCustoms stops there before any gate could run', () => {

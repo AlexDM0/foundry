@@ -1,5 +1,5 @@
 /**
- * The commit of an Apply's constitutions in its own worktree, in real folders, with git answering from the recorded answer sets of
+ * The one commit of a set of changed board documents in its own worktree, in real folders, with git answering from the recorded answer sets of
  * `src/services/hephaestus/testing/ConstitutionCommitAnswers.ts`.
  */
 import {
@@ -17,6 +17,7 @@ import {
   test
 } from 'bun:test';
 
+import { BOARD_CONSTITUTION_PATH, BOARD_DOCUMENTS_FOLDER }     from '../../shared/constants/BoardDocuments.ts';
 import { createPlantedRepository }                             from '../../testing/RecordedAirlockGit.ts';
 import { useRecordedGit }                                      from '../../testing/RecordedGit.ts';
 import { removeScratchDirectory }                              from '../../testing/ScratchWorkspace.ts';
@@ -37,9 +38,9 @@ const recordedGit = useRecordedGit();
 const { MAIN_TIP } = RECORDED_AIRLOCK_IDS;
 const { COMMITTED_TIP, MAIN_BLOB, OTHER_BLOB } = CONSTITUTION_COMMIT_IDS;
 
-const SECOND_CONSTITUTION_PATH = 'packages/design-system/CONSTITUTION.md';
+const BUILDER_INSTRUCTIONS_PATH = `${BOARD_DOCUMENTS_FOLDER}/agents/builder.md`;
 
-const SECOND_CONSTITUTION_TEXT = '# Design system\n\n- Compose before you add a part.\n';
+const BUILDER_INSTRUCTIONS_TEXT = '# Builder\n\n- Compose before you add a part.\n';
 
 let repository: string | null = null;
 
@@ -57,16 +58,16 @@ function plantedRequest(changes: Partial<ConstitutionCommitRequest> = {}): Const
     worktreesRoot:  `${repository}-worktrees`,
     jobId:          'J1',
     targetTip:      MAIN_TIP,
-    constitutions:  [{ path: 'CONSTITUTION.md', baseBlob: MAIN_BLOB, markdown: DRAFT_CONSTITUTION_TEXT }],
+    boardDocuments: [{ path: BOARD_CONSTITUTION_PATH, baseBlob: MAIN_BLOB, markdown: DRAFT_CONSTITUTION_TEXT }],
     signsCommits:   false,
     ...changes,
   };
 }
 
-function twoConstitutions(): ConstitutionCommitRequest['constitutions'] {
+function twoBoardDocuments(): ConstitutionCommitRequest['boardDocuments'] {
   return [
-    { path: 'CONSTITUTION.md', baseBlob: MAIN_BLOB, markdown: DRAFT_CONSTITUTION_TEXT },
-    { path: SECOND_CONSTITUTION_PATH, baseBlob: MAIN_BLOB, markdown: SECOND_CONSTITUTION_TEXT },
+    { path: BOARD_CONSTITUTION_PATH, baseBlob: MAIN_BLOB, markdown: DRAFT_CONSTITUTION_TEXT },
+    { path: BUILDER_INSTRUCTIONS_PATH, baseBlob: MAIN_BLOB, markdown: BUILDER_INSTRUCTIONS_TEXT },
   ];
 }
 
@@ -85,65 +86,65 @@ describe('a commit', () => {
     const request = plantedRequest();
     answering(request);
 
-    expect(ConstitutionCommits.commitConstitution(request)).toEqual({ verdict: 'committed', commit: COMMITTED_TIP });
+    expect(ConstitutionCommits.commitBoardDocuments(request)).toEqual({ verdict: 'committed', commit: COMMITTED_TIP });
 
     const worktree = commitWorktreeOf(request.repositoryRoot, 'J1');
-    expect(readFileSync(join(worktree, 'CONSTITUTION.md'), 'utf8')).toBe(DRAFT_CONSTITUTION_TEXT);
+    expect(readFileSync(join(worktree, BOARD_CONSTITUTION_PATH), 'utf8')).toBe(DRAFT_CONSTITUTION_TEXT);
     expect(recordedGit.flowCalls()).toContainEqual(['worktree', 'add', '--quiet', '--detach', worktree, MAIN_TIP]);
-    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', 'CONSTITUTION.md']);
+    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', BOARD_CONSTITUTION_PATH]);
     expect(commitCallsAsked()).toEqual([['commit', '--no-verify', '-q', '-m', 'Update the repository constitution']]);
   });
 
   test('says it adds the constitution when main held no such file', () => {
-    const request = plantedRequest({ constitutions: [{ path: 'CONSTITUTION.md', baseBlob: null, markdown: DRAFT_CONSTITUTION_TEXT }] });
+    const request = plantedRequest({ boardDocuments: [{ path: BOARD_CONSTITUTION_PATH, baseBlob: null, markdown: DRAFT_CONSTITUTION_TEXT }] });
     answering(request, { mainBlob: null });
 
-    expect(ConstitutionCommits.commitConstitution(request).verdict).toBe('committed');
+    expect(ConstitutionCommits.commitBoardDocuments(request).verdict).toBe('committed');
     expect(commitCallsAsked()).toEqual([['commit', '--no-verify', '-q', '-m', 'Add the repository constitution']]);
   });
 
-  test('of a tracker below the repository\'s root commits the project\'s CONSTITUTION.md, made from the repository\'s root', () => {
+  test('of a tracker below the repository\'s root commits the project\'s constitution, made from the repository\'s root', () => {
     const request = plantedRequest();
     const repositoryRoot = realpathSync(request.repositoryRoot);
     const projectRequest = { ...request, repositoryRoot: join(request.repositoryRoot, TWO_TRACKER_PROJECTS.GAIA.folder) };
-    const constitutionPath = `${TWO_TRACKER_PROJECTS.GAIA.folder}/CONSTITUTION.md`;
+    const constitutionPath = `${TWO_TRACKER_PROJECTS.GAIA.folder}/${BOARD_CONSTITUTION_PATH}`;
     mkdirSync(projectRequest.repositoryRoot, { recursive: true });
     recordedGit.answerFrom(ConstitutionCommitAnswers.constitutionCommitAnswersOf({
       repository: repositoryRoot, worktreesRoot: request.worktreesRoot, jobId: 'J1', mainTip: MAIN_TIP, committedTip: COMMITTED_TIP, constitutionPath
     }));
 
-    expect(ConstitutionCommits.commitConstitution(projectRequest)).toEqual({ verdict: 'committed', commit: COMMITTED_TIP });
+    expect(ConstitutionCommits.commitBoardDocuments(projectRequest)).toEqual({ verdict: 'committed', commit: COMMITTED_TIP });
     const worktree = commitWorktreeOf(repositoryRoot, 'J1', request.worktreesRoot);
     expect(readFileSync(join(worktree, constitutionPath), 'utf8')).toBe(DRAFT_CONSTITUTION_TEXT);
     expect(recordedGit.flowCalls()).toContainEqual(['add', '--', constitutionPath]);
     expect(ConstitutionCommits.removeCommitWorktree(projectRequest.repositoryRoot, request.worktreesRoot, 'J1')).toBeNull();
   });
 
-  test('of a list writes each draft, stages every listed path and commits them in one commit with one subject', () => {
-    const request = plantedRequest({ constitutions: twoConstitutions() });
-    answering(request, { constitutionPaths: ['CONSTITUTION.md', SECOND_CONSTITUTION_PATH] });
+  test('of two changed board documents writes each, stages both paths alone and commits them in one commit with one subject', () => {
+    const request = plantedRequest({ boardDocuments: twoBoardDocuments() });
+    answering(request, { constitutionPaths: [BOARD_CONSTITUTION_PATH, BUILDER_INSTRUCTIONS_PATH] });
 
-    expect(ConstitutionCommits.commitConstitution(request)).toEqual({ verdict: 'committed', commit: COMMITTED_TIP });
+    expect(ConstitutionCommits.commitBoardDocuments(request)).toEqual({ verdict: 'committed', commit: COMMITTED_TIP });
     const worktree = commitWorktreeOf(request.repositoryRoot, 'J1');
-    expect(readFileSync(join(worktree, 'CONSTITUTION.md'), 'utf8')).toBe(DRAFT_CONSTITUTION_TEXT);
-    expect(readFileSync(join(worktree, SECOND_CONSTITUTION_PATH), 'utf8')).toBe(SECOND_CONSTITUTION_TEXT);
-    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', 'CONSTITUTION.md', SECOND_CONSTITUTION_PATH]);
+    expect(readFileSync(join(worktree, BOARD_CONSTITUTION_PATH), 'utf8')).toBe(DRAFT_CONSTITUTION_TEXT);
+    expect(readFileSync(join(worktree, BUILDER_INSTRUCTIONS_PATH), 'utf8')).toBe(BUILDER_INSTRUCTIONS_TEXT);
+    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', BOARD_CONSTITUTION_PATH, BUILDER_INSTRUCTIONS_PATH]);
     expect(commitCallsAsked()).toEqual([['commit', '--no-verify', '-q', '-m', SEVERAL_FILES_SUBJECT]]);
   });
 
-  test('of one file other than the repository constitution commits it under the subject a list shares', () => {
-    const request = plantedRequest({ constitutions: [{ path: SECOND_CONSTITUTION_PATH, baseBlob: MAIN_BLOB, markdown: SECOND_CONSTITUTION_TEXT }] });
-    answering(request, { constitutionPaths: [SECOND_CONSTITUTION_PATH] });
+  test('of one board document other than the constitution commits it under the subject a list shares', () => {
+    const request = plantedRequest({ boardDocuments: [{ path: BUILDER_INSTRUCTIONS_PATH, baseBlob: MAIN_BLOB, markdown: BUILDER_INSTRUCTIONS_TEXT }] });
+    answering(request, { constitutionPaths: [BUILDER_INSTRUCTIONS_PATH] });
 
-    expect(ConstitutionCommits.commitConstitution(request)).toEqual({ verdict: 'committed', commit: COMMITTED_TIP });
-    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', SECOND_CONSTITUTION_PATH]);
+    expect(ConstitutionCommits.commitBoardDocuments(request)).toEqual({ verdict: 'committed', commit: COMMITTED_TIP });
+    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', BUILDER_INSTRUCTIONS_PATH]);
     expect(commitCallsAsked()).toEqual([['commit', '--no-verify', '-q', '-m', SEVERAL_FILES_SUBJECT]]);
   });
 
   test('the worktree it leaves is removed', () => {
     const request = plantedRequest();
     answering(request);
-    ConstitutionCommits.commitConstitution(request);
+    ConstitutionCommits.commitBoardDocuments(request);
 
     expect(ConstitutionCommits.removeCommitWorktree(request.repositoryRoot, request.worktreesRoot, 'J1')).toBeNull();
     expect(existsSync(commitWorktreeOf(request.repositoryRoot, 'J1'))).toBe(false);
@@ -155,14 +156,14 @@ describe('a refused commit', () => {
     const request = plantedRequest();
     answering(request, { mainBlob: OTHER_BLOB });
 
-    expect(ConstitutionCommits.commitConstitution(request)).toEqual({ verdict: 'refused', reason: 'constitution-moved', problem: null });
+    expect(ConstitutionCommits.commitBoardDocuments(request)).toEqual({ verdict: 'refused', reason: 'constitution-moved', problem: null });
     expect(existsSync(commitWorktreeOf(request.repositoryRoot, 'J1'))).toBe(false);
   });
 
   test('a commit git refuses is unsigned where the repository signs, else a git failure, each with git\'s text', () => {
     const signed = plantedRequest({ signsCommits: true });
     answering(signed, { commit: 'unsigned' });
-    const unsigned = ConstitutionCommits.commitConstitution(signed);
+    const unsigned = ConstitutionCommits.commitBoardDocuments(signed);
     expect(unsigned).toMatchObject({ verdict: 'refused', reason: 'constitution-commit-unsigned' });
     expect(unsigned.verdict === 'refused' && unsigned.problem?.code === 'git-exited' ? unsigned.problem.gitMessage : null).toContain('gpg failed to sign the data');
     removeScratchDirectory(`${signed.repositoryRoot}-worktrees`);
@@ -170,31 +171,31 @@ describe('a refused commit', () => {
 
     const unsignedRepository = plantedRequest();
     answering(unsignedRepository, { commit: 'unsigned' });
-    expect(ConstitutionCommits.commitConstitution(unsignedRepository)).toMatchObject({ verdict: 'refused', reason: 'git-failed' });
+    expect(ConstitutionCommits.commitBoardDocuments(unsignedRepository)).toMatchObject({ verdict: 'refused', reason: 'git-failed' });
   });
 
-  test('a commit that changes another path beside CONSTITUTION.md is refused constitution-commit-unexpected-paths', () => {
+  test('a commit that changes another path beside the constitution is refused constitution-commit-unexpected-paths', () => {
     const request = plantedRequest();
     answering(request, { paths: 'constitution-and-base' });
 
-    expect(ConstitutionCommits.commitConstitution(request)).toEqual({ verdict: 'refused', reason: 'constitution-commit-unexpected-paths', problem: null });
+    expect(ConstitutionCommits.commitBoardDocuments(request)).toEqual({ verdict: 'refused', reason: 'constitution-commit-unexpected-paths', problem: null });
   });
 
   test('a list whose commit changes a path outside it is refused, so that path never lands', () => {
-    const request = plantedRequest({ constitutions: twoConstitutions() });
-    answering(request, { constitutionPaths: ['CONSTITUTION.md', SECOND_CONSTITUTION_PATH], paths: 'constitution-and-base' });
+    const request = plantedRequest({ boardDocuments: twoBoardDocuments() });
+    answering(request, { constitutionPaths: [BOARD_CONSTITUTION_PATH, BUILDER_INSTRUCTIONS_PATH], paths: 'constitution-and-base' });
 
-    expect(ConstitutionCommits.commitConstitution(request)).toEqual({ verdict: 'refused', reason: 'constitution-commit-unexpected-paths', problem: null });
+    expect(ConstitutionCommits.commitBoardDocuments(request)).toEqual({ verdict: 'refused', reason: 'constitution-commit-unexpected-paths', problem: null });
   });
 
   test('an empty list or one that names a path twice is refused before git is asked', () => {
-    const empty = plantedRequest({ constitutions: [] });
-    expect(ConstitutionCommits.commitConstitution(empty)).toEqual({ verdict: 'refused', reason: 'constitution-commit-unexpected-paths', problem: null });
+    const empty = plantedRequest({ boardDocuments: [] });
+    expect(ConstitutionCommits.commitBoardDocuments(empty)).toEqual({ verdict: 'refused', reason: 'constitution-commit-unexpected-paths', problem: null });
     removeScratchDirectory(empty.repositoryRoot);
 
-    const rootConstitution = { path: 'CONSTITUTION.md', baseBlob: MAIN_BLOB, markdown: DRAFT_CONSTITUTION_TEXT };
-    const twice = plantedRequest({ constitutions: [rootConstitution, rootConstitution] });
-    expect(ConstitutionCommits.commitConstitution(twice)).toEqual({ verdict: 'refused', reason: 'constitution-commit-unexpected-paths', problem: null });
+    const rootConstitution = { path: BOARD_CONSTITUTION_PATH, baseBlob: MAIN_BLOB, markdown: DRAFT_CONSTITUTION_TEXT };
+    const twice = plantedRequest({ boardDocuments: [rootConstitution, rootConstitution] });
+    expect(ConstitutionCommits.commitBoardDocuments(twice)).toEqual({ verdict: 'refused', reason: 'constitution-commit-unexpected-paths', problem: null });
     expect(recordedGit.flowCalls()).toEqual([]);
   });
 });

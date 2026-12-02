@@ -353,7 +353,7 @@ describe('stage 2 when main already holds the draft\'s text', () => {
       billing: { mode: 'subscription' },
       agent:   EXAMPLE_PIPELINE_AGENT,
     }));
-    expect(board.constitutionIsTracked()).toBe(true);
+    expect(board.constitutionSourcesWrite().write).toBe('sources');
     expect(board.constitutionSourcesWrite()).toEqual({
       write:   'sources',
       sources: {
@@ -390,7 +390,6 @@ describe('stage 2 when main already holds the draft\'s text', () => {
 
     expect(board.requestApply(setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, AT).outcome).toBe('applied');
     expect(appliedPipelineShapeOf(board)).toEqual(storedShapeOf({ ...PipelineUtil.minimalPipelineOf(), agent: EXAMPLE_PIPELINE_AGENT, billing: { mode: 'subscription' } }));
-    expect(board.constitutionIsTracked()).toBe(false);
     expect(board.constitutionSourcesWrite()).toEqual({ write: 'unchanged' });
   });
 });
