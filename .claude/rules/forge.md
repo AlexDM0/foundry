@@ -345,7 +345,6 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 
 | Rule | Done instead | Why |
 | --- | --- | --- |
-| Ingestion reads, validates and maps in separate steps. | The ticket parse is one line-oriented pass. | A second walk would risk the unowned lines kept byte for byte. |
 | No work at module load. | `agent-progress.ts` runs the command on import, `talos.ts` runs its Talos, `talos/SynchronousCallsThread.ts` answers Talos's synchronous calls as its worker's entry module, `launcher.ts` starts `agent-progress.ts`, `setup.ts` runs the machine setup, the preload `src/testing/TestRunReport.ts` registers its report, the preload `src/testing/ProgramTrapGuard.ts` installs its program traps, the preload `src/testing/SharedCaseDeadlinePreload.ts` registers its loader plugin, the preload `src/testing/RecordedBoundariesGuard.ts` registers its case hooks and its spawn check, the preload `src/testing/TalosOfTheNextProtocolPreload.ts` registers its loader plugin in a Talos a spec spawns, the preload `cli/testing/OtherProductNamesPreload.ts` registers its name swap, the fake agent `src/testing/fake-agent/FakeAgentChild.ts` plays its scenario, `src/testing/CheckRecordingStamps.ts` checks the recording stamps, `src/testing/RecordBoundary.ts` records a boundary. | They are entry points. |
 | Only `src/shared/Environment.ts` reads the environment. | `src/lib/git/GitProcess.ts` reads `Bun.env` to give the inherited environment, with the ceiling added, to git. | A `src/lib` package cannot import `src/shared/`. |
 | Only `src/shared/Environment.ts` reads the environment. | `talos.ts` reads `SystemRoot` and gives it to `runTalos`, with a reader of any other variable, for the variables that a launch copies. | Talos imports nothing outside `talos/` and the packages it declares, so it cannot reach `src/shared/` (`architecture/TalosClosure.spec.ts`). |
@@ -355,7 +354,6 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 | A frozen table comes from the previous implementation and is retaken on a change. | `cli/hephaestus/FrozenOneTicketRoute.json` is amended, never retaken: each change adds an amendment with its package and its decision, and the spec fails on a base that changed after it was taken. | Decision 47 holds the behaviour of the base of the context pipeline run; a later run's observation is not that behaviour. |
 | External values are mapped into their type at the boundary. | Talos's `clientFrameOf` maps a `launch` frame with its launch left `unknown` (`ReceivedClientFrame`); `childLaunchOf(value, boardFolder)` maps it at the launch, and a malformed launch is answered `done` with the frame's own `frameId`. A launch names no endpoint, so it is checked against none. | A launch's folders are read against the board folder, which the frame parser does not know, and a frame whose launch is malformed still gets its answer. |
 | An older file is refused with `OLDER_FORMAT_ADVICE`. | A `pipeline.json`, or a pipeline version of an earlier format, is refused with its own `older-pipeline` wording: set the pipeline up again (`cli/OlderPipelineRefusal.spec.ts`). A damaged version is set up again too, never repaired: a version is written once. | No release converts a pipeline, so `update` with an earlier program would not help. |
-| Only the current stored format is read. | A ticket stored with `type` `change` or `feature` reads as `ticket` everywhere, and every write keeps its stored `type` line. | Stored tickets are never rewritten; both are older names for `ticket`. |
 | Only the current stored format is read. | A stored `dispatcherState` `finished` reads as `stopped`. | Stored files are never rewritten; reading it as stopped fails closed. |
 | Only the current stored format is read. | A stored open `pipeline-proposal` decision is read, and the Playbook withdraws it at the next pass. | Stored files are never rewritten. The one-shot proposal that the decision accepts is retired. |
 | Only the current stored format is read. | A `log.jsonl` record with the job kind or role `onboarder` reads as `pipeline-agent`. | The log is append-only and is never rewritten. |
@@ -428,8 +426,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - `ticket add --track`, `--new-track` and `ticket track` set a ticket's line while no agent has picked it up; a ticket
   is on one track at most.
 - A row's `history` holds only what the tool watched.
-- A ticket is frozen past its own step: no code writes into its body but a granted waiver's items, and no code reads a
-  `## Handoff`, a `## Review` or a `## Questions` from it. A report carries no hand-over and no review account; a
+- A ticket is frozen past its own step: no code writes into its text, a granted waiver is an entry of its record
+  `meta.json`, and no code reads a `## Handoff`, a `## Review` or a `## Questions` from it. A report carries no hand-over and no review account; a
   landing accounts for each Acceptance item from the claims of the ticket's newest review record; User's answer to a
   question that outlived its build or review job stays in the log and reaches the ticket's next job of that kind in its
   first message (`docs/cli.md`, "A build job").

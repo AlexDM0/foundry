@@ -60,6 +60,29 @@ describe('a ticket\'s list of artifacts', () => {
     expect(listing.entries.find((entry) => entry.fileName === 'notes-a.md')?.earlierVersions).toHaveLength(1);
   });
 
+  test('a file no entry names any more stays under the row that delivered it, and two spellings of one name are one file', async () => {
+    const storage = createInMemoryTicketArtifactStorage();
+    const artifacts = createTicketArtifacts({ storages: [storage], storageIdOfTicket: () => storage.adapterId });
+    const view = PipelineDefinitionUtil.defaultDefinitionOf();
+    view.buildPhase.builder.delivers = [{ fileName: 'report.md', expects: { kind: 'exactly-one' } }];
+    const files = { 'Summary.md': 'First.', 'summary.md': 'Second.' };
+    await artifacts.performArtifactWrites({
+      tickets: [{
+        ticketNumber: TICKET,
+        startsRecord: true,
+        versions:     Object.entries(files).map(([fileName, text]) => ({ fileName, version: ArtifactVersionUtil.versionOfText(text), content: bytesOf(text) })),
+        entries:      [versionEntryOf('Summary.md', files['Summary.md'], 'builder'), versionEntryOf('summary.md', files['summary.md'], 'builder')],
+      }],
+      removedTickets: [],
+    }, { standingOfFile: () => 'at-its-step', commitHold: () => undefined });
+
+    const listing = await listTicketArtifacts(artifacts, { ticketNumber: TICKET, status: 'in-review', view });
+    if (listing.verdict !== 'listed') throw new Error('expected a listing');
+    const summaries = listing.entries.filter((entry) => entry.fileName.toLowerCase() === 'summary.md');
+    expect(summaries.map((entry) => [entry.fileName, entry.group, entry.deliveringRowId, entry.keptByForge, entry.earlierVersions.length]))
+      .toEqual([['Summary.md', 'build', 'builder', false, 1]]);
+  });
+
   test('a ticket with no record is held', async () => {
     const storage = createInMemoryTicketArtifactStorage();
     const artifacts = createTicketArtifacts({ storages: [storage], storageIdOfTicket: () => storage.adapterId });

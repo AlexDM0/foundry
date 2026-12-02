@@ -57,3 +57,33 @@ describe('the spec on the route "Spec, then plan"', () => {
     expect(ArtifactStepUtil.standingOf(view, 'approve-the-spec', recordOf(false), 'spec.md').standing).toBe('past-its-step');
   });
 });
+
+describe('the plan on the route "Spec, then plan" with the spec\'s approval switched off', () => {
+  test('a draft whose spec is delivered is at the plan, and the plan is at its step', () => {
+    const view = specThenPlanView();
+    view.ticketPhase.specApproval.enabled = false;
+    expect(ArtifactStepUtil.positionOf(view, 'draft', recordOf(false))).toBe('plan');
+    expect(ArtifactStepUtil.standingOf(view, 'plan', recordOf(false), 'plan.md').standing).toBe('at-its-step');
+  });
+
+  test('a draft with no spec delivered is still at the spec', () => {
+    const view = specThenPlanView();
+    view.ticketPhase.specApproval.enabled = false;
+    expect(ArtifactStepUtil.positionOf(view, 'draft', null)).toBe('spec');
+  });
+});
+
+describe('a file the Re-review row delivers', () => {
+  function reReviewView(): TicketPipelineView {
+    const view = specThenPlanView();
+    view.reviewPhase.reReview.delivers = [{ fileName: 'rereview.md', expects: { kind: 'exactly-one' } }];
+    return view;
+  }
+
+  test('is at its step while the ticket\'s review is a re-review, and before it in the first review', () => {
+    const view = reReviewView();
+    expect(ArtifactStepUtil.positionOf(view, 'in-review', null, true)).toBe('re-review');
+    expect(ArtifactStepUtil.standingOf(view, 're-review', null, 'rereview.md').standing).toBe('at-its-step');
+    expect(ArtifactStepUtil.standingOf(view, ArtifactStepUtil.positionOf(view, 'in-review', null), null, 'rereview.md').standing).toBe('before-its-step');
+  });
+});

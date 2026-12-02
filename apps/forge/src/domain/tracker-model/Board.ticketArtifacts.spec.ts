@@ -120,3 +120,22 @@ describe('a file\'s step', () => {
       .toMatchObject({ reason: 'artifact-not-at-its-step', standing: 'past-its-step' });
   });
 });
+
+describe('the pipeline a ticket runs on', () => {
+  function boardOverTwoRoutes(filedUnder: number) {
+    const filedVersion = pipelineVersionFixture();
+    filedVersion.definition.buildPhase.builder.delivers = [{ fileName: 'own-route.md', expects: { kind: 'exactly-one' } }];
+    const appliedVersion = pipelineVersionFixture({ versionNumber: 2 });
+    appliedVersion.definition.buildPhase.builder.delivers = [{ fileName: 'applied.md', expects: { kind: 'exactly-one' } }];
+    if (filedUnder === 1) filedVersion.definition.ticketPhase.route = 'spec-then-plan';
+    return boardWithAppliedVersions([filedVersion, appliedVersion], { tickets: [ticketFixture({ id: TICKET_ID, status: 'in-progress', pipelineVersion: filedUnder })], }).board;
+  }
+
+  test('takes every later phase from the version it was filed under when that version\'s route is another', () => {
+    expect(boardOverTwoRoutes(1).ticketPipelineViewOf(TICKET_ID).buildPhase.builder.delivers.map((entry) => entry.fileName)).toEqual(['own-route.md']);
+  });
+
+  test('takes every later phase from the applied version when the routes are one', () => {
+    expect(boardOverTwoRoutes(2).ticketPipelineViewOf(TICKET_ID).buildPhase.builder.delivers.map((entry) => entry.fileName)).toEqual(['applied.md']);
+  });
+});

@@ -61,8 +61,6 @@ export class BoardRecords {
   /** The storage writes this change queued, per ticket in the order first queued, done after the change and before the hold's own write. */
   private readonly queuedTicketWrites = new Map<string, QueuedTicketWrites>();
 
-  private readonly removedTicketRecords: string[] = [];
-
   /** In the order each ticket was first changed, once each: the order the writer writes them in. */
   readonly changedTicketRecords: Ticket[] = [];
 
@@ -153,18 +151,13 @@ export class BoardRecords {
     queued.entries.push(...entries);
   }
 
-  /** `clear`: the ticket's record and files go after the hold's own write. */
-  queueTicketRecordRemoval(ticketId: string): void {
-    if (!this.removedTicketRecords.includes(ticketId)) this.removedTicketRecords.push(ticketId);
-  }
-
-  /** Everything this change queued for the storage port, in the order it was queued. */
+  /** Everything this change queued for the storage port, in the order it was queued; only `clear --all` removes a ticket, through the store. */
   queuedArtifactWrites(): QueuedArtifactWrites {
     return {
       tickets: [...this.queuedTicketWrites.entries()].map(([ticketNumber, queued]) => ({
         ticketNumber, startsRecord: queued.startsRecord, versions: [...queued.versions], entries: [...queued.entries],
       })),
-      removedTickets: [...this.removedTicketRecords],
+      removedTickets: [],
     };
   }
 

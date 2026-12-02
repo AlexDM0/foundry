@@ -61,14 +61,15 @@ export class TicketArtifactMoves {
   constructor(private readonly records: BoardRecords) {}
 
   /**
-   * The pipeline a ticket runs on: its Ticket phase from the version it was filed under, every later phase from the applied version; the
-   * pipeline forge proposes while none is applied.
+   * The pipeline a ticket runs on: its Ticket phase from the version it was filed under, every later phase from the applied version, or
+   * from its own where the applied version's route is another; the pipeline forge proposes while none is applied.
    */
   ticketPipelineViewOf(ticketId: string): TicketPipelineView {
     const applied = this.records.appliedPipeline()?.definition ?? PipelineDefinitionUtil.defaultDefinitionOf();
     const own: PipelineDefinition = this.records.pipelineVersionOfTicket(ticketId)?.definition ?? applied;
+    const laterPhases = own.ticketPhase.route === applied.ticketPhase.route ? applied : own;
     return {
-      ticketPhase: own.ticketPhase, buildPhase: applied.buildPhase, reviewPhase: applied.reviewPhase, mergePhase: applied.mergePhase
+      ticketPhase: own.ticketPhase, buildPhase: laterPhases.buildPhase, reviewPhase: laterPhases.reviewPhase, mergePhase: laterPhases.mergePhase
     };
   }
 
@@ -76,8 +77,18 @@ export class TicketArtifactMoves {
   standingOfFile(ticketId: string, fileName: string): ArtifactStepStanding {
     const view = this.ticketPipelineViewOf(ticketId);
     const record = this.records.ticketRecordOf(ticketId);
-    const position = ArtifactStepUtil.positionOf(view, this.records.requireTicket(ticketId).frontmatter.status, record);
+    const { status } = this.records.requireTicket(ticketId).frontmatter;
+    const position = ArtifactStepUtil.positionOf(view, status, record, status === 'in-review' && this.latestReviewIsAReReview(ticketId));
     return ArtifactStepUtil.standingOf(view, position, record, fileName);
+  }
+
+  /** The newest review job launched on the ticket is a re-reviewer's. */
+  private latestReviewIsAReReview(ticketId: string): boolean {
+    const reviewLaunches = [...this.records.storedLogRecords, ...this.records.loggedRecords].filter((record) => (
+      record.kind === 'job-launched' && record.fields.kind === 'review' && record.fields.ticketIds.includes(ticketId)
+    ));
+    const latest = reviewLaunches.at(-1);
+    return latest?.kind === 'job-launched' && latest.fields.role === 're-reviewer';
   }
 
   /** The ticket's own document's name: the first Delivers entry of its route's first step, in the version it was filed under. */
@@ -183,7 +194,7 @@ export class TicketArtifactMoves {
     return new Map(entries.flatMap((entry) => (entry.entry === 'waiver-granted' ? [[entry.acceptanceItem, entry.reason] as const] : [])));
   }
 
-  /** The tickets whose record cannot be used, so that no run of them starts and no command writes to them. */
+  /** The tickets whose record cannot be used: dispatch holds them and no command writes to their files. */
   heldTicketIds(): string[] {
     return [...this.records.ticketRecordReadings.entries()].flatMap(([ticketId, reading]) => (reading.verdict === 'read' ? [] : [ticketId]));
   }

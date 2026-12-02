@@ -109,17 +109,28 @@ function spanOf(view: Readonly<TicketPipelineView>, fileName: string): ArtifactS
   return { fileName, deliveringRowId: deliveringRow, closingApprovalRowId };
 }
 
-/** The row a ticket's status places it at in stage 2's flow; the Ticket phase's own row is the earliest whose file is not signed off yet. */
-function positionOf(view: Readonly<TicketPipelineView>, status: TicketStatus, record: Readonly<TicketRecord> | null): FlowRowKey {
+/** A Ticket phase row is behind the ticket once its switched-on approval signed it off, or, with that approval off, once it delivered a file. */
+function ticketPhaseRowIsClosed(view: Readonly<TicketPipelineView>, rowKey: StepKey, record: Readonly<TicketRecord> | null): boolean {
+  const entries = record?.entries ?? [];
+  const closing = TICKET_PHASE_ROWS_OF_ROUTE[view.ticketPhase.route].find((approval) => SIGNED_OFF_ROWS_OF_APPROVAL[approval] === rowKey);
+  if (closing !== undefined && approvalIsOn(view, closing)) {
+    return entries.some((entry) => entry.entry === 'sign-off' && entry.approvalRowId === closing);
+  }
+  return entries.some((entry) => entry.entry === 'artifact-version' && entry.deliveredBy.rowId === rowKey);
+}
+
+/**
+ * The row a ticket's status places it at; a draft is at the earliest Ticket phase row still open, and a ticket in review at the re-review
+ * while its review is one.
+ */
+function positionOf(
+  view: Readonly<TicketPipelineView>, status: TicketStatus, record: Readonly<TicketRecord> | null, inReReview = false,
+): FlowRowKey {
   switch (status) {
     case 'draft': {
       const ticketPhaseRows = TICKET_PHASE_ROWS_OF_ROUTE[view.ticketPhase.route];
-      const unsigned = ticketPhaseRows.find((rowKey) => {
-        if (deliversOfRow(view, rowKey).length === 0) return false;
-        const closing = ticketPhaseRows.find((approval) => SIGNED_OFF_ROWS_OF_APPROVAL[approval] === rowKey);
-        return closing === undefined || !(record?.entries ?? []).some((entry) => entry.entry === 'sign-off' && entry.approvalRowId === closing);
-      });
-      return unsigned ?? ticketPhaseRows[0] ?? 'builder';
+      const open = ticketPhaseRows.find((rowKey) => deliversOfRow(view, rowKey).length > 0 && !ticketPhaseRowIsClosed(view, rowKey, record));
+      return open ?? ticketPhaseRows[0] ?? 'builder';
     }
     case 'ready-for-review':
       return TICKET_PHASE_ROWS_OF_ROUTE[view.ticketPhase.route].at(-1) ?? 'builder';
@@ -127,7 +138,7 @@ function positionOf(view: Readonly<TicketPipelineView>, status: TicketStatus, re
     case 'in-progress':
       return 'builder';
     case 'in-review':
-      return 'reviewer';
+      return inReReview ? 're-review' : 'reviewer';
     case 'reviewed':
       return 'airlock-merge';
     case 'delivered':

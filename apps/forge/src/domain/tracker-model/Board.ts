@@ -1534,7 +1534,6 @@ export class Board {
     return this.pipelineDraftMoves.discardDraft(at);
   }
 
-  /** Applies the draft as the next version and removes it; refuses a draft made on an earlier version and one that changes nothing. */
   /** Where one of the ticket's files stands against the step that delivers it. */
   standingOfTicketFile(ticketId: string, fileName: string): ArtifactStepStanding {
     return this.ticketArtifactMoves.standingOfFile(ticketId, fileName);
@@ -1577,6 +1576,7 @@ export class Board {
     return this.records.queuedArtifactWrites();
   }
 
+  /** Applies the draft as the next version and removes it; refuses a draft made on an earlier version and one that changes nothing. */
   updatePipeline(application: DraftApplication, at: string): PipelineVersionApplied {
     return this.pipelineDraftMoves.updatePipeline(application, at);
   }
