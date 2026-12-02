@@ -6,11 +6,12 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   AGENT_DECISION,
+  HELD_TICKET_ATTENTION,
   nothingWaitingBoard,
   WAITING_ATTENTION,
   waitingOnUserBoard
 } from '../testing/WaitingOnUserFixture.ts';
-import { WaitingOnUserModel } from './WaitingOnUserModel.ts';
+import { ATTENTION_KIND_WORDING, WaitingOnUserModel } from './WaitingOnUserModel.ts';
 
 const {
   waitingOnUserOf, tabCountsOf, draftsWaitingCountOf, pillAriaLabelOf
@@ -98,5 +99,19 @@ describe('the tab counts and the accessible names', () => {
     const unescalated = waitingOnUserBoard({ attention: WAITING_ATTENTION.map((entry) => ({ ...entry, kind: entry.kind === 'escalated-question' ? 'question' : entry.kind })) });
     expect(pillAriaLabelOf(waitingOnUserOf(unescalated))).toBe('Waiting on User: 8');
     expect(pillAriaLabelOf(waitingOnUserOf(nothingWaitingBoard()))).toBe('Waiting on User: none');
+  });
+});
+
+describe('a held ticket', () => {
+  const board = waitingOnUserBoard({ attention: [...WAITING_ATTENTION, HELD_TICKET_ATTENTION] });
+
+  test('opens on the ticket\'s artifacts, where its alert says why it is held, with the served label', () => {
+    const held = waitingOnUserOf(board).byAge.find((item) => item.kind === 'ticket-held');
+    expect([held?.action.label, held?.action.route, held?.action.primary]).toEqual(['Open', { tab: 'artifacts', item: 'ticket/142' }, false]);
+  });
+
+  test('is counted on Tickets and named Held in the failure colours', () => {
+    expect(draftsWaitingCountOf(waitingOnUserOf(board))).toBe(draftsWaitingCountOf(waitingOnUserOf(waitingOnUserBoard())) + 1);
+    expect(ATTENTION_KIND_WORDING['ticket-held']).toEqual({ text: 'Held', state: 'paused', isFailure: true });
   });
 });

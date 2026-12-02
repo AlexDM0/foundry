@@ -1,0 +1,97 @@
+/* A ticket's artifacts: its page with the list by phase and one file opened read only, and the HTML artifact's frame. */
+.board-artifacts-page { display: flex; flex-direction: column; gap: 20px; padding: 24px var(--page-gutter) 40px; color: var(--ink); }
+
+.board-artifacts-page-head { display: flex; flex-direction: column; gap: 10px; }
+
+.board-artifacts-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--fs-tab); color: var(--ink-muted); }
+
+.board-artifacts-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+.board-artifacts-link { color: var(--link); text-decoration: underline; }
+
+.board-artifacts-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.board-artifacts-note { margin: 0; color: var(--ink-muted); }
+
+.board-artifacts-list,
+.board-artifacts-opened { display: flex; flex-direction: column; gap: 12px; }
+
+.board-artifacts-list-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; }
+
+/* The failure box over the list: the one crimson place, which the row's "Damaged" tag only points back to. */
+.board-artifacts-alert {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  color: var(--ink);
+  background: var(--err-tint);
+  border: 1px solid var(--err-edge);
+  border-radius: var(--r-3);
+}
+
+.board-artifacts-alert-title { margin: 0; font-weight: 600; }
+
+.board-artifacts-alert-body { margin: 0; }
+
+.board-artifacts-alert-action { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+.board-artifacts-folder { font-size: var(--fs-tab); }
+
+.board-artifacts-table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); }
+
+.board-artifacts-table th,
+.board-artifacts-table td { padding: 8px 12px 8px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+
+.board-artifacts-table thead th { font-size: var(--fs-tab); font-weight: 400; color: var(--ink-muted); }
+
+.board-artifacts-group-title { padding-top: 16px; font-size: var(--fs-tab); font-weight: 600; color: var(--ink-muted); }
+
+.board-artifacts-file { font-weight: 400; }
+
+.board-artifacts-row[data-muted] .board-artifacts-file,
+.board-artifacts-row[data-muted] .board-artifacts-delivered { color: var(--ink-muted); }
+
+.board-artifacts-action { text-align: right; white-space: nowrap; }
+
+.board-artifacts-sign-off { min-width: 200px; }
+
+.board-artifacts-group + .board-artifacts-group .board-artifacts-group-title { padding-top: 24px; }
+
+.board-artifacts-earlier { display: block; }
+
+.board-artifacts-earlier-list { margin: 4px 0 0; padding: 0; list-style: none; }
+
+.board-artifacts-hidden-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.board-artifacts-text {
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-tab);
+  white-space: pre-wrap;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+}
+
+/* An HTML artifact's own page stays white in both themes, as its author drew it. */
+.board-artifact-frame {
+  display: block;
+  width: 100%;
+  height: 70vh;
+  min-height: 320px;
+  background: var(--artifact-frame-ground);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+}
+
+.board-artifact-frame-left { margin: 0; color: var(--ink-muted); }

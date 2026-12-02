@@ -306,6 +306,7 @@ async function startGaia(): Promise<RunningGaia> {
     forgeCounts:        () => ({ forgesRegistered: watch.watchedForgeCount(), forgesAnswered: watch.readings().length }),
     pageFiles:          () => Promise.resolve({ verdict: 'unbuildable', failure: 'the flow reads no page file' }),
     diagramFrameFiles:  () => Promise.resolve({ verdict: 'unbuildable', failure: 'the flow reads no page file' }),
+    artifactFrameFiles: () => Promise.resolve({ verdict: 'unbuildable', failure: 'the flow reads no page file' }),
     carryCommand:       (command) => (isGaiaUpdateCommand(command) ? Promise.resolve({ verdict: 'not-supported' }) : forgeControl.carry(command)),
     forgeAccessSources: {
       readRegistry, readings: watch.readings, presenceReadingAfterNow: watch.presenceReadingAfterNow, forgeClient

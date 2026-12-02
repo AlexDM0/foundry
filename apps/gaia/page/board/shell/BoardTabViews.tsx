@@ -11,6 +11,7 @@ import { IntakeView }                                from '../views/intake/Intak
 import { PipelineView }                              from '../views/pipeline/PipelineView.tsx';
 import { ProgressTabView }                           from '../views/progress/ProgressTabView.tsx';
 import { QuestionsTabView }                          from '../views/questions/QuestionsView.tsx';
+import { TicketArtifactsView }                       from '../views/ticket-artifacts/TicketArtifactsView.tsx';
 import { TicketsView }                               from '../views/tickets/TicketsView.tsx';
 import { WavesTabView }                              from '../views/waves/WavesView.tsx';
 import { KanbanTabView }                             from './KanbanTabView.tsx';
@@ -57,4 +58,5 @@ export const BOARD_TAB_VIEWS: BoardTabViewTable = {
   intake:    IntakeTabView,
   pipeline:  PipelineTabView,
   documents: TicketDocumentsView,
+  artifacts: TicketArtifactsView,
 };

@@ -18,29 +18,29 @@ import {
   test
 } from 'bun:test';
 
-import { serverTokenPathIn }                                                  from '../../adapters/gaia-files/ServerTokenFile.ts';
-import { FleetDocumentMapUtil }                                               from '../../adapters/page-api/FleetDocumentMapUtil.ts';
-import { FLEET_SNAPSHOT_EMPTY }                                               from '../../adapters/page-api/testing/fleet-snapshot-empty.ts';
-import { FLEET_SNAPSHOT_FIVE_FORGES }                                         from '../../adapters/page-api/testing/fleet-snapshot-five-forges.ts';
-import { eventStreamParserOf, type ServerSentEvent }                          from '../../lib/event-stream/EventStreamParser.ts';
-import { forgeClientOf }                                                      from '../../lib/forge-client/ForgeClient.ts';
-import { diagramFrameContentSecurityPolicyFor, pageContentSecurityPolicyFor } from '../../lib/local-http-guards/ContentSecurityPolicy.ts';
-import { createFleetStore, type FleetStore }                                  from '../../services/FleetStore.ts';
-import type { CommandVerdict }                                                from '../../shared/@types/CommandVerdict.ts';
-import type { FleetSnapshot }                                                 from '../../shared/@types/FleetSnapshot.ts';
-import type { GaiaCommand }                                                   from '../../shared/@types/GaiaCommand.ts';
-import { GAIA_SYSTEM_VERSION, MINIMUM_SUPPORTED_GAIA_VERSION }                from '../../shared/constants/GaiaSystemVersions.ts';
-import { TICKET_DOCUMENT_COMMAND_BODY_BOUND_BYTES }                           from '../../shared/constants/Limits.ts';
-import { SUPPORTED_FORGE_VERSION }                                            from '../../shared/constants/SupportedForgeVersions.ts';
-import { manualTimers, type ManualTimers }                                    from '../../testing/ManualTimers.ts';
-import { recordedHephaestusFetch, type RecordedHephaestusFetch }              from '../../testing/RecordedAnswers.ts';
-import { createScratchDirectory, removeScratchPath }                          from '../../testing/ScratchRoot.ts';
-import type { BoardRelayLogEntry }                                            from './@types/BoardRelayLogEntry.ts';
-import { startPageServer, type PageServer, type PageServerOptions }           from './PageServer.ts';
-import type { PageFilesSource }                                               from './routes/PageFilesRoute.ts';
-import { boardAnswering, exampleRelayForgeOf, relaySourcesOver }              from './testing/ExampleRelayForge.ts';
+import { serverTokenPathIn }                                        from '../../adapters/gaia-files/ServerTokenFile.ts';
+import { FleetDocumentMapUtil }                                     from '../../adapters/page-api/FleetDocumentMapUtil.ts';
+import { FLEET_SNAPSHOT_EMPTY }                                     from '../../adapters/page-api/testing/fleet-snapshot-empty.ts';
+import { FLEET_SNAPSHOT_FIVE_FORGES }                               from '../../adapters/page-api/testing/fleet-snapshot-five-forges.ts';
+import { eventStreamParserOf, type ServerSentEvent }                from '../../lib/event-stream/EventStreamParser.ts';
+import { forgeClientOf }                                            from '../../lib/forge-client/ForgeClient.ts';
+import { ContentSecurityPolicies }                                  from '../../lib/local-http-guards/ContentSecurityPolicy.ts';
+import { createFleetStore, type FleetStore }                        from '../../services/FleetStore.ts';
+import type { CommandVerdict }                                      from '../../shared/@types/CommandVerdict.ts';
+import type { FleetSnapshot }                                       from '../../shared/@types/FleetSnapshot.ts';
+import type { GaiaCommand }                                         from '../../shared/@types/GaiaCommand.ts';
+import { GAIA_SYSTEM_VERSION, MINIMUM_SUPPORTED_GAIA_VERSION }      from '../../shared/constants/GaiaSystemVersions.ts';
+import { TICKET_DOCUMENT_COMMAND_BODY_BOUND_BYTES }                 from '../../shared/constants/Limits.ts';
+import { SUPPORTED_FORGE_VERSION }                                  from '../../shared/constants/SupportedForgeVersions.ts';
+import { manualTimers, type ManualTimers }                          from '../../testing/ManualTimers.ts';
+import { recordedHephaestusFetch, type RecordedHephaestusFetch }    from '../../testing/RecordedAnswers.ts';
+import { createScratchDirectory, removeScratchPath }                from '../../testing/ScratchRoot.ts';
+import type { BoardRelayLogEntry }                                  from './@types/BoardRelayLogEntry.ts';
+import { startPageServer, type PageServer, type PageServerOptions } from './PageServer.ts';
+import type { PageFilesSource }                                     from './routes/PageFilesRoute.ts';
+import { boardAnswering, exampleRelayForgeOf, relaySourcesOver }    from './testing/ExampleRelayForge.ts';
 
-const PAGE_POLICY = pageContentSecurityPolicyFor();
+const PAGE_POLICY = ContentSecurityPolicies.page();
 
 const HEARTBEAT_MILLISECONDS = 1_000;
 const SHORT_PROBE_MILLISECONDS = 500;
@@ -61,6 +61,17 @@ const standInDiagramFrameFiles: PageFilesSource = () => Promise.resolve({
   files:   new Map([
     ['/diagram-frame/', new Blob([STAND_IN_DIAGRAM_FRAME], { type: 'text/html;charset=utf-8' })],
     ['/diagram-frame/DiagramFrameScript.js', new Blob([STAND_IN_DIAGRAM_FRAME_SCRIPT], { type: 'text/javascript;charset=utf-8' })],
+  ]),
+});
+
+const STAND_IN_ARTIFACT_FRAME = '<!doctype html><title>Artifact</title><script src="ArtifactFrameScript.js"></script>';
+const STAND_IN_ARTIFACT_FRAME_SCRIPT = 'document.title = "Artifact";';
+
+const standInArtifactFrameFiles: PageFilesSource = () => Promise.resolve({
+  verdict: 'built',
+  files:   new Map([
+    ['/artifact-frame/', new Blob([STAND_IN_ARTIFACT_FRAME], { type: 'text/html;charset=utf-8' })],
+    ['/artifact-frame/ArtifactFrameScript.js', new Blob([STAND_IN_ARTIFACT_FRAME_SCRIPT], { type: 'text/javascript;charset=utf-8' })],
   ]),
 });
 
@@ -102,13 +113,14 @@ afterEach(async () => {
 
 function optionsWith(overrides: Partial<PageServerOptions> = {}): PageServerOptions {
   return {
-    port:              0,
+    port:               0,
     homeDirectory,
     fleetStore,
-    forgeCounts:       () => ({ forgesRegistered: 5, forgesAnswered: 3 }),
-    pageFiles:         standInPageFiles,
-    diagramFrameFiles: standInDiagramFrameFiles,
-    carryCommand:      (command) => {
+    forgeCounts:        () => ({ forgesRegistered: 5, forgesAnswered: 3 }),
+    pageFiles:          standInPageFiles,
+    diagramFrameFiles:  standInDiagramFrameFiles,
+    artifactFrameFiles: standInArtifactFrameFiles,
+    carryCommand:       (command) => {
       carriedCommands.push(command);
       return Promise.resolve(nextCommandVerdict);
     },
@@ -128,8 +140,8 @@ function optionsWith(overrides: Partial<PageServerOptions> = {}): PageServerOpti
   };
 }
 
-/** The diagram frame's files carry the frame's own policy, so this asks without `answerOf`'s check for the page's. */
-function diagramFrameAnswerOf(pageServer: PageServer, path: string): Promise<Response> {
+/** A frame's files carry the frame's own policy, so this asks without `answerOf`'s check for the page's. */
+function frameAnswerOf(pageServer: PageServer, path: string): Promise<Response> {
   return fetch(new URL(path, pageServer.url));
 }
 
@@ -291,10 +303,10 @@ describe('a headless start under a scratch home', () => {
 
   test('serves the diagram frame and its script to anyone under the frame\'s own sandboxed policy, never the page\'s', async () => {
     const pageServer = await servingPageServer();
-    const frame = await diagramFrameAnswerOf(pageServer, '/diagram-frame/');
-    expect([frame.status, frame.headers.get('content-security-policy'), await frame.text()]).toEqual([200, diagramFrameContentSecurityPolicyFor(), STAND_IN_DIAGRAM_FRAME]);
-    const script = await diagramFrameAnswerOf(pageServer, '/diagram-frame/DiagramFrameScript.js');
-    const framePolicy = diagramFrameContentSecurityPolicyFor();
+    const frame = await frameAnswerOf(pageServer, '/diagram-frame/');
+    expect([frame.status, frame.headers.get('content-security-policy'), await frame.text()]).toEqual([200, ContentSecurityPolicies.diagramFrame(), STAND_IN_DIAGRAM_FRAME]);
+    const script = await frameAnswerOf(pageServer, '/diagram-frame/DiagramFrameScript.js');
+    const framePolicy = ContentSecurityPolicies.diagramFrame();
     expect([script.status, script.headers.get('content-security-policy'), await script.text()]).toEqual([200, framePolicy, STAND_IN_DIAGRAM_FRAME_SCRIPT]);
     const absent = await answerOf(pageServer, '/diagram-frame/absent.js');
     expect([absent.status, absent.headers.get('content-security-policy')]).toEqual([404, PAGE_POLICY]);
@@ -305,6 +317,23 @@ describe('a headless start under a scratch home', () => {
     expect((await answerOf(pageServer, '/diagram-frame/', { headers: { host: `rebound.example:${pageServer.port}` } })).status).toBe(403);
     expect((await answerOf(pageServer, '/diagram-frame/DiagramFrameScript.js', { headers: { origin: 'null' } })).status).toBe(403);
     expect((await answerOf(pageServer, '/diagram-frame/DiagramFrameScript.js', { headers: { origin: 'https://foreign.example' } })).status).toBe(403);
+  });
+
+  test('serves the artifact frame and its script to anyone under the artifact frame\'s own sandboxed policy, never the page\'s', async () => {
+    const pageServer = await servingPageServer();
+    const framePolicy = ContentSecurityPolicies.artifactFrame();
+    const frame = await frameAnswerOf(pageServer, '/artifact-frame/');
+    expect([frame.status, frame.headers.get('content-security-policy'), await frame.text()]).toEqual([200, framePolicy, STAND_IN_ARTIFACT_FRAME]);
+    const script = await frameAnswerOf(pageServer, '/artifact-frame/ArtifactFrameScript.js');
+    expect([script.status, script.headers.get('content-security-policy'), await script.text()]).toEqual([200, framePolicy, STAND_IN_ARTIFACT_FRAME_SCRIPT]);
+    const absent = await answerOf(pageServer, '/artifact-frame/absent.js');
+    expect([absent.status, absent.headers.get('content-security-policy')]).toEqual([404, PAGE_POLICY]);
+  });
+
+  test('keeps the Host and Origin guards on the artifact frame', async () => {
+    const pageServer = await servingPageServer();
+    expect((await answerOf(pageServer, '/artifact-frame/', { headers: { host: `rebound.example:${pageServer.port}` } })).status).toBe(403);
+    expect((await answerOf(pageServer, '/artifact-frame/ArtifactFrameScript.js', { headers: { origin: 'null' } })).status).toBe(403);
   });
 
   test('answers a page that cannot be built as a failure', async () => {

@@ -23,6 +23,7 @@ import { createFleetBroker, type FleetBroker }                                  
 import type { ForgeAccessSources }                                                       from './ForgeAccess.ts';
 import { refusalAnswerOf }                                                               from './RefusalAnswer.ts';
 import { writeFreshServerToken }                                                         from './ServerToken.ts';
+import { artifactFrameAnswerFor, isArtifactFramePath }                                   from './routes/ArtifactFrameRoute.ts';
 import { boardCommandAnswerFor }                                                         from './routes/BoardCommandRoute.ts';
 import { pictureAnswerFor, pictureUploadAnswerFor }                                      from './routes/BoardPictureRoutes.ts';
 import { createBoardStateRoute, type BoardStateRoute }                                   from './routes/BoardStateRoute.ts';
@@ -48,6 +49,8 @@ export interface PageServerOptions {
   readonly pageFiles:                       PageFilesSource;
   /** The diagram frame's page and script, built apart from the page's and served under the frame's own policy. */
   readonly diagramFrameFiles:               PageFilesSource;
+  /** The HTML artifact frame's page and script, built apart from the page's and served under the frame's own policy. */
+  readonly artifactFrameFiles:              PageFilesSource;
   /** The command port: forge-control's carrier, which `Main.ts` wires, since no feature reaches another. */
   readonly carryCommand:                    CommandCarrier;
   /** What the board's relay reaches a forge's Hephaestus with: the registry, the forge watch's readings and the forge client. */
@@ -285,7 +288,9 @@ function routesOf(context: RouteContext): readonly PageServerRoute[] {
 }
 
 function pageFileAnswerOf(options: PageServerOptions, pathname: string): Promise<Response> {
-  return isDiagramFramePath(pathname) ? diagramFrameAnswerFor(options.diagramFrameFiles, pathname) : pageFileAnswerFor(options.pageFiles, pathname);
+  if (isDiagramFramePath(pathname)) return diagramFrameAnswerFor(options.diagramFrameFiles, pathname);
+  if (isArtifactFramePath(pathname)) return artifactFrameAnswerFor(options.artifactFrameFiles, pathname);
+  return pageFileAnswerFor(options.pageFiles, pathname);
 }
 
 /** A route answers at its own version alone, and the unversioned-only route at no version. */

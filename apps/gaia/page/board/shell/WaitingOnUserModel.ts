@@ -44,32 +44,39 @@ export type WaitingOnUserBoard = Pick<BoardDocument, 'attention' | 'decisions' |
 
 /** How a row names its kind, and the state whose colours it takes; an escalated row takes the error colours instead. */
 export interface AttentionKindWording {
-  readonly text:  string;
-  readonly state: BoardDisplayState;
+  readonly text:      string;
+  readonly state:     BoardDisplayState;
+  /** A kind that says something failed takes the error colours, as an escalated row does. */
+  readonly isFailure: boolean;
 }
 
 export const ATTENTION_KIND_WORDING: Readonly<Record<BoardAttentionKind, AttentionKindWording>> = {
-  'escalated-question': { text: 'Escalated', state: 'ready-for-review' },
-  'question':           { text: 'Question', state: 'ready-for-review' },
-  'draft-ticket':       { text: 'Draft', state: 'draft' },
-  'filing-draft':       { text: 'Draft', state: 'draft' },
-  'review':             { text: 'Review', state: 'ready-for-review' },
-  'merge-accept':       { text: 'Accept', state: 'ready-for-review' },
-  'ticket-held':        { text: 'Held', state: 'paused' },
+  'escalated-question': { text: 'Escalated', state: 'ready-for-review', isFailure: false },
+  'question':           { text: 'Question', state: 'ready-for-review', isFailure: false },
+  'draft-ticket':       { text: 'Draft', state: 'draft', isFailure: false },
+  'filing-draft':       { text: 'Draft', state: 'draft', isFailure: false },
+  'review':             { text: 'Review', state: 'ready-for-review', isFailure: false },
+  'merge-accept':       { text: 'Accept', state: 'ready-for-review', isFailure: false },
+  'ticket-held':        { text: 'Held', state: 'paused', isFailure: true },
 };
 
 export const NOTHING_WAITING: WaitingOnUser = {
   escalated: [], byAge: [], total: 0, escalatedCount: 0
 };
 
-/** The drafts and the tickets for User's review, which live in Tickets only. */
-const DRAFT_KINDS: ReadonlySet<BoardAttentionKind> = new Set(['draft-ticket', 'filing-draft', 'review']);
+/** The drafts, the tickets for User's review and a held ticket, which live in Tickets only. */
+const DRAFT_KINDS: ReadonlySet<BoardAttentionKind> = new Set(['draft-ticket', 'filing-draft', 'review', 'ticket-held']);
 
 /** What waits on User in a Progress view: a merge to accept in the Kanban's Merge queue. */
 const PROGRESS_COUNTED_KINDS: ReadonlySet<BoardAttentionKind> = new Set(['merge-accept']);
 
+/** A held ticket opens on its artifacts, where the alert says why it is held; every other entry on its served target. */
+function routeOfEntry(entry: BoardAttentionEntryDocument): BoardRoute {
+  return entry.kind === 'ticket-held' ? BoardRouter.artifactsRouteOf(entry.target.id) : BoardRouter.routeOfTarget(entry.target);
+}
+
 function itemOf(entry: BoardAttentionEntryDocument): AttentionItem {
-  return { ...entry, action: { label: entry.actionLabel, route: BoardRouter.routeOfTarget(entry.target), primary: entry.kind === 'escalated-question' } };
+  return { ...entry, action: { label: entry.actionLabel, route: routeOfEntry(entry), primary: entry.kind === 'escalated-question' } };
 }
 
 function waitingOnUserOf(board: Pick<WaitingOnUserBoard, 'attention'>): WaitingOnUser {

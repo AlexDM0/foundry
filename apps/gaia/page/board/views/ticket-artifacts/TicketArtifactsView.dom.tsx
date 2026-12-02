@@ -1,0 +1,161 @@
+/**
+ * A ticket's artifacts page in a happy-dom document: the list by phase with each row's state, the alert of a file changed outside forge with
+ * the ticket's folder, a held ticket's alert alone, a markdown file opened read only in a sandboxed frame, and an HTML file run in the
+ * artifact frame, which gets the artifact only once its own frame says it is ready.
+ */
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  within
+} from '@testing-library/react';
+import {
+  afterEach,
+  describe,
+  expect,
+  test
+} from 'bun:test';
+
+import { PAGE_CONTRACT_VERSIONS }                                           from '../../../../src/shared/constants/PageContractVersions.ts';
+import { ARTIFACT_FRAME_PROTOCOL }                                          from '../../../shared/@types/ArtifactFrameMessages.ts';
+import { BoardRouter, type ArtifactFileRoute }                              from '../../../shared/BoardRouter.ts';
+import { BoardClockContext }                                                from '../../shared/BoardClock.ts';
+import { boardRouteSurroundings }                                           from '../../testing/BoardRouteSurroundings.tsx';
+import { clickSettled }                                                     from '../../testing/FakeControls.ts';
+import { pipelineBoardStateOf, pipelineViewServicesOf, recordReadsSettled } from '../../testing/PipelineFixture.ts';
+import {
+  ARTIFACTS_TICKET_ID,
+  fakeTicketArtifactsClient,
+  HTML_ARTIFACT_TEXT,
+  STORAGE_UNREACHABLE_REASON,
+  withArtifactsTicket,
+  type TicketArtifactsFixtureName
+} from '../../testing/TicketArtifactsFixture.ts';
+import { ARTIFACT_FRAME_SANDBOX, ArtifactFrameAddressContext, LEFT_FRAME_NOTE } from './ArtifactFrame.tsx';
+import { TicketArtifactsReaderContext, TicketArtifactsView }                    from './TicketArtifactsView.tsx';
+
+afterEach(() => {
+  cleanup();
+});
+
+async function renderArtifacts(name: TicketArtifactsFixtureName, file: ArtifactFileRoute | null = null) {
+  const client = fakeTicketArtifactsClient(name);
+  const surroundings = boardRouteSurroundings();
+  const board = withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft'));
+  const route = BoardRouter.artifactsRouteOf(ARTIFACTS_TICKET_ID, file);
+  render(surroundings.wrap(
+    <BoardClockContext value={pipelineViewServicesOf().clock}>
+      <TicketArtifactsReaderContext value={() => client}>
+        <ArtifactFrameAddressContext value={null}>
+          <TicketArtifactsView board={board} route={route} connection="live" boardStore={null as never} services={null as never} />
+        </ArtifactFrameAddressContext>
+      </TicketArtifactsReaderContext>
+    </BoardClockContext>,
+  ));
+  await recordReadsSettled();
+  await recordReadsSettled();
+  return client;
+}
+
+function rowNamed(fileName: string): HTMLElement {
+  const header = screen.getByRole('rowheader', { name: fileName });
+  const row = header.closest('tr');
+  if (row === null) throw new Error(`no row ${fileName}`);
+  return row;
+}
+
+describe('a ticket\'s artifacts', () => {
+  test('lists every file by phase under the ticket\'s head, with what each delivered and its sign-off', async () => {
+    await renderArtifacts('building');
+    expect(screen.getByRole('heading', { name: '#142 · Retry failed webhook deliveries' })).toBeDefined();
+    const table = screen.getByRole('table', { name: 'Artifacts' });
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['File', 'Delivered', 'Sign-off', 'Action', 'Ticket', 'Build']);
+    expect(rowNamed('spec.md').textContent).toContain('Version 2b7e · Spec, yesterday 15:40');
+    expect(rowNamed('spec.md').textContent).toContain('Signed off by you at 2b7e · yesterday 16:10');
+    expect(rowNamed('notes-risks.md').textContent).toContain('Also available');
+    expect(rowNamed('meta.json').textContent).toContain('Kept by forge, today 08:41');
+    expect(rowNamed('architecture-report.md').getAttribute('data-muted')).toBe('');
+    expect(screen.getByText('Stored in: Files')).toBeDefined();
+  });
+
+  test('opens a markdown file and previews an HTML one, and folds out a file\'s earlier versions', async () => {
+    await renderArtifacts('building');
+    expect(within(rowNamed('spec.md')).getByRole('link', { name: 'Open spec.md' }).getAttribute('href')).toBe('#forge/example-tracker/artifacts/ticket/142/file/spec.md');
+    expect(within(rowNamed('illustration-retry-flow.html')).getByRole('link', { name: 'Preview illustration-retry-flow.html' })).toBeDefined();
+    await clickSettled(within(rowNamed('spec.md')).getByRole('button', { name: '2 earlier versions' }));
+    const earlier = screen.getByRole('list', { name: 'Earlier versions of spec.md' });
+    expect(within(earlier).getAllByRole('link').map((link) => link.textContent)).toEqual(['8e44 · Spec, yesterday 15:10', '1a90 · Spec, yesterday 14:02']);
+  });
+
+  test('a file changed outside forge stands over the list as an alert that offers the ticket\'s folder; its row says Damaged', async () => {
+    await renderArtifacts('file-damaged');
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('test-criteria.md no longer matches its record');
+    await clickSettled(within(alert).getByRole('button', { name: 'Open the ticket\'s folder' }));
+    expect(alert.textContent).toContain('/Users/example/storefront/.forge/tickets/142');
+    expect(within(rowNamed('test-criteria.md')).getByText('Damaged')).toBeDefined();
+    expect(within(rowNamed('test-criteria.md')).queryByRole('link')).toBeNull();
+  });
+
+  test('a held ticket shows its alert alone, with the forge\'s reason, and no list', async () => {
+    await renderArtifacts('storage-unreachable');
+    expect(screen.getByRole('alert').textContent).toContain(STORAGE_UNREACHABLE_REASON);
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open the ticket\'s folder' })).toBeNull();
+  });
+});
+
+describe('an opened file', () => {
+  test('a markdown file is read at its current version and drawn read only in a sandboxed frame', async () => {
+    const client = await renderArtifacts('building', { fileName: 'spec.md', version: null });
+    expect(client.fileReads).toEqual(['spec.md']);
+    expect(screen.getByText('The current version · Spec, yesterday 15:40')).toBeDefined();
+    const frame = screen.getByTitle('spec.md');
+    expect([frame.tagName, frame.getAttribute('sandbox')?.includes('allow-scripts')]).toEqual(['IFRAME', false]);
+    expect(frame.getAttribute('srcdoc')).toContain('<h1>Spec</h1>');
+  });
+
+  test('an HTML file runs in the artifact frame, which gets it once its own window says it is ready', async () => {
+    await renderArtifacts('building', { fileName: 'illustration-retry-flow.html', version: null });
+    const frame = screen.getByTitle('illustration-retry-flow.html') as HTMLIFrameElement;
+    expect(frame.getAttribute('sandbox')).toBe(ARTIFACT_FRAME_SANDBOX);
+    const frameWindow = frame.contentWindow;
+    if (frameWindow === null) throw new Error('the frame has no window');
+    const received: unknown[] = [];
+    frameWindow.postMessage = ((message: unknown) => received.push(message)) as typeof frameWindow.postMessage;
+    const ready = { protocol: ARTIFACT_FRAME_PROTOCOL, protocolVersion: PAGE_CONTRACT_VERSIONS.gaiaArtifactFrame, kind: 'ready' };
+    await act(async () => {
+      window.dispatchEvent(new MessageEvent('message', { data: ready, source: window }));
+      window.dispatchEvent(new MessageEvent('message', { data: ready, source: frameWindow }));
+      window.dispatchEvent(new MessageEvent('message', { data: ready, source: frameWindow }));
+      await Promise.resolve();
+    });
+    expect(received).toEqual([{ ...ready, kind: 'show', html: HTML_ARTIFACT_TEXT }]);
+  });
+
+  test('a frame that loads past its own page and the artifact navigated away, so the page takes it down and says so', async () => {
+    await renderArtifacts('building', { fileName: 'illustration-retry-flow.html', version: null });
+    const frame = screen.getByTitle('illustration-retry-flow.html');
+    await act(async () => {
+      // The empty frame of a document with no server has loaded its own page already; this is the artifact's load.
+      frame.dispatchEvent(new Event('load'));
+      await Promise.resolve();
+    });
+    expect(screen.getByTitle('illustration-retry-flow.html')).toBe(frame);
+    await act(async () => {
+      frame.dispatchEvent(new Event('load'));
+      await Promise.resolve();
+    });
+    expect([screen.queryByTitle('illustration-retry-flow.html'), screen.getByText(LEFT_FRAME_NOTE).getAttribute('role')]).toEqual([null, 'status']);
+  });
+
+  test('an earlier version is read at that version; a file the list does not name says so', async () => {
+    const client = await renderArtifacts('building', { fileName: 'spec.md', version: '1a90'.padEnd(64, '0') });
+    expect(client.fileReads).toEqual(['spec.md@1a90']);
+    expect(screen.getByText('An earlier version · Spec, yesterday 14:02')).toBeDefined();
+    cleanup();
+    await renderArtifacts('building', { fileName: 'absent.md', version: null });
+    expect(screen.getByRole('status').textContent).toBe('This file is not among the ticket\'s artifacts at that version.');
+  });
+});

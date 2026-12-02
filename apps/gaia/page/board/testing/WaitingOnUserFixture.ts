@@ -107,6 +107,20 @@ function attentionEntryOf(changes: AttentionEntryChanges): BoardAttentionEntryDo
   };
 }
 
+/** A ticket held for a `meta.json` changed by hand, as the forge serves it. */
+export const HELD_TICKET_ATTENTION: BoardAttentionEntryDocument = attentionEntryOf({
+  key:         'ticket-held:142',
+  kind:        'ticket-held',
+  idText:      '142',
+  ticketIds:   ['142'],
+  subject:     'Retry failed webhook deliveries',
+  metaText:    'meta.json was changed outside forge',
+  stampWord:   'held since',
+  actionLabel: 'Open',
+  stamp:       '2026-11-09T13:10:00',
+  target:      { subject: 'ticket', id: '142' },
+});
+
 /** What waits on User on this board as the forge serves it: the escalated question first, then the rest oldest first across kinds. */
 export const WAITING_ATTENTION: readonly BoardAttentionEntryDocument[] = [
   attentionEntryOf({

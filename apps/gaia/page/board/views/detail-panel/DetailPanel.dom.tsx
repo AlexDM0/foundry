@@ -199,7 +199,7 @@ describe('the forms', () => {
       .toEqual(['#014ticket', 'Example ticket 014In progress']);
     expect(head?.querySelector('h2')?.getAttribute('data-type-role')).toBe('page');
     expect(document.querySelector('.design-system-side-panel-scroll .board-detail-tab-bar')).toBeNull();
-    expect(sectionTitles()).toEqual(['Other moves', 'Facts']);
+    expect(sectionTitles()).toEqual(['Artifacts', 'Other moves', 'Facts']);
     expect(screen.getByRole('link', { name: '#013' }).getAttribute('href')).toBe(boardHrefOf('tickets/ticket/013'));
     expect(screen.getByRole('link', { name: '#014' }).getAttribute('href')).toBe(boardHrefOf('tickets/task-row/9'));
   });
@@ -207,7 +207,7 @@ describe('the forms', () => {
   test('a forecast on the board adds Next to the Overview', () => {
     const forecastBoard = { ...BOARD, ticketForecasts: [exampleTicketForecast('014')] };
     renderPanel({ form: 'ticket', ticketId: '014' }, { board: forecastBoard });
-    expect(sectionTitles()).toEqual(['Next', 'Other moves', 'Facts']);
+    expect(sectionTitles()).toEqual(['Artifacts', 'Next', 'Other moves', 'Facts']);
   });
 
   test('the Timeline section shows the time spent in each state', () => {
