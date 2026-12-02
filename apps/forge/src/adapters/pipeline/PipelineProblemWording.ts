@@ -39,6 +39,13 @@ function sentenceOf(problem: PipelineProblem): string {
     case 'step-and-gate-share-a-name':         return `${JSON.stringify(problem.name)} names both a prepare step and a gate`;
     case 'newer-format':
       return `${problem.field} is ${problem.storedVersion}, a newer format than version ${problem.readVersion}, which this build reads (newer-format)`;
+    case 'has-no-command':                     return `${problem.field} has no command`;
+    case 'under-one':                          return `${problem.field} is under one`;
+    case 'reaches-no-domain':                  return `${problem.field} reaches the network and names no domain`;
+    case 'not-an-identifier':                  return `${problem.field} is not an identifier of the form ${problem.form}`;
+    case 'holds-an-identifier-twice':          return `${problem.field} holds the identifier ${JSON.stringify(problem.identifier)} twice`;
+    case 'identifier-not-issued':
+      return `${problem.field} is ${JSON.stringify(problem.identifier)}, a number forge has not issued; it issued up to ${problem.issuedNumber}`;
     default:                                   return StoredRecordProblemWording.sentenceOf(problem);
   }
 }

@@ -3,7 +3,7 @@ import type { StoredRecordProblem } from './StoredRecordProblem.ts';
 
 type FieldProblem<Code extends string> = { readonly code: Code; readonly field: string };
 
-/** Why a stored `pipeline.json`, or a setup record's draft, is not a pipeline the board can run. */
+/** Why a stored `pipeline.json`, a setup record's draft, a pipeline definition or the board settings is not one the board can run. */
 export type PipelineProblem =
   | StoredRecordProblem
   /** `field` is the path of the record holding the key, absent at the top level. */
@@ -35,4 +35,11 @@ export type PipelineProblem =
   | { readonly code: 'always-read-document'; readonly field: string; readonly rule: string; readonly role: string; readonly document: string }
   | { readonly code: 'lists-twice'; readonly field: string; readonly entry: InstructionEntry }
   | { readonly code: 'step-and-gate-share-a-name'; readonly name: string }
-  | { readonly code: 'newer-format'; readonly field: 'version'; readonly storedVersion: number; readonly readVersion: number };
+  | { readonly code: 'newer-format'; readonly field: 'version' | 'formatVersion'; readonly storedVersion: number; readonly readVersion: number }
+  | FieldProblem<'has-no-command'>
+  | FieldProblem<'under-one'>
+  | FieldProblem<'reaches-no-domain'>
+  /** `form` shows the identifier's shape, such as `gate-<number>`. */
+  | { readonly code: 'not-an-identifier'; readonly field: string; readonly form: string }
+  | { readonly code: 'holds-an-identifier-twice'; readonly field: string; readonly identifier: string }
+  | { readonly code: 'identifier-not-issued'; readonly field: string; readonly identifier: string; readonly issuedNumber: number };
