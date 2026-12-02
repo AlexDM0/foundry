@@ -48,4 +48,5 @@ Paths are from `apps/forge/`. 2.D, alone in group 2, changed each file its chang
    move: `readFilesForRun` finds the spec and the plan only once they are in the port, and `madeFrom` names their
    versions. Proposed owner: a continuation of 2.D on its branch before S2-D is tagged, since 2.C and 2.G are cut from
    S2-D and read the documents from the new places; the cut's 2.D entry should say so, or name the later package that
-   takes them.
+   takes them. Until the move is built on 2.D's branch, or the cut's 2.D entry gives it to a named
+   package with its own gate, 2.D does not meet its Done when and S2-D is not to be tagged.
