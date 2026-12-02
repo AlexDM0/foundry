@@ -48,8 +48,17 @@ function fileOf(fileName: string, text: string): HandedOverArtifact {
   };
 }
 
-function folderOf(files: readonly HandedOverArtifact[], tooLarge: HandedOverFolder['tooLarge'] = []): HandedOverFolder {
-  return { files, tooLarge, unreadable: [] };
+/** A listed folder whose reader records which files it was asked to read. */
+function folderOf(files: readonly HandedOverArtifact[], tooLarge: HandedOverFolder['tooLarge'] = [], fileNamesRead: string[] = []): HandedOverFolder {
+  return {
+    listed:     files.map((file) => ({ fileName: file.fileName, byteCount: file.byteCount })),
+    tooLarge,
+    unreadable: [],
+    read:       (fileNames) => {
+      fileNamesRead.push(...fileNames);
+      return { files: files.filter((file) => fileNames.includes(file.fileName)), unreadable: [] };
+    },
+  };
 }
 
 /** A board whose builder delivers summary.md and risks.md, each exactly one, and any number of notes-*.md. */
@@ -88,6 +97,14 @@ describe('a hand-over', () => {
         kind: 'agent', rowId: 'builder', jobId: 'J1', runIdentity: 'J1/2'
       }
     });
+  });
+
+  test('reads only the files that match an entry, never a working file', () => {
+    const fileNamesRead: string[] = [];
+    const folder = folderOf([fileOf('summary.md', 'Done.'), fileOf('build.log', 'A long log.')], [{ fileName: 'core.dump', byteCount: 70_000_000 }], fileNamesRead);
+    const { handOver: answer } = handOver(changeOf('in-progress'), folder);
+    expect(fileNamesRead).toEqual(['summary.md']);
+    expect(answer).toMatchObject({ stored: ['summary.md'], ignored: ['build.log', 'core.dump'], tooLarge: [] });
   });
 
   test('names an empty file, and a too large file in place of its missing entry', () => {

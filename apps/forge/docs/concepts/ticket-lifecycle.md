@@ -7,7 +7,7 @@
 
 ## In one screen
 
-![A swimlane of one ticket from ticket ready to merge-landed: User readies it, setting pending, and Hephaestus then moves it to in-progress after the build job launches, to in-review after Customs and the gates pass and code writes the Handoff, and through reviewed to delivered in the lock hold where the Airlock fast-forwards main. Builder and reviewer only commit and report, and their lines end at their reports, so no agent exists during the merge. The merge-queue mark changes no status.](../figures/ticket-lifecycle/happy-path.png)
+![A swimlane of one ticket from ticket ready to merge-landed: User readies it, setting pending, and Hephaestus then moves it to in-progress after the build job launches, to in-review after Customs and the gates pass, and through reviewed to delivered in the lock hold where the Airlock fast-forwards main. Builder and reviewer only commit and report, and their lines end at their reports, so no agent exists during the merge. The merge-queue mark changes no status.](../figures/ticket-lifecycle/happy-path.png)
 
 *Follow the dots: every filled dot is a status write, and none sits on an agent's lane.*
 
@@ -147,7 +147,7 @@ These are the common readings. A launch also waits on the board as a whole: the 
 
 ## Red is not failure
 
-![A strip of the main path: Build, Customs, Gates, Review, Queue, Airlock, Landed. Three loops return: a red gate or a fixable Customs fault goes back to Build in the same session and job, and a review job does the same with its reviewer; a review that finds an Acceptance item unmet goes back to Build in the same builder session under another job; a moved target goes from the Airlock back to the queue to merge again.](../figures/ticket-lifecycle/ways-back.png)
+![A strip of the main path: Build, Customs, Gates, Review, Queue, Airlock, Landed. Three loops return: a red gate or a fixable Customs fault goes back to Build in the same session and job, and a review job does the same with its reviewer; a review that does not hold stays with its reviewer, which fixes it in its own session under another job; a moved target goes from the Airlock back to the queue to merge again.](../figures/ticket-lifecycle/ways-back.png)
 
 *Each loop returns to the nearest step that can put it right, and the two to Build resume a session that remembers
 the work.*
@@ -157,7 +157,7 @@ The commits stay on the branch.
 | Way back | What happens | Status | What ends it |
 | --- | --- | --- | --- |
 | Red gate | The job stops `interrupted`, Hephaestus writes the [red-handoff note](../glossary.md#red-handoff) and resumes the same session. | unchanged | `RED_HANDOFF_RESUMES_BEFORE_PARKING` (2) resumes, then parked |
-| Review finds an Acceptance item unmet | The review job ends, and another build job resumes the builder's session with the findings. | `in-review` to `in-progress` | the same count, one [handoff cycle](../glossary.md#handoff-cycle) shared with red gates |
+| Review does not hold | The review job ends `does-not-hold`, and the next review job of the round resumes the same reviewer's session with the items and findings of its review record; the reviewer fixes them itself, and no builder is resumed ([`docs/cli.md`](../cli.md), "A review job"). | unchanged (`in-review`) | the reviewer's count, shared with its red gates |
 | Target moved | The merge job ends, the Airlock slot frees and the ticket stays queued. The next claim merges again. | unchanged | `TARGET_MOVED_MERGES_BEFORE_PARKING` (2) moves in a row, then parked |
 
 A red gate on a review job resumes the reviewer the same way, on its own count. Customs takes the first way back too

@@ -769,17 +769,21 @@ approval that signs it off has signed; before or past its step every change is r
 | command | what it does |
 |---|---|
 | `artifact edit <ticket> <file name> (--file <path\|-> \| --text <text>) [--json]` | Store User's new text of one of a ticket's files as its next version, stamped as User's at the step that delivers it, from `--file` (`-` reads standard input) or `--text`. The text of the current version stores nothing and exits 0. Refused at exit 1 with nothing written: a file before or past its step, or one the ticket's pipeline names nowhere (`artifact-not-at-its-step`), and a ticket whose record cannot be used (`ticket-record-unusable`). Never relayed from a job. |
-| `artifact hand-over [--json]` | A builder's or reviewer's session hands over every file its job folder holds; [the rules](#artifact-hand-over) are below. Outside a job it is refused at exit 1 (`hand-over-without-job`). |
+| `artifact hand-over [--json]` | A builder's or reviewer's session hands over every file its job folder holds; [the rules](#artifact-hand-over) are below. Under `--json` the answer follows the `done` line as JSON. Outside a job it is refused at exit 1 (`hand-over-without-job`). |
 
 #### `artifact hand-over`
 
 - The job folder is `<worktrees>/hatch/<J>/hand-over/`, beside the job's Hatch folder and outside the ticket's worktree,
   so a draft is never part of a commit. Hephaestus makes it at launch, and the first message names it. Only the
   folder's own files count, never a subfolder's.
-- The command names no file. Hephaestus reads and hashes the folder before its lock hold, then matches each file
-  against the Delivers of the job's step (Builder, Reviewer or Re-review): each file goes to the first entry it matches,
-  letter case not counting. A file that matches an entry is stored as a new version, or not when its bytes are the
-  current version; a file that matches none is ignored and stays a working file.
+- The command names no file. Hephaestus lists the folder before its lock hold, then matches each file against the
+  Delivers of the job's step (Builder, Reviewer or Re-review): each file goes to the first entry it matches, letter
+  case not counting. Only a file that matches an entry is read and hashed, in the hold; it is stored as a new version,
+  or not when its bytes are the current version. A file that matches none is ignored, never read, and stays a working
+  file. A link in the folder, or a folder that is a link, is never followed: the link is named unreadable.
+- A resumed session (a reviewer fixing its own review, a builder catching up with the target) runs under a new job
+  and so a new folder: Hephaestus copies the files of the folder it worked in into the new one at launch, and the
+  first message names the new folder.
 - A file the step delivered before and the folder no longer holds is withdrawn, on record; its versions stay readable.
   A name another step of the ticket delivered is refused (`artifact-delivered-by-another-row`), and so is a file not at
   its step (`artifact-not-at-its-step`): nothing of the hand-over is then stored.
@@ -789,6 +793,9 @@ approval that signs it off has signed; before or past its step every change is r
 - When the run ends, Customs V21 fails the pass while an entry of the step still holds fewer of the step's files than
   it expects, or a file of the folder that matches an entry is too large (`expected-artifact-missing`, the job ends
   `failed`). A step whose Delivers is empty, the default for the builder and the reviewers, expects nothing.
+- While the ticket is held (its `meta.json` damaged, or its storage gone), a hand-over is refused
+  (`ticket-record-unusable`) and a run that ends waits in Customs. Once the record is usable again, Hephaestus hands
+  over what the folder of a run that was held holds, then judges it.
 
 ### Epics
 
@@ -2219,14 +2226,14 @@ variables](#environment-variables)).
   `incidents`,
   `merges`, `jobs`, `job show|attach`, `gate list` and `concurrency` with no argument, which only reads, run as usual.
 - **Relayed:** a verb of a control command parses its arguments as usual, then, before any install-version check, writes
-  `<hatch>/requests/<requestId>.json` atomically, `{hatchFormatVersion: 1, requestId, command, bodyText?}`, and waits
+  `<hatch>/requests/<requestId>.json` atomically, `{hatchFormatVersion: 2, requestId, command, bodyText?}`, and waits
   for `<hatch>/replies/<requestId>.json`, up to `HATCH_REPLY_TRIES` times `HATCH_REPLY_INTERVAL_MILLISECONDS` apart. It
   prints `done <requestId>` or `nothing-to-do <requestId>` with the tickets it touched at exit 0, or the refusal worded
   as a direct run words it. With no reply it prints `queued <requestId>` at exit 0. A request Hephaestus applied but
   whose reply it did not write (a crash or a Hephaestus lock takeover after the hold committed) is not applied again: a
   later pass writes the same reply from its `hatch-applied` record.
-- **Hand-over:** `artifact hand-over` is relayed with no field of its own. Before its hold Hephaestus reads and hashes
-  the job folder `<hatch>/hand-over/`, and the reply carries the answer, `handOver`, which the verb prints after its
+- **Hand-over:** `artifact hand-over` is relayed with no field of its own. Before its hold Hephaestus lists the job
+  folder `<hatch>/hand-over/`, and the reply carries the answer, `handOver`, which the verb prints after its
   `done` line; [the rules](#artifact-hand-over) are under Artifacts.
 - **Refused:** every other verb, at exit 1 (`verb-not-relayable`).
 - **Identity:** a request names no job and no role. Hephaestus takes both from the Hatch folder's job record and

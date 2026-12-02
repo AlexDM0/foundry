@@ -7,10 +7,10 @@ import { randomUUID } from 'node:crypto';
 import { hatchReplyFilePathOf, hatchReplyLookupOf, writeHatchRequest } from '../src/adapters/hatch/HatchFolder.ts';
 import { HatchFormatUtil }                                             from '../src/adapters/hatch/utils/HatchFormatUtil.ts';
 import { OperationRefusalWordingUtil }                                 from '../src/adapters/utils/OperationRefusalWordingUtil.ts';
+import type { HandOverAnswer }                                         from '../src/shared/@types/ArtifactHandOver.ts';
 import type { ControlCommand }                                         from '../src/shared/@types/ControlCommand.ts';
 import { OperationRefusal }                                            from '../src/shared/OperationRefusal.ts';
 import type { CommandContext, JobContext }                             from './CommandContext.ts';
-import { handOverAnswerTextOf }                                        from './HandOverAnswerWording.ts';
 
 /** Thrown once a relayed verb has printed its outcome, so the verb prints nothing of its own; `cli/Main.ts` exits with its code. */
 export class HatchConcluded extends Error {
@@ -32,7 +32,10 @@ async function answeredReplyOf(job: JobContext, requestId: string) {
   return null;
 }
 
-async function hatch(context: CommandContext, job: JobContext, command: ControlCommand): Promise<never> {
+/** Words a hand-over's answer; the verb that hands over passes its own, so the relay names no command set. */
+export type HandOverAnswerWording = (answer: HandOverAnswer) => string;
+
+async function hatch(context: CommandContext, job: JobContext, command: ControlCommand, handOverWording?: HandOverAnswerWording): Promise<never> {
   const requestId = randomUUID();
   writeHatchRequest(job.hatchDirectory, HatchFormatUtil.requestOf(requestId, command));
   const lookup = await answeredReplyOf(job, requestId);
@@ -46,14 +49,14 @@ async function hatch(context: CommandContext, job: JobContext, command: ControlC
   const { reply } = lookup;
   if (reply.outcome === 'refused') throw new OperationRefusal(reply.status, reply.detail);
   context.standardOutput(OperationRefusalWordingUtil.hatchAnsweredMessageOf(requestId, reply.outcome, reply.ticketIds));
-  if (reply.handOver !== undefined) context.standardOutput(handOverAnswerTextOf(reply.handOver));
+  if (reply.handOver !== undefined && handOverWording !== undefined) context.standardOutput(handOverWording(reply.handOver));
   throw new HatchConcluded(0);
 }
 
 /** Returns at once outside a job; under one it never returns, ending the verb through `HatchConcluded` or a refusal. */
-export async function hatchWhenUnderJob(context: CommandContext, command: ControlCommand): Promise<void> {
+export async function hatchWhenUnderJob(context: CommandContext, command: ControlCommand, handOverWording?: HandOverAnswerWording): Promise<void> {
   if (context.job === undefined) return;
-  await hatch(context, context.job, command);
+  await hatch(context, context.job, command, handOverWording);
 }
 
 export function refusalIsHatchConcluded(thrown: unknown): thrown is HatchConcluded {

@@ -1,22 +1,35 @@
 /**
  * A worker's job folder, `<W>/hatch/<J>/hand-over/`: outside the ticket's worktree, so a draft is never part of a commit, and inside the
- * one folder the session may write besides its worktree. Hephaestus reads it, outside the lock, when the worker hands it over and when
- * its run ends; only the folder's own files count, never a subfolder's.
+ * one folder the session may write besides its worktree. Hephaestus lists it outside the lock and reads only the files a hand-over
+ * stores; only the folder's own regular files count, never a subfolder's, and a link is never followed.
  */
 import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
-  statSync
+  writeFileSync
 } from 'node:fs';
 import { join } from 'node:path';
 
-import type { HandedOverArtifact }               from '../../domain/tracker-model/TicketArtifactMoves.ts';
-import type { FolderFileSize, HandedOverFolder } from '../../shared/@types/ArtifactHandOver.ts';
-import { ArtifactVersionUtil }                   from '../../shared/utils/ArtifactVersionUtil.ts';
-import { LARGEST_STORED_FILE_BYTES }             from '../artifact-storage/TicketArtifacts.ts';
+import type { HandedOverArtifact }                                from '../../domain/tracker-model/TicketArtifactMoves.ts';
+import type { FolderFileSize, HandedOverFolder, ReadFolderFiles } from '../../shared/@types/ArtifactHandOver.ts';
+import { ArtifactVersionUtil }                                    from '../../shared/utils/ArtifactVersionUtil.ts';
+import { LARGEST_STORED_FILE_BYTES }                              from '../artifact-storage/TicketArtifacts.ts';
 
 export const JOB_ARTIFACT_FOLDER_NAME = 'hand-over';
+
+/** The session writes the folder, so a file it swaps for a link after the listing is refused at the open, not followed. */
+const READ_WITHOUT_FOLLOWING_A_LINK = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
+
+interface FolderIdentity {
+  device: number;
+  inode:  number;
+}
 
 function artifactFolderOf(hatchDirectory: string): string {
   return join(hatchDirectory, JOB_ARTIFACT_FOLDER_NAME);
@@ -29,8 +42,19 @@ function makeArtifactFolder(hatchDirectory: string): string {
   return folder;
 }
 
-/** The folder's own files with their sizes; a folder that is not there holds none. */
-function filesWithSizesIn(folder: string): { sized: FolderFileSize[]; unreadable: string[] } {
+/** `null` for a folder that is not there or is a link: a linked folder holds no file forge reads. */
+function folderIdentityOf(folder: string): FolderIdentity | null {
+  try {
+    const facts = lstatSync(folder);
+    return facts.isDirectory() && !facts.isSymbolicLink() ? { device: facts.dev, inode: facts.ino } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The folder's own regular files with their sizes; a link is named as unreadable and never followed. */
+function listingOf(folder: string): { sized: FolderFileSize[]; unreadable: string[] } {
+  if (folderIdentityOf(folder) === null) return { sized: [], unreadable: [] };
   let fileNames: string[];
   try {
     fileNames = readdirSync(folder).sort();
@@ -41,8 +65,9 @@ function filesWithSizesIn(folder: string): { sized: FolderFileSize[]; unreadable
   const unreadable: string[] = [];
   for (const fileName of fileNames) {
     try {
-      const facts = statSync(join(folder, fileName));
-      if (facts.isFile()) sized.push({ fileName, byteCount: facts.size });
+      const facts = lstatSync(join(folder, fileName));
+      if (facts.isSymbolicLink()) unreadable.push(fileName);
+      else if (facts.isFile()) sized.push({ fileName, byteCount: facts.size });
     } catch {
       unreadable.push(fileName);
     }
@@ -50,35 +75,73 @@ function filesWithSizesIn(folder: string): { sized: FolderFileSize[]; unreadable
   return { sized, unreadable };
 }
 
-/** Every file read and hashed; one larger than forge stores is only measured, and never read. */
-function handedOverFolderOf(folder: string): HandedOverFolder {
-  const { sized, unreadable } = filesWithSizesIn(folder);
-  const files: HandedOverArtifact[] = [];
-  const tooLarge: FolderFileSize[] = [];
-  for (const file of sized) {
-    if (file.byteCount > LARGEST_STORED_FILE_BYTES) {
-      tooLarge.push(file);
-      continue;
-    }
-    try {
-      const content = new Uint8Array(readFileSync(join(folder, file.fileName)));
-      files.push({
-        fileName: file.fileName, version: ArtifactVersionUtil.versionOf(content), byteCount: content.byteLength, content
-      });
-    } catch {
-      unreadable.push(file.fileName);
-    }
+/** One regular file read and hashed through a descriptor that refuses a link; `null` when it cannot be, or grew past what forge stores. */
+function ownFileOf(folder: string, fileName: string): HandedOverArtifact | null {
+  let descriptor: number;
+  try {
+    descriptor = openSync(join(folder, fileName), READ_WITHOUT_FOLLOWING_A_LINK);
+  } catch {
+    return null;
   }
-  return { files, tooLarge, unreadable };
+  try {
+    const facts = fstatSync(descriptor);
+    if (!facts.isFile() || facts.size > LARGEST_STORED_FILE_BYTES) return null;
+    const content = new Uint8Array(readFileSync(descriptor));
+    return {
+      fileName, version: ArtifactVersionUtil.versionOf(content), byteCount: content.byteLength, content
+    };
+  } catch {
+    return null;
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+/** A folder swapped for another while it was read gives nothing read: every named file is then unreadable. */
+function filesReaderOf(folder: string): ReadFolderFiles {
+  return (fileNames) => {
+    const before = folderIdentityOf(folder);
+    const read = fileNames.map((fileName) => ({ fileName, file: before === null ? null : ownFileOf(folder, fileName) }));
+    const after = folderIdentityOf(folder);
+    if (before === null || after === null || before.device !== after.device || before.inode !== after.inode) {
+      return { files: [], unreadable: [...fileNames] };
+    }
+    return {
+      files:      read.flatMap((each) => (each.file === null ? [] : [each.file])),
+      unreadable: read.flatMap((each) => (each.file === null ? [each.fileName] : [])),
+    };
+  };
+}
+
+/** The folder listed with its sizes and no file read yet; a file larger than forge stores is only ever measured. */
+function handedOverFolderOf(folder: string): HandedOverFolder {
+  const { sized, unreadable } = listingOf(folder);
+  return {
+    listed:   sized.filter((file) => file.byteCount <= LARGEST_STORED_FILE_BYTES),
+    tooLarge: sized.filter((file) => file.byteCount > LARGEST_STORED_FILE_BYTES),
+    unreadable,
+    read:     filesReaderOf(folder),
+  };
 }
 
 /** The folder's files larger than forge stores, as a run's end reads them. */
 function tooLargeFileNamesIn(folder: string): string[] {
-  return filesWithSizesIn(folder).sized.filter((file) => file.byteCount > LARGEST_STORED_FILE_BYTES).map((file) => file.fileName);
+  return handedOverFolderOf(folder).tooLarge.map((file) => file.fileName);
+}
+
+/**
+ * A resumed session runs under a new job, so in a new folder: the files of the folder it worked in are copied in, and its next hand-over
+ * still holds them. A file the new folder already holds is kept.
+ */
+function carryOverFiles(fromFolder: string, toFolder: string): void {
+  const present = new Set(listingOf(toFolder).sized.map((file) => file.fileName));
+  const wanted  = handedOverFolderOf(fromFolder).listed.map((file) => file.fileName).filter((fileName) => !present.has(fileName));
+  for (const file of filesReaderOf(fromFolder)(wanted).files) writeFileSync(join(toFolder, file.fileName), file.content, { flag: 'wx' });
 }
 
 export const JobArtifactFolder = Object.freeze({
   artifactFolderOf,
+  carryOverFiles,
   handedOverFolderOf,
   makeArtifactFolder,
   tooLargeFileNamesIn,

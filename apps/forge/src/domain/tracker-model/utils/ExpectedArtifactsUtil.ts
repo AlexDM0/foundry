@@ -1,7 +1,7 @@
 /**
  * What a run is expected to deliver, and what it still owes when it ends: an entry of its row's Delivers that holds fewer current files of
- * that row than it expects, or a file that matches an entry but is larger than forge stores. An agent's run and a script hook's end are
- * judged by the same function.
+ * that row than it expects, or a file that matches an entry but is larger than forge stores. An agent's run is judged by it, and a
+ * script hook's end is to be judged by the same function.
  */
 import type { JobRole }                from '../@types/Job.ts';
 import type { DeliversEntry, StepKey } from '../@types/Pipeline.ts';
@@ -27,7 +27,7 @@ export interface RunEndShortfall {
   tooLarge: readonly string[];
 }
 
-/** The row's files whose current entry is a version it delivered: what the record holds of the run's hand-overs. */
+/** The row's files whose current entry is a version it delivered: what the record holds of its hand-overs, and what a later one withdraws. */
 function currentFilesOfRow(record: Readonly<TicketRecord> | null, rowId: string): string[] {
   if (record === null) return [];
   const fileNames = [...new Set(record.entries.flatMap((entry) => (entry.entry === 'artifact-version' && entry.deliveredBy.rowId === rowId ? [entry.fileName] : [])))];
@@ -51,6 +51,7 @@ function shortfallIsNone(shortfall: RunEndShortfall): boolean {
 }
 
 export const ExpectedArtifactsUtil = Object.freeze({
+  currentFilesOfRow,
   deliveringRowOfRole,
   shortfallAtRunEndOf,
   shortfallIsNone,

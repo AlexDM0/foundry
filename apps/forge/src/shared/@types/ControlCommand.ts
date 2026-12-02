@@ -123,7 +123,7 @@ export type ControlCommand =
   /** User's new text of one of a ticket's files, while the file is at its step. */
   | { kind: 'artifact-edit'; ticketReference: string; fileName: string; text: string }
   /**
-   * A worker hands over what its job folder holds; it names no file. `jobId` is stamped by `Bouncer`, and the folder is read before the
+   * A worker hands over what its job folder holds; it names no file. `jobId` is stamped by `Bouncer`, and the folder is listed before the
    * hold into the context's `handedOverFolder`.
    */
   | { kind: 'artifact-hand-over'; jobId?: string }

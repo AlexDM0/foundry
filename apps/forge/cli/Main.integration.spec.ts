@@ -55,7 +55,7 @@ describe('a tracker whose installed files are of another install version, under 
 
       expect(result.exitCode, result.standardError).toBe(0);
       expect(otherFileNames).toEqual([]);
-      expect(request.hatchFormatVersion).toBe(1);
+      expect(request.hatchFormatVersion).toBe(2);
       expect(result.standardOutput.trim()).toBe(`queued ${request.requestId}`);
       expect(existsSync(installedFilePathsIn(trackedDirectory).installManifest)).toBe(false);
     } finally {

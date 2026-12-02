@@ -263,6 +263,17 @@ function deliveredFilesSentenceOf(handOver: HandOverFacts | undefined): string {
   return `Your step delivers these files, where \`*\` stands for any characters: ${entries.join(', ')}.`;
 }
 
+/**
+ * A resumed session runs under a new job with a new folder, which holds its earlier folder's files: the first line names it. Nothing for a
+ * step that delivers no file.
+ */
+function resumedFolderLinesOf(facts: JobLaunchFacts): string {
+  const { handOver } = facts;
+  if (handOver === undefined || handOver.delivers.length === 0) return '';
+  return `\n\nYour job folder is now \`${handOver.artifactFolder}\`; it holds the files of your earlier folder. Keep the files your step`
+    + ` delivers there, and run \`${PRODUCT_NAMES.PROGRAM} artifact hand-over\` again before you end.`;
+}
+
 /** The fills of the hand-over a builder's and a reviewer's brief name. */
 function handOverFillsOf(facts: JobLaunchFacts): Record<string, string> {
   return { deliveredFiles: deliveredFilesSentenceOf(facts.handOver), artifactFolder: facts.handOver?.artifactFolder ?? '' };
@@ -576,13 +587,13 @@ function launchTextOf(job: Readonly<Job>, unfilledFacts: JobLaunchFacts, promptF
   const answers = outlivedAnswersLinesOf(facts.outlivedAnswers);
   if (job.kind === 'review' && ticket !== undefined) {
     const reviewFindings = facts.reviewFindings ?? null;
-    if (reviewFindings !== null) return { firstMessage: reviewFixMessageOf(ticket.id, reviewFindings) + answers, roleBrief };
+    if (reviewFindings !== null) return { firstMessage: reviewFixMessageOf(ticket.id, reviewFindings) + resumedFolderLinesOf(facts) + answers, roleBrief };
     const mergeApprovalStep = facts.mergeApprovalIsOn === true && job.target !== null ? mergeApprovalStepOf(job.target, ticket.branch) : '';
     return { firstMessage: reviewerInstructionsOf(job, ticket, facts, mergeApprovalStep) + answers, roleBrief };
   }
   if (job.kind !== 'build' || ticket === undefined) return { firstMessage: `Job ${job.id}: work as the ${job.role ?? job.kind} on ${subject}, attempt ${job.attempt}.`, roleBrief };
   const targetCatchUp = facts.targetCatchUp ?? null;
-  if (targetCatchUp !== null) return { firstMessage: targetCatchUpMessageOf(ticket.id, targetCatchUp) + answers, roleBrief };
+  if (targetCatchUp !== null) return { firstMessage: targetCatchUpMessageOf(ticket.id, targetCatchUp) + resumedFolderLinesOf(facts) + answers, roleBrief };
   return { firstMessage: builderInstructionsOf(job, ticket, facts) + answers, roleBrief };
 }
 

@@ -31,6 +31,7 @@ export interface AppliedPipelineBoardContents {
   pipelineRecords?:      StoredPipelineRecords;
   ticketRecordReadings?: ReadonlyMap<string, TicketRecordReading>;
   jobs?:                 Job[];
+  storedLogRecords?:     LogRecord[];
 }
 
 export function boardWithAppliedVersions(versions: readonly PipelineVersionRecord[], contents: AppliedPipelineBoardContents = {}): AppliedPipelineBoard {
@@ -51,6 +52,7 @@ export function boardWithAppliedVersions(versions: readonly PipelineVersionRecor
     logger:  createLogger((record) => records.push(record)),
     pipelineRecords,
     ...(contents.ticketRecordReadings === undefined ? {} : { ticketRecordReadings: contents.ticketRecordReadings }),
+    ...(contents.storedLogRecords === undefined ? {} : { storedLogRecords: contents.storedLogRecords }),
   });
   return { board, records };
 }

@@ -20,3 +20,25 @@ needed it; each item says why. Every change passes with 2.E's merge.
 7. Not changed: the docblocks of `lines/2-D-unowned.md` item 6 (`FailedPassUtil.ts`, `QUESTIONS_SECTION_HEADING`,
    `ReviewBars.ts`, `TargetCatchUps.ts`, `BuildJobPass.ts`); 2.E touched none of those files. Proposed owner: the
    package that next changes each file.
+8. `src/adapters/utils/RefusalDocumentUtil.ts` (the `hand-over-without-job` case) and
+   `src/adapters/utils/OperationRefusalWordingUtil.boardRefusal.spec.ts`: the new refusals worded. Proposed owner: the
+   refusal wording's owner of each group.
+9. The docs of `lines/2-F-unowned.md` item 4, which the cut gave no package: `docs/cli.md`, `docs/glossary.md`,
+   `docs/concepts/overview.md`, `docs/concepts/ticket-lifecycle.md`, `docs/operations/runbook.md`,
+   `docs/reference/refusals.md` and `docs/development/architecture-tests-and-testing.md`, changed to the hand-over and
+   the review that stays with its reviewer. Open: the figures `docs/figures/ticket-lifecycle/happy-path.png` and
+   `ways-back.png` still draw the Handoff and the review that goes back to the builder; their alt text is right.
+   Proposed owner: whoever next renders the docs' figures. Also open: the document agents' job folder, hand-over and
+   V21, with `DocumentAgentPrompt.md` (run-readings, 2.E). Proposed owner: the package that moves the spec and plan
+   onto the port (`lines/2-D-unowned.md` item 8), with 6.A for the prompt.
+10. Open: the log's hand-over record with `madeFrom` (2A sections 3.14 and 6.5); nothing logs a hand-over yet. Proposed
+    owner: the taker of `lines/2-D-unowned.md` item 8, which owns the record's type.
+11. Round 1 of review: `src/domain/tracker-model/TicketArtifactMoves.ts` (2.D's) takes the row's current files from
+    `ExpectedArtifactsUtil.currentFilesOfRow`, one function with the run's end; `src/adapters/hatch/@types/HatchFormat.ts`
+    and `constants/HatchFormatVersion.ts` raise the format to 2, with the specs that name it (`cli/Main.integration.spec.ts`,
+    `cli/hephaestus/HephaestusDocumentAgents.spec.ts`, `cli/hephaestus/HephaestusDrivePass.spec.ts`,
+    `src/adapters/hatch/utils/HatchFormatUtil.spec.ts`,
+    `src/services/hephaestus/DocumentAgentSessions.spec.ts`, `src/services/hephaestus/CrashMatrix.integration.spec.ts`,
+    `src/services/hephaestus/HatchInbox.documentAgents.spec.ts`); `src/testing/AppliedPipelineBoard.ts` takes stored log
+    records; `docs/concepts/ticket-lifecycle.md` and `docs/operations/runbook.md` lose their last Handoff and review
+    section. Proposed owner: as items 1, 6 and 9.

@@ -18,6 +18,7 @@ import type { BoardRecords }                                                    
 import { BoardRefusal }                                                         from './BoardRefusal.ts';
 import { ArtifactStepUtil, type ArtifactStepStanding, type TicketPipelineView } from './utils/ArtifactStepUtil.ts';
 import { DeliversMatchingUtil, type HandOverMatching }                          from './utils/DeliversMatchingUtil.ts';
+import { ExpectedArtifactsUtil }                                                from './utils/ExpectedArtifactsUtil.ts';
 import { PipelineDefinitionUtil }                                               from './utils/PipelineDefinitionUtil.ts';
 
 /** One file of a hand-over, read and hashed before the change: the Board never reads a file. */
@@ -146,7 +147,8 @@ export class TicketArtifactMoves {
       });
     }
     const handedOverNames = matching.matched.map((file) => file.fileName);
-    const withdrawn = this.currentFilesOfRow(record, rowId).filter((fileName) => !handedOverNames.some((name) => DeliversMatchingUtil.namesAreOne(name, fileName)));
+    const handsOver = (fileName: string): boolean => handedOverNames.some((name) => DeliversMatchingUtil.namesAreOne(name, fileName));
+    const withdrawn = ExpectedArtifactsUtil.currentFilesOfRow(record, rowId).filter((fileName) => !handsOver(fileName));
     for (const fileName of withdrawn) {
       this.records.recordStandingWhenQueued(ticketId, fileName, this.standingOfFile(ticketId, fileName).standing);
       const withdrawal: ArtifactWithdrawalEntry = {
@@ -156,12 +158,6 @@ export class TicketArtifactMoves {
     }
     this.records.queueArtifactWrites(ticketId, versions, entries);
     return { matching, stored: versions.map((version) => version.fileName), withdrawn };
-  }
-
-  /** The files whose current entry is a version the row delivered. */
-  private currentFilesOfRow(record: Readonly<TicketRecord>, rowId: string): string[] {
-    const fileNames = [...new Set(record.entries.flatMap((entry) => (entry.entry === 'artifact-version' && entry.deliveredBy.rowId === rowId ? [entry.fileName] : [])))];
-    return fileNames.filter((fileName) => ArtifactStepUtil.currentEntryOf(record, fileName)?.entry === 'artifact-version');
   }
 
   /** User's edit of one file, at its step only: a new version stamped by the person at the file's delivering row. */

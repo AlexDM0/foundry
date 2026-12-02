@@ -33,7 +33,7 @@ export interface PendingHatchRequest {
   jobId:             string;
   requestId:         string;
   reading:           HatchRequestReading;
-  /** A hand-over's job folder, read and hashed before the hold; absent for every other request. */
+  /** A hand-over's job folder, listed before the hold; absent for every other request. */
   handedOverFolder?: HandedOverFolder;
 }
 

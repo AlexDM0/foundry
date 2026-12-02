@@ -238,12 +238,38 @@ function launchFactsOf(
   };
 }
 
-/** The folder is made here, at launch, so the first message names a folder that is there. */
+/**
+ * The job whose session this job carries on: the newest of its kind and ticket that ended before it launched, as the session's owner is
+ * read; `null` for a job that starts a session of its own.
+ */
+function sessionPredecessorJobIdOf(logRecords: readonly LogRecord[], job: Readonly<Job>): string | null {
+  if (JobResumption.sessionOwnerJobIdOf(logRecords, job) === job.id) return null;
+  const jobsOfItsKind = new Set<string>();
+  let newestEndedJobId: string | null = null;
+  for (const record of logRecords) {
+    if (record.kind === 'job-launched' && record.jobId === job.id) return newestEndedJobId;
+    if (record.kind === 'job-launched' && record.fields.kind === job.kind && record.fields.ticketIds.some((ticketId) => job.ticketIds.includes(ticketId))) {
+      jobsOfItsKind.add(record.jobId);
+    }
+    if (record.kind === 'job-ended' && jobsOfItsKind.has(record.jobId)) newestEndedJobId = record.jobId;
+  }
+  return newestEndedJobId;
+}
+
+/**
+ * The folder is made here, at launch, so the first message names a folder that is there. A resumed session gets the files of the folder it
+ * worked in, so a hand-over from its new folder withdraws nothing it delivered before.
+ */
 function handOverFactsOf(board: Board, request: LaunchFactsSource, job: Readonly<Job>): { handOver?: HandOverFacts } {
   const rowId    = ExpectedArtifactsUtil.deliveringRowOfRole(job.role);
   const ticketId = job.ticketIds[0];
   if (rowId === null || ticketId === undefined) return {};
-  const artifactFolder = JobArtifactFolder.makeArtifactFolder(HatchInbox.hatchDirectoryOf(request.workspace.rootDirectory, job.id));
+  const { rootDirectory } = request.workspace;
+  const artifactFolder = JobArtifactFolder.makeArtifactFolder(HatchInbox.hatchDirectoryOf(rootDirectory, job.id));
+  const predecessorJobId = sessionPredecessorJobIdOf(board.logRecordsSoFar(), job);
+  if (predecessorJobId !== null) {
+    JobArtifactFolder.carryOverFiles(JobArtifactFolder.artifactFolderOf(HatchInbox.hatchDirectoryOf(rootDirectory, predecessorJobId)), artifactFolder);
+  }
   return { handOver: { artifactFolder, delivers: ArtifactStepUtil.deliversOfRow(board.ticketPipelineViewOf(ticketId), rowId) } };
 }
 
@@ -253,4 +279,5 @@ export const LaunchFacts = Object.freeze({
   launchFactsOf,
   outlivedAnswersOf,
   reviewFindingsOf,
+  sessionPredecessorJobIdOf,
 });

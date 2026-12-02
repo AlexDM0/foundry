@@ -435,11 +435,13 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   ticket's next job of that kind in its first message (`docs/cli.md`, "A build job").
 - A ticket's file changes only at its step: by its step's hand-over or by User's `artifact edit` (`artifact-edit`),
   never relayed from a job. A builder or reviewer hands over with `artifact hand-over` (`artifact-hand-over`), which
-  names no file: Hephaestus reads and hashes the job folder `<hatch>/hand-over/` before its hold
-  (`JobArtifactFolder.ts`), passes it to the applier through `ControlContext.handedOverFolder`, and the Board matches
-  it against the step's Delivers. The answer travels in the Hatch reply; a run that ends short of an expected file or
-  with one too large fails Customs V21 (`ExpectedArtifactsUtil.shortfallAtRunEndOf`, the one function a script hook's
-  end calls too).
+  names no file: Hephaestus lists the job folder `<hatch>/hand-over/` before its hold (`JobArtifactFolder.ts`), never
+  following a link, and passes it to the applier through `ControlContext.handedOverFolder`; the applier reads and hashes
+  only the files that match the step's Delivers, and the Board matches them. A resumed session's new folder gets the
+  files of the folder it worked in at launch. The answer travels in the Hatch reply; a run that ends short of an
+  expected file or with one too large fails Customs V21 (`ExpectedArtifactsUtil.shortfallAtRunEndOf`, the function a
+  script hook's end is to call too). While the ticket is held the job waits in Customs; once the record is usable,
+  a run that was held hands its folder over before it is judged.
 - A review that does not hold stays with its reviewer: the ticket stays in review and the next review job of the round
   carries on that reviewer's session with the items and findings of its review record. Only a review whose branch could
   not be brought up to the target goes back to the builder. The two by-hand review bars take their round from the log:

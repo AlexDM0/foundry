@@ -423,7 +423,7 @@ describe('a turn end whose snapshot fails Customs', () => {
       reason: 'document-snapshot-touched', ticketId: '004', document: 'spec', jobId: 'J9', checks: ['V16']
     };
     expect(replies.map((reply) => reply.reply)).toEqual([{
-      hatchFormatVersion: 1, requestId: 'R1', outcome: 'refused', status: 'refused', detail: { kind: 'board-refusal', boardRefusal: refusal }
+      hatchFormatVersion: 2, requestId: 'R1', outcome: 'refused', status: 'refused', detail: { kind: 'board-refusal', boardRefusal: refusal }
     }]);
     expect(fixture.records.filter((record) => record.kind === 'ticket-document-snapshot-touched')).toEqual([{
       kind: 'ticket-document-snapshot-touched', ticketId: '004', fields: { document: 'spec', jobId: 'J9', checks: ['V16'] }, at: AT

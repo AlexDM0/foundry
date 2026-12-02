@@ -1,6 +1,6 @@
 /**
  * The artifact kinds of the control contract: User's edit of one of a ticket's files, and a worker's hand-over of its job folder, which
- * Hephaestus read and hashed before the hold. The Board matches, refuses and queues; nothing here reads a file.
+ * Hephaestus listed before the hold. The Board matches, refuses and queues; a hand-over reads only the files that match its row.
  */
 import type { LogRecord }                                        from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Ticket }                                           from '../../domain/tracker-model/@types/Ticket.ts';
@@ -50,34 +50,38 @@ function editArtifact(command: CommandOf<'artifact-edit'>, change: BoardTransact
 }
 
 /** A too-large file the answer names: one that matches no entry is a working file, as any other that matches none. */
-function answerOf(recorded: ArtifactHandOverRecorded, folder: HandedOverFolder, tooLarge: readonly FolderFileSize[], tooLargeIgnored: readonly string[]): HandOverAnswer {
+function answerOf(recorded: ArtifactHandOverRecorded, unread: { tooLarge: readonly FolderFileSize[]; ignored: readonly string[]; unreadable: readonly string[] }): HandOverAnswer {
   const { matching } = recorded;
-  const coveredByTooLarge = (entryName: string): boolean => tooLarge.some((file) => DeliversMatchingUtil.patternMatches(entryName, file.fileName));
+  const coveredByTooLarge = (entryName: string): boolean => unread.tooLarge.some((file) => DeliversMatchingUtil.patternMatches(entryName, file.fileName));
   return {
     stored:     [...recorded.stored],
     unchanged:  matching.matched.map((file) => file.fileName).filter((fileName) => !recorded.stored.includes(fileName)),
     withdrawn:  [...recorded.withdrawn],
-    ignored:    [...matching.ignored, ...tooLargeIgnored].sort(),
+    ignored:    [...matching.ignored, ...unread.ignored].sort(),
     empty:      [...matching.empty],
     missing:    matching.missing.map((count) => count.entry.fileName).filter((entryName) => !coveredByTooLarge(entryName)),
     tooMany:    matching.tooMany.map((count) => count.entry.fileName),
-    tooLarge:   [...tooLarge],
-    unreadable: [...folder.unreadable],
+    tooLarge:   [...unread.tooLarge],
+    unreadable: [...unread.unreadable].sort(),
   };
 }
 
-/** The job and its folder come from Hephaestus: the Bouncer stamps the job, and the hold's context carries the folder it read. */
-function handOver(command: CommandOf<'artifact-hand-over'>, change: BoardTransaction, context: ControlContext): ArtifactHandedOver {
-  const folder = context.handedOverFolder;
-  const job    = command.jobId === undefined ? undefined : change.board.jobById(command.jobId);
+/**
+ * A job's hand-over of its listed folder: only the files that match its row's Delivers are read, in the hold and before the Board's change,
+ * so a working file of any size costs nothing. Hephaestus's own hand-over at a run's end, after its ticket was held, takes it too.
+ */
+function handOverJobFolder(change: BoardTransaction, jobId: string | undefined, folder: HandedOverFolder | undefined): ArtifactHandedOver {
+  const job    = jobId === undefined ? undefined : change.board.jobById(jobId);
   const rowId  = job === undefined ? null : ExpectedArtifactsUtil.deliveringRowOfRole(job.role);
   const ticketId = job?.ticketIds[0];
   if (folder === undefined || job === undefined || rowId === null || ticketId === undefined) {
     throw new OperationRefusal('refused', { kind: 'hand-over-without-job' });
   }
   const delivers = ArtifactStepUtil.deliversOfRow(change.board.ticketPipelineViewOf(ticketId), rowId);
-  const tooLarge = folder.tooLarge.filter((file) => DeliversMatchingUtil.entryIndexOfFile(delivers, file.fileName) !== null);
-  const tooLargeIgnored = folder.tooLarge.filter((file) => !tooLarge.includes(file)).map((file) => file.fileName);
+  const matchesAnEntry = (file: FolderFileSize): boolean => DeliversMatchingUtil.entryIndexOfFile(delivers, file.fileName) !== null;
+  const tooLarge = folder.tooLarge.filter(matchesAnEntry);
+  const ignored  = [...folder.listed, ...folder.tooLarge].filter((file) => !matchesAnEntry(file)).map((file) => file.fileName);
+  const read = folder.read(folder.listed.filter(matchesAnEntry).map((file) => file.fileName));
   const runIdentity = `${job.id}/${job.childInstance}`;
   const recorded = change.board.recordArtifactHandOver({
     ticketId,
@@ -86,15 +90,22 @@ function handOver(command: CommandOf<'artifact-hand-over'>, change: BoardTransac
       kind: 'agent', rowId, runIdentity, jobId: job.id
     },
     runIdentity,
-    files: folder.files,
+    files: read.files,
   }, change.at);
   return {
     ticket:   ticketOf(change, ticketId),
-    handOver: answerOf(recorded, folder, tooLarge, tooLargeIgnored),
+    handOver: answerOf(recorded, { tooLarge, ignored, unreadable: [...folder.unreadable, ...read.unreadable] }),
     changed:  recorded.stored.length > 0 || recorded.withdrawn.length > 0,
     logged:   [],
   };
 }
+
+/** The job and its folder come from Hephaestus: the Bouncer stamps the job, and the hold's context carries the folder it listed. */
+function handOver(command: CommandOf<'artifact-hand-over'>, change: BoardTransaction, context: ControlContext): ArtifactHandedOver {
+  return handOverJobFolder(change, command.jobId, context.handedOverFolder);
+}
+
+export const ArtifactHandOvers = Object.freeze({ handOverJobFolder });
 
 export const ARTIFACT_CONTROLS = {
   'artifact-edit':      editArtifact,

@@ -1,5 +1,5 @@
 /**
- * A worker's hand-over of its job folder: what Hephaestus read from the folder before the hold, and the answer the worker gets back. The
+ * A worker's hand-over of its job folder: the folder as Hephaestus listed it before the hold, and the answer the worker gets back. The
  * answer is plain JSON, so it travels in the Hatch's reply.
  */
 import type { HandedOverArtifact } from '../../domain/tracker-model/TicketArtifactMoves.ts';
@@ -9,12 +9,20 @@ export interface FolderFileSize {
   byteCount: number;
 }
 
-/** The job folder's files, each read and hashed; a file larger than forge stores is only measured. */
+/** Reads and hashes the named files of the folder; a file that cannot be read, or is a link, is named unreadable. */
+export type ReadFolderFiles = (fileNames: readonly string[]) => { files: HandedOverArtifact[]; unreadable: string[] };
+
+/**
+ * The job folder listed before the hold, no file read: the hand-over reads only the files that match its row's Delivers, so a working
+ * file is never read. A file larger than forge stores is only measured.
+ */
 export interface HandedOverFolder {
-  files:      readonly HandedOverArtifact[];
+  /** The folder's own regular files that forge can store, with their sizes. */
+  listed:     readonly FolderFileSize[];
   tooLarge:   readonly FolderFileSize[];
-  /** Files the folder lists that could not be read. */
+  /** Entries that could not be listed, and links, which are never followed. */
   unreadable: readonly string[];
+  read:       ReadFolderFiles;
 }
 
 /** What a hand-over did, by file name: what the worker can still repair is `missing`, `empty`, `tooLarge` and `tooMany`. */

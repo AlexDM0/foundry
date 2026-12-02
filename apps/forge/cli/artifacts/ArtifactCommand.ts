@@ -7,9 +7,11 @@ import { resolve }      from 'node:path';
 
 import { TicketJsonUtil }                                   from '../../src/adapters/utils/TicketJsonUtil.ts';
 import { requireWorkspace }                                 from '../../src/services/tracker/Workspace.ts';
+import type { HandOverAnswer }                              from '../../src/shared/@types/ArtifactHandOver.ts';
 import type { ControlCommandOf }                            from '../../src/shared/@types/ControlCommand.ts';
 import { OperationRefusal }                                 from '../../src/shared/OperationRefusal.ts';
 import { PRODUCT_NAMES }                                    from '../../src/shared/constants/ProductNames.ts';
+import { JsonTextUtil }                                     from '../../src/shared/utils/JsonTextUtil.ts';
 import { applyCommandOfVerb }                               from '../ApplyCommandOfVerb.ts';
 import type { CommandContext }                              from '../CommandContext.ts';
 import type { CommandHandler }                              from '../CommandHandler.ts';
@@ -18,6 +20,7 @@ import { requirePipedStandardInput, STANDARD_INPUT_MARKER } from '../PipedStanda
 import { suppliedTextOf }                                   from '../SuppliedText.ts';
 import type { ArgumentParser }                              from '../arguments/ArgumentParser.ts';
 import { OutputUtil }                                       from '../utils/OutputUtil.ts';
+import { handOverAnswerTextOf }                             from './HandOverAnswerWording.ts';
 
 export const ARTIFACT_USAGE = `${PRODUCT_NAMES.PROGRAM} artifact edit <ticket> <file name> (--file <path|-> | --text <text>) [--json]`
   + ` | ${PRODUCT_NAMES.PROGRAM} artifact hand-over [--json]`;
@@ -68,11 +71,12 @@ async function editArtifact(commandArguments: ArgumentParser, context: CommandCo
   OutputUtil.printEntity(commandArguments, context, { ...TicketJsonUtil.ticketAsJson(edited.ticket), fileName, changed: edited.changed }, sentence);
 }
 
-/** Outside a job there is no folder to hand over, so it is refused before any lock is taken. */
+/** Outside a job there is no folder to hand over, so it is refused before any lock is taken. `--json` prints the answer as JSON. */
 async function handOver(commandArguments: ArgumentParser, context: CommandContext): Promise<void> {
   commandArguments.rejectUnknownOptions(['json'], ARTIFACT_USAGE);
   commandArguments.rejectExtraPositionals(1, ARTIFACT_USAGE);
-  await hatchWhenUnderJob(context, { kind: 'artifact-hand-over' });
+  const wording = commandArguments.flag('json') ? (answer: HandOverAnswer): string => JsonTextUtil.indentedTextOf(answer) : handOverAnswerTextOf;
+  await hatchWhenUnderJob(context, { kind: 'artifact-hand-over' }, wording);
   throw new OperationRefusal('refused', { kind: 'hand-over-without-job' });
 }
 

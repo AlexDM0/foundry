@@ -271,7 +271,7 @@ describeWhenGitIsRecorded('relayed verbs', () => {
 
     const [request, ...others] = requestsWritten();
     expect(others).toEqual([]);
-    expect(request?.hatchFormatVersion).toBe(1);
+    expect(request?.hatchFormatVersion).toBe(2);
     expect(request?.command.kind).toBe(kind);
     expect(context.outputText()).toBe(`queued ${request?.requestId}`);
     expect(progressFileText()).toBe(progressBefore);
@@ -338,12 +338,14 @@ describeWhenGitIsRecorded('read-only and refused verbs', () => {
 });
 
 describeWhenGitIsRecorded('the reply of Hephaestus', () => {
-  async function runAnswering(reply: (requestId: string) => object): Promise<{ exitCode: number; context: CapturedCommandContext }> {
+  async function runAnswering(
+    reply: (requestId: string) => object, commandArguments: readonly string[] = ARGUMENTS_OF_KIND['ticket-add'],
+  ): Promise<{ exitCode: number; context: CapturedCommandContext }> {
     const context  = jobContext(100);
-    const running  = runCommandLine(ARGUMENTS_OF_KIND['ticket-add'], context);
+    const running  = runCommandLine([...commandArguments], context);
     const requestId = await firstValueOf(() => requestsWritten()[0]?.requestId, 'the command writing its request');
     mkdirSync(join(hatchDirectory, 'replies'), { recursive: true });
-    writeFileSync(join(hatchDirectory, 'replies', `${requestId}.json`), JSON.stringify({ hatchFormatVersion: 1, requestId, ...reply(requestId) }));
+    writeFileSync(join(hatchDirectory, 'replies', `${requestId}.json`), JSON.stringify({ hatchFormatVersion: 2, requestId, ...reply(requestId) }));
     return { exitCode: await running, context };
   }
 
@@ -358,6 +360,17 @@ describeWhenGitIsRecorded('the reply of Hephaestus', () => {
     const { exitCode, context } = await runAnswering(() => ({ outcome: 'refused', status: 'refused', detail }));
     expect(exitCode).toBe(1);
     expect(context.errorText()).toBe(OperationRefusalWordingUtil.messageOf(new OperationRefusal('refused', detail)));
+  });
+
+  test('a hand-over prints its answer after the done line, as prose or under --json as JSON', async () => {
+    const handOver = {
+      stored: ['summary.md'], unchanged: [], withdrawn: [], ignored: [], empty: [], missing: ['risks.md'], tooMany: [], tooLarge: [], unreadable: [],
+    };
+    const answered = (): object => ({ outcome: 'done', ticketIds: ['001'], handOver });
+    const prose = await runAnswering(answered, ['artifact', 'hand-over']);
+    expect(prose.context.outputText()).toContain('Stored: summary.md.\nMissing: risks.md.');
+    const json = await runAnswering(answered, ['artifact', 'hand-over', '--json']);
+    expect(JSON.parse(json.context.outputText().slice(json.context.outputText().indexOf('{')))).toEqual(handOver);
   });
 
   test('a reply that cannot be read is unrepaired at exit 2', async () => {

@@ -6,7 +6,7 @@ import type { HandOverAnswer }                                 from '../../../sh
 import type { ControlCommand }                                 from '../../../shared/@types/ControlCommand.ts';
 import type { OperationRefusalDetail, OperationRefusalStatus } from '../../../shared/OperationRefusal.ts';
 
-export type HatchFormatVersion = 1;
+export type HatchFormatVersion = 2;
 
 /** A ticket or epic body travels beside the command rather than inside it, read before relaying as a direct run reads it. */
 export interface HatchRequest {

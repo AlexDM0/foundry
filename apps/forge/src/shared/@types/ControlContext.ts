@@ -74,6 +74,6 @@ export interface ControlContext {
   trackMergeTicketWording?: TrackMergeTicketWording;
   /** Where the command came from, which a pipeline version records; absent is the command line, a relayed verb's too. */
   commandChannel?:          AppliedThrough;
-  /** A relayed hand-over's job folder, read and hashed before the hold; absent everywhere else, where a hand-over is refused. */
+  /** A relayed hand-over's job folder, listed before the hold; absent everywhere else, where a hand-over is refused. */
   handedOverFolder?:        HandedOverFolder;
 }
