@@ -9,8 +9,6 @@ import { gateDefinitionFixture, pipelineDefinitionFixture, prepareStepFixture } 
 import { GATE_PHASES }                                                          from '../@types/GatePhase.ts';
 import type { PipelineDefinition }                                              from '../@types/Pipeline.ts';
 import { PipelineDefinitionUtil }                                               from './PipelineDefinitionUtil.ts';
-import { PipelineFromDefinitionUtil }                                           from './PipelineFromDefinitionUtil.ts';
-import { PipelineUtil }                                                         from './PipelineUtil.ts';
 
 function withKeysReversed(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withKeysReversed);
@@ -94,11 +92,6 @@ describe('the default definition of a new board', () => {
 describe('the phase hash', () => {
   const definition = pipelineDefinitionFixture();
 
-  test('equals the hash today\'s pipeline gives the same prepare steps and gates in each phase', () => {
-    const bridged = PipelineFromDefinitionUtil.pipelineOf(definition, null);
-    for (const phase of GATE_PHASES) expect(PipelineDefinitionUtil.phaseHashOf(definition, phase)).toBe(PipelineUtil.phaseHashOf(bridged, phase));
-  });
-
   test('does not move with the ids of the gates and prepare steps, so a gate defined again unchanged stales no green', () => {
     const renumbered = editedDefinition((edited) => {
       edited.gates = edited.gates.map((gate, index) => ({ ...gate, gateId: index === 0 ? 'gate-7' : 'gate-8' }));
@@ -135,15 +128,6 @@ describe('the phase hash', () => {
       expect(PipelineDefinitionUtil.phaseHashOf(reaching, phase)).not.toBe(PipelineDefinitionUtil.phaseHashOf(definition, phase));
       expect(PipelineDefinitionUtil.phaseHashOf(otherDomain, phase)).not.toBe(PipelineDefinitionUtil.phaseHashOf(reaching, phase));
     }
-  });
-
-  test.each<[string, (definition: PipelineDefinition) => void]>([
-    ['a repeated gate name', (edited) => { edited.gates = edited.gates.map((gate) => ({ ...gate, name: 'Example lint' })); }],
-    ['a prepare step that reaches the network', (edited) => { edited.prepareSteps = [prepareStepFixture({ network: { kind: 'reaches', domains: ['registry.npmjs.org'] } })]; }],
-  ])('differs from the hash today\'s pipeline gives through the bridge with %s, so such a green goes stale once when its reader moves', (_edit, edit) => {
-    const edited = editedDefinition(edit);
-    const bridged = PipelineFromDefinitionUtil.pipelineOf(edited, null);
-    expect(PipelineDefinitionUtil.phaseHashOf(edited, 'merge')).not.toBe(PipelineUtil.phaseHashOf(bridged, 'merge'));
   });
 
   test('moves only in the phases that place a gate whose command changed', () => {

@@ -2,8 +2,6 @@
  * `pipeline.json` both ways: a written pipeline reads back whole and writes back byte for byte, an optional key only once set; an earlier
  * version is `older`, a file nobody could trust whole is `malformed` with one distinct reason per rule, and no file is `absent`.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join }                        from 'node:path';
 import {
   afterEach,
   beforeEach,
@@ -13,7 +11,9 @@ import {
 } from 'bun:test';
 import type { Pipeline }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
+import { StoredValueUtil }                                from '../utils/StoredValueUtil.ts';
 import { PipelineFile }                                   from './PipelineFile.ts';
+import type { PipelineReading }                           from './PipelineFile.ts';
 import { PipelineProblemWording }                         from './PipelineProblemWording.ts';
 
 const NO_PHASES = { build: [], review: [], merge: [] };
@@ -51,14 +51,13 @@ const EXAMPLE_PIPELINE: Pipeline = {
 
 let scratchDirectory = '';
 
-const pipelineFilePath = (): string => join(scratchDirectory, 'pipeline.json');
-
-function readingOfText(text: string): ReturnType<typeof PipelineFile.read> {
-  writeFileSync(pipelineFilePath(), text);
-  return PipelineFile.read(pipelineFilePath());
+/** A draft's text as the setup record holds it, parsed and read; text that is not JSON is malformed. */
+function readingOfText(text: string): PipelineReading {
+  const parsed = StoredValueUtil.parsedJsonOf(text);
+  return parsed.verdict === 'unparseable' ? { verdict: 'malformed', problem: parsed.problem } : PipelineFile.documentReadingOf(parsed.value);
 }
 
-function readingOf(document: unknown): ReturnType<typeof PipelineFile.read> {
+function readingOf(document: unknown): PipelineReading {
   return readingOfText(JSON.stringify(document));
 }
 
@@ -92,10 +91,6 @@ afterEach(() => {
 });
 
 describe('a readable pipeline', () => {
-  test('no file reads as absent', () => {
-    expect(PipelineFile.read(pipelineFilePath())).toEqual({ verdict: 'absent' });
-  });
-
   test('a written pipeline reads back whole, every optional key kept, and writes back byte for byte', () => {
     const contents = PipelineFile.contentsOf(EXAMPLE_PIPELINE);
     const reading  = readingOfText(contents);
@@ -103,7 +98,6 @@ describe('a readable pipeline', () => {
     expect(JSON.parse(contents)).toMatchObject({ version: 5, assistant: true, gates: [{}, { forgeOnly: true }] });
     expect(reading).toEqual({ verdict: 'readable', pipeline: EXAMPLE_PIPELINE });
     expect(reading.verdict === 'readable' ? PipelineFile.contentsOf(reading.pipeline) : '').toBe(contents);
-    expect(readFileSync(pipelineFilePath(), 'utf8')).toBe(contents);
   });
 
   test('the minimal pipeline is readable, written with version first and only the required keys', () => {

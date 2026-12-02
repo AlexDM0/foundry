@@ -25,7 +25,7 @@ import type { InterruptionCause, Job }                  from '../../domain/track
 import type { LogRecord }                               from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Pipeline }                                from '../../domain/tracker-model/@types/Pipeline.ts';
 import { appliedPipelineOf }                            from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
-import { PipelineUtil }                                 from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import { AppliedPipelineUtil }                          from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { branchNamesOf }                                from '../../shared/BranchNames.ts';
 import { LINE_TIME_BOUND_MILLISECONDS }                 from '../../shared/constants/HephaestusLimits.ts';
 import { PRODUCT_NAMES }                                from '../../shared/constants/ProductNames.ts';
@@ -324,7 +324,7 @@ describe('the gate-run manifest', () => {
     const writtenAtTheStart = readFileSync(jobFileOf(scene, 'gate-run.json'), 'utf8');
 
     expect(JSON.parse(writtenAtTheStart)).toEqual({
-      version: 1, phase: 'build', phaseHash: PipelineUtil.phaseHashOf(PIPELINE, 'build'), prepare: [], gates: PIPELINE.gates
+      version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: PIPELINE.gates
     });
 
     await gateOf(scene, 'build', [HEAD_ON_THE_START_TREE], AUDIT_ADDED_IN_FRONT);
@@ -341,7 +341,7 @@ describe('the gate-run manifest', () => {
     endStepExited(scene, 'gate-2', 0);
     const judged = await gateOf(scene, 'build', [HEAD_ON_THE_START_TREE, TRACKED_TREE_UNCHANGED], AUDIT_ADDED_IN_FRONT);
     expect(judged).toMatchObject({
-      verdict: 'judged', outcome: 'passed', ran: true, manifest: { phase: 'build', phaseHash: PipelineUtil.phaseHashOf(PIPELINE, 'build') }
+      verdict: 'judged', outcome: 'passed', ran: true, manifest: { phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build') }
     });
     expect(gateNamesOf(judged)).toEqual(['tests', 'lint']);
   });
@@ -368,7 +368,7 @@ describe('the gate-run manifest', () => {
     writeFileSync(jobFileOf(scene, 'gate-1-verdict.json'), keptVerdictOf('another-manifest'));
     expect(await gateOf(scene, 'build', [HEAD_ON_THE_START_TREE])).toMatchObject({ verdict: 'running', stepIndex: 0 });
 
-    writeFileSync(jobFileOf(scene, 'gate-1-verdict.json'), keptVerdictOf(PipelineUtil.phaseHashOf(PIPELINE, 'build')));
+    writeFileSync(jobFileOf(scene, 'gate-1-verdict.json'), keptVerdictOf(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build')));
     expect(await gateOf(scene, 'build', [HEAD_ON_THE_START_TREE])).toMatchObject({ verdict: 'running', stepIndex: 1 });
   });
 
@@ -377,7 +377,7 @@ describe('the gate-run manifest', () => {
     const unreadableManifests = [
       '{ "phase": "build" }\n',
       `${JSON.stringify({
-        version: 1, phase: 'build', phaseHash: PipelineUtil.phaseHashOf(PIPELINE, 'build'), prepare: [], gates: [gateWithANetworkText]
+        version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: [gateWithANetworkText]
       })}\n`,
     ];
     for (const unreadable of unreadableManifests) {
@@ -406,7 +406,7 @@ describe('the gate run\'s settlement', () => {
       kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
     }, SETTLED_AT);
     for (const state of ['preparing', 'running', 'in-customs', 'gating'] as const) board.moveJob(job.id, state, SETTLED_AT);
-    const manifest: GateRunManifest = { ...PipelineUtil.gateRunStampOf(PIPELINE, 'build'), prepare: [], gates: PIPELINE.gates };
+    const manifest: GateRunManifest = { ...AppliedPipelineUtil.gateRunStampOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: PIPELINE.gates };
     const scene = gatingScene();
     const change = { board, at: SETTLED_AT } as unknown as BoardTransaction;
 
@@ -476,7 +476,7 @@ describe('a gate\'s cache report', () => {
       version:     1,
       treeId:      running.treeId,
       phase:       'build',
-      phaseHash:   PipelineUtil.phaseHashOf(PIPELINE, 'build'),
+      phaseHash:   AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'),
       outcome:     'failed',
       output:      '',
       exitCode:    1,
@@ -503,7 +503,7 @@ describe('a gate\'s cache report', () => {
       kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
     }, SETTLED_AT);
     for (const state of ['preparing', 'running', 'in-customs', 'gating'] as const) board.moveJob(job.id, state, SETTLED_AT);
-    const manifest: GateRunManifest = { ...PipelineUtil.gateRunStampOf(PIPELINE, 'build'), prepare: [], gates: PIPELINE.gates };
+    const manifest: GateRunManifest = { ...AppliedPipelineUtil.gateRunStampOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: PIPELINE.gates };
     const cacheReports = [{ gateName: 'tests', cacheReport: 'partial' as const }, { gateName: 'lint', cacheReport: null }];
     const change = { board, at: SETTLED_AT } as unknown as BoardTransaction;
 

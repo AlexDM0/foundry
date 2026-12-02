@@ -14,8 +14,7 @@ import {
 import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen } from '../../testing/GreenQueue.ts';
 import { GATE_PHASES }                             from './@types/GatePhase.ts';
 import type { BranchTreeOf, MergeTargetOf }        from './AirlockClaims.ts';
-import { appliedPipelineShapeOf }                  from './testing/PipelineRecordsOfPipeline.ts';
-import { PipelineUtil }                            from './utils/PipelineUtil.ts';
+import { AppliedPipelineUtil }                     from './utils/AppliedPipelineUtil.ts';
 import { TicketLineUtil }                          from './utils/TicketLineUtil.ts';
 
 const AT = '2026-10-28T10:00:00+01:00';
@@ -56,12 +55,12 @@ describe('admitting only a current green to the Airlock', () => {
 describe('the phase of a green', () => {
   test('a gate run records its phase and that phase\'s hash on the row, and no pipeline removes both with the green', () => {
     const { board, progress } = queuedFixture();
-    const pipeline            = appliedPipelineShapeOf(board);
+    const pipeline            = board.appliedPipeline();
     if (pipeline === null) throw new Error('the fixture stores a pipeline');
-    expect(progress.tasks[0]).toMatchObject({ greenPhase: 'review', pipelineHash: PipelineUtil.phaseHashOf(pipeline, 'review'), greenTree: EXAMPLE_GREEN_TREE });
+    expect(progress.tasks[0]).toMatchObject({ greenPhase: 'review', pipelineHash: AppliedPipelineUtil.phaseHashOf(pipeline, 'review'), greenTree: EXAMPLE_GREEN_TREE });
 
     board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, board.gateRunStampOf('merge'), AT);
-    expect(progress.tasks[0]).toMatchObject({ greenPhase: 'merge', pipelineHash: PipelineUtil.phaseHashOf(pipeline, 'merge') });
+    expect(progress.tasks[0]).toMatchObject({ greenPhase: 'merge', pipelineHash: AppliedPipelineUtil.phaseHashOf(pipeline, 'merge') });
   });
 
   test('a gate run records the stamp it read at its start, so a pipeline reordered while it ran leaves its green not current', () => {

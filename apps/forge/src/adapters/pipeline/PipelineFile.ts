@@ -1,7 +1,7 @@
 /**
- * `pipeline.json` beside the progress file, in its one format: a file that cannot be mapped whole is `malformed` and one of an earlier
- * version, or one that still holds entities or proto-track gate sets, `older`, never a throw. A setup record's draft is read the same way.
- * Beside it, the validation of the record that replaces it: a stored definition with its issued identifiers, and the board settings.
+ * A setup record's draft, a pipeline in the shape it keeps: a document that cannot be mapped whole is `malformed` and one of an earlier
+ * version, or one that still holds entities or proto-track gate sets, `older`, never a throw. Beside it, the validation of the record: a
+ * stored definition with its issued identifiers, and the board settings.
  */
 import { posix, win32 } from 'node:path';
 
@@ -62,17 +62,12 @@ import { VocabularyUtil }         from '../../domain/tracker-model/utils/Vocabul
 import { JsonRecordUtil }         from '../../lib/json-record/JsonRecordUtil.ts';
 import { JsonTextUtil }           from '../../shared/utils/JsonTextUtil.ts';
 import { PathNestingUtil }        from '../../shared/utils/PathNestingUtil.ts';
-import { storedFileTextOf }       from '../StoredFileText.ts';
-import { StoredValueUtil }        from '../utils/StoredValueUtil.ts';
 
 export type PipelineReading =
   | { verdict: 'absent' }
   | { verdict: 'readable'; pipeline: Pipeline }
   | { verdict: 'older' }
   | { verdict: 'malformed'; problem: PipelineProblem };
-
-/** A stored file the board cannot use, which nothing writes over. */
-export type UnreadablePipelineReading = Extract<PipelineReading, { verdict: 'older' | 'malformed' }>;
 
 const PIPELINE_KEYS = [
   'version',
@@ -589,15 +584,6 @@ function documentReadingOf(document: unknown): PipelineReading {
   return readingOf(document);
 }
 
-function read(pipelineFilePath: string): PipelineReading {
-  const storedText = storedFileTextOf(pipelineFilePath);
-  if (storedText.verdict === 'absent') return storedText;
-  if (storedText.verdict === 'unreadable') return { verdict: 'malformed', problem: storedText.problem };
-  const parsedJson = StoredValueUtil.parsedJsonOf(storedText.text);
-  if (parsedJson.verdict === 'unparseable') return { verdict: 'malformed', problem: parsedJson.problem };
-  return documentReadingOf(parsedJson.value);
-}
-
 /** The document the pipeline is stored as. */
 function storedDocumentOf(pipeline: Readonly<Pipeline>): Record<string, unknown> {
   return JSON.parse(JSON.stringify(pipeline)) as Record<string, unknown>;
@@ -1047,7 +1033,6 @@ function boardSettingsReadingOf(document: unknown): BoardSettingsReading {
 }
 
 export const PipelineFile = Object.freeze({
-  read,
   contentsOf,
   documentReadingOf,
   storedDocumentOf,

@@ -26,12 +26,12 @@ export interface DefinitionBase {
   identifiersIssued: IssuedIdentifiers;
 }
 
-/** The names the bridge gave the base's gates and prepare steps, each to the id it stands for, so an unchanged row keeps its id. */
+/** The run names of the base's gates and prepare steps, each to the id it stands for, so an unchanged row keeps its id. */
 function rowsOfNamesHandedOn(base: Readonly<PipelineDefinition>): { gateOfNameHandedOn: Map<string, GateDefinition>; prepareStepOfNameHandedOn: Map<string, PrepareStep> } {
-  const bridged = PipelineFromDefinitionUtil.pipelineOf(base, null);
+  const runShape = PipelineFromDefinitionUtil.pipelineOf(base, null);
   return {
-    gateOfNameHandedOn:        new Map(base.gates.map((gate, index) => [bridged.gates[index]?.name ?? gate.name, gate] as const)),
-    prepareStepOfNameHandedOn: new Map(base.prepareSteps.map((step, index) => [bridged.prepare[index]?.name ?? step.name, step] as const)),
+    gateOfNameHandedOn:        new Map(base.gates.map((gate, index) => [runShape.gates[index]?.name ?? gate.name, gate] as const)),
+    prepareStepOfNameHandedOn: new Map(base.prepareSteps.map((step, index) => [runShape.prepare[index]?.name ?? step.name, step] as const)),
   };
 }
 
@@ -67,7 +67,7 @@ function agentStepOf(settings: Readonly<AgentStepSettings> | undefined, base: Re
 
 interface KeptRow<Row> {
   row:  Row;
-  /** The base row's name where the name matched, which keeps a bridged repeated name; the new name where the row was renamed. */
+  /** The base row's name where the name matched, which keeps a repeated name's run name; the new name where the row was renamed. */
   name: string;
 }
 

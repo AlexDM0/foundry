@@ -10,15 +10,13 @@ import { PipelineVersionFileWriter } from '../adapters/pipeline/PipelineVersionF
 import {
   BOARD_SETTINGS_FORMAT_VERSION,
   type BoardSettingsRecord,
-  PIPELINE_DEFINITION_FORMAT_VERSION,
   type Pipeline,
   type PipelineVersionRecord
 } from '../domain/tracker-model/@types/Pipeline.ts';
 import type { DraftEdit }                                     from '../domain/tracker-model/@types/PipelineDraftEdit.ts';
-import { NO_IDENTIFIERS_ISSUED }                              from '../domain/tracker-model/constants/PipelineDefaults.ts';
+import { firstVersionOf }                                     from '../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
 import { PipelineDefinitionEditUtil }                         from '../domain/tracker-model/utils/PipelineDefinitionEditUtil.ts';
 import { PipelineDefinitionOfPipelineUtil }                   from '../domain/tracker-model/utils/PipelineDefinitionOfPipelineUtil.ts';
-import { PipelineDefinitionUtil }                             from '../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { localStoreLayoutOf }                                 from '../services/tracker/LocalStoreLayout.ts';
 import { pipelineVersionFilePathOf, storedPipelineRecordsOf } from '../services/tracker/PipelineRecordStore.ts';
 import type { Workspace }                                     from '../services/tracker/Workspace.ts';
@@ -40,21 +38,10 @@ export function writePipelineVersion(workspace: Workspace, version: Readonly<Pip
 
 /** The version a first Apply of `pipeline` would store, numbered as asked. */
 export function pipelineVersionOf(pipeline: Readonly<Pipeline>, versionNumber = 1): PipelineVersionRecord {
-  const firstSetupBase = { definition: PipelineDefinitionUtil.defaultDefinitionOf(), identifiersIssued: { ...NO_IDENTIFIERS_ISSUED } };
-  const { definition, identifiersIssued } = PipelineDefinitionOfPipelineUtil.definitionOf(pipeline, firstSetupBase);
-  return {
-    formatVersion:  PIPELINE_DEFINITION_FORMAT_VERSION,
-    versionNumber,
-    appliedAt:      EXAMPLE_APPLIED_AT,
-    appliedBy:      'USER',
-    application:    'apply-pipeline',
-    appliedThrough: 'command-line',
-    identifiersIssued,
-    definition,
-  };
+  return firstVersionOf(pipeline, versionNumber, EXAMPLE_APPLIED_AT);
 }
 
-/** What a spec once wrote as `pipeline.json`: the pipeline as version 1, and its settings as the board settings. */
+/** The pipeline as Apply stores it: version 1, and its settings as the board settings. */
 export function writeAppliedPipeline(workspace: Workspace, pipeline: Readonly<Pipeline>): void {
   writePipelineVersion(workspace, pipelineVersionOf(pipeline));
   writeStoredFile(localStoreLayoutOf(workspace).boardSettingsRecordPath, BoardSettingsFileWriter.contentsOf(PipelineDefinitionOfPipelineUtil.boardSettingsOf(pipeline)));

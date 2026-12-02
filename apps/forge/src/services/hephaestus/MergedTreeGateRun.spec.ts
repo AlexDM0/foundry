@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test';
 import type { PipelineStepRun }                                                         from '../../domain/tracker-model/@types/Job.ts';
 import type { Pipeline }                                                                from '../../domain/tracker-model/@types/Pipeline.ts';
 import { appliedPipelineOf }                                                            from '../../domain/tracker-model/testing/PipelineRecordsOfPipeline.ts';
-import { PipelineUtil }                                                                 from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import { AppliedPipelineUtil }                                                          from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import type { PipelineRunRequest, PipelineVerdict }                                     from '../lifecycle/GateRun.ts';
 import { type MergedTreeGateRunRequest, type MergedTreeRunRequest, runMergedTreeGates } from './MergedTreeGateRun.ts';
 
@@ -81,7 +81,7 @@ describe('a merged tree\'s gate run', () => {
       outcome:  'passed',
       step:     null,
       output:   '',
-      stamp:    PipelineUtil.gateRunStampOf(SINGLE_PIPELINE, 'merge'),
+      stamp:    AppliedPipelineUtil.gateRunStampOf(appliedPipelineOf(SINGLE_PIPELINE), 'merge'),
       stepRuns: {
         phase: 'merge',
         steps: [{
