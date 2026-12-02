@@ -87,9 +87,10 @@ its Deviations from them, each with why.
     which the library leaves to its host (set to 1: a press changes no size). `apps/gaia/page/styles/gaia.css` reads
     only tokens, styles exactly the classes Gaia's components emit (never a library class), and lets a hover or press
     change no size or place; `apps/gaia/architecture/StyleContract.spec.ts` holds this, 4.5:1 on every text pair of
-    `apps/gaia/docs/design/components.md` section 4 in both themes, and two argued exceptions, each held by name at a floor
-    per theme: white on the primary button (3.31:1 light, 3.86:1 dark), and the count pill's orange number on its tint (light
-    2.65:1 on the page, 2.42:1 on the rail's hovered row; dark holds 4.5:1 but on a selected table row, 4.24:1). A variant is a `data-*` attribute, never a class. `apps/gaia/page/components/` holds only
+    `apps/gaia/docs/design/components.md` section 4 in both themes, and two argued exceptions, each held by name at a
+    floor per theme: white on the primary button (3.31:1 light, 3.86:1 dark), and the count pill's orange number on its
+    tint (light 2.65:1 on the page, 2.42:1 on the rail's hovered row; dark holds 4.5:1 but on a selected table row,
+    4.24:1). A variant is a `data-*` attribute, never a class. `apps/gaia/page/components/` holds only
     Gaia's own parts, the ones no library has (Gaia's mark, the brand bar, the callout and the like) and Gaia's words
     around a library part (the refusal around the failed action), composed from the libraries' components; they import
     no shell, view or board (`apps/gaia/architecture/PageImportDirection.spec.ts`). A state reaches a library component
@@ -216,9 +217,10 @@ repository's forge, at `SUPPORTED_FORGE_VERSION` (6.0): `hephaestus-fetch-suppor
 crash log it wrote; `hephaestus-fetch-board`, the board document and a command's call shapes, at `GET /api/v6/board`;
 `hephaestus-fetch-versions`, older, ahead and newer through forge's test setting `FORGE_VERSIONS_ANSWER`, and from a
 forge from before system versions that `GAIA_RECORDING_UNVERSIONED_FORGE_PROGRAM` names (a scratch clone's
-`agent-progress.ts`); and one per endpoint of the pipeline's record: `hephaestus-fetch-pipeline-versions`, its versions, none and
-three; `hephaestus-fetch-pipeline-version`, one version and a number with none; and `hephaestus-fetch-pipeline-draft`, its draft
-with the five commands that change it, an edit refused at its row among them. `apps/gaia/architecture/ForgeRecordingsListed.spec.ts` holds that this list names every forge
+`agent-progress.ts`); and one per endpoint of the pipeline's record: `hephaestus-fetch-pipeline-versions`, its versions,
+none and three; `hephaestus-fetch-pipeline-version`, one version and a number with none; and
+`hephaestus-fetch-pipeline-draft`, its draft with the five commands that change it, an edit refused at its row among
+them. `apps/gaia/architecture/ForgeRecordingsListed.spec.ts` holds that this list names every forge
 recording stamped with the newest install version. macOS's programs are stamped with the Darwin release. The forge's
 version is read only by running it: `GAIA_RECORDING_FORGE_PROGRAM=<a forge's agent-progress.ts> bun run record <name>`
 runs that forge, this repository's `apps/forge/agent-progress.ts` or a scratch clone's for an older forge, through
