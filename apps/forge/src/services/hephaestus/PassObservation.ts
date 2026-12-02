@@ -118,7 +118,7 @@ function observe(request: DrivePassRequest, jobLaunchContext: JobLaunchContext, 
   const assistantReadings = AssistantSession.readingsOf(children, request.agentAdapter, { jobs: () => jobs });
   const documentAgentReadings = DocumentAgentSessions.readingsOf(children, request.agentAdapter, jobs);
   const pipelineAgentReadings = PipelineAgentSessions.readingsOf(children, request.agentAdapter, jobs);
-  const pendingRequests = HatchInbox.pendingRequestsOf(workspace.rootDirectory, jobs);
+  const pendingRequests = HatchInbox.pendingRequestsOf(workspace.rootDirectory, jobs, workspace.trackerDirectory);
   const location        = projectLocationOf(workspace.rootDirectory);
   const targets         = [...new Set([request.mainLine, ...jobs.flatMap((job) => (job.target === null ? [] : [job.target]))])].sort();
   const targetTips      = Object.fromEntries(targets.map((target) => [target, targetTipOf(location.repositoryRoot, target)]));

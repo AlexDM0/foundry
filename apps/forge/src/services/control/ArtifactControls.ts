@@ -29,7 +29,7 @@ export interface ArtifactHandedOver {
   handOver: HandOverAnswer;
   /** False when the hand-over stored and withdrew nothing. */
   changed:  boolean;
-  /** Nothing is logged: the ticket's record holds each version and withdrawal. */
+  /** The hand-over record, with what the run made its files from; the ticket's record holds each version and withdrawal. */
   logged:   readonly LogRecord[];
 }
 
@@ -92,11 +92,15 @@ function handOverJobFolder(change: BoardTransaction, jobId: string | undefined, 
     runIdentity,
     files: read.files,
   }, change.at);
+  const madeFrom = { files: change.board.filesReadByRowOf(ticketId, rowId), mainCommit: folder.runStartCommit ?? null };
+  const handedOver = change.board.logArtifactHandOver(ticketId, {
+    jobId: job.id, runIdentity, rowId, stored: [...recorded.stored], withdrawn: [...recorded.withdrawn], madeFrom,
+  }, change.at);
   return {
     ticket:   ticketOf(change, ticketId),
     handOver: answerOf(recorded, { tooLarge, ignored, unreadable: [...folder.unreadable, ...read.unreadable] }),
     changed:  recorded.stored.length > 0 || recorded.withdrawn.length > 0,
-    logged:   [],
+    logged:   [handedOver],
   };
 }
 

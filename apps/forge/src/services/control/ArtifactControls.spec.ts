@@ -1,6 +1,7 @@
 /**
  * The artifact kinds through the control service: a worker's hand-over answers what it stored, what is missing, empty, too large or
- * ignored, and withdraws what it no longer holds; User's edit stores a version at the file's step only.
+ * ignored, withdraws what it no longer holds and logs what the run made its files from; User's edit stores a version at the file's step
+ * only.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -97,6 +98,31 @@ describe('a hand-over', () => {
         kind: 'agent', rowId: 'builder', jobId: 'J1', runIdentity: 'J1/2'
       }
     });
+  });
+
+  test('is logged as the run\'s hand-over, made from the ticket\'s files before its step at their versions and the commit its run started from', () => {
+    const ticketText = '## Acceptance\n\nA1. Example.\n';
+    const ticketVersion = ArtifactVersionUtil.versionOf(new TextEncoder().encode(ticketText));
+    const change = changeOf('in-progress', [{
+      entry: 'artifact-version', fileName: 'ticket.md', version: ticketVersion, byteCount: 28, at: AT, deliveredBy: { kind: 'person', rowId: 'ticket', userId: 'USER' }
+    }]);
+    const folder = { ...folderOf([fileOf('summary.md', 'Done.')]), runStartCommit: 'c0ffee0123456789abcdef0123456789abcdef01' };
+
+    const { logged } = handOver(change, folder);
+
+    expect(logged).toEqual([{
+      at:       AT,
+      kind:     'artifact-handed-over',
+      ticketId: TICKET_ID,
+      fields:   {
+        jobId:       'J1',
+        runIdentity: 'J1/2',
+        rowId:       'builder',
+        stored:      ['summary.md'],
+        withdrawn:   [],
+        madeFrom:    { files: [{ fileName: 'ticket.md', version: ticketVersion }], mainCommit: 'c0ffee0123456789abcdef0123456789abcdef01' },
+      },
+    }]);
   });
 
   test('reads only the files that match an entry, never a working file', () => {

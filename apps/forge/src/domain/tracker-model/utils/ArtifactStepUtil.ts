@@ -205,7 +205,19 @@ function standingOf(
   };
 }
 
+/**
+ * The file names a run of the row reads: every Delivers entry of the rows before it in the ticket's flow, `*` kept as a pattern, until a
+ * step's own Context list names them.
+ */
+function namesReadByRowOf(view: Readonly<TicketPipelineView>, rowId: FlowRowKey): string[] {
+  const rows = flowRowsOf(view);
+  const rowIndex = rows.indexOf(rowId);
+  const earlierRows = rowIndex === -1 ? [] : rows.slice(0, rowIndex);
+  return [...new Set(earlierRows.flatMap((rowKey) => deliversOfRow(view, rowKey).map((entry) => entry.fileName)))];
+}
+
 export const ArtifactStepUtil = Object.freeze({
+  namesReadByRowOf,
   currentEntryOf,
   currentVersionOf,
   deliversOfRow,

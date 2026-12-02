@@ -15,7 +15,7 @@ test('a request whose bytes are not UTF-8 is pending as refused malformed-hatch-
     const requestFilePath = hatchRequestFilePathOf(HatchInbox.hatchDirectoryOf(repositoryRoot, job.id), 'R1');
     mkdirSync(dirname(requestFilePath), { recursive: true });
     writeFileSync(requestFilePath, new Uint8Array([0x7b, 0xff, 0x7d]));
-    expect(HatchInbox.pendingRequestsOf(repositoryRoot, [job])).toEqual([
+    expect(HatchInbox.pendingRequestsOf(repositoryRoot, [job], repositoryRoot)).toEqual([
       { jobId: job.id, requestId: 'R1', reading: { verdict: 'refused', reason: 'malformed-hatch-request' } },
     ]);
   } finally {

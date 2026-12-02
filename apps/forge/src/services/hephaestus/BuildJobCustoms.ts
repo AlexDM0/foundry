@@ -104,7 +104,7 @@ function verifyAndRoute(hold: HoldContext, job: Readonly<Job>, observation: Buil
     BuildJobHold.endJob(hold, job, { outcome: 'failed', cause: BUILD_JOB_CAUSES.cannotBuild });
     return;
   }
-  const shortfall = artifactShortfallOf(hold, job, ticket.frontmatter.id);
+  const shortfall = artifactShortfallOf(hold, job, ticket.frontmatter.id, start.startCommit);
   // A held ticket's record cannot be judged: the job waits in Customs until the record can be used again.
   if (shortfall === 'ticket-held') return;
   const verdict = clearCustoms({ ...subject, ...shortfall });
@@ -122,8 +122,8 @@ function ticketWasHeldDuringTheRun(logRecords: readonly LogRecord[], jobId: stri
 }
 
 /** The pass hands over what the folder still holds; a refusal leaves the record as it is, and the run is judged on that. */
-function handOverAfterTheHold(hold: HoldContext, job: Readonly<Job>, folder: string): void {
-  const listed = JobArtifactFolder.handedOverFolderOf(folder);
+function handOverAfterTheHold(hold: HoldContext, job: Readonly<Job>, folder: string, runStartCommit: string | null): void {
+  const listed = JobArtifactFolder.handedOverFolderOf(folder, runStartCommit);
   if (listed.listed.length === 0 && listed.tooLarge.length === 0) return;
   try {
     ArtifactHandOvers.handOverJobFolder(hold.change, job.id, listed);
@@ -136,13 +136,15 @@ function handOverAfterTheHold(hold: HoldContext, job: Readonly<Job>, folder: str
  * What the job's step still expects at its run's end; nothing for a role whose step delivers no file of its own. While the ticket is held
  * nothing can be judged; once it is usable again, a run that was held hands its folder over before it is judged.
  */
-function artifactShortfallOf(hold: HoldContext, job: Readonly<Job>, ticketId: string): { artifactShortfall?: RunEndShortfall } | 'ticket-held' {
+function artifactShortfallOf(
+  hold: HoldContext, job: Readonly<Job>, ticketId: string, runStartCommit: string | null = null,
+): { artifactShortfall?: RunEndShortfall } | 'ticket-held' {
   const rowId = ExpectedArtifactsUtil.deliveringRowOfRole(job.role);
   if (rowId === null) return {};
   const { board } = hold.change;
   if (board.ticketIdsWithAnUnusableRecord().includes(ticketId)) return 'ticket-held';
   const folder = JobArtifactFolder.artifactFolderOf(HatchInbox.hatchDirectoryOf(hold.context.workspace.rootDirectory, job.id));
-  if (ticketWasHeldDuringTheRun(board.logRecordsSoFar(), job.id, ticketId)) handOverAfterTheHold(hold, job, folder);
+  if (ticketWasHeldDuringTheRun(board.logRecordsSoFar(), job.id, ticketId)) handOverAfterTheHold(hold, job, folder, runStartCommit);
   return { artifactShortfall: board.runEndShortfallOf(ticketId, rowId, JobArtifactFolder.tooLargeFileNamesIn(folder)) };
 }
 

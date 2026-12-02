@@ -241,6 +241,7 @@ import { TrackerChanges }                                                       
 import { Tracks }                                                               from './Tracks.ts';
 import { AppliedPipelineUtil }                                                  from './utils/AppliedPipelineUtil.ts';
 import { ArtifactStepUtil, type ArtifactStepStanding, type TicketPipelineView } from './utils/ArtifactStepUtil.ts';
+import { DeliversMatchingUtil }                                                 from './utils/DeliversMatchingUtil.ts';
 import { ExpectedArtifactsUtil, type RunEndShortfall }                          from './utils/ExpectedArtifactsUtil.ts';
 import type { MergeForecast }                                                   from './utils/MergeQueueUtil.ts';
 import { OptionConsequencesUtil }                                               from './utils/OptionConsequencesUtil.ts';
@@ -1573,6 +1574,27 @@ export class Board {
   runEndShortfallOf(ticketId: string, rowId: StepKey, tooLargeFileNames: readonly string[]): RunEndShortfall {
     const delivers = ArtifactStepUtil.deliversOfRow(this.ticketArtifactMoves.ticketPipelineViewOf(ticketId), rowId);
     return ExpectedArtifactsUtil.shortfallAtRunEndOf(delivers, this.records.ticketRecordOf(ticketId), rowId, tooLargeFileNames);
+  }
+
+  /** The file names a run of the row reads from the ticket's record, by the ticket's own pipeline. */
+  namesReadByRowOf(ticketId: string, rowId: StepKey): string[] {
+    return ArtifactStepUtil.namesReadByRowOf(this.ticketArtifactMoves.ticketPipelineViewOf(ticketId), rowId);
+  }
+
+  /**
+   * Each current file a run of the row reads, with its version: every file it reads lies before its row and is past its step, so the
+   * versions at its hand-over are those it was given at its launch.
+   */
+  filesReadByRowOf(ticketId: string, rowId: StepKey): { fileName: string; version: string }[] {
+    const record = this.records.ticketRecordOf(ticketId);
+    if (record === null) return [];
+    const names = this.namesReadByRowOf(ticketId, rowId);
+    const current = [...new Set(record.entries.flatMap((entry) => (entry.entry === 'artifact-version' ? [entry.fileName] : [])))]
+      .flatMap((fileName) => {
+        const version = ArtifactStepUtil.currentVersionOf(record, fileName);
+        return version === null ? [] : [{ fileName: version.fileName, version: version.version }];
+      });
+    return current.filter((file) => names.some((name) => DeliversMatchingUtil.patternMatches(name, file.fileName)));
   }
 
   /** A run's hand-over of its row's files, logged with what the run made them from; the ticket's record holds the versions themselves. */
