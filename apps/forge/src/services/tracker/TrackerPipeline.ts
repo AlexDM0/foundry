@@ -141,15 +141,20 @@ function pipelineRecordWritesOfChangedPipeline(workspace: Workspace, contents: B
   };
 }
 
-/** A version is numbered one above the highest stored, so its file is new: no version file is ever rewritten. */
+/**
+ * The move numbers a version one above the applied one, so its file is new and no version file is rewritten; over an unreadable pipeline
+ * the store numbers it, since only the store sees the names of the files it removes.
+ */
 function pipelineRecordFilesOf(workspace: Workspace, writes: PipelineRecordWrites): JournaledFile[] {
   const layout = localStoreLayoutOf(workspace);
   const files: JournaledFile[] = [];
   const removedFilePaths = writes.removesUnreadablePipeline ? [layout.pipelineRecordPath, ...everyPipelineVersionFilePathIn(workspace)] : [];
   files.push(...removedFilePaths.map((filePath): JournaledFile => ({ kind: 'removed', filePath })));
   if (writes.appliedVersion !== null) {
-    const filePath = pipelineVersionFilePathOf(workspace, writes.appliedVersion.versionNumber);
-    files.push({ kind: 'written', filePath, contents: PipelineVersionFileWriter.contentsOf(writes.appliedVersion) });
+    // Numbered above every removed file's name, so a number is never given to a second definition.
+    const appliedVersion = writes.removesUnreadablePipeline ? { ...writes.appliedVersion, versionNumber: highestStoredVersionNumberOf(workspace) + 1 } : writes.appliedVersion;
+    const filePath = pipelineVersionFilePathOf(workspace, appliedVersion.versionNumber);
+    files.push({ kind: 'written', filePath, contents: PipelineVersionFileWriter.contentsOf(appliedVersion) });
   }
   if (writes.draft.write === 'written') files.push({ kind: 'written', filePath: layout.pipelineDraftRecordPath, contents: PipelineDraftFileWriter.contentsOf(writes.draft.draft) });
   if (writes.draft.write === 'removed') files.push({ kind: 'removed', filePath: layout.pipelineDraftRecordPath });

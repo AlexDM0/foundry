@@ -450,6 +450,66 @@ describe('writeTracker', () => {
 });
 
 // The Board's `pipelineIsSet` is "a pipeline was handed in", so the hold of resumes and new work rests on this mapping of the reading.
+describe('the pipeline record a hold writes', () => {
+  test('a changed pipeline is written as the next version beside the applied one, which is never rewritten', async () => {
+    writeReadableTracker(workspace);
+    writePipelineVersion(workspace, pipelineVersionOf({
+      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
+    }));
+    const appliedText = readFileSync(join(localStoreLayoutOf(workspace).pipelineVersionRecordsFolder, '1.json'), 'utf8');
+
+    await writeTracker({
+      lockTaker: LIVE_HOLDERS_LOCK_TAKER, workspace, at: CHANGED_AT, now, mutate: (change) => { change.board.addGate({ name: 'Example lint', run: 'bun run lint' }, change.at); },
+    });
+
+    const folder = localStoreLayoutOf(workspace).pipelineVersionRecordsFolder;
+    expect(readdirSync(folder)).toEqual(['1.json', '2.json']);
+    expect(readFileSync(join(folder, '1.json'), 'utf8')).toBe(appliedText);
+    expect(JSON.parse(readFileSync(join(folder, '2.json'), 'utf8'))).toMatchObject({ versionNumber: 2, application: 'update-pipeline', identifiersIssued: { gates: 1 } });
+    expect(existsSync(localStoreLayoutOf(workspace).boardSettingsRecordPath)).toBe(false);
+  });
+
+  test('over an unreadable pipeline, pipeline.json and every version file go in the one hold, and the new version takes the number after the highest', async () => {
+    writeReadableTracker(workspace);
+    const layout = localStoreLayoutOf(workspace);
+    writeFileSync(layout.pipelineRecordPath, '{ "version": 4 }\n');
+    writePipelineVersionText(workspace, 2, '{ "formatVersion": 6 }\n');
+    writePipelineVersionText(workspace, 7, 'damaged');
+    writeFileSync(join(layout.pipelineVersionRecordsFolder, 'notes.txt'), 'Example notes\n');
+
+    const written = await writeTracker({
+      lockTaker: LIVE_HOLDERS_LOCK_TAKER,
+      workspace,
+      at:        CHANGED_AT,
+      now,
+      mutate:    (change) => {
+        change.board.setNoGates(change.at);
+        return change.unreadablePipeline?.verdict ?? null;
+      },
+    });
+
+    expect(written.result).toBe('older');
+    expect(existsSync(layout.pipelineRecordPath)).toBe(false);
+    expect(readdirSync(layout.pipelineVersionRecordsFolder)).toEqual(['8.json']);
+    expect(JSON.parse(readFileSync(join(layout.pipelineVersionRecordsFolder, '8.json'), 'utf8'))).toMatchObject({ versionNumber: 8 });
+    expect(JSON.parse(readFileSync(layout.boardSettingsRecordPath, 'utf8'))).toEqual({ formatVersion: 1 });
+  });
+
+  test('a setting alone writes the board settings and applies no version', async () => {
+    writeReadableTracker(workspace);
+    writePipelineVersion(workspace, pipelineVersionOf({
+      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
+    }));
+
+    await writeTracker({
+      lockTaker: LIVE_HOLDERS_LOCK_TAKER, workspace, at: CHANGED_AT, now, mutate: (change) => { change.board.setAssistant(true, change.at); },
+    });
+
+    expect(readdirSync(localStoreLayoutOf(workspace).pipelineVersionRecordsFolder)).toEqual(['1.json']);
+    expect(JSON.parse(readFileSync(localStoreLayoutOf(workspace).boardSettingsRecordPath, 'utf8'))).toEqual({ formatVersion: 1, assistant: true });
+  });
+});
+
 describe('the pipeline a hold hands the Board', () => {
   test.each<[string, (stored: Workspace) => void, 'older' | 'malformed' | null]>([
     ['no version', () => undefined, null],
