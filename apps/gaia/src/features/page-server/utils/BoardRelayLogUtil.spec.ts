@@ -22,4 +22,11 @@ describe('a relay log line', () => {
     expect(BoardRelayLogUtil.lineOf({ kind: 'presence-unreadable', trackerId: 'example', invalidKeys: ['interruptedWork'] }))
       .toBe('Gaia could not read what example\'s waiting work waits for: interruptedWork.\n');
   });
+
+  test('names the part of the pipeline\'s record it could not read, and its keys', () => {
+    expect(BoardRelayLogUtil.lineOf({
+      kind: 'pipeline-record-unreadable', trackerId: 'example', part: 'draft', invalidKeys: ['readingVerdict']
+    }))
+      .toBe('Gaia could not read the pipeline draft of example: readingVerdict.\n');
+  });
 });

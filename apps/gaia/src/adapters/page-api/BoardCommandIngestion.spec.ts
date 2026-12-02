@@ -209,3 +209,19 @@ describe('commandOf, on an agent step\'s documents', () => {
     expect(readingOf({ ...edit, edits: [reviewerEdit] })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['edits[0]'] });
   });
 });
+
+describe('commandOf, on a command of the pipeline\'s draft', () => {
+  const edit = EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-edit'];
+
+  test('refuses an edit naming a gate or prepare step id not of the form the forge issues, before it reaches the forge', () => {
+    for (const draftEdit of [{ kind: 'remove-gate', gateId: 'unit' }, { kind: 'order-prepare-steps', prepareStepIds: ['prepare-1', 'install'] }]) {
+      expect(readingOf({ ...edit, edits: [draftEdit] })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['edits'] });
+    }
+  });
+
+  test('names the key of an edit that fits no kind\'s shape, and of a rollback without its warning', () => {
+    expect(readingOf({ ...edit, edits: [{ kind: 'set-review-phase', enabled: 'yes' }] })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['edits[0]'] });
+    const { discardsDraft: _discardsDraft, ...rollbackWithoutWarning } = EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-rollback'];
+    expect(readingOf(rollbackWithoutWarning)).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['discardsDraft'] });
+  });
+});

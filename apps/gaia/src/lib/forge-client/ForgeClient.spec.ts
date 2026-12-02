@@ -11,6 +11,8 @@ import {
   BOARD_SITUATIONS,
   everyRecordedHephaestusAnswerOf,
   HEPHAESTUS_SITUATIONS,
+  PIPELINE_RECORD_SITUATIONS,
+  recordedPipelineRecordAnswersOf,
   recordedBoardAnswersOf,
   recordedHephaestusAnswersOf,
   recordedHephaestusFetch,
@@ -20,10 +22,12 @@ import {
   TICKET_DOCUMENTS_SITUATIONS,
   type BoardSituation,
   type HephaestusSituation,
+  type PipelineRecordSituation,
   type RecordedHephaestusFetch,
   type TicketDocumentsSituation,
 } from '../../testing/RecordedAnswers.ts';
 
+import type { JsonObject }                                                    from '../json-value/JsonValueUtil.ts';
 import type { ForgeStreamEvent, HephaestusAccess, HephaestusAddress }         from './@types/ForgeClientAnswer.ts';
 import { forgeClientOf, forgeEndpointVersionOf, type HephaestusEndpointName } from './ForgeClient.ts';
 
@@ -442,8 +446,11 @@ describe('the paths a Hephaestus is called at', () => {
       'pictures',
       'picture',
       'ticketDocuments',
+      'pipelineVersions',
+      'pipelineVersion',
+      'pipelineDraft',
     ];
-    expect(endpointNames.map((endpointName) => forgeEndpointVersionOf(endpointName, SUPPORTED_FORGE_VERSION))).toEqual([1, 3, 5, 5, 3, 6, 1, 4, 1, 1, 1, 1, 1]);
+    expect(endpointNames.map((endpointName) => forgeEndpointVersionOf(endpointName, SUPPORTED_FORGE_VERSION))).toEqual([1, 3, 5, 5, 3, 6, 1, 4, 1, 1, 1, 1, 1, 1, 1, 1]);
   });
 
   test('answer the refusal a forge from before system versions gives its versions, as it gives any unknown path', async () => {
@@ -1013,6 +1020,116 @@ describe('each outcome of each ticket documents call', () => {
   test('sends the token as the bearer of the documents\' read', async () => {
     const hephaestusFetch = ticketDocumentsFetchOf('ticket-documents-absent');
     await clientOf(hephaestusFetch).ticketDocumentsOf(ACCESS, TICKET_WITHOUT_DOCUMENTS_ID);
+    expect(hephaestusFetch.callsAnswered().map(({ bearerToken }) => bearerToken)).toEqual([EXAMPLE_TOKEN]);
+  });
+});
+
+interface PipelineRecordOutcomeCase {
+  readonly call:      string;
+  readonly situation: PipelineRecordSituation;
+  readonly callShape: string;
+  readonly answerOf:  (hephaestusFetch: RecordedHephaestusFetch) => Promise<unknown>;
+  readonly expected:  unknown;
+}
+
+const READ_VERSION_NUMBER = 2;
+const READ_VERSION = expect.objectContaining({ versionNumber: READ_VERSION_NUMBER });
+const UNKNOWN_VERSION_NUMBER = 9;
+const VERSIONS_PATH = 'GET /api/v1/pipeline/versions with bearer';
+const DRAFT_PATH = 'GET /api/v1/pipeline/draft with bearer';
+const COMMANDS_PATH = 'POST /api/v3/commands with bearer';
+const READABLE_DRAFT = expect.objectContaining({ readingVerdict: 'readable' });
+
+function pipelineCommandCase(situation: PipelineRecordSituation, command: JsonObject, status: number, body: Readonly<Record<string, unknown>>): PipelineRecordOutcomeCase {
+  return {
+    call:      'sendBoardCommand',
+    situation,
+    callShape: COMMANDS_PATH,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, command),
+    expected:  { verdict: 'answered', status, body: expect.objectContaining(body) },
+  };
+}
+
+const PIPELINE_RECORD_OUTCOME_CASES: readonly PipelineRecordOutcomeCase[] = [
+  {
+    call:      'pipelineVersionsOf',
+    situation: 'pipeline-versions-absent',
+    callShape: VERSIONS_PATH,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).pipelineVersionsOf(ACCESS),
+    expected:  { verdict: 'answered', status: 200, body: { readingVerdict: 'absent' } },
+  },
+  {
+    call:      'pipelineVersionsOf',
+    situation: 'pipeline-versions-applied',
+    callShape: VERSIONS_PATH,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).pipelineVersionsOf(ACCESS),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ readingVerdict: 'readable', appliedVersionNumber: 3 }) },
+  },
+  {
+    call:      'pipelineVersionOf',
+    situation: 'pipeline-version-readable',
+    callShape: `GET /api/v1/pipeline/versions/${READ_VERSION_NUMBER} with bearer`,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).pipelineVersionOf(ACCESS, READ_VERSION_NUMBER),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ readingVerdict: 'readable', version: READ_VERSION }) },
+  },
+  {
+    call:      'pipelineVersionOf',
+    situation: 'pipeline-version-unknown',
+    callShape: `GET /api/v1/pipeline/versions/${UNKNOWN_VERSION_NUMBER} with bearer`,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).pipelineVersionOf(ACCESS, UNKNOWN_VERSION_NUMBER),
+    expected:  { verdict: 'answered', status: 404, body: expect.objectContaining({ refusal: 'unknown-pipeline-version' }) },
+  },
+  {
+    call:      'pipelineDraftOf',
+    situation: 'pipeline-draft-absent',
+    callShape: DRAFT_PATH,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).pipelineDraftOf(ACCESS),
+    expected:  { verdict: 'answered', status: 200, body: { readingVerdict: 'absent' } },
+  },
+  {
+    call:      'pipelineDraftOf',
+    situation: 'pipeline-draft-edited',
+    callShape: DRAFT_PATH,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).pipelineDraftOf(ACCESS),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ readingVerdict: 'readable' }) },
+  },
+  {
+    call:      'boardOf',
+    situation: 'pipeline-draft-edited',
+    callShape: 'GET /api/v6/board with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
+    expected:  { verdict: 'answered', document: expect.objectContaining({ pipelineRecord: expect.objectContaining({ draft: READABLE_DRAFT }) }) },
+  },
+  pipelineCommandCase('pipeline-draft-edited', { kind: 'pipeline-edit' }, 200, { outcome: 'done' }),
+  pipelineCommandCase('pipeline-draft-checked', { kind: 'pipeline-edit-check' }, 200, { outcome: 'done' }),
+  pipelineCommandCase('pipeline-draft-refused', { kind: 'pipeline-edit' }, 409, { refusal: 'unknown-gate-identifier' }),
+  pipelineCommandCase('pipeline-draft-updated', { kind: 'pipeline-update' }, 200, { outcome: 'done' }),
+  pipelineCommandCase('pipeline-draft-discarded', { kind: 'pipeline-discard' }, 200, { outcome: 'done' }),
+  pipelineCommandCase('pipeline-rollback-refused', { kind: 'pipeline-rollback' }, 409, { refusal: 'pipeline-draft-open' }),
+  pipelineCommandCase('pipeline-rolled-back', { kind: 'pipeline-rollback' }, 200, { outcome: 'done' }),
+];
+
+function pipelineRecordFetchOf(situation: PipelineRecordSituation): RecordedHephaestusFetch {
+  return recordedHephaestusFetch(recordedPipelineRecordAnswersOf(situation));
+}
+
+describe('each outcome of each pipeline record call', () => {
+  for (const outcomeCase of PIPELINE_RECORD_OUTCOME_CASES) {
+    test(`${outcomeCase.call} answers ${JSON.stringify(outcomeCase.expected)} where the record is ${outcomeCase.situation}`, async () => {
+      expect(await outcomeCase.answerOf(pipelineRecordFetchOf(outcomeCase.situation))).toEqual(outcomeCase.expected);
+    });
+  }
+
+  test('is proven by exactly the recorded answers of the record\'s situations, each used once', () => {
+    const provenCallShapes   = PIPELINE_RECORD_OUTCOME_CASES.map(({ situation, callShape }) => situationCallShapeOf(situation, callShape));
+    const recordedCallShapes = everyRecordedHephaestusAnswerOf().map(({ callShape }) => callShape)
+      .filter((callShape) => PIPELINE_RECORD_SITUATIONS.some((situation) => callShape.startsWith(situationCallShapeOf(situation, ''))));
+    expect([...provenCallShapes].sort()).toEqual([...recordedCallShapes].sort());
+  });
+
+  test('sends the token as the bearer of every read of the record', async () => {
+    const hephaestusFetch = pipelineRecordFetchOf('pipeline-version-readable');
+    await clientOf(hephaestusFetch).pipelineVersionOf(ACCESS, READ_VERSION_NUMBER);
     expect(hephaestusFetch.callsAnswered().map(({ bearerToken }) => bearerToken)).toEqual([EXAMPLE_TOKEN]);
   });
 });

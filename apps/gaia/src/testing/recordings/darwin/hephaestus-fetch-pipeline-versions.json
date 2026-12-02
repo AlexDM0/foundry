@@ -1,0 +1,33 @@
+{
+  "recordingVersion": 1,
+  "recordingMinor": 0,
+  "stamp": {
+    "recordingName": "hephaestus-fetch-pipeline-versions",
+    "operatingSystem": "darwin",
+    "system": "forge",
+    "source": "recorded",
+    "systemVersion": "install version 53, code f884def8e32d"
+  },
+  "answers": [
+    {
+      "callShape": "pipeline-versions-absent: GET /api/v1/pipeline/versions with bearer",
+      "answer": {
+        "verdict": "answered",
+        "status": 200,
+        "contentType": "application/json;charset=utf-8",
+        "bodyText": "{\"readingVerdict\":\"absent\"}",
+        "bodyBytes": null
+      }
+    },
+    {
+      "callShape": "pipeline-versions-applied: GET /api/v1/pipeline/versions with bearer",
+      "answer": {
+        "verdict": "answered",
+        "status": 200,
+        "contentType": "application/json;charset=utf-8",
+        "bodyText": "{\"readingVerdict\":\"readable\",\"versions\":[{\"versionNumber\":1,\"appliedAt\":\"2026-12-02T09:39:24+01:00\",\"appliedBy\":\"USER\",\"application\":\"update-pipeline\",\"appliedThrough\":\"command-line\",\"rolledBackTo\":null},{\"versionNumber\":2,\"appliedAt\":\"2026-12-02T09:39:24+01:00\",\"appliedBy\":\"USER\",\"application\":\"update-pipeline\",\"appliedThrough\":\"api\",\"rolledBackTo\":null},{\"versionNumber\":3,\"appliedAt\":\"2026-12-02T09:39:24+01:00\",\"appliedBy\":\"USER\",\"application\":\"rollback\",\"appliedThrough\":\"api\",\"rolledBackTo\":1}],\"appliedVersionNumber\":3}",
+        "bodyBytes": null
+      }
+    }
+  ]
+}

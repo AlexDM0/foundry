@@ -66,6 +66,7 @@ import type {
 import type { BoardRefusal }                             from '../../shared/@types/board/BoardRefusal.ts';
 import type { BoardQuestionAnswer, BoardQuestionOption } from '../../shared/@types/board/BoardTicket.ts';
 import { BoardAgentDocumentMapUtil }                     from './BoardAgentDocumentMapUtil.ts';
+import { PipelineRecordDocumentMapUtil }                 from './PipelineRecordDocumentMapUtil.ts';
 
 /** Each value of a record mapped, its keys kept. */
 function recordOutOf<ModelValue, PageValue, Key extends string>(
@@ -470,6 +471,7 @@ function historyEntryOut(entry: BoardPipelineHistoryEntry): BoardPipelineHistory
 
 function pipelineFactsOut(pipeline: BoardPipelineFacts, renderMarkdown: MarkdownRendering): BoardPipelineFactsDocument {
   return {
+    record:      PipelineRecordDocumentMapUtil.boardRecordOut(pipeline.record),
     applied:     appliedPipelineOut(pipeline.applied),
     setup:       pipelineSetupOut(pipeline.setup, renderMarkdown),
     flow:        pipelineFlowOut(pipeline.flow),

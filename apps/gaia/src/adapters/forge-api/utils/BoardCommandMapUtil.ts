@@ -38,6 +38,7 @@ import type {
   TicketWritingRoute
 } from 'forge-contracts/BoardVocabulary';
 import type { ForgeControlCommand, ForgeJobStopMode, ForgeResumeTarget } from 'forge-contracts/ForgeControlCommand';
+import type { ForgePipelineRecordCommand }                               from 'forge-contracts/PipelineRecordDocuments';
 import type { CommentAnchorDocument, LineRangeDocument }                 from 'forge-contracts/TicketDocumentsDocument';
 
 import type {
@@ -65,8 +66,9 @@ import type { BoardTrackKind }                     from '../../../shared/@types/
 import type * as Gaia                              from '../../../shared/@types/board/BoardVocabulary.ts';
 import type { BoardCommentAnchor, BoardLineRange } from '../../../shared/@types/board/TicketDocuments.ts';
 import { BoardAgentMapUtil }                       from './BoardAgentMapUtil.ts';
+import { PipelineRecordMapUtil }                   from './PipelineRecordMapUtil.ts';
 
-export type ContractCommand = ForgeControlCommand | ForgeBoardCommand | ForgeTicketDocumentCommand;
+export type ContractCommand = ForgeControlCommand | ForgeBoardCommand | ForgeTicketDocumentCommand | ForgePipelineRecordCommand;
 
 type BoardCommandOf<Kind extends BoardCommandKind> = Extract<BoardCommand, { readonly kind: Kind }>;
 
@@ -286,6 +288,11 @@ function draftEditOut(edit: BoardDraftEdit): PipelineDraftEditDocument {
 }
 
 const CONTRACT_COMMAND_OF_KIND: { readonly [Kind in BoardCommandKind]: (command: BoardCommandOf<Kind>) => ContractCommandOf<Kind> } = {
+  'pipeline-edit':             (command) => ({ kind: command.kind, revision: command.revision, edits: command.edits.map(PipelineRecordMapUtil.draftEditOut) }),
+  'pipeline-edit-check':       (command) => ({ kind: command.kind, revision: command.revision, edits: command.edits.map(PipelineRecordMapUtil.draftEditOut) }),
+  'pipeline-update':           (command) => ({ kind: command.kind }),
+  'pipeline-discard':          (command) => ({ kind: command.kind }),
+  'pipeline-rollback':         (command) => ({ kind: command.kind, versionNumber: command.versionNumber, ...command.discardsDraft ? { discardsDraft: true } : {} }),
   'hephaestus-pause':          (command) => ({ kind: command.kind }),
   'hephaestus-unpause':        (command) => ({ kind: command.kind }),
   'hephaestus-stop':           (command) => ({ kind: command.kind, now: command.now }),

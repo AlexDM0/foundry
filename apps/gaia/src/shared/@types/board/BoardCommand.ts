@@ -4,6 +4,7 @@
  */
 import type { BoardPipelineAgent, BoardToolRequest }                   from './BoardAgent.ts';
 import type { BoardBilling, BoardConstitutionSources, BoardDraftEdit } from './BoardPipeline.ts';
+import type { BoardPipelineRecordCommand }                             from './BoardPipelineRecord.ts';
 import type { BoardTrackKind }                                         from './BoardTicket.ts';
 import type {
   BoardGatePhase,
@@ -47,6 +48,7 @@ export type BoardTicketLineChoice =
 
 export type BoardCommand =
   | BoardTicketDocumentCommand
+  | BoardPipelineRecordCommand
   | { readonly kind: 'agent-look-again' }
   | { readonly kind: 'machine-agent-program-set'; readonly vendor: string; readonly programPath: string }
   /** A billing sent with the agent is stored with it; forge refuses a change that would leave a billing the new vendor does not bill by. */

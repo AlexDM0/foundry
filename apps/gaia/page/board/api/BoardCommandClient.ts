@@ -3,12 +3,13 @@
  * answer into how the command ended. A refusal is the forge's sentence, which the board shows verbatim and never words itself; `install-held`
  * means launches are held for an install change. The client holds no token: Gaia's server alone speaks to the forge.
  */
-import { PAGE_CONTRACT_VERSIONS }                                     from '../../../src/shared/constants/PageContractVersions.ts';
-import { ContractVersionUtil }                                        from '../../../src/shared/utils/ContractVersionUtil.ts';
-import type { BoardCommandDocument }                                  from '../../@types/board/BoardCommandDocument.ts';
-import type { BoardCommandAnswerDocument }                            from '../../@types/board/BoardRelayDocuments.ts';
-import { BoardApiPaths }                                              from './BoardApiPaths.ts';
-import { forgeRefusalFactsOf, refusalTextOf, type ForgeRefusalFacts } from './RefusalOf.ts';
+import { PAGE_CONTRACT_VERSIONS }                                                                from '../../../src/shared/constants/PageContractVersions.ts';
+import { ContractVersionUtil }                                                                   from '../../../src/shared/utils/ContractVersionUtil.ts';
+import type { BoardCommandDocument }                                                             from '../../@types/board/BoardCommandDocument.ts';
+import type { BoardPipelineDraftRefusalPlaceDocument, BoardPipelineRecordCommandResultDocument } from '../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { BoardCommandAnswerDocument }                                                       from '../../@types/board/BoardRelayDocuments.ts';
+import { BoardApiPaths }                                                                         from './BoardApiPaths.ts';
+import { forgeRefusalFactsOf, refusalTextOf, type ForgeRefusalFacts }                            from './RefusalOf.ts';
 import {
   BROWSER_RELAY_REQUEST_SENDER,
   jsonBodyOf,
@@ -17,16 +18,28 @@ import {
 } from './RelayRequest.ts';
 import { HTTP_STATUS } from './constants/HttpStatus.ts';
 
-/** What an applied command made: the product owner an intake started, or the version a ticket document's save left at the head. */
+/**
+ * What an applied command made: the product owner an intake started, the version a ticket document's save left at the head, or, only for a
+ * command of the pipeline's draft, the draft or version it left.
+ */
 export interface BoardCommandResult {
-  readonly startedJobId:         string | null;
-  readonly writtenVersionNumber: number | null;
+  readonly startedJobId:          string | null;
+  readonly writtenVersionNumber:  number | null;
+  readonly pipelineRecordResult?: BoardPipelineRecordCommandResultDocument;
 }
 
 export type CommandOutcome =
   | { readonly verdict: 'applied'; readonly outcome: 'done' | 'nothing-to-do'; readonly result: BoardCommandResult }
-  /** `forgeRefusal` is the forge's code and facts when the forge refused, for a view that offers a way past it. */
-  | { readonly verdict: 'refused'; readonly refusal: string; readonly forgeRefusal?: ForgeRefusalFacts }
+  /**
+   * `forgeRefusal` is the forge's code and facts when the forge refused, for a view that offers a way past it; `draftRefusalPlace` the row
+   * or field a refused edit of the pipeline's draft falls at.
+   */
+  | {
+    readonly verdict:            'refused';
+    readonly refusal:            string;
+    readonly forgeRefusal?:      ForgeRefusalFacts;
+    readonly draftRefusalPlace?: BoardPipelineDraftRefusalPlaceDocument;
+  }
   | { readonly verdict: 'install-held'; readonly refusal: string }
   | { readonly verdict: 'unreachable' }
   /** The command was sent, so the forge may have applied it, but no answer came back: a resend could apply it twice. */
@@ -51,7 +64,9 @@ function appliedOutcomeOf(applied: BoardCommandAnswerDocument['applied']): Comma
   if (applied.outcome !== 'done' && applied.outcome !== 'nothing-to-do') return null;
   const startedJobId = typeof applied.startedJobId === 'string' ? applied.startedJobId : null;
   const writtenVersionNumber = Number.isSafeInteger(applied.writtenVersionNumber) ? applied.writtenVersionNumber : null;
-  return { verdict: 'applied', outcome: applied.outcome, result: { startedJobId, writtenVersionNumber } };
+  const pipelineRecordResult = typeof applied.pipelineRecordResult === 'object' && applied.pipelineRecordResult !== null ? applied.pipelineRecordResult : null;
+  const result = pipelineRecordResult === null ? { startedJobId, writtenVersionNumber } : { startedJobId, writtenVersionNumber, pipelineRecordResult };
+  return { verdict: 'applied', outcome: applied.outcome, result };
 }
 
 function outcomeOfAnswer(answer: BoardCommandAnswerDocument): CommandOutcome | null {
@@ -62,7 +77,10 @@ function outcomeOfAnswer(answer: BoardCommandAnswerDocument): CommandOutcome | n
       const refusal = refusalTextOf(answer.refusal);
       const forgeRefusal = forgeRefusalFactsOf(answer.refusal);
       if (refusal === null) return null;
-      return forgeRefusal === null ? { verdict: 'refused', refusal } : { verdict: 'refused', refusal, forgeRefusal };
+      const draftRefusalPlace = typeof answer.draftRefusalPlace === 'object' && answer.draftRefusalPlace !== null ? { draftRefusalPlace: answer.draftRefusalPlace } : {};
+      return forgeRefusal === null ? { verdict: 'refused', refusal, ...draftRefusalPlace } : {
+        verdict: 'refused', refusal, forgeRefusal, ...draftRefusalPlace
+      };
     }
     case 'install-held': {
       const refusal = refusalTextOf(answer.refusal);

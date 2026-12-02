@@ -9,7 +9,7 @@ import type { SystemVersion } from 'system-versions/VersionsDocument';
  * Raised in its minor when a route or the fleet stream only adds, so every page and launcher of this major keeps
  * working; in its major when one changes in a way a client built for the older major cannot read.
  */
-export const GAIA_SYSTEM_VERSION: SystemVersion = { major: 4, minor: 7 };
+export const GAIA_SYSTEM_VERSION: SystemVersion = { major: 4, minor: 8 };
 
 /**
  * The oldest Gaia a page or a launcher may have been built for and still be served: Gaia 4.0 serves no client of Gaia 3.
@@ -22,19 +22,22 @@ export const MINIMUM_SUPPORTED_GAIA_VERSION: SystemVersion = { major: 4, minor: 
  * forge's `restarting` condition and `restart-failed` look; the commands reached 6 in Gaia 2.0 with no start or stop of Flint's brain.
  */
 export const GAIA_ENDPOINT_VERSIONS = {
-  health:               1,
-  sessionCodes:         1,
-  session:              1,
-  fleet:                12,
-  events:               12,
-  commands:             6,
-  forgeBoard:           1,
-  forgeBoardEvents:     1,
-  forgeJobStream:       1,
-  forgeProfileStream:   1,
-  forgePictureUpload:   1,
-  forgePicture:         1,
-  forgeCommands:        1,
-  forgeCrashLog:        1,
-  forgeTicketDocuments: 1,
+  health:                1,
+  sessionCodes:          1,
+  session:               1,
+  fleet:                 12,
+  events:                12,
+  commands:              6,
+  forgeBoard:            1,
+  forgeBoardEvents:      1,
+  forgeJobStream:        1,
+  forgeProfileStream:    1,
+  forgePictureUpload:    1,
+  forgePicture:          1,
+  forgeCommands:         1,
+  forgeCrashLog:         1,
+  forgeTicketDocuments:  1,
+  forgePipelineVersions: 1,
+  forgePipelineVersion:  1,
+  forgePipelineDraft:    1,
 } as const;

@@ -20,9 +20,10 @@ import type {
   BoardRelayRefusal,
   PictureUploadRelayVerdict,
 } from '../../shared/@types/board/BoardRelayVerdict.ts';
-import { GAIA_SYSTEM_VERSION }    from '../../shared/constants/GaiaSystemVersions.ts';
-import { PAGE_CONTRACT_VERSIONS } from '../../shared/constants/PageContractVersions.ts';
-import { BoardDocumentMapUtil }   from './BoardDocumentMapUtil.ts';
+import { GAIA_SYSTEM_VERSION }           from '../../shared/constants/GaiaSystemVersions.ts';
+import { PAGE_CONTRACT_VERSIONS }        from '../../shared/constants/PageContractVersions.ts';
+import { BoardDocumentMapUtil }          from './BoardDocumentMapUtil.ts';
+import { PipelineRecordDocumentMapUtil } from './PipelineRecordDocumentMapUtil.ts';
 
 const PAGE_REFUSAL_OF_RELAY_REFUSAL: Readonly<Record<BoardRelayRefusal, BoardRelayRefusalOfPage>> = {
   'forge-not-registered':      'forge-not-registered',
@@ -71,19 +72,41 @@ type CommandAnswerContent = Omit<BoardCommandAnswerDocument, 'boardCommandAnswer
 function forgeCommandAnswerContentOf(answer: BoardCommandAnswer): CommandAnswerContent {
   switch (answer.outcome) {
     case 'applied':
-      return { outcome: 'applied', applied: { outcome: answer.applied, startedJobId: answer.startedJobId, writtenVersionNumber: answer.writtenVersionNumber }, refusal: null, };
+      return {
+        outcome: 'applied',
+        applied: {
+          outcome:              answer.applied,
+          startedJobId:         answer.startedJobId,
+          writtenVersionNumber: answer.writtenVersionNumber,
+          pipelineRecordResult: answer.pipelineRecordResult === null ? null : PipelineRecordDocumentMapUtil.commandResultOut(answer.pipelineRecordResult),
+        },
+        refusal:           null,
+        draftRefusalPlace: null,
+      };
     case 'refused':
+      return {
+        outcome:           'refused',
+        applied:           null,
+        refusal:           BoardDocumentMapUtil.refusalDocumentOf(answer.refusal),
+        draftRefusalPlace: answer.draftRefusalPlace === null ? null : PipelineRecordDocumentMapUtil.refusalPlaceOut(answer.draftRefusalPlace),
+      };
     case 'install-held':
-      return { outcome: answer.outcome, applied: null, refusal: BoardDocumentMapUtil.refusalDocumentOf(answer.refusal) };
+      return {
+        outcome: 'install-held', applied: null, refusal: BoardDocumentMapUtil.refusalDocumentOf(answer.refusal), draftRefusalPlace: null
+      };
     case 'unreadable':
-      return { outcome: 'outcome-unknown', applied: null, refusal: gaiaRefusalDocumentOf('forge-document-unreadable') };
+      return {
+        outcome: 'outcome-unknown', applied: null, refusal: gaiaRefusalDocumentOf('forge-document-unreadable'), draftRefusalPlace: null
+      };
   }
 }
 
 function commandAnswerDocumentOf(verdict: BoardCommandRelayVerdict): BoardCommandAnswerDocument {
   const content = verdict.verdict === 'answered'
     ? forgeCommandAnswerContentOf(verdict.answer)
-    : { outcome: verdict.outcome, applied: null, refusal: gaiaRefusalDocumentOf(verdict.refusal) };
+    : {
+      outcome: verdict.outcome, applied: null, refusal: gaiaRefusalDocumentOf(verdict.refusal), draftRefusalPlace: null
+    };
   return { boardCommandAnswerVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommandAnswer, ...content };
 }
 

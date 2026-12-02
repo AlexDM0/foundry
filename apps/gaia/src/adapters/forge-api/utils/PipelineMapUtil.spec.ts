@@ -1,7 +1,7 @@
 /**
  * The pipeline mapper against its own contract, on parts the recorded board does not hold: every typed draft edit keeps its target and values;
  * absent parts stay absent; billing, agents, tools, history and a proto-track's gates, level and setup part keep their form; and the
- * spec-then-plan route keeps its route and builder documents, which a pipeline without them never gains.
+ * spec-then-plan route keeps its route in both its readings, and a pipeline in the single-ticket route names no reading rules.
  */
 import { describe, expect, test }         from 'bun:test';
 import type { PipelineDraftEditDocument } from 'forge-contracts/BoardPipelineDocuments';
@@ -169,14 +169,15 @@ describe('pipelineFactsOf', () => {
 });
 
 describe('a pipeline in the spec-then-plan route', () => {
-  test('keeps its route and the documents its builder reads, and a pipeline without them gains neither key', async () => {
+  test('keeps its route in the applied version and in the pipeline the old tab reads, and the single-ticket route keeps its own', async () => {
     const specThenPlan = PipelineMapUtil.pipelineFactsOf(await recordedSpecThenPlanBoardDocument() as ForgeBoardDocument);
     if (specThenPlan.applied.readingVerdict !== 'readable') throw new Error('The spec-then-plan pipeline does not read.');
     expect(specThenPlan.applied.pipeline.ticketWriting).toBe('spec-then-plan');
-    expect(specThenPlan.applied.pipeline.agents.builder?.documents).toEqual({ plan: 'if-person-approved' });
+    const { appliedVersion } = specThenPlan.record;
+    expect(appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.definition.ticketPhase.route : null).toBe('spec-then-plan');
     const oneTicket = PipelineMapUtil.pipelineFactsOf(await recordedDocument());
     if (oneTicket.applied.readingVerdict !== 'readable') throw new Error('The recorded pipeline does not read.');
-    expect(Object.hasOwn(oneTicket.applied.pipeline, 'ticketWriting')).toBe(false);
+    expect(oneTicket.applied.pipeline.ticketWriting).toBe('one-ticket');
     expect(Object.values(oneTicket.applied.pipeline.agents).some((settings) => Object.hasOwn(settings, 'documents'))).toBe(false);
   });
 });

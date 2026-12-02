@@ -32,6 +32,7 @@ import { diagramFrameAnswerFor, isDiagramFramePath }                            
 import { createForgeCrashLogRoute, type ForgeCrashLogRoute }                             from './routes/ForgeCrashLogRoute.ts';
 import { healthAnswerOf }                                                                from './routes/HealthRoute.ts';
 import { pageFileAnswerFor, type PageFilesSource }                                       from './routes/PageFilesRoute.ts';
+import { createPipelineRecordRoutes, type PipelineRecordRoutes }                         from './routes/PipelineRecordRoutes.ts';
 import { sessionCodeAnswerOf, sessionCookieNameFor, sessionExchangeAnswerFor }           from './routes/SessionRoutes.ts';
 import { ticketDocumentsAnswerFor, ticketDocumentsReaderOf, type TicketDocumentsReader } from './routes/TicketDocumentsRoute.ts';
 import { versionsAnswerOf }                                                              from './routes/VersionsRoute.ts';
@@ -117,6 +118,7 @@ interface RouteContext {
   readonly boardStateRoute:     BoardStateRoute;
   readonly crashLogRoute:       ForgeCrashLogRoute;
   readonly readTicketDocuments: TicketDocumentsReader;
+  readonly pipelineRecord:      PipelineRecordRoutes;
   readonly sessionCodes:        SessionCodes;
   readonly token:               string;
   readonly options:             PageServerOptions;
@@ -149,7 +151,7 @@ function relayValuesOf(endpointName: BoardRelayEndpointName, endpoint: string): 
 
 function boardRelayRoutesOf(context: RouteContext): readonly PageServerRoute[] {
   const {
-    boardStreams, boardStateRoute, crashLogRoute, readTicketDocuments, options
+    boardStreams, boardStateRoute, crashLogRoute, readTicketDocuments, pipelineRecord, options
   } = context;
   const forgeAccess = options.forgeAccessSources;
   const streamSources = { forgeAccess, boardStreams };
@@ -198,6 +200,14 @@ function boardRelayRoutesOf(context: RouteContext): readonly PageServerRoute[] {
       const { trackerId, itemId } = relayValuesOf('forgeTicketDocuments', endpoint);
       return ticketDocumentsAnswerFor(trackerId, itemId, readTicketDocuments);
     }),
+    relayRoute('GET', 'forgePipelineVersions', (_request, endpoint) => {
+      return pipelineRecord.versionsAnswerFor(relayValuesOf('forgePipelineVersions', endpoint).trackerId);
+    }),
+    relayRoute('GET', 'forgePipelineVersion', (_request, endpoint) => {
+      const { trackerId, itemId } = relayValuesOf('forgePipelineVersion', endpoint);
+      return pipelineRecord.versionAnswerFor(trackerId, itemId);
+    }),
+    relayRoute('GET', 'forgePipelineDraft', (_request, endpoint) => pipelineRecord.draftAnswerFor(relayValuesOf('forgePipelineDraft', endpoint).trackerId)),
   ];
 }
 
@@ -363,6 +373,7 @@ export async function startPageServer(options: PageServerOptions): Promise<PageS
     boardStateRoute:     createBoardStateRoute(options.forgeAccessSources, options.logBoardRelay, options.monotonicNow ?? monotonicMillisecondsOfNow),
     crashLogRoute:       createForgeCrashLogRoute(options.forgeAccessSources, options.logBoardRelay),
     readTicketDocuments: ticketDocumentsReaderOf(options.forgeAccessSources, options.logBoardRelay),
+    pipelineRecord:      createPipelineRecordRoutes(options.forgeAccessSources, options.logBoardRelay),
     sessionCodes:        createSessionCodes({ cookieName: sessionCookieNameFor(port), now: options.monotonicNow ?? monotonicMillisecondsOfNow }),
     token:               tokenWrite.token,
     options,

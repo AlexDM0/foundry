@@ -7,6 +7,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { CommandAnswerIngestion }                                        from './CommandAnswerIngestion.ts';
 import { recordedCommandAnswerOf }                                       from './testing/BoardDocuments.ts';
+import { recordedPipelineCommandAnswerOf }                               from './testing/PipelineRecordRecordings.ts';
 import { recordedDocumentSaveAnswerOf, recordedQuestionCommandAnswerOf } from './testing/TicketDocumentsRecordings.ts';
 
 const INGESTION = new CommandAnswerIngestion();
@@ -15,7 +16,7 @@ describe('answerOf, on the recorded answers', () => {
   test('reads an applied command, which started no job', async () => {
     const { status, body } = await recordedCommandAnswerOf('board-command-applied');
     expect(INGESTION.answerOf(status, body)).toEqual({
-      outcome: 'applied', applied: 'done', startedJobId: null, writtenVersionNumber: null
+      outcome: 'applied', applied: 'done', startedJobId: null, writtenVersionNumber: null, pipelineRecordResult: null
     });
   });
 
@@ -23,7 +24,7 @@ describe('answerOf, on the recorded answers', () => {
     for (const situation of ['assistant-switched-off', 'assistant-switched-on'] as const) {
       const { status, body } = await recordedCommandAnswerOf(situation);
       expect(INGESTION.answerOf(status, body)).toEqual({
-        outcome: 'applied', applied: 'done', startedJobId: null, writtenVersionNumber: null
+        outcome: 'applied', applied: 'done', startedJobId: null, writtenVersionNumber: null, pipelineRecordResult: null
       });
     }
   });
@@ -31,14 +32,14 @@ describe('answerOf, on the recorded answers', () => {
   test('names the product owner an applied intake started', async () => {
     const { status, body } = await recordedCommandAnswerOf('intake-conversation');
     expect(INGESTION.answerOf(status, body)).toEqual({
-      outcome: 'applied', applied: 'done', startedJobId: 'J3', writtenVersionNumber: null
+      outcome: 'applied', applied: 'done', startedJobId: 'J3', writtenVersionNumber: null, pipelineRecordResult: null
     });
   });
 
   test('names the version a ticket document\'s save left at the head', async () => {
     const { status, body } = await recordedDocumentSaveAnswerOf();
     expect(INGESTION.answerOf(status, body)).toEqual({
-      outcome: 'applied', applied: 'done', startedJobId: null, writtenVersionNumber: 1
+      outcome: 'applied', applied: 'done', startedJobId: null, writtenVersionNumber: 1, pipelineRecordResult: null
     });
   });
 
@@ -52,6 +53,7 @@ describe('answerOf, on the recorded answers', () => {
         fields:   { reference: '999' },
         sentence: 'There is no readable ticket 999. Run `forge ticket list` to see what this tracker holds; a file that will not parse is reported there as malformed.',
       },
+      draftRefusalPlace: null,
     });
   });
 
@@ -80,6 +82,47 @@ describe('answerOf, on the recorded answers', () => {
   });
 });
 
+describe('answerOf, on the recorded commands of the pipeline\'s draft', () => {
+  test('reads the draft an edit left and the draft a check would leave', async () => {
+    for (const situation of ['pipeline-draft-edited', 'pipeline-draft-checked'] as const) {
+      const { status, body } = await recordedPipelineCommandAnswerOf(situation);
+      const answer = INGESTION.answerOf(status, body);
+      if (answer.outcome !== 'applied' || answer.pipelineRecordResult === null || !('draft' in answer.pipelineRecordResult)) throw new Error(`${situation} reads no draft`);
+      expect(answer.pipelineRecordResult.draft).toMatchObject({ purpose: 'edit', baseVersionNumber: 1, differs: true });
+    }
+  });
+
+  test('reads the version Update and a rollback applied, and no draft after a discard', async () => {
+    const updated = await recordedPipelineCommandAnswerOf('pipeline-draft-updated');
+    const updatedVersion = { versionNumber: 2, application: 'update-pipeline', appliedThrough: 'api' };
+    expect(INGESTION.answerOf(updated.status, updated.body)).toMatchObject({ outcome: 'applied', pipelineRecordResult: { kind: 'pipeline-update', version: updatedVersion } });
+    const rolledBack = await recordedPipelineCommandAnswerOf('pipeline-rolled-back');
+    const rolledBackVersion = { versionNumber: 3, application: 'rollback', rolledBackTo: 1 };
+    const rollbackResult = { kind: 'pipeline-rollback', version: rolledBackVersion };
+    expect(INGESTION.answerOf(rolledBack.status, rolledBack.body)).toMatchObject({ outcome: 'applied', pipelineRecordResult: rollbackResult });
+    const discarded = await recordedPipelineCommandAnswerOf('pipeline-draft-discarded');
+    expect(INGESTION.answerOf(discarded.status, discarded.body)).toMatchObject({ outcome: 'applied', pipelineRecordResult: { kind: 'pipeline-discard', draft: null } });
+  });
+
+  test('names the row a refused edit falls at, and no place for a refusal that names none', async () => {
+    const refused = await recordedPipelineCommandAnswerOf('pipeline-draft-refused');
+    const gateRow = { row: { kind: 'gate', gateId: 'gate-9' }, field: null };
+    expect(INGESTION.answerOf(refused.status, refused.body)).toMatchObject({ outcome: 'refused', refusal: { code: 'unknown-gate-identifier' }, draftRefusalPlace: gateRow });
+    const rollbackRefused = await recordedPipelineCommandAnswerOf('pipeline-rollback-refused');
+    const draftOpen = { code: 'pipeline-draft-open', fields: { changeCount: 1 } };
+    expect(INGESTION.answerOf(rollbackRefused.status, rollbackRefused.body)).toMatchObject({ outcome: 'refused', refusal: draftOpen, draftRefusalPlace: null });
+  });
+
+  test('names the keys of a misshapen result, and shows a place Gaia cannot read at the top', () => {
+    const misshapen = { controlVersion: 3, outcome: 'done', result: { kind: 'pipeline-update', version: {} } };
+    expect(INGESTION.answerOf(200, misshapen)).toMatchObject({ outcome: 'unreadable', invalidKeys: expect.arrayContaining(['result.version.versionNumber']) });
+    const refusal = {
+      controlVersion: 3, refusal: 'pipeline-draft-refused', fields: { place: { row: 'gate-1' } }, text: 'Example.'
+    };
+    expect(INGESTION.answerOf(409, refusal)).toMatchObject({ outcome: 'refused', draftRefusalPlace: null });
+  });
+});
+
 describe('answerOf, on a body that is no answer', () => {
   test('reads a body at another control version, or with none, as unreadable', () => {
     expect(INGESTION.answerOf(200, { controlVersion: 4, outcome: 'done' })).toEqual({ outcome: 'unreadable', status: 200, invalidKeys: ['controlVersion'] });
@@ -94,7 +137,7 @@ describe('answerOf, on a body that is no answer', () => {
   test('reads no job from a result that names none as a string', () => {
     const answer = INGESTION.answerOf(200, { controlVersion: 3, outcome: 'nothing-to-do', result: { job: { id: 4 } } });
     expect(answer).toEqual({
-      outcome: 'applied', applied: 'nothing-to-do', startedJobId: null, writtenVersionNumber: null
+      outcome: 'applied', applied: 'nothing-to-do', startedJobId: null, writtenVersionNumber: null, pipelineRecordResult: null
     });
   });
 

@@ -335,6 +335,7 @@ export function boardStateFixture(changes: Partial<BoardDocument> = {}): BoardDo
     questionHistory: [],
     ticketForecasts: [],
     pipeline:        {
+      record:         { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' } },
       applied:        { readingVerdict: 'absent' },
       setup:          null,
       flow:           null,

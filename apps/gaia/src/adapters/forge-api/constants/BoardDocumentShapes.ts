@@ -147,6 +147,7 @@ import type { ForgeRefusalDocument } from 'forge-contracts/ForgeRefusalDocument'
 
 import type { DocumentShape, FieldRule, ShapeOf }      from '../../../lib/json-value/DocumentShapeUtil.ts';
 import { VocabularyMapUtil, type BoardVocabularyName } from '../utils/VocabularyMapUtil.ts';
+import { BOARD_PIPELINE_RECORD_SHAPE }                 from './PipelineRecordShapes.ts';
 import { COMMENT_ANCHOR_SHAPE, LINE_RANGE_SHAPE }      from './TicketDocumentsShapes.ts';
 
 const TEXT_OR_NULL = { nullable: 'text' } as const;
@@ -1164,7 +1165,7 @@ export const BOARD_DOCUMENT_SHAPE = {
   questionHistory:       { listOf: QUESTION_HISTORY_ENTRY_SHAPE },
   ticketForecasts:       { listOf: TICKET_FORECAST_SHAPE },
   pipeline:              APPLIED_PIPELINE_RULE,
-  pipelineRecord:        'passed-over',
+  pipelineRecord:        { object: BOARD_PIPELINE_RECORD_SHAPE },
   pipelineSetup:         { nullable: { object: PIPELINE_SETUP_SHAPE } },
   pipelineFlow:          { nullable: { object: PIPELINE_FLOW_SHAPE } },
   profileRuns:           { listOf: PROFILE_RUN_SHAPE },

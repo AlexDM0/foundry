@@ -134,6 +134,24 @@ export const RECORDED_BOUNDARIES: readonly RecordedBoundary[] = [
     recordingSpec:  'src/lib/forge-client/HephaestusFetch.versions.recording.spec.ts',
     system:         'forge',
   },
+  {
+    recordingName:  'hephaestus-fetch-pipeline-versions',
+    boundaryModule: 'src/lib/forge-client/HephaestusFetch.ts',
+    recordingSpec:  'src/lib/forge-client/HephaestusFetch.pipelineVersions.recording.spec.ts',
+    system:         'forge',
+  },
+  {
+    recordingName:  'hephaestus-fetch-pipeline-version',
+    boundaryModule: 'src/lib/forge-client/HephaestusFetch.ts',
+    recordingSpec:  'src/lib/forge-client/HephaestusFetch.pipelineVersion.recording.spec.ts',
+    system:         'forge',
+  },
+  {
+    recordingName:  'hephaestus-fetch-pipeline-draft',
+    boundaryModule: 'src/lib/forge-client/HephaestusFetch.ts',
+    recordingSpec:  'src/lib/forge-client/HephaestusFetch.pipelineDraft.recording.spec.ts',
+    system:         'forge',
+  },
 ];
 
 export const RECORDING_SPEC_SUFFIX = '.recording.spec.ts';

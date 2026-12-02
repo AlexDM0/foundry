@@ -49,13 +49,19 @@ describe('a relayed stream\'s handshake', () => {
 
 describe('a board command\'s answer', () => {
   test('keeps a forge\'s refusal byte for byte, and leaves the outcome unknown for an answer Gaia cannot read', () => {
-    expect(BoardRelayAnswerMapUtil.commandAnswerDocumentOf({ verdict: 'answered', answer: { outcome: 'refused', status: 409, refusal: FORGE_REFUSAL } })).toEqual({
+    expect(BoardRelayAnswerMapUtil.commandAnswerDocumentOf({
+      verdict: 'answered',
+      answer:  {
+        outcome: 'refused', status: 409, refusal: FORGE_REFUSAL, draftRefusalPlace: null
+      }
+    })).toEqual({
       boardCommandAnswerVersion: 1,
       outcome:                   'refused',
       applied:                   null,
       refusal:                   {
         refusedBy: 'forge', code: FORGE_REFUSAL.code, fields: FORGE_REFUSAL.fields, text: FORGE_REFUSAL.sentence
       },
+      draftRefusalPlace: null,
     });
     const unreadable = BoardRelayAnswerMapUtil.commandAnswerDocumentOf({ verdict: 'answered', answer: { outcome: 'unreadable', status: 200, invalidKeys: ['outcome'] } });
     expect([unreadable.outcome, unreadable.applied, unreadable.refusal?.code]).toEqual(['outcome-unknown', null, 'forge-document-unreadable']);

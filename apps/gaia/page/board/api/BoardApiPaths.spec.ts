@@ -21,6 +21,9 @@ describe('the relay\'s addresses', () => {
       BoardApiPaths.picturePathOf('example-tracker', 'a'.repeat(64)),
       BoardApiPaths.commandsPathOf('example-tracker'),
       BoardApiPaths.ticketDocumentsPathOf('example-tracker', '004'),
+      BoardApiPaths.pipelineVersionsPathOf('example-tracker'),
+      BoardApiPaths.pipelineVersionPathOf('example-tracker', 2),
+      BoardApiPaths.pipelineDraftPathOf('example-tracker'),
     ]).toEqual([
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgeBoard}/forges/example-tracker/board`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgeBoardEvents}/forges/example-tracker/board/events`,
@@ -30,6 +33,9 @@ describe('the relay\'s addresses', () => {
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgePicture}/forges/example-tracker/pictures/${'a'.repeat(64)}`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgeCommands}/forges/example-tracker/commands`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgeTicketDocuments}/forges/example-tracker/tickets/004/documents`,
+      `/api/v${GAIA_ENDPOINT_VERSIONS.forgePipelineVersions}/forges/example-tracker/pipeline/versions`,
+      `/api/v${GAIA_ENDPOINT_VERSIONS.forgePipelineVersion}/forges/example-tracker/pipeline/versions/2`,
+      `/api/v${GAIA_ENDPOINT_VERSIONS.forgePipelineDraft}/forges/example-tracker/pipeline/draft`,
     ]);
   });
 
@@ -44,6 +50,9 @@ describe('the relay\'s addresses', () => {
       { endpointName: 'forgePictureUpload', path: BoardApiPaths.picturesPathOf(trackerId), itemId: null },
       { endpointName: 'forgePicture', path: BoardApiPaths.picturePathOf(trackerId, 'b'.repeat(64)), itemId: 'b'.repeat(64) },
       { endpointName: 'forgeCommands', path: BoardApiPaths.commandsPathOf(trackerId), itemId: null },
+      { endpointName: 'forgePipelineVersions', path: BoardApiPaths.pipelineVersionsPathOf(trackerId), itemId: null },
+      { endpointName: 'forgePipelineVersion', path: BoardApiPaths.pipelineVersionPathOf(trackerId, 2), itemId: '2' },
+      { endpointName: 'forgePipelineDraft', path: BoardApiPaths.pipelineDraftPathOf(trackerId), itemId: null },
     ] as const;
     for (const { endpointName, path, itemId } of cases) {
       const values = BoardRelayEndpointUtil.valuesOf(endpointName, endpointOf(path));

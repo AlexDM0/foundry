@@ -80,7 +80,13 @@ describe('a board command the forge answers', () => {
     expect(await exchangeOf(JSON.stringify(TICKET_HOLD), hephaestusFetch)).toEqual({
       status:   200,
       document: {
-        boardCommandAnswerVersion: 1, outcome: 'applied', applied: { outcome: 'done', startedJobId: null, writtenVersionNumber: null }, refusal: null,
+        boardCommandAnswerVersion: 1,
+        outcome:                   'applied',
+        applied:                   {
+          outcome: 'done', startedJobId: null, writtenVersionNumber: null, pipelineRecordResult: null
+        },
+        refusal:           null,
+        draftRefusalPlace: null,
       },
     });
     const [call] = hephaestusFetch.callsAnswered();
@@ -101,6 +107,7 @@ describe('a board command the forge answers', () => {
       status:   409,
       document: {
         boardCommandAnswerVersion: 1,
+        draftRefusalPlace:         null,
         outcome:                   'refused',
         applied:                   null,
         refusal:                   {
@@ -126,6 +133,7 @@ describe('a board command the forge answers', () => {
     const exchange = await exchangeOf(JSON.stringify(TICKET_HOLD), boardAnswering('board-install-held', (callShape) => callShape === COMMANDS_CALL_SHAPE));
     expect([exchange.status, exchange.document]).toEqual([423, {
       boardCommandAnswerVersion: 1,
+      draftRefusalPlace:         null,
       outcome:                   'install-held',
       applied:                   null,
       refusal:                   {
@@ -141,6 +149,7 @@ describe('a board command Gaia does not send', () => {
     const exchange = await exchangeOf(JSON.stringify({ boardCommandVersion: 4, kind: 'ticket-unready', ticketId: '001' }), hephaestusFetch);
     expect([exchange.status, exchange.document, hephaestusFetch.callsAnswered()]).toEqual([400, {
       boardCommandAnswerVersion: 1,
+      draftRefusalPlace:         null,
       outcome:                   'refused',
       applied:                   null,
       refusal:                   { refusedBy: 'gaia', code: 'unknown-kind', text: 'Gaia does not know this kind of command.' },
@@ -171,6 +180,7 @@ describe('a board command that reaches no answer', () => {
     const exchange = await exchangeOf(JSON.stringify(TICKET_HOLD), hephaestusFetch, { fidelity: 'unreachable' });
     expect([exchange.status, exchange.document, hephaestusFetch.callsAnswered()]).toEqual([502, {
       boardCommandAnswerVersion: 1,
+      draftRefusalPlace:         null,
       outcome:                   'unreachable',
       applied:                   null,
       refusal:                   { refusedBy: 'gaia', code: 'forge-unreachable', text: 'This forge does not answer.' },

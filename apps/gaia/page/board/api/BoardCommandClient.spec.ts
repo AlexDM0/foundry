@@ -32,7 +32,14 @@ function relayAnswerOf(status: number, content: Omit<BoardCommandAnswerDocument,
 describe('the board\'s command client', () => {
   test('posts the command as JSON to the relay\'s commands route with the session cookie and no Authorization header', async () => {
     const relay = fakeRelayRequests();
-    relay.answerWith(relayAnswerOf(200, { outcome: 'applied', applied: { outcome: 'done', startedJobId: null, writtenVersionNumber: null }, refusal: null }));
+    relay.answerWith(relayAnswerOf(200, {
+      outcome: 'applied',
+      applied: {
+        outcome: 'done', startedJobId: null, writtenVersionNumber: null, pipelineRecordResult: null
+      },
+      refusal:           null,
+      draftRefusalPlace: null
+    }));
     await BoardCommandClient.create('example-tracker', relay.sendRequest).send(PAUSE_COMMAND);
     const [request] = relay.sent;
     expect(request?.path).toBe(`/api/v${GAIA_ENDPOINT_VERSIONS.forgeCommands}/forges/example-tracker/commands`);
@@ -41,20 +48,45 @@ describe('the board\'s command client', () => {
   });
 
   test('an applied command answers its outcome and the job it started', async () => {
-    expect(await outcomeOf(relayAnswerOf(200, { outcome: 'applied', applied: { outcome: 'done', startedJobId: 'J7', writtenVersionNumber: null }, refusal: null })))
+    expect(await outcomeOf(relayAnswerOf(200, {
+      outcome: 'applied',
+      applied: {
+        outcome: 'done', startedJobId: 'J7', writtenVersionNumber: null, pipelineRecordResult: null
+      },
+      refusal:           null,
+      draftRefusalPlace: null
+    })))
       .toEqual({ verdict: 'applied', outcome: 'done', result: { startedJobId: 'J7', writtenVersionNumber: null } });
-    expect(await outcomeOf(relayAnswerOf(200, { outcome: 'applied', applied: { outcome: 'nothing-to-do', startedJobId: null, writtenVersionNumber: null }, refusal: null })))
+    expect(await outcomeOf(relayAnswerOf(200, {
+      outcome: 'applied',
+      applied: {
+        outcome: 'nothing-to-do', startedJobId: null, writtenVersionNumber: null, pipelineRecordResult: null
+      },
+      refusal:           null,
+      draftRefusalPlace: null
+    })))
       .toEqual({ verdict: 'applied', outcome: 'nothing-to-do', result: { startedJobId: null, writtenVersionNumber: null } });
   });
 
   test('an applied save answers the version it left at the head', async () => {
-    expect(await outcomeOf(relayAnswerOf(200, { outcome: 'applied', applied: { outcome: 'done', startedJobId: null, writtenVersionNumber: 5 }, refusal: null })))
+    expect(await outcomeOf(relayAnswerOf(200, {
+      outcome: 'applied',
+      applied: {
+        outcome: 'done', startedJobId: null, writtenVersionNumber: 5, pipelineRecordResult: null
+      },
+      refusal:           null,
+      draftRefusalPlace: null
+    })))
       .toEqual({ verdict: 'applied', outcome: 'done', result: { startedJobId: null, writtenVersionNumber: 5 } });
   });
 
   test('a forge refusal and an install hold keep the forge\'s sentence verbatim, even one that names a command', async () => {
-    const refused = await outcomeOf(relayAnswerOf(409, { outcome: 'refused', applied: null, refusal: FORGE_REFUSAL }));
-    const installHeld = await outcomeOf(relayAnswerOf(423, { outcome: 'install-held', applied: null, refusal: FORGE_REFUSAL }));
+    const refused = await outcomeOf(relayAnswerOf(409, {
+      outcome: 'refused', applied: null, refusal: FORGE_REFUSAL, draftRefusalPlace: null
+    }));
+    const installHeld = await outcomeOf(relayAnswerOf(423, {
+      outcome: 'install-held', applied: null, refusal: FORGE_REFUSAL, draftRefusalPlace: null
+    }));
     expect([refused, installHeld]).toEqual([
       { verdict: 'refused', refusal: FORGE_REFUSAL.text, forgeRefusal: { code: FORGE_REFUSAL.code, fields: FORGE_REFUSAL.fields } },
       { verdict: 'install-held', refusal: FORGE_REFUSAL.text },
@@ -63,10 +95,38 @@ describe('the board\'s command client', () => {
 
   test('Gaia\'s answers keep their outcome: refused with Gaia\'s sentence, unreachable, and outcome-unknown once the command was sent', async () => {
     const unknownKind = { refusedBy: 'gaia', code: 'unknown-kind', text: 'Gaia does not know this kind of command.' } as const;
-    expect(await outcomeOf(relayAnswerOf(400, { outcome: 'refused', applied: null, refusal: unknownKind })))
+    expect(await outcomeOf(relayAnswerOf(400, {
+      outcome: 'refused', applied: null, refusal: unknownKind, draftRefusalPlace: null
+    })))
       .toEqual({ verdict: 'refused', refusal: 'Gaia does not know this kind of command.' });
-    expect(await outcomeOf(relayAnswerOf(502, { outcome: 'unreachable', applied: null, refusal: GAIA_REFUSAL }))).toEqual({ verdict: 'unreachable' });
-    expect(await outcomeOf(relayAnswerOf(502, { outcome: 'outcome-unknown', applied: null, refusal: GAIA_REFUSAL }))).toEqual({ verdict: 'outcome-unknown' });
+    expect(await outcomeOf(relayAnswerOf(502, {
+      outcome: 'unreachable', applied: null, refusal: GAIA_REFUSAL, draftRefusalPlace: null
+    }))).toEqual({ verdict: 'unreachable' });
+    expect(await outcomeOf(relayAnswerOf(502, {
+      outcome: 'outcome-unknown', applied: null, refusal: GAIA_REFUSAL, draftRefusalPlace: null
+    }))).toEqual({ verdict: 'outcome-unknown' });
+  });
+
+  test('an applied command of the pipeline\'s draft answers the draft it left, and a refused edit names its place', async () => {
+    const pipelineRecordResult = { kind: 'pipeline-discard', draft: null } as const;
+    expect(await outcomeOf(relayAnswerOf(200, {
+      outcome: 'applied',
+      applied: {
+        outcome: 'done', startedJobId: null, writtenVersionNumber: null, pipelineRecordResult
+      },
+      refusal:           null,
+      draftRefusalPlace: null
+    }))).toEqual({
+      verdict: 'applied',
+      outcome: 'done',
+      result:  { startedJobId: null, writtenVersionNumber: null, pipelineRecordResult }
+    });
+    const draftRefusalPlace = { row: { kind: 'gate', gateId: 'gate-2' }, field: 'command' } as const;
+    expect(await outcomeOf(relayAnswerOf(409, {
+      outcome: 'refused', applied: null, refusal: FORGE_REFUSAL, draftRefusalPlace
+    }))).toEqual({
+      verdict: 'refused', refusal: FORGE_REFUSAL.text, forgeRefusal: { code: FORGE_REFUSAL.code, fields: FORGE_REFUSAL.fields }, draftRefusalPlace
+    });
   });
 
   test('a 401 is no-session, and nothing answering is unreachable', async () => {

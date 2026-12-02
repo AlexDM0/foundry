@@ -48,7 +48,6 @@ const BOOKSHOP = {
   hephaestusAddress: '127.0.0.1:4952',
   processId:         48_213,
 } as const;
-const PIPELINE_STORE_PATH = ['.forge', 'pipeline.json'] as const;
 const PROGRESS_STORE_PATH = ['.forge', 'progress.json'] as const;
 const LOG_STORE_PATH = ['.forge', 'log.jsonl'] as const;
 const CONFLICT_STATUS = 409;
@@ -141,12 +140,11 @@ function ticketIdOf(added: Record<string, unknown>): string {
   return String(recordOf(added['ticket'])['id'] ?? recordOf(recordOf(added['ticket'])['frontmatter'])['id'] ?? added['id']);
 }
 
-/** The pipeline `gate none` stored, put in the spec-then-plan route with the builder reading the plan only once User approved it. */
-function storeTheSpecThenPlanRoute(): void {
-  const pipelinePath = join(repository, ...PIPELINE_STORE_PATH);
-  const pipeline = JSON.parse(readFileSync(pipelinePath, 'utf8')) as Record<string, unknown>;
-  const agents = { builder: { documents: { plan: 'if-person-approved' } } };
-  writeFileSync(pipelinePath, `${JSON.stringify({ ...pipeline, agents, ticketWriting: 'spec-then-plan' }, null, 2)}\n`);
+/** The pipeline `gate none` applied, put in the spec-then-plan route by an edit of its draft applied as the next version. */
+async function applyTheSpecThenPlanRoute(): Promise<void> {
+  const routeEdit = { kind: 'set-ticket-route', route: 'spec-then-plan' };
+  await scratchForge.runForDocument(repository, ['pipeline', 'edit', '--revision', '0', '--json', '--', JSON.stringify(routeEdit)]);
+  await scratchForge.runForDocument(repository, ['pipeline', 'update', '--json']);
 }
 
 /**
@@ -240,10 +238,11 @@ beforeAll(async () => {
   trackerIdDrawn = String(initialised['trackerId']);
   scratchForge.exampleValueFor({ drawn: trackerIdDrawn, example: BOOKSHOP.trackerId });
   const addTicket = (title: string) => scratchForge.runForDocument(repository, ['ticket', 'add', title, '--type', 'ticket', '--body', DRAFT_TICKET_BODY, '--json']);
+  // A ticket runs the Ticket phase of the version it was filed under, so both are filed once the route is applied.
+  await scratchForge.runForDocument(repository, ['gate', 'none', '--json']);
+  await applyTheSpecThenPlanRoute();
   specTicketId = ticketIdOf(await addTicket('Example search by author'));
   ticketWithoutDocumentsId = ticketIdOf(await addTicket('Example wish list'));
-  await scratchForge.runForDocument(repository, ['gate', 'none', '--json']);
-  storeTheSpecThenPlanRoute();
   // A new board starts paused and launches nothing; the save sends no message, so no document agent is asked for either.
   await scratchForge.runForDocument(repository, ['start', '--json']);
   followTheLiveHephaestus();

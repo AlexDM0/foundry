@@ -27,5 +27,7 @@ describe('a relay endpoint', () => {
     expect(BoardRelayEndpointUtil.valuesOf('forgeBoard', 'forges/example/board/events')).toBeNull();
     expect(BoardRelayEndpointUtil.matches('forgePictureUpload')('forges/example/pictures/abc')).toBe(false);
     expect(BoardRelayEndpointUtil.matches('forgePicture')('forges/example/pictures/abc')).toBe(true);
+    expect(BoardRelayEndpointUtil.matches('forgePipelineVersions')('forges/example/pipeline/versions/2')).toBe(false);
+    expect(BoardRelayEndpointUtil.valuesOf('forgePipelineVersion', 'forges/example/pipeline/versions/2')).toEqual({ trackerId: 'example', itemId: '2' });
   });
 });

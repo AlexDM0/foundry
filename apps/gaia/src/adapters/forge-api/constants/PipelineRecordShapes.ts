@@ -1,0 +1,243 @@
+/**
+ * The shapes Gaia checks a forge's pipeline record with: the board's part, the versions, one version, the draft, a command's result and a
+ * refused edit's place, each typed against the forge's contract, so a key the contract adds or drops is a compile error here. A document the
+ * forge answers as a union of reading verdicts is checked by the shape of the verdict it names.
+ */
+import type {
+  AgentStepDocument,
+  AirlockMergeStepDocument,
+  ApprovalStepDocument,
+  BoardPipelineRecordDocument,
+  DraftChangeDocument,
+  GateDefinitionDocument,
+  GateStepDocument,
+  NetworkReachDocument,
+  PipelineDraftDocument,
+  PipelineDraftReadingDocument,
+  PipelineDraftRefusalPlaceDocument,
+  PipelineDraftSummaryDocument,
+  PipelineRecordCommandResultDocument,
+  PipelineRecordDefinitionDocument,
+  PipelineVersionDocument,
+  PipelineVersionReadingDocument,
+  PipelineVersionsDocument,
+  PipelineVersionSummaryDocument,
+  PrepareStepDefinitionDocument,
+  ReReviewStepDocument,
+  RowReferenceDocument,
+  SwitchableApprovalStepDocument,
+  UnreadablePipelineRecordDocument,
+} from 'forge-contracts/PipelineRecordDocuments';
+
+import type { DocumentShape, FieldRule, ShapeOf }                   from '../../../lib/json-value/DocumentShapeUtil.ts';
+import { PipelineRecordMapUtil, type PipelineRecordVocabularyName } from '../utils/PipelineRecordMapUtil.ts';
+
+function vocabularyRule(name: PipelineRecordVocabularyName): FieldRule {
+  return { oneOf: PipelineRecordMapUtil.forgeValuesOf(name) };
+}
+
+const TEXT_OR_NULL = { nullable: 'text' } as const;
+const WHOLE_NUMBER_OR_NULL = { nullable: 'whole-number' } as const;
+
+const AGENT_STEP_SHAPE = {
+  name:   'text',
+  model:  vocabularyRule('agentModel'),
+  effort: vocabularyRule('agentEffort'),
+} as const satisfies ShapeOf<AgentStepDocument>;
+
+const RE_REVIEW_STEP_SHAPE = { ...AGENT_STEP_SHAPE, thresholdLines: 'whole-number' } as const satisfies ShapeOf<ReReviewStepDocument>;
+
+const APPROVAL_STEP_SHAPE = { name: 'text' } as const satisfies ShapeOf<ApprovalStepDocument>;
+
+const SWITCHABLE_APPROVAL_STEP_SHAPE = { name: 'text', enabled: 'boolean' } as const satisfies ShapeOf<SwitchableApprovalStepDocument>;
+
+const GATE_STEP_SHAPE = { name: 'text', placedGateIds: 'text-list' } as const satisfies ShapeOf<GateStepDocument>;
+
+const AIRLOCK_MERGE_STEP_SHAPE = { ...GATE_STEP_SHAPE, reReviewAfterConflictThresholdLines: 'whole-number' } as const satisfies ShapeOf<AirlockMergeStepDocument>;
+
+type NetworkReachOf<Kind extends NetworkReachDocument['kind']> = Extract<NetworkReachDocument, { kind: Kind }>;
+
+const NETWORK_REACH_RULE: FieldRule = {
+  anyShapeOf: [
+    { kind: { oneOf: ['does-not-reach'] } } as const satisfies ShapeOf<NetworkReachOf<'does-not-reach'>>,
+    { kind: { oneOf: ['reaches'] }, domains: 'text-list' } as const satisfies ShapeOf<NetworkReachOf<'reaches'>>,
+  ],
+};
+
+const GATE_DEFINITION_SHAPE = {
+  gateId:                'text',
+  name:                  'text',
+  folder:                TEXT_OR_NULL,
+  command:               'text',
+  fixCommand:            TEXT_OR_NULL,
+  network:               NETWORK_REACH_RULE,
+  writesOutsideWorktree: 'text-list',
+  definedBy:             'text-list',
+  forgeOnly:             'boolean',
+} as const satisfies ShapeOf<GateDefinitionDocument>;
+
+const PREPARE_STEP_DEFINITION_SHAPE = {
+  prepareStepId: 'text',
+  name:          'text',
+  folder:        TEXT_OR_NULL,
+  command:       'text',
+  network:       NETWORK_REACH_RULE,
+} as const satisfies ShapeOf<PrepareStepDefinitionDocument>;
+
+type BuildPhaseDocument = PipelineRecordDefinitionDocument['buildPhase'];
+
+const DEFINITION_SHAPE = {
+  ticketPhase: {
+    object: {
+      route:          vocabularyRule('ticketRoute'),
+      spec:           { object: AGENT_STEP_SHAPE },
+      specApproval:   { object: SWITCHABLE_APPROVAL_STEP_SHAPE },
+      plan:           { object: AGENT_STEP_SHAPE },
+      planApproval:   { object: SWITCHABLE_APPROVAL_STEP_SHAPE },
+      ticket:         { object: AGENT_STEP_SHAPE },
+      ticketApproval: { object: SWITCHABLE_APPROVAL_STEP_SHAPE },
+    } as const satisfies ShapeOf<PipelineRecordDefinitionDocument['ticketPhase']>,
+  },
+  buildPhase:  { object: { builder: { object: AGENT_STEP_SHAPE }, buildGates: { object: GATE_STEP_SHAPE } } as const satisfies ShapeOf<BuildPhaseDocument> },
+  reviewPhase: {
+    object: {
+      enabled:     'boolean',
+      reviewGates: { object: GATE_STEP_SHAPE },
+      reviewer:    { object: AGENT_STEP_SHAPE },
+      reReview:    { object: RE_REVIEW_STEP_SHAPE },
+    } as const satisfies ShapeOf<PipelineRecordDefinitionDocument['reviewPhase']>,
+  },
+  mergePhase: {
+    object: {
+      codeApprover: vocabularyRule('codeApprover'),
+      codeApproval: { object: APPROVAL_STEP_SHAPE },
+      airlockMerge: { object: AIRLOCK_MERGE_STEP_SHAPE },
+    } as const satisfies ShapeOf<PipelineRecordDefinitionDocument['mergePhase']>,
+  },
+  gates:        { listOf: GATE_DEFINITION_SHAPE },
+  prepareSteps: { listOf: PREPARE_STEP_DEFINITION_SHAPE },
+} as const satisfies ShapeOf<PipelineRecordDefinitionDocument>;
+
+const VERSION_SUMMARY_SHAPE = {
+  versionNumber:  'whole-number',
+  appliedAt:      'text',
+  appliedBy:      'passed-over',
+  application:    vocabularyRule('applicationKind'),
+  appliedThrough: vocabularyRule('appliedThrough'),
+  rolledBackTo:   WHOLE_NUMBER_OR_NULL,
+} as const satisfies ShapeOf<PipelineVersionSummaryDocument>;
+
+const VERSION_SHAPE = { ...VERSION_SUMMARY_SHAPE, definition: { object: DEFINITION_SHAPE } } as const satisfies ShapeOf<PipelineVersionDocument>;
+
+type RowReferenceOf<Kind extends RowReferenceDocument['kind']> = Extract<RowReferenceDocument, { kind: Kind }>;
+
+const ROW_REFERENCE_RULE: FieldRule = {
+  anyShapeOf: [
+    { kind: { oneOf: ['step'] }, stepKey: vocabularyRule('stepKey') } as const satisfies ShapeOf<RowReferenceOf<'step'>>,
+    { kind: { oneOf: ['gate'] }, gateId: 'text' } as const satisfies ShapeOf<RowReferenceOf<'gate'>>,
+    { kind: { oneOf: ['prepare-step'] }, prepareStepId: 'text' } as const satisfies ShapeOf<RowReferenceOf<'prepare-step'>>,
+    { kind: { oneOf: ['phase'] }, phase: vocabularyRule('phaseWithASwitch') } as const satisfies ShapeOf<RowReferenceOf<'phase'>>,
+  ],
+};
+
+const DRAFT_CHANGE_SHAPE = {
+  changeNumber: 'whole-number',
+  by:           vocabularyRule('changeAuthor'),
+  through:      vocabularyRule('appliedThrough'),
+  editKinds:    { eachOf: vocabularyRule('draftEditKind') },
+  rows:         { eachOf: ROW_REFERENCE_RULE },
+  at:           'text',
+} as const satisfies ShapeOf<DraftChangeDocument>;
+
+const DRAFT_SUMMARY_SHAPE = {
+  purpose:           vocabularyRule('draftPurpose'),
+  baseVersionNumber: WHOLE_NUMBER_OR_NULL,
+  revision:          'whole-number',
+  changeCount:       'whole-number',
+  differs:           'boolean',
+} as const satisfies ShapeOf<PipelineDraftSummaryDocument>;
+
+const DRAFT_SHAPE = {
+  ...DRAFT_SUMMARY_SHAPE,
+  definition: { object: DEFINITION_SHAPE },
+  changes:    { listOf: DRAFT_CHANGE_SHAPE },
+} as const satisfies ShapeOf<PipelineDraftDocument>;
+
+type UnreadableOf<Verdict extends UnreadablePipelineRecordDocument['readingVerdict']> = Extract<UnreadablePipelineRecordDocument, { readingVerdict: Verdict }>;
+
+const OLDER_SHAPE = { readingVerdict: { oneOf: ['older'] } } as const satisfies ShapeOf<UnreadableOf<'older'>>;
+const MALFORMED_SHAPE = { readingVerdict: { oneOf: ['malformed'] }, reason: 'text' } as const satisfies ShapeOf<UnreadableOf<'malformed'>>;
+const ABSENT_SHAPE = { readingVerdict: { oneOf: ['absent'] } } as const;
+
+type VersionsOf<Verdict extends PipelineVersionsDocument['readingVerdict']> = Extract<PipelineVersionsDocument, { readingVerdict: Verdict }>;
+type VersionReadingOf<Verdict extends PipelineVersionReadingDocument['readingVerdict']> = Extract<PipelineVersionReadingDocument, { readingVerdict: Verdict }>;
+type DraftReadingOf<Verdict extends PipelineDraftReadingDocument['readingVerdict']> = Extract<PipelineDraftReadingDocument, { readingVerdict: Verdict }>;
+type AppliedVersionOf<Verdict extends BoardPipelineRecordDocument['appliedVersion']['readingVerdict']> = Extract<
+  BoardPipelineRecordDocument['appliedVersion'], { readingVerdict: Verdict }
+>;
+type DraftStandingOf<Verdict extends BoardPipelineRecordDocument['draft']['readingVerdict']> = Extract<BoardPipelineRecordDocument['draft'], { readingVerdict: Verdict }>;
+
+/** `GET /api/v1/pipeline/versions`, a shape per reading verdict. */
+export const PIPELINE_VERSIONS_SHAPES = {
+  absent:   ABSENT_SHAPE satisfies ShapeOf<VersionsOf<'absent'>>,
+  readable: {
+    readingVerdict:       { oneOf: ['readable'] },
+    versions:             { listOf: VERSION_SUMMARY_SHAPE },
+    appliedVersionNumber: 'whole-number',
+  } as const satisfies ShapeOf<VersionsOf<'readable'>>,
+  older:     OLDER_SHAPE,
+  malformed: MALFORMED_SHAPE,
+} as const satisfies Record<PipelineVersionsDocument['readingVerdict'], DocumentShape>;
+
+/** `GET /api/v1/pipeline/versions/{versionNumber}`, a shape per reading verdict. */
+export const PIPELINE_VERSION_READING_SHAPES = {
+  readable:  { readingVerdict: { oneOf: ['readable'] }, version: { object: VERSION_SHAPE } } as const satisfies ShapeOf<VersionReadingOf<'readable'>>,
+  older:     OLDER_SHAPE,
+  malformed: MALFORMED_SHAPE,
+} as const satisfies Record<PipelineVersionReadingDocument['readingVerdict'], DocumentShape>;
+
+/** `GET /api/v1/pipeline/draft`, a shape per reading verdict. */
+export const PIPELINE_DRAFT_READING_SHAPES = {
+  absent:    ABSENT_SHAPE satisfies ShapeOf<DraftReadingOf<'absent'>>,
+  readable:  { readingVerdict: { oneOf: ['readable'] }, draft: { object: DRAFT_SHAPE } } as const satisfies ShapeOf<DraftReadingOf<'readable'>>,
+  older:     OLDER_SHAPE,
+  malformed: MALFORMED_SHAPE,
+} as const satisfies Record<PipelineDraftReadingDocument['readingVerdict'], DocumentShape>;
+
+/** The board document's `pipelineRecord`. */
+export const BOARD_PIPELINE_RECORD_SHAPE = {
+  appliedVersion: {
+    anyShapeOf: [
+      ABSENT_SHAPE satisfies ShapeOf<AppliedVersionOf<'absent'>>,
+      { readingVerdict: { oneOf: ['readable'] }, version: { object: VERSION_SHAPE } } as const satisfies ShapeOf<AppliedVersionOf<'readable'>>,
+      OLDER_SHAPE,
+      MALFORMED_SHAPE,
+    ],
+  },
+  draft: {
+    anyShapeOf: [
+      ABSENT_SHAPE satisfies ShapeOf<DraftStandingOf<'absent'>>,
+      { readingVerdict: { oneOf: ['readable'] }, draft: { object: DRAFT_SUMMARY_SHAPE } } as const satisfies ShapeOf<DraftStandingOf<'readable'>>,
+      OLDER_SHAPE,
+      MALFORMED_SHAPE,
+    ],
+  },
+} as const satisfies ShapeOf<BoardPipelineRecordDocument>;
+
+/** A refusal's `fields.place` of an edit of the draft. */
+export const DRAFT_REFUSAL_PLACE_SHAPE = {
+  row:   { nullable: ROW_REFERENCE_RULE },
+  field: TEXT_OR_NULL,
+} as const satisfies ShapeOf<PipelineDraftRefusalPlaceDocument>;
+
+type DraftResult = Extract<PipelineRecordCommandResultDocument, { draft: unknown }>;
+type VersionResult = Extract<PipelineRecordCommandResultDocument, { version: unknown }>;
+
+/** An applied command's `result`, a shape per command kind. */
+export const PIPELINE_RECORD_COMMAND_RESULT_SHAPES = {
+  'pipeline-edit':       { kind: { oneOf: ['pipeline-edit'] }, draft: { nullable: { object: DRAFT_SHAPE } } } as const satisfies ShapeOf<DraftResult>,
+  'pipeline-edit-check': { kind: { oneOf: ['pipeline-edit-check'] }, draft: { nullable: { object: DRAFT_SHAPE } } },
+  'pipeline-discard':    { kind: { oneOf: ['pipeline-discard'] }, draft: { nullable: { object: DRAFT_SHAPE } } },
+  'pipeline-update':     { kind: { oneOf: ['pipeline-update'] }, version: { object: VERSION_SHAPE } } as const satisfies ShapeOf<VersionResult>,
+  'pipeline-rollback':   { kind: { oneOf: ['pipeline-rollback'] }, version: { object: VERSION_SHAPE } },
+} as const satisfies Record<PipelineRecordCommandResultDocument['kind'], DocumentShape>;

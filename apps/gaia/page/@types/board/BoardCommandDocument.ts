@@ -5,6 +5,7 @@
 import type { PAGE_CONTRACT_VERSIONS }                                                         from '../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardPipelineAgentDocument, BoardToolRequestDocument }                           from './BoardAgentDocuments.ts';
 import type { BoardBillingDocument, BoardConstitutionSourcesDocument, BoardDraftEditDocument } from './BoardPipelineDocuments.ts';
+import type { BoardPipelineRecordCommandDocument }                                             from './BoardPipelineRecordDocuments.ts';
 import type {
   BoardGatePhase,
   BoardJobStopMode,
@@ -47,6 +48,8 @@ export type BoardTicketLineChoiceDocument =
   | { readonly kind: 'new-track'; readonly epicKey: string; readonly title: string; readonly trackKind: BoardTrackKind; readonly reason: string | null };
 
 export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readonly boardCommandVersion: typeof PAGE_CONTRACT_VERSIONS.gaiaBoardCommand } & (
+  /** The pipeline's one draft and its versions: an edit, a check of an edit, Update, Discard and a rollback. */
+  | BoardPipelineRecordCommandDocument
   | { readonly kind: 'agent-look-again' }
   /** This machine's program of the vendor, for every forge that follows it; kept only once it runs. */
   | { readonly kind: 'machine-agent-program-set'; readonly vendor: string; readonly programPath: string }

@@ -16,4 +16,5 @@ export const PAGE_CONTRACT_VERSIONS = {
   gaiaBoardCommandAnswer:  1,
   gaiaPictureUploadAnswer: 1,
   gaiaCrashLog:            1,
+  gaiaPipelineRecord:      1,
 } as const satisfies Readonly<Record<string, number>>;

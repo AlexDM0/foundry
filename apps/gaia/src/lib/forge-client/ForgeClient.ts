@@ -1,7 +1,7 @@
 /**
- * The HTTP client of one Hephaestus: versions, identity, summary, snapshot, board, ticket documents, streams, commands, pictures and session codes.
- * Every call answers the forge's unchecked JSON document or a verdict; `/api/versions` is asked at its one path, every other endpoint at the
- * supported forge version's.
+ * The HTTP client of one Hephaestus: versions, identity, summary, snapshot, board, ticket documents, the pipeline's record, streams, commands,
+ * pictures and session codes. Every call answers the forge's unchecked JSON document or a verdict; `/api/versions` is asked at its one path,
+ * every other endpoint at the supported forge version's.
  */
 import { FORGE_COMPATIBILITY_REGISTRY }              from 'forge-contracts/ForgeCompatibilityRegistry';
 import type { ForgeControlCommand }                  from 'forge-contracts/ForgeControlCommand';
@@ -18,6 +18,7 @@ import type {
   ForgeDocumentAnswer,
   ForgePictureAnswer,
   ForgePictureUploadAnswer,
+  ForgePipelineRecordAnswer,
   ForgeStreamEvent,
   ForgeStreamFollow,
   ForgeTicketDocumentsAnswer,
@@ -66,12 +67,16 @@ export interface ForgeClient {
   readonly followProfileStream: (
     access: HephaestusAccess, profileRunId: string, after: string | null, lastEventId: string | null, onEvent: (event: ForgeStreamEvent) => void,
   ) => ForgeStreamFollow;
-  readonly uploadPicture:     (access: HephaestusAccess, bytes: Uint8Array, mediaType: string) => Promise<ForgePictureUploadAnswer>;
-  readonly pictureOf:         (access: HephaestusAccess, pictureId: string) => Promise<ForgePictureAnswer>;
+  readonly uploadPicture:      (access: HephaestusAccess, bytes: Uint8Array, mediaType: string) => Promise<ForgePictureUploadAnswer>;
+  readonly pictureOf:          (access: HephaestusAccess, pictureId: string) => Promise<ForgePictureAnswer>;
   /** Unlike `send`, keeps the forge's status and its whole body, so an install hold (423) reads apart from a refusal. */
-  readonly sendBoardCommand:  (access: HephaestusAccess, body: JsonObject) => Promise<ForgeBoardCommandAnswer>;
+  readonly sendBoardCommand:   (access: HephaestusAccess, body: JsonObject) => Promise<ForgeBoardCommandAnswer>;
   /** Keeps the forge's status and its whole body, so a ticket with no documents (404) reads with the forge's code, fields and sentence. */
-  readonly ticketDocumentsOf: (access: HephaestusAccess, ticketId: string) => Promise<ForgeTicketDocumentsAnswer>;
+  readonly ticketDocumentsOf:  (access: HephaestusAccess, ticketId: string) => Promise<ForgeTicketDocumentsAnswer>;
+  /** Each read of the pipeline's record keeps the forge's status and whole body, as the ticket documents do. */
+  readonly pipelineVersionsOf: (access: HephaestusAccess) => Promise<ForgePipelineRecordAnswer>;
+  readonly pipelineVersionOf:  (access: HephaestusAccess, versionNumber: number) => Promise<ForgePipelineRecordAnswer>;
+  readonly pipelineDraftOf:    (access: HephaestusAccess) => Promise<ForgePipelineRecordAnswer>;
 }
 
 const HEPHAESTUS_REQUEST_TIMEOUT_MILLISECONDS = 5_000;
@@ -79,20 +84,23 @@ const MONITOR_STREAM_OPEN_TIMEOUT_MILLISECONDS = 5_000;
 
 /** Each endpoint below `/api/`, without its version; a `{<name>}` segment is filled per call. */
 const HEPHAESTUS_ENDPOINTS = {
-  identity:        'identity',
-  summary:         'summary',
-  monitor:         'monitor',
-  monitorEvents:   'monitor/events',
-  commands:        'commands',
-  board:           'board',
-  presence:        'presence',
-  crashLog:        'crash-log',
-  events:          'events',
-  jobStream:       'jobs/{jobId}/stream',
-  profileStream:   'profiles/{profileRunId}/stream',
-  pictures:        'pictures',
-  picture:         'pictures/{pictureId}',
-  ticketDocuments: 'tickets/{ticketId}/documents',
+  identity:         'identity',
+  summary:          'summary',
+  monitor:          'monitor',
+  monitorEvents:    'monitor/events',
+  commands:         'commands',
+  board:            'board',
+  presence:         'presence',
+  crashLog:         'crash-log',
+  events:           'events',
+  jobStream:        'jobs/{jobId}/stream',
+  profileStream:    'profiles/{profileRunId}/stream',
+  pictures:         'pictures',
+  picture:          'pictures/{pictureId}',
+  ticketDocuments:  'tickets/{ticketId}/documents',
+  pipelineVersions: 'pipeline/versions',
+  pipelineVersion:  'pipeline/versions/{versionNumber}',
+  pipelineDraft:    'pipeline/draft',
 } as const;
 
 export type HephaestusEndpointName = keyof typeof HEPHAESTUS_ENDPOINTS;
@@ -248,6 +256,22 @@ export function forgeClientOf(settings: ForgeClientSettings): ForgeClient {
     return boardCommandAnswerOf(await hephaestusFetch.request(hephaestusRequestOf(access.hephaestusUrl, 'GET', documentsPath, access.bearerToken, null)));
   }
 
+  async function pipelineRecordReadOf(access: HephaestusAccess, path: string): Promise<ForgePipelineRecordAnswer> {
+    return boardCommandAnswerOf(await hephaestusFetch.request(hephaestusRequestOf(access.hephaestusUrl, 'GET', path, access.bearerToken, null)));
+  }
+
+  async function pipelineVersionsOf(access: HephaestusAccess): Promise<ForgePipelineRecordAnswer> {
+    return pipelineRecordReadOf(access, endpointPathOf('pipelineVersions'));
+  }
+
+  async function pipelineVersionOf(access: HephaestusAccess, versionNumber: number): Promise<ForgePipelineRecordAnswer> {
+    return pipelineRecordReadOf(access, endpointPathOf('pipelineVersion', { versionNumber: String(versionNumber) }));
+  }
+
+  async function pipelineDraftOf(access: HephaestusAccess): Promise<ForgePipelineRecordAnswer> {
+    return pipelineRecordReadOf(access, endpointPathOf('pipelineDraft'));
+  }
+
   async function uploadPicture(access: HephaestusAccess, bytes: Uint8Array, mediaType: string): Promise<ForgePictureUploadAnswer> {
     const uploadBodies = { jsonBody: null, byteBody: { bytes, mediaType }, answerAs: 'text' } as const;
     const uploadRequest = byteRequestOf(access.hephaestusUrl, 'POST', endpointPathOf('pictures'), access.bearerToken, uploadBodies);
@@ -349,5 +373,8 @@ export function forgeClientOf(settings: ForgeClientSettings): ForgeClient {
     pictureOf,
     sendBoardCommand,
     ticketDocumentsOf,
+    pipelineVersionsOf,
+    pipelineVersionOf,
+    pipelineDraftOf,
   };
 }

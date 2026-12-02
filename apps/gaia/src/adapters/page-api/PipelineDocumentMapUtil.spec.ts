@@ -1,7 +1,7 @@
 /**
  * The pipeline part of the board model mapped out to the page's contract, on the recorded board's pipeline: every value reaches its page
  * field, a refusal's sentence under `text` unchanged and its fix with its typed draft edits; a spec-then-plan pipeline carries its route and
- * each agent's document reading rules, a pipeline without them neither key.
+ * each agent's document reading rules, a pipeline in the single-ticket route its route and no reading rules.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -58,10 +58,10 @@ describe('pipelineFactsOut, in the spec-then-plan route', () => {
     ]);
   });
 
-  test('carries no route and no reading rules where the pipeline names none', async () => {
+  test('carries the one-ticket route and no reading rules for a pipeline in the single-ticket route, which names none', async () => {
     const { applied } = PipelineDocumentMapUtil.pipelineFactsOut((await recordedBoardModel()).pipeline, markdownLeftAsWritten);
     if (applied.readingVerdict !== 'readable') throw new Error('The recorded board applied a readable pipeline.');
-    expect(applied.pipeline).not.toHaveProperty('ticketWriting');
+    expect(applied.pipeline.ticketWriting).toBe('one-ticket');
     expect(Object.values(applied.pipeline.agents).filter((settings) => settings !== undefined && 'documents' in settings)).toEqual([]);
   });
 });

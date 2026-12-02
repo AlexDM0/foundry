@@ -53,9 +53,10 @@ import type {
   BoardSourceAnnotation,
   BoardStepsDraftEdit,
 } from '../../../shared/@types/board/BoardPipeline.ts';
-import { BoardAgentMapUtil } from './BoardAgentMapUtil.ts';
-import { BoardMapUtil }      from './BoardMapUtil.ts';
-import { VocabularyMapUtil } from './VocabularyMapUtil.ts';
+import { BoardAgentMapUtil }     from './BoardAgentMapUtil.ts';
+import { BoardMapUtil }          from './BoardMapUtil.ts';
+import { PipelineRecordMapUtil } from './PipelineRecordMapUtil.ts';
+import { VocabularyMapUtil }     from './VocabularyMapUtil.ts';
 
 const VOCABULARIES = VocabularyMapUtil.vocabularies;
 
@@ -461,6 +462,7 @@ function historyEntryOf(entry: BoardPipelineHistoryEntryDocument): BoardPipeline
 
 function pipelineFactsOf(document: ForgeBoardDocument): BoardPipelineFacts {
   return {
+    record:      PipelineRecordMapUtil.boardRecordOf(document.pipelineRecord),
     applied:     appliedPipelineOf(document.pipeline),
     setup:       pipelineSetupOf(document.pipelineSetup),
     flow:        pipelineFlowOf(document.pipelineFlow),
