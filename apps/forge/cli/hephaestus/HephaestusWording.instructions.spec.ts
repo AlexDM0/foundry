@@ -43,25 +43,46 @@ const MAIN_LINE_TEXTS: Readonly<Record<string, string>> = { [BOARD_CONSTITUTION_
 
 let repositoryDirectory = '';
 
-/** The main line's version of `path`, as `git show` prints a file byte for byte. */
-function shownOnTheMainLine(path: string): RecordedGitStep {
-  return {
-    gitArguments: ['show', `${MAIN_LINE}:${path}`],
-    answeredAs:   GIT_CALL_SHAPES.FILE_ON_BRANCH,
-    filledIn:     { [RECORDED_PLACEHOLDERS.TEXT]: (MAIN_LINE_TEXTS[path] ?? '').trimEnd() },
-  };
+const MAIN_TIP = '1'.repeat(40);
+
+const CONSTITUTION_BLOB = '2'.repeat(40);
+
+const MAIN_TIP_READ: RecordedGitStep = {
+  gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_LINE}^{commit}`],
+  answeredAs:   GIT_CALL_SHAPES.BRANCH_COMMIT_RESOLVED,
+  filledIn:     { [RECORDED_PLACEHOLDERS.COMMIT]: MAIN_TIP },
+};
+
+function blobArgumentsOf(path: string): string[] {
+  return ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:${path}`];
 }
 
-function missingOnTheMainLine(path: string): RecordedGitStep {
-  return {
-    gitArguments: ['show', `${MAIN_LINE}:${path}`],
-    answeredAs:   GIT_CALL_SHAPES.FILE_NOT_ON_BRANCH,
-    filledIn:     { [RECORDED_PLACEHOLDERS.BRANCH]: MAIN_LINE, [RECORDED_PLACEHOLDERS.PATH]: path },
-  };
+/** The main line's version of `path` at its tip, as `git show` prints a file byte for byte. */
+function shownOnTheMainLine(path: string): RecordedGitStep[] {
+  return [
+    MAIN_TIP_READ,
+    { gitArguments: blobArgumentsOf(path), answeredAs: GIT_CALL_SHAPES.BLOB_OF_A_PATH, filledIn: { [RECORDED_PLACEHOLDERS.BLOB]: CONSTITUTION_BLOB } },
+    {
+      gitArguments: ['show', `${MAIN_TIP}:${path}`],
+      answeredAs:   GIT_CALL_SHAPES.FILE_ON_BRANCH,
+      filledIn:     { [RECORDED_PLACEHOLDERS.TEXT]: (MAIN_LINE_TEXTS[path] ?? '').trimEnd() },
+    },
+  ];
 }
+
+/** Git confirms the main line's tip holds no such file. */
+function missingOnTheMainLine(path: string): RecordedGitStep[] {
+  return [MAIN_TIP_READ, { gitArguments: blobArgumentsOf(path), answeredAs: GIT_CALL_SHAPES.BLOB_OF_A_MISSING_PATH }];
+}
+
+/** A main line that does not resolve while another branch is checked out: git cannot say what it holds. */
+const UNREADABLE_MAIN_LINE: RecordedGitStep[] = [
+  { ...MAIN_TIP_READ, answeredAs: GIT_CALL_SHAPES.RESOLVED_MISSING_REVISION },
+  { gitArguments: ['symbolic-ref', '--quiet', '--short', 'HEAD'], answeredAs: GIT_CALL_SHAPES.CURRENT_BRANCH, filledIn: { [RECORDED_PLACEHOLDERS.BRANCH]: 'example-feature' } },
+];
 
 /** The tracked files `PIPELINE` names for a builder, in the order a launch reads them. */
-const PIPELINE_SHOWS = [shownOnTheMainLine(TRACKED_CONSTITUTION)];
+const PIPELINE_SHOWS = shownOnTheMainLine(TRACKED_CONSTITUTION);
 
 function contentHashOf(text: string): string {
   return createHash('sha256').update(text).digest('hex').slice(0, 16);
@@ -120,7 +141,7 @@ describeWhenGitIsRecorded('the instruction files a launch reads', () => {
   test('a board constitution the main line does not hold yet is read as the installed default in its place', async () => {
     writeDataFolderFile(CONSTITUTION_DEFAULT_PATH, 'Installed rule: keep it small.\n');
     const reading = await recordedGit.playStage(
-      [missingOnTheMainLine(TRACKED_CONSTITUTION)],
+      missingOnTheMainLine(TRACKED_CONSTITUTION),
       async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, TRACKED_CONSTITUTION, BUILD_JOB),
     );
 
@@ -129,11 +150,21 @@ describeWhenGitIsRecorded('the instruction files a launch reads', () => {
 
   test('a board constitution the main line does not hold, with no installed default, refuses the launch naming the default', async () => {
     const reading = await recordedGit.playStage(
-      [missingOnTheMainLine(TRACKED_CONSTITUTION)],
+      missingOnTheMainLine(TRACKED_CONSTITUTION),
       async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, TRACKED_CONSTITUTION, BUILD_JOB),
     );
 
     expect(reading).toEqual({ verdict: 'instructions-missing', path: CONSTITUTION_DEFAULT_PATH });
+  });
+
+  test('a main line git cannot read refuses the launch naming the board\'s constitution, never reading the default in its place', async () => {
+    writeDataFolderFile(CONSTITUTION_DEFAULT_PATH, 'Installed rule: keep it small.\n');
+    const reading = await recordedGit.playStage(
+      UNREADABLE_MAIN_LINE,
+      async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, TRACKED_CONSTITUTION, BUILD_JOB),
+    );
+
+    expect(reading).toEqual({ verdict: 'instructions-missing', path: TRACKED_CONSTITUTION });
   });
 
   test('with no constitution tracked a missing installed default refuses too, asking git nothing', async () => {
@@ -145,8 +176,8 @@ describeWhenGitIsRecorded('the instruction files a launch reads', () => {
 });
 
 describeWhenGitIsRecorded('a git call with no recorded answer', () => {
-  test('fails the launch and is kept for the case to fail on: the stage lacks the show the launch asks for', async () => {
-    const unansweredShow = `git show ${MAIN_LINE}:${TRACKED_CONSTITUTION} in ${repositoryDirectory} has no recorded answer: the stage expected no call`;
+  test('fails the launch and is kept for the case to fail on: the stage lacks the main line read the launch asks for', async () => {
+    const unansweredShow = `git rev-parse --verify --quiet --end-of-options ${MAIN_LINE}^{commit} in ${repositoryDirectory} has no recorded answer: the stage expected no call`;
     const reading = recordedGit.playStage([], async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, TRACKED_CONSTITUTION, BUILD_JOB));
 
     await expect(reading).rejects.toThrow(unansweredShow);

@@ -1988,15 +1988,22 @@ A board document belongs to the board and to no ticket. The constitution is the 
 folder's name is the program's (`PRODUCT_NAMES.PROGRAM`). Board documents are tracked, and only this program writes
 them, each change one commit of its own to the main line ([The constitution commit](#the-constitution-commit)):
 
-- **No branch lands a change to one.** Customs V20 refuses a builder's, a reviewer's or an Airlock agent's work that
-  changes a path under the tracker's `forge/`, in any letter case, as `board-document-changed` with the paths, and the
-  job ends `failed` with that cause. A path the branch holds only through a merge of its target, such as a constitution
-  commit, is the main line's and passes. The check reads the paths every other check of the column reads, so a branch
-  that leaves the folder alone asks git nothing more.
-- **Read from the main line.** A session reads the constitution from the main line at its launch (`git show`), never
-  from its branch or worktree. It reads it while the main checkout, which this program keeps on the main line, holds
-  the tracker's `forge/constitution.md`; while it holds none, and when the main line does not hold the file the
-  checkout shows, the session reads the installed default `<data>/briefs/defaults/constitution.md`.
+- **No branch lands a change to one.** Customs V20 refuses a builder's or a reviewer's work whose branch, as a whole
+  against the line it lands on, changes a path under the tracker's `forge/`, in any letter case, as
+  `board-document-changed` with the paths, and the job ends `failed` with that cause. It judges the branch, not the job:
+  a board document an earlier attempt committed is refused with the attempt that passes everything else, and an attempt
+  that undoes it passes. A path the branch holds only through a merge of its target, such as a constitution commit, is
+  the main line's and passes. For a tracker in a folder, V20 also judges an Airlock agent's resolution against git's
+  automatic merge. A tracker at the root judges its resolutions by V10 alone, as it judges the data folder. V20 asks git
+  only the kinds of call the other checks of the column ask, and no landing asks git anything new.
+- **Read from the main line.** A session reads the constitution from the main line at its launch, never from its branch
+  or worktree. The board has its own constitution once an Apply committed one or the main checkout shows the tracker's
+  `forge/constitution.md`, as a pull or a clone brings it. The session then reads the file at the main line's tip; only
+  where git confirms the main line holds no such file does it read the installed default
+  `<data>/briefs/defaults/constitution.md`, and a main line git cannot read refuses the launch `instructions-missing`
+  with the file's path. With no constitution of its own, the session reads the installed default and asks git nothing.
+  The served path of the board's constitution follows the same test, so a file the checkout shows but the main line
+  does not hold yet is named while the launch reads the default.
 - **A change by a pull or a merge** is taken as the main line has it: the next launch reads it, and it makes no new
   version of the pipeline.
 - **Versions.** A board document's versions are the commits of the main line that changed its file, newest first

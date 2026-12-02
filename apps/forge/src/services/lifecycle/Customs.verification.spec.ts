@@ -42,6 +42,7 @@ const REWRITTEN_COMMIT = '5'.repeat(40);
 const HONEST_START = '6'.repeat(40);
 const FEATURE_COMMIT = '7'.repeat(40);
 const MAIN_TIP = '8'.repeat(40);
+const EARLIER_ATTEMPT = '9'.repeat(40);
 const OWN_BRANCH = 'main';
 
 const { enterScenario } = useRecordedGit();
@@ -54,14 +55,15 @@ function enter(scenario: string): void {
   enterScenario(scenario, {
     repositoryDirectory,
     commits: {
-      '<start>':        START_COMMIT,
-      '<head>':         HEAD_COMMIT,
-      '<branch tip>':   BRANCH_TIP,
-      '<target tip>':   TARGET_TIP,
-      '<rewritten>':    REWRITTEN_COMMIT,
-      '<honest start>': HONEST_START,
-      '<feature>':      FEATURE_COMMIT,
-      '<main tip>':     MAIN_TIP,
+      '<start>':           START_COMMIT,
+      '<head>':            HEAD_COMMIT,
+      '<branch tip>':      BRANCH_TIP,
+      '<target tip>':      TARGET_TIP,
+      '<rewritten>':       REWRITTEN_COMMIT,
+      '<honest start>':    HONEST_START,
+      '<feature>':         FEATURE_COMMIT,
+      '<main tip>':        MAIN_TIP,
+      '<earlier attempt>': EARLIER_ATTEMPT,
     },
   });
 }
@@ -347,6 +349,16 @@ describeWhenGitIsRecorded('verification by code', () => {
 
     enter(GIT_SCENARIOS.OWN_BOARD_DOCUMENT_EDIT_AFTER_MERGE);
     expect(CUSTOMS_CHECKS.V20(builderSubject({ target: 'main' }))).toEqual({ verdict: 'refused', reason: 'board-document-changed', facts: [BOARD_CONSTITUTION_PATH] });
+  });
+
+  test('V20 judges the branch as a whole: a board document an earlier attempt committed is refused with the retry, and a retry that undoes it passes', () => {
+    const retry = { startCommit: EARLIER_ATTEMPT, workStartCommit: EARLIER_ATTEMPT, target: 'main' };
+
+    enter(GIT_SCENARIOS.BOARD_DOCUMENT_OF_AN_EARLIER_ATTEMPT);
+    expect(CUSTOMS_CHECKS.V20(builderSubject(retry))).toEqual({ verdict: 'refused', reason: 'board-document-changed', facts: [BOARD_CONSTITUTION_PATH] });
+
+    enter(GIT_SCENARIOS.BOARD_DOCUMENT_UNDONE_BY_A_RETRY);
+    expect(refusalOf('V20', builderSubject(retry))).toBeNull();
   });
 
   test('V20 passes a branch that leaves the board\'s folder alone, and runs in the builder\'s, the reviewer\'s and the Airlock agent\'s columns', () => {

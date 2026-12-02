@@ -102,6 +102,7 @@ describe('an Apply whose text main lacks', () => {
     const tail = current.board.logRecordsSoFar().map((record) => record.kind).slice(-3);
     expect(tail).toEqual(['merge-landed', 'job-ended', 'pipeline-applied']);
     expect(current.board.pipelineSetup()).toBeNull();
+    expect(current.board.constitutionIsTracked()).toBe(true);
     expect(appliedPipelineShapeOf(current.board)?.phases.merge).toEqual([PLANTED_MERGE_GATE]);
     expect(current.board.jobs()).toEqual([]);
     expect(current.board.decisions()).toEqual([]);

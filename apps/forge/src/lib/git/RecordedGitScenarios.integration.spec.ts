@@ -114,13 +114,13 @@ function recordScenario(scenario: string, values: ScenarioValues, scenarioCalls:
   return runs.length;
 }
 
-/** Records the repository's state as `scenario`: the commits named, and HEAD as `<head>` when no other name holds it. */
 /** Commits the board's constitution, whose folder a fresh repository does not hold yet. */
 function commitBoardConstitution(directory: string, text: string): string {
   mkdirSync(join(directory, dirname(BOARD_CONSTITUTION_FILE)), { recursive: true });
   return commitFile(directory, BOARD_CONSTITUTION_FILE, text);
 }
 
+/** Records the repository's state as `scenario`: the commits named, and HEAD as `<head>` when no other name holds it. */
 function recordStateOf(scenario: string, directory: string, namedCommits: Record<string, string>, scenarioCalls = CUSTOMS_SCENARIO_CALLS): void {
   const head = gitOutputIn(directory, ['rev-parse', 'HEAD']);
   const commits: Record<string, string> = { ...namedCommits };
@@ -321,6 +321,10 @@ const VERIFICATION_PLANTS: readonly (readonly [string, (built: BuiltRepository) 
     writeFileIn(built.directory, 'apps/example/.claude/settings.json', '{}\n');
     gitOutputIn(built.directory, ['add', '--', 'apps/example/.claude/settings.json']);
   })],
+  [GIT_SCENARIOS.RESOLVED_BESIDE_A_BOARD_DOCUMENT, (built) => conflictOnTargetResolved(built, () => {
+    writeFileIn(built.directory, `apps/example/${BOARD_CONSTITUTION_FILE}`, '# Example rules\n');
+    gitOutputIn(built.directory, ['add', '--', `apps/example/${BOARD_CONSTITUTION_FILE}`]);
+  })],
   [GIT_SCENARIOS.COMMIT_AFTER_TARGET_HISTORY, (built) => {
     const merge = mergedTargetIn(built, () => plantTargetHistory(built.directory));
     writeFileSync(join(built.directory, 'package.json'), '{ "scripts": { "verify": "true" } }\n');
@@ -409,6 +413,30 @@ describeWhenGitIsPresent('the git scenarios of a branch that merged the main lin
     gitOutputIn(directory, MERGE_MAIN);
     commitBoardConstitution(directory, '# Example rules\n\n- A rule the worker added.\n');
     recordStateOf(GIT_SCENARIOS.OWN_BOARD_DOCUMENT_EDIT_AFTER_MERGE, directory, commits, CUSTOMS_MAIN_MERGE_SCENARIO_CALLS);
+  });
+});
+
+describeWhenGitIsPresent('the git scenarios of a branch an earlier attempt committed a board document on, which the Customs verification spec replays', () => {
+  /** Main at the start with base.ts, ticket-001 off it, checked out, with the board's constitution committed by an earlier attempt. */
+  function branchWithAnEarlierAttempt(): { directory: string; commits: Record<string, string> } {
+    const directory = scratchRepository('customs-earlier-attempt-scenarios');
+    const startCommit = commitFile(directory, 'base.ts', 'export const base = true;\n');
+    gitOutputIn(directory, ['checkout', '-q', '-b', 'ticket-001']);
+    const earlierAttempt = commitBoardConstitution(directory, '# Example rules\n');
+    return { directory, commits: { '<start>': startCommit, '<earlier attempt>': earlierAttempt } };
+  }
+
+  test(GIT_SCENARIOS.BOARD_DOCUMENT_OF_AN_EARLIER_ATTEMPT, () => {
+    const { directory, commits } = branchWithAnEarlierAttempt();
+    commitFile(directory, 'feature.ts', 'export const feature = true;\n');
+    recordStateOf(GIT_SCENARIOS.BOARD_DOCUMENT_OF_AN_EARLIER_ATTEMPT, directory, commits);
+  });
+
+  test(GIT_SCENARIOS.BOARD_DOCUMENT_UNDONE_BY_A_RETRY, () => {
+    const { directory, commits } = branchWithAnEarlierAttempt();
+    gitOutputIn(directory, ['rm', '-q', '--', BOARD_CONSTITUTION_FILE]);
+    commitAll(directory, 'Undo the board document');
+    recordStateOf(GIT_SCENARIOS.BOARD_DOCUMENT_UNDONE_BY_A_RETRY, directory, commits);
   });
 });
 

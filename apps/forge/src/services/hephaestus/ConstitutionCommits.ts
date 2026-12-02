@@ -6,14 +6,15 @@
 import { mkdirSync }     from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { writeFileAtomically }                        from '../../lib/atomic-file/AtomicFile.ts';
-import type { GitRunFailure, WorktreeRemovalProblem } from '../../lib/git/@types/GitProblem.ts';
-import { GitProcess }                                 from '../../lib/git/GitProcess.ts';
-import { GitWorktrees }                               from '../../lib/git/GitWorktrees.ts';
-import type { ConstitutionCommitProblem }             from '../../shared/@types/ConstitutionCommitProblem.ts';
-import { BOARD_CONSTITUTION_PATH }                    from '../../shared/constants/BoardDocuments.ts';
-import { projectLocationOf }                          from '../tracker/ProjectLocation.ts';
-import { InstructionFiles }                           from './InstructionFiles.ts';
+import { writeFileAtomically }                             from '../../lib/atomic-file/AtomicFile.ts';
+import type { GitRunFailure, WorktreeRemovalProblem }      from '../../lib/git/@types/GitProblem.ts';
+import { GitProcess }                                      from '../../lib/git/GitProcess.ts';
+import { GitWorktrees }                                    from '../../lib/git/GitWorktrees.ts';
+import type { ConstitutionCommitProblem }                  from '../../shared/@types/ConstitutionCommitProblem.ts';
+import { BOARD_CONSTITUTION_PATH, BOARD_DOCUMENTS_FOLDER } from '../../shared/constants/BoardDocuments.ts';
+import { PathNestingUtil }                                 from '../../shared/utils/PathNestingUtil.ts';
+import { projectLocationOf }                               from '../tracker/ProjectLocation.ts';
+import { InstructionFiles }                                from './InstructionFiles.ts';
 
 /** The folder under the worktrees root that holds one commit worktree per constitution commit job. */
 export const CONSTITUTION_COMMITS_FOLDER = 'constitution-commits';
@@ -99,12 +100,18 @@ function changesOnlyListedPaths(changedPaths: readonly string[] | null, listedPa
   return changedPaths !== null && changedPaths.length > 0 && changedPaths.every((path) => listedPaths.has(path));
 }
 
+/** A path in the board's own folder that stays inside it: the commit writes nothing anywhere else. */
+function isBoardDocumentPath(path: string): boolean {
+  return path.startsWith(`${BOARD_DOCUMENTS_FOLDER}/`) && PathNestingUtil.relativeWirePathStaysInside(path);
+}
+
 /**
  * Commits each document's text on the recorded tip in the job's worktree, which it leaves for the caller to land or remove. Never passes an
  * override of `commit.gpgsign`: a commit git cannot sign fails, and nothing is committed unsigned.
  */
 function commitBoardDocuments(request: ConstitutionCommitRequest): ConstitutionCommitVerdict {
   const { targetTip, boardDocuments } = request;
+  if (!boardDocuments.every((document) => isBoardDocumentPath(document.path))) return refused('constitution-commit-unexpected-paths');
   const files = boardDocuments.map((document) => ({ document, file: InstructionFiles.projectFileOf(request.repositoryRoot, document.path) }));
   const listedPaths = new Set(files.map(({ file }) => file.repositoryPath));
   const repositoryRoot = files[0]?.file.repositoryRoot;

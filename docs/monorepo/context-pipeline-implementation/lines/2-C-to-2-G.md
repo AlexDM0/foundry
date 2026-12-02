@@ -19,9 +19,9 @@ Paths are from `apps/forge/` for forge and from `apps/gaia/` for Gaia. 2.C moved
    six places; the numbers of a constitution's versions are counted on `forge/constitution.md` now
    (`InstructionFiles.trackedConstitutionPathOf`). It passes as it is; name `BOARD_CONSTITUTION_PATH` where it stands
    for the board's.
-5. **Which constitution is tracked.** `Board.constitutionIsTracked()` is true while the main checkout holds the
-   tracker's `forge/constitution.md` (the store reads it, `BoardContents.constitutionInCheckout`); no longer once an
-   Apply stored its sources. `HephaestusRoutes.ts` and `BoardState.ts` call
+5. **Which constitution is tracked.** `Board.constitutionIsTracked()` is true once an Apply stored the constitution's
+   sources or the main checkout holds the tracker's `forge/constitution.md` (the store reads it,
+   `BoardContents.constitutionInCheckout`). `HephaestusRoutes.ts` and `BoardState.ts` call
    `InstructionFiles.trackedConstitutionPathOf(board)` as before and get `forge/constitution.md` or `null`.
 6. **`docs/reference/hephaestus-api.md`**, "Cost of a state read" (line 491): "main's `CONSTITUTION.md`" is main's
    `forge/constitution.md`.
@@ -35,3 +35,10 @@ Paths are from `apps/forge/` for forge and from `apps/gaia/` for Gaia. 2.C moved
    `BoardDocumentVersions.versionsOf(projectDirectory, mainLine, path)` in
    `src/services/hephaestus/BoardDocumentVersions.ts` answers the commits of the main line that changed the file,
    newest first, or `unreadable`. Nothing serves it yet; 6.D and 6.E are its planned readers.
+10. **The served path of a constitution the main line lacks** (review round 1 of 2.C, C2). A launch reads the installed
+    default where git confirms the main line holds no `forge/constitution.md`, while `trackedConstitutionPath` names the
+    file whenever the board counts it tracked; `run-readings.md` (2.C) records this as accepted in stage 2. To close
+    it, serve the path from the main line reading the state read already makes (`BoardState.ts`: the default's path
+    when `mainConstitution()` is absent), and the same in `HephaestusRoutes.ts`. Optional before 2.G's merge.
+11. **Rebase of `BoardState.spec.ts`.** 2.C's change to its two recorded `rev-parse` steps (item 3) is in S2-C; 2.G
+    takes S2-C before it changes its own recorded steps there, so both stand.

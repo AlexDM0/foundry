@@ -12,20 +12,31 @@ function boardDocumentPathsAmong(gitPaths: readonly string[], projectPrefix: str
   return gitPaths.filter((gitPath) => CustomsReadings.protectedFormOf(ProjectPathsUtil.toProjectPath(projectPrefix, gitPath)).startsWith(boardFolder));
 }
 
+/** A track-merge ticket's board document that HEAD holds as the main tip it merged has it is main's work, not the branch's. */
+function changedPastTheMergedMainTip(subject: CustomsSubject, touched: readonly string[]): readonly string[] | null {
+  if (subject.mergedLineTip === undefined) return touched;
+  const pathsAgainstTheMainTip = CustomsReadings.gitFields(subject.worktreePath, ['diff', '--name-only', '--no-renames', '-z', subject.mergedLineTip, 'HEAD', '--']);
+  return pathsAgainstTheMainTip === null ? null : touched.filter((path) => pathsAgainstTheMainTip.includes(path));
+}
+
 /**
- * Read from the paths every check of the column reads, so a branch that leaves the folder alone asks git nothing more. A board document the
- * branch holds only through a merge of its target, such as a constitution commit, is the main line's and not the worker's.
+ * The branch as a whole against the line it lands on, whichever attempt committed what, so an undone change passes; one that came through a
+ * merge of that line is the main line's. With no such line, as for an Airlock resolution, the job's range is judged, each commit included.
  */
 function boardDocumentsUntouched(subject: CustomsSubject): CheckVerdict {
-  const paths = CustomsReadings.pathsChangedInRange(subject);
-  if (paths === null) return CustomsReadings.refused('git-failed', [CustomsReadings.rangeOf(subject)]);
   const projectPrefix = CustomsReadings.projectPrefixOf(subject);
-  const touched = boardDocumentPathsAmong(paths, projectPrefix);
+  if (subject.target === undefined) {
+    const paths = CustomsReadings.pathsChangedInRange(subject);
+    if (paths === null) return CustomsReadings.refused('git-failed', [CustomsReadings.rangeOf(subject)]);
+    const touched = boardDocumentPathsAmong(paths, projectPrefix);
+    return touched.length === 0 ? PASSED : CustomsReadings.refused('board-document-changed', touched);
+  }
+  const branchPaths = CustomsReadings.netPathsOfTheBranch(subject.worktreePath, subject.target);
+  if (branchPaths === null) return CustomsReadings.refused('git-failed', [subject.target]);
+  const touched = boardDocumentPathsAmong(branchPaths, projectPrefix);
   if (touched.length === 0) return PASSED;
-  if (subject.target === undefined) return CustomsReadings.refused('board-document-changed', touched);
-  const ownPaths = CustomsReadings.pathsTheBranchChangedPast(subject, subject.target);
-  if (ownPaths === null) return CustomsReadings.refused('git-failed', [subject.target]);
-  const changedByTheBranch = boardDocumentPathsAmong(ownPaths, projectPrefix);
+  const changedByTheBranch = changedPastTheMergedMainTip(subject, touched);
+  if (changedByTheBranch === null) return CustomsReadings.refused('git-failed', [subject.mergedLineTip ?? subject.target]);
   return changedByTheBranch.length === 0 ? PASSED : CustomsReadings.refused('board-document-changed', changedByTheBranch);
 }
 

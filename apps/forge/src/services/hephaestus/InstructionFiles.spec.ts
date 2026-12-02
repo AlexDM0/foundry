@@ -188,16 +188,38 @@ describe('a pipeline agent', () => {
 });
 
 describeWhenGitIsRecorded('a constitution entry', () => {
+  const MAIN_TIP = '1'.repeat(40);
+  const mainLineHolding = (text: string) => [
+    {
+      gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_LINE}^{commit}`],
+      answeredAs:   GIT_CALL_SHAPES.BRANCH_COMMIT_RESOLVED,
+      filledIn:     { [RECORDED_PLACEHOLDERS.COMMIT]: MAIN_TIP },
+    },
+    {
+      gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:${BOARD_CONSTITUTION_PATH}`],
+      answeredAs:   GIT_CALL_SHAPES.BLOB_OF_A_PATH,
+      filledIn:     { [RECORDED_PLACEHOLDERS.BLOB]: '2'.repeat(40) },
+    },
+    { gitArguments: ['show', `${MAIN_TIP}:${BOARD_CONSTITUTION_PATH}`], answeredAs: GIT_CALL_SHAPES.FILE_ON_BRANCH, filledIn: { [RECORDED_PLACEHOLDERS.TEXT]: text } },
+  ];
+
   test('resolves to the tracked constitution, read from the main line, and to the installed default while none is tracked', async () => {
-    const shown = {
-      gitArguments: ['show', `${MAIN_LINE}:${BOARD_CONSTITUTION_PATH}`],
-      answeredAs:   GIT_CALL_SHAPES.FILE_ON_BRANCH,
-      filledIn:     { [RECORDED_PLACEHOLDERS.TEXT]: 'Example constitution.' },
-    };
-    const paths = await recordedGit.playStage([shown], async () => pathsReadFor(BOARD_CONSTITUTION_PATH, jobOf('build', 'builder')));
+    const paths = await recordedGit.playStage(mainLineHolding('Example constitution.'), async () => pathsReadFor(BOARD_CONSTITUTION_PATH, jobOf('build', 'builder')));
 
     expect(paths).toEqual([BOARD_CONSTITUTION_PATH, defaultInstructionPathOf('builder')]);
     expect(pathsReadFor(null, jobOf('build', 'builder'))).toEqual([CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('builder')]);
+  });
+
+  test('reads a constitution a pull or a merge brought to the main line at the next launch, as the main line has it', async () => {
+    const readingOf = async (text: string) => recordedGit.playStage(
+      mainLineHolding(text),
+      async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, BOARD_CONSTITUTION_PATH, jobOf('build', 'builder')),
+    );
+    const beforeThePull = await readingOf('Rule before the pull.');
+    const afterThePull = await readingOf('Rule a pull brought.');
+
+    expect([beforeThePull, afterThePull].map((reading) => (reading.verdict === 'read' ? reading.text.split('\n')[0] : reading.verdict)))
+      .toEqual(['Rule before the pull.', 'Rule a pull brought.']);
   });
 });
 

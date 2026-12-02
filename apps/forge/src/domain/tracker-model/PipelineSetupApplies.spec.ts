@@ -353,7 +353,7 @@ describe('stage 2 when main already holds the draft\'s text', () => {
       billing: { mode: 'subscription' },
       agent:   EXAMPLE_PIPELINE_AGENT,
     }));
-    expect(board.constitutionSourcesWrite().write).toBe('sources');
+    expect(board.constitutionIsTracked()).toBe(true);
     expect(board.constitutionSourcesWrite()).toEqual({
       write:   'sources',
       sources: {

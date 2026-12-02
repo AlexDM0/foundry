@@ -102,8 +102,8 @@ function namedInstructionPathsOf(trackedConstitutionPath: string | null): string
 }
 
 /**
- * Every tracked file a role's resolved list names, and the constitution, which a branch may change only where its ticket names it. They are
- * repository paths, as the checks-definition check (`checksDefinitionUnchanged`) compares them with git's; `projectPrefix` is
+ * Every tracked file a role's resolved list names, and the board's constitution, a change of which Customs refuses whatever the ticket names.
+ * They are repository paths, as the checks-definition check (`checksDefinitionUnchanged`) compares them with git's; `projectPrefix` is
  * `ProjectLocation.projectPrefix`, `''` at the root.
  */
 function trackedInstructionPathsOf(trackedConstitutionPath: string | null, projectPrefix = ''): string[] {
@@ -167,6 +167,17 @@ function lineEndedTextOf(text: string): string {
 }
 
 /**
+ * The board's constitution as the main line holds it; the installed default only where git confirms the main line holds no such file, so a
+ * main line git cannot read refuses the launch, naming the board's file.
+ */
+function boardConstitutionReadingOf(projectDirectory: string, mainLine: string, path: string): { path: string; reading: InstructionFileText } {
+  const onMain = mainConstitutionOf(projectDirectory, mainLine, path);
+  if (onMain.verdict === 'read') return { path, reading: { verdict: 'read', text: onMain.constitution.markdown } };
+  if (onMain.verdict === 'unreadable') return { path, reading: { verdict: 'unreadable' } };
+  return { path: CONSTITUTION_DEFAULT_PATH, reading: fileTextReadingOf(projectDirectory, mainLine, CONSTITUTION_DEFAULT_PATH) };
+}
+
+/**
  * Read whole at each launch, so a changed file, default or pipeline reaches the next launch or resume; one missing file refuses them all. An
  * empty list reads the role's built-in brief, so the agent still knows its job.
  * A pipeline agent that the open setup record serves reads the record's draft constitution, never a file, and none while nothing is drafted.
@@ -191,11 +202,9 @@ function readingFor(
       continue;
     }
     const path = appliedInstructionPathOf(entry, trackedConstitutionPath);
-    const reading = fileTextReadingOf(projectDirectory, mainLine, path);
-    // A constitution the main checkout shows but the main line does not hold yet is no constitution: the installed default is read.
-    const read = reading.verdict === 'missing' && entry.kind === 'constitution' && path !== CONSTITUTION_DEFAULT_PATH
-      ? { path: CONSTITUTION_DEFAULT_PATH, reading: fileTextReadingOf(projectDirectory, mainLine, CONSTITUTION_DEFAULT_PATH) }
-      : { path, reading };
+    const read = entry.kind === 'constitution' && path !== CONSTITUTION_DEFAULT_PATH
+      ? boardConstitutionReadingOf(projectDirectory, mainLine, path)
+      : { path, reading: fileTextReadingOf(projectDirectory, mainLine, path) };
     if (read.reading.verdict !== 'read') return { verdict: 'instructions-missing', path: read.path };
     texts.push(lineEndedTextOf(read.reading.text));
     files.push({ path: read.path, contentHash: contentHashOf(read.reading.text) });

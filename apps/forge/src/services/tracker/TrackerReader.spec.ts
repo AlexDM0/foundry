@@ -117,14 +117,19 @@ describe('readTracker', () => {
     expect(trackerFileContents()).toEqual(filesBefore);
   });
 
-  test('the board has its own constitution while the tracker\'s folder of the main checkout holds it, and the installed default before', () => {
+  test('the board has its own constitution once a pull brings one to the main checkout, which writes nothing and makes no pipeline version', () => {
     writeReadableTracker();
-    const boardOf = (): boolean => boardOfContents(contentsOf(readTracker(workspace)), createLogger(() => undefined)).constitutionIsTracked();
+    const boardOf = () => boardOfContents(contentsOf(readTracker(workspace)), createLogger(() => undefined));
     const before = boardOf();
+    const filesBefore = trackerFileContents();
     mkdirSync(dirname(join(workspace.rootDirectory, BOARD_CONSTITUTION_PATH)), { recursive: true });
     writeFileSync(join(workspace.rootDirectory, BOARD_CONSTITUTION_PATH), '# Example rules\n');
+    const after = boardOf();
 
-    expect([before, boardOf()]).toEqual([false, true]);
+    expect([before.constitutionIsTracked(), after.constitutionIsTracked()]).toEqual([false, true]);
+    expect(after.pipelineVersions()).toEqual(before.pipelineVersions());
+    expect(after.pipelineRecordWrites()).toEqual(before.pipelineRecordWrites());
+    expect(trackerFileContents()).toEqual(filesBefore);
   });
 
   test('an absent progress file is absent, with its path', () => {

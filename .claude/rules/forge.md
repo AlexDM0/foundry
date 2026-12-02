@@ -444,8 +444,11 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   writes them: any set of changed board documents is one commit, made by an Airlock job of kind `constitution-commit`
   (`ConstitutionCommits.ts`), whose one caller is Apply. It is the one tracked write of the product to a tracked
   repository's main line outside a ticket's landing. The commit runs no gates, because it changes only those documents,
-  and one that changes another path never lands. Customs V20 (`CustomsBoardDocumentsCheck.ts`) refuses a branch that
-  changes a path under `forge/`, so no landing does. A session reads the constitution from the main line, while the main
-  checkout holds it, else the installed default; a change that came by a pull or a merge is read as the main line has it
-  and makes no version of the pipeline. A board document's versions are the commits of its file on the main line
-  (`BoardDocumentVersions.ts`) (`docs/cli.md`, "Board documents" and "The constitution commit").
+  and one that changes another path never lands. Customs V20 (`CustomsBoardDocumentsCheck.ts`) refuses a build's or a
+  review's branch that, as a whole against its target, changes a path under `forge/`, whichever attempt committed it,
+  and a folder tracker's Airlock resolution that does; a root tracker's resolution is judged by V10 alone, as for the
+  data folder. A session reads the constitution from the main line once an Apply committed one or the main checkout
+  shows one, and the installed default where git confirms the main line holds none; a change that came by a pull or a
+  merge is read as the main line has it and makes no version of the pipeline. A board document's versions are the
+  commits of its file on the main line (`BoardDocumentVersions.ts`) (`docs/cli.md`, "Board documents" and "The
+  constitution commit").

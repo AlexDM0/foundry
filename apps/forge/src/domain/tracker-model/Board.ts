@@ -1272,11 +1272,12 @@ export class Board {
   }
 
   /**
-   * Whether the board has its own constitution, as the main checkout that forge keeps on the main line shows it: agents then read it from the
-   * main line, and the installed default while it has none.
+   * Whether the board may have its own constitution: an Apply committed one, or the main checkout shows one, as a pull or a clone brings it.
+   * A launch then reads it from the main line, and the installed default only where the main line holds none.
    */
   constitutionIsTracked(): boolean {
-    return this.constitutionInCheckout;
+    const appliedOne = this.setupApplies.constitutionSourcesWrite().write === 'sources' || this.records.constitutionSourcesReading.verdict !== 'absent';
+    return appliedOne || this.constitutionInCheckout;
   }
 
   constitutionSourcesWrite(): { write: 'sources'; sources: StoredConstitutionSources } | { write: 'unchanged' } {

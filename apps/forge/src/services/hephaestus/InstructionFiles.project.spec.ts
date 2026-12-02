@@ -53,6 +53,24 @@ function builderJob(): Readonly<Job> {
   } as unknown as Readonly<Job>;
 }
 
+/** The tip of the main line, then the blob of `repositoryPath` on it, both asked at the repository's root. */
+function blobAtTheMainTip(repositoryPath: string) {
+  return [
+    {
+      directory:    repositoryRoot,
+      gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_LINE}^{commit}`],
+      answeredAs:   GIT_CALL_SHAPES.BRANCH_COMMIT_RESOLVED,
+      filledIn:     { [RECORDED_PLACEHOLDERS.COMMIT]: MAIN_TIP },
+    },
+    {
+      directory:    repositoryRoot,
+      gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:${repositoryPath}`],
+      answeredAs:   GIT_CALL_SHAPES.BLOB_OF_A_PATH,
+      filledIn:     { [RECORDED_PLACEHOLDERS.BLOB]: BLOB },
+    },
+  ];
+}
+
 function shownAtTheRoot(revision: string, repositoryPath: string, text: string) {
   return {
     directory:    repositoryRoot,
@@ -90,7 +108,10 @@ describeWhenGitIsRecorded('a project tracker\'s readings', () => {
     mkdirSync(dirname(join(projectDirectory, builderDefaultPath)), { recursive: true });
     writeFileSync(join(projectDirectory, builderDefaultPath), 'example notes\n');
     const reading = await recordedGit.playStage(
-      [shownAtTheRoot(MAIN_LINE, `${PROJECT_FOLDER}/${BOARD_CONSTITUTION_PATH}`, 'Example forge instructions.')],
+      [
+        ...blobAtTheMainTip(`${PROJECT_FOLDER}/${BOARD_CONSTITUTION_PATH}`),
+        shownAtTheRoot(MAIN_TIP, `${PROJECT_FOLDER}/${BOARD_CONSTITUTION_PATH}`, 'Example forge instructions.'),
+      ],
       async () => InstructionFiles.readingFor(projectDirectory, MAIN_LINE, BOARD_CONSTITUTION_PATH, builderJob()),
     );
 
@@ -101,18 +122,7 @@ describeWhenGitIsRecorded('a project tracker\'s readings', () => {
   test('read the project\'s constitution with its blob, named by its project path', async () => {
     const constitutionPath = `${PROJECT_FOLDER}/${BOARD_CONSTITUTION_PATH}`;
     const reading = await recordedGit.playStage([
-      {
-        directory:    repositoryRoot,
-        gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_LINE}^{commit}`],
-        answeredAs:   GIT_CALL_SHAPES.BRANCH_COMMIT_RESOLVED,
-        filledIn:     { [RECORDED_PLACEHOLDERS.COMMIT]: MAIN_TIP },
-      },
-      {
-        directory:    repositoryRoot,
-        gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:${constitutionPath}`],
-        answeredAs:   GIT_CALL_SHAPES.BLOB_OF_A_PATH,
-        filledIn:     { [RECORDED_PLACEHOLDERS.BLOB]: BLOB },
-      },
+      ...blobAtTheMainTip(constitutionPath),
       shownAtTheRoot(MAIN_TIP, constitutionPath, '# Example forge rules'),
     ], async () => InstructionFiles.mainConstitutionOf(projectDirectory, MAIN_LINE));
 

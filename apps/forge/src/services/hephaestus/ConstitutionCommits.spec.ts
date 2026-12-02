@@ -198,4 +198,14 @@ describe('a refused commit', () => {
     expect(ConstitutionCommits.commitBoardDocuments(twice)).toEqual({ verdict: 'refused', reason: 'constitution-commit-unexpected-paths', problem: null });
     expect(recordedGit.flowCalls()).toEqual([]);
   });
+
+  test('a path outside the board\'s folder, or one that climbs out of it, is refused before git is asked or a file is written', () => {
+    for (const path of ['CONSTITUTION.md', `${BOARD_DOCUMENTS_FOLDER}/../escaped.md`, `${BOARD_DOCUMENTS_FOLDER}\\escaped.md`]) {
+      const request = plantedRequest({ boardDocuments: [{ path, baseBlob: MAIN_BLOB, markdown: DRAFT_CONSTITUTION_TEXT }] });
+      expect(ConstitutionCommits.commitBoardDocuments(request)).toEqual({ verdict: 'refused', reason: 'constitution-commit-unexpected-paths', problem: null });
+      expect(existsSync(join(request.repositoryRoot, 'escaped.md'))).toBe(false);
+      removeScratchDirectory(request.repositoryRoot);
+    }
+    expect(recordedGit.flowCalls()).toEqual([]);
+  });
 });
