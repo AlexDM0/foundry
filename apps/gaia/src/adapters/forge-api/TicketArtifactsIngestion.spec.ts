@@ -37,6 +37,24 @@ describe('a ticket\'s artifacts', () => {
     expect<unknown>(pageDocument).toEqual(body);
   });
 
+  test('a delivered own document reads with its versions and deliverer, and reaches the page key for key without the person\'s user id', () => {
+    const { status, body } = recordedOf('ticket-artifacts-delivered');
+    const reading = ingestion.ticketArtifactsOf(status, body);
+    if (reading.verdict !== 'read') throw new Error('the recorded delivered list does not ingest');
+    expect(reading.reading.listing).toMatchObject({
+      verdict:   'listed',
+      artifacts: [
+        {
+          fileName: 'ticket.md', standing: 'delivered', currentVersion: { deliveredBy: { kind: 'person', rowId: 'ticket' } }, earlierVersions: [{ byteCount: 71 }]
+        },
+        { fileName: 'meta.json', keptByForge: true },
+      ],
+    });
+    const { ticketArtifactsVersion, ...pageDocument } = TicketArtifactsDocumentMapUtil.ticketArtifactsDocumentOf(reading.reading);
+    expect(ticketArtifactsVersion).toBe(1);
+    expect<unknown>(pageDocument).toEqual(JSON.parse(JSON.stringify(body).replaceAll(',"userId":"USER"', '')));
+  });
+
   test('a held ticket reads with the forge\'s sentence', () => {
     const { status, body } = recordedOf('ticket-artifacts-held');
     expect(ingestion.ticketArtifactsOf(status, body)).toMatchObject({ verdict: 'read', reading: { listing: { verdict: 'held', record: { verdict: 'damaged' } } } });

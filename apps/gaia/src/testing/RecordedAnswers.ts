@@ -130,6 +130,9 @@ export const TICKET_ARTIFACTS_SITUATIONS = [
   'ticket-artifacts-listed',
   'ticket-artifact-file-not-delivered',
   'ticket-artifacts-unknown-ticket',
+  'ticket-artifacts-delivered',
+  'ticket-artifact-file-served',
+  'ticket-artifact-file-at-version',
   'ticket-artifacts-held',
 ] as const;
 

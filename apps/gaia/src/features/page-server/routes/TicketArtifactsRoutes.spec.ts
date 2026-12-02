@@ -29,10 +29,9 @@ import {
 import { createTicketArtifactsRoutes, type TicketArtifactsRoutes } from './TicketArtifactsRoutes.ts';
 
 const UNREADABLE_REFUSAL = { refusedBy: 'gaia', code: 'forge-document-unreadable', text: 'This forge answered with something Gaia cannot read.' };
-/** Bytes no text decoding keeps, as an HTML or a picture artifact holds them. */
-const FILE_BYTES = Uint8Array.from([0x3c, 0x70, 0x3e, 0x00, 0xff, 0xfe, 0x80, 0x0a]);
-const FILE_VERSION = 'c'.repeat(64);
-const FILE_CALL_SHAPE = `GET /api/v1/tickets/001/artifacts/summary.html?version=${FILE_VERSION} with bearer`;
+/** The recorded own document's current bytes, which no text decoding keeps, as an HTML or a picture artifact holds them. */
+const SERVED_FILE_BYTES = Uint8Array.from([0x23, 0x20, 0x46, 0x69, 0x74, 0x0d, 0x0a, 0x00, 0xff, 0xfe, 0x80, 0x0a]);
+const EARLIER_FILE_VERSION = 'd1d6d5fef553f524af12749d7eb00c8481f1c69cfa24aa3a9e66a8854e787c0a';
 
 let scratchFolder = '';
 let tokenPath = '';
@@ -90,17 +89,16 @@ describe('a ticket\'s artifacts and the installed storages, over the recorded fo
 
 describe('a ticket\'s file', () => {
   test('passes as the forge served its bytes, unchanged, sandboxed, never sniffed and never stored', async () => {
-    const served: RecordedHephaestusAnswer = {
-      callShape: FILE_CALL_SHAPE,
-      answer:    {
-        verdict: 'answered', status: 200, contentType: 'application/octet-stream', bodyText: '', bodyBytes: Buffer.from(FILE_BYTES).toString('base64')
-      },
-    };
-    const answer = await routesOver([served]).fileAnswerFor(STOREFRONT_TRACKER_ID, '001', 'summary.html', FILE_VERSION);
+    const answer = await routesOverSituation('ticket-artifact-file-served').fileAnswerFor(STOREFRONT_TRACKER_ID, '001', 'ticket.md', null);
     expect(answer.status).toBe(200);
-    expect(new Uint8Array(await answer.arrayBuffer())).toEqual(FILE_BYTES);
+    expect(new Uint8Array(await answer.arrayBuffer())).toEqual(SERVED_FILE_BYTES);
     expect(['content-type', 'x-content-type-options', 'content-security-policy', 'cache-control'].map((name) => answer.headers.get(name)))
       .toEqual(['application/octet-stream', 'nosniff', 'sandbox', 'no-store']);
+  });
+
+  test('a file at an earlier version passes as the forge served it', async () => {
+    const answer = await routesOverSituation('ticket-artifact-file-at-version').fileAnswerFor(STOREFRONT_TRACKER_ID, '001', 'ticket.md', EARLIER_FILE_VERSION);
+    expect([answer.status, await answer.text()]).toEqual([200, '# Example fitting room\r\n\r\nA fitting room with a mirror of caf\u00e9 glass.\n']);
   });
 
   test('a file the forge does not serve is not found, and a version that is none is not found without asking the forge', async () => {

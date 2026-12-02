@@ -182,7 +182,8 @@ through the API with the board after it, an edit checked, an edit refused at a g
 refused beside a draft with changes and one that discards it;
 `hephaestus-fetch-ticket-artifacts`, Example Atelier's installed storages before and after its first version is applied, a filed ticket's
 artifacts (its own document not delivered yet and the `meta.json` forge keeps), that document asked for as bytes and refused, an unknown
-ticket, and the ticket held once its `meta.json` is changed by hand;
+ticket, the document then handed over twice by hand (listed delivered with its versions and deliverer, its bytes served now and at the
+earlier version, the current ones bytes no text decoding keeps), and the ticket held once its `meta.json` is changed by hand;
 `hephaestus-fetch-ticket-documents`, Example Bookshop with a pipeline stored in the spec-then-plan route and two drafts: the save of one
 draft's spec, which opens its documents, with the board's events up to the `documents` event, the documents and the board read after it,
 and the documents refused for the other draft and for no ticket. Every situation is a forge at a
