@@ -1021,8 +1021,8 @@ pipeline's one [draft](#datapipeline-versionsnjson) and applies it as the next v
 applied from the command line (`pipeline-version-applied` after the verb's own record); a draft open with other changes
 is applied with them, and one the verb leaves equal to the applied version applies nothing. A verb names a gate or
 prepare step by its name: none is `unknown-gate`, and a name more than one gate or prepare step holds is refused
-`names-more-than-one-gate` (`names-more-than-one-prepare-step`). No role an agent runs under may run these six: a session never
-applies the pipeline. `assistant`, `reach`, `agent` and `tools` write the
+`names-more-than-one-gate` (`names-more-than-one-prepare-step`). No role an agent runs under may run these six: a
+session never applies the pipeline. `assistant`, `reach`, `agent` and `tools` write the
 [board settings](#databoard-settingsjson) and apply no version. Every write is accepted with tickets in flight and
 refuses an older or damaged pipeline at exit 1 rather than build on it. On a board with no version applied, `gate add`,
 `gate prepare` and `gate none` apply version 1 on forge's default pipeline, with no gates. A ticket's row records the
@@ -2700,12 +2700,12 @@ the lock, atomically; a start over removes it. This is format version 5, the age
   `review`, `airlock`, `tools`, `approval:<approval>`, `ticket-writing` and `constitution`. Undo writes the base
   pipeline's value of that field back: the stored pipeline's, or the minimal one's for a first setup.
 - Only one record is open at a time: a second opening is refused (`setup-in-progress`), and so is an opening while the
-  pipeline's one draft has changes (`pipeline-draft-open`); a draft with none is dropped with the opening. Only a step at or before the
-  current one reopens (`setup-step-not-reached`). Reopening a step sets every later `done` step to `needs-recheck`,
-  never `not-started`; Continue on that step sets it `done`, the only way out of a recheck. In a first setup, User's
-  answer or edit at a step before the current one reopens that step; the agent's moves never move a step. An answer
-  with no letter and no text is refused (`empty-setup-answer`). While `applyRequest` is `committing` or `held`, every
-  setup move but the Apply's own, and every `gate` write, is refused (`pipeline-apply-pending`).
+  pipeline's one draft has changes (`pipeline-draft-open`); a draft with none is dropped with the opening. Only a step
+  at or before the current one reopens (`setup-step-not-reached`). Reopening a step sets every later `done` step to
+  `needs-recheck`, never `not-started`; Continue on that step sets it `done`, the only way out of a recheck. In a first
+  setup, User's answer or edit at a step before the current one reopens that step; the agent's moves never move a step.
+  An answer with no letter and no text is refused (`empty-setup-answer`). While `applyRequest` is `committing` or
+  `held`, every setup move but the Apply's own, and every `gate` write, is refused (`pipeline-apply-pending`).
 - `applyRequest` is [Apply](#apply)'s stage 1: `draftRevision`, `resumesBoard`, `commitJobId` (the Airlock's commit
   job, or `null`), `state` (`committing`, `held` or `refused`) and `reason`, a stored code while `held` or `refused`:
   `not-on-target-branch`, `dirty-checkout`, `target-file-held`, `git-failed`, `constitution-commit-unsigned`,

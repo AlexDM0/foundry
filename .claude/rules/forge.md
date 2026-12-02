@@ -53,7 +53,8 @@ are the specs in `architecture/`; `bun run test:architecture` runs them, and `bu
   changes the draft, and an update, a `gate` verb or a rollback applies it as the next version file, written once and
   never rewritten. No move writes a version but through the draft, but a setup's Apply, whose draft is still the setup
   record's own; each version records who applied it and how. A session applies no version: the `gate` verbs that
-  apply one are never relayed from a job. Each kind of edit has a closed shape (`@types/PipelineDraftEdit.ts`, `DraftEditPayloadSchemas.ts`).
+  apply one are never relayed from a job. Each kind of edit has a closed shape (`@types/PipelineDraftEdit.ts`,
+  `DraftEditPayloadSchemas.ts`).
 - `eslint.config.js` holds one-letter names (`id-length`: only `i`, `a`, `b`) and inline magic numbers
   (`@typescript-eslint/no-magic-numbers`, its ignore list the arithmetic identities, off in specs, `testing/` and
   `constants/` folders); `architecture/LintRules.spec.ts` plants each mechanised rule's forms and exceptions.
