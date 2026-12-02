@@ -1,7 +1,7 @@
 /**
  * The Pipeline tab: the screen `PipelineViewModel.screenOf` picks from the board's pipeline facts and the route, drawn as a setup step or
  * the Focus layout of the flow. One modal dialog is open at a time, and an Apply sent from this view shows its toast once the facts carry
- * the version it made.
+ * the version it made. The help panel opens over every screen.
  */
 import { useEffect, useState } from 'react';
 import {
@@ -43,6 +43,9 @@ import { DesignStep }                                                     from '
 import { ResearchStep }                                                   from './setup/ResearchStep.tsx';
 import { ResumeSummary }                                                  from './setup/ResumeSummary.tsx';
 import { SetupWelcome }                                                   from './setup/SetupWelcome.tsx';
+import { PipelineHelpPanel, useHelpPanel }                                from './view/PipelineHelpPanel.tsx';
+import { usePaintedViewMode }                                             from './view/PipelineRecordReading.ts';
+import { PipelineViewMode }                                               from './view/PipelineViewMode.tsx';
 
 export interface PipelineViewProps {
   readonly facts:            PipelineViewFacts;
@@ -205,6 +208,7 @@ function ScreenContent({
   if (constitutionIsShown && setup !== null) return <ConstitutionStep facts={facts} setup={setup} followTranscript={followTranscript} clock={clock} />;
   if (screen.screen === 'setup-resume' && setup !== null) return <ResumeSummary setup={setup} jobs={facts.jobs} />;
   if (screen.screen === 'forge-settings') return <ForgeSettings facts={facts} />;
+  if (screen.screen === 'view') return <PipelineViewMode facts={facts} earlierVersionNumber={screen.earlierVersionNumber} clock={clock} />;
   if (screen.screen === 'setup-step' && screen.step === 'design' && setup !== null) {
     return (
       <DesignStep facts={facts} setup={setup} followTranscript={followTranscript} clock={clock} onApplySent={onApplySent} />
@@ -244,6 +248,7 @@ export function PipelineView({
   const screen = PipelineViewModel.screenOf(facts, route);
   const setupRouteIsLeft = PipelineViewModel.setupRouteIsLeftOf(screen, route);
   const appliedToast = useAppliedToast(facts);
+  const help = useHelpPanel(usePaintedViewMode().helpIsOpen ?? false);
   const navigateTo = useBoardNavigation();
   useEffect(() => {
     if (setupRouteIsLeft) navigateTo(PipelineViewModel.liveRoute);
@@ -261,6 +266,7 @@ export function PipelineView({
           />
         </PipelinePreferencesContext.Provider>
       </ProfileLogFollowerContext.Provider>
+      {help.state === 'closed' ? null : <PipelineHelpPanel isClosing={help.state === 'closing'} onClosed={help.onClosed} onClose={help.close} />}
       {appliedToast.toast === null
         ? null
         : (

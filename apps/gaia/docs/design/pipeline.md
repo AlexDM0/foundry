@@ -1438,6 +1438,8 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
   merge differ in lightness too.
 - **"Remove hook", "Remove gate" and "Remove prepare step" are graphite text,** not crimson: crimson is a failure, a removed line or the
   confirming button of the danger strip, as "Discard" in PE7 and "Roll back" in PV6 are.
+- **The help panel lies over the page's right edge,** the library's side panel as the Artifacts, Board artifacts and Gates panels are,
+  not a column that narrows the phases: the panel is read beside the pipeline for a moment and closed, and the phases keep their width.
 - **"Folder" stands beside "Name", before "Command"** in "Edit gate", "New gate", "Edit prepare step" and "Add a prepare step", where
   decision 90 lists a gate as name, command, fix command, folder. The folder is where the command runs, so it is read first: go there,
   then run this. Name and folder are short and share a row; the command gets the full width.

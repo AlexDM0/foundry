@@ -37,6 +37,14 @@ describe('the screen the facts and the route pick', () => {
     expect(screenOf(older, pipelineRoute(null))).toEqual({ screen: 'setup-landing', unreadable: { readingVerdict: 'older' } });
   });
 
+  test('an applied version of the record that cannot be read is set up again, never view mode, and its setup route stays', () => {
+    const malformed = { readingVerdict: 'malformed', reason: 'versions/3.json: gates[1] has no command' } as const;
+    const state = pipelineBoardStateOf('view-mode-unreadable');
+    expect(screenOf(state, pipelineRoute(null))).toEqual({ screen: 'setup-landing', unreadable: malformed });
+    expect(screenOf(state, pipelineRoute('setup/agent'))).toEqual({ screen: 'setup-start', unreadable: malformed });
+    expect(PipelineViewModel.setupRouteIsLeftOf(screenOf(state, pipelineRoute('setup/agent')), pipelineRoute('setup/agent'))).toBe(false);
+  });
+
   test('a setup record shows the resume summary on the bare route, and the routed step once the record has reached it', () => {
     const state = pipelineBoardStateOf('A0b-recheck');
     expect(screenOf(state, pipelineRoute(null))).toEqual({ screen: 'setup-resume' });
@@ -102,9 +110,9 @@ describe('the words and routes', () => {
 
   test('an unreadable file\'s banner names its reason and says a new setup replaces it', () => {
     expect(PipelineViewModel.unreadableTextOf({ readingVerdict: 'older' }))
-      .toBe('pipeline.json cannot be read: it is in an older format. A new setup replaces the file when it is applied.');
+      .toBe('The pipeline cannot be read: it is in an older format. A new setup replaces it when it is applied.');
     expect(PipelineViewModel.unreadableTextOf({ readingVerdict: 'malformed', reason: 'gates[1] has no run line' }))
-      .toBe('pipeline.json cannot be read: gates[1] has no run line. A new setup replaces the file when it is applied.');
+      .toBe('The pipeline cannot be read: gates[1] has no run line. A new setup replaces it when it is applied.');
   });
 });
 
