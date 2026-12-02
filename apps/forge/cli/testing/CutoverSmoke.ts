@@ -15,6 +15,8 @@ import {
 } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 
+import { highestStoredVersionNumberOf, readPipelineVersion } from '../../src/services/tracker/PipelineRecordStore.ts';
+import { workspacePathsFor }                                 from '../../src/services/tracker/Workspace.ts';
 import {
   environmentCopy,
   FAKE_AGENT_VARIABLE,
@@ -24,6 +26,7 @@ import {
 import { PRODUCT_NAMES }                                                                   from '../../src/shared/constants/ProductNames.ts';
 import { ROOT_OVERRIDE_VARIABLE }                                                          from '../../src/shared/constants/RootOverrideVariable.ts';
 import { createCanonicalScratchDirectory, gitOutputIn, SCRATCH_COMMIT_IDENTITY_ARGUMENTS } from '../../src/testing/ScratchWorkspace.ts';
+import { writePipelineVersion }                                                            from '../../src/testing/StoredPipelineRecords.ts';
 import {
   CutoverSmokeUtil,
   type RegroupingObservation,
@@ -268,10 +271,16 @@ function createSmoke(options: CutoverSmokeOptions, logPath: string) {
       git(['add', '-A']);
       git([...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', 'Track the board\'s ignores']);
       for (const gate of GATES) if ((await program(['gate', 'add', ...gate])).exitCode !== 0) throw new Error(`gate add ${gate[0]} failed`);
-      // Review is an optional pipeline phase no command writes, so the scratch board's pipeline file gains it here.
-      const pipelinePath = join(repository, PRODUCT_NAMES.DATA_FOLDER, 'pipeline.json');
-      const pipeline = JSON.parse(readFileSync(pipelinePath, 'utf8')) as Record<string, unknown>;
-      writeFileSync(pipelinePath, `${JSON.stringify({ ...pipeline, review: { name: 'review' } }, null, 2)}\n`);
+      // Review is an optional pipeline phase no command writes yet, so the scratch board gains it here as the next version.
+      const workspace = workspacePathsFor(repository);
+      const applied = readPipelineVersion(workspace, highestStoredVersionNumberOf(workspace));
+      if (applied.verdict !== 'readable') throw new Error('the gates left no readable version');
+      const { definition } = applied.version;
+      writePipelineVersion(workspace, {
+        ...applied.version,
+        versionNumber: applied.version.versionNumber + 1,
+        definition:    { ...definition, reviewPhase: { ...definition.reviewPhase, enabled: true, reviewer: { ...definition.reviewPhase.reviewer, name: 'review' } } },
+      });
       await program(['concurrency', '2']);
       await program(['pause']);
     },

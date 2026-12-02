@@ -18,10 +18,18 @@ import type {
   StoredBoardReading,
   UnfinishedWriteReading
 } from '../tracker/@types/BoardRecords.ts';
-import type { LockTaker }               from '../tracker/GenerationLock.ts';
-import { readHoldJournal }              from '../tracker/HoldJournal.ts';
-import { singleRecordFilePathOf }       from '../tracker/LocalRecordAllocation.ts';
-import { localStoreLayoutOf }           from '../tracker/LocalStoreLayout.ts';
+import type { LockTaker }         from '../tracker/GenerationLock.ts';
+import { readHoldJournal }        from '../tracker/HoldJournal.ts';
+import { singleRecordFilePathOf } from '../tracker/LocalRecordAllocation.ts';
+import { localStoreLayoutOf }     from '../tracker/LocalStoreLayout.ts';
+import {
+  highestStoredVersionNumberOf,
+  pipelineVersionFilePathOf,
+  readBoardSettings,
+  readPipelineDraft,
+  readPipelineVersion,
+  readPipelineVersions
+} from '../tracker/PipelineRecordStore.ts';
 import { listTickets, ticketListingOf } from '../tracker/TicketStore.ts';
 import { createTracker }                from '../tracker/TrackerCreation.ts';
 import { writeTracker }                 from '../tracker/TrackerPipeline.ts';
@@ -67,8 +75,12 @@ function storedBoardReadingOf(workspace: Workspace): StoredBoardReading {
 }
 
 function storedPipelineTextOf(workspace: Workspace): string | null {
-  const stored = storedFileTextOf(localStoreLayoutOf(workspace).pipelineRecordPath);
-  return stored.verdict === 'readable' ? stored.text : null;
+  const olderPipeline = storedFileTextOf(localStoreLayoutOf(workspace).pipelineRecordPath);
+  if (olderPipeline.verdict !== 'absent') return olderPipeline.verdict === 'readable' ? olderPipeline.text : null;
+  const highestVersionNumber = highestStoredVersionNumberOf(workspace);
+  if (highestVersionNumber === 0) return null;
+  const appliedVersion = storedFileTextOf(pipelineVersionFilePathOf(workspace, highestVersionNumber));
+  return appliedVersion.verdict === 'readable' ? appliedVersion.text : null;
 }
 
 function logRecordsReadingOf(workspace: Workspace): LogRecordsReading {
@@ -120,17 +132,21 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
   }
 
   const reads: StoreReadFace = Object.freeze({
-    readBoard:           () => storedBoardReadingOf(workspace),
-    requireBoard:        () => requireTracker(workspace),
-    requireProgress:     () => requireProgressFile(workspace),
-    readPipeline:        () => storedPipelineReadingOf(workspace),
-    storedPipelineText:  () => storedPipelineTextOf(workspace),
-    readGateProfiles:    () => GateProfilesFile.read(localStoreLayoutOf(workspace).gateProfilesRecordPath),
-    readLogRecords:      () => logRecordsReadingOf(workspace),
-    listTickets:         () => ticketListingOf(listTickets(workspace)),
-    readUnfinishedWrite: () => unfinishedWriteOf(workspace),
-    revision:            () => revisionOf(workspace),
-    locationOf:          (reference: RecordReference) => singleRecordFilePathOf(workspace, reference),
+    readBoard:            () => storedBoardReadingOf(workspace),
+    requireBoard:         () => requireTracker(workspace),
+    requireProgress:      () => requireProgressFile(workspace),
+    readPipeline:         () => storedPipelineReadingOf(workspace),
+    storedPipelineText:   () => storedPipelineTextOf(workspace),
+    readPipelineVersions: () => readPipelineVersions(workspace),
+    readPipelineVersion:  (versionNumber: number) => readPipelineVersion(workspace, versionNumber),
+    readPipelineDraft:    () => readPipelineDraft(workspace),
+    readBoardSettings:    () => readBoardSettings(workspace),
+    readGateProfiles:     () => GateProfilesFile.read(localStoreLayoutOf(workspace).gateProfilesRecordPath),
+    readLogRecords:       () => logRecordsReadingOf(workspace),
+    listTickets:          () => ticketListingOf(listTickets(workspace)),
+    readUnfinishedWrite:  () => unfinishedWriteOf(workspace),
+    revision:             () => revisionOf(workspace),
+    locationOf:           (reference: RecordReference) => singleRecordFilePathOf(workspace, reference),
   });
 
   return Object.freeze({

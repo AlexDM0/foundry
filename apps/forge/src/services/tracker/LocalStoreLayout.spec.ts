@@ -34,7 +34,7 @@ describe('localStoreLayoutOf', () => {
   const recordPaths = Object.values(localStoreLayoutOf(workspace));
 
   test('every path is absolute and directly inside the data folder', () => {
-    expect(recordPaths.length).toBe(13);
+    expect(recordPaths.length).toBe(16);
     for (const recordPath of recordPaths) {
       expect(isAbsolute(recordPath)).toBe(true);
       expect(dirname(recordPath)).toBe(workspace.trackerDirectory);
@@ -49,6 +49,9 @@ describe('localStoreLayoutOf', () => {
     expect(localStoreLayoutOf(workspace)).toEqual({
       progressRecordPath:            `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/progress.json`,
       pipelineRecordPath:            `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/pipeline.json`,
+      pipelineVersionRecordsFolder:  `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/pipeline-versions`,
+      pipelineDraftRecordPath:       `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/pipeline-draft.json`,
+      boardSettingsRecordPath:       `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/board-settings.json`,
       pipelineSetupRecordPath:       `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/pipeline-setup.json`,
       gateProfilesRecordPath:        `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/gate-profiles.json`,
       constitutionSourcesRecordPath: `/example/repository/${PRODUCT_NAMES.DATA_FOLDER}/constitution-sources.json`,

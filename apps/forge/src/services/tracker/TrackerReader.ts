@@ -2,23 +2,24 @@
  * Reads one tracker's stored files without the lock, the progress file, its stored log and the ticket listing, as a verdict or a refusal.
  * The stored pipeline is judged here once, so every read and every write sees the same reading.
  */
-import { LogFileIngestion }                                from '../../adapters/log/LogFileIngestion.ts';
-import { LogRecordMappingUtil }                            from '../../adapters/log/utils/LogRecordMappingUtil.ts';
-import { ConstitutionSourcesFile }                         from '../../adapters/pipeline/ConstitutionSourcesFile.ts';
-import { GateProfilesFile }                                from '../../adapters/pipeline/GateProfilesFile.ts';
-import { PipelineFile, type PipelineReading }              from '../../adapters/pipeline/PipelineFile.ts';
-import { PipelineSetupFile }                               from '../../adapters/pipeline/PipelineSetupFile.ts';
-import { ProgressFileIngestion, type ProgressFileReading } from '../../adapters/progress/ProgressFileIngestion.ts';
-import type { TrackerProgress }                            from '../../domain/tracker-model/@types/TrackerProgress.ts';
-import type { UnreadableTracker }                          from '../../shared/@types/UnreadableTracker.ts';
-import { OperationRefusal }                                from '../../shared/OperationRefusal.ts';
-import type { BoardContents }                              from './@types/BoardRecords.ts';
-import { listDrafts }                                      from './DraftStore.ts';
-import { listEpics }                                       from './EpicStore.ts';
-import { localStoreLayoutOf }                              from './LocalStoreLayout.ts';
-import { listTicketDocuments }                             from './TicketDocumentStore.ts';
-import { listTickets, ticketListingOf }                    from './TicketStore.ts';
-import type { Workspace }                                  from './Workspace.ts';
+import { LogFileIngestion }                                  from '../../adapters/log/LogFileIngestion.ts';
+import { LogRecordMappingUtil }                              from '../../adapters/log/utils/LogRecordMappingUtil.ts';
+import { ConstitutionSourcesFile }                           from '../../adapters/pipeline/ConstitutionSourcesFile.ts';
+import { GateProfilesFile }                                  from '../../adapters/pipeline/GateProfilesFile.ts';
+import type { PipelineReading }                              from '../../adapters/pipeline/PipelineFile.ts';
+import { PipelineSetupFile }                                 from '../../adapters/pipeline/PipelineSetupFile.ts';
+import { ProgressFileIngestion, type ProgressFileReading }   from '../../adapters/progress/ProgressFileIngestion.ts';
+import type { TrackerProgress }                              from '../../domain/tracker-model/@types/TrackerProgress.ts';
+import type { UnreadableTracker }                            from '../../shared/@types/UnreadableTracker.ts';
+import { OperationRefusal }                                  from '../../shared/OperationRefusal.ts';
+import type { BoardContents }                                from './@types/BoardRecords.ts';
+import { listDrafts }                                        from './DraftStore.ts';
+import { listEpics }                                         from './EpicStore.ts';
+import { localStoreLayoutOf }                                from './LocalStoreLayout.ts';
+import { bridgedPipelineReadingOf, storedPipelineRecordsOf } from './PipelineRecordStore.ts';
+import { listTicketDocuments }                               from './TicketDocumentStore.ts';
+import { listTickets, ticketListingOf }                      from './TicketStore.ts';
+import type { Workspace }                                    from './Workspace.ts';
 
 export type TrackerReading = { verdict: 'readable'; contents: BoardContents } | UnreadableTracker;
 
@@ -45,9 +46,9 @@ function progressFileReadingOf(workspace: Workspace): Extract<ProgressFileReadin
   return progressReading;
 }
 
-/** The stored pipeline as the store judges it, the reading a write opens the Board on. */
+/** The stored pipeline as the store judges it, the reading a write opens the Board on: the applied version, never `pipeline.json`. */
 export function storedPipelineReadingOf(workspace: Workspace): PipelineReading {
-  return PipelineFile.read(localStoreLayoutOf(workspace).pipelineRecordPath);
+  return bridgedPipelineReadingOf(storedPipelineRecordsOf(workspace));
 }
 
 /** A broken progress file is the verdict even beside a broken log. */
@@ -65,14 +66,16 @@ function readLocalTracker(workspace: Workspace): LocalTrackerReading {
     };
   }
 
-  const ticketListing = listTickets(workspace);
-  const layout = localStoreLayoutOf(workspace);
+  const ticketListing   = listTickets(workspace);
+  const layout          = localStoreLayoutOf(workspace);
+  const pipelineRecords = storedPipelineRecordsOf(workspace);
   return {
     verdict:         'readable',
     ticketLocations: ticketListing.ticketLocations,
     contents:        {
       progress:                   progressReading.progress,
-      pipelineReading:            storedPipelineReadingOf(workspace),
+      pipelineReading:            bridgedPipelineReadingOf(pipelineRecords),
+      pipelineRecords,
       pipelineSetupReading:       PipelineSetupFile.read(layout.pipelineSetupRecordPath),
       gateProfilesReading:        GateProfilesFile.read(layout.gateProfilesRecordPath),
       constitutionSourcesReading: ConstitutionSourcesFile.read(layout.constitutionSourcesRecordPath),
