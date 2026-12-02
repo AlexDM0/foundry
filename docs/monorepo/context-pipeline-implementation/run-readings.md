@@ -147,3 +147,41 @@ here: the package, the question, the options, the reading built, and why.
 - **The frozen problems table.** Options: retake today's rows; add rows of the new record beside them. Built: today's
   rows unchanged, since no sentence of `pipeline.json` moved; rows with a `record` added for the definition and the
   board settings, written from the sentences the validation's spec claims, since no earlier implementation has them.
+
+## 1.C
+
+- **What the hold does with a move that still changes today's `Pipeline`.** Options: keep writing `pipeline.json` until
+  1.D moves the moves; write nothing; store the changed `Pipeline` as the record. Built: the hold maps it into the
+  record (`adapters/pipeline/utils/PipelineRecordsOfPipelineUtil.ts`, 1.A section 6 read backwards) and writes the next
+  version where the definition changed and `board-settings.json` where a setting changed; a gate or prepare step the
+  applied version holds keeps its id, a new one takes the next. Why: from S1-C the store refuses `pipeline.json`, so
+  writing it would make every board unreadable after its first `gate` verb, and writing nothing would lose the change;
+  this keeps the `gate` verbs, the settings verbs and Apply working until 1.D writes the record itself. 1.E removes the
+  mapping with the old record.
+- **How such a version is applied.** Options: always an update; an Apply when the setup record moves in the same hold.
+  Built: `apply-pipeline` when the setup record is written or removed in the same hold, else `update-pipeline`, always
+  `command-line`. Why: today only an Apply changes the pipeline and the setup record together; the hold does not know
+  the command's channel, and 1.D records the real one when it writes the version itself.
+- **Which version files must be readable.** Options: the applied one and those a ticket names; every one. Built: every
+  version file is read, and one older file makes the pipeline older, one damaged file malformed. Why: tickets do not
+  name a version until 1.D; a reading that needs the tickets would tie the store to them; and 1.A section 2 says the
+  history around a damaged file can no longer be trusted, so only a setup again gets out.
+- **A file in `pipeline-versions/` named by no number.** Options: malformed; not a version. Built: not a version, never
+  read; an Apply over an unreadable pipeline removes it with the rest. Why: a stray file (an editor's backup) says
+  nothing about the pipeline, and refusing a board for it would stop work for no damage to any version.
+- **A version whose stored number differs from its file name.** Built: malformed (`not-one-of`, the name's number the
+  one choice). Why: the name is what every reader finds it by, and the codes of `PipelineProblem` are 1.E's now.
+- **The board settings in today's reading.** Options: an unreadable settings file leaves the pipeline readable; it
+  makes the bridged pipeline unreadable too. Built: older or malformed settings make the bridged reading older or
+  malformed. Why: they were part of `pipeline.json`, so the `gate` verbs refuse to write over them as before, and an
+  Apply over an unreadable pipeline rewrites them.
+- **Write-once of a version file.** Options: a guard in the hold; the move's numbering. Built: the move numbers N+1 from
+  the applied version; over an unreadable pipeline the store numbers it one above the highest removed file's name. No
+  guard throws. Why: shipping code throws no `Error` (`architecture/ErrorThrows.spec.ts`), and no refusal detail names a
+  version in the way; the shared detail types are not 1.C's.
+- **The gate profiles' re-key by `gateId`.** Options: re-key `gate-profiles.json` now, beside the old shape; hand it on.
+  Built: handed on (`lines/1-C-to-1-E.md`). Why: every reader of a run (the profile move, the Board's profiles, the
+  facts, the contract) finds the gate by its name in today's `Pipeline`; a format keyed by an id that no reader has yet
+  would be dead code, and changing the type in place would break the readers 1.C may not change.
+- **`storedPipelineText`.** Built: an older board's `pipeline.json` while one is stored, else the applied version's
+  file. Why: it shows what the board holds as its pipeline, which is that file now.

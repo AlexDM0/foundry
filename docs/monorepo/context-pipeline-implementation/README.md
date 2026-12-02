@@ -60,7 +60,13 @@ The cut of stage 1 into packages, with their worktrees, files, lines and merge o
   definition and the board settings in `utils/PipelineFromDefinitionUtil.ts` (the cut's bridge; "Bridge" is a retired
   component name). Its exports and lines are in [`lines/1-B-to-spine.md`](lines/1-B-to-spine.md) and
   [`lines/1-B-to-1-D.md`](lines/1-B-to-1-D.md), its readings in [`run-readings.md`](run-readings.md).
-- 1.C Store: versions, the draft, the board settings: open, group 2, after 1.B.
+- 1.C Store: versions, the draft, the board settings: built on its branch. The store reads `pipeline-versions/<n>.json`,
+  `pipeline-draft.json` and `board-settings.json` through their ingestion classes, refuses `pipeline.json` and a
+  version of a lower format as older, and lists the versions and reads one by its number; a hold writes a version, the
+  draft and the settings together, and stores a move that still changes today's `Pipeline` as the next version. The
+  gate profiles' re-key is handed to 1.E. Its lines are in [`lines/1-C-to-1-D.md`](lines/1-C-to-1-D.md),
+  [`lines/1-C-to-1-E.md`](lines/1-C-to-1-E.md), [`lines/1-C-to-1-F.md`](lines/1-C-to-1-F.md) and
+  [`lines/1-C-unowned.md`](lines/1-C-unowned.md), its readings in [`run-readings.md`](run-readings.md).
 - 1.D The draft's moves, the commands and the CLI: open, group 3, after 1.C and 1.E's lines.
 - 1.E The readers of the pipeline: open, group 2, after 1.B; finishes after 1.D.
 - 1.F Contract and forge's mappers: open, group 2, after 1.B; finishes after 1.D.
