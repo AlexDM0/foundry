@@ -45,6 +45,7 @@ import {
 } from '../view/ViewModeModel.ts';
 import {
   CODE_APPROVER_OPTIONS,
+  type DraftAnEditLeft,
   EditModeModel,
   type ShownDraft,
   TICKET_ROUTE_OPTIONS
@@ -163,27 +164,40 @@ interface ReadableEditModeProps {
 function ReadableEditMode({ applied, standing, surroundings }: ReadableEditModeProps) {
   const navigateTo = useBoardNavigation();
   const painted = usePaintedPipelineScreen();
-  const [draftAnEditLeft, setDraftAnEditLeft] = useState<BoardPipelineDraftDocument | null>(null);
+  const [draftAnEditLeft, setDraftAnEditLeft] = useState<DraftAnEditLeft | null>(null);
+  const [lastSent, setLastSent] = useState<'edit' | 'update'>('edit');
   const [discardIsAsked, setDiscardIsAsked] = useState(painted.discardIsAsked ?? false);
-  const modelShown = EditModeModel.shownDraftOf(standing, draftAnEditLeft);
+  const leftDraftTheBoardKeeps = EditModeModel.leftDraftAfterBoard(draftAnEditLeft, standing, applied.versionNumber);
+  if (leftDraftTheBoardKeeps !== draftAnEditLeft) setDraftAnEditLeft(leftDraftTheBoardKeeps);
+  const modelShown = EditModeModel.shownDraftOf(standing, leftDraftTheBoardKeeps?.draft ?? null);
   const draftReading = useDraftReading(modelShown.state === 'to-read' ? String(modelShown.revision) : null);
   const shown = shownDraftAfterReading(modelShown, draftReading);
+  const draftReadFailed = draftReading.state === 'failed' && modelShown.state === 'to-read';
   const versions = useVersionsReading(String(applied.versionNumber));
   const edits = useControlCommandSequence({
     onApplied: (result) => {
       const leftDraft = draftLeftBy(result);
-      if (leftDraft !== undefined) setDraftAnEditLeft(leftDraft);
+      if (leftDraft !== undefined) setDraftAnEditLeft(leftDraft === null ? null : EditModeModel.draftLeftOf(leftDraft, standing, applied.versionNumber));
     },
   });
   const update = useControlCommandSequence({ onApplied: () => navigateTo(PipelineViewModel.liveRoute) });
-  const buttons = EditModeModel.primaryButtonsOf(shown, update.isSending);
+  const buttons = EditModeModel.primaryButtonsOf(shown, update.isSending || edits.isSending);
   const draftCanChange = shown.state === 'shown' || shown.state === 'none';
   const sendEdit = (edit: BoardPipelineDraftEditDocument): void => {
-    if (draftCanChange) void edits.sendCommands([EditModeModel.editCommandOf(EditModeModel.revisionOf(shown), edit)]);
+    if (!draftCanChange || !edits.canSend || update.isSending) return;
+    setLastSent('edit');
+    // A refused edit drops the draft it was made on, so the board's standing is read again.
+    void edits.sendCommands([EditModeModel.editCommandOf(EditModeModel.revisionOf(shown), edit)]).then((wasApplied) => {
+      if (!wasApplied) setDraftAnEditLeft(null);
+    });
+  };
+  const sendUpdate = (): void => {
+    setLastSent('update');
+    void update.sendCommands([EditModeModel.updateCommand]);
   };
   const definition = shown.state === 'shown' ? shown.draft.definition : applied.definition;
-  const footerLine = update.refusal === null ? edits.refusal : update.refusal;
-  const failureWords = update.refusal === null ? 'Not changed' : 'Not updated';
+  const footerLine = lastSent === 'update' ? update.refusal : edits.refusal;
+  const failureWords = lastSent === 'update' ? 'Not updated' : 'Not changed';
   return (
     <>
       <div className="board-pipeline-view-main">
@@ -194,9 +208,9 @@ function ReadableEditMode({ applied, standing, surroundings }: ReadableEditModeP
         {shown.state === 'unreadable'
           ? <p className="board-pipeline-edit-notice" role="status">{`The draft cannot be read: ${shown.reason}. Discard it to change the pipeline again.`}</p>
           : null}
-        {draftReading.state === 'failed' && modelShown.state === 'to-read' ? <p className="board-pipeline-edit-notice" role="status">{draftReading.sentence}</p> : null}
+        {draftReading.state === 'failed' && draftReadFailed ? <p className="board-pipeline-edit-notice" role="status">{draftReading.sentence}</p> : null}
         {shown.state === 'to-read'
-          ? <Text muted>Reading the draft…</Text>
+          ? (draftReadFailed ? null : <Text muted>Reading the draft…</Text>)
           : (
             <PipelinePhases
               phases={ViewModeModel.phasesOf(definition)}
@@ -232,7 +246,7 @@ function ReadableEditMode({ applied, standing, surroundings }: ReadableEditModeP
                       emphasis="primary"
                       disabled={!buttons.updateIsEnabled || !update.canSend}
                       busy={update.isSending}
-                      onPress={() => void update.sendCommands([EditModeModel.updateCommand])}
+                      onPress={sendUpdate}
                     />
                   </>
                 )}

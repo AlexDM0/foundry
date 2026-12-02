@@ -76,11 +76,11 @@ describe('the phases a definition draws', () => {
     expect(phases[1]?.rows[1]?.detailName).toBe('Merge main into the tree');
   });
 
-  test('an approval that is off stays in place, muted, with no tag of its own and no Details', () => {
+  test('an approval that is off stays in place, muted, marked Off and with no Details', () => {
     const base = exampleRecordDefinition();
     const phases = ViewModeModel.phasesOf(exampleRecordDefinition({ ticketPhase: { ...base.ticketPhase, specApproval: { name: 'Approve the spec', enabled: false } } }));
     expect(phases[0]?.rows[1]).toMatchObject({
-      name: 'Approve the spec', isOff: true, tag: null, details: [],
+      name: 'Approve the spec', isOff: true, tag: 'Off', details: [],
     });
   });
 

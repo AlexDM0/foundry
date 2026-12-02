@@ -22,6 +22,14 @@ export type ShownDraft =
   | { readonly state: 'shown'; readonly draft: BoardPipelineDraftDocument }
   | { readonly state: 'unreadable'; readonly reason: string };
 
+/** The draft an applied edit left, kept while the board has not caught up with it. */
+export interface DraftAnEditLeft {
+  readonly draft:                BoardPipelineDraftDocument;
+  readonly appliedVersionNumber: number;
+  /** The highest revision the board named since the edit left the draft; `null` while it named none. */
+  readonly highestBoardRevision: number | null;
+}
+
 /** Whether the footer's two buttons act, and the line before them while nothing changed. */
 export interface PrimaryButtons {
   readonly updateIsEnabled:  boolean;
@@ -53,15 +61,39 @@ const APPROVAL_SWITCHES: Readonly<Record<string, { readonly stepKey: BoardSwitch
 };
 
 /**
- * The draft to show: the one an edit just left while the board has not caught up with it, else the board's standing, which a read of
- * the draft fills; a draft an edit left at the board's own revision is shown without a read.
+ * The draft to show: the one an edit just left while the board has not caught up with it (`leftDraftAfterBoard` drops one the board
+ * contradicts), else the board's standing, which a read of the draft fills; a draft an edit left at the board's own revision needs no read.
  */
 function shownDraftOf(standing: BoardPipelineDraftStandingDocument, draftAnEditLeft: BoardPipelineDraftDocument | null): ShownDraft {
   if (standing.readingVerdict === 'older') return { state: 'unreadable', reason: OLDER_DRAFT_REASON };
   if (standing.readingVerdict === 'malformed') return { state: 'unreadable', reason: standing.reason };
-  const boardRevision = standing.readingVerdict === 'readable' ? standing.draft.revision : null;
+  const boardRevision = boardRevisionOf(standing);
   if (draftAnEditLeft !== null && (boardRevision === null || draftAnEditLeft.revision >= boardRevision)) return { state: 'shown', draft: draftAnEditLeft };
   return boardRevision === null ? { state: 'none' } : { state: 'to-read', revision: boardRevision };
+}
+
+function boardRevisionOf(standing: BoardPipelineDraftStandingDocument): number | null {
+  return standing.readingVerdict === 'readable' ? standing.draft.revision : null;
+}
+
+/** The draft an applied edit left, against the board as it stood when the edit was sent. */
+function draftLeftOf(draft: BoardPipelineDraftDocument, standing: BoardPipelineDraftStandingDocument, appliedVersionNumber: number): DraftAnEditLeft {
+  return { draft, appliedVersionNumber, highestBoardRevision: boardRevisionOf(standing) };
+}
+
+/**
+ * The draft an edit left while the board only lags behind it, else `null`: the board contradicts it once another version is applied, the
+ * draft it named is gone or cannot be read, it names a draft of another version or a revision it already passed, or it moved beyond it.
+ * An unchanged draft is returned as the same object.
+ */
+function leftDraftAfterBoard(left: DraftAnEditLeft | null, standing: BoardPipelineDraftStandingDocument, appliedVersionNumber: number): DraftAnEditLeft | null {
+  if (left === null || left.appliedVersionNumber !== appliedVersionNumber) return null;
+  if (standing.readingVerdict === 'absent') return left.highestBoardRevision === null ? left : null;
+  if (standing.readingVerdict !== 'readable') return null;
+  const { revision, baseVersionNumber } = standing.draft;
+  const boardWentBack = revision < (left.highestBoardRevision ?? 0);
+  if (baseVersionNumber !== left.draft.baseVersionNumber || revision > left.draft.revision || boardWentBack) return null;
+  return revision === left.highestBoardRevision ? left : { ...left, highestBoardRevision: revision };
 }
 
 /** The revision an edit names: the shown draft's, or none open yet. */
@@ -76,10 +108,10 @@ function draftTagOf(shown: ShownDraft, appliedVersionNumber: number): string {
 }
 
 /**
- * Both buttons act only while the draft differs from the version it copies; Update also waits while an update is on its way. A draft
+ * Both buttons act only while the draft differs from the version it copies; Update also waits while an edit or an update is on its way. A draft
  * that cannot be read can still be discarded, its one way out, and never updated.
  */
-function primaryButtonsOf(shown: ShownDraft, updateIsOnItsWay: boolean): PrimaryButtons {
+function primaryButtonsOf(shown: ShownDraft, commandIsOnItsWay: boolean): PrimaryButtons {
   if (shown.state === 'unreadable') {
     return {
       updateIsEnabled: false, discardIsEnabled: true, changeCount: 0, nothingChanged: false,
@@ -88,7 +120,7 @@ function primaryButtonsOf(shown: ShownDraft, updateIsOnItsWay: boolean): Primary
   const differs = shown.state === 'shown' && shown.draft.differs;
   const changeCount = shown.state === 'shown' && differs ? shown.draft.changeCount : 0;
   return {
-    updateIsEnabled: differs && !updateIsOnItsWay, discardIsEnabled: differs, changeCount, nothingChanged: shown.state !== 'to-read' && !differs,
+    updateIsEnabled: differs && !commandIsOnItsWay, discardIsEnabled: differs, changeCount, nothingChanged: shown.state !== 'to-read' && !differs,
   };
 }
 
@@ -115,6 +147,8 @@ const UPDATE_COMMAND: BoardCommandDocument = { boardCommandVersion: PAGE_CONTRAC
 const DISCARD_COMMAND: BoardCommandDocument = { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-discard' };
 
 export const EditModeModel = Object.freeze({
+  draftLeftOf,
+  leftDraftAfterBoard,
   shownDraftOf,
   revisionOf,
   draftTagOf,

@@ -546,16 +546,26 @@ here: the package, the question, the options, the reading built, and why.
   (1.A section 3.6), and a draft opened on every visit would be a stored file for a look. "Continue editing" goes to the
   same route and reads the draft with its changes; today's `pipeline-update-start` is no longer sent from view mode.
 - **Which draft edit mode shows while the board and an edit's answer race.** Built: the draft an edit left (the command's
-  result) while its revision is at least the board's, else the board's standing, read whole through Gaia's relay by its
-  revision; a draft at the board's own revision needs no read. The next edit names the shown draft's revision, so a draft
-  changed elsewhere meets the forge's stale-revision refusal, shown in the footer, and is read again.
+  result) while the board only lags behind it, else the board's standing, read whole through Gaia's relay by its revision;
+  a draft at the board's own revision needs no read. The board contradicts the left draft, which is then dropped, once
+  another version is applied, the draft it named is gone or cannot be read, it names a draft of another base version or a
+  revision below one it already named (a discard and a new draft elsewhere), or it moves beyond the left draft. A refused
+  edit drops the left draft too, so the board's standing takes over and is read again. Why: the draft shown is the one in
+  the board's store; only the short wait before the board catches up is bridged. A draft discarded and opened again
+  elsewhere before the board ever named the left one is not seen until the next edit, which the forge refuses as stale.
+- **The head's tag: [58]'s "Editing a copy of version N" or the specification's "Draft · from version N".** Built: the
+  specification's. Why: the artboards PE1 and PE2 draw it, the handoff (section 3.12, after [113]) names the tag so, and
+  [58]'s sentence predates the one stored draft of [92], which outlives a visit and can hold changes; "Editing a copy"
+  reads wrong for a draft reopened with four changes. Decision [58] is asked to follow the specification's wording
+  (`lines/1-J-unowned.md`).
 - **A setting changed while its edit is on its way.** Options: queue the second change; ignore it; disable the controls.
-  Built: a change sent while another edit is on its way is not sent, as every board control does nothing while its command
-  waits; the row shows the state only once the forge answered (no view applies a command before the forge answers). The
-  shared row's switch has no disabled state, and a local answer takes milliseconds.
+  Built: a change sent while another edit or an update is on its way is not sent, and "Update pipeline" waits while an edit
+  is on its way, as every board control does nothing while its command waits; the row shows the state only once the forge
+  answered (no view applies a command before the forge answers). The shared row's switch has no disabled state, and a
+  local answer takes milliseconds.
 - **Where a refusal of a change or an update stands.** Built: in the footer before "More for this pipeline", in crimson with
-  the diamond, "Not updated: " or "Not changed: " before the forge's sentence verbatim, where PE6 draws "Not updated: …".
-  A refusal of stage 1 names no row of a hook, so no row is outlined; the failure box under a row comes with the refusals
+  the diamond, "Not updated: " or "Not changed: " before the forge's sentence verbatim, for the command sent last only,
+  where PE6 draws "Not updated: …". A refusal of stage 1 names no row of a hook, so no row is outlined; the failure box under a row comes with the refusals
   across hooks (stage 4).
 - **A stored draft that cannot be read.** Built: edit mode says "The draft cannot be read: <reason>. Discard it to change
   the pipeline again.", shows the applied version read only, and offers only "Discard changes", whose question reads
@@ -565,6 +575,6 @@ here: the package, the question, the options, the reading built, and why.
 - **1.I's lines.** Taken: "Edit pipeline" and "Continue editing" take their label from `ViewModeModel.editLabelOf` and the
   way in as a prop (`editRoute`), so `view/` knows no edit mode; "More for this pipeline", the record's reads with the
   painted context (now `PaintedPipelineScreen`) and the phases (`PipelinePhases.tsx`, which takes a phase's head and a
-  row's switch from its caller) moved to the pipeline folder's root; an earlier version opens from edit mode through the
-  same menu and route, and the draft stays. A row that is off with no switch says "Off" in its tag, drawn by the shared
-  phases, so the view model's off approval carries no tag of its own.
+  row's switch from its caller) moved to the pipeline folder's root, with `view/ViewModePhases.tsx` composing them; an
+  earlier version opens from edit mode through the same menu and route, and the draft stays. The view model's off approval keeps its "Off" tag; a row with a switch carries
+  no tag, as the switch and its "Off" say its state.

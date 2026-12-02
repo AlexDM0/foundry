@@ -15,13 +15,11 @@ import type {
   ViewRowDetailValue
 } from './view/ViewModeModel.ts';
 
-const OFF_WORD = 'Off';
-
 export interface PipelinePhasesProps {
   readonly phases:    readonly ViewPhase[];
   /** What a phase's head holds after its name, such as its setting. */
   readonly headEndOf: (phase: ViewPhase) => ReactNode;
-  /** A row's switch; a row that is off and has none says "Off" in its tag. */
+  /** A row's switch, which says the row's state, so a row with one carries no tag. */
   readonly switchOf?: (row: ViewRow) => PipelineRowSwitch | undefined;
 }
 
@@ -52,8 +50,7 @@ function PhaseRow({
   const details = row.details.length === 0
     ? null
     : <RowDetails rowName={row.detailName} isOpen={detailsAreOpen} onToggle={onToggleDetails} entries={detailEntriesOf(row.details)} />;
-  const tagText = row.tag ?? (row.isOff && rowSwitch === undefined ? OFF_WORD : null);
-  const tag = tagText === null ? {} : { tag: tagText };
+  const tag = row.tag === null || rowSwitch !== undefined ? {} : { tag: row.tag };
   if (row.kind === null) return <PipelineRow name={row.name} {...tag} details={details} />;
   const switchState = rowSwitch === undefined ? {} : { switchState: rowSwitch };
   return <PipelineRow name={row.name} kind={row.kind} isOff={row.isOff} {...tag} {...switchState} details={details} />;

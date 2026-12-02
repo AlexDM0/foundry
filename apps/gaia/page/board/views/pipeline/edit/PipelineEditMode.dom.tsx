@@ -11,14 +11,21 @@ import {
   test
 } from 'bun:test';
 
-import type { BoardDocument }                                                     from '../../../../@types/board/BoardDocument.ts';
-import type { BoardPipelineDraftDocument, BoardPipelineRecordDefinitionDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import { clickSettled, SENT_COMMAND_VERSION }                                     from '../../../testing/FakeControls.ts';
+import type { BoardDocument }             from '../../../../@types/board/BoardDocument.ts';
+import type {
+  BoardPipelineDraftDocument,
+  BoardPipelineDraftReadingDocument,
+  BoardPipelineDraftStandingDocument,
+  BoardPipelineRecordDefinitionDocument
+} from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { CommandOutcome }                from '../../../api/BoardCommandClient.ts';
+import { clickSettled, SENT_COMMAND_VERSION } from '../../../testing/FakeControls.ts';
 import {
   exampleRecordDefinition,
   fakePipelineRecordClient,
   pipelineBoardStateOf,
   pipelineDraftReadingOf,
+  recordReadsSettled,
   type RenderedViewMode,
   renderViewMode,
   REVIEW_OFF_DRAFT_DEFINITION,
@@ -57,6 +64,23 @@ function draftAfterOneChange(definition: BoardPipelineRecordDefinitionDocument):
     }],
   };
 }
+
+/** The forge's answer to an edit that left `draft`. */
+function editLeaving(draft: BoardPipelineDraftDocument): CommandOutcome {
+  return { verdict: 'applied', outcome: 'done', result: { startedJobId: null, writtenVersionNumber: null, pipelineRecordResult: { kind: 'pipeline-edit', draft } }, };
+}
+
+/** `board` with its draft standing as `standing`, as the board's stream hands it after a change elsewhere. */
+function withDraftStanding(board: BoardDocument, standing: BoardPipelineDraftStandingDocument): BoardDocument {
+  return withPipelineFacts(board, { record: { ...board.pipeline.record, draft: standing } });
+}
+
+function standingOf(draft: BoardPipelineDraftDocument): BoardPipelineDraftStandingDocument {
+  const { definition, changes, ...summary } = draft;
+  return { readingVerdict: 'readable', draft: summary };
+}
+
+const REVIEW_OFF = exampleRecordDefinition({ reviewPhase: { ...exampleRecordDefinition().reviewPhase, enabled: false } });
 
 describe('edit mode', () => {
   test('it opens on a copy of the applied version, reads no draft, and says nothing changed yet', async () => {
@@ -154,6 +178,62 @@ describe('edit mode', () => {
   });
 });
 
+describe('a draft changed elsewhere', () => {
+  test('once the board says the draft is gone, edit mode drops the draft an edit left and shows the applied version\'s copy', async () => {
+    const board = pipelineBoardStateOf('view-mode');
+    const { controls, showBoard } = await renderEditMode(board);
+    controls.answerNextWith(editLeaving(draftAfterOneChange(REVIEW_OFF)));
+    await clickSettled(screen.getByRole('switch', { name: 'Run the review phase' }));
+    await showBoard(withDraftStanding(board, standingOf(draftAfterOneChange(REVIEW_OFF))));
+    expect(screen.getByRole('switch', { name: 'Run the review phase' }).getAttribute('aria-checked')).toBe('false');
+    await showBoard(withDraftStanding(board, { readingVerdict: 'absent' }));
+    expect(screen.getByRole('switch', { name: 'Run the review phase' }).getAttribute('aria-checked')).toBe('true');
+    expect(within(footer()).getByText('Nothing changed yet')).toBeDefined();
+    expect([footerButton('Discard changes').disabled, footerButton('Update pipeline').disabled]).toEqual([true, true]);
+    await clickSettled(screen.getByRole('switch', { name: 'Run the review phase' }));
+    expect(controls.sent.map((command) => ('revision' in command ? command.revision : null))).toEqual([0, 0]);
+  });
+
+  test('a draft discarded and opened again at a lower revision is read again, and the next edit names its revision', async () => {
+    const board = pipelineBoardStateOf('view-mode');
+    let storedDraft: BoardPipelineDraftReadingDocument = { readingVerdict: 'absent' };
+    const client = { ...fakePipelineRecordClient(), readDraft: () => Promise.resolve({ verdict: 'read', reading: storedDraft } as const) };
+    const { controls, showBoard } = await renderViewMode(board, 'edit', client);
+    const secondDraft = { ...draftAfterOneChange(REVIEW_OFF), revision: 2, changeCount: 2 };
+    controls.answerNextWith(editLeaving(draftAfterOneChange(REVIEW_OFF)));
+    controls.answerNextWith(editLeaving(secondDraft));
+    await clickSettled(screen.getByRole('switch', { name: 'Run the review phase' }));
+    await clickSettled(screen.getByRole('button', { name: 'Airlock only' }));
+    await showBoard(withDraftStanding(board, standingOf(secondDraft)));
+    const reopened = draftAfterOneChange(exampleRecordDefinition());
+    storedDraft = { readingVerdict: 'readable', draft: reopened };
+    await showBoard(withDraftStanding(board, standingOf(reopened)));
+    await recordReadsSettled();
+    expect(screen.getByRole('switch', { name: 'Run the review phase' }).getAttribute('aria-checked')).toBe('true');
+    await clickSettled(screen.getByRole('switch', { name: 'Run the review phase' }));
+    expect(controls.sent.map((command) => ('revision' in command ? command.revision : null))).toEqual([0, 1, 1]);
+  });
+
+  test('a refused edit drops the draft it left, so the board\'s draft is shown again', async () => {
+    const board = pipelineBoardStateOf('view-mode');
+    const { controls } = await renderEditMode(board);
+    controls.answerNextWith(editLeaving(draftAfterOneChange(REVIEW_OFF)));
+    controls.answerNextWith({ verdict: 'refused', refusal: 'The pipeline\'s draft was changed since it was read. Nothing was written.' });
+    await clickSettled(screen.getByRole('switch', { name: 'Run the review phase' }));
+    await clickSettled(screen.getByRole('switch', { name: 'Run the review phase' }));
+    expect(screen.getByRole('switch', { name: 'Run the review phase' }).getAttribute('aria-checked')).toBe('true');
+    expect(within(footer()).getByRole('status').textContent).toBe('Not changed: The pipeline\'s draft was changed since it was read. Nothing was written.');
+  });
+
+  test('a draft that cannot be read says why alone, and says it is reading nothing', async () => {
+    const client = { ...fakePipelineRecordClient(), readDraft: () => Promise.resolve({ verdict: 'unreadable' } as const) };
+    await renderViewMode(pipelineBoardStateOf('edit-mode-review-off'), 'edit', client);
+    expect(screen.getByText('Gaia cannot read the draft. Reload the page to read it again.')).toBeDefined();
+    expect(screen.queryByText('Reading the draft…')).toBeNull();
+    expect([footerButton('Discard changes').disabled, footerButton('Update pipeline').disabled]).toEqual([true, true]);
+  });
+});
+
 describe('the footer', () => {
   test('Discard changes asks in place how many changes go, and Keep editing restores the footer', async () => {
     await renderEditMode(pipelineBoardStateOf('edit-mode-review-off'), REVIEW_OFF_DRAFT_DEFINITION);
@@ -200,6 +280,31 @@ describe('the footer', () => {
     await clickSettled(screen.getByRole('switch', { name: 'Run the review phase' }));
     expect(within(footer()).getByRole('status').textContent).toBe('Not changed: The pipeline\'s draft was changed since it was read. Nothing was written.');
     expect(screen.getByRole('switch', { name: 'Run the review phase' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  test('the footer says the refusal of the last command sent: an applied edit clears an update\'s, and a refused edit replaces it', async () => {
+    const { controls } = await renderEditMode(pipelineBoardStateOf('edit-mode-review-off'), REVIEW_OFF_DRAFT_DEFINITION);
+    controls.answerNextWith({ verdict: 'refused', refusal: 'The draft was made from pipeline version 2, but version 3 is applied now. Nothing was written.' });
+    await clickSettled(footerButton('Update pipeline'));
+    await clickSettled(screen.getByRole('button', { name: 'You approve the code' }));
+    expect(within(footer()).queryByRole('status')).toBeNull();
+    controls.answerNextWith({ verdict: 'refused', refusal: 'The pipeline\'s draft was changed since it was read. Nothing was written.' });
+    await clickSettled(screen.getByRole('button', { name: 'You approve the code' }));
+    expect(within(footer()).getByRole('status').textContent).toBe('Not changed: The pipeline\'s draft was changed since it was read. Nothing was written.');
+  });
+
+  test('Update pipeline waits while an edit is on its way, and no edit is sent while an update is', async () => {
+    const { controls } = await renderEditMode(pipelineBoardStateOf('edit-mode-review-off'), REVIEW_OFF_DRAFT_DEFINITION);
+    controls.holdCommands();
+    await clickSettled(screen.getByRole('button', { name: 'You approve the code' }));
+    expect(footerButton('Update pipeline').disabled).toBe(true);
+    await controls.releaseCommands();
+    expect(footerButton('Update pipeline').disabled).toBe(false);
+    controls.holdCommands();
+    await clickSettled(footerButton('Update pipeline'));
+    await clickSettled(screen.getByRole('button', { name: 'You approve the code' }));
+    expect(controls.sent.map((command) => command.kind)).toEqual(['pipeline-edit', 'pipeline-update']);
+    await controls.releaseCommands();
   });
 
   test('More for this pipeline opens an earlier version from edit mode, and the draft stays', async () => {

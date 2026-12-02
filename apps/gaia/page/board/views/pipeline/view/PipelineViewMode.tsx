@@ -11,16 +11,16 @@ import type { BoardClock }         from '../../../shared/BoardClock.ts';
 import { useBoardNavigation }      from '../../../shared/routing/BoardRouteLinks.ts';
 import { TimeUtil }                from '../../../utils/TimeUtil.ts';
 import { MoreForThisPipelineMenu } from '../MoreForThisPipelineMenu.tsx';
-import { PipelinePhases }          from '../PipelinePhases.tsx';
 import {
   usePaintedPipelineScreen,
   useVersionReading,
   useVersionsReading,
   type RecordReading
 } from '../PipelineRecordReading.ts';
-import type { PipelineViewFacts }                                from '../PipelineViewModel.ts';
-import { EarlierVersionStrip }                                   from './EarlierVersionStrip.tsx';
-import { ViewModeModel, type StampSurroundings, type ViewPhase } from './ViewModeModel.ts';
+import type { PipelineViewFacts }                from '../PipelineViewModel.ts';
+import { EarlierVersionStrip }                   from './EarlierVersionStrip.tsx';
+import { ViewModeModel, type StampSurroundings } from './ViewModeModel.ts';
+import { ViewModePhases }                        from './ViewModePhases.tsx';
 
 const PAGE_TITLE = 'Your pipeline';
 
@@ -62,11 +62,6 @@ function useEarlierVersion(versionNumber: number | null): RecordReading<BoardPip
   const versionReading = reading.reading;
   if (versionReading.readingVerdict === 'readable') return { state: 'read', reading: versionReading.version };
   return { state: 'read', reading: versionReading.readingVerdict === 'older' ? 'This version is in an older format and cannot be read.' : versionReading.reason };
-}
-
-/** A phase's setting as quiet text in its head. */
-function settingTextOf(phase: ViewPhase) {
-  return phase.setting === null ? undefined : <span className="board-pipeline-view-setting">{phase.setting}</span>;
 }
 
 interface ReadableViewModeProps {
@@ -127,7 +122,7 @@ function ReadableViewMode({
           )}
         {shownDefinition === null
           ? null
-          : <PipelinePhases key={`phases-${String(earlierNumber ?? 'applied')}`} phases={ViewModeModel.phasesOf(shownDefinition)} headEndOf={settingTextOf} />}
+          : <ViewModePhases key={`phases-${String(earlierNumber ?? 'applied')}`} phases={ViewModeModel.phasesOf(shownDefinition)} />}
       </div>
       <div className="board-pipeline-view-footer">{footer}</div>
     </>

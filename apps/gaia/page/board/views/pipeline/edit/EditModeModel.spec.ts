@@ -40,6 +40,28 @@ describe('the draft edit mode shows', () => {
     expect(EditModeModel.revisionOf({ state: 'shown', draft: draftAt(5, 5) })).toBe(5);
   });
 
+  test('a draft an edit left stands while the board only lags behind it', () => {
+    const left = EditModeModel.draftLeftOf(draftAt(1, 1), ABSENT, 3);
+    expect(EditModeModel.leftDraftAfterBoard(left, ABSENT, 3)).toBe(left);
+    const caughtUp = EditModeModel.leftDraftAfterBoard(left, standingAt(1, 1), 3);
+    expect(caughtUp).toEqual({ ...left, highestBoardRevision: 1 });
+    expect(EditModeModel.leftDraftAfterBoard(caughtUp, standingAt(1, 1), 3)).toBe(caughtUp);
+    expect(EditModeModel.leftDraftAfterBoard(EditModeModel.draftLeftOf(draftAt(5, 5), standingAt(4, 4), 3), standingAt(4, 4), 3)?.draft).toEqual(draftAt(5, 5));
+  });
+
+  test('the board drops a draft an edit left once it contradicts it', () => {
+    const leftOnAnOpenDraft = EditModeModel.draftLeftOf(draftAt(5, 5), standingAt(4, 4), 3);
+    expect(EditModeModel.leftDraftAfterBoard(leftOnAnOpenDraft, ABSENT, 3)).toBeNull();
+    expect(EditModeModel.leftDraftAfterBoard(leftOnAnOpenDraft, standingAt(1, 1), 3)).toBeNull();
+    expect(EditModeModel.leftDraftAfterBoard(leftOnAnOpenDraft, standingAt(6, 6), 3)).toBeNull();
+    expect(EditModeModel.leftDraftAfterBoard(leftOnAnOpenDraft, standingAt(4, 4), 4)).toBeNull();
+    expect(EditModeModel.leftDraftAfterBoard(leftOnAnOpenDraft, { readingVerdict: 'older' }, 3)).toBeNull();
+    const fromAnotherVersion: BoardPipelineDraftStandingDocument = { readingVerdict: 'readable', draft: { ...draftAt(4, 4), baseVersionNumber: 2 } };
+    expect(EditModeModel.leftDraftAfterBoard(leftOnAnOpenDraft, fromAnotherVersion, 3)).toBeNull();
+    const caughtUp = EditModeModel.leftDraftAfterBoard(EditModeModel.draftLeftOf(draftAt(1, 1), ABSENT, 3), standingAt(1, 1), 3);
+    expect(EditModeModel.leftDraftAfterBoard(caughtUp, ABSENT, 3)).toBeNull();
+  });
+
   test('a stored draft that cannot be read says why', () => {
     expect(EditModeModel.shownDraftOf({ readingVerdict: 'older' }, null)).toEqual({ state: 'unreadable', reason: 'it is in an older format' });
     const malformed: BoardPipelineDraftStandingDocument = { readingVerdict: 'malformed', reason: 'revision is missing' };
@@ -53,7 +75,7 @@ describe('the draft edit mode shows', () => {
 });
 
 describe('the footer\'s buttons', () => {
-  test('both act only while the draft differs, and Update not while an update is on its way', () => {
+  test('both act only while the draft differs, and Update not while an edit or an update is on its way', () => {
     expect(EditModeModel.primaryButtonsOf({ state: 'none' }, false)).toEqual({
       updateIsEnabled: false, discardIsEnabled: false, changeCount: 0, nothingChanged: true,
     });
