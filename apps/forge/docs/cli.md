@@ -3310,7 +3310,7 @@ pipelineVersion: 2
 | `introducedBy` | only once named, on a bug | one ticket id, written `"005"`, read like a `dependsOn` entry: the delivered ticket whose change introduced the bug. Set it with `ticket add --introduced-by` or `ticket introduced-by`, which refuse a ticket that is not a bug and a cause that is missing, the ticket itself or not delivered; an empty cause removes it. |
 | `foundInReview` | only once named | one ticket id, written and read like `introducedBy`: the ticket whose review found this one. Set only at filing, with `ticket add --found-in-review`, which refuses a ticket that does not exist. |
 | `filedByJob` | only on a ticket a job filed | the id of the job whose Hatch filed it, written `"J12"`, stamped by Hephaestus from the Hatch folder's job, never from the request |
-| `contentHash` | once the ticket was committed | the hash (64-bit FNV-1a, 16 hex digits) of the title and body kept when the ticket became committed, and moved by forge's one record in the body, a granted waiver's items; absent on a draft and on a ticket ready for review. The title and body read are always the kept ones, so a change of the file's text is undone at the next write. Any other value makes the file malformed. |
+| `contentHash` | once the ticket was committed | the hash (64-bit FNV-1a, 16 hex digits) of the title and body kept when the ticket became committed, and moved by forge's own records in the body (the Handoff, a review, waived items, an answer); absent on a draft and on a ticket ready for review. The title and body read are always the kept ones, so a change of the file's text is undone at the next write. Any other value makes the file malformed. |
 | `task` | always | the row's id as an unquoted integer, or `null` for a draft, and for a low ticket filed before install version 17 and never started; a quoted `task` makes the file malformed |
 | `pipelineVersion` | always; required | the number of the pipeline version applied when the ticket was filed, an unquoted integer from 1, or `null` when none was applied; written once at filing and never again. A ticket file without it was written by an earlier forge and is refused; a quoted value or one below 1 makes the file malformed |
 
@@ -3339,10 +3339,11 @@ gaps are tolerated, never filled.
 
 **The Acceptance is numbered.** Each item of `## Acceptance` starts a line with `A1.`, `A2.`, …, its
 continuation lines beneath it up to a blank line or the next item; an item is never renumbered and its
-number never reused. `A3. Waived: <reason>` marks an item the user waived. A landing reads the claims of
-the ticket's newest `review-recorded` record, one per item named by its label: an item is accounted for
-when the Acceptance marks it waived, or when that record claims it `holds` or `waived` and not
-`does-not-hold`. Nothing in the body is a review: a `## Review` section accounts for nothing.
+number never reused. `A3. Waived: <reason>` marks an item the user waived. A review's `## Review` holds
+one line per item, bulleted or not: `A2 holds — <evidence>`, `A2 does not hold — <gap>` or
+`A3 waived — <reason>`. A landing reads only the latest `## Review`, a heading inside a code fence not
+counting as one: an item is accounted for when the Acceptance marks it waived, or when that Review has a
+`holds` or `waived` line for it and no `does not hold` one.
 
 **The Brief is the builder's brief.** A ticket's `## Brief` is what its builder reads as its scope and contract,
 beside the Report, Wanted and Acceptance. `ticket ready` refuses a draft whose `## Acceptance` holds no numbered

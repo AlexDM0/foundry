@@ -25,11 +25,15 @@ until 2.E changes them, with the one raise of `INSTALL_VERSION`.
 7. `resources/prompts/WindDownMessage.md`: a session at its bound still commits what is green and reports `wound-down`;
    drop "its `handoff` naming what is done, what is not and the next concrete step" (line 2): nothing reads it.
 8. `resources/templates/TicketBody.md`: no `## Handoff` section in a new ticket's body (line 16).
-9. `resources/templates/Reference.md`: the `contentHash` row (line 66) moves only with a granted waiver's items; the
-   body's template is Report, Wanted, Acceptance and Brief (line 84); the paragraph on a review's `## Review` lines and a
-   landing reading the latest `## Review` (lines 95 to 97) becomes: a landing reads the claims of the ticket's newest
-   review record; nothing in the body is a review. Line 127 ("in the Handoff, naming the file and why") goes. Follow
-   `docs/cli.md`, "Tickets", as 2.F left it.
+9. `resources/templates/Reference.md` with `docs/cli.md`, "A ticket", which it copies byte for byte
+   (`cli/ReferenceCopies.spec.ts`), so 2.F left both untouched and the two change together, in 2.E: the `contentHash`
+   row (Reference line 66) reads "and moved by forge's one record in the body, a granted waiver's items;" in place of
+   "(the Handoff, a review, waived items, an answer)"; the body's template is Report, Wanted, Acceptance and Brief
+   (line 84); the paragraph on a review's `## Review` lines (lines 95 to 97) becomes: "A landing reads the claims of the
+   ticket's newest `review-recorded` record, one per item named by its label: an item is accounted for when the
+   Acceptance marks it waived, or when that record claims it `holds` or `waived` and not `does-not-hold`. Nothing in the
+   body is a review: a `## Review` section accounts for nothing." Line 127 ("in the Handoff, naming the file and why")
+   goes. Until then both still describe the `## Review` the landing read before 2.F: the code is the landing's word.
 10. `resources/prompts/TicketDocumentsSection.md`: unchanged by 2.F.
 11. The placeholders `cli/hephaestus/HephaestusWording.ts` fills: none is filled only for the hand-over or the review
     account; `{{round}}` and `{{ticketBody}}` stay. The reviewer's own fix and the builder's catch-up are first
@@ -39,7 +43,7 @@ until 2.E changes them, with the one raise of `INSTALL_VERSION`.
     one, not "the `## Review` sections plus one"; `incident answer` (lines 800 and 801) drops "and a malformed ticket's
     also goes under the ticket's ## Questions": an answer no job waits on stays in the log and reaches the next agent
     of the ticket. `docs/cli.md` already says so for each.
-13. `docs/cli.md`, "Tickets": "The body is preserved byte for byte from the ticket template (Report, Wanted,
-    Acceptance, Handoff)" drops Handoff with item 8.
+13. `docs/cli.md`, "A ticket": "The body is preserved byte for byte from the ticket template (Report, Wanted,
+    Acceptance, Handoff)" drops Handoff with item 8, in the same change as item 9.
 14. `src/testing/FakeAgentAdapter.ts`: unchanged by 2.F; `src/testing/FakeReportingSessions.ts` already reports with
     neither field.
