@@ -870,17 +870,27 @@ here: the package, the question, the options, the reading built, and why.
 - **The sign-off column of a delivered file no approval signed.** Built: "Also available" once the file is past its step,
   nothing while its step still runs. Why: the list names no approval's "You also see" yet; a file still being written
   is not available to anyone.
-- **"Open the ticket's folder".** Options: a new Gaia command that opens Finder; the path shown. Built: the button folds
-  out the folder's path under the alert. Why: a command that opens a folder is a new Gaia contract kind with a server
+- **"Open the ticket's folder".** Options: a new Gaia command that opens Finder; the path shown. Built: the button
+  "Show the ticket's folder" folds out the folder's path under the alert, named for what it does. Why: a command that opens a folder is a new Gaia contract kind with a server
   feature, more than this package's screens; it stays for a later Gaia package (9.D proposed).
 - **How the artifact frame gets the artifact.** Options: the server serves the artifact's bytes as the frame's document;
   the page posts them to a fixed frame page. Built: the page posts the HTML once over the versioned `gaia-artifact-frame`
   protocol, and the frame writes it as its own document. Why: the frame then needs no session and no route that serves a
   ticket's bytes as HTML under Gaia's origin, as the diagram frame does.
-- **How the page knows the artifact navigated away.** Found in headless Chrome: the frame loads twice, its own page and the
-  written artifact, and a third time when the artifact navigates. Built: a load past the second takes the frame down
-  with a note. A navigation before the written artifact finished loading is counted as its load and not caught; the
-  security review names navigation as a way out either way.
+- **How the page keeps the artifact from navigating away.** Found in headless Chrome: written before the frame's own page
+  has loaded, the artifact cuts that load short, so the frame loads once for both and an artifact's navigation was not
+  caught; one that navigates while it is written was never caught, and the remote page then ran in the frame under its
+  own policy. Built: the frame's `csp` attribute holds every document of the frame to its policy, and the frame's files
+  answer `Allow-CSP-From` with Gaia's origin, so the browser refuses a page the frame navigates to; and the page sends the
+  artifact only once the frame's own page has loaded, so a load past the second is a navigation and takes the frame down.
+  The navigation's request is still made, as the security review says.
+- **What of Gaia's origin the artifact frame loads.** Options: `'self'`; the frame's script by its full address. Built:
+  the full address, built for Gaia's origin when the policy is served and when the page sets it. Why: `'self'` let an
+  artifact's `<script src>` ask Gaia's server for any path.
+- **The held ticket in the fleet's attention view.** Built: "Held" in the error tone, opening the ticket's artifacts, as
+  in the board's inbox. Why: the same entry should read and open the same from both places.
+- **A withdrawn file opened at its last version.** Built: "Withdrawn · the last version · <who, when>". Why: no later
+  version exists, so "An earlier version" would mislead.
 - **The held ticket's colour.** Built: "Held" in the failure colours, as an escalated question's row, and counted on
   Tickets. Why: a held ticket is a record that failed and needs User; TK6's alert is the same failure.
 - **`--artifact-frame-ground`.** Built: set once in the light block and named in `StyleContract.spec.ts` among the tokens

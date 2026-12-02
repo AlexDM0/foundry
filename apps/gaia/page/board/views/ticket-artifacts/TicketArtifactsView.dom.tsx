@@ -18,6 +18,7 @@ import {
 } from 'bun:test';
 
 import { PAGE_CONTRACT_VERSIONS }                                           from '../../../../src/shared/constants/PageContractVersions.ts';
+import { ArtifactFramePolicyUtil }                                          from '../../../../src/shared/utils/ArtifactFramePolicyUtil.ts';
 import { ARTIFACT_FRAME_PROTOCOL }                                          from '../../../shared/@types/ArtifactFrameMessages.ts';
 import { BoardRouter, type ArtifactFileRoute }                              from '../../../shared/BoardRouter.ts';
 import { BoardClockContext }                                                from '../../shared/BoardClock.ts';
@@ -92,7 +93,7 @@ describe('a ticket\'s artifacts', () => {
     await renderArtifacts('file-damaged');
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain('test-criteria.md no longer matches its record');
-    await clickSettled(within(alert).getByRole('button', { name: 'Open the ticket\'s folder' }));
+    await clickSettled(within(alert).getByRole('button', { name: 'Show the ticket\'s folder' }));
     expect(alert.textContent).toContain('/Users/example/storefront/.forge/tickets/142');
     expect(within(rowNamed('test-criteria.md')).getByText('Damaged')).toBeDefined();
     expect(within(rowNamed('test-criteria.md')).queryByRole('link')).toBeNull();
@@ -102,7 +103,7 @@ describe('a ticket\'s artifacts', () => {
     await renderArtifacts('storage-unreachable');
     expect(screen.getByRole('alert').textContent).toContain(STORAGE_UNREACHABLE_REASON);
     expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Open the ticket\'s folder' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show the ticket\'s folder' })).toBeNull();
   });
 });
 
@@ -119,7 +120,7 @@ describe('an opened file', () => {
   test('an HTML file runs in the artifact frame, which gets it once its own window says it is ready', async () => {
     await renderArtifacts('building', { fileName: 'illustration-retry-flow.html', version: null });
     const frame = screen.getByTitle('illustration-retry-flow.html') as HTMLIFrameElement;
-    expect(frame.getAttribute('sandbox')).toBe(ARTIFACT_FRAME_SANDBOX);
+    expect([frame.getAttribute('sandbox'), frame.getAttribute('csp')]).toEqual([ARTIFACT_FRAME_SANDBOX, ArtifactFramePolicyUtil.embeddedPolicyFor(window.location.origin)]);
     const frameWindow = frame.contentWindow;
     if (frameWindow === null) throw new Error('the frame has no window');
     const received: unknown[] = [];

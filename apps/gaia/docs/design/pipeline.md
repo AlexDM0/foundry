@@ -1451,6 +1451,9 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
   pipeline view are not built yet, so a name has no dialog to open.
 - **A ticket's artifacts page heads with the ticket's title and its state,** not its step and phase ("Builder", "Build phase"), which the
   board document does not name yet.
-- **"Open the ticket's folder" shows the folder's path under the alert,** since Gaia has no way yet to open a folder in Finder.
+- **"Show the ticket's folder" in place of "Open the ticket's folder" shows the folder's path under the alert,** since Gaia has no way
+  yet to open a folder in Finder; the control takes the specification's label when it can.
+- **TK2 and TK5 are drawn without the group "After the merge"** and its `changelog-note.md`: only a hook after the merge delivers there,
+  and no pipeline has hooks yet. The page lists the group last once the forge lists a file in it.
 - **A markdown artifact opens read only, drawn from its text in a sandboxed frame,** as a ticket's description is; the editor that edits and
   signs off a ticket's artifact (ED3) comes with the markdown editor's later stages.

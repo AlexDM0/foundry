@@ -351,14 +351,19 @@ function openedArtifactOf(
   const versions = [...artifact.earlierVersions, ...(artifact.currentVersion === null ? [] : [artifact.currentVersion])];
   const shown = version === null ? artifact.currentVersion : versions.find((candidate) => candidate.version === version) ?? null;
   if (shown === null) return null;
-  const isCurrent = shown === artifact.currentVersion && artifact.standing !== 'withdrawn';
   return {
     fileName,
     showing:       showingOf(fileName),
     version:       version === null ? null : shown.version,
     versionDigits: versionDigitsOf(shown.version),
-    line:          `${isCurrent ? 'The current version' : 'An earlier version'} · ${madeByTextOf(shown, stepNamesOf(definition), surroundings)}`,
+    line:          `${openedVersionLeadOf(artifact, shown)} · ${madeByTextOf(shown, stepNamesOf(definition), surroundings)}`,
   };
+}
+
+/** A withdrawn file's last version is its own, not an earlier one: no later version exists. */
+function openedVersionLeadOf(artifact: BoardTicketArtifactDocument, shown: BoardArtifactVersionDocument): string {
+  if (shown !== artifact.currentVersion) return 'An earlier version';
+  return artifact.standing === 'withdrawn' ? 'Withdrawn · the last version' : 'The current version';
 }
 
 function rowNameIn(rowId: BoardFlowRowKeyDocument, definition: BoardPipelineRecordDefinitionDocument | null): string {

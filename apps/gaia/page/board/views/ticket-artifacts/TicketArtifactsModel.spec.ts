@@ -94,6 +94,45 @@ describe('a file changed outside forge', () => {
   });
 });
 
+describe('a withdrawn file', () => {
+  test('keeps its row with its last version, opens that version by its hash, and has nothing to sign off', () => {
+    const row = rowOf('file-withdrawn', 'notes-risks.md');
+    const lastVersion = '91bd'.padEnd(64, '0');
+    expect([deliveredTextOf(row), row.signOff, row.isMuted]).toEqual(['Withdrawn · version 91bd · Plan, today 08:05', { kind: 'none' }, false]);
+    expect(row.open?.route).toEqual(BoardRouter.artifactsRouteOf(ARTIFACTS_TICKET_ID, { fileName: 'notes-risks.md', version: lastVersion }));
+  });
+
+  test('opened, its last version says it was withdrawn, not that it is an earlier one', () => {
+    const opened = TicketArtifactsModel.openedArtifactOf(ticketArtifactsOf('file-withdrawn'), 'notes-risks.md', '91bd'.padEnd(64, '0'), DEFINITION, SURROUNDINGS);
+    expect(opened?.line).toBe('Withdrawn · the last version · Plan, today 08:05');
+  });
+});
+
+describe('the group after the merge', () => {
+  test('lists last, after every phase, what is delivered after the merge', () => {
+    const building = ticketArtifactsOf('building');
+    if (building.listing.verdict !== 'listed') throw new Error('the building fixture is listed');
+    const [spec] = building.listing.artifacts;
+    if (spec === undefined) throw new Error('the building fixture has no files');
+    const afterTheMerge = {
+      ...spec,
+      fileName:        'changelog-note.md',
+      group:           'after-the-merge' as const,
+      deliveringRowId: 'done-on-main' as const,
+      standing:        'not-delivered-yet' as const,
+      currentVersion:  null,
+      earlierVersions: [],
+      signOffs:        [],
+      stepStanding:    'before-its-step' as const,
+      deliversEntry:   null,
+    };
+    const document = { ...building, listing: { verdict: 'listed' as const, artifacts: [afterTheMerge, ...building.listing.artifacts] } };
+    const { groups } = TicketArtifactsModel.listModelOf(document, DEFINITION, SURROUNDINGS);
+    expect(groups.map((group) => group.title)).toEqual(['Ticket', 'Build', 'After the merge']);
+    expect(groups.at(-1)?.rows.map((row) => [row.fileName, deliveredTextOf(row)])).toEqual([['changelog-note.md', 'Not delivered yet · Done on main']]);
+  });
+});
+
 describe('a held ticket', () => {
   test('a damaged meta.json holds the list: the alert alone, with the forge\'s reason and the folder', () => {
     const model = TicketArtifactsModel.listModelOf(ticketArtifactsOf('meta-damaged'), DEFINITION, SURROUNDINGS);

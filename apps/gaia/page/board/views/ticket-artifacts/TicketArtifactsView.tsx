@@ -53,7 +53,7 @@ export interface PaintedTicketArtifacts {
   readonly artifacts?:     GaiaTicketArtifactsDocument;
   readonly fileText?:      string;
   readonly storages?:      GaiaArtifactStoragesDocument;
-  /** The ticket's folder shown under its alert, as after "Open the ticket's folder". */
+  /** The ticket's folder shown under its alert, as after "Show the ticket's folder". */
   readonly folderIsShown?: boolean;
 }
 
@@ -143,7 +143,7 @@ function FolderAction({ folder }: { readonly folder: string }) {
   const shownPath = useMachinePathTextOf()(folder);
   return (
     <div className="board-artifacts-alert-action">
-      <Button label="Open the ticket's folder" expanded={isShown} onPress={() => setIsShown(!isShown)} />
+      <Button label="Show the ticket's folder" expanded={isShown} onPress={() => setIsShown(!isShown)} />
       {isShown ? <span className="board-artifacts-mono board-artifacts-folder">{shownPath}</span> : null}
     </div>
   );

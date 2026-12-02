@@ -162,7 +162,7 @@ function listed(artifacts: readonly BoardTicketArtifactDocument[]): GaiaTicketAr
   };
 }
 
-export type TicketArtifactsFixtureName = 'building' | 'nothing-delivered' | 'file-damaged' | 'meta-damaged' | 'storage-unreachable';
+export type TicketArtifactsFixtureName = 'building' | 'nothing-delivered' | 'file-damaged' | 'file-withdrawn' | 'meta-damaged' | 'storage-unreachable';
 
 export const META_DAMAGED_REASON = 'meta.json of ticket 142 was changed outside forge after its last entry.';
 
@@ -175,6 +175,8 @@ export function ticketArtifactsOf(name: TicketArtifactsFixtureName): GaiaTicketA
       return listed(NOTHING_DELIVERED);
     case 'file-damaged':
       return listed(BUILDING.map((file) => (file.fileName === 'test-criteria.md' ? { ...file, standing: 'damaged' } : file)));
+    case 'file-withdrawn':
+      return listed(BUILDING.map((file) => (file.fileName === 'notes-risks.md' ? { ...file, standing: 'withdrawn' } : file)));
     case 'meta-damaged':
       return { ...listed([]), listing: { verdict: 'held', record: { verdict: 'damaged', reason: META_DAMAGED_REASON } } };
     case 'storage-unreachable':

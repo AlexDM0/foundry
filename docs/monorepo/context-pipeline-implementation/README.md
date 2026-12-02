@@ -202,7 +202,7 @@ The cut of stage 2 into packages, with their worktrees, files, lines and merge o
   names fold a step's Details open; the storage dialog (PD15, PD16), which asks once on a board that has tickets. The held
   ticket is "Held" in the failure colours, counted on Tickets, opening its artifacts. Gaia shows `forge/constitution.md`;
   1.H's two lines are taken. TK2, TK5, TK6, PV3, PE8, PD15 and PD16 are painted in both themes. `bun run verify:gaia` is
-  green. Readings in [`run-readings.md`](run-readings.md), unowned files in
+  green. First review round answered (`reviews/2-H.md`): the frame is held to its policy on any page it navigates to. Readings in [`run-readings.md`](run-readings.md), unowned files in
   [`lines/2-H-unowned.md`](lines/2-H-unowned.md). Took `lines/2-G-to-2-H.md`, `lines/1-H-to-2-H.md`,
   `lines/2-C-to-2-H.md`.
 

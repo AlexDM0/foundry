@@ -17,3 +17,10 @@ that changes it.
 7. `src/shared/constants/PageContractVersions.ts` and `docs/contracts.md`: `gaiaArtifactFrame` 1, the protocol between the page and the
    frame; `page/shared/@types/ArtifactFrameMessages.ts`, its messages, beside the diagram frame's.
 8. `docs/architecture.md`: the section "The artifact frame" with its security review, which `.claude/rules/gaia.md` rule 7 names.
+9. `page/board/views/pipeline/PipelinePhases.tsx`: `shownRow`, which folds a row's Details open and brings it into view, with the
+   `data-row-key` attribute it finds the row by, for a name in the Artifacts panel.
+10. `page/board/views/pipeline/PipelineRecordReading.ts`: the painted screen's `artifactsPanel`, `storages` and `storageDialog`, which
+    PV3, PE8, PD15 and PD16 are painted from.
+11. `src/shared/utils/ArtifactFramePolicyUtil.ts` (new) and its line in `page/tsconfig.json`: the artifact frame's policy for Gaia's
+    origin, which the server serves and the page sets as the frame's `csp` attribute.
+12. `page/views/attention/AttentionLayout.tsx`: the kind pill takes the error tone, for the held ticket in the fleet's attention view.

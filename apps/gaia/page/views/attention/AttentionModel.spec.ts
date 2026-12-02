@@ -99,6 +99,16 @@ describe('what waits on User (A1)', () => {
     expect(answerOnE2?.href).toBe(`#forge/${TRACKER_IDS.exampleStorefront}/questions/E2`);
   });
 
+  test('a held ticket reads Held in the failure tone and opens on the ticket\'s artifacts, where its alert says why', () => {
+    const [question] = FLEET_FIVE_FORGES.attention.filter((item) => item.idText === 'E2');
+    if (question === undefined) throw new Error('no E2 in the fixture');
+    const held = {
+      ...question, key: 'held-142', kind: 'ticket-held' as const, idText: '#142', ticketIds: ['142'], actionLabel: 'Open' as const
+    };
+    const heldRow = fleetContentOf({ ...FLEET_FIVE_FORGES, attention: [held] }).rows[0];
+    expect([heldRow?.kindText, heldRow?.kindTone, heldRow?.href]).toEqual(['Held', 'error', `#forge/${TRACKER_IDS.exampleStorefront}/artifacts/ticket/142`]);
+  });
+
   test('an age is printed from the page\'s clock, and the order is the document\'s whatever the clock reads', () => {
     const anHourLater: ClockReading = { ...ARTBOARD_CLOCK, nowEpochMilliseconds: ARTBOARD_CLOCK.nowEpochMilliseconds + 3_600_000 };
     const atTheArtboard = fleetContentOf(FLEET_FIVE_FORGES).rows;

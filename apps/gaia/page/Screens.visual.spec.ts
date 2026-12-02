@@ -897,8 +897,8 @@ const TICKET_ARTIFACTS_SCREEN_STATES: Readonly<Record<string, readonly string[]>
     'Preview',
     'Stored in: Files'],
   'TK5':         ['Not delivered yet · Spec', 'Not delivered yet · Plan, any number', 'Not delivered yet · Plan, at least one, at most 5'],
-  'TK6':         ['test-criteria.md no longer matches its record', 'Its content was changed outside forge after version 7d02.', 'Open the ticket\'s folder', 'Damaged'],
-  'TK6-meta':    ['meta.json no longer matches its record', 'No run of this ticket starts until the change is undone.', 'Open the ticket\'s folder'],
+  'TK6':         ['test-criteria.md no longer matches its record', 'Its content was changed outside forge after version 7d02.', 'Show the ticket\'s folder', 'Damaged'],
+  'TK6-meta':    ['meta.json no longer matches its record', 'No run of this ticket starts until the change is undone.', 'Show the ticket\'s folder'],
   'TK6-storage': ['The ticket\'s storage cannot be reached', 'No run of this ticket starts until the storage can be reached again.'],
 };
 
