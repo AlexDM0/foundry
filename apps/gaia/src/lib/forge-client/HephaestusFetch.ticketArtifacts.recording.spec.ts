@@ -1,8 +1,7 @@
 /**
  * The real-system spec of hephaestus-fetch against a ticket's artifacts and the installed storages, run only by
  * `GAIA_RECORDING_FORGE_PROGRAM=<program> bun run record hephaestus-fetch-ticket-artifacts`: Example Atelier through each of
- * `TICKET_ARTIFACTS_SITUATIONS`, handing a ticket's own document over by hand for the delivered one and changing its `meta.json` by hand
- * for the held one.
+ * `TICKET_ARTIFACTS_SITUATIONS`, its own document handed over and its `meta.json` changed, each by hand.
  */
 import { createHash }                             from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
