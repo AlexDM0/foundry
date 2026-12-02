@@ -403,7 +403,7 @@ describe('the Overview', () => {
 
   test('a board with no forecast shows no Next', () => {
     renderTicket(BUILDING, { board: { ...BOARD, ticketForecasts: [] } });
-    expect(blockTitles()).toEqual(['Other moves', 'Facts']);
+    expect(blockTitles()).toEqual(['Artifacts', 'Other moves', 'Facts']);
   });
 
   test('Facts is a grid, the track\'s branch as Track\'s value with when it is delivered under it, and the attempt under Started', () => {

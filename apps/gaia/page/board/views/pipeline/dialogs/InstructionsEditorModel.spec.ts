@@ -29,9 +29,9 @@ describe('the rows', () => {
   });
 
   test('after Apply it is the path the pipeline names', () => {
-    const constitution = InstructionsEditorModel.constitutionPlaceOf({ ...MINIMAL_DRAFT, constitutionPath: 'CONSTITUTION.md' }, EDIT_HREF);
+    const constitution = InstructionsEditorModel.constitutionPlaceOf({ ...MINIMAL_DRAFT, constitutionPath: 'forge/constitution.md' }, EDIT_HREF);
     const [row] = InstructionsEditorModel.rowsOf([{ kind: 'constitution' }], 'builder', constitution, []);
-    expect(row).toMatchObject({ fileName: 'CONSTITUTION.md', roleText: 'constitution' });
+    expect(row).toMatchObject({ fileName: 'forge/constitution.md', roleText: 'constitution' });
   });
 
   test('a brief takes the resolved file name and text, and a re-review list says whose its own brief is', () => {

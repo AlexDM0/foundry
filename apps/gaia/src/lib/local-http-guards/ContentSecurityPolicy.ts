@@ -1,8 +1,10 @@
 /**
  * The content security policies a loopback server serves. The page's takes everything from its own origin and is never framed, so its only frames
- * are an agent's sandboxed `srcdoc` HTML and the diagram frame; the frame's own is a sandbox with scripts and no origin, loading its script, inline
- * styles and data images alone.
+ * are an agent's sandboxed `srcdoc` HTML, the diagram frame and the artifact frame. Each frame's own is a sandbox with scripts and no origin: the
+ * diagram frame loads its script, inline styles and data images alone; the artifact frame also loads what an artifact shows over https.
  */
+import { ArtifactFramePolicyUtil } from '../../shared/utils/ArtifactFramePolicyUtil.ts';
+
 const CONTENT_SECURITY_POLICY_HEADER = 'content-security-policy';
 
 export function pageContentSecurityPolicyFor(): string {
@@ -31,8 +33,22 @@ export function diagramFrameContentSecurityPolicyFor(): string {
   ].join('; ');
 }
 
+/**
+ * An HTML artifact's frame: its own script and the artifact's inline and https scripts, styles, fonts and images; no connection, form,
+ * nested frame, worker or plugin. What it loads over https, and where it navigates, can still carry the artifact's text out.
+ */
+export function artifactFrameContentSecurityPolicyFor(gaiaOrigin: string): string {
+  return ArtifactFramePolicyUtil.servedPolicyFor(gaiaOrigin);
+}
+
 /** The answer with the policy, unless it already carries one of its own, such as a sandbox for a served file. */
 export function withContentSecurityPolicy(response: Response, policy: string): Response {
   if (!response.headers.has(CONTENT_SECURITY_POLICY_HEADER)) response.headers.set(CONTENT_SECURITY_POLICY_HEADER, policy);
   return response;
 }
+
+export const ContentSecurityPolicies = Object.freeze({
+  page:          pageContentSecurityPolicyFor,
+  diagramFrame:  diagramFrameContentSecurityPolicyFor,
+  artifactFrame: artifactFrameContentSecurityPolicyFor,
+});

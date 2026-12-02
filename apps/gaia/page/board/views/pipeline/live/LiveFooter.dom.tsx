@@ -37,7 +37,7 @@ describe('the live footer', () => {
     expect(within(footer).getByText('Applied')).toBeDefined();
     expect(within(footer).getByText('Version 2 · applied 10:30 by User')).toBeDefined();
     expect(within(footer).getByText('content hash example-')).toBeDefined();
-    expect(within(footer).getByText('CONSTITUTION.md 2222222')).toBeDefined();
+    expect(within(footer).getByText('forge/constitution.md 2222222')).toBeDefined();
   });
 
   test('View stored pipeline shows the stored text, byte for byte', async () => {

@@ -24,7 +24,7 @@ export interface ApplyChangeRowView {
 
 const GATE_PREFIX = 'gate:';
 
-const CONSTITUTION_LOCATION = 'CONSTITUTION.md · committed to main on Apply';
+const CONSTITUTION_LOCATION = 'forge/constitution.md · committed to main on Apply';
 
 /** "Apply 4 changes", the button's label. */
 function applyLabelOf(changeCount: number): string {

@@ -155,7 +155,7 @@ describe('the field words', () => {
       { title: 'Human plan review', place: 'switch' },
       { title: 'How a ticket is written', place: 'Ticket phase' },
       { title: 'Spec', place: 'agent step' },
-      { title: 'Constitution', place: 'CONSTITUTION.md' },
+      { title: 'Constitution', place: 'forge/constitution.md' },
     ]);
   });
 });

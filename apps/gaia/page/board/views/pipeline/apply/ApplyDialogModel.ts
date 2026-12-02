@@ -23,7 +23,7 @@ export interface ApplyRefusalView {
   readonly disabledReason: string;
 }
 
-const CONSTITUTION_NOTE = 'Apply commits CONSTITUTION.md to main, then stores the pipeline.';
+const CONSTITUTION_NOTE = 'Apply commits forge/constitution.md to main, then stores the pipeline.';
 
 const DESCRIPTION = 'The board starts using it as shown on the flow.';
 

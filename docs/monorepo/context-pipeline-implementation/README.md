@@ -199,8 +199,19 @@ The cut of stage 2 into packages, with their worktrees, files, lines and merge o
   `HephaestusDrivePass.ticketArtifacts.spec.ts` and its twin, run to delivery (stage 1's item 12), pass; the frozen
   route holds with no amendment. It took `lines/2-F-to-2-E.md`, `lines/2-D-to-2-E.md` and `lines/2-C-to-2-E.md`, and
   `lines/2-F-unowned.md` item 4 (the docs). No sentence Gaia shows changed, so no line to 2.H; `lines/2-E-unowned.md`.
-- 2.H Gaia, a ticket's artifacts, the Artifacts panel, the storage dialog: open; group 4, cut from S2-G, merges last.
-  D9 and A4 are settled by decisions 165 and 163.
+- 2.H Gaia, a ticket's artifacts, the Artifacts panel, the storage dialog: built on
+  `claude/forge-context-pipeline-eb2941-2-H`; group 4, cut from S2-G, merges last, after 2.E, whose branch it brought in (2.E wrote no
+  line to 2.H). A ticket's artifacts on a page of
+  their own (`page/board/views/ticket-artifacts/`, route `artifacts/ticket/<id>`), linked from the ticket's Overview: each
+  row state of TK2, TK5 and TK6 with the `meta.json` and storage variants of a held ticket; a markdown file read only, an
+  HTML file in the artifact frame (`page/artifact-frame/`, served at `/artifact-frame/` under its own policy, with its
+  security review in `apps/gaia/docs/architecture.md`). The Artifacts panel (PV3, PE8) in view and edit mode, whose
+  names fold a step's Details open; the storage dialog (PD15, PD16), which asks once on a board that has tickets. The held
+  ticket is "Held" in the failure colours, counted on Tickets, opening its artifacts. Gaia shows `forge/constitution.md`;
+  1.H's two lines are taken. TK2, TK5, TK6, PV3, PE8, PD15 and PD16 are painted in both themes. `bun run verify:gaia` is
+  green. First review round answered (`reviews/2-H.md`): the frame is held to its policy on any page it navigates to. Readings in [`run-readings.md`](run-readings.md), unowned files in
+  [`lines/2-H-unowned.md`](lines/2-H-unowned.md). Took `lines/2-G-to-2-H.md`, `lines/1-H-to-2-H.md`,
+  `lines/2-C-to-2-H.md`.
 
 ### Stage 3. Hook points
 

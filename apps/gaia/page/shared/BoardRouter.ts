@@ -7,7 +7,7 @@ import type { BoardTargetDocument }                         from '../@types/boar
 import type { BoardTargetSubject, BoardTicketDocumentKind } from '../@types/board/BoardVocabulary.ts';
 
 /** The tabs a route opens, in the menu's order with the Progress views in its place, then the pages reached only by a route. */
-export const BOARD_TABS = ['tickets', 'kanban', 'waves', 'gantt', 'epics', 'agents', 'questions', 'assistant', 'intake', 'pipeline', 'documents'] as const;
+export const BOARD_TABS = ['tickets', 'kanban', 'waves', 'gantt', 'epics', 'agents', 'questions', 'assistant', 'intake', 'pipeline', 'documents', 'artifacts'] as const;
 
 export type BoardTab = typeof BOARD_TABS[number];
 
@@ -25,8 +25,17 @@ export type BoardMenuEntry = typeof BOARD_MENU_ENTRIES[number];
 
 const PROGRESS_PLACE = 'progress';
 
-/** A ticket's spec and plan, at `documents/ticket/<ticketId>/<spec|plan>[/line/<n>]`: never in the menu, never stored as the tab to open. */
-const ROUTE_ONLY_TABS: ReadonlySet<BoardTab> = new Set<BoardTab>(['documents']);
+/**
+ * A ticket's spec and plan, at `documents/ticket/<ticketId>/<spec|plan>[/line/<n>]`, and its artifacts, at
+ * `artifacts/ticket/<ticketId>[/file/<fileName>[/version/<version>]]`: never in the menu, never stored as the tab to open.
+ */
+const ROUTE_ONLY_TABS: ReadonlySet<BoardTab> = new Set<BoardTab>(['documents', 'artifacts']);
+
+const ARTIFACTS_ITEM_FORM = 'ticket';
+
+const ARTIFACT_FILE_FORM = 'file';
+
+const ARTIFACT_VERSION_FORM = 'version';
 
 const DOCUMENTS_ITEM_FORM = 'ticket';
 
@@ -166,10 +175,10 @@ function shownTabsOf(boardHasWaves: boolean | null, boardHasEpics: boolean | nul
     && !(tab === 'pipeline' && boardHasPipeline === null));
 }
 
-/** The menu entry a tab stands under: Progress for its views, and Tickets for a ticket's documents, which a draft opens into. */
+/** The menu entry a tab stands under: Progress for its views, and Tickets for a ticket's documents, which a draft opens into, and its artifacts. */
 function menuEntryOf(tab: BoardTab): BoardMenuEntry {
   if (isProgressView(tab)) return 'progress';
-  return tab === 'documents' ? 'tickets' : tab;
+  return tab === 'documents' || tab === 'artifacts' ? 'tickets' : tab;
 }
 
 /** The menu entries of the shown tabs, in the menu's order: Progress while any of its views shows. */
@@ -243,6 +252,43 @@ function documentOfRoute(route: BoardRoute): DocumentRouteTarget | null {
   return { ticketId, document: kind, ...place };
 }
 
+/** One file of a ticket's artifacts, at a version its list names, or the current one when `version` is `null`. */
+export interface ArtifactFileRoute {
+  readonly fileName: string;
+  readonly version:  string | null;
+}
+
+export interface ArtifactsRouteTarget {
+  readonly ticketId: string;
+  /** The file the page opens, `null` for the ticket's list. */
+  readonly file:     ArtifactFileRoute | null;
+}
+
+/** The page of a ticket's artifacts, or of one of its files: `artifacts/ticket/<id>[/file/<fileName>[/version/<version>]]`. */
+function artifactsRouteOf(ticketId: string, file: ArtifactFileRoute | null = null): BoardRoute {
+  const fileSegments = file === null ? [] : [ARTIFACT_FILE_FORM, file.fileName];
+  const versionSegments = file?.version === null || file?.version === undefined ? [] : [ARTIFACT_VERSION_FORM, file.version];
+  return { tab: 'artifacts', item: [ARTIFACTS_ITEM_FORM, ticketId, ...fileSegments, ...versionSegments].join(ITEM_SEGMENT_SEPARATOR) };
+}
+
+/** The file the segments after the ticket name, `null` for none, `undefined` for segments of no file route. */
+function artifactFileOfSegments(segments: readonly string[]): ArtifactFileRoute | null | undefined {
+  if (segments.length === 0) return null;
+  const [form, fileName, versionForm, version, ...further] = segments;
+  if (form !== ARTIFACT_FILE_FORM || fileName === undefined || fileName === '' || further.length > 0) return undefined;
+  if (versionForm === undefined) return { fileName, version: null };
+  return versionForm === ARTIFACT_VERSION_FORM && version !== undefined && version !== '' ? { fileName, version } : undefined;
+}
+
+/** The ticket and file an artifacts route names, `null` for an item of another form. */
+function artifactsOfRoute(route: BoardRoute): ArtifactsRouteTarget | null {
+  if (route.tab !== 'artifacts' || route.item === null) return null;
+  const [form, ticketId, ...rest] = route.item.split(ITEM_SEGMENT_SEPARATOR);
+  const file = artifactFileOfSegments(rest);
+  if (form !== ARTIFACTS_ITEM_FORM || ticketId === undefined || ticketId === '' || file === undefined) return null;
+  return { ticketId, file };
+}
+
 /** The route that opens a served target: its question, its ticket or draft on Tickets, its job, or the Assistant for an incident. */
 function routeOfTarget(target: BoardTargetDocument): BoardRoute {
   const { tab, detailForm, namesItem } = PLACE_OF_SUBJECT[target.subject];
@@ -267,5 +313,7 @@ export const BoardRouter = Object.freeze({
   routeOfTarget,
   documentsRouteOf,
   documentOfRoute,
+  artifactsRouteOf,
+  artifactsOfRoute,
   isProgressView,
 });

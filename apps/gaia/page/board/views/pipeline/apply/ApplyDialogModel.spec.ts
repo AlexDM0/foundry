@@ -22,7 +22,7 @@ describe('Resume the board', () => {
 
 describe('the constitution note and the command', () => {
   test('the note shows only while the draft holds a constitution', () => {
-    expect(ApplyDialogModel.constitutionNoteOf(record())).toBe('Apply commits CONSTITUTION.md to main, then stores the pipeline.');
+    expect(ApplyDialogModel.constitutionNoteOf(record())).toBe('Apply commits forge/constitution.md to main, then stores the pipeline.');
     expect(ApplyDialogModel.constitutionNoteOf({ ...record(), constitution: null })).toBeNull();
   });
 

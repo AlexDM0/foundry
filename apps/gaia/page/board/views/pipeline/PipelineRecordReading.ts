@@ -12,6 +12,7 @@ import {
 } from 'react';
 
 import type { BoardPipelineDraftReadingDocument, BoardPipelineVersionReadingDocument, BoardPipelineVersionsDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { GaiaArtifactStoragesDocument }                                                                          from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { PipelineRecordClient, type PipelineRecordRead }                                                              from '../../api/PipelineRecordClient.ts';
 import { useBoardClock }                                                                                              from '../../shared/BoardClock.ts';
 import { BoardTrackerContext }                                                                                        from '../../shared/routing/BoardRouteLinks.ts';
@@ -31,6 +32,12 @@ export interface PaintedPipelineScreen {
   readonly openDetailRowKeys?: readonly string[];
   readonly draft?:             BoardPipelineDraftReadingDocument;
   readonly discardIsAsked?:    boolean;
+  /** The Artifacts panel is open, with this row open in it. */
+  readonly artifactsPanel?:    { readonly openRowId: string | null };
+  /** The storages installed on the machine, as the storage dialog reads them. */
+  readonly storages?:          GaiaArtifactStoragesDocument;
+  /** The storage dialog is open with this choice picked, `null` for the one in use; another on a board with tickets asks its question. */
+  readonly storageDialog?:     { readonly pickedAdapterId: string | null };
 }
 
 export const PaintedPipelineScreenContext = createContext<PaintedPipelineScreen>({});

@@ -99,7 +99,7 @@ describe('the current step\'s chips', () => {
 
 describe('a pending Apply', () => {
   test('names the constitution commit', () => {
-    expect(stepOf(setupOf('A0b-apply-pending'), 'apply').summary).toBe('Committing CONSTITUTION.md to main');
+    expect(stepOf(setupOf('A0b-apply-pending'), 'apply').summary).toBe('Committing forge/constitution.md to main');
   });
 
   test('names a hold with its reason and blocking files, and a refusal with its reason', () => {
@@ -109,10 +109,10 @@ describe('a pending Apply', () => {
     const held: BoardPipelineSetupDocument = {
       ...setup,
       applyState: {
-        ...pending, state: 'held', reason: 'dirty-checkout', blockingFiles: ['CONSTITUTION.md']
+        ...pending, state: 'held', reason: 'dirty-checkout', blockingFiles: ['forge/constitution.md']
       },
     };
-    expect(stepOf(held, 'apply').summary).toBe('Held. Main has uncommitted changes to CONSTITUTION.md.');
+    expect(stepOf(held, 'apply').summary).toBe('Held. Main has uncommitted changes to forge/constitution.md.');
     const refused: BoardPipelineSetupDocument = { ...setup, applyState: { ...pending, state: 'refused', reason: 'constitution-commit-unsigned' } };
     expect(stepOf(refused, 'apply').summary).toBe('Refused. Git could not sign the commit, and nothing commits unsigned.');
   });

@@ -13,6 +13,7 @@ export const PAGE_CONTRACT_VERSIONS = {
   gaiaBoardStream:         2,
   gaiaTicketDocuments:     1,
   gaiaDiagramFrame:        1,
+  gaiaArtifactFrame:       1,
   gaiaBoardCommandAnswer:  1,
   gaiaPictureUploadAnswer: 1,
   gaiaCrashLog:            1,

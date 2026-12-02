@@ -25,6 +25,8 @@ import { browserWindowWatchOver }                                        from '.
 import { createLauncher, launchMessageOf, type LaunchVerdict }           from './features/launcher/Launcher.ts';
 import { startPageServer, type PageServerStartVerdict }                  from './features/page-server/PageServer.ts';
 import {
+  artifactFrameFolderPath,
+  builtArtifactFrameFilesOf,
   builtDiagramFrameFilesOf,
   builtPageFilesOf,
   diagramFrameFolderPath,
@@ -228,6 +230,7 @@ async function serve(remainingArguments: readonly string[], output: ProgramOutpu
     forgeCounts:        () => ({ forgesRegistered: forgeWatch.watchedForgeCount(), forgesAnswered: forgeWatch.readings().length }),
     pageFiles:          builtPageFilesOf(pageIndexFilePath()),
     diagramFrameFiles:  builtDiagramFrameFilesOf(diagramFrameFolderPath()),
+    artifactFrameFiles: builtArtifactFrameFilesOf(artifactFrameFolderPath()),
     carryCommand:       (command) => (isGaiaUpdateCommand(command) ? gaiaUpdate.carry(command) : forgeControl.carry(command)),
     forgeAccessSources: {
       readRegistry, readings: forgeWatch.readings, presenceReadingAfterNow: forgeWatch.presenceReadingAfterNow, forgeClient

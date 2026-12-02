@@ -7,6 +7,7 @@
 import type { CommandAnswerDocument, CommandBody, OutageResumeOutcome } from '../../@types/CommandDocument.ts';
 import type {
   FleetDocument,
+  FleetDocumentAttentionItem,
   FleetDocumentAttentionKind,
   FleetDocumentBoardRoute,
   FleetDocumentContracts,
@@ -20,6 +21,7 @@ import type { DotCondition }     from '../../components/ConditionDot.tsx';
 import type { DotRole }          from '../../components/RoleDot.tsx';
 import type { ButtonEmphasis }   from '../../lib/design-system/DesignSystemInterface.ts';
 import type { ClockReading }     from '../../shared/@types/ClockReading.ts';
+import { BoardRouter }           from '../../shared/BoardRouter.ts';
 import { HashRouter }            from '../../shared/HashRouter.ts';
 import { AddRepositoryForm }     from '../../shared/add-repository/AddRepositoryForm.ts';
 import { CountTextUtil }         from '../../shared/utils/CountTextUtil.ts';
@@ -41,8 +43,8 @@ export interface AttentionFigure {
   readonly attention: boolean;
 }
 
-/** A kind pill's tone: orange for what User decides, green for work that waits only on User's accept. */
-export type AttentionKindTone = 'warn' | 'pass';
+/** A kind pill's tone: orange for what User decides, green for work that waits only on User's accept, red for a held ticket. */
+export type AttentionKindTone = 'warn' | 'pass' | 'error';
 
 /**
  * One entry that waits on User. A row of an unreachable forge is stale: it can be read, not acted on. The fleet's alert of the agents a
@@ -269,6 +271,18 @@ function forgeInPlaceHrefOf(trackerId: string, boardRoute: FleetDocumentBoardRou
   return HashRouter.servedBoardFragmentOf(trackerId, boardRoute);
 }
 
+/** A held ticket opens on its artifacts, where the alert says why it is held, as on the board; every other entry on its served place. */
+function attentionItemHrefOf(trackerId: string, item: FleetDocumentAttentionItem): string {
+  const [heldTicketId] = item.ticketIds;
+  if (item.kind !== 'ticket-held' || heldTicketId === undefined) return forgeInPlaceHrefOf(trackerId, item.boardRoute);
+  return BoardRouter.fragmentOf(trackerId, BoardRouter.artifactsRouteOf(heldTicketId));
+}
+
+function kindToneOf(kind: FleetDocumentAttentionKind): AttentionKindTone {
+  if (kind === 'merge-accept') return 'pass';
+  return kind === 'ticket-held' ? 'error' : 'warn';
+}
+
 /** The document sums today over the forges that report it, so with none reporting, its zero is not a count. */
 function aForgeReportsToday(fleetDocument: FleetDocument): boolean {
   return fleetDocument.forges.some((forge) => forge.today !== null);
@@ -396,12 +410,12 @@ function rowsOf(fleetDocument: FleetDocument, forges: readonly FleetDocumentForg
       condition:     ForgeTextUtil.dotConditionOf(ForgeTextUtil.shownConditionOf(forge)),
       conditionWord: ForgeTextUtil.conditionWordOf(ForgeTextUtil.shownConditionOf(forge)),
       kindText:      KIND_TEXTS[item.kind],
-      kindTone:      item.kind === 'merge-accept' ? 'pass' : 'warn',
+      kindTone:      kindToneOf(item.kind),
       idText:        item.idText,
       subject:       alert?.subject ?? item.subject,
       metaText:      alert?.metaText ?? metaTextOf(item, forge, isStale, clock),
       actionLabel:   item.actionLabel,
-      href:          forgeInPlaceHrefOf(trackerId, item.boardRoute),
+      href:          attentionItemHrefOf(trackerId, item),
       command:       alert?.command ?? null,
       isStale,
       isPrimary,

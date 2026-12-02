@@ -26,6 +26,9 @@
   /* A fill or a line that lets what is under it show, the same in both themes: the constitution editor's text over its mirror. */
   --see-through: transparent;
 
+  /* An HTML artifact's own page stays white in both themes, as its author drew it. */
+  --artifact-frame-ground: #ffffff;
+
   /* A phase of the pipeline: the 4px bar beside its name, and the wash over its area's lane; the Ticket phase is graphite, with no wash. */
   --phase-ticket-bar:  var(--ink-4);
   --phase-build-bar:   var(--signal);

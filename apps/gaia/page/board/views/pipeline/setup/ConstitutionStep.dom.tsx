@@ -296,9 +296,9 @@ describe('the aside and the footer', () => {
     expect(document.querySelectorAll('.design-system-flint-slot')).toHaveLength(1);
   });
 
-  test('the subtitle says that Apply commits it to main as CONSTITUTION.md', () => {
+  test('the subtitle says that Apply commits it to main as forge/constitution.md', () => {
     renderConstitution();
-    expect(screen.getByText(/Apply commits it to main as/u).textContent).toContain('Apply commits it to main as CONSTITUTION.md.');
+    expect(screen.getByText(/Apply commits it to main as/u).textContent).toContain('Apply commits it to main as forge/constitution.md.');
   });
 
   test('Back to research links to the research step, and Continue moves the step and opens the design', async () => {

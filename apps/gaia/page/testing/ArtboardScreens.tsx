@@ -31,6 +31,14 @@ import {
   REVIEW_OFF_DRAFT_DEFINITION
 } from '../board/testing/PipelineFixture.ts';
 import {
+  ARTIFACT_STORAGES_FIXTURE,
+  ARTIFACTS_TICKET_ID,
+  MARKDOWN_ARTIFACT_TEXT,
+  ticketArtifactsOf,
+  withArtifactsTicket,
+  type TicketArtifactsFixtureName
+} from '../board/testing/TicketArtifactsFixture.ts';
+import {
   DOCUMENT_STATES,
   DOCUMENTS_PROJECT,
   documentsTicketOf,
@@ -56,6 +64,7 @@ import { scrollToLines, TicketDocumentsPage, type PageStateAtMount }            
 import { PaintedPipelineScreenContext, type PaintedPipelineScreen }                                   from '../board/views/pipeline/PipelineRecordReading.ts';
 import { FirstOpenPhaseContext }                                                                      from '../board/views/pipeline/flow/FlowSelection.ts';
 import type { PipelinePhase }                                                                         from '../board/views/pipeline/flow/PipelinePhaseModel.ts';
+import { PaintedTicketArtifactsContext, type PaintedTicketArtifacts }                                 from '../board/views/ticket-artifacts/TicketArtifactsView.tsx';
 import type { SetupProgress }                                                                         from '../shared/@types/SetupProgress.ts';
 import { BoardRouter, type BoardRoute }                                                               from '../shared/BoardRouter.ts';
 import { HashRouter }                                                                                 from '../shared/HashRouter.ts';
@@ -614,6 +623,7 @@ export function screenMarkupOf(
   paintedTranscripts: ReadonlyMap<string, readonly BoardTranscriptEntryDocument[]> = new Map(),
   openForgeSetup: OpenForgeSetup | null = null,
   paintedPipelineScreen: PaintedPipelineScreen = {},
+  paintedTicketArtifacts: PaintedTicketArtifacts = {},
 ): string {
   const fleetDocument = fleetDocumentInTheme(screen.fleetDocument, theme);
   const route = HashRouter.routeOf(screen.fragment);
@@ -634,15 +644,17 @@ export function screenMarkupOf(
       <FirstOpenPhaseContext value={firstOpenPhase}>
         <PaintedTranscriptsContext value={paintedTranscripts}>
           <PaintedPipelineScreenContext value={paintedPipelineScreen}>
-            <GaiaShell
-              fleetDocument={fleetDocument}
-              streamState="live"
-              route={route}
-              view={view}
-              themeChoice={theme}
-              onThemeChoice={doNothing}
-              openForgeSetup={openForgeSetup}
-            />
+            <PaintedTicketArtifactsContext value={paintedTicketArtifacts}>
+              <GaiaShell
+                fleetDocument={fleetDocument}
+                streamState="live"
+                route={route}
+                view={view}
+                themeChoice={theme}
+                onThemeChoice={doNothing}
+                openForgeSetup={openForgeSetup}
+              />
+            </PaintedTicketArtifactsContext>
           </PaintedPipelineScreenContext>
         </PaintedTranscriptsContext>
       </FirstOpenPhaseContext>
@@ -1172,10 +1184,10 @@ export function trackScreenDocumentOf(screen: TrackScreen, theme: ScreenTheme): 
 }
 
 /** The marks of the pipeline's view mode that the page builds, from `docs/design/pipeline.md`, "The artboards". */
-export type PipelineViewArtboard = 'PV1' | 'PV2' | 'PV5' | 'PV6' | 'PV8' | 'SU7';
+export type PipelineViewArtboard = 'PV1' | 'PV2' | 'PV3' | 'PV5' | 'PV6' | 'PV8' | 'SU7';
 
 /** The marks of the pipeline's edit mode that the page builds. */
-export type PipelineEditArtboard = 'PE1' | 'PE2' | 'PE4' | 'PE7';
+export type PipelineEditArtboard = 'PE1' | 'PE2' | 'PE4' | 'PE7' | 'PE8' | 'PD15' | 'PD16';
 
 export interface PipelineViewScreen {
   readonly mark:       PipelineViewArtboard | PipelineEditArtboard;
@@ -1192,6 +1204,7 @@ export interface PipelineViewScreen {
 const PAINTED_RECORD: PaintedPipelineScreen = {
   versions:        PIPELINE_VERSIONS_FIXTURE,
   versionReadings: new Map([1, 2].map((versionNumber) => [versionNumber, pipelineVersionReadingOf(versionNumber)])),
+  storages:        ARTIFACT_STORAGES_FIXTURE,
 };
 
 /** The rows whose Details the screen draws open. */
@@ -1217,6 +1230,14 @@ export const PIPELINE_VIEW_SCREENS: readonly PipelineViewScreen[] = [
     board:      pipelineBoardStateOf('view-mode-with-draft'),
     boardRoute: { tab: 'pipeline', item: null },
     painted:    { ...PAINTED_RECORD, menuIsOpen: true },
+  },
+  {
+    mark:       'PV3',
+    title:      'CPA · View mode, the artifacts',
+    designFile: 'colour-PA-ViewArtifacts.dc.html',
+    board:      pipelineBoardStateOf('view-mode-with-draft'),
+    boardRoute: { tab: 'pipeline', item: null },
+    painted:    { ...PAINTED_RECORD, artifactsPanel: { openRowId: 'spec:spec.md' } },
   },
   {
     mark:       'PV5',
@@ -1288,6 +1309,40 @@ export const PIPELINE_EDIT_SCREENS: readonly PipelineViewScreen[] = [
     boardRoute: EDIT_ROUTE,
     painted:    { ...PAINTED_RECORD, draft: pipelineDraftReadingOf(pipelineBoardStateOf('view-mode-with-draft')), discardIsAsked: true },
   },
+  {
+    mark:       'PE8',
+    title:      'CPG · Edit mode, the artifacts',
+    designFile: 'colour-PG-Artifacts.dc.html',
+    board:      pipelineBoardStateOf('view-mode-with-draft'),
+    boardRoute: EDIT_ROUTE,
+    painted:    { ...PAINTED_RECORD, draft: pipelineDraftReadingOf(pipelineBoardStateOf('view-mode-with-draft')), artifactsPanel: { openRowId: 'plan:plan.md' } },
+  },
+  {
+    mark:       'PD15',
+    title:      'CPA · Edit mode, where artifacts are stored',
+    designFile: 'colour-PA-Storage.dc.html',
+    board:      withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft')),
+    boardRoute: EDIT_ROUTE,
+    painted:    {
+      ...PAINTED_RECORD,
+      draft:          pipelineDraftReadingOf(pipelineBoardStateOf('view-mode-with-draft')),
+      artifactsPanel: { openRowId: null },
+      storageDialog:  { pickedAdapterId: null },
+    },
+  },
+  {
+    mark:       'PD16',
+    title:      'CPA · Edit mode, choosing another place to store artifacts',
+    designFile: 'colour-PA-StorageChange.dc.html',
+    board:      withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft')),
+    boardRoute: EDIT_ROUTE,
+    painted:    {
+      ...PAINTED_RECORD,
+      draft:          pipelineDraftReadingOf(pipelineBoardStateOf('view-mode-with-draft')),
+      artifactsPanel: { openRowId: null },
+      storageDialog:  { pickedAdapterId: 'team-database' },
+    },
+  },
 ];
 
 /** Example Storefront in place at the screen's pipeline route, drawn from its board with the screen's state at mount. */
@@ -1303,11 +1358,71 @@ export function pipelineViewScreenMarkupOf(screen: PipelineViewScreen, theme: Sc
   return screenMarkupOf(storefrontInPlace, theme, screen.board, 'build', new Map(), null, screen.painted);
 }
 
-/** The help panel slides in once the page has laid it out, which a server render never does, so the document shows it in place. */
-const SHOW_HELP_PANEL_SCRIPT = '<script>document.querySelector(\'aside[aria-label="Help"]\')?.removeAttribute(\'data-motion\');</script>';
+/** A side panel slides in once the page has laid it out, which a server render never does, so the document shows the help and artifacts panels. */
+const SHOW_HELP_PANEL_SCRIPT = [
+  '<script>',
+  'for (const panel of document.querySelectorAll(\'aside[aria-label="Help"], aside[aria-label="Artifacts"]\')) panel.removeAttribute(\'data-motion\');',
+  '</script>',
+].join('');
+
+/** The storage dialog opens modal once mounted, which a server render never does. */
+const SHOW_STORAGE_DIALOG_SCRIPT = '<script>for (const dialog of document.querySelectorAll(\'dialog\')) if (!dialog.open) dialog.showModal();</script>';
 
 /** A whole page for a browser at the page's artboard size, in the screen's theme, with an open help panel in place. */
 export function pipelineViewScreenDocumentOf(screen: PipelineViewScreen, theme: ScreenTheme): string {
-  const bodyMarkup = `<div id="gaia-root">${pipelineViewScreenMarkupOf(screen, theme)}</div>\n${SHOW_HELP_PANEL_SCRIPT}`;
+  const dialogScript = screen.painted.storageDialog === undefined ? '' : SHOW_STORAGE_DIALOG_SCRIPT;
+  const bodyMarkup = `<div id="gaia-root">${pipelineViewScreenMarkupOf(screen, theme)}</div>\n${SHOW_HELP_PANEL_SCRIPT}${dialogScript}`;
   return documentAround(`Pipeline ${screen.mark} ${screen.title}, ${theme}`, theme, bodyMarkup);
+}
+
+/** The marks of a ticket's artifacts that the page builds, with the two held variants no artboard draws. */
+export type TicketArtifactsArtboard = 'TK2' | 'TK5' | 'TK6' | 'TK6-meta' | 'TK6-storage';
+
+export interface TicketArtifactsScreen {
+  readonly mark:       TicketArtifactsArtboard;
+  readonly title:      string;
+  readonly designFile: string | null;
+  readonly fixture:    TicketArtifactsFixtureName;
+  /** The file the screen opens, `null` for the list. */
+  readonly openFile:   string | null;
+}
+
+/** Example Storefront's example ticket on its artifacts page, each screen at the state its artboard draws; every one is painted in both themes. */
+export const TICKET_ARTIFACTS_SCREENS: readonly TicketArtifactsScreen[] = [
+  {
+    mark: 'TK2', title: 'CPA · A ticket in Build, its artifacts', designFile: 'colour-PA-TicketArtifacts.dc.html', fixture: 'building', openFile: null,
+  },
+  {
+    mark: 'TK5', title: 'CPB · A ticket before anything was delivered', designFile: 'colour-PB-TicketNothingDelivered.dc.html', fixture: 'nothing-delivered', openFile: null,
+  },
+  {
+    mark: 'TK6', title: 'CPC · A ticket whose record is damaged', designFile: 'colour-PC-TicketRecordDamaged.dc.html', fixture: 'file-damaged', openFile: null,
+  },
+  {
+    mark: 'TK6-meta', title: 'A ticket held for a meta.json changed by hand', designFile: null, fixture: 'meta-damaged', openFile: null,
+  },
+  {
+    mark: 'TK6-storage', title: 'A ticket held for a storage it cannot reach', designFile: null, fixture: 'storage-unreachable', openFile: null,
+  },
+];
+
+export function ticketArtifactsScreenMarkupOf(screen: TicketArtifactsScreen, theme: ScreenTheme): string {
+  const boardRoute = BoardRouter.artifactsRouteOf(ARTIFACTS_TICKET_ID, screen.openFile === null ? null : { fileName: screen.openFile, version: null });
+  const storefrontInPlace: ArtboardScreen = {
+    artboard:      'B1',
+    title:         screen.title,
+    designFile:    screen.designFile ?? '',
+    fleetDocument: FLEET_FIVE_FORGES,
+    fragment:      HashRouter.fragmentOf({ view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute }),
+    viewState:     'as-routed',
+  };
+  const painted: PaintedTicketArtifacts = {
+    artifacts: ticketArtifactsOf(screen.fixture), storages: ARTIFACT_STORAGES_FIXTURE, fileText: MARKDOWN_ARTIFACT_TEXT, folderIsShown: false,
+  };
+  const board = withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft'));
+  return screenMarkupOf(storefrontInPlace, theme, board, 'build', new Map(), null, {}, painted);
+}
+
+export function ticketArtifactsScreenDocumentOf(screen: TicketArtifactsScreen, theme: ScreenTheme): string {
+  return documentAround(`Ticket ${screen.mark} ${screen.title}, ${theme}`, theme, `<div id="gaia-root">${ticketArtifactsScreenMarkupOf(screen, theme)}</div>`);
 }

@@ -18,7 +18,7 @@ describe('footerOf', () => {
     expect(LivePipelineModel.footerOf(appliedPipeline(), FORMAT)).toEqual({
       versionText: 'Version 2 · applied 10:30 by User',
       hashText:    'content hash example-',
-      commitText:  'CONSTITUTION.md 2222222',
+      commitText:  'forge/constitution.md 2222222',
       fileText:    appliedPipeline().fileText,
     });
   });

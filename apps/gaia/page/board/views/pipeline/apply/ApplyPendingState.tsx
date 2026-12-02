@@ -1,5 +1,5 @@
 /**
- * A pending Apply inside the apply dialogs: the commit of `CONSTITUTION.md` under way, or why it holds or was refused and what User can
+ * A pending Apply inside the apply dialogs: the commit of `forge/constitution.md` under way, or why it holds or was refused and what User can
  * do next, and the dialogs' shared foot, whose commands' refusals show verbatim beside their buttons.
  */
 
@@ -12,7 +12,7 @@ import { ApplyPendingStateModel }        from './ApplyPendingStateModel.ts';
 
 export interface ApplyPendingStateProps {
   readonly applyState:           BoardApplyStateDocument;
-  /** The draft's text of `CONSTITUTION.md`, byte for byte; null when the draft has none. */
+  /** The draft's text of `forge/constitution.md`, byte for byte; null when the draft has none. */
   readonly constitutionMarkdown: string | null;
 }
 
@@ -29,14 +29,14 @@ export function ApplyPendingState({ applyState, constitutionMarkdown }: ApplyPen
       {view.offersConstitutionText && constitutionMarkdown !== null
         ? (
           <span className="board-pipeline-apply-pending-actions">
-            <Button label="View CONSTITUTION.md" expanded={constitutionIsShown} onPress={() => setConstitutionIsShown(true)} />
+            <Button label="View forge/constitution.md" expanded={constitutionIsShown} onPress={() => setConstitutionIsShown(true)} />
           </span>
         )
         : null}
       {constitutionIsShown && constitutionMarkdown !== null
         ? (
           <Dialog
-            title="CONSTITUTION.md"
+            title="forge/constitution.md"
             kicker="The text to commit"
             description="Commit this text on main by hand, byte for byte, then press Apply again."
             isOpen
@@ -60,7 +60,7 @@ export interface ApplyFootProps {
   readonly onClose:        () => void;
   readonly applyLabel:     string;
   readonly applyCommand:   BoardCommandDocument;
-  /** Called once Hephaestus took the Apply: it may still commit `CONSTITUTION.md` before the pipeline lands. */
+  /** Called once Hephaestus took the Apply: it may still commit `forge/constitution.md` before the pipeline lands. */
   readonly onApplySent?:   () => void;
   /** Why Apply cannot be sent yet, shown on hover over the disabled Apply; absent while it can. */
   readonly applyWaitsFor?: string;

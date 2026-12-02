@@ -84,7 +84,7 @@ export function ConstitutionStep({
               <>
                 What every builder and reviewer reads first, before its own brief. Edit it here or ask the agent; Apply commits it to main as
                 {' '}
-                <code>CONSTITUTION.md</code>
+                <code>forge/constitution.md</code>
                 .
               </>
             )}
@@ -97,7 +97,7 @@ export function ConstitutionStep({
       </Row>
       <article className="board-pipeline-constitution-article" data-view={view} aria-label="Constitution">
         <div className="board-pipeline-constitution-article-head">
-          <Text typeRole="small" mono muted>CONSTITUTION.md</Text>
+          <Text typeRole="small" mono muted>forge/constitution.md</Text>
           <Text typeRole="small" subtle>The pill beside a rule names its source</Text>
         </div>
         {view === 'edit'

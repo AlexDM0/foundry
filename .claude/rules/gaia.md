@@ -71,8 +71,10 @@ its Deviations from them, each with why.
 5. **Gaia starts a dormant forge with `forge start --json`.**
 6. **Tokens stay in the server.** No forge token reaches the page, an answer or a log line.
 7. **The server binds `127.0.0.1` only** and keeps the Host, Origin, CSP and session guards on every route. The diagram
-   frame's files alone carry a policy of their own, a sandbox with scripts and no origin of its own
-   (`apps/gaia/docs/architecture.md`, "The diagram frame").
+   frame's and the artifact frame's files alone carry a policy of their own, each a sandbox with scripts and no origin
+   of its own; the artifact frame also loads what an HTML artifact shows over https, refuses every connection, form,
+   frame and worker, and is held to its policy on any page it navigates to; what it loads, and where it navigates, can
+   still carry the artifact's text out (`apps/gaia/docs/architecture.md`, "The diagram frame" and "The artifact frame").
 8. **Commits and the repository's verify** follow the root's `CLAUDE.md`.
 9. **Gaia's verify tasks** (`bun run verify:gaia` at the root runs them and the packages Gaia depends on) are the
    typecheck of `apps/gaia/src/`, `apps/gaia/page/`, `apps/gaia/architecture/` and each library, lint, specs, the

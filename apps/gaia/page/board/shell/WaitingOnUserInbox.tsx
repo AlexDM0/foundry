@@ -118,7 +118,7 @@ function AttentionRow({ item, now, slices }: AttentionRowProps) {
   return (
     <AskItem
       layout="row"
-      kind={escalated ? { text: wording.text, tone: 'error' } : { text: wording.text, tone: 'state', state: wording.state }}
+      kind={escalated || wording.isFailure ? { text: wording.text, tone: 'error' } : { text: wording.text, tone: 'state', state: wording.state }}
       decisionId={item.idText}
       {...(item.ticketIds.length === 0 ? {} : { subject: <TicketIdLinks ticketIds={item.ticketIds} /> })}
       questionText={item.subject}

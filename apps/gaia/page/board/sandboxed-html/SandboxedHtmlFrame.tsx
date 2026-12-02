@@ -17,7 +17,7 @@ const THEME_ATTRIBUTE = 'data-theme';
 
 const DEFAULT_THEME = 'light';
 
-export type SandboxedHtmlPlacement = 'ticket-body' | 'epic-description' | 'constitution';
+export type SandboxedHtmlPlacement = 'ticket-body' | 'epic-description' | 'constitution' | 'artifact';
 
 export interface SandboxedHtmlFrameProps {
   readonly title:     string;

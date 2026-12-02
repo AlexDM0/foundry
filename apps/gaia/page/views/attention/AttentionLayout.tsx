@@ -165,7 +165,7 @@ function UnreachableBannerLine({ banner, commandStates, onCommand }: { readonly 
 
 /** Accept waits only on User's word for work done, so it reads as the package's success tone; every other kind is a decision, in orange. */
 function KindPill({ text, tone }: { readonly text: string; readonly tone: AttentionKindTone }) {
-  return tone === 'pass' ? <Tag text={text} tone="state" stateTone="success" /> : <Tag text={text} tone="warn" />;
+  return tone === 'pass' ? <Tag text={text} tone="state" stateTone="success" /> : <Tag text={text} tone={tone} />;
 }
 
 /** A row's button opens its place on the forge's board, or sends the command a forge alert offers. */

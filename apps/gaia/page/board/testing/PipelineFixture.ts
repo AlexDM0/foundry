@@ -33,6 +33,7 @@ import type {
   BoardSetupRecordDocument
 } from '../../@types/board/BoardPipelineDocuments.ts';
 import type {
+  BoardDeliversEntryDocument,
   BoardGateDefinitionDocument,
   BoardPipelineDraftChangeDocument,
   BoardPipelineDraftReadingDocument,
@@ -59,6 +60,7 @@ import type { PipelineRecordClient }                   from '../api/PipelineReco
 import { BoardClockContext, type BoardClock }          from '../shared/BoardClock.ts';
 import { PipelineRecordReaderContext }                 from '../views/pipeline/PipelineRecordReading.ts';
 import { PipelineView }                                from '../views/pipeline/PipelineView.tsx';
+import { ArtifactStoragesReaderContext }               from '../views/pipeline/storage/StorageReading.ts';
 import {
   EXAMPLE_AGENT_TOOLS,
   EXAMPLE_NOT_LAUNCHED,
@@ -74,6 +76,7 @@ import {
 } from './BoardStateFixture.ts';
 import { fakeControls, type FakeControls } from './FakeControls.ts';
 import { onBoard }                         from './OnBoard.ts';
+import { ARTIFACT_STORAGES_FIXTURE }       from './TicketArtifactsFixture.ts';
 
 export type PipelineFixtureName =
   | 'A0'
@@ -292,7 +295,7 @@ const MINIMAL_PIPELINE = examplePipeline();
 
 function constitutionEntry(readByRoles: BoardPipelineAgentRole[], applied: boolean): BoardResolvedInstructionDocument {
   return {
-    entry: { kind: 'constitution' }, fileName: applied ? 'CONSTITUTION.md' : 'constitution.md', readByRoles, text: CONSTITUTION_MARKDOWN, textIsCut: false,
+    entry: { kind: 'constitution' }, fileName: applied ? 'forge/constitution.md' : 'constitution.md', readByRoles, text: CONSTITUTION_MARKDOWN, textIsCut: false,
   };
 }
 
@@ -868,22 +871,34 @@ const RECORD_GATES: readonly BoardGateDefinitionDocument[] = [
 
 const RECORD_THRESHOLD_LINES = 750;
 
+const SPEC_DELIVERS: readonly BoardDeliversEntryDocument[] = [{ fileName: 'spec.md', expects: { kind: 'exactly-one' } }];
+
+/** The plan, its illustrations and notes, and the test criteria, which no hook of this stage's record can deliver yet. */
+const PLAN_DELIVERS: readonly BoardDeliversEntryDocument[] = [
+  { fileName: 'plan.md', expects: { kind: 'exactly-one' } },
+  { fileName: 'illustration-*.html', expects: { kind: 'any-number', atMost: null } },
+  { fileName: 'notes-*.md', expects: { kind: 'at-least-one', atMost: 5 } },
+  { fileName: 'test-criteria.md', expects: { kind: 'exactly-one' } },
+];
+
+const BUILDER_DELIVERS: readonly BoardDeliversEntryDocument[] = [{ fileName: 'architecture-report.md', expects: { kind: 'exactly-one' } }];
+
 /** Example Storefront's pipeline as version 3 holds it: spec, then plan, every approval on, Review on, User approving the code. */
 export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefinitionDocument> = {}): BoardPipelineRecordDefinitionDocument {
-  const agentStep = (name: string) => ({
-    name, model: 'opus', effort: 'high', delivers: []
+  const agentStep = (name: string, delivers: readonly BoardDeliversEntryDocument[] = []) => ({
+    name, model: 'opus', effort: 'high', delivers
   } as const);
   return {
     ticketPhase: {
       route:          'spec-then-plan',
-      spec:           agentStep('Spec'),
+      spec:           agentStep('Spec', SPEC_DELIVERS),
       specApproval:   { name: 'Approve the spec', enabled: true },
-      plan:           agentStep('Plan'),
+      plan:           agentStep('Plan', PLAN_DELIVERS),
       planApproval:   { name: 'Approve the plan and test criteria', enabled: true },
       ticket:         agentStep('Ticket'),
       ticketApproval: { name: 'Approve the ticket', enabled: true },
     },
-    buildPhase:  { builder: agentStep('Builder'), buildGates: { name: 'Build gates', placedGateIds: ['gate-1', 'gate-2', 'gate-3'] } },
+    buildPhase:  { builder: agentStep('Builder', BUILDER_DELIVERS), buildGates: { name: 'Build gates', placedGateIds: ['gate-1', 'gate-2', 'gate-3'] } },
     reviewPhase: {
       enabled:     true,
       reviewGates: { name: 'Review gates', placedGateIds: ['gate-2', 'gate-3'] },
@@ -1058,7 +1073,9 @@ export async function renderViewMode(
       showBoard = shower;
     },
   });
-  controls.render(onBoard(createElement(BoardClockContext, { value: clock }, createElement(PipelineRecordReaderContext, { value: () => client }, view))));
+  const storagesReader = () => ({ readStorages: () => Promise.resolve({ verdict: 'read' as const, reading: ARTIFACT_STORAGES_FIXTURE }) });
+  const withStorages = createElement(ArtifactStoragesReaderContext, { value: storagesReader }, view);
+  controls.render(onBoard(createElement(BoardClockContext, { value: clock }, createElement(PipelineRecordReaderContext, { value: () => client }, withStorages))));
   await recordReadsSettled();
   return {
     controls,
@@ -1450,7 +1467,7 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
   'A4-committing': () => setupState(setupRecord(), { applyState: applyState({ state: 'committing', ticketIdHoldingMain: '14' }) }, { flow: proposalFlow() }),
   'A4-held':       () => setupState(
     setupRecord(),
-    { applyState: applyState({ state: 'held', reason: 'dirty-checkout', blockingFiles: ['CONSTITUTION.md'] }) },
+    { applyState: applyState({ state: 'held', reason: 'dirty-checkout', blockingFiles: ['forge/constitution.md'] }) },
     { flow: proposalFlow() },
   ),
   'A4-refused-unsigned': () => setupState(

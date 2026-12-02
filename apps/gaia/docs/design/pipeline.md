@@ -1443,3 +1443,17 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 - **"Folder" stands beside "Name", before "Command"** in "Edit gate", "New gate", "Edit prepare step" and "Add a prepare step", where
   decision 90 lists a gate as name, command, fix command, folder. The folder is where the command runs, so it is read first: go there,
   then run this. Name and folder are short and share a row; the command gets the full width.
+- **The Artifacts panel reads who gets a file from the order of the pipeline,** until the record holds each step's Context and each
+  approval's files: a file is used by every agent step after its deliverer, signed off at the approval right after its step in the Ticket
+  phase, and the ticket's own document is also available at Approve the code. A closed row shows its line cut short with its whole text
+  on hover; the open row shows every name.
+- **A name in an open Artifacts row folds that step's Details open in edit mode too,** as in view mode: the step dialogs of the new
+  pipeline view are not built yet, so a name has no dialog to open.
+- **A ticket's artifacts page heads with the ticket's title and its state,** not its step and phase ("Builder", "Build phase"), which the
+  board document does not name yet.
+- **"Show the ticket's folder" in place of "Open the ticket's folder" shows the folder's path under the alert,** since Gaia has no way
+  yet to open a folder in Finder; the control takes the specification's label when it can.
+- **TK2 and TK5 are drawn without the group "After the merge"** and its `changelog-note.md`: only a hook after the merge delivers there,
+  and no pipeline has hooks yet. The page lists the group last once the forge lists a file in it.
+- **A markdown artifact opens read only, drawn from its text in a sandboxed frame,** as a ticket's description is; the editor that edits and
+  signs off a ticket's artifact (ED3) comes with the markdown editor's later stages.

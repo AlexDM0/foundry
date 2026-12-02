@@ -1,7 +1,7 @@
 /**
  * `GET /` and the page's files, built in memory by `Bun.build` on the first request so health answers at once; a failed build is retried on the
- * next request. The diagram frame is built apart as one classic script with mermaid bundled in, since its sandbox has no origin and a module would
- * ask with `Origin: null`.
+ * next request. The diagram frame and the artifact frame are each built apart as one classic script, the diagram frame's with mermaid bundled in,
+ * since a frame's sandbox has no origin and a module would ask with `Origin: null`.
  */
 import { join } from 'node:path';
 
@@ -42,11 +42,20 @@ export const DIAGRAM_FRAME_PATH = '/diagram-frame/';
 
 const DIAGRAM_FRAME_SCRIPT_FILE_NAME = 'DiagramFrameScript.ts';
 
+export const ARTIFACT_FRAME_PATH = '/artifact-frame/';
+
+const ARTIFACT_FRAME_SCRIPT_FILE_NAME = 'ArtifactFrameScript.ts';
+
 const HTML_FILE_TYPE = 'text/html;charset=utf-8';
 
 /** The diagram frame's folder in this repository: its `index.html` and its script. */
 export function diagramFrameFolderPath(): string {
   return join(repositoryRootFolder(), 'page', 'diagram-frame');
+}
+
+/** The artifact frame's folder in this repository: its `index.html` and its script. */
+export function artifactFrameFolderPath(): string {
+  return join(repositoryRootFolder(), 'page', 'artifact-frame');
 }
 
 function failureOf(error: unknown): string {
@@ -75,15 +84,15 @@ async function buildPage(indexFilePath: string): Promise<PageBuildVerdict> {
   return { verdict: 'built', files };
 }
 
-/** One classic script, every module and every diagram kind mermaid loads lazily bundled in, so the frame loads no other file. */
-async function buildDiagramFrame(frameFolderPath: string): Promise<PageBuildVerdict> {
+/** A frame's page and its one classic script, every module bundled in, mermaid's lazily loaded diagram kinds among them, so it loads no other file. */
+async function buildFrame(frameFolderPath: string, framePath: string, scriptFileName: string): Promise<PageBuildVerdict> {
   const indexFile = Bun.file(join(frameFolderPath, BUILT_INDEX_FILE_NAME));
   let built: Bun.BuildOutput;
   let indexText: string;
   try {
     indexText = await indexFile.text();
     built = await Bun.build({
-      entrypoints: [join(frameFolderPath, DIAGRAM_FRAME_SCRIPT_FILE_NAME)],
+      entrypoints: [join(frameFolderPath, scriptFileName)],
       target:      'browser',
       format:      'iife',
       splitting:   false,
@@ -95,8 +104,8 @@ async function buildDiagramFrame(frameFolderPath: string): Promise<PageBuildVerd
     return { verdict: 'unbuildable', failure: failureOf(error) };
   }
   if (!built.success) return { verdict: 'unbuildable', failure: built.logs.map((log) => log.message).join('\n') };
-  const files = new Map<string, Blob>([[DIAGRAM_FRAME_PATH, new Blob([indexText], { type: HTML_FILE_TYPE })]]);
-  for (const output of built.outputs) files.set(`${DIAGRAM_FRAME_PATH}${output.path.replace(RELATIVE_OUTPUT_PREFIX, '')}`, output);
+  const files = new Map<string, Blob>([[framePath, new Blob([indexText], { type: HTML_FILE_TYPE })]]);
+  for (const output of built.outputs) files.set(`${framePath}${output.path.replace(RELATIVE_OUTPUT_PREFIX, '')}`, output);
   return { verdict: 'built', files };
 }
 
@@ -115,7 +124,11 @@ export function builtPageFilesOf(indexFilePath: string): PageFilesSource {
 }
 
 export function builtDiagramFrameFilesOf(frameFolderPath: string): PageFilesSource {
-  return sharedBuildOf(() => buildDiagramFrame(frameFolderPath));
+  return sharedBuildOf(() => buildFrame(frameFolderPath, DIAGRAM_FRAME_PATH, DIAGRAM_FRAME_SCRIPT_FILE_NAME));
+}
+
+export function builtArtifactFrameFilesOf(frameFolderPath: string): PageFilesSource {
+  return sharedBuildOf(() => buildFrame(frameFolderPath, ARTIFACT_FRAME_PATH, ARTIFACT_FRAME_SCRIPT_FILE_NAME));
 }
 
 export async function pageFileAnswerFor(pageFiles: PageFilesSource, pathname: string): Promise<Response> {

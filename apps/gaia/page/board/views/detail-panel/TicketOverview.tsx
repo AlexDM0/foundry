@@ -16,6 +16,7 @@ import {
   TitledBlock,
   View
 } from '../../../lib/design-system/DesignSystemInterface.ts';
+import { BoardRouter }                       from '../../../shared/BoardRouter.ts';
 import { FlintSlotHabitat }                  from '../../flint/FlintSlotHabitat.tsx';
 import { FLINT_SLOT_HABITATS }               from '../../flint/FlintSlotHabitats.ts';
 import { useQuestionPanelHoldsTheFlintSlot } from '../../shared/CoveringPanel.ts';
@@ -146,6 +147,12 @@ function TicketDocumentRows({ documents }: { readonly documents: TicketDocuments
   );
 }
 
+/** The ticket's files, from its own document to what a hook after the merge delivers, on their own page. */
+function ArtifactsLink({ ticketId }: { readonly ticketId: string }) {
+  const hrefOf = useBoardHrefOf();
+  return <a className="board-detail-document-link" href={hrefOf(BoardRouter.artifactsRouteOf(ticketId))}>Open the artifacts</a>;
+}
+
 function NumberedSteps({ steps }: { readonly steps: readonly NextStepModel[] }) {
   return (
     <ol className="board-detail-steps">
@@ -172,6 +179,7 @@ export function TicketOverview({ ticketId, model }: { readonly ticketId: string;
         </ul>
       )}
       {model.documents === null ? null : <TitledBlock title="Documents" rule="above"><TicketDocumentRows documents={model.documents} /></TitledBlock>}
+      <TitledBlock title="Artifacts" rule="above"><ArtifactsLink ticketId={ticketId} /></TitledBlock>
       {model.whereItLands === null ? null : <WhereItLands key={ticketId} ticketId={ticketId} model={model.whereItLands} />}
       {model.nextSteps === null ? null : <TitledBlock title="Next" rule="above"><NumberedSteps steps={model.nextSteps} /></TitledBlock>}
       {model.otherMoves.length === 0 ? null : (

@@ -1,5 +1,5 @@
 /**
- * The model of a pending Apply, pure: what the commit of `CONSTITUTION.md` waits on, worded from the facts' `applyState`, for the dialog
+ * The model of a pending Apply, pure: what the commit of `forge/constitution.md` waits on, worded from the facts' `applyState`, for the dialog
  * and the resume summary's one line.
  */
 import { PAGE_CONTRACT_VERSIONS }       from '../../../../../src/shared/constants/PageContractVersions.ts';
@@ -13,13 +13,13 @@ export interface ApplyPendingView {
   readonly text:                   string;
   /** What User can do next; null while the commit is under way. */
   readonly nextStep:               string | null;
-  /** A signing failure: the dialog offers the exact text of `CONSTITUTION.md`, which User may commit by hand. */
+  /** A signing failure: the dialog offers the exact text of `forge/constitution.md`, which User may commit by hand. */
   readonly offersConstitutionText: boolean;
   /** Only a refused request can be applied again; a committing or held one waits. */
   readonly offersApplyAgain:       boolean;
 }
 
-const CONSTITUTION_FILE_NAME = 'CONSTITUTION.md';
+const CONSTITUTION_FILE_NAME = 'forge/constitution.md';
 
 const COMMITTING_TEXT = `Committing ${CONSTITUTION_FILE_NAME} to main`;
 
@@ -60,7 +60,7 @@ function reasonSentenceOf(reason: BoardApplyRequestReason | null, blockingFiles:
   }
 }
 
-/** "Committing CONSTITUTION.md to main", or "Waiting for the merge train: 14 is landing" while a ticket's landing holds main. */
+/** "Committing forge/constitution.md to main", or "Waiting for the merge train: 14 is landing" while a ticket's landing holds main. */
 function committingTextOf(applyState: BoardApplyStateDocument): string {
   if (applyState.ticketIdHoldingMain !== null) return `Waiting for the merge train: ${applyState.ticketIdHoldingMain} is landing`;
   return COMMITTING_TEXT;

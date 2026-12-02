@@ -774,6 +774,7 @@ const BOARD_TOKENS_FILE_NAME = 'tokens.css';
 /** Every stylesheet of the board, by its name under `page/styles/board/`; the package that moves one in names it here. */
 const BOARD_STYLESHEETS: readonly string[] = [
   'agents.css',
+  'artifacts.css',
   'assistant.css',
   'chips.css',
   'controls.css',
@@ -867,6 +868,8 @@ const BOARD_SAME_IN_BOTH_THEMES_TOKENS: readonly string[] = [
   '--flint-ribbon',
   // What lets the surface under it show, as the Bridge's styles wrote it.
   '--see-through',
+  // An HTML artifact's own page, white as its author drew it.
+  '--artifact-frame-ground',
 ];
 /** The board's text pairs, each at 4.5:1 in both themes; the package that moves a board view in names its pairs here. */
 const BOARD_TEXT_PAIRS: readonly TextPair[] = [

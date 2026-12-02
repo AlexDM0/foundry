@@ -126,6 +126,39 @@ labels, and its drawing is parsed as SVG, never set as markup. The page and the 
 colour tokens as mermaid's theme variables, and the frame answers the drawing's height and nodes, the node the pointer is on, or why it
 could not draw. Each side takes a message only from the other's window and drops one of another version.
 
+### The artifact frame
+
+An HTML artifact of a ticket runs in the artifact frame (decision 165): `<iframe sandbox="allow-scripts" src="/artifact-frame/">`, an
+opaque origin like the diagram frame's, so it reaches neither the page, its cookie nor Gaia's API. Its files are page files served without a
+session: a hand-written `page/artifact-frame/index.html` and one classic script, `ArtifactFrameScript.ts` (`routes/PageFilesRoute.ts`),
+under the frame's own policy (`src/shared/utils/ArtifactFramePolicyUtil.ts`, built for Gaia's origin; `routes/ArtifactFrameRoute.ts`):
+of Gaia's origin only the frame's script, `/artifact-frame/ArtifactFrameScript.js`, and scripts, styles, fonts and images over `https:` or
+inline, so an agent need not inline a remote library; `connect-src`, `form-action`, `frame-src`, `worker-src`, `object-src`, `media-src`,
+`manifest-src` and `base-uri` are `'none'`, and the sandbox allows scripts alone. The page sets the same policy, less the sandbox its
+attribute holds, as the frame's `csp` attribute, and the frame's files answer `Allow-CSP-From` with Gaia's origin: the browser holds every
+document of the frame to that policy, and refuses to show one the frame navigates to that does not accept it. The page and the frame speak the `gaia-artifact-frame` protocol (`page/shared/@types/ArtifactFrameMessages.ts`), each message
+carrying its version: the frame says it is ready, and the page, which reads the file's bytes through its relay, sends the artifact's HTML
+once, after the frame's own page has loaded (`page/board/views/ticket-artifacts/ArtifactFrame.tsx`). The frame writes it as its own
+document, which removes the frame script's listener, so the artifact's scripts are sent nothing more. The frame loads twice, its own page
+and the written artifact; a further load is the artifact navigating away, and the page takes the frame down and says so. A markdown artifact is drawn from its text by the page into the
+sandboxed `srcdoc` frame without scripts, as a ticket's description is.
+
+Its security review, held in headless Chrome against the real frame and policy:
+
+- **What the frame holds.** Only the artifact's own HTML. Its origin is `null`: reading `document.cookie` or `parent.location` throws, and it
+  has no session, token or board document. The page answers no message of the frame but the first `ready`.
+- **Refused.** `fetch` and every other connection (`connect-src 'none'`, seen as a violation), a form (the sandbox has no `allow-forms`, and
+  `form-action 'none'`), a popup (no `allow-popups`), navigating Gaia's window (no `allow-top-navigation`), a nested frame, a worker, a
+  plugin, media and a manifest.
+- **A navigation away.** The request is made, but the page it reaches is not shown: it does not accept the frame's `csp` attribute, so the
+  browser shows its refusal in the frame instead, even for a navigation made while the artifact is being written; a navigation after the
+  artifact has loaded also takes the frame down. A script `src` elsewhere on Gaia's origin is refused, so the frame asks Gaia's server for
+  nothing but its two files.
+- **Allowed, and what can still leave.** A loaded address can carry data out in its own text: a script, stylesheet, font or image fetched
+  over `https:` names any host and query the artifact writes, and so does the request of a navigation away. A `dns-prefetch` hint and a
+  WebRTC connection are not governed by the policy either. What can leave this way is only what the frame holds, the artifact itself and
+  what a person types into it, never anything of Gaia. Decision 165 accepts this for the sake of remote libraries.
+
 ## Guards and sessions
 
 The server binds `127.0.0.1` only and checks Host and Origin on every request (`lib/local-http-guards/`); no route answers a cross-origin

@@ -28,7 +28,7 @@ function applyState(changes: Partial<BoardApplyStateDocument> & Pick<BoardApplyS
 describe('committing', () => {
   test('names the commit, or the ticket whose landing holds main, and offers no Apply', () => {
     expect(ApplyPendingStateModel.pendingViewOf(applyState({ state: 'committing' }))).toEqual({
-      state: 'committing', text: 'Committing CONSTITUTION.md to main', nextStep: null, offersConstitutionText: false, offersApplyAgain: false,
+      state: 'committing', text: 'Committing forge/constitution.md to main', nextStep: null, offersConstitutionText: false, offersApplyAgain: false,
     });
     expect(ApplyPendingStateModel.pendingViewOf(applyState({ state: 'committing', ticketIdHoldingMain: '14' })).text)
       .toBe('Waiting for the merge train: 14 is landing');
@@ -37,10 +37,10 @@ describe('committing', () => {
 
 describe('held and refused', () => {
   test('a hold names the blocking files and waits for main to be clean', () => {
-    const view = ApplyPendingStateModel.pendingViewOf(applyState({ state: 'held', reason: 'dirty-checkout', blockingFiles: ['CONSTITUTION.md'] }));
+    const view = ApplyPendingStateModel.pendingViewOf(applyState({ state: 'held', reason: 'dirty-checkout', blockingFiles: ['forge/constitution.md'] }));
     expect(view).toEqual({
       state:                  'held',
-      text:                   'Main has uncommitted changes to CONSTITUTION.md.',
+      text:                   'Main has uncommitted changes to forge/constitution.md.',
       nextStep:               'The commit runs on its own once main is clean. Cancel apply to change the draft.',
       offersConstitutionText: false,
       offersApplyAgain:       false,
@@ -63,10 +63,10 @@ describe('held and refused', () => {
     expect(sentences.every((sentence) => sentence.endsWith('.'))).toBe(true);
   });
 
-  test('only a signing failure offers the text of CONSTITUTION.md; every refusal offers Apply again', () => {
+  test('only a signing failure offers the text of forge/constitution.md; every refusal offers Apply again', () => {
     const unsigned = ApplyPendingStateModel.pendingViewOf(applyState({ state: 'refused', reason: 'constitution-commit-unsigned' }));
     expect(unsigned).toMatchObject({ offersConstitutionText: true, offersApplyAgain: true });
-    expect(unsigned.nextStep).toBe('Commit this text as CONSTITUTION.md on main by hand, signed, then press Apply again.');
+    expect(unsigned.nextStep).toBe('Commit this text as forge/constitution.md on main by hand, signed, then press Apply again.');
     const moved = ApplyPendingStateModel.pendingViewOf(applyState({ state: 'refused', reason: 'constitution-moved' }));
     expect(moved).toMatchObject({ offersConstitutionText: false, offersApplyAgain: true });
   });
@@ -74,7 +74,7 @@ describe('held and refused', () => {
 
 describe('the resume summary line and Cancel apply', () => {
   test('the summary line says the state and the reason', () => {
-    expect(ApplyPendingStateModel.summaryTextOf(applyState({ state: 'committing' }))).toBe('Committing CONSTITUTION.md to main');
+    expect(ApplyPendingStateModel.summaryTextOf(applyState({ state: 'committing' }))).toBe('Committing forge/constitution.md to main');
     expect(ApplyPendingStateModel.summaryTextOf(applyState({ state: 'held', reason: 'not-on-target-branch' })))
       .toBe('Held. The main checkout is not on the main branch.');
   });

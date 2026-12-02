@@ -75,6 +75,7 @@ export const TAB_LABELS: Readonly<Record<BoardTab, string>> = {
   intake:    'Intake',
   pipeline:  'Pipeline',
   documents: 'Documents',
+  artifacts: 'Artifacts',
 };
 
 const PROGRESS_ENTRY_LABEL = 'Progress';

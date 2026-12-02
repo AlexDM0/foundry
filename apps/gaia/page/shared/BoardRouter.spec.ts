@@ -84,13 +84,13 @@ describe('the board\'s path read as a route', () => {
 });
 
 describe('the menu and the tabs shown', () => {
-  test('the menu comes in its order, and the tabs in the menu\'s order with the Progress views in its place, then the documents page', () => {
+  test('the menu comes in its order, and the tabs in the menu\'s order with the Progress views in its place, then the documents and artifacts pages', () => {
     expect(BOARD_MENU_ENTRIES).toEqual(['tickets', 'progress', 'epics', 'agents', 'questions', 'assistant', 'intake', 'pipeline']);
-    expect(BOARD_TABS).toEqual(['tickets', 'kanban', 'waves', 'gantt', 'epics', 'agents', 'questions', 'assistant', 'intake', 'pipeline', 'documents']);
+    expect(BOARD_TABS).toEqual(['tickets', 'kanban', 'waves', 'gantt', 'epics', 'agents', 'questions', 'assistant', 'intake', 'pipeline', 'documents', 'artifacts']);
   });
 
   test('Waves and Epics drop out only once the board says it has none, Waves from the Progress views too', () => {
-    expect(BoardRouter.shownTabsOf(null, null, true)).toEqual(BOARD_TABS.filter((tab) => tab !== 'documents'));
+    expect(BoardRouter.shownTabsOf(null, null, true)).toEqual(BOARD_TABS.filter((tab) => tab !== 'documents' && tab !== 'artifacts'));
     const shown = BoardRouter.shownTabsOf(false, false, null);
     expect(shown).toEqual(['tickets', 'kanban', 'gantt', 'agents', 'questions', 'assistant', 'intake']);
     expect(BoardRouter.shownMenuEntriesOf(shown)).toEqual(['tickets', 'progress', 'agents', 'questions', 'assistant', 'intake']);

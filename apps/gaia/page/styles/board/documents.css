@@ -464,9 +464,17 @@ button.board-document-anchor { cursor: pointer; }
 
 button.board-document-anchor:hover { background: var(--wash); }
 
-.board-document-anchor[data-answering] { border-color: var(--accent-edge); }
+/* Answering is a state, not a link: ink on the wash, a graphite edge and underline, no orange. */
+.board-document-anchor[data-answering] { border-color: var(--ink-4); }
 
-.board-document-anchor[data-answering] .board-document-anchor-name,
+.board-document-anchor[data-answering] .board-document-anchor-quote { background: var(--wash); }
+
+.board-document-anchor[data-answering] .board-document-anchor-name {
+  color: var(--ink);
+  text-decoration: underline solid var(--ink-4) 2px;
+  text-underline-offset: 3px;
+}
+
 .board-document-queued .board-document-anchor-name,
 .board-document-anchor-show { color: var(--link); }
 

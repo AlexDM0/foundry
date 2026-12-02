@@ -20,6 +20,7 @@
     "../src/shared/constants/Limits.ts",
     "../src/shared/constants/PageContractVersions.ts",
     "../src/shared/constants/ProductNames.ts",
+    "../src/shared/utils/ArtifactFramePolicyUtil.ts",
     "../src/shared/utils/ContractVersionUtil.ts",
     "../src/shared/utils/SystemVersionUtil.ts"
   ],
