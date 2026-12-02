@@ -1,7 +1,7 @@
 /**
- * A ticket's documents and their summary, read from the board: the refusals, who may approve or change a document, the live document agent,
- * the constitution number asked of the ticket's pipeline path, the build held on an unapproved spec or plan, and what moves the fingerprint.
- * Git counts a constitution's commits once per path and commit, and a count git could not give is asked again.
+ * A ticket's documents and their summary: the refusals, who may approve or change a document, the live agent, what a version was made from
+ * in the log, the constitution number asked, the build held on an unapproved spec or plan, and what moves the fingerprint. Git counts a
+ * constitution's commits once per path and commit, and a count git could not give is asked again.
  */
 import {
   afterEach,
@@ -11,16 +11,16 @@ import {
   test
 } from 'bun:test';
 
+import type { EditedDocuments }                            from '../../domain/tracker-model/@types/EditedDocument.ts';
+import type { LogRecord }                                  from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Pipeline }                                   from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { LoadedTicketDocumentRecord, TicketDocument } from '../../domain/tracker-model/@types/TicketDocument.ts';
 import { PipelineUtil }                                    from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import { TicketDocumentVersionUtil }                       from '../../domain/tracker-model/utils/TicketDocumentVersionUtil.ts';
 import { OperationRefusal }                                from '../../shared/OperationRefusal.ts';
 import { ticketFixture }                                   from '../../testing/BoardFixtures.ts';
 import { appliedPipelineOf }                               from '../../testing/PipelineRecordsOfPipeline.ts';
 import { GIT_CALL_SHAPES, useRecordedGit }                 from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory }  from '../../testing/ScratchWorkspace.ts';
-import { documentAgentJobFixture }                         from '../../testing/TicketDocumentFixtures.ts';
+import { documentAgentJobFixture, editedDocumentsFixture } from '../../testing/TicketDocumentFixtures.ts';
 import { testWhenGitIsRecorded }                           from '../../testing/ToolGuard.ts';
 import {
   TicketDocumentsAssembly,
@@ -35,27 +35,16 @@ const SPEC_TEXT = '# Example spec\n\n## Acceptance\n\n1. Alex Example sees the b
 const SPEC_COMMIT = '5'.repeat(40);
 const ABSENT_COMMIT = '0123456789abcdef0123456789abcdef01234567';
 
-const APPROVED_SPEC: TicketDocument = {
-  kind:     'spec',
-  versions: [{
-    number: 1, contentHash: TicketDocumentVersionUtil.contentHashOf(SPEC_TEXT), author: 'agent', jobId: 'J4', at: AT, constitutionCommit: SPEC_COMMIT
-  }],
-  approvals: [{
-    number: 1, contentHash: TicketDocumentVersionUtil.contentHashOf(SPEC_TEXT), by: 'person', at: AT, constitutionCommit: SPEC_COMMIT
-  }],
-  messages:           [],
-  proposals:          [],
-  proposalMode:       'ask-first',
-  nextMessageNumber:  1,
-  nextCommentNumber:  1,
-  nextProposalNumber: 1,
-};
+const LOADED_RECORD: EditedDocuments = editedDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT], approvals: [1] }]);
 
-const LOADED_RECORD: LoadedTicketDocumentRecord = {
-  record: {
-    version: 1, ticketId: '004', openedAt: AT, documents: [APPROVED_SPEC]
+/** The spec agent's hand-over of version 1, made from the main line at `SPEC_COMMIT`. */
+const SPEC_HANDED_OVER: LogRecord = {
+  at:       AT,
+  kind:     'artifact-handed-over',
+  ticketId: '004',
+  fields:   {
+    jobId: 'J4', runIdentity: 'J4/1', rowId: 'spec', stored: ['spec.md'], withdrawn: [], madeFrom: { files: [], mainCommit: SPEC_COMMIT }
   },
-  textOfContentHash: { [TicketDocumentVersionUtil.contentHashOf(SPEC_TEXT)]: SPEC_TEXT },
 };
 
 function pipelineWith(changes: Partial<Pipeline>): Pipeline {
@@ -76,7 +65,8 @@ function countingConstitutionNumbers(): ConstitutionNumbers & { asked: [string, 
 function sourceWith(changes: Partial<TicketDocumentsSource>): TicketDocumentsSource {
   return {
     ticket:                  ticketFixture({ id: '004', status: 'draft' }),
-    loadedRecord:            LOADED_RECORD,
+    documents:               LOADED_RECORD,
+    logRecords:              [SPEC_HANDED_OVER],
     pipeline:                null,
     trackedConstitutionPath: null,
     jobs:                    [],
@@ -97,8 +87,8 @@ function refusalOf(attempt: () => unknown): unknown {
 }
 
 describe('TicketDocumentsAssembly.ticketDocumentsOf', () => {
-  test('a ticket with no documents record is refused ticket-has-no-documents', () => {
-    expect(refusalOf(() => TicketDocumentsAssembly.ticketDocumentsOf(sourceWith({ loadedRecord: null }))))
+  test('a ticket whose documents are not opened is refused ticket-has-no-documents', () => {
+    expect(refusalOf(() => TicketDocumentsAssembly.ticketDocumentsOf(sourceWith({ documents: null }))))
       .toEqual({ kind: 'board-refusal', boardRefusal: { reason: 'ticket-has-no-documents', ticketId: '004' } });
   });
 
@@ -144,7 +134,7 @@ describe('TicketDocumentsAssembly.documentsSummaryOf', () => {
     expect(TicketDocumentsAssembly.documentsSummaryOf(committed.frontmatter, LOADED_RECORD)?.buildHeld).toBe(true);
   });
 
-  test('a ticket that is not committed is never held, and a ticket with no record has no summary', () => {
+  test('a ticket that is not committed is never held, and a ticket whose documents are not opened has no summary', () => {
     expect(TicketDocumentsAssembly.documentsSummaryOf(ticketFixture({ id: '004', status: 'draft' }).frontmatter, LOADED_RECORD)).toEqual({
       spec:      { standing: 'approved', headNumber: 1, approvedNumber: 1 },
       plan:      { standing: 'unwritten', headNumber: null, approvedNumber: null },
@@ -156,7 +146,7 @@ describe('TicketDocumentsAssembly.documentsSummaryOf', () => {
 
 describe('TicketDocumentsAssembly.fingerprintsOf', () => {
   const sourceOf = (overrides: Partial<TicketDocumentsFingerprintSource> = {}): TicketDocumentsFingerprintSource => ({
-    loadedRecords: [LOADED_RECORD], tickets: [ticketFixture({ id: '004', status: 'committed' })], pipeline: null, jobs: [], ...overrides
+    everyEditedDocuments: [LOADED_RECORD], tickets: [ticketFixture({ id: '004', status: 'committed' })], pipeline: null, jobs: [], ...overrides
   });
 
   test('moves when what is served moves outside the record: the ticket picked up, a review switched off, an agent launched', () => {
@@ -169,21 +159,17 @@ describe('TicketDocumentsAssembly.fingerprintsOf', () => {
     expect(TicketDocumentsAssembly.fingerprintsOf(sourceOf()).get('004')).toBe(before);
   });
 
-  test('keys each record by its ticket, and its fingerprint moves with the record', () => {
+  test('keys each ticket\'s documents by the ticket, and its fingerprint moves with their session', () => {
     const before = TicketDocumentsAssembly.fingerprintsOf(sourceOf());
-    const withMessage: LoadedTicketDocumentRecord = {
-      ...LOADED_RECORD,
-      record: {
-        ...LOADED_RECORD.record,
-        documents: [{
-          ...APPROVED_SPEC,
-          messages: [{
-            messageId: 'M1', text: 'Name the total.', from: 'person', state: 'queued', queuedAt: AT
-          }]
-        }]
-      },
-    };
-    const after = TicketDocumentsAssembly.fingerprintsOf(sourceOf({ loadedRecords: [withMessage] }));
+    const withMessage = editedDocumentsFixture('004', [{
+      kind:      'spec',
+      texts:     [SPEC_TEXT],
+      approvals: [1],
+      messages:  [{
+        messageId: 'M1', text: 'Name the total.', from: 'person', state: 'queued', queuedAt: AT
+      }],
+    }]);
+    const after = TicketDocumentsAssembly.fingerprintsOf(sourceOf({ everyEditedDocuments: [withMessage] }));
     expect([...before.keys()]).toEqual(['004']);
     expect(after.get('004')).not.toBe(before.get('004'));
   });

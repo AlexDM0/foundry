@@ -12,7 +12,7 @@ import type { RecordAllocation }                     from '../services/tracker/B
 const FIXTURE_TRACKER_DIRECTORY = '/example-agency/storefront/.agent-progress';
 
 export const NO_UNREADABLE_RECORDS: UnreadableRecords = {
-  tickets: [], epics: [], drafts: [], ticketDocuments: []
+  tickets: [], epics: [], drafts: [], artifactSessions: []
 };
 
 function nextFreeTicketNumberOf(board: Board): number {

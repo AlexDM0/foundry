@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { CommentAnchor, DocumentProposal }                 from '../../domain/tracker-model/@types/TicketDocument.ts';
+import type { CommentAnchor, DocumentProposal }                 from '../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
 import { boardFixture, ticketFixture }                          from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
@@ -13,7 +13,7 @@ import {
   documentAgentJobFixture,
   documentMessageFixture,
   SNAPSHOT_COMMIT_FIXTURE,
-  ticketDocumentRecordFixture
+  ticketDocumentsFixture
 } from '../../testing/TicketDocumentFixtures.ts';
 import { ControlService }       from '../control/ControlService.ts';
 import { workspacePathsFor }    from '../tracker/Workspace.ts';
@@ -129,8 +129,8 @@ describe('the answer to the agent\'s question', () => {
 
   test('hands the agent the id that its edit names in `answers`, and `document propose` takes it', () => {
     const fixture = boardFixture({
-      tickets:               [ticketFixture({ id: '004', status: 'draft' })],
-      ticketDocumentRecords: [ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: ['# Basket\n\nThe basket keeps its items.\n'] }])],
+      tickets:         [ticketFixture({ id: '004', status: 'draft' })],
+      ticketDocuments: [ticketDocumentsFixture('004', [{ kind: 'spec', texts: ['# Basket\n\nThe basket keeps its items.\n'] }])],
     });
     fixture.progress.jobs = [documentAgentJobFixture('004', 'spec')];
     apply(fixture, {
@@ -142,7 +142,7 @@ describe('the answer to the agent\'s question', () => {
       options:  [{ label: 'Per viewer' }, { label: 'Per forge' }],
     });
     fixture.board.answerDecisionInForm('E1', { form: 'letters', choices: ['a'] }, ANSWERED_AT);
-    const answer = fixture.board.ticketDocuments().documentOf('004', 'spec')?.messages[0];
+    const answer = fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.messages[0];
     if (answer === undefined) throw new Error('The answer reached no message.');
     const { messageId } = DocumentAgentWording.messagePayloadOf(answer, 'spec', 1);
 

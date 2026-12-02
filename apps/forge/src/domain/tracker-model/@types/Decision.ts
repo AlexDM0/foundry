@@ -2,9 +2,10 @@
  * A question for the user, stored in progress.json while it is open so it survives a reboot and is answered from anywhere; the first
  * answer wins. An answered or withdrawn decision leaves the board in that hold and lives on in the log.
  */
-import type { JobRole }                           from './Job.ts';
-import type { OptionConsequences }                from './OptionConsequences.ts';
-import type { CommentAnchor, TicketDocumentKind } from './TicketDocument.ts';
+import type { CommentAnchor }      from './ArtifactSession.ts';
+import type { TicketDocumentKind } from './EditedDocument.ts';
+import type { JobRole }            from './Job.ts';
+import type { OptionConsequences } from './OptionConsequences.ts';
 
 export type DecisionKind =
   | 'agent-question'

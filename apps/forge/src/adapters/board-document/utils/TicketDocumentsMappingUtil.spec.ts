@@ -1,13 +1,14 @@
 /**
- * A ticket's documents record against the contract's documents: every field is named, so a key the record gains reaches no reader; an
- * open proposal covers the lines its edits stand on at the head; and a plan approved on an older spec names the spec lines changed since.
+ * A ticket's spec and plan against the contract's documents: every field is named, so a key the model gains reaches no reader; what a
+ * version and an approval were made from comes from the run's hand-over; an open proposal covers the lines its edits stand on at the head;
+ * and a plan written for an older spec names the spec lines changed since.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { DocumentProposal, LoadedTicketDocumentRecord, TicketDocument } from '../../../domain/tracker-model/@types/TicketDocument.ts';
-import { TicketDocumentVersionUtil }                                         from '../../../domain/tracker-model/utils/TicketDocumentVersionUtil.ts';
-import type { EffectReading }                                                from '../../../shared/@types/EffectReading.ts';
-import { TicketDocumentsMappingUtil }                                        from './TicketDocumentsMappingUtil.ts';
+import type { DocumentProposal }                                 from '../../../domain/tracker-model/@types/ArtifactSession.ts';
+import type { DocumentVersion, EditedDocument, EditedDocuments } from '../../../domain/tracker-model/@types/EditedDocument.ts';
+import type { EffectReading }                                    from '../../../shared/@types/EffectReading.ts';
+import { TicketDocumentsMappingUtil, type VersionMadeFrom }      from './TicketDocumentsMappingUtil.ts';
 
 const AT = '2026-11-24T10:00:00.000Z';
 const SPEC_FIVE = '# Example spec\n\n## Outcome\n\nAlex Example sees the basket.\n\n## Acceptance\n\n1. The basket shows.\n';
@@ -16,8 +17,9 @@ const PLAN_ONE = '# Plan\n\n1. Add the basket page.\n2. Add the total.\n3. Test 
 const PLAN_TWO = '# Plan\n\nRead the spec first.\n\n1. Add the basket page.\n2. Add the total.\n3. Test the page.\n';
 const UNKNOWN_KEY = { addedLater: 'a key no mapper names' };
 
+/** The model compares versions as strings, so a stand-in names each text. */
 function hashOf(text: string): string {
-  return TicketDocumentVersionUtil.contentHashOf(text);
+  return `version of ${text}`;
 }
 
 function proposalOf(changes: Partial<DocumentProposal>): DocumentProposal {
@@ -35,11 +37,13 @@ function proposalOf(changes: Partial<DocumentProposal>): DocumentProposal {
   };
 }
 
-const SPEC: TicketDocument = {
-  kind:     'spec',
-  versions: [
+const SPEC: EditedDocument = {
+  kind:       'spec',
+  fileName:   'spec.md',
+  reviewIsOn: true,
+  versions:   [
     {
-      number: 5, contentHash: hashOf(SPEC_FIVE), author: 'agent', jobId: 'J4', at: AT, constitutionCommit: 'c0ffee5', ...UNKNOWN_KEY
+      number: 5, contentHash: hashOf(SPEC_FIVE), author: 'agent', jobId: 'J4', at: AT, ...UNKNOWN_KEY
     },
     {
       number: 6, contentHash: hashOf(SPEC_SIX), author: 'person', at: AT
@@ -47,90 +51,97 @@ const SPEC: TicketDocument = {
   ],
   approvals: [
     {
-      number: 5, contentHash: hashOf(SPEC_FIVE), by: 'person', at: AT, constitutionCommit: 'c0ffee5'
+      number: 5, contentHash: hashOf(SPEC_FIVE), by: 'person', at: AT
     },
     {
-      number: 6, contentHash: hashOf(SPEC_SIX), by: 'person', at: AT, constitutionCommit: 'c0ffee6'
+      number: 6, contentHash: hashOf(SPEC_SIX), by: 'person', at: AT
     },
   ],
-  messages: [
-    {
-      messageId:     'M1',
-      commentNumber: 1,
-      anchor:        {
-        view:             'preview',
-        versionNumber:    5,
-        lines:            { from: 5, to: 5 },
-        columns:          { from: 1, to: 12 },
-        sectionPath:      ['Outcome'],
-        quote:            'Alex Example',
-        surroundingLines: { from: 3, to: 7 },
-        diagram:          {
-          lines: { from: 5, to: 5 }, diagramKind: 'flowchart', nodeId: 'basket', nodeLabel: 'Basket'
+  session: {
+    messages: [
+      {
+        messageId:     'M1',
+        commentNumber: 1,
+        anchor:        {
+          view:             'preview',
+          versionNumber:    5,
+          lines:            { from: 5, to: 5 },
+          columns:          { from: 1, to: 12 },
+          sectionPath:      ['Outcome'],
+          quote:            'Alex Example',
+          surroundingLines: { from: 3, to: 7 },
+          diagram:          {
+            lines: { from: 5, to: 5 }, diagramKind: 'flowchart', nodeId: 'basket', nodeLabel: 'Basket'
+          },
         },
+        placement:      { from: 5, to: 5 },
+        text:           'Name the total too.',
+        from:           'person',
+        state:          'applied',
+        queuedAt:       AT,
+        deliveryNumber: 1,
+        agentTurn:      2,
+        ...UNKNOWN_KEY,
       },
-      placement:      { from: 5, to: 5 },
-      text:           'Name the total too.',
-      from:           'person',
-      state:          'applied',
-      queuedAt:       AT,
-      deliveryNumber: 1,
-      agentTurn:      2,
-      ...UNKNOWN_KEY,
-    },
-    {
-      messageId: 'M2', orphaned: true, text: 'The page reads the basket.', from: 'board', state: 'queued', queuedAt: AT
-    },
-  ],
-  proposals:          [],
-  proposalMode:       'auto-apply',
-  nextMessageNumber:  3,
-  nextCommentNumber:  2,
-  nextProposalNumber: 1,
+      {
+        messageId: 'M2', orphaned: true, text: 'The page reads the basket.', from: 'board', state: 'queued', queuedAt: AT
+      },
+    ],
+    proposals:          [],
+    proposalMode:       'auto-apply',
+    nextMessageNumber:  3,
+    nextCommentNumber:  2,
+    nextProposalNumber: 1,
+  },
 };
 
-const PLAN: TicketDocument = {
-  kind:     'plan',
-  versions: [
+const PLAN: EditedDocument = {
+  kind:       'plan',
+  fileName:   'plan.md',
+  reviewIsOn: false,
+  versions:   [
     {
-      number: 1, contentHash: hashOf(PLAN_ONE), author: 'agent', jobId: 'J7', at: AT, constitutionCommit: 'c0ffee5'
+      number: 1, contentHash: hashOf(PLAN_ONE), author: 'agent', jobId: 'J7', at: AT
     },
     {
       number: 2, contentHash: hashOf(PLAN_TWO), author: 'person', at: AT
     },
   ],
   approvals: [{
-    number: 2, contentHash: hashOf(PLAN_TWO), by: 'person', at: AT, constitutionCommit: 'c0ffee5', onSpecNumber: 5, onSpecContentHash: hashOf(SPEC_FIVE)
+    number: 2, contentHash: hashOf(PLAN_TWO), by: 'person', at: AT
   }],
-  messages:  [],
-  proposals: [
-    proposalOf({ proposalId: 'P1', answersMessageId: 'M1', forSpecNumber: 6 }),
-    proposalOf({
-      proposalId: 'P2',
-      baseNumber: 2,
-      edits:      [{
-        fromLine: 3, toLine: 2, originalLines: [], replacementLines: ['Read the constitution.']
-      }]
-    }),
-    proposalOf({
-      proposalId: 'P3',
-      edits:      [{
-        fromLine: 2, toLine: 2, originalLines: ['1. Add the basket page.'], replacementLines: ['1. Add the basket.']
-      }]
-    }),
-    proposalOf({ proposalId: 'P4', state: 'applied', appliedNumber: 2 }),
-  ],
-  proposalMode:       'ask-first',
-  readyAtNumber:      2,
-  nextMessageNumber:  1,
-  nextCommentNumber:  1,
-  nextProposalNumber: 5,
+  session: {
+    messages:  [],
+    proposals: [
+      proposalOf({ proposalId: 'P1', answersMessageId: 'M1', forSpecNumber: 6 }),
+      proposalOf({
+        proposalId: 'P2',
+        baseNumber: 2,
+        edits:      [{
+          fromLine: 3, toLine: 2, originalLines: [], replacementLines: ['Read the constitution.']
+        }]
+      }),
+      proposalOf({
+        proposalId: 'P3',
+        edits:      [{
+          fromLine: 2, toLine: 2, originalLines: ['1. Add the basket page.'], replacementLines: ['1. Add the basket.']
+        }]
+      }),
+      proposalOf({
+        proposalId: 'P4', state: 'applied', appliedNumber: 2, forSpecNumber: 5
+      }),
+    ],
+    proposalMode:       'ask-first',
+    readyAtNumber:      2,
+    nextMessageNumber:  1,
+    nextCommentNumber:  1,
+    nextProposalNumber: 5,
+  },
 };
 
-const LOADED_RECORD: LoadedTicketDocumentRecord = {
-  record: {
-    version: 1, ticketId: '004', openedAt: AT, documents: [PLAN, SPEC]
-  },
+const LOADED_RECORD: EditedDocuments = {
+  ticketId:          '004',
+  documents:         [PLAN, SPEC],
   textOfContentHash: {
     [hashOf(SPEC_FIVE)]: SPEC_FIVE, [hashOf(SPEC_SIX)]: SPEC_SIX, [hashOf(PLAN_ONE)]: PLAN_ONE, [hashOf(PLAN_TWO)]: PLAN_TWO
   },
@@ -155,10 +166,17 @@ const EFFECT_READING: EffectReading = {
 
 const CONSTITUTION_NUMBER_OF_COMMIT: Readonly<Record<string, number>> = { c0ffee5: 3, c0ffee6: 4 };
 
-function documentsOf(loadedRecord: LoadedTicketDocumentRecord, effectReadings: readonly EffectReading[] = [EFFECT_READING]) {
+/** What each version was made from, as the runs' hand-overs say: a plan version names the spec version its run read. */
+function madeFromOf(document: Readonly<EditedDocument>, version: Readonly<DocumentVersion>): VersionMadeFrom {
+  if (document.kind === 'spec') return { constitutionCommit: version.number === 5 ? 'c0ffee5' : 'c0ffee6', onSpec: null };
+  return { constitutionCommit: 'c0ffee5', onSpec: { number: 5, contentHash: hashOf(SPEC_FIVE) } };
+}
+
+function documentsOf(documents: EditedDocuments, effectReadings: readonly EffectReading[] = [EFFECT_READING]) {
   const askedCommits: string[] = [];
   const document = TicketDocumentsMappingUtil.ticketDocumentsOf({
-    loadedRecord,
+    documents,
+    madeFromOf,
     factsOf:              (kind) => ({ reviewer: kind === 'spec' ? 'person' : 'pipeline', editable: kind === 'spec', agentJobId: kind === 'plan' ? 'J7' : null }),
     effectReadings,
     constitutionNumberOf: (commit) => {
@@ -255,7 +273,7 @@ describe('TicketDocumentsMappingUtil.ticketDocumentsOf', () => {
     });
   });
 
-  test('a key the record gains reaches no reader', () => {
+  test('a key the model gains reaches no reader', () => {
     expect(JSON.stringify(document)).not.toContain('addedLater');
   });
 
@@ -263,7 +281,7 @@ describe('TicketDocumentsMappingUtil.ticketDocumentsOf', () => {
     expect([...new Set(askedCommits)].sort()).toEqual(['c0ffee5', 'c0ffee6']);
   });
 
-  test('a plan approved on an older spec is out of date, with the spec version it was approved on, the spec\'s head and the lines changed', () => {
+  test('a plan written for an older spec is out of date, with the spec version it was written for, the spec\'s head and the lines changed', () => {
     expect(plan?.standing).toBe('out-of-date');
     expect(plan?.outOfDate).toEqual({
       approvedOnSpecNumber: 5,
@@ -323,8 +341,8 @@ describe('TicketDocumentsMappingUtil.ticketDocumentsOf', () => {
     }]);
   });
 
-  test('a document the record does not hold yet reads unwritten, with no head and empty Markdown', () => {
-    const specOnly = documentsOf({ ...LOADED_RECORD, record: { ...LOADED_RECORD.record, documents: [SPEC] } }, []).document;
+  test('a document the ticket\'s steps name no file for reads unwritten, with no head and empty Markdown', () => {
+    const specOnly = documentsOf({ ...LOADED_RECORD, documents: [SPEC] }, []).document;
     expect(specOnly.documents[1]).toEqual({
       document:        'plan',
       standing:        'unwritten',
@@ -355,7 +373,7 @@ describe('TicketDocumentsMappingUtil.documentsSummaryOf', () => {
   });
 
   test('a document with no version has null numbers', () => {
-    const specOnly = { ...LOADED_RECORD, record: { ...LOADED_RECORD.record, documents: [SPEC] } };
+    const specOnly = { ...LOADED_RECORD, documents: [SPEC] };
     expect(TicketDocumentsMappingUtil.documentsSummaryOf(specOnly, false).plan).toEqual({ standing: 'unwritten', headNumber: null, approvedNumber: null });
   });
 });

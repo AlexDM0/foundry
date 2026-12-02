@@ -10,6 +10,7 @@ import { BOARD_CONSTITUTION_PATH }                            from '../shared/co
 import { boardFixture, ticketFixture }                        from './BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT } from './ExamplePipelineAgent.ts';
 import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen }            from './GreenQueue.ts';
+import { versionOfTextFixture }                               from './TicketDocumentFixtures.ts';
 
 /** The sha256 of an obviously synthetic picture: the Board stores the id as given and never reads the store. */
 const EXAMPLE_PICTURE_ID = 'a'.repeat(64);
@@ -20,10 +21,18 @@ const EXAMPLE_PICTURE_ID = 'a'.repeat(64);
  */
 function everyTicketDocumentRecordOf(at: string): LogRecord[] {
   const draft = ticketFixture({ id: '004', status: 'draft' });
-  const { board, records } = boardFixture({ tickets: [draft], pipeline: { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' } });
+  const { board, records } = boardFixture({
+    tickets:              [draft],
+    pipeline:             { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' },
+    ticketRecordReadings: new Map([['004', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '004', entries: [] } }]]),
+  });
   const judges = {
     bodyGapsOf:       () => [],
     conflictNoticeOf: () => 'Example conflict notice',
+    versionOfText:    (text: string) => {
+      const content = new TextEncoder().encode(text);
+      return { contentHash: versionOfTextFixture(text), content };
+    },
   };
   const documents = board.ticketDocuments();
   documents.open('004', at);
@@ -35,9 +44,12 @@ function everyTicketDocumentRecordOf(at: string): LogRecord[] {
       fromLine: 1, toLine: 1, originalLines: ['## Acceptance'], replacementLines: ['## Acceptance items']
     }],
     summary: 'Rename'
-  }, 'c1', judges, at);
+  }, judges, at);
   documents.discardProposal('004', 'spec', 'P1', at);
-  documents.approve('004', 'spec', 1, 'c1', judges, at);
+  documents.approve('004', 'spec', 1, judges, at);
+  board.logArtifactHandOver('004', {
+    jobId: 'J4', runIdentity: 'J4/1', rowId: 'spec', stored: ['spec.md'], withdrawn: [], madeFrom: { files: [], mainCommit: 'c1' }
+  }, at);
   documents.setProposalMode('004', 'plan', 'auto-apply', at);
   return [
     ...records,

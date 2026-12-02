@@ -3,6 +3,7 @@
  * and re-reviews it runs, its switches, each agent step's model and effort, and the hashes that say whether a green still holds. `null` is no
  * pipeline applied, read as it always was: no gates set and every default.
  */
+import type { TicketDocumentKind }                        from '../@types/EditedDocument.ts';
 import { GATE_PHASES, type GatePhase, type GateRunStamp } from '../@types/GatePhase.ts';
 import type {
   AgentStep,
@@ -20,7 +21,6 @@ import type {
 } from '../@types/Pipeline.ts';
 import { BOARD_SETTINGS_FORMAT_VERSION }                      from '../@types/Pipeline.ts';
 import type { AppliedPipelineReading, StoredPipelineRecords } from '../@types/PipelineRecordReadings.ts';
-import type { TicketDocumentKind }                            from '../@types/TicketDocument.ts';
 import type { TrackMergeKind }                                from '../@types/Track.ts';
 import { DEFAULT_APPROVALS }                                  from '../constants/PipelineDefaults.ts';
 import { TRACK_MERGE_REVIEW }                                 from '../constants/TrackFields.ts';

@@ -2,7 +2,7 @@
  * A comment anchor on a ticket document that forge makes itself, as a page makes one on lines chosen in Code: the lines, the headings above
  * them and the lines around them, with no quote. A copy carries every field the anchor has, and no other.
  */
-import type { CommentAnchor, LineRange } from '../@types/TicketDocument.ts';
+import type { CommentAnchor, LineRange } from '../@types/ArtifactSession.ts';
 
 const SURROUNDING_LINE_COUNT = 2;
 

@@ -12,8 +12,9 @@ import { SeenHeadIngestion }                                                    
 import { createSeenHeadWriter }                                                           from '../../adapters/seen-head/SeenHeadWriter.ts';
 import { SnapshotStartIngestion, type SnapshotStart }                                     from '../../adapters/snapshot-start/SnapshotStartIngestion.ts';
 import { createSnapshotStartWriter }                                                      from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
+import type { DocumentMessage }                                                           from '../../domain/tracker-model/@types/ArtifactSession.ts';
+import type { EditedDocument, TicketDocumentKind }                                        from '../../domain/tracker-model/@types/EditedDocument.ts';
 import type { Job }                                                                       from '../../domain/tracker-model/@types/Job.ts';
-import type { DocumentMessage, TicketDocument, TicketDocumentKind }                       from '../../domain/tracker-model/@types/TicketDocument.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
 import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }                                         from '../../domain/tracker-model/constants/Statuses.ts';
 import { DocumentAgentJobUtil }                                                           from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
@@ -94,12 +95,12 @@ function snapshotIsDirty(snapshot: string): boolean {
   return status === null || !GitProcess.succeeded(status) || status.standardOutput.trim() !== '';
 }
 
-function documentOf(board: Board, job: Readonly<Job>): Readonly<TicketDocument> | null {
+function documentOf(board: Board, job: Readonly<Job>): Readonly<EditedDocument> | null {
   return board.ticketDocuments().documentOf(job.ticketIds[0] ?? '', documentOfJob(job));
 }
 
-function newestDeliveryNumberOf(document: Readonly<TicketDocument> | null): number {
-  return Math.max(0, ...(document?.messages ?? []).map((message) => message.deliveryNumber ?? 0));
+function newestDeliveryNumberOf(document: Readonly<EditedDocument> | null): number {
+  return Math.max(0, ...(document?.session.messages ?? []).map((message) => message.deliveryNumber ?? 0));
 }
 
 /**
@@ -140,7 +141,7 @@ function noteLaunch(trackerDirectory: string, board: Board, job: Readonly<Job>):
   writeSeenHead(jobFolder, document);
 }
 
-function writeSeenHead(jobFolder: string, document: Readonly<TicketDocument> | null): void {
+function writeSeenHead(jobFolder: string, document: Readonly<EditedDocument> | null): void {
   createSeenHeadWriter(join(jobFolder, SEEN_HEAD_FILE)).write(document === null ? null : TicketDocumentVersionUtil.headOf(document)?.contentHash ?? null);
 }
 
@@ -212,8 +213,8 @@ function takenDeliveriesOf(jobFolder: string): { deliveryNumber: number; instanc
 }
 
 /** The messages delivered to this job, in delivery order. */
-function deliveredMessagesOf(document: Readonly<TicketDocument> | null, deliveryBase: number): Readonly<DocumentMessage>[] {
-  return (document?.messages ?? [])
+function deliveredMessagesOf(document: Readonly<EditedDocument> | null, deliveryBase: number): Readonly<DocumentMessage>[] {
+  return (document?.session.messages ?? [])
     .filter((message) => message.deliveryNumber !== undefined && message.deliveryNumber > deliveryBase)
     .sort((a, b) => (a.deliveryNumber ?? 0) - (b.deliveryNumber ?? 0));
 }
@@ -262,7 +263,7 @@ function documentIsDone(board: Board, job: Readonly<Job>): boolean {
   const document = documentOf(board, job);
   if (document === null) return false;
   const standing = board.ticketDocuments().standingOf(ticketId, documentOfJob(job));
-  return standing === 'approved' && !document.proposals.some((proposal) => proposal.state === 'proposed');
+  return standing === 'approved' && !document.session.proposals.some((proposal) => proposal.state === 'proposed');
 }
 
 /** The k-th message delivered to the job opens its turn k + 1: its first message is turn 1. */

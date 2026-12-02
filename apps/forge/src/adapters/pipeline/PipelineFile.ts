@@ -5,7 +5,8 @@
  */
 import { posix, win32 } from 'node:path';
 
-import type { GatePhase }   from '../../domain/tracker-model/@types/GatePhase.ts';
+import { TICKET_DOCUMENT_KINDS, type TicketDocumentKind } from '../../domain/tracker-model/@types/EditedDocument.ts';
+import type { GatePhase }                                 from '../../domain/tracker-model/@types/GatePhase.ts';
 import {
   type AgentStep,
   type AgentStepSettings,
@@ -52,8 +53,7 @@ import {
   TICKET_WRITING_ROUTES,
   type TicketWritingRoute
 } from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineProblem }                           from '../../domain/tracker-model/@types/PipelineProblem.ts';
-import { TICKET_DOCUMENT_KINDS, type TicketDocumentKind } from '../../domain/tracker-model/@types/TicketDocument.ts';
+import type { PipelineProblem }    from '../../domain/tracker-model/@types/PipelineProblem.ts';
 import {
   DEFAULT_DOCUMENTS_OF_ROLE,
   type DocumentReadingRole,

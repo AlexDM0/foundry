@@ -29,7 +29,7 @@ export interface PagePayloadInput {
   /** Absent reads as no open draft. */
   draftRequests?:    PageDraftRequest[];
   /** Where a ticket with documents keeps its spec, whose approved head holds its Acceptance items; absent reads as no ticket with documents. */
-  documentRecords?:  Pick<Board, 'ticketDocumentRecordOf'> & Partial<Pick<Board, 'waiversOfTicket'>>;
+  documentRecords?:  Pick<Board, 'editedDocumentsOf'> & Partial<Pick<Board, 'waiversOfTicket'>>;
 }
 
 export interface AssembledPagePayload {
@@ -59,7 +59,7 @@ function pageLimits(): PagePayload['limits'] {
 
 /** A ticket with documents takes its Acceptance items from its approved spec; any other from its body. */
 function acceptanceSourceOf(ticket: Readonly<Ticket>, documentRecords: PagePayloadInput['documentRecords']): string {
-  const loadedRecord = documentRecords?.ticketDocumentRecordOf(ticket.frontmatter.id) ?? null;
+  const loadedRecord = documentRecords?.editedDocumentsOf(ticket.frontmatter.id) ?? null;
   return loadedRecord === null ? ticket.request : TicketDocumentReadingUtil.approvedHeadOf(loadedRecord, 'spec')?.text ?? '';
 }
 

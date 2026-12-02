@@ -12,15 +12,17 @@ import {
 } from 'bun:test';
 
 import { writeHatchRequest }                                 from '../../src/adapters/hatch/HatchFolder.ts';
+import type { EditedDocument }                               from '../../src/domain/tracker-model/@types/EditedDocument.ts';
 import type { Job }                                          from '../../src/domain/tracker-model/@types/Job.ts';
-import type { TicketDocument, TicketDocumentRecord }         from '../../src/domain/tracker-model/@types/TicketDocument.ts';
+import { installedArtifactStoragesFor }                      from '../../src/services/artifact-storage/InstalledArtifactStorages.ts';
 import { ControlService }                                    from '../../src/services/control/ControlService.ts';
 import type { DrivePass }                                    from '../../src/services/hephaestus/DrivePass.ts';
 import { HatchInbox }                                        from '../../src/services/hephaestus/HatchInbox.ts';
 import { jobFolderIn }                                       from '../../src/services/hephaestus/HephaestusFiles.ts';
 import type { BoardTransaction }                             from '../../src/services/tracker/BoardTransaction.ts';
-import { ticketDocumentRecordPathOf }                        from '../../src/services/tracker/TicketDocumentStore.ts';
-import { writeTracker }                                      from '../../src/services/tracker/TrackerPipeline.ts';
+import { readingBoardWithTicketsOf }                         from '../../src/services/tracker/DocumentTextReads.ts';
+import { ticketArtifactsOfContents, writeTracker }           from '../../src/services/tracker/TrackerPipeline.ts';
+import { requireTracker }                                    from '../../src/services/tracker/TrackerReader.ts';
 import { requireWorkspace }                                  from '../../src/services/tracker/Workspace.ts';
 import { createScratchDrivePass }                            from '../../src/testing/DrivePassHarness.ts';
 import { ECHOED_CONTROL_CONTEXT }                            from '../../src/testing/EchoedControlContext.ts';
@@ -33,6 +35,7 @@ import { useRecordedGit }                                    from '../../src/tes
 import { RECORDED_FLOW_MAIN_LINE }                           from '../../src/testing/RecordedGitFlow.ts';
 import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
 import { createScratchDirectory, removeScratchDirectory }    from '../../src/testing/ScratchWorkspace.ts';
+import { applySpecThenPlanRoute }                            from '../../src/testing/StoredPipelineRecords.ts';
 import { childFilesIn, talosChildReadingsWith }              from '../../src/testing/TalosChildReadings.ts';
 import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
 import { waitUntil }                                         from '../../src/testing/WaitUntil.ts';
@@ -100,10 +103,13 @@ function requireDocumentAgentJob(): Job {
   return job;
 }
 
-function specOf(ticketId: string): TicketDocument {
-  const record = JSON.parse(readFileSync(ticketDocumentRecordPathOf(requireWorkspace(repositoryDirectory), ticketId), 'utf8')) as TicketDocumentRecord;
-  const spec = record.documents.find((document) => document.kind === 'spec');
-  if (spec === undefined) throw new Error(`the record of #${ticketId} holds no spec`);
+/** The spec as a Board reads it from the stored session and the ticket's record through the storage port. */
+async function specOf(ticketId: string): Promise<Readonly<EditedDocument>> {
+  const workspace = requireWorkspace(repositoryDirectory);
+  const contents = requireTracker(workspace);
+  const board = await readingBoardWithTicketsOf(contents, ticketArtifactsOfContents(installedArtifactStoragesFor(workspace), contents), [ticketId]);
+  const spec = board.ticketDocuments().documentOf(ticketId, 'spec');
+  if (spec === null) throw new Error(`#${ticketId} holds no spec`);
   return spec;
 }
 
@@ -155,6 +161,7 @@ function startDrivePass(agentAdapter: ReturnType<typeof fakeAgentAdapter>): void
 /** A draft ticket whose spec and plan open, both unwritten. */
 async function draftWithOpenDocuments(): Promise<string> {
   await run(['gate', 'none']);
+  applySpecThenPlanRoute(requireWorkspace(repositoryDirectory));
   await run(['unpause']);
   const ticketId = filedTicketIdOf(await run(['ticket', 'add', 'Show the basket total', '--type', 'ticket']));
   await changeBoard((change) => change.board.ticketDocuments().open(ticketId, SPEC_STAMP));
@@ -201,9 +208,9 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a spec agent', () => {
     await untilPassesReach('the spec agent\'s first version and its wait', () => documentAgentJob()?.state === 'awaiting-answer');
     const firstJob = requireDocumentAgentJob();
     expect([firstJob.role, firstJob.ticketIds, firstJob.childInstance]).toEqual(['spec-agent', [ticketId], 1]);
-    expect(specOf(ticketId).versions).toEqual([expect.objectContaining({
-      number: 1, author: 'agent', jobId: firstJob.id, constitutionCommit: expect.stringMatching(OBJECT_ID_PATTERN)
-    })]);
+    expect((await specOf(ticketId)).versions).toEqual([expect.objectContaining({ number: 1, author: 'agent', jobId: firstJob.id })]);
+    const handOver = storedLogTextOf(repositoryDirectory).split('\n').find((line) => line.includes('"artifact-handed-over"')) ?? '';
+    expect(JSON.parse(handOver)).toMatchObject({ fields: { jobId: firstJob.id, stored: ['spec.md'], madeFrom: { mainCommit: expect.stringMatching(OBJECT_ID_PATTERN) } } });
     expect(storedLogTextOf(repositoryDirectory)).not.toContain('document-snapshot-touched');
 
     await changeBoard((change) => change.board.ticketDocuments().comment(ticketId, 'spec', null, 'Name the currency.', SPEC_STAMP));
@@ -212,11 +219,11 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a spec agent', () => {
       return job?.childInstance === 2 && job.state === 'awaiting-answer';
     });
     expect(requireDocumentAgentJob().id).toBe(firstJob.id);
-    const spec = specOf(ticketId);
-    expect(spec.messages).toEqual([expect.objectContaining({
+    const spec = await specOf(ticketId);
+    expect(spec.session.messages).toEqual([expect.objectContaining({
       messageId: 'M1', state: 'sent', deliveryNumber: 1, agentTurn: 2
     })]);
-    expect(spec.proposals.map((proposal) => [proposal.proposalId, proposal.state])).toEqual([['P1', 'applied'], ['P2', 'proposed']]);
+    expect(spec.session.proposals.map((proposal) => [proposal.proposalId, proposal.state])).toEqual([['P1', 'applied'], ['P2', 'proposed']]);
     expect(readFileSync(childFilesIn(jobFolderIn(trackerDirectory(), firstJob.id), 2).eventLogPath, 'utf8')).toContain('Name the currency.');
   });
 });

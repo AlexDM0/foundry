@@ -181,6 +181,8 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-proposed","ticketId":"004","fields":{"document":"spec","proposalId":"P1"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-proposal-settled","ticketId":"004","fields":{"document":"spec","proposalId":"P1","state":"discarded"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-approved","ticketId":"004","fields":{"document":"spec","number":1,"by":"person"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"artifact-handed-over","ticketId":"004","fields":{"jobId":"J4","runIdentity":"J4/1","rowId":"spec",'
+    + '"stored":["spec.md"],"withdrawn":[],"madeFrom":{"files":[],"mainCommit":"c1"}}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-mode-set","ticketId":"004","fields":{"document":"plan","mode":"auto-apply"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-snapshot-touched","ticketId":"004","fields":{"document":"plan","jobId":"J9","checks":["V16"]}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-record-held","ticketId":"005","fields":{"verdict":"damaged"}}',

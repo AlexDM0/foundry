@@ -5,25 +5,22 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardFixture }                            from '../../testing/BoardFixtures.ts';
-import { boardFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
-import type { Pipeline }                                from './@types/Pipeline.ts';
-import type { TicketStatus }                            from './@types/Ticket.ts';
-import type {
-  CommentAnchor,
-  DocumentMessage,
-  LineEdit,
-  LoadedTicketDocumentRecord,
-  TicketDocument,
-  TicketDocumentKind
-} from './@types/TicketDocument.ts';
-import type { Board }                                  from './Board.ts';
-import { BoardRefusal }                                from './BoardRefusal.ts';
-import type { DocumentMoveJudges, ProposalSubmission } from './TicketDocuments.ts';
-import { PipelineUtil }                                from './utils/PipelineUtil.ts';
-import { TicketDocumentVersionUtil }                   from './utils/TicketDocumentVersionUtil.ts';
+import type { BoardFixture }                             from '../../testing/BoardFixtures.ts';
+import { boardFixture, refusalDetailOf, ticketFixture }  from '../../testing/BoardFixtures.ts';
+import { ticketDocumentsFixture, versionOfTextFixture }  from '../../testing/TicketDocumentFixtures.ts';
+import type { CommentAnchor, DocumentMessage, LineEdit } from './@types/ArtifactSession.ts';
+import type { TicketDocumentKind }                       from './@types/EditedDocument.ts';
+import type { Pipeline }                                 from './@types/Pipeline.ts';
+import type { TicketStatus }                             from './@types/Ticket.ts';
+import type { TicketRecordReading }                      from './@types/TicketRecord.ts';
+import type { Board }                                    from './Board.ts';
+import { BoardRefusal }                                  from './BoardRefusal.ts';
+import type { DocumentMoveJudges, ProposalSubmission }   from './TicketDocuments.ts';
+import { PipelineUtil }                                  from './utils/PipelineUtil.ts';
 
 const SPEC_TEXT = '# Example spec\n\n## Acceptance\n\n1. Alex Example sees the basket.\n';
+
+const SPEC_THEN_PLAN: Pipeline = { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' };
 
 function messageOf(messageId: string, state: DocumentMessage['state']): DocumentMessage {
   return {
@@ -31,30 +28,15 @@ function messageOf(messageId: string, state: DocumentMessage['state']): Document
   };
 }
 
-function specWith(messages: DocumentMessage[]): TicketDocument {
-  return {
-    kind:     'spec',
-    versions: [{
-      number: 1, contentHash: TicketDocumentVersionUtil.contentHashOf(SPEC_TEXT), author: 'agent', jobId: 'J4', at: '2026-11-24T09:30:00.000Z'
-    }],
-    approvals:          [],
-    messages,
-    proposals:          [],
-    proposalMode:       'ask-first',
-    readyAtNumber:      1,
-    nextMessageNumber:  messages.length + 1,
-    nextCommentNumber:  1,
-    nextProposalNumber: 1,
-  };
-}
-
-function loadedRecordWith(messages: DocumentMessage[]): LoadedTicketDocumentRecord {
-  return {
-    record: {
-      version: 1, ticketId: '004', openedAt: '2026-11-24T09:00:00.000Z', documents: [specWith(messages)]
-    },
-    textOfContentHash: { [TicketDocumentVersionUtil.contentHashOf(SPEC_TEXT)]: SPEC_TEXT },
-  };
+/** Draft `004` with its spec at version 1, which its agent called ready, and the messages given. */
+function boardWithSpecMessages(messages: DocumentMessage[]): BoardFixture {
+  return boardFixture({
+    tickets:         [ticketFixture({ id: '004', status: 'draft' })],
+    pipeline:        SPEC_THEN_PLAN,
+    ticketDocuments: [ticketDocumentsFixture('004', [{
+      kind: 'spec', texts: [SPEC_TEXT], messages, readyAtNumber: 1
+    }])],
+  });
 }
 
 function refusalOf(attempt: () => unknown): unknown {
@@ -68,47 +50,49 @@ function refusalOf(attempt: () => unknown): unknown {
 }
 
 describe('the queries of a ticket\'s documents', () => {
-  test('a ticket without a record has no document and no standing', () => {
-    const { board } = boardFixture({ ticketDocumentRecords: [loadedRecordWith([])] });
+  test('a ticket whose documents are not opened has no document and no standing', () => {
+    const { board } = boardFixture({ tickets: [ticketFixture({ id: '005', status: 'draft' })], pipeline: SPEC_THEN_PLAN });
     expect(board.ticketDocuments().documentOf('005', 'spec')).toBeNull();
     expect(board.ticketDocuments().standingOf('005', 'spec')).toBeNull();
   });
 
-  test('a record\'s document and its standing are read from the record, a missing document unwritten', () => {
-    const { board } = boardFixture({ ticketDocumentRecords: [loadedRecordWith([])] });
-    expect(board.ticketDocuments().documentOf('004', 'spec')?.readyAtNumber).toBe(1);
-    expect(board.ticketDocuments().documentOf('004', 'plan')).toBeNull();
+  test('a document is read from the ticket\'s record and its session, one with no version unwritten', () => {
+    const { board } = boardWithSpecMessages([]);
+    expect(board.ticketDocuments().documentOf('004', 'spec')?.session.readyAtNumber).toBe(1);
+    expect(board.ticketDocuments().documentOf('004', 'spec')?.versions).toEqual([{
+      number: 1, contentHash: versionOfTextFixture(SPEC_TEXT), author: 'agent', jobId: 'J4', at: '2026-11-24T10:00:00.000Z'
+    }]);
+    expect(board.ticketDocuments().documentOf('004', 'plan')?.versions).toEqual([]);
     expect(board.ticketDocuments().standingOf('004', 'spec')).toBe('awaiting-review');
     expect(board.ticketDocuments().standingOf('004', 'plan')).toBe('unwritten');
   });
 
   test('the next message is the oldest one still queued', () => {
     const messages  = [messageOf('M1', 'sent'), messageOf('M2', 'withdrawn'), messageOf('M3', 'queued'), messageOf('M4', 'queued')];
-    const { board } = boardFixture({ ticketDocumentRecords: [loadedRecordWith(messages)] });
+    const { board } = boardWithSpecMessages(messages);
     expect(board.ticketDocuments().nextQueuedMessageOf('004', 'spec')?.messageId).toBe('M3');
   });
 
-  test('no message is next when none is queued, or the ticket has no record', () => {
-    const { board } = boardFixture({ ticketDocumentRecords: [loadedRecordWith([messageOf('M1', 'applied')])] });
+  test('no message is next when none is queued, or the ticket\'s documents are not opened', () => {
+    const { board } = boardWithSpecMessages([messageOf('M1', 'applied')]);
     expect(board.ticketDocuments().nextQueuedMessageOf('004', 'spec')).toBeNull();
     expect(board.ticketDocuments().nextQueuedMessageOf('005', 'spec')).toBeNull();
   });
 });
 
 describe('markMessageSent', () => {
-  test('records the delivery and the turn, and marks the record for the hold to write', () => {
-    const loadedRecord = loadedRecordWith([messageOf('M1', 'queued'), messageOf('M2', 'queued')]);
-    const { board }    = boardFixture({ ticketDocumentRecords: [loadedRecord] });
+  test('records the delivery and the turn, and marks the session record for the hold to write', () => {
+    const { board } = boardWithSpecMessages([messageOf('M1', 'queued'), messageOf('M2', 'queued')]);
 
     board.ticketDocuments().markMessageSent('004', 'spec', 'M1', 1, 3);
 
-    expect(board.ticketDocuments().documentOf('004', 'spec')?.messages[0]).toMatchObject({ state: 'sent', deliveryNumber: 1, agentTurn: 3 });
+    expect(board.ticketDocuments().documentOf('004', 'spec')?.session.messages[0]).toMatchObject({ state: 'sent', deliveryNumber: 1, agentTurn: 3 });
     expect(board.ticketDocuments().nextQueuedMessageOf('004', 'spec')?.messageId).toBe('M2');
-    expect(board.changedTicketDocumentRecords()).toEqual([loadedRecord]);
+    expect(board.changedArtifactSessionRecords().map((sessionRecord) => sessionRecord.ticketNumber)).toEqual(['004']);
   });
 
-  test('refuses a ticket without a record, an unknown message and one no longer queued, and changes nothing', () => {
-    const { board } = boardFixture({ ticketDocumentRecords: [loadedRecordWith([messageOf('M1', 'withdrawn')])] });
+  test('refuses a ticket whose documents are not opened, an unknown message and one no longer queued, and changes nothing', () => {
+    const { board } = boardWithSpecMessages([messageOf('M1', 'withdrawn')]);
 
     expect(refusalOf(() => board.ticketDocuments().markMessageSent('005', 'spec', 'M1', 1, 1))).toEqual({ reason: 'ticket-has-no-documents', ticketId: '005' });
     expect(refusalOf(() => board.ticketDocuments().markMessageSent('004', 'spec', 'M9', 1, 1)))
@@ -118,7 +102,7 @@ describe('markMessageSent', () => {
     expect(refusalOf(() => board.ticketDocuments().markMessageSent('004', 'spec', 'M1', 1, 1))).toEqual({
       reason: 'document-message-not-queued', ticketId: '004', document: 'spec', messageId: 'M1', state: 'withdrawn'
     });
-    expect(board.changedTicketDocumentRecords()).toEqual([]);
+    expect(board.changedArtifactSessionRecords()).toEqual([]);
   });
 });
 
@@ -133,12 +117,15 @@ interface RouteBoardOptions {
   approvals?: Pipeline['approvals'];
 }
 
-/** A forge in the spec-then-plan route with draft `004`, its Report and Wanted written, and no documents record yet. */
+/** An empty record of `004`, as filing starts it: the Board writes each version and sign-off to it. */
+const EMPTY_RECORD: TicketRecordReading = { verdict: 'read', record: { formatVersion: 1, ticketNumber: '004', entries: [] } };
+
+/** A forge in the spec-then-plan route with draft `004`, its Report and Wanted written, and its documents not opened yet. */
 function routeBoard(options: RouteBoardOptions = {}): BoardFixture {
-  const pipeline: Pipeline = { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan', ...(options.approvals === undefined ? {} : { approvals: options.approvals }) };
+  const pipeline: Pipeline = { ...SPEC_THEN_PLAN, ...(options.approvals === undefined ? {} : { approvals: options.approvals }) };
   const ticket = ticketFixture({ id: '004', status: options.status ?? 'draft' });
   ticket.request = '## Report\n\nThe basket is empty.\n\n## Wanted\n\nThe basket shows its items.\n';
-  return boardFixture({ tickets: [ticket], pipeline });
+  return boardFixture({ tickets: [ticket], pipeline, ticketRecordReadings: new Map([['004', EMPTY_RECORD]]) });
 }
 
 /** The body judge a caller injects: a numbered Acceptance item, as `A1.`, closes the only gap the documents read. */
@@ -146,6 +133,7 @@ function judgesWith(): DocumentMoveJudges {
   return {
     bodyGapsOf:       (body) => (/^A\d+\./mu.test(body) ? [] : ['acceptance-unnumbered']),
     conflictNoticeOf: (proposal) => `Example notice: ${proposal.proposalId} conflicted.`,
+    versionOfText:    (text) => ({ contentHash: versionOfTextFixture(text), content: new TextEncoder().encode(text) }),
   };
 }
 
@@ -165,9 +153,9 @@ function boardWithApprovedSpec(options: RouteBoardOptions = {}): BoardFixture {
       fromLine: 1, toLine: 0, originalLines: [], replacementLines: NUMBERED_SPEC.split('\n')
     }],
     summary: 'First spec'
-  }, 'c1', judgesWith(), AT);
-  if (options.approvals?.spec === false) documents.markReady('004', 'spec', 'c1', judgesWith(), AT);
-  else documents.approve('004', 'spec', 1, 'c1', judgesWith(), AT);
+  }, judgesWith(), AT);
+  if (options.approvals?.spec === false) documents.markReady('004', 'spec', judgesWith(), AT);
+  else documents.approve('004', 'spec', 1, judgesWith(), AT);
   return fixture;
 }
 
@@ -210,7 +198,7 @@ describe('saves', () => {
         fromLine: 4, toLine: 4, originalLines: ['four'], replacementLines: ['FOUR']
       }],
       summary: 'Agent edit'
-    }, 'c1', judgesWith(), AT);
+    }, judgesWith(), AT);
     documents.setProposalMode('004', 'spec', 'auto-apply', AT);
     documents.propose('004', 'spec', 'J4', {
       baseNumber: 1,
@@ -218,7 +206,7 @@ describe('saves', () => {
         fromLine: 4, toLine: 4, originalLines: ['four'], replacementLines: ['FOUR']
       }],
       summary: 'Agent edit'
-    }, 'c1', judgesWith(), AT);
+    }, judgesWith(), AT);
     expect(textOfHead(board, 'spec')).toBe('one\ntwo\nthree\nFOUR');
 
     documents.save('004', 'spec', 1, 'ONE\ntwo\nthree\nfour', judgesWith(), AT);
@@ -237,14 +225,14 @@ describe('saves', () => {
         fromLine: 2, toLine: 2, originalLines: ['two'], replacementLines: ['agent two']
       }],
       summary: 'Agent edit'
-    }, 'c1', judgesWith(), AT);
+    }, judgesWith(), AT);
 
     documents.save('004', 'spec', 1, 'one\nUser two', judgesWith(), AT);
 
     expect(textOfHead(board, 'spec')).toBe('one\nUser two');
     const spec = documents.documentOf('004', 'spec');
-    expect(spec?.proposals.at(-1)).toMatchObject({ state: 'conflicted', jobId: 'J4', baseNumber: 1 });
-    expect(spec?.messages.at(-1)).toMatchObject({ from: 'board', state: 'queued', text: `Example notice: ${spec?.proposals.at(-1)?.proposalId} conflicted.` });
+    expect(spec?.session.proposals.at(-1)).toMatchObject({ state: 'conflicted', jobId: 'J4', baseNumber: 1 });
+    expect(spec?.session.messages.at(-1)).toMatchObject({ from: 'board', state: 'queued', text: `Example notice: ${spec?.session.proposals.at(-1)?.proposalId} conflicted.` });
   });
 
   test('two saves of User that overlap are refused as a merge conflict, and nothing changes', () => {
@@ -269,12 +257,12 @@ describe('saves', () => {
         fromLine: 2, toLine: 2, originalLines: ['two'], replacementLines: ['agent two']
       }],
       summary: 'Agent edit'
-    }, 'c1', judgesWith(), AT);
+    }, judgesWith(), AT);
 
     documents.save('004', 'spec', 1, 'one\nUser two\nthree\nfour', judgesWith(), AT);
 
     expect(textOfHead(board, 'spec')).toBe('one\nUser two\nthree\nfour by the other tab');
-    expect(documents.documentOf('004', 'spec')?.proposals.at(-1)).toMatchObject({ state: 'conflicted', jobId: 'J4' });
+    expect(documents.documentOf('004', 'spec')?.session.proposals.at(-1)).toMatchObject({ state: 'conflicted', jobId: 'J4' });
   });
 
   test('a save is refused as a merge conflict where it overlaps the other save of User, also with an agent\'s edit between them', () => {
@@ -289,7 +277,7 @@ describe('saves', () => {
         fromLine: 4, toLine: 4, originalLines: ['four'], replacementLines: ['agent four']
       }],
       summary: 'Agent edit'
-    }, 'c1', judgesWith(), AT);
+    }, judgesWith(), AT);
 
     expect(refusalDetailOf(() => documents.save('004', 'spec', 1, 'one\nUser two\nthree\nfour', judgesWith(), AT))).toEqual({
       reason: 'document-merge-conflict', ticketId: '004', document: 'spec', baseNumber: 1, headNumber: 3
@@ -323,9 +311,9 @@ describe('proposals', () => {
         fromLine: 1, toLine: 0, originalLines: [], replacementLines: ['first']
       }],
       summary: 'First'
-    }, 'c1', judgesWith(), AT);
+    }, judgesWith(), AT);
     expect(proposed.proposal).toMatchObject({ proposalId: 'P1', state: 'applied', appliedNumber: 1 });
-    expect(board.ticketDocuments().documentOf('004', 'spec')?.versions[0]).toMatchObject({ author: 'agent', jobId: 'J4', constitutionCommit: 'c1' });
+    expect(board.ticketDocuments().documentOf('004', 'spec')?.versions[0]).toMatchObject({ author: 'agent', jobId: 'J4' });
   });
 
   test('a proposal made on an older version lands on User\'s newer text when its lines still stand', () => {
@@ -338,13 +326,13 @@ describe('proposals', () => {
         fromLine: 3, toLine: 3, originalLines: ['three'], replacementLines: ['agent three']
       }],
       summary: 'Edit'
-    }, 'c1', judgesWith(), AT);
+    }, judgesWith(), AT);
     documents.save('004', 'spec', 1, 'zero\none\ntwo\nthree', judgesWith(), AT);
 
     documents.applyProposal('004', 'spec', 'P1', null, judgesWith(), AT);
 
     expect(textOfHead(board, 'spec')).toBe('zero\none\ntwo\nagent three');
-    expect(documents.documentOf('004', 'spec')?.proposals[0]).toMatchObject({ state: 'applied', appliedNumber: 3 });
+    expect(documents.documentOf('004', 'spec')?.session.proposals[0]).toMatchObject({ state: 'applied', appliedNumber: 3 });
   });
 
   test('a proposal whose lines User changed meanwhile is conflicted, and a board message tells the agent', () => {
@@ -357,13 +345,13 @@ describe('proposals', () => {
         fromLine: 2, toLine: 2, originalLines: ['two'], replacementLines: ['agent two']
       }],
       summary: 'Edit'
-    }, 'c1', judgesWith(), AT);
+    }, judgesWith(), AT);
     documents.save('004', 'spec', 1, 'one\nUser two', judgesWith(), AT);
 
     documents.applyProposal('004', 'spec', 'P1', null, judgesWith(), AT);
 
     expect(textOfHead(board, 'spec')).toBe('one\nUser two');
-    expect(documents.documentOf('004', 'spec')?.proposals[0]?.state).toBe('conflicted');
+    expect(documents.documentOf('004', 'spec')?.session.proposals[0]?.state).toBe('conflicted');
     expect(documents.nextQueuedMessageOf('004', 'spec')).toMatchObject({ from: 'board', text: 'Example notice: P1 conflicted.' });
   });
 
@@ -382,13 +370,13 @@ describe('proposals', () => {
       }],
       summary:          'Edit',
       answersMessageId: 'M1'
-    }, 'c1', judgesWith(), AT);
+    }, judgesWith(), AT);
 
     documents.applyProposal('004', 'spec', 'P1', [['User two', 'and more']], judgesWith(), AT);
 
     expect(textOfHead(board, 'spec')).toBe('one\nUser two\nand more');
     expect(documents.documentOf('004', 'spec')?.versions.at(-1)?.author).toBe('person');
-    expect(documents.documentOf('004', 'spec')?.messages[0]).toMatchObject({ state: 'applied', placement: { from: 2, to: 3 } });
+    expect(documents.documentOf('004', 'spec')?.session.messages[0]).toMatchObject({ state: 'applied', placement: { from: 2, to: 3 } });
     expect(refusalDetailOf(() => documents.discardProposal('004', 'spec', 'P1', AT))).toMatchObject({ reason: 'document-proposal-not-open', state: 'applied' });
   });
 });
@@ -419,7 +407,7 @@ describe('messages', () => {
 
     documents.save('004', 'spec', 1, 'zero\none\ntwo and more\nthree', judgesWith(), AT);
 
-    const [onTwo, onFour] = documents.documentOf('004', 'spec')?.messages ?? [];
+    const [onTwo, onFour] = documents.documentOf('004', 'spec')?.session.messages ?? [];
     expect(onTwo).toMatchObject({ commentNumber: 1, placement: { from: 3, to: 3 } });
     expect(onFour).toMatchObject({ commentNumber: 2, orphaned: true, anchor: { quote: 'four' } });
     expect(onFour?.placement).toBeUndefined();
@@ -439,7 +427,7 @@ describe('messages', () => {
       });
     }
     expect(documents.comment('004', 'spec', anchorOn(3, 3), 'On three', AT).message.placement).toEqual({ from: 3, to: 3 });
-    expect(documents.documentOf('004', 'spec')?.messages).toHaveLength(1);
+    expect(documents.documentOf('004', 'spec')?.session.messages).toHaveLength(1);
   });
 
   test('edits and comments are refused once an agent picked the ticket up', () => {
@@ -461,14 +449,14 @@ describe('approvals', () => {
     const documents = board.ticketDocuments();
     documents.save('004', 'spec', null, NUMBERED_SPEC, judgesWith(), AT);
     documents.save('004', 'spec', 1, `${NUMBERED_SPEC}\nMore.\n`, judgesWith(), AT);
-    expect(refusalDetailOf(() => documents.approve('004', 'spec', 1, 'c1', judgesWith(), AT))).toEqual({
+    expect(refusalDetailOf(() => documents.approve('004', 'spec', 1, judgesWith(), AT))).toEqual({
       reason: 'document-version-moved', ticketId: '004', document: 'spec', version: 1, headNumber: 2
     });
     const reviewOff = boardWithApprovedSpec({ approvals: { spec: false } });
-    const approvalWithReviewOff = (): unknown => reviewOff.board.ticketDocuments().approve('004', 'spec', 1, 'c1', judgesWith(), AT);
+    const approvalWithReviewOff = (): unknown => reviewOff.board.ticketDocuments().approve('004', 'spec', 1, judgesWith(), AT);
     expect(refusalDetailOf(approvalWithReviewOff)).toEqual({ reason: 'document-review-is-off', ticketId: '004', document: 'spec' });
     expect(reviewOff.board.ticketDocuments().documentOf('004', 'spec')?.approvals).toEqual([{
-      number: 1, contentHash: TicketDocumentVersionUtil.contentHashOf(NUMBERED_SPEC), by: 'pipeline', at: AT, constitutionCommit: 'c1'
+      number: 1, contentHash: versionOfTextFixture(NUMBERED_SPEC), by: 'pipeline', at: AT
     }]);
     expect(refusalDetailOf(() => reviewOff.board.ticketDocuments().save('004', 'spec', 1, 'changed', judgesWith(), AT))).toMatchObject({ reason: 'document-not-editable' });
   });
@@ -476,18 +464,18 @@ describe('approvals', () => {
   test('a spec whose head holds no numbered Acceptance item is not approved', () => {
     const { board } = routeBoard();
     board.ticketDocuments().save('004', 'spec', null, '# Example spec\n\n## Acceptance\n\n1. Not an item.\n', judgesWith(), AT);
-    expect(refusalDetailOf(() => board.ticketDocuments().approve('004', 'spec', 1, 'c1', judgesWith(), AT))).toEqual({ reason: 'spec-acceptance-unnumbered', ticketId: '004' });
+    expect(refusalDetailOf(() => board.ticketDocuments().approve('004', 'spec', 1, judgesWith(), AT))).toEqual({ reason: 'spec-acceptance-unnumbered', ticketId: '004' });
   });
 
   test('User\'s approval that leaves both documents approved readies the draft in the same write', () => {
     const { board } = boardWithApprovedSpec();
     board.ticketDocuments().save('004', 'plan', null, PLAN_TEXT, judgesWith(), AT);
 
-    const approved = board.ticketDocuments().approve('004', 'plan', 1, 'c2', judgesWith(), AT);
+    const approved = board.ticketDocuments().approve('004', 'plan', 1, judgesWith(), AT);
 
     expect(approved.logged.map((record) => record.kind)).toEqual(['ticket-document-approved', 'ticket-committed']);
     expect(board.ticketByReference('004')?.frontmatter.status).toBe('committed');
-    expect(board.ticketDocuments().documentOf('004', 'plan')?.approvals[0]).toMatchObject({ by: 'person', onSpecNumber: 1 });
+    expect(board.ticketDocuments().documentOf('004', 'plan')?.approvals[0]).toMatchObject({ by: 'person', number: 1 });
   });
 
   test('the pipeline\'s approval at the agent\'s ready readies the draft too, with the review off', () => {
@@ -499,22 +487,22 @@ describe('approvals', () => {
         fromLine: 1, toLine: 0, originalLines: [], replacementLines: [PLAN_TEXT]
       }],
       summary: 'Plan'
-    }, 'c2', judgesWith(), AT);
+    }, judgesWith(), AT);
 
-    const ready = documents.markReady('004', 'plan', 'c2', judgesWith(), AT);
+    const ready = documents.markReady('004', 'plan', judgesWith(), AT);
 
     expect(ready.logged.map((record) => record.kind)).toEqual(['ticket-document-approved', 'ticket-committed']);
-    expect(documents.documentOf('004', 'plan')?.approvals[0]).toMatchObject({ by: 'pipeline', onSpecNumber: 1 });
+    expect(documents.documentOf('004', 'plan')?.approvals[0]).toMatchObject({ by: 'pipeline', number: 1 });
   });
 
   test('with the review off the agent\'s later proposal applies as it arrives, though the document asks first', () => {
     const { board } = boardWithApprovedSpec({ approvals: { spec: false, plan: false } });
     const documents = board.ticketDocuments();
-    documents.propose('004', 'plan', 'J5', planFirstWrite(1), 'c2', judgesWith(), AT);
+    documents.propose('004', 'plan', 'J5', planFirstWrite(1), judgesWith(), AT);
 
     const update = documents.propose('004', 'plan', 'J5', {
       baseNumber: 1, edits: [planLineEdit('apps/web/src/Total.ts')], summary: 'Update', forSpecNumber: 1
-    }, 'c3', judgesWith(), AT);
+    }, judgesWith(), AT);
 
     expect(update.proposal.state).toBe('applied');
     expect(textOfHead(board, 'plan')).toContain('apps/web/src/Total.ts');
@@ -523,51 +511,39 @@ describe('approvals', () => {
   test('a later version that turns the plan review off leaves a ticket filed before it under review: its open proposal waits for User', () => {
     const fixture = boardWithApprovedSpec({ approvals: { spec: false } });
     const documents = fixture.board.ticketDocuments();
-    documents.propose('004', 'plan', 'J5', planFirstWrite(1), 'c2', judgesWith(), AT);
+    documents.propose('004', 'plan', 'J5', planFirstWrite(1), judgesWith(), AT);
     documents.propose('004', 'plan', 'J5', {
       baseNumber: 1, edits: [planLineEdit('apps/web/src/Total.ts')], summary: 'Update', forSpecNumber: 1
-    }, 'c3', judgesWith(), AT);
+    }, judgesWith(), AT);
     fixture.board.setApproval('plan', false, AT);
 
-    const ready = documents.markReady('004', 'plan', 'c3', judgesWith(), AT, 1);
+    const ready = documents.markReady('004', 'plan', judgesWith(), AT);
 
     expect(fixture.board.appliedPipelineVersion()?.versionNumber).toBe(2);
-    expect(documents.documentOf('004', 'plan')?.proposals.map((proposal) => proposal.state)).toEqual(['applied', 'proposed']);
+    expect(documents.documentOf('004', 'plan')?.session.proposals.map((proposal) => proposal.state)).toEqual(['applied', 'proposed']);
     expect(documents.documentOf('004', 'plan')?.approvals).toEqual([]);
     expect(ready.logged.map((record) => record.kind)).not.toContain('ticket-committed');
   });
 
-  test('a plan the agent wrote for an older spec is out of date once a newer spec is approved, and its agent\'s ready approves it on that older spec', () => {
-    const { board } = boardWithApprovedSpec({ approvals: { plan: false } });
-    const documents = board.ticketDocuments();
-    documents.propose('004', 'plan', 'J5', planFirstWrite(1), 'c2', judgesWith(), AT);
-    documents.save('004', 'spec', 1, `${NUMBERED_SPEC}A2. The total shows.\n`, judgesWith(), AT);
-    documents.approve('004', 'spec', 2, 'c3', judgesWith(), AT);
-
-    expect(documents.standingOf('004', 'plan')).toBe('out-of-date');
-    documents.markReady('004', 'plan', 'c2', judgesWith(), AT, 1);
-    expect(documents.documentOf('004', 'plan')?.approvals[0]).toMatchObject({ by: 'pipeline', onSpecNumber: 1 });
-    expect(documents.standingOf('004', 'plan')).toBe('out-of-date');
-    expect(board.ticketByReference('004')?.frontmatter.status).toBe('draft');
-
-    documents.markReady('004', 'plan', 'c3', judgesWith(), AT, 2);
-    expect(documents.standingOf('004', 'plan')).toBe('approved');
-    expect(board.ticketByReference('004')?.frontmatter.status).toBe('committed');
-  });
-
-  test('a spec changed after the plan\'s approval leaves the plan out of date, its approval kept', () => {
+  test('a spec signed off is past its step: a later save of it is refused and the plan stays approved', () => {
     const { board } = boardWithApprovedSpec();
     const documents = board.ticketDocuments();
     documents.save('004', 'plan', null, PLAN_TEXT, judgesWith(), AT);
-    documents.approve('004', 'plan', 1, 'c2', judgesWith(), AT);
+    documents.approve('004', 'plan', 1, judgesWith(), AT);
 
-    documents.save('004', 'spec', 1, `${NUMBERED_SPEC}A2. The total shows.\n`, judgesWith(), AT);
-    documents.approve('004', 'spec', 2, 'c3', judgesWith(), AT);
-
-    expect(documents.standingOf('004', 'plan')).toBe('out-of-date');
-    expect(documents.documentOf('004', 'plan')?.approvals).toHaveLength(1);
-    documents.approve('004', 'plan', 1, 'c4', judgesWith(), AT);
+    expect(refusalDetailOf(() => documents.save('004', 'spec', 1, `${NUMBERED_SPEC}A2. The total shows.\n`, judgesWith(), AT))).toEqual({
+      reason: 'artifact-not-at-its-step', ticketId: '004', fileName: 'spec.md', standing: 'past-its-step'
+    });
     expect(documents.standingOf('004', 'plan')).toBe('approved');
-    expect(documents.documentOf('004', 'plan')?.approvals.map((approval) => approval.onSpecNumber)).toEqual([1, 2]);
+  });
+
+  test('each version and sign-off is queued for the ticket\'s record, at its file\'s row and approval', () => {
+    const { board } = boardWithApprovedSpec();
+
+    const [queued] = board.queuedArtifactWrites().tickets;
+
+    expect(queued?.versions.map((version) => [version.fileName, version.version])).toEqual([['spec.md', versionOfTextFixture(NUMBERED_SPEC)]]);
+    expect(queued?.entries.map((entry) => entry.entry)).toEqual(['artifact-version', 'sign-off']);
+    expect(queued?.entries[1]).toMatchObject({ subject: { kind: 'artifact', fileName: 'spec.md' }, approvalRowId: 'approve-the-spec', userId: 'USER' });
   });
 });

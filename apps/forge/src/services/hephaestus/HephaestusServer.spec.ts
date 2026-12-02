@@ -281,7 +281,7 @@ function versionedRoutesOf(started: () => boolean): HephaestusRoutes {
     profileOutputOf: (profileRunId, after) => (profileRunId === 'P1' ? () => [{ lineNumber: 1, text: `after ${after ?? 'nothing'}` }] : null),
     storePicture:    (upload) => ({ status: 200, body: { stored: upload.verdict === 'read' ? upload.bytes.length : null } }),
     picture:         (pictureId) => (pictureId === EXAMPLE_PICTURE_ID ? { mediaType: 'image/png', bytes: Uint8Array.from([1, 2, 3]) } : null),
-    ticketDocuments: (ticketReference) => (ticketReference === '004'
+    ticketDocuments: (ticketReference) => Promise.resolve(ticketReference === '004'
       ? { status: 200, body: { ticketId: '004', documents: [], effectReadings: [] } }
       : { status: 404, body: { refusal: 'ticket-has-no-documents', fields: { ticketId: ticketReference }, text: `Example sentence for #${ticketReference}` } }),
     pipelineRecord:  (request) => ({ status: 200, body: request }),

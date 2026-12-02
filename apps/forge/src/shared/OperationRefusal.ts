@@ -3,9 +3,9 @@
  * `refused` to exit 1, a refusal the caller can act on, and `unrepaired` to exit 2, a state the tool will not repair on its own. A refusal
  * thrown from `src/` carries a detail, a reason code with its facts and no words, that the command line words; only `cli/` builds one from words.
  */
+import type { TicketDocumentKind }        from '../domain/tracker-model/@types/EditedDocument.ts';
 import type { PipelineProblem }           from '../domain/tracker-model/@types/PipelineProblem.ts';
 import type { MainConstitutionProblem }   from '../domain/tracker-model/@types/PipelineSetup.ts';
-import type { TicketDocumentKind }        from '../domain/tracker-model/@types/TicketDocument.ts';
 import type { BoardRefusalDetail }        from '../domain/tracker-model/BoardRefusal.ts';
 import type { ExecutableRefusal }         from '../lib/executable-resolver/ExecutableResolver.ts';
 import type { ConfinementUnavailability } from '../lib/gate-confinement/GateConfinement.ts';
@@ -40,7 +40,7 @@ export type OperationRefusalDetail =
   | { kind: 'install-version-mismatch'; rootDirectory: string; manifestFilePath: string; installVersion: number; mismatch: InstallVersionMismatch }
   | { kind: 'no-readable-ticket'; reference: string }
   | { kind: 'malformed-ticket-file'; filePath: string; line: number; problem: UnreadableTicketProblem }
-  | { kind: 'unreadable-file-in-the-way'; filePath: string; record: 'epic' | 'draft' | 'ticket-documents' }
+  | { kind: 'unreadable-file-in-the-way'; filePath: string; record: 'epic' | 'draft' | 'artifact-session' }
   | { kind: 'malformed-pipeline'; filePath: string; problem: PipelineProblem }
   | { kind: 'older-pipeline'; filePath: string }
   | { kind: 'role-command-refused'; reason: RoleCommandRefusalReason; commandKind: string }

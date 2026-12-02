@@ -5,25 +5,30 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Job }                        from '../../domain/tracker-model/@types/Job.ts';
-import type { LoadedTicketDocumentRecord } from '../../domain/tracker-model/@types/TicketDocument.ts';
-import { PipelineUtil }                    from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import { TicketDocumentVersionUtil }       from '../../domain/tracker-model/utils/TicketDocumentVersionUtil.ts';
-import type { ControlCommand }             from '../../shared/@types/ControlCommand.ts';
-import type { EffectReadingRequest }       from '../../shared/@types/EffectReading.ts';
-import { OperationRefusal }                from '../../shared/OperationRefusal.ts';
+import type { Job }                  from '../../domain/tracker-model/@types/Job.ts';
+import { PipelineUtil }              from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import type { ControlCommand }       from '../../shared/@types/ControlCommand.ts';
+import type { EffectReadingRequest } from '../../shared/@types/EffectReading.ts';
+import { OperationRefusal }          from '../../shared/OperationRefusal.ts';
 import {
   boardFixture,
   refusalDetailOf,
   ticketFixture,
   type BoardFixture
 } from '../../testing/BoardFixtures.ts';
-import { ECHOED_CONTROL_CONTEXT }                                                        from '../../testing/EchoedControlContext.ts';
-import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS }                          from '../../testing/FixtureRecordAllocation.ts';
-import { documentAgentJobFixture, SNAPSHOT_COMMIT_FIXTURE, ticketDocumentRecordFixture } from '../../testing/TicketDocumentFixtures.ts';
-import type { BoardTransaction }                                                         from '../tracker/BoardTransaction.ts';
-import { workspacePathsFor }                                                             from '../tracker/Workspace.ts';
-import { ControlService }                                                                from './ControlService.ts';
+import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
+import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
+import {
+  documentAgentJobFixture,
+  DOCUMENT_FIXTURE_AT,
+  SNAPSHOT_COMMIT_FIXTURE,
+  ticketDocumentsFixture,
+  type TicketDocumentsFixture,
+  versionOfTextFixture
+} from '../../testing/TicketDocumentFixtures.ts';
+import type { BoardTransaction } from '../tracker/BoardTransaction.ts';
+import { workspacePathsFor }     from '../tracker/Workspace.ts';
+import { ControlService }        from './ControlService.ts';
 
 const CHANGED_AT = '2026-11-24T11:00:00.000Z';
 
@@ -31,19 +36,19 @@ const SPEC_TEXT = '# Basket\n\n## Acceptance\n\nA1. Alex Example sees the total.
 
 const PLAN_TEXT = '# Plan\n\nChange `src/Basket.ts`.\n';
 
-function documentsBoard(jobs: Job[], records: LoadedTicketDocumentRecord[] = [specAndPlanRecord('004')], reviewIsOn = true): BoardFixture {
+function documentsBoard(jobs: Job[], records: TicketDocumentsFixture[] = [specAndPlanRecord('004')], reviewIsOn = true): BoardFixture {
   const fixture = boardFixture({
-    tickets:               [ticketFixture({ id: '004', status: 'draft' }), ticketFixture({ id: '005', status: 'draft' })],
-    ticketDocumentRecords: records,
+    tickets:         [ticketFixture({ id: '004', status: 'draft' }), ticketFixture({ id: '005', status: 'draft' })],
+    ticketDocuments: records,
     ...(reviewIsOn ? {} : { pipeline: { ...PipelineUtil.minimalPipelineOf(), approvals: { spec: false, plan: false } } }),
   });
   fixture.progress.jobs = jobs;
   return fixture;
 }
 
-function specAndPlanRecord(ticketId: string): LoadedTicketDocumentRecord {
-  return ticketDocumentRecordFixture(ticketId, [
-    { kind: 'spec', texts: [SPEC_TEXT, `${SPEC_TEXT}2. Alex Example pays.\n`], approvals: [{ number: 2 }] },
+function specAndPlanRecord(ticketId: string): TicketDocumentsFixture {
+  return ticketDocumentsFixture(ticketId, [
+    { kind: 'spec', texts: [SPEC_TEXT, `${SPEC_TEXT}2. Alex Example pays.\n`], approvals: [2] },
     { kind: 'plan', texts: [PLAN_TEXT] },
   ]);
 }
@@ -78,7 +83,7 @@ function apply(fixture: BoardFixture, command: ControlCommand, context = ECHOED_
 }
 
 function proposalsOf(fixture: BoardFixture, ticketId = '004'): readonly unknown[] {
-  return fixture.board.ticketDocuments().documentOf(ticketId, 'plan')?.proposals ?? [];
+  return fixture.board.ticketDocuments().documentOf(ticketId, 'plan')?.session.proposals ?? [];
 }
 
 const PROPOSAL: ControlCommand = {
@@ -185,30 +190,30 @@ describe('a proposal', () => {
 describe('ready', () => {
   const READY: ControlCommand = { kind: 'ticket-document-agent-ready', jobId: 'J9', constitutionCommit: SNAPSHOT_COMMIT_FIXTURE };
 
-  function specOnlyRecord(specText: string): LoadedTicketDocumentRecord {
-    return ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [specText] }]);
+  function specOnlyRecord(specText: string): TicketDocumentsFixture {
+    return ticketDocumentsFixture('004', [{ kind: 'spec', texts: [specText] }]);
   }
 
   test('with the review on, marks the head ready for User and approves nothing', () => {
     const fixture = documentsBoard([documentAgentJobFixture('004', 'spec')], [specOnlyRecord(SPEC_TEXT)]);
     expect(apply(fixture, READY)).toEqual({ jobId: 'J9', logged: [] });
     const spec = fixture.board.ticketDocuments().documentOf('004', 'spec');
-    expect(spec?.readyAtNumber).toBe(1);
+    expect(spec?.session.readyAtNumber).toBe(1);
     expect(spec?.approvals).toEqual([]);
   });
 
-  test('with the review off, the pipeline approves the head on the stamped snapshot commit', () => {
+  test('with the review off, the agent\'s ready approves the head for the pipeline', () => {
     const fixture = documentsBoard([documentAgentJobFixture('004', 'spec')], [specOnlyRecord(SPEC_TEXT)], false);
     apply(fixture, READY);
     expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.approvals).toEqual([{
-      number: 1, contentHash: TicketDocumentVersionUtil.contentHashOf(SPEC_TEXT), by: 'pipeline', at: CHANGED_AT, constitutionCommit: SNAPSHOT_COMMIT_FIXTURE
+      number: 1, contentHash: versionOfTextFixture(SPEC_TEXT), by: 'pipeline', at: DOCUMENT_FIXTURE_AT
     }]);
   });
 
   test('a spec whose Acceptance is not numbered as A1. is refused and stays unready', () => {
     const fixture = documentsBoard([documentAgentJobFixture('004', 'spec')], [specOnlyRecord('# Basket\n\n## Acceptance\n\n1. Alex Example sees the total.\n')]);
     expect(refusalDetailOf(() => apply(fixture, READY))).toEqual({ reason: 'spec-acceptance-unnumbered', ticketId: '004' });
-    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.readyAtNumber).toBeUndefined();
+    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.readyAtNumber).toBeUndefined();
   });
 });
 

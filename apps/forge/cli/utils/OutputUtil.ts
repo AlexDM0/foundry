@@ -2,9 +2,9 @@ import { UnreadableRecordProblemWording } from '../../src/adapters/UnreadableRec
 import { LogUtil }                        from '../../src/adapters/utils/LogUtil.ts';
 import type { LogRecord }                 from '../../src/domain/tracker-model/@types/LogRecord.ts';
 import type {
+  UnreadableArtifactSessionRecord,
   UnreadableDraftRecord,
   UnreadableEpicRecord,
-  UnreadableTicketDocumentsRecord,
   UnreadableTicketRecord
 } from '../../src/services/tracker/@types/BoardRecords.ts';
 import { JsonTextUtil }        from '../../src/shared/utils/JsonTextUtil.ts';
@@ -40,10 +40,10 @@ function reportIgnoredDraftFiles(context: CommandContext, unreadableDrafts: read
 }
 
 /** The ticket's spec and plan are left out of every reading, and the ticket is held and never ready until the record reads again. */
-function reportIgnoredTicketDocumentRecords(context: CommandContext, unreadableRecords: readonly UnreadableTicketDocumentsRecord[]): void {
+function reportIgnoredArtifactSessionRecords(context: CommandContext, unreadableRecords: readonly UnreadableArtifactSessionRecord[]): void {
   for (const unreadable of unreadableRecords) {
-    const sentence = UnreadableRecordProblemWording.ticketDocumentsSentenceOf(unreadable.problem);
-    context.standardError(`Ticket documents ignored: ${unreadable.location}: ${sentence}. Ticket #${unreadable.key ?? ''} is held until they read again.`);
+    const sentence = UnreadableRecordProblemWording.artifactSessionSentenceOf(unreadable.problem);
+    context.standardError(`Edit session record ignored: ${unreadable.location}: ${sentence}. Ticket #${unreadable.key ?? ''} is held until it reads again.`);
   }
 }
 
@@ -79,5 +79,5 @@ export const OutputUtil = {
   reportIgnoredTicketFiles,
   reportIgnoredEpicFiles,
   reportIgnoredDraftFiles,
-  reportIgnoredTicketDocumentRecords,
+  reportIgnoredArtifactSessionRecords,
 } as const;

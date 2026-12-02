@@ -3,7 +3,7 @@
  * and an agent's line edits made on an older version mapped onto the head, each applying only where the lines it changes still stand.
  * Line numbers are 1-based, and a range includes both ends.
  */
-import type { LineEdit } from '../@types/TicketDocument.ts';
+import type { LineEdit } from '../@types/ArtifactSession.ts';
 import type { LineHunk } from './LineDiffUtil.ts';
 import { LineDiffUtil }  from './LineDiffUtil.ts';
 

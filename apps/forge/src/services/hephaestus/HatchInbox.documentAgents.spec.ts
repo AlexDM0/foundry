@@ -5,15 +5,15 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { HatchFormatUtil }                                      from '../../adapters/hatch/utils/HatchFormatUtil.ts';
-import type { BoardRefusalDetail }                              from '../../domain/tracker-model/BoardRefusal.ts';
-import { PipelineUtil }                                         from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
-import { boardFixture, ticketFixture, type BoardFixture }       from '../../testing/BoardFixtures.ts';
-import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
-import { documentAgentJobFixture, ticketDocumentRecordFixture } from '../../testing/TicketDocumentFixtures.ts';
-import type { BoardTransaction }                                from '../tracker/BoardTransaction.ts';
-import { HatchInbox, type PendingHatchRequest }                 from './HatchInbox.ts';
+import { HatchFormatUtil }                                 from '../../adapters/hatch/utils/HatchFormatUtil.ts';
+import type { BoardRefusalDetail }                         from '../../domain/tracker-model/BoardRefusal.ts';
+import { PipelineUtil }                                    from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import type { ControlCommand }                             from '../../shared/@types/ControlCommand.ts';
+import { boardFixture, ticketFixture, type BoardFixture }  from '../../testing/BoardFixtures.ts';
+import { ECHOED_CONTROL_CONTEXT }                          from '../../testing/EchoedControlContext.ts';
+import { documentAgentJobFixture, ticketDocumentsFixture } from '../../testing/TicketDocumentFixtures.ts';
+import type { BoardTransaction }                           from '../tracker/BoardTransaction.ts';
+import { HatchInbox, type PendingHatchRequest }            from './HatchInbox.ts';
 
 const AT = '2026-11-24T12:00:00.000Z';
 
@@ -26,9 +26,9 @@ const SPEC_TEXT = '# Basket\n\n## Acceptance\n\nA1. Alex Example sees the total.
 /** A spec agent `J9` of ticket `004` mid-turn, its spec at version 1 and its review off, so its ready approves the head as the pipeline. */
 function documentAgentBoard(): BoardFixture & { change: BoardTransaction } {
   const fixture = boardFixture({
-    tickets:               [ticketFixture({ id: '004', status: 'draft' })],
-    ticketDocumentRecords: [ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }])],
-    pipeline:              { ...PipelineUtil.minimalPipelineOf(), approvals: { spec: false, plan: false } },
+    tickets:         [ticketFixture({ id: '004', status: 'draft' })],
+    ticketDocuments: [ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }])],
+    pipeline:        { ...PipelineUtil.minimalPipelineOf(), approvals: { spec: false, plan: false } },
   });
   fixture.progress.jobs = [documentAgentJobFixture('004', 'spec')];
   // The cast: applying a request reads only the Board and the stamp of the hold.
@@ -56,12 +56,12 @@ describe('during the turn', () => {
 });
 
 describe('at the turn end', () => {
-  test('the request applies, its document move stamped with the snapshot\'s commit', () => {
+  test('the request applies, its ready approving the spec for the pipeline', () => {
     const fixture = documentAgentBoard();
     const [applied] = HatchInbox.applyTurnEndRequests(fixture.change, REPOSITORY_ROOT, [READY], ECHOED_CONTROL_CONTEXT, SNAPSHOT_COMMIT);
 
     expect(applied?.reply.outcome).toBe('done');
-    expect(specApprovalsOf(fixture)).toEqual([expect.objectContaining({ number: 1, by: 'pipeline', constitutionCommit: SNAPSHOT_COMMIT })]);
+    expect(specApprovalsOf(fixture)).toEqual([expect.objectContaining({ number: 1, by: 'pipeline' })]);
     expect(fixture.board.hatchAppliedRecordOf('R1')).not.toBeNull();
   });
 

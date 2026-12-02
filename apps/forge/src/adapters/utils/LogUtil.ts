@@ -217,6 +217,10 @@ function sentenceOf(record: LogRecordContent): string {
     case 'ticket-document-snapshot-touched':
       return `Job ${record.fields.jobId}, the agent of the ${record.fields.document} of #${record.ticketId}, changed its read-only snapshot `
         + `(${record.fields.checks.join(', ')}) and ended`;
+    case 'artifact-handed-over': {
+      const storedText = record.fields.stored.length === 0 ? 'no new version' : record.fields.stored.join(', ');
+      return `Job ${record.fields.jobId} handed over the files of the ${record.fields.rowId} step of #${record.ticketId}: ${storedText}`;
+    }
     case 'ticket-check-command-restamped':
       return record.fields.command === null
         ? `Ticket #${record.ticketId} restamped with no check command`

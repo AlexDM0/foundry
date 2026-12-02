@@ -112,7 +112,7 @@ describe('writeTracker', () => {
 
     expect(written.board.tasks().map((task) => task.name)).toEqual(['Example rendered row']);
     expect(written.unreadableRecords).toEqual({
-      tickets: [], epics: [], drafts: [], ticketDocuments: []
+      tickets: [], epics: [], drafts: [], artifactSessions: []
     });
   });
 

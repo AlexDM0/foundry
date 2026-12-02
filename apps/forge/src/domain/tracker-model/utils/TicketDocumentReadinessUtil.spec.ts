@@ -1,12 +1,12 @@
 /**
- * The readiness of a ticket by its documents. What matters: a ticket without a record is judged by its body alone; with one, the spec's
- * head is read for a numbered Acceptance while the Brief is not judged, a spec without a version lacks its Acceptance, and each document
- * not approved at its head is a gap, a plan approved on an older spec `plan-out-of-date`; the hold judges the plan only when asked.
+ * The readiness of a ticket by its documents. What matters: a ticket whose documents are not opened is judged by its text alone; with them,
+ * the spec's head is read for a numbered Acceptance while the Brief is not judged, a spec without a version lacks its Acceptance, and each
+ * document not approved at its head is a gap, a plan written for an older spec `plan-out-of-date`; the hold judges the plan only when asked.
  */
 import { describe, expect, test } from 'bun:test';
 
-import { ticketFixture }               from '../../../testing/BoardFixtures.ts';
-import { loadedRecordFixture }         from '../../../testing/TicketDocumentRecordFixtures.ts';
+import { editedDocumentsFixture }      from '../../../testing/TicketDocumentFixtures.ts';
+import type { DocumentProposal }       from '../@types/ArtifactSession.ts';
 import type { ReadinessGap }           from '../@types/Ticket.ts';
 import { TicketDocumentReadinessUtil } from './TicketDocumentReadinessUtil.ts';
 
@@ -18,39 +18,50 @@ function bodyGapsOf(body: string): ReadinessGap[] {
   return [...(/^A\d+\./mu.test(body) ? [] : ['acceptance-unnumbered' as const]), ...(body.includes('## Brief') ? [] : ['brief-missing' as const])];
 }
 
-const ticket = ticketFixture({ id: '004', status: 'draft' });
+const TICKET_TEXT = '## Report\n\nThe basket is empty.\n';
+
+/** The plan agent's first write, made for spec version `forSpecNumber`, which applied as version 1. */
+function planMadeFor(forSpecNumber: number): DocumentProposal {
+  return {
+    proposalId: 'P1', jobId: 'J4', baseNumber: null, edits: [], summary: 'Plan', forSpecNumber, state: 'applied', appliedNumber: 1, at: '2026-11-24T10:00:00.000Z'
+  };
+}
 
 describe('readinessGapsOf', () => {
-  test('judges a ticket without a record by its body', () => {
-    expect(TicketDocumentReadinessUtil.readinessGapsOf(ticket, undefined, bodyGapsOf)).toEqual(['acceptance-unnumbered', 'brief-missing']);
+  test('judges a ticket whose documents are not opened by its text', () => {
+    expect(TicketDocumentReadinessUtil.readinessGapsOf(TICKET_TEXT, undefined, bodyGapsOf)).toEqual(['acceptance-unnumbered', 'brief-missing']);
   });
 
   test('reads a spec without a version as lacking its Acceptance, and both documents as unapproved', () => {
-    const record = loadedRecordFixture('004', { spec: { texts: [] }, plan: { texts: [] } });
-    expect(TicketDocumentReadinessUtil.readinessGapsOf(ticket, record, bodyGapsOf)).toEqual(['acceptance-unnumbered', 'spec-unapproved', 'plan-unapproved']);
+    const documents = editedDocumentsFixture('004', [{ kind: 'spec' }, { kind: 'plan' }]);
+    expect(TicketDocumentReadinessUtil.readinessGapsOf(TICKET_TEXT, documents, bodyGapsOf)).toEqual(['acceptance-unnumbered', 'spec-unapproved', 'plan-unapproved']);
   });
 
   test('finds no gap once both are approved at their heads, the plan on the spec\'s, and never judges the Brief', () => {
-    const record = loadedRecordFixture('004', {
-      spec: { texts: [SPEC_V1], approvals: [{ number: 1, by: 'person' }] },
-      plan: { texts: [PLAN], approvals: [{ number: 1, by: 'person', onSpecNumber: 1 }] },
-    });
-    expect(TicketDocumentReadinessUtil.readinessGapsOf(ticket, record, bodyGapsOf)).toEqual([]);
+    const documents = editedDocumentsFixture('004', [
+      { kind: 'spec', texts: [SPEC_V1], approvals: [1] },
+      {
+        kind: 'plan', texts: [PLAN], approvals: [1], proposals: [planMadeFor(1)]
+      },
+    ]);
+    expect(TicketDocumentReadinessUtil.readinessGapsOf(TICKET_TEXT, documents, bodyGapsOf)).toEqual([]);
   });
 
-  test('reads a plan approved on an older spec as out of date', () => {
-    const record = loadedRecordFixture('004', {
-      spec: { texts: [SPEC_V1, SPEC_V2], approvals: [{ number: 1, by: 'person' }, { number: 2, by: 'person' }] },
-      plan: { texts: [PLAN], approvals: [{ number: 1, by: 'person', onSpecNumber: 1 }] },
-    });
-    expect(TicketDocumentReadinessUtil.readinessGapsOf(ticket, record, bodyGapsOf)).toEqual(['plan-out-of-date']);
+  test('reads a plan written for an older spec as out of date', () => {
+    const documents = editedDocumentsFixture('004', [
+      { kind: 'spec', texts: [SPEC_V1, SPEC_V2], approvals: [1, 2] },
+      {
+        kind: 'plan', texts: [PLAN], approvals: [1], proposals: [planMadeFor(1)]
+      },
+    ]);
+    expect(TicketDocumentReadinessUtil.readinessGapsOf(TICKET_TEXT, documents, bodyGapsOf)).toEqual(['plan-out-of-date']);
   });
 });
 
 describe('documentGapsOf', () => {
   test('judges the plan only when asked, as the hold of a builder that never reads it', () => {
-    const record = loadedRecordFixture('004', { spec: { texts: [SPEC_V1], approvals: [{ number: 1, by: 'person' }] }, plan: { texts: [PLAN] } });
-    expect(TicketDocumentReadinessUtil.documentGapsOf(record, true)).toEqual(['plan-unapproved']);
-    expect(TicketDocumentReadinessUtil.documentGapsOf(record, false)).toEqual([]);
+    const documents = editedDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_V1], approvals: [1] }, { kind: 'plan', texts: [PLAN] }]);
+    expect(TicketDocumentReadinessUtil.documentGapsOf(documents, true)).toEqual(['plan-unapproved']);
+    expect(TicketDocumentReadinessUtil.documentGapsOf(documents, false)).toEqual([]);
   });
 });

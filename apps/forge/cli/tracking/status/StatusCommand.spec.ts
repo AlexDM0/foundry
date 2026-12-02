@@ -315,17 +315,17 @@ describeWhenGitIsRecorded('when a ticket file will not parse', () => {
   });
 });
 
-describeWhenGitIsRecorded('when a ticket\'s documents record will not read', () => {
+describeWhenGitIsRecorded('when a ticket\'s edit session record will not read', () => {
   test('it is reported on standard error, naming the ticket it holds, and both forms still answer', async () => {
-    const recordFolder = join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'ticket-documents', '001');
-    mkdirSync(recordFolder, { recursive: true });
-    writeFileSync(join(recordFolder, 'record.json'), '{ "version": 1, "ticketId": \n');
+    const sessionFolder = join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'artifact-sessions');
+    mkdirSync(sessionFolder, { recursive: true });
+    writeFileSync(join(sessionFolder, '001.json'), '{ "formatVersion": 1, "ticketNumber": \n');
 
     const context  = await run(['status', '--json']);
     const document = JSON.parse(context.outputText()) as StatusDocument;
 
-    expect(context.errorText()).toContain('Ticket documents ignored: ');
-    expect(context.errorText()).toContain(join('ticket-documents', '001', 'record.json'));
+    expect(context.errorText()).toContain('Edit session record ignored: ');
+    expect(context.errorText()).toContain(join('artifact-sessions', '001.json'));
     expect(context.errorText()).toContain('Ticket #001 is held');
     expect(document.tickets).toHaveLength(1);
   });

@@ -10,6 +10,7 @@ import type {
   ArtifactVersion,
   ArtifactVersionEntry,
   ArtifactWithdrawalEntry,
+  SignOffEntry,
   TicketRecord,
   TicketRecordEntry,
   WaiverEntry
@@ -18,6 +19,7 @@ import type { BoardRecords }                                                    
 import { BoardRefusal }                                                         from './BoardRefusal.ts';
 import { ArtifactStepUtil, type ArtifactStepStanding, type TicketPipelineView } from './utils/ArtifactStepUtil.ts';
 import { DeliversMatchingUtil, type HandOverMatching }                          from './utils/DeliversMatchingUtil.ts';
+import { EditedDocumentUtil }                                                   from './utils/EditedDocumentUtil.ts';
 import { ExpectedArtifactsUtil }                                                from './utils/ExpectedArtifactsUtil.ts';
 import { PipelineDefinitionUtil }                                               from './utils/PipelineDefinitionUtil.ts';
 
@@ -79,8 +81,18 @@ export class TicketArtifactMoves {
     const view = this.ticketPipelineViewOf(ticketId);
     const record = this.records.ticketRecordOf(ticketId);
     const { status } = this.records.requireTicket(ticketId).frontmatter;
-    const position = ArtifactStepUtil.positionOf(view, status, record, status === 'in-review' && this.latestReviewIsAReReview(ticketId));
+    const position = ArtifactStepUtil.positionOf(view, status, record, status === 'in-review' && this.latestReviewIsAReReview(ticketId), this.rowsInAnOpenSessionOf(ticketId));
     return ArtifactStepUtil.standingOf(view, position, record, fileName);
+  }
+
+  /** The Ticket phase rows whose file's edit session has not called its current version ready: a row whose approval is off stays open. */
+  private rowsInAnOpenSessionOf(ticketId: string): ReadonlySet<StepKey> {
+    const documents = this.records.editedDocumentsOf(ticketId);
+    const openRows = (documents?.documents ?? []).filter((document) => {
+      const current = document.versions.at(-1);
+      return current === undefined || document.session.readyAtNumber !== current.number;
+    }).map((document) => EditedDocumentUtil.ROW_OF_DOCUMENT[document.kind]);
+    return new Set(openRows);
   }
 
   /** The newest review job launched on the ticket is a re-reviewer's. */
@@ -175,6 +187,24 @@ export class TicketArtifactMoves {
       deliveredBy: { kind: 'person', rowId: deliveringRowId, userId: 'USER' },
     }]);
     return { stored: true };
+  }
+
+  /** A version of a document its edit session made, at the document's step only, stamped by who made it. */
+  queueDocumentVersion(ticketId: string, fileName: string, file: Omit<HandedOverArtifact, 'fileName'>, deliverer: ArtifactDeliverer, at: string): void {
+    this.requireUsableRecord(ticketId);
+    this.requireAtItsStep(ticketId, fileName);
+    this.records.queueArtifactWrites(ticketId, [{ fileName, version: file.version, content: file.content }], [{
+      entry: 'artifact-version', fileName, version: file.version, byteCount: file.byteCount, at, deliveredBy: deliverer,
+    }]);
+  }
+
+  /** User's sign-off of a document's version at its approval. */
+  queueDocumentSignOff(ticketId: string, fileName: string, version: ArtifactVersion, approvalRowId: StepKey, at: string): void {
+    this.requireUsableRecord(ticketId);
+    const entry: SignOffEntry = {
+      entry: 'sign-off', subject: { kind: 'artifact', fileName }, version, userId: 'USER', approvalRowId, at,
+    };
+    this.records.queueArtifactWrites(ticketId, [], [entry]);
   }
 
   /** A granted waiver is an entry of the ticket's record: nothing is written into the ticket's text. */

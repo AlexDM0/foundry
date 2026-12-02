@@ -2,13 +2,13 @@
  * How a pipeline has its tickets written: the route, whether the user reviews each ticket document, and which version of each document a
  * builder or a reviewer reads. A re-reviewer and a conflict re-reviewer read the reviewer's rule, and the reviewer always reads the spec.
  */
+import type { TicketDocumentKind } from '../@types/EditedDocument.ts';
 import type {
   DocumentReadingRule,
   Pipeline,
   PipelineAgentRole,
   TicketWritingRoute
 } from '../@types/Pipeline.ts';
-import type { TicketDocumentKind } from '../@types/TicketDocument.ts';
 import {
   DEFAULT_APPROVALS,
   DEFAULT_DOCUMENTS_OF_ROLE,

@@ -4,6 +4,7 @@
  * resume instruction, a resume, an end, a reopening, a stop request, a message and an intake title are logged.
  */
 import type { JobChanged, Logged } from './@types/BoardChanges.ts';
+import type { TicketDocumentKind } from './@types/EditedDocument.ts';
 import type {
   LiveDocumentAgent,
   InterruptionCause,
@@ -28,7 +29,6 @@ import type {
 } from './@types/Job.ts';
 import type { HatchAppliedRecord, LogRecord, LogRecordFieldsOf }    from './@types/LogRecord.ts';
 import type { QuestionOptionNotes }                                 from './@types/OptionConsequences.ts';
-import type { TicketDocumentKind }                                  from './@types/TicketDocument.ts';
 import type { BoardRecords }                                        from './BoardRecords.ts';
 import { BoardRefusal }                                             from './BoardRefusal.ts';
 import { Playbook }                                                 from './Playbook.ts';
@@ -254,8 +254,8 @@ export class Jobs {
    * an older spec version than the one approved now is closed and a fresh one launches, since its session holds the older spec.
    */
   launchOrResumeDocumentAgent(ticketId: string, document: TicketDocumentKind, at: string): JobChanged {
-    const spec    = this.records.ticketDocumentRecordOf(ticketId)?.record.documents.find((candidate) => candidate.kind === 'spec');
-    const attempt = document === 'plan' && spec !== undefined ? TicketDocumentVersionUtil.approvedHeadNumberOf(spec) ?? 1 : 1;
+    const spec    = this.ticketDocuments.documentOf(ticketId, 'spec');
+    const attempt = document === 'plan' && spec !== null ? TicketDocumentVersionUtil.approvedHeadNumberOf(spec) ?? 1 : 1;
     const waiting = DocumentAgentJobUtil.liveAgentOf(this.jobs(), ticketId, document);
     const closed  = waiting?.state === 'awaiting-answer' && waiting.attempt !== attempt ? this.endJob(waiting.id, { outcome: 'closed' }, at).logged : [];
     if (waiting?.state === 'awaiting-answer' && closed.length === 0) return this.moveJob(waiting.id, 'running', at);

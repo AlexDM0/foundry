@@ -2,10 +2,10 @@
  * What keeps a ticket from being readied or built, judged by its documents once it has a record and by its body before that. The body judge
  * is the caller's, since the model reads no markdown: with a record it reads the spec's head for a numbered Acceptance.
  */
-import type { ReadinessGap, Ticket }                         from '../@types/Ticket.ts';
-import type { DocumentStanding, LoadedTicketDocumentRecord } from '../@types/TicketDocument.ts';
-import { TicketDocumentStandingUtil }                        from './TicketDocumentStandingUtil.ts';
-import { TicketDocumentVersionUtil }                         from './TicketDocumentVersionUtil.ts';
+import type { DocumentStanding, EditedDocuments } from '../@types/EditedDocument.ts';
+import type { ReadinessGap }                      from '../@types/Ticket.ts';
+import { TicketDocumentStandingUtil }             from './TicketDocumentStandingUtil.ts';
+import { TicketDocumentVersionUtil }              from './TicketDocumentVersionUtil.ts';
 
 export type BodyGapsOf = (body: string) => readonly ReadinessGap[];
 
@@ -19,16 +19,16 @@ function planGapOf(standing: DocumentStanding): ReadinessGap[] {
 }
 
 /** The spec's head text, or none while the spec has no version. */
-function specHeadTextOf(loadedRecord: Readonly<LoadedTicketDocumentRecord>): string | null {
-  const spec = loadedRecord.record.documents.find((document) => document.kind === 'spec');
+function specHeadTextOf(documents: Readonly<EditedDocuments>): string | null {
+  const spec = documents.documents.find((document) => document.kind === 'spec');
   const head = spec === undefined ? null : TicketDocumentVersionUtil.headOf(spec);
-  if (head === null || !Object.hasOwn(loadedRecord.textOfContentHash, head.contentHash)) return null;
-  return loadedRecord.textOfContentHash[head.contentHash] ?? null;
+  if (head === null || !Object.hasOwn(documents.textOfContentHash, head.contentHash)) return null;
+  return documents.textOfContentHash[head.contentHash] ?? null;
 }
 
 /** The gaps of the documents alone: the spec, and the plan only when `judgesPlan`, as the hold of a builder that never reads it. */
-function documentGapsOf(loadedRecord: Readonly<LoadedTicketDocumentRecord>, judgesPlan: boolean): ReadinessGap[] {
-  const standings = TicketDocumentStandingUtil.standingsOf(loadedRecord.record);
+function documentGapsOf(documents: Readonly<EditedDocuments>, judgesPlan: boolean): ReadinessGap[] {
+  const standings = TicketDocumentStandingUtil.standingsOf(documents);
   return [...specGapOf(standings.spec), ...(judgesPlan ? planGapOf(standings.plan) : [])];
 }
 
@@ -36,20 +36,16 @@ function documentGapsOf(loadedRecord: Readonly<LoadedTicketDocumentRecord>, judg
 const UNREADABLE_RECORD_GAPS: readonly ReadinessGap[] = Object.freeze(['spec-unapproved', 'plan-unapproved']);
 
 /**
- * A ticket without a record is judged by its body. With one, the spec's head must hold a numbered Acceptance (the Brief is the plan's, so
- * `brief-missing` is not judged), and both documents must be approved, the plan on the spec's approved head. With an `unreadable` one,
- * neither document stands approved.
+ * A ticket whose documents are not opened is judged by its text: its own document once delivered, its request until then. With them, the
+ * spec's head must hold a numbered Acceptance (the Brief is the plan's, so `brief-missing` is not judged), and both documents must be
+ * approved, the plan on the spec's approved head. With `unreadable` ones, neither document stands approved.
  */
-function readinessGapsOf(
-  ticket: Readonly<Ticket>,
-  loadedRecord: Readonly<LoadedTicketDocumentRecord> | 'unreadable' | undefined,
-  bodyGapsOf: BodyGapsOf
-): ReadinessGap[] {
-  if (loadedRecord === 'unreadable') return [...UNREADABLE_RECORD_GAPS];
-  if (loadedRecord === undefined) return [...bodyGapsOf(ticket.request)];
-  const specText    = specHeadTextOf(loadedRecord);
-  const specGaps    = specText === null ? ['acceptance-unnumbered' as const] : bodyGapsOf(specText).filter((gap) => gap === 'acceptance-unnumbered');
-  return [...specGaps, ...documentGapsOf(loadedRecord, true)];
+function readinessGapsOf(ticketText: string, documents: Readonly<EditedDocuments> | 'unreadable' | undefined, bodyGapsOf: BodyGapsOf): ReadinessGap[] {
+  if (documents === 'unreadable') return [...UNREADABLE_RECORD_GAPS];
+  if (documents === undefined) return [...bodyGapsOf(ticketText)];
+  const specText = specHeadTextOf(documents);
+  const specGaps = specText === null ? ['acceptance-unnumbered' as const] : bodyGapsOf(specText).filter((gap) => gap === 'acceptance-unnumbered');
+  return [...specGaps, ...documentGapsOf(documents, true)];
 }
 
 export const TicketDocumentReadinessUtil = Object.freeze({ readinessGapsOf, documentGapsOf, specHeadTextOf });

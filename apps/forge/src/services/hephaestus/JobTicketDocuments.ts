@@ -1,6 +1,6 @@
 /**
- * A ticket's spec and plan as a build or review job meets them: the readings its role is given, the document versions Customs compares
- * and the text its Acceptance and named-path checks read.
+ * A ticket's spec and plan as a build or review job meets them: the readings its role is given and the text its Acceptance and named-path
+ * checks read.
  */
 import type { Job }                                        from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                                      from '../../domain/tracker-model/Board.ts';
@@ -15,30 +15,26 @@ function documentReadingRoleOf(job: Readonly<Job>): 'builder' | 'reviewer' | nul
 
 /** The ticket's spec and plan as the job's role reads them, in pipeline order; none for a ticket without documents or another job. */
 function ticketDocumentReadingsOf(board: Board, job: Readonly<Job>, ticketId: string): DocumentReading[] {
-  const loadedRecord = board.ticketDocumentRecordOf(ticketId);
-  const role         = documentReadingRoleOf(job);
-  if (loadedRecord === null || role === null) return [];
-  return TicketDocumentReadingUtil.readingsForRoleOf(loadedRecord, role);
+  const documents = board.editedDocumentsOf(ticketId);
+  const role      = documentReadingRoleOf(job);
+  if (documents === null || role === null) return [];
+  return TicketDocumentReadingUtil.readingsForRoleOf(documents, role);
 }
 
-/** Each document's head as `<kind>:<content hash>`, in pipeline order, as Customs compares them; empty for a ticket without documents. */
-function ticketDocumentVersionsOf(board: Board, ticketId: string): string {
-  const loadedRecord = board.ticketDocumentRecordOf(ticketId);
-  if (loadedRecord === null) return '';
-  return loadedRecord.record.documents.map((document) => `${document.kind}:${document.versions.at(-1)?.contentHash ?? ''}`).join(' ');
-}
-
-/** The text Customs reads the Acceptance and the named paths from: the request, and for a ticket with documents its spec and plan heads. */
-function ticketTextOfCustoms(board: Board, ticket: Readonly<{ frontmatter: { id: string }; request: string }>): { ticketBody: string; acceptanceText?: string } {
-  const loadedRecord = board.ticketDocumentRecordOf(ticket.frontmatter.id);
-  if (loadedRecord === null) return { ticketBody: ticket.request };
-  const specText = TicketDocumentReadingUtil.approvedHeadOf(loadedRecord, 'spec')?.text ?? '';
-  const planText = TicketDocumentReadingUtil.briefTextOf(loadedRecord) ?? '';
-  return { ticketBody: [ticket.request, specText, planText].join('\n'), acceptanceText: specText };
+/**
+ * The text Customs reads the Acceptance and the named paths from: the ticket's text, its own document once delivered, and for a ticket
+ * with documents its spec and plan heads.
+ */
+function ticketTextOfCustoms(board: Board, ticket: Readonly<{ frontmatter: { id: string } }>): { ticketBody: string; acceptanceText?: string } {
+  const ticketText = board.ticketTextOf(ticket.frontmatter.id);
+  const documents = board.editedDocumentsOf(ticket.frontmatter.id);
+  if (documents === null) return { ticketBody: ticketText };
+  const specText = TicketDocumentReadingUtil.approvedHeadOf(documents, 'spec')?.text ?? '';
+  const planText = TicketDocumentReadingUtil.briefTextOf(documents) ?? '';
+  return { ticketBody: [ticketText, specText, planText].join('\n'), acceptanceText: specText };
 }
 
 export const JobTicketDocuments = Object.freeze({
   ticketDocumentReadingsOf,
-  ticketDocumentVersionsOf,
   ticketTextOfCustoms,
 });

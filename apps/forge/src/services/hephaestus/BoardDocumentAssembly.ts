@@ -15,9 +15,9 @@ import { BoardPageMappingUtil, type TicketReadings, type TrackReadings }        
 import { BoardPipelineMappingUtil }                                              from '../../adapters/board-document/utils/BoardPipelineMappingUtil.ts';
 import { BoardReadingMappingUtil }                                               from '../../adapters/board-document/utils/BoardReadingMappingUtil.ts';
 import { PipelineRecordMappingUtil }                                             from '../../adapters/board-document/utils/PipelineRecordMappingUtil.ts';
+import type { LineRange }                                                        from '../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { Decision }                                                         from '../../domain/tracker-model/@types/Decision.ts';
 import type { LogRecord }                                                        from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { LineRange }                                                        from '../../domain/tracker-model/@types/TicketDocument.ts';
 import type { Board }                                                            from '../../domain/tracker-model/Board.ts';
 import type { MergeForecast }                                                    from '../../domain/tracker-model/utils/MergeQueueUtil.ts';
 import type { PageTicket }                                                       from '../../shared/@types/PagePayload.ts';
@@ -33,7 +33,7 @@ import { TicketDocumentsAssembly }                                              
 export interface BoardDocumentSource {
   state: BoardState;
   board:            Pick<
-    Board, 'ticketOffersOf' | 'jobOffersOf' | 'ticketDocumentRecordOf' | 'pipelineOfTicket' | 'ticketDocuments' | 'ticketLineOf' | 'trackEpics' | 'trackCommandRefusalOf'
+    Board, 'ticketOffersOf' | 'jobOffersOf' | 'editedDocumentsOf' | 'pipelineOfTicket' | 'ticketDocuments' | 'ticketLineOf' | 'trackEpics' | 'trackCommandRefusalOf'
   >;
   logRecords:       readonly LogRecord[];
   /** What git tells of each track's branch, read outside the hold by the reader of the board state. */
@@ -87,7 +87,7 @@ function ticketReadingsOf(source: BoardDocumentSource): (ticket: PageTicket) => 
     return {
       facts:     BoardReadingMappingUtil.ticketFactsOf(ticket, facts, ownRow, board.ticketLineOf(ticket.id)),
       offers:    BoardReadingMappingUtil.ticketOffersOf(board.ticketOffersOf(ticket.id, mergeWaitOf(state.mergeQueue, ticket.id))),
-      documents: TicketDocumentsAssembly.documentsSummaryOf(ticket, board.ticketDocumentRecordOf(ticket.id)),
+      documents: TicketDocumentsAssembly.documentsSummaryOf(ticket, board.editedDocumentsOf(ticket.id)),
       draft:     draftOf(source, ticket),
     };
   };

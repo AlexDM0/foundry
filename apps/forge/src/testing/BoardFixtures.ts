@@ -24,15 +24,15 @@ import type {
   TicketFrontmatter,
   TicketStatus
 } from '../domain/tracker-model/@types/Ticket.ts';
-import type { LoadedTicketDocumentRecord } from '../domain/tracker-model/@types/TicketDocument.ts';
-import type { TicketRecordReading }        from '../domain/tracker-model/@types/TicketRecord.ts';
-import type { TrackerProgress }            from '../domain/tracker-model/@types/TrackerProgress.ts';
-import { Board }                           from '../domain/tracker-model/Board.ts';
-import type { BoardRefusalDetail }         from '../domain/tracker-model/BoardRefusal.ts';
-import { refusalIsBoardRefusal }           from '../domain/tracker-model/BoardRefusal.ts';
-import { createLogger }                    from '../domain/tracker-model/Logger.ts';
-import { PipelineDefinitionUtil }          from '../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import { pipelineRecordsOf }               from './PipelineRecordsOfPipeline.ts';
+import type { TicketRecordReading }    from '../domain/tracker-model/@types/TicketRecord.ts';
+import type { TrackerProgress }        from '../domain/tracker-model/@types/TrackerProgress.ts';
+import { Board }                       from '../domain/tracker-model/Board.ts';
+import type { BoardRefusalDetail }     from '../domain/tracker-model/BoardRefusal.ts';
+import { refusalIsBoardRefusal }       from '../domain/tracker-model/BoardRefusal.ts';
+import { createLogger }                from '../domain/tracker-model/Logger.ts';
+import { PipelineDefinitionUtil }      from '../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { pipelineRecordsOf }           from './PipelineRecordsOfPipeline.ts';
+import type { TicketDocumentsFixture } from './TicketDocumentFixtures.ts';
 
 const FIXTURE_STARTED_AT = '2026-09-18T09:00:00+02:00';
 
@@ -89,18 +89,18 @@ export function epicFixture(overrides: Partial<EpicFrontmatter> = {}): Epic {
 
 /** The next task id is one past the highest row handed in, as a tracker that filed those rows itself would hold. */
 export function boardFixture(contents: {
-  tasks?:                       Task[];
-  tickets?:                     Ticket[];
-  epics?:                       Epic[];
-  drafts?:                      Draft[];
-  concurrencyLimit?:            number;
-  pipeline?:                    Pipeline;
-  pipelineSetup?:               PipelineSetupReading;
-  gateProfiles?:                GateProfilesReading;
-  constitutionSources?:         ConstitutionSourcesReading;
-  ticketDocumentRecords?:       LoadedTicketDocumentRecord[];
-  unreadableTicketDocumentIds?: readonly string[];
-  ticketRecordReadings?:        ReadonlyMap<string, TicketRecordReading>;
+  tasks?:                        Task[];
+  tickets?:                      Ticket[];
+  epics?:                        Epic[];
+  drafts?:                       Draft[];
+  concurrencyLimit?:             number;
+  pipeline?:                     Pipeline;
+  pipelineSetup?:                PipelineSetupReading;
+  gateProfiles?:                 GateProfilesReading;
+  constitutionSources?:          ConstitutionSourcesReading;
+  ticketDocuments?:              readonly TicketDocumentsFixture[];
+  unreadableArtifactSessionIds?: readonly string[];
+  ticketRecordReadings?:         ReadonlyMap<string, TicketRecordReading>;
 } = {}): BoardFixture {
   const tasks      = contents.tasks ?? [];
   const tickets    = contents.tickets ?? [];
@@ -119,16 +119,20 @@ export function boardFixture(contents: {
     progress,
     tickets,
     epics,
-    drafts: contents.drafts ?? [],
-    logger: createLogger((record) => records.push(record)),
+    drafts:                 contents.drafts ?? [],
+    logger:                 createLogger((record) => records.push(record)),
     ...(contents.pipeline === undefined ? {} : { pipelineRecords: pipelineRecordsOf(contents.pipeline) }),
     ...(contents.pipelineSetup === undefined ? {} : { pipelineSetup: contents.pipelineSetup }),
     ...(contents.gateProfiles === undefined ? {} : { gateProfiles: contents.gateProfiles }),
     ...(contents.constitutionSources === undefined ? {} : { constitutionSources: contents.constitutionSources }),
-    ...(contents.ticketDocumentRecords === undefined ? {} : { ticketDocumentRecords: contents.ticketDocumentRecords }),
-    ...(contents.unreadableTicketDocumentIds === undefined ? {} : { unreadableTicketDocumentIds: contents.unreadableTicketDocumentIds }),
-    ...(contents.ticketRecordReadings === undefined ? {} : { ticketRecordReadings: contents.ticketRecordReadings }),
+    artifactSessionRecords: (contents.ticketDocuments ?? []).map((fixture) => fixture.sessionRecord),
+    ...(contents.unreadableArtifactSessionIds === undefined ? {} : { unreadableArtifactSessionIds: contents.unreadableArtifactSessionIds }),
+    ticketRecordReadings:   new Map([
+      ...(contents.ticketDocuments ?? []).map((fixture) => [fixture.sessionRecord.ticketNumber, fixture.ticketRecordReading] as const),
+      ...(contents.ticketRecordReadings ?? new Map<string, TicketRecordReading>()),
+    ]),
   });
+  board.holdDocumentTexts((contents.ticketDocuments ?? []).flatMap((fixture) => fixture.texts));
   return {
     board,
     progress,

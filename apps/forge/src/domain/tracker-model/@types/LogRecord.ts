@@ -29,6 +29,7 @@ import type {
   StartKind,
   StartOrigin
 }                                                                        from './Job.ts';
+import type { MadeFrom }                                                     from './MadeFrom.ts';
 import type { PipelineBilling }                                              from './Pipeline.ts';
 import type { PipelineSetupMode, PipelineSetupStep, PipelineSetupStepState } from './PipelineSetup.ts';
 import type { ReviewClaim, ReviewFinding, ReviewVerdict }                    from './ReviewRecord.ts';
@@ -117,6 +118,7 @@ interface ValueOfFieldShape {
   'flint-brain-starter':      FlintBrainStarter;
   'flint-brain-ended-reason': FlintBrainEndedReason;
   'customs-checks':           readonly string[];
+  'made-from':                MadeFrom;
   'track-kind':               TrackKind;
   'optional-track-kind':      TrackKind;
   'track-merge-kind':         TrackMergeKind;

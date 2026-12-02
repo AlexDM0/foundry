@@ -50,6 +50,7 @@ import { JsonRecordUtil }                                            from '../..
 import type { LogListItems, LogRecordProblem }                       from '../../shared/@types/LogFileProblem.ts';
 import { StoredValueUtil }                                           from '../utils/StoredValueUtil.ts';
 import { LogRecordMappingUtil }                                      from './utils/LogRecordMappingUtil.ts';
+import { MadeFromFieldsUtil }                                        from './utils/MadeFromFieldsUtil.ts';
 import { ReviewRecordFieldsUtil }                                    from './utils/ReviewRecordFieldsUtil.ts';
 
 type UnknownObject = Record<string, unknown>;
@@ -221,6 +222,7 @@ const CHECK_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, FieldShapeCheck>> = 
   'gate-phase':               (value, path) => vocabularyProblem(value, path, GATE_PHASES),
   'gate-names':               (value, path) => listOfTextProblem(value, path, 'gate-names'),
   'customs-checks':           (value, path) => listOfTextProblem(value, path, 'customs-checks'),
+  'made-from':                MadeFromFieldsUtil.madeFromProblem,
   'landing-kind':             (value, path) => vocabularyProblem(value, path, LANDING_KINDS),
   'flag':                     flagProblem,
   'optional-flag':            (value, path) => (value === undefined ? null : flagProblem(value, path)),

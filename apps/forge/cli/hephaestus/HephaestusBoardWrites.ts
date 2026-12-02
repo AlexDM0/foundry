@@ -16,7 +16,7 @@ export async function writeAsHephaestus<Result>(
   const written = await store.transactions.transact({ at: LocalTimeUtil.formatLocalIso(context.now()), mutate });
   OutputUtil.reportIgnoredTicketFiles(context, written.unreadableRecords.tickets);
   OutputUtil.reportIgnoredEpicFiles(context, written.unreadableRecords.epics);
-  OutputUtil.reportIgnoredTicketDocumentRecords(context, written.unreadableRecords.ticketDocuments);
+  OutputUtil.reportIgnoredArtifactSessionRecords(context, written.unreadableRecords.artifactSessions);
   await registerWrittenTracker(context, workspace);
   return written.result;
 }

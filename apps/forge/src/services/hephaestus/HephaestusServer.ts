@@ -87,7 +87,7 @@ export interface HephaestusRoutes {
   /** A parsed `ControlCommand` body behind a valid token: 200, 409 worded, 400 or 423. */
   command:            (body: unknown) => Promise<RouteAnswer>;
   /** `GET /api/tickets/<id>/documents`: 200 and the ticket's `ForgeTicketDocumentsDocument`, or 404 worded for a ticket with none. */
-  ticketDocuments:    (ticketId: string) => RouteAnswer;
+  ticketDocuments:    (ticketId: string) => Promise<RouteAnswer>;
   /** `GET /api/pipeline/versions`, `/api/pipeline/versions/<n>` and `/api/pipeline/draft`: 200 and the document, or 404 worded for an unknown version. */
   pipelineRecord:     (request: PipelineRecordRequest) => RouteAnswer;
   /** `GET /api/tickets/<id>/artifacts`: 200 and the ticket's `ForgeTicketArtifactsDocument`, or 404 worded for a reference that names no ticket. */
@@ -483,7 +483,7 @@ function dataRouteOf(request: Request, routes: HephaestusRoutes, eventStreams: E
   const pictureId = PICTURE_PATH.exec(pathname)?.[1];
   if (pictureId !== undefined) return () => pictureResponse(routes, pictureId);
   const documentsTicketId = TICKET_DOCUMENTS_PATH.exec(pathname)?.[1];
-  if (documentsTicketId !== undefined) return () => jsonResponse(routes.ticketDocuments(documentsTicketId));
+  if (documentsTicketId !== undefined) return async () => jsonResponse(await routes.ticketDocuments(documentsTicketId));
   if (pathname === PIPELINE_VERSIONS_PATH) return () => jsonResponse(routes.pipelineRecord({ kind: 'versions' }));
   if (pathname === PIPELINE_DRAFT_PATH) return () => jsonResponse(routes.pipelineRecord({ kind: 'draft' }));
   const versionNumber = PIPELINE_VERSION_PATH.exec(pathname)?.[1];

@@ -216,7 +216,7 @@ function launchFactsOf(
         return {
           id:     ticket.frontmatter.id,
           title:  ticket.frontmatter.title,
-          body:   ticket.request,
+          body:   board.ticketTextOf(ticket.frontmatter.id),
           branch: request.branchNames.ticketBranchOf(ticket.frontmatter.id),
           ...(documents.length === 0 ? {} : { documents }),
         };

@@ -1,6 +1,8 @@
 /** Why the Board refused a change: a reason code and the facts, never a sentence. The caller words it. */
-import type { GatePhase }           from './@types/GatePhase.ts';
-import type { GateProfilesProblem } from './@types/GateProfilesProblem.ts';
+import type { DocumentMessageState, DocumentProposalState } from './@types/ArtifactSession.ts';
+import type { TicketDocumentKind }                          from './@types/EditedDocument.ts';
+import type { GatePhase }                                   from './@types/GatePhase.ts';
+import type { GateProfilesProblem }                         from './@types/GateProfilesProblem.ts';
 import type {
   JobKind,
   JobMoveTarget,
@@ -21,9 +23,8 @@ import type {
   TicketType,
   RowedTicketStatus
 } from './@types/Ticket.ts';
-import type { DocumentMessageState, DocumentProposalState, TicketDocumentKind } from './@types/TicketDocument.ts';
-import type { TrackKind }                                                       from './@types/Track.ts';
-import type { OptionNotesProblem }                                              from './utils/OptionConsequencesUtil.ts';
+import type { TrackKind }          from './@types/Track.ts';
+import type { OptionNotesProblem } from './utils/OptionConsequencesUtil.ts';
 
 export type BoardRefusalDetail =
   | { reason: 'unknown-task'; taskId: number }

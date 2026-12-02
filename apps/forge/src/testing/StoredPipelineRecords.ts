@@ -14,15 +14,15 @@ import {
   type Pipeline,
   type PipelineVersionRecord
 } from '../domain/tracker-model/@types/Pipeline.ts';
-import type { DraftEdit }                                     from '../domain/tracker-model/@types/PipelineDraftEdit.ts';
-import { type AgentStepKey, DEFAULT_STEP_NAME_OF_STEP }       from '../domain/tracker-model/constants/PipelineDefaults.ts';
-import { PipelineDefinitionEditUtil }                         from '../domain/tracker-model/utils/PipelineDefinitionEditUtil.ts';
-import { PipelineDefinitionOfPipelineUtil }                   from '../domain/tracker-model/utils/PipelineDefinitionOfPipelineUtil.ts';
-import { definitionProblemOf }                                from '../services/control/SettingControls.ts';
-import { localStoreLayoutOf }                                 from '../services/tracker/LocalStoreLayout.ts';
-import { pipelineVersionFilePathOf, storedPipelineRecordsOf } from '../services/tracker/PipelineRecordStore.ts';
-import type { Workspace }                                     from '../services/tracker/Workspace.ts';
-import { firstVersionOf }                                     from './PipelineRecordsOfPipeline.ts';
+import type { DraftEdit }                                                           from '../domain/tracker-model/@types/PipelineDraftEdit.ts';
+import { type AgentStepKey, DEFAULT_STEP_NAME_OF_STEP }                             from '../domain/tracker-model/constants/PipelineDefaults.ts';
+import { PipelineDefinitionEditUtil }                                               from '../domain/tracker-model/utils/PipelineDefinitionEditUtil.ts';
+import { PipelineDefinitionOfPipelineUtil }                                         from '../domain/tracker-model/utils/PipelineDefinitionOfPipelineUtil.ts';
+import { definitionProblemOf }                                                      from '../services/control/SettingControls.ts';
+import { localStoreLayoutOf }                                                       from '../services/tracker/LocalStoreLayout.ts';
+import { pipelineVersionFilePathOf, readPipelineVersions, storedPipelineRecordsOf } from '../services/tracker/PipelineRecordStore.ts';
+import type { Workspace }                                                           from '../services/tracker/Workspace.ts';
+import { firstVersionOf }                                                           from './PipelineRecordsOfPipeline.ts';
 
 const EXAMPLE_APPLIED_AT = '2026-11-20T09:00:00+01:00';
 
@@ -87,4 +87,22 @@ export function writeBoardSettingsChangedBy(workspace: Workspace, change: (board
   const reading = storedPipelineRecordsOf(workspace).boardSettingsReading;
   const stored: BoardSettingsRecord = reading.verdict === 'readable' ? reading.boardSettings : { formatVersion: BOARD_SETTINGS_FORMAT_VERSION };
   writeStoredFile(localStoreLayoutOf(workspace).boardSettingsRecordPath, BoardSettingsFileWriter.contentsOf(change(structuredClone(stored))));
+}
+
+/**
+ * A board whose tickets filed from now on start with a spec and a plan: the applied version again, the route switched, as one more version,
+ * each document's approval as given.
+ */
+export function applySpecThenPlanRoute(workspace: Workspace, approvals: { spec?: boolean; plan?: boolean } = {}): void {
+  const reading = readPipelineVersions(workspace);
+  const applied = reading.verdict === 'readable' ? reading.versions.at(-1) : undefined;
+  if (applied === undefined) throw new Error('No version is applied to switch the route of.');
+  const { ticketPhase } = applied.definition;
+  const switched = {
+    ...ticketPhase,
+    route:        'spec-then-plan' as const,
+    specApproval: { ...ticketPhase.specApproval, enabled: approvals.spec ?? true },
+    planApproval: { ...ticketPhase.planApproval, enabled: approvals.plan ?? true },
+  };
+  writePipelineVersion(workspace, { ...applied, versionNumber: applied.versionNumber + 1, definition: { ...applied.definition, ticketPhase: switched } });
 }

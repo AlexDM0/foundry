@@ -1,9 +1,9 @@
 /**
- * A ticket's documents as the routes read them: an unknown ticket or record answers 404, an unreadable record says so, a saved spec answers its
- * text and effect readings, and a save changes the fingerprint so the next publish sends `documents` before `board`.
+ * A ticket's documents as the routes read them: an unknown ticket or unopened documents answer 404, an unreadable session record says so,
+ * a saved spec answers its text, read through the storage port, and effect readings, and a save changes the fingerprint so the next
+ * publish sends `documents` before `board`.
  */
-import { readdirSync, rmSync } from 'node:fs';
-import { join }                from 'node:path';
+import { writeFileSync } from 'node:fs';
 import {
   afterEach,
   beforeEach,
@@ -12,17 +12,19 @@ import {
 } from 'bun:test';
 import type { ForgeTicketDocumentsDocument } from 'forge-contracts/TicketDocumentsDocument';
 
+import { PipelineUtil }                                                  from '../../../src/domain/tracker-model/utils/PipelineUtil.ts';
 import { EventBroker, type HephaestusEvent }                             from '../../../src/services/hephaestus/EventBroker.ts';
 import type { HephaestusRoutes }                                         from '../../../src/services/hephaestus/HephaestusServer.ts';
 import { TicketDocumentsAssembly }                                       from '../../../src/services/hephaestus/TicketDocumentsAssembly.ts';
 import { createUnreadableBoardFiles }                                    from '../../../src/services/hephaestus/UnreadableBoardFiles.ts';
 import type { BoardStore }                                               from '../../../src/services/store/BoardStore.ts';
+import { artifactSessionFilePathOf }                                     from '../../../src/services/tracker/ArtifactSessionStore.ts';
 import { readingBoardOfContents }                                        from '../../../src/services/tracker/BoardOfContents.ts';
-import { localStoreLayoutOf }                                            from '../../../src/services/tracker/LocalStoreLayout.ts';
 import { requireWorkspace }                                              from '../../../src/services/tracker/Workspace.ts';
 import type { EffectReading, EffectReadingRequest, EffectReadingSource } from '../../../src/shared/@types/EffectReading.ts';
 import { useRecordedGit }                                                from '../../../src/testing/RecordedGit.ts';
 import { removeScratchDirectory }                                        from '../../../src/testing/ScratchWorkspace.ts';
+import { pipelineVersionOf, writePipelineVersion }                       from '../../../src/testing/StoredPipelineRecords.ts';
 import { talosChildReadingsWith }                                        from '../../../src/testing/TalosChildReadings.ts';
 import { describeWhenGitIsRecorded }                                     from '../../../src/testing/ToolGuard.ts';
 import { boardStoreIn }                                                  from '../../BoardStoreOf.ts';
@@ -40,6 +42,7 @@ let repositoryDirectory = '';
 
 beforeEach(async () => {
   repositoryDirectory = await createInitializedRecordedGitRepository('ticket-documents-route', ['--project', 'Example Agency'], () => FROZEN_NOW, recordedGit);
+  writePipelineVersion(requireWorkspace(repositoryDirectory), pipelineVersionOf({ ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' }));
 });
 
 afterEach(() => {
@@ -112,7 +115,7 @@ function routesOf(effectReadings?: EffectReadingSource | null): { routes: Hephae
   return { routes, boardStore };
 }
 
-/** Files the first ticket and opens its documents record, as a draft in the spec-then-plan route has; answers its id. */
+/** Files the first ticket and opens its documents, as a draft in the spec-then-plan route has; answers its id. */
 async function ticketWithOpenRecord(routes: HephaestusRoutes, boardStore: BoardStore): Promise<string> {
   const filed = await routes.command({
     kind: 'ticket-add', title: 'Example ticket', type: 'ticket', dependsOn: [], epics: [], network: [], introducedBy: null, foundInReview: null, bodyText: null
@@ -134,40 +137,39 @@ async function savedSpec(routes: HephaestusRoutes): Promise<void> {
 }
 
 describeWhenGitIsRecorded('a ticket\'s documents at the route', () => {
-  test('a reference that names no ticket answers 404 no-readable-ticket', () => {
+  test('a reference that names no ticket answers 404 no-readable-ticket', async () => {
     const { routes } = routesOf();
 
-    expect(routes.ticketDocuments('42')).toEqual({ status: 404, body: { refusal: 'no-readable-ticket', fields: { reference: '42' }, text: expect.any(String) } });
+    expect(await routes.ticketDocuments('42')).toEqual({ status: 404, body: { refusal: 'no-readable-ticket', fields: { reference: '42' }, text: expect.any(String) } });
   });
 
-  test('a ticket with no documents record answers 404 ticket-has-no-documents', async () => {
+  test('a ticket whose documents are not opened answers 404 ticket-has-no-documents', async () => {
     const { routes, boardStore } = routesOf();
     await routes.command({
       kind: 'ticket-add', title: 'Example ticket', type: 'ticket', dependsOn: [], epics: [], network: [], introducedBy: null, foundInReview: null, bodyText: null
     });
     const ticketId = boardStore.reads.listTickets().tickets[0]?.frontmatter.id ?? '';
 
-    expect(routes.ticketDocuments('1')).toEqual({ status: 404, body: { refusal: 'ticket-has-no-documents', fields: { ticketId }, text: expect.any(String) } });
+    expect(await routes.ticketDocuments('1')).toEqual({ status: 404, body: { refusal: 'ticket-has-no-documents', fields: { ticketId }, text: expect.any(String) } });
   });
 
-  test('a ticket whose documents record cannot be read answers 404 unreadable-file-in-the-way, never as a ticket with no documents', async () => {
+  test('a ticket whose session record cannot be read answers 404 unreadable-file-in-the-way, never as a ticket with no documents', async () => {
     const { routes, boardStore } = routesOf();
     const ticketId = await ticketWithOpenRecord(routes, boardStore);
     await savedSpec(routes);
-    const recordFolder = join(localStoreLayoutOf(requireWorkspace(repositoryDirectory)).ticketDocumentRecordsFolder, ticketId);
-    for (const fileName of readdirSync(recordFolder).filter((name) => name.endsWith('.md'))) rmSync(join(recordFolder, fileName));
+    writeFileSync(artifactSessionFilePathOf(requireWorkspace(repositoryDirectory), ticketId), '{ "formatVersion": 1,');
 
-    const fields = expect.objectContaining({ record: 'ticket-documents' });
-    expect(routes.ticketDocuments('1')).toEqual({ status: 404, body: { refusal: 'unreadable-file-in-the-way', fields, text: expect.any(String) } });
+    const fields = expect.objectContaining({ record: 'artifact-session' });
+    expect(await routes.ticketDocuments('1')).toEqual({ status: 404, body: { refusal: 'unreadable-file-in-the-way', fields, text: expect.any(String) } });
   });
 
-  test('a ticket whose record holds a saved spec answers 200 with its text and the effect readings of that ticket alone', async () => {
+  test('a ticket with a saved spec answers 200 with its text and the effect readings of that ticket alone', async () => {
     const { routes: commandRoutes, boardStore } = routesOf();
     const ticketId = await ticketWithOpenRecord(commandRoutes, boardStore);
     await savedSpec(commandRoutes);
     const { routes } = routesOf(effectReadingsHolding(ticketId));
 
-    const answer = routes.ticketDocuments('1');
+    const answer = await routes.ticketDocuments('1');
 
     expect(answer.status).toBe(200);
     const document = answer.body as ForgeTicketDocumentsDocument;
@@ -181,9 +183,9 @@ describeWhenGitIsRecorded('a ticket\'s documents at the route', () => {
     const { routes, boardStore } = routesOf();
     const ticketId = await ticketWithOpenRecord(routes, boardStore);
     const fingerprintsNow = () => {
-      const board = readingBoardOfContents(boardStore.reads.requireBoard());
+      const board = readingBoardOfContents(boardStore.reads.requireBoard(), boardStore.reads.ticketRecordsAsLastWritten());
       return TicketDocumentsAssembly.fingerprintsOf({
-        loadedRecords: board.ticketDocumentRecords(), tickets: board.tickets(), pipeline: board.appliedPipeline(), jobs: board.jobs()
+        everyEditedDocuments: board.everyEditedDocuments(), tickets: board.tickets(), pipeline: board.appliedPipeline(), jobs: board.jobs()
       });
     };
     const broker = EventBroker.createEventBroker(3);

@@ -2,7 +2,7 @@
  * Whether the parsed `decisions`, `nextDecisionId`, `incidents` and `nextIncidentId` of a progress.json are in the current format, and if
  * not, the problem naming the offending field.
  */
-import { TICKET_DOCUMENT_KINDS } from '../../../domain/tracker-model/@types/TicketDocument.ts';
+import { TICKET_DOCUMENT_KINDS } from '../../../domain/tracker-model/@types/EditedDocument.ts';
 import {
   DECISION_ID_PREFIX,
   DECISION_KINDS,

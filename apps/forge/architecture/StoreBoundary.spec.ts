@@ -25,12 +25,11 @@ interface BoundaryReport {
 const RECORD_FILE_NAMES = 'progress\\.json|pipeline\\.json|pipeline-setup\\.json|gate-profiles\\.json|constitution-sources\\.json|log\\.jsonl|hold-journal\\.json'
   + '|filing-cabinet|pipeline-draft\\.json|board-settings\\.json';
 const RECORD_PATH_HELPER_NAMES = 'epicFilePathOf|draftFilePathOf|ticketStateFilePathOf|everyTicketStateFilePathIn|everyEpicFilePathIn'
-  + '|ticketDocumentRecordPathOf|ticketDocumentVersionPathOf'
-  + '|everyTicketDocumentFilePathIn|pipelineVersionFilePathOf|everyPipelineVersionFilePathIn';
+  + '|artifactSessionFilePathOf|everyArtifactSessionFilePathIn|pipelineVersionFilePathOf|everyPipelineVersionFilePathIn';
 const STORE_MODULE_NAMES = 'TrackerPipeline|TrackerReader|TicketStore|EpicStore|DraftStore|StoreFolderListing|TrackerLock|HoldJournal|TrackerCreation'
   + '|LocalRecordAllocation|LocalStoreLayout|LocalStoreFiles|LocalFilesBoardStore|ProgressFileIngestion|ProgressFileWriter|LogFileIngestion'
   + '|LogFileWriter|TicketStateFile|EpicFileIngestion|EpicFileWriter|DraftFileIngestion|DraftFileWriter|HoldJournalIngestion'
-  + '|HoldJournalWriter|TicketDocumentStore|TicketDocumentsFileIngestion|TicketDocumentsFileWriter|TicketDocumentContentFile|PipelineRecordStore'
+  + '|HoldJournalWriter|ArtifactSessionStore|ArtifactSessionIngestion|ArtifactSessionWriter|PipelineRecordStore'
   + '|PipelineVersionFileIngestion|PipelineVersionFileWriter|PipelineDraftFileIngestion|PipelineDraftFileWriter|BoardSettingsFileIngestion'
   + '|BoardSettingsFileWriter|FilesTicketArtifactStorage|FilesTicketArtifactLayout';
 
@@ -68,7 +67,7 @@ const STORE_ADAPTER_FILES: readonly string[] = [
   'src/services/tracker/LocalStoreLayout.ts',
   'src/services/tracker/PipelineRecordStore.ts',
   'src/services/tracker/StoreFolderListing.ts',
-  'src/services/tracker/TicketDocumentStore.ts',
+  'src/services/tracker/ArtifactSessionStore.ts',
   'src/services/tracker/TicketStore.ts',
   'src/services/tracker/TrackerCreation.ts',
   'src/services/tracker/TrackerLock.ts',
@@ -80,6 +79,7 @@ const STORE_ADAPTER_FILES: readonly string[] = [
 
 /** The record format adapters: each reads and writes one stored record. */
 const STORE_ADAPTER_FOLDERS: readonly string[] = [
+  'src/adapters/artifact-sessions/',
   'src/adapters/drafts/',
   'src/adapters/epics/',
   'src/adapters/hold-journal/',
@@ -220,8 +220,8 @@ describe('the test names each form, planted in memory', () => {
     ['the hold journal\'s name', 'const name = \'hold-journal.json\';', ['record-file-name']],
     ['a record folder joined', 'const folder = join(trackerDirectory, \'tickets\');', ['record-folder-join']],
     ['the epics folder joined', 'const folder = join(root, ".forge", "epics");', ['record-folder-join']],
-    ['the ticket documents folder joined', 'const folder = join(dataFolder, \'ticket-documents\', ticketId);', ['record-folder-join']],
-    ['a ticket documents path helper', 'const path = ticketDocumentRecordPathOf(workspace, ticketId);', ['record-path-name']],
+    ['the older documents folder joined', 'const folder = join(dataFolder, \'ticket-documents\', ticketId);', ['record-folder-join']],
+    ['a session record path helper', 'const path = artifactSessionFilePathOf(workspace, ticketNumber);', ['record-path-name']],
     ['a record path helper', 'const path = epicFilePathOf(workspace, epicKey);', ['record-path-name']],
     ['the local store\'s layout', 'const layout = localStoreLayoutOf(workspace);', ['record-path-name']],
     ['the layout\'s type', 'let layout: LocalStoreLayout;', ['record-path-name']],

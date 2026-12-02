@@ -5,34 +5,38 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { DecisionOpened }             from '../../domain/tracker-model/@types/BoardChanges.ts';
-import type { LoadedTicketDocumentRecord } from '../../domain/tracker-model/@types/TicketDocument.ts';
-import { PipelineUtil }                    from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import type { ControlCommand }             from '../../shared/@types/ControlCommand.ts';
-import { OperationRefusal }                from '../../shared/OperationRefusal.ts';
+import type { DecisionOpened } from '../../domain/tracker-model/@types/BoardChanges.ts';
+import { PipelineUtil }        from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import type { ControlCommand } from '../../shared/@types/ControlCommand.ts';
+import { OperationRefusal }    from '../../shared/OperationRefusal.ts';
 import {
   boardFixture,
   refusalDetailOf,
   ticketFixture,
   type BoardFixture
 } from '../../testing/BoardFixtures.ts';
-import { ECHOED_CONTROL_CONTEXT }                                                        from '../../testing/EchoedControlContext.ts';
-import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS }                          from '../../testing/FixtureRecordAllocation.ts';
-import { documentAgentJobFixture, SNAPSHOT_COMMIT_FIXTURE, ticketDocumentRecordFixture } from '../../testing/TicketDocumentFixtures.ts';
-import type { BoardTransaction }                                                         from '../tracker/BoardTransaction.ts';
-import { workspacePathsFor }                                                             from '../tracker/Workspace.ts';
-import { ControlService }                                                                from './ControlService.ts';
-import { ticketDocumentMoveJudgesOf }                                                    from './TicketDocumentMoveJudges.ts';
+import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
+import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
+import {
+  documentAgentJobFixture,
+  SNAPSHOT_COMMIT_FIXTURE,
+  ticketDocumentsFixture,
+  type TicketDocumentsFixture
+} from '../../testing/TicketDocumentFixtures.ts';
+import type { BoardTransaction }      from '../tracker/BoardTransaction.ts';
+import { workspacePathsFor }          from '../tracker/Workspace.ts';
+import { ControlService }             from './ControlService.ts';
+import { ticketDocumentMoveJudgesOf } from './TicketDocumentMoveJudges.ts';
 
 const CHANGED_AT = '2026-11-25T09:00:00.000Z';
 
 const SPEC_TEXT = '# Basket\n\n## Behaviour\n\nThe basket keeps its items.\nIt keeps them per viewer.\n\n## Acceptance\n\nA1. Alex Example sees the total.\n';
 
 function questionBoard(reviewIsOn = true): BoardFixture {
-  const record: LoadedTicketDocumentRecord = ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]);
+  const record: TicketDocumentsFixture = ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]);
   const fixture = boardFixture({
-    tickets:               [ticketFixture({ id: '004', status: 'draft' })],
-    ticketDocumentRecords: [record],
+    tickets:         [ticketFixture({ id: '004', status: 'draft' })],
+    ticketDocuments: [record],
     ...(reviewIsOn ? {} : { pipeline: { ...PipelineUtil.minimalPipelineOf(), approvals: { spec: false, plan: false } } }),
   });
   fixture.progress.jobs = [documentAgentJobFixture('004', 'spec')];
@@ -72,7 +76,7 @@ const QUESTION: ControlCommand = {
 };
 
 function approveSpec(fixture: BoardFixture): unknown {
-  return fixture.board.ticketDocuments().approve('004', 'spec', 1, SNAPSHOT_COMMIT_FIXTURE, ticketDocumentMoveJudgesOf('spec'), CHANGED_AT);
+  return fixture.board.ticketDocuments().approve('004', 'spec', 1, ticketDocumentMoveJudgesOf('spec'), CHANGED_AT);
 }
 
 describe('a document agent\'s question', () => {
@@ -169,7 +173,7 @@ describe('User\'s answer', () => {
     const fixture = questionBoard();
     apply(fixture, QUESTION);
     fixture.board.answerDecisionInForm('E1', { form: 'letters', choices: ['b'], note: 'Keep the old basket too.' }, CHANGED_AT);
-    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.messages).toEqual([{
+    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.messages).toEqual([{
       messageId:  'M1',
       decisionId: 'E1',
       answer:     { question: 'Where does the basket keep its items?', choice: 'Per forge', note: 'Keep the old basket too.' },
@@ -189,7 +193,7 @@ describe('User\'s answer', () => {
     const fixture = questionBoard();
     apply(fixture, QUESTION);
     fixture.board.answerDecisionInForm('E1', { form: 'text', text: 'Neither.\n\nAsk the owner first.' }, CHANGED_AT);
-    const [answer] = fixture.board.ticketDocuments().documentOf('004', 'spec')?.messages ?? [];
+    const [answer] = fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.messages ?? [];
     expect(answer?.text).toBe('Where does the basket keep its items?\nNeither.\n\nAsk the owner first.');
     expect(answer?.answer).toEqual({ question: 'Where does the basket keep its items?', choice: null, note: 'Neither.\n\nAsk the owner first.' });
   });
@@ -203,7 +207,7 @@ describe('User\'s answer', () => {
     } as ControlCommand))).toEqual({
       reason: 'document-answer-not-withdrawn', ticketId: '004', document: 'spec', messageId: 'M1', decisionId: 'E1'
     });
-    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.messages[0]?.state).toBe('queued');
+    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.messages[0]?.state).toBe('queued');
   });
 
   test('once answered, the spec is approved as before', () => {

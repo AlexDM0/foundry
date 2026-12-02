@@ -24,7 +24,11 @@ import { type CapturedCommandContext, createCapturedCommandContext } from './Cap
 
 export const SCENARIO_TICKET_ID = '001';
 
-export const TICKET_DOCUMENT_TEXT = '# Export the example roles\n\nExport each role of the example as a row of the sheet.\n';
+export const TICKET_DOCUMENT_TEXT = [
+  '# Export the example roles\n\nExport each role of the example as a row of the sheet.\n',
+  '## Acceptance\n\nA1. The sheet holds a row for each role.\n',
+  '## Brief\n\nWrite the sheet from the example roles.\n',
+].join('\n');
 
 export const HANDED_OVER_TEXTS = {
   summary: '# Summary\n\nThe roles export as rows.\n',

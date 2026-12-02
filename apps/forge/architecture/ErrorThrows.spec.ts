@@ -24,7 +24,7 @@ const ALLOWED_THROWS: readonly string[] = [
   // `groupsBy` opens a group only with a member, so an empty builder group is a programming error.
   'src/domain/tracker-model/ReviewStatistics.ts: throw new Error(\'A builder group is never empty.\');',
   // A version is written together with its text, so a recorded hash that names no text is a programming error.
-  'src/domain/tracker-model/TicketDocuments.ts: throw new Error(`The documents record of #${loadedRecord.record.ticketId} names no text for ${contentHash}.`);',
+  'src/domain/tracker-model/TicketDocuments.ts: throw new Error(`The documents of #${documents.ticketId} hold no text for ${contentHash}.`);',
   // Every caller refuses an unreleasable ticket before it asks for the release, so reaching it is a programming error.
   'src/domain/tracker-model/TicketMoves.ts: throw new Error(`Ticket #${unreleasable.frontmatter.id} is ${unreleasable.frontmatter.status}; '
     + 'a caller refuses such a release before asking for it.`);',

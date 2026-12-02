@@ -10,19 +10,19 @@ import type { BoardContents }        from './@types/BoardRecords.ts';
 
 export function boardOfContents(contents: BoardContents, logger: Logger, ticketRecordReadings: ReadonlyMap<string, TicketRecordReading> = new Map()): Board {
   return new Board({
-    progress:                    contents.progress,
-    tickets:                     contents.listing.tickets,
-    epics:                       contents.epicListing.epics,
-    drafts:                      contents.draftListing.drafts,
+    progress:                     contents.progress,
+    tickets:                      contents.listing.tickets,
+    epics:                        contents.epicListing.epics,
+    drafts:                       contents.draftListing.drafts,
     logger,
-    storedLogRecords:            contents.storedLog.records,
-    pipelineSetup:               contents.pipelineSetupReading,
-    gateProfiles:                contents.gateProfilesReading,
-    constitutionSources:         contents.constitutionSourcesReading,
-    constitutionInCheckout:      contents.constitutionInCheckout,
-    ticketDocumentRecords:       contents.ticketDocumentListing.records,
-    unreadableTicketDocumentIds: contents.ticketDocumentListing.unreadable.flatMap((unreadable) => unreadable.key ?? []),
-    pipelineRecords:             contents.pipelineRecords,
+    storedLogRecords:             contents.storedLog.records,
+    pipelineSetup:                contents.pipelineSetupReading,
+    gateProfiles:                 contents.gateProfilesReading,
+    constitutionSources:          contents.constitutionSourcesReading,
+    constitutionInCheckout:       contents.constitutionInCheckout,
+    artifactSessionRecords:       contents.artifactSessionListing.records,
+    unreadableArtifactSessionIds: contents.artifactSessionListing.unreadable.flatMap((unreadable) => unreadable.key ?? []),
+    pipelineRecords:              contents.pipelineRecords,
     ticketRecordReadings,
   });
 }

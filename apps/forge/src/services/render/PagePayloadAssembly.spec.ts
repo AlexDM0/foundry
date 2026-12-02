@@ -8,7 +8,7 @@ import { describe, expect, test } from 'bun:test';
 import type { Epic }                                from '../../domain/tracker-model/@types/Epic.ts';
 import type { Ticket }                              from '../../domain/tracker-model/@types/Ticket.ts';
 import { boardFixture, epicFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
-import { loadedRecordFixture }                      from '../../testing/TicketDocumentRecordFixtures.ts';
+import { ticketDocumentsFixture }                   from '../../testing/TicketDocumentFixtures.ts';
 import { boardFactsOf }                             from './BoardFacts.ts';
 import { assemblePagePayload }                      from './PagePayloadAssembly.ts';
 import type { AssembledPagePayload }                from './PagePayloadAssembly.ts';
@@ -58,7 +58,7 @@ describe('assemblePagePayload page tickets', () => {
     const tickets = [ticketWithBody('004', EXPORT_BODY)];
     const { board, progress } = boardFixture({
       tickets,
-      ticketDocumentRecords: [loadedRecordFixture('004', { spec: { texts: ['## Acceptance\n\nA1. The basket shows.\n'], approvals: [{ number: 1, by: 'person' }] } })],
+      ticketDocuments: [ticketDocumentsFixture('004', [{ kind: 'spec', texts: ['## Acceptance\n\nA1. The basket shows.\n'], approvals: [1] }])],
     });
     const [ticket] = assemblePagePayload({
       progress,

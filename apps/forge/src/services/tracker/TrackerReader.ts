@@ -18,11 +18,11 @@ import type { UnreadableTracker }                          from '../../shared/@t
 import { OperationRefusal }                                from '../../shared/OperationRefusal.ts';
 import { BOARD_CONSTITUTION_PATH }                         from '../../shared/constants/BoardDocuments.ts';
 import type { BoardContents }                              from './@types/BoardRecords.ts';
+import { listArtifactSessions }                            from './ArtifactSessionStore.ts';
 import { listDrafts }                                      from './DraftStore.ts';
 import { listEpics }                                       from './EpicStore.ts';
 import { localStoreLayoutOf }                              from './LocalStoreLayout.ts';
 import { storedPipelineRecordsOf }                         from './PipelineRecordStore.ts';
-import { listTicketDocuments }                             from './TicketDocumentStore.ts';
 import { listTickets, olderTicketStoreFilePathOf }         from './TicketStore.ts';
 import type { Workspace }                                  from './Workspace.ts';
 
@@ -88,7 +88,7 @@ function readLocalTracker(workspace: Workspace): LocalTrackerReading {
       listing:                    listTickets(workspace),
       epicListing:                listEpics(workspace),
       draftListing:               listDrafts(workspace),
-      ticketDocumentListing:      listTicketDocuments(workspace),
+      artifactSessionListing:     listArtifactSessions(workspace),
     },
   };
 }

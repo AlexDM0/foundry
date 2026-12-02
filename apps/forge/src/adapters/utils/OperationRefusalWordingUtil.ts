@@ -795,7 +795,7 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
 const UNREADABLE_RECORD_TEXT: Readonly<Record<Extract<OperationRefusalDetail, { kind: 'unreadable-file-in-the-way' }>['record'], string>> = {
   'epic':             'an epic',
   'draft':            'a draft',
-  'ticket-documents': 'a ticket\'s spec and plan',
+  'artifact-session': 'a ticket\'s edit session record',
 };
 
 /** `version 4`, or `no version` for a document that has none. */

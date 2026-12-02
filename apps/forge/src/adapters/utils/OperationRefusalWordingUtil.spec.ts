@@ -181,13 +181,13 @@ test('the by-hand task and namespace refusals are worded as their verbs printed 
   }
 });
 
-test('an unreadable record in the way names what it cannot be read as, a ticket\'s spec and plan among them', () => {
-  const inTheWay = (record: 'epic' | 'draft' | 'ticket-documents'): string => OperationRefusalWordingUtil.messageOf(
+test('an unreadable record in the way names what it cannot be read as, a ticket\'s edit session record among them', () => {
+  const inTheWay = (record: 'epic' | 'draft' | 'artifact-session'): string => OperationRefusalWordingUtil.messageOf(
     new OperationRefusal('refused', { kind: 'unreadable-file-in-the-way', filePath: '/example/record', record })
   );
   expect(inTheWay('epic')).toContain('cannot be read as an epic,');
   expect(inTheWay('draft')).toContain('cannot be read as a draft,');
-  expect(inTheWay('ticket-documents')).toBe('/example/record already exists but cannot be read as a ticket\'s spec and plan, so it is not overwritten. '
+  expect(inTheWay('artifact-session')).toBe('/example/record already exists but cannot be read as a ticket\'s edit session record, so it is not overwritten. '
     + 'Nothing was written; repair or delete it first.');
 });
 

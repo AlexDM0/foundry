@@ -1,17 +1,21 @@
 /**
- * The versions of a ticket document. What matters: a version's identity is the FNV-1a hash of its text, the hash a ticket body takes; the
- * head is the newest version; numbering goes on from the head; and an approval stands at the head by the text it approved, so text
- * brought back to an approved version reads approved again, while a newer text leaves no approval at the head.
+ * The versions of a ticket document. What matters: the head is the newest version; a version is found by its number; and an approval stands
+ * at the head by the text it approved, so text brought back to an approved version reads approved again, while a newer text leaves no
+ * approval at the head.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { DocumentApproval, DocumentVersion, TicketDocument } from '../@types/TicketDocument.ts';
-import { TicketBodyHashUtil }                                     from './TicketBodyHashUtil.ts';
+import type { DocumentApproval, DocumentVersion, EditedDocument } from '../@types/EditedDocument.ts';
 import { TicketDocumentVersionUtil }                              from './TicketDocumentVersionUtil.ts';
 
 const {
-  approvalAtHeadOf, approvedHeadHashOf, contentHashOf, headOf, nextVersionNumberOf, versionOfNumber
+  approvalAtHeadOf, approvedHeadHashOf, headOf, versionOfNumber
 } = TicketDocumentVersionUtil;
+
+/** The model compares versions as strings, so a stand-in names each text. */
+function contentHashOf(text: string): string {
+  return `version of ${text}`;
+}
 
 function versionOf(versionNumber: number, text: string): DocumentVersion {
   return {
@@ -21,21 +25,20 @@ function versionOf(versionNumber: number, text: string): DocumentVersion {
 
 function approvalOf(version: Readonly<DocumentVersion>): DocumentApproval {
   return {
-    number: version.number, contentHash: version.contentHash, by: 'person', at: '2026-11-24T11:00:00.000Z', constitutionCommit: 'abc1234'
+    number: version.number, contentHash: version.contentHash, by: 'person', at: '2026-11-24T11:00:00.000Z'
   };
 }
 
-function specWith(versions: DocumentVersion[], approvals: DocumentApproval[] = []): TicketDocument {
+function specWith(versions: DocumentVersion[], approvals: DocumentApproval[] = []): EditedDocument {
   return {
-    kind:               'spec',
+    kind:       'spec',
+    fileName:   'spec.md',
+    reviewIsOn: true,
     versions,
     approvals,
-    messages:           [],
-    proposals:          [],
-    proposalMode:       'ask-first',
-    nextMessageNumber:  1,
-    nextCommentNumber:  1,
-    nextProposalNumber: 1,
+    session:    {
+      messages: [], proposals: [], proposalMode: 'ask-first', nextMessageNumber: 1, nextCommentNumber: 1, nextProposalNumber: 1
+    },
   };
 }
 
@@ -43,20 +46,13 @@ const FIRST  = versionOf(1, '# Example spec\n');
 const SECOND = versionOf(2, '# Example spec\n\nAlex Example opens the basket.\n');
 
 describe('the versions of a ticket document', () => {
-  test('a content hash is the FNV-1a hash a ticket body takes', () => {
-    expect(contentHashOf('# Example spec\n')).toBe(TicketBodyHashUtil.bodyHashOf('# Example spec\n'));
-    expect(contentHashOf('a')).toBe('af63dc4c8601ec8c');
-  });
-
-  test('a document with no version has no head and numbers its first version 1', () => {
+  test('a document with no version has no head', () => {
     expect(headOf(specWith([]))).toBeNull();
-    expect(nextVersionNumberOf(specWith([]))).toBe(1);
   });
 
-  test('the head is the newest version, and numbering goes on from it', () => {
+  test('the head is the newest version, and a version is found by its number', () => {
     const spec = specWith([FIRST, SECOND]);
     expect(headOf(spec)).toEqual(SECOND);
-    expect(nextVersionNumberOf(spec)).toBe(3);
     expect(versionOfNumber(spec, 1)).toEqual(FIRST);
     expect(versionOfNumber(spec, 7)).toBeNull();
   });

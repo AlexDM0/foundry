@@ -4,6 +4,12 @@
  * acts on is read from the log, so a restart derives the same steps.
  */
 import type { Decision } from './@types/Decision.ts';
+import type {
+  DocumentStanding,
+  EditedDocuments,
+  EditedDocument,
+  TicketDocumentKind
+} from './@types/EditedDocument.ts';
 import type { Incident } from './@types/Incident.ts';
 import type {
   InterruptionCause,
@@ -13,16 +19,10 @@ import type {
   LoggedJobKind,
   LoggedJobOutcome
 } from './@types/Job.ts';
-import type { LifecycleLimits, LifecycleThresholds } from './@types/LifecycleLimits.ts';
-import type { LogRecord }                            from './@types/LogRecord.ts';
-import type { PlaybookObservations, PlaybookStep }   from './@types/PlaybookStep.ts';
-import type { TicketPriority, TicketStatus }         from './@types/Ticket.ts';
-import type {
-  DocumentStanding,
-  LoadedTicketDocumentRecord,
-  TicketDocument,
-  TicketDocumentKind
-} from './@types/TicketDocument.ts';
+import type { LifecycleLimits, LifecycleThresholds }                                             from './@types/LifecycleLimits.ts';
+import type { LogRecord }                                                                        from './@types/LogRecord.ts';
+import type { PlaybookObservations, PlaybookStep }                                               from './@types/PlaybookStep.ts';
+import type { TicketPriority, TicketStatus }                                                     from './@types/Ticket.ts';
 import type { TicketLine, TrackMergeKind }                                                       from './@types/Track.ts';
 import type { HephaestusState }                                                                  from './@types/TrackerProgress.ts';
 import { CRASH_INTERRUPTION_CAUSES, FORCED_STOP_REFUSED_INTERRUPTION, HANDOFF_RED_INTERRUPTION } from './constants/JobStates.ts';
@@ -670,25 +670,25 @@ function freeSlotsOf(facts: PlaybookFacts): number {
 
 const DOCUMENT_AGENT_KIND: JobKind = 'document-agent';
 
-function documentFactsOf(document: Readonly<TicketDocument> | undefined, standing: DocumentStanding, approvedSpecNumber: number | null): PlaybookDocumentFacts {
+function documentFactsOf(document: Readonly<EditedDocument> | undefined, standing: DocumentStanding, approvedSpecNumber: number | null): PlaybookDocumentFacts {
   return {
     hasVersion:                  document !== undefined && document.versions.length > 0,
     standing,
-    messageWaits:                document?.messages.some((message) => message.state === 'queued') ?? false,
+    messageWaits:                document?.session.messages.some((message) => message.state === 'queued') ?? false,
     openProposalForApprovedSpec: approvedSpecNumber !== null
-      && (document?.proposals.some((proposal) => proposal.state === 'proposed' && proposal.forSpecNumber === approvedSpecNumber) ?? false),
+      && (document?.session.proposals.some((proposal) => proposal.state === 'proposed' && proposal.forSpecNumber === approvedSpecNumber) ?? false),
   };
 }
 
-/** The documents of each record, as `PlaybookFacts.ticketDocuments` holds them. */
-function ticketDocumentFactsOf(records: readonly LoadedTicketDocumentRecord[]): PlaybookTicketDocuments[] {
-  return records.map(({ record }) => {
-    const documentOfKind     = (kind: TicketDocumentKind): Readonly<TicketDocument> | undefined => record.documents.find((document) => document.kind === kind);
-    const standings          = TicketDocumentStandingUtil.standingsOf(record);
+/** The documents of each opened ticket, as `PlaybookFacts.ticketDocuments` holds them. */
+function ticketDocumentFactsOf(everyEditedDocuments: readonly Readonly<EditedDocuments>[]): PlaybookTicketDocuments[] {
+  return everyEditedDocuments.map((editedDocuments) => {
+    const documentOfKind     = (kind: TicketDocumentKind): Readonly<EditedDocument> | undefined => editedDocuments.documents.find((document) => document.kind === kind);
+    const standings          = TicketDocumentStandingUtil.standingsOf(editedDocuments);
     const spec               = documentOfKind('spec');
     const approvedSpecNumber = spec === undefined ? null : TicketDocumentVersionUtil.approvedHeadNumberOf(spec);
     return {
-      ticketId: record.ticketId,
+      ticketId: editedDocuments.ticketId,
       spec:     documentFactsOf(spec, standings.spec, null),
       plan:     documentFactsOf(documentOfKind('plan'), standings.plan, approvedSpecNumber),
       approvedSpecNumber,

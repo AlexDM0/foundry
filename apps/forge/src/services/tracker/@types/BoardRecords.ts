@@ -1,6 +1,7 @@
 /** The store port's record vocabulary: what a board's stored records read as, importable without importing an adapter module. */
-import type { UnreadableDraftProblem, UnreadableEpicProblem, UnreadableTicketDocumentsProblem } from '../../../adapters/@types/UnreadableRecordProblem.ts';
+import type { UnreadableArtifactSessionProblem, UnreadableDraftProblem, UnreadableEpicProblem } from '../../../adapters/@types/UnreadableRecordProblem.ts';
 import type { StoredLog }                                                                       from '../../../adapters/log/@types/StoredLog.ts';
+import type { ArtifactSessionRecord }                                                           from '../../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { Draft }                                                                           from '../../../domain/tracker-model/@types/Draft.ts';
 import type { Epic }                                                                            from '../../../domain/tracker-model/@types/Epic.ts';
 import type { GateProfilesReading }                                                             from '../../../domain/tracker-model/@types/GateProfile.ts';
@@ -8,14 +9,13 @@ import type { LogRecord }                                                       
 import type { StoredPipelineRecords }                                                           from '../../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { ConstitutionSourcesReading, PipelineSetupReading }                                from '../../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Ticket, TicketPriority, TicketType }                                              from '../../../domain/tracker-model/@types/Ticket.ts';
-import type { LoadedTicketDocumentRecord }                                                      from '../../../domain/tracker-model/@types/TicketDocument.ts';
 import type { TrackerProgress }                                                                 from '../../../domain/tracker-model/@types/TrackerProgress.ts';
 import type { HoldJournalProblem }                                                              from '../../../shared/@types/HoldJournalProblem.ts';
 import type { LogFileProblem }                                                                  from '../../../shared/@types/LogFileProblem.ts';
 import type { UnreadableTicketProblem }                                                         from '../../../shared/@types/UnreadableTicketProblem.ts';
 import type { UnreadableTracker }                                                               from '../../../shared/@types/UnreadableTracker.ts';
 
-export type RecordKind = 'ticket' | 'epic' | 'draft' | 'ticket-documents';
+export type RecordKind = 'ticket' | 'epic' | 'draft' | 'artifact-session';
 
 /** Where a record the store cannot read is kept. */
 export interface UnreadableRecordPlace {
@@ -32,19 +32,19 @@ export type UnreadableRecord = UnreadableRecordPlace & (
   | { record: 'ticket'; problem: UnreadableTicketProblem }
   | { record: 'epic'; problem: UnreadableEpicProblem }
   | { record: 'draft'; problem: UnreadableDraftProblem }
-  | { record: 'ticket-documents'; problem: UnreadableTicketDocumentsProblem }
+  | { record: 'artifact-session'; problem: UnreadableArtifactSessionProblem }
 );
 
 export type UnreadableTicketRecord = Extract<UnreadableRecord, { record: 'ticket' }>;
 export type UnreadableEpicRecord = Extract<UnreadableRecord, { record: 'epic' }>;
 export type UnreadableDraftRecord = Extract<UnreadableRecord, { record: 'draft' }>;
-export type UnreadableTicketDocumentsRecord = Extract<UnreadableRecord, { record: 'ticket-documents' }>;
+export type UnreadableArtifactSessionRecord = Extract<UnreadableRecord, { record: 'artifact-session' }>;
 
 export interface UnreadableRecords {
-  tickets:         readonly UnreadableTicketRecord[];
-  epics:           readonly UnreadableEpicRecord[];
-  drafts:          readonly UnreadableDraftRecord[];
-  ticketDocuments: readonly UnreadableTicketDocumentsRecord[];
+  tickets:          readonly UnreadableTicketRecord[];
+  epics:            readonly UnreadableEpicRecord[];
+  drafts:           readonly UnreadableDraftRecord[];
+  artifactSessions: readonly UnreadableArtifactSessionRecord[];
 }
 
 /** The records a board holds one of; a ticket, an epic or a draft is never named by where it is kept. */
@@ -76,8 +76,8 @@ export interface BoardContents {
   listing:                    TicketListing;
   epicListing:                { epics: Epic[]; unreadable: UnreadableEpicRecord[] };
   draftListing:               { drafts: Draft[]; unreadable: UnreadableDraftRecord[] };
-  /** Each ticket's documents record with the text of every version it names; one that cannot be read is an unreadable entry, keyed by ticket. */
-  ticketDocumentListing:      { records: LoadedTicketDocumentRecord[]; unreadable: UnreadableTicketDocumentsRecord[] };
+  /** Each opened ticket's session record; one that cannot be read is an unreadable entry, keyed by ticket. */
+  artifactSessionListing:     { records: ArtifactSessionRecord[]; unreadable: UnreadableArtifactSessionRecord[] };
 }
 
 export type UnfinishedWriteReading =

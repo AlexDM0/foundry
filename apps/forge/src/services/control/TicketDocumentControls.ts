@@ -1,15 +1,8 @@
 /** User's moves on a ticket's spec and plan, each applied to the Board a `writeTracker` hold carries. */
-import { GitProcess }                         from '../../lib/git/GitProcess.ts';
 import type { ControlCommandOf as CommandOf } from '../../shared/@types/ControlCommand.ts';
 import type { BoardTransaction }              from '../tracker/BoardTransaction.ts';
-import { projectLocationOf }                  from '../tracker/ProjectLocation.ts';
 import { ticketIdOfReference }                from './ControlTicketLookup.ts';
 import { ticketDocumentMoveJudgesOf }         from './TicketDocumentMoveJudges.ts';
-
-/** The repository's checked-out main line as User approves: what the approval was made against; empty where git cannot answer. */
-function mainLineTipOf(change: BoardTransaction): string {
-  return GitProcess.resolvedCommitOf(projectLocationOf(change.workspace.rootDirectory).repositoryRoot, 'HEAD') ?? '';
-}
 
 function save(command: CommandOf<'ticket-document-save'>, change: BoardTransaction) {
   return change.board.ticketDocuments().save(
@@ -51,7 +44,7 @@ function setProposalMode(command: CommandOf<'ticket-document-mode-set'>, change:
 
 function approve(command: CommandOf<'ticket-document-approve'>, change: BoardTransaction) {
   const ticketId = ticketIdOfReference(change, command.ticketReference);
-  return change.board.ticketDocuments().approve(ticketId, command.document, command.version, mainLineTipOf(change), ticketDocumentMoveJudgesOf(command.document), change.at);
+  return change.board.ticketDocuments().approve(ticketId, command.document, command.version, ticketDocumentMoveJudgesOf(command.document), change.at);
 }
 
 export const TICKET_DOCUMENT_CONTROLS = {
