@@ -5,6 +5,7 @@
 import type { Job }                                    from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                                  from '../../domain/tracker-model/Board.ts';
 import { AppliedPipelineUtil }                         from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { ExpectedArtifactsUtil, type RunEndShortfall } from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
 import { TicketLineUtil }                              from '../../domain/tracker-model/utils/TicketLineUtil.ts';
 import { WorktreesFolder }                             from '../../shared/WorktreesFolder.ts';
 import type { CustomsSubject }                         from '../lifecycle/@types/CustomsSubject.ts';
@@ -20,7 +21,9 @@ import { AgentConfigHits }                             from './AgentConfigHits.t
 import { BuildJobHold }                                from './BuildJobHold.ts';
 import { BuildReport }                                 from './BuildReport.ts';
 import { ConstitutionCommits }                         from './ConstitutionCommits.ts';
+import { HatchInbox }                                  from './HatchInbox.ts';
 import { InstructionFiles }                            from './InstructionFiles.ts';
+import { JobArtifactFolder }                           from './JobArtifactFolder.ts';
 import { JobLaunch }                                   from './JobLaunch.ts';
 import { JobPipelines }                                from './JobPipelines.ts';
 import { JobTicketDocuments }                          from './JobTicketDocuments.ts';
@@ -76,6 +79,7 @@ function verifyAndRoute(hold: HoldContext, job: Readonly<Job>, observation: Buil
     pathStyle:             hold.context.platformPorts.dataFolders,
     agentNaming:           hold.context.agentAdapter,
     ...(projectScope === null ? {} : { projectScope }),
+    ...artifactShortfallOf(hold, job, ticket.frontmatter.id),
   };
   const reportVerdict = CUSTOMS_CHECKS.V1(subject);
   if (reportVerdict.verdict === 'refused') {
@@ -103,6 +107,14 @@ function verifyAndRoute(hold: HoldContext, job: Readonly<Job>, observation: Buil
     return;
   }
   hold.logged.push(...board.moveJob(job.id, 'gating', at).logged);
+}
+
+/** What the job's step still expects at its run's end; nothing for a role whose step delivers no file of its own. */
+function artifactShortfallOf(hold: HoldContext, job: Readonly<Job>, ticketId: string): { artifactShortfall?: RunEndShortfall } {
+  const rowId = ExpectedArtifactsUtil.deliveringRowOfRole(job.role);
+  if (rowId === null) return {};
+  const folder = JobArtifactFolder.artifactFolderOf(HatchInbox.hatchDirectoryOf(hold.context.workspace.rootDirectory, job.id));
+  return { artifactShortfall: hold.change.board.runEndShortfallOf(ticketId, rowId, JobArtifactFolder.tooLargeFileNamesIn(folder)) };
 }
 
 /** A resumable check sends the session back to fix; every other refusal fails the job. */

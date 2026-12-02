@@ -119,6 +119,7 @@ import {
   type PipelineStep,
   type PipelineTool,
   type PipelineVersionRecord,
+  type StepKey,
   type TicketWritingRoute
 } from './@types/Pipeline.ts';
 import type { PipelineDraftEditRequest }                                          from './@types/PipelineDraftEdit.ts';
@@ -225,22 +226,23 @@ import {
   type GrantedWaiver,
   TicketArtifactMoves
 } from './TicketArtifactMoves.ts';
-import { TicketClaims }                                  from './TicketClaims.ts';
-import { TicketDependencies }                            from './TicketDependencies.ts';
-import { TicketDocuments }                               from './TicketDocuments.ts';
-import type { TicketEdit, TicketEdited }                 from './TicketEdits.ts';
-import { TicketEdits }                                   from './TicketEdits.ts';
-import { TicketForecasts }                               from './TicketForecasts.ts';
-import { TicketLinks }                                   from './TicketLinks.ts';
-import { TicketMoves }                                   from './TicketMoves.ts';
-import { TicketSettings }                                from './TicketSettings.ts';
-import { TokenCredits }                                  from './TokenCredits.ts';
-import { TrackerChanges }                                from './TrackerChanges.ts';
-import { Tracks }                                        from './Tracks.ts';
-import { AppliedPipelineUtil }                           from './utils/AppliedPipelineUtil.ts';
-import type { ArtifactStepStanding, TicketPipelineView } from './utils/ArtifactStepUtil.ts';
-import type { MergeForecast }                            from './utils/MergeQueueUtil.ts';
-import { OptionConsequencesUtil }                        from './utils/OptionConsequencesUtil.ts';
+import { TicketClaims }                                                         from './TicketClaims.ts';
+import { TicketDependencies }                                                   from './TicketDependencies.ts';
+import { TicketDocuments }                                                      from './TicketDocuments.ts';
+import type { TicketEdit, TicketEdited }                                        from './TicketEdits.ts';
+import { TicketEdits }                                                          from './TicketEdits.ts';
+import { TicketForecasts }                                                      from './TicketForecasts.ts';
+import { TicketLinks }                                                          from './TicketLinks.ts';
+import { TicketMoves }                                                          from './TicketMoves.ts';
+import { TicketSettings }                                                       from './TicketSettings.ts';
+import { TokenCredits }                                                         from './TokenCredits.ts';
+import { TrackerChanges }                                                       from './TrackerChanges.ts';
+import { Tracks }                                                               from './Tracks.ts';
+import { AppliedPipelineUtil }                                                  from './utils/AppliedPipelineUtil.ts';
+import { ArtifactStepUtil, type ArtifactStepStanding, type TicketPipelineView } from './utils/ArtifactStepUtil.ts';
+import { ExpectedArtifactsUtil, type RunEndShortfall }                          from './utils/ExpectedArtifactsUtil.ts';
+import type { MergeForecast }                                                   from './utils/MergeQueueUtil.ts';
+import { OptionConsequencesUtil }                                               from './utils/OptionConsequencesUtil.ts';
 
 export interface BoardInput {
   progress:                     TrackerProgress;
@@ -1564,6 +1566,12 @@ export class Board {
 
   editTicketArtifact(edit: ArtifactEdit, at: string): { stored: boolean } {
     return this.ticketArtifactMoves.editArtifact(edit, at);
+  }
+
+  /** What a run of the row still owes when it ends, from the ticket's record and the folder's files too large to store. */
+  runEndShortfallOf(ticketId: string, rowId: StepKey, tooLargeFileNames: readonly string[]): RunEndShortfall {
+    const delivers = ArtifactStepUtil.deliversOfRow(this.ticketArtifactMoves.ticketPipelineViewOf(ticketId), rowId);
+    return ExpectedArtifactsUtil.shortfallAtRunEndOf(delivers, this.records.ticketRecordOf(ticketId), rowId, tooLargeFileNames);
   }
 
   /** A granted waiver is an entry of the ticket's record: nothing is written into the ticket. */

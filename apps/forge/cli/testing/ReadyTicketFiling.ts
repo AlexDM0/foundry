@@ -1,7 +1,7 @@
 /**
- * Files a ticket the way one meant to be built is filed: `ticket add`, the sections `ticket ready` asks for appended to the filed body with
- * `ticket edit --append` when it lacks them, then `ticket ready`, so a spec of a later move starts from a `committed` ticket with its row rather
- * than a draft. No file is edited by hand.
+ * Files a ticket the way one meant to be built is filed: `ticket add`, the sections `ticket ready` asks for added to the filed request with
+ * `ticket edit --request` when it lacks them, then `ticket ready`, so a spec of a later move starts from a `committed` ticket with its row
+ * rather than a draft. No file is edited by hand.
  */
 const ACCEPTANCE_SECTION    = '\n## Acceptance\n\nA1. The example holds.\n';
 const BRIEF_SECTION         = '\n## Brief\n\nBuild the example as Alex Example asked.\n';
@@ -20,6 +20,11 @@ export function filedTicketIdOf(addOutput: string): string {
   return ticketId;
 }
 
+/** The request with the sections added at its end, one line ending between, as an append wrote them. */
+function requestWithSectionsOf(request: string, sections: string): string {
+  return request === '' || request.endsWith('\n') ? `${request}${sections}` : `${request}\n${sections}`;
+}
+
 /** The numbered Acceptance and the Brief a body lacks, in that order; empty when it holds both. */
 function sectionsMissingForReadinessOf(body: string): string {
   return [
@@ -36,9 +41,9 @@ export async function fileReadyTicketThrough<Result>(
 ): Promise<Result> {
   const filing   = await runCommand(addArguments);
   const ticketId = filedTicketIdOf(outputOf(filing));
-  const { body } = JSON.parse(outputOf(await runCommand(['ticket', 'show', ticketId, '--json']))) as { body: string };
-  const missingSections = sectionsMissingForReadinessOf(body);
-  if (missingSections !== '') await runCommand(['ticket', 'edit', ticketId, '--append', '--body', missingSections]);
+  const { request } = JSON.parse(outputOf(await runCommand(['ticket', 'show', ticketId, '--json']))) as { request: string };
+  const missingSections = sectionsMissingForReadinessOf(request);
+  if (missingSections !== '') await runCommand(['ticket', 'edit', ticketId, '--request', requestWithSectionsOf(request, missingSections)]);
   await runCommand(['ticket', 'ready', ticketId]);
   return filing;
 }

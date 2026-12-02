@@ -126,8 +126,18 @@ function questionOptionsOfOwnJob(job: RelayingJob, command: ControlCommandOf<'qu
   return { verdict: 'admitted', command: { ...command, jobId: job.id } };
 }
 
+/** The roles whose row has Delivers of its own; a conflict re-reviewer delivers nothing. */
+const HANDING_OVER_ROLES: ReadonlySet<JobRole> = new Set(['builder', 'reviewer', 're-reviewer']);
+
+/** A hand-over names no file and no job: the job is the sender's, stamped here, and Hephaestus read its folder before the hold. */
+function handOverVerdictOf(job: RelayingJob, command: ControlCommandOf<'artifact-hand-over'>): BouncerVerdict {
+  if (job.role === null || !HANDING_OVER_ROLES.has(job.role)) return refused('command-not-allowed-for-role');
+  return { verdict: 'admitted', command: { ...command, jobId: job.id } };
+}
+
 function workerVerdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {
   if (command.kind === 'question-options') return questionOptionsOfOwnJob(job, command);
+  if (command.kind === 'artifact-hand-over') return handOverVerdictOf(job, command);
   if (command.kind !== 'ticket-add') return refused('command-not-allowed-for-role');
   if (!workerFilingIsShaped(command)) return refused('worker-filing-flag');
   if (job.filedTickets.length >= WORKER_FILINGS_PER_JOB) return refused('worker-filing-limit');

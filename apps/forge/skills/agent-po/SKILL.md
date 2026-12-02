@@ -125,7 +125,7 @@ say in the ticket which wins and what bounded deviation the other tolerates.
 
 - Record a dependency with `--depends-on`, later with `ticket depends <id> --add <ids>`.
 - Run each tracker command on a line of its own, and parse `--json` output, never the human text.
-- Never write a file under `{{dataFolder}}/` with a file tool (`{{program}} ticket edit` changes a ticket's text), and
+- Never write a file under `{{dataFolder}}/` with a file tool (`{{program}} ticket edit --request` changes the text of your draft), and
   never commit the tracker.
 - A worker's finding is a low ticket its job filed. It waits for the ticket of that job; the reference says how.
   Work done outside Hephaestus is recorded only with

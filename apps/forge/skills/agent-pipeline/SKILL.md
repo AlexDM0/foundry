@@ -71,7 +71,7 @@ Do the steps in this order. Do only the current step: the record names it, and a
 
 Find out how this project is built, checked and changed.
 
-Read these files when they exist: the README, `CONTRIBUTING.md`, the instruction file of your agent, `CONSTITUTION.md`,
+Read these files when they exist: the README, `CONTRIBUTING.md`, the instruction file of your agent, `forge/constitution.md`,
 the package and build files (such as `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml` or a `Makefile`), the
 lint and format configuration, and the CI configuration. When the project is one folder of a larger repository, read
 them both in the project's folder and at the repository root.
@@ -86,7 +86,7 @@ Record each fact as one finding with `{{program}} pipeline finding`. Put the pat
   such as the network, a database or a secret.
 - `conventions`: a rule that the repository writes down, or a rule that its code obeys.
 - `continuous-integration`: what the CI runs, and when it runs.
-- `note`: an area that has no tests, an existing `CONSTITUTION.md`, or a different fact that a gate or the
+- `note`: an area that has no tests, an existing `forge/constitution.md`, or a different fact that a gate or the
   constitution needs.
 
 Record each fact one time. When a finding needs a recheck, read its paths again. Then record the correct fact as a new
@@ -95,7 +95,7 @@ finding. Then run `{{program}} pipeline ready research`. The next step is the co
 ### Constitution
 
 Write the constitution of this project: one markdown document that the builder, the reviewer and the re-reviewer read
-before they work on a ticket. Apply commits it to the main line as `CONSTITUTION.md` in the project's folder.
+before they work on a ticket. Apply commits it to the main line as `forge/constitution.md` in the project's folder.
 
 - Write only rules about this project: its structure, its conventions, its tests and its code style. Do not write
   a rule about how {{program}} works, for example who fixes a red gate or when a review starts.

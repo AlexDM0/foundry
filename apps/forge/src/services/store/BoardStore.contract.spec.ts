@@ -358,9 +358,7 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
       });
       const ticketId = added.result.ticket.frontmatter.id;
 
-      await applyCommand(store, {
-        kind: 'ticket-edit', ticketReference: ticketId, bodyText: 'The basket shows its total.\n', appendsBody: true
-      }, LATER_AT);
+      await applyCommand(store, { kind: 'ticket-edit', ticketReference: ticketId, requestText: 'The basket shows its items.\nThe basket shows its total.\n' }, LATER_AT);
 
       const storedBody = store.reads.listTickets().tickets.map((ticket) => ticket.request).join('');
       expect(storedBody).toContain('The basket shows its items.\n');

@@ -10,6 +10,7 @@ import { OperationRefusalWordingUtil }                                 from '../
 import type { ControlCommand }                                         from '../src/shared/@types/ControlCommand.ts';
 import { OperationRefusal }                                            from '../src/shared/OperationRefusal.ts';
 import type { CommandContext, JobContext }                             from './CommandContext.ts';
+import { handOverAnswerTextOf }                                        from './artifacts/HandOverAnswerWording.ts';
 
 /** Thrown once a relayed verb has printed its outcome, so the verb prints nothing of its own; `cli/Main.ts` exits with its code. */
 export class HatchConcluded extends Error {
@@ -45,6 +46,7 @@ async function hatch(context: CommandContext, job: JobContext, command: ControlC
   const { reply } = lookup;
   if (reply.outcome === 'refused') throw new OperationRefusal(reply.status, reply.detail);
   context.standardOutput(OperationRefusalWordingUtil.hatchAnsweredMessageOf(requestId, reply.outcome, reply.ticketIds));
+  if (reply.handOver !== undefined) context.standardOutput(handOverAnswerTextOf(reply.handOver));
   throw new HatchConcluded(0);
 }
 

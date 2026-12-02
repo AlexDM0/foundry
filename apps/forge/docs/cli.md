@@ -438,7 +438,7 @@ live Hephaestus it does nothing more.
 |---|---|
 | `status [--json] [--full] [--tickets-only]` | The project, the counts, the rows that are not delivered or abandoned, and the last five log entries newest first, then the Next line. Above the board it prints Hephaestus's process facts: the newest Hephaestus lock, the URL, the runtime state, whether the board is paused, the code version on disk against the live Hephaestus's, Hephaestus's notices, the warning of a failed restart, and the forge's presence: down, whether it is [off after a crash](#after-a-crash) and its crash log's path; live, its last start, heartbeat, supervision and abandoned passes. `--json` carries them under `hephaestus`. Read-only, no lock, no install-version check. [The states and JSON](#the-hephaestusProcesses-facts-in-status) are below. [The flags](#status-flags) and [the `--json` documents](#what-status---json-holds) are below. |
 | `ticket list [--status <s>] [--priority <p>] [--json]` | The tickets with their status, priority, type and row id, the model and effort after the title where the ticket names them, and "waiting on #003" where a dependency is unsettled. `--status` and `--priority` narrow the listing. `--json` carries no bodies. |
-| `ticket show <id> [--json]` | One ticket: its frontmatter, its priority, its model and effort where it names them, and its body; never where it is kept, since a ticket changes only through its verbs (`ticket edit` for its title and body). From `committed` onward the title and body shown are the ones kept by the ticket's `contentHash`. |
+| `ticket show <id> [--json]` | One ticket: its state, its priority, its model and effort where it names them, and its request, what the filer wrote (`--json`: the key `request`); never where it is kept, since a ticket changes only through its verbs (`ticket edit` for its title and request, `artifact edit` for one of its files). |
 
 #### `status` flags
 
@@ -537,7 +537,7 @@ Each `task` verb is named for the status it moves to: `start` to in-progress, `p
 
 ### Tickets
 
-A [ticket](glossary.md#ticket) is a markdown file under `<data>/tickets/` driving one Gantt [row](glossary.md#row).
+A [ticket](glossary.md#ticket) is a state in the board store, [`<data>/ticket-states/003.json`](#dataticket-states003json), driving one Gantt [row](glossary.md#row); its files are [artifacts](#artifacts).
 
 Types are `ticket`, `bug` and `research`, and `ticket add` requires one; a stored `change` or `feature` reads as
 `ticket`. Priorities are `low`, `normal` (the default) and `high`; models `haiku`, `sonnet`, `opus` and `fable`; efforts
@@ -547,9 +547,9 @@ model and effort are stored and shown, and no launch reads them.
 | command | what it does |
 |---|---|
 | `ticket add "<title>" --type ticket\|bug\|research [--priority low\|normal\|high] [--size XS\|S\|M\|L\|XL\|XXL] [--model <m>] [--effort <e>] [--track <key> \| --new-track <key> --track-title "<title>" [--track-kind normal\|proto] [--track-reason <text>]] [--depends-on <ids>] [--epic <keys>] [--network <domains>] [--introduced-by <id>] [--found-in-review <id>] [--body <markdown>] [--body-file <path\|->] [--at <when>]` | File a draft ticket, status `draft`, with no row at any priority and no task id spent: `ticket ready` makes it `committed` and files its row. [Its options and refusals](#ticket-add) are below. |
-| `ticket edit <id> [--title "<title>"] [--append] [--body <markdown>] [--body-file <path\|->] [--at <when>] [--json]` | Rename a ticket with `--title`, replace its body with `--body` or `--body-file` (`-` reads standard input), or with `--append` add to its end. Only a draft or a ticket in `ready-for-review` is edited: a committed ticket's content is fixed; [the rules](#ticket-edit) are below. |
+| `ticket edit <id> [--title "<title>"] [--request <markdown>] [--request-file <path\|->] [--at <when>] [--json]` | Rename a ticket with `--title`, or replace its request, what the filer wrote, with `--request` or `--request-file` (`-` reads standard input). Only a draft or a ticket in `ready-for-review` is edited: a committed ticket's content is fixed; [the rules](#ticket-edit) are below. |
 | `ticket ready <id> [<id>...] [--at <when>] [--json]` | Ready draft tickets, or tickets in `ready-for-review`, to build, all or nothing in one lock hold: each becomes `committed` with a `committed` row at any priority, and one `ticket-committed` line is logged per ticket. [Its refusals](#ticket-ready) are below. |
-| `ticket unready <id> [--at <when>] [--json]` | Put a committed ticket no job has taken back into `draft` in one lock hold, to edit it there: its row and its kept content go, everything else stays, and one `ticket-unreadied` line is logged. [Its refusals](#ticket-unready) are below. |
+| `ticket unready <id> [--at <when>] [--json]` | Put a committed ticket no job has taken back into `draft` in one lock hold, to edit it there: its row goes, everything else stays, and one `ticket-unreadied` line is logged. [Its refusals](#ticket-unready) are below. |
 | `ticket submit <id> [<id>...] [--at <when>] [--json]` | The filer's close of its draft tickets, in one lock hold. With ticket review off (`gate approval tickets off`) each complete draft becomes `committed` with its row (`ticket-committed`); with it on, the default, each becomes `ready-for-review` with no row (`ticket-submitted-for-review`) and waits for User's `ticket ready`. An incomplete draft stays a draft, named with its gaps; `--json` prints `{ tickets, incompleteTickets }`. A ticket that is not a draft is refused at exit 1 with nothing written (`ready-of-a-ticket-not-in-draft`). No role an agent runs under may relay it; a product owner under Hephaestus closes with `intake close`. |
 | `ticket park <id> [--incident <I>] -- <reason> [--at <when>] [--json]` | Hold the ticket `parked:<incident kind>` (`parked:user` with no incident, replacing any hold) and open a `parked` decision to User, the reason its question. Under an incident whose job waits on a question, the job ends `stopped` (cause `parked`) in the same hold and the decision carries the agent's questions, the reason as its context. Under `system-file-unreadable`, a build or review job with no session ends the same way, and one with a session is stopped as `job stop` stops it. |
 | `ticket agent <id> [--model <m>] [--effort <e>] [--at <when>]` | Change the model or effort stored on a ticket, or both, with one log line such as `Ticket #003 agents opus/medium → sonnet/medium`. No launch reads them (see above). Refused at exit 1, writing nothing, on a delivered or abandoned ticket, with neither option, with a value outside the lists, and when the resolved pair would not change. |
@@ -571,9 +571,9 @@ model and effort are stored and shown, and no launch reads them.
 
 #### `ticket add`
 
-- The body comes from `resources/templates/TicketBody.md`, from `--body`, or from `--body-file` (`-` reads standard
-  input). An empty body falls back to the template, and afterwards the body is preserved byte for byte, so an agent may
-  edit everything below the frontmatter freely.
+- The request, what the filer wrote, comes from `resources/templates/TicketBody.md`, from `--body`, or from
+  `--body-file` (`-` reads standard input). An empty body falls back to the template, and afterwards the request is kept
+  byte for byte and changed only by `ticket edit`.
 - A draft ticket is edited without `--force`.
 - `--depends-on 3,4` files it already waiting on those tickets.
 - `--track checkout-redesign` files it on that [track](#tracks): the track's epic goes first in `epics`. An epic that
@@ -605,24 +605,24 @@ written.
 
 #### `ticket edit`
 
-- `--append` puts one line ending before the text when the body does not already end in one. A title and a body change
-  are applied in one write. A value that starts with `--` is passed as `--body=<text>`.
-- The text is written in the line ending the body already uses (the frontmatter's when the body holds none), so a CRLF
-  ticket stays CRLF throughout.
-- A new title rewrites the frontmatter's `title` line, the ticket's own row name (`#<id> <title>`) and a first body line
-  still reading as generated (`# <id> — <old title>`), before any body change applies. The file name, a review row's
-  name and every other body byte stay as they are, and one `ticket-retitled` record is logged.
-- Every other frontmatter byte is kept. `updated` is not stamped, since only a transition stamps it, and a body change
-  is not logged. The write takes the tracker's lock and is atomic.
-- A ticket's title and body are fixed from `committed` onward (committed, started, in review, reviewed, delivered,
+- `--request` replaces the whole request; nothing appends to it. A title and a request change are applied in one write.
+  A value that starts with `--` is passed as `--request=<text>`. The ticket's own files are edited with
+  [`artifact edit`](#artifacts).
+- The text is written in the line ending the request already uses, so a CRLF request stays CRLF throughout.
+- A new title rewrites the ticket's `title`, its own row name (`#<id> <title>`) and a first request line still reading
+  as generated (`# <id> — <old title>`), before any request change applies. A review row's name and every other byte of
+  the request stay as they are, and one `ticket-retitled` record is logged.
+- `updated` is not stamped, since only a transition stamps it, and a request change is not logged. The write takes the
+  tracker's lock and is atomic.
+- A ticket's title and request are fixed from `committed` onward (committed, started, in review, reviewed, delivered,
   abandoned): the edit is refused at exit 1 with nothing written (`content-of-a-committed-ticket`), held or not, since
   an agent may pick a committed ticket up at any moment. Its status is read inside the same lock hold as the write, so
   no move slips between them. Nothing overrides the refusal; `--force` is an unknown option. A committed ticket is put
   back into draft with [`ticket unready`](#ticket-unready) and edited there; past committed, its work is stopped and the
   ticket reopened first.
-- An edit that changes nothing, an empty append or the current title included, writes nothing and exits 0.
-- An empty replacement or `--title`, none of `--title`, `--body` and `--body-file`, or both body options are refused at
-  exit 1.
+- An edit that changes nothing, the current title included, writes nothing and exits 0.
+- An empty request or `--title`, none of `--title`, `--request` and `--request-file`, or both request options are
+  refused at exit 1.
 - `--json` prints the ticket.
 
 #### `ticket ready`
@@ -646,9 +646,8 @@ prints the ticket, or with several ids the list.
 
 #### `ticket unready`
 
-Puts a committed ticket back into `draft`, where its title and body are edited; it is the only way back, since `ticket
-status` refuses a move to `draft` (`move-to-draft`). The ticket loses its row and its `contentHash`, its `updated` is
-stamped, and `Ticket #003 unreadied` is logged; its priority, epics, track proposal, dependencies and hold stay.
+Puts a committed ticket back into `draft`, where its title and request are edited; it is the only way back, since
+`ticket status` refuses a move to `draft` (`move-to-draft`). The ticket loses its row, its `updated` is stamped, and `Ticket #003 unreadied` is logged; its priority, epics, track proposal, dependencies and hold stay.
 It prints `Ticket #003 is a draft again` and how to edit and commit it; `--json` prints the ticket. It is committed
 again
 as any draft is: User's `ticket ready`, which is itself the review, or a filer's `ticket submit`, which stops at
@@ -758,6 +757,37 @@ documents is judged by them ever after, whatever the route becomes. User moves t
   Customs V8 reads the Acceptance from the approved spec, and a landing accounts for the spec's items from the ticket's
   newest review record.
 
+### Artifacts
+
+A ticket's files are its artifacts: the ticket's own document, the spec and plan where the route writes them, and each
+file a step's Delivers names. Each is stored with its versions in the ticket's storage, and the ticket's record
+`meta.json` says who delivered each version. A file changes only at its step, the step that delivers it, until the
+approval that signs it off has signed; before or past its step every change is refused (`artifact-not-at-its-step`).
+
+| command | what it does |
+|---|---|
+| `artifact edit <ticket> <file name> (--file <path\|-> \| --text <text>) [--json]` | Store User's new text of one of a ticket's files as its next version, stamped as User's at the step that delivers it, from `--file` (`-` reads standard input) or `--text`. The text of the current version stores nothing and exits 0. Refused at exit 1 with nothing written: a file before or past its step, or one the ticket's pipeline names nowhere (`artifact-not-at-its-step`), and a ticket whose record cannot be used (`ticket-record-unusable`). Never relayed from a job. |
+| `artifact hand-over [--json]` | A builder's or reviewer's session hands over every file its job folder holds; [the rules](#artifact-hand-over) are below. Outside a job it is refused at exit 1 (`hand-over-without-job`). |
+
+#### `artifact hand-over`
+
+- The job folder is `<worktrees>/hatch/<J>/artifacts/`, beside the job's Hatch folder and outside the ticket's worktree,
+  so a draft is never part of a commit. Hephaestus makes it at launch, and the first message names it. Only the
+  folder's own files count, never a subfolder's.
+- The command names no file. Hephaestus reads and hashes the folder before its lock hold, then matches each file
+  against the Delivers of the job's step (Builder, Reviewer or Re-review): each file goes to the first entry it matches,
+  letter case not counting. A file that matches an entry is stored as a new version, or not when its bytes are the
+  current version; a file that matches none is ignored and stays a working file.
+- A file the step delivered before and the folder no longer holds is withdrawn, on record; its versions stay readable.
+  A name another step of the ticket delivered is refused (`artifact-delivered-by-another-row`), and so is a file not at
+  its step (`artifact-not-at-its-step`): nothing of the hand-over is then stored.
+- The answer names what is stored, unchanged, withdrawn, missing (an entry that holds fewer files than it expects),
+  empty, too large (more than 64 MiB, never read), more than an entry takes, unreadable and ignored, so the session can
+  still repair it and hand over again. A reply rebuilt after a lost one carries no answer: hand over again to read it.
+- When the run ends, Customs V21 fails the pass while an entry of the step still holds fewer of the step's files than
+  it expects, or a file of the folder that matches an entry is too large (`expected-artifact-missing`, the job ends
+  `failed`). A step whose Delivers is empty, the default for the builder and the reviewers, expects nothing.
+
 ### Epics
 
 An [epic](glossary.md#epic) is a larger feature tickets are grouped under, for reading: it has no lifecycle, and its
@@ -768,7 +798,7 @@ every other epic only labels its tickets. A ticket belongs to any number of epic
 | command | what it does |
 |---|---|
 | `epic add <key> "<title>" [--body <markdown>] [--body-file <path\|->] [--at <when>] [--json]` | Write `<data>/epics/<key>.md` with the key, the title and an [epic colour slot](glossary.md#epic-colour-slot), 1 to 6, then the description from `--body` or `--body-file` (`-` reads standard input), kept byte for byte. One log line; [the rules](#epic-add) are below. |
-| `epic edit <key> [--title "<title>"] [--append] [--body <markdown>] [--body-file <path\|->] [--at <when>] [--json]` | Change the title, replace the description, or with `--append` add to its end as `ticket edit` does. One log line; an edit that changes nothing writes and logs nothing and exits 0; an empty replacement or `--title`, none of `--title`, `--body` and `--body-file`, or both body options are refused at exit 1. |
+| `epic edit <key> [--title "<title>"] [--append] [--body <markdown>] [--body-file <path\|->] [--at <when>] [--json]` | Change the title, replace the description, or with `--append` add to its end, one line ending before the text when the description does not end in one. One log line; an edit that changes nothing writes and logs nothing and exits 0; an empty replacement or `--title`, none of `--title`, `--body` and `--body-file`, or both body options are refused at exit 1. |
 | `epic list [--json]` | Every epic, ordered by key, with its roll-up and whether it is a track. |
 | `epic show <key> [--json]` | One epic: its roll-up, its track and its description. |
 | `epic remove <key> [--at <when>] [--json]` | Delete the epic's file, with one log line. Refused at exit 1 while any ticket, of any status, names it, and for a track (`epic-is-a-track`): merge it to main first. |
@@ -2192,10 +2222,13 @@ variables](#environment-variables)).
   as a direct run words it. With no reply it prints `queued <requestId>` at exit 0. A request Hephaestus applied but
   whose reply it did not write (a crash or a Hephaestus lock takeover after the hold committed) is not applied again: a
   later pass writes the same reply from its `hatch-applied` record.
+- **Hand-over:** `artifact hand-over` is relayed with no field of its own. Before its hold Hephaestus reads and hashes
+  the job folder `<hatch>/artifacts/`, and the reply carries the answer, `handOver`, which the verb prints after its
+  `done` line; [the rules](#artifact-hand-over) are under Artifacts.
 - **Refused:** every other verb, at exit 1 (`verb-not-relayable`).
 - **Identity:** a request names no job and no role. Hephaestus takes both from the Hatch folder's job record and
   refuses a request carrying either `hatch-identity-mismatch`.
-- **Filing:** an admitted filing is stamped `filedByJob`, in the ticket file's format.
+- **Filing:** an admitted filing is stamped `filedByJob`, in the ticket's state.
 - **Documents:** an admitted `document` verb is stamped with the agent's job and its snapshot's commit; only a spec or
   plan agent relays one ([Document verbs](#document-verbs)).
 
@@ -3272,9 +3305,13 @@ stamp `resetsAt` is malformed: it shows no window, never stops Hephaestus, and t
 
 A ticket's state in the board store, never edited by hand: its title and request change with `{{program}} ticket edit`,
 each other field with its own `ticket` verb, and the board refuses what it does not allow. The file is named by the
-ticket's number and holds none of its content: the ticket's text is its own document, the first file its route's first
-step delivers (`ticket.md` or `spec.md`), stored with every other file of the ticket in its storage under
-`<data>/tickets/003/` with the ticket's record `meta.json`.
+ticket's number and holds none of its files: they are stored in the ticket's storage under `<data>/tickets/003/` with
+the ticket's record `meta.json`.
+
+#### A ticket
+
+The ticket is known by its number. The board writes the required keys first, in a fixed order, and each optional key
+only once it is set:
 
 ```json
 {
@@ -3300,113 +3337,30 @@ step delivers (`ticket.md` or `spec.md`), stored with every other file of the ti
 | key | written | value |
 |---|---|---|
 | `formatVersion`, `ticketNumber`, `title`, `request`, `type`, `status`, `filed`, `updated`, `started`, `finished`, `delivered`, `abandonedAt`, `task`, `pipelineVersion` | always; required, in this order | `ticketNumber` is the file's number; `request` is what the filer wrote, handed to the first step's agent, and edited only while the ticket is a draft or ready for review. `type`: ticket, bug, research. `status`: draft, ready-for-review, committed, in-progress, in-review, reviewed, delivered, abandoned. `task` is the row's id or `null`; `pipelineVersion` the version applied when the ticket was filed, or `null` when none was. |
-| `priority`, `size`, `model`, `effort`, `hold`, `trackProposal`, `trackMerge`, `branch`, `commit`, `reason`, `dependsOn`, `epics`, `network`, `introducedBy`, `foundInReview`, `filedByJob` | only once set, in this order after the required keys | the values the ticket's verbs set, each as before: `dependsOn`, `epics` and `network` as lists of text; `trackProposal` as `{ epicKey, title, kind, reason? }`. |
+| `priority`, `size`, `model`, `effort`, `hold`, `trackProposal`, `trackMerge`, `branch`, `commit`, `reason`, `dependsOn`, `epics`, `network`, `introducedBy`, `foundInReview`, `filedByJob` | only once set, in this order after the required keys | the values the ticket's verbs set: `dependsOn`, `epics` and `network` as lists of text; `trackProposal` as `{ epicKey, title, kind, reason? }`. A `hold` holds the reason, empty without one. `filedByJob` is stamped by Hephaestus from the Hatch folder's job, never from the request. |
 
 A key the board does not know, a value outside its vocabulary, a number that is not the file's, or a `formatVersion`
 other than 1 makes the state unreadable: it is listed with its problem and its file, never read half. A board that still
 holds a ticket file of the format before the states (`<data>/tickets/<id>-<slug>.md`) or a kept content
 (`<data>/committed-content/<hash>.json`) is refused whole, with the advice to set it up again.
 
-### `{{dataFolder}}/tickets/003-double-click-a-role-to-edit-it.md`, the format before the ticket states
+**The request is kept byte for byte.** It comes from the ticket template (Report, Wanted, Acceptance and Brief),
+`--body` or `--body-file` at filing; an empty body falls back to the template. `ticket edit --request` replaces it and
+`ticket edit --title` renames the ticket and a first request line still reading `# <id> — <old title>`. A committed
+ticket's title and request are not edited: from `committed` onward `ticket edit` is refused. Nothing is ever appended
+to a ticket: no step writes into it after its own.
 
-The section below is the format before the ticket states, kept here word for word while the installed reference
-copies it; a board that holds such a file is refused, as above. It goes with the next raise of the install version.
-
-
-The file is the local store's format of a ticket, never edited by hand: a ticket's title and body change with
-`{{program}} ticket edit`, each other field with its own `ticket` verb, and the board refuses what it does not allow.
-The file name is the padded id and a slug of the title, given when the ticket is filed and kept through a retitle; the
-ticket is known by its frontmatter `id`. The store reads the frontmatter subset below and keeps any other line it
-finds: unknown keys, comments and blank lines are written back below the CLI's own keys, in their order among
-themselves.
-
-#### A ticket
-
-The ticket is known by its `id`. The CLI writes its keys in this order, omitting an optional key it does not have:
-
-```
----
-id: "003"
-title: "Double-click a role to edit it"
-type: "ticket"
-priority: "high"
-model: "sonnet"
-effort: "high"
-hold: "waiting for the design review"
-status: "in-progress"
-filed: "2026-09-18T20:11:03+02:00"
-updated: "2026-09-18T20:40:00+02:00"
-started: "2026-09-18T20:40:00+02:00"
-finished: null
-delivered: null
-abandonedAt: null
-branch: "ticket/role-editor"
-commit: "0a1b2c3"
-reason: "…"
-dependsOn: "001, 002"
-epics: "loyalty-programme, checkout-redesign"
-network: "api.example.com, cdn.example.com"
-filedByJob: "J12"
-contentHash: "5f1d3c9a0b7e2468"
-task: 17
-pipelineVersion: 2
----
-# 003 — Double-click a role to edit it
-
-## Report
-…
-```
-
-| key | written | value |
-|---|---|---|
-| `id`, `title`, `type`, `status`, `filed`, `updated` | always; required | `type`: ticket, bug, research; a stored change or feature reads as ticket and is written back as stored. `status`: draft, ready-for-review, committed, in-progress, in-review, reviewed, delivered, abandoned. `updated` is stamped on every move. |
-| `priority`, `size`, `model`, `effort` | only once named | `priority`: low, normal, high. `size`: XS, S, M, L, XL, XXL, in capitals. `model`: haiku, sonnet, opus, fable. `effort`: low, medium, high, xhigh, max. Absent reads as normal, as no size, and as opus and medium, so an older ticket is never rewritten to gain them. |
-| `hold` | only while held | the hold's reason, empty without one; any value but `null`, a bare `hold:` included, is held. Set and remove it with `ticket hold` and `unhold`. |
-| `started`, `finished`, `delivered`, `abandonedAt` | always | a timestamp or `null`; an absent one reads as `null` |
-| `trackMerge` | only on a track-merge ticket, written after `type` | `merge-to-main` or `bring-main-in`, set only by the track's Merge to main or Bring main in; any other value makes the file malformed. |
-| `branch`, `commit`, `reason` | when given | text; `reason` is dropped by `reopen`. |
-| `dependsOn` | when non-empty | ticket ids, written `"001, 002"`, read from any mix of commas and spaces with or without `#` or padding. Set it with `ticket depends`, which refuses a missing id or a circle; bare ids replace the list, `--add` and `--remove` change it. |
-| `epics` | when non-empty | epic keys, written `"loyalty-programme, checkout-redesign"` and read like `dependsOn`, in order: the first is the primary epic. A part that is not an epic key makes the file malformed; a key whose epic is gone is kept. Set it with `ticket epic`, which refuses an epic that does not exist. An epic with a track mark is the ticket's track, first in the list; no write lets a list name two. |
-| `proposedTrack`, `proposedTrackTitle`, `proposedTrackKind`, `proposedTrackReason` | only on a ticket that carries a track proposal, a draft or one ready for review, written in this order after `epics` | the proposed track's epic key, its title, `normal` or `proto`, and the reason when given, each quoted text. The first three come together, or the file is malformed (`track-proposal-incomplete`), and so is a key that is not an epic key or a kind outside the two. Set with `ticket add --new-track` or `ticket track --new`; removed together when the proposal is realised at the move to committed, or cleared. |
-| `group`, `releasesGroup` | never | retired keys: a file that holds either, whatever its value, `null` included, is malformed (`retired-key`). Tracks replaced groups and release tickets. |
-| `network` | only once set | the public domains the ticket's agents may reach, written `"api.example.com, cdn.example.com"` and read like `epics`, lower case, in order. A domain that is not public makes the file malformed. Set it with `ticket add --network` or `ticket network`, only while the ticket is a draft or committed; `--clear` removes it. |
-| `introducedBy` | only once named, on a bug | one ticket id, written `"005"`, read like a `dependsOn` entry: the delivered ticket whose change introduced the bug. Set it with `ticket add --introduced-by` or `ticket introduced-by`, which refuse a ticket that is not a bug and a cause that is missing, the ticket itself or not delivered; an empty cause removes it. |
-| `foundInReview` | only once named | one ticket id, written and read like `introducedBy`: the ticket whose review found this one. Set only at filing, with `ticket add --found-in-review`, which refuses a ticket that does not exist. |
-| `filedByJob` | only on a ticket a job filed | the id of the job whose Hatch filed it, written `"J12"`, stamped by Hephaestus from the Hatch folder's job, never from the request |
-| `contentHash` | once the ticket was committed | the hash (64-bit FNV-1a, 16 hex digits) of the title and body kept when the ticket became committed, and moved by forge's own records in the body (the Handoff, a review, waived items, an answer); absent on a draft and on a ticket ready for review. The title and body read are always the kept ones, so a change of the file's text is undone at the next write. Any other value makes the file malformed. |
-| `task` | always | the row's id as an unquoted integer, or `null` for a draft, and for a low ticket filed before install version 17 and never started; a quoted `task` makes the file malformed |
-| `pipelineVersion` | always; required | the number of the pipeline version applied when the ticket was filed, an unquoted integer from 1, or `null` when none was applied; written once at filing and never again. A ticket file without it was written by an earlier forge and is refused; a quoted value or one below 1 makes the file malformed |
-
-**The frontmatter is a deliberately small YAML subset.** One `key: value` per line, split at the
-first `': '`, so `title: Fix: the thing` keeps its second colon; `key:` alone is an empty value.
-A value is `null`, a double-quoted JSON string, or an unquoted scalar kept as text; only `task` reads
-an unquoted integer as a number, so any other value keeps its leading zeros. A `#` comment starts in
-column 0 with one hash; a line opening on two to six `#` followed by whitespace or nothing, indented
-or not, is a markdown heading and makes the file malformed, as does any other indented line, a list
-item or a bare word. There are no nested maps, lists or block scalars. The closing fence is the
-*first later* line equal to `---`, so a body may contain horizontal rules. A leading byte order mark
-is dropped and CRLF is kept.
-
-A ticket stored with a status that is not a ticket status, the retired `open` or `done` included, is
-malformed at its status line, the reason ending in the advice to run `{{program}} update` with a
-release that still reads it.
-
-The body is preserved byte for byte from the ticket template (Report, Wanted, Acceptance, Handoff),
-`--body` or `--body-file`; an empty body falls back to the template. `ticket edit` replaces the body or
-appends to it; `ticket edit --title`
-rewrites only the `title` line, and a first body line still reading `# <id> — <old title>`, never the file name. A
-committed ticket's title and body are not edited: from `committed` onward `ticket edit` is refused. A malformed ticket
-file is listed as ignored rather than failing `status`.
-A new ticket id is one past the highest of every file name, every parsed id and every ticket a row names;
-gaps are tolerated, never filled.
+**A ticket's files.** The ticket's own document is the first file its route's first step delivers (`ticket.md` or
+`spec.md`); each other file is delivered by the step whose Delivers names it. A file changes only at its step: by its
+step's hand-over (`{{program}} artifact hand-over` under the job) or by User's `{{program}} artifact edit`. A file a
+later hand-over no longer holds is withdrawn, and its versions stay readable.
 
 **The Acceptance is numbered.** Each item of `## Acceptance` starts a line with `A1.`, `A2.`, …, its
 continuation lines beneath it up to a blank line or the next item; an item is never renumbered and its
-number never reused. `A3. Waived: <reason>` marks an item the user waived. A review's `## Review` holds
-one line per item, bulleted or not: `A2 holds — <evidence>`, `A2 does not hold — <gap>` or
-`A3 waived — <reason>`. A landing reads only the latest `## Review`, a heading inside a code fence not
-counting as one: an item is accounted for when the Acceptance marks it waived, or when that Review has a
-`holds` or `waived` line for it and no `does not hold` one.
+number never reused. A landing reads the claims of the ticket's newest `review-recorded` record, one per item named by
+its label: an item is accounted for when the ticket's record holds a granted waiver of it, or when that record claims
+it `holds` or `waived` and not `does-not-hold`. Nothing in the request is a review: a `## Review` section accounts for
+nothing.
 
 **The Brief is the builder's brief.** A ticket's `## Brief` is what its builder reads as its scope and contract,
 beside the Report, Wanted and Acceptance. `ticket ready` refuses a draft whose `## Acceptance` holds no numbered
@@ -3414,7 +3368,7 @@ item (`acceptance-unnumbered`) or that has no `## Brief` holding a non-blank lin
 ticket that builds carries both.
 
 **A ticket with a spec and a plan.** Where the pipeline writes a ticket as a spec, then a plan (`ticketWriting`
-`spec-then-plan`), the product owner's body holds only `## Report` and `## Wanted`, and the ticket's spec and plan
+`spec-then-plan`), the product owner's request holds only `## Report` and `## Wanted`, and the ticket's spec and plan
 take the rest: the spec's approved version holds the numbered Acceptance, and the plan's approved version takes the
 place of the Brief. Such a ticket is readied by the approval that leaves both documents approved, and `ticket ready`
 judges `acceptance-unnumbered` from the spec, never `brief-missing`, and refuses a ticket whose spec is not approved

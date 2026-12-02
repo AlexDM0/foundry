@@ -5,12 +5,15 @@ import type { PipelineGate }             from '../../domain/tracker-model/@types
 import type { Board }                    from '../../domain/tracker-model/Board.ts';
 import { Playbook }                      from '../../domain/tracker-model/Playbook.ts';
 import { AppliedPipelineUtil }           from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { ArtifactStepUtil }              from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
+import { ExpectedArtifactsUtil }         from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
 import type { ShellLine }                from '../../lib/shell-line/ShellLine.ts';
 import { LIFECYCLE_LIMITS }              from '../../shared/constants/LifecycleLimits.ts';
 import type { UnreadableJobFileRefusal } from './@types/AgentLaunchRefusal.ts';
 import type { DrivePassRequest }         from './@types/DrivePassRequest.ts';
 import type {
   AirlockFacts,
+  HandOverFacts,
   JobLaunchFacts,
   LineMergeConflictFacts,
   ReviewFindingsFacts,
@@ -19,8 +22,10 @@ import type {
 import { AirlockFactsFile, type AirlockAgentPhase } from './AirlockFactsFile.ts';
 import { AssistantBoot }                            from './AssistantBoot.ts';
 import { DocumentAgentSessions }                    from './DocumentAgentSessions.ts';
+import { HatchInbox }                               from './HatchInbox.ts';
 import { jobFolderIn }                              from './HephaestusFiles.ts';
 import { IntakeSessions }                           from './IntakeSessions.ts';
+import { JobArtifactFolder }                        from './JobArtifactFolder.ts';
 import { JobResumption }                            from './JobResumption.ts';
 import { JobTicketDocuments }                       from './JobTicketDocuments.ts';
 import { LineMerge }                                from './LineMerge.ts';
@@ -229,7 +234,17 @@ function launchFactsOf(
     assistant:              AssistantBoot.assistantFactsOf(board, job),
     pipelineAgent:          PipelineAgentSessions.pipelineAgentFactsOf(board, job, pipelineAgentLaunch),
     documentAgent:          DocumentAgentSessions.documentAgentFactsOf(board, job),
+    ...handOverFactsOf(board, request, job),
   };
+}
+
+/** The folder is made here, at launch, so the first message names a folder that is there. */
+function handOverFactsOf(board: Board, request: LaunchFactsSource, job: Readonly<Job>): { handOver?: HandOverFacts } {
+  const rowId    = ExpectedArtifactsUtil.deliveringRowOfRole(job.role);
+  const ticketId = job.ticketIds[0];
+  if (rowId === null || ticketId === undefined) return {};
+  const artifactFolder = JobArtifactFolder.makeArtifactFolder(HatchInbox.hatchDirectoryOf(request.workspace.rootDirectory, job.id));
+  return { handOver: { artifactFolder, delivers: ArtifactStepUtil.deliversOfRow(board.ticketPipelineViewOf(ticketId), rowId) } };
 }
 
 export const LaunchFacts = Object.freeze({

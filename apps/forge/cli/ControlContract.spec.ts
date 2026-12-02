@@ -8,6 +8,7 @@ import type { ForgeResumeTarget } from 'forge-contracts/ForgeControlCommand';
 import { CONTROL_COMMAND_KINDS }                 from '../src/services/control/ControlService.ts';
 import type { ControlCommandKind, ResumeTarget } from '../src/shared/@types/ControlCommand.ts';
 import { COMMAND_NAMES }                         from './CommandTable.ts';
+import { ARTIFACT_SUBCOMMAND_NAMES }             from './artifacts/ArtifactCommand.ts';
 import {
   BY_HAND_VERB_OF_CONTROL_KIND,
   CLIENT_ONLY_CONTROL_KINDS,
@@ -78,6 +79,7 @@ function tableVerbsOf(commandNames: readonly string[]): string[] {
   return commandNames.flatMap((command) => {
     // `ticket deliver` answers only with --by-hand, the one record-only lifecycle verb.
     if (command === 'ticket') return subcommandVerbsOf(command, TICKET_SUBCOMMAND_NAMES).map((verb) => (verb === 'ticket deliver' ? 'ticket deliver --by-hand' : verb));
+    if (command === 'artifact') return subcommandVerbsOf(command, ARTIFACT_SUBCOMMAND_NAMES);
     if (command === 'epic') return subcommandVerbsOf(command, EPIC_SUBCOMMAND_NAMES);
     if (command === 'track') return subcommandVerbsOf(command, TRACK_SUBCOMMAND_NAMES);
     if (command === 'draft') return subcommandVerbsOf(command, DRAFT_SUBCOMMAND_NAMES);

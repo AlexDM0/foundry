@@ -18,7 +18,7 @@ const COPIED_SECTIONS = [
   {
     sourceHeading: '#### A ticket',
     copyHeading:   '## A ticket',
-    mutation:      { phrase: 'The frontmatter is a deliberately small YAML subset.', word: 'small' },
+    mutation:      { phrase: 'The request is kept byte for byte.', word: 'kept' },
   },
   {
     sourceHeading: '## Ticket moves and their rows',
@@ -94,8 +94,8 @@ describe('resources/templates/Reference.md copies its three docs/cli.md sections
     expect(`${DOCUMENTATION_TEXT}${REFERENCE_TEXT}`).toContain('{{program}} init');
   });
 
-  test('the ticket section runs past the markdown headings inside its example', () => {
-    expect(sectionBodyOf(DOCUMENTATION_TEXT, COPIED_SECTIONS[0].sourceHeading)).toContain('gaps are tolerated, never filled.');
+  test('the ticket section runs past its example to its last paragraph', () => {
+    expect(sectionBodyOf(DOCUMENTATION_TEXT, COPIED_SECTIONS[0].sourceHeading)).toContain('never ready, and its build is held.');
   });
 
   test('each copy holds its source byte for byte', () => {

@@ -1,0 +1,102 @@
+/**
+ * The artifact kinds of the control contract: User's edit of one of a ticket's files, and a worker's hand-over of its job folder, which
+ * Hephaestus read and hashed before the hold. The Board matches, refuses and queues; nothing here reads a file.
+ */
+import type { LogRecord }                                        from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { Ticket }                                           from '../../domain/tracker-model/@types/Ticket.ts';
+import type { ArtifactHandOverRecorded }                         from '../../domain/tracker-model/TicketArtifactMoves.ts';
+import { ArtifactStepUtil }                                      from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
+import { DeliversMatchingUtil }                                  from '../../domain/tracker-model/utils/DeliversMatchingUtil.ts';
+import { ExpectedArtifactsUtil }                                 from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
+import type { FolderFileSize, HandedOverFolder, HandOverAnswer } from '../../shared/@types/ArtifactHandOver.ts';
+import type { ControlCommandOf as CommandOf }                    from '../../shared/@types/ControlCommand.ts';
+import type { ControlContext }                                   from '../../shared/@types/ControlContext.ts';
+import { OperationRefusal }                                      from '../../shared/OperationRefusal.ts';
+import { ArtifactVersionUtil }                                   from '../../shared/utils/ArtifactVersionUtil.ts';
+import type { BoardTransaction }                                 from '../tracker/BoardTransaction.ts';
+import { ticketIdOfReference }                                   from './ControlTicketLookup.ts';
+
+export interface ArtifactEdited {
+  ticket:   Readonly<Ticket>;
+  fileName: string;
+  /** False when the text is the file's current version, which adds none. */
+  changed:  boolean;
+  logged:   readonly LogRecord[];
+}
+
+export interface ArtifactHandedOver {
+  ticket:   Readonly<Ticket>;
+  handOver: HandOverAnswer;
+  /** False when the hand-over stored and withdrew nothing. */
+  changed:  boolean;
+  /** Nothing is logged: the ticket's record holds each version and withdrawal. */
+  logged:   readonly LogRecord[];
+}
+
+function ticketOf(change: BoardTransaction, ticketId: string): Readonly<Ticket> {
+  const ticket = change.board.ticketByReference(ticketId);
+  if (ticket === undefined) throw new OperationRefusal('refused', { kind: 'no-readable-ticket', reference: ticketId });
+  return ticket;
+}
+
+function editArtifact(command: CommandOf<'artifact-edit'>, change: BoardTransaction): ArtifactEdited {
+  const ticketId = ticketIdOfReference(change, command.ticketReference);
+  const content  = new TextEncoder().encode(command.text);
+  const file = { version: ArtifactVersionUtil.versionOf(content), byteCount: content.byteLength, content };
+  const { stored } = change.board.editTicketArtifact({ ticketId, fileName: command.fileName, file }, change.at);
+  return {
+    ticket: ticketOf(change, ticketId), fileName: command.fileName, changed: stored, logged: []
+  };
+}
+
+/** A too-large file the answer names: one that matches no entry is a working file, as any other that matches none. */
+function answerOf(recorded: ArtifactHandOverRecorded, folder: HandedOverFolder, tooLarge: readonly FolderFileSize[], tooLargeIgnored: readonly string[]): HandOverAnswer {
+  const { matching } = recorded;
+  const coveredByTooLarge = (entryName: string): boolean => tooLarge.some((file) => DeliversMatchingUtil.patternMatches(entryName, file.fileName));
+  return {
+    stored:     [...recorded.stored],
+    unchanged:  matching.matched.map((file) => file.fileName).filter((fileName) => !recorded.stored.includes(fileName)),
+    withdrawn:  [...recorded.withdrawn],
+    ignored:    [...matching.ignored, ...tooLargeIgnored].sort(),
+    empty:      [...matching.empty],
+    missing:    matching.missing.map((count) => count.entry.fileName).filter((entryName) => !coveredByTooLarge(entryName)),
+    tooMany:    matching.tooMany.map((count) => count.entry.fileName),
+    tooLarge:   [...tooLarge],
+    unreadable: [...folder.unreadable],
+  };
+}
+
+/** The job and its folder come from Hephaestus: the Bouncer stamps the job, and the hold's context carries the folder it read. */
+function handOver(command: CommandOf<'artifact-hand-over'>, change: BoardTransaction, context: ControlContext): ArtifactHandedOver {
+  const folder = context.handedOverFolder;
+  const job    = command.jobId === undefined ? undefined : change.board.jobById(command.jobId);
+  const rowId  = job === undefined ? null : ExpectedArtifactsUtil.deliveringRowOfRole(job.role);
+  const ticketId = job?.ticketIds[0];
+  if (folder === undefined || job === undefined || rowId === null || ticketId === undefined) {
+    throw new OperationRefusal('refused', { kind: 'hand-over-without-job' });
+  }
+  const delivers = ArtifactStepUtil.deliversOfRow(change.board.ticketPipelineViewOf(ticketId), rowId);
+  const tooLarge = folder.tooLarge.filter((file) => DeliversMatchingUtil.entryIndexOfFile(delivers, file.fileName) !== null);
+  const tooLargeIgnored = folder.tooLarge.filter((file) => !tooLarge.includes(file)).map((file) => file.fileName);
+  const runIdentity = `${job.id}/${job.childInstance}`;
+  const recorded = change.board.recordArtifactHandOver({
+    ticketId,
+    rowId,
+    deliverer: {
+      kind: 'agent', rowId, runIdentity, jobId: job.id
+    },
+    runIdentity,
+    files: folder.files,
+  }, change.at);
+  return {
+    ticket:   ticketOf(change, ticketId),
+    handOver: answerOf(recorded, folder, tooLarge, tooLargeIgnored),
+    changed:  recorded.stored.length > 0 || recorded.withdrawn.length > 0,
+    logged:   [],
+  };
+}
+
+export const ARTIFACT_CONTROLS = {
+  'artifact-edit':      editArtifact,
+  'artifact-hand-over': handOver,
+};

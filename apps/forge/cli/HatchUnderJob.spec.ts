@@ -40,6 +40,7 @@ import type { CommandContext }                                                  
 import { insideHephaestusControlContextOf }                                                          from './CommandControlContext.ts';
 import { COMMAND_NAMES }                                                                             from './CommandTable.ts';
 import { runCommandLine }                                                                            from './Main.ts';
+import { ARTIFACT_SUBCOMMAND_NAMES }                                                                 from './artifacts/ArtifactCommand.ts';
 import { READ_ONLY_VERBS_UNDER_A_JOB, RELAYED_VERB_OF_CONTROL_KIND, type RelayedControlCommandKind } from './constants/JobVerbs.ts';
 import { QUESTION_SUBCOMMAND_NAMES }                                                                 from './decisions/QuestionCommand.ts';
 import { MACHINE_SUBCOMMAND_NAMES }                                                                  from './dispatch/machine/MachineCommand.ts';
@@ -67,6 +68,7 @@ const FINDER_BODY_TEXT = '## Acceptance\n\nA1. The basket keeps its items.\n\n##
 const ARGUMENTS_OF_KIND: { readonly [Kind in RelayedControlCommandKind]: readonly string[] } = {
   'ticket-add':                 ['ticket', 'add', 'Found beside the work', '--type', 'bug', '--priority', 'low', '--body', '## Report\nSeen.\n'],
   'ticket-edit':                ['ticket', 'edit', '1', '--title', 'Sharper title'],
+  'artifact-hand-over':         ['artifact', 'hand-over'],
   'ticket-depends':             ['ticket', 'depends', '1', '--add', '2'],
   'ticket-priority':            ['ticket', 'priority', '1', 'high'],
   'ticket-epic':                ['ticket', 'epic', '1', '--add', 'checkout'],
@@ -239,6 +241,7 @@ function progressFileText(): string {
 function everyVerb(): string[] {
   return COMMAND_NAMES.flatMap((command) => {
     if (command === 'ticket') return TICKET_SUBCOMMAND_NAMES.map((subcommand) => `ticket ${subcommand}`);
+    if (command === 'artifact') return ARTIFACT_SUBCOMMAND_NAMES.map((subcommand) => `artifact ${subcommand}`);
     if (command === 'epic') return EPIC_SUBCOMMAND_NAMES.map((subcommand) => `epic ${subcommand}`);
     if (command === 'track') return TRACK_SUBCOMMAND_NAMES.map((subcommand) => `track ${subcommand}`);
     if (command === 'draft') return DRAFT_SUBCOMMAND_NAMES.map((subcommand) => `draft ${subcommand}`);

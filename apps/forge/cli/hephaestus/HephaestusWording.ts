@@ -8,7 +8,7 @@ import { UnreadableFileProblemWordingUtil }                   from '../../src/ad
 import type { DecisionAnswer }                                from '../../src/domain/tracker-model/@types/Decision.ts';
 import type { Incident }                                      from '../../src/domain/tracker-model/@types/Incident.ts';
 import type { Job }                                           from '../../src/domain/tracker-model/@types/Job.ts';
-import type { Pipeline, PipelineGate }                        from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { DeliversExpectation, Pipeline, PipelineGate }   from '../../src/domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetup, ResearchFinding, SetupQuestion } from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
 import type { DecisionDraft, DecisionWording }                from '../../src/domain/tracker-model/@types/PlaybookStep.ts';
 import type { DocumentApprover, TicketDocumentKind }          from '../../src/domain/tracker-model/@types/TicketDocument.ts';
@@ -18,6 +18,7 @@ import { AgentBillingUtil }                                   from '../../src/li
 import { ALLOWED_MOVES_BY_INCIDENT_KIND }                     from '../../src/services/control/constants/AllowedMovesByIncidentKind.ts';
 import type {
   AirlockFacts,
+  HandOverFacts,
   JobLaunchFacts,
   JobLaunchText,
   ReviewFindingsFacts,
@@ -243,6 +244,30 @@ function lineMergeConflictLinesOf(ticketId: string, facts: JobLaunchFacts): stri
   return `${message}\n\n`;
 }
 
+const EXPECTATION_WORDS: Readonly<Record<DeliversExpectation['kind'], string>> = {
+  'exactly-one':  'one file',
+  'at-least-one': 'one file or more',
+  'any-number':   'zero or more files',
+};
+
+function expectationWordsOf(expects: DeliversExpectation): string {
+  const most = expects.kind === 'exactly-one' ? null : expects.atMost;
+  return most === null ? EXPECTATION_WORDS[expects.kind] : `${EXPECTATION_WORDS[expects.kind]}, ${most} at most`;
+}
+
+/** The file names a worker's step delivers, as one sentence a brief names inline; `*` stands for any characters. */
+function deliveredFilesSentenceOf(handOver: HandOverFacts | undefined): string {
+  const delivers = handOver?.delivers ?? [];
+  if (delivers.length === 0) return 'Your step delivers no file, so you hand over no file.';
+  const entries = delivers.map((entry) => `\`${entry.fileName}\` (${expectationWordsOf(entry.expects)})`);
+  return `Your step delivers these files, where \`*\` stands for any characters: ${entries.join(', ')}.`;
+}
+
+/** The fills of the hand-over a builder's and a reviewer's brief name. */
+function handOverFillsOf(facts: JobLaunchFacts): Record<string, string> {
+  return { deliveredFiles: deliveredFilesSentenceOf(facts.handOver), artifactFolder: facts.handOver?.artifactFolder ?? '' };
+}
+
 /** A builder's instruction files, filled for its ticket and attempt, then the ticket's documents it reads. */
 function builderInstructionsOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts): string {
   return lineMergeConflictLinesOf(ticket.id, facts) + projectFolderLinesOf(facts) + filledTemplateOf(facts.instructions, {
@@ -257,6 +282,7 @@ function builderInstructionsOf(job: Readonly<Job>, ticket: LaunchTicket, facts: 
     callBudget:     String(DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET),
     program:        PRODUCT_NAMES.PROGRAM,
     sandboxRefusal: CONFINEMENT_WORDING[facts.confinement].sandboxRefusal,
+    ...handOverFillsOf(facts),
   }) + ticketDocumentsSectionOf(ticket);
 }
 
@@ -277,6 +303,7 @@ function reviewerInstructionsOf(job: Readonly<Job>, ticket: LaunchTicket, facts:
     program:        PRODUCT_NAMES.PROGRAM,
     mergeApprovalStep,
     sandboxRefusal: CONFINEMENT_WORDING[facts.confinement].sandboxRefusal,
+    ...handOverFillsOf(facts),
   }) + ticketDocumentsSectionOf(ticket);
 }
 

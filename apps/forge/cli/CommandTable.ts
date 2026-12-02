@@ -17,6 +17,7 @@ export const COMMAND_TABLE = {
   usage:            async () => (await import('./measurement/usage/UsageCommand.ts')).usageCommand,
   'review-stats':   async () => (await import('./measurement/review-stats/ReviewStatsCommand.ts')).reviewStatsCommand,
   ticket:           async () => (await import('./tickets/TicketCommand.ts')).ticketCommand,
+  artifact:         async () => (await import('./artifacts/ArtifactCommand.ts')).artifactCommand,
   epic:             async () => (await import('./epics/EpicCommand.ts')).epicCommand,
   track:            async () => (await import('./tracks/TrackCommand.ts')).trackCommand,
   draft:            async () => (await import('./drafts/DraftCommand.ts')).draftCommand,

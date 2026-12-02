@@ -20,5 +20,6 @@ drives every ticket through its build, review and merge; no session drives the b
   every command.
 - Record milestones with `{{program}} log "<what happened>"`; `--at -5m` backfills a stamp nobody registered at the
   time.
-- Never edit a file under `{{dataFolder}}`. Change a ticket's title or body with `{{program}} ticket edit`, and each
-  other field with its own `ticket` verb; the board refuses what it does not allow.
+- Never edit a file under `{{dataFolder}}`. Change a ticket's title or request with `{{program}} ticket edit`, one of
+  its files with `{{program}} artifact edit`, and each other field with its own `ticket` verb; the board refuses what it
+  does not allow.

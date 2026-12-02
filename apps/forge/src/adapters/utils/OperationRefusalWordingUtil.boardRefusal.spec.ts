@@ -141,13 +141,13 @@ const MESSAGE_FOR_REFUSAL: readonly (readonly [BoardRefusalDetail, string])[] = 
   ],
   [
     { reason: 'content-of-a-committed-ticket', ticketId: '003', status: 'committed' },
-    'Ticket #003 is committed, and its title and body were not edited: a committed ticket\'s content is fixed, '
+    'Ticket #003 is committed, and its title and request were not edited: a committed ticket\'s content is fixed, '
     + 'since an agent may pick it up at any moment. Nothing was written. '
     + 'Run `agent-progress ticket unready 003` to put it back into draft and edit it there.',
   ],
   [
     { reason: 'content-of-a-committed-ticket', ticketId: '003', status: 'in-progress' },
-    'Ticket #003 is in-progress, and its title and body were not edited: a committed ticket\'s content is fixed. Nothing was written. '
+    'Ticket #003 is in-progress, and its title and request were not edited: a committed ticket\'s content is fixed. Nothing was written. '
     + 'An agent has picked it up: stop its work first (`agent-progress job stop <job>`), '
     + 'then reopen it (`agent-progress ticket reopen 003`) and put it back into draft.',
   ],
