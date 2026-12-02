@@ -1,6 +1,5 @@
-/* A count after a label, in a small mono pill: quiet on the wash, plain on no ground, a state's colours, for a warning the count
-   pill of what waits on User, its orange number and edge on its tint, or the failure colours; marked leads with a dot, which pops in. It is never filled orange. A changed count rises in from below when it grew
-   and drops in from above when it shrank. */
+/* A count after a label, in a small mono pill: quiet on the wash, plain on no ground, a state's colours, the count pill of what waits on
+   User for a warning, or the failure colours. Marked leads with a dot. Never filled orange; a changed count rolls in the way it moved. */
 .design-system-count-badge {
   display: inline-flex; align-items: center; gap: var(--space-4);
   margin-left: var(--space-6); padding: var(--space-1) var(--space-6);

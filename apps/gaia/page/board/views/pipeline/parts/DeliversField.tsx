@@ -7,6 +7,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type ReactNode
 } from 'react';
 
@@ -55,11 +56,21 @@ const COUNT_WORDS: Readonly<Record<DeliveredCount, string>> = {
 };
 const DELIVERED_COUNTS: readonly DeliveredCount[] = ['exactly-one', 'at-least-one', 'any-number'];
 const SMALLEST_AT_MOST = 1;
+const WHOLE_NUMBER = /^\d+$/;
+const AT_MOST_REFUSAL = 'At most is a whole number of at least one, or empty for no limit.';
 
-/** The typed "at most": a whole number of at least one, or no limit when the field is empty or holds anything else. */
-function atMostOf(typed: string): number | undefined {
-  const value = Number.parseInt(typed, 10);
-  return Number.isInteger(value) && value >= SMALLEST_AT_MOST ? value : undefined;
+type TypedAtMost = { readonly kind: 'no-limit' } | { readonly kind: 'limit'; readonly atMost: number } | { readonly kind: 'refused' };
+
+/** The typed "at most": empty is no limit, a whole number of at least one is the limit, and anything else is refused as typed. */
+function typedAtMostOf(typed: string): TypedAtMost {
+  const trimmed = typed.trim();
+  if (trimmed === '') return { kind: 'no-limit' };
+  const value = Number(trimmed);
+  return WHOLE_NUMBER.test(trimmed) && value >= SMALLEST_AT_MOST ? { kind: 'limit', atMost: value } : { kind: 'refused' };
+}
+
+function atMostText(atMost: number | undefined): string {
+  return atMost === undefined ? '' : String(atMost);
 }
 
 function withoutAtMost(entry: DeliveredFile): DeliveredFile {
@@ -79,11 +90,21 @@ function DeliveredRow({
   entry, index, isUnnamed, onChange, onRemove, fileNameRef
 }: DeliveredRowProps) {
   const refusalElementId = useId();
+  const atMostRefusalElementId = useId();
   const refusalDescribes = entry.refusal === undefined ? {} : { invalid: true, describedBy: refusalElementId };
+  // A refused text stays as typed under its refusal, and the entry keeps its last accepted limit.
+  const [refusedAtMostText, setRefusedAtMostText] = useState<string | null>(null);
   const atMostChange = (typed: string) => {
-    const atMost = atMostOf(typed);
-    onChange(index, atMost === undefined ? withoutAtMost(entry) : { ...entry, atMost });
+    const reading = typedAtMostOf(typed);
+    setRefusedAtMostText(reading.kind === 'refused' ? typed : null);
+    if (reading.kind === 'no-limit') onChange(index, withoutAtMost(entry));
+    if (reading.kind === 'limit') onChange(index, { ...entry, atMost: reading.atMost });
   };
+  const chooseExpects = (expects: DeliveredCount) => {
+    if (expects === 'exactly-one') setRefusedAtMostText(null);
+    onChange(index, expects === 'exactly-one' ? withoutAtMost({ ...entry, expects }) : { ...entry, expects });
+  };
+  const atMostRefusalDescribes = refusedAtMostText === null ? {} : { invalid: true, describedBy: atMostRefusalElementId };
   return (
     <li className="board-pipeline-delivers-entry">
       <div className="board-pipeline-delivers-line">
@@ -103,7 +124,7 @@ function DeliveredRow({
               label={COUNT_WORDS[expects]}
               pressed={expects === entry.expects}
               closing="return-focus"
-              onChoose={() => onChange(index, expects === 'exactly-one' ? withoutAtMost({ ...entry, expects }) : { ...entry, expects })}
+              onChoose={() => chooseExpects(expects)}
             />
           ))}
         </Menu>
@@ -111,12 +132,15 @@ function DeliveredRow({
           ? null
           : (
             <span className="board-pipeline-delivers-at-most">
-              <TextField label="at most" mono placeholder="no limit" value={entry.atMost === undefined ? '' : String(entry.atMost)} onChange={atMostChange} />
+              <TextField label="at most" mono placeholder="no limit" value={refusedAtMostText ?? atMostText(entry.atMost)} onChange={atMostChange} {...atMostRefusalDescribes} />
             </span>
           )}
         <IconButton glyph="close" accessibleName={`Remove ${entry.fileName}`} onPress={() => onRemove(index)} />
       </div>
       {entry.refusal === undefined ? null : <p id={refusalElementId} className="board-pipeline-delivers-refusal" role="alert">{entry.refusal}</p>}
+      {refusedAtMostText === null
+        ? null
+        : <p id={atMostRefusalElementId} className="board-pipeline-delivers-refusal" role="alert">{AT_MOST_REFUSAL}</p>}
       {isUnnamed
         ? (
           <p className="board-pipeline-delivers-note">

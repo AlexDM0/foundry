@@ -1,6 +1,7 @@
 /**
  * Delivers, in a happy-dom document. What matters: a group named "Delivers" with its "About file names" toggletip; each row's file name,
- * Expects menu, "at most" for the open counts and remove button by their names; a refused name is invalid and described by its alert;
+ * Expects menu, "at most" for the open counts and remove button by their names; a refused name, and an "at most" that is no whole
+ * number of at least one, is invalid and described by its alert, the typed text kept;
  * "Add an artifact" adds a row whose name takes the focus; "Add it" adds a named file; a listed file the instructions never name says so.
  */
 import {
@@ -58,6 +59,23 @@ describe('Delivers', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Exactly one' }));
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Expects, plan.md' })).getByRole('button', { name: 'Any number' }));
     expect(events).toEqual(['remove 1', 'change 0 any-number undefined']);
+  });
+
+  test('"at most" takes a whole number of at least one or empty, and refuses anything else as typed, keeping the last limit', () => {
+    const events: string[] = [];
+    render(<EditedDelivers events={events} />);
+    const atMostField = screen.getByRole('textbox', { name: 'at most' }) as HTMLInputElement;
+    const looksAfterTyping = (typed: string) => {
+      fireEvent.change(atMostField, { target: { value: typed } });
+      const refusal = screen.queryByText('At most is a whole number of at least one, or empty for no limit.');
+      return [atMostField.value, atMostField.getAttribute('aria-invalid') === 'true', refusal?.getAttribute('role') ?? null];
+    };
+    expect(looksAfterTyping('0')).toEqual(['0', true, 'alert']);
+    expect(looksAfterTyping('2x')).toEqual(['2x', true, 'alert']);
+    expect(looksAfterTyping('3.5')).toEqual(['3.5', true, 'alert']);
+    expect(looksAfterTyping('5')).toEqual(['5', false, null]);
+    expect(looksAfterTyping('')).toEqual(['', false, null]);
+    expect(events).toEqual(['change 1 at-least-one 5', 'change 1 at-least-one undefined']);
   });
 
   test('a refused file name is invalid and described by its alert', () => {

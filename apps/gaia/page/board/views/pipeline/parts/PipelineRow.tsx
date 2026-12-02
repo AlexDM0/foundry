@@ -40,32 +40,47 @@ export interface PipelineRowDragHandle {
   readonly onKeyDown:     (event: KeyboardEvent<HTMLButtonElement>) => void;
 }
 
-export interface PipelineRowProps {
-  readonly name:         string;
-  /** Absent, the row is "Done on main". */
-  readonly kind?:        PipelineRowKind;
-  readonly tag?:         string;
-  readonly isOff?:       boolean;
+interface PipelineRowCommonProps {
+  readonly name:     string;
+  readonly tag?:     string;
+  readonly isOff?:   boolean;
+  /** The row's `RowDetails`. */
+  readonly details?: ReactNode;
+  readonly ring?:    PipelineRowRing;
+  readonly lifted?:  boolean;
+}
+
+interface PipelineRowOfAKindProps extends PipelineRowCommonProps {
+  readonly kind:         PipelineRowKind;
   /** An optional step's switch, in edit mode only. */
   readonly switchState?: PipelineRowSwitch;
   /** Opens the row's dialog, in edit mode; a step that is off has none. */
   readonly onEdit?:      () => void;
-  /** The row's `RowDetails`. */
-  readonly details?:     ReactNode;
   /** A hook's drag handle, in edit mode. */
   readonly dragHandle?:  PipelineRowDragHandle;
-  readonly ring?:        PipelineRowRing;
-  readonly lifted?:      boolean;
 }
+
+/** "Done on main": a check and no control. */
+interface DoneOnMainRowProps extends PipelineRowCommonProps {
+  readonly kind?:        undefined;
+  readonly switchState?: never;
+  readonly onEdit?:      never;
+  readonly dragHandle?:  never;
+}
+
+export type PipelineRowProps = PipelineRowOfAKindProps | DoneOnMainRowProps;
 
 function KindIcon({ kind }: { readonly kind: PipelineRowKind }) {
   if (kind === 'hephaestus') return <ForgeMark sizePixels={FORGE_MARK_SIDE_PIXELS} />;
   return <Icon name={kind === 'agent' ? 'spark' : kind === 'person' ? 'person' : 'terminal'} label={null} />;
 }
 
-export function PipelineRow({
-  name, kind, tag, isOff = false, switchState, onEdit, details, dragHandle, ring, lifted = false
-}: PipelineRowProps) {
+export function PipelineRow(props: PipelineRowProps) {
+  const {
+    name, kind, tag, isOff = false, details, ring, lifted = false
+  } = props;
+  // A row with no kind draws no control, whatever reaches it untyped.
+  const { switchState, onEdit, dragHandle } = props.kind === undefined ? {} : props;
   return (
     <div className="board-pipeline-row" data-ring={ring} data-lifted={lifted ? '' : undefined} data-off={isOff ? '' : undefined}>
       {dragHandle === undefined

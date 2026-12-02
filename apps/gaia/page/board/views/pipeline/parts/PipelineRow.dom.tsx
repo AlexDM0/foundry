@@ -58,8 +58,15 @@ describe('the row of the pipeline', () => {
     expect([row?.getAttribute('data-ring'), row?.hasAttribute('data-lifted')]).toEqual(['returned', true]);
   });
 
-  test('a row with no kind is "Done on main": no words of a kind and no control', () => {
-    render(<PipelineRow name="Done on main" />);
-    expect([screen.getByText('Done on main').textContent, screen.queryByText(/Run by/), screen.queryAllByRole('button')]).toEqual(['Done on main', null, []]);
+  test('a row with no kind is "Done on main": no words of a kind and no control, and a control handed to it does not compile', () => {
+    const controls = {
+      switchState: { isOn: true, onToggle: () => undefined },
+      onEdit:      () => undefined,
+      dragHandle:  { onPointerDown: () => undefined, onKeyDown: () => undefined },
+    };
+    // @ts-expect-error a row with no kind takes no switch, pencil or drag handle
+    render(<PipelineRow name="Done on main" {...controls} />);
+    expect([screen.getByText('Done on main').textContent, screen.queryByText(/Run by/), screen.queryAllByRole('button'), screen.queryAllByRole('switch')])
+      .toEqual(['Done on main', null, [], []]);
   });
 });
