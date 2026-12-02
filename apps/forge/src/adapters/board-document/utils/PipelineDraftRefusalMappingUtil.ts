@@ -40,7 +40,13 @@ const PHASE_OF_SWITCH_FIELD: Readonly<Record<string, RowReferenceDocument>> = Ob
 
 const LISTED_ROW_PATH = /^definition\.(gates|prepareSteps)\[(\d+)\](?:\.(\w+))?/u;
 
-const PHASE_FIELD_PATH = /^definition\.(\w+\.\w+)(?:\.(\w+))?/u;
+/** A step's field, or one of its Delivers entries by its index, as `delivers[2]`. */
+const PHASE_FIELD_PATH = /^definition\.(\w+\.\w+)(?:\.(\w+(?:\[\d+\])?))?/u;
+
+/** "Stored in" is the board's and no row's, so its place names the field alone. */
+const STORAGE_FIELD_PATH = /^definition\.ticketArtifactStorage\b/u;
+
+const STORAGE_PLACE: PipelineDraftRefusalPlaceDocument = Object.freeze({ row: null, field: 'ticketArtifactStorage' });
 
 function isGateId(identifier: string): identifier is GateId {
   return /^gate-\d+$/u.test(identifier);
@@ -66,6 +72,7 @@ function listedRowPlaceOf(match: RegExpExecArray, editedDefinitionOf: EditedDefi
 function problemPlaceOf(problem: PipelineProblem, editedDefinitionOf: EditedDefinitionOf): PipelineDraftRefusalPlaceDocument {
   const path = 'field' in problem && typeof problem.field === 'string' ? problem.field : null;
   if (path === null) return NO_PLACE;
+  if (STORAGE_FIELD_PATH.test(path)) return STORAGE_PLACE;
   const listedRow = LISTED_ROW_PATH.exec(path);
   if (listedRow !== null) return listedRowPlaceOf(listedRow, editedDefinitionOf);
   const phaseField = PHASE_FIELD_PATH.exec(path);

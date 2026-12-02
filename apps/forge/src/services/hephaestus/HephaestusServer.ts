@@ -71,49 +71,60 @@ export type PipelineRecordRequest =
   | { kind: 'version'; versionNumber: string }
   | { kind: 'draft' };
 
+/** A ticket's file as its route serves it: the bytes, or the answer that refuses them. */
+export type TicketArtifactFileAnswer =
+  | { verdict: 'read'; content: Uint8Array }
+  | { verdict: 'refused'; answer: RouteAnswer };
+
 /** A job's transcript after a cursor, re-read on each call. */
 export type TranscriptFollower = () => TranscriptEntry[];
 
 export interface HephaestusRoutes {
   /** Read at each request, so a token written after the Hephaestus lock was won is the one checked. */
-  token:           () => string | null;
+  token:              () => string | null;
   /** Read at each request: until it is true, `GET /api/identity` answers 503 `starting`, so a client waiting for the identity waits for the start. */
-  started:         () => boolean;
+  started:            () => boolean;
   /** A parsed `ControlCommand` body behind a valid token: 200, 409 worded, 400 or 423. */
-  command:         (body: unknown) => Promise<RouteAnswer>;
+  command:            (body: unknown) => Promise<RouteAnswer>;
   /** `GET /api/tickets/<id>/documents`: 200 and the ticket's `ForgeTicketDocumentsDocument`, or 404 worded for a ticket with none. */
-  ticketDocuments: (ticketId: string) => RouteAnswer;
+  ticketDocuments:    (ticketId: string) => RouteAnswer;
   /** `GET /api/pipeline/versions`, `/api/pipeline/versions/<n>` and `/api/pipeline/draft`: 200 and the document, or 404 worded for an unknown version. */
-  pipelineRecord:  (request: PipelineRecordRequest) => RouteAnswer;
+  pipelineRecord:     (request: PipelineRecordRequest) => RouteAnswer;
+  /** `GET /api/tickets/<id>/artifacts`: 200 and the ticket's `ForgeTicketArtifactsDocument`, or 404 worded for a reference that names no ticket. */
+  ticketArtifacts:    (ticketId: string) => Promise<RouteAnswer>;
+  /** `GET /api/tickets/<id>/artifacts/<name>?version=<v>`: the file's bytes, at the current version without one, or 404. */
+  ticketArtifactFile: (ticketId: string, fileName: string, version: string | null) => Promise<TicketArtifactFileAnswer>;
+  /** `GET /api/artifact-storages`: 200 and the `ForgeArtifactStoragesDocument`. */
+  artifactStorages:   () => Promise<RouteAnswer>;
   /** A verb's body-less `POST /api/nudge` after its write: it only schedules a pass, so it needs no token. */
-  onNudge:         () => void;
+  onNudge:            () => void;
   /** `GET /api/state`: the command line's own reading, served at no versioned path. */
-  state:           () => unknown;
+  state:              () => unknown;
   /** `GET /api/board`: the contract's `ForgeBoardDocument`, built from the same reading as `state`. */
-  board:           () => unknown;
-  summary:         () => unknown;
+  board:              () => unknown;
+  summary:            () => unknown;
   /** `GET /api/monitor`: 200 and the `MonitorSnapshot`, or 503 `starting` before Hephaestus knows its generation. */
-  monitor:         () => RouteAnswer;
+  monitor:            () => RouteAnswer;
   /** `GET /api/presence`: 200 and the `ForgePresenceDocument`, or 503 `starting` before this generation's presence is written. */
-  presence:        () => RouteAnswer;
+  presence:           () => RouteAnswer;
   /** `GET /api/crash-log?number=<n>`, the newest log without the query: 200 and the `ForgeCrashLogDocument`, or 404 `no-crash-log`. */
-  crashLog:        (writtenNumber: string | null) => RouteAnswer;
+  crashLog:           (writtenNumber: string | null) => RouteAnswer;
   /** `null` until the first monitor snapshot was published. */
-  monitorStream:   () => MonitorStream | null;
+  monitorStream:      () => MonitorStream | null;
   /** The sentence beside a 401, a 403 or a 500. */
-  refusalTextOf:   (refusal: ServerRefusal) => string;
+  refusalTextOf:      (refusal: ServerRefusal) => string;
   /** `null` until the first state was published. */
-  events:          () => EventBroker | null;
+  events:             () => EventBroker | null;
   /** `null` for an unknown job or a cursor that is no `<instance>.<sequence>`. */
-  transcriptOf:    (jobId: string, after: string | null) => TranscriptFollower | null;
+  transcriptOf:       (jobId: string, after: string | null) => TranscriptFollower | null;
   /** `null` for a run the board does not hold, or a cursor that is no whole line number. */
-  profileOutputOf: (profileRunId: string, after: string | null) => GateProfileOutputFollower | null;
+  profileOutputOf:    (profileRunId: string, after: string | null) => GateProfileOutputFollower | null;
   /** A served job file's text, `null` when the job or the file does not exist. */
-  jobFileText:     (jobId: string, fileName: string) => string | null;
+  jobFileText:        (jobId: string, fileName: string) => string | null;
   /** A non-empty `POST /api/pictures` body behind a valid token: 200 `{ pictureId, bytes, mediaType }`, or 413 or 415 worded. */
-  storePicture:    (upload: PictureUpload) => RouteAnswer;
+  storePicture:       (upload: PictureUpload) => RouteAnswer;
   /** A stored picture's bytes and type, `null` when no picture has the id. */
-  picture:         (pictureId: string) => { mediaType: string; bytes: Uint8Array } | null;
+  picture:            (pictureId: string) => { mediaType: string; bytes: Uint8Array } | null;
 }
 
 export interface HephaestusServerRequest {
@@ -161,6 +172,10 @@ const PROFILE_STREAM_PATH = /^\/api\/profiles\/([\w.-]+)\/stream$/;
 const TICKET_DOCUMENTS_PATH = /^\/api\/tickets\/([\w.-]+)\/documents$/;
 const PIPELINE_VERSION_PATH = /^\/api\/pipeline\/versions\/([\w.-]+)$/;
 const PIPELINE_VERSIONS_PATH = '/api/pipeline/versions';
+const TICKET_ARTIFACTS_PATH = /^\/api\/tickets\/([\w.-]+)\/artifacts$/;
+const TICKET_ARTIFACT_FILE_PATH = /^\/api\/tickets\/([\w.-]+)\/artifacts\/([\w.-]+)$/;
+const ARTIFACT_STORAGES_PATH = '/api/artifact-storages';
+const ARTIFACT_VERSION_PARAMETER = 'version';
 const PIPELINE_DRAFT_PATH = '/api/pipeline/draft';
 
 /** The largest command body read: a ticket document's save carries the document's whole text. */
@@ -204,10 +219,11 @@ function unauthorizedResponse(routes: HephaestusRoutes): Response {
   return refusalResponse(routes, 'unauthorized');
 }
 
-/** A read route that throws, as on a malformed board file, answers its refusal rather than Bun's plain-text 500. */
-function readAnswerOf(routes: HephaestusRoutes, answer: () => Response): Response {
+/** A read route that throws or rejects, as on a malformed board file, answers its refusal rather than Bun's plain-text 500. */
+function readAnswerOf(routes: HephaestusRoutes, answer: () => Response | Promise<Response>): Response | Promise<Response> {
   try {
-    return answer();
+    const response = answer();
+    return response instanceof Promise ? response.catch(() => refusalResponse(routes, 'read-failed')) : response;
   } catch {
     return refusalResponse(routes, 'read-failed');
   }
@@ -429,6 +445,17 @@ function profileOutputResponse(request: Request, profileRunId: string, { routes,
   });
 }
 
+/** A ticket's file passes as its stored bytes, never sniffed, cached or run: a client decides how to show it. */
+async function ticketArtifactFileResponse(routes: HephaestusRoutes, ticketId: string, fileName: string, version: string | null): Promise<Response> {
+  const answer = await routes.ticketArtifactFile(ticketId, fileName, version);
+  if (answer.verdict === 'refused') return jsonResponse(answer.answer);
+  return new Response(new Uint8Array(answer.content), {
+    headers: {
+      'content-type': 'application/octet-stream', 'x-content-type-options': 'nosniff', 'content-security-policy': 'sandbox', 'cache-control': 'no-store'
+    },
+  });
+}
+
 function jobFileResponse(routes: HephaestusRoutes, jobId: string, fileName: string): Response {
   const text = SERVED_JOB_FILE_NAMES.includes(fileName) ? routes.jobFileText(jobId, fileName) : null;
   if (text === null) return notFoundResponse();
@@ -436,7 +463,7 @@ function jobFileResponse(routes: HephaestusRoutes, jobId: string, fileName: stri
 }
 
 /** The routes that answer board data, each behind the bearer token; `null` for any other request. */
-function dataRouteOf(request: Request, routes: HephaestusRoutes, eventStreams: EventStreams, systemVersion: SystemVersion): (() => Response) | null {
+function dataRouteOf(request: Request, routes: HephaestusRoutes, eventStreams: EventStreams, systemVersion: SystemVersion): (() => Response | Promise<Response>) | null {
   const { pathname, searchParams } = new URL(request.url);
   if (request.method !== 'GET') return null;
   const streamContext: StreamContext = { routes, eventStreams, systemVersion };
@@ -461,6 +488,13 @@ function dataRouteOf(request: Request, routes: HephaestusRoutes, eventStreams: E
   if (pathname === PIPELINE_DRAFT_PATH) return () => jsonResponse(routes.pipelineRecord({ kind: 'draft' }));
   const versionNumber = PIPELINE_VERSION_PATH.exec(pathname)?.[1];
   if (versionNumber !== undefined) return () => jsonResponse(routes.pipelineRecord({ kind: 'version', versionNumber }));
+  const artifactsTicketId = TICKET_ARTIFACTS_PATH.exec(pathname)?.[1];
+  if (artifactsTicketId !== undefined) return async () => jsonResponse(await routes.ticketArtifacts(artifactsTicketId));
+  const [, fileTicketId, artifactFileName] = TICKET_ARTIFACT_FILE_PATH.exec(pathname) ?? [];
+  if (fileTicketId !== undefined && artifactFileName !== undefined) {
+    return () => ticketArtifactFileResponse(routes, fileTicketId, artifactFileName, searchParams.get(ARTIFACT_VERSION_PARAMETER));
+  }
+  if (pathname === ARTIFACT_STORAGES_PATH) return async () => jsonResponse(await routes.artifactStorages());
   return null;
 }
 
@@ -492,7 +526,7 @@ function routeOf(request: Request, routes: HephaestusRoutes, documents: OpenDocu
   return notFoundResponse();
 }
 
-/** A served job file's and a picture's own sandbox policy stands; every other answer carries the API's. */
+/** A served job file's, a picture's and a ticket file's own sandbox policy stands; every other answer carries the API's. */
 function withApiPolicy(response: Response): Response {
   if (!response.headers.has('content-security-policy')) response.headers.set('content-security-policy', API_CONTENT_SECURITY_POLICY);
   return response;

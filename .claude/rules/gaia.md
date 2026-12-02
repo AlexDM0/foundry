@@ -211,7 +211,7 @@ Verify fails on a stale stamp and on a forge recording stamped `authored`, and l
 the OS as not finished. One recording is stamped `authored`, and verify lists it as a warning: a dialog only a person
 can answer. `bun run record path-chooser` asks the person at a Mac's screen to choose a folder and cancel a file, and
 until someone has, its recording stays authored beside its spec. Every forge recording is recorded. From this
-repository's forge, at `SUPPORTED_FORGE_VERSION` (6.0): `hephaestus-fetch-supported-forge`, the forge in each situation;
+repository's forge, at `SUPPORTED_FORGE_VERSION` (6.1): `hephaestus-fetch-supported-forge`, the forge in each situation;
 `hephaestus-fetch-ticket-documents`, a ticket's documents in the spec-then-plan route, opened by a save of its spec;
 `hephaestus-fetch-presence`, a forge's presence while it serves and after User started it again after a kill, with the
 crash log it wrote; `hephaestus-fetch-board`, the board document and a command's call shapes, at `GET /api/v6/board`;
@@ -220,7 +220,9 @@ forge from before system versions that `GAIA_RECORDING_UNVERSIONED_FORGE_PROGRAM
 `agent-progress.ts`); and one per endpoint of the pipeline's record: `hephaestus-fetch-pipeline-versions`, its versions,
 none and three; `hephaestus-fetch-pipeline-version`, one version and a number with none; and
 `hephaestus-fetch-pipeline-draft`, its draft with the five commands that change it, an edit refused at its row among
-them. `apps/gaia/architecture/ForgeRecordingsListed.spec.ts` holds that this list names every forge
+them; and `hephaestus-fetch-ticket-artifacts`, the installed storages before and after an Apply, a filed ticket's
+artifacts, a file not delivered yet, an unknown ticket and a ticket held for a `meta.json` changed by hand.
+`apps/gaia/architecture/ForgeRecordingsListed.spec.ts` holds that this list names every forge
 recording stamped with the newest install version. macOS's programs are stamped with the Darwin release. The forge's
 version is read only by running it: `GAIA_RECORDING_FORGE_PROGRAM=<a forge's agent-progress.ts> bun run record <name>`
 runs that forge, this repository's `apps/forge/agent-progress.ts` or a scratch clone's for an older forge, through

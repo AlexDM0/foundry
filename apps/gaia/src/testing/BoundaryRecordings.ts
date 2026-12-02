@@ -152,6 +152,12 @@ export const RECORDED_BOUNDARIES: readonly RecordedBoundary[] = [
     recordingSpec:  'src/lib/forge-client/HephaestusFetch.pipelineDraft.recording.spec.ts',
     system:         'forge',
   },
+  {
+    recordingName:  'hephaestus-fetch-ticket-artifacts',
+    boundaryModule: 'src/lib/forge-client/HephaestusFetch.ts',
+    recordingSpec:  'src/lib/forge-client/HephaestusFetch.ticketArtifacts.recording.spec.ts',
+    system:         'forge',
+  },
 ];
 
 export const RECORDING_SPEC_SUFFIX = '.recording.spec.ts';

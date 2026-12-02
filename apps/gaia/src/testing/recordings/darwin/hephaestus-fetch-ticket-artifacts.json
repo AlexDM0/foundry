@@ -1,0 +1,73 @@
+{
+  "recordingVersion": 1,
+  "recordingMinor": 0,
+  "stamp": {
+    "recordingName": "hephaestus-fetch-ticket-artifacts",
+    "operatingSystem": "darwin",
+    "system": "forge",
+    "source": "recorded",
+    "systemVersion": "install version 53, code 49d015c3521f"
+  },
+  "answers": [
+    {
+      "callShape": "artifact-storages-applied: GET /api/v1/artifact-storages with bearer",
+      "answer": {
+        "verdict": "answered",
+        "status": 200,
+        "contentType": "application/json;charset=utf-8",
+        "bodyText": "{\"storages\":[{\"adapterId\":\"files\",\"adapterName\":\"Files\",\"description\":\"On this machine, in .forge/tickets/\",\"reachability\":{\"verdict\":\"reachable\"}}],\"boardChoice\":{\"adapterId\":\"files\"}}",
+        "bodyBytes": null
+      }
+    },
+    {
+      "callShape": "artifact-storages-before-apply: GET /api/v1/artifact-storages with bearer",
+      "answer": {
+        "verdict": "answered",
+        "status": 200,
+        "contentType": "application/json;charset=utf-8",
+        "bodyText": "{\"storages\":[{\"adapterId\":\"files\",\"adapterName\":\"Files\",\"description\":\"On this machine, in .forge/tickets/\",\"reachability\":{\"verdict\":\"reachable\"}}],\"boardChoice\":null}",
+        "bodyBytes": null
+      }
+    },
+    {
+      "callShape": "ticket-artifact-file-not-delivered: GET /api/v1/tickets/001/artifacts/ticket.md with bearer",
+      "answer": {
+        "verdict": "answered",
+        "status": 404,
+        "contentType": "application/json;charset=utf-8",
+        "bodyText": "",
+        "bodyBytes": "eyJyZWZ1c2FsIjoiYXJ0aWZhY3Qtbm90LXNlcnZlZCIsInZlcmRpY3QiOiJub3QtZGVsaXZlcmVkIn0="
+      }
+    },
+    {
+      "callShape": "ticket-artifacts-held: GET /api/v1/tickets/001/artifacts with bearer",
+      "answer": {
+        "verdict": "answered",
+        "status": 200,
+        "contentType": "application/json;charset=utf-8",
+        "bodyText": "{\"ticketId\":\"001\",\"storageAdapterId\":\"files\",\"folder\":\"/Users/alexexample/development/example-atelier/.forge/tickets/001\",\"listing\":{\"verdict\":\"held\",\"record\":{\"verdict\":\"damaged\",\"reason\":\"ticketNumber is missing\"}}}",
+        "bodyBytes": null
+      }
+    },
+    {
+      "callShape": "ticket-artifacts-listed: GET /api/v1/tickets/001/artifacts with bearer",
+      "answer": {
+        "verdict": "answered",
+        "status": 200,
+        "contentType": "application/json;charset=utf-8",
+        "bodyText": "{\"ticketId\":\"001\",\"storageAdapterId\":\"files\",\"folder\":\"/Users/alexexample/development/example-atelier/.forge/tickets/001\",\"listing\":{\"verdict\":\"listed\",\"artifacts\":[{\"fileName\":\"ticket.md\",\"group\":\"ticket\",\"deliveringRowId\":\"ticket\",\"deliversEntry\":{\"fileName\":\"ticket.md\",\"expects\":{\"kind\":\"exactly-one\"}},\"standing\":\"not-delivered-yet\",\"currentVersion\":null,\"earlierVersions\":[],\"signOffs\":[],\"stepStanding\":\"at-its-step\",\"keptByForge\":false,\"lastWrittenAt\":null},{\"fileName\":\"meta.json\",\"group\":\"ticket\",\"deliveringRowId\":null,\"deliversEntry\":null,\"standing\":\"delivered\",\"currentVersion\":null,\"earlierVersions\":[],\"signOffs\":[],\"stepStanding\":null,\"keptByForge\":true,\"lastWrittenAt\":null}]}}",
+        "bodyBytes": null
+      }
+    },
+    {
+      "callShape": "ticket-artifacts-unknown-ticket: GET /api/v1/tickets/999/artifacts with bearer",
+      "answer": {
+        "verdict": "answered",
+        "status": 404,
+        "contentType": "application/json;charset=utf-8",
+        "bodyText": "{\"refusal\":\"no-readable-ticket\",\"fields\":{\"reference\":\"999\"},\"text\":\"There is no readable ticket 999. Run `forge ticket list` to see what this tracker holds; a file that will not parse is reported there as malformed.\"}",
+        "bodyBytes": null
+      }
+    }
+  ]
+}

@@ -4,6 +4,8 @@
  * makes the body malformed, so no such id reaches the forge.
  */
 import type {
+  BoardDeliversEntryDocument,
+  BoardDeliversExpectationDocument,
   BoardGateFieldsDocument,
   BoardNetworkReachDocument,
   BoardPipelineDraftEditDocument,
@@ -14,6 +16,7 @@ import type * as Page                                from '../../../page/@types/
 import { BOARD_AGENT_EFFORTS, type BoardAgentModel } from '../../../page/@types/board/BoardVocabulary.ts';
 import type { DocumentShape, FieldRule, ShapeOf }    from '../../lib/json-value/DocumentShapeUtil.ts';
 import type {
+  BoardDeliversEntry,
   BoardGateFields,
   BoardNetworkReach,
   BoardPipelineDraftEdit,
@@ -61,6 +64,18 @@ const NETWORK_REACH_RULE: FieldRule = {
   ],
 };
 
+type ExpectationOf<Kind extends BoardDeliversExpectationDocument['kind']> = Extract<BoardDeliversExpectationDocument, { readonly kind: Kind }>;
+
+const DELIVERS_ENTRY_SHAPE = {
+  fileName: 'text',
+  expects:  {
+    anyShapeOf: [
+      { kind: { oneOf: ['exactly-one'] } } as const satisfies ShapeOf<ExpectationOf<'exactly-one'>>,
+      { kind: { oneOf: ['at-least-one', 'any-number'] }, atMost: { nullable: 'whole-number' } } as const satisfies ShapeOf<ExpectationOf<'at-least-one' | 'any-number'>>,
+    ],
+  },
+} as const satisfies ShapeOf<BoardDeliversEntryDocument>;
+
 const GATE_FIELDS_SHAPE = {
   name:                  'text',
   folder:                NULLABLE_TEXT,
@@ -94,6 +109,7 @@ const DRAFT_EDIT_SHAPES: readonly DocumentShape[] = [
     model:          { nullable: oneOfRecord(AGENT_MODELS) },
     effort:         { nullable: { oneOf: BOARD_AGENT_EFFORTS } },
     thresholdLines: { nullable: 'whole-number' },
+    delivers:       { nullable: { listOf: DELIVERS_ENTRY_SHAPE } },
   } as const satisfies ShapeOf<EditDocumentOf<'save-agent-step'>>,
   {
     kind:                                { oneOf: ['save-gate-step'] },
@@ -124,6 +140,7 @@ const DRAFT_EDIT_SHAPES: readonly DocumentShape[] = [
   } as const satisfies ShapeOf<EditDocumentOf<'save-prepare-step'>>,
   { kind: { oneOf: ['remove-prepare-step'] }, prepareStepId: 'text' } as const satisfies ShapeOf<EditDocumentOf<'remove-prepare-step'>>,
   { kind: { oneOf: ['order-prepare-steps'] }, prepareStepIds: 'text-list' } as const satisfies ShapeOf<EditDocumentOf<'order-prepare-steps'>>,
+  { kind: { oneOf: ['set-ticket-artifact-storage'] }, adapterId: 'text' } as const satisfies ShapeOf<EditDocumentOf<'set-ticket-artifact-storage'>>,
 ];
 
 const EDITS_RULE: FieldRule = { eachOf: { anyShapeOf: DRAFT_EDIT_SHAPES } };
@@ -177,6 +194,11 @@ function prepareStepFieldsIn(prepareStep: BoardPrepareStepFieldsDocument): Board
   };
 }
 
+function deliversEntryIn(entry: BoardDeliversEntryDocument): BoardDeliversEntry {
+  const { expects } = entry;
+  return { fileName: entry.fileName, expects: expects.kind === 'exactly-one' ? { kind: 'exactly-one' } : { kind: expects.kind, atMost: expects.atMost } };
+}
+
 function draftEditIn(edit: BoardPipelineDraftEditDocument): BoardPipelineDraftEdit {
   switch (edit.kind) {
     case 'set-ticket-route':
@@ -195,6 +217,7 @@ function draftEditIn(edit: BoardPipelineDraftEditDocument): BoardPipelineDraftEd
         model:          edit.model,
         effort:         edit.effort,
         thresholdLines: edit.thresholdLines,
+        delivers:       edit.delivers === null ? null : edit.delivers.map(deliversEntryIn),
       };
     case 'save-gate-step':
       return {
@@ -224,6 +247,8 @@ function draftEditIn(edit: BoardPipelineDraftEditDocument): BoardPipelineDraftEd
       return { kind: edit.kind, prepareStepId: edit.prepareStepId };
     case 'order-prepare-steps':
       return { kind: edit.kind, prepareStepIds: edit.prepareStepIds };
+    case 'set-ticket-artifact-storage':
+      return { kind: edit.kind, adapterId: edit.adapterId };
   }
 }
 

@@ -94,6 +94,9 @@ endpoint already had.
 | `forgePipelineVersions` | 1 | `GET /api/v1/forges/<trackerId>/pipeline/versions` | none |
 | `forgePipelineVersion` | 1 | `GET /api/v1/forges/<trackerId>/pipeline/versions/<versionNumber>` | none |
 | `forgePipelineDraft` | 1 | `GET /api/v1/forges/<trackerId>/pipeline/draft` | none |
+| `forgeTicketArtifacts` | 1 | `GET /api/v1/forges/<trackerId>/tickets/<ticketId>/artifacts` | none |
+| `forgeTicketArtifactFile` | 1 | `GET /api/v1/forges/<trackerId>/tickets/<ticketId>/artifacts/<fileName>?version=<version>` | none |
+| `forgeArtifactStorages` | 1 | `GET /api/v1/forges/<trackerId>/artifact-storages` | none |
 
 `GET /api/versions` is the one route served at an unversioned path. The seven `forge*` routes, Gaia's relay of one forge's board,
 came with Gaia 1.2, and `forgeCrashLog`, one crash log of a forge that serves again, with Gaia 1.3; Gaia 2.0 took Flint's brain out of the
@@ -118,7 +121,10 @@ entity, crossing stage and proto-track gate set goes from the board, the setup s
 `entity`, `track`, `isACopy` and `wholeBatch`; Gaia 4.8 only adds the pipeline's record: the board's `pipeline.record` (the
 applied version with its definition and where the one draft stands), the routes `forgePipelineVersions`, `forgePipelineVersion` and
 `forgePipelineDraft`, the five commands of the draft (`pipeline-edit`, `pipeline-edit-check`, `pipeline-update`, `pipeline-discard`,
-`pipeline-rollback`), and a command answer's `pipelineRecordResult` and `draftRefusalPlace`.
+`pipeline-rollback`), and a command answer's `pipelineRecordResult` and `draftRefusalPlace`; Gaia 4.9 reads forge 6.1 and only adds a
+ticket's artifacts: the routes `forgeTicketArtifacts`, `forgeTicketArtifactFile` (a file's bytes, passed on unchanged) and
+`forgeArtifactStorages`, each agent step's `delivers` and the definition's `ticketArtifactStorage` in the pipeline record, the draft edit
+`set-ticket-artifact-storage` and a `save-agent-step`'s `delivers`, and what waits on User's kind `ticket-held`.
 
 ## Versioned contracts
 
@@ -147,13 +153,14 @@ version, major.minor.
 | `gaiaTicketDocuments` | 1 | `ticketDocumentsVersion` | one ticket's spec and plan as the page reads them, each with its Markdown as source text, and the newest effect reading of each, from Gaia 4.4 each message's `decisionId` and `answer` (keys it only adds); a forge's refusal answers as the forge's sentence, and one of Gaia's as its code with Gaia's sentence | serves; the page reads | `page/@types/board/TicketDocumentsDocument.ts`, mapped out by `src/adapters/page-api/TicketDocumentsDocumentMapUtil.ts` | Gaia, at `forgeTicketDocuments` |
 | `gaiaDiagramFrame` | 1 | `protocolVersion` | each message between the page and a diagram frame, both ways, under the protocol name `gaia-diagram-frame` | the page and the frame send and read | `page/shared/@types/DiagramFrameMessages.ts`, answered by `page/diagram-frame/DiagramFrameScript.ts` | Gaia, in the frame served at `/diagram-frame/` |
 | `gaiaPipelineRecord` | 1 | `pipelineRecordVersion` | the pipeline's record as the page reads it from Gaia 4.8: its versions, one version with its definition, and its one draft with its changes; a forge's refusal, such as a version it holds no file of, answers as the forge's sentence, and one of Gaia's as its code with Gaia's sentence | serves; the page reads | `page/@types/board/BoardPipelineRecordDocuments.ts`, mapped out by `src/adapters/page-api/PipelineRecordDocumentMapUtil.ts` | Gaia, at `forgePipelineVersions`, `forgePipelineVersion` and `forgePipelineDraft` |
+| `gaiaTicketArtifacts` | 1 | `ticketArtifactsVersion` | a ticket's artifacts and the storages installed on a forge's machine as the page reads them from Gaia 4.9: each file with its versions and who delivers it, or the hold on a ticket whose record cannot be used; a forge's refusal, such as no ticket, answers as the forge's sentence | serves; the page reads | `page/@types/board/TicketArtifactsDocuments.ts`, mapped out by `src/adapters/page-api/TicketArtifactsDocumentMapUtil.ts` | Gaia, at `forgeTicketArtifacts` and `forgeArtifactStorages` |
 | `gaiaCrashLog` | 1 | `crashLogVersion` | one crash log of a forge that serves again, read through its API when User opens it, once per start of its Hephaestus | serves; the page reads | `page/@types/CrashLogDocument.ts`, mapped out by `src/adapters/page-api/CrashLogDocumentMapUtil.ts` | Gaia, at `forgeCrashLog` |
 | `gaiaProgramAnswer` | 1 | `answerVersion` | `gaia version --json` on standard output | writes | `src/Main.ts` | Gaia |
 | `boundaryRecording` | 1.0 | `recordingVersion`, `recordingMinor` | `src/testing/recordings/<os>/<name>.json`, a boundary's recorded answers; test-only | writes in `bun run record`, reads in specs and verify | `src/testing/BoundaryRecordings.ts` | Gaia |
 
 The forge's requirements are in `docs/forge-requirements.md`: forge 1.0 meets V1 to V6, V8 and V9. Every fixture of a forge contract is recorded from a forge
 that serves it (`bun run record <name>`), and `bun run verify` fails on a forge recording stamped `authored`. From this repository's
-forge 6.0: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
+forge 6.1: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
 new board's Assistant is off, launched on the agent the board offers, which starts a setup record left at its billing step, since a forge with
 no agent chosen launches no job; `hephaestus-fetch-board`, Example Storefront's board as the relay reads it:
 the board document (with a draft ticket and a committed one; a pipeline applied with one gate
@@ -173,6 +180,9 @@ Update through the API and a rollback through the API; `hephaestus-fetch-pipelin
 and the prepare step before it, and a number no version file holds; `hephaestus-fetch-pipeline-draft`, its draft, none, opened by an edit
 through the API with the board after it, an edit checked, an edit refused at a gate's row with its place, Update, Discard, a rollback
 refused beside a draft with changes and one that discards it;
+`hephaestus-fetch-ticket-artifacts`, Example Atelier's installed storages before and after its first version is applied, a filed ticket's
+artifacts (its own document not delivered yet and the `meta.json` forge keeps), that document asked for as bytes and refused, an unknown
+ticket, and the ticket held once its `meta.json` is changed by hand;
 `hephaestus-fetch-ticket-documents`, Example Bookshop with a pipeline stored in the spec-then-plan route and two drafts: the save of one
 draft's spec, which opens its documents, with the board's events up to the `documents` event, the documents and the board read after it,
 and the documents refused for the other draft and for no ticket. Every situation is a forge at a
@@ -223,6 +233,17 @@ is a separate document Gaia serves.
   of keeps its code, fields and sentence. The draft's five commands are relayed as every board command; an applied one's `result` is read
   into `pipelineRecordResult`, and a refused edit's `fields.place` into `draftRefusalPlace`, `null` where it names none or Gaia cannot read
   it, so the view shows the refusal at the top. An edit naming a gate or prepare step id not of the form the forge issues never leaves Gaia.
+- **A ticket's artifacts**, from forge 6.1, are read afresh on each ask of the page's three routes (`GET /api/v1/tickets/<ticketId>/artifacts`,
+  `.../artifacts/<fileName>?version=<version>`, `GET /api/v1/artifact-storages`, `forge-contracts/TicketArtifactsDocuments`), never held.
+  `src/adapters/forge-api/TicketArtifactsIngestion.ts` checks the list and the storages against `constants/TicketArtifactsShapes.ts` and
+  maps them through `utils/TicketArtifactsMapUtil.ts`: each file with its group, its delivering row, its Delivers entry, its standing,
+  its versions, its sign-offs and its step's standing, or the hold on a ticket whose `meta.json` cannot be used, with the forge's
+  sentence; the forge's 404 for no ticket keeps its code, fields and sentence. A file's bytes pass Gaia's server unchanged, as
+  `application/octet-stream` under `nosniff`, a `sandbox` policy and `no-store`, and the page decides by the file's name how to show
+  them; a file the forge does not serve, and a version that is no SHA-256, are Gaia's `not-found`. The pipeline record carries each agent
+  step's `delivers` and the definition's `ticketArtifactStorage`, and the draft edit `set-ticket-artifact-storage` is relayed as every
+  edit. A held ticket waits on User as the kind `ticket-held`, worded by the forge. An unreadable tracker of the older ticket store reaches
+  the page only as the forge's refusal sentence, which Gaia shows as it is.
 - **A spec or plan agent's question** (forge 4.4, V15) is an open decision like any other, read with its `document`, its `anchor` (Gaia's
   `BoardCommentAnchor`, mapped by the same mapper as a comment's) and its `placement` on the head, each `null` on a decision no document
   agent asked; every option carries the forge's `letter`. Each ticket being written carries its `draft` (stage, what waits on User, its

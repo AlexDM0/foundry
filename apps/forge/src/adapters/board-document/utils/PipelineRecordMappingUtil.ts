@@ -5,6 +5,7 @@
 import type {
   AgentStepDocument,
   BoardPipelineRecordDocument,
+  DeliversEntryDocument,
   DraftChangeDocument,
   GateDefinitionDocument,
   GateStepDocument,
@@ -25,6 +26,7 @@ import type {
 
 import type {
   AgentStep,
+  DeliversEntry,
   DraftChange,
   GateDefinition,
   GateStep,
@@ -47,8 +49,15 @@ import { PipelineProblemWording } from '../../pipeline/PipelineProblemWording.ts
 /** Whether a draft differs from its base, which only the Board can judge. */
 export type DraftDiffersOf = (draft: Readonly<PipelineDraftRecord>) => boolean;
 
+function deliversEntryOf(entry: Readonly<DeliversEntry>): DeliversEntryDocument {
+  const { expects } = entry;
+  return { fileName: entry.fileName, expects: expects.kind === 'exactly-one' ? { kind: 'exactly-one' } : { kind: expects.kind, atMost: expects.atMost } };
+}
+
 function agentStepOf(step: Readonly<AgentStep>): AgentStepDocument {
-  return { name: step.name, model: step.model, effort: step.effort };
+  return {
+    name: step.name, model: step.model, effort: step.effort, delivers: step.delivers.map(deliversEntryOf)
+  };
 }
 
 function gateStepOf(step: Readonly<GateStep>): GateStepDocument {
@@ -112,8 +121,9 @@ function definitionOf(definition: Readonly<PipelineDefinition>): PipelineRecordD
         reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines,
       },
     },
-    gates:        definition.gates.map(gateOf),
-    prepareSteps: definition.prepareSteps.map(prepareStepOf),
+    gates:                 definition.gates.map(gateOf),
+    prepareSteps:          definition.prepareSteps.map(prepareStepOf),
+    ticketArtifactStorage: { adapterId: definition.ticketArtifactStorage.adapterId },
   };
 }
 
@@ -174,7 +184,7 @@ function changeOf(change: Readonly<DraftChange>): DraftChangeDocument {
     changeNumber: change.changeNumber,
     by:           change.by,
     through:      change.through,
-    editKinds:    change.editKinds.filter((editKind) => editKind !== 'set-ticket-artifact-storage'),
+    editKinds:    [...change.editKinds],
     rows:         change.rows.map(rowOf),
     at:           change.at,
   };
@@ -246,6 +256,7 @@ export const PipelineRecordMappingUtil = Object.freeze({
   boardPipelineRecordOf,
   commandResultOf,
   definitionOf,
+  deliversEntryOf,
   draftReadingOf,
   versionOf,
   versionReadingOf,

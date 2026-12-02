@@ -1,0 +1,195 @@
+/**
+ * Maps a forge's ticket artifacts and installed storages, their shape already checked, into Gaia's model. Each value list is one record typed
+ * both ways, so a value either side adds is a compile error here.
+ */
+import type {
+  ArtifactDelivererDocument,
+  ArtifactGroupDocument,
+  ArtifactStandingDocument,
+  ArtifactStepStandingDocument,
+  ArtifactVersionDocument,
+  FlowRowKeyDocument,
+  ForgeArtifactStoragesDocument,
+  ForgeTicketArtifactsDocument,
+  HeldTicketRecordDocument,
+  InstalledStorageDocument,
+  TicketArtifactDocument
+} from 'forge-contracts/TicketArtifactsDocuments';
+
+import type {
+  BoardArtifactDeliverer,
+  BoardArtifactGroup,
+  BoardArtifactStanding,
+  BoardArtifactStepStanding,
+  BoardArtifactStorages,
+  BoardArtifactVersion,
+  BoardFlowRowKey,
+  BoardHeldTicketRecord,
+  BoardInstalledStorage,
+  BoardTicketArtifact,
+  BoardTicketArtifacts,
+} from '../../../shared/@types/board/TicketArtifacts.ts';
+
+type BothWays<ForgeValue extends string, GaiaValue extends string> = Record<ForgeValue, GaiaValue> & Record<GaiaValue, ForgeValue>;
+
+const FLOW_ROW_KEY = {
+  'spec':                               'spec',
+  'approve-the-spec':                   'approve-the-spec',
+  'plan':                               'plan',
+  'approve-the-plan-and-test-criteria': 'approve-the-plan-and-test-criteria',
+  'ticket':                             'ticket',
+  'approve-the-ticket':                 'approve-the-ticket',
+  'builder':                            'builder',
+  'build-gates':                        'build-gates',
+  'review-gates':                       'review-gates',
+  'reviewer':                           'reviewer',
+  're-review':                          're-review',
+  'approve-the-code':                   'approve-the-code',
+  'airlock-merge':                      'airlock-merge',
+  'done-on-main':                       'done-on-main',
+} as const satisfies BothWays<FlowRowKeyDocument, BoardFlowRowKey>;
+
+const ARTIFACT_GROUP = {
+  'ticket':          'ticket',
+  'build':           'build',
+  'review':          'review',
+  'merge':           'merge',
+  'after-the-merge': 'after-the-merge',
+} as const satisfies BothWays<ArtifactGroupDocument, BoardArtifactGroup>;
+
+const ARTIFACT_STANDING = {
+  'not-delivered-yet': 'not-delivered-yet',
+  'delivered':         'delivered',
+  'withdrawn':         'withdrawn',
+  'damaged':           'damaged',
+} as const satisfies BothWays<ArtifactStandingDocument, BoardArtifactStanding>;
+
+const STEP_STANDING = {
+  'before-its-step': 'before-its-step',
+  'at-its-step':     'at-its-step',
+  'past-its-step':   'past-its-step',
+} as const satisfies BothWays<ArtifactStepStandingDocument, BoardArtifactStepStanding>;
+
+const DELIVERER_KIND = {
+  'agent':         'agent',
+  'script':        'script',
+  'person':        'person',
+  'edit-session':  'edit-session',
+  'kept-by-forge': 'kept-by-forge',
+} as const satisfies BothWays<ArtifactDelivererDocument['kind'], BoardArtifactDeliverer['kind']>;
+
+const HELD_RECORD_VERDICT = {
+  'absent':       'absent',
+  'damaged':      'damaged',
+  'older-format': 'older-format',
+  'unreachable':  'unreachable',
+} as const satisfies BothWays<HeldTicketRecordDocument['verdict'], BoardHeldTicketRecord['verdict']>;
+
+/** Every value list of the documents, by the name a shape's `oneOf` reads it under. */
+const ARTIFACT_VOCABULARIES = {
+  flowRowKey:        FLOW_ROW_KEY,
+  artifactGroup:     ARTIFACT_GROUP,
+  artifactStanding:  ARTIFACT_STANDING,
+  stepStanding:      STEP_STANDING,
+  delivererKind:     DELIVERER_KIND,
+  heldRecordVerdict: HELD_RECORD_VERDICT,
+} as const;
+
+export type TicketArtifactsVocabularyName = keyof typeof ARTIFACT_VOCABULARIES;
+
+function forgeValuesOf(name: TicketArtifactsVocabularyName): readonly string[] {
+  return Object.keys(ARTIFACT_VOCABULARIES[name]);
+}
+
+function delivererOf(deliverer: ArtifactDelivererDocument): BoardArtifactDeliverer {
+  switch (deliverer.kind) {
+    case 'agent':
+      return {
+        kind: DELIVERER_KIND[deliverer.kind], rowId: deliverer.rowId, runIdentity: deliverer.runIdentity, jobId: deliverer.jobId
+      };
+    case 'script':
+      return { kind: DELIVERER_KIND[deliverer.kind], rowId: deliverer.rowId, runIdentity: deliverer.runIdentity };
+    case 'person':
+      return { kind: DELIVERER_KIND[deliverer.kind], rowId: deliverer.rowId };
+    case 'edit-session':
+      return { kind: DELIVERER_KIND[deliverer.kind], rowId: deliverer.rowId, jobId: deliverer.jobId };
+    case 'kept-by-forge':
+      return { kind: DELIVERER_KIND[deliverer.kind], rowId: deliverer.rowId };
+  }
+}
+
+function versionOf(version: ArtifactVersionDocument): BoardArtifactVersion {
+  return {
+    version: version.version, byteCount: version.byteCount, at: version.at, deliveredBy: delivererOf(version.deliveredBy)
+  };
+}
+
+function artifactOf(artifact: TicketArtifactDocument): BoardTicketArtifact {
+  const { deliversEntry } = artifact;
+  return {
+    fileName:        artifact.fileName,
+    group:           ARTIFACT_GROUP[artifact.group],
+    deliveringRowId: artifact.deliveringRowId === null ? null : FLOW_ROW_KEY[artifact.deliveringRowId],
+    deliversEntry:   deliversEntry === null ? null : {
+      fileName: deliversEntry.fileName,
+      expects:  deliversEntry.expects.kind === 'exactly-one'
+        ? { kind: 'exactly-one' }
+        : { kind: deliversEntry.expects.kind, atMost: deliversEntry.expects.atMost },
+    },
+    standing:        ARTIFACT_STANDING[artifact.standing],
+    currentVersion:  artifact.currentVersion === null ? null : versionOf(artifact.currentVersion),
+    earlierVersions: artifact.earlierVersions.map(versionOf),
+    signOffs:        artifact.signOffs.map((signOff) => ({ version: signOff.version, approvalRowId: signOff.approvalRowId, at: signOff.at })),
+    stepStanding:    artifact.stepStanding === null ? null : STEP_STANDING[artifact.stepStanding],
+    keptByForge:     artifact.keptByForge,
+    lastWrittenAt:   artifact.lastWrittenAt,
+  };
+}
+
+function heldRecordOf(record: HeldTicketRecordDocument): BoardHeldTicketRecord {
+  switch (record.verdict) {
+    case 'absent':
+      return { verdict: HELD_RECORD_VERDICT[record.verdict] };
+    case 'damaged':
+      return { verdict: HELD_RECORD_VERDICT[record.verdict], reason: record.reason };
+    case 'older-format':
+      return { verdict: HELD_RECORD_VERDICT[record.verdict], formatVersion: record.formatVersion };
+    case 'unreachable':
+      return { verdict: HELD_RECORD_VERDICT[record.verdict], reason: record.reason };
+  }
+}
+
+function ticketArtifactsOf(document: ForgeTicketArtifactsDocument): BoardTicketArtifacts {
+  const { listing } = document;
+  return {
+    ticketId:         document.ticketId,
+    storageAdapterId: document.storageAdapterId,
+    folder:           document.folder,
+    listing:          listing.verdict === 'listed'
+      ? { verdict: 'listed', artifacts: listing.artifacts.map(artifactOf) }
+      : { verdict: 'held', record: heldRecordOf(listing.record) },
+  };
+}
+
+function installedStorageOf(storage: InstalledStorageDocument): BoardInstalledStorage {
+  const { reachability } = storage;
+  return {
+    adapterId:    storage.adapterId,
+    adapterName:  storage.adapterName,
+    description:  storage.description,
+    reachability: reachability.verdict === 'reachable' ? { verdict: 'reachable' } : { verdict: 'unreachable', reason: reachability.reason },
+  };
+}
+
+function artifactStoragesOf(document: ForgeArtifactStoragesDocument): BoardArtifactStorages {
+  return {
+    storages:    document.storages.map(installedStorageOf),
+    boardChoice: document.boardChoice === null ? null : { adapterId: document.boardChoice.adapterId },
+  };
+}
+
+export const TicketArtifactsMapUtil = {
+  forgeValuesOf,
+  ticketArtifactsOf,
+  artifactStoragesOf,
+} as const;

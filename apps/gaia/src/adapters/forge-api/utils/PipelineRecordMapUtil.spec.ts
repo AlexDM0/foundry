@@ -90,10 +90,10 @@ describe('commandResultOf', () => {
 });
 
 describe('draftEditOut', () => {
-  test('maps every edit kind key by key and leaves out a model, effort, threshold or forge-only of `null`', () => {
+  test('maps every edit kind key by key and leaves out a model, effort, threshold, Delivers or forge-only of `null`', () => {
     const editsInGaia: readonly BoardPipelineDraftEdit[] = EXAMPLE_PIPELINE_DRAFT_EDITS;
     const keysLeftOutOfKind: Readonly<Partial<Record<BoardPipelineDraftEdit['kind'], readonly string[]>>> = {
-      'save-agent-step': ['model', 'effort', 'thresholdLines'],
+      'save-agent-step': ['model', 'effort', 'thresholdLines', 'delivers'],
       'save-gate-step':  ['reReviewAfterConflictThresholdLines'],
       'define-gate':     ['forgeOnly'],
     };

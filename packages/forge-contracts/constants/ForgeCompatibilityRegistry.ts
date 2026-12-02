@@ -22,6 +22,8 @@ const RESTARTING_FORGE: SystemVersion = { major: 4, minor: 0 };
 const TICKET_DOCUMENTS_FORGE: SystemVersion = { major: 4, minor: 2 };
 /** The forge with one pipeline per board, kept as versions and one draft: the board names no entity, crossing stage or proto-track gate set. */
 const SINGLE_PIPELINE_FORGE: SystemVersion = { major: 6, minor: 0 };
+/** The forge that keeps a ticket's artifacts in a storage: the ticket's list of files, a file's bytes at a version and the installed storages. */
+const TICKET_ARTIFACTS_FORGE: SystemVersion = { major: 6, minor: 1 };
 
 function endpointAddedIn(endpoint: string, version: number, introducedIn: SystemVersion): ForgeCompatibilityEntry {
   return {
@@ -56,4 +58,7 @@ export const FORGE_COMPATIBILITY_REGISTRY: readonly ForgeCompatibilityEntry[] = 
   endpointAddedIn('pipeline/versions', 1, SINGLE_PIPELINE_FORGE),
   endpointAddedIn('pipeline/versions/{versionNumber}', 1, SINGLE_PIPELINE_FORGE),
   endpointAddedIn('pipeline/draft', 1, SINGLE_PIPELINE_FORGE),
+  endpointAddedIn('tickets/{ticketId}/artifacts', 1, TICKET_ARTIFACTS_FORGE),
+  endpointAddedIn('tickets/{ticketId}/artifacts/{fileName}', 1, TICKET_ARTIFACTS_FORGE),
+  endpointAddedIn('artifact-storages', 1, TICKET_ARTIFACTS_FORGE),
 ];

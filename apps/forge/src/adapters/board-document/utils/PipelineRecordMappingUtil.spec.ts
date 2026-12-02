@@ -23,21 +23,23 @@ const DRAFT = pipelineDraftFixture({
   }],
 });
 
-/** The definition less what the contract does not carry yet: the storage of the tickets' files and each step's Delivers. */
-function withoutTheFieldsTheContractLacks(definition: ReturnType<typeof pipelineDefinitionFixture>): unknown {
-  const { ticketArtifactStorage: _ticketArtifactStorage, ...carried } = structuredClone(definition);
-  return JSON.parse(JSON.stringify(carried, (key, value: unknown) => (key === 'delivers' ? undefined : value)));
-}
-
 describe('a definition', () => {
-  test('maps with equal fields and shares no array with the model', () => {
+  test('maps with equal fields, each step\'s Delivers and the storage among them, and shares no array with the model', () => {
     const definition = pipelineDefinitionFixture();
 
     const mapped = PipelineRecordMappingUtil.definitionOf(definition);
 
-    expect<unknown>(mapped).toEqual(withoutTheFieldsTheContractLacks(definition));
+    expect<unknown>(mapped).toEqual(structuredClone(definition));
     expect(mapped.gates).not.toBe(definition.gates);
     expect(mapped.mergePhase.airlockMerge.placedGateIds).not.toBe(definition.mergePhase.airlockMerge.placedGateIds);
+    expect(mapped.buildPhase.builder.delivers).not.toBe(definition.buildPhase.builder.delivers);
+  });
+
+  test('a Delivers entry carries what it expects, a bound only where the kind has one', () => {
+    expect(PipelineRecordMappingUtil.deliversEntryOf({ fileName: 'summary.md', expects: { kind: 'exactly-one' } }))
+      .toEqual({ fileName: 'summary.md', expects: { kind: 'exactly-one' } });
+    expect(PipelineRecordMappingUtil.deliversEntryOf({ fileName: 'notes-*.md', expects: { kind: 'any-number', atMost: 3 } }))
+      .toEqual({ fileName: 'notes-*.md', expects: { kind: 'any-number', atMost: 3 } });
   });
 });
 

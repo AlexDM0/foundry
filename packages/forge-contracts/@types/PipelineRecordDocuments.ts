@@ -29,10 +29,26 @@ export type SwitchableApprovalStepKeyDocument = Extract<StepKeyDocument, 'approv
 
 export type ApprovalStepKeyDocument = SwitchableApprovalStepKeyDocument | Extract<StepKeyDocument, 'approve-the-code'>;
 
+export type DeliversExpectationKindDocument = 'exactly-one' | 'at-least-one' | 'any-number';
+
+/** How many files an entry expects; `atMost` is `null` for no bound. */
+export type DeliversExpectationDocument =
+  | { readonly kind: 'exactly-one' }
+  | { readonly kind: 'at-least-one'; readonly atMost: number | null }
+  | { readonly kind: 'any-number'; readonly atMost: number | null };
+
+/** One file name a step delivers, in which `*` stands for any run of characters; a file belongs to the first entry it matches. From forge 6.1. */
+export interface DeliversEntryDocument {
+  readonly fileName: string;
+  readonly expects:  DeliversExpectationDocument;
+}
+
 export interface AgentStepDocument {
-  readonly name:   string;
-  readonly model:  AgentModel;
-  readonly effort: AgentEffort;
+  readonly name:     string;
+  readonly model:    AgentModel;
+  readonly effort:   AgentEffort;
+  /** From forge 6.1. */
+  readonly delivers: readonly DeliversEntryDocument[];
 }
 
 export interface ReReviewStepDocument extends AgentStepDocument {
@@ -114,15 +130,22 @@ export interface PrepareStepDefinitionDocument {
   readonly network:       NetworkReachDocument;
 }
 
+/** Where a ticket's artifacts are stored: an installed storage by its id; a ticket keeps the one of the version it was filed under. */
+export interface TicketArtifactStorageChoiceDocument {
+  readonly adapterId: string;
+}
+
 /** The pipeline itself, as a version and the draft hold it. */
 export interface PipelineRecordDefinitionDocument {
-  readonly ticketPhase:  TicketPhaseDocument;
-  readonly buildPhase:   BuildPhaseDocument;
-  readonly reviewPhase:  ReviewPhaseDocument;
-  readonly mergePhase:   MergePhaseDocument;
-  readonly gates:        readonly GateDefinitionDocument[];
+  readonly ticketPhase:           TicketPhaseDocument;
+  readonly buildPhase:            BuildPhaseDocument;
+  readonly reviewPhase:           ReviewPhaseDocument;
+  readonly mergePhase:            MergePhaseDocument;
+  readonly gates:                 readonly GateDefinitionDocument[];
   /** In run order. */
-  readonly prepareSteps: readonly PrepareStepDefinitionDocument[];
+  readonly prepareSteps:          readonly PrepareStepDefinitionDocument[];
+  /** From forge 6.1. */
+  readonly ticketArtifactStorage: TicketArtifactStorageChoiceDocument;
 }
 
 export type PipelineApplicationKindDocument = 'apply-pipeline' | 'update-pipeline' | 'rollback';
@@ -174,7 +197,8 @@ export type RowReferenceDocument =
 
 /**
  * Where a refused edit of the draft falls, served as `fields.place` of the refusal: the row a client shows it at and the field under that
- * row, or `null` for each that no one row or field names. A refusal of no edit of the draft carries no place.
+ * row (a Delivers entry as `delivers[<n>]`), or `null` for each that no one row or field names. From forge 6.1 the storage of the tickets'
+ * files, which no row holds, is the field `ticketArtifactStorage` with no row. A refusal of no edit of the draft carries no place.
  */
 export type PipelineDraftRefusalPlaceDocument = {
   readonly row:   RowReferenceDocument | null;
@@ -247,7 +271,10 @@ export type DraftEditDocument =
   | { readonly kind: 'set-review-phase'; readonly enabled: boolean }
   | { readonly kind: 'set-code-approver'; readonly codeApprover: CodeApproverDocument }
   | { readonly kind: 'set-step-switch'; readonly stepKey: SwitchableApprovalStepKeyDocument; readonly enabled: boolean }
-  /** `model` and `effort` on every agent step but `ticket`, which keeps its stored pair; `thresholdLines` on `re-review` only. */
+  /**
+   * `model` and `effort` on every agent step but `ticket`, which keeps its stored pair; `thresholdLines` on `re-review` only; an absent
+   * `delivers` keeps the stored list.
+   */
   | {
     readonly kind:            'save-agent-step';
     readonly stepKey:         AgentStepKeyDocument;
@@ -255,6 +282,7 @@ export type DraftEditDocument =
     readonly model?:          AgentModel;
     readonly effort?:         AgentEffort;
     readonly thresholdLines?: number;
+    readonly delivers?:       readonly DeliversEntryDocument[];
   }
   /** `reReviewAfterConflictThresholdLines` on `airlock-merge` only. */
   | {
@@ -274,7 +302,9 @@ export type DraftEditDocument =
   | { readonly kind: 'save-prepare-step'; readonly prepareStepId: PrepareStepIdDocument; readonly prepareStep: PrepareStepFieldsDocument }
   | { readonly kind: 'remove-prepare-step'; readonly prepareStepId: PrepareStepIdDocument }
   /** Every prepare step's id in the new order. */
-  | { readonly kind: 'order-prepare-steps'; readonly prepareStepIds: readonly PrepareStepIdDocument[] };
+  | { readonly kind: 'order-prepare-steps'; readonly prepareStepIds: readonly PrepareStepIdDocument[] }
+  /** "Stored in", from forge 6.1: tickets filed after the version that holds it use it; a ticket already filed keeps its own. */
+  | { readonly kind: 'set-ticket-artifact-storage'; readonly adapterId: string };
 
 /** The commands of the one draft and its versions, from forge 6.0. */
 export type ForgePipelineRecordCommand =

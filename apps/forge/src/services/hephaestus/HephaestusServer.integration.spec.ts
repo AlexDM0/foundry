@@ -84,22 +84,25 @@ function startExampleServer(
       commands.push(body);
       return { status: 200, body: { outcome: 'done', result: null } };
     },
-    onNudge:         () => nudges.push('nudge'),
-    ticketDocuments: () => ({ status: 200, body: { ticketId: '001', documents: [], effectReadings: [] } }),
-    pipelineRecord:  () => ({ status: 200, body: { readingVerdict: 'absent' } }),
-    state:           () => ({ notices: [{ kind: 'install-version-changed' }] }),
-    board:           () => ({ project: 'Example Agency' }),
-    summary:         () => ({ summaryVersion: 3 }),
-    monitor:         () => ({ status: 200, body: { monitorVersion: 6 } }),
-    presence:        () => ({ status: 200, body: { generation: 1 } }),
-    crashLog:        () => ({ status: 404, body: { refusal: 'no-crash-log', number: null } }),
-    monitorStream:   () => null,
-    refusalTextOf:   (refusal) => `Example sentence for ${refusal}`,
-    events:          () => broker,
-    transcriptOf:    (jobId) => (jobId === 'J1' ? () => [] : null),
-    profileOutputOf: (profileRunId) => (profileRunId === 'P1' ? () => [] : null),
-    jobFileText:     (_jobId, fileName) => `text of ${fileName}`,
-    storePicture:    (upload) => {
+    onNudge:            () => nudges.push('nudge'),
+    ticketDocuments:    () => ({ status: 200, body: { ticketId: '001', documents: [], effectReadings: [] } }),
+    pipelineRecord:     () => ({ status: 200, body: { readingVerdict: 'absent' } }),
+    ticketArtifacts:    () => Promise.resolve({ status: 404, body: { refusal: 'no-readable-ticket' } }),
+    ticketArtifactFile: () => Promise.resolve({ verdict: 'refused', answer: { status: 404, body: { refusal: 'no-readable-ticket' } } }),
+    artifactStorages:   () => Promise.resolve({ status: 200, body: { storages: [], boardChoice: null } }),
+    state:              () => ({ notices: [{ kind: 'install-version-changed' }] }),
+    board:              () => ({ project: 'Example Agency' }),
+    summary:            () => ({ summaryVersion: 3 }),
+    monitor:            () => ({ status: 200, body: { monitorVersion: 6 } }),
+    presence:           () => ({ status: 200, body: { generation: 1 } }),
+    crashLog:           () => ({ status: 404, body: { refusal: 'no-crash-log', number: null } }),
+    monitorStream:      () => null,
+    refusalTextOf:      (refusal) => `Example sentence for ${refusal}`,
+    events:             () => broker,
+    transcriptOf:       (jobId) => (jobId === 'J1' ? () => [] : null),
+    profileOutputOf:    (profileRunId) => (profileRunId === 'P1' ? () => [] : null),
+    jobFileText:        (_jobId, fileName) => `text of ${fileName}`,
+    storePicture:       (upload) => {
       if (upload.verdict === 'over-limit') return { status: 413, body: { refusal: 'too-large' } };
       pictureUploads.push(upload.bytes);
       return { status: 200, body: { pictureId: EXAMPLE_PICTURE_ID, bytes: upload.bytes.length, mediaType: 'image/png' } };

@@ -28,8 +28,8 @@ describe('Gaia\'s compatibility registry', () => {
     }
   });
 
-  test('Gaia 4.8 only adds the pipeline record\'s routes, and supports no client of Gaia 3: the minimum supported is 4.0', () => {
-    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 8 }, minimumSupported: { major: 4, minor: 0 } });
+  test('Gaia 4.9 only adds a ticket\'s artifacts\' routes, and supports no client of Gaia 3: the minimum supported is 4.0', () => {
+    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 9 }, minimumSupported: { major: 4, minor: 0 } });
   });
 
   test('holds routes only, each still needed, with no compatibility path, so nothing is removable', () => {

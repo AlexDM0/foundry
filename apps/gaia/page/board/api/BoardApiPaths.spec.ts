@@ -24,6 +24,9 @@ describe('the relay\'s addresses', () => {
       BoardApiPaths.pipelineVersionsPathOf('example-tracker'),
       BoardApiPaths.pipelineVersionPathOf('example-tracker', 2),
       BoardApiPaths.pipelineDraftPathOf('example-tracker'),
+      BoardApiPaths.ticketArtifactsPathOf('example-tracker', '004'),
+      BoardApiPaths.ticketArtifactFilePathOf('example-tracker', '004', 'notes-a.md', null),
+      BoardApiPaths.artifactStoragesPathOf('example-tracker'),
     ]).toEqual([
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgeBoard}/forges/example-tracker/board`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgeBoardEvents}/forges/example-tracker/board/events`,
@@ -36,6 +39,9 @@ describe('the relay\'s addresses', () => {
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgePipelineVersions}/forges/example-tracker/pipeline/versions`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgePipelineVersion}/forges/example-tracker/pipeline/versions/2`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgePipelineDraft}/forges/example-tracker/pipeline/draft`,
+      `/api/v${GAIA_ENDPOINT_VERSIONS.forgeTicketArtifacts}/forges/example-tracker/tickets/004/artifacts`,
+      `/api/v${GAIA_ENDPOINT_VERSIONS.forgeTicketArtifactFile}/forges/example-tracker/tickets/004/artifacts/notes-a.md`,
+      `/api/v${GAIA_ENDPOINT_VERSIONS.forgeArtifactStorages}/forges/example-tracker/artifact-storages`,
     ]);
   });
 
@@ -53,6 +59,9 @@ describe('the relay\'s addresses', () => {
       { endpointName: 'forgePipelineVersions', path: BoardApiPaths.pipelineVersionsPathOf(trackerId), itemId: null },
       { endpointName: 'forgePipelineVersion', path: BoardApiPaths.pipelineVersionPathOf(trackerId, 2), itemId: '2' },
       { endpointName: 'forgePipelineDraft', path: BoardApiPaths.pipelineDraftPathOf(trackerId), itemId: null },
+      { endpointName: 'forgeTicketArtifacts', path: BoardApiPaths.ticketArtifactsPathOf(trackerId, '004'), itemId: '004' },
+      { endpointName: 'forgeTicketArtifactFile', path: BoardApiPaths.ticketArtifactFilePathOf(trackerId, '004', 'notes-a.md', 'c'.repeat(64)), itemId: '004' },
+      { endpointName: 'forgeArtifactStorages', path: BoardApiPaths.artifactStoragesPathOf(trackerId), itemId: null },
     ] as const;
     for (const { endpointName, path, itemId } of cases) {
       const values = BoardRelayEndpointUtil.valuesOf(endpointName, endpointOf(path));
@@ -63,5 +72,10 @@ describe('the relay\'s addresses', () => {
   test('a stream asks after its cursor only when it has one', () => {
     expect(BoardApiPaths.jobStreamPathOf('example-tracker', 'J12', '1.4')).toEndWith('/jobs/J12/stream?after=1.4');
     expect(BoardApiPaths.profileStreamPathOf('example-tracker', 'P3', 2)).toEndWith('/profiles/P3/stream?after=2');
+  });
+
+  test('a ticket\'s file asks for a version only when it names one', () => {
+    expect(BoardApiPaths.ticketArtifactFilePathOf('example-tracker', '004', 'notes-a.md', 'c'.repeat(64))).toEndWith(`/artifacts/notes-a.md?version=${'c'.repeat(64)}`);
+    expect(BoardApiPaths.ticketArtifactFilePathOf('example-tracker', '004', 'notes-a.md', null)).toEndWith('/artifacts/notes-a.md');
   });
 });

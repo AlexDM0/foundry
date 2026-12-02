@@ -17,12 +17,13 @@ export interface BoardTarget {
   readonly id:      string;
 }
 
-export type BoardAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept';
+/** `ticket-held` from forge 6.1. */
+export type BoardAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept' | 'ticket-held';
 
 /** The word a view puts before the entry's age. */
-export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed';
+export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since';
 
-export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept';
+export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Open';
 
 /** One thing that waits on the user, worded by forge, with the thing it opens; escalated entries lead, then the rest oldest first. */
 export interface BoardAttentionEntryDocument {

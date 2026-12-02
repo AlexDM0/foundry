@@ -8,6 +8,8 @@ import type {
   AirlockMergeStepDocument,
   ApprovalStepDocument,
   BoardPipelineRecordDocument,
+  DeliversEntryDocument,
+  DeliversExpectationDocument,
   DraftChangeDocument,
   GateDefinitionDocument,
   GateStepDocument,
@@ -39,10 +41,23 @@ function vocabularyRule(name: PipelineRecordVocabularyName): FieldRule {
 const TEXT_OR_NULL = { nullable: 'text' } as const;
 const WHOLE_NUMBER_OR_NULL = { nullable: 'whole-number' } as const;
 
+type ExpectationOf<Kind extends DeliversExpectationDocument['kind']> = Extract<DeliversExpectationDocument, { kind: Kind }>;
+
+const DELIVERS_EXPECTATION_RULE: FieldRule = {
+  anyShapeOf: [
+    { kind: { oneOf: ['exactly-one'] } } as const satisfies ShapeOf<ExpectationOf<'exactly-one'>>,
+    { kind: { oneOf: ['at-least-one', 'any-number'] }, atMost: WHOLE_NUMBER_OR_NULL } as const satisfies ShapeOf<ExpectationOf<'at-least-one' | 'any-number'>>,
+  ],
+};
+
+/** One Delivers entry of an agent step, as a version and the draft hold it. */
+export const DELIVERS_ENTRY_SHAPE = { fileName: 'text', expects: DELIVERS_EXPECTATION_RULE } as const satisfies ShapeOf<DeliversEntryDocument>;
+
 const AGENT_STEP_SHAPE = {
-  name:   'text',
-  model:  vocabularyRule('agentModel'),
-  effort: vocabularyRule('agentEffort'),
+  name:     'text',
+  model:    vocabularyRule('agentModel'),
+  effort:   vocabularyRule('agentEffort'),
+  delivers: { listOf: DELIVERS_ENTRY_SHAPE },
 } as const satisfies ShapeOf<AgentStepDocument>;
 
 const RE_REVIEW_STEP_SHAPE = { ...AGENT_STEP_SHAPE, thresholdLines: 'whole-number' } as const satisfies ShapeOf<ReReviewStepDocument>;
@@ -114,8 +129,9 @@ const DEFINITION_SHAPE = {
       airlockMerge: { object: AIRLOCK_MERGE_STEP_SHAPE },
     } as const satisfies ShapeOf<PipelineRecordDefinitionDocument['mergePhase']>,
   },
-  gates:        { listOf: GATE_DEFINITION_SHAPE },
-  prepareSteps: { listOf: PREPARE_STEP_DEFINITION_SHAPE },
+  gates:                 { listOf: GATE_DEFINITION_SHAPE },
+  prepareSteps:          { listOf: PREPARE_STEP_DEFINITION_SHAPE },
+  ticketArtifactStorage: { object: { adapterId: 'text' } as const satisfies ShapeOf<PipelineRecordDefinitionDocument['ticketArtifactStorage']> },
 } as const satisfies ShapeOf<PipelineRecordDefinitionDocument>;
 
 const VERSION_SUMMARY_SHAPE = {

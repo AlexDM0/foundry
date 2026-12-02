@@ -31,10 +31,23 @@ export type BoardSwitchableApprovalStepKeyDocument = Extract<BoardStepKeyDocumen
 
 export type BoardApprovalStepKeyDocument = BoardSwitchableApprovalStepKeyDocument | Extract<BoardStepKeyDocument, 'approve-the-code'>;
 
+/** How many files a Delivers entry expects; `atMost` is `null` for no bound. */
+export type BoardDeliversExpectationDocument =
+  | { readonly kind: 'exactly-one' }
+  | { readonly kind: 'at-least-one'; readonly atMost: number | null }
+  | { readonly kind: 'any-number'; readonly atMost: number | null };
+
+/** One file name a step delivers, in which `*` stands for any run of characters; a file belongs to the first entry it matches. */
+export interface BoardDeliversEntryDocument {
+  readonly fileName: string;
+  readonly expects:  BoardDeliversExpectationDocument;
+}
+
 export interface BoardAgentStepDocument {
-  readonly name:   string;
-  readonly model:  BoardAgentModel;
-  readonly effort: BoardAgentEffort;
+  readonly name:     string;
+  readonly model:    BoardAgentModel;
+  readonly effort:   BoardAgentEffort;
+  readonly delivers: readonly BoardDeliversEntryDocument[];
 }
 
 export interface BoardReReviewStepDocument extends BoardAgentStepDocument {
@@ -116,13 +129,15 @@ export interface BoardPrepareStepDefinitionDocument {
 
 /** The pipeline itself, as a version and the draft hold it. */
 export interface BoardPipelineRecordDefinitionDocument {
-  readonly ticketPhase:  BoardTicketPhaseDocument;
-  readonly buildPhase:   BoardBuildPhaseDocument;
-  readonly reviewPhase:  BoardReviewPhaseDocument;
-  readonly mergePhase:   BoardMergePhaseDocument;
-  readonly gates:        readonly BoardGateDefinitionDocument[];
+  readonly ticketPhase:           BoardTicketPhaseDocument;
+  readonly buildPhase:            BoardBuildPhaseDocument;
+  readonly reviewPhase:           BoardReviewPhaseDocument;
+  readonly mergePhase:            BoardMergePhaseDocument;
+  readonly gates:                 readonly BoardGateDefinitionDocument[];
   /** In run order. */
-  readonly prepareSteps: readonly BoardPrepareStepDefinitionDocument[];
+  readonly prepareSteps:          readonly BoardPrepareStepDefinitionDocument[];
+  /** Where a ticket's artifacts are stored: an installed storage by its id; a ticket keeps the one of the version it was filed under. */
+  readonly ticketArtifactStorage: { readonly adapterId: string };
 }
 
 export type BoardPipelineApplicationKindDocument = 'apply-pipeline' | 'update-pipeline' | 'rollback';
@@ -233,7 +248,10 @@ export type BoardPipelineDraftEditDocument =
   | { readonly kind: 'set-review-phase'; readonly enabled: boolean }
   | { readonly kind: 'set-code-approver'; readonly codeApprover: BoardCodeApproverDocument }
   | { readonly kind: 'set-step-switch'; readonly stepKey: BoardSwitchableApprovalStepKeyDocument; readonly enabled: boolean }
-  /** `model` and `effort` on every agent step but `ticket`, which keeps its stored pair; `thresholdLines` on `re-review` only. */
+  /**
+   * `model` and `effort` on every agent step but `ticket`, which keeps its stored pair; `thresholdLines` on `re-review` only; `delivers`
+   * `null` keeps the stored list.
+   */
   | {
     readonly kind:           'save-agent-step';
     readonly stepKey:        BoardAgentStepKeyDocument;
@@ -241,6 +259,7 @@ export type BoardPipelineDraftEditDocument =
     readonly model:          BoardAgentModel | null;
     readonly effort:         BoardAgentEffort | null;
     readonly thresholdLines: number | null;
+    readonly delivers:       readonly BoardDeliversEntryDocument[] | null;
   }
   /** `reReviewAfterConflictThresholdLines` on `airlock-merge` only. */
   | {
@@ -259,7 +278,9 @@ export type BoardPipelineDraftEditDocument =
   | { readonly kind: 'save-prepare-step'; readonly prepareStepId: BoardPrepareStepIdDocument; readonly prepareStep: BoardPrepareStepFieldsDocument }
   | { readonly kind: 'remove-prepare-step'; readonly prepareStepId: BoardPrepareStepIdDocument }
   /** Every prepare step's id in the new order. */
-  | { readonly kind: 'order-prepare-steps'; readonly prepareStepIds: readonly BoardPrepareStepIdDocument[] };
+  | { readonly kind: 'order-prepare-steps'; readonly prepareStepIds: readonly BoardPrepareStepIdDocument[] }
+  /** "Stored in": tickets filed after the version that holds it use it; a ticket already filed keeps its own. */
+  | { readonly kind: 'set-ticket-artifact-storage'; readonly adapterId: string };
 
 export type BoardPipelineDraftEditKindDocument = BoardPipelineDraftEditDocument['kind'];
 

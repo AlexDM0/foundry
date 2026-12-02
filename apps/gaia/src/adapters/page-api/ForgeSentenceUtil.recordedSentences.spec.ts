@@ -34,7 +34,7 @@ const EXAMPLE_READ_STAMP = '2026-11-13T07:00:00.000Z';
  * Taken from the recordings: the refusal codes whose recorded sentence names a command, which keeps the spec from passing on nothing.
  * Retake it after `bun run record forge-program-refused` or a hephaestus-fetch recording.
  */
-const REFUSALS_RECORDED_NAMING_A_COMMAND = ['arguments-refused', 'no-crash-log'];
+const REFUSALS_RECORDED_NAMING_A_COMMAND = ['arguments-refused', 'no-crash-log', 'no-readable-ticket'];
 
 interface RecordedRefusal {
   readonly refusal: string | null;

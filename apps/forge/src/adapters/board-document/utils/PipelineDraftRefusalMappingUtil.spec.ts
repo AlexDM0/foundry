@@ -24,6 +24,12 @@ describe('a definition problem', () => {
     expect(placeOfProblemAt('definition.mergePhase.codeApprover')).toEqual({ row: { kind: 'phase', phase: 'merge' }, field: null });
   });
 
+  test('at a Delivers entry is its step\'s, with the entry by its index; at the storage is the board\'s, with no row', () => {
+    expect(placeOfProblemAt('definition.buildPhase.builder.delivers[2]')).toEqual({ row: { kind: 'step', stepKey: 'builder' }, field: 'delivers[2]' });
+    expect(placeOfProblemAt('definition.ticketPhase.ticket.delivers[0]')).toEqual({ row: { kind: 'step', stepKey: 'ticket' }, field: 'delivers[0]' });
+    expect(placeOfProblemAt('definition.ticketArtifactStorage.adapterId')).toEqual({ row: null, field: 'ticketArtifactStorage' });
+  });
+
   test('that names no field, or no row, has a place with neither', () => {
     const shared = PipelineDraftRefusalMappingUtil.placeOf({ reason: 'pipeline-draft-refused', problem: { code: 'step-and-gate-share-a-name', name: 'lint' } }, () => EDITED);
     expect(shared).toEqual({ row: null, field: null });

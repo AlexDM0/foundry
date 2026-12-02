@@ -55,6 +55,7 @@ export const ATTENTION_KIND_WORDING: Readonly<Record<BoardAttentionKind, Attenti
   'filing-draft':       { text: 'Draft', state: 'draft' },
   'review':             { text: 'Review', state: 'ready-for-review' },
   'merge-accept':       { text: 'Accept', state: 'ready-for-review' },
+  'ticket-held':        { text: 'Held', state: 'paused' },
 };
 
 export const NOTHING_WAITING: WaitingOnUser = {

@@ -65,6 +65,16 @@ const ONE_DRAFT_EDIT_SAMPLES: readonly DraftEditDocument[] = [
   },
   { kind: 'save-agent-step', stepKey: 'ticket', name: 'Ticket' },
   {
+    kind:     'save-agent-step',
+    stepKey:  'builder',
+    name:     'Builder',
+    delivers: [
+      { fileName: 'summary.md', expects: { kind: 'exactly-one' } },
+      { fileName: 'notes-*.md', expects: { kind: 'any-number', atMost: null } },
+      { fileName: 'risks-*.md', expects: { kind: 'at-least-one', atMost: 3 } },
+    ],
+  },
+  {
     kind: 'save-gate-step', stepKey: 'airlock-merge', name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-1'], reReviewAfterConflictThresholdLines: 30
   },
   { kind: 'save-approval-step', stepKey: 'approve-the-code', name: 'Approve the code' },
@@ -111,6 +121,7 @@ const ONE_DRAFT_EDIT_SAMPLES: readonly DraftEditDocument[] = [
   },
   { kind: 'remove-prepare-step', prepareStepId: 'prepare-2' },
   { kind: 'order-prepare-steps', prepareStepIds: ['prepare-1'] },
+  { kind: 'set-ticket-artifact-storage', adapterId: 'files' },
 ];
 
 export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {

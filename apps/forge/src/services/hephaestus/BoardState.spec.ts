@@ -159,6 +159,32 @@ describe('BoardStateAssembly.endedJobsOf', () => {
   });
 });
 
+describe('BoardStateAssembly.heldTicketsOf', () => {
+  const heldAt = '2026-12-02T09:00:00+01:00';
+  const heldRecord = (ticketId: string, verdict: string): LogRecord => ({
+    at: heldAt, kind: 'ticket-record-held', ticketId, fields: { verdict }
+  } as LogRecord);
+
+  test('names each ticket the log holds since its newest hold, leaves out one released or cleared, and one the Board holds unlogged', () => {
+    const readRecord = { formatVersion: 1, ticketNumber: '008', entries: [] };
+    const { board } = boardFixture({ ticketRecordReadings: new Map([['007', { verdict: 'absent' }], ['008', { verdict: 'read', record: readRecord }]]) });
+    const logRecords: LogRecord[] = [
+      heldRecord('003', 'damaged'),
+      { at: heldAt, kind: 'tracker-cleared', fields: {} } as unknown as LogRecord,
+      heldRecord('005', 'damaged'),
+      heldRecord('006', 'unreachable'),
+      {
+        at: heldAt, kind: 'ticket-record-released', ticketId: '006', fields: {}
+      } as LogRecord,
+    ];
+
+    expect(BoardStateAssembly.heldTicketsOf(board, logRecords)).toEqual([
+      { ticketId: '005', verdict: 'damaged', since: heldAt },
+      { ticketId: '007', verdict: 'absent', since: null },
+    ]);
+  });
+});
+
 describe('BoardStateAssembly.summaryOf', () => {
   test('answers summaryVersion 3 exactly as the fixture holds it', () => {
     const fixture: unknown = JSON.parse(readFileSync(SUMMARY_FIXTURE_PATH, 'utf8'));

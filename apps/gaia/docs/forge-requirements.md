@@ -252,6 +252,23 @@ command per change, showing a refusal at the row it falls at, without a rule of 
 recordings `hephaestus-fetch-pipeline-versions`, `hephaestus-fetch-pipeline-version` and `hephaestus-fetch-pipeline-draft` are taken from
 forge 6.0.
 
+### V20. Serve a ticket's artifacts, a file's bytes and the installed storages (Must, met in 6.1)
+
+**Requirement.** `GET /api/v1/tickets/{ticketId}/artifacts` serves the ticket's files in the pipeline's order, each delivered, not
+delivered yet, withdrawn or damaged, with its versions, its sign-offs and the row that delivers it, the storage the ticket's version names
+and the folder a person opens, or the hold on a ticket whose `meta.json` cannot be used with forge's sentence. `GET
+/api/v1/tickets/{ticketId}/artifacts/{fileName}?version=<version>` serves a file's bytes unchanged, at the current version without one.
+`GET /api/v1/artifact-storages` serves each storage installed on the machine with its reachability, and the applied version's choice. The
+pipeline record carries each agent step's Delivers and the definition's storage; the draft takes the edit `set-ticket-artifact-storage`
+and a `save-agent-step`'s `delivers`; a refused Delivers entry is placed at its row as `delivers[<n>]`. What waits on User holds a held
+ticket as the kind `ticket-held`.
+
+**Reason.** Gaia's ticket page lists a ticket's artifacts and shows each one's bytes, and its storage dialog offers what is installed,
+without a rule of forge's copied into Gaia and without a path of a ticket's files.
+
+**Acceptance.** Met: forge 6.1 serves them, typed in `forge-contracts/TicketArtifactsDocuments`; Gaia 4.9 reads and relays them, and the
+recording `hephaestus-fetch-ticket-artifacts` is taken from forge 6.1.
+
 ## 3. What Gaia does with a forge that misses a requirement
 
 Gaia supports exactly one forge system version (`SUPPORTED_FORGE_VERSION`, forge 6.0) and keeps nothing for an older forge: forge 1 to 5,

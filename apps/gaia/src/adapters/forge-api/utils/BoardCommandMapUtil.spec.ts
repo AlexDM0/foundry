@@ -236,6 +236,18 @@ describe('the commands of the pipeline\'s draft', () => {
         kind: 'save-agent-step', stepKey: 're-review', name: 'Re-review', model: 'opus', effort: 'high', thresholdLines: 40
       },
       { kind: 'save-agent-step', stepKey: 'ticket', name: 'Ticket' },
+      {
+        kind:     'save-agent-step',
+        stepKey:  'builder',
+        name:     'Builder',
+        model:    'sonnet',
+        effort:   'medium',
+        delivers: [
+          { fileName: 'summary.md', expects: { kind: 'exactly-one' } },
+          { fileName: 'notes-*.md', expects: { kind: 'any-number', atMost: null } },
+          { fileName: 'risks-*.md', expects: { kind: 'at-least-one', atMost: 3 } },
+        ],
+      },
     ]);
     expect(edit.edits.filter((draftEdit) => draftEdit.kind === 'save-gate-step' || draftEdit.kind === 'define-gate')).toEqual([
       {

@@ -1,7 +1,7 @@
 /**
- * What waits on User, pure, from the board's facts: open decisions, draft tickets but one an agent is writing, filing drafts waiting on an
- * answer, and tickets ready for review or for User's merge accept. The board document and the monitor snapshot share this one list. It
- * orders by the stamp strings, which one writer wrote, so no clock decides the order; ages are only shown.
+ * What waits on User, pure, from the board's facts: open decisions, draft tickets but one an agent writes, filing drafts waiting on an
+ * answer, tickets ready for review or for User's merge accept, and tickets whose record cannot be used. The board document and the monitor
+ * share this one list, ordered by the stamp strings one writer wrote, so no clock decides the order; ages are only shown.
  */
 import type { DraftState }                          from '../../domain/tracker-model/@types/Draft.ts';
 import type { MonitorAttentionEntry }               from './@types/MonitorSnapshot.ts';
@@ -39,6 +39,12 @@ interface AttentionDraft {
   readonly openedAt:          string;
 }
 
+interface AttentionHeldTicket {
+  readonly ticketId: string;
+  readonly verdict:  string;
+  readonly since:    string | null;
+}
+
 /** The board fields the list reads; Hephaestus's state and the served board document both fit unchanged. */
 export interface AttentionBoard {
   readonly decisions:        readonly AttentionDecision[];
@@ -50,7 +56,18 @@ export interface AttentionBoard {
   readonly mergeQueue?:      {
     readonly targets: readonly { readonly target: string; readonly waitingForMerge?: readonly { readonly ticketId: string }[] }[];
   };
+  readonly heldTickets?: readonly AttentionHeldTicket[];
 }
+
+/** Why a held ticket's runs wait, by its record's verdict; an unknown verdict reads as a record that cannot be used. */
+const HELD_TICKET_TEXT: Readonly<Record<string, string>> = Object.freeze({
+  'damaged':      'its meta.json was changed by hand, so no run starts',
+  'older-format': 'its meta.json is of an older format, so no run starts',
+  'absent':       'its meta.json is missing, so no run starts',
+  'unreachable':  'its storage cannot be reached, so no run starts',
+});
+
+const HELD_TICKET_FALLBACK_TEXT = 'its meta.json cannot be used, so no run starts';
 
 const AGENT_QUESTION_KIND = 'agent-question';
 
@@ -146,6 +163,21 @@ function mergeAcceptEntryOf(ticketId: string, target: string, ticket: AttentionT
   };
 }
 
+function heldTicketEntryOf(held: AttentionHeldTicket, ticket: AttentionTicket | undefined): AttentionEntry {
+  return {
+    ...emptyEntryFields(),
+    key:         `ticket-held:${held.ticketId}`,
+    kind:        'ticket-held',
+    idText:      `#${held.ticketId}`,
+    subject:     ticket?.title ?? `#${held.ticketId}`,
+    metaText:    Object.hasOwn(HELD_TICKET_TEXT, held.verdict) ? HELD_TICKET_TEXT[held.verdict] ?? HELD_TICKET_FALLBACK_TEXT : HELD_TICKET_FALLBACK_TEXT,
+    stamp:       held.since ?? '',
+    stampWord:   'held since',
+    actionLabel: 'Open',
+    target:      { subject: 'ticket', id: held.ticketId },
+  };
+}
+
 /** A spec-then-plan draft waits on User only while its stage names a wait; until then its agent writes it. */
 function draftWaitsOnUser(ticket: AttentionTicket): boolean {
   return ticket.status === DRAFT_STATUS && (ticket.draft === undefined || ticket.draft === null || ticket.draft.waitsOnUser !== null);
@@ -167,6 +199,7 @@ export function attentionEntriesOf(board: AttentionBoard): AttentionEntry[] {
   const reviews = tickets.filter((ticket) => ticket.status === READY_FOR_REVIEW_STATUS).map(reviewEntryOf);
   const mergeAccepts = (board.mergeQueue?.targets ?? []).flatMap((target) => (target.waitingForMerge ?? [])
     .map((entry) => mergeAcceptEntryOf(entry.ticketId, target.target, ticketById.get(entry.ticketId))));
-  const entries = [...decisions, ...draftTickets, ...filingDrafts, ...reviews, ...mergeAccepts].toSorted(oldestFirst);
+  const heldTickets = (board.heldTickets ?? []).filter((held) => ticketById.has(held.ticketId)).map((held) => heldTicketEntryOf(held, ticketById.get(held.ticketId)));
+  const entries = [...decisions, ...draftTickets, ...filingDrafts, ...reviews, ...mergeAccepts, ...heldTickets].toSorted(oldestFirst);
   return [...entries.filter((entry) => entry.kind === 'escalated-question'), ...entries.filter((entry) => entry.kind !== 'escalated-question')];
 }

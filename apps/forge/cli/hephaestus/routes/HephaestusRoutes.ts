@@ -1,7 +1,7 @@
 /**
- * The routes Hephaestus's API serves, over the board, its job folders and its picture store: the state, summary, monitor snapshot,
- * presence and crash logs read fresh each request, the commands, the sentence of each refusal, a job's transcript and served files, a gate
- * profile's output, the pipeline's versions and its one draft, and the pictures User uploads and the ones a transcript names. Hephaestus serves no page.
+ * The routes Hephaestus's API serves: the state, summary, monitor snapshot, presence and crash logs read fresh each request, the commands
+ * with each refusal's sentence, a job's transcript and files, a gate profile's output, the pipeline's versions and draft, a ticket's
+ * artifacts with the installed storages, and the pictures User uploads and a transcript names. Hephaestus serves no page.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join }                     from 'node:path';
@@ -23,12 +23,14 @@ import {
   type HephaestusRoutes,
   type RouteAnswer,
   type ServerRefusal,
+  type TicketArtifactFileAnswer,
   type TranscriptFollower
 } from '../../../src/services/hephaestus/HephaestusServer.ts';
 import { InstructionFiles }                                                    from '../../../src/services/hephaestus/InstructionFiles.ts';
 import { JobTranscript }                                                       from '../../../src/services/hephaestus/JobTranscript.ts';
 import { MonitorSnapshotAssembly, type MonitorHephaestusFacts }                from '../../../src/services/hephaestus/MonitorSnapshotAssembly.ts';
 import type { MonitorStream }                                                  from '../../../src/services/hephaestus/MonitorStream.ts';
+import { TicketArtifactsAssembly }                                             from '../../../src/services/hephaestus/TicketArtifactsAssembly.ts';
 import { TicketDocumentsAssembly, type ConstitutionNumbers }                   from '../../../src/services/hephaestus/TicketDocumentsAssembly.ts';
 import type { UnreadableBoardFiles }                                           from '../../../src/services/hephaestus/UnreadableBoardFiles.ts';
 import type { StoreReadFace }                                                  from '../../../src/services/store/BoardStore.ts';
@@ -137,6 +139,29 @@ function ticketDocumentsAnswerOf(boardReads: StoreReadFace, reads: TicketDocumen
   }
 }
 
+function noTicketAnswerOf(ticketReference: string): RouteAnswer {
+  const { code, fields, sentence } = RefusalDocumentUtil.refusalDocumentOf(new OperationRefusal('refused', { kind: 'no-readable-ticket', reference: ticketReference }));
+  return HephaestusServer.routeAnswerOf('not-found', { refusal: code, fields, text: sentence });
+}
+
+/** `GET /api/tickets/<ticket>/artifacts`: the document, a held ticket's included, or 404 worded for a reference that names no ticket. */
+async function ticketArtifactsAnswerOf(boardReads: StoreReadFace, ticketReference: string): Promise<RouteAnswer> {
+  const document = await TicketArtifactsAssembly.ticketArtifactsOf(boardReads, ticketReference);
+  return document === null ? noTicketAnswerOf(ticketReference) : HephaestusServer.routeAnswerOf('answered', document);
+}
+
+/**
+ * `GET /api/tickets/<ticket>/artifacts/<name>`: the bytes, or 404 with the verdict that keeps them back: not delivered, withdrawn without a
+ * version asked, damaged, unreachable or a record that cannot be used. The ticket's list says the same of every file.
+ */
+async function ticketArtifactFileAnswerOf(boardReads: StoreReadFace, ticketReference: string, fileName: string, version: string | null): Promise<TicketArtifactFileAnswer> {
+  const reading = await TicketArtifactsAssembly.ticketArtifactFileOf(boardReads, ticketReference, fileName, version);
+  if (reading.verdict === 'read') return { verdict: 'read', content: reading.content };
+  if (reading.verdict === 'no-ticket') return { verdict: 'refused', answer: noTicketAnswerOf(ticketReference) };
+  if (reading.verdict === 'not-a-version') return { verdict: 'refused', answer: HephaestusServer.routeAnswerOf('not-found', { refusal: 'not-found' }) };
+  return { verdict: 'refused', answer: HephaestusServer.routeAnswerOf('not-found', { refusal: 'artifact-not-served', verdict: reading.verdict }) };
+}
+
 function boardRefusalAnswerOf(boardRefusal: BoardRefusalDetail): RouteAnswer {
   const { code, fields, sentence } = RefusalDocumentUtil.refusalDocumentOf(new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal }));
   return HephaestusServer.routeAnswerOf('not-found', { refusal: code, fields, text: sentence });
@@ -190,15 +215,18 @@ export function hephaestusRoutesOf(request: HephaestusRouteRequest): HephaestusR
     return existsSync(jobFolder) ? jobFolder : null;
   };
   return {
-    token:           request.token,
-    started:         request.started,
-    command:         (body) => answerControlCommand(body, { ...request, context }),
-    ticketDocuments: (ticketReference) => ticketDocumentsAnswerOf(boardReads, ticketDocumentsReads, ticketReference),
-    pipelineRecord:  (pipelineRecordRequest) => pipelineRecordAnswerOf(boardReads, pipelineRecordRequest),
-    onNudge:         request.wake,
-    state:           () => readBoardState(boardStateSource).state,
-    board:           () => BoardDocumentAssembly.boardDocumentOf({ ...readBoardState(boardStateSource), now: context.now() }),
-    summary:         () => {
+    token:              request.token,
+    started:            request.started,
+    command:            (body) => answerControlCommand(body, { ...request, context }),
+    ticketDocuments:    (ticketReference) => ticketDocumentsAnswerOf(boardReads, ticketDocumentsReads, ticketReference),
+    pipelineRecord:     (pipelineRecordRequest) => pipelineRecordAnswerOf(boardReads, pipelineRecordRequest),
+    ticketArtifacts:    (ticketReference) => ticketArtifactsAnswerOf(boardReads, ticketReference),
+    ticketArtifactFile: (ticketReference, fileName, version) => ticketArtifactFileAnswerOf(boardReads, ticketReference, fileName, version),
+    artifactStorages:   async () => HephaestusServer.routeAnswerOf('answered', await TicketArtifactsAssembly.artifactStoragesOf(boardReads)),
+    onNudge:            request.wake,
+    state:              () => readBoardState(boardStateSource).state,
+    board:              () => BoardDocumentAssembly.boardDocumentOf({ ...readBoardState(boardStateSource), now: context.now() }),
+    summary:            () => {
       const { state, project, readyTicketIds } = readBoardState(boardStateSource);
       return BoardStateAssembly.summaryOf(state, project, readyTicketIds);
     },
