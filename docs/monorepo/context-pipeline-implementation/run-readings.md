@@ -893,16 +893,21 @@ here: the package, the question, the options, the reading built, and why.
   [64] names the folder in the first message; [124] makes the default Delivers empty.
 - **The frozen table of 0.C.** Built: no amendment; filing's verbs are not in the table, and twenty separate runs of the
   frozen spec are green. Why: the table holds the route from a committed ticket.
-- **A resumed session's job folder.** A reviewer fixing its own review, or a builder catching up with the target, runs
-  under a new job and so a new Hatch folder, which its sandbox alone may write. Options: key the folder to the session's
-  first job, with a second writable folder in the sandbox; copy the folder it worked in into the new one at launch and
-  name the new one in the resume message. Built: the second; the job whose session it carries on is the newest of its
-  kind and ticket that ended before it launched (`LaunchFacts.sessionPredecessorJobIdOf`). Why: no sandbox profile or
-  frozen table changes, and a hand-over from the new folder withdraws nothing the row delivered before.
+- **A resumed session's job folder.** A reviewer fixing its own review, a builder catching up with the target, or a new
+  build or review job that resumes a stale-green session runs under a new job and so a new Hatch folder, which its
+  sandbox alone may write. Options: key the folder to the session's first job, with a second writable folder in the
+  sandbox; copy the folder it worked in into the new one at launch and name the new one in the resume message. Built:
+  the second; the job whose session it carries on is the newest of its kind and ticket that ended before it launched
+  (`LaunchFacts.sessionPredecessorJobIdOf`, given the stale-green owner as the launch reads it). Only the first instance
+  copies, before a session of the job could write its folder; a new folder that is a link gets nothing, and each file
+  is made new without following a link, so no write leaves the folder. Why: no sandbox profile or frozen table changes,
+  and a hand-over from the new folder withdraws nothing the row delivered before.
 - **A run that ends while its ticket is held.** Options: judge it on the record, which fails it; skip V21; wait. Built:
   the job waits in Customs while the ticket is held, as it does on an unreadable start; once the record is usable, a run
   whose ticket was held after its launch (a `ticket-record-held` record) has its folder handed over by the pass in the
-  hold, then V21 judges it. A refusal of that hand-over leaves the record as it is. Why: 2A section 6.2, "A held
+  hold, then V21 judges it. A refusal of that hand-over leaves the record as it is. A record made usable again changes
+  nothing the pass's fingerprint reads, so the sweep forces a pass while a job waits in Customs on a held ticket, as it
+  does for a held target. Why: 2A section 6.2, "A held
   ticket": the run keeps its hand-over in its folder and the pass hands it over once the ticket is usable again.
 - **Document agents do not hand over in stage 2.** Options: give the Spec and Plan agents a job folder, the verb and
   V21 now; defer. Built: deferred; `DocumentAgentPrompt.md` names no folder, and the document agent's Customs column has

@@ -1,6 +1,7 @@
 /** The job folder as Hephaestus lists and reads it: its own regular files only, a too large one only measured, a link never followed. */
 import {
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -90,4 +91,30 @@ test('a resumed session\'s new folder gets the files of the folder it worked in,
 
   expect(readFileSync(join(later, 'summary.md'), 'utf8')).toBe('Earlier.\n');
   expect(readFileSync(join(later, 'risks.md'), 'utf8')).toBe('Newer.\n');
+});
+
+test('a new folder that is a link gets no file, and a file already there in its place is kept without an error', () => {
+  const earlier = JobArtifactFolder.makeArtifactFolder(join(hatchDirectory, 'J1'));
+  writeFileSync(join(earlier, 'summary.md'), 'Earlier.\n');
+  const elsewhere = join(hatchDirectory, 'elsewhere');
+  mkdirSync(elsewhere);
+  writeFileSync(join(elsewhere, 'summary.md'), 'Kept.\n');
+  const later = JobArtifactFolder.artifactFolderOf(join(hatchDirectory, 'J2'));
+  mkdirSync(join(hatchDirectory, 'J2'));
+  symlinkSync(elsewhere, later);
+
+  expect(() => JobArtifactFolder.carryOverFiles(earlier, later)).not.toThrow();
+  expect(readdirSync(elsewhere)).toEqual(['summary.md']);
+  expect(readFileSync(join(elsewhere, 'summary.md'), 'utf8')).toBe('Kept.\n');
+});
+
+test('a link in the new folder in place of a carried file is never written through', () => {
+  const earlier = JobArtifactFolder.makeArtifactFolder(join(hatchDirectory, 'J1'));
+  const later   = JobArtifactFolder.makeArtifactFolder(join(hatchDirectory, 'J2'));
+  writeFileSync(join(earlier, 'summary.md'), 'Earlier.\n');
+  const outside = join(hatchDirectory, 'outside.md');
+  symlinkSync(outside, join(later, 'summary.md'));
+
+  expect(() => JobArtifactFolder.carryOverFiles(earlier, later)).not.toThrow();
+  expect(readdirSync(hatchDirectory).includes('outside.md')).toBe(false);
 });

@@ -55,3 +55,9 @@ test('a reviewer after a review that held carries on no session', () => {
   expect(LaunchFacts.sessionPredecessorJobIdOf([launched('J1'), ended('J1', 'reviewed'), launched('J2')], reviewJob('J2'))).toBeNull();
   expect(LaunchFacts.sessionPredecessorJobIdOf([launched('J1')], reviewJob('J1'))).toBeNull();
 });
+
+test('a fresh reviewer that resumes a stale-green session carries on the session of the job before it', () => {
+  const records = [launched('J1'), ended('J1', 'reviewed'), launched('J2')];
+
+  expect(LaunchFacts.sessionPredecessorJobIdOf(records, reviewJob('J2'), 'J1')).toBe('J1');
+});

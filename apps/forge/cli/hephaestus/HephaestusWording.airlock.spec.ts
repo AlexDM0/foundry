@@ -189,3 +189,26 @@ describe('the asking tool a message names', () => {
       .toContain('You cannot ask User in the Airlock: example-ask is not available.');
   });
 });
+
+describe('a new job that resumes an ended session on its red handoff', () => {
+  const facts = {
+    kind:                'gate' as const,
+    name:                'checks',
+    command:             null,
+    fixCommand:          null,
+    commit:              CONFLICT.branchTip,
+    exitCode:            1,
+    gateFailureNotePath: '/example-agency/jobs/J8/gate-failure.md',
+    fullLogPath:         null,
+    resume:              1,
+    resumesAllowed:      2,
+    callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
+    interruptedInstance: 1,
+  };
+  const handOver = { artifactFolder: '/example-agency/hatch/J9/hand-over', delivers: [{ fileName: 'summary.md', expects: { kind: 'exactly-one' as const } }] };
+
+  test('is told its new folder, which holds the files of its earlier one; a resume of its own job is not', () => {
+    expect(HephaestusWording.redHandoffMessageOf(facts, handOver)).toContain('Your job folder is now `/example-agency/hatch/J9/hand-over`');
+    expect(HephaestusWording.redHandoffMessageOf(facts)).not.toContain('Your job folder is now');
+  });
+});

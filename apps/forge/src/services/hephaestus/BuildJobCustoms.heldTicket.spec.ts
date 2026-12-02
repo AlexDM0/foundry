@@ -93,3 +93,8 @@ test('a run that was never held is judged on what it handed over, and the pass h
   expect(BuildJobCustoms.artifactShortfallOf(hold, BUILDER_JOB, TICKET_ID)).toEqual({ artifactShortfall: { missing: ['summary.md'], tooLarge: [] } });
   expect(board.queuedArtifactWrites().tickets).toEqual([]);
 });
+
+test('a job waiting in Customs on a held ticket asks the sweep for a pass, and one on a usable record does not', () => {
+  expect(BuildJobCustoms.someJobWaitsOnAHeldTicket(holdOf(DAMAGED, [LAUNCHED, HELD]).board)).toBe(true);
+  expect(BuildJobCustoms.someJobWaitsOnAHeldTicket(holdOf(READ_EMPTY, [LAUNCHED, HELD]).board)).toBe(false);
+});

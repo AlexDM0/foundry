@@ -146,6 +146,13 @@ function artifactShortfallOf(hold: HoldContext, job: Readonly<Job>, ticketId: st
   return { artifactShortfall: board.runEndShortfallOf(ticketId, rowId, JobArtifactFolder.tooLargeFileNamesIn(folder)) };
 }
 
+/** A job waiting in Customs on a held record: nothing a pass reads changes when the record is usable again, so the sweep forces one. */
+function someJobWaitsOnAHeldTicket(board: Board): boolean {
+  const heldTicketIds = board.ticketIdsWithAnUnusableRecord();
+  if (heldTicketIds.length === 0) return false;
+  return board.jobs().some((job) => job.state === 'in-customs' && job.ticketIds.some((ticketId) => heldTicketIds.includes(ticketId)));
+}
+
 /** A resumable check sends the session back to fix; every other refusal fails the job. */
 function routeCustomsRefusal(hold: HoldContext, job: Readonly<Job>, verdict: Readonly<Extract<CustomsVerdict, { verdict: 'refused' }>>): void {
   if (RESUMABLE_CUSTOMS_CHECKS.includes(verdict.check)) {
@@ -186,4 +193,4 @@ function refMovesAllowedFor(context: JobLaunchContext, board: Board, job: Readon
  */
 const RESUMABLE_CUSTOMS_CHECKS: readonly VerificationCheck[] = ['V3', 'V4', 'V15', 'V19'];
 
-export const BuildJobCustoms = Object.freeze({ artifactShortfallOf, verifyAndRoute });
+export const BuildJobCustoms = Object.freeze({ artifactShortfallOf, someJobWaitsOnAHeldTicket, verifyAndRoute });

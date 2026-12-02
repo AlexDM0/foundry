@@ -12,7 +12,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
-  writeFileSync
+  writeSync
 } from 'node:fs';
 import { join } from 'node:path';
 
@@ -25,6 +25,11 @@ export const JOB_ARTIFACT_FOLDER_NAME = 'hand-over';
 
 /** The session writes the folder, so a file it swaps for a link after the listing is refused at the open, not followed. */
 const READ_WITHOUT_FOLLOWING_A_LINK = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
+
+/** A carried-over file is only ever made new: an existing name or a link in its place refuses the open. */
+const CREATE_WITHOUT_FOLLOWING_A_LINK = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0);
+
+const CARRIED_FILE_MODE = 0o644;
 
 interface FolderIdentity {
   device: number;
@@ -129,14 +134,37 @@ function tooLargeFileNamesIn(folder: string): string[] {
   return handedOverFolderOf(folder).tooLarge.map((file) => file.fileName);
 }
 
+/** Written through a descriptor made new: a name already there or a link in its place leaves the file out. */
+function writeNewFile(folder: string, fileName: string, content: Uint8Array): void {
+  let descriptor: number;
+  try {
+    descriptor = openSync(join(folder, fileName), CREATE_WITHOUT_FOLLOWING_A_LINK, CARRIED_FILE_MODE);
+  } catch {
+    return;
+  }
+  try {
+    writeSync(descriptor, content);
+  } catch {
+    // A file the write could not finish is left as it is; the session's next hand-over reads what is there.
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
 /**
  * A resumed session runs under a new job, so in a new folder: the files of the folder it worked in are copied in, and its next hand-over
- * still holds them. A file the new folder already holds is kept.
+ * still holds them. A file the new folder already holds is kept, and a new folder that is a link gets nothing, so no write leaves it.
  */
 function carryOverFiles(fromFolder: string, toFolder: string): void {
+  const target = folderIdentityOf(toFolder);
+  if (target === null) return;
   const present = new Set(listingOf(toFolder).sized.map((file) => file.fileName));
   const wanted  = handedOverFolderOf(fromFolder).listed.map((file) => file.fileName).filter((fileName) => !present.has(fileName));
-  for (const file of filesReaderOf(fromFolder)(wanted).files) writeFileSync(join(toFolder, file.fileName), file.content, { flag: 'wx' });
+  for (const file of filesReaderOf(fromFolder)(wanted).files) {
+    const now = folderIdentityOf(toFolder);
+    if (now === null || now.device !== target.device || now.inode !== target.inode) return;
+    writeNewFile(toFolder, file.fileName, file.content);
+  }
 }
 
 export const JobArtifactFolder = Object.freeze({
