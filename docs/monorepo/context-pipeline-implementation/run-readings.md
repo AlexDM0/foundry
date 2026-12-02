@@ -848,3 +848,40 @@ here: the package, the question, the options, the reading built, and why.
 - **`CommandRoute.ts`'s channel** (stage 1's leftover 4). Found: the route already sets `commandChannel: 'api'`, and
   `HephaestusRoutes.pipelineRecord.spec.ts` holds that an update and a rollback from a client record `api` and the
   same update from the command line `command-line`. Built: nothing more.
+
+## 2.H
+
+- **Where a ticket's artifacts open.** Options: a section of the detail panel's ticket form; a page of its own. Built: a
+  route-only page at `artifacts/ticket/<id>[/file/<name>[/version/<version>]]` under Tickets, its view in
+  `page/board/views/ticket-artifacts/`, linked from the ticket's Overview as "Open the artifacts" and from the held
+  ticket's entry in what waits on User. Why: the specification draws TK2 as the ticket's page with a breadcrumb and a
+  three-column table that a side panel cannot hold, and a view may not import another, so the detail panel links to it.
+- **What "Open" shows of a markdown artifact.** Options: the documents page's preview, which lives in another view; the
+  page's own drawing. Built: the markdown drawn from its text by the page's renderer into the sandboxed `srcdoc` frame
+  without scripts, as a ticket's description is. Why: a view imports no other view, and hoisting the documents page's
+  preview with its comments, proposals and diagrams is a move for the editor's stages (5.D, 6.F).
+- **Who uses a file in the Artifacts panel.** Options: "Used by nobody yet" for every file, as the record holds no Context;
+  the order of the pipeline. Built: the order: every agent step after the deliverer uses the file, the approval right
+  after its step in the Ticket phase signs it off, and the ticket's own document is also available at Approve the code.
+  Why: it is what a run of this stage is given and what the drawn lines say; the record's Context and sign-off lists
+  replace it when they come (4.A, 6.C).
+- **What a name in an open Artifacts row does in edit mode.** Built: it folds that step's Details open, as in view mode.
+  Why: the new pipeline view has no step dialogs yet (6.F); a link that opens nothing would mislead.
+- **The sign-off column of a delivered file no approval signed.** Built: "Also available" once the file is past its step,
+  nothing while its step still runs. Why: the list names no approval's "You also see" yet; a file still being written
+  is not available to anyone.
+- **"Open the ticket's folder".** Options: a new Gaia command that opens Finder; the path shown. Built: the button folds
+  out the folder's path under the alert. Why: a command that opens a folder is a new Gaia contract kind with a server
+  feature, more than this package's screens; it stays for a later Gaia package (9.D proposed).
+- **How the artifact frame gets the artifact.** Options: the server serves the artifact's bytes as the frame's document;
+  the page posts them to a fixed frame page. Built: the page posts the HTML once over the versioned `gaia-artifact-frame`
+  protocol, and the frame writes it as its own document. Why: the frame then needs no session and no route that serves a
+  ticket's bytes as HTML under Gaia's origin, as the diagram frame does.
+- **How the page knows the artifact navigated away.** Found in headless Chrome: the frame loads twice, its own page and the
+  written artifact, and a third time when the artifact navigates. Built: a load past the second takes the frame down
+  with a note. A navigation before the written artifact finished loading is counted as its load and not caught; the
+  security review names navigation as a way out either way.
+- **The held ticket's colour.** Built: "Held" in the failure colours, as an escalated question's row, and counted on
+  Tickets. Why: a held ticket is a record that failed and needs User; TK6's alert is the same failure.
+- **`--artifact-frame-ground`.** Built: set once in the light block and named in `StyleContract.spec.ts` among the tokens
+  the same in both themes, read only from the frame's rule in the new `artifacts.css`.

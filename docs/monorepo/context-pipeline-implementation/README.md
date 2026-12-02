@@ -192,8 +192,19 @@ The cut of stage 2 into packages, with their worktrees, files, lines and merge o
   already recorded `api` (stage 1's leftover 4). First review round answered (`reviews/2-G.md`). Lines to 2.H.
 - 2.E The job folder, the hand-over and the stage's close: open; group 4, cut from S2-G, merges first; owns the end to
   end spec and the one raise of `INSTALL_VERSION`.
-- 2.H Gaia, a ticket's artifacts, the Artifacts panel, the storage dialog: open; group 4, cut from S2-G, merges last.
-  D9 and A4 are settled by decisions 165 and 163.
+- 2.H Gaia, a ticket's artifacts, the Artifacts panel, the storage dialog: built on
+  `claude/forge-context-pipeline-eb2941-2-H`; group 4, cut from S2-G, merges last, after 2.E (S2-E not yet brought in:
+  2.E was not merged when 2.H was built, and `lines/2-E-to-2-H.md` was not written). A ticket's artifacts on a page of
+  their own (`page/board/views/ticket-artifacts/`, route `artifacts/ticket/<id>`), linked from the ticket's Overview: each
+  row state of TK2, TK5 and TK6 with the `meta.json` and storage variants of a held ticket; a markdown file read only, an
+  HTML file in the artifact frame (`page/artifact-frame/`, served at `/artifact-frame/` under its own policy, with its
+  security review in `apps/gaia/docs/architecture.md`). The Artifacts panel (PV3, PE8) in view and edit mode, whose
+  names fold a step's Details open; the storage dialog (PD15, PD16), which asks once on a board that has tickets. The held
+  ticket is "Held" in the failure colours, counted on Tickets, opening its artifacts. Gaia shows `forge/constitution.md`;
+  1.H's two lines are taken. TK2, TK5, TK6, PV3, PE8, PD15 and PD16 are painted in both themes. `bun run verify:gaia` is
+  green. Readings in [`run-readings.md`](run-readings.md), unowned files in
+  [`lines/2-H-unowned.md`](lines/2-H-unowned.md). Took `lines/2-G-to-2-H.md`, `lines/1-H-to-2-H.md`,
+  `lines/2-C-to-2-H.md`.
 
 ### Stage 3. Hook points
 

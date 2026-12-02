@@ -169,6 +169,11 @@ over the phase area's `--lane-bg`. The Ticket phase is graphite and has no wash.
 | `--phase-review-wash` | rgba(34, 150, 167, 0.05) | rgba(41, 185, 199, 0.08) |
 | `--phase-merge-wash` | rgba(26, 162, 78, 0.05) | rgba(114, 214, 153, 0.08) |
 
+### 2.6 The artifact frame's ground
+
+`--artifact-frame-ground`, #ffffff in both themes, set once in the board's `tokens.css` and read only by the HTML artifact's frame in
+`artifacts.css`: an artifact's own page stays white, as its author drew it (`dark-mapping.md`, `.html-frame`).
+
 ## 3. Components
 
 `page/components/` holds only Gaia's own parts: those no library has (Gaia's mark, the brand bar, the callout's body, the list
