@@ -30,6 +30,7 @@ import {
   createFileAtomically,
   createWholeFileAtomically,
   removeHeldFile,
+  writeBytesAtomically,
   writeFileAtomically,
   writeFileAtomicallyThroughLinks,
   writeOwnerOnlyFileAtomically
@@ -167,6 +168,15 @@ test('an owner-only write of bytes stores every byte as it is, none of them read
   writeOwnerOnlyFileAtomically(target, bytes);
   expect([...readFileSync(target)]).toEqual([...bytes]);
   expect(statSync(target).mode & 0o777).toBe(0o600);
+});
+
+test('a replacing write and a create-whole write of bytes store every byte as it is, none of them read as text', () => {
+  const directory = trackedScratchDirectory();
+  const bytes = Uint8Array.from([0xef, 0xbb, 0xbf, 0x00, 0xff, 0xfe, 0xc3, 0x28]);
+  writeBytesAtomically(join(directory, 'replaced'), bytes);
+  expect(createWholeFileAtomically(join(directory, 'created'), bytes)).toBe('created');
+  expect([...readFileSync(join(directory, 'replaced'))]).toEqual([...bytes]);
+  expect([...readFileSync(join(directory, 'created'))]).toEqual([...bytes]);
 });
 
 testWhenNotRunningAsRoot('a write that cannot be performed leaves the previous file exactly as it was', async () => {
