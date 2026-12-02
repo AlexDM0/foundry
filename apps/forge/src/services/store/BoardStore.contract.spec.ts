@@ -22,6 +22,7 @@ import { type PortClause, type PortSubject, runPortContract } from '../../testin
 import { createScratchDirectory }                             from '../../testing/ScratchWorkspace.ts';
 import { writeStoredFile }                                    from '../../testing/StoredPipelineRecords.ts';
 import { waitUntil }                                          from '../../testing/WaitUntil.ts';
+import { readingBoardOfContents }                             from '../tracker/BoardOfContents.ts';
 import type { BoardTransaction }                              from '../tracker/BoardTransaction.ts';
 import { localStoreLayoutOf }                                 from '../tracker/LocalStoreLayout.ts';
 import { pipelineVersionFilePathOf }                          from '../tracker/PipelineRecordStore.ts';
@@ -176,6 +177,21 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
       expect(ticket?.frontmatter.status).toBe('committed');
       expect(await store.reads.ticketArtifacts().readArtifact({ ticketNumber: ticket?.frontmatter.id ?? '', fileName: 'ticket.md' }))
         .toMatchObject({ verdict: 'read', version });
+    },
+  },
+  {
+    claim: 'a waiver a write granted is in the records a read without the lock opens its Board on',
+    check: async (subject) => {
+      const { store } = await subject();
+      const ticketId = await committedTicketIdOf(store, 'Example basket page', 'The basket shows its items.\n');
+      await store.transactions.transact({
+        at:     LATER_AT,
+        mutate: (transaction) => transaction.board.grantTicketWaiver({
+          ticketId, acceptanceItem: 2, reason: 'The footer moved.', reviewRound: 1
+        }, transaction.at),
+      });
+      const readingBoard = readingBoardOfContents(store.reads.requireBoard(), store.reads.ticketRecordsAsLastWritten());
+      expect([...readingBoard.waiversOfTicket(ticketId)]).toEqual([[2, 'The footer moved.']]);
     },
   },
   {

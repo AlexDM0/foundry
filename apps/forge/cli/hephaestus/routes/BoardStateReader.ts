@@ -154,7 +154,7 @@ export function readBoardState(source: BoardStateSource): BoardStateRead {
   const {
     progress, pipelineRecords, pipelineSetupReading, gateProfilesReading, storedLog, listing, epicListing, draftListing
   } = boardContents;
-  const board = readingBoardOfContents(boardContents);
+  const board = readingBoardOfContents(boardContents, boardReads.ticketRecordsAsLastWritten());
   const boardSettingsAreReadable = pipelineRecords.boardSettingsReading.verdict === 'readable' || pipelineRecords.boardSettingsReading.verdict === 'absent';
   const pipelineIsApplied = board.appliedPipelineVersion() !== null && boardSettingsAreReadable;
   const confinementInForce = { confinement: context.platformPorts.gateConfinement.availability().verdict, confinementSource: 'hephaestus' } as const;

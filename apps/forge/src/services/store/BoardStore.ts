@@ -11,6 +11,7 @@ import type {
   PipelineVersionsReading
 } from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { AppliedPipelineReading } from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import type { TicketRecordReading }    from '../../domain/tracker-model/@types/TicketRecord.ts';
 import type { TrackerProgress }        from '../../domain/tracker-model/@types/TrackerProgress.ts';
 import type { Board }                  from '../../domain/tracker-model/Board.ts';
 import type { ControlCommand }         from '../../shared/@types/ControlCommand.ts';
@@ -111,4 +112,9 @@ export interface StoreReadFace {
   locationOf(record: RecordReference): string;
   /** The tickets' files through the storage port, each ticket in the storage its pipeline version names; reads only, never a write. */
   ticketArtifacts():     TicketArtifacts;
+  /**
+   * The open tickets' records as this store's newest write left them, for a Board that only reads: a waiver among them. Empty before the
+   * store's first write; reading a record needs the storage, which a read without the lock does not wait on.
+   */
+  ticketRecordsAsLastWritten(): ReadonlyMap<string, TicketRecordReading>;
 }

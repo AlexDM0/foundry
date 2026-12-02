@@ -9,6 +9,7 @@ import { storedFileTextOf }                                                   fr
 import { LogFileIngestion }                                                   from '../../adapters/log/LogFileIngestion.ts';
 import { LogRecordMappingUtil }                                               from '../../adapters/log/utils/LogRecordMappingUtil.ts';
 import { GateProfilesFile }                                                   from '../../adapters/pipeline/GateProfilesFile.ts';
+import type { TicketRecordReading }                                           from '../../domain/tracker-model/@types/TicketRecord.ts';
 import type { ControlCommand }                                                from '../../shared/@types/ControlCommand.ts';
 import { installedArtifactStoragesFor, type InstalledTicketArtifactStorages } from '../artifact-storage/InstalledArtifactStorages.ts';
 import { ControlService, type ControlResultOf }                               from '../control/ControlService.ts';
@@ -118,12 +119,15 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
     workspace, now, lockTaker, artifactStorages, ...(afterFileWritten === undefined ? {} : { afterFileWritten })
   };
 
+  let ticketRecordsAsLastWritten: ReadonlyMap<string, TicketRecordReading> = new Map();
+
   async function apply<Command extends ControlCommand>(request: CommandRequest<Command>): Promise<CommandWritten<ControlResultOf<Command['kind']>>> {
     const written = await writeTracker({
       ...writeOptions,
       at:     request.at,
       mutate: (transaction) => ControlService.apply(request.command, transaction, request.context),
     });
+    ticketRecordsAsLastWritten = written.board.ticketRecordReadingsAsWritten();
     return {
       outcome: written.result.outcome, result: written.result.result, board: written.board, unreadableRecords: written.unreadableRecords
     };
@@ -132,26 +136,28 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
   /** No timeout and no retry: the hold lasts as long as the mutation, an `await` and git inside it included. */
   async function transact<Result>(request: TransactionRequest<Result>): Promise<TransactionWritten<Result>> {
     const written = await writeTracker({ ...writeOptions, at: request.at, mutate: request.mutate });
+    ticketRecordsAsLastWritten = written.board.ticketRecordReadingsAsWritten();
     return { result: written.result, board: written.board, unreadableRecords: written.unreadableRecords };
   }
 
   const reads: StoreReadFace = Object.freeze({
-    readBoard:            () => storedBoardReadingOf(workspace),
-    requireBoard:         () => requireTracker(workspace),
-    requireProgress:      () => requireProgressFile(workspace),
-    readAppliedPipeline:  () => appliedPipelineReadingOf(workspace),
-    storedPipelineText:   () => storedPipelineTextOf(workspace),
-    readPipelineVersions: () => readPipelineVersions(workspace),
-    readPipelineVersion:  (versionNumber: number) => readPipelineVersion(workspace, versionNumber),
-    readPipelineDraft:    () => readPipelineDraft(workspace),
-    readBoardSettings:    () => readBoardSettings(workspace),
-    readGateProfiles:     () => GateProfilesFile.read(localStoreLayoutOf(workspace).gateProfilesRecordPath),
-    readLogRecords:       () => logRecordsReadingOf(workspace),
-    listTickets:          () => listTickets(workspace),
-    readUnfinishedWrite:  () => unfinishedWriteOf(workspace),
-    revision:             () => revisionOf(workspace),
-    locationOf:           (reference: RecordReference) => singleRecordFilePathOf(workspace, reference),
-    ticketArtifacts:      () => ticketArtifactsOfContents(artifactStorages, requireTracker(workspace)),
+    readBoard:                  () => storedBoardReadingOf(workspace),
+    requireBoard:               () => requireTracker(workspace),
+    requireProgress:            () => requireProgressFile(workspace),
+    readAppliedPipeline:        () => appliedPipelineReadingOf(workspace),
+    storedPipelineText:         () => storedPipelineTextOf(workspace),
+    readPipelineVersions:       () => readPipelineVersions(workspace),
+    readPipelineVersion:        (versionNumber: number) => readPipelineVersion(workspace, versionNumber),
+    readPipelineDraft:          () => readPipelineDraft(workspace),
+    readBoardSettings:          () => readBoardSettings(workspace),
+    readGateProfiles:           () => GateProfilesFile.read(localStoreLayoutOf(workspace).gateProfilesRecordPath),
+    readLogRecords:             () => logRecordsReadingOf(workspace),
+    listTickets:                () => listTickets(workspace),
+    readUnfinishedWrite:        () => unfinishedWriteOf(workspace),
+    revision:                   () => revisionOf(workspace),
+    locationOf:                 (reference: RecordReference) => singleRecordFilePathOf(workspace, reference),
+    ticketArtifacts:            () => ticketArtifactsOfContents(artifactStorages, requireTracker(workspace)),
+    ticketRecordsAsLastWritten: () => ticketRecordsAsLastWritten,
   });
 
   return Object.freeze({

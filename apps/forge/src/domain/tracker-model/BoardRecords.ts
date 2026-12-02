@@ -133,6 +133,16 @@ export class BoardRecords {
     return null;
   }
 
+  ticketRecordReadingsAsWritten(): ReadonlyMap<string, TicketRecordReading> {
+    const ticketIds = new Set([...this.ticketRecordReadings.keys(), ...this.queuedTicketWrites.keys()]);
+    return new Map([...ticketIds].flatMap((ticketId) => {
+      const record = this.ticketRecordOf(ticketId);
+      if (record !== null) return [[ticketId, { verdict: 'read', record }] as const];
+      const reading = this.ticketRecordReadings.get(ticketId);
+      return reading === undefined ? [] : [[ticketId, reading] as const];
+    }));
+  }
+
   private queuedWritesOf(ticketId: string): QueuedTicketWrites {
     const existing = this.queuedTicketWrites.get(ticketId);
     if (existing !== undefined) return existing;

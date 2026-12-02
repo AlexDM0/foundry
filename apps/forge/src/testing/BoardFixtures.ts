@@ -25,6 +25,7 @@ import type {
   TicketStatus
 } from '../domain/tracker-model/@types/Ticket.ts';
 import type { LoadedTicketDocumentRecord } from '../domain/tracker-model/@types/TicketDocument.ts';
+import type { TicketRecordReading }        from '../domain/tracker-model/@types/TicketRecord.ts';
 import type { TrackerProgress }            from '../domain/tracker-model/@types/TrackerProgress.ts';
 import { Board }                           from '../domain/tracker-model/Board.ts';
 import type { BoardRefusalDetail }         from '../domain/tracker-model/BoardRefusal.ts';
@@ -99,6 +100,7 @@ export function boardFixture(contents: {
   constitutionSources?:         ConstitutionSourcesReading;
   ticketDocumentRecords?:       LoadedTicketDocumentRecord[];
   unreadableTicketDocumentIds?: readonly string[];
+  ticketRecordReadings?:        ReadonlyMap<string, TicketRecordReading>;
 } = {}): BoardFixture {
   const tasks      = contents.tasks ?? [];
   const tickets    = contents.tickets ?? [];
@@ -125,6 +127,7 @@ export function boardFixture(contents: {
     ...(contents.constitutionSources === undefined ? {} : { constitutionSources: contents.constitutionSources }),
     ...(contents.ticketDocumentRecords === undefined ? {} : { ticketDocumentRecords: contents.ticketDocumentRecords }),
     ...(contents.unreadableTicketDocumentIds === undefined ? {} : { unreadableTicketDocumentIds: contents.unreadableTicketDocumentIds }),
+    ...(contents.ticketRecordReadings === undefined ? {} : { ticketRecordReadings: contents.ticketRecordReadings }),
   });
   return {
     board,

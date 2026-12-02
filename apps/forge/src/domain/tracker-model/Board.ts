@@ -1562,6 +1562,11 @@ export class Board {
     this.ticketArtifactMoves.grantWaiver(waiver, at);
   }
 
+  /** Each record the change read, with the entries it queued: what the storage holds once the write is done. */
+  ticketRecordReadingsAsWritten(): ReadonlyMap<string, TicketRecordReading> {
+    return this.records.ticketRecordReadingsAsWritten();
+  }
+
   waiversOfTicket(ticketId: string): ReadonlyMap<number, string> {
     return this.ticketArtifactMoves.waiversOf(ticketId);
   }
