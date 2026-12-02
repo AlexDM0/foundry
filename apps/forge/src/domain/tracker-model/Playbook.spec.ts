@@ -813,7 +813,7 @@ const CLAIMS: PolicyClaim[] = [
       logRecords: [ticketRecord('ticket-finished', '001'), ...finishedJobRecords('J1', 'review', '001', 'round-granted')],
     }),
     holds:  (steps) => steps.some((step) => step.kind === 'launch-review' && step.round === 2),
-    mutant: policyLine('grantedRounds += 1', 'grantedRounds += 0'),
+    mutant: policyLine('false)) earlierRounds += 1;\n  }\n  return earlierRounds + 1;', 'false)) earlierRounds += 0;\n  }\n  return earlierRounds + 1;'),
   },
 ];
 

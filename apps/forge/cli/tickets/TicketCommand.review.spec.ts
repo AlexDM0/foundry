@@ -60,10 +60,9 @@ afterEach(() => {
 });
 
 describeWhenGitIsRecorded('starting the review bar with the move to review', () => {
-  test('ticket rereview --start-review closes the round\'s running bar and starts the next, numbered from the ticket\'s review sections', async () => {
+  test('ticket rereview --start-review closes the round\'s running bar and starts the next, numbered from the log', async () => {
     await run(['ticket', 'finish', '1', '--start-review']);
     const [firstBar] = inProgressBarsReviewing('001');
-    await run(['ticket', 'board-record', '1', '--append', '--body', '## Review\nRound 1 reworked 900 lines.\n']);
 
     await run(['ticket', 'rereview', '1', '--start-review', '--owner', 'opus']);
 
@@ -73,14 +72,15 @@ describeWhenGitIsRecorded('starting the review bar with the move to review', () 
     expect(storedProgressOf(repositoryDirectory).tasks.find((task) => task.id === firstBar?.id)?.status).toBe('delivered');
   });
 
-  test('each bar stores the round it was started for: 1 on finish, and the review sections plus one on rereview', async () => {
+  test('each bar stores the round it was started for: 1 on finish, and one more for each rereview', async () => {
     await run(['ticket', 'finish', '1', '--start-review']);
     expect(inProgressBarsReviewing('001')[0]).toMatchObject({ reviewOf: '001', reviewBarRound: 1 });
 
-    await run(['ticket', 'board-record', '1', '--append', '--body', '## Review\nExample round.\n']);
     await run(['ticket', 'rereview', '1', '--start-review']);
-
     expect(inProgressBarsReviewing('001')[0]).toMatchObject({ reviewOf: '001', reviewBarRound: 2 });
+
+    await run(['ticket', 'rereview', '1', '--start-review']);
+    expect(inProgressBarsReviewing('001')[0]).toMatchObject({ reviewOf: '001', reviewBarRound: 3 });
   });
 
   // A single-ticket dispatcher run launched late would otherwise claim the in-review ticket its whole-board twin is reviewing, and rebuild it.

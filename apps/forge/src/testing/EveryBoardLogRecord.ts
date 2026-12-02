@@ -234,7 +234,7 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
     builderChangedFiles:     3,
     builderInsertions:       120,
     builderDeletions:        8,
-    claims:                  [{ item: 'A1', result: 'holds', handoffContradicted: false }],
+    claims:                  [{ item: 'A1', result: 'holds' }],
     findings:                [
       {
         class:    'test-gap',

@@ -1,4 +1,6 @@
+import type { DecisionAnswer }           from '../../domain/tracker-model/@types/Decision.ts';
 import type { Job }                      from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }                from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { PipelineGate }             from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                    from '../../domain/tracker-model/Board.ts';
 import { Playbook }                      from '../../domain/tracker-model/Playbook.ts';
@@ -11,7 +13,8 @@ import type {
   AirlockFacts,
   JobLaunchFacts,
   LineMergeConflictFacts,
-  ReviewFindingsFacts
+  ReviewFindingsFacts,
+  TargetCatchUpFacts
 } from './@types/JobLaunchFacts.ts';
 import { AirlockFactsFile, type AirlockAgentPhase } from './AirlockFactsFile.ts';
 import { AssistantBoot }                            from './AssistantBoot.ts';
@@ -85,19 +88,77 @@ function airlockFactsOf(
   };
 }
 
-/** What a builder whose session is carried on is told of the review that sent it back: the ticket's newest Review; `null` for a fresh session. */
-function reviewFindingsOf(board: Board, trackerDirectory: string, job: Readonly<Job>): ReviewFindingsFacts | null | StoredFileUnreadable {
-  if (job.kind !== 'build' || JobResumption.sessionOwnerJobIdOf(board.logRecordsSoFar(), job) === job.id) return null;
-  const ticketBody = board.tickets().find((ticket) => job.ticketIds.includes(ticket.frontmatter.id))?.body ?? '';
-  const reviewSection = JobResumption.newestReviewSectionOf(ticketBody);
-  const targetCatchUp = TargetCatchUps.targetCatchUpHandoverOf(trackerDirectory, board.logRecordsSoFar(), job.ticketIds[0] ?? '');
-  if (StoredFileUnreadable.isUnreadableFile(targetCatchUp)) return targetCatchUp;
+/** The claim results a reviewer fixes when it carries on: an item that does not hold, and one whose waiver User did not grant. */
+const CLAIM_RESULTS_TO_FIX: readonly string[] = ['does-not-hold', 'waiver-proposed'];
+
+/** What a reviewer whose session is carried on is told of its own review that did not hold, from the ticket's newest review record. */
+function reviewFindingsOf(board: Board, job: Readonly<Job>): ReviewFindingsFacts | null {
+  const logRecords = board.logRecordsSoFar();
+  if (job.kind !== 'review' || JobResumption.sessionOwnerJobIdOf(logRecords, job) === job.id) return null;
+  const newestRecord = logRecords.findLast((record) => record.kind === 'review-recorded' && job.ticketIds.includes(record.ticketId));
+  const recorded = newestRecord?.kind === 'review-recorded' ? newestRecord.fields : null;
   return {
-    reviewSection,
+    round:           recorded?.round ?? job.attempt,
+    itemsNotHolding: (recorded?.claims ?? []).filter((claim) => CLAIM_RESULTS_TO_FIX.includes(claim.result)).map((claim) => claim.item),
+    findings:        recorded?.findings ?? [],
+    resume:          Playbook.handoffCycleResumesOf(job, logRecords),
+    resumesAllowed:  LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING,
+  };
+}
+
+/** What a builder whose session is carried on is told of why it is back: bringing its branch up to the target before its review failed. */
+function targetCatchUpOf(board: Board, trackerDirectory: string, job: Readonly<Job>): TargetCatchUpFacts | null | StoredFileUnreadable {
+  if (job.kind !== 'build' || JobResumption.sessionOwnerJobIdOf(board.logRecordsSoFar(), job) === job.id) return null;
+  const handover = TargetCatchUps.targetCatchUpHandoverOf(trackerDirectory, board.logRecordsSoFar(), job.ticketIds[0] ?? '');
+  if (StoredFileUnreadable.isUnreadableFile(handover)) return handover;
+  return {
+    handover,
     resume:         Playbook.handoffCycleResumesOf(job, board.logRecordsSoFar()),
     resumesAllowed: LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING,
-    targetCatchUp,
   };
+}
+
+type LiveJob = { kind: string; ticketIds: readonly string[] };
+
+function sameTicketsAs(first: readonly string[], second: readonly string[]): boolean {
+  return first.length === second.length && first.every((ticketId) => second.includes(ticketId));
+}
+
+/**
+ * User's answers to the questions a job of the same kind on the job's tickets asked and ended before its answer came, since the launch
+ * of that kind before the job's own. The asking job is the one live job on exactly the question's tickets; a question of any other job
+ * kind, or one whose asker is not known, reaches nobody.
+ */
+function outlivedAnswersOf(logRecords: readonly LogRecord[], job: Readonly<Job>): DecisionAnswer[] {
+  if (job.kind !== 'build' && job.kind !== 'review') return [];
+  const onTheTickets = (ticketIds: readonly string[]): boolean => ticketIds.some((ticketId) => job.ticketIds.includes(ticketId));
+  const liveJobs = new Map<string, LiveJob>();
+  const askingJobIdOfQuestion = new Map<string, string>();
+  const askingJobKinds = new Map<string, string>();
+  let answers: DecisionAnswer[] = [];
+  const noteAsker = (questionId: string, ticketIds: readonly string[]): void => {
+    if (!onTheTickets(ticketIds)) return;
+    const askers = [...liveJobs].filter(([, liveJob]) => sameTicketsAs(liveJob.ticketIds, ticketIds));
+    const [onlyAsker] = askers;
+    if (askers.length === 1 && onlyAsker !== undefined) askingJobIdOfQuestion.set(questionId, onlyAsker[0]);
+  };
+  for (const record of logRecords) {
+    if (record.kind === 'job-launched' && record.jobId === job.id) break;
+    if (record.kind === 'job-launched') {
+      liveJobs.set(record.jobId, { kind: record.fields.kind, ticketIds: record.fields.ticketIds });
+      askingJobKinds.set(record.jobId, record.fields.kind);
+      if (record.fields.kind === job.kind && onTheTickets(record.fields.ticketIds)) answers = [];
+    }
+    if (record.kind === 'job-ended') liveJobs.delete(record.jobId);
+    if (record.kind === 'decision-opened' && record.fields.kind === 'agent-question') noteAsker(record.decisionId, record.fields.ticketIds);
+    if (record.kind === 'incident-opened') noteAsker(record.incidentId, record.fields.ticketIds);
+    const answered = record.kind === 'decision-answered' ? { questionId: record.decisionId, answer: record.fields.answer }
+      : record.kind === 'incident-answered' ? { questionId: record.incidentId, answer: record.fields.answer } : null;
+    const askingJobId = answered === null ? undefined : askingJobIdOfQuestion.get(answered.questionId);
+    if (answered === null || askingJobId === undefined) continue;
+    if (!liveJobs.has(askingJobId) && askingJobKinds.get(askingJobId) === job.kind) answers.push(answered.answer);
+  }
+  return answers;
 }
 
 /** The gates as the display line of this machine's shell grammar; `null` with no pipeline stored. */
@@ -131,8 +192,9 @@ function launchFactsOf(
   const jobGates = pipeline === null ? null : AppliedPipelineUtil.runGatesOf(pipeline);
   const gates = jobGates === null ? null : SessionPlaces.gatesFromStartOf(place, jobGates);
   const pipelineAgentLaunch = { lineGrammar: request.platformPorts.shellLine.lineGrammar, rootDirectory: request.workspace.rootDirectory, agentAdapter: request.agentAdapter };
-  const reviewFindings = reviewFindingsOf(board, trackerDirectory, job);
-  if (StoredFileUnreadable.isUnreadableFile(reviewFindings)) return reviewFindings;
+  const targetCatchUp = targetCatchUpOf(board, trackerDirectory, job);
+  if (StoredFileUnreadable.isUnreadableFile(targetCatchUp)) return targetCatchUp;
+  const outlivedAnswers = outlivedAnswersOf(board.logRecordsSoFar(), job);
   const redHandoff = JobResumption.redHandoffTakenOverOf(trackerDirectory, board.logRecordsSoFar(), job);
   if (StoredFileUnreadable.isUnreadableFile(redHandoff)) return redHandoff;
   const lineMergeConflict = lineMergeConflictOf(board, request, job);
@@ -159,7 +221,9 @@ function launchFactsOf(
     mergeApprovalIsOn:      board.mergeApprovalAppliesTo(job.target ?? request.mainLine, request.mainLine),
     earlierSessionReplaced: JobResumption.earlierSessionWasReplaced(board.logRecordsSoFar(), job),
     redHandoff,
-    reviewFindings,
+    reviewFindings:         reviewFindingsOf(board, job),
+    targetCatchUp,
+    ...(outlivedAnswers.length === 0 ? {} : { outlivedAnswers }),
     ...(lineMergeConflict === null ? {} : { lineMergeConflict }),
     intake:                 IntakeSessions.intakeFactsOf(board, job, request.agentAdapter),
     assistant:              AssistantBoot.assistantFactsOf(board, job),
@@ -172,4 +236,6 @@ export const LaunchFacts = Object.freeze({
   airlockAgentPhaseOf,
   airlockFactsOf,
   launchFactsOf,
+  outlivedAnswersOf,
+  reviewFindingsOf,
 });

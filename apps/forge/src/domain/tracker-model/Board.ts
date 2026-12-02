@@ -377,7 +377,7 @@ export class Board {
     this.setupDraftEdits    = new PipelineSetupDraftEdits(this.records, this.setupRecord);
     this.setupChecks        = new PipelineSetupChecks(this.records, this.setupRecord);
     this.incidentRules      = new Incidents(this.records, this.decisionRules);
-    this.agentQuestions     = new AgentQuestions(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.ticketEdits, this.ticketDocumentRules);
+    this.agentQuestions     = new AgentQuestions(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.ticketDocumentRules);
     this.jobControls        = new JobControls(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.agentQuestions);
     this.setupApplies       = new PipelineSetupApplies(this.records, this.setupRecord, this.trackerChanges, this.decisionRules, this.jobRules, this.jobControls);
     this.findings           = new Findings(this.records, this.jobRules, this.ticketDependencies, this.ticketMoves);
@@ -420,7 +420,7 @@ export class Board {
     return this.incidentMoves.noteIncident(incidentId, text, at);
   }
 
-  /** Answers a `system-question` or `malformed-ticket`: its waiting job takes the answer, and a malformed ticket's goes under `## Questions`. */
+  /** Answers a `system-question` or `malformed-ticket`: its waiting job takes the answer, and the log keeps it for the next agent of the ticket. */
   answerIncident(incidentId: string, text: string, at: string): Logged {
     return this.incidentMoves.answerIncident(incidentId, text, at);
   }

@@ -415,7 +415,7 @@ describe('the gate run\'s settlement', () => {
       setup:           'installed',
       installStepRuns: [],
       calls:           0,
-      report:          { headCommit: 'example-head-commit', handoff: 'Example handoff.' },
+      report:          { headCommit: 'example-head-commit' },
       agentEnd:        null,
       gate:            {
         verdict: 'judged', treeId: EXAMPLE_TREE, outcome: 'passed', step: null, output: '', ran: true, manifest, cacheReports: [], stepRuns: []
@@ -512,7 +512,7 @@ describe('a gate\'s cache report', () => {
       setup:           'installed',
       installStepRuns: [],
       calls:           0,
-      report:          { headCommit: 'example-head-commit', handoff: 'Example handoff.' },
+      report:          { headCommit: 'example-head-commit' },
       agentEnd:        null,
       gate:            {
         verdict: 'judged', treeId: EXAMPLE_TREE, outcome: 'passed', step: null, output: '', ran: true, manifest, cacheReports, stepRuns: []
@@ -601,7 +601,7 @@ describe('the step run times', () => {
     const { board, records, jobId } = boardJobIn(ONE_GATE_PER_PHASE, 'gating');
     const observation = await observationOf(scene, scene.jobOf('build'), [HEAD_ON_THE_START_TREE, TRACKED_TREE_UNCHANGED, TRACKED_TREE_UNCHANGED], ONE_GATE_PER_PHASE);
 
-    applyTo(scene, board, { ...observation, jobId, report: { headCommit: 'example-head-commit', handoff: 'Example handoff.' } });
+    applyTo(scene, board, { ...observation, jobId, report: { headCommit: 'example-head-commit' } });
 
     expect(stepRunFieldsOf(records)).toEqual([
       {

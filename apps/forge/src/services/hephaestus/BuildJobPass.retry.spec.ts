@@ -82,7 +82,6 @@ function retryScene(): RetryScene {
       acceptance:        [{ item: 'A1', state: 'met', evidence: 'ExamplePage.spec.ts' }],
       alsoFixed:         [],
       gates:             [],
-      handoff:           'Example handoff.',
       blockedReason:     null,
       cannotBuildReason: null,
     };

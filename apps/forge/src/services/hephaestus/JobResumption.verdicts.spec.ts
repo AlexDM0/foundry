@@ -1,7 +1,7 @@
 /**
- * The resume rules as pure verdicts: only an instance past the first is a resume, told it was interrupted; a resume fails only when the
- * session exited before it started; only the newest earlier job of the same work decides whether a fresh job inherits a replaced worktree;
- * an Airlock agent carries on its ticket's last worker unless an agent of its merge was replaced; and a first message is sent once.
+ * The resume rules as pure verdicts: only an instance past the first is a resume; a resume fails only when the session exited before it
+ * started; the newest earlier job of the same work decides a fresh job's inherited worktree; a review that does not hold is carried on by its
+ * reviewer; an Airlock agent carries on its ticket's last worker unless one of its merge was replaced; a first message is sent once.
  */
 import { existsSync, mkdirSync } from 'node:fs';
 import { join }                  from 'node:path';
@@ -52,6 +52,12 @@ function launched(jobId: string, kind: 'build' | 'review', ticketIds: string[]):
     fields: {
       kind, role: kind === 'build' ? 'builder' : 'reviewer', ticketIds, attempt: 1, target: 'main', parentJobId: null
     }
+  };
+}
+
+function ticketStarted(ticketId: string): LogRecord {
+  return {
+    at: AT, kind: 'ticket-started', ticketId, fields: {}
   };
 }
 
@@ -141,9 +147,12 @@ describe('a failed resume', () => {
   });
 });
 
-// A review that did not hold resumes the builder's own session, so the build job after it carries on the session it was sent back from.
+// A builder whose review could not bring its branch up to the target is resumed in its own session, so the build job after it carries on
+// the session it was sent back from.
 describe('the session a build job carries on', () => {
-  const builtThenSentBack = [launched('J1', 'build', ['001']), ended('J1', 'built'), launched('R1', 'review', ['001']), ended('R1', 'does-not-hold')];
+  const builtThenSentBack = [
+    launched('J1', 'build', ['001']), ended('J1', 'built'), launched('R1', 'review', ['001']), ended('R1', 'does-not-hold'), ticketStarted('001'),
+  ];
 
   test('is the builder its review sent back, across every later round', () => {
     expect(JobResumption.sessionOwnerJobIdOf([...builtThenSentBack, launched('J2', 'build', ['001'])], buildJob())).toBe('J1');
@@ -156,17 +165,32 @@ describe('the session a build job carries on', () => {
     expect(JobResumption.sessionOwnerJobIdOf([...builtThenSentBack, nextAttempt], buildJob({ id: 'J2', attempt: 2 }))).toBe('J2');
   });
 
-  test('is the job itself after a replaced or failed build, and for a reviewer', () => {
+  test('is the job itself after a replaced or failed build', () => {
     const afterReplaced = [launched('J1', 'build', ['001']), ended('J1', 'replaced'), launched('J2', 'build', ['001'])];
     expect(JobResumption.sessionOwnerJobIdOf(afterReplaced, buildJob())).toBe('J2');
-    const review = buildJob({ id: 'R2', kind: 'review', role: 'reviewer' });
-    expect(JobResumption.sessionOwnerJobIdOf([...builtThenSentBack, launched('R2', 'review', ['001'])], review)).toBe('R2');
+  });
+});
+
+// A review that does not hold stays with its reviewer: the review job after it in the same round carries on that reviewer's session.
+describe('the session a review job carries on', () => {
+  const review = buildJob({ id: 'R2', kind: 'review', role: 'reviewer' });
+  const reviewDidNotHold = [launched('J1', 'build', ['001']), ended('J1', 'built'), launched('R1', 'review', ['001']), ended('R1', 'does-not-hold')];
+
+  test('is the reviewer whose review did not hold, across each of its fixes', () => {
+    expect(JobResumption.sessionOwnerJobIdOf([...reviewDidNotHold, launched('R2', 'review', ['001'])], review)).toBe('R1');
+    const secondFix = [...reviewDidNotHold, launched('R2', 'review', ['001']), ended('R2', 'does-not-hold'), launched('R3', 'review', ['001'])];
+    expect(JobResumption.sessionOwnerJobIdOf(secondFix, { ...review, id: 'R3' })).toBe('R1');
   });
 
-  test('is sent only the newest review section of the ticket', () => {
-    const body = '## Report\nx\n\n## Review 1\n\nold\n\n## Review 2\n\n- A1 does-not-hold — the example fails\n\n## Notes\nlater\n';
-    expect(JobResumption.newestReviewSectionOf(body)).toBe('## Review 2\n\n- A1 does-not-hold — the example fails');
-    expect(JobResumption.newestReviewSectionOf('## Report\nx\n')).toBe('');
+  test('is the job itself when the work went back to the builder, after an unhold, or after a review that held', () => {
+    const backToTheBuilder = [...reviewDidNotHold, ticketStarted('001'), launched('R2', 'review', ['001'])];
+    expect(JobResumption.sessionOwnerJobIdOf(backToTheBuilder, review)).toBe('R2');
+    const unheld: LogRecord = {
+      at: AT, kind: 'ticket-unheld', ticketId: '001', fields: {}
+    };
+    expect(JobResumption.sessionOwnerJobIdOf([...reviewDidNotHold, unheld, launched('R2', 'review', ['001'])], review)).toBe('R2');
+    const builtLast = [launched('J1', 'build', ['001']), ended('J1', 'built'), launched('R2', 'review', ['001'])];
+    expect(JobResumption.sessionOwnerJobIdOf(builtLast, review)).toBe('R2');
   });
 });
 
@@ -188,6 +212,7 @@ describe('the session an Airlock agent carries on', () => {
     ended('J1', 'built'),
     launched('R1', 'review', ['001']),
     ended('R1', 'does-not-hold'),
+    ticketStarted('001'),
     launched('J2', 'build', ['001']),
     ended('J2', 'built'),
     launched('R2', 'review', ['001']),
@@ -203,7 +228,7 @@ describe('the session an Airlock agent carries on', () => {
       id: 'A1', kind: 'merge-agent', role: 'builder', parentJobId: 'M1'
     });
     expect(JobResumption.sessionOwnerJobIdOf([...reviewed, launchedInAirlock('A1', 'builder')], airlockBuilder)).toBe('R2');
-    const builtLast = [...reviewed.slice(0, 6), launchedInAirlock('A1', 'reviewer')];
+    const builtLast = [...reviewed.slice(0, 7), launchedInAirlock('A1', 'reviewer')];
     expect(JobResumption.sessionOwnerJobIdOf(builtLast, airlockReviewer)).toBe('J1');
   });
 

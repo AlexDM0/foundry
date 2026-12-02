@@ -53,7 +53,6 @@ function builderReportOf(acceptanceLabels: readonly string[]): Record<string, un
     acceptance:        acceptanceLabels.map((item) => ({ item, state: 'met', evidence: `The fake agent met ${item}.` })),
     alsoFixed:         [],
     gates:             [],
-    handoff:           `The fake agent appended a line to ${FAKE_WORK_FILE_NAME} in its working folder.`,
     blockedReason:     null,
     cannotBuildReason: null,
   };
@@ -63,11 +62,8 @@ export function reviewerReportOf(acceptanceLabels: readonly string[]): Record<st
   return {
     role:       'reviewer',
     headCommit: FAKE_HEAD_PLACEHOLDER,
-    claims:     acceptanceLabels.map((item) => ({
-      item, result: 'holds', handoffContradicted: false, note: `The fake agent holds ${item}.`
-    })),
+    claims:     acceptanceLabels.map((item) => ({ item, result: 'holds', note: `The fake agent holds ${item}.` })),
     findings:   [],
-    reviewText: 'The fake agent found nothing to change.',
   };
 }
 

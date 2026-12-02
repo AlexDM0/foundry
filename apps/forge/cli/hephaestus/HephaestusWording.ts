@@ -5,6 +5,7 @@
 import { readFileSync }                                       from 'node:fs';
 import type { RedHandoffFacts }                               from '../../src/adapters/red-handoff/RedHandoffIngestion.ts';
 import { UnreadableFileProblemWordingUtil }                   from '../../src/adapters/utils/UnreadableFileProblemWordingUtil.ts';
+import type { DecisionAnswer }                                from '../../src/domain/tracker-model/@types/Decision.ts';
 import type { Incident }                                      from '../../src/domain/tracker-model/@types/Incident.ts';
 import type { Job }                                           from '../../src/domain/tracker-model/@types/Job.ts';
 import type { Pipeline, PipelineGate }                        from '../../src/domain/tracker-model/@types/Pipeline.ts';
@@ -19,7 +20,8 @@ import type {
   AirlockFacts,
   JobLaunchFacts,
   JobLaunchText,
-  ReviewFindingsFacts
+  ReviewFindingsFacts,
+  TargetCatchUpFacts
 } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
 import type { AssistantFacts }                                        from '../../src/services/hephaestus/AssistantBoot.ts';
 import type { AssistantChatFacts }                                    from '../../src/services/hephaestus/AssistantSession.ts';
@@ -280,8 +282,7 @@ function reviewerInstructionsOf(job: Readonly<Job>, ticket: LaunchTicket, facts:
 
 /**
  * The ticket's builder or reviewer resumed into the Airlock is told the conflict or the red gate on the merged tree. A fresh agent in place of a
- * session that could not resume first reads its role's instruction files, the ticket, its Handoff and Review; a resumed session read them at its own
- * launch.
+ * session that could not resume first reads its role's instruction files and the ticket; a resumed session read them at its own launch.
  */
 function airlockAgentMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts, airlock: AirlockFacts, promptFills: PromptFills): string {
   const role = job.role ?? job.kind;
@@ -299,7 +300,7 @@ function airlockAgentMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: 
       + `your branch in the worktree ${airlock.worktree}, and ran the gates on the merged tree. ${redHandoffMessageOf(airlock.redHandoff)}`;
   const reportTemplate = readFileSync(resourceFilePathOf('prompts', 'AirlockReportMessage.md'), 'utf8');
   const report = filledTemplateOf(reportTemplate, { ...promptFills, callBudget: String(airlockCallBudgetOf(role, airlock.resumesSession)) }).trim();
-  const takeoverLine = `The session of the earlier ${role} of #${ticket.id} could not be resumed, so you take over its work. Its ticket follows, with its Handoff and Review.`;
+  const takeoverLine = `The session of the earlier ${role} of #${ticket.id} could not be resumed, so you take over its work. Its ticket follows.`;
   if (airlock.resumesSession) return [task, '', report].join('\n');
   const instructions = (role === 'builder' ? builderInstructionsOf(job, ticket, facts) : reviewerInstructionsOf(job, ticket, facts, '')).trim();
   return [...(instructions === '' ? [] : [instructions, '']), takeoverLine, '', ticket.body.trim(), '', task, '', report].join('\n');
@@ -383,11 +384,11 @@ function assistantTextOf(job: Readonly<Job>, assistant: AssistantFacts, instruct
 }
 
 /**
- * The first line of a builder's session resumed because its review found a claim that does not hold, or because its branch could not be
- * brought up to the target before the reviewer: a conflicted merge, or a red gate on the merged tree, worded as a red handoff.
+ * The first line of a builder's session resumed because its branch could not be brought up to the target before the reviewer: a conflicted
+ * merge, or a red gate on the merged tree, worded as a red handoff.
  */
-function reviewFindingsMessageOf(ticketId: string, facts: Readonly<ReviewFindingsFacts>): string {
-  const handover = facts.targetCatchUp ?? null;
+function targetCatchUpMessageOf(ticketId: string, facts: Readonly<TargetCatchUpFacts>): string {
+  const { handover } = facts;
   if (handover?.kind === 'conflict') {
     return filledTemplateOf(readFileSync(resourceFilePathOf('prompts', 'TargetConflictMessage.md'), 'utf8'), {
       ticketId,
@@ -401,12 +402,32 @@ function reviewFindingsMessageOf(ticketId: string, facts: Readonly<ReviewFinding
     return `Before the review of #${ticketId}, Hephaestus merged the target's tip into your branch and ran the gates on the merged tree. `
       + redHandoffMessageOf({ ...handover.redHandoff, resume: facts.resume, resumesAllowed: facts.resumesAllowed });
   }
+  return `Your session on #${ticketId} is resumed (resume ${facts.resume} of ${facts.resumesAllowed}). Carry on with the work, commit, and end with your report again.`;
+}
+
+function findingLineOfReview(finding: Readonly<ReviewFindingsFacts['findings'][number]>): string {
+  const outcome = finding.outcome === 'fixed' ? `fixed in ${finding.commit}` : `filed as #${finding.filedTicketId.replace(/^#/, '')}`;
+  return `- ${finding.class} in ${finding.file}: ${finding.summary} (${outcome})`;
+}
+
+/**
+ * The first line of a reviewer's session resumed because its own review did not hold: the items that do not hold and its findings, from its
+ * review record. It fixes them itself; its commits pass the review's gates again.
+ */
+function reviewFixMessageOf(ticketId: string, facts: Readonly<ReviewFindingsFacts>): string {
+  const items = facts.itemsNotHolding.length === 0 ? '' : ` These Acceptance items do not hold: ${facts.itemsNotHolding.join(', ')}.`;
   return [
-    `The review of #${ticketId} found a claim that does not hold, so your session is resumed with its findings`
-    + ` (resume ${facts.resume} of ${facts.resumesAllowed}). Fix what does not hold, commit, and end with your report again.`,
-    '',
-    facts.reviewSection,
+    `Your review of #${ticketId}, round ${facts.round}, does not hold, so your session is resumed to fix it yourself`
+    + ` (resume ${facts.resume} of ${facts.resumesAllowed}).${items} Fix what does not hold, commit, and end with your review report again.`,
+    ...(facts.findings.length === 0 ? [] : ['', 'Your findings:', ...facts.findings.map(findingLineOfReview)]),
   ].join('\n');
+}
+
+/** User's answers to questions an earlier agent of the ticket asked and did not stay for, after the first message; nothing with none. */
+function outlivedAnswersLinesOf(answers: readonly DecisionAnswer[] | undefined): string {
+  const answerLines = (answers ?? []).flatMap((answer) => Object.entries(answer).map(([question, answerText]) => `Question: ${question}\nAnswer: ${answerText}`));
+  if (answerLines.length === 0) return '';
+  return `\n\nAn earlier agent of this ticket asked questions and ended before User answered them. User's answers:\n\n${answerLines.join('\n\n')}`;
 }
 
 type SessionConfinement = JobLaunchFacts['confinement'];
@@ -525,14 +546,17 @@ function launchTextOf(job: Readonly<Job>, unfilledFacts: JobLaunchFacts, promptF
   if (job.kind === 'merge-agent' && ticket !== undefined && facts.airlock !== null) {
     return { firstMessage: airlockAgentMessageOf(job, ticket, facts, facts.airlock, promptFills), roleBrief };
   }
+  const answers = outlivedAnswersLinesOf(facts.outlivedAnswers);
   if (job.kind === 'review' && ticket !== undefined) {
+    const reviewFindings = facts.reviewFindings ?? null;
+    if (reviewFindings !== null) return { firstMessage: reviewFixMessageOf(ticket.id, reviewFindings) + answers, roleBrief };
     const mergeApprovalStep = facts.mergeApprovalIsOn === true && job.target !== null ? mergeApprovalStepOf(job.target, ticket.branch) : '';
-    return { firstMessage: reviewerInstructionsOf(job, ticket, facts, mergeApprovalStep), roleBrief };
+    return { firstMessage: reviewerInstructionsOf(job, ticket, facts, mergeApprovalStep) + answers, roleBrief };
   }
   if (job.kind !== 'build' || ticket === undefined) return { firstMessage: `Job ${job.id}: work as the ${job.role ?? job.kind} on ${subject}, attempt ${job.attempt}.`, roleBrief };
-  const reviewFindings = facts.reviewFindings ?? null;
-  if (reviewFindings !== null) return { firstMessage: reviewFindingsMessageOf(ticket.id, reviewFindings), roleBrief };
-  return { firstMessage: builderInstructionsOf(job, ticket, facts), roleBrief };
+  const targetCatchUp = facts.targetCatchUp ?? null;
+  if (targetCatchUp !== null) return { firstMessage: targetCatchUpMessageOf(ticket.id, targetCatchUp) + answers, roleBrief };
+  return { firstMessage: builderInstructionsOf(job, ticket, facts) + answers, roleBrief };
 }
 
 function windDownMessage(): string {

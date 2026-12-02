@@ -129,3 +129,28 @@ test('a start classification and a resume instruction read back as stored, the s
   const firstFields = reading.verdict === 'readable' ? reading.records[0]?.fields : undefined;
   expect(Object.keys(firstFields ?? {})).toEqual(['kind', 'startOrigin']);
 });
+
+test('a stored review record whose claim still holds handoffContradicted reads back with the claim\'s item and result alone', () => {
+  const fields = {
+    round:                   1,
+    verdict:                 'released',
+    reviewStartCommit:       'abc1234',
+    fixReworkedCodeLines:    0,
+    rebaseReworkedCodeLines: 0,
+    totalReworkedCodeLines:  0,
+    builderChangedFiles:     1,
+    builderInsertions:       1,
+    builderDeletions:        0,
+    findings:                [],
+  } as const;
+  const storedLine = JSON.stringify({
+    at: STARTED_AT, kind: 'review-recorded', taskId: 4, ticketId: '003', fields: { ...fields, claims: [{ item: 'A1', result: 'holds', handoffContradicted: false }] }
+  });
+  const recorded: LogRecord = {
+    at: STARTED_AT, kind: 'review-recorded', taskId: 4, ticketId: '003', fields: { ...fields, claims: [{ item: 'A1', result: 'holds' }] }
+  };
+  const { reading } = readBack('log-claim-handoff-contradicted', `${storedLine}\n`);
+  expect(reading).toEqual({ verdict: 'readable', records: [recorded] });
+  const claim = reading.verdict === 'readable' && reading.records[0]?.kind === 'review-recorded' ? reading.records[0].fields.claims[0] : undefined;
+  expect(Object.keys(claim ?? {})).toEqual(['item', 'result']);
+});

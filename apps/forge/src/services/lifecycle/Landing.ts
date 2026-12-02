@@ -5,6 +5,8 @@
  */
 import { RepositoryLandings, type RepositoryLandingFiles } from '../../adapters/repository-landings/RepositoryLandings.ts';
 import { TicketAcceptanceUtil }                            from '../../adapters/tickets/utils/TicketAcceptanceUtil.ts';
+import type { LogRecord }                                  from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { ReviewClaim }                                from '../../domain/tracker-model/@types/ReviewRecord.ts';
 import type { Ticket }                                     from '../../domain/tracker-model/@types/Ticket.ts';
 import type { Board }                                      from '../../domain/tracker-model/Board.ts';
 import { TicketDocumentReadingUtil }                       from '../../domain/tracker-model/utils/TicketDocumentReadingUtil.ts';
@@ -201,24 +203,34 @@ function sharedRepositoryLandingOf(
   };
 }
 
-/** The documents records a landing reads a ticket's Acceptance from; a board without them reads every Acceptance from the body. */
-export type TicketDocumentRecords = Pick<Board, 'ticketDocumentRecordOf'>;
+/**
+ * What a landing reads a ticket's Acceptance from: its documents records, where a board without them reads every Acceptance from the body,
+ * and the log, whose newest review record of the ticket accounts for each item.
+ */
+export type TicketLandingReadings = Pick<Board, 'ticketDocumentRecordOf' | 'logRecordsSoFar'>;
 
 /** The text whose first `## Acceptance` holds the items: a ticket with documents takes them from its approved spec, before its body. */
-function acceptanceTextOf(ticket: Readonly<Ticket>, documentRecords: TicketDocumentRecords | null): string {
-  const loadedRecord = documentRecords?.ticketDocumentRecordOf(ticket.frontmatter.id) ?? null;
+function acceptanceTextOf(ticket: Readonly<Ticket>, readings: TicketLandingReadings): string {
+  const loadedRecord = readings.ticketDocumentRecordOf(ticket.frontmatter.id);
   const specText     = loadedRecord === null ? null : TicketDocumentReadingUtil.approvedHeadOf(loadedRecord, 'spec')?.text ?? '';
   return specText === null ? ticket.body : `${specText}\n\n${ticket.body}`;
 }
 
+/** The claims of the ticket's newest review record; none for a ticket no review was recorded for. */
+function newestReviewClaimsOf(logRecords: readonly LogRecord[], ticketId: string): readonly ReviewClaim[] {
+  const newest = logRecords.findLast((record) => record.kind === 'review-recorded' && record.ticketId === ticketId);
+  return newest?.kind === 'review-recorded' ? newest.fields.claims : [];
+}
+
 /**
- * The ticket-level check a landing makes before git moves: the Acceptance, each ticket on its own. A ticket with documents has its items
- * in its spec and its review's lines in its body.
+ * The ticket-level check a landing makes before git moves: the Acceptance, each ticket on its own, each item accounted for by the claims
+ * of the ticket's newest review record. A ticket with documents has its items in its spec; a granted waiver is read from the body.
  */
-function ticketRefusalOf(tickets: readonly Readonly<Ticket>[], documentRecords: TicketDocumentRecords | null = null): LandingVerdict | null {
+function ticketRefusalOf(tickets: readonly Readonly<Ticket>[], readings: TicketLandingReadings): LandingVerdict | null {
+  const logRecords = readings.logRecordsSoFar();
   for (const ticket of tickets) {
     const ticketId = ticket.frontmatter.id;
-    switch (TicketAcceptanceUtil.acceptanceVerdictOf(acceptanceTextOf(ticket, documentRecords)).verdict) {
+    switch (TicketAcceptanceUtil.acceptanceVerdictOf(acceptanceTextOf(ticket, readings), newestReviewClaimsOf(logRecords, ticketId)).verdict) {
       case 'accounted-for':
         continue;
       case 'unnumbered':

@@ -1,11 +1,10 @@
 /**
- * The by-hand ticket kinds over the Board fixtures. What matters: each kind changes the Board exactly as the `ticket` verb's own Board calls
- * did, so a twin board given those calls ends equal in its tickets, its rows, its answer and its log; a reference that names no ticket leaves
- * as the wordless `no-readable-ticket` with nothing changed; `ticket-reopen` keeps the legality matrix and `ticket-status-set` skips it.
+ * The by-hand ticket kinds over the Board fixtures: each changes the Board as the `ticket` verb's own Board calls did; a reference naming no
+ * ticket leaves as the wordless `no-readable-ticket`; `ticket-reopen` keeps the legality matrix and `ticket-status-set` skips it; a
+ * re-review's bar takes its round from the log, past Hephaestus's count and every recorded round, never from the ticket's body.
  */
 import { describe, expect, test } from 'bun:test';
 
-import { TicketBodyUtil }      from '../../adapters/utils/TicketBodyUtil.ts';
 import type { Board }          from '../../domain/tracker-model/Board.ts';
 import type { ControlCommand } from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }    from '../../shared/OperationRefusal.ts';
@@ -107,8 +106,7 @@ const TWIN_CASES: readonly TwinCase[] = [
     command:       { kind: 'ticket-rereview', ticketReference: '4', reviewBar: { owner: 'Alex Example', note: 'Second look' } },
     verbBoardCall: (board) => {
       const rereview = board.rereviewTicket('004', CHANGED_AT);
-      const round    = TicketBodyUtil.nextReviewRoundOf(rereview.ticket.body);
-      return { rereview, startedReviewBar: board.startReviewBar('004', { round, owner: 'Alex Example', note: 'Second look' }, CHANGED_AT) };
+      return { rereview, startedReviewBar: board.startReviewBar('004', { round: 2, owner: 'Alex Example', note: 'Second look' }, CHANGED_AT) };
     },
   },
   {
@@ -149,6 +147,20 @@ describe('the by-hand ticket kinds', () => {
     expect(applied.board.tickets()).toEqual(byVerb.board.tickets());
     expect(applied.board.tasks()).toEqual(byVerb.board.tasks());
     expect(applied.records).toEqual(byVerb.records);
+  });
+
+  test('ticket-rereview after two reviews whose rounds were granted starts its bar on round 4, the re-review counting as one', () => {
+    const fixture = storefrontFixture();
+    for (const round of [1, 2]) {
+      const review = fixture.board.launchJob({
+        kind: 'review', role: 'reviewer', ticketIds: ['004'], parentJobId: null, attempt: round, target: 'main'
+      }, CHANGED_AT);
+      fixture.board.endJob(review.job.id, { outcome: 'round-granted' }, CHANGED_AT);
+    }
+
+    const result = appliedTo(fixture, { kind: 'ticket-rereview', ticketReference: '4', reviewBar: { owner: 'Alex Example', note: 'Third look' } });
+
+    expect(result).toMatchObject({ startedReviewBar: { bar: { reviewBarRound: 4 } } });
   });
 
   test('ticket-introduced-by with no cause clears the one named', () => {

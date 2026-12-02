@@ -156,8 +156,12 @@ The cut of stage 2 into packages, with their worktrees, files, lines and merge o
   rewinding parked (decision 154). Its three questions for User are answered as decisions 176, 181 and 182.
 - 2.B The storage port and the adapter on files: built on `claude/forge-context-pipeline-eb2941-2-B`, ready to merge
   first in group 1; lines to 2.F and 2.D, and `lines/2-B-unowned.md` for `architecture/ImportDirection.spec.ts`.
-- 2.F Forge's own steps deliver and receive, the frozen ticket: open; group 1, cut from C2, merges after 2.B. The
-  delivered documents, a run's context, the request and the waiver in `meta.json` pass to 2.D (cut section 5).
+- 2.F Forge's own steps deliver and receive, the frozen ticket: built on its branch; group 1, cut from C2, merges after
+  2.B. No hand-over and no review account, the reviewer fixes its own review, the landing accounts from the review
+  record, answers stay in the log and reach the next agent of the step that asked; showing them on the ticket is open,
+  proposed for 2.G and 2.H (`lines/2-F-unowned.md` item 5); lines to 2.D, 2.E and for unowned files. It took 2.B's
+  lines when S2-B came in. The delivered documents, a run's context, the request and the waiver in `meta.json` pass to
+  2.D (cut section 5).
 - 2.D Artifacts in the model: open; group 2, alone, cut from S2-F.
 - 2.C The board's artifacts, `forge/`: open; group 3, cut from S2-D, merges first; effort high.
 - 2.G Contract and Gaia's server: open; group 3, cut from S2-D, merges after 2.C.

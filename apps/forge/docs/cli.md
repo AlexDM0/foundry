@@ -63,7 +63,7 @@ Look a command up by its first word, or a stored file by its name.
   job](#a-review-job), [The Assistant](#the-assistant), [Under a job: the Hatch](#under-a-job-the-hatch)
 - [Platforms](#platforms)
 - [Exit codes](#exit-codes)
-- [The Handoff and the token column](#the-handoff-and-the-token-column)
+- [The token column](#the-token-column)
 - [The dashboard](#the-dashboard)
 - [Files on disk](#files-on-disk), by the table above
 - [Ticket moves and their rows](#ticket-moves-and-their-rows)
@@ -530,8 +530,9 @@ Each `task` verb is named for the status it moves to: `start` to in-progress, `p
 - `--ticket` links the row to a ticket that has no row of its own, and `--force` moves that link off the row that holds
   it.
 - `--review-of` marks the row as a review round of that ticket, drawn directly above the ticket's own row, latest round
-  first. It also stores the bar's round as `reviewBarRound`, the ticket's bare `## Review` headings plus one, a
-  code-written `## Review <n>` not counting. A ticket that does not exist is refused at exit 1.
+  first. It also stores the bar's round as `reviewBarRound`, read from the log: one past the rounds since the ticket
+  last went into review, each granted round of a review job and each `ticket rereview` counting one, and one past the
+  highest round a review recorded since then. A ticket that does not exist is refused at exit 1.
 - A row filed without `--review-of` is no review bar, whatever its name.
 
 ### Tickets
@@ -565,7 +566,7 @@ model and effort are stored and shown, and no launch reads them.
 | `ticket abandon\|reopen <id> [--branch <b>] [--commit <sha>] [--reason <text>] [--tokens <n>] [--at <when>]` | Move a ticket and its row together, stamping both; Hephaestus makes every other lifecycle move. `abandon` requires `--reason`; `reopen` clears the stamps and returns the row to committed. [The rules](#ticket-abandonreopen) are below. |
 | `ticket status <id> <status> [...same options]` | The same move as `ticket abandon\|reopen`, naming the target status directly (committed, in-progress, in-review, reviewed, delivered or abandoned) with the same options. The documented way to make a move the verbs refuse: it skips the matrix, but never moves a ticket into `draft` (`move-to-draft`) or a draft ticket anywhere but `abandoned` (`move-of-a-draft`). |
 | `ticket deliver <id> --by-hand [--branch <b>] [--commit <sha>] [--at <when>] [--json]` | The one record-only lifecycle verb: records as delivered a ticket User finished and landed outside Hephaestus, from any status but draft, in one hold, merging, landing and spawning nothing; it logs `ticket-delivered` with `byHand: true`. Refused at exit 1, writing nothing, while a Hephaestus's Hephaestus lock is live (`hephaestus-owns-the-lifecycle`, naming its URL) and while a job of the ticket is live (`ticket-has-live-job`), both judged inside the hold. Never relayed. On a live board a client sends the control command `ticket-deliver-by-hand`, which Hephaestus applies in its own hold, refused `ticket-has-live-job` the same way. |
-| `ticket rereview <id> --start-review [--owner <who>] [--note <text>] [--at <when>]` | The next review round and the reviewer's in-progress bar (`Review <N> #<id> — <title>`, its `reviewOf` the ticket, N the bare `## Review` headings plus one, stored on the bar as `reviewBarRound`) in one lock hold, closing any bar of the round before. `--owner` and `--note` name the bar, and are refused without the flag. |
+| `ticket rereview <id> --start-review [--owner <who>] [--note <text>] [--at <when>]` | The next review round and the reviewer's in-progress bar (`Review <N> #<id> — <title>`, its `reviewOf` the ticket, N the round the log gives, this re-review counting one, stored on the bar as `reviewBarRound`) in one lock hold, closing any bar of the round before. `--owner` and `--note` name the bar, and are refused without the flag. |
 | `ticket rereview <id> [--at <when>]` | Send a ticket already in review round again, for a fresh reviewer: the ticket stays in-review and only its `updated` moves, while its row goes one review round up, from 2, and the log says which round. The one verb legal on the status the ticket already has, and refused from every other. It takes no `--tokens`: the row's figure is the builder's, and a review round has its own row. |
 
 #### `ticket add`
@@ -1350,7 +1351,6 @@ Each table prints these figures per group. "Review passes" is the printed label 
 | `escaped bugs per delivered, serious`, `escaped bugs per delivered, clean` | `escapedBugsPerDeliveredTicket`, under the same two keys | Escaped bugs per delivered ticket. |
 | `tickets filed from reviews` | `ticketsFiledFromReviewsCount` | The tickets whose `foundInReview` names the ticket. |
 | `claims` | `claimCount` | Claims over the recorded review rounds. |
-| `claims contradicting the handoff` | `handoffContradictedClaimCount`, `handoffContradictedShare` | The share of claims whose `handoffContradicted` is true, a percentage in the text. |
 | `fix lines per ticket` | `fixLines`, `fixLinesPerTicket` | The recorded review rounds' `fixReworkedCodeLines`, summed and divided by the tickets. |
 | `rebase lines per ticket` | `rebaseLines`, `rebaseLinesPerTicket` | The recorded review rounds' `rebaseReworkedCodeLines`, summed and divided by the tickets. |
 
@@ -1621,7 +1621,7 @@ refused `worktree-repair-failed`. Without `--incident` it takes the ticket's one
 | `document effect <version> [--json]` | A spec or plan agent asks what a version of its document names in the main line's tree; only under its own job. The reading reaches it as a message from the board. |
 | `await [--json] [--after <n>]` | Wait until the log holds a `decision-opened` or `incident-escalated` record past position `<n>` (the log's length at the start when absent; positions count from 1), then print them and stop. `--json` prints `{after, position, records}`, each record with its `position`; the next wait is `await --after <position>`. A stop signal ends the wait with nothing printed. Read-only, no lock. |
 | `incidents [--json]` | The open incidents for the [Assistant](glossary.md#assistant), read from `progress.json` (no lock, nothing written), in opening order, each with its facts, the moves its kind allows and its default. `--json` prints `{incidents}` as `progress.json` stores them. |
-| `incident answer <I> -- <text> [--json]` | Answer a `system-question` or `malformed-ticket` (`incident-not-a-question` for another kind): logged `incident-handled` and `incident-answered` with the question's request, which joins the waiting job's `answeredRequestIds`, and the job moves to `running` once nothing else it asked is open. The answer does not reach the session. A `malformed-ticket`'s answer, or one no job waits on, is also written under the ticket's `## Questions`. |
+| `incident answer <I> -- <text> [--json]` | Answer a `system-question` or `malformed-ticket` (`incident-not-a-question` for another kind): logged `incident-handled` and `incident-answered` with the question's request, which joins the waiting job's `answeredRequestIds`, and the job moves to `running` once nothing else it asked is open. The answer does not reach the session. One whose build or review job ended before it stays in the log and reaches the ticket's next job of that kind in its first message; nothing is written into the ticket. |
 | `incident note <I> -- <text> [--json]` | Record a finding under the incident, logged `incident-noted`; the incident stays open. |
 | `incident escalate <I> [--json]` | Close the incident and put exactly the agent's questions to User as an `agent-question` decision on the same tickets, job and request, logged `incident-escalated`; one carrying no questions is refused `decision-without-questions`. Every move naming an incident, here or through `--incident`, is refused (`incident-move-not-allowed`, `incident-target-mismatch`) unless the incident is open, its kind's row of `ALLOWED_MOVES_BY_INCIDENT_KIND` allows the move, and a `job fresh`, `job message` or `ticket park` names the incident's own job or a ticket it lists, and marks it handled in the same hold. |
 
@@ -1641,8 +1641,9 @@ request id joins the asking job's `answeredRequestIds`, and a job waiting on tha
 Hephaestus then delivers it. A live session still holding the request gets the answer line the agent adapter writes,
 through Talos, when the agent takes live answers (Claude Code's `control_response` allow with `updatedInput.answers`); a
 resumed session takes it as its first user line. A question whose ticket job ended `replaced` or `stopped` was held on
-its ticket `awaiting answer (E<n>)`: the answer goes under the ticket's `## Questions` and lifts the hold. `--json`
-prints `{decisionId, answer}`.
+its ticket `awaiting answer (E<n>)`: the answer lifts the hold and stays in the log; a build or review job's answer
+reaches the ticket's next job of that kind in its first message; nothing is written into the ticket. `--json` prints
+`{decisionId, answer}`.
 
 #### `question options`
 
@@ -1900,10 +1901,12 @@ and `gating`, one state to a [Pass](glossary.md#pass). Hephaestus adds `<worktre
 `ticket-<id>`, forked off the main line, or off the track branch for a ticket on a [track](#tracks), and for a
 track-merge ticket merges the main line's tip in (the line merge). It runs the install line, and launches the
 [builder](glossary.md#builder) with the ticket and every gate it must pass. A builder ends by reporting; it never edits
-its ticket file.
+its ticket file, and its report carries no hand-over: forge needs none.
 
-[Customs](glossary.md#customs) verifies the report, the gates run, and when they pass Hephaestus replaces the ticket's
-`## Handoff` with the report's handoff and Acceptance evidence and moves the ticket `in-review`.
+[Customs](glossary.md#customs) verifies the report, the gates run, and when they pass Hephaestus moves the ticket
+`in-review`. Nothing is written into the ticket: past its own step a ticket is frozen. User's answer to a question
+that outlived its build or review job stays in the log, and the ticket's next job of that kind is told it in its first
+message.
 
 | what happens | what shows | moves for User or the Assistant |
 | --- | --- | --- |
@@ -1968,7 +1971,7 @@ branch back at its own tip. With `airlock.reReview` absent no conflict re-review
 | the conflict re-review leaves a claim `does-not-hold` or `waiver-proposed`, or its HEAD is not the one it reports or does not descend from the resolution | the merge aborts, the Airlock slot frees (cause `re-review-failed`; `no-report` for an invalid report) and the `merge-refused` decision opens | answer the decision |
 | the merged tree fails its gate | the same agent is resumed with the red handoff message, the conflict re-reviewer after a re-review, on the red handoff ladder (`RED_HANDOFF_RESUMES_BEFORE_PARKING`, `RED_HANDOFF_RESUME_CALL_BUDGET`) | none |
 | the merged tree still fails its gate after the resumes | the merge aborts, the Airlock slot frees and the ticket parks `parked:merge-gate-red` with a `parked` decision | answer the decision |
-| the agent's session cannot be resumed | a fresh agent of the same role starts on the same worktree with the ticket's Handoff and Review, as the same attempt | none |
+| the agent's session cannot be resumed | a fresh agent of the same role starts on the same worktree with its instructions and the ticket, as the same attempt | none |
 | a merge-to-main ticket's branch lacks its track's tip | the merge is refused `merge-behind-track`, the Airlock slot frees and the `merge-refused` decision opens | answer the decision |
 | a merged tree's gate cannot run | incident `gate-cannot-run`; the Airlock slot waits | `gate retry`, `worktree repair`, `ticket park` |
 | a merged tree's line is refused because confinement is `unavailable` | incident `sandbox-unavailable`; the Airlock slot waits | `gate retry`, `ticket park` |
@@ -2026,14 +2029,14 @@ detached HEAD and the landing of a job ended `committed`.
 With `approvals.merge` on (`gate approval merge on`), a green review of a ticket that lands on the main line does not
 queue at once; a ticket that lands on a track queues as with approval off. The review job moves
 to `merging-main`: Hephaestus brings the ticket's worktree up to the target's tip before User reviews the code. With
-no review phase, a green build does the same, before its Handoff is written and its ticket moves `in-review`. Each
+no review phase, a green build does the same, before its ticket moves `in-review`. Each
 round of `merging-main` is one child instance of the job, and keeps its files in the job folder suffixed like a gate
 folder (`-<instance>` past the first). The reviewer prompt still tells the reviewer to merge the target into the branch
 as the last step of its review, so `merging-main` finds the branch up to date unless the target moved since.
 
 | the round | what Hephaestus does |
 | --- | --- |
-| the worktree holds the target's tip and its green is current in the job's phase | the job ends (`reviewed`, or `built` with its Handoff), the ticket is marked `mergeQueued` and waits for User's Merge |
+| the worktree holds the target's tip and its green is current in the job's phase | the job ends (`reviewed`, or `built`), the ticket is marked `mergeQueued` and waits for User's Merge |
 | the worktree lacks the tip | it records both tips (`main-merge.json`, `{ "version": 1, startTip, mergedTip }`; unreadable, it opens `system-file-unreadable` and merges nothing) and merges the tip in with every hook off, in a line Talos runs in a child folder of its own (`main-merge`), as the merge before review does |
 | the merge is clean, or the worktree holds the tip on a tree whose green is not current | it gates the tree with the job's phase's gates, `review`, or `build` with no review phase (`main-gate-run.json`); green ends the job and queues the ticket |
 | a gate is red | a red handoff: the job's own session resumes, the reviewer, or with no review phase the builder |
@@ -2073,8 +2076,9 @@ a gated build queues to merge at once and lands on its gates alone.
 
 A review job starts a [review bar](glossary.md#review-bar), reuses the ticket's worktree, and moves through the same
 states as a build job. Once verified and gated, Hephaestus counts the rework, commits
-`Review round <n> of #<id>: no changes` when the reviewer committed nothing, appends `## Review <n>` and takes the
-[round verdict](glossary.md#round-verdict).
+`Review round <n> of #<id>: no changes` when the reviewer committed nothing, logs the review's record with its claims
+and findings (`review-recorded`), and takes the [round verdict](glossary.md#round-verdict). Nothing is written into the
+ticket: a reviewer's report carries no account of its review.
 
 Before the reviewer starts, the review job brings the branch up to its target. Once the install line passed, Hephaestus
 reads the target's tip and checks that the branch holds it. A branch that holds it starts its reviewer with no merge and
@@ -2100,10 +2104,10 @@ threshold; from round 3 on, the findings must also converge.
 
 | the review | what Hephaestus does |
 | --- | --- |
-| claims an item `does-not-hold` | the job ends `does-not-hold` and the ticket goes `in-progress`: a resume of the builder when its build was `built`, counted with its red handoffs, otherwise a failed pass |
+| claims an item `does-not-hold` | the job ends `does-not-hold` and the ticket stays `in-review`: the next review job of the round carries on the same reviewer's session, told the items that do not hold and the findings of its review record, and fixes them itself; its commits pass the review's gates again, and a fix over the threshold gets a fresh reviewer one round on by the same round rules as any review: from round 3 on only when the findings also converge, else it passes on with the `rounds-not-converging` notice. No builder is resumed. Each such return counts with the reviewer's red handoffs, so the return past the last resume parks the ticket `red-resumes-spent`; an unhold gives the reviewer a fresh count of both |
 | reworked over the threshold and the round verdict grants another round | the job ends `round-granted`, and a fresh reviewer runs one round on as a `re-reviewer` |
 | reworked over the threshold and was refused another round | it passes on; the ticket shows the `rounds-not-converging` notice |
-| claims an item `waiver-proposed` | the `waiver` decision opens, the job waits `awaiting-answer`, and the ticket leaves the merge queue, held. The answer is only recorded, so it is taken with Hephaestus down too; Hephaestus's next pass acts on it. An answer that starts with `refuse` ends the job `does-not-hold` (cause `waiver-refused`) and the ticket goes `in-progress`, as for a claim that does not hold. Any other answer writes each proposed item `A<n>. Waived: <reason>` in the ticket's Acceptance, ends the job `reviewed` and marks the ticket `mergeQueued` while its green is current on the worktree's HEAD tree, else it waits unqueued for a fresh review. Proposals stored in `<data>/jobs/<J>/waiver-proposals.json` (`{ "version": 1, "proposals": [{ "item", "reason" }] }`) that are missing waive nothing: the job ends `does-not-hold` (cause `waiver-proposals-unreadable`). Proposals that cannot be read waive nothing either: `system-file-unreadable` opens on the review job, which keeps waiting and is not acted on while the incident stands |
+| claims an item `waiver-proposed` | the `waiver` decision opens, the job waits `awaiting-answer`, and the ticket leaves the merge queue, held. The answer is only recorded, so it is taken with Hephaestus down too; Hephaestus's next pass acts on it. An answer that starts with `refuse` ends the job `does-not-hold` (cause `waiver-refused`) and the ticket stays `in-review`, as for a claim that does not hold. Any other answer writes each proposed item `A<n>. Waived: <reason>` in the ticket's Acceptance, ends the job `reviewed` and marks the ticket `mergeQueued` while its green is current on the worktree's HEAD tree, else it waits unqueued for a fresh review. Proposals stored in `<data>/jobs/<J>/waiver-proposals.json` (`{ "version": 1, "proposals": [{ "item", "reason" }] }`) that are missing waive nothing: the job ends `does-not-hold` (cause `waiver-proposals-unreadable`). Proposals that cannot be read waive nothing either: `system-file-unreadable` opens on the review job, which keeps waiting and is not acted on while the incident stands |
 | otherwise | the job ends `reviewed`, the ticket is marked `mergeQueued` and `merge-queued` is logged with its target; with merge approval on, the job first moves to `merging-main` and ends there ([Merge approval](#merge-approval)) |
 
 Review done is `mergeQueued`. Hephaestus sets it only when the last job's report cleared Customs and the row's
@@ -2223,11 +2227,7 @@ the owner's macOS and Linux machines only; it is no part of the product.
 
 Check the code rather than the wording.
 
-## The Handoff and the token column
-
-A ticket's body ends with a [Handoff](glossary.md#handoff) section. Under Hephaestus it is code's: written from the
-builder's verified report once its gate passes. The review round and whoever picks the work up next read it instead of
-re-deriving it from the diff.
+## The token column
 
 Every row carries a token count, shown beside the bar. Hephaestus credits a job's tokens to its tickets' rows when it
 ends, logging one `agent-stopped` record; `GET /api/state` carries a running job's figure. `--tokens` on a task or

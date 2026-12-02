@@ -181,7 +181,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
     expect(gitCalls.distinctCalls()).toEqual(frozenCalls[flowName] ?? []);
   });
 
-  test('prepares, installs, launches, verifies, gates, writes the Handoff, finishes the ticket and gets a review job launched', async () => {
+  test('prepares, installs, launches, verifies, gates, finishes the ticket with nothing written into it and gets a review job launched', async () => {
     await run(['gate', 'add', 'checks', '--', 'true']);
     await run(['gate', 'prepare', 'install', '--', 'true']);
     await setReviewPhase('Security pass', { model: 'sonnet', effort: 'high' });
@@ -200,9 +200,8 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
     expect(buildJobEnding()).toMatchObject({ outcome: 'built' });
     expect(storedProgressOf(buildCase.repositoryDirectory).jobs?.find((job) => job.kind === 'review')).toMatchObject({ role: 'reviewer', attempt: 1, ticketIds: ['001'] });
     expect(ticketText()).toMatch(/^status: "in-review"$/m);
-    expect(ticketText()).toContain('## Handoff\n\nExample handoff by Alex Example: the example holds.\n\n- A1 — Example spec proves it\n- A2 — Example probe\n\n## Brief\n');
-    expect(ticketText().match(/^## Handoff$/gm)).toHaveLength(1);
-    expect(ticketText()).not.toContain('Filled in by the agent');
+    expect(ticketText()).not.toContain('Example spec proves it');
+    expect(ticketText()).not.toContain('Example probe');
 
     const recordedWorktree = join(RECORDED_FLOW_PLACEHOLDERS.REPOSITORY, WORKTREES_FOLDER, RECORDED_FLOW_TICKET_BRANCH);
     expect(recordedGit.flowCalls()).toContainEqual(['worktree', 'add', '-b', RECORDED_FLOW_TICKET_BRANCH, recordedWorktree, RECORDED_FLOW_MAIN_LINE]);

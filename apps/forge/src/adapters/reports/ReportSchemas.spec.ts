@@ -1,6 +1,7 @@
 /**
  * One table of reports, each with the verdict its schema gives; the validator and the draft-07 document are one source, so it holds both.
- * The cases that matter are the shapes the design removed or constrained.
+ * The cases that matter are the shapes the design removed or constrained: a hand-over and a review account among them, which a report
+ * holding either is refused for as for any field its schema does not know.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -22,7 +23,6 @@ const BUILT = {
   acceptance:        [{ item: 'A1', state: 'met', evidence: 'cli/Main.spec.ts › relays' }],
   alsoFixed:         [],
   gates:             [{ name: 'tests', commit: HEAD }],
-  handoff:           'Done.',
   blockedReason:     null,
   cannotBuildReason: null,
 };
@@ -34,13 +34,10 @@ const FINDING = {
 const REVIEWED = {
   role:       'reviewer',
   headCommit: HEAD,
-  claims:     [{
-    item: 'A1', result: 'holds', handoffContradicted: false, note: 'Watched it fail.'
-  }],
-  findings: [{ ...FINDING, outcome: 'fixed', commit: HEAD }, {
+  claims:     [{ item: 'A1', result: 'holds', note: 'Watched it fail.' }],
+  findings:   [{ ...FINDING, outcome: 'fixed', commit: HEAD }, {
     ...FINDING, outcome: 'filed', filedTicketId: null, hatchRequestId: '5f0c'
   }],
-  reviewText: 'Holds.',
 };
 
 const RESOLVED = {
@@ -73,9 +70,7 @@ const REPORT_TABLE: ReadonlyArray<[name: string, schema: JsonSchema, report: unk
   ['a reviewer report with a fixed and a queued filed finding', REVIEWER_REPORT_SCHEMA, REVIEWED, true],
   ['a claim naming its item by its text rather than its label', REVIEWER_REPORT_SCHEMA, {
     ...REVIEWED,
-    claims: [{
-      item: 'A1. The palette names a colour.', result: 'holds', handoffContradicted: false, note: ''
-    }]
+    claims: [{ item: 'A1. The palette names a colour.', result: 'holds', note: '' }]
   }, false],
   ['a filed finding naming its ticket', REVIEWER_REPORT_SCHEMA, {
     ...REVIEWED,
@@ -91,11 +86,17 @@ const REPORT_TABLE: ReadonlyArray<[name: string, schema: JsonSchema, report: unk
   }, false],
   ['a file-ticket finding', REVIEWER_REPORT_SCHEMA, { ...REVIEWED, findings: [{ ...FINDING, outcome: 'file-ticket' }] }, false],
   ['a reviewer report with a verdict', REVIEWER_REPORT_SCHEMA, { ...REVIEWED, verdict: 'released' }, false],
-  ['a claim result outside the vocabulary', REVIEWER_REPORT_SCHEMA, {
+  ['a builder report with a hand-over', BUILDER_REPORT_SCHEMA, { ...BUILT, handoff: 'Done.' }, false],
+  ['a reviewer report with an account of its review', REVIEWER_REPORT_SCHEMA, { ...REVIEWED, reviewText: 'Holds.' }, false],
+  ['a claim marked as contradicting a hand-over', REVIEWER_REPORT_SCHEMA, {
     ...REVIEWED,
     claims: [{
-      item: 'A1', result: 'maybe', handoffContradicted: false, note: ''
+      item: 'A1', result: 'holds', handoffContradicted: false, note: ''
     }]
+  }, false],
+  ['a claim result outside the vocabulary', REVIEWER_REPORT_SCHEMA, {
+    ...REVIEWED,
+    claims: [{ item: 'A1', result: 'maybe', note: '' }]
   }, false],
   ['a resolved Airlock agent report', AIRLOCK_AGENT_REPORT_SCHEMA, RESOLVED, true],
   ['a builder in the Airlock that cannot resolve a malformed ticket', AIRLOCK_AGENT_REPORT_SCHEMA, {

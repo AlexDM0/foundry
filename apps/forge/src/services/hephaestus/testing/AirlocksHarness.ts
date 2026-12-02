@@ -39,8 +39,26 @@ export const HARNESS_AT = '2026-10-28T10:00:00+01:00';
 /** The tracker a harness beside its siblings lands as. */
 export const HARNESS_TRACKER_ID = 'tracker-example-forge';
 
-/** Every Acceptance item accounted for, so a landing's ticket checks pass unless a spec says otherwise. */
-export const ACCOUNTED_BODY = '## Acceptance\n\nA1. Example cart totals add up.\n\n## Review\n\n- A1 holds — Example probe.\n';
+/** One Acceptance item, which the harness's recorded review accounts for, so a landing's ticket checks pass unless a spec says otherwise. */
+export const ACCOUNTED_BODY = '## Acceptance\n\nA1. Example cart totals add up.\n';
+
+/** A review of the ticket that holds its one item, recorded on a review bar the harness then closes, so the landing reads it from the log. */
+function recordAccountingReview(board: Board, ticketId: string): void {
+  const started = board.startReviewBar(ticketId, { round: 1, owner: 'Alex Example' }, HARNESS_AT);
+  board.recordReview(ticketId, {
+    verdict:                 'released',
+    reviewStartCommit:       RECORDED_AIRLOCK_IDS.TICKET_TIP,
+    fixReworkedCodeLines:    0,
+    rebaseReworkedCodeLines: 0,
+    totalReworkedCodeLines:  0,
+    builderChangedFiles:     1,
+    builderInsertions:       1,
+    builderDeletions:        0,
+    claims:                  [{ item: 'A1', result: 'holds' }],
+    findings:                [],
+  }, HARNESS_AT);
+  board.moveTask(started.bar.id, 'delivered', { movesAnyway: true }, HARNESS_AT);
+}
 
 export interface HarnessTicket {
   id:          string;
@@ -189,6 +207,7 @@ export function createRecordedAirlocksHarness(
       body: ticket.body ?? ACCOUNTED_BODY,
     })),
   });
+  for (const ticket of tickets.filter((each) => each.body === undefined)) recordAccountingReview(board, ticket.id);
   for (const ticket of tickets.filter((each) => each.status === undefined)) {
     queueOnCurrentGreen(board, ticket.id, landingTargetOf(ticket), HARNESS_AT, branchTreeOf(ticket.id));
   }

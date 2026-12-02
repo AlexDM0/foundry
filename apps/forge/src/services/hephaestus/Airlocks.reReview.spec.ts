@@ -34,15 +34,23 @@ afterEach(() => {
   harness = null;
 });
 
+const REFUSING_FINDING = {
+  class:          'acceptance-gap',
+  severity:       'acceptance-fails',
+  file:           'src/Basket.ts',
+  summary:        'The total drops a line.',
+  evidence:       'probe',
+  outcome:        'filed',
+  filedTicketId:  '014',
+  hatchRequestId: null,
+} as const;
+
 function reReviewReport(result: 'holds' | 'does-not-hold'): Record<string, unknown> {
   return {
     role:       'reviewer',
     headCommit: MERGED_TIP,
-    claims:     [{
-      item: 'A1', result, handoffContradicted: false, note: ''
-    }],
-    findings:   [],
-    reviewText: 'Example re-review of the resolution.',
+    claims:     [{ item: 'A1', result, note: '' }],
+    findings:   result === 'holds' ? [] : [REFUSING_FINDING],
   };
 }
 
@@ -99,7 +107,7 @@ describeWhenGitIsRecorded('a resolution above the merge train\'s threshold', () 
     expect(harness.mergeAgent()).toMatchObject({ role: 'conflict-re-reviewer' });
   });
 
-  test('refuses the merge with cause re-review-failed when a claim still does not hold after the re-review', async () => {
+  test('refuses the merge with cause re-review-failed when a claim still does not hold, naming the item and the findings of the review', async () => {
     harness = reviewedHarness();
     await resolved(harness, EXAMPLE_THRESHOLD_LINES + 1);
     recordedGit.answerFrom([
@@ -111,6 +119,7 @@ describeWhenGitIsRecorded('a resolution above the merge train\'s threshold', () 
 
     expect(harness.board.airlockHolderOf('main')).toBeUndefined();
     expect(harness.board.decisions().map((decision) => [decision.kind, decision.ticketIds])).toEqual([['merge-refused', ['001']]]);
+    expect(harness.board.decisions()[0]?.context).toContain('Does not hold: A1\n\nFindings:\n- acceptance-gap in src/Basket.ts: The total drops a line.');
     expect(endedCausesOf(harness)).toContain('re-review-failed');
     expect(harness.gatedTrees).toEqual([]);
   });

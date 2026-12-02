@@ -161,13 +161,13 @@ describe('the tokens', () => {
     expect(report.all.reviewTokensPerSeriousFinding).toBe(300);
   });
 
-  test('per serious finding, escaped bugs per delivered ticket and the contradicted share are null over nothing', () => {
+  test('per serious finding, and escaped bugs per delivered ticket are null over nothing', () => {
     const { board } = boardFixture({ tickets: [ticketFixture({ id: '001' })] });
 
     const report = board.reviewStatisticsOf([reviewRecorded('001', 1, { insertions: 1, deletions: 0 })]);
 
     expect(report.all.reviewTokensPerSeriousFinding).toBeNull();
     expect(report.all.afterCleanLastReview.escapedBugsPerDeliveredTicket).toBeNull();
-    expect(report.all.handoffContradictedShare).toBeNull();
+    expect(Object.keys(report.all)).not.toContain('handoffContradictedShare');
   });
 });

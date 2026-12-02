@@ -20,6 +20,8 @@ import {
 
 
 import { RepositoryLandings }                                 from '../../adapters/repository-landings/RepositoryLandings.ts';
+import type { LogRecord }                                     from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { ReviewClaim }                                   from '../../domain/tracker-model/@types/ReviewRecord.ts';
 import { HELD_CHECKOUT_RETRY_TRIES }                          from '../../lib/git/HeldCheckout.ts';
 import { PRODUCT_NAMES }                                      from '../../shared/constants/ProductNames.ts';
 import { ticketFixture }                                      from '../../testing/BoardFixtures.ts';
@@ -31,11 +33,16 @@ import {
   type RecordedGitStage,
   useRecordedGit
 } from '../../testing/RecordedGit.ts';
-import { createScratchDirectory, removeScratchDirectory }           from '../../testing/ScratchWorkspace.ts';
-import { loadedRecordFixture }                                      from '../../testing/TicketDocumentRecordFixtures.ts';
-import { describeWhenGitIsRecorded }                                from '../../testing/ToolGuard.ts';
-import { LockGenerationSteps, type StaleLockRecordTakenOver }       from '../tracker/GenerationLock.ts';
-import { Landing, LANDING_OUTCOME_OF_REFUSAL, type LandingRequest } from './Landing.ts';
+import { createScratchDirectory, removeScratchDirectory }     from '../../testing/ScratchWorkspace.ts';
+import { loadedRecordFixture }                                from '../../testing/TicketDocumentRecordFixtures.ts';
+import { describeWhenGitIsRecorded }                          from '../../testing/ToolGuard.ts';
+import { LockGenerationSteps, type StaleLockRecordTakenOver } from '../tracker/GenerationLock.ts';
+import {
+  Landing,
+  LANDING_OUTCOME_OF_REFUSAL,
+  type LandingRequest,
+  type TicketLandingReadings
+} from './Landing.ts';
 
 const MAIN_TIP = '1'.repeat(40);
 const MERGED_COMMIT = '3'.repeat(40);
@@ -218,26 +225,71 @@ describeWhenGitIsRecorded('landing a gated commit', () => {
       .toEqual({ verdict: 'landed', commit: HELD_COMMIT, previousTip: MAIN_TIP });
   });
 
-  test('the ticket-level refusals hold the ticket: an Acceptance not accounted for', () => {
-    const unnumbered = ticketFixture({ id: '001' });
-    const accounted  = { ...ticketFixture({ id: '002' }), body: '## Acceptance\nA1. Example.\n\n## Review\nA1 holds — probe.\n' };
+  const NO_DOCUMENTS = { ticketDocumentRecordOf: () => null };
 
-    expect(Landing.ticketRefusalOf([accounted])).toBeNull();
-    expect(Landing.ticketRefusalOf([accounted, unnumbered])).toEqual({ verdict: 'refused', reason: 'acceptance-unnumbered', facts: { ticketId: '001' } });
+  function reviewRecorded(ticketId: string, claims: ReadonlyArray<[item: string, result: ReviewClaim['result']]>): LogRecord {
+    return {
+      at:     '2026-10-28T10:00:00+01:00',
+      kind:   'review-recorded',
+      taskId: 7,
+      ticketId,
+      fields: {
+        round:                   1,
+        verdict:                 'released',
+        reviewStartCommit:       MAIN_TIP,
+        fixReworkedCodeLines:    0,
+        rebaseReworkedCodeLines: 0,
+        totalReworkedCodeLines:  0,
+        builderChangedFiles:     1,
+        builderInsertions:       1,
+        builderDeletions:        0,
+        claims:                  claims.map(([item, result]) => ({ item, result })),
+        findings:                [],
+      },
+    };
+  }
+
+  function readingsWith(logRecords: readonly LogRecord[], documents: Pick<TicketLandingReadings, 'ticketDocumentRecordOf'> = NO_DOCUMENTS): TicketLandingReadings {
+    return { ...documents, logRecordsSoFar: () => logRecords };
+  }
+
+  test('the ticket-level refusals hold the ticket: an Acceptance not accounted for by the newest review record', () => {
+    const unnumbered = ticketFixture({ id: '001' });
+    const accounted  = { ...ticketFixture({ id: '002' }), body: '## Acceptance\nA1. Example.\n' };
+    const readings   = readingsWith([reviewRecorded('002', [['A1', 'holds']])]);
+
+    expect(Landing.ticketRefusalOf([accounted], readings)).toBeNull();
+    expect(Landing.ticketRefusalOf([accounted, unnumbered], readings)).toEqual({ verdict: 'refused', reason: 'acceptance-unnumbered', facts: { ticketId: '001' } });
     for (const reason of ['acceptance-unnumbered', 'acceptance-unaccounted', 'acceptance-waived'] as const) {
       expect(LANDING_OUTCOME_OF_REFUSAL[reason]).toBe('hold-ticket');
     }
   });
 
-  test('a ticket with documents takes its Acceptance items from its approved spec and its review\'s lines from its body', () => {
-    const spec    = { texts: ['## Acceptance\n\nA1. The basket shows.\nA2. The total shows.\n'], approvals: [{ number: 1, by: 'person' as const }] };
-    const records = { ticketDocumentRecordOf: () => loadedRecordFixture('003', { spec }) };
-    const reviewedA1 = { ...ticketFixture({ id: '003' }), body: '## Report\nEmpty basket.\n\n## Review\nA1 holds — probe.\n' };
-    const reviewedBoth = { ...reviewedA1, body: `${reviewedA1.body}A2 holds — probe.\n` };
+  test('a reviewed ticket lands with each item accounted for, refused when one is unaccounted, and lands when it is waived in the body', () => {
+    const ticket = { ...ticketFixture({ id: '002' }), body: '## Acceptance\nA1. Example.\nA2. Example export.\n' };
+    const olderHeld = reviewRecorded('002', [['A1', 'holds'], ['A2', 'holds']]);
 
-    expect(Landing.ticketRefusalOf([reviewedA1], records)).toEqual({ verdict: 'refused', reason: 'acceptance-unaccounted', facts: { ticketId: '003' } });
-    expect(Landing.ticketRefusalOf([reviewedBoth], records)).toBeNull();
-    expect(Landing.ticketRefusalOf([reviewedBoth])).toEqual({ verdict: 'refused', reason: 'acceptance-unnumbered', facts: { ticketId: '003' } });
+    expect(Landing.ticketRefusalOf([ticket], readingsWith([reviewRecorded('002', [['A1', 'holds'], ['A2', 'holds']])]))).toBeNull();
+    expect(Landing.ticketRefusalOf([ticket], readingsWith([olderHeld, reviewRecorded('002', [['A1', 'holds'], ['A2', 'does-not-hold']])])))
+      .toEqual({ verdict: 'refused', reason: 'acceptance-unaccounted', facts: { ticketId: '002' } });
+    const proposed = readingsWith([reviewRecorded('002', [['A1', 'holds'], ['A2', 'waiver-proposed']])]);
+    expect(Landing.ticketRefusalOf([ticket], proposed)).toEqual({ verdict: 'refused', reason: 'acceptance-unaccounted', facts: { ticketId: '002' } });
+    const waivedInTheBody = { ...ticket, body: '## Acceptance\nA1. Example.\nA2. Waived: the export moved to Example Agency.\n' };
+    expect(Landing.ticketRefusalOf([waivedInTheBody], proposed)).toBeNull();
+    expect(Landing.ticketRefusalOf([ticket], readingsWith([reviewRecorded('002', [['A1', 'holds'], ['A2', 'waived']])])))
+      .toEqual({ verdict: 'refused', reason: 'acceptance-waived', facts: { ticketId: '002' } });
+  });
+
+  test('a ticket with documents takes its Acceptance items from its approved spec, accounted for by its review record', () => {
+    const spec      = { texts: ['## Acceptance\n\nA1. The basket shows.\nA2. The total shows.\n'], approvals: [{ number: 1, by: 'person' as const }] };
+    const documents = { ticketDocumentRecordOf: () => loadedRecordFixture('003', { spec }) };
+    const ticket    = { ...ticketFixture({ id: '003' }), body: '## Report\nEmpty basket.\n' };
+
+    expect(Landing.ticketRefusalOf([ticket], readingsWith([reviewRecorded('003', [['A1', 'holds']])], documents)))
+      .toEqual({ verdict: 'refused', reason: 'acceptance-unaccounted', facts: { ticketId: '003' } });
+    expect(Landing.ticketRefusalOf([ticket], readingsWith([reviewRecorded('003', [['A1', 'holds'], ['A2', 'holds']])], documents))).toBeNull();
+    expect(Landing.ticketRefusalOf([ticket], readingsWith([reviewRecorded('003', [['A1', 'holds'], ['A2', 'holds']])])))
+      .toEqual({ verdict: 'refused', reason: 'acceptance-unnumbered', facts: { ticketId: '003' } });
   });
 });
 

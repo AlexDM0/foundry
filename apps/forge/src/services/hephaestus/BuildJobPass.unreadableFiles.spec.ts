@@ -84,7 +84,7 @@ function observationOf(scene: UnreadableFileScene, reading: Partial<BuildJobObse
     setup:            'installed',
     installStepRuns:  [],
     calls:            0,
-    report:           { headCommit: 'example-head-commit', handoff: 'Example handoff.' },
+    report:           { headCommit: 'example-head-commit' },
     agentEnd:         null,
     gate:             { verdict: 'pending' },
     sandboxRefusal:   null,

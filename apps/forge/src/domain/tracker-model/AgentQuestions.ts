@@ -1,6 +1,7 @@
 /**
  * An agent's question across its job, its decision or incident and its ticket: an answer written as option letters,
  * the job's way back once answered, a question outliving its job held on its ticket, and an escalation carrying exactly the agent's words.
+ * An answer is kept in the log alone: nothing is written into the ticket.
  */
 import type { DecisionAnswered } from './@types/BoardChanges.ts';
 import type {
@@ -9,20 +10,19 @@ import type {
   DecisionAnswerForm,
   DecisionQuestion
 } from './@types/Decision.ts';
-import type { Incident }                                                          from './@types/Incident.ts';
-import type { Job, JobOutcome }                                                   from './@types/Job.ts';
-import type { LogRecord }                                                         from './@types/LogRecord.ts';
-import type { CommentAnchor, DocumentAnswer, TicketDocumentKind }                 from './@types/TicketDocument.ts';
-import type { BoardRecords }                                                      from './BoardRecords.ts';
-import { BoardRefusal }                                                           from './BoardRefusal.ts';
-import type { Decisions }                                                         from './Decisions.ts';
-import type { IncidentEscalation }                                                from './Incidents.ts';
-import type { Jobs }                                                              from './Jobs.ts';
-import type { TicketDocuments }                                                   from './TicketDocuments.ts';
-import type { TicketEdits }                                                       from './TicketEdits.ts';
-import type { TicketSettings }                                                    from './TicketSettings.ts';
-import { AWAITING_ANSWER_HOLD_PREFIX, QUESTIONS_FACT, QUESTIONS_SECTION_HEADING } from './constants/DecisionAndIncidentVocabulary.ts';
-import { OptionConsequencesUtil }                                                 from './utils/OptionConsequencesUtil.ts';
+import type { Incident }                                          from './@types/Incident.ts';
+import type { Job, JobOutcome }                                   from './@types/Job.ts';
+import type { LogRecord }                                         from './@types/LogRecord.ts';
+import type { CommentAnchor, DocumentAnswer, TicketDocumentKind } from './@types/TicketDocument.ts';
+import type { BoardRecords }                                      from './BoardRecords.ts';
+import { BoardRefusal }                                           from './BoardRefusal.ts';
+import type { Decisions }                                         from './Decisions.ts';
+import type { IncidentEscalation }                                from './Incidents.ts';
+import type { Jobs }                                              from './Jobs.ts';
+import type { TicketDocuments }                                   from './TicketDocuments.ts';
+import type { TicketSettings }                                    from './TicketSettings.ts';
+import { AWAITING_ANSWER_HOLD_PREFIX, QUESTIONS_FACT }            from './constants/DecisionAndIncidentVocabulary.ts';
+import { OptionConsequencesUtil }                                 from './utils/OptionConsequencesUtil.ts';
 
 const FIRST_OPTION_LETTER_CODE = 'a'.charCodeAt(0);
 const MULTI_SELECT_SEPARATOR   = ', ';
@@ -86,19 +86,12 @@ function chosenLabelsOf(decision: Readonly<Decision>, question: Readonly<Decisio
   return labels.join(MULTI_SELECT_SEPARATOR);
 }
 
-function questionsSectionTextOf(body: string, decisionId: string, answer: DecisionAnswer): string {
-  const answerLines = Object.entries(answer).map(([question, answerText]) => `- ${question}\n  Answer (${decisionId}): ${answerText}`);
-  const heading = body.split(/\r?\n/).includes(QUESTIONS_SECTION_HEADING) ? [] : [QUESTIONS_SECTION_HEADING, ''];
-  return `\n${[...heading, ...answerLines].join('\n')}\n`;
-}
-
 export class AgentQuestions {
   constructor(
     private readonly records: BoardRecords,
     private readonly jobRules: Jobs,
     private readonly decisionRules: Decisions,
     private readonly ticketSettings: TicketSettings,
-    private readonly ticketEdits: TicketEdits,
     private readonly ticketDocuments: TicketDocuments,
   ) {}
 
@@ -121,8 +114,8 @@ export class AgentQuestions {
   }
 
   /**
-   * A job waiting on this answer alone runs again, Talos taking the answer to its session; a question that outlived its job writes the answer under
-   * the ticket's `## Questions` for the next agent and lifts the ticket's `awaiting answer` hold.
+   * A job waiting on this answer alone runs again, Talos taking the answer to its session; a question that outlived its job lifts the ticket's
+   * `awaiting answer` hold, and the next agent of its step is told the answer from the log.
    */
   afterAnswer(decision: Readonly<Decision>, answer: DecisionAnswer, at: string): LogRecord[] {
     if (decision.document !== undefined && decision.anchor !== undefined) return this.queueDocumentAnswer(decision, decision.document, decision.anchor, answer, at);
@@ -133,11 +126,8 @@ export class AgentQuestions {
     if (decision.jobId !== null || decision.kind !== 'agent-question' || decision.requestId === null) return [];
     return decision.ticketIds.flatMap((ticketId) => {
       const ticket = this.records.ticketRecordById(ticketId);
-      if (ticket === undefined) return [];
-      const questionsSection = { text: questionsSectionTextOf(ticket.body, decision.id, answer), appends: true };
-      const edited = this.ticketEdits.editTicket(ticketId, { body: questionsSection, writtenBy: 'board' }, at);
-      const unheld = ticket.frontmatter.hold === awaitingAnswerHoldOf(decision.id) ? this.ticketSettings.unholdTicket(ticketId, at).logged : [];
-      return [...edited.logged, ...unheld];
+      if (ticket?.frontmatter.hold !== awaitingAnswerHoldOf(decision.id)) return [];
+      return [...this.ticketSettings.unholdTicket(ticketId, at).logged];
     });
   }
 
@@ -181,7 +171,7 @@ export class AgentQuestions {
 
   /**
    * The board's answer to a closed question incident: its waiting job takes it as it takes a decision's answer, running again once nothing
-   * else it asked is open; a `malformed-ticket` clarification, or an answer no job waits on, also goes under the ticket's `## Questions`.
+   * else it asked is open; an answer no job waits on reaches the next agent of the ticket from the log.
    */
   answerIncident(incident: Readonly<Incident>, text: string, at: string): LogRecord[] {
     const questions = questionsOfIncident(incident);
@@ -193,13 +183,6 @@ export class AgentQuestions {
     if (job !== undefined && requestId !== null) {
       this.jobRules.addAnsweredRequestId(job.id, requestId);
       if (job.state === 'waiting-for-answer' && !this.jobIsStillAsking(job.id)) logged.push(...this.jobRules.moveJob(job.id, 'running', at).logged);
-    }
-    if (incident.kind !== 'malformed-ticket' && job !== undefined) return logged;
-    for (const ticketId of incident.ticketIds) {
-      const ticket = this.records.ticketRecordById(ticketId);
-      if (ticket === undefined) continue;
-      const questionsSection = { text: questionsSectionTextOf(ticket.body, incident.id, answer), appends: true };
-      logged.push(...this.ticketEdits.editTicket(ticketId, { body: questionsSection, writtenBy: 'board' }, at).logged);
     }
     return logged;
   }

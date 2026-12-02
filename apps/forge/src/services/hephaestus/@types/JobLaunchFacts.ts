@@ -1,5 +1,7 @@
 import type { RedHandoffFacts }       from '../../../adapters/red-handoff/RedHandoffIngestion.ts';
+import type { DecisionAnswer }        from '../../../domain/tracker-model/@types/Decision.ts';
 import type { PipelineGate }          from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { ReviewFinding }         from '../../../domain/tracker-model/@types/ReviewRecord.ts';
 import type { DocumentReading }       from '../../../domain/tracker-model/utils/TicketDocumentReadingUtil.ts';
 import type { AgentConfinement }      from '../../../lib/agent-launch/AgentLaunchRequest.ts';
 import type { AirlockAgentPhase }     from '../AirlockFactsFile.ts';
@@ -37,8 +39,12 @@ export interface JobLaunchFacts {
   redHandoff?:            RedHandoffFacts | null;
   /** A track-merge ticket's build whose line merge conflicted: the builder merges the main tip itself first; absent for every other job. */
   lineMergeConflict?:     LineMergeConflictFacts | null;
-  /** What a builder its review sent back is resumed with, in place of its build prompt; `null` for every other job. */
+  /** What a reviewer whose review did not hold is resumed with to fix its own findings, in place of its brief; `null` for every other job. */
   reviewFindings?:        ReviewFindingsFacts | null;
+  /** What a builder is resumed with when its branch could not be brought up to the target before its review; `null` for every other job. */
+  targetCatchUp?:         TargetCatchUpFacts | null;
+  /** User's answers to the questions of the job's step that outlived the job that asked them, read from the log; absent with none. */
+  outlivedAnswers?:       readonly DecisionAnswer[];
   /** A product owner's request, and what a fresh one takes over from the session it replaces; `null` for every other job. */
   intake:                 IntakeFacts | null;
   /** What a merge-gate fixer or a resolution reviewer is told of its Airlock; `null` for every other job. */
@@ -65,13 +71,21 @@ export interface LineMergeConflictFacts {
   conflictedFiles: readonly string[];
 }
 
-/** The review that did not hold, and which resume of the builder's handoff cycle this is. */
+/** The review that did not hold, from its record: the items that do not hold and its findings, and which resume of the reviewer's cycle this is. */
 export interface ReviewFindingsFacts {
-  reviewSection:  string;
+  round:           number;
+  itemsNotHolding: readonly string[];
+  findings:        readonly ReviewFinding[];
+  resume:          number;
+  resumesAllowed:  number;
+}
+
+/** Why a builder is resumed after its build: the conflict or the red gate of bringing its branch up to the target, and which resume this is. */
+export interface TargetCatchUpFacts {
+  /** `null` for a builder resumed with no catch-up kept: the ticket was moved back by hand. */
+  handover:       TargetCatchUpHandover | null;
   resume:         number;
   resumesAllowed: number;
-  /** Set when the review ended before its reviewer, on bringing the branch up to the target: the conflict or the red gate. */
-  targetCatchUp?: TargetCatchUpHandover | null;
 }
 
 /** What an Airlock agent is sent in for: the conflict of the merge-in, the re-review of its resolution, or the red gate on the merged tree. */

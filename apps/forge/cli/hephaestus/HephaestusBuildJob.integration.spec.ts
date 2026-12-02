@@ -246,7 +246,6 @@ function builderReport(fields: Record<string, unknown> = {}): string {
     acceptance:        [{ item: 'A1', state: 'met', evidence: 'Example spec proves it' }, { item: 'A2', state: 'met', evidence: 'Example probe' }],
     alsoFixed:         [],
     gates:             CLAIMED_GATE_NAMES.map((name) => ({ name, commit: FAKE_HEAD_PLACEHOLDER })),
-    handoff:           'Example handoff by Alex Example: the example holds.',
     blockedReason:     null,
     cannotBuildReason: null,
     ...fields,

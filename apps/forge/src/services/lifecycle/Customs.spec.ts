@@ -35,7 +35,6 @@ function builderReport(): Record<string, unknown> {
     acceptance:        [{ item: 'A1', state: 'met', evidence: 'ExamplePage.spec.ts' }],
     alsoFixed:         [],
     gates:             [],
-    handoff:           'Example handoff.',
     blockedReason:     null,
     cannotBuildReason: null,
   };
@@ -99,11 +98,9 @@ test('V6 passes while the ticket holds the content hash its launch recorded, and
 
 test('V8 refuses an Acceptance item the builder gave no evidence or waiver proposal for, or the reviewer no claim', () => {
   const reviewerClaims = (claims: readonly unknown[]): Record<string, unknown> => ({
-    role: 'reviewer', headCommit: EXAMPLE_COMMIT, claims, findings: [], reviewText: 'Example review.'
+    role: 'reviewer', headCommit: EXAMPLE_COMMIT, claims, findings: []
   });
-  const heldClaim = {
-    item: 'A1', result: 'holds', handoffContradicted: false, note: ''
-  };
+  const heldClaim = { item: 'A1', result: 'holds', note: '' };
 
   expect(refusalOf('V8', builderSubject({ report: { ...builderReport(), acceptance: [] } }))).toBe('acceptance-without-evidence');
   expect(refusalOf('V8', builderSubject({ report: { ...builderReport(), acceptance: [{ item: 'A1', state: 'waiver-proposed', evidence: '' }] } }))).toBeNull();

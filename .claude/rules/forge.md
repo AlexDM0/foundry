@@ -62,7 +62,7 @@ are the specs in `architecture/`; `bun run test:architecture` runs them, and `bu
 ### Imports
 
 ```
-src/lib/  →  src/domain/  →  src/shared/  →  src/adapters/  →  src/services/ (render → tracker → lifecycle → control → store → hephaestus)  →  cli/
+src/lib/  →  src/domain/  →  src/shared/  →  src/adapters/  →  src/services/ (artifact-storage → render → tracker → lifecycle → control → store → hephaestus)  →  cli/
 packages/forge-contracts/, packages/system-versions/  →  src/shared/ and every layer above it (by name)
 packages/forge-contracts/  →  src/adapters/board-document/ (the board document's mappers), src/adapters/board-commands/ (the commands')
 talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract with Hephaestus), src/lib/
@@ -74,6 +74,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   level above both, or passed as a structurally typed parameter. No command set (a folder directly under `cli/` but its
   shared folders) imports another, and the `cli/` root imports a set only in `cli/CommandTable.ts`, which composes them,
   and in test code.
+- `src/services/artifact-storage/` is the lowest service: it imports only `src/lib/`, `src/domain/`, `src/shared/`
+  and `src/adapters/`, and every other service may import it, so the tracker's write reaches forge's side of the
+  storage port.
 - A `src/lib/` package is a building block and knows nothing about its callers: no forge names, file names, wording
   or exit codes. App values arrive as parameters; a refusal leaves as a verdict. `architecture/LibNamesNoCaller.spec.ts`
   holds that no shipping file of it names Hephaestus, a job, a ticket or a tracker.
@@ -130,6 +133,15 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   Its one adapter, `LocalFilesBoardStore`, is the only code that names a record's path or judges a stored pipeline;
   `architecture/StoreBoundary.spec.ts` holds it, and `src/services/store/BoardStore.contract.spec.ts` is what any
   adapter must pass.
+- A ticket's artifacts are stored through the storage port, `TicketArtifactStorage` in
+  `src/services/artifact-storage/TicketArtifactStorage.ts`, with the ticket scope only: bytes by ticket number, file
+  name and version, and the ticket's record `meta.json` as opaque bytes. An adapter holds no rule of the pipeline and
+  names no artifact of its own. Forge's side, `TicketArtifacts.ts`, is its only caller: the version is the SHA-256 of
+  the bytes, which version is current is the record's, a damaged file or record is a verdict, and a write is queued
+  during a change and done after it, before the hold's own write. The files adapter, `FilesTicketArtifactStorage`,
+  keeps a ticket's files in `<data>/tickets/<number>/`, and `ReadCopyFolders.ts` keeps forge's read-only copies for a
+  run in `<data>/tickets/read-copies/`. `architecture/ArtifactStorageBoundary.spec.ts` holds it, and
+  `src/services/artifact-storage/TicketArtifactStorage.contract.spec.ts` is what any adapter must pass.
 - Every name the product goes by on a machine (program, data, worktrees and monitor folders, skills, storage and
   environment prefixes, Hephaestus port) is `PRODUCT_NAMES` in `src/shared/constants/ProductNames.ts`; every
   folder, marker, key and removal derives from it. The build is `forge` beside the released program; it keeps its own
@@ -404,9 +416,15 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - `ticket add --track`, `--new-track` and `ticket track` set a ticket's line while no agent has picked it up; a ticket
   is on one track at most.
 - A row's `history` holds only what the tool watched.
-- A Hephaestus build job's `## Handoff` is code's: written from the builder's verified report only after its gate
-  passes, replacing the section the filing template left; a builder never edits its ticket file (`docs/cli.md`, "A build
-  job").
+- A ticket is frozen past its own step: no code writes into its body but a granted waiver's items, and no code reads a
+  `## Handoff`, a `## Review` or a `## Questions` from it. A report carries no hand-over and no review account; a
+  landing accounts for each Acceptance item from the claims of the ticket's newest review record; User's answer to a
+  question that outlived its build or review job stays in the log and reaches the ticket's next job of that kind in its
+  first message (`docs/cli.md`, "A build job").
+- A review that does not hold stays with its reviewer: the ticket stays in review and the next review job of the round
+  carries on that reviewer's session with the items and findings of its review record. Only a review whose branch could
+  not be brought up to the target goes back to the builder. The two by-hand review bars take their round from the log:
+  Hephaestus's count, or one past the highest round recorded, if that is more.
 - A review row belongs to its ticket by `reviewOf` alone. A client reads which rows are bars from the Board facts,
   and a bar's name only to order a ticket's bars.
 - Apply commits `CONSTITUTION.md` to the main line through an Airlock job of kind `constitution-commit`, in one commit.
