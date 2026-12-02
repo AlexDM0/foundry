@@ -530,8 +530,8 @@ Each `task` verb is named for the status it moves to: `start` to in-progress, `p
 - `--ticket` links the row to a ticket that has no row of its own, and `--force` moves that link off the row that holds
   it.
 - `--review-of` marks the row as a review round of that ticket, drawn directly above the ticket's own row, latest round
-  first. It also stores the bar's round as `reviewBarRound`, read from the log as Hephaestus's launches read it: one past
-  the rounds since the ticket last went into review, each granted round of a review job and each `ticket rereview`
+  first. It also stores the bar's round as `reviewBarRound`, read from the log as Hephaestus's launches read it: one
+  past the rounds since the ticket last went into review, each granted round of a review job and each `ticket rereview`
   counting one. A ticket that does not exist is refused at exit 1.
 - A row filed without `--review-of` is no review bar, whatever its name.
 

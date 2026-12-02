@@ -628,8 +628,8 @@ here: the package, the question, the options, the reading built, and why.
   while none of its jobs ran (`LaunchFacts.outlivedAnswersOf`). Why: the ticket is held `awaiting answer` until the
   answer comes, so the next job of the ticket is the next of the asking step, and the log names the decision's tickets
   but not the job that asked.
-- **Where the answer is "shown on the ticket".** Options: a new ticket record in the log; the existing `decision-answered`
-  and `incident-answered` records. Built: the existing records, nothing new. Why: a new kind of record reaches the
+- **Where the answer is "shown on the ticket".** Options: a new ticket record in the log; the existing
+  `decision-answered` and `incident-answered` records. Built: the existing records, nothing new. Why: a new kind of record reaches the
   monitor's map (`MonitorSnapshotAssembly.ts`) and the contract, which 2.F does not own; the line to 2.G asks for the
   ticket's answered questions in the contract if Gaia's ticket page is to show them.
 - **The findings a refused merge after a conflict re-review names.** Options: a review record; the re-review's report.
