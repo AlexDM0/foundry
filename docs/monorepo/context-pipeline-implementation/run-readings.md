@@ -308,8 +308,9 @@ here: the package, the question, the options, the reading built, and why.
   lines, so 1.F changed it and proposes itself as its owner in stage 1 (`lines/1-F-unowned.md`, item 1).
 - **Readers of today's `Pipeline` in 1.F's files.** Not met in full, put to the workflow (`lines/1-F-unowned.md`, item
   5): the stored pipeline's documents read only the new record, and no file of 1.F reads today's reading of
-  `pipeline.json`; today's `Pipeline` stays only in the members that map the setup's draft and compare the applied
-  version with it, since that draft is today's `Pipeline` (1.D's open item) and the setup's Apply hashes in that shape.
-  The members are named in `lines/1-F-to-1-E.md`, item 2.
+  `pipeline.json`; today's `Pipeline` stays in the members that map the setup's draft, draw the Pipeline view's flow
+  (live too, since it draws the draft and the applied version in one shape) and fill the old `pipeline` document from
+  the applied version made into that shape, since that draft is today's `Pipeline` (1.D's open item) and the setup's
+  Apply hashes in that shape. The members are named in `lines/1-F-to-1-E.md`, item 2.
 - **The routes recording.** Not retaken: `cli__hephaestus__routes` records the commands and pictures, whose answers did
   not change, and its specs pass as recorded.

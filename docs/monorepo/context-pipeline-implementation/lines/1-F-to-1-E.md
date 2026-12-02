@@ -6,17 +6,23 @@ Paths are from `apps/forge/`.
 2. No file of 1.F reads today's reading of `pipeline.json` any more: `BoardContents.pipelineReading`, `PipelineReading`
    and `PipelineFile.ts`'s reading are gone from `BoardState.ts`, `BoardStateReader.ts`, `PipelineFactsAssembly.ts` and
    the fixture. The stored pipeline's documents read `pipelineRecords` (the applied version and the board settings)
-   and nothing else. What 1.F still maps in today's `Pipeline` shape is the setup record's draft and what is compared
-   with it, which stays today's `Pipeline` while the setup's draft has not left the setup record (1.D's open item,
-   `lines/1-D-unowned.md` item 10; put to the workflow in `lines/1-F-unowned.md`, item 5). These members, and no
-   others:
+   and nothing else. What 1.F still maps in today's `Pipeline` shape is the setup record's draft and every view drawn
+   in the draft's shape: the Pipeline view's flow, live or over a setup, and the old `pipeline` document, which is
+   built from the applied version made into today's shape whether or not a setup is open. The flow draws the draft and
+   the applied version in one shape to compare them, so it stays today's `Pipeline` while the setup's draft has not
+   left the setup record (1.D's open item, `lines/1-D-unowned.md` item 10; put to the workflow in
+   `lines/1-F-unowned.md`, item 5). These members, and no others:
    - `src/services/render/PipelineFactsAssembly.ts`: `storedPipelineOf` and `appliedPipelineOf` make the applied
-     version into today's shape with `PipelineFromDefinitionUtil.pipelineOf` and hash it with `PipelineUtil.contentHashOf`,
-     the hash the setup's Apply compares (`PipelineSetupApplies.ts`, not 1.F's); the setup facts and `changeListOf`
-     compare the setup's draft with it through `PipelineChangeUtil` and `PipelineUtil`.
+     version into today's shape with `PipelineFromDefinitionUtil.pipelineOf`, on every publish, setup or not;
+     `appliedPipelineOf` fills the old `pipeline` document's `pipeline` from it and hashes it with
+     `PipelineUtil.contentHashOf`, the hash the setup's Apply compares (`PipelineSetupApplies.ts`, not 1.F's); the
+     live flow draws it (below); the setup facts and `changeListOf` compare the setup's draft with it through
+     `PipelineChangeUtil` and `PipelineUtil`.
    - `src/domain/tracker-model/@types/PipelineFacts.ts`: `AppliedPipelineFacts.pipeline: Pipeline`, and the setup facts.
-   - `src/services/render/PipelineFlowGraph.ts`: the flow of a setup's draft, compared with the applied version in the
-     same shape.
+   - `src/services/render/PipelineFlowGraph.ts`: the Pipeline view's flow. With no setup open (stage `live`) it draws
+     the applied version made into today's shape, with its occupants and resolved instruction entries
+     (`PipelineFactsAssembly.pipelineFlowOf`, `occupantsOf`, `resolvedEntriesOf`); over a setup it draws the draft,
+     compared with the applied version in the same shape.
    - `src/adapters/board-document/utils/BoardPipelineMappingUtil.ts`: `pipelineDefinitionOf` and its helpers, which map
      the old `pipeline` document and the setup record's draft into the contract's old `PipelineDefinitionDocument`.
    - `src/adapters/board-commands/utils/BoardCommandMappingUtil.ts`: the setup record's commands (`PipelineStep`,

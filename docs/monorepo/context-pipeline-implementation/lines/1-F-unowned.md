@@ -24,9 +24,14 @@ hands them to another owner, who then takes these changes as lines.
 
 5. A change of the cut, for the workflow: a scoped exception to 1.F's "no file of its own reads today's `Pipeline`". The
    setup record's draft is today's `Pipeline` until 1.D's open item is settled (`lines/1-D-unowned.md`, item 10), and
-   the setup's Apply hashes the applied pipeline in that shape (`PipelineSetupApplies.ts`, not 1.F's). So the members
-   named in `lines/1-F-to-1-E.md`, item 2, keep today's shape for the setup's documents and the old document compared
-   with them; every other reader of 1.F's reads the new record. Proposed wording for 1.F's "Done when": "no file of its
-   own reads today's reading of `pipeline.json`; today's `Pipeline` only in the members `lines/1-F-to-1-E.md` names,
-   for the setup's draft, until it leaves the setup record". 1.E's "Done when" then needs the same exception, or the
-   item 10 move first. Until the workflow decides, 1.F marks this item not met.
+   the setup's Apply hashes the applied pipeline in that shape (`PipelineSetupApplies.ts`, not 1.F's). The Pipeline
+   view's flow draws the draft and the applied version in one shape to compare them, so it draws today's `Pipeline`
+   live too, and the old `pipeline` document's `pipeline` and `contentHash` are the applied version made into that
+   shape, with or without a setup open. So the exception covers the setup's draft, the Pipeline view's flow (live and
+   over a setup) and the old `pipeline` document, in the members `lines/1-F-to-1-E.md` item 2 names; the rest of 1.F's
+   readers read the new record. Proposed wording for 1.F's "Done when": "no file of its own reads today's reading of
+   `pipeline.json`; today's `Pipeline` only in the members `lines/1-F-to-1-E.md` names, for the setup's draft, the
+   Pipeline view's flow and the old `pipeline` document, made from the applied version and the board settings, until
+   the draft leaves the setup record". 1.E's "Done when" then needs the same exception (it keeps `Pipeline`, its part
+   types, `PipelineFromDefinitionUtil` and `PipelineUtil.contentHashOf`), or the item 10 move first. Until the workflow
+   decides that wording in the cut, 1.F marks this item not met, and should not be merged before it does.
