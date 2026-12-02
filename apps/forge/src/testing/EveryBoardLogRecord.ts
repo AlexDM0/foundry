@@ -4,6 +4,7 @@
  */
 import type { LogRecord }                                     from '../domain/tracker-model/@types/LogRecord.ts';
 import type { Board }                                         from '../domain/tracker-model/Board.ts';
+import { FIXTURE_LIMITS, FIXTURE_OBSERVATIONS }               from '../domain/tracker-model/testing/LifecycleFixtures.ts';
 import { PipelineUtil }                                       from '../domain/tracker-model/utils/PipelineUtil.ts';
 import { TicketLineUtil }                                     from '../domain/tracker-model/utils/TicketLineUtil.ts';
 import { boardFixture, ticketFixture }                        from './BoardFixtures.ts';
@@ -44,6 +45,28 @@ function everyTicketDocumentRecordOf(at: string): LogRecord[] {
       at, kind: 'ticket-document-snapshot-touched', ticketId: '004', fields: { document: 'plan', jobId: 'J9', checks: ['V16'] }
     },
   ];
+}
+
+/**
+ * A pass over a ticket whose record reads damaged logs its hold; its release, logged by a later pass over the repaired record, is built as
+ * it is stored, since a fixture's records do not change between passes.
+ */
+function everyTicketRecordHoldOf(at: string): LogRecord[] {
+  const { board } = boardFixture({
+    tickets:              [ticketFixture({ id: '005', status: 'committed' })],
+    ticketRecordReadings: new Map([['005', { verdict: 'damaged', problem: { code: 'seal-differs' } }]]),
+  });
+  const wording = {
+    questions: [{
+      question: 'Carry on?', header: 'Carry on', multiSelect: false, options: [{ label: 'Yes', description: 'Carry on', isRecommended: false }],
+    }],
+    context: 'Example context',
+  };
+  const held = board.followPlaybook({ ...FIXTURE_LIMITS, now: at }, FIXTURE_OBSERVATIONS, () => wording).logged
+    .filter((record) => record.kind === 'ticket-record-held');
+  return [...held, {
+    at, kind: 'ticket-record-released', ticketId: '005', fields: {}
+  }];
 }
 
 /**
@@ -358,6 +381,7 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   logEverySetupRecordKind(board, at);
   logEveryGateProfileRecordKind(board, at);
   records.push(...everyTicketDocumentRecordOf(at));
+  records.push(...everyTicketRecordHoldOf(at));
   records.push(...everyTrackRecordOf(at));
   board.clearTracker({ ticketsSurvive: true }, at);
   return records;
