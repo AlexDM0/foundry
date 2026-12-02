@@ -31,9 +31,13 @@ Paths are from `apps/forge/`.
 
    `PipelineAgent`, `PipelineTool` and `PipelineBilling` (`BoardAgentMappingUtil.ts`) are members of
    `BoardSettingsRecord`, so they belong to the new record and stay; `PipelineAgentRole` (`BoardReadingMappingUtil.ts`)
-   names a job's role. So 1.E keeps `Pipeline`, its part types, `PipelineFromDefinitionUtil` and
-   `PipelineUtil.contentHashOf` until the setup's draft moves; 1.F reads nothing else of the old record. The earlier
-   request to move those types out of the old record is withdrawn.
+   names a job's role. So until the setup's draft moves, 1.E keeps `Pipeline`, its part types,
+   `PipelineFromDefinitionUtil.pipelineOf` and, of `PipelineUtil`, `contentHashOf`, `resolvedInstructionsOf` (the
+   setup facts' `rolesReadingOf` and the live flow's `resolvedEntriesOf`) and `minimalPipelineOf` (`changeListOf`).
+   1.F also calls `PipelineChangeUtil.approvalIsOn` and `changesBetween` on today's `Pipeline` (`occupantsOf`, the
+   setup facts, `changeListOf` and `PipelineFlowGraph.ts`); that file is 1.D's, which takes the same list in
+   `lines/1-F-to-1-D.md`. 1.F calls no other member of the old record. The earlier request to move those types out of
+   the old record is withdrawn.
 3. `pipeline.application` in the board state is filled from `pipelineRecords.versionsReading` (the applied version's
    number and time), no longer counted from the log's `pipeline-applied` records; its `constitutionCommit` is the newest
    Apply's only when the applied version's `application` is `apply-pipeline`.

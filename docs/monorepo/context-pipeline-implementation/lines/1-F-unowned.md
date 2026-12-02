@@ -33,5 +33,7 @@ hands them to another owner, who then takes these changes as lines.
    `pipeline.json`; today's `Pipeline` only in the members `lines/1-F-to-1-E.md` names, for the setup's draft, the
    Pipeline view's flow and the old `pipeline` document, made from the applied version and the board settings, until
    the draft leaves the setup record". 1.E's "Done when" then needs the same exception (it keeps `Pipeline`, its part
-   types, `PipelineFromDefinitionUtil` and `PipelineUtil.contentHashOf`), or the item 10 move first. Until the workflow
-   decides that wording in the cut, 1.F marks this item not met, and should not be merged before it does.
+   types, `PipelineFromDefinitionUtil.pipelineOf` and `PipelineUtil`'s `contentHashOf`, `resolvedInstructionsOf` and
+   `minimalPipelineOf`), and 1.D's the same for `PipelineChangeUtil`'s `approvalIsOn` and `changesBetween` on today's
+   `Pipeline` (`lines/1-F-to-1-D.md`), or the item 10 move first. Until the workflow decides that wording in the cut,
+   1.F marks this item not met, and should not be merged before it does.
