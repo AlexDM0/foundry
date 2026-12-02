@@ -34,3 +34,12 @@ item says which. "Green" means the file had to move in the same commit, or `bun 
    `main` while the recorded flow it plays is on `master`; V20 now asks `merge-base <target> HEAD`, which the flow
    answers for its own main line only. The scene names `RECORDED_FLOW_MAIN_LINE`. Green. Proposed owner: the shared
    forge files' owner.
+9. `docs/monorepo/context-pipeline-implementation/cut-stage-2.md` (the cut owner's): 2.C's Done-when "a branch that
+   changes `forge/` never lands" holds for every build and review, and for a tracker in a folder for every Airlock
+   agent's work. At a tracker at the repository root, no Airlock agent's work meets V20: a conflict resolution (V10
+   alone), a red gate's fix and a conflict re-reviewer's fix (no scope check), because
+   `AirlockAgents.refusedOutsideProjectScope` and `MergeRun.resolutionScopeVerdictOf` ask git nothing for a root
+   tracker. Closing it asks git calls the conflict flow of the frozen table of 0.C does not hold, and the same Done-when
+   says the table holds with no amendment. The cut owner picks one: narrow the Done-when to "a branch that changes
+   `forge/` never lands, but through a root tracker's Airlock work", or amend the table for the conflict flow so a
+   later package runs V20 (with V5 and V13) on a root tracker's Airlock work. Proposed owner: the cut owner.

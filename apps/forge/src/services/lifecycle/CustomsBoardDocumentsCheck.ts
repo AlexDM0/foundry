@@ -1,4 +1,4 @@
-/** The branch changed no board document: forge alone writes the board's folder, through its own commit, so such a branch never lands. */
+/** The branch changed no board document: forge alone writes the board's folder, through its own commit. A root tracker's Airlock work skips this check. */
 import { BOARD_DOCUMENTS_FOLDER } from '../../shared/constants/BoardDocuments.ts';
 import { ProjectPathsUtil }       from '../../shared/utils/ProjectPathsUtil.ts';
 

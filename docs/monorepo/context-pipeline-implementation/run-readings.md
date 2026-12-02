@@ -799,10 +799,12 @@ here: the package, the question, the options, the reading built, and why.
   branch as a whole says what lands; both calls are of shapes Customs and the launch check of the agent configuration
   ask already, which on a branch off the main tip are the same calls, so the frozen table of 0.C holds with no
   amendment. A session that wrote a board document is not coached into another try.
-- **A root tracker's Airlock resolution.** Options: run V20 on every resolution; judge a root tracker's resolution by
-  V10 alone, as its data folder and agent configuration are. Built: the second. Why: a check of a root tracker's
-  resolution asks git calls the frozen table of 0.C does not hold (the conflict flow), which the cut forbids in this
-  package; the gap is the one V5 and V13 have, and an amendment of the table with its decision closes all three.
+- **A root tracker's Airlock work.** Options: run V20 on every resolution, red gate fix and conflict re-reviewer fix;
+  judge a root tracker's Airlock work as its data folder and agent configuration are: a resolution by V10 alone, a fix
+  by no scope check. Built: the second. Why: a check of a root tracker's Airlock work asks git calls the frozen table of
+  0.C does not hold (the conflict flow), which the cut forbids in this package; the gap is the one V5 and V13 have, and
+  an amendment of the table with its decision closes all three. It narrows the cut's Done-when "a branch that changes
+  `forge/` never lands" for that work; `lines/2-C-unowned.md` item 9 asks the cut owner to narrow it or amend the table.
 - **A board document's versions.** Built: `BoardDocumentVersions.versionsOf`, `git rev-list <main line> -- <path>`,
   newest first, with a recorded call shape and no caller in stage 2. Why: [134] and [173] make the commits the versions,
   and no screen of stage 2 shows them; 6.D and 6.E read them.

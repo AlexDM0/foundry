@@ -1993,8 +1993,10 @@ them, each change one commit of its own to the main line ([The constitution comm
   `board-document-changed` with the paths, and the job ends `failed` with that cause. It judges the branch, not the job:
   a board document an earlier attempt committed is refused with the attempt that passes everything else, and an attempt
   that undoes it passes. A path the branch holds only through a merge of its target, such as a constitution commit, is
-  the main line's and passes. For a tracker in a folder, V20 also judges an Airlock agent's resolution against git's
-  automatic merge. A tracker at the root judges its resolutions by V10 alone, as it judges the data folder. V20 asks git
+  the main line's and passes. For a tracker in a folder, V20 also judges an Airlock agent's work: a resolution against
+  git's automatic merge, and a red gate's fix and a conflict re-reviewer's fix on every commit since the branch tip. A
+  tracker at the root does not: its resolutions are judged by V10 alone and its fixes by no scope check, as for the data
+  folder, so there an Airlock agent's change under `forge/` can land. V20 asks git
   only the kinds of call the other checks of the column ask, and no landing asks git anything new.
 - **Read from the main line.** A session reads the constitution from the main line at its launch, never from its branch
   or worktree. The board has its own constitution once an Apply committed one or the main checkout shows the tracker's
