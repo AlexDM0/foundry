@@ -18,15 +18,15 @@ as lines. Paths are from `apps/forge/`. The cut's bridge, `utils/PipelineBridgeU
 | `BuildPhase`, `ReviewPhase`, `MergePhase`, `CodeApprover`, `CODE_APPROVERS` | `review`, `airlock`, `approvals.merge`, `phases` | `review` present is `reviewPhase.enabled` |
 | `AgentStep`, `ReReviewStep`, `ApprovalStep`, `SwitchableApprovalStep`, `GateStep`, `AirlockMergeStep` | `agents`, `AgentStepSettings`, `PipelineReview`, `PipelineAirlock`, `ConditionalReReview` | the product owner, the pipeline agent and the Assistant have no step: forge's fixed settings |
 | `GateDefinition`, `GateId`, `NetworkReach` | `PipelineGate`, `PipelinePhaseOrders` | `run`, `fix`, `in`, `writes` are `command`, `fixCommand`, `folder`, `writesOutsideWorktree`; a gate is placed by id |
-| `PrepareStep`, `PrepareStepId` | `PipelineStep` | `run`, `in` are `command`, `folder` |
-| `StepKey`, `STEP_KEYS`, `FixedRowKey`, `HookPointName`, `HookId`, `RunOrderRow` | `PipelineAgentRole`, `PIPELINE_AGENT_ROLES` for the pipeline's steps | a job's role stays `JobRole` |
+| `PrepareStep`, `PrepareStepId` | `PipelineStep` | `run`, `in` are `command`, `folder`; `network` is new, and the bridge drops it (to 1.E) |
+| `StepKey`, `STEP_KEYS`, `FixedRowKey`, `HookPointName`, `HookId`, `IdentifierOfCounter`, `RunOrderRow` | `PipelineAgentRole`, `PIPELINE_AGENT_ROLES` for the pipeline's steps | a job's role stays `JobRole` |
 | `IssuedIdentifiers` | none | on each version and the draft, never lowered |
 | `BoardSettingsRecord`, `BOARD_SETTINGS_FORMAT_VERSION` | `billing`, `agent`, `tools`, `assistant`, `reach` | `PipelineBilling`, `PipelineAgent`, `PipelineTool` and `AgentProgramChoice` stay and are its field types |
 | `PipelineDraftRecord`, `PIPELINE_DRAFT_FORMAT_VERSION`, `PipelineDraftPurpose`, `DraftChange`, `DraftAuthor`, `DraftEditKind`, `DRAFT_EDIT_KINDS`, `RowReference`, `PhaseWithASwitch` | `PipelineSetup.draft`, `edits`, `draftRevision` | the edit payloads (`DraftEdit`) are 1.D's; `DraftEditKind` lists the kinds of stage 1 |
 
 `src/domain/tracker-model/constants/PipelineDefaults.ts`: `AgentStepKey`, `DEFAULT_STEP_NAME_OF_STEP`,
-`DEFAULT_AGENT_PAIR_OF_STEP` (today's launch defaults of `DEFAULT_AGENT_PAIR_OF_ROLE`, the ticket step's the product
-owner's), `DEFAULT_TICKET_ROUTE` (replaces `DEFAULT_TICKET_WRITING_ROUTE`), `DEFAULT_CODE_APPROVER` and the three switched
+`DEFAULT_AGENT_PAIR_OF_STEP` (today's launch defaults of `DEFAULT_AGENT_PAIR_OF_ROLE`, the Ticket step starting on the
+product owner's; a spec in `PipelineFile.definition.spec.ts` ties the two), `DEFAULT_TICKET_ROUTE` (replaces `DEFAULT_TICKET_WRITING_ROUTE`), `DEFAULT_CODE_APPROVER` and the three switched
 on approvals (replace `DEFAULT_APPROVALS`), `DEFAULT_RE_REVIEW_THRESHOLD_LINES` (750), `LOWEST_COUNT` (1; replaces
 `RE_REVIEW_THRESHOLD_STEP_LINES` as the lowest stored threshold), `NO_IDENTIFIERS_ISSUED`.
 
@@ -35,12 +35,13 @@ on approvals (replace `DEFAULT_APPROVALS`), `DEFAULT_RE_REVIEW_THRESHOLD_LINES` 
 - `defaultDefinitionOf()`, a fresh record each call: the base of a draft where no version exists. Replaces
   `PipelineUtil.minimalPipelineOf`. Readers never read it in place of an applied version.
 - `gateStepOfPhase`, `gatesOfPhase`, `phaseHashOf`, `gateRunStampOf`: replace `PipelineUtil.gatesOfPhase`,
-  `phaseHashOf`, `gateRunStampOf`. The phase hash equals today's for the same gates, so no recorded green moves.
+  `phaseHashOf`, `gateRunStampOf`. The phase hash equals today's for the same gates while their names are unique and no
+  prepare step reaches the network; see "To 1.E" for the rest.
   `gateCatalogueOf`, `writablePathsOf`, `resolvedInstructionsOf`, `ticketReviewOf` and `contentHashOf` have no
   counterpart yet; 1.E adds what its readers need when it takes the file.
 - `definitionsAreEqual`: whether a draft still differs from its base (1.D).
-- `nextIdentifierOf(identifiersIssued, 'gates' | 'prepareSteps' | 'hooks')` and `numberOfIdentifier`: how a move issues
-  an id (1.D).
+- `nextIdentifierOf(identifiersIssued, 'gates' | 'prepareSteps' | 'hooks')`, `numberOfIdentifier` and
+  `identifierFormOf`: how a move issues an id and how a refusal writes its form (1.D).
 
 `src/domain/tracker-model/utils/PipelineRunOrderUtil.ts`: `runOrderOf(route)`, `rowsBefore(route, row)`,
 `stepIsDormant(definition, stepKey)`, `hookPointIsDormant(definition, hookPoint)`. The one rule of "earlier" and of
@@ -88,7 +89,19 @@ applied is `null`, as an absent `pipeline.json` was.
 - A gate's name may repeat now. The bridge gives a later holder of a name its id beside the name (`Example lint
   (gate-2)`), so today's readers, which find gates by name, stay unambiguous; a reader that moves to `GateId` drops that.
 
+- A prepare step's `network` runs nowhere yet: `GateRun.prepareConfinementOf` opens the whole network to every prepare
+  step, and the bridge's `PipelineStep` has no network. When the runner moves, each prepare step runs on its own
+  `network` (`does-not-reach` closed, `reaches` only its domains), and the phase hash moves with it.
+- A green stamped through the bridge goes stale once when its reader moves to `PipelineDefinitionUtil.phaseHashOf` on a
+  board whose gates or prepare steps repeat a name (the bridge hashed `<name> (<id>)`) or whose prepare step reaches
+  the network (the bridge hashed none). Such a ticket's gates run again; nothing else moves.
+- The Ticket step's model and effort run nothing in stage 1: no job runs the Ticket step's agent, and the product owner,
+  which writes a single ticket, keeps forge's fixed pair [179]. `launchSettingsOf` must not hand it the Ticket step's.
+
 ## To 1.F
 
 - Gaia's mappers read the record's own names: `StepKey`, `GateId`, `PrepareStepId`, `HookPointName` and the run order
-  and dormancy of `PipelineRunOrderUtil`.
+  and dormancy of `PipelineRunOrderUtil`. A repeated name shown outside its phase gets the phase ([103]), never the
+  bridge's `<name> (<id>)`.
+- The Ticket step's dialog offers no model or effort in stage 1, since nothing runs them; the Spec, Plan, Builder,
+  Reviewer and Re-review dialogs do.
