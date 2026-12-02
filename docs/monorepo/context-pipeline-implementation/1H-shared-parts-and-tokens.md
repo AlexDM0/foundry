@@ -249,11 +249,12 @@ here are measured on the values of section 2.
 - **The primary button,** white on `--button`, by name: floor 3.3 in light (3.31) and 3.8 in dark (3.86) [171].
 - **The count pill,** `--count-pill-ink` on `--count-pill-tint` over `--bg`, over `--surface` and over `--wash` over
   `--bg` (the rail's hovered and current row), by name: in light floors 2.6, 2.6 and 2.4 (2.65 on the page, 2.84 on a
-  surface, 2.42 on the rail's row) [98]; 4.5 in dark (6.09, 4.99, 5.18). The library's `CountBadge` in its
+  surface, 2.42 on the rail's row) [98]; 4.5 in dark (6.09, 4.99, 5.18). Over `--wash` over `--surface` (a selected
+  table row, the forges table's waiting count) floors 2.5 light and 4.2 dark (2.58, 4.24). The library's `CountBadge` in its
   `warn` tone becomes this pill everywhere it shows what waits on User: the number and edge `--count-pill-ink` on its
   tint, weight 600.
-- **The second test** that proves which pairs are under 4.5:1 lists exactly these: the button in both themes and the
-  count pill's three grounds in light.
+- **The second test** that proves which pairs are under 4.5:1 lists exactly these: the button in both themes, the
+  count pill's four grounds in light and its selected table row in dark.
 - **The dark link is #ff914c,** not the mapping's #ff7a2e: the link must hold 4.5:1 on every ground it meets. At
   #ff7a2e `--link` on `--wash` over `--surface` (a link on a hovered row) reads 4.35:1; #ff8136 holds that (4.55) but
   not `--wash` over `--raised` (4.11) or `--link-tint` over `--raised` (4.36), the grounds of a hovered row and of a

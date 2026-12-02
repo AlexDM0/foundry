@@ -38,6 +38,7 @@ const SMALLEST_TEXT_CONTRAST_RATIO = 4.5;
 const PRIMARY_BUTTON_FLOOR_RATIOS: ThemeFloors = { light: 3.3, dark: 3.8 };
 const COUNT_PILL_ON_A_GROUND_FLOOR_RATIOS: ThemeFloors = { light: 2.6, dark: SMALLEST_TEXT_CONTRAST_RATIO };
 const COUNT_PILL_ON_THE_RAIL_ROW_FLOOR_RATIOS: ThemeFloors = { light: 2.4, dark: SMALLEST_TEXT_CONTRAST_RATIO };
+const COUNT_PILL_ON_A_SELECTED_TABLE_ROW_FLOOR_RATIOS: ThemeFloors = { light: 2.5, dark: 4.2 };
 const SMALLEST_CLASS_COUNT = 20;
 
 type ThemeFloors = Readonly<Record<'light' | 'dark', number>>;
@@ -95,6 +96,7 @@ const TEXT_PAIRS: readonly TextPair[] = [
   arguedException(COUNT_PILL_ON_A_GROUND_FLOOR_RATIOS, '--count-pill-ink', '--count-pill-tint', '--bg'),
   arguedException(COUNT_PILL_ON_A_GROUND_FLOOR_RATIOS, '--count-pill-ink', '--count-pill-tint', '--surface'),
   arguedException(COUNT_PILL_ON_THE_RAIL_ROW_FLOOR_RATIOS, '--count-pill-ink', '--count-pill-tint', '--wash', '--bg'),
+  arguedException(COUNT_PILL_ON_A_SELECTED_TABLE_ROW_FLOOR_RATIOS, '--count-pill-ink', '--count-pill-tint', '--wash', '--surface'),
 ];
 
 /** Properties a hover or a press may change: none of them sizes or places a box. */
@@ -1230,14 +1232,16 @@ describe('the tokens', () => {
     expect(contrastSentencesOf(LINKED_TOKENS_TEXT, TEXT_PAIRS)).toEqual([]);
   });
 
-  test('the pairs under 4.5:1 are exactly the two argued exceptions: the primary button in both themes and the count pill in light', () => {
+  test('the pairs under 4.5:1 are exactly the two argued exceptions: the primary button in both themes, the count pill in light and on a selected row in dark', () => {
     const pairsAtTheTextRatio = TEXT_PAIRS.map((pair) => textPair(pair.text, ...pair.grounds));
     expect(contrastSentencesOf(LINKED_TOKENS_TEXT, pairsAtTheTextRatio).map((sentence) => sentence.replace(/ is .*/, ''))).toEqual([
       'light: --accent-ink-on on --button',
       'light: --count-pill-ink on --count-pill-tint over --bg',
       'light: --count-pill-ink on --count-pill-tint over --surface',
       'light: --count-pill-ink on --count-pill-tint over --wash over --bg',
+      'light: --count-pill-ink on --count-pill-tint over --wash over --surface',
       'dark: --accent-ink-on on --button',
+      'dark: --count-pill-ink on --count-pill-tint over --wash over --surface',
     ]);
   });
 

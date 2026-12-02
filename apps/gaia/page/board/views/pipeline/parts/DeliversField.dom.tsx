@@ -1,8 +1,7 @@
 /**
- * Delivers, in a happy-dom document. What matters: a group named "Delivers" with its "About file names" toggletip; each row's file name,
- * Expects menu, "at most" for the open counts and remove button by their names; a refused name, and an "at most" that is no whole
- * number of at least one, is invalid and described by its alert, the typed text kept;
- * "Add an artifact" adds a row whose name takes the focus; "Add it" adds a named file; a listed file the instructions never name says so.
+ * Delivers, in a happy-dom document. What matters: a named group with its toggletip; each row's file name, Expects menu, "at most" for
+ * the open counts and remove button by their names; a refused name or "at most" is invalid, described by its alert, the typed text kept;
+ * "Add an artifact" focuses its new row; "Add it" adds a named file; a listed file the instructions never name says so.
  */
 import {
   cleanup,

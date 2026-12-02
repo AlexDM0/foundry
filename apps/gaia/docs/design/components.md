@@ -339,14 +339,17 @@ Floor 4.5:1 unless named otherwise. "on A over B" means A composited over B.
 | `--accent-ink-on` | `--button` (the primary button) | **3.3 light, 3.8 dark** |
 | `--count-pill-ink` | `--count-pill-tint` over `--bg`, over `--surface` | **2.6 light**, 4.5 dark |
 | `--count-pill-ink` | `--count-pill-tint` over `--wash` over `--bg` (the rail's hovered and current row) | **2.4 light**, 4.5 dark |
+| `--count-pill-ink` | `--count-pill-tint` over `--wash` over `--surface` (a selected table row, the forges table's waiting count) | **2.5 light, 4.2 dark** |
 
 **Two argued exceptions, each held by name at a floor per theme.** White on the primary button: Forge's orange, under 4.5:1 in both
 themes (3.31:1 light, 3.86:1 dark, where the button keeps #e15306), which the owner accepted ("Keep Forge's orange", and the dark
 button kept as argued). The count pill's orange number on its 8% tint, the count of what waits on User: 2.65:1 on the page, 2.84:1 on
-a surface and 2.42:1 on the rail's hovered row in light, which the owner accepted; in dark it holds 4.5:1 (6.09, 4.99, 5.18). The
-library's warn `CountBadge` is this pill on every screen. Each floor sits just under its measured ratio, so a further drop fails, and a
-second test proves these are the only pairs under 4.5:1: run at 4.5 throughout, exactly the button's light and dark pair and the
-pill's three light pairs fail.
+a surface and 2.42:1 on the rail's hovered row in light, which the owner accepted; in dark it holds 4.5:1 there (6.09, 4.99, 5.18).
+On a selected table row, the wash over a surface, it reads 2.58:1 light and 4.24:1 dark: the one ground where the dark pill falls
+under 4.5:1, kept so the waiting count reads the same orange in the selected forge's row. The library's warn `CountBadge` is this
+pill on every screen. Each floor sits just under its measured ratio, so a further drop fails, and a second test proves these are the
+only pairs under 4.5:1: run at 4.5 throughout, exactly the button's light and dark pair, the pill's four light pairs and its dark pair
+on a selected row fail.
 
 Not checked as text pairs: disabled text (`--ink-disabled`), which is not in the list; the non-text marks (dots, rings, meters,
 borders), whose meaning never rests on colour alone, since every dot has its word and every control its label.

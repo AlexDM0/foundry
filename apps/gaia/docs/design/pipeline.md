@@ -1418,8 +1418,8 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 - **The count pills keep the orange number** (2.65:1 on its 8 percent tint), under the 4.5:1 for text (FC7). The owner accepted it in the
   colour review of 29 November and again on 30 November (decision 98): one orange marks what waits on you everywhere, and the ring and the
   rail's count say it too. Its tokens are `--count-pill-ink` (`--signal`'s orange in light, #fa8c58 in dark), `--count-pill-tint` (that
-  colour at 8 percent) and `--count-pill-edge`; on the rail's hovered row it reads 2.42:1 in light, and in dark it holds 4.5:1. The
-  library's warn `CountBadge` is this pill on every screen.
+  colour at 8 percent) and `--count-pill-edge`; on the rail's hovered row it reads 2.42:1 in light, and in dark it holds 4.5:1 but on a
+  selected table row (4.24:1, 2.58:1 in light). The library's warn `CountBadge` is this pill on every screen.
 - **Selection takes `--signal`, not the link token** (decision 61): the selected runner and choice, the radio dot, the pressed panel
   button, the selected segment and the open row of a side panel. A hook a refused move returned to takes the same orange ring, the 2px
   `--selection-ring`, not the crimson one (decision 163): it marks where the hook is, and the refusal says the move failed. This changes
