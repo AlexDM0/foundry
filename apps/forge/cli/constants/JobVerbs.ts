@@ -27,6 +27,7 @@ export const READ_ONLY_VERBS_UNDER_A_JOB: readonly string[] = [
   'job show',
   'job attach',
   'gate list',
+  'pipeline versions',
 ];
 
 /** Verbs that build a kind whose own verb is named above: `job wind-down` is a `job-stop` of mode `wind-down`. */
@@ -48,6 +49,17 @@ export const UNRELAYED_VERB_OF_CONTROL_KIND = {
   'pipeline-agent-set':        'gate agent',
   'pipeline-tools-set':        'gate tools',
   'agent-look-again':          'gate look-again',
+  // The pipeline's draft and its versions are User's: a session never edits, applies or rolls back the pipeline, nor runs a verb that does.
+  'pipeline-edit':             'pipeline edit',
+  'pipeline-update':           'pipeline update',
+  'pipeline-discard':          'pipeline discard',
+  'pipeline-rollback':         'pipeline rollback',
+  'pipeline-prepare-step-set': 'gate prepare',
+  'pipeline-gate-add':         'gate add',
+  'pipeline-gate-order':       'gate order',
+  'pipeline-gates-none':       'gate none',
+  'pipeline-gate-remove':      'gate remove',
+  'pipeline-approval-set':     'gate approval',
   // A track's merge, its main brought in and its kind are User's calls on what reaches main and which gates run, never a session's.
   'track-merge-to-main':       'track merge',
   'track-bring-main-in':       'track bring-main-in',
@@ -82,8 +94,16 @@ export type ByHandControlCommandKind = keyof typeof BY_HAND_VERB_OF_CONTROL_KIND
 
 export const BY_HAND_COMMAND_KINDS = Object.freeze(Object.keys(BY_HAND_VERB_OF_CONTROL_KIND)) as readonly ByHandControlCommandKind[];
 
-/** Kinds only a client sends, which no verb builds: User's moves on a ticket's documents. Never relayed from a job. */
+/**
+ * Kinds only a client sends, which no verb builds: User's moves on a ticket's documents, a dialog's check of a draft edit, and the update
+ * record's draft, whose verbs the one draft took over. Never relayed from a job.
+ */
 export const CLIENT_ONLY_CONTROL_KINDS = [
+  'pipeline-edit-check',
+  'pipeline-update-start',
+  'pipeline-draft-edit',
+  'pipeline-draft-undo',
+  'pipeline-draft-discard',
   'ticket-document-save',
   'ticket-document-comment',
   'ticket-document-comment-withdraw',
@@ -149,12 +169,6 @@ export const RELAYED_VERB_OF_CONTROL_KIND: Readonly<Record<RelayedControlCommand
   'hephaestus-restart':                'restart',
   'concurrency-set':                   'concurrency',
   'machine-agent-limit-set':           'machine limit',
-  'pipeline-prepare-step-set':         'gate prepare',
-  'pipeline-gate-add':                 'gate add',
-  'pipeline-gate-order':               'gate order',
-  'pipeline-gates-none':               'gate none',
-  'pipeline-gate-remove':              'gate remove',
-  'pipeline-approval-set':             'gate approval',
   'pipeline-assistant-set':            'gate assistant',
   'pipeline-reach-set':                'gate reach',
   'merge-accept':                      'merge accept',
@@ -165,10 +179,6 @@ export const RELAYED_VERB_OF_CONTROL_KIND: Readonly<Record<RelayedControlCommand
   'pipeline-setup-resume':             'pipeline resume',
   'pipeline-setup-answer':             'pipeline answer',
   'pipeline-constitution-edit':        'pipeline constitution',
-  'pipeline-update-start':             'pipeline update',
-  'pipeline-draft-edit':               'pipeline edit',
-  'pipeline-draft-undo':               'pipeline undo',
-  'pipeline-draft-discard':            'pipeline discard',
   'gate-profile-start':                'pipeline profile',
   'gate-profile-stop':                 'pipeline profile-stop',
   'pipeline-apply':                    'pipeline apply',

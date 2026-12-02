@@ -17,6 +17,7 @@ import type {
   PipelineStep,
   PipelineTool
 } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { DraftEdit } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type {
   ConstitutionSources,
   PipelineDraftEdit,
@@ -229,6 +230,19 @@ export type ControlCommand =
     markdown?:    string;
     draftedFrom?: ConstitutionSources;
   }
+  /** One command's edits of the pipeline's one draft, at the revision the sender saw: one change. It opens the draft where none is open. */
+  | { kind: 'pipeline-edit'; revision: number; edits: readonly DraftEdit[] }
+  /** The draft those edits would leave, stored nowhere: a dialog's check of a field as it changes. */
+  | { kind: 'pipeline-edit-check'; revision: number; edits: readonly DraftEdit[] }
+  /** Applies the draft as the next version. */
+  | { kind: 'pipeline-update' }
+  /** Drops the draft and its changes. */
+  | { kind: 'pipeline-discard' }
+  /**
+   * Applies an earlier version's definition as the next version. A draft with changes is dropped only with `discardsDraft`, which a client
+   * sends once it warned of the drop; else the rollback is refused.
+   */
+  | { kind: 'pipeline-rollback'; versionNumber: number; discardsDraft?: boolean }
   /** Opens an update record on the stored pipeline. */
   | { kind: 'pipeline-update-start' }
   /** Typed edits, each addressed by its target. */

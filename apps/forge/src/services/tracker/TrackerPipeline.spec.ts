@@ -483,23 +483,33 @@ describe('the pipeline record a hold writes', () => {
     writePipelineVersionText(workspace, 2, '{ "formatVersion": 6 }\n');
     writePipelineVersionText(workspace, 7, 'damaged');
     writeFileSync(join(layout.pipelineVersionRecordsFolder, 'notes.txt'), 'Example notes\n');
+    const emptyPipeline: Pipeline = {
+      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
+    };
+    const setUpAgain: PipelineRecordWrites = {
+      ...noPipelineRecordWrites(), appliedVersion: pipelineVersionOf(emptyPipeline), removesUnreadablePipeline: true, boardSettings: { formatVersion: 1 }
+    };
 
-    const written = await writeTracker({
-      lockTaker: LIVE_HOLDERS_LOCK_TAKER,
-      workspace,
-      at:        CHANGED_AT,
-      now,
-      mutate:    (change) => {
-        change.board.setNoGates(change.at);
-        return change.unreadablePipeline?.verdict ?? null;
-      },
-    });
+    await withLock(workspace, (hold) => { commitHold(workspace, pipelineRecordFilesOf(workspace, setUpAgain), hold, () => undefined); }, now, LIVE_HOLDERS_LOCK_TAKER);
 
-    expect(written.result).toBe('older');
     expect(existsSync(layout.pipelineRecordPath)).toBe(false);
     expect(readdirSync(layout.pipelineVersionRecordsFolder)).toEqual(['8.json']);
     expect(JSON.parse(readFileSync(join(layout.pipelineVersionRecordsFolder, '8.json'), 'utf8'))).toMatchObject({ versionNumber: 8 });
     expect(JSON.parse(readFileSync(layout.boardSettingsRecordPath, 'utf8'))).toEqual({ formatVersion: 1 });
+  });
+
+  test('a gate verb over unreadable versions is refused and writes nothing', async () => {
+    writeReadableTracker(workspace);
+    writePipelineVersionText(workspace, 1, 'damaged');
+    const layout = localStoreLayoutOf(workspace);
+
+    const refusal = await thrownFailureOf(() => writeTracker({
+      lockTaker: LIVE_HOLDERS_LOCK_TAKER, workspace, at: CHANGED_AT, now, mutate: (change) => { change.board.setNoGates(change.at); },
+    }));
+
+    const location = join(layout.pipelineVersionRecordsFolder, '1.json');
+    expect(refusalIsOperationRefusal(refusal) ? refusal.detail : null).toEqual({ kind: 'board-refusal', boardRefusal: { reason: 'pipeline-versions-unreadable', location } });
+    expect(readdirSync(layout.pipelineVersionRecordsFolder)).toEqual(['1.json']);
   });
 
   test('a setting alone writes the board settings and applies no version', async () => {
@@ -515,7 +525,7 @@ describe('the pipeline record a hold writes', () => {
     expect(readdirSync(localStoreLayoutOf(workspace).pipelineVersionRecordsFolder)).toEqual(['1.json']);
     expect(JSON.parse(readFileSync(localStoreLayoutOf(workspace).boardSettingsRecordPath, 'utf8'))).toEqual({ formatVersion: 1, assistant: true });
   });
-  test('over readable versions and damaged board settings, the settings are rewritten and every version stays', async () => {
+  test('a gate verb over damaged board settings applies its version and leaves the settings file as it was', async () => {
     writeReadableTracker(workspace);
     writePipelineVersion(workspace, pipelineVersionOf({
       version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
@@ -530,7 +540,7 @@ describe('the pipeline record a hold writes', () => {
 
     expect(readdirSync(layout.pipelineVersionRecordsFolder)).toEqual(['1.json', '2.json']);
     expect(readFileSync(join(layout.pipelineVersionRecordsFolder, '1.json'), 'utf8')).toBe(appliedText);
-    expect(JSON.parse(readFileSync(layout.boardSettingsRecordPath, 'utf8'))).toEqual({ formatVersion: 1 });
+    expect(readFileSync(layout.boardSettingsRecordPath, 'utf8')).toBe('damaged');
   });
 
   test('the moves\' own writes, where they set any, are the hold\'s, and the changed pipeline maps to none', () => {
@@ -541,14 +551,12 @@ describe('the pipeline record a hold writes', () => {
     const { contents } = requireLocalTracker(workspace);
     const board = readingBoardOfContents(contents);
     board.addGate({ name: 'Example lint', run: 'bun run lint' }, CHANGED_AT);
-    const nextVersion = pipelineVersionOf({
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-    }, 2);
-    const movesWrites: PipelineRecordWrites = { ...noPipelineRecordWrites(), appliedVersion: nextVersion, draft: { write: 'removed' } };
+    const movesWrites = board.pipelineRecordWrites();
 
+    expect(movesWrites).toMatchObject({ appliedVersion: { versionNumber: 2, application: 'update-pipeline' }, draft: { write: 'unchanged' } });
     expect(pipelineRecordWritesOfHold(workspace, contents, board, movesWrites, CHANGED_AT)).toBe(movesWrites);
-    const mappedWrites = pipelineRecordWritesOfHold(workspace, contents, board, noPipelineRecordWrites(), CHANGED_AT);
-    expect(mappedWrites).toMatchObject({ appliedVersion: { versionNumber: 2 }, draft: { write: 'unchanged' } });
+    expect(board.pipelineChanged()).toBe(false);
+    expect(pipelineRecordWritesOfHold(workspace, contents, board, noPipelineRecordWrites(), CHANGED_AT)).toEqual(noPipelineRecordWrites());
   });
 
   test('an update writes version N+1 and removes the draft in one hold, the version first; an edit writes the draft', async () => {

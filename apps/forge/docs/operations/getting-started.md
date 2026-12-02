@@ -106,7 +106,7 @@ Expect `Initialised forge for "Example Storefront"`, then one line per part. On 
 `(installed)`.
 
 After `init`, your code and `CLAUDE.md` stay yours. `init` and `update` own the installed files. `init` creates the
-stores, which runtime then writes, and `pipeline.json`, the `hephaestus` and `jobs` folders and the worktrees folder
+stores, which runtime then writes, and the pipeline's versions, the `hephaestus` and `jobs` folders and the worktrees folder
 appear at runtime. Little reaches git: only `.gitignore`. `update` replaces each installed file; `.gitignore` and
 settings keep your entries, and only the program's own retired entries are removed.
 
@@ -141,7 +141,7 @@ resume.
 
 ## Set up the pipeline
 
-A board builds nothing until it has a [pipeline](../glossary.md#pipeline), `<data>/pipeline.json`, which names the
+A board builds nothing until it has a [pipeline](../glossary.md#pipeline), a version under `<data>/pipeline-versions/`, which names the
 commands that judge a commit and the steps a ticket takes. Until one is stored, Hephaestus shows the
 `checks-not-set` [decision](../glossary.md#decision) in Questions and holds every launch. A new board is also paused
 (`DEFAULT_HEPHAESTUS_STATE`), but the pause does not hold the setup: you can set the pipeline up first and resume the
@@ -180,7 +180,7 @@ gate in one phase. Neither is needed to apply.
 
 **Apply.** Apply refuses while a question is open or a step needs a recheck. It commits the constitution to your main
 line first: the [Airlock](../glossary.md#airlock) commits `CONSTITUTION.md` with the subject `Add the repository
-constitution`, ungated, while Hephaestus runs. Then it stores `pipeline.json`, withdraws `checks-not-set` and, with
+constitution`, ungated, while Hephaestus runs. Then it stores the pipeline as version 1, withdraws `checks-not-set` and, with
 `--resume`, resumes the board. The command prints the log lines it wrote. Until the commit lands, the record's
 `applyRequest` reads `committing`; once it landed, `<data>/pipeline-setup.json` is gone, `forge gate list` prints the
 pipeline and `git log --oneline -1` on your main line shows the commit.
@@ -224,8 +224,8 @@ on purpose, and the board counts that as set. Every flag is in the [CLI referenc
 > (as built). Once a pipeline is stored, answer it in the
 > Questions tab, or with `forge decide <decision id> -- <text>`; `forge decisions` lists the id, and any text clears
 > it. An answer before a pipeline exists only makes the next [Pass](../glossary.md#pass) open it again. The `gate`
-> commands set no reviewer either, so tickets go from gates straight to the merge; a later `forge pipeline update`
-> adds one.
+> commands set no reviewer either, so tickets go from gates straight to the merge; a later `forge pipeline edit` of
+> the review phase, applied with `forge pipeline update`, adds one.
 
 ## Resume the board
 

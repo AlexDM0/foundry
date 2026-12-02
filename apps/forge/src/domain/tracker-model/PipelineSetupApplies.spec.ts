@@ -113,7 +113,7 @@ describe('stage 1 refuses', () => {
     board.setNoGates(AT);
 
     expect(refusalDetailOf(() => board.requestApply(setupId, { draftRevision: 1, resumesBoard: false, mainConstitution: null }, AT))).toEqual({
-      reason: 'pipeline-moved', setupId, baseContentHash: null, contentHash: PipelineUtil.contentHashOf(PipelineUtil.minimalPipelineOf())
+      reason: 'pipeline-moved', setupId, baseContentHash: null, contentHash: PipelineUtil.contentHashOf(board.pipeline() ?? PipelineUtil.minimalPipelineOf())
     });
   });
 

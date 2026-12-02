@@ -92,9 +92,9 @@ function unreadableRecordsOf(contents: BoardContents): UnreadableRecords {
   };
 }
 
-/** The Board hands no record writes out yet; its moves that write the record name them here. */
-function movesPipelineRecordWritesOf(_board: Board): PipelineRecordWrites {
-  return noPipelineRecordWrites();
+/** What the Board's moves of the versioned record write: a version, the draft, the board settings. */
+function movesPipelineRecordWritesOf(board: Board): PipelineRecordWrites {
+  return board.pipelineRecordWrites();
 }
 
 function unreadablePipelineOf(reading: PipelineReading): UnreadablePipelineReading | null {

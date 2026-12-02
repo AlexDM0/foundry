@@ -122,9 +122,7 @@ describe('no pipeline and no gates on purpose are told apart', () => {
     expect(board.decisions()).toEqual([]);
     expect(board.jobs().map((job) => job.kind)).toEqual(['assistant', 'build']);
     expect(records.filter((record) => record.kind === 'pipeline-gates-none')).toHaveLength(1);
-    expect(board.pipeline()).toEqual({
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-    });
+    expect(board.pipeline()).toMatchObject({ prepare: [], gates: [], phases: { build: [], review: [], merge: [] } });
   });
 });
 

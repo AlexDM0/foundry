@@ -85,6 +85,7 @@ describe('createTicketFileWriter', () => {
       'delivered: null',
       'abandonedAt: null',
       'task: null',
+      'pipelineVersion: null',
       '---',
       '',
     ].join('\r\n');
@@ -129,6 +130,7 @@ describe('createTicketFileWriter', () => {
       'delivered: null',
       'abandonedAt: null',
       'task: null',
+      'pipelineVersion: null',
       '---',
       '',
     ].join('\n');
@@ -163,6 +165,7 @@ describe('createTicketFileWriter', () => {
       'delivered: null',
       'abandonedAt: null',
       'task: null',
+      'pipelineVersion: null',
       '---',
       '',
     ];

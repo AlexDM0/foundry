@@ -15,10 +15,10 @@ const RECORD_KIND_COUNT = Object.keys(LOG_RECORD_SCHEMA).length - RETIRED_LOG_RE
 
 /**
  * Six kinds are logged twice (`draft-claimed`, `draft-opened`, `ticket-held`, `pipeline-approval-set`, `gate-profile-requested`,
- * `pipeline-setup-opened`) and four three times (`decision-opened`, `incident-opened`, `job-launched`, `job-ended`), each repeat storing
- * different fields or reaching a state the first record closes off.
+ * `pipeline-setup-opened`), four three times (`decision-opened`, `incident-opened`, `job-launched`, `job-ended`) and
+ * `pipeline-version-applied` five times, once per `gate` verb that changes the pipeline, each repeat storing different fields.
  */
-const RECORD_COUNT = RECORD_KIND_COUNT + 6 + 8;
+const RECORD_COUNT = RECORD_KIND_COUNT + 6 + 8 + 4;
 
 const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"note","fields":{"text":"Example note from the orchestrator"}}',
@@ -53,15 +53,21 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"draft-abandoned","draftId":"D2","fields":{"reason":"folded into D1"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-started","ticketId":"001","fields":{}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-prepare-step-set","fields":{"name":"install","run":"bun install --frozen-lockfile"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-version-applied","fields":{"versionNumber":1,"application":"update-pipeline","through":"command-line","changeCount":1}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-gate-added","fields":{"name":"checks","run":"bun run example-checks"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-version-applied","fields":{"versionNumber":2,"application":"update-pipeline","through":"command-line","changeCount":1}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-gates-ordered","fields":{"phase":"merge","names":["checks"]}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-gate-removed","fields":{"name":"checks"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-version-applied","fields":{"versionNumber":3,"application":"update-pipeline","through":"command-line","changeCount":1}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-gates-none","fields":{}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-approval-set","fields":{"approval":"tickets","state":"off"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-version-applied","fields":{"versionNumber":4,"application":"update-pipeline","through":"command-line","changeCount":1}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-assistant-set","fields":{"state":"on"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-agent-set","fields":{"vendor":"example-agent","program":"machine"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-tools-set","fields":{"paths":["/opt/example/bin/bun"]}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-reach-set","fields":{"paths":["/packages/shared"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-draft-changed","fields":{"by":"user","through":"api","revision":1,"changeCount":1}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-draft-dropped","fields":{"changeCount":1}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"gate-ran","fields":{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904","outcome":"passed","cached":true}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-step-ran","fields":{"stepKind":"gate","stepName":"tests","phase":"build","runMilliseconds":4200,"ending":"passed"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-content-restored","ticketId":"001","fields":{}}',
@@ -75,6 +81,7 @@ const FROZEN_STORED_LINES = [
     + '"summary":"An example sentence wraps late","evidence":"reading","outcome":"filed","filedTicketId":"004"}]}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"merge-queued","ticketId":"001","fields":{"target":"main"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-approval-set","fields":{"approval":"merge","state":"on"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-version-applied","fields":{"versionNumber":5,"application":"update-pipeline","through":"command-line","changeCount":1}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"merge-acceptance-set","ticketId":"001","fields":{"state":"accepted"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"merge-updated","ticketId":"001","fields":{"target":"main","outcome":"merged"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"job-launched","jobId":"J1","fields":{"kind":"merge","role":null,"ticketIds":["001"],'
@@ -191,7 +198,7 @@ function storedLinesOf(records: readonly LogRecord[]): string[] {
   return records.map((record) => JSON.stringify(record));
 }
 
-test('the scenario logs every record kind but the retired ones, two draft kinds twice, the two opening kinds three times and every other once', () => {
+test('the scenario logs every record kind but the retired ones, the repeated kinds as often as the count says and every other once', () => {
   const records = everyRecordKindTheBoardLogs(LOGGED_AT);
   const kinds   = new Set<string>(records.map((record) => record.kind));
   expect(records.length).toBe(RECORD_COUNT);

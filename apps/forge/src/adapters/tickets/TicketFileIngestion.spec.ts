@@ -28,6 +28,7 @@ const TICKET_WITH_A_COMMENT_ABOVE_ITS_ID = [
   'delivered: null',
   'abandonedAt: null',
   'task: null',
+  'pipelineVersion: null',
   '---',
   '# 004 — Fix the export dialog',
   '',

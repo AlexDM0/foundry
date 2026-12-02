@@ -23,8 +23,10 @@ import type {
   Logged,
   PipelineApplyChanged,
   PipelineChanged,
+  PipelineDraftChanged,
   PipelineSetupChanged,
   PipelineSetupStartedOver,
+  PipelineVersionApplied,
   ReviewBarRequest,
   ReviewBarStarted,
   ReviewRecorded,
@@ -104,16 +106,23 @@ import type {
   LogRecordFieldsOf
 } from './@types/LogRecord.ts';
 import type { QuestionOptionNotes } from './@types/OptionConsequences.ts';
-import type {
-  Pipeline,
-  PipelineAgent,
-  PipelineApproval,
-  PipelineBilling,
-  PipelineGate,
-  PipelineStep,
-  PipelineTool,
-  TicketWritingRoute
+import {
+  type BoardSettingsRecord,
+  PIPELINE_DEFINITION_FORMAT_VERSION,
+  type Pipeline,
+  type PipelineAgent,
+  type PipelineApproval,
+  type PipelineBilling,
+  type PipelineDefinition,
+  type PipelineDraftRecord,
+  type PipelineGate,
+  type PipelineStep,
+  type PipelineTool,
+  type PipelineVersionRecord,
+  type TicketWritingRoute
 } from './@types/Pipeline.ts';
+import type { PipelineDraftEditRequest }                                          from './@types/PipelineDraftEdit.ts';
+import type { PipelineDraftReading, PipelineRecordWrites, StoredPipelineRecords } from './@types/PipelineRecordReadings.ts';
 import type {
   ApplyFinishing,
   ApplyHolding,
@@ -170,7 +179,7 @@ import {
   type MergeTargetOf,
   type TicketAwaitingGreen
 }                                              from './AirlockClaims.ts';
-import { BoardRecords }                                  from './BoardRecords.ts';
+import { BoardRecords, noStoredPipelineRecords }         from './BoardRecords.ts';
 import { type BoardRefusalDetail }                       from './BoardRefusal.ts';
 import { Decisions }                                     from './Decisions.ts';
 import { DispatchQueries }                               from './DispatchQueries.ts';
@@ -190,33 +199,41 @@ import { Jobs }                                          from './Jobs.ts';
 import type { Logger }                                   from './Logger.ts';
 import { MergeQueueMarks }                               from './MergeQueueMarks.ts';
 import { MoveOffers, type JobOffers, type TicketOffers } from './MoveOffers.ts';
-import { PipelineSetupApplies }                          from './PipelineSetupApplies.ts';
-import { PipelineSetupChecks }                           from './PipelineSetupChecks.ts';
-import { PipelineSetupConstitutions }                    from './PipelineSetupConstitutions.ts';
-import { PipelineSetupDraftEdits }                       from './PipelineSetupDraftEdits.ts';
-import { PipelineSetupRecord }                           from './PipelineSetupRecord.ts';
-import { PipelineSetups }                                from './PipelineSetups.ts';
-import { PlaybookMoves }                                 from './PlaybookMoves.ts';
-import { ReviewBars }                                    from './ReviewBars.ts';
-import type { ReviewStatisticsReport }                   from './ReviewStatistics.ts';
-import { ReviewStatistics }                              from './ReviewStatistics.ts';
-import { TaskRows }                                      from './TaskRows.ts';
-import { TicketClaims }                                  from './TicketClaims.ts';
-import { TicketDependencies }                            from './TicketDependencies.ts';
-import { TicketDocuments }                               from './TicketDocuments.ts';
-import type { TicketEdit, TicketEdited }                 from './TicketEdits.ts';
-import { TicketEdits }                                   from './TicketEdits.ts';
-import { TicketForecasts }                               from './TicketForecasts.ts';
-import { TicketLinks }                                   from './TicketLinks.ts';
-import { TicketMoves }                                   from './TicketMoves.ts';
-import { TicketSettings }                                from './TicketSettings.ts';
-import { TokenCredits }                                  from './TokenCredits.ts';
-import { TrackerChanges }                                from './TrackerChanges.ts';
-import { Tracks }                                        from './Tracks.ts';
-import { DEFAULT_TICKET_WRITING_ROUTE }                  from './constants/PipelineDefaults.ts';
-import type { MergeForecast }                            from './utils/MergeQueueUtil.ts';
-import { OptionConsequencesUtil }                        from './utils/OptionConsequencesUtil.ts';
-import { PipelineUtil }                                  from './utils/PipelineUtil.ts';
+import {
+  type DefinitionProblemOf,
+  type DraftApplication,
+  type DraftRollback,
+  PipelineDraftMoves
+} from './PipelineDraftMoves.ts';
+import { PipelineSetupApplies }                                from './PipelineSetupApplies.ts';
+import { PipelineSetupChecks }                                 from './PipelineSetupChecks.ts';
+import { PipelineSetupConstitutions }                          from './PipelineSetupConstitutions.ts';
+import { PipelineSetupDraftEdits }                             from './PipelineSetupDraftEdits.ts';
+import { PipelineSetupRecord }                                 from './PipelineSetupRecord.ts';
+import { PipelineSetups }                                      from './PipelineSetups.ts';
+import { PlaybookMoves }                                       from './PlaybookMoves.ts';
+import { ReviewBars }                                          from './ReviewBars.ts';
+import type { ReviewStatisticsReport }                         from './ReviewStatistics.ts';
+import { ReviewStatistics }                                    from './ReviewStatistics.ts';
+import { TaskRows }                                            from './TaskRows.ts';
+import { TicketClaims }                                        from './TicketClaims.ts';
+import { TicketDependencies }                                  from './TicketDependencies.ts';
+import { TicketDocuments }                                     from './TicketDocuments.ts';
+import type { TicketEdit, TicketEdited }                       from './TicketEdits.ts';
+import { TicketEdits }                                         from './TicketEdits.ts';
+import { TicketForecasts }                                     from './TicketForecasts.ts';
+import { TicketLinks }                                         from './TicketLinks.ts';
+import { TicketMoves }                                         from './TicketMoves.ts';
+import { TicketSettings }                                      from './TicketSettings.ts';
+import { TokenCredits }                                        from './TokenCredits.ts';
+import { TrackerChanges }                                      from './TrackerChanges.ts';
+import { Tracks }                                              from './Tracks.ts';
+import { DEFAULT_TICKET_WRITING_ROUTE, NO_IDENTIFIERS_ISSUED } from './constants/PipelineDefaults.ts';
+import type { MergeForecast }                                  from './utils/MergeQueueUtil.ts';
+import { OptionConsequencesUtil }                              from './utils/OptionConsequencesUtil.ts';
+import { PipelineDefinitionOfPipelineUtil }                    from './utils/PipelineDefinitionOfPipelineUtil.ts';
+import { PipelineDefinitionUtil }                              from './utils/PipelineDefinitionUtil.ts';
+import { PipelineUtil }                                        from './utils/PipelineUtil.ts';
 
 export interface BoardInput {
   progress:                     TrackerProgress;
@@ -239,6 +256,33 @@ export interface BoardInput {
   ticketDocumentRecords?:       LoadedTicketDocumentRecord[];
   /** The tickets whose documents record could not be read: held and never ready, as their documents cannot be judged. */
   unreadableTicketDocumentIds?: readonly string[];
+  /** The applied versions, the one draft and the board settings as the store read them; absent reads as none of them. */
+  pipelineRecords?:             StoredPipelineRecords;
+}
+
+/**
+ * A Board handed today's pipeline and not the records the store reads reads that pipeline as its version 1 and its board settings, so its
+ * draft and its `gate` verbs start from what its readers read.
+ */
+function pipelineRecordsOfAPipeline(pipeline: Readonly<Pipeline> | null): StoredPipelineRecords {
+  if (pipeline === null) return noStoredPipelineRecords();
+  const firstSetupBase = { definition: PipelineDefinitionUtil.defaultDefinitionOf(), identifiersIssued: { ...NO_IDENTIFIERS_ISSUED } };
+  const { definition, identifiersIssued } = PipelineDefinitionOfPipelineUtil.definitionOf(pipeline, firstSetupBase);
+  const version: PipelineVersionRecord = {
+    formatVersion:  PIPELINE_DEFINITION_FORMAT_VERSION,
+    versionNumber:  1,
+    appliedAt:      '',
+    appliedBy:      'USER',
+    application:    'apply-pipeline',
+    appliedThrough: 'command-line',
+    identifiersIssued,
+    definition,
+  };
+  return {
+    versionsReading:      { verdict: 'readable', versions: [version] },
+    draftReading:         { verdict: 'absent' },
+    boardSettingsReading: { verdict: 'readable', boardSettings: PipelineDefinitionOfPipelineUtil.boardSettingsOf(pipeline) },
+  };
 }
 
 export class Board {
@@ -290,6 +334,8 @@ export class Board {
 
   private readonly setupApplies: PipelineSetupApplies;
 
+  private readonly pipelineDraftMoves: PipelineDraftMoves;
+
   private readonly gateProfiles: GateProfiles;
 
   private readonly jobRules: Jobs;
@@ -323,11 +369,12 @@ export class Board {
   constructor(input: BoardInput) {
     this.records            = new BoardRecords(input.progress, input.tickets, input.epics, input.drafts ?? [], input.logger, input.storedLogRecords ?? [], input.pipeline ?? null,
       input.pipelineSetup ?? { verdict: 'absent' }, input.gateProfiles ?? { verdict: 'absent' }, input.constitutionSources ?? { verdict: 'absent' },
-      input.ticketDocumentRecords ?? [], input.unreadableTicketDocumentIds ?? []);
+      input.ticketDocumentRecords ?? [], input.unreadableTicketDocumentIds ?? [], input.pipelineRecords ?? pipelineRecordsOfAPipeline(input.pipeline ?? null));
+    this.pipelineDraftMoves = new PipelineDraftMoves(this.records);
     this.reviewBars         = new ReviewBars(this.records);
     this.tracks             = new Tracks(this.records, {
       addEpic:        (addition, at) => this.epicRules.addEpic(addition, at),
-      fileTicket:     (ticket, at) => this.ticketMoves.fileTicket(ticket, at),
+      fileTicket:     (ticket, at) => this.ticketMoves.fileTicket(this.stampedWithThePipelineVersion(ticket), at),
       moveTicket:     (ticketId, targetStatus, request, at) => this.ticketMoves.moveTicket(ticketId, targetStatus, request, at),
       releaseTickets: (ticketIds, release, at) => this.ticketMoves.releaseTickets(ticketIds, release, at),
     });
@@ -345,7 +392,7 @@ export class Board {
     this.ticketEdits        = new TicketEdits(this.records);
     this.taskRows           = new TaskRows(this.records);
     this.tokenCredits       = new TokenCredits(this.records, this.reviewBars);
-    this.trackerChanges     = new TrackerChanges(this.records, this.dispatchQueries);
+    this.trackerChanges     = new TrackerChanges(this.records, this.dispatchQueries, this.pipelineDraftMoves);
     this.epicRules          = new Epics(this.records, this.displayQueries, this.tracks);
     this.draftRules         = new Drafts(this.records);
     this.draftContents      = new DraftContents(this.records, this.draftRules);
@@ -355,7 +402,7 @@ export class Board {
     this.mergeQueueMarks    = new MergeQueueMarks(this.records);
     this.decisionRules      = new Decisions(this.records);
     this.airlockClaims    = new AirlockClaims(this.records, this.jobRules, this.mergeQueueMarks);
-    this.pipelineSetups     = new PipelineSetups(this.records, this.setupRecord, this.trackerChanges, this.jobRules);
+    this.pipelineSetups     = new PipelineSetups(this.records, this.setupRecord, this.trackerChanges, this.jobRules, this.pipelineDraftMoves);
     this.setupConstitutions = new PipelineSetupConstitutions(this.records, this.setupRecord);
     this.setupDraftEdits    = new PipelineSetupDraftEdits(this.records, this.setupRecord);
     this.setupChecks        = new PipelineSetupChecks(this.records, this.setupRecord);
@@ -853,32 +900,33 @@ export class Board {
     return this.trackerChanges.setBranchNamespace(branchNamespace, at);
   }
 
-  setPrepareStep(step: PipelineStep, at: string): PipelineChanged {
-    return this.trackerChanges.setPrepareStep(step, at);
+  /** Each `gate` verb edits the one draft and applies it as the next version; `problemOf` is the store's check of the edited definition. */
+  setPrepareStep(step: PipelineStep, at: string, problemOf?: DefinitionProblemOf): PipelineChanged {
+    return this.trackerChanges.setPrepareStep(step, at, problemOf);
   }
 
   setReach(paths: readonly string[], at: string): PipelineChanged {
     return this.trackerChanges.setReach(paths, at);
   }
 
-  addGate(gate: PipelineGate, at: string, phases: readonly GatePhase[] | null = null): PipelineChanged {
-    return this.trackerChanges.addGate(gate, at, phases);
+  addGate(gate: PipelineGate, at: string, phases: readonly GatePhase[] | null = null, problemOf?: DefinitionProblemOf): PipelineChanged {
+    return this.trackerChanges.addGate(gate, at, phases, problemOf);
   }
 
-  orderPhaseGates(phase: GatePhase, names: readonly string[], at: string): PipelineChanged {
-    return this.trackerChanges.orderPhaseGates(phase, names, at);
+  orderPhaseGates(phase: GatePhase, names: readonly string[], at: string, problemOf?: DefinitionProblemOf): PipelineChanged {
+    return this.trackerChanges.orderPhaseGates(phase, names, at, problemOf);
   }
 
-  setNoGates(at: string): PipelineChanged {
-    return this.trackerChanges.setNoGates(at);
+  setNoGates(at: string, problemOf?: DefinitionProblemOf): PipelineChanged {
+    return this.trackerChanges.setNoGates(at, problemOf);
   }
 
-  removeGate(name: string, at: string): PipelineChanged {
-    return this.trackerChanges.removeGate(name, at);
+  removeGate(name: string, at: string, problemOf?: DefinitionProblemOf): PipelineChanged {
+    return this.trackerChanges.removeGate(name, at, problemOf);
   }
 
-  setApproval(approval: PipelineApproval, on: boolean, at: string): PipelineChanged {
-    return this.trackerChanges.setApproval(approval, on, at);
+  setApproval(approval: PipelineApproval, on: boolean, at: string, problemOf?: DefinitionProblemOf): PipelineChanged {
+    return this.trackerChanges.setApproval(approval, on, at, problemOf);
   }
 
   /** The board's switch for the Assistant: a pass boots one only while it is on. */
@@ -969,7 +1017,13 @@ export class Board {
     this.tracks.placeOnRequestedTrack(ticket, track);
     this.epicRules.refuseUnknownEpicKeys(ticket.frontmatter.epics ?? []);
     this.ticketLinks.refuseUnworkableLinksOfAFiledTicket(ticket.frontmatter);
-    return this.ticketMoves.fileTicket(ticket, at);
+    return this.ticketMoves.fileTicket(this.stampedWithThePipelineVersion(ticket), at);
+  }
+
+  /** A ticket keeps the version it was filed under, `null` while none is applied, written once and never again. */
+  private stampedWithThePipelineVersion(ticket: Ticket): Ticket {
+    ticket.frontmatter.pipelineVersion = this.pipelineDraftMoves.appliedVersion()?.versionNumber ?? null;
+    return ticket;
   }
 
   /** A `null` cause clears the link. */
@@ -1425,6 +1479,84 @@ export class Board {
   /** Whether the hold has a changed pipeline to write. */
   pipelineChanged(): boolean {
     return this.records.pipelineChanged;
+  }
+
+  /** What the moves of this hold write of the pipeline record: a version, the draft, the board settings. */
+  pipelineRecordWrites(): Readonly<PipelineRecordWrites> {
+    return this.records.pipelineRecordWrites;
+  }
+
+  /** Every applied version, lowest number first; none while no version is applied or the stored versions cannot be read. */
+  pipelineVersions(): readonly PipelineVersionRecord[] {
+    return this.pipelineDraftMoves.versions();
+  }
+
+  /** The applied version, the highest number; `null` while none is applied or the stored versions cannot be read. */
+  appliedPipelineVersion(): PipelineVersionRecord | null {
+    return this.pipelineDraftMoves.appliedVersion();
+  }
+
+  /** The applied definition, `null` while no version is applied: never forge's default in its place. */
+  appliedPipelineDefinition(): Readonly<PipelineDefinition> | null {
+    return this.pipelineDraftMoves.appliedVersion()?.definition ?? null;
+  }
+
+  /**
+   * The version a ticket runs its Ticket phase under and reads its rows' lists from: the one it was filed under, else the lowest that exists;
+   * `null` while none is applied.
+   */
+  pipelineVersionOfTicket(ticketId: string): PipelineVersionRecord | null {
+    return this.pipelineDraftMoves.versionOfTicket(this.records.requireTicket(ticketId).frontmatter.pipelineVersion);
+  }
+
+  /** The board settings as stored or as this hold set them; `null` while none are stored or they cannot be read. */
+  boardSettings(): BoardSettingsRecord | null {
+    return this.pipelineDraftMoves.boardSettings();
+  }
+
+  /** The pipeline's one draft; `null` while none is open. A draft that cannot be read is refused `pipeline-draft-unreadable`. */
+  pipelineDraft(): PipelineDraftRecord | null {
+    return this.pipelineDraftMoves.draft();
+  }
+
+  /** The versions, the draft and the board settings as the store read them, each unreadable one naming the file it judged. */
+  pipelineRecordReadings(): StoredPipelineRecords {
+    return this.records.pipelineRecords;
+  }
+
+  /** The pipeline's one draft as the store read it: absent, readable, older or malformed. */
+  pipelineDraftReading(): PipelineDraftReading {
+    return this.records.pipelineRecords.draftReading;
+  }
+
+  /** Whether the draft differs from the version it was made on: only then can it be applied or discarded on screen. */
+  pipelineDraftDiffers(draft: Readonly<PipelineDraftRecord>): boolean {
+    return this.pipelineDraftMoves.draftDiffers(draft);
+  }
+
+  /** The draft the edits would leave, refused as `editPipelineDraft` refuses them; nothing is stored. */
+  pipelineDraftAfterEdits(request: PipelineDraftEditRequest, problemOf: DefinitionProblemOf, at: string): PipelineDraftRecord {
+    return this.pipelineDraftMoves.draftAfterEdits(request, problemOf, at);
+  }
+
+  /** Opens the draft on the applied version when none is open; refuses a stale revision, an unknown row and a definition forge cannot run. */
+  editPipelineDraft(request: PipelineDraftEditRequest, problemOf: DefinitionProblemOf, at: string): PipelineDraftChanged {
+    return this.pipelineDraftMoves.editDraft(request, problemOf, at);
+  }
+
+  /** Drops the draft and its changes; refuses `no-pipeline-draft` while none is open. */
+  discardPipelineDraft(at: string): PipelineDraftChanged {
+    return this.pipelineDraftMoves.discardDraft(at);
+  }
+
+  /** Applies the draft as the next version and removes it; refuses a draft made on an earlier version and one that changes nothing. */
+  updatePipeline(application: DraftApplication, at: string): PipelineVersionApplied {
+    return this.pipelineDraftMoves.updatePipeline(application, at);
+  }
+
+  /** Applies an earlier version's definition as the next version; a draft with changes is dropped only when warned of. No board document changes. */
+  rollBackPipeline(versionNumber: number, rollback: DraftRollback, at: string): PipelineVersionApplied {
+    return this.pipelineDraftMoves.rollBack(versionNumber, rollback, at);
   }
 
   /** The open setup record; `null` when none is open or the stored one could not be read. */

@@ -550,6 +550,55 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         + NOTHING_WAS_WRITTEN;
     case 'unknown-setup-edit':
       return `Pipeline setup ${detail.setupId} has no edit ${detail.editId}. ${NOTHING_WAS_WRITTEN}`;
+    case 'draft-edit-field-not-of-its-step':
+      return `The edit of step ${detail.stepKey} ${detail.field === 'model' || detail.field === 'effort' || detail.field === 'thresholdLines'
+        || detail.field === 'reReviewAfterConflictThresholdLines' ? 'gives or leaves out' : 'names'} ${detail.field}, which that step does not take that way. `
+        + NOTHING_WAS_WRITTEN;
+    case 'unknown-gate-identifier':
+      return `The draft holds no gate ${detail.gateId}: ${detail.gateIds.length === 0 ? 'it holds none' : `its gates are ${detail.gateIds.join(', ')}`}. `
+        + NOTHING_WAS_WRITTEN;
+    case 'unknown-prepare-step-identifier':
+      return `The draft holds no prepare step ${detail.prepareStepId}: `
+        + `${detail.prepareStepIds.length === 0 ? 'it holds none' : `its prepare steps are ${detail.prepareStepIds.join(', ')}`}. ${NOTHING_WAS_WRITTEN}`;
+    case 'prepare-step-order-not-a-reorder':
+      return 'The prepare steps were not reordered: '
+        + `${detail.storedPrepareStepIds.length === 0 ? 'there is none' : `name each of ${detail.storedPrepareStepIds.join(', ')} once, and no other step`}. `
+        + NOTHING_WAS_WRITTEN;
+    case 'pipeline-draft-revision-stale':
+      return `The pipeline's draft is at revision ${detail.currentRevision}, not ${detail.revision}: it changed since it was read. `
+        + `${NOTHING_WAS_WRITTEN} Read it again, then edit.`;
+    case 'no-pipeline-draft':
+      return `The pipeline has no draft: nothing was edited since the last update. ${NOTHING_WAS_WRITTEN}`;
+    case 'pipeline-draft-unreadable':
+      return `${detail.location} cannot be read as the pipeline's draft, so it is not edited. ${NOTHING_WAS_WRITTEN}`
+        + adviceFor(channel, ` \`${PRODUCT_NAMES.PROGRAM} pipeline discard\` drops it.`, ' Discarding the changes drops it.');
+    case 'pipeline-versions-unreadable':
+      return `${detail.location} cannot be read as a pipeline version, so nothing is built on the versions. ${NOTHING_WAS_WRITTEN} A version is `
+        + `written once, so a damaged one is set up again${adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} pipeline setup --replace-unreadable\``, '')}.`;
+    case 'pipeline-draft-of-a-setup':
+      return `The pipeline's draft is the setup's, which only its Apply applies. ${NOTHING_WAS_WRITTEN}`;
+    case 'pipeline-draft-open':
+      return `The pipeline has a draft with ${countedText(detail.changeCount, 'change')}, and a board has one draft: update the pipeline or `
+        + `discard the changes first. ${NOTHING_WAS_WRITTEN}`;
+    case 'pipeline-draft-unchanged':
+      return `The pipeline's draft changes nothing against the version it was made on. ${NOTHING_WAS_WRITTEN}`;
+    case 'pipeline-draft-base-stale':
+      return `The pipeline's draft was made on ${detail.baseVersionNumber === null ? 'no version' : `version ${detail.baseVersionNumber}`}, and `
+        + `${detail.appliedVersionNumber === null ? 'no version' : `version ${detail.appliedVersionNumber}`} is applied now. ${NOTHING_WAS_WRITTEN}`
+        + adviceFor(channel, ` Discard it with \`${PRODUCT_NAMES.PROGRAM} pipeline discard\` and edit again.`, ' Discard the changes and edit again.');
+    case 'pipeline-draft-refused':
+      return `The pipeline's draft would not be a pipeline the board can run: ${PipelineProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN}`;
+    case 'unknown-pipeline-version':
+      return `There is no pipeline version ${detail.versionNumber}: `
+        + `${detail.versionNumbers.length === 0 ? 'none is applied' : `the versions are ${detail.versionNumbers.join(', ')}`}. ${NOTHING_WAS_WRITTEN}`;
+    case 'rollback-to-the-applied-version':
+      return `Version ${detail.versionNumber} is the applied pipeline already. ${NOTHING_WAS_WRITTEN}`;
+    case 'names-more-than-one-gate':
+      return `${detail.gateIds.length} gates are named ${detail.name}: ${detail.gateIds.join(', ')}. ${NOTHING_WAS_WRITTEN}`
+        + adviceFor(channel, ' Rename one first, or edit the draft by id with `' + PRODUCT_NAMES.PROGRAM + ' pipeline edit`.', ' Rename one first.');
+    case 'names-more-than-one-prepare-step':
+      return `${detail.prepareStepIds.length} prepare steps are named ${detail.name}: ${detail.prepareStepIds.join(', ')}. ${NOTHING_WAS_WRITTEN}`
+        + adviceFor(channel, ' Edit the draft by id with `' + PRODUCT_NAMES.PROGRAM + ' pipeline edit`.', '');
     case 'setup-edit-already-undone':
       return `Edit ${detail.editId} of pipeline setup ${detail.setupId} is already undone. ${NOTHING_WAS_WRITTEN}`;
     case 'dependency-loop':
@@ -876,8 +925,9 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
       return `${detail.filePath} already exists but cannot be read as ${UNREADABLE_RECORD_TEXT[detail.record]}, so it is not overwritten. `
         + 'Nothing was written; repair or delete it first.';
     case 'malformed-pipeline':
-      return `${detail.filePath} cannot be read as a pipeline (${PipelineProblemWording.sentenceOf(detail.problem)}), so it is not overwritten. Nothing was written; repair `
-        + 'or delete it first.';
+      return `${detail.filePath} cannot be read as a pipeline (${PipelineProblemWording.sentenceOf(detail.problem)}), so it is not overwritten. Nothing was written; `
+        + `a version is written once, so a damaged one is set up again${adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} pipeline setup --replace-unreadable\``, '')}, `
+        + 'which replaces every version.';
     case 'older-pipeline':
       return olderPipelineText(detail.filePath, channel);
     case 'role-command-refused':

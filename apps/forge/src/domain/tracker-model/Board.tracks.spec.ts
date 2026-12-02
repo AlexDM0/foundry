@@ -230,9 +230,7 @@ describe('a proposal realised at the move to committed', () => {
     withPipeline.board.setNoGates(CHANGED_AT);
     withPipeline.board.readyDraftTickets(['001'], () => [], CHANGED_AT);
     expect(withPipeline.board.trackFactsOf(PROPOSAL.epicKey)?.kind).toBe('proto');
-    expect(withPipeline.board.pipeline()).toEqual({
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-    });
+    expect(withPipeline.board.pipeline()).toMatchObject({ prepare: [], gates: [], phases: { build: [], review: [], merge: [] } });
   });
 });
 

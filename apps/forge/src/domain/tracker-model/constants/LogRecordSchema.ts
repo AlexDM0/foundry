@@ -295,25 +295,43 @@ export const LOG_RECORD_SCHEMA = {
       findings:                'review-findings',
     },
   },
-  'chart-range-set':             { subject: 'board', fields: { view: 'chart-range' } },
-  'concurrency-limit-set':       { subject: 'board', fields: { limit: 'concurrency-limit' } },
-  'hephaestus-set':              { subject: 'board', fields: { state: 'hephaestus-state' } },
-  'dispatcher-set':              { subject: 'board', fields: { state: 'dispatcher-state', runId: 'dispatcher-run-id' } },
-  'pipeline-prepare-step-set':   { subject: 'board', fields: { name: 'text', run: 'text' } },
-  'pipeline-gate-added':         { subject: 'board', fields: { name: 'text', run: 'text' } },
-  'pipeline-gates-none':         { subject: 'board', fields: NO_FIELDS },
-  'pipeline-gate-removed':       { subject: 'board', fields: { name: 'text' } },
+  'chart-range-set':           { subject: 'board', fields: { view: 'chart-range' } },
+  'concurrency-limit-set':     { subject: 'board', fields: { limit: 'concurrency-limit' } },
+  'hephaestus-set':            { subject: 'board', fields: { state: 'hephaestus-state' } },
+  'dispatcher-set':            { subject: 'board', fields: { state: 'dispatcher-state', runId: 'dispatcher-run-id' } },
+  'pipeline-prepare-step-set': { subject: 'board', fields: { name: 'text', run: 'text' } },
+  'pipeline-gate-added':       { subject: 'board', fields: { name: 'text', run: 'text' } },
+  'pipeline-gates-none':       { subject: 'board', fields: NO_FIELDS },
+  'pipeline-gate-removed':     { subject: 'board', fields: { name: 'text' } },
   // `names` is the whole new run order of the gates `phase` runs.
-  'pipeline-gates-ordered':      { subject: 'board', fields: { phase: 'gate-phase', names: 'gate-names' } },
+  'pipeline-gates-ordered':    { subject: 'board', fields: { phase: 'gate-phase', names: 'gate-names' } },
   // `state` is `on` or `off`: whether User approves what `approval` names, such as `tickets`, before it moves on.
-  'pipeline-approval-set':       { subject: 'board', fields: { approval: 'text', state: 'text' } },
-  'pipeline-assistant-set':      { subject: 'board', fields: { state: 'text' } },
+  'pipeline-approval-set':     { subject: 'board', fields: { approval: 'text', state: 'text' } },
+  'pipeline-assistant-set':    { subject: 'board', fields: { state: 'text' } },
   // `program` is `machine` for the machine's program of `vendor`, else the path this forge alone runs.
-  'pipeline-agent-set':          { subject: 'board', fields: { vendor: 'text', program: 'text' } },
+  'pipeline-agent-set':        { subject: 'board', fields: { vendor: 'text', program: 'text' } },
   // `paths` are the tools' paths as found; empty is the list removed, so the tools follow the pipeline again.
-  'pipeline-tools-set':          { subject: 'board', fields: { paths: 'file-paths' } },
+  'pipeline-tools-set':        { subject: 'board', fields: { paths: 'file-paths' } },
   // An empty `paths` is the reach cleared.
-  'pipeline-reach-set':          { subject: 'board', fields: { paths: 'file-paths' } },
+  'pipeline-reach-set':        { subject: 'board', fields: { paths: 'file-paths' } },
+  // One command's edits of the pipeline's one draft: `revision` is the draft's new revision, `changeCount` its changes now, `by` `user` or
+  // `pipeline-agent`, `through` `command-line` or `api`.
+  'pipeline-draft-changed':    {
+    subject: 'board',
+    fields:  {
+      by: 'text', through: 'text', revision: 'count', changeCount: 'count'
+    },
+  },
+  // The draft was dropped with its `changeCount` changes.
+  'pipeline-draft-dropped':   { subject: 'board', fields: { changeCount: 'count' } },
+  // Version `versionNumber` is the applied pipeline: `application` is `update-pipeline` or `rollback`, `rolledBackTo` the version a rollback
+  // copies, `changeCount` the draft's changes it applied.
+  'pipeline-version-applied': {
+    subject: 'board',
+    fields:  {
+      versionNumber: 'count', application: 'text', through: 'text', rolledBackTo: 'optional-count', changeCount: 'count'
+    },
+  },
   'branch-namespace-set':        { subject: 'board', fields: { namespace: 'text' } },
   // This kind and the four after it are in `RETIRED_LOG_RECORD_KINDS`: read, never logged.
   'check-command-set':           { subject: 'board', fields: { command: 'check-command' } },

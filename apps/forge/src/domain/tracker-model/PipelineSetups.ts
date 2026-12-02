@@ -29,6 +29,7 @@ import {
 import type { BoardRecords }        from './BoardRecords.ts';
 import { BoardRefusal }             from './BoardRefusal.ts';
 import type { Jobs }                from './Jobs.ts';
+import type { PipelineDraftMoves }  from './PipelineDraftMoves.ts';
 import type { PipelineSetupRecord } from './PipelineSetupRecord.ts';
 import type { TrackerChanges }      from './TrackerChanges.ts';
 import {
@@ -82,11 +83,13 @@ export class PipelineSetups {
     private readonly setupRecord: PipelineSetupRecord,
     private readonly trackerChanges: TrackerChanges,
     private readonly jobRules: Jobs,
+    private readonly pipelineDraftMoves: PipelineDraftMoves,
   ) {}
 
   /**
-   * Refuses `setup-in-progress` beside an open record. A first setup starts with its agent: it opens at the billing step, or, started with
-   * one of the agent's ways to bill too, at the research; an update or advise record starts from the stored pipeline at the design.
+   * Refuses `setup-in-progress` beside an open record, and `pipeline-draft-open` beside the one draft with changes. A first setup starts
+   * with its agent: it opens at the billing step, or, started with one of the agent's ways to bill too, at the research; an update or
+   * advise record starts from the stored pipeline at the design.
    */
   openSetup(opening: PipelineSetupOpening, at: string): PipelineSetupChanged {
     const reading = this.records.pipelineSetupReading;
@@ -94,6 +97,7 @@ export class PipelineSetups {
     if (reading.verdict === 'readable') throw new BoardRefusal({ reason: 'setup-in-progress', setupId: reading.setup.setupId });
     const stored = this.records.pipeline;
     if (opening.mode !== 'setup' && stored === null) throw new BoardRefusal({ reason: 'no-pipeline-to-update', mode: opening.mode });
+    this.pipelineDraftMoves.makeRoomForASetupsDraft();
 
     const isUpdate = opening.mode !== 'setup';
     const opensAtBilling = !isUpdate && opening.billing === null;
