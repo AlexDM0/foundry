@@ -552,8 +552,8 @@ One of the machine-wide files in `<monitor>/gate-slots/` that cap gate runs (`Ga
 
 ### gate-ran
 
-The [log](#log) record of one gate run on a tree, with `tree`, `outcome` and `cached`, `cacheReports` once a gate
-reported its cache, and `track` when the gate set of a proto-track ran. An Airlock reads the newest one to skip gating a
+The [log](#log) record of one gate run on a tree, with `tree`, `outcome` and `cached`, and `cacheReports` once a gate
+reported its cache. An Airlock reads the newest one to skip gating a
 tree that already passed.
 
 ### generation
@@ -564,8 +564,7 @@ created exclusively and never rewritten, so the newest number decides.
 ### guard hook
 
 The `PreToolUse` hook `forge hook bash-domains`, which refuses network domains off the list that [auto
-mode](#auto-mode)'s classifier would grant. Its sibling `forge hook stage-edits` refuses an `Edit` or `Write` outside
-the folders of a stage of a job of an entity.
+mode](#auto-mode)'s classifier would grant.
 
 ### Handoff
 
@@ -845,7 +844,7 @@ The pure function that derives what runs next from the board and Hephaestus's ob
 
 ### pipeline-step-ran
 
-The [log](#log) record of one pipeline step line that ran: its kind, name, phase, entity, run time and ending. It is
+The [log](#log) record of one pipeline step line that ran: its kind, name, phase, run time and ending. It is
 recorded and shown only, as the pipeline facts' `stepRunTimes`.
 
 ### prepare step
@@ -867,8 +866,7 @@ What a client's board view is: a view of one document replaced whole, never a st
 
 ### proto-track
 
-A [track](#track) of kind `proto`: it runs its own [track gate set](#track-gate-set) in place of the board's gates.
-Offered only on a forge without entities.
+A [track](#track) of kind `proto`. It runs the board's gates, as a normal track does, and needs a stored pipeline.
 
 ### publish
 
@@ -1143,11 +1141,6 @@ The frontmatter field `hold`, whose presence stops launches on that ticket.
 
 An epic with a [track mark](#track-mark): its tickets fork off and land on its branch `track-<key>`, and reach the main
 line together through [Merge to main](#merge-to-main). Home: [CLI reference](cli.md#tracks).
-
-### track gate set
-
-A [proto-track](#proto-track)'s own `gates` and `phases`, in `pipeline.json` under `tracks.<key>`, copied from the
-board's when the track becomes a proto-track.
 
 ### track mark
 

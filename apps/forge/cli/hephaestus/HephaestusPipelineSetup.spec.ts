@@ -1,6 +1,6 @@
 /**
  * One pipeline setup end to end, in-process: User's `pipeline` verbs, a DrivePass launching the pipeline agent under the fake agent, and the
- * agent's verbs relayed under its job, from the first snapshot to Apply. An advise at an entity launches that entity's own session alone.
+ * agent's verbs relayed under its job, from the first snapshot to Apply.
  */
 import { existsSync } from 'node:fs';
 import {
@@ -11,23 +11,15 @@ import {
 } from 'bun:test';
 
 import { PipelineSetupFile }                                         from '../../src/adapters/pipeline/PipelineSetupFile.ts';
-import type { Pipeline }                                             from '../../src/domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetup }                                        from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
-import { ControlService }                                            from '../../src/services/control/ControlService.ts';
 import type { DrivePass }                                            from '../../src/services/hephaestus/DrivePass.ts';
 import { HatchInbox }                                                from '../../src/services/hephaestus/HatchInbox.ts';
 import { jobFolderIn }                                               from '../../src/services/hephaestus/HephaestusFiles.ts';
-import type { BoardTransaction }                                     from '../../src/services/tracker/BoardTransaction.ts';
 import { localStoreLayoutOf }                                        from '../../src/services/tracker/LocalStoreLayout.ts';
-import { writeTracker }                                              from '../../src/services/tracker/TrackerPipeline.ts';
 import { requireWorkspace }                                          from '../../src/services/tracker/Workspace.ts';
-import { OperationRefusal }                                          from '../../src/shared/OperationRefusal.ts';
-import { entityPipelineFixture }                                     from '../../src/testing/BoardFixtures.ts';
 import { createScratchDrivePass }                                    from '../../src/testing/DrivePassHarness.ts';
-import { ECHOED_CONTROL_CONTEXT }                                    from '../../src/testing/EchoedControlContext.ts';
 import { fakeAgentAdapter, fakeStartedLine }                         from '../../src/testing/FakeAgentAdapter.ts';
 import { fakeGateConfinement }                                       from '../../src/testing/FakeGateConfinement.ts';
-import { LIVE_HOLDERS_LOCK_TAKER }                                   from '../../src/testing/LockTakers.ts';
 import { detailsLoggerOf }                                           from '../../src/testing/LoggedDetails.ts';
 import { nativePlatformPorts }                                       from '../../src/testing/NativePlatformPorts.ts';
 import { useRecordedGit }                                            from '../../src/testing/RecordedGit.ts';
@@ -87,21 +79,6 @@ async function relayAsTheAgent(jobId: string, commandLineArguments: readonly str
   expect((await run(commandLineArguments, context)).outputText()).toStartWith('queued ');
   drivePass?.wake(true);
   await drivePass?.idle();
-}
-
-/**
- * The real advise command at `web`. This build refuses a stored pipeline or a record's draft that holds entities, so the hold's pipeline
- * holds `web` only while the command runs, and the stored draft keeps none.
- */
-function adviseAtWebOf(change: BoardTransaction): unknown {
-  const storedPipeline = change.board.pipeline() as Pipeline | null;
-  const webEntity = entityPipelineFixture().entities?.['web'];
-  if (storedPipeline === null || webEntity === undefined) throw new Error('no stored pipeline to advise on');
-  storedPipeline.entities = { web: webEntity };
-  const advised = ControlService.apply({ kind: 'pipeline-agent-advise', entity: 'web' }, change, ECHOED_CONTROL_CONTEXT);
-  delete storedPipeline.entities;
-  delete advised.result.setup.draft?.entities;
-  return advised.result;
 }
 
 function setupRecord(): PipelineSetup {
@@ -197,50 +174,5 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'one setup end to end', () => 
     });
     expect(existsSync(localStoreLayoutOf(requireWorkspace(repositoryDirectory)).pipelineRecordPath)).toBe(false);
     expect((storedProgressOf(repositoryDirectory).jobs ?? []).find((job) => job.id === agentJobId)?.kind).toBe('pipeline-agent');
-  });
-});
-
-describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a session at an entity', () => {
-  test('an advise at an entity launches that entity\'s session alone, stamped with its entity, and its relayed finding lands in its part', async () => {
-    await run(['gate', 'none']);
-
-    await writeTracker({
-      lockTaker: LIVE_HOLDERS_LOCK_TAKER,
-      workspace: requireWorkspace(repositoryDirectory),
-      at:        SPEC_STAMP,
-      now:       SPEC_CLOCK,
-      mutate:    (change) => adviseAtWebOf(change),
-    });
-    const webJobId = setupRecord().entities?.['web']?.agentJobId ?? null;
-    if (webJobId === null) throw new Error('the advise launched no session for web');
-    await untilTheAgentSessionIsLive(webJobId);
-    await relayAsTheAgent(webJobId, ['pipeline', 'finding', '--', JSON.stringify({
-      topic: 'scripts', label: 'Web tests', value: 'bun test', sourcePaths: ['apps/web/package.json']
-    })]);
-
-    const record = setupRecord();
-    expect(record).toMatchObject({
-      mode: 'advise', openedAtEntity: 'web', agentJobId: null, findings: []
-    });
-    expect(record.entities?.['web']?.findings.map((finding) => finding.label)).toEqual(['Web tests']);
-    const pipelineAgentJobs = (storedProgressOf(repositoryDirectory).jobs ?? []).filter((job) => job.kind === 'pipeline-agent');
-    expect(pipelineAgentJobs).toEqual([expect.objectContaining({ id: webJobId, entity: 'web' })]);
-  });
-
-  test('an advise at an entity the stored pipeline does not hold is refused, with no record opened and no session launched', async () => {
-    await run(['gate', 'none']);
-
-    const attempt = writeTracker({
-      lockTaker: LIVE_HOLDERS_LOCK_TAKER,
-      workspace: requireWorkspace(repositoryDirectory),
-      at:        SPEC_STAMP,
-      now:       SPEC_CLOCK,
-      mutate:    (change) => ControlService.apply({ kind: 'pipeline-agent-advise', entity: 'web' }, change, ECHOED_CONTROL_CONTEXT),
-    });
-
-    const refusal = await attempt.then(() => null, (thrown: unknown) => (thrown instanceof OperationRefusal ? thrown.detail : thrown));
-    expect(refusal).toEqual({ kind: 'board-refusal', boardRefusal: { reason: 'setup-entity-unknown', entity: 'web', entityKeys: [] } });
-    expect(existsSync(localStoreLayoutOf(requireWorkspace(repositoryDirectory)).pipelineSetupRecordPath)).toBe(false);
-    expect(storedProgressOf(repositoryDirectory).jobs ?? []).toEqual([]);
   });
 });

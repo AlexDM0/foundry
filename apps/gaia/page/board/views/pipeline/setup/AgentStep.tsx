@@ -192,7 +192,7 @@ export function AgentStep({ facts, setup, replacesUnreadablePipeline }: AgentSte
   const main = (
     <div className="board-pipeline-setup-column">
       <View gap="two">
-        <Text typeRole="small" mono muted>{PipelineViewModel.stepPositionTextOf(record, 'agent')}</Text>
+        <Text typeRole="small" mono muted>{PipelineViewModel.stepPositionTextOf('agent')}</Text>
         <PageHead titleElement="h2" title={project === '' ? 'Which agent builds this forge' : `Which agent builds ${project}`} lead={STEP_LEAD} />
       </View>
       <VendorChoice agent={agent} chosenVendor={vendor} />

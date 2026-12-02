@@ -2,16 +2,11 @@
  * One record of every kind, as the Board's own changes log them, so a spec pinning what log.jsonl stores reads the Board's key order rather
  * than a hand-written copy of it. Test-only: nothing that ships may import `src/testing/`.
  */
-import type { LogRecord } from '../domain/tracker-model/@types/LogRecord.ts';
-import type { Board }     from '../domain/tracker-model/Board.ts';
-import { PipelineUtil }   from '../domain/tracker-model/utils/PipelineUtil.ts';
-import { TicketLineUtil } from '../domain/tracker-model/utils/TicketLineUtil.ts';
-import {
-  boardFixture,
-  entityPipelineFixture,
-  taskFixture,
-  ticketFixture
-} from './BoardFixtures.ts';
+import type { LogRecord }                                     from '../domain/tracker-model/@types/LogRecord.ts';
+import type { Board }                                         from '../domain/tracker-model/Board.ts';
+import { PipelineUtil }                                       from '../domain/tracker-model/utils/PipelineUtil.ts';
+import { TicketLineUtil }                                     from '../domain/tracker-model/utils/TicketLineUtil.ts';
+import { boardFixture, ticketFixture }                        from './BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT } from './ExamplePipelineAgent.ts';
 import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen }            from './GreenQueue.ts';
 
@@ -27,7 +22,6 @@ function everyTicketDocumentRecordOf(at: string): LogRecord[] {
   const { board, records } = boardFixture({ tickets: [draft], pipeline: { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' } });
   const judges = {
     bodyGapsOf:       () => [],
-    workFilesOf:      () => [],
     conflictNoticeOf: () => 'Example conflict notice',
   };
   const documents = board.ticketDocuments();
@@ -127,32 +121,6 @@ function logEveryGateProfileRecordKind(board: Board, at: string): void {
   board.stopGateProfile(board.queueGateProfile(request, at).run.profileRunId, at);
 }
 
-/** A ticket's entity is set only on a board whose pipeline names entities, which the main scenario's board does not have. */
-function entityAssignedRecordsOf(at: string): LogRecord[] {
-  const { board, records } = boardFixture({ tickets: [ticketFixture({ id: '003', status: 'draft' })], pipeline: entityPipelineFixture() });
-  board.setTicketEntity('003', { entity: 'web', reason: 'The search page lives in the web app', by: 'product-owner' }, at);
-  return records;
-}
-
-/**
- * A crossing ticket in `adapt` whose package review sealed its change, which then returns to the package build: the return lifts the seal
- * and counts, and the package build starts, each logging its own kind once.
- */
-function crossingStageRecordsOf(at: string): LogRecord[] {
-  const { board, records } = boardFixture({
-    pipeline: entityPipelineFixture(),
-    tasks:    [taskFixture({
-      id: 1, ticket: '005', status: 'in-progress', stage: { name: 'adapt', entity: 'web' }
-    })],
-    tickets: [ticketFixture({
-      id: '005', title: 'Example basket badge', status: 'in-progress', task: 1, entity: 'web'
-    })],
-  });
-  board.sealTicketPackage('005', 'design-system', 'example-seal', at);
-  board.moveTicketStage('005', { name: 'package-build', entity: 'design-system' }, at);
-  return records;
-}
-
 /** The kinds only a track's moves log; the moves of tickets they make along the way are logged by the main scenario already. */
 const TRACK_RECORD_KINDS: readonly LogRecord['kind'][] = [
   'ticket-track-proposal-set', 'epic-track-marked', 'track-kind-pending-set', 'track-kind-pending-cleared', 'track-kind-set', 'track-merge-filed', 'track-merged-to-main',
@@ -201,7 +169,6 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   board.fileTicket(ticketFixture({ id: '003', title: 'Example search page', status: 'draft' }), at);
   board.editTicket('003', { title: 'Example search results page', writtenBy: 'command' }, at);
   board.setTicketNetwork('003', ['api.example.com'], at);
-  records.push(...entityAssignedRecordsOf(at));
   board.submitDraftTickets(['003'], () => [], at);
   board.readyDraftTickets(['003'], () => [], at, ['ready-for-review']);
   board.unreadyTicket('003', at);
@@ -213,7 +180,6 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   board.unholdTicket('001', at);
   board.liftInterruptedHold('004', at);
   board.recordWorktreeRepaired('001', { step: 'prune', patchPath: null }, at);
-  board.recordDependentFixFiled('004', { entity: 'web', fixTicketIds: ['002'] }, at);
   board.addEpic({ key: 'example-checkout', title: 'Example checkout redesign', body: '' }, at);
   board.editEpic('example-checkout', { title: 'Example checkout overhaul' }, at);
   board.removeEpic('example-checkout', at);
@@ -249,7 +215,7 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   board.setReach(['/packages/shared'], at);
   board.recordGateRan({ tree: '4b825dc642cb6eb9a060e54bf8d69288fbee4904', outcome: 'passed', cached: true }, at);
   board.recordPipelineStepsRan([{
-    stepKind: 'gate', stepName: 'tests', entity: 'web', runMilliseconds: 4200, ending: 'passed'
+    stepKind: 'gate', stepName: 'tests', runMilliseconds: 4200, ending: 'passed'
   }], 'build', at);
   board.editTicket('001', { body: { text: 'Example rewritten report.\n', appends: false }, writtenBy: 'board' }, at);
   board.restoreKeptTicketContent('001', at);
@@ -387,8 +353,6 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   board.recordHatchApplied('J1', {
     requestId: 'request-5', commandKind: 'ticket-add', outcome: 'done', ticketIds: ['001']
   }, at);
-  board.recordNeedDeclared('002', { entity: 'api', title: 'Example cart total endpoint', byJob: 'J1' }, at);
-  records.push(...crossingStageRecordsOf(at));
   logEverySetupRecordKind(board, at);
   logEveryGateProfileRecordKind(board, at);
   records.push(...everyTicketDocumentRecordOf(at));

@@ -206,10 +206,12 @@ describe('the ticket writing fields', () => {
     expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'approval:release', value: true }, 0)).toEqual({ verdict: 'malformed', field: 'edits[0].field' });
   });
 
-  test('the route never reads inside an entity, and the document agents are forge-level roles', () => {
+  test('a field naming an entity or a track is malformed, as no draft holds one', () => {
     expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'entity:api/ticket-writing', value: 'spec-then-plan' }, 0))
       .toEqual({ verdict: 'malformed', field: 'edits[0].field' });
     expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'entity:api/role:specAgent', value: null }, 0))
+      .toEqual({ verdict: 'malformed', field: 'edits[0].field' });
+    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'track:checkout-redesign/gate:test', value: null }, 0))
       .toEqual({ verdict: 'malformed', field: 'edits[0].field' });
   });
 });
@@ -224,54 +226,6 @@ describe('a ready step and a User field edit', () => {
     expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'review', value: null }, 2)).toEqual({ verdict: 'read', value: { target: 'review', value: null } });
     expect(SetupPayloadSchemas.draftEditReadingOf('review', 2)).toEqual({ verdict: 'malformed', field: 'edits[2]' });
     expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'phase-order:build', value: 'test' }, 0)).toEqual({ verdict: 'malformed', field: 'edits[0].value' });
-  });
-});
-
-describe('an edit of an entity', () => {
-  test('reads a definition and each field inside an entity', () => {
-    expect(SetupPayloadSchemas.proposalReadingOf({
-      edits: [
-        { field: 'entity:api', value: { kind: 'app', home: ['/apps/api'], summary: 'The API.' }, summary: 'Add the API.' },
-        { field: 'entity:web', value: null, summary: 'Fold web.' },
-        { field: 'entity:api/gate:test', value: { name: 'test', run: 'bun test' }, summary: 'Run the tests.' },
-        { field: 'entity:api/role:builder', value: { model: 'opus' }, summary: 'Build with Opus.' },
-        { field: 'entity:api/whitelist', value: ['design'], summary: 'Cross into design.' },
-        { field: 'entity:api/reach', value: ['/bun.lock'], summary: 'Reach the lockfile.' },
-        { field: 'entity:api/depends-on', value: null, summary: 'Depend on the root alone.' },
-        { field: 'entity:api/concurrency', value: 2, summary: 'Two jobs at once.' },
-      ],
-    })).toEqual({
-      verdict: 'read',
-      value:   [
-        { edit: { target: 'entity', entityKey: 'api', value: { kind: 'app', home: ['/apps/api'], summary: 'The API.' } }, summary: 'Add the API.' },
-        { edit: { target: 'entity', entityKey: 'web', value: null }, summary: 'Fold web.' },
-        {
-          edit:    { target: 'within-entity', entityKey: 'api', edit: { target: 'gate', name: 'test', value: { name: 'test', run: 'bun test' } } },
-          summary: 'Run the tests.'
-        },
-        { edit: { target: 'within-entity', entityKey: 'api', edit: { target: 'role', role: 'builder', value: { model: 'opus' } } }, summary: 'Build with Opus.' },
-        { edit: { target: 'within-entity', entityKey: 'api', edit: { target: 'whitelist', value: ['design'] } }, summary: 'Cross into design.' },
-        { edit: { target: 'within-entity', entityKey: 'api', edit: { target: 'reach', value: ['/bun.lock'] } }, summary: 'Reach the lockfile.' },
-        { edit: { target: 'within-entity', entityKey: 'api', edit: { target: 'depends-on', value: null } }, summary: 'Depend on the root alone.' },
-        { edit: { target: 'within-entity', entityKey: 'api', edit: { target: 'concurrency', value: 2 } }, summary: 'Two jobs at once.' },
-      ],
-    });
-  });
-
-  test.each<[string, unknown, unknown]>([
-    ['edits[0].field', 'entity:api/approval:merge', true],
-    ['edits[0].field', 'entity:api/role:productOwner', null],
-    ['edits[0].field', 'entity:/gate:test', null],
-    ['edits[0].value.kind', 'entity:api', { kind: 'service', home: ['/apps/api'] }],
-    ['edits[0].value.home', 'entity:api', { kind: 'app' }],
-    ['edits[0].value.owner', 'entity:api', { kind: 'app', home: ['/apps/api'], owner: 'Alex Example' }],
-    ['edits[0].value', 'entity:api/concurrency', 0],
-    ['edits[0].value', 'entity:api/concurrency', 1.5],
-    ['edits[0].value[1]', 'entity:api/whitelist', ['design', ' ']],
-    ['edits[0].value', 'entity:api/reach', '/bun.lock'],
-    ['edits[0].value', 'entity:api/gate:test', 'bun test'],
-  ])('names %s of %s', (field, draftField, value) => {
-    expect(SetupPayloadSchemas.draftEditReadingOf({ field: draftField, value }, 0)).toEqual({ verdict: 'malformed', field });
   });
 });
 
@@ -292,14 +246,6 @@ describe('a typed edit', () => {
     { target: 'ticket-writing', value: 'spec-then-plan' },
     { target: 'ticket-writing', value: null },
     { target: 'role', role: 'specAgent', value: { model: 'sonnet', effort: 'medium' } },
-    { target: 'entity', entityKey: 'api', value: { kind: 'app', home: ['/apps/api'], summary: 'The API.' } },
-    { target: 'entity', entityKey: 'web', value: null },
-    { target: 'within-entity', entityKey: 'api', edit: { target: 'gate', name: 'test', value: { name: 'test', run: 'bun test' } } },
-    { target: 'within-entity', entityKey: 'api', edit: { target: 'role', role: 'builder', value: { model: 'opus' } } },
-    { target: 'within-entity', entityKey: 'api', edit: { target: 'whitelist', value: ['design'] } },
-    { target: 'within-entity', entityKey: 'api', edit: { target: 'reach', value: ['/bun.lock'] } },
-    { target: 'within-entity', entityKey: 'api', edit: { target: 'depends-on', value: null } },
-    { target: 'within-entity', entityKey: 'api', edit: { target: 'concurrency', value: 2 } },
   ];
 
   test('reads each target to the same edit', () => {
@@ -313,46 +259,19 @@ describe('a typed edit', () => {
     ['edits[1].target', { field: 'gate:test', value: null }],
     ['edits[1].target', { target: 'gates', value: null }],
     ['edits[1].target', { target: 'whitelist', value: ['design'] }],
-    ['edits[1].edit.target', { target: 'within-entity', entityKey: 'api', edit: { target: 'approval', approval: 'merge', value: true } }],
+    ['edits[1].target', { target: 'entity', entityKey: 'api', value: null }],
+    ['edits[1].target', { target: 'within-track', epicKey: 'checkout', edit: { target: 'gate', name: 'test', value: null } }],
     ['edits[1].name', { target: 'gate', value: null }],
     ['edits[1].phase', { target: 'phase-order', phase: 'deploy', names: [] }],
     ['edits[1].role', { target: 'role', role: 'janitor', value: null }],
-    ['edits[1].edit.role', { target: 'within-entity', entityKey: 'api', edit: { target: 'role', role: 'assistant', value: null } }],
-    ['edits[1].entityKey', { target: 'entity', value: null }],
     ['edits[1].value', { target: 'gate', name: 'test', value: 'bun test' }],
     ['edits[1].names', { target: 'phase-order', phase: 'build', names: 'test' }],
     ['edits[1].value', { target: 'approval', approval: 'merge', value: 'on' }],
-    ['edits[1].value.home', { target: 'entity', entityKey: 'api', value: { kind: 'app' } }],
-    ['edits[1].edit.value', { target: 'within-entity', entityKey: 'api', edit: { target: 'concurrency', value: 0 } }],
     ['edits[1].value', { target: 'review', value: 'review' }],
     ['edits[1].value', { target: 'ticket-writing', value: 'spec-only' }],
     ['edits[1].approval', { target: 'approval', approval: 'release', value: true }],
-    ['edits[1].edit.target', { target: 'within-entity', entityKey: 'api', edit: { target: 'ticket-writing', value: 'spec-then-plan' } }],
     ['edits[1].field', { target: 'review', value: null, field: 'review' }],
   ])('names %s', (field, edit) => {
     expect(SetupPayloadSchemas.typedDraftEditReadingOf(edit, 1)).toEqual({ verdict: 'malformed', field });
-  });
-});
-
-describe('an edit of a proto-track', () => {
-  test('a track field reads as an edit within the track, a gate or a phase order alone', () => {
-    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'track:checkout-redesign/gate:test', value: { name: 'test', run: 'bun test' } }, 0)).toEqual({
-      verdict: 'read',
-      value:   { target: 'within-track', epicKey: 'checkout-redesign', edit: { target: 'gate', name: 'test', value: { name: 'test', run: 'bun test' } } },
-    });
-    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'track:checkout-redesign/phase-order:merge', value: [] }, 0)).toEqual({
-      verdict: 'read',
-      value:   { target: 'within-track', epicKey: 'checkout-redesign', edit: { target: 'phase-order', phase: 'merge', names: [] } },
-    });
-    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'track:checkout-redesign/prepare:install', value: null }, 0))
-      .toEqual({ verdict: 'malformed', field: 'edits[0].field' });
-  });
-
-  test('a typed edit within a track holds a gate or a phase order edit, and any other target inside it is malformed', () => {
-    const gateEdit = { target: 'within-track', epicKey: 'checkout-redesign', edit: { target: 'gate', name: 'test', value: null } } as const;
-
-    expect(SetupPayloadSchemas.typedDraftEditReadingOf(gateEdit, 0)).toEqual({ verdict: 'read', value: gateEdit });
-    expect(SetupPayloadSchemas.typedDraftEditReadingOf({ ...gateEdit, edit: { target: 'review', value: null } }, 0))
-      .toEqual({ verdict: 'malformed', field: 'edits[0].edit.target' });
   });
 });

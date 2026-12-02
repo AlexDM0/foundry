@@ -24,7 +24,6 @@ import type {
 import { TICKET_DOCUMENT_CHARACTER_LIMIT, TICKET_DOCUMENT_KINDS, TICKET_DOCUMENTS_FORMAT_VERSION } from './@types/TicketDocument.ts';
 import type { BoardRecords }                                                                       from './BoardRecords.ts';
 import { BoardRefusal }                                                                            from './BoardRefusal.ts';
-import type { WorkFilesOf }                                                                        from './TicketMoves.ts';
 import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }                                                  from './constants/Statuses.ts';
 import { DocumentLineMergeUtil }                                                                   from './utils/DocumentLineMergeUtil.ts';
 import { LineDiffUtil }                                                                            from './utils/LineDiffUtil.ts';
@@ -44,12 +43,11 @@ export interface ProposalSubmission {
 }
 
 /**
- * What the document moves read that the model cannot: a body's readiness gaps and the files its Brief names, both read from markdown, and
- * the words of the board's message that tells an agent its edit conflicted, since the model words nothing.
+ * What the document moves read that the model cannot: a body's readiness gaps, read from markdown, and the words of the board's message
+ * that tells an agent its edit conflicted, since the model words nothing.
  */
 export interface DocumentMoveJudges {
   bodyGapsOf:       BodyGapsOf;
-  workFilesOf:      WorkFilesOf;
   conflictNoticeOf: (proposal: Readonly<DocumentProposal>) => string;
 }
 

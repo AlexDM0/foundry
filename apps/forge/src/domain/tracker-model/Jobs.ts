@@ -27,7 +27,6 @@ import type {
   PictureReference
 } from './@types/Job.ts';
 import type { HatchAppliedRecord, LogRecord, LogRecordFieldsOf }    from './@types/LogRecord.ts';
-import type { DeclaredNeed }                                        from './@types/Need.ts';
 import type { QuestionOptionNotes }                                 from './@types/OptionConsequences.ts';
 import type { TicketDocumentKind }                                  from './@types/TicketDocument.ts';
 import type { BoardRecords }                                        from './BoardRecords.ts';
@@ -130,8 +129,6 @@ export class Jobs {
       answeredRequestIds: [],
       crashResumes:       0,
       ...(launch.intake === undefined ? {} : { intake: { ...launch.intake } }),
-      ...(launch.entity === undefined ? {} : { entity: launch.entity }),
-      ...(launch.stage === undefined ? {} : { stage: launch.stage }),
     };
     this.liveJobRecords().push(job);
     const logged = this.records.logger.log({
@@ -146,9 +143,6 @@ export class Jobs {
         parentJobId: job.parentJobId,
         ...(job.intake === undefined ? {} : { intakeText: job.intake.text }),
         ...(job.intake?.pictures === undefined ? {} : { intakePictures: picturesCopyOf(job.intake.pictures) }),
-        ...(job.entity === undefined ? {} : { entity: job.entity }),
-        ...(job.stage === undefined ? {} : { stage: job.stage }),
-        ...(launch.entitiesToAssign === undefined ? {} : { entitiesToAssign: [...launch.entitiesToAssign] }),
       },
     }, at);
     return { job, logged: [logged] };
@@ -191,8 +185,6 @@ export class Jobs {
     const liveJobs = this.liveJobRecords();
     liveJobs.splice(liveJobs.indexOf(job), 1);
     job.outcome = ending.outcome;
-    // The filing takes a `needs-declared` job's needs off first; any other ending drops them, unfiled.
-    this.takeNeedsOf(jobId);
     const logged = this.records.logger.log({
       kind:   'job-ended',
       jobId,
@@ -303,8 +295,6 @@ export class Jobs {
       answeredRequestIds: [],
       crashResumes:       0,
       ...(reopening.intake === undefined ? {} : { intake: { ...reopening.intake } }),
-      ...(launched.fields.entity === undefined ? {} : { entity: launched.fields.entity }),
-      ...(launched.fields.stage === undefined ? {} : { stage: launched.fields.stage }),
     };
     this.liveJobRecords().push(job);
     const fields = {
@@ -352,17 +342,6 @@ export class Jobs {
     const left = pending.filter((notes) => !taken.includes(notes));
     if (left.length === 0) delete job.pendingOptionNotes;
     else job.pendingOptionNotes = left;
-    return taken;
-  }
-
-  /** The job's declared needs in declaring order, taken off the board; `needs` goes once the last need left, so a board ends as it began. */
-  takeNeedsOf(jobId: string): DeclaredNeed[] {
-    const needs = this.records.progress.needs ?? [];
-    const taken = needs.filter((need) => need.jobId === jobId);
-    if (taken.length === 0) return [];
-    const kept = needs.filter((need) => need.jobId !== jobId);
-    if (kept.length === 0) delete this.records.progress.needs;
-    else this.records.progress.needs = kept;
     return taken;
   }
 
@@ -431,12 +410,6 @@ export class Jobs {
 
   recordUsageLimitHit(jobId: string, limit: { window: string; resetsAt: string }, at: string): Logged {
     return { logged: [this.records.logger.log({ kind: 'usage-limit-hit', jobId, fields: { window: limit.window, resetsAt: limit.resetsAt } }, at)] };
-  }
-
-  recordNeedDeclared(ticketId: string, need: LogRecordFieldsOf<'need-declared'>, at: string): Logged {
-    this.records.requireTicket(ticketId);
-    const fields = { entity: need.entity, title: need.title, byJob: need.byJob };
-    return { logged: [this.records.logger.log({ kind: 'need-declared', ticketId, fields }, at)] };
   }
 
   /** A document agent's turn end found its snapshot changed: the checks that refused it, on the ticket's log. */

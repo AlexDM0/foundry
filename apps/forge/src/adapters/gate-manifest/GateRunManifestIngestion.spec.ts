@@ -23,15 +23,14 @@ const manifestFilePath = (): string => join(scratchDirectory, 'gate-run.json');
 const reading = (): ReturnType<GateRunManifestIngestion['read']> => new GateRunManifestIngestion(manifestFilePath(), 'build').read();
 
 const PACKAGE_BUILD_MANIFEST: GateRunManifest = {
-  phase:             'build',
-  phaseHash:         'example-phase-hash',
-  entityPhaseHashes: { tool: 'tool-phase-hash', shop: 'shop-phase-hash' },
-  prepare:           [{ name: 'install', run: 'bun install', in: 'packages/tool' }, { name: 'install', run: 'bun install', entity: 'shop' }],
-  gates:             [
+  phase:     'build',
+  phaseHash: 'example-phase-hash',
+  prepare:   [{ name: 'install', run: 'bun install', in: 'packages/tool' }],
+  gates:     [
     {
       name: 'tests', run: 'bun test', fix: 'bun run fix', in: '/', definedBy: ['*.spec.ts'], network: ['example.com'], writes: ['~/.cache'], forgeOnly: true
     },
-    { name: 'shop: lint', run: 'bun run lint', entity: 'shop' },
+    { name: 'lint', run: 'bun run lint' },
   ],
 };
 
@@ -81,14 +80,12 @@ const [OWN_GATE] = PACKAGE_BUILD_MANIFEST.gates;
 test.each<[string, Record<string, unknown>, GateRunManifestProblem]>([
   ['phase', { phase: 'review' }, { code: 'not-the-phase', field: 'phase', expectedPhase: 'build' }],
   ['phaseHash', { phaseHash: null }, { code: 'field-is-not', field: 'phaseHash', expected: 'text' }],
-  ['entityPhaseHashes', { entityPhaseHashes: ['tool'] }, { code: 'field-is-not', field: 'entityPhaseHashes', expected: 'a-record-of-phase-hashes' }],
   ['prepare', { prepare: {} }, { code: 'field-is-not', field: 'prepare', expected: 'a-list' }],
   ['prepare entry', { prepare: ['bun install'] }, { code: 'field-is-not', field: 'prepare[0]', expected: 'an-object' }],
   ['prepare run', { prepare: [{ name: 'install' }] }, { code: 'field-is-not', field: 'prepare[0].run', expected: 'text' }],
   ['gates', { gates: null }, { code: 'field-is-not', field: 'gates', expected: 'a-list' }],
   ['gate network', { gates: [{ ...OWN_GATE, network: 'example.com' }] }, { code: 'field-is-not', field: 'gates[0].network', expected: 'a-list-of-text' }],
   ['gate forgeOnly', { gates: [{ ...OWN_GATE, forgeOnly: false }] }, { code: 'field-is-not', field: 'gates[0].forgeOnly', expected: 'true' }],
-  ['gate entity', { gates: [OWN_GATE, { name: 'lint', run: 'bun run lint', entity: 3 }] }, { code: 'field-is-not', field: 'gates[1].entity', expected: 'text' }],
 ])('a wrong %s is unreadable', (_field, change, problem) => {
   storeDocument({ version: GATE_RUN_MANIFEST_FORMAT_VERSION, ...PACKAGE_BUILD_MANIFEST, ...change });
   expect(reading()).toEqual({ verdict: 'unreadable', problem });

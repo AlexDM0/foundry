@@ -76,18 +76,6 @@ describe('adding a gate', () => {
   });
 });
 
-describe('the board level only', () => {
-  test('a gate added and a phase ordered leave a proto-track\'s stored set as it is', () => {
-    const trackSet = { gates: [TEST_GATE], phases: { build: ['test'], review: [], merge: ['test'] } };
-    const { board } = boardFixture({ pipeline: { ...pipelineWith({ build: ['types'], review: ['types'], merge: ['types'] }), tracks: { 'checkout-flow': trackSet } } });
-
-    board.addGate({ name: 'e2e', run: 'bun run e2e' }, CHANGED_AT, ['merge']);
-    board.orderPhaseGates('merge', ['e2e', 'types'], CHANGED_AT);
-
-    expect(board.pipeline()?.tracks).toEqual({ 'checkout-flow': trackSet });
-  });
-});
-
 describe('ordering the gates of a phase', () => {
   test('a new order of the gates the phase runs is stored for that phase alone and logged once', () => {
     const { board, records } = boardFixture({ pipeline: pipelineWith({ build: ['types', 'test', 'lint'], review: ['types'], merge: ['types', 'test', 'lint'] }) });

@@ -31,7 +31,6 @@ import {
   launchedRecord,
   launchedTicketIdsOf,
   resumeInstructedRecord,
-  stagedLaunchedRecord,
   stepKindsOf,
   ticketOf,
   ticketRecord
@@ -126,56 +125,6 @@ const WAIVER_OPENED_AND_ANSWERED: LogRecord[] = [
     kind: 'decision-answered', decisionId: 'E1', fields: { answer: { 'Waive the proposed items?': 'Grant' } }, at: FIXTURE_AT
   },
 ];
-
-/** One failed pass in stage 2, a stage 4 between, and one more after the return to stage 2: a stage that starts again counts from zero. */
-const FAILED_PASSES_IN_TWO_ENTRIES_OF_A_STAGE: LogRecord[] = [
-  stagedLaunchedRecord('J1', 'build', '001', 'ui', 2),
-  endedRecord('J1', 'failed'),
-  stagedLaunchedRecord('J2', 'build', '001', 'shop', 4),
-  endedRecord('J2', 'built'),
-  stagedLaunchedRecord('J3', 'build', '001', 'ui', 2, 2),
-  endedRecord('J3', 'failed'),
-];
-
-/** Two entities of one stage each failed once. */
-const FAILED_PASSES_IN_TWO_ENTITIES_OF_A_STAGE: LogRecord[] = [
-  stagedLaunchedRecord('J1', 'build', '001', 'ui', 2),
-  stagedLaunchedRecord('J2', 'build', '001', 'theme', 2),
-  endedRecord('J1', 'failed'),
-  endedRecord('J2', 'failed'),
-];
-
-function redHandoffResumedRecord(jobId: string, childInstance: number): LogRecord {
-  return {
-    kind: 'job-resumed', jobId, fields: { childInstance, cause: 'handoff-red' }, at: FIXTURE_AT,
-  };
-}
-
-/** A stage 1 build spent its red resumes and built; the stage 2 build of the same attempt went red once. */
-const RED_HANDOFFS_IN_AN_EARLIER_STAGE: LogRecord[] = [
-  stagedLaunchedRecord('J1', 'build', '001', 'shop', 1),
-  interruptedRecord('J1', 'handoff-red'),
-  redHandoffResumedRecord('J1', 2),
-  interruptedRecord('J1', 'handoff-red'),
-  redHandoffResumedRecord('J1', 3),
-  endedRecord('J1', 'built'),
-  stagedLaunchedRecord('J2', 'build', '001', 'ui', 2),
-  interruptedRecord('J2', 'handoff-red'),
-];
-
-/** A stage 1 build of `shop`, then three reviews that did not hold, each but the last followed by a `shop` rebuild that built. */
-const STAGED_BUILD_SENT_BACK_BY_THREE_REVIEWS: LogRecord[] = [
-  stagedLaunchedRecord('J1', 'build', '001', 'shop', 1),
-  endedRecord('J1', 'built'),
-  ...[1, 2, 3].flatMap((review): LogRecord[] => [
-    ...finishedJobRecords(`R${review}`, 'review', '001', 'does-not-hold', review),
-    ...(review < 3 ? [stagedLaunchedRecord(`B${review}`, 'build', '001', 'shop', 1), endedRecord(`B${review}`, 'built')] : []),
-  ]),
-];
-
-const RED_INTERRUPTED_STAGE_TWO_BUILD = jobFixture({
-  id: 'J2', ticketIds: ['001'], state: 'interrupted', interruption: 'handoff-red', entity: 'ui', stage: 2
-});
 
 const JOB_STATES_MODULE = 'src/domain/tracker-model/constants/JobStates.ts';
 
@@ -382,7 +331,7 @@ const CLAIMS: PolicyClaim[] = [
     name:   'a review goes ahead of a ready build of its own rank',
     facts:  factsWith({ tickets: [ticketOf('001', 'committed'), ticketOf('002', 'in-review')], concurrencyLimit: 1 }),
     holds:  launchesExactly(['002']),
-    mutant: policyLine('review: 0, stage: 1, rebuild: 2, build: 3', 'review: 4, stage: 1, rebuild: 2, build: 3'),
+    mutant: policyLine('review: 0, rebuild: 1, build: 2', 'review: 3, rebuild: 1, build: 2'),
   },
   {
     name:  'a rebuild goes ahead of a ready build of its own rank',
@@ -392,7 +341,7 @@ const CLAIMS: PolicyClaim[] = [
       concurrencyLimit: 1,
     }),
     holds:  (steps) => steps.some((step) => step.kind === 'launch-build' && step.ticketId === '002' && step.attempt === 2) && launchedTicketIdsOf(steps).length === 1,
-    mutant: policyLine('review: 0, stage: 1, rebuild: 2, build: 3', 'review: 0, stage: 1, rebuild: 4, build: 3'),
+    mutant: policyLine('review: 0, rebuild: 1, build: 2', 'review: 0, rebuild: 3, build: 2'),
   },
   {
     name:   'a review never goes ahead of a ready build of a higher rank',
@@ -552,7 +501,7 @@ const CLAIMS: PolicyClaim[] = [
     name:   'launches stop at the concurrency limit',
     facts:  factsWith({ tickets: [ticketOf('001', 'committed'), ticketOf('002', 'committed')], concurrencyLimit: 1 }),
     holds:  launchesExactly(['001']),
-    mutant: policyLine('    .slice(0, freeSlots - documentSteps.length);\n', ';\n'),
+    mutant: policyLine('candidates.slice(0, freeSlots - documentSteps.length)', 'candidates'),
   },
   {
     name:  'launches stop at the machine slots reserved, and each other launchable ticket waits for a machine slot',
@@ -610,35 +559,7 @@ const CLAIMS: PolicyClaim[] = [
     name:   'unholding a ticket starts its failed passes again, so it rebuilds',
     facts:  factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: [...TWO_FAILED_PASSES_WITH_REWORK_BETWEEN, ticketRecord('ticket-unheld', '001')] }),
     holds:  (steps) => stepKindsOf(steps).join(' ') === 'launch-build',
-    mutant: { modulePath: FAILED_PASS_MODULE, find: '    if (record.kind === \'ticket-unheld\') failedPassesByStage.clear();\n', replace: '' },
-  },
-  {
-    name:   'a stage that starts again counts its failed passes from zero',
-    facts:  factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: FAILED_PASSES_IN_TWO_ENTRIES_OF_A_STAGE }),
-    holds:  (steps) => !stepKindsOf(steps).includes('park'),
-    mutant: {
-      modulePath: FAILED_PASS_MODULE,
-      find:       '      if (ticketHasCrossed && launchStage !== undefined && launchStage !== currentStage) failedPassesByStage.clear();\n',
-      replace:    '',
-    },
-  },
-  {
-    name:   'two entities of one stage count their failed passes apart',
-    facts:  factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: FAILED_PASSES_IN_TWO_ENTITIES_OF_A_STAGE }),
-    holds:  (steps) => !stepKindsOf(steps).includes('park'),
-    mutant: { modulePath: FAILED_PASS_MODULE, find: ' ? \'\' : `${launch.entity ?? \'\'}/${launch.stage ?? \'\'}`', replace: ' ? \'\' : \'\'' },
-  },
-  {
-    name:   'a red handoff counts only the resumes of its own entity and stage',
-    facts:  factsWith({ tickets: [ticketOf('001', 'in-progress')], jobs: [LIVE_ASSISTANT, RED_INTERRUPTED_STAGE_TWO_BUILD], logRecords: RED_HANDOFFS_IN_AN_EARLIER_STAGE }),
-    holds:  (steps) => stepKindsOf(steps).join(' ') === 'resume-job',
-    mutant: policyLine('\n      && FailedPassUtil.stageKeyOf(launch) === FailedPassUtil.stageKeyOf(cycle);', ';'),
-  },
-  {
-    name:   'a staged build sent back by reviews past its red resumes parks red-resumes-spent',
-    facts:  factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: STAGED_BUILD_SENT_BACK_BY_THREE_REVIEWS }),
-    holds:  (steps) => JSON.stringify(steps) === JSON.stringify([{ kind: 'park', ticketId: '001', cause: 'red-resumes-spent' }]),
-    mutant: policyLine('    ...(newestBuild?.entity === undefined ? {} : { entity: newestBuild.entity }),\n', ''),
+    mutant: { modulePath: FAILED_PASS_MODULE, find: '      failedPasses        = 0;\n      newestBuildWasBuilt = false;\n', replace: '      newestBuildWasBuilt = false;\n' },
   },
   {
     name:   'a ticket parked in this pass does not launch in it',

@@ -53,8 +53,6 @@ export function exampleTicket(changes: Partial<BoardTicketDocument> & Pick<Board
     commit:          null,
     reason:          null,
     network:         [],
-    entity:          null,
-    crosses:         [],
     introducedBy:    null,
     foundInReview:   null,
     filedByJob:      null,
@@ -206,7 +204,6 @@ export function exampleAgentJob(changes: Partial<BoardJobDocument> & Pick<BoardJ
     waitsFor:      null,
     stopRequest:   null,
     intake:        null,
-    entity:        null,
     notLaunched:   null,
     live:          {
       calls:                  12,
@@ -302,14 +299,12 @@ export function examplePageTicketFacts(ticket: Pick<BoardTicketDocument, 'id' | 
     reviewBarPositions: [],
     displayState:       ticket.status,
     waitingOnTicketIds: [],
-    entity:             null,
-    stage:              null,
   };
 }
 
 export function boardStateFixture(changes: Partial<BoardDocument> = {}): BoardDocument {
   return {
-    boardVersion: 4,
+    boardVersion: 5,
     trackerId:    FIXTURE_TRACKER_ID,
     project:      'Example Agency',
     hephaestus:   { state: 'serving', paused: false, codeVersion: 'code-1' },
@@ -340,16 +335,15 @@ export function boardStateFixture(changes: Partial<BoardDocument> = {}): BoardDo
     questionHistory: [],
     ticketForecasts: [],
     pipeline:        {
-      applied:          { readingVerdict: 'absent' },
-      setup:            null,
-      flow:             null,
-      profileRuns:      [],
-      gateCacheMarks:   [],
-      stepRunTimes:     [],
-      history:          [],
-      choices:          { models: ['sonnet', 'opus'], efforts: ['low', 'medium', 'high'] },
-      agentDefaults:    { model: 'opus', effort: 'high' },
-      entityAssignment: null,
+      applied:        { readingVerdict: 'absent' },
+      setup:          null,
+      flow:           null,
+      profileRuns:    [],
+      gateCacheMarks: [],
+      stepRunTimes:   [],
+      history:        [],
+      choices:        { models: ['sonnet', 'opus'], efforts: ['low', 'medium', 'high'] },
+      agentDefaults:  { model: 'opus', effort: 'high' },
     },
     assistantIsOn:        false,
     pictureLimits:        null,

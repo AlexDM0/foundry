@@ -1,14 +1,14 @@
 /**
  * The hashes of a pipeline, the gates of each phase and the instructions a role reads: a phase hash moves only with the prepare steps and
- * that phase's gates, and an entity reads as an ordinary single pipeline. The hashes below are frozen, since a changed hash stales recorded
+ * that phase's gates. The hashes below are frozen, since a changed hash stales recorded
  * greens; retake them only in a change that means to invalidate every recorded row.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { GatePhase }                                  from '../@types/GatePhase.ts';
-import { GATE_PHASES }                                     from '../@types/GatePhase.ts';
-import type { InstructionEntry, Pipeline, PipelineEntity } from '../@types/Pipeline.ts';
-import { PipelineUtil }                                    from './PipelineUtil.ts';
+import type { GatePhase }                  from '../@types/GatePhase.ts';
+import { GATE_PHASES }                     from '../@types/GatePhase.ts';
+import type { InstructionEntry, Pipeline } from '../@types/Pipeline.ts';
+import { PipelineUtil }                    from './PipelineUtil.ts';
 
 const ONE_STEP_ONE_GATE: Pipeline = {
   version: 5,
@@ -37,38 +37,6 @@ const PIPELINE_WITHOUT_A_REACH: Pipeline = {
 };
 
 const FULL_PIPELINE: Pipeline = { ...PIPELINE_WITHOUT_A_REACH, reach: ['/packages/shared', '/bun.lock'] };
-
-const EXAMPLE_APP_ENTITY: PipelineEntity = {
-  kind:         'app',
-  home:         ['/apps/example'],
-  summary:      'The example app.',
-  constitution: { path: '/apps/example/CONSTITUTION.md' },
-  prepare:      [{ name: 'install', run: 'bun install', in: '/' }],
-  gates:        [{ name: 'verify', run: 'bun run gate:example', in: '/' }],
-  phases:       { build: ['verify'], review: ['verify'], merge: ['verify'] },
-  review:       { name: 'review' },
-  agents:       { builder: { model: 'opus', effort: 'high' } },
-  whitelist:    ['shared'],
-  reach:        ['/bun.lock'],
-  dependsOn:    ['shared'],
-  concurrency:  2,
-};
-
-const SHARED_PACKAGE_ENTITY: PipelineEntity = {
-  kind: 'package', home: ['/packages/shared'], prepare: [], gates: [], phases: { build: [], review: [], merge: [] }, review: { name: 'review' },
-};
-
-const ENTITIES_PIPELINE: Pipeline = {
-  version:   5,
-  prepare:   [],
-  gates:     [],
-  phases:    { build: [], review: [], merge: [] },
-  airlock:   { reReview: { thresholdLines: 300 } },
-  agents:    { productOwner: { model: 'opus', effort: 'high' }, builder: { model: 'sonnet' } },
-  approvals: { merge: true },
-  billing:   { mode: 'subscription' },
-  entities:  { 'example': EXAMPLE_APP_ENTITY, 'shared': SHARED_PACKAGE_ENTITY },
-};
 
 const FULL_PHASE_HASHES: Record<GatePhase, string> = { build: 'dd93953cd8c482ca', review: '44f03d15a807a38e', merge: 'aa09246912164ae0' };
 
@@ -186,16 +154,6 @@ describe('the content hash', () => {
     expect(PipelineUtil.contentHashOf({ ...FULL_PIPELINE, prepare: [] })).not.toBe(baseHash);
   });
 
-  test('changes when an entity changes, and keeps its hash when only the order of the entities changes', () => {
-    const baseHash = PipelineUtil.contentHashOf(ENTITIES_PIPELINE);
-    const reordered: Pipeline = { ...ENTITIES_PIPELINE, entities: { 'shared': SHARED_PACKAGE_ENTITY, 'example': EXAMPLE_APP_ENTITY } };
-
-    expect(PipelineUtil.contentHashOf(reordered)).toBe(baseHash);
-    expect(PipelineUtil.contentHashOf({ ...ENTITIES_PIPELINE, entities: { 'example': { ...EXAMPLE_APP_ENTITY, concurrency: 1 }, 'shared': SHARED_PACKAGE_ENTITY } }))
-      .not.toBe(baseHash);
-    expect(PipelineUtil.contentHashOf({ ...ENTITIES_PIPELINE, entities: { 'example': EXAMPLE_APP_ENTITY } })).not.toBe(baseHash);
-  });
-
   test('keeps its hash when only the billing changes', () => {
     const { billing: _billing, ...unbilled } = FULL_PIPELINE;
 
@@ -248,114 +206,10 @@ describe('the instructions a role reads', () => {
   });
 });
 
-describe('the pipeline of an entity', () => {
-  test('is the entity\'s own steps, gates, phases, review, constitution and reach, with the forge\'s merge train, approvals and billing', () => {
-    expect(PipelineUtil.pipelineOfEntity(ENTITIES_PIPELINE, 'example')).toEqual({
-      version:      5,
-      prepare:      EXAMPLE_APP_ENTITY.prepare,
-      gates:        EXAMPLE_APP_ENTITY.gates,
-      phases:       EXAMPLE_APP_ENTITY.phases,
-      review:       { name: 'review' },
-      airlock:      { reReview: { thresholdLines: 300 } },
-      constitution: { path: '/apps/example/CONSTITUTION.md' },
-      agents:       { productOwner: { model: 'opus', effort: 'high' }, builder: { model: 'opus', effort: 'high' } },
-      approvals:    { merge: true },
-      billing:      { mode: 'subscription' },
-      reach:        ['/bun.lock'],
-    });
-  });
-
-  test('takes the forge-level roles from the forge and never a top-level builder, and leaves out what neither sets', () => {
-    expect(PipelineUtil.pipelineOfEntity(ENTITIES_PIPELINE, 'shared')).toEqual({
-      version:   5,
-      prepare:   [],
-      gates:     [],
-      phases:    { build: [], review: [], merge: [] },
-      review:    { name: 'review' },
-      airlock:   { reReview: { thresholdLines: 300 } },
-      agents:    { productOwner: { model: 'opus', effort: 'high' } },
-      approvals: { merge: true },
-      billing:   { mode: 'subscription' },
-    });
-    const {
-      agents: _agents, airlock: _airlock, approvals: _approvals, billing: _billing, ...bare
-    } = ENTITIES_PIPELINE;
-    expect(Object.keys(PipelineUtil.pipelineOfEntity(bare, 'shared') ?? {})).toEqual(['version', 'prepare', 'gates', 'phases', 'review']);
-  });
-
-  test('has the phase hashes of the same single pipeline, so an entity\'s gate greens follow its own gates alone', () => {
-    const entityPipeline = PipelineUtil.pipelineOfEntity(ENTITIES_PIPELINE, 'example');
-    const singlePipeline: Pipeline = {
-      version: 5, prepare: EXAMPLE_APP_ENTITY.prepare, gates: EXAMPLE_APP_ENTITY.gates, phases: EXAMPLE_APP_ENTITY.phases
-    };
-
-    for (const phase of GATE_PHASES) expect(entityPipeline === null ? null : PipelineUtil.phaseHashOf(entityPipeline, phase)).toBe(PipelineUtil.phaseHashOf(singlePipeline, phase));
-  });
-
-  test('is none for a key with no entity, an inherited name included, and for a pipeline without entities', () => {
-    expect(PipelineUtil.pipelineOfEntity(ENTITIES_PIPELINE, 'unknown')).toBeNull();
-    expect(PipelineUtil.pipelineOfEntity(ENTITIES_PIPELINE, 'toString')).toBeNull();
-    expect(PipelineUtil.pipelineOfEntity(FULL_PIPELINE, 'example')).toBeNull();
-  });
-});
-
 describe('whether a ticket is reviewed', () => {
-  const { review: _sharedReview, ...SHARED_WITHOUT_REVIEW } = SHARED_PACKAGE_ENTITY;
-  const MIXED_REVIEWS: Pipeline = { ...ENTITIES_PIPELINE, review: { name: 'review' }, entities: { 'example': EXAMPLE_APP_ENTITY, 'shared': SHARED_WITHOUT_REVIEW } };
-
-  test('is its entity\'s review on a pipeline with entities, whatever the forge\'s own', () => {
-    expect(PipelineUtil.ticketReviewOf(ENTITIES_PIPELINE, 'example', undefined)).not.toBeNull();
-    expect(ENTITIES_PIPELINE.review).toBeUndefined();
-    expect(PipelineUtil.ticketReviewOf(MIXED_REVIEWS, 'shared', undefined)).toBeNull();
-    expect(PipelineUtil.ticketReviewOf(MIXED_REVIEWS, 'unknown', undefined)).toBeNull();
-  });
-
-  test('is the pipeline\'s own review for a pipeline without entities, a ticket with no entity, and none without a pipeline', () => {
-    expect(PipelineUtil.ticketReviewOf(FULL_PIPELINE, undefined, undefined)).not.toBeNull();
-    expect(PipelineUtil.ticketReviewOf(FULL_PIPELINE, 'example', undefined)).not.toBeNull();
-    expect(PipelineUtil.ticketReviewOf(FROZEN_PHASE_AND_CONTENT_HASHES[0]?.[1] ?? null, undefined, undefined)).toBeNull();
-    expect(PipelineUtil.ticketReviewOf(MIXED_REVIEWS, undefined, undefined)).not.toBeNull();
-    expect(PipelineUtil.ticketReviewOf(ENTITIES_PIPELINE, undefined, undefined)).toBeNull();
-    expect(PipelineUtil.ticketReviewOf(null, 'example', undefined)).toBeNull();
-  });
-});
-
-describe('the pipeline a ticket\'s own work reads', () => {
-  test('is its entity\'s on a pipeline with entities: its gates, prepare steps and review, not the empty top level', () => {
-    const ticketPipeline = PipelineUtil.ticketPipelineOf(ENTITIES_PIPELINE, 'example', null);
-    expect(ticketPipeline).toEqual(PipelineUtil.pipelineOfEntity(ENTITIES_PIPELINE, 'example') ?? ENTITIES_PIPELINE);
-    expect(ticketPipeline).not.toBe(ENTITIES_PIPELINE);
-    expect(PipelineUtil.gatesOfPhase(ticketPipeline, 'build').map((gate) => gate.name)).toEqual(['verify']);
-    expect(ticketPipeline.prepare.map((step) => step.name)).toEqual(['install']);
-    expect(ticketPipeline.review).toEqual({ name: 'review' });
-  });
-
-  test('is the top level for a ticket of no entity or of one the pipeline does not hold', () => {
-    expect(PipelineUtil.ticketPipelineOf(ENTITIES_PIPELINE, undefined, null)).toBe(ENTITIES_PIPELINE);
-    expect(PipelineUtil.ticketPipelineOf(ENTITIES_PIPELINE, 'unknown', null)).toBe(ENTITIES_PIPELINE);
-  });
-
-  test('is the pipeline itself on a pipeline without entities, whatever entity the ticket names', () => {
-    expect(PipelineUtil.ticketPipelineOf(FULL_PIPELINE, undefined, null)).toBe(FULL_PIPELINE);
-    expect(PipelineUtil.ticketPipelineOf(FULL_PIPELINE, 'example', null)).toBe(FULL_PIPELINE);
-  });
-});
-
-describe('the gate run stamp of entities', () => {
-  test('carries the forge\'s own phase hash and each named entity\'s phase hash, leaving out a key with no entity', () => {
-    const singlePipeline: Pipeline = {
-      version: 5, prepare: EXAMPLE_APP_ENTITY.prepare, gates: EXAMPLE_APP_ENTITY.gates, phases: EXAMPLE_APP_ENTITY.phases
-    };
-
-    expect(PipelineUtil.entitiesGateRunStampOf(ENTITIES_PIPELINE, 'merge', ['example', 'unknown'])).toEqual({
-      ...PipelineUtil.gateRunStampOf(ENTITIES_PIPELINE, 'merge'),
-      entityPhaseHashes: { example: PipelineUtil.phaseHashOf(singlePipeline, 'merge') },
-    });
-    expect(PipelineUtil.entityPhaseHashOf(ENTITIES_PIPELINE, 'example', 'build')).toBe(PipelineUtil.phaseHashOf(singlePipeline, 'build'));
-    expect(PipelineUtil.entityPhaseHashOf(ENTITIES_PIPELINE, 'unknown', 'build')).toBeNull();
-  });
-
-  test('carries an empty record when no entity was gated', () => {
-    expect(PipelineUtil.entitiesGateRunStampOf(ENTITIES_PIPELINE, 'review', []).entityPhaseHashes).toEqual({});
+  test('is the pipeline\'s own review, and none without a pipeline', () => {
+    expect(PipelineUtil.ticketReviewOf(FULL_PIPELINE, undefined)).not.toBeNull();
+    expect(PipelineUtil.ticketReviewOf(FROZEN_PHASE_AND_CONTENT_HASHES[0]?.[1] ?? null, undefined)).toBeNull();
+    expect(PipelineUtil.ticketReviewOf(null, undefined)).toBeNull();
   });
 });

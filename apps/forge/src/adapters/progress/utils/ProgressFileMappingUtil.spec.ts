@@ -5,15 +5,12 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Pipeline }               from '../../../domain/tracker-model/@types/Pipeline.ts';
-import { PipelineUtil }                from '../../../domain/tracker-model/utils/PipelineUtil.ts';
-import { JsonTextUtil }                from '../../../shared/utils/JsonTextUtil.ts';
-import { boardFixture, ticketFixture } from '../../../testing/BoardFixtures.ts';
-import { emptyProgress, fileRow }      from '../../../testing/ProgressFixtures.ts';
-import type { StoredProgressFile }     from '../@types/StoredProgressFile.ts';
-import { ProgressFileProblemWording }  from '../ProgressFileProblemWording.ts';
-import { ProgressFileMappingUtil }     from './ProgressFileMappingUtil.ts';
-import { ProgressFileValidationUtil }  from './ProgressFileValidationUtil.ts';
+import { JsonTextUtil }               from '../../../shared/utils/JsonTextUtil.ts';
+import { emptyProgress, fileRow }     from '../../../testing/ProgressFixtures.ts';
+import type { StoredProgressFile }    from '../@types/StoredProgressFile.ts';
+import { ProgressFileProblemWording } from '../ProgressFileProblemWording.ts';
+import { ProgressFileMappingUtil }    from './ProgressFileMappingUtil.ts';
+import { ProgressFileValidationUtil } from './ProgressFileValidationUtil.ts';
 
 /** Written as the writer indents it, so a round trip can be compared byte for byte. */
 function storedTextWithUnknownKeys(): string {
@@ -153,70 +150,9 @@ test('a row\'s greenPhase is written only once set: a row stored without it is w
   expect(writtenTextOf(ProgressFileMappingUtil.storedDocumentOf(mappedWith))).toBe(withPhase);
 });
 
-describe('a row\'s pipelineHashes', () => {
-  const AT = '2026-11-17T10:00:00+01:00';
-  const GREEN_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
-  const SINGLE_PIPELINE: Pipeline = {
-    version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }
-  };
-
-  function textOfRows(rows: object[]): string {
-    const progress = emptyProgress();
-    return JsonTextUtil.storedFileTextOf({
-      version: 3, trackerId: progress.trackerId, project: progress.project, startedAt: progress.startedAt, view: progress.view, nextTaskId: 2, tasks: rows,
-    });
-  }
-
-  function greenRowOf(extraKeys: object = {}): object {
-    const progress = emptyProgress();
-    const row      = fileRow(progress, { name: 'Example build', ticket: '001' });
-    return {
-      ...row, pipelineHash: PipelineUtil.phaseHashOf(SINGLE_PIPELINE, 'review'), ...extraKeys, greenPhase: 'review', greenTree: GREEN_TREE
-    };
-  }
-
-  test('a row stored without it is read without it and written back byte for byte', () => {
-    const stored = textOfRows([greenRowOf()]);
-    const mapped = ProgressFileMappingUtil.progressOf(storedDocumentOf(stored));
-
-    expect(Object.keys(mapped.tasks[0] ?? {})).not.toContain('pipelineHashes');
-    expect(writtenTextOf(ProgressFileMappingUtil.storedDocumentOf(mapped))).toBe(stored);
-  });
-
-  test('a row stored with it reads each entity\'s hash back and is written back byte for byte, in the file\'s place', () => {
-    const stored = textOfRows([greenRowOf({ pipelineHashes: { 'shop': '0f871814e52ef878', 'design-system': '9a1c2e7d3b4f5a60' } })]);
-    const mapped = ProgressFileMappingUtil.progressOf(storedDocumentOf(stored));
-
-    expect(mapped.tasks[0]?.pipelineHashes).toEqual({ 'shop': '0f871814e52ef878', 'design-system': '9a1c2e7d3b4f5a60' });
-    expect(writtenTextOf(ProgressFileMappingUtil.storedDocumentOf(mapped))).toBe(stored);
-  });
-
-  test('a forge without entities never writes it: its gate run settles on the row and the file is written back byte for byte', () => {
-    const stored   = textOfRows([greenRowOf()]);
-    const progress = ProgressFileMappingUtil.progressOf(storedDocumentOf(stored));
-    const [row]    = progress.tasks;
-    if (row === undefined) throw new Error('the file holds one row');
-    const { board } = boardFixture({ tasks: progress.tasks, tickets: [ticketFixture({ id: '001', status: 'in-review', task: row.id })], pipeline: SINGLE_PIPELINE });
-
-    board.recordPipelineJudgedBy('001', GREEN_TREE, board.gateRunStampOf('review', '001'), AT);
-    board.recordPipelineJudgedBy('001', GREEN_TREE, board.gateRunStampOf('review', '001'), AT);
-
-    expect(writtenTextOf(ProgressFileMappingUtil.storedDocumentOf(progress))).toBe(stored);
-  });
-
-  test('a row whose pipelineHashes is not a record of hashes is refused, naming the field', () => {
-    for (const pipelineHashes of [['0f871814e52ef878'], { shop: 7 }, 'shop']) {
-      const reading = ProgressFileValidationUtil.readingOf(JSON.parse(textOfRows([greenRowOf({ pipelineHashes })])));
-      const sentence = reading.verdict === 'unreadable' ? ProgressFileProblemWording.sentenceOf(reading.problem) : null;
-      expect(sentence).toBe('tasks[0].pipelineHashes is present and is not a record of a hash for each entity key');
-    }
-  });
-});
-
-describe('a row\'s stage keys', () => {
-  const AT = '2026-11-17T10:00:00+01:00';
-  const STAGE_KEYS = ['stage', 'seals', 'packageReturns'];
-  const CROSSING_KEYS = {
+describe('a row\'s keys of an earlier build', () => {
+  const RETIRED_ROW_KEYS = {
+    pipelineHashes: { 'shop': '0f871814e52ef878', 'design-system': '9a1c2e7d3b4f5a60' },
     stage:          { name: 'package-review', entity: 'design-system', unknownStageKey: 'kept' },
     seals:          { 'design-system': '5d41402abc4b2a76' },
     packageReturns: 1,
@@ -234,28 +170,7 @@ describe('a row\'s stage keys', () => {
     return { ...fileRow(progress, { name: 'Example build', ticket: '001' }), ...extraKeys };
   }
 
-  test('a row stored without them is read without them and written back byte for byte', () => {
-    const stored = textOfRows([ticketRowOf()]);
-    const mapped = ProgressFileMappingUtil.progressOf(storedDocumentOf(stored));
-
-    for (const key of STAGE_KEYS) expect(Object.keys(mapped.tasks[0] ?? {}), key).not.toContain(key);
-    expect(writtenTextOf(ProgressFileMappingUtil.storedDocumentOf(mapped))).toBe(stored);
-  });
-
-  test('a row stored with them reads each back and is written back byte for byte, unknown keys kept in place', () => {
-    const stored = textOfRows([ticketRowOf(CROSSING_KEYS)]);
-    const mapped = ProgressFileMappingUtil.progressOf(storedDocumentOf(stored));
-
-    expect(mapped.tasks[0]).toMatchObject({
-      stage:          { name: 'package-review', entity: 'design-system' },
-      seals:          { 'design-system': '5d41402abc4b2a76' },
-      packageReturns: 1,
-    });
-    expect(Object.keys(mapped.tasks[0]?.stage ?? {})).toEqual(['name', 'entity', 'unknownStageKey']);
-    expect(writtenTextOf(ProgressFileMappingUtil.storedDocumentOf(mapped))).toBe(stored);
-  });
-
-  test('a row that still carries the retired stageCounters keeps it as an unknown key, byte for byte, whatever it holds (E74)', () => {
+  test('are kept as unknown keys, byte for byte, whatever they hold', () => {
     const retiredCounters = [
       {
         'design-system/2': {
@@ -266,54 +181,13 @@ describe('a row\'s stage keys', () => {
       'not counts at all',
     ];
     for (const stageCounters of retiredCounters) {
-      const stored  = textOfRows([ticketRowOf({ ...CROSSING_KEYS, stageCounters, trailingRowKey: 'kept' })]);
+      const stored  = textOfRows([ticketRowOf({ ...RETIRED_ROW_KEYS, stageCounters, trailingRowKey: 'kept' })]);
       const reading = ProgressFileValidationUtil.readingOf(JSON.parse(stored));
       const mapped  = ProgressFileMappingUtil.progressOf(storedDocumentOf(stored));
 
       expect(reading.verdict, JSON.stringify(stageCounters)).not.toBe('unreadable');
-      expect(Reflect.get(mapped.tasks[0] ?? {}, 'stageCounters')).toEqual(stageCounters);
+      expect(Reflect.get(mapped.tasks[0] ?? {}, 'stage')).toEqual(RETIRED_ROW_KEYS.stage);
       expect(writtenTextOf(ProgressFileMappingUtil.storedDocumentOf(mapped))).toBe(stored);
-    }
-  });
-
-  test('a stage the Board moves in place is written with the new values in the file\'s order', () => {
-    const stored = textOfRows([ticketRowOf(CROSSING_KEYS)]);
-    const mapped = ProgressFileMappingUtil.progressOf(storedDocumentOf(stored));
-    const stage  = mapped.tasks[0]?.stage;
-    if (stage === undefined) throw new Error('the row holds a stage');
-    stage.name   = 'adapt';
-    stage.entity = 'shop';
-
-    const written = writtenTextOf(ProgressFileMappingUtil.storedDocumentOf(mapped));
-    expect(written).toBe(stored.replace('"package-review"', '"adapt"').replace('"entity": "design-system"', '"entity": "shop"'));
-  });
-
-  test('a forge without entities never writes them: a ticket built, reviewed and delivered keeps its row free of them', () => {
-    const stored   = textOfRows([ticketRowOf()]);
-    const progress = ProgressFileMappingUtil.progressOf(storedDocumentOf(stored));
-    const [row]    = progress.tasks;
-    if (row === undefined) throw new Error('the file holds one row');
-    const { board } = boardFixture({ tasks: progress.tasks, tickets: [ticketFixture({ id: '001', status: 'committed', task: row.id })] });
-
-    for (const status of ['in-progress', 'in-review', 'reviewed', 'delivered'] as const) board.moveTicket('001', status, { checksLegality: true }, AT);
-
-    const writtenRow = JSON.parse(writtenTextOf(ProgressFileMappingUtil.storedDocumentOf(progress))).tasks[0];
-    expect(writtenRow.status).toBe('delivered');
-    for (const key of STAGE_KEYS) expect(Object.keys(writtenRow), key).not.toContain(key);
-  });
-
-  test('a row whose stage keys are malformed is refused, naming the field', () => {
-    const stageReason = 'tasks[0].stage is present and is not a stage name, one of build, package-build, package-review, adapt, review, with the key of the entity that runs it';
-    const refusals: [object, string][] = [
-      [{ stage: { name: 'landing', entity: 'shop' } }, stageReason],
-      [{ stage: { name: 'build', entity: '' } }, stageReason],
-      [{ stage: 'build' }, stageReason],
-      [{ seals: { 'design-system': 7 } }, 'tasks[0].seals is present and is not a record of a seal for each package entity key'],
-      [{ packageReturns: 0 }, 'tasks[0].packageReturns is present and is not a whole number of at least 1'],
-    ];
-    for (const [extraKeys, reason] of refusals) {
-      const reading = ProgressFileValidationUtil.readingOf(JSON.parse(textOfRows([ticketRowOf(extraKeys)])));
-      expect(reading.verdict === 'unreadable' ? ProgressFileProblemWording.sentenceOf(reading.problem) : null, JSON.stringify(extraKeys)).toBe(reason);
     }
   });
 });

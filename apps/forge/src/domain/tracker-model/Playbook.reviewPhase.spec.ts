@@ -1,7 +1,6 @@
 /**
  * Review as an optional phase: without a pipeline `review` no reviewer launches and review work queues to merge; a review that does not
- * hold resumes the builder within the red-handoff bound; and on a pipeline with entities the ticket's own entity decides whether it is
- * reviewed.
+ * hold resumes the builder within the red-handoff bound.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -35,22 +34,6 @@ function failedReviewsRecords(failedReviews: number): LogRecord[] {
   }
   return records;
 }
-
-describe('a pipeline with entities', () => {
-  test('launches the reviewer of a ticket whose entity has a review, though the forge sets none at its top level', () => {
-    const steps = Playbook.nextStepsOf(factsWith({
-      tickets: [ticketOf('001', 'in-review', { entity: 'shop' })], reviewIsSet: false, pipelineHasEntities: true, entitiesWithReview: ['shop'],
-    }), FIXTURE_LIMITS);
-    expect(steps.filter((step) => step.kind === 'launch-review')).toMatchObject([{ ticketId: '001', entity: 'shop', stage: 5 }]);
-  });
-
-  test('launches no reviewer for a ticket whose entity has no review, though the forge sets one at its top level', () => {
-    const steps = Playbook.nextStepsOf(factsWith({
-      tickets: [ticketOf('001', 'in-review', { entity: 'admin' })], reviewIsSet: true, pipelineHasEntities: true, entitiesWithReview: ['shop'],
-    }), FIXTURE_LIMITS);
-    expect(steps.filter((step) => step.kind === 'launch-review')).toEqual([]);
-  });
-});
 
 describe('a pipeline without a review phase', () => {
   test('launches no reviewer for a ticket waiting in review', () => {

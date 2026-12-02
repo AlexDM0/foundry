@@ -14,7 +14,7 @@ import type { ToolFacts, ToolUse }            from '../../shared/@types/AgentFac
 import { agentToolForbiddenRootsOf }          from '../tracker/RegisteredRepositoryRoots.ts';
 
 /** What names the tools: the steps and gates of a pipeline, a draft or a check, and the list User kept, where there is one. */
-export type ToolNamingSteps = Pick<Pipeline, 'prepare' | 'gates' | 'entities' | 'tools'>;
+export type ToolNamingSteps = Pick<Pipeline, 'prepare' | 'gates' | 'tools'>;
 
 /** Where tools are found and judged: the shell that reads the lines, the search, the resolver, and the roots no tool may lie in. */
 export interface ToolPlaces {
@@ -99,18 +99,12 @@ function addUse(uses: Map<string, ToolUse[]>, name: string, use: ToolUse): void 
 function toolUsesOf(pipeline: Readonly<ToolNamingSteps> | null, shellLine: ShellLine): Map<string, ToolUse[]> {
   const uses = new Map<string, ToolUse[]>([[ALWAYS_APPROVED_TOOL, [{ kind: 'every-job' }]]]);
   if (pipeline === null) return uses;
-  const levels = [
-    { entity: null, prepare: pipeline.prepare, gates: pipeline.gates },
-    ...Object.entries(pipeline.entities ?? {}).map(([entity, entityPipeline]) => ({ entity, prepare: entityPipeline.prepare, gates: entityPipeline.gates })),
-  ];
-  for (const { entity, prepare, gates } of levels) {
-    for (const step of prepare) {
-      for (const word of shellLine.executablesOf(step.run).filter(isAToolName)) addUse(uses, word, { kind: 'prepare', name: step.name, entity });
-    }
-    for (const gate of gates) {
-      const lines = gate.fix === undefined ? [gate.run] : [gate.run, gate.fix];
-      for (const word of lines.flatMap((line) => shellLine.executablesOf(line)).filter(isAToolName)) addUse(uses, word, { kind: 'gate', name: gate.name, entity });
-    }
+  for (const step of pipeline.prepare) {
+    for (const word of shellLine.executablesOf(step.run).filter(isAToolName)) addUse(uses, word, { kind: 'prepare', name: step.name });
+  }
+  for (const gate of pipeline.gates) {
+    const lines = gate.fix === undefined ? [gate.run] : [gate.run, gate.fix];
+    for (const word of lines.flatMap((line) => shellLine.executablesOf(line)).filter(isAToolName)) addUse(uses, word, { kind: 'gate', name: gate.name });
   }
   return uses;
 }

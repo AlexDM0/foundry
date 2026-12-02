@@ -127,9 +127,8 @@ function fileRulesOf(facts: AgentHostFacts, tools: readonly string[], path: stri
 
 const FILE_CHANGING_TOOL_NAMES = ['Edit', 'Write'] as const;
 
-/** The stage's folders when the profile names them, each as itself and as a folder; else the write root, or the working directory. */
+/** The write root, or the working directory. */
 function editAllowRulesOf(facts: AgentHostFacts, profile: WorkerProfile, workingDirectory: string): string[] {
-  if (profile.stageFolders !== undefined) return profile.stageFolders.flatMap((folder) => fileRulesOf(facts, FILE_CHANGING_TOOL_NAMES, folder));
   const writeRoot = profile.writeRoot ?? workingDirectory;
   return FILE_CHANGING_TOOL_NAMES.map((tool) => `${tool}(${facts.rulePathOf(writeRoot)}/**)`);
 }
@@ -149,13 +148,9 @@ function allowRulesOf(facts: AgentHostFacts, profile: WorkerProfile, workingDire
 function denyRulesOf(facts: AgentHostFacts, profile: WorkerProfile): string[] {
   const loopbackFetches = profile.webNetworkDomains === 'any' ? LOOPBACK_DOMAINS.map((domain) => `WebFetch(domain:${domain})`) : [];
   // A guard whose program did not resolve cannot start, so every call it would check is denied instead of let through.
-  const unguardable = [
-    ...profile.networkDomainGuard?.programPath === null ? guardedToolNamesOf(facts) : [],
-    ...profile.stageEditGuard?.programPath === null ? FILE_CHANGING_TOOL_NAMES : [],
-  ];
-  // Auto mode lets Edit and Write reach any path no deny rule names, so the allow rules of a stage's folders alone confine nothing.
+  const unguardable = profile.networkDomainGuard?.programPath === null ? guardedToolNamesOf(facts) : [];
   return [
-    ...[...profile.deniedWritableRoots, ...profile.deniedEditRoots ?? []].flatMap((root) => fileRulesOf(facts, FILE_CHANGING_TOOL_NAMES, root)),
+    ...profile.deniedWritableRoots.flatMap((root) => fileRulesOf(facts, FILE_CHANGING_TOOL_NAMES, root)),
     ...profile.deniedReadableRoots.flatMap((root) => fileRulesOf(facts, ['Read'], root)),
     ...profile.deniedCommandPrefixes.flatMap((prefix) => commandPatternsOf(facts, prefix)),
     ...loopbackFetches,
@@ -212,12 +207,9 @@ function guardEntriesOf(guard: ToolCallGuard | null | undefined, matchers: reado
   return matchers.map((matcher) => ({ matcher, hooks: [hook] }));
 }
 
-/** The network guard before every shell and WebFetch call, then a stage's edit guard before every Edit and Write; no key without either. */
+/** The network guard before every shell and WebFetch call; no key without it. */
 function hooksOf(facts: AgentHostFacts, profile: WorkerProfile): Record<string, unknown> {
-  const preToolUse = [
-    ...guardEntriesOf(profile.networkDomainGuard, guardedToolNamesOf(facts)),
-    ...guardEntriesOf(profile.stageEditGuard, FILE_CHANGING_TOOL_NAMES),
-  ];
+  const preToolUse = guardEntriesOf(profile.networkDomainGuard, guardedToolNamesOf(facts));
   return preToolUse.length === 0 ? {} : { hooks: { PreToolUse: preToolUse } };
 }
 

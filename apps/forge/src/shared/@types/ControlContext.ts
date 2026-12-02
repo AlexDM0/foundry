@@ -13,7 +13,6 @@ import type {
   PipelineSetupStep,
   SetupQuestionReply
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { EntityRefusal }           from '../../domain/tracker-model/utils/EntityValidationUtil.ts';
 import type { PipelineFieldValue }      from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
 import type { EffectReadingSource }     from './EffectReading.ts';
 import type { TrackMergeTicketWording } from './TrackMergeTicketWording.ts';
@@ -34,25 +33,15 @@ export type SetupMessage =
   | { kind: 'step-continued'; setupId: string; mode: PipelineSetupMode; step: PipelineSetupStep; currentStep: PipelineSetupStep }
   | { kind: 'constitution-edited'; setupId: string; revision: number; markdown: string | null; draftedFrom: ConstitutionSources | null }
   | {
-    kind:                   'draft-edited';
-    setupId:                string;
-    draftRevision:          number;
-    editIds:                readonly string[];
-    fields:                 readonly PipelineDraftField[];
-    changes:                readonly DraftFieldValue[];
-    /** What the entity validator refuses in the draft's entities after the edit; empty when none stands. */
-    standingEntityRefusals: readonly EntityRefusal[];
-  }
-  | {
-    kind: 'draft-edit-undone'; setupId: string; draftRevision: number; editId: string; field: PipelineDraftField; changes: readonly DraftFieldValue[]
-  }
-  | {
-    kind:          'draft-batch-undone';
+    kind:          'draft-edited';
     setupId:       string;
     draftRevision: number;
     editIds:       readonly string[];
     fields:        readonly PipelineDraftField[];
     changes:       readonly DraftFieldValue[];
+  }
+  | {
+    kind: 'draft-edit-undone'; setupId: string; draftRevision: number; editId: string; field: PipelineDraftField; changes: readonly DraftFieldValue[]
   }
   | { kind: 'draft-discarded'; setupId: string; draftRevision: number; changes: readonly DraftFieldValue[] }
   | { kind: 'setup-resumed'; setupId: string; mainMovedByCommits: number; changedPaths: readonly string[] }
@@ -68,11 +57,8 @@ export interface LiveHephaestus {
 
 export interface ControlContext {
   setupMessageWordingOf:    (message: SetupMessage) => string;
-  /**
-   * Main's `CONSTITUTION.md` in the repository at `rootDirectory`, as git answers for it on the main line; with a project path, that file
-   * instead, an entity's constitution.
-   */
-  mainConstitutionOf:       (rootDirectory: string, constitutionPath?: string) => MainConstitutionReading;
+  /** Main's `CONSTITUTION.md` in the repository at `rootDirectory`, as git answers for it on the main line. */
+  mainConstitutionOf:       (rootDirectory: string) => MainConstitutionReading;
   /**
    * The live Hephaestus that owns the lifecycle of the board in this data folder; `null` where the applier runs inside it, which applies its
    * own commands in its own hold.

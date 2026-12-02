@@ -34,7 +34,7 @@ export const BOARD_STATE_FIXTURE_PIPELINE: Pipeline = {
 };
 
 const SETUP: PipelineSetup = {
-  formatVersion:   4,
+  formatVersion:   5,
   setupId:         'S1',
   mode:            'update',
   baseContentHash: 'example-content-hash',

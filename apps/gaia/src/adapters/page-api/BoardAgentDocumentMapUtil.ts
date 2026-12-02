@@ -32,7 +32,7 @@ function toolOut(tool: BoardAgentTool): BoardAgentToolDocument {
     name:     tool.name,
     path:     tool.path,
     approved: tool.approved,
-    usedBy:   tool.usedBy.map((use) => ({ kind: use.kind, name: use.name, entity: use.entity })),
+    usedBy:   tool.usedBy.map((use) => ({ kind: use.kind, name: use.name })),
   };
 }
 

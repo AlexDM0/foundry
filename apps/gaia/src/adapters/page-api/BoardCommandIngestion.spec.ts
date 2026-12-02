@@ -86,29 +86,23 @@ describe('commandOf, on a body it refuses', () => {
     expect(readingOf({ ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-assistant-set'], on: 'on' })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['on'] });
   });
 
-  test('names a draft edit no typed edit fits, and an entity role a forge-level role', () => {
+  test('names a draft edit no typed edit fits, and a retired edit within an entity or a track', () => {
     const edit = EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-draft-edit'];
     const gateWithoutItsRun = { target: 'gate', name: 'unit', value: { name: 'unit' } };
     expect(readingOf({ ...edit, edits: [gateWithoutItsRun] })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['edits[0]'] });
-    const forgeLevelRoleInEntity = { target: 'within-entity', entityKey: 'web', edit: { target: 'role', role: 'assistant', value: null } };
-    expect(readingOf({ ...edit, edits: [forgeLevelRoleInEntity] })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['edits[0]'] });
+    const roleInAnEntity = { target: 'within-entity', entityKey: 'web', edit: { target: 'role', role: 'builder', value: null } };
+    expect(readingOf({ ...edit, edits: [roleInAnEntity] })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['edits[0]'] });
+    const gateOnATrack = { target: 'within-track', epicKey: 'example-track', edit: { target: 'gate', name: 'unit', value: null } };
+    expect(readingOf({ ...edit, edits: [gateOnATrack] })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['edits[0]'] });
   });
 
-  test('names a line choice no form fits, a track kind outside its union, and a track edit other than a gate or a phase order', () => {
+  test('names a line choice no form fits and a track kind outside its union', () => {
     const trackSet = EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-track-set'];
     expect(readingOf({ ...trackSet, line: { kind: 'track' } })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['line'] });
     const newTrackOfNoKind = { ...trackSet.line, trackKind: 'experimental' };
     expect(readingOf({ ...trackSet, line: newTrackOfNoKind })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['line'] });
     const kindSet = EXAMPLE_BOARD_COMMAND_DOCUMENTS['track-kind-set'];
     expect(readingOf({ ...kindSet, trackKind: 'experimental' })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['trackKind'] });
-    const edit = EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-draft-edit'];
-    const prepareOnATrack = { target: 'within-track', epicKey: 'example-track', edit: { target: 'prepare-order', names: [] } };
-    expect(readingOf({ ...edit, edits: [prepareOnATrack] })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['edits[0]'] });
-  });
-
-  test('names a pipeline level whose track is missing, which the page sends as `null` for none', () => {
-    const { track: _track, ...updateWithoutTrack } = EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-update-start'];
-    expect(readingOf(updateWithoutTrack)).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['track'] });
   });
 
   test('names an agent\'s program that is neither followed on the machine nor pinned, and a setup start or a tool missing its null', () => {

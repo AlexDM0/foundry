@@ -13,7 +13,7 @@ import type { BoardRoute, BoardTab }                                       from 
 import { CountTextUtil }                                                   from '../../shared/utils/CountTextUtil.ts';
 import type { ConnectionState }                                            from '../api/BoardEventStreamClient.ts';
 import { TimeUtil }                                                        from '../utils/TimeUtil.ts';
-import { PipelineViewModel, SETUP_STEP_LABELS }                            from '../views/pipeline/PipelineViewModel.ts';
+import { PIPELINE_SETUP_STEPS, PipelineViewModel, SETUP_STEP_LABELS }      from '../views/pipeline/PipelineViewModel.ts';
 import { ActivityStripModel, NO_ACTIVITY, type ActivityStripFacts }        from './ActivityStripModel.ts';
 
 /** The state pill's state: `live` only while serving, unpaused, with the event stream up; the pill is orange and its dot pulses only then. */
@@ -111,7 +111,7 @@ function usageTextsOf(usage: BoardUsageDocument): string[] {
 
 /** The record's current step is current; a done or recheck step reopens at its route; with no record, Agent is current. */
 function setupStepsOf(record: BoardSetupRecordDocument | null): SetupStepView[] {
-  return PipelineViewModel.setupStepsOf(record).map((step) => {
+  return PIPELINE_SETUP_STEPS.map((step) => {
     const status = PipelineViewModel.setupStepStatusOf(record, step);
     const reopens = status === 'done' || status === 'recheck';
     return {

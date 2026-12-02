@@ -1,7 +1,6 @@
 /**
  * User's job controls and the product owner's intake, as a hold carries them: a stop or wind-down holds the job's ticket in the same hold; closing an
- * intake submits its complete drafts and refuses work outside a draft's entity before the job moves, so a corrected retry closes; and the pictures,
- * option notes and needs a command carries are checked before the Board.
+ * intake submits its complete drafts; and the pictures and option notes a command carries are checked before the Board.
  */
 import {
   afterEach,
@@ -10,20 +9,15 @@ import {
   test
 } from 'bun:test';
 
-import { TicketAcceptanceUtil }                  from '../../adapters/tickets/utils/TicketAcceptanceUtil.ts';
-import { OperationRefusalWordingUtil }           from '../../adapters/utils/OperationRefusalWordingUtil.ts';
-import type { Ticket }                           from '../../domain/tracker-model/@types/Ticket.ts';
-import type { Board }                            from '../../domain/tracker-model/Board.ts';
-import { PipelineUtil }                          from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import type { ControlCommand, ControlCommandOf } from '../../shared/@types/ControlCommand.ts';
-import { OperationRefusal }                      from '../../shared/OperationRefusal.ts';
-import { PICTURES_PER_MESSAGE_LIMIT }            from '../../shared/constants/HephaestusLimits.ts';
-import {
-  boardFixture,
-  entityPipelineFixture,
-  refusalDetailOf,
-  ticketFixture
-} from '../../testing/BoardFixtures.ts';
+import { TicketAcceptanceUtil }                           from '../../adapters/tickets/utils/TicketAcceptanceUtil.ts';
+import { OperationRefusalWordingUtil }                    from '../../adapters/utils/OperationRefusalWordingUtil.ts';
+import type { Ticket }                                    from '../../domain/tracker-model/@types/Ticket.ts';
+import type { Board }                                     from '../../domain/tracker-model/Board.ts';
+import { PipelineUtil }                                   from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import type { ControlCommand, ControlCommandOf }          from '../../shared/@types/ControlCommand.ts';
+import { OperationRefusal }                               from '../../shared/OperationRefusal.ts';
+import { PICTURES_PER_MESSAGE_LIMIT }                     from '../../shared/constants/HephaestusLimits.ts';
+import { boardFixture, refusalDetailOf, ticketFixture }   from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                         from '../../testing/EchoedControlContext.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
 import { documentAgentJobFixture }                        from '../../testing/TicketDocumentFixtures.ts';
@@ -248,35 +242,6 @@ describe('intake', () => {
     expect(progress.tasks.map((task) => task.ticket)).toEqual(['004']);
   });
 
-  test('with ticket review off in a forge with entities, intake-close refuses a complete draft without an entity and readies nothing', () => {
-    const draftWithAnEntity = draftFiledBy('004', 'J1');
-    draftWithAnEntity.frontmatter.entity = 'web';
-    const { board } = boardFixture({ pipeline: { ...entityPipelineFixture(), approvals: { tickets: false } }, tickets: [draftWithAnEntity, draftFiledBy('005', 'J1')] });
-    apply(board, { kind: 'intake-start', text: 'A basket' });
-
-    expect(refusalDetailOf(() => apply(board, { kind: 'intake-close', jobId: 'J1', proposedDraftSets: [] })))
-      .toEqual({ reason: 'ticket-without-entity', ticketIds: ['005'] });
-    expect(board.tickets().map((ticket) => ticket.frontmatter.status)).toEqual(['draft', 'draft']);
-  });
-
-  test('with ticket review on, intake-close refuses a draft naming work outside its entity before the job moves, and a corrected retry closes', () => {
-    const outsideBody = '## Acceptance\nA1. The basket shows its total.\n\n## Brief\nWork belongs in: `scripts/Release.ts`.\n';
-    const draftOfWeb  = draftFiledBy('004', 'J1', outsideBody);
-    draftOfWeb.frontmatter.entity = 'web';
-    const { board } = boardFixture({ pipeline: entityPipelineFixture(), tickets: [draftOfWeb] });
-    apply(board, { kind: 'intake-start', text: 'A basket' });
-    const jobStateBefore = board.jobById('J1')?.state;
-
-    expect(refusalDetailOf(() => apply(board, { kind: 'intake-close', jobId: 'J1', proposedDraftSets: [] })))
-      .toEqual({ reason: 'work-outside-entity', ticketsOutside: [{ ticketId: '004', entity: 'web', paths: ['/scripts/Release.ts'] }] });
-    expect(board.jobById('J1')?.state).toBe(jobStateBefore);
-    expect(board.tickets()[0]?.frontmatter.status).toBe('draft');
-
-    board.editTicket('004', { body: { text: COMPLETE_BODY, appends: false }, writtenBy: 'command' }, AT);
-    expect(loggedKindsOf(apply(board, { kind: 'intake-close', jobId: 'J1', proposedDraftSets: [] }))).toContain('ticket-submitted-for-review');
-    expect(board.tickets()[0]?.frontmatter.status).toBe('ready-for-review');
-  });
-
   test('in the spec-then-plan route, intake-close leaves each draft with a Report and a Wanted a draft and opens its documents', () => {
     const reportAndWanted = '## Report\nThe basket is empty.\n\n## Wanted\nThe basket shows its items.\n';
     const { board } = boardFixture({
@@ -292,21 +257,6 @@ describe('intake', () => {
     expect(board.tickets().map((ticket) => ticket.frontmatter.status)).toEqual(['draft', 'draft']);
     expect(board.ticketDocuments().standingOf('004', 'spec')).toBe('unwritten');
     expect(board.ticketDocuments().standingOf('005', 'spec')).toBeNull();
-  });
-
-  test('in the spec-then-plan route in a forge with entities, intake-close refuses a complete draft without an entity before the job moves', () => {
-    const reportAndWanted = '## Report\nThe basket is empty.\n\n## Wanted\nThe basket shows its items.\n';
-    const { board } = boardFixture({
-      pipeline: { ...entityPipelineFixture(), ticketWriting: 'spec-then-plan' },
-      tickets:  [draftFiledBy('004', 'J1', reportAndWanted)],
-    });
-    apply(board, { kind: 'intake-start', text: 'A basket' });
-    const jobStateBefore = board.jobById('J1')?.state;
-
-    expect(refusalDetailOf(() => apply(board, { kind: 'intake-close', jobId: 'J1', proposedDraftSets: [] })))
-      .toEqual({ reason: 'ticket-without-entity', ticketIds: ['004'] });
-    expect(board.jobById('J1')?.state).toBe(jobStateBefore);
-    expect(board.ticketDocuments().standingOf('004', 'spec')).toBeNull();
   });
 
   test('User\'s ticket ready moves a ticket ready for review to committed; a draft-only ready refuses it', () => {
@@ -592,46 +542,5 @@ describe('question options', () => {
     expect(refusalDetailOf(() => apply(board, command))).toEqual({
       reason: 'question-options-malformed', jobId: 'J1', field: 'options', problem: 'not-a-list'
     });
-  });
-});
-
-describe('need declare', () => {
-  function entityBuildBoard(): Board {
-    const { board } = boardFixture({ tickets: [ticketFixture({ id: '001', status: 'in-progress' })], pipeline: entityPipelineFixture() });
-    board.launchJob({
-      kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main', entity: 'web', stage: 1
-    }, AT);
-    return board;
-  }
-
-  const NEED: ControlCommandOf<'need-declare'> = {
-    kind: 'need-declare', jobId: 'J1', entity: 'design-system', title: 'Export the basket total', bodyText: COMPLETE_BODY
-  };
-
-  test('keeps the need on the board for the named job and logs nothing', () => {
-    const board = entityBuildBoard();
-    expect(loggedKindsOf(apply(board, NEED))).toEqual([]);
-    expect(board.needs()).toEqual([{
-      jobId: 'J1', ticketIds: ['001'], entity: 'design-system', title: 'Export the basket total', body: COMPLETE_BODY
-    }]);
-  });
-
-  test('a body without a Brief is refused need-incomplete by the readiness reading', () => {
-    const board = entityBuildBoard();
-    const withoutBrief = { ...NEED, bodyText: '## Acceptance\nA1. The basket shows its total.\n' };
-    expect(refusalDetailOf(() => apply(board, withoutBrief))).toEqual({ reason: 'need-incomplete', jobId: 'J1', gaps: ['brief-missing'] });
-  });
-
-  test('naming no job is refused need-declare-without-job, worded by the adapter', () => {
-    const { jobId: _jobId, ...withoutJob } = NEED;
-    let refusal: unknown;
-    try {
-      apply(entityBuildBoard(), withoutJob);
-    } catch (thrown) {
-      refusal = thrown;
-    }
-    expect(refusal).toBeInstanceOf(OperationRefusal);
-    expect((refusal as OperationRefusal).detail).toEqual({ kind: 'need-declare-without-job' });
-    expect(OperationRefusalWordingUtil.messageOf(refusal as OperationRefusal)).toStartWith('Name the build job that declares the need, as J4.');
   });
 });

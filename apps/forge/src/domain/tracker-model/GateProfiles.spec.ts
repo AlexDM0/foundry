@@ -61,30 +61,6 @@ describe('a press', () => {
     expect(board.queueGateProfile(request({ phase: 'merge' }), AT).run.profileRunId).toBe('P2');
   });
 
-  test('keeps a run by its entity too: an entity\'s gate and phase queue beside another entity\'s and the forge\'s, and replace only their own', () => {
-    const { board } = boardFixture();
-    board.queueGateProfile(request({ entity: 'web' }), AT);
-    board.queueGateProfile(request({ entity: 'ui' }), AT);
-    board.queueGateProfile(request(), AT);
-    board.markGateProfileRunning('P1');
-    board.endGateProfile('P1', { ending: 'passed', elapsedMilliseconds: 900, cacheReport: null }, AT);
-
-    board.queueGateProfile(request({ entity: 'web' }), AT);
-
-    expect(board.gateProfileRuns().map((run) => [run.profileRunId, run.entity])).toEqual([['P2', 'ui'], ['P3', undefined], ['P4', 'web']]);
-    expect(Object.hasOwn(board.gateProfileRuns()[1] ?? {}, 'entity')).toBe(false);
-  });
-
-  test('keeps a run by its track too: a proto-track\'s gate and phase queue beside the board\'s, and refuse only their own while unfinished', () => {
-    const { board } = boardFixture();
-    board.queueGateProfile(request({ track: 'example-track' }), AT);
-    board.queueGateProfile(request(), AT);
-
-    expect(refusalOf(() => board.queueGateProfile(request({ track: 'example-track' }), AT))).toMatchObject({ reason: 'gate-profile-running' });
-    expect(board.gateProfileRuns().map((run) => [run.profileRunId, run.track])).toEqual([['P1', 'example-track'], ['P2', undefined]]);
-    expect(Object.hasOwn(board.gateProfileRuns()[1] ?? {}, 'track')).toBe(false);
-  });
-
   test('after a run ended, a new press replaces it, and its id is never used again', () => {
     const { board } = boardFixture();
     board.queueGateProfile(request(), AT);

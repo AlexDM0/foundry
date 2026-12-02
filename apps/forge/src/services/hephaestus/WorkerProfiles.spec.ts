@@ -350,12 +350,10 @@ describe('a profile under mount-points, the Linux sandbox\'s deny shape', () => 
     }
   });
 
-  test('denies the configuration folders the adapter names, at the worktree\'s root, the project\'s folder and every entity home', () => {
-    const plantedFacts: SandboxFacts = {
-      ...LINUX_FACTS, projectPrefix: 'apps/example', entityHomes: ['/apps/example-home'], agentConfigurationFolderNames: ['.planted-agent', '.planted-tool'],
-    };
+  test('denies the configuration folders the adapter names, at the worktree\'s root and the project\'s folder', () => {
+    const plantedFacts: SandboxFacts = { ...LINUX_FACTS, projectPrefix: 'apps/example', agentConfigurationFolderNames: ['.planted-agent', '.planted-tool'], };
     const { worktree } = LINUX_FACTS;
-    const plantedFolders = ['.planted-agent', '.planted-tool'].flatMap((name) => ['', '/apps/example', '/apps/example-home'].map((home) => `${worktree}${home}/${name}`));
+    const plantedFolders = ['.planted-agent', '.planted-tool'].flatMap((name) => ['', '/apps/example'].map((folder) => `${worktree}${folder}/${name}`));
 
     expect(WorkerProfiles.deniedRootsMadeBeforeLaunchOf(plantedFacts)).toEqual(plantedFolders);
     expect(WorkerProfiles.fixedDeniedWritableRootsOf(plantedFacts)).toEqual(expect.arrayContaining(plantedFolders));

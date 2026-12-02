@@ -1,27 +1,20 @@
 /**
- * The pipeline agent's kinds of the setup record: a finding, a question, the constitution, draft edits and a ready step, stamped by the Bouncer with
- * the setup and entity the agent serves. Every refusal is found before the Board changes, since a relayed command shares Hephaestus's hold, which a
- * refusal does not undo. None of them messages the agent: it made the move.
+ * The pipeline agent's kinds of the setup record: a finding, a question, the constitution, draft edits and a ready step, stamped by the
+ * Bouncer with the setup the agent serves. Every refusal is found before the Board changes, since a relayed command shares Hephaestus's
+ * hold, which a refusal does not undo. None of them messages the agent: it made the move.
  */
 import { type PayloadReading, SetupPayloadSchemas }                       from '../../adapters/pipeline-setup/SetupPayloadSchemas.ts';
 import type { PipelineSetupChanged }                                      from '../../domain/tracker-model/@types/BoardChanges.ts';
-import type { EntityKey }                                                 from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { ControlCommandKind, ControlCommandOf }                      from '../../shared/@types/ControlCommand.ts';
 import { TreePortability }                                                from '../lifecycle/TreePortability.ts';
 import type { BoardTransaction }                                          from '../tracker/BoardTransaction.ts';
-import { projectLocationOf }                                              from '../tracker/ProjectLocation.ts';
 import { refuseMalformedSetupCommand, requireStorableDraft, textFieldOf } from './PipelineSetupControls.ts';
 
-/** Who sent the command, which record and which entity it serves are Hephaestus's stamps, not part of the payload. */
-const STAMPED_KEYS: readonly string[] = ['kind', 'jobId', 'setupId', 'entity'];
+/** Who sent the command and which record it serves are Hephaestus's stamps, not part of the payload. */
+const STAMPED_KEYS: readonly string[] = ['kind', 'jobId', 'setupId'];
 
 function payloadOf(command: ControlCommandOf<PipelineAgentControlKind>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(command).filter(([key]) => !STAMPED_KEYS.includes(key)));
-}
-
-/** The entity the Bouncer stamped; `undefined` for the forge's session. */
-function stampedEntityOf(command: ControlCommandOf<PipelineAgentControlKind>): EntityKey | undefined {
-  return Object.hasOwn(command, 'entity') ? textFieldOf(command, 'entity') : undefined;
 }
 
 function readPayload<Value>(commandKind: ControlCommandKind, reading: PayloadReading<Value>): Value {
@@ -29,31 +22,22 @@ function readPayload<Value>(commandKind: ControlCommandKind, reading: PayloadRea
   return reading.value;
 }
 
-/** Only a tracker at its repository's root holds entities; the place is read only for a layout finding of the forge's session. */
-function findingMayProposeEntities(topic: string, entityKey: EntityKey | undefined, change: BoardTransaction): boolean {
-  return topic === 'layout' && entityKey === undefined && projectLocationOf(change.workspace.rootDirectory).projectPrefix === '';
-}
-
 function recordFinding(command: ControlCommandOf<'pipeline-finding-record'>, change: BoardTransaction): PipelineSetupChanged {
   const setupId   = textFieldOf(command, 'setupId');
   const finding   = readPayload(command.kind, SetupPayloadSchemas.findingReadingOf(payloadOf(command)));
-  const entityKey = stampedEntityOf(command);
-  const recorded  = change.board.recordFinding(setupId, finding, change.at, entityKey);
-  if (!findingMayProposeEntities(finding.topic, entityKey, change)) return recorded;
-  const walking = change.board.walkEntitiesStepAfterLayout(setupId, change.at);
-  return { setup: walking.setup, logged: [...recorded.logged, ...walking.logged] };
+  return change.board.recordFinding(setupId, finding, change.at);
 }
 
 function askQuestion(command: ControlCommandOf<'pipeline-question-ask'>, change: BoardTransaction): PipelineSetupChanged {
   const setupId = textFieldOf(command, 'setupId');
   const asking  = readPayload(command.kind, SetupPayloadSchemas.questionReadingOf(payloadOf(command)));
-  return change.board.askSetupQuestion(setupId, asking, change.at, stampedEntityOf(command));
+  return change.board.askSetupQuestion(setupId, asking, change.at);
 }
 
 function draftConstitution(command: ControlCommandOf<'pipeline-constitution-draft'>, change: BoardTransaction): PipelineSetupChanged {
   const setupId = textFieldOf(command, 'setupId');
   const setting = readPayload(command.kind, SetupPayloadSchemas.constitutionReadingOf(payloadOf(command)));
-  return change.board.setConstitution(setupId, setting, change.at, stampedEntityOf(command));
+  return change.board.setConstitution(setupId, setting, change.at);
 }
 
 /**

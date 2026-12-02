@@ -31,17 +31,17 @@ describe('BoardAgentMappingUtil.agentOf', () => {
     });
   });
 
-  test('words a program that does not run with the agent and the path, and keeps a tool\'s gate and entity', () => {
+  test('words a program that does not run with the agent and the path, and keeps a tool\'s gate', () => {
     const agent = BoardAgentMappingUtil.agentOf({
       ...EXAMPLE_AGENT_FACTS,
       check: { verdict: 'does-not-run', programPath: '/opt/example/bin/agent', cause: 'timed-out' },
       tools: [{
-        name: 'bun', path: null, approved: false, usedBy: [{ kind: 'gate', name: 'types', entity: 'web' }]
+        name: 'bun', path: null, approved: false, usedBy: [{ kind: 'gate', name: 'types' }]
       }],
     });
     expect(agent.check).toEqual({ verdict: 'does-not-run', cause: 'timed-out', sentence: 'the Example Agent at /opt/example/bin/agent did not answer in time' });
     expect(agent.tools).toEqual([{
-      name: 'bun', path: null, approved: false, usedBy: [{ kind: 'gate', name: 'types', entity: 'web' }]
+      name: 'bun', path: null, approved: false, usedBy: [{ kind: 'gate', name: 'types' }]
     }]);
   });
 });

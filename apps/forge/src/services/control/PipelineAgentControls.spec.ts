@@ -3,14 +3,7 @@
  * field union or a bad constitution is refused naming the field. Every refusal leaves the record and the log untouched, since a relayed command
  * shares Hephaestus's hold, which a refusal does not undo.
  */
-import { mkdirSync } from 'node:fs';
-import { join }      from 'node:path';
-import {
-  afterEach,
-  describe,
-  expect,
-  test
-} from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import type { PipelineSetup }                                    from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import { BoardRefusal }                                          from '../../domain/tracker-model/BoardRefusal.ts';
@@ -22,7 +15,6 @@ import { ECHOED_CONTROL_CONTEXT }                                from '../../tes
 import { EXAMPLE_PIPELINE_AGENT }                                from '../../testing/ExamplePipelineAgent.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS }  from '../../testing/FixtureRecordAllocation.ts';
 import { GIT_CALL_SHAPES, type RecordedGitStep, useRecordedGit } from '../../testing/RecordedGit.ts';
-import { createScratchDirectory, removeScratchDirectory }        from '../../testing/ScratchWorkspace.ts';
 import { testWhenGitIsRecorded }                                 from '../../testing/ToolGuard.ts';
 import type { BoardTransaction }                                 from '../tracker/BoardTransaction.ts';
 import { workspacePathsFor }                                     from '../tracker/Workspace.ts';
@@ -148,89 +140,6 @@ describe('a finding', () => {
   });
 });
 
-describe('a layout finding', () => {
-  const scratchDirectories: string[] = [];
-
-  afterEach(() => {
-    for (const directory of scratchDirectories.splice(0)) removeScratchDirectory(directory);
-  });
-
-  /** A checkout with a `.git` folder at its root, and the project folder of the tracker in it: the root itself or `apps/web`. */
-  function projectDirectoryIn(projectPrefix: '' | 'apps/web'): string {
-    const checkout = createScratchDirectory('layout-finding');
-    scratchDirectories.push(checkout);
-    mkdirSync(join(checkout, '.git'));
-    mkdirSync(join(checkout, 'apps', 'web'), { recursive: true });
-    return join(checkout, projectPrefix);
-  }
-
-  function recordLayoutOf(fixture: BoardFixture, projectDirectory: string, folders: readonly string[]): void {
-    for (const folder of folders) {
-      ControlService.apply({
-        kind: 'pipeline-finding-record', jobId: 'J4', setupId: 'S1', topic: 'layout', label: folder, value: 'Example app', sourcePaths: [`${folder}/package.json`], script: null
-      }, changeOf(fixture, projectDirectory), ECHOED_CONTROL_CONTEXT);
-    }
-  }
-
-  test('a second one of the forge\'s session starts the entities step in a tracker at its repository\'s root, and logs it', () => {
-    const fixture = boardAt('research');
-    recordLayoutOf(fixture, projectDirectoryIn(''), ['apps/web']);
-    expect(Object.hasOwn(fixture.board.pipelineSetup()?.stepStates ?? {}, 'entities')).toBe(false);
-
-    recordLayoutOf(fixture, projectDirectoryIn(''), ['packages/ui']);
-
-    expect(fixture.board.pipelineSetup()?.stepStates.entities).toBe('not-started');
-    expect(fixture.records.map((record) => record.kind)).toEqual(['pipeline-finding-recorded', 'pipeline-finding-recorded', 'pipeline-setup-step-moved']);
-  });
-
-  test('a tracker in a folder keeps today\'s steps, whatever layout its research records', () => {
-    const fixture = boardAt('research');
-    recordLayoutOf(fixture, projectDirectoryIn('apps/web'), ['apps/web', 'packages/ui', 'packages/api-client']);
-
-    expect(Object.hasOwn(fixture.board.pipelineSetup()?.stepStates ?? {}, 'entities')).toBe(false);
-    expect(fixture.records.map((record) => record.kind)).toEqual(Array.from({ length: 3 }, () => 'pipeline-finding-recorded'));
-  });
-
-  test('the agent asks a question and suggests a Continue at the entities step', () => {
-    const fixture = boardAt('research');
-    recordLayoutOf(fixture, projectDirectoryIn(''), ['apps/web', 'packages/ui']);
-    apply(fixture, {
-      kind: 'pipeline-setup-step', setupId: 'S1', step: 'research', move: 'continue'
-    });
-
-    apply(fixture, question({ step: 'entities', subject: { kind: 'finding', reference: 'F2' }, question: 'Is ui a package of its own?' }));
-    apply(fixture, {
-      kind: 'pipeline-step-ready', jobId: 'J4', setupId: 'S1', step: 'entities'
-    });
-
-    const setup = fixture.board.pipelineSetup();
-    expect(setup?.questions.map((asked) => [asked.questionId, asked.step, asked.subject])).toEqual([['Q1', 'entities', { kind: 'finding', reference: 'F2' }]]);
-    expect([setup?.currentStep, setup?.readyToContinue]).toEqual(['entities', ['entities']]);
-  });
-});
-
-describe('the session of one entity', () => {
-  test('records its finding, question and constitution in that entity\'s part, the forge\'s own untouched', () => {
-    const fixture = boardAt('research');
-    const stamp = { jobId: 'J5', setupId: 'S1', entity: 'web' };
-    apply(fixture, {
-      kind: 'pipeline-finding-record', ...stamp, topic: 'scripts', label: 'Unit tests', value: 'bun test', sourcePaths: ['apps/web/package.json'], script: null
-    });
-    apply(fixture, question(stamp));
-    apply(fixture, { ...constitution(CONSTITUTION_TEXT, []), ...stamp });
-
-    const setup = fixture.board.pipelineSetup();
-    expect(setup?.findings).toEqual([]);
-    expect(setup?.questions).toEqual([]);
-    expect(setup?.constitution).toBeNull();
-    expect(setup?.entities?.['web']).toMatchObject({
-      findings:     [{ findingId: 'F1', label: 'Unit tests' }],
-      questions:    [{ questionId: 'Q1', question: 'Is the type check a gate?' }],
-      constitution: { markdown: CONSTITUTION_TEXT, revision: 1 },
-    });
-  });
-});
-
 describe('a question', () => {
   test('two to four options with one recommendation is asked as Q1, lettered a, b', () => {
     const fixture = boardAt('research');
@@ -305,21 +214,6 @@ describe('a proposal', () => {
       ['note', 'reserved-name'], ['note', 'symbolic-link'], ['note', 'case-collision'],
     ]));
     expect(findings.every((finding) => finding.topic === 'note' && finding.sourcePaths.length > 0 && finding.value === null)).toBe(true);
-  });
-
-  test('a proposal that leaves two entities on one home lands, refusals kept for User to resolve', () => {
-    const fixture = boardAt('design');
-    apply(fixture, {
-      kind:    'pipeline-draft-propose',
-      jobId:   'J4',
-      setupId: 'S1',
-      edits:   [
-        { field: 'entity:web', value: { kind: 'app', home: ['/apps/web'] }, summary: 'The storefront.' },
-        { field: 'entity:admin', value: { kind: 'app', home: ['/apps/web'] }, summary: 'The back office.' },
-      ],
-    });
-    expect(fixture.board.pipelineSetup()?.draftRevision).toBe(1);
-    expect(Object.keys(fixture.board.pipelineSetup()?.draft?.entities ?? {})).toEqual(['web', 'admin']);
   });
 
   test.each([

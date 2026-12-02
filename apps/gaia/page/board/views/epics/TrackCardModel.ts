@@ -40,8 +40,6 @@ export interface TrackCardModel {
   readonly mergeToMain:       TrackOfferModel;
   readonly bringMainIn:       TrackOfferModel;
   readonly pageRoute:         BoardRoute;
-  /** The pipeline at the track's level; only a proto-track runs gates of its own. */
-  readonly gatesRoute:        BoardRoute | null;
 }
 
 /** The board's moment the cards are read at. */
@@ -91,7 +89,6 @@ function cardOf(epic: BoardEpicDocument, track: BoardTrackDocument, moment: Trac
     mergeToMain:       offerOf(track, 'track-merge-to-main'),
     bringMainIn:       offerOf(track, 'track-bring-main-in'),
     pageRoute:         BoardRouteLinks.trackPageRouteOf(epic.key),
-    gatesRoute:        track.kind === 'proto' ? BoardRouteLinks.trackPipelineRouteOf(epic.key) : null,
   };
 }
 

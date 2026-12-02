@@ -1,7 +1,6 @@
 /**
  * The first message of a ticket's last worker resumed into its Airlock, and of a conflict re-reviewer: the conflict or red tree it must fix, that
- * it cannot ask, its call budget, and for a fresh agent its role's instruction files and the ticket. A package builder resolving its part is told
- * to stage only and leave the merge open.
+ * it cannot ask, its call budget, and for a fresh agent its role's instruction files and the ticket.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -79,17 +78,6 @@ describe('a resumed agent on a conflict', () => {
     expect(message).toContain('AskUserQuestion is not available');
     expect(message).toContain(`You have ${RED_HANDOFF_RESUME_CALL_BUDGET} calls`);
     expect(message).not.toContain('Example handoff.');
-  });
-});
-
-describe('a package\'s builder on its part of a crossing ticket\'s conflict', () => {
-  const message = messageOf({ ...CONFLICT, conflictedFiles: ['packages/tokens/Colour.ts'], leavesTheMergeOpen: true }, 'builder');
-
-  test('is told to resolve and stage its files only and to leave the merge open for the worker after it (E64)', () => {
-    for (const fact of ['#012', CONFLICT.targetTip, CONFLICT.branchTip, CONFLICT.worktree, '- packages/tokens/Colour.ts']) expect(message).toContain(fact);
-    expect(message).toContain('Do not commit the merge');
-    expect(message).not.toContain('Commit the merge as it stands');
-    expect(message).not.toMatch(/\{\{\w+\}\}/);
   });
 });
 

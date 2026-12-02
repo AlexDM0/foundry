@@ -1,6 +1,6 @@
 /**
  * The Airlock's claim on the board: the queue is re-derived inside the hold, so a higher priority is never jumped and a slot never claimed
- * twice; a green is current only under its recorded phase hash, and with entities each gated entity's, else it fails closed. With merge
+ * twice; a green is current only under its recorded phase hash, else it fails closed. With merge
  * approval on, User's press order alone sets the train, while the tickets still waiting keep their queued order.
  */
 import { describe, expect, test } from 'bun:test';
@@ -13,7 +13,6 @@ import {
 }                                                     from '../../testing/BoardFixtures.ts';
 import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen } from '../../testing/GreenQueue.ts';
 import { GATE_PHASES }                             from './@types/GatePhase.ts';
-import type { Pipeline, PipelineEntity }           from './@types/Pipeline.ts';
 import type { BranchTreeOf, MergeTargetOf }        from './AirlockClaims.ts';
 import { PipelineUtil }                            from './utils/PipelineUtil.ts';
 import { TicketLineUtil }                          from './utils/TicketLineUtil.ts';
@@ -47,7 +46,7 @@ describe('admitting only a current green to the Airlock', () => {
     board.setTicketMergeQueued('001', false, AT);
     const refusal = refusalDetailOf(() => board.queueTicketForMerge('001', 'main', OTHER_TREE, AT));
     expect(refusal).toEqual({ reason: 'merge-queue-without-a-current-green', ticketId: '001', headTree: OTHER_TREE });
-    board.recordPipelineJudgedBy('001', null, board.gateRunStampOf('review', '001'), AT);
+    board.recordPipelineJudgedBy('001', null, board.gateRunStampOf('review'), AT);
     expect(board.greenIsCurrent('001', EXAMPLE_GREEN_TREE, 'review')).toBe(false);
     expect(refusalDetailOf(() => board.queueTicketForMerge('001', 'main', EXAMPLE_GREEN_TREE, AT))).toMatchObject({ reason: 'merge-queue-without-a-current-green' });
   });
@@ -60,7 +59,7 @@ describe('the phase of a green', () => {
     if (pipeline === null) throw new Error('the fixture stores a pipeline');
     expect(progress.tasks[0]).toMatchObject({ greenPhase: 'review', pipelineHash: PipelineUtil.phaseHashOf(pipeline, 'review'), greenTree: EXAMPLE_GREEN_TREE });
 
-    board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, board.gateRunStampOf('merge', '001'), AT);
+    board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, board.gateRunStampOf('merge'), AT);
     expect(progress.tasks[0]).toMatchObject({ greenPhase: 'merge', pipelineHash: PipelineUtil.phaseHashOf(pipeline, 'merge') });
   });
 
@@ -68,7 +67,7 @@ describe('the phase of a green', () => {
     const { board, progress } = queuedFixture();
     board.addGate({ name: 'tests', run: 'bun test' }, AT, ['review']);
     board.addGate({ name: 'lint', run: 'bun run lint' }, AT, ['review']);
-    const stampAtTheStart = board.gateRunStampOf('review', '001');
+    const stampAtTheStart = board.gateRunStampOf('review');
     if (stampAtTheStart === null) throw new Error('the fixture stores a pipeline');
     board.orderPhaseGates('review', ['lint', 'tests'], AT);
 
@@ -109,94 +108,6 @@ describe('the phase of a green', () => {
     expect(board.greenIsCurrent('001', EXAMPLE_GREEN_TREE, 'review')).toBe(true);
     expect(board.greenIsCurrent('001', EXAMPLE_GREEN_TREE, 'build')).toBe(true);
     expect(board.greenIsCurrent('001', EXAMPLE_GREEN_TREE, 'merge')).toBe(false);
-  });
-});
-
-describe('a green of entities\' gates', () => {
-  function entityGatesOf(): Pick<PipelineEntity, 'prepare' | 'phases'> {
-    return { prepare: [], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] } };
-  }
-
-  const ENTITIES_PIPELINE: Pipeline = {
-    version:  5,
-    prepare:  [],
-    gates:    [],
-    phases:   { build: [], review: [], merge: [] },
-    entities: {
-      shop: {
-        kind: 'app', home: ['/apps/shop'], gates: [{ name: 'verify', run: 'bun run verify' }], ...entityGatesOf()
-      },
-      tokens: {
-        kind: 'package', home: ['/packages/tokens'], gates: [{ name: 'verify', run: 'bun test' }], ...entityGatesOf()
-      },
-    },
-  };
-
-  function entitiesFixture(): ReturnType<typeof boardFixture> {
-    return boardFixture({ pipeline: ENTITIES_PIPELINE, tickets: [ticketFixture({ id: '001', status: 'in-review' })] });
-  }
-
-  function withShopGate(run: string): Pipeline {
-    const { entities } = ENTITIES_PIPELINE;
-    const shop = entities?.['shop'];
-    if (entities === undefined || shop === undefined) throw new Error('the pipeline holds the shop entity');
-    return { ...ENTITIES_PIPELINE, entities: { ...entities, shop: { ...shop, gates: [{ name: 'verify', run }] } } };
-  }
-
-  test('records each gated entity\'s phase hash beside the forge\'s own, which stays the hash a run without entities records', () => {
-    const { board, progress } = entitiesFixture();
-
-    board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, PipelineUtil.entitiesGateRunStampOf(ENTITIES_PIPELINE, 'merge', ['shop']), AT);
-
-    expect(progress.tasks[0]).toMatchObject({
-      greenPhase:     'merge',
-      pipelineHash:   PipelineUtil.phaseHashOf(ENTITIES_PIPELINE, 'merge'),
-      pipelineHashes: { shop: PipelineUtil.entityPhaseHashOf(ENTITIES_PIPELINE, 'shop', 'merge') },
-      greenTree:      EXAMPLE_GREEN_TREE,
-    });
-    expect(board.greenIsCurrent('001', EXAMPLE_GREEN_TREE, 'merge')).toBe(true);
-  });
-
-  test('a run without entities\' hashes, and a run that read no pipeline, remove the entities\' hashes with the rest', () => {
-    const { board, progress } = entitiesFixture();
-    board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, PipelineUtil.entitiesGateRunStampOf(ENTITIES_PIPELINE, 'review', ['shop']), AT);
-
-    board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, PipelineUtil.gateRunStampOf(ENTITIES_PIPELINE, 'review'), AT);
-    expect(progress.tasks[0]?.pipelineHashes).toBeUndefined();
-    expect(board.greenIsCurrent('001', EXAMPLE_GREEN_TREE, 'review')).toBe(false);
-
-    board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, PipelineUtil.entitiesGateRunStampOf(ENTITIES_PIPELINE, 'review', ['shop']), AT);
-    board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, null, AT);
-    expect(progress.tasks[0]?.pipelineHash).toBeUndefined();
-    expect(progress.tasks[0]?.pipelineHashes).toBeUndefined();
-  });
-
-  test('goes stale when a gated entity\'s gates changed under the run, and stays current when only an entity it did not gate changed', () => {
-    const { board } = entitiesFixture();
-
-    board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, PipelineUtil.entitiesGateRunStampOf(withShopGate('bun run lint'), 'review', ['shop']), AT);
-    expect(board.greenIsCurrent('001', EXAMPLE_GREEN_TREE, 'review')).toBe(false);
-
-    board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, PipelineUtil.entitiesGateRunStampOf(withShopGate('bun run lint'), 'review', ['tokens']), AT);
-    expect(board.greenIsCurrent('001', EXAMPLE_GREEN_TREE, 'review')).toBe(true);
-  });
-
-  test('a row that names no entity\'s gates holds no current green, in any phase', () => {
-    const { board } = entitiesFixture();
-
-    board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, PipelineUtil.gateRunStampOf(ENTITIES_PIPELINE, 'review'), AT);
-
-    for (const phase of GATE_PHASES) expect(board.greenIsCurrent('001', EXAMPLE_GREEN_TREE, phase)).toBe(false);
-  });
-
-  test('without entities a row\'s green is the forge\'s alone, and a run never writes entities\' hashes', () => {
-    const { board, progress } = queuedFixture();
-    const [row]               = progress.tasks;
-    if (row === undefined) throw new Error('the fixture files a row for each ticket');
-
-    expect(Object.hasOwn(row, 'pipelineHashes')).toBe(false);
-    row.pipelineHashes = { shop: 'stale' };
-    expect(board.greenIsCurrent('001', EXAMPLE_GREEN_TREE, 'review')).toBe(true);
   });
 });
 

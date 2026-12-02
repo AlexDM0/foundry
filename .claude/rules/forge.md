@@ -293,14 +293,12 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 
 - A change to forge keeps forge's behaviour in every other project, or it is an opt-in feature or a versioned change.
   A need of this repository alone goes in the root's files, not in forge.
-- A tracker at its repository's root with no branch namespace and no entities asks git exactly what it asked before a
-  tracker could sit in a folder or hold entities. `cli/hephaestus/HephaestusBuildJob.spec.ts` holds this against
+- A tracker at its repository's root with no branch namespace asks git exactly what it asked before a tracker could
+  sit in a folder. `cli/hephaestus/HephaestusBuildJob.spec.ts` holds this against
   `cli/hephaestus/FrozenRootTrackerGitCalls.json`.
-- Only a tracker at its repository's root holds entities. Each git call that entities add runs only when the pipeline
-  has entities. A job of an entity changes only the homes and the `reach` of its entity. In stage 1 it can also write a
-  proposal in a package that its entity whitelists. A later stage of the ticket does not change a sealed package
-  change. Customs V17 sends its session back one time for a change outside its entity or to a sealed change, and a
-  second such refusal fails the job.
+- A board with the plan off and no hook asks git, moves its ticket and logs as
+  `cli/hephaestus/FrozenOneTicketRoute.json` holds. `cli/hephaestus/HephaestusBuildJob.frozenRoute.spec.ts` holds
+  this. A change is an amendment in the table, with its package and its decision. An added record or field passes.
 - `src/services/tracker/ProjectLocation.ts` gives the five names of a tracker's place: `repositoryRoot`,
   `projectDirectory`, `projectPrefix`, `worktreeRoot` and `projectDirectoryInWorktree`. Use these names in code and
   docs. `src/shared/utils/ProjectPathsUtil.ts` maps a project path to a repository path, which starts with `/`.
@@ -324,6 +322,7 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 | Specs never set the environment in-process. | `src/shared/Environment.integration.spec.ts` does, once; the preload `src/testing/ProgramTrapGuard.ts` prepends its traps to `PATH`; `src/services/hephaestus/GpgDirectories.integration.spec.ts` removes the `gpgconf` trap from `PATH` for its own file; the preload `src/testing/TestRunReport.ts` sets `TMPDIR` through `moveTemporaryFolderTo` (`src/shared/Environment.ts`, called from `src/testing/ScratchWorkspace.ts`). | It tests the getters themselves; the traps must lead every spawn's `PATH`; the real-system spec of gpgconf must reach the real gpgconf; the run and every child that it starts must use a temp folder of the run's own. |
 | A frozen table comes from the previous implementation. | `cli/FrozenInstalledSurface.json` is taken from the installed files. | No previous implementation holds them. |
 | A frozen table comes from the previous implementation and is retaken on a change. | `src/domain/talos/FrozenTalosHandshake.json` is never retaken: `src/domain/talos/TalosHandshake.frozen.spec.ts` holds that each frozen `hello` reads as itself, each frozen answer is written byte for byte, and the three frames' keys equal the table's. | The first frame of every Talos protocol is read by `helloFrameOf` alone and must never change, so a Hephaestus of any version can tell a Talos of another (design decision 6). |
+| A frozen table comes from the previous implementation and is retaken on a change. | `cli/hephaestus/FrozenOneTicketRoute.json` is amended, never retaken: each change adds an amendment with its package and its decision, and the spec fails on a base that changed after it was taken. | Decision 47 holds the behaviour of the base of the context pipeline run; a later run's observation is not that behaviour. |
 | External values are mapped into their type at the boundary. | Talos's `clientFrameOf` maps a `launch` frame with its launch left `unknown` (`ReceivedClientFrame`); `childLaunchOf(value, boardFolder)` maps it at the launch, and a malformed launch is answered `done` with the frame's own `frameId`. A launch names no endpoint, so it is checked against none. | A launch's folders are read against the board folder, which the frame parser does not know, and a frame whose launch is malformed still gets its answer. |
 | An older file is refused with `OLDER_FORMAT_ADVICE`. | A `pipeline.json` of an earlier format is refused with its own `older-pipeline` wording: set the pipeline up again (`cli/OlderPipelineRefusal.spec.ts`). | No release converts a pipeline, so `update` with an earlier program would not help. |
 | Only the current stored format is read. | A ticket stored with `type` `change` or `feature` reads as `ticket` everywhere, and every write keeps its stored `type` line. | Stored tickets are never rewritten; both are older names for `ticket`. |
@@ -341,7 +340,6 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 | One reference per fact. | `resources/templates/Reference.md`, installed as `.forge/reference.md`, copies three `docs/cli.md` sections verbatim (ticket format, ticket moves, exit codes); a change to either changes both, held by `cli/ReferenceCopies.spec.ts`. | Agents elsewhere cannot read `docs/cli.md`. |
 | A failure exits non-zero. | `hook session-start` exits 0 whatever happens, printing nothing on failure and skipping the install check. | A failing session-start entry would reach every session in the repository. |
 | A failure exits non-zero. | `hook bash-domains` exits 0 whatever happens, skipping the install check and answering deny through its JSON on any failure. | A hook that errors lets the call through; the deny is what keeps the network inside the ticket's line. |
-| A failure exits non-zero. | `hook stage-edits` exits 0 whatever happens, skipping the install check and answering deny through its JSON on any failure. | A hook that errors lets the call through; the deny is what keeps the file edits of a job of an entity inside its stage's folders. |
 | A failure exits non-zero. | A verb relayed under a job whose reply does not come within `HATCH_REPLY_TRIES` × `HATCH_REPLY_INTERVAL_MILLISECONDS` prints `queued <requestId>` and exits 0. | The request is written; Hephaestus applies it later, and the id is what a filed finding cites. |
 | A clock measures real time. | A running build or review whose event log stands still for `QUIET_JOB_SWEEPS` Hephaestus sweeps opens `quiet-job` (`src/services/hephaestus/IncidentRouter.ts`). An Assistant that is quiet in a turn for the same number of sweeps is ended (`src/services/hephaestus/AssistantSession.ts`). The two watches count sweeps and read no clock. | The two watches are older than this rule. A running session must report in an actual time, so each watch becomes a time bound; this change is not done. |
 | A failure exits non-zero. | A monitor registry (`~/.forge-monitor/projects.json`) that cannot be read or written, a newer version or a malformed one is reported on stderr and the command keeps its exit code. | The command's own work is done; the registry is only a pointer for a monitor. |
@@ -357,13 +355,11 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   checkout's source here, and nobody runs `init`, `update` or `clear` here.
 - The network guard (`hook bash-domains`) starts only from a program outside the tracked folder.
   `src/services/hephaestus/GuardCommand.ts` refuses a runtime or an entry script inside it, and the job's shell commands
-  and web fetches are then denied. The stage edit guard (`hook stage-edits`) of a job of an entity starts from the same
-  program; when it cannot, the job's file edits are denied. The owner keeps this
-  guard as it is. Thus the installed forge
+  and web fetches are then denied. The owner keeps this guard as it is. Thus the installed forge
   is a second clone outside this repository, updated by pulling.
 - Help is one screen, no per-command help; to stdout when asked, to stderr after an unknown command.
 - Every command but `init`, `update`, `help`, `status` and `version` checks the install version first
-  (`cli/Main.spec.ts`); `hook session-start`, `hook bash-domains` and `hook stage-edits` skip it; `stop`
+  (`cli/Main.spec.ts`); `hook session-start` and `hook bash-domains` skip it; `stop`
   and `talos-restart` skip it, so a Hephaestus whose install changed can still be inspected, stopped and told to
   restart its Talos. `machine` skips it, because it writes no file of the install. `start` checks the
   repository that it starts.
@@ -393,41 +389,21 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - `ticket add` files a draft ticket, `draft`, with no row at any priority; only `ticket ready`, after the readiness
   reading the landing shares (`TicketAcceptanceUtil`), moves it to `committed` and files its row. A track-merge ticket
   (`trackMerge`) is the one exception: Merge to main and Bring main in file it `committed` at once, with its row and
-  forge's own text, no readiness reading and no entity in any forge (`docs/cli.md`, "Tracks"). Only `ticket unready`
+  forge's own text and no readiness reading (`docs/cli.md`, "Tracks"). Only `ticket unready`
   returns a committed ticket that no job has taken to `draft`; no other move does, not even `ticket status`. The filing
   cabinet's drafts are "filing drafts" in help and wording.
 - A ticket's `epics` is an ordered list, the first its primary epic, written only when non-empty. An epic with a track
   mark is a track: it decides where its tickets land (`docs/cli.md`, "Tracks"); every other epic only labels its
   tickets.
 - `ticket add --track`, `--new-track` and `ticket track` set a ticket's line while no agent has picked it up; a ticket
-  is on one track at most. In a forge with entities, User's answer to `dependent-broken` (E26) can put the crossing
-  ticket on a track and file a fix ticket of the dependent on it; the package build then leaves out that dependent's
-  gates, and the track's Merge to main runs them.
-- In a forge with entities, `ticket add --entity` and `ticket entity` set a ticket's `entity`. The product owner sets it
-  on its own draft ticket or on a ticket in `ready-for-review` or `committed`, and User sets it on the command line.
-  Hephaestus sets it on a started ticket when User answers `work-in-other-entity` with a move (E15). No other
-  command sets it. The reason goes on the `entity-assigned` log record, not on the ticket. A worker names no
-  entity. Hephaestus gives a worker's finding the entity that owns the paths of its Brief's `Work belongs in:` line.
-  When the line names no path, or paths of more than one entity, the finding gets the entity of the job that found it
-  (E83, E53). The Board refuses to move a ticket without an entity to `committed` (`ticket-without-entity`), so
-  `ticket ready`, `ticket submit`, `intake close` and a worker's finding all refuse it, a finding before it is filed.
-  A track-merge ticket is exempt: it carries no entity, and nothing gives it one.
-- In a forge with entities, these filer's moves also refuse a draft when its Brief's `Work belongs in:` line names a
-  path outside its entity, the packages that it whitelists and its `reach` (`work-outside-entity`, E85). A need's ticket
-  does not get this check. The Playbook launches no job for an entity that has its `concurrency` count of build and
-  review jobs, and the board's limit stays above each entity's cap (E72).
+  is on one track at most.
 - A row's `history` holds only what the tool watched.
 - A Hephaestus build job's `## Handoff` is code's: written from the builder's verified report only after its gate
   passes, replacing the section the filing template left; a builder never edits its ticket file (`docs/cli.md`, "A build
-  job"). A crossing ticket's `## Handoff` has one part for each stage that built, and a stage replaces only its own
-  part. The last home build stage writes the Acceptance evidence.
+  job").
 - A review row belongs to its ticket by `reviewOf` alone. A client reads which rows are bars from the Board facts,
   and a bar's name only to order a ticket's bars.
-- Apply commits the constitutions to the main line through an Airlock job of kind `constitution-commit`, in one commit:
-  `CONSTITUTION.md` on a forge without entities, and on a forge with entities each drafted constitution of an entity.
+- Apply commits `CONSTITUTION.md` to the main line through an Airlock job of kind `constitution-commit`, in one commit.
   It is the one tracked write of the product to a tracked repository's main line outside a ticket's landing. The commit
-  runs no gates, because it changes only these documents. A commit that changes a path outside its list never lands; a
-  forge without entities lists `CONSTITUTION.md` alone (`docs/cli.md`, "The constitution commit"). An entity with no
-  draft keeps the file that main holds, byte for byte. Apply refuses to remove an entity that a ticket names (E91), and
-  refuses to change a pipeline into entities while a ticket is in progress, in review or reviewed (E94). The first Apply
-  that stores entities starts a `product-owner` job, which gives each committed ticket without an entity one.
+  runs no gates, because it changes only this document. A commit that changes a path outside `CONSTITUTION.md` never
+  lands (`docs/cli.md`, "The constitution commit").

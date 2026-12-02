@@ -1,16 +1,13 @@
 /**
- * The questions Hephaestus itself opens, as User reads them: `checks-not-set` in its own words, and each entity decision with the choices
- * `docs/cli.md` gives it, labelled as Hephaestus reads the answer back and naming no command. API billing decisions name the adapter's variable,
- * never a vendor's.
+ * The questions Hephaestus itself opens, as User reads them: `checks-not-set` in its own words, and the API billing decisions naming the
+ * adapter's variable, never a vendor's.
  */
 import { expect, test } from 'bun:test';
 
-import type { DecisionKind }       from '../../src/domain/tracker-model/@types/Decision.ts';
-import type { DecisionDraft }      from '../../src/domain/tracker-model/@types/PlaybookStep.ts';
-import { ENTITY_DECISION_ANSWERS } from '../../src/domain/tracker-model/constants/EntityDecisionAnswers.ts';
-import type { AgentAdapter }       from '../../src/lib/agent-launch/AgentAdapter.ts';
-import { PRODUCT_NAMES }           from '../../src/shared/constants/ProductNames.ts';
-import { HephaestusWording }       from './HephaestusWording.ts';
+import type { DecisionDraft } from '../../src/domain/tracker-model/@types/PlaybookStep.ts';
+import type { AgentAdapter }  from '../../src/lib/agent-launch/AgentAdapter.ts';
+import { PRODUCT_NAMES }      from '../../src/shared/constants/ProductNames.ts';
+import { HephaestusWording }  from './HephaestusWording.ts';
 
 const PLANTED_BILLING_FACTS: Pick<AgentAdapter, 'credentials' | 'billingOptions'> = {
   credentials:    { configurationFolderVariableName: 'EXAMPLE_AGENT_FOLDER', authenticationCheckSentence: 'no example policy refuses keys' },
@@ -58,103 +55,4 @@ test('a kind with no wording of its own is named in the generic sentence', () =>
   const wording = decisionWordingOf({ kind: 'target-moved', ticketIds: ['004'], jobId: null });
 
   expect(wording.questions[0]?.question).toBe('Hephaestus needs a decision (target-moved) about #004.');
-});
-
-function optionLabelsOf(kind: DecisionKind, subject: Parameters<typeof HephaestusWording.decisionWordingOf>[0]['subject'] = {}): string[] {
-  return decisionWordingOf({
-    kind, ticketIds: ['001'], jobId: null, subject
-  }).questions.flatMap((question) => question.options.map((option) => option.label));
-}
-
-test('E15: work-in-other-entity offers a move to each entity that owns the work, then abandoning, and names the files', () => {
-  const wording = decisionWordingOf({
-    kind: 'work-in-other-entity', ticketIds: ['001'], jobId: null, subject: { owningEntities: ['admin'], paths: ['apps/admin/src/Example.ts'] }
-  });
-
-  expect(optionLabelsOf('work-in-other-entity', { owningEntities: ['admin', 'ui-kit'] })).toEqual([
-    `${ENTITY_DECISION_ANSWERS.moveToEntityPrefix}admin`, `${ENTITY_DECISION_ANSWERS.moveToEntityPrefix}ui-kit`, ENTITY_DECISION_ANSWERS.abandon,
-  ]);
-  expect(wording.questions[0]?.question).toContain('All the work of #001 belongs to another entity (`admin`)');
-  expect(wording.context).toContain('`apps/admin/src/Example.ts`');
-});
-
-test('E22: package-refused names the package and offers dropping the change, a need and abandoning', () => {
-  const wording = decisionWordingOf({
-    kind: 'package-refused', ticketIds: ['001'], jobId: null, subject: { packageEntity: 'ui-kit' }
-  });
-
-  expect(wording.questions[0]?.question).toContain('The builder of the package `ui-kit` refused the change of #001');
-  expect(optionLabelsOf('package-refused')).toEqual([
-    ENTITY_DECISION_ANSWERS.dropThePackageChange, ENTITY_DECISION_ANSWERS.turnItIntoANeed, ENTITY_DECISION_ANSWERS.abandon,
-  ]);
-});
-
-test('E19: whitelist-removed-mid-crossing names the package and offers finishing under the old whitelist or a need', () => {
-  const wording = decisionWordingOf({
-    kind: 'whitelist-removed-mid-crossing', ticketIds: ['001'], jobId: null, subject: { packageEntity: 'ui-kit' }
-  });
-
-  expect(wording.questions[0]?.question).toContain('The package `ui-kit` left the whitelist while #001 crossed into it');
-  expect(optionLabelsOf('whitelist-removed-mid-crossing')).toEqual([
-    ENTITY_DECISION_ANSWERS.finishUnderTheOldWhitelist, ENTITY_DECISION_ANSWERS.turnThePackageChangeIntoANeed,
-  ]);
-});
-
-test('the need decisions name the need, second-return the package, and none falls to the generic sentence (E12, E13, E14, E45)', () => {
-  for (const kind of ['need-for-root', 'need-closes-circle', 'need-abandoned', 'second-return'] as const) {
-    const wording = decisionWordingOf({
-      kind, ticketIds: ['001'], jobId: null, subject: { need: 'admin: Example need', packageEntity: 'ui-kit' }
-    });
-    expect(JSON.stringify(wording), kind).not.toContain('needs a decision');
-    expect(wording.questions[0]?.options.length, kind).toBeGreaterThan(0);
-  }
-  expect(decisionWordingOf({
-    kind: 'need-for-root', ticketIds: ['001'], jobId: null, subject: { need: 'root: Example need' }
-  })
-    .questions[0]?.question).toContain('the need "root: Example need"');
-  expect(decisionWordingOf({
-    kind: 'second-return', ticketIds: ['001'], jobId: null, subject: { packageEntity: 'ui-kit' }
-  })
-    .questions[0]?.question).toContain('the package `ui-kit`');
-});
-
-test('E26: dependent-broken names the package and the dependent and offers a fix ticket on the track or abandoning, naming no command', () => {
-  const wording = decisionWordingOf({
-    kind: 'dependent-broken', ticketIds: ['001'], jobId: null, subject: { packageEntity: 'ui-kit', dependentEntity: 'admin' }
-  });
-
-  expect(wording.questions[0]?.question).toBe('The change of the package `ui-kit` by #001 breaks `admin`: its gate is still red after the package '
-    + 'builder tried to fix it. File a fix ticket for it on the track of the ticket, or abandon the ticket.');
-  expect(wording.questions[0]?.options.map((option) => option.label)).toEqual([`${ENTITY_DECISION_ANSWERS.fileAFixTicketForPrefix}admin`, ENTITY_DECISION_ANSWERS.abandon]);
-  expect(JSON.stringify(wording)).not.toContain(PRODUCT_NAMES.PROGRAM);
-  expect(JSON.stringify(wording)).not.toContain('--');
-});
-
-test('E26: the fix ticket of a dependent names the change it fixes, with a numbered Acceptance and a Brief', () => {
-  const fix = HephaestusWording.dependentFixWordingOf({
-    ticketId: '001', ticketBranch: 'forge/001', homeEntity: 'shop', packageEntity: 'ui-kit', dependentEntity: 'admin', track: 'crossing-001'
-  });
-
-  expect(fix.title).toBe('Fix admin for the change of ui-kit in #001');
-  expect(fix.body).toStartWith('## Acceptance\n\nA1. The gates of `admin` pass with the change of `ui-kit` that ticket #001 makes.\n\n## Brief\n\n');
-  expect(fix.body).toContain('the track `crossing-001`');
-  expect(fix.crossingTrackTitle).toBe('Crossing of #001');
-});
-
-test('the need of a refused package change carries the reason and the proposal as a fenced diff, with a numbered Acceptance', () => {
-  const need = HephaestusWording.packageNeedWordingOf({
-    cause:         'package-refused',
-    ticketId:      '001',
-    ticketBranch:  'forge/001',
-    homeEntity:    'shop',
-    packageEntity: 'ui-kit',
-    refusedReason: 'The constitution forbids a second export.',
-    proposal:      'diff --git a/packages/ui-kit/src/Example.ts b/packages/ui-kit/src/Example.ts\n+export const second = 2;\n',
-  });
-
-  expect(need.title).toBe('Change ui-kit for #001 of shop');
-  expect(need.body).toStartWith('## Acceptance\n\nA1. `ui-kit` holds the change');
-  expect(need.body).toContain('The constitution forbids a second export.');
-  expect(need.body).toContain('~~~~diff\ndiff --git a/packages/ui-kit/src/Example.ts');
-  expect(need.body).toContain('`forge/001`');
 });

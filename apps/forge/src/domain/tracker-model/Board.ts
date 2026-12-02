@@ -6,7 +6,6 @@
 import type {
   AgentChoice,
   AgentStopRecorded,
-  EntityAssignment,
   ConcurrencyLimitSet,
   DraftChanged,
   DraftClaimChanged,
@@ -22,7 +21,6 @@ import type {
   JobChanged,
   LifecycleAdvanced,
   Logged,
-  NeedDeclared,
   PipelineApplyChanged,
   PipelineChanged,
   PipelineSetupChanged,
@@ -105,10 +103,8 @@ import type {
   LogRecord,
   LogRecordFieldsOf
 } from './@types/LogRecord.ts';
-import type { DeclaredNeed, NeedDeclaration } from './@types/Need.ts';
-import type { QuestionOptionNotes }           from './@types/OptionConsequences.ts';
+import type { QuestionOptionNotes } from './@types/OptionConsequences.ts';
 import type {
-  EntityKey,
   Pipeline,
   PipelineAgent,
   PipelineApproval,
@@ -128,14 +124,10 @@ import type {
   ConstitutionSetting,
   ConstitutionSourcesReading,
   DraftEditRequest,
-  EntityChangeRefusalReason,
-  TrackChangeRefusalReason,
   OfferedBillingModesOf,
   PipelineCheckEnding,
   PipelineCheckStart,
   PipelineSetup,
-  PipelineSetupLevel,
-  PipelineSetupLevelAway,
   PipelineSetupOpening,
   PipelineSetupReading,
   PipelineSetupStep,
@@ -147,12 +139,7 @@ import type {
   StoredConstitutionSources
 } from './@types/PipelineSetup.ts';
 import type { DecisionDraft, DecisionWording, PlaybookObservations } from './@types/PlaybookStep.ts';
-import type {
-  DisplayState,
-  Task,
-  TaskStatus,
-  TicketStage
-} from './@types/Task.ts';
+import type { DisplayState, Task, TaskStatus }                       from './@types/Task.ts';
 import type {
   ReadinessGap,
   ReadyTicket,
@@ -203,7 +190,6 @@ import { Jobs }                                          from './Jobs.ts';
 import type { Logger }                                   from './Logger.ts';
 import { MergeQueueMarks }                               from './MergeQueueMarks.ts';
 import { MoveOffers, type JobOffers, type TicketOffers } from './MoveOffers.ts';
-import { Needs }                                         from './Needs.ts';
 import { PipelineSetupApplies }                          from './PipelineSetupApplies.ts';
 import { PipelineSetupChecks }                           from './PipelineSetupChecks.ts';
 import { PipelineSetupConstitutions }                    from './PipelineSetupConstitutions.ts';
@@ -222,9 +208,8 @@ import type { TicketEdit, TicketEdited }                 from './TicketEdits.ts'
 import { TicketEdits }                                   from './TicketEdits.ts';
 import { TicketForecasts }                               from './TicketForecasts.ts';
 import { TicketLinks }                                   from './TicketLinks.ts';
-import { TicketMoves, type WorkFilesOf }                 from './TicketMoves.ts';
+import { TicketMoves }                                   from './TicketMoves.ts';
 import { TicketSettings }                                from './TicketSettings.ts';
-import { TicketStageRows }                               from './TicketStageRows.ts';
 import { TokenCredits }                                  from './TokenCredits.ts';
 import { TrackerChanges }                                from './TrackerChanges.ts';
 import { Tracks }                                        from './Tracks.ts';
@@ -311,7 +296,6 @@ export class Board {
 
   private readonly mergeQueueMarks: MergeQueueMarks;
 
-  private readonly ticketStageRows: TicketStageRows;
 
   private readonly airlockClaims: AirlockClaims;
 
@@ -323,7 +307,6 @@ export class Board {
 
   private readonly jobControls: JobControls;
 
-  private readonly needRules: Needs;
 
   private readonly incidentMoves: IncidentMoves;
 
@@ -357,7 +340,7 @@ export class Board {
     this.ticketLinks        = new TicketLinks(this.records);
     this.ticketMoves        = new TicketMoves(this.records, this.reviewBars, this.ticketDependencies, this.tracks);
     this.ticketDocumentRules = new TicketDocuments(this.records, (ticketId, judges, at) => this.ticketMoves.readyDraftTickets(
-      [ticketId], judges.bodyGapsOf, at, ['draft'], judges.workFilesOf
+      [ticketId], judges.bodyGapsOf, at, ['draft']
     ).logged);
     this.ticketClaims       = new TicketClaims(this.records, this.ticketMoves, this.reviewBars, this.dispatchQueries);
     this.ticketSettings     = new TicketSettings(this.records);
@@ -371,9 +354,8 @@ export class Board {
     this.setupRecord        = new PipelineSetupRecord(this.records);
     this.gateProfiles       = new GateProfiles(this.records, this.setupRecord);
     this.jobRules           = new Jobs(this.records, this.ticketDocumentRules);
-    this.mergeQueueMarks    = new MergeQueueMarks(this.records, (ticketId) => this.tracks.protoTrackKeyOf(ticketId));
+    this.mergeQueueMarks    = new MergeQueueMarks(this.records);
     this.decisionRules      = new Decisions(this.records);
-    this.ticketStageRows    = new TicketStageRows(this.records, this.reviewBars, this.decisionRules);
     this.airlockClaims    = new AirlockClaims(this.records, this.jobRules, this.mergeQueueMarks);
     this.pipelineSetups     = new PipelineSetups(this.records, this.setupRecord, this.trackerChanges, this.jobRules);
     this.setupConstitutions = new PipelineSetupConstitutions(this.records, this.setupRecord);
@@ -383,7 +365,6 @@ export class Board {
     this.agentQuestions     = new AgentQuestions(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.ticketEdits, this.ticketDocumentRules);
     this.jobControls        = new JobControls(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.agentQuestions);
     this.setupApplies       = new PipelineSetupApplies(this.records, this.setupRecord, this.trackerChanges, this.decisionRules, this.jobRules, this.jobControls);
-    this.needRules          = new Needs(this.records, this.jobRules);
     this.findings           = new Findings(this.records, this.jobRules, this.ticketDependencies, this.ticketMoves);
     this.ticketForecasts    = new TicketForecasts(this.records, this.jobRules, this.mergeQueueMarks);
     this.moveOffers         = new MoveOffers(this.records, this.ticketMoves, this.jobRules, this.mergeQueueMarks);
@@ -400,18 +381,17 @@ export class Board {
     });
     this.intakeCloses       = new IntakeCloses(this.records, this.jobRules, this.jobControls, this.ticketMoves, this.ticketDocumentRules);
     this.playbookMoves      = new PlaybookMoves({
-      records:            this.records,
-      jobRules:           this.jobRules,
-      jobControls:        this.jobControls,
-      decisionRules:      this.decisionRules,
-      incidentRules:      this.incidentRules,
-      incidentMoves:      this.incidentMoves,
-      dispatchQueries:    this.dispatchQueries,
-      mergeQueueMarks:    this.mergeQueueMarks,
-      ticketSettings:     this.ticketSettings,
-      ticketDependencies: this.ticketDependencies,
-      trackerChanges:     this.trackerChanges,
-      endJob:             (jobId, ending, at) => this.endJob(jobId, ending, at),
+      records:         this.records,
+      jobRules:        this.jobRules,
+      jobControls:     this.jobControls,
+      decisionRules:   this.decisionRules,
+      incidentRules:   this.incidentRules,
+      incidentMoves:   this.incidentMoves,
+      dispatchQueries: this.dispatchQueries,
+      mergeQueueMarks: this.mergeQueueMarks,
+      ticketSettings:  this.ticketSettings,
+      trackerChanges:  this.trackerChanges,
+      endJob:          (jobId, ending, at) => this.endJob(jobId, ending, at),
     });
   }
 
@@ -476,10 +456,9 @@ export class Board {
     proposedDraftSets: readonly (readonly string[])[],
     readinessGapsOf: (body: string) => readonly ReadinessGap[],
     at: string,
-    workFilesOf?: WorkFilesOf,
     route: TicketWritingRoute = DEFAULT_TICKET_WRITING_ROUTE,
   ): JobChanged {
-    return this.intakeCloses.closeIntake(jobId, proposedDraftSets, readinessGapsOf, at, workFilesOf, route);
+    return this.intakeCloses.closeIntake(jobId, proposedDraftSets, readinessGapsOf, at, route);
   }
 
   /** The product owner's short title for its intake, kept on the job and logged `intake-titled`. */
@@ -490,24 +469,6 @@ export class Board {
   /** An agent's notes for the options of a question it is about to ask, kept on its job until the question opens a decision. */
   noteQuestionOptions(jobId: string, notes: unknown): JobChanged {
     return this.jobControls.noteQuestionOptions(jobId, notes);
-  }
-
-  /**
-   * A build job's need for another entity, kept for Hephaestus to file as that entity's ticket. `readinessGapsOf` reads the body as
-   * `ticket ready` does.
-   */
-  declareNeed(jobId: string, declaration: NeedDeclaration, readinessGapsOf: (body: string) => readonly ReadinessGap[]): NeedDeclared {
-    return this.needRules.declareNeed(jobId, declaration, readinessGapsOf);
-  }
-
-  /** The needs build jobs declared, in declaring order. */
-  needs(): readonly Readonly<DeclaredNeed>[] {
-    return this.needRules.needs();
-  }
-
-  /** The job's needs, taken off the board for Hephaestus to file. */
-  takeNeedsOf(jobId: string): DeclaredNeed[] {
-    return this.needRules.takeNeedsOf(jobId);
   }
 
   /** Removes and gives back the job's notes for the questions of one request, matched by each question's text. */
@@ -524,9 +485,8 @@ export class Board {
     return { logged: this.endJob(jobId, { outcome: 'closed' }, at).logged };
   }
 
-  /** A track level's agent carries no entity: its record's `openedAtTrack` scopes it. */
-  startPipelineAgent(at: string, level?: PipelineSetupLevelAway): JobChanged {
-    return this.jobControls.startPipelineAgent(at, level?.kind === 'entity' ? level.entityKey : undefined);
+  startPipelineAgent(at: string): JobChanged {
+    return this.jobControls.startPipelineAgent(at);
   }
 
   launchJob(launch: JobLaunch, at: string): JobChanged {
@@ -612,10 +572,6 @@ export class Board {
     return this.jobRules.recordHatchApplied(jobId, applied, at);
   }
 
-  recordNeedDeclared(ticketId: string, need: LogRecordFieldsOf<'need-declared'>, at: string): Logged {
-    return this.jobRules.recordNeedDeclared(ticketId, need, at);
-  }
-
   hatchAppliedRecordOf(requestId: string): HatchAppliedRecord | null {
     return this.jobRules.hatchAppliedRecordOf(requestId);
   }
@@ -632,67 +588,17 @@ export class Board {
     return this.mergeQueueMarks.ticketIsMergeQueued(ticketId);
   }
 
-  ticketStageOf(ticketId: string): TicketStage | null {
-    return this.ticketStageRows.ticketStageOf(ticketId);
-  }
-
-  ticketSealsOf(ticketId: string): Readonly<Record<string, string>> {
-    return this.ticketStageRows.ticketSealsOf(ticketId);
-  }
-
-  moveTicketStage(ticketId: string, stage: TicketStage, at: string): Logged {
-    return this.ticketStageRows.moveTicketStage(ticketId, stage, at);
-  }
-
-  /** A crossing ticket's package change dropped or turned into a need: the package's seal is lifted, the ticket goes back to build. */
-  moveTicketBackToBuild(ticketId: string, homeEntity: string, packageEntity: string, at: string): Logged {
-    return this.ticketStageRows.moveTicketBackToBuild(ticketId, homeEntity, packageEntity, at);
-  }
-
-  /** The ticket no longer crosses into a package: its row's stage and seals go. */
-  clearTicketStage(ticketId: string): void {
-    this.ticketStageRows.clearTicketStage(ticketId);
-  }
-
-  returnTicketToThePackage(ticketId: string, packageEntity: string, decisionWordingOf: (draft: DecisionDraft) => DecisionWording, at: string): Logged {
-    return this.ticketStageRows.returnTicketToThePackage(ticketId, packageEntity, decisionWordingOf, at);
-  }
-
-  /** Whether `returnTicketToThePackage` would open `second-return` rather than move the ticket into the package's build. */
-  returnToThePackageIsASecondReturn(ticketId: string, packageEntity: string): boolean {
-    return this.ticketStageRows.stageMoveIsASecondPackageReturn(ticketId, { name: 'package-build', entity: packageEntity });
-  }
-
-  sealTicketPackage(ticketId: string, packageEntity: string, seal: string, at: string): Logged {
-    return this.ticketStageRows.sealTicketPackage(ticketId, packageEntity, seal, at);
-  }
-
-  ticketPackageReturnsOf(ticketId: string): number {
-    return this.ticketStageRows.ticketPackageReturnsOf(ticketId);
-  }
-
-  closeStageReviewBars(ticketId: string, at: string): Logged {
-    return this.ticketStageRows.closeStageReviewBars(ticketId, at);
-  }
-
-  greenIsCurrent(ticketId: string, headTree: string | null, phase: GatePhase | null, entitiesItMustName: readonly EntityKey[] = []): boolean {
-    return this.mergeQueueMarks.greenIsCurrent(ticketId, headTree, phase, entitiesItMustName);
+  greenIsCurrent(ticketId: string, headTree: string | null, phase: GatePhase | null): boolean {
+    return this.mergeQueueMarks.greenIsCurrent(ticketId, headTree, phase);
   }
 
   greenPhaseOf(ticketId: string): GatePhase | null {
     return this.mergeQueueMarks.greenPhaseOf(ticketId);
   }
 
-  /** The pipeline a ticket's own work reads (`PipelineUtil.ticketPipelineOf`), its proto-track's set in place; `null` with none stored. */
-  ticketPipelineOf(ticketId: string): Readonly<Pipeline> | null {
-    const { pipeline } = this.records;
-    return pipeline === null ? null : PipelineUtil.ticketPipelineOf(pipeline, this.records.ticketRecordById(ticketId)?.frontmatter.entity, this.protoTrackKeyOf(ticketId));
-  }
-
-  /** Whether the ticket's build goes on to a review: always for a track-merge ticket, else its entity's review or the pipeline's own. */
+  /** Whether the ticket's build goes on to a review: always for a track-merge ticket, else the pipeline's own. */
   reviewIsSetFor(ticketId: string): boolean {
-    const frontmatter = this.records.ticketRecordById(ticketId)?.frontmatter;
-    return PipelineUtil.ticketReviewOf(this.records.pipeline, frontmatter?.entity, frontmatter?.trackMerge) !== null;
+    return PipelineUtil.ticketReviewOf(this.records.pipeline, this.records.ticketRecordById(ticketId)?.frontmatter.trackMerge) !== null;
   }
 
   ticketLineOf(ticketId: string): TicketLine {
@@ -701,11 +607,6 @@ export class Board {
 
   trackOfTicket(ticketId: string): string | null {
     return this.tracks.trackOfTicket(ticketId);
-  }
-
-  /** The proto-track whose gate set the ticket runs; null runs the board's (main line, normal track, merge-to-main ticket). */
-  protoTrackKeyOf(ticketId: string): string | null {
-    return this.tracks.protoTrackKeyOf(ticketId);
   }
 
   trackEpics(): readonly Readonly<Epic>[] {
@@ -723,11 +624,6 @@ export class Board {
   /** Epics with `mergedToMainAt` and no open ticket or job left on their former branch, for the cleanup after a start. */
   mergedTrackKeysAwaitingCleanup(): readonly string[] {
     return this.tracks.mergedTrackKeysAwaitingCleanup(this.jobs());
-  }
-
-  /** The stored pipeline with the ticket's proto-track set in place of the board's gates and phases; the board's for every other ticket. */
-  lineGatePipelineOf(ticketId: string): Readonly<Pipeline> | null {
-    return this.tracks.lineGatePipelineOf(ticketId);
   }
 
   /** The refusal a track command would meet now, without applying it; null when it would proceed. */
@@ -758,11 +654,6 @@ export class Board {
 
   deliverTrack(epicKey: string, mergeTicketId: string, landing: { branch: string; commit: string }, at: string): Logged {
     return this.tracks.deliverTrack(epicKey, mergeTicketId, landing, at);
-  }
-
-  /** A started crossing ticket on no track goes on a new normal track; Hephaestus's own path, refused for User. */
-  putStartedTicketOnNewTrack(ticketId: string, epicKey: string, title: string, at: string): Logged {
-    return this.tracks.putStartedTicketOnNewTrack(ticketId, epicKey, title, at);
   }
 
   setTicketMergeAccepted(ticketId: string, accepted: boolean, at: string): Logged & { changed?: false } {
@@ -1083,10 +974,6 @@ export class Board {
     return this.ticketMoves.fileTicket(ticket, at);
   }
 
-  recordDependentFixFiled(ticketId: string, fix: LogRecordFieldsOf<'dependent-fix-filed'>, at: string): Logged {
-    return this.trackerChanges.recordDependentFixFiled(ticketId, fix, at);
-  }
-
   /** A `null` cause clears the link. */
   setTicketIntroducedBy(ticketId: string, causeTicketId: string | null, at: string): TicketChanged {
     return this.ticketLinks.setIntroducedBy(ticketId, causeTicketId, at);
@@ -1182,12 +1069,8 @@ export class Board {
     return this.pipelineSetups.resumeSetup(setupId, snapshotCommit, changedPaths, at);
   }
 
-  attachSetupAgent(setupId: string, agentJobId: string, snapshotCommit: string | null, entityKey?: EntityKey): PipelineSetupChanged {
-    return this.pipelineSetups.attachSetupAgent(setupId, agentJobId, snapshotCommit, entityKey);
-  }
-
-  openSetupAtLevel(setupId: string, level: PipelineSetupLevelAway): PipelineSetupChanged {
-    return this.pipelineSetups.openAtLevel(setupId, level);
+  attachSetupAgent(setupId: string, agentJobId: string, snapshotCommit: string | null): PipelineSetupChanged {
+    return this.pipelineSetups.attachSetupAgent(setupId, agentJobId, snapshotCommit);
   }
 
   recordSetupSnapshotTouched(setupId: string, refusal: SnapshotRefusal, at: string): PipelineSetupChanged {
@@ -1198,29 +1081,24 @@ export class Board {
     return this.setupRecord.setupSnapshotIsTouched(setupId);
   }
 
-  recordFinding(setupId: string, recording: ResearchFindingRecording, at: string, entityKey?: EntityKey): PipelineSetupChanged {
-    return this.pipelineSetups.recordFinding(setupId, recording, at, entityKey);
+  recordFinding(setupId: string, recording: ResearchFindingRecording, at: string): PipelineSetupChanged {
+    return this.pipelineSetups.recordFinding(setupId, recording, at);
   }
 
-  /** A first setup walks the `entities` step once the forge's research found several stand-alone codebases; else nothing changes. */
-  walkEntitiesStepAfterLayout(setupId: string, at: string): PipelineSetupChanged {
-    return this.pipelineSetups.walkEntitiesStepAfterLayout(setupId, at);
-  }
-
-  askSetupQuestion(setupId: string, asking: SetupQuestionAsking, at: string, entityKey?: EntityKey): PipelineSetupChanged {
-    return this.pipelineSetups.askSetupQuestion(setupId, asking, at, entityKey);
+  askSetupQuestion(setupId: string, asking: SetupQuestionAsking, at: string): PipelineSetupChanged {
+    return this.pipelineSetups.askSetupQuestion(setupId, asking, at);
   }
 
   answerSetupQuestion(setupId: string, questionId: string, reply: SetupQuestionReply, at: string): PipelineSetupChanged {
     return this.pipelineSetups.answerSetupQuestion(setupId, questionId, reply, at);
   }
 
-  setConstitution(setupId: string, setting: ConstitutionSetting, at: string, entityKey?: EntityKey): PipelineSetupChanged {
-    return this.setupConstitutions.setConstitution(setupId, setting, at, entityKey);
+  setConstitution(setupId: string, setting: ConstitutionSetting, at: string): PipelineSetupChanged {
+    return this.setupConstitutions.setConstitution(setupId, setting, at);
   }
 
-  editConstitution(setupId: string, edit: ConstitutionEdit, at: string, entityKey?: EntityKey): PipelineSetupChanged {
-    return this.setupConstitutions.editConstitution(setupId, edit, at, entityKey);
+  editConstitution(setupId: string, edit: ConstitutionEdit, at: string): PipelineSetupChanged {
+    return this.setupConstitutions.editConstitution(setupId, edit, at);
   }
 
   /** The draft the edits would leave, with nothing stored; refused as `editDraft` refuses them. */
@@ -1241,15 +1119,6 @@ export class Board {
     return this.setupDraftEdits.undoDraftEdit(setupId, editId, at);
   }
 
-  /** The draft the set's Undo would leave, with nothing stored; refused as `undoDraftBatch` refuses it. */
-  draftAfterBatchUndo(setupId: string, editId: string): Pipeline {
-    return this.setupDraftEdits.draftAfterBatchUndo(setupId, editId);
-  }
-
-  undoDraftBatch(setupId: string, editId: string, at: string): PipelineSetupChanged {
-    return this.setupDraftEdits.undoDraftBatch(setupId, editId, at);
-  }
-
   discardDraft(setupId: string, at: string): PipelineSetupChanged {
     return this.setupDraftEdits.discardDraft(setupId, at);
   }
@@ -1262,22 +1131,22 @@ export class Board {
     return this.pipelineSetups.discardUnreadableSetup(at);
   }
 
-  /** Refuses `no-gate-to-check` and `pipeline-check-running`; Hephaestus runs the check, one per entity the draft touched. */
+  /** Refuses `no-gate-to-check` and `pipeline-check-running`; Hephaestus runs the check. */
   requestPipelineCheck(setupId: string, at: string): PipelineSetupChanged {
     return this.setupChecks.requestCheck(setupId, at);
   }
 
-  /** The record's queued checks, each at its level: the board, an entity or a proto-track. */
-  queuedPipelineCheckLevels(): PipelineSetupLevel[] {
-    return this.setupChecks.queuedCheckLevels();
+  /** Whether the record's check waits for Hephaestus. */
+  pipelineCheckIsQueued(): boolean {
+    return this.setupChecks.checkIsQueued();
   }
 
-  startPipelineCheck(setupId: string, level: PipelineSetupLevel): PipelineCheckStart | null {
-    return this.setupChecks.startCheck(setupId, level);
+  startPipelineCheck(setupId: string): PipelineCheckStart | null {
+    return this.setupChecks.startCheck(setupId);
   }
 
-  endPipelineCheck(setupId: string, ending: PipelineCheckEnding, level: PipelineSetupLevel): PipelineSetupChanged | null {
-    return this.setupChecks.endCheck(setupId, ending, level);
+  endPipelineCheck(setupId: string, ending: PipelineCheckEnding): PipelineSetupChanged | null {
+    return this.setupChecks.endCheck(setupId, ending);
   }
 
   stopRunningPipelineCheck(): PipelineSetupChanged | null {
@@ -1321,7 +1190,7 @@ export class Board {
 
   /** Stage 1 of an Apply: it refuses, waits for the constitution commit, or runs stage 2 at once when main already holds the text. */
   requestApply(setupId: string, requesting: ApplyRequesting, at: string): PipelineApplyChanged {
-    return this.setupApplies.withTheAppliedSetupAgentStopped(this.setupApplies.requestApply(setupId, requesting, at), requesting, at);
+    return this.setupApplies.withTheAppliedSetupAgentStopped(this.setupApplies.requestApply(setupId, requesting, at), at);
   }
 
   /**
@@ -1329,13 +1198,13 @@ export class Board {
    * record's pipeline agent is stopped in the same hold.
    */
   finishApply(setupId: string, finishing: ApplyFinishing, at: string): PipelineApplyChanged {
-    return this.setupApplies.withTheAppliedSetupAgentStopped(this.setupApplies.finishApply(setupId, finishing, at), finishing, at);
+    return this.setupApplies.withTheAppliedSetupAgentStopped(this.setupApplies.finishApply(setupId, finishing, at), at);
   }
 
   /** At Hephaestus's start: an open record whose draft is already the stored pipeline finishes its Apply; `null` when there is none. */
   finishHalfAppliedSetup(reading: ApplyMainReading, at: string): PipelineApplyChanged | null {
     const finished = this.setupApplies.finishHalfAppliedSetup(reading, at);
-    return finished === null ? null : this.setupApplies.withTheAppliedSetupAgentStopped(finished, reading, at);
+    return finished === null ? null : this.setupApplies.withTheAppliedSetupAgentStopped(finished, at);
   }
 
   holdApply(setupId: string, holding: ApplyHolding, at: string): PipelineSetupChanged {
@@ -1349,15 +1218,6 @@ export class Board {
   /** Whether stage 2 would refuse `pipeline-moved`: the stored pipeline is neither the record's base nor its draft as applied. */
   storedPipelineMovedSince(setupId: string, reading: ApplyMainReading): boolean {
     return this.setupApplies.storedPipelineMovedSince(setupId, reading);
-  }
-
-  /** The entity refusal stage 2 of an Apply would give: a ticket started, or took an entity the draft removes, while the request waited. */
-  entityChangeRefusalOf(setupId: string): EntityChangeRefusalReason | null {
-    return this.setupApplies.entityChangeRefusalOf(setupId);
-  }
-
-  trackChangeRefusalOf(setupId: string): TrackChangeRefusalReason | null {
-    return this.setupApplies.trackChangeRefusalOf(setupId);
   }
 
   /** Clears the record's Apply request, which leaves it editable at the design step; refused `no-apply-pending` with none. */
@@ -1395,33 +1255,17 @@ export class Board {
     readinessGapsOf: (body: string) => readonly ReadinessGap[],
     at: string,
     readiableStatuses?: readonly TicketStatus[],
-    workFilesOf?: WorkFilesOf,
   ): TicketsReadied {
-    return this.ticketMoves.readyDraftTickets(ticketIds, readinessGapsOf, at, readiableStatuses, workFilesOf);
+    return this.ticketMoves.readyDraftTickets(ticketIds, readinessGapsOf, at, readiableStatuses);
   }
 
-  /** The filer's close of its drafts, judged by the board's ticket review switch; `workFilesOf` refuses work outside an entity. */
+  /** The filer's close of its drafts, judged by the board's ticket review switch. */
   submitDraftTickets(
     ticketIds: readonly string[],
     readinessGapsOf: (body: string) => readonly ReadinessGap[],
     at: string,
-    workFilesOf?: WorkFilesOf,
   ): DraftsSubmitted {
-    return this.ticketMoves.submitDraftTickets(ticketIds, this.ticketReviewIsOn(), readinessGapsOf, at, workFilesOf);
-  }
-
-  /** Refuses work outside an entity for the complete tickets a submit would move, before anything moves; an unfiled ticket may be judged. */
-  refuseWorkOutsideTheEntity(
-    tickets: readonly Readonly<Ticket>[],
-    readinessGapsOf: (body: string) => readonly ReadinessGap[],
-    workFilesOf: WorkFilesOf,
-  ): void {
-    this.ticketMoves.refuseWorkOutsideTheEntityOfCompleteTickets(tickets, readinessGapsOf, workFilesOf);
-  }
-
-  /** Refuses `ticket-without-entity` for the complete tickets a submit with ticket review off would make `committed`, judged before anything moves. */
-  refuseASubmitWithoutAnEntity(tickets: readonly Readonly<Ticket>[], readinessGapsOf: (body: string) => readonly ReadinessGap[]): void {
-    this.ticketMoves.refuseASubmitWithoutAnEntity(tickets, this.ticketReviewIsOn(), readinessGapsOf);
+    return this.ticketMoves.submitDraftTickets(ticketIds, this.ticketReviewIsOn(), readinessGapsOf, at);
   }
 
   ticketReviewIsOn(): boolean {
@@ -1478,15 +1322,6 @@ export class Board {
 
   refuseANetworkAFilingCannotSet(ticketId: string, domains: readonly string[]): void {
     this.ticketSettings.refuseANetworkAFilingCannotSet(ticketId, domains);
-  }
-
-  /** Judged before a filing names the entity, since the Board keeps no undo of the filing. */
-  refuseAnUnknownEntity(ticketId: string, entity: string): void {
-    this.ticketSettings.refuseAnUnknownEntity(ticketId, entity);
-  }
-
-  setTicketEntity(ticketId: string, assignment: EntityAssignment, at: string, options: { allowsPastCommitted?: boolean } = {}): TicketChanged {
-    return this.ticketSettings.setTicketEntity(ticketId, assignment, at, options);
   }
 
   holdTicket(ticketId: string, reason: string, at: string): TicketChanged {
@@ -1603,30 +1438,22 @@ export class Board {
     return this.setupRecord.openSetupOf(setupId);
   }
 
-  refuseASetupLevelThePipelineLacks(pipeline: Readonly<Pipeline> | null, level: PipelineSetupLevel): void {
-    this.pipelineSetups.refuseASetupLevelThePipelineLacks(pipeline, level);
-  }
-
   requireResumableSetup(setupId: string): Readonly<PipelineSetup> {
     return this.pipelineSetups.requireResumableSetup(setupId);
   }
 
-  gateToProfileOf(setupId: string | null, level: PipelineSetupLevel, gateName: string): GateToProfile {
-    return this.gateProfiles.gateToProfileOf(setupId, level, gateName);
+  gateToProfileOf(setupId: string | null, gateName: string): GateToProfile {
+    return this.gateProfiles.gateToProfileOf(setupId, gateName);
   }
 
   pipelineSetupWrite(): { write: 'record'; setup: PipelineSetup } | { write: 'removed' } | { write: 'unchanged' } {
     return this.setupRecord.pipelineSetupWrite();
   }
 
-  /**
-   * What a gate run of `phase` that starts now records on a row: the hash of that phase in the set the ticket's line runs, the board's for
-   * a `null` ticket; `null` with no pipeline stored.
-   */
-  gateRunStampOf(phase: GatePhase, ticketId: string | null): GateRunStamp | null {
+  /** What a gate run of `phase` that starts now records on a row: the hash of that phase; `null` with no pipeline stored. */
+  gateRunStampOf(phase: GatePhase): GateRunStamp | null {
     const { pipeline } = this.records;
-    if (pipeline === null) return null;
-    return PipelineUtil.gateRunStampOf(PipelineUtil.trackPipelineOf(pipeline, ticketId === null ? null : this.protoTrackKeyOf(ticketId)), phase);
+    return pipeline === null ? null : PipelineUtil.gateRunStampOf(pipeline, phase);
   }
 
   gateWritablePaths(): readonly string[] {
@@ -1734,7 +1561,7 @@ export class Board {
 
   /** `targetOf` `null` leaves every target `null`, as a reading without a repository to name them does. */
   ticketForecastsOf(targetOf: MergeTargetOf | null): TicketForecast[] {
-    return this.ticketForecasts.ticketForecastsOf(targetOf, (ticketId) => this.protoTrackKeyOf(ticketId));
+    return this.ticketForecasts.ticketForecastsOf(targetOf);
   }
 
   changedTickets(): readonly Ticket[] {

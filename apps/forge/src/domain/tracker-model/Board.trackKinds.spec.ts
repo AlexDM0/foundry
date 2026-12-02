@@ -1,14 +1,12 @@
 /**
- * A track's kind and its gate set: an immediate switch copies the board's set into a proto-track or drops it, and is refused while the
- * track is landing; a waiting switch fires only inside the landing hold of its ticket, and a switch to proto beside entities clears instead.
- * Each ticket's stamp and green are judged against the set its line runs, so a green of another set is stale.
+ * A track's kind: an immediate switch is refused while the track is landing, and a waiting switch fires only inside the landing hold of its
+ * ticket. A proto-track's tickets run the board's gates, so their stamp and green are judged against the board's set.
  */
 import { describe, expect, test } from 'bun:test';
 
 import type { BoardFixture } from '../../testing/BoardFixtures.ts';
 import {
   boardFixture,
-  entityPipelineFixture,
   epicFixture,
   refusalDetailOf,
   taskFixture,
@@ -44,25 +42,22 @@ function trackFixture(pipeline: Pipeline | null = pipelineWithAGate()): BoardFix
 }
 
 describe('an immediate kind switch', () => {
-  test('to proto copies the board\'s gates into the track\'s set, and back to normal drops it', () => {
+  test('to proto and back to normal logs each switch and leaves the board\'s gates as they are', () => {
     const { board, records } = trackFixture();
     board.setTrackKind(TRACK, 'proto', null, CHANGED_AT);
-    expect(board.pipeline()?.tracks?.[TRACK]).toEqual({ gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] } });
-    expect(board.protoTrackKeyOf('001')).toBe(TRACK);
-    expect(board.protoTrackKeyOf('003')).toBeNull();
+    expect(board.trackFactsOf(TRACK)?.kind).toBe('proto');
+    expect(board.pipeline()).toEqual(pipelineWithAGate());
 
     board.setTrackKind(TRACK, 'normal', null, CHANGED_AT);
-    expect(board.pipeline()?.tracks).toBeUndefined();
+    expect(board.trackFactsOf(TRACK)?.kind).toBe('normal');
     expect(records.map((record) => [record.kind, record.kind === 'track-kind-set' ? record.fields.trackKind : null])).toEqual([
       ['track-kind-set', 'proto'], ['track-kind-set', 'normal'],
     ]);
   });
 
-  test('is refused for the kind it has, beside entities and without a pipeline', () => {
+  test('is refused for the kind it has and, to proto, without a pipeline', () => {
     expect(refusalDetailOf(() => trackFixture().board.setTrackKind(TRACK, 'normal', null, CHANGED_AT)))
       .toEqual({ reason: 'track-already-of-that-kind', epicKey: TRACK, trackKind: 'normal' });
-    expect(refusalDetailOf(() => trackFixture(entityPipelineFixture()).board.setTrackKind(TRACK, 'proto', null, CHANGED_AT)))
-      .toEqual({ reason: 'proto-track-beside-entities', epicKey: TRACK });
     expect(refusalDetailOf(() => trackFixture(null).board.setTrackKind(TRACK, 'proto', null, CHANGED_AT))).toEqual({ reason: 'proto-track-without-a-pipeline', epicKey: TRACK });
   });
 
@@ -106,22 +101,8 @@ describe('a waiting kind switch', () => {
     records.length = 0;
     board.landTicketOnTrack('001', CHANGED_AT);
     expect(board.trackFactsOf(TRACK)).toMatchObject({ kind: 'proto', pendingKindSwitch: null });
-    expect(board.pipeline()?.tracks?.[TRACK]).toBeDefined();
     expect(records.map((record) => record.kind)).toEqual(['ticket-approved', 'track-kind-set']);
     expect(records.at(-1)).toMatchObject({ fields: { trackKind: 'proto', afterTicketId: '001' } });
-  });
-
-  test('to proto on a pipeline that has entities by its landing is cleared instead, and the ticket lands', () => {
-    const fixture = trackFixture();
-    fixture.board.setTrackKind(TRACK, 'proto', '001', CHANGED_AT);
-    const stored = fixture.board.pipeline();
-    if (stored !== null) Object.assign(stored, { entities: entityPipelineFixture().entities });
-    fixture.records.length = 0;
-    fixture.board.landTicketOnTrack('001', CHANGED_AT);
-
-    expect(fixture.tickets[0]?.frontmatter.status).toBe('reviewed');
-    expect(fixture.board.trackFactsOf(TRACK)).toMatchObject({ kind: 'normal', pendingKindSwitch: null });
-    expect(fixture.records.at(-1)).toMatchObject({ kind: 'track-kind-pending-cleared', fields: { cause: 'proto-track-beside-entities' } });
   });
 
   test('is cancelled by User, and a cancel with none waiting is refused', () => {
@@ -134,32 +115,17 @@ describe('a waiting kind switch', () => {
   });
 });
 
-describe('the gate set a ticket is judged by', () => {
-  test('the stamp and the green follow the ticket\'s line: a proto-track\'s own set, the board\'s for any other ticket', () => {
+describe('the gate set a proto-track\'s ticket is judged by', () => {
+  test('is the board\'s: the stamp and the green follow the board\'s gates, and a change to them makes the green stale', () => {
     const { board } = trackFixture();
     board.setTrackKind(TRACK, 'proto', null, CHANGED_AT);
-    const boardStamp = board.gateRunStampOf('review', null);
-    expect(board.gateRunStampOf('review', '001')).toEqual(boardStamp);
 
-    board.recordPipelineJudgedBy('001', GREEN_TREE, board.gateRunStampOf('review', '001'), CHANGED_AT);
+    board.recordPipelineJudgedBy('001', GREEN_TREE, board.gateRunStampOf('review'), CHANGED_AT);
     expect(board.greenIsCurrent('001', GREEN_TREE, 'review')).toBe(true);
     expect(board.trackFactsOf(TRACK)?.ticketGateSets).toEqual([{ ticketId: '001', gateSet: 'current' }, { ticketId: '002', gateSet: 'none-yet' }]);
 
-    const trackGates = board.pipeline()?.tracks?.[TRACK];
-    if (trackGates !== undefined) trackGates.phases.review = [];
-    expect(board.gateRunStampOf('review', '001')).not.toEqual(boardStamp);
-    expect(board.gateRunStampOf('review', '003')).toEqual(boardStamp);
+    board.addGate({ name: 'smoke', run: 'bun run smoke' }, CHANGED_AT, ['review']);
     expect(board.greenIsCurrent('001', GREEN_TREE, 'review')).toBe(false);
     expect(board.trackFactsOf(TRACK)?.ticketGateSets[0]).toEqual({ ticketId: '001', gateSet: 'an-earlier-set' });
-  });
-
-  test('the line\'s pipeline holds the proto-track\'s gates and phases and the board\'s everything else', () => {
-    const { board } = trackFixture();
-    board.setTrackKind(TRACK, 'proto', null, CHANGED_AT);
-    const trackGates = board.pipeline()?.tracks?.[TRACK];
-    if (trackGates !== undefined) trackGates.gates = [{ name: 'track-check', run: 'bun run check' }];
-    expect(board.lineGatePipelineOf('001')?.gates).toEqual([{ name: 'track-check', run: 'bun run check' }]);
-    expect(board.lineGatePipelineOf('003')?.gates).toEqual([{ name: 'verify', run: 'bun run verify' }]);
-    expect(board.ticketPipelineOf('001')?.gates).toEqual([{ name: 'track-check', run: 'bun run check' }]);
   });
 });

@@ -18,25 +18,21 @@ import type {
   BoardBillingDocument,
   BoardConditionalReReviewDocument,
   BoardDraftEditDocument,
-  BoardEntityDraftEditDocument,
   BoardInstructionDocument,
   BoardPipelineGateDocument,
   BoardPipelineReviewDocument,
   BoardPipelineStepDocument,
   BoardStepsDraftEditDocument,
-  BoardTrackDraftEditDocument,
 } from '../../../page/@types/board/BoardPipelineDocuments.ts';
 import {
   BOARD_AGENT_EFFORTS,
   BOARD_DOCUMENT_READING_RULES,
-  BOARD_FORGE_LEVEL_AGENT_ROLES,
   BOARD_GATE_PHASES,
   BOARD_PIPELINE_AGENT_ROLES,
   BOARD_TICKET_DOCUMENT_KINDS,
   BOARD_TICKET_WRITING_ROUTES,
   type BoardAgentModel,
   type BoardCommentView,
-  type BoardEntityKind,
   type BoardJobStopMode,
   type BoardPipelineApproval,
   type BoardProposalMode,
@@ -71,13 +67,11 @@ import type {
   BoardBilling,
   BoardConditionalReReview,
   BoardDraftEdit,
-  BoardEntityDraftEdit,
   BoardInstruction,
   BoardPipelineGate,
   BoardPipelineReview,
   BoardPipelineStep,
   BoardStepsDraftEdit,
-  BoardTrackDraftEdit,
 } from '../../shared/@types/board/BoardPipeline.ts';
 import type { BoardCommentAnchor }        from '../../shared/@types/board/TicketDocuments.ts';
 import { BOARD_COMMAND_BODY_BOUND_BYTES } from '../../shared/constants/Limits.ts';
@@ -112,7 +106,6 @@ const AGENT_MODELS = {
 const PIPELINE_APPROVALS = {
   tickets: true, merge: true, spec: true, plan: true
 } as const satisfies Record<BoardPipelineApproval, true>;
-const ENTITY_KINDS = { app: true, package: true, root: true } as const satisfies Record<BoardEntityKind, true>;
 const JOB_STOP_MODES = { 'stop': true, 'wind-down': true } as const satisfies Record<BoardJobStopMode, true>;
 const TICKET_PRIORITIES = { low: true, normal: true, high: true } as const satisfies Record<BoardTicketPriority, true>;
 const TRACKER_CLEAR_SCOPES = { 'tasks-and-log': true, 'everything': true } as const satisfies Record<BoardTrackerClearScope, true>;
@@ -123,14 +116,10 @@ const SETUP_STEPS = {
   agent:        true,
   billing:      true,
   research:     true,
-  entities:     true,
   constitution: true,
   design:       true,
   apply:        true,
 } as const satisfies Record<BoardSetupStep, true>;
-
-const FORGE_LEVEL_ROLES: readonly string[] = BOARD_FORGE_LEVEL_AGENT_ROLES;
-const ENTITY_AGENT_ROLES = BOARD_PIPELINE_AGENT_ROLES.filter((role) => !FORGE_LEVEL_ROLES.includes(role));
 
 function oneOfRecord(record: Readonly<Record<string, true>>): FieldRule {
   return { oneOf: Object.keys(record) };
@@ -210,23 +199,6 @@ const STEPS_DRAFT_EDIT_SHAPES: readonly DocumentShape[] = [
   { target: { oneOf: ['constitution'] }, constitutionPath: NULLABLE_TEXT } as const satisfies ShapeOf<EditDocumentOf<BoardStepsDraftEditDocument, 'constitution'>>,
 ];
 
-type EntityKeyListTarget = 'whitelist' | 'reach' | 'depends-on';
-
-const ENTITY_KEY_LIST_TARGETS: readonly EntityKeyListTarget[] = ['whitelist', 'reach', 'depends-on'];
-
-const ENTITY_DRAFT_EDIT_RULE: FieldRule = {
-  anyShapeOf: [
-    ...STEPS_DRAFT_EDIT_SHAPES,
-    {
-      target: { oneOf: ['role'] },
-      role:   { oneOf: ENTITY_AGENT_ROLES },
-      value:  { nullable: { object: AGENT_STEP_SETTINGS_SHAPE } },
-    } as const satisfies ShapeOf<EditDocumentOf<BoardEntityDraftEditDocument, 'role'>>,
-    { target: { oneOf: ENTITY_KEY_LIST_TARGETS }, value: { nullable: 'text-list' } } as const satisfies ShapeOf<EditDocumentOf<BoardEntityDraftEditDocument, EntityKeyListTarget>>,
-    { target: { oneOf: ['concurrency'] }, value: { nullable: 'whole-number' } } as const satisfies ShapeOf<EditDocumentOf<BoardEntityDraftEditDocument, 'concurrency'>>,
-  ],
-};
-
 const DRAFT_EDIT_RULE: FieldRule = {
   anyShapeOf: [
     ...STEPS_DRAFT_EDIT_SHAPES,
@@ -246,21 +218,6 @@ const DRAFT_EDIT_RULE: FieldRule = {
       target: { oneOf: ['ticket-writing'] },
       value:  { nullable: { oneOf: BOARD_TICKET_WRITING_ROUTES } },
     } as const satisfies ShapeOf<EditDocumentOf<BoardDraftEditDocument, 'ticket-writing'>>,
-    {
-      target:    { oneOf: ['entity'] },
-      entityKey: 'text',
-      value:     { nullable: { object: { kind: oneOfRecord(ENTITY_KINDS), home: 'text-list', summary: NULLABLE_TEXT } } },
-    } as const satisfies ShapeOf<EditDocumentOf<BoardDraftEditDocument, 'entity'>>,
-    {
-      target:    { oneOf: ['within-entity'] },
-      entityKey: 'text',
-      edit:      ENTITY_DRAFT_EDIT_RULE,
-    } as const satisfies ShapeOf<EditDocumentOf<BoardDraftEditDocument, 'within-entity'>>,
-    {
-      target:  { oneOf: ['within-track'] },
-      epicKey: 'text',
-      edit:    { anyShapeOf: [GATE_DRAFT_EDIT_SHAPE, PHASE_ORDER_DRAFT_EDIT_SHAPE] },
-    } as const satisfies ShapeOf<EditDocumentOf<BoardDraftEditDocument, 'within-track'>>,
   ],
 };
 
@@ -348,8 +305,6 @@ const COMMAND_SHAPES = {
     setupId:  NULLABLE_TEXT,
     gateName: 'text',
     phase:    { oneOf: BOARD_GATE_PHASES },
-    entity:   NULLABLE_TEXT,
-    track:    NULLABLE_TEXT,
   },
   'gate-profile-stop': { ...PASSED_OVER_HEAD, profileRunId: 'text' },
   'intake-close':      { ...PASSED_OVER_HEAD, jobId: NULLABLE_TEXT, proposedDraftSets: { eachOf: 'text-list' } },
@@ -365,7 +320,7 @@ const COMMAND_SHAPES = {
   'job-stop':              { ...PASSED_OVER_HEAD, jobId: 'text', mode: oneOfRecord(JOB_STOP_MODES) },
   'merge-accept':          { ...PASSED_OVER_HEAD, ticketId: 'text' },
   'merge-update':          { ...PASSED_OVER_HEAD, ticketId: 'text' },
-  'pipeline-agent-advise': { ...PASSED_OVER_HEAD, entity: NULLABLE_TEXT, track: NULLABLE_TEXT },
+  'pipeline-agent-advise': { ...PASSED_OVER_HEAD },
   'pipeline-apply':        {
     ...PASSED_OVER_HEAD,
     setupId:       'text',
@@ -381,7 +336,6 @@ const COMMAND_SHAPES = {
     revision:    'whole-number',
     markdown:    NULLABLE_TEXT,
     draftedFrom: { nullable: { object: { contributing: 'boolean', research: 'boolean', installedDefault: 'boolean' } } },
-    entity:      NULLABLE_TEXT,
   },
   'pipeline-draft-discard': { ...PASSED_OVER_HEAD, setupId: 'text' },
   'pipeline-draft-edit':    {
@@ -389,14 +343,8 @@ const COMMAND_SHAPES = {
     setupId:       'text',
     draftRevision: 'whole-number',
     edits:         { eachOf: DRAFT_EDIT_RULE },
-    isACopy:       'boolean',
   },
-  'pipeline-draft-undo': {
-    ...PASSED_OVER_HEAD,
-    setupId:    'text',
-    editId:     'text',
-    wholeBatch: 'boolean',
-  },
+  'pipeline-draft-undo':   { ...PASSED_OVER_HEAD, setupId: 'text', editId: 'text' },
   'pipeline-setup-answer': {
     ...PASSED_OVER_HEAD,
     setupId:    'text',
@@ -413,7 +361,7 @@ const COMMAND_SHAPES = {
     step:    oneOfRecord(SETUP_STEPS),
     move:    { oneOf: ['continue'] },
   },
-  'pipeline-update-start':  { ...PASSED_OVER_HEAD, entity: NULLABLE_TEXT, track: NULLABLE_TEXT },
+  'pipeline-update-start':  { ...PASSED_OVER_HEAD },
   'ticket-deliver-by-hand': {
     ...PASSED_OVER_HEAD,
     ticketId: 'text',
@@ -585,30 +533,6 @@ function stepsDraftEditIn(edit: BoardStepsDraftEditDocument): BoardStepsDraftEdi
   }
 }
 
-function trackDraftEditIn(edit: BoardTrackDraftEditDocument): BoardTrackDraftEdit {
-  switch (edit.target) {
-    case 'gate':
-      return { target: 'gate', name: edit.name, value: edit.value === null ? null : gateIn(edit.value) };
-    case 'phase-order':
-      return { target: 'phase-order', phase: edit.phase, names: edit.names };
-  }
-}
-
-function entityDraftEditIn(edit: BoardEntityDraftEditDocument): BoardEntityDraftEdit {
-  switch (edit.target) {
-    case 'role':
-      return { target: 'role', role: edit.role, value: agentStepSettingsIn(edit.value) };
-    case 'whitelist':
-    case 'reach':
-    case 'depends-on':
-      return { target: edit.target, value: edit.value };
-    case 'concurrency':
-      return { target: 'concurrency', value: edit.value };
-    default:
-      return stepsDraftEditIn(edit);
-  }
-}
-
 function pipelineAgentIn(agent: BoardPipelineAgentDocument): BoardPipelineAgent {
   return { vendor: agent.vendor, program: 'pinned' in agent.program ? { pinned: agent.program.pinned } : { follows: 'machine' } };
 }
@@ -629,16 +553,6 @@ function draftEditIn(edit: BoardDraftEditDocument): BoardDraftEdit {
       return { target: 'approval', approval: edit.approval, value: edit.value };
     case 'ticket-writing':
       return { target: 'ticket-writing', value: edit.value };
-    case 'entity':
-      return {
-        target:    'entity',
-        entityKey: edit.entityKey,
-        value:     edit.value === null ? null : { kind: edit.value.kind, home: edit.value.home, summary: edit.value.summary },
-      };
-    case 'within-entity':
-      return { target: 'within-entity', entityKey: edit.entityKey, edit: entityDraftEditIn(edit.edit) };
-    case 'within-track':
-      return { target: 'within-track', epicKey: edit.epicKey, edit: trackDraftEditIn(edit.edit) };
     default:
       return stepsDraftEditIn(edit);
   }
@@ -693,8 +607,6 @@ function commandIn(document: Exclude<BoardCommandDocument, { readonly kind: 'int
         setupId:  document.setupId,
         gateName: document.gateName,
         phase:    document.phase,
-        entity:   document.entity,
-        track:    document.track,
       };
     case 'gate-profile-stop':
       return { kind: document.kind, profileRunId: document.profileRunId };
@@ -720,7 +632,7 @@ function commandIn(document: Exclude<BoardCommandDocument, { readonly kind: 'int
       return { kind: document.kind, ticketId: document.ticketId };
     case 'pipeline-agent-advise':
     case 'pipeline-update-start':
-      return { kind: document.kind, entity: document.entity, track: document.track };
+      return { kind: document.kind };
     case 'pipeline-apply':
       return {
         kind:          document.kind,
@@ -745,7 +657,6 @@ function commandIn(document: Exclude<BoardCommandDocument, { readonly kind: 'int
           research:         document.draftedFrom.research,
           installedDefault: document.draftedFrom.installedDefault,
         },
-        entity: document.entity,
       };
     case 'pipeline-draft-edit':
       return {
@@ -753,15 +664,9 @@ function commandIn(document: Exclude<BoardCommandDocument, { readonly kind: 'int
         setupId:       document.setupId,
         draftRevision: document.draftRevision,
         edits:         document.edits.map(draftEditIn),
-        isACopy:       document.isACopy,
       };
     case 'pipeline-draft-undo':
-      return {
-        kind:       document.kind,
-        setupId:    document.setupId,
-        editId:     document.editId,
-        wholeBatch: document.wholeBatch,
-      };
+      return { kind: document.kind, setupId: document.setupId, editId: document.editId };
     case 'pipeline-setup-answer':
       return {
         kind:       document.kind,

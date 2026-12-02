@@ -1,16 +1,16 @@
 /**
  * The resume summary's model, pure. Every word comes from the facts' counts and values; the record's statuses decide, a time never does.
  */
-import { PAGE_CONTRACT_VERSIONS }                                                                 from '../../../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardCommandDocument }                                                              from '../../../../@types/board/BoardCommandDocument.ts';
-import type { BoardBillingDocument, BoardPipelineDefinitionDocument, BoardPipelineSetupDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
-import type { BoardJobState, BoardSetupStep }                                                     from '../../../../@types/board/BoardVocabulary.ts';
-import type { StepperStatus }                                                                     from '../../../../lib/design-system/DesignSystemInterface.ts';
-import type { BoardRoute }                                                                        from '../../../../shared/BoardRouter.ts';
-import { CountTextUtil }                                                                          from '../../../../shared/utils/CountTextUtil.ts';
-import { PipelineViewModel, SETUP_STEP_LABELS }                                                   from '../PipelineViewModel.ts';
-import type { AgentSessionState }                                                                 from '../agent-panel/AgentSessionModel.ts';
-import { ApplyPendingStateModel }                                                                 from '../apply/ApplyPendingStateModel.ts';
+import { PAGE_CONTRACT_VERSIONS }                                     from '../../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument }                                  from '../../../../@types/board/BoardCommandDocument.ts';
+import type { BoardBillingDocument, BoardPipelineSetupDocument }      from '../../../../@types/board/BoardPipelineDocuments.ts';
+import type { BoardJobState, BoardSetupStep }                         from '../../../../@types/board/BoardVocabulary.ts';
+import type { StepperStatus }                                         from '../../../../lib/design-system/DesignSystemInterface.ts';
+import type { BoardRoute }                                            from '../../../../shared/BoardRouter.ts';
+import { CountTextUtil }                                              from '../../../../shared/utils/CountTextUtil.ts';
+import { PIPELINE_SETUP_STEPS, PipelineViewModel, SETUP_STEP_LABELS } from '../PipelineViewModel.ts';
+import type { AgentSessionState }                                     from '../agent-panel/AgentSessionModel.ts';
+import { ApplyPendingStateModel }                                     from '../apply/ApplyPendingStateModel.ts';
 
 export type ResumeChipTone = 'question' | 'neutral';
 
@@ -54,16 +54,6 @@ function billingTextOf(billing: BoardBillingDocument): string {
   return billing.maximumBudgetDollars === null ? 'API key' : `API key · cap $${billing.maximumBudgetDollars} per launch`;
 }
 
-/** "6 entities: 2 apps, 3 packages and the root", the root counted though the draft may only imply it. */
-function entitiesSummaryOf(draft: Pick<BoardPipelineDefinitionDocument, 'entities'> | null): string {
-  const entities = Object.values(draft?.entities ?? {});
-  if (entities.length === 0) return 'No entity proposed yet';
-  const appCount = entities.filter((entity) => entity.kind === 'app').length;
-  const packageCount = entities.filter((entity) => entity.kind === 'package').length;
-  return `${CountTextUtil.countedPhrase(appCount + packageCount + 1, 'entity', 'entities')}: ${CountTextUtil.countedPhrase(appCount, 'app', 'apps')}, `
-    + `${CountTextUtil.countedPhrase(packageCount, 'package', 'packages')} and the root`;
-}
-
 /** The step's summary once it was reached; a step not started has none, except Apply's "not yet". */
 function summaryOf(facts: BoardPipelineSetupDocument, step: BoardSetupStep): string | null {
   const { record, summary } = facts;
@@ -80,8 +70,6 @@ function summaryOf(facts: BoardPipelineSetupDocument, step: BoardSetupStep): str
         ? `${CountTextUtil.countedPhrase(summary.stackItemCount, 'stack item', 'stack items')}, ${CountTextUtil.countedPhrase(summary.scriptCount, 'script', 'scripts')}, `
           + `${CountTextUtil.countedPhrase(summary.answeredResearchQuestionCount, 'question', 'questions')} answered`
         : null;
-    case 'entities':
-      return reached ? entitiesSummaryOf(record.draft) : null;
     case 'constitution':
       if (!reached) return null;
       return facts.constitutionOutline === null
@@ -125,7 +113,7 @@ function currentChipsOf(facts: BoardPipelineSetupDocument, sessionState: AgentSe
 }
 
 function resumeStepsOf(facts: BoardPipelineSetupDocument, sessionState: AgentSessionState): ResumeStep[] {
-  return PipelineViewModel.setupStepsOf(facts.record).map((step) => {
+  return PIPELINE_SETUP_STEPS.map((step) => {
     const status = PipelineViewModel.setupStepStatusOf(facts.record, step);
     const reopens = status === 'done' || status === 'recheck';
     return {
@@ -176,9 +164,10 @@ function startOverCommandOf(facts: BoardPipelineSetupDocument): BoardCommandDocu
 
 /** "3 of 5 steps done", for the footer; a step to recheck was done. */
 function doneStepsTextOf(facts: BoardPipelineSetupDocument): string {
-  const steps = PipelineViewModel.setupStepsOf(facts.record);
-  const doneCount = steps.map((step) => PipelineViewModel.setupStepStatusOf(facts.record, step)).filter((status) => status === 'done' || status === 'recheck').length;
-  return `${doneCount} of ${steps.length} steps done`;
+  const doneCount = PIPELINE_SETUP_STEPS
+    .map((step) => PipelineViewModel.setupStepStatusOf(facts.record, step))
+    .filter((status) => status === 'done' || status === 'recheck').length;
+  return `${doneCount} of ${PIPELINE_SETUP_STEPS.length} steps done`;
 }
 
 /** Shown only while main moved since the snapshot, which the facts count before Resume moves it. */

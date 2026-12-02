@@ -3,7 +3,6 @@
  * the install-version mismatch is worded as one paragraph, so a refusal is always one report.
  */
 import type { JobMoveTarget }                                from '../../domain/tracker-model/@types/Job.ts';
-import type { NeedGap }                                      from '../../domain/tracker-model/@types/Need.ts';
 import type { TaskStatus }                                   from '../../domain/tracker-model/@types/Task.ts';
 import type { IncompleteTicket, ReadinessGap, TicketStatus } from '../../domain/tracker-model/@types/Ticket.ts';
 import type { TrackKind }                                    from '../../domain/tracker-model/@types/Track.ts';
@@ -11,7 +10,6 @@ import type { BoardRefusalDetail }                           from '../../domain/
 import { LEGAL_SOURCE_STATES_FOR_JOB_MOVE }                  from '../../domain/tracker-model/constants/JobMoveLegality.ts';
 import { TICKET_STATUSES_WITH_EDITABLE_CONTENT }             from '../../domain/tracker-model/constants/Statuses.ts';
 import { LEGAL_SOURCE_STATUSES_FOR_TICKET_STATUS }           from '../../domain/tracker-model/constants/TicketMoveLegality.ts';
-import type { EntityRefusal }                                from '../../domain/tracker-model/utils/EntityValidationUtil.ts';
 import type { OptionNotesProblem }                           from '../../domain/tracker-model/utils/OptionConsequencesUtil.ts';
 import { TicketMoveUtil }                                    from '../../domain/tracker-model/utils/TicketMoveUtil.ts';
 import type { HoldJournalProblem }                           from '../../shared/@types/HoldJournalProblem.ts';
@@ -32,7 +30,6 @@ import { HoldJournalProblemWording }                         from '../hold-journ
 import { InstallManifestProblemWording }                     from '../install/InstallManifestProblemWording.ts';
 import { LogFileProblemWording }                             from '../log/LogFileProblemWording.ts';
 import { MachineConfigProblemWording }                       from '../machine-config/MachineConfigProblemWording.ts';
-import { EntityRefusalWording }                              from '../pipeline/EntityRefusalWording.ts';
 import { GateProfilesProblemWording }                        from '../pipeline/GateProfilesProblemWording.ts';
 import { MainConstitutionProblemWording }                    from '../pipeline/MainConstitutionProblemWording.ts';
 import { PipelineProblemWording }                            from '../pipeline/PipelineProblemWording.ts';
@@ -102,18 +99,6 @@ const READINESS_GAP_TEXT: Readonly<Record<ReadinessGap, string>> = {
   'plan-out-of-date':      'its plan was approved on an older spec (plan-out-of-date)',
 };
 
-const NEED_GAP_TEXT: Readonly<Record<NeedGap, string>> = {
-  'entity-missing':        'it names no entity (entity-missing)',
-  'title-missing':         'it has no title (title-missing)',
-  'acceptance-unnumbered': READINESS_GAP_TEXT['acceptance-unnumbered'],
-  'brief-missing':         READINESS_GAP_TEXT['brief-missing'],
-  'report-missing':        READINESS_GAP_TEXT['report-missing'],
-  'wanted-missing':        READINESS_GAP_TEXT['wanted-missing'],
-  'spec-unapproved':       READINESS_GAP_TEXT['spec-unapproved'],
-  'plan-unapproved':       READINESS_GAP_TEXT['plan-unapproved'],
-  'plan-out-of-date':      READINESS_GAP_TEXT['plan-out-of-date'],
-};
-
 function incompleteTicketText(incompleteTicket: IncompleteTicket): string {
   return `ticket #${incompleteTicket.ticketId} is incomplete: ${incompleteTicket.gaps.map((gap) => READINESS_GAP_TEXT[gap]).join(', and ')}`;
 }
@@ -143,7 +128,6 @@ const TRACK_REFUSAL_REASONS = [
   'track-has-nothing-landed',
   'bring-main-in-already-open',
   'track-already-of-that-kind',
-  'proto-track-beside-entities',
   'proto-track-without-a-pipeline',
   'switch-after-a-ticket-off-the-track',
   'switch-after-a-settled-ticket',
@@ -154,10 +138,6 @@ const TRACK_REFUSAL_REASONS = [
   'track-merge-ticket-line-fixed',
   'epic-is-a-track',
   'claim-after-a-ticket-off-its-track',
-  'track-level-of-a-normal-track',
-  'track-gates-moved',
-  'track-edits-of-a-normal-track',
-  'entities-beside-proto-tracks',
   'track-is-landing',
   'track-merge-ticket-closed',
   'track-ticket-awaits-its-merge',
@@ -197,8 +177,7 @@ function trackRefusalApiSentenceOf(detail: TrackRefusalDetail): string {
     case 'track-has-nothing-landed':       return `No ticket has landed on track ${detail.epicKey} yet.`;
     case 'bring-main-in-already-open':     return `Track ${detail.epicKey} already brings main in with #${detail.ticketId}.`;
     case 'track-already-of-that-kind':     return `Track ${detail.epicKey} is a ${TRACK_KIND_NAME[detail.trackKind]} already.`;
-    case 'proto-track-beside-entities':    return `A ${PRODUCT_NAMES.PROGRAM} with entities runs normal tracks only.`;
-    case 'proto-track-without-a-pipeline': return 'A proto-track copies the board\'s gates, and this board has no pipeline yet.';
+    case 'proto-track-without-a-pipeline': return 'A proto-track runs the board\'s gates, and this board has no pipeline yet.';
     case 'switch-after-a-ticket-off-the-track': return `Ticket #${detail.ticketId} is not on track ${detail.epicKey}.`;
     case 'switch-after-a-settled-ticket':
       return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)}: it lands on the track no more.`;
@@ -213,14 +192,6 @@ function trackRefusalApiSentenceOf(detail: TrackRefusalDetail): string {
     case 'epic-is-a-track':                return `Epic ${detail.epicKey} is a track: merge it to main before removing it.`;
     case 'claim-after-a-ticket-off-its-track':
       return `Ticket #${detail.ticketId} and #${detail.afterTicketId} are not on one track, so one agent cannot work them in a row.`;
-    case 'track-level-of-a-normal-track':
-      return `Track ${detail.epicKey} runs the board's gates; switch it to a proto-track to edit its own.`;
-    case 'track-gates-moved':              return `The gates of track ${detail.epicKey} changed since this draft first edited them.`;
-    case 'track-edits-of-a-normal-track':
-      return `The draft edits tracks that run the board's gates now: ${detail.epicKeys.join(', ')}. Undo those edits first.`;
-    case 'entities-beside-proto-tracks':
-      return `The draft adds entities, and ${detail.epicKeys.join(', ')} run their own gates: `
-        + `a ${PRODUCT_NAMES.PROGRAM} with entities runs normal tracks only. Switch them to normal tracks first.`;
     case 'track-is-landing':               return `Track ${detail.epicKey} is landing #${detail.ticketId} now; try again once it has landed.`;
     case 'track-merge-ticket-closed':
       return `Ticket #${detail.ticketId} merged its track and is ${StatusWordingUtil.statusTextFor(detail.status)}: `
@@ -320,21 +291,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'incomplete-tickets':
       return `Nothing was readied: ${detail.incompleteTickets.map(incompleteTicketText).join('; ')}. `
         + `Number every Acceptance item as \`A1.\` at the start of a line and write a \`## Brief\`, then ready ${detail.incompleteTickets.length === 1 ? 'it' : 'them'} again.`;
-    case 'ticket-without-entity': {
-      const single = detail.ticketIds.length === 1;
-      return `Nothing was readied: ${detail.ticketIds.map((ticketId) => `ticket #${ticketId}`).join(', ')} ${single ? 'has' : 'have'} no entity, `
-        + 'and each ticket builds in the pipeline of its entity. '
-        + adviceFor(
-          channel,
-          `Give ${single ? 'it' : 'each'} one with \`${PRODUCT_NAMES.PROGRAM} ticket entity <id> <key> --reason <text>\`, then ready ${single ? 'it' : 'them'} again.`,
-          `The product owner gives each ticket its entity; then ready ${single ? 'it' : 'them'} again.`
-        );
-    }
-    case 'work-outside-entity': {
-      const ticketTexts = detail.ticketsOutside.map(({ ticketId, entity, paths }) => `ticket #${ticketId} of ${entity} names ${paths.join(', ')} as its work`);
-      return `Nothing was readied: ${ticketTexts.join('; ')}, outside its entity and the packages it may cross into. `
-        + 'A ticket builds only in its own entity: file that work as a ticket of the entity that owns it, or correct the Brief, then ready it again.';
-    }
     case 'abandon-without-reason':
       return adviceFor(
         channel,
@@ -490,10 +446,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return 'No gate pipeline is stored, so the reach was not set: set the gates first'
         + adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} gate add\` or \`${PRODUCT_NAMES.PROGRAM} gate none\``, ', or state that there are none')
         + `. ${NOTHING_WAS_WRITTEN}`;
-    case 'pipeline-set-per-entity':
-      return `The pipeline holds the entities ${detail.entityKeys.join(', ')}, and each entity has its own prepare steps, gates and reach, so the `
-        + `top-level ones stay empty. Set them for each entity${adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} pipeline update\``, '')}. `
-        + NOTHING_WAS_WRITTEN;
     case 'gate-profiles-unreadable':
       return `The gate profile runs cannot be read: ${GateProfilesProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN} `
         + 'Repair or remove gate-profiles.json in the data folder.';
@@ -518,19 +470,12 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `Pipeline setup ${detail.setupId} has a check not ended yet: wait for its result. ${NOTHING_WAS_WRITTEN}`;
     case 'no-gate-to-check':
       return `The draft of pipeline setup ${detail.setupId} changes or adds no gate, so there is nothing to check. ${NOTHING_WAS_WRITTEN}`;
-    case 'setup-entity-unknown':
-      return detail.entityKeys.length === 0
-        ? `The pipeline names no entity, so it has no level ${detail.entity}. ${NOTHING_WAS_WRITTEN}`
-        : `The pipeline names no entity ${detail.entity}, only ${detail.entityKeys.join(', ')}. ${NOTHING_WAS_WRITTEN}`;
     case 'no-apply-pending':
       return `Pipeline setup ${detail.setupId} has no Apply to cancel or settle. ${NOTHING_WAS_WRITTEN}`;
     case 'setup-question-open':
       return `Pipeline setup ${detail.setupId} still asks ${detail.questionIds.join(', ')}: answer every question before the Apply. ${NOTHING_WAS_WRITTEN}`;
     case 'setup-step-needs-recheck':
       return `Pipeline setup ${detail.setupId} needs a recheck of ${detail.steps.join(', ')}: continue each before the Apply. ${NOTHING_WAS_WRITTEN}`;
-    case 'entity-refusals-stand':
-      return `Pipeline setup ${detail.setupId}'s draft still holds ${detail.reasons.length === 1 ? '1 entity refusal' : `${detail.reasons.length} entity refusals`} `
-        + `(${[...new Set(detail.reasons)].join(', ')}): resolve every one before a step continues or the draft is applied. ${NOTHING_WAS_WRITTEN}`;
     case 'setup-snapshot-touched':
       return `The pipeline agent of pipeline setup ${detail.setupId} changed its snapshot, so its findings cannot be trusted: resume the setup `
         + `to check the snapshot out again, then apply. ${NOTHING_WAS_WRITTEN}`;
@@ -538,30 +483,8 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `The stored pipeline changed since pipeline setup ${detail.setupId} opened (content hash ${detail.contentHash ?? 'none'}, not `
         + `${detail.baseContentHash ?? 'none'}), so the Apply would overwrite that change. ${NOTHING_WAS_WRITTEN} Start the update again.`;
     case 'constitution-moved':
-      if (detail.entity !== undefined) {
-        return `The constitution of entity ${detail.entity} on the main line changed since the Apply of pipeline setup ${detail.setupId} `
-          + `read it (blob ${detail.mainBlob ?? 'none'}, not ${detail.baseBlob ?? 'none'}), so the Apply would overwrite that change. `
-          + `${NOTHING_WAS_WRITTEN} Apply again.`;
-      }
       return `CONSTITUTION.md on the main line changed since pipeline setup ${detail.setupId} opened (blob ${detail.mainBlob ?? 'none'}, not `
         + `${detail.baseBlob ?? 'none'}), so the Apply would overwrite that change. ${NOTHING_WAS_WRITTEN} Start the update again.`;
-    case 'entity-named-by-tickets': {
-      const single  = detail.ticketIds.length === 1;
-      const tickets = `${single ? 'ticket' : 'tickets'} ${TicketPhraseUtil.ticketReferencesText(detail.ticketIds)}`;
-      return `The Apply would remove or rename entity ${detail.entity}, and ${tickets} ${single ? 'names' : 'name'} it. ${NOTHING_WAS_WRITTEN} `
-        + adviceFor(
-          channel,
-          `Give ${single ? 'it' : 'each'} another entity with \`${PRODUCT_NAMES.PROGRAM} ticket entity <id> <key> --reason <text>\`, `
-            + `or let ${single ? 'it' : 'them'} land, then apply again.`,
-          `The product owner gives ${single ? 'it' : 'each'} another entity, or ${single ? 'it lands' : 'they land'}; then apply again.`
-        );
-    }
-    case 'entities-while-tickets-in-flight': {
-      const single  = detail.ticketIds.length === 1;
-      const tickets = `${single ? 'ticket' : 'tickets'} ${TicketPhraseUtil.ticketReferencesText(detail.ticketIds)}`;
-      return `This pipeline cannot turn into entities yet: ${tickets} ${single ? 'is' : 'are'} in progress, in review `
-        + `or reviewed under the pipeline without entities. ${NOTHING_WAS_WRITTEN} Apply once ${single ? 'it lands' : 'they land'}.`;
-    }
     case 'billing-cap-not-positive':
       return `A budget cap of ${detail.maxBudgetUsd} USD is not above 0: give a positive cap, or none. ${NOTHING_WAS_WRITTEN}`;
     case 'setup-agent-not-chosen':
@@ -619,11 +542,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         + `it changed since it was read. ${NOTHING_WAS_WRITTEN} Read it again, then edit.`;
     case 'no-draft-edits':
       return `The edit of pipeline setup ${detail.setupId} names no change. ${NOTHING_WAS_WRITTEN}`;
-    case 'agent-draft-edit-outside-its-level':
-      return detail.openedAtTrack === null
-        ? `Pipeline setup ${detail.setupId} was not opened at a track, and its agent proposed ${detail.field}, a track's field. ${NOTHING_WAS_WRITTEN}`
-        : `Pipeline setup ${detail.setupId} was opened at track ${detail.openedAtTrack}, and its agent proposed ${detail.field}, outside that track. `
-          + NOTHING_WAS_WRITTEN;
     case 'draft-edit-name-mismatch':
       return `The edit of ${detail.field} names ${detail.name}: a gate or prepare step keeps the name its field gives it. ${NOTHING_WAS_WRITTEN}`;
     case 'prepare-order-not-a-reorder':
@@ -669,33 +587,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'network-unchanged':
       return `Ticket #${detail.ticketId}'s network line was not changed: it already reads `
         + `${detail.domains.length === 0 ? 'no domain' : detail.domains.join(', ')}. ${NOTHING_WAS_WRITTEN}`;
-    case 'unknown-entity':
-      return detail.entityKeys.length === 0
-        ? `Ticket #${detail.ticketId} was not given the entity ${detail.entity}: the pipeline names no entity. ${NOTHING_WAS_WRITTEN}`
-        : `Ticket #${detail.ticketId} was not given the entity ${detail.entity}: the pipeline names no such entity, only `
-          + `${detail.entityKeys.join(', ')}. ${NOTHING_WAS_WRITTEN}`;
-    case 'entity-of-a-ticket-past-committed':
-      return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)}, and its entity was not changed: `
-        + `it is set only while the ticket is draft, ready for review or committed. ${NOTHING_WAS_WRITTEN}`;
-    case 'entity-unchanged':
-      return `Ticket #${detail.ticketId}'s entity was not changed: it already is ${detail.entity}. ${NOTHING_WAS_WRITTEN}`;
-    case 'entity-without-reason':
-      return `Ticket #${detail.ticketId}'s entity was not changed: ${adviceFor(channel, 'it needs --reason', 'it needs a reason')}. `
-        + `Say why the ticket belongs to that entity. ${NOTHING_WAS_WRITTEN}`;
-    case 'need-outside-an-entity-build':
-      return `Job ${detail.jobId} declared no need: only a build job of an entity declares one. ${NOTHING_WAS_WRITTEN}`;
-    case 'need-entity-unknown':
-      return detail.entityKeys.length === 0
-        ? `Job ${detail.jobId} declared no need for ${detail.entity}: the pipeline names no entity. ${NOTHING_WAS_WRITTEN}`
-        : `Job ${detail.jobId} declared no need for ${detail.entity}: the pipeline names no such entity, only ${detail.entityKeys.join(', ')}. `
-          + NOTHING_WAS_WRITTEN;
-    case 'need-of-own-entity':
-      return `Job ${detail.jobId} declared no need for ${detail.entity}: it builds in that entity, so it makes the change itself. ${NOTHING_WAS_WRITTEN}`;
-    case 'need-incomplete':
-      return `Job ${detail.jobId} declared no need: the need is incomplete: ${detail.gaps.map((gap) => NEED_GAP_TEXT[gap]).join(', and ')}. `
-        + NOTHING_WAS_WRITTEN;
-    case 'need-limit-reached':
-      return `Job ${detail.jobId} declared no need: it has already declared ${detail.limit}, as many as one job may. ${NOTHING_WAS_WRITTEN}`;
     case 'agents-of-a-settled-ticket':
       return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)}, `
         + `and its agents were not changed: no agent will work it again. ${NOTHING_WAS_WRITTEN}`;
@@ -989,9 +880,6 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
         + 'or delete it first.';
     case 'older-pipeline':
       return olderPipelineText(detail.filePath, channel);
-    case 'entities-in-a-folder':
-      return `The pipeline ${detail.filePath} of the tracker in the folder ${detail.projectPrefix} cannot hold entities: only a tracker at the `
-        + `repository's root holds them, since an entity's home is a folder of the repository. ${NOTHING_WAS_WRITTEN}`;
     case 'role-command-refused':
       return `Hephaestus refused the relayed ${detail.commandKind}: ${ROLE_COMMAND_REFUSAL_TEXT[detail.reason]} (${detail.reason}). ${NOTHING_WAS_WRITTEN}`;
     case 'verb-not-relayable':
@@ -1051,21 +939,11 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
       return `Name the product-owner job whose intake to title, as J4. ${NOTHING_WAS_WRITTEN}`;
     case 'question-options-without-job':
       return `Name the job whose question the option notes are for, as J4. ${NOTHING_WAS_WRITTEN}`;
-    case 'need-declare-without-job':
-      return `Name the build job that declares the need, as J4. ${NOTHING_WAS_WRITTEN}`;
     case 'malformed-setup-command':
       return `The ${detail.commandKind} command's ${detail.field} is missing or is not of its shape. ${NOTHING_WAS_WRITTEN}`;
     case 'pipeline-draft-invalid':
       return `The edit would leave pipeline setup ${detail.setupId}'s draft a pipeline that cannot be stored: `
         + `${detail.problem === null ? 'older' : PipelineProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN}`;
-    case 'draft-copy-outside-entities':
-      return sentencesOf(
-        detail.fields.length === 0
-          ? `Pipeline setup ${detail.setupId}'s draft has no entities, so an edit of it is no copy to another entity.`
-          : `A copy to another entity changes only the settings of an entity, and ${detail.fields.join(', ')} ${detail.fields.length === 1 ? 'is' : 'are'} not one.`,
-        adviceFor(channel, 'Send the edits without isACopy.', 'Make the change as an ordinary edit.'),
-        NOTHING_WAS_WRITTEN,
-      );
     case 'main-constitution-unreadable':
       return `CONSTITUTION.md on the main line could not be read: ${MainConstitutionProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN}`;
     case 'agent-program-does-not-run':
@@ -1189,19 +1067,15 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
 }
 
 const ROLE_COMMAND_REFUSAL_TEXT: Readonly<Record<RoleCommandRefusalReason, string>> = {
-  'hatch-identity-mismatch':           'a request may not name a job, a role or an admission; the Hatch folder says who sent it',
-  'command-not-allowed-for-role':      'this job\'s role may not run it',
-  'worker-filing-flag':                'a worker files only a low finding, with --priority low and the flags a finding takes, and no track or dependency',
-  'worker-filing-limit':               'this job has already filed as many findings as one job may',
-  'not-own-draft':                     'it changes only a draft ticket this job filed',
-  'not-own-draft-or-unclaimed-ticket': 'it sets the entity only of a draft ticket this job filed, or of a ticket ready for review or committed',
-  'incident-move-not-allowed':         'it is legal only as a move the named delivered incident allows',
-  'incident-target-mismatch':          'the named incident is about another job or ticket',
-  'job-serves-no-setup':               'this job is the agent of no open pipeline setup record',
-  'need-outside-an-entity':            'only a build job of an entity declares a need',
-  'need-incomplete':                   'a need names its entity and a title, and its body holds a numbered ## Acceptance and a ## Brief',
-  'need-for-sealed-package':           'the change of this ticket in that package is sealed; end the stage with the outcome package-return',
-  'tools-set-by-user-only':            'only User sets the tools agents run; the programs the pipeline runs are found without a list',
+  'hatch-identity-mismatch':      'a request may not name a job, a role or an admission; the Hatch folder says who sent it',
+  'command-not-allowed-for-role': 'this job\'s role may not run it',
+  'worker-filing-flag':           'a worker files only a low finding, with --priority low and the flags a finding takes, and no track or dependency',
+  'worker-filing-limit':          'this job has already filed as many findings as one job may',
+  'not-own-draft':                'it changes only a draft ticket this job filed',
+  'incident-move-not-allowed':    'it is legal only as a move the named delivered incident allows',
+  'incident-target-mismatch':     'the named incident is about another job or ticket',
+  'job-serves-no-setup':          'this job is the agent of no open pipeline setup record',
+  'tools-set-by-user-only':       'only User sets the tools agents run; the programs the pipeline runs are found without a list',
 };
 
 /** What a relayed verb prints once Hephaestus answered it, or once it gave up waiting; a refusal is worded by `messageOf`. */
@@ -1229,15 +1103,6 @@ function installVersionMismatchMessageOf(detail: InstallVersionMismatchDetail): 
   return installVersionMismatchSentenceOf(detail, 'command-line');
 }
 
-/**
- * The sentence a refusal the draft's entities hold is served with: the edit that left it is written and kept, so it says what is wrong
- * and what waits for the fix, never that nothing was written.
- */
-function standingEntityRefusalSentenceOf(setupId: string, refusal: EntityRefusal): string {
-  return `Pipeline setup ${setupId}'s draft cannot be stored as it is: ${EntityRefusalWording.reasonOf(refusal)}. `
-    + 'Continue and Apply wait until it is fixed.';
-}
-
 /** The sentence the command line prints. */
 function messageOf(refusal: OperationRefusal): string {
   return refusalSentenceOf(refusal, 'command-line');
@@ -1254,7 +1119,6 @@ export const OperationRefusalWordingUtil = {
   boardRefusalMessageOf,
   installVersionMismatchMessageOf,
   messageOf,
-  standingEntityRefusalSentenceOf,
   hatchAnsweredMessageOf,
   hatchQueuedMessageOf,
 } as const;

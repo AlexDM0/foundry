@@ -27,16 +27,11 @@ import type { TicketDependencies }           from './TicketDependencies.ts';
 import type { Tracks }                       from './Tracks.ts';
 import { FIRST_REPEAT_REVIEW_ROUND }         from './constants/ReviewRounds.ts';
 import { TICKET_STATUSES_USER_READIES }      from './constants/Statuses.ts';
-import { EntityOwnershipUtil }               from './utils/EntityOwnershipUtil.ts';
 import { TicketBodyHashUtil }                from './utils/TicketBodyHashUtil.ts';
 import { TicketDocumentReadinessUtil }       from './utils/TicketDocumentReadinessUtil.ts';
-import { TicketDocumentReadingUtil }         from './utils/TicketDocumentReadingUtil.ts';
 import { TicketMoveUtil }                    from './utils/TicketMoveUtil.ts';
 
 type TicketMoveFields = Pick<TicketMoveRequest, 'branch' | 'commit' | 'reason' | 'byHand'>;
-
-/** The files a body's Brief says the work belongs in, as repository paths; the caller reads the body, since the model holds no markdown reader. */
-export type WorkFilesOf = (body: string) => readonly string[];
 
 export class TicketMoves {
   constructor(
@@ -106,7 +101,7 @@ export class TicketMoves {
 
   /**
    * A committed ticket no agent has picked up goes back into `draft`, where its content is edited, and is committed again by the way any
-   * draft is. A draft has no row and no kept content, so both go; its priority, entity, epics, track proposal, dependencies and hold stay.
+   * draft is. A draft has no row and no kept content, so both go; its priority, epics, track proposal, dependencies and hold stay.
    */
   unreadyTicket(ticketId: string, unsettledJobs: readonly Readonly<Job>[], at: string): TicketChanged {
     const ticket          = this.records.requireTicket(ticketId);
@@ -126,24 +121,20 @@ export class TicketMoves {
   }
 
   /**
-   * Every named draft moves to `committed`, or none; only a track-merge ticket, with no entity, gets there another way (`Tracks`). Refused
-   * in this order, all named at once: not a draft, no entity, a filer's Brief naming work outside its entity (a need's ticket passes no
-   * `workFilesOf`), then gaps. Only User's own `ticket ready` readies from `ready-for-review`.
+   * Every named draft moves to `committed`, or none; only a track-merge ticket gets there another way (`Tracks`). Refused in this order,
+   * all named at once: not a draft, then gaps. Only User's own `ticket ready` readies from `ready-for-review`.
    */
   readyDraftTickets(
     ticketIds: readonly string[],
     readinessGapsOf: (body: string) => readonly ReadinessGap[],
     at: string,
     readiableStatuses: readonly TicketStatus[] = ['draft'],
-    workFilesOf?: WorkFilesOf,
   ): TicketsReadied {
     const readiedTickets = [...new Set(ticketIds)].map((ticketId) => this.records.requireTicket(ticketId));
     const notADraft      = readiedTickets.find((ticket) => !readiableStatuses.includes(ticket.frontmatter.status));
     if (notADraft !== undefined) {
       throw new BoardRefusal({ reason: 'ready-of-a-ticket-not-in-draft', ticketId: notADraft.frontmatter.id, status: notADraft.frontmatter.status });
     }
-    this.refuseTicketsWithoutAnEntity(readiedTickets);
-    this.refuseWorkOutsideTheEntity(readiedTickets, workFilesOf);
     const incompleteTickets = readiedTickets.flatMap((ticket) => {
       const gaps = this.readinessGapsOfTicket(ticket, readinessGapsOf);
       return gaps.length === 0 ? [] : [{ ticketId: ticket.frontmatter.id, gaps }];
@@ -172,7 +163,6 @@ export class TicketMoves {
     ticketReviewIsOn: boolean,
     readinessGapsOf: (body: string) => readonly ReadinessGap[],
     at: string,
-    workFilesOf?: WorkFilesOf,
   ): DraftsSubmitted {
     const namedTickets = [...new Set(ticketIds)].map((ticketId) => this.records.requireTicket(ticketId));
     const notADraft    = namedTickets.find((ticket) => ticket.frontmatter.status !== 'draft');
@@ -186,68 +176,19 @@ export class TicketMoves {
     const completeTickets = namedTickets.filter((ticket) => !incompleteTickets.some((incomplete) => incomplete.ticketId === ticket.frontmatter.id));
     if (!ticketReviewIsOn) {
       const completeIds = completeTickets.map((ticket) => ticket.frontmatter.id);
-      const readied     = completeIds.length === 0 ? { logged: [], tickets: [] } : this.readyDraftTickets(completeIds, readinessGapsOf, at, undefined, workFilesOf);
+      const readied     = completeIds.length === 0 ? { logged: [], tickets: [] } : this.readyDraftTickets(completeIds, readinessGapsOf, at);
       return { ...readied, incompleteTickets };
     }
-    this.refuseWorkOutsideTheEntity(completeTickets, workFilesOf);
     const logged = completeTickets.map((ticket) => this.putBeforeReview(ticket, at));
     return { logged, tickets: completeTickets, incompleteTickets };
   }
 
   /**
-   * The judgement of a submit that no complete ticket's Brief names work outside its entity, run before anything it would undo moves; a
-   * ticket not yet filed may be judged too.
-   */
-  refuseWorkOutsideTheEntityOfCompleteTickets(
-    tickets: readonly Readonly<Ticket>[],
-    readinessGapsOf: (body: string) => readonly ReadinessGap[],
-    workFilesOf: WorkFilesOf,
-  ): void {
-    this.refuseWorkOutsideTheEntity(tickets.filter((ticket) => this.readinessGapsOfTicket(ticket, readinessGapsOf).length === 0), workFilesOf);
-  }
-
-  /**
-   * The `ticket-without-entity` judgement of a submit with ticket review off, run before anything it would undo moves: a complete ticket
-   * without an entity, which that submit would make `committed`. A ticket not yet filed may be judged too.
-   */
-  refuseASubmitWithoutAnEntity(
-    tickets: readonly Readonly<Ticket>[],
-    ticketReviewIsOn: boolean,
-    readinessGapsOf: (body: string) => readonly ReadinessGap[],
-  ): void {
-    if (!ticketReviewIsOn) this.refuseTicketsWithoutAnEntity(tickets.filter((ticket) => this.readinessGapsOfTicket(ticket, readinessGapsOf).length === 0));
-  }
-
-  /**
-   * Whether User's own `ticket ready` takes the ticket in its state: its status, and on a forge with entities its entity. The body's
-   * readiness and the paths its Brief names are judged only when it is readied, since the model reads no markdown.
+   * Whether User's own `ticket ready` takes the ticket in its status. The body's readiness is judged only when it is readied, since the
+   * model reads no markdown.
    */
   userReadyIsOpenTo(ticket: Readonly<Ticket>): boolean {
-    return TICKET_STATUSES_USER_READIES.includes(ticket.frontmatter.status) && !this.ticketNeedsAnEntity(ticket);
-  }
-
-  /** In a forge with entities, a ticket without one: it cannot reach `committed`, since it would build in no entity's pipeline. */
-  private ticketNeedsAnEntity(ticket: Readonly<Ticket>): boolean {
-    return this.records.pipeline?.entities !== undefined && ticket.frontmatter.entity === undefined;
-  }
-
-  /** In a forge with entities, every ticket without one, all named at once: each ticket builds in the pipeline of its entity. */
-  private refuseTicketsWithoutAnEntity(tickets: readonly Readonly<Ticket>[]): void {
-    const ticketIdsWithoutAnEntity = tickets.filter((ticket) => this.ticketNeedsAnEntity(ticket)).map((ticket) => ticket.frontmatter.id);
-    if (ticketIdsWithoutAnEntity.length > 0) throw new BoardRefusal({ reason: 'ticket-without-entity', ticketIds: ticketIdsWithoutAnEntity });
-  }
-
-  /** On a forge with entities, every ticket with an entity whose Brief names work outside it, all named at once. */
-  private refuseWorkOutsideTheEntity(tickets: readonly Readonly<Ticket>[], workFilesOf: WorkFilesOf | undefined): void {
-    const entities = this.records.pipeline?.entities;
-    if (entities === undefined || workFilesOf === undefined) return;
-    const ticketsOutside = tickets.flatMap((ticket) => {
-      const { frontmatter } = ticket;
-      if (frontmatter.entity === undefined) return [];
-      const paths = EntityOwnershipUtil.pathsOutsideEntityOf(entities, frontmatter.entity, workFilesOf(this.briefBodyOfTicket(ticket)));
-      return paths.length === 0 ? [] : [{ ticketId: frontmatter.id, entity: frontmatter.entity, paths }];
-    });
-    if (ticketsOutside.length > 0) throw new BoardRefusal({ reason: 'work-outside-entity', ticketsOutside });
+    return TICKET_STATUSES_USER_READIES.includes(ticket.frontmatter.status);
   }
 
   /** A ticket with documents is judged by them, its spec read for the Acceptance; any other by its body. */
@@ -255,13 +196,6 @@ export class TicketMoves {
     const ticketId     = ticket.frontmatter.id;
     const loadedRecord = this.records.ticketDocumentsAreUnreadable(ticketId) ? 'unreadable' : this.records.ticketDocumentRecordOf(ticketId);
     return TicketDocumentReadinessUtil.readinessGapsOf(ticket, loadedRecord, readinessGapsOf);
-  }
-
-  /** The body whose Brief says where the work belongs: for a ticket with documents, its approved plan read as the Brief. */
-  private briefBodyOfTicket(ticket: Readonly<Ticket>): string {
-    const loadedRecord = this.records.ticketDocumentRecordOf(ticket.frontmatter.id);
-    if (loadedRecord === undefined) return ticket.body;
-    return TicketDocumentReadingUtil.bodyWithPlanAsBriefOf(TicketDocumentReadingUtil.briefTextOf(loadedRecord) ?? '');
   }
 
   /**

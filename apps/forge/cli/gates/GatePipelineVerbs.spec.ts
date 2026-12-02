@@ -23,7 +23,6 @@ import { localStoreLayoutOf }                     from '../../src/services/track
 import { workspacePathsFor }                      from '../../src/services/tracker/Workspace.ts';
 import { PLATFORM_HOST_FACTS }                    from '../../src/shared/PlatformHostFacts.ts';
 import { defaultSpecPlatformPorts }               from '../../src/testing/DefaultSpecPlatformPorts.ts';
-import { entityForgePipelineTextOf }              from '../../src/testing/EntityForgeFixture.ts';
 import { useRecordedGit }                         from '../../src/testing/RecordedGit.ts';
 import { removeScratchDirectory }                 from '../../src/testing/ScratchWorkspace.ts';
 import { describeWhenGitIsRecorded }              from '../../src/testing/ToolGuard.ts';
@@ -34,15 +33,6 @@ import { fileReadyTicket }                        from '../testing/ReadyTicketFi
 import { storedLogTextOf }                        from '../testing/StoredLogText.ts';
 
 const FROZEN_NOW = new Date('2026-10-30T09:00:00Z');
-
-const ENTITY_PIPELINE_WRITES: readonly (readonly string[])[] = [
-  ['gate', 'add', 'test', '--', 'bun test'],
-  ['gate', 'prepare', 'install', '--', 'bun install'],
-  ['gate', 'order', 'build', 'test'],
-  ['gate', 'none'],
-  ['gate', 'remove', 'test'],
-  ['gate', 'reach', '/bun.lock'],
-];
 
 /** The flag's name before `--forge-only`, joined from its parts so no tracked line holds the retired name. */
 const RETIRED_FORGE_ONLY_FLAG = `--${['over', 'seer-only'].join('')}`;
@@ -334,33 +324,6 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
       expect(refused.context.errorText()).toContain('gates[0] has no name');
     }
     expect(storedFiles()).toEqual(malformedBefore);
-  });
-
-  test('every write of the steps, gates or reach of a pipeline with entities is refused at exit 1 with every file byte-identical', async () => {
-    writeFileSync(pipelineFilePath(), entityForgePipelineTextOf('strict-isolation'));
-    const before = storedFiles();
-    for (const write of ENTITY_PIPELINE_WRITES) {
-      const refused = await runWithExitCode(write);
-      expect(refused.exitCode, write.join(' ')).toBe(1);
-      expect(storedFiles(), write.join(' ')).toEqual(before);
-    }
-  });
-
-  // Gate approval and the Assistant's switch are not set per entity, so they stay writable.
-  test('each such write is refused as set per entity, and gate approval and gate assistant are accepted', async () => {
-    writeFileSync(pipelineFilePath(), entityForgePipelineTextOf('strict-isolation'));
-    const before = storedFiles();
-    for (const write of ENTITY_PIPELINE_WRITES) {
-      const refused = await runWithExitCode(write);
-      expect(refused.context.errorText(), write.join(' ')).toContain('each entity has its own prepare steps, gates and reach');
-    }
-    expect(storedFiles()).toEqual(before);
-
-    const approval = await runWithExitCode(['gate', 'approval', 'merge', 'on']);
-    expect(approval.exitCode).toBe(0);
-    expect(PipelineFile.read(pipelineFilePath())).toMatchObject({ verdict: 'readable', pipeline: { approvals: { merge: true } } });
-    expect((await runWithExitCode(['gate', 'assistant', 'on'])).exitCode).toBe(0);
-    expect(PipelineFile.read(pipelineFilePath())).toMatchObject({ verdict: 'readable', pipeline: { approvals: { merge: true }, assistant: true } });
   });
 
   test.each([

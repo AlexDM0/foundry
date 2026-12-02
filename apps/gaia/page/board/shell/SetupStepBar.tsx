@@ -1,7 +1,6 @@
 /**
  * The setup's step bar, which the page's head over the board shows beside the forge's name while the board has no readable pipeline: the
- * setup steps in a compact stepper, six in single mode and seven with the entities step in monorepo mode, a done or recheck step linking
- * back to its route. Which step this is, and that it is saved, the step's own page says.
+ * setup steps in a compact stepper, a done or recheck step linking back to its route. Which step this is, and that it is saved, the step's own page says.
  */
 import { Stepper, type StepperStep } from '../../lib/design-system/DesignSystemInterface.ts';
 

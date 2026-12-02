@@ -33,11 +33,6 @@ export interface RedHandoffFacts {
   callBudget:          number;
   /** On a `merge-conflict` only: the target tip the session merges in again. */
   mergedTip?:          string;
-  /**
-   * Once a job of an entity was sent back by the reach check (`changesStayInHomeAndReach`), kept on every later red handoff of the job:
-   * that check resumes it only once.
-   */
-  scopeResumed?:       true;
 }
 
 export type RedHandoffReading =
@@ -67,7 +62,6 @@ function factsOf(document: Readonly<Record<string, unknown>>): RedHandoffFacts {
     interruptedInstance: document['interruptedInstance'] as number,
     callBudget:          document['callBudget'] as number,
     ...(mergedTip === undefined ? {} : { mergedTip }),
-    ...(document['scopeResumed'] === true ? { scopeResumed: true as const } : {}),
   };
 }
 
@@ -93,7 +87,6 @@ export class RedHandoffIngestion {
       interruptedInstance: [valueIsACount, 'a-child-instance'],
       callBudget:          [valueIsACount, 'a-count'],
       mergedTip:           [JobFileShapeUtil.optional(JobFileShapeUtil.valueIsText), 'a-commit'],
-      scopeResumed:        [JobFileShapeUtil.optional((value) => value === true), 'true'],
     });
     if (problem !== null) return { verdict: 'unreadable', problem };
     return { verdict: 'readable', facts: factsOf(document) };

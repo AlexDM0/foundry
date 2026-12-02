@@ -100,10 +100,10 @@ describe('the question cards', () => {
     const [card] = PipelineAgentPanelModel.questionCardsOf(record.questions, 'research', record.findings);
     if (card === undefined) throw new Error('no card');
     expect(PipelineAgentPanelModel.answerCommandOf('S1', card, ['a'], '')).toEqual({
-      boardCommandVersion: 3, kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'letters', choices: ['a'] }
+      boardCommandVersion: 4, kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'letters', choices: ['a'] }
     });
     expect(PipelineAgentPanelModel.answerCommandOf('S1', card, ['c'], ' Run them nightly ')).toEqual({
-      boardCommandVersion: 3, kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'text', text: 'Run them nightly' }
+      boardCommandVersion: 4, kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'text', text: 'Run them nightly' }
     });
     expect(PipelineAgentPanelModel.answerCommandOf('S1', card, ['c'], '  ')).toBeNull();
     expect(PipelineAgentPanelModel.answerCommandOf('S1', card, [], '')).toBeNull();
@@ -128,7 +128,7 @@ describe('the question cards', () => {
     const withAAgain = PipelineAgentPanelModel.choiceAfterChoosing(card, withoutA, 'a');
     expect([card.isMultiple, withB, withAAndB, withoutA, withAAgain]).toEqual([true, ['b'], ['a', 'b'], ['b'], ['a', 'b']]);
     expect(PipelineAgentPanelModel.answerCommandOf('S1', card, withAAgain, '')).toEqual({
-      boardCommandVersion: 3, kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'letters', choices: ['a', 'b'] }
+      boardCommandVersion: 4, kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'letters', choices: ['a', 'b'] }
     });
     expect(PipelineAgentPanelModel.answeredTextAfterSending(card, withAAgain, '')).toBe('Answered: Yes, in the merge phase, No, leave them out');
   });
@@ -148,7 +148,7 @@ describe('the question cards', () => {
 describe('the message', () => {
   test('goes to the agent\'s job, and nothing goes with no job or an empty text', () => {
     expect(PipelineAgentPanelModel.messageCommandOf('J4', ' the tests also need Redis ')).toEqual({
-      boardCommandVersion: 3, kind: 'job-message', jobId: 'J4', text: 'the tests also need Redis', pictures: [], incidentId: null,
+      boardCommandVersion: 4, kind: 'job-message', jobId: 'J4', text: 'the tests also need Redis', pictures: [], incidentId: null,
     });
     expect(PipelineAgentPanelModel.messageCommandOf(null, 'hello')).toBeNull();
     expect(PipelineAgentPanelModel.messageCommandOf('J4', ' ')).toBeNull();
@@ -183,13 +183,12 @@ describe('the agent strip', () => {
     return { ...openQuestion, step };
   }
 
-  test('reads on research, proposes the entities, drafts on the constitution and designs, while the job runs and no step is ready', () => {
+  test('reads on research, drafts on the constitution and designs, while the job runs and no step is ready', () => {
     const answeredQuestions = designQuestions().filter((question) => question.answer !== null);
     const working = { questions: answeredQuestions, readyToContinue: [] };
-    expect((['research', 'entities', 'constitution', 'design'] as const).map((step) => partsOf(PipelineAgentPanelModel.agentStripOf(step, working, 'running'))))
+    expect((['research', 'constitution', 'design'] as const).map((step) => partsOf(PipelineAgentPanelModel.agentStripOf(step, working, 'running'))))
       .toEqual([
         ['Reading the repository', 'research-slot', 'agent-reads'],
-        ['Proposing the entities', 'research-slot', 'agent-reads'],
         ['Drafting the constitution', 'constitution-slot', null],
         ['Designing the pipeline', 'pipeline-design-slot', 'agent-thinks'],
       ]);
@@ -197,11 +196,10 @@ describe('the agent strip', () => {
 
   test('a step the agent marked ready says it is done in the panel head\'s words, with the done cue, though the job still runs', () => {
     const answeredQuestions = designQuestions().filter((question) => question.answer !== null);
-    const allReady = { questions: answeredQuestions, readyToContinue: ['research', 'entities', 'constitution', 'design'] as const };
-    expect((['research', 'entities', 'constitution', 'design'] as const).map((step) => partsOf(PipelineAgentPanelModel.agentStripOf(step, allReady, 'running'))))
+    const allReady = { questions: answeredQuestions, readyToContinue: ['research', 'constitution', 'design'] as const };
+    expect((['research', 'constitution', 'design'] as const).map((step) => partsOf(PipelineAgentPanelModel.agentStripOf(step, allReady, 'running'))))
       .toEqual([
         ['Research done', 'research-slot', 'agent-is-done'],
-        ['Done with the layout', 'research-slot', 'agent-is-done'],
         ['Draft ready', 'constitution-slot', 'agent-is-done'],
         ['Proposal ready', 'pipeline-design-slot', 'agent-is-done'],
       ]);
@@ -211,8 +209,7 @@ describe('the agent strip', () => {
     const stripOf = (step: BoardSetupQuestionDocument['step']) => PipelineAgentPanelModel.agentStripOf(
       step, { questions: [openQuestionOn(step)], readyToContinue: ['research', 'design'] }, 'running'
     );
-    expect((['research', 'entities', 'constitution', 'design'] as const).map((step) => partsOf(stripOf(step)))).toEqual([
-      ['Waiting for your answer', 'research-slot', 'agent-waits-on-user'],
+    expect((['research', 'constitution', 'design'] as const).map((step) => partsOf(stripOf(step)))).toEqual([
       ['Waiting for your answer', 'research-slot', 'agent-waits-on-user'],
       ['Waiting for your answer', 'constitution-slot', 'agent-waits-on-user'],
       ['Waiting for your answer', 'pipeline-design-slot', 'agent-waits-on-user'],

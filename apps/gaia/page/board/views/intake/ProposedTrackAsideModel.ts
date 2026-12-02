@@ -22,7 +22,7 @@ export interface ProposedTrackAsideModel {
   readonly mainLineDrafts: readonly ProposedTrackDraft[];
   /** The drafts the forge lets User place, which the switch sends together. */
   readonly draftIds:       readonly string[];
-  /** Only a forge with a readable pipeline and no entities runs a proto-track. */
+  /** Only a forge with a readable pipeline runs a proto-track. */
   readonly protoIsOffered: boolean;
 }
 

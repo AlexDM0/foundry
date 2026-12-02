@@ -17,7 +17,6 @@ import type { RefusedForcedStopsProblem }     from '../refused-forced-stops/@typ
 import type { SandboxRefusalProblem }         from '../sandbox-refusal/@types/SandboxRefusalProblem.ts';
 import type { StaleGreenSessionOwnerProblem } from '../session-owner/@types/StaleGreenSessionOwnerProblem.ts';
 import type { SnapshotStartProblem }          from '../snapshot-start/@types/SnapshotStartProblem.ts';
-import type { StageStatementProblem }         from '../stage-statement/@types/StageStatementProblem.ts';
 import type { StepVerdictProblem }            from '../step-verdict/@types/StepVerdictProblem.ts';
 import type { TargetConflictProblem }         from '../target-conflict/@types/TargetConflictProblem.ts';
 import type { WaiverProposalsProblem }        from '../waiver-proposals/@types/WaiverProposalsProblem.ts';
@@ -42,7 +41,6 @@ export type UnreadableFileProblem =
   | RedHandoffProblem
   | SandboxRefusalProblem
   | SnapshotStartProblem
-  | StageStatementProblem
   | StaleGreenSessionOwnerProblem
   | StepVerdictProblem
   | TargetConflictProblem

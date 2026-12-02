@@ -12,13 +12,10 @@ import type {
 } from 'forge-contracts/BoardCommand';
 import type {
   AgentStepSettingsDocument,
-  EntityDraftEditDocument,
   InstructionEntryDocument,
   PipelineDraftEditDocument,
-  PipelineEntityDefinitionDocument,
   PipelineGateDocument,
   PipelineStepsDraftEditDocument,
-  TrackDraftEditDocument
 } from 'forge-contracts/BoardPipelineDocuments';
 import type { CommentAnchorDocument, DiagramAnchorDocument, LineRangeDocument } from 'forge-contracts/TicketDocumentsDocument';
 
@@ -31,13 +28,7 @@ import type {
   PipelineGate,
   PipelineTool
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
-import type {
-  EntityDraftEdit,
-  PipelineDraftEdit,
-  PipelineEntityDefinition,
-  PipelineStepsDraftEdit,
-  TrackDraftEdit
-} from '../../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { PipelineDraftEdit, PipelineStepsDraftEdit }                   from '../../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { CommentAnchor, DiagramAnchor, LineRange }                     from '../../../domain/tracker-model/@types/TicketDocument.ts';
 import type { TicketLineChoice }                                            from '../../../domain/tracker-model/@types/Track.ts';
 import type { ChartRangeRequest as ForgeChartRangeRequest, ControlCommand } from '../../../shared/@types/ControlCommand.ts';
@@ -103,15 +94,6 @@ function agentSettingsOf(settings: AgentStepSettingsDocument | null): AgentStepS
   };
 }
 
-function entityDefinitionOf(definition: PipelineEntityDefinitionDocument | null): PipelineEntityDefinition | null {
-  if (definition === null) return null;
-  return { kind: definition.kind, home: [...definition.home], ...(definition.summary === undefined ? {} : { summary: definition.summary }) };
-}
-
-function listOrNullOf(list: readonly string[] | null): string[] | null {
-  return list === null ? null : [...list];
-}
-
 function stepsEditOf(edit: PipelineStepsDraftEditDocument): PipelineStepsDraftEdit {
   switch (edit.target) {
     case 'gate':
@@ -127,12 +109,6 @@ function stepsEditOf(edit: PipelineStepsDraftEditDocument): PipelineStepsDraftEd
     case 'constitution':
       return { target: 'constitution', value: edit.value === null ? null : { path: edit.value.path } };
   }
-}
-
-function trackEditOf(edit: TrackDraftEditDocument): TrackDraftEdit {
-  return edit.target === 'gate'
-    ? { target: 'gate', name: edit.name, value: edit.value === null ? null : gateOf(edit.value) }
-    : { target: 'phase-order', phase: edit.phase, names: [...edit.names] };
 }
 
 /** A new track's proposal names its kind `trackKind` on the wire, where the model's proposal calls it `kind`. */
@@ -152,23 +128,6 @@ function lineChoiceOf(line: BoardTicketLineChoiceDocument): TicketLineChoice {
   }
 }
 
-function entityEditOf(edit: EntityDraftEditDocument): EntityDraftEdit {
-  switch (edit.target) {
-    case 'role':
-      return { target: 'role', role: edit.role, value: agentSettingsOf(edit.value) };
-    case 'whitelist':
-      return { target: 'whitelist', value: listOrNullOf(edit.value) };
-    case 'reach':
-      return { target: 'reach', value: listOrNullOf(edit.value) };
-    case 'depends-on':
-      return { target: 'depends-on', value: listOrNullOf(edit.value) };
-    case 'concurrency':
-      return { target: 'concurrency', value: edit.value };
-    default:
-      return stepsEditOf(edit);
-  }
-}
-
 /** The contract's typed draft edit as the model's, target for target. */
 function draftEditOf(edit: PipelineDraftEditDocument): PipelineDraftEdit {
   switch (edit.target) {
@@ -182,12 +141,6 @@ function draftEditOf(edit: PipelineDraftEditDocument): PipelineDraftEdit {
       return { target: 'approval', approval: edit.approval, value: edit.value };
     case 'ticket-writing':
       return { target: 'ticket-writing', value: edit.value };
-    case 'entity':
-      return { target: 'entity', entityKey: edit.entityKey, value: entityDefinitionOf(edit.value) };
-    case 'within-entity':
-      return { target: 'within-entity', entityKey: edit.entityKey, edit: entityEditOf(edit.edit) };
-    case 'within-track':
-      return { target: 'within-track', epicKey: edit.epicKey, edit: trackEditOf(edit.edit) };
     default:
       return stepsEditOf(edit);
   }
@@ -239,8 +192,6 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
     setupId:  command.setupId,
     gateName: command.gateName,
     phase:    command.phase,
-    ...optionalOf('entity', command.entity),
-    ...optionalOf('track', command.track),
   }),
   'gate-profile-stop': (command) => ({ kind: 'gate-profile-stop', profileRunId: command.profileRunId }),
   'intake-close':      (command) => ({
@@ -256,7 +207,7 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'job-stop':              (command) => ({ kind: 'job-stop', jobId: command.jobId, mode: command.mode }),
   'merge-accept':          (command) => ({ kind: 'merge-accept', ticketReference: command.ticketReference }),
   'merge-update':          (command) => ({ kind: 'merge-update', ticketReference: command.ticketReference }),
-  'pipeline-agent-advise': (command) => ({ kind: 'pipeline-agent-advise', ...optionalOf('entity', command.entity), ...optionalOf('track', command.track) }),
+  'pipeline-agent-advise': () => ({ kind: 'pipeline-agent-advise' }),
   'pipeline-agent-set':    (command) => ({
     kind:  'pipeline-agent-set',
     agent: agentOf(command.agent),
@@ -274,7 +225,6 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
     revision: command.revision,
     ...optionalOf('markdown', command.markdown),
     ...optionalOf('draftedFrom', command.draftedFrom === undefined ? undefined : { ...command.draftedFrom }),
-    ...optionalOf('entity', command.entity),
   }),
   'pipeline-draft-discard': (command) => ({ kind: 'pipeline-draft-discard', setupId: command.setupId }),
   'pipeline-draft-edit':    (command) => ({
@@ -282,11 +232,8 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
     setupId:       command.setupId,
     draftRevision: command.draftRevision,
     edits:         command.edits.map(draftEditOf),
-    ...optionalOf('isACopy', command.isACopy),
   }),
-  'pipeline-draft-undo': (command) => ({
-    kind: 'pipeline-draft-undo', setupId: command.setupId, editId: command.editId, ...optionalOf('wholeBatch', command.wholeBatch)
-  }),
+  'pipeline-draft-undo':   (command) => ({ kind: 'pipeline-draft-undo', setupId: command.setupId, editId: command.editId }),
   'pipeline-setup-answer': (command) => ({
     kind: 'pipeline-setup-answer', setupId: command.setupId, questionId: command.questionId, answer: answerOf(command.answer)
   }),
@@ -304,7 +251,7 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
     kind: 'pipeline-setup-step', setupId: command.setupId, step: command.step, move: command.move
   }),
   'pipeline-tools-set':     (command) => ({ kind: 'pipeline-tools-set', tools: toolsOf(command.tools) }),
-  'pipeline-update-start':  (command) => ({ kind: 'pipeline-update-start', ...optionalOf('entity', command.entity), ...optionalOf('track', command.track) }),
+  'pipeline-update-start':  () => ({ kind: 'pipeline-update-start' }),
   'ticket-deliver-by-hand': (command) => ({
     kind: 'ticket-deliver-by-hand', ticketReference: command.ticketReference, ...optionalOf('branch', command.branch), ...optionalOf('commit', command.commit)
   }),

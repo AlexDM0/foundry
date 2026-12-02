@@ -68,8 +68,6 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
     readonly setupId:  string | null;
     readonly gateName: string;
     readonly phase:    BoardGatePhase;
-    readonly entity:   string | null;
-    readonly track:    string | null;
   }
   | { readonly kind: 'gate-profile-stop'; readonly profileRunId: string }
   | { readonly kind: 'intake-close'; readonly jobId: string | null; readonly proposedDraftSets: readonly (readonly string[])[] }
@@ -85,7 +83,7 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
   | { readonly kind: 'job-stop'; readonly jobId: string; readonly mode: BoardJobStopMode }
   | { readonly kind: 'merge-accept'; readonly ticketId: string }
   | { readonly kind: 'merge-update'; readonly ticketId: string }
-  | { readonly kind: 'pipeline-agent-advise'; readonly entity: string | null; readonly track: string | null }
+  | { readonly kind: 'pipeline-agent-advise' }
   | { readonly kind: 'pipeline-apply'; readonly setupId: string; readonly draftRevision: number; readonly resumesBoard: boolean }
   | { readonly kind: 'pipeline-apply-cancel'; readonly setupId: string }
   | { readonly kind: 'pipeline-assistant-set'; readonly on: boolean }
@@ -96,7 +94,6 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
     readonly revision:    number;
     readonly markdown:    string | null;
     readonly draftedFrom: BoardConstitutionSourcesDocument | null;
-    readonly entity:      string | null;
   }
   | { readonly kind: 'pipeline-draft-discard'; readonly setupId: string }
   | {
@@ -104,9 +101,8 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
     readonly setupId:       string;
     readonly draftRevision: number;
     readonly edits:         readonly BoardDraftEditDocument[];
-    readonly isACopy:       boolean;
   }
-  | { readonly kind: 'pipeline-draft-undo'; readonly setupId: string; readonly editId: string; readonly wholeBatch: boolean }
+  | { readonly kind: 'pipeline-draft-undo'; readonly setupId: string; readonly editId: string }
   | { readonly kind: 'pipeline-setup-answer'; readonly setupId: string; readonly questionId: string; readonly answer: BoardAnswerFormDocument }
   | { readonly kind: 'pipeline-setup-billing'; readonly setupId: string; readonly billing: BoardBillingDocument }
   | { readonly kind: 'pipeline-setup-resume'; readonly setupId: string }
@@ -114,7 +110,7 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
   | { readonly kind: 'pipeline-setup-start'; readonly agent: BoardPipelineAgentDocument; readonly replacesUnreadablePipeline: boolean }
   | { readonly kind: 'pipeline-setup-start-over'; readonly setupId: string }
   | { readonly kind: 'pipeline-setup-step'; readonly setupId: string; readonly step: BoardSetupStep; readonly move: 'continue' }
-  | { readonly kind: 'pipeline-update-start'; readonly entity: string | null; readonly track: string | null }
+  | { readonly kind: 'pipeline-update-start' }
   | { readonly kind: 'ticket-deliver-by-hand'; readonly ticketId: string; readonly branch: string | null; readonly commit: string | null }
   | { readonly kind: 'ticket-hold'; readonly ticketId: string; readonly reason: string }
   | { readonly kind: 'ticket-network'; readonly ticketId: string; readonly domains: readonly string[] }

@@ -43,7 +43,7 @@ function gitAnswering(unmergedPaths: string[] | null): { unmergedPathsOf: (workt
 
 describe('the conflicted files an Airlock agent is told', () => {
   test('kept facts answer their files, and git is not asked', () => {
-    const facts = { conflictedFiles: ['src/Example.ts', 'src/Other.ts'], leavesTheMergeOpen: false, filesResolvedBefore: [] };
+    const facts = { conflictedFiles: ['src/Example.ts', 'src/Other.ts'] };
     AirlockFactsFile.keep(mergeJobFolder, facts);
     const kept = AirlockFactsFile.keptFactsOf(mergeJobFolder, MERGE_JOB_ID);
     const git = gitAnswering(['src/Unrelated.ts']);

@@ -21,7 +21,6 @@ import {
 } from 'bun:test';
 
 import { GENERATION_RECORD_FORMAT_VERSION }                             from '../../adapters/generation-record/GenerationRecordIngestion.ts';
-import type { PipelineEntity }                                          from '../../domain/tracker-model/@types/Pipeline.ts';
 import { TicketBodyHashUtil }                                           from '../../domain/tracker-model/utils/TicketBodyHashUtil.ts';
 import type { ControlCommand }                                          from '../../shared/@types/ControlCommand.ts';
 import { refusalIsOperationRefusal }                                    from '../../shared/OperationRefusal.ts';
@@ -46,7 +45,7 @@ const FILES_NOT_A_LIST = { code: 'files-not-a-list', field: 'files' } as const;
 
 const fixedNow = (): Date => new Date('2026-11-20T08:00:00Z');
 
-const EXAMPLE_ENTITIES: Record<string, PipelineEntity> = {
+const EXAMPLE_ENTITIES = {
   web: {
     kind: 'app', home: ['/apps/web'], prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
   },
@@ -98,10 +97,6 @@ async function thrownFailureOf(action: () => Promise<unknown>): Promise<unknown>
 
 function refusalDetailOf(thrown: unknown): unknown {
   return refusalIsOperationRefusal(thrown) ? { status: thrown.status, detail: thrown.detail } : thrown;
-}
-
-function storeNoGatesWithEntities(transaction: BoardTransaction): void {
-  transaction.board.setNoGates(transaction.at).pipeline.entities = EXAMPLE_ENTITIES;
 }
 
 describe('a write cut short and a malformed hold journal', () => {
@@ -353,28 +348,21 @@ describe('the records the read side reports', () => {
 });
 
 describe('the one pipeline reading', () => {
-  test('a tracker in a folder reads a stored pipeline with entities as malformed in every read, and refuses to store one, writing nothing', async () => {
-    const atTheRoot  = await initialisedStoreIn('');
-    const inAFolder  = await initialisedStoreIn('apps/web');
-    await atTheRoot.store.transactions.transact({ at: CHANGED_AT, mutate: storeNoGatesWithEntities });
-    const filesBefore = storedFileContentsOf(inAFolder.workspace);
-
-    const refused = await thrownFailureOf(() => inAFolder.store.transactions.transact({ at: CHANGED_AT, mutate: storeNoGatesWithEntities }));
-
-    const pipelineLocation = inAFolder.store.reads.locationOf({ record: 'pipeline' });
-    expect(refusalDetailOf(refused)).toEqual({ status: 'refused', detail: { kind: 'entities-in-a-folder', filePath: pipelineLocation, projectPrefix: 'apps/web' } });
-    expect(storedFileContentsOf(inAFolder.workspace)).toEqual(filesBefore);
-
-    const pipelineWithEntities = atTheRoot.store.reads.storedPipelineText() ?? '';
+  test('a stored pipeline with entities reads as older in every read, and the file is left as it was', async () => {
+    const { store } = await initialisedStoreIn('');
+    const pipelineLocation = store.reads.locationOf({ record: 'pipeline' });
+    const pipelineWithEntities = `${JSON.stringify({
+      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }, entities: EXAMPLE_ENTITIES
+    }, null, 2)}\n`;
     writeFileSync(pipelineLocation, pipelineWithEntities);
-    const pipelineReading = inAFolder.store.reads.readPipeline();
-    const boardReading    = inAFolder.store.reads.readBoard();
 
-    expect(pipelineReading).toMatchObject({ verdict: 'malformed', unsupportedEntities: { kind: 'entities-in-a-folder', projectPrefix: 'apps/web' } });
+    const pipelineReading = store.reads.readPipeline();
+    const boardReading    = store.reads.readBoard();
+
+    expect(pipelineReading).toEqual({ verdict: 'older' });
     expect(boardReading.verdict === 'readable' ? boardReading.contents.pipelineReading : boardReading).toEqual(pipelineReading);
-    const openedOn = await inAFolder.store.transactions.transact({ at: LATER_AT, mutate: (transaction) => transaction.unreadablePipeline });
-    expect(openedOn.result).toEqual(pipelineReading.verdict === 'malformed' ? pipelineReading : null);
-    expect(inAFolder.store.reads.storedPipelineText()).toBe(pipelineWithEntities);
-    expect(atTheRoot.store.reads.readPipeline().verdict).toBe('readable');
+    const openedOn = await store.transactions.transact({ at: LATER_AT, mutate: (transaction) => transaction.unreadablePipeline });
+    expect(openedOn.result).toEqual({ verdict: 'older' });
+    expect(store.reads.storedPipelineText()).toBe(pipelineWithEntities);
   });
 });

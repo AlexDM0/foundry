@@ -5,12 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import {
-  boardFixture,
-  entityPipelineFixture,
-  refusalDetailOf,
-  ticketFixture
-} from '../../testing/BoardFixtures.ts';
+import { boardFixture, refusalDetailOf }                      from '../../testing/BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT } from '../../testing/ExamplePipelineAgent.ts';
 import type { Pipeline }                                      from './@types/Pipeline.ts';
 import type {
@@ -170,31 +165,15 @@ describe('the Apply refusal a view reads', () => {
     return { board, setupId, reading: { mainConstitution: MAIN_CONSTITUTION } };
   }
 
-  function entityRemovedThatATicketNames(): RefusalWorld {
-    const { board, setupId } = updateOver(entityPipelineFixture(), [ticketFixture({ id: '019', entity: 'web', status: 'committed' })], null);
-    board.editDraft(setupId, { by: 'agent', revision: null, edits: [{ edit: { target: 'entity', entityKey: 'web', value: null }, summary: 'Drop the web app.' }] }, AT);
-    return { board, setupId, reading: MAIN_WITHOUT_CONSTITUTION };
-  }
-
-  function entitiesWhileATicketIsInFlight(): RefusalWorld {
-    const { board, setupId } = updateOver(STORED_PIPELINE, [ticketFixture({ id: '010', status: 'in-progress' })], null);
-    const entities = entityPipelineFixture().entities ?? {};
-    const edits = Object.entries(entities).map(([entityKey, value]) => ({ edit: { target: 'entity' as const, entityKey, value }, summary: `Add ${entityKey}.` }));
-    board.editDraft(setupId, { by: 'agent', revision: null, edits }, AT);
-    return { board, setupId, reading: MAIN_WITHOUT_CONSTITUTION };
-  }
-
   const REFUSING_WORLDS: Readonly<Record<string, () => RefusalWorld>> = {
     'setup-question-open': atApply(({ board, setupId }) => board.askSetupQuestion(setupId, {
       step: 'design', subject: null, question: 'Run the type check in review too?', context: '', optionTexts: ['Yes', 'No'], recommendedLetters: ['a'], multiple: false
     }, AT)),
-    'setup-step-needs-recheck':         atApply(({ board, setupId }) => board.reopenSetupStep(setupId, 'research', AT)),
-    'setup-snapshot-touched':           atApply(({ board, setupId }) => board.recordSetupSnapshotTouched(setupId, { check: 'V4', reason: 'worktree-dirty' }, AT)),
-    'pipeline-moved':                   atApply(({ board }) => board.setNoGates(AT)),
-    'constitution-moved':               constitutionMovedOnMain,
-    'constitution-empty':               constitutionEmptiedWhileMainHoldsOne,
-    'entity-named-by-tickets':          entityRemovedThatATicketNames,
-    'entities-while-tickets-in-flight': entitiesWhileATicketIsInFlight,
+    'setup-step-needs-recheck': atApply(({ board, setupId }) => board.reopenSetupStep(setupId, 'research', AT)),
+    'setup-snapshot-touched':   atApply(({ board, setupId }) => board.recordSetupSnapshotTouched(setupId, { check: 'V4', reason: 'worktree-dirty' }, AT)),
+    'pipeline-moved':           atApply(({ board }) => board.setNoGates(AT)),
+    'constitution-moved':       constitutionMovedOnMain,
+    'constitution-empty':       constitutionEmptiedWhileMainHoldsOne,
   };
 
   for (const [reason, worldOf] of Object.entries(REFUSING_WORLDS)) {
@@ -413,24 +392,12 @@ describe('stage 2 when main already holds the draft\'s text', () => {
 });
 
 describe('the record\'s pipeline agent once Apply lands', () => {
-  function withRunningAgent(world: ApplyWorld, entityKey?: string): string {
-    const { job } = world.board.startPipelineAgent(AT, entityKey === undefined ? undefined : { kind: 'entity', entityKey });
-    world.board.attachSetupAgent(world.setupId, job.id, 'a'.repeat(40), entityKey);
+  function withRunningAgent(world: ApplyWorld): string {
+    const { job } = world.board.startPipelineAgent(AT);
+    world.board.attachSetupAgent(world.setupId, job.id, 'a'.repeat(40));
     world.board.moveJob(job.id, 'running', AT);
     return job.id;
   }
-
-  test('each entity\'s running session is stopped beside the forge\'s in the same hold', () => {
-    const world = firstSetupAtApply();
-    const forgeAgentJobId = withRunningAgent(world);
-    const webAgentJobId   = withRunningAgent(world, 'web');
-    const apiAgentJobId   = withRunningAgent(world, 'api');
-
-    const applied = world.board.requestApply(world.setupId, { draftRevision: 1, resumesBoard: false, mainConstitution: MAIN_CONSTITUTION }, AT);
-
-    expect([forgeAgentJobId, webAgentJobId, apiAgentJobId].map((jobId) => world.board.jobById(jobId)?.state)).toEqual(['stopping', 'stopping', 'stopping']);
-    expect(applied.logged.map((record) => record.kind)).toEqual(['pipeline-applied', 'job-stop-requested', 'job-stop-requested', 'job-stop-requested']);
-  });
 
   test('a running agent is stopped in the hold of a stage 2 that runs at once, after the record\'s close', () => {
     const world = firstSetupAtApply();

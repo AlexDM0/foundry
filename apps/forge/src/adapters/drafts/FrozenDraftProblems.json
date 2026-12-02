@@ -68,15 +68,5 @@
     "case": "nextNoteNumber below the first item number",
     "stored": "{\n  \"version\": 1,\n  \"id\": \"D1\",\n  \"title\": \"Example draft\",\n  \"request\": \"Example request\",\n  \"openedAt\": \"2026-11-24T10:00:00.000Z\",\n  \"claim\": null,\n  \"notes\": [],\n  \"questions\": [],\n  \"nextNoteNumber\": 0,\n  \"nextQuestionNumber\": 1\n}\n",
     "sentence": "nextNoteNumber and nextQuestionNumber have to be whole numbers of at least 1"
-  },
-  {
-    "case": "a blank entity",
-    "stored": "{\n  \"version\": 1,\n  \"id\": \"D1\",\n  \"title\": \"Example draft\",\n  \"request\": \"Example request\",\n  \"openedAt\": \"2026-11-24T10:00:00.000Z\",\n  \"claim\": null,\n  \"notes\": [],\n  \"questions\": [],\n  \"nextNoteNumber\": 1,\n  \"nextQuestionNumber\": 1,\n  \"entity\": \" \"\n}\n",
-    "sentence": "entity is not an entity key that is not blank"
-  },
-  {
-    "case": "crosses holds a blank entity key",
-    "stored": "{\n  \"version\": 1,\n  \"id\": \"D1\",\n  \"title\": \"Example draft\",\n  \"request\": \"Example request\",\n  \"openedAt\": \"2026-11-24T10:00:00.000Z\",\n  \"claim\": null,\n  \"notes\": [],\n  \"questions\": [],\n  \"nextNoteNumber\": 1,\n  \"nextQuestionNumber\": 1,\n  \"crosses\": [\n    \"contracts\",\n    \"\"\n  ]\n}\n",
-    "sentence": "crosses is not a list of entity keys that are not blank"
   }
 ]

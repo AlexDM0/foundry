@@ -11,18 +11,14 @@ import { LaunchSettingsIngestion }          from '../../adapters/launch-settings
 import { createLaunchSettingsWriter }       from '../../adapters/launch-settings/LaunchSettingsWriter.ts';
 import type { Job }                         from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                       from '../../domain/tracker-model/Board.ts';
-import { TicketStageUtil }                  from '../../domain/tracker-model/utils/TicketStageUtil.ts';
 import { VocabularyUtil }                   from '../../domain/tracker-model/utils/VocabularyUtil.ts';
 import { GitProcess }                       from '../../lib/git/GitProcess.ts';
 import { GitWorktrees }                     from '../../lib/git/GitWorktrees.ts';
 import { SESSION_STOP_GRACE_MILLISECONDS }  from '../../shared/constants/HephaestusLimits.ts';
 import { launchSnapshotOf }                 from '../lifecycle/CustomsLaunchSnapshot.ts';
-import type { PackageBuildStart }           from './@types/JobGateRun.ts';
 import type { JobLaunchContext }            from './@types/JobLaunchContext.ts';
-import { DependentFixTickets }              from './DependentFixTickets.ts';
 import { jobFolderIn }                      from './HephaestusFiles.ts';
 import type { InstructionFileRead }         from './InstructionFiles.ts';
-import { JobPipelines }                     from './JobPipelines.ts';
 import { JobTicketDocuments }               from './JobTicketDocuments.ts';
 import type { SessionLaunchSettings }       from './LaunchSettings.ts';
 import { StoredFileUnreadable }             from './StoredFileUnreadable.ts';
@@ -39,15 +35,6 @@ function jobStartOf(trackerDirectory: string, jobId: string): JobStart | null | 
   const reading = new JobStartIngestion(startFilePath).read();
   if (reading.verdict === 'readable') return reading.start;
   return reading.verdict === 'absent' ? null : StoredFileUnreadable.unreadableFileOf(trackerDirectory, startFilePath, reading.problem);
-}
-
-/** What a package build's start records of the entities its gate run leaves out; nothing for every other job. */
-function packageBuildStartOf(board: Board, job: Readonly<Job>): PackageBuildStart {
-  const ticket = board.tickets().find((candidate) => candidate.frontmatter.id === WorktreeJobs.ticketIdOf(job));
-  const homeEntity = TicketStageUtil.stageOfJob(job)?.name === 'package-build' ? ticket?.frontmatter.entity : undefined;
-  if (ticket === undefined || homeEntity === undefined) return {};
-  const dependentsFixedOnTrack = DependentFixTickets.dependentsFixedOnTrackOf(board, ticket.frontmatter.id, JobPipelines.dependentsOfThePackageOf(board.pipeline(), job));
-  return { homeEntity, ...(dependentsFixedOnTrack.length === 0 ? {} : { dependentsFixedOnTrack }) };
 }
 
 /**
@@ -68,7 +55,6 @@ function recordJobStart(context: JobLaunchContext, board: Board, job: Readonly<J
     contentHashAtLaunch: ticket.frontmatter.contentHash ?? '',
     ...(documentVersionsAtLaunch === '' ? {} : { documentVersionsAtLaunch }),
     launchSnapshot,
-    ...packageBuildStartOf(board, job),
   };
   mkdirSync(dirname(startPath), { recursive: true });
   createJobStartWriter(startPath).write(start);
@@ -103,7 +89,6 @@ function recordedLaunchSettingsOf(trackerDirectory: string, jobId: string): Sess
 export const JobLaunch = Object.freeze({
   treeStopAtEndOf,
   jobStartOf,
-  packageBuildStartOf,
   recordJobStart,
   recordInstructionsRead,
   recordLaunchSettings,

@@ -3,5 +3,4 @@ import type { BaseStoredFileProblem, StoredFileProblem } from '../../../shared/@
 /** Why `airlock-facts.json` could not be read. */
 export type AirlockFactsProblem =
   | BaseStoredFileProblem
-  | StoredFileProblem<'not-a-list-of-file-paths'> & { readonly field: 'conflictedFiles' | 'filesResolvedBefore' }
-  | StoredFileProblem<'neither-true-nor-false'> & { readonly field: 'leavesTheMergeOpen' };
+  | StoredFileProblem<'not-a-list-of-file-paths'> & { readonly field: 'conflictedFiles' };

@@ -37,7 +37,7 @@ import {
 } from './TicketDocumentStore.ts';
 import { committedContentLocationOf, everyCommittedContentFilePathIn, everyTicketFilePathIn } from './TicketStore.ts';
 import { withLock }                                                                           from './TrackerLock.ts';
-import { folderPrefixHoldingEntitiesOf, requireLocalTracker }                                 from './TrackerReader.ts';
+import { requireLocalTracker }                                                                from './TrackerReader.ts';
 import type { Workspace }                                                                     from './Workspace.ts';
 
 export interface TrackerWriteRequest<MutationResult> {
@@ -65,13 +65,6 @@ interface OpenBoard {
   contents:           BoardContents;
   logRecordCollector: ReturnType<typeof createLogRecordCollector>;
   board:              Board;
-}
-
-/** The pipeline a mutation would store with entities in a tracker in a folder is refused before anything is written. */
-function refuseEntitiesInAFolder(workspace: Workspace, board: Board): void {
-  if (!board.pipelineChanged()) return;
-  const projectPrefix = folderPrefixHoldingEntitiesOf(workspace, board.pipeline());
-  if (projectPrefix !== null) throw new OperationRefusal('refused', { kind: 'entities-in-a-folder', filePath: localStoreLayoutOf(workspace).pipelineRecordPath, projectPrefix });
 }
 
 function openBoard(contents: BoardContents): OpenBoard {
@@ -200,8 +193,6 @@ export function writeTracker<MutationResult>(request: TrackerWriteRequest<Mutati
       storedLogRecords:               openedBoard.contents.storedLog.records,
       deleteAllTicketFilesAfterwards: (onDeleted) => { deletionCallbacks.push(onDeleted); },
     });
-
-    refuseEntitiesInAFolder(workspace, openedBoard.board);
     const plannedHold = plannedHoldOf(workspace, openedBoard, records, deletionCallbacks.length > 0);
     commitHold(workspace, plannedHold.files, hold, afterFileWritten);
     if (deletionCallbacks.length > 0) removeEmptyTicketDocumentFolders(workspace);

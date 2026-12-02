@@ -1,6 +1,7 @@
 /**
- * A `pipeline.json` an earlier release wrote is refused, never rewritten: no release converts a pipeline, so the refusal tells the reader to set
- * it up again rather than to update. Every writing `gate` verb and `gate list` refuses it at exit 1, the file byte for byte.
+ * A `pipeline.json` an earlier release wrote, of an earlier version or of this version with entities or a proto-track's own gates, is refused,
+ * never rewritten: no release converts a pipeline, so the refusal tells the reader to set it up again rather than to update. Every writing
+ * `gate` verb and `gate list` refuses it at exit 1, the file byte for byte.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
@@ -31,6 +32,24 @@ const OLDER_PIPELINE_TEXTS: readonly [string, string][] = [
       version, prepare: [], gates: [{ name: 'test', run: 'bun test' }], phases: { build: ['test'], review: ['test'], merge: ['test'] }
     }, null, 2)}\n`,
   ]),
+  ['of version 5 with entities', `${JSON.stringify({
+    version:  5,
+    prepare:  [],
+    gates:    [],
+    phases:   { build: [], review: [], merge: [] },
+    entities: {
+      web: {
+        kind: 'app', home: ['/apps/web'], prepare: [], gates: [{ name: 'test', run: 'bun test' }], phases: { build: ['test'], review: [], merge: ['test'] }
+      }
+    },
+  }, null, 2)}\n`],
+  ['of version 5 with a proto-track\'s own gates', `${JSON.stringify({
+    version: 5,
+    prepare: [],
+    gates:   [{ name: 'test', run: 'bun test' }],
+    phases:  { build: ['test'], review: ['test'], merge: ['test'] },
+    tracks:  { 'checkout-redesign': { gates: [{ name: 'test', run: 'bun test' }], phases: { build: ['test'], review: [], merge: [] } } },
+  }, null, 2)}\n`],
 ];
 
 let repositoryDirectory = '';

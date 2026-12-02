@@ -7,9 +7,6 @@ import type {
   AgentEffort,
   AgentModel,
   DocumentReadingRule,
-  EntityAgentRole,
-  EntityKey,
-  EntityKind,
   GatePhase,
   JobState,
   PipelineAgentRole,
@@ -100,37 +97,7 @@ export type PipelineBillingDocument =
   | { readonly mode: 'subscription' }
   | { readonly mode: 'api'; readonly maxBudgetUsd?: number };
 
-/** One part of a monorepo with its own constitution, pipeline and agents, under the forge's one intake and board. */
-export interface PipelineEntityDocument {
-  readonly kind:          EntityKind;
-  /** Repository folders, each leading with `/`; the deepest folder that holds a path owns it. */
-  readonly home:          readonly string[];
-  readonly summary?:      string;
-  /** Absent: the installed default constitution. */
-  readonly constitution?: PipelineConstitutionDocument;
-  readonly prepare:       readonly PipelineStepDocument[];
-  readonly gates:         readonly PipelineGateDocument[];
-  readonly phases:        PipelinePhaseOrdersDocument;
-  /** Present: the review phase is on. */
-  readonly review?:       PipelineReviewDocument;
-  readonly agents?:       Readonly<Partial<Record<EntityAgentRole, AgentStepSettingsDocument>>>;
-  /** The package entities its tickets may cross into. */
-  readonly whitelist?:    readonly EntityKey[];
-  /** The repository paths outside its homes its builder may change, owned by the root entity. */
-  readonly reach?:        readonly string[];
-  /** The entities it consumes, whose change runs its gates. */
-  readonly dependsOn?:    readonly EntityKey[];
-  /** The most jobs of this entity that run at once, under the board's limit. */
-  readonly concurrency?:  number;
-}
-
-/** A proto-track's own gates and the order each phase runs them in. */
-export interface PipelineTrackGatesDocument {
-  readonly gates:  readonly PipelineGateDocument[];
-  readonly phases: PipelinePhaseOrdersDocument;
-}
-
-/** A pipeline as the forge holds it; beside `entities` the top-level steps are empty and each entity's own run instead. */
+/** A pipeline as the forge holds it. */
 export interface PipelineDefinitionDocument {
   readonly version:        number;
   readonly prepare:        readonly PipelineStepDocument[];
@@ -146,8 +113,6 @@ export interface PipelineDefinitionDocument {
   /** Absent bills by subscription. */
   readonly billing?:       PipelineBillingDocument;
   readonly reach?:         readonly string[];
-  /** Present: a forge at the repository's root over these entities. */
-  readonly entities?:      Readonly<Record<EntityKey, PipelineEntityDocument>>;
   /** Present: the board turned the Assistant on; absent is off. */
   readonly assistant?:     true;
   /** Absent is `one-ticket`. */
@@ -156,17 +121,6 @@ export interface PipelineDefinitionDocument {
   readonly agent?:         PipelineAgentDocument;
   /** Absent: the tools follow the pipeline's programs, found at each launch. */
   readonly tools?:         readonly PipelineToolDocument[];
-  /** Present: the gate sets of the proto-tracks, by epic key; never beside `entities`. */
-  readonly tracks?:        Readonly<Record<string, PipelineTrackGatesDocument>>;
-}
-
-export interface BoardPipelineTrackLevelDocument {
-  readonly epicKey:           string;
-  readonly title:             string;
-  /** The stored set; the board's copy for a proto-track with none stored. */
-  readonly gates:             PipelineTrackGatesDocument;
-  /** The track's tickets in progress, in review or queued for merge: what an Apply or a switch regates. */
-  readonly inFlightTicketIds: readonly string[];
 }
 
 /** The newest Apply. */
@@ -185,35 +139,27 @@ export type BoardAppliedPipelineDocument =
   | { readonly readingVerdict: 'older'; readonly fileText: string }
   | { readonly readingVerdict: 'malformed'; readonly reason: string; readonly fileText: string }
   | {
-    readonly readingVerdict:  'readable';
-    readonly pipeline:        PipelineDefinitionDocument;
-    readonly contentHash:     string;
+    readonly readingVerdict: 'readable';
+    readonly pipeline:       PipelineDefinitionDocument;
+    readonly contentHash:    string;
     /** The stored text, to show as it is. */
-    readonly fileText:        string;
+    readonly fileText:       string;
     /** `null` for a pipeline no Apply wrote. */
-    readonly application:     BoardPipelineApplicationDocument | null;
-    /** Each entity's pipeline as it runs, the forge's merge train, approvals and billing joined to its own; empty without entities. */
-    readonly entityPipelines: Readonly<Record<EntityKey, PipelineDefinitionDocument>>;
-    /** One per proto-track, in epic key order; empty when none. The open draft's sets are its `draft.tracks`. */
-    readonly trackLevels:     readonly BoardPipelineTrackLevelDocument[];
+    readonly application:    BoardPipelineApplicationDocument | null;
   };
 
-/** `entities` is walked only by a record of a forge over entities; the agent comes first from forge 4.3, since its vendor decides the billing. */
-export type PipelineSetupStep = 'agent' | 'billing' | 'research' | 'entities' | 'constitution' | 'design' | 'apply';
+/** The agent comes first from forge 4.3, since its vendor decides the billing. */
+export type PipelineSetupStep = 'agent' | 'billing' | 'research' | 'constitution' | 'design' | 'apply';
 
 /** A later `done` step becomes `needs-recheck` when an earlier one reopens. */
 export type PipelineSetupStepState = 'not-started' | 'in-progress' | 'done' | 'needs-recheck';
 
-/** Every step but `entities` has a state; `entities` has one only once the record walks it. */
-export type PipelineSetupStepStatesDocument =
-  & Readonly<Record<Exclude<PipelineSetupStep, 'entities'>, PipelineSetupStepState>>
-  & { readonly entities?: PipelineSetupStepState };
+export type PipelineSetupStepStatesDocument = Readonly<Record<PipelineSetupStep, PipelineSetupStepState>>;
 
 /** `setup` designs the first pipeline; `update` changes an applied one; `advise` is an update the pipeline agent starts on. */
 export type PipelineSetupMode = 'setup' | 'update' | 'advise';
 
-/** `layout` reports the repository's stand-alone codebases, from which the `entities` step proposes entities. */
-export type ResearchFindingTopic = 'stack' | 'scripts' | 'conventions' | 'continuous-integration' | 'note' | 'layout';
+export type ResearchFindingTopic = 'stack' | 'scripts' | 'conventions' | 'continuous-integration' | 'note';
 
 export type GateCandidacy = 'gate' | 'not-a-gate' | 'unsure';
 
@@ -239,7 +185,7 @@ export interface ResearchFindingDocument {
 }
 
 /** The steps the pipeline agent works on, where it asks and suggests a Continue. */
-export type SetupQuestionStep = Extract<PipelineSetupStep, 'research' | 'entities' | 'constitution' | 'design'>;
+export type SetupQuestionStep = Extract<PipelineSetupStep, 'research' | 'constitution' | 'design'>;
 
 /** What a question blocks: only that node, gate, rule or finding waits for its answer. */
 export interface SetupQuestionSubjectDocument {
@@ -301,7 +247,7 @@ export interface ConstitutionDraftDocument {
   readonly revision:    number;
 }
 
-/** A field of what a pipeline and an entity both hold. */
+/** A field of the pipeline's steps. */
 export type PipelineStepsDraftField =
   | `gate:${string}`
   | `phase-order:${GatePhase}`
@@ -310,29 +256,14 @@ export type PipelineStepsDraftField =
   | 'review'
   | 'constitution';
 
-/** A field inside one entity. */
-export type EntityDraftField =
-  | PipelineStepsDraftField
-  | `role:${EntityAgentRole}`
-  | 'whitelist'
-  | 'reach'
-  | 'depends-on'
-  | 'concurrency';
-
-/** A field inside one proto-track's set. */
-export type TrackDraftFieldDocument = `gate:${string}` | `phase-order:${GatePhase}`;
-
-/** An addressable part of the draft pipeline: `entity:<key>` is an entity's definition, `entity:<key>/<field>` a field inside it. */
+/** An addressable part of the draft pipeline. */
 export type PipelineDraftField =
   | PipelineStepsDraftField
   | `role:${PipelineAgentRole}`
   | 'airlock'
   | 'tools'
   | `approval:${PipelineApproval}`
-  | 'ticket-writing'
-  | `entity:${EntityKey}`
-  | `entity:${EntityKey}/${EntityDraftField}`
-  | `track:${string}/${TrackDraftFieldDocument}`;
+  | 'ticket-writing';
 
 /** `E1`, `E2`, …: who changed which field, for attribution and Undo; the summary is the author's own sentence. */
 export interface SetupEditDocument {
@@ -341,8 +272,6 @@ export interface SetupEditDocument {
   readonly field:   PipelineDraftField;
   readonly summary: string;
   readonly undone:  boolean;
-  /** The first edit id of the set one copy to another entity made, so the set can be undone at once. */
-  readonly batch?:  string;
 }
 
 export type ApplyRequestState = 'committing' | 'held' | 'refused';
@@ -357,13 +286,7 @@ export type ApplyRequestReason =
   | 'constitution-commit-unsigned'
   | 'constitution-commit-unexpected-paths'
   | 'constitution-moved'
-  | 'pipeline-moved'
-  | 'entity-named-by-tickets'
-  | 'entities-while-tickets-in-flight'
-  | 'track-gates-moved'
-  | 'track-edits-of-a-normal-track'
-  | 'entities-beside-proto-tracks'
-  | 'track-is-landing';
+  | 'pipeline-moved';
 
 /** An Apply waiting for the Airlock's commit of the constitution before the pipeline is stored. */
 export interface ApplyRequestDocument {
@@ -412,21 +335,6 @@ export interface PipelineCheckDocument {
   readonly reason:        string | null;
 }
 
-/** One entity's part of the record: its pipeline agent session, findings, questions, constitution draft and newest check. */
-export interface PipelineSetupEntityDocument {
-  readonly agentJobId:   string | null;
-  readonly findings:     readonly ResearchFindingDocument[];
-  readonly questions:    readonly SetupQuestionDocument[];
-  readonly constitution: ConstitutionDraftDocument | null;
-  /** `null` until the user first asks for a check of this entity. */
-  readonly check:        PipelineCheckDocument | null;
-}
-
-export interface PipelineSetupTrackDocument {
-  /** `null` until a check of this track's set ran. */
-  readonly check: PipelineCheckDocument | null;
-}
-
 /** The open setup, update or advise record of the pipeline agent. */
 export interface PipelineSetupRecordDocument {
   /** `S1`, `S2`, …: never reused. */
@@ -461,14 +369,6 @@ export interface PipelineSetupRecordDocument {
   readonly applyRequest:               ApplyRequestDocument | null;
   /** `null` until the user first asks for a check. */
   readonly check:                      PipelineCheckDocument | null;
-  /** Absent on a forge without entities; each entity's part by its key. */
-  readonly entities?:                  Readonly<Record<EntityKey, PipelineSetupEntityDocument>>;
-  /** An update or advise opened at an entity: that entity's key; absent at the forge. */
-  readonly openedAtEntity?:            EntityKey;
-  /** An update or advise opened at a proto-track: its epic key; absent at the board or an entity. */
-  readonly openedAtTrack?:             string;
-  /** Each proto-track the draft edited, by its key. */
-  readonly tracks?:                    Readonly<Record<string, PipelineSetupTrackDocument>>;
 }
 
 /** What a view summarises each setup step with, as counts. */
@@ -482,9 +382,6 @@ export interface PipelineSetupSummaryDocument {
   /** The draft edits by the user that are not undone. */
   readonly userEditsKeptCount:            number;
 }
-
-/** The summary of one entity; the user's edits are counted for the whole draft. */
-export type PipelineSetupEntitySummaryDocument = Omit<PipelineSetupSummaryDocument, 'userEditsKeptCount'>;
 
 /** The `##` lines and the top-level `-` items of the constitution's markdown. */
 export interface ConstitutionOutlineDocument {
@@ -503,19 +400,6 @@ export interface ApplyStateDocument extends ApplyRequestDocument {
   readonly ticketIdHoldingMain: string | null;
 }
 
-/** One entity's part of the setup facts. */
-export interface PipelineSetupEntityFactsDocument {
-  readonly summary:              PipelineSetupEntitySummaryDocument;
-  readonly openQuestionCount:    number;
-  /** The state of the entity's pipeline agent job; `null` when none is on the board. */
-  readonly agentJobState:        JobState | null;
-  readonly constitutionMarkdown: string | null;
-  readonly constitutionOutline:  ConstitutionOutlineDocument | null;
-  readonly annotations:          readonly ResolvedSourceAnnotationDocument[];
-  /** The entity's roles whose instruction lists hold its constitution. */
-  readonly readByRoles:          readonly EntityAgentRole[];
-}
-
 /** The open record and what the forge reads around it. */
 export interface BoardPipelineSetupDocument {
   readonly record:               PipelineSetupRecordDocument;
@@ -532,23 +416,11 @@ export interface BoardPipelineSetupDocument {
   /** The roles whose instruction lists hold the constitution. */
   readonly readByRoles:          readonly PipelineAgentRole[];
   readonly applyState:           ApplyStateDocument | null;
-  /** Absent on a forge without entities: each entity of the draft, else of the stored pipeline, by its key. */
-  readonly entities?:            Readonly<Record<EntityKey, PipelineSetupEntityFactsDocument>>;
-  /** Each entity of the draft by its key; empty while the draft holds none. */
-  readonly draftEntities:        Readonly<Record<EntityKey, BoardDraftEntityFactsDocument>>;
   /** The refusal an Apply of the current draft meets now, as the command would answer it; `null` when it would proceed. */
   readonly applyRefusal:         ForgeRefusalDocument | null;
-  /** Each refusal the draft's entities hold, which Continue and Apply wait on; empty while none stands. */
-  readonly entityRefusals:       readonly BoardEntityRefusalDocument[];
 }
 
-export interface PipelineEntityDefinitionDocument {
-  readonly kind:     EntityKind;
-  readonly home:     readonly string[];
-  readonly summary?: string;
-}
-
-/** An edit of what a pipeline and an entity both hold; a `null` value removes what it names. */
+/** An edit of the pipeline's steps; a `null` value removes what it names. */
 export type PipelineStepsDraftEditDocument =
   | { readonly target: 'gate'; readonly name: string; readonly value: PipelineGateDocument | null }
   | { readonly target: 'phase-order'; readonly phase: GatePhase; readonly names: readonly string[] }
@@ -556,18 +428,6 @@ export type PipelineStepsDraftEditDocument =
   | { readonly target: 'prepare-order'; readonly names: readonly string[] }
   | { readonly target: 'review'; readonly value: PipelineReviewDocument | null }
   | { readonly target: 'constitution'; readonly value: PipelineConstitutionDocument | null };
-
-/** An edit inside one entity; a `null` value removes the key. */
-export type EntityDraftEditDocument =
-  | PipelineStepsDraftEditDocument
-  | { readonly target: 'role'; readonly role: EntityAgentRole; readonly value: AgentStepSettingsDocument | null }
-  | { readonly target: 'whitelist'; readonly value: readonly EntityKey[] | null }
-  | { readonly target: 'reach'; readonly value: readonly string[] | null }
-  | { readonly target: 'depends-on'; readonly value: readonly EntityKey[] | null }
-  | { readonly target: 'concurrency'; readonly value: number | null };
-
-/** An edit inside one proto-track's set; a `null` gate value removes the gate from the track. */
-export type TrackDraftEditDocument = Extract<PipelineStepsDraftEditDocument, { readonly target: 'gate' | 'phase-order' }>;
 
 /** One edit of the draft pipeline; a `null` value removes what it names, or writes its default back. */
 export type PipelineDraftEditDocument =
@@ -577,47 +437,7 @@ export type PipelineDraftEditDocument =
   /** The draft's own tool list; a tool named alone is found by forge, and `null` follows the draft's programs again. */
   | { readonly target: 'tools'; readonly value: readonly PipelineToolRequestDocument[] | null }
   | { readonly target: 'approval'; readonly approval: PipelineApproval; readonly value: boolean | null }
-  | { readonly target: 'ticket-writing'; readonly value: TicketWritingRoute | null }
-  | { readonly target: 'entity'; readonly entityKey: EntityKey; readonly value: PipelineEntityDefinitionDocument | null }
-  | { readonly target: 'within-entity'; readonly entityKey: EntityKey; readonly edit: EntityDraftEditDocument }
-  | { readonly target: 'within-track'; readonly epicKey: string; readonly edit: TrackDraftEditDocument };
-
-export type BoardEntityRefusalReason =
-  | 'more-than-one-root'
-  | 'equal-homes'
-  | 'reach-inside-another-home'
-  | 'unknown-whitelist-key'
-  | 'unknown-dependency-key'
-  | 'whitelisted-entity-not-package'
-  | 'whitelisted-package-without-review'
-  | 'dependency-circle';
-
-/** The one gesture that resolves a refusal, as the draft edits it sends. */
-export interface BoardEntityRefusalFixDocument {
-  readonly label: string;
-  readonly edits: readonly PipelineDraftEditDocument[];
-}
-
-/** One refusal of the draft's entities by the validator a stored pipeline must pass. */
-export interface BoardEntityRefusalDocument {
-  readonly reason:     BoardEntityRefusalReason;
-  /** Every entity the refusal names. */
-  readonly entityKeys: readonly EntityKey[];
-  /** The entity whose row shows the refusal. */
-  readonly shownOn:    EntityKey;
-  /** What is wrong, and that Continue and Apply wait until it is fixed; the edit that left it is kept. */
-  readonly sentence:   string;
-  /** `null` when no one gesture resolves it. */
-  readonly fix:        BoardEntityRefusalFixDocument | null;
-}
-
-/** What a view shows of one entity of the draft. */
-export interface BoardDraftEntityFactsDocument {
-  /** The entity's pipeline as it would run, the forge's merge train, approvals and billing joined to its own. */
-  readonly effectivePipeline:   PipelineDefinitionDocument;
-  /** Every entity that consumes this one, directly or through another, in the draft's order. */
-  readonly dependentEntityKeys: readonly EntityKey[];
-}
+  | { readonly target: 'ticket-writing'; readonly value: TicketWritingRoute | null };
 
 export type PipelineNodeKind =
   | 'ticket-creation'
@@ -766,14 +586,6 @@ export type PipelineFlowStage = 'proposal' | 'live' | 'editing';
 
 export type PipelineGateRowsDocument = Readonly<Record<GatePhase, readonly PipelineGateRowDocument[]>>;
 
-/** The flow of one entity's pipeline; its tickets stand on the forge's flow. */
-export interface PipelineEntityFlowDocument {
-  readonly nodes:       readonly PipelineFlowNodeDocument[];
-  readonly edges:       readonly PipelineFlowEdgeDocument[];
-  readonly insertSlots: readonly PipelineInsertSlotDocument[];
-  readonly gateRows:    PipelineGateRowsDocument;
-}
-
 export interface BoardPipelineFlowDocument {
   readonly nodes:             readonly PipelineFlowNodeDocument[];
   readonly edges:             readonly PipelineFlowEdgeDocument[];
@@ -783,8 +595,6 @@ export interface BoardPipelineFlowDocument {
   readonly changeList:        readonly PipelineChangeDocument[];
   readonly ticketIdsInFlight: readonly string[];
   readonly toolbarStage:      PipelineFlowStage;
-  /** Absent on a forge without entities: the flow of each entity, by its key; the flow above is the forge's. */
-  readonly entityFlows?:      Readonly<Record<EntityKey, PipelineEntityFlowDocument>>;
 }
 
 export type GateProfileRunState = 'queued' | 'running' | 'passed' | 'red' | 'cannot-run' | 'timed-out' | 'stopped';
@@ -795,10 +605,6 @@ export type GateCacheReport = 'hit' | 'partial' | 'miss';
 /** The newest profile run of one gate in one phase; a run starts only on the user's press. */
 export interface BoardGateProfileRunDocument {
   readonly profileRunId:        string;
-  /** Only on a run of an entity's gate. */
-  readonly entity?:             EntityKey;
-  /** Only on a run of a proto-track's gate: the track's epic key; absent for the board's gates. */
-  readonly track?:              string;
   readonly gateName:            string;
   readonly phase:               GatePhase;
   readonly state:               GateProfileRunState;
@@ -810,10 +616,6 @@ export interface BoardGateProfileRunDocument {
 
 /** What the newest run of a gate in a phase reported of its cache, a job's gate run or a profile run, whichever ended last. */
 export interface BoardGateCacheMarkDocument {
-  /** Only on a mark of an entity's gate. */
-  readonly entity?:     EntityKey;
-  /** Only on a mark of a proto-track's gate: the track's epic key; absent for the board's gates. */
-  readonly track?:      string;
   readonly gateName:    string;
   readonly phase:       GatePhase;
   readonly cacheReport: GateCacheReport;
@@ -822,10 +624,8 @@ export interface BoardGateCacheMarkDocument {
 /** How a step line ended: `time-bound` when it was stopped at its bound, else as its run was judged. */
 export type PipelineStepEnding = 'passed' | 'failed' | 'time-bound';
 
-/** The newest run of one step line, by entity, step kind, step name and phase, so a slow step can be found and made faster. */
+/** The newest run of one step line, by step kind, step name and phase, so a slow step can be found and made faster. */
 export interface BoardPipelineStepRunTimeDocument {
-  /** Only on a step of an entity's pipeline. */
-  readonly entity?:         EntityKey;
   /** A prepare step, a job's install included, or a gate. */
   readonly stepKind:        'prepare' | 'gate';
   readonly stepName:        string;
@@ -862,22 +662,4 @@ export type BoardPipelineHistoryEntryDocument =
 export interface BoardPipelineChoicesDocument {
   readonly models:  readonly AgentModel[];
   readonly efforts: readonly AgentEffort[];
-}
-
-/** One ticket the product owner gives an entity after the first Apply over entities; the last three are `null` while it waits. */
-export interface EntityAssignmentTicketDocument {
-  readonly ticketId:   string;
-  /** `null` when the board no longer holds the ticket. */
-  readonly title:      string | null;
-  readonly entity:     EntityKey | null;
-  readonly reason:     string | null;
-  readonly assignedBy: 'product-owner' | 'user' | null;
-}
-
-/** The product owner the first Apply over entities started, and each of its tickets. */
-export interface BoardEntityAssignmentDocument {
-  readonly jobId:    string;
-  /** `null` once the job ended. */
-  readonly jobState: JobState | null;
-  readonly tickets:  readonly EntityAssignmentTicketDocument[];
 }

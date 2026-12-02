@@ -86,7 +86,7 @@ describe('the Tracks section', () => {
 describe('a track\'s page', () => {
   function renderPage(board = boardOf()) {
     const controls = fakeControls();
-    controls.render(windowed(routedOnTab('epics', <TrackPage board={board} queuedTicketIds={[]} epicKey="example-checkout" />).element));
+    controls.render(windowed(routedOnTab('epics', <TrackPage board={board} epicKey="example-checkout" />).element));
     return controls;
   }
 
@@ -114,14 +114,14 @@ describe('a track\'s page', () => {
   });
 
   test('a ticket opens over the track\'s page and keeps it, so closing the panel goes back to the page', () => {
-    const opened = routedOnTab('epics', <TrackPage board={boardOf()} queuedTicketIds={[]} epicKey="example-checkout" />, null, [], 'track/example-checkout');
+    const opened = routedOnTab('epics', <TrackPage board={boardOf()} epicKey="example-checkout" />, null, [], 'track/example-checkout');
     fakeControls().render(windowed(opened.element));
     const ticketLink = within(screen.getByRole('table')).getAllByRole('link')[0];
     expect(ticketLink?.getAttribute('href')).toBe(boardHrefOf('epics/track/example-checkout/ticket/226'));
   });
 
   test('a key that names no track says so', () => {
-    fakeControls().render(windowed(routedOnTab('epics', <TrackPage board={boardOf()} queuedTicketIds={[]} epicKey="billing" />).element));
+    fakeControls().render(windowed(routedOnTab('epics', <TrackPage board={boardOf()} epicKey="billing" />).element));
     expect(screen.getByRole('heading', { name: 'No such track' })).toBeDefined();
   });
 });

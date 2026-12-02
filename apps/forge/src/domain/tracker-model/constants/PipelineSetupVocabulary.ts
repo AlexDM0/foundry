@@ -5,7 +5,6 @@ import type {
   ApplyRequestState,
   CheckedGateVerdict,
   ConstitutionSources,
-  EntityChangeRefusalReason,
   GateCandidacy,
   PipelineCheckState,
   PipelineSetupMode,
@@ -15,13 +14,11 @@ import type {
   SetupEditAuthor,
   SetupQuestionStep,
   SetupQuestionSubjectKind,
-  SourceAnnotationKind,
-  TrackChangeRefusalReason
+  SourceAnnotationKind
 } from '../@types/PipelineSetup.ts';
 
-/** The steps in the order the setup walks them; a record walks `entities` only while its step states hold it. */
-
-export const PIPELINE_SETUP_STEPS = ['agent', 'billing', 'research', 'entities', 'constitution', 'design', 'apply'] as const satisfies readonly PipelineSetupStep[];
+/** The steps in the order the setup walks them. */
+export const PIPELINE_SETUP_STEPS = ['agent', 'billing', 'research', 'constitution', 'design', 'apply'] as const satisfies readonly PipelineSetupStep[];
 
 export const PIPELINE_SETUP_STEP_STATES = ['not-started', 'in-progress', 'done', 'needs-recheck'] as const satisfies readonly PipelineSetupStepState[];
 
@@ -29,14 +26,11 @@ export const PIPELINE_BILLING_MODES = ['subscription', 'api'] as const satisfies
 
 export const PIPELINE_SETUP_MODES = ['setup', 'update', 'advise'] as const satisfies readonly PipelineSetupMode[];
 
-export const RESEARCH_FINDING_TOPICS = ['stack', 'scripts', 'conventions', 'continuous-integration', 'note', 'layout'] as const satisfies readonly ResearchFindingTopic[];
+export const RESEARCH_FINDING_TOPICS = ['stack', 'scripts', 'conventions', 'continuous-integration', 'note'] as const satisfies readonly ResearchFindingTopic[];
 
 export const GATE_CANDIDACIES = ['gate', 'not-a-gate', 'unsure'] as const satisfies readonly GateCandidacy[];
 
-export const SETUP_QUESTION_STEPS = ['research', 'entities', 'constitution', 'design'] as const satisfies readonly SetupQuestionStep[];
-
-/** A first setup walks the `entities` step once research found this many stand-alone codebases: several, so monorepo mode can pay off. */
-export const LAYOUT_FINDINGS_PROPOSING_ENTITIES = 2;
+export const SETUP_QUESTION_STEPS = ['research', 'constitution', 'design'] as const satisfies readonly SetupQuestionStep[];
 
 export const SETUP_QUESTION_SUBJECT_KINDS = ['node', 'gate', 'rule', 'finding'] as const satisfies readonly SetupQuestionSubjectKind[];
 
@@ -56,19 +50,7 @@ export const APPLY_REQUEST_REASONS = [
   'constitution-commit-unexpected-paths',
   'constitution-moved',
   'pipeline-moved',
-  'entity-named-by-tickets',
-  'entities-while-tickets-in-flight',
-  'track-gates-moved',
-  'track-edits-of-a-normal-track',
-  'entities-beside-proto-tracks',
-  'track-is-landing',
 ] as const satisfies readonly ApplyRequestReason[];
-
-export const ENTITY_CHANGE_REFUSAL_REASONS = ['entity-named-by-tickets', 'entities-while-tickets-in-flight'] as const satisfies readonly EntityChangeRefusalReason[];
-
-export const TRACK_CHANGE_REFUSAL_REASONS = [
-  'track-gates-moved', 'track-edits-of-a-normal-track', 'entities-beside-proto-tracks', 'track-is-landing'
-] as const satisfies readonly TrackChangeRefusalReason[];
 
 /** A request held for this reason waits for User's `resume --all`; no sweep commits it again by itself. */
 export const INTERRUPTED_APPLY_REASON = 'interrupted' satisfies ApplyRequestReason;

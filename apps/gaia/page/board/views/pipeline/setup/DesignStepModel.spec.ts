@@ -18,7 +18,7 @@ function proposal(): { readonly flow: BoardPipelineFlowDocument; readonly setup:
 
 function edit(changes: Partial<BoardSetupEditDocument> & Pick<BoardSetupEditDocument, 'editId'>): BoardSetupEditDocument {
   return {
-    by: 'agent', field: 'gate:typecheck', summary: 'Example change.', undone: false, batch: null, ...changes,
+    by: 'agent', field: 'gate:typecheck', summary: 'Example change.', undone: false, ...changes,
   };
 }
 
@@ -94,6 +94,6 @@ describe('show on the flow', () => {
 
 describe('Discard proposal', () => {
   test('sends pipeline-draft-discard for the setup', () => {
-    expect(DesignStepModel.discardCommandOf('S1')).toEqual({ boardCommandVersion: 3, kind: 'pipeline-draft-discard', setupId: 'S1' });
+    expect(DesignStepModel.discardCommandOf('S1')).toEqual({ boardCommandVersion: 4, kind: 'pipeline-draft-discard', setupId: 'S1' });
   });
 });

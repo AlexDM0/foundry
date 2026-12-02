@@ -106,7 +106,7 @@ draws Shape → Ticket review: a ticket in review has Shape done and Ticket revi
 A ticket no agent has picked up (the forge offers `ticket-track-set`) shows "Where it lands" in its detail, above Next: the product
 owner's proposal in a dashed box (the proposed track's name and key, its kind, the filer's reason, and "Proposed for #32 too." for
 the other tickets proposing the same key); then Main line | Track; for a track, New track or an open track (a track merging to main
-takes no ticket); a new track's key, name and kind, Track | Proto-track (Proto-track only on a pipeline without entities), and the
+takes no ticket); a new track's key, name and kind, Track | Proto-track, and the
 branch it will get ("Its branch: track-checkout-redesign", the board's namespace kept). Save sends `ticket-track-set`; Make ready,
 while the forge offers `ticket-ready`, sends it and then `ticket-ready`, in that order. In Intake the session's aside carries the same
 choice for every draft at once: Proposed track, an On a track switch that sends one `ticket-track-set` with every draft of the

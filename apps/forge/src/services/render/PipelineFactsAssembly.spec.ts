@@ -1,22 +1,21 @@
 /**
  * The pipeline facts of the board state (`docs/reference/hephaestus-api.md`, "BoardState"): the stored pipeline, the setup facts, the flow
- * with its live occupants, models and efforts, gate cache marks and step run times, and on a forge over entities each entity's flow, setup
- * facts, profile runs and product owner. A forge without entities gets none of those keys; no case runs git.
+ * with its live occupants, models and efforts, gate cache marks and step run times; no case runs git.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { PipelineReading }                     from '../../adapters/pipeline/PipelineFile.ts';
-import type { Draft }                               from '../../domain/tracker-model/@types/Draft.ts';
-import type { GatePhase }                           from '../../domain/tracker-model/@types/GatePhase.ts';
-import type { GateProfileRun, GateProfilesReading } from '../../domain/tracker-model/@types/GateProfile.ts';
+import type { PipelineReading }     from '../../adapters/pipeline/PipelineFile.ts';
+import type { Draft }               from '../../domain/tracker-model/@types/Draft.ts';
+import type { GatePhase }           from '../../domain/tracker-model/@types/GatePhase.ts';
+import type { GateProfilesReading } from '../../domain/tracker-model/@types/GateProfile.ts';
 import type {
   Airlock,
   GateCacheReport,
   GateRunCacheReports,
   Job
 } from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord, LogRecordFieldsOf }               from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { InstructionEntry, Pipeline, PipelineEntity } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { LogRecord, LogRecordFieldsOf } from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { InstructionEntry, Pipeline }   from '../../domain/tracker-model/@types/Pipeline.ts';
 import type {
   MainConstitutionReading,
   PipelineSetup,
@@ -90,7 +89,7 @@ const NO_TEXTS: MainLineTexts = { textOf: () => null, mainConstitution: () => ({
 
 function setupRecordOf(changes: Partial<PipelineSetup> = {}): PipelineSetup {
   return {
-    formatVersion:   4,
+    formatVersion:   5,
     setupId:         'S1',
     mode:            'setup',
     baseContentHash: null,
@@ -652,46 +651,6 @@ describe('the choices, profile runs and history', () => {
       ]);
     });
 
-    test('keep a proto-track\'s profile run and its job\'s gate run off the board\'s gate of the same name, and the board\'s off the track\'s', () => {
-      const boardReading = profilesReadingOf('verify', 'build', 'partial');
-      const boardRuns = boardReading.verdict === 'readable' ? boardReading.profiles.runs : [];
-      const trackRun: GateProfileRun = {
-        profileRunId:        'P2',
-        setupId:             null,
-        track:               'example-proto',
-        phase:               'build',
-        gate:                { name: 'verify', run: 'bun run verify' },
-        gateHash:            'h',
-        prepare:             [],
-        state:               'passed',
-        stopRequested:       false,
-        elapsedMilliseconds: 400,
-        cacheReport:         'hit',
-      };
-      const gateProfilesReading: GateProfilesReading = {
-        verdict:  'readable',
-        profiles: {
-          formatVersion: 1, nextRunNumber: 3, runs: [...boardRuns, trackRun], extra: []
-        },
-      };
-      const trackJobRun: LogRecord = {
-        kind:   'gate-ran',
-        at:     AT,
-        fields: {
-          tree: 'example-tree', outcome: 'passed', cached: false, cacheReports: { phase: 'build', gates: [{ gateName: 'verify', cacheReport: 'miss' }] }, track: 'example-proto'
-        }
-      };
-      const facts = pipelineFactsOf(inputOf({ gateProfilesReading, logRecords: [trackJobRun] }));
-
-      expect(facts.profileRuns.map((run) => [run.profileRunId, run.track])).toEqual([['P1', undefined], ['P2', 'example-proto']]);
-      expect(facts.gateCacheMarks).toEqual([
-        { gateName: 'verify', phase: 'build', cacheReport: 'partial' },
-        {
-          track: 'example-proto', gateName: 'verify', phase: 'build', cacheReport: 'miss'
-        },
-      ]);
-    });
-
     test('mark nothing on a board whose gates never reported', () => {
       const unreported: LogRecord = { kind: 'gate-ran', at: AT, fields: { tree: 'example-tree', outcome: 'passed', cached: false } };
       expect(pipelineFactsOf(inputOf({ logRecords: [unreported], gateProfilesReading: profilesReadingOf('verify', 'build', null) })).gateCacheMarks).toEqual([]);
@@ -706,42 +665,36 @@ describe('the choices, profile runs and history', () => {
     const FIRST_AT = '2026-11-19T09:00:00+01:00';
     const LATER_AT = '2026-11-19T10:00:00+01:00';
 
-    test('serve the newest run of each step, kept apart by entity and by phase, an install step with no phase', () => {
+    test('serve the newest run of each step, kept apart by phase, an install step with no phase', () => {
       const logRecords = [
         stepRanRecordOf(FIRST_AT, {
-          stepKind: 'gate', stepName: 'verify', phase: 'build', entity: 'web', runMilliseconds: 9000, ending: 'failed'
+          stepKind: 'gate', stepName: 'verify', phase: 'build', runMilliseconds: 9000, ending: 'failed'
         }),
         stepRanRecordOf(FIRST_AT, {
-          stepKind: 'gate', stepName: 'verify', phase: 'merge', entity: 'web', runMilliseconds: 7000, ending: 'passed'
+          stepKind: 'gate', stepName: 'verify', phase: 'merge', runMilliseconds: 7000, ending: 'passed'
         }),
         stepRanRecordOf(FIRST_AT, {
-          stepKind: 'gate', stepName: 'verify', phase: 'build', entity: 'api', runMilliseconds: 3000, ending: 'passed'
-        }),
-        stepRanRecordOf(FIRST_AT, {
-          stepKind: 'prepare', stepName: 'install', entity: 'web', runMilliseconds: 61_000, ending: 'passed'
+          stepKind: 'prepare', stepName: 'install', runMilliseconds: 61_000, ending: 'passed'
         }),
         stepRanRecordOf(LATER_AT, {
-          stepKind: 'gate', stepName: 'verify', phase: 'build', entity: 'web', runMilliseconds: 900_000, ending: 'time-bound'
+          stepKind: 'gate', stepName: 'verify', phase: 'build', runMilliseconds: 900_000, ending: 'time-bound'
         }),
       ];
 
       expect(pipelineFactsOf(inputOf({ logRecords })).stepRunTimes).toEqual([
         {
-          entity: 'web', stepKind: 'gate', stepName: 'verify', phase: 'build', runMilliseconds: 900_000, ending: 'time-bound', at: LATER_AT
+          stepKind: 'gate', stepName: 'verify', phase: 'build', runMilliseconds: 900_000, ending: 'time-bound', at: LATER_AT
         },
         {
-          entity: 'web', stepKind: 'gate', stepName: 'verify', phase: 'merge', runMilliseconds: 7000, ending: 'passed', at: FIRST_AT
+          stepKind: 'gate', stepName: 'verify', phase: 'merge', runMilliseconds: 7000, ending: 'passed', at: FIRST_AT
         },
         {
-          entity: 'api', stepKind: 'gate', stepName: 'verify', phase: 'build', runMilliseconds: 3000, ending: 'passed', at: FIRST_AT
-        },
-        {
-          entity: 'web', stepKind: 'prepare', stepName: 'install', runMilliseconds: 61_000, ending: 'passed', at: FIRST_AT
+          stepKind: 'prepare', stepName: 'install', runMilliseconds: 61_000, ending: 'passed', at: FIRST_AT
         },
       ]);
     });
 
-    test('keep a prepare step and a gate of one name apart, and name no entity on a forge without entities', () => {
+    test('keep a prepare step and a gate of one name apart', () => {
       const logRecords = [
         stepRanRecordOf(FIRST_AT, {
           stepKind: 'prepare', stepName: 'build', phase: 'build', runMilliseconds: 20_000, ending: 'passed'
@@ -777,223 +730,5 @@ describe('the choices, profile runs and history', () => {
     expect(history).toHaveLength(PIPELINE_HISTORY_RECORDS_SHOWN);
     expect(history[0]).toEqual(resumed);
     expect(history.some((record) => record.kind === 'pipeline-finding-recorded')).toBe(false);
-  });
-});
-
-describe('a forge over entities', () => {
-  const webEntity: PipelineEntity = {
-    kind:         'app',
-    home:         ['/apps/web'],
-    constitution: { path: '/apps/web/CONSTITUTION.md' },
-    prepare:      [{ name: 'install', run: 'bun install', in: '/' }],
-    gates:        [{ name: 'test', run: 'bun test' }],
-    phases:       { build: ['test'], review: [], merge: ['test'] },
-    review:       { name: 'review' },
-    agents:       { builder: { instructions: [{ kind: 'default-brief', role: 'builder' }] } },
-  };
-  const packageEntity: PipelineEntity = {
-    kind:    'package',
-    home:    ['/packages/ui'],
-    prepare: [],
-    gates:   [{ name: 'test', run: 'bun run test' }],
-    phases:  { build: ['test'], review: [], merge: [] },
-    review:  { name: 'review' },
-  };
-  const entityPipeline: Pipeline = {
-    ...MINIMAL_PIPELINE,
-    agents:   { productOwner: { instructions: [{ kind: 'constitution' }] } },
-    entities: { web: webEntity, ui: packageEntity },
-  };
-  const readable = (pipeline: Pipeline): PipelineReading => ({ verdict: 'readable', pipeline });
-
-  test('an update over entities lists no forge constitution, which a forge over entities does not have', () => {
-    const record = setupRecordOf({
-      mode:         'update',
-      draft:        entityPipeline,
-      constitution: {
-        markdown: '', annotations: [], draftedFrom: { contributing: true, research: true, installedDefault: false }, baseBlob: null, revision: 0
-      },
-    });
-    const facts = pipelineFactsOf(inputOf({ pipelineReading: readable(entityPipeline), pipelineSetupReading: { verdict: 'readable', setup: record } }));
-    expect(facts.pipelineFlow?.changeList).toEqual([]);
-  });
-
-  test('a forge without entities gets no entity key in its setup, flow or profile facts', () => {
-    const facts = pipelineFactsOf(inputOf({ pipelineSetupReading: { verdict: 'readable', setup: setupRecordOf({ draft: FULL_PIPELINE }) } }));
-
-    expect(Object.hasOwn(facts.pipelineSetup ?? {}, 'entities')).toBe(false);
-    expect(Object.hasOwn(facts.pipelineFlow ?? {}, 'entityFlows')).toBe(false);
-  });
-
-  test('the forge\'s flow draws no gate, and each entity\'s flow draws its own gates and prepare steps', () => {
-    const flow = pipelineFactsOf(inputOf({ pipelineReading: readable(entityPipeline) })).pipelineFlow;
-
-    expect(flow?.nodes.some((node) => node.nodeKind === 'gates')).toBe(false);
-    expect(Object.keys(flow?.entityFlows ?? {})).toEqual(['web', 'ui']);
-    expect(flow?.entityFlows?.['web']?.gateRows.merge.map((row) => [row.rowKind, row.name])).toEqual([['prepare', 'install'], ['gate', 'test']]);
-    expect(flow?.entityFlows?.['ui']?.gateRows.merge).toEqual([]);
-    expect(flow?.entityFlows?.['web']?.nodes.find((node) => node.nodeKind === 'review')?.mark).toBe('unchanged');
-  });
-
-  test('an edit marks an entity\'s gate against the applied entity, and an entity the stored pipeline lacks as new', () => {
-    const draft: Pipeline = {
-      ...entityPipeline,
-      entities: {
-        web:  { ...webEntity, gates: [...webEntity.gates, { name: 'lint', run: 'bun run lint' }], phases: { ...webEntity.phases, build: ['test', 'lint'] } },
-        ui:   packageEntity,
-        docs: { ...packageEntity, home: ['/packages/docs'] },
-      },
-    };
-    const record = setupRecordOf({ mode: 'update', draft });
-    const flows = pipelineFactsOf(inputOf({ pipelineReading: readable(entityPipeline), pipelineSetupReading: { verdict: 'readable', setup: record } })).pipelineFlow?.entityFlows;
-    const buildChipsOf = (entityKey: string) => flows?.[entityKey]?.nodes.find((node) => node.nodeId === 'gates-build')?.gateChips;
-
-    expect(buildChipsOf('web')).toEqual([{ gateName: 'test', mark: 'unchanged' }, { gateName: 'lint', mark: 'new' }]);
-    expect(buildChipsOf('ui')).toEqual([{ gateName: 'test', mark: 'unchanged' }]);
-    expect(buildChipsOf('docs')).toEqual([{ gateName: 'test', mark: 'new' }]);
-  });
-
-  test('each entity\'s setup facts come from its part of the record, read by its own roles, and its questions mark its own flow', () => {
-    const record = setupRecordOf({
-      draft:    entityPipeline,
-      entities: {
-        web: {
-          agentJobId: 'J5',
-          findings:   [{
-            findingId: 'F1', topic: 'stack', label: 'Bun', value: null, sourcePaths: [], script: null, needsRecheck: false
-          }],
-          questions:    [questionOf('Q1', { kind: 'gate', reference: 'test' })],
-          constitution: {
-            markdown: CONSTITUTION_MARKDOWN, annotations: [], draftedFrom: { contributing: false, research: true, installedDefault: false }, baseBlob: null, revision: 1,
-          },
-        },
-        api: {
-          agentJobId: null, findings: [], questions: [], constitution: null
-        },
-      },
-    });
-    const facts = pipelineFactsOf(inputOf({ pipelineSetupReading: { verdict: 'readable', setup: record } }, {
-      jobs: [jobFixture({
-        id: 'J5', kind: 'pipeline-agent', role: 'pipeline-agent', target: null
-      })],
-    }));
-    const entities = facts.pipelineSetup?.entities;
-
-    expect(Object.keys(entities ?? {})).toEqual(['web', 'ui', 'api']);
-    expect(entities?.['web']).toMatchObject({
-      summary: {
-        stackItemCount: 1, scriptCount: 0, answeredResearchQuestionCount: 0, prepareStepCount: 1, gateCountByPhase: { build: 1, review: 0, merge: 1 },
-      },
-      openQuestionCount:    1,
-      agentJobState:        'running',
-      constitutionMarkdown: CONSTITUTION_MARKDOWN,
-      constitutionOutline:  { sectionCount: 2, ruleCount: 3 },
-      readByRoles:          ['reviewer', 'reReviewer', 'conflictReReviewer'],
-    });
-    expect(entities?.['api']).toMatchObject({
-      openQuestionCount: 0, agentJobState: null, constitutionMarkdown: null, summary: { prepareStepCount: 0 }
-    });
-    expect(facts.pipelineSetup?.openQuestionCount).toBe(0);
-    expect(facts.pipelineFlow?.entityFlows?.['web']?.nodes.find((node) => node.nodeId === 'gates-build')?.questionIds).toEqual(['Q1']);
-    expect(facts.pipelineFlow?.entityFlows?.['ui']?.nodes.find((node) => node.nodeId === 'gates-build')?.questionIds).toEqual([]);
-  });
-
-  test('profile runs and cache marks are kept by entity, gate and phase', () => {
-    const runOf = (profileRunId: string, entity: string, cacheReport: GateCacheReport): GateProfileRun => ({
-      profileRunId,
-      setupId:             null,
-      entity,
-      phase:               'build',
-      gate:                { name: 'test', run: 'bun test', in: `/apps/${entity}` },
-      gateHash:            'h',
-      prepare:             [],
-      state:               'passed',
-      stopRequested:       false,
-      elapsedMilliseconds: 400,
-      cacheReport,
-    });
-    const gateProfilesReading: GateProfilesReading = {
-      verdict:  'readable',
-      profiles: {
-        formatVersion: 1, nextRunNumber: 3, runs: [runOf('P1', 'web', 'hit'), runOf('P2', 'ui', 'miss')], extra: []
-      },
-    };
-    const profiled: LogRecord = {
-      kind:         'gate-profiled',
-      at:           AT,
-      profileRunId: 'P2',
-      fields:       {
-        gateName: 'test', phase: 'build', state: 'passed', elapsedMilliseconds: 400
-      },
-    };
-    const facts = pipelineFactsOf(inputOf({ gateProfilesReading, logRecords: [profiled] }));
-
-    expect(facts.profileRuns.map((run) => [run.profileRunId, run.entity, run.gateName, run.phase])).toEqual([['P1', 'web', 'test', 'build'], ['P2', 'ui', 'test', 'build']]);
-    expect(facts.gateCacheMarks).toEqual([
-      {
-        entity: 'web', gateName: 'test', phase: 'build', cacheReport: 'hit'
-      },
-      {
-        entity: 'ui', gateName: 'test', phase: 'build', cacheReport: 'miss'
-      },
-    ]);
-  });
-});
-
-describe('the product owner\'s entity assignment after the first Apply over entities', () => {
-  const productOwner = jobFixture({
-    id: 'J12', kind: 'product-owner', role: 'product-owner', target: null, state: 'running'
-  });
-  const assigningLaunch: LogRecord = {
-    kind:   'job-launched',
-    at:     '2026-11-17T09:00:00+01:00',
-    jobId:  'J12',
-    fields: {
-      kind:             'product-owner',
-      role:             'product-owner',
-      ticketIds:        [],
-      attempt:          1,
-      target:           null,
-      parentJobId:      null,
-      intakeText:       'Give them an entity.',
-      entitiesToAssign: ['021', '022', '023'],
-    },
-  };
-  const assigned = (ticketId: string, entity: string, reason: string, at: string): LogRecord => ({
-    kind: 'entity-assigned', at, ticketId, fields: { entity, reason, by: 'product-owner' }
-  });
-
-  test('shows the job\'s state and each ticket in the launch\'s order, with its entity and the reason of its newest assignment since the launch', () => {
-    const facts = pipelineFactsOf(inputOf({}, {
-      jobs:       [productOwner],
-      tickets:    [ticketFixture({ id: '021', title: 'Show stock levels' }), ticketFixture({ id: '022', title: 'Add a refund button' })],
-      logRecords: [
-        assigned('022', 'root', 'Assigned before the Apply.', '2026-11-17T08:00:00+01:00'),
-        assigningLaunch,
-        assigned('021', 'admin', 'Touches apps/admin/.', '2026-11-17T09:01:00+01:00'),
-        assigned('021', 'web', 'Touches apps/web/app/product/.', '2026-11-17T09:02:00+01:00'),
-      ],
-    }));
-
-    expect(facts.entityAssignment).toEqual({
-      jobId:    'J12',
-      jobState: 'running',
-      tickets:  [
-        {
-          ticketId: '021', title: 'Show stock levels', entity: 'web', reason: 'Touches apps/web/app/product/.', assignedBy: 'product-owner'
-        },
-        {
-          ticketId: '022', title: 'Add a refund button', entity: null, reason: null, assignedBy: null
-        },
-        {
-          ticketId: '023', title: null, entity: null, reason: null, assignedBy: null
-        },
-      ],
-    });
-  });
-
-  test('reads its job as ended once the job left the board, and a board that never launched one gets no key', () => {
-    expect(pipelineFactsOf(inputOf({}, { logRecords: [assigningLaunch] })).entityAssignment?.jobState).toBeNull();
-    expect('entityAssignment' in pipelineFactsOf(inputOf({}, { jobs: [productOwner], logRecords: [launchedRecordOf(productOwner, AT)] }))).toBe(false);
   });
 });

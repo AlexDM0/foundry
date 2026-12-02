@@ -16,6 +16,4 @@ export type DraftFileProblem =
   | FieldProblem<'claim-malformed', 'claim'>
   | FieldProblem<'notes-malformed', 'notes'>
   | FieldProblem<'questions-malformed', 'questions'>
-  | StoredFileProblem<'item-numbers-below-first'> & { readonly firstItemNumber: number }
-  | FieldProblem<'entity-not-an-entity-key', 'entity'>
-  | FieldProblem<'crosses-malformed', 'crosses'>;
+  | StoredFileProblem<'item-numbers-below-first'> & { readonly firstItemNumber: number };

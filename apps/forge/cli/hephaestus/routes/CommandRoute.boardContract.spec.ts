@@ -167,7 +167,7 @@ describeWhenGitIsRecorded('the board commands of the contract', () => {
     expect(progressText()).toBe(progressBefore);
   });
 
-  test('a typed draft edit inside an entity lands, a role edit keeps its document reading rules, and an edit written as a field string is malformed', async () => {
+  test('a typed draft edit lands, a role edit keeps its document reading rules, and an edit written as a field string is malformed', async () => {
     const agent = { vendor: fakeAgentAdapter().vendor, program: { pinned: process.execPath } };
     const startBody: ForgeBoardCommand = {
       kind: 'pipeline-setup-start', agent, billing: { mode: 'subscription' }, replacesUnreadablePipeline: false
@@ -179,20 +179,19 @@ describeWhenGitIsRecorded('the board commands of the contract', () => {
       setupId:       'S1',
       draftRevision: 0,
       edits:         [
-        { target: 'entity', entityKey: 'web', value: { kind: 'root', home: ['/'] } },
-        { target: 'within-entity', entityKey: 'web', edit: { target: 'concurrency', value: 2 } },
+        { target: 'review', value: { name: 'Example review' } },
         { target: 'role', role: 'reviewer', value: { effort: 'high', documents: { plan: 'always' } } },
       ],
     };
 
     expect(await answerOf(typedEdit)).toEqual({ status: 200, body: { controlVersion: 3, outcome: 'done', result: expect.anything() } });
-    expect(storedSetup().draft?.entities?.['web']?.concurrency).toBe(2);
+    expect(storedSetup().draft?.review).toEqual({ name: 'Example review' });
     expect(storedSetup().draft?.agents?.reviewer).toEqual({ effort: 'high', documents: { plan: 'always' } });
     const fieldStringEdit = {
-      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 1, edits: [{ field: 'entity:web/concurrency', value: 3 }]
+      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 1, edits: [{ field: 'review', value: null }]
     };
     expect(await answerOf(fieldStringEdit)).toEqual(MALFORMED_ANSWER);
-    expect(storedSetup().draft?.entities?.['web']?.concurrency).toBe(2);
+    expect(storedSetup().draft?.review).toEqual({ name: 'Example review' });
   });
 
   test('a ticket document comment whose anchor holds a key it does not name answers 400 malformed-body and writes nothing', async () => {

@@ -1,14 +1,12 @@
 /**
  * The board's pipeline facts mapped into the contract's board document: the stored pipeline, the open setup record, the flow, the gates'
- * runs, the history and the entity assignment. A log record of a kind the contract does not declare maps to no history entry.
+ * runs and the history. A log record of a kind the contract does not declare maps to no history entry.
  */
 import type {
   AgentPairDocument,
   AgentStepSettingsDocument,
   ApplyRequestDocument,
   BoardAppliedPipelineDocument,
-  BoardDraftEntityFactsDocument,
-  BoardEntityAssignmentDocument,
   BoardGateCacheMarkDocument,
   BoardGateProfileRunDocument,
   BoardPipelineChoicesDocument,
@@ -16,27 +14,21 @@ import type {
   BoardPipelineHistoryEntryDocument,
   BoardPipelineSetupDocument,
   BoardPipelineStepRunTimeDocument,
-  BoardPipelineTrackLevelDocument,
   ConstitutionDraftDocument,
   InstructionEntryDocument,
   PipelineAirlockDocument,
   PipelineBillingDocument,
   PipelineCheckDocument,
   PipelineDefinitionDocument,
-  PipelineEntityDocument,
-  PipelineEntityFlowDocument,
   PipelineFlowEdgeDocument,
   PipelineFlowNodeDocument,
   PipelineGateDocument,
   PipelineGateRowsDocument,
   PipelinePhaseOrdersDocument,
   PipelineReviewDocument,
-  PipelineSetupEntityDocument,
-  PipelineSetupEntityFactsDocument,
   PipelineSetupRecordDocument,
   PipelineSetupSummaryDocument,
   PipelineStepDocument,
-  PipelineTrackGatesDocument,
   ResearchFindingDocument,
   ResolvedSourceAnnotationDocument,
   SetupQuestionDocument,
@@ -48,38 +40,31 @@ import type { DraftAnswer } from '../../../domain/tracker-model/@types/Draft.ts'
 import type { GatePhase }   from '../../../domain/tracker-model/@types/GatePhase.ts';
 import type { LogRecord }   from '../../../domain/tracker-model/@types/LogRecord.ts';
 import {
-  ENTITY_AGENT_ROLES,
   PIPELINE_AGENT_ROLES,
   type AgentStepSettings,
   type InstructionEntry,
   type Pipeline,
   type PipelineAirlock,
   type PipelineBilling,
-  type PipelineEntity,
   type PipelineGate,
   type PipelinePhaseOrders,
   type PipelineReview,
-  type PipelineStep,
-  type PipelineTrackGates
+  type PipelineStep
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type {
   AppliedPipelineFacts,
   ApplyRefusalFacts,
   ApplyStateFacts,
-  EntityAssignmentFacts,
   GateCacheMarkFacts,
   GateProfileRunFacts,
   PipelineChoices,
-  PipelineEntityFlowFacts,
   PipelineFlowEdge,
   PipelineFlowFacts,
   PipelineFlowNode,
   PipelineGateRow,
-  PipelineSetupEntityFacts,
   PipelineSetupFacts,
   PipelineSetupSummary,
   PipelineStepRunTimeFacts,
-  PipelineTrackLevelFacts,
   ResolvedSourceAnnotation
 } from '../../../domain/tracker-model/@types/PipelineFacts.ts';
 import type {
@@ -87,20 +72,16 @@ import type {
   ConstitutionDraft,
   PipelineCheck,
   PipelineSetup,
-  PipelineSetupEntity,
   ResearchFinding,
   SetupQuestion,
   SourceAnnotation
 } from '../../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { AgentPair }                from '../../../domain/tracker-model/@types/Ticket.ts';
-import { EntityOwnershipUtil }           from '../../../domain/tracker-model/utils/EntityOwnershipUtil.ts';
-import { PipelineUtil }                  from '../../../domain/tracker-model/utils/PipelineUtil.ts';
-import type { ToolFacts }                from '../../../shared/@types/AgentFacts.ts';
-import { OperationRefusal }              from '../../../shared/OperationRefusal.ts';
-import { PipelineProblemWording }        from '../../pipeline/PipelineProblemWording.ts';
-import { RefusalDocumentUtil }           from '../../utils/RefusalDocumentUtil.ts';
-import { BoardAgentMappingUtil }         from './BoardAgentMappingUtil.ts';
-import { BoardEntityRefusalMappingUtil } from './BoardEntityRefusalMappingUtil.ts';
+import type { AgentPair }         from '../../../domain/tracker-model/@types/Ticket.ts';
+import type { ToolFacts }         from '../../../shared/@types/AgentFacts.ts';
+import { OperationRefusal }       from '../../../shared/OperationRefusal.ts';
+import { PipelineProblemWording } from '../../pipeline/PipelineProblemWording.ts';
+import { RefusalDocumentUtil }    from '../../utils/RefusalDocumentUtil.ts';
+import { BoardAgentMappingUtil }  from './BoardAgentMappingUtil.ts';
 
 function stepOf(step: PipelineStep): PipelineStepDocument {
   return { name: step.name, run: step.run, ...(step.in === undefined ? {} : { in: step.in }) };
@@ -176,28 +157,6 @@ function billingOf(billing: PipelineBilling): PipelineBillingDocument {
   return { mode: 'api', ...(billing.maxBudgetUsd === undefined ? {} : { maxBudgetUsd: billing.maxBudgetUsd }) };
 }
 
-function entityOf(entity: PipelineEntity): PipelineEntityDocument {
-  return {
-    kind:    entity.kind,
-    home:    [...entity.home],
-    ...(entity.summary === undefined ? {} : { summary: entity.summary }),
-    ...(entity.constitution === undefined ? {} : { constitution: { path: entity.constitution.path } }),
-    prepare: entity.prepare.map(stepOf),
-    gates:   entity.gates.map(gateOf),
-    phases:  phasesOf(entity.phases),
-    ...(entity.review === undefined ? {} : { review: reviewOf(entity.review) }),
-    ...(entity.agents === undefined ? {} : { agents: agentsOf(entity.agents, ENTITY_AGENT_ROLES) }),
-    ...(entity.whitelist === undefined ? {} : { whitelist: [...entity.whitelist] }),
-    ...(entity.reach === undefined ? {} : { reach: [...entity.reach] }),
-    ...(entity.dependsOn === undefined ? {} : { dependsOn: [...entity.dependsOn] }),
-    ...(entity.concurrency === undefined ? {} : { concurrency: entity.concurrency }),
-  };
-}
-
-function byEntityOf<Value, Mapped>(byEntity: Readonly<Record<string, Value>>, map: (value: Value) => Mapped): Record<string, Mapped> {
-  return Object.fromEntries(Object.entries(byEntity).map(([entityKey, value]) => [entityKey, map(value)]));
-}
-
 function pipelineDefinitionOf(pipeline: Pipeline): PipelineDefinitionDocument {
   const { approvals } = pipeline;
   return {
@@ -219,34 +178,11 @@ function pipelineDefinitionOf(pipeline: Pipeline): PipelineDefinitionDocument {
     }),
     ...(pipeline.billing === undefined ? {} : { billing: billingOf(pipeline.billing) }),
     ...(pipeline.reach === undefined ? {} : { reach: [...pipeline.reach] }),
-    ...(pipeline.entities === undefined ? {} : { entities: byEntityOf(pipeline.entities, entityOf) }),
     ...(pipeline.assistant === undefined ? {} : { assistant: pipeline.assistant }),
     ...(pipeline.ticketWriting === undefined ? {} : { ticketWriting: pipeline.ticketWriting }),
     ...(pipeline.agent === undefined ? {} : { agent: BoardAgentMappingUtil.pipelineAgentOf(pipeline.agent) }),
     ...(pipeline.tools === undefined ? {} : { tools: pipeline.tools.map(BoardAgentMappingUtil.pipelineToolOf) }),
-    ...(pipeline.tracks === undefined ? {} : { tracks: byEntityOf(pipeline.tracks, trackGatesOf) }),
   };
-}
-
-function trackGatesOf(trackGates: PipelineTrackGates): PipelineTrackGatesDocument {
-  return { gates: trackGates.gates.map(gateOf), phases: phasesOf(trackGates.phases) };
-}
-
-function trackLevelOf(level: PipelineTrackLevelFacts): BoardPipelineTrackLevelDocument {
-  return {
-    epicKey:           level.epicKey,
-    title:             level.title,
-    gates:             trackGatesOf(level.gates),
-    inFlightTicketIds: [...level.inFlightTicketIds],
-  };
-}
-
-/** Each entity's pipeline as it runs, the forge's merge train, approvals and billing joined to its own; empty without entities. */
-function entityPipelinesOf(pipeline: Pipeline): Record<string, PipelineDefinitionDocument> {
-  return Object.fromEntries(Object.keys(pipeline.entities ?? {}).flatMap((entityKey) => {
-    const entityPipeline = PipelineUtil.pipelineOfEntity(pipeline, entityKey);
-    return entityPipeline === null ? [] : [[entityKey, pipelineDefinitionOf(entityPipeline)] as const];
-  }));
 }
 
 function appliedPipelineOf(applied: AppliedPipelineFacts): BoardAppliedPipelineDocument {
@@ -269,8 +205,6 @@ function appliedPipelineOf(applied: AppliedPipelineFacts): BoardAppliedPipelineD
           appliedBy:          applied.application.appliedBy,
           constitutionCommit: applied.application.constitutionCommit,
         },
-        entityPipelines: entityPipelinesOf(applied.pipeline),
-        trackLevels:     applied.trackLevels.map(trackLevelOf),
       };
   }
 }
@@ -363,16 +297,6 @@ function applyRequestOf(applyRequest: ApplyRequest): ApplyRequestDocument {
   };
 }
 
-function setupEntityOf(entity: PipelineSetupEntity): PipelineSetupEntityDocument {
-  return {
-    agentJobId:   entity.agentJobId,
-    findings:     entity.findings.map(findingOf),
-    questions:    entity.questions.map(setupQuestionOf),
-    constitution: constitutionDraftOf(entity.constitution),
-    check:        checkOf(entity.check),
-  };
-}
-
 function setupRecordOf(record: PipelineSetup, tools: readonly ToolFacts[]): PipelineSetupRecordDocument {
   const { stepStates } = record;
   return {
@@ -386,7 +310,6 @@ function setupRecordOf(record: PipelineSetup, tools: readonly ToolFacts[]): Pipe
       constitution: stepStates.constitution,
       design:       stepStates.design,
       apply:        stepStates.apply,
-      ...(stepStates.entities === undefined ? {} : { entities: stepStates.entities }),
     },
     currentStep:     record.currentStep,
     billing:         record.billing === null ? null : billingOf(record.billing),
@@ -406,15 +329,10 @@ function setupRecordOf(record: PipelineSetup, tools: readonly ToolFacts[]): Pipe
       field:   edit.field,
       summary: edit.summary,
       undone:  edit.undone,
-      ...(edit.batch === undefined ? {} : { batch: edit.batch }),
     })),
     replacesUnreadablePipeline: record.replacesUnreadablePipeline,
     applyRequest:               record.applyRequest === null ? null : applyRequestOf(record.applyRequest),
     check:                      checkOf(record.check),
-    ...(record.entities === undefined ? {} : { entities: byEntityOf(record.entities, setupEntityOf) }),
-    ...(record.openedAtEntity === undefined ? {} : { openedAtEntity: record.openedAtEntity }),
-    ...(record.openedAtTrack === undefined ? {} : { openedAtTrack: record.openedAtTrack }),
-    ...(record.tracks === undefined ? {} : { tracks: byEntityOf(record.tracks, (track) => ({ check: checkOf(track.check) })) }),
   };
 }
 
@@ -432,34 +350,9 @@ function outlineOf(outline: PipelineSetupFacts['constitutionOutline']): BoardPip
   return outline === null ? null : { sectionCount: outline.sectionCount, ruleCount: outline.ruleCount };
 }
 
-function setupEntityFactsOf(facts: PipelineSetupEntityFacts): PipelineSetupEntityFactsDocument {
-  return {
-    summary:              setupSummaryOf(facts.summary),
-    openQuestionCount:    facts.openQuestionCount,
-    agentJobState:        facts.agentJobState,
-    constitutionMarkdown: facts.constitutionMarkdown,
-    constitutionOutline:  outlineOf(facts.constitutionOutline),
-    annotations:          facts.annotations.map(resolvedAnnotationOf),
-    readByRoles:          [...facts.readByRoles],
-  };
-}
-
 function applyStateOf(applyState: ApplyStateFacts | null): BoardPipelineSetupDocument['applyState'] {
   if (applyState === null) return null;
   return { ...applyRequestOf(applyState), blockingFiles: [...applyState.blockingFiles], ticketIdHoldingMain: applyState.ticketIdHoldingMain };
-}
-
-/** Each entity of the draft with the pipeline it would run and every entity that consumes it, which a crossing or a fold shows. */
-function draftEntitiesOf(draft: Pipeline | null): Record<string, BoardDraftEntityFactsDocument> {
-  const entities = draft?.entities;
-  if (draft === null || entities === undefined) return {};
-  return Object.fromEntries(Object.keys(entities).flatMap((entityKey) => {
-    const effectivePipeline = PipelineUtil.pipelineOfEntity(draft, entityKey);
-    return effectivePipeline === null ? [] : [[entityKey, {
-      effectivePipeline:   pipelineDefinitionOf(effectivePipeline),
-      dependentEntityKeys: EntityOwnershipUtil.dependentsOf(entities, [entityKey]),
-    }] as const];
-  }));
 }
 
 /** Worded as the command answers it: the Board's refusal, or main's constitution that git could not read. */
@@ -482,10 +375,7 @@ function pipelineSetupOf(setup: PipelineSetupFacts | null, tools: readonly ToolF
     annotations:          setup.annotations.map(resolvedAnnotationOf),
     readByRoles:          [...setup.readByRoles],
     applyState:           applyStateOf(setup.applyState),
-    draftEntities:        draftEntitiesOf(setup.record.draft),
     applyRefusal:         applyRefusalOf(setup.applyRefusal),
-    entityRefusals:       BoardEntityRefusalMappingUtil.entityRefusalsOf(setup.record.setupId, setup.record.draft),
-    ...(setup.entities === undefined ? {} : { entities: byEntityOf(setup.entities, setupEntityFactsOf) }),
   };
 }
 
@@ -538,34 +428,25 @@ function gateRowsOf(gateRows: Readonly<Record<GatePhase, readonly PipelineGateRo
   })));
 }
 
-function entityFlowOf(flow: PipelineEntityFlowFacts): PipelineEntityFlowDocument {
+function pipelineFlowOf(flow: PipelineFlowFacts | null): BoardPipelineFlowDocument | null {
+  if (flow === null) return null;
   return {
     nodes:       flow.nodes.map(flowNodeOf),
     edges:       flow.edges.map(flowEdgeOf),
     insertSlots: flow.insertSlots.map((slot) => ({ slotId: slot.slotId, after: slot.after, offeredSteps: [...slot.offeredSteps] })),
     gateRows:    gateRowsOf(flow.gateRows),
-  };
-}
-
-function pipelineFlowOf(flow: PipelineFlowFacts | null): BoardPipelineFlowDocument | null {
-  if (flow === null) return null;
-  return {
-    ...entityFlowOf(flow),
-    occupants: flow.occupants.map((occupant) => ({
+    occupants:   flow.occupants.map((occupant) => ({
       occupantKind: occupant.occupantKind, occupantId: occupant.occupantId, nodeId: occupant.nodeId, jobId: occupant.jobId, since: occupant.since
     })),
     changeList:        flow.changeList.map((change) => ({ field: change.field, changeKind: change.changeKind, editId: change.editId })),
     ticketIdsInFlight: [...flow.ticketIdsInFlight],
     toolbarStage:      flow.toolbarStage,
-    ...(flow.entityFlows === undefined ? {} : { entityFlows: byEntityOf(flow.entityFlows, entityFlowOf) }),
   };
 }
 
 function profileRunOf(run: GateProfileRunFacts): BoardGateProfileRunDocument {
   return {
     profileRunId:        run.profileRunId,
-    ...(run.entity === undefined ? {} : { entity: run.entity }),
-    ...(run.track === undefined ? {} : { track: run.track }),
     gateName:            run.gateName,
     phase:               run.phase,
     state:               run.state,
@@ -576,8 +457,6 @@ function profileRunOf(run: GateProfileRunFacts): BoardGateProfileRunDocument {
 
 function gateCacheMarkOf(mark: GateCacheMarkFacts): BoardGateCacheMarkDocument {
   return {
-    ...(mark.entity === undefined ? {} : { entity: mark.entity }),
-    ...(mark.track === undefined ? {} : { track: mark.track }),
     gateName:    mark.gateName,
     phase:       mark.phase,
     cacheReport: mark.cacheReport,
@@ -586,7 +465,6 @@ function gateCacheMarkOf(mark: GateCacheMarkFacts): BoardGateCacheMarkDocument {
 
 function stepRunTimeOf(runTime: PipelineStepRunTimeFacts): BoardPipelineStepRunTimeDocument {
   return {
-    ...(runTime.entity === undefined ? {} : { entity: runTime.entity }),
     stepKind:        runTime.stepKind,
     stepName:        runTime.stepName,
     ...(runTime.phase === undefined ? {} : { phase: runTime.phase }),
@@ -641,17 +519,6 @@ function pipelineChoicesOf(choices: PipelineChoices): BoardPipelineChoicesDocume
   return { models: [...choices.models], efforts: [...choices.efforts] };
 }
 
-function entityAssignmentOf(assignment: EntityAssignmentFacts | undefined): BoardEntityAssignmentDocument | null {
-  if (assignment === undefined) return null;
-  return {
-    jobId:    assignment.jobId,
-    jobState: assignment.jobState,
-    tickets:  assignment.tickets.map((ticket) => ({
-      ticketId: ticket.ticketId, title: ticket.title, entity: ticket.entity, reason: ticket.reason, assignedBy: ticket.assignedBy
-    })),
-  };
-}
-
 export const BoardPipelineMappingUtil = Object.freeze({
   pipelineDefinitionOf,
   instructionEntryOf,
@@ -664,5 +531,4 @@ export const BoardPipelineMappingUtil = Object.freeze({
   pipelineHistoryOf,
   pipelineChoicesOf,
   agentPairOf,
-  entityAssignmentOf,
 });

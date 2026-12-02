@@ -27,7 +27,7 @@ const CARDS = billingCardsOf(AGENT_FACTS, setupRecordOf('A0b-at-billing'));
 const UNCAPPED_KEY_CARDS: readonly BillingCard[] = CARDS.map((card) => ({ ...card, capsEachLaunch: false }));
 
 const CONTINUE = {
-  boardCommandVersion: 3, kind: 'pipeline-setup-step', setupId: 'S1', step: 'billing', move: 'continue'
+  boardCommandVersion: 4, kind: 'pipeline-setup-step', setupId: 'S1', step: 'billing', move: 'continue'
 } as const;
 
 describe('the cards', () => {
@@ -96,17 +96,17 @@ describe('the commands', () => {
     const record = setupRecordOf('A0b-running');
     expect(billingChangeCommandOf(record, { mode: 'subscription', capText: '' }, CARDS)).toBeNull();
     expect(billingChangeCommandOf(record, { mode: 'api', capText: '8' }, CARDS)).toEqual({
-      boardCommandVersion: 3, kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'api', maximumBudgetDollars: 8 }
+      boardCommandVersion: 4, kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'api', maximumBudgetDollars: 8 }
     });
     expect(billingChangeCommandOf(setupRecordOf('A0b-at-billing'), { mode: 'subscription', capText: '' }, CARDS)).toEqual({
-      boardCommandVersion: 3, kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'subscription' }
+      boardCommandVersion: 4, kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'subscription' }
     });
   });
 
   test('Continue at billing saves a choice the record does not hold first, and only continues when it holds it', () => {
     expect(continueCommandsOf(setupRecordOf('A0b-at-billing'), { mode: 'subscription', capText: '' }, CARDS)).toEqual([
       {
-        boardCommandVersion: 3, kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'subscription' }
+        boardCommandVersion: 4, kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'subscription' }
       },
       CONTINUE,
     ]);

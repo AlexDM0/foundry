@@ -1,6 +1,6 @@
 /**
  * How a pipeline has its tickets written: an absent `ticketWriting` is today's one ticket and absent approvals are on, the builder and
- * reviewer read their defaults unless set (the reviewer always the spec), and on a forge with entities the rule is the ticket's entity's.
+ * reviewer read their defaults unless set (the reviewer always the spec).
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -67,15 +67,4 @@ describe('documentReadingRuleOf', () => {
     expect(documentReadingRuleOf(pipeline, 'conflictReReviewer', 'plan')).toBe('never');
   });
 
-  test('on a forge with entities reads the rule of the ticket\'s entity', () => {
-    const pipeline = pipelineWith({
-      entities: {
-        shop: {
-          kind: 'app', home: ['/apps/shop'], prepare: [], gates: [], phases: { build: [], review: [], merge: [] }, agents: { builder: READS_NO_PLAN }
-        },
-      },
-    });
-    expect(documentReadingRuleOf(pipeline, 'builder', 'plan', 'shop')).toBe('never');
-    expect(documentReadingRuleOf(pipeline, 'builder', 'plan')).toBe('always');
-  });
 });

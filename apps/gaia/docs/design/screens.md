@@ -766,9 +766,9 @@ title kept.
 
 ## B5. A forge's tracks
 
-A forge's tracks, inside its board: where a ticket lands while User reviews it, the Tracks section of the Epics tab, a track's own
-page, and a proto-track's level of the pipeline. `docs/design/board.md` ("Tracks") holds what each part shows and the code that draws
-it, `docs/design/tickets.md` ("Where it lands") the ticket review and intake parts. The Tracks design draws them as T1 to T7, each
+A forge's tracks, inside its board: where a ticket lands while User reviews it, the Tracks section of the Epics tab and a track's
+own page. `docs/design/board.md` ("Tracks") holds what each part shows and the code that draws it, `docs/design/tickets.md` ("Where
+it lands") the ticket review and intake parts. The Tracks design draws them as T1 to T4, each
 1440 × 1016 in light and dark. `page/testing/TrackArtboards.tsx` (`TRACK_SCREENS`) paints each from
 `page/testing/fixtures/storefront-tracks-board.ts`, Example Storefront with three tracks, a former track and the product owner's J5
 proposing a fourth, and `page/Screens.visual.spec.ts` ("the Tracks screens") holds the state each shows.
@@ -779,18 +779,11 @@ proposing a fourth, and `page/Screens.visual.spec.ts` ("the Tracks screens") hol
 | T2 | Intake (`ReviewToggle.dc.html`) | `…/intake/<job>` | Switches the session's drafts onto the proposed track or back, and moves one draft onto it. |
 | T3 | Epics (`Epics.dc.html`) | `…/epics` | Reads each track's progress and distance from main; presses Merge to main or Bring main in. |
 | T4 | Track page (`Track.dc.html`) | `…/epics/track/<key>` | Switches the kind now or after a ticket lands; reads which gate set each ticket ran. |
-| T5 | Pipeline at a track (`TrackGates.dc.html`) | `…/pipeline/track/<key>` | Edits a proto-track's gates and phases with the pipeline agent. |
-| T6 | Gate dialog on a track (`TrackGateDialog.dc.html`) | T5, a gate's row opened | Changes a gate for the track alone, takes the board's value back, or turns it off on the track. |
-| T7 | Apply changes for a track (`TrackGatesApply.dc.html`) | T5, Apply pressed | Applies the track's edits, seeing which of its tickets regate. |
 
 Where the screens differ from the drawings:
 
 - T2's switch stands on only while every draft of the session carries the proposal (`ProposedTrackAsideModel.spec.ts`), so with the
   migration notes left on the main line it stands off, where T2 draws it on.
-- T5's panel opens on its Changes tab, the pipeline agent's edits as change cards, as every update does; T5 draws the agent's chat,
-  which is the panel's second tab.
-- T6 changes a gate's command for every phase of the track: a different command in one phase is a gate of its own name, where T6
-  draws a command per phase.
 - A filing draft, the product owner's draft before it is a ticket, shows no line chip: the board contract carries no proposed track
   on it, only on a ticket.
 
@@ -798,8 +791,7 @@ Where the screens differ from the drawings:
 
 1. Every track command a forge refuses stays disabled with the forge's sentence beside it, verbatim (`TrackPage.dom.tsx`).
 2. Make ready sends the line, then the ready, in that order (`WhereItLands.dom.tsx`).
-3. A proto-track's gate edits go inside the track, and its merge to main is said to run the board's merge gates (`TrackLevelPage.dom.tsx`).
-4. A track's ticket landed on its track reads "Awaiting merge with main" and sits in Done, never in the Merge queue (`KanbanModel.spec.ts`).
+3. A track's ticket landed on its track reads "Awaiting merge with main" and sits in Done, never in the Merge queue (`KanbanModel.spec.ts`).
 
 ## C2. Notifications and the window title
 

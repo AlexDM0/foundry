@@ -28,7 +28,6 @@ export const JOB_FILES = {
   targetConflict:         'target-conflict.json',
   lineMerge:              'line-merge.json',
   lineMergeSettlement:    'line-merge-settlement.json',
-  freshBranchStarted:     'fresh-branch-started',
 } as const;
 
 export const REVIEW_JOB_KIND = 'review';

@@ -2,14 +2,9 @@
 import { StoredJsonDocumentUtil }   from '../utils/StoredJsonDocumentUtil.ts';
 import type { AirlockFactsProblem } from './@types/AirlockFactsProblem.ts';
 
-/**
- * The files the next agent resolves; on a crossing ticket's conflict split by owner, whether it leaves the merge open for the worker after it
- * and the files the workers before it resolved.
- */
+/** The files the next agent resolves. */
 export interface KeptAirlockFacts {
-  readonly conflictedFiles:     readonly string[];
-  readonly leavesTheMergeOpen:  boolean;
-  readonly filesResolvedBefore: readonly string[];
+  readonly conflictedFiles: readonly string[];
 }
 
 export type AirlockFactsReading =
@@ -30,10 +25,8 @@ export class AirlockFactsIngestion {
   read(): AirlockFactsReading {
     const stored = StoredJsonDocumentUtil.documentAt(this.factsFilePath, AIRLOCK_FACTS_FORMAT_VERSION);
     if (stored.verdict !== 'readable') return stored;
-    const { conflictedFiles, leavesTheMergeOpen, filesResolvedBefore } = stored.document;
+    const { conflictedFiles } = stored.document;
     if (!isAFileList(conflictedFiles)) return { verdict: 'unreadable', problem: { code: 'not-a-list-of-file-paths', field: 'conflictedFiles' } };
-    if (typeof leavesTheMergeOpen !== 'boolean') return { verdict: 'unreadable', problem: { code: 'neither-true-nor-false', field: 'leavesTheMergeOpen' } };
-    if (!isAFileList(filesResolvedBefore)) return { verdict: 'unreadable', problem: { code: 'not-a-list-of-file-paths', field: 'filesResolvedBefore' } };
-    return { verdict: 'readable', facts: { conflictedFiles, leavesTheMergeOpen, filesResolvedBefore } };
+    return { verdict: 'readable', facts: { conflictedFiles } };
   }
 }

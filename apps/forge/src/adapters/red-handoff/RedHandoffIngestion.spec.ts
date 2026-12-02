@@ -52,8 +52,8 @@ test('no file is absent', () => {
 
 test.each<[string, RedHandoffFacts]>([
   ['a red gate', GATE_FACTS],
-  ['a conflicted merge with a spent scope resume', {
-    ...GATE_FACTS, kind: 'merge-conflict', name: 'main', command: null, exitCode: null, fullLogPath: null, mergedTip: 'target-tip', scopeResumed: true
+  ['a conflicted merge', {
+    ...GATE_FACTS, kind: 'merge-conflict', name: 'main', command: null, exitCode: null, fullLogPath: null, mergedTip: 'target-tip'
   }],
 ])('what the writer stores of %s reads back as the same facts', (_handoff, facts) => {
   createRedHandoffWriter(factsFilePath()).write(facts);
@@ -82,7 +82,6 @@ test.each<[string, Record<string, unknown>, RedHandoffProblem]>([
   ['resume', { resume: -1 }, { code: 'field-is-not', field: 'resume', expected: 'a-count' }],
   ['interruptedInstance', { interruptedInstance: 1.5 }, { code: 'field-is-not', field: 'interruptedInstance', expected: 'a-child-instance' }],
   ['mergedTip', { mergedTip: 3 }, { code: 'field-is-not', field: 'mergedTip', expected: 'a-commit' }],
-  ['scopeResumed', { scopeResumed: false }, { code: 'field-is-not', field: 'scopeResumed', expected: 'true' }],
 ])('a wrong %s is unreadable', (_field, change, problem) => {
   writeFileSync(factsFilePath(), `${JSON.stringify({ version: RED_HANDOFF_FORMAT_VERSION, ...GATE_FACTS, ...change })}\n`);
   expect(reading()).toEqual({ verdict: 'unreadable', problem });

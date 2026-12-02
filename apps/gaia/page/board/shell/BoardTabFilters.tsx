@@ -1,7 +1,7 @@
 /**
  * The filters the shell keeps for the tabs it draws: the finished-work window every detail tab reads, the filter line at the tab bar's end
- * with the Kanban's sections in its menu on the Kanban, the Kanban's choices the menu and the entity rail share, and the lane a header
- * figure asked the Kanban to outline.
+ * with the Kanban's sections in its menu on the Kanban, the Kanban's choices the menu sets, and the lane a header figure asked the
+ * Kanban to outline.
  */
 import {
   useCallback,
@@ -58,19 +58,17 @@ export function useBoardTabFilters(
   const [laneHighlight, setLaneHighlight] = useState<KanbanLaneHighlightRequest | null>(null);
   const takeLaneHighlight = useCallback(() => setLaneHighlight(null), []);
   const showLane = useCallback((laneKey: HeaderFigureLane) => setLaneHighlight((previous) => ({ laneKey, sequence: (previous?.sequence ?? 0) + 1 })), []);
-  const {
-    storedPressedChips, storedReadyOrder, storedEntity, storedSwimlanes, chooseEntity
-  } = kanbanFilterChoices;
+  const { storedPressedChips, storedReadyOrder } = kanbanFilterChoices;
   const kanbanFilters = useMemo(
-    () => (board === null ? null : KanbanModel.kanbanFilterModelOf(board, storedPressedChips, storedReadyOrder, storedEntity, storedSwimlanes)),
-    [board, storedPressedChips, storedReadyOrder, storedEntity, storedSwimlanes],
+    () => (board === null ? null : KanbanModel.kanbanFilterModelOf(board, storedPressedChips, storedReadyOrder)),
+    [board, storedPressedChips, storedReadyOrder],
   );
   const showAllFinished = useCallback(() => chooseFinishedWork('all'), [chooseFinishedWork]);
   const kanbanSurroundings = useMemo((): KanbanTabSurroundings | null => (kanbanFilters === null
     ? null
     : {
-      filters: kanbanFilters, chooseEntity, laneHighlight, takeLaneHighlight, showAllFinished
-    }), [kanbanFilters, chooseEntity, laneHighlight, takeLaneHighlight, showAllFinished]);
+      filters: kanbanFilters, laneHighlight, takeLaneHighlight, showAllFinished
+    }), [kanbanFilters, laneHighlight, takeLaneHighlight, showAllFinished]);
   const finishedWorkWindow = useMemo((): FinishedWorkWindow => ({
     choice:                  finishedWorkChoice,
     cutoffEpochMilliseconds: FinishedWorkUtil.cutoffEpochMillisecondsOf(finishedWorkChoice, boardNowEpochMilliseconds),

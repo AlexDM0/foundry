@@ -5,20 +5,15 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { UnreadablePipelineReading }                from '../../adapters/pipeline/PipelineFile.ts';
-import type { Job }                                      from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord }                                from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                                 from '../../domain/tracker-model/@types/Pipeline.ts';
-import { Board }                                         from '../../domain/tracker-model/Board.ts';
-import { createLogger }                                  from '../../domain/tracker-model/Logger.ts';
-import type { ControlCommand }                           from '../../shared/@types/ControlCommand.ts';
-import { OperationRefusal, type OperationRefusalDetail } from '../../shared/OperationRefusal.ts';
-import {
-  boardFixture,
-  type BoardFixture,
-  entityPipelineFixture,
-  refusalDetailOf
-} from '../../testing/BoardFixtures.ts';
+import type { UnreadablePipelineReading }                       from '../../adapters/pipeline/PipelineFile.ts';
+import type { Job }                                             from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }                                       from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { Pipeline }                                        from '../../domain/tracker-model/@types/Pipeline.ts';
+import { Board }                                                from '../../domain/tracker-model/Board.ts';
+import { createLogger }                                         from '../../domain/tracker-model/Logger.ts';
+import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
+import { OperationRefusal, type OperationRefusalDetail }        from '../../shared/OperationRefusal.ts';
+import { boardFixture, type BoardFixture, refusalDetailOf }     from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
 import type { BoardTransaction }                                from '../tracker/BoardTransaction.ts';
@@ -163,8 +158,8 @@ describe('the gate kinds on a readable pipeline', () => {
 });
 
 describe('the Assistant\'s switch', () => {
-  test('on writes assistant: true and logs state on, also on a pipeline with entities', () => {
-    for (const pipeline of [structuredClone(STORED_PIPELINE), entityPipelineFixture()]) {
+  test('on writes assistant: true and logs state on', () => {
+    for (const pipeline of [structuredClone(STORED_PIPELINE)]) {
       const fixture = boardFixture({ pipeline });
 
       const applied = ControlService.apply({ kind: 'pipeline-assistant-set', on: true }, changeOf(fixture, null), ECHOED_CONTROL_CONTEXT);

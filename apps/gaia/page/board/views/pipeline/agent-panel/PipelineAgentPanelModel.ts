@@ -1,6 +1,6 @@
 /**
  * The pipeline agent panel's model, pure. Questions here are setup questions in the record, never decisions: an answer is
- * `pipeline-setup-answer`, a message `job-message`. In monorepo mode the panel holds one level's session and only counts the others' questions.
+ * `pipeline-setup-answer`, a message `job-message`.
  */
 
 import { PAGE_CONTRACT_VERSIONS }    from '../../../../../src/shared/constants/PageContractVersions.ts';
@@ -11,19 +11,17 @@ import type {
   BoardSetupQuestionDocument,
   BoardSetupRecordDocument
 } from '../../../../@types/board/BoardPipelineDocuments.ts';
-import type { BoardDisplayState, BoardJobState, BoardSetupQuestionStep } from '../../../../@types/board/BoardVocabulary.ts';
-import type { BoardTranscriptEntryDocument }                             from '../../../../@types/board/ConversationDocument.ts';
-import type { TagProps }                                                 from '../../../../lib/design-system/DesignSystemInterface.ts';
-import type { SpriteHabitat }                                            from '../../../../lib/flint/FlintInterface.ts';
-import { CountTextUtil }                                                 from '../../../../shared/utils/CountTextUtil.ts';
-import type { ChatTurn }                                                 from '../../../conversation/ChatThread.tsx';
-import { ChatThreadModelUtil }                                           from '../../../conversation/ChatThreadModel.ts';
-import { ChatTurnWordingUtil }                                           from '../../../conversation/ChatTurnWordingUtil.ts';
-import { FLINT_SLOT_CUES, type FlintSlotCue }                            from '../../../flint/FlintSlotCues.ts';
-import { FLINT_SLOT_HABITATS }                                           from '../../../flint/FlintSlotHabitats.ts';
-import { StateToneUtil }                                                 from '../../../utils/StateToneUtil.ts';
-import { FORGE_LEVEL, PipelineLevelModel, type PipelineLevel }           from '../entities/PipelineLevelModel.ts';
-import { AgentSessionModel, type AgentSessionState, type SessionJob }    from './AgentSessionModel.ts';
+import type { BoardDisplayState, BoardSetupQuestionStep }             from '../../../../@types/board/BoardVocabulary.ts';
+import type { BoardTranscriptEntryDocument }                          from '../../../../@types/board/ConversationDocument.ts';
+import type { TagProps }                                              from '../../../../lib/design-system/DesignSystemInterface.ts';
+import type { SpriteHabitat }                                         from '../../../../lib/flint/FlintInterface.ts';
+import type { ChatTurn }                                              from '../../../conversation/ChatThread.tsx';
+import { ChatThreadModelUtil }                                        from '../../../conversation/ChatThreadModel.ts';
+import { ChatTurnWordingUtil }                                        from '../../../conversation/ChatTurnWordingUtil.ts';
+import { FLINT_SLOT_CUES, type FlintSlotCue }                         from '../../../flint/FlintSlotCues.ts';
+import { FLINT_SLOT_HABITATS }                                        from '../../../flint/FlintSlotHabitats.ts';
+import { StateToneUtil }                                              from '../../../utils/StateToneUtil.ts';
+import { AgentSessionModel, type AgentSessionState, type SessionJob } from './AgentSessionModel.ts';
 
 export const PIPELINE_AGENT_SPEAKER = 'Pipeline agent';
 
@@ -70,14 +68,9 @@ export interface AgentStripView {
   readonly flintHabitat: SpriteHabitat;
   /** `null` on a step whose agent does one thing the whole time: Flint's arrival in the slot says it. */
   readonly flintCue:     FlintSlotCue | null;
-  /** The entity whose codebase an entity's research session reads, set in mono after the words: "Reading web". */
-  readonly entityKey?:   string;
 }
 
 const RESEARCH_STRIP: AgentStripView = { text: 'Reading the repository', flintHabitat: FLINT_SLOT_HABITATS.research, flintCue: FLINT_SLOT_CUES.AGENT_READS, };
-
-/** On the entities step the agent turns the layout research found into entities, in the research slot. */
-const ENTITIES_STRIP: AgentStripView = { text: 'Proposing the entities', flintHabitat: FLINT_SLOT_HABITATS.research, flintCue: FLINT_SLOT_CUES.AGENT_READS, };
 
 const CONSTITUTION_STRIP: AgentStripView = { text: 'Drafting the constitution', flintHabitat: FLINT_SLOT_HABITATS.constitution, flintCue: null, };
 
@@ -86,9 +79,6 @@ const DESIGNING_STRIP: AgentStripView = { text: 'Designing the pipeline', flintH
 
 const QUESTION_OPEN_TEXT = 'Waiting for your answer';
 
-/** An entity's research session reads only its own codebase, which the strip names after this word. */
-const ENTITY_RESEARCH_TEXT = 'Reading';
-
 /** The panel head's word for an agent with no job on the board. */
 const STOPPED_TEXT = 'Stopped';
 
@@ -96,7 +86,6 @@ const NOT_LAUNCHED_TEXT = 'Not launched';
 
 const WORKING_STRIPS: Readonly<Record<BoardSetupQuestionStep, AgentStripView>> = Object.freeze({
   research:     RESEARCH_STRIP,
-  entities:     ENTITIES_STRIP,
   constitution: CONSTITUTION_STRIP,
   design:       DESIGNING_STRIP,
 });
@@ -104,7 +93,6 @@ const WORKING_STRIPS: Readonly<Record<BoardSetupQuestionStep, AgentStripView>> =
 /** Once the agent marks its step ready to continue, the strip says so in the panel head's words. */
 const READY_STRIPS: Readonly<Record<BoardSetupQuestionStep, AgentStripView>> = Object.freeze({
   research:     { text: 'Research done', flintHabitat: FLINT_SLOT_HABITATS.research, flintCue: FLINT_SLOT_CUES.AGENT_IS_DONE },
-  entities:     { text: 'Done with the layout', flintHabitat: FLINT_SLOT_HABITATS.research, flintCue: FLINT_SLOT_CUES.AGENT_IS_DONE },
   constitution: { text: 'Draft ready', flintHabitat: FLINT_SLOT_HABITATS.constitution, flintCue: FLINT_SLOT_CUES.AGENT_IS_DONE },
   design:       { text: 'Proposal ready', flintHabitat: FLINT_SLOT_HABITATS.pipelineDesign, flintCue: FLINT_SLOT_CUES.AGENT_IS_DONE },
 });
@@ -265,13 +253,12 @@ function messageCommandOf(agentJobId: string | null, text: string): BoardCommand
 /**
  * A question of the step that waits on User comes first, on every step; then a step the agent marked ready to continue says it is done, as
  * the panel head does; an agent whose launch forge refused, or a stopped one, shows no work; else research reads, the
- * constitution drafts and the design designs. An entity's research session reads that entity, which the strip names.
+ * constitution drafts and the design designs.
  */
 function agentStripOf(
   step: BoardSetupQuestionStep,
   record: { readonly questions: readonly BoardSetupQuestionDocument[]; readonly readyToContinue: BoardSetupRecordDocument['readyToContinue'] },
-  sessionState: AgentSessionState,
-  entityKey: string | null = null
+  sessionState: AgentSessionState
 ): AgentStripView {
   const { flintHabitat } = WORKING_STRIPS[step];
   const questionIsOpen = record.questions.some((question) => question.step === step && question.answer === null);
@@ -279,7 +266,6 @@ function agentStripOf(
   if (record.readyToContinue.includes(step)) return READY_STRIPS[step];
   if (sessionState === 'not-launched') return { text: NOT_LAUNCHED_TEXT, flintHabitat, flintCue: FLINT_SLOT_CUES.AGENT_IS_IDLE };
   if (sessionState === 'stopped') return { text: STOPPED_TEXT, flintHabitat, flintCue: FLINT_SLOT_CUES.AGENT_IS_IDLE };
-  if (step === 'research' && entityKey !== null) return { ...RESEARCH_STRIP, text: ENTITY_RESEARCH_TEXT, entityKey };
   return WORKING_STRIPS[step];
 }
 
@@ -291,103 +277,27 @@ function composerTagOf(sessionState: AgentSessionState): TagProps {
   return sessionState === 'stopped' ? STOPPED_TAG : RUNNING_TAG;
 }
 
-/** The session one level's chat holds: its agent's job, the session's state, and the questions and findings of that session alone. */
-export interface LevelSession {
+/** The session the chat holds: its agent's job, the session's state, and its questions and findings. */
+export interface SetupSession {
   readonly agentJobId:   string | null;
   readonly sessionState: AgentSessionState;
   readonly questions:    readonly BoardSetupQuestionDocument[];
   readonly findings:     readonly BoardResearchFindingDocument[];
 }
 
-/** The line over the chat that counts the open questions of the other levels, each level a link. */
-export interface OtherLevelQuestionsView {
-  readonly text:   string;
-  readonly levels: readonly PipelineLevel[];
-}
-
-type LevelSessionFacts = Pick<BoardPipelineSetupDocument, 'record' | 'agentJobState' | 'entities'>;
-
-const PANEL_TITLE = PIPELINE_AGENT_SPEAKER;
-
-interface LevelPart {
-  readonly agentJobId:    string | null;
-  readonly agentJobState: BoardJobState | null;
-  readonly questions:     readonly BoardSetupQuestionDocument[];
-  readonly findings:      readonly BoardResearchFindingDocument[];
-}
-
-/**
- * The forge's part is the record's own, and so is a proto-track's: its agent works in the board's record, scoped to the track. An entity's
- * is its part of the record, with no job and no question until it has one.
- */
-function levelPartOf(setup: LevelSessionFacts, level: PipelineLevel | null): LevelPart {
+/** The record's session, its state read with the board's jobs, so a job whose launch forge refused reads as not launched. */
+function sessionOf(setup: Pick<BoardPipelineSetupDocument, 'record' | 'agentJobState'>, jobs: readonly SessionJob[]): SetupSession {
   const { record } = setup;
-  if (level === null || level.kind !== 'entity') {
-    return {
-      agentJobId: record.agentJobId, agentJobState: setup.agentJobState, questions: record.questions, findings: record.findings
-    };
-  }
-  const entityParts = record.entities ?? {};
-  const part = Object.hasOwn(entityParts, level.key) ? entityParts[level.key] : undefined;
-  const entityFacts = setup.entities ?? {};
-  const facts = Object.hasOwn(entityFacts, level.key) ? entityFacts[level.key] : undefined;
   return {
-    agentJobId:    part?.agentJobId ?? null,
-    agentJobState: facts?.agentJobState ?? null,
-    questions:     part?.questions ?? [],
-    findings:      part?.findings ?? [],
+    agentJobId:   record.agentJobId,
+    sessionState: AgentSessionModel.sessionStateOf(record.agentJobId, setup.agentJobState, jobs),
+    questions:    record.questions,
+    findings:     record.findings,
   };
-}
-
-/** The session of one level, its state read with the board's jobs, so a job whose launch forge refused reads as not launched. */
-function levelSessionOf(setup: LevelSessionFacts, level: PipelineLevel | null, jobs: readonly SessionJob[]): LevelSession {
-  const part = levelPartOf(setup, level);
-  return {
-    agentJobId:   part.agentJobId,
-    sessionState: AgentSessionModel.sessionStateOf(part.agentJobId, part.agentJobState, jobs),
-    questions:    part.questions,
-    findings:     part.findings,
-  };
-}
-
-function openCountOf(questions: readonly BoardSetupQuestionDocument[]): number {
-  return questions.filter((question) => question.answer === null).length;
-}
-
-function questionCountTextOf(count: number): string {
-  return CountTextUtil.countedPhrase(count, 'question', 'questions');
-}
-
-/** Where the other levels' questions are: "in another entity", "in other entities", "in an entity", "at the Forge level", "at other levels". */
-function placeTextOf(level: PipelineLevel, levels: readonly PipelineLevel[]): string {
-  const forgeIsAmong = levels.some(PipelineLevelModel.isForgeLevel);
-  if (forgeIsAmong) return levels.length === 1 ? 'at the Forge level' : 'at other levels';
-  if (PipelineLevelModel.isForgeLevel(level)) return levels.length === 1 ? 'in an entity' : 'in entities';
-  return levels.length === 1 ? 'in another entity' : 'in other entities';
-}
-
-/** The open questions of every level but the one shown, the forge first; `null` while no other level asks. */
-function otherLevelQuestionsOf(setup: LevelSessionFacts, level: PipelineLevel): OtherLevelQuestionsView | null {
-  const entityKeys = Object.keys(setup.record.entities ?? {});
-  const counted = [FORGE_LEVEL, ...entityKeys.map((key) => PipelineLevelModel.entityLevelOf(key))]
-    .filter((other) => !PipelineLevelModel.levelsAreEqual(other, level))
-    .map((other) => ({ level: other, openCount: openCountOf(levelPartOf(setup, other).questions) }))
-    .filter((entry) => entry.openCount > 0);
-  if (counted.length === 0) return null;
-  const levels = counted.map((entry) => entry.level);
-  const total = counted.reduce((sum, entry) => sum + entry.openCount, 0);
-  return { text: `${questionCountTextOf(total)} ${placeTextOf(level, levels)}`, levels };
-}
-
-/** "Pipeline agent" in single mode, "Pipeline agent · web" or "Pipeline agent · Forge" at a level. */
-function panelTitleOf(level: PipelineLevel | null): string {
-  return level === null ? PANEL_TITLE : `${PANEL_TITLE} · ${PipelineLevelModel.levelNameOf(level)}`;
 }
 
 export const PipelineAgentPanelModel = Object.freeze({
-  levelSessionOf,
-  otherLevelQuestionsOf,
-  panelTitleOf,
+  sessionOf,
   chatTurnsOf,
   activityLineOf,
   questionCardsOf,

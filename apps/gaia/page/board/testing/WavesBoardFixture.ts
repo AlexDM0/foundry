@@ -71,7 +71,6 @@ export function exampleWavesBoard(fields: ExampleWavesBoardFields = {}): BoardDo
           reviewBarPositions: (fields.ticketRows?.[ticket.id]?.reviewTaskIds ?? []).flatMap((taskId) => positionOf(taskId) ?? []),
           displayState:       fields.displayStates?.[ticket.id] ?? ticket.status,
           waitingOnTicketIds: [],
-          entity:             null,
           stage:              null,
         })),
         epics:        fields.epics ?? [],

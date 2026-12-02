@@ -1,6 +1,6 @@
 /**
  * The design step: the proposed flow beside the pipeline agent's Conversation and change list. Nothing is stored before Apply, which waits while a
- * question is open in any level; in monorepo mode the page is the level the route holds.
+ * question is open.
  */
 
 import { useId, useState }                 from 'react';
@@ -14,38 +14,24 @@ import {
   Text,
   TextButton
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import type { BoardRoute }                                     from '../../../../shared/BoardRouter.ts';
-import type { TranscriptFollower }                             from '../../../@types/BoardServices.ts';
-import { type BoardClock, useTickingNow }                      from '../../../shared/BoardClock.ts';
-import { CommandButton }                                       from '../../../shared/commands/CommandButton.tsx';
-import { useBoardHrefOf, useBoardNavigation }                  from '../../../shared/routing/BoardRouteLinks.ts';
-import { TimeUtil }                                            from '../../../utils/TimeUtil.ts';
-import { FlowWorkspace }                                       from '../FlowWorkspace.tsx';
-import { PipelinePanel, PipelinePanelBody }                    from '../PipelinePanel.tsx';
-import { PipelineViewModel, type PipelineViewFacts }           from '../PipelineViewModel.ts';
-import { ToolListDialog }                                      from '../agent/ToolListDialog.tsx';
-import { ToolListModel }                                       from '../agent/ToolListModel.ts';
-import { AgentMeter }                                          from '../agent-panel/AgentMeter.tsx';
-import { AgentSessionModel }                                   from '../agent-panel/AgentSessionModel.ts';
-import { PipelineAgentPanel }                                  from '../agent-panel/PipelineAgentPanel.tsx';
-import { PipelineAgentPanelModel }                             from '../agent-panel/PipelineAgentPanelModel.ts';
-import { ApplyDialog }                                         from '../apply/ApplyDialog.tsx';
-import { ApplyDialogModel }                                    from '../apply/ApplyDialogModel.ts';
-import { ChangeList }                                          from '../apply/ChangeList.tsx';
-import { ChangeListModel }                                     from '../apply/ChangeListModel.ts';
-import { CopyBetweenEntitiesDialog }                           from '../editing/CopyBetweenEntitiesDialog.tsx';
-import { ChangeGroup }                                         from '../entities/ChangeGroup.tsx';
-import { ChangeGroupModel }                                    from '../entities/ChangeGroupModel.ts';
-import { EntityLevelBreadcrumb }                               from '../entities/EntityLevelBreadcrumb.tsx';
-import { EntityLevelFactsModel }                               from '../entities/EntityLevelFactsModel.ts';
-import { ForgeLevelPage }                                      from '../entities/ForgeLevelPage.tsx';
-import { ForgeLevelPageModel }                                 from '../entities/ForgeLevelPageModel.ts';
-import { MonorepoLevelContext, type MonorepoLevelScope }       from '../entities/MonorepoLevelContext.ts';
-import { FORGE_LEVEL, PipelineLevelModel, type PipelineLevel } from '../entities/PipelineLevelModel.ts';
-import { PipelineLevelRail }                                   from '../entities/PipelineLevelRail.tsx';
-import { useFlowSelection, type FlowSelection }                from '../flow/FlowSelection.ts';
-import { BillingStepModel }                                    from './BillingStepModel.ts';
-import { DesignStepModel }                                     from './DesignStepModel.ts';
+import type { TranscriptFollower }                   from '../../../@types/BoardServices.ts';
+import { type BoardClock, useTickingNow }            from '../../../shared/BoardClock.ts';
+import { CommandButton }                             from '../../../shared/commands/CommandButton.tsx';
+import { TimeUtil }                                  from '../../../utils/TimeUtil.ts';
+import { FlowWorkspace }                             from '../FlowWorkspace.tsx';
+import { PipelinePanel, PipelinePanelBody }          from '../PipelinePanel.tsx';
+import { PipelineViewModel, type PipelineViewFacts } from '../PipelineViewModel.ts';
+import { ToolListDialog }                            from '../agent/ToolListDialog.tsx';
+import { ToolListModel }                             from '../agent/ToolListModel.ts';
+import { AgentMeter }                                from '../agent-panel/AgentMeter.tsx';
+import { AgentSessionModel }                         from '../agent-panel/AgentSessionModel.ts';
+import { PipelineAgentPanel }                        from '../agent-panel/PipelineAgentPanel.tsx';
+import { ApplyDialog }                               from '../apply/ApplyDialog.tsx';
+import { ChangeList }                                from '../apply/ChangeList.tsx';
+import { ChangeListModel }                           from '../apply/ChangeListModel.ts';
+import { useFlowSelection, type FlowSelection }      from '../flow/FlowSelection.ts';
+import { BillingStepModel }                          from './BillingStepModel.ts';
+import { DesignStepModel }                           from './DesignStepModel.ts';
 
 type PanelTab = 'conversation' | 'changes';
 
@@ -58,32 +44,25 @@ export interface DesignStepProps {
   readonly clock:            BoardClock;
   /** Called with the board's resume choice once Hephaestus took the Apply. */
   readonly onApplySent?:     (resumesBoard: boolean) => void;
-  /** The route the step is on; in monorepo mode it holds the level shown. */
-  readonly route?:           BoardRoute;
 }
 
 interface NewestAgentChangeProps {
   readonly facts:     PipelineViewFacts;
   readonly setup:     BoardPipelineSetupDocument;
   readonly selection: FlowSelection;
-  /** The monorepo level shown, whose facts `facts` are; null in single mode. */
-  readonly level:     PipelineLevel | null;
 }
 
 /**
  * The change the agent's last reply names, framed under its label, on one line: the link that shows it on the flow, named by its phase and
  * what it changed, and its Undo. The reply above already says what the change does, so the card does not repeat it.
  */
-function NewestAgentChange({
-  facts, setup, selection, level
-}: NewestAgentChangeProps) {
+function NewestAgentChange({ facts, setup, selection }: NewestAgentChangeProps) {
   const labelId = useId();
-  const { edits } = setup.record;
-  const edit = level === null ? DesignStepModel.newestAgentEditOf(edits) : DesignStepModel.newestAgentEditAtLevelOf(edits, level);
+  const edit = DesignStepModel.newestAgentEditOf(setup.record.edits);
   const flow = facts.pipeline.flow ?? null;
   if (edit === null) return null;
-  const target = flow === null ? null : DesignStepModel.flowTargetAtLevelOf(edit.field, flow, level);
-  const wordedField = EntityLevelFactsModel.fieldAsASinglePipelineNamesIt(edit.field);
+  const target = flow === null ? null : DesignStepModel.flowTargetOf(edit.field, flow);
+  const wordedField = edit.field;
   return (
     <section className="board-pipeline-design-latest-change" aria-labelledby={labelId}>
       <span id={labelId} className="board-pipeline-design-latest-change-label">{NEWEST_AGENT_CHANGE_LABEL}</span>
@@ -109,58 +88,23 @@ function NewestAgentChange({
   );
 }
 
-/** The level a monorepo page shows, and the route that holds it, from which the rail and the links move to another level. */
-interface LevelShown {
-  readonly level: PipelineLevel;
-  readonly route: BoardRoute;
-}
-
-/** The Changes tab at a level: that level's group, a copy's edits as one set with one Undo. */
-function LevelChanges({ setup, facts, level }: { readonly setup: BoardPipelineSetupDocument; readonly facts: PipelineViewFacts; readonly level: PipelineLevel }) {
-  const groups = ChangeGroupModel.groupsOf(facts.pipeline.flow?.changeList ?? [], setup.record.edits, Object.keys(setup.record.draft?.entities ?? {}));
-  const group = groups.find((candidate) => PipelineLevelModel.levelsAreEqual(candidate.level, level)) ?? null;
-  if (group === null) return <p className="board-pipeline-design-level-no-change">No changes at this level yet.</p>;
-  return <ChangeGroup setupId={setup.record.setupId} group={group} />;
-}
-
-function levelChangeCountOf(facts: PipelineViewFacts, level: PipelineLevel): number {
-  const changeList = facts.pipeline.flow?.changeList ?? [];
-  return changeList.filter((change) => PipelineLevelModel.levelsAreEqual(PipelineLevelModel.levelOfField(change.field), level)).length;
-}
-
-function scopeOf(level: PipelineLevel, forgeLevelHref: string, setup: BoardPipelineSetupDocument): MonorepoLevelScope {
-  return { level, forgeLevelHref, wholeDraft: setup.record.draft };
-}
-
-interface DesignPageProps extends DesignStepProps {
-  readonly shown: LevelShown | null;
-}
-
-function DesignPage({
-  facts, setup, followTranscript, clock, onApplySent, shown
-}: DesignPageProps) {
-  const navigateTo = useBoardNavigation();
+export function DesignStep({
+  facts, setup, followTranscript, clock, onApplySent
+}: DesignStepProps) {
   const selection = useFlowSelection(setup.applyState === null ? null : setup.record.setupId);
   const [panelTab, setPanelTab] = useState<PanelTab>('conversation');
-  const [copyIsOpen, setCopyIsOpen] = useState(false);
   const [toolsAreOpen, setToolsAreOpen] = useState(false);
   const applyIsAsked = selection.applyIsAskedFor(setup.record.setupId);
   const { record } = setup;
   const now = useTickingNow(clock, false);
-  const level = shown?.level ?? null;
-  const entityKey: string | null = level?.kind === 'entity' ? level.key : null;
-  const levelFacts = entityKey === null ? facts : EntityLevelFactsModel.factsAtEntityOf(facts, entityKey);
-  const levelSetup = levelFacts.pipeline.setup ?? setup;
-  const agentState = DesignStepModel.agentStateOf(levelSetup, AgentSessionModel.setupSessionStateOf(levelSetup, facts.jobs));
-  const changeCount = level === null ? facts.pipeline.flow?.changeList.length ?? 0 : levelChangeCountOf(facts, level);
-  const apply = DesignStepModel.applyAvailabilityOf(level === null ? setup.openQuestionCount : DesignStepModel.openQuestionCountOfEveryLevel(setup));
-  const words = level === null ? PipelineViewModel.flowPageWordsOf('proposal', facts.pipeline.flow ?? null, null) : DesignStepModel.levelPageWordsOf(level);
-  const hrefOf = useBoardHrefOf();
-  const levelHrefOf = (target: PipelineLevel): string => (shown === null ? '' : hrefOf(PipelineLevelModel.routeMovedTo(shown.route, target)));
+  const agentState = DesignStepModel.agentStateOf(setup, AgentSessionModel.setupSessionStateOf(setup, facts.jobs));
+  const changeCount = facts.pipeline.flow?.changeList.length ?? 0;
+  const apply = DesignStepModel.applyAvailabilityOf(setup.openQuestionCount);
+  const words = PipelineViewModel.flowPageWordsOf('proposal', facts.pipeline.flow ?? null, null);
   const panel = (
     <PipelinePanel
       label="Pipeline agent"
-      title={PipelineAgentPanelModel.panelTitleOf(level)}
+      title="Pipeline agent"
       status={DesignStepModel.panelStatusOf(agentState)}
       headEnd={<AgentMeter meter={BillingStepModel.pipelineAgentMeterOf(record, facts)} />}
       tabs={(
@@ -192,16 +136,13 @@ function DesignPage({
             todayCalendarDate={TimeUtil.calendarDateOf(now.getTime())}
             composerPlaceholder="Ask for a change, or ask why"
             jobs={facts.jobs}
-            afterChat={<NewestAgentChange facts={levelFacts} setup={setup} selection={selection} level={level} />}
+            afterChat={<NewestAgentChange facts={facts} setup={setup} selection={selection} />}
             showsAgentStrip
-            levelShown={level === null ? null : { level, hrefOf: levelHrefOf }}
           />
         )
         : (
           <PipelinePanelBody>
-            {level === null
-              ? <ChangeList setupId={record.setupId} changeList={facts.pipeline.flow?.changeList ?? []} edits={record.edits} />
-              : <LevelChanges setup={setup} facts={facts} level={level} />}
+            <ChangeList setupId={record.setupId} changeList={facts.pipeline.flow?.changeList ?? []} edits={record.edits} />
           </PipelinePanelBody>
         )}
     </PipelinePanel>
@@ -214,7 +155,6 @@ function DesignPage({
           <Tag text="Proposal" tone="state" stateTone="accent-outline" dashed />
           <Text muted>Nothing is stored until you apply.</Text>
           <Tag text={`Agent tools: ${ToolListModel.summaryOf(record.tools)}`} tone="neutral" chip onPress={() => setToolsAreOpen(true)} />
-          {level !== null && PipelineLevelModel.isForgeLevel(level) ? <Text muted>{ForgeLevelPageModel.footerSummaryOf(setup.record.draft)}</Text> : null}
         </>
       )}
       end={(
@@ -239,38 +179,17 @@ function DesignPage({
     />
   );
   const designingNotice = record.draft === null ? <div role="status"><Text element="p" muted>The pipeline agent is designing…</Text></div> : null;
-  const copyNotice = entityKey === null || record.draft === null
-    ? null
-    : (
-      <span className="board-pipeline-design-copy">
-        <TextButton label="Copy settings to another entity" onPress={() => setCopyIsOpen(true)} />
-      </span>
-    );
-  const workspace = (
-    <FlowWorkspace
-      facts={levelFacts}
-      selection={selection}
-      title={words.title}
-      lead={words.lead}
-      notice={designingNotice ?? copyNotice}
-      aside={panel}
-      footer={footer}
-      {...(shown === null
-        ? {}
-        : {
-          rail:       <PipelineLevelRail facts={facts} level={shown.level} onSelect={(target) => navigateTo(PipelineLevelModel.routeMovedTo(shown.route, target))} />,
-          breadcrumb: <EntityLevelBreadcrumb level={shown.level} forgeLevelHref={levelHrefOf(FORGE_LEVEL)} />,
-          levelPage:  PipelineLevelModel.isForgeLevel(shown.level)
-            ? <ForgeLevelPage facts={facts} selection={selection} entityHrefOf={(key) => levelHrefOf(PipelineLevelModel.entityLevelOf(key))} />
-            : null,
-        })}
-    />
-  );
   return (
     <div className="board-pipeline-design" data-state={agentState}>
-      {shown === null
-        ? workspace
-        : <MonorepoLevelContext.Provider value={scopeOf(shown.level, levelHrefOf(FORGE_LEVEL), setup)}>{workspace}</MonorepoLevelContext.Provider>}
+      <FlowWorkspace
+        facts={facts}
+        selection={selection}
+        title={words.title}
+        lead={words.lead}
+        notice={designingNotice}
+        aside={panel}
+        footer={footer}
+      />
       {applyIsAsked
         ? (
           <ApplyDialog
@@ -279,10 +198,6 @@ function DesignPage({
             concurrencyLimit={facts.concurrency.limit}
             onClose={selection.closeApply}
             {...(onApplySent === undefined ? {} : { onApplySent })}
-            storedPipeline={facts.pipeline.applied}
-            defaults={facts.limits}
-            pendingTicketWithoutEntityCount={ApplyDialogModel.pendingTicketWithoutEntityCountOf(facts.page.tickets)}
-            {...(shown === null ? {} : { entityHrefOf: (entityKey: string) => levelHrefOf(PipelineLevelModel.entityLevelOf(entityKey)) })}
           />
         )
         : null}
@@ -297,23 +212,6 @@ function DesignPage({
           />
         )
         : null}
-      {copyIsOpen && entityKey !== null && record.draft !== null
-        ? (
-          <CopyBetweenEntitiesDialog
-            wholeDraft={record.draft}
-            fromEntityKey={entityKey}
-            target={{ setupId: record.setupId, draftRevision: record.draftRevision }}
-            onClose={() => setCopyIsOpen(false)}
-          />
-        )
-        : null}
     </div>
   );
-}
-
-export function DesignStep(props: DesignStepProps) {
-  const level = props.route === undefined ? null : PipelineViewModel.levelShownOf(props.facts, props.route);
-  if (level === null || props.route === undefined) return <DesignPage {...props} shown={null} />;
-  // Each level is its own page: an open phase, dialog or tab never follows the owner to another level.
-  return <DesignPage key={PipelineLevelModel.itemAtLevel(level, null)} {...props} shown={{ level, route: props.route }} />;
 }

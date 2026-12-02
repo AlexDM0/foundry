@@ -14,7 +14,6 @@ import type {
   BoardTaskStatus,
   BoardTicketPriority,
   BoardTicketSize,
-  BoardTicketStage,
   BoardTicketStatus,
   BoardTicketType,
   BoardTrackCommandKind,
@@ -115,8 +114,6 @@ export interface BoardTicket {
   readonly commit:          string | null;
   readonly reason:          string | null;
   readonly network:         readonly string[];
-  readonly entity:          string | null;
-  readonly crosses:         readonly string[];
   /** The delivered ticket whose change let this bug out, `null` when the bug names none. */
   readonly introducedBy:    string | null;
   /** The review whose finding filed this ticket, `null` when no review filed it. */
@@ -192,19 +189,12 @@ export interface BoardRowFacts {
   readonly ownRowPositionOfReviewedTicket: number | null;
 }
 
-export interface BoardTicketStageFacts {
-  readonly name:   BoardTicketStage;
-  readonly entity: string;
-}
-
 export interface BoardPageTicketFacts {
   readonly ticketId:           string;
   readonly ownRowPosition:     number | null;
   readonly reviewBarPositions: readonly number[];
   readonly displayState:       BoardDisplayState;
   readonly waitingOnTicketIds: readonly string[];
-  readonly entity:             string | null;
-  readonly stage:              BoardTicketStageFacts | null;
 }
 
 export interface BoardTrackOffer {

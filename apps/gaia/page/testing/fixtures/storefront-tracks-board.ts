@@ -3,20 +3,13 @@
  * Payments v2 under way, the proto-track Search reindex with a kind switch waiting on one of its tickets), a former track, plain epics,
  * and the product owner's intake session proposing a new track for the storage engine rewrite. Test-only.
  */
-import type { BoardDocument }                                                from '../../@types/board/BoardDocument.ts';
-import type { BoardJobDocument }                                             from '../../@types/board/BoardJobDocuments.ts';
-import type { BoardGateProfileRunDocument, BoardPipelineTrackGatesDocument } from '../../@types/board/BoardPipelineDocuments.ts';
-import type { BoardTicketDocument, BoardTrackProposalDocument }              from '../../@types/board/BoardTicketDocuments.ts';
-import type { BoardTicketStatus, BoardTrackKind }                            from '../../@types/board/BoardVocabulary.ts';
-import { exampleAgentJob }                                                   from '../../board/testing/BoardStateFixture.ts';
-import { productOwnerJob }                                                   from '../../board/testing/IntakeBoardFixture.ts';
-import {
-  exampleGate,
-  protoTrackEditingBoardOf,
-  protoTrackLiveBoardOf,
-  type ProtoTrackFixtureLevel,
-  withPipelineFacts
-} from '../../board/testing/PipelineFixture.ts';
+import type { BoardDocument }                                   from '../../@types/board/BoardDocument.ts';
+import type { BoardJobDocument }                                from '../../@types/board/BoardJobDocuments.ts';
+import type { BoardTicketDocument, BoardTrackProposalDocument } from '../../@types/board/BoardTicketDocuments.ts';
+import type { BoardTicketStatus, BoardTrackKind }               from '../../@types/board/BoardVocabulary.ts';
+import { exampleAgentJob }                                      from '../../board/testing/BoardStateFixture.ts';
+import { productOwnerJob }                                      from '../../board/testing/IntakeBoardFixture.ts';
+import { exampleLivePipelineBoard }                             from '../../board/testing/PipelineFixture.ts';
 import {
   exampleDraft,
   exampleTicketsBoard,
@@ -40,42 +33,10 @@ const STORAGE_ENGINE_TRACK_KEY = 'storage-engine-rewrite';
 /** The product owner's session that proposes the storage engine track. */
 export const STOREFRONT_INTAKE_JOB_ID = 'J5';
 
-/** The pipeline agent's job of the update opened at Search reindex. */
-export const STOREFRONT_TRACK_AGENT_JOB_ID = 'J41';
-
 /** The ticket the review artboard opens, the first draft proposing the storage engine track. */
 export const STOREFRONT_REVIEWED_TICKET_ID = '231';
 
 const PLACEABLE_DRAFT_OFFERS: BoardTicketDocument['offers'] = { kinds: ['ticket-track-set', 'ticket-ready'], priorityChoices: [] };
-
-/** The board's gates beside its own: unit-tests narrowed to search, a smoke test of the index, browser-tests off in the merge phase. */
-const SEARCH_REINDEX_GATES: BoardPipelineTrackGatesDocument = {
-  gates: [
-    exampleGate('typecheck', 'bun run typecheck'),
-    exampleGate('lint', 'bun run lint', { fix: 'bun run lint:fix' }),
-    exampleGate('unit-tests', 'bun test search/'),
-    exampleGate('index-smoke', 'bun run search:index-smoke'),
-  ],
-  phases: {
-    build:  ['typecheck', 'lint', 'unit-tests', 'index-smoke'],
-    review: ['typecheck', 'lint', 'unit-tests'],
-    merge:  ['typecheck', 'unit-tests'],
-  },
-};
-
-/** The pipeline agent's draft: lint off in the build phase, the index smoke test added to the review phase. */
-const SEARCH_REINDEX_DRAFTED_GATES: BoardPipelineTrackGatesDocument = {
-  ...SEARCH_REINDEX_GATES,
-  phases: {
-    ...SEARCH_REINDEX_GATES.phases,
-    build:  ['typecheck', 'unit-tests', 'index-smoke'],
-    review: ['typecheck', 'lint', 'unit-tests', 'index-smoke'],
-  },
-};
-
-const SEARCH_REINDEX_LEVEL: ProtoTrackFixtureLevel = {
-  epicKey: SEARCH_REINDEX_TRACK_KEY, title: 'Search reindex', gates: SEARCH_REINDEX_GATES, inFlightTicketIds: ['224', '225'],
-};
 
 const EPICS: readonly ExampleTicketsEpic[] = [
   { key: 'account-pages', title: 'Account pages', slot: 4 },
@@ -256,10 +217,6 @@ const JOBS: readonly BoardJobDocument[] = [
   }),
 ];
 
-const PIPELINE_AGENT_JOB = exampleAgentJob({
-  id: STOREFRONT_TRACK_AGENT_JOB_ID, kind: 'pipeline-agent', role: 'pipeline-agent', ticketIds: [], launchedAt: at('14:11:00')
-});
-
 /** Example Storefront with the given tickets and pipeline, the loyalty points epic stamped as a former track. */
 function storefrontTracksBoardOf(tickets: readonly BoardTicketDocument[], pipelineBoard: BoardDocument, jobs: readonly BoardJobDocument[]): BoardDocument {
   const board = exampleTicketsBoard({
@@ -275,7 +232,7 @@ function storefrontTracksBoardOf(tickets: readonly BoardTicketDocument[], pipeli
   };
 }
 
-const LIVE_PIPELINE_BOARD = protoTrackLiveBoardOf(SEARCH_REINDEX_LEVEL);
+const LIVE_PIPELINE_BOARD = exampleLivePipelineBoard();
 
 const EVERY_TRACK_TICKET = [...TRACK_TICKETS, ...MAIN_LINE_TICKETS];
 
@@ -293,42 +250,5 @@ export const STOREFRONT_INTAKE_BOARD: BoardDocument = storefrontTracksBoardOf(
   JOBS,
 );
 
-/** Epics and a track's page: the tracks and epics on a live board running Search reindex's own gates. */
+/** Epics and a track's page: the tracks and epics on a live board. */
 export const STOREFRONT_TRACKS_BOARD: BoardDocument = storefrontTracksBoardOf([PAYMENTS_DRAFT, ...EVERY_TRACK_TICKET], LIVE_PIPELINE_BOARD, JOBS);
-
-/** The track's unit-tests, profiled once in the build phase on the track branch. */
-const UNIT_TESTS_PROFILED_ON_THE_TRACK: BoardGateProfileRunDocument = {
-  profileRunId: 'P7', entity: null, track: SEARCH_REINDEX_TRACK_KEY, gateName: 'unit-tests', phase: 'build', state: 'passed', elapsedMilliseconds: 41_000, cacheReport: null,
-};
-
-/** The track's pipeline level: an update open at Search reindex, the pipeline agent's two edits in its draft, unit-tests profiled on its branch. */
-export const STOREFRONT_TRACK_GATES_EDITING_BOARD: BoardDocument = storefrontTracksBoardOf(
-  [PAYMENTS_DRAFT, ...EVERY_TRACK_TICKET],
-  withPipelineFacts(protoTrackEditingBoardOf(SEARCH_REINDEX_LEVEL, {
-    gates:      SEARCH_REINDEX_DRAFTED_GATES,
-    changeList: [
-      { field: `track:${SEARCH_REINDEX_TRACK_KEY}/phase-order:build`, changeKind: 'changed', editId: 'E1' },
-      { field: `track:${SEARCH_REINDEX_TRACK_KEY}/phase-order:review`, changeKind: 'changed', editId: 'E2' },
-    ],
-    edits: [
-      {
-        editId:  'E1',
-        by:      'agent',
-        field:   `track:${SEARCH_REINDEX_TRACK_KEY}/phase-order:build`,
-        summary: 'Lint is off in the build phase on this track.',
-        undone:  false,
-        batch:   null,
-      },
-      {
-        editId:  'E2',
-        by:      'agent',
-        field:   `track:${SEARCH_REINDEX_TRACK_KEY}/phase-order:review`,
-        summary: 'index-smoke runs in the review phase on this track.',
-        undone:  false,
-        batch:   null,
-      },
-    ],
-    agentJobId: STOREFRONT_TRACK_AGENT_JOB_ID,
-  }), { profileRuns: [UNIT_TESTS_PROFILED_ON_THE_TRACK] }),
-  [...JOBS, PIPELINE_AGENT_JOB],
-);

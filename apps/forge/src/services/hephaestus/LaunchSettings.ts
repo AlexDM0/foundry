@@ -1,12 +1,11 @@
 /**
- * The model and effort a session launches on: its pipeline step's settings where the pipeline names them, its entity's for a job of an
- * entity, else its role's default. An Airlock agent carries on the last worker's session, so it takes that worker's recorded pair.
+ * The model and effort a session launches on: its pipeline step's settings where the pipeline names them, else its role's default. An Airlock agent
+ * carries on the last worker's session, so it takes that worker's recorded pair.
  */
 
 import type { Job, JobRole }                from '../../domain/tracker-model/@types/Job.ts';
 import type { Pipeline, PipelineAgentRole } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { AgentPair }                   from '../../domain/tracker-model/@types/Ticket.ts';
-import { PipelineUtil }                     from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { AgentEffort }                 from '../../lib/agent-launch/AgentLaunchRequest.ts';
 import {
   DEFAULT_AGENT_PAIR_OF_ROLE,
@@ -53,25 +52,19 @@ function pipelineRoleOf(job: Readonly<Pick<Job, 'role'>>): PipelineAgentRole | n
   return job.role === null || job.role === 'effect-reader' ? null : PIPELINE_ROLE_OF_JOB_ROLE[job.role];
 }
 
-/** The pipeline whose step settings a job reads: its entity's, with the forge's settings for the roles set once; the forge's own without one. */
-function settingsPipelineOf(pipeline: Readonly<Pipeline> | null, job: Readonly<Pick<Job, 'entity'>>): Readonly<Pipeline> | null {
-  if (pipeline === null || job.entity === undefined || pipeline.entities === undefined) return pipeline;
-  return PipelineUtil.pipelineOfEntity(pipeline, job.entity);
-}
-
 /**
  * Resolved once, at a session's first launch: the caller records the pair and gives every resume of that session the recorded one. An
  * Airlock agent in a builder's or reviewer's place takes `lastWorkerSettings`, the pair that worker recorded, and its own role's pair only when
- * no worker recorded one. A job of an entity the pipeline no longer holds takes its role's default.
+ * no worker recorded one.
  */
 function launchSettingsOf(
-  pipeline: Readonly<Pipeline> | null, job: Readonly<Pick<Job, 'kind' | 'role' | 'entity'>>, lastWorkerSettings: SessionLaunchSettings | null
+  pipeline: Readonly<Pipeline> | null, job: Readonly<Pick<Job, 'kind' | 'role'>>, lastWorkerSettings: SessionLaunchSettings | null
 ): SessionLaunchSettings {
   if (job.kind === 'merge-agent' && job.role !== 'conflict-re-reviewer' && lastWorkerSettings !== null) return lastWorkerSettings;
   if (job.role === 'effect-reader') return EFFECT_READER_SETTINGS;
   const role = pipelineRoleOf(job);
   if (role === null) return WORKER_SETTINGS;
-  const stored   = settingsPipelineOf(pipeline, job)?.agents?.[role];
+  const stored   = pipeline?.agents?.[role];
   const fallback = defaultLaunchSettingsOf(role);
   return { model: stored?.model ?? fallback.model, effort: stored?.effort ?? fallback.effort };
 }

@@ -30,14 +30,13 @@ const PASSED_GATE: MergedTreeGateRunEnd = {
 const RED_GATE: MergedTreeGateRunEnd = {
   outcome:      'failed',
   step:         'tests',
-  entity:       'shop',
   output:       'expected 2, received 3',
-  stamp:        { phase: 'merge', phaseHash: 'example-phase-hash', entityPhaseHashes: { shop: 'example-shop-hash' } },
+  stamp:        { phase: 'merge', phaseHash: 'example-phase-hash' },
   cacheReports: { phase: 'merge', gates: [{ gateName: 'tests', cacheReport: 'partial' }, { gateName: 'lint', cacheReport: null }] },
   stepRuns:     {
     phase: 'merge',
     steps: [{
-      stepKind: 'gate', stepName: 'tests', entity: 'shop', runMilliseconds: 1200, ending: 'failed'
+      stepKind: 'gate', stepName: 'tests', runMilliseconds: 1200, ending: 'failed'
     }]
   },
 };
@@ -82,10 +81,8 @@ test.each([
   ['no gate', storedWith(undefined), '"gate" is not an object'],
   ['an unknown outcome', storedWith({ ...PASSED_GATE, outcome: 'green' }), '"gate.outcome"'],
   ['a step that is no text', storedWith({ ...PASSED_GATE, step: 3 }), '"gate.step"'],
-  ['an entity that is no text', storedWith({ ...PASSED_GATE, entity: 3 }), '"gate.entity"'],
   ['no output', storedWith({ ...PASSED_GATE, output: undefined }), '"gate.output"'],
   ['a stamp with no hash', storedWith({ ...PASSED_GATE, stamp: { phase: 'merge' } }), '"gate.stamp"'],
-  ['entity hashes that are no text', storedWith({ ...PASSED_GATE, stamp: { phase: 'merge', phaseHash: 'h', entityPhaseHashes: { shop: 1 } } }), 'entityPhaseHashes'],
   ['a cache report of an unknown kind', storedWith({ ...PASSED_GATE, cacheReports: { phase: 'merge', gates: [{ gateName: 'tests', cacheReport: 'warm' }] } }), 'cacheReports'],
   ['step runs with no steps', storedWith({ ...PASSED_GATE, stepRuns: { phase: 'merge' } }), '"gate.stepRuns"'],
   ['a step run with no run time', storedWith({ ...PASSED_GATE, stepRuns: { phase: 'merge', steps: [{ stepKind: 'gate', stepName: 't', ending: 'passed' }] } }), 'stepRuns'],

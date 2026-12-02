@@ -56,13 +56,6 @@ owner's claim with `--force` only when the user says that session is gone. `draf
 
 ## Shaping the tickets
 
-**Route by entity first.** When `{{dataFolder}}/pipeline.json` has `entities`, file one ticket per entity that the
-request changes, and run `{{program}} ticket entity <id> <key> --reason "<files>"`. Order them with `--depends-on`
-along the entities' `dependsOn`, a package first. Use one track when they must land together. A change to every
-entity (a rename, a tool upgrade) is one track, or expand and contract: the package keeps the old name, each app,
-then the removal. Research for the whole repository is a ticket of `root`. If you cannot find the entity, use
-`draft ask`.
-
 **Split a large request by mechanism**, one ticket per mechanism, joined with `--depends-on <earlier>`, only when it
 is too big for one builder's budget: a small request stays one ticket, and so do small requests on the same files.
 
@@ -77,8 +70,7 @@ dependencies, never a chain built to order them: Hephaestus builds each once its
 
 **Propose a track** for tickets that reach main together, or a change the user wants to try apart from main: each
 takes `--new-track <key> --track-title "<title>" --track-reason "<one sentence>"`, and `--track-kind proto` only when
-the user wants its own gates (never with entities). An existing track is `--track <key>`. The user keeps or changes
-the line in review.
+the user asks for a proto-track. An existing track is `--track <key>`. The user keeps or changes the line in review.
 
 **File into an epic.** An epic with a ticket neither delivered nor abandoned takes every new ticket on its subject,
 with `ticket add --epic <key>`; for two hours after its last delivery it also takes a refinement of that work. A track

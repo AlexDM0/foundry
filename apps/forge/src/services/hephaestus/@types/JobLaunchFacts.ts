@@ -1,16 +1,14 @@
-import type { RedHandoffFacts }         from '../../../adapters/red-handoff/RedHandoffIngestion.ts';
-import type { EntityKey, PipelineGate } from '../../../domain/tracker-model/@types/Pipeline.ts';
-import type { DocumentReading }         from '../../../domain/tracker-model/utils/TicketDocumentReadingUtil.ts';
-import type { AgentConfinement }        from '../../../lib/agent-launch/AgentLaunchRequest.ts';
-import type { AirlockAgentPhase }       from '../AirlockFactsFile.ts';
-import type { AssistantFacts }          from '../AssistantBoot.ts';
-import type { CrossingStageFacts }      from '../CrossingStages.ts';
-import type { DocumentAgentFacts }      from '../DocumentAgentSessions.ts';
-import type { EffectReadingFacts }      from '../EffectReadings.ts';
-import type { IntakeFacts }             from '../IntakeSessions.ts';
-import type { NeedsSettledFacts }       from '../NeedTickets.ts';
-import type { PipelineAgentFacts }      from '../PipelineAgentSessions.ts';
-import type { TargetCatchUpHandover }   from './BuildJobObservation.ts';
+import type { RedHandoffFacts }       from '../../../adapters/red-handoff/RedHandoffIngestion.ts';
+import type { PipelineGate }          from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { DocumentReading }       from '../../../domain/tracker-model/utils/TicketDocumentReadingUtil.ts';
+import type { AgentConfinement }      from '../../../lib/agent-launch/AgentLaunchRequest.ts';
+import type { AirlockAgentPhase }     from '../AirlockFactsFile.ts';
+import type { AssistantFacts }        from '../AssistantBoot.ts';
+import type { DocumentAgentFacts }    from '../DocumentAgentSessions.ts';
+import type { EffectReadingFacts }    from '../EffectReadings.ts';
+import type { IntakeFacts }           from '../IntakeSessions.ts';
+import type { PipelineAgentFacts }    from '../PipelineAgentSessions.ts';
+import type { TargetCatchUpHandover } from './BuildJobObservation.ts';
 
 /** What a session is told at launch; worded by the command line, since services hold no words. */
 export interface JobLaunchText {
@@ -41,12 +39,6 @@ export interface JobLaunchFacts {
   lineMergeConflict?:     LineMergeConflictFacts | null;
   /** What a builder its review sent back is resumed with, in place of its build prompt; `null` for every other job. */
   reviewFindings?:        ReviewFindingsFacts | null;
-  /** What a build that runs its stage again after the needs it declared are settled is told; `null` for every other job. */
-  needsSettled?:          NeedsSettledFacts | null;
-  /** What a job of an entity is told of the stage of a ticket that crosses into whitelisted packages; absent or `null` for every other job. */
-  crossingStage?:         CrossingStageFacts | null;
-  /** The key of the pipeline's root entity, on a pipeline with entities; absent where it is the default key. */
-  rootEntityKey?:         EntityKey;
   /** A product owner's request, and what a fresh one takes over from the session it replaces; `null` for every other job. */
   intake:                 IntakeFacts | null;
   /** What a merge-gate fixer or a resolution reviewer is told of its Airlock; `null` for every other job. */
@@ -85,16 +77,14 @@ export interface ReviewFindingsFacts {
 /** What an Airlock agent is sent in for: the conflict of the merge-in, the re-review of its resolution, or the red gate on the merged tree. */
 export interface AirlockFacts {
   /** `before-human-code-review` for a conflict re-reviewer under a build or review job in `merging-main`, outside any Airlock. */
-  mergePlacement:      'airlock' | 'before-human-code-review';
-  worktree:            string;
-  branchTip:           string;
-  targetTip:           string;
-  phase:               AirlockAgentPhase;
-  conflictedFiles:     readonly string[];
+  mergePlacement:  'airlock' | 'before-human-code-review';
+  worktree:        string;
+  branchTip:       string;
+  targetTip:       string;
+  phase:           AirlockAgentPhase;
+  conflictedFiles: readonly string[];
   /** The newest red gate on the merged tree; `null` before one. */
-  redHandoff:          RedHandoffFacts | null;
+  redHandoff:      RedHandoffFacts | null;
   /** `false` for a fresh agent in place of a ticket agent whose session could not be resumed. */
-  resumesSession:      boolean;
-  /** A package's builder resolving its part of a crossing ticket's conflict: it leaves the merge open for the worker after it. */
-  leavesTheMergeOpen?: true;
+  resumesSession:  boolean;
 }

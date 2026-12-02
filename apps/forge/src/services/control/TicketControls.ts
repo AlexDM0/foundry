@@ -3,7 +3,6 @@ import { readFileSync }         from 'node:fs';
 import { TicketAcceptanceUtil } from '../../adapters/tickets/utils/TicketAcceptanceUtil.ts';
 
 import { TICKET_STATUSES_USER_READIES }       from '../../domain/tracker-model/constants/Statuses.ts';
-import { EntityOwnershipUtil }                from '../../domain/tracker-model/utils/EntityOwnershipUtil.ts';
 import type { ControlCommandOf as CommandOf } from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                from '../../shared/@types/ControlContext.ts';
 import { filledTemplateOf }                   from '../../shared/FilledTemplate.ts';
@@ -34,22 +33,8 @@ function finderTrackOf(command: CommandOf<'ticket-add'>, change: BoardTransactio
 }
 
 /**
- * On a forge with entities a worker's finding belongs to the entity that owns the paths its Brief names: their single owner, else
- * the finder job's entity. Paths of several owners are then judged as work outside that entity.
- */
-function findingEntityOf(command: CommandOf<'ticket-add'>, change: BoardTransaction, body: string): string | undefined {
-  const entities = change.board.pipeline()?.entities;
-  if (entities === undefined || command.admission === undefined) return undefined;
-  const owners = [...new Set(TicketAcceptanceUtil.workFilesOf(body).map((workFile) => EntityOwnershipUtil.ownerOf(entities, workFile)))];
-  const [singleOwner] = owners;
-  if (owners.length === 1 && singleOwner !== undefined) return singleOwner;
-  return change.board.jobById(command.admission.filedByJob)?.entity;
-}
-
-/**
  * A worker's finding waits for its finders (`dependsOn`) on their track, and is submitted at once: so it builds only after the finders
- * land, against their code. It is filed for the entity that owns its work, and its Brief's work outside that entity, or a submit that
- * would leave it without one, is refused before it is filed.
+ * land, against their code.
  */
 function addTicket(command: CommandOf<'ticket-add'>, change: BoardTransaction) {
   const finderTicketIds = command.admission?.finderTicketIds ?? [];
@@ -73,39 +58,20 @@ function addTicket(command: CommandOf<'ticket-add'>, change: BoardTransaction) {
   if (command.admission !== undefined) ticket.frontmatter.filedByJob = command.admission.filedByJob;
   if (command.trackProposal !== undefined) ticket.frontmatter.trackProposal = { ...command.trackProposal };
   if (command.network.length > 0) change.board.refuseANetworkAFilingCannotSet(ticket.frontmatter.id, command.network);
-  if (command.entity !== undefined) {
-    change.board.refuseAnUnknownEntity(ticket.frontmatter.id, command.entity);
-    ticket.frontmatter.entity = command.entity;
-  }
-  const findingEntity = finderTicketIds.length === 0 ? undefined : findingEntityOf(command, change, ticket.body);
-  if (findingEntity !== undefined) ticket.frontmatter.entity = findingEntity;
-  if (finderTicketIds.length > 0 && ticket.frontmatter.status === 'draft') {
-    change.board.refuseWorkOutsideTheEntity([ticket], TicketAcceptanceUtil.readinessGapsOf, TicketAcceptanceUtil.workFilesOf);
-    change.board.refuseASubmitWithoutAnEntity([ticket], TicketAcceptanceUtil.readinessGapsOf);
-  }
   // The requested track and proposal are judged by the filing itself, so a refused line leaves no ticket behind.
   const filing     = change.board.fileTicket(ticket, change.at, command.track);
   const lineSet    = finderTrack === undefined ? [] : change.board.setTicketLine([ticket.frontmatter.id], { kind: 'track', epicKey: finderTrack }, change.at).logged;
   const networkSet = command.network.length === 0 ? [] : change.board.setTicketNetwork(ticket.frontmatter.id, command.network, change.at).logged;
   const submitted  = finderTicketIds.length === 0 || ticket.frontmatter.status !== 'draft'
     ? []
-    : change.board.submitDraftTickets([ticket.frontmatter.id], TicketAcceptanceUtil.readinessGapsOf, change.at, TicketAcceptanceUtil.workFilesOf).logged;
+    : change.board.submitDraftTickets([ticket.frontmatter.id], TicketAcceptanceUtil.readinessGapsOf, change.at).logged;
   return { ...filing, logged: [...filing.logged, ...lineSet, ...networkSet, ...submitted] };
 }
 
 /** Only User readies, a draft or a ticket in `ready-for-review`: no role the Bouncer admits relays `ticket ready`. */
 function readyTickets(command: CommandOf<'ticket-ready'>, change: BoardTransaction) {
   const ticketIds = command.ticketReferences.map((reference) => ticketIdOfReference(change, reference));
-  return change.board.readyDraftTickets(ticketIds, TicketAcceptanceUtil.readinessGapsOf, change.at, TICKET_STATUSES_USER_READIES, TicketAcceptanceUtil.workFilesOf);
-}
-
-/** A stamped `jobId` is the product owner's job, which only the role policy writes; without one the command is User's own. */
-function setEntity(command: CommandOf<'ticket-entity'>, change: BoardTransaction) {
-  return change.board.setTicketEntity(ticketIdOfReference(change, command.ticketReference), {
-    entity: command.entity,
-    reason: command.reason,
-    by:     command.jobId === undefined ? 'user' : 'product-owner',
-  }, change.at);
+  return change.board.readyDraftTickets(ticketIds, TicketAcceptanceUtil.readinessGapsOf, change.at, TICKET_STATUSES_USER_READIES);
 }
 
 function editTicket(command: CommandOf<'ticket-edit'>, change: BoardTransaction) {
@@ -190,14 +156,12 @@ export const TICKET_CONTROLS = {
     command.ticketReferences.map((reference) => ticketIdOfReference(change, reference)),
     TicketAcceptanceUtil.readinessGapsOf,
     change.at,
-    TicketAcceptanceUtil.workFilesOf,
   ),
   'ticket-network': (command: CommandOf<'ticket-network'>, change: BoardTransaction) => change.board.setTicketNetwork(
     ticketIdOfReference(change, command.ticketReference),
     command.domains,
     change.at,
   ),
-  'ticket-entity':    setEntity,
   'ticket-track-set': setTicketLine,
   'ticket-hold':      (command: CommandOf<'ticket-hold'>, change: BoardTransaction) => change.board.holdTicket(
     ticketIdOfReference(change, command.ticketReference),

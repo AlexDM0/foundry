@@ -5,10 +5,8 @@ import { AIRLOCK_FACTS_FORMAT_VERSION, type KeptAirlockFacts } from './AirlockFa
 export function createAirlockFactsWriter(factsFilePath: string): { write(facts: KeptAirlockFacts): void } {
   function write(facts: KeptAirlockFacts): void {
     writeFileAtomically(factsFilePath, JsonTextUtil.storedFileTextOf({
-      version:             AIRLOCK_FACTS_FORMAT_VERSION,
-      conflictedFiles:     facts.conflictedFiles,
-      leavesTheMergeOpen:  facts.leavesTheMergeOpen,
-      filesResolvedBefore: facts.filesResolvedBefore,
+      version:         AIRLOCK_FACTS_FORMAT_VERSION,
+      conflictedFiles: facts.conflictedFiles,
     }));
   }
 

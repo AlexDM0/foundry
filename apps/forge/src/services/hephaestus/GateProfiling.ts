@@ -1,6 +1,6 @@
 /**
- * Hephaestus's gate profiles: each queued run is one gate in one phase, run once in a fresh detached worktree of main (of a proto-track's
- * gate: its track branch's tip) on a gate run slot no real gate wants. Its lines run under Talos outside the hold, taken only to record
+ * Hephaestus's gate profiles: each queued run is one gate in one phase, run once in a fresh detached worktree of main on a gate run slot no
+ * real gate wants. Its lines run under Talos outside the hold, taken only to record
  * `running` and the end. At a Hephaestus's start, the lines an earlier Hephaestus left are stopped before their worktrees go.
  */
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
@@ -12,11 +12,9 @@ import { createGateProfileOutputWriter }                                        
 import type { TurboConfigurationProblem }                                                 from '../../adapters/turbo-configuration/@types/TurboConfigurationProblem.ts';
 import type { GateProfileRun, GateProfileRunEnd, GateProfileRunEnding }                   from '../../domain/tracker-model/@types/GateProfile.ts';
 import type { GateOutcome, PipelineStepRun }                                              from '../../domain/tracker-model/@types/Job.ts';
-import type { EntityKey, Pipeline, PipelineGate }                                         from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineSetup, ResearchFinding, ResearchFindingRecording }                  from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { ResearchFindingRecording }                                                  from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
 import { BoardRefusal }                                                                   from '../../domain/tracker-model/BoardRefusal.ts';
-import { PipelineUtil }                                                                   from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { GitProcess }                                                                     from '../../lib/git/GitProcess.ts';
 import { GitWorktrees, REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPrimitives } from '../../lib/git/GitWorktrees.ts';
 import type { PlatformPorts }                                                             from '../../lib/platform-ports/PlatformPortsFor.ts';
@@ -57,8 +55,6 @@ export interface GateProfilingContext {
   workspace:          Workspace;
   worktreesRoot:      string;
   mainLine:           string;
-  /** A profile of a proto-track's gate runs on the tip of the branch this names. */
-  trackBranchOf:      (epicKey: string) => string;
   platformPorts:      Pick<PlatformPorts, 'shellLine'>;
   gateSlots:          Pick<GateRunSlots, 'tryAcquireAfterRealGates' | 'release'>;
   /** The environment a profile's lines run in, whose search path holds the tools its steps run. */
@@ -117,26 +113,9 @@ function sameFinding(recording: ResearchFindingRecording, other: ResearchFinding
     && JSON.stringify(recording.sourcePaths) === JSON.stringify(other.sourcePaths);
 }
 
-/** The draft's gates, the gates of the run's entity read through its single pipeline, or the gates of the run's proto-track set. */
-function draftGatesOf(draft: Readonly<Pipeline> | null, run: Readonly<GateProfileRun>): readonly PipelineGate[] {
-  if (draft === null) return [];
-  if (run.track !== undefined) return PipelineUtil.trackPipelineOf(draft, run.track).gates;
-  if (run.entity === undefined) return draft.gates;
-  return PipelineUtil.pipelineOfEntity(draft, run.entity)?.gates ?? [];
-}
-
-/** The findings of the forge's part of the record, or of the entity's part. */
-function recordedFindingsOf(setup: Readonly<PipelineSetup> | null, entityKey: EntityKey | undefined): readonly ResearchFinding[] {
-  if (setup === null) return [];
-  if (entityKey === undefined) return setup.findings;
-  const entities = setup.entities ?? {};
-  return Object.hasOwn(entities, entityKey) ? entities[entityKey]?.findings ?? [] : [];
-}
-
 /**
- * The caching checks over every time the profiles of the run's setup, and of its entity or track, recorded so far, each new suggestion a
- * finding of the record, in the entity's part for an entity's run and in the board's for a track's, whose part holds no findings. A
- * record that takes no move now, such as one whose Apply waits, gets none: the profile's end is recorded all the same.
+ * The caching checks over every time the profiles of the run's setup recorded so far, each new suggestion a finding of the record. A record
+ * that takes no move now, such as one whose Apply waits, gets none: the profile's end is recorded all the same.
  */
 function recordCachingFindings(
   board: Board, repositoryRoot: string, run: Readonly<GateProfileRun>, at: string, findingSentenceOf: GateProfilingContext['findingSentenceOf'],
@@ -144,15 +123,15 @@ function recordCachingFindings(
   const setup = board.pipelineSetup();
   if (setup === null || run.setupId !== setup.setupId) return;
   const recordedTimes: RecordedGateTime[] = board.gateProfileRuns()
-    .filter((profiled) => profiled.setupId === setup.setupId && profiled.entity === run.entity && profiled.track === run.track && profiled.elapsedMilliseconds !== null)
+    .filter((profiled) => profiled.setupId === setup.setupId && profiled.elapsedMilliseconds !== null)
     .map((profiled) => ({ name: profiled.gate.name, milliseconds: profiled.elapsedMilliseconds ?? 0 }));
-  const gates = draftGatesOf(setup.draft, run);
+  const gates = setup.draft?.gates ?? [];
   for (const suggestion of CachingChecks.cachingSuggestionsOf(repositoryRoot, gates, recordedTimes)) {
     const recording = cachingFindingOf(suggestion, findingSentenceOf);
-    const recorded = recordedFindingsOf(board.pipelineSetup(), run.entity);
+    const recorded = board.pipelineSetup()?.findings ?? [];
     if (recorded.some((finding) => sameFinding(recording, finding))) continue;
     try {
-      board.recordFinding(setup.setupId, recording, at, run.entity);
+      board.recordFinding(setup.setupId, recording, at);
     } catch (refusal) {
       if (refusal instanceof BoardRefusal) return;
       throw refusal;
@@ -174,10 +153,9 @@ function endingOf(run: GateLinesRun | GateLineRefusal | null): GateProfileRunEnd
 }
 
 /** The profiled gate's line, with its run time, when it ran; a profile's prepare steps are not the pipeline's runs and record none. */
-function profiledStepRunsOf(run: GateLinesRun | GateLineRefusal | null, entity: EntityKey | undefined): PipelineStepRun[] {
+function profiledStepRunsOf(run: GateLinesRun | GateLineRefusal | null): PipelineStepRun[] {
   const stepRun = run === null || 'verdict' in run ? null : run.gates[0]?.stepRun ?? null;
-  if (stepRun === null) return [];
-  return [entity === undefined ? stepRun : { ...stepRun, entity }];
+  return stepRun === null ? [] : [stepRun];
 }
 
 function createGateProfiling(context: GateProfilingContext): GateProfiling {
@@ -211,8 +189,7 @@ function createGateProfiling(context: GateProfilingContext): GateProfiling {
       if (marked.changed === false) return;
       mkdirSync(worktreesFolder, { recursive: true });
       mkdirSync(outputFolder, { recursive: true });
-      const snapshotBranch = run.track === undefined ? context.mainLine : context.trackBranchOf(run.track);
-      const added = GitProcess.run(repositoryRoot, ['worktree', 'add', '--quiet', '--detach', worktreePath, snapshotBranch]);
+      const added = GitProcess.run(repositoryRoot, ['worktree', 'add', '--quiet', '--detach', worktreePath, context.mainLine]);
       const lines = GitProcess.succeeded(added)
         ? await context.runGateLines({
           shellLine:      platformPorts.shellLine,
@@ -238,7 +215,7 @@ function createGateProfiling(context: GateProfilingContext): GateProfiling {
         const ended = board.endGateProfile(run.profileRunId, end, at);
         if (ended.run.state === 'stopped') return;
         recordCachingFindings(board, repositoryRoot, ended.run, at, context.findingSentenceOf);
-        board.recordPipelineStepsRan(profiledStepRunsOf(lines, run.entity), run.phase, at);
+        board.recordPipelineStepsRan(profiledStepRunsOf(lines), run.phase, at);
       });
     } catch (failure) {
       context.log({ kind: 'gate-profile-failed', profileRunId: run.profileRunId, thrownMessage: failure instanceof Error ? failure.message : String(failure) });

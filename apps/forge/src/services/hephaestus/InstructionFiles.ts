@@ -10,7 +10,6 @@ import { join }         from 'node:path';
 import type { Job }        from '../../domain/tracker-model/@types/Job.ts';
 import {
   PIPELINE_AGENT_ROLES,
-  type EntityKey,
   type InstructionEntry,
   type Pipeline,
   type PipelineAgentRole
@@ -92,29 +91,13 @@ function namedInstructionPathsOf(pipeline: Readonly<Pipeline> | null): string[] 
 }
 
 /**
- * Every tracked file a role's resolved list names, and the constitution, the forge's own and each entity's, which a branch may change only
- * where its ticket names it. They are repository paths, as the checks-definition check (`checksDefinitionUnchanged`) compares them with
- * git's; `projectPrefix` is `ProjectLocation.projectPrefix`, `''` at the root.
+ * Every tracked file a role's resolved list names, and the constitution, which a branch may change only where its ticket names it. They are
+ * repository paths, as the checks-definition check (`checksDefinitionUnchanged`) compares them with git's; `projectPrefix` is
+ * `ProjectLocation.projectPrefix`, `''` at the root.
  */
 function trackedInstructionPathsOf(pipeline: Readonly<Pipeline> | null, projectPrefix = ''): string[] {
-  const entities = pipeline?.entities ?? {};
-  const entityPipelines = pipeline === null ? [] : Object.keys(entities).flatMap((entityKey) => PipelineUtil.pipelineOfEntity(pipeline, entityKey) ?? []);
-  const named = [pipeline, ...entityPipelines].flatMap((eachPipeline) => namedInstructionPathsOf(eachPipeline));
-  const trackedProjectPaths = named.filter((path) => !isDataFolderPath(path));
+  const trackedProjectPaths = namedInstructionPathsOf(pipeline).filter((path) => !isDataFolderPath(path));
   return [...new Set(trackedProjectPaths.map((projectPath) => ProjectPathsUtil.toRepositoryPath(projectPrefix, projectPath)))];
-}
-
-/**
- * Each entity's tracked constitution as a repository path, with the entity whose pipeline names it (`PipelineUtil.pipelineOfEntity`): what
- * the scope check (`changesStayInHomeAndReach`) holds to its own entity's tickets. None on a pipeline without entities.
- */
-function entityConstitutionsOf(pipeline: Readonly<Pipeline> | null, projectPrefix = ''): { entity: EntityKey; gitPath: string }[] {
-  if (pipeline === null) return [];
-  return Object.keys(pipeline.entities ?? {}).flatMap((entityKey) => {
-    const constitutionPath = PipelineUtil.pipelineOfEntity(pipeline, entityKey)?.constitution?.path;
-    if (constitutionPath === undefined || isDataFolderPath(constitutionPath)) return [];
-    return [{ entity: entityKey, gitPath: ProjectPathsUtil.toRepositoryPath(projectPrefix, constitutionPath) }];
-  });
 }
 
 type InstructionFileText = { verdict: 'read'; text: string } | { verdict: 'missing' } | { verdict: 'unreadable' };
@@ -157,26 +140,15 @@ function builtInBriefReadingOf(role: PipelineAgentRole): InstructionReading {
   }
 }
 
-/**
- * The pipeline a job reads its constitution and instructions from: its entity's, on a forge with entities, else the forge's own. An entity
- * the pipeline no longer holds sets nothing, so its job reads the installed defaults.
- */
-function pipelineOfJob(pipeline: Readonly<Pipeline> | null, job: Readonly<Job>): Readonly<Pipeline> | null {
-  if (pipeline === null || job.entity === undefined) return pipeline;
-  return PipelineUtil.pipelineOfEntity(pipeline, job.entity);
-}
-
 /** A setup record's draft constitution, which a pipeline agent the record serves reads in place of any file; `null`: none drafted yet. */
 interface DraftConstitution {
   markdown: string | null;
 }
 
-/** The draft of the level whose session the job is: the record's own, or its entity's; `null` when the open record serves no such job. */
+/** The record's draft when the job is its pipeline agent; `null` when the open record serves no such job. */
 function draftConstitutionOf(setup: Readonly<PipelineSetup> | null, job: Readonly<Job>): DraftConstitution | null {
-  if (setup === null) return null;
-  if (setup.agentJobId === job.id) return { markdown: setup.constitution?.markdown ?? null };
-  const servedEntity = Object.values(setup.entities ?? {}).find((part) => part.agentJobId === job.id);
-  return servedEntity === undefined ? null : { markdown: servedEntity.constitution?.markdown ?? null };
+  if (setup === null || setup.agentJobId !== job.id) return null;
+  return { markdown: setup.constitution?.markdown ?? null };
 }
 
 function lineEndedTextOf(text: string): string {
@@ -185,7 +157,7 @@ function lineEndedTextOf(text: string): string {
 
 /**
  * Read whole at each launch, so a changed file, default or pipeline reaches the next launch or resume; one missing file refuses them all. An
- * empty list reads the role's built-in brief, so the agent still knows its job. A job of an entity reads that entity's list and constitution.
+ * empty list reads the role's built-in brief, so the agent still knows its job.
  * A pipeline agent that the open setup record serves reads the record's draft constitution, never a file, and none while nothing is drafted.
  */
 function readingFor(
@@ -197,8 +169,7 @@ function readingFor(
 ): InstructionReading {
   const role = instructionRoleOf(job);
   if (role === null) return { verdict: 'read', text: '', files: [] };
-  const jobPipeline = pipelineOfJob(pipeline, job);
-  const entries = PipelineUtil.resolvedInstructionsOf(jobPipeline, role);
+  const entries = PipelineUtil.resolvedInstructionsOf(pipeline, role);
   if (entries.length === 0) return builtInBriefReadingOf(role);
   const draftConstitution = role === 'pipelineAgent' ? draftConstitutionOf(setup, job) : null;
   const texts: string[] = [];
@@ -208,7 +179,7 @@ function readingFor(
       if (draftConstitution.markdown !== null) texts.push(lineEndedTextOf(draftConstitution.markdown));
       continue;
     }
-    const path = instructionPathOf(jobPipeline, entry);
+    const path = instructionPathOf(pipeline, entry);
     const text = fileTextOf(projectDirectory, mainLine, path);
     if (text === null) return { verdict: 'instructions-missing', path };
     texts.push(lineEndedTextOf(text));
@@ -218,7 +189,7 @@ function readingFor(
 }
 
 /**
- * A constitution on main, the project's `CONSTITUTION.md` unless an entity's path is given, its text and its blob id read from one commit of
+ * A constitution on main, the project's `CONSTITUTION.md` unless another path is given, its text and its blob id read from one commit of
  * the main line, so the two always belong together. A main line checked out with no commit yet holds no file, so it is absent; any other
  * main line that does not resolve, or a git that cannot answer, is unreadable, never absent.
  */
@@ -245,10 +216,8 @@ function mainConstitutionAt(projectDirectory: string, mainTip: string, constitut
 }
 
 export const InstructionFiles = Object.freeze({
-  pipelineOfJob,
   readingFor,
   trackedInstructionPathsOf,
-  entityConstitutionsOf,
   instructionRoleOf,
   instructionPathOf,
   projectFileOf,

@@ -723,7 +723,7 @@ const TRACK_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
     'Make ready',
   ],
   T2: ['so I propose a new track for them, Storage engine rewrite', 'Proposed track', 'On a track', 'Move to track', 'Close intake'],
-  T3: ['Tracks', '17 ahead of main · 9 behind', 'Waits on #214, #215 and #233.', 'Becomes a track after #226 lands', 'Gates', 'Was a track; merged to main 11:02'],
+  T3: ['Tracks', '17 ahead of main · 9 behind', 'Waits on #214, #215 and #233.', 'Becomes a track after #226 lands', 'Was a track; merged to main 11:02'],
   T4: [
     'Proto-track on track-search-reindex',
     'Becomes a track after #226 lands',
@@ -731,23 +731,16 @@ const TRACK_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
     'an earlier gate set: regates',
     '#228 waits on #219, delivered to main after main last came into this track: Bring main in to build with it.',
     'Main\'s gates and fast-forward',
-    'Edit gates',
   ],
-  T5: ['The merge to main runs the board\'s merge gates.', 'bun test search/', 'this track', 'Lint is off in the build phase on this track.', 'Apply 2 changes'],
-  T6: ['Search reindex · Build gate', 'The board\'s: bun test', 'Use the board\'s', 'on the track branch', 'Passed in 41 s', 'Turn off on this track'],
-  T7: ['Apply 2 changes?', 'Build gates order · changed', 'Review gates order · changed', 'On Search reindex, 2 tickets are in flight.'],
 };
 
 describe('the Tracks screens', () => {
-  test('T1 to T7 are each painted once, from their own artboard source', () => {
+  test('T1 to T4 are each painted once, from their own artboard source', () => {
     expect(TRACK_SCREENS.map((screen) => [screen.artboard, screen.designFile])).toEqual([
       ['T1', 'Main.dc.html'],
       ['T2', 'ReviewToggle.dc.html'],
       ['T3', 'Epics.dc.html'],
       ['T4', 'Track.dc.html'],
-      ['T5', 'TrackGates.dc.html'],
-      ['T6', 'TrackGateDialog.dc.html'],
-      ['T7', 'TrackGatesApply.dc.html'],
     ]);
   });
 
@@ -758,13 +751,13 @@ describe('the Tracks screens', () => {
     }
   });
 
-  test('a screen holds no colour of its own, its document names its theme, and only T6 and T7 open a dialog', () => {
+  test('a screen holds no colour of its own, its document names its theme, and none opens a dialog', () => {
     for (const screen of TRACK_SCREENS) {
       for (const theme of SCREEN_THEMES) {
         for (const inlineStyle of inlineStylesOf(trackScreenMarkupOf(screen, theme))) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
         const screenDocument = trackScreenDocumentOf(screen, theme);
         expect([screen.artboard, screenDocument.includes(`<html lang="en" data-theme="${theme}">`), screenDocument.includes('showModal()')])
-          .toEqual([screen.artboard, true, screen.dialog !== 'none']);
+          .toEqual([screen.artboard, true, false]);
       }
     }
   });

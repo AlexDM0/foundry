@@ -2,32 +2,15 @@
  * The merge-queue mark on a ticket's row: set once its review passed on a tree Hephaestus gated green under the current pipeline, while it
  * waits in review to land. Leaving in-review clears it.
  */
-import type { Logged }              from './@types/BoardChanges.ts';
-import type { GatePhase }           from './@types/GatePhase.ts';
-import type { EntityKey, Pipeline } from './@types/Pipeline.ts';
-import type { Task }                from './@types/Task.ts';
-import type { BoardRecords }        from './BoardRecords.ts';
-import { BoardRefusal }             from './BoardRefusal.ts';
-import { PipelineUtil }             from './utils/PipelineUtil.ts';
-
-/**
- * Without entities a row's green is the forge's alone. With them, a row that names no entity's gates holds no current green, and a green
- * counts only for the entities it names: each of `entitiesItMustName` must be among them.
- */
-function entityGreensAreCurrent(pipeline: Readonly<Pipeline>, row: Readonly<Task>, phase: GatePhase, entitiesItMustName: readonly EntityKey[]): boolean {
-  if (pipeline.entities === undefined) return true;
-  const { pipelineHashes } = row;
-  return pipelineHashes !== undefined
-    && entitiesItMustName.every((entityKey) => Object.hasOwn(pipelineHashes, entityKey))
-    && Object.entries(pipelineHashes).every(([entityKey, entityPhaseHash]) => PipelineUtil.entityPhaseHashOf(pipeline, entityKey, phase) === entityPhaseHash);
-}
+import type { Logged }       from './@types/BoardChanges.ts';
+import type { GatePhase }    from './@types/GatePhase.ts';
+import type { Task }         from './@types/Task.ts';
+import type { BoardRecords } from './BoardRecords.ts';
+import { BoardRefusal }      from './BoardRefusal.ts';
+import { PipelineUtil }      from './utils/PipelineUtil.ts';
 
 export class MergeQueueMarks {
-  constructor(
-    private readonly records: BoardRecords,
-    /** The proto-track whose gate set the ticket runs, null for the board's: a green counts against the set its line runs now. */
-    private readonly protoTrackKeyOf: (ticketId: string) => string | null,
-  ) {}
+  constructor(private readonly records: BoardRecords) {}
 
   /** Queuing is refused outside in-review; clearing never is, so a refused landing can always take the mark back. */
   setTicketMergeQueued(ticketId: string, queued: boolean, at: string): Readonly<Task> | null {
@@ -93,16 +76,14 @@ export class MergeQueueMarks {
   }
 
   /**
-   * Whether Hephaestus gated exactly `headTree` under the gates `phase` runs now on the ticket's line: `greenTree` and `pipelineHash` match,
-   * and with entities `pipelineHashes` holds each named entity's current hash and names each of `entitiesItMustName`. A row without
+   * Whether Hephaestus gated exactly `headTree` under the gates `phase` runs now: `greenTree` and `pipelineHash` match. A row without
    * `greenPhase`, or a `null` phase, is never current.
    */
-  greenIsCurrent(ticketId: string, headTree: string | null, phase: GatePhase | null, entitiesItMustName: readonly EntityKey[] = []): boolean {
+  greenIsCurrent(ticketId: string, headTree: string | null, phase: GatePhase | null): boolean {
     const row          = this.rowOf(ticketId);
     const { pipeline } = this.records;
     return headTree !== null && phase !== null && pipeline !== null && row?.greenPhase !== undefined && row.greenTree === headTree
-      && row.pipelineHash === PipelineUtil.phaseHashOf(PipelineUtil.trackPipelineOf(pipeline, this.protoTrackKeyOf(ticketId)), phase)
-      && entityGreensAreCurrent(pipeline, row, phase, entitiesItMustName);
+      && row.pipelineHash === PipelineUtil.phaseHashOf(pipeline, phase);
   }
 
   /** The phase whose gates the row's `pipelineHash` hashes; `null` before its first gate run, and on a row stored without one. */

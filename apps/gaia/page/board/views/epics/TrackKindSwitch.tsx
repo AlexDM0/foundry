@@ -1,6 +1,6 @@
 /**
  * A track's kind and the switch to the other: now, or after one of its tickets lands, which waits as "Becomes a normal track after #226
- * lands" until Change or Remove. The tickets a switch regates are listed before User switches.
+ * lands" until Change or Remove.
  */
 import { useId, useState } from 'react';
 
@@ -12,7 +12,7 @@ import type { TrackKindSwitchModel } from './TrackPageModel.ts';
 
 const COMMAND_VERSION = PAGE_CONTRACT_VERSIONS.gaiaBoardCommand;
 
-const GATES_RUN_TEXTS = { normal: 'it runs the board\'s gates.', proto: 'it runs its own gates.' } as const;
+const GATES_RUN_TEXT = 'it runs the board\'s gates.';
 
 /** The select's value for a switch applied now, which no ticket id can be. */
 const NOW_CHOICE = 'now';
@@ -28,7 +28,7 @@ export function TrackKindSwitch({ epicKey, kindSwitch }: TrackKindSwitchProps) {
   const afterTicketId = whenChoice === NOW_CHOICE || !kindSwitch.afterTicketIds.includes(whenChoice) ? null : whenChoice;
   return (
     <TitledBlock title="Kind" rule="above">
-      <p className="board-track-page-note">{`A ${TrackChipUtil.kindWordOf(kindSwitch.kind).toLowerCase()}: ${GATES_RUN_TEXTS[kindSwitch.kind]}`}</p>
+      <p className="board-track-page-note">{`A ${TrackChipUtil.kindWordOf(kindSwitch.kind).toLowerCase()}: ${GATES_RUN_TEXT}`}</p>
       {kindSwitch.pendingText === null
         ? null
         : (
@@ -55,9 +55,6 @@ export function TrackKindSwitch({ epicKey, kindSwitch }: TrackKindSwitchProps) {
           }}
         />
       </div>
-      {kindSwitch.inFlightTicketIds.length === 0
-        ? null
-        : <p className="board-track-page-note">{`A switch regates ${kindSwitch.inFlightTicketIds.map((ticketId) => `#${ticketId}`).join(', ')}.`}</p>}
     </TitledBlock>
   );
 }

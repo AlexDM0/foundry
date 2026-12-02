@@ -1,6 +1,6 @@
 /**
- * Forge's compatibility registry against forge's versions: the guard holds today, every entry is a shipped endpoint still needed (5.0 keeps
- * nothing for a forge 4 client), each client is served the endpoint version its forge version introduced, and the guard names an entry
+ * Forge's compatibility registry against forge's versions: the guard holds today, every entry is a shipped endpoint still needed (6.0 keeps
+ * nothing for a forge 5 client), each client is served the endpoint version its forge version introduced, and the guard names an entry
  * kept below the minimum, planted here.
  */
 import { describe, expect, test } from 'bun:test';
@@ -13,9 +13,9 @@ import { FORGE_SYSTEM_VERSIONS }                                      from './Fo
 const RESTARTING_FORGE: SystemVersion = { major: 4, minor: 0 };
 const AGENT_CHOICE_FORGE: SystemVersion = { major: 4, minor: 1 };
 const TICKET_DOCUMENTS_FORGE: SystemVersion = { major: 4, minor: 2 };
-const LAST_FORGE_BEFORE_TRACKS: SystemVersion = { major: 4, minor: 5 };
-const TRACKS_FORGE: SystemVersion = { major: 5, minor: 0 };
-const NEXT_MINOR_FORGE: SystemVersion = { major: 5, minor: 1 };
+const LAST_FORGE_WITH_ENTITIES: SystemVersion = { major: 5, minor: 0 };
+const SINGLE_PIPELINE_FORGE: SystemVersion = { major: 6, minor: 0 };
+const NEXT_MINOR_FORGE: SystemVersion = { major: 6, minor: 1 };
 const LAST_FORGE_BEFORE_RESTARTING: SystemVersion = { major: 3, minor: 0 };
 
 const ENDPOINT_VERSIONS_OF_RESTARTING_FORGE: readonly (readonly [string, number])[] = [
@@ -26,7 +26,7 @@ const ENDPOINT_VERSIONS_OF_RESTARTING_FORGE: readonly (readonly [string, number]
   ['commands', 3],
   ['presence', 1],
   ['crash-log', 1],
-  ['board', 5],
+  ['board', 6],
   ['events', 4],
   ['jobs/{jobId}/stream', 1],
   ['profiles/{profileRunId}/stream', 1],
@@ -56,8 +56,8 @@ describe('forge\'s compatibility registry', () => {
     expect(CompatibilityRegistryUtil.inconsistenciesOf(FORGE_COMPATIBILITY_REGISTRY, FORGE_SYSTEM_VERSIONS)).toEqual([]);
   });
 
-  test('forge 5.0 serves the board at v5 and supports no client of forge 4: the minimum supported is 5.0', () => {
-    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: TRACKS_FORGE, minimumSupported: TRACKS_FORGE });
+  test('forge 6.0 serves the board at v6 and supports no client of forge 5: the minimum supported is 6.0', () => {
+    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: SINGLE_PIPELINE_FORGE, minimumSupported: SINGLE_PIPELINE_FORGE });
   });
 
   test('holds endpoints only, each shipped and still needed, with no compatibility path', () => {
@@ -66,7 +66,7 @@ describe('forge\'s compatibility registry', () => {
     expect(FORGE_COMPATIBILITY_REGISTRY.filter((entry) => !isKeptEndpoint(entry))).toEqual([]);
   });
 
-  test('a client built for 5.0 calls each endpoint at the listed version, a ticket\'s documents included', () => {
+  test('a client built for 6.0 calls each endpoint at the listed version, a ticket\'s documents included', () => {
     const currentEndpoints = ENDPOINT_VERSIONS_OF_TICKET_DOCUMENTS_FORGE.map(([endpoint]) => endpoint);
     expect(endpointVersionsAt(currentEndpoints, FORGE_SYSTEM_VERSIONS.current))
       .toEqual(ENDPOINT_VERSIONS_OF_TICKET_DOCUMENTS_FORGE.map(([, version]) => version));
@@ -79,10 +79,10 @@ describe('forge\'s compatibility registry', () => {
     expect(endpointVersionsAt([TICKET_DOCUMENTS_ENDPOINT], AGENT_CHOICE_FORGE)).toEqual([null]);
   });
 
-  test('the board is dated 5.0, so a client built for forge 4 is served no board', () => {
+  test('the board is dated 6.0, so a client built for forge 5 is served no board', () => {
     const entry = FORGE_COMPATIBILITY_REGISTRY.find((candidate) => candidate.kind === 'endpoint' && candidate.endpoint === BOARD_ENDPOINT);
-    expect(entry?.introducedIn).toEqual(TRACKS_FORGE);
-    expect(endpointVersionsAt([BOARD_ENDPOINT], LAST_FORGE_BEFORE_TRACKS)).toEqual([null]);
+    expect(entry?.introducedIn).toEqual(SINGLE_PIPELINE_FORGE);
+    expect(endpointVersionsAt([BOARD_ENDPOINT], LAST_FORGE_WITH_ENTITIES)).toEqual([null]);
   });
 
   test('the summary, the monitor, its stream and the board\'s event stream are dated 4.0, so a client built for forge 3 is served none of them', () => {
@@ -91,7 +91,7 @@ describe('forge\'s compatibility registry', () => {
     expect(endpointVersionsAt(ENDPOINTS_RESTARTING_FORGE_CHANGED, LAST_FORGE_BEFORE_RESTARTING)).toEqual(ENDPOINTS_RESTARTING_FORGE_CHANGED.map(() => null));
   });
 
-  test('nothing is removable at 5.0, nor at a raise of the minimum to the next minor, which keeps every endpoint', () => {
+  test('nothing is removable at 6.0, nor at a raise of the minimum to the next minor, which keeps every endpoint', () => {
     expect(CompatibilityRegistryUtil.removableAt(FORGE_COMPATIBILITY_REGISTRY, FORGE_SYSTEM_VERSIONS.minimumSupported)).toEqual([]);
     const afterNextMinor: VersionsDocument = { ...FORGE_SYSTEM_VERSIONS, current: NEXT_MINOR_FORGE };
     const report = CompatibilityRegistryUtil.raiseReportOf(FORGE_COMPATIBILITY_REGISTRY, afterNextMinor, NEXT_MINOR_FORGE);
@@ -108,6 +108,6 @@ describe('forge\'s compatibility registry', () => {
       source:       'shipped',
     };
     expect(CompatibilityRegistryUtil.inconsistenciesOf([...FORGE_COMPATIBILITY_REGISTRY, keptForForgeThree], FORGE_SYSTEM_VERSIONS))
-      .toEqual(['an example path kept for a client of forge 3 is last needed by 3.0, below the minimum supported 5.0: remove it and what it keeps']);
+      .toEqual(['an example path kept for a client of forge 3 is last needed by 3.0, below the minimum supported 6.0: remove it and what it keeps']);
   });
 });

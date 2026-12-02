@@ -1,6 +1,6 @@
 /**
  * The denied roots a launch makes in its worktree under `mount-points`, the Linux deny shape: a missing `.claude` folder is made so it gets
- * its read-only mount, one that cannot be made becomes `sandbox-unavailable`, and on a forge with entities every entity home's is denied.
+ * its read-only mount, and one that cannot be made becomes `sandbox-unavailable`.
  */
 import { existsSync, mkdirSync, symlinkSync } from 'node:fs';
 import { join }                               from 'node:path';
@@ -13,7 +13,6 @@ import {
 
 import { SandboxRefusalIngestion }                        from '../../adapters/sandbox-refusal/SandboxRefusalIngestion.ts';
 import type { Job }                                       from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                     from '../../domain/tracker-model/Board.ts';
 import type { SandboxDenyShape }                          from '../../lib/agent-launch/WorkerProfile.ts';
 import { boardFixture, ticketFixture }                    from '../../testing/BoardFixtures.ts';
@@ -26,7 +25,6 @@ import type { BuildJobObservation }                       from './@types/BuildJo
 import type { JobLaunchContext }                          from './@types/JobLaunchContext.ts';
 import { BuildJobPass }                                   from './BuildJobPass.ts';
 import { jobFolderIn }                                    from './HephaestusFiles.ts';
-import { JobPreparation }                                 from './JobPreparation.ts';
 import { JobSandbox }                                     from './JobSandbox.ts';
 import { WorktreeJobs }                                   from './WorktreeJobs.ts';
 
@@ -114,32 +112,5 @@ describe('the denied roots a launch makes', () => {
     BuildJobPass.applyBuildJobObservations({ board: scene.board, at: AT } as unknown as BoardTransaction, scene.context, [observation]);
     expect(scene.board.incidents().map((incident) => [incident.kind, incident.facts])).toEqual([['sandbox-unavailable', refusal]]);
     expect(scene.board.jobById(scene.job.id)).toBeUndefined();
-  });
-});
-
-const NO_PHASES = { build: [], review: [], merge: [] };
-
-const PIPELINE_WITH_ENTITIES: Pipeline = {
-  version:  5,
-  prepare:  [{ name: 'install', run: 'bun install' }],
-  gates:    [],
-  phases:   NO_PHASES,
-  entities: {
-    gaia: {
-      kind: 'app', home: ['/apps/gaia'], prepare: [], gates: [], phases: NO_PHASES
-    },
-  },
-};
-
-describe('the denied roots a prepare step makes on a forge with entities', () => {
-  test('include the .claude folder of every entity home, and one that cannot be made refuses the step before it starts', async () => {
-    const scene = runningScene('mount-points');
-    const entityClaudeFolder = join(scene.worktree, 'apps', 'gaia', '.claude');
-    mkdirSync(join(scene.worktree, 'apps', 'gaia'), { recursive: true });
-    symlinkSync(join(scene.worktree, 'example-missing', 'target'), entityClaudeFolder);
-    await JobPreparation.spawnNextInstallStep(scene.context, scene.job, PIPELINE_WITH_ENTITIES);
-    expect(existsSync(join(scene.worktree, '.claude'))).toBe(true);
-    const reason = `the denied folder ${entityClaudeFolder} could not be made, so it would get no read-only mount`;
-    expect(observationOf(scene.context, scene.job).sandboxRefusal).toEqual({ step: 'install', reason });
   });
 });

@@ -1,7 +1,6 @@
 /**
  * The Pipeline view's screen choice: the facts decide before the route, across the setup landing, the setup steps a record reached, the
- * resume summary, the edited flow and the live flow; the `entities` step shows only in monorepo mode; and a job forge did not launch is
- * fixed where its cause is chosen.
+ * resume summary, the edited flow and the live flow; and a job forge did not launch is fixed where its cause is chosen.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -9,7 +8,7 @@ import type { BoardDocument }                             from '../../../@types/
 import type { BoardSetupRecordDocument }                  from '../../../@types/board/BoardPipelineDocuments.ts';
 import type { BoardRoute }                                from '../../../shared/BoardRouter.ts';
 import { pipelineBoardStateOf, type PipelineFixtureName } from '../../testing/PipelineFixture.ts';
-import { PipelineViewModel }                              from './PipelineViewModel.ts';
+import { PIPELINE_SETUP_STEPS, PipelineViewModel }        from './PipelineViewModel.ts';
 
 const { screenOf } = PipelineViewModel;
 
@@ -80,41 +79,6 @@ function recordOf(name: PipelineFixtureName): BoardSetupRecordDocument {
   return record;
 }
 
-describe('single mode and monorepo mode', () => {
-  test('single mode has no entities step, and its route falls back to the resume summary', () => {
-    const state = pipelineBoardStateOf('A0b-recheck');
-    expect(PipelineViewModel.setupStepsOf(recordOf('A0b-recheck'))).toEqual(['agent', 'billing', 'research', 'constitution', 'design', 'apply']);
-    expect(PipelineViewModel.setupStepsOf(null)).toEqual(['agent', 'billing', 'research', 'constitution', 'design', 'apply']);
-    expect(screenOf(state, pipelineRoute('setup/entities'))).toEqual({ screen: 'setup-resume' });
-  });
-
-  test('a record walking the entities step, or holding entities, shows the step after the research and opens its route once reached', () => {
-    const single = recordOf('A0b-recheck');
-    const walking: BoardSetupRecordDocument = { ...single, stepStates: { ...single.stepStates, entities: 'needs-recheck' } };
-    const holding: BoardSetupRecordDocument = { ...single, entities: {} };
-
-    expect(PipelineViewModel.setupStepsOf(walking)).toEqual(['agent', 'billing', 'research', 'entities', 'constitution', 'design', 'apply']);
-    expect(PipelineViewModel.setupHasEntities(holding)).toBe(true);
-    expect(PipelineViewModel.setupStepStatusOf(walking, 'entities')).toBe('recheck');
-    const state = pipelineBoardStateOf('A0b-recheck');
-    const { setup } = state.pipeline;
-    if (setup === null) throw new Error('the fixture holds a setup');
-    const facts = { ...state, pipeline: { ...state.pipeline, setup: { ...setup, record: walking } } };
-    expect(screenOf(facts, pipelineRoute('setup/entities'))).toEqual({ screen: 'setup-step', step: 'entities' });
-    expect(PipelineViewModel.screenTitleOf({ screen: 'setup-step', step: 'entities' })).toBe('Entities');
-  });
-
-  test('a record that left the entities step done with no entity declined monorepo mode, and is in single mode', () => {
-    const single = recordOf('A0b-recheck');
-    const declined: BoardSetupRecordDocument = { ...single, stepStates: { ...single.stepStates, entities: 'done' } };
-    const stillThere: BoardSetupRecordDocument = { ...declined, currentStep: 'entities' };
-
-    expect(PipelineViewModel.setupHasEntities(declined)).toBe(false);
-    expect(PipelineViewModel.setupStepsOf(declined)).toEqual(['agent', 'billing', 'research', 'constitution', 'design', 'apply']);
-    expect(PipelineViewModel.setupHasEntities(stillThere)).toBe(true);
-  });
-});
-
 describe('the words and routes', () => {
   test('the live flow leaves a setup route for #pipeline, and no other route', () => {
     const live = screenOf(pipelineBoardStateOf('A5'), pipelineRoute(null));
@@ -146,11 +110,11 @@ describe('the words and routes', () => {
 
 describe('the agent first', () => {
   test('the agent step leads the steps, current on a forge with no record, and each step names its place', () => {
-    expect(PipelineViewModel.setupStepsOf(null).slice(0, 2)).toEqual(['agent', 'billing']);
+    expect(PIPELINE_SETUP_STEPS.slice(0, 2)).toEqual(['agent', 'billing']);
     expect(PipelineViewModel.setupStepStatusOf(null, 'agent')).toBe('current');
     expect(PipelineViewModel.setupStepStatusOf(null, 'billing')).toBe('upcoming');
-    expect(PipelineViewModel.stepPositionTextOf(null, 'agent')).toBe('Step 1 of 6');
-    expect(PipelineViewModel.stepPositionTextOf(recordOf('A0b-at-billing'), 'billing')).toBe('Step 2 of 6');
+    expect(PipelineViewModel.stepPositionTextOf('agent')).toBe('Step 1 of 6');
+    expect(PipelineViewModel.stepPositionTextOf('billing')).toBe('Step 2 of 6');
   });
 
   test('a reopened step\'s way back names where the setup stands', () => {

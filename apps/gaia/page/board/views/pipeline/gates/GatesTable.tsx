@@ -3,7 +3,6 @@
  * edits through the open phase's sender. A live board names the tickets once for the phase, since the facts place a ticket in the
  * phase's gates and not in one gate.
  */
-import type { ReactNode }                                                                   from 'react';
 import type { BoardGateProfileRunDocument, BoardGateRowDocument, BoardStepRunTimeDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import type { BoardGatePhase }                                                              from '../../../../@types/board/BoardVocabulary.ts';
 import {
@@ -13,13 +12,11 @@ import {
   Tag,
   Text
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { useBoardHrefOf }                                           from '../../../shared/routing/BoardRouteLinks.ts';
-import { StateToneUtil }                                            from '../../../utils/StateToneUtil.ts';
-import { entityKeyOfScope, trackKeyOfScope, useMonorepoLevelScope } from '../entities/MonorepoLevelContext.ts';
-import { FlowGlyph }                                                from '../flow/FlowGlyph.tsx';
-import type { PipelineFlowEditSender }                              from '../flow/PipelineFlowEditSender.ts';
-import type { OccupantChipView }                                    from '../live/FlowActivityPanelModel.ts';
-import { LivePipelineModel }                                        from '../live/LivePipelineModel.ts';
+import { useBoardHrefOf }              from '../../../shared/routing/BoardRouteLinks.ts';
+import { StateToneUtil }               from '../../../utils/StateToneUtil.ts';
+import { FlowGlyph }                   from '../flow/FlowGlyph.tsx';
+import type { PipelineFlowEditSender } from '../flow/PipelineFlowEditSender.ts';
+import type { OccupantChipView }       from '../live/FlowActivityPanelModel.ts';
 
 import { GateRow }                               from './GateRow.tsx';
 import { GatesAreaModel, type GatesOpenRequest } from './GatesAreaModel.ts';
@@ -46,8 +43,6 @@ export interface GatesTableProps {
   readonly selectedRowKey: string | null;
   readonly editSender:     PipelineFlowEditSender;
   readonly onOpen:         (request: GatesOpenRequest) => void;
-  /** A control before the add buttons, such as the copy of the phase's gates to another entity. */
-  readonly headStart?:     ReactNode;
 }
 
 function ColumnHeads() {
@@ -64,38 +59,27 @@ function ColumnHeads() {
   );
 }
 
-interface NowTicketsProps {
-  readonly tickets:      readonly OccupantChipView[];
-  /** "test being profiled", at an entity's level only. */
-  readonly profileTexts: readonly string[];
-}
-
-/** "Now: 12", "Now: test being profiled" or "Now: Idle" in a live table's head. */
-function NowTickets({ tickets, profileTexts }: NowTicketsProps) {
+/** "Now: 12" or "Now: Idle" in a live table's head. */
+function NowTickets({ tickets }: { readonly tickets: readonly OccupantChipView[] }) {
   const hrefOf = useBoardHrefOf();
   return (
     <Row centerY gap="seven" wrap>
       <Text typeRole="tab" muted>{NOW_LEAD_TEXT}</Text>
-      {tickets.length === 0 && profileTexts.length === 0
+      {tickets.length === 0
         ? <Text typeRole="small" subtle>{IDLE_TEXT}</Text>
         : tickets.map((ticket) => <Tag key={ticket.key} text={ticket.text} {...StateToneUtil.tagLookOf(ticket.state)} dot href={hrefOf(ticket.route)} />)}
-      {profileTexts.map((text) => <Tag key={text} text={text} tone="state" stateTone="accent" busy />)}
     </Row>
   );
 }
 
 export function GatesTable({
-  phase, rows, profileRuns, stepRunTimes, profileSetupId, reviewRuns, nowTickets, selectedRowKey, editSender, onOpen, headStart = null
+  phase, rows, profileRuns, stepRunTimes, profileSetupId, reviewRuns, nowTickets, selectedRowKey, editSender, onOpen
 }: GatesTableProps) {
-  const scope = useMonorepoLevelScope();
-  const profileEntity = entityKeyOfScope(scope);
-  const views = GatesAreaModel.rowViewsOf(rows, phase, profileRuns, trackKeyOfScope(scope));
-  const profileTexts = profileEntity === null ? [] : LivePipelineModel.profilesUnderWayTextsOf(profileRuns, phase);
+  const views = GatesAreaModel.rowViewsOf(rows, phase, profileRuns);
   const headEnd = nowTickets !== null
-    ? <NowTickets tickets={nowTickets} profileTexts={profileTexts} />
+    ? <NowTickets tickets={nowTickets} />
     : (
       <Row gap="eight">
-        {headStart}
         <Button
           compact
           leading={<FlowGlyph glyph="plus" />}
@@ -143,9 +127,9 @@ export function GatesTable({
                   content:   (
                     <GateRow
                       view={view}
-                      profileCommand={GatesAreaModel.profileStartCommandOf(profileSetupId, view.name, phase, profileEntity)}
+                      profileCommand={GatesAreaModel.profileStartCommandOf(profileSetupId, view.name, phase)}
                       selected={selectedRowKey === view.key}
-                      runTime={row === undefined ? null : GatesAreaModel.lineRunTimeOf(row, phase, stepRunTimes, profileEntity)}
+                      runTime={row === undefined ? null : GatesAreaModel.lineRunTimeOf(row, phase, stepRunTimes)}
                       onOpen={openRequest === null ? null : () => onOpen(openRequest)}
                       onDelete={deleteEdits.length === 0 || !editSender.enabled ? null : () => editSender.sendEdits(deleteEdits)}
                     />

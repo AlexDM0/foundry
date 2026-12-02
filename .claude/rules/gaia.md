@@ -212,7 +212,7 @@ until someone has, its recording stays authored beside its spec. Every forge rec
 repository's forge, at `SUPPORTED_FORGE_VERSION` (5.0): `hephaestus-fetch-supported-forge`, the forge in each situation;
 `hephaestus-fetch-ticket-documents`, a ticket's documents in the spec-then-plan route, opened by a save of its spec;
 `hephaestus-fetch-presence`, a forge's presence while it serves and after User started it again after a kill, with the
-crash log it wrote; `hephaestus-fetch-board`, the board document and a command's call shapes, at `GET /api/v5/board`;
+crash log it wrote; `hephaestus-fetch-board`, the board document and a command's call shapes, at `GET /api/v6/board`;
 and `hephaestus-fetch-versions`, older, ahead and newer through forge's test setting `FORGE_VERSIONS_ANSWER`, and from a
 forge from before system versions that `GAIA_RECORDING_UNVERSIONED_FORGE_PROGRAM` names (a scratch clone's
 `agent-progress.ts`). `apps/gaia/architecture/ForgeRecordingsListed.spec.ts` holds that this list names every forge

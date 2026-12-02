@@ -1,8 +1,8 @@
 /**
  * The strip above the pipeline agent's composer: Flint's strip slot of 60 by 50 px, the habitat of this step, and what the agent does on
- * it; an entity's research session names the entity it reads, in mono.
+ * it.
  */
-import { MonoId, Text } from '../../../../lib/design-system/DesignSystemInterface.ts';
+import { Text } from '../../../../lib/design-system/DesignSystemInterface.ts';
 
 import { FlintSlotHabitat }                  from '../../../flint/FlintSlotHabitat.tsx';
 import { STRIP_FLINT_SLOT }                  from '../../../flint/FlintStripSlot.ts';
@@ -28,7 +28,6 @@ export function AgentStrip({ strip }: { readonly strip: AgentStripView }) {
           />
         )}
       <Text typeRole="tab" muted>{strip.text}</Text>
-      {strip.entityKey === undefined ? null : <MonoId text={strip.entityKey} tone="muted" />}
     </div>
   );
 }

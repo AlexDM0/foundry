@@ -1,7 +1,7 @@
 /**
  * Hephaestus's side of a pipeline agent session: one detached snapshot of the main line per setup record, checked out at the record's
  * snapshot commit before each launch; a profile writing only its Hatch with no network; and Customs at each turn end, whose refusal marks the
- * snapshot touched so Apply refuses. On a forge over entities each entity's session is served from the record's one snapshot.
+ * snapshot touched so Apply refuses.
  */
 import {
   existsSync,
@@ -16,13 +16,8 @@ import { SnapshotStartIngestion, type SnapshotStart } from '../../adapters/snaps
 import { createSnapshotStartWriter }                  from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
 import { clientEntryOf }                              from '../../domain/talos/TalosFrames.ts';
 
-import type { InterruptionCause, Job } from '../../domain/tracker-model/@types/Job.ts';
-import type {
-  EntityKey,
-  Pipeline,
-  PipelineAgent,
-  PipelineBilling
-} from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { InterruptionCause, Job }                                                    from '../../domain/tracker-model/@types/Job.ts';
+import type { Pipeline, PipelineAgent, PipelineBilling }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetup, PipelineSetupMode }                                          from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
 import type { AgentAdapter }                                                              from '../../lib/agent-launch/AgentAdapter.ts';
@@ -155,45 +150,20 @@ function closeAgentsInterruptedWhileIdle(board: Board, readings: readonly Pipeli
   }
 }
 
-/** The part of the open record a pipeline agent serves: the forge's own, or one entity's. */
-export interface ServedLevel {
-  setup:     Readonly<PipelineSetup>;
-  /** Null for the forge's session. */
-  entityKey: EntityKey | null;
-}
-
-/** The open record and the level whose session the job is; `null` for an `advise` job that no record names. */
-function servedLevelOf(board: Board, jobId: string): ServedLevel | null {
+/** The open setup record whose agent the job is; `null` for an `advise` job that no record names. */
+function servedSetupOf(board: Board, jobId: string): Readonly<PipelineSetup> | null {
   const setup = board.pipelineSetup();
-  if (setup === null) return null;
-  if (setup.agentJobId === jobId) return { setup, entityKey: null };
-  const parts = setup.entities ?? {};
-  const entityKey = Object.keys(parts).find((key) => parts[key]?.agentJobId === jobId);
-  return entityKey === undefined ? null : { setup, entityKey };
-}
-
-/** The open setup record the job serves at any level; `null` for an `advise` job that no record names. */
-function servedSetupOf(board: Board, job: Readonly<Job>): Readonly<PipelineSetup> | null {
-  return servedLevelOf(board, job.id)?.setup ?? null;
-}
-
-/** The record's first session: the forge's, else the first entity's that has one; `null` while no session serves it. */
-function firstSessionOf(setup: Readonly<PipelineSetup>): { agentJobId: string; entityKey: EntityKey | undefined } | null {
-  if (setup.agentJobId !== null) return { agentJobId: setup.agentJobId, entityKey: undefined };
-  for (const [entityKey, part] of Object.entries(setup.entities ?? {})) {
-    if (part.agentJobId !== null) return { agentJobId: part.agentJobId, entityKey };
-  }
-  return null;
+  return setup !== null && setup.agentJobId === jobId ? setup : null;
 }
 
 /** A record's agents share the record's snapshot; an agent no record names has one of its own. */
 function snapshotDirectoryOf(worktreesRoot: string, board: Board, job: Readonly<Job>): string {
-  return join(worktreesRoot, PIPELINE_AGENT_SNAPSHOT_FOLDER, servedSetupOf(board, job)?.setupId ?? job.id);
+  return join(worktreesRoot, PIPELINE_AGENT_SNAPSHOT_FOLDER, servedSetupOf(board, job.id)?.setupId ?? job.id);
 }
 
 /** The agent a job launches on: a pipeline agent's record's, which the setup chose before any pipeline exists, else the forge's. */
 function launchAgentOf(board: Board, job: Readonly<Job>): PipelineAgent | null {
-  return (isPipelineAgentJob(job) ? servedSetupOf(board, job)?.agent : null) ?? board.agentOfForge();
+  return (isPipelineAgentJob(job) ? servedSetupOf(board, job.id)?.agent : null) ?? board.agentOfForge();
 }
 
 /** `not-chosen`: a first setup's pipeline agent before its billing step chose one, which launches under no billing. */
@@ -206,7 +176,7 @@ export type LaunchBilling =
  * pipeline's. Fails closed: a first setup's record with no billing never falls back to the vendor's default.
  */
 function launchBillingOf(board: Board, job: Readonly<Job>): LaunchBilling {
-  const setup = isPipelineAgentJob(job) ? servedSetupOf(board, job) : null;
+  const setup = isPipelineAgentJob(job) ? servedSetupOf(board, job.id) : null;
   if (setup?.mode === 'setup' && setup.billing === null) return { verdict: 'not-chosen' };
   return { verdict: 'chosen', billing: setup?.billing ?? board.pipeline()?.billing };
 }
@@ -217,10 +187,9 @@ function launchBillingOf(board: Board, job: Readonly<Job>): LaunchBilling {
  */
 function pinSnapshotCommit(change: BoardTransaction, mainLine: string): void {
   const setup = change.board.pipelineSetup();
-  const session = setup === null ? null : firstSessionOf(setup);
-  if (setup === null || session === null || setup.snapshotCommit !== null || setup.applyRequest !== null) return;
+  if (setup === null || setup.agentJobId === null || setup.snapshotCommit !== null || setup.applyRequest !== null) return;
   const mainTip = GitProcess.resolvedCommitOf(projectLocationOf(change.workspace.rootDirectory).repositoryRoot, mainLine);
-  if (mainTip !== null) change.board.attachSetupAgent(setup.setupId, session.agentJobId, mainTip, session.entityKey);
+  if (mainTip !== null) change.board.attachSetupAgent(setup.setupId, setup.agentJobId, mainTip);
 }
 
 /**
@@ -229,7 +198,7 @@ function pinSnapshotCommit(change: BoardTransaction, mainLine: string): void {
  */
 function prepareSnapshot(context: SnapshotContext, board: Board, job: Readonly<Job>): string {
   const snapshot = snapshotDirectoryOf(context.worktreesRoot, board, job);
-  const snapshotCommit = servedSetupOf(board, job)?.snapshotCommit ?? null;
+  const snapshotCommit = servedSetupOf(board, job.id)?.snapshotCommit ?? null;
   if (existsSync(snapshot)) {
     const head = GitProcess.resolvedCommitOf(snapshot, 'HEAD', GitWorktrees.ceilingOf(snapshot));
     if (snapshotCommit !== null && head !== snapshotCommit) {
@@ -259,10 +228,6 @@ export interface PipelineAgentFacts {
   firstLine:             string;
   /** Null for an agent no record names. */
   setup:                 Readonly<PipelineSetup> | null;
-  /** The entity whose session this is, stamped by Hephaestus; null for the forge's session and for an agent no record names. */
-  entity:                EntityKey | null;
-  /** The proto-track the board's session was opened at, whose `track:<key>/` fields alone it proposes; null at the board or an entity. */
-  track:                 { epicKey: string; title: string } | null;
   storedPipeline:        Readonly<Pipeline> | null;
   /** The installed default constitution, one of the sources the constitution is drafted from; null when the file is missing. */
   installedConstitution: string | null;
@@ -282,12 +247,6 @@ function installedConstitutionOf(rootDirectory: string): string | null {
   }
 }
 
-function openedTrackOf(board: Board, setup: Readonly<PipelineSetup> | null): PipelineAgentFacts['track'] {
-  const epicKey = setup?.openedAtTrack;
-  if (epicKey === undefined) return null;
-  return { epicKey, title: board.epicByKey(epicKey)?.frontmatter.title ?? epicKey };
-}
-
 function pipelineAgentFactsOf(
   board: Board,
   job: Readonly<Job>,
@@ -297,16 +256,13 @@ function pipelineAgentFactsOf(
   const gateHistory = board.logRecordsSoFar()
     .flatMap((record) => (record.kind === 'gate-ran' ? [`${record.at} ${record.fields.outcome}${record.fields.cached ? ' (cached)' : ''} tree ${record.fields.tree}`] : []))
     .slice(-GATE_HISTORY_RECORDS);
-  const served = servedLevelOf(board, job.id);
-  const setup = served?.setup ?? null;
+  const setup = servedSetupOf(board, job.id);
   const storedPipeline = board.pipeline();
   const mode = setup?.mode ?? (storedPipeline === null ? 'setup' : 'advise');
   return {
     mode,
     firstLine:             launch.agentAdapter.instructionBundleLineOf(PRODUCT_NAMES.PIPELINE_SETUP_SKILL, ''),
     setup,
-    entity:                served?.entityKey ?? null,
-    track:                 openedTrackOf(board, served?.entityKey === null ? setup : null),
     storedPipeline,
     installedConstitution: installedConstitutionOf(launch.rootDirectory),
     gateHistory,
@@ -374,7 +330,7 @@ function verifyTurnEnds(change: BoardTransaction, context: TurnEndContext, jobId
     if (job === undefined || !isPipelineAgentJob(job)) continue;
     const snapshotStart = new SnapshotStartIngestion(join(jobFolderIn(context.workspace.trackerDirectory, job.id), SNAPSHOT_START_FILE)).read();
     if (snapshotStart.verdict === 'unreadable') {
-      const servedSetup = servedSetupOf(board, job);
+      const servedSetup = servedSetupOf(board, job.id);
       if (servedSetup !== null && !board.setupSnapshotIsTouched(servedSetup.setupId)) {
         board.recordSetupSnapshotTouched(servedSetup.setupId, { check: 'V16', reason: 'git-failed' }, at);
       }
@@ -384,7 +340,7 @@ function verifyTurnEnds(change: BoardTransaction, context: TurnEndContext, jobId
     }
     const verdict = turnEndVerdictOf(context, board, job, snapshotStart.verdict === 'readable' ? snapshotStart.snapshotStart : null);
     if (verdict.verdict === 'verified') continue;
-    const setup = servedSetupOf(board, job);
+    const setup = servedSetupOf(board, job.id);
     if (setup !== null && board.setupSnapshotIsTouched(setup.setupId)) continue;
     if (board.incidents().some((incident) => incident.kind === SNAPSHOT_TOUCHED_INCIDENT && incident.jobId === job.id)) continue;
     if (setup !== null) board.recordSetupSnapshotTouched(setup.setupId, { check: verdict.check, reason: verdict.reason }, at);
@@ -430,7 +386,7 @@ export const PipelineAgentSessions = Object.freeze({
   readingsOf,
   closeInputWhenIdle,
   closeAgentsInterruptedWhileIdle,
-  servedLevelOf,
+  servedSetupOf,
   launchBillingOf,
   launchAgentOf,
   pinSnapshotCommit,

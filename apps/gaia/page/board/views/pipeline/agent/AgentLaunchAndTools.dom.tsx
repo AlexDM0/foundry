@@ -48,7 +48,6 @@ describe('the design step\'s tools', () => {
       setupId: 'S1',
       draftRevision,
       edits:   [{ target: 'tools', value: [{ name: 'git', path: '/usr/bin/git' }, { name: 'gh', path: '/opt/homebrew/bin/gh' }] }],
-      isACopy: false,
     }]);
   });
 });

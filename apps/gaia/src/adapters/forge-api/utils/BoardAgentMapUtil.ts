@@ -52,7 +52,7 @@ function checkOf(check: AgentProgramCheckDocument): BoardAgentProgramCheck {
 
 function toolUseOf(use: AgentToolUseDocument): BoardAgentToolUse {
   const kind = VocabularyMapUtil.gaiaValueOf(VOCABULARIES.agentToolUseKind, use.kind);
-  return use.kind === 'every-job' ? { kind, name: null, entity: null } : { kind, name: use.name, entity: use.entity };
+  return use.kind === 'every-job' ? { kind, name: null } : { kind, name: use.name };
 }
 
 function toolOf(tool: AgentToolDocument): BoardAgentTool {

@@ -83,7 +83,6 @@ export type LogFieldShape =
   | 'gate-profile-ending'
   | 'flint-brain-starter'
   | 'flint-brain-ended-reason'
-  | 'entity-assigner'
   | 'customs-checks'
   | 'track-kind'
   | 'optional-track-kind'
@@ -169,12 +168,6 @@ export const LOG_RECORD_SCHEMA = {
   'ticket-epics-set':          { subject: 'ticket', fields: { epics: 'epic-keys' } },
   // An empty `domains` cleared the line.
   'ticket-network-set':        { subject: 'ticket', fields: { domains: 'network-domains' } },
-  // The reason is kept here alone, never on the ticket.
-  'entity-assigned':           { subject: 'ticket', fields: { entity: 'text', reason: 'text', by: 'entity-assigner' } },
-  // A build stage's job of the ticket declared work it needs in another entity; Hephaestus files that work as its own ticket.
-  'need-declared':             { subject: 'ticket', fields: { entity: 'text', title: 'text', byJob: 'text' } },
-  // Hephaestus filed tickets of a dependent entity on the crossing ticket's track, which wait on the crossing ticket.
-  'dependent-fix-filed':       { subject: 'ticket', fields: { entity: 'text', fixTicketIds: 'ticket-ids' } },
   // The ticket's spec and plan opened: from now on its documents, not its body, judge its readiness.
   'ticket-documents-opened':   { subject: 'ticket', fields: NO_FIELDS },
   'ticket-document-versioned': { subject: 'ticket', fields: { document: 'text', number: 'count', author: 'text' } },
@@ -191,13 +184,6 @@ export const LOG_RECORD_SCHEMA = {
   'ticket-document-mode-set':         { subject: 'ticket', fields: { document: 'text', mode: 'text' } },
   // A document agent's turn changed its read-only snapshot: `checks` are the Customs checks that failed, and the job ended `failed`.
   'ticket-document-snapshot-touched': { subject: 'ticket', fields: { document: 'text', jobId: 'text', checks: 'customs-checks' } },
-  // A crossing ticket's row moved into `stage`, run by the agents of `entity`; a stage job never moves the ticket's status.
-  'stage-started':                    { subject: 'ticket', fields: { stage: 'text', entity: 'text' } },
-  // A package review sealed the ticket's own change to package `entity`; `seal` is its hash, as the row stores it.
-  'seal-set':                         { subject: 'ticket', fields: { entity: 'text', seal: 'text' } },
-  'seal-lifted':                      { subject: 'ticket', fields: { entity: 'text' } },
-  // The ticket went back from `fromStage` to the package build of `entity`; `returns` counts every package return of the ticket.
-  'package-return':                   { subject: 'ticket', fields: { entity: 'text', fromStage: 'text', returns: 'count' } },
   'ticket-check-command-restamped':   { subject: 'ticket', fields: { command: 'check-command' } },
   'epic-added':                       { subject: 'epic', fields: { title: 'text' } },
   'epic-edited':                      { subject: 'epic', fields: { title: 'text' } },
@@ -338,19 +324,18 @@ export const LOG_RECORD_SCHEMA = {
   // An empty `paths` is the list cleared.
   'gate-cache-paths-set':        { subject: 'board', fields: { paths: 'file-paths' } },
   // `tree` is the gated tree's object id; a cache hit ran nothing and is always `passed`. `cacheReports` is written only once a gate reported.
-  // `track` names the proto-track whose gate set ran; absent for the board's.
   'gate-ran':                    {
     subject: 'board',
     fields:  {
-      tree: 'text', outcome: 'gate-outcome', cached: 'flag', cacheReports: 'optional-cache-reports', track: 'optional-text'
+      tree: 'text', outcome: 'gate-outcome', cached: 'flag', cacheReports: 'optional-cache-reports'
     }
   },
   // One pipeline step line that ran and its run time, a sleep not counted: recorded and shown only, never compared or waited on.
-  // `phase` is absent for a job's install step, `entity` on a forge without entities.
+  // `phase` is absent for a job's install step.
   'pipeline-step-ran': {
     subject: 'board',
     fields:  {
-      stepKind: 'pipeline-step-kind', stepName: 'text', phase: 'optional-gate-phase', entity: 'optional-text', runMilliseconds: 'count', ending: 'pipeline-step-ending'
+      stepKind: 'pipeline-step-kind', stepName: 'text', phase: 'optional-gate-phase', runMilliseconds: 'count', ending: 'pipeline-step-ending'
     }
   },
   'tracker-cleared':    { subject: 'board', fields: NO_FIELDS },
@@ -377,21 +362,16 @@ export const LOG_RECORD_SCHEMA = {
   'job-launched':   {
     subject: 'job',
     fields:  {
-      kind:             'job-kind',
-      role:             'job-role',
-      ticketIds:        'ticket-ids',
-      attempt:          'count',
-      target:           'nullable-text',
-      parentJobId:      'nullable-text',
+      kind:           'job-kind',
+      role:           'job-role',
+      ticketIds:      'ticket-ids',
+      attempt:        'count',
+      target:         'nullable-text',
+      parentJobId:    'nullable-text',
       // Set only on a product-owner launch: User's request, kept after the job leaves the board.
-      intakeText:       'optional-text',
+      intakeText:     'optional-text',
       // Set only when the request came with pictures.
-      intakePictures:   'optional-pictures',
-      // Set only on a forge with entities: the entity and the stage the job runs, which scope its red handoffs and failed passes.
-      entity:           'optional-text',
-      stage:            'optional-count',
-      // Set only on the product owner the first Apply over entities starts: the committed tickets it gives an entity.
-      entitiesToAssign: 'optional-ticket-ids',
+      intakePictures: 'optional-pictures',
     },
   },
   'job-interrupted':       { subject: 'job', fields: { cause: 'interruption-cause', childInstance: 'child-instance' } },

@@ -4,11 +4,11 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardGateProfileRunDocument, BoardPipelineFlowDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
-import { pipelineBoardStateOf }                                        from '../../../testing/PipelineFixture.ts';
-import { EXAMPLE_TIMESTAMP_SLICES }                                    from '../../../testing/TimestampSlicesFixture.ts';
-import type { FlowWording }                                            from '../flow/PipelineFlowModel.ts';
-import { FlowActivityPanelModel }                                      from './FlowActivityPanelModel.ts';
+import type { BoardPipelineFlowDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
+import { pipelineBoardStateOf }           from '../../../testing/PipelineFixture.ts';
+import { EXAMPLE_TIMESTAMP_SLICES }       from '../../../testing/TimestampSlicesFixture.ts';
+import type { FlowWording }               from '../flow/PipelineFlowModel.ts';
+import { FlowActivityPanelModel }         from './FlowActivityPanelModel.ts';
 
 const WORDING: FlowWording = { efforts: ['low', 'medium', 'high', 'xhigh', 'max'], reworkThresholdLines: 750 };
 
@@ -74,17 +74,6 @@ describe('activityRowsOf', () => {
     expect(FlowActivityPanelModel.activityRowsOf(stray, WORDING, new Date()).map((row) => row.idText)).not.toContain('99');
   });
 
-  test('a row the crossing namer names ends its step with the crossing, and only that row', () => {
-    const flow = liveFlow();
-    const crossedTicketId = flow.occupants[1]?.occupantId;
-    const rows = FlowActivityPanelModel.activityRowsOf(flow, WORDING, new Date('2026-11-12T12:00:00'), null, (occupant) => (
-      occupant.occupantId === crossedTicketId ? 'Package build of a crossing from web' : null
-    ));
-    expect(rows.map((row) => row.stepText)).toEqual([
-      'Ticket creation', 'Builder · Package build of a crossing from web', 'Merge main into the tree', 'Gates · build',
-    ]);
-  });
-
   test('the heading counts the rows', () => {
     expect(FlowActivityPanelModel.nowHeadingOf(1)).toBe('Now · 1 item');
     expect(FlowActivityPanelModel.nowHeadingOf(4)).toBe('Now · 4 items');
@@ -120,35 +109,5 @@ describe('historyLinesOf', () => {
 
   test('with no stamp slices a line shows no clock', () => {
     expect(FlowActivityPanelModel.historyLinesOf(records, null).every((line) => line.clock === null)).toBe(true);
-  });
-});
-
-describe('profileActivityRowsOf', () => {
-  test('only a queued or running profile is a row, naming its entity and linking to its level', () => {
-    const runs: readonly BoardGateProfileRunDocument[] = [
-      {
-        profileRunId: 'P1', entity: 'web', track: null, gateName: 'typecheck', phase: 'build', state: 'running', elapsedMilliseconds: 6000, cacheReport: null,
-      },
-      {
-        profileRunId: 'P2', entity: null, track: null, gateName: 'lint', phase: 'review', state: 'queued', elapsedMilliseconds: null, cacheReport: null,
-      },
-      {
-        profileRunId: 'P3', entity: 'web', track: null, gateName: 'test', phase: 'build', state: 'passed', elapsedMilliseconds: 9000, cacheReport: 'miss',
-      },
-    ];
-    expect(FlowActivityPanelModel.profileActivityRowsOf(runs)).toEqual([
-      {
-        key:      'profile-P1',
-        route:    { tab: 'pipeline', item: 'entity/web' },
-        status:   'check',
-        idText:   'Profile',
-        stepText: 'web · profiling typecheck · Build phase',
-        meter:    null,
-        elapsed:  '6s',
-      },
-      {
-        key: 'profile-P2', route: { tab: 'pipeline', item: 'forge' }, status: 'check', idText: 'Profile', stepText: 'profiling lint · Review phase', meter: null, elapsed: '',
-      },
-    ]);
   });
 });

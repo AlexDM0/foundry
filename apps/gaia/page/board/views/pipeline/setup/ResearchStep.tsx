@@ -1,25 +1,20 @@
 /**
- * The research step: what the agent found by topic and its scripts, beside the pipeline agent's panel. Continue stays offered while the agent works;
- * in monorepo mode each entity's session shows apart, with its own Stop.
+ * The research step: what the agent found by topic and its scripts, beside the pipeline agent's panel. Continue stays offered while the agent
+ * works.
  */
 
-import type { ReactNode }                                                from 'react';
 import type { BoardPipelineSetupDocument, BoardResearchFindingDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import {
   ActionBar,
   Button,
-  MonoId,
   PageHead,
-  Tag,
   Text,
   View
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import type { BoardRoute }                           from '../../../../shared/BoardRouter.ts';
 import type { TranscriptFollower }                   from '../../../@types/BoardServices.ts';
 import { type BoardClock, useTickingNow }            from '../../../shared/BoardClock.ts';
 import { CommandButton }                             from '../../../shared/commands/CommandButton.tsx';
 import { useBoardHrefOf, useBoardNavigation }        from '../../../shared/routing/BoardRouteLinks.ts';
-import { StateToneUtil }                             from '../../../utils/StateToneUtil.ts';
 import { TimeUtil }                                  from '../../../utils/TimeUtil.ts';
 import { PipelinePage }                              from '../PipelinePage.tsx';
 import { PipelinePanel }                             from '../PipelinePanel.tsx';
@@ -28,12 +23,7 @@ import { NotLaunchedJob }                            from '../agent/NotLaunchedJ
 import { AgentMeter }                                from '../agent-panel/AgentMeter.tsx';
 import { AgentSessionModel }                         from '../agent-panel/AgentSessionModel.ts';
 import { PipelineAgentPanel }                        from '../agent-panel/PipelineAgentPanel.tsx';
-import { PipelineAgentPanelModel }                   from '../agent-panel/PipelineAgentPanelModel.ts';
-import { PipelineLevelModel, type PipelineLevel }    from '../entities/PipelineLevelModel.ts';
 import { BillingStepModel }                          from './BillingStepModel.ts';
-import { EntitySessionList }                         from './EntitySessionList.tsx';
-import { EntitySessionListModel }                    from './EntitySessionListModel.ts';
-import { LayoutFinding }                             from './LayoutFinding.tsx';
 import { ResearchLayers }                            from './ResearchLayers.tsx';
 import { ResearchStepModel }                         from './ResearchStepModel.ts';
 
@@ -42,33 +32,22 @@ export interface ResearchStepProps {
   readonly setup:            BoardPipelineSetupDocument;
   readonly followTranscript: TranscriptFollower;
   readonly clock:            BoardClock;
-  /** The route the step is on; in monorepo mode it names the level shown. */
-  readonly route:            BoardRoute;
 }
 
-const RESEARCH_ITEM = 'setup/research';
+const LEAD = 'The agent finds the stack, the conventions and the scripts. It runs nothing and proposes nothing yet. Tell it what it got wrong.';
 
-const SINGLE_MODE_LEAD = 'The agent finds the stack, the conventions and the scripts. It runs nothing and proposes nothing yet. Tell it what it got wrong.';
-
-const MONOREPO_LEAD = 'The agent reports the layout first, then researches each codebase on its own. It runs nothing and proposes nothing yet. '
-  + 'Tell it what it got wrong, per entity.';
-
-const SINGLE_MODE_PLACEHOLDER = 'Correct a finding, for example: the tests also need Redis';
-
-const MONOREPO_PLACEHOLDER = 'Correct a finding of this entity, for example: e2e also needs Redis';
+const PLACEHOLDER = 'Correct a finding, for example: the tests also need Redis';
 
 /** Stands for the findings while forge did not start the agent, in place of grey lines that would read as work under way. */
 const NOT_LAUNCHED_EMPTY_TEXT = 'Nothing found yet: forge has not started the agent.';
 
-const SINGLE_MODE_FOOTER_NOTE = 'Saved as you go · the agent keeps working if you leave';
+const FOOTER_NOTE = 'Saved as you go · the agent keeps working if you leave';
 
-const MONOREPO_FOOTER_NOTE = 'Continue at any time. Stopped entities keep what they found.';
-
-/** The findings of one session as its research layers, every layer drawn from the start; a session with nothing to show says why instead. */
-function SessionFindings({ findings, researching, emptyText = null }: {
+/** The findings as their research layers, every layer drawn from the start; with nothing to show it says why instead. */
+function SessionFindings({ findings, researching, emptyText }: {
   readonly findings:    readonly BoardResearchFindingDocument[];
   readonly researching: boolean;
-  readonly emptyText?:  string | null;
+  readonly emptyText:   string | null;
 }) {
   if (findings.length === 0 && emptyText !== null) return <Text muted>{emptyText}</Text>;
   return <ResearchLayers layers={ResearchStepModel.layersOf(findings, researching)} scriptRows={ResearchStepModel.scriptRowsOf(findings)} />;
@@ -79,86 +58,24 @@ function launchStampOf(facts: PipelineViewFacts, agentJobId: string | null): str
   return facts.jobs?.find((job) => job.id === agentJobId)?.launchedAt ?? null;
 }
 
-/** The monorepo parts of the page: the session the route's level shows, the sessions list, and the commands that stop them. */
-interface MonorepoResearch {
-  readonly level:   PipelineLevel;
-  readonly routeOf: (level: PipelineLevel) => BoardRoute;
-  readonly rows:    ReturnType<typeof EntitySessionListModel.rowsOf>;
-  readonly shown:   ReturnType<typeof EntitySessionListModel.selectedSessionOf>;
-}
-
-function routeOfLevel(level: PipelineLevel): BoardRoute {
-  return PipelineLevelModel.routeAtLevel(level, RESEARCH_ITEM);
-}
-
-function monorepoResearchOf(facts: PipelineViewFacts, setup: BoardPipelineSetupDocument, routedLevel: PipelineLevel | null): MonorepoResearch | null {
-  const sessionFacts = { setup, shownEntities: PipelineViewModel.entitiesShownOf(facts), jobs: facts.jobs };
-  if (!EntitySessionListModel.hasEntitySessions(sessionFacts)) return null;
-  const level = EntitySessionListModel.shownLevelOf(sessionFacts, routedLevel);
-  return {
-    level,
-    routeOf: routeOfLevel,
-    rows:    EntitySessionListModel.rowsOf(sessionFacts, level),
-    shown:   EntitySessionListModel.selectedSessionOf(sessionFacts, level),
-  };
-}
-
-function SessionsAndFindings({ research }: { readonly research: MonorepoResearch }) {
-  const { shown, rows } = research;
-  const navigateTo = useBoardNavigation();
-  return (
-    <div className="board-research-columns">
-      <EntitySessionList
-        rows={rows}
-        countText={EntitySessionListModel.countTextOf(rows)}
-        onSelect={(level) => navigateTo(PipelineLevelModel.routeAtLevel(level, RESEARCH_ITEM))}
-      />
-      <section className="board-research-session-findings" aria-label={`Findings of ${shown.name}`}>
-        <span className="board-research-session-findings-head">
-          {PipelineLevelModel.isForgeLevel(shown.level) ? <Text bold>{shown.name}</Text> : <MonoId text={shown.name} tone="strong" weight="bold" />}
-          <Text typeRole="small" muted>{shown.scopeText}</Text>
-        </span>
-        <SessionFindings findings={shown.findings} researching={shown.state === 'researching'} emptyText={shown.emptyText} />
-      </section>
-    </div>
-  );
-}
-
-interface ResearchPageProps extends ResearchStepProps {
-  /** The level the route names in monorepo mode; `null` in single mode, which follows no route. */
-  readonly routedLevel: PipelineLevel | null;
-}
-
-export function ResearchStep(props: ResearchStepProps) {
-  const routedLevel = PipelineViewModel.monorepoModeOf(props.facts) ? PipelineLevelModel.leveledItemOf(props.route.item).level : null;
-  return <ResearchPage {...props} routedLevel={routedLevel} />;
-}
-
-function ResearchPage({
-  facts, setup, followTranscript, clock, routedLevel
-}: ResearchPageProps) {
+export function ResearchStep({
+  facts, setup, followTranscript, clock
+}: ResearchStepProps) {
   const { record } = setup;
   const sessionState = AgentSessionModel.setupSessionStateOf(setup, facts.jobs);
   const state = ResearchStepModel.researchStateOf(setup, sessionState);
   const now = useTickingNow(clock, ResearchStepModel.researchIsUnderWay(state));
-  const monorepoMode = PipelineViewModel.monorepoModeOf(facts);
-  const research = monorepoMode ? monorepoResearchOf(facts, setup, routedLevel) : null;
   const boardHrefOf = useBoardHrefOf();
   const navigateTo = useBoardNavigation();
-  const levelShown = research === null ? null : { level: research.level, hrefOf: (level: PipelineLevel) => boardHrefOf(research.routeOf(level)) };
   const notLaunched = ResearchStepModel.notLaunchedOf(setup, facts.jobs);
-  const status = research === null ? ResearchStepModel.panelStatusOf(state) : EntitySessionListModel.panelStatusOf(research.shown.state);
-  const layoutItems = ResearchStepModel.layoutItemsOf(record.findings);
+  const status = ResearchStepModel.panelStatusOf(state);
   const statusLine = ResearchStepModel.statusLineOf({ setup, sessionState, agentLaunchedAt: launchStampOf(facts, record.agentJobId) }, now);
-  const continueStep = ResearchStepModel.continueStepOf(PipelineViewModel.setupStepsOf(record));
-  const emptyText = state === 'not-launched' ? NOT_LAUNCHED_EMPTY_TEXT : null;
-  let findingsPart: ReactNode = <SessionFindings findings={record.findings} researching={state === 'researching'} emptyText={emptyText} />;
-  if (research !== null) findingsPart = <SessionsAndFindings research={research} />;
+  const continueStep = ResearchStepModel.CONTINUE_STEP;
   const main = (
     <>
       <View gap="two">
-        <Text typeRole="small" mono muted>{PipelineViewModel.stepPositionTextOf(record, 'research')}</Text>
-        <PageHead titleElement="h2" title={ResearchStepModel.headingOf(facts.project ?? '')} lead={monorepoMode ? MONOREPO_LEAD : SINGLE_MODE_LEAD} />
+        <Text typeRole="small" mono muted>{PipelineViewModel.stepPositionTextOf('research')}</Text>
+        <PageHead titleElement="h2" title={ResearchStepModel.headingOf(facts.project ?? '')} lead={LEAD} />
       </View>
       <span className="board-pipeline-research-status" data-state={state}>
         <span className="board-pipeline-research-status-dot" aria-hidden="true" />
@@ -167,32 +84,24 @@ function ResearchPage({
       {notLaunched === null
         ? null
         : <NotLaunchedJob jobId={record.agentJobId} notLaunched={notLaunched} fix={PipelineViewModel.notLaunchedFixOf(facts, notLaunched.cause)} />}
-      {monorepoMode && layoutItems.length > 0
-        ? <LayoutFinding items={layoutItems} sourcePaths={ResearchStepModel.layoutSourcePathsOf(record.findings)} />
-        : null}
-      {findingsPart}
+      <SessionFindings findings={record.findings} researching={state === 'researching'} emptyText={state === 'not-launched' ? NOT_LAUNCHED_EMPTY_TEXT : null} />
     </>
   );
-  const sessionName = levelShown === null ? undefined : PipelineAgentPanelModel.panelTitleOf(levelShown.level);
   const panel = (
     <PipelinePanel
       label="Pipeline agent"
-      title={sessionName ?? 'Pipeline agent'}
+      title="Pipeline agent"
       status={status}
       headEnd={(
         <>
-          <AgentMeter meter={BillingStepModel.pipelineAgentMeterOf(record, facts)} {...(sessionName === undefined ? {} : { sessionName })} />
-          {research === null
-            ? (
-              <CommandButton
-                label="Stop"
-                accessibleName="Stop the pipeline agent"
-                command={ResearchStepModel.stopCommandOf(setup)}
-                compact
-                onApplied={() => navigateTo({ tab: 'pipeline', item: null })}
-              />
-            )
-            : null}
+          <AgentMeter meter={BillingStepModel.pipelineAgentMeterOf(record, facts)} />
+          <CommandButton
+            label="Stop"
+            accessibleName="Stop the pipeline agent"
+            command={ResearchStepModel.stopCommandOf(setup)}
+            compact
+            onApplied={() => navigateTo({ tab: 'pipeline', item: null })}
+          />
         </>
       )}
     >
@@ -202,9 +111,8 @@ function ResearchPage({
         jobs={facts.jobs}
         followTranscript={followTranscript}
         todayCalendarDate={TimeUtil.calendarDateOf(now.getTime())}
-        composerPlaceholder={research === null ? SINGLE_MODE_PLACEHOLDER : MONOREPO_PLACEHOLDER}
+        composerPlaceholder={PLACEHOLDER}
         showsAgentStrip
-        levelShown={levelShown}
       />
     </PipelinePanel>
   );
@@ -218,34 +126,7 @@ function ResearchPage({
       onApplied={() => navigateTo(PipelineViewModel.setupStepRouteOf(continueStep))}
     />
   );
-  const footer = research === null
-    ? <ActionBar label="Research actions" start={<Text muted>{SINGLE_MODE_FOOTER_NOTE}</Text>} end={<>{back}{continueButton}</>} />
-    : (
-      <ActionBar
-        label="Research actions"
-        start={(
-          <>
-            {status.tone === 'failed'
-              ? <Tag text={status.text} tone="error" />
-              : <Tag text={status.text} tone="neutral" stateTone={StateToneUtil.toneOf('in-progress')} dot={status.tone === 'working'} />}
-            <span className="board-pipeline-research-footer-status" aria-live="polite">{EntitySessionListModel.footerCountsOf(research.rows)}</span>
-            <Text muted>{MONOREPO_FOOTER_NOTE}</Text>
-          </>
-        )}
-        end={(
-          <>
-            <CommandButton
-              label="Stop all"
-              accessibleName="Stop every research session"
-              command={EntitySessionListModel.stopEveryCommandsOf(research.rows)}
-              onApplied={() => navigateTo({ tab: 'pipeline', item: null })}
-            />
-            {back}
-            {continueButton}
-          </>
-        )}
-      />
-    );
+  const footer = <ActionBar label="Research actions" start={<Text muted>{FOOTER_NOTE}</Text>} end={<>{back}{continueButton}</>} />;
   return (
     <div className="board-pipeline-research" data-state={state}>
       <PipelinePage main={main} panel={panel} footer={footer} />

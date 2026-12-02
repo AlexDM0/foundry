@@ -44,8 +44,6 @@ import type { KanbanBoard }                                               from '
 import { KanbanChangeHighlightModel }                                     from './KanbanChangeHighlightModel.ts';
 import { KanbanDependencyArrowUtil }                                      from './KanbanDependencyArrowUtil.ts';
 import type { ArrowCardBox, DependencyArrow }                             from './KanbanDependencyArrowUtil.ts';
-import type { KanbanCrossing }                                            from './KanbanEntityFilterModel.ts';
-import { KanbanEntityRail }                                               from './KanbanEntityRail.tsx';
 import { KanbanModel }                                                    from './KanbanModel.ts';
 import {
   ABANDONED_LANE_CLOSED_CHOICE,
@@ -90,8 +88,6 @@ export interface KanbanViewProps {
   readonly laneHighlight?:        KanbanLaneHighlightRequest | null;
   /** The view took `laneHighlight`, so a later visit to the tab does not outline the lane again. */
   readonly onLaneHighlightTaken?: () => void;
-  /** The entity rail's press, in monorepo mode: `null` shows every entity. */
-  readonly onChooseEntity?:       (entityKey: string | null) => void;
 }
 
 const NOTHING_CHANGED: ReadonlySet<string> = new Set();
@@ -122,26 +118,6 @@ function detailItemOf(card: KanbanCardModel): DetailItem | null {
 /** `1 draft waits on you`, `3 drafts wait on you`. */
 function draftsWaitingTextOf(count: number): string {
   return CountTextUtil.countedPhrase(count, 'draft waits on you', 'drafts wait on you');
-}
-
-/** A crossing ticket's five stages in a row, a package's stages dashed, then where it is in words. */
-function CrossingStages({ crossing }: { readonly crossing: KanbanCrossing }) {
-  return (
-    <div className="board-kanban-crossing">
-      <ol className="board-kanban-crossing-stages" aria-hidden="true">
-        {crossing.stages.map((stage) => (
-          <li
-            key={stage.name}
-            className="board-kanban-crossing-stage"
-            data-owner={stage.owner}
-            data-status={stage.status}
-            title={stage.entityKey === null ? stage.label : `${stage.label} · ${stage.entityKey}`}
-          />
-        ))}
-      </ol>
-      <span className="board-kanban-crossing-text">{crossing.text}</span>
-    </div>
-  );
 }
 
 interface KanbanCardProps {
@@ -211,7 +187,6 @@ function KanbanCard({
           {card.size === null ? null : <span className="board-kanban-size" data-size={card.size} title={`Size ${card.size}`}>{card.size}</span>}
           {card.priority === null ? null : <PriorityMark priority={card.priority} />}
           {card.ticketType === null ? null : <TypeMark type={card.ticketType} />}
-          {card.entityKey === undefined ? null : <span className="board-kanban-entity">{card.entityKey}</span>}
           {card.hasNeededFirst ? <span className="board-kanban-needed-first" aria-hidden="true">needed first</span> : null}
           {heldCount === null && card.tokensText === null
             ? null
@@ -238,7 +213,6 @@ function KanbanCard({
             </Row>
           )
           : null}
-        {card.crossing === undefined ? null : <CrossingStages crossing={card.crossing} />}
         {card.note === null ? null : <p className="board-kanban-note">{card.note}</p>}
         <Row between centerY gap="eight">
           <div className="board-kanban-state">
@@ -338,14 +312,6 @@ function groupHeadOf(group: KanbanCardGroupModel) {
       return <div className="board-lane-group" data-state-group={group.stateGroup}>{group.title} <span className="board-lane-group-count">{group.count}</span></div>;
     case 'wave':
       return <div className="board-lane-group">{group.label} <span className="board-lane-group-note">{group.note}</span></div>;
-    case 'entity':
-      return (
-        <div className="board-lane-group" data-swimlane={group.entityKey === null ? 'none' : 'entity'}>
-          <span className="board-lane-swimlane-title">{group.title}</span>
-          {' '}
-          <span className="board-lane-group-count">{group.count}</span>
-        </div>
-      );
   }
 }
 
@@ -532,8 +498,7 @@ function cuedTicketsOf(tickets: KanbanBoard['page']['tickets']): CuedTicket[] {
 }
 
 export function KanbanView({
-  board, filters, boardStore, streamIsLive, mergeQueueHref, draftsWaitingCount, ticketsHref, onShowAllFinished, laneHighlight = null, onLaneHighlightTaken,
-  onChooseEntity
+  board, filters, boardStore, streamIsLive, mergeQueueHref, draftsWaitingCount, ticketsHref, onShowAllFinished, laneHighlight = null, onLaneHighlightTaken
 }: KanbanViewProps) {
   const clock = useBoardClock();
   const routing = useDetailRouting();
@@ -749,14 +714,7 @@ export function KanbanView({
     <section className="board-kanban" aria-label="Kanban" ref={viewElement} data-flint-workplace="" data-freshness={streamIsLive ? 'live' : 'snapshot'}>
       <PageHead titleElement="h2" title="Kanban" lead={KANBAN_LEAD} />
       {draftsWaitingCount === 0 ? null : <a className="board-kanban-drafts-link" href={ticketsHref}>{draftsWaitingTextOf(draftsWaitingCount)}</a>}
-      {filters.entityFilter === null
-        ? frame
-        : (
-          <div className="board-kanban-body">
-            <KanbanEntityRail filter={filters.entityFilter} onChoose={(entityKey) => onChooseEntity?.(entityKey)} />
-            {frame}
-          </div>
-        )}
+      {frame}
     </section>
   );
 }

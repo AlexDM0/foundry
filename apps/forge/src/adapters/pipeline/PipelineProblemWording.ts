@@ -1,6 +1,4 @@
 import type { PipelineProblem }       from '../../domain/tracker-model/@types/PipelineProblem.ts';
-import { PRODUCT_NAMES }              from '../../shared/constants/ProductNames.ts';
-import { EntityRefusalWording }       from './EntityRefusalWording.ts';
 import { StoredRecordProblemWording } from './StoredRecordProblemWording.ts';
 
 const TOP_LEVEL_GATES = 'gates';
@@ -28,10 +26,6 @@ function sentenceOf(problem: PipelineProblem): string {
     case 'not-a-name':                         return `${problem.field} is not a name`;
     case 'not-machine':                        return `${problem.field} is not machine`;
     case 'neither-follows-nor-pinned':         return `${problem.field} names neither follows nor pinned alone`;
-    case 'not-a-positive-whole-number':        return `${problem.field} is not a positive whole number`;
-    case 'names-no-folder':                    return `${problem.field} names no folder`;
-    case 'holds-a-blank-key':                  return `${problem.field} holds a blank key`;
-    case 'not-empty-beside-entities':          return `${problem.field} is not empty beside entities; each entity holds its own`;
     case 'not-a-whole-number':                 return `${problem.field} is not a whole number`;
     case 'not-a-repository-path':
       return `${problem.field} names ${JSON.stringify(problem.path)}, which is not a repository path leading with /`;
@@ -43,14 +37,8 @@ function sentenceOf(problem: PipelineProblem): string {
       return `${problem.field} is ${problem.rule}; the ${problem.role} always reads the ${problem.document}`;
     case 'lists-twice':                        return `${problem.field} lists ${JSON.stringify(problem.entry)} twice`;
     case 'step-and-gate-share-a-name':         return `${JSON.stringify(problem.name)} names both a prepare step and a gate`;
-    case 'entities-refused':                   return EntityRefusalWording.reasonOf(problem.refusal);
     case 'newer-format':
       return `${problem.field} is ${problem.storedVersion}, a newer format than version ${problem.readVersion}, which this build reads (newer-format)`;
-    case 'entities-in-a-folder':
-      return `it holds entities, and only a tracker at the repository's root may hold them, not one in the folder ${problem.projectPrefix} (entities-in-a-folder)`;
-    case 'tracks-beside-entities':
-      return `it holds tracks beside entities, and a ${PRODUCT_NAMES.PROGRAM} with entities runs normal tracks only (tracks-beside-entities)`;
-    case 'track-key-not-an-epic-key':          return `tracks holds ${JSON.stringify(problem.key)}, which is not an epic key`;
     default:                                   return StoredRecordProblemWording.sentenceOf(problem);
   }
 }

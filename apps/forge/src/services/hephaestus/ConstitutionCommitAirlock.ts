@@ -5,13 +5,10 @@
 import { existsSync } from 'node:fs';
 
 import type { Job, JobEnding }                                         from '../../domain/tracker-model/@types/Job.ts';
-import type { EntityKey }                                              from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { ApplyMainReading, ApplyRequestReason, MainConstitution } from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                  from '../../domain/tracker-model/Board.ts';
 import { INTERRUPTED_APPLY_REASON, PENDING_APPLY_REQUEST_STATES }      from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { GitProcess }                                                  from '../../lib/git/GitProcess.ts';
-import { EntityFoldersUtil }                                           from '../../shared/utils/EntityFoldersUtil.ts';
-import { entityAssignmentRequestOf }                                   from '../control/EntityAssignmentRequest.ts';
 import { LANDING_OUTCOME_OF_REFUSAL, Landing }                         from '../lifecycle/Landing.ts';
 import { MergeRun }                                                    from '../lifecycle/MergeRun.ts';
 import type { AirlockSlots, ConstitutionCommitAirlock }                from './@types/AirlockParts.ts';
@@ -27,18 +24,12 @@ const HELD_APPLY_REASONS = ['not-on-target-branch', 'dirty-checkout', 'target-fi
 /** A constitution commit job whose Apply request no longer names it: User cancelled the Apply. */
 const APPLY_CANCELLED_CAUSE = 'apply-cancelled';
 
-/**
- * What a constitution commit job commits and lands: the open record's Apply request that names it, with each constitution's draft. A
- * forge without entities lists the record's own `CONSTITUTION.md` alone; a draft over entities lists each entity's drafted constitution,
- * in the draft's order, and names every entity's constitution path, whose file main may hold to be adopted as it is.
- */
+/** What a constitution commit job commits and lands: the open record's Apply request that names it, with the record's `CONSTITUTION.md`. */
 interface ConstitutionCommitRequest {
-  setupId:                  string;
-  draftRevision:            number;
-  resumesBoard:             boolean;
-  constitutions:            readonly ConstitutionFileCommit[];
-  /** Absent without entities: each entity's constitution path, by key. */
-  entityConstitutionPaths?: Readonly<Record<EntityKey, string>>;
+  setupId:       string;
+  draftRevision: number;
+  resumesBoard:  boolean;
+  constitutions: readonly ConstitutionFileCommit[];
 }
 
 /** The open record's Apply request while it waits for its commit; with `commitJobId`, only while it names that job. */
@@ -48,38 +39,22 @@ function pendingApplyOf(board: Board, commitJobId?: string): ConstitutionCommitR
   const pendingStates: readonly string[] = PENDING_APPLY_REQUEST_STATES;
   if (setup === null || request === null || !pendingStates.includes(request.state)) return null;
   if (commitJobId !== undefined && request.commitJobId !== commitJobId) return null;
-  const pending = { setupId: setup.setupId, draftRevision: request.draftRevision, resumesBoard: request.resumesBoard };
-  const entities = setup.draft?.entities;
-  if (entities === undefined) {
-    return {
-      ...pending,
-      constitutions: [{ path: CONSTITUTION_FILE_PATH, markdown: setup.constitution?.markdown ?? '', baseBlob: setup.constitution?.baseBlob ?? null }],
-    };
-  }
-  const entityConstitutionPaths = Object.fromEntries(Object.entries(entities).map(([entityKey, entity]) => [entityKey, EntityFoldersUtil.constitutionPathOf(entity)]));
-  const parts = setup.entities ?? {};
-  const constitutions = Object.entries(entityConstitutionPaths).flatMap(([entityKey, path]): ConstitutionFileCommit[] => {
-    const draft = Object.hasOwn(parts, entityKey) ? parts[entityKey]?.constitution ?? null : null;
-    return draft === null || draft.markdown === '' ? [] : [{ path, markdown: draft.markdown, baseBlob: draft.baseBlob }];
-  });
-  return { ...pending, constitutions, entityConstitutionPaths };
+  return {
+    setupId:       setup.setupId,
+    draftRevision: request.draftRevision,
+    resumesBoard:  request.resumesBoard,
+    constitutions: [{ path: CONSTITUTION_FILE_PATH, markdown: setup.constitution?.markdown ?? '', baseBlob: setup.constitution?.baseBlob ?? null }],
+  };
 }
 
-/**
- * What main holds for the request as the Board reads it: the forge's `CONSTITUTION.md`, or on a draft over entities each entity's file,
- * by its path in `readingOfPath`.
- */
-function applyMainReadingOf(request: Readonly<ConstitutionCommitRequest>, readingOfPath: (path: string) => MainConstitution | null): ApplyMainReading {
-  const paths = request.entityConstitutionPaths;
-  if (paths === undefined) return { mainConstitution: readingOfPath(CONSTITUTION_FILE_PATH), entityAssignmentRequestOf };
-  const entityConstitutions = Object.fromEntries(Object.entries(paths).map(([entityKey, path]) => [entityKey, readingOfPath(path)]));
-  return { mainConstitution: null, entityConstitutions, entityAssignmentRequestOf };
+/** What main holds for the request as the Board reads it: the forge's `CONSTITUTION.md`, by its path in `readingOfPath`. */
+function applyMainReadingOf(readingOfPath: (path: string) => MainConstitution | null): ApplyMainReading {
+  return { mainConstitution: readingOfPath(CONSTITUTION_FILE_PATH) };
 }
 
-/** The paths whose text on main the request reads: the listed constitutions, and on a draft over entities every entity's path. */
+/** The paths whose text on main the request reads: the listed constitutions. */
 function pathsReadOf(request: Readonly<ConstitutionCommitRequest>): string[] {
-  const paths = request.entityConstitutionPaths === undefined ? request.constitutions.map((constitution) => constitution.path) : Object.values(request.entityConstitutionPaths);
-  return [...new Set(paths)];
+  return [...new Set(request.constitutions.map((constitution) => constitution.path))];
 }
 
 /** Main holds the draft's text when it holds the constitution with exactly that text; an empty draft only matches no file at all. */
@@ -228,8 +203,8 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
   }
 
   /**
-   * What the constitution commit holds once it lands: each listed constitution with its recorded text and the blob the commit holds, and
-   * on a draft over entities every other entity's file as the commit holds it; `null` when git cannot tell.
+   * What the constitution commit holds once it lands: each listed constitution with its recorded text and the blob the commit holds; `null`
+   * when git cannot tell.
    */
   function committedReadingOf(commit: string, request: Readonly<ConstitutionCommitRequest>, committedBlobs: readonly string[]): ApplyMainReading | null {
     const committedOf = ({ path, markdown }: Readonly<ConstitutionFileCommit>, index: number): MainConstitution => ({ path, markdown, blob: committedBlobs[index] ?? '' });
@@ -245,16 +220,15 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
       if (reading.verdict === 'unreadable') return null;
       readings.set(path, reading.verdict === 'read' ? reading.constitution : null);
     }
-    return applyMainReadingOf(request, (path) => readings.get(path) ?? null);
+    return applyMainReadingOf((path) => readings.get(path) ?? null);
   }
 
   /**
-   * What stage 2 would refuse, checked before the commit lands so that a refused Apply leaves main as it was: the stored pipeline moved,
-   * a ticket started or took an entity the draft removes while the request waited, or a track the draft edits changed or is landing.
+   * What stage 2 would refuse, checked before the commit lands so that a refused Apply leaves main as it was: the stored pipeline moved
+   * while the request waited.
    */
   function stageTwoRefusalOf(hold: AirlockHold, setupId: string, mainReading: ApplyMainReading): ApplyRequestReason | null {
-    if (hold.board.storedPipelineMovedSince(setupId, mainReading)) return 'pipeline-moved';
-    return hold.board.entityChangeRefusalOf(setupId) ?? hold.board.trackChangeRefusalOf(setupId);
+    return hold.board.storedPipelineMovedSince(setupId, mainReading) ? 'pipeline-moved' : null;
   }
 
   /** Stage 2 at once, with no commit, when main already holds every draft's text: the commit landed, or User committed it by hand. */
@@ -292,7 +266,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
     }
     const mainHoldsEveryText = request.constitutions.every((constitution) => mainHoldsTheText(readings.get(constitution.path) ?? null, constitution.markdown));
     if (mainHoldsEveryText) {
-      const mainReading = applyMainReadingOf(request, (path) => readings.get(path) ?? null);
+      const mainReading = applyMainReadingOf((path) => readings.get(path) ?? null);
       await context.hold((hold) => {
         if (pendingApplyOf(hold.board)?.setupId === request.setupId) finishWithoutACommit(hold, request, mainReading);
       });

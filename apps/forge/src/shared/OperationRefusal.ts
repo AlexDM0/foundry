@@ -43,7 +43,6 @@ export type OperationRefusalDetail =
   | { kind: 'unreadable-file-in-the-way'; filePath: string; record: 'epic' | 'draft' | 'ticket-documents' }
   | { kind: 'malformed-pipeline'; filePath: string; problem: PipelineProblem }
   | { kind: 'older-pipeline'; filePath: string }
-  | { kind: 'entities-in-a-folder'; filePath: string; projectPrefix: string }
   | { kind: 'role-command-refused'; reason: RoleCommandRefusalReason; commandKind: string }
   | { kind: 'verb-not-relayable'; verb: string; jobId: string }
   | { kind: 'malformed-hatch-reply'; replyFilePath: string }
@@ -66,16 +65,10 @@ export type OperationRefusalDetail =
   | { kind: 'intake-close-without-job' }
   | { kind: 'intake-title-without-job' }
   | { kind: 'question-options-without-job' }
-  | { kind: 'need-declare-without-job' }
   /** A setup command whose `field` is missing or not of its shape; `field` names it as the body does, as `edits[0].value`. */
   | { kind: 'malformed-setup-command'; commandKind: string; field: string }
   /** `problem` is null when the draft is of an older version. */
   | { kind: 'pipeline-draft-invalid'; setupId: string; problem: PipelineProblem | null }
-  /**
-   * A copy to another entity on a draft that has no entities, or with edits outside an entity: `fields` names those edits' fields, none when
-   * the draft has no entities.
-   */
-  | { kind: 'draft-copy-outside-entities'; setupId: string; fields: readonly string[] }
   /** Git could not tell what main's `CONSTITUTION.md` holds. */
   | { kind: 'main-constitution-unreadable'; problem: MainConstitutionProblem }
   /**

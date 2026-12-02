@@ -1,6 +1,5 @@
 /**
- * How a ticket is written, one ticket or a spec, then a plan, chosen in the Ticket phase of a single repository's pipeline and on the forge
- * level of a monorepo's, where the route is set for every entity.
+ * How a ticket is written, one ticket or a spec, then a plan, chosen in the Ticket phase of the pipeline.
  */
 import { useId } from 'react';
 

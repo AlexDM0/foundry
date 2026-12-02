@@ -10,7 +10,6 @@ import { basename, dirname, join } from 'node:path';
 
 import { GateReportFile }      from '../../adapters/pipeline/GateReportFile.ts';
 import type { ChildEndReason } from '../../domain/talos/ChildRecord.ts';
-import type { GatePhase }      from '../../domain/tracker-model/@types/GatePhase.ts';
 import type {
   GateCacheReport,
   GateCacheReportOfGate,
@@ -18,14 +17,7 @@ import type {
   PipelineStepKind,
   PipelineStepRun
 } from '../../domain/tracker-model/@types/Job.ts';
-import type {
-  EntityKey,
-  Pipeline,
-  PipelineGate,
-  PipelineStep
-} from '../../domain/tracker-model/@types/Pipeline.ts';
-import { EntityOwnershipUtil }                                             from '../../domain/tracker-model/utils/EntityOwnershipUtil.ts';
-import { PipelineUtil }                                                    from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import type { PipelineGate, PipelineStep }                                 from '../../domain/tracker-model/@types/Pipeline.ts';
 import { GitProcess }                                                      from '../../lib/git/GitProcess.ts';
 import { GitWorktrees }                                                    from '../../lib/git/GitWorktrees.ts';
 import type { ShellExitReport, ShellLine }                                 from '../../lib/shell-line/ShellLine.ts';
@@ -153,21 +145,6 @@ export type PipelineVerdict =
   | { outcome: 'passed' } & PipelineRunRecords
   | { outcome: Exclude<GateOutcome, 'passed'>; gate: string; output: string } & PipelineRunRecords;
 
-/** One entity's part of a gate run of entities: its prepare steps and the phase's gates, each step's folder read from its first home. */
-export interface EntityPipelineRun {
-  entityKey:  EntityKey;
-  prepare:    readonly PipelineStep[];
-  gates:      readonly PipelineGate[];
-  /** The entity's first home folder below the checkout's root, `/`-separated with no leading `/`; `''` for a home at the root. */
-  homePrefix: string;
-}
-
-/** A gate run of entities: what a single run takes but its steps and its folder, which each entity brings; each part runs in `part-<p>`. */
-export type EntityPipelinesRunRequest = Omit<PipelineRunRequest, 'prepare' | 'gates' | 'projectPrefix'>;
-
-/** A single run's verdict; `entity` names the entity whose step or gate stopped the run, absent on a pass. */
-export type EntityPipelinesVerdict = PipelineVerdict & { entity?: EntityKey };
-
 const JOB_VARIABLES: readonly string[] = [JOB_ID_VARIABLE, HATCH_DIRECTORY_VARIABLE];
 
 const LINE_STATUS_FILE_PREFIX = 'line-status-';
@@ -221,16 +198,10 @@ const MILLISECONDS_PER_MINUTE = 60_000;
 
 const PREPARE_STEP_FOLDER_PREFIX = 'prepare-';
 const GATE_STEP_FOLDER_PREFIX = 'gate-';
-const ENTITY_PART_FOLDER_PREFIX = 'part-';
 
 /** The child folder of a run's prepare step or gate at `index`, counted from 1. */
 function stepFolderOf(childFolder: string, kind: 'prepare' | 'gate', index: number): string {
   return join(childFolder, `${kind === 'prepare' ? PREPARE_STEP_FOLDER_PREFIX : GATE_STEP_FOLDER_PREFIX}${index + 1}`);
-}
-
-/** The folder of an entity's part at `index` of a gate run of entities, counted from 1, so two parts never share a step folder. */
-function entityPartFolderOf(childFolder: string, index: number): string {
-  return join(childFolder, `${ENTITY_PART_FOLDER_PREFIX}${index + 1}`);
 }
 
 /** The label Talos logs for a line: its run folder's name and its own. */
@@ -367,23 +338,6 @@ function gateDirectoryOf(checkoutDirectory: string, step: Readonly<Pick<Pipeline
   return join(checkoutDirectory, ProjectPathsUtil.toRepositoryPath(projectPrefix, step.in ?? ''));
 }
 
-/** An entity's first home folder as a prefix below the checkout's root, from which its steps' folders read; a home at the root is `''`. */
-function homePrefixOf(firstHome: string): string {
-  return EntityOwnershipUtil.homeFolderOf(firstHome).replace(/^\/+/u, '');
-}
-
-/** The part each gated entity of the pipeline runs in `phase`, in the order given; a key the pipeline has no entity for runs nothing. */
-function entityPipelinesOf(pipeline: Readonly<Pipeline>, entityKeys: readonly EntityKey[], phase: GatePhase): EntityPipelineRun[] {
-  return entityKeys.flatMap((entityKey) => {
-    const entityPipeline = PipelineUtil.pipelineOfEntity(pipeline, entityKey);
-    if (entityPipeline === null) return [];
-    const firstHome = pipeline.entities?.[entityKey]?.home[0] ?? '/';
-    return [{
-      entityKey, prepare: entityPipeline.prepare, gates: PipelineUtil.gatesOfPhase(entityPipeline, phase), homePrefix: homePrefixOf(firstHome)
-    }];
-  });
-}
-
 function gateConfinementOf(gate: Readonly<PipelineGate>): GateConfinement {
   const networkDomains = gate.network ?? [];
   return { network: networkDomains.length > 0, networkDomains, writes: gate.writes ?? [] };
@@ -472,45 +426,12 @@ async function runPipeline(request: PipelineRunRequest): Promise<PipelineVerdict
   };
 }
 
-/**
- * Each entity's part in turn, as a single run from its first home folder and in its own part folder, through `runOnePipeline`; the first
- * part that does not pass ends the run, named by its entity. The gates run, their cache reports and the step runs are every part's, in run
- * order, each step run named by its part's entity.
- */
-async function runEntityPipelines(
-  request: EntityPipelinesRunRequest,
-  entityPipelines: readonly EntityPipelineRun[],
-  runOnePipeline: (pipelineRequest: PipelineRunRequest) => Promise<PipelineVerdict> = runPipeline,
-): Promise<EntityPipelinesVerdict> {
-  const gatesRun: string[] = [];
-  const cacheReports: GateCacheReportOfGate[] = [];
-  const stepRuns: PipelineStepRun[] = [];
-  for (const [partIndex, {
-    entityKey, prepare, gates, homePrefix
-  }] of entityPipelines.entries()) {
-    const verdict = await runOnePipeline({
-      ...request, prepare, gates, projectPrefix: homePrefix, childFolder: entityPartFolderOf(request.childFolder, partIndex)
-    });
-    gatesRun.push(...verdict.gatesRun);
-    cacheReports.push(...verdict.cacheReports);
-    stepRuns.push(...verdict.stepRuns.map((stepRun) => ({ ...stepRun, entity: entityKey })));
-    if (verdict.outcome !== 'passed') return {
-      ...verdict, gatesRun, cacheReports, stepRuns, entity: entityKey
-    };
-  }
-  return {
-    outcome: 'passed', gatesRun, cacheReports, stepRuns
-  };
-}
-
 export const GateRun = Object.freeze({
   gateEnvironmentOf,
   gateOutcomeOf,
   gateErrorOutputOf,
   prepareFailureOutputOf,
   gateDirectoryOf,
-  homePrefixOf,
-  entityPipelinesOf,
   gateConfinementOf,
   prepareConfinementOf,
   trackedChangesOf,
@@ -522,9 +443,7 @@ export const GateRun = Object.freeze({
   timeBoundLineOf,
   stepRunsOf,
   stepFolderOf,
-  entityPartFolderOf,
   runnableLineOf,
   runGate,
   runPipeline,
-  runEntityPipelines,
 });

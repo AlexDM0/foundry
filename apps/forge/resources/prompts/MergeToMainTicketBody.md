@@ -27,5 +27,5 @@ Work belongs in: the repository; change only the files of a conflict of the merg
 Out of bounds regardless: every change that the merge does not need.
 Facts you do not need to look up:
 1. The track branch is `{{trackBranch}}`. Its tickets landed on it and are not on `{{mainLine}}` yet.
-2. This ticket runs the gates of the board, never the gates of a proto-track.
+2. This ticket runs the gates of the board.
 Fails review if false: A1 to A4.

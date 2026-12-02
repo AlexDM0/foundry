@@ -1,7 +1,7 @@
 /**
- * The gate set a ticket job runs by its line: a job landing on a proto-track writes the manifest of the track's own set and is stamped with
- * it, and a review that ran nothing keeps the track set's stamp, or its green would read stale every round; a job on a normal track or on
- * the main line runs the board's. Git answers the tree reads from the recordings of `src/testing/RecordedGit.ts`.
+ * The gate set a ticket job runs on each line is the board's: a job landing on a proto-track, on a normal track or on the main line writes
+ * the manifest of the board's set and is stamped with it, and a review that ran nothing keeps the board's stamp, or its green would read
+ * stale every round. Git answers the tree reads from the recordings of `src/testing/RecordedGit.ts`.
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join }                    from 'node:path';
@@ -39,21 +39,13 @@ const START_COMMIT = 'example-start-commit';
 const SETTLED_AT = '2026-11-28T10:00:00+01:00';
 const EXAMPLE_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
-/** The board's set, and a proto-track's own set that differs from it in every phase. */
 const PIPELINE: Pipeline = {
   version: 5,
   prepare: [],
   gates:   [{ name: 'tests', run: 'bun test' }, { name: 'lint', run: 'bun run lint' }],
   phases:  { build: ['tests', 'lint'], review: ['tests', 'lint'], merge: ['tests', 'lint'] },
   review:  { name: 'Review' },
-  tracks:  {
-    [PROTO_TRACK_KEY]: {
-      gates:  [{ name: 'track-audit', run: 'bun run audit' }],
-      phases: { build: ['track-audit'], review: ['track-audit'], merge: [] },
-    },
-  },
 };
-const PROTO_TRACK_PIPELINE = PipelineUtil.trackPipelineOf(PIPELINE, PROTO_TRACK_KEY);
 
 const recordedGit = useRecordedGit();
 const folders: string[] = [];
@@ -103,13 +95,9 @@ async function buildManifestOf(target: string): Promise<unknown> {
 }
 
 describe('a build job\'s gate run', () => {
-  testWhenGitIsRecorded('on a proto-track runs the track\'s own build gates, under the track set\'s phase hash', async () => {
+  testWhenGitIsRecorded('on a proto-track runs the board\'s build gates', async () => {
     expect(await buildManifestOf(`${TRACK_BRANCH_PREFIX}${PROTO_TRACK_KEY}`)).toEqual({
-      version:   1,
-      phase:     'build',
-      phaseHash: PipelineUtil.phaseHashOf(PROTO_TRACK_PIPELINE, 'build'),
-      prepare:   [],
-      gates:     [{ name: 'track-audit', run: 'bun run audit' }],
+      version: 1, phase: 'build', phaseHash: PipelineUtil.phaseHashOf(PIPELINE, 'build'), prepare: [], gates: PIPELINE.gates
     });
   });
 
@@ -144,7 +132,7 @@ function reviewSceneOn(epicKey: string | null, target: string): ReviewScene {
     ],
     tickets: [ticketFixture({ id: '001', status: 'in-review', ...(epicKey === null ? {} : { epics: [epicKey] }) })],
   });
-  board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('review', '001'), SETTLED_AT);
+  board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('review'), SETTLED_AT);
   const { job } = board.launchJob({
     kind: 'review', role: 'reviewer', ticketIds: ['001'], parentJobId: null, attempt: 1, target
   }, SETTLED_AT);
@@ -191,12 +179,12 @@ function settleAReviewThatRanNothing(scene: ReviewScene, gate: JudgedGate = RAN_
 }
 
 describe('a review that ran no gate', () => {
-  test('on a proto-track keeps the track set\'s review stamp, so its green stays current', () => {
+  test('on a proto-track keeps the board\'s review stamp, so its green stays current', () => {
     const scene = reviewSceneOn(PROTO_TRACK_KEY, `${TRACK_BRANCH_PREFIX}${PROTO_TRACK_KEY}`);
 
     settleAReviewThatRanNothing(scene);
 
-    expect(scene.board.gateRunStampOf('review', '001')?.phaseHash).toBe(PipelineUtil.phaseHashOf(PROTO_TRACK_PIPELINE, 'review'));
+    expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(PipelineUtil.phaseHashOf(PIPELINE, 'review'));
     expect(scene.board.greenIsCurrent('001', EXAMPLE_TREE, 'review')).toBe(true);
     expect(scene.board.jobById(scene.jobId)?.state).toBe('merging-main');
   });
@@ -206,7 +194,7 @@ describe('a review that ran no gate', () => {
 
     settleAReviewThatRanNothing(scene);
 
-    expect(scene.board.gateRunStampOf('review', '001')?.phaseHash).toBe(PipelineUtil.phaseHashOf(PIPELINE, 'review'));
+    expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(PipelineUtil.phaseHashOf(PIPELINE, 'review'));
     expect(scene.board.greenIsCurrent('001', EXAMPLE_TREE, 'review')).toBe(true);
   });
 
@@ -215,7 +203,7 @@ describe('a review that ran no gate', () => {
 
     settleAReviewThatRanNothing(scene);
 
-    expect(scene.board.gateRunStampOf('review', '001')?.phaseHash).toBe(PipelineUtil.phaseHashOf(PIPELINE, 'review'));
+    expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(PipelineUtil.phaseHashOf(PIPELINE, 'review'));
     expect(scene.board.greenIsCurrent('001', EXAMPLE_TREE, 'review')).toBe(true);
   });
 });
@@ -229,13 +217,13 @@ describe('a review whose gates ran and reported their cache', () => {
   });
   const gateRanFieldsOf = (board: Board): unknown[] => board.logRecordsSoFar().flatMap((record) => (record.kind === 'gate-ran' ? [record.fields] : []));
 
-  test('on a proto-track logs the track whose set ran, so its cache mark stays off the board\'s gate', () => {
+  test('on a proto-track logs the board\'s gate, naming no track', () => {
     const scene = reviewSceneOn(PROTO_TRACK_KEY, `${TRACK_BRANCH_PREFIX}${PROTO_TRACK_KEY}`);
 
-    settleAReviewThatRanNothing(scene, ranAndReported(PROTO_TRACK_PIPELINE));
+    settleAReviewThatRanNothing(scene, ranAndReported(PIPELINE));
 
     expect(gateRanFieldsOf(scene.board)).toEqual([{
-      tree: EXAMPLE_TREE, outcome: 'passed', cached: false, cacheReports: { phase: 'review', gates: [{ gateName: 'tests', cacheReport: 'hit' }] }, track: PROTO_TRACK_KEY
+      tree: EXAMPLE_TREE, outcome: 'passed', cached: false, cacheReports: { phase: 'review', gates: [{ gateName: 'tests', cacheReport: 'hit' }] }
     }]);
   });
 

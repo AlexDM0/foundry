@@ -3,7 +3,6 @@ import type { KeptAirlockFacts }               from '../../../adapters/airlock-f
 import type { MergedTreeGate }                 from '../../../adapters/gate-outcome/@types/MergedTreeGate.ts';
 import type { GatePhase }                      from '../../../domain/tracker-model/@types/GatePhase.ts';
 import type { Job }                            from '../../../domain/tracker-model/@types/Job.ts';
-import type { EntityKey }                      from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { MainConstitutionReading }        from '../../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { DecisionDraft, DecisionWording } from '../../../domain/tracker-model/@types/PlaybookStep.ts';
 import type { Board }                          from '../../../domain/tracker-model/Board.ts';
@@ -13,7 +12,6 @@ import type { BranchNames }                    from '../../../shared/BranchNames
 import type { AirlockLimits }                  from '../../../shared/constants/AirlockLimits.ts';
 import type { AgentNaming }                    from '../../lifecycle/@types/CustomsSubject.ts';
 import type { SharedRepositoryLanding }        from '../../lifecycle/Landing.ts';
-import type { KeptAirlockFactsAnswer }         from '../AirlockFactsFile.ts';
 
 export interface AirlockHold {
   board: Board;
@@ -29,45 +27,40 @@ export interface MergeAgentReading {
   report: unknown;
 }
 
-/** `protoTrackKey` is the proto-track whose merge phase gates the tree; null gates it with the board's. */
-export type MergedTreeGateAsk = (
-  worktreePath: string, treeId: string, phase: GatePhase, gatedEntities: readonly EntityKey[] | undefined, ownerJobId: string | null, protoTrackKey: string | null
-) => MergedTreeGate | 'running';
+export type MergedTreeGateAsk = (worktreePath: string, treeId: string, phase: GatePhase, ownerJobId: string | null) => MergedTreeGate | 'running';
 
 export interface AirlocksContext {
   /** The main checkout's root, where the main line is fast-forwarded and git runs: never a project folder, as git runs at a toplevel only. */
-  repositoryRoot:        string;
+  repositoryRoot:          string;
   /**
    * Present for a tracker in a project folder of its repository: its landings take the repository's landing lock and are journaled, a
    * sibling's journaled landing requeues a slot silently, and a held main line waits only for the paths its fast-forward changes.
    */
-  sharedRepository?:     SharedRepositoryLanding;
+  sharedRepository?:       SharedRepositoryLanding;
   /**
    * `ProjectLocation.projectPrefix`, present for a tracker in a project folder of its repository only: a conflict resolution is also held
    * to the data folders, the project's folder and its reach, and the agent configuration.
    */
-  projectPrefix?:        string;
-  mainLine:              string;
-  branchNames:           BranchNames;
+  projectPrefix?:          string;
+  mainLine:                string;
+  branchNames:             BranchNames;
   /** Where the track worktrees live, beside the ticket worktrees. */
-  worktreesRoot:         string;
-  worktreeOf:            (ticketId: string) => string;
-  limits:                AirlockLimits;
+  worktreesRoot:           string;
+  worktreeOf:              (ticketId: string) => string;
+  limits:                  AirlockLimits;
   /** With the per-job ref denies holding, a target moved by someone else requeues silently; an unconfined job may have moved it itself. */
-  refDeniesHold:         boolean;
-  hold:                  AirlockHoldRunner;
+  refDeniesHold:           boolean;
+  hold:                    AirlockHoldRunner;
   /**
    * The gate of the tree with the gates of `phase` (`merge` for an Airlock's merged tree, the row's own phase for a stale green), read afresh
-   * as the run starts, and `running` until a later ask finds its outcome. `gatedEntities` names whose gates run, absent every entity's.
-   * `ownerJobId` is the merge job whose slot waits on the run, `null` for a stale green's: a run whose owner left the board stops.
+   * as the run starts, and `running` until a later ask finds its outcome. `ownerJobId` is the merge job whose slot waits on the run, `null`
+   * for a stale green's: a run whose owner left the board stops.
    */
-  mergedTreeGateOf:      MergedTreeGateAsk;
+  mergedTreeGateOf:        MergedTreeGateAsk;
   /** The agent's configuration names, which a resolution may not change, and its attribution. */
-  agentNaming:           AgentNaming;
+  agentNaming:             AgentNaming;
   /** After the hold its outcome settled, the run's kept outcome goes, so the next gate of the same tree runs again. */
-  mergedTreeGateSettled:   (
-    worktreePath: string, treeId: string, phase: GatePhase, gatedEntities: readonly EntityKey[] | undefined, gate: MergedTreeGate, protoTrackKey: string | null
-  ) => void;
+  mergedTreeGateSettled:   (worktreePath: string, treeId: string, phase: GatePhase, gate: MergedTreeGate) => void;
   /** Stops every merged-tree gate still running in the worktree and awaits its end: the slot that freed it no longer waits on its outcome. */
   stopMergedTreeGatesIn:   (worktreePath: string) => Promise<void>;
   mergeAgentReadingOf:     (job: Readonly<Job>) => MergeAgentReading;
@@ -88,8 +81,6 @@ export interface AirlocksContext {
   applyRefusalSentenceOf:  (problem: ConstitutionCommitProblem) => string;
   /** Keeps an Airlock incident's facts beside the merge job, for the agent its move or default launches once the incident is closed. */
   keepAirlockFacts:        (mergeJob: Readonly<Job>, facts: KeptAirlockFacts) => void;
-  /** The facts kept beside the merge job: `absent` when none were kept, `unreadable` when the merge job's file cannot be read. */
-  keptAirlockFactsOf:      (mergeJob: Readonly<Job>) => KeptAirlockFactsAnswer;
   /** The job's own folder, where a merge-gate fixer's red handoff is written for its resumed session. */
   jobFolderOf:             (job: Readonly<Job>) => string;
   /** An ended job's folder, where a stale green turned red is written for the next session of its kind. */

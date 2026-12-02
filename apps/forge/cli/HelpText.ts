@@ -172,15 +172,6 @@ never carries it.
                               It skips the install-version check, runs under a job, and exits 0
                               whatever happens, answering deny on any failure.
 
-  hook stage-edits            Keep the file edits of a job of an entity inside its stage's
-      --allow <folder>        folders: the edit guard a Hephaestus renders into the launch of such a
-                              job. It denies, through the line it prints on standard output, a
-                              file edit whose path lies outside every \`--allow\` folder (one per
-                              flag), a path made after the job started included. Any other call is
-                              denied; a path inside passes silently and is granted nothing. It skips
-                              the install-version check, runs under a job, and exits 0 whatever
-                              happens, answering deny on any failure.
-
   usage [--since <when>]      What this project's subagents cost, read out of the transcripts the
       [--transcripts <folder>]
       [--json]                agent wrote for them, a workflow's agents included: one row per
@@ -230,7 +221,6 @@ never carries it.
       [--depends-on <ids>]    the template, from --body, or from --body-file (\`-\` reads standard
       [--epic <keys>]         input); an empty body falls back to the template, and afterwards the
       [--network <domains>]
-      [--entity <key>]
       [--introduced-by <id>]  body is preserved byte for byte, so an agent may edit everything
       [--found-in-review <id>]
       [--body <markdown>]     below the frontmatter freely. --depends-on files it already waiting
@@ -240,9 +230,8 @@ never carries it.
                               delivered ticket whose change introduced a bug, as
                               \`ticket introduced-by\` does; --found-in-review names the ticket
                               whose review found this one, a ticket that must exist. --network
-                              sets its network line, as \`ticket network\` does. --entity files it
-                              in an entity the pipeline names, as \`ticket entity\` does, logging
-                              no reason. --track files it on an existing track, its primary epic;
+                              sets its network line, as \`ticket network\` does. --track files it
+                              on an existing track, its primary epic;
                               --new-track proposes a new track with --track-title, --track-kind
                               (normal, the default, or proto) and a one-sentence --track-reason,
                               made only when the ticket is readied, as \`ticket track --new\` does.
@@ -327,17 +316,6 @@ never carries it.
                               name or a loopback or private IP address (network-domain-not-public),
                               and when nothing would change.
 
-  ticket entity <id> <key> --reason <text> [--at <when>] [--json]
-                              Where the pipeline names entities, name the entity that builds a
-                              ticket, and why: the key is stored as \`entity\`, the reason only in
-                              the log line, which also names who assigned it. The product owner
-                              runs it under its job, on its own draft ticket or on any ticket
-                              ready for review or committed.
-                              Refused at exit 1, writing nothing, on a key the pipeline does not
-                              name (every key when it names no entity), unless the ticket is
-                              a draft ticket, ready for review or committed, with a blank reason,
-                              and when nothing would change.
-
   ticket track <id> [<id>...] --main-line | --on <key> | --new <key> --title "<title>"
       [--kind normal|proto] [--reason <text>] [--at <when>] [--json]
                               Set where tickets no agent has picked up land: --main-line takes
@@ -361,10 +339,6 @@ never carries it.
                               as a draft ticket, with no row; only \`ticket unready\` returns a
                               committed one there.
                               It also readies a ticket in ready-for-review; only User does that.
-                              Where the pipeline names entities, a ticket with no entity is refused
-                              (\`ticket-without-entity\`), each ticket named, and so is a ticket whose
-                              Brief names work outside its entity (\`work-outside-entity\`), each
-                              ticket and path named.
   ticket unready <id> [--at <when>] [--json]
                               Put a committed ticket back into draft to edit it there: its row and
                               its kept content go, everything else stays, one log line
@@ -378,11 +352,7 @@ never carries it.
                               it on, each becomes ready-for-review with no row
                               (ticket-submitted-for-review) and waits for User's ticket ready.
                               An incomplete draft stays a draft and is named with its gaps.
-                              Refused at exit 1 when a ticket named is not a draft ticket, and,
-                              with ticket review off where the pipeline names entities, when a
-                              complete draft has no entity (\`ticket-without-entity\`). Where the
-                              pipeline names entities, a complete draft whose Brief names work
-                              outside its entity is refused (\`work-outside-entity\`), review on or off.
+                              Refused at exit 1 when a ticket named is not a draft ticket.
   ticket park <id> [--incident <I>] -- <reason> [--at <when>] [--json]
                               Hold the ticket parked:<incident kind> (parked:user with none) and
                               open a parked decision to User; under a question incident it stops
@@ -494,9 +464,8 @@ never carries it.
                               Delete an epic's file. Refused at exit 1 while any ticket names it,
                               and for a track, which merges to main first.
 
-  track list [--json]         Every track: its key, title, kind (a normal track runs the board's
-                              gates, a proto-track its own), branch, state and the tickets it
-                              still waits on. --json prints {tracks}, each with the track's facts.
+  track list [--json]         Every track: its key, title, kind (both run the board's gates),
+                              branch, state and the tickets it still waits on. --json prints {tracks}, each with the track's facts.
   track show <key> [--json]   One track: its kind, branch, waiting kind switch, tickets, unsettled
                               tickets, when main last came in, and the tickets whose dependency on
                               another line reached main after that.
@@ -515,8 +484,7 @@ never carries it.
                               Refused at exit 1 on a frozen track and while one is open.
   track kind <key> normal|proto [--after <id>] [--at <when>] [--json]
                               Switch a track's kind now, or with --after inside the landing of
-                              that ticket on the track. A proto-track starts with a copy of the
-                              board's gates; a board with entities runs normal tracks only.
+                              that ticket on the track. A proto-track runs the board's gates.
                               Refused at exit 1 on a frozen track, the kind it has, a track that
                               is landing now (no --after), and a ticket off the track or settled.
   track cancel-switch <key> [--at <when>] [--json]
@@ -808,14 +776,6 @@ never carries it.
                               opens takes them by question text and label, and a later note for
                               the same question replaces it (question-options-malformed for a
                               note that is not well formed). Under the asking job it names no job.
-  need declare <J> "<title>" --entity <key> --body <text> | --body-file <path> [--json]
-                              A build job's need for another entity: a title, and a body with a
-                              numbered ## Acceptance that holds the intended use and a ## Brief.
-                              Kept on the board for Hephaestus to file as that entity's ticket;
-                              the same entity and title again replaces the body. Refused
-                              need-outside-an-entity-build (not a build job of an entity),
-                              need-entity-unknown, need-of-own-entity, need-incomplete and
-                              need-limit-reached. Under the declaring job it names no job.
   document propose [-- <json>] [--json]
   document ready [--json]
   document effect <version> [--json]
@@ -888,30 +848,27 @@ never carries it.
                               several may run at once, and job message chats with one.
   intake close <J> [--set <id,id>]... [--json]
                               Close its input (job-not-intake for another kind of job) and submit
-                              the drafts its intake filed, as ticket submit does, refused as it is
-                              (\`ticket-without-entity\`, \`work-outside-entity\`); Hephaestus
+                              the drafts its intake filed, as ticket submit does; Hephaestus
                               ends the job once its session ends. --set is stored on the job and
                               decides nothing. Under the product owner's own job it names no job.
                               In the spec-then-plan route a draft with its \`## Report\` and
-                              \`## Wanted\` stays a draft and opens its spec and plan instead, and
-                              a board with entities refuses one with no entity.
+                              \`## Wanted\` stays a draft and opens its spec and plan instead.
   intake title <J> -- <title> [--json]
                               Logged intake-titled: a short title for the intake, kept on the job;
                               a later title replaces it (job-not-intake for another kind of job).
                               Under the product owner's own job it names no job.
 
-  advise [--track <key>] [--json]
+  advise [--json]
                               Open an advise record on the stored pipeline and record its pipeline
                               agent job (no ticket, no build slot), which Hephaestus launches as
                               a session on a main-line snapshot: it reads the repository and the
                               gate history, never writes it, and proposes edits of the record's
                               draft. Nothing starts one by itself; job stop closes it and job
-                              message opens it again. --track opens it at a proto-track, whose
-                              own gates and phase orders are all it proposes.
+                              message opens it again.
 
   pipeline setup --agent machine|<path> [--billing subscription|api] [--max-budget-usd <n>]
                  [--replace-unreadable] [--json]
-  pipeline update [--track <key>] [--json]
+  pipeline update [--json]
   pipeline billing <S> subscription|api [--max-budget-usd <n>] [--json]
   pipeline agent <S> machine|<path> [--json]
   pipeline continue <S> <step> [--json]
@@ -930,9 +887,7 @@ never carries it.
                               program, the machine's or a path, run once first, at the billing
                               step, or with --billing past it with its pipeline agent started
                               (--replace-unreadable lets its Apply write over an unreadable
-                              pipeline.json), update one on the stored pipeline, with --track at a
-                              proto-track, whose fields are track:<key>/gate:<name> and
-                              track:<key>/phase-order:<phase>. billing chooses
+                              pipeline.json), update one on the stored pipeline. billing chooses
                               one of the ways the record's agent bills; agent changes the program
                               the record's pipeline agent runs, and asks the billing again when
                               the new agent does not bill that way; continue completes the
@@ -959,7 +914,7 @@ never carries it.
                               once main holds its constitution as CONSTITUTION.md (--resume also
                               resumes the board), and closes the record; until then the request
                               waits for the constitution commit, and apply-cancel clears it.
-  pipeline profile <gate> build|review|merge [<S>] [--track <key>] [--json]
+  pipeline profile <gate> build|review|merge [<S>] [--json]
   pipeline profile-stop <P> [--json]
                               Profile one gate in one phase, once, from setup <S>'s draft or with
                               no <S> the stored pipeline: Hephaestus runs the prepare steps and
@@ -967,8 +922,6 @@ never carries it.
                               and records the time in <data>/gate-profiles.json. It only informs:
                               no green, no gate-ran. gate-profile-running while that gate and
                               phase have a run not ended. profile-stop ends the run, no result.
-                              --track profiles a gate of a proto-track's own set, on a snapshot of
-                              the track's branch.
 
   await [--json] [--after <n>]
                               Wait until the log holds a decision-opened or incident-escalated

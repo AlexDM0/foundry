@@ -94,7 +94,6 @@ export interface BoardJobDocument {
   readonly waitsFor:      BoardResumeWait | null;
   readonly stopRequest:   BoardJobStopRequest | null;
   readonly intake:        BoardJobIntakeDocument | null;
-  readonly entity:        string | null;
   /** Set while the job's launch stands refused for its agent's program: the forge does not try it again until that changes. */
   readonly notLaunched:   BoardJobNotLaunchedDocument | null;
   readonly live:          BoardJobLiveFactsDocument;

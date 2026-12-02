@@ -139,8 +139,8 @@ function profileTimeTextOf(elapsedMilliseconds: number): string {
   return minutes === 0 ? `${seconds} s` : `${minutes} m ${seconds} s`;
 }
 
-function profileRunOf(profileRuns: readonly BoardGateProfileRunDocument[], gateName: string, phase: BoardGatePhase, track: string | null): BoardGateProfileRunDocument | null {
-  return profileRuns.find((run) => run.gateName === gateName && run.phase === phase && run.track === track) ?? null;
+function profileRunOf(profileRuns: readonly BoardGateProfileRunDocument[], gateName: string, phase: BoardGatePhase): BoardGateProfileRunDocument | null {
+  return profileRuns.find((run) => run.gateName === gateName && run.phase === phase) ?? null;
 }
 
 /** A gate never measured says "not measured", or "measure" once an edit changed or added it. */
@@ -148,9 +148,9 @@ function unmeasuredTextOf(row: BoardGateRowDocument): string {
   return row.mark === 'changed' || row.mark === 'new' ? 'measure' : 'not measured';
 }
 
-function profileChipOf(row: BoardGateRowDocument, phase: BoardGatePhase, profileRuns: readonly BoardGateProfileRunDocument[], track: string | null): ProfileChipView | null {
+function profileChipOf(row: BoardGateRowDocument, phase: BoardGatePhase, profileRuns: readonly BoardGateProfileRunDocument[]): ProfileChipView | null {
   if (row.rowKind === 'prepare') return null;
-  const run = profileRunOf(profileRuns, row.name, phase, track);
+  const run = profileRunOf(profileRuns, row.name, phase);
   const pressable = !rowIsRemoved(row);
   const title = run === null ? `Profile ${row.name} in the ${phase} phase` : `Profile ${row.name} again in the ${phase} phase`;
   const chip = (text: string, tone: ProfileChipTone): ProfileChipView => ({
@@ -195,8 +195,7 @@ function bandPlaceOf(bands: readonly string[], index: number): { readonly place:
   return { place: index - firstIndex + 1, size: bands.filter((each) => each === band).length };
 }
 
-/** `track` is the proto-track whose table it is, or `null` at the board: a row shows only its own level's profile run. */
-function rowViewsOf(rows: readonly BoardGateRowDocument[], phase: BoardGatePhase, profileRuns: readonly BoardGateProfileRunDocument[], track: string | null): GateRowView[] {
+function rowViewsOf(rows: readonly BoardGateRowDocument[], phase: BoardGatePhase, profileRuns: readonly BoardGateProfileRunDocument[]): GateRowView[] {
   const bands = rows.map(bandOf);
   let gatePosition = 0;
   return rows.map((row, index) => {
@@ -217,24 +216,24 @@ function rowViewsOf(rows: readonly BoardGateRowDocument[], phase: BoardGatePhase
       band:         bands[index] ?? row.rowKind,
       grabLabel:    `Move ${row.name}, position ${place} of ${size}`,
       openLabel:    removed ? null : `Open the ${row.name} ${row.rowKind === 'prepare' ? 'prepare step' : 'gate'}`,
-      profileChip:  profileChipOf(row, phase, profileRuns, track),
+      profileChip:  profileChipOf(row, phase, profileRuns),
     };
   });
 }
 
 /**
  * A prepare step runs in a job's install, served with no phase, and before a phase's gates in a gate run, served with that phase: its row
- * shows the newer of the two. A gate row shows its run in the tab's phase. Both read only the runs of the entity in view.
+ * shows the newer of the two. A gate row shows its run in the tab's phase.
  */
-function runTimeMatchesRow(runTime: BoardStepRunTimeDocument, row: BoardGateRowDocument, phase: BoardGatePhase, entity: string | null): boolean {
-  if (runTime.entity !== entity || runTime.stepKind !== row.rowKind || runTime.stepName !== row.name) return false;
+function runTimeMatchesRow(runTime: BoardStepRunTimeDocument, row: BoardGateRowDocument, phase: BoardGatePhase): boolean {
+  if (runTime.stepKind !== row.rowKind || runTime.stepName !== row.name) return false;
   return runTime.phase === phase || (row.rowKind === 'prepare' && runTime.phase === null);
 }
 
 /** The row's newest served run time; a line with no recorded run shows none. */
-function lineRunTimeOf(row: BoardGateRowDocument, phase: BoardGatePhase, stepRunTimes: readonly BoardStepRunTimeDocument[], entity: string | null): LineRunTimeView | null {
+function lineRunTimeOf(row: BoardGateRowDocument, phase: BoardGatePhase, stepRunTimes: readonly BoardStepRunTimeDocument[]): LineRunTimeView | null {
   const newest = stepRunTimes
-    .filter((runTime) => runTimeMatchesRow(runTime, row, phase, entity))
+    .filter((runTime) => runTimeMatchesRow(runTime, row, phase))
     .reduce<BoardStepRunTimeDocument | null>((newer, runTime) => (newer === null || runTime.at > newer.at ? runTime : newer), null);
   if (newest === null) return null;
   const text = profileTimeTextOf(newest.runMilliseconds);
@@ -291,13 +290,10 @@ function openRequestOf(row: BoardGateRowDocument, phase: BoardGatePhase): GatesO
   return row.rowKind === 'prepare' ? { kind: 'prepare-step', name: row.name } : { kind: 'gate', gateName: row.name, phase };
 }
 
-/**
- * `setupId` is the open record's, null on a live board: a profile of the applied gate; `entity` names an entity's gate in monorepo mode,
- * `track` a proto-track's gate, profiled on the track's branch.
- */
-function profileStartCommandOf(setupId: string | null, gateName: string, phase: BoardGatePhase, entity: string | null = null, track: string | null = null): BoardCommandDocument {
+/** `setupId` is the open record's, null on a live board: a profile of the applied gate. */
+function profileStartCommandOf(setupId: string | null, gateName: string, phase: BoardGatePhase): BoardCommandDocument {
   return {
-    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'gate-profile-start', setupId, gateName, phase, entity, track
+    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'gate-profile-start', setupId, gateName, phase
   };
 }
 

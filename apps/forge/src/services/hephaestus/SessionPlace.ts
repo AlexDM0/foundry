@@ -1,7 +1,7 @@
 /**
  * Where an agent session works and starts. A job's session starts at its worktree's root, where its confinement grants the worktree's git
- * admin folder, so it commits; an entity's job too, kept to its stage's folders by its file-change rules, not its start. A pipeline agent,
- * which only reads its snapshot, starts in its project folder; a resumed session where it began when its agent finds it by that folder.
+ * admin folder, so it commits. A pipeline agent, which only reads its snapshot, starts in its project folder; a resumed session where it
+ * began when its agent finds it by that folder.
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import {

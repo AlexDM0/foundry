@@ -5,7 +5,6 @@
 
 import type { GatePhase }           from './GatePhase.ts';
 import type { QuestionOptionNotes } from './OptionConsequences.ts';
-import type { EntityKey }           from './Pipeline.ts';
 import type { TicketDocumentKind }  from './TicketDocument.ts';
 
 /**
@@ -74,12 +73,6 @@ export type JobOutcome =
   /** A constitution commit landed on the main line. */
   | 'committed'
   | 'wound-down'
-  /** A stage declared a need on another entity; its branch and commits stay. */
-  | 'needs-declared'
-  /** A package build refused the package change its constitution forbids; its reason is in the `package-refused` decision. */
-  | 'refused'
-  /** An adapt build sent the ticket back to a sealed package's build; its reason goes to that build. */
-  | 'package-return'
   | 'failed'
   | 'blocked'
   | 'replaced'
@@ -213,26 +206,18 @@ export interface Job {
   pendingOptionNotes?: QuestionOptionNotes[];
   /** Set only on the record `job-ended` hands back: an ended job leaves the board in the same hold. */
   outcome?:            JobOutcome;
-  /** Set by Hephaestus at launch on a forge with entities: the entity whose stage the job runs. Absent on a forge without entities. */
-  entity?:             EntityKey;
-  /** The stage of the ticket the job runs, from 1; set with `entity`. */
-  stage?:              number;
   /** Written only while the job's launch stands refused for its agent's program; the job keeps its state and no pass launches it. */
   notLaunched?:        JobNotLaunched;
 }
 
 export interface JobLaunch {
-  kind:              JobKind;
-  role:              JobRole | null;
-  ticketIds:         readonly string[];
-  parentJobId:       string | null;
-  attempt:           number;
-  target:            string | null;
-  intake?:           JobIntake;
-  entity?:           EntityKey;
-  stage?:            number;
-  /** Only on the launch record, never on the job: the committed tickets a product owner gives an entity after the first Apply over entities. */
-  entitiesToAssign?: readonly string[];
+  kind:        JobKind;
+  role:        JobRole | null;
+  ticketIds:   readonly string[];
+  parentJobId: string | null;
+  attempt:     number;
+  target:      string | null;
+  intake?:     JobIntake;
 }
 
 export interface JobEnding {
@@ -286,8 +271,6 @@ export type PipelineStepEnding = 'passed' | 'failed' | 'time-bound';
 export interface PipelineStepRun {
   stepKind:        PipelineStepKind;
   stepName:        string;
-  /** Only on a step of an entity's pipeline. */
-  entity?:         EntityKey;
   runMilliseconds: number;
   ending:          PipelineStepEnding;
 }

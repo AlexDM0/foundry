@@ -443,7 +443,7 @@ describe('the paths a Hephaestus is called at', () => {
       'picture',
       'ticketDocuments',
     ];
-    expect(endpointNames.map((endpointName) => forgeEndpointVersionOf(endpointName, SUPPORTED_FORGE_VERSION))).toEqual([1, 3, 5, 5, 3, 5, 1, 4, 1, 1, 1, 1, 1]);
+    expect(endpointNames.map((endpointName) => forgeEndpointVersionOf(endpointName, SUPPORTED_FORGE_VERSION))).toEqual([1, 3, 5, 5, 3, 6, 1, 4, 1, 1, 1, 1, 1]);
   });
 
   test('answer the refusal a forge from before system versions gives its versions, as it gives any unknown path', async () => {
@@ -543,21 +543,18 @@ interface BoardOutcomeCase {
 
 const BOARD_STREAM_EVENT_OF_THE_HANDSHAKE = { id: null, eventName: 'handshake', data: JSON.stringify({ systemVersion: SUPPORTED_FORGE_VERSION }) };
 
-const STANDING_REFUSAL_WITH_ITS_FIX = expect.objectContaining({ reason: 'equal-homes', shownOn: 'api', fix: expect.objectContaining({ edits: expect.any(Array) }) });
-
-const APPLIED_PIPELINE_OVER_BOTH_APPS = expect.objectContaining({
-  readingVerdict:  'readable',
-  contentHash:     expect.any(String),
-  fileText:        expect.any(String),
-  application:     expect.objectContaining({ appliedRevision: 1, appliedBy: 'user' }),
-  entityPipelines: { web: expect.any(Object), api: expect.any(Object) },
+const APPLIED_PIPELINE = expect.objectContaining({
+  readingVerdict: 'readable',
+  contentHash:    expect.any(String),
+  fileText:       expect.any(String),
+  application:    expect.objectContaining({ appliedRevision: 1, appliedBy: 'user' }),
 });
 
 const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
   {
     call:      'boardOf',
     situation: 'board-at-work',
-    callShape: 'GET /api/v5/board with bearer',
+    callShape: 'GET /api/v6/board with bearer',
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
     expected:  {
       verdict:  'answered',
@@ -567,26 +564,22 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
         escalatedDecisionIds: ['E2'],
         incidents:            [expect.objectContaining({ id: 'I1', kind: 'system-question' })],
         notices:              [expect.objectContaining({ kind: 'incident-defaulted', causeSentence: expect.any(String) })],
-        pipeline:             APPLIED_PIPELINE_OVER_BOTH_APPS,
-        pipelineSetup:        expect.objectContaining({
-          draftEntities:  { web: expect.any(Object), api: expect.any(Object) },
-          entityRefusals: [STANDING_REFUSAL_WITH_ITS_FIX],
-          applyRefusal:   expect.objectContaining({ code: 'entity-refusals-stand', fields: { setupId: 'S2', reasons: ['equal-homes'] } }),
-        }),
+        pipeline:             APPLIED_PIPELINE,
+        pipelineSetup:        expect.objectContaining({ applyRefusal: expect.objectContaining({ code: 'setup-question-open', fields: { setupId: 'S2', questionIds: ['Q1'] } }), }),
       }),
     },
   },
   {
     call:      'boardOf',
     situation: 'board-token-rejected',
-    callShape: 'GET /api/v5/board with bearer',
+    callShape: 'GET /api/v6/board with bearer',
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
     expected:  { verdict: 'unauthorized' },
   },
   {
     call:      'boardOf',
     situation: 'board-install-held',
-    callShape: 'GET /api/v5/board with bearer',
+    callShape: 'GET /api/v6/board with bearer',
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
     expected:  {
       verdict:  'answered',
@@ -599,7 +592,7 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
   {
     call:      'boardOf',
     situation: 'assistant-switched-off',
-    callShape: 'GET /api/v5/board with bearer',
+    callShape: 'GET /api/v6/board with bearer',
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
     expected:  {
       verdict:  'answered',
@@ -609,7 +602,7 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
   {
     call:      'boardOf',
     situation: 'assistant-switched-on',
-    callShape: 'GET /api/v5/board with bearer',
+    callShape: 'GET /api/v6/board with bearer',
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
     expected:  {
       verdict:  'answered',
@@ -647,7 +640,7 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
   {
     call:      'boardOf',
     situation: 'setup-choosing-billing',
-    callShape: 'GET /api/v5/board with bearer',
+    callShape: 'GET /api/v6/board with bearer',
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
     expected:  {
       verdict:  'answered',
@@ -660,7 +653,7 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
   {
     call:      'boardOf',
     situation: 'job-not-launched',
-    callShape: 'GET /api/v5/board with bearer',
+    callShape: 'GET /api/v6/board with bearer',
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
     expected:  {
       verdict:  'answered',
@@ -842,7 +835,7 @@ describe('each outcome of each board call', () => {
   });
 
   test('fail on a call with no recorded answer, such as a board read where only a picture was recorded', async () => {
-    await expect(clientOf(boardFetchOf('picture-too-large')).boardOf(ACCESS)).rejects.toThrow('No recorded answer for GET /api/v5/board with bearer');
+    await expect(clientOf(boardFetchOf('picture-too-large')).boardOf(ACCESS)).rejects.toThrow('No recorded answer for GET /api/v6/board with bearer');
   });
 });
 
@@ -934,7 +927,7 @@ const TICKET_DOCUMENTS_OUTCOME_CASES: readonly TicketDocumentsOutcomeCase[] = [
   {
     call:      'boardOf',
     situation: 'ticket-documents-saved',
-    callShape: 'GET /api/v5/board with bearer',
+    callShape: 'GET /api/v6/board with bearer',
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
     expected:  { verdict: 'answered', document: expect.objectContaining({ project: 'Example Bookshop' }) },
   },
@@ -963,7 +956,7 @@ const TICKET_DOCUMENTS_OUTCOME_CASES: readonly TicketDocumentsOutcomeCase[] = [
   {
     call:      'boardOf',
     situation: 'ticket-documents-question-open',
-    callShape: 'GET /api/v5/board with bearer',
+    callShape: 'GET /api/v6/board with bearer',
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
     expected:  { verdict: 'answered', document: expect.objectContaining({ decisions: [expect.objectContaining({ id: 'E1', document: 'spec' })] }) },
   },
@@ -993,7 +986,7 @@ const TICKET_DOCUMENTS_OUTCOME_CASES: readonly TicketDocumentsOutcomeCase[] = [
   {
     call:      'boardOf',
     situation: 'ticket-documents-question-answered',
-    callShape: 'GET /api/v5/board with bearer',
+    callShape: 'GET /api/v6/board with bearer',
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
     expected:  { verdict: 'answered', document: expect.objectContaining({ decisions: [] }) },
   },

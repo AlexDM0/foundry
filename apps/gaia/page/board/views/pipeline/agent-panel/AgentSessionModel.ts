@@ -24,7 +24,7 @@ function sessionStateOf(agentJobId: string | null, agentJobState: BoardJobState 
   return agentJobState === 'stopping' ? 'stopping' : 'running';
 }
 
-/** The session of the setup record's own agent: the forge's, or an entity's in a setup narrowed to that entity. */
+/** The session of the setup record's own agent. */
 function setupSessionStateOf(setup: Pick<BoardPipelineSetupDocument, 'record' | 'agentJobState'>, jobs: readonly SessionJob[]): AgentSessionState {
   return sessionStateOf(setup.record.agentJobId, setup.agentJobState, jobs);
 }

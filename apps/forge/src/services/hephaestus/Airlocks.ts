@@ -40,7 +40,7 @@ export function createAirlocks(context: AirlocksContext): Airlocks {
   } = slots;
   const agents = createAirlockAgents(context, slots);
   const staleGreens = createStaleGreenRegates(context, slots);
-  const { runGate } = createMergedTreeGating(context, slots, agents, staleGreens);
+  const { runGate } = createMergedTreeGating(context, slots, agents);
   const { runMergeIn } = createAirlockMergeIn(context, slots, agents);
   const { runLanding, redoTrackCleanupsOnce } = createAirlockLandings(context, slots);
   const constitutionCommits = createConstitutionCommitAirlock(context, slots);

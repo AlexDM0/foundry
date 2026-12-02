@@ -1,7 +1,6 @@
 /**
  * The first Apply in a happy-dom document, opened from the design step: `pipeline-apply` with `resumesBoard` as the checkbox shows, a
- * refusal verbatim, the pending states and Cancel apply, the live flow once applied, and over entities the served Apply refusal in the
- * forge's sentence with a link to each ticket it names.
+ * refusal verbatim, the pending states and Cancel apply, and the live flow once applied.
  */
 import {
   act,
@@ -17,22 +16,14 @@ import {
 } from 'bun:test';
 import { useState } from 'react';
 
-import type { BoardDocument }                               from '../../../../@types/board/BoardDocument.ts';
-import type { BoardPipelineSetupDocument }                  from '../../../../@types/board/BoardPipelineDocuments.ts';
-import type { BoardForgeRefusalDocument }                   from '../../../../@types/board/BoardRelayDocuments.ts';
-import type { BoardRoute }                                  from '../../../../shared/BoardRouter.ts';
-import { clickSettled, fakeControls, SENT_COMMAND_VERSION } from '../../../testing/FakeControls.ts';
-import { onBoard }                                          from '../../../testing/OnBoard.ts';
-import { EXAMPLE_BOARD_LIMITS }                             from '../../../testing/PageLimitsFixture.ts';
-import {
-  exampleEntity,
-  pipelineBoardStateOf,
-  pipelineViewServicesOf,
-  type PipelineFixtureName,
-  withPipelineFacts
-} from '../../../testing/PipelineFixture.ts';
-import { PipelineView } from '../PipelineView.tsx';
-import { ApplyDialog }  from './ApplyDialog.tsx';
+import type { BoardDocument }                                                     from '../../../../@types/board/BoardDocument.ts';
+import type { BoardForgeRefusalDocument }                                         from '../../../../@types/board/BoardRelayDocuments.ts';
+import type { BoardRoute }                                                        from '../../../../shared/BoardRouter.ts';
+import { clickSettled, fakeControls, SENT_COMMAND_VERSION }                       from '../../../testing/FakeControls.ts';
+import { onBoard }                                                                from '../../../testing/OnBoard.ts';
+import { pipelineBoardStateOf, pipelineViewServicesOf, type PipelineFixtureName } from '../../../testing/PipelineFixture.ts';
+import { PipelineView }                                                           from '../PipelineView.tsx';
+import { ApplyDialog }                                                            from './ApplyDialog.tsx';
 
 const DESIGN_ROUTE: BoardRoute = { tab: 'pipeline', item: 'setup/design' };
 
@@ -166,72 +157,18 @@ describe('the landing', () => {
   });
 });
 
-const ADMIN_ENTITY = exampleEntity('app', ['/apps/admin']);
-
-/** The monorepo design with its open question answered away, so Apply can open; with `admin`, an entity worth a look. */
-function monorepoBoard(withAdmin: boolean): BoardDocument {
-  const board = pipelineBoardStateOf('mono-design');
-  const setup = board.pipeline.setup ?? null;
-  if (setup === null) throw new Error('the fixture mono-design has no setup');
-  const { record } = setup;
-  const draft = record.draft === null || !withAdmin ? record.draft : { ...record.draft, entities: { ...record.draft.entities, admin: ADMIN_ENTITY } };
-  const entities = Object.fromEntries(Object.entries(record.entities ?? {}).map(([entityKey, part]) => [entityKey, { ...part, questions: [] }]));
-  const entityFacts = Object.fromEntries(Object.entries(setup.entities ?? {}).map(([entityKey, facts]) => [entityKey, { ...facts, openQuestionCount: 0 }]));
-  const monorepoSetup: BoardPipelineSetupDocument = {
-    ...setup, openQuestionCount: 0, record: { ...record, draft, entities }, entities: entityFacts,
-  };
-  return withPipelineFacts(board, { setup: monorepoSetup });
-}
-
-function renderMonorepoDesign(withAdmin: boolean) {
-  const controls = fakeControls();
-  controls.render(onBoard(<PipelineView facts={monorepoBoard(withAdmin)} route={DESIGN_ROUTE} {...pipelineViewServicesOf()} />));
-  return controls;
-}
-
-describe('over entities', () => {
-  test('lists what is stored per level and the constitutions the one commit holds', async () => {
-    renderMonorepoDesign(false);
-    await clickSettled(button(screen.getByRole('region', { name: 'Pipeline design actions' }), 'Apply pipeline'));
-    const levels = within(applyDialog()).getByRole('list', { name: 'What is stored, per level' });
-    expect(within(levels).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'ForgeHuman ticket review on, human code review off, conflict re-review over 750 lines',
-      'webapp · 1 prepare step · 2 build, 2 review and 2 merge gates · review on',
-      'design-systempackage · 1 build, 1 review and 1 merge gates · review on',
-      'rootroot · Kept for a person: no gates, no constitution',
-    ]);
-    expect(within(applyDialog()).getByText('1 constitution goes to main in one commit')).toBeDefined();
-    expect(within(within(applyDialog()).getByRole('list', { name: 'Constitutions in the commit' })).getByText('web')).toBeDefined();
-    expect(within(applyDialog()).getByText('The 4 committed tickets start building, 2 jobs at once.')).toBeDefined();
-    expect(within(applyDialog()).getByText('4 committed tickets name no entity. After Apply the product owner gives each one an entity.')).toBeDefined();
-    expect(within(applyDialog()).queryByText('Apply is refused')).toBeNull();
-  });
-
-  test('an entity worth a look links to its level and never blocks Apply', async () => {
-    const controls = renderMonorepoDesign(true);
-    await clickSettled(button(screen.getByRole('region', { name: 'Pipeline design actions' }), 'Apply pipeline'));
-    const worthALook = within(applyDialog()).getByRole('list', { name: 'Worth a look' });
-    expect(within(worthALook).getByText('admin has no gates')).toBeDefined();
-    expect(within(worthALook).getAllByRole('link', { name: 'Open admin' })[0]?.getAttribute('href')).toBe('#forge/example-tracker/pipeline/entity/admin/setup/design');
-    await clickSettled(button(applyDialog(), 'Apply'));
-    expect(controls.sent.at(-1)).toMatchObject({
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-apply', setupId: 'S1', resumesBoard: true
-    });
-  });
-});
-
-/** The refusal the forge serves while tickets are in flight over a stored pipeline without entities, in a sentence as forge words it. */
-const SERVED_IN_FLIGHT_REFUSAL: BoardForgeRefusalDocument = {
+/** A refusal the forge serves before Apply, naming a ticket in its facts, in a sentence as forge words it. */
+const SERVED_REFUSAL: BoardForgeRefusalDocument = {
   refusedBy: 'forge',
-  code:      'entities-while-tickets-in-flight',
+  code:      'example-refusal',
   fields:    { setupId: 'S1', ticketIds: ['14'] },
-  text:      'Example: this pipeline cannot turn into entities yet: ticket #14 is in flight. Apply once it lands.',
+  text:      'Example: ticket #14 holds this Apply. Apply once it lands.',
 };
 
-describe('E94 before Apply', () => {
+describe('a refusal the forge serves before Apply', () => {
   function renderDialog(applyRefusal: BoardForgeRefusalDocument | null) {
-    const setup = monorepoBoard(false).pipeline.setup ?? null;
-    if (setup === null) throw new Error('the monorepo board has a setup');
+    const setup = pipelineBoardStateOf('A4').pipeline.setup ?? null;
+    if (setup === null) throw new Error('the fixture A4 has a setup');
     const controls = fakeControls();
     controls.render(onBoard(
       <ApplyDialog
@@ -239,18 +176,16 @@ describe('E94 before Apply', () => {
         pendingTicketCount={0}
         concurrencyLimit={2}
         onClose={() => undefined}
-        storedPipeline={pipelineBoardStateOf('A5').pipeline.applied}
-        defaults={EXAMPLE_BOARD_LIMITS}
       />
     ));
     return controls;
   }
 
   test('shows the refusal the forge serves in its sentence, links its ticket and keeps Apply disabled', () => {
-    renderDialog(SERVED_IN_FLIGHT_REFUSAL);
+    renderDialog(SERVED_REFUSAL);
     const alert = within(applyDialog()).getByRole('alert');
     expect(within(alert).getByText('Apply is refused')).toBeDefined();
-    expect(within(alert).getByText(SERVED_IN_FLIGHT_REFUSAL.text)).toBeDefined();
+    expect(within(alert).getByText(SERVED_REFUSAL.text)).toBeDefined();
     expect(within(alert).getByRole('link', { name: 'Open 14' }).getAttribute('href')).toBe('#forge/example-tracker/tickets/ticket/14');
     expect(button(applyDialog(), 'Apply').disabled).toBe(true);
     expect(within(applyDialog()).queryByRole('checkbox', { name: /Resume the board/u })).toBeNull();

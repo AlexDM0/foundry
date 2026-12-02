@@ -126,7 +126,7 @@ function observe(request: DrivePassRequest, jobLaunchContext: JobLaunchContext, 
   const pipeline        = pipelineReading.verdict === 'readable' ? pipelineReading.pipeline : null;
   const buildJobs = BuildJobPass.observeBuildJobs(jobLaunchContext, jobs, pipeline);
   const answeredWaiverTrees = BuildJobPass.answeredWaiverTreesOf(jobLaunchContext, jobs, progress.decisions ?? []);
-  const ticketIdsTouchingAgentConfig = AgentConfigHits.ticketIdsTouchingAgentConfigOf(jobLaunchContext, jobs, pipeline);
+  const ticketIdsTouchingAgentConfig = AgentConfigHits.ticketIdsTouchingAgentConfigOf(jobLaunchContext, jobs);
   const usageMarker = UsageMarkerFile.read(request.monitorFolder);
   if (usageMarker.verdict === 'malformed') {
     request.log({ kind: 'usage-marker-malformed', markerPath: UsageMarkerFile.pathIn(request.monitorFolder), problem: usageMarker.problem });

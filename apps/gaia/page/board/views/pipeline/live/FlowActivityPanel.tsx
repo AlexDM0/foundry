@@ -1,6 +1,6 @@
 /**
  * The live flow's panel: the "On the flow" tab with what runs now and the newest pipeline records, the Pipeline agent tab, and the
- * About tab first on the smallest pipeline. Ask the pipeline agent sends `pipeline-agent-advise`; over entities it names the level shown.
+ * About tab first on the smallest pipeline. Ask the pipeline agent sends `pipeline-agent-advise`.
  */
 
 import { useState, type ReactNode } from 'react';
@@ -21,31 +21,28 @@ import {
   PipelinePanelFoot,
   type PanelStatus
 } from '../PipelinePanel.tsx';
-import { PipelineLevelModel, type PipelineLevel } from '../entities/PipelineLevelModel.ts';
-import { PipelineFlowModel }                      from '../flow/PipelineFlowModel.ts';
-import { EntityWorkModel }                        from './EntityWorkModel.ts';
+import type { PipelineViewFacts } from '../PipelineViewModel.ts';
+import { PipelineFlowModel }      from '../flow/PipelineFlowModel.ts';
 import {
   FlowActivityPanelModel,
   type ActivityRowView,
   type HistoryLineView,
-  type OccupantCrossingNamer,
-  type OccupantLevelNamer,
   type StampFormat
 } from './FlowActivityPanelModel.ts';
-import { LivePipelineModel, type LivePipelineFacts } from './LivePipelineModel.ts';
-import { ABOUT_PANEL_TITLE, MinimalPipelineAbout }   from './MinimalPipelineNote.tsx';
-import { MinimalPipelineNoteModel }                  from './MinimalPipelineNoteModel.ts';
+import { LivePipelineModel }                       from './LivePipelineModel.ts';
+import { ABOUT_PANEL_TITLE, MinimalPipelineAbout } from './MinimalPipelineNote.tsx';
+import { MinimalPipelineNoteModel }                from './MinimalPipelineNoteModel.ts';
 
 type ActivityTab = 'about' | 'flow' | 'agent';
 
 const AGENT_NOT_RUNNING: PanelStatus = { tone: 'idle', text: 'Not running' };
 
+const AGENT_TAB_LABEL = 'Pipeline agent';
+
 export interface FlowActivityPanelProps {
-  readonly facts:       LivePipelineFacts;
+  readonly facts:       PipelineViewFacts;
   readonly stampFormat: StampFormat | null;
   readonly clock:       BoardClock;
-  /** The level shown on a forge over entities; absent in single mode. */
-  readonly level?:      PipelineLevel | null;
 }
 
 function NowRows({ rows }: { readonly rows: readonly ActivityRowView[] }) {
@@ -99,37 +96,21 @@ function EarlierLines({ lines }: { readonly lines: readonly HistoryLineView[] })
   );
 }
 
-export function FlowActivityPanel({
-  facts, stampFormat, clock, level = null
-}: FlowActivityPanelProps) {
+export function FlowActivityPanel({ facts, stampFormat, clock }: FlowActivityPanelProps) {
   const flow = facts.pipeline.flow ?? null;
-  // The forge's own flow of a monorepo holds no review or gates by design: it is no smallest pipeline to explain.
-  const showsAbout = level === null && flow !== null && MinimalPipelineNoteModel.noteIsShownFor(flow);
+  const showsAbout = flow !== null && MinimalPipelineNoteModel.noteIsShownFor(flow);
   const [activityTab, setActivityTab] = useState<ActivityTab>(showsAbout ? 'about' : 'flow');
   const occupantCount = flow?.occupants.length ?? 0;
   const now = useTickingNow(clock, occupantCount > 0);
-  const jobs = facts.jobs ?? [];
-  const levelNameOf: OccupantLevelNamer | null = level === null
-    ? null
-    : (occupant, node) => {
-      const occupantLevel = LivePipelineModel.occupantLevelOf(occupant, node, jobs);
-      return occupantLevel === null ? null : PipelineLevelModel.levelNameOf(occupantLevel);
-    };
-  const crossingTextOf: OccupantCrossingNamer | null = level === null
-    ? null
-    : (occupant) => (occupant.occupantKind === 'ticket' ? EntityWorkModel.crossingActivityTextOf(occupant.occupantId, facts) : null);
-  const occupantRows = flow === null ? [] : FlowActivityPanelModel.activityRowsOf(flow, PipelineFlowModel.flowWordingOf(facts), now, levelNameOf, crossingTextOf);
-  const rows = level === null ? occupantRows : [...occupantRows, ...FlowActivityPanelModel.profileActivityRowsOf(facts.pipeline.profileRuns ?? [])];
+  const rows = flow === null ? [] : FlowActivityPanelModel.activityRowsOf(flow, PipelineFlowModel.flowWordingOf(facts), now);
   const historyLines = FlowActivityPanelModel.historyLinesOf(facts.pipeline.history ?? [], stampFormat);
   const concurrencyLimit = facts.concurrency?.limit ?? null;
   const tabItems: TabItem<ActivityTab>[] = [
     ...(showsAbout ? [{ key: 'about' as const, label: 'About' }] : []),
     { key: 'flow', label: 'On the flow' },
-    { key: 'agent', label: LivePipelineModel.agentTabLabelOf(level) },
+    { key: 'agent', label: AGENT_TAB_LABEL },
   ];
-  const flowHeadText = level === null
-    ? (concurrencyLimit === null ? null : FlowActivityPanelModel.buildsAtATimeTextOf(concurrencyLimit))
-    : FlowActivityPanelModel.everyEntityHeadTextOf(concurrencyLimit);
+  const flowHeadText = concurrencyLimit === null ? null : FlowActivityPanelModel.buildsAtATimeTextOf(concurrencyLimit);
   const tabParts: Readonly<Record<ActivityTab, { title: string; status: PanelStatus | null; headEnd: ReactNode; body: ReactNode }>> = {
     about: {
       title: ABOUT_PANEL_TITLE, status: null, headEnd: null, body: flow === null ? null : <MinimalPipelineAbout flow={flow} />
@@ -147,7 +128,7 @@ export function FlowActivityPanel({
       ),
     },
     agent: {
-      title:   LivePipelineModel.agentTabLabelOf(level),
+      title:   AGENT_TAB_LABEL,
       status:  AGENT_NOT_RUNNING,
       headEnd: null,
       body:    (
@@ -170,8 +151,8 @@ export function FlowActivityPanel({
       <PipelinePanelBody>{selected.body}</PipelinePanelBody>
       <PipelinePanelFoot>
         <CommandButton
-          label={LivePipelineModel.askLabelOf(level)}
-          command={level === null ? LivePipelineModel.adviseCommand : LivePipelineModel.adviseCommandOf(level)}
+          label="Ask the pipeline agent"
+          command={LivePipelineModel.adviseCommand}
           onApplied={() => setActivityTab('agent')}
         />
       </PipelinePanelFoot>

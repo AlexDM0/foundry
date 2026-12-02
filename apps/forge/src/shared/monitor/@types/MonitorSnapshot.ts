@@ -11,17 +11,12 @@ import type {
   MonitorAttentionEntryDocument,
   MonitorAttentionKind,
   MonitorAttentionStampWord,
-  MonitorEntityDocument,
   MonitorInterruptionCause,
   MonitorJobDocument,
-  MonitorJobEntityKeys,
   MonitorJobTurn as MonitorJobTurnDocument,
   MonitorNoticeDocument,
-  MonitorOpenTicketDocument,
   MonitorHephaestusState as MonitorHephaestusStateDocument,
   MonitorSnapshotDocument,
-  MonitorSnapshotEntityKeys,
-  MonitorTicketStageName,
   MonitorUsageDocument
 } from 'forge-contracts/MonitorSnapshotDocument';
 
@@ -65,7 +60,7 @@ export interface MonitorAttentionEntry extends MonitorAttentionEntryDocument {
   readonly target:                  BoardTarget;
 }
 
-export interface MonitorJob extends MonitorJobDocument, MonitorJobEntityKeys {
+export interface MonitorJob extends MonitorJobDocument {
   readonly id:                  string;
   readonly kind:                string;
   readonly role:                string | null;
@@ -95,10 +90,6 @@ export interface MonitorJob extends MonitorJobDocument, MonitorJobEntityKeys {
   /** The cause while the job is `interrupted`; the board keeps the last cause after a resume, the snapshot does not. */
   readonly interruption:        MonitorInterruptionCause | null;
   readonly target:              BoardTarget;
-  /** Only on a job of an entity: the entity whose stage it runs. */
-  readonly entity?:             string;
-  /** Only on a job of an entity that runs a stage: the stage's name. */
-  readonly stage?:              MonitorTicketStageName;
 }
 
 export interface MonitorActivityEntry extends MonitorActivityEntryDocument {
@@ -132,7 +123,7 @@ export interface MonitorUsage extends MonitorUsageDocument {
   readonly currentWindowResetsAt: string | null;
 }
 
-export interface MonitorSnapshot extends MonitorSnapshotDocument, MonitorSnapshotEntityKeys {
+export interface MonitorSnapshot extends MonitorSnapshotDocument {
   readonly monitorVersion: typeof SERVED_CONTRACT_VERSIONS.monitor;
   readonly trackerId:      string;
   readonly project:        string;
@@ -165,8 +156,4 @@ export interface MonitorSnapshot extends MonitorSnapshotDocument, MonitorSnapsho
   readonly today:               { readonly deliveredTickets: number; readonly tokens: number };
   readonly usage:               MonitorUsage;
   readonly activity:            readonly MonitorActivityEntry[];
-  /** Only on a forge with entities: each entity, in the pipeline's order. */
-  readonly entities?:           readonly MonitorEntityDocument[];
-  /** Only on a forge with entities: each ticket not delivered or abandoned, with its entity and the stage it is in, in board order. */
-  readonly openTickets?:        readonly MonitorOpenTicketDocument[];
 }

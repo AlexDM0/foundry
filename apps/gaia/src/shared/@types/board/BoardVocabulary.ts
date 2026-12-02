@@ -26,8 +26,6 @@ export type BoardDisplayState =
   | 'delivered'
   | 'abandoned';
 
-export type BoardTicketStage = 'build' | 'package-build' | 'package-review' | 'adapt' | 'review';
-
 export type BoardDraftState = 'waiting' | 'researching' | 'resumable';
 
 export type BoardJobState =
@@ -56,12 +54,6 @@ export type BoardPipelineAgentRole =
   | 'conflictReReviewer'
   | 'pipelineAgent'
   | 'assistant';
-
-export type BoardForgeLevelAgentRole = Extract<BoardPipelineAgentRole, 'productOwner' | 'specAgent' | 'planAgent' | 'pipelineAgent' | 'assistant'>;
-
-export type BoardEntityAgentRole = Exclude<BoardPipelineAgentRole, BoardForgeLevelAgentRole>;
-
-export type BoardEntityKind = 'app' | 'package' | 'root';
 
 export type BoardAgentEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
@@ -169,7 +161,7 @@ export type BoardPipelineApproval = 'tickets' | 'merge' | 'spec' | 'plan';
 
 export type BoardBillingMode = 'subscription' | 'api';
 
-export type BoardSetupStep = 'agent' | 'billing' | 'research' | 'entities' | 'constitution' | 'design' | 'apply';
+export type BoardSetupStep = 'agent' | 'billing' | 'research' | 'constitution' | 'design' | 'apply';
 
 /** Why an agent's program does not run: what the choice names, where the program lies, or how its run with its version arguments ended. */
 export type BoardAgentProgramRefusalCause =
@@ -195,11 +187,11 @@ export type BoardSetupStepState = 'not-started' | 'in-progress' | 'done' | 'need
 
 export type BoardSetupMode = 'setup' | 'update' | 'advise';
 
-export type BoardFindingTopic = 'stack' | 'scripts' | 'conventions' | 'continuous-integration' | 'note' | 'layout';
+export type BoardFindingTopic = 'stack' | 'scripts' | 'conventions' | 'continuous-integration' | 'note';
 
 export type BoardGateCandidacy = 'gate' | 'not-a-gate' | 'unsure';
 
-export type BoardSetupQuestionStep = Extract<BoardSetupStep, 'research' | 'entities' | 'constitution' | 'design'>;
+export type BoardSetupQuestionStep = Extract<BoardSetupStep, 'research' | 'constitution' | 'design'>;
 
 export type BoardSetupQuestionSubjectKind = 'node' | 'gate' | 'rule' | 'finding';
 
@@ -218,27 +210,11 @@ export type BoardApplyRequestReason =
   | 'constitution-commit-unsigned'
   | 'constitution-commit-unexpected-paths'
   | 'constitution-moved'
-  | 'pipeline-moved'
-  | 'entity-named-by-tickets'
-  | 'entities-while-tickets-in-flight'
-  | 'track-gates-moved'
-  | 'track-edits-of-a-normal-track'
-  | 'entities-beside-proto-tracks'
-  | 'track-is-landing';
+  | 'pipeline-moved';
 
 export type BoardCheckState = 'queued' | 'running' | 'checked' | 'cannot-run' | 'stopped';
 
 export type BoardCheckedGateVerdict = 'green' | 'red' | 'cannot-run' | 'disagreeing';
-
-export type BoardEntityRefusalReason =
-  | 'more-than-one-root'
-  | 'equal-homes'
-  | 'reach-inside-another-home'
-  | 'unknown-whitelist-key'
-  | 'unknown-dependency-key'
-  | 'whitelisted-entity-not-package'
-  | 'whitelisted-package-without-review'
-  | 'dependency-circle';
 
 export type BoardPipelineNodeKind =
   | 'ticket-creation'
@@ -294,8 +270,6 @@ export type BoardCacheReport = 'hit' | 'partial' | 'miss';
 export type BoardStepKind = 'prepare' | 'gate';
 
 export type BoardStepEnding = 'passed' | 'failed' | 'time-bound';
-
-export type BoardAssignedBy = 'product-owner' | 'user';
 
 /** The pipeline records the live view's history shows. */
 export type BoardPipelineHistoryKind =

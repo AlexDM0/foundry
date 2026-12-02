@@ -30,12 +30,6 @@ test.each<[SetupMessage, string]>([
   ],
   [
     {
-      kind: 'draft-batch-undone', setupId: 'S1', draftRevision: 8, editIds: ['E2', 'E3'], fields: ['gate:lint', 'gate:test'], changes: []
-    },
-    'User undid the edits E2, E3 (gate:lint, gate:test) of the draft pipeline together (revision 8).\n\nNo value of the draft changed.',
-  ],
-  [
-    {
       kind: 'draft-discarded', setupId: 'S1', draftRevision: 7, changes: []
     },
     'User discarded all proposed changes to the draft pipeline (revision 7).\n\nNo value of the draft changed.',
@@ -84,7 +78,6 @@ test('a draft edit carries each changed field with its value now as JSON, so the
       { field: 'gate:lint', value: { name: 'lint', run: 'bun run lint' } },
       { field: 'phase-order:build', value: ['lint', 'test'] },
     ],
-    standingEntityRefusals: [],
   }, PROMPT_FILLS);
   expect(wording).toBe([
     'User changed the draft pipeline (revision 5): gate:lint, phase-order:build. Keep User\'s change when you propose a change.',
@@ -95,25 +88,7 @@ test('a draft edit carries each changed field with its value now as JSON, so the
   ].join('\n'));
 });
 
-test('a draft edit that leaves the entities refused names each refusal that stands, which Continue and Apply wait on', () => {
-  const wording = PipelineAgentWording.setupMessageWordingOf({
-    kind:                   'draft-edited',
-    setupId:                'S1',
-    draftRevision:          6,
-    editIds:                ['E8'],
-    fields:                 ['entity:admin'],
-    changes:                [{ field: 'entity:admin', value: { kind: 'app', home: ['/apps/web'] } }],
-    standingEntityRefusals: [{ reason: 'equal-homes', home: '/apps/web', entityKeys: ['web', 'admin'] }],
-  }, PROMPT_FILLS);
-  expect(wording.endsWith([
-    'The draft\'s entities still hold these refusals, so Continue and Apply wait until User resolves them:',
-    '- the entities web, admin share the home "/apps/web"',
-  ].join('\n'))).toBe(true);
-});
-
 test.each([
-  ['research', 'entities', '### Entities'],
-  ['entities', 'constitution', '### Constitution'],
   ['research', 'constitution', '### Constitution'],
   ['constitution', 'design', '### Pipeline design'],
 ] as const)('a Continue from %s carries the block of the %s step', (step, currentStep, heading) => {

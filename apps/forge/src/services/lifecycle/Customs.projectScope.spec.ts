@@ -1,7 +1,6 @@
 /**
  * Customs for a tracker in a folder of its repository: a root tracker is judged as before, a project tracker's patterns, protected names,
- * branch and watched refs keep to its folder and reach, and on a forge with entities a job may change only its homes and reach, and a
- * constitution only in its own entity's ticket outside a package stage.
+ * branch and watched refs keep to its folder and reach.
  */
 import { join, posix } from 'node:path';
 
@@ -13,28 +12,15 @@ import {
   test
 } from 'bun:test';
 
-import type { LaunchSnapshot }                                  from '../../adapters/@types/LaunchSnapshot.ts';
-import type { Pipeline }                                        from '../../domain/tracker-model/@types/Pipeline.ts';
-import { EntityOwnershipUtil }                                  from '../../domain/tracker-model/utils/EntityOwnershipUtil.ts';
-import type { GitPathStyle }                                    from '../../lib/git/GitPaths.ts';
-import { branchNamesOf }                                        from '../../shared/BranchNames.ts';
-import { PRODUCT_NAMES }                                        from '../../shared/constants/ProductNames.ts';
-import {
-  constitutionFileOf,
-  ENTITY_FORGE_ENTITIES,
-  ENTITY_FORGE_MAIN_LINE,
-  ENTITY_FORGE_TICKETS,
-  entityForgePipelineOf,
-  type EntityForgeWhitelists,
-  sourceFileOf,
-  ticketWorktreeFolderOf as entityForgeTicketWorktreeFolderOf
-} from '../../testing/EntityForgeFixture.ts';
-import { ENTITY_FORGE_SCENARIO_COMMITS, ENTITY_FORGE_SCENARIOS, type EntityForgeScenario } from '../../testing/EntityForgeScenarios.ts';
-import { fakeAgentAdapter }                                                                from '../../testing/FakeAgentAdapter.ts';
-import { useRecordedGit }                                                                  from '../../testing/RecordedGit.ts';
-import { GIT_SCENARIOS }                                                                   from '../../testing/RecordedGitScenarios.ts';
-import { createScratchDirectory, removeScratchDirectory }                                  from '../../testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }                                                       from '../../testing/ToolGuard.ts';
+import type { LaunchSnapshot }                            from '../../adapters/@types/LaunchSnapshot.ts';
+import type { GitPathStyle }                              from '../../lib/git/GitPaths.ts';
+import { branchNamesOf }                                  from '../../shared/BranchNames.ts';
+import { PRODUCT_NAMES }                                  from '../../shared/constants/ProductNames.ts';
+import { fakeAgentAdapter }                               from '../../testing/FakeAgentAdapter.ts';
+import { useRecordedGit }                                 from '../../testing/RecordedGit.ts';
+import { GIT_SCENARIOS }                                  from '../../testing/RecordedGitScenarios.ts';
+import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                      from '../../testing/ToolGuard.ts';
 import {
   ticketBranchOfProject,
   ticketWorktreeFolderOf,
@@ -44,13 +30,8 @@ import {
   TWO_TRACKER_SHARED_PACKAGE_FOLDER,
   TWO_TRACKER_SHARED_PACKAGE_SOURCE_FILE
 } from '../../testing/TwoTrackerFixture.ts';
-import { TWO_TRACKER_SCENARIOS } from '../../testing/TwoTrackerScenarios.ts';
-import type {
-  ConstitutionOwnership,
-  CustomsSubject,
-  ProjectScope,
-  WritableFolders
-} from './@types/CustomsSubject.ts';
+import { TWO_TRACKER_SCENARIOS }             from '../../testing/TwoTrackerScenarios.ts';
+import type { CustomsSubject, ProjectScope } from './@types/CustomsSubject.ts';
 import type { VerificationCheck }            from './@types/CustomsVerdict.ts';
 import type { RefMovesAllowed, WatchedRefs } from './@types/RefMoves.ts';
 import { CUSTOMS_CHECKS }                    from './Customs.ts';
@@ -175,55 +156,6 @@ describe('a project tracker judges paths from its own folder', () => {
   test('its data folder is protected at any depth and in any case, and a folder merely named like it is not', () => {
     const changed = [`${DATA_FOLDER}/progress.json`, `${GAIA.folder}/${DATA_FOLDER.toUpperCase()}/progress.json`, `${GAIA.folder}/${DATA_FOLDER}-notes/example.md`];
     expect(CustomsDataFolderCheck.dataFolderPathsAmong(changed, GAIA.folder)).toEqual(changed.slice(0, 2));
-  });
-});
-
-describe('a top-level forge with entities', () => {
-  const ENTITY_HOMES = ['/', '/apps/forge', '/packages/shared/'];
-  const FORGE_STAGE: WritableFolders = { homes: ['/apps/forge'], reach: ['/bun.lock', '/tools/generated/'], otherHomes: ['/', '/packages/shared', '/apps/forge/vendor'] };
-  const ROOT_STAGE: WritableFolders = { homes: ['/', '/scripts/root-tools'], reach: [], otherHomes: ['/apps/forge', '/packages/shared', '/scripts'] };
-
-  test('a job of an entity may change its homes and its reach of root-owned paths, and nothing else', () => {
-    const changed = [
-      'apps/forge/src/Example.ts',
-      'bun.lock',
-      'tools/generated/Example.ts',
-      'packages/shared/src/Example.ts',
-      'apps/forge/vendor/Example.ts',
-      'apps/forge-extra/Example.ts',
-      'package.json',
-    ];
-    expect(CustomsScopeCheck.pathsOutsideWritableFoldersOf(changed, FORGE_STAGE))
-      .toEqual(['packages/shared/src/Example.ts', 'apps/forge/vendor/Example.ts', 'apps/forge-extra/Example.ts', 'package.json']);
-  });
-
-  test('the root entity owns every path no other home holds, its own home inside another one too, and no other entity\'s path', () => {
-    const changed = ['package.json', 'docs/Example.md', 'scripts/root-tools/Example.ts', 'scripts/Example.ts', 'apps/forge/src/Example.ts', 'packages/shared/Example.ts'];
-    expect(CustomsScopeCheck.pathsOutsideWritableFoldersOf(changed, ROOT_STAGE)).toEqual(['scripts/Example.ts', 'apps/forge/src/Example.ts', 'packages/shared/Example.ts']);
-  });
-
-  test('the data folder is protected at the root and in every entity home, in any case, and nowhere deeper', () => {
-    const changed = [
-      `${DATA_FOLDER}/progress.json`,
-      `apps/forge/${DATA_FOLDER.toUpperCase()}/progress.json`,
-      `packages/shared/${DATA_FOLDER}/example.json`,
-      `apps/forge/src/${DATA_FOLDER}/example.json`,
-    ];
-    expect(CustomsDataFolderCheck.dataFolderPathsAmong(changed, '', ENTITY_HOMES)).toEqual(changed.slice(0, 3));
-    expect(CustomsDataFolderCheck.dataFolderPathsAmong(changed, ''), 'without entity homes only the root\'s, as always').toEqual(changed.slice(0, 1));
-  });
-
-  test('.claude/ and .mcp.json are protected at the root and in every entity home, in any case, and nowhere deeper', () => {
-    const changed = [
-      '.claude/settings.json',
-      'apps/forge/.Claude/agents/example.md',
-      'packages/shared/.MCP.json',
-      'apps/forge/src/.claude/settings.json',
-      'apps/forge/.mcp.json.example',
-    ];
-    expect(CustomsAgentConfigCheck.agentConfigPathsAmong(changed, AGENT_NAMING.configurationNames, null, '', ENTITY_HOMES)).toEqual(changed.slice(0, 3));
-    expect(CustomsAgentConfigCheck.agentConfigPathsAmong(changed, AGENT_NAMING.configurationNames, null, ''), 'without entity homes only the root\'s, as always')
-      .toEqual(changed.slice(0, 1));
   });
 });
 
@@ -403,156 +335,11 @@ describeWhenGitIsRecorded('V17: a branch changes only its project and its reach'
     expect(factsOf('V17', builderWithScope(exampleProjectWithFeature)), 'with no target every path in range counts').toEqual(['example-constitution.md']);
   });
 
-  test('a job of an entity is held to its homes and reach, judged on its own changes past the target, and the root entity owns the file', () => {
-    enter(GIT_SCENARIOS.MAIN_INSTRUCTION_FILE_MERGED);
-    const exampleStage: WritableFolders = { homes: ['/apps/example'], reach: [], otherHomes: ['/'] };
-
-    expect(factsOf('V17', builderWithScope({ ...ROOT_SCOPE, writableFolders: exampleStage }, 'main'))).toEqual(['feature.ts']);
-    expect(factsOf('V17', builderWithScope({ ...ROOT_SCOPE, writableFolders: { ...exampleStage, reach: ['/feature.ts'] } }, 'main'))).toBeNull();
-    expect(factsOf('V17', builderWithScope({ ...ROOT_SCOPE, writableFolders: { homes: ['/'], reach: [], otherHomes: ['/apps/example'] } }, 'main'))).toBeNull();
-  });
-
   test('the branch\'s own change after the merge refuses, and the same branch passes a tracker at the root', () => {
     enter(GIT_SCENARIOS.OWN_INSTRUCTION_EDIT_AFTER_MERGE);
 
     expect(CUSTOMS_CHECKS.V17(builderWithScope(exampleProjectWithFeature, 'main')))
       .toEqual({ verdict: 'refused', reason: 'changed-outside-home-and-reach', facts: ['example-constitution.md'] });
     expect(factsOf('V17', builderWithScope(ROOT_SCOPE, 'main'))).toBeNull();
-  });
-});
-
-const { SHOP, UI_KIT } = ENTITY_FORGE_ENTITIES;
-
-/** Each commit of an entity-forge scenario as an example object id. */
-function entityForgeCommitsOf(scenario: EntityForgeScenario): Record<string, string> {
-  return Object.fromEntries(ENTITY_FORGE_SCENARIO_COMMITS[scenario].map((placeholder, i) => [placeholder, `${i + 1}`.repeat(40)]));
-}
-
-/** What a job of `entityKey` may change on the fixture's pipeline, as Hephaestus gives it; `proposalHomes` only in stage 1. */
-function entityForgeWritableFoldersOf(pipeline: Pipeline, entityKey: string, proposalHomes: readonly string[] = []): WritableFolders {
-  const entities = pipeline.entities ?? {};
-  return {
-    homes:      entities[entityKey]?.home ?? [],
-    reach:      entities[entityKey]?.reach ?? [],
-    otherHomes: Object.entries(entities).flatMap(([otherKey, other]) => (otherKey === entityKey ? [] : other.home)),
-    ...(proposalHomes.length === 0 ? {} : { proposalHomes }),
-  };
-}
-
-/** Each entity's constitution on the fixture's pipeline, held to the tickets of `ticketEntity`. */
-function entityForgeConstitutionsFor(pipeline: Pipeline, ticketEntity: string): ConstitutionOwnership {
-  return {
-    ticketEntity,
-    constitutions: Object.entries(pipeline.entities ?? {}).flatMap(([entity, definition]) => (
-      definition.constitution === undefined ? [] : [{ entity, gitPath: definition.constitution.path }]
-    )),
-  };
-}
-
-interface EntityForgeJob {
-  /** The entity whose stage the job runs; its writable folders. */
-  jobEntity:     string;
-  ticketEntity:  string;
-  whitelists:    EntityForgeWhitelists;
-  startCommit:   string;
-  ticketBody?:   string;
-  stageName?:    'build' | 'package-build';
-  /** A stage 1 job of an entity that whitelists the package may write a proposal in its home. */
-  proposes?:     boolean;
-  judgedAgainst: 'the main line' | 'its own range';
-}
-
-/** A job of the shop's ticket in its worktree, in `scenario`, judged as Hephaestus judges a job of an entity. */
-function entityForgeJobIn(scenario: EntityForgeScenario, job: EntityForgeJob): CustomsSubject {
-  const commits = entityForgeCommitsOf(scenario);
-  enterScenario(scenario, { repositoryDirectory, commits });
-  const pipeline = entityForgePipelineOf(job.whitelists);
-  const constitutions = entityForgeConstitutionsFor(pipeline, job.ticketEntity);
-  const ticketBody = job.ticketBody ?? '';
-  return {
-    role:                'builder',
-    worktreePath:        join(repositoryDirectory, entityForgeTicketWorktreeFolderOf(ENTITY_FORGE_TICKETS.SHOP_TICKET)),
-    startCommit:         commits[job.startCommit] ?? '',
-    report:              {},
-    ticketBody,
-    contentHashAtLaunch: '0123456789abcdef',
-    ticketContentHash:   '0123456789abcdef',
-    agentNaming:         AGENT_NAMING,
-    instructionFiles:    constitutions.constitutions.map((constitution) => constitution.gitPath),
-    ...(job.judgedAgainst === 'the main line' ? { target: ENTITY_FORGE_MAIN_LINE } : {}),
-    projectScope:        {
-      projectPrefix:   '',
-      reach:           [],
-      entityHomes:     Object.values(pipeline.entities ?? {}).flatMap((entity) => entity.home),
-      writableFolders: entityForgeWritableFoldersOf(pipeline, job.jobEntity, job.proposes === true ? pipeline.entities?.[UI_KIT.key]?.home : []),
-      constitutions,
-    },
-    ...(job.stageName === undefined ? {} : { crossingStage: { stageName: job.stageName, seals: [] } }),
-  };
-}
-
-const NAMES_THE_PACKAGE_CONSTITUTION = `## Brief\nWork belongs in: \`/${constitutionFileOf(UI_KIT)}\` and \`/${sourceFileOf(SHOP)}\`.\n`;
-
-describeWhenGitIsRecorded('E9: a file one entity writes into another entity\'s home is the path owner\'s change', () => {
-  const shopStageOne = {
-    jobEntity: SHOP.key, ticketEntity: SHOP.key, startCommit: '<start>', judgedAgainst: 'the main line'
-  } as const;
-
-  test('E9: the shop\'s file in the package\'s home is the package\'s, a stage 1 proposal when the shop whitelists the package', () => {
-    const subject = entityForgeJobIn(ENTITY_FORGE_SCENARIOS.SHOP_TICKET_INTO_UI_KIT, { ...shopStageOne, whitelists: 'shop-crosses-into-ui-kit', proposes: true });
-    const entities = entityForgePipelineOf('shop-crosses-into-ui-kit').entities ?? {};
-
-    expect(EntityOwnershipUtil.ownerOf(entities, `/${sourceFileOf(UI_KIT)}`)).toBe(UI_KIT.key);
-    expect(CUSTOMS_CHECKS.V17(subject)).toEqual({ verdict: 'passed' });
-  });
-
-  test('E9: the same file is refused V17 when the shop whitelists nothing', () => {
-    const subject = entityForgeJobIn(ENTITY_FORGE_SCENARIOS.SHOP_TICKET_INTO_UI_KIT, { ...shopStageOne, whitelists: 'strict-isolation' });
-
-    expect(CUSTOMS_CHECKS.V17(subject)).toEqual({ verdict: 'refused', reason: 'changed-outside-home-and-reach', facts: [sourceFileOf(UI_KIT)] });
-  });
-});
-
-describeWhenGitIsRecorded('E8: a constitution changes only in a job of its own entity\'s ticket', () => {
-  test('E8: the shop\'s ticket naming the package\'s constitution passes V11 and is refused V17 in stage 1', () => {
-    const subject = entityForgeJobIn(ENTITY_FORGE_SCENARIOS.CONSTITUTION_PROPOSED, {
-      jobEntity:     SHOP.key,
-      ticketEntity:  SHOP.key,
-      whitelists:    'shop-crosses-into-ui-kit',
-      startCommit:   '<start>',
-      ticketBody:    NAMES_THE_PACKAGE_CONSTITUTION,
-      proposes:      true,
-      judgedAgainst: 'the main line',
-    });
-
-    expect(CUSTOMS_CHECKS.V11(subject)).toEqual({ verdict: 'passed' });
-    expect(CUSTOMS_CHECKS.V17(subject)).toEqual({ verdict: 'refused', reason: 'constitution-outside-ticket-entity', facts: [constitutionFileOf(UI_KIT)] });
-  });
-
-  test('E8: the package build of the shop\'s ticket naming the package\'s constitution is refused V17, as is any package stage', () => {
-    const packageBuild = {
-      jobEntity:     UI_KIT.key,
-      whitelists:    'shop-crosses-into-ui-kit',
-      startCommit:   '<shop ticket tip>',
-      ticketBody:    NAMES_THE_PACKAGE_CONSTITUTION,
-      stageName:     'package-build',
-      judgedAgainst: 'the main line',
-    } as const;
-    const refusal = { verdict: 'refused', reason: 'constitution-outside-ticket-entity', facts: [constitutionFileOf(UI_KIT)] } as const;
-
-    expect(CUSTOMS_CHECKS.V17(entityForgeJobIn(ENTITY_FORGE_SCENARIOS.CONSTITUTION_IN_PACKAGE, { ...packageBuild, ticketEntity: SHOP.key }))).toEqual(refusal);
-    expect(CUSTOMS_CHECKS.V17(entityForgeJobIn(ENTITY_FORGE_SCENARIOS.CONSTITUTION_IN_PACKAGE, { ...packageBuild, ticketEntity: UI_KIT.key }))).toEqual(refusal);
-  });
-
-  test('E8: a ticket of the package naming its own constitution passes, and the same change in a ticket of the shop is refused', () => {
-    const packageJob = {
-      jobEntity: UI_KIT.key, whitelists: 'strict-isolation', startCommit: '<shop ticket tip>', ticketBody: NAMES_THE_PACKAGE_CONSTITUTION, judgedAgainst: 'its own range'
-    } as const;
-    const packageTicket = entityForgeJobIn(ENTITY_FORGE_SCENARIOS.CONSTITUTION_IN_PACKAGE, { ...packageJob, ticketEntity: UI_KIT.key });
-
-    expect(CUSTOMS_CHECKS.V11(packageTicket)).toEqual({ verdict: 'passed' });
-    expect(CUSTOMS_CHECKS.V17(packageTicket)).toEqual({ verdict: 'passed' });
-    expect(factsOf('V17', entityForgeJobIn(ENTITY_FORGE_SCENARIOS.CONSTITUTION_IN_PACKAGE, { ...packageJob, ticketEntity: SHOP.key })))
-      .toEqual([constitutionFileOf(UI_KIT)]);
   });
 });

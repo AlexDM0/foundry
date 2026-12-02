@@ -1,37 +1,23 @@
 /**
  * User's kinds of the pipeline setup record. A body is untrusted JSON, so each applier refuses `malformed-setup-command` before the Board is touched.
  * A start with its billing, the billing step's Continue and an advise launch the record's pipeline agent, and each move that changes the record
- * messages it in the same hold; over entities only the session of the level the move changed.
+ * messages it in the same hold.
  */
 import { PipelineFile }                                                              from '../../adapters/pipeline/PipelineFile.ts';
 import { SetupPayloadSchemas }                                                       from '../../adapters/pipeline-setup/SetupPayloadSchemas.ts';
 import type { PipelineApplyChanged, PipelineSetupChanged, PipelineSetupStartedOver } from '../../domain/tracker-model/@types/BoardChanges.ts';
+import type { Pipeline, PipelineAgent, PipelineBilling }                             from '../../domain/tracker-model/@types/Pipeline.ts';
 import type {
-  EntityKey,
-  Pipeline,
-  PipelineAgent,
-  PipelineBilling
-} from '../../domain/tracker-model/@types/Pipeline.ts';
-import type {
-  ApplyMainReading,
   ConstitutionSources,
-  EntityConstitutionsOnMain,
   MainConstitution,
-  MainConstitutionProblem,
   PipelineDraftEdit,
-  PipelineDraftField,
-  PipelineSetup,
-  PipelineSetupLevel,
-  PipelineSetupLevelAway,
   PipelineSetupOpening,
   PipelineSetupStep,
   SetupQuestionReply
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                             from '../../domain/tracker-model/Board.ts';
 import { PIPELINE_SETUP_STEPS }                                   from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
-import { type EntityRefusal, EntityValidationUtil }               from '../../domain/tracker-model/utils/EntityValidationUtil.ts';
 import { PipelineChangeUtil }                                     from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
-import { PipelineDraftEditUtil }                                  from '../../domain/tracker-model/utils/PipelineDraftEditUtil.ts';
 import { PipelineUtil }                                           from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { GitProcess }                                             from '../../lib/git/GitProcess.ts';
 import { commitCountAheadOf }                                     from '../../lib/git/MergeTree.ts';
@@ -39,10 +25,8 @@ import { JsonRecordUtil }                                         from '../../li
 import type { ControlCommandKind, ControlCommandOf as CommandOf } from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext, DraftFieldValue, SetupMessage }     from '../../shared/@types/ControlContext.ts';
 import { OperationRefusal }                                       from '../../shared/OperationRefusal.ts';
-import { EntityFoldersUtil }                                      from '../../shared/utils/EntityFoldersUtil.ts';
 import { mainLineOf }                                             from '../lifecycle/MergeTargets.ts';
 import type { BoardTransaction }                                  from '../tracker/BoardTransaction.ts';
-import { entityAssignmentRequestOf }                              from './EntityAssignmentRequest.ts';
 import { requireReadablePipeline }                                from './SettingControls.ts';
 
 interface SentCommand {
@@ -137,20 +121,6 @@ function markdownFieldOf(command: SentCommand): string | undefined {
   return value;
 }
 
-/** The level a command names: an entity's key, or `undefined` for the forge when the command names none. */
-function entityFieldOf(command: SentCommand): EntityKey | undefined {
-  return Object.hasOwn(command, 'entity') ? textFieldOf(command, 'entity') : undefined;
-}
-
-/** The level an update or advise opens at: an entity, a proto-track, or the board; naming both an entity and a track is malformed. */
-function openingLevelFieldOf(command: SentCommand): PipelineSetupLevel {
-  const entityKey = entityFieldOf(command);
-  const epicKey   = Object.hasOwn(command, 'track') ? textFieldOf(command, 'track') : undefined;
-  if (entityKey !== undefined && epicKey !== undefined) refuseMalformedSetupCommand(command.kind, 'track');
-  if (entityKey !== undefined) return { kind: 'entity', entityKey };
-  return epicKey === undefined ? { kind: 'board' } : { kind: 'track', epicKey };
-}
-
 function draftEditsFieldOf(command: SentCommand): PipelineDraftEdit[] {
   const edits = fieldOf(command, 'edits');
   if (!Array.isArray(edits) || edits.length === 0) refuseMalformedSetupCommand(command.kind, 'edits');
@@ -161,84 +131,21 @@ function draftEditsFieldOf(command: SentCommand): PipelineDraftEdit[] {
   });
 }
 
-/** The pipeline-agent session of a level: the record's own for the forge, the entity's part's for an entity; null while it has none. */
-export function agentJobIdAt(setup: Readonly<PipelineSetup>, entityKey?: EntityKey): string | null {
-  if (entityKey === undefined) return setup.agentJobId;
-  const entities = setup.entities ?? {};
-  return Object.hasOwn(entities, entityKey) ? entities[entityKey]?.agentJobId ?? null : null;
-}
-
-function entityKeysOfParts(setup: Readonly<PipelineSetup>): EntityKey[] {
-  return Object.keys(setup.entities ?? {});
-}
-
-/** Absent or `true`: a copy's edits are stored under one `batch`; any other value is malformed. */
-function copyFlagFieldOf(command: SentCommand): { isACopy?: true } {
-  const value = fieldOf(command, 'isACopy');
-  if (value === undefined) return {};
-  if (value !== true) refuseMalformedSetupCommand(command.kind, 'isACopy');
-  return { isACopy: true };
-}
-
-/** A copy goes from one entity to others: only a draft with entities takes one, and only with edits of fields inside an entity. */
-function refuseACopyOutsideEntities(setupId: string, setup: Readonly<PipelineSetup> | null, edits: readonly PipelineDraftEdit[]): void {
-  if (setup?.draft?.entities === undefined) throw new OperationRefusal('refused', { kind: 'draft-copy-outside-entities', setupId, fields: [] });
-  const fieldsOutside = edits.map(PipelineDraftEditUtil.fieldOf).filter((field) => levelOfField(field) === undefined);
-  if (fieldsOutside.length > 0) throw new OperationRefusal('refused', { kind: 'draft-copy-outside-entities', setupId, fields: fieldsOutside });
-}
-
 /**
  * The record's pipeline agent hears User's move in the same hold, so the next turn starts from it: a live one gets the message, and one a
  * stop closed opens again with its conversation. A record with no agent, an agent whose input is closing, or one that ended otherwise gets
- * no message: the record is what a later agent starts from. With an entity key it is that entity's session.
+ * no message: the record is what a later agent starts from.
  */
-function messagedToTheAgent(
-  changed: PipelineSetupChanged, change: BoardTransaction, context: ControlContext, message: SetupMessage, entityKey?: EntityKey
-): PipelineSetupChanged {
-  return messagedToTheSetupAgent(changed, change.board, context.setupMessageWordingOf(message), change.at, entityKey);
+function messagedToTheAgent(changed: PipelineSetupChanged, change: BoardTransaction, context: ControlContext, message: SetupMessage): PipelineSetupChanged {
+  return messagedToTheSetupAgent(changed, change.board, context.setupMessageWordingOf(message), change.at);
 }
 
-/** The same for Hephaestus, which words its own message; a record whose agent at the level takes no message is returned as it was. */
-export function messagedToTheSetupAgent(changed: PipelineSetupChanged, board: Board, text: string, at: string, entityKey?: EntityKey): PipelineSetupChanged {
-  const agentJobId = agentJobIdAt(changed.setup, entityKey);
+/** The same for Hephaestus, which words its own message; a record whose agent takes no message is returned as it was. */
+export function messagedToTheSetupAgent(changed: PipelineSetupChanged, board: Board, text: string, at: string): PipelineSetupChanged {
+  const { agentJobId } = changed.setup;
   if (agentJobId === null || !agentTakesAMessage(board, agentJobId)) return changed;
   const messaged = board.messageJobAsHephaestus(agentJobId, text, at);
   return { setup: changed.setup, logged: [...changed.logged, ...messaged.logged] };
-}
-
-/** A move of the whole record: first the forge's session hears it, then each entity's session. */
-function messagedToEveryAgent(changed: PipelineSetupChanged, change: BoardTransaction, context: ControlContext, message: SetupMessage): PipelineSetupChanged {
-  return entityKeysOfParts(changed.setup).reduce(
-    (latest, entityKey) => messagedToTheAgent(latest, change, context, message, entityKey),
-    messagedToTheAgent(changed, change, context, message),
-  );
-}
-
-/** The level a draft field belongs to: an entity's key for a field inside that entity; the forge for every other, an entity's definition too. */
-function levelOfField(field: PipelineDraftField): EntityKey | undefined {
-  const scope = PipelineDraftEditUtil.entityScopeOf(field);
-  return scope === null || scope.field === null ? undefined : scope.entityKey;
-}
-
-/**
- * A draft move's message per level, each with only its own fields: the forge's session hears the forge's fields, and every one when no
- * field is inside an entity; an entity's session hears its fields, only when the move changed one.
- */
-function messagedPerLevel(
-  changed: PipelineSetupChanged,
-  change: BoardTransaction,
-  context: ControlContext,
-  fields: readonly PipelineDraftField[],
-  messageOf: (keeps: (field: PipelineDraftField) => boolean) => SetupMessage,
-): PipelineSetupChanged {
-  const entityKeys = [...new Set(fields.flatMap((field) => levelOfField(field) ?? []))];
-  const forgeKeeps = (field: PipelineDraftField): boolean => levelOfField(field) === undefined;
-  const forgeHears = entityKeys.length === 0 || fields.some(forgeKeeps);
-  const forgeMessaged = forgeHears ? messagedToTheAgent(changed, change, context, messageOf(forgeKeeps)) : changed;
-  return entityKeys.reduce(
-    (latest, entityKey) => messagedToTheAgent(latest, change, context, messageOf((field) => levelOfField(field) === entityKey), entityKey),
-    forgeMessaged,
-  );
 }
 
 function agentTakesAMessage(board: Board, agentJobId: string): boolean {
@@ -247,25 +154,11 @@ function agentTakesAMessage(board: Board, agentJobId: string): boolean {
   return board.endedJobOutcomeOf(agentJobId)?.outcome === 'closed';
 }
 
-/**
- * A new pipeline agent for the record, or for one entity's part of it: launched by User's command alone, never by the lifecycle. A
- * proto-track's agent serves the board's part of the record, scoped by the track the record opened at.
- */
-function startedAgentOf(changed: PipelineSetupChanged, change: BoardTransaction, entityKey?: EntityKey): PipelineSetupChanged {
-  const openedAtTrack = entityKey === undefined ? changed.setup.openedAtTrack : undefined;
-  const level: PipelineSetupLevelAway | undefined = entityKey !== undefined
-    ? { kind: 'entity', entityKey }
-    : openedAtTrack === undefined ? undefined : { kind: 'track', epicKey: openedAtTrack };
-  const launched = change.board.startPipelineAgent(change.at, level);
-  const attached = change.board.attachSetupAgent(changed.setup.setupId, launched.job.id, null, entityKey);
+/** A new pipeline agent for the record: launched by User's command alone, never by the lifecycle. */
+function startedAgentOf(changed: PipelineSetupChanged, change: BoardTransaction): PipelineSetupChanged {
+  const launched = change.board.startPipelineAgent(change.at);
+  const attached = change.board.attachSetupAgent(changed.setup.setupId, launched.job.id, null);
   return { setup: attached.setup, logged: [...changed.logged, ...launched.logged] };
-}
-
-/** Once the layout is confirmed, each entity of the draft whose part has no session gets one, for its research, constitution and design. */
-function startedEntityAgentsOf(changed: PipelineSetupChanged, change: BoardTransaction): PipelineSetupChanged {
-  return Object.keys(changed.setup.draft?.entities ?? {})
-    .filter((entityKey) => agentJobIdAt(changed.setup, entityKey) === null)
-    .reduce((latest, entityKey) => startedAgentOf(latest, change, entityKey), changed);
 }
 
 /** Main's `CONSTITUTION.md`, `null` when main holds none; a read git cannot answer refuses, since a guess would hide a change on main. */
@@ -306,13 +199,11 @@ function startSetup(command: CommandOf<'pipeline-setup-start'>, change: BoardTra
 }
 
 /**
- * An update or advise starts from the stored pipeline, so an older or malformed file refuses with its own reason, as does a level the
- * stored pipeline has no entity for; its billing is the stored one, none when the pipeline stores none, and its constitution main's text
- * with the stored sources of that very text.
+ * An update or advise starts from the stored pipeline, so an older or malformed file refuses with its own reason; its billing is the
+ * stored one, none when the pipeline stores none, and its constitution main's text with the stored sources of that very text.
  */
-function updateOpeningOf(mode: 'update' | 'advise', change: BoardTransaction, context: ControlContext, level: PipelineSetupLevel): PipelineSetupOpening {
+function updateOpeningOf(mode: 'update' | 'advise', change: BoardTransaction, context: ControlContext): PipelineSetupOpening {
   requireReadablePipeline(change);
-  change.board.refuseASetupLevelThePipelineLacks(change.board.pipeline(), level);
   const billing = change.board.pipeline()?.billing ?? null;
   const agent = change.board.pipeline()?.agent ?? null;
   const constitutionOpening = change.board.pipeline() === null ? { mainConstitution: null, storedAnnotations: [] } : openingConstitutionOf(change, context);
@@ -321,25 +212,13 @@ function updateOpeningOf(mode: 'update' | 'advise', change: BoardTransaction, co
   };
 }
 
-/** An update or advise record opened at its level: at an entity or a proto-track, the record names that level. */
-function openedAtLevelOf(mode: 'update' | 'advise', change: BoardTransaction, context: ControlContext, level: PipelineSetupLevel): PipelineSetupChanged {
-  const opened = change.board.openSetup(updateOpeningOf(mode, change, context, level), change.at);
-  if (level.kind === 'board') return opened;
-  return { setup: change.board.openSetupAtLevel(opened.setup.setupId, level).setup, logged: opened.logged };
+function startUpdate(_command: CommandOf<'pipeline-update-start'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
+  return change.board.openSetup(updateOpeningOf('update', change, context), change.at);
 }
 
-/** An update at an entity names that level, so a resume opens that entity's session and none at the forge. */
-function startUpdate(command: CommandOf<'pipeline-update-start'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
-  return openedAtLevelOf('update', change, context, openingLevelFieldOf(command));
-}
-
-/**
- * `advise` opens an advise record on the stored pipeline and launches its pipeline agent, which proposes edits of the record's draft; at
- * an entity, the session is that entity's.
- */
-export function startAdvice(command: CommandOf<'pipeline-agent-advise'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
-  const level = openingLevelFieldOf(command);
-  return startedAgentOf(openedAtLevelOf('advise', change, context, level), change, level.kind === 'entity' ? level.entityKey : undefined);
+/** `advise` opens an advise record on the stored pipeline and launches its pipeline agent, which proposes edits of the record's draft. */
+export function startAdvice(_command: CommandOf<'pipeline-agent-advise'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
+  return startedAgentOf(change.board.openSetup(updateOpeningOf('advise', change, context), change.at), change);
 }
 
 function setBilling(command: CommandOf<'pipeline-setup-billing'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
@@ -360,14 +239,13 @@ function moveStep(command: CommandOf<'pipeline-setup-step'>, change: BoardTransa
   const step    = stepFieldOf(command);
   if (fieldOf(command, 'move') !== 'continue') refuseMalformedSetupCommand(command.kind, 'move');
   const changed = startedAgentAfterTheBillingStep(change.board.continueSetupStep(setupId, step, change.at), change, step);
-  const messaged = messagedToEveryAgent(changed, change, context, {
+  return messagedToTheAgent(changed, change, context, {
     kind: 'step-continued', setupId, mode: changed.setup.mode, step, currentStep: changed.setup.currentStep
   });
-  return step === 'entities' ? startedEntityAgentsOf(messaged, change) : messaged;
 }
 
 /**
- * Every live agent of the record, the forge's and each entity's, is stopped in the same hold; Hephaestus removes the snapshot once no
+ * The record's live agent is stopped in the same hold; Hephaestus removes the snapshot once no
  * pipeline agent runs. An unreadable record names no agent, so every pipeline agent on the board is stopped, none having a record to serve.
  */
 function startOver(command: CommandOf<'pipeline-setup-start-over'>, change: BoardTransaction): PipelineSetupStartedOver {
@@ -378,7 +256,7 @@ function withItsAgentsStopped(changed: PipelineSetupStartedOver, change: BoardTr
   const { setup } = changed;
   const agentJobIds = setup === null
     ? change.board.jobs().filter((job) => job.kind === 'pipeline-agent').map((job) => job.id)
-    : [setup.agentJobId, ...entityKeysOfParts(setup).map((entityKey) => agentJobIdAt(setup, entityKey))];
+    : [setup.agentJobId];
   const stopped = agentJobIds.flatMap((agentJobId) => {
     const agent = agentJobId === null ? undefined : change.board.jobById(agentJobId);
     return agent === undefined || agent.state === 'stopping' ? [] : change.board.requestJobStop(agent.id, 'stop', change.at).logged;
@@ -422,29 +300,17 @@ function resumeSetup(command: CommandOf<'pipeline-setup-resume'>, change: BoardT
   const message: SetupMessage = {
     kind: 'setup-resumed', setupId, mainMovedByCommits: move?.mainMovedByCommits ?? 0, changedPaths: move?.changedPaths ?? []
   };
-  return resumedLevelsOf(resumed.setup).reduce((latest, entityKey) => resumedAgentOf(latest, change, context, message, entityKey), resumed);
+  return resumedAgentOf(resumed, change, context, message);
 }
 
-/**
- * The levels a resume opens: the level the record opened at, the forge unless an update or advise opened at an entity; and each other
- * entity whose part a session served. A part that only a check or an edit made is no level.
- */
-function resumedLevelsOf(setup: Readonly<PipelineSetup>): (EntityKey | undefined)[] {
-  const servedEntityKeys = entityKeysOfParts(setup)
-    .filter((entityKey) => entityKey !== setup.openedAtEntity && agentJobIdAt(setup, entityKey) !== null);
-  return [setup.openedAtEntity, ...servedEntityKeys];
-}
-
-/** A level with no agent gets one; one that takes a message hears the resume; one that ended other than by a stop is replaced. */
-function resumedAgentOf(
-  resumed: PipelineSetupChanged, change: BoardTransaction, context: ControlContext, message: SetupMessage, entityKey: EntityKey | undefined
-): PipelineSetupChanged {
-  const agentJobId = agentJobIdAt(resumed.setup, entityKey);
-  if (agentJobId === null) return startedAgentOf(resumed, change, entityKey);
-  if (agentTakesAMessage(change.board, agentJobId)) return messagedToTheAgent(resumed, change, context, message, entityKey);
+/** A record with no agent gets one; one that takes a message hears the resume; one that ended other than by a stop is replaced. */
+function resumedAgentOf(resumed: PipelineSetupChanged, change: BoardTransaction, context: ControlContext, message: SetupMessage): PipelineSetupChanged {
+  const { agentJobId } = resumed.setup;
+  if (agentJobId === null) return startedAgentOf(resumed, change);
+  if (agentTakesAMessage(change.board, agentJobId)) return messagedToTheAgent(resumed, change, context, message);
   // A live agent whose input is closing ends `closed`, and User's next move opens it again.
   if (change.board.jobById(agentJobId) !== undefined) return resumed;
-  return startedAgentOf(resumed, change, entityKey);
+  return startedAgentOf(resumed, change);
 }
 
 function answerQuestion(command: CommandOf<'pipeline-setup-answer'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
@@ -454,12 +320,7 @@ function answerQuestion(command: CommandOf<'pipeline-setup-answer'>, change: Boa
   const changed    = change.board.answerSetupQuestion(setupId, questionId, reply, change.at);
   return messagedToTheAgent(changed, change, context, {
     kind: 'question-answered', setupId, questionId, reply
-  }, questionLevelOf(changed.setup, questionId));
-}
-
-/** The entity whose part holds the question; the forge's own questions, and an id no part holds, are the forge's. */
-function questionLevelOf(setup: Readonly<PipelineSetup>, questionId: string): EntityKey | undefined {
-  return entityKeysOfParts(setup).find((entityKey) => setup.entities?.[entityKey]?.questions.some((question) => question.questionId === questionId) === true);
+  });
 }
 
 function editConstitution(command: CommandOf<'pipeline-constitution-edit'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
@@ -468,28 +329,24 @@ function editConstitution(command: CommandOf<'pipeline-constitution-edit'>, chan
   const markdown    = markdownFieldOf(command);
   const draftedFrom = sourcesFieldOf(command);
   if (markdown === undefined && draftedFrom === undefined) refuseMalformedSetupCommand(command.kind, 'markdown');
-  const entityKey = entityFieldOf(command);
-  const level: PipelineSetupLevel = entityKey === undefined ? { kind: 'board' } : { kind: 'entity', entityKey };
-  if (change.board.pipelineSetup()?.setupId === setupId) change.board.refuseASetupLevelThePipelineLacks(change.board.pipelineSetup()?.draft ?? null, level);
   const edit    = { revision, ...(markdown === undefined ? {} : { markdown }), ...(draftedFrom === undefined ? {} : { draftedFrom }) };
-  const changed = change.board.editConstitution(setupId, edit, change.at, entityKey);
-  const constitution = entityKey === undefined ? changed.setup.constitution : changed.setup.entities?.[entityKey]?.constitution ?? null;
+  const changed = change.board.editConstitution(setupId, edit, change.at);
+  const { constitution } = changed.setup;
   return messagedToTheAgent(changed, change, context, {
     kind:        'constitution-edited',
     setupId,
     revision:    constitution?.revision ?? revision,
     markdown:    markdown === undefined ? null : constitution?.markdown ?? markdown,
     draftedFrom: draftedFrom === undefined ? null : { ...(constitution?.draftedFrom ?? draftedFrom) },
-  }, entityKey);
+  });
 }
 
 /**
- * The draft a move would leave must pass the `pipeline.json` validator but for the entities' set check, whose refused entities stay while User works
- * on them and hold back Continue and Apply. It is checked before the Board is touched, since a relayed command shares Hephaestus's hold, which a
- * refusal does not undo, so no move leaves a record the board cannot read.
+ * The draft a move would leave must pass the `pipeline.json` validator. It is checked before the Board is touched, since a relayed command
+ * shares Hephaestus's hold, which a refusal does not undo, so no move leaves a record the board cannot read.
  */
 export function requireStorableDraft(setupId: string, draft: Readonly<Pipeline>): void {
-  const reading = PipelineFile.draftReadingOf(PipelineFile.storedDocumentOf(draft));
+  const reading = PipelineFile.documentReadingOf(PipelineFile.storedDocumentOf(draft));
   if (reading.verdict === 'readable') return;
   throw new OperationRefusal('refused', { kind: 'pipeline-draft-invalid', setupId, problem: reading.verdict === 'malformed' ? reading.problem : null });
 }
@@ -505,78 +362,29 @@ function draftChangesOf(before: Readonly<Pipeline>, changed: PipelineSetupChange
   return PipelineChangeUtil.changesBetween(before, after, false).map(({ field, after: value }) => ({ field, value }));
 }
 
-function changeFieldsOf(changes: readonly DraftFieldValue[]): PipelineDraftField[] {
-  return changes.map((fieldChange) => fieldChange.field);
-}
-
-/** Every refusal of the draft's entities, which the pipeline agent hears as the reason a stored pipeline would be refused for. */
-function standingEntityRefusalsOf(draft: Readonly<Pipeline> | null): EntityRefusal[] {
-  return EntityValidationUtil.refusalsOf(draft?.entities ?? {});
-}
-
-/** The edits land together at the next revision, entities the validator refuses included. */
+/** The edits land together at the next revision. */
 function editDraft(command: CommandOf<'pipeline-draft-edit'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
   const setupId  = textFieldOf(command, 'setupId');
   const revision = revisionFieldOf(command, 'draftRevision');
   const edits    = draftEditsFieldOf(command).map((edit) => ({ edit, summary: '' }));
-  const copyFlag = copyFlagFieldOf(command);
   const before   = workingDraftOf(change.board);
-  const request  = {
-    by: 'user' as const, revision, edits, ...copyFlag
-  };
+  const request  = { by: 'user' as const, revision, edits };
   requireStorableDraft(setupId, change.board.draftAfterEdits(setupId, request));
-  if (copyFlag.isACopy === true) refuseACopyOutsideEntities(setupId, change.board.pipelineSetup(), edits.map(({ edit }) => edit));
   const changed  = change.board.editDraft(setupId, request, change.at);
   const newEdits = changed.setup.edits.slice(-edits.length);
-  const changes  = draftChangesOf(before, changed);
-  const standingEntityRefusals = standingEntityRefusalsOf(changed.setup.draft);
-  return messagedPerLevel(changed, change, context, [...newEdits.map((edit) => edit.field), ...changeFieldsOf(changes)], (keeps) => {
-    const keptEdits = newEdits.filter((edit) => keeps(edit.field));
-    return {
-      kind:          'draft-edited',
-      setupId,
-      draftRevision: changed.setup.draftRevision,
-      editIds:       keptEdits.map((edit) => edit.editId),
-      fields:        keptEdits.map((edit) => edit.field),
-      changes:       changes.filter((fieldChange) => keeps(fieldChange.field)),
-      standingEntityRefusals,
-    };
-  });
-}
-
-/** Absent or `true`: the Undo takes back the edit's whole copy at once; any other value is malformed. */
-function wholeBatchFieldOf(command: SentCommand): boolean {
-  const value = fieldOf(command, 'wholeBatch');
-  if (value === undefined) return false;
-  if (value !== true) refuseMalformedSetupCommand(command.kind, 'wholeBatch');
-  return true;
-}
-
-/** A copy's set undone at once: each level's session hears the edits of its own level, as it heard them made. */
-function undoDraftBatch(setupId: string, editId: string, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
-  const before   = workingDraftOf(change.board);
-  requireStorableDraft(setupId, change.board.draftAfterBatchUndo(setupId, editId));
-  const standing = new Set(change.board.pipelineSetup()?.edits.filter((edit) => !edit.undone).map((edit) => edit.editId));
-  const changed  = change.board.undoDraftBatch(setupId, editId, change.at);
-  const undone   = changed.setup.edits.filter((edit) => edit.undone && standing.has(edit.editId));
-  const changes  = draftChangesOf(before, changed);
-  return messagedPerLevel(changed, change, context, [...undone.map((edit) => edit.field), ...changeFieldsOf(changes)], (keeps) => {
-    const keptEdits = undone.filter((edit) => keeps(edit.field));
-    return {
-      kind:          'draft-batch-undone',
-      setupId,
-      draftRevision: changed.setup.draftRevision,
-      editIds:       keptEdits.map((edit) => edit.editId),
-      fields:        keptEdits.map((edit) => edit.field),
-      changes:       changes.filter((fieldChange) => keeps(fieldChange.field)),
-    };
+  return messagedToTheAgent(changed, change, context, {
+    kind:          'draft-edited',
+    setupId,
+    draftRevision: changed.setup.draftRevision,
+    editIds:       newEdits.map((edit) => edit.editId),
+    fields:        newEdits.map((edit) => edit.field),
+    changes:       draftChangesOf(before, changed),
   });
 }
 
 function undoDraftEdit(command: CommandOf<'pipeline-draft-undo'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
   const setupId = textFieldOf(command, 'setupId');
   const editId  = textFieldOf(command, 'editId');
-  if (wholeBatchFieldOf(command)) return undoDraftBatch(setupId, editId, change, context);
   const before  = workingDraftOf(change.board);
   requireStorableDraft(setupId, change.board.draftAfterUndo(setupId, editId));
   const changed = change.board.undoDraftEdit(setupId, editId, change.at);
@@ -584,33 +392,25 @@ function undoDraftEdit(command: CommandOf<'pipeline-draft-undo'>, change: BoardT
   if (undone === undefined) return changed;
   return messagedToTheAgent(changed, change, context, {
     kind: 'draft-edit-undone', setupId, draftRevision: changed.setup.draftRevision, editId, field: undone.field, changes: draftChangesOf(before, changed)
-  }, levelOfField(undone.field));
+  });
 }
 
 function discardDraft(command: CommandOf<'pipeline-draft-discard'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
   const setupId = textFieldOf(command, 'setupId');
   const before  = workingDraftOf(change.board);
   const changed = change.board.discardDraft(setupId, change.at);
-  const changes = draftChangesOf(before, changed);
-  return messagedPerLevel(changed, change, context, changeFieldsOf(changes), (keeps) => ({
-    kind: 'draft-discarded', setupId, draftRevision: changed.setup.draftRevision, changes: changes.filter((fieldChange) => keeps(fieldChange.field))
-  }));
+  return messagedToTheAgent(changed, change, context, {
+    kind: 'draft-discarded', setupId, draftRevision: changed.setup.draftRevision, changes: draftChangesOf(before, changed)
+  });
 }
 
-/**
- * Hephaestus runs the queued checks at its next pass; the agent hears which gates it runs. On a draft over entities, each entity the
- * draft touched has its own check, and its session hears only its gates.
- */
+/** Hephaestus runs the queued check at its next pass; the agent hears which gates it runs. */
 function requestCheck(command: CommandOf<'pipeline-check'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
   const setupId = textFieldOf(command, 'setupId');
   const changed = change.board.requestPipelineCheck(setupId, change.at);
-  const messageOf = (gateNames: readonly string[]): SetupMessage => ({
-    kind: 'check-requested', setupId, draftRevision: changed.setup.draftRevision, gateNames
+  return messagedToTheAgent(changed, change, context, {
+    kind: 'check-requested', setupId, draftRevision: changed.setup.draftRevision, gateNames: changed.setup.check?.gateNames ?? []
   });
-  if (changed.setup.draft?.entities === undefined) return messagedToTheAgent(changed, change, context, messageOf(changed.setup.check?.gateNames ?? []));
-  return entityKeysOfParts(changed.setup)
-    .filter((entityKey) => changed.setup.entities?.[entityKey]?.check?.state === 'queued')
-    .reduce((latest, entityKey) => messagedToTheAgent(latest, change, context, messageOf(latest.setup.entities?.[entityKey]?.check?.gateNames ?? []), entityKey), changed);
 }
 
 function revisionAndResumeOf(command: CommandOf<'pipeline-apply'>): { draftRevision: number; resumesBoard: boolean } {
@@ -620,49 +420,16 @@ function revisionAndResumeOf(command: CommandOf<'pipeline-apply'>): { draftRevis
   return { draftRevision, resumesBoard };
 }
 
-type EntityConstitutionsReading = { verdict: 'read'; readings: EntityConstitutionsOnMain } | { verdict: 'unreadable'; problem: MainConstitutionProblem };
-
-/**
- * Each entity's constitution file on main, at the path its draft entity names or in its first home, read only on a draft over entities;
- * unreadable, with git's problem, when git could not answer one of them.
- */
-function entityConstitutionsOf(change: BoardTransaction, context: ControlContext): EntityConstitutionsReading {
-  const entities = change.board.pipelineSetup()?.draft?.entities ?? {};
-  const readings: Record<EntityKey, MainConstitution | null> = {};
-  for (const [entityKey, entity] of Object.entries(entities)) {
-    const reading = context.mainConstitutionOf(change.workspace.rootDirectory, EntityFoldersUtil.constitutionPathOf(entity));
-    if (reading.verdict === 'unreadable') return reading;
-    readings[entityKey] = reading.verdict === 'read' ? reading.constitution : null;
-  }
-  return { verdict: 'read', readings };
-}
-
-/** What an Apply reads of main: the forge's `CONSTITUTION.md` and, on a draft over entities, each entity's file. */
-function applyMainReadingOf(mainConstitution: MainConstitution | null, entityConstitutions: EntityConstitutionsOnMain | undefined): ApplyMainReading {
-  return { mainConstitution, ...(entityConstitutions === undefined ? {} : { entityConstitutions }), entityAssignmentRequestOf, };
-}
-
-function draftHasEntities(change: BoardTransaction): boolean {
-  return change.board.pipelineSetup()?.draft?.entities !== undefined;
-}
-
 /**
  * Stage 1 of an Apply. An unreadable `pipeline.json` is replaced only by a record opened to replace it; main's constitution is read for
- * the Board, and on a draft over entities each entity's file, and the Board refuses, waits for the constitution commit, or applies at
- * once when main already holds every draft's text.
+ * the Board, and the Board refuses, waits for the constitution commit, or applies at once when main already holds the draft's text.
  */
 function applySetup(command: CommandOf<'pipeline-apply'>, change: BoardTransaction, context: ControlContext): PipelineApplyChanged {
   const setupId = textFieldOf(command, 'setupId');
   const { draftRevision, resumesBoard } = revisionAndResumeOf(command);
   if (change.board.pipelineSetup()?.replacesUnreadablePipeline !== true) requireReadablePipeline(change);
   const mainConstitution = mainConstitutionOf(change, context);
-  let entityConstitutions: EntityConstitutionsOnMain | undefined;
-  if (change.board.pipelineSetup()?.setupId === setupId && draftHasEntities(change)) {
-    const reading = entityConstitutionsOf(change, context);
-    if (reading.verdict === 'unreadable') throw new OperationRefusal('unrepaired', { kind: 'main-constitution-unreadable', problem: reading.problem });
-    entityConstitutions = reading.readings;
-  }
-  return change.board.requestApply(setupId, { draftRevision, resumesBoard, ...applyMainReadingOf(mainConstitution, entityConstitutions) }, change.at);
+  return change.board.requestApply(setupId, { draftRevision, resumesBoard, mainConstitution }, change.at);
 }
 
 /**
@@ -673,9 +440,7 @@ export function finishHalfAppliedSetup(change: BoardTransaction, context: Contro
   if (change.board.pipelineSetup() === null || change.board.pipeline() === null) return null;
   const reading = context.mainConstitutionOf(change.workspace.rootDirectory);
   if (reading.verdict === 'unreadable') return null;
-  const entityReading = draftHasEntities(change) ? entityConstitutionsOf(change, context) : undefined;
-  if (entityReading?.verdict === 'unreadable') return null;
-  return change.board.finishHalfAppliedSetup(applyMainReadingOf(reading.verdict === 'read' ? reading.constitution : null, entityReading?.readings), change.at);
+  return change.board.finishHalfAppliedSetup({ mainConstitution: reading.verdict === 'read' ? reading.constitution : null }, change.at);
 }
 
 function cancelApply(command: CommandOf<'pipeline-apply-cancel'>, change: BoardTransaction): PipelineSetupChanged {

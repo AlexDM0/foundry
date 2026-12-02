@@ -142,7 +142,7 @@ export class AirlockClaims {
       .map((ticket) => ({
         ticketId:    ticket.frontmatter.id,
         queued:      this.records.linkedTaskRecordOf(ticket)?.mergeQueued === true,
-        reviewIsSet: PipelineUtil.ticketReviewOf(this.records.pipeline, ticket.frontmatter.entity, ticket.frontmatter.trackMerge) !== null,
+        reviewIsSet: PipelineUtil.ticketReviewOf(this.records.pipeline, ticket.frontmatter.trackMerge) !== null,
       }))
       .filter(({ ticketId, queued, reviewIsSet }) => (queued ? !this.ownGreenIsCurrent(ticketId, branchTreeOf) : !reviewIsSet))
       .map(({ ticketId, queued }) => ({ ticketId, queued }));

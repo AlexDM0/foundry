@@ -21,12 +21,6 @@ export interface WorkerProfile {
    * Absent, they reach the working directory.
    */
   readonly writeRoot?:               string;
-  /** The folders and files one stage of the work may change; present, file changes reach these alone, not the write root. */
-  readonly stageFolders?:            readonly string[];
-  /** The checkout's paths outside `stageFolders` at launch, denied to file changes; a shell command still writes them, and Customs judges it. */
-  readonly deniedEditRoots?:         readonly string[];
-  /** The guard run before every file change of a stage, which denies a path outside `stageFolders` made after launch too; present with them. */
-  readonly stageEditGuard?:          StageEditGuard;
   /**
    * The main checkout's folders above a checkout nested in it, whose instruction files and rules would reach the session beside the
    * checkout's own copies; absent when the session reads them as a session at its repository's root always has.
@@ -50,16 +44,6 @@ export interface NetworkDomainGuard {
   readonly allowedDomains: readonly string[];
   readonly programPath:    string | null;
   readonly arguments:      readonly string[];
-}
-
-/**
- * A program that denies a file change whose path lies outside `stageFolders`, spawned as a `NetworkDomainGuard` is: its arguments
- * already carry the folders, and `programPath` is `null` when the guard cannot start, so the adapter then denies every file change.
- */
-export interface StageEditGuard {
-  readonly stageFolders: readonly string[];
-  readonly programPath:  string | null;
-  readonly arguments:    readonly string[];
 }
 
 export interface AgentDefinition {

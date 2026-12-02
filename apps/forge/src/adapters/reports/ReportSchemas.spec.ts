@@ -1,17 +1,14 @@
 /**
  * One table of reports, each with the verdict its schema gives; the validator and the draft-07 document are one source, so it holds both.
- * The cases that matter are the shapes the design removed or constrained, and the reports only a crossing ticket's stages may send.
+ * The cases that matter are the shapes the design removed or constrained.
  */
 import { describe, expect, test } from 'bun:test';
 
 import type { ReportProblem } from './@types/ReportProblem.ts';
 import {
-  ADAPT_BUILDER_REPORT_SCHEMA,
   EFFECT_READING_REPORT_SCHEMA,
   AIRLOCK_AGENT_REPORT_SCHEMA,
   BUILDER_REPORT_SCHEMA,
-  PACKAGE_BUILDER_REPORT_SCHEMA,
-  PACKAGE_REVIEWER_REPORT_SCHEMA,
   REVIEWER_REPORT_SCHEMA
 } from './ReportSchemas.ts';
 import { reportVerdictOf, type JsonSchema } from './ReportValidation.ts';
@@ -64,7 +61,6 @@ const EFFECT_READ = {
 const REPORT_TABLE: ReadonlyArray<[name: string, schema: JsonSchema, report: unknown, valid: boolean]> = [
   ['a built builder report', BUILDER_REPORT_SCHEMA, BUILT, true],
   ['a blocked builder report with its reason', BUILDER_REPORT_SCHEMA, { ...BUILT, outcome: 'blocked', blockedReason: 'The worktree is gone.' }, true],
-  ['a builder report declaring needs', BUILDER_REPORT_SCHEMA, { ...BUILT, outcome: 'needs-declared' }, true],
   ['a builder report with an outcome outside the vocabulary', BUILDER_REPORT_SCHEMA, { ...BUILT, outcome: 'needs' }, false],
   ['a blocked builder report without a reason', BUILDER_REPORT_SCHEMA, { ...BUILT, outcome: 'blocked' }, false],
   ['a builder report carrying blockedOn', BUILDER_REPORT_SCHEMA, { ...BUILT, blockedOn: 'Which currency?' }, false],
@@ -108,31 +104,11 @@ const REPORT_TABLE: ReadonlyArray<[name: string, schema: JsonSchema, report: unk
   ['a reviewer in the Airlock that cannot resolve, with no kind', AIRLOCK_AGENT_REPORT_SCHEMA, { ...RESOLVED, outcome: 'cannot-resolve' }, true],
   ['a resolved report carrying a report kind', AIRLOCK_AGENT_REPORT_SCHEMA, { ...RESOLVED, reportKind: 'system-blocker' }, false],
   ['an Airlock agent report of the pipeline agent role', AIRLOCK_AGENT_REPORT_SCHEMA, { ...RESOLVED, role: 'pipeline-agent' }, false],
-  ['a package builder report stating what the package exposes', PACKAGE_BUILDER_REPORT_SCHEMA, { ...BUILT, exposedSurfaceChanged: false }, true],
-  ['a package builder report that states nothing of what the package exposes (E40)', PACKAGE_BUILDER_REPORT_SCHEMA, BUILT, false],
-  ['a package builder report stating it as text', PACKAGE_BUILDER_REPORT_SCHEMA, { ...BUILT, exposedSurfaceChanged: 'no' }, false],
-  ['a builder report of any other stage stating it', BUILDER_REPORT_SCHEMA, { ...BUILT, exposedSurfaceChanged: false }, false],
-  ['a package builder report refusing the change with its reason (E22)', PACKAGE_BUILDER_REPORT_SCHEMA, {
-    ...BUILT, outcome: 'refused', exposedSurfaceChanged: false, refusedReason: 'The constitution forbids a second export.'
-  }, true],
-  ['a package builder report refusing the change without a reason', PACKAGE_BUILDER_REPORT_SCHEMA, { ...BUILT, outcome: 'refused', exposedSurfaceChanged: false }, false],
-  ['a package builder report refusing the change with an empty reason', PACKAGE_BUILDER_REPORT_SCHEMA, {
-    ...BUILT, outcome: 'refused', exposedSurfaceChanged: false, refusedReason: ''
-  }, false],
-  ['a blocked package builder report still needing its reason', PACKAGE_BUILDER_REPORT_SCHEMA, { ...BUILT, outcome: 'blocked', exposedSurfaceChanged: false }, false],
-  ['a builder report of any other stage refusing the change', BUILDER_REPORT_SCHEMA, { ...BUILT, outcome: 'refused', refusedReason: 'Forbidden.' }, false],
-  ['a package reviewer report confirming the statement', PACKAGE_REVIEWER_REPORT_SCHEMA, { ...REVIEWED, exposedSurfaceConfirmed: true }, true],
-  ['a package reviewer report that neither confirms nor corrects it (E40)', PACKAGE_REVIEWER_REPORT_SCHEMA, REVIEWED, false],
-  ['a reviewer report of any other stage confirming it', REVIEWER_REPORT_SCHEMA, { ...REVIEWED, exposedSurfaceConfirmed: true }, false],
-  ['a built adapt builder report, as any builder report', ADAPT_BUILDER_REPORT_SCHEMA, BUILT, true],
-  ['an adapt builder report sending the ticket back with its reason (E41)', ADAPT_BUILDER_REPORT_SCHEMA, PACKAGE_RETURN, true],
-  ['an adapt builder report naming the package it sends the ticket back to (E41)', ADAPT_BUILDER_REPORT_SCHEMA, { ...PACKAGE_RETURN, packageReturnEntity: 'ui-kit' }, true],
-  ['an adapt builder report sending the ticket back without a reason (E41)', ADAPT_BUILDER_REPORT_SCHEMA, { ...BUILT, outcome: 'package-return' }, false],
-  ['an adapt builder report sending the ticket back with an empty reason (E41)', ADAPT_BUILDER_REPORT_SCHEMA, { ...PACKAGE_RETURN, packageReturnReason: '' }, false],
-  ['a blocked adapt builder report still needing its reason', ADAPT_BUILDER_REPORT_SCHEMA, { ...BUILT, outcome: 'blocked' }, false],
-  ['an adapt builder report refusing the change, which only a package build may', ADAPT_BUILDER_REPORT_SCHEMA, { ...BUILT, outcome: 'refused', refusedReason: 'No.' }, false],
-  ['a builder report of any other stage sending the ticket back (E41)', BUILDER_REPORT_SCHEMA, PACKAGE_RETURN, false],
-  ['a package builder report sending the ticket back (E41)', PACKAGE_BUILDER_REPORT_SCHEMA, { ...PACKAGE_RETURN, exposedSurfaceChanged: false }, false],
+  ['a builder report stating what a package exposes', BUILDER_REPORT_SCHEMA, { ...BUILT, exposedSurfaceChanged: false }, false],
+  ['a builder report refusing the change', BUILDER_REPORT_SCHEMA, { ...BUILT, outcome: 'refused', refusedReason: 'Forbidden.' }, false],
+  ['a builder report declaring needs', BUILDER_REPORT_SCHEMA, { ...BUILT, outcome: 'needs-declared' }, false],
+  ['a reviewer report confirming what a package exposes', REVIEWER_REPORT_SCHEMA, { ...REVIEWED, exposedSurfaceConfirmed: true }, false],
+  ['a builder report sending the ticket back to a package', BUILDER_REPORT_SCHEMA, PACKAGE_RETURN, false],
   ['an effect reading report naming a reference and its places', EFFECT_READING_REPORT_SCHEMA, EFFECT_READ, true],
   ['an effect reading report with a change no reading makes', EFFECT_READING_REPORT_SCHEMA, { ...EFFECT_READ, entries: [{ ...EFFECT_READ.entries[0], change: 'renames' }] }, false],
   ['an effect reading report with a field of its own', EFFECT_READING_REPORT_SCHEMA, { ...EFFECT_READ, summary: 'Two files.' }, false],
@@ -148,9 +124,6 @@ describe('the report table', () => {
       BUILDER_REPORT_SCHEMA,
       REVIEWER_REPORT_SCHEMA,
       AIRLOCK_AGENT_REPORT_SCHEMA,
-      PACKAGE_BUILDER_REPORT_SCHEMA,
-      PACKAGE_REVIEWER_REPORT_SCHEMA,
-      ADAPT_BUILDER_REPORT_SCHEMA,
       EFFECT_READING_REPORT_SCHEMA,
     ]) {
       expect(schema.$schema).toBe('http://json-schema.org/draft-07/schema#');

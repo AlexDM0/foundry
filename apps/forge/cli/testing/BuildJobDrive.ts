@@ -296,7 +296,7 @@ export function createBuildJobDrive({ recordedGit, world, assistant }: BuildJobD
   function reviewerHoldingEveryClaim(): FakeAgentStep[] {
     return [
       { kind: 'print', line: fakeStartedLine('fake-review-session') },
-      { kind: 'print', line: fakeResultLine(reviewerReportOf('reviewer', FILED_TICKET_ACCEPTANCE_LABELS)) },
+      { kind: 'print', line: fakeResultLine(reviewerReportOf(FILED_TICKET_ACCEPTANCE_LABELS)) },
       { kind: 'await-line' },
     ];
   }

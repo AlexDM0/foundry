@@ -25,13 +25,9 @@ function headDescendsFromTheStart(subject: CustomsSubject): CheckVerdict {
   return GitProcess.succeeded(run) ? PASSED : CustomsReadings.refused('history-rewritten', [subject.startCommit]);
 }
 
-/**
- * A builder owes a commit only when it reports `built`; a reviewer and a resolution reviewer never do, nor a package builder that accepts the
- * proposal as it is.
- */
+/** A builder owes a commit only when it reports `built`; a reviewer and a resolution reviewer never do. */
 function aCommitSinceTheStart(subject: CustomsSubject): CheckVerdict {
   if (subject.role === 'builder' && CustomsReadings.reportFieldOf(subject.report, 'outcome') !== 'built') return PASSED;
-  if (CustomsReadings.crossingStageNameOf(subject) === 'package-build') return PASSED;
   const measured = { ...subject, startCommit: subject.workStartCommit ?? subject.startCommit };
   const commits = CustomsReadings.gitLines(subject.worktreePath, ['rev-list', ...CustomsReadings.rangeArgumentsOf(measured)]);
   if (commits === null) return CustomsReadings.refused('git-failed', [CustomsReadings.rangeOf(measured)]);

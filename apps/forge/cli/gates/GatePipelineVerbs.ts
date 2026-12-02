@@ -1,7 +1,6 @@
 /**
  * The `gate` verbs: the only writers and the reader of the board's `pipeline.json`, each write one control command in a hold, relayed under a job
- * except the agent and tools User alone sets. A command line goes after `--`, so its words are never read as options. On a pipeline with
- * entities the Board refuses each write of the forge's own steps, gates and reach, since every entity holds its own.
+ * except the agent and tools User alone sets. A command line goes after `--`, so its words are never read as options.
  */
 import { PipelineFile }                from '../../src/adapters/pipeline/PipelineFile.ts';
 import { GATE_PHASES, type GatePhase } from '../../src/domain/tracker-model/@types/GatePhase.ts';
@@ -287,9 +286,6 @@ export function listPipeline(commandArguments: ArgumentParser, context: CommandC
   const reads            = boardReadsOf(context);
   const reading          = reads.readPipeline();
   const pipelineLocation = reads.locationOf({ record: 'pipeline' });
-  if (reading.verdict === 'malformed' && reading.unsupportedEntities !== undefined) {
-    throw new OperationRefusal('refused', { ...reading.unsupportedEntities, filePath: pipelineLocation });
-  }
   if (reading.verdict === 'malformed') throw new OperationRefusal('refused', { kind: 'malformed-pipeline', filePath: pipelineLocation, problem: reading.problem });
   if (reading.verdict === 'older') throw new OperationRefusal('refused', { kind: 'older-pipeline', filePath: pipelineLocation });
   const pipeline = reading.verdict === 'readable' ? reading.pipeline : null;

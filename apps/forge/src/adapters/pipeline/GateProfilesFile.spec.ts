@@ -87,34 +87,6 @@ describe('a well-formed file', () => {
     expect(written.runs.map((run) => Object.hasOwn(run, 'cacheReport'))).toEqual([true, false]);
   });
 
-  test('a run of an entity\'s gate reads back with its entity and writes back byte for byte; a run without one is written without the key', () => {
-    const [entityRun, plainRun] = EXAMPLE_PROFILES.runs;
-    if (entityRun === undefined || plainRun === undefined) throw new Error('the example has two runs');
-    const profiles: GateProfiles = { ...EXAMPLE_PROFILES, runs: [{ ...entityRun, entity: 'web', gate: { ...entityRun.gate, in: '/apps/web' } }, plainRun] };
-    writeFileSync(filePath, GateProfilesFile.contentsOf(profiles));
-    const written = readFileSync(filePath, 'utf8');
-
-    const reading = GateProfilesFile.read(filePath);
-
-    expect(reading).toEqual({ verdict: 'readable', profiles });
-    if (reading.verdict !== 'readable') throw new Error('the file did not read');
-    expect(GateProfilesFile.contentsOf(reading.profiles)).toBe(written);
-    expect((JSON.parse(written) as { runs: object[] }).runs.map((run) => Object.hasOwn(run, 'entity'))).toEqual([true, false]);
-  });
-
-  test('a run of a proto-track\'s gate reads back with its track and writes back byte for byte; a run without one is written without the key', () => {
-    const [trackRun, plainRun] = EXAMPLE_PROFILES.runs;
-    if (trackRun === undefined || plainRun === undefined) throw new Error('the example has two runs');
-    const profiles: GateProfiles = { ...EXAMPLE_PROFILES, runs: [{ ...trackRun, track: 'example-track' }, plainRun] };
-    writeFileSync(filePath, GateProfilesFile.contentsOf(profiles));
-    const written = readFileSync(filePath, 'utf8');
-
-    const reading = GateProfilesFile.read(filePath);
-
-    expect(reading).toEqual({ verdict: 'readable', profiles });
-    expect((JSON.parse(written) as { runs: object[] }).runs.map((run) => Object.hasOwn(run, 'track'))).toEqual([true, false]);
-  });
-
   test('a file written before entities, as stored text, writes back byte for byte', () => {
     const storedText = `${JSON.stringify(JSON.parse(GateProfilesFile.contentsOf(EXAMPLE_PROFILES)), null, 2)}\n`;
     writeFileSync(filePath, storedText);
@@ -148,8 +120,6 @@ describe('a file nobody can trust whole is malformed, never a throw', () => {
     ['a gate that writes', documentWith({ runs: [runOf({ gate: { name: 'tests', run: 'bun test', writes: ['~/.cache'] } })] }), 'runs[0].gate.writes is not a key'],
     ['a negative duration', documentWith({ runs: [runOf({ elapsedMilliseconds: -1 })] }), 'runs[0].elapsedMilliseconds'],
     ['an unknown cache report', documentWith({ runs: [runOf({ cacheReport: 'warm' })] }), 'runs[0].cacheReport is "warm"'],
-    ['an entity that is no text', documentWith({ runs: [runOf({ entity: 7 })] }), 'runs[0].entity is not a text'],
-    ['a track that is no text', documentWith({ runs: [runOf({ track: 7 })] }), 'runs[0].track is not a text'],
   ])('%s', (_case, text, reasonPart) => {
     writeFileSync(filePath, text);
 

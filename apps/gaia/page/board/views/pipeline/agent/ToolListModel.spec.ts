@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test';
 import { EXAMPLE_AGENT_TOOLS } from '../../../testing/AgentFixture.ts';
 import { ToolListModel }       from './ToolListModel.ts';
 
-const VERSION = { boardCommandVersion: 3 } as const;
+const VERSION = { boardCommandVersion: 4 } as const;
 
 describe('the rows', () => {
   test('say where each tool was found or that the machine lacks it, and what runs it', () => {
@@ -27,13 +27,6 @@ describe('the rows', () => {
     ]);
     expect(ToolListModel.summaryOf(EXAMPLE_AGENT_TOOLS)).toBe('4 tools · 1 missing');
     expect(ToolListModel.approvedNamesTextOf(EXAMPLE_AGENT_TOOLS)).toBe('git · bun · gh');
-  });
-
-  test('name an entity\'s gate with its entity', () => {
-    const tool = {
-      name: 'bun', path: '/example/bun', approved: true, usedBy: [{ kind: 'gate', name: 'unit', entity: 'web' }]
-    } as const;
-    expect(ToolListModel.rowsOf([tool])[0]?.usedBy).toBe('gate unit of web');
   });
 });
 
@@ -57,7 +50,7 @@ describe('the kept list', () => {
   test('is a draft edit at the draft\'s revision while a setup designs the pipeline', () => {
     const edit = ToolListModel.withAdded(ToolListModel.editOf(EXAMPLE_AGENT_TOOLS), EXAMPLE_AGENT_TOOLS, 'pnpm');
     expect(ToolListModel.keepCommandOf({ kind: 'draft', setupId: 'S1', draftRevision: 3 }, EXAMPLE_AGENT_TOOLS, edit)).toMatchObject({
-      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 3, isACopy: false, edits: [{ target: 'tools' }]
+      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 3, edits: [{ target: 'tools' }]
     });
   });
 });

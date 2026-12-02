@@ -1,71 +1,33 @@
 /**
- * Which pipeline's review sets the rework threshold of a ticket that crosses into no package: on a pipeline with entities, the ticket's own
- * entity's review (one without re-review grants no round); for a crossing ticket's newest package-stage review, the reviewing package's; and
- * on a pipeline without entities, its own review.
+ * The rework threshold of a review is the pipeline's own review's: a pipeline whose review has no re-review grants no round, so no ticket
+ * of it is shown as not converging.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { LogRecord }                from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline, PipelineEntity } from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { Board }                    from '../../domain/tracker-model/Board.ts';
-import { RoundVerdictUtil }              from '../../domain/tracker-model/utils/RoundVerdictUtil.ts';
-import { TicketStageUtil }               from '../../domain/tracker-model/utils/TicketStageUtil.ts';
-import { LIFECYCLE_LIMITS }              from '../../shared/constants/LifecycleLimits.ts';
-import { boardFixture, ticketFixture }   from '../../testing/BoardFixtures.ts';
-import { ReviewOutcome }                 from './ReviewOutcome.ts';
+import type { LogRecord }   from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { Pipeline }    from '../../domain/tracker-model/@types/Pipeline.ts';
+import { RoundVerdictUtil } from '../../domain/tracker-model/utils/RoundVerdictUtil.ts';
+import { LIFECYCLE_LIMITS } from '../../shared/constants/LifecycleLimits.ts';
+import { ReviewOutcome }    from './ReviewOutcome.ts';
 
 const AT = '2026-11-18T10:00:00+01:00';
-const WEB_THRESHOLD_LINES = 900;
-const TOP_LEVEL_THRESHOLD_LINES = 800;
+const THRESHOLD_LINES = 800;
 
-function appEntityOf(home: string, review: PipelineEntity['review']): PipelineEntity {
-  return {
-    kind: 'app', home: [home], prepare: [], gates: [], phases: { build: [], review: [], merge: [] }, ...(review === undefined ? {} : { review })
-  };
-}
-
-const ENTITIES_PIPELINE: Pipeline = {
-  version:  5,
-  prepare:  [],
-  gates:    [],
-  phases:   { build: [], review: [], merge: [] },
-  entities: {
-    'web': appEntityOf('/apps/web', { name: 'Review', reReview: { thresholdLines: WEB_THRESHOLD_LINES } }),
-    'api': appEntityOf('/apps/api', { name: 'Review' }),
-    'ui':  { ...appEntityOf('/packages/ui', { name: 'Review' }), kind: 'package' },
-  },
-};
-
-const SINGLE_PIPELINE: Pipeline = {
+const PIPELINE_WITH_RE_REVIEW: Pipeline = {
   version: 5,
   prepare: [],
   gates:   [],
   phases:  { build: [], review: [], merge: [] },
-  review:  { name: 'Review', reReview: { thresholdLines: TOP_LEVEL_THRESHOLD_LINES } },
+  review:  { name: 'Review', reReview: { thresholdLines: THRESHOLD_LINES } },
 };
 
-function boardOf(pipeline: Pipeline): Board {
-  const tickets = [
-    ticketFixture({ id: '001', status: 'in-review', entity: 'web' }),
-    ticketFixture({ id: '002', status: 'in-review', entity: 'web' }),
-    ticketFixture({ id: '003', status: 'in-review', entity: 'api' }),
-  ];
-  return boardFixture({ tickets, pipeline }).board;
-}
+const PIPELINE_WITHOUT_RE_REVIEW: Pipeline = { ...PIPELINE_WITH_RE_REVIEW, review: { name: 'Review' } };
 
-function reworkThresholdOfReviewOf(board: Board, ticketId: string, entity: string | undefined): number | null {
-  const ownReviewStage = entity === undefined ? {} : { entity, stage: TicketStageUtil.stageNumberOf('review') };
-  const { job } = board.launchJob({
-    kind: 'review', role: 'reviewer', ticketIds: [ticketId], parentJobId: null, attempt: 1, target: 'main', ...ownReviewStage
-  }, AT);
-  return RoundVerdictUtil.roundLimitsOf(ReviewOutcome.reviewingPipelineOf(board, job), LIFECYCLE_LIMITS).REWORK_ROUND_THRESHOLD_LINES;
-}
-
-function reviewRecordedOf(ticketId: string, totalReworkedCodeLines: number, barTaskId = 1): LogRecord {
+function reviewRecordedOf(ticketId: string, totalReworkedCodeLines: number): LogRecord {
   return {
     at:     AT,
     kind:   'review-recorded',
-    taskId: barTaskId,
+    taskId: 1,
     ticketId,
     fields: {
       round:                   1,
@@ -83,39 +45,24 @@ function reviewRecordedOf(ticketId: string, totalReworkedCodeLines: number, barT
   };
 }
 
-describe('the rework threshold of a review of a ticket that crosses into no package', () => {
-  test('is its own entity\'s re-review threshold on a pipeline with entities, not the forge\'s top level', () => {
-    const board = boardOf(ENTITIES_PIPELINE);
-    expect(board.ticketStageOf('001')).toBeNull();
-    expect(reworkThresholdOfReviewOf(board, '001', 'web')).toBe(WEB_THRESHOLD_LINES);
+describe('the rework threshold of a review', () => {
+  test('is the re-review threshold of the pipeline\'s review', () => {
+    expect(RoundVerdictUtil.roundLimitsOf(PIPELINE_WITH_RE_REVIEW, LIFECYCLE_LIMITS).REWORK_ROUND_THRESHOLD_LINES).toBe(THRESHOLD_LINES);
   });
 
-  test('is none for an entity whose review has no re-review, so no round is granted', () => {
-    expect(reworkThresholdOfReviewOf(boardOf(ENTITIES_PIPELINE), '003', 'api')).toBeNull();
-  });
-
-  test('is the pipeline\'s own on a pipeline without entities, whatever entity the ticket names', () => {
-    expect(reworkThresholdOfReviewOf(boardOf(SINGLE_PIPELINE), '001', undefined)).toBe(TOP_LEVEL_THRESHOLD_LINES);
+  test('is none for a review with no re-review, so no round is granted', () => {
+    expect(RoundVerdictUtil.roundLimitsOf(PIPELINE_WITHOUT_RE_REVIEW, LIFECYCLE_LIMITS).REWORK_ROUND_THRESHOLD_LINES).toBeNull();
   });
 });
 
 describe('the tickets shown as not converging', () => {
-  const RECORDS = [reviewRecordedOf('001', WEB_THRESHOLD_LINES + 1), reviewRecordedOf('002', WEB_THRESHOLD_LINES), reviewRecordedOf('003', 5000)];
+  const RECORDS = [reviewRecordedOf('001', THRESHOLD_LINES + 1), reviewRecordedOf('002', THRESHOLD_LINES), reviewRecordedOf('003', 5000)];
 
-  test('measure each ticket against its own entity\'s threshold on a pipeline with entities', () => {
-    const board = boardOf(ENTITIES_PIPELINE);
-    expect(ReviewOutcome.nonConvergingTicketIdsOf(RECORDS, (record) => ReviewOutcome.recordedReviewPipelineOf(board, record), LIFECYCLE_LIMITS)).toEqual(['001']);
+  test('measure every ticket against the pipeline\'s threshold', () => {
+    expect(ReviewOutcome.nonConvergingTicketIdsOf(RECORDS, PIPELINE_WITH_RE_REVIEW, LIFECYCLE_LIMITS)).toEqual(['001', '003']);
   });
 
-  test('measure every ticket against the pipeline\'s own threshold on a pipeline without entities', () => {
-    const board = boardOf(SINGLE_PIPELINE);
-    expect(ReviewOutcome.nonConvergingTicketIdsOf(RECORDS, (record) => ReviewOutcome.recordedReviewPipelineOf(board, record), LIFECYCLE_LIMITS)).toEqual(['001', '002', '003']);
-  });
-
-  test('measure a crossing ticket\'s newest review on a package stage against the package\'s threshold, not its own entity\'s', () => {
-    const board = boardOf(ENTITIES_PIPELINE);
-    const { bar } = board.startReviewBar('001', { round: 1, stage: { name: 'package-review', entity: 'ui' } }, AT);
-    const records = [reviewRecordedOf('001', WEB_THRESHOLD_LINES + 100, bar.id)];
-    expect(ReviewOutcome.nonConvergingTicketIdsOf(records, (record) => ReviewOutcome.recordedReviewPipelineOf(board, record), LIFECYCLE_LIMITS)).toEqual([]);
+  test('name none on a pipeline whose review has no re-review', () => {
+    expect(ReviewOutcome.nonConvergingTicketIdsOf(RECORDS, PIPELINE_WITHOUT_RE_REVIEW, LIFECYCLE_LIMITS)).toEqual([]);
   });
 });

@@ -2,7 +2,7 @@
  * The per-job confinement, as the launcher port's neutral `WorkerProfile`: what a builder's sandbox and permission
  * rules deny and allow, from the paths and refs as they stand at launch. The adapter renders it; the line sandbox reuses its denies.
  */
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import {
   dirname,
   isAbsolute,
@@ -10,17 +10,14 @@ import {
   relative
 } from 'node:path';
 
-import type { HephaestusLogRecord }                   from '../../adapters/@types/HephaestusLogRecord.ts';
-import { PRIVATE_FOLDER_NAME }                        from '../../domain/talos/constants/TalosProtocol.ts';
-import type { JobRole }                               from '../../domain/tracker-model/@types/Job.ts';
-import type { EntityKey, Pipeline, PipelineEntity }   from '../../domain/tracker-model/@types/Pipeline.ts';
-import { EntityOwnershipUtil, type PipelineEntities } from '../../domain/tracker-model/utils/EntityOwnershipUtil.ts';
-import { PipelineUtil }                               from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import type { HephaestusLogRecord } from '../../adapters/@types/HephaestusLogRecord.ts';
+import { PRIVATE_FOLDER_NAME }      from '../../domain/talos/constants/TalosProtocol.ts';
+import type { JobRole }             from '../../domain/tracker-model/@types/Job.ts';
+import type { Pipeline }            from '../../domain/tracker-model/@types/Pipeline.ts';
 import type {
   CommitSigning,
   NetworkDomainGuard,
   SandboxDenyShape,
-  StageEditGuard,
   WorkerProfile
 } from '../../lib/agent-launch/WorkerProfile.ts';
 import { type GitPathStyle, GitPaths }           from '../../lib/git/GitPaths.ts';
@@ -63,19 +60,8 @@ export interface SandboxFacts {
   agentConfigurationFolderNames: readonly string[];
   /** Hephaestus's absolute Bun runtime, its isolating arguments and its entry script, which the network guard runs; `null` when it cannot start. */
   guardCommand:                  readonly string[] | null;
-  /** Every home folder of the pipeline's entities, repository paths leading with `/`; absent on a forge without entities. */
-  entityHomes?:                  readonly string[];
-  /** The entity whose stage the job runs, among the pipeline's entities; absent for a job without an entity. */
-  stageEntity?:                  StageEntity;
 }
 
-/** The entity whose stage a job runs: its homes and `reach` are what the job's file edits may change. */
-export interface StageEntity {
-  entities:       PipelineEntities;
-  entityKey:      EntityKey;
-  /** The homes of the whitelisted packages a stage 1 job may write a proposal in; absent in every other stage. */
-  proposalHomes?: readonly string[];
-}
 
 /** The host's file tree as a `mount-points` profile is rendered against it, read afresh at every launch. */
 export interface HostPathCheck {
@@ -151,7 +137,7 @@ export interface FolderMaker {
   makeFolder(path: string): boolean;
 }
 
-type AgentConfigurationFolderFacts = Pick<SandboxFacts, 'worktree' | 'projectPrefix' | 'entityHomes' | 'agentConfigurationFolderNames'>;
+type AgentConfigurationFolderFacts = Pick<SandboxFacts, 'worktree' | 'projectPrefix' | 'agentConfigurationFolderNames'>;
 
 /** What the denied roots a launch makes are read from. */
 export type DeniedRootFacts = AgentConfigurationFolderFacts & Pick<SandboxFacts, 'sandboxDenyShape'>;
@@ -168,16 +154,14 @@ const REAL_FOLDER_MAKER: FolderMaker = Object.freeze({
 });
 
 /**
- * The agent's configuration folders of the worktree no job may write, each name the adapter gives: at its root, for a tracker below the
- * repository root at its project's folder, and on a forge with entities at every entity home.
+ * The agent's configuration folders of the worktree no job may write, each name the adapter gives: at its root, and for a tracker below the
+ * repository root at its project's folder.
  */
 function agentConfigurationFoldersOf(facts: AgentConfigurationFolderFacts): string[] {
   const projectPrefix = facts.projectPrefix ?? '';
-  const entityHomeFolders = (facts.entityHomes ?? []).map((home) => EntityOwnershipUtil.homeFolderOf(home));
   const folders = facts.agentConfigurationFolderNames.flatMap((folderName) => [
     join(facts.worktree, folderName),
     ...(projectPrefix === '' ? [] : [join(facts.worktree, projectPrefix, folderName)]),
-    ...entityHomeFolders.map((homeFolder) => join(facts.worktree, homeFolder, folderName)),
   ]);
   return [...new Set(folders)];
 }
@@ -271,14 +255,11 @@ export const NO_TOOLCHAIN: WorkerToolchain = Object.freeze({ networkDomains: [],
 /**
  * Every prepare step and every gate of the catalogue, whatever phases run it, but a `forgeOnly` one, which only Hephaestus runs; the
  * ticket's own `network` line is added to the gates' domains. The lines are split in the grammar they run in, so a worker is granted what
- * they invoke and no more. A job of an entity takes its entity's steps and gates, none when the pipeline names no such entity.
+ * they invoke and no more.
  */
-function workerToolchainOf(
-  pipeline: Readonly<Pipeline> | null, ticketNetworkDomains: readonly string[], shellLine: Pick<ShellLine, 'executablesOf'>, entityKey?: EntityKey
-): WorkerToolchain {
-  const toolchainPipeline = pipeline === null || entityKey === undefined ? pipeline : PipelineUtil.pipelineOfEntity(pipeline, entityKey);
-  const gates = (toolchainPipeline?.gates ?? []).filter((gate) => gate.forgeOnly !== true);
-  const lines = [...(toolchainPipeline?.prepare ?? []).map((step) => step.run), ...gates.map((gate) => gate.run)];
+function workerToolchainOf(pipeline: Readonly<Pipeline> | null, ticketNetworkDomains: readonly string[], shellLine: Pick<ShellLine, 'executablesOf'>): WorkerToolchain {
+  const gates = (pipeline?.gates ?? []).filter((gate) => gate.forgeOnly !== true);
+  const lines = [...(pipeline?.prepare ?? []).map((step) => step.run), ...gates.map((gate) => gate.run)];
   return {
     networkDomains: [...new Set([...ticketNetworkDomains, ...gates.flatMap((gate) => gate.network ?? [])])],
     writes:         [...new Set(gates.flatMap((gate) => gate.writes ?? []))],
@@ -317,110 +298,7 @@ function nestedCheckoutProfileOf(facts: Pick<SandboxFacts, 'repositoryRoot' | 'w
   return { writeRoot: facts.worktree, nestedCheckoutAncestors: nestedCheckoutAncestorsOf(facts.repositoryRoot, facts.worktree, projectPrefix) };
 }
 
-/**
- * What a launch on a forge with entities adds to its sandbox facts: every entity's home, and the job's entity when it has one, with the
- * homes its stage 1 may write a proposal in.
- */
-function entityFactsOf(
-  pipeline: Readonly<Pipeline> | null, entityKey?: EntityKey, proposalHomes: readonly string[] = []
-): Pick<SandboxFacts, 'entityHomes' | 'stageEntity'> {
-  const entities = pipeline?.entities;
-  if (entities === undefined) return {};
-  const entityHomes = Object.values(entities).flatMap((entity) => entity.home);
-  if (entityKey === undefined) return { entityHomes };
-  return { entityHomes, stageEntity: { entities, entityKey, ...proposalHomes.length === 0 ? {} : { proposalHomes: [...proposalHomes] } } };
-}
-
-/** The names in a folder of the worktree at launch; none when it cannot be read. */
-export interface FolderEntries {
-  namesIn(path: string): readonly string[];
-}
-
-const REAL_FOLDER_ENTRIES: FolderEntries = Object.freeze({
-  namesIn: (path: string) => {
-    try {
-      return readdirSync(path);
-    } catch {
-      return [];
-    }
-  },
-});
-
-function stageEntityOf({ entities, entityKey }: StageEntity): Readonly<PipelineEntity> | undefined {
-  return Object.hasOwn(entities, entityKey) ? entities[entityKey] : undefined;
-}
-
-/**
- * The repository paths a stage's file edits reach, without a trailing `/`: the whole tree, `''`, for the root entity; else its homes and
- * `reach`, and in stage 1 the homes of the packages it may write a proposal in.
- */
-function stageRepositoryPathsOf(stage: StageEntity): string[] {
-  if (stage.entityKey === EntityOwnershipUtil.rootEntityKeyOf(stage.entities)) return [''];
-  const entity = stageEntityOf(stage);
-  return [...entity?.home ?? [], ...entity?.reach ?? [], ...stage.proposalHomes ?? []].map(EntityOwnershipUtil.homeFolderOf);
-}
-
-function pathIsBelow(folder: string, repositoryPath: string): boolean {
-  return repositoryPath.startsWith(`${folder}/`);
-}
-
-/**
- * The repository paths outside a stage's own, each as high in the tree as it holds nothing the stage may change. The folders on the way to
- * a home or a `reach` path are never denied themselves, so a name made after launch directly in one of them is left to the stage edit guard.
- */
-function deniedEditPathsOf(stage: StageEntity, worktree: string, folderEntries: FolderEntries): string[] {
-  const { entities, entityKey } = stage;
-  const ownPaths = stageRepositoryPathsOf(stage).filter((path) => path !== '');
-  const otherHomes = Object.entries(entities).flatMap(([otherKey, entity]) => (otherKey === entityKey ? [] : entity.home.map(EntityOwnershipUtil.homeFolderOf)));
-  const reachPaths = [...stageEntityOf(stage)?.reach ?? [], ...stage.proposalHomes ?? []].map(EntityOwnershipUtil.homeFolderOf);
-  const reachCovers = (repositoryPath: string): boolean => reachPaths.some((reachPath) => repositoryPath === reachPath || pathIsBelow(reachPath, repositoryPath));
-  const isEditable = (repositoryPath: string): boolean => reachCovers(repositoryPath) || EntityOwnershipUtil.ownerOf(entities, repositoryPath) === entityKey;
-  const editabilityChangesBelow = (repositoryPath: string, editable: boolean): boolean => (editable
-    ? otherHomes.some((home) => pathIsBelow(repositoryPath, home) && !isEditable(home))
-    : ownPaths.some((ownPath) => pathIsBelow(repositoryPath, ownPath)));
-  const deniedUnder = (folder: string): string[] => {
-    const nextNames = [...ownPaths, ...otherHomes].filter((path) => pathIsBelow(folder, path)).map((path) => path.slice(folder.length + 1).split('/')[0] ?? '');
-    const names = [...new Set([...folderEntries.namesIn(join(worktree, folder)), ...nextNames])].filter((name) => name !== '').sort();
-    return names.flatMap((name) => {
-      const child = `${folder}/${name}`;
-      const editable = isEditable(child);
-      if (editabilityChangesBelow(child, editable)) return deniedUnder(child);
-      return editable ? [] : [child];
-    });
-  };
-  return deniedUnder('');
-}
-
-/** The `hook stage-edits` guard of a stage, which denies a file edit outside its folders, a name made after launch included. */
-function stageEditGuardOf(stageFolders: readonly string[], guardCommand: readonly string[] | null): StageEditGuard {
-  const [runtimePath, ...leadingArguments] = guardCommand ?? [];
-  return {
-    stageFolders: [...stageFolders],
-    programPath:  runtimePath ?? null,
-    arguments:    [...leadingArguments, 'hook', 'stage-edits', ...stageFolders.flatMap((folder) => ['--allow', folder])],
-  };
-}
-
-/**
- * A job of an entity: file edits reach its stage's folders, every other path of the worktree at launch is denied them by a rule, and
- * the stage edit guard denies the rest, a name made later in a folder on the way to a stage's folder included.
- */
-function stageEditProfileOf(
-  facts: Pick<SandboxFacts, 'worktree' | 'stageEntity' | 'guardCommand'>, folderEntries: FolderEntries
-): Pick<WorkerProfile, 'stageFolders' | 'deniedEditRoots' | 'stageEditGuard'> {
-  if (facts.stageEntity === undefined) return {};
-  const absolutePathOf = (repositoryPath: string): string => join(facts.worktree, repositoryPath);
-  const stageFolders = stageRepositoryPathsOf(facts.stageEntity).map(absolutePathOf);
-  return {
-    stageFolders,
-    deniedEditRoots: deniedEditPathsOf(facts.stageEntity, facts.worktree, folderEntries).map(absolutePathOf),
-    stageEditGuard:  stageEditGuardOf(stageFolders, facts.guardCommand),
-  };
-}
-
-function profileOf(
-  role: ProfiledRole, facts: SandboxFacts, toolchain: WorkerToolchain, hostPaths: HostPathCheck = REAL_HOST_PATHS, folderEntries: FolderEntries = REAL_FOLDER_ENTRIES
-): WorkerProfile {
+function profileOf(role: ProfiledRole, facts: SandboxFacts, toolchain: WorkerToolchain, hostPaths: HostPathCheck = REAL_HOST_PATHS): WorkerProfile {
   const isWorker = role === 'builder' || role === 'reviewer';
   const { networkDomains } = toolchain;
   const nestedCheckout = nestedCheckoutProfileOf(facts);
@@ -440,7 +318,6 @@ function profileOf(
     attribution:            'none',
     instructionsRoot:       facts.repositoryRoot,
     ...nestedCheckout,
-    ...stageEditProfileOf(facts, folderEntries),
     gitHooksDirectory:      facts.gitHooksDirectory,
     commitSigning:          commitSigningUnder(facts),
     networkDomainGuard:     isWorker ? networkDomainGuardOf(networkDomains, facts.guardCommand) : null,
@@ -578,8 +455,6 @@ export const WorkerProfiles = Object.freeze({
   profileOf,
   workerRoleOf,
   workerToolchainOf,
-  entityFactsOf,
-  deniedEditPathsOf,
   sandboxFactsOf,
   otherBoardBranchesOf,
   otherWorktreeAdminFoldersOf,
@@ -595,5 +470,4 @@ export const WorkerProfiles = Object.freeze({
   commitSigningOf,
   unsignedCommitNoticeOf,
   networkDomainGuardOf,
-  stageEditGuardOf,
 });

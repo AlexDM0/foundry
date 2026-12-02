@@ -3,22 +3,12 @@
  * comments that move with the lines, approval of the head only (by the pipeline when review is off), readiness once both are approved, a
  * plan left out of date by a newer spec, and no edit after pickup.
  */
-import {
-  describe,
-  expect,
-  mock,
-  test
-} from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-import type { BoardFixture } from '../../testing/BoardFixtures.ts';
-import {
-  boardFixture,
-  entityPipelineFixture,
-  refusalDetailOf,
-  ticketFixture
-} from '../../testing/BoardFixtures.ts';
-import type { Pipeline }     from './@types/Pipeline.ts';
-import type { TicketStatus } from './@types/Ticket.ts';
+import type { BoardFixture }                            from '../../testing/BoardFixtures.ts';
+import { boardFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
+import type { Pipeline }                                from './@types/Pipeline.ts';
+import type { TicketStatus }                            from './@types/Ticket.ts';
 import type {
   CommentAnchor,
   DocumentMessage,
@@ -30,7 +20,6 @@ import type {
 import type { Board }                                  from './Board.ts';
 import { BoardRefusal }                                from './BoardRefusal.ts';
 import type { DocumentMoveJudges, ProposalSubmission } from './TicketDocuments.ts';
-import type { WorkFilesOf }                            from './TicketMoves.ts';
 import { PipelineUtil }                                from './utils/PipelineUtil.ts';
 import { TicketDocumentVersionUtil }                   from './utils/TicketDocumentVersionUtil.ts';
 
@@ -142,23 +131,20 @@ const PLAN_TEXT = '# Example plan\n\n## Files\n\nWork belongs in: apps/web/src/B
 interface RouteBoardOptions {
   status?:    TicketStatus;
   approvals?: Pipeline['approvals'];
-  entities?:  boolean;
 }
 
 /** A forge in the spec-then-plan route with draft `004`, its Report and Wanted written, and no documents record yet. */
 function routeBoard(options: RouteBoardOptions = {}): BoardFixture {
-  const basePipeline = options.entities === true ? entityPipelineFixture() : PipelineUtil.minimalPipelineOf();
-  const pipeline: Pipeline = { ...basePipeline, ticketWriting: 'spec-then-plan', ...(options.approvals === undefined ? {} : { approvals: options.approvals }) };
-  const ticket = ticketFixture({ id: '004', status: options.status ?? 'draft', ...(options.entities === true ? { entity: 'web' } : {}) });
+  const pipeline: Pipeline = { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan', ...(options.approvals === undefined ? {} : { approvals: options.approvals }) };
+  const ticket = ticketFixture({ id: '004', status: options.status ?? 'draft' });
   ticket.body = '## Report\n\nThe basket is empty.\n\n## Wanted\n\nThe basket shows its items.\n';
   return boardFixture({ tickets: [ticket], pipeline });
 }
 
 /** The body judge a caller injects: a numbered Acceptance item, as `A1.`, closes the only gap the documents read. */
-function judgesWith(workFilesOf: WorkFilesOf = () => []): DocumentMoveJudges {
+function judgesWith(): DocumentMoveJudges {
   return {
     bodyGapsOf:       (body) => (/^A\d+\./mu.test(body) ? [] : ['acceptance-unnumbered']),
-    workFilesOf,
     conflictNoticeOf: (proposal) => `Example notice: ${proposal.proposalId} conflicted.`,
   };
 }
@@ -493,24 +479,15 @@ describe('approvals', () => {
     expect(refusalDetailOf(() => board.ticketDocuments().approve('004', 'spec', 1, 'c1', judgesWith(), AT))).toEqual({ reason: 'spec-acceptance-unnumbered', ticketId: '004' });
   });
 
-  test('User\'s approval that leaves both documents approved readies the draft in the same write, its plan read for E85', () => {
-    const { board } = boardWithApprovedSpec({ entities: true });
-    const workFilesOf = mock((body: string) => (body.includes('apps/web/src/Basket.ts') ? ['/apps/web/src/Basket.ts'] : []));
-    board.ticketDocuments().save('004', 'plan', null, PLAN_TEXT, judgesWith(workFilesOf), AT);
+  test('User\'s approval that leaves both documents approved readies the draft in the same write', () => {
+    const { board } = boardWithApprovedSpec();
+    board.ticketDocuments().save('004', 'plan', null, PLAN_TEXT, judgesWith(), AT);
 
-    const approved = board.ticketDocuments().approve('004', 'plan', 1, 'c2', judgesWith(workFilesOf), AT);
+    const approved = board.ticketDocuments().approve('004', 'plan', 1, 'c2', judgesWith(), AT);
 
     expect(approved.logged.map((record) => record.kind)).toEqual(['ticket-document-approved', 'ticket-committed']);
     expect(board.ticketByReference('004')?.frontmatter.status).toBe('committed');
-    expect(workFilesOf.mock.calls.some(([body]) => body.startsWith('## Brief') && body.includes('Work belongs in: apps/web/src/Basket.ts'))).toBe(true);
     expect(board.ticketDocuments().documentOf('004', 'plan')?.approvals[0]).toMatchObject({ by: 'person', onSpecNumber: 1 });
-  });
-
-  test('a plan naming work outside its entity refuses the approval that would ready the draft (E85)', () => {
-    const { board } = boardWithApprovedSpec({ entities: true });
-    const judges = judgesWith(() => ['/packages/design-system/Button.ts', '/apps/web/src/Basket.ts', '/infrastructure/main.tf']);
-    board.ticketDocuments().save('004', 'plan', null, PLAN_TEXT, judges, AT);
-    expect(refusalDetailOf(() => board.ticketDocuments().approve('004', 'plan', 1, 'c2', judges, AT))).toMatchObject({ reason: 'work-outside-entity' });
   });
 
   test('the pipeline\'s approval at the agent\'s ready readies the draft too, with the review off', () => {

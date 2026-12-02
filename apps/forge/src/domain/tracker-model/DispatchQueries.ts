@@ -62,7 +62,7 @@ export class DispatchQueries {
     if (this.records.ticketDocumentsAreUnreadable(ticket.frontmatter.id)) return true;
     const loadedRecord = this.records.ticketDocumentRecordOf(ticket.frontmatter.id);
     if (loadedRecord === undefined) return false;
-    const builderReadsPlan = TicketWritingUtil.documentReadingRuleOf(this.records.pipeline, 'builder', 'plan', ticket.frontmatter.entity) !== 'never';
+    const builderReadsPlan = TicketWritingUtil.documentReadingRuleOf(this.records.pipeline, 'builder', 'plan') !== 'never';
     return TicketDocumentReadinessUtil.documentGapsOf(loadedRecord, builderReadsPlan).length > 0;
   }
 

@@ -170,11 +170,6 @@
     "sentence": "`network` names something that is not a public domain: localhost"
   },
   {
-    "case": "a blank entity",
-    "stored": "---\nid: \"004\"\ntitle: \"Fix the export dialog\"\ntype: \"bug\"\nstatus: \"committed\"\nfiled: \"2026-09-18T09:00:00+02:00\"\nupdated: \"2026-09-18T09:00:00+02:00\"\nstarted: null\nfinished: null\ndelivered: null\nabandonedAt: null\ntask: null\nentity: \"\"\n---\n# 004 — Fix the export dialog\n",
-    "sentence": "`entity` is blank, and it has to name an entity"
-  },
-  {
     "case": "a contentHash that is not sixteen hex digits",
     "stored": "---\nid: \"004\"\ntitle: \"Fix the export dialog\"\ntype: \"bug\"\nstatus: \"committed\"\nfiled: \"2026-09-18T09:00:00+02:00\"\nupdated: \"2026-09-18T09:00:00+02:00\"\nstarted: null\nfinished: null\ndelivered: null\nabandonedAt: null\ntask: null\ncontentHash: \"abc\"\n---\n# 004 — Fix the export dialog\n",
     "sentence": "`contentHash` is not a content hash of sixteen hex digits: abc"

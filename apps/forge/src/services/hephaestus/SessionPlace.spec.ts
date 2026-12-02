@@ -76,15 +76,6 @@ describe('a ticket worktree', () => {
       checkout: worktree, workingDirectory: worktree, holdsRepository: true, projectFolderFromStart: ''
     });
   });
-
-  test('of a top-level forge starts a job of an entity at the worktree\'s root, never in the entity\'s home', () => {
-    const projectDirectory = trackerIn('', true);
-    const worktree = WorktreesFolder.ticketWorktreeOf(projectDirectory, TICKET_ID);
-    const entityJob = { ...JOB, entity: 'gaia', stage: 2 };
-    expect(SessionPlaces.ticketSessionPlaceOf(workspacePathsFor(projectDirectory), projectLocationOf(projectDirectory), entityJob)).toEqual({
-      checkout: worktree, workingDirectory: worktree, holdsRepository: true, projectFolderFromStart: ''
-    });
-  });
 });
 
 describe('no worktree yet', () => {

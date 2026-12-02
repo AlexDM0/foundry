@@ -41,7 +41,7 @@ export const SANDBOX_NOTE = 'Agents get these programs\' folders on their search
 function useTextOf(use: BoardAgentToolUseDocument): string {
   if (use.kind === 'every-job') return 'every job';
   const where = use.kind === 'gate' ? 'gate' : 'prepare step';
-  return use.entity === null ? `${where} ${use.name ?? ''}` : `${where} ${use.name ?? ''} of ${use.entity}`;
+  return `${where} ${use.name ?? ''}`;
 }
 
 function isLocked(tool: BoardAgentToolDocument): boolean {
@@ -103,7 +103,7 @@ function keepCommandOf(target: ToolListTarget, tools: readonly BoardAgentToolDoc
   const value = requestsOf(tools, edit);
   if (target.kind === 'pipeline') return { ...COMMAND_VERSION, kind: 'pipeline-tools-set', tools: value };
   return {
-    ...COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: target.setupId, draftRevision: target.draftRevision, edits: [{ target: 'tools', value }], isACopy: false
+    ...COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: target.setupId, draftRevision: target.draftRevision, edits: [{ target: 'tools', value }]
   };
 }
 

@@ -6,7 +6,6 @@ import type { LogRecord }                 from './@types/LogRecord.ts';
 import type {
   DecisionDraft,
   DecisionWording,
-  PlaybookLaunchStage,
   PlaybookObservations,
   PlaybookStep
 } from './@types/PlaybookStep.ts';
@@ -20,30 +19,23 @@ import type { JobControls }                                  from './JobControls
 import type { Jobs }                                         from './Jobs.ts';
 import type { MergeQueueMarks }                              from './MergeQueueMarks.ts';
 import { Playbook, type PlaybookFacts, type PlaybookTicket } from './Playbook.ts';
-import type { TicketDependencies }                           from './TicketDependencies.ts';
 import type { TicketSettings }                               from './TicketSettings.ts';
 import type { TrackerChanges }                               from './TrackerChanges.ts';
 import { PARKED_HOLD_PREFIX, RETIRED_DECISION_REASON }       from './constants/DecisionAndIncidentVocabulary.ts';
 
 export interface PlaybookMovesInput {
-  records:            BoardRecords;
-  jobRules:           Jobs;
-  jobControls:        JobControls;
-  decisionRules:      Decisions;
-  incidentRules:      Incidents;
-  incidentMoves:      IncidentMoves;
-  dispatchQueries:    DispatchQueries;
-  mergeQueueMarks:    MergeQueueMarks;
-  ticketSettings:     TicketSettings;
-  ticketDependencies: TicketDependencies;
-  trackerChanges:     TrackerChanges;
+  records:         BoardRecords;
+  jobRules:        Jobs;
+  jobControls:     JobControls;
+  decisionRules:   Decisions;
+  incidentRules:   Incidents;
+  incidentMoves:   IncidentMoves;
+  dispatchQueries: DispatchQueries;
+  mergeQueueMarks: MergeQueueMarks;
+  ticketSettings:  TicketSettings;
+  trackerChanges:  TrackerChanges;
   /** The Board's end of a job, which also rebinds the job's open questions to its ticket. */
-  endJob:             (jobId: string, ending: JobEnding, at: string) => Logged;
-}
-
-/** The entity and stage a launch step names, which the job carries only when set. */
-function launchStageOf(step: PlaybookLaunchStage): PlaybookLaunchStage {
-  return { ...(step.entity === undefined ? {} : { entity: step.entity }), ...(step.stage === undefined ? {} : { stage: step.stage }) };
+  endJob:          (jobId: string, ending: JobEnding, at: string) => Logged;
 }
 
 export class PlaybookMoves {
@@ -72,27 +64,19 @@ export class PlaybookMoves {
       pipelineIsSet:               this.input.records.pipeline !== null,
       assistantIsOn:               this.input.records.assistantIsOn(),
       reviewIsSet:                 this.input.records.pipeline?.review !== undefined,
-      pipelineHasEntities:         this.input.records.pipeline?.entities !== undefined,
-      entitiesWithReview:          Object.entries(this.input.records.pipeline?.entities ?? {})
-        .filter(([, entity]) => entity.review !== undefined)
-        .map(([entityKey]) => entityKey),
-      concurrencyByEntity: Object.fromEntries(Object.entries(this.input.records.pipeline?.entities ?? {})
-        .flatMap(([entityKey, entity]): [string, number][] => (entity.concurrency === undefined ? [] : [[entityKey, entity.concurrency]]))),
-      ticketDocuments: Playbook.ticketDocumentFactsOf(this.input.records.ticketDocumentRecords),
+      ticketDocuments:             Playbook.ticketDocumentFactsOf(this.input.records.ticketDocumentRecords),
       observations,
     };
   }
 
-  /** The ticket as the Playbook reads it: its frontmatter, whether it is queued to land, and the stage its row stores once it crosses. */
+  /** The ticket as the Playbook reads it: its frontmatter and whether it is queued to land. */
   private playbookTicketOf(ticket: Readonly<Ticket>): PlaybookTicket {
-    const stage = this.input.records.linkedTaskRecordOf(ticket)?.stage;
     const documentsHold = ticket.frontmatter.hold === undefined && this.input.dispatchQueries.ticketIsHeldByItsDocuments(ticket) ? { hold: DOCUMENTS_HOLD_REASON } : {};
     return {
       ...ticket.frontmatter,
       line:        this.input.records.lineOfTicket(ticket),
       ...documentsHold,
       mergeQueued: this.input.mergeQueueMarks.ticketIsMergeQueued(ticket.frontmatter.id),
-      ...(stage === undefined ? {} : { stage: { ...stage } }),
     };
   }
 
@@ -103,7 +87,7 @@ export class PlaybookMoves {
     switch (step.kind) {
       case 'launch-build':
         return this.input.jobRules.launchJob({
-          kind: 'build', role: 'builder', ticketIds: [step.ticketId], parentJobId: null, attempt: step.attempt, target: step.target, ...launchStageOf(step)
+          kind: 'build', role: 'builder', ticketIds: [step.ticketId], parentJobId: null, attempt: step.attempt, target: step.target
         }, at).logged;
       case 'launch-review':
         return this.input.jobRules.launchJob({
@@ -113,7 +97,6 @@ export class PlaybookMoves {
           parentJobId: null,
           attempt:     step.round,
           target:      step.target,
-          ...launchStageOf(step),
         }, at).logged;
       case 'boot-assistant':
         return this.input.jobRules.launchJob({
@@ -134,11 +117,6 @@ export class PlaybookMoves {
           ...step.jobId === undefined ? [] : this.input.endJob(step.jobId, { outcome: 'failed', cause: step.cause }, at).logged,
           ...this.input.ticketSettings.holdTicket(step.ticketId, `${PARKED_HOLD_PREFIX}${step.cause}`, at).logged,
           ...openDecision({ kind: 'parked', ticketIds: [step.ticketId], jobId: null }),
-        ];
-      case 'release-abandoned-need':
-        return [
-          ...this.input.ticketDependencies.removeTicketDependencies(step.ticketId, [step.needTicketId], at).logged,
-          ...openDecision({ kind: 'need-abandoned', ticketIds: [step.ticketId], jobId: null }),
         ];
       case 'open-decision':
         return openDecision(step.decision);

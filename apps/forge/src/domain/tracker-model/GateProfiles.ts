@@ -11,8 +11,6 @@ import type {
   GateProfileRunEnd,
   GateProfiles as StoredGateProfiles
 } from './@types/GateProfile.ts';
-import type { Pipeline }               from './@types/Pipeline.ts';
-import type { PipelineSetupLevel }     from './@types/PipelineSetup.ts';
 import type { BoardRecords }           from './BoardRecords.ts';
 import { BoardRefusal }                from './BoardRefusal.ts';
 import type { PipelineSetupRecord }    from './PipelineSetupRecord.ts';
@@ -22,7 +20,6 @@ import {
   GATE_PROFILES_FORMAT_VERSION,
   UNFINISHED_GATE_PROFILE_RUN_STATES
 } from './constants/GateProfileVocabulary.ts';
-import { PipelineUtil }       from './utils/PipelineUtil.ts';
 import { TicketBodyHashUtil } from './utils/TicketBodyHashUtil.ts';
 
 function runIsUnfinished(run: Readonly<GateProfileRun>): boolean {
@@ -37,14 +34,10 @@ function gateHashOf(gate: GateProfileRequest['gate']): string {
 export class GateProfiles {
   constructor(private readonly records: BoardRecords, private readonly setupRecord: PipelineSetupRecord) {}
 
-  /**
-   * Refuses `gate-profile-running` while the gate and phase, of the same entity or track, have a run queued or running; an ended run of them makes
-   * way for the new one.
-   */
+  /** Refuses `gate-profile-running` while the gate and phase have a run queued or running; an ended run of them makes way for the new one. */
   queueGateProfile(request: GateProfileRequest, at: string): GateProfileChanged {
     const profiles = this.writableProfiles();
-    const sameGateAndPhase = (run: Readonly<GateProfileRun>): boolean => run.entity === request.entity && run.track === request.track
-      && run.gate.name === request.gate.name && run.phase === request.phase;
+    const sameGateAndPhase = (run: Readonly<GateProfileRun>): boolean => run.gate.name === request.gate.name && run.phase === request.phase;
     const unfinished = profiles.runs.find((run) => sameGateAndPhase(run) && runIsUnfinished(run));
     if (unfinished !== undefined) {
       throw new BoardRefusal({
@@ -54,8 +47,6 @@ export class GateProfiles {
     const run: GateProfileRun = {
       profileRunId:        `${GATE_PROFILE_RUN_ID_PREFIX}${profiles.nextRunNumber}`,
       setupId:             request.setupId,
-      ...(request.entity === undefined ? {} : { entity: request.entity }),
-      ...(request.track === undefined ? {} : { track: request.track }),
       phase:               request.phase,
       gate:                structuredClone(request.gate),
       gateHash:            gateHashOf(request.gate),
@@ -118,35 +109,22 @@ export class GateProfiles {
   }
 
   /**
-   * The gate a profile runs: from the open setup's draft, or with no setup named the stored pipeline; of the entity named, through that
-   * entity's single pipeline with its first home; of the proto-track named, through its set, the stored one where the draft holds none.
-   * Refused `no-setup-open` for another record, `not-a-track` or `track-level-of-a-normal-track`, and `unknown-gate` for a gate it lacks.
+   * The gate a profile runs: from the open setup's draft, or with no setup named the stored pipeline. Refused `no-setup-open` for another
+   * record and `unknown-gate` for a gate it lacks.
    */
-  gateToProfileOf(setupId: string | null, level: PipelineSetupLevel, gateName: string): GateToProfile {
-    if (level.kind === 'track') this.setupRecord.requireProtoTrack(level.epicKey);
-    const source   = setupId === null ? this.records.pipeline : this.setupRecord.openSetupOf(setupId).draft;
-    const pipeline = source === null ? null : this.levelPipelineOf(source, level);
+  gateToProfileOf(setupId: string | null, gateName: string): GateToProfile {
+    const pipeline = setupId === null ? this.records.pipeline : this.setupRecord.openSetupOf(setupId).draft;
     const gate     = pipeline?.gates.find((candidate) => candidate.name === gateName);
-    if (source === null || pipeline === null || gate === undefined) {
+    if (pipeline === null || gate === undefined) {
       throw new BoardRefusal({ reason: 'unknown-gate', gateName, gateNames: pipeline?.gates.map((candidate) => candidate.name) ?? [] });
     }
-    return { pipeline, gate, firstHome: level.kind === 'entity' ? source.entities?.[level.entityKey]?.home[0] ?? '/' : null };
+    return { pipeline, gate };
   }
 
   /** What the hold writes for the profile runs: the runs, or `unchanged`. */
   gateProfilesWrite(): { write: 'profiles'; profiles: StoredGateProfiles } | { write: 'unchanged' } {
     const reading = this.records.gateProfilesReading;
     return this.records.gateProfilesChanged && reading.verdict === 'readable' ? { write: 'profiles', profiles: reading.profiles } : { write: 'unchanged' };
-  }
-
-  private levelPipelineOf(source: Readonly<Pipeline>, level: PipelineSetupLevel): Readonly<Pipeline> | null {
-    if (level.kind === 'board') return source;
-    if (level.kind === 'entity') return PipelineUtil.pipelineOfEntity(source, level.entityKey);
-    const holdsTheSet = source.tracks !== undefined && Object.hasOwn(source.tracks, level.epicKey);
-    const stored      = this.records.pipeline;
-    if (holdsTheSet || stored === null) return PipelineUtil.trackPipelineOf(source, level.epicKey);
-    const storedSet = PipelineUtil.trackPipelineOf(stored, level.epicKey);
-    return { ...source, gates: storedSet.gates, phases: storedSet.phases };
   }
 
   private stopped(run: GateProfileRun, at: string): GateProfileChanged {

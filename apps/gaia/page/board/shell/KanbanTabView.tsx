@@ -38,7 +38,6 @@ export function KanbanTabView({
       onShowAllFinished={surroundings.showAllFinished}
       laneHighlight={surroundings.laneHighlight}
       onLaneHighlightTaken={surroundings.takeLaneHighlight}
-      onChooseEntity={surroundings.chooseEntity}
     />
   );
 }

@@ -83,20 +83,19 @@ These lines come from a session's relayed command or from a hook, and each exits
 | `nothing-to-do <request>` | 0 | Hephaestus read the request, and the change was already made. |
 | `done <request>` | 0 | Hephaestus applied the request. |
 | A deny in the JSON of `hook bash-domains` | 0 | The guard on a ticket's `network` line denied a tool call. A hook that errored would let the call through, so every failure answers deny. |
-| A deny in the JSON of `hook stage-edits` | 0 | The guard on the folders of a stage of a job of an entity denied an `Edit` or `Write`. A hook that errored would let the call through, so every failure answers deny. |
 
 ## Every printed refusal
 
-- [Tickets and rows](#tickets-and-rows) (55)
-- [Jobs and worktrees](#jobs-and-worktrees) (22)
+- [Tickets and rows](#tickets-and-rows) (44)
+- [Jobs and worktrees](#jobs-and-worktrees) (21)
 - [Epics](#epics) (4)
 - [Filing drafts](#filing-drafts) (10)
 - [Decisions and incidents](#decisions-and-incidents) (13)
-- [Gates and pipeline](#gates-and-pipeline) (7)
-- [Pipeline setup](#pipeline-setup) (40)
+- [Gates and pipeline](#gates-and-pipeline) (5)
+- [Pipeline setup](#pipeline-setup) (30)
 - [Airlocks and landing](#airlocks-and-landing) (12)
 - [Hephaestus and Hephaestus lock](#hephaestus-and-hephaestus-lock) (17)
-- [Hatch and roles](#hatch-and-roles) (11)
+- [Hatch and roles](#hatch-and-roles) (7)
 - [Install and version](#install-and-version) (6)
 - [Tracker, lock and journal](#tracker-lock-and-journal) (11)
 - [Stored files](#stored-files) (5)
@@ -133,8 +132,6 @@ Words here: [ticket](../glossary.md#ticket), [task](../glossary.md#task), [row](
 | `is starting on it, so it stays committed` | `unready-of-a-ticket-with-a-job` | `ticket unready` named a committed ticket while the board holds a job of it, as a build job still `launching`. | Run `job stop` on the job the sentence names, then unready it. | [cli.md](../cli.md#ticket-unready) |
 | `is a draft ticket, so it was not moved` | `move-of-a-draft` | A move other than abandon named a draft ticket. | Run `ticket ready` first. | |
 | `not a draft ticket, so nothing was readied` | `ready-of-a-ticket-not-in-draft` | `ticket ready` named a ticket past `draft`. | Nothing. A ticket past `draft` needs no readying; an abandoned one is settled. | |
-| `has no entity, and each ticket builds in the pipeline of its entity` | `ticket-without-entity` | In a forge with entities, `ticket ready` named a ticket with no `entity`, or `ticket submit`, `intake close` or a worker's finding would make one `committed` with ticket review off. | Give it one with `ticket entity`, then ready it again. | [cli.md](../cli.md#ticket-ready) |
-| `as its work, outside its entity and the packages it may cross into` | `work-outside-entity` | In a forge with entities, the `Work belongs in:` line of a draft's Brief names a path that neither its entity nor a package it whitelists owns, outside its `reach`, at `ticket ready`, `ticket submit`, `intake close` or a worker's finding. | File that work as a ticket of the entity that owns it, or correct the Brief, then ready it again. | [cli.md](../cli.md#ticket-ready) |
 | `Nothing was readied: ticket #<ticket> is incomplete` | `incomplete-tickets` | The body lacks a numbered Acceptance or a `## Brief`. The sentence names `acceptance-unnumbered` or `brief-missing`. | Number items `A1.`, write the Brief, ready again. | [cli.md](../cli.md) |
 | `was not moved: abandon needs --reason` | `abandon-without-reason` | `ticket abandon` had no reason, or a blank one. | Pass `--reason`. | |
 | `has no row, so --tokens has nowhere to be recorded` | `tokens-without-a-row` | `--tokens` on a move of a ticket with no row, as a draft ticket being abandoned. | Drop `--tokens`. | |
@@ -163,15 +160,6 @@ Words here: [ticket](../glossary.md#ticket), [task](../glossary.md#task), [row](
 | `and its network line was not changed: it is set only while` | `network-of-a-ticket-past-committed` | `ticket network` past `committed`. | Abandon and refile, or leave it. | |
 | `is not a public domain` | `network-domain-not-public` | A loopback name, a `.local` name or a private address. The plural reads `are not public domains`. | Name a public domain. | |
 | `network line was not changed: it already reads` | `network-unchanged` | The line holds those domains. | Nothing. | |
-| `was not given the entity <key>: the pipeline names` | `unknown-entity` | `ticket entity` or `ticket add --entity` named a key the pipeline's entities do not have, or the forge has no entities. | Name a key the sentence lists. | [cli.md](../cli.md#ticket-entity) |
-| `and its entity was not changed: it is set only while` | `entity-of-a-ticket-past-committed` | `ticket entity` past `committed`. | Leave it, or abandon and refile. | |
-| `entity was not changed: it already is` | `entity-unchanged` | The ticket has that entity. | Nothing. | |
-| `entity was not changed: it needs` | `entity-without-reason` | `ticket entity` with a blank reason. | Say why the ticket belongs to that entity. | |
-| `declared no need: only a build job of an entity declares one` | `need-outside-an-entity-build` | `need declare` for a job that is not a build job, or runs no entity's stage, as every job of a forge without entities. | Nothing: make the change in the job's own ticket, or file a ticket. | [cli.md](../cli.md#need-declare) |
-| `declared no need for <key>: the pipeline names` | `need-entity-unknown` | `need declare` named a key the pipeline's entities do not have. | Name a key the sentence lists. | [cli.md](../cli.md#need-declare) |
-| `it builds in that entity, so it makes the change itself` | `need-of-own-entity` | `need declare` named the job's own entity. | Make the change in the job. | [cli.md](../cli.md#need-declare) |
-| `declared no need: the need is incomplete` | `need-incomplete` | A blank entity or title, or a body without a numbered `## Acceptance` or a `## Brief` with a non-blank line. | Write what the sentence names, and declare it again. | [cli.md](../cli.md#need-declare) |
-| `as many as one job may` | `need-limit-reached` | The job declared five needs. | Put the rest in the Handoff. | [cli.md](../cli.md#need-declare) |
 | `and its agents were not changed: no agent will work it again` | `agents-of-a-settled-ticket` | `ticket agent` on a `delivered` or `abandoned` ticket. | Nothing. | |
 | `and its agents were not changed: they already run on` | `agents-unchanged` | The ticket has that model and effort. | Nothing. | |
 | `so there is nothing to <hold or unhold>` | `hold-of-a-settled-ticket` | `ticket hold` or `unhold` on a `delivered` or `abandoned` ticket. | Nothing. | |
@@ -217,7 +205,6 @@ Words here: [job](../glossary.md#job), [worktree](../glossary.md#worktree),
 | `it takes messages and stops through that document only` | `job-is-document-agent` | `job message`, `job wind-down` or `job stop` at a spec or plan agent. | Comment on the document, or stop its turn there. | [cli.md](../cli.md#job-message) |
 | `Name the product-owner job whose intake to close` | `intake-close-without-job` | A control command with no `jobId`. The terminal refuses earlier with a usage line, so an API caller sees this. | Send `jobId`. | |
 | `Name the product-owner job whose intake to title` | `intake-title-without-job` | An `intake-title` control command with no `jobId`. The terminal refuses earlier with a usage line, so an API caller sees this. | Send `jobId`. | [cli.md](../cli.md#intake-title) |
-| `Name the build job that declares the need` | `need-declare-without-job` | A `need-declare` control command with no `jobId`. The terminal refuses earlier with a usage line, so an API caller sees this. | Send `jobId`. | [cli.md](../cli.md#need-declare) |
 | `Name the job whose question the option notes are for` | `question-options-without-job` | A `question-options` control command with no `jobId`. The terminal refuses earlier with a usage line, so an API caller sees this. | Send `jobId`. | [cli.md](../cli.md#question-options) |
 | `The intake request is blank and carries no picture` | `intake-empty` | An `intake-start` control command whose text is only spaces and that names no picture, sent through the API. The terminal refuses earlier with a usage line. | Write the request, or attach a picture. | [hephaestus-api.md](hephaestus-api.md#commands) |
 | `and only a product-owner intake takes pictures` | `pictures-not-taken` | A `job-message` naming pictures to a job that is not a product owner, the Assistant included. | Send the message as text. | [hephaestus-api.md](hephaestus-api.md#commands) |
@@ -301,12 +288,10 @@ Words here: [track](../glossary.md#track), [proto-track](../glossary.md#proto-tr
 | `No ticket has landed on track <epic> yet` | `track-has-nothing-landed` | `track merge` on a track with no ticket `reviewed` or `delivered`. | Land a ticket on it first. | [cli.md](../cli.md#tracks) |
 | `already brings main in with #<ticket>` | `bring-main-in-already-open` | `track bring-main-in` while its bring-main-in ticket is open. | Wait for that ticket to land. | [cli.md](../cli.md#tracks) |
 | `is a <normal track or proto-track> already` | `track-already-of-that-kind` | `track kind` named the kind the track has. | Nothing. Run `track cancel-switch` to drop a waiting switch. | [cli.md](../cli.md#tracks) |
-| `A forge with entities runs normal tracks only` | `proto-track-beside-entities` | A proto-track was asked for, by a proposal or `track kind`, on a forge with entities. | Use a normal track. | [cli.md](../cli.md#tracks) |
-| `A proto-track copies the board's gates, and this board has no pipeline yet` | `proto-track-without-a-pipeline` | A proto-track was asked for on a board with no pipeline. | Set the pipeline up first. | [cli.md](../cli.md#tracks) |
+| `A proto-track runs the board's gates, and this board has no pipeline yet` | `proto-track-without-a-pipeline` | A proto-track was asked for on a board with no pipeline. | Set the pipeline up first. | [cli.md](../cli.md#tracks) |
 | `is not on track <epic>` | `switch-after-a-ticket-off-the-track` | `track kind --after` named a ticket on another line. | Name a ticket of the track. | [cli.md](../cli.md#tracks) |
 | `it lands on the track no more` | `switch-after-a-settled-ticket` | `track kind --after` named a ticket that is reviewed, delivered or abandoned. | Switch now, or name an unsettled ticket. | [cli.md](../cli.md#tracks) |
 | `has no switch waiting` | `no-pending-track-kind-switch` | `track cancel-switch` with no waiting switch. | Nothing. | [cli.md](../cli.md#tracks) |
-| `runs the board's gates; switch it to a proto-track to edit its own` | `track-level-of-a-normal-track` | `pipeline update --track`, `advise --track` or `pipeline profile --track` on a normal track. | Run `track kind <epic> proto` first. | [cli.md](../cli.md#tracks) |
 | `is landing #<ticket> now; try again once it has landed` | `track-is-landing` | `track kind` with no `--after`, or an Apply that edits the track's set, while the track's Airlock lands a ticket. | Try again after the landing, or switch with `--after`. | [cli.md](../cli.md#tracks) |
 
 </details>
@@ -374,13 +359,11 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `There is no phase <phase>` | `unknown-gate-phase` | A gate command named a phase other than `build`, `review` or `merge`. | Name one of the three phases. | |
 | `cannot be read as a pipeline` | `malformed-pipeline` | `pipeline.json` is malformed. Every `gate` verb but `gate retry` refuses, so no `gate` verb overwrites a hand edit. | Repair or delete the file. | |
 | `written by an earlier forge, in a pipeline format this one does not read` | `older-pipeline` | `pipeline.json` has no `version`, or one below 5: an earlier release wrote it, and no release converts it. `gate list` and every `gate` write refuse it, so none overwrites it. | Set the pipeline up again with `pipeline setup --replace-unreadable`, and Apply over the older file. | |
-| `cannot hold entities: only a tracker at the repository's root holds them` | `entities-in-a-folder` | A write, such as an Apply, would store a pipeline with `entities` in a tracker in a folder of its repository: an entity's home is a folder of the repository, so only a tracker at its root holds entities. A stored `pipeline.json` with entities in such a tracker reads as malformed, with this code in its reason. | Remove the entities from the draft, or set the pipeline up in a tracker at the repository's root. | [pipeline.json](../cli.md#datapipelinejson) |
 | `No gate pipeline is stored, so approval <approval> was not set` | `approval-without-pipeline` | `gate approval` on a board with no `pipeline.json`: a file holding only the switch would read as no gates on purpose. | Set the gates first with `gate add` or `gate none`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
 | `No gate pipeline is stored, so the Assistant was not switched` | `assistant-without-pipeline` | `gate assistant` on a board with no `pipeline.json`: a file holding only the switch would read as no gates on purpose. | Set the gates first with `gate add` or `gate none`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
 | `No gate pipeline is stored and no pipeline setup is open, so the agent was not set` | `agent-without-pipeline` | `gate agent` or `pipeline-agent-set` on a board with neither a `pipeline.json` nor an open setup record. | Start the pipeline setup first; its agent step sets the agent. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
 | `No gate pipeline is stored, so the tools were not set` | `tools-without-pipeline` | `gate tools` or `pipeline-tools-set` on a board with no `pipeline.json`. | Set the gates first with `gate add` or `gate none`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
 | `No gate pipeline is stored, so the reach was not set` | `reach-without-pipeline` | `gate reach` on a board with no `pipeline.json`: a file holding only the reach would read as no gates on purpose. | Set the gates first with `gate add` or `gate none`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
-| `each entity has its own prepare steps, gates and reach` | `pipeline-set-per-entity` | `gate prepare`, `add`, `order`, `none`, `remove` or `reach` on a pipeline with entities: beside `entities` the forge's own steps, gates and reach stay empty. | Set each entity's with `pipeline update`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
 
 </details>
 
@@ -399,19 +382,11 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `has no Apply to cancel or settle` | `no-apply-pending` | `pipeline apply-cancel` with no Apply request. | Nothing to do. | [Apply](../cli.md#apply) |
 | `has a check not ended yet` | `pipeline-check-running` | `pipeline check` while the record's check is `queued` or `running`. | Wait for its result. | [Pipeline checks](../cli.md#pipeline-checks) |
 | `changes or adds no gate, so there is nothing to check` | `no-gate-to-check` | `pipeline check` on a draft that changes or adds no gate against the base pipeline. | Change or add a gate first. | [Pipeline checks](../cli.md#pipeline-checks) |
-| `The pipeline names no entity` | `setup-entity-unknown` | `advise`, an update or a constitution edit at an entity the pipeline does not hold, or at any entity of a pipeline without entities. | Name an entity the pipeline holds, or the forge. | [Pipeline setup](../cli.md#pipeline-setup) |
 | `still asks <ids>: answer every question before the Apply` | `setup-question-open` | An Apply while a setup question has no answer. | Answer each question named. | [Apply](../cli.md#apply) |
 | `needs a recheck of <steps>` | `setup-step-needs-recheck` | An Apply while a step before Apply needs a recheck. | Continue each step named. | [Apply](../cli.md#apply) |
-| `still holds <n> entity refusals` | `entity-refusals-stand` | A Continue or an Apply while the draft's entities hold a refusal of the entity validator, such as two entities on one home. | Resolve each refusal; the setup document serves each with its fix. | [Pipeline setup](../cli.md#pipeline-setup) |
 | `changed its snapshot, so its findings cannot be trusted` | `setup-snapshot-touched` | An Apply after a turn end of the pipeline agent found its snapshot changed. | Resume the setup, then apply. | [Apply](../cli.md#apply) |
 | `The stored pipeline changed since pipeline setup <id> opened` | `pipeline-moved` | An Apply after a `gate` write changed the stored pipeline since the record opened. | Start the update again. | [Apply](../cli.md#apply) |
 | `CONSTITUTION.md on the main line changed since pipeline setup <id> opened` | `constitution-moved` | An Apply after main's `CONSTITUTION.md` changed since the record opened, to a text other than the draft's. | Start the update again. | [Apply](../cli.md#apply) |
-| `The constitution of entity <key> on the main line changed since the Apply of pipeline setup <id> read it` | `constitution-moved` | An Apply over entities whose stage 2 finds main without an entity's drafted text. | Apply again. | [Apply](../cli.md#apply) |
-| `The Apply would remove or rename entity <key>, and ticket #<id> names it` | `entity-named-by-tickets` | An Apply whose draft no longer holds an entity of the stored pipeline that a ticket neither delivered nor abandoned names (E91). | Give the ticket another entity with `ticket entity`, or let it land, then apply again. | [Apply](../cli.md#apply) |
-| `changed since this draft first edited them` | `track-gates-moved` | Apply, while a proto-track's stored set changed since the draft first edited it. | Discard the track's edits and edit again. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `The draft edits tracks that run the board's gates now` | `track-edits-of-a-normal-track` | Apply, while an edited track is a normal track. | Undo those edits first. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `a forge with entities runs normal tracks only. Switch them to normal tracks first` | `entities-beside-proto-tracks` | Apply or the entities step, while the draft adds entities beside a proto-track or a waiting switch to one. | Switch those tracks to normal tracks first. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `This pipeline cannot turn into entities yet` | `entities-while-tickets-in-flight` | An Apply of a draft with entities over a stored pipeline without them while a ticket is in progress, in review or reviewed (E94). | Apply once those tickets land. | [Apply](../cli.md#apply) |
 | `CONSTITUTION.md on the main line could not be read` | `main-constitution-unreadable` | An Apply, `pipeline update` or `advise` whose read of main's `CONSTITUTION.md` git could not answer; exit 2. | Check the repository with git, then run it again. | [Apply](../cli.md#apply) |
 | `has no agent yet, so the agent step was not continued` | `setup-agent-not-chosen` | `pipeline continue <S> agent` on a record that holds no agent. | Choose the agent's program with `pipeline agent`. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `has no billing yet, so the billing step was not continued` | `setup-billing-not-chosen` | `pipeline continue <S> billing` on a record whose billing is `null`: none was chosen yet, or a change of agent to a vendor that does not bill that way cleared it. | Choose one of the agent's ways to bill with `pipeline billing`. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
@@ -439,7 +414,6 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `The constitution of pipeline setup <id> is at revision` | `constitution-draft-stale` | User's edit carried an older revision. | Read it again, then edit. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `The draft pipeline of pipeline setup <id> is at revision` | `pipeline-draft-stale` | A draft edit carried an older revision. | Read it again, then edit. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `names no change` | `no-draft-edits` | A draft edit with no change in it. Never printed: an empty edit list is refused first, as `malformed-setup-command`. | Name at least one change. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `its agent proposed <field>` | `agent-draft-edit-outside-its-level` | The pipeline agent proposed a track's field while its record was not opened at that track, or a field outside the track its record was opened at. | Propose only the fields of the record's level. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `keeps the name its field gives it` | `draft-edit-name-mismatch` | A gate or prepare step edit whose value names another name than its field. | Use the field's name. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `The prepare steps were not reordered` | `prepare-order-not-a-reorder` | A prepare order that does not name each prepare step once. | Name each prepare step once. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `has no edit <id>` | `unknown-setup-edit` | Undo named an edit the record does not hold. | Read the record's edits again. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
@@ -448,8 +422,7 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `The gate profile runs cannot be read` | `gate-profiles-unreadable` | `gate-profiles.json` is malformed; nothing writes over it. | Repair or remove the file. | [gate-profiles.json](../cli.md#datagate-profilesjson) |
 | `has profile <id> in the <phase> phase not ended yet` | `gate-profile-running` | A second profile press on a gate and phase whose run is `queued` or `running`. | Wait for the run, or stop it. | [Gate profiles](../cli.md#gate-profiles) |
 | `There is no gate profile <id>` | `unknown-profile-run` | A Stop named a run `gate-profiles.json` does not hold. | Read the runs again. | [gate-profiles.json](../cli.md#datagate-profilesjson) |
-| `draft a pipeline that cannot be stored` | `pipeline-draft-invalid` | A draft edit, the pipeline agent's proposal or an Undo would leave a draft that `pipeline.json`'s validator refuses, such as a gate that runs in no phase. The entities' refusals together are kept in the draft instead (`entity-refusals-stand`). The tail is the validator's reason. | Send the edits that belong together in one move, as a gate with its phase order. | [Pipeline setup](../cli.md#pipeline-setup) |
-| `is no copy to another entity`, `changes only the settings of an entity` | `draft-copy-outside-entities` | A draft edit sent as a copy to another entity (`isACopy`) on a draft without entities, or with an edit of a field outside an entity. Only a copy stores its edits as one set, so a forge without entities never stores one. | Make the change as an ordinary edit. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
+| `draft a pipeline that cannot be stored` | `pipeline-draft-invalid` | A draft edit, the pipeline agent's proposal or an Undo would leave a draft that `pipeline.json`'s validator refuses, such as a gate that runs in no phase. The tail is the validator's reason. | Send the edits that belong together in one move, as a gate with its phase order. | [Pipeline setup](../cli.md#pipeline-setup) |
 
 </details>
 
@@ -546,10 +519,6 @@ Words here: [Hatch](../glossary.md#hatch), [Bouncer](../glossary.md#bouncer), [r
 | `a worker files only a low finding` | `worker-filing-flag` | A worker's filing with flags a finding may not take. | A worker files with `--priority low` and the allowed flags; Hephaestus adds the finder dependency and the track. | |
 | `this job has already filed as many findings as one job may` | `worker-filing-limit` | `WORKER_FILINGS_PER_JOB` (10) reached. | Put the rest in the Handoff. | |
 | `it changes only a draft ticket this job filed` | `not-own-draft` | A product owner reached for a ticket it did not file, or one past `draft`. | Touch only its own draft tickets. | |
-| `it sets the entity only of a draft ticket this job filed, or of a ticket ready for review or committed` | `not-own-draft-or-unclaimed-ticket` | A product owner's `ticket entity` named another job's draft, or a ticket past `committed`. | Assign only its own draft tickets and tickets ready for review or committed. | |
-| `only a build job of an entity declares a need` | `need-outside-an-entity` | A session that is not the builder of an entity's stage relayed `need declare`. | Nothing to do from the job: report the change in the Handoff. | [cli.md](../cli.md#need-declare) |
-| `a need names its entity and a title, and its body holds` | `need-incomplete` | A builder relayed a need with a blank entity or title, or a body without a numbered `## Acceptance` or a `## Brief`. | Write the missing part, and declare the need again. | [cli.md](../cli.md#need-declare) |
-| `the change of this ticket in that package is sealed` | `need-for-sealed-package` | The builder of a crossing ticket's stage relayed a need for a package whose change for the ticket a package review sealed (E42). | The adapt builder ends with the outcome `package-return` and writes the change in `packageReturnReason`. | [cli.md](../cli.md#need-declare) |
 | `this job is the agent of no open pipeline setup record` | `job-serves-no-setup` | A pipeline agent relayed a setup move while no open record names its job as the agent. | Nothing to do from the job: the record was started over or applied. | |
 | `only User sets the tools agents run` | `tools-set-by-user-only` | A pipeline agent relayed a draft proposal that edits `tools`: a tool's path puts a folder on every agent's search path. | Nothing to do from the job: forge finds each program the pipeline runs by itself, and User keeps the list. | [cli.md](../cli.md#the-pipeline-agents-verbs) |
 | `it is legal only as a move the named delivered incident allows` | `incident-move-not-allowed` | The incident was not delivered to this Assistant, or does not allow the move. A terminal move under `--incident` prints it too, and so do `incident answer`, `incident note` and `incident escalate` on a kind that does not list them, with no `--incident` flag involved. Some listed moves cannot succeed. | Use a move the incident allows. | |

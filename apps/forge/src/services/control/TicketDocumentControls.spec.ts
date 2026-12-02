@@ -110,7 +110,7 @@ describe('the document moves', () => {
     apply(board, {
       kind: 'ticket-document-save', ticketReference: '4', document: 'spec', baseVersion: null, markdown: 'one\ntwo'
     });
-    const judges = { bodyGapsOf: () => [], workFilesOf: () => [], conflictNoticeOf: () => '' };
+    const judges = { bodyGapsOf: () => [], conflictNoticeOf: () => '' };
     for (const replacement of ['agent two', 'agent two again']) {
       board.ticketDocuments().propose('004', 'spec', 'J4', {
         baseNumber: 1,

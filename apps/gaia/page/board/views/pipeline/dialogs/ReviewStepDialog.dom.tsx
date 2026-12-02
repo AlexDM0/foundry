@@ -74,9 +74,8 @@ describe('the re-review', () => {
     expect(controls.sent).toHaveLength(1);
     expect(controls.sent[0]).toMatchObject({
       ...SENT_COMMAND_VERSION,
-      kind:    'pipeline-draft-edit',
-      edits:   [{ target: 'role', role: 'reviewer' }, { target: 'review', value: { name: 'review', reReview: null } }],
-      isACopy: false,
+      kind:  'pipeline-draft-edit',
+      edits: [{ target: 'role', role: 'reviewer' }, { target: 'review', value: { name: 'review', reReview: null } }],
     });
   });
 
@@ -156,7 +155,7 @@ describe('Remove review', () => {
     const strip = within(dialog()).getByRole('group', { name: 'Remove review' });
     await clickSettled(within(strip).getByRole('button', { name: 'Remove' }));
     expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 7, edits: [{ target: 'review', value: null }], isACopy: false
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 7, edits: [{ target: 'review', value: null }]
     }]);
   });
 });

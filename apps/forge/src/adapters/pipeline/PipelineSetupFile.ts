@@ -13,8 +13,6 @@ import {
   type PipelineCheck,
   type PipelineCheckResult,
   type PipelineSetup,
-  type PipelineSetupEntity,
-  type PipelineSetupTrack,
   type PipelineSetupReading,
   type PipelineSetupStepStates,
   type ResearchFinding,
@@ -42,7 +40,6 @@ import {
   SETUP_QUESTION_SUBJECT_KINDS,
   SOURCE_ANNOTATION_KINDS
 } from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
-import { EpicUtil }              from '../../domain/tracker-model/utils/EpicUtil.ts';
 import { PipelineDraftEditUtil } from '../../domain/tracker-model/utils/PipelineDraftEditUtil.ts';
 import { JsonRecordUtil }        from '../../lib/json-record/JsonRecordUtil.ts';
 import { JsonTextUtil }          from '../../shared/utils/JsonTextUtil.ts';
@@ -73,14 +70,8 @@ const OWNED_KEYS = [
   'nextNumbers',
 ] as const;
 
-/**
- * `check` is written only once User first asks for one, `entities` and `openedAtEntity` only on a forge over entities, and the track keys
- * only once an update opened at or edited a proto-track, so a record without stays as stored.
- */
-const OPTIONAL_OWNED_KEYS = ['check', 'entities', 'openedAtEntity', 'openedAtTrack', 'trackBaseContentHashes', 'tracks'] as const;
-
-/** Every step has a state but `entities`, which a record has only while it walks that step. */
-const ALWAYS_STATED_STEPS = PIPELINE_SETUP_STEPS.filter((step) => step !== 'entities');
+/** `check` is written only once User first asks for one, so a record without stays as stored. */
+const OPTIONAL_OWNED_KEYS = ['check'] as const;
 
 const SETUP_ID_PATTERN = /^S[1-9][0-9]*$/u;
 const FINDING_KEYS     = ['findingId', 'topic', 'label', 'value', 'sourcePaths', 'script', 'needsRecheck'] as const;
@@ -92,20 +83,12 @@ const CONSTITUTION_KEYS = ['markdown', 'annotations', 'draftedFrom', 'baseBlob',
 const ANNOTATION_KEYS  = ['lineText', 'occurrence', 'kind', 'path'] as const;
 const SOURCES_KEYS     = ['contributing', 'research', 'installedDefault'] as const;
 const EDIT_KEYS        = ['editId', 'by', 'field', 'summary', 'undone'] as const;
-/** A copy's set, written only on the edits a copy made, so an edit without stays as stored. */
-const OPTIONAL_EDIT_KEYS = ['batch'] as const;
 const APPLY_KEYS       = ['draftRevision', 'resumesBoard', 'commitJobId', 'state', 'reason'] as const;
 const NEXT_NUMBER_KEYS = ['finding', 'question', 'edit'] as const;
 const CHECK_KEYS       = ['draftRevision', 'gateNames', 'state', 'result', 'reason'] as const;
 const CHECK_RESULT_KEYS = ['snapshotCommit', 'prepare', 'gates'] as const;
 const CHECK_PREPARE_KEYS = ['failedSteps', 'output'] as const;
 const CHECKED_GATE_KEYS = ['name', 'outcomes', 'durationsMilliseconds', 'verdict', 'output'] as const;
-const SETUP_ENTITY_KEYS = ['agentJobId', 'findings', 'questions', 'constitution'] as const;
-const OPTIONAL_SETUP_ENTITY_KEYS = ['check'] as const;
-const OPTIONAL_SETUP_TRACK_KEYS  = ['check'] as const;
-const TRACK_FIELD_PREFIX         = 'track:';
-/** Sixteen lower-case hex digits, as `PipelineUtil.trackContentHashOf` writes a set's hash. */
-const TRACK_CONTENT_HASH_PATTERN = /^[0-9a-f]{16}$/u;
 
 type Mapped<Value> = { value: Value } | { problem: PipelineSetupProblem };
 
@@ -172,11 +155,10 @@ function fieldsOf<Fields extends object>(mappings: { [Key in keyof Fields]-?: Ma
 }
 
 function stepStatesOf(value: unknown): Mapped<PipelineSetupStepStates> {
-  const stepsStated = JsonRecordUtil.valueIsAPlainObject(value) && Object.hasOwn(value, 'entities') ? PIPELINE_SETUP_STEPS : ALWAYS_STATED_STEPS;
-  const record = closedRecordOf(value, 'stepStates', stepsStated);
+  const record = closedRecordOf(value, 'stepStates', PIPELINE_SETUP_STEPS);
   if ('problem' in record) return record;
   const states: Partial<PipelineSetupStepStates> = {};
-  for (const step of stepsStated) {
+  for (const step of PIPELINE_SETUP_STEPS) {
     const state = wordOf(record.value[step], `stepStates.${step}`, PIPELINE_SETUP_STEP_STATES);
     if ('problem' in state) return state;
     states[step] = state.value;
@@ -300,32 +282,24 @@ function constitutionOf(value: unknown, path: string): Mapped<ConstitutionDraft 
 
 function draftOf(value: unknown): Mapped<Pipeline | null> {
   if (value === null) return { value: null };
-  const reading = PipelineFile.draftReadingOf(value);
+  const reading = PipelineFile.documentReadingOf(value);
   if (reading.verdict === 'readable') return { value: reading.pipeline };
   return problemOf({ code: 'draft-not-a-pipeline', field: 'draft', draftProblem: reading.verdict === 'malformed' ? reading.problem : null });
 }
 
 function editOf(value: unknown, path: string): Mapped<SetupEdit> {
-  const hasBatch = JsonRecordUtil.valueIsAPlainObject(value) && Object.hasOwn(value, 'batch');
-  const record = closedRecordOf(value, path, hasBatch ? [...EDIT_KEYS, ...OPTIONAL_EDIT_KEYS] : EDIT_KEYS);
+  const record = closedRecordOf(value, path, EDIT_KEYS);
   if ('problem' in record) return record;
   const fields = record.value;
   const { field } = fields;
-  if (typeof field === 'string' && field.startsWith(TRACK_FIELD_PREFIX) && !PipelineDraftEditUtil.fieldIsWellFormed(field)) {
-    return problemOf({ code: 'track-draft-field-malformed', field });
-  }
   if (typeof field !== 'string' || !PipelineDraftEditUtil.fieldIsWellFormed(field)) return problemOf({ code: 'not-a-draft-field', field: `${path}.field` });
-  const batch = hasBatch ? textOf(fields['batch'], `${path}.batch`) : null;
-  if (batch !== null && 'problem' in batch) return batch;
-  const mapped = fieldsOf<Omit<SetupEdit, 'batch'>>({
+  return fieldsOf<SetupEdit>({
     editId:  textOf(fields['editId'], `${path}.editId`),
     by:      wordOf(fields['by'], `${path}.by`, SETUP_EDIT_AUTHORS),
     field:   { value: field },
     summary: textOf(fields['summary'], `${path}.summary`),
     undone:  flagOf(fields['undone'], `${path}.undone`),
   });
-  if ('problem' in mapped) return mapped;
-  return { value: { ...mapped.value, ...(batch === null ? {} : { batch: batch.value }) } };
 }
 
 function applyRequestOf(value: unknown): Mapped<ApplyRequest | null> {
@@ -385,66 +359,6 @@ function checkOf(value: unknown, path: string): Mapped<PipelineCheck> {
   });
 }
 
-/** One entity's part of the record, its `check` written only once set like the record's own. */
-function setupEntityOf(value: unknown, path: string): Mapped<PipelineSetupEntity> {
-  const hasCheck = JsonRecordUtil.valueIsAPlainObject(value) && Object.hasOwn(value, 'check');
-  const record = closedRecordOf(value, path, hasCheck ? [...SETUP_ENTITY_KEYS, ...OPTIONAL_SETUP_ENTITY_KEYS] : SETUP_ENTITY_KEYS);
-  if ('problem' in record) return record;
-  const fields = record.value;
-  const check  = hasCheck ? checkOf(fields['check'], `${path}.check`) : null;
-  if (check !== null && 'problem' in check) return check;
-  const mapped = fieldsOf<Omit<PipelineSetupEntity, 'check'>>({
-    agentJobId:   nullableTextOf(fields['agentJobId'], `${path}.agentJobId`),
-    findings:     listOf(fields['findings'], `${path}.findings`, findingOf),
-    questions:    listOf(fields['questions'], `${path}.questions`, questionOf),
-    constitution: constitutionOf(fields['constitution'], `${path}.constitution`),
-  });
-  if ('problem' in mapped) return mapped;
-  return { value: { ...mapped.value, ...(check === null ? {} : { check: check.value }) } };
-}
-
-function setupEntitiesOf(value: unknown): Mapped<Record<string, PipelineSetupEntity>> {
-  if (!JsonRecordUtil.valueIsAPlainObject(value)) return problemOf({ code: 'not-an-object', field: 'entities' });
-  const entries: [string, PipelineSetupEntity][] = [];
-  for (const [entityKey, entityValue] of Object.entries(value)) {
-    if (entityKey === '') return problemOf({ code: 'has-an-empty-entity-key', field: 'entities' });
-    const entity = setupEntityOf(entityValue, `entities.${entityKey}`);
-    if ('problem' in entity) return entity;
-    entries.push([entityKey, entity.value]);
-  }
-  // `fromEntries` keeps a stored `__proto__` key as data instead of setting the prototype.
-  return { value: Object.fromEntries(entries) };
-}
-
-function setupTracksOf(value: unknown): Mapped<Record<string, PipelineSetupTrack>> {
-  if (!JsonRecordUtil.valueIsAPlainObject(value)) return problemOf({ code: 'not-an-object', field: 'tracks' });
-  const entries: [string, PipelineSetupTrack][] = [];
-  for (const [epicKey, trackValue] of Object.entries(value)) {
-    const path   = `tracks.${epicKey}`;
-    const hasCheck = JsonRecordUtil.valueIsAPlainObject(trackValue) && Object.hasOwn(trackValue, 'check');
-    const record   = closedRecordOf(trackValue, path, hasCheck ? OPTIONAL_SETUP_TRACK_KEYS : []);
-    if ('problem' in record) return record;
-    const check    = hasCheck ? checkOf(record.value['check'], `${path}.check`) : null;
-    if (check !== null && 'problem' in check) return check;
-    entries.push([epicKey, check === null ? {} : { check: check.value }]);
-  }
-  return { value: Object.fromEntries(entries) };
-}
-
-function trackBaseContentHashesOf(value: unknown): Mapped<Record<string, string>> {
-  if (!JsonRecordUtil.valueIsAPlainObject(value)) return problemOf({ code: 'not-an-object', field: 'trackBaseContentHashes' });
-  const entries: [string, string][] = [];
-  for (const [epicKey, hash] of Object.entries(value)) {
-    if (typeof hash !== 'string' || !TRACK_CONTENT_HASH_PATTERN.test(hash)) return problemOf({ code: 'track-base-hash-malformed', key: epicKey });
-    entries.push([epicKey, hash]);
-  }
-  return { value: Object.fromEntries(entries) };
-}
-
-function openedAtTrackOf(value: unknown): Mapped<string> {
-  return typeof value === 'string' && EpicUtil.epicKeyIsWellFormed(value) ? { value } : problemOf({ code: 'opened-at-track-not-an-epic-key', value });
-}
-
 function nextNumbersOf(value: unknown): Mapped<PipelineSetup['nextNumbers']> {
   const record = closedRecordOf(value, 'nextNumbers', NEXT_NUMBER_KEYS);
   if ('problem' in record) return record;
@@ -476,28 +390,13 @@ function setupIdOf(value: unknown): Mapped<string> {
   return problemOf({ code: 'not-a-setup-id', field: 'setupId', storedValue: value });
 }
 
-function openedAtEntityOf(value: unknown): Mapped<string> {
-  return typeof value === 'string' && value !== '' ? { value } : problemOf({ code: 'not-an-entity-key', field: 'openedAtEntity' });
-}
-
 function setupOf(document: Record<string, unknown>): Mapped<PipelineSetup> {
   const missingKey = OWNED_KEYS.find((key) => !Object.hasOwn(document, key));
   if (missingKey !== undefined) return problemOf({ code: 'missing', field: missingKey });
   const ownedKeys: readonly string[] = [...OWNED_KEYS, ...OPTIONAL_OWNED_KEYS];
   const check = Object.hasOwn(document, 'check') ? checkOf(document['check'], 'check') : null;
   if (check !== null && 'problem' in check) return check;
-  const entities = Object.hasOwn(document, 'entities') ? setupEntitiesOf(document['entities']) : null;
-  if (entities !== null && 'problem' in entities) return entities;
-  const openedAtEntity = Object.hasOwn(document, 'openedAtEntity') ? openedAtEntityOf(document['openedAtEntity']) : null;
-  if (openedAtEntity !== null && 'problem' in openedAtEntity) return openedAtEntity;
-  const openedAtTrack = Object.hasOwn(document, 'openedAtTrack') ? openedAtTrackOf(document['openedAtTrack']) : null;
-  if (openedAtTrack !== null && 'problem' in openedAtTrack) return openedAtTrack;
-  if (openedAtTrack !== null && openedAtEntity !== null) return problemOf({ code: 'opened-at-track-beside-opened-at-entity' });
-  const trackBaseContentHashes = Object.hasOwn(document, 'trackBaseContentHashes') ? trackBaseContentHashesOf(document['trackBaseContentHashes']) : null;
-  if (trackBaseContentHashes !== null && 'problem' in trackBaseContentHashes) return trackBaseContentHashes;
-  const tracks = Object.hasOwn(document, 'tracks') ? setupTracksOf(document['tracks']) : null;
-  if (tracks !== null && 'problem' in tracks) return tracks;
-  const mapped = fieldsOf<Omit<PipelineSetup, 'formatVersion' | 'extra' | 'check' | 'entities' | 'openedAtEntity' | 'openedAtTrack' | 'trackBaseContentHashes' | 'tracks'>>({
+  const mapped = fieldsOf<Omit<PipelineSetup, 'formatVersion' | 'extra' | 'check'>>({
     setupId:                    setupIdOf(document['setupId']),
     mode:                       wordOf(document['mode'], 'mode', PIPELINE_SETUP_MODES),
     baseContentHash:            nullableTextOf(document['baseContentHash'], 'baseContentHash'),
@@ -525,11 +424,6 @@ function setupOf(document: Record<string, unknown>): Mapped<PipelineSetup> {
       formatVersion: PIPELINE_SETUP_FORMAT_VERSION,
       ...mapped.value,
       ...(check === null ? {} : { check: check.value }),
-      ...(entities === null ? {} : { entities: entities.value }),
-      ...(openedAtEntity === null ? {} : { openedAtEntity: openedAtEntity.value }),
-      ...(openedAtTrack === null ? {} : { openedAtTrack: openedAtTrack.value }),
-      ...(trackBaseContentHashes === null ? {} : { trackBaseContentHashes: trackBaseContentHashes.value }),
-      ...(tracks === null ? {} : { tracks: tracks.value }),
       extra
     }
   };
@@ -559,28 +453,15 @@ function read(setupFilePath: string): PipelineSetupReading {
   return documentReadingOf(parsedJson.value);
 }
 
-function setupEntitiesDocumentOf(entities: Readonly<Record<string, PipelineSetupEntity>>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(entities).map(([entityKey, entity]) => [entityKey, Object.fromEntries([
-    ['agentJobId', entity.agentJobId],
-    ['findings', entity.findings],
-    ['questions', entity.questions],
-    ['constitution', entity.constitution],
-    ...(entity.check === undefined ? [] : [['check', entity.check]]),
-  ])]));
-}
-
 function documentOf(setup: Readonly<PipelineSetup>): Record<string, unknown> {
-  const draft = setup.draft === null ? null : JSON.parse(PipelineFile.draftContentsOf(setup.draft)) as unknown;
+  const draft = setup.draft === null ? null : JSON.parse(PipelineFile.contentsOf(setup.draft)) as unknown;
   // `fromEntries` makes every stored key an own property, so a stored `__proto__` stays data instead of setting the prototype.
   return Object.fromEntries([
     ['formatVersion', PIPELINE_SETUP_FORMAT_VERSION],
     ['setupId', setup.setupId],
     ['mode', setup.mode],
     ['baseContentHash', setup.baseContentHash],
-    ['stepStates', Object.fromEntries(PIPELINE_SETUP_STEPS.flatMap((step) => {
-      const state = setup.stepStates[step];
-      return state === undefined ? [] : [[step, state]];
-    }))],
+    ['stepStates', Object.fromEntries(PIPELINE_SETUP_STEPS.map((step) => [step, setup.stepStates[step]]))],
     ['currentStep', setup.currentStep],
     ['billing', setup.billing],
     ['agent', setup.agent],
@@ -596,11 +477,6 @@ function documentOf(setup: Readonly<PipelineSetup>): Record<string, unknown> {
     ['replacesUnreadablePipeline', setup.replacesUnreadablePipeline],
     ['applyRequest', setup.applyRequest],
     ...(setup.check === undefined ? [] : [['check', setup.check]]),
-    ...(setup.entities === undefined ? [] : [['entities', setupEntitiesDocumentOf(setup.entities)]]),
-    ...(setup.openedAtEntity === undefined ? [] : [['openedAtEntity', setup.openedAtEntity]]),
-    ...(setup.openedAtTrack === undefined ? [] : [['openedAtTrack', setup.openedAtTrack]]),
-    ...(setup.trackBaseContentHashes === undefined ? [] : [['trackBaseContentHashes', setup.trackBaseContentHashes]]),
-    ...(setup.tracks === undefined ? [] : [['tracks', setup.tracks]]),
     ['nextNumbers', setup.nextNumbers],
     ...setup.extra,
   ]);

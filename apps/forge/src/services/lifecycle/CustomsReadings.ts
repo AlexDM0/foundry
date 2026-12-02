@@ -1,8 +1,6 @@
 /** What every Customs check reads: the worktree's git range and its changed paths, the report's fields and the subject's scope. */
 import path from 'node:path';
 
-import type { TicketStageName }                        from '../../domain/tracker-model/@types/Task.ts';
-import { EntityOwnershipUtil }                         from '../../domain/tracker-model/utils/EntityOwnershipUtil.ts';
 import type { GitPathStyle }                           from '../../lib/git/GitPaths.ts';
 import { type GitHookPolicy, type GitRun, GitProcess } from '../../lib/git/GitProcess.ts';
 import { GitWorktrees }                                from '../../lib/git/GitWorktrees.ts';
@@ -25,30 +23,6 @@ export const GIT_SEPARATOR = '/';
 
 function projectPrefixOf(subject: Pick<CustomsSubject, 'projectScope'>): string {
   return subject.projectScope?.projectPrefix ?? '';
-}
-
-function entityHomesOf(subject: Pick<CustomsSubject, 'projectScope'>): readonly string[] {
-  return subject.projectScope?.entityHomes ?? [];
-}
-
-/** Each entity home as a git path in its protected form, without its leading and trailing `/`; a home at the root is left out, as `''`. */
-function protectedHomeFoldersOf(entityHomes: readonly string[]): string[] {
-  return entityHomes.map((home) => protectedFormOf(EntityOwnershipUtil.homeFolderOf(home).replace(/^\/+/u, ''))).filter((home) => home !== '');
-}
-
-/** The package stages of a crossing ticket: their reports state and confirm what the package exposes, and the Acceptance is not theirs. */
-export const PACKAGE_STAGE_NAMES: readonly TicketStageName[] = ['package-build', 'package-review'];
-
-function crossingStageNameOf(subject: Pick<CustomsSubject, 'crossingStage'>): TicketStageName | null {
-  return subject.crossingStage?.stageName ?? null;
-}
-
-function isAPackageStage(stageName: TicketStageName | null): boolean {
-  return stageName !== null && PACKAGE_STAGE_NAMES.includes(stageName);
-}
-
-function inAPackageStage(subject: Pick<CustomsSubject, 'crossingStage'>): boolean {
-  return isAPackageStage(crossingStageNameOf(subject));
 }
 
 function refused(reason: VerificationRefusalReason, facts: readonly string[] = []): CheckVerdict {
@@ -140,22 +114,9 @@ function pathsTheBranchChangedPast(subject: RangeSubject, target: string): strin
   return [...new Set([...pathsOfOwnCommits, ...pathsAgainstTarget.filter((path) => pathsAgainstTheMainTip.includes(path))])];
 }
 
-/**
- * The paths the branch changed itself past `target`, as the scope check judges a branch from its start: what the crossing after stage 1
- * sorts by owner. `null` when git cannot tell.
- */
-function pathsTheBranchChangedPastTargetOf(worktreePath: string, startCommit: string, target: string): string[] | null {
-  return pathsTheBranchChangedPast({ worktreePath, startCommit }, target);
-}
-
 export const CustomsReadings = Object.freeze({
   protectedFormOf,
   projectPrefixOf,
-  entityHomesOf,
-  protectedHomeFoldersOf,
-  crossingStageNameOf,
-  isAPackageStage,
-  inAPackageStage,
   refused,
   worktreeGitRun,
   worktreeCommitOf,
@@ -168,5 +129,4 @@ export const CustomsReadings = Object.freeze({
   reportFieldOf,
   reportListOf,
   pathsTheBranchChangedPast,
-  pathsTheBranchChangedPastTargetOf,
 });

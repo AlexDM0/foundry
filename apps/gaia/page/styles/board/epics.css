@@ -150,7 +150,3 @@
 .board-track-tickets-merge { margin-left: 8px; font-family: var(--font-mono); color: var(--ink-muted); }
 .board-track-tickets-gate-set { font-family: var(--font-mono); color: var(--ink-muted); }
 .board-track-tickets tr[data-gate-set="current"] .board-track-tickets-gate-set { color: var(--ink); }
-.board-track-gates { display: flex; flex-direction: column; gap: 4px; margin: 0; }
-.board-track-gates-phase { display: flex; gap: 10px; font-size: var(--fs-small); }
-.board-track-gates-phase dt { width: 60px; font-weight: 600; color: var(--ink-4); }
-.board-track-gates-phase dd { margin: 0; font-family: var(--font-mono); color: var(--ink); }

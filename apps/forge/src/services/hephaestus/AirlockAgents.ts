@@ -1,20 +1,18 @@
 /**
- * The merge agents of a slot: the ticket's last worker resumed for a conflict or a red merged tree, a part's worker of a crossing ticket's
- * conflict, and the conflict re-reviewers, each launched, budgeted and settled by its report.
+ * The merge agents of a slot: the ticket's last worker resumed for a conflict or a red merged tree, and the conflict re-reviewer, each
+ * launched, budgeted and settled by its report.
  */
-import type { KeptAirlockFacts }                                         from '../../adapters/airlock-facts/AirlockFactsIngestion.ts';
 import type { Job }                                                      from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                                                    from '../../domain/tracker-model/Board.ts';
 import { HANDOFF_RED_INTERRUPTION }                                      from '../../domain/tracker-model/constants/JobStates.ts';
 import { RED_HANDOFF_RESUME_CALL_BUDGET }                                from '../../shared/constants/HephaestusLimits.ts';
-import { MergeRun, type CrossingLanding }                                from '../lifecycle/MergeRun.ts';
+import { MergeRun }                                                      from '../lifecycle/MergeRun.ts';
 import type { AirlockAgentScope }                                        from './@types/AirlockAgentScope.ts';
 import type { AirlockAgents, AirlockRed, AirlockSlots }                  from './@types/AirlockParts.ts';
 import type { AirlockHold, AirlocksContext }                             from './@types/Airlocks.ts';
 import { AirlockAgentHistory }                                           from './AirlockAgentHistory.ts';
 import { AirlockReadings }                                               from './AirlockReadings.ts';
 import { RedHandoff }                                                    from './RedHandoff.ts';
-import { UnreadableJobFileIncident }                                     from './UnreadableJobFileIncident.ts';
 import { MERGE_REFUSED_CAUSES, REQUEUE_CAUSES, RED_RESUMES_SPENT_CAUSE } from './constants/AirlockCauses.ts';
 
 function reportFieldOf(report: unknown, field: string): unknown {
@@ -38,7 +36,6 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
       parentJobId: job.id,
       attempt,
       target:      AirlockReadings.slotOf(job).target,
-      ...AirlockAgentHistory.entityAndStageOf(scope),
     }, hold.at);
   }
 
@@ -57,13 +54,11 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
     }
     // The merge job's folder keeps the newest red handoff for an agent launched into the Airlock, a fresh one included.
     const folders = [context.jobFolderOf(job), ...agent === undefined ? [] : [context.jobFolderOf(agent)]];
-    // On a track the red gate may be one only the proto-track's set defines; the main line always runs the board's.
-    const gatesPipeline = AirlockReadings.slotOf(job).target === context.mainLine ? hold.board.pipeline() : hold.board.lineGatePipelineOf(AirlockReadings.ticketIdOf(job));
     for (const folder of folders) {
       RedHandoff.writeRedHandoff(folder, {
         kind:                'gate',
         name:                red.step,
-        command:             AirlockReadings.redGateOf(gatesPipeline, red.entity, red.step)?.run ?? null,
+        command:             AirlockReadings.redGateOf(hold.board.pipeline(), red.step)?.run ?? null,
         fixCommand:          null,
         commit:              MergeRun.headOf(red.worktree) ?? '',
         exitCode:            null,
@@ -98,7 +93,7 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
         hold, job, ending.attempt,
         ending.role === null
           ? AirlockAgentHistory.homeWorkerScopeOf(hold.board, AirlockReadings.ticketIdOf(job))
-          : { role: ending.role, ...AirlockAgentHistory.entityAndStageOf(ending) },
+          : { role: ending.role },
       ));
       return true;
     }
@@ -135,22 +130,7 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
     // An empty path names no file, and the kept facts refuse one.
     const resolvedFileList = Array.isArray(resolvedFiles) ? resolvedFiles.map(String).filter((path) => path !== '') : [];
     const isResolving = AirlockReadings.slotOf(job).phase === 'resolving';
-    const kept = isResolving ? context.keptAirlockFactsOf(job) : null;
-    if (kept?.verdict === 'unreadable') {
-      // The resolution is not settled on facts that cannot be read: the merge job waits on its incident.
-      await context.hold((hold) => UnreadableJobFileIncident.openOnce(hold.board, kept.unreadableFile, hold.at));
-      return true;
-    }
-    const keptFacts = kept?.verdict === 'kept' ? kept.facts : null;
-    const landing = isResolving ? await context.hold((hold) => AirlockReadings.crossingLandingOf(hold.board, AirlockReadings.ticketIdOf(job))) : null;
-    // Only a crossing ticket's conflict is split by owner, so only its resolution asks git whether the merge was left open.
-    if (landing !== null && MergeRun.mergeIsInProgress(worktree)) return handOnTheOpenMerge(job, agent, landing, resolvedFileList, notes, keptFacts);
-    // The files the workers before this one resolved, on a crossing ticket's conflict split by owner; none for every other merge.
-    const filesResolvedBefore = keptFacts?.filesResolvedBefore ?? [];
-    if (
-      isResolving &&
-      !MergeRun.resolutionIsSound(worktree, MergeRun.sidesOf(AirlockReadings.slotOf(job)), [...filesResolvedBefore, ...resolvedFileList], context.agentNaming)
-    ) {
+    if (isResolving && !MergeRun.resolutionIsSound(worktree, MergeRun.sidesOf(AirlockReadings.slotOf(job)), resolvedFileList, context.agentNaming)) {
       await refuseMerge(job, MERGE_REFUSED_CAUSES.unresolved, notes);
       return true;
     }
@@ -158,9 +138,9 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
     const reReview = isResolving ? await context.hold((hold) => hold.board.pipeline()?.airlock?.reReview ?? null) : null;
     // Fail closed: a resolution whose size git cannot tell is re-reviewed.
     const resolutionLines = reReview === null ? null : context.resolutionLinesOf(worktree);
-    const homeNeedsAReReview = reReview !== null && (resolutionLines === null || resolutionLines > reReview.thresholdLines);
+    const resolutionNeedsAReReview = reReview !== null && (resolutionLines === null || resolutionLines > reReview.thresholdLines);
     await context.hold((hold) => {
-      const reReviewer = isResolving ? AirlockAgentHistory.nextConflictReReviewerOf(hold.board, job, homeNeedsAReReview) : null;
+      const reReviewer = isResolving ? AirlockAgentHistory.nextConflictReReviewerOf(hold.board, job, resolutionNeedsAReReview) : null;
       if (reReviewer !== null) {
         hold.board.endJob(agent.id, { outcome: 'resolved', commit: MergeRun.headOf(worktree) ?? '' }, hold.at);
         launchAirlockAgent(hold, job, 1, reReviewer);
@@ -169,31 +149,6 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
       }
       hold.board.moveJob(agent.id, 'gating', hold.at);
       setPhase(hold, job, 'gating');
-    });
-    return true;
-  }
-
-  /**
-   * A worker that left the merge open hands it on: the files of its own part and of the parts before it resolved, whatever its report
-   * lists, and the rest still unmerged, the next part's worker is launched in the same worktree, the home's last, which commits the one
-   * merge. Anything else refuses the merge, so a worker that hands on its own part unresolved is never launched again on it.
-   */
-  async function handOnTheOpenMerge(
-    job: Readonly<Job>, agent: Readonly<Job>, landing: Readonly<CrossingLanding>, resolvedFiles: readonly string[], notes: string, keptFacts: KeptAirlockFacts | null
-  ): Promise<boolean> {
-    const sides = MergeRun.sidesOf(AirlockReadings.slotOf(job));
-    const ownPartFiles = keptFacts?.conflictedFiles ?? [];
-    const filesResolvedBefore = [...new Set([...keptFacts?.filesResolvedBefore ?? [], ...ownPartFiles, ...resolvedFiles])];
-    const verdict = ownPartFiles.length === 0 ? { verdict: 'unresolved' } as const : MergeRun.openMergeVerdictOf(slotWorktreeOf(job), sides, filesResolvedBefore);
-    if (verdict.verdict === 'unresolved') {
-      await refuseMerge(job, MERGE_REFUSED_CAUSES.unresolved, notes);
-      return true;
-    }
-    await context.hold((hold) => {
-      const part = MergeRun.firstConflictPartOf(landing, verdict.remainingFiles) ?? { packageEntity: null, files: verdict.remainingFiles, leavesTheMergeOpen: false };
-      hold.board.endJob(agent.id, { outcome: 'resolved', commit: sides.startTip }, hold.at);
-      context.keepAirlockFacts(job, AirlockAgentHistory.conflictPartFactsOf(part, filesResolvedBefore));
-      launchAirlockAgent(hold, job, 1, AirlockAgentHistory.conflictPartScopeOf(part, AirlockAgentHistory.homeWorkerScopeOf(hold.board, AirlockReadings.ticketIdOf(job))));
     });
     return true;
   }

@@ -194,9 +194,7 @@ describe('change markers', () => {
   });
 
   test('a gate pill carries the cache mark of its gate\'s newest run in the step\'s phase, and none from another phase or a proto-track', () => {
-    const markOf = (phase: BoardGatePhase, cacheReport: BoardGateCacheMarkDocument['cacheReport']): BoardGateCacheMarkDocument => ({
-      entity: null, track: null, gateName: 'typecheck', phase, cacheReport
-    });
+    const markOf = (phase: BoardGatePhase, cacheReport: BoardGateCacheMarkDocument['cacheReport']): BoardGateCacheMarkDocument => ({ gateName: 'typecheck', phase, cacheReport });
     const pillsOf = (gateCacheMarks: readonly BoardGateCacheMarkDocument[]) => PipelineFlowModel.nodeViewsOf(flowOf('A2'), WORDING, gateCacheMarks)
       .find((view) => view.nodeId === 'gates-build')?.gatePills[0]?.text;
 
@@ -205,9 +203,8 @@ describe('change markers', () => {
       pillsOf([markOf('build', 'partial')]),
       pillsOf([markOf('build', 'miss')]),
       pillsOf([markOf('merge', 'hit')]),
-      pillsOf([{ ...markOf('build', 'hit'), track: 'example-track' }]),
       pillsOf([]),
-    ]).toEqual(['typecheck · cached', 'typecheck · partly cached', 'typecheck', 'typecheck', 'typecheck', 'typecheck']);
+    ]).toEqual(['typecheck · cached', 'typecheck · partly cached', 'typecheck', 'typecheck', 'typecheck']);
   });
 
   test('a changed switch says the way it turned; a new or removed step says its word', () => {
@@ -260,12 +257,11 @@ describe('add cards', () => {
 
   test('a draft edit command names the record and the revision', () => {
     expect(PipelineFlowModel.draftEditCommandOf({ setupId: 'S2', draftRevision: 7 }, [{ target: 'approval', approval: 'tickets', value: false }])).toEqual({
-      boardCommandVersion: 3,
+      boardCommandVersion: 4,
       kind:                'pipeline-draft-edit',
       setupId:             'S2',
       draftRevision:       7,
       edits:               [{ target: 'approval', approval: 'tickets', value: false }],
-      isACopy:             false,
     });
   });
 });

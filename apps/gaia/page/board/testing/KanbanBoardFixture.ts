@@ -2,14 +2,13 @@
  * Small synthetic boards in the page's board contract for the Kanban's view-model specs and its DOM specs: each ticket with the facts a forge
  * serves for its status and priority, its rows, its page facts and the open decisions in the served answering order. Test-only.
  */
-import type { BoardDecisionDocument }                              from '../../@types/board/BoardDecisionDocuments.ts';
-import type { BoardDocument }                                      from '../../@types/board/BoardDocument.ts';
-import type { BoardPipelineEntityDocument }                        from '../../@types/board/BoardPipelineDocuments.ts';
-import type { BoardFilingDraftDocument, BoardTaskDocument }        from '../../@types/board/BoardTicketDocuments.ts';
-import type { BoardTicketDocument, BoardTicketStageFactsDocument } from '../../@types/board/BoardTicketDocuments.ts';
-import type { BoardDisplayState, BoardTicketStatus }               from '../../@types/board/BoardVocabulary.ts';
-import { TimeUtil }                                                from '../utils/TimeUtil.ts';
-import type { KanbanSurroundings }                                 from '../views/kanban/KanbanModel.ts';
+import type { BoardDecisionDocument }                       from '../../@types/board/BoardDecisionDocuments.ts';
+import type { BoardDocument }                               from '../../@types/board/BoardDocument.ts';
+import type { BoardFilingDraftDocument, BoardTaskDocument } from '../../@types/board/BoardTicketDocuments.ts';
+import type { BoardTicketDocument }                         from '../../@types/board/BoardTicketDocuments.ts';
+import type { BoardDisplayState, BoardTicketStatus }        from '../../@types/board/BoardVocabulary.ts';
+import { TimeUtil }                                         from '../utils/TimeUtil.ts';
+import type { KanbanSurroundings }                          from '../views/kanban/KanbanModel.ts';
 import {
   boardStateFixture,
   exampleAskingDecision,
@@ -17,8 +16,7 @@ import {
   exampleTicket as exampleBoardTicket,
   ticketCountByStatusOf
 } from './BoardStateFixture.ts';
-import { EXAMPLE_BOARD_LIMITS }           from './PageLimitsFixture.ts';
-import { exampleEntity, examplePipeline } from './PipelineFixture.ts';
+import { EXAMPLE_BOARD_LIMITS } from './PageLimitsFixture.ts';
 
 /** Every example ticket was filed at this moment unless a spec says otherwise. */
 export const EXAMPLE_FILED_STAMP = '2026-10-01T09:00:00+02:00';
@@ -87,12 +85,6 @@ export interface ExampleBoardFields {
   readonly decisions?:                 readonly ExampleDecision[];
   /** The served answering order; the decisions' own order when not given. */
   readonly openDecisionIds?:           readonly string[];
-  /** The applied pipeline's entities: given, the board is in monorepo mode; absent, it has no readable pipeline at all. */
-  readonly entities?:                  Readonly<Record<string, Pick<BoardPipelineEntityDocument, 'kind'>>>;
-  /** Each ticket's entity in the served page facts. */
-  readonly entityById?:                Readonly<Record<string, string>>;
-  /** Each crossing ticket's stage in the served page facts. */
-  readonly stageById?:                 Readonly<Record<string, BoardTicketStageFactsDocument>>;
 }
 
 /** A waiting filing draft with two open questions. */
@@ -112,20 +104,6 @@ function exampleRow(id: number, ticketId: string, row: Partial<BoardTaskDocument
   return exampleTask({
     name: `#${ticketId}`, status: 'in-progress', ticket: ticketId, ...row, id,
   });
-}
-
-function appliedPipelineOf(entities: ExampleBoardFields['entities']): BoardDocument['pipeline']['applied'] {
-  if (entities === undefined) return { readingVerdict: 'absent' };
-  const fullEntities = Object.fromEntries(Object.entries(entities).map(([key, entity]) => [key, exampleEntity(entity.kind, [`${key}/`])]));
-  return {
-    readingVerdict:  'readable',
-    pipeline:        examplePipeline({ entities: fullEntities }),
-    contentHash:     'example-hash',
-    fileText:        '',
-    application:     null,
-    entityPipelines: {},
-    trackLevels:     [],
-  };
 }
 
 export function exampleBoard(fields: ExampleBoardFields): BoardDocument {
@@ -151,7 +129,7 @@ export function exampleBoard(fields: ExampleBoardFields): BoardDocument {
   return boardStateFixture({
     decisions,
     openDecisionIds: fields.openDecisionIds ?? decisions.map((decision) => decision.id),
-    pipeline:        { ...board.pipeline, applied: appliedPipelineOf(fields.entities) },
+    pipeline:        { ...board.pipeline, applied: { readingVerdict: 'absent' } },
     page:            {
       ...board.page,
       progress: { ...board.page.progress, tasks },
@@ -168,8 +146,6 @@ export function exampleBoard(fields: ExampleBoardFields): BoardDocument {
             reviewBarPositions: reviewRows.flatMap((row, index) => (row.ticketId === ticket.id ? [ownRows.length + index] : [])),
             displayState:       displayStateOf(ticket),
             waitingOnTicketIds: fields.waitingOn?.[ticket.id] ?? [],
-            entity:             fields.entityById?.[ticket.id] ?? null,
-            stage:              fields.stageById?.[ticket.id] ?? null,
           };
         }),
         epics: [

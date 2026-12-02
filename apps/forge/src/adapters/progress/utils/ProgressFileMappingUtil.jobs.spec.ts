@@ -171,7 +171,7 @@ test('a job with option notes is written back byte for byte, and one whose notes
   expect(Object.hasOwn(ProgressFileMappingUtil.storedDocumentOf(read).jobs?.[0] ?? {}, 'pendingOptionNotes')).toBe(false);
 });
 
-function storedTextWithBuildJob(entityAndStage: Readonly<Record<string, unknown>>): string {
+function storedTextWithBuildJob(retiredKeys: Readonly<Record<string, unknown>>): string {
   const progress = emptyProgress();
   return JsonTextUtil.storedFileTextOf({
     version:    3,
@@ -194,33 +194,16 @@ function storedTextWithBuildJob(entityAndStage: Readonly<Record<string, unknown>
       eventCursor:        { instance: 1, sequence: 0 },
       answeredRequestIds: [],
       crashResumes:       0,
-      ...entityAndStage,
+      ...retiredKeys,
     }],
     tasks: [],
   });
 }
 
-test('a job without an entity or a stage is written back byte for byte with neither key', () => {
-  const text   = storedTextWithBuildJob({});
-  const stored = ProgressFileMappingUtil.storedDocumentOf(ProgressFileMappingUtil.progressOf(storedDocumentOf(text)));
+test('a job an earlier build stored with an entity and a stage reads, both kept as unknown keys and written back byte for byte', () => {
+  const text    = storedTextWithBuildJob({ entity: 'design-system', stage: 2 });
+  const reading = ProgressFileValidationUtil.readingOf(JSON.parse(text));
+  const stored  = ProgressFileMappingUtil.storedDocumentOf(ProgressFileMappingUtil.progressOf(storedDocumentOf(text)));
+  expect(reading.verdict).not.toBe('unreadable');
   expect(JsonTextUtil.storedFileTextOf(stored)).toBe(text);
-  expect(Object.hasOwn(stored.jobs?.[0] ?? {}, 'entity')).toBe(false);
-  expect(Object.hasOwn(stored.jobs?.[0] ?? {}, 'stage')).toBe(false);
-});
-
-test('a job with an entity and a stage reads them back and is written back byte for byte', () => {
-  const text       = storedTextWithBuildJob({ entity: 'design-system', stage: 2 });
-  const read       = ProgressFileMappingUtil.progressOf(storedDocumentOf(text));
-  const [readJob]  = read.jobs ?? [];
-  expect(readJob?.entity).toBe('design-system');
-  expect(readJob?.stage).toBe(2);
-  expect(JsonTextUtil.storedFileTextOf(ProgressFileMappingUtil.storedDocumentOf(read))).toBe(text);
-});
-
-test('a job with a blank entity or a stage below one is refused, naming the field', () => {
-  for (const [entityAndStage, field] of [[{ entity: ' ' }, 'jobs[0].entity'], [{ stage: 0 }, 'jobs[0].stage'], [{ stage: 1.5 }, 'jobs[0].stage']] as const) {
-    const reading = ProgressFileValidationUtil.readingOf(JSON.parse(storedTextWithBuildJob(entityAndStage)));
-    expect(reading.verdict).toBe('unreadable');
-    expect(reading.verdict === 'unreadable' ? ProgressFileProblemWording.sentenceOf(reading.problem) : '').toContain(field);
-  }
 });

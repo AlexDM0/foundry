@@ -787,7 +787,7 @@
       "kind": "guard-cannot-start",
       "jobId": "J3",
       "ticketId": "003",
-      "guard": "stage-edits",
+      "guard": "network",
       "reason": {
         "kind": "command-refused",
         "part": "runtime",
@@ -796,7 +796,7 @@
         "repositoryRoot": "/example/repository"
       }
     },
-    "details": "The stage edit guard of job J3 (#003) cannot start, so its file edits are denied: the Bun runtime bun is not an absolute path to a file."
+    "details": "The network guard of job J3 (#003) cannot start, so its shell commands and web fetches are denied: the Bun runtime bun is not an absolute path to a file."
   },
   {
     "case": "guard cannot start, runtime inside the repository",

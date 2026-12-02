@@ -33,5 +33,4 @@ export type TicketFileProblem =
   | TicketValueProblem<'names-a-non-ticket-number'>
   | TicketValueProblem<'names-a-non-epic-key'>
   | TicketValueProblem<'names-a-non-public-domain'>
-  | StoredFileProblem<'entity-blank'> & { readonly field: string }
   | TicketValueProblem<'content-hash-malformed'>;

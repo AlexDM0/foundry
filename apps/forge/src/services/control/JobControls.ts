@@ -45,7 +45,7 @@ function closeIntake(command: ControlCommandOf<'intake-close'>, change: BoardTra
   if (command.jobId === undefined) throw new OperationRefusal('refused', { kind: 'intake-close-without-job' });
   const route = TicketWritingUtil.routeOf(change.board.pipeline());
   const readinessGapsOf = route === 'spec-then-plan' ? intakeGapsOf : TicketAcceptanceUtil.readinessGapsOf;
-  return change.board.closeIntake(command.jobId, command.proposedDraftSets, readinessGapsOf, change.at, TicketAcceptanceUtil.workFilesOf, route);
+  return change.board.closeIntake(command.jobId, command.proposedDraftSets, readinessGapsOf, change.at, route);
 }
 
 function titleIntake(command: ControlCommandOf<'intake-title'>, change: BoardTransaction) {
@@ -57,13 +57,6 @@ function titleIntake(command: ControlCommandOf<'intake-title'>, change: BoardTra
 function noteQuestionOptions(command: ControlCommandOf<'question-options'>, change: BoardTransaction) {
   if (command.jobId === undefined) throw new OperationRefusal('refused', { kind: 'question-options-without-job' });
   return change.board.noteQuestionOptions(command.jobId, { question: command.question, options: command.options });
-}
-
-/** Recorded only: Hephaestus files the need as its entity's ticket. The body is read as `ticket ready` reads a draft's. */
-function declareNeed(command: ControlCommandOf<'need-declare'>, change: BoardTransaction) {
-  if (command.jobId === undefined) throw new OperationRefusal('refused', { kind: 'need-declare-without-job' });
-  const declaration = { entity: command.entity, title: command.title, body: command.bodyText };
-  return change.board.declareNeed(command.jobId, declaration, TicketAcceptanceUtil.readinessGapsOf);
 }
 
 function freshAgent(command: ControlCommandOf<'job-fresh'>, change: BoardTransaction) {
@@ -92,5 +85,4 @@ export const JOB_CONTROLS = {
   'intake-close':          closeIntake,
   'intake-title':          titleIntake,
   'question-options':      noteQuestionOptions,
-  'need-declare':          declareNeed,
 } as const;

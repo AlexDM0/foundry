@@ -142,7 +142,6 @@ export function exampleTicketsBoard(fields: ExampleTicketsBoardFields): BoardDoc
           reviewBarPositions: [],
           displayState:       fields.displayStates?.[ticket.id] ?? ticket.status,
           waitingOnTicketIds: fields.waitingOn?.[ticket.id] ?? [],
-          entity:             null,
           stage:              null,
         })),
         epics:  (fields.epics ?? EXAMPLE_TICKETS_EPICS).map((epic) => exampleEpicRollup(epic, fields.tickets)),

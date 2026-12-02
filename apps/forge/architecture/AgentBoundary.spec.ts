@@ -152,8 +152,6 @@ const ALLOWED_TESTING_LINES: Readonly<Record<string, string>> = {
     'Permanent: records, stamps or traps the real program.',
   'src/testing/BoundarySpecs.ts: vendor-name: { boundary: \'src/lib/claude-code/ClaudeCodeAdapter.ts\', specs: [GUARD_EMPTY_SEARCH_PATH_SPEC] },':
     'Permanent: records, stamps or traps the real program.',
-  'src/testing/EntityForgeFixture.ts: vendor-name: \'CLAUDE.md\':                                 \'# Example workspace instructions\\n\',':
-    'Permanent: a fixture plants the vendor\'s files the fake agent\'s adapter and Customs read.',
   'src/testing/InstalledSystemVersion.ts: vendor-name: /** `claude --version` prints `2.1.311 (Claude Code)`; the init line\'s `claude_code_version` is `2.1.311`. */':
     'Permanent: records, stamps or traps the real program.',
   'src/testing/InstalledSystemVersion.ts: vendor-name: const CLAUDE_VERSION_SUFFIX = / \\(Claude Code\\)$/u;':

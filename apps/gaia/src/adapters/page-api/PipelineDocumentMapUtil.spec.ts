@@ -20,10 +20,10 @@ describe('pipelineFactsOut', () => {
     expect(Object.fromEntries(pageLeavesOf(PipelineDocumentMapUtil.pipelineFactsOut(pipeline, markdownLeftAsWritten)))).toEqual(Object.fromEntries(modelLeavesOf(pipeline)));
   });
 
-  test('words no refusal itself: each entity refusal\'s text is the forge\'s sentence', async () => {
+  test('words no refusal itself: the Apply refusal\'s text is the forge\'s sentence', async () => {
     const { pipeline } = await recordedBoardModel();
     const { setup } = PipelineDocumentMapUtil.pipelineFactsOut(pipeline, markdownLeftAsWritten);
-    expect(setup?.entityRefusals.map(({ text }) => text)).toEqual(pipeline.setup?.entityRefusals.map(({ sentence }) => sentence));
+    expect(setup?.applyRefusal?.text).toBe(pipeline.setup?.applyRefusal?.sentence);
   });
 });
 

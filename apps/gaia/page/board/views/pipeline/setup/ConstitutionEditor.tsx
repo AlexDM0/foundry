@@ -12,19 +12,17 @@ export interface ConstitutionEditorProps {
   readonly annotations: readonly BoardSourceAnnotationDocument[];
   /** The agent is writing a draft: a caret blinks after the last line. */
   readonly drafting:    boolean;
-  /** The entity whose document it edits; absent in single mode. */
-  readonly entityKey?:  string | null;
 }
 
 export function ConstitutionEditor({
-  setupId, version, annotations, drafting, entityKey = null
+  setupId, version, annotations, drafting
 }: ConstitutionEditorProps) {
   const markerOf = useMemo(() => ConstitutionEditorModel.sourceTagsOf(annotations), [annotations]);
   return (
     <MarkdownEditor
       label="Constitution markdown"
       version={version}
-      saveCommandOf={(editorText) => ConstitutionEditorModel.saveCommandOf(setupId, editorText, entityKey)}
+      saveCommandOf={(editorText) => ConstitutionEditorModel.saveCommandOf(setupId, editorText)}
       markerOf={markerOf}
       markerListLabel="Sources the pipeline agent named"
       drafting={drafting}

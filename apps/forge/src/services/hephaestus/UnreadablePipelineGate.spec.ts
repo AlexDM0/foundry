@@ -15,7 +15,6 @@ import {
 import { UNREADABLE_PIPELINE_STEP, unreadablePipelineGateOf } from '../../adapters/gate-outcome/UnreadablePipelineGate.ts';
 import { LIVE_HOLDERS_LOCK_TAKER }                            from '../../testing/LockTakers.ts';
 import { createScratchDirectory, removeScratchDirectory }     from '../../testing/ScratchWorkspace.ts';
-import type { BoardStore }                                    from '../store/BoardStore.ts';
 import { createLocalFilesBoardStore }                         from '../store/LocalFilesBoardStore.ts';
 import { workspacePathsFor }                                  from '../tracker/Workspace.ts';
 
@@ -51,7 +50,7 @@ describe('a merged-tree gate run on a pipeline.json it cannot read', () => {
   });
 });
 
-describe('the merged-tree gate of a tracker in a folder whose stored pipeline holds entities', () => {
+describe('the merged-tree gate of a tracker whose stored pipeline holds entities', () => {
   let repositoryRoot = '';
 
   beforeEach(() => {
@@ -64,35 +63,30 @@ describe('the merged-tree gate of a tracker in a folder whose stored pipeline ho
     removeScratchDirectory(repositoryRoot);
   });
 
-  async function initialisedStoreIn(projectFolder: string): Promise<BoardStore> {
-    const workspace = workspacePathsFor(join(repositoryRoot, projectFolder));
+  test('answers the stored pipeline\'s step, as the pass\'s own write reads that pipeline as older', async () => {
+    const workspace = workspacePathsFor(repositoryRoot);
     mkdirSync(workspace.trackerDirectory, { recursive: true });
     const store = createLocalFilesBoardStore({ workspace, now: () => new Date(Date.parse(CHANGED_AT)), lockTaker: LIVE_HOLDERS_LOCK_TAKER });
-    await store.initialise({ project: 'Example Agency', startedAt: STARTED_AT, trackerId: `example-tracker-${projectFolder === '' ? 'root' : 'web'}` });
-    return store;
-  }
-
-  test('answers the stored pipeline\'s step, as the pass\'s own write reads that pipeline unreadable', async () => {
-    const atTheRoot = await initialisedStoreIn('');
-    const inAFolder = await initialisedStoreIn('apps/web');
-    await atTheRoot.transactions.transact({
-      at:     CHANGED_AT,
-      mutate: (transaction) => {
-        transaction.board.setNoGates(transaction.at).pipeline.entities = {
-          web: {
-            kind: 'app', home: ['/apps/web'], prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-          },
-        };
+    await store.initialise({ project: 'Example Agency', startedAt: STARTED_AT, trackerId: 'example-tracker-root' });
+    const pipelineWithEntities = {
+      version:  5,
+      prepare:  [],
+      gates:    [],
+      phases:   { build: [], review: [], merge: [] },
+      entities: {
+        web: {
+          kind: 'app', home: ['/apps/web'], prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
+        }
       },
+    };
+    writeFileSync(store.reads.locationOf({ record: 'pipeline' }), `${JSON.stringify(pipelineWithEntities, null, 2)}\n`);
+
+    const gate = unreadablePipelineGateOf(store.reads.readPipeline());
+    const openedOn = await store.transactions.transact({ at: CHANGED_AT, mutate: (transaction) => transaction.unreadablePipeline });
+
+    expect(gate).toEqual({
+      outcome: 'cannot-run', step: UNREADABLE_PIPELINE_STEP, output: 'older', stamp: null
     });
-    writeFileSync(inAFolder.reads.locationOf({ record: 'pipeline' }), atTheRoot.reads.storedPipelineText() ?? '');
-
-    const gate = unreadablePipelineGateOf(inAFolder.reads.readPipeline());
-    const openedOn = await inAFolder.transactions.transact({ at: CHANGED_AT, mutate: (transaction) => transaction.unreadablePipeline });
-
-    expect(gate).toMatchObject({ outcome: 'cannot-run', step: UNREADABLE_PIPELINE_STEP, stamp: null });
-    expect(gate?.output).toContain('(entities-in-a-folder)');
-    expect(openedOn.result).toMatchObject({ verdict: 'malformed', problem: { code: 'entities-in-a-folder', projectPrefix: 'apps/web' } });
-    expect(unreadablePipelineGateOf(atTheRoot.reads.readPipeline())).toBeNull();
+    expect(openedOn.result).toEqual({ verdict: 'older' });
   });
 });

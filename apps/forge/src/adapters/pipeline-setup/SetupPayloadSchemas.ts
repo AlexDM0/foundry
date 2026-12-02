@@ -5,9 +5,7 @@
 import { GATE_PHASES }      from '../../domain/tracker-model/@types/GatePhase.ts';
 import {
   type AgentStepSettings,
-  ENTITY_AGENT_ROLES,
   PIPELINE_AGENT_ROLES,
-  PIPELINE_ENTITY_KINDS,
   type PipelineAirlock,
   type PipelineApproval,
   type PipelineConstitution,
@@ -20,11 +18,8 @@ import {
 } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type {
   ConstitutionSetting,
-  EntityDraftEdit,
-  EntityDraftField,
   PipelineDraftEdit,
   PipelineDraftField,
-  PipelineEntityDefinition,
   PipelineStepsDraftEdit,
   ResearchFindingRecording,
   ResearchScript,
@@ -32,8 +27,7 @@ import type {
   SetupQuestionStep,
   SetupQuestionSubject,
   SourceAnnotation,
-  SummarisedDraftEdit,
-  TrackDraftEdit
+  SummarisedDraftEdit
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import {
   GATE_CANDIDACIES,
@@ -61,7 +55,6 @@ const SOURCE_KEYS = ['lineText', 'occurrence', 'kind', 'path'] as const;
 const PROPOSAL_KEYS = ['edits'] as const;
 const PROPOSED_EDIT_KEYS = ['field', 'value', 'summary'] as const;
 const READY_STEP_KEYS = ['step'] as const;
-const ENTITY_DEFINITION_KEYS = ['kind', 'home', 'summary'] as const;
 
 /** The keys of each typed edit, by its target; a key outside them is malformed. */
 const TYPED_EDIT_KEYS = {
@@ -76,14 +69,7 @@ const TYPED_EDIT_KEYS = {
   'tools':          ['target', 'value'],
   'approval':       ['target', 'approval', 'value'],
   'ticket-writing': ['target', 'value'],
-  'entity':         ['target', 'entityKey', 'value'],
-  'within-entity':  ['target', 'entityKey', 'edit'],
-  'within-track':   ['target', 'epicKey', 'edit'],
-  'whitelist':      ['target', 'value'],
-  'reach':          ['target', 'value'],
-  'depends-on':     ['target', 'value'],
-  'concurrency':    ['target', 'value'],
-} as const satisfies Readonly<Record<PipelineDraftEdit['target'] | EntityDraftEdit['target'], readonly string[]>>;
+} as const satisfies Readonly<Record<PipelineDraftEdit['target'], readonly string[]>>;
 
 type TypedEditTarget = keyof typeof TYPED_EDIT_KEYS;
 
@@ -247,15 +233,6 @@ function textListOrMalformed(value: unknown, path: string): string[] {
   return value;
 }
 
-/** A list of non-blank texts, as a whitelist, a reach or the keys an entity depends on, or `null` to remove it. */
-function textsOrNullAt(value: unknown, path: string): string[] | null {
-  if (value === null) return null;
-  const texts = textListOrMalformed(value, path);
-  const blankIndex = texts.findIndex((text) => text.trim() === '');
-  if (blankIndex !== -1) malformed(`${path}[${blankIndex}]`);
-  return texts;
-}
-
 const TOOL_KEYS = ['name', 'path'] as const;
 
 /** Each tool's name and path, or `null` to follow the pipeline's programs again. */
@@ -275,7 +252,7 @@ function definitionOrNullAt(value: unknown, path: string): object | null {
   return value;
 }
 
-/** The edit of what a pipeline and an entity both hold; null for a field that names something else. */
+/** The edit of the pipeline's steps; null for a field that names something else. */
 function stepsEditAt(field: string, value: unknown, valuePath: string): PipelineStepsDraftEdit | null {
   const [fieldKind = '', name = ''] = field.split(/:(.*)/su);
   if (fieldKind === 'phase-order' || fieldKind === 'prepare-order') {
@@ -288,34 +265,6 @@ function stepsEditAt(field: string, value: unknown, valuePath: string): Pipeline
   if (fieldKind === 'review') return { target: 'review', value: definitionOrNullAt(value, valuePath) as PipelineReview | null };
   if (fieldKind === 'constitution') return { target: 'constitution', value: definitionOrNullAt(value, valuePath) as PipelineConstitution | null };
   return null;
-}
-
-/** An entity's kind, home folders and optional summary, or `null` to remove the entity; whether the homes fit is the draft's validation. */
-function entityDefinitionAt(value: unknown, valuePath: string): PipelineEntityDefinition | null {
-  if (value === null) return null;
-  const record  = closedRecordAt(value, valuePath, ENTITY_DEFINITION_KEYS);
-  const home    = textListAt(record, valuePath, 'home');
-  const kind    = oneOf(PIPELINE_ENTITY_KINDS, record, valuePath, 'kind');
-  const summary = Object.hasOwn(record, 'summary') ? { summary: textAt(record, valuePath, 'summary') } : {};
-  return { kind, home, ...summary };
-}
-
-/** A field inside an entity: its steps, one of its own roles, a list of keys or paths, or a cap of at least one job. */
-function entityEditAt(field: EntityDraftField, value: unknown, valuePath: string): EntityDraftEdit {
-  const stepsEdit = stepsEditAt(field, value, valuePath);
-  if (stepsEdit !== null) return stepsEdit;
-  if (field === 'whitelist' || field === 'reach' || field === 'depends-on') {
-    const texts = textsOrNullAt(value, valuePath);
-    if (field === 'reach') return { target: 'reach', value: texts };
-    return field === 'whitelist' ? { target: 'whitelist', value: texts } : { target: 'depends-on', value: texts };
-  }
-  if (field === 'concurrency') {
-    if (value !== null && !(typeof value === 'number' && Number.isInteger(value) && value >= 1)) malformed(valuePath);
-    return { target: 'concurrency', value };
-  }
-  const role = ENTITY_AGENT_ROLES.find((candidate) => field === `role:${candidate}`);
-  if (role === undefined) malformed(valuePath);
-  return { target: 'role', role, value: definitionOrNullAt(value, valuePath) as AgentStepSettings | null };
 }
 
 /** One of the two routes, or `null` to remove the key, which reads as one ticket. */
@@ -344,19 +293,12 @@ function pipelineEditAt(field: PipelineDraftField, value: unknown, valuePath: st
 
 /**
  * The typed edit a field and its value name: a whole object or `null` for a definition, names for an order, a switch or `null` for an
- * approval, a list or a cap inside an entity. A definition is taken as sent, since the whole draft is validated once every edit is written.
+ * approval. A definition is taken as sent, since the whole draft is validated once every edit is written.
  */
 function draftEditAt(fieldEdit: PayloadRecord, path: string): PipelineDraftEdit {
   const { field, value } = fieldEdit;
   if (typeof field !== 'string' || !PipelineDraftEditUtil.fieldIsWellFormed(field)) malformed(`${path}.field`);
-  const valuePath  = `${path}.value`;
-  const trackScope = PipelineDraftEditUtil.trackScopeOf(field);
-  if (trackScope !== null) return { target: 'within-track', epicKey: trackScope.epicKey, edit: trackEditOf(stepsEditAt(trackScope.field, value, valuePath), valuePath) };
-  const scope     = PipelineDraftEditUtil.entityScopeOf(field);
-  if (scope === null) return pipelineEditAt(field, value, valuePath);
-  const { entityKey } = scope;
-  if (scope.field === null) return { target: 'entity', entityKey, value: entityDefinitionAt(value, valuePath) };
-  return { target: 'within-entity', entityKey, edit: entityEditAt(scope.field, value, valuePath) };
+  return pipelineEditAt(field, value, `${path}.value`);
 }
 
 /** A `{field, value}` at `edits[index]`, as `pipeline edit` writes it: a field outside the closed union is malformed. */
@@ -366,12 +308,6 @@ function draftEditReadingOf(fieldEdit: unknown, index: number): PayloadReading<P
     if (!JsonRecordUtil.valueIsAPlainObject(fieldEdit)) malformed(path);
     return draftEditAt(fieldEdit, path);
   });
-}
-
-/** A proto-track's set holds gates and phase orders alone, so any other steps edit inside it is malformed. */
-function trackEditOf(stepsEdit: PipelineStepsDraftEdit | null, path: string): TrackDraftEdit {
-  if (stepsEdit?.target === 'gate' || stepsEdit?.target === 'phase-order') return stepsEdit;
-  return malformed(path);
 }
 
 /** The typed edit at `path` with its target's keys alone; a target outside the union is malformed. */
@@ -389,7 +325,7 @@ function namesAt(record: PayloadRecord, path: string): string[] {
   return textListOrMalformed(valueAt(record, 'names'), fieldPathOf(path, 'names'));
 }
 
-/** What a pipeline and an entity both hold, addressed by its target; null for any other target. */
+/** The pipeline's steps, addressed by its target; null for any other target. */
 function typedStepsEditAt(record: PayloadRecord, target: TypedEditTarget, path: string): PipelineStepsDraftEdit | null {
   const valuePath = fieldPathOf(path, 'value');
   const value     = valueAt(record, 'value');
@@ -408,28 +344,6 @@ function typedStepsEditAt(record: PayloadRecord, target: TypedEditTarget, path: 
       return { target, value: definitionOrNullAt(value, valuePath) as PipelineConstitution | null };
     default:
       return null;
-  }
-}
-
-/** An edit inside one entity: its steps, one of its own roles, a list of keys or paths, or a cap of at least one job. */
-function typedEntityEditAt(value: unknown, path: string): EntityDraftEdit {
-  const { record, target } = typedEditRecordAt(value, path);
-  const stepsEdit = typedStepsEditAt(record, target, path);
-  if (stepsEdit !== null) return stepsEdit;
-  const valuePath = fieldPathOf(path, 'value');
-  const editValue = valueAt(record, 'value');
-  switch (target) {
-    case 'whitelist':
-    case 'reach':
-    case 'depends-on':
-      return { target, value: textsOrNullAt(editValue, valuePath) };
-    case 'concurrency':
-      if (editValue !== null && !(typeof editValue === 'number' && Number.isInteger(editValue) && editValue >= 1)) malformed(valuePath);
-      return { target, value: editValue };
-    case 'role':
-      return { target, role: oneOf(ENTITY_AGENT_ROLES, record, path, 'role'), value: definitionOrNullAt(editValue, valuePath) as AgentStepSettings | null };
-    default:
-      return malformed(fieldPathOf(path, 'target'));
   }
 }
 
@@ -457,15 +371,6 @@ function typedDraftEditReadingOf(edit: unknown, index: number): PayloadReading<P
         return { target, approval: oneOf(PIPELINE_APPROVALS, record, path, 'approval'), value };
       case 'ticket-writing':
         return { target, value: ticketWritingRouteOrNullAt(value, valuePath) };
-      case 'entity':
-        return { target, entityKey: textAt(record, path, 'entityKey'), value: entityDefinitionAt(value, valuePath) };
-      case 'within-entity':
-        return { target, entityKey: textAt(record, path, 'entityKey'), edit: typedEntityEditAt(valueAt(record, 'edit'), fieldPathOf(path, 'edit')) };
-      case 'within-track': {
-        const editPath = fieldPathOf(path, 'edit');
-        const inner    = typedEditRecordAt(valueAt(record, 'edit'), editPath);
-        return { target, epicKey: textAt(record, path, 'epicKey'), edit: trackEditOf(typedStepsEditAt(inner.record, inner.target, editPath), fieldPathOf(editPath, 'target')) };
-      }
       default:
         return malformed(fieldPathOf(path, 'target'));
     }
@@ -485,7 +390,7 @@ function proposalReadingOf(payload: unknown): PayloadReading<SummarisedDraftEdit
   });
 }
 
-/** Only a step the agent works on: research, entities, constitution or design. */
+/** Only a step the agent works on: research, constitution or design. */
 function readyStepReadingOf(payload: unknown): PayloadReading<SetupQuestionStep> {
   return readingOf(() => oneOf(SETUP_QUESTION_STEPS, closedRecordAt(payload, '', READY_STEP_KEYS), '', 'step'));
 }

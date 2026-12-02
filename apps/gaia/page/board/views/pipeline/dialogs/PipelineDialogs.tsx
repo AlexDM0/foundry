@@ -2,20 +2,17 @@
  * The dialog an open request names: an agent, review, merge or gate dialog, or the open question a node waits on. Its Saves go to the open
  * setup record, and on a live board the first opens an update; a dialog closes once its edits apply and shows the refusal when they do not.
  */
-import type { BoardFlowNodeDocument, BoardPipelineFlowDocument, BoardSetupRecordDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
-import { BOARD_GATE_PHASES, type BoardGatePhase, type BoardPipelineNodeMark }              from '../../../../@types/board/BoardVocabulary.ts';
-import type { ProfileLogFollower }                                                         from '../../../@types/BoardServices.ts';
-import { useBoardHrefOf }                                                                  from '../../../shared/routing/BoardRouteLinks.ts';
-import type { PipelineViewFacts }                                                          from '../PipelineViewModel.ts';
-import { PipelineViewModel }                                                               from '../PipelineViewModel.ts';
-import { PipelineAgentPanelModel }                                                         from '../agent-panel/PipelineAgentPanelModel.ts';
-import { ConstitutionStateTagModel, type ConstitutionState }                               from '../entities/ConstitutionStateTagModel.ts';
-import { entityKeyOfScope, useMonorepoLevelScope, type MonorepoLevelScope }                from '../entities/MonorepoLevelContext.ts';
-import { PipelineLevelModel }                                                              from '../entities/PipelineLevelModel.ts';
-import { usePipelineFlowEditSender }                                                       from '../flow/PipelineFlowEditSender.ts';
-import type { FlowOpenRequest }                                                            from '../flow/PipelineFlowModel.ts';
-import { PipelineFlowModel }                                                               from '../flow/PipelineFlowModel.ts';
-import type { GatesOpenRequest }                                                           from '../gates/GatesAreaModel.ts';
+import type { BoardFlowNodeDocument, BoardPipelineFlowDocument }              from '../../../../@types/board/BoardPipelineDocuments.ts';
+import { BOARD_GATE_PHASES, type BoardGatePhase, type BoardPipelineNodeMark } from '../../../../@types/board/BoardVocabulary.ts';
+import type { ProfileLogFollower }                                            from '../../../@types/BoardServices.ts';
+import { useBoardHrefOf }                                                     from '../../../shared/routing/BoardRouteLinks.ts';
+import type { PipelineViewFacts }                                             from '../PipelineViewModel.ts';
+import { PipelineViewModel }                                                  from '../PipelineViewModel.ts';
+import { PipelineAgentPanelModel }                                            from '../agent-panel/PipelineAgentPanelModel.ts';
+import { usePipelineFlowEditSender }                                          from '../flow/PipelineFlowEditSender.ts';
+import type { FlowOpenRequest }                                               from '../flow/PipelineFlowModel.ts';
+import { PipelineFlowModel }                                                  from '../flow/PipelineFlowModel.ts';
+import type { GatesOpenRequest }                                              from '../gates/GatesAreaModel.ts';
 
 import { AgentStepDialog }                from './AgentStepDialog.tsx';
 import { AgentStepDialogModel }           from './AgentStepDialogModel.ts';
@@ -23,7 +20,6 @@ import { GateDialog }                     from './GateDialog.tsx';
 import type { GateDialogSubject }         from './GateDialogModel.ts';
 import { InstructionsEditorModel }        from './InstructionsEditorModel.ts';
 import { MergeStepDialog }                from './MergeStepDialog.tsx';
-import { MergeStepDialogModel }           from './MergeStepDialogModel.ts';
 import { NodeQuestionDialog }             from './NodeQuestionDialog.tsx';
 import { usePipelineAgentQuestionSender } from './PipelineAgentQuestionSender.ts';
 import { ReviewStepDialog }               from './ReviewStepDialog.tsx';
@@ -76,15 +72,6 @@ function conflictReReviewAfter(nodes: readonly BoardFlowNodeDocument[], mergeNod
   return (nextMerge === -1 ? after : after.slice(0, nextMerge)).find((candidate) => candidate.role === 'conflictReReviewer') ?? null;
 }
 
-/** At an entity of the whole draft, the state of its constitution; `null` at the forge and in single mode. */
-function entityConstitutionStateOf(scope: MonorepoLevelScope | null, record: BoardSetupRecordDocument | null): ConstitutionState | null {
-  const entityKey = entityKeyOfScope(scope);
-  const entities = scope?.wholeDraft?.entities ?? {};
-  const entity = entityKey === null || !Object.hasOwn(entities, entityKey) ? undefined : entities[entityKey];
-  if (entityKey === null || entity === undefined) return null;
-  return ConstitutionStateTagModel.stateOf(record, entityKey, entity);
-}
-
 export function PipelineDialogs({
   facts, request, onClose, followLog
 }: PipelineDialogsProps) {
@@ -97,12 +84,7 @@ export function PipelineDialogs({
   const asker = usePipelineAgentQuestionSender(record?.agentJobId ?? null, onClose);
   const { choices } = facts.pipeline;
   const { limits } = facts;
-  const scope = useMonorepoLevelScope();
-  const constitution = InstructionsEditorModel.constitutionPlaceOf(
-    draft,
-    hrefOf(PipelineViewModel.constitutionRouteOf(record?.mode ?? null, scope?.level ?? null)),
-    entityConstitutionStateOf(scope, record),
-  );
+  const constitution = InstructionsEditorModel.constitutionPlaceOf(draft, hrefOf(PipelineViewModel.constitutionRouteOf(record?.mode ?? null)));
   if (request === null || flow === null) return null;
 
   // A dialog opened on another subject starts from a fresh form.
@@ -149,7 +131,6 @@ export function PipelineDialogs({
         editSender={editSender}
         asker={asker}
         onClose={onClose}
-        overEntities={scope !== null && PipelineLevelModel.isForgeLevel(scope.level)}
       />
     );
   }
@@ -185,8 +166,6 @@ export function PipelineDialogs({
       focusesReReview={focusesReReview}
       editSender={editSender}
       onClose={onClose}
-      levelPart={MergeStepDialogModel.levelPartOf(scope?.level ?? null)}
-      {...(scope?.level.kind === 'entity' ? { forgeLevelHref: scope.forgeLevelHref } : {})}
     />
   );
 }

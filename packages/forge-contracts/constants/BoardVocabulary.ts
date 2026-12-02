@@ -40,10 +40,6 @@ export const DISPLAY_STATES = [
 ] as const;
 export type DisplayState = (typeof DISPLAY_STATES)[number];
 
-/** The stages of a ticket that crosses into a whitelisted package, in the order a crossing first runs them. */
-export const TICKET_STAGES = ['build', 'package-build', 'package-review', 'adapt', 'review'] as const;
-export type TicketStageName = (typeof TICKET_STAGES)[number];
-
 /** `waiting` while any question is open, `researching` when none is and the draft is claimed, `resumable` when nobody holds it. */
 export const DRAFT_STATES = ['waiting', 'researching', 'resumable'] as const;
 export type DraftState = (typeof DRAFT_STATES)[number];
@@ -81,20 +77,6 @@ export const PIPELINE_AGENT_ROLES = [
   'assistant',
 ] as const;
 export type PipelineAgentRole = (typeof PIPELINE_AGENT_ROLES)[number];
-
-/** The roles set once for the whole forge, also when it holds entities. */
-export const FORGE_LEVEL_AGENT_ROLES = ['productOwner', 'specAgent', 'planAgent', 'pipelineAgent', 'assistant'] as const;
-export type ForgeLevelAgentRole = (typeof FORGE_LEVEL_AGENT_ROLES)[number];
-
-/** The roles an entity sets for its own tickets. */
-export type EntityAgentRole = Exclude<PipelineAgentRole, ForgeLevelAgentRole>;
-
-/** An app, a package, or the one root entity, which owns every path no other entity owns. */
-export const ENTITY_KINDS = ['app', 'package', 'root'] as const;
-export type EntityKind = (typeof ENTITY_KINDS)[number];
-
-/** An entity's stable name, which tickets, jobs and records carry in place of a path. */
-export type EntityKey = string;
 
 /** The efforts an agent runs at, lowest first; an effort's meter level is its position plus one. */
 export const AGENT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;

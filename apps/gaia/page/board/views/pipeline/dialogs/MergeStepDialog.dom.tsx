@@ -102,7 +102,6 @@ describe('the re-review after a conflict merge', () => {
         { target: 'airlock', value: { reReview: { thresholdLines: 750 } } },
         { target: 'role', role: 'conflictReReviewer', value: { model: 'sonnet', effort: 'high' } },
       ],
-      isACopy: false
     });
   });
 });

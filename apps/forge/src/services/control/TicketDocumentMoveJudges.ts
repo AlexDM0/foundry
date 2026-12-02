@@ -1,6 +1,6 @@
 /**
- * What the Board's document moves read through their caller: a body's readiness gaps and the files its Brief names, read from markdown,
- * and the words of the board's message that tells an agent its edit conflicted.
+ * What the Board's document moves read through their caller: a body's readiness gaps, read from markdown, and the words of the board's
+ * message that tells an agent its edit conflicted.
  */
 import { readFileSync } from 'node:fs';
 
@@ -23,7 +23,6 @@ function conflictNoticeOf(document: TicketDocumentKind, proposal: Readonly<Docum
 export function ticketDocumentMoveJudgesOf(document: TicketDocumentKind): DocumentMoveJudges {
   return {
     bodyGapsOf:       TicketAcceptanceUtil.readinessGapsOf,
-    workFilesOf:      TicketAcceptanceUtil.workFilesOf,
     conflictNoticeOf: (proposal) => conflictNoticeOf(document, proposal),
   };
 }

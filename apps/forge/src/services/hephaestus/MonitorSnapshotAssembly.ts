@@ -1,7 +1,7 @@
 /**
  * The `MonitorSnapshot` of `GET /api/monitor` and of each `monitor` event, from the same reading as Hephaestus's `BoardState`: the Waiting
  * on User list, notices, warnings and today's figures as the board document carries them, each job's live facts, the newest usage window and
- * log entries a person cares about; on a forge with entities only, its entities and each open ticket's and job's entity and stage.
+ * log entries a person cares about.
  */
 import type { BoardTarget } from 'forge-contracts/BoardReadingDocuments';
 
@@ -12,10 +12,7 @@ import type { Decision }                            from '../../domain/tracker-m
 import type { Incident }                            from '../../domain/tracker-model/@types/Incident.ts';
 import type { JobKind }                             from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord, LogRecordKind }            from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                            from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                               from '../../domain/tracker-model/Board.ts';
-import { SETTLED_TICKET_STATUSES }                  from '../../domain/tracker-model/constants/Statuses.ts';
-import { TicketStageUtil }                          from '../../domain/tracker-model/utils/TicketStageUtil.ts';
 import { LocalTimeUtil }                            from '../../lib/local-time/LocalTimeUtil.ts';
 import { SERVED_CONTRACT_VERSIONS }                 from '../../shared/constants/HephaestusApiContracts.ts';
 import type {
@@ -59,7 +56,7 @@ export interface MonitorMachineFacts {
 export interface MonitorSnapshotSource {
   state:      BoardState;
   project:    string;
-  board:      Pick<Board, 'concurrency' | 'readyTicketEntries' | 'ticketCountByStatus' | 'pipeline' | 'tickets' | 'ticketStageOf' | 'ticketDocumentRecordOf'>;
+  board:      Pick<Board, 'concurrency' | 'readyTicketEntries' | 'ticketCountByStatus' | 'pipeline' | 'tickets' | 'ticketDocumentRecordOf'>;
   logRecords: readonly LogRecord[];
   hephaestus: MonitorHephaestusFacts;
   /** Today is this moment's local calendar date; the moment is only shown, never compared. */
@@ -99,7 +96,6 @@ const ACTIVITY_CATEGORY_OF_KIND: Readonly<Record<LogRecordKind, ActivityCategory
   'ticket-grouped':                   null,
   'ticket-epics-set':                 null,
   'ticket-network-set':               null,
-  'entity-assigned':                  null,
   'ticket-documents-opened':          null,
   'ticket-document-versioned':        null,
   'ticket-document-approved':         null,
@@ -108,12 +104,6 @@ const ACTIVITY_CATEGORY_OF_KIND: Readonly<Record<LogRecordKind, ActivityCategory
   'ticket-document-proposal-settled': null,
   'ticket-document-mode-set':         null,
   'ticket-document-snapshot-touched': null,
-  'need-declared':                    'agent',
-  'dependent-fix-filed':              'forge',
-  'stage-started':                    'agent',
-  'seal-set':                         null,
-  'seal-lifted':                      null,
-  'package-return':                   'agent',
   'ticket-check-command-restamped':   null,
   'epic-added':                       null,
   'epic-edited':                      null,
@@ -276,34 +266,7 @@ function jobOf(job: JobWithLiveFacts, decisions: readonly Decision[], incidents:
     waitingOnDecisionId: OpenDecisionsUtil.answeringOrderOf(decisions).find((decision) => decision.jobId === job.id)?.id ?? null,
     interruption:        job.state === 'interrupted' && job.interruption !== undefined ? MONITOR_INTERRUPTION_CAUSE_OF_CAUSE[job.interruption] : null,
     target:              { subject: 'job', id: job.id },
-    ...jobEntityKeysOf(job),
   };
-}
-
-/** Written only once set, so a job of a forge without entities keeps exactly today's keys. */
-function jobEntityKeysOf(job: JobWithLiveFacts): Pick<MonitorJob, 'entity' | 'stage'> {
-  if (job.entity === undefined) return {};
-  const stage = TicketStageUtil.stageOfJob(job);
-  return stage === null ? { entity: job.entity } : { entity: job.entity, stage: stage.name };
-}
-
-/** Absent keys on a forge without entities, so its snapshot stays exactly today's. */
-function snapshotEntityKeysOf(board: MonitorSnapshotSource['board']): Pick<MonitorSnapshot, 'entities' | 'openTickets'> {
-  const entities = board.pipeline()?.entities;
-  if (entities === undefined) return {};
-  return {
-    entities:    entityDocumentsOf(entities),
-    openTickets: board.tickets()
-      .filter((ticket) => !SETTLED_TICKET_STATUSES.includes(ticket.frontmatter.status))
-      .map(({ frontmatter }) => {
-        const stage = board.ticketStageOf(frontmatter.id);
-        return { id: frontmatter.id, entity: frontmatter.entity ?? null, stage: stage === null ? null : { name: stage.name, entity: stage.entity } };
-      }),
-  };
-}
-
-function entityDocumentsOf(entities: NonNullable<Pipeline['entities']>): NonNullable<MonitorSnapshot['entities']> {
-  return Object.entries(entities).map(([key, entity]) => ({ key, kind: entity.kind, home: [...entity.home] }));
 }
 
 /** A report with no stamp, from a log written before stamps, or with a stamp that does not read, is older than any stamped one. */
@@ -366,7 +329,6 @@ function monitorSnapshotOf(source: MonitorSnapshotSource): MonitorSnapshot {
     today:    todayFiguresOf(state, todayCalendarDate),
     usage:    { resetsAt: state.usage.resetsAt, window: state.usage.window, ...currentUsageWindowOf(state.jobs) },
     activity: activityOf(source.logRecords),
-    ...snapshotEntityKeysOf(board),
   };
 }
 

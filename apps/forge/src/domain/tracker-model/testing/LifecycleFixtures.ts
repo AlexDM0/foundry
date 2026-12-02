@@ -80,9 +80,6 @@ export function factsWith(overrides: Partial<PlaybookFacts> = {}): PlaybookFacts
     pipelineIsSet:               true,
     assistantIsOn:               true,
     reviewIsSet:                 true,
-    pipelineHasEntities:         false,
-    entitiesWithReview:          [],
-    concurrencyByEntity:         {},
     observations:                FIXTURE_OBSERVATIONS,
     ...overrides,
   };
@@ -107,12 +104,6 @@ export function launchedRecord(jobId: string, kind: JobKind, ticketIds: readonly
     },
     at: FIXTURE_AT,
   };
-}
-
-/** A launch on a forge with entities: the job runs `stage` of its ticket in `entity`. */
-export function stagedLaunchedRecord(jobId: string, kind: JobKind, ticketId: string, entity: string, stage: number, attempt: number = 1): LogRecord {
-  const launched = launchedRecord(jobId, kind, [ticketId], attempt);
-  return launched.kind === 'job-launched' ? { ...launched, fields: { ...launched.fields, entity, stage } } : launched;
 }
 
 export function endedRecord(jobId: string, outcome: JobOutcome): LogRecord {

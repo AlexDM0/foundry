@@ -6,7 +6,6 @@
 import type { Logged, PipelineSetupChanged, PipelineSetupStartedOver } from './@types/BoardChanges.ts';
 import type { LogRecord }                                              from './@types/LogRecord.ts';
 import type {
-  EntityKey,
   Pipeline,
   PipelineAgent,
   PipelineBilling,
@@ -17,8 +16,6 @@ import {
   type OfferedBillingModesOf,
   PIPELINE_SETUP_FORMAT_VERSION,
   type PipelineSetup,
-  type PipelineSetupLevel,
-  type PipelineSetupLevelAway,
   type PipelineSetupOpening,
   type PipelineSetupStep,
   type PipelineSetupStepStates,
@@ -40,7 +37,6 @@ import {
   FINDING_ID_PREFIX,
   FIRST_SETUP_ITEM_NUMBER,
   FIRST_SETUP_NUMBER,
-  LAYOUT_FINDINGS_PROPOSING_ENTITIES,
   MINIMUM_SETUP_QUESTION_OPTIONS,
   PIPELINE_SETUP_STEPS,
   SETUP_ID_PREFIX,
@@ -65,34 +61,9 @@ const BILLING_STEP_STATES: Readonly<PipelineSetupStepStates> = {
   agent: 'done', billing: 'in-progress', research: 'not-started', constitution: 'not-started', design: 'not-started', apply: 'not-started'
 };
 
-/** The step states with `entities` not started, in the order the steps are walked. */
-function stepStatesWalkingEntitiesOf(stepStates: Readonly<PipelineSetupStepStates>): PipelineSetupStepStates {
-  const {
-    agent, billing, research, constitution, design, apply
-  } = stepStates;
-  return {
-    agent, billing, research, entities: 'not-started', constitution, design, apply
-  };
-}
-
-/** Research is still the current step: a first setup opens there, and the agent and billing reopen before it. */
-function researchIsCurrent(setup: Readonly<PipelineSetup>): boolean {
-  return setup.currentStep === 'agent' || setup.currentStep === 'billing' || setup.currentStep === 'research';
-}
-
 /** The agent's program as a log record names it: `machine`, or the pinned path. */
 function programWordOf(agent: Readonly<PipelineAgent>): string {
   return 'pinned' in agent.program ? agent.program.pinned : 'machine';
-}
-
-/** The steps the record walks, in order: `entities` only while its step states hold it. */
-function walkedStepsOf(setup: Readonly<PipelineSetup>): PipelineSetupStep[] {
-  return PIPELINE_SETUP_STEPS.filter((step) => step !== 'entities' || setup.stepStates.entities !== undefined);
-}
-
-/** An update of a stored pipeline over entities walks the `entities` step, done like every step before Apply. */
-function updateStepStatesOf(stored: Readonly<Pipeline> | null): PipelineSetupStepStates {
-  return stored?.entities === undefined ? { ...UPDATE_STEP_STATES } : { ...UPDATE_STEP_STATES, entities: 'done' };
 }
 
 /** The billing as the record keeps it: only one of the ways the agent's vendor bills, refused `billing-not-offered` otherwise. */
@@ -126,7 +97,7 @@ export class PipelineSetups {
 
     const isUpdate = opening.mode !== 'setup';
     const opensAtBilling = !isUpdate && opening.billing === null;
-    const stepStates = isUpdate ? updateStepStatesOf(stored) : { ...opensAtBilling ? BILLING_STEP_STATES : FIRST_SETUP_STEP_STATES };
+    const stepStates = { ...isUpdate ? UPDATE_STEP_STATES : opensAtBilling ? BILLING_STEP_STATES : FIRST_SETUP_STEP_STATES };
     // The billing is judged before the number is taken, so a refused start takes no setup id.
     const billing = this.openingBillingOf(`${SETUP_ID_PREFIX}${this.records.progress.nextSetupId ?? FIRST_SETUP_NUMBER}`, opening);
     const setupId = `${SETUP_ID_PREFIX}${this.takeNextSetupNumber()}`;
@@ -236,9 +207,8 @@ export class PipelineSetups {
   }
 
   /**
-   * User's Continue on the current step: it is done, and the next step opens; on a step that needs a recheck, this is its only exit. It
-   * waits while the draft's entities hold a refusal. The agent step is done only once the record holds an agent, and billing once it holds
-   * a billing.
+   * User's Continue on the current step: it is done, and the next step opens; on a step that needs a recheck, this is its only exit. The
+   * agent step is done only once the record holds an agent, and billing once it holds a billing.
    */
   continueSetupStep(setupId: string, step: PipelineSetupStep, at: string): PipelineSetupChanged {
     const setup = this.setupRecord.requireMovableSetup(setupId);
@@ -246,12 +216,10 @@ export class PipelineSetups {
     if (setup.currentStep !== step) throw new BoardRefusal({
       reason: 'setup-step-not-current', setupId, step, currentStep: setup.currentStep
     });
-    PipelineSetupUtil.refuseStandingEntityRefusals(setup);
     if (step === 'agent' && setup.agent === null) throw new BoardRefusal({ reason: 'setup-agent-not-chosen', setupId });
     if (step === 'billing' && setup.billing === null) throw new BoardRefusal({ reason: 'setup-billing-not-chosen', setupId });
 
-    const walkedSteps = walkedStepsOf(setup);
-    const nextStep    = walkedSteps[walkedSteps.indexOf(step) + 1] ?? 'apply';
+    const nextStep = PIPELINE_SETUP_STEPS[PIPELINE_SETUP_STEPS.indexOf(step) + 1] ?? 'apply';
     setup.stepStates[step] = 'done';
     if (setup.stepStates[nextStep] === 'not-started') setup.stepStates[nextStep] = 'in-progress';
     setup.currentStep     = nextStep;
@@ -295,33 +263,13 @@ export class PipelineSetups {
   }
 
   /**
-   * The pipeline agent that serves the record, or with an entity key that entity's part of it, and the main commit the record's snapshot
-   * holds when none is set yet. It logs nothing: the job's launch is logged.
+   * The pipeline agent that serves the record, and the main commit the record's snapshot holds when none is set yet. It logs nothing: the
+   * job's launch is logged.
    */
-  attachSetupAgent(setupId: string, agentJobId: string, snapshotCommit: string | null, entityKey?: EntityKey): PipelineSetupChanged {
+  attachSetupAgent(setupId: string, agentJobId: string, snapshotCommit: string | null): PipelineSetupChanged {
     const setup = this.setupRecord.requireMovableSetup(setupId);
-    if (entityKey === undefined) setup.agentJobId = agentJobId;
-    else this.setupRecord.entityPartOf(setup, entityKey).agentJobId = agentJobId;
+    setup.agentJobId = agentJobId;
     setup.snapshotCommit ??= snapshotCommit;
-    this.setupRecord.store(setup);
-    return { logged: [], setup };
-  }
-
-  /**
-   * An update or advise opened at an entity or a proto-track: the record names that level, the other level's name gone, and holds its
-   * part, empty until a move records into it. A track's level is refused `not-a-track` and `track-level-of-a-normal-track`.
-   */
-  openAtLevel(setupId: string, level: PipelineSetupLevelAway): PipelineSetupChanged {
-    const setup = this.setupRecord.requireMovableSetup(setupId);
-    if (level.kind === 'entity') {
-      Reflect.deleteProperty(setup, 'openedAtTrack');
-      setup.openedAtEntity = level.entityKey;
-      this.setupRecord.entityPartOf(setup, level.entityKey);
-    } else {
-      this.setupRecord.requireProtoTrack(level.epicKey);
-      Reflect.deleteProperty(setup, 'openedAtEntity');
-      setup.openedAtTrack = level.epicKey;
-    }
     this.setupRecord.store(setup);
     return { logged: [], setup };
   }
@@ -333,12 +281,10 @@ export class PipelineSetups {
     return { logged: [this.records.logger.log({ kind: 'pipeline-snapshot-touched', setupId, fields }, at)], setup };
   }
 
-  /** A finding of the forge's part of the record or, with an entity key, of that entity's part; the finding numbers are the record's own. */
-  recordFinding(setupId: string, recording: ResearchFindingRecording, at: string, entityKey?: EntityKey): PipelineSetupChanged {
+  recordFinding(setupId: string, recording: ResearchFindingRecording, at: string): PipelineSetupChanged {
     const setup     = this.setupRecord.requireMovableSetup(setupId);
     const findingId = `${FINDING_ID_PREFIX}${setup.nextNumbers.finding}`;
-    const findings  = entityKey === undefined ? setup.findings : this.setupRecord.entityPartOf(setup, entityKey).findings;
-    findings.push({
+    setup.findings.push({
       findingId,
       topic:        recording.topic,
       label:        recording.label,
@@ -353,26 +299,8 @@ export class PipelineSetups {
     return { logged: [this.records.logger.log({ kind: 'pipeline-finding-recorded', setupId, fields }, at)], setup };
   }
 
-  /**
-   * A first setup walks the `entities` step once the forge's research found several stand-alone codebases, while research is the current
-   * step: the step proposes monorepo mode, and User can decline it there. Every other record stays as it is and logs nothing.
-   */
-  walkEntitiesStepAfterLayout(setupId: string, at: string): PipelineSetupChanged {
-    const setup = this.setupRecord.requireMovableSetup(setupId);
-    const layoutFindingCount = setup.findings.filter((finding) => finding.topic === 'layout').length;
-    const walksTheStep = setup.mode === 'setup' && setup.stepStates.entities === undefined && researchIsCurrent(setup)
-      && layoutFindingCount >= LAYOUT_FINDINGS_PROPOSING_ENTITIES;
-    if (!walksTheStep) return { logged: [], setup };
-    setup.stepStates = stepStatesWalkingEntitiesOf(setup.stepStates);
-    this.setupRecord.store(setup);
-    return { logged: [this.setupRecord.stepMovedRecord(setup, 'entities', [], at)], setup };
-  }
-
-  /**
-   * Two to four options and a recommendation inside them: one, unless the question takes several. With an entity key the question is that
-   * entity's; the question numbers are the record's own.
-   */
-  askSetupQuestion(setupId: string, asking: SetupQuestionAsking, at: string, entityKey?: EntityKey): PipelineSetupChanged {
+  /** Two to four options and a recommendation inside them: one, unless the question takes several. */
+  askSetupQuestion(setupId: string, asking: SetupQuestionAsking, at: string): PipelineSetupChanged {
     const setup       = this.setupRecord.requireMovableSetup(setupId);
     const optionCount = asking.optionTexts.length;
     if (optionCount < MINIMUM_SETUP_QUESTION_OPTIONS || optionCount > SETUP_QUESTION_OPTION_LETTERS.length) {
@@ -397,20 +325,17 @@ export class PipelineSetups {
       multiple: asking.multiple,
       answer:   null,
     };
-    (entityKey === undefined ? setup.questions : this.setupRecord.entityPartOf(setup, entityKey).questions).push(question);
+    setup.questions.push(question);
     setup.nextNumbers.question += 1;
     this.setupRecord.store(setup);
     const fields = { questionId, step: asking.step };
     return { logged: [this.records.logger.log({ kind: 'pipeline-question-asked', setupId, fields }, at)], setup };
   }
 
-  /**
-   * User's answer, to a question of the forge or of any entity; answering again replaces it. An answer at an earlier step of a first setup
-   * reopens that step.
-   */
+  /** User's answer; answering again replaces it. An answer at an earlier step of a first setup reopens that step. */
   answerSetupQuestion(setupId: string, questionId: string, reply: SetupQuestionReply, at: string): PipelineSetupChanged {
     const setup    = this.setupRecord.requireMovableSetup(setupId);
-    const question = PipelineSetupUtil.everyQuestionOf(setup).find((candidate) => candidate.questionId === questionId);
+    const question = setup.questions.find((candidate) => candidate.questionId === questionId);
     if (question === undefined) throw new BoardRefusal({ reason: 'unknown-setup-question', setupId, questionId });
     const replyIsEmpty = 'letters' in reply ? reply.letters.length === 0 : reply.text.trim() === '';
     if (replyIsEmpty) throw new BoardRefusal({ reason: 'empty-setup-answer', setupId, questionId });
@@ -471,22 +396,6 @@ export class PipelineSetups {
     const pendingStates: readonly string[] = PENDING_APPLY_REQUEST_STATES;
     if (setup.applyRequest !== null && pendingStates.includes(setup.applyRequest.state)) throw new BoardRefusal({ reason: 'pipeline-apply-pending', setupId });
     return setup;
-  }
-
-  /**
-   * A pipeline-agent level named by an entity must be one `pipeline`, the stored one or the open draft, holds, and one named by a track
-   * must be a proto-track; the board always is one.
-   */
-  refuseASetupLevelThePipelineLacks(pipeline: Readonly<Pipeline> | null, level: PipelineSetupLevel): void {
-    if (level.kind === 'board') return;
-    if (level.kind === 'track') {
-      this.setupRecord.requireProtoTrack(level.epicKey);
-      return;
-    }
-    const entities = pipeline?.entities ?? {};
-    if (!Object.hasOwn(entities, level.entityKey)) {
-      throw new BoardRefusal({ reason: 'setup-entity-unknown', entity: level.entityKey, entityKeys: Object.keys(entities) });
-    }
   }
 
   private openingConstitutionOf(opening: PipelineSetupOpening): ConstitutionDraft | null {

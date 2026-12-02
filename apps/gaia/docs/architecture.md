@@ -92,8 +92,8 @@ whose version Gaia cannot talk to, shows why in place of the board.
 Gaia's server reads one forge's board document through `lib/forge-client/` and maps it at its boundary, `adapters/forge-api/`, into its
 own model, `ForgeBoard` (`shared/@types/board/`): the last document read, held per forge, never written to a forge or a file. Every forge
 value list maps into Gaia's own union, every refusal keeps the forge's code, fields and sentence, and every fact the forge serves (attention
-with its typed target, notices, today's figures, the open decisions in answering order, each ticket's and job's offers, the effective
-pipelines, the entities draft with its refusals, the Apply refusal, the step run times, limits and defaults) is read as served, never
+with its typed target, notices, today's figures, the open decisions in answering order, each ticket's and job's offers, the Apply
+refusal, the step run times, limits and defaults) is read as served, never
 recomputed. The board's event stream is read as change signals only, since its events carry forge's internal state: a `board` event
 means the board document is read again. The page never sees this model; it reads the board contract Gaia serves
 (`page/@types/board/`), which `adapters/page-api/BoardDocumentMapUtil.ts` maps the model out to, key by key. A board command comes in

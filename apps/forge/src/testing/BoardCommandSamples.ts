@@ -51,17 +51,6 @@ export const DRAFT_EDIT_SAMPLES: readonly PipelineDraftEditDocument[] = [
   { target: 'airlock', value: { reReview: { thresholdLines: 750 } } },
   { target: 'tools', value: [{ name: 'bun', path: '/opt/example/bin/bun' }] },
   { target: 'approval', approval: 'merge', value: true },
-  { target: 'entity', entityKey: 'web', value: { kind: 'app', home: ['/apps/web'], summary: 'The example shop.' } },
-  { target: 'entity', entityKey: 'docs', value: null },
-  { target: 'within-entity', entityKey: 'web', edit: { target: 'gate', name: 'test', value: { name: 'test', run: 'bun test' } } },
-  { target: 'within-entity', entityKey: 'web', edit: { target: 'role', role: 'builder', value: { model: 'sonnet' } } },
-  { target: 'within-entity', entityKey: 'web', edit: { target: 'role', role: 'reviewer', value: { effort: 'high', documents: { plan: 'always' } } } },
-  { target: 'within-entity', entityKey: 'web', edit: { target: 'whitelist', value: ['design-system'] } },
-  { target: 'within-entity', entityKey: 'web', edit: { target: 'reach', value: ['/bun.lock'] } },
-  { target: 'within-entity', entityKey: 'web', edit: { target: 'depends-on', value: null } },
-  { target: 'within-entity', entityKey: 'web', edit: { target: 'concurrency', value: 2 } },
-  { target: 'within-track', epicKey: 'checkout-redesign', edit: { target: 'gate', name: 'test', value: { name: 'test', run: 'bun test --bail' } } },
-  { target: 'within-track', epicKey: 'checkout-redesign', edit: { target: 'phase-order', phase: 'merge', names: [] } },
 ];
 
 export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
@@ -73,7 +62,7 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
   },
   'decision-answer':    { kind: 'decision-answer', decisionId: 'D1', answer: { form: 'letters', choices: ['a', 'bc'] } },
   'gate-profile-start': {
-    kind: 'gate-profile-start', setupId: null, gateName: 'test', phase: 'build', entity: 'web'
+    kind: 'gate-profile-start', setupId: null, gateName: 'test', phase: 'build'
   },
   'gate-profile-stop': { kind: 'gate-profile-stop', profileRunId: 'P1' },
   'intake-close':      { kind: 'intake-close', jobId: 'J1', proposedDraftSets: [['1', '2'], ['3']] },
@@ -85,7 +74,7 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
   'job-stop':              { kind: 'job-stop', jobId: 'J1', mode: 'wind-down' },
   'merge-accept':          { kind: 'merge-accept', ticketReference: '7' },
   'merge-update':          { kind: 'merge-update', ticketReference: '7' },
-  'pipeline-agent-advise': { kind: 'pipeline-agent-advise', entity: 'web' },
+  'pipeline-agent-advise': { kind: 'pipeline-agent-advise' },
   'pipeline-apply':        {
     kind: 'pipeline-apply', setupId: 'S1', draftRevision: 3, resumesBoard: true
   },
@@ -105,15 +94,12 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
     revision:    2,
     markdown:    '# Example Agency\n',
     draftedFrom: { contributing: true, research: false, installedDefault: true },
-    entity:      'web',
   },
   'pipeline-draft-discard': { kind: 'pipeline-draft-discard', setupId: 'S1' },
   'pipeline-draft-edit':    {
-    kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 3, edits: DRAFT_EDIT_SAMPLES, isACopy: true
+    kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 3, edits: DRAFT_EDIT_SAMPLES
   },
-  'pipeline-draft-undo': {
-    kind: 'pipeline-draft-undo', setupId: 'S1', editId: 'E2', wholeBatch: true
-  },
+  'pipeline-draft-undo':   { kind: 'pipeline-draft-undo', setupId: 'S1', editId: 'E2' },
   'pipeline-setup-answer': {
     kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'text', text: 'Only on merge.' }
   },
@@ -127,7 +113,7 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
   'pipeline-setup-step':       {
     kind: 'pipeline-setup-step', setupId: 'S1', step: 'design', move: 'continue'
   },
-  'pipeline-update-start':  { kind: 'pipeline-update-start', entity: 'web' },
+  'pipeline-update-start':  { kind: 'pipeline-update-start' },
   'ticket-deliver-by-hand': {
     kind: 'ticket-deliver-by-hand', ticketReference: '7', branch: 'ticket-007', commit: 'abc1234'
   },

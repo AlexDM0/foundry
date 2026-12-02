@@ -77,8 +77,6 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'document-snapshot-touched': {
     reason: 'document-snapshot-touched', ticketId: '004', document: 'spec', jobId: 'J7', checks: ['V16']
   },
-  'ticket-without-entity':                           { reason: 'ticket-without-entity', ticketIds: ['004', '005'] },
-  'work-outside-entity':                             { reason: 'work-outside-entity', ticketsOutside: [{ ticketId: '004', entity: 'shop', paths: ['/apps/admin/Example.ts'] }] },
   'abandon-without-reason':                          { reason: 'abandon-without-reason', ticketId: '004' },
   'tokens-without-a-row':                            { reason: 'tokens-without-a-row', ticketId: '004' },
   'rereview-outside-review':                         { reason: 'rereview-outside-review', ticketId: '004', status: 'reviewed' },
@@ -118,21 +116,8 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'network-of-a-ticket-past-committed':      { reason: 'network-of-a-ticket-past-committed', ticketId: '004', status: 'in-progress' },
   'network-domain-not-public':               { reason: 'network-domain-not-public', ticketId: '004', domains: ['localhost'] },
   'network-unchanged':                       { reason: 'network-unchanged', ticketId: '004', domains: ['example.com'] },
-  'unknown-entity':                          {
-    reason: 'unknown-entity', ticketId: '004', entity: 'shop', entityKeys: ['root', 'web']
-  },
-  'entity-of-a-ticket-past-committed': { reason: 'entity-of-a-ticket-past-committed', ticketId: '004', status: 'in-progress' },
-  'entity-unchanged':                  { reason: 'entity-unchanged', ticketId: '004', entity: 'web' },
-  'entity-without-reason':             { reason: 'entity-without-reason', ticketId: '004' },
-  'need-outside-an-entity-build':      { reason: 'need-outside-an-entity-build', jobId: 'J3' },
-  'need-entity-unknown':               {
-    reason: 'need-entity-unknown', jobId: 'J3', entity: 'shop', entityKeys: ['root', 'web']
-  },
-  'need-of-own-entity':         { reason: 'need-of-own-entity', jobId: 'J3', entity: 'web' },
-  'need-incomplete':            { reason: 'need-incomplete', jobId: 'J3', gaps: ['title-missing', 'brief-missing'] },
-  'need-limit-reached':         { reason: 'need-limit-reached', jobId: 'J3', limit: 5 },
-  'agents-of-a-settled-ticket': { reason: 'agents-of-a-settled-ticket', ticketId: '004', status: 'delivered' },
-  'agents-unchanged':           {
+  'agents-of-a-settled-ticket':              { reason: 'agents-of-a-settled-ticket', ticketId: '004', status: 'delivered' },
+  'agents-unchanged':                        {
     reason: 'agents-unchanged', ticketId: '004', status: 'committed', agents: { model: 'opus', effort: 'medium' }
   },
   'hold-of-a-settled-ticket': {
@@ -150,7 +135,6 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'track-has-nothing-landed':            { reason: 'track-has-nothing-landed', epicKey: 'checkout-redesign' },
   'bring-main-in-already-open':          { reason: 'bring-main-in-already-open', epicKey: 'checkout-redesign', ticketId: '241' },
   'track-already-of-that-kind':          { reason: 'track-already-of-that-kind', epicKey: 'checkout-redesign', trackKind: 'proto' },
-  'proto-track-beside-entities':         { reason: 'proto-track-beside-entities', epicKey: 'checkout-redesign' },
   'proto-track-without-a-pipeline':      { reason: 'proto-track-without-a-pipeline', epicKey: 'checkout-redesign' },
   'switch-after-a-ticket-off-the-track': { reason: 'switch-after-a-ticket-off-the-track', epicKey: 'checkout-redesign', ticketId: '004' },
   'switch-after-a-settled-ticket':       {
@@ -162,10 +146,6 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'track-mark-over-open-tickets':      { reason: 'track-mark-over-open-tickets', epicKey: 'checkout-redesign', ticketIds: ['226'] },
   'track-merge-ticket-line-fixed':     { reason: 'track-merge-ticket-line-fixed', ticketId: '240' },
   'epic-is-a-track':                   { reason: 'epic-is-a-track', epicKey: 'checkout-redesign' },
-  'track-level-of-a-normal-track':     { reason: 'track-level-of-a-normal-track', epicKey: 'checkout-redesign' },
-  'track-gates-moved':                 { reason: 'track-gates-moved', epicKey: 'checkout-redesign' },
-  'track-edits-of-a-normal-track':     { reason: 'track-edits-of-a-normal-track', epicKeys: ['checkout-redesign'] },
-  'entities-beside-proto-tracks':      { reason: 'entities-beside-proto-tracks', epicKeys: ['checkout-redesign'] },
   'track-is-landing':                  { reason: 'track-is-landing', epicKey: 'checkout-redesign', ticketId: '226' },
   'track-merge-ticket-closed':         { reason: 'track-merge-ticket-closed', ticketId: '240', status: 'abandoned' },
   'track-ticket-awaits-its-merge':     { reason: 'track-ticket-awaits-its-merge', ticketId: '226', epicKey: 'checkout-redesign' },
@@ -181,7 +161,6 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'agent-without-pipeline':            { reason: 'agent-without-pipeline' },
   'tools-without-pipeline':            { reason: 'tools-without-pipeline' },
   'reach-without-pipeline':            { reason: 'reach-without-pipeline' },
-  'pipeline-set-per-entity':           { reason: 'pipeline-set-per-entity', entityKeys: ['root', 'web'] },
   'unknown-draft':                     { reason: 'unknown-draft', draftId: 'D9' },
   'draft-claimed-by-another-owner':    { reason: 'draft-claimed-by-another-owner', draftId: 'D2', owner: 'Alex Example' },
   'draft-closed-into-unknown-tickets': { reason: 'draft-closed-into-unknown-tickets', draftId: 'D2', missingTicketReferences: ['#999'] },
@@ -255,10 +234,8 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'no-apply-pending':          { reason: 'no-apply-pending', setupId: 'S1' },
   'pipeline-check-running':    { reason: 'pipeline-check-running', setupId: 'S1' },
   'no-gate-to-check':          { reason: 'no-gate-to-check', setupId: 'S1' },
-  'setup-entity-unknown':      { reason: 'setup-entity-unknown', entity: 'shop', entityKeys: ['root', 'web'] },
   'setup-question-open':       { reason: 'setup-question-open', setupId: 'S1', questionIds: ['Q1'] },
   'setup-step-needs-recheck':  { reason: 'setup-step-needs-recheck', setupId: 'S1', steps: ['design'] },
-  'entity-refusals-stand':     { reason: 'entity-refusals-stand', setupId: 'S1', reasons: ['equal-homes', 'dependency-circle'] },
   'setup-snapshot-touched':    { reason: 'setup-snapshot-touched', setupId: 'S1' },
   'pipeline-moved':            {
     reason: 'pipeline-moved', setupId: 'S1', baseContentHash: 'hash-example', contentHash: null
@@ -266,16 +243,12 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'constitution-moved': {
     reason: 'constitution-moved', setupId: 'S1', baseBlob: 'blob-example', mainBlob: null
   },
-  'entity-named-by-tickets': {
-    reason: 'entity-named-by-tickets', setupId: 'S1', entity: 'docs', ticketIds: ['019']
-  },
-  'entities-while-tickets-in-flight': { reason: 'entities-while-tickets-in-flight', setupId: 'S1', ticketIds: ['014'] },
-  'billing-cap-not-positive':         { reason: 'billing-cap-not-positive', maxBudgetUsd: 0 },
-  'setup-agent-not-chosen':           { reason: 'setup-agent-not-chosen', setupId: 'S1' },
-  'setup-billing-not-chosen':         { reason: 'setup-billing-not-chosen', setupId: 'S1' },
-  'setup-resume-before-billing':      { reason: 'setup-resume-before-billing', setupId: 'S1' },
-  'setup-billing-before-agent':       { reason: 'setup-billing-before-agent', setupId: 'S1' },
-  'billing-not-offered':              {
+  'billing-cap-not-positive':    { reason: 'billing-cap-not-positive', maxBudgetUsd: 0 },
+  'setup-agent-not-chosen':      { reason: 'setup-agent-not-chosen', setupId: 'S1' },
+  'setup-billing-not-chosen':    { reason: 'setup-billing-not-chosen', setupId: 'S1' },
+  'setup-resume-before-billing': { reason: 'setup-resume-before-billing', setupId: 'S1' },
+  'setup-billing-before-agent':  { reason: 'setup-billing-before-agent', setupId: 'S1' },
+  'billing-not-offered':         {
     reason: 'billing-not-offered', setupId: 'S1', vendor: 'example-agent', mode: 'api'
   },
   'setup-step-not-current': {
@@ -304,10 +277,7 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'pipeline-draft-stale': {
     reason: 'pipeline-draft-stale', setupId: 'S1', revision: 2, currentRevision: 3
   },
-  'no-draft-edits':                     { reason: 'no-draft-edits', setupId: 'S1' },
-  'agent-draft-edit-outside-its-level': {
-    reason: 'agent-draft-edit-outside-its-level', setupId: 'S1', field: 'track:checkout-redesign/gate:test', openedAtTrack: null
-  },
+  'no-draft-edits':              { reason: 'no-draft-edits', setupId: 'S1' },
   'draft-edit-name-mismatch':    { reason: 'draft-edit-name-mismatch', field: 'gates.verify', name: 'lint' },
   'prepare-order-not-a-reorder': { reason: 'prepare-order-not-a-reorder', names: ['install'], prepareNames: ['install', 'build'] },
   'unknown-setup-edit':          { reason: 'unknown-setup-edit', setupId: 'S1', editId: 'E9' },
@@ -341,7 +311,6 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
   },
   'unreadable-file-in-the-way':         { kind: 'unreadable-file-in-the-way', filePath: `${ROOT}/epic.md`, record: 'epic' },
   'malformed-pipeline':                 { kind: 'malformed-pipeline', filePath: `${ROOT}/pipeline.json`, problem: { code: 'has-no-name', field: 'gates[0]' } },
-  'entities-in-a-folder':               { kind: 'entities-in-a-folder', filePath: `${ROOT}/pipeline.json`, projectPrefix: 'apps/web' },
   'role-command-refused':               { kind: 'role-command-refused', reason: 'worker-filing-flag', commandKind: 'ticket add' },
   'verb-not-relayable':                 { kind: 'verb-not-relayable', verb: 'init', jobId: 'J3' },
   'malformed-hatch-reply':              { kind: 'malformed-hatch-reply', replyFilePath: `${ROOT}/reply.json` },
@@ -365,7 +334,6 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
   'intake-close-without-job':           { kind: 'intake-close-without-job' },
   'intake-title-without-job':           { kind: 'intake-title-without-job' },
   'question-options-without-job':       { kind: 'question-options-without-job' },
-  'need-declare-without-job':           { kind: 'need-declare-without-job' },
   'picture-unknown':                    { kind: 'picture-unknown', pictureId: 'example-picture' },
   'too-many-pictures':                  { kind: 'too-many-pictures', pictureCount: 9, limit: 8 },
   'picture-too-large':                  { kind: 'picture-too-large', bytes: 9, sizeLimitBytes: 8 },
@@ -426,7 +394,6 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
   'older-pipeline':                 { kind: 'older-pipeline', filePath: '/example/pipeline.json' },
   'malformed-setup-command':        { kind: 'malformed-setup-command', commandKind: 'pipeline-setup-answer', field: 'letters' },
   'pipeline-draft-invalid':         { kind: 'pipeline-draft-invalid', setupId: 'S1', problem: { code: 'has-no-name', field: 'gates[0]' } },
-  'draft-copy-outside-entities':    { kind: 'draft-copy-outside-entities', setupId: 'S1', fields: ['gate:test'] },
   'main-constitution-unreadable':   { kind: 'main-constitution-unreadable', problem: { code: 'main-line-unresolved', mainLine: 'main' } },
   'agent-program-does-not-run':     {
     kind: 'agent-program-does-not-run', cause: 'not-there', programPath: '/opt/example/bin/agent', agentName: 'Example Agent'

@@ -1,6 +1,6 @@
 /**
  * The pending Apply's model against hand-made `applyState` facts: the committing line, every hold and refusal reason as a sentence, when
- * Apply again and the constitution's text are offered, the resume summary's line, and the counts and wording over entities.
+ * Apply again and the constitution's text are offered, and the resume summary's line.
  */
 import { describe, expect, test }       from 'bun:test';
 import type { BoardApplyStateDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
@@ -17,8 +17,6 @@ const EVERY_REASON: readonly BoardApplyRequestReason[] = [
   'constitution-commit-unexpected-paths',
   'constitution-moved',
   'pipeline-moved',
-  'entity-named-by-tickets',
-  'entities-while-tickets-in-flight',
 ];
 
 function applyState(changes: Partial<BoardApplyStateDocument> & Pick<BoardApplyStateDocument, 'state'>): BoardApplyStateDocument {
@@ -82,26 +80,6 @@ describe('the resume summary line and Cancel apply', () => {
   });
 
   test('Cancel apply names the record', () => {
-    expect(ApplyPendingStateModel.cancelCommandOf('S1')).toEqual({ boardCommandVersion: 3, kind: 'pipeline-apply-cancel', setupId: 'S1' });
-  });
-});
-
-describe('over entities', () => {
-  test('the committing line counts the constitutions in the one commit', () => {
-    expect(ApplyPendingStateModel.pendingViewOf(applyState({ state: 'committing' }), 3).text).toBe('Committing 3 constitutions to main in one commit');
-    expect(ApplyPendingStateModel.pendingViewOf(applyState({ state: 'committing' }), 1).text).toBe('Committing 1 constitution to main in one commit');
-    expect(ApplyPendingStateModel.pendingViewOf(applyState({ state: 'committing', ticketIdHoldingMain: '14' }), 3).text)
-      .toBe('Waiting for the merge train: 14 is landing');
-  });
-
-  test('the reasons that name the file name the constitutions, and a signing failure offers no single text', () => {
-    expect(ApplyPendingStateModel.pendingViewOf(applyState({ state: 'refused', reason: 'constitution-moved' }), 2).text)
-      .toBe('A constitution changed on main since the Apply read it.');
-    expect(ApplyPendingStateModel.pendingViewOf(applyState({ state: 'held', reason: 'dirty-checkout' }), 2).text)
-      .toBe('Main has uncommitted changes to the constitution files.');
-    const unsigned = ApplyPendingStateModel.pendingViewOf(applyState({ state: 'refused', reason: 'constitution-commit-unsigned' }), 2);
-    expect(unsigned.offersConstitutionText).toBe(false);
-    expect(unsigned.nextStep).toBe('Commit the drafted constitutions on main by hand, signed, then press Apply again.');
-    expect(unsigned.offersApplyAgain).toBe(true);
+    expect(ApplyPendingStateModel.cancelCommandOf('S1')).toEqual({ boardCommandVersion: 4, kind: 'pipeline-apply-cancel', setupId: 'S1' });
   });
 });

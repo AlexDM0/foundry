@@ -1,5 +1,5 @@
 /**
- * Whether the parsed `jobs`, `nextJobId` and `needs` of a progress.json are in the current format, and if not, the problem naming the offending
+ * Whether the parsed `jobs` and `nextJobId` of a progress.json are in the current format, and if not, the problem naming the offending
  * field.
  */
 import {
@@ -24,7 +24,6 @@ const FIRST_ATTEMPT = 1;
 
 const FIRST_EVENT_SEQUENCE = 0;
 
-const FIRST_STAGE = 1;
 
 type Problem = ProgressFileProblem | null;
 
@@ -119,17 +118,6 @@ function pendingOptionNotesProblem(value: unknown, path: string): Problem {
   return null;
 }
 
-function entityAndStageProblem(job: Record<string, unknown>, path: string): Problem {
-  const { entity, stage } = job;
-  if (entity !== undefined && (typeof entity !== 'string' || entity.trim() === '')) return presentButNot(`${path}.entity`, 'an-entity-key');
-  if (stage !== undefined && !StoredValueUtil.wholeNumberIsAtLeast(stage, FIRST_STAGE)) {
-    return {
-      code: 'present-field-is-not-at-least', field: `${path}.stage`, unit: 'whole-number', least: FIRST_STAGE
-    };
-  }
-  return null;
-}
-
 function notLaunchedProblem(value: unknown, path: string): Problem {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return fieldIsNot(path, 'an-object');
   const { cause, programPath } = value as Record<string, unknown>;
@@ -151,7 +139,7 @@ function jobOptionalFieldsProblem(job: Record<string, unknown>, path: string): P
     const problem = job[field] === undefined ? null : problemOf(job[field]);
     if (problem !== null) return problem;
   }
-  return entityAndStageProblem(job, path);
+  return null;
 }
 
 function jobProblem(value: unknown, index: number): Problem {
@@ -196,28 +184,4 @@ function jobsProblemOf(document: Record<string, unknown>): Problem {
   return null;
 }
 
-function needProblem(value: unknown, index: number): Problem {
-  const path = `needs[${index}]`;
-  if (!JsonRecordUtil.valueIsAPlainObject(value)) return fieldIsNot(path, 'an-object');
-  const idProblem = jobIdProblem(value['jobId'], `${path}.jobId`);
-  if (idProblem !== null) return idProblem;
-  if (!listOfTextIsWellFormed(value['ticketIds'])) return fieldIsNot(`${path}.ticketIds`, 'a-list-of-ticket-ids');
-  for (const field of ['entity', 'title', 'body']) {
-    if (typeof value[field] !== 'string') return fieldIsNot(`${path}.${field}`, 'a-string');
-  }
-  return null;
-}
-
-/** `null` when the needs build jobs declared are absent or well formed, each in order. */
-function needsProblemOf(document: Record<string, unknown>): Problem {
-  const { needs } = document;
-  if (needs === undefined) return null;
-  if (!Array.isArray(needs)) return presentButNot('needs', 'an-array');
-  for (const [index, need] of needs.entries()) {
-    const problem = needProblem(need, index);
-    if (problem !== null) return problem;
-  }
-  return null;
-}
-
-export const StoredJobValidationUtil = { jobProblem, jobsProblemOf, needsProblemOf } as const;
+export const StoredJobValidationUtil = { jobProblem, jobsProblemOf } as const;

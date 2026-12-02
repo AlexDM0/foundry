@@ -6,7 +6,6 @@ import { FIRST_SETUP_NUMBER }                                 from '../../../dom
 import { FIRST_REPEAT_REVIEW_ROUND, FIRST_REVIEW_BAR_ROUND }  from '../../../domain/tracker-model/constants/ReviewRounds.ts';
 import { FIRST_TASK_ID }                                      from '../../../domain/tracker-model/constants/TaskIds.ts';
 import { BoardSettingsUtil }                                  from '../../../domain/tracker-model/utils/BoardSettingsUtil.ts';
-import { TicketStageUtil }                                    from '../../../domain/tracker-model/utils/TicketStageUtil.ts';
 import { VocabularyUtil }                                     from '../../../domain/tracker-model/utils/VocabularyUtil.ts';
 import { JsonRecordUtil }                                     from '../../../lib/json-record/JsonRecordUtil.ts';
 import type { ProgressFieldExpectation, ProgressFileProblem } from '../../../shared/@types/ProgressFileProblem.ts';
@@ -48,15 +47,6 @@ function gatePhaseIsKnown(value: unknown): boolean {
   return typeof value === 'string' && GATE_PHASES.some((phase) => phase === value);
 }
 
-function entityHashesAreWellFormed(value: unknown): value is Record<string, string> {
-  return JsonRecordUtil.valueIsAPlainObject(value) && Object.values(value).every((entityPhaseHash) => typeof entityPhaseHash === 'string');
-}
-
-function ticketStageIsWellFormed(value: unknown): boolean {
-  if (!JsonRecordUtil.valueIsAPlainObject(value)) return false;
-  const { name, entity } = value;
-  return typeof name === 'string' && TicketStageUtil.stageNameIsKnown(name) && typeof entity === 'string' && entity !== '';
-}
 
 function taskStatusIsKnown(value: unknown): boolean {
   return typeof value === 'string' && VocabularyUtil.taskStatusIsKnown(value);
@@ -106,18 +96,10 @@ function taskProblem(value: unknown, index: number): ProgressFileProblem | null 
   if (task['reviewBarRound'] !== undefined && !reviewBarRoundIsWellFormed(task['reviewBarRound'])) return presentRoundBelow('reviewBarRound', FIRST_REVIEW_BAR_ROUND);
   if (Object.hasOwn(task, 'checkCommand')) return { code: 'retired-row-check-command', field: `${path}.checkCommand` };
   if (task['pipelineHash'] !== undefined && !textFieldIsPresent(task, 'pipelineHash')) return presentAndNot('pipelineHash', 'a-hash');
-  if (task['pipelineHashes'] !== undefined && !entityHashesAreWellFormed(task['pipelineHashes'])) return presentAndNot('pipelineHashes', 'a-record-of-entity-hashes');
   if (task['greenPhase'] !== undefined && !gatePhaseIsKnown(task['greenPhase'])) return presentAndNot('greenPhase', 'a-gate-phase');
   if (task['greenTree'] !== undefined && !textFieldIsPresent(task, 'greenTree')) return presentAndNot('greenTree', 'a-tree');
   if (task['mergeQueued'] !== undefined && task['mergeQueued'] !== true) return presentAndNot('mergeQueued', 'true');
   if (task['mergeAccepted'] !== undefined && task['mergeAccepted'] !== true) return presentAndNot('mergeAccepted', 'true');
-  if (task['stage'] !== undefined && !ticketStageIsWellFormed(task['stage'])) return presentAndNot('stage', 'a-ticket-stage');
-  if (task['seals'] !== undefined && !entityHashesAreWellFormed(task['seals'])) return presentAndNot('seals', 'a-record-of-package-seals');
-  if (task['packageReturns'] !== undefined && !StoredValueUtil.wholeNumberIsAtLeast(task['packageReturns'], 1)) {
-    return {
-      code: 'present-and-field-is-not-at-least', field: `${path}.packageReturns`, unit: 'whole-number', least: 1
-    };
-  }
   return null;
 }
 
@@ -176,7 +158,6 @@ function documentHeaderProblemOf(candidate: unknown): ProgressFileProblem | null
     };
   }
   const rowsProblem = StoredJobValidationUtil.jobsProblemOf(candidate)
-    ?? StoredJobValidationUtil.needsProblemOf(candidate)
     ?? StoredDecisionAndIncidentValidationUtil.decisionsAndIncidentsProblemOf(candidate);
   if (rowsProblem !== null) return rowsProblem;
   if (!Array.isArray(candidate['tasks'])) return TASKS_NOT_AN_ARRAY;

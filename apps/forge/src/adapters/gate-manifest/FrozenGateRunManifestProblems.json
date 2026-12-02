@@ -40,11 +40,6 @@
     "sentence": "its \"phaseHash\" is not text"
   },
   {
-    "case": "entityPhaseHashes as a list",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\"}],\"entityPhaseHashes\":[\"abc\"]}",
-    "sentence": "its \"entityPhaseHashes\" is not a record of phase hashes"
-  },
-  {
     "case": "prepare as an object",
     "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":{},\"gates\":[{\"name\":\"test\",\"run\":\"bun test\"}]}",
     "sentence": "its \"prepare\" is not a list"
@@ -70,11 +65,6 @@
     "sentence": "its \"prepare[0].in\" is not text"
   },
   {
-    "case": "a prepare step whose entity is a number",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\",\"entity\":1}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\"}]}",
-    "sentence": "its \"prepare[0].entity\" is not text"
-  },
-  {
     "case": "gates as text",
     "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":\"test\"}",
     "sentence": "its \"gates\" is not a list"
@@ -98,11 +88,6 @@
     "case": "a gate whose in is 1",
     "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"in\":1}]}",
     "sentence": "its \"gates[0].in\" is not text"
-  },
-  {
-    "case": "a gate whose entity is 1",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"entity\":1}]}",
-    "sentence": "its \"gates[0].entity\" is not text"
   },
   {
     "case": "a gate whose fix is 1",

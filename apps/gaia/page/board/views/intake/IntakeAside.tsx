@@ -23,7 +23,7 @@ import { ProposedTrackAsideModelUtil }                          from './Proposed
 export interface IntakeAsideProps {
   readonly session:             IntakeSession;
   readonly pictures:            readonly BoardTranscriptPictureDocument[];
-  /** Only a forge with a readable pipeline and no entities runs a proto-track. */
+  /** Only a forge with a readable pipeline runs a proto-track. */
   readonly protoTrackIsOffered: boolean;
 }
 

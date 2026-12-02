@@ -12,7 +12,6 @@ import type {
 }                                           from './@types/Job.ts';
 import type { LifecycleThresholds } from './@types/LifecycleLimits.ts';
 import type { LogRecord }           from './@types/LogRecord.ts';
-import type { EntityKey }           from './@types/Pipeline.ts';
 import type { AgentQuestions }      from './AgentQuestions.ts';
 import type { BoardRecords }        from './BoardRecords.ts';
 import { BoardRefusal }             from './BoardRefusal.ts';
@@ -157,24 +156,10 @@ export class JobControls {
     }, at);
   }
 
-  /**
-   * The product owner the first Apply over entities starts, as an intake of `request`: it gives each of the committed tickets without an
-   * entity one. The launch record names those tickets, so their progress can be shown.
-   */
-  startEntityAssignment(request: string, ticketIds: readonly string[], at: string): JobChanged {
+  /** Recorded `launching` with no ticket, target or build slot, on User's command alone: a setup's start or `advise`. */
+  startPipelineAgent(at: string): JobChanged {
     return this.jobRules.launchJob({
-      kind: PRODUCT_OWNER_KIND, role: PRODUCT_OWNER_KIND, ticketIds: [], parentJobId: null, attempt: 1, target: null, intake: { text: request }, entitiesToAssign: ticketIds,
-    }, at);
-  }
-
-  /**
-   * Recorded `launching` with no ticket, target or build slot, on User's command alone: a setup's start or `advise`. A session of one
-   * entity is stamped with its key.
-   */
-  startPipelineAgent(at: string, entityKey?: EntityKey): JobChanged {
-    const entity = entityKey === undefined ? {} : { entity: entityKey };
-    return this.jobRules.launchJob({
-      kind: PIPELINE_AGENT_KIND, role: PIPELINE_AGENT_KIND, ticketIds: [], parentJobId: null, attempt: 1, target: null, ...entity
+      kind: PIPELINE_AGENT_KIND, role: PIPELINE_AGENT_KIND, ticketIds: [], parentJobId: null, attempt: 1, target: null
     }, at);
   }
 

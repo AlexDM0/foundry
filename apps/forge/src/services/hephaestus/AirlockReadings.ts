@@ -1,24 +1,21 @@
 /** What every part of the Airlocks reads of a slot's job, the board and git, outside any hold's writes. */
-import type { Job, Airlock }                      from '../../domain/tracker-model/@types/Job.ts';
-import type { EntityKey, Pipeline, PipelineGate } from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { Board }                             from '../../domain/tracker-model/Board.ts';
-import { BoardRefusal }                           from '../../domain/tracker-model/BoardRefusal.ts';
-import { PipelineUtil }                           from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import { readCurrentBranch }                      from '../../lib/git/BranchIntegration.ts';
-import { GitProcess }                             from '../../lib/git/GitProcess.ts';
-import { GitWorktrees }                           from '../../lib/git/GitWorktrees.ts';
-import { OperationRefusal }                       from '../../shared/OperationRefusal.ts';
-import type { CrossingLanding }                   from '../lifecycle/MergeRun.ts';
+import type { Job, Airlock }           from '../../domain/tracker-model/@types/Job.ts';
+import type { Pipeline, PipelineGate } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { Board }                  from '../../domain/tracker-model/Board.ts';
+import { BoardRefusal }                from '../../domain/tracker-model/BoardRefusal.ts';
+import { readCurrentBranch }           from '../../lib/git/BranchIntegration.ts';
+import { GitProcess }                  from '../../lib/git/GitProcess.ts';
+import { GitWorktrees }                from '../../lib/git/GitWorktrees.ts';
+import { OperationRefusal }            from '../../shared/OperationRefusal.ts';
 
 function treeOfCommit(worktree: string, commit: string): string | null {
   const run = GitProcess.run(worktree, ['rev-parse', '--verify', '--quiet', `${commit}^{tree}`], 'hooks-off', undefined, GitWorktrees.ceilingOf(worktree));
   return GitProcess.succeeded(run) ? run.standardOutput.trim() : null;
 }
 
-/** The red gate a handoff names: from the pipeline of the entity whose gate it is, or from the forge's own gates without one. */
-function redGateOf(pipeline: Readonly<Pipeline> | null, entityKey: EntityKey | undefined, gateName: string): PipelineGate | undefined {
-  const gatesPipeline = pipeline === null || entityKey === undefined ? pipeline : PipelineUtil.pipelineOfEntity(pipeline, entityKey);
-  return gatesPipeline?.gates.find((gate) => gate.name === gateName);
+/** The red gate a handoff names, from the pipeline's gates. */
+function redGateOf(pipeline: Readonly<Pipeline> | null, gateName: string): PipelineGate | undefined {
+  return pipeline?.gates.find((gate) => gate.name === gateName);
 }
 
 function slotOf(job: Readonly<Job>): Readonly<Airlock> {
@@ -50,14 +47,6 @@ function pathsTheFastForwardChangesOf(directory: string, commit: string): string
   return changed.standardOutput.split('\0').filter((path) => path !== '');
 }
 
-/** A ticket that crossed into packages, as its landing reads it; `null` for every other ticket, whose Airlock runs as it always did. */
-function crossingLandingOf(board: Board, ticketId: string): CrossingLanding | null {
-  const entities = board.pipeline()?.entities;
-  if (entities === undefined || board.ticketStageOf(ticketId) === null) return null;
-  const homeEntity = board.tickets().find((ticket) => ticket.frontmatter.id === ticketId)?.frontmatter.entity;
-  return homeEntity === undefined ? null : { entities, homeEntity, sealedPackages: Object.keys(board.ticketSealsOf(ticketId)) };
-}
-
 function tailOf(output: string, lineCount: number): string {
   return output.trimEnd().split('\n').slice(-lineCount).join('\n');
 }
@@ -87,7 +76,6 @@ export const AirlockReadings = Object.freeze({
   mergeAgentOf,
   uncommittedPathsOf,
   pathsTheFastForwardChangesOf,
-  crossingLandingOf,
   tailOf,
   currentBranchIn,
   claimed,

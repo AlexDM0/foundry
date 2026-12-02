@@ -109,7 +109,7 @@ describe('while an applied pipeline is edited', () => {
 
   test('a benchmark under way takes no second press, and a finished one names its time', () => {
     const runOf = (state: BoardGateProfileRunDocument['state'], elapsedMilliseconds: number | null): BoardGateProfileRunDocument => ({
-      profileRunId: 'P1', entity: null, track: null, gateName: 'a11y', phase: 'merge', state, elapsedMilliseconds, cacheReport: null,
+      profileRunId: 'P1', gateName: 'a11y', phase: 'merge', state, elapsedMilliseconds, cacheReport: null,
     });
     const benchmarkAfter = (run: BoardGateProfileRunDocument) => drawnEditingRows([run]).find((row) => row.field === 'gate:a11y')?.benchmark;
     expect(benchmarkAfter(runOf('running', 12_000))).toMatchObject({ statusText: 'Benchmarking in the merge phase…', measuring: true });
@@ -120,7 +120,7 @@ describe('while an applied pipeline is edited', () => {
     const benchmark = drawnEditingRows().find((row) => row.field === 'gate:a11y')?.benchmark ?? null;
     if (benchmark === null) throw new Error('a11y offers no benchmark');
     expect(ChangeListModel.benchmarkCommandOf('S2', benchmark)).toEqual({
-      boardCommandVersion: 3, kind: 'gate-profile-start', setupId: 'S2', gateName: 'a11y', phase: 'merge', entity: null, track: null,
+      boardCommandVersion: 4, kind: 'gate-profile-start', setupId: 'S2', gateName: 'a11y', phase: 'merge',
     });
   });
 });
@@ -163,7 +163,7 @@ describe('the field words', () => {
 describe('Undo', () => {
   test('sends pipeline-draft-undo with the setup and the edit', () => {
     expect(ChangeListModel.undoCommandOf('S1', 'E2')).toEqual({
-      boardCommandVersion: 3, kind: 'pipeline-draft-undo', setupId: 'S1', editId: 'E2', wholeBatch: false,
+      boardCommandVersion: 4, kind: 'pipeline-draft-undo', setupId: 'S1', editId: 'E2',
     });
   });
 });

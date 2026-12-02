@@ -3,9 +3,9 @@ import type { PipelineAgent }      from '../../domain/tracker-model/@types/Pipel
 import type { AgentBillingOption } from '../../lib/agent-launch/AgentAdapter.ts';
 import type { AgentProgramCheck }  from './AgentProgramCheck.ts';
 
-/** Where a pipeline runs a tool: a prepare step or a gate, of an entity or of the forge; git is run by every job. */
+/** Where a pipeline runs a tool: a prepare step or a gate; git is run by every job. */
 export type ToolUse =
-  | { kind: 'prepare' | 'gate'; name: string; entity: string | null }
+  | { kind: 'prepare' | 'gate'; name: string }
   | { kind: 'every-job' };
 
 /** One tool as a view lists it: where it was found, `null` when the machine lacks it, whether the forge's list holds it, and its uses. */

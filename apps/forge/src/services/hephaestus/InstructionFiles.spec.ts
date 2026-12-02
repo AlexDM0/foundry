@@ -1,7 +1,7 @@
 /**
- * Which instruction files a launch reads, in which order, and which tracked paths the checks-definition check (`checksDefinitionUnchanged`)
- * protects: each role reads its own list, a job of an entity its entity's list and constitution, and one missing file refuses the whole
- * reading. Tracked files are read from one commit of the main line; git answers from the recorded answers of `src/testing/RecordedGit.ts`.
+ * Which instruction files a launch reads, in which order, and which tracked paths the checks-definition check (`checksDefinitionUnchanged`) protects:
+ * each role reads its own list, and one missing file refuses the whole reading. Tracked files are read from one commit of the main line; git answers
+ * from the recorded answers of `src/testing/RecordedGit.ts`.
  */
 import {
   existsSync,
@@ -44,29 +44,13 @@ const MINIMAL_PIPELINE: Pipeline = {
   version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
 };
 
-const ENTITY_CONSTITUTION_PATH = 'apps/gaia/CONSTITUTION.md';
-
-/** A forge with one entity whose builder reads its own constitution and a notes file, beside the forge's own empty steps. */
-const ENTITIES_PIPELINE: Pipeline = {
-  ...MINIMAL_PIPELINE,
-  entities: {
-    gaia: {
-      kind:         'app',
-      home:         ['/apps/gaia'],
-      constitution: { path: ENTITY_CONSTITUTION_PATH },
-      prepare:      [],
-      gates:        [],
-      phases:       { build: [], review: [], merge: [] },
-      agents:       { builder: { instructions: [{ kind: 'constitution' }, { kind: 'file', path: 'apps/gaia/docs/example-notes.md' }] } },
-    },
-  },
-};
+const OTHER_CONSTITUTION_PATH = 'docs/CONSTITUTION.md';
 
 let repositoryDirectory = '';
 
-function jobOf(kind: string, role: Job['role'], entity?: string): Readonly<Job> {
+function jobOf(kind: string, role: Job['role']): Readonly<Job> {
   return {
-    id: 'J7', kind, role, ticketIds: ['012'], attempt: 1, ...entity === undefined ? {} : { entity, stage: 1 }
+    id: 'J7', kind, role, ticketIds: ['012'], attempt: 1
   } as unknown as Readonly<Job>;
 }
 
@@ -193,19 +177,9 @@ describe('the files a reading takes', () => {
 describe('a pipeline agent', () => {
   const PIPELINE_AGENT_JOB = jobOf('pipeline-agent', 'pipeline-agent');
 
-  /** Only the fields the reading looks at: which session the record's levels hold, and each level's draft. */
-  function setupServing(
-    agentJobId: string | null,
-    constitution: string | null,
-    entities?: Record<string, { agentJobId: string | null; constitution: string | null }>,
-  ): Readonly<PipelineSetup> {
-    const draftOf = (markdown: string | null) => (markdown === null ? null : { markdown });
-    const parts = Object.entries(entities ?? {}).map(([entityKey, part]) => [entityKey, { agentJobId: part.agentJobId, constitution: draftOf(part.constitution) }]);
-    return {
-      agentJobId,
-      constitution: draftOf(constitution),
-      ...(entities === undefined ? {} : { entities: Object.fromEntries(parts) }),
-    } as unknown as Readonly<PipelineSetup>;
+  /** Only the fields the reading looks at: which session the record holds, and its draft. */
+  function setupServing(agentJobId: string | null, constitution: string | null): Readonly<PipelineSetup> {
+    return { agentJobId, constitution: constitution === null ? null : { markdown: constitution } } as unknown as Readonly<PipelineSetup>;
   }
 
   function readingOf(setup: Readonly<PipelineSetup> | null): ReturnType<typeof InstructionFiles.readingFor> {
@@ -228,12 +202,6 @@ describe('a pipeline agent', () => {
     expect(readingOf(setupServing(PIPELINE_AGENT_JOB.id, null))).toMatchObject({ verdict: 'read', text: 'pipelineAgent default\n' });
   });
 
-  test('serving an entity, reads that entity\'s draft, not the forge\'s', () => {
-    const setup = setupServing('J98', 'Forge draft.', { gaia: { agentJobId: PIPELINE_AGENT_JOB.id, constitution: 'Gaia draft.' } });
-
-    expect(readingOf(setup)).toMatchObject({ verdict: 'read', text: 'Gaia draft.\n\npipelineAgent default\n' });
-  });
-
   test('any other role reads its constitution file whatever the record holds', () => {
     const reading = InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, null, jobOf('build', 'builder'), setupServing('J7', 'Draft.'));
 
@@ -253,46 +221,6 @@ describeWhenGitIsRecorded('a constitution entry', () => {
 
     expect(paths).toEqual(['CONSTITUTION.md', defaultInstructionPathOf('builder')]);
     expect(pathsReadFor(MINIMAL_PIPELINE, jobOf('build', 'builder'))).toEqual([CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('builder')]);
-  });
-});
-
-describeWhenGitIsRecorded('a job of an entity', () => {
-  test('reads its entity\'s list and constitution from the main line, and a job without an entity reads the forge\'s own', async () => {
-    const shownFile = (path: string) => ({
-      gitArguments: ['show', `${MAIN_LINE}:${path}`],
-      answeredAs:   GIT_CALL_SHAPES.FILE_ON_BRANCH,
-      filledIn:     { [RECORDED_PLACEHOLDERS.TEXT]: `Example text of ${path}.` },
-    });
-    const entityPaths = await recordedGit.playStage(
-      [shownFile(ENTITY_CONSTITUTION_PATH), shownFile('apps/gaia/docs/example-notes.md')],
-      async () => pathsReadFor(ENTITIES_PIPELINE, jobOf('build', 'builder', 'gaia')),
-    );
-
-    expect(entityPaths).toEqual([ENTITY_CONSTITUTION_PATH, 'apps/gaia/docs/example-notes.md']);
-    expect(pathsReadFor(ENTITIES_PIPELINE, jobOf('build', 'builder'))).toEqual([CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('builder')]);
-  });
-
-  test('E28: of an entity with no constitution reads the installed default constitution, not the forge\'s own', () => {
-    const forgeWithAConstitution: Pipeline = {
-      ...ENTITIES_PIPELINE,
-      constitution: { path: 'CONSTITUTION.md' },
-      entities:     {
-        ...ENTITIES_PIPELINE.entities,
-        'example-package': {
-          kind: 'package', home: ['/packages/example-package'], prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-        },
-      },
-    };
-
-    expect(pathsReadFor(forgeWithAConstitution, jobOf('build', 'builder', 'example-package'))).toEqual([
-      CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('builder'),
-    ]);
-  });
-
-  test('of an entity the pipeline no longer holds reads the installed defaults', () => {
-    expect(pathsReadFor(ENTITIES_PIPELINE, jobOf('build', 'builder', 'example-removed'))).toEqual([
-      CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('builder'),
-    ]);
   });
 });
 
@@ -320,22 +248,22 @@ describeWhenGitIsRecorded('main\'s CONSTITUTION.md', () => {
     expect(reading).toEqual({ verdict: 'read', constitution: { path: 'CONSTITUTION.md', markdown: '# Example Agency\n', blob: BLOB } });
   });
 
-  test('of an entity is read by its path and named by it', async () => {
+  test('at another path is read by that path and named by it', async () => {
     const reading = await recordedGit.playStage([
       tipRead,
       {
-        gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:${ENTITY_CONSTITUTION_PATH}`],
+        gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:${OTHER_CONSTITUTION_PATH}`],
         answeredAs:   GIT_CALL_SHAPES.BLOB_OF_A_PATH,
         filledIn:     { [RECORDED_PLACEHOLDERS.BLOB]: BLOB },
       },
       {
-        gitArguments: ['show', `${MAIN_TIP}:${ENTITY_CONSTITUTION_PATH}`],
+        gitArguments: ['show', `${MAIN_TIP}:${OTHER_CONSTITUTION_PATH}`],
         answeredAs:   GIT_CALL_SHAPES.FILE_ON_BRANCH,
         filledIn:     { [RECORDED_PLACEHOLDERS.TEXT]: '# Gaia' },
       },
-    ], async () => InstructionFiles.mainConstitutionOf(repositoryDirectory, MAIN_LINE, ENTITY_CONSTITUTION_PATH));
+    ], async () => InstructionFiles.mainConstitutionOf(repositoryDirectory, MAIN_LINE, OTHER_CONSTITUTION_PATH));
 
-    expect(reading).toEqual({ verdict: 'read', constitution: { path: ENTITY_CONSTITUTION_PATH, markdown: '# Gaia\n', blob: BLOB } });
+    expect(reading).toEqual({ verdict: 'read', constitution: { path: OTHER_CONSTITUTION_PATH, markdown: '# Gaia\n', blob: BLOB } });
   });
 
   test('is absent when the tip holds no such file, and unreadable when the main line does not resolve and is not checked out', async () => {
@@ -383,13 +311,5 @@ describe('the tracked files Customs V11 protects', () => {
     expect(InstructionFiles.trackedInstructionPathsOf(MINIMAL_PIPELINE)).toEqual([]);
   });
 
-  test('each entity\'s constitution and listed files beside the forge\'s own', () => {
-    expect(InstructionFiles.trackedInstructionPathsOf(ENTITIES_PIPELINE).sort()).toEqual([ENTITY_CONSTITUTION_PATH, 'apps/gaia/docs/example-notes.md']);
-  });
 
-  test('names each entity\'s constitution with the entity whose pipeline names it, and none on a pipeline without entities (E8)', () => {
-    expect(InstructionFiles.entityConstitutionsOf(ENTITIES_PIPELINE)).toEqual([{ entity: 'gaia', gitPath: ENTITY_CONSTITUTION_PATH }]);
-    expect(InstructionFiles.entityConstitutionsOf({ ...MINIMAL_PIPELINE, constitution: { path: 'CONSTITUTION.md' } })).toEqual([]);
-    expect(InstructionFiles.entityConstitutionsOf(null)).toEqual([]);
-  });
 });

@@ -35,7 +35,6 @@ import {
   FIXTURE_NOW,
   FIXTURE_TRACKER_ID
 } from '../testing/BoardStateFixture.ts';
-import { entitiesStepBoardOf }                       from '../testing/EntitiesStepFixture.ts';
 import { createManualFlintFrames }                   from '../testing/ManualFlintFrames.ts';
 import { pipelineBoardStateOf }                      from '../testing/PipelineFixture.ts';
 import { STUB_TAB_VIEW_TEXT, stubTabViewsWith }      from '../testing/StubTabViews.tsx';
@@ -54,7 +53,7 @@ const AGENTS_MOVED: BoardTabViewTable = stubTabViewsWith({
   agents: ({ route }) => (
     <section aria-label={MOVED_VIEW_TEXT}>
       <span>{`${MOVED_VIEW_TEXT} at ${route.item ?? 'no item'}`}</span>
-      <CommandButton label="Pause" command={{ boardCommandVersion: 3, kind: 'hephaestus-pause' }} />
+      <CommandButton label="Pause" command={{ boardCommandVersion: 4, kind: 'hephaestus-pause' }} />
     </section>
   ),
 });
@@ -316,9 +315,9 @@ describe('the connection', () => {
     expect(fake.reads()).toBe(1);
     await fake.answerReads(servingBoard({ project: 'Example Agency at first' }));
     liveWith(fake);
-    act(() => fake.stream().onEvent({ boardVersion: 4, kind: 'part-changed', part: 'job' }));
+    act(() => fake.stream().onEvent({ boardVersion: 5, kind: 'part-changed', part: 'job' }));
     expect(fake.reads()).toBe(1);
-    act(() => fake.stream().onEvent({ boardVersion: 4, kind: 'board-changed' }));
+    act(() => fake.stream().onEvent({ boardVersion: 5, kind: 'board-changed' }));
     expect(fake.reads()).toBe(2);
     await fake.answerReads(servingBoard({ project: 'Example Agency renamed' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Example Agency renamed');
@@ -426,24 +425,16 @@ describe('the pipeline', () => {
     expect(screen.getByRole('region', { name: 'Pipeline' }).getAttribute('data-screen')).toBe('flow');
   });
 
-  test('a board in setup shows the Pipeline tab alone and no header, the page\'s head holding the setup steps with the entities step', async () => {
+  test('a board in setup shows the Pipeline tab alone and no header, the page\'s head holding the setup steps', async () => {
     const fake = fakeBoardOf();
     renderedBoard(fake, null, BOARD_TAB_VIEWS);
-    await fake.answerReads(entitiesStepBoardOf());
+    await fake.answerReads(pipelineBoardStateOf('A0b-recheck'));
     expect(document.querySelector('.board-header')).toBeNull();
-    expect(pageHead().textContent).toStartWith('Step 4 of 7');
+    expect(pageHead().textContent).toStartWith('Step 3 of 6');
     expect(within(within(pageHead()).getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((step) => step.textContent))
-      .toEqual(expect.arrayContaining([expect.stringContaining('Entities')]));
+      .toEqual(expect.arrayContaining([expect.stringContaining('Research')]));
     expect(screen.queryByRole('link', { name: 'Agents' })).toBeNull();
     expect(document.querySelector('.board-pipeline')?.getAttribute('data-screen')).toBe('setup-resume');
-  });
-
-  test('a board in setup routed at the entities step draws that step under the page\'s head with its setup steps', async () => {
-    const fake = fakeBoardOf();
-    renderedBoard(fake, { tab: 'pipeline', item: 'setup/entities' }, BOARD_TAB_VIEWS);
-    await fake.answerReads(entitiesStepBoardOf());
-    expect(screen.getByRole('heading', { name: 'The entities of Example Agency' })).toBeDefined();
-    expect(within(pageHead()).getByRole('list', { name: 'Setup steps' })).toBeDefined();
   });
 
   test('before a setup record opens the page\'s head is told the setup has not started, and holds no step bar', async () => {

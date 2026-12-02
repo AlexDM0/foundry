@@ -2,11 +2,11 @@
 name: {{skillName}}
 description: >-
   Set up or change the pipeline of an {{program}} board with the user: find
-  out how the repository is built and checked, propose its entities, draft
-  its constitution and design its gates, prepare steps, roles and merge
-  train, all through the board's pipeline setup record. Use this skill when
-  the user says "set up the pipeline", "change the gates", "review the
-  pipeline" or "{{skillLine}}", and as the first line of a pipeline agent job.
+  out how the repository is built and checked, draft its constitution and
+  design its gates, prepare steps, roles and merge train, all through the
+  board's pipeline setup record. Use this skill when the user says "set up
+  the pipeline", "change the gates", "review the pipeline" or
+  "{{skillLine}}", and as the first line of a pipeline agent job.
 ---
 
 # Setting up an {{program}} pipeline
@@ -42,7 +42,7 @@ Send each result with one of these commands. Write the payload as JSON after `--
 | `{{program}} pipeline ask` | `{step, subject?: {kind, reference}, question, context?, options, recommended, multiple?}` |
 | `{{program}} pipeline draft-constitution` | `{markdown, sources: [{lineText, occurrence, kind, path}]}` |
 | `{{program}} pipeline propose` | `{edits: [{field, value, summary}]}` |
-| `{{program}} pipeline ready <step>` | no payload; the step is `research`, `entities`, `constitution` or `design` |
+| `{{program}} pipeline ready <step>` | no payload; the step is `research`, `constitution` or `design` |
 
 When a command is refused, it prints the reason. Correct the payload and send the command again. Do not send a
 command again when it printed `queued`: Hephaestus applies it later.
@@ -62,18 +62,6 @@ Ask the user only what the repository does not tell you. Ask with `{{program}} p
 
 Write each prepare and gate line in the grammar it runs in on this machine. Under a job, the job's message names the
 grammar. Outside a job, `{{program}} help` names it at `gate add`.
-
-## Levels
-
-A pipeline has levels: the board, each entity and each proto-track. A proto-track is a track that runs its own gates.
-The setup record names the level that the session opened at.
-
-- At a track level, propose only the fields `track:<key>/gate:<name>` and `track:<key>/phase-order:<phase>`. A track
-  holds only gates and phase orders. Its other settings are the board's.
-- A gate of a track has the value of a board gate. When the track runs a different command in one phase, give that
-  command a gate with its own name.
-- The merge to main of a track always runs the merge gates of the board. A track gate does not change it.
-- Do not propose an edit of a track unless the session opened at that track.
 
 ## The steps
 
@@ -100,47 +88,9 @@ Record each fact as one finding with `{{program}} pipeline finding`. Put the pat
 - `continuous-integration`: what the CI runs, and when it runs.
 - `note`: an area that has no tests, an existing `CONSTITUTION.md`, or a different fact that a gate or the
   constitution needs.
-- `layout`: one app or one package of the repository that has its own folder. Put its folder in `label`, relative to
-  the repository root, such as `apps/web`. Put what it is in `value`, such as `Next.js app`. Put its package or build
-  file in `sourcePaths`. Record one `layout` finding for each app and each package.
 
 Record each fact one time. When a finding needs a recheck, read its paths again. Then record the correct fact as a new
-finding. Then run `{{program}} pipeline ready research`. In the first setup of the board, when you recorded more than
-one `layout` finding, the next step is the entities step. Else the next step is the constitution.
-
-### Entities
-
-Do this step only when the repository has more than one app or package. Propose each app and each package as an
-entity of this board. Each entity gets its own constitution, gates and reviewers. The user accepts the entities, or
-keeps one pipeline for all of the repository.
-
-Use the `layout` findings of the setup record. When a `layout` finding is wrong, read its paths again and record the
-correct fact as a new `layout` finding. Send all of the entities in one `{{program}} pipeline propose`:
-
-- Give each entity one edit of the field `entity:<key>`. The value is `{kind, home, summary?}`.
-- `key`: a short name in lower case, such as `web` or `ui`. Use the name of the entity's folder. Do not use the key
-  `root`.
-- `kind`: `app` for code that people use or deploy. `package` for code that other entities use.
-- `home`: the folders of the entity, from the repository root, each with a leading `/`, such as `["/apps/web"]`.
-  Two entities must not have the same folder.
-- `summary`: one or two sentences about what the entity is. The product owner reads them to find the entity of a
-  ticket.
-- When the package file of an entity declares a different entity of the repository as a dependency, also give the
-  edit `entity:<key>/depends-on`. Its value is the list of the keys of these entities. Put these edits after the
-  edits that make the entities.
-- Do not propose an entity for the root of the repository. The root entity always exists. It owns each path that no
-  other entity owns.
-- Do not propose a whitelist or a reach. The user sets them in this step.
-
-When you cannot find out if a folder is an entity, ask with the step `entities`. When the question is about one
-`layout` finding, give it the subject `finding` and the id of that finding.
-
-The board keeps an entities draft, and the draft can hold refusals of its entities, such as two entities with the
-same folder. Continue and Apply are refused while a refusal stands. When the user changes the draft, the message names
-each refusal that stands after the change. Do not resolve a refusal on your own. When the user asks you to fix one,
-propose the edits that resolve it. When the user keeps one pipeline for the repository, do not propose entities again.
-
-When you proposed the entities, run `{{program}} pipeline ready entities`.
+finding. Then run `{{program}} pipeline ready research`. The next step is the constitution.
 
 ### Constitution
 

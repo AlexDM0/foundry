@@ -1,6 +1,5 @@
 /**
- * The design step's model, pure. Apply's state reads the open question count, and Hephaestus's refusal stays the authority; in monorepo mode the open
- * questions of every level hold Apply.
+ * The design step's model, pure. Apply's state reads the open question count, and Hephaestus's refusal stays the authority.
  */
 import { PAGE_CONTRACT_VERSIONS }    from '../../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardCommandDocument } from '../../../../@types/board/BoardCommandDocument.ts';
@@ -13,11 +12,8 @@ import type {
 import { BOARD_GATE_PHASES }                                 from '../../../../@types/board/BoardVocabulary.ts';
 import { CountTextUtil }                                     from '../../../../shared/utils/CountTextUtil.ts';
 import type { PanelStatus }                                  from '../PipelinePanel.tsx';
-import type { FlowPageWords }                                from '../PipelineViewModel.ts';
 import { NOT_LAUNCHED_PANEL_STATUS, type AgentSessionState } from '../agent-panel/AgentSessionModel.ts';
 import { ChangeListModel }                                   from '../apply/ChangeListModel.ts';
-import { PipelineLevelModel }                                from '../entities/PipelineLevelModel.ts';
-import type { PipelineLevel }                                from '../entities/PipelineLevelModel.ts';
 import type { FlowShowTarget }                               from '../flow/FlowSelection.ts';
 import { PipelineFlowModel, type TicketWritingDefaults }     from '../flow/PipelineFlowModel.ts';
 import { PipelinePhaseModel, type PipelinePhase }            from '../flow/PipelinePhaseModel.ts';
@@ -117,44 +113,7 @@ function showLinkTextOf(field: string, phase: PipelinePhase, ticketWriting: Tick
   return `${PipelinePhaseModel.phaseNameOf(phase)} · ${subject}`;
 }
 
-/** The newest agent edit of the level shown; an entity's as the field inside it, so its step shows on the entity's flow. */
-function newestAgentEditAtLevelOf(edits: readonly BoardSetupEditDocument[], level: PipelineLevel): BoardSetupEditDocument | null {
-  const levelEdits = edits.filter((edit) => PipelineLevelModel.levelsAreEqual(PipelineLevelModel.levelOfField(edit.field), level));
-  return newestAgentEditOf(levelEdits);
-}
-
-/**
- * Where an edit of the level stands on the level's flow, as `flowTargetOf` finds it in single mode; the forge's page draws no flow, and the
- * fields only an entity has stand on none.
- */
-function flowTargetAtLevelOf(field: string, flow: BoardPipelineFlowDocument, level: PipelineLevel | null): FlowShowTarget | null {
-  if (level === null) return flowTargetOf(field, flow);
-  if (PipelineLevelModel.isForgeLevel(level)) return null;
-  const fieldWithinEntity = PipelineLevelModel.fieldWithinEntityOf(field);
-  return fieldWithinEntity === null ? null : flowTargetOf(fieldWithinEntity, flow);
-}
-
-/** Every open question, the record's and each entity's: any one of them holds Apply. */
-function openQuestionCountOfEveryLevel(setup: Pick<BoardPipelineSetupDocument, 'openQuestionCount' | 'entities'>): number {
-  return Object.values(setup.entities ?? {}).reduce((sum, entity) => sum + entity.openQuestionCount, setup.openQuestionCount);
-}
-
-/** "Design web's pipeline" and its three phases, or "Design the Forge level" and what every entity shares. */
-function levelPageWordsOf(level: PipelineLevel): FlowPageWords {
-  if (level.kind !== 'entity') {
-    return { title: 'Design the Forge level', lead: 'What every entity shares: who files tickets, your approvals, the merge train and how many jobs run at once.' };
-  }
-  return {
-    title: `Design ${level.key}’s pipeline`,
-    lead:  `Every ticket of ${level.key} goes through three phases. ${level.key}’s gates, prepare steps, review and agents are set here.`,
-  };
-}
-
 export const DesignStepModel = Object.freeze({
-  newestAgentEditAtLevelOf,
-  flowTargetAtLevelOf,
-  openQuestionCountOfEveryLevel,
-  levelPageWordsOf,
   agentStateOf,
   panelStatusOf,
   applyAvailabilityOf,

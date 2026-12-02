@@ -1,7 +1,7 @@
 /**
  * How an interrupted job comes back: its next child instance resumes the agent's session alone in the same working directory, told first
  * that it was interrupted; a resume the vendor cannot take ends the job `replaced` and opens `resume-failed`; and the fresh job after a
- * `replaced` one is told an earlier session's uncommitted changes are its work. A job carries on only a session of its own entity and stage.
+ * `replaced` one is told an earlier session's uncommitted changes are its work.
  */
 import {
   existsSync,
@@ -37,23 +37,6 @@ import { StoredFileUnreadable }               from './StoredFileUnreadable.ts';
 import type { UnreadableJobFile }             from './UnreadableJobFileIncident.ts';
 
 const FIRST_CHILD_INSTANCE = 1;
-
-/** The entity and stage a job runs, as its launch logged them; both absent on a forge without entities, where every job shares them. */
-type SessionScope = Readonly<Pick<Job, 'entity' | 'stage'>>;
-
-function sessionScopeOf(fields: SessionScope): SessionScope {
-  return { ...(fields.entity === undefined ? {} : { entity: fields.entity }), ...(fields.stage === undefined ? {} : { stage: fields.stage }) };
-}
-
-/** Whether a job may carry on a session launched in `sessionScope`: only one of its own entity and stage. `null` is a launch never logged. */
-function runsTheSameEntityAndStage(sessionScope: SessionScope | null | undefined, jobScope: SessionScope): boolean {
-  return sessionScope !== null && sessionScope !== undefined && sessionScope.entity === jobScope.entity && sessionScope.stage === jobScope.stage;
-}
-
-function launchScopeOf(logRecords: readonly LogRecord[], jobId: string): SessionScope | null {
-  const launch = logRecords.find((record) => record.kind === 'job-launched' && record.jobId === jobId);
-  return launch?.kind === 'job-launched' ? sessionScopeOf(launch.fields) : null;
-}
 
 /** A session that passed its gates and ended: a stale green its ticket's gates turned red after it is the next session's red handoff. */
 const STALE_GREEN_TAKING_OUTCOMES: readonly string[] = ['reviewed', 'built'];
@@ -135,31 +118,27 @@ interface EndedPredecessor {
   outcome:      string;
   cause:        string | null;
   interruption: InterruptionCause | null;
-  /** The entity and stage its launch logged. */
-  scope:        SessionScope;
   /** The same-work job that ended before this one. */
   previous:     EndedPredecessor | null;
 }
 
 /** The newest earlier job of the same kind on the job's tickets that ended, with its outcome, its cause and the cause of its last interruption. */
 function lastEndedPredecessorOf(logRecords: readonly LogRecord[], job: Readonly<Job>): EndedPredecessor | null {
-  const sameWorkScopeByJobId = new Map<string, SessionScope>();
+  const sameWorkJobIds = new Set<string>();
   const interruptionByJobId = new Map<string, InterruptionCause>();
   let predecessor: EndedPredecessor | null = null;
   const sharesTheWork = (kind: LoggedJobKind, ticketIds: readonly string[]): boolean => kind === job.kind && ticketIds.some((ticketId) => job.ticketIds.includes(ticketId));
   for (const record of logRecords) {
     if (record.kind === 'job-launched' && record.jobId !== job.id && sharesTheWork(record.fields.kind, record.fields.ticketIds)) {
-      sameWorkScopeByJobId.set(record.jobId, sessionScopeOf(record.fields));
+      sameWorkJobIds.add(record.jobId);
     }
     if (record.kind === 'job-interrupted') interruptionByJobId.set(record.jobId, record.fields.cause);
-    const scope = record.kind === 'job-ended' ? sameWorkScopeByJobId.get(record.jobId) : undefined;
-    if (record.kind === 'job-ended' && scope !== undefined) {
+    if (record.kind === 'job-ended' && sameWorkJobIds.has(record.jobId)) {
       predecessor = {
         jobId:        record.jobId,
         outcome:      record.fields.outcome,
         cause:        record.fields.cause ?? null,
         interruption: interruptionByJobId.get(record.jobId) ?? null,
-        scope,
         previous:     predecessor,
       };
     }
@@ -183,56 +162,29 @@ function failedStaleGreenResume(trackerDirectory: string, predecessor: Readonly<
   return staleGreenHandoffOf(trackerDirectory, predecessor.previous) !== null;
 }
 
-/** The fields a session owner is read from: the job's own entity and stage decide whose session it may carry on. */
-type SessionOwnerSubject = Readonly<Pick<Job, 'id' | 'kind' | 'role' | 'ticketIds' | 'parentJobId' | 'entity' | 'stage'>>;
+/** The fields a session owner is read from. */
+type SessionOwnerSubject = Readonly<Pick<Job, 'id' | 'kind' | 'role' | 'ticketIds' | 'parentJobId'>>;
 
-/** A build of the same attempt, entity and stage carries on the session of a build that ended so: sent back by its review, or its needs settled. */
-const SESSION_CARRYING_OUTCOMES: readonly string[] = ['built', 'needs-declared'];
+/** A build of the same attempt carries on the session of a build that ended `built`: its review sent it back. */
+const SESSION_CARRYING_OUTCOME = 'built';
 
-/** A crossing ticket's `adapt` (stage 4) carries on the home builder's session of `build` (stage 1) when it exists. */
-const ADAPT_STAGE_NUMBER = 4;
-
-const BUILD_STAGE_NUMBER = 1;
-
-/** Whether a session of `sessionScope` is the home builder's session an `adapt` job of `jobScope` takes up after the package stages. */
-function adaptTakesUp(sessionScope: SessionScope | undefined, jobScope: SessionScope): boolean {
-  return jobScope.stage === ADAPT_STAGE_NUMBER && sessionScope !== undefined && sessionScope.entity === jobScope.entity
-    && (sessionScope.stage === BUILD_STAGE_NUMBER || sessionScope.stage === ADAPT_STAGE_NUMBER);
-}
-
-/**
- * The job whose session a build job carries on: the same attempt, entity and stage's builder that ended `built` and was sent back, or ended
- * `needs-declared` and had its needs settled. An `adapt` job after the package stages carries on the newest home build of stage 1 or 4 that
- * ended so, whatever its attempt, or starts fresh. The job itself for every other job.
- */
+/** The job whose session a build job carries on: the same attempt's builder that ended `built` and was sent back. The job itself for every other job. */
 function sessionOwnerJobIdOf(logRecords: readonly LogRecord[], job: SessionOwnerSubject): string {
   if (job.kind === 'merge-agent') return airlockSessionOwnerJobIdOf(logRecords, job);
   if (job.kind !== 'build') return job.id;
   const sessionOwnerByJobId = new Map<string, string>();
   const attemptByJobId = new Map<string, number>();
-  const scopeByJobId = new Map<string, SessionScope>();
   let newestEnded: { jobId: string; outcome: string } | null = null;
-  let newestHomeBuildForAdapt: string | null = null;
   for (const record of logRecords) {
     if (record.kind === 'job-launched' && record.fields.kind === 'build' && record.fields.ticketIds.some((ticketId) => job.ticketIds.includes(ticketId))) {
-      const scope = sessionScopeOf(record.fields);
       const sameAttempt = newestEnded !== null && attemptByJobId.get(newestEnded.jobId) === record.fields.attempt;
-      const sameScope = newestEnded !== null && runsTheSameEntityAndStage(scopeByJobId.get(newestEnded.jobId), scope);
-      const carriesOn = newestEnded !== null && sameAttempt && sameScope && SESSION_CARRYING_OUTCOMES.includes(newestEnded.outcome)
+      const carriesOn = newestEnded !== null && sameAttempt && newestEnded.outcome === SESSION_CARRYING_OUTCOME
         ? sessionOwnerByJobId.get(newestEnded.jobId)
         : undefined;
-      const afterThePackageStages = newestEnded !== null && !sameScope && newestHomeBuildForAdapt !== null && adaptTakesUp(scopeByJobId.get(newestHomeBuildForAdapt), scope);
-      const takesUp = afterThePackageStages && newestHomeBuildForAdapt !== null ? sessionOwnerByJobId.get(newestHomeBuildForAdapt) : undefined;
-      sessionOwnerByJobId.set(record.jobId, carriesOn ?? takesUp ?? record.jobId);
+      sessionOwnerByJobId.set(record.jobId, carriesOn ?? record.jobId);
       attemptByJobId.set(record.jobId, record.fields.attempt);
-      scopeByJobId.set(record.jobId, scope);
     }
-    if (record.kind === 'job-ended' && sessionOwnerByJobId.has(record.jobId)) {
-      newestEnded = { jobId: record.jobId, outcome: record.fields.outcome };
-      const endedScope = scopeByJobId.get(record.jobId);
-      const endedAHomeBuild = endedScope?.stage === BUILD_STAGE_NUMBER || endedScope?.stage === ADAPT_STAGE_NUMBER;
-      if (endedAHomeBuild && SESSION_CARRYING_OUTCOMES.includes(record.fields.outcome)) newestHomeBuildForAdapt = record.jobId;
-    }
+    if (record.kind === 'job-ended' && sessionOwnerByJobId.has(record.jobId)) newestEnded = { jobId: record.jobId, outcome: record.fields.outcome };
   }
   return sessionOwnerByJobId.get(job.id) ?? job.id;
 }
@@ -246,15 +198,13 @@ export interface LastWorker {
 
 /**
  * Read from history, never from the pipeline, so a review step removed since still gives the reviewer. A conflict re-reviewer is never
- * the last worker of a later merge: a freed Airlock slot puts the branch back at its own tip, so its fixes are gone with the merge. With a
- * `scope`, only a worker of that entity and stage counts, such as a crossed package's builder.
+ * the last worker of a later merge: a freed Airlock slot puts the branch back at its own tip, so its fixes are gone with the merge.
  */
-function lastWorkerOf(logRecords: readonly LogRecord[], ticketId: string, scope?: SessionScope): LastWorker | null {
+function lastWorkerOf(logRecords: readonly LogRecord[], ticketId: string): LastWorker | null {
   const launchedWorkers = new Map<string, Omit<LastWorker, 'jobId'>>();
   let lastWorker: LastWorker | null = null;
   for (const record of logRecords) {
-    if (record.kind === 'job-launched' && record.fields.ticketIds.includes(ticketId) && record.fields.role !== null
-      && (scope === undefined || runsTheSameEntityAndStage(sessionScopeOf(record.fields), scope))) {
+    if (record.kind === 'job-launched' && record.fields.ticketIds.includes(ticketId) && record.fields.role !== null) {
       const { kind, role } = record.fields;
       if (kind === 'build' || kind === 'review') launchedWorkers.set(record.jobId, { kind, role });
     }
@@ -271,10 +221,7 @@ interface AirlockAgentPredecessors {
   siblingWasReplaced: boolean;
 }
 
-/**
- * A last worker of another entity or stage than the Airlock agent's is no worker it stands in for. An Airlock agent of an entity stands in
- * for the newest worker of its own entity and stage, so a package's builder resolving its part of a conflict resumes its session.
- */
+/** The ticket's last worker before the Airlock agent's own launch, which it stands in for, and whether a sibling agent was replaced. */
 function airlockAgentPredecessorsOf(logRecords: readonly LogRecord[], job: Omit<SessionOwnerSubject, 'kind'>): AirlockAgentPredecessors {
   const ownLaunchIndex         = logRecords.findIndex((record) => record.kind === 'job-launched' && record.jobId === job.id);
   const recordsBeforeOwnLaunch = ownLaunchIndex === -1 ? logRecords : logRecords.slice(0, ownLaunchIndex);
@@ -285,9 +232,7 @@ function airlockAgentPredecessorsOf(logRecords: readonly LogRecord[], job: Omit<
     if (record.kind === 'job-ended' && siblingJobIds.has(record.jobId) && record.fields.outcome === 'replaced') siblingWasReplaced = true;
   }
   const [ticketId] = job.ticketIds;
-  const workerScope = job.entity === undefined ? undefined : sessionScopeOf(job);
-  const lastWorker = job.role === 'conflict-re-reviewer' || ticketId === undefined ? null : lastWorkerOf(recordsBeforeOwnLaunch, ticketId, workerScope);
-  const newestWorker = lastWorker !== null && runsTheSameEntityAndStage(launchScopeOf(recordsBeforeOwnLaunch, lastWorker.jobId), job) ? lastWorker : null;
+  const newestWorker = job.role === 'conflict-re-reviewer' || ticketId === undefined ? null : lastWorkerOf(recordsBeforeOwnLaunch, ticketId);
   return { newestWorker, siblingWasReplaced };
 }
 
@@ -299,7 +244,7 @@ function airlockSessionOwnerJobIdOf(logRecords: readonly LogRecord[], job: Omit<
   const { newestWorker, siblingWasReplaced } = airlockAgentPredecessorsOf(logRecords, job);
   if (siblingWasReplaced || newestWorker === null) return job.id;
   return sessionOwnerJobIdOf(logRecords, {
-    id: newestWorker.jobId, kind: newestWorker.kind, role: newestWorker.role, ticketIds: job.ticketIds, parentJobId: null, ...sessionScopeOf(job)
+    id: newestWorker.jobId, kind: newestWorker.kind, role: newestWorker.role, ticketIds: job.ticketIds, parentJobId: null
   });
 }
 
@@ -354,9 +299,9 @@ function recordStaleGreenSessionOwner(trackerDirectory: string, job: Readonly<Jo
 }
 
 /**
- * The ended session a fresh job resumes to fix a red stale green: the newest predecessor's that left the handoff, when that session started
- * and ran the job's entity and stage; `null` otherwise. The first instance's recorded answer holds for every later one, though another
- * same-work job ended in between, and an unreadable record is `unreadable`, so nothing guesses another session.
+ * The ended session a fresh job resumes to fix a red stale green: the newest predecessor's that left the handoff, when that session
+ * started; `null` otherwise. The first instance's recorded answer holds for every later one, though another same-work job ended in between,
+ * and an unreadable record is `unreadable`, so nothing guesses another session.
  */
 function staleGreenSessionOwnerOf(
   children: BoardChildren,
@@ -375,7 +320,7 @@ function staleGreenSessionOwnerOf(
   }
   const predecessor = lastEndedPredecessorOf(logRecords, job);
   // One that cannot be read was still left; the launch that reads it for the handoff refuses before this owner is used.
-  if (predecessor === null || !runsTheSameEntityAndStage(predecessor.scope, job) || staleGreenHandoffOf(trackerDirectory, predecessor) === null) return resumesNoEndedSession;
+  if (predecessor === null || staleGreenHandoffOf(trackerDirectory, predecessor) === null) return resumesNoEndedSession;
   if (!instanceSessionStarted(children, children.jobFolderOf(predecessor.jobId), FIRST_CHILD_INSTANCE, adapter)) return resumesNoEndedSession;
   return { verdict: 'answered', sessionOwnerJobId: sessionOwnerJobIdOf(logRecords, { ...job, id: predecessor.jobId, parentJobId: null }) };
 }

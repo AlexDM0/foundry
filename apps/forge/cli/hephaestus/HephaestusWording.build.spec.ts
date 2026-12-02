@@ -1,6 +1,6 @@
 /**
  * The build prompt's gates section: each gate the builder runs with its command and fix in the pipeline's order, `forgeOnly` gates never listed,
- * and no gates said when none are set. Also the branch as the board names it, a folder tracker's project folder, and settled needs.
+ * and no gates said when none are set. Also the branch as the board names it and a folder tracker's project folder.
  */
 import { readFileSync }           from 'node:fs';
 import { describe, expect, test } from 'bun:test';
@@ -177,51 +177,6 @@ describe('the first line of a builder resumed after its review', () => {
     expect(conflictMessage).toContain('- src/Basket.ts\n- docs/basket.md');
     expect(conflictMessage).toContain('resume 1 of 2');
     expect(conflictMessage).not.toContain('found a claim that does not hold');
-  });
-});
-
-describe('the first line of a build that runs its stage again after its needs are settled', () => {
-  const facts: JobLaunchFacts = {
-    tickets: [{
-      id: '012', title: 'Example basket total', body: '## Acceptance\nA1. Example basket adds up.\n', branch: 'ticket-012'
-    }],
-    checksLine:             'bun test',
-    gates:                  GATES,
-    earlierSessionReplaced: false,
-    needsSettled:           {
-      needs: [
-        {
-          entity: 'design-system', title: 'Export the basket total', ticketId: '013', status: 'delivered'
-        },
-        {
-          entity: 'root', title: 'Add the example lockfile entry', ticketId: null, status: null
-        },
-      ],
-      lineBranch:     'track-checkout',
-      resumesSession: true,
-    },
-    confinement:  'confined',
-    intake:       null,
-    airlock:      null,
-    assistant:    null,
-    instructions: BUILD_INSTRUCTIONS,
-  };
-
-  test('in the resumed session names each need and its ticket and the merge of its line\'s branch, and not the build prompt', () => {
-    const message = HephaestusWording.launchTextOf({ ...BUILD_JOB, target: 'track-checkout' }, facts, PROMPT_FILLS).firstMessage;
-    expect(message).toContain('The needs that you declared for #012 are settled.');
-    expect(message).toContain('- design-system: Export the basket total (#013, delivered)');
-    expect(message).toContain('- root: Add the example lockfile entry (no ticket: User decided it)');
-    expect(message).toContain('`git merge --no-edit track-checkout`');
-    expect(message).not.toContain('`git merge --no-edit main`');
-    expect(message).not.toContain('Pass every gate on your final commit');
-  });
-
-  test('in a fresh session comes before the build prompt', () => {
-    const needsSettled = facts.needsSettled === undefined || facts.needsSettled === null ? null : { ...facts.needsSettled, resumesSession: false };
-    const message = HephaestusWording.launchTextOf(BUILD_JOB, { ...facts, needsSettled }, PROMPT_FILLS).firstMessage;
-    expect(message.startsWith('An earlier session of #012 declared needs in other entities.')).toBe(true);
-    expect(message).toContain('Pass every gate on your final commit');
   });
 });
 

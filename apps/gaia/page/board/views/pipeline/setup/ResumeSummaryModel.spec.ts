@@ -4,7 +4,6 @@
  */
 import { describe, expect, test }                         from 'bun:test';
 import type { BoardPipelineSetupDocument }                from '../../../../@types/board/BoardPipelineDocuments.ts';
-import { entitiesStepBoardOf }                            from '../../../testing/EntitiesStepFixture.ts';
 import { pipelineBoardStateOf, type PipelineFixtureName } from '../../../testing/PipelineFixture.ts';
 import { AgentSessionModel, type AgentSessionState }      from '../agent-panel/AgentSessionModel.ts';
 import { ResumeSummaryModel }                             from './ResumeSummaryModel.ts';
@@ -36,15 +35,6 @@ describe('each step\'s row', () => {
       ['design', 'current', 'Proposal saved: 1 prepare step, 3 build gates, 3 review gates, 3 merge gates. 2 changes by User kept.', null],
       ['apply', 'upcoming', 'not yet', null],
     ]);
-  });
-
-  test('in monorepo mode the entities step follows the research and counts the draft\'s entities with the root', () => {
-    const { setup } = entitiesStepBoardOf().pipeline;
-    if (setup === undefined || setup === null) throw new Error('the entities board has a setup');
-    expect(ResumeSummaryModel.resumeStepsOf(setup, sessionStateOf(setup)).map((step) => step.step))
-      .toEqual(['agent', 'billing', 'research', 'entities', 'constitution', 'design', 'apply']);
-    expect(stepOf(setup, 'entities')).toMatchObject({ status: 'current', summary: '6 entities: 2 apps, 3 packages and the root' });
-    expect(ResumeSummaryModel.doneStepsTextOf(setup)).toBe('3 of 7 steps done');
   });
 
   test('a step that needs a recheck says so and reopens', () => {
@@ -132,8 +122,8 @@ describe('the commands and the note', () => {
   test('Resume and Start over name the record', () => {
     const setup = setupOf('A0b-running');
     expect(ResumeSummaryModel.resumeLabelOf(setup)).toBe('Resume pipeline design');
-    expect(ResumeSummaryModel.resumeCommandOf(setup)).toEqual({ boardCommandVersion: 3, kind: 'pipeline-setup-resume', setupId: 'S1' });
-    expect(ResumeSummaryModel.startOverCommandOf(setup)).toEqual({ boardCommandVersion: 3, kind: 'pipeline-setup-start-over', setupId: 'S1' });
+    expect(ResumeSummaryModel.resumeCommandOf(setup)).toEqual({ boardCommandVersion: 4, kind: 'pipeline-setup-resume', setupId: 'S1' });
+    expect(ResumeSummaryModel.startOverCommandOf(setup)).toEqual({ boardCommandVersion: 4, kind: 'pipeline-setup-start-over', setupId: 'S1' });
   });
 
   test('the main-moved note shows only while main moved', () => {
