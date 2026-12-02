@@ -10,7 +10,7 @@ import { OperationRefusalWordingUtil }                                 from '../
 import type { ControlCommand }                                         from '../src/shared/@types/ControlCommand.ts';
 import { OperationRefusal }                                            from '../src/shared/OperationRefusal.ts';
 import type { CommandContext, JobContext }                             from './CommandContext.ts';
-import { handOverAnswerTextOf }                                        from './artifacts/HandOverAnswerWording.ts';
+import { handOverAnswerTextOf }                                        from './HandOverAnswerWording.ts';
 
 /** Thrown once a relayed verb has printed its outcome, so the verb prints nothing of its own; `cli/Main.ts` exits with its code. */
 export class HatchConcluded extends Error {

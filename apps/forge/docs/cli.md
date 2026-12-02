@@ -537,7 +537,9 @@ Each `task` verb is named for the status it moves to: `start` to in-progress, `p
 
 ### Tickets
 
-A [ticket](glossary.md#ticket) is a state in the board store, [`<data>/ticket-states/003.json`](#dataticket-states003json), driving one Gantt [row](glossary.md#row); its files are [artifacts](#artifacts).
+A [ticket](glossary.md#ticket) is a state in the board store,
+[`<data>/ticket-states/003.json`](#dataticket-states003json), driving one Gantt [row](glossary.md#row); its files are
+[artifacts](#artifacts).
 
 Types are `ticket`, `bug` and `research`, and `ticket add` requires one; a stored `change` or `feature` reads as
 `ticket`. Priorities are `low`, `normal` (the default) and `high`; models `haiku`, `sonnet`, `opus` and `fable`; efforts
@@ -647,10 +649,10 @@ prints the ticket, or with several ids the list.
 #### `ticket unready`
 
 Puts a committed ticket back into `draft`, where its title and request are edited; it is the only way back, since
-`ticket status` refuses a move to `draft` (`move-to-draft`). The ticket loses its row, its `updated` is stamped, and `Ticket #003 unreadied` is logged; its priority, epics, track proposal, dependencies and hold stay.
-It prints `Ticket #003 is a draft again` and how to edit and commit it; `--json` prints the ticket. It is committed
-again
-as any draft is: User's `ticket ready`, which is itself the review, or a filer's `ticket submit`, which stops at
+`ticket status` refuses a move to `draft` (`move-to-draft`). The ticket loses its row, its `updated` is stamped, and
+`Ticket #003 unreadied` is logged; its priority, epics, track proposal, dependencies and hold stay. It prints
+`Ticket #003 is a draft again` and how to edit and commit it; `--json` prints the ticket. It is committed again as any
+draft is: User's `ticket ready`, which is itself the review, or a filer's `ticket submit`, which stops at
 `ready-for-review` while ticket review is on. Refused at exit 1 with nothing written:
 
 - a ticket that is not committed (`unready-of-a-ticket-not-committed`): a draft or a ticket ready for review is edited
@@ -771,7 +773,7 @@ approval that signs it off has signed; before or past its step every change is r
 
 #### `artifact hand-over`
 
-- The job folder is `<worktrees>/hatch/<J>/artifacts/`, beside the job's Hatch folder and outside the ticket's worktree,
+- The job folder is `<worktrees>/hatch/<J>/hand-over/`, beside the job's Hatch folder and outside the ticket's worktree,
   so a draft is never part of a commit. Hephaestus makes it at launch, and the first message names it. Only the
   folder's own files count, never a subfolder's.
 - The command names no file. Hephaestus reads and hashes the folder before its lock hold, then matches each file
@@ -2224,7 +2226,7 @@ variables](#environment-variables)).
   whose reply it did not write (a crash or a Hephaestus lock takeover after the hold committed) is not applied again: a
   later pass writes the same reply from its `hatch-applied` record.
 - **Hand-over:** `artifact hand-over` is relayed with no field of its own. Before its hold Hephaestus reads and hashes
-  the job folder `<hatch>/artifacts/`, and the reply carries the answer, `handOver`, which the verb prints after its
+  the job folder `<hatch>/hand-over/`, and the reply carries the answer, `handOver`, which the verb prints after its
   `done` line; [the rules](#artifact-hand-over) are under Artifacts.
 - **Refused:** every other verb, at exit 1 (`verb-not-relayable`).
 - **Identity:** a request names no job and no role. Hephaestus takes both from the Hatch folder's job record and

@@ -8,7 +8,6 @@ import type { Job }                                               from '../../do
 import type { TicketStatus }                                      from '../../domain/tracker-model/@types/Ticket.ts';
 import type { TicketRecordEntry }                                 from '../../domain/tracker-model/@types/TicketRecord.ts';
 import type { HandedOverArtifact }                                from '../../domain/tracker-model/TicketArtifactMoves.ts';
-import { jobFixture }                                             from '../../domain/tracker-model/testing/LifecycleFixtures.ts';
 import type { HandedOverFolder }                                  from '../../shared/@types/ArtifactHandOver.ts';
 import type { ControlCommand }                                    from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }                                       from '../../shared/OperationRefusal.ts';
@@ -22,7 +21,25 @@ import { ControlService }                                         from './Contro
 
 const AT = '2026-12-02T10:00:00.000Z';
 const TICKET_ID = '001';
-const BUILDER_JOB = jobFixture({ id: 'J1', ticketIds: [TICKET_ID], childInstance: 2 });
+
+function jobOf(overrides: Partial<Job> & Pick<Job, 'id'>): Job {
+  return {
+    kind:               'build',
+    role:               'builder',
+    ticketIds:          [TICKET_ID],
+    parentJobId:        null,
+    attempt:            1,
+    target:             'main',
+    state:              'running',
+    childInstance:      1,
+    eventCursor:        { instance: 1, sequence: 0 },
+    answeredRequestIds: [],
+    crashResumes:       0,
+    ...overrides,
+  };
+}
+
+const BUILDER_JOB = jobOf({ id: 'J1', childInstance: 2 });
 
 function fileOf(fileName: string, text: string): HandedOverArtifact {
   const content = new TextEncoder().encode(text);
@@ -109,7 +126,7 @@ describe('a hand-over', () => {
     };
     const change = changeOf('in-progress');
     expect(refusalOf(() => ControlService.apply({ kind: 'artifact-hand-over', jobId: 'J1' }, change, ECHOED_CONTROL_CONTEXT))).toEqual({ kind: 'hand-over-without-job' });
-    const assistant = jobFixture({
+    const assistant = jobOf({
       id: 'J2', kind: 'assistant', role: 'assistant', ticketIds: [TICKET_ID]
     });
     expect(refusalOf(() => handOver(changeOf('in-progress', [], [assistant]), folderOf([]), 'J2'))).toEqual({ kind: 'hand-over-without-job' });

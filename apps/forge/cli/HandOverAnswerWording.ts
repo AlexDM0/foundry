@@ -1,5 +1,5 @@
 /** The words of a hand-over's answer, one line per kind of file, so a worker sees what it can still repair before its run ends. */
-import type { HandOverAnswer } from '../../src/shared/@types/ArtifactHandOver.ts';
+import type { HandOverAnswer } from '../src/shared/@types/ArtifactHandOver.ts';
 
 function namesOf(fileNames: readonly string[]): string {
   return fileNames.join(', ');

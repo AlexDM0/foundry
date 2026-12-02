@@ -1,8 +1,7 @@
 /**
- * A ticket's artifacts end to end, behind the Talos boundary: a board whose builder delivers `summary.md` and `risks.md` and any number of
- * `notes-*.md`, User's `ticket.md` at the Ticket step, and a builder that hands its job folder over twice: first with `risks.md` missing,
- * then without `notes-a.md`, which is withdrawn. The run ends with every expected file there and the ticket delivered; a run that ends short
- * of an expected file fails its pass. Every move is a command User or the session runs; only the sessions are fakes.
+ * A ticket's artifacts end to end, behind the Talos boundary: User's `ticket.md` at the Ticket step, and a builder that hands its job
+ * folder over twice, first with `risks.md` missing, then without `notes-a.md`, which is withdrawn. The run ends with every expected file
+ * there and the ticket delivered; a run that ends short of a file fails its pass. Only the sessions are fakes.
  */
 import { existsSync } from 'node:fs';
 import {
@@ -56,7 +55,7 @@ function builderReportingOnMessage(): FakeAgentStep[] {
   return [started, commit, { kind: 'await-line' }, { kind: 'await-line' }, report, waitForInputToClose];
 }
 
-/** The board with the builder's Delivers, and ticket #001 committed with User's `ticket.md` delivered at its Ticket step. */
+/** The board with the builder's Delivers, and the ticket committed with User's `ticket.md` delivered at its Ticket step. */
 async function boardWithTheTicketCommitted(): Promise<void> {
   await run(['gate', 'add', 'checks', '--', 'true']);
   await drive.updatePipelineWith(builderDeliversEdits(buildCase.repositoryDirectory));

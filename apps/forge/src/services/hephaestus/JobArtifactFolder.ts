@@ -1,5 +1,5 @@
 /**
- * A worker's job folder, `<W>/hatch/<J>/artifacts/`: outside the ticket's worktree, so a draft is never part of a commit, and inside the
+ * A worker's job folder, `<W>/hatch/<J>/hand-over/`: outside the ticket's worktree, so a draft is never part of a commit, and inside the
  * one folder the session may write besides its worktree. Hephaestus reads it, outside the lock, when the worker hands it over and when
  * its run ends; only the folder's own files count, never a subfolder's.
  */
@@ -16,7 +16,7 @@ import type { FolderFileSize, HandedOverFolder } from '../../shared/@types/Artif
 import { ArtifactVersionUtil }                   from '../../shared/utils/ArtifactVersionUtil.ts';
 import { LARGEST_STORED_FILE_BYTES }             from '../artifact-storage/TicketArtifacts.ts';
 
-export const JOB_ARTIFACT_FOLDER_NAME = 'artifacts';
+export const JOB_ARTIFACT_FOLDER_NAME = 'hand-over';
 
 function artifactFolderOf(hatchDirectory: string): string {
   return join(hatchDirectory, JOB_ARTIFACT_FOLDER_NAME);

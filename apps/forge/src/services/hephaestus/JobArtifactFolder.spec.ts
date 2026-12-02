@@ -25,7 +25,7 @@ afterEach(() => {
 
 test('the folder is made at launch beside the Hatch files, and a folder that is not there holds no file', () => {
   expect(JobArtifactFolder.handedOverFolderOf(JobArtifactFolder.artifactFolderOf(hatchDirectory))).toEqual({ files: [], tooLarge: [], unreadable: [] });
-  expect(JobArtifactFolder.makeArtifactFolder(hatchDirectory)).toBe(join(hatchDirectory, 'artifacts'));
+  expect(JobArtifactFolder.makeArtifactFolder(hatchDirectory)).toBe(join(hatchDirectory, 'hand-over'));
 });
 
 test('each file is read and hashed, a subfolder is not counted, and a file larger than forge stores is only measured', () => {

@@ -71,10 +71,10 @@ Do the steps in this order. Do only the current step: the record names it, and a
 
 Find out how this project is built, checked and changed.
 
-Read these files when they exist: the README, `CONTRIBUTING.md`, the instruction file of your agent, `forge/constitution.md`,
-the package and build files (such as `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml` or a `Makefile`), the
-lint and format configuration, and the CI configuration. When the project is one folder of a larger repository, read
-them both in the project's folder and at the repository root.
+Read these files when they exist: the README, `CONTRIBUTING.md`, the instruction file of your agent,
+`forge/constitution.md`, the package and build files (such as `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`
+or a `Makefile`), the lint and format configuration, and the CI configuration. When the project is one folder of a
+larger repository, read them both in the project's folder and at the repository root.
 
 Record each fact as one finding with `{{program}} pipeline finding`. Put the paths that show the fact in
 `sourcePaths`. Use these topics:

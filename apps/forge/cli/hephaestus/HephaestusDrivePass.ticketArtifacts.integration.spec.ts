@@ -1,8 +1,7 @@
 /**
- * A ticket's artifacts end to end on the real Talos, git playing recorded flow stages, run to delivery: the builder's own session writes its
- * files into its job folder and runs `artifact hand-over` twice, first with `risks.md` missing, then without `notes-a.md`, which is
- * withdrawn; the run ends with every expected file there and the ticket delivered with them. The drive pass spec of the same name plays the
- * same scenario behind recorded Talos stages.
+ * A ticket's artifacts end to end on the real Talos, git playing recorded flow stages, run to delivery: the builder's own session runs
+ * `artifact hand-over` twice, first with `risks.md` missing, then without `notes-a.md`, which is withdrawn, and the ticket is delivered
+ * with its files. The drive pass spec of the same name plays it behind recorded Talos stages.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join }                     from 'node:path';
@@ -91,7 +90,7 @@ const COMMIT_IN_TICKET_WORKTREE = [
 ].join(' && ').concat(';; esac');
 
 function printedIntoTheFolder(fileName: string, text: string): string {
-  return `printf '${text.replaceAll('\n', '\\n')}' > "$${HATCH_DIRECTORY_VARIABLE}/artifacts/${fileName}"`;
+  return `printf '${text.replaceAll('\n', '\\n')}' > "$${HATCH_DIRECTORY_VARIABLE}/hand-over/${fileName}"`;
 }
 
 /** The session's own run of the verb under its job, its answer kept beside the folder for the spec to read. */
@@ -118,7 +117,7 @@ function builderHandingOverTwice(): FakeAgentStep[] {
     handOverAnsweredInto('first-answer.txt'),
   ].join(' && ');
   const secondHandOver = [
-    `rm "$${HATCH_DIRECTORY_VARIABLE}/artifacts/notes-a.md"`,
+    `rm "$${HATCH_DIRECTORY_VARIABLE}/hand-over/notes-a.md"`,
     printedIntoTheFolder('risks.md', HANDED_OVER_TEXTS.risks),
     handOverAnsweredInto('second-answer.txt'),
   ].join(' && ');

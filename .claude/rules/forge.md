@@ -435,7 +435,7 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   ticket's next job of that kind in its first message (`docs/cli.md`, "A build job").
 - A ticket's file changes only at its step: by its step's hand-over or by User's `artifact edit` (`artifact-edit`),
   never relayed from a job. A builder or reviewer hands over with `artifact hand-over` (`artifact-hand-over`), which
-  names no file: Hephaestus reads and hashes the job folder `<hatch>/artifacts/` before its hold
+  names no file: Hephaestus reads and hashes the job folder `<hatch>/hand-over/` before its hold
   (`JobArtifactFolder.ts`), passes it to the applier through `ControlContext.handedOverFolder`, and the Board matches
   it against the step's Delivers. The answer travels in the Hatch reply; a run that ends short of an expected file or
   with one too large fails Customs V21 (`ExpectedArtifactsUtil.shortfallAtRunEndOf`, the one function a script hook's
