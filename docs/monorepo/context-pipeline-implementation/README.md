@@ -11,11 +11,13 @@ before a package changes it.
 
 ## Next
 
-Stage 3, cut from the run's branch after S2-H and the close of stage 2 (`stage-2-leftovers.md`): 3.A, the design of a
-ticket's state at a hook point, made by search as the handoff's section 7 says, and beside it 2.I, the move 2.D did not
-build (`stage-2-leftovers.md` item 1), each in its own worktree as [`cut-stage-0-1.md`](cut-stage-0-1.md) section 1
-says. 3.B is cut once 3.A's note is reviewed and 2.I is merged, since both change `Board.ts` and the log's types. At
-3.B's close the frozen table of 0.C holds with only added records, and `bun run verify` at the root is green.
+Stage 3, cut in [`cut-stage-3.md`](cut-stage-3.md) at C3, the run's branch after the cut and this page are committed.
+Group 1: 2.I alone, cut from C3, the move 2.D did not build (`stage-2-leftovers.md` item 1), merged as S2-I. Group 2:
+3.B alone, cut from S2-I, the state of a ticket at a hook point on every path, built on
+[`3A-hook-point-state.md`](3A-hook-point-state.md), merged as S3-B. Each runs in its own worktree as
+[`cut-stage-0-1.md`](cut-stage-0-1.md) section 1 says. 3.B owns the stage's end to end: at S3-B the frozen table of 0.C
+holds with no amendment in twenty separate runs, the end to end specs of stages 1 and 2 pass, and `bun run verify` at
+the root is green.
 
 ## Status
 
@@ -212,14 +214,21 @@ The cut of stage 2 into packages, with their worktrees, files, lines and merge o
   [`lines/2-H-unowned.md`](lines/2-H-unowned.md). Took `lines/2-G-to-2-H.md`, `lines/1-H-to-2-H.md`,
   `lines/2-C-to-2-H.md`.
 
-- 2.I The move 2.D did not build: open, beside 3.A (`stage-2-leftovers.md` item 1).
+- 2.I The move 2.D did not build: open; cut into stage 3 as group 1, alone, from C3, merged before 3.B is cut
+  ([`cut-stage-3.md`](cut-stage-3.md) section 4; `stage-2-leftovers.md` item 1).
 - The close: `verify` green, 19 of 19; `verify:integration` green after two fixes (871 pass, 1 skip); what is left is
   in [`stage-2-leftovers.md`](stage-2-leftovers.md).
 
 ### Stage 3. Hook points
 
-- 3.A The state of a ticket at a hook point: open.
-- 3.B The state on every path, with empty lists: open, after 3.A.
+The cut of stage 3 into packages, with their worktrees, files, lines and merge order, is
+[`cut-stage-3.md`](cut-stage-3.md); the owners of stage 2's leftovers are in its section 6.
+
+- 3.A The state of a ticket at a hook point: designed and reviewed, [`3A-hook-point-state.md`](3A-hook-point-state.md),
+  merged from the design-ahead branch at `d0578e6bb`; not run again. Its readings are in
+  [`run-readings.md`](run-readings.md), "3.A".
+- 3.B The state on every path, with empty lists: open; group 2, alone, cut from S2-I after 2.I is merged. Effort high.
+  Owns the stage's end to end, the frozen table of 0.C.
 
 ### Stage 4. Hooks done by a script and by an agent
 

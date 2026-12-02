@@ -986,3 +986,84 @@ here: the package, the question, the options, the reading built, and why.
   bound. Built: the bound raised from 500 ms to ten seconds, fixed on the run's branch since no package owns the spec.
   Why: on this machine the first launch of a freshly written script waits one to three seconds on the system's scan,
   and a warm-up launch cannot be made of the program that hangs; every case already has the shared 90-second deadline.
+
+## The cut of stage 3
+
+- **Where 2.I runs.** Options: beside 3.B in one group, each owning part of the shared files; alone before 3.B. Built:
+  alone, in group 1, and 3.B cut from S2-I. Why: both change `Board.ts`, `TicketDocuments.ts`, `Jobs.ts`,
+  `Playbook.ts`, `DocumentAgentControls.ts` and the log's types, and 3A's list cites the document's members that 2.I
+  moves; two owners of one file in a group are against the cut's rules.
+- **2.I's effort.** Options: medium, as 2.D ran; high. Built: high. Why: it is the part of 2.D that three review rounds
+  left open, about a hundred files with the document agents' flow and its stored records, each of which must keep
+  working.
+- **Who gives the document agents the job folder and the hand-over.** Options: 2.I, which moves the spec and the plan
+  onto the port; 6.A with the instructions. Built: 2.I, with 6.A wording the prompts. Why: 2.E deferred it only because
+  the spec and plan were not on the port (`run-readings.md`, 2.E); once they are, a row's other files would otherwise
+  be the one delivery with no hand-over.
+- **Who owns the rule file and the CLI reference in stage 3.** Options: no package, as the handoff's table says; the
+  shared forge files' owner of each group. Built: 2.I, then 3.B. Why: 2.I needs them as 2.D and 2.E did, and 3.B adds a
+  refusal, a stored key and two records that `docs/cli.md`, `docs/reference/refusals.md` and the rule file name.
+- **The stage's end to end.** Options: a new drive spec with a hook list given by the spec; the frozen table only, as
+  the handoff says. Built: the frozen table of 0.C, with no amendment, owned by 3.B; the earlier stages' end to end
+  specs pass with it. Why: nothing runs a hook in stage 3, so a drive with a list would wait for ever; the waits are held
+  by 3.B's interleavings spec in the domain.
+- **A held ticket at a hook point** [182]. Options: the Playbook's leave passes it over, as dispatch does; it leaves
+  and its exit is refused. Built: passed over; it keeps its hook point until it is released. Why: a held ticket's writes
+  are refused, so a leave would fail in Hephaestus's hold every pass; a held ticket keeps its state, as a parked one
+  keeps its hook point (3A section 1).
+
+## 3.A
+
+3.A wrote no code; each reading below is in its note's section 9, and 3.B builds it.
+
+- **The format of the ticket's state** (9.1). Options: an optional key `hookPoint`, the format stays 1; a required key
+  with `null`, the format rises to 2. Built: the optional key. Why: a state without it means a ticket at no hook point,
+  so nothing stored before reads wrongly, and the reader refuses an unknown key, so a newer file never reads as older.
+- **The status of a ticket at a hook point** (9.2). Options: the status it entered with; the next phase's status; a
+  status of its own. Built: the status it entered with, the move into the next phase being the exit. Why: the frozen
+  table holds the statuses, and a next phase's status would make the ticket look ready to `candidateOf` and the
+  Airlock's lists, so every reader would need the check.
+- **The hook points around forge's merge of the main line** (9.3). Options: entered where the job ends, after that
+  merge; entered before it. Built: after it, until 5.G removes the merge. Why: the merge is part of today's job and gated
+  as its own; before it, it would run outside a job.
+- **The exit when the board changes while a ticket waits** (9.4). Options: computed at the leave from the stored
+  `entry`; the exit's move stored at entry. Built: computed at the leave. Why: [43] keeps only the list of hooks, and
+  today's code reads the review switch at each move; `entry` is stored as a fact of the past.
+- **A ticket that comes back to the queue** (9.5). Options: it enters the hook point before Approve the code again; it
+  is queued directly. Built: it enters again, the queue its only exit. Why: it left the queue and its acceptance [36],
+  its code or target changed, and with every queue an exit the queue's choke point has no plain queue to reason about.
+- **A move by hand on a ticket at a hook point** (9.6). Options: each move back out of the flow clears the state first,
+  with a record; all refused; the state kept. Built: cleared first, with `hook-point-left` and its `how`. Why: these are
+  the deliberate overrides that repair a stuck ticket; [163] D17 returns a reopened ticket to `committed`, which enters
+  `after-the-ticket` again.
+- **A delivery by hand** (9.7). Options: it enters `after-the-merge`; it does not. Built: it enters, with no commit
+  handed over. Why: [37] runs those hooks when a ticket is delivered, whoever landed it.
+- **The agent of the step before a hook point while the ticket waits** (9.8). Options: a new message or findings return
+  the work and the ticket leaves; the agent resumes while it stays. Built: the return. Why: one thing at a time [10],
+  nothing beside the flow at a hook point [6]; 4.D and 5.D build the returns.
+- **Records of an empty hook point** (9.9). Options: none, but where an earlier pass wrote one; both at every pass; none
+  ever. Built: the first. Why: the audit trail is of hook runs; the newest record must name the newest pass's version;
+  the frozen table holds with no amendment.
+- **The age of a ticket's position** (9.10). Options: only a hook point stores since when; every move stores it. Built:
+  only a hook point. Why: status and jobs already give the position at a step, and a position stored at every move is
+  the mark one forgotten path makes wrong.
+- **A ticket of a track at `after-approve-the-code`** (9.11). Options: entered at every queue under "You approve the
+  code" and dormant under "Airlock only"; entered under both. Built: the first. Why: [171] runs those hooks with no
+  approval, and [38] makes a hook point whose step is off dormant.
+- **User's `ticket ready` of a draft** (9.12). Options: it enters `after-the-spec-or-ticket-step`, the commit its exit;
+  it is refused while that hook point is not dormant. Built: it enters. Why: [35] runs those hooks whoever filed it, and
+  refusing takes away a verb User has for a reason User cannot see.
+- **`merge update` on a ticket at a hook point** (9.13). Options: refused in the offer and the domain; let through as a
+  return. Built: refused. Why: it changes the code the hooks run on, or takes the ticket out of the queue while its
+  state says it waits.
+- **The findings of an abandoned finder** (9.14). Options: a `draft` finding enters `after-the-spec-or-ticket-step` and
+  a `committed` one is a move back; both moves back. Built: the first. Why: a draft finding has had no submit hooks [35].
+- **The version a hook point reads** (9.15). Options: the Ticket phase's from the ticket's own version, the rest from
+  the applied one at entry; the applied version everywhere. Built: the first. Why: [176] has a ticket finish its own
+  route, so the applied version would skip a "Spec, then plan" ticket's `after-the-plan` hooks [11].
+- **An effect reading on a ticket at a hook point** (9.16). Options: let `effect-reading` through the launch choke
+  point; hold it until the ticket leaves. Built: let through. Why: it reads a document's effect for User and moves
+  nothing of the ticket.
+- **The document agent while its document waits** (9.17). Options: it stays `awaiting-answer`, its own turn's resumes
+  let through and a new message a return; every resume refused. Built: the first. Why: those resumes finish the turn
+  that marked the document ready; refusing them would throw inside Hephaestus's hold.
