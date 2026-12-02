@@ -143,7 +143,8 @@ The cut of stage 1 into packages, with their worktrees, files, lines and merge o
   both themes (`PIPELINE_EDIT_SCREENS`), each control has its `.dom.tsx` spec. 1.I's lines are taken. **Open, put to
   others:** "Help" in Gaia's top bar and the library `Menu`'s upward placement still wait for an owner
   (`lines/1-I-unowned.md`, items 1 and 3; the cut gave neither to 1.J); today's flow editing waits for 9.A
-  (`lines/1-J-to-9-A.md`). Its readings are in [`run-readings.md`](run-readings.md). No recording: no boundary changed.
+  (`lines/1-J-to-9-A.md`). `bun run verify` at the root is red in one forge spec only, the prose wrap of
+  `.claude/rules/gaia.md`, red since S1-G and in a file 1.G owns; the rewrapped lines are in `lines/1-J-to-1-G.md`. Its readings are in [`run-readings.md`](run-readings.md). No recording: no boundary changed.
 
 ### Stage 2. Artifact storage and delivered artifacts
 
