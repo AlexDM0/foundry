@@ -64,11 +64,21 @@ async function readsOf(source: ScriptHookReadsSource, request: ReadsRequest, ins
   };
 }
 
-/** The copies of every instance of the run up to `newestInstance`; one that cannot be removed goes at the ticket's next run. */
-function removeReadsOf(trackerDataFolder: string, request: Pick<ScriptHookLaunchRequest, 'runIdentity' | 'ticketNumber'>, newestInstance: number): void {
-  for (let instance = 1; instance <= newestInstance; instance += 1) {
-    ReadCopyFolders.removeReadCopiesOfRun(trackerDataFolder, request.ticketNumber, readCopiesNameOf(request.runIdentity, instance));
-  }
+type RunOfTicket = Pick<ScriptHookLaunchRequest, 'runIdentity' | 'ticketNumber'>;
+
+/** The copies of one instance of the run; one that cannot be removed goes at the ticket's next run. */
+function removeReadsOfInstance(trackerDataFolder: string, request: RunOfTicket, instance: number): void {
+  ReadCopyFolders.removeReadCopiesOfRun(trackerDataFolder, request.ticketNumber, readCopiesNameOf(request.runIdentity, instance));
 }
 
-export const ScriptHookReads = Object.freeze({ readCopiesNameOf, readsOf, removeReadsOf });
+/** The copies of every instance of the run up to `newestInstance`. */
+function removeReadsOf(trackerDataFolder: string, request: RunOfTicket, newestInstance: number): void {
+  for (let instance = 1; instance <= newestInstance; instance += 1) removeReadsOfInstance(trackerDataFolder, request, instance);
+}
+
+export const ScriptHookReads = Object.freeze({
+  readCopiesNameOf,
+  readsOf,
+  removeReadsOf,
+  removeReadsOfInstance,
+});

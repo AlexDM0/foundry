@@ -21,14 +21,12 @@ export interface ProcessSandboxRequest {
   /** A `*` in a path matches within one path segment. */
   deniedReadableRoots:  readonly string[];
   network:              boolean;
-  /** Written below as `worktree` is: a script hook's folder for what it delivers; none for a gate or install line. */
-  writableRoots?:       readonly string[];
 }
 
 function planOf(request: ProcessSandboxRequest, confinementFilePath: string): ConfinementPlan {
   return {
     worktree:            request.worktree,
-    writableRoots:       request.writableRoots ?? [],
+    writableRoots:       [],
     worktreeAdminFolder: request.worktreeAdminFolder,
     temporaryDirectory:  request.temporaryDirectory,
     writableCachePaths:  GateCachePaths.writableCachePathsOf(request.cachePaths, request.homeDirectory, request.executableSearchPath, request.cacheFolderStyle),

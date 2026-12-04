@@ -51,8 +51,8 @@ export interface ScriptHookLaunchContext {
   trackerDataFolder:  string;
   /** The environment a gate's line gets, which the run's own variables join. */
   lineEnvironment:    Readonly<Record<string, string>>;
-  /** The denies of a line in `workingDirectory`, as a gate's: the run sets its own network and the folder it writes. */
-  sandboxRequestOf:   (workingDirectory: string) => ProcessSandboxRequest;
+  /** The denies of a line whose one writable folder is `writableFolder`, as a gate's in its worktree: the run sets its own network. */
+  sandboxRequestOf:   (writableFolder: string) => ProcessSandboxRequest;
 }
 
 export interface ScriptHookFolders {
@@ -112,6 +112,12 @@ async function launch(context: ScriptHookLaunchContext, request: ScriptHookLaunc
   if (instance === null) return { verdict: 'already-launched' };
   if (context.board.ticketIdsWithAnUnusableRecord().includes(request.ticketNumber)) return { verdict: 'ticket-held' };
   const forbiddenRoots = [WorktreesFolder.worktreesRootOf(context.repositoryRoot), ...(request.codeSnapshot === null ? [] : [request.codeSnapshot])];
+  /** A run that could not start leaves none of the copies it made: no end of its line would remove them. */
+  const couldNotRunWithoutCopies = (failure: ScriptHookFailure): ScriptHookLaunchOutcome => {
+    ScriptHookReads.removeReadsOfInstance(context.trackerDataFolder, request, instance);
+    rmSync(folders.mainLineCopies, { recursive: true, force: true });
+    return couldNotRun(failure);
+  };
   const command = ScriptHookProgram.commandOf({
     mainLineReads:      context.mainLineReads,
     executableResolver: context.executableResolver,
@@ -119,22 +125,23 @@ async function launch(context: ScriptHookLaunchContext, request: ScriptHookLaunc
     copiesFolder:       folders.mainLineCopies,
     forbiddenRoots,
   }, request.program, request.arguments);
-  if (command.verdict === 'refused') return couldNotRun(command.failure);
+  if (command.verdict === 'refused') return couldNotRunWithoutCopies(command.failure);
   const reads = await ScriptHookReads.readsOf(context, request, instance);
   if (reads.verdict === 'ticket-held') return reads;
-  if (reads.verdict === 'unwritable') return couldNotRun({ cause: 'reads-unwritable', reason: reads.reason });
+  if (reads.verdict === 'unwritable') return couldNotRunWithoutCopies({ cause: 'reads-unwritable', reason: reads.reason });
   try {
     JobArtifactFolder.makeArtifactFolder(HatchInbox.hatchDirectoryOf(context.repositoryRoot, request.runIdentity));
   } catch (error) {
-    return couldNotRun({ cause: 'deliveries-folder-unmade', reason: error instanceof Error ? error.message : String(error) });
+    return couldNotRunWithoutCopies({ cause: 'deliveries-folder-unmade', reason: error instanceof Error ? error.message : String(error) });
   }
+  // The snapshot is only read: the line writes its folder for deliveries alone, wherever it runs.
   const workingDirectory = request.codeSnapshot ?? folders.deliveriesFolder;
   const planOf = () => LineSandbox.planOf(
-    { ...context.sandboxRequestOf(workingDirectory), network: request.networkDomains.length > 0, writableRoots: [folders.deliveriesFolder] },
+    { ...context.sandboxRequestOf(folders.deliveriesFolder), network: request.networkDomains.length > 0 },
     join(folders.childFolder, JOB_FILES.profile),
   );
   const line = confinedLineOf(context.gateConfinement, planOf, [...command.argv, ...reads.paths]);
-  if (line.verdict === 'refused') return couldNotRun({ cause: 'confinement-unavailable', unavailability: line.unavailability });
+  if (line.verdict === 'refused') return couldNotRunWithoutCopies({ cause: 'confinement-unavailable', unavailability: line.unavailability });
   const launched = await boardChildren.launchLine({
     childFolder:           folders.childFolder,
     instance,
@@ -147,7 +154,7 @@ async function launch(context: ScriptHookLaunchContext, request: ScriptHookLaunc
     timeBoundMilliseconds: request.timeBoundMilliseconds,
   });
   if (launched.verdict === 'talos-unavailable') return launched;
-  if (launched.verdict === 'refused') return couldNotRun({ cause: 'launch-refused', reason: launched.reason });
+  if (launched.verdict === 'refused') return couldNotRunWithoutCopies({ cause: 'launch-refused', reason: launched.reason });
   return {
     verdict: 'launched', instance, damaged: reads.damaged, unmatched: reads.unmatched
   };

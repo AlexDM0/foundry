@@ -1236,8 +1236,9 @@ here: the package, the question, the options, the reading built, and why.
   another file of the repository finds only what its own words name; such a program is the machine's (`bun run …` in
   the snapshot, as the spec's Staging smoke) or names each file.
 - **The working directory.** Built: the snapshot of the code for a hook that reads code; else the job's hand-over
-  folder, which the program alone writes. Why: a script that reads code is run against that code (the spec's
-  `bun run smoke:staging`), and one that reads none writes its deliveries where it stands.
+  folder, which the program alone writes. The hand-over folder is the one folder the line writes in both cases: the
+  snapshot is read only, as a hook's snapshot is [17]. Why: a script that reads code is run against that code (the
+  spec's `bun run smoke:staging`), and one that reads none writes its deliveries where it stands.
 - **The run's identity and its folder for deliveries.** Built: `<prefix>RUN_IDENTITY` (the job's id) and
   `<prefix>DELIVERIES_FOLDER` in its environment, the read copies' paths after its own arguments. Why: [115] gives the
   arguments to the files; [34] and [64] name no channel for the rest, and a variable leaves the arguments to the board.

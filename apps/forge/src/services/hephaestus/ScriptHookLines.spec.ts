@@ -161,15 +161,19 @@ describe('the launch of a script hook\'s run', () => {
     const deliveriesFolder = join(hatchOf(RUN), 'hand-over');
     expect(confinement.plans.map((plan) => plan.network)).toEqual([true, false]);
     expect(confinement.plans[0]).toMatchObject({
-      worktree: deliveriesFolder, writableRoots: [deliveriesFolder], deniedWritableRoots: [dataFolder], confinementFilePath: join(childFolderOf(RUN), 'process-sandbox.sb')
+      worktree: deliveriesFolder, writableRoots: [], deniedWritableRoots: [dataFolder], confinementFilePath: join(childFolderOf(RUN), 'process-sandbox.sb')
     });
   });
 
-  test('a hook that reads code runs in the snapshot of the code, writes its own folder, and gets no secret', async () => {
+  test('a hook that reads code runs in the snapshot of the code, writes only its own folder, never the snapshot, and gets no secret', async () => {
     const snapshot = join(repositoryRoot, 'snapshot');
-    const outcome = await ScriptHookLines.launch(contextWith(), postRequest({ codeSnapshot: snapshot, secretNames: [] }));
+    const confinement = fakeGateConfinement('confined');
+    const outcome = await ScriptHookLines.launch(contextWith({ gateConfinement: confinement }), postRequest({ codeSnapshot: snapshot, secretNames: [] }));
+    const deliveriesFolder = join(hatchOf(RUN), 'hand-over');
     expect(outcome.verdict).toBe('launched');
     expect(talos.launchOf(childFolderOf(RUN), 1)).toMatchObject({ workingDirectory: snapshot, environmentFromTalos: {} });
+    expect(confinement.plans[0]).toMatchObject({ worktree: deliveriesFolder, writableRoots: [] });
+    expect(JSON.stringify(confinement.plans)).not.toContain(snapshot);
   });
 
   test('a hook that reads code and names a secret could not run, and nothing is launched or read', async () => {
@@ -209,9 +213,11 @@ describe('the launch of a script hook\'s run', () => {
     expect(talos.frames()).toEqual([]);
   });
 
-  test('a machine with no confinement could not run the hook', async () => {
+  test('a machine with no confinement could not run the hook, and the copies the launch made are gone', async () => {
     const outcome = await ScriptHookLines.launch(contextWith({ gateConfinement: fakeGateConfinement('unavailable') }), postRequest());
     expect(outcome).toEqual({ verdict: 'could-not-run', failure: { cause: 'confinement-unavailable', unavailability: FAKE_UNAVAILABILITY } });
+    expect(existsSync(join(dataFolder, 'tickets', 'read-copies', TICKET, `${RUN}-1`))).toBe(false);
+    expect(existsSync(join(hatchOf(RUN), 'main-line'))).toBe(false);
   });
 
   test('with no Talos the run stays due, and the next pass launches the same instance with fresh copies', async () => {

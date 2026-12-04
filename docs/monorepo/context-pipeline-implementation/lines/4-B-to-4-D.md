@@ -12,16 +12,18 @@ no Playbook step and no log record: those are 4.C's and yours. The readings are 
    `codeSnapshot` the path of the snapshot of the handed-over commit for a hook that reads code (4.C makes the agent
    hook's; a script hook needs the same, read only), else null; `mainLineTip` the main line's commit at the launch.
 2. **The launch context** is `ScriptHookLaunchContext`. `lineEnvironment` is what a gate gets:
-   `JobSandbox.gateEnvironmentOf(context, AgentTools.toolNamingStepsOf(pipeline))`. `sandboxRequestOf(workingDirectory)`
-   is `JobSandbox.processSandboxRequestOf(context, JobSandbox.sandboxFactsFor(context, job, workingDirectory),
-   { network: false, networkDomains: [], writes: [] })`; the launch sets the network and the folder it writes itself.
+   `JobSandbox.gateEnvironmentOf(context, AgentTools.toolNamingStepsOf(pipeline))`. `sandboxRequestOf(writableFolder)`
+   is `JobSandbox.processSandboxRequestOf(context, JobSandbox.sandboxFactsFor(context, job, writableFolder),
+   { network: false, networkDomains: [], writes: [] })`; the launch passes its folder for deliveries, the one folder the
+   line writes, also when it runs in the snapshot, which stays read only, and sets the network itself.
    `mainLineReads` is the pass's `MainLineReads`, `executableResolver` and `gateConfinement` the platform ports,
    `board` the pass's Board, read outside the hold as `RunContextFiles` reads it.
 3. **Each pass** reads `ScriptHookLines.lineStateOf(context, jobId)`: `unlaunched` and `due-again` call `launch`;
    `running` waits; `ended` is judged (item 5). `launch` answers `launched` (the instance, and the names of the Reads
    that were `damaged` or `unmatched`, which the run started without: log them), `already-launched`, `ticket-held`
    (wait, launch again when the ticket can be used), `talos-unavailable` (launch again next pass; nothing started) or
-   `could-not-run` with its `ScriptHookFailure` (record the hook's "could not run" at once; nothing started).
+   `could-not-run` with its `ScriptHookFailure` (record the hook's "could not run" at once; nothing started, and the
+   launch removed the copies it made).
 4. **The job's `childInstance`** must hold the line's instance. `RunContextFiles` keeps the read copies of a live job by
    `<job id>-<childInstance>`, and a script hook's copies are named the same, so another run of the ticket keeps them.
 5. **The end.** With `state.end`: when `ScriptHookEnding.handsOverAt(end)`, hand the folder
@@ -50,7 +52,9 @@ no Playbook step and no log record: those are 4.C's and yours. The readings are 
    - The files a script hook reads are read when its run starts through `readFilesForRun`, written read only to
      `<data>/tickets/read-copies/<number>/<job id>-<instance>/`, and their paths follow its arguments. It writes what it
      delivers into the job's hand-over folder, named in `FORGE_DELIVERIES_FOLDER` (the product's prefix), which is its
-     working directory unless it reads code; it then runs in the snapshot. `FORGE_RUN_IDENTITY` holds the job's id.
+     working directory unless it reads code; it then runs in the snapshot, which it reads and never writes. That folder
+     is the one folder it writes, beside the temporary folder and the gates' caches. `FORGE_RUN_IDENTITY` holds the
+     job's id.
    - A secret is the name of a machine variable: Talos copies its value into the child at the spawn
      (`environmentFromTalos`), so no frame, record, file or log of forge holds it. Only a hook that reads no code gets
      one; a secret on a hook that reads code, or a name that is no variable name or that the line's environment already
