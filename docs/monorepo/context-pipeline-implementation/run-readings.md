@@ -1221,3 +1221,47 @@ here: the package, the question, the options, the reading built, and why.
 - **The verbs that run a hook again and move a ticket past one.** Options: under `hook`; under `ticket`. Built: under
   `ticket`. Why: `forge hook` is Claude Code's entry (`hook session-start`, `hook bash-domains`) and exits 0 whatever
   happens.
+
+## 4.C
+
+- **Where an agent hook's run holds a slot.** Options: a launch slot while it runs, as a document agent's turn does;
+  none, as an effect reading and a script hook's run hold none. Built: none. Why: the run is the hook point's own work
+  while its ticket waits with no job of a phase, it is bounded in turns, and a slot would make the Playbook's launch of
+  a hook wait behind builds that do not depend on it.
+- **How a run's verdict is stored.** Options: a log record of its own; the job's end. Built: the job's end, with the
+  outcomes `said-yes`, `said-no` and `could-not-run` and the findings of a `no` on `job-ended` (`findings`). Why: 4.D
+  reads which hooks passed from the log, one record per run, and the run's identity is its job [34].
+- **The bound in turns.** Options: a figure in the prompt, as the call budgets were; a field of the launch Talos counts;
+  Hephaestus counting the session's top-level turns and stopping it at the bound. Built: the third; the session is
+  stopped once the count reaches the bound and its run could not run (`turn-bound-reached`). Why: [148] states no
+  budget in a prompt; the launch's shape and its frames stay as they are, so `TALOS_PROTOCOL_VERSION` stays (2), and the
+  turns are counted as a builder's calls are, from the event log.
+- **Where the run works.** Options: the snapshot as its working folder; a folder of its own with the code in it. Built:
+  `<worktrees>/sessions/<job>/`, the code of a hook that reads it a detached checkout of the commit handed over at
+  `code/` there. Why: the ticket's branch holds instruction files an agent loads from its working folder up, and its
+  instructions come from the main line only [19], [87]; the sessions folder is Hephaestus's own, so Regrouping counts no
+  leftover there; the readers' snapshot folders add it, so no other job's own-refs check counts its HEAD.
+- **A read-only snapshot.** Options: a writable snapshot to use and throw away ([17]); one the agent only reads, as the
+  cut says. Built: read only: the profile writes only the Hatch folder, denies the ticket's worktree, and Customs holds
+  the snapshot clean and unmoved (`hook-agent-on-snapshot`: V16, V4, V13, V14). Why: the cut's wording, and a write the
+  sandbox lets through is then caught, not thrown away unseen.
+- **Two Customs columns.** Options: one column, whose git checks a run with no code cannot pass; a column per place.
+  Built: `hook-agent` (V1, V21) and `hook-agent-on-snapshot` (V1, V16, V4, V13, V14, V21). Why: a run with no code has
+  no checkout to ask git about, and a check that cannot answer fails closed.
+- **A run that cannot start.** Options: a launch refusal of its own, which `DrivePass.ts` (4.D's) would have to read;
+  nothing spawns and the hold ends the run. Built: the second: `settleRuns` ends a `launching` run whose hook is unknown
+  or whose code was not handed over `could-not-run`, and the launch spawns nothing for it in between. Why: no file of
+  4.C reads a new refusal, and the hold before the launches settles it in the same pass once 4.D wires it.
+- **A hook agent's crash.** Options: could not run at once; today's interruption and its resumes. Built: today's. A
+  session that exits with no `result` could not run (`no-verdict`). Why: [162] resumes an agent that could not run
+  where it can; the crash bound already ends what keeps failing.
+- **The constitution in a hook's Context.** Options: a ticket file of the call's answer; data in the first message.
+  Built: data in its own section of the first message, read at the main line. Why: 2A section 6.3 joins it to the
+  call's answer at the launch, and it is no ticket's file with a version.
+- **A missing report.** Options: leave `reportVerdictOf` to throw on `undefined`; answer it as a missing report. Built:
+  the second (`required` at `$`). Why: a hook's session that ends with no structured output reaches Customs with no
+  report, and a throw in the hold would take the pass down.
+- **A hook's hand-over.** Options: build the hook's row in the domain now; admit the hand-over and leave the row to 4.D.
+  Built: the second: the Bouncer admits it, the run's end judges the hook's Delivers (`Board.hookRunShortfallOf`), and
+  the domain's hand-over row is 4.D's (`lines/4-C-to-4-D.md` item 12). Why: the row reads 4.A's hook of the ticket's
+  version and 4.D's `ArtifactStepUtil.ts`, which 4.C cannot reach.

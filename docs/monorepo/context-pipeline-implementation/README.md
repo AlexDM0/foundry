@@ -255,7 +255,14 @@ D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
 
 - 4.A Hooks in the record: open; depends on nothing.
 - 4.B A script hook: open; depends on nothing.
-- 4.C An agent hook: open; depends on nothing.
+- 4.C An agent hook: built on `claude/forge-context-pipeline-eb2941-4-C`, cut from C4. The job kinds `agent-hook` and
+  `script-hook` with the role `hook-agent`, a hook's `hookId` on the job and in `job-launched`, the outcomes `said-yes`,
+  `said-no` and `could-not-run` with a `no`'s findings on `job-ended`; the agent hook's run in a session folder of its
+  own, with a read-only snapshot of the commit handed over when it reads code, its instructions from `forge/agents` at
+  the main line, its Context through `readFilesForRun`, no secret, its bound in turns, `HookAgentPrompt.md`, its report
+  schema, its Bouncer row and two Customs columns. `TALOS_PROTOCOL_VERSION` stays: the launch did not change. The
+  progress and log frozen tables are retaken for the new kinds; the pass's wiring and the hook's hand-over row are 4.D's
+  (`lines/4-C-to-4-D.md`).
 - 4.D Outcomes and counts, and the stage's end to end: open; waits for 4.A, 4.B and 4.C.
 - 4.E The gates as each code agent's definition of done (decision 183): open; waits for 4.C.
 - 4.F Contract and Gaia's server, hooks in the record: open; waits for 4.A.
