@@ -1619,7 +1619,7 @@ here: the package, the question, the options, the reading built, and why.
   is read, and the artifacts page is a list of files.
 - **A passed hook point's list.** Options: the artifacts endpoint's `hookPoints`, which Gaia does not read yet (6.E); the applied
   version. Built: the applied version, placed by the ticket's status (`lines/3-B-to-4-F.md` item 3): a draft past the spec's and the
-  plan's hook points as its documents are approved, a committed or building ticket past the ticket phase's, one in review past the
+  plan's hook points as its documents are called ready or approved, one ready for review past both, a committed or building ticket past the ticket phase's, one in review past the
   build's, a reviewed one past the review's and, once in `mergeQueue.queuedTicketIds`, past Approve the code's; a delivered one past
   all. Why: outside a wait the board carries no ticket's version; 6.E's reading of the ticket's own list replaces it.
 - **A hook's files not delivered.** Options: by the artifact's `deliveringRowId`; by the names the hook delivers. Built: by name,

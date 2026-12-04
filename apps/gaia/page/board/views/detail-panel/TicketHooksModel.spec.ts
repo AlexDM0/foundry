@@ -45,6 +45,19 @@ describe('a ticket\'s hook points', () => {
     expect(stagingSmoke?.moves.map((move) => [move.text, move.reason])).toEqual([['Run again by User', 'Staging was down for a deploy.']]);
   });
 
+  test('a draft whose plan is called ready passed the plan\'s hook point though User has not approved it, and one ready for review too', () => {
+    const readyPlan = artifactsTicket({
+      status:    'draft',
+      documents: {
+        spec:      { standing: 'approved', headNumber: 2, approvedNumber: 2 },
+        plan:      { standing: 'awaiting-review', headNumber: 1, approvedNumber: null },
+        buildHeld: false,
+      },
+    });
+    expect(placesOf(readyPlan).at(0)).toBe('After the plan · Passed: Test criteria');
+    expect(placesOf(artifactsTicket({ status: 'ready-for-review' })).at(0)).toBe('After the plan · Passed: Test criteria');
+  });
+
   test('a ticket in review passed the hook points through the build', () => {
     expect(placesOf(artifactsTicket({ status: 'in-review' }))).toEqual([
       'After the plan · Passed: Test criteria',

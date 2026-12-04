@@ -7,7 +7,7 @@ import type { BoardDocument }                                                   
 import type { BoardHookRunDocument, BoardTicketHookDocument }                     from '../../../@types/board/BoardJobDocuments.ts';
 import type { BoardHookPointNameDocument, BoardPipelineRecordDefinitionDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardTicketDocument }                                               from '../../../@types/board/BoardTicketDocuments.ts';
-import type { BoardHookStanding }                                                 from '../../../@types/board/BoardVocabulary.ts';
+import type { BoardDocumentStanding, BoardHookStanding }                          from '../../../@types/board/BoardVocabulary.ts';
 import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil }                            from '../../utils/HookPointNameUtil.ts';
 import { HookRunWordsUtil }                                                       from '../../utils/HookRunWordsUtil.ts';
 import { DetailFactsModel, type DetailFormat, type StampModel }                   from './DetailFactsModel.ts';
@@ -56,12 +56,15 @@ const PLACE_TEXTS: Readonly<Record<HookPointPlace, string>> = {
   'ahead':        'Ahead',
 };
 
-/** Where a draft's documents put it: past the hook point after the spec once the spec is approved, and after the plan once the plan is. */
+/** A document called ready passed its hook point, though its approval still waits on User. */
+const STANDINGS_PAST_THEIR_HOOK_POINT: readonly BoardDocumentStanding[] = ['awaiting-review', 'approved'];
+
+/** Where a draft's documents put it: past the hook point after the spec once the spec is ready or approved, and after the plan once the plan is. */
 function firstPointOfDraftAhead(ticket: BoardTicketDocument): number {
   const { documents } = ticket;
   if (documents === undefined) return 0;
-  if (documents.plan.standing === 'approved') return HOOK_POINTS_IN_RUN_ORDER.indexOf('after-the-ticket');
-  return documents.spec.standing === 'approved' ? HOOK_POINTS_IN_RUN_ORDER.indexOf('after-the-plan') : 0;
+  if (STANDINGS_PAST_THEIR_HOOK_POINT.includes(documents.plan.standing)) return HOOK_POINTS_IN_RUN_ORDER.indexOf('after-the-ticket');
+  return STANDINGS_PAST_THEIR_HOOK_POINT.includes(documents.spec.standing) ? HOOK_POINTS_IN_RUN_ORDER.indexOf('after-the-plan') : 0;
 }
 
 /**
@@ -71,8 +74,9 @@ function firstPointOfDraftAhead(ticket: BoardTicketDocument): number {
 function firstPointAheadOf(ticket: BoardTicketDocument, board: BoardDocument): number | null {
   switch (ticket.status) {
     case 'draft':
-    case 'ready-for-review':
       return firstPointOfDraftAhead(ticket);
+    case 'ready-for-review':
+      return HOOK_POINTS_IN_RUN_ORDER.indexOf('after-the-ticket');
     case 'committed':
     case 'in-progress':
       return HOOK_POINTS_IN_RUN_ORDER.indexOf('after-the-build');
