@@ -225,6 +225,19 @@ describe('the lists of a ticket\'s hook points', () => {
     expect(hookPoints['after-the-review']).toEqual({ pipelineVersion: 1, hooks: ['hook-1'] });
   });
 
+  test('are empty where its newest pass names a version in which the hook point is dormant, as no hook ran there', () => {
+    const waitedWithTheReviewOn = worldWith('in-review', null, { reviewIsOn: true });
+    waitedWithTheReviewOn.lists.set('after-the-review', ['hook-1']);
+    waitedWithTheReviewOn.board.enterHookPoint('001', { hookPoint: 'after-the-review', entry: 'reviewed', handedOver: null }, AT);
+    const reviewOff = hookPointWorldOf({
+      tickets:          [ticketIn('reviewed', null)],
+      tasks:            [taskFixture({ id: 1, ticket: '001', status: 'reviewed' })],
+      lists:            { 'after-the-review': ['hook-1'] },
+      storedLogRecords: waitedWithTheReviewOn.records,
+    });
+    expect(reviewOff.board.ticketPipelineViewOf('001').hookPoints['after-the-review']).toEqual({ pipelineVersion: 1, hooks: [] });
+  });
+
   test('are the present wait\'s at the hook point it waits at', () => {
     const world = worldWith('in-progress', 'after-the-build');
     world.lists.set('after-the-build', ['hook-2']);

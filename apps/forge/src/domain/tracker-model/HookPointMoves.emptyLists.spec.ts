@@ -17,6 +17,7 @@ import {
   HOOK_POINT_AT,
   hookPointWorldOf,
   NO_BODY_GAPS,
+  type HookPointWorld,
   type HookPointWorldOptions
 } from './testing/HookPointWorld.ts';
 
@@ -185,8 +186,8 @@ describe('with no hooks, a document its agent called ready', () => {
     versionOfText:    (text) => ({ contentHash: versionOfTextFixture(text), content: new TextEncoder().encode(text) }),
   };
 
-  /** The records the agent's ready of its spec wrote, on draft `004` of the spec-then-plan route. */
-  function recordsOfTheSpecReady(specReviewIsOn: boolean): readonly LogRecord['kind'][] {
+  /** Draft `004` of the spec-then-plan route once its agent called its spec ready, and the records that ready wrote. */
+  function specReadyWorld(specReviewIsOn: boolean): { world: HookPointWorld; readyKinds: readonly LogRecord['kind'][] } {
     const ticket = ticketFixture({ id: '004', status: 'draft' });
     ticket.request = '## Report\n\nThe basket is empty.\n';
     const world = hookPointWorldOf({
@@ -207,15 +208,22 @@ describe('with no hooks, a document its agent called ready', () => {
     const recordsBefore = world.records.length;
     documents.markReady('004', 'spec', judges, AT);
     expect(world.board.hookPointOfTicket('004')).toBeNull();
-    return world.records.slice(recordsBefore).map((record) => record.kind);
+    return { world, readyKinds: world.records.slice(recordsBefore).map((record) => record.kind) };
   }
 
   test('with the spec\'s review on waits for User\'s approval and writes nothing', () => {
-    expect(recordsOfTheSpecReady(true)).toEqual([]);
+    expect(specReadyWorld(true).readyKinds).toEqual([]);
+  });
+
+  test('with the spec\'s review on reads the hook point after the spec as passed with no list while it waits for User\'s approval', () => {
+    const { world } = specReadyWorld(true);
+    const { hookPoints } = world.board.ticketPipelineViewOf('004');
+    expect(hookPoints['after-the-spec-or-ticket-step']).toEqual({ pipelineVersion: null, hooks: [] });
+    expect(hookPoints['after-the-plan'].pipelineVersion).not.toBeNull();
   });
 
   test('with the spec\'s review off is approved by the pipeline in the same change', () => {
-    expect(recordsOfTheSpecReady(false)).toEqual(['ticket-document-approved']);
+    expect(specReadyWorld(false).readyKinds).toEqual(['ticket-document-approved']);
   });
 
   test('passes the hook point after the plan too, the plan waiting for User\'s approval and writing nothing', () => {

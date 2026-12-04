@@ -1172,7 +1172,8 @@ here: the package, the question, the options, the reading built, and why.
   section 2) or before it (the list it would read now). Options: the ticket's place in the flow as
   `ArtifactStepUtil.positionOf` gives it; a record at every pass; the status alone. Built: the place, the hook points
   before it in the run order behind it, and every one once the ticket is done on main
-  (`ArtifactStepUtil.hookPointsBehindOf`). Why: 3A reading 9.10 gives a step's position to `positionOf` and keeps the
+  (`ArtifactStepUtil.hookPointsBehindOf`), with the hook point of each document its session called ready, as its row
+  stays open until User approves it (`TicketArtifactMoves.hookPointsOfReadyDocumentsOf`). Why: 3A reading 9.10 gives a step's position to `positionOf` and keeps the
   log free of empty passes; the place already decides a file's standing, so the two read the same flow. A ticket in
   review stands at its reviewer's row while it waits in the queue, so the hook points around Approve the code read as
   ahead there (`lines/3-B-to-4-F.md`).

@@ -157,14 +157,15 @@ export class HookPointMoves {
       const waitedBefore = HookPointStateUtil.newestEnteredVersionOf(logRecords, ticketId, hookPoint);
       if (waitedBefore !== 'never') return this.listAtVersion(waitedBefore, hookPoint);
       if (hookPointsBehind.includes(hookPoint)) return { pipelineVersion: null, hooks: [] };
-      const ahead = this.versionAt(ticketId, hookPoint);
-      const hooks = HookPointStateUtil.hookPointIsDormantIn(ahead, hookPoint) ? [] : this.hooks.hooksAtHookPointOf(ahead, hookPoint);
-      return { pipelineVersion: ahead?.versionNumber ?? null, hooks };
+      return this.listAtVersion(this.versionAt(ticketId, hookPoint)?.versionNumber ?? null, hookPoint);
     });
   }
 
+  /** A pass of a hook point dormant in its version ran no hook, so its list is empty though the version lists some. */
   private listAtVersion(versionNumber: number | null, hookPoint: HookPointName): TicketHookPointList {
-    return { pipelineVersion: versionNumber, hooks: this.hooks.hooksAtHookPointOf(this.versionOfNumber(versionNumber), hookPoint) };
+    const version = this.versionOfNumber(versionNumber);
+    const hooks = HookPointStateUtil.hookPointIsDormantIn(version, hookPoint) ? [] : this.hooks.hooksAtHookPointOf(version, hookPoint);
+    return { pipelineVersion: versionNumber, hooks };
   }
 
   private exitOf(ticketId: string, state: Readonly<TicketAtHookPoint>, bodyGapsOf: BodyGapsOf, at: string): readonly LogRecord[] {

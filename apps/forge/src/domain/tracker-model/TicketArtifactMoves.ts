@@ -3,6 +3,7 @@
  * and the start and removal of a ticket's record. Each is judged against the pipeline the ticket runs on and its record, and queued; the
  * tracker pipeline writes the queue after the change, so a refusal writes nothing.
  */
+import type { EditedDocument }                                  from './@types/EditedDocument.ts';
 import type { HookPointName }                                   from './@types/HookPoint.ts';
 import type { PipelineDefinition, StepKey }                     from './@types/Pipeline.ts';
 import type { ArtifactStepStandingKind, QueuedArtifactVersion } from './@types/TicketArtifact.ts';
@@ -28,6 +29,7 @@ import {
 import { DeliversMatchingUtil, type HandOverMatching } from './utils/DeliversMatchingUtil.ts';
 import { EditedDocumentUtil }                          from './utils/EditedDocumentUtil.ts';
 import { ExpectedArtifactsUtil }                       from './utils/ExpectedArtifactsUtil.ts';
+import { HookPointStateUtil }                          from './utils/HookPointStateUtil.ts';
 import { PipelineDefinitionUtil }                      from './utils/PipelineDefinitionUtil.ts';
 
 /** One file of a hand-over, read and hashed before the change: the Board never reads a file. */
@@ -69,6 +71,11 @@ export interface GrantedWaiver {
   reviewRound:    number;
 }
 
+function documentIsReadyAtItsCurrentVersion(document: Readonly<EditedDocument>): boolean {
+  const current = document.versions.at(-1);
+  return current !== undefined && document.session.readyAtNumber === current.number;
+}
+
 export class TicketArtifactMoves {
   constructor(
     private readonly records: BoardRecords,
@@ -81,7 +88,7 @@ export class TicketArtifactMoves {
    */
   ticketPipelineViewOf(ticketId: string): TicketPipelineView {
     const phases = this.pipelinePhasesOf(ticketId);
-    const hookPointsBehind = ArtifactStepUtil.hookPointsBehindOf(phases, this.positionOfTicket(ticketId, phases));
+    const hookPointsBehind = [...ArtifactStepUtil.hookPointsBehindOf(phases, this.positionOfTicket(ticketId, phases)), ...this.hookPointsOfReadyDocumentsOf(ticketId)];
     return { ...phases, hookPoints: this.hookPointListsOf(ticketId, hookPointsBehind) };
   }
 
@@ -112,12 +119,15 @@ export class TicketArtifactMoves {
 
   /** The Ticket phase rows whose file's edit session has not called its current version ready: a row whose approval is off stays open. */
   private rowsInAnOpenSessionOf(ticketId: string): ReadonlySet<StepKey> {
-    const documents = this.records.editedDocumentsOf(ticketId);
-    const openRows = (documents?.documents ?? []).filter((document) => {
-      const current = document.versions.at(-1);
-      return current === undefined || document.session.readyAtNumber !== current.number;
-    }).map((document) => EditedDocumentUtil.ROW_OF_DOCUMENT[document.kind]);
+    const documents = this.records.editedDocumentsOf(ticketId)?.documents ?? [];
+    const openRows = documents.filter((document) => !documentIsReadyAtItsCurrentVersion(document)).map((document) => EditedDocumentUtil.ROW_OF_DOCUMENT[document.kind]);
     return new Set(openRows);
+  }
+
+  /** A document called ready has passed its hook point, while its row stays open until User approves it. */
+  private hookPointsOfReadyDocumentsOf(ticketId: string): HookPointName[] {
+    const documents = this.records.editedDocumentsOf(ticketId)?.documents ?? [];
+    return documents.filter(documentIsReadyAtItsCurrentVersion).map((document) => HookPointStateUtil.hookPointOfDocument(document.kind));
   }
 
   /** The newest review job launched on the ticket is a re-reviewer's. */
