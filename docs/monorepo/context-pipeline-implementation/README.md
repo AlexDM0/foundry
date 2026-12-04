@@ -333,7 +333,14 @@ D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
   supported-forge warning. Took `lines/3-B-to-4-F.md`, `lines/4-D-to-4-I.md`, `lines/4-F-to-4-I.md` and items 6 and 14
   of `lines/2-I-unowned.md`; readings in [`run-readings.md`](run-readings.md), "4.I"; lines in
   [`lines/4-I-to-4-J.md`](lines/4-I-to-4-J.md) and [`lines/4-I-to-4-H.md`](lines/4-I-to-4-H.md).
-- 4.J Gaia, a ticket's hooks and a hook that could not run: open; waits for 4.G and 4.I.
+- 4.J Gaia, a ticket's hooks and a hook that could not run: built on `claude/forge-context-pipeline-eb2941-4-J`. TK8 on a
+  ticket's artifacts page: "Waiting on you" over the hook and its phase, the alert of a hook that could not run (or said no and halts)
+  with why, its file "Not delivered", and "Run <hook> again" and "Move past <hook>" offered as forge offers them, each asking why and
+  sending `ticket-hook-run-again` or `ticket-hook-move-past`, forge's refusal shown beside it; the ticket form's "Hooks", each hook
+  point passed, waiting here or ahead, with each hook's standing, runs, outcomes and moves by hand; the forecast's `at-hook-point` and
+  `hook-run` steps worded. TK8 and a no that halts painted in both themes. `bun run verify:gaia` green. Took
+  `lines/4-G-to-4-J.md` and `lines/4-I-to-4-J.md`; readings in [`run-readings.md`](run-readings.md), "4.J"; lines in
+  [`lines/4-J-unowned.md`](lines/4-J-unowned.md).
 
 ### Stage 5. Approvals and sign-offs
 
