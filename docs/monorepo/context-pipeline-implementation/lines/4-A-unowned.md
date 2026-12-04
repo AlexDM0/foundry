@@ -16,3 +16,9 @@ Paths are from `apps/forge/`. 4.A changed each file its change broke, only where
 5. `src/domain/tracker-model/utils/DeliveringRowsUtil.ts` is not changed: a hook's Delivers are judged in
    `HookRulesUtil.ts` against every row, and the steps' check stays as it was. Whoever next takes the steps' check may
    join the two. Proposed owner: none in stage 4.
+6. `src/services/control/SettingControls.ts` (with `TrackerChanges.applyGateVerb`): a `gate` verb applies the whole open
+   draft as the next version, and `PipelineDraftMoves.applyGateVerb` holds its hooks to `HookRulesUtil.updateProblemOf`,
+   but not to [178]: an agent hook whose instructions are not on the main line goes in through `forge gate add` and the
+   other verbs. The verbs' `problemOf` there gets no `ControlContext`. Make the `gate` verbs' appliers take the context
+   and join the instructions' check of `PipelineDraftControls.ts` (`instructionsProblemOf`, which 4.D exports) to their
+   `problemOf`, with a spec of a verb refused over a draft that holds such a hook. Proposed owner: 4.D.

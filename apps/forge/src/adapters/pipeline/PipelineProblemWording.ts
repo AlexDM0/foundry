@@ -87,7 +87,7 @@ function sentenceOf(problem: PipelineProblem): string {
     case 'changes-code-at-this-hook-point':
       return `${problem.field}: a hook ${HOOK_POINT_WORDS[problem.hookPoint]} may not change the code; only after the build or after the review`;
     case 'reads-the-code-before-it-exists':
-      return `${problem.field}: a hook ${HOOK_POINT_WORDS[problem.hookPoint]} cannot get the code, which exists only once Builder has run`;
+      return `${problem.field}: a hook ${HOOK_POINT_WORDS[problem.hookPoint]} cannot get the code, which exists only once the build has run`;
     case 'reads-what-nothing-earlier-delivers':
       return `${problem.field}: nothing delivers ${JSON.stringify(problem.fileName)} before ${problem.hookName}`;
     case 'returns-what-its-phase-cannot-change':

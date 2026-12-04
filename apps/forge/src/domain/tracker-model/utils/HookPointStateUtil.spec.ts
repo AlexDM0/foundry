@@ -109,7 +109,7 @@ describe('the exit of each path', () => {
 describe('the hooks a version lists at a hook point', () => {
   function versionWithHooks(versionNumber: number, hookIds: readonly ('hook-1' | 'hook-2')[]) {
     const version = versionOfRoute(versionNumber, 'single-ticket');
-    for (const hookId of hookIds) version.definition.hookPoints['after-the-build'].push({ hookId, ...PipelineDefinitionUtil.newHookFieldsOf('agent', hookId) } as never);
+    for (const hookId of hookIds) version.definition.hookPoints['after-the-build'].push({ hookId, ...PipelineDefinitionUtil.newHookFieldsOf('agent', hookId) });
     return version;
   }
 
@@ -122,7 +122,7 @@ describe('the hooks a version lists at a hook point', () => {
 
   test('are none at a dormant hook point, whose list the version keeps', () => {
     const version = versionWithHooks(1, []);
-    version.definition.hookPoints['after-the-review'].push({ hookId: 'hook-1', ...PipelineDefinitionUtil.newHookFieldsOf('agent', 'Review notes') } as never);
+    version.definition.hookPoints['after-the-review'].push({ hookId: 'hook-1', ...PipelineDefinitionUtil.newHookFieldsOf('agent', 'Review notes') });
     expect(version.definition.reviewPhase.enabled).toBe(false);
     expect(HookPointStateUtil.hooksAtHookPointOf(version, 'after-the-review')).toEqual([]);
     expect(version.definition.hookPoints['after-the-review']).toHaveLength(1);

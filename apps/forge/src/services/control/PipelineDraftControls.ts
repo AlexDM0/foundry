@@ -3,9 +3,14 @@
  * and the rollback. A body is untrusted JSON, so each edit is read into its closed shape before the Board is touched, and the edited
  * definition is checked as the store would read it back.
  */
-import { DraftEditPayloadSchemas }                                       from '../../adapters/pipeline-setup/DraftEditPayloadSchemas.ts';
-import type { Logged, PipelineDraftChanged, PipelineVersionApplied }     from '../../domain/tracker-model/@types/BoardChanges.ts';
-import type { AppliedThrough, PipelineDefinition, PipelineDraftRecord }  from '../../domain/tracker-model/@types/Pipeline.ts';
+import { DraftEditPayloadSchemas }                                   from '../../adapters/pipeline-setup/DraftEditPayloadSchemas.ts';
+import type { Logged, PipelineDraftChanged, PipelineVersionApplied } from '../../domain/tracker-model/@types/BoardChanges.ts';
+import type {
+  AppliedThrough,
+  HookId,
+  PipelineDefinition,
+  PipelineDraftRecord
+} from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { DraftEdit, PipelineDraftEditRequest }                      from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type { PipelineProblem }                                          from '../../domain/tracker-model/@types/PipelineProblem.ts';
 import type { DefinitionProblemOf }                                      from '../../domain/tracker-model/PipelineDraftMoves.ts';
@@ -67,7 +72,7 @@ function checkDraftEdits(command: CommandOf<'pipeline-edit-check'>, change: Boar
 }
 
 /** An agent hook's own instructions: the board's document named by the hook's id, so a rename keeps them. */
-export function hookInstructionsPathOf(hookId: string): string {
+export function hookInstructionsPathOf(hookId: HookId): string {
   return `${BOARD_DOCUMENTS_FOLDER}/agents/${hookId}.md`;
 }
 

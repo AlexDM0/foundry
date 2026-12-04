@@ -3,14 +3,15 @@
  * row, of what it reads against the rows that run before it, and of a move past an approval that signs off what it delivers.
  */
 import type { HookPointName } from '../@types/HookPoint.ts';
-import type {
-  DeliversEntry,
-  Hook,
-  HookId,
-  PipelineDefinition,
-  RunOrderRow,
-  StepKey,
-  TicketRoute
+import {
+  type DeliversEntry,
+  type Hook,
+  type HookId,
+  type PipelineDefinition,
+  type RunOrderRow,
+  type StepKey,
+  TICKET_ROUTES,
+  type TicketRoute
 } from '../@types/Pipeline.ts';
 import type { PipelineProblem }                                                                                from '../@types/PipelineProblem.ts';
 import { HOOK_POINTS_BEFORE_THE_CODE, HOOK_POINTS_WHERE_A_HOOK_MAY_CHANGE_THE_CODE, KEPT_BY_FORGE_FILE_NAMES } from '../constants/PipelineDefaults.ts';
@@ -44,8 +45,6 @@ interface DeliveringStep {
   field:    string;
   delivers: readonly DeliversEntry[];
 }
-
-const ROUTES: readonly TicketRoute[] = ['single-ticket', 'spec-then-plan'];
 
 const PHASE_OF_STEP: Readonly<Record<StepKey, PipelinePhaseName>> = Object.freeze({
   'spec':                               'ticket',
@@ -151,7 +150,7 @@ function positionsOfRoute(definition: Readonly<PipelineDefinition>, route: Ticke
 
 /** The positions before the hook on each route that runs its hook point; none for a route that does not. */
 function positionsBeforeHookOnEachRoute(definition: Readonly<PipelineDefinition>, hookId: HookId): RunPosition[][] {
-  return ROUTES.flatMap((route) => {
+  return TICKET_ROUTES.flatMap((route) => {
     const positions = positionsOfRoute(definition, route);
     const index = positions.findIndex((position) => position.hookId === hookId);
     return index === -1 ? [] : [positions.slice(0, index)];
@@ -176,7 +175,7 @@ function placementProblemOf(hook: Readonly<Hook>, hookPoint: HookPointName, fiel
 
 /** Whether the step runs after the hook point on a route that runs both. */
 function stepRunsAfterHookPoint(stepKey: StepKey, hookPoint: HookPointName): boolean {
-  return ROUTES.some((route) => {
+  return TICKET_ROUTES.some((route) => {
     const order = PipelineRunOrderUtil.runOrderOf(route);
     const hookPointIndex = order.findIndex((row) => row.kind === 'hook-point' && row.hookPoint === hookPoint);
     const stepIndex = order.findIndex((row) => row.kind === 'step' && row.stepKey === stepKey);
@@ -186,7 +185,7 @@ function stepRunsAfterHookPoint(stepKey: StepKey, hookPoint: HookPointName): boo
 
 /** The agent steps of both routes, each once, with the path of its Delivers list. */
 function deliveringStepsOf(definition: Readonly<PipelineDefinition>): DeliveringStep[] {
-  const steps = ROUTES.flatMap((route) => DeliveringRowsUtil.deliveringRowsOf(definition, route))
+  const steps = TICKET_ROUTES.flatMap((route) => DeliveringRowsUtil.deliveringRowsOf(definition, route))
     .flatMap((row): DeliveringStep[] => (row.rowId === KEPT_BY_FORGE_ROW_ID ? [] : [{
       stepKey: row.rowId, rowName: stepNameOf(definition, row.rowId), field: row.field, delivers: row.delivers,
     }]));
@@ -315,7 +314,7 @@ function updateProblemOf(definition: Readonly<PipelineDefinition>): PipelineProb
 
 /** A hook placed after an approval, on any route that runs its hook point, that signs off a file the hook could deliver; checked at a move. */
 function signOffProblemOf(definition: Readonly<PipelineDefinition>, placed: Readonly<PlacedHook>): PipelineProblem | null {
-  for (const route of ROUTES) {
+  for (const route of TICKET_ROUTES) {
     const order = PipelineRunOrderUtil.runOrderOf(route);
     const hookPointIndex = order.findIndex((row) => row.kind === 'hook-point' && row.hookPoint === placed.hookPoint);
     for (const row of order.slice(0, Math.max(hookPointIndex, 0))) {

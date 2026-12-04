@@ -7,12 +7,13 @@ import { describe, expect, test } from 'bun:test';
 import type { HookPointName } from '../@types/HookPoint.ts';
 import type {
   AgentHook,
+  DeliversEntry,
   Hook,
   PipelineDefinition,
   ScriptHook
 } from '../@types/Pipeline.ts';
-import { HookRulesUtil }          from './HookRulesUtil.ts';
-import { PipelineDefinitionUtil } from './PipelineDefinitionUtil.ts';
+import { HookRulesUtil }                           from './HookRulesUtil.ts';
+import { type PlacedHook, PipelineDefinitionUtil } from './PipelineDefinitionUtil.ts';
 
 function agentHookOf(overrides: Partial<AgentHook> = {}): AgentHook {
   const fields = PipelineDefinitionUtil.newHookFieldsOf('agent', 'Architecture check');
@@ -33,6 +34,12 @@ function definitionWith(placements: readonly (readonly [HookPointName, Hook])[],
   for (const [hookPoint, hook] of placements) definition.hookPoints[hookPoint].push(hook);
   change(definition);
   return definition;
+}
+
+function onlyPlacedHookOf(definition: PipelineDefinition): PlacedHook {
+  const [placed] = PipelineDefinitionUtil.placedHooksOf(definition);
+  if (placed === undefined) throw new Error('expected one placed hook');
+  return placed;
 }
 
 const FIELD = 'definition.hookPoints.after-the-build[0]';
@@ -157,12 +164,12 @@ describe('what a hook reads', () => {
 
 describe('a move past a sign-off', () => {
   test('a hook placed after the approval that signs off a file it could deliver is refused, before it is not', () => {
-    const delivers = [{ fileName: '*.md', expects: { kind: 'any-number', atMost: null } }] as const;
-    const after = definitionWith([['after-the-ticket', agentHookOf({ delivers: structuredClone(delivers) as never })]]);
-    expect(HookRulesUtil.signOffProblemOf(after, PipelineDefinitionUtil.placedHooksOf(after)[0] as never)).toEqual({
+    const delivers = (): DeliversEntry[] => [{ fileName: '*.md', expects: { kind: 'any-number', atMost: null } }];
+    const after = definitionWith([['after-the-ticket', agentHookOf({ delivers: delivers() })]]);
+    expect(HookRulesUtil.signOffProblemOf(after, onlyPlacedHookOf(after))).toEqual({
       code: 'moved-after-its-sign-off', field: 'definition.hookPoints.after-the-ticket[0]', hookName: 'Architecture check', fileName: '*.md', approvalName: 'Approve the ticket'
     });
-    const before = definitionWith([['after-the-spec-or-ticket-step', agentHookOf({ delivers: structuredClone(delivers) as never })]]);
-    expect(HookRulesUtil.signOffProblemOf(before, PipelineDefinitionUtil.placedHooksOf(before)[0] as never)).toBeNull();
+    const before = definitionWith([['after-the-spec-or-ticket-step', agentHookOf({ delivers: delivers() })]]);
+    expect(HookRulesUtil.signOffProblemOf(before, onlyPlacedHookOf(before))).toBeNull();
   });
 });
