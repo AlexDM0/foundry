@@ -14,6 +14,7 @@ import {
   createTicketArtifacts,
   LARGEST_STORED_FILE_BYTES,
   type ArtifactWritesOfAHold,
+  type KeptCommitsDrop,
   type TicketArtifacts
 } from './TicketArtifacts.ts';
 
@@ -356,8 +357,14 @@ describe('the writes of a hold', () => {
 });
 
 describe('the kept refs of a removed record', () => {
-  function holdDropping(dropped: string[]): ArtifactWritesOfAHold {
-    return { ...holdOf(), dropKeptCommitsOf: (ticketNumber) => { dropped.push(ticketNumber); } };
+  function holdDropping(dropped: string[], drop: KeptCommitsDrop = 'dropped'): ArtifactWritesOfAHold {
+    return {
+      ...holdOf(),
+      dropKeptCommitsOf: (ticketNumber) => {
+        dropped.push(ticketNumber);
+        return drop;
+      },
+    };
   }
 
   test('a record that names a commit, or cannot be read, has its refs dropped before it is removed; one that names none runs no drop', async () => {
@@ -381,6 +388,20 @@ describe('the kept refs of a removed record', () => {
     expect(await scene.artifacts.performArtifactWrites({ tickets: [filing, { ...delivery(OTHER_TICKET, {}), startsRecord: true }], removedTickets: [] }, holdDropping(dropped)))
       .toEqual({ verdict: 'written' });
     expect(dropped).toEqual([TICKET]);
+  });
+
+  test('a record whose refs could not be dropped stays, and the next filing of its number drops them before it goes', async () => {
+    const scene = await sceneOf();
+    await deliver(scene, delivery(TICKET, {}, [commitEntry('end', FIRST_COMMIT)]));
+    const dropped: string[] = [];
+    expect(await scene.artifacts.performArtifactWrites({ tickets: [], removedTickets: [TICKET] }, holdDropping(dropped, 'not-dropped'))).toEqual({ verdict: 'written' });
+    expect((await scene.storage.readStoredTicketRecord(TICKET)).verdict).toBe('read');
+
+    const filing = { ...delivery(TICKET, {}), startsRecord: true };
+    expect(await scene.artifacts.performArtifactWrites({ tickets: [filing], removedTickets: [] }, holdDropping(dropped))).toEqual({ verdict: 'written' });
+    expect(dropped).toEqual([TICKET, TICKET]);
+    const refiled = await scene.artifacts.readTicketRecord(TICKET);
+    expect(refiled.verdict === 'read' ? refiled.record.entries : null).toEqual([]);
   });
 });
 

@@ -44,10 +44,12 @@ export interface ArtifactWritesOfAHold {
   commitHold:         () => void | Promise<void>;
   /**
    * Called before a record that names a commit, or cannot be read, is removed, so the refs that keep its commits go first and no ref
-   * outlives a record unnoticed; absent, a removal keeps no ref in step.
+   * outlives its record; absent, a removal keeps no ref in step.
    */
-  dropKeptCommitsOf?: (ticketNumber: TicketNumber) => void;
+  dropKeptCommitsOf?: (ticketNumber: TicketNumber) => KeptCommitsDrop;
 }
+
+export type KeptCommitsDrop = 'dropped' | 'not-dropped';
 
 export interface TicketArtifacts {
   readTicketRecord(ticketNumber: TicketNumber): Promise<TicketRecordReading>;
@@ -93,13 +95,13 @@ function storageNotInstalled(adapterId: StorageAdapterId): Unreachable {
 }
 
 /** A record read whole that names no commit has no kept ref; one absent or unreachable is no record to remove, and one not read may name any. */
-async function dropKeptCommitsBeforeRemoval(storage: TicketArtifactStorage, ticketNumber: TicketNumber, hold: ArtifactWritesOfAHold): Promise<void> {
-  if (hold.dropKeptCommitsOf === undefined) return;
+async function dropKeptCommitsBeforeRemoval(storage: TicketArtifactStorage, ticketNumber: TicketNumber, hold: ArtifactWritesOfAHold): Promise<KeptCommitsDrop> {
+  if (hold.dropKeptCommitsOf === undefined) return 'dropped';
   const stored = await storage.readStoredTicketRecord(ticketNumber);
-  if (stored.verdict !== 'read') return;
+  if (stored.verdict !== 'read') return 'dropped';
   const reading = new TicketRecordIngestion(stored.content, ticketNumber).read();
-  if (reading.verdict === 'read' && RecordedCommitUtil.commitsNamedBy(reading.record.entries).length === 0) return;
-  hold.dropKeptCommitsOf(ticketNumber);
+  if (reading.verdict === 'read' && RecordedCommitUtil.commitsNamedBy(reading.record.entries).length === 0) return 'dropped';
+  return hold.dropKeptCommitsOf(ticketNumber);
 }
 
 export function createTicketArtifacts(options: TicketArtifactsOptions): TicketArtifacts {
@@ -257,7 +259,8 @@ export function createTicketArtifacts(options: TicketArtifactsOptions): TicketAr
       const storage = storageOf(ticketNumber);
       // A removal that fails after the hold leaves a record no ticket state names, which the next filing of that number or `clear` removes.
       if ('verdict' in storage) continue;
-      await dropKeptCommitsBeforeRemoval(storage, ticketNumber, hold);
+      // A record whose refs could not be dropped stays as such a leftover, so the next filing of its number drops them before it goes.
+      if (await dropKeptCommitsBeforeRemoval(storage, ticketNumber, hold) === 'not-dropped') continue;
       await storage.removeTicket(ticketNumber);
     }
     return { verdict: 'written' };

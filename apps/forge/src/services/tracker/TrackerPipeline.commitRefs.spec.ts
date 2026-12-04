@@ -1,7 +1,7 @@
 /**
  * The kept refs of a ticket's commits around a hold, on recorded git: `clear --all` drops the refs of a record that names a commit before
- * the record goes, and a drop git cannot make leaves the write standing and returns its problem. A hold that removes no record naming a
- * commit runs no git, which every other spec of the pipeline holds.
+ * the record goes, and a drop git cannot make leaves the write standing, returns its problem and keeps the record, so its refs never
+ * outlive it. A hold that removes no record naming a commit runs no git, which every other spec of the pipeline holds.
  */
 import { mkdirSync } from 'node:fs';
 
@@ -96,9 +96,9 @@ testWhenGitIsRecorded('clear --all drops the refs of a record that names a commi
   expect((await storage.readStoredTicketRecord(TICKET)).verdict).toBe('absent');
 });
 
-testWhenGitIsRecorded('a drop git cannot make leaves the clear standing and returns its problem', async () => {
+testWhenGitIsRecorded('a drop git cannot make leaves the clear standing, returns its problem and keeps the record for the next filing to drop', async () => {
   const storage = await storageWithACommitRecorded();
   const written = await recordedGit.playStage([listedAs(GIT_CALL_SHAPES.KEPT_REFS_LISTED_OUTSIDE)], async () => clearEveryTicket(storage));
   expect(written.commitRefProblems.map((problem) => [problem.action, problem.ticketNumber])).toEqual([['drop', TICKET]]);
-  expect((await storage.readStoredTicketRecord(TICKET)).verdict).toBe('absent');
+  expect((await storage.readStoredTicketRecord(TICKET)).verdict).toBe('read');
 });

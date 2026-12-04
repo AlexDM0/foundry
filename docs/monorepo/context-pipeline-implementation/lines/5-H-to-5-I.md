@@ -23,7 +23,8 @@ section 4 step 2). 5.H built the half with no site; what it built is named first
    `refs/<program>/kept/<tracker id>/<ticket number>/<commit>`, `KEPT_COMMIT_REFS_ROOT` the root. `writeTracker` keeps
    every commit the change's queued entries name after the hold (commit entries and sign-offs of the code), and drops
    a ticket's refs before its record is removed, at `clear` and at a filing over a leftover record, only for a record
-   that names a commit or cannot be read. Neither throws: `TrackerWritten.commitRefProblems` returns each
+   that names a commit or cannot be read; a record whose drop git refused is not removed, and stays as a leftover the
+   next filing of its number drops. Neither throws: `TrackerWritten.commitRefProblems` returns each
    `CommitRefProblem` (`keep`: ticket, commit, git's failure; `drop`: ticket, git's failure).
 4. **`meta.json` served**: `FilesForRunRequest.keptByForge?: readonly 'meta.json'[]`. `readFilesForRun` answers it with
    the record's bytes as read at the call, seal included, `version: null`, `keptByForge: true`; `namedFiles` never

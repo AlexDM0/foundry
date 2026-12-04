@@ -274,7 +274,9 @@ export function writeTracker<MutationResult>(request: TrackerWriteRequest<Mutati
       commitHold:        () => { commitHold(workspace, plannedHold.files, hold, afterFileWritten); },
       dropKeptCommitsOf: (ticketNumber) => {
         const problem = commitRefs.dropKeptCommitsOf(ticketNumber);
-        if (problem !== null) commitRefProblems.push(problem);
+        if (problem === null) return 'dropped';
+        commitRefProblems.push(problem);
+        return 'not-dropped';
       },
     });
     refuseAnUnwrittenOutcome(outcome);

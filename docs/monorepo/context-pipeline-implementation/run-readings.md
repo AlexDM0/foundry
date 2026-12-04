@@ -1699,8 +1699,9 @@ here: the package, the question, the options, the reading built, and why.
   names a commit or cannot be read. Built: the second, in `TicketArtifacts.performArtifactWrites` through the hold's
   `dropKeptCommitsOf`. Why: every filing starts a record, so the first runs git at every filing and `clear`, in flows
   whose recorded git 5.H does not own; dropping before the record goes leaves, after any crash, either the record
-  (whose next `clear` or refiling drops its refs) or neither, so no ref outlives a record unnoticed. A refiled
-  leftover's refs go before the hold, as its record does (2.A).
+  (whose next `clear` or refiling drops its refs) or neither, and a drop git refuses keeps the record as a leftover
+  the next filing of its number drops and removes, so no ref outlives its record. A refiled leftover's refs go before
+  the hold, as its record does (2.A); a drop refused there cannot keep the record, which the filing replaces.
 - **A commit that is no full object name, handed to `recordCommit`.** Options: refuse the change; write it as given;
   write `null`. Built: `null`. Why: the ingestion refuses anything but 40 or 64 lower-case hex digits, so a written
   `''` or short name would hold the ticket; a refusal would refuse the whole hold over a fact for later analysis; the
