@@ -263,6 +263,18 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
     expect(routes.pipelineRecord({ kind: 'draft' }).body).toEqual({ readingVerdict: 'absent' });
   });
 
+  test('a refused save names the hook\'s row and field, as does a move that places the hook before the code it reads', async () => {
+    const { routes } = routesWithVersionOne();
+    await resultOf(routes, { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'add-hook', hookPoint: 'after-the-build', hook: SCAN_SCRIPT_HOOK }] });
+
+    const secretBesideTheCode = { kind: 'save-hook', hookId: 'hook-1', hook: { ...SCAN_SCRIPT_HOOK, secrets: ['EXAMPLE_TOKEN'] } };
+    const refusedSave = await routes.command({ kind: 'pipeline-edit', revision: 1, edits: [secretBesideTheCode] });
+    expect(refusedSave.body).toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'hook', hookId: 'hook-1' }, field: 'secrets' } } });
+
+    const beforeTheCode = await routes.command({ kind: 'pipeline-edit-check', revision: 1, edits: [{ kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-plan' }] });
+    expect(beforeTheCode.body).toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'hook', hookId: 'hook-1' }, field: 'codeAccess' } } });
+  });
+
   test('a secret sent to an agent hook is a malformed body, as is an edit of a kind forge does not know, and nothing is drafted', async () => {
     const { routes } = routesWithVersionOne();
     const agentHookWithASecret = { ...PipelineRecordMappingUtil.hookRulesOf().newAgentHook, name: 'Example review', secrets: ['EXAMPLE_TOKEN'] };

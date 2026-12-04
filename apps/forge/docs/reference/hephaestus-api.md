@@ -987,10 +987,11 @@ readiness, a domain list) is judged only when it comes. A reader words state nam
 From forge 6.0 the pipeline is kept as versions, each written once, and one draft (`packages/forge-contracts`,
 `PipelineRecordDocuments`), mapped by `src/adapters/board-document/utils/PipelineRecordMappingUtil.ts`, which names every
 field. A definition holds the four phases with each step by its key, from forge 6.2 each hook point's hooks in run order
-(`hookPoints`, every one of the seven hook points, a dormant one's list kept; a hook by its `hookId`, done by an `agent` or a `script`
-with the fields of `HookDocument`), the gates defined once and placed by id, and the prepare steps in run order; a version also says when it was applied, by whom, how (`apply-pipeline`, `update-pipeline` or
-`rollback`, which names the version it copies) and through which channel (`command-line` or `api`, never a client's
-name). The applied version is the highest stored number.
+(`hookPoints`, every one of the seven hook points, a dormant one's list kept; a hook by its `hookId`, done by an `agent` or
+a `script` with the fields of `HookDocument`), the gates defined once and placed by id, and the prepare steps in run
+order; a version also says when it was applied, by whom, how (`apply-pipeline`, `update-pipeline` or `rollback`, which
+names the version it copies) and through which channel (`command-line` or `api`, never a client's name). The applied
+version is the highest stored number.
 
 - The board document's `pipelineRecord` holds the applied version with its definition, and the draft's `purpose`,
   `baseVersionNumber`, `revision`, `changeCount` and `differs`, so a view enables Update and Discard and counts

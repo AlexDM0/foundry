@@ -29,7 +29,8 @@ Gaia's paths are from `apps/gaia/`. 4.F took `lines/4-A-to-4-F.md` items 1 to 5;
    (2); and `offersAtHookPoint`, per hook point whether a new hook there may read the code (`readsTheCode`), change it
    (`changesTheCode`, only after the build and after the review), return the work (`returnsTheWork`, not after the
    ticket nor after the merge) and halt for User (`haltsForYou`, not after the merge). Forge judges each with its own
-   placement rules; Gaia keeps no copy.
+   placement rules; Gaia keeps no copy. The offers judge a hook with no secret: a script hook that names a secret and
+   reads the code is refused at its `secrets` field (`secret-beside-code`), which the dialog shows in place.
 5. **An agent hook's instructions** are `forge/agents/<hookId>.md` on the main line. "Update pipeline" refuses an agent
    hook whose file is not there (`has-no-instructions`, or `instructions-unreadable`), at the hook's row. Gaia's relay
    passes no `secrets` of an agent hook on, and the page types hold none.
