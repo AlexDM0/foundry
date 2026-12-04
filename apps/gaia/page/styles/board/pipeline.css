@@ -1009,6 +1009,7 @@ summary.board-pipeline-research-layer-head:focus-visible { outline: 2px solid va
 .board-pipeline-row-name { flex: 1 1 auto; min-width: 0; font-weight: 600; color: var(--ink); }
 .board-pipeline-row[data-off] .board-pipeline-row-name { color: var(--ink-muted); }
 .board-pipeline-row-controls { display: inline-flex; flex: none; align-items: center; gap: var(--space-8); }
+.board-pipeline-row-pencil { display: inline-flex; width: 16px; height: 16px; }
 .board-pipeline-row-off { font-size: var(--fs-small); color: var(--ink-muted); }
 .board-pipeline-row-details-fold { display: inline-flex; flex: none; }
 .board-pipeline-row-details-chevron { display: inline-flex; width: 12px; height: 12px; }
@@ -1045,6 +1046,7 @@ summary.board-pipeline-research-layer-head:focus-visible { outline: 2px solid va
 /* A hook's dialog: a field's label over its control, the three runner cards in a row, the instructions' row and the code's switch. */
 .board-pipeline-hook-dialog-field { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
 .board-pipeline-hook-dialog-work { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.board-pipeline-hook-dialog-work-icon { display: inline-flex; width: 16px; height: 16px; color: var(--ink-muted); }
 .board-pipeline-hook-dialog-instructions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .board-pipeline-hook-dialog-instructions-name { font-weight: 600; color: var(--ink); }
 .board-pipeline-hook-dialog-switch { display: flex; flex-direction: column; gap: var(--space-4); }

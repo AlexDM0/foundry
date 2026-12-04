@@ -110,7 +110,7 @@ function WorkDoneBy({ work, onChoose }: { readonly work: HookWork; readonly onCh
           chosen={card.work === work}
           variant="card"
           chosenLook="filled"
-          marks={<Icon name={card.icon} label={null} />}
+          marks={<span className="board-pipeline-hook-dialog-work-icon"><Icon name={card.icon} label={null} /></span>}
           input={<ChoiceInput type="radio" name={groupName} checked={card.work === work} accessibleName={card.label} onChange={() => onChoose(card.work)} />}
         />
       ))}

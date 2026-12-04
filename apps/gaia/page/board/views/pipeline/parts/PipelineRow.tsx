@@ -31,6 +31,8 @@ const KIND_WORDS: Readonly<Record<PipelineRowKind, string>> = {
 
 const FORGE_MARK_SIDE_PIXELS = 16;
 
+const PENCIL = <span className="board-pipeline-row-pencil"><Icon name="pencil" label={null} /></span>;
+
 export interface PipelineRowSwitch {
   readonly isOn:            boolean;
   readonly onToggle:        () => void;
@@ -118,7 +120,7 @@ export function PipelineRow(props: PipelineRowProps) {
               <Switch accessibleName={switchState.accessibleName ?? name} checked={switchState.isOn} onToggle={switchState.onToggle} />
             </>
           )}
-        {onEdit === undefined || isOff ? null : <IconButton drawing={<Icon name="pencil" label={null} />} accessibleName={`Edit ${name}`} onPress={onEdit} />}
+        {onEdit === undefined || isOff ? null : <IconButton drawing={PENCIL} accessibleName={`Edit ${name}`} onPress={onEdit} />}
       </span>
       {details}
     </div>

@@ -190,7 +190,7 @@ function ReadableEditMode({
   const navigateTo = useBoardNavigation();
   const painted = usePaintedPipelineScreen();
   const [draftAnEditLeft, setDraftAnEditLeft] = useState<DraftAnEditLeft | null>(null);
-  const [lastSent, setLastSent] = useState<'edit' | 'update'>('edit');
+  const [lastSent, setLastSent] = useState<'edit' | 'update'>(painted.updateRefusal === undefined ? 'edit' : 'update');
   const [discardIsAsked, setDiscardIsAsked] = useState(painted.discardIsAsked ?? false);
   const leftDraftTheBoardKeeps = EditModeModel.leftDraftAfterBoard(draftAnEditLeft, standing, applied.versionNumber);
   if (leftDraftTheBoardKeeps !== draftAnEditLeft) setDraftAnEditLeft(leftDraftTheBoardKeeps);
@@ -251,7 +251,7 @@ function ReadableEditMode({
   const [storageDialogIsOpen, setStorageDialogIsOpen] = useState(painted.storageDialog !== undefined);
   const footerLine = EditModeModel.footerFailureOf(
     lastSent,
-    lastSent === 'update' ? update.refusal : (refusalIsInPlace ? null : edits.refusal),
+    lastSent === 'update' ? update.refusal ?? updateRefusal?.refusal ?? null : (refusalIsInPlace ? null : edits.refusal),
     lastSent === 'update' && updateRefusal !== null ? EditModeModel.rowNameOf(updateRefusal.place, definition) : null,
   );
   return (
