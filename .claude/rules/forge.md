@@ -160,8 +160,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   opens (`DocumentTextReads.ts`); the Board reads no file.
 - A run gets the ticket's files through `readFilesForRun` at its launch (`RunContextFiles.ts`): the files the rows
   before its own deliver, a file of text as labelled data and any other as the path of a read-only copy; a damaged file
-  and a name that matches nothing are named to it, and a ticket whose record cannot be used does not start. Each
-  hand-over of a run, a document agent's version among them, is logged `artifact-handed-over` with `madeFrom`: the
+  and a name that matches nothing are named to it, and a ticket whose record cannot be used does not start. The copies
+  of the ticket's runs that are no longer live go when its next run reads its files, and all of them with the ticket.
+  Each hand-over of a run, a document agent's version among them, is logged `artifact-handed-over` with `madeFrom`: the
   files the run read, with their versions, and the commit it started from.
 - The pipeline record's agent steps hold their `delivers` and the definition its `ticketArtifactStorage`. A file
   belongs to the first entry of a row's Delivers it matches, letter case ignored and `*` any run of characters

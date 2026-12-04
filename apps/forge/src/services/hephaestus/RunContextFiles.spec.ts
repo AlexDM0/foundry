@@ -3,8 +3,8 @@
  * run as labelled data and any other as the path of a copy it can only read; a damaged file and a name that matches nothing are named and
  * the run still starts; a ticket whose record cannot be read holds the run; the ticket's own text is not given twice.
  */
-import { statSync } from 'node:fs';
-import { join }     from 'node:path';
+import { readdirSync, statSync } from 'node:fs';
+import { join }                  from 'node:path';
 import {
   afterEach,
   describe,
@@ -100,6 +100,21 @@ describe('a builder\'s context', () => {
     expect(copy?.path.startsWith(join(trackerDataFolder, 'tickets', 'read-copies', TICKET_ID, 'J4-2'))).toBe(true);
     expect(statSync(copy?.path ?? '').mode & 0o222).toBe(0);
     expect([context.damaged, context.unmatched, context.notCopied]).toEqual([[], ['summary.md'], []]);
+  });
+
+  test('removes the copies an ended run of the ticket left, and keeps its own', async () => {
+    const { board, ticketArtifacts } = await worldOf();
+    const trackerDataFolder = scratchFolder();
+    const endedRun = { ...BUILDER_JOB, childInstance: 1 } as unknown as Job;
+    await RunContextFiles.runContextOf({
+      board, job: endedRun, ticketArtifacts, trackerDataFolder
+    });
+
+    await RunContextFiles.runContextOf({
+      board, job: BUILDER_JOB, ticketArtifacts, trackerDataFolder
+    });
+
+    expect(readdirSync(join(trackerDataFolder, 'tickets', 'read-copies', TICKET_ID))).toEqual(['J4-2']);
   });
 
   test('names a damaged file and gives it not, and the run still starts', async () => {

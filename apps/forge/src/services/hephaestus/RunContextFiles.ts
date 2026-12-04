@@ -80,10 +80,19 @@ async function runContextOf(source: RunContextSource): Promise<RunContextFacts |
   };
 }
 
-/** One folder of copies per run, named by its job and instance. */
+function runFolderNameOf(job: Readonly<Job>): string {
+  return `${job.id}-${job.childInstance}`;
+}
+
+/**
+ * One folder of copies per run, named by its job and instance. The copies of the ticket's runs that are no longer live go first; a failed
+ * removal leaves them to the next run and does not keep this one from its copies.
+ */
 function readCopiesOf(source: RunContextSource, ticketId: string, files: readonly FileForRun[]): Pick<RunContextFacts, 'readCopies' | 'notCopied'> {
+  const liveRunFolderNames = [source.job, ...source.board.jobs().filter((job) => job.ticketIds.includes(ticketId))].map(runFolderNameOf);
+  ReadCopyFolders.removeReadCopiesOfEndedRuns(source.trackerDataFolder, ticketId, liveRunFolderNames);
   if (files.length === 0) return { readCopies: [], notCopied: [] };
-  const runFolderName = `${source.job.id}-${source.job.childInstance}`;
+  const runFolderName = runFolderNameOf(source.job);
   const written = ReadCopyFolders.writeReadCopies(source.trackerDataFolder, ticketId, runFolderName, files.map((file) => ({ fileName: file.fileName, content: file.content })));
   if (written.verdict === 'unwritable') return { readCopies: [], notCopied: files.map((file) => file.fileName) };
   return { readCopies: files.map((file, index) => ({ fileName: file.fileName, path: written.filePaths[index] ?? '' })), notCopied: [] };
