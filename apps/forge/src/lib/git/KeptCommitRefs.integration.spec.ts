@@ -19,7 +19,7 @@ import { GitProcess, type GitRun }  from './GitProcess.ts';
 import { KeptCommitRefs }           from './KeptCommitRefs.ts';
 
 const KEPT_PREFIX = 'refs/example-program/kept/example-tracker/003/';
-const NEIGHBOUR_PREFIX = 'refs/example-program/kept/example-tracker/030/';
+const NEIGHBOUR_PREFIX = 'refs/example-program/kept/example-tracker/0030/';
 const MISSING_COMMIT = 'c'.repeat(40);
 
 const scratchDirectories: string[] = [];
