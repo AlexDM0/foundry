@@ -13,6 +13,7 @@ import type { CommandAnswerDocument, ForgeCommandBody }                 from '..
 import type { FleetDocument }                                           from '../@types/FleetDocument.ts';
 import type { BoardDecisionDocument }                                   from '../@types/board/BoardDecisionDocuments.ts';
 import type { BoardDocument }                                           from '../@types/board/BoardDocument.ts';
+import type { BoardTicketHookPointDocument }                            from '../@types/board/BoardJobDocuments.ts';
 import type { BoardTicketDocument }                                     from '../@types/board/BoardTicketDocuments.ts';
 import type { BoardTicketDocumentKind }                                 from '../@types/board/BoardVocabulary.ts';
 import type { BoardTranscriptEntryDocument }                            from '../@types/board/ConversationDocument.ts';
@@ -22,6 +23,12 @@ import type { BoardServices }                                           from '..
 import { PaintedTranscriptsContext }                                    from '../board/conversation/TranscriptLog.tsx';
 import { ControlSurroundingsContext, type ControlSurroundings }         from '../board/shared/commands/ControlAvailability.ts';
 import { BoardGoToContext, BoardTrackerContext }                        from '../board/shared/routing/BoardRouteLinks.ts';
+import {
+  hookWaitArtifacts,
+  hookWaitTicket,
+  STAGING_SMOKE_WAIT,
+  TEST_CRITERIA_WAIT
+} from '../board/testing/HookWaitFixture.ts';
 import {
   boardJustAppliedAt,
   exampleRecordDefinition,
@@ -1438,7 +1445,7 @@ export function pipelineViewScreenDocumentOf(screen: PipelineViewScreen, theme: 
 }
 
 /** The marks of a ticket's artifacts that the page builds, with the two held variants no artboard draws. */
-export type TicketArtifactsArtboard = 'TK2' | 'TK5' | 'TK6' | 'TK6-meta' | 'TK6-storage';
+export type TicketArtifactsArtboard = 'TK2' | 'TK5' | 'TK6' | 'TK6-meta' | 'TK6-storage' | 'TK8' | 'TK8-said-no';
 
 export interface TicketArtifactsScreen {
   readonly mark:       TicketArtifactsArtboard;
@@ -1447,6 +1454,8 @@ export interface TicketArtifactsScreen {
   readonly fixture:    TicketArtifactsFixtureName;
   /** The file the screen opens, `null` for the list. */
   readonly openFile:   string | null;
+  /** The hook point the ticket waits at, with the list its page reads then; absent for a ticket at none. */
+  readonly hookWait?:  BoardTicketHookPointDocument;
 }
 
 /** Example Storefront's example ticket on its artifacts page, each screen at the state its artboard draws; every one is painted in both themes. */
@@ -1466,6 +1475,17 @@ export const TICKET_ARTIFACTS_SCREENS: readonly TicketArtifactsScreen[] = [
   {
     mark: 'TK6-storage', title: 'A ticket held for a storage it cannot reach', designFile: null, fixture: 'storage-unreachable', openFile: null,
   },
+  {
+    mark:       'TK8',
+    title:      'CPC · A ticket whose hook could not run',
+    designFile: 'colour-PC-HookCouldNotRun.dc.html',
+    fixture:    'building',
+    openFile:   null,
+    hookWait:   TEST_CRITERIA_WAIT,
+  },
+  {
+    mark: 'TK8-said-no', title: 'A ticket whose hook said no and halts', designFile: null, fixture: 'building', openFile: null, hookWait: STAGING_SMOKE_WAIT,
+  },
 ];
 
 export function ticketArtifactsScreenMarkupOf(screen: TicketArtifactsScreen, theme: ScreenTheme): string {
@@ -1479,9 +1499,13 @@ export function ticketArtifactsScreenMarkupOf(screen: TicketArtifactsScreen, the
     viewState:     'as-routed',
   };
   const painted: PaintedTicketArtifacts = {
-    artifacts: ticketArtifactsOf(screen.fixture), storages: ARTIFACT_STORAGES_FIXTURE, fileText: MARKDOWN_ARTIFACT_TEXT, folderIsShown: false,
+    artifacts:     screen.hookWait === undefined ? ticketArtifactsOf(screen.fixture) : hookWaitArtifacts(),
+    storages:      ARTIFACT_STORAGES_FIXTURE,
+    fileText:      MARKDOWN_ARTIFACT_TEXT,
+    folderIsShown: false,
   };
-  const board = withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft'));
+  const ticket = screen.hookWait === undefined ? undefined : hookWaitTicket(screen.hookWait);
+  const board = withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft'), ticket);
   return screenMarkupOf(storefrontInPlace, theme, board, 'build', new Map(), null, {}, painted);
 }
 
