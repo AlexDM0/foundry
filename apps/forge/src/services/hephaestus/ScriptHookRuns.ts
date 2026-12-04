@@ -126,6 +126,13 @@ function settle(change: BoardTransaction, context: Pick<ScriptHookRunsContext, '
   return ended;
 }
 
+/** A run whose line ended while its ticket's record cannot be used waits; the record's repair is in no fingerprint, so only a sweep sees it. */
+function someEndedRunWaitsOnAHeldTicket(board: Board, lines: ReadonlyMap<string, ScriptHookLineState>): boolean {
+  const ticketIdsWithAnUnusableRecord = board.ticketIdsWithAnUnusableRecord();
+  if (ticketIdsWithAnUnusableRecord.length === 0) return false;
+  return board.jobs().some((job) => isScriptHookJob(job) && lines.get(job.id)?.state === 'ended' && ticketIdsWithAnUnusableRecord.includes(job.ticketIds[0] ?? ''));
+}
+
 /** After the hold: each run whose line is due launches, a hook that reads code in a read-only snapshot of the commit handed over. */
 async function launchDue(context: ScriptHookRunsContext, board: Board, lines: ReadonlyMap<string, ScriptHookLineState>): Promise<ScriptHookLaunched[]> {
   const launched: ScriptHookLaunched[] = [];
@@ -180,5 +187,6 @@ export const ScriptHookRuns = Object.freeze({
   recordLaunches,
   requestOf,
   settle,
+  someEndedRunWaitsOnAHeldTicket,
   stopAndClearEndedRuns,
 });

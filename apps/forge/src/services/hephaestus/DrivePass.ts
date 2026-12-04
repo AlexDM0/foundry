@@ -40,6 +40,7 @@ import { AbandonedPassReason }                                           from '.
 import { AgentChildLaunch }                                              from './AgentChildLaunch.ts';
 import { AgentConfigHits }                                               from './AgentConfigHits.ts';
 import { AgentHookSessions, RECORDED_AGENT_HOOK_RUNS }                   from './AgentHookSessions.ts';
+import type { UnmadeSnapshotInstance }                                   from './AgentHookSessions.ts';
 import { AgentSlots }                                                    from './AgentSlots.ts';
 import { AirlockFactsFile }                                              from './AirlockFactsFile.ts';
 import { AirlockSandboxIncident, type UnmadeAirlockAgentRoot }           from './AirlockSandboxIncident.ts';
@@ -700,7 +701,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     const unmadeAirlockAgentRoots: UnmadeAirlockAgentRoot[] = [];
     const unreadableJobFiles: UnreadableJobFile[] = [];
     const launchedAirlockAgentJobIds: string[] = [];
-    const hookRunsWithUnmadeSnapshots: string[] = [];
+    const hookRunsWithUnmadeSnapshots: UnmadeSnapshotInstance[] = [];
     let apiBillingKeyIsMissing = false;
     const jobsToLaunch = ApiBillingStops.launchesAreHeld(written.board)
       ? []
@@ -713,7 +714,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       else if ('airlockConflictsUnknownFor' in refusal || 'talosDidNotLaunch' in refusal || 'sessionConfinementRefusedFor' in refusal) continue;
       else if ('ticketHeldFor' in refusal) continue;
       else if ('setupBillingNotChosenFor' in refusal) continue;
-      else if ('hookSnapshotUnmadeFor' in refusal) hookRunsWithUnmadeSnapshots.push(refusal.hookSnapshotUnmadeFor);
+      else if ('hookSnapshotUnmadeFor' in refusal) hookRunsWithUnmadeSnapshots.push({ jobId: refusal.hookSnapshotUnmadeFor, childInstance: job.childInstance });
       else if ('notLaunchedJobId' in refusal) agentProgramRefusals.push(refusal);
       else if ('unreadableJobFile' in refusal) unreadableJobFiles.push(refusal.unreadableJobFile);
       else if ('kind' in refusal) launchRefusals.push(refusal);
@@ -762,7 +763,8 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     gateProfiling.followRuns(written.board);
     pipelineChecking.followChecks(written.board);
     jobsAtTheLastPass = written.board.jobs();
-    jobWaitedOnAHeldTicketAtTheLastPass = BuildJobCustoms.someJobWaitsOnAHeldTicket(written.board);
+    jobWaitedOnAHeldTicketAtTheLastPass = BuildJobCustoms.someJobWaitsOnAHeldTicket(written.board)
+      || ScriptHookRuns.someEndedRunWaitsOnAHeldTicket(written.board, scriptHookLines);
     assistantWasOnAtTheLastPass = written.board.assistantIsOn();
     assistantsMidTurnAtTheLastPass = AssistantSession.midTurnJobIdsOf(request.workspace.trackerDirectory, written.board, observation.assistantReadings);
     state = {

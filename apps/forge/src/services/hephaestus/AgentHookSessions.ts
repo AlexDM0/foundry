@@ -332,13 +332,24 @@ function endingOf(verdict: CustomsVerdict, report: unknown): JobEnding {
 /** The states of a run with no live session, which the hold may end without leaving a child behind. */
 const STATES_WITH_NO_SESSION: readonly JobState[] = ['launching', 'interrupted', 'in-customs'];
 
-/** In the hold: a run whose snapshot git could not make could not run, so the ticket waits for User and nothing tries it again by itself. */
-function endRunsWithUnmadeSnapshots(change: Pick<BoardTransaction, 'board' | 'at'>, jobIds: readonly string[]): void {
-  for (const jobId of jobIds) {
+/** The instance of a run whose launch found no snapshot, so no session of it was spawned. */
+export interface UnmadeSnapshotInstance {
+  jobId:         string;
+  childInstance: number;
+}
+
+/** A first launch waits `launching`; a resume moves the job to `running` before its new instance spawns. */
+const STATES_OF_AN_UNSPAWNED_INSTANCE: readonly JobState[] = ['launching', 'running'];
+
+/**
+ * In the hold: a run whose snapshot git could not make could not run, so the ticket waits for User and nothing tries it again by itself.
+ * A run whose instance moved on since its launch was refused is left to that instance.
+ */
+function endRunsWithUnmadeSnapshots(change: Pick<BoardTransaction, 'board' | 'at'>, refusedInstances: readonly UnmadeSnapshotInstance[]): void {
+  for (const { jobId, childInstance } of refusedInstances) {
     const job = change.board.jobById(jobId);
-    if (job !== undefined && isAgentHookJob(job) && job.state === 'launching') {
-      change.board.endJob(jobId, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.snapshotUnmade }, change.at);
-    }
+    if (job === undefined || !isAgentHookJob(job) || job.childInstance !== childInstance || !STATES_OF_AN_UNSPAWNED_INSTANCE.includes(job.state)) continue;
+    change.board.endJob(jobId, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.snapshotUnmade }, change.at);
   }
 }
 

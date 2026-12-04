@@ -148,6 +148,15 @@ describe('the end of a script hook\'s run in the hold', () => {
     expect(ScriptHookRuns.settle(transactionOf(heldWorld, repositoryRoot), { lineContext: lineContextIn(repositoryRoot) }, lines)).toEqual([]);
     expect(heldWorld.board.jobById(runId)?.kind).toBe('script-hook');
   });
+
+  test('a run that waits on its ticket\'s record asks for the sweep, since the record\'s repair wakes no pass; a live line asks for nothing', () => {
+    const heldWorld = worldWith({ verdict: 'unreachable', reason: 'Example storage is offline' });
+    const readWorld = worldWith({ verdict: 'read', record: RECORD_WITH_THE_PLANS_REPORT });
+    const endedLine = new Map<string, ScriptHookLineState>([[RUN_ID, { state: 'ended', end: EXITED_WITH_YES, output: '' }]]);
+    expect(ScriptHookRuns.someEndedRunWaitsOnAHeldTicket(heldWorld.board, endedLine)).toBe(true);
+    expect(ScriptHookRuns.someEndedRunWaitsOnAHeldTicket(heldWorld.board, new Map([[RUN_ID, { state: 'running' }]]))).toBe(false);
+    expect(ScriptHookRuns.someEndedRunWaitsOnAHeldTicket(readWorld.board, endedLine)).toBe(false);
+  });
 });
 
 describe('the files of a run that ended', () => {
