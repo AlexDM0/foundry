@@ -2,8 +2,8 @@
  * The order a ticket meets the pipeline's rows on its route, which "earlier" reads, and which steps and hook points are dormant: kept, and
  * passed by, while the route, the review phase's switch, an approval's switch or the code's approver leaves them out.
  */
+import type { HookPointName } from '../@types/HookPoint.ts';
 import type {
-  HookPointName,
   PipelineDefinition,
   RunOrderRow,
   StepKey,

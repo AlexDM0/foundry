@@ -4,6 +4,7 @@
  */
 import type { TicketDocumentKind }      from './EditedDocument.ts';
 import type { GatePhase }               from './GatePhase.ts';
+import type { HookPointName }           from './HookPoint.ts';
 import type { AgentEffort, AgentModel } from './Ticket.ts';
 import type { StorageAdapterId }        from './TicketArtifact.ts';
 
@@ -193,15 +194,6 @@ export const STEP_KEYS: readonly StepKey[] = Object.freeze([
 
 /** Rows with no setting: never stored, named only where the run order, a refusal or the log needs them. */
 export type FixedRowKey = 'merge-main-into-the-tree-in-build' | 'builder-fixes-the-merge' | 'merge-main-into-the-tree-in-review' | 'done-on-main';
-
-export type HookPointName =
-  | 'after-the-spec-or-ticket-step'
-  | 'after-the-plan'
-  | 'after-the-ticket'
-  | 'after-the-build'
-  | 'after-the-review'
-  | 'after-approve-the-code'
-  | 'after-the-merge';
 
 export type HookId = `hook-${number}`;
 export type GateId = `gate-${number}`;

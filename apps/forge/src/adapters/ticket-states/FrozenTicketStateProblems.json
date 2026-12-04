@@ -2,7 +2,7 @@
   {
     "case": "a key the format does not know",
     "stored": "{\"formatVersion\":1,\"ticketNumber\":\"007\",\"title\":\"Example basket page\",\"request\":\"A basket.\\n\",\"type\":\"ticket\",\"status\":\"draft\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":null,\"pipelineVersion\":null,\"body\":\"A body.\"}",
-    "sentence": "ticket.body is not a key of ticket; the keys are formatVersion, ticketNumber, title, request, type, status, filed, updated, started, finished, delivered, abandonedAt, task, pipelineVersion, priority, size, model, effort, hold, trackProposal, trackMerge, branch, commit, reason, dependsOn, epics, network, introducedBy, foundInReview, filedByJob"
+    "sentence": "ticket.body is not a key of ticket; the keys are formatVersion, ticketNumber, title, request, type, status, filed, updated, started, finished, delivered, abandonedAt, task, pipelineVersion, priority, size, model, effort, hold, trackProposal, trackMerge, branch, commit, reason, dependsOn, epics, network, introducedBy, foundInReview, filedByJob, hookPoint"
   },
   {
     "case": "a required key missing",
@@ -58,5 +58,25 @@
     "case": "JSON that is not an object",
     "stored": "[1]",
     "sentence": "the document is not a JSON object"
+  },
+  {
+    "case": "a hook point that is not an object",
+    "stored": "{\"formatVersion\":1,\"ticketNumber\":\"007\",\"title\":\"Example basket page\",\"request\":\"A basket.\\n\",\"type\":\"ticket\",\"status\":\"draft\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":null,\"pipelineVersion\":null,\"hookPoint\":\"after-the-build\"}",
+    "sentence": "hookPoint is not an object"
+  },
+  {
+    "case": "a hook point the format does not know",
+    "stored": "{\"formatVersion\":1,\"ticketNumber\":\"007\",\"title\":\"Example basket page\",\"request\":\"A basket.\\n\",\"type\":\"ticket\",\"status\":\"draft\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":null,\"pipelineVersion\":null,\"hookPoint\":{\"hookPoint\":\"after-the-lunch\",\"entry\":\"built\",\"pipelineVersion\":1,\"enteredAt\":\"2026-12-02T09:00:00+01:00\",\"handedOver\":{\"commit\":null,\"tree\":null,\"target\":\"main\"}}}",
+    "sentence": "hookPoint.hookPoint is \"after-the-lunch\", which is not one of after-the-spec-or-ticket-step, after-the-plan, after-the-ticket, after-the-build, after-the-review, after-approve-the-code, after-the-merge"
+  },
+  {
+    "case": "a hook point without the path it entered by",
+    "stored": "{\"formatVersion\":1,\"ticketNumber\":\"007\",\"title\":\"Example basket page\",\"request\":\"A basket.\\n\",\"type\":\"ticket\",\"status\":\"draft\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":null,\"pipelineVersion\":null,\"hookPoint\":{\"hookPoint\":\"after-the-build\",\"pipelineVersion\":1,\"enteredAt\":\"2026-12-02T09:00:00+01:00\",\"handedOver\":{\"commit\":null,\"tree\":null,\"target\":\"main\"}}}",
+    "sentence": "hookPoint.entry is missing"
+  },
+  {
+    "case": "a handed-over code without its target",
+    "stored": "{\"formatVersion\":1,\"ticketNumber\":\"007\",\"title\":\"Example basket page\",\"request\":\"A basket.\\n\",\"type\":\"ticket\",\"status\":\"draft\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":null,\"pipelineVersion\":null,\"hookPoint\":{\"hookPoint\":\"after-the-build\",\"entry\":\"built\",\"pipelineVersion\":1,\"enteredAt\":\"2026-12-02T09:00:00+01:00\",\"handedOver\":{\"commit\":null,\"tree\":null}}}",
+    "sentence": "hookPoint.handedOver.target is missing"
   }
 ]
