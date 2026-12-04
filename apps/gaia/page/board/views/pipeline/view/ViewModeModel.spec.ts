@@ -151,3 +151,35 @@ describe('an earlier version and its rollback', () => {
     expect(['version/0', 'version/02', 'version/x', 'version/', 'edit', null].map(ViewModeModel.earlierVersionNumberOf)).toEqual([null, null, null, null, null, null]);
   });
 });
+
+describe('the hook points view mode draws', () => {
+  test('each hook sits at its hook point among the rows, and the hook points between the phases follow their phase', () => {
+    const phases = ViewModeModel.phasesOf(exampleRecordDefinition());
+    const entriesOf = (index: number) => phases[index]?.entries.map((entry) => (entry.kind === 'row' ? entry.row.rowKey : `[${entry.hookPoint.hookPoint}]`));
+    expect(entriesOf(0)).toEqual(['spec', '[after-the-spec-or-ticket-step]', 'approve-the-spec', 'plan', '[after-the-plan]', 'approve-the-plan-and-test-criteria']);
+    expect(entriesOf(3)).toEqual(['approve-the-code', '[after-approve-the-code]', 'airlock-merge', 'done-on-main']);
+    expect(phases.map((phase) => phase.hookPointAfter?.hookPoint ?? null)).toEqual(['after-the-ticket', 'after-the-build', 'after-the-review', 'after-the-merge']);
+  });
+
+  test('a hook\'s row carries its tag and every setting of its dialog in its Details', () => {
+    const build = ViewModeModel.phasesOf(exampleRecordDefinition())[1];
+    const [architectureCheck, postToStorefront] = build?.hookPointAfter?.hooks ?? [];
+    expect([architectureCheck?.kind, architectureCheck?.tag]).toEqual(['agent', 'Returns the work']);
+    expect(architectureCheck?.details.map((detail) => detail.label)).toEqual(['Work done by', 'Instructions', 'Context', 'Delivers', 'Network', 'Bound', 'When it says no']);
+    expect(architectureCheck?.details.at(-1)?.value).toEqual({ kind: 'text', text: 'Returns the work, at most 2 times' });
+    expect(postToStorefront?.details.map((detail) => detail.label)).toEqual(['Work done by', 'Command', 'Reads', 'Delivers', 'Network', 'Bound', 'Secrets', 'When it says no']);
+  });
+
+  test('a phase that is off counts the hooks kept after it, and a dormant hook point is marked so', () => {
+    const base = exampleRecordDefinition();
+    const kept = exampleRecordDefinition({
+      reviewPhase: { ...base.reviewPhase, enabled: false },
+      mergePhase:  { ...base.mergePhase, codeApprover: 'airlock-only' },
+      hookPoints:  { ...base.hookPoints, 'after-the-review': base.hookPoints['after-the-build'] },
+    });
+    const phases = ViewModeModel.phasesOf(kept);
+    expect([phases[2]?.keptHookCount, phases[2]?.hookPointAfter]).toEqual([2, null]);
+    const dormant = phases[3]?.entries.find((entry) => entry.kind === 'hook-point');
+    expect(dormant?.kind === 'hook-point' ? [dormant.hookPoint.name, dormant.hookPoint.isDormant] : null).toEqual(['after Approve the code', true]);
+  });
+});

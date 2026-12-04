@@ -104,12 +104,17 @@ describe('edit mode', () => {
     expect(within(screen.getByRole('region', { name: 'Build' })).queryAllByRole('switch')).toEqual([]);
   });
 
-  test('only the approvals that can be switched off have a switch; no row offers a pencil, a drag handle or a hook', async () => {
+  test('only the approvals that can be switched off have a switch; only a hook offers a pencil and a drag handle', async () => {
     await renderEditMode(pipelineBoardStateOf('view-mode'));
     expect(screen.getAllByRole('switch').map((element) => element.getAttribute('aria-label'))).toEqual([
       'Ask for approval of the spec', 'Ask for approval of the plan and test criteria', 'Run the review phase',
     ]);
-    expect(screen.queryByRole('button', { name: /^(Edit|Move|Add a hook)/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Edit / }).map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Edit Test criteria', 'Edit Architecture check', 'Edit Post to #storefront', 'Edit Staging smoke', 'Edit Changelog note',
+    ]);
+    expect(screen.getAllByRole('button', { name: /^Move / }).map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Move Test criteria', 'Move Architecture check', 'Move Post to #storefront', 'Move Staging smoke', 'Move Changelog note',
+    ]);
   });
 
   test('an approval\'s switch sends one edit at revision 0, and the row shows Off once the forge left the draft so', async () => {
@@ -127,7 +132,7 @@ describe('edit mode', () => {
     }]);
     expect(screen.getByRole('switch', { name: 'Ask for approval of the spec' }).getAttribute('aria-checked')).toBe('false');
     const ticket = screen.getByRole('region', { name: 'Ticket' });
-    expect(within(ticket).getAllByRole('listitem')[1]?.textContent).toBe('Run by UserApprove the specOff');
+    expect(ticket.querySelector('[data-row-key="approve-the-spec"]')?.textContent).toBe('Run by UserApprove the specOff');
     expect(screen.queryByRole('button', { name: 'Details of Approve the spec' })).toBeNull();
     expect([footerButton('Discard changes').disabled, footerButton('Update pipeline').disabled]).toEqual([false, false]);
     expect(within(footer()).queryByText('Nothing changed yet')).toBeNull();
@@ -166,7 +171,9 @@ describe('edit mode', () => {
     expect(within(review).getByRole('switch', { name: 'Run the review phase' }).getAttribute('aria-checked')).toBe('false');
     expect(screen.getByRole('button', { name: 'Airlock only' }).getAttribute('aria-pressed')).toBe('true');
     const merge = screen.getByRole('region', { name: 'Merge' });
-    expect(within(merge).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Run by HephaestusAirlock mergeDetails', 'Done on main']);
+    expect(within(merge).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Dormant · after Approve the code · 1 hook keptShow the kept hook', 'Run by HephaestusAirlock mergeDetails', 'Done on main',
+    ]);
     expect([footerButton('Discard changes').disabled, footerButton('Update pipeline').disabled]).toEqual([false, false]);
   });
 

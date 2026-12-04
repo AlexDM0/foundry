@@ -1014,6 +1014,41 @@ summary.board-pipeline-research-layer-head:focus-visible { outline: 2px solid va
 .board-pipeline-row-details-chevron { display: inline-flex; width: 12px; height: 12px; }
 .board-pipeline-row-details { flex: 1 0 100%; padding-top: var(--space-6); border-top: 1px solid var(--line); }
 
+.board-pipeline-row[data-ring="refused"] { box-shadow: 0 0 0 2px var(--err-fill); }
+.board-pipeline-view-detail-lines { display: flex; flex-direction: column; gap: var(--space-4); }
+
+/* A hook point: its hooks set in from the steps, a dormant one as a dashed line, and in edit mode its drop line and "Add a hook". */
+.board-pipeline-hook-point-item { list-style: none; }
+.board-pipeline-hook-point { display: flex; flex-direction: column; gap: var(--sp-2); padding-left: var(--sp-4); }
+.board-pipeline-view-phases > .board-pipeline-hook-point { padding-left: var(--sp-4); }
+.board-pipeline-hook-point-hooks { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.board-pipeline-hook-point-hooks > li[data-following] { position: relative; z-index: 1; pointer-events: none; }
+.board-pipeline-hook-point-dormant {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 40px;
+  padding: var(--space-4) var(--space-10); font-size: var(--fs-small); color: var(--ink-muted); border: 1px dashed var(--line-strong); border-radius: var(--r-2);
+}
+.board-pipeline-hook-point-add { display: inline-flex; }
+.board-pipeline-hook-point-drop {
+  display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4) 0; font-size: var(--fs-small); font-weight: 600; color: var(--ink);
+}
+.board-pipeline-hook-point-drop::after { content: ""; height: 2px; background: var(--signal); border-radius: var(--r-pill); }
+.board-pipeline-failure-box {
+  display: flex; align-items: flex-start; gap: var(--sp-2); margin-top: var(--space-6); padding: var(--space-8) var(--space-10);
+  color: var(--ink); background: var(--err-tint); border: 1px solid var(--err-edge); border-radius: var(--r-2);
+}
+.board-pipeline-failure-box::before { content: ""; flex: none; width: 7px; height: 7px; margin-top: 7px; background: var(--err-fill); transform: rotate(45deg); }
+.board-pipeline-failure-box-words { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-4); min-width: 0; overflow-wrap: anywhere; }
+.board-pipeline-failure-box-title { font-weight: 600; color: var(--err-ink); }
+.board-pipeline-edit-moving { padding: var(--space-6) var(--page-gutter); font-size: var(--fs-small); color: var(--ink); }
+.board-pipeline-visually-hidden { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); white-space: nowrap; }
+
+/* A hook's dialog: a field's label over its control, the three runner cards in a row, the instructions' row and the code's switch. */
+.board-pipeline-hook-dialog-field { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+.board-pipeline-hook-dialog-work { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.board-pipeline-hook-dialog-instructions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.board-pipeline-hook-dialog-instructions-name { font-weight: 600; color: var(--ink); }
+.board-pipeline-hook-dialog-switch { display: flex; flex-direction: column; gap: var(--space-4); }
+
 .board-pipeline-dialog-frame-foot { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .board-pipeline-dialog-frame-remove { display: inline-flex; margin-right: auto; }
 .board-pipeline-dialog-frame-reason { font-size: var(--fs-small); color: var(--ink-muted); }

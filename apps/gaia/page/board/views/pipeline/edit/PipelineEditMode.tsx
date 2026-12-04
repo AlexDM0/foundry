@@ -1,13 +1,16 @@
 /**
  * Edit mode: the draft, or a copy of the applied version until the first change opens one. The head's title, the draft's tag and
- * "Artifacts"; the four phases with their settings and switches, each change one command of the draft; the footer with "More for this
- * pipeline", "Discard changes", which asks in place, and "Update pipeline"; the Artifacts panel, whose "Change" opens the storage dialog.
+ * "Artifacts"; the four phases with their settings, switches and hooks, each change one command of the draft; the footer with "More for
+ * this pipeline", "Discard changes", which asks in place, and "Update pipeline", refused at a row; the Artifacts panel.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState }       from 'react';
+import type { BoardPipelineChoicesDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import type {
   BoardPipelineDraftDocument,
+  BoardHookRulesDocument,
   BoardPipelineDraftEditDocument,
   BoardPipelineDraftReadingDocument,
+  BoardPipelineDraftRefusalPlaceDocument,
   BoardPipelineDraftStandingDocument,
   BoardPipelineRecordDefinitionDocument,
   BoardPipelineVersionDocument
@@ -35,10 +38,11 @@ import {
   usePaintedPipelineScreen,
   useVersionsReading
 } from '../PipelineRecordReading.ts';
-import { PipelineViewModel, type PipelineViewFacts }               from '../PipelineViewModel.ts';
-import { ArtifactsPanel, ArtifactsPanelButton, useArtifactsPanel } from '../panels/ArtifactsPanel.tsx';
-import type { PipelineRowSwitch }                                  from '../parts/PipelineRow.tsx';
-import { StorageDialog }                                           from '../storage/StorageDialog.tsx';
+import { PipelineViewModel, type PipelineViewFacts }                     from '../PipelineViewModel.ts';
+import { type DraftEditAnswer, type UpdateRefusalAtRow, useHookEditing } from '../hooks/HookEditing.tsx';
+import { ArtifactsPanel, ArtifactsPanelButton, useArtifactsPanel }       from '../panels/ArtifactsPanel.tsx';
+import type { PipelineRowSwitch }                                        from '../parts/PipelineRow.tsx';
+import { StorageDialog }                                                 from '../storage/StorageDialog.tsx';
 import {
   ViewModeModel,
   type StampSurroundings,
@@ -159,14 +163,29 @@ function settingTextOf(phase: ViewPhase) {
 
 interface ReadableEditModeProps {
   readonly applied:      BoardPipelineVersionDocument;
+  readonly hookRules:    BoardHookRulesDocument;
+  readonly choices:      BoardPipelineChoicesDocument;
   readonly standing:     BoardPipelineDraftStandingDocument;
   readonly surroundings: StampSurroundings;
   /** How many tickets the board has: a board that has any asks once before another storage goes into the draft. */
   readonly ticketCount:  number;
 }
 
+/** The forge's sentence of the last refused edit, and where it falls. */
+interface RefusedHere {
+  readonly refusal: string;
+  readonly place:   BoardPipelineDraftRefusalPlaceDocument | null;
+}
+
+/** A refusal of "Update pipeline" the pipeline can draw at a row: one at a step or a hook. */
+function updateRefusalAtRowOf(refusal: string, place: BoardPipelineDraftRefusalPlaceDocument | null): UpdateRefusalAtRow | null {
+  const row = place?.row;
+  if (place === null || row === null || row === undefined || (row.kind !== 'step' && row.kind !== 'hook')) return null;
+  return { refusal, place };
+}
+
 function ReadableEditMode({
-  applied, standing, surroundings, ticketCount
+  applied, hookRules, choices, standing, surroundings, ticketCount
 }: ReadableEditModeProps) {
   const navigateTo = useBoardNavigation();
   const painted = usePaintedPipelineScreen();
@@ -180,33 +199,61 @@ function ReadableEditMode({
   const shown = shownDraftAfterReading(modelShown, draftReading);
   const draftReadFailed = draftReading.state === 'failed' && modelShown.state === 'to-read';
   const versions = useVersionsReading(String(applied.versionNumber));
+  const refusedHere = useRef<RefusedHere | null>(null);
+  const [refusalIsInPlace, setRefusalIsInPlace] = useState(false);
+  const [updateRefusal, setUpdateRefusal] = useState<UpdateRefusalAtRow | null>(painted.updateRefusal ?? null);
   const edits = useControlCommandSequence({
     onApplied: (result) => {
       const leftDraft = draftLeftBy(result);
       if (leftDraft !== undefined) setDraftAnEditLeft(leftDraft === null ? null : EditModeModel.draftLeftOf(leftDraft, standing, applied.versionNumber));
     },
+    onRefusedHere: (refusal, place) => {
+      refusedHere.current = { refusal, place };
+    },
   });
-  const update = useControlCommandSequence({ onApplied: () => navigateTo(PipelineViewModel.liveRoute) });
+  const update = useControlCommandSequence({
+    onApplied:     () => navigateTo(PipelineViewModel.liveRoute),
+    onRefusedHere: (refusal, place) => setUpdateRefusal(updateRefusalAtRowOf(refusal, place)),
+  });
   const buttons = EditModeModel.primaryButtonsOf(shown, update.isSending || edits.isSending);
   const draftCanChange = shown.state === 'shown' || shown.state === 'none';
-  const sendEdit = (edit: BoardPipelineDraftEditDocument): void => {
-    if (!draftCanChange || !edits.canSend || update.isSending) return;
+  const definition = shown.state === 'shown' ? shown.draft.definition : applied.definition;
+  const sendDraftEdit = async (edit: BoardPipelineDraftEditDocument, inPlace: boolean): Promise<DraftEditAnswer> => {
+    if (!draftCanChange || !edits.canSend || update.isSending) return { verdict: 'not-sent' };
     setLastSent('edit');
+    refusedHere.current = null;
+    setRefusalIsInPlace(false);
+    const wasApplied = await edits.sendCommands([EditModeModel.editCommandOf(EditModeModel.revisionOf(shown), edit)]);
+    if (wasApplied) return { verdict: 'applied' };
     // A refused edit drops the draft it was made on, so the board's standing is read again.
-    void edits.sendCommands([EditModeModel.editCommandOf(EditModeModel.revisionOf(shown), edit)]).then((wasApplied) => {
-      if (!wasApplied) setDraftAnEditLeft(null);
-    });
+    setDraftAnEditLeft(null);
+    // The sender's callback filled it while the send was on its way, which the narrowing above cannot see.
+    const refusal = refusedHere.current as RefusedHere | null;
+    if (refusal === null) return { verdict: 'not-sent' };
+    setRefusalIsInPlace(inPlace);
+    return { verdict: 'refused', ...refusal };
+  };
+  const hookEditing = useHookEditing({
+    definition, rules: hookRules, choices, draftCanChange, sendEdit: sendDraftEdit, updateRefusal,
+  });
+  const sendEdit = (edit: BoardPipelineDraftEditDocument): void => {
+    hookEditing.onOtherAction();
+    void sendDraftEdit(edit, false);
   };
   const sendUpdate = (): void => {
     setLastSent('update');
+    setUpdateRefusal(null);
+    hookEditing.onOtherAction();
     void update.sendCommands([EditModeModel.updateCommand]);
   };
-  const definition = shown.state === 'shown' ? shown.draft.definition : applied.definition;
   const artifactsPanel = useArtifactsPanel();
   const [shownRow, setShownRow] = useState<ShownPipelineRow | null>(null);
   const [storageDialogIsOpen, setStorageDialogIsOpen] = useState(painted.storageDialog !== undefined);
-  const footerLine = lastSent === 'update' ? update.refusal : edits.refusal;
-  const failureWords = lastSent === 'update' ? 'Not updated' : 'Not changed';
+  const footerLine = EditModeModel.footerFailureOf(
+    lastSent,
+    lastSent === 'update' ? update.refusal : (refusalIsInPlace ? null : edits.refusal),
+    lastSent === 'update' && updateRefusal !== null ? EditModeModel.rowNameOf(updateRefusal.place, definition) : null,
+  );
   return (
     <>
       <div className="board-pipeline-view-main">
@@ -226,6 +273,8 @@ function ReadableEditMode({
               phases={ViewModeModel.phasesOf(definition)}
               headEndOf={draftCanChange ? (phase) => <PhaseSetting phase={phase} definition={definition} sendEdit={sendEdit} /> : settingTextOf}
               {...(draftCanChange ? { switchOf: (row: ViewRow) => approvalSwitchOf(row, sendEdit) } : {})}
+              rowPartsOf={hookEditing.rowPartsOf}
+              hookPointPartsOf={hookEditing.hookPointPartsOf}
               shownRow={shownRow}
             />
           )}
@@ -236,9 +285,7 @@ function ReadableEditMode({
           start={null}
           end={(
             <>
-              {footerLine === null
-                ? null
-                : <span className="board-pipeline-edit-failure" role="status">{`${failureWords}: ${footerLine}`}</span>}
+              {footerLine === null ? null : <span className="board-pipeline-edit-failure" role="status">{footerLine}</span>}
               {footerLine === null && buttons.nothingChanged ? <Text muted>Nothing changed yet</Text> : null}
               <MoreForThisPipelineMenu versions={versions} surroundings={surroundings} />
               {discardIsAsked && buttons.discardIsEnabled
@@ -251,11 +298,15 @@ function ReadableEditMode({
                 )
                 : (
                   <>
-                    <Button label="Discard changes" disabled={!buttons.discardIsEnabled} onPress={() => setDiscardIsAsked(true)} />
+                    <Button label="Discard changes" disabled={!buttons.discardIsEnabled} onPress={() => {
+                      hookEditing.onOtherAction();
+                      setDiscardIsAsked(true);
+                    }}
+                    />
                     <Button
                       label="Update pipeline"
-                      emphasis="primary"
-                      disabled={!buttons.updateIsEnabled || !update.canSend}
+                      {...(hookEditing.dialogIsOpen ? {} : { emphasis: 'primary' as const })}
+                      disabled={!buttons.updateIsEnabled || !update.canSend || hookEditing.dialogIsOpen}
                       busy={update.isSending}
                       onPress={sendUpdate}
                     />
@@ -264,15 +315,24 @@ function ReadableEditMode({
             </>
           )}
         />
+        {hookEditing.statusLine}
       </div>
+      {hookEditing.dialog}
       {artifactsPanel.state === 'closed'
         ? null
         : (
           <ArtifactsPanel
             definition={definition}
             panel={artifactsPanel}
-            onShowRow={(rowKey) => setShownRow({ rowKey, serial: (shownRow?.serial ?? 0) + 1 })}
-            {...(draftCanChange ? { onChangeStorage: () => setStorageDialogIsOpen(true) } : {})}
+            onShowRow={(rowKey) => {
+              if (!hookEditing.openHook(rowKey)) setShownRow({ rowKey, serial: (shownRow?.serial ?? 0) + 1 });
+            }}
+            {...(draftCanChange ? {
+              onChangeStorage: () => {
+                hookEditing.onOtherAction();
+                setStorageDialogIsOpen(true);
+              },
+            } : {})}
           />
         )}
       {storageDialogIsOpen
@@ -294,12 +354,19 @@ function ReadableEditMode({
 
 /** Edit mode is picked only for a readable applied version. */
 export function PipelineEditMode({ facts, clock }: PipelineEditModeProps) {
-  const { appliedVersion, draft } = facts.pipeline.record;
+  const { appliedVersion, draft, hookRules } = facts.pipeline.record;
   if (appliedVersion.readingVerdict !== 'readable') return null;
   const surroundings: StampSurroundings = { now: clock.now(), slices: TimeUtil.timestampSlicesOf(facts) };
   return (
     <div className="board-pipeline-view">
-      <ReadableEditMode applied={appliedVersion.version} standing={draft} surroundings={surroundings} ticketCount={facts.page.tickets.length} />
+      <ReadableEditMode
+        applied={appliedVersion.version}
+        hookRules={hookRules}
+        choices={facts.pipeline.choices}
+        standing={draft}
+        surroundings={surroundings}
+        ticketCount={facts.page.tickets.length}
+      />
     </div>
   );
 }

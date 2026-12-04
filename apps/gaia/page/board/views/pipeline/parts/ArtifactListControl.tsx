@@ -17,6 +17,8 @@ export interface ListedArtifact {
   readonly deliveredBy:  string;
   /** An approval's " · at least one" or " · any number". */
   readonly signOffNote?: string;
+  /** The line in place of "Delivered by …", such as the constitution's "Added by default". */
+  readonly sourceLine?:  string;
 }
 
 /** An earlier file: one to add, one already in the list, or one in the approval's other list that picking moves here. */
@@ -63,7 +65,7 @@ export function ArtifactListControl({
           <li key={entry.fileName} className="board-pipeline-list-control-entry">
             <span className="board-pipeline-list-control-file">
               <span className="board-pipeline-list-control-chip">{entry.fileName}</span>
-              <Text typeRole="small" muted>{`Delivered by ${entry.deliveredBy}${entry.signOffNote ?? ''}`}</Text>
+              <Text typeRole="small" muted>{`${entry.sourceLine ?? `Delivered by ${entry.deliveredBy}`}${entry.signOffNote ?? ''}`}</Text>
             </span>
             <IconButton glyph="close" accessibleName={`Remove ${entry.fileName}`} onPress={() => onRemove(entry.fileName)} />
           </li>
