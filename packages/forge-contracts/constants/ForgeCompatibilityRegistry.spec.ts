@@ -1,7 +1,7 @@
 /**
  * Forge's compatibility registry against forge's versions: the guard holds today, every entry is a shipped endpoint still needed (6.0 keeps
  * nothing for a forge 5 client), each client is served the endpoint version its forge version introduced, the pipeline record's endpoints
- * from 6.0 and a ticket's artifacts from 6.1, 6.2 adds no endpoint, and the guard names an entry kept below the minimum, planted here.
+ * from 6.0 and a ticket's artifacts from 6.1, 6.2 and 6.3 add no endpoint, and the guard names an entry kept below the minimum, planted here.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -17,7 +17,8 @@ const LAST_FORGE_WITH_ENTITIES: SystemVersion = { major: 5, minor: 0 };
 const SINGLE_PIPELINE_FORGE: SystemVersion = { major: 6, minor: 0 };
 const TICKET_ARTIFACTS_FORGE: SystemVersion = { major: 6, minor: 1 };
 const HOOKS_IN_THE_RECORD_FORGE: SystemVersion = { major: 6, minor: 2 };
-const NEXT_MINOR_FORGE: SystemVersion = { major: 6, minor: 3 };
+const HOOK_RUNS_FORGE: SystemVersion = { major: 6, minor: 3 };
+const NEXT_MINOR_FORGE: SystemVersion = { major: 6, minor: 4 };
 const LAST_FORGE_BEFORE_RESTARTING: SystemVersion = { major: 3, minor: 0 };
 
 const ENDPOINT_VERSIONS_OF_RESTARTING_FORGE: readonly (readonly [string, number])[] = [
@@ -72,8 +73,8 @@ describe('forge\'s compatibility registry', () => {
     expect(CompatibilityRegistryUtil.inconsistenciesOf(FORGE_COMPATIBILITY_REGISTRY, FORGE_SYSTEM_VERSIONS)).toEqual([]);
   });
 
-  test('forge 6.2 only adds to 6.0, which serves the board at v6 and supports no client of forge 5: the minimum supported is 6.0', () => {
-    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: HOOKS_IN_THE_RECORD_FORGE, minimumSupported: SINGLE_PIPELINE_FORGE });
+  test('forge 6.3 only adds to 6.0, which serves the board at v6 and supports no client of forge 5: the minimum supported is 6.0', () => {
+    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: HOOK_RUNS_FORGE, minimumSupported: SINGLE_PIPELINE_FORGE });
   });
 
   test('holds endpoints only, each shipped and still needed, with no compatibility path', () => {
@@ -82,7 +83,7 @@ describe('forge\'s compatibility registry', () => {
     expect(FORGE_COMPATIBILITY_REGISTRY.filter((entry) => !isKeptEndpoint(entry))).toEqual([]);
   });
 
-  test('a client built for 6.2 calls each endpoint at the listed version, a ticket\'s documents, the pipeline record and its artifacts included', () => {
+  test('a client built for 6.3 calls each endpoint at the listed version, a ticket\'s documents, the pipeline record and its artifacts included', () => {
     const currentEndpoints = ENDPOINT_VERSIONS_OF_TICKET_ARTIFACTS_FORGE.map(([endpoint]) => endpoint);
     expect(endpointVersionsAt(currentEndpoints, FORGE_SYSTEM_VERSIONS.current))
       .toEqual(ENDPOINT_VERSIONS_OF_TICKET_ARTIFACTS_FORGE.map(([, version]) => version));
@@ -97,6 +98,11 @@ describe('forge\'s compatibility registry', () => {
   test('hooks in the pipeline record add no endpoint, so a client built for 6.1 calls every endpoint at the version 6.2 serves', () => {
     const currentEndpoints = ENDPOINT_VERSIONS_OF_TICKET_ARTIFACTS_FORGE.map(([endpoint]) => endpoint);
     expect(endpointVersionsAt(currentEndpoints, TICKET_ARTIFACTS_FORGE)).toEqual(endpointVersionsAt(currentEndpoints, HOOKS_IN_THE_RECORD_FORGE));
+  });
+
+  test('a ticket\'s hook runs and the wait at a hook add no endpoint, so a client built for 6.2 calls every endpoint at the version 6.3 serves', () => {
+    const currentEndpoints = ENDPOINT_VERSIONS_OF_TICKET_ARTIFACTS_FORGE.map(([endpoint]) => endpoint);
+    expect(endpointVersionsAt(currentEndpoints, HOOKS_IN_THE_RECORD_FORGE)).toEqual(endpointVersionsAt(currentEndpoints, HOOK_RUNS_FORGE));
   });
 
   test('the pipeline\'s versions and its draft are dated 6.0, so a client built for forge 5 is served none of them', () => {

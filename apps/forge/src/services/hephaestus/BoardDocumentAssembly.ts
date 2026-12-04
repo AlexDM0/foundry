@@ -3,8 +3,9 @@
  * by part through the board document's mappers, with the Board's offers and the readings a view would otherwise recompute. Its return
  * type is the proof that the served document is the contract's.
  */
-import type { BoardTicketDraftDocument } from 'forge-contracts/BoardPageDocuments';
-import type { ForgeBoardDocument }       from 'forge-contracts/ForgeBoardDocument';
+import type { BoardTicketHookPointDocument } from 'forge-contracts/BoardJobDocuments';
+import type { BoardTicketDraftDocument }     from 'forge-contracts/BoardPageDocuments';
+import type { ForgeBoardDocument }           from 'forge-contracts/ForgeBoardDocument';
 
 import type { MergeQueueFacts, TrackBranchFactsByEpicKey, TrackCommandRefusals } from '../../adapters/@types/BoardStateParts.ts';
 import { BoardAgentMappingUtil }                                                 from '../../adapters/board-document/utils/BoardAgentMappingUtil.ts';
@@ -19,7 +20,9 @@ import type { LineRange }                                                       
 import type { Decision }                                                         from '../../domain/tracker-model/@types/Decision.ts';
 import type { LogRecord }                                                        from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Board }                                                            from '../../domain/tracker-model/Board.ts';
+import type { HookWait }                                                         from '../../domain/tracker-model/HookRuns.ts';
 import type { MergeForecast }                                                    from '../../domain/tracker-model/utils/MergeQueueUtil.ts';
+import { TicketHookPointViewUtil }                                               from '../../domain/tracker-model/utils/TicketHookPointViewUtil.ts';
 import type { PageTicket }                                                       from '../../shared/@types/PagePayload.ts';
 import { attentionEntriesOf }                                                    from '../../shared/monitor/AttentionEntries.ts';
 import { todayCalendarDateOf, todayFiguresOf }                                   from '../../shared/monitor/TodayFigures.ts';
@@ -33,7 +36,9 @@ import { TicketDocumentsAssembly }                                              
 export interface BoardDocumentSource {
   state: BoardState;
   board:            Pick<
-    Board, 'ticketOffersOf' | 'jobOffersOf' | 'editedDocumentsOf' | 'pipelineOfTicket' | 'ticketDocuments' | 'ticketLineOf' | 'trackEpics' | 'trackCommandRefusalOf'
+    Board,
+    | 'ticketOffersOf' | 'jobOffersOf' | 'editedDocumentsOf' | 'pipelineOfTicket' | 'ticketDocuments' | 'ticketLineOf' | 'trackEpics' | 'trackCommandRefusalOf'
+    | 'hookWaitsOf' | 'hookOfRun' | 'ticketPipelineViewOf'
   >;
   logRecords:       readonly LogRecord[];
   /** What git tells of each track's branch, read outside the hold by the reader of the board state. */
@@ -77,8 +82,26 @@ function draftOf(source: BoardDocumentSource, ticket: PageTicket): BoardTicketDr
   return BoardPageMappingUtil.draftOf(progress, agent);
 }
 
+/** The ticket's wait at its hook point with the hooks of the list it entered with; `null` at no hook point. */
+function hookPointOf(source: BoardDocumentSource, hookWaits: readonly HookWait[], ticket: PageTicket): BoardTicketHookPointDocument | null {
+  const { state, board } = source;
+  const waitState = ticket.hookPoint;
+  if (waitState === undefined) return null;
+  const hooks = board.ticketPipelineViewOf(ticket.id).hookPoints[waitState.hookPoint].hooks
+    .flatMap((hookId) => board.hookOfRun({ ticketIds: [ticket.id], hookId }) ?? []);
+  return BoardJobMappingUtil.ticketHookPointOf(TicketHookPointViewUtil.hookPointViewOf({
+    ticketId:      ticket.id,
+    state:         waitState,
+    hooks,
+    forecastSteps: state.ticketForecasts.find((forecast) => forecast.ticketId === ticket.id)?.steps ?? [],
+    wait:          hookWaits.find((wait) => wait.ticketId === ticket.id) ?? null,
+    logRecords:    source.logRecords,
+  }));
+}
+
 function ticketReadingsOf(source: BoardDocumentSource): (ticket: PageTicket) => TicketReadings {
   const { state, board } = source;
+  const hookWaits = board.hookWaitsOf();
   const { boardFacts, progress } = state.page.payload;
   const boardFactsById = new Map(boardFacts.tickets.map((facts) => [facts.ticketId, facts]));
   return (ticket) => {
@@ -89,6 +112,7 @@ function ticketReadingsOf(source: BoardDocumentSource): (ticket: PageTicket) => 
       offers:    BoardReadingMappingUtil.ticketOffersOf(board.ticketOffersOf(ticket.id, mergeWaitOf(state.mergeQueue, ticket.id))),
       documents: TicketDocumentsAssembly.documentsSummaryOf(ticket, board.editedDocumentsOf(ticket.id)),
       draft:     draftOf(source, ticket),
+      hookPoint: hookPointOf(source, hookWaits, ticket),
     };
   };
 }

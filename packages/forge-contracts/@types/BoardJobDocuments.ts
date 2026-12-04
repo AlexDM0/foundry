@@ -2,10 +2,11 @@
  * The board document's jobs: each job on the board with its live facts, the jobs that left it, and what lies ahead of each open ticket.
  * Values only; a view words them.
  */
-import type { JobState }                                          from '../constants/BoardVocabulary.ts';
-import type { MONITOR_INTERRUPTION_CAUSES }                       from '../constants/MonitorInterruptionCauses.ts';
-import type { AgentProgramRefusalCause }                          from './BoardAgentDocuments.ts';
-import type { BoardJobOffersDocument, BoardJobStopHoldsDocument } from './BoardReadingDocuments.ts';
+import type { JobState }                                            from '../constants/BoardVocabulary.ts';
+import type { MONITOR_INTERRUPTION_CAUSES }                         from '../constants/MonitorInterruptionCauses.ts';
+import type { AgentProgramRefusalCause }                            from './BoardAgentDocuments.ts';
+import type { BoardJobOffersDocument, BoardJobStopHoldsDocument }   from './BoardReadingDocuments.ts';
+import type { HookDocument, HookIdDocument, HookPointNameDocument } from './PipelineRecordDocuments.ts';
 
 
 /** Why a job was last interrupted; `lease-ended`, `network-outage`, `forge-stopped` and `forge-crashed` wait for the user's resume. */
@@ -141,6 +142,10 @@ export interface BoardEndedJobDocument {
  * reads no merge targets.
  */
 export type BoardTicketForecastStepDocument =
+  /** A ticket waiting at a hook point: nothing else starts on it until it leaves. From forge 6.3. */
+  | { readonly kind: 'at-hook-point'; readonly hookPoint: HookPointNameDocument }
+  /** A hook of that wait still to pass, in the order the hooks run; `jobId` names its live run. From forge 6.3. */
+  | { readonly kind: 'hook-run'; readonly hookPoint: HookPointNameDocument; readonly hookId: HookIdDocument; readonly jobId: string | null }
   | { readonly kind: 'build'; readonly attempt: number; readonly jobId: string | null }
   /** `gateNames`: the build phase's gates in run order, which judge a build. */
   | { readonly kind: 'customs-and-gates'; readonly gateNames: readonly string[]; readonly jobId: string | null }
@@ -150,6 +155,68 @@ export type BoardTicketForecastStepDocument =
   | { readonly kind: 'integrate'; readonly target: string | null; readonly track: string }
   /** A ticket landed on its track: it is delivered when the track merges to main. */
   | { readonly kind: 'await-merge-with-main'; readonly track: string };
+
+/**
+ * Where a hook of a ticket's wait stands: due to run, its run going on, passed (a yes, a no or a run that could not run that does not stop
+ * the ticket, or the user's move past), or stopped on a no that halts for the user or a run that could not run. From forge 6.3.
+ */
+export type BoardHookStandingDocument = 'due' | 'running' | 'passed' | 'said-no' | 'could-not-run';
+
+/** How a hook's run ended; any end that reached no verdict is `could-not-run`. From forge 6.3. */
+export type BoardHookRunOutcomeDocument = 'said-yes' | 'said-no' | 'could-not-run';
+
+/** The user's two moves on a hook a ticket waits on, each a command of its own. From forge 6.3. */
+export type BoardHookMoveKindDocument = 'ticket-hook-run-again' | 'ticket-hook-move-past';
+
+/** One run of a hook, a job of its own whose id is the run's identity. From forge 6.3. */
+export interface BoardHookRunDocument {
+  readonly jobId:      string;
+  /** Only ever shown. */
+  readonly launchedAt: string;
+  /** `null` while the run goes on. */
+  readonly outcome:    BoardHookRunOutcomeDocument | null;
+  /** Why it could not run, as its end named it; `null` for a verdict, and for an end that named none. */
+  readonly cause:      string | null;
+  /** What a hook's agent found with its no; empty otherwise. */
+  readonly findings:   readonly string[];
+  /** `null` while the run goes on; only ever shown. */
+  readonly endedAt:    string | null;
+}
+
+/** The user's run again or move past of the hook, with who and why, as the log keeps it. From forge 6.3. */
+export interface BoardHookMoveByHandDocument {
+  readonly kind:   BoardHookMoveKindDocument;
+  readonly by:     string;
+  readonly reason: string;
+  /** Only ever shown. */
+  readonly at:     string;
+}
+
+/** A hook of a ticket's wait, as the version the ticket entered with holds it, with where it stands and what happened to it at this wait. */
+export interface BoardTicketHookDocument {
+  readonly hook:        HookDocument;
+  readonly standing:    BoardHookStandingDocument;
+  /** Set with `could-not-run`: why, as the run's end named it; `null` otherwise, and for an end that named none. */
+  readonly cause:       string | null;
+  /** Set with `said-no`: the findings of the no that halts for the user; empty otherwise. */
+  readonly findings:    readonly string[];
+  /** Its runs at this wait, oldest first. */
+  readonly runs:        readonly BoardHookRunDocument[];
+  /** The user's moves on it at this wait, oldest first. */
+  readonly movesByHand: readonly BoardHookMoveByHandDocument[];
+  /** The user's moves forge takes on it now: running a hook whose run ended with no yes again, moving the ticket past one not passed. */
+  readonly offers:      readonly BoardHookMoveKindDocument[];
+}
+
+/** A ticket waiting at a hook point: which, since when, the version whose hooks it entered with, and those hooks in run order. From forge 6.3. */
+export interface BoardTicketHookPointDocument {
+  readonly hookPoint:       HookPointNameDocument;
+  /** Only ever shown. */
+  readonly enteredAt:       string;
+  /** `null` while no version was applied. */
+  readonly pipelineVersion: number | null;
+  readonly hooks:           readonly BoardTicketHookDocument[];
+}
 
 /** An open ticket that waits on the forecast's ticket, with the other tickets it still waits on. */
 export interface BoardTicketDependentDocument {

@@ -110,6 +110,7 @@ const TICKET_READINGS = {
   offers:    { kinds: ['ticket-hold', 'ticket-park'], priorityChoices: ['normal', 'low'] },
   documents: null,
   draft:     null,
+  hookPoint: null,
 } as const;
 
 const DOCUMENTS_SUMMARY = {

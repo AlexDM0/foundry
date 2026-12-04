@@ -57,6 +57,8 @@ const EVERY_CLIENT_COMMAND_KIND = {
   'pipeline-rollback':                true,
   'ticket-deliver-by-hand':           true,
   'ticket-hold':                      true,
+  'ticket-hook-move-past':            true,
+  'ticket-hook-run-again':            true,
   'ticket-network':                   true,
   'ticket-park':                      true,
   'ticket-priority':                  true,

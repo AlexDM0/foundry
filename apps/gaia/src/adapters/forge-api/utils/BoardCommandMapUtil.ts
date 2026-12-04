@@ -386,7 +386,13 @@ const CONTRACT_COMMAND_OF_KIND: { readonly [Kind in BoardCommandKind]: (command:
     ...presentKeyOf('branch', command.branch),
     ...presentKeyOf('commit', command.commit),
   }),
-  'ticket-hold':    (command) => ({ kind: command.kind, ticketReference: command.ticketId, reason: command.reason }),
+  'ticket-hold':           (command) => ({ kind: command.kind, ticketReference: command.ticketId, reason: command.reason }),
+  'ticket-hook-run-again': (command) => ({
+    kind: command.kind, ticketReference: command.ticketId, hookId: command.hookId, reason: command.reason
+  }),
+  'ticket-hook-move-past': (command) => ({
+    kind: command.kind, ticketReference: command.ticketId, hookId: command.hookId, reason: command.reason
+  }),
   'ticket-network': (command) => ({ kind: command.kind, ticketReference: command.ticketId, domains: command.domains }),
   'ticket-park':    (command) => ({
     kind:            command.kind,

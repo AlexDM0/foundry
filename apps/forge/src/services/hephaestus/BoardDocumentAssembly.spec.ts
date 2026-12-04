@@ -127,6 +127,19 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
     expect([document.openDecisionIds, document.escalatedDecisionIds, document.warnings]).toEqual([['E1'], [], []]);
   });
 
+  test('serves a ticket that waits on User at a hook as a hook-wait entry opening the ticket, and no hook point on a ticket at none', () => {
+    const ticketId = source.state.page.tickets[0]?.id ?? '';
+    const board: typeof source.board = Object.assign(Object.create(source.board) as typeof source.board, {
+      hookWaitsOf: () => [{
+        ticketId, hookPoint: 'after-the-build', hookId: 'hook-1', hookName: 'Example check', waitsFor: 'could-not-run', cause: 'time-bound', findings: [], since: ''
+      }],
+    });
+    const waiting = BoardDocumentAssembly.boardDocumentOf({ ...source, board });
+    expect(waiting.attention.filter((entry) => entry.kind === 'hook-wait').map((entry) => [entry.key, entry.target]))
+      .toEqual([[`hook-wait:${ticketId}`, { subject: 'ticket', id: ticketId }]]);
+    expect(waiting.page.tickets.filter((ticket) => Object.hasOwn(ticket, 'hookPoint'))).toEqual([]);
+  });
+
   test('dates today\'s figures by the reading\'s clock', () => {
     expect(document.today.calendarDate).toBe('2026-11-19');
     const nextDay = BoardDocumentAssembly.boardDocumentOf({ ...source, now: new Date('2026-11-21T12:00:00+01:00') });

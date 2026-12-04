@@ -5,6 +5,9 @@
 import type { AgentProgramRefusalCause, AgentToolUseDocument } from 'forge-contracts/BoardAgentDocuments';
 import type { ForgeBoardCommand }                              from 'forge-contracts/BoardCommand';
 import type {
+  BoardHookMoveKindDocument,
+  BoardHookRunOutcomeDocument,
+  BoardHookStandingDocument,
   BoardInterruptionCause,
   BoardJobStopRequest,
   BoardJobTurn,
@@ -208,6 +211,7 @@ const ATTENTION_KIND = {
   'review':             'review',
   'merge-accept':       'merge-accept',
   'ticket-held':        'ticket-held',
+  'hook-wait':          'hook-wait',
 } as const satisfies Record<BoardAttentionKind, Gaia.BoardAttentionKind>;
 
 const ATTENTION_STAMP_WORD = {
@@ -233,6 +237,25 @@ const TARGET_SUBJECT = {
   job:      'job',
   incident: 'incident',
 } as const satisfies Record<BoardTargetSubject, Gaia.BoardTargetSubject>;
+
+const HOOK_STANDING = {
+  'due':           'due',
+  'running':       'running',
+  'passed':        'passed',
+  'said-no':       'said-no',
+  'could-not-run': 'could-not-run',
+} as const satisfies Record<BoardHookStandingDocument, Gaia.BoardHookStanding>;
+
+const HOOK_RUN_OUTCOME = {
+  'said-yes':      'said-yes',
+  'said-no':       'said-no',
+  'could-not-run': 'could-not-run',
+} as const satisfies Record<BoardHookRunOutcomeDocument, Gaia.BoardHookRunOutcome>;
+
+const HOOK_MOVE_KIND = {
+  'ticket-hook-run-again': 'ticket-hook-run-again',
+  'ticket-hook-move-past': 'ticket-hook-move-past',
+} as const satisfies Record<BoardHookMoveKindDocument, Gaia.BoardHookMoveKind>;
 
 const INTERRUPTION_CAUSE = {
   'child-lost':            'child-lost',
@@ -317,6 +340,8 @@ const OFFERED_COMMAND_KIND = {
   'pipeline-update-start':      'pipeline-update-start',
   'ticket-deliver-by-hand':     'ticket-deliver-by-hand',
   'ticket-hold':                'ticket-hold',
+  'ticket-hook-move-past':      'ticket-hook-move-past',
+  'ticket-hook-run-again':      'ticket-hook-run-again',
   'ticket-network':             'ticket-network',
   'ticket-park':                'ticket-park',
   'ticket-priority':            'ticket-priority',
@@ -629,6 +654,9 @@ const BOARD_VOCABULARIES = {
   attentionStampWord:       ATTENTION_STAMP_WORD,
   attentionActionLabel:     ATTENTION_ACTION_LABEL,
   targetSubject:            TARGET_SUBJECT,
+  hookStanding:             HOOK_STANDING,
+  hookRunOutcome:           HOOK_RUN_OUTCOME,
+  hookMoveKind:             HOOK_MOVE_KIND,
   interruptionCause:        INTERRUPTION_CAUSE,
   resumeWait:               RESUME_WAIT,
   jobStopRequest:           JOB_STOP_REQUEST,

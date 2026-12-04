@@ -204,6 +204,7 @@ const HEPHAESTUS: MonitorHephaestusFacts = {
 const BOARD = {
   pipelineOfTicket:    () => null,
   editedDocumentsOf:   () => null,
+  hookWaitsOf:         () => [],
   concurrency:         () => ({ limit: 3, agentsInFlight: 2, freeSlots: 1 }),
   readyTicketEntries:  () => [{ id: '003' }, { id: '004' }],
   ticketCountByStatus: () => ({
@@ -250,6 +251,17 @@ describe('MonitorSnapshotAssembly.monitorSnapshotOf', () => {
       null, { subject: 'ticket', id: '009' }, { subject: 'ticket', id: '002' }, { subject: 'job', id: 'J1' }, { subject: 'decision', id: 'E1' }, null,
     ]);
     expect([...attention, ...jobs, ...activity].filter((entry) => Object.hasOwn(entry, 'route'))).toEqual([]);
+  });
+
+  test('a ticket that waits on User at a hook it could not run is a hook-wait entry opening the ticket', () => {
+    const board = {
+      ...BOARD,
+      hookWaitsOf: () => [{
+        ticketId: '006', hookPoint: 'after-the-build', hookId: 'hook-1', hookName: 'Example check', waitsFor: 'could-not-run', cause: 'time-bound', findings: [], since: ''
+      }],
+    } as unknown as MonitorSnapshotSource['board'];
+    const hookWaits = MonitorSnapshotAssembly.monitorSnapshotOf({ ...SOURCE, board }).attention.filter((entry) => entry.kind === 'hook-wait');
+    expect(hookWaits.map((entry) => [entry.key, entry.target])).toEqual([['hook-wait:006', { subject: 'ticket', id: '006' }]]);
   });
 });
 

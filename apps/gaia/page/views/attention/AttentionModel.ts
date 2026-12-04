@@ -236,6 +236,7 @@ const KIND_TEXTS: Readonly<Record<FleetDocumentAttentionKind, string>> = {
   'review':                 'Review',
   'merge-accept':           'Accept',
   'ticket-held':            'Held',
+  'hook-wait':              'Hook',
   'forge-crashed':          'Crashed',
   'forge-down':             'Down',
   'forge-hung':             'Not supervised',
@@ -271,16 +272,19 @@ function forgeInPlaceHrefOf(trackerId: string, boardRoute: FleetDocumentBoardRou
   return HashRouter.servedBoardFragmentOf(trackerId, boardRoute);
 }
 
-/** A held ticket opens on its artifacts, where the alert says why it is held, as on the board; every other entry on its served place. */
+/** A held ticket and one whose hook could not run, the failures of a ticket, which open on its artifacts where the alert says why. */
+const TICKET_FAILURE_KINDS: ReadonlySet<FleetDocumentAttentionKind> = new Set<FleetDocumentAttentionKind>(['ticket-held', 'hook-wait']);
+
+/** A ticket's failure opens on its artifacts, as on the board; every other entry on its served place. */
 function attentionItemHrefOf(trackerId: string, item: FleetDocumentAttentionItem): string {
-  const [heldTicketId] = item.ticketIds;
-  if (item.kind !== 'ticket-held' || heldTicketId === undefined) return forgeInPlaceHrefOf(trackerId, item.boardRoute);
-  return BoardRouter.fragmentOf(trackerId, BoardRouter.artifactsRouteOf(heldTicketId));
+  const [failedTicketId] = item.ticketIds;
+  if (!TICKET_FAILURE_KINDS.has(item.kind) || failedTicketId === undefined) return forgeInPlaceHrefOf(trackerId, item.boardRoute);
+  return BoardRouter.fragmentOf(trackerId, BoardRouter.artifactsRouteOf(failedTicketId));
 }
 
 function kindToneOf(kind: FleetDocumentAttentionKind): AttentionKindTone {
   if (kind === 'merge-accept') return 'pass';
-  return kind === 'ticket-held' ? 'error' : 'warn';
+  return TICKET_FAILURE_KINDS.has(kind) ? 'error' : 'warn';
 }
 
 /** The document sums today over the forges that report it, so with none reporting, its zero is not a count. */

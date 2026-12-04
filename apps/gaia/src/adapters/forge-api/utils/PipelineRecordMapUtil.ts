@@ -630,8 +630,14 @@ function draftEditOut(edit: BoardPipelineDraftEdit): DraftEditDocument {
   }
 }
 
+function hookPointNameOf(hookPoint: HookPointNameDocument): Gaia.BoardHookPointName {
+  return HOOK_POINT_NAME[hookPoint];
+}
+
 export const PipelineRecordMapUtil = {
   forgeValuesOf,
+  hookOf,
+  hookPointNameOf,
   boardRecordOf,
   versionsOf,
   versionReadingOf,

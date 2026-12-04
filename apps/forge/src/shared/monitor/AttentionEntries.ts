@@ -191,13 +191,13 @@ function heldTicketEntryOf(held: AttentionHeldTicket, ticket: AttentionTicket | 
   };
 }
 
-/** Until the contracts name a hook's wait, it is a held ticket's entry, which opens the ticket where User runs the hook again or moves past it. */
+/** A hook's wait opens the ticket, where User runs the hook again or moves the ticket past it. */
 function hookWaitEntryOf(wait: AttentionHookWait, ticket: AttentionTicket | undefined): AttentionEntry {
   const cause = wait.cause === null ? '' : ` (${wait.cause})`;
   return {
     ...emptyEntryFields(),
     key:      `hook-wait:${wait.ticketId}`,
-    kind:     'ticket-held',
+    kind:     'hook-wait',
     idText:   `#${wait.ticketId}`,
     subject:  ticket?.title ?? `#${wait.ticketId}`,
     metaText: wait.waitsFor === 'could-not-run'

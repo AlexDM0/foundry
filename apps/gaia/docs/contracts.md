@@ -79,7 +79,7 @@ endpoint already had.
 | `health` | 1 | `GET /api/v1/health` | none |
 | `sessionCodes` | 1 | `POST /api/v1/session-codes` | none |
 | `session` | 1 | `POST /api/v1/session` | none |
-| `fleet` | 12 | `GET /api/v12/fleet` | monitor contract 2's warning kinds (2); a part since removed (3); a forge too old to talk to, fidelity `older-contract` (4); board routes in place of the fragments of the forge's own page (5); each forge's presence, crash, crash logs and waiting work, and the forge alerts in what waits (6); each forge's outage endings, their total, and the fleet's alert `agents-ended-on-outage`, an attention item of no one forge (7); each forge's `runningVersions`, the running and the newest Hephaestus and Talos (8); no forge's `embed` contract in `contracts` and `knownContracts` (9); in Gaia 2.0, no Flint's brain on a forge, no brain row among its agents, and no `kind` or `tokens` on an activity entry (10); in Gaia 3.0, a forge's serving process named Hephaestus in its keys, `hephaestusStartedAt`, `hephaestusRunning` and `hephaestusNewest`, and the component `hephaestus` (11); in Gaia 4.0, a restarting forge's condition `restarting` and the look of a failed restart `restart-failed` (12); in Gaia 4.9, under 12, the attention kind `ticket-held` |
+| `fleet` | 12 | `GET /api/v12/fleet` | monitor contract 2's warning kinds (2); a part since removed (3); a forge too old to talk to, fidelity `older-contract` (4); board routes in place of the fragments of the forge's own page (5); each forge's presence, crash, crash logs and waiting work, and the forge alerts in what waits (6); each forge's outage endings, their total, and the fleet's alert `agents-ended-on-outage`, an attention item of no one forge (7); each forge's `runningVersions`, the running and the newest Hephaestus and Talos (8); no forge's `embed` contract in `contracts` and `knownContracts` (9); in Gaia 2.0, no Flint's brain on a forge, no brain row among its agents, and no `kind` or `tokens` on an activity entry (10); in Gaia 3.0, a forge's serving process named Hephaestus in its keys, `hephaestusStartedAt`, `hephaestusRunning` and `hephaestusNewest`, and the component `hephaestus` (11); in Gaia 4.0, a restarting forge's condition `restarting` and the look of a failed restart `restart-failed` (12); in Gaia 4.9, under 12, the attention kind `ticket-held`; in Gaia 4.11, under 12, the attention kind `hook-wait` |
 | `events` | 12 | `GET /api/v12/events` | as `fleet`, whose document each `fleet` event carries |
 | `commands` | 6 | `POST /api/v6/commands` | Gaia's own sentences for forge refusals (2); commands since removed (3); `forge-unpause` in place of `forge-resume`, and `forge-interrupted-work-resume` (4); `forge-talos-restart`, sent as the forge's `talos-restart` (a kind it only adds); no `forge-open-in-browser`, since no forge command opens a board (5); in Gaia 2.0, no command that starts or stops a brain of Flint (6) |
 | `forgeBoard` | 1 | `GET /api/v1/forges/<trackerId>/board` | none |
@@ -130,7 +130,12 @@ the same Gaia serves: a page of Gaia 4.8 or older that stays open across the upd
 until it is loaded again, and its text, forge's `metaText`, as sent. Gaia 4.10 reads forge 6.2 and only adds the record's hooks: each
 hook point's hooks in a definition, a change's hook rows, the draft edits `add-hook`, `save-hook`, `move-hook` and `remove-hook`, a
 refused edit's place at a hook's row, and the board's `pipeline.record.hookRules`, a new hook's fields and what each hook point offers;
-no route and no page contract version changes.
+no route and no page contract version changes. Gaia 4.11 reads forge 6.3 and only adds a ticket's hook runs: a waiting ticket's
+`hookPoint` (each hook of its wait with where it stands, its runs with their outcomes, User's moves with who and why, and the two moves
+forge takes now), the forecast steps `at-hook-point` and `hook-run`, the board commands `ticket-hook-run-again` and
+`ticket-hook-move-past` (`{ticketId, hookId, reason}`, refused `hook-not-waiting` or `hook-move-without-reason` with the forge's
+sentence), and what waits on User's kind `hook-wait`, which opens the ticket's artifacts as `ticket-held` does; `fleet` stays 12 for the
+reason 4.9 gives, and no route and no page contract version changes.
 
 ## Versioned contracts
 
@@ -167,7 +172,7 @@ version, major.minor.
 
 The forge's requirements are in `docs/forge-requirements.md`: forge 1.0 meets V1 to V6, V8 and V9. Every fixture of a forge contract is recorded from a forge
 that serves it (`bun run record <name>`), and `bun run verify` fails on a forge recording stamped `authored`. From this repository's
-forge 6.2: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
+forge 6.3: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
 new board's Assistant is off, launched on the agent the board offers, which starts a setup record left at its billing step, since a forge with
 no agent chosen launches no job; `hephaestus-fetch-board`, Example Storefront's board as the relay reads it:
 the board document (with a draft ticket and a committed one; a pipeline applied with one gate
@@ -250,7 +255,8 @@ is a separate document Gaia serves.
   `application/octet-stream` under `nosniff`, a `sandbox` policy and `no-store`, and the page decides by the file's name how to show
   them; a file the forge does not serve, and a version that is no SHA-256, are Gaia's `not-found`. The pipeline record carries each agent
   step's `delivers` and the definition's `ticketArtifactStorage`, and the draft edit `set-ticket-artifact-storage` is relayed as every
-  edit. A held ticket waits on User as the kind `ticket-held`, worded by the forge. An unreadable tracker of the older ticket store reaches
+  edit. A held ticket waits on User as the kind `ticket-held`, worded by the forge, and from forge 6.3 a ticket whose hook could not run,
+  or whose hook's no halts for User, as the kind `hook-wait`. An unreadable tracker of the older ticket store reaches
   the page only as the forge's refusal sentence, which Gaia shows as it is.
 - **A spec or plan agent's question** (forge 4.4, V15) is an open decision like any other, read with its `document`, its `anchor` (Gaia's
   `BoardCommentAnchor`, mapped by the same mapper as a comment's) and its `placement` on the head, each `null` on a decision no document

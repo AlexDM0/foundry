@@ -84,6 +84,7 @@ export type FleetDocumentAttentionKind =
   | 'review'
   | 'merge-accept'
   | 'ticket-held'
+  | 'hook-wait'
   | 'forge-crashed'
   | 'forge-down'
   | 'forge-hung'

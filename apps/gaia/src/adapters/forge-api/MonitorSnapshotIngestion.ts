@@ -50,7 +50,7 @@ const CONCURRENCY_SHAPE = {
 
 const ATTENTION_ENTRY_SHAPE = {
   key:                     'text',
-  kind:                    { oneOf: ['escalated-question', 'question', 'draft-ticket', 'filing-draft', 'review', 'merge-accept', 'ticket-held'] },
+  kind:                    { oneOf: ['escalated-question', 'question', 'draft-ticket', 'filing-draft', 'review', 'merge-accept', 'ticket-held', 'hook-wait'] },
   idText:                  'text',
   ticketIds:               'text-list',
   subject:                 'text',

@@ -226,7 +226,8 @@ and launches every job that stood not launched, the `gate look-again` verb), `ch
 `pipeline-setup-start` (`{ agent, billing?, replacesUnreadablePipeline }`: the agent from forge 4.1, required and the
 billing optional from forge 4.3), `pipeline-setup-start-over`, `pipeline-setup-step`,
 `pipeline-tools-set` (from forge 4.1, `{ tools }`, each `{ name, path? }` or `null`, the `gate tools` verb),
-`pipeline-update-start`, `ticket-deliver-by-hand`, `ticket-hold`, `ticket-network`, `ticket-park`, `ticket-priority`,
+`pipeline-update-start`, `ticket-deliver-by-hand`, `ticket-hold`, `ticket-hook-run-again` and `ticket-hook-move-past` (from forge
+6.3, `{ ticketReference, hookId, reason }`, the `ticket rerun-hook` and `ticket move-past-hook` verbs), `ticket-network`, `ticket-park`, `ticket-priority`,
 `ticket-ready`, `ticket-track-set` (from forge 5.0, `{ ticketReferences, line }`, `line` the main line
 `{ kind: 'main-line' }`, a track `{ kind: 'track', epicKey }` or a new track `{ kind: 'new-track', epicKey, title,
 trackKind, reason? }`, the `ticket track` verb), `ticket-unhold`,
@@ -513,6 +514,8 @@ decides nothing. `src/domain/tracker-model/Playbook.forecast.spec.ts` holds its 
 
 | Step `kind` | Fields | When |
 | --- | --- | --- |
+| `at-hook-point` | `hookPoint` | From forge 6.3 in the board document: the ticket waits at a hook point, and nothing else starts on it until it leaves; `currentStepIndex` stays `null` |
+| `hook-run` | `hookPoint`, `hookId`, `jobId` | From forge 6.3 in the board document: one per hook of that wait still to pass, in run order; `jobId` names its live run |
 | `build` | `attempt`, `jobId` | A build, its attempt as the Playbook's `launch-build` carries it; `jobId` `null` until a builder takes it |
 | `customs-and-gates` | `gateNames`, `jobId` | Customs checks the handoff and runs the build gates of the ticket's pipeline; `jobId` names the build job while it is `in-customs` or `gating` |
 | `review` | `round`, `jobId` | Only with a review phase set; skipped for a ticket queued to land |
@@ -641,7 +644,7 @@ session's last line from the board document.
 `GET /api/versions` answers `{current, minimumSupported}`, each `{major, minor}`: forge's system version, and the oldest
 forge version a client may have been built for and still be served. Both are `FORGE_SYSTEM_VERSIONS` in
 `packages/forge-contracts`. The path is never versioned and never removed, it needs no token, and it answers at every
-moment the server answers, while Hephaestus starts too. This forge answers `6.2` and `6.0`.
+moment the server answers, while Hephaestus starts too. This forge answers `6.3` and `6.0`.
 
 Forge 2.0 is the headless forge: it serves an API and no page. Against forge 1 it has no page, no browser
 session and no one-time code for one, no contract for a framed page and no record of framing origins; the monitor and
@@ -767,6 +770,17 @@ hook's row (`{kind: 'hook', hookId}`), and the board document's `pipelineRecord.
 one is served, so the registry gains no entry. The hook point names, a hook's kinds of work and its other value lists are closed lists
 a client checks, which would raise the major; they do not, for the reason 6.1 gives.
 
+Forge 6.3 shows a ticket's hook runs, and only adds: a ticket waiting at a hook point carries `hookPoint` on the board document
+(its hook point, `enteredAt`, `pipelineVersion` and each hook of the list it entered with: the hook as the record holds it, its
+`standing` `due`, `running`, `passed`, `said-no` or `could-not-run` with its `cause` and `findings`, its `runs` at this wait with their
+outcomes, User's `movesByHand` with who and why, and the `offers` of the two commands below); the forecast steps `at-hook-point` and
+`hook-run`; what waits on User's kind `hook-wait`, a ticket whose hook could not run or whose hook's no halts for User, with the stamp
+word `held since` and the action label `Open`, in the board document and the monitor; and the board commands `ticket-hook-run-again` and
+`ticket-hook-move-past`, refused `hook-not-waiting` or `hook-move-without-reason`. While a ticket waits at a hook point its `draft`
+names no `approval`, since forge refuses one there. No endpoint changes its version, no new one is served, and `monitor` stays 6: the
+new kind and steps are closed values a client checks, which would raise `monitor`, the board's path version and the major; they do not,
+for the reason 6.1 gives.
+
 The system version is set by interoperability, never by a package's version:
 
 - A change that only adds, such as a key, a route, a command kind, a message kind or an event, raises the minor. Every
@@ -876,7 +890,7 @@ warning of a failed restart `restart-failed`. `src/services/hephaestus/testing/f
 | `ticketCountByStatus` | Every status counted |
 | `readyTicketIds` | The ready tickets' ids, in dispatch order |
 | `openIncidents` | A count |
-| `attention[]` | What waits on User, the board document's Waiting on User list entry for entry: escalated questions first, then every other entry oldest first, a tie in key order. Each is `{key, kind, idText, ticketIds, subject, jobId, askedBy, decisionKind, escalatedFromIncidentId, metaText, stamp, stampWord, actionLabel, target}`; `kind` is `escalated-question`, `question`, `draft-ticket`, `filing-draft`, `review`, `merge-accept` or, from forge 6.1, `ticket-held` (a ticket whose `meta.json` cannot be used, its `stampWord` `held since`, its `actionLabel` `Open`); `stamp` is empty when the board does not hold it; `target` is the thing the entry opens, `{subject, id}` with the subject `decision`, `ticket`, `draft`, `job` or `incident`, such as `{subject: 'decision', id: 'E3'}`; a reader routes it to its own place for that subject. |
+| `attention[]` | What waits on User, the board document's Waiting on User list entry for entry: escalated questions first, then every other entry oldest first, a tie in key order. Each is `{key, kind, idText, ticketIds, subject, jobId, askedBy, decisionKind, escalatedFromIncidentId, metaText, stamp, stampWord, actionLabel, target}`; `kind` is `escalated-question`, `question`, `draft-ticket`, `filing-draft`, `review`, `merge-accept`, from forge 6.1 `ticket-held` (a ticket whose `meta.json` cannot be used, its `stampWord` `held since`, its `actionLabel` `Open`) or, from forge 6.3, `hook-wait` (a ticket whose hook could not run or whose hook's no halts for User, keyed `hook-wait:<ticket>`, its `stampWord` `held since`, its `actionLabel` `Open`); `stamp` is empty when the board does not hold it; `target` is the thing the entry opens, `{subject, id}` with the subject `decision`, `ticket`, `draft`, `job` or `incident`, such as `{subject: 'decision', id: 'E3'}`; a reader routes it to its own place for that subject. |
 | `jobs[]` | Each job on the board but a ticket document's agent and an effect reading, which version 6 has no kind for: `{id, kind, role, state, ticketIds, ticketTitle, attempt, startedAt, calls, callBudget, tokens, toolCalls, lastToolCall, runningSubagents, silentSweeps, quiet, turn, messagesWaiting, lastLine, waitingOnDecisionId, target}`. `startedAt` is the newest launch's stamp, empty when the log lost it; `lastToolCall` is the tool's name; `quiet` is true while a `quiet-job` incident is open for the job; `turn` is `between-turns`, `mid-turn` or `null`, as in [Job live facts](#job-live-facts); `lastLine` is an Assistant's or a product owner's newest line; `interruption` is why an `interrupted` job stands interrupted, one of `MONITOR_INTERRUPTION_CAUSES` (`child-lost`, `agent-crashed`, `reboot`, `answer-delivery`, `usage-limit`, `handoff-red`, `forced-stop-refused`, `authentication-failed`, `talos-paused`, `lease-ended`, `network-outage`, `forge-stopped`, `forge-crashed`; the stored `talos-lost` is served as `child-lost`), `null` otherwise, and absent from a forge before 1.19; `lease-ended`, `network-outage`, `forge-stopped` and `forge-crashed` wait for User's resume; `target` is `{subject: 'job', id: <J>}`. |
 | `notices[]` | Each open notice as `{kind, text}`, the sentence the board document carries for it, an incident default included |
 | `warnings[]` | Each of the header's warnings as `{kind, text}`, the sentence the board document carries for it: `kind` is `restart-failed` for a failed restart, `assistant-down` for an Assistant that cannot come up, or, from forge 4.5, `system-file-unreadable` for a board-wide file of forge's own that Hephaestus cannot read. Versions 1 and 2 held the sentences alone, as strings. |
@@ -968,6 +982,7 @@ The document serves as finished facts what a view would otherwise recompute with
 | The board command kinds each ticket accepts now, and the priorities it may move to | `page.tickets[].offers` | a reader |
 | From forge 4.2, on a ticket with a documents record only: each document's standing, its head's number and its newest approved number, and `buildHeld` while they keep a committed ticket from its build | `page.tickets[].documents` | a reader |
 | From forge 4.4, on a draft of the spec-then-plan route and a ticket in `ready-for-review` only: its stage, what of it waits on User, the live agent writing it with its tokens and launch, and when that wait began | `page.tickets[].draft` | a reader |
+| From forge 6.3, on a ticket waiting at a hook point only: the hook point, since when, the version it entered with, and each hook of its list with where it stands, its runs at this wait with their outcomes, User's moves with who and why, and the run again and move past it takes now | `page.tickets[].hookPoint` | a reader |
 | From forge 4.4, on a spec or plan agent's question only: the document, the anchor as asked and its lines on the head now | `decisions[].document`, `decisions[].anchor`, `decisions[].placement` | a reader |
 | The hold each stop mode leaves, and the stop modes, fresh agent and message each job takes | `jobs[].stopHolds`, `jobs[].offers` | forge (the holds); a reader (the offers) |
 | From forge 5.0, each track: its facts, its branch with the commits ahead of and behind main, and the four track commands each offered or refused with the refusal's reason and sentence | `page.epics[].track` | forge (the refusals); a reader |

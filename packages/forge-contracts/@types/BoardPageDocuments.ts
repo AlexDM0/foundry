@@ -19,6 +19,7 @@ import type {
   TicketStatus,
   TicketType
 } from '../constants/BoardVocabulary.ts';
+import type { BoardTicketHookPointDocument }                        from './BoardJobDocuments.ts';
 import type { BoardTicketFactsDocument, BoardTicketOffersDocument } from './BoardReadingDocuments.ts';
 
 
@@ -132,6 +133,8 @@ export interface BoardTicketDocument {
   readonly documents?:      BoardTicketDocumentsSummaryDocument;
   /** From forge 4.4: present on a draft of the spec-then-plan route and on a ticket in `ready-for-review`. */
   readonly draft?:          BoardTicketDraftDocument;
+  /** From forge 6.3: present only while the ticket waits at a hook point, with its hooks and their runs. */
+  readonly hookPoint?:      BoardTicketHookPointDocument;
 }
 
 /** One status a row reached, and when. */

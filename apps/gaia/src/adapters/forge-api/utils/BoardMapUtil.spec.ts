@@ -251,3 +251,72 @@ describe('the board in the spec-then-plan route', () => {
     expect(reading.board?.limits.defaultInstructionsOfRole.planAgent).toEqual([{ kind: 'constitution' }, { kind: 'default-brief', role: 'planAgent' }]);
   });
 });
+
+describe('a ticket waiting at a hook point', () => {
+  const HOOK_DOCUMENT = {
+    hookId:       'hook-2',
+    name:         'Example check',
+    workDoneBy:   'script',
+    command:      'scripts/example-check.sh',
+    reads:        [],
+    codeAccess:   'none',
+    delivers:     [{ fileName: 'report.md', expects: { kind: 'exactly-one' } }],
+    network:      { kind: 'does-not-reach' },
+    boundMinutes: 1,
+    secrets:      [],
+    whenItSaysNo: { kind: 'halts-for-you' },
+  } as const;
+  const WAIT_AT_THE_HOOK_POINT = {
+    hookPoint:       'after-the-build',
+    enteredAt:       '2026-12-04T10:00:00+01:00',
+    pipelineVersion: 3,
+    hooks:           [{
+      hook:     HOOK_DOCUMENT,
+      standing: 'could-not-run',
+      cause:    'time-bound',
+      findings: [],
+      runs:     [{
+        jobId: 'J7', launchedAt: '2026-12-04T10:00:00+01:00', outcome: 'could-not-run', cause: 'time-bound', findings: [], endedAt: '2026-12-04T10:01:00+01:00'
+      }],
+      movesByHand: [{
+        kind: 'ticket-hook-run-again', by: 'USER', reason: 'The example service is back.', at: '2026-12-04T10:02:00+01:00'
+      }],
+      offers: ['ticket-hook-run-again', 'ticket-hook-move-past'],
+    }],
+  } as const;
+
+  test('ingests its wait, each hook with its runs, User\'s moves and the moves offered, and the forecast\'s hook steps', async () => {
+    const document = await recordedDocument();
+    const [firstTicket, ...otherTickets] = document.page.tickets;
+    if (firstTicket === undefined) throw new Error('The recorded board holds a ticket.');
+    const steps = [
+      { kind: 'at-hook-point', hookPoint: 'after-the-build' },
+      {
+        kind: 'hook-run', hookPoint: 'after-the-build', hookId: 'hook-2', jobId: null
+      },
+    ] as const;
+    const waiting: ForgeBoardDocument = {
+      ...document,
+      page:            { ...document.page, tickets: [{ ...firstTicket, hookPoint: WAIT_AT_THE_HOOK_POINT }, ...otherTickets] },
+      ticketForecasts: [{
+        ticketId: firstTicket.id, steps, currentStepIndex: null, dependents: []
+      }],
+    };
+    const reading = new BoardStateIngestion().boardOf(EXAMPLE_TRACKER_ID, waiting);
+    if (reading.board === null) throw new Error(`The waiting board does not ingest: ${reading.reason.invalidKeys.join(', ')}`);
+    const [mappedTicket, ...otherMappedTickets] = reading.board.page.tickets;
+    const mappedHook = expect.objectContaining({ hookId: 'hook-2', name: 'Example check' });
+    expect(mappedTicket?.hookPoint).toEqual({ ...WAIT_AT_THE_HOOK_POINT, hooks: [{ ...WAIT_AT_THE_HOOK_POINT.hooks[0], hook: mappedHook }] });
+    expect(otherMappedTickets.filter((ticket) => 'hookPoint' in ticket)).toEqual([]);
+    expect(reading.board.ticketForecasts[0]?.steps).toEqual(steps);
+  });
+
+  test('refuses a hook standing the forge does not name', async () => {
+    const document = await recordedDocument();
+    const [firstTicket, ...otherTickets] = document.page.tickets;
+    if (firstTicket === undefined) throw new Error('The recorded board holds a ticket.');
+    const unknownStanding = { ...WAIT_AT_THE_HOOK_POINT, hooks: [{ ...WAIT_AT_THE_HOOK_POINT.hooks[0], standing: 'example-standing' }] };
+    const waiting = { ...document, page: { ...document.page, tickets: [{ ...firstTicket, hookPoint: unknownStanding }, ...otherTickets] } };
+    expect(new BoardStateIngestion().boardOf(EXAMPLE_TRACKER_ID, waiting as unknown as ForgeBoardDocument).board).toBeNull();
+  });
+});

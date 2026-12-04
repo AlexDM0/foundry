@@ -380,7 +380,13 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
   'ticket-deliver-by-hand': (body) => ({
     kind: 'ticket-deliver-by-hand', ticketReference: textAt(body, 'ticketReference'), ...optionalTextAt(body, 'branch'), ...optionalTextAt(body, 'commit')
   }),
-  'ticket-hold':    (body) => ({ kind: 'ticket-hold', ticketReference: textAt(body, 'ticketReference'), reason: textAt(body, 'reason') }),
+  'ticket-hold':           (body) => ({ kind: 'ticket-hold', ticketReference: textAt(body, 'ticketReference'), reason: textAt(body, 'reason') }),
+  'ticket-hook-move-past': (body) => ({
+    kind: 'ticket-hook-move-past', ticketReference: textAt(body, 'ticketReference'), hookId: textAt(body, 'hookId'), reason: textAt(body, 'reason')
+  }),
+  'ticket-hook-run-again': (body) => ({
+    kind: 'ticket-hook-run-again', ticketReference: textAt(body, 'ticketReference'), hookId: textAt(body, 'hookId'), reason: textAt(body, 'reason')
+  }),
   'ticket-network': (body) => ({ kind: 'ticket-network', ticketReference: textAt(body, 'ticketReference'), domains: textListOf(valueAt(body, 'domains')) }),
   'ticket-park':    (body) => ({
     kind: 'ticket-park', ticketReference: textAt(body, 'ticketReference'), reason: textAt(body, 'reason'), ...optionalTextAt(body, 'incidentId')

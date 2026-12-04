@@ -108,6 +108,9 @@ export type BoardCommand =
   | { readonly kind: 'pipeline-update-start' }
   | { readonly kind: 'ticket-deliver-by-hand'; readonly ticketId: string; readonly branch: string | null; readonly commit: string | null }
   | { readonly kind: 'ticket-hold'; readonly ticketId: string; readonly reason: string }
+  /** User's run again of a hook the ticket waits on, and User's move of the ticket past one, each with why. */
+  | { readonly kind: 'ticket-hook-run-again'; readonly ticketId: string; readonly hookId: string; readonly reason: string }
+  | { readonly kind: 'ticket-hook-move-past'; readonly ticketId: string; readonly hookId: string; readonly reason: string }
   | { readonly kind: 'ticket-network'; readonly ticketId: string; readonly domains: readonly string[] }
   | { readonly kind: 'ticket-park'; readonly ticketId: string; readonly reason: string; readonly incidentId: string | null }
   | { readonly kind: 'ticket-priority'; readonly ticketId: string; readonly priority: BoardTicketPriority }
