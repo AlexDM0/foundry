@@ -49,3 +49,19 @@ Paths are from `apps/forge/`. 4.D took `lines/3-B-to-4-D.md`, `lines/4-A-to-4-D.
 
 9. 4.D took every sentence its lines named; 4.H owns the three files next. The section "A ticket's hooks" of
    `docs/cli.md` says what a return does at each hook point: change it with items 2 and 3.
+
+## The end to end spec
+
+10. `cli/hephaestus/HephaestusDrivePass.hooks.spec.ts` drives two script hooks after the build on recorded Talos stages
+    and recorded git: a yes, a run that ended at its time bound and waits for User, User's `ticket rerun-hook`, a yes, and
+    the ticket delivered. Its twin, `HephaestusDrivePass.hooks.integration.spec.ts`, runs the same board on the real
+    Talos with the second hook's program missing from the machine and User's `ticket move-past-hook`. The agent hook
+    that says no and passes on the next version is not in either yet: its launch reads
+    `show master:forge/agents/<hookId>.md` and "Update pipeline" reads `<main tip>:forge/agents/<hookId>.md` ([178]),
+    which the git recording holds in no stage, and a hook that returns the work must read what its phase changes (the
+    code, or a file the builder delivers), whose snapshot calls the recording lacks too (`lines/4-C-to-4-D.md` items 7
+    and 16). Proposed with 4.H's re-gate recordings: commit the hook's instructions on the recorded flow's main line in
+    `src/lib/git/RecordedGitAnswers.integration.spec.ts`, add those calls and the snapshot's calls in
+    `sessions/<job>/code` to `RecordedGitFlow.ts`, retake the git recording, and add the case; the Board-level spec
+    `src/domain/tracker-model/HookRuns.spec.ts` holds the return, the count and the park meanwhile.
+11. The return after the plan is held by no spec: it needs a ticket with opened documents (`TicketDocumentFixtures.ts`).

@@ -1,8 +1,6 @@
 /**
- * A ticket's hook runs on the Board, each read from the log: the hooks of a wait run in order, once for each version of what they read; the
- * outcomes of `docs/monorepo/context-pipeline.md` section 3's tables; a blocking no that returns the work to the agent each hook point
- * names, at most its count, past which the ticket is parked at its hook point; counts and passes that read the same after a restart; and
- * User's run again and move past, each logged with who and why.
+ * A ticket's hook runs, read from the log: in order, once per version of what they read; section 3's outcomes; a blocking no returned to
+ * each hook point's agent at most its count, then parked; the same after a restart; and User's run again and move past, with who and why.
  */
 import { describe, expect, test } from 'bun:test';
 

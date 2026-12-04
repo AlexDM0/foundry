@@ -1,8 +1,7 @@
 /**
- * What waits on User, pure, from the board's facts: open decisions, draft tickets but one an agent writes, filing drafts waiting on an
- * answer, tickets ready for review or for User's merge accept, tickets whose record cannot be used, and tickets that wait at a hook whose
- * run could not run or whose no halts for User. The board document and the monitor share this one list, ordered by the stamp strings one
- * writer wrote, so no clock decides the order; ages are only shown.
+ * What waits on User, pure, from the board's facts: open decisions, drafts but one an agent writes, filing drafts waiting on an answer,
+ * reviews, merge accepts, held tickets and tickets that wait on a hook. The board document and the monitor share this one list, ordered by
+ * the stamp strings one writer wrote, so no clock decides the order; ages are only shown.
  */
 import type { DraftState }                          from '../../domain/tracker-model/@types/Draft.ts';
 import type { MonitorAttentionEntry }               from './@types/MonitorSnapshot.ts';

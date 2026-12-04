@@ -2623,10 +2623,11 @@ pipeline only, its definition, with who applied it (`USER`), how (`apply-pipelin
 with `rolledBackTo` the version a rollback copied), through which channel (`command-line` or `api`), when, and the
 identifier counters forge issued (`identifiersIssued`), which never go down. A version holds each hook point's hooks, a
 dormant hook point's too; an agent hook's instructions are `forge/agents/<hookId>.md` on the main line, no part of a
-version, and stay when the hook is removed. The constitution and the agents' instructions are no part of a version. An [Apply](#apply) writes the first version; `pipeline update`, a `gate` verb and
-`pipeline rollback` write the next. Only an Apply over an unreadable pipeline removes version files, all of them, and
-numbers its version above every removed file's name. A version of an earlier format makes the pipeline older; a damaged
-applied version makes it malformed, a verdict that opens `checks-not-set`, set up again over it.
+version, and stay when the hook is removed. The constitution and the agents' instructions are no part of a version. An
+[Apply](#apply) writes the first version; `pipeline update`, a `gate` verb and `pipeline rollback` write the next. Only
+an Apply over an unreadable pipeline removes version files, all of them, and numbers its version above every removed
+file's name. A version of an earlier format makes the pipeline older; a damaged applied version makes it malformed, a
+verdict that opens `checks-not-set`, set up again over it.
 
 A ticket records the version it was filed under as `pipelineVersion` in its state, `null` while none is applied,
 written once. A ticket runs its Ticket phase and reads
@@ -2641,9 +2642,9 @@ commit handed over when it reads code) and once for each pass through its hook p
 passed is read from the log, so a restart reads the same. A yes passes; so do a no of a hook that never blocks and a run
 that could not run of a hook that neither blocks nor delivers. A blocking no that halts for User, and a run that could
 not run, keep the ticket waiting, shown in what waits on User, until User runs `ticket rerun-hook` or `ticket
-move-past-hook`. A blocking no that returns the work leaves the hook point (`hook-point-left` `returned`): after the spec
-the ticket stays a draft for User, after the plan its planner is sent a message, after the build the builder takes it
-back, after the review the reviewer, and after Approve the code the ticket also leaves the merge queue with its
+move-past-hook`. A blocking no that returns the work leaves the hook point (`hook-point-left` `returned`): after the
+spec the ticket stays a draft for User, after the plan its planner is sent a message, after the build the builder takes
+it back, after the review the reviewer, and after Approve the code the ticket also leaves the merge queue with its
 acceptance; after the ticket a no can only halt for User. Past the hook's count of returns since User last unheld it,
 the ticket is held `parked:hook-returns-spent` at its hook point, with a `parked` decision. A held ticket starts no run.
 
@@ -2651,19 +2652,20 @@ A script hook runs as a line child of Talos, from the main line or the machine, 
 command with a `/` names a file of the main line, read at the main line's tip and handed as the path of a read-only copy
 in the job's hatch folder; a relative program the main line lacks makes the run could not run; a bare or absolute
 program is the machine's, never inside the worktrees root or the snapshot of the code. The files it reads are read when
-its run starts through `readFilesForRun`, written read only to `<data>/tickets/read-copies/<number>/<job id>-<instance>/`,
-and their paths follow its arguments. It writes what it delivers into the job's hand-over folder, named in
-`FORGE_DELIVERIES_FOLDER`, its working directory unless it reads code, when it runs in a read-only snapshot of the commit
-handed over; `FORGE_RUN_IDENTITY` holds the job's id. A secret is the name of a machine variable, whose value Talos copies
-into the child at the spawn, so no frame, record, file or log of forge holds it; only a hook that reads no code gets one.
-Exit status 0 is yes, any other no; a stop by the bound, a signal, a launch that failed and a lost line could not run, and
-so does an expected file still missing or over 64 MiB after its folder was handed over, whatever the exit status.
+its run starts through `readFilesForRun`, written read only to `<data>/tickets/read-copies/<number>/<job
+id>-<instance>/`, and their paths follow its arguments. It writes what it delivers into the job's hand-over folder,
+named in `FORGE_DELIVERIES_FOLDER`, its working directory unless it reads code, when it runs in a read-only snapshot of
+the commit handed over; `FORGE_RUN_IDENTITY` holds the job's id. A secret is the name of a machine variable, whose value
+Talos copies into the child at the spawn, so no frame, record, file or log of forge holds it; only a hook that reads no
+code gets one. Exit status 0 is yes, any other no; a stop by the bound, a signal, a launch that failed and a lost line
+could not run, and so does an expected file still missing or over 64 MiB after its folder was handed over, whatever the
+exit status.
 
-An agent hook's run gets the ticket's files through `readFilesForRun` at its launch, exactly the names its Context gives,
-its instructions from `forge/agents/<hookId>.md` at the main line, no secret, and, when it reads code, a read-only detached
-checkout of the commit its hook point handed over in its session folder `<worktrees>/sessions/<job>/code`, removed once no
-run holds it; nothing it writes reaches the ticket's worktree. Its report gives yes, or no with its findings; a run with no
-verdict, or past its bound in turns, could not run.
+An agent hook's run gets the ticket's files through `readFilesForRun` at its launch, exactly the names its Context
+gives, its instructions from `forge/agents/<hookId>.md` at the main line, no secret, and, when it reads code, a
+read-only detached checkout of the commit its hook point handed over in its session folder
+`<worktrees>/sessions/<job>/code`, removed once no run holds it; nothing it writes reaches the ticket's worktree. Its
+report gives yes, or no with its findings; a run with no verdict, or past its bound in turns, could not run.
 
 #### `<data>/pipeline-draft.json`
 
