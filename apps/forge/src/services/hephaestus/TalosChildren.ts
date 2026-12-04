@@ -214,7 +214,7 @@ export function createTalosChildren(facts: TalosChildrenFacts): BoardChildren {
       label:                          request.label,
       argv:                           request.argv,
       environment:                    request.environment,
-      environmentFromTalos:           {},
+      environmentFromTalos:           request.environmentFromTalos ?? {},
       workingDirectory:               request.workingDirectory,
       verbatimArguments:              request.verbatimArguments,
       standingReplies:                [],
