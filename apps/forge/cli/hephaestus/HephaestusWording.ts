@@ -35,6 +35,7 @@ import { LINE_GRAMMAR_WORDING }                                       from '../L
 import { PipelineAgentWording }                                       from '../PipelineAgentWording.ts';
 import { deliveredFilesSentenceOf }                                   from './DeliveredFilesText.ts';
 import { documentLaunchTextOf }                                       from './DocumentLaunchText.ts';
+import { hookLaunchTextOf }                                           from './HookLaunchText.ts';
 import { runContextSectionOf }                                        from './RunContextText.ts';
 
 function ticketsPhraseOf(ticketIds: readonly string[]): string {
@@ -559,7 +560,7 @@ function launchTextOf(job: Readonly<Job>, unfilledFacts: JobLaunchFacts, promptF
   const facts = { ...unfilledFacts, instructions: filledTemplateOf(unfilledFacts.instructions, promptFills) };
   if (facts.intake !== null) return productOwnerTextOf(job, facts.intake, facts.instructions, facts.confinement);
   if (facts.pipelineAgent !== undefined && facts.pipelineAgent !== null) return pipelineAgentTextOf(job, facts.pipelineAgent, facts.instructions, facts.confinement, promptFills);
-  const documentLaunchText = documentLaunchTextOf(job, facts);
+  const documentLaunchText = documentLaunchTextOf(job, facts) ?? hookLaunchTextOf(job, facts);
   if (documentLaunchText !== null) return documentLaunchText;
   if (facts.assistant !== null) return assistantTextOf(job, facts.assistant, facts.instructions, facts.confinement);
   const subject = ticketsPhraseOf(job.ticketIds);

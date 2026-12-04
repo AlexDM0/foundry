@@ -21,8 +21,10 @@ export interface SessionLaunchSettings {
   effort: AgentEffort;
 }
 
-/** The effect reader is no pipeline role: it runs on its own fixed settings. */
-const PIPELINE_ROLE_OF_JOB_ROLE: Readonly<Record<Exclude<JobRole, 'effect-reader'>, PipelineAgentRole>> = Object.freeze({
+/** The roles no pipeline role speaks for: the effect reader runs on its own fixed settings, a hook's agent on its hook's. */
+type RoleOutsideThePipelineRoles = 'effect-reader' | 'hook-agent';
+
+const PIPELINE_ROLE_OF_JOB_ROLE: Readonly<Record<Exclude<JobRole, RoleOutsideThePipelineRoles>, PipelineAgentRole>> = Object.freeze({
   'builder':              'builder',
   'reviewer':             'reviewer',
   're-reviewer':          'reReviewer',
@@ -50,7 +52,7 @@ function defaultAgentPairOf(role: PipelineAgentRole): AgentPair {
 
 /** The pipeline step whose settings and instructions the job's sessions read; `null` for a merge or refresh job, which runs no agent. */
 function pipelineRoleOf(job: Readonly<Pick<Job, 'role'>>): PipelineAgentRole | null {
-  return job.role === null || job.role === 'effect-reader' ? null : PIPELINE_ROLE_OF_JOB_ROLE[job.role];
+  return job.role === null || job.role === 'effect-reader' || job.role === 'hook-agent' ? null : PIPELINE_ROLE_OF_JOB_ROLE[job.role];
 }
 
 /**

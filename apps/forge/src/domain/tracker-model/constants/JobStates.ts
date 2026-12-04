@@ -30,6 +30,8 @@ export const JOB_KINDS = [
   'pipeline-agent',
   'document-agent',
   'effect-reading',
+  'agent-hook',
+  'script-hook',
 ] as const satisfies readonly JobKind[];
 
 /** Kinds a `log.jsonl` from before tracks holds: read, never launched, never reopened. */
@@ -46,6 +48,7 @@ export const JOB_ROLES = [
   'spec-agent',
   'plan-agent',
   'effect-reader',
+  'hook-agent',
 ] as const satisfies readonly JobRole[];
 
 export const JOB_STATES = [
@@ -79,6 +82,9 @@ export const JOB_OUTCOMES = [
   'replaced',
   'stopped',
   'closed',
+  'said-yes',
+  'said-no',
+  'could-not-run',
 ] as const satisfies readonly JobOutcome[];
 
 /** Outcomes a `log.jsonl` from before tracks holds: read, never written. */

@@ -13,6 +13,7 @@ const LIST_ITEMS_TEXT: Readonly<Record<LogListItems, string>> = {
   'file-paths':       'file paths',
   'gate-names':       'gate names',
   'customs-checks':   'Customs checks',
+  'findings':         'findings',
   'setup-item-ids':   'setup item ids',
   'draft-fields':     'draft fields',
 };

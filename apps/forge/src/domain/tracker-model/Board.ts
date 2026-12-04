@@ -112,6 +112,8 @@ import type { QuestionOptionNotes } from './@types/OptionConsequences.ts';
 import {
   type AppliedPipeline,
   type BoardSettingsRecord,
+  type DeliversEntry,
+  type HookId,
   type Pipeline,
   type PipelineAgent,
   type PipelineApproval,
@@ -1637,6 +1639,11 @@ export class Board {
   runEndShortfallOf(ticketId: string, rowId: StepKey, tooLargeFileNames: readonly string[]): RunEndShortfall {
     const delivers = ArtifactStepUtil.deliversOfRow(this.ticketArtifactMoves.ticketPipelineViewOf(ticketId), rowId);
     return ExpectedArtifactsUtil.shortfallAtRunEndOf(delivers, this.records.ticketRecordOf(ticketId), rowId, tooLargeFileNames);
+  }
+
+  /** What a hook's run still owes when it ends: the hook's own Delivers, judged against the files its row holds in the ticket's record. */
+  hookRunShortfallOf(ticketId: string, hookId: HookId, delivers: readonly DeliversEntry[], tooLargeFileNames: readonly string[]): RunEndShortfall {
+    return ExpectedArtifactsUtil.shortfallAtRunEndOf(delivers, this.records.ticketRecordOf(ticketId), hookId, tooLargeFileNames);
   }
 
   /** The file names a run of the row reads from the ticket's record, by the ticket's own pipeline. */

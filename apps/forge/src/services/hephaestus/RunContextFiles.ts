@@ -52,24 +52,35 @@ export interface RunContextSource {
   job:               Readonly<Job>;
   ticketArtifacts:   TicketArtifacts;
   trackerDataFolder: string;
+  /** A hook's Context, read in place of a row's: a hook is shown nothing elsewhere, so each file it names is in its section. */
+  hookContext?:      readonly string[];
+}
+
+/** The names the run reads and the files its first message shows in their own places; `null` for a run that reads none. */
+function namedFilesOf(source: RunContextSource, ticketId: string): { namedFiles: readonly string[]; shownElsewhere: ReadonlySet<string | null> } | null {
+  const { board, job, hookContext } = source;
+  if (hookContext !== undefined) return { namedFiles: hookContext, shownElsewhere: new Set() };
+  const rowId = readingRowOf(job);
+  if (rowId === null) return null;
+  const shownElsewhere = new Set([board.ownDocumentNameOf(ticketId), ...(board.editedDocumentsOf(ticketId)?.documents ?? []).map((document) => document.fileName)]);
+  return { namedFiles: board.namesReadByRowOf(ticketId, rowId), shownElsewhere };
 }
 
 /**
  * The files of the run's context, read at its launch; `ticket-held` when the ticket's record or storage cannot be used, so the run does not
- * start. The ticket's own document and its spec and plan are read, as the run's hand-over names them, and shown in their own places; the
- * ticket's text stands in for its own document until one is delivered, so that name is never named as matching nothing.
+ * start. For a step's run, the ticket's own document and its spec and plan are read, as the run's hand-over names them, and shown in their
+ * own places; the ticket's text stands in for its own document until one is delivered, so that name is never named as matching nothing.
  */
 async function runContextOf(source: RunContextSource): Promise<RunContextFacts | 'ticket-held'> {
   const { board, job } = source;
   const ticketId = job.ticketIds[0];
-  const rowId = readingRowOf(job);
-  if (ticketId === undefined || rowId === null) return NO_RUN_CONTEXT;
+  const named = ticketId === undefined ? null : namedFilesOf(source, ticketId);
+  if (ticketId === undefined || named === null) return NO_RUN_CONTEXT;
   if (board.ticketIdsWithAnUnusableRecord().includes(ticketId)) return 'ticket-held';
-  const namedFiles = board.namesReadByRowOf(ticketId, rowId);
+  const { namedFiles, shownElsewhere } = named;
   if (namedFiles.length === 0) return NO_RUN_CONTEXT;
-  const reading = await source.ticketArtifacts.readFilesForRun({ ticketNumber: ticketId, namedFiles });
+  const reading = await source.ticketArtifacts.readFilesForRun({ ticketNumber: ticketId, namedFiles: [...namedFiles] });
   if (reading.heldBy !== null) return 'ticket-held';
-  const shownElsewhere = new Set([board.ownDocumentNameOf(ticketId), ...(board.editedDocumentsOf(ticketId)?.documents ?? []).map((document) => document.fileName)]);
   const files = reading.files.filter((file) => !shownElsewhere.has(file.fileName));
   const textFiles = files.flatMap((file) => {
     const text = textOf(file.content);

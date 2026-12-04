@@ -200,8 +200,8 @@ function mergeQueueOf(board: Board, forecasting: MergeForecasting | null): Merge
 
 const SESSION_JOB_KINDS: ReadonlySet<string> = new Set(['assistant', 'product-owner', 'pipeline-agent', 'document-agent']);
 
-/** A ticket document's agent and an effect reading are no work the summary counts: `summaryVersion` 3 names neither kind. */
-const KINDS_THE_SUMMARY_LEAVES_OUT: ReadonlySet<string> = new Set(['document-agent', 'effect-reading']);
+/** A ticket document's agent, an effect reading and a hook's run are no work the summary counts: `summaryVersion` 3 names none of these kinds. */
+const KINDS_THE_SUMMARY_LEAVES_OUT: ReadonlySet<string> = new Set(['document-agent', 'effect-reading', 'agent-hook', 'script-hook']);
 
 /**
  * The log records a client's question, Assistant and intake views read: every decision and incident record, and every record of an

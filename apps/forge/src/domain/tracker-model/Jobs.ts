@@ -60,8 +60,11 @@ export interface JobMoveOptions {
 
 const FIRST_EVENT_SEQUENCE = 0;
 
-/** An effect reading reads a document for User and moves nothing of its ticket, so it may launch while the ticket waits at a hook point. */
-const JOB_KINDS_LAUNCHED_AT_A_HOOK_POINT: readonly JobKind[] = ['effect-reading'];
+/**
+ * An effect reading reads a document for User and moves nothing of its ticket, and a hook's run is the work of the hook point itself, so
+ * each may launch while the ticket waits at a hook point.
+ */
+const JOB_KINDS_LAUNCHED_AT_A_HOOK_POINT: readonly JobKind[] = ['effect-reading', 'agent-hook', 'script-hook'];
 
 /** The jobs of a phase: none of them runs while its ticket waits, as each enters the hook point only at its end. */
 const PHASE_JOB_KINDS: readonly JobKind[] = ['build', 'review', 'merge', 'merge-agent'];
@@ -144,6 +147,7 @@ export class Jobs {
       answeredRequestIds: [],
       crashResumes:       0,
       ...(launch.intake === undefined ? {} : { intake: { ...launch.intake } }),
+      ...(launch.hookId === undefined ? {} : { hookId: launch.hookId }),
     };
     this.liveJobRecords().push(job);
     const logged = this.records.logger.log({
@@ -158,6 +162,7 @@ export class Jobs {
         parentJobId: job.parentJobId,
         ...(job.intake === undefined ? {} : { intakeText: job.intake.text }),
         ...(job.intake?.pictures === undefined ? {} : { intakePictures: picturesCopyOf(job.intake.pictures) }),
+        ...(job.hookId === undefined ? {} : { hookId: job.hookId }),
       },
     }, at);
     return { job, logged: [logged] };
@@ -209,6 +214,7 @@ export class Jobs {
         ...(ending.cause === undefined ? {} : { cause: ending.cause }),
         ...(ending.commit === undefined ? {} : { commit: ending.commit }),
         deniedPermissions: [...(ending.deniedPermissions ?? [])],
+        ...(ending.findings === undefined ? {} : { findings: [...ending.findings] }),
       },
     }, at);
     return { job, logged: [logged] };

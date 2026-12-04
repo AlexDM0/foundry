@@ -139,6 +139,25 @@ describe('spec and plan agents', () => {
   });
 });
 
+describe('a hook\'s agent', () => {
+  test('hands its job folder over, stamped with its own job', () => {
+    expect(Bouncer.verdictOf(jobOf('hook-agent'), { kind: 'artifact-hand-over' })).toEqual({ verdict: 'admitted', command: { kind: 'artifact-hand-over', jobId: 'J12' } });
+  });
+
+  test('is refused every other command, a finding, a question\'s options and a document move among them', () => {
+    const otherKinds = CONTROL_COMMAND_KINDS.filter((kind) => kind !== 'artifact-hand-over');
+    expect(otherKinds).toContain('ticket-add');
+    expect(otherKinds).toContain('question-options');
+    for (const kind of otherKinds) {
+      expect(Bouncer.verdictOf(jobOf('hook-agent'), { kind } as unknown as ControlCommand), kind).toEqual({ verdict: 'refused', reason: 'command-not-allowed-for-role' });
+    }
+  });
+
+  test('a hand-over naming a job is a forgery', () => {
+    expect(Bouncer.verdictOf(jobOf('hook-agent'), { kind: 'artifact-hand-over', jobId: 'J3' })).toEqual({ verdict: 'refused', reason: 'hatch-identity-mismatch' });
+  });
+});
+
 describe('the runtime commands', () => {
   // A clean restart of Talos stops every agent at its turn end: it is User's, from the live Hephaestus's API, never an agent's.
   test('talos-restart is refused for every agent role, the Assistant and the pipeline agent included', () => {

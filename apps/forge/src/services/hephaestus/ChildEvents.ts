@@ -6,6 +6,7 @@ import { FORCED_STOP_REFUSED_INTERRUPTION }                      from '../../dom
 import type { AgentAdapter, AgentEndingName }                    from '../../lib/agent-launch/AgentAdapter.ts';
 import type { BoardTransaction }                                 from '../tracker/BoardTransaction.ts';
 import type { DrivePassRequest }                                 from './@types/DrivePassRequest.ts';
+import { AgentHookSessions }                                     from './AgentHookSessions.ts';
 import { AnswerDelivery }                                        from './AnswerDelivery.ts';
 import { type ApiBilling, ApiBillingStops, type StoppedSession } from './ApiBillingStops.ts';
 import type { BoardChildren }                                    from './BoardChildren.ts';
@@ -17,6 +18,7 @@ import { QuestionRouting }                                       from './Questio
 import { UnreadableJobFileIncident }                             from './UnreadableJobFileIncident.ts';
 import { type UsageLimitHit, UsageLimits }                       from './UsageLimits.ts';
 import { BUILD_JOB_CAUSES }                                      from './constants/BuildJobCauses.ts';
+import { HOOK_RUN_CAUSES }                                       from './constants/HookRunCauses.ts';
 
 /** The cause a job is interrupted with when Talos recognised its agent's ending, by the ending's name. */
 const INTERRUPTION_CAUSE_OF_AGENT_ENDING: Readonly<Record<AgentEndingName, InterruptionCause>> = { 'network-outage': 'network-outage', };
@@ -167,6 +169,11 @@ function applyChildEvents(
       JobResumption.applyResumeFailure(board, job, at);
     } else if (childIsGone && !closedWithResult && job?.kind === 'effect-reading') {
       effectReadingEnds.push(job.id);
+    } else if (childIsGone && state === 'stopping' && job !== undefined && AgentHookSessions.isAgentHookJob(job)) {
+      // Stopped at its bound in turns or by User, a hook's agent reached no verdict.
+      board.endJob(job.id, AgentHookSessions.stoppedRunEndingOf(job), at);
+    } else if (sessionEndedCleanly && !closedWithResult && state === 'running' && job !== undefined && AgentHookSessions.isAgentHookJob(job)) {
+      board.endJob(job.id, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.noVerdict }, at);
     } else if (childIsGone && state === 'stopping' && job !== undefined && DocumentAgentSessions.isDocumentAgentJob(job)) {
       // Its turn ended with its session, stopped by User or closed while idle: it waits for its next message with no session.
       documentAgentTurnEnds.push(job.id);

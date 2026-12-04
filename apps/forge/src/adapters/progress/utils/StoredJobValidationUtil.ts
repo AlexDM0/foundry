@@ -22,6 +22,9 @@ import { StoredValueUtil }                                                      
 
 const FIRST_ATTEMPT = 1;
 
+/** A hook's id as the pipeline record issues it, `hook-<n>`. */
+const HOOK_ID_PREFIX = 'hook-';
+
 const FIRST_EVENT_SEQUENCE = 0;
 
 type Problem = ProgressFileProblem | null;
@@ -68,6 +71,13 @@ function jobIdIsWellFormed(value: unknown): value is string {
 function jobIdProblem(value: unknown, path: string): Problem {
   return jobIdIsWellFormed(value) ? null : {
     code: 'not-a-numbered-id', field: path, storedJson: storedJsonOf(value), prefix: JOB_ID_PREFIX
+  };
+}
+
+function hookIdProblem(value: unknown, path: string): Problem {
+  const isHookId = typeof value === 'string' && new RegExp(`^${HOOK_ID_PREFIX}[1-9][0-9]*$`).test(value);
+  return isHookId ? null : {
+    code: 'not-a-numbered-id', field: path, storedJson: storedJsonOf(value), prefix: HOOK_ID_PREFIX
   };
 }
 
@@ -133,6 +143,7 @@ function jobOptionalFieldsProblem(job: Record<string, unknown>, path: string): P
     ['intake', (value) => intakeProblem(value, `${path}.intake`)],
     ['pendingOptionNotes', (value) => pendingOptionNotesProblem(value, `${path}.pendingOptionNotes`)],
     ['outcome', (value) => vocabularyProblem(value, `${path}.outcome`, 'job-outcome', JOB_OUTCOMES)],
+    ['hookId', (value) => hookIdProblem(value, `${path}.hookId`)],
   ];
   for (const [field, problemOf] of presentProblems) {
     const problem = job[field] === undefined ? null : problemOf(job[field]);
