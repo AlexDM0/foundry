@@ -1,8 +1,6 @@
 /**
- * The approvals of a stored definition: each approval holds its two lists and "Show me"; Approve the code alone holds its threshold for
- * asking again after the merge, a whole number of at least one that starts at Airlock merge's re-review threshold, and nothing holds a
- * switch of a second review. A hook done by User and a hook's entry of a file forge keeps read back as written, and a Delivers entry that
- * could deliver a file forge keeps is refused as delivered by forge.
+ * The approvals of a stored definition: their lists, Approve the code's threshold alone (a count starting at Airlock merge's), no switch
+ * of a second review; a hook done by User and forge's own files read back, and a Delivers entry that could deliver one is refused.
  */
 import { describe, expect, test } from 'bun:test';
 

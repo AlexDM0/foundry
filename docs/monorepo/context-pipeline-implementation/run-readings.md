@@ -1691,3 +1691,55 @@ here: the package, the question, the options, the reading built, and why.
 - **The flow graph's node with 5.G.** Options: `PipelineFlowGraph.ts` with the contract's files, its node removed in
   5.N, as the handoff's line to 5.E says; with 5.G. Built: 5.G, then 5.N. Why: the node places itself
   `before-human-code-review`, a value of 5.G's `MergePlacement`, so the two go in one change.
+
+## 5.A
+
+- **Where a hook done by User lives in the types.** Options: `SignOffHook` in the union `Hook`, which every reader of a
+  hook's run (5.D's `HookRuns.ts`, `HookRunUtil.ts`, `HookPointMoves.ts`, `Board.ts`, `AgentHookSessions.ts`,
+  `ArtifactControls.ts`) would have to narrow while 5.D owns them; `Hook` kept as the hooks whose work runs as a job, and
+  `HookAtAHookPoint` (`Hook | SignOffHook`) what a hook point holds. Built: the second, with
+  `PipelineDefinitionUtil.placedHookOf` answering only a hook whose work runs and `placedHookAtAHookPointOf` any hook.
+  Why: "add beside": no file of a package running beside 5.A changes, and 5.B wires the hook done by User into the flow.
+- **A ticket at a hook done by User before 5.B.** Options: pass the hook, as nothing can sign it off yet; refuse to
+  apply a version that holds one; let the ticket wait. Built: the ticket waits: no job runs the hook, so it never passes
+  and nothing is launched; a person may move the ticket by hand. Why: fail closed; a sign-off asked for is never skipped,
+  and 5.B makes the wait a halt with its sign-off.
+- **Approve the code's fixed rows.** Options: store "The code of the ticket" and "Notes of earlier reviews" as entries
+  that cannot be removed; store neither and count the code's row in the refusals. Built: neither is stored; the code's
+  row counts for `nothing-to-sign-off` and is the first of Approve the code's `signsOff` in `RunPositionsUtil`. Why:
+  1.A section 3.2: a row that is always there needs no record, and none can remove what is not stored.
+- **`the-code` in an approval step's list.** Options: a refusal of its own; no such entry in an approval step's type.
+  Built: an approval step's entries are `delivered-file` and `constitution` only, so a stored or sent `the-code` there is
+  `not-one-of` at its `kind`; a hook done by User may name it, refused before the build as
+  `reads-the-code-before-it-exists`. Why: before the build no code exists, and on Approve the code the code is the fixed
+  row.
+- **Picking a file of the other list.** Options: refuse an edit that holds a file in both lists and leave the move to
+  Gaia's dialog; move it in forge. Built: forge moves it: an entry the edit puts into one list that the stored other list
+  held leaves that list; an entry new to both is refused `in-both-lists`, as a stored file with both is. Why: the "Done
+  when" asks that picking moves it, and the command line has no dialog.
+- **`delivery-still-read` against `reads-what-nothing-earlier-delivers`.** Options: one check at "Update pipeline" for
+  both; the edit that takes away a deliverer refused at once. Built: an edit (any kind) that leaves an approval's or a
+  hook done by User's file with no deliverer before it, where one delivered it before the edit, is refused
+  `delivery-still-read` at the approval's entry; an entry already undelivered is left to "Update pipeline", which
+  refuses it `reads-what-nothing-earlier-delivers`. Readers are matched by step key or hook id, not by place. Hook
+  readers of Context or Reads keep 4.A's check at "Update pipeline" alone. Why: [96] shows the refusal in the dialog of
+  the row whose Delivers loses the entry; widening it to hook readers changes 4.A's behaviour, which no decision asks.
+- **The reader in `reads-what-nothing-earlier-delivers`.** Options: keep `hookName` and put an approval's name in it;
+  rename it `readerName`. Built: `readerName`. Why: the reader is a hook or an approval; the problem is forge's own and
+  only its wording and frozen table read the key.
+- **A step's Context.** The handoff asks that `meta.json` and the notes stay refused in a step's Context; no step has a
+  Context before 6.B, and a step's or an approval's type has no `kept-by-forge` entry, so neither can be stored there.
+  6.B keeps it so when it adds the step's Context.
+- **The contract's mappers before 5.E.** Options: leave `PipelineRecordMappingUtil.ts` and `BoardCommandReadingUtil.ts`
+  untouched and red; narrow them for what the contract cannot carry yet. Built: narrowed, as 4.A did for hooks: the
+  record's mapping leaves the approvals' lists, hooks done by User and `kept-by-forge` entries out, and the command reader
+  refuses an edit that holds either of the last two. Why: every commit is green, 5.E is cut after 5.A so no package
+  owns those files now, and 5.E takes the narrowings out (`lines/5-A-to-5-E.md` item 3).
+- **The format numbers in specs of other owners.** `TrackerPipeline.spec.ts` (5.H's file's spec) and
+  `HephaestusRoutes.pipelineRecord.spec.ts` (the contract chain's) write a version of the definition's format; 5.A moved
+  their number from 8 to 9 and changed nothing else. Why: a version of format 8 is older now, and the specs would read a
+  verdict they do not mean.
+- **Approve the code's default lists.** Built: "You must sign off" empty (the fixed row signs off the code) and "You also
+  see" `spec.md` then `ticket.md`, each dormant on the route that does not deliver it [174]; the Ticket phase's approvals
+  sign off their step's own document. Why: the spec's PD21, PD22 and the table of "Approvals", with the pipeline forge
+  proposes delivering no builder's or reviewer's file.
