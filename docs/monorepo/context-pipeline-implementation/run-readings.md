@@ -1113,3 +1113,67 @@ here: the package, the question, the options, the reading built, and why.
   the store's newest write held, as its records are. Built: the third (`StoreReadFace.documentTextsAsLastWritten`, held
   by `BoardStateReader.ts`). Why: the read side is synchronous and reads the records the same way; Hephaestus writes on
   every pass, so the texts are as fresh as the records beside them.
+
+## 3.B
+
+- **The searches again at S2-I.** 3A's searches (sections 5 and 6) run at `60f6745bd` find the same lines in the same
+  files, the line numbers moved as `lines/2-I-to-3-B.md` says. Two paths the list does not name were read by 3A
+  section 4's rules: `Jobs.reopenEndedJob`, which moves an ended job back to `running`, reopens only an intake or a
+  pipeline agent's session, which works no ticket, so it needs no check; and a document agent's ready reaches
+  `TicketDocuments.markReady` through `DocumentAgentSessions.verifyTurnEnds` (2.I), which is the entry. Built: no
+  further check. Why: neither starts a phase of a ticket.
+- **Where the state's types live.** Options: `@types/Ticket.ts`, as 3A says; a file of their own. Built:
+  `@types/HookPoint.ts`, with `HookPointName` moved there from `@types/Pipeline.ts`. Why: `Pipeline.ts` imports
+  `Ticket.ts`, so a ticket's type that names a hook point from `Pipeline.ts` is an import cycle, which
+  `ImportDirection.spec.ts` refuses; the new file imports neither.
+- **The code handed over where the entering hold reads no commit or tree.** Options: a new git call in each such hold;
+  the commit and tree as `null` where the hold read none. Built: `HandedOverCode.commit` and `tree` may be `null`. The
+  waiver's grant reads the tree alone; a regate, a requeue and User's accept read no commit; a landing reads no tree;
+  the accept takes its tree from the row's green and its target from the newest `merge-queued`. Why: the cut forbids a
+  new call shape, which would amend the frozen table and the git recording; nothing reads the commit in stage 3, and
+  the queue's exit needs only the tree, which every entry before the queue carries.
+- **The body at a later exit.** Options: judge the ticket's text again when the Playbook's leave commits it; take the
+  judgement made at entry. Built: the entry's judge for an exit in the same change; at the Playbook's leave the body
+  counts as judged at entry, the documents' approvals judged again (`BODY_JUDGED_AT_ENTRY`). Why: the body's judge reads
+  markdown, which the model cannot; the Playbook holds no judge; an edit while a ticket waits is 5.D's return.
+- **The hook point after the ticket step on the other route.** Options: enter it at every submit, ready and finder's
+  abandon; only on the single ticket route. Built: only for a draft whose own route is "Single ticket"; on "Spec, then
+  plan" its documents enter the Ticket phase's hook points at their ready, and a submit, ready or finder's draft there
+  commits or moves back as before. Why: [176] and 3A reading 9.14; the hook point there follows the documents.
+- **A track's ticket after Approve the code.** Options: enter only while User approves the code; enter at every queue
+  and let dormancy pass it. Built: the second, which is the same rule: under "Airlock only" the hook point is dormant
+  [38]. Why: one rule of dormancy, read where every other entry reads it.
+- **The leave while new work is held.** Options: derive it only when launches may start; derive it always but for a
+  held ticket. Built: always. Why: the leave starts nothing, and the next phase's launch still waits for the pass that
+  may launch.
+- **A held ticket at a hook point** [182]. Options: pass over only a record hold; pass over any hold. Built: any hold,
+  the record's and a park's among them. Why: a park keeps the hook point (3A section 1), and a hold of any reason keeps
+  a ticket's launches.
+- **`merge update` on a waiting ticket.** Options: `merge-update-of-a-ticket-not-waiting`; `ticket-at-a-hook-point`.
+  Built: the second. Why: it says why, and the same refusal guards every move at a hook point.
+- **The forecast at a hook point on the board document.** Options: add the step to the contract; leave it out of the
+  board document. Built: left out, its later steps kept. Why: stage 3 changes no contract, and 4.F draws the hook point.
+- **Where the key is documented.** Options: in `docs/cli.md`'s "A ticket"; in a section of its own. Built: "A ticket at a
+  hook point". Why: `resources/templates/Reference.md` copies "A ticket" into an installed file, and 3.B raises no install
+  version.
+- **The records' activity.** Options: none; Forge. Built: Forge, as `ticket-record-held`. Why: a wait at a hook point is
+  forge's doing; no record is written in stage 3.
+- **A document's ready with its review off.** The session's ready shows the head approved at once, as it did; the
+  pipeline's `ticket-document-approved` and the commit of a ticket whose documents are both approved are the exit, made
+  when the ticket leaves. A waiting ticket's agents are not launched, so the plan's agent waits for the leave.
+- **The retakes of the two frozen tables.** `FrozenTicketStateProblems.json`: the sentence of an unknown key lists the
+  new key `hookPoint` last, and four rows are added for a stored hook point that is not an object, names a hook point
+  the format does not know, lacks its `entry`, or hands over code without its target. `FrozenLogProblems.json`: three
+  rows added, one per new field shape (`hook-point`, `hook-point-entry`, `hook-point-leaving`); every other row and
+  sentence is unchanged. Why: each table holds one row per reason a stored file gives, and the new key and shapes give
+  new reasons.
+- **Which hook points a ticket passed, for its lists.** No record is written for a hook point passed with no hooks, so a
+  list read for a hook point the ticket never waited at must know whether the ticket is past it (its list empty, 3A
+  section 2) or before it (the list it would read now). Options: the ticket's place in the flow as
+  `ArtifactStepUtil.positionOf` gives it; a record at every pass; the status alone. Built: the place, the hook points
+  before it in the run order behind it, and every one once the ticket is done on main
+  (`ArtifactStepUtil.hookPointsBehindOf`), with the hook point of each document its session called ready, as its row
+  stays open until User approves it (`TicketArtifactMoves.hookPointsOfReadyDocumentsOf`). Why: 3A reading 9.10 gives a step's position to `positionOf` and keeps the
+  log free of empty passes; the place already decides a file's standing, so the two read the same flow. A ticket in
+  review stands at its reviewer's row while it waits in the queue, so the hook points around Approve the code read as
+  ahead there (`lines/3-B-to-4-F.md`).

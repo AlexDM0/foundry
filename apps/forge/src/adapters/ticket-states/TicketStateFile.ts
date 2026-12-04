@@ -4,10 +4,12 @@
  */
 import { readFileSync } from 'node:fs';
 
+import type { HandedOverCode, TicketAtHookPoint }        from '../../domain/tracker-model/@types/HookPoint.ts';
 import type { StoredRecordProblem }                      from '../../domain/tracker-model/@types/StoredRecordProblem.ts';
 import type { Ticket, TicketFrontmatter }                from '../../domain/tracker-model/@types/Ticket.ts';
 import type { TrackProposal }                            from '../../domain/tracker-model/@types/Track.ts';
 import { AGENT_EFFORTS, AGENT_MODELS }                   from '../../domain/tracker-model/constants/AgentSettings.ts';
+import { HOOK_POINT_ENTRIES, HOOK_POINT_NAMES }          from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
 import { TICKET_STATUSES }                               from '../../domain/tracker-model/constants/Statuses.ts';
 import { TICKET_PRIORITIES, TICKET_SIZES, TICKET_TYPES } from '../../domain/tracker-model/constants/TicketFields.ts';
 import { TRACK_KINDS, TRACK_MERGE_KINDS }                from '../../domain/tracker-model/constants/TrackFields.ts';
@@ -91,6 +93,59 @@ function trackProposalAt(document: Record<string, unknown>, field: string): Fiel
   };
 }
 
+/** An object whose keys are exactly `keys`, each named under `field` when one is unknown or missing. */
+function objectWithKeysAt(value: unknown, field: string, keys: readonly string[]): FieldReading<Record<string, unknown>> {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) return { problem: { code: 'not-an-object', field } };
+  const unknownKey = Object.keys(value).find((key) => !keys.includes(key));
+  if (unknownKey !== undefined) return {
+    problem: {
+      code: 'not-a-key-of', field, key: unknownKey, knownKeys: keys
+    },
+  };
+  const missingKey = keys.find((key) => StoredValueUtil.ownFieldOf(value, key) === undefined);
+  return missingKey === undefined ? { value } : { problem: { code: 'missing', field: `${field}.${missingKey}` } };
+}
+
+/** A problem of a value inside the stored object, named by its path from the document. */
+function nestedProblemOf(problem: StoredRecordProblem, field: string): { problem: StoredRecordProblem } {
+  return { problem: { ...problem, field } as StoredRecordProblem };
+}
+
+function handedOverAt(document: Record<string, unknown>, field: string): FieldReading<HandedOverCode | null> {
+  const value = StoredValueUtil.ownFieldOf(document, 'handedOver');
+  if (value === null) return { value: null };
+  const handedOver = objectWithKeysAt(value, field, TICKET_STATE_FORMAT.HANDED_OVER_KEYS);
+  if ('problem' in handedOver) return handedOver;
+  const commit = nullableTextAt(handedOver.value, 'commit');
+  if ('problem' in commit) return nestedProblemOf(commit.problem, `${field}.commit`);
+  const tree = nullableTextAt(handedOver.value, 'tree');
+  if ('problem' in tree) return nestedProblemOf(tree.problem, `${field}.tree`);
+  const target = textAt(handedOver.value, 'target');
+  if ('problem' in target) return nestedProblemOf(target.problem, `${field}.target`);
+  return { value: { commit: commit.value, tree: tree.value, target: target.value } };
+}
+
+function hookPointAt(document: Record<string, unknown>, field: string): FieldReading<TicketAtHookPoint> {
+  const stored = objectWithKeysAt(StoredValueUtil.ownFieldOf(document, field), field, TICKET_STATE_FORMAT.HOOK_POINT_KEYS);
+  if ('problem' in stored) return stored;
+  const state = stored.value;
+  const hookPoint = wordAt(state, 'hookPoint', HOOK_POINT_NAMES);
+  if ('problem' in hookPoint) return nestedProblemOf(hookPoint.problem, `${field}.hookPoint`);
+  const entry = wordAt(state, 'entry', HOOK_POINT_ENTRIES);
+  if ('problem' in entry) return nestedProblemOf(entry.problem, `${field}.entry`);
+  const pipelineVersion = nullableWholeNumberAt(state, 'pipelineVersion', LOWEST_PIPELINE_VERSION);
+  if ('problem' in pipelineVersion) return nestedProblemOf(pipelineVersion.problem, `${field}.pipelineVersion`);
+  const enteredAt = textAt(state, 'enteredAt');
+  if ('problem' in enteredAt) return nestedProblemOf(enteredAt.problem, `${field}.enteredAt`);
+  const handedOver = handedOverAt(state, `${field}.handedOver`);
+  if ('problem' in handedOver) return handedOver;
+  return {
+    value: {
+      hookPoint: hookPoint.value, entry: entry.value, pipelineVersion: pipelineVersion.value, enteredAt: enteredAt.value, handedOver: handedOver.value,
+    },
+  };
+}
+
 /** Each optional field read only when its key is there, so a ticket without it is stored and read back without it. */
 function optionalFieldsOf(document: Record<string, unknown>): FieldReading<Partial<TicketFrontmatter>> {
   const fields: Partial<TicketFrontmatter> = {};
@@ -120,6 +175,11 @@ function optionalFieldsOf(document: Record<string, unknown>): FieldReading<Parti
     const proposal = trackProposalAt(document, 'trackProposal');
     if ('problem' in proposal) return proposal;
     fields.trackProposal = proposal.value;
+  }
+  if (present('hookPoint')) {
+    const hookPoint = hookPointAt(document, 'hookPoint');
+    if ('problem' in hookPoint) return hookPoint;
+    fields.hookPoint = hookPoint.value;
   }
   return { value: fields };
 }
@@ -214,6 +274,18 @@ function read(filePath: string, numberInFileName: string): TicketStateReading {
   return readingOfBytes(bytes, numberInFileName);
 }
 
+/** The state in its fixed key order, whatever order the model built it in. */
+function storedHookPointOf(state: Readonly<TicketAtHookPoint>): Record<string, unknown> {
+  const { handedOver } = state;
+  return {
+    hookPoint:       state.hookPoint,
+    entry:           state.entry,
+    pipelineVersion: state.pipelineVersion,
+    enteredAt:       state.enteredAt,
+    handedOver:      handedOver === null ? null : { commit: handedOver.commit, tree: handedOver.tree, target: handedOver.target },
+  };
+}
+
 /** The writer's text: every key in its fixed order, an optional key only when the ticket holds it, a `null` written as `null`. */
 function contentsOf(ticket: Readonly<Ticket>): string {
   const { frontmatter } = ticket;
@@ -222,6 +294,7 @@ function contentsOf(ticket: Readonly<Ticket>): string {
     ...fields, ticketNumber: id, request: ticket.request, formatVersion: TICKET_STATE_FORMAT.VERSION
   };
   values['pipelineVersion'] = frontmatter.pipelineVersion ?? null;
+  if (frontmatter.hookPoint !== undefined) values['hookPoint'] = storedHookPointOf(frontmatter.hookPoint);
   const document: Record<string, unknown> = {};
   for (const key of [...TICKET_STATE_FORMAT.REQUIRED_KEYS, ...TICKET_STATE_FORMAT.OPTIONAL_KEYS]) {
     const value = values[key];

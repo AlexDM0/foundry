@@ -7,9 +7,10 @@ import {
   INCIDENT_KINDS,
   INCIDENT_MOVES
 }                             from '../../domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts';
-import { FLINT_BRAIN_ENDED_REASONS, FLINT_BRAIN_STARTERS } from '../../domain/tracker-model/constants/FlintBrainVocabulary.ts';
-import { GATE_CACHE_REPORTS, GATE_PROFILE_RUN_ENDINGS }    from '../../domain/tracker-model/constants/GateProfileVocabulary.ts';
-import { HEPHAESTUS_STATES }                               from '../../domain/tracker-model/constants/HephaestusStates.ts';
+import { FLINT_BRAIN_ENDED_REASONS, FLINT_BRAIN_STARTERS }           from '../../domain/tracker-model/constants/FlintBrainVocabulary.ts';
+import { GATE_CACHE_REPORTS, GATE_PROFILE_RUN_ENDINGS }              from '../../domain/tracker-model/constants/GateProfileVocabulary.ts';
+import { HEPHAESTUS_STATES }                                         from '../../domain/tracker-model/constants/HephaestusStates.ts';
+import { HOOK_POINT_ENTRIES, HOOK_POINT_LEAVINGS, HOOK_POINT_NAMES } from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
 import {
   FIRST_CHILD_INSTANCE,
   GATE_OUTCOMES,
@@ -250,6 +251,9 @@ const CHECK_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, FieldShapeCheck>> = 
   'optional-track-kind':      (value, path) => (value === undefined ? null : vocabularyProblem(value, path, TRACK_KINDS)),
   'track-merge-kind':         (value, path) => vocabularyProblem(value, path, TRACK_MERGE_KINDS),
   'track-kind-pending-cause': (value, path) => vocabularyProblem(value, path, TRACK_KIND_PENDING_CAUSES),
+  'hook-point':               (value, path) => vocabularyProblem(value, path, HOOK_POINT_NAMES),
+  'hook-point-entry':         (value, path) => vocabularyProblem(value, path, HOOK_POINT_ENTRIES),
+  'hook-point-leaving':       (value, path) => vocabularyProblem(value, path, HOOK_POINT_LEAVINGS),
 };
 
 function kindIsKnown(kind: unknown): kind is LogRecordKind {

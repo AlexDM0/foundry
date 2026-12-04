@@ -76,6 +76,7 @@ import type {
   GateProfiles as StoredGateProfiles,
   GateToProfile
 } from './@types/GateProfile.ts';
+import type { TicketAtHookPoint } from './@types/HookPoint.ts';
 import type {
   Incident,
   IncidentDefaultCause,
@@ -183,16 +184,23 @@ import {
   type MergeTargetOf,
   type TicketAwaitingGreen
 }                                              from './AirlockClaims.ts';
-import { BoardRecords, noStoredPipelineRecords }         from './BoardRecords.ts';
-import { type BoardRefusalDetail }                       from './BoardRefusal.ts';
-import { Decisions }                                     from './Decisions.ts';
-import { DispatchQueries }                               from './DispatchQueries.ts';
-import { DisplayQueries }                                from './DisplayQueries.ts';
-import { DraftContents }                                 from './DraftContents.ts';
-import { Drafts }                                        from './Drafts.ts';
-import { Epics }                                         from './Epics.ts';
-import { Findings }                                      from './Findings.ts';
-import { GateProfiles }                                  from './GateProfiles.ts';
+import { BoardRecords, noStoredPipelineRecords } from './BoardRecords.ts';
+import { type BoardRefusalDetail }               from './BoardRefusal.ts';
+import { Decisions }                             from './Decisions.ts';
+import { DispatchQueries }                       from './DispatchQueries.ts';
+import { DisplayQueries }                        from './DisplayQueries.ts';
+import { DraftContents }                         from './DraftContents.ts';
+import { Drafts }                                from './Drafts.ts';
+import { Epics }                                 from './Epics.ts';
+import { Findings }                              from './Findings.ts';
+import { GateProfiles }                          from './GateProfiles.ts';
+import {
+  type HookPointArrival,
+  type HookPointClearing,
+  type HookPointHooks,
+  HookPointMoves,
+  RECORDED_HOOK_POINT_HOOKS
+} from './HookPointMoves.ts';
 import { IncidentMoves }                                 from './IncidentMoves.ts';
 import type { IncidentEscalation }                       from './Incidents.ts';
 import { Incidents }                                     from './Incidents.ts';
@@ -271,7 +279,12 @@ export interface BoardInput {
   pipelineRecords?:              StoredPipelineRecords;
   /** Each open ticket's record as the hold read it through the storage port; absent reads as none read. */
   ticketRecordReadings?:         ReadonlyMap<string, TicketRecordReading>;
+  /** Where the hooks of each hook point and the passed ones are read; absent reads them from the record and the log. */
+  hookPointHooks?:               HookPointHooks;
 }
+
+/** A track's merge ticket is filed committed, so it enters the hook point after the ticket as every commit does. */
+const TRACK_MERGE_FILED_ARRIVAL: HookPointArrival = Object.freeze({ hookPoint: 'after-the-ticket', entry: 'track-merge-filed', handedOver: null });
 
 export class Board {
   private readonly records: BoardRecords;
@@ -358,13 +371,22 @@ export class Board {
 
   private readonly ticketArtifactMoves: TicketArtifactMoves;
 
+  private readonly hookPointMoves: HookPointMoves;
+
   constructor(input: BoardInput) {
     this.records            = new BoardRecords(input.progress, input.tickets, input.epics, input.drafts ?? [], input.logger, input.storedLogRecords ?? [],
       input.pipelineSetup ?? { verdict: 'absent' }, input.gateProfiles ?? { verdict: 'absent' }, input.constitutionSources ?? { verdict: 'absent' },
       input.artifactSessionRecords ?? [], input.unreadableArtifactSessionIds ?? [], input.pipelineRecords ?? noStoredPipelineRecords());
     this.records.ticketRecordReadings = input.ticketRecordReadings ?? new Map();
     this.constitutionInCheckout = input.constitutionInCheckout ?? false;
-    this.ticketArtifactMoves = new TicketArtifactMoves(this.records);
+    this.hookPointMoves     = new HookPointMoves(this.records, input.hookPointHooks ?? RECORDED_HOOK_POINT_HOOKS, {
+      commit:              (ticketId, bodyGapsOf, at) => this.ticketMoves.readyDraftTickets([ticketId], bodyGapsOf, at).logged,
+      putBeforeReview:     (ticketId, at) => [this.ticketMoves.putBeforeReview(this.records.requireTicket(ticketId), at)],
+      approveDocumentHead: (ticketId, document, bodyGapsOf, at) => this.ticketDocumentRules.approveHeadByThePipeline(ticketId, document, bodyGapsOf, at),
+      moveIntoReview:      (ticketId, commit, at) => this.moveIntoReviewAtItsExit(ticketId, commit, at),
+      queueWhileGreen:     (ticketId, target, tree, at) => this.mergeQueueMarks.queueWhileGreen(ticketId, target, tree, at),
+    });
+    this.ticketArtifactMoves = new TicketArtifactMoves(this.records, (ticketId, hookPointsBehind) => this.hookPointMoves.hookPointListsOf(ticketId, hookPointsBehind));
     this.pipelineDraftMoves = new PipelineDraftMoves(this.records);
     this.reviewBars         = new ReviewBars(this.records);
     this.tracks             = new Tracks(this.records, {
@@ -372,17 +394,19 @@ export class Board {
       fileTicket:     (ticket, at) => this.ticketMoves.fileTicket(this.stampedWithThePipelineVersion(ticket), at),
       moveTicket:     (ticketId, targetStatus, request, at) => this.ticketMoves.moveTicket(ticketId, targetStatus, request, at),
       releaseTickets: (ticketIds, release, at) => this.ticketMoves.releaseTickets(ticketIds, release, at),
+
+      enterTheHookPointAfterTheTicket: (ticketId, at) => this.hookPointMoves.enterHookPoint(ticketId, TRACK_MERGE_FILED_ARRIVAL, at),
     });
     this.dispatchQueries    = new DispatchQueries(this.records);
     this.displayQueries     = new DisplayQueries(this.records, this.reviewBars);
     this.reviewStatistics   = new ReviewStatistics(this.records, this.reviewBars);
     this.ticketDependencies = new TicketDependencies(this.records);
     this.ticketLinks        = new TicketLinks(this.records);
-    this.ticketMoves        = new TicketMoves(this.records, this.reviewBars, this.ticketDependencies, this.tracks);
-    this.ticketDocumentRules = new TicketDocuments(this.records, this.ticketArtifactMoves, (ticketId, judges, at) => this.ticketMoves.readyDraftTickets(
-      [ticketId], judges.bodyGapsOf, at, ['draft']
-    ).logged);
-    this.ticketClaims       = new TicketClaims(this.records, this.ticketMoves, this.reviewBars, this.dispatchQueries);
+    this.ticketMoves        = new TicketMoves(this.records, this.reviewBars, this.ticketDependencies, this.tracks, this.hookPointMoves);
+    this.ticketDocumentRules = new TicketDocuments(this.records, this.ticketArtifactMoves, (ticketId, bodyGapsOf, at) => this.ticketMoves.readyDraftTickets(
+      [ticketId], bodyGapsOf, at, ['draft']
+    ).logged, this.hookPointMoves);
+    this.ticketClaims       = new TicketClaims(this.records, this.ticketMoves, this.reviewBars, this.dispatchQueries, this.hookPointMoves);
     this.ticketSettings     = new TicketSettings(this.records);
     this.ticketEdits        = new TicketEdits(this.records);
     this.taskRows           = new TaskRows(this.records);
@@ -393,8 +417,8 @@ export class Board {
     this.draftContents      = new DraftContents(this.records, this.draftRules);
     this.setupRecord        = new PipelineSetupRecord(this.records);
     this.gateProfiles       = new GateProfiles(this.records, this.setupRecord);
-    this.jobRules           = new Jobs(this.records, this.ticketDocumentRules);
-    this.mergeQueueMarks    = new MergeQueueMarks(this.records);
+    this.jobRules           = new Jobs(this.records, this.ticketDocumentRules, this.hookPointMoves);
+    this.mergeQueueMarks    = new MergeQueueMarks(this.records, this.hookPointMoves);
     this.decisionRules      = new Decisions(this.records);
     this.airlockClaims    = new AirlockClaims(this.records, this.jobRules, this.mergeQueueMarks);
     this.pipelineSetups     = new PipelineSetups(this.records, this.setupRecord, this.trackerChanges, this.jobRules, this.pipelineDraftMoves);
@@ -405,7 +429,7 @@ export class Board {
     this.agentQuestions     = new AgentQuestions(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.ticketDocumentRules);
     this.jobControls        = new JobControls(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.agentQuestions);
     this.setupApplies       = new PipelineSetupApplies(this.records, this.setupRecord, this.trackerChanges, this.decisionRules, this.jobRules, this.jobControls);
-    this.findings           = new Findings(this.records, this.jobRules, this.ticketDependencies, this.ticketMoves);
+    this.findings           = new Findings(this.records, this.jobRules, this.ticketDependencies, this.ticketMoves, this.hookPointMoves);
     this.ticketForecasts    = new TicketForecasts(this.records, this.jobRules, this.mergeQueueMarks);
     this.moveOffers         = new MoveOffers(this.records, this.ticketMoves, this.jobRules, this.mergeQueueMarks);
     this.incidentMoves      = new IncidentMoves({
@@ -431,6 +455,7 @@ export class Board {
       mergeQueueMarks: this.mergeQueueMarks,
       ticketSettings:  this.ticketSettings,
       trackerChanges:  this.trackerChanges,
+      hookPointMoves:  this.hookPointMoves,
       endJob:          (jobId, ending, at) => this.endJob(jobId, ending, at),
     });
   }
@@ -1293,6 +1318,44 @@ export class Board {
     const moved = this.ticketMoves.moveTicket(ticketId, targetStatus, request, at);
     if (targetStatus !== 'abandoned') return moved;
     return { ...moved, logged: [...moved.logged, ...this.findings.releaseFindingsOfAbandoned(ticketId, at)] };
+  }
+
+  /** The exit of a build's hook point: the ticket moves into review with the commit handed over, on the branch its build worked. */
+  private moveIntoReviewAtItsExit(ticketId: string, commit: string | null, at: string): readonly LogRecord[] {
+    const { branch } = this.records.requireTicket(ticketId).frontmatter;
+    return this.ticketMoves.moveTicket(ticketId, 'in-review', {
+      checksLegality: true,
+      ...(branch === undefined ? {} : { branch }),
+      ...(commit === null ? {} : { commit }),
+    }, at).logged;
+  }
+
+  /** User's own `ticket ready`: a draft of the single ticket route enters the hook point after its ticket step, any other ticket commits. */
+  readyTicketsOfUser(ticketIds: readonly string[], readinessGapsOf: (body: string) => readonly ReadinessGap[], at: string): TicketsReadied {
+    return this.ticketMoves.readyTicketsOfUser(ticketIds, readinessGapsOf, at);
+  }
+
+  /** Where the step before a hook point ends: the ticket waits there while its list has hooks, else leaves at once by its exit. */
+  enterHookPoint(ticketId: string, arrival: HookPointArrival, at: string): Logged {
+    return this.hookPointMoves.enterHookPoint(ticketId, arrival, at);
+  }
+
+  /** The Playbook's leave of a waiting ticket whose hooks have passed, with its exit's move; a ticket at no hook point is left as it is. */
+  leaveHookPoint(ticketId: string, at: string): Logged {
+    return this.hookPointMoves.leaveHookPoint(ticketId, at);
+  }
+
+  /** A move by hand back out of the flow clears the hook point first, with its record. */
+  clearHookPoint(ticketId: string, clearing: HookPointClearing, at: string): Logged {
+    return this.hookPointMoves.clearHookPoint(ticketId, clearing, at);
+  }
+
+  hookPointOfTicket(ticketId: string): Readonly<TicketAtHookPoint> | null {
+    return this.hookPointMoves.hookPointOfTicket(ticketId);
+  }
+
+  ticketIsAtAHookPoint(ticketId: string): boolean {
+    return this.hookPointMoves.ticketIsAtAHookPoint(ticketId);
   }
 
   rereviewTicket(ticketId: string, at: string): TicketChanged {

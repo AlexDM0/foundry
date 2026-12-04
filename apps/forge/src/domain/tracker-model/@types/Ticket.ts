@@ -1,3 +1,4 @@
+import type { TicketAtHookPoint }             from './HookPoint.ts';
 import type { TaskStatus }                    from './Task.ts';
 import type { TrackMergeKind, TrackProposal } from './Track.ts';
 
@@ -71,6 +72,8 @@ export interface TicketFrontmatter {
    * absent only on a ticket built in memory outside a filing, which is stored as `null`.
    */
   pipelineVersion?: number | null;
+  /** Present only while the ticket waits at a hook point; absent between hook points. */
+  hookPoint?:       TicketAtHookPoint;
 }
 
 /** A ticket as the board keeps it: its state, and the request its filer wrote, which its first step's agent is handed. Never its content. */

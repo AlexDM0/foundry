@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { ticketPipelineViewFixture }                 from '../../../testing/BoardFixtures.ts';
 import type { TicketRecord }                         from '../@types/TicketRecord.ts';
 import { ArtifactStepUtil, type TicketPipelineView } from './ArtifactStepUtil.ts';
 import { PipelineDefinitionUtil }                    from './PipelineDefinitionUtil.ts';
@@ -9,7 +10,7 @@ const AT = '2026-12-02T10:00:00.000Z';
 function specThenPlanView(): TicketPipelineView {
   const definition = PipelineDefinitionUtil.defaultDefinitionOf();
   definition.ticketPhase.route = 'spec-then-plan';
-  return definition;
+  return ticketPipelineViewFixture(definition);
 }
 
 function recordOf(signed: boolean): TicketRecord {
@@ -85,5 +86,55 @@ describe('a file the Re-review row delivers', () => {
     expect(ArtifactStepUtil.positionOf(view, 'in-review', null, true)).toBe('re-review');
     expect(ArtifactStepUtil.standingOf(view, 're-review', null, 'rereview.md').standing).toBe('at-its-step');
     expect(ArtifactStepUtil.standingOf(view, ArtifactStepUtil.positionOf(view, 'in-review', null), null, 'rereview.md').standing).toBe('before-its-step');
+  });
+});
+
+describe('a ticket waiting at a hook point', () => {
+  function builderView(): TicketPipelineView {
+    const view = specThenPlanView();
+    view.buildPhase.builder.delivers = [{ fileName: 'summary.md', expects: { kind: 'exactly-one' } }];
+    view.reviewPhase.reviewer.delivers = [{ fileName: 'review.md', expects: { kind: 'exactly-one' } }];
+    return view;
+  }
+
+  test('stands between the rows around it: the step before it is past, the step after it not yet reached', () => {
+    const view = builderView();
+    const position = ArtifactStepUtil.positionOf(view, 'in-progress', null, false, new Set(), 'after-the-build');
+    expect(position).toBe('after-the-build');
+    expect(ArtifactStepUtil.standingOf(view, position, null, 'summary.md').standing).toBe('past-its-step');
+    expect(ArtifactStepUtil.standingOf(view, position, null, 'review.md').standing).toBe('before-its-step');
+    expect(ArtifactStepUtil.standingOf(view, ArtifactStepUtil.positionOf(view, 'in-progress', null), null, 'summary.md').standing).toBe('at-its-step');
+  });
+
+  test('has passed the hook points before its place in the run order, and every one once it is done on main', () => {
+    const view = specThenPlanView();
+    expect(ArtifactStepUtil.hookPointsBehindOf(view, 'reviewer')).toEqual(['after-the-spec-or-ticket-step', 'after-the-plan', 'after-the-ticket', 'after-the-build']);
+    expect(ArtifactStepUtil.hookPointsBehindOf(view, 'after-the-build')).toEqual(['after-the-spec-or-ticket-step', 'after-the-plan', 'after-the-ticket']);
+    expect(ArtifactStepUtil.hookPointsBehindOf(view, 'spec')).toEqual([]);
+    expect(ArtifactStepUtil.hookPointsBehindOf(view, 'done-on-main').at(-1)).toBe('after-the-merge');
+  });
+
+  test('places every hook point of the route between its rows, in run order', () => {
+    expect(ArtifactStepUtil.positionsOf(specThenPlanView())).toEqual([
+      'spec',
+      'after-the-spec-or-ticket-step',
+      'approve-the-spec',
+      'plan',
+      'after-the-plan',
+      'approve-the-plan-and-test-criteria',
+      'after-the-ticket',
+      'builder',
+      'build-gates',
+      'after-the-build',
+      'review-gates',
+      'reviewer',
+      're-review',
+      'after-the-review',
+      'approve-the-code',
+      'after-approve-the-code',
+      'airlock-merge',
+      'done-on-main',
+      'after-the-merge',
+    ]);
   });
 });

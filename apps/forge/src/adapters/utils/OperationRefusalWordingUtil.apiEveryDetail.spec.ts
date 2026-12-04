@@ -204,12 +204,15 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'merge-approval-off':                    { reason: 'merge-approval-off', ticketId: '004' },
   'merge-accept-of-a-ticket-not-waiting':  { reason: 'merge-accept-of-a-ticket-not-waiting', ticketId: '004', status: 'committed' },
   'merge-update-of-a-ticket-not-waiting':  { reason: 'merge-update-of-a-ticket-not-waiting', ticketId: '004', status: 'committed' },
-  'airlock-held':                          { reason: 'airlock-held', target: 'main', jobId: 'J3' },
-  'merge-candidate-not-queued':            { reason: 'merge-candidate-not-queued', ticketId: '004', target: 'main' },
-  'higher-priority-queued':                { reason: 'higher-priority-queued', ticketId: '004', queuedTicketIds: ['005'] },
-  'unknown-decision':                      { reason: 'unknown-decision', decisionId: 'E9' },
-  'decision-already-answered':             { reason: 'decision-already-answered', decisionId: 'E7' },
-  'decision-answer-count':                 {
+  'ticket-at-a-hook-point':                {
+    reason: 'ticket-at-a-hook-point', ticketId: '004', hookPoint: 'after-the-build', move: 'queue-for-merge'
+  },
+  'airlock-held':               { reason: 'airlock-held', target: 'main', jobId: 'J3' },
+  'merge-candidate-not-queued': { reason: 'merge-candidate-not-queued', ticketId: '004', target: 'main' },
+  'higher-priority-queued':     { reason: 'higher-priority-queued', ticketId: '004', queuedTicketIds: ['005'] },
+  'unknown-decision':           { reason: 'unknown-decision', decisionId: 'E9' },
+  'decision-already-answered':  { reason: 'decision-already-answered', decisionId: 'E7' },
+  'decision-answer-count':      {
     reason: 'decision-answer-count', decisionId: 'E7', answerCount: 1, questionCount: 2
   },
   'decision-without-questions':     { reason: 'decision-without-questions' },

@@ -369,13 +369,40 @@ const CLAIMS: PolicyClaim[] = [
     name:   'a held committed ticket is not ready',
     facts:  factsWith({ tickets: [ticketOf('001', 'committed', { hold: 'by User' })] }),
     holds:  launchesExactly([]),
-    mutant: policyLine('  if (ticket.hold !== undefined || ticket.mergeQueued === true) return true;\n', '  if (ticket.mergeQueued === true) return true;\n'),
+    mutant: policyLine('ticket.hold !== undefined || ticket.mergeQueued === true || ticket.waitsAt !== undefined', 'ticket.mergeQueued === true || ticket.waitsAt !== undefined'),
   },
   {
     name:   'a ticket its passed review queued to merge gets no second review',
     facts:  factsWith({ tickets: [ticketOf('001', 'in-review', { mergeQueued: true })] }),
     holds:  launchesExactly([]),
-    mutant: policyLine('  if (ticket.hold !== undefined || ticket.mergeQueued === true) return true;\n', '  if (ticket.hold !== undefined) return true;\n'),
+    mutant: policyLine('ticket.hold !== undefined || ticket.mergeQueued === true || ticket.waitsAt !== undefined', 'ticket.hold !== undefined || ticket.waitsAt !== undefined'),
+  },
+  {
+    name:   'a committed ticket waiting at the hook point after the ticket is not built',
+    facts:  factsWith({ tickets: [ticketOf('001', 'committed', { waitsAt: { hookPoint: 'after-the-ticket', hooksHavePassed: false } })] }),
+    holds:  launchesExactly([]),
+    mutant: policyLine('ticket.hold !== undefined || ticket.mergeQueued === true || ticket.waitsAt !== undefined', 'ticket.hold !== undefined || ticket.mergeQueued === true'),
+  },
+  {
+    name:   'a ticket whose hooks at its hook point have passed leaves it, and is launched only at the next pass',
+    facts:  factsWith({ tickets: [ticketOf('001', 'committed', { waitsAt: { hookPoint: 'after-the-ticket', hooksHavePassed: true } })] }),
+    holds:  (steps) => stepKindsOf(steps).join(' ') === 'leave-hook-point',
+    mutant: policyLine('  steps.push(...parkSteps, ...jobLostSteps, ...leaveHookPointStepsOf(facts));', '  steps.push(...parkSteps, ...jobLostSteps);'),
+  },
+  {
+    name:   'a held ticket keeps its hook point until it is released, its hooks passed or not',
+    facts:  factsWith({ tickets: [ticketOf('001', 'committed', { hold: 'record-held', waitsAt: { hookPoint: 'after-the-ticket', hooksHavePassed: true } })] }),
+    holds:  (steps) => stepKindsOf(steps).length === 0,
+    mutant: policyLine('ticket.waitsAt?.hooksHavePassed === true && ticket.hold === undefined', 'ticket.waitsAt?.hooksHavePassed === true'),
+  },
+  {
+    name:  'a ticket in progress waiting at the hook point after the build is not parked for its failed passes',
+    facts: factsWith({
+      tickets:    [ticketOf('001', 'in-progress', { waitsAt: { hookPoint: 'after-the-build', hooksHavePassed: false } })],
+      logRecords: TWO_FAILED_PASSES_WITH_REWORK_BETWEEN,
+    }),
+    holds:  (steps) => stepKindsOf(steps).length === 0,
+    mutant: policyLine('ticket.hold === undefined && ticket.waitsAt === undefined && (', 'ticket.hold === undefined && ('),
   },
   {
     name:  'an open waiver or agent-config decision naming a ticket holds every launch on it',

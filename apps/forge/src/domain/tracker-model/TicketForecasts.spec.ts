@@ -230,3 +230,16 @@ describe('the dependents', () => {
     expect(forecastOf(board, '001')?.dependents).toEqual([]);
   });
 });
+
+describe('a ticket waiting at a hook point', () => {
+  test('is forecast at its hook point first, as the Playbook\'s first step for it is its leave, with nothing under way', () => {
+    const waiting = ticketFixture({ id: '001', status: 'committed' });
+    waiting.frontmatter.hookPoint = {
+      hookPoint: 'after-the-ticket', entry: 'committed', pipelineVersion: 1, enteredAt: AT, handedOver: null
+    };
+    const forecast = forecastOf(boardOf([waiting]), '001');
+    expect(forecast?.steps[0]).toEqual({ kind: 'at-hook-point', hookPoint: 'after-the-ticket' });
+    expect(forecast?.steps[1]).toMatchObject({ kind: 'build', jobId: null });
+    expect(forecast?.currentStepIndex).toBeNull();
+  });
+});

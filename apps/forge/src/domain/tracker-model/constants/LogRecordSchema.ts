@@ -88,7 +88,10 @@ export type LogFieldShape =
   | 'optional-track-kind'
   | 'track-merge-kind'
   | 'track-kind-pending-cause'
-  | 'made-from';
+  | 'made-from'
+  | 'hook-point'
+  | 'hook-point-entry'
+  | 'hook-point-leaving';
 
 export interface LogRecordKindSchema {
   subject: LogRecordSubject;
@@ -194,6 +197,18 @@ export const LOG_RECORD_SCHEMA = {
     subject: 'ticket',
     fields:  {
       jobId: 'text', runIdentity: 'text', rowId: 'text', stored: 'file-paths', withdrawn: 'file-paths', madeFrom: 'made-from'
+    },
+  },
+  // The ticket waits at its hook point: the path it entered by and the version whose list it entered with, absent while none was applied.
+  'hook-point-entered': {
+    subject: 'ticket',
+    fields:  { hookPoint: 'hook-point', entry: 'hook-point-entry', pipelineVersion: 'optional-count' },
+  },
+  // `status` and `reason` are set only by a move by hand that set the ticket's status, with the reason its command gave.
+  'hook-point-left': {
+    subject: 'ticket',
+    fields:  {
+      hookPoint: 'hook-point', how: 'hook-point-leaving', status: 'optional-text', reason: 'optional-text'
     },
   },
   'epic-added':                 { subject: 'epic', fields: { title: 'text' } },

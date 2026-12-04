@@ -114,7 +114,7 @@ Words here: [ticket](../glossary.md#ticket), [task](../glossary.md#task), [row](
 [review bar](../glossary.md#review-bar), [track](../glossary.md#track), [Customs](../glossary.md#customs).
 
 <details open>
-<summary>62 sentences</summary>
+<summary>63 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -177,6 +177,7 @@ Words here: [ticket](../glossary.md#ticket), [task](../glossary.md#task), [row](
 | `it becomes a track only while its tickets are drafts or wait for review` | `track-mark-over-open-tickets` | A proposal's ticket moved to `committed` on a plain epic whose other tickets are committed, in progress, in review or reviewed. | Propose a new key, or move those tickets off the epic first. | [cli.md](../cli.md#tracks) |
 | `are not on one track, so one agent cannot work them in a row` | `claim-after-a-ticket-off-its-track` | Never printed: `Board.claimTickets` has no caller. | Nothing to do. | |
 | `and no move takes a ticket to ready for review` | `move-to-ready-for-review` | `ticket status <ticket> ready-for-review`, or another move to that status. | Close the draft with `ticket submit` or `intake close`. | |
+| `waits at its hook point <hook point>, so …: it moves on once its hooks have passed` | `ticket-at-a-hook-point` | A move, a launch, a run, a queue, a claim, a document's approval or `merge update` reached a ticket that waits at a hook point; the words after "so" name the move. From User: `merge update`, `ticket ready` or `ticket rereview` of a waiting ticket, or the approval of its spec or plan on the board page. From Hephaestus never: each path checks the state first, and a refusal there is a path that missed its check. | Wait until the ticket leaves its hook point, or take it back out of the flow by hand (`ticket abandon`, `ticket reopen`, `ticket unready`, `ticket status`). | [cli.md](../cli.md#a-ticket-at-a-hook-point) |
 | `is ready for review, so it was not moved` | `move-of-a-ticket-ready-for-review` | A move of a `ready-for-review` ticket other than `ticket abandon`. | User reviews it and runs `ticket ready <ticket>`. | |
 | `There is no readable ticket <reference>` | `no-readable-ticket` | No ticket has that id. A file that does not parse shows in `ticket list`. | Read the ids with `ticket list`. | [cli.md](../cli.md) |
 

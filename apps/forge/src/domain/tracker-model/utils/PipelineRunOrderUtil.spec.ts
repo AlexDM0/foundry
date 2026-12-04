@@ -4,14 +4,10 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type {
-  HookPointName,
-  PipelineDefinition,
-  RunOrderRow,
-  StepKey
-} from '../@types/Pipeline.ts';
-import { PipelineDefinitionUtil } from './PipelineDefinitionUtil.ts';
-import { PipelineRunOrderUtil }   from './PipelineRunOrderUtil.ts';
+import type { HookPointName }                            from '../@types/HookPoint.ts';
+import type { PipelineDefinition, RunOrderRow, StepKey } from '../@types/Pipeline.ts';
+import { PipelineDefinitionUtil }                        from './PipelineDefinitionUtil.ts';
+import { PipelineRunOrderUtil }                          from './PipelineRunOrderUtil.ts';
 
 function rowNameOf(row: Readonly<RunOrderRow>): string {
   if (row.kind === 'step') return row.stepKey;

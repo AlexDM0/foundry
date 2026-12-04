@@ -43,6 +43,8 @@ export interface TrackMoveHands {
   fileTicket(ticket: Ticket, at: string): TicketChanged;
   moveTicket(ticketId: string, targetStatus: TicketStatus, request: TicketMoveRequest, at: string): TicketMoved;
   releaseTickets(ticketIds: readonly string[], release: TicketRelease, at: string): TicketsReleased;
+  /** The hook point after the ticket, which every commit enters. */
+  enterTheHookPointAfterTheTicket(ticketId: string, at: string): Logged;
 }
 
 const GATE_PHASES_OF_A_GREEN: readonly GatePhase[] = ['build', 'review', 'merge'];
@@ -267,6 +269,7 @@ export class Tracks {
       logged.push(...this.clearPendingSwitch(epicKey, 'track-merged', at));
     }
     logged.push(this.records.logger.log({ kind: 'track-merge-filed', epicKey, fields: { ticketId, trackMerge: merge } }, at));
+    logged.push(...this.hands.enterTheHookPointAfterTheTicket(ticketId, at).logged);
     return { logged, ticketId };
   }
 

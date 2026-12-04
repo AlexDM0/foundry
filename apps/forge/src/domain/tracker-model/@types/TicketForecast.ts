@@ -3,11 +3,15 @@
  * and the tickets that wait on it. Values only; a client words them.
  */
 
+import type { HookPointName } from './HookPoint.ts';
+
 /**
  * A step of the ticket's journey. A `jobId` names the live job doing the step, `null` while none is (a build's `null`: a builder takes it
  * when a launch slot frees). A `target` is `null` when the reading carries no merge targets.
  */
 export type TicketForecastStep =
+  /** A ticket waiting at a hook point: nothing else starts on it until it leaves. */
+  | { kind: 'at-hook-point'; hookPoint: HookPointName }
   | { kind: 'build'; attempt: number; jobId: string | null }
   /** `gateNames`: the build phase's gates in run order, which judge a build. */
   | { kind: 'customs-and-gates'; gateNames: string[]; jobId: string | null }

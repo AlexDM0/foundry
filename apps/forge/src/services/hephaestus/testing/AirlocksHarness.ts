@@ -12,8 +12,9 @@ import type { KeptAirlockFacts }                             from '../../../adap
 import type { MergedTreeGate }                               from '../../../adapters/gate-outcome/@types/MergedTreeGate.ts';
 import { RepositoryLandings }                                from '../../../adapters/repository-landings/RepositoryLandings.ts';
 import type { GatePhase }                                    from '../../../domain/tracker-model/@types/GatePhase.ts';
+import type { HookPointName }                                from '../../../domain/tracker-model/@types/HookPoint.ts';
 import type { GateRunCacheReports, GateRunStepRuns, Job }    from '../../../domain/tracker-model/@types/Job.ts';
-import type { PipelineAirlock }                              from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { HookId, PipelineAirlock }                      from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { MainConstitutionReading }                      from '../../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { TicketPriority }                               from '../../../domain/tracker-model/@types/Ticket.ts';
 import type { TrackMergeKind }                               from '../../../domain/tracker-model/@types/Track.ts';
@@ -95,6 +96,8 @@ export interface AirlocksHarness {
   declinedCleanups:     DeclinedCleanup[];
   /** The facts each merge job's Airlock incident left for the agent it launches, by merge job id. */
   keptAirlockFacts:     Map<string, KeptAirlockFacts>;
+  /** Each hook point's list in every version, empty unless a spec sets it; no hook ever passes. */
+  hookPointLists:       Map<HookPointName, HookId[]>;
   settings:    {
     gateOutcome:       MergedTreeGate['outcome'];
     /** The red gate or the failed step a gate that does not pass names: `tests` unless set. */
@@ -179,6 +182,7 @@ export function createRecordedAirlocksHarness(
   const trackKeys = [...new Set([...tickets.flatMap((ticket) => (ticket.track === undefined ? [] : [ticket.track]))])];
   const branchTreeOf = (_ticketId: string): string => RECORDED_AIRLOCK_IDS.TICKET_TREE;
   const worktreeOf = (ticketId: string): string => join(worktreesRoot, `ticket-${ticketId}`);
+  const hookPointLists = new Map<HookPointName, HookId[]>();
   const { board } = boardFixture({
     pipeline: {
       version: 5,
@@ -206,6 +210,7 @@ export function createRecordedAirlocksHarness(
       }),
       request: ticket.body ?? ACCOUNTED_BODY,
     })),
+    hookPointHooks: { hooksAtHookPointOf: (_version, hookPoint) => hookPointLists.get(hookPoint) ?? [], hooksPassedOf: () => [] },
   });
   for (const ticket of tickets.filter((each) => each.body === undefined)) recordAccountingReview(board, ticket.id);
   for (const ticket of tickets.filter((each) => each.status === undefined)) {
@@ -315,6 +320,7 @@ export function createRecordedAirlocksHarness(
     stopped,
     declinedCleanups,
     keptAirlockFacts,
+    hookPointLists,
     settings,
     worktreeOf,
     tipOf:      plantedTipOf,

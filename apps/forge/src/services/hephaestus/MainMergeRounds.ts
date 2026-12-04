@@ -208,16 +208,20 @@ function conflictReReviewNeedOf(board: Board, job: Readonly<Job>, resolution: Ma
   return ending === 'reviewed' ? { verdict: 'none' } : { verdict: 'failed' };
 }
 
-/** The ticket's worktree is up to date with the target and gated green: the job ends, and its ticket waits in the queue for User's Merge. */
+/**
+ * The ticket's worktree is up to date with the target and gated green: the job ends, and its ticket enters the hook point after its step,
+ * whose exit queues it for User's Merge while its green is current on the merged tree.
+ */
 function finishMainMerge(hold: HoldContext, job: Readonly<Job>, treeId: string): void {
   const { board, at } = hold.change;
-  const ticketId   = WorktreeJobs.ticketIdOf(job);
   const headCommit = MergeRun.headOf(WorktreeJobs.worktreeOf(hold.context.workspace, job)) ?? '';
-  if (job.kind === REVIEW_JOB_KIND) BuildJobHold.endJob(hold, job, { outcome: 'reviewed', commit: headCommit });
-  else GateSettlement.settleBuilt(hold, job, headCommit);
-  if (board.greenIsCurrent(ticketId, treeId, board.greenPhaseOf(ticketId))) {
-    hold.logged.push(...board.queueTicketForMerge(ticketId, job.target ?? hold.context.mainLine, treeId, at).logged);
+  if (job.kind !== REVIEW_JOB_KIND) {
+    GateSettlement.settleBuilt(hold, job, headCommit, treeId);
+    return;
   }
+  BuildJobHold.endJob(hold, job, { outcome: 'reviewed', commit: headCommit });
+  const handedOver = { commit: headCommit, tree: treeId, target: job.target ?? hold.context.mainLine };
+  hold.logged.push(...board.enterHookPoint(WorktreeJobs.ticketIdOf(job), { hookPoint: 'after-the-review', entry: 'reviewed', handedOver }, at).logged);
 }
 
 /**

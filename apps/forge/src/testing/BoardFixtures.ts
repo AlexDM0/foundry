@@ -29,7 +29,10 @@ import type { TrackerProgress }        from '../domain/tracker-model/@types/Trac
 import { Board }                       from '../domain/tracker-model/Board.ts';
 import type { BoardRefusalDetail }     from '../domain/tracker-model/BoardRefusal.ts';
 import { refusalIsBoardRefusal }       from '../domain/tracker-model/BoardRefusal.ts';
+import type { HookPointHooks }         from '../domain/tracker-model/HookPointMoves.ts';
 import { createLogger }                from '../domain/tracker-model/Logger.ts';
+import type { TicketPipelineView }     from '../domain/tracker-model/utils/ArtifactStepUtil.ts';
+import { HookPointStateUtil }          from '../domain/tracker-model/utils/HookPointStateUtil.ts';
 import { PipelineDefinitionUtil }      from '../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { pipelineRecordsOf }           from './PipelineRecordsOfPipeline.ts';
 import type { TicketDocumentsFixture } from './TicketDocumentFixtures.ts';
@@ -87,6 +90,11 @@ export function epicFixture(overrides: Partial<EpicFrontmatter> = {}): Epic {
   return { frontmatter, body: '' };
 }
 
+/** A ticket's pipeline view of one definition, with no hooks at any hook point, as every view reads until hooks are in the record. */
+export function ticketPipelineViewFixture(definition: PipelineDefinition = PipelineDefinitionUtil.defaultDefinitionOf()): TicketPipelineView {
+  return { ...definition, hookPoints: HookPointStateUtil.byHookPoint(() => ({ pipelineVersion: null, hooks: [] })) };
+}
+
 /** The next task id is one past the highest row handed in, as a tracker that filed those rows itself would hold. */
 export function boardFixture(contents: {
   tasks?:                        Task[];
@@ -101,6 +109,8 @@ export function boardFixture(contents: {
   ticketDocuments?:              readonly TicketDocumentsFixture[];
   unreadableArtifactSessionIds?: readonly string[];
   ticketRecordReadings?:         ReadonlyMap<string, TicketRecordReading>;
+  hookPointHooks?:               HookPointHooks;
+  storedLogRecords?:             readonly LogRecord[];
 } = {}): BoardFixture {
   const tasks      = contents.tasks ?? [];
   const tickets    = contents.tickets ?? [];
@@ -127,6 +137,8 @@ export function boardFixture(contents: {
     ...(contents.constitutionSources === undefined ? {} : { constitutionSources: contents.constitutionSources }),
     artifactSessionRecords: (contents.ticketDocuments ?? []).map((fixture) => fixture.sessionRecord),
     ...(contents.unreadableArtifactSessionIds === undefined ? {} : { unreadableArtifactSessionIds: contents.unreadableArtifactSessionIds }),
+    ...(contents.hookPointHooks === undefined ? {} : { hookPointHooks: contents.hookPointHooks }),
+    ...(contents.storedLogRecords === undefined ? {} : { storedLogRecords: contents.storedLogRecords }),
     ticketRecordReadings:   new Map([
       ...(contents.ticketDocuments ?? []).map((fixture) => [fixture.sessionRecord.ticketNumber, fixture.ticketRecordReading] as const),
       ...(contents.ticketRecordReadings ?? new Map<string, TicketRecordReading>()),

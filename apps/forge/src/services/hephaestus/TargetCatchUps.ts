@@ -65,8 +65,8 @@ function targetCatchUpOf(context: JobLaunchContext, job: Readonly<Job>, pipeline
 }
 
 /**
- * The review ends `does-not-hold` and its ticket goes back `in-progress`, as a review whose claim did not hold: the builder's session is
- * resumed with the handover kept in the review's job folder, and the return counts in its handoff cycle, which parks the ticket past its resumes.
+ * The review ends `does-not-hold` and its ticket goes back `in-progress`: the builder's session is resumed with the catch-up kept in the
+ * review's job folder, and the return counts in its handoff cycle, which parks the ticket past its resumes.
  */
 function returnToBuilder(hold: HoldContext, job: Readonly<Job>, cause: string): void {
   const { board, at } = hold.change;

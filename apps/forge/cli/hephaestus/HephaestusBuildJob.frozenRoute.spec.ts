@@ -71,6 +71,9 @@ const CLOSED_FIELD_SHAPES: ReadonlySet<LogFieldShape> = new Set<LogFieldShape>([
   'track-kind',
   'optional-track-kind',
   'track-merge-kind',
+  'hook-point',
+  'hook-point-entry',
+  'hook-point-leaving',
 ]);
 
 /** The `text` fields whose values have a closed meaning, by `<kind>.<field>`. */

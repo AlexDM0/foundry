@@ -74,6 +74,25 @@ describe('a change to the board\'s gates', () => {
   });
 });
 
+describe('a ticket that enters a hook point while its stale green is gated again', () => {
+  test('waits there, neither queued again nor refused, and its gate run is not settled on it', async () => {
+    const current = createRecordedAirlocksHarness([{ id: '010', track: TRACK_KEY }]);
+    harness = current;
+    recordedGit.answerFrom(trackLandingAnswersOf(current));
+    current.board.addGate({ name: 'smoke', run: 'bun run smoke' }, HARNESS_AT, ['review', 'merge']);
+    current.settings.beforeGate = () => {
+      current.hookPointLists.set('after-the-review', ['hook-1']);
+      current.board.enterHookPoint('010', { hookPoint: 'after-the-review', entry: 'reviewed', handedOver: null }, HARNESS_AT);
+    };
+
+    await current.slots.sweep();
+
+    expect(current.board.hookPointOfTicket('010')).toMatchObject({ hookPoint: 'after-the-review', entry: 'reviewed' });
+    expect(current.board.ticketIsMergeQueued('010')).toBe(false);
+    expect(current.board.logRecordsSoFar().map((record) => record.kind)).not.toContain('gate-ran');
+  });
+});
+
 describe('a kind switch', () => {
   test('keeps the track\'s greens current: a proto-track runs the board\'s gates', () => {
     harness = createRecordedAirlocksHarness([{ id: '010', track: TRACK_KEY }]);

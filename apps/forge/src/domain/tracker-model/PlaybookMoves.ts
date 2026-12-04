@@ -13,6 +13,7 @@ import type { Ticket }                                                     from 
 import type { BoardRecords }                                               from './BoardRecords.ts';
 import type { Decisions }                                                  from './Decisions.ts';
 import { DOCUMENTS_HOLD_REASON, RECORD_HOLD_REASON, type DispatchQueries } from './DispatchQueries.ts';
+import type { HookPointMoves }                                             from './HookPointMoves.ts';
 import type { IncidentMoves }                                              from './IncidentMoves.ts';
 import type { Incidents }                                                  from './Incidents.ts';
 import type { JobControls }                                                from './JobControls.ts';
@@ -35,6 +36,7 @@ export interface PlaybookMovesInput {
   mergeQueueMarks: MergeQueueMarks;
   ticketSettings:  TicketSettings;
   trackerChanges:  TrackerChanges;
+  hookPointMoves:  HookPointMoves;
   /** The Board's end of a job, which also rebinds the job's open questions to its ticket. */
   endJob:          (jobId: string, ending: JobEnding, at: string) => Logged;
 }
@@ -98,14 +100,17 @@ export class PlaybookMoves {
     return {};
   }
 
-  /** The ticket as the Playbook reads it: its frontmatter and whether it is queued to land. */
+  /** The ticket as the Playbook reads it: its frontmatter, whether it is queued to land, and the hook point it waits at. */
   private playbookTicketOf(ticket: Readonly<Ticket>): PlaybookTicket {
     const derivedHold = ticket.frontmatter.hold === undefined ? this.derivedHoldOf(ticket) : {};
+    const { hookPoint, ...frontmatter } = ticket.frontmatter;
+    const waitsAt = hookPoint === undefined ? {} : { waitsAt: { hookPoint: hookPoint.hookPoint, hooksHavePassed: this.input.hookPointMoves.hooksHavePassed(frontmatter.id) }, };
     return {
-      ...ticket.frontmatter,
+      ...frontmatter,
       line:        this.input.records.lineOfTicket(ticket),
       ...derivedHold,
-      mergeQueued: this.input.mergeQueueMarks.ticketIsMergeQueued(ticket.frontmatter.id),
+      mergeQueued: this.input.mergeQueueMarks.ticketIsMergeQueued(frontmatter.id),
+      ...waitsAt,
     };
   }
 
@@ -159,6 +164,8 @@ export class PlaybookMoves {
         return [];
       case 'launch-document-agent':
         return this.input.jobRules.launchOrResumeDocumentAgent(step.ticketId, step.document, at).logged;
+      case 'leave-hook-point':
+        return this.input.hookPointMoves.leaveHookPoint(step.ticketId, at).logged;
       // Hephaestus acts on it in the same hold: the stored proposals and the worktree's tree are outside the board.
       case 'act-on-waiver-answer':
         return [];

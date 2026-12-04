@@ -9,6 +9,7 @@ import type { MergedTreeGate }                                        from '../.
 import type { GatePhase }                                             from '../../domain/tracker-model/@types/GatePhase.ts';
 import type { Board }                                                 from '../../domain/tracker-model/Board.ts';
 import { PARKED_HOLD_PREFIX }                                         from '../../domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts';
+import { HookPointStateUtil }                                         from '../../domain/tracker-model/utils/HookPointStateUtil.ts';
 import { GitProcess }                                                 from '../../lib/git/GitProcess.ts';
 import { RED_HANDOFF_RESUME_CALL_BUDGET }                             from '../../shared/constants/HephaestusLimits.ts';
 import { MergeRun }                                                   from '../lifecycle/MergeRun.ts';
@@ -95,7 +96,8 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
   function settleRegate(hold: AirlockHold, ticketId: string, target: string, treeId: string, gate: MergedTreeGate): void {
     const ticket = hold.board.tickets().find((candidate) => candidate.frontmatter.id === ticketId);
     const stillWaits = ticket?.frontmatter.status === 'in-review' && ticket.frontmatter.hold === undefined
-      && !hold.board.jobs().some((job) => job.ticketIds.includes(ticketId)) && branchTreeOf(ticketId) === treeId;
+      && !hold.board.jobs().some((job) => job.ticketIds.includes(ticketId)) && branchTreeOf(ticketId) === treeId
+      && !hold.board.ticketIsAtAHookPoint(ticketId);
     if (!stillWaits) return;
     recordStepRuns(hold, gate);
     if (gate.outcome !== 'setup-failed' && gate.outcome !== 'sandbox-unavailable') {
@@ -103,8 +105,10 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
     }
     hold.board.recordPipelineJudgedBy(ticketId, gate.outcome === 'passed' ? treeId : null, gate.stamp, hold.at);
     if (gate.outcome === 'passed') {
-      // A pipeline changed while the gates ran leaves this green not current: the ticket waits unqueued, and the next sweep gates it again.
-      if (hold.board.greenIsCurrent(ticketId, treeId, hold.board.greenPhaseOf(ticketId))) hold.board.queueTicketForMerge(ticketId, target, treeId, hold.at);
+      // It passes the hook point before Approve the code again, whose exit queues it. A pipeline changed while the gates ran leaves this
+      // green not current: the ticket waits unqueued, and the next sweep gates it again.
+      const hookPoint = HookPointStateUtil.hookPointBeforeApproveTheCode(hold.board.reviewIsSetFor(ticketId));
+      hold.board.enterHookPoint(ticketId, { hookPoint, entry: 'regated', handedOver: { commit: null, tree: treeId, target } }, hold.at);
       return;
     }
     if (gate.outcome === 'failed') {
@@ -142,9 +146,12 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
       const settled = await context.hold((hold) => {
         const branchTree = branchTreeOf(ticketId);
         const phase      = regatePhaseOf(hold.board, ticketId);
+        // A ticket that entered a hook point since the listing hold waits there: neither gated nor queued until it leaves.
+        if (hold.board.ticketIsAtAHookPoint(ticketId)) return { greenIsCurrent: true, changed: false, phase };
         if (!hold.board.greenIsCurrent(ticketId, branchTree, hold.board.greenPhaseOf(ticketId))) return { greenIsCurrent: false, changed: false, phase };
         if (hold.board.ticketIsMergeQueued(ticketId)) return { greenIsCurrent: true, changed: false, phase };
-        hold.board.queueTicketForMerge(ticketId, target, branchTree, hold.at);
+        const hookPoint = HookPointStateUtil.hookPointBeforeApproveTheCode(hold.board.reviewIsSetFor(ticketId));
+        hold.board.enterHookPoint(ticketId, { hookPoint, entry: 'requeued', handedOver: { commit: null, tree: branchTree, target } }, hold.at);
         return { greenIsCurrent: true, changed: true, phase };
       });
       moved = moved || settled.changed;

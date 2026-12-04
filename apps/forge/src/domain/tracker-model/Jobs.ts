@@ -12,6 +12,7 @@ import type {
   JobEnding,
   JobEventCursor,
   JobIntake,
+  JobKind,
   JobLaunch,
   JobMoveTarget,
   JobNotLaunched,
@@ -31,6 +32,7 @@ import type { HatchAppliedRecord, LogRecord, LogRecordFieldsOf }    from './@typ
 import type { QuestionOptionNotes }                                 from './@types/OptionConsequences.ts';
 import type { BoardRecords }                                        from './BoardRecords.ts';
 import { BoardRefusal }                                             from './BoardRefusal.ts';
+import type { HookPointMoves }                                      from './HookPointMoves.ts';
 import { Playbook }                                                 from './Playbook.ts';
 import type { TicketDocuments }                                     from './TicketDocuments.ts';
 import { LEGAL_SOURCE_STATES_FOR_JOB_MOVE, PROCESSLESS_JOB_STATES } from './constants/JobMoveLegality.ts';
@@ -57,6 +59,12 @@ export interface JobMoveOptions {
 }
 
 const FIRST_EVENT_SEQUENCE = 0;
+
+/** An effect reading reads a document for User and moves nothing of its ticket, so it may launch while the ticket waits at a hook point. */
+const JOB_KINDS_LAUNCHED_AT_A_HOOK_POINT: readonly JobKind[] = ['effect-reading'];
+
+/** The jobs of a phase: none of them runs while its ticket waits, as each enters the hook point only at its end. */
+const PHASE_JOB_KINDS: readonly JobKind[] = ['build', 'review', 'merge', 'merge-agent'];
 
 /** A job keeps the newest notes for this many question texts; an older one no question took is dropped. */
 const PENDING_OPTION_NOTES_PER_JOB = 8;
@@ -103,7 +111,11 @@ function isCrash(cause: InterruptionCause): boolean {
 }
 
 export class Jobs {
-  constructor(private readonly records: BoardRecords, private readonly ticketDocuments: TicketDocuments) {}
+  constructor(
+    private readonly records: BoardRecords,
+    private readonly ticketDocuments: TicketDocuments,
+    private readonly hookPointMoves: HookPointMoves,
+  ) {}
 
   /** In launch order. */
   jobs(): readonly Readonly<Job>[] {
@@ -115,6 +127,9 @@ export class Jobs {
   }
 
   launchJob(launch: JobLaunch, at: string): JobChanged {
+    if (!JOB_KINDS_LAUNCHED_AT_A_HOOK_POINT.includes(launch.kind)) {
+      for (const ticketId of launch.ticketIds) this.hookPointMoves.refuseAtAHookPoint(ticketId, 'launch-job');
+    }
     const job: Job = {
       id:                 this.takeNextJobId(),
       kind:               launch.kind,
@@ -155,6 +170,7 @@ export class Jobs {
   moveJob(jobId: string, targetState: SteppedJobState, at: string, options: JobMoveOptions = {}): JobChanged {
     const job = this.requireLiveJob(jobId);
     this.refuseIllegalMove(job, targetState);
+    if (targetState === 'running') this.refuseAPhaseJobAtAHookPoint(job.kind, job.ticketIds);
     const resumes = targetState === 'running' && isProcessless(job.state);
     job.state     = targetState;
     if (!resumes) return { job, logged: [] };
@@ -254,6 +270,7 @@ export class Jobs {
    * an older spec version than the one approved now is closed and a fresh one launches, since its session holds the older spec.
    */
   launchOrResumeDocumentAgent(ticketId: string, document: TicketDocumentKind, at: string): JobChanged {
+    this.hookPointMoves.refuseAtAHookPoint(ticketId, 'launch-job');
     const spec    = this.ticketDocuments.documentOf(ticketId, 'spec');
     const attempt = document === 'plan' && spec !== null ? TicketDocumentVersionUtil.approvedHeadNumberOf(spec) ?? 1 : 1;
     const waiting = DocumentAgentJobUtil.liveAgentOf(this.jobs(), ticketId, document);
@@ -462,6 +479,12 @@ export class Jobs {
 
   private logRecordsSoFar(): LogRecord[] {
     return [...this.records.storedLogRecords, ...this.records.loggedRecords];
+  }
+
+  /** A phase job of a waiting ticket never runs; a document agent's own turn and a hook's run may. */
+  private refuseAPhaseJobAtAHookPoint(kind: JobKind, ticketIds: readonly string[]): void {
+    if (!PHASE_JOB_KINDS.includes(kind)) return;
+    for (const ticketId of ticketIds) this.hookPointMoves.refuseAtAHookPoint(ticketId, 'run-job');
   }
 
   private refuseIllegalMove(job: Readonly<Job>, targetState: JobMoveTarget): void {

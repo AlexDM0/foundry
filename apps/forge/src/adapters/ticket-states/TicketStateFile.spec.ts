@@ -1,10 +1,14 @@
-/** A ticket's state read and written: a round trip in the writer's fixed key order, an optional key kept only when held, each problem. */
+/**
+ * A ticket's state read and written: a round trip in the writer's fixed key order, an optional key kept only when held, the hook point a
+ * waiting ticket carries in its own key order, and each problem.
+ */
 import { describe, expect, test } from 'bun:test';
 
-import type { Ticket }         from '../../domain/tracker-model/@types/Ticket.ts';
-import { ticketFixture }       from '../../testing/BoardFixtures.ts';
-import { TicketStateFile }     from './TicketStateFile.ts';
-import { TICKET_STATE_FORMAT } from './constants/TicketStateFormat.ts';
+import type { TicketAtHookPoint } from '../../domain/tracker-model/@types/HookPoint.ts';
+import type { Ticket }            from '../../domain/tracker-model/@types/Ticket.ts';
+import { ticketFixture }          from '../../testing/BoardFixtures.ts';
+import { TicketStateFile }        from './TicketStateFile.ts';
+import { TICKET_STATE_FORMAT }    from './constants/TicketStateFormat.ts';
 
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
 
@@ -32,6 +36,36 @@ describe('a ticket\'s state', () => {
     const withoutHold = { ...storedTicket(), frontmatter: { ...storedTicket().frontmatter } };
     delete withoutHold.frontmatter.hold;
     expect(Object.keys(JSON.parse(TicketStateFile.contentsOf(withoutHold)) as object)).toEqual([...TICKET_STATE_FORMAT.REQUIRED_KEYS]);
+  });
+});
+
+const WAITING_STATE: TicketAtHookPoint = {
+  hookPoint:       'after-the-build',
+  entry:           'built',
+  pipelineVersion: 2,
+  enteredAt:       '2026-12-02T09:00:00+01:00',
+  handedOver:      { commit: 'a'.repeat(40), tree: null, target: 'main' },
+};
+
+describe('a ticket\'s state at a hook point', () => {
+  test('reads back as written, the hook point last and in its own key order', () => {
+    const waiting = { ...storedTicket(), frontmatter: { ...storedTicket().frontmatter, hookPoint: { ...WAITING_STATE, handedOver: null } } };
+    const document = JSON.parse(TicketStateFile.contentsOf(waiting)) as Record<string, unknown>;
+    expect(Object.keys(document).at(-1)).toBe('hookPoint');
+    expect(Object.keys(document['hookPoint'] as object)).toEqual([...TICKET_STATE_FORMAT.HOOK_POINT_KEYS]);
+    expect(TicketStateFile.readingOfBytes(bytesOf(TicketStateFile.contentsOf(waiting)), '007')).toEqual({ verdict: 'read', ticket: waiting });
+  });
+
+  test('keeps the code handed over, a commit or tree the hold did not read stored as null', () => {
+    const waiting = { ...storedTicket(), frontmatter: { ...storedTicket().frontmatter, hookPoint: WAITING_STATE } };
+    expect(TicketStateFile.readingOfBytes(bytesOf(TicketStateFile.contentsOf(waiting)), '007')).toEqual({ verdict: 'read', ticket: waiting });
+  });
+
+  test('refuses a stored hook point it does not know, or whose code handed over names no target', () => {
+    expect(problemOf({ ...storedDocument(), hookPoint: { ...WAITING_STATE, hookPoint: 'after-the-lunch' } }))
+      .toMatchObject({ code: 'not-a-word-of', field: 'hookPoint.hookPoint' });
+    expect(problemOf({ ...storedDocument(), hookPoint: { ...WAITING_STATE, handedOver: { commit: null, tree: null } } }))
+      .toEqual({ code: 'missing', field: 'hookPoint.handedOver.target' });
   });
 });
 

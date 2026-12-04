@@ -34,6 +34,10 @@ export const TICKET_STATE_FORMAT = Object.freeze({
     'introducedBy',
     'foundInReview',
     'filedByJob',
+    'hookPoint',
   ],
-  FILE_EXTENSION: '.json',
+  /** The keys of a stored `hookPoint`, in the order the writer writes them; `handedOver` is `null` or the three keys after it. */
+  HOOK_POINT_KEYS:  ['hookPoint', 'entry', 'pipelineVersion', 'enteredAt', 'handedOver'],
+  HANDED_OVER_KEYS: ['commit', 'tree', 'target'],
+  FILE_EXTENSION:   '.json',
 } as const);

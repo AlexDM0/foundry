@@ -2,7 +2,6 @@
 import { readFileSync }         from 'node:fs';
 import { TicketAcceptanceUtil } from '../../adapters/tickets/utils/TicketAcceptanceUtil.ts';
 
-import { TICKET_STATUSES_USER_READIES }       from '../../domain/tracker-model/constants/Statuses.ts';
 import type { ControlCommandOf as CommandOf } from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                from '../../shared/@types/ControlContext.ts';
 import { filledTemplateOf }                   from '../../shared/FilledTemplate.ts';
@@ -71,7 +70,7 @@ function addTicket(command: CommandOf<'ticket-add'>, change: BoardTransaction) {
 /** Only User readies, a draft or a ticket in `ready-for-review`: no role the Bouncer admits relays `ticket ready`. */
 function readyTickets(command: CommandOf<'ticket-ready'>, change: BoardTransaction) {
   const ticketIds = command.ticketReferences.map((reference) => ticketIdOfReference(change, reference));
-  return change.board.readyDraftTickets(ticketIds, TicketAcceptanceUtil.readinessGapsOf, change.at, TICKET_STATUSES_USER_READIES);
+  return change.board.readyTicketsOfUser(ticketIds, TicketAcceptanceUtil.readinessGapsOf, change.at);
 }
 
 function editTicket(command: CommandOf<'ticket-edit'>, change: BoardTransaction) {
@@ -107,14 +106,18 @@ function setTicketLine(command: CommandOf<'ticket-track-set'>, change: BoardTran
   return { ...lineSet, tickets };
 }
 
+/** Abandoning ends the ticket, so a hook point it waits at is cleared first, with its record. */
 function abandonTicket(command: CommandOf<'ticket-abandon'>, change: BoardTransaction) {
-  return change.board.moveTicket(ticketIdOfReference(change, command.ticketReference), 'abandoned', {
+  const ticketId = ticketIdOfReference(change, command.ticketReference);
+  const cleared  = change.board.clearHookPoint(ticketId, { how: 'abandoned' }, change.at).logged;
+  const moved    = change.board.moveTicket(ticketId, 'abandoned', {
     checksLegality: true,
     ...(command.branch === undefined ? {} : { branch: command.branch }),
     ...(command.commit === undefined ? {} : { commit: command.commit }),
     ...(command.reason === undefined ? {} : { reason: command.reason }),
     ...(command.tokens === undefined ? {} : { tokens: command.tokens }),
   }, change.at);
+  return { ...moved, logged: [...cleared, ...moved.logged] };
 }
 
 /**
@@ -132,12 +135,16 @@ function deliverTicketByHand(command: CommandOf<'ticket-deliver-by-hand'>, chang
   if (liveJob !== undefined) throw new OperationRefusal('refused', {
     kind: 'ticket-has-live-job', ticketId, jobId: liveJob.id, state: liveJob.state
   });
-  return change.board.moveTicket(ticketId, 'delivered', {
+  const cleared = change.board.clearHookPoint(ticketId, { how: 'set-by-hand', status: 'delivered' }, change.at).logged;
+  const moved   = change.board.moveTicket(ticketId, 'delivered', {
     checksLegality: false,
     byHand:         true,
     ...(command.branch === undefined ? {} : { branch: command.branch }),
     ...(command.commit === undefined ? {} : { commit: command.commit }),
   }, change.at);
+  // Forge never saw the code land, so nothing is handed over; the command's commit stays on the move's record.
+  const entered = change.board.enterHookPoint(ticketId, { hookPoint: 'after-the-merge', entry: 'delivered-by-hand', handedOver: null }, change.at).logged;
+  return { ...moved, logged: [...cleared, ...moved.logged, ...entered] };
 }
 
 export const TICKET_CONTROLS = {

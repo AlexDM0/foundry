@@ -7,6 +7,7 @@ import type { Ticket }                      from './@types/Ticket.ts';
 import type { BoardRecords }                from './BoardRecords.ts';
 import { BoardRefusal }                     from './BoardRefusal.ts';
 import type { DispatchQueries }             from './DispatchQueries.ts';
+import type { HookPointMoves }              from './HookPointMoves.ts';
 import type { ReviewBars }                  from './ReviewBars.ts';
 import type { TicketMoves }                 from './TicketMoves.ts';
 import { TicketLineUtil }                   from './utils/TicketLineUtil.ts';
@@ -20,6 +21,7 @@ export class TicketClaims {
     private readonly ticketMoves: TicketMoves,
     private readonly reviewBars: ReviewBars,
     private readonly dispatchQueries: DispatchQueries,
+    private readonly hookPointMoves: HookPointMoves,
   ) {}
 
   /**
@@ -94,6 +96,7 @@ export class TicketClaims {
     const unsettledTicketIds = this.dispatchQueries.unsettledDependenciesOf(ticketId).filter((dependencyId) => !settledTicketIds.includes(dependencyId));
     if (unsettledTicketIds.length > 0) throw new BoardRefusal({ reason: 'claim-waits-on-dependencies', ticketId, unsettledTicketIds });
     if (ticket.frontmatter.hold !== undefined) throw new BoardRefusal({ reason: 'claim-of-a-held-ticket', ticketId });
+    this.hookPointMoves.refuseAtAHookPoint(ticketId, 'claim');
   }
 
   // An in-progress review bar is a reviewer at work, so a builder claiming the ticket would rebuild it in review.

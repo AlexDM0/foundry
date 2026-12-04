@@ -165,6 +165,21 @@
     "sentence": "{file}, line 1: fields.reason is {}, which is not one of stopped, handed-over"
   },
   {
+    "case": "the hook-point field hookPoint of hook-point-entered holds an empty object",
+    "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"hook-point-entered\",\"ticketId\":\"004\",\"fields\":{\"hookPoint\":{},\"entry\":\"built\",\"pipelineVersion\":1}}\n",
+    "sentence": "{file}, line 1: fields.hookPoint is {}, which is not one of after-the-spec-or-ticket-step, after-the-plan, after-the-ticket, after-the-build, after-the-review, after-approve-the-code, after-the-merge"
+  },
+  {
+    "case": "the hook-point-entry field entry of hook-point-entered holds an empty object",
+    "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"hook-point-entered\",\"ticketId\":\"004\",\"fields\":{\"hookPoint\":\"after-the-build\",\"entry\":{},\"pipelineVersion\":1}}\n",
+    "sentence": "{file}, line 1: fields.entry is {}, which is not one of submitted, readied-by-user, finder-abandoned, document-ready, committed, reopened, track-merge-filed, built, reviewed, regated, requeued, accepted, track-queued, released, delivered-by-hand"
+  },
+  {
+    "case": "the hook-point-leaving field how of hook-point-left holds an empty object",
+    "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"hook-point-left\",\"ticketId\":\"004\",\"fields\":{\"hookPoint\":\"after-the-build\",\"how\":{}}}\n",
+    "sentence": "{file}, line 1: fields.how is {}, which is not one of passed, abandoned, reopened, unreadied, moved-back, set-by-hand"
+  },
+  {
     "case": "the incident-default-cause field cause of incident-defaulted holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"incident-defaulted\",\"incidentId\":\"I2\",\"fields\":{\"move\":\"incident-escalate\",\"cause\":{}}}\n",
     "sentence": "{file}, line 1: fields.cause is {}, which is not one of turn-closed, turn-budget, no-assistant, assistant-off"

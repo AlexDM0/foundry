@@ -46,7 +46,9 @@ export type PlaybookStep =
   // A ticket a board slot would launch now, which waits because no machine-wide agent slot is free; it changes nothing.
   | { kind: 'await-machine-slot'; ticketId: string }
   // A ticket in the spec-then-plan route whose document needs its agent: a first write, an out-of-date plan, or a queued message.
-  | { kind: 'launch-document-agent'; ticketId: string; document: TicketDocumentKind };
+  | { kind: 'launch-document-agent'; ticketId: string; document: TicketDocumentKind }
+  // A ticket whose hooks at its hook point have passed leaves it, its exit's move made in the same change; it launches at the next pass.
+  | { kind: 'leave-hook-point'; ticketId: string; how: 'passed' };
 
 /** What Hephaestus saw outside the board, passed in as values so the policy reaches no git, process or file. */
 export interface PlaybookObservations {

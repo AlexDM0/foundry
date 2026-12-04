@@ -22,6 +22,7 @@ import type { TrackKind, TrackKindPendingCause, TrackMergeKind } from '../../dom
 import type { ViewRange }                                        from '../../domain/tracker-model/@types/TrackerProgress.ts';
 import { TokenCountUtil }                                        from '../../lib/token-count/TokenCountUtil.ts';
 import type { IdentifiedLogEntry, WordedLogEntry }               from '../../shared/@types/WordedLogEntry.ts';
+import { HookPointPhraseUtil }                                   from './HookPointPhraseUtil.ts';
 import type { MovedToStatus }                                    from './StatusWordingUtil.ts';
 import { StatusWordingUtil }                                     from './StatusWordingUtil.ts';
 import { TicketPhraseUtil }                                      from './TicketPhraseUtil.ts';
@@ -53,6 +54,12 @@ const TRACK_KIND_PENDING_CAUSE_TEXT: Readonly<Record<TrackKindPendingCause, stri
   'ticket-settled-by-hand': 'its ticket was settled by hand',
   'track-merged':           'the track merges to main',
 };
+
+function hookPointLeftTextOf(ticketId: string, left: LogRecordFieldsOf<'hook-point-left'>): string {
+  const status = left.status === undefined ? '' : ` to ${left.status}`;
+  const reason = left.reason === undefined || left.reason === '' ? '' : ` (${left.reason})`;
+  return `Ticket #${ticketId} left the hook point ${HookPointPhraseUtil.hookPointTextOf(left.hookPoint)}: ${HookPointPhraseUtil.leavingTextOf(left.how)}${status}${reason}`;
+}
 
 /** Why a ticket's record holds it, as the hold logged the record's verdict. */
 function unusableRecordTextOf(verdict: string): string {
@@ -217,6 +224,11 @@ function sentenceOf(record: LogRecordContent): string {
     case 'ticket-document-snapshot-touched':
       return `Job ${record.fields.jobId}, the agent of the ${record.fields.document} of #${record.ticketId}, changed its read-only snapshot `
         + `(${record.fields.checks.join(', ')}) and ended`;
+    case 'hook-point-entered':
+      return `Ticket #${record.ticketId} waits at the hook point ${HookPointPhraseUtil.hookPointTextOf(record.fields.hookPoint)}: `
+        + `${HookPointPhraseUtil.entryTextOf(record.fields.entry)}`;
+    case 'hook-point-left':
+      return hookPointLeftTextOf(record.ticketId, record.fields);
     case 'artifact-handed-over': {
       const storedText = record.fields.stored.length === 0 ? 'no new version' : record.fields.stored.join(', ');
       return `Job ${record.fields.jobId} handed over the files of the ${record.fields.rowId} step of #${record.ticketId}: ${storedText}`;

@@ -182,18 +182,19 @@ function settleReviewPass(request: ReviewPassRequest): ReviewPassOutcome {
       logged.push(...board.moveJob(job.id, 'awaiting-answer', at).logged);
       break;
     }
-    case 'merge-queued':
+    case 'merge-queued': {
       // With merge approval on for a main-line landing, the passing review waits in `merging-main`: the target merges in before User's Merge.
       if (board.mergeApprovalAppliesTo(job.target ?? request.mainLine, request.mainLine)) {
         logged.push(...board.moveJob(job.id, 'merging-main', at).logged);
         break;
       }
       logged.push(...board.endJob(job.id, { outcome: 'reviewed', commit: headCommit }, at).logged);
-      // A gate run that read a pipeline changed since leaves a green that is not current: the ticket waits unqueued for its next review.
-      if (board.greenIsCurrent(ticketId, request.headTree, board.greenPhaseOf(ticketId))) {
-        logged.push(...board.queueTicketForMerge(ticketId, job.target ?? '', request.headTree, at).logged);
-      }
+      // The queue is the exit of the hook point after the review. A gate run that read a pipeline changed since leaves a green that is not
+      // current: the ticket waits unqueued for its next review.
+      const handedOver = { commit: headCommit, tree: request.headTree, target: job.target ?? '' };
+      logged.push(...board.enterHookPoint(ticketId, { hookPoint: 'after-the-review', entry: 'reviewed', handedOver }, at).logged);
       break;
+    }
   }
   return {
     move, reworkedLines, headCommit, logged
@@ -235,7 +236,9 @@ function actOnWaiverAnswer(
     }, at);
   }
   logged.push(...board.endJob(job.id, { outcome: 'reviewed' }, at).logged);
-  if (board.greenIsCurrent(ticketId, headTree, board.greenPhaseOf(ticketId))) logged.push(...board.queueTicketForMerge(ticketId, job.target ?? '', headTree, at).logged);
+  // The answer's hold reads the tree alone, so the commit handed over is not known here.
+  const handedOver = { commit: null, tree: headTree, target: job.target ?? '' };
+  logged.push(...board.enterHookPoint(ticketId, { hookPoint: 'after-the-review', entry: 'reviewed', handedOver }, at).logged);
   return { verdict: 'acted', logged };
 }
 
