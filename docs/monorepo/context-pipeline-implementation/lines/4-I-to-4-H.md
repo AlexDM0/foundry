@@ -8,7 +8,8 @@ Paths are from `apps/forge/`. For files 4.H owns after 4.D.
    and `HookRuns.moveTicketPast` write the same two lists inline (`requireWaitingHook`). Read them from that constant, so
    the offer and the refusal keep one reference.
 2. **A Board query of a ticket's wait.** The board document reads a wait from what the Board already answers
-   (`ticketPipelineViewOf`, `hookOfRun`, `hookWaitsOf`, the forecast's `hook-run` steps) and the log
+   (`pipelineVersions` for the list the ticket entered with, `hookOfRun`, `hookWaitsOf`, the forecast's `hook-run`
+   steps) and the log
    (`TicketHookPointViewUtil.hookPointViewOf`, called by `src/services/hephaestus/BoardDocumentAssembly.ts`). Where 4.H
    changes how a hook stands (a re-gate while the ticket waits), keep the forecast's `hook-run` steps the hooks still to
    pass and `hookWaitsOf` the hook that stops the ticket, or move the view behind a `Board` method and hand that line on.

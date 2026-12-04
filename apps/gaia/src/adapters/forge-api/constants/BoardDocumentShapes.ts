@@ -354,7 +354,6 @@ const TICKET_TRACK_PROPOSAL_SHAPE = {
   reason:  OPTIONAL_TEXT,
 } as const satisfies ShapeOf<BoardTicketTrackProposalDocument>;
 
-
 const HOOK_RUN_SHAPE = {
   jobId:      'text',
   launchedAt: 'text',

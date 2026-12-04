@@ -21,6 +21,7 @@ import type { Decision }                                                        
 import type { LogRecord }                                                        from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Board }                                                            from '../../domain/tracker-model/Board.ts';
 import type { HookWait }                                                         from '../../domain/tracker-model/HookRuns.ts';
+import { HookPointStateUtil }                                                    from '../../domain/tracker-model/utils/HookPointStateUtil.ts';
 import type { MergeForecast }                                                    from '../../domain/tracker-model/utils/MergeQueueUtil.ts';
 import { TicketHookPointViewUtil }                                               from '../../domain/tracker-model/utils/TicketHookPointViewUtil.ts';
 import type { PageTicket }                                                       from '../../shared/@types/PagePayload.ts';
@@ -38,7 +39,7 @@ export interface BoardDocumentSource {
   board:            Pick<
     Board,
     | 'ticketOffersOf' | 'jobOffersOf' | 'editedDocumentsOf' | 'pipelineOfTicket' | 'ticketDocuments' | 'ticketLineOf' | 'trackEpics' | 'trackCommandRefusalOf'
-    | 'hookWaitsOf' | 'hookOfRun' | 'ticketPipelineViewOf'
+    | 'hookWaitsOf' | 'hookOfRun' | 'pipelineVersions'
   >;
   logRecords:       readonly LogRecord[];
   /** What git tells of each track's branch, read outside the hold by the reader of the board state. */
@@ -87,7 +88,8 @@ function hookPointOf(source: BoardDocumentSource, hookWaits: readonly HookWait[]
   const { state, board } = source;
   const waitState = ticket.hookPoint;
   if (waitState === undefined) return null;
-  const hooks = board.ticketPipelineViewOf(ticket.id).hookPoints[waitState.hookPoint].hooks
+  const enteredVersion = board.pipelineVersions().find((version) => version.versionNumber === waitState.pipelineVersion) ?? null;
+  const hooks = HookPointStateUtil.hooksAtHookPointOf(enteredVersion, waitState.hookPoint)
     .flatMap((hookId) => board.hookOfRun({ ticketIds: [ticket.id], hookId }) ?? []);
   return BoardJobMappingUtil.ticketHookPointOf(TicketHookPointViewUtil.hookPointViewOf({
     ticketId:      ticket.id,

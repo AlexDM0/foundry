@@ -6,6 +6,9 @@ import { describe, expect, test } from 'bun:test';
 
 import { BoardReadingMappingUtil }                                                                    from '../../adapters/board-document/utils/BoardReadingMappingUtil.ts';
 import { PipelineRecordMappingUtil }                                                                  from '../../adapters/board-document/utils/PipelineRecordMappingUtil.ts';
+import type { Hook, HookId, PipelineVersionRecord }                                                   from '../../domain/tracker-model/@types/Pipeline.ts';
+import { PipelineDefinitionUtil }                                                                     from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { pipelineVersionFixture }                                                                     from '../../testing/BoardFixtures.ts';
 import { BoardDocumentAssembly }                                                                      from './BoardDocumentAssembly.ts';
 import { BOARD_STATE_FIXTURE_APPLIED_VERSION, BOARD_STATE_FIXTURE_DRAFT, boardDocumentSourceFixture } from './testing/BoardStateFixture.ts';
 
@@ -47,6 +50,18 @@ function sharedLeavesOf(document: unknown, state: unknown, documentPath: readonl
   }
   const { found, value } = stateValueAt(state, statePath);
   return found ? [{ path: documentPath.join('.'), documentValue: document, stateValue: value }] : [];
+}
+
+function scriptHookOf(hookId: HookId): Hook {
+  const fields = PipelineDefinitionUtil.newHookFieldsOf('script', `Example script ${hookId}`);
+  if (fields.workDoneBy !== 'script') throw new Error('a new script hook is done by a script');
+  return { hookId, ...fields, command: 'scripts/example-check.sh' };
+}
+
+function versionWithBuildHooks(versionNumber: number, hookIds: readonly HookId[]): PipelineVersionRecord {
+  const version = pipelineVersionFixture({ versionNumber });
+  version.definition.hookPoints['after-the-build'] = hookIds.map(scriptHookOf);
+  return version;
 }
 
 describe('BoardDocumentAssembly.boardDocumentOf', () => {
@@ -138,6 +153,30 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
     expect(waiting.attention.filter((entry) => entry.kind === 'hook-wait').map((entry) => [entry.key, entry.target]))
       .toEqual([[`hook-wait:${ticketId}`, { subject: 'ticket', id: ticketId }]]);
     expect(waiting.page.tickets.filter((ticket) => Object.hasOwn(ticket, 'hookPoint'))).toEqual([]);
+  });
+
+  test('lists a waiting ticket\'s hooks from the version it entered with, not from a version applied since', () => {
+    const entered = versionWithBuildHooks(1, ['hook-1', 'hook-2']);
+    const appliedSince = versionWithBuildHooks(2, ['hook-3']);
+    const [firstTicket, ...otherTickets] = source.state.page.tickets;
+    if (firstTicket === undefined) throw new Error('the scratch board holds a ticket');
+    const waitingTicket = {
+      ...firstTicket,
+      hookPoint: {
+        hookPoint: 'after-the-build', entry: 'built', pipelineVersion: entered.versionNumber, enteredAt: '2026-11-19T10:00:00+01:00', handedOver: null
+      },
+    } as const;
+    const board: typeof source.board = Object.assign(Object.create(source.board) as typeof source.board, {
+      hookWaitsOf:      () => [],
+      pipelineVersions: () => [entered, appliedSince],
+      hookOfRun:        ({ hookId }: { hookId?: string }) => entered.definition.hookPoints['after-the-build'].find((hook) => hook.hookId === hookId) ?? null,
+    });
+    const page = { ...source.state.page, tickets: [waitingTicket, ...otherTickets] };
+    const waiting = BoardDocumentAssembly.boardDocumentOf({ ...source, board, state: { ...source.state, page } });
+    const hookPoint = waiting.page.tickets.find((ticket) => ticket.id === firstTicket.id)?.hookPoint;
+    expect([hookPoint?.hookPoint, hookPoint?.pipelineVersion, hookPoint?.hooks.map((hook) => [hook.hook.hookId, hook.standing])]).toEqual([
+      'after-the-build', entered.versionNumber, [['hook-1', 'due'], ['hook-2', 'due']],
+    ]);
   });
 
   test('dates today\'s figures by the reading\'s clock', () => {
