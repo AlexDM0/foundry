@@ -11,13 +11,13 @@ before a package changes it.
 
 ## Next
 
-Stage 3 is closed on 4 December: 3.A's note, S2-I and S3-B are merged; `bun run verify` is green, 19 of 19, and
-`verify:integration` green (871 pass, 1 skip) with no fix. What the stage left, each with its owner, is in
-[`stage-3-leftovers.md`](stage-3-leftovers.md). Stage 4 is cut on 4 December into ten packages as a dependency graph,
-[`cut-stage-4.md`](cut-stage-4.md): 4.A, 4.B and 4.C start at once; 4.E follows 4.C and 4.F follows 4.A; 4.D follows
-4.A, 4.B and 4.C and owns the stage's end to end; 4.G follows 4.F; 4.H follows 4.D and 4.E; 4.I follows 4.D and 4.F;
-4.J follows 4.G and 4.I. Decision [183] is 4.E's. The workflow `workflows/context-pipeline-stages.js` runs it as
-[`continuation.md`](continuation.md) section 5 says. The state, User's standing instructions and the review loop are in
+Stage 4 is closed on 5 December: its ten packages are merged on the run's branch in the order of the cut's graph, the
+last 4.J (`689782ed0`); `bun run verify` is green, 19 of 19, and `verify:integration` green (872 pass, 1 skip) after one fix of the
+crash matrix's twin on 4.H's branch. What the stage
+left, each with its owner, is in [`stage-4-leftovers.md`](stage-4-leftovers.md); its first item, the agent hook in the
+end to end, waits for a git recording and is 9.C's unless the workflow schedules a recording step sooner. Stage 5,
+approvals and sign-offs, is cut next as `cut-stage-5.md`, as stage 4 was; 5.G, 5.H and 5.D wait for the owner's
+questions their status lines name. The state, User's standing instructions and the review loop are in
 [`continuation.md`](continuation.md).
 
 ## Status
@@ -263,7 +263,7 @@ D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
   [`lines/4-A-to-4-F.md`](lines/4-A-to-4-F.md) and [`lines/4-A-unowned.md`](lines/4-A-unowned.md). Took
   `lines/3-B-to-4-A.md` and `lines/1-B-to-spine.md`. Open: the stage 3 interleavings specs still read the list
   `HookPointWorld.ts` hands in, not a version's (`lines/4-A-to-4-D.md` item 9). Review: [`reviews/4-A.md`](reviews/4-A.md).
-- 4.B A script hook: built on `claude/forge-context-pipeline-eb2941-4-B`, cut from C4; not merged yet. A run of a script
+- 4.B A script hook: built on `claude/forge-context-pipeline-eb2941-4-B`, cut from C4. A run of a script
   hook as a line child of Talos from its own launch request (`ScriptHookLines.ts`): the program and every word with a
   `/` from the main line, a bare or absolute program from the machine; its Reads through `readFilesForRun` as read-only
   copies whose paths follow its arguments; its secrets in `environmentFromTalos` for a hook that reads no code, checked
