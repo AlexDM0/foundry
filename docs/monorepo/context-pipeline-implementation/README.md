@@ -11,11 +11,12 @@ before a package changes it.
 
 ## Next
 
-Stage 3 is running from its cut, [`cut-stage-3.md`](cut-stage-3.md), brought up to date on 4 December for decision
-183 (4.E's, not stage 3's) and as a dependency graph: 2.I depends on nothing and goes on from its branch (five commits,
-the last `bb4a4310b`), checking each item of its "Done when" and finishing what is missing; 3.B depends on 2.I and is
-cut from S2-I once 2.I is merged. At the stage's end `bun run verify` and `verify:integration` run unasked. The state,
-User's standing instructions and the review loop are in [`continuation.md`](continuation.md).
+Stage 3 is closed on 4 December: 3.A's note, S2-I and S3-B are merged; `bun run verify` is green, 19 of 19, and
+`verify:integration` green (871 pass, 1 skip) with no fix. What the stage left, each with its owner, is in
+[`stage-3-leftovers.md`](stage-3-leftovers.md). Stage 4 is next, from its cut as a dependency graph, run by
+`workflows/context-pipeline-stages.js` as [`continuation.md`](continuation.md) section 5 says; its cut takes the lines
+3.B left to 4.A, 4.D, 4.E and 4.F. The state, User's standing instructions and the review loop are in
+[`continuation.md`](continuation.md).
 
 ## Status
 
@@ -232,7 +233,7 @@ The cut of stage 3 into packages, with their worktrees, files, lines and merge o
   merged from the design-ahead branch at `d0578e6bb`; not run again. Its readings are in
   [`run-readings.md`](run-readings.md), "3.A".
 - 3.B The state on every path, with empty lists: built on `claude/forge-context-pipeline-eb2941-3-B`, cut from S2-I,
-  ready to merge as S3-B. A ticket's optional `hookPoint` in its state; `HookPointMoves.ts` with the entry, the leave,
+  merged as S3-B (`22153cd99`). A ticket's optional `hookPoint` in its state; `HookPointMoves.ts` with the entry, the leave,
   the clear and the queue's exit with the track's entry, every path of 3A sections 3 and 6 entering where its step ends;
   `ticket-at-a-hook-point` at the five choke points and in `claimTickets`; the Playbook's `leave-hook-point`, passing
   over a held ticket [182]; `hook-point-entered` and `hook-point-left`; the position and the pipeline view's lists; the
@@ -241,6 +242,8 @@ The cut of stage 3 into packages, with their worktrees, files, lines and merge o
   runs; `bun run verify` green, `verify:integration` green (871 pass, 1 skip). Readings in
   [`run-readings.md`](run-readings.md), "3.B"; lines to 4.A, 4.D, 4.E and 4.F and unowned files in
   [`lines/3-B-unowned.md`](lines/3-B-unowned.md). Took `lines/2-I-to-3-B.md` and `lines/1-B-to-spine.md`.
+- The close: `verify` green, 19 of 19; `verify:integration` green with no fix (871 pass, 1 skip); what is left is in
+  [`stage-3-leftovers.md`](stage-3-leftovers.md).
 
 ### Stage 4. Hooks done by a script and by an agent
 
