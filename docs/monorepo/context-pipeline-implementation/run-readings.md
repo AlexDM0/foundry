@@ -1550,4 +1550,9 @@ here: the package, the question, the options, the reading built, and why.
   keys and kinds only add, and the page and the server ship together, as 4.F and 4.9 read it.
 - **The route recording.** `cli__hephaestus__routes` was recorded again and holds no answer that moved, so it is not
   changed.
-
+- **The standing of a hook of a ticket forecast for none** (review 4.I-D1). Options: read every hook as passed where the
+  forecast names none (as built first); read it from the log of the present wait; wait for a Board query. Built: the
+  log of the present wait, by `HookRunUtil.standingOf` with no `readsVersion`, with the Board's wait for the hook that
+  stops the ticket. Why: a ticket at the hook point after its spec or plan is a draft or ready for review and has no
+  forecast, so the first reading served each of its hooks as passed with no offer, also the one that could not run; the
+  Board's own query is 4.H's (`lines/4-I-to-4-H.md` item 3).

@@ -1,6 +1,6 @@
 /**
- * A ticket's wait at a hook point as a view shows it, read from what the Board already answers: the hooks still to pass from the
- * ticket's forecast, the hook that stops it from its wait on User, and each hook's runs and User's moves from the log since the wait began.
+ * A ticket's wait at a hook point as a view shows it, read from what the Board answers: the hooks still to pass from its forecast or,
+ * with none, the log; the hook that stops it from its wait on User; each hook's runs and User's moves from the log since the wait began.
  * Pure, so every reader of one state answers the same.
  */
 import type { TicketAtHookPoint }  from '../@types/HookPoint.ts';
@@ -16,13 +16,14 @@ import type {
 } from '../@types/TicketHookPointView.ts';
 import type { HookMoveByHand } from '../BoardRefusal.ts';
 import type { HookWait }       from '../HookRuns.ts';
+import { HookRunUtil }         from './HookRunUtil.ts';
 
 export interface TicketHookPointFacts {
   ticketId:      string;
   state:         Readonly<TicketAtHookPoint>;
   /** The hooks of the list the ticket entered with, in run order. */
   hooks:         readonly Readonly<Hook>[];
-  /** The ticket's forecast, whose `hook-run` steps are the hooks still to pass with their live runs. */
+  /** The ticket's forecast, whose `hook-run` steps are the hooks still to pass with their live runs; empty for a ticket forecast for none. */
   forecastSteps: readonly TicketForecastStep[];
   /** The ticket's wait on User at a hook; `null` while none stops it. */
   wait:          Readonly<HookWait> | null;
@@ -38,16 +39,35 @@ const STANDINGS_OF_MOVE: Readonly<Record<HookMoveByHand, readonly TicketHookStan
 const MOVES_BY_HAND: readonly HookMoveByHand[] = ['run-again', 'move-past'];
 
 /** The first hook still to pass stands as its wait on User or its live run says; the later ones are due. */
-function standingOf(hookId: HookId, facts: TicketHookPointFacts): Pick<TicketHookView, 'standing' | 'cause' | 'findings'> {
-  const pending = facts.forecastSteps.flatMap((step) => (step.kind === 'hook-run' ? [step] : []));
-  const index = pending.findIndex((step) => step.hookId === hookId);
-  if (index === -1) return { standing: 'passed', cause: null, findings: [] };
-  if (index === 0 && facts.wait?.hookId === hookId) {
+function standingOf(hook: Readonly<Hook>, facts: TicketHookPointFacts): Pick<TicketHookView, 'standing' | 'cause' | 'findings'> {
+  if (facts.wait?.hookId === hook.hookId) {
     return facts.wait.waitsFor === 'could-not-run'
       ? { standing: 'could-not-run', cause: facts.wait.cause, findings: [] }
       : { standing: 'said-no', cause: null, findings: [...facts.wait.findings] };
   }
-  return { standing: pending[index]?.jobId === null ? 'due' : 'running', cause: null, findings: [] };
+  if (!facts.forecastSteps.some((step) => step.kind === 'at-hook-point')) return loggedStandingOf(hook, facts);
+  const pending = facts.forecastSteps.flatMap((step) => (step.kind === 'hook-run' ? [step] : []));
+  const pendingStep = pending.find((step) => step.hookId === hook.hookId);
+  if (pendingStep === undefined) return { standing: 'passed', cause: null, findings: [] };
+  return { standing: pendingStep.jobId === null ? 'due' : 'running', cause: null, findings: [] };
+}
+
+/**
+ * A ticket forecast for none (one being written, approved or merged) stands as the log of its present wait says, by the Board's own rule;
+ * a hook that passed at an earlier wait on the same version reads due here.
+ */
+function loggedStandingOf(hook: Readonly<Hook>, facts: TicketHookPointFacts): Pick<TicketHookView, 'standing' | 'cause' | 'findings'> {
+  const logged = HookRunUtil.standingOf({
+    ticketId: facts.ticketId, hook, hookPoint: facts.state.hookPoint, readsVersion: null, logRecords: facts.logRecords
+  });
+  switch (logged.standing) {
+    case 'said-no':
+      return { standing: 'said-no', cause: null, findings: [...logged.findings] };
+    case 'could-not-run':
+      return { standing: 'could-not-run', cause: logged.cause, findings: [] };
+    default:
+      return { standing: logged.standing, cause: null, findings: [] };
+  }
 }
 
 function outcomeOf(ended: Extract<LogRecord, { kind: 'job-ended' }> | undefined): TicketHookRun['outcome'] {
@@ -96,7 +116,7 @@ function hookPointViewOf(facts: TicketHookPointFacts): TicketHookPointView {
     enteredAt:       facts.state.enteredAt,
     pipelineVersion: facts.state.pipelineVersion,
     hooks:           facts.hooks.map((hook): TicketHookView => {
-      const standing = standingOf(hook.hookId, facts);
+      const standing = standingOf(hook, facts);
       return {
         hook,
         ...standing,

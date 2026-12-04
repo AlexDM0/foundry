@@ -12,3 +12,10 @@ Paths are from `apps/forge/`. For files 4.H owns after 4.D.
    (`TicketHookPointViewUtil.hookPointViewOf`, called by `src/services/hephaestus/BoardDocumentAssembly.ts`). Where 4.H
    changes how a hook stands (a re-gate while the ticket waits), keep the forecast's `hook-run` steps the hooks still to
    pass and `hookWaitsOf` the hook that stops the ticket, or move the view behind a `Board` method and hand that line on.
+3. **A Board query of each hook's standing at a ticket's wait** (review 4.I-D1). The forecast holds `hook-run` steps only
+   for a committed, in-progress or in-review ticket (`TicketForecasts.FORECAST_TICKET_STATUSES`), so a ticket waiting
+   after its spec, its plan, Approve the code or the merge has none. For such a ticket `TicketHookPointViewUtil` reads each
+   hook's standing from the log of the present wait (`HookRunUtil.standingOf` with no `readsVersion`), so a hook that
+   passed at an earlier wait on the same version reads due there. Expose `Board.hookRunStandingsOf(ticketId)` (each hook
+   of the wait with `hookRunStandingOf`, as `HookPointMoves.pendingHooksOf` reads it) and hand the line back, so the view
+   reads one rule for every ticket.
