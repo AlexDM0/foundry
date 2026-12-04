@@ -1177,3 +1177,47 @@ here: the package, the question, the options, the reading built, and why.
   log free of empty passes; the place already decides a file's standing, so the two read the same flow. A ticket in
   review stands at its reviewer's row while it waits in the queue, so the hook points around Approve the code read as
   ahead there (`lines/3-B-to-4-F.md`).
+
+## The cut of stage 4
+
+- **Where [183] is built.** Options: in 4.E with "May change the code", after 4.C and 4.D, as the handoff orders it;
+  in a package of its own beside 4.D. Built: 4.E keeps [183] and is cut after 4.C only; "May change the code" is a new
+  package, 4.H, after 4.D and 4.E. Why: [183] reaches every code agent's launch, which exists today, and needs 4.C's
+  files, not 4.D's; split, it runs beside 4.D, and 4.H is no later than the handoff's 4.E.
+- **4.E beside 4.C or after it.** Options: beside, each owning part of the launch files; after. Built: after. Why: both
+  change `HephaestusWording.ts`, `HephaestusForeground.ts` with `DrivePassRequest.ts`, `ReportSchemas.ts` and the
+  Customs files (an agent hook adds a launch, a report and a Customs column; [183] changes the gates of each), and two
+  owners of one file at once are against the cut's rules. After 4.C it runs beside 4.D and costs nothing on the
+  longest chain.
+- **The contract and Gaia in two halves.** Options: one 4.F and one 4.G after 4.D, as the handoff says; the record's
+  hooks (4.F, 4.G) after 4.A and the ticket's hook runs (4.I, 4.J) after 4.D. Built: the halves. Why: the record's half
+  needs nothing of 4.D, so edit mode, the largest Gaia work, builds while 4.D does.
+- **4.D whole.** Options: a domain part after 4.A and a drive part after 4.B, 4.C and it; one package after the three.
+  Built: one. Why: the drive part needs every member of the domain part, so the split adds a link to the longest chain
+  while 4.A takes about as long as 4.B and 4.C.
+- **A script hook's run is a job.** Options: a job of its own kind, outside the agent slots, as an effect reading is; a
+  run record of its own, as a merged tree's gate run is. Built: a job, `script-hook`, beside the agent hook's
+  `agent-hook`, both added by 4.C in every file that branches on the job kind; 4.B builds the line, and 4.D joins the
+  job to the line. Why: a restart finds a run in flight in `progress.json` with the other jobs; the job's id is the
+  run's identity [34]; the job's records already reach the activity; and one owner adds both kinds to the same files.
+- **The move past a hook by hand.** Options: 4.D, as the handoff's 4.D, 4.F and 4.G say; 5.C, as 3A section 8 says.
+  Built: 4.D, with its command and its record of who and why; 5.C adds the move past an approval and shows every move by
+  hand on the ticket. Why: the handoff is the plan of the run and a note is corrected to it; [29] lets a ticket whose
+  hook could not run wait only until it is run again or moved past, so stage 4 needs both.
+- **An agent hook's instructions in stage 4.** Options: offer "Write" in edit mode now; read the instructions as a
+  board document committed under `forge/agents/<name>.md` on the main line, with "Write" from 6.F. Built: the second;
+  4.A's refusal [178] reads the main line through 2.C's reading of the board's documents, 4.G shows the refusal's
+  sentence at the hook's row without "Write", and the end to end spec commits the hook's instructions itself. Why: the
+  board's documents in the draft are 6.D's and their editor 6.F's, and a dialog offers no control that nothing runs yet.
+- **A hook done by User in stage 4.** Options: in 4.A's record now; in 5.A. Built: 5.A; 4.G draws PD25's frame only.
+  Why: a type is built in the stage that runs it (handoff section 7), and the sign-off runs in stage 5 [51], [180].
+- **The install raise of stage 4.** Options: 4.D, as the handoff's table says; 4.E. Built: 4.E, once, to 55, then 4.H.
+  Why: the briefs' gate placeholders are the one installed change of the stage; a hook's instructions are the board's
+  own document, and a new command makes no installed file wrong.
+- **The rule file among packages that run side by side.** Options: an owner per group, with the others' lines; each
+  package editing its own sentences. Built: 4.D, then 4.H, own `.claude/rules/forge.md`, `docs/cli.md` and the
+  refusals' reference; the others add beside, change no behaviour a sentence states, and hand their new sentences. Why:
+  one owner per file at a time, and no rule is untrue at any merge.
+- **The verbs that run a hook again and move a ticket past one.** Options: under `hook`; under `ticket`. Built: under
+  `ticket`. Why: `forge hook` is Claude Code's entry (`hook session-start`, `hook bash-domains`) and exits 0 whatever
+  happens.

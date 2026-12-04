@@ -13,9 +13,11 @@ before a package changes it.
 
 Stage 3 is closed on 4 December: 3.A's note, S2-I and S3-B are merged; `bun run verify` is green, 19 of 19, and
 `verify:integration` green (871 pass, 1 skip) with no fix. What the stage left, each with its owner, is in
-[`stage-3-leftovers.md`](stage-3-leftovers.md). Stage 4 is next, from its cut as a dependency graph, run by
-`workflows/context-pipeline-stages.js` as [`continuation.md`](continuation.md) section 5 says; its cut takes the lines
-3.B left to 4.A, 4.D, 4.E and 4.F. The state, User's standing instructions and the review loop are in
+[`stage-3-leftovers.md`](stage-3-leftovers.md). Stage 4 is cut on 4 December into ten packages as a dependency graph,
+[`cut-stage-4.md`](cut-stage-4.md): 4.A, 4.B and 4.C start at once; 4.E follows 4.C and 4.F follows 4.A; 4.D follows
+4.A, 4.B and 4.C and owns the stage's end to end; 4.G follows 4.F; 4.H follows 4.D and 4.E; 4.I follows 4.D and 4.F;
+4.J follows 4.G and 4.I. Decision [183] is 4.E's. The workflow `workflows/context-pipeline-stages.js` runs it as
+[`continuation.md`](continuation.md) section 5 says. The state, User's standing instructions and the review loop are in
 [`continuation.md`](continuation.md).
 
 ## Status
@@ -247,13 +249,20 @@ The cut of stage 3 into packages, with their worktrees, files, lines and merge o
 
 ### Stage 4. Hooks done by a script and by an agent
 
-- 4.A Hooks in the record: waits for D15.
-- 4.B A script hook: open.
-- 4.C An agent hook: open.
-- 4.D Outcomes and counts: waits for D3, D5, D15.
-- 4.E "May change the code": waits for D7 and B2.
-- 4.F Contract and Gaia's server: open.
-- 4.G Gaia, hooks in edit mode: waits for A2.
+The cut of stage 4 into packages, with their worktrees, files, lines and dependencies, is
+[`cut-stage-4.md`](cut-stage-4.md); the owners of stage 3's leftovers are in its section 6. The owner's questions D3,
+D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
+
+- 4.A Hooks in the record: open; depends on nothing.
+- 4.B A script hook: open; depends on nothing.
+- 4.C An agent hook: open; depends on nothing.
+- 4.D Outcomes and counts, and the stage's end to end: open; waits for 4.A, 4.B and 4.C.
+- 4.E The gates as each code agent's definition of done (decision 183): open; waits for 4.C.
+- 4.F Contract and Gaia's server, hooks in the record: open; waits for 4.A.
+- 4.G Gaia, hooks in edit mode: open; waits for 4.F.
+- 4.H "May change the code": open; waits for 4.D and 4.E.
+- 4.I Contract and Gaia's server, hook runs and the wait: open; waits for 4.D and 4.F.
+- 4.J Gaia, a ticket's hooks and a hook that could not run: open; waits for 4.G and 4.I.
 
 ### Stage 5. Approvals and sign-offs
 
