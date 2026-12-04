@@ -110,6 +110,7 @@ export function boardFixture(contents: {
   unreadableArtifactSessionIds?: readonly string[];
   ticketRecordReadings?:         ReadonlyMap<string, TicketRecordReading>;
   hookPointHooks?:               HookPointHooks;
+  storedLogRecords?:             readonly LogRecord[];
 } = {}): BoardFixture {
   const tasks      = contents.tasks ?? [];
   const tickets    = contents.tickets ?? [];
@@ -137,6 +138,7 @@ export function boardFixture(contents: {
     artifactSessionRecords: (contents.ticketDocuments ?? []).map((fixture) => fixture.sessionRecord),
     ...(contents.unreadableArtifactSessionIds === undefined ? {} : { unreadableArtifactSessionIds: contents.unreadableArtifactSessionIds }),
     ...(contents.hookPointHooks === undefined ? {} : { hookPointHooks: contents.hookPointHooks }),
+    ...(contents.storedLogRecords === undefined ? {} : { storedLogRecords: contents.storedLogRecords }),
     ticketRecordReadings:   new Map([
       ...(contents.ticketDocuments ?? []).map((fixture) => [fixture.sessionRecord.ticketNumber, fixture.ticketRecordReading] as const),
       ...(contents.ticketRecordReadings ?? new Map<string, TicketRecordReading>()),

@@ -6,6 +6,7 @@ import type { BoardFixture }                    from '../../../testing/BoardFixt
 import { boardFixture }                         from '../../../testing/BoardFixtures.ts';
 import type { Epic }                            from '../@types/Epic.ts';
 import type { HookPointName }                   from '../@types/HookPoint.ts';
+import type { LogRecord }                       from '../@types/LogRecord.ts';
 import type { HookId, Pipeline }                from '../@types/Pipeline.ts';
 import type { DecisionWording, PlaybookStep }   from '../@types/PlaybookStep.ts';
 import type { Task }                            from '../@types/Task.ts';
@@ -33,17 +34,23 @@ export interface HookPointWorldOptions {
   epics?:                Epic[];
   reviewIsOn?:           boolean;
   mergeApprovalIsOn?:    boolean;
+  /** Absent is on, as a pipeline that names no ticket approval has it. */
+  ticketReviewIsOn?:     boolean;
+  /** Absent is on, as a pipeline that names no spec approval has it. */
+  specReviewIsOn?:       boolean;
   ticketWriting?:        Pipeline['ticketWriting'];
   lists?:                Partial<Record<HookPointName, HookId[]>>;
   ticketRecordReadings?: ReadonlyMap<string, TicketRecordReading>;
+  /** The log as an earlier hold stored it. */
+  storedLogRecords?:     readonly LogRecord[];
 }
 
 /** The pipeline a world runs: no gates, the review phase and merge approval as asked. */
-export function hookPointPipelineOf(options: Pick<HookPointWorldOptions, 'reviewIsOn' | 'mergeApprovalIsOn' | 'ticketWriting'>): Pipeline {
+export function hookPointPipelineOf(options: Pick<HookPointWorldOptions, 'reviewIsOn' | 'mergeApprovalIsOn' | 'ticketReviewIsOn' | 'specReviewIsOn' | 'ticketWriting'>): Pipeline {
   return {
     ...PipelineUtil.minimalPipelineOf(),
     ...(options.reviewIsOn === true ? { review: { name: 'Review' } } : {}),
-    ...(options.mergeApprovalIsOn === true ? { approvals: { merge: true } } : {}),
+    approvals: { merge: options.mergeApprovalIsOn === true, tickets: options.ticketReviewIsOn !== false, spec: options.specReviewIsOn !== false },
     ...(options.ticketWriting === undefined ? {} : { ticketWriting: options.ticketWriting }),
   };
 }
@@ -58,7 +65,9 @@ export function hookPointWorldOf(options: HookPointWorldOptions): HookPointWorld
     pipeline:       hookPointPipelineOf(options),
     hookPointHooks: { hooksAtHookPointOf: (_version, hookPoint) => lists.get(hookPoint) ?? [], hooksPassedOf: () => [...passed] },
     ...(options.ticketRecordReadings === undefined ? {} : { ticketRecordReadings: options.ticketRecordReadings }),
+    ...(options.storedLogRecords === undefined ? {} : { storedLogRecords: options.storedLogRecords }),
   });
+  fixture.progress.hephaestusState = 'running';
   return { ...fixture, lists, passed };
 }
 

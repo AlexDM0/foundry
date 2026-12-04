@@ -1340,6 +1340,11 @@ export class Board {
     return this.hookPointMoves.enterHookPoint(ticketId, arrival, at);
   }
 
+  /** The Playbook's leave of a waiting ticket whose hooks have passed, with its exit's move; a ticket at no hook point is left as it is. */
+  leaveHookPoint(ticketId: string, at: string): Logged {
+    return this.hookPointMoves.leaveHookPoint(ticketId, at);
+  }
+
   /** A move by hand back out of the flow clears the hook point first, with its record. */
   clearHookPoint(ticketId: string, clearing: HookPointClearing, at: string): Logged {
     return this.hookPointMoves.clearHookPoint(ticketId, clearing, at);
