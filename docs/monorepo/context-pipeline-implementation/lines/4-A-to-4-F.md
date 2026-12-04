@@ -23,3 +23,9 @@ Paths are from `apps/forge/`. The hook's type and its fields are in `lines/4-A-t
    before the build (`HOOK_POINTS_BEFORE_THE_CODE`); "Returns the work" not after the ticket and no block after the
    merge (`HookRulesUtil.placementProblemOf`). A drop line for a move can ask `pipeline-edit-check` with `move-hook`,
    which runs these and the sign-off check.
+5. **A new hook's count.** A hook that returns the work starts at `DEFAULT_HOOK_RETURN_COUNT` (2) in
+   `constants/PipelineDefaults.ts`, the count Gaia's "When it says no" shows while it reads "Never blocks"; an edit that
+   sends `returns-the-work` with no `atMostTimes` is read with that count. Serve it beside `newHookFieldsOf`.
+6. **A clash of a hook's Delivers with a later step** is refused at the step's own entry
+   (`definition.buildPhase.builder.delivers[<n>]`), named as delivered by the hook: a dialog of that step shows it in
+   place, and a hook's dialog sees it only through "Update pipeline" or the step's row.

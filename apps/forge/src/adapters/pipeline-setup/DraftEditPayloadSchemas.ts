@@ -29,10 +29,10 @@ import type {
   PrepareStepFields,
   SwitchableApprovalStepKey
 } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
-import { AGENT_EFFORTS, AGENT_MODELS } from '../../domain/tracker-model/constants/AgentSettings.ts';
-import { HOOK_POINT_NAMES }            from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
-import type { AgentStepKey }           from '../../domain/tracker-model/constants/PipelineDefaults.ts';
-import { JsonRecordUtil }              from '../../lib/json-record/JsonRecordUtil.ts';
+import { AGENT_EFFORTS, AGENT_MODELS }                  from '../../domain/tracker-model/constants/AgentSettings.ts';
+import { HOOK_POINT_NAMES }                             from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
+import { type AgentStepKey, DEFAULT_HOOK_RETURN_COUNT } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { JsonRecordUtil }                               from '../../lib/json-record/JsonRecordUtil.ts';
 
 export type DraftEditPayloadReading =
   | { verdict: 'read'; value: DraftEdit }
@@ -212,12 +212,15 @@ function contextAt(record: PayloadRecord, path: string, key: string): ContextEnt
   });
 }
 
-/** A count is a whole number; whether it is at least one is the definition's own check. */
+/** A count is a whole number, two where none is sent; whether it is at least one is the definition's own check. */
 function whenItSaysNoAt(record: PayloadRecord, path: string): WhenItSaysNo {
   const whenPath = fieldPathOf(path, 'whenItSaysNo');
   const whenRecord = closedRecordAt(valueAt(record, 'whenItSaysNo'), whenPath, ['kind', 'atMostTimes']);
   const kind = oneOf(WHEN_IT_SAYS_NO_KINDS, whenRecord, whenPath, 'kind');
-  if (kind === 'returns-the-work') return { kind, atMostTimes: wholeNumberAt(whenRecord, whenPath, 'atMostTimes') };
+  if (kind === 'returns-the-work') {
+    const countIsSent = valueAt(whenRecord, 'atMostTimes') !== undefined;
+    return { kind, atMostTimes: countIsSent ? wholeNumberAt(whenRecord, whenPath, 'atMostTimes') : DEFAULT_HOOK_RETURN_COUNT };
+  }
   if (valueAt(whenRecord, 'atMostTimes') !== undefined) malformed(fieldPathOf(whenPath, 'atMostTimes'));
   return { kind };
 }

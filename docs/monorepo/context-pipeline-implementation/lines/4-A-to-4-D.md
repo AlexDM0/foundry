@@ -48,3 +48,15 @@ Paths are from `apps/forge/`. 4.A took `lines/3-B-to-4-A.md` and `lines/1-B-to-s
    five are refused by "Update pipeline" or a move only; the rest also by a dialog's check.
 8. **`.claude/rules/forge.md`**, the stored files: the pipeline definition's format is 8, raised for `hookPoints`; a
    version or a draft of format 7 is older and set up again.
+
+## From 4.A's review
+
+9. **The interleavings specs read their lists from a version.** The cut's 4.A "Done when" asks that the stage 3
+   interleavings specs pass with a list read from a version. `HookPointMoves.interleavings.spec.ts` builds its board
+   through `src/domain/tracker-model/testing/HookPointWorld.ts` (4.D's), whose `hookPointHooks.hooksAtHookPointOf`
+   answers the spec's `lists` and ignores the version; its pipeline is the old `Pipeline`, so no version holds a hook.
+   4.A proved the reader on a version in `HookPointMoves.versionLists.spec.ts` only. Proposed: `hookPointWorldOf`
+   builds an applied version whose `definition.hookPoints` hold a hook for each id of `lists` (its fields from
+   `PipelineDefinitionUtil.newHookFieldsOf`, `identifiersIssued.hooks` above the highest id), files the world's
+   tickets under it, and passes `RECORDED_HOOK_POINT_HOOKS.hooksAtHookPointOf` with only `hooksPassedOf` its own; the
+   interleavings specs then pass unchanged.

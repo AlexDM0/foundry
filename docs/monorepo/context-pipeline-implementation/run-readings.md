@@ -1263,3 +1263,10 @@ here: the package, the question, the options, the reading built, and why.
   definition without it is malformed now, and its sentence stayed; the sentence of an unknown definition key lists
   `hookPoints`; eleven rows were added, one per reason a stored hook gives. Taken from this build, since no earlier one
   had hooks.
+- **A hook that returns the work with no count sent (4.A review).** Options: malformed; the default count. Built: a
+  `returns-the-work` edit with no `atMostTimes` reads as 2 (`DEFAULT_HOOK_RETURN_COUNT`); a stored hook still carries
+  its count. Why: [54] gives each hook its own count, "two when nothing is set", and the dialog starts at 2.
+- **Where a clash of a hook's Delivers with a step is judged (4.A review).** Options: always at the hook; at the later
+  of the two. Built: at the later row, the step's own entry where the step runs after the hook point on a route that
+  runs both, named as delivered by the hook. Why: handoff 3.13 judges a clash "at the row of the later one", and
+  "already delivered by" a step that runs later misnames the order.

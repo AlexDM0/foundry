@@ -79,6 +79,15 @@ const ONE_EDIT_OF_EVERY_KIND: readonly DraftEdit[] = [
 ];
 
 describe('a draft edit read from JSON', () => {
+  test('a hook that returns the work with no count sent returns it at most twice, a count sent is kept', () => {
+    const withoutCount = { kind: 'add-hook', hookPoint: 'after-the-build', hook: { ...AGENT_HOOK_FIELDS, whenItSaysNo: { kind: 'returns-the-work' } } };
+    expect(DraftEditPayloadSchemas.draftEditReadingOf(withoutCount, 0))
+      .toMatchObject({ verdict: 'read', value: { hook: { whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 2 } } } });
+    const withCount = { kind: 'add-hook', hookPoint: 'after-the-build', hook: { ...AGENT_HOOK_FIELDS, whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 5 } } };
+    expect(DraftEditPayloadSchemas.draftEditReadingOf(withCount, 0))
+      .toMatchObject({ verdict: 'read', value: { hook: { whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 5 } } } });
+  });
+
   test('every kind is sampled once', () => {
     expect(ONE_EDIT_OF_EVERY_KIND.map((edit) => edit.kind).sort()).toEqual([...DraftEditPayloadSchemas.DRAFT_EDIT_KINDS].sort());
   });
