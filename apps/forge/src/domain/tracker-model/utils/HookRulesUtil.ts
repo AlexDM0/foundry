@@ -14,6 +14,7 @@ import type {
 } from '../@types/Pipeline.ts';
 import type { PipelineProblem }                                                                                from '../@types/PipelineProblem.ts';
 import { HOOK_POINTS_BEFORE_THE_CODE, HOOK_POINTS_WHERE_A_HOOK_MAY_CHANGE_THE_CODE, KEPT_BY_FORGE_FILE_NAMES } from '../constants/PipelineDefaults.ts';
+import { DeliveringRowsUtil, KEPT_BY_FORGE_ROW_ID }                                                            from './DeliveringRowsUtil.ts';
 import { DeliversMatchingUtil }                                                                                from './DeliversMatchingUtil.ts';
 import { type PlacedHook, PipelineDefinitionUtil }                                                             from './PipelineDefinitionUtil.ts';
 import { PipelineRunOrderUtil }                                                                                from './PipelineRunOrderUtil.ts';
@@ -33,6 +34,14 @@ interface RunPosition {
 interface OtherDeliveringRow {
   rowName:  string | null;
   hookId:   HookId | null;
+  delivers: readonly DeliversEntry[];
+}
+
+/** An agent step with the path of its Delivers list; one that runs after a hook is where a clash of the two is judged. */
+interface DeliveringStep {
+  stepKey:  StepKey;
+  rowName:  string;
+  field:    string;
   delivers: readonly DeliversEntry[];
 }
 
@@ -63,8 +72,6 @@ const PHASE_OF_HOOK_POINT: Readonly<Record<HookPointName, PipelinePhaseName>> = 
   'after-approve-the-code':        'merge',
   'after-the-merge':               'merge',
 });
-
-const AGENT_STEP_KEYS: readonly StepKey[] = ['spec', 'plan', 'ticket', 'builder', 'reviewer', 're-review'];
 
 /** The steps that may change the code, as the code counts as delivered by each of them. */
 const STEPS_THAT_MAY_CHANGE_THE_CODE: readonly StepKey[] = ['builder', 'reviewer', 're-review', 'approve-the-code'];
@@ -167,20 +174,59 @@ function placementProblemOf(hook: Readonly<Hook>, hookPoint: HookPointName, fiel
   return null;
 }
 
-/** Every row but the hook that delivers files: forge's own, the agent steps of both routes and every other hook. */
-function otherDeliveringRowsOf(definition: Readonly<PipelineDefinition>, hookId: HookId): OtherDeliveringRow[] {
+/** Whether the step runs after the hook point on a route that runs both. */
+function stepRunsAfterHookPoint(stepKey: StepKey, hookPoint: HookPointName): boolean {
+  return ROUTES.some((route) => {
+    const order = PipelineRunOrderUtil.runOrderOf(route);
+    const hookPointIndex = order.findIndex((row) => row.kind === 'hook-point' && row.hookPoint === hookPoint);
+    const stepIndex = order.findIndex((row) => row.kind === 'step' && row.stepKey === stepKey);
+    return hookPointIndex !== -1 && stepIndex > hookPointIndex;
+  });
+}
+
+/** The agent steps of both routes, each once, with the path of its Delivers list. */
+function deliveringStepsOf(definition: Readonly<PipelineDefinition>): DeliveringStep[] {
+  const steps = ROUTES.flatMap((route) => DeliveringRowsUtil.deliveringRowsOf(definition, route))
+    .flatMap((row): DeliveringStep[] => (row.rowId === KEPT_BY_FORGE_ROW_ID ? [] : [{
+      stepKey: row.rowId, rowName: stepNameOf(definition, row.rowId), field: row.field, delivers: row.delivers,
+    }]));
+  return steps.filter((step, index) => steps.findIndex((other) => other.stepKey === step.stepKey) === index);
+}
+
+/** Every row that delivers files and is judged at the hook: forge's own, the agent steps not after it and every other hook. */
+function otherDeliveringRowsOf(definition: Readonly<PipelineDefinition>, placed: Readonly<PlacedHook>): OtherDeliveringRow[] {
   const keptByForgeDelivers = KEPT_BY_FORGE_FILE_NAMES.map((fileName): DeliversEntry => ({ fileName, expects: { kind: 'exactly-one' } }));
   const keptByForge: OtherDeliveringRow = { rowName: null, hookId: null, delivers: keptByForgeDelivers };
-  const steps = AGENT_STEP_KEYS.map((stepKey): OtherDeliveringRow => ({ rowName: stepNameOf(definition, stepKey), hookId: null, delivers: stepDeliversOf(definition, stepKey) }));
+  const steps = deliveringStepsOf(definition)
+    .filter((step) => !stepRunsAfterHookPoint(step.stepKey, placed.hookPoint))
+    .map((step): OtherDeliveringRow => ({ rowName: step.rowName, hookId: null, delivers: step.delivers }));
   const hooks = PipelineDefinitionUtil.placedHooksOf(definition)
-    .filter((placed) => placed.hook.hookId !== hookId)
-    .map((placed): OtherDeliveringRow => ({ rowName: placed.hook.name, hookId: placed.hook.hookId, delivers: placed.hook.delivers }));
+    .filter((other) => other.hook.hookId !== placed.hook.hookId)
+    .map((other): OtherDeliveringRow => ({ rowName: other.hook.name, hookId: other.hook.hookId, delivers: other.hook.delivers }));
   return [keptByForge, ...steps, ...hooks];
 }
 
+/** A later entry against an earlier row's entry: a name without `*` the earlier matches is already delivered; two patterns one name fits clash. */
+function clashOf(
+  later: { fileName: string; field: string },
+  earlier: { fileName: string; rowName: string | null },
+  options: { wildcardClashes: boolean },
+): PipelineProblem | null {
+  if (!DeliversMatchingUtil.nameHoldsAWildcard(later.fileName) && DeliversMatchingUtil.patternMatches(earlier.fileName, later.fileName)) {
+    return {
+      code: 'delivered-by-another-row', field: later.field, fileName: later.fileName, deliveringRowName: earlier.rowName,
+    };
+  }
+  const exampleFileName = options.wildcardClashes ? DeliversMatchingUtil.exampleOfTwoPatterns(earlier.fileName, later.fileName) : null;
+  if (exampleFileName === null) return null;
+  return {
+    code: 'delivered-by-two-rows', field: later.field, fileName: later.fileName, otherFileName: earlier.fileName, otherRowName: earlier.rowName, exampleFileName,
+  };
+}
+
 /**
- * A hook's Delivers judged at the hook: an entry an earlier one of its list covers, and a name another row already delivers. With
- * `wildcardClashes`, also two entries with `*` that one name could match, which only "Update pipeline" judges; two hooks clash at the later.
+ * A hook's Delivers: an entry an earlier one of its list covers, and a name another row already delivers, judged at the later of the two. With
+ * `wildcardClashes`, also two entries with `*` that one name could match, which only "Update pipeline" judges.
  */
 function deliversProblemOfHook(definition: Readonly<PipelineDefinition>, placed: Readonly<PlacedHook>, options: { wildcardClashes: boolean }): PipelineProblem | null {
   const { delivers } = placed.hook;
@@ -195,20 +241,19 @@ function deliversProblemOfHook(definition: Readonly<PipelineDefinition>, placed:
   const placedOrder = PipelineDefinitionUtil.placedHooksOf(definition).map((other) => other.hook.hookId);
   const judgedAtThisHook = (otherHookId: HookId | null): boolean => otherHookId === null || placedOrder.indexOf(otherHookId) < placedOrder.indexOf(placed.hook.hookId);
   for (const [index, entry] of delivers.entries()) {
-    const field = `${placed.field}.delivers[${index}]`;
-    for (const other of otherDeliveringRowsOf(definition, placed.hook.hookId).filter((row) => judgedAtThisHook(row.hookId))) {
+    const later = { fileName: entry.fileName, field: `${placed.field}.delivers[${index}]` };
+    for (const other of otherDeliveringRowsOf(definition, placed).filter((row) => judgedAtThisHook(row.hookId))) {
       for (const otherEntry of other.delivers) {
-        if (!DeliversMatchingUtil.nameHoldsAWildcard(entry.fileName) && DeliversMatchingUtil.patternMatches(otherEntry.fileName, entry.fileName)) {
-          return {
-            code: 'delivered-by-another-row', field, fileName: entry.fileName, deliveringRowName: other.rowName,
-          };
-        }
-        const exampleFileName = options.wildcardClashes ? DeliversMatchingUtil.exampleOfTwoPatterns(otherEntry.fileName, entry.fileName) : null;
-        if (exampleFileName !== null) {
-          return {
-            code: 'delivered-by-two-rows', field, fileName: entry.fileName, otherFileName: otherEntry.fileName, otherRowName: other.rowName, exampleFileName,
-          };
-        }
+        const problem = clashOf(later, { fileName: otherEntry.fileName, rowName: other.rowName }, options);
+        if (problem !== null) return problem;
+      }
+    }
+  }
+  for (const step of deliveringStepsOf(definition).filter((other) => stepRunsAfterHookPoint(other.stepKey, placed.hookPoint))) {
+    for (const [index, stepEntry] of step.delivers.entries()) {
+      for (const entry of delivers) {
+        const problem = clashOf({ fileName: stepEntry.fileName, field: `${step.field}[${index}]` }, { fileName: entry.fileName, rowName: placed.hook.name }, options);
+        if (problem !== null) return problem;
       }
     }
   }

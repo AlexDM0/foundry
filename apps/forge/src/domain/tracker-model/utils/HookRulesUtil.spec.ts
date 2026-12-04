@@ -89,6 +89,21 @@ describe('what a hook delivers', () => {
     expect(HookRulesUtil.deliversProblemOf(own)).toBeNull();
   });
 
+  test('a name a later step delivers is refused at that step, the later row, and named as the hook\'s', () => {
+    const definition = definitionWith(
+      [['after-the-spec-or-ticket-step', agentHookOf({ delivers: [{ fileName: 'risk-report.md', expects: { kind: 'exactly-one' } }] })]],
+      (edited) => { edited.buildPhase.builder.delivers = [{ fileName: 'risk-report.md', expects: { kind: 'exactly-one' } }]; },
+    );
+    expect(HookRulesUtil.deliversProblemOf(definition)).toEqual({
+      code: 'delivered-by-another-row', field: 'definition.buildPhase.builder.delivers[0]', fileName: 'risk-report.md', deliveringRowName: 'Architecture check'
+    });
+    const builderOwn = definitionWith(
+      [['after-the-spec-or-ticket-step', agentHookOf({ delivers: [{ fileName: 'risk-report.md', expects: { kind: 'exactly-one' } }] })]],
+      (edited) => { edited.buildPhase.builder.delivers = [{ fileName: 'build-notes.md', expects: { kind: 'exactly-one' } }]; },
+    );
+    expect(HookRulesUtil.deliversProblemOf(builderOwn)).toBeNull();
+  });
+
   test('two hooks whose entries one name could match clash at "Update pipeline", at the later hook', () => {
     const definition = definitionWith([
       ['after-the-build', agentHookOf({ delivers: [{ fileName: 'report-*.md', expects: { kind: 'any-number', atMost: null } }] })],
