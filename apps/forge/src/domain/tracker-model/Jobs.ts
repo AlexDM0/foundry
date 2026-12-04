@@ -294,7 +294,6 @@ export class Jobs {
     }
     const launchedKind = launched.fields.kind;
     if (jobKindIsRetired(launchedKind)) throw new BoardRefusal({ reason: 'job-of-a-retired-kind', jobId, kind: launchedKind });
-    this.refuseAPhaseJobAtAHookPoint(launchedKind, launched.fields.ticketIds);
     const lastChildInstance = records.reduce((highest, record) => (
       (record.kind === 'job-resumed' || record.kind === 'job-interrupted' || record.kind === 'job-reopened') ? Math.max(highest, record.fields.childInstance) : highest
     ), FIRST_CHILD_INSTANCE);
