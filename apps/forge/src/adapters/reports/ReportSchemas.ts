@@ -166,13 +166,13 @@ export const EFFECT_READING_REPORT_SCHEMA: JsonSchema = {
 /** A finding of a hook's agent: one sentence a later agent can act on. */
 const HOOK_FINDING: JsonSchema = { type: 'string', minLength: 1 };
 
-/** A hook's agent says yes or no; a no names at least one finding, since the work it returns is told what to change. */
 const HOOK_AGENT_REPORT_PROPERTIES: Readonly<Record<string, JsonSchema>> = {
   verdict:     { enum: ['yes', 'no'] },
   findings:    listOf(HOOK_FINDING),
   gatesNotRun: GATES_NOT_RUN,
 };
 
+/** A hook's agent says yes or no; a no names at least one finding, since the work it returns is told what to change. */
 export const HOOK_AGENT_REPORT_SCHEMA: JsonSchema = {
   $schema: DRAFT_07,
   title:   'hook agent report',

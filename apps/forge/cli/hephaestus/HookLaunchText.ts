@@ -1,7 +1,7 @@
 /**
  * What a hook's agent is told at launch: its prompt with its hook, the code it reads, the files it delivers, the constitution when its
  * Context names it, the gates a hook that may change the code passes again, then its Context's ticket files. Its role brief is its hook's
- * instructions, the board's own document; nothing a ticket or a branch holds joins them.
+ * instructions, the board's own document. Only a hook in the ticket's worktree also reads the instruction files its branch holds.
  */
 import { readFileSync } from 'node:fs';
 

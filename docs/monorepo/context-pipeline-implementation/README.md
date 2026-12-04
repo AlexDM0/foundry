@@ -331,7 +331,8 @@ D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
   `lines/4-E-to-4-H.md`, with their sentences of the rule file, `docs/cli.md` and the refusals' reference; readings in
   [`run-readings.md`](run-readings.md), "4.H"; lines in [`lines/4-H-unowned.md`](lines/4-H-unowned.md). Verified:
   `bun run verify`, the end to end specs of stages 1, 2 and 4 with their twins, and the frozen route in twenty separate
-  runs. Open: the agent hook in the end to end, which needs git recordings (`lines/4-H-unowned.md` item 1).
+  runs. Open, so its "Done when" is not met: the agent hook in the end to end and the specs of the worktree hook's own
+  git calls, which need a git recording (`lines/4-H-unowned.md` item 1). Review: [`reviews/4-H.md`](reviews/4-H.md).
 - 4.I Contract and Gaia's server, hook runs and the wait: open; waits for 4.D and 4.F.
 - 4.J Gaia, a ticket's hooks and a hook that could not run: open; waits for 4.G and 4.I.
 

@@ -1554,6 +1554,10 @@ here: the package, the question, the options, the reading built, and why.
 - **The confinement of a hook in the worktree.** Built: the worker profile a reviewer fixing its findings gets, with the
   gates' and the ticket's network, asking User nothing and loading no skill (`LaunchProfile.ts`). Why: it runs its gates
   as its definition of done [183] and commits on the ticket's branch.
+- **The instruction files of a hook in the worktree.** Options: keep every instruction file away, as a hook on a snapshot;
+  load the ones its branch holds, as a reviewer that fixes its findings. Built: the second (the worker profile, its
+  instructions root the repository). Why: it changes the code under the project's rules and passes the same gates; its
+  role brief stays its hook's instructions alone.
 - **Its gate claims.** Built: it claims none (`claims-none`), its column has no V15, and its report may name
   `gatesNotRun` (`lines/4-E-to-4-H.md` item 5). Why: Hephaestus gates its commits itself before its verdict counts.
 - **The reviewer's session after a return.** Built: `lines/4-D-to-4-H.md` item 3 as proposed: a review that held carries

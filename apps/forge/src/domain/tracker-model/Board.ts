@@ -1377,7 +1377,6 @@ export class Board {
     return this.hookRuns.hookWaitsOf();
   }
 
-  /** The hook a hook's job runs, from the version its ticket's wait entered with; `null` once no wait names it. */
   /**
    * A hook run's commits that passed its hook point's gates again: the ticket hands them over from now on, and the run ends with its verdict
    * and that commit, which its standing reads as the version it handed over.
@@ -1392,6 +1391,7 @@ export class Board {
     return this.hookPointMoves.waitMayChangeTheCode(ticketId);
   }
 
+  /** The hook a hook's job runs, from the version its ticket's wait entered with; `null` once no wait names it. */
   hookOfRun(job: Readonly<Pick<Job, 'ticketIds' | 'hookId'>>): Readonly<Hook> | null {
     return this.hookRuns.hookOfRun(job);
   }
