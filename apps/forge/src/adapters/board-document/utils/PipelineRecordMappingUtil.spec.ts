@@ -68,6 +68,10 @@ describe('a definition', () => {
     expect(mapped.hookPoints['after-the-merge'][0]).toMatchObject({ workDoneBy: 'script', secrets: ['EXAMPLE_REGISTRY_TOKEN'] });
     expect(mapped.hookPoints['after-the-plan']).toEqual([]);
     expect(mapped.hookPoints['after-the-merge'][0]).not.toBe(LICENCE_SCRIPT_HOOK);
+    const mappedScriptHook = mapped.hookPoints['after-the-merge'][0];
+    expect(mappedScriptHook?.workDoneBy === 'script' ? mappedScriptHook.secrets : null).not.toBe(LICENCE_SCRIPT_HOOK.secrets);
+    expect(mapped.hookPoints['after-the-build'][0]?.delivers).not.toBe(SECURITY_AGENT_HOOK.delivers);
+    expect(mapped.hookPoints['after-the-build']).not.toBe(definition.hookPoints['after-the-build']);
     expect(mapped.gates).not.toBe(definition.gates);
     expect(mapped.mergePhase.airlockMerge.placedGateIds).not.toBe(definition.mergePhase.airlockMerge.placedGateIds);
     expect(mapped.buildPhase.builder.delivers).not.toBe(definition.buildPhase.builder.delivers);

@@ -1340,5 +1340,5 @@ here: the package, the question, the options, the reading built, and why.
 - **A secret sent to an agent hook through Gaia.** Options: Gaia refuses the body; Gaia passes it on for forge to refuse
   as malformed; Gaia leaves it behind. Built: left behind; the page types hold none. Why: Gaia's shape check passes over
   a key it does not name everywhere, and forge never sees the secret.
-- **The page's contract versions.** Built: `gaiaPipelineRecord` and `gaiaBoardCommand` stay 1. Why: the keys only add,
-  and the page and the server that reads it ship together, as 2.G added `delivers`.
+- **The page's contract versions.** Built: `gaiaBoard`, `gaiaPipelineRecord` and `gaiaBoardCommand` stay at 5, 1 and 4.
+  Why: the keys only add, and the page and the server that reads it ship together, as 2.G added `delivers`.
