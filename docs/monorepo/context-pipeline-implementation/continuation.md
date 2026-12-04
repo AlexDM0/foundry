@@ -103,6 +103,12 @@ way.
 Agents in a workflow are refused writes outside the session's first worktree unless they switch into their package's
 worktree with EnterWorktree; the prompts say so.
 
+**From 4 December:** `workflows/context-pipeline-stages.js` runs the remaining stages back to back (`args`: `{ "stages":
+["3", "4", "5", "6", "8", "9"], "extra": { "<stage>": "<what its cut must know>" } }`), at User's instruction to run as
+much in parallel as possible: a stage's cut returns a dependency graph, every package starts as soon as the packages it
+depends on are merged, merges go in one at a time as packages finish, and the next stage's cut is drafted on its own
+branch while the current stage builds.
+
 ## 6. What is left
 
 | Stage | Packages | Note | Rough time |
