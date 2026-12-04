@@ -11,11 +11,18 @@ import {
   useState
 } from 'react';
 
-import type { BoardPipelineDraftReadingDocument, BoardPipelineVersionReadingDocument, BoardPipelineVersionsDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { GaiaArtifactStoragesDocument }                                                                          from '../../../@types/board/TicketArtifactsDocuments.ts';
-import { PipelineRecordClient, type PipelineRecordRead }                                                              from '../../api/PipelineRecordClient.ts';
-import { useBoardClock }                                                                                              from '../../shared/BoardClock.ts';
-import { BoardTrackerContext }                                                                                        from '../../shared/routing/BoardRouteLinks.ts';
+import type {
+  BoardHookIdDocument,
+  BoardHookPointNameDocument,
+  BoardPipelineDraftReadingDocument,
+  BoardPipelineDraftRefusalPlaceDocument,
+  BoardPipelineVersionReadingDocument,
+  BoardPipelineVersionsDocument
+} from '../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { GaiaArtifactStoragesDocument }             from '../../../@types/board/TicketArtifactsDocuments.ts';
+import { PipelineRecordClient, type PipelineRecordRead } from '../../api/PipelineRecordClient.ts';
+import { useBoardClock }                                 from '../../shared/BoardClock.ts';
+import { BoardTrackerContext }                           from '../../shared/routing/BoardRouteLinks.ts';
 
 /** Reads a tracker's pipeline record; a DOM spec hands its own relay. */
 export type PipelineRecordReader = (trackerId: string) => PipelineRecordClient;
@@ -24,20 +31,32 @@ export const PipelineRecordReaderContext = createContext<PipelineRecordReader>((
 
 /** What a painted screen shows: the record as read, and the screen's state at mount, since a server render runs no read and no effect. */
 export interface PaintedPipelineScreen {
-  readonly versions?:          BoardPipelineVersionsDocument;
-  readonly versionReadings?:   ReadonlyMap<number, BoardPipelineVersionReadingDocument>;
-  readonly menuIsOpen?:        boolean;
-  readonly rollbackIsAsked?:   boolean;
-  readonly helpIsOpen?:        boolean;
-  readonly openDetailRowKeys?: readonly string[];
-  readonly draft?:             BoardPipelineDraftReadingDocument;
-  readonly discardIsAsked?:    boolean;
+  readonly versions?:              BoardPipelineVersionsDocument;
+  readonly versionReadings?:       ReadonlyMap<number, BoardPipelineVersionReadingDocument>;
+  readonly menuIsOpen?:            boolean;
+  readonly rollbackIsAsked?:       boolean;
+  readonly helpIsOpen?:            boolean;
+  readonly openDetailRowKeys?:     readonly string[];
+  readonly draft?:                 BoardPipelineDraftReadingDocument;
+  readonly discardIsAsked?:        boolean;
   /** The Artifacts panel is open, with this row open in it. */
-  readonly artifactsPanel?:    { readonly openRowId: string | null };
+  readonly artifactsPanel?:        { readonly openRowId: string | null };
   /** The storages installed on the machine, as the storage dialog reads them. */
-  readonly storages?:          GaiaArtifactStoragesDocument;
+  readonly storages?:              GaiaArtifactStoragesDocument;
   /** The storage dialog is open with this choice picked, `null` for the one in use; another on a board with tickets asks its question. */
-  readonly storageDialog?:     { readonly pickedAdapterId: string | null };
+  readonly storageDialog?:         { readonly pickedAdapterId: string | null };
+  /** The dormant hook points whose kept hooks are shown. */
+  readonly openDormantHookPoints?: readonly BoardHookPointNameDocument[];
+  /** A hook's dialog is open: a placed hook's, with "May change the code" switched on where asked, or a new one's with its work picked. */
+  readonly hookDialog?:
+    | { readonly kind: 'edit'; readonly hookId: BoardHookIdDocument; readonly changesTheCode?: boolean }
+    | { readonly kind: 'add'; readonly hookPoint: BoardHookPointNameDocument; readonly workDoneBy?: 'agent' | 'script' | 'you' };
+  /** A hook is lifted, by the pointer or the keyboard, over the hook point it would land at. */
+  readonly hookMove?:      { readonly hookId: BoardHookIdDocument; readonly by: 'pointer' | 'keyboard'; readonly toHookPoint: BoardHookPointNameDocument };
+  /** The forge refused a move: the hook it returned to, where it was dropped and the forge's sentence. */
+  readonly refusedMove?:   { readonly hookId: BoardHookIdDocument; readonly toHookPoint: BoardHookPointNameDocument; readonly refusal: string };
+  /** The forge refused "Update pipeline" at a row. */
+  readonly updateRefusal?: { readonly refusal: string; readonly place: BoardPipelineDraftRefusalPlaceDocument };
 }
 
 export const PaintedPipelineScreenContext = createContext<PaintedPipelineScreen>({});

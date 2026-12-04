@@ -1,0 +1,323 @@
+/**
+ * A hook dialog's model, pure: the form a placed or a new hook starts with, the hook it saves, what the dialog refuses in place by itself,
+ * where a refusal of the forge falls in it, why its primary waits, and the files its Context or Reads may add, before and after it.
+ */
+import type {
+  BoardContextEntryDocument,
+  BoardDeliversEntryDocument,
+  BoardHookDocument,
+  BoardHookFieldsDocument,
+  BoardHookPointNameDocument,
+  BoardHookRulesDocument,
+  BoardPipelineRecordDefinitionDocument,
+  BoardWhenItSaysNoDocument
+} from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { BoardAgentEffort, BoardAgentModel }   from '../../../../@types/board/BoardVocabulary.ts';
+import { HOOK_POINTS_IN_RUN_ORDER, HookPointModel } from '../hooks/HookPointModel.ts';
+import type { DeliveredFile }                       from '../parts/DeliversField.tsx';
+import type { SaysNoChoice }                        from '../parts/WhenItSaysNo.tsx';
+
+/** Who does a hook's work; a hook done by User is drawn and not saved until approvals hold its lists. */
+export type HookWork = 'agent' | 'script' | 'you';
+
+export interface HookForm {
+  readonly name:           string;
+  readonly workDoneBy:     HookWork;
+  readonly model:          BoardAgentModel;
+  readonly effort:         BoardAgentEffort;
+  readonly context:        readonly BoardContextEntryDocument[];
+  readonly command:        string;
+  readonly reads:          readonly BoardContextEntryDocument[];
+  /** "A snapshot of the code". */
+  readonly getsTheCode:    boolean;
+  /** "May change the code": an agent hook in the ticket's worktree. */
+  readonly changesTheCode: boolean;
+  readonly delivers:       readonly DeliveredFile[];
+  readonly reachesNetwork: boolean;
+  readonly domains:        readonly string[];
+  readonly boundTurns:     number;
+  readonly boundMinutes:   number;
+  readonly secrets:        readonly string[];
+  readonly saysNo:         SaysNoChoice;
+  readonly returnCount:    number;
+}
+
+/** The parts of the form a refusal falls under; `hook` is the hook as a whole. */
+export type HookFormField = 'name' | 'command' | 'context' | 'reads' | 'codeAccess' | 'delivers' | 'network' | 'bound' | 'secrets' | 'whenItSaysNo' | 'hook';
+
+/** A refusal of the forge in the dialog: the field it falls under, the entry of a list, and the forge's sentence. */
+export interface HookFieldRefusal {
+  readonly field: HookFormField;
+  readonly index: number | null;
+  readonly text:  string;
+}
+
+/** What the dialog refuses by itself, before it sends anything. */
+export interface HookLocalRefusals {
+  readonly name?:    string;
+  readonly command?: string;
+  readonly network?: string;
+  /** Per Delivers entry, its refusal, `undefined` where it stands. */
+  readonly delivers: readonly (string | undefined)[];
+}
+
+/** A file the Context or Reads menu names, with who delivers it. */
+export interface ListedFile {
+  readonly fileName: string;
+  readonly source:   string;
+}
+
+export const CONSTITUTION_FILE_NAME = 'constitution.md';
+
+export const ADDED_BY_DEFAULT = 'Added by default';
+
+const FILE_NAME_PATTERN = /^[A-Za-z0-9._*-]+$/;
+
+const FILE_NAME_RULE = 'A file name holds letters, digits, ., -, _ and *, and no /.';
+
+/** The bound above which an agent's context may fill, as the quiet line under the field says. */
+export const MANY_TURNS = 200;
+
+const FORGE_FIELDS: Readonly<Record<string, HookFormField>> = {
+  name:         'name',
+  command:      'command',
+  context:      'context',
+  reads:        'reads',
+  codeAccess:   'codeAccess',
+  delivers:     'delivers',
+  network:      'network',
+  boundTurns:   'bound',
+  boundMinutes: 'bound',
+  secrets:      'secrets',
+  whenItSaysNo: 'whenItSaysNo',
+};
+
+const REFUSED_FIELD_REASONS: Readonly<Record<HookFormField, string>> = {
+  name:         'Change the refused name to save',
+  command:      'Change the refused command to save',
+  context:      'Change the refused context to save',
+  reads:        'Change the refused file to save',
+  codeAccess:   'Change the refused access to the code to save',
+  delivers:     'Change the refused file name to save',
+  network:      'Change the refused network to save',
+  bound:        'Change the refused bound to save',
+  secrets:      'Change the refused secrets to save',
+  whenItSaysNo: 'Change the refused choice to save',
+  hook:         'Change the hook to save',
+};
+
+function deliveredFileOf(entry: BoardDeliversEntryDocument): DeliveredFile {
+  const { expects } = entry;
+  if (expects.kind === 'exactly-one' || expects.atMost === null) return { fileName: entry.fileName, expects: expects.kind };
+  return { fileName: entry.fileName, expects: expects.kind, atMost: expects.atMost };
+}
+
+function deliversEntryOf(file: DeliveredFile): BoardDeliversEntryDocument {
+  if (file.expects === 'exactly-one') return { fileName: file.fileName, expects: { kind: 'exactly-one' } };
+  return { fileName: file.fileName, expects: { kind: file.expects, atMost: file.atMost ?? null } };
+}
+
+/** The form of a placed hook, or of a new one from the forge's rules, its name empty. Both kinds of work keep their own fields. */
+function formOf(hook: BoardHookFieldsDocument | null, rules: BoardHookRulesDocument): HookForm {
+  const agent = hook?.workDoneBy === 'agent' ? hook : { ...rules.newAgentHook, name: hook?.name ?? '' };
+  const script = hook?.workDoneBy === 'script' ? hook : { ...rules.newScriptHook, name: hook?.name ?? '' };
+  const shared = hook ?? rules.newAgentHook;
+  const { whenItSaysNo, network } = shared;
+  return {
+    name:           hook?.name ?? '',
+    workDoneBy:     hook?.workDoneBy ?? 'agent',
+    model:          agent.model,
+    effort:         agent.effort,
+    context:        agent.context,
+    command:        script.command,
+    reads:          script.reads,
+    getsTheCode:    shared.codeAccess !== 'none',
+    changesTheCode: shared.codeAccess === 'worktree',
+    delivers:       shared.delivers.map(deliveredFileOf),
+    reachesNetwork: network.kind === 'reaches',
+    domains:        network.kind === 'reaches' ? network.domains : [],
+    boundTurns:     agent.boundTurns,
+    boundMinutes:   script.boundMinutes,
+    secrets:        script.secrets,
+    saysNo:         whenItSaysNo.kind,
+    returnCount:    whenItSaysNo.kind === 'returns-the-work' ? whenItSaysNo.atMostTimes : rules.returnCount,
+  };
+}
+
+function whenItSaysNoOf(form: HookForm): BoardWhenItSaysNoDocument {
+  return form.saysNo === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: form.returnCount } : { kind: form.saysNo };
+}
+
+/** The hook the form saves; `null` for a hook done by User, which the record cannot hold yet. */
+function fieldsOf(form: HookForm): BoardHookFieldsDocument | null {
+  const network = form.reachesNetwork ? { kind: 'reaches', domains: form.domains } as const : { kind: 'does-not-reach' } as const;
+  const delivers = form.delivers.map(deliversEntryOf);
+  const name = form.name.trim();
+  if (form.workDoneBy === 'agent') {
+    const codeAccess = form.changesTheCode ? 'worktree' : form.getsTheCode ? 'snapshot' : 'none';
+    return {
+      name,
+      workDoneBy:   'agent',
+      model:        form.model,
+      effort:       form.effort,
+      context:      form.context,
+      codeAccess,
+      delivers,
+      network,
+      boundTurns:   form.boundTurns,
+      whenItSaysNo: whenItSaysNoOf(form),
+    };
+  }
+  if (form.workDoneBy === 'script') {
+    return {
+      name,
+      workDoneBy:   'script',
+      command:      form.command.trim(),
+      reads:        form.reads,
+      codeAccess:   form.getsTheCode ? 'snapshot' : 'none',
+      delivers,
+      network,
+      boundMinutes: form.boundMinutes,
+      secrets:      form.secrets,
+      whenItSaysNo: whenItSaysNoOf(form),
+    };
+  }
+  return null;
+}
+
+/** Where a refusal of the forge falls: `delivers[2]` under the third Delivers entry, `null` or an unknown field at the hook itself. */
+function fieldRefusalOf(text: string, forgeField: string | null): HookFieldRefusal {
+  const [, fieldName = '', indexText] = /^([A-Za-z]+)(?:\[(\d+)\])?$/.exec(forgeField ?? '') ?? [];
+  const field = Object.hasOwn(FORGE_FIELDS, fieldName) ? FORGE_FIELDS[fieldName] ?? 'hook' : 'hook';
+  return { field, index: indexText === undefined ? null : Number(indexText), text };
+}
+
+/** Who delivers each file of the pipeline but this hook, by the exact text of its Delivers entry. */
+function deliverersOf(definition: BoardPipelineRecordDefinitionDocument, ownHookId: string | null): ReadonlyMap<string, string> {
+  const deliverers = new Map<string, string>();
+  const { ticketPhase, buildPhase, reviewPhase } = definition;
+  for (const step of [ticketPhase.spec, ticketPhase.plan, ticketPhase.ticket, buildPhase.builder, reviewPhase.reviewer, reviewPhase.reReview]) {
+    for (const entry of step.delivers) deliverers.set(entry.fileName, step.name);
+  }
+  for (const hook of HOOK_POINTS_IN_RUN_ORDER.flatMap((hookPoint) => definition.hookPoints[hookPoint])) {
+    if (hook.hookId !== ownHookId) for (const entry of hook.delivers) deliverers.set(entry.fileName, hook.name);
+  }
+  return deliverers;
+}
+
+function deliversRefusalOf(file: DeliveredFile, index: number, form: HookForm, deliverers: ReadonlyMap<string, string>): string | undefined {
+  const { fileName } = file;
+  if (!FILE_NAME_PATTERN.test(fileName)) return FILE_NAME_RULE;
+  const deliverer = deliverers.get(fileName);
+  if (deliverer !== undefined) return `${fileName} is already delivered by ${deliverer}.`;
+  const earlier = form.delivers.slice(0, index).find((other) => other.fileName === fileName);
+  return earlier === undefined ? undefined : `${fileName} is listed twice.`;
+}
+
+function localRefusalsOf(form: HookForm, definition: BoardPipelineRecordDefinitionDocument, ownHookId: string | null, isNew: boolean): HookLocalRefusals {
+  const deliverers = deliverersOf(definition, ownHookId);
+  const nameIsEmpty = form.name.trim() === '' && !isNew;
+  const commandIsEmpty = form.workDoneBy === 'script' && form.command.trim() === '' && !isNew;
+  const networkIsRefused = form.workDoneBy !== 'you' && form.reachesNetwork && form.domains.length === 0;
+  return {
+    ...(nameIsEmpty ? { name: 'A name is needed.' } : {}),
+    ...(commandIsEmpty ? { command: 'A command is needed.' } : {}),
+    ...(networkIsRefused ? { network: 'Name at least one domain' } : {}),
+    delivers: form.workDoneBy === 'you' ? [] : form.delivers.map((file, index) => deliversRefusalOf(file, index, form, deliverers)),
+  };
+}
+
+/** Why the primary waits, in the words before "Cancel"; `undefined` while it may save. */
+function primaryReasonOf(form: HookForm, local: HookLocalRefusals, forgeRefusal: HookFieldRefusal | null): string | undefined {
+  if (form.workDoneBy === 'you') return 'Choose at least one file to sign off';
+  const nameIsEmpty = form.name.trim() === '';
+  const commandIsEmpty = form.workDoneBy === 'script' && form.command.trim() === '';
+  if (nameIsEmpty && commandIsEmpty) return 'Give it a name and a command';
+  if (nameIsEmpty) return 'Give it a name';
+  if (commandIsEmpty) return 'Give it a command';
+  if (local.network !== undefined) return 'Name a domain to save';
+  const deliversIsRefused = local.delivers.some((refusal) => refusal !== undefined) || form.delivers.some((file) => file.refusedAtMostText !== undefined);
+  if (deliversIsRefused) return REFUSED_FIELD_REASONS.delivers;
+  return forgeRefusal === null ? undefined : REFUSED_FIELD_REASONS[forgeRefusal.field];
+}
+
+interface PlacedDeliverer {
+  readonly name:     string;
+  readonly delivers: readonly BoardDeliversEntryDocument[];
+}
+
+/** The deliverers a ticket passes on this route, with the hook points between them, in run order; a dormant hook point delivers nothing. */
+function runOrderOf(definition: BoardPipelineRecordDefinitionDocument): readonly (PlacedDeliverer | BoardHookPointNameDocument)[] {
+  const { ticketPhase, buildPhase, reviewPhase } = definition;
+  const ticketSteps: (PlacedDeliverer | BoardHookPointNameDocument)[] = ticketPhase.route === 'single-ticket'
+    ? [ticketPhase.ticket, 'after-the-spec-or-ticket-step', 'after-the-plan']
+    : [ticketPhase.spec, 'after-the-spec-or-ticket-step', ticketPhase.plan, 'after-the-plan'];
+  const reviewSteps = reviewPhase.enabled ? [reviewPhase.reviewer, reviewPhase.reReview] : [];
+  return [
+    ...ticketSteps, 'after-the-ticket', buildPhase.builder, 'after-the-build', ...reviewSteps, 'after-the-review', 'after-approve-the-code', 'after-the-merge',
+  ];
+}
+
+/**
+ * The files a hook's Context or Reads may add, delivered before it, with the constitution added by default, and those delivered after it,
+ * shown and not offered. A new hook is placed last at its hook point.
+ */
+function listedFilesOf(
+  definition: BoardPipelineRecordDefinitionDocument,
+  hookPoint: BoardHookPointNameDocument,
+  ownHookId: string | null,
+): { readonly before: readonly ListedFile[]; readonly after: readonly ListedFile[] } {
+  const before: ListedFile[] = [{ fileName: CONSTITUTION_FILE_NAME, source: ADDED_BY_DEFAULT }];
+  const after: ListedFile[] = [];
+  let isPast = false;
+  const add = (deliverer: PlacedDeliverer) => {
+    for (const entry of deliverer.delivers) (isPast ? after : before).push({ fileName: entry.fileName, source: deliverer.name });
+  };
+  for (const item of runOrderOf(definition)) {
+    if (typeof item !== 'string') {
+      add(item);
+      continue;
+    }
+    const isOwn = item === hookPoint;
+    if (HookPointModel.hookPointIsDormant(item, definition) && !isOwn) continue;
+    for (const hook of definition.hookPoints[item]) {
+      if (hook.hookId === ownHookId) isPast = true;
+      else add(hook);
+    }
+    if (isOwn) isPast = true;
+  }
+  return { before, after };
+}
+
+/** "Delivered by Plan", or the constitution's "Added by default", for an entry of a hook's list. */
+function sourceLineOf(entry: BoardContextEntryDocument, definition: BoardPipelineRecordDefinitionDocument): string {
+  if (entry.kind === 'constitution') return ADDED_BY_DEFAULT;
+  const deliverer = deliverersOf(definition, null).get(entry.fileName);
+  return deliverer === undefined ? 'Delivered by nothing on this route' : `Delivered by ${deliverer}`;
+}
+
+function contextEntryOf(fileName: string): BoardContextEntryDocument {
+  return fileName === CONSTITUTION_FILE_NAME ? { kind: 'constitution' } : { kind: 'delivered-file', fileName };
+}
+
+function fileNameOfEntry(entry: BoardContextEntryDocument): string {
+  return entry.kind === 'constitution' ? CONSTITUTION_FILE_NAME : entry.fileName;
+}
+
+/** The edit the primary sends: a new hook appended at its hook point, or the placed hook whole. */
+function saveEditOf(fields: BoardHookFieldsDocument, hookPoint: BoardHookPointNameDocument, placed: BoardHookDocument | null) {
+  return placed === null ? { kind: 'add-hook', hookPoint, hook: fields } as const : { kind: 'save-hook', hookId: placed.hookId, hook: fields } as const;
+}
+
+export const HookDialogModel = Object.freeze({
+  formOf,
+  fieldsOf,
+  fieldRefusalOf,
+  localRefusalsOf,
+  primaryReasonOf,
+  listedFilesOf,
+  sourceLineOf,
+  contextEntryOf,
+  fileNameOfEntry,
+  saveEditOf,
+});

@@ -74,10 +74,11 @@ import {
   examplePageTicketFacts,
   exampleTicket
 } from './BoardStateFixture.ts';
-import { fakeControls, type FakeControls }                from './FakeControls.ts';
-import { EXAMPLE_HOOK_RULES, NO_HOOKS_AT_ANY_HOOK_POINT } from './HookRulesFixture.ts';
-import { onBoard }                                        from './OnBoard.ts';
-import { ARTIFACT_STORAGES_FIXTURE }                      from './TicketArtifactsFixture.ts';
+import { EXAMPLE_HOOK_POINTS, VERSION_TWO_HOOK_POINTS } from './ExampleHooksFixture.ts';
+import { fakeControls, type FakeControls }              from './FakeControls.ts';
+import { EXAMPLE_HOOK_RULES }                           from './HookRulesFixture.ts';
+import { onBoard }                                      from './OnBoard.ts';
+import { ARTIFACT_STORAGES_FIXTURE }                    from './TicketArtifactsFixture.ts';
 
 export type PipelineFixtureName =
   | 'A0'
@@ -874,17 +875,14 @@ const RECORD_THRESHOLD_LINES = 750;
 
 const SPEC_DELIVERS: readonly BoardDeliversEntryDocument[] = [{ fileName: 'spec.md', expects: { kind: 'exactly-one' } }];
 
-/** The plan, its illustrations and notes, and the test criteria, which no hook of this stage's record can deliver yet. */
+/** The plan with its illustrations and notes; the test criteria are the hook Test criteria's. */
 const PLAN_DELIVERS: readonly BoardDeliversEntryDocument[] = [
   { fileName: 'plan.md', expects: { kind: 'exactly-one' } },
   { fileName: 'illustration-*.html', expects: { kind: 'any-number', atMost: null } },
   { fileName: 'notes-*.md', expects: { kind: 'at-least-one', atMost: 5 } },
-  { fileName: 'test-criteria.md', expects: { kind: 'exactly-one' } },
 ];
 
-const BUILDER_DELIVERS: readonly BoardDeliversEntryDocument[] = [{ fileName: 'architecture-report.md', expects: { kind: 'exactly-one' } }];
-
-/** Example Storefront's pipeline as version 3 holds it: spec, then plan, every approval on, Review on, User approving the code. */
+/** Example Storefront's pipeline as version 3 holds it: spec, then plan, every approval on, Review on, User approving the code, five hooks. */
 export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefinitionDocument> = {}): BoardPipelineRecordDefinitionDocument {
   const agentStep = (name: string, delivers: readonly BoardDeliversEntryDocument[] = []) => ({
     name, model: 'opus', effort: 'high', delivers
@@ -899,7 +897,7 @@ export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefi
       ticket:         agentStep('Ticket'),
       ticketApproval: { name: 'Approve the ticket', enabled: true },
     },
-    buildPhase:  { builder: agentStep('Builder', BUILDER_DELIVERS), buildGates: { name: 'Build gates', placedGateIds: ['gate-1', 'gate-2', 'gate-3'] } },
+    buildPhase:  { builder: agentStep('Builder'), buildGates: { name: 'Build gates', placedGateIds: ['gate-1', 'gate-2', 'gate-3'] } },
     reviewPhase: {
       enabled:     true,
       reviewGates: { name: 'Review gates', placedGateIds: ['gate-2', 'gate-3'] },
@@ -911,7 +909,7 @@ export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefi
       codeApproval: { name: 'Approve the code' },
       airlockMerge: { name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-3', 'gate-4'], reReviewAfterConflictThresholdLines: RECORD_THRESHOLD_LINES },
     },
-    hookPoints:   NO_HOOKS_AT_ANY_HOOK_POINT,
+    hookPoints:   EXAMPLE_HOOK_POINTS,
     gates:        RECORD_GATES,
     prepareSteps: [{
       prepareStepId: 'prepare-1', name: 'install', folder: null, command: 'bun install', network: { kind: 'does-not-reach' },
@@ -921,12 +919,15 @@ export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefi
   };
 }
 
-/** Version 1 ran a ticket on the one-ticket route; version 2 merged without e2e; version 3, applied today, is the definition above. */
+/** Version 1 ran a ticket on the one-ticket route; version 2 merged without e2e or Changelog note; version 3, applied today, is the definition above. */
 const BASE_DEFINITION = exampleRecordDefinition();
 
 const VERSION_DEFINITIONS: Readonly<Record<number, BoardPipelineRecordDefinitionDocument>> = {
   1: exampleRecordDefinition({ ticketPhase: { ...BASE_DEFINITION.ticketPhase, route: 'single-ticket' } }),
-  2: exampleRecordDefinition({ mergePhase: { ...BASE_DEFINITION.mergePhase, airlockMerge: { ...BASE_DEFINITION.mergePhase.airlockMerge, placedGateIds: ['gate-2', 'gate-3'] } } }),
+  2: exampleRecordDefinition({
+    mergePhase: { ...BASE_DEFINITION.mergePhase, airlockMerge: { ...BASE_DEFINITION.mergePhase.airlockMerge, placedGateIds: ['gate-2', 'gate-3'] } },
+    hookPoints: VERSION_TWO_HOOK_POINTS,
+  }),
   3: BASE_DEFINITION,
 };
 

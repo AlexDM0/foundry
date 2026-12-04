@@ -1447,8 +1447,23 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
   approval's files: a file is used by every agent step after its deliverer, signed off at the approval right after its step in the Ticket
   phase, and the ticket's own document is also available at Approve the code. A closed row shows its line cut short with its whole text
   on hover; the open row shows every name.
-- **A name in an open Artifacts row folds that step's Details open in edit mode too,** as in view mode: the step dialogs of the new
-  pipeline view are not built yet, so a name has no dialog to open.
+- **A step's name in an open Artifacts row folds that step's Details open in edit mode too,** as in view mode: the step dialogs of the
+  new pipeline view are not built yet, so a step's name has no dialog to open. A hook's name opens its dialog.
+- **The Artifacts panel reads who uses a hook's file from the hooks' Context and Reads alone,** so `test-criteria.md` reads "Signed off
+  at Approve the plan and test criteria" until steps have Context lists; a step's file is still used by every later agent step as well.
+- **A hook dialog's Instructions show the document's path, `forge/agents/<hookId>.md`, with no "Open" and no "Write",** and a new hook
+  "No instructions yet": the editor is not built. "Update pipeline" refuses an agent hook whose document is missing, at its row, in
+  forge's words, with "Edit hook" in the box.
+- **"You" in "Work done by" draws PD25's frame only:** picked, the dialog holds no field yet and "Add hook" waits with "Choose at least
+  one file to sign off", until approvals hold a hook's lists.
+- **"A snapshot of the code" stays in every hook dialog but is disabled where no code exists yet,** with "No code exists before the
+  build." (PD26 draws it enabled); "May change the code" is offered after the build and after the review only (decision 163), and a
+  choice of "When it says no" the hook point does not offer is disabled with its line, "After the ticket, a no can only halt for you."
+  after the ticket (decision 167).
+- **A refused move's box titles the refusal in Gaia's words, "<Hook> can't go <hook point>", over forge's sentence,** not the
+  design's second line, which forge does not word.
+- **"Update pipeline" refused at a row shows forge's sentence alone in the box under the row,** with no title of Gaia's, since forge
+  refuses one problem at a time in one sentence.
 - **A ticket's artifacts page heads with the ticket's title and its state,** not its step and phase ("Builder", "Build phase"), which the
   board document does not name yet.
 - **"Show the ticket's folder" in place of "Open the ticket's folder" shows the folder's path under the alert,** since Gaia has no way

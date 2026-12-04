@@ -56,8 +56,14 @@ describe('view mode', () => {
     await renderViewMode(pipelineBoardStateOf('view-mode'));
     const ticket = screen.getByRole('region', { name: 'Ticket' });
     expect(within(ticket).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Run by AgentSpecDetails', 'Run by UserApprove the specDetails', 'Run by AgentPlanDetails', 'Run by UserApprove the plan and test criteriaDetails',
+      'Run by AgentSpecDetails',
+      'Run by UserApprove the specDetails',
+      'Run by AgentPlanDetails',
+      'Run by AgentTest criteriaNever blocksDetails',
+      'Run by AgentTest criteriaNever blocksDetails',
+      'Run by UserApprove the plan and test criteriaDetails',
     ]);
+    expect(within(ticket).getByRole('group', { name: 'Hooks after the plan' })).toBeDefined();
     const merge = screen.getByRole('region', { name: 'Merge' });
     const doneOnMain = within(merge).getAllByRole('listitem').at(-1);
     expect(doneOnMain?.textContent).toBe('Done on main');
@@ -90,7 +96,9 @@ describe('view mode', () => {
     const review = screen.getByRole('region', { name: 'Review' });
     expect(review.textContent).toBe('ReviewOff');
     const merge = screen.getByRole('region', { name: 'Merge' });
-    expect(within(merge).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Run by HephaestusAirlock mergeDetails', 'Done on main']);
+    expect(within(merge).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Dormant · after Approve the code · 1 hook keptShow the kept hook', 'Run by HephaestusAirlock mergeDetails', 'Done on main',
+    ]);
   });
 
   test('the footer notes the applied version, holds More for this pipeline and Edit pipeline, and no primary button', async () => {

@@ -1429,3 +1429,49 @@ here: the package, the question, the options, the reading built, and why.
   a key it does not name everywhere, and forge never sees the secret.
 - **The page's contract versions.** Built: `gaiaBoard`, `gaiaPipelineRecord` and `gaiaBoardCommand` stay at 5, 1 and 4.
   Why: the keys only add, and the page and the server that reads it ship together, as 2.G added `delivers`.
+
+## 4.G
+
+- **A hook done by User in edit mode.** Options: no "You" card; the card disabled; the card offered with PD25's frame
+  alone. Built: the third: "You" is picked like the other two, its dialog holds no field yet and "Add hook" waits with
+  "Choose at least one file to sign off". Why: the cut gives 4.G PD25's frame only; the record holds no hook done by
+  User until 5.A, so nothing is sent, and 5.A adds the two lists and "Show me" into the frame that stands.
+- **An agent hook's instructions in its dialog.** Options: "Write" and "Open" now; the row with its source and path.
+  Built: the second: "<Name> instructions", "This board's", and `forge/agents/<hookId>.md`, or "No instructions yet" for
+  a new hook; no "Write", no "Open". Why: the editor is 6.F's, and a dialog offers no control that nothing runs yet; a
+  hook with no instructions is refused by "Update pipeline" at its row in forge's words.
+- **"A snapshot of the code" where no code exists.** Options: hide the checkbox before the build; show it disabled with
+  why. Built: disabled with "No code exists before the build." while the forge's offers say the hook point may not read
+  the code, and still checkable to clear where a hook already has it. Why: the design keeps the field in every hook
+  dialog, and a disabled control says why.
+- **"When it says no" where a choice is not offered.** Built: the choice disabled, with the line "After the ticket, a no
+  can only halt for you." after the ticket, the design's line after the merge, and "Not offered at this hook point."
+  elsewhere; a hook's own choice stays enabled, so a forge refusal names it. Why: [167] and [23], read from forge's
+  `offersAtHookPoint`.
+- **Where a hook may land.** Options: ask `pipeline-edit-check` for every hook point when a hook is lifted; judge from
+  forge's offers and let the forge refuse the drop. Built: the second: the hook points drawn whose offers cover the
+  hook's code access and its no, and its own; a sign-off of what it delivers is judged by the forge on the drop and
+  shown in place. Why: one probe per hook point per lift is a burst of commands, and the offers are forge's own rules.
+- **A refused move's words.** Built: the title in Gaia's words, "<Hook> can't go <hook point>", over the forge's
+  sentence verbatim. Why: the design's two-line box; rule 4 keeps forge's sentence as written.
+- **The status line of a move.** Built: for a move by keyboard only; a move by pointer shows every drop line instead.
+  Why: the design places the line under the keyboard's description, and its words name keys.
+- **"Update pipeline" refused at a row.** Built: forge's sentence in a failure box under a step's or a hook's row, the
+  row in the crimson ring, "Edit hook" in the box of a hook, and "Not updated: 1 problem, at <row>" in the footer; a
+  refusal at a gate or a phase keeps the footer's full sentence. Why: forge refuses one problem at a time; the step
+  dialogs and the Gates panel of the new view are not built yet.
+- **The Artifacts panel's "Used by".** Built: a hook's Context or Reads, by the exact text of a Delivers entry; a step's
+  file also counts every later agent step until steps have Context lists (6.C); what a hook after the merge delivers is
+  the last group, "Delivered by Changelog note", which is the After-the-merge group of the panel. Why: decision 119 and
+  `stage-2-leftovers.md` item 9.
+- **Example Storefront's hooks.** Built: version 3 holds Test criteria, Architecture check, Post to #storefront,
+  Staging smoke and Changelog note; version 2 lacks Changelog note; Plan no longer delivers `test-criteria.md` and the
+  Builder no longer delivers `architecture-report.md`. Why: `stage-2-leftovers.md` item 9: the fixture let them deliver
+  what the hooks now do.
+- **A dormant hook point in view mode.** Built: drawn as its dashed line with "Show the kept hook", as in edit mode,
+  without the edit controls. Why: a reader of the version sees what it keeps; the fold changes nothing.
+- **"Add a hook" at a dormant hook point.** Options: offer it there too, as "Every hook point shows 'Add a hook'" reads;
+  offer it only at a live hook point. Built: the second: a dormant hook point's kept hooks can be moved, edited and
+  removed, and a moved hook may land there, but it offers no "Add a hook". Why: the specification's own row for the
+  dormant fold names move, edit and remove only, and a hook added where no ticket passes would run nowhere until a
+  setting wakes it; moving one there is a deliberate keep.

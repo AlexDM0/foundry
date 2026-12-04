@@ -300,7 +300,13 @@ D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
   of `lines/4-A-unowned.md`; readings in [`run-readings.md`](run-readings.md), "4.F"; lines in
   [`lines/4-F-to-4-G.md`](lines/4-F-to-4-G.md), [`lines/4-F-to-4-I.md`](lines/4-F-to-4-I.md) and
   [`lines/4-F-unowned.md`](lines/4-F-unowned.md).
-- 4.G Gaia, hooks in edit mode: open; waits for 4.F.
+- 4.G Gaia, hooks in edit mode: built on `claude/forge-context-pipeline-eb2941-4-G`. A hook's row in view and edit mode,
+  the hook points named and drawn with their dormant ones, "Add a hook", "Edit hook" and "Remove hook" with forge's
+  offers per hook point, moving by pointer and by keyboard with the status line, a refused move in place with the
+  returned hook's orange ring, "Update pipeline" refused at a row, and the Artifacts panel's "Used by" from a hook's
+  Context and Reads; PE3, PE5, PE6, PE10, PE11, PD1 to PD3, PD25's frame and PD26 to PD29 painted in both themes.
+  `bun run verify:gaia` green. Took `lines/4-F-to-4-G.md`; readings in [`run-readings.md`](run-readings.md), "4.G";
+  lines in [`lines/4-G-to-4-J.md`](lines/4-G-to-4-J.md) and [`lines/4-G-unowned.md`](lines/4-G-unowned.md).
 - 4.H "May change the code": open; waits for 4.D and 4.E.
 - 4.I Contract and Gaia's server, hook runs and the wait: open; waits for 4.D and 4.F.
 - 4.J Gaia, a ticket's hooks and a hook that could not run: open; waits for 4.G and 4.I.

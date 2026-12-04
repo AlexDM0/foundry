@@ -24,6 +24,7 @@ import { ControlSurroundingsContext, type ControlSurroundings }         from '..
 import { BoardGoToContext, BoardTrackerContext }                        from '../board/shared/routing/BoardRouteLinks.ts';
 import {
   boardJustAppliedAt,
+  exampleRecordDefinition,
   PIPELINE_VERSIONS_FIXTURE,
   pipelineBoardStateOf,
   pipelineDraftReadingOf,
@@ -1187,7 +1188,9 @@ export function trackScreenDocumentOf(screen: TrackScreen, theme: ScreenTheme): 
 export type PipelineViewArtboard = 'PV1' | 'PV2' | 'PV3' | 'PV5' | 'PV6' | 'PV8' | 'SU7';
 
 /** The marks of the pipeline's edit mode that the page builds. */
-export type PipelineEditArtboard = 'PE1' | 'PE2' | 'PE4' | 'PE7' | 'PE8' | 'PD15' | 'PD16';
+export type PipelineEditArtboard =
+  | 'PE1' | 'PE2' | 'PE3' | 'PE4' | 'PE5' | 'PE6' | 'PE7' | 'PE8' | 'PE10' | 'PE11'
+  | 'PD1' | 'PD2' | 'PD3' | 'PD15' | 'PD16' | 'PD25' | 'PD26' | 'PD27' | 'PD28' | 'PD29';
 
 export interface PipelineViewScreen {
   readonly mark:       PipelineViewArtboard | PipelineEditArtboard;
@@ -1275,6 +1278,64 @@ export const PIPELINE_VIEW_SCREENS: readonly PipelineViewScreen[] = [
 
 const EDIT_ROUTE: BoardRoute = { tab: 'pipeline', item: 'edit' };
 
+/** Example Storefront's draft in edit mode, as read: version 3 with four changes, or the definition a screen draws. */
+function editingDraftOf(definition = exampleRecordDefinition()): PaintedPipelineScreen {
+  return { ...PAINTED_RECORD, draft: pipelineDraftReadingOf(pipelineBoardStateOf('view-mode-with-draft'), definition) };
+}
+
+/** A hook screen of edit mode on the draft of version 3, at the state its artboard draws. */
+function hookScreen(mark: PipelineEditArtboard, title: string, designFile: string, painted: PaintedPipelineScreen): PipelineViewScreen {
+  return {
+    mark, title, designFile, board: pipelineBoardStateOf('view-mode-with-draft'), boardRoute: EDIT_ROUTE, painted: { ...editingDraftOf(), ...painted },
+  };
+}
+
+const SINGLE_TICKET_DEFINITION = exampleRecordDefinition({ ticketPhase: { ...exampleRecordDefinition().ticketPhase, route: 'single-ticket' } });
+
+const REFUSED_MOVE_SENTENCE = 'The pipeline\'s draft would not be a pipeline the board can run: definition.hookPoints.after-the-ticket[0]: Test criteria can\'t go '
+  + 'after Approve the plan and test criteria, which signs off "test-criteria.md". Nothing was written.';
+
+const NO_INSTRUCTIONS_SENTENCE = 'The pipeline cannot be updated: definition.hookPoints.after-the-merge[0]: Changelog note has no instructions yet; write '
+  + 'forge/agents/hook-4.md on the main line. Nothing was written.';
+
+const REFUSED_TEST_CRITERIA_MOVE: PaintedPipelineScreen = { refusedMove: { hookId: 'hook-1', toHookPoint: 'after-the-ticket', refusal: REFUSED_MOVE_SENTENCE } };
+
+const AT_CHANGELOG_NOTE = { row: { kind: 'hook', hookId: 'hook-4' }, field: null } as const;
+
+const CHANGELOG_NOTE_UPDATE_REFUSAL: PaintedPipelineScreen = { updateRefusal: { refusal: NO_INSTRUCTIONS_SENTENCE, place: AT_CHANGELOG_NOTE } };
+
+const ADDING_A_HOOK_DONE_BY_YOU: PaintedPipelineScreen = { hookDialog: { kind: 'add', hookPoint: 'after-the-build', workDoneBy: 'you' } };
+
+const ARCHITECTURE_CHECK_CHANGING_THE_CODE: PaintedPipelineScreen = { hookDialog: { kind: 'edit', hookId: 'hook-2', changesTheCode: true } };
+
+function movingArchitectureCheck(by: 'pointer' | 'keyboard'): PaintedPipelineScreen {
+  return { hookMove: { hookId: 'hook-2', by, toHookPoint: 'after-the-review' } };
+}
+
+/** The hooks of edit mode: the screens of moving them, a refused move and update, and each hook dialog. */
+const PIPELINE_HOOK_SCREENS: readonly PipelineViewScreen[] = [
+  {
+    mark:       'PE3',
+    title:      'CPG · Edit mode, Ticket as a single ticket',
+    designFile: 'colour-PG-SingleTicket.dc.html',
+    board:      pipelineBoardStateOf('view-mode-with-draft'),
+    boardRoute: EDIT_ROUTE,
+    painted:    { ...editingDraftOf(SINGLE_TICKET_DEFINITION), openDormantHookPoints: ['after-the-plan'] },
+  },
+  hookScreen('PE5', 'CPG · Edit mode, a hook move refused', 'colour-PG-LeftBarMoveRefused.dc.html', REFUSED_TEST_CRITERIA_MOVE),
+  hookScreen('PE6', 'CPA · Edit mode, Update pipeline refused', 'colour-PA-UpdateRefused.dc.html', CHANGELOG_NOTE_UPDATE_REFUSAL),
+  hookScreen('PE10', 'CPB · Edit mode, moving a hook', 'colour-PB-HookMoving.dc.html', movingArchitectureCheck('pointer')),
+  hookScreen('PE11', 'CPB · Edit mode, moving a hook by keyboard', 'colour-PB-HookMovingKeyboard.dc.html', movingArchitectureCheck('keyboard')),
+  hookScreen('PD1', 'CPG · Edit mode, editing a hook', 'colour-PG-LeftBarEditDialog.dc.html', { hookDialog: { kind: 'edit', hookId: 'hook-2' } }),
+  hookScreen('PD2', 'CPA · Edit mode, adding a hook after the build', 'colour-PA-HookNew.dc.html', { hookDialog: { kind: 'add', hookPoint: 'after-the-build' } }),
+  hookScreen('PD3', 'CPA · Edit mode, editing a script hook', 'colour-PA-HookScript.dc.html', { hookDialog: { kind: 'edit', hookId: 'hook-3' } }),
+  hookScreen('PD25', 'CPB · Edit mode, adding a hook done by you', 'colour-PB-HookNewYou.dc.html', ADDING_A_HOOK_DONE_BY_YOU),
+  hookScreen('PD26', 'CPB · Edit mode, editing the test criteria hook', 'colour-PB-HookTestCriteria.dc.html', { hookDialog: { kind: 'edit', hookId: 'hook-1' } }),
+  hookScreen('PD27', 'CPB · Edit mode, editing the changelog note hook', 'colour-PB-HookChangelog.dc.html', { hookDialog: { kind: 'edit', hookId: 'hook-4' } }),
+  hookScreen('PD28', 'CPB · Edit mode, editing the post to #storefront hook', 'colour-PB-HookPost.dc.html', { hookDialog: { kind: 'edit', hookId: 'hook-5' } }),
+  hookScreen('PD29', 'CPC · A hook that may change the code', 'colour-PC-HookMayChangeCode.dc.html', ARCHITECTURE_CHECK_CHANGING_THE_CODE),
+];
+
 /** Example Storefront's pipeline in edit mode, each screen at the state its artboard draws; every one is painted in both themes. */
 export const PIPELINE_EDIT_SCREENS: readonly PipelineViewScreen[] = [
   {
@@ -1343,6 +1404,7 @@ export const PIPELINE_EDIT_SCREENS: readonly PipelineViewScreen[] = [
       storageDialog:  { pickedAdapterId: 'team-database' },
     },
   },
+  ...PIPELINE_HOOK_SCREENS,
 ];
 
 /** Example Storefront in place at the screen's pipeline route, drawn from its board with the screen's state at mount. */
@@ -1365,12 +1427,12 @@ const SHOW_HELP_PANEL_SCRIPT = [
   '</script>',
 ].join('');
 
-/** The storage dialog opens modal once mounted, which a server render never does. */
-const SHOW_STORAGE_DIALOG_SCRIPT = '<script>for (const dialog of document.querySelectorAll(\'dialog\')) if (!dialog.open) dialog.showModal();</script>';
+/** A dialog opens modal once mounted, which a server render never does. */
+const SHOW_DIALOG_SCRIPT = '<script>for (const dialog of document.querySelectorAll(\'dialog\')) if (!dialog.open) dialog.showModal();</script>';
 
 /** A whole page for a browser at the page's artboard size, in the screen's theme, with an open help panel in place. */
 export function pipelineViewScreenDocumentOf(screen: PipelineViewScreen, theme: ScreenTheme): string {
-  const dialogScript = screen.painted.storageDialog === undefined ? '' : SHOW_STORAGE_DIALOG_SCRIPT;
+  const dialogScript = screen.painted.storageDialog === undefined && screen.painted.hookDialog === undefined ? '' : SHOW_DIALOG_SCRIPT;
   const bodyMarkup = `<div id="gaia-root">${pipelineViewScreenMarkupOf(screen, theme)}</div>\n${SHOW_HELP_PANEL_SCRIPT}${dialogScript}`;
   return documentAround(`Pipeline ${screen.mark} ${screen.title}, ${theme}`, theme, bodyMarkup);
 }
