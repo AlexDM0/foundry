@@ -231,8 +231,16 @@ The cut of stage 3 into packages, with their worktrees, files, lines and merge o
 - 3.A The state of a ticket at a hook point: designed and reviewed, [`3A-hook-point-state.md`](3A-hook-point-state.md),
   merged from the design-ahead branch at `d0578e6bb`; not run again. Its readings are in
   [`run-readings.md`](run-readings.md), "3.A".
-- 3.B The state on every path, with empty lists: open; depends on 2.I, cut from S2-I after 2.I is merged. Effort high.
-  Owns the stage's end to end, the frozen table of 0.C. Decision 183 does not touch it (4.E builds it).
+- 3.B The state on every path, with empty lists: built on `claude/forge-context-pipeline-eb2941-3-B`, cut from S2-I,
+  ready to merge as S3-B. A ticket's optional `hookPoint` in its state; `HookPointMoves.ts` with the entry, the leave,
+  the clear and the queue's exit with the track's entry, every path of 3A sections 3 and 6 entering where its step ends;
+  `ticket-at-a-hook-point` at the five choke points and in `claimTickets`; the Playbook's `leave-hook-point`, passing
+  over a held ticket [182]; `hook-point-entered` and `hook-point-left`; the position and the pipeline view's lists; the
+  forecast step. With empty lists nothing waits and no record is written. `FrozenTicketStateProblems.json` and
+  `FrozenLogProblems.json` retaken with their reason; the frozen table of 0.C holds with no amendment, 20 of 20 separate
+  runs; `bun run verify` green, `verify:integration` green (871 pass, 1 skip). Readings in
+  [`run-readings.md`](run-readings.md), "3.B"; lines to 4.A, 4.D, 4.E and 4.F and unowned files in
+  [`lines/3-B-unowned.md`](lines/3-B-unowned.md). Took `lines/2-I-to-3-B.md` and `lines/1-B-to-spine.md`.
 
 ### Stage 4. Hooks done by a script and by an agent
 
