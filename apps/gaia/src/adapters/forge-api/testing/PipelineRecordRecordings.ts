@@ -34,7 +34,9 @@ export function recordedPipelineVersionAnswerOf(situation: Extract<PipelineRecor
   return answerOf(situation, (client) => client.pipelineVersionOf(EXAMPLE_ACCESS, versionNumber));
 }
 
-export function recordedPipelineDraftAnswerOf(situation: Extract<PipelineRecordSituation, 'pipeline-draft-absent' | 'pipeline-draft-edited'>): Promise<RecordedForgeAnswer> {
+type DraftReadSituation = Extract<PipelineRecordSituation, 'pipeline-draft-absent' | 'pipeline-draft-edited' | 'pipeline-draft-hook-added'>;
+
+export function recordedPipelineDraftAnswerOf(situation: DraftReadSituation): Promise<RecordedForgeAnswer> {
   return answerOf(situation, (client) => client.pipelineDraftOf(EXAMPLE_ACCESS));
 }
 

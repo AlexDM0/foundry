@@ -1,7 +1,7 @@
 /**
  * An untrusted body of a board kind read into the contract's command. What matters: every kind reads to itself with each optional field it
  * takes, the ticket document kinds too; a key the kind does not name is left behind, but a key a comment's anchor does not name refuses the
- * body; a missing or misshapen field, a draft edit written as a field string, and a kind outside the board's read as `null`.
+ * body; a missing or misshapen field, a field-string draft edit, a hook edit outside its closed shape and a foreign kind read as `null`.
  */
 import { readFileSync }           from 'node:fs';
 import { join }                   from 'node:path';
@@ -93,6 +93,29 @@ describe('a body of a board kind', () => {
     ['a proposal mode outside the list', {
       kind: 'ticket-document-mode-set', ticketReference: '7', document: 'spec', mode: 'always'
     }],
+    ['a secret sent to an agent hook', {
+      kind:     'pipeline-edit',
+      revision: 0,
+      edits:    [{
+        kind:      'add-hook',
+        hookPoint: 'after-the-build',
+        hook:      {
+          name:         'Example review',
+          workDoneBy:   'agent',
+          model:        'sonnet',
+          effort:       'medium',
+          context:      [],
+          codeAccess:   'none',
+          delivers:     [],
+          network:      { kind: 'does-not-reach' },
+          boundTurns:   20,
+          whenItSaysNo: { kind: 'never-blocks' },
+          secrets:      ['EXAMPLE_TOKEN'],
+        },
+      }],
+    }],
+    ['a hook moved to no hook point', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-deploy' }] }],
+    ['a hook named by no id forge issues', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'remove-hook', hookId: 'gate-1' }] }],
     ['a kind outside the board\'s', { kind: 'ticket-add', title: 'Example' }],
     ['a control contract kind', { kind: 'hephaestus-pause' }],
   ])('%s reads as null', (_case, body) => {

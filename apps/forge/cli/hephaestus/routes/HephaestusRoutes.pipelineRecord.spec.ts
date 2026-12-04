@@ -1,7 +1,7 @@
 /**
- * The pipeline record at the routes: the versions, one version and the one draft read from the store, the board document's part of them,
- * and the draft's commands posted as a client. What matters: a client's edit and update record `api` where the same update applied from
- * the command line records `command-line`; the applied version is the stored one, never a count of the log; an unknown version is 404.
+ * The pipeline record at the routes: the versions, one version and the draft read from the store, the board's part, and the draft's
+ * commands posted as a client. What matters: a client's update records `api` where the command line records `command-line`; the applied
+ * version is the stored one; an unknown version is 404; each hook edit answers its draft, a refused one the hook's row and field.
  */
 import {
   afterEach,
@@ -17,6 +17,7 @@ import type {
   PipelineVersionsDocument
 } from 'forge-contracts/PipelineRecordDocuments';
 
+import { PipelineRecordMappingUtil }                      from '../../../src/adapters/board-document/utils/PipelineRecordMappingUtil.ts';
 import type { HephaestusRoutes }                          from '../../../src/services/hephaestus/HephaestusServer.ts';
 import { createUnreadableBoardFiles }                     from '../../../src/services/hephaestus/UnreadableBoardFiles.ts';
 import type { BoardStore }                                from '../../../src/services/store/BoardStore.ts';
@@ -38,6 +39,19 @@ const FROZEN_NOW = new Date('2026-12-02T10:00:00+01:00');
 
 /** Version 1 runs no review phase, so turning it on is a change. */
 const REVIEW_PHASE_ON = { kind: 'set-review-phase', enabled: true } as const;
+
+const SCAN_SCRIPT_HOOK = {
+  name:         'Example scan',
+  workDoneBy:   'script',
+  command:      'bun run scan',
+  reads:        [],
+  codeAccess:   'snapshot',
+  delivers:     [],
+  network:      { kind: 'does-not-reach' },
+  boundMinutes: 1,
+  secrets:      [],
+  whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 2 },
+} as const;
 
 const recordedGit = useRecordedGit();
 let repositoryDirectory = '';
@@ -211,10 +225,51 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
       .toMatchObject({ readingVerdict: 'readable', version: { versionNumber: 2, application: 'update-pipeline', appliedThrough: 'command-line' } });
   });
 
-  test('an edit of a kind forge does not know is a malformed body, and nothing is drafted', async () => {
+  test('each hook edit is relayed with the draft it left, its change naming the hook\'s row', async () => {
     const { routes } = routesWithVersionOne();
 
-    expect((await routes.command({ kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'add-hook' }] })).status).toBe(400);
+    const added = await resultOf(routes, { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'add-hook', hookPoint: 'after-the-build', hook: SCAN_SCRIPT_HOOK }] });
+    expect(added).toMatchObject({
+      kind:  'pipeline-edit',
+      draft: {
+        revision:   1,
+        changes:    [{ editKinds: ['add-hook'], rows: [{ kind: 'hook', hookId: 'hook-1' }] }],
+        definition: { hookPoints: { 'after-the-build': [{ hookId: 'hook-1', ...SCAN_SCRIPT_HOOK }] } },
+      },
+    });
+
+    const renamed = { kind: 'save-hook', hookId: 'hook-1', hook: { ...SCAN_SCRIPT_HOOK, name: 'Example licence scan' } };
+    const saved = await resultOf(routes, { kind: 'pipeline-edit', revision: 1, edits: [renamed] });
+    expect(saved).toMatchObject({ draft: { definition: { hookPoints: { 'after-the-build': [{ hookId: 'hook-1', name: 'Example licence scan' }] } } } });
+
+    const moved = await resultOf(routes, { kind: 'pipeline-edit', revision: 2, edits: [{ kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-review' }] });
+    expect(moved).toMatchObject({ draft: { definition: { hookPoints: { 'after-the-build': [], 'after-the-review': [{ hookId: 'hook-1' }] } } } });
+
+    const removed = await resultOf(routes, { kind: 'pipeline-edit', revision: 3, edits: [{ kind: 'remove-hook', hookId: 'hook-1' }] });
+    expect(removed).toMatchObject({ draft: { definition: { hookPoints: { 'after-the-review': [] } }, changes: [], differs: false } });
+  });
+
+  test('a refused hook edit names the hook\'s row by its id and the field it falls at, and an id the draft does not hold that hook\'s row', async () => {
+    const { routes } = routesWithVersionOne();
+    const readsTheCodeTooEarly = { kind: 'add-hook', hookPoint: 'after-the-plan', hook: SCAN_SCRIPT_HOOK };
+
+    for (const kind of ['pipeline-edit', 'pipeline-edit-check']) {
+      const answer = await routes.command({ kind, revision: 0, edits: [readsTheCodeTooEarly] });
+      expect(answer.status).toBe(409);
+      expect(answer.body).toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'hook', hookId: 'hook-1' }, field: 'codeAccess' } } });
+    }
+    const unknownHook = await routes.command({ kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'remove-hook', hookId: 'hook-9' }] });
+    expect(unknownHook.body).toMatchObject({ fields: { place: { row: { kind: 'hook', hookId: 'hook-9' }, field: null } } });
+    expect(routes.pipelineRecord({ kind: 'draft' }).body).toEqual({ readingVerdict: 'absent' });
+  });
+
+  test('a secret sent to an agent hook is a malformed body, as is an edit of a kind forge does not know, and nothing is drafted', async () => {
+    const { routes } = routesWithVersionOne();
+    const agentHookWithASecret = { ...PipelineRecordMappingUtil.hookRulesOf().newAgentHook, name: 'Example review', secrets: ['EXAMPLE_TOKEN'] };
+    const addedWithASecret = { kind: 'add-hook', hookPoint: 'after-the-build', hook: agentHookWithASecret };
+
+    expect((await routes.command({ kind: 'pipeline-edit', revision: 0, edits: [addedWithASecret] })).status).toBe(400);
+    expect((await routes.command({ kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'add-widget' }] })).status).toBe(400);
     expect(routes.pipelineRecord({ kind: 'draft' }).body).toEqual({ readingVerdict: 'absent' });
   });
 });
