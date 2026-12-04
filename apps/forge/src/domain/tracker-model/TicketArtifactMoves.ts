@@ -3,6 +3,7 @@
  * and the start and removal of a ticket's record. Each is judged against the pipeline the ticket runs on and its record, and queued; the
  * tracker pipeline writes the queue after the change, so a refusal writes nothing.
  */
+import type { HookPointName }                                   from './@types/HookPoint.ts';
 import type { PipelineDefinition, StepKey }                     from './@types/Pipeline.ts';
 import type { ArtifactStepStandingKind, QueuedArtifactVersion } from './@types/TicketArtifact.ts';
 import type {
@@ -15,13 +16,19 @@ import type {
   TicketRecordEntry,
   WaiverEntry
 } from './@types/TicketRecord.ts';
-import type { BoardRecords }                                                    from './BoardRecords.ts';
-import { BoardRefusal }                                                         from './BoardRefusal.ts';
-import { ArtifactStepUtil, type ArtifactStepStanding, type TicketPipelineView } from './utils/ArtifactStepUtil.ts';
-import { DeliversMatchingUtil, type HandOverMatching }                          from './utils/DeliversMatchingUtil.ts';
-import { EditedDocumentUtil }                                                   from './utils/EditedDocumentUtil.ts';
-import { ExpectedArtifactsUtil }                                                from './utils/ExpectedArtifactsUtil.ts';
-import { PipelineDefinitionUtil }                                               from './utils/PipelineDefinitionUtil.ts';
+import type { BoardRecords } from './BoardRecords.ts';
+import { BoardRefusal }      from './BoardRefusal.ts';
+import {
+  ArtifactStepUtil,
+  type ArtifactStepStanding,
+  type FlowPosition,
+  type TicketPipelinePhases,
+  type TicketPipelineView
+} from './utils/ArtifactStepUtil.ts';
+import { DeliversMatchingUtil, type HandOverMatching } from './utils/DeliversMatchingUtil.ts';
+import { EditedDocumentUtil }                          from './utils/EditedDocumentUtil.ts';
+import { ExpectedArtifactsUtil }                       from './utils/ExpectedArtifactsUtil.ts';
+import { PipelineDefinitionUtil }                      from './utils/PipelineDefinitionUtil.ts';
 
 /** One file of a hand-over, read and hashed before the change: the Board never reads a file. */
 export interface HandedOverArtifact {
@@ -65,7 +72,7 @@ export interface GrantedWaiver {
 export class TicketArtifactMoves {
   constructor(
     private readonly records: BoardRecords,
-    private readonly hookPointListsOf: (ticketId: string) => TicketPipelineView['hookPoints'],
+    private readonly hookPointListsOf: (ticketId: string, hookPointsBehind: readonly HookPointName[]) => TicketPipelineView['hookPoints'],
   ) {}
 
   /**
@@ -73,6 +80,18 @@ export class TicketArtifactMoves {
    * from its own where the applied version's route is another; the pipeline forge proposes while none is applied.
    */
   ticketPipelineViewOf(ticketId: string): TicketPipelineView {
+    const phases = this.pipelinePhasesOf(ticketId);
+    const hookPointsBehind = ArtifactStepUtil.hookPointsBehindOf(phases, this.positionOfTicket(ticketId, phases));
+    return { ...phases, hookPoints: this.hookPointListsOf(ticketId, hookPointsBehind) };
+  }
+
+  /** Where one file of the ticket stands against its step, read from the ticket's place in the flow and its record. */
+  standingOfFile(ticketId: string, fileName: string): ArtifactStepStanding {
+    const phases = this.pipelinePhasesOf(ticketId);
+    return ArtifactStepUtil.standingOf(phases, this.positionOfTicket(ticketId, phases), this.records.ticketRecordOf(ticketId), fileName);
+  }
+
+  private pipelinePhasesOf(ticketId: string): TicketPipelinePhases {
     const applied = this.records.appliedPipeline()?.definition ?? PipelineDefinitionUtil.defaultDefinitionOf();
     const own: PipelineDefinition = this.records.pipelineVersionOfTicket(ticketId)?.definition ?? applied;
     const laterPhases = own.ticketPhase.route === applied.ticketPhase.route ? applied : own;
@@ -81,18 +100,14 @@ export class TicketArtifactMoves {
       buildPhase:  laterPhases.buildPhase,
       reviewPhase: laterPhases.reviewPhase,
       mergePhase:  laterPhases.mergePhase,
-      hookPoints:  this.hookPointListsOf(ticketId),
     };
   }
 
-  /** Where one file of the ticket stands against its step, read from the ticket's place in the flow and its record. */
-  standingOfFile(ticketId: string, fileName: string): ArtifactStepStanding {
-    const view = this.ticketPipelineViewOf(ticketId);
-    const record = this.records.ticketRecordOf(ticketId);
+  /** The hook point the ticket waits at, or the row its status, record and edit sessions place it at. */
+  private positionOfTicket(ticketId: string, phases: Readonly<TicketPipelinePhases>): FlowPosition {
     const { status, hookPoint } = this.records.requireTicket(ticketId).frontmatter;
     const inReReview = status === 'in-review' && this.latestReviewIsAReReview(ticketId);
-    const position = ArtifactStepUtil.positionOf(view, status, record, inReReview, this.rowsInAnOpenSessionOf(ticketId), hookPoint?.hookPoint ?? null);
-    return ArtifactStepUtil.standingOf(view, position, record, fileName);
+    return ArtifactStepUtil.positionOf(phases, status, this.records.ticketRecordOf(ticketId), inReReview, this.rowsInAnOpenSessionOf(ticketId), hookPoint?.hookPoint ?? null);
   }
 
   /** The Ticket phase rows whose file's edit session has not called its current version ready: a row whose approval is off stays open. */
@@ -116,7 +131,7 @@ export class TicketArtifactMoves {
 
   /** The ticket's own document's name: the first Delivers entry of its route's first step, in the version it was filed under. */
   ownDocumentNameOf(ticketId: string): string | null {
-    const { ticketPhase } = this.ticketPipelineViewOf(ticketId);
+    const { ticketPhase } = this.pipelinePhasesOf(ticketId);
     const firstStep = ticketPhase.route === 'single-ticket' ? ticketPhase.ticket : ticketPhase.spec;
     return firstStep.delivers[0]?.fileName ?? null;
   }
@@ -146,7 +161,7 @@ export class TicketArtifactMoves {
   recordHandOver(handOver: ArtifactHandOver, at: string): ArtifactHandOverRecorded {
     const { ticketId, rowId } = handOver;
     const record = this.requireUsableRecord(ticketId);
-    const view = this.ticketPipelineViewOf(ticketId);
+    const view = this.pipelinePhasesOf(ticketId);
     const { sessionFileName } = handOver;
     const keptBySession = (fileName: string): boolean => sessionFileName !== undefined && DeliversMatchingUtil.namesAreOne(fileName, sessionFileName);
     const delivers = ArtifactStepUtil.deliversOfRow(view, rowId).filter((entry) => !keptBySession(entry.fileName));

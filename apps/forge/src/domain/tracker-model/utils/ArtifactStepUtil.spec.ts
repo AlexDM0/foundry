@@ -106,6 +106,14 @@ describe('a ticket waiting at a hook point', () => {
     expect(ArtifactStepUtil.standingOf(view, ArtifactStepUtil.positionOf(view, 'in-progress', null), null, 'summary.md').standing).toBe('at-its-step');
   });
 
+  test('has passed the hook points before its place in the run order, and every one once it is done on main', () => {
+    const view = specThenPlanView();
+    expect(ArtifactStepUtil.hookPointsBehindOf(view, 'reviewer')).toEqual(['after-the-spec-or-ticket-step', 'after-the-plan', 'after-the-ticket', 'after-the-build']);
+    expect(ArtifactStepUtil.hookPointsBehindOf(view, 'after-the-build')).toEqual(['after-the-spec-or-ticket-step', 'after-the-plan', 'after-the-ticket']);
+    expect(ArtifactStepUtil.hookPointsBehindOf(view, 'spec')).toEqual([]);
+    expect(ArtifactStepUtil.hookPointsBehindOf(view, 'done-on-main').at(-1)).toBe('after-the-merge');
+  });
+
   test('places every hook point of the route between its rows, in run order', () => {
     expect(ArtifactStepUtil.positionsOf(specThenPlanView())).toEqual([
       'spec',

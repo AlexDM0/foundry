@@ -22,26 +22,31 @@ import type {
   SignOffEntry,
   TicketRecord
 } from '../@types/TicketRecord.ts';
+import { HOOK_POINT_NAMES }         from '../constants/HookPointVocabulary.ts';
 import { KEPT_BY_FORGE_FILE_NAMES } from '../constants/PipelineDefaults.ts';
 import { DeliversMatchingUtil }     from './DeliversMatchingUtil.ts';
 import { PipelineRunOrderUtil }     from './PipelineRunOrderUtil.ts';
 
-/** The hooks of a hook point for one ticket, and the version they are read from; `null` where no version was applied. */
+/** The hooks of a hook point for one ticket, and the version they are read from; `null` where none was applied or it passed without waiting. */
 export interface TicketHookPointList {
   pipelineVersion: number | null;
   hooks:           readonly HookId[];
 }
 
-/**
- * The pipeline a ticket runs on, each part from the version it reads it from: the Ticket phase from its own, the rest from the applied. A
- * hook point's list is the one it passed with, the one it waits with, or, ahead of it, the one it would read now.
- */
-export interface TicketPipelineView {
+/** The phases of the pipeline a ticket runs on, each from the version it reads it from: the Ticket phase from its own, the rest from the applied. */
+export interface TicketPipelinePhases {
   ticketPhase: TicketPhase;
   buildPhase:  BuildPhase;
   reviewPhase: ReviewPhase;
   mergePhase:  MergePhase;
-  hookPoints:  Readonly<Record<HookPointName, TicketHookPointList>>;
+}
+
+/**
+ * The pipeline a ticket runs on with its hook points' lists: the one it passed with, empty where it passed without waiting, the one it waits
+ * with, or, ahead of it, the one it would read now.
+ */
+export interface TicketPipelineView extends TicketPipelinePhases {
+  hookPoints: Readonly<Record<HookPointName, TicketHookPointList>>;
 }
 
 /** A row of the flow in the order a ticket passes it; `done-on-main` is the row after every other. */
@@ -83,12 +88,12 @@ export interface ArtifactStepStanding {
   closingSignOff?: SignOffEntry;
 }
 
-function flowRowsOf(view: Readonly<TicketPipelineView>): FlowRowKey[] {
+function flowRowsOf(view: Readonly<TicketPipelinePhases>): FlowRowKey[] {
   return [...TICKET_PHASE_ROWS_OF_ROUTE[view.ticketPhase.route], ...LATER_ROWS];
 }
 
 /** The flow's rows with the route's hook points between them, in the run order. */
-function positionsOf(view: Readonly<TicketPipelineView>): FlowPosition[] {
+function positionsOf(view: Readonly<TicketPipelinePhases>): FlowPosition[] {
   const rows: readonly FlowPosition[] = flowRowsOf(view);
   return PipelineRunOrderUtil.runOrderOf(view.ticketPhase.route).flatMap((row): FlowPosition[] => {
     if (row.kind === 'hook-point') return [row.hookPoint];
@@ -97,7 +102,14 @@ function positionsOf(view: Readonly<TicketPipelineView>): FlowPosition[] {
   });
 }
 
-function deliversOfRow(view: Readonly<TicketPipelineView>, rowKey: FlowRowKey): readonly DeliversEntry[] {
+/** The hook points a ticket at `position` has passed: those before it in the run order, and every one once it is done on main. */
+function hookPointsBehindOf(view: Readonly<TicketPipelinePhases>, position: FlowPosition): HookPointName[] {
+  const positions = positionsOf(view);
+  const behind = position === 'done-on-main' ? positions : positions.slice(0, Math.max(positions.indexOf(position), 0));
+  return behind.filter((candidate): candidate is HookPointName => (HOOK_POINT_NAMES as readonly FlowPosition[]).includes(candidate));
+}
+
+function deliversOfRow(view: Readonly<TicketPipelinePhases>, rowKey: FlowRowKey): readonly DeliversEntry[] {
   switch (rowKey) {
     case 'spec':      return view.ticketPhase.spec.delivers;
     case 'plan':      return view.ticketPhase.plan.delivers;
@@ -109,7 +121,7 @@ function deliversOfRow(view: Readonly<TicketPipelineView>, rowKey: FlowRowKey): 
   }
 }
 
-function approvalIsOn(view: Readonly<TicketPipelineView>, rowKey: StepKey): boolean {
+function approvalIsOn(view: Readonly<TicketPipelinePhases>, rowKey: StepKey): boolean {
   switch (rowKey) {
     case 'approve-the-spec':                   return view.ticketPhase.specApproval.enabled;
     case 'approve-the-plan-and-test-criteria': return view.ticketPhase.planApproval.enabled;
@@ -119,7 +131,7 @@ function approvalIsOn(view: Readonly<TicketPipelineView>, rowKey: StepKey): bool
 }
 
 /** Where the file may change: the row that delivers it and the approval that closes it. */
-function spanOf(view: Readonly<TicketPipelineView>, fileName: string): ArtifactStepSpan | null {
+function spanOf(view: Readonly<TicketPipelinePhases>, fileName: string): ArtifactStepSpan | null {
   if (KEPT_BY_FORGE_FILE_NAMES.some((keptName) => DeliversMatchingUtil.patternMatches(keptName, fileName))) {
     return { fileName, deliveringRowId: 'kept-by-forge', closingApprovalRowId: null };
   }
@@ -140,7 +152,7 @@ function spanOf(view: Readonly<TicketPipelineView>, fileName: string): ArtifactS
  * and its file's edit session, if it has one, called that file's current version ready.
  */
 function ticketPhaseRowIsClosed(
-  view: Readonly<TicketPipelineView>, rowKey: StepKey, record: Readonly<TicketRecord> | null, rowsInAnOpenSession: ReadonlySet<StepKey>,
+  view: Readonly<TicketPipelinePhases>, rowKey: StepKey, record: Readonly<TicketRecord> | null, rowsInAnOpenSession: ReadonlySet<StepKey>,
 ): boolean {
   const entries = record?.entries ?? [];
   const closing = TICKET_PHASE_ROWS_OF_ROUTE[view.ticketPhase.route].find((approval) => SIGNED_OFF_ROWS_OF_APPROVAL[approval] === rowKey);
@@ -155,7 +167,7 @@ function ticketPhaseRowIsClosed(
  * ticket in review at the re-review while its review is one.
  */
 function positionOf(
-  view: Readonly<TicketPipelineView>, status: TicketStatus, record: Readonly<TicketRecord> | null, inReReview = false,
+  view: Readonly<TicketPipelinePhases>, status: TicketStatus, record: Readonly<TicketRecord> | null, inReReview = false,
   rowsInAnOpenSession: ReadonlySet<StepKey> = new Set(), hookPoint: HookPointName | null = null,
 ): FlowPosition {
   if (hookPoint !== null) return hookPoint;
@@ -209,7 +221,7 @@ function closingSignOffOf(record: Readonly<TicketRecord> | null, span: ArtifactS
  * step: no command changes it.
  */
 function standingOf(
-  view: Readonly<TicketPipelineView>, positionRowId: FlowPosition, record: Readonly<TicketRecord> | null, fileName: string,
+  view: Readonly<TicketPipelinePhases>, positionRowId: FlowPosition, record: Readonly<TicketRecord> | null, fileName: string,
 ): ArtifactStepStanding {
   const span = spanOf(view, fileName) ?? { fileName, deliveringRowId: 'kept-by-forge', closingApprovalRowId: null };
   if (span.deliveringRowId === 'kept-by-forge') return {
@@ -236,7 +248,7 @@ function standingOf(
  * The file names a run of the row reads: every Delivers entry of the rows before it in the ticket's flow, `*` kept as a pattern, until a
  * step's own Context list names them.
  */
-function namesReadByRowOf(view: Readonly<TicketPipelineView>, rowId: FlowRowKey): string[] {
+function namesReadByRowOf(view: Readonly<TicketPipelinePhases>, rowId: FlowRowKey): string[] {
   const rows = flowRowsOf(view);
   const rowIndex = rows.indexOf(rowId);
   const earlierRows = rowIndex === -1 ? [] : rows.slice(0, rowIndex);
@@ -249,6 +261,7 @@ export const ArtifactStepUtil = Object.freeze({
   currentVersionOf,
   deliversOfRow,
   flowRowsOf,
+  hookPointsBehindOf,
   positionOf,
   positionsOf,
   spanOf,

@@ -145,30 +145,26 @@ export class HookPointMoves {
     this.records.markChanged(ticket);
   }
 
-  /** Each hook point's list for the ticket, as `TicketPipelineView.hookPoints` holds it. */
-  hookPointListsOf(ticketId: string): Readonly<Record<HookPointName, TicketHookPointList>> {
+  /**
+   * Each hook point's list for the ticket, as `TicketPipelineView.hookPoints` holds it: the version of its newest wait at a hook point it
+   * waited at, none for one behind it that it passed without waiting, its present wait's, and ahead of it the version it would read now.
+   */
+  hookPointListsOf(ticketId: string, hookPointsBehind: readonly HookPointName[]): Readonly<Record<HookPointName, TicketHookPointList>> {
+    const state = this.hookPointOfTicket(ticketId);
+    const logRecords = this.logRecordsSoFar();
     return HookPointStateUtil.byHookPoint((hookPoint): TicketHookPointList => {
-      const hooks = this.hooksOfHookPointFor(ticketId, hookPoint);
-      return { pipelineVersion: this.hookPointVersionOf(ticketId, hookPoint), hooks };
+      if (state?.hookPoint === hookPoint) return this.listAtVersion(state.pipelineVersion, hookPoint);
+      const waitedBefore = HookPointStateUtil.newestEnteredVersionOf(logRecords, ticketId, hookPoint);
+      if (waitedBefore !== 'never') return this.listAtVersion(waitedBefore, hookPoint);
+      if (hookPointsBehind.includes(hookPoint)) return { pipelineVersion: null, hooks: [] };
+      const ahead = this.versionAt(ticketId, hookPoint);
+      const hooks = HookPointStateUtil.hookPointIsDormantIn(ahead, hookPoint) ? [] : this.hooks.hooksAtHookPointOf(ahead, hookPoint);
+      return { pipelineVersion: ahead?.versionNumber ?? null, hooks };
     });
   }
 
-  /** The version of each hook point's list for the ticket: the one it passed it with, the one it waits with, or the one it would read ahead. */
-  hookPointVersionOf(ticketId: string, hookPoint: HookPointName): number | null {
-    const state = this.hookPointOfTicket(ticketId);
-    if (state?.hookPoint === hookPoint) return state.pipelineVersion;
-    const passed = HookPointStateUtil.newestEnteredVersionOf(this.logRecordsSoFar(), ticketId, hookPoint);
-    return passed === 'never' ? this.versionAt(ticketId, hookPoint)?.versionNumber ?? null : passed;
-  }
-
-  /** The list of the hook point at the version `hookPointVersionOf` names; empty for one the ticket passed without waiting. */
-  hooksOfHookPointFor(ticketId: string, hookPoint: HookPointName): readonly HookId[] {
-    const state = this.hookPointOfTicket(ticketId);
-    const passed = HookPointStateUtil.newestEnteredVersionOf(this.logRecordsSoFar(), ticketId, hookPoint);
-    const isAhead = state?.hookPoint !== hookPoint && passed === 'never';
-    const version = this.versionOfNumber(this.hookPointVersionOf(ticketId, hookPoint));
-    if (isAhead && HookPointStateUtil.hookPointIsDormantIn(version, hookPoint)) return [];
-    return this.hooks.hooksAtHookPointOf(version, hookPoint);
+  private listAtVersion(versionNumber: number | null, hookPoint: HookPointName): TicketHookPointList {
+    return { pipelineVersion: versionNumber, hooks: this.hooks.hooksAtHookPointOf(this.versionOfNumber(versionNumber), hookPoint) };
   }
 
   private exitOf(ticketId: string, state: Readonly<TicketAtHookPoint>, bodyGapsOf: BodyGapsOf, at: string): readonly LogRecord[] {

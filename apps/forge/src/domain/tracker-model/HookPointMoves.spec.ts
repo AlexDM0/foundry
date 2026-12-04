@@ -212,3 +212,22 @@ describe('the clear a move by hand makes', () => {
     expect(worldWith('in-progress', null).board.clearHookPoint('001', { how: 'abandoned' }, AT).logged).toEqual([]);
   });
 });
+
+describe('the lists of a ticket\'s hook points', () => {
+  test('are empty behind it where it passed without waiting, its newest wait\'s where it waited, and the version it would read ahead', () => {
+    const world = worldWith('in-review', null, { reviewIsOn: true });
+    for (const hookPoint of ['after-the-ticket', 'after-the-build', 'after-the-review'] as const) world.lists.set(hookPoint, ['hook-1']);
+    world.board.enterHookPoint('001', { hookPoint: 'after-the-build', entry: 'built', handedOver: null }, AT);
+    world.board.clearHookPoint('001', { how: 'set-by-hand', status: 'in-review' }, AT);
+    const { hookPoints } = world.board.ticketPipelineViewOf('001');
+    expect(hookPoints['after-the-ticket']).toEqual({ pipelineVersion: null, hooks: [] });
+    expect(hookPoints['after-the-build']).toEqual({ pipelineVersion: 1, hooks: ['hook-1'] });
+    expect(hookPoints['after-the-review']).toEqual({ pipelineVersion: 1, hooks: ['hook-1'] });
+  });
+
+  test('are the present wait\'s at the hook point it waits at', () => {
+    const world = worldWith('in-progress', 'after-the-build');
+    world.lists.set('after-the-build', ['hook-2']);
+    expect(world.board.ticketPipelineViewOf('001').hookPoints['after-the-build']).toEqual({ pipelineVersion: 1, hooks: ['hook-2'] });
+  });
+});
