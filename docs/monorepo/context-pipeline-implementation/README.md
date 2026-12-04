@@ -321,7 +321,17 @@ D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
   Context and Reads; PE3, PE5, PE6, PE10, PE11, PD1 to PD3, PD25's frame and PD26 to PD29 painted in both themes.
   `bun run verify:gaia` green. Took `lines/4-F-to-4-G.md`; readings in [`run-readings.md`](run-readings.md), "4.G";
   lines in [`lines/4-G-to-4-J.md`](lines/4-G-to-4-J.md) and [`lines/4-G-unowned.md`](lines/4-G-unowned.md).
-- 4.H "May change the code": open; waits for 4.D and 4.E.
+- 4.H "May change the code": built on `claude/forge-context-pipeline-eb2941-4-H`. An agent hook with "May change the
+  code" works in the ticket's worktree as a worker, judged by its own Customs column; its commits pass its hook point's
+  gates again by the gate run outside a slot (`HookCommitGates.ts`) while the ticket waits, a green handing them over
+  (`handedOver` and the run's end with its commit), a red resuming the hook's agent until its resumes are spent; a
+  worktree no run holds goes back to the commit handed over. Its first and resuming message, and the returned work of
+  any blocking hook (which names the hook and its findings, the reviewer's session carried on), name the next gate
+  step's gates through `NextGateStepUtil`. Took `lines/3-B-to-4-E.md`, `lines/4-D-to-4-H.md` and
+  `lines/4-E-to-4-H.md`, with their sentences of the rule file, `docs/cli.md` and the refusals' reference; readings in
+  [`run-readings.md`](run-readings.md), "4.H"; lines in [`lines/4-H-unowned.md`](lines/4-H-unowned.md). Verified:
+  `bun run verify`, the end to end specs of stages 1, 2 and 4 with their twins, and the frozen route in twenty separate
+  runs. Open: the agent hook in the end to end, which needs git recordings (`lines/4-H-unowned.md` item 1).
 - 4.I Contract and Gaia's server, hook runs and the wait: open; waits for 4.D and 4.F.
 - 4.J Gaia, a ticket's hooks and a hook that could not run: open; waits for 4.G and 4.I.
 

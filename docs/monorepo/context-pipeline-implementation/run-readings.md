@@ -1521,3 +1521,47 @@ here: the package, the question, the options, the reading built, and why.
   removed, and a moved hook may land there, but it offers no "Add a hook". Why: the specification's own row for the
   dormant fold names move, edit and remove only, and a hook added where no ticket passes would run nowhere until a
   setting wakes it; moving one there is a deliberate keep.
+
+## 4.H
+
+- **Where a hook's commits are gated.** Options: a gating step of the hook's own beside the build job's; the gate run
+  outside a slot the stale greens use. Built: the second (`HookCommitGates.ts`, called by
+  `StaleGreenRegates.settleTicketsAwaitingGreen` for each target before its stale greens, also while dispatch is
+  stopped), keyed and kept by `MergedTreeGateRuns.ts`, the run's job its owner. Why: the cut and 3A section 8 name that
+  run; its kept outcome is what makes a crash between the gates' end and the hold settle once.
+- **How a hook's green is recorded.** Options: a new log record of the hand-over; the commit on the run's `job-ended`.
+  Built: the second: `Board.handOverHookCommits` updates `handedOver` with the commit and tree and ends the run with its
+  verdict and that commit, and `HookRunUtil.standingOf` counts a run that ended with a commit at the version its code
+  part names. Why: no log kind is added (its readers include 4.I's monitor table), and without it the hook would be due
+  again on its own commits forever; every other hook of the wait that reads the code runs again on them, as [24] says.
+- **A hook that committed and said no.** Options: throw its commits away; gate and hand them over, then let its no act.
+  Built: the second. Why: what it fixed passed the gates and is the newest code; its no then returns the work, with its
+  findings, as any blocking no does [53].
+- **A hook whose commits stay red.** Options: park the ticket as a build's red does; the run could not run. Built: past
+  `RED_HANDOFF_RESUMES_BEFORE_PARKING` resumes the run could not run (`gates-red`), and the worktree goes back to the
+  commit handed over. Why: [29] makes a hook's failure a wait for User with "run again" and "move past", and nothing
+  ungated may stay on the branch. The red handoff message the hook is resumed with still says the last red "parks the
+  ticket for User"; the ticket does wait for User, and the message is 4.E's shared prompt (`lines/4-H-unowned.md`).
+- **A gate that cannot judge a hook's commits.** Options: open the build's incident; the run could not run. Built: the
+  second (`gates-could-not-run`). Why: [29] again; an incident would hold a ticket that already waits at its hook point.
+- **Putting the worktree back.** Options: reset at each launch; reset after every pass where no run holds it. Built: the
+  second (`AgentHookSessions.restoreWorktreesAtHandedOverCode`, `git reset --hard` and `git clean -f -d`, ignored files
+  kept), only for a wait that holds a hook with "May change the code", and a first launch refuses a worktree not clean
+  at the commit (`worktree-not-at-handed-over-code`). Why: a run that ended any other way (Customs refused, stopped,
+  past its bound) leaves commits no gate passed; a reset before the next launch alone would let "move past" carry them on.
+- **A wait whose hand-over names no commit** (`regated`, `requeued`). Built: a hook that changes the code could not run
+  (`no-code-handed-over`), as a hook on a snapshot. Why: the same rule for every hook that reads code; `lines/3-B-to-4-E.md`.
+- **The confinement of a hook in the worktree.** Built: the worker profile a reviewer fixing its findings gets, with the
+  gates' and the ticket's network, asking User nothing and loading no skill (`LaunchProfile.ts`). Why: it runs its gates
+  as its definition of done [183] and commits on the ticket's branch.
+- **Its gate claims.** Built: it claims none (`claims-none`), its column has no V15, and its report may name
+  `gatesNotRun` (`lines/4-E-to-4-H.md` item 5). Why: Hephaestus gates its commits itself before its verdict counts.
+- **The reviewer's session after a return.** Built: `lines/4-D-to-4-H.md` item 3 as proposed: a review that held carries
+  its session to the next review of its round when a return lies between them; the returned work's message
+  (`LaunchFacts.returnedWorkOf`, `HephaestusWording`) takes the place of a review that does not hold. The planner's
+  message stays in `HookReturnWordingUtil.ts` (item 4): no gate is the planner's.
+- **Files taken from finished packages.** `LaunchProfile.ts`, `HookLaunchText.ts` with `HookAgentPrompt.md` and
+  `constants/HookRunCauses.ts` (4.C's), `DrivePass.ts` (4.D's), and the testing allowlist of
+  `architecture/ImportDirection.spec.ts` with its table in `docs/development/architecture-tests-and-testing.md`, which
+  now lets the specs of `src/services/hephaestus/` and `cli/hephaestus/` use `HookRunWorld.ts`. Why: each is part of the
+  hook's launch in the worktree or its specs, and no running package owns them.
