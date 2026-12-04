@@ -2933,6 +2933,8 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 | `ticket-grouped`, `ticket-release-marked` | `ticketId` | `group`; retired: still read, never logged |
 | `ticket-release-cleared` | `ticketId` | none; retired: still read, never logged |
 | `ticket-check-command-restamped` | `ticketId` | `command` (the line stamped on its row, or `null`); retired: still read, never logged |
+| `hook-point-entered` | `ticketId` | `hookPoint`; `entry`: the path it entered by; `pipelineVersion`: the version whose list it entered with, absent while none was applied. Logged when the ticket waits there, and at a pass of a hook point with no hooks only where an earlier pass of it waited |
+| `hook-point-left` | `ticketId` | `hookPoint`; `how`: `passed`, or the move by hand that cleared it first (`abandoned`, `reopened`, `unreadied`, `moved-back`, `set-by-hand`); `status` and `reason` with `set-by-hand`, the reason only when the command gave one |
 | `ticket-documents-opened` | `ticketId` | none |
 | `ticket-document-versioned` | `ticketId` | `document`: `spec` or `plan`; `number`; `author`: `person` or `agent` |
 | `ticket-document-approved` | `ticketId` | `document`; `number`; `by`: `person` or `pipeline`; `onSpecNumber` on a plan's approval |
@@ -3407,6 +3409,15 @@ judges `acceptance-unnumbered` from the spec, never `brief-missing`, and refuses
 (`spec-unapproved`), whose plan is not approved (`plan-unapproved`) or whose plan was approved on an older spec
 (`plan-out-of-date`). A ticket with documents is judged by them ever after; one whose documents cannot be read is
 never ready, and its build is held.
+
+#### A ticket at a hook point
+
+One more optional key follows `filedByJob`, written only while the ticket waits at a hook point: `hookPoint`, as
+`{ hookPoint, entry, pipelineVersion, enteredAt, handedOver }`. It names the hook point, the path the ticket entered it
+by, the version whose list it entered with (`null` while none was applied) and the code handed over, `null` or
+`{ commit, tree, target }`, a commit or tree the entering hold did not read stored as `null`. A ticket keeps its status
+while it waits, and leaves once the hooks it entered with have passed; with no hooks it leaves in the same change, so
+the key is never written. A held ticket keeps it until it is released.
 
 ### `<data>/epics/checkout-redesign.md`
 

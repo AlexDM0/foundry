@@ -151,7 +151,10 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   filer wrote. The ticket's text is its own document, the first Delivers entry of its route's first step in the version
   it was filed under (`ticket.md` or `spec.md`), once one is delivered, and its request until then. A board that still
   holds a ticket file of the older format under `<data>/tickets/`, a kept content under `<data>/committed-content/` or
-  a `<data>/ticket-documents/` folder is refused whole as an older format.
+  a `<data>/ticket-documents/` folder is refused whole as an older format. Its optional key `hookPoint` is written only
+  while the ticket waits at a hook point (`HookPointMoves.ts`): each path enters where the step before ends and leaves,
+  by the move it used to make, once the hooks it entered with passed, at once with no hooks; five choke points refuse a
+  waiting ticket `ticket-at-a-hook-point`, and a move by hand back out of the flow clears the state first.
 - The spec and the plan are artifacts of their steps on the storage port: each version an `artifact-version` entry of
   `meta.json`, each of User's approvals a `sign-off` entry, written at the file's step only. Their edit session (the
   messages, proposals, proposal mode, the version the agent called ready and the counters, by file) is
