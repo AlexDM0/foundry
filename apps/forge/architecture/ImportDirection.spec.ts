@@ -125,7 +125,7 @@ const LAYER_REACH: Readonly<Record<Layer, readonly Layer[]>> = {
 const TESTING_FOLDER_IMPORTERS: Readonly<Record<string, readonly string[]>> = {
   'src/testing/':                      ['src/', 'talos/', 'cli/', 'architecture/', VENDOR_ADAPTER_SEAM],
   'talos/testing/':                    ['src/lib/local-endpoint/', 'src/testing/'],
-  'src/domain/tracker-model/testing/': ['src/domain/tracker-model/'],
+  'src/domain/tracker-model/testing/': ['src/domain/tracker-model/', 'src/services/hephaestus/', 'cli/hephaestus/'],
   'src/adapters/progress/testing/':    ['src/adapters/'],
   'src/services/tracker/testing/':     ['src/services/tracker/'],
   'src/services/hephaestus/testing/':  ['src/services/hephaestus/'],

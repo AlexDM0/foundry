@@ -1,8 +1,9 @@
 /**
- * An agent hook's run as Hephaestus runs it, with its session's events given as values: its confinement (it writes only its Hatch, so
- * nothing it writes reaches the ticket's worktree, and it gets no network, question or skill), its folder, its turns against its bound,
- * and its verdict through its own Customs column: yes, no with its findings, and could not run for every other end.
+ * An agent hook's run as Hephaestus runs it, its session's events given as values: its confinement, folder, turns against its bound and
+ * verdict through its own Customs column; nothing a read-only hook writes reaches the ticket's worktree, and a hook that may change the
+ * code works there instead, but only from the code handed over.
  */
+import { mkdirSync }  from 'node:fs';
 import path, { join } from 'node:path';
 
 import {
@@ -12,9 +13,18 @@ import {
   test
 } from 'bun:test';
 
-import type { EventLogEntry }                                          from '../../domain/talos/EventLog.ts';
-import type { Job }                                                    from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord }                                              from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { EventLogEntry } from '../../domain/talos/EventLog.ts';
+import type { Job }           from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }     from '../../domain/tracker-model/@types/LogRecord.ts';
+import {
+  agentHookOf,
+  HANDED_OVER_COMMIT,
+  handedOverAt,
+  HOOK_RUN_AT,
+  hookRunWorldOf,
+  versionWithHooks,
+  type HookRunWorld
+} from '../../domain/tracker-model/testing/HookRunWorld.ts';
 import type { WorkerProfile }                                          from '../../lib/agent-launch/WorkerProfile.ts';
 import { branchNamesOf }                                               from '../../shared/BranchNames.ts';
 import { WorktreesFolder }                                             from '../../shared/WorktreesFolder.ts';
@@ -279,5 +289,64 @@ describe('the bound in turns of a hook\'s agent', () => {
   test('a stopped run could not run: past its bound, or stopped by User', () => {
     expect(AgentHookSessions.stoppedRunEndingOf(hookJob({ state: 'stopping' }))).toEqual({ outcome: 'could-not-run', cause: 'turn-bound-reached' });
     expect(AgentHookSessions.stoppedRunEndingOf(hookJob({ state: 'stopping', stopRequest: 'stop' }))).toEqual({ outcome: 'could-not-run', cause: 'stopped' });
+  });
+});
+
+describe('a hook that may change the code', () => {
+  const IN_THE_WORKTREE: AgentHookRun = { ...NO_CODE_RUN, readsCode: true, changesCode: true };
+
+  /** Ticket `001` waits after the build at a version whose one hook may change the code, its run launched. */
+  function worktreeHookWorld(): HookRunWorld {
+    const world = hookRunWorldOf({ version: versionWithHooks({ 'after-the-build': [agentHookOf('hook-1', { codeAccess: 'worktree' })] }), ticket: { status: 'in-progress' } });
+    world.board.enterHookPoint(TICKET_ID, { hookPoint: 'after-the-build', entry: 'built', handedOver: handedOverAt(HANDED_OVER_COMMIT) }, HOOK_RUN_AT);
+    world.follow();
+    return world;
+  }
+
+  test('a resumed run carries on in the ticket\'s worktree with the commits it made, which no start of its own puts back', () => {
+    const workspace = workspacePathsFor(scratchRoot());
+    const { board } = worldWith([hookJob({ state: 'running', childInstance: 2 })], HANDED_OVER_COMMIT);
+    const worktree = WorktreesFolder.ticketWorktreeOf(workspace.rootDirectory, TICKET_ID);
+    mkdirSync(worktree, { recursive: true });
+    expect(AgentHookSessions.placeOf(workspace, board, hookJob({ state: 'running', childInstance: 2 }), IN_THE_WORKTREE)).toEqual({
+      verdict: 'ready',
+      place:   {
+        checkout: worktree, workingDirectory: worktree, holdsRepository: true, projectFolderFromStart: ''
+      },
+      code: { commit: HANDED_OVER_COMMIT, folder: worktree, changesCode: true },
+    });
+  });
+
+  test('cannot start where the ticket has no worktree to change', () => {
+    const workspace = workspacePathsFor(scratchRoot());
+    const { board } = worldWith([hookJob({ state: 'running', childInstance: 2 })], HANDED_OVER_COMMIT);
+    expect(AgentHookSessions.placeOf(workspace, board, hookJob({ state: 'running', childInstance: 2 }), IN_THE_WORKTREE)).toEqual({ verdict: 'code-snapshot-unmade' });
+  });
+
+  test('cannot start where no commit was handed over', () => {
+    const workspace = workspacePathsFor(scratchRoot());
+    const { board } = worldWith([hookJob({ state: 'launching' })], null);
+    expect(AgentHookSessions.placeOf(workspace, board, hookJob({ state: 'launching' }), IN_THE_WORKTREE)).toEqual({ verdict: 'no-code-handed-over' });
+  });
+
+  test('could not run when its worktree did not stand at the code handed over, so the ticket waits for User', () => {
+    const world = worktreeHookWorld();
+    const run = world.board.jobs().find((job) => job.kind === 'agent-hook');
+    AgentHookSessions.endRunsWithUnmadeSnapshots({ board: world.board, at: HOOK_RUN_AT }, [{ jobId: run?.id ?? '', childInstance: 1 }]);
+    const ended = world.records.findLast((record) => record.kind === 'job-ended');
+    expect(ended).toMatchObject({ fields: { outcome: 'could-not-run', cause: 'worktree-not-at-handed-over-code' } });
+  });
+
+  test('ends with its report\'s verdict and findings once its commits passed their gates', () => {
+    expect(AgentHookSessions.verdictEndingOf({ verdict: 'yes', findings: [] })).toEqual({ outcome: 'said-yes' });
+    expect(AgentHookSessions.verdictEndingOf({ verdict: 'no', findings: ['The page has no title.'] })).toEqual({ outcome: 'said-no', findings: ['The page has no title.'] });
+  });
+
+  test('is a run of its wait that changes the code, which a hook that only reads it is not', () => {
+    expect(worktreeHookWorld().board.waitMayChangeTheCode(TICKET_ID)).toBe(true);
+    const snapshotHook = agentHookOf('hook-1', { codeAccess: 'snapshot' });
+    const onASnapshot = hookRunWorldOf({ version: versionWithHooks({ 'after-the-build': [snapshotHook] }), ticket: { status: 'in-progress' } });
+    onASnapshot.board.enterHookPoint(TICKET_ID, { hookPoint: 'after-the-build', entry: 'built', handedOver: handedOverAt(HANDED_OVER_COMMIT) }, HOOK_RUN_AT);
+    expect(onASnapshot.board.waitMayChangeTheCode(TICKET_ID)).toBe(false);
   });
 });

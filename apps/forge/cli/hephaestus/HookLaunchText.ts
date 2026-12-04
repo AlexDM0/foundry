@@ -1,8 +1,7 @@
 /**
- * What a hook's agent is told at launch: its prompt with its hook, the code it reads, the files it delivers and the constitution when its
- * Context names it, then its Context's ticket files as every run gets them. A hook that may change the code is told the gates its commits
- * pass again, its definition of done. Its hook's instructions, the board's own document, are its role
- * brief; nothing a ticket or a branch holds joins them.
+ * What a hook's agent is told at launch: its prompt with its hook, the code it reads, the files it delivers, the constitution when its
+ * Context names it, the gates a hook that may change the code passes again, then its Context's ticket files. Its role brief is its hook's
+ * instructions, the board's own document; nothing a ticket or a branch holds joins them.
  */
 import { readFileSync } from 'node:fs';
 

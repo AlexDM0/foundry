@@ -1,8 +1,7 @@
 /**
- * A hook with "May change the code" whose commits wait for their gates, at each of the two hook points it may run at: a green hands the
- * commits over and the hook passes on them, a red goes back to the hook's agent until its resumes are spent, and a Hephaestus that dies
- * between the green and its hold gates once more and hands the commits over once. Git answers from recorded answers; the gate run is the
- * spec's.
+ * A hook's commits at each hook point that takes "May change the code": a green hands them over so the hook passes on them, a red returns
+ * them to the hook's agent until its resumes are spent, and a Hephaestus dying before the green's hold gates once more and hands over once.
+ * Git answers from recorded answers; the gate run is the spec's.
  */
 import { mkdirSync } from 'node:fs';
 import { join }      from 'node:path';

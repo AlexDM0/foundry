@@ -1,8 +1,7 @@
 /**
- * What a hook's agent is told at launch. What matters: its hook's instructions are its role brief and nothing else joins them; the first
- * message names its hook and ticket, the code it reads (read only) or that it gets none, the files it delivers and its job folder, the
- * constitution as data when its Context names it, and its Context's ticket files; it states no budget of calls. A hook that may change
- * the code works in the ticket's worktree and is told exactly the gates of its hook point's gate step, which a read-only hook never is.
+ * What a hook's agent is told at launch: its instructions alone as its role brief; its hook, ticket, code, delivered files, constitution
+ * and Context in its first message, with no budget of calls; and only for a hook that may change the code, its worktree and exactly the
+ * gates of its hook point's gate step.
  */
 import { describe, expect, test } from 'bun:test';
 

@@ -164,7 +164,13 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   spawn, never a value in a frame, record, file or log, and only a hook that reads no code gets one; its program comes
   from the main line or the machine, never the ticket's branch. A hook's agent gets no secret, its instructions from the
   main line, its Context through `readFilesForRun`, and, when it reads code, a read-only detached checkout of the commit
-  handed over in its session folder; nothing it writes reaches the ticket's worktree.
+  handed over in its session folder; nothing it writes reaches the ticket's worktree. With "May change the code"
+  (`codeAccess: worktree`, only after the build and after the review) its agent works in the ticket's worktree instead,
+  confined as a worker and judged by its own Customs column (`hook-agent-in-worktree`), and its commits pass its hook
+  point's gates again by the gate run outside a slot (`HookCommitGates.ts`) while the ticket waits: a green hands them
+  over (`handedOver`, and the run ends with their commit, so the hook is not due again on them), a red resumes the
+  hook's agent with a red handoff until its resumes are spent, then it could not run. A worktree no run of its wait
+  holds is put back at the commit handed over, so nothing ungated stays behind.
 - The spec and the plan are artifacts of their steps on the storage port: each version an `artifact-version` entry of
   `meta.json`, each of User's approvals a `sign-off` entry, written at the file's step only. Their edit session (the
   messages, proposals, proposal mode, the version the agent called ready and the counters, by file) is
@@ -472,9 +478,18 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   held a worker's job waits in Customs; once the record is usable, a run that was held hands its folder over before it
   is judged.
 - A review that does not hold stays with its reviewer: the ticket stays in review and the next review job of the round
-  carries on that reviewer's session with the items and findings of its review record. Only a review whose branch could
+  carries on that reviewer's session with the items and findings of its review record. Work a blocking hook's no
+  returns goes to the builder before the review and to the reviewer after it, each in its own session, a review that
+  held included, told the hook and its findings (`LaunchFacts.returnedWorkOf`). Only a review whose branch could
   not be brought up to the target goes back to the builder. The two by-hand review bars take their round from the log:
   Hephaestus's count, or one past the highest round recorded, if that is more.
+- Every agent that changes the code is told, in its first and its resuming message, the gates of the next gate step
+  after its run, from the record (`NextGateStepUtil`), as its definition of done: Build gates after the builder,
+  "Builder fixes the merge", returned work before the review and a hook with "May change the code" after the build;
+  Review gates after a reviewer's fix, a merge of the main line in the review and such a hook after the review; Airlock
+  merge after a conflict at the merge; none where the step is off. No prompt or template lists gates of its own: the
+  one placeholder `{{nextGates}}` names them, and an instruction file without it gets them after its text. A gate the
+  agent could not run is named in its report's `gatesNotRun`; Hephaestus still runs every gate.
 - A review row belongs to its ticket by `reviewOf` alone. A client reads which rows are bars from the Board facts,
   and a bar's name only to order a ticket's bars.
 - The board's documents live in `forge/` at the tracker's own folder (`BOARD_DOCUMENTS_FOLDER` in

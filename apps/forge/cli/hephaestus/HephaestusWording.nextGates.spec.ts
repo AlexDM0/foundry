@@ -8,8 +8,10 @@ import { join }                                 from 'node:path';
 import { describe, expect, test }               from 'bun:test';
 
 import type { RedHandoffFacts }                           from '../../src/adapters/red-handoff/RedHandoffIngestion.ts';
+import type { HookPointName }                             from '../../src/domain/tracker-model/@types/HookPoint.ts';
 import type { Job }                                       from '../../src/domain/tracker-model/@types/Job.ts';
-import type { AppliedPipeline, GateDefinition }           from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { AppliedPipeline, GateDefinition, Hook }     from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import { agentHookOf }                                    from '../../src/domain/tracker-model/testing/HookRunWorld.ts';
 import { PipelineDefinitionUtil }                         from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import type { AirlockFacts, JobLaunchFacts }              from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
 import { jobFolderIn }                                    from '../../src/services/hephaestus/HephaestusFiles.ts';
@@ -53,13 +55,23 @@ function appliedPipelineOf(reviewPhaseIsOn: boolean): AppliedPipeline {
 
 type StubBoard = NextGateStepBoard & { logRecordsSoFar: () => [] };
 
-function boardOf(jobs: readonly Readonly<Job>[], reviewRuns = true): StubBoard {
+/** The hook of a hook job's run and the hook point its ticket waits at; none unless a spec sets them. */
+interface StubWait {
+  hook:      Hook | null;
+  hookPoint: HookPointName | null;
+}
+
+function boardOf(jobs: readonly Readonly<Job>[], reviewRuns = true, wait: StubWait = { hook: null, hookPoint: null }): StubBoard {
   const applied = appliedPipelineOf(reviewRuns);
   return {
-    appliedPipeline: () => applied,
-    jobs:            () => [...jobs],
-    reviewIsSetFor:  () => reviewRuns,
-    logRecordsSoFar: () => [],
+    appliedPipeline:   () => applied,
+    jobs:              () => [...jobs],
+    reviewIsSetFor:    () => reviewRuns,
+    logRecordsSoFar:   () => [],
+    hookOfRun:         () => wait.hook,
+    hookPointOfTicket: () => (wait.hookPoint === null ? null : {
+      hookPoint: wait.hookPoint, entry: 'built', pipelineVersion: 1, enteredAt: '', handedOver: null
+    }),
   } as unknown as StubBoard;
 }
 
@@ -245,6 +257,64 @@ describe('an agent at the merge', () => {
     const beforeTheCodeReview = { ...airlock, mergePlacement: 'before-human-code-review', phase: 're-reviewing' } as const;
     expect(JobNextGateSteps.codeChangingRunOf(board, reReviewer)).toBe('merge-main-into-the-tree-in-review');
     expect(namedGatesOf(firstMessageOf(reReviewer, factsOf(board, reReviewer, { airlock: beforeTheCodeReview })))).toEqual(REVIEW_GATES);
+  });
+});
+
+describe('a hook that may change the code', () => {
+  const hookRun = jobOf({
+    id: 'J6', kind: 'agent-hook', role: 'hook-agent', hookId: 'hook-1'
+  });
+  const inTheWorktree = agentHookOf('hook-1', { codeAccess: 'worktree' });
+  const agentHook = {
+    hookName:       'Example tidy-up',
+    ticketId:       '012',
+    hookPoint:      'after-the-build',
+    code:           { commit: 'example-commit', folder: '/example-agency/storefront/.example-worktrees/ticket-012', changesCode: true },
+    constitution:   null,
+    artifactFolder: '/example-agency/storefront/.example-worktrees/hatch/J6/hand-over',
+    delivers:       [],
+  } as const;
+
+  test.each([
+    ['after-the-build', BUILD_GATES],
+    ['after-the-review', REVIEW_GATES],
+  ] as const)('%s is told the gates of its hook point\'s phase in its first message, when resumed, and after its red handoff', (hookPoint, gates) => {
+    const board = boardOf([hookRun], true, { hook: inTheWorktree, hookPoint });
+    expect(JobNextGateSteps.codeChangingRunOf(board, hookRun)).toBe(hookPoint === 'after-the-build' ? 'hook-after-the-build' : 'hook-after-the-review');
+    expect(namedGatesOf(firstMessageOf(hookRun, factsOf(board, hookRun, { agentHook: { ...agentHook, hookPoint } })))).toEqual(gates);
+    expect(namedGatesOf(resumeLineOf(board, hookRun))).toEqual(gates);
+    expect(namedGatesOf(redHandoffResumeLineOf(board, hookRun, 'gate'))).toEqual(gates);
+  });
+
+  test('is told no gate when it only reads the code', () => {
+    const board = boardOf([hookRun], true, { hook: agentHookOf('hook-1', { codeAccess: 'snapshot' }), hookPoint: 'after-the-build' });
+    expect(JobNextGateSteps.nextGateStepOfJob(board, hookRun)).toBeNull();
+    expect(resumeLineOf(board, hookRun)).toBe('Example resume message');
+  });
+});
+
+describe('work a blocking hook returned', () => {
+  const returnedWork = { hookName: 'Example architecture check', hookPoint: 'after-the-build', findings: ['Example Basket reads the clock.'] } as const;
+
+  test('names the hook and its findings to the builder before the review, with Build gates', () => {
+    const builder = jobOf({});
+    const message = firstMessageOf(builder, factsOf(boardOf([builder]), builder, { returnedWork, targetCatchUp: { handover: null, resume: 1, resumesAllowed: 2 } }));
+    expect(message).toContain('The hook "Example architecture check" said no while #012 waited after the build.');
+    expect(message).toContain('- Example Basket reads the clock.');
+    expect(namedGatesOf(message)).toEqual(BUILD_GATES);
+  });
+
+  test('names the hook to the reviewer after the review, with Review gates, in place of a review that did not hold', () => {
+    const reviewer = jobOf({ id: 'J5', kind: 'review', role: 'reviewer' });
+    const reviewFindings = {
+      round: 1, itemsNotHolding: [], findings: [], resume: 1, resumesAllowed: 2
+    };
+    const facts = factsOf(boardOf([reviewer]), reviewer, { returnedWork: { ...returnedWork, hookPoint: 'after-the-review', findings: [] }, reviewFindings });
+    const message = firstMessageOf(reviewer, facts);
+    expect(message).toContain('The hook gave no findings.');
+    expect(message).toContain('end with your review report again');
+    expect(message).not.toContain('does not hold');
+    expect(namedGatesOf(message)).toEqual(REVIEW_GATES);
   });
 });
 

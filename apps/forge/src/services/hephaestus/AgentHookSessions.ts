@@ -1,9 +1,7 @@
 /**
- * Hephaestus's side of an agent hook's run: the hook it runs, where it works (a folder of its own, with a read-only snapshot of the code
- * handed over inside it when the hook reads code, or the ticket's worktree when it may change the code), its confinement, the facts of its
- * first message, its turns against its bound, and its verdict through its own Customs column: yes, no with its findings, or could not run.
- * A run that committed in the worktree waits in `gating` for its hook point's gates; a worktree no run holds is put back at the code
- * handed over.
+ * Hephaestus's side of an agent hook's run: the hook, where it works (its own folder, a read-only snapshot, or the ticket's worktree when it
+ * may change the code), its confinement, first message facts, turns against its bound, and verdict through its own Customs column. Commits
+ * of a run in the worktree wait in `gating` for their gates, and a worktree no run holds goes back to the code handed over.
  */
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join }                      from 'node:path';
@@ -41,7 +39,7 @@ import { JobArtifactFolder }                                                    
 import { JobPipelines }                                                                   from './JobPipelines.ts';
 import { JobTicketDocuments }                                                             from './JobTicketDocuments.ts';
 import { PipelineAgentSessions, SESSION_FOLDERS_FOLDER, type TurnEndContext }             from './PipelineAgentSessions.ts';
-import type { SessionPlace }                                                              from './SessionPlace.ts';
+import { SessionPlaces, type SessionPlace }                                               from './SessionPlace.ts';
 import { TrackBranches }                                                                  from './TrackBranches.ts';
 import { HOOK_RUN_CAUSES }                                                                from './constants/HookRunCauses.ts';
 
@@ -226,11 +224,10 @@ function worktreeStandsAt(worktree: string, commit: string): boolean {
 function worktreePlaceOf(workspace: Workspace, board: Board, job: Readonly<Job>): AgentHookPlace {
   const commit = handedOverCommitOf(board, job);
   if (commit === null) return { verdict: 'no-code-handed-over' };
-  const worktree = WorktreesFolder.ticketWorktreeOf(workspace.rootDirectory, job.ticketIds[0] ?? '');
-  const { projectPrefix } = projectLocationOf(workspace.rootDirectory);
-  const place: SessionPlace = {
-    checkout: worktree, workingDirectory: projectPrefix === '' ? worktree : join(worktree, projectPrefix), holdsRepository: true, projectFolderFromStart: projectPrefix
-  };
+  const place = SessionPlaces.ticketSessionPlaceOf(workspace, projectLocationOf(workspace.rootDirectory), job);
+  // With no worktree the place is a folder of the job's own, where a run that may change the code has nothing to change.
+  if (!place.holdsRepository) return { verdict: 'code-snapshot-unmade' };
+  const worktree = place.checkout;
   const code = { commit, folder: worktree, changesCode: true };
   if (job.childInstance > FIRST_CHILD_INSTANCE) return { verdict: 'ready', place, code };
   const launchSnapshot = worktreeStandsAt(worktree, commit) ? launchSnapshotOf(worktree) : null;
