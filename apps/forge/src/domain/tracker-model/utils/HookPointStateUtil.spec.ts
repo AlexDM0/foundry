@@ -105,3 +105,26 @@ describe('the exit of each path', () => {
     ]);
   });
 });
+
+describe('the hooks a version lists at a hook point', () => {
+  function versionWithHooks(versionNumber: number, hookIds: readonly ('hook-1' | 'hook-2')[]) {
+    const version = versionOfRoute(versionNumber, 'single-ticket');
+    for (const hookId of hookIds) version.definition.hookPoints['after-the-build'].push({ hookId, ...PipelineDefinitionUtil.newHookFieldsOf('agent', hookId) } as never);
+    return version;
+  }
+
+  test('are the version\'s list in its order, read from the version given, an older one too', () => {
+    const older = versionWithHooks(1, ['hook-1']);
+    const applied = versionWithHooks(2, ['hook-1', 'hook-2']);
+    expect(HookPointStateUtil.hooksAtHookPointOf(applied, 'after-the-build')).toEqual(['hook-1', 'hook-2']);
+    expect(HookPointStateUtil.hooksAtHookPointOf(older, 'after-the-build')).toEqual(['hook-1']);
+  });
+
+  test('are none at a dormant hook point, whose list the version keeps', () => {
+    const version = versionWithHooks(1, []);
+    version.definition.hookPoints['after-the-review'].push({ hookId: 'hook-1', ...PipelineDefinitionUtil.newHookFieldsOf('agent', 'Review notes') } as never);
+    expect(version.definition.reviewPhase.enabled).toBe(false);
+    expect(HookPointStateUtil.hooksAtHookPointOf(version, 'after-the-review')).toEqual([]);
+    expect(version.definition.hookPoints['after-the-review']).toHaveLength(1);
+  });
+});
