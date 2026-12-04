@@ -37,6 +37,8 @@ export interface LineChildRequest {
   argv:                  readonly string[];
   verbatimArguments:     boolean;
   environment:           Readonly<Record<string, string>>;
+  /** Child variable to the name of Talos's own variable it copies at spawn: a script hook's secrets, whose values no file holds. */
+  environmentFromTalos?: Readonly<Record<string, string>>;
   timeBoundMilliseconds: number | null;
 }
 

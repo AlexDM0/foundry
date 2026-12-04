@@ -4,6 +4,7 @@
  * definition holds before any version is applied.
  */
 import type { TicketDocumentKind } from '../@types/EditedDocument.ts';
+import type { HookPointName }      from '../@types/HookPoint.ts';
 import type {
   CodeApprover,
   DeliversEntry,
@@ -123,3 +124,19 @@ export const DEFAULT_DELIVERS_OF_STEP: Readonly<Record<AgentStepKey, readonly De
 export const KEPT_BY_FORGE_FILE_NAMES: readonly string[] = Object.freeze(['meta.json', 'code-approval-notes-*.md']);
 
 export const NO_IDENTIFIERS_ISSUED: Readonly<IssuedIdentifiers> = Object.freeze({ hooks: 0, gates: 0, prepareSteps: 0 });
+
+/** A new agent hook's pair, as its dialog starts it. */
+export const NEW_AGENT_HOOK_PAIR: Readonly<AgentPair> = Object.freeze({ model: 'sonnet', effort: 'medium' });
+
+export const NEW_AGENT_HOOK_BOUND_TURNS = 20;
+
+export const NEW_SCRIPT_HOOK_BOUND_MINUTES = 1;
+
+/** How often a hook that returns the work does so before its ticket is parked, until the person sets its own count. */
+export const DEFAULT_HOOK_RETURN_COUNT = 2;
+
+/** The only hook points whose hooks may change the code: after them the gates still run, and no person has signed the code off yet. */
+export const HOOK_POINTS_WHERE_A_HOOK_MAY_CHANGE_THE_CODE: readonly HookPointName[] = Object.freeze(['after-the-build', 'after-the-review']);
+
+/** Before them no code exists, so a hook there cannot read it. */
+export const HOOK_POINTS_BEFORE_THE_CODE: readonly HookPointName[] = Object.freeze(['after-the-spec-or-ticket-step', 'after-the-plan', 'after-the-ticket']);

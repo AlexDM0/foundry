@@ -253,8 +253,26 @@ The cut of stage 4 into packages, with their worktrees, files, lines and depende
 [`cut-stage-4.md`](cut-stage-4.md); the owners of stage 3's leftovers are in its section 6. The owner's questions D3,
 D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
 
-- 4.A Hooks in the record: open; depends on nothing.
-- 4.B A script hook: open; depends on nothing.
+- 4.A Hooks in the record: built on `claude/forge-context-pipeline-eb2941-4-A`, cut from C4. Each hook point's hooks in
+  the definition and the draft (`Hook`, agent or script, with a stable `hook-<n>`), the edits `add-hook`, `save-hook`,
+  `move-hook` and `remove-hook`, the refusals of handoff 3.13 for hooks with [57], [96], [107], [167], [178] and [116]
+  with [163], a dormant hook point keeping its list [38], [174]'s dormant reads, a removed hook's instructions left
+  [177], and `hooksAtHookPointOf` reading the version's list. The definition's format is 8;
+  `FrozenPipelineProblems.json` retaken with its reason; `bun run verify:forge` green. Readings in
+  [`run-readings.md`](run-readings.md), "4.A"; lines in [`lines/4-A-to-4-D.md`](lines/4-A-to-4-D.md),
+  [`lines/4-A-to-4-F.md`](lines/4-A-to-4-F.md) and [`lines/4-A-unowned.md`](lines/4-A-unowned.md). Took
+  `lines/3-B-to-4-A.md` and `lines/1-B-to-spine.md`. Open: the stage 3 interleavings specs still read the list
+  `HookPointWorld.ts` hands in, not a version's (`lines/4-A-to-4-D.md` item 9). Review: [`reviews/4-A.md`](reviews/4-A.md).
+- 4.B A script hook: built on `claude/forge-context-pipeline-eb2941-4-B`, cut from C4; not merged yet. A run of a script
+  hook as a line child of Talos from its own launch request (`ScriptHookLines.ts`): the program and every word with a
+  `/` from the main line, a bare or absolute program from the machine; its Reads through `readFilesForRun` as read-only
+  copies whose paths follow its arguments; its secrets in `environmentFromTalos` for a hook that reads no code, checked
+  again at the launch; its bound, its network, its identity and its folder for deliveries. Exit status 0 is yes, any
+  other no; the bound, a lost line and an expected file missing or over 64 MiB are "could not run"
+  (`ScriptHookEnding.ts`). No job kind, no Playbook step. `bun run verify:forge` green. Security review of the secret's
+  path in [`reviews/4-B.md`](reviews/4-B.md); readings in [`run-readings.md`](run-readings.md), "4.B"; lines to 4.D in
+  [`lines/4-B-to-4-D.md`](lines/4-B-to-4-D.md) and an unowned file in [`lines/4-B-unowned.md`](lines/4-B-unowned.md).
+  No lines were addressed to 4.B.
 - 4.C An agent hook: built on `claude/forge-context-pipeline-eb2941-4-C`, cut from C4. The job kinds `agent-hook` and
   `script-hook` with the role `hook-agent`, a hook's `hookId` on the job and in `job-launched`, the outcomes `said-yes`,
   `said-no` and `could-not-run` with a `no`'s findings on `job-ended`; the agent hook's run in a session folder of its

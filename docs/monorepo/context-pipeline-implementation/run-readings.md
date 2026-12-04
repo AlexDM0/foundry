@@ -1222,6 +1222,103 @@ here: the package, the question, the options, the reading built, and why.
   `ticket`. Why: `forge hook` is Claude Code's entry (`hook session-start`, `hook bash-domains`) and exits 0 whatever
   happens.
 
+## 4.A
+
+- **A hook's instructions: a field or the hook's id.** Options: a field naming the document under `forge/agents/`; the
+  hook's id naming it. Built: no field; the document is `forge/agents/<hookId>.md` (`hookInstructionsPathOf`). Why:
+  [163] D8b names the instructions by the stable id forge gives the hook, so a rename keeps them; the cut's "its
+  instructions' name under `forge/agents/`" reads as that name.
+- **Which format rises.** Options: the definition's and the draft's envelope; the definition's alone. Built:
+  `PIPELINE_DEFINITION_FORMAT_VERSION` 7 to 8, which a draft carries as `definitionFormatVersion`, so a draft of format
+  7 is older too; the draft's own `formatVersion` stays 1. Why: the draft's envelope did not change, and a format names
+  the shape it guards.
+- **Where each refusal runs.** Options: every hook refusal in the stored definition's check; the ones that read the
+  whole pipeline at "Update pipeline" only. Built: a hook's own fields and its place (a secret beside the code, the code
+  before Builder, "May change the code" off the two hook points, a block after the merge, "Returns the work" after the
+  ticket) and its Delivers against another row are in `PipelineFile.definitionReadingOf`, so a dialog's check refuses
+  them in place and a stored file holds none; what it reads against earlier rows, a return its phase cannot answer and
+  two wildcard entries that clash run in `HookRulesUtil.updateProblemOf` at "Update pipeline" and at a `gate` verb that
+  applies the draft; the instructions [178] at `pipeline update` only, which reads the main line. Why: 3.13's "The
+  dialog" and "Update pipeline" columns, and an edit made before its deliverer must not be refused on the way.
+- **A secret to an agent hook.** Options: an unknown key; a refusal of its own. Built: the edit's closed shape has no
+  `secrets` for an agent hook (malformed at `hook.secrets`), and a stored one is refused `secret-to-an-agent-hook`.
+  Why: the shape is the rule (1A choice 11), and a stored file is untrusted JSON, worded by name.
+- **"Earlier" across routes [174].** Options: the route the definition has now; any route that runs the hook point.
+  Built: any route, every step and hook kept whether on or off. Why: [174] keeps a name whose only deliverer is on the
+  route not taken or off, dormant, and refuses only a name nothing delivers or delivers only later.
+- **"Its phase" for a hook that returns the work.** Options: the phase's steps only; the phase's steps and the hooks
+  before it in that phase. Built: both, with the code counted where a row before it in the phase may change the code
+  (Builder, Builder fixes the merge, Reviewer, Re-review, Approve the code, a hook with the worktree). Why: an earlier
+  hook of the phase runs again on a new version of what it reads, so returned work can change what it delivers.
+- **The sign-off a move is judged against [57].** Options: wait for 5.A's lists; the lists today's code reads. Built:
+  each approval of the Ticket phase signs off what its step delivers (as `ArtifactStepUtil` reads it), on or off, on
+  any route that runs the hook point, matched by any name both entries could hold; 5.A adds its stored lists. Why: the
+  cut has 4.A build the check and 5.A its cases; an approval switched off is kept, as a switch may wake it.
+- **An edit of a hook the draft does not hold.** Options: a Board refusal reason of its own; a problem of the edited
+  draft. Built: `pipeline-draft-refused` with `names-no-hook` at `hookId`. Why: `BoardRefusal.ts` and its wording are
+  4.D's in stage 4, and the problem is worded by the pipeline's own wording file.
+- **[178] where the main line cannot be read.** Options: let the update through; refuse it. Built: refused
+  `instructions-unreadable`, also in a control context that reads no board document. Why: fail closed.
+- **The frozen pipeline problems retaken.** Every stored definition of the table gained an empty `hookPoints`, since a
+  definition without it is malformed now, and its sentence stayed; the sentence of an unknown definition key lists
+  `hookPoints`; eleven rows were added, one per reason a stored hook gives. Taken from this build, since no earlier one
+  had hooks.
+- **A hook that returns the work with no count sent (4.A review).** Options: malformed; the default count. Built: a
+  `returns-the-work` edit with no `atMostTimes` reads as 2 (`DEFAULT_HOOK_RETURN_COUNT`); a stored hook still carries
+  its count. Why: [54] gives each hook its own count, "two when nothing is set", and the dialog starts at 2.
+- **Where a clash of a hook's Delivers with a step is judged (4.A review).** Options: always at the hook; at the later
+  of the two. Built: at the later row, the step's own entry where the step runs after the hook point on a route that
+  runs both, named as delivered by the hook. Why: handoff 3.13 judges a clash "at the row of the later one", and
+  "already delivered by" a step that runs later misnames the order.
+
+## 4.B
+
+- **Where a script hook's program comes from.** Options: run its command as a shell line in the ticket's worktree or a
+  snapshot, as a gate runs; export the main line's whole tree for each run; read the files its words name from the main
+  line. Built: the third, through `MainLineReads.textAt` at the main line's tip. A word with a `/` (no `..`, no data
+  folder path, no option) names a file of the main line and is handed as the path of a read-only copy in the job's
+  hatch folder; the program's copy may run. A relative program the main line lacks is refused as "could not run"; a
+  bare program is the machine's, found on the search path, and an absolute one is taken as named, both refused inside
+  the worktrees root or the snapshot. A bare argument stays as written. Why: [21] forbids the branch's program, and a
+  path resolved in a working directory that may be the snapshot would find the branch's file; the words are split,
+  never given to a shell, so no word becomes a second command. Limits: a copy is text, and a script that imports
+  another file of the repository finds only what its own words name; such a program is the machine's (`bun run …` in
+  the snapshot, as the spec's Staging smoke) or names each file.
+- **The working directory.** Built: the snapshot of the code for a hook that reads code; else the job's hand-over
+  folder, which the program alone writes. The hand-over folder is the one folder the line writes in both cases: the
+  snapshot is read only, as a hook's snapshot is [17]. Why: a script that reads code is run against that code (the
+  spec's `bun run smoke:staging`), and one that reads none writes its deliveries where it stands.
+- **The run's identity and its folder for deliveries.** Built: `<prefix>RUN_IDENTITY` (the job's id) and
+  `<prefix>DELIVERIES_FOLDER` in its environment, the read copies' paths after its own arguments. Why: [115] gives the
+  arguments to the files; [34] and [64] name no channel for the rest, and a variable leaves the arguments to the board.
+- **Secrets at the launch.** Options: refuse only at the record (4.A); also at the launch. Built: also at the launch,
+  fail closed: a secret on a hook that reads code, a name that is no variable name, or a name the line's environment
+  already sets (compared without case) is "could not run" before anything is read or launched. Why: Talos's copy wins
+  over the launch's environment, so a secret named `PATH` would replace the line's search path; a stored record of an
+  older run may not hold 4.A's refusal.
+- **Damaged and unmatched Reads.** Built: the run starts without them, and the launch answers their names for the log,
+  as an agent's first message names them [182]. Why: a script has no first message; the decision lets the run start.
+- **The constitution in a script's Reads.** Built: `readsConstitution` reads it at the main line's tip and hands it as
+  one more copy, `constitution.md`; absent, it is named as matching nothing; unreadable, as damaged. Why: 2A section
+  6.3 joins it for 4.B; the request keeps it apart from the delivered files' names.
+- **The verdict.** Options: the exit status alone; a missing or too large expected file over the status. Built: exit 0
+  is yes, any other no; the bound, a signal, the end of Talos's lease, a pause, a failed spawn and a lost line are
+  "could not run"; an expected file still missing or over 64 MiB after the hand-over is "could not run" whatever the
+  exit status. Only a program that exited hands its folder over. Why: [28], [65], [181]; a program that crashed before
+  it wrote what it delivers never reached its answer, and a no would return work for a crash; a stopped program's
+  folder holds a part of its work.
+- **A lost line, and a paused one.** Built: lost is "could not run"; a line a clean quit paused runs again as its next
+  instance under the same identity, with its Reads read again. Why: [29] runs nothing again by itself after trouble with
+  the run; a pause is forge's own stop, not the hook's, and the identity lets a hook report once [34].
+- **The read copies' folder.** Built: `<job id>-<instance>`, as `RunContextFiles` names an agent's run. Why: an agent's
+  launch removes every copy of the ticket whose name no live job has, by that form.
+- **The domains.** Built: the network is on for a hook that names a domain and off for one that names none, as a gate's
+  is; the line's confinement holds no list of domains. Why: [107] asks a domain where the network is on, and the gate
+  lines' confinement, which 4.B reuses through `LineSandbox.ts`, is all or nothing today.
+- **`BoardChildren.ts`.** Options: hand the field as a line; take it. Built: taken, one optional field of
+  `LineChildRequest`. Why: the cut gives 4.B `launchLine` to fill `environmentFromTalos`, which needs the request's
+  type, and no other package changes the file (`lines/4-B-unowned.md`).
+
 ## 4.C
 
 - **Where an agent hook's run holds a slot.** Options: a launch slot while it runs, as a document agent's turn does;

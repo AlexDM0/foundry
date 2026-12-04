@@ -3,26 +3,36 @@
  * a value of the wrong type names its field. Whether the edited pipeline is one forge can run is the definition's own check, after the edit.
  */
 import {
+  AGENT_HOOK_CODE_ACCESSES,
   CODE_APPROVERS,
+  CONTEXT_ENTRY_KINDS,
+  type ContextEntry,
   DELIVERS_EXPECTATION_KINDS,
   type DeliversEntry,
   type DeliversExpectation,
   type GateId,
+  HOOK_WORK_DONE_BY,
+  type HookId,
   type NetworkReach,
   type PrepareStepId,
-  TICKET_ROUTES
+  SCRIPT_HOOK_CODE_ACCESSES,
+  TICKET_ROUTES,
+  WHEN_IT_SAYS_NO_KINDS,
+  type WhenItSaysNo
 } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type {
   ApprovalStepKey,
   DraftEdit,
   GateFields,
   GateStepKey,
+  HookFields,
   PrepareStepFields,
   SwitchableApprovalStepKey
 } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
-import { AGENT_EFFORTS, AGENT_MODELS } from '../../domain/tracker-model/constants/AgentSettings.ts';
-import type { AgentStepKey }           from '../../domain/tracker-model/constants/PipelineDefaults.ts';
-import { JsonRecordUtil }              from '../../lib/json-record/JsonRecordUtil.ts';
+import { AGENT_EFFORTS, AGENT_MODELS }                  from '../../domain/tracker-model/constants/AgentSettings.ts';
+import { HOOK_POINT_NAMES }                             from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
+import { type AgentStepKey, DEFAULT_HOOK_RETURN_COUNT } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { JsonRecordUtil }                               from '../../lib/json-record/JsonRecordUtil.ts';
 
 export type DraftEditPayloadReading =
   | { verdict: 'read'; value: DraftEdit }
@@ -55,7 +65,15 @@ const KEYS_OF_KIND: Readonly<Record<DraftEdit['kind'], readonly string[]>> = Obj
   'remove-prepare-step':         ['prepareStepId'],
   'order-prepare-steps':         ['prepareStepIds'],
   'set-ticket-artifact-storage': ['adapterId'],
+  'add-hook':                    ['hookPoint', 'hook'],
+  'save-hook':                   ['hookId', 'hook'],
+  'move-hook':                   ['hookId', 'toHookPoint'],
+  'remove-hook':                 ['hookId'],
 });
+
+/** A hook's keys by its kind of work: an agent hook has no Secrets, so a secret sent to one is a key outside its shape. */
+const AGENT_HOOK_FIELD_KEYS = ['name', 'workDoneBy', 'model', 'effort', 'context', 'codeAccess', 'delivers', 'network', 'boundTurns', 'whenItSaysNo'] as const;
+const SCRIPT_HOOK_FIELD_KEYS = ['name', 'workDoneBy', 'command', 'reads', 'codeAccess', 'delivers', 'network', 'boundMinutes', 'secrets', 'whenItSaysNo'] as const;
 
 const DRAFT_EDIT_KINDS = Object.keys(KEYS_OF_KIND) as DraftEdit['kind'][];
 
@@ -178,6 +196,66 @@ function deliversAt(record: PayloadRecord, path: string): DeliversEntry[] | unde
   });
 }
 
+function contextAt(record: PayloadRecord, path: string, key: string): ContextEntry[] {
+  const value = valueAt(record, key);
+  const listPath = fieldPathOf(path, key);
+  if (!Array.isArray(value)) malformed(listPath);
+  return value.map((entry: unknown, index): ContextEntry => {
+    const entryPath = `${listPath}[${index}]`;
+    const entryRecord = closedRecordAt(entry, entryPath, ['kind', 'fileName']);
+    const kind = oneOf(CONTEXT_ENTRY_KINDS, entryRecord, entryPath, 'kind');
+    if (kind === 'constitution') {
+      if (valueAt(entryRecord, 'fileName') !== undefined) malformed(fieldPathOf(entryPath, 'fileName'));
+      return { kind };
+    }
+    return { kind, fileName: textAt(entryRecord, entryPath, 'fileName') };
+  });
+}
+
+/** A count is a whole number, two where none is sent; whether it is at least one is the definition's own check. */
+function whenItSaysNoAt(record: PayloadRecord, path: string): WhenItSaysNo {
+  const whenPath = fieldPathOf(path, 'whenItSaysNo');
+  const whenRecord = closedRecordAt(valueAt(record, 'whenItSaysNo'), whenPath, ['kind', 'atMostTimes']);
+  const kind = oneOf(WHEN_IT_SAYS_NO_KINDS, whenRecord, whenPath, 'kind');
+  if (kind === 'returns-the-work') {
+    const countIsSent = valueAt(whenRecord, 'atMostTimes') !== undefined;
+    return { kind, atMostTimes: countIsSent ? wholeNumberAt(whenRecord, whenPath, 'atMostTimes') : DEFAULT_HOOK_RETURN_COUNT };
+  }
+  if (valueAt(whenRecord, 'atMostTimes') !== undefined) malformed(fieldPathOf(whenPath, 'atMostTimes'));
+  return { kind };
+}
+
+function hookFieldsAt(value: unknown, path: string): HookFields {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) malformed(path);
+  const workDoneBy = oneOf(HOOK_WORK_DONE_BY, value, path, 'workDoneBy');
+  const record = closedRecordAt(value, path, workDoneBy === 'agent' ? AGENT_HOOK_FIELD_KEYS : SCRIPT_HOOK_FIELD_KEYS);
+  const delivers = deliversAt(record, path);
+  if (delivers === undefined) malformed(fieldPathOf(path, 'delivers'));
+  const shared = {
+    name: textAt(record, path, 'name'), delivers, network: networkAt(record, path), whenItSaysNo: whenItSaysNoAt(record, path),
+  };
+  if (workDoneBy === 'agent') {
+    return {
+      ...shared,
+      workDoneBy,
+      model:      oneOf(AGENT_MODELS, record, path, 'model'),
+      effort:     oneOf(AGENT_EFFORTS, record, path, 'effort'),
+      context:    contextAt(record, path, 'context'),
+      codeAccess: oneOf(AGENT_HOOK_CODE_ACCESSES, record, path, 'codeAccess'),
+      boundTurns: wholeNumberAt(record, path, 'boundTurns'),
+    };
+  }
+  return {
+    ...shared,
+    workDoneBy,
+    command:      textAt(record, path, 'command'),
+    reads:        contextAt(record, path, 'reads'),
+    codeAccess:   oneOf(SCRIPT_HOOK_CODE_ACCESSES, record, path, 'codeAccess'),
+    boundMinutes: wholeNumberAt(record, path, 'boundMinutes'),
+    secrets:      textListAt(record, path, 'secrets'),
+  };
+}
+
 function gateFieldsAt(value: unknown, path: string): GateFields {
   const record = closedRecordAt(value, path, GATE_FIELD_KEYS);
   return {
@@ -263,6 +341,13 @@ function draftEditAt(value: unknown, path: string): DraftEdit {
     case 'remove-prepare-step': return { kind, prepareStepId: identifierAt<PrepareStepId>(record, path, 'prepareStepId', 'prepare-') };
     case 'order-prepare-steps': return { kind, prepareStepIds: identifierListAt<PrepareStepId>(record, path, 'prepareStepIds', 'prepare-') };
     case 'set-ticket-artifact-storage': return { kind, adapterId: textAt(record, path, 'adapterId') };
+    case 'add-hook':
+      return { kind, hookPoint: oneOf(HOOK_POINT_NAMES, record, path, 'hookPoint'), hook: hookFieldsAt(valueAt(record, 'hook'), fieldPathOf(path, 'hook')) };
+    case 'save-hook':
+      return { kind, hookId: identifierAt<HookId>(record, path, 'hookId', 'hook-'), hook: hookFieldsAt(valueAt(record, 'hook'), fieldPathOf(path, 'hook')) };
+    case 'move-hook':
+      return { kind, hookId: identifierAt<HookId>(record, path, 'hookId', 'hook-'), toHookPoint: oneOf(HOOK_POINT_NAMES, record, path, 'toHookPoint') };
+    case 'remove-hook': return { kind, hookId: identifierAt<HookId>(record, path, 'hookId', 'hook-') };
   }
 }
 

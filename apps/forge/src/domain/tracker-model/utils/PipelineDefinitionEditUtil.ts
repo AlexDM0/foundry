@@ -2,10 +2,13 @@
  * What one edit of the draft makes of its definition: the edited definition, the counters after any id it issued, and the rows it changed,
  * which the draft's count of changes names. An edit of a row the definition does not hold is refused, never ignored.
  */
+import type { HookPointName } from '../@types/HookPoint.ts';
 import type {
   GateDefinition,
   GateId,
   GateStep,
+  Hook,
+  HookId,
   IssuedIdentifiers,
   PipelineDefinition,
   PrepareStep,
@@ -19,14 +22,16 @@ import type {
   DraftEdit,
   GateFields,
   GateStepKey,
+  HookFields,
   PrepareStepFields,
   SaveAgentStepEdit,
   SaveGateStepEdit,
   SwitchableApprovalStepKey
 } from '../@types/PipelineDraftEdit.ts';
-import { BoardRefusal }           from '../BoardRefusal.ts';
-import type { AgentStepKey }      from '../constants/PipelineDefaults.ts';
-import { PipelineDefinitionUtil } from './PipelineDefinitionUtil.ts';
+import { BoardRefusal }                            from '../BoardRefusal.ts';
+import type { AgentStepKey }                       from '../constants/PipelineDefaults.ts';
+import { HookRulesUtil }                           from './HookRulesUtil.ts';
+import { type PlacedHook, PipelineDefinitionUtil } from './PipelineDefinitionUtil.ts';
 
 export interface EditedDefinition {
   definition:        PipelineDefinition;
@@ -141,6 +146,33 @@ function prepareStepOf(prepareStepId: PrepareStepId, fields: PrepareStepFields):
   };
 }
 
+function hookOf(hookId: HookId, fields: HookFields): Hook {
+  return { hookId, ...structuredClone(fields) };
+}
+
+/** An edit of a hook the definition does not hold is refused at the edit's hook id, as a gate's unknown id is. */
+function requireHook(definition: PipelineDefinition, hookId: HookId): PlacedHook {
+  const placed = PipelineDefinitionUtil.placedHookOf(definition, hookId);
+  if (placed !== null) return placed;
+  const hookIds = PipelineDefinitionUtil.placedHooksOf(definition).map((other) => other.hook.hookId);
+  throw new BoardRefusal({
+    reason:  'pipeline-draft-refused',
+    problem: {
+      code: 'names-no-hook', field: 'hookId', hookId, hookIds
+    }
+  });
+}
+
+/** At the end of the hook point's list; a drop past an approval that signs off what the hook delivers leaves it where it was. */
+function movedHook(definition: PipelineDefinition, hookId: HookId, toHookPoint: HookPointName): void {
+  const placed = requireHook(definition, hookId);
+  definition.hookPoints[placed.hookPoint].splice(placed.index, 1);
+  definition.hookPoints[toHookPoint].push(placed.hook);
+  const moved = requireHook(definition, hookId);
+  const problem = HookRulesUtil.signOffProblemOf(definition, moved);
+  if (problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem });
+}
+
 const GATE_STEP_KEYS: readonly GateStepKey[] = ['build-gates', 'review-gates', 'airlock-merge'];
 
 /** The gate steps that place the gate: the rows a removed gate leaves. */
@@ -240,6 +272,29 @@ function definitionAfterEdit(base: Readonly<PipelineDefinition>, identifiersIssu
       if (!isReorder) throw new BoardRefusal({ reason: 'prepare-step-order-not-a-reorder', prepareStepIds: [...edit.prepareStepIds], storedPrepareStepIds: storedIds });
       definition.prepareSteps = edit.prepareStepIds.map((prepareStepId) => requirePrepareStep(definition, prepareStepId));
       rows.push(...edit.prepareStepIds.map((prepareStepId): RowReference => ({ kind: 'prepare-step', prepareStepId })));
+      break;
+    }
+    case 'add-hook': {
+      const issued = PipelineDefinitionUtil.nextIdentifierOf(counters, 'hooks');
+      counters = issued.identifiersIssued;
+      definition.hookPoints[edit.hookPoint].push(hookOf(issued.identifier, edit.hook));
+      rows.push({ kind: 'hook', hookId: issued.identifier });
+      break;
+    }
+    case 'save-hook': {
+      const placed = requireHook(definition, edit.hookId);
+      definition.hookPoints[placed.hookPoint][placed.index] = hookOf(edit.hookId, edit.hook);
+      rows.push({ kind: 'hook', hookId: edit.hookId });
+      break;
+    }
+    case 'move-hook':
+      movedHook(definition, edit.hookId, edit.toHookPoint);
+      rows.push({ kind: 'hook', hookId: edit.hookId });
+      break;
+    case 'remove-hook': {
+      const placed = requireHook(definition, edit.hookId);
+      definition.hookPoints[placed.hookPoint].splice(placed.index, 1);
+      rows.push({ kind: 'hook', hookId: edit.hookId });
       break;
     }
   }

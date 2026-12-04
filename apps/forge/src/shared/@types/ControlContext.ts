@@ -61,6 +61,8 @@ export interface ControlContext {
   setupMessageWordingOf:    (message: SetupMessage) => string;
   /** Main's `forge/constitution.md` in the repository at `rootDirectory`, as git answers for it on the main line. */
   mainConstitutionOf:       (rootDirectory: string) => MainConstitutionReading;
+  /** A board document on the main line, by its project path; absent where no update of the pipeline applies, which then reads none. */
+  mainBoardDocumentOf?:     (rootDirectory: string, documentPath: string) => MainConstitutionReading;
   /**
    * The live Hephaestus that owns the lifecycle of the board in this data folder; `null` where the applier runs inside it, which applies its
    * own commands in its own hold.

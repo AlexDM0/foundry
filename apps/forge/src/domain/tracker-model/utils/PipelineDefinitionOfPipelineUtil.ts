@@ -157,6 +157,7 @@ function definitionOf(pipeline: Readonly<Pipeline>, base: Readonly<DefinitionBas
         reReviewAfterConflictThresholdLines: airlock?.reReview?.thresholdLines ?? mergePhase.airlockMerge.reReviewAfterConflictThresholdLines,
       },
     },
+    hookPoints:            structuredClone(base.definition.hookPoints),
     gates,
     prepareSteps,
     ticketArtifactStorage: { ...base.definition.ticketArtifactStorage },
