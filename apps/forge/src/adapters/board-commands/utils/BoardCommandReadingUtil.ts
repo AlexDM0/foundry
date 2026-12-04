@@ -24,6 +24,8 @@ import type {
 } from 'forge-contracts/TicketDocumentsDocument';
 
 import { GATE_PHASES }                  from '../../../domain/tracker-model/@types/GatePhase.ts';
+import type { ContextEntry }            from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { DraftEdit }               from '../../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import { PIPELINE_SETUP_STEPS }         from '../../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { TICKET_PRIORITIES }            from '../../../domain/tracker-model/constants/TicketFields.ts';
 import { TRACK_KINDS }                  from '../../../domain/tracker-model/constants/TrackFields.ts';
@@ -229,13 +231,26 @@ function draftEditsOf(value: unknown): PipelineDraftEditDocument[] {
   });
 }
 
+function contractContextEntriesOf(entries: readonly ContextEntry[]): Exclude<ContextEntry, { kind: 'kept-by-forge' }>[] {
+  return entries.flatMap((entry) => (entry.kind === 'kept-by-forge' ? malformed() : [entry]));
+}
+
+/** The contract carries no hook done by User and no file forge keeps yet, so an edit that holds one is no command of it. */
+function contractEditOf(edit: DraftEdit): DraftEditDocument {
+  if (edit.kind !== 'add-hook' && edit.kind !== 'save-hook') return edit;
+  const { hook } = edit;
+  if (hook.workDoneBy === 'you') malformed();
+  if (hook.workDoneBy === 'agent') return { ...edit, hook: { ...hook, context: contractContextEntriesOf(hook.context) } };
+  return { ...edit, hook: { ...hook, reads: contractContextEntriesOf(hook.reads) } };
+}
+
 /** Each edit of the one draft read into its closed shape, as forge's applier reads it. */
 function oneDraftEditsOf(value: unknown): DraftEditDocument[] {
   if (!Array.isArray(value) || value.length === 0) malformed();
   return value.map((edit: unknown, index) => {
     const reading = DraftEditPayloadSchemas.draftEditReadingOf(edit, index);
     if (reading.verdict === 'malformed') malformed();
-    return reading.value;
+    return contractEditOf(reading.value);
   });
 }
 

@@ -12,7 +12,7 @@ const FIELD = 'definition.hookPoints.after-the-build[0]';
 test.each<[PipelineProblem, string]>([
   [
     {
-      code: 'reads-what-nothing-earlier-delivers', field: `${FIELD}.context[0]`, hookName: 'Architecture check', fileName: 'changelog-note.md'
+      code: 'reads-what-nothing-earlier-delivers', field: `${FIELD}.context[0]`, readerName: 'Architecture check', fileName: 'changelog-note.md'
     },
     `${FIELD}.context[0]: nothing delivers "changelog-note.md" before Architecture check`,
   ],

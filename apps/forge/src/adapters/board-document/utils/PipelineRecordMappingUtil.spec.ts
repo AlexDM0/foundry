@@ -50,6 +50,22 @@ function definitionWithHooks(): PipelineDefinition {
   return { ...definition, hookPoints: { ...definition.hookPoints, 'after-the-build': [SECURITY_AGENT_HOOK], 'after-the-merge': [LICENCE_SCRIPT_HOOK] } };
 }
 
+/** The contract does not carry the approvals' lists yet, so the mapped definition holds each approval as before them. */
+function definitionWithoutTheApprovalsLists(definition: Readonly<PipelineDefinition>): unknown {
+  const { ticketPhase, mergePhase } = definition;
+  const withoutLists = ({ name, enabled }: { name: string; enabled: boolean }): { name: string; enabled: boolean } => ({ name, enabled });
+  return {
+    ...structuredClone(definition),
+    ticketPhase: {
+      ...structuredClone(ticketPhase),
+      specApproval:   withoutLists(ticketPhase.specApproval),
+      planApproval:   withoutLists(ticketPhase.planApproval),
+      ticketApproval: withoutLists(ticketPhase.ticketApproval),
+    },
+    mergePhase: { ...structuredClone(mergePhase), codeApproval: { name: mergePhase.codeApproval.name } },
+  };
+}
+
 const DRAFT = pipelineDraftFixture({
   revision: 2,
   changes:  [{
@@ -63,7 +79,7 @@ describe('a definition', () => {
 
     const mapped = PipelineRecordMappingUtil.definitionOf(definition);
 
-    expect<unknown>(mapped).toEqual(structuredClone(definition));
+    expect<unknown>(mapped).toEqual(definitionWithoutTheApprovalsLists(definition));
     expect(mapped.hookPoints['after-the-build'][0]?.workDoneBy).toBe('agent');
     expect(mapped.hookPoints['after-the-merge'][0]).toMatchObject({ workDoneBy: 'script', secrets: ['EXAMPLE_REGISTRY_TOKEN'] });
     expect(mapped.hookPoints['after-the-plan']).toEqual([]);

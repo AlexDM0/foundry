@@ -4,10 +4,11 @@
  */
 import type { HookPointName } from '../@types/HookPoint.ts';
 import type {
+  ApprovalStep,
   GateDefinition,
   GateId,
   GateStep,
-  Hook,
+  HookAtAHookPoint,
   HookId,
   IssuedIdentifiers,
   PipelineDefinition,
@@ -25,11 +26,13 @@ import type {
   HookFields,
   PrepareStepFields,
   SaveAgentStepEdit,
+  SaveApprovalStepEdit,
   SaveGateStepEdit,
   SwitchableApprovalStepKey
 } from '../@types/PipelineDraftEdit.ts';
 import { BoardRefusal }                            from '../BoardRefusal.ts';
 import type { AgentStepKey }                       from '../constants/PipelineDefaults.ts';
+import { ApprovalRulesUtil }                       from './ApprovalRulesUtil.ts';
 import { HookRulesUtil }                           from './HookRulesUtil.ts';
 import { type PlacedHook, PipelineDefinitionUtil } from './PipelineDefinitionUtil.ts';
 
@@ -62,7 +65,7 @@ function gateStepOf(definition: PipelineDefinition, stepKey: GateStepKey): GateS
   }
 }
 
-function approvalStepOf(definition: PipelineDefinition, stepKey: ApprovalStepKey): { name: string } {
+function approvalStepOf(definition: PipelineDefinition, stepKey: ApprovalStepKey): ApprovalStep {
   switch (stepKey) {
     case 'approve-the-spec':                   return definition.ticketPhase.specApproval;
     case 'approve-the-plan-and-test-criteria': return definition.ticketPhase.planApproval;
@@ -97,6 +100,26 @@ function savedAgentStep(definition: PipelineDefinition, edit: SaveAgentStepEdit)
   if (edit.effort !== undefined) step.effort = edit.effort;
   if (edit.stepKey === 're-review' && edit.thresholdLines !== undefined) definition.reviewPhase.reReview.thresholdLines = edit.thresholdLines;
   if (edit.delivers !== undefined) step.delivers = structuredClone(edit.delivers);
+}
+
+/**
+ * Approve the code alone carries its threshold for asking again; absent lists, "Show me" or threshold keep the stored ones, and an entry
+ * picked into one list that the other held moves there.
+ */
+function savedApprovalStep(definition: PipelineDefinition, edit: SaveApprovalStepEdit): void {
+  const step = approvalStepOf(definition, edit.stepKey);
+  const carriesTheThreshold = edit.askedAgainAfterMergeThresholdLines !== undefined;
+  if (edit.stepKey !== 'approve-the-code' && carriesTheThreshold) refuseFieldOfAnotherStep(edit.stepKey, 'askedAgainAfterMergeThresholdLines');
+  const sentMustSignOff = structuredClone(edit.mustSignOff ?? step.mustSignOff);
+  const sentAlsoSee = structuredClone(edit.alsoSee ?? step.alsoSee);
+  const lists = ApprovalRulesUtil.movedListsOf(step, { mustSignOff: sentMustSignOff, alsoSee: sentAlsoSee });
+  step.name = edit.name;
+  step.mustSignOff = lists.mustSignOff;
+  step.alsoSee = lists.alsoSee;
+  if (edit.showMe !== undefined) step.showMe = edit.showMe;
+  if (edit.stepKey === 'approve-the-code' && edit.askedAgainAfterMergeThresholdLines !== undefined) {
+    definition.mergePhase.codeApproval.askedAgainAfterMergeThresholdLines = edit.askedAgainAfterMergeThresholdLines;
+  }
 }
 
 function requireGate(definition: PipelineDefinition, gateId: GateId): GateDefinition {
@@ -146,13 +169,20 @@ function prepareStepOf(prepareStepId: PrepareStepId, fields: PrepareStepFields):
   };
 }
 
-function hookOf(hookId: HookId, fields: HookFields): Hook {
+function hookOf(hookId: HookId, fields: HookFields): HookAtAHookPoint {
   return { hookId, ...structuredClone(fields) };
+}
+
+/** A saved hook done by User keeps the move of an entry picked from its other stored list, as an approval's dialog does. */
+function savedHookOf(stored: Readonly<HookAtAHookPoint>, hookId: HookId, fields: HookFields): HookAtAHookPoint {
+  const saved = hookOf(hookId, fields);
+  if (saved.workDoneBy !== 'you' || stored.workDoneBy !== 'you') return saved;
+  return { ...saved, ...ApprovalRulesUtil.movedListsOf(stored, saved) };
 }
 
 /** An edit of a hook the definition does not hold is refused at the edit's hook id, as a gate's unknown id is. */
 function requireHook(definition: PipelineDefinition, hookId: HookId): PlacedHook {
-  const placed = PipelineDefinitionUtil.placedHookOf(definition, hookId);
+  const placed = PipelineDefinitionUtil.placedHookAtAHookPointOf(definition, hookId);
   if (placed !== null) return placed;
   const hookIds = PipelineDefinitionUtil.placedHooksOf(definition).map((other) => other.hook.hookId);
   throw new BoardRefusal({
@@ -211,7 +241,7 @@ function definitionAfterEdit(base: Readonly<PipelineDefinition>, identifiersIssu
       rows.push(stepRow(edit.stepKey));
       break;
     case 'save-approval-step':
-      approvalStepOf(definition, edit.stepKey).name = edit.name;
+      savedApprovalStep(definition, edit);
       rows.push(stepRow(edit.stepKey));
       break;
     case 'define-gate': {
@@ -283,7 +313,7 @@ function definitionAfterEdit(base: Readonly<PipelineDefinition>, identifiersIssu
     }
     case 'save-hook': {
       const placed = requireHook(definition, edit.hookId);
-      definition.hookPoints[placed.hookPoint][placed.index] = hookOf(edit.hookId, edit.hook);
+      definition.hookPoints[placed.hookPoint][placed.index] = savedHookOf(placed.hook, edit.hookId, edit.hook);
       rows.push({ kind: 'hook', hookId: edit.hookId });
       break;
     }
@@ -298,6 +328,8 @@ function definitionAfterEdit(base: Readonly<PipelineDefinition>, identifiersIssu
       break;
     }
   }
+  const stillRead = ApprovalRulesUtil.deliveryStillReadProblemOf(base, definition);
+  if (stillRead !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem: stillRead });
   return { definition, identifiersIssued: counters, rows };
 }
 

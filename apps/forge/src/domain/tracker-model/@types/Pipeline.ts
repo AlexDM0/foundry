@@ -162,7 +162,7 @@ export interface Pipeline {
 }
 
 /** The format of a pipeline version and of the definition a draft holds; a stored file of any other is refused. */
-export const PIPELINE_DEFINITION_FORMAT_VERSION = 8;
+export const PIPELINE_DEFINITION_FORMAT_VERSION = 9;
 
 export const BOARD_SETTINGS_FORMAT_VERSION = 1;
 
@@ -255,12 +255,51 @@ export interface ReReviewStep extends AgentStep {
   thresholdLines: number;
 }
 
-export interface ApprovalStep {
+/**
+ * One entry of an approval's lists: a file an earlier row delivers, by the exact text of its entry, the constitution, or the code of the
+ * ticket, which only a sign-off hook where the code exists may name.
+ */
+export type ApprovalEntry =
+  | { kind: 'delivered-file'; fileName: string }
+  | { kind: 'constitution' }
+  | { kind: 'the-code' };
+
+export type ApprovalEntryKind = ApprovalEntry['kind'];
+
+/** An approval step's entries: its step stands where no code is, or holds the code as a fixed row of its own. */
+export type StepApprovalEntry = Exclude<ApprovalEntry, { kind: 'the-code' }>;
+
+export const STEP_APPROVAL_ENTRY_KINDS: readonly StepApprovalEntry['kind'][] = Object.freeze(['delivered-file', 'constitution']);
+
+export const APPROVAL_ENTRY_KINDS: readonly ApprovalEntryKind[] = Object.freeze(['delivered-file', 'constitution', 'the-code']);
+
+/** What the person is shown of a file asked again: the change since their last sign-off, or the whole file. */
+export type ShowMe = 'what-changed-since-signed-off' | 'the-whole-artifact';
+
+export const SHOW_ME_CHOICES: readonly ShowMe[] = Object.freeze(['what-changed-since-signed-off', 'the-whole-artifact']);
+
+/** The two lists of an approval: what the person must sign off, and what they may read beside it; no file is in both. */
+export interface ApprovalLists<Entry extends ApprovalEntry> {
+  mustSignOff: Entry[];
+  alsoSee:     Entry[];
+  showMe:      ShowMe;
+}
+
+export interface ApprovalStep extends ApprovalLists<StepApprovalEntry> {
   name: string;
 }
 
 export interface SwitchableApprovalStep extends ApprovalStep {
   enabled: boolean;
+}
+
+/**
+ * Its fixed rows, the code of the ticket and the notes of earlier reviews, are always there, so its lists hold neither; no switch of a
+ * second review is stored.
+ */
+export interface CodeApprovalStep extends ApprovalStep {
+  /** A merge of the main line that changes more lines than this asks the person again. */
+  askedAgainAfterMergeThresholdLines: number;
 }
 
 /** A step that only places gates, each by its id, in its own order. */
@@ -301,7 +340,7 @@ export interface ReviewPhase {
 export interface MergePhase {
   codeApprover: CodeApprover;
   /** Kept, dormant, while the Airlock alone approves the merge. */
-  codeApproval: ApprovalStep;
+  codeApproval: CodeApprovalStep;
   airlockMerge: AirlockMergeStep;
 }
 
@@ -333,14 +372,23 @@ export interface PrepareStep {
   network:       NetworkReach;
 }
 
-/** One entry of an agent hook's Context or a script hook's Reads: a file an earlier row delivers, by the exact text of its entry. */
+/** A file forge keeps itself: the ticket's record, and the notes of the reviews of the code, `code-approval-notes-<N>.md`. */
+export type KeptByForgeFile = 'meta.json' | 'code-approval-notes';
+
+export const KEPT_BY_FORGE_FILES: readonly KeptByForgeFile[] = Object.freeze(['meta.json', 'code-approval-notes']);
+
+/**
+ * One entry of an agent hook's Context or a script hook's Reads: a file an earlier row delivers, by the exact text of its entry, the
+ * constitution, or a file forge keeps, which only a hook may name.
+ */
 export type ContextEntry =
   | { kind: 'delivered-file'; fileName: string }
-  | { kind: 'constitution' };
+  | { kind: 'constitution' }
+  | { kind: 'kept-by-forge'; file: KeptByForgeFile };
 
 export type ContextEntryKind = ContextEntry['kind'];
 
-export const CONTEXT_ENTRY_KINDS: readonly ContextEntryKind[] = Object.freeze(['delivered-file', 'constitution']);
+export const CONTEXT_ENTRY_KINDS: readonly ContextEntryKind[] = Object.freeze(['delivered-file', 'constitution', 'kept-by-forge']);
 
 /** What a hook gets of the code: none, a snapshot of the commit handed over, or, for an agent hook, the ticket's worktree. */
 export type AgentHookCodeAccess = 'none' | 'snapshot' | 'worktree';
@@ -391,14 +439,25 @@ export interface ScriptHook {
   whenItSaysNo: WhenItSaysNo;
 }
 
+/** A hook done by User: the lists of an approval, with no bound, no network and no no; it may name the code where the code exists. */
+export interface SignOffHook extends ApprovalLists<ApprovalEntry> {
+  hookId:     HookId;
+  name:       string;
+  workDoneBy: 'you';
+}
+
+/** A hook whose work runs as a job: an agent's or a script's. */
 export type Hook = AgentHook | ScriptHook;
 
-export type HookWorkDoneBy = Hook['workDoneBy'];
+/** Any hook a hook point holds: one whose work runs as a job, or one done by User. */
+export type HookAtAHookPoint = Hook | SignOffHook;
 
-export const HOOK_WORK_DONE_BY: readonly HookWorkDoneBy[] = Object.freeze(['agent', 'script']);
+export type HookWorkDoneBy = HookAtAHookPoint['workDoneBy'];
+
+export const HOOK_WORK_DONE_BY: readonly HookWorkDoneBy[] = Object.freeze(['agent', 'script', 'you']);
 
 /** Each hook point's hooks in the order they run; a dormant hook point keeps its list. */
-export type HookPointLists = Record<HookPointName, Hook[]>;
+export type HookPointLists = Record<HookPointName, HookAtAHookPoint[]>;
 
 /** The pipeline itself: the content of a version and of the draft. */
 export interface PipelineDefinition {

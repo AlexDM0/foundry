@@ -10,15 +10,19 @@ import type { GatePhase }                                 from '../../domain/tra
 import type { HookPointName }                             from '../../domain/tracker-model/@types/HookPoint.ts';
 import {
   AGENT_HOOK_CODE_ACCESSES,
+  APPROVAL_ENTRY_KINDS,
   type AgentHook,
   type AgentStep,
   type AgentStepSettings,
   type AirlockMergeStep,
+  type ApprovalEntry,
+  type ApprovalLists,
   type ApprovalStep,
   BOARD_SETTINGS_FORMAT_VERSION,
   type BoardSettingsRecord,
   type BuildPhase,
   CODE_APPROVERS,
+  type CodeApprovalStep,
   CONTEXT_ENTRY_KINDS,
   type ContextEntry,
   DELIVERS_EXPECTATION_KINDS,
@@ -28,10 +32,11 @@ import {
   type GateId,
   type GateStep,
   HOOK_WORK_DONE_BY,
-  type Hook,
+  type HookAtAHookPoint,
   type HookPointLists,
   type IdentifierOfCounter,
   type IssuedIdentifiers,
+  KEPT_BY_FORGE_FILES,
   type MergePhase,
   type NetworkReach,
   type PipelineDefinition,
@@ -40,6 +45,10 @@ import {
   type ReviewPhase,
   SCRIPT_HOOK_CODE_ACCESSES,
   type ScriptHook,
+  SHOW_ME_CHOICES,
+  type SignOffHook,
+  STEP_APPROVAL_ENTRY_KINDS,
+  type StepApprovalEntry,
   type SwitchableApprovalStep,
   TICKET_ROUTES,
   type TicketArtifactStorageChoice,
@@ -74,6 +83,7 @@ import {
   LOWEST_COUNT,
   RE_REVIEW_THRESHOLD_STEP_LINES
 } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { ApprovalRulesUtil }      from '../../domain/tracker-model/utils/ApprovalRulesUtil.ts';
 import { DeliversMatchingUtil }   from '../../domain/tracker-model/utils/DeliversMatchingUtil.ts';
 import { HookRulesUtil }          from '../../domain/tracker-model/utils/HookRulesUtil.ts';
 import { PipelineDefinitionUtil } from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
@@ -636,10 +646,17 @@ const AGENT_HOOK_KEYS          = [
 const SCRIPT_HOOK_KEYS         = [
   'hookId', 'name', 'workDoneBy', 'command', 'reads', 'codeAccess', 'delivers', 'network', 'boundMinutes', 'secrets', 'whenItSaysNo',
 ] as const satisfies readonly (keyof ScriptHook)[];
+const SIGN_OFF_HOOK_KEYS       = ['hookId', 'name', 'workDoneBy', 'mustSignOff', 'alsoSee', 'showMe'] as const satisfies readonly (keyof SignOffHook)[];
 const CONTEXT_ENTRY_KEYS_OF_KIND = {
   'delivered-file': ['kind', 'fileName'],
   'constitution':   ['kind'],
+  'kept-by-forge':  ['kind', 'file'],
 } as const satisfies Record<ContextEntry['kind'], readonly string[]>;
+const APPROVAL_ENTRY_KEYS_OF_KIND = {
+  'delivered-file': ['kind', 'fileName'],
+  'constitution':   ['kind'],
+  'the-code':       ['kind'],
+} as const satisfies Record<ApprovalEntry['kind'], readonly string[]>;
 const WHEN_IT_SAYS_NO_KEYS_OF_KIND = {
   'never-blocks':     ['kind'],
   'returns-the-work': ['kind', 'atMostTimes'],
@@ -660,8 +677,9 @@ const EXPECTATION_KEYS_OF_KIND = {
 } as const satisfies Record<DeliversExpectation['kind'], readonly string[]>;
 const TICKET_ARTIFACT_STORAGE_KEYS = ['adapterId'] as const satisfies readonly (keyof TicketArtifactStorageChoice)[];
 const RE_REVIEW_STEP_KEYS      = [...AGENT_STEP_KEYS, 'thresholdLines'] as const satisfies readonly (keyof ReReviewStep)[];
-const APPROVAL_STEP_KEYS       = ['name'] as const satisfies readonly (keyof ApprovalStep)[];
-const SWITCHABLE_APPROVAL_KEYS = ['name', 'enabled'] as const satisfies readonly (keyof SwitchableApprovalStep)[];
+const APPROVAL_STEP_KEYS       = ['name', 'mustSignOff', 'alsoSee', 'showMe'] as const satisfies readonly (keyof ApprovalStep)[];
+const SWITCHABLE_APPROVAL_KEYS = [...APPROVAL_STEP_KEYS, 'enabled'] as const satisfies readonly (keyof SwitchableApprovalStep)[];
+const CODE_APPROVAL_KEYS       = [...APPROVAL_STEP_KEYS, 'askedAgainAfterMergeThresholdLines'] as const satisfies readonly (keyof CodeApprovalStep)[];
 const GATE_STEP_KEYS           = ['name', 'placedGateIds'] as const satisfies readonly (keyof GateStep)[];
 const AIRLOCK_MERGE_KEYS       = [...GATE_STEP_KEYS, 'reReviewAfterConflictThresholdLines'] as const satisfies readonly (keyof AirlockMergeStep)[];
 const GATE_DEFINITION_KEYS     = [
@@ -813,11 +831,38 @@ function reReviewStepOf(value: unknown, path: string): Mapped<ReReviewStep> {
   return 'problem' in threshold ? threshold : { value: { ...agentStep.value, thresholdLines: threshold.value } };
 }
 
-function approvalStepOf(value: unknown, path: string): Mapped<ApprovalStep> {
-  const record = wholeRecordOf(value, path, APPROVAL_STEP_KEYS);
+function approvalEntryOf<Kind extends ApprovalEntry['kind']>(value: unknown, path: string, kinds: readonly Kind[]): Mapped<Extract<ApprovalEntry, { kind: Kind }>> {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) return problemOf({ code: 'not-an-object', field: path });
+  const kind = wordOf(value['kind'], `${path}.kind`, kinds);
+  if ('problem' in kind) return kind;
+  const record = wholeRecordOf(value, path, APPROVAL_ENTRY_KEYS_OF_KIND[kind.value]);
   if ('problem' in record) return record;
-  const name = stepNameOf(record.value['name'], path);
-  return 'problem' in name ? name : { value: { name: name.value } };
+  if (kind.value !== 'delivered-file') return { value: { kind: kind.value } as Extract<ApprovalEntry, { kind: Kind }> };
+  const { fileName } = record.value;
+  if (typeof fileName !== 'string' || !DeliversMatchingUtil.fileNameIsWellFormed(fileName)) return problemOf({ code: 'not-a-file-name', field: `${path}.fileName` });
+  return { value: { kind: kind.value, fileName } as Extract<ApprovalEntry, { kind: Kind }> };
+}
+
+/** Both lists and "Show me", refused where the constitution is to be signed off, an entry is in both lists, or nothing is to be signed off. */
+function approvalListsOf<Kind extends ApprovalEntry['kind']>(
+  record: Record<string, unknown>,
+  path: string,
+  options: { kinds: readonly Kind[]; signsOffAFixedRow: boolean },
+): Mapped<ApprovalLists<Extract<ApprovalEntry, { kind: Kind }>>> {
+  const entryOf = (item: unknown, itemPath: string): Mapped<Extract<ApprovalEntry, { kind: Kind }>> => approvalEntryOf(item, itemPath, options.kinds);
+  const mustSignOff = listOf(record['mustSignOff'], `${path}.mustSignOff`, entryOf);
+  if ('problem' in mustSignOff) return mustSignOff;
+  const alsoSee = listOf(record['alsoSee'], `${path}.alsoSee`, entryOf);
+  if ('problem' in alsoSee) return alsoSee;
+  const showMe = wordOf(record['showMe'], `${path}.showMe`, SHOW_ME_CHOICES);
+  if ('problem' in showMe) return showMe;
+  const lists = { mustSignOff: mustSignOff.value, alsoSee: alsoSee.value, showMe: showMe.value };
+  const problem = ApprovalRulesUtil.listsProblemOf(lists, path, { signsOffAFixedRow: options.signsOffAFixedRow });
+  return problem === null ? { value: lists } : problemOf(problem);
+}
+
+function stepApprovalListsOf(record: Record<string, unknown>, path: string, signsOffAFixedRow: boolean): Mapped<ApprovalLists<StepApprovalEntry>> {
+  return approvalListsOf(record, path, { kinds: STEP_APPROVAL_ENTRY_KINDS, signsOffAFixedRow });
 }
 
 function switchableApprovalStepOf(value: unknown, path: string): Mapped<SwitchableApprovalStep> {
@@ -826,7 +871,21 @@ function switchableApprovalStepOf(value: unknown, path: string): Mapped<Switchab
   const name = stepNameOf(record.value['name'], path);
   if ('problem' in name) return name;
   const enabled = switchOf(record.value['enabled'], `${path}.enabled`);
-  return 'problem' in enabled ? enabled : { value: { name: name.value, enabled: enabled.value } };
+  if ('problem' in enabled) return enabled;
+  const lists = stepApprovalListsOf(record.value, path, false);
+  return 'problem' in lists ? lists : { value: { name: name.value, enabled: enabled.value, ...lists.value } };
+}
+
+/** Its fixed row, the code, is always signed off, so its own list may be empty; its threshold for asking again is a count. */
+function codeApprovalStepOf(value: unknown, path: string): Mapped<CodeApprovalStep> {
+  const record = wholeRecordOf(value, path, CODE_APPROVAL_KEYS);
+  if ('problem' in record) return record;
+  const name = stepNameOf(record.value['name'], path);
+  if ('problem' in name) return name;
+  const lists = stepApprovalListsOf(record.value, path, true);
+  if ('problem' in lists) return lists;
+  const threshold = countOf(record.value['askedAgainAfterMergeThresholdLines'], `${path}.askedAgainAfterMergeThresholdLines`);
+  return 'problem' in threshold ? threshold : { value: { name: name.value, ...lists.value, askedAgainAfterMergeThresholdLines: threshold.value } };
 }
 
 /** Each placed id names a defined gate, once in the step; the same gate may be placed in other steps. */
@@ -930,6 +989,10 @@ function contextEntryOf(value: unknown, path: string): Mapped<ContextEntry> {
   const record = wholeRecordOf(value, path, CONTEXT_ENTRY_KEYS_OF_KIND[kind.value]);
   if ('problem' in record) return record;
   if (kind.value === 'constitution') return { value: { kind: kind.value } };
+  if (kind.value === 'kept-by-forge') {
+    const file = wordOf(record.value['file'], `${path}.file`, KEPT_BY_FORGE_FILES);
+    return 'problem' in file ? file : { value: { kind: kind.value, file: file.value } };
+  }
   const { fileName } = record.value;
   if (typeof fileName !== 'string' || !DeliversMatchingUtil.fileNameIsWellFormed(fileName)) return problemOf({ code: 'not-a-file-name', field: `${path}.fileName` });
   return { value: { kind: kind.value, fileName } };
@@ -1011,11 +1074,33 @@ function scriptHookOf(record: Record<string, unknown>, path: string, shared: Pic
   };
 }
 
+/** A hook done by User: an approval's lists, which may also name the code. */
+function signOffHookOf(value: Record<string, unknown>, path: string): Mapped<SignOffHook> {
+  const record = wholeRecordOf(value, path, SIGN_OFF_HOOK_KEYS);
+  if ('problem' in record) return record;
+  const hookId = identifierOf(record.value['hookId'], `${path}.hookId`, 'hooks');
+  if ('problem' in hookId) return hookId;
+  const name = stepNameOf(record.value['name'], path);
+  if ('problem' in name) return name;
+  const lists = approvalListsOf(record.value, path, { kinds: APPROVAL_ENTRY_KINDS, signsOffAFixedRow: false });
+  return 'problem' in lists ? lists : {
+    value: {
+      hookId: hookId.value, name: name.value, workDoneBy: 'you', ...lists.value,
+    },
+  };
+}
+
 /** A hook of its kind of work, judged where it stands; an agent hook that holds secrets is refused by name, as none ever reaches it. */
-function hookOf(value: unknown, path: string, hookPoint: HookPointName): Mapped<Hook> {
+function hookOf(value: unknown, path: string, hookPoint: HookPointName): Mapped<HookAtAHookPoint> {
   if (!JsonRecordUtil.valueIsAPlainObject(value)) return problemOf({ code: 'not-an-object', field: path });
   const workDoneBy = wordOf(value['workDoneBy'], `${path}.workDoneBy`, HOOK_WORK_DONE_BY);
   if ('problem' in workDoneBy) return workDoneBy;
+  if (workDoneBy.value === 'you') {
+    const signOffHook = signOffHookOf(value, path);
+    if ('problem' in signOffHook) return signOffHook;
+    const signOffPlacementProblem = HookRulesUtil.placementProblemOf(signOffHook.value, hookPoint, path);
+    return signOffPlacementProblem === null ? signOffHook : problemOf(signOffPlacementProblem);
+  }
   if (workDoneBy.value === 'agent' && Object.hasOwn(value, 'secrets')) return problemOf({ code: 'secret-to-an-agent-hook', field: `${path}.secrets` });
   const record = wholeRecordOf(value, path, workDoneBy.value === 'agent' ? AGENT_HOOK_KEYS : SCRIPT_HOOK_KEYS);
   if ('problem' in record) return record;
@@ -1127,7 +1212,7 @@ function mergePhaseOf(value: unknown, path: string, gateIds: readonly GateId[]):
   if ('problem' in record) return record;
   const codeApprover = wordOf(record.value['codeApprover'], `${path}.codeApprover`, CODE_APPROVERS);
   if ('problem' in codeApprover) return codeApprover;
-  const codeApproval = approvalStepOf(record.value['codeApproval'], `${path}.codeApproval`);
+  const codeApproval = codeApprovalStepOf(record.value['codeApproval'], `${path}.codeApproval`);
   if ('problem' in codeApproval) return codeApproval;
   const airlockMerge = airlockMergeStepOf(record.value['airlockMerge'], `${path}.airlockMerge`, gateIds);
   if ('problem' in airlockMerge) return airlockMerge;

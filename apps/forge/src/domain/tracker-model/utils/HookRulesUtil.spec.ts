@@ -129,7 +129,7 @@ describe('what a hook reads', () => {
 
   test('a name nothing delivers before the hook is refused, also when a row delivers it only later', () => {
     expect(HookRulesUtil.updateProblemOf(readsPlan('after-the-build', (definition) => { definition.ticketPhase.plan.delivers = []; }))).toEqual({
-      code: 'reads-what-nothing-earlier-delivers', field: `${FIELD}.context[0]`, hookName: 'Architecture check', fileName: 'plan.md'
+      code: 'reads-what-nothing-earlier-delivers', field: `${FIELD}.context[0]`, readerName: 'Architecture check', fileName: 'plan.md'
     });
     expect(HookRulesUtil.updateProblemOf(readsPlan('after-the-spec-or-ticket-step'))).toMatchObject({ code: 'reads-what-nothing-earlier-delivers' });
   });

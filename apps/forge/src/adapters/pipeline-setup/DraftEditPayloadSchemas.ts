@@ -4,6 +4,8 @@
  */
 import {
   AGENT_HOOK_CODE_ACCESSES,
+  APPROVAL_ENTRY_KINDS,
+  type ApprovalEntry,
   CODE_APPROVERS,
   CONTEXT_ENTRY_KINDS,
   type ContextEntry,
@@ -13,9 +15,12 @@ import {
   type GateId,
   HOOK_WORK_DONE_BY,
   type HookId,
+  KEPT_BY_FORGE_FILES,
   type NetworkReach,
   type PrepareStepId,
   SCRIPT_HOOK_CODE_ACCESSES,
+  SHOW_ME_CHOICES,
+  STEP_APPROVAL_ENTRY_KINDS,
   TICKET_ROUTES,
   WHEN_IT_SAYS_NO_KINDS,
   type WhenItSaysNo
@@ -56,7 +61,7 @@ const KEYS_OF_KIND: Readonly<Record<DraftEdit['kind'], readonly string[]>> = Obj
   'set-step-switch':             ['stepKey', 'enabled'],
   'save-agent-step':             ['stepKey', 'name', 'model', 'effort', 'thresholdLines', 'delivers'],
   'save-gate-step':              ['stepKey', 'name', 'placedGateIds', 'reReviewAfterConflictThresholdLines'],
-  'save-approval-step':          ['stepKey', 'name'],
+  'save-approval-step':          ['stepKey', 'name', 'mustSignOff', 'alsoSee', 'showMe', 'askedAgainAfterMergeThresholdLines'],
   'define-gate':                 ['gate', 'placeInGateStep', 'forgeOnly'],
   'save-gate':                   ['gateId', 'gate', 'forgeOnly'],
   'remove-gate':                 ['gateId'],
@@ -74,6 +79,7 @@ const KEYS_OF_KIND: Readonly<Record<DraftEdit['kind'], readonly string[]>> = Obj
 /** A hook's keys by its kind of work: an agent hook has no Secrets, so a secret sent to one is a key outside its shape. */
 const AGENT_HOOK_FIELD_KEYS = ['name', 'workDoneBy', 'model', 'effort', 'context', 'codeAccess', 'delivers', 'network', 'boundTurns', 'whenItSaysNo'] as const;
 const SCRIPT_HOOK_FIELD_KEYS = ['name', 'workDoneBy', 'command', 'reads', 'codeAccess', 'delivers', 'network', 'boundMinutes', 'secrets', 'whenItSaysNo'] as const;
+const SIGN_OFF_HOOK_FIELD_KEYS = ['name', 'workDoneBy', 'mustSignOff', 'alsoSee', 'showMe'] as const;
 
 const DRAFT_EDIT_KINDS = Object.keys(KEYS_OF_KIND) as DraftEdit['kind'][];
 
@@ -202,13 +208,35 @@ function contextAt(record: PayloadRecord, path: string, key: string): ContextEnt
   if (!Array.isArray(value)) malformed(listPath);
   return value.map((entry: unknown, index): ContextEntry => {
     const entryPath = `${listPath}[${index}]`;
-    const entryRecord = closedRecordAt(entry, entryPath, ['kind', 'fileName']);
+    const entryRecord = closedRecordAt(entry, entryPath, ['kind', 'fileName', 'file']);
     const kind = oneOf(CONTEXT_ENTRY_KINDS, entryRecord, entryPath, 'kind');
+    if (kind === 'kept-by-forge') {
+      if (valueAt(entryRecord, 'fileName') !== undefined) malformed(fieldPathOf(entryPath, 'fileName'));
+      return { kind, file: oneOf(KEPT_BY_FORGE_FILES, entryRecord, entryPath, 'file') };
+    }
+    if (valueAt(entryRecord, 'file') !== undefined) malformed(fieldPathOf(entryPath, 'file'));
     if (kind === 'constitution') {
       if (valueAt(entryRecord, 'fileName') !== undefined) malformed(fieldPathOf(entryPath, 'fileName'));
       return { kind };
     }
     return { kind, fileName: textAt(entryRecord, entryPath, 'fileName') };
+  });
+}
+
+/** One list of an approval, of the entry kinds its row may hold. */
+function approvalEntriesAt<Kind extends ApprovalEntry['kind']>(record: PayloadRecord, path: string, key: string, kinds: readonly Kind[]): Extract<ApprovalEntry, { kind: Kind }>[] {
+  const value = valueAt(record, key);
+  const listPath = fieldPathOf(path, key);
+  if (!Array.isArray(value)) malformed(listPath);
+  return value.map((entry: unknown, index) => {
+    const entryPath = `${listPath}[${index}]`;
+    const entryRecord = closedRecordAt(entry, entryPath, ['kind', 'fileName']);
+    const kind = oneOf(kinds, entryRecord, entryPath, 'kind');
+    if (kind !== 'delivered-file') {
+      if (valueAt(entryRecord, 'fileName') !== undefined) malformed(fieldPathOf(entryPath, 'fileName'));
+      return { kind } as Extract<ApprovalEntry, { kind: Kind }>;
+    }
+    return { kind, fileName: textAt(entryRecord, entryPath, 'fileName') } as Extract<ApprovalEntry, { kind: Kind }>;
   });
 }
 
@@ -228,6 +256,16 @@ function whenItSaysNoAt(record: PayloadRecord, path: string): WhenItSaysNo {
 function hookFieldsAt(value: unknown, path: string): HookFields {
   if (!JsonRecordUtil.valueIsAPlainObject(value)) malformed(path);
   const workDoneBy = oneOf(HOOK_WORK_DONE_BY, value, path, 'workDoneBy');
+  if (workDoneBy === 'you') {
+    const signOffRecord = closedRecordAt(value, path, SIGN_OFF_HOOK_FIELD_KEYS);
+    return {
+      name:        textAt(signOffRecord, path, 'name'),
+      workDoneBy,
+      mustSignOff: approvalEntriesAt(signOffRecord, path, 'mustSignOff', APPROVAL_ENTRY_KINDS),
+      alsoSee:     approvalEntriesAt(signOffRecord, path, 'alsoSee', APPROVAL_ENTRY_KINDS),
+      showMe:      oneOf(SHOW_ME_CHOICES, signOffRecord, path, 'showMe'),
+    };
+  }
   const record = closedRecordAt(value, path, workDoneBy === 'agent' ? AGENT_HOOK_FIELD_KEYS : SCRIPT_HOOK_FIELD_KEYS);
   const delivers = deliversAt(record, path);
   if (delivers === undefined) malformed(fieldPathOf(path, 'delivers'));
@@ -316,7 +354,21 @@ function draftEditAt(value: unknown, path: string): DraftEdit {
         ...(threshold === undefined ? {} : { reReviewAfterConflictThresholdLines: threshold }),
       };
     }
-    case 'save-approval-step': return { kind, stepKey: oneOf(APPROVAL_STEP_KEYS, record, path, 'stepKey'), name: textAt(record, path, 'name') };
+    case 'save-approval-step': {
+      const sent = (key: string): boolean => valueAt(record, key) !== undefined;
+      const showMe = optionalOneOf(SHOW_ME_CHOICES, record, path, 'showMe');
+      return {
+        kind,
+        stepKey: oneOf(APPROVAL_STEP_KEYS, record, path, 'stepKey'),
+        name:    textAt(record, path, 'name'),
+        ...(sent('mustSignOff') ? { mustSignOff: approvalEntriesAt(record, path, 'mustSignOff', STEP_APPROVAL_ENTRY_KINDS) } : {}),
+        ...(sent('alsoSee') ? { alsoSee: approvalEntriesAt(record, path, 'alsoSee', STEP_APPROVAL_ENTRY_KINDS) } : {}),
+        ...(showMe === undefined ? {} : { showMe }),
+        ...(sent('askedAgainAfterMergeThresholdLines')
+          ? { askedAgainAfterMergeThresholdLines: wholeNumberAt(record, path, 'askedAgainAfterMergeThresholdLines') }
+          : {}),
+      };
+    }
     case 'define-gate': {
       const placeInGateStep = valueAt(record, 'placeInGateStep') === null ? null : oneOf(GATE_STEP_KEYS, record, path, 'placeInGateStep');
       return {
