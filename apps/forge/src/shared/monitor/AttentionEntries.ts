@@ -1,7 +1,8 @@
 /**
  * What waits on User, pure, from the board's facts: open decisions, draft tickets but one an agent writes, filing drafts waiting on an
- * answer, tickets ready for review or for User's merge accept, and tickets whose record cannot be used. The board document and the monitor
- * share this one list, ordered by the stamp strings one writer wrote, so no clock decides the order; ages are only shown.
+ * answer, tickets ready for review or for User's merge accept, tickets whose record cannot be used, and tickets that wait at a hook whose
+ * run could not run or whose no halts for User. The board document and the monitor share this one list, ordered by the stamp strings one
+ * writer wrote, so no clock decides the order; ages are only shown.
  */
 import type { DraftState }                          from '../../domain/tracker-model/@types/Draft.ts';
 import type { MonitorAttentionEntry }               from './@types/MonitorSnapshot.ts';
@@ -22,13 +23,15 @@ interface AttentionDecision {
 }
 
 interface AttentionTicket {
-  readonly id:      string;
-  readonly title:   string;
-  readonly status:  string;
-  readonly filed?:  string;
-  readonly updated: string;
+  readonly id:                 string;
+  readonly title:              string;
+  readonly status:             string;
+  readonly filed?:             string;
+  readonly updated:            string;
   /** Where a ticket being written stands; absent or `null` for a draft whose intake shapes it, which waits on User. */
-  readonly draft?:  { readonly waitsOnUser: string | null } | null;
+  readonly draft?:             { readonly waitsOnUser: string | null } | null;
+  /** Set while it waits at a hook point: its hooks run, so it is no draft or review for User to act on. */
+  readonly waitsAtAHookPoint?: boolean;
 }
 
 interface AttentionDraft {
@@ -45,6 +48,16 @@ interface AttentionHeldTicket {
   readonly since:    string | null;
 }
 
+/** A ticket that waits on User at a hook of its hook point, as `Board.hookWaitsOf` answers it. */
+interface AttentionHookWait {
+  readonly ticketId: string;
+  readonly hookId:   string;
+  readonly hookName: string;
+  readonly waitsFor: 'could-not-run' | 'said-no';
+  readonly cause:    string | null;
+  readonly since:    string;
+}
+
 /** The board fields the list reads; Hephaestus's state and the served board document both fit unchanged. */
 export interface AttentionBoard {
   readonly decisions:        readonly AttentionDecision[];
@@ -57,6 +70,7 @@ export interface AttentionBoard {
     readonly targets: readonly { readonly target: string; readonly waitingForMerge?: readonly { readonly ticketId: string }[] }[];
   };
   readonly heldTickets?: readonly AttentionHeldTicket[];
+  readonly hookWaits?:   readonly AttentionHookWait[];
 }
 
 /** Why a held ticket's runs wait, by its record's verdict; an unknown verdict reads as a record that cannot be used. */
@@ -178,9 +192,28 @@ function heldTicketEntryOf(held: AttentionHeldTicket, ticket: AttentionTicket | 
   };
 }
 
+/** Until the contracts name a hook's wait, it is a held ticket's entry, which opens the ticket where User runs the hook again or moves past it. */
+function hookWaitEntryOf(wait: AttentionHookWait, ticket: AttentionTicket | undefined): AttentionEntry {
+  const cause = wait.cause === null ? '' : ` (${wait.cause})`;
+  return {
+    ...emptyEntryFields(),
+    key:      `hook-wait:${wait.ticketId}`,
+    kind:     'ticket-held',
+    idText:   `#${wait.ticketId}`,
+    subject:  ticket?.title ?? `#${wait.ticketId}`,
+    metaText: wait.waitsFor === 'could-not-run'
+      ? `its hook ${wait.hookName} could not run${cause}, so it waits until User runs the hook again or moves it past`
+      : `its hook ${wait.hookName} said no and halts for User`,
+    stamp:       wait.since,
+    stampWord:   'held since',
+    actionLabel: 'Open',
+    target:      { subject: 'ticket', id: wait.ticketId },
+  };
+}
+
 /** A spec-then-plan draft waits on User only while its stage names a wait; until then its agent writes it. */
 function draftWaitsOnUser(ticket: AttentionTicket): boolean {
-  return ticket.status === DRAFT_STATUS && (ticket.draft === undefined || ticket.draft === null || ticket.draft.waitsOnUser !== null);
+  return ticket.status === DRAFT_STATUS && ticket.waitsAtAHookPoint !== true && (ticket.draft === undefined || ticket.draft === null || ticket.draft.waitsOnUser !== null);
 }
 
 function oldestFirst(first: AttentionEntry, second: AttentionEntry): number {
@@ -196,10 +229,11 @@ export function attentionEntriesOf(board: AttentionBoard): AttentionEntry[] {
   const decisions = OpenDecisionsUtil.openDecisionsOf(board).map(({ decision, escalated }) => decisionEntryOf(decision, escalated, board));
   const draftTickets = tickets.filter(draftWaitsOnUser).map(draftTicketEntryOf);
   const filingDrafts = (board.page?.payload.boardFacts.drafts ?? []).filter((draft) => draft.state === WAITING_DRAFT_STATE).map(filingDraftEntryOf);
-  const reviews = tickets.filter((ticket) => ticket.status === READY_FOR_REVIEW_STATUS).map(reviewEntryOf);
+  const reviews = tickets.filter((ticket) => ticket.status === READY_FOR_REVIEW_STATUS && ticket.waitsAtAHookPoint !== true).map(reviewEntryOf);
   const mergeAccepts = (board.mergeQueue?.targets ?? []).flatMap((target) => (target.waitingForMerge ?? [])
     .map((entry) => mergeAcceptEntryOf(entry.ticketId, target.target, ticketById.get(entry.ticketId))));
   const heldTickets = (board.heldTickets ?? []).filter((held) => ticketById.has(held.ticketId)).map((held) => heldTicketEntryOf(held, ticketById.get(held.ticketId)));
-  const entries = [...decisions, ...draftTickets, ...filingDrafts, ...reviews, ...mergeAccepts, ...heldTickets].toSorted(oldestFirst);
+  const hookWaits = (board.hookWaits ?? []).filter((wait) => ticketById.has(wait.ticketId)).map((wait) => hookWaitEntryOf(wait, ticketById.get(wait.ticketId)));
+  const entries = [...decisions, ...draftTickets, ...filingDrafts, ...reviews, ...mergeAccepts, ...heldTickets, ...hookWaits].toSorted(oldestFirst);
   return [...entries.filter((entry) => entry.kind === 'escalated-question'), ...entries.filter((entry) => entry.kind !== 'escalated-question')];
 }

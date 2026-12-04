@@ -709,6 +709,19 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'ticket-at-a-hook-point':
       return `Ticket #${detail.ticketId} waits at its hook point ${HookPointPhraseUtil.hookPointTextOf(detail.hookPoint)}, so `
         + `${HookPointPhraseUtil.guardedMoveTextOf(detail.move)}: it moves on once its hooks have passed. ${NOTHING_WAS_WRITTEN}`;
+    case 'hook-not-waiting': {
+      const place = detail.hookPoint === null ? 'waits at no hook point' : `does not wait on hook ${detail.hookId} ${HookPointPhraseUtil.hookPointTextOf(detail.hookPoint)}`;
+      const moveText = detail.move === 'run-again'
+        ? 'it was not run again: only a hook whose run ended with no yes runs again'
+        : 'it was not moved past: a hook that runs or passed is not moved past';
+      return `Ticket #${detail.ticketId} ${place}, so ${moveText}. ${NOTHING_WAS_WRITTEN}`;
+    }
+    case 'hook-move-without-reason':
+      return sentencesOf(
+        `Hook ${detail.hookId} of #${detail.ticketId} was not ${detail.move === 'run-again' ? 'run again' : 'moved past'}: the log keeps why, and no reason was given.`,
+        adviceFor(channel, 'Pass --reason with why.', 'Send a reason with why.'),
+        NOTHING_WAS_WRITTEN,
+      );
     case 'merge-update-of-a-ticket-not-waiting':
       return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)} and does not wait for merge, so its branch `
         + `was not updated. ${NOTHING_WAS_WRITTEN}`;

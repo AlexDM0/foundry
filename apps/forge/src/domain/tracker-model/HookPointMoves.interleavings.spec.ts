@@ -207,7 +207,7 @@ describe.each(WAITING_CASES)('$name', (waitingCase) => {
       .toEqual(['hook-point-entered']);
   });
 
-  test('every path that would move it on is refused, and the Playbook launches, parks and leaves nothing of it', () => {
+  test('every path that would move it on is refused, and the Playbook launches only its hook\'s run, parking and leaving nothing', () => {
     const world = worldOf(waitingCase);
     waitingCase.enter(world.board);
     const { board } = world;
@@ -237,7 +237,7 @@ describe.each(WAITING_CASES)('$name', (waitingCase) => {
     expect(board.ticketsAwaitingGreenOf('main', targetOf, branchTreeOf)).toEqual([]);
     expect(board.ticketOffersOf('001', 'clean').kinds.filter((kind) => kind === 'ticket-ready' || kind === 'merge-accept' || kind === 'merge-update')).toEqual([]);
     board.endJob(board.jobs().find((job) => job.kind === 'effect-reading')?.id ?? '', { outcome: 'committed' }, AT);
-    expect(stepsNamingTheTicket(followPlaybookOnce(board))).toEqual([]);
+    expect(stepsNamingTheTicket(followPlaybookOnce(board))).toEqual(['launch-hook-run']);
     expect(world.tickets[0]?.frontmatter.status).toBe(statusBefore);
     expect(board.hookPointOfTicket('001')?.hookPoint).toBe(waitingCase.hookPoint);
   });
@@ -328,7 +328,8 @@ describe('a track\'s merge ticket filed by User', () => {
     expect(refusalOf(() => world.board.launchJob({
       kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'track-shop'
     }, AT))).toBe('ticket-at-a-hook-point');
-    expect(stepsNamingTheTicket(followPlaybookOnce(world.board))).toEqual([]);
+    expect(stepsNamingTheTicket(followPlaybookOnce(world.board))).toEqual(['launch-hook-run']);
+    world.board.endJob(world.board.jobs().find((job) => job.hookId === 'hook-1')?.id ?? '', { outcome: 'said-yes' }, AT);
     world.passed.add('hook-1');
     expect(stepsNamingTheTicket(followPlaybookOnce(world.board))).toEqual(['leave-hook-point']);
     expect(world.board.hookPointOfTicket('001')).toBeNull();

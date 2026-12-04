@@ -107,6 +107,35 @@ describe('attentionEntriesOf', () => {
     ]);
   });
 
+  test('a ticket waiting on User at a hook is a held ticket\'s entry naming the hook; a draft whose hooks run waits on nobody', () => {
+    const waiting: AttentionBoard = {
+      ...BOARD,
+      hookWaits: [
+        {
+          ticketId: '006', hookId: 'hook-2', hookName: 'Smoke test', waitsFor: 'could-not-run', cause: 'time-bound', since: '2026-11-12T05:00:00'
+        },
+        {
+          ticketId: '009', hookId: 'hook-3', hookName: 'Plan check', waitsFor: 'said-no', cause: null, since: '2026-11-12T06:00:00'
+        },
+      ],
+    };
+    const hookEntries = attentionEntriesOf(waiting).filter((entry) => entry.key.startsWith('hook-wait:'));
+    expect(hookEntries.map((entry) => [entry.key, entry.kind, entry.metaText, entry.actionLabel])).toEqual([
+      ['hook-wait:006', 'ticket-held', 'its hook Smoke test could not run (time-bound), so it waits until User runs the hook again or moves it past', 'Open'],
+      ['hook-wait:009', 'ticket-held', 'its hook Plan check said no and halts for User', 'Open'],
+    ]);
+    const draftAtAHookPoint: AttentionBoard = {
+      decisions: [],
+      page:      {
+        tickets: [{
+          id: '012', title: 'Example draft', status: 'draft', updated: '2026-11-12T09:00:00', waitsAtAHookPoint: true
+        }],
+        payload: { boardFacts: {} }
+      },
+    };
+    expect(attentionEntriesOf(draftAtAHookPoint)).toEqual([]);
+  });
+
   test('a board without its optional slices lists its decisions alone', () => {
     expect(attentionEntriesOf({ decisions: [decisionOf('E2', 'agent-question', '2026-11-12T08:00:00')] }).map((entry) => entry.key)).toEqual(['decision:E2']);
   });

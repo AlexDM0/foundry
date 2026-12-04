@@ -10,6 +10,7 @@ import type { TicketDependent, TicketForecast, TicketForecastStep } from './@typ
 import type { TicketLine }                                          from './@types/Track.ts';
 import type { MergeTargetOf }                                       from './AirlockClaims.ts';
 import type { BoardRecords }                                        from './BoardRecords.ts';
+import type { HookPointMoves }                                      from './HookPointMoves.ts';
 import type { Jobs }                                                from './Jobs.ts';
 import type { MergeQueueMarks }                                     from './MergeQueueMarks.ts';
 import type { NextLaunchNumbers }                                   from './Playbook.ts';
@@ -48,6 +49,7 @@ export class TicketForecasts {
     private readonly records: BoardRecords,
     private readonly jobRules: Jobs,
     private readonly mergeQueueMarks: MergeQueueMarks,
+    private readonly hookPointMoves: HookPointMoves,
   ) {}
 
   /**
@@ -70,10 +72,17 @@ export class TicketForecasts {
     }));
   }
 
-  /** A waiting ticket's first step is its hook point: the Playbook's first step for it is its leave, whatever follows. */
+  /**
+   * A waiting ticket's first step is its hook point, then each of its hooks still to pass in the order they run: the Playbook's first step
+   * for it is that wait's, a hook's run or its leave, whatever follows.
+   */
   private stepsAtAHookPointOf(ticket: Readonly<TicketFrontmatter>, forecast: ForecastSteps): ForecastSteps {
     if (ticket.hookPoint === undefined) return forecast;
-    return { steps: [{ kind: 'at-hook-point', hookPoint: ticket.hookPoint.hookPoint }, ...forecast.steps], currentStepIndex: null };
+    const { hookPoint } = ticket.hookPoint;
+    const hookSteps = this.hookPointMoves.pendingHooksOf(ticket.id).map((hookId): TicketForecastStep => ({
+      kind: 'hook-run', hookPoint, hookId, jobId: this.jobRules.jobs().find((job) => job.hookId === hookId && job.ticketIds.includes(ticket.id))?.id ?? null,
+    }));
+    return { steps: [{ kind: 'at-hook-point', hookPoint }, ...hookSteps, ...forecast.steps], currentStepIndex: null };
   }
 
   private stepsOf(ticket: Readonly<TicketFrontmatter>, line: TicketLine, reading: ForecastReading): ForecastSteps {

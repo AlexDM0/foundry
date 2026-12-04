@@ -14,6 +14,7 @@ import type { BoardRecords }                                               from 
 import type { Decisions }                                                  from './Decisions.ts';
 import { DOCUMENTS_HOLD_REASON, RECORD_HOLD_REASON, type DispatchQueries } from './DispatchQueries.ts';
 import type { HookPointMoves }                                             from './HookPointMoves.ts';
+import type { HookRuns, ReturnedWorkMessageOf }                            from './HookRuns.ts';
 import type { IncidentMoves }                                              from './IncidentMoves.ts';
 import type { Incidents }                                                  from './Incidents.ts';
 import type { JobControls }                                                from './JobControls.ts';
@@ -37,9 +38,19 @@ export interface PlaybookMovesInput {
   ticketSettings:  TicketSettings;
   trackerChanges:  TrackerChanges;
   hookPointMoves:  HookPointMoves;
+  hookRuns:        HookRuns;
   /** The Board's end of a job, which also rebinds the job's open questions to its ticket. */
   endJob:          (jobId: string, ending: JobEnding, at: string) => Logged;
 }
+
+/** The words a pass gives the steps it applies, since the Board words nothing. */
+interface PlaybookWording {
+  decisionWordingOf:     (draft: DecisionDraft) => DecisionWording;
+  returnedWorkMessageOf: ReturnedWorkMessageOf;
+}
+
+/** A caller that words no returned work, a spec of other steps, queues the planner no message. */
+const NO_RETURNED_WORK_MESSAGE: ReturnedWorkMessageOf = () => '';
 
 export class PlaybookMoves {
   constructor(private readonly input: PlaybookMovesInput) {}
@@ -48,10 +59,15 @@ export class PlaybookMoves {
    * Applies every step the Playbook derives from this board, in order, each record stamped `limits.now`. A decision the policy
    * opens is worded by `decisionWordingOf`, since the policy holds no words.
    */
-  followPlaybook(limits: LifecycleLimits, observations: PlaybookObservations, decisionWordingOf: (draft: DecisionDraft) => DecisionWording): LifecycleAdvanced {
+  followPlaybook(
+    limits: LifecycleLimits,
+    observations: PlaybookObservations,
+    decisionWordingOf: (draft: DecisionDraft) => DecisionWording,
+    returnedWorkMessageOf: ReturnedWorkMessageOf = NO_RETURNED_WORK_MESSAGE,
+  ): LifecycleAdvanced {
     const recordHolds = this.logRecordHoldChanges(limits.now);
     const steps = Playbook.nextStepsOf(this.playbookFactsOf(observations), limits);
-    const logged = steps.flatMap((step) => this.applyPlaybookStep(step, decisionWordingOf, limits.now));
+    const logged = steps.flatMap((step) => this.applyPlaybookStep(step, { decisionWordingOf, returnedWorkMessageOf }, limits.now));
     return { steps, logged: [...recordHolds, ...logged] };
   }
 
@@ -104,7 +120,14 @@ export class PlaybookMoves {
   private playbookTicketOf(ticket: Readonly<Ticket>): PlaybookTicket {
     const derivedHold = ticket.frontmatter.hold === undefined ? this.derivedHoldOf(ticket) : {};
     const { hookPoint, ...frontmatter } = ticket.frontmatter;
-    const waitsAt = hookPoint === undefined ? {} : { waitsAt: { hookPoint: hookPoint.hookPoint, hooksHavePassed: this.input.hookPointMoves.hooksHavePassed(frontmatter.id) }, };
+    const nextHook = hookPoint === undefined ? null : this.input.hookRuns.nextHookOf(frontmatter.id);
+    const waitsAt = hookPoint === undefined ? {} : {
+      waitsAt: {
+        hookPoint:       hookPoint.hookPoint,
+        hooksHavePassed: this.input.hookPointMoves.hooksHavePassed(frontmatter.id),
+        ...(nextHook === null ? {} : { nextHook }),
+      },
+    };
     return {
       ...frontmatter,
       line:        this.input.records.lineOfTicket(ticket),
@@ -114,7 +137,8 @@ export class PlaybookMoves {
     };
   }
 
-  private applyPlaybookStep(step: PlaybookStep, decisionWordingOf: (draft: DecisionDraft) => DecisionWording, at: string): readonly LogRecord[] {
+  private applyPlaybookStep(step: PlaybookStep, wording: PlaybookWording, at: string): readonly LogRecord[] {
+    const { decisionWordingOf } = wording;
     const openDecision = (draft: DecisionDraft): readonly LogRecord[] => this.input.decisionRules.openDecision({
       ...draft, askedBy: 'hephaestus', requestId: null, ...decisionWordingOf(draft)
     }, at).logged;
@@ -166,6 +190,10 @@ export class PlaybookMoves {
         return this.input.jobRules.launchOrResumeDocumentAgent(step.ticketId, step.document, at).logged;
       case 'leave-hook-point':
         return this.input.hookPointMoves.leaveHookPoint(step.ticketId, at).logged;
+      case 'launch-hook-run':
+        return this.input.hookRuns.launchHookRun(step.ticketId, step.hookId, at).logged;
+      case 'return-hook-work':
+        return this.input.hookRuns.returnTheWork(step.ticketId, step.hookId, wording.returnedWorkMessageOf, at).logged;
       // Hephaestus acts on it in the same hold: the stored proposals and the worktree's tree are outside the board.
       case 'act-on-waiver-answer':
         return [];

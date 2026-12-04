@@ -205,11 +205,26 @@ export const LOG_RECORD_SCHEMA = {
     subject: 'ticket',
     fields:  { hookPoint: 'hook-point', entry: 'hook-point-entry', pipelineVersion: 'optional-count' },
   },
-  // `status` and `reason` are set only by a move by hand that set the ticket's status, with the reason its command gave.
+  // `status` and `reason` are set only by a move by hand that set the ticket's status, with the reason its command gave; `hookId` only on a
+  // return, naming the hook whose no returned the work, which its count reads.
   'hook-point-left': {
     subject: 'ticket',
     fields:  {
-      hookPoint: 'hook-point', how: 'hook-point-leaving', status: 'optional-text', reason: 'optional-text'
+      hookPoint: 'hook-point', how: 'hook-point-leaving', status: 'optional-text', reason: 'optional-text', hookId: 'optional-text'
+    },
+  },
+  // User asked a hook of the ticket's wait to run again, or moved the ticket past it, saying why; `readsVersion` is the version of what the
+  // hook reads then, absent for a hook that reads nothing, which runs once for each pass through its hook point.
+  'hook-run-again-asked': {
+    subject: 'ticket',
+    fields:  {
+      hookPoint: 'hook-point', hookId: 'text', by: 'text', reason: 'text', readsVersion: 'optional-text'
+    },
+  },
+  'hook-moved-past': {
+    subject: 'ticket',
+    fields:  {
+      hookPoint: 'hook-point', hookId: 'text', by: 'text', reason: 'text', readsVersion: 'optional-text'
     },
   },
   'epic-added':                 { subject: 'epic', fields: { title: 'text' } },
@@ -417,8 +432,9 @@ export const LOG_RECORD_SCHEMA = {
       intakeText:     'optional-text',
       // Set only when the request came with pictures.
       intakePictures: 'optional-pictures',
-      // Set only on a hook's run: the hook of the ticket's version it runs.
+      // Set only on a hook's run: the hook of the ticket's version it runs, and the version of what it reads when it reads something.
       hookId:         'optional-text',
+      readsVersion:   'optional-text',
     },
   },
   'job-interrupted':       { subject: 'job', fields: { cause: 'interruption-cause', childInstance: 'child-instance' } },

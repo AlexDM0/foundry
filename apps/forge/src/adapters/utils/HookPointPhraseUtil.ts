@@ -32,6 +32,7 @@ const ENTRY_TEXT: Readonly<Record<HookPointEntry, string>> = {
 
 const LEAVING_TEXT: Readonly<Record<HookPointLeaving, string>> = {
   'passed':      'its hooks passed',
+  'returned':    'a hook said no and returned the work',
   'abandoned':   'User abandoned it',
   'reopened':    'User reopened it',
   'unreadied':   'User put it back into draft',

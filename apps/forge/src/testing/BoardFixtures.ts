@@ -16,6 +16,7 @@ import {
   type PipelineVersionRecord,
   type PrepareStep
 } from '../domain/tracker-model/@types/Pipeline.ts';
+import type { StoredPipelineRecords }                            from '../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { ConstitutionSourcesReading, PipelineSetupReading } from '../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Task }                                             from '../domain/tracker-model/@types/Task.ts';
 import type {
@@ -103,6 +104,8 @@ export function boardFixture(contents: {
   drafts?:                       Draft[];
   concurrencyLimit?:             number;
   pipeline?:                     Pipeline;
+  /** The stored versions, draft and settings; absent, those of `pipeline`. */
+  pipelineRecords?:              StoredPipelineRecords;
   pipelineSetup?:                PipelineSetupReading;
   gateProfiles?:                 GateProfilesReading;
   constitutionSources?:          ConstitutionSourcesReading;
@@ -131,7 +134,8 @@ export function boardFixture(contents: {
     epics,
     drafts:                 contents.drafts ?? [],
     logger:                 createLogger((record) => records.push(record)),
-    ...(contents.pipeline === undefined ? {} : { pipelineRecords: pipelineRecordsOf(contents.pipeline) }),
+    ...(contents.pipelineRecords !== undefined ? { pipelineRecords: contents.pipelineRecords } : {}),
+    ...(contents.pipelineRecords === undefined && contents.pipeline !== undefined ? { pipelineRecords: pipelineRecordsOf(contents.pipeline) } : {}),
     ...(contents.pipelineSetup === undefined ? {} : { pipelineSetup: contents.pipelineSetup }),
     ...(contents.gateProfiles === undefined ? {} : { gateProfiles: contents.gateProfiles }),
     ...(contents.constitutionSources === undefined ? {} : { constitutionSources: contents.constitutionSources }),

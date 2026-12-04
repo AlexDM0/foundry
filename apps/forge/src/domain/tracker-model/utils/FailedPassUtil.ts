@@ -1,6 +1,7 @@
 /**
  * A ticket's failed passes as a log reading: its jobs ended `failed` or `does-not-hold` since it was last started from `committed` or
- * unheld. An interruption, resume, `replaced`, `stopped`, usage limit or a review that resumes the builder is never one.
+ * unheld. An interruption, resume, `replaced`, `stopped`, usage limit or a hook's run is never one, nor is a review that does not hold
+ * after a build that was built: its own reviewer fixes it, or the builder takes it back when its branch could not be brought up to date.
  */
 import type { LoggedJobKind, LoggedJobOutcome } from '../@types/Job.ts';
 import type { LogRecord, LogRecordKind }        from '../@types/LogRecord.ts';
@@ -34,8 +35,8 @@ function failedPassesOf(ticketId: string, logRecords: readonly LogRecord[]): num
     if (record.kind === 'job-launched' && record.fields.ticketIds.includes(ticketId)) jobKindsOfTheTicket.set(record.jobId, record.fields.kind);
     const endedJobKind = record.kind === 'job-ended' ? jobKindsOfTheTicket.get(record.jobId) : undefined;
     if (record.kind === 'job-ended' && endedJobKind !== undefined) {
-      const reviewResumesTheBuilder = endedJobKind === 'review' && record.fields.outcome === 'does-not-hold' && newestBuildWasBuilt;
-      if (outcomeIsAFailedPass(record.fields.outcome) && !reviewResumesTheBuilder) failedPasses += 1;
+      const reviewDidNotHoldAfterABuiltBuild = endedJobKind === 'review' && record.fields.outcome === 'does-not-hold' && newestBuildWasBuilt;
+      if (outcomeIsAFailedPass(record.fields.outcome) && !reviewDidNotHoldAfterABuiltBuild) failedPasses += 1;
       if (endedJobKind === 'build') newestBuildWasBuilt = record.fields.outcome === 'built';
     }
     if (!('ticketId' in record) || record.ticketId !== ticketId) continue;

@@ -22,6 +22,7 @@ import type {
 } from './@types/Job.ts';
 import type { LifecycleLimits, LifecycleThresholds }                                             from './@types/LifecycleLimits.ts';
 import type { LogRecord }                                                                        from './@types/LogRecord.ts';
+import type { HookId, WhenItSaysNo }                                                             from './@types/Pipeline.ts';
 import type { PlaybookObservations, PlaybookStep }                                               from './@types/PlaybookStep.ts';
 import type { TicketPriority, TicketStatus }                                                     from './@types/Ticket.ts';
 import type { TicketLine, TrackMergeKind }                                                       from './@types/Track.ts';
@@ -32,6 +33,7 @@ import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }                               
 import { ConcurrencyUtil }                                                                       from './utils/ConcurrencyUtil.ts';
 import { DocumentAgentJobUtil }                                                                  from './utils/DocumentAgentJobUtil.ts';
 import { FailedPassUtil }                                                                        from './utils/FailedPassUtil.ts';
+import type { HookRunStanding }                                                                  from './utils/HookRunUtil.ts';
 import { TicketDefaultsUtil }                                                                    from './utils/TicketDefaultsUtil.ts';
 import type { DependencyStanding }                                                               from './utils/TicketDependencyUtil.ts';
 import { TicketDependencyUtil }                                                                  from './utils/TicketDependencyUtil.ts';
@@ -60,6 +62,16 @@ export interface PlaybookTicket {
 export interface PlaybookHookPoint {
   hookPoint:       HookPointName;
   hooksHavePassed: boolean;
+  /** The first hook of its wait that has not passed, where a version holds it; absent once every hook passed. */
+  nextHook?:       PlaybookNextHook;
+}
+
+/** A hook of a ticket's wait, where its newest run of the version of what it reads stands, and its count of returns so far. */
+export interface PlaybookNextHook {
+  hookId:       HookId;
+  standing:     HookRunStanding;
+  whenItSaysNo: WhenItSaysNo;
+  returnsSoFar: number;
 }
 
 /** The decisions naming a ticket that hold every launch on it until User answers. */
@@ -417,7 +429,12 @@ function ticketHasAnOpenJobLostIncident(ticketId: string, facts: PlaybookFacts):
  * fresh job races the incident's move.
  */
 function ticketIsHeld(ticket: PlaybookTicket, facts: PlaybookFacts): boolean {
-  if (ticket.hold !== undefined || ticket.mergeQueued === true || ticket.waitsAt !== undefined) return true;
+  return ticket.mergeQueued === true || ticket.waitsAt !== undefined || ticketHasAHold(ticket, facts);
+}
+
+/** A hold of any reason, a question or an incident naming the ticket: it starts no run, a hook's run included. */
+function ticketHasAHold(ticket: PlaybookTicket, facts: PlaybookFacts): boolean {
+  if (ticket.hold !== undefined) return true;
   if (facts.observations.ticketIdsTouchingAgentConfig.includes(ticket.id)) return true;
   if (facts.decisions.some((decision) => TICKET_HOLDING_DECISION_KINDS.includes(decision.kind) && decision.ticketIds.includes(ticket.id))) return true;
   // A question whose job ended holds its ticket until answered, whatever else holds it, so no fresh agent races the answer.
@@ -835,6 +852,30 @@ function leaveHookPointStepsOf(facts: PlaybookFacts): PlaybookStep[] {
     .map((ticket) => ({ kind: 'leave-hook-point', ticketId: ticket.id, how: 'passed' }));
 }
 
+/** Before any code exists a blocking hook after the ticket can only halt for User; after the merge no hook blocks. */
+function noReturnsTheWorkAt(hookPoint: HookPointName, nextHook: PlaybookNextHook): boolean {
+  return nextHook.whenItSaysNo.kind === 'returns-the-work' && hookPoint !== 'after-the-ticket' && hookPoint !== 'after-the-merge';
+}
+
+/**
+ * The hooks of a waiting ticket run in order, each after the one before it passed: the next hook's run launches once it is due, and a
+ * blocking no returns the work at most the hook's count, past which the ticket is parked at its hook point. A held ticket starts no run
+ * and returns nothing; a no that halts for User, and a run that could not run, wait for User's run again or move past.
+ */
+function hookRunStepsOf(facts: PlaybookFacts, newWorkIsHeld: boolean): PlaybookStep[] {
+  return facts.tickets.flatMap((ticket): PlaybookStep[] => {
+    const { waitsAt } = ticket;
+    const nextHook = waitsAt?.nextHook;
+    if (waitsAt === undefined || nextHook === undefined || ticketHasAHold(ticket, facts)) return [];
+    const { standing } = nextHook;
+    if (standing.standing === 'due') return newWorkIsHeld ? [] : [{ kind: 'launch-hook-run', ticketId: ticket.id, hookId: nextHook.hookId }];
+    if (standing.standing !== 'said-no' || !noReturnsTheWorkAt(waitsAt.hookPoint, nextHook)) return [];
+    const count = nextHook.whenItSaysNo.kind === 'returns-the-work' ? nextHook.whenItSaysNo.atMostTimes : 0;
+    if (nextHook.returnsSoFar >= count) return [{ kind: 'park', ticketId: ticket.id, cause: 'hook-returns-spent' }];
+    return [{ kind: 'return-hook-work', ticketId: ticket.id, hookId: nextHook.hookId }];
+  });
+}
+
 function ticketIdsOfStep(step: PlaybookStep): readonly string[] {
   if (step.kind === 'park') return [step.ticketId];
   return step.kind === 'open-incident' ? step.incident.ticketIds : [];
@@ -866,7 +907,7 @@ function nextStepsOf(playbookFacts: PlaybookFacts, limits: LifecycleLimits): Pla
   if (!assistantIsLive && facts.assistantIsOn && assistantMayBoot && !facts.observations.installVersionChanged) steps.push({ kind: 'boot-assistant' });
   const parkSteps    = parkStepsOf(facts, limits);
   const jobLostSteps = jobLostStepsOf(facts, limits);
-  steps.push(...parkSteps, ...jobLostSteps, ...leaveHookPointStepsOf(facts));
+  steps.push(...parkSteps, ...jobLostSteps, ...leaveHookPointStepsOf(facts), ...hookRunStepsOf(facts, newWorkIsHeld));
   const ticketIdsSettledThisPass = new Set([...parkSteps, ...jobLostSteps].flatMap(ticketIdsOfStep));
   // Without a review phase the Airlocks queue a ticket in review once its branch HEAD's tree is gated green, so no step queues one.
   if (!newWorkIsHeld) steps.push(...launchStepsOf(facts, ticketIdsSettledThisPass));

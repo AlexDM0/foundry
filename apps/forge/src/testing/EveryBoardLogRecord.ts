@@ -68,7 +68,22 @@ function everyHookPointRecordOf(at: string): LogRecord[] {
   });
   board.submitDraftTickets(['006'], () => [], at);
   board.clearHookPoint('006', { how: 'set-by-hand', status: 'abandoned', reason: 'Example reason' }, at);
-  return records.filter((record) => record.kind === 'hook-point-entered' || record.kind === 'hook-point-left');
+  return [...records.filter((record) => record.kind === 'hook-point-entered' || record.kind === 'hook-point-left'), ...everyHookMoveByHandOf(at)];
+}
+
+/** User's run again and move past, built as they are stored: each needs a run of a hook that ended, which `Board.hookRuns.spec.ts` drives. */
+function everyHookMoveByHandOf(at: string): LogRecord[] {
+  const fields = {
+    hookPoint: 'after-the-build', hookId: 'hook-1', by: 'USER', reason: 'Example reason'
+  } as const;
+  return [
+    {
+      at, kind: 'hook-run-again-asked', ticketId: '006', fields
+    },
+    {
+      at, kind: 'hook-moved-past', ticketId: '006', fields
+    },
+  ];
 }
 
 /**

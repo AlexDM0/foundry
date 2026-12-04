@@ -177,7 +177,7 @@
   {
     "case": "the hook-point-leaving field how of hook-point-left holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"hook-point-left\",\"ticketId\":\"004\",\"fields\":{\"hookPoint\":\"after-the-build\",\"how\":{}}}\n",
-    "sentence": "{file}, line 1: fields.how is {}, which is not one of passed, abandoned, reopened, unreadied, moved-back, set-by-hand"
+    "sentence": "{file}, line 1: fields.how is {}, which is not one of passed, returned, abandoned, reopened, unreadied, moved-back, set-by-hand"
   },
   {
     "case": "the incident-default-cause field cause of incident-defaulted holds an empty object",

@@ -38,6 +38,9 @@ export type HookPointGuardedMove =
   | 'merge-update'
   | 'enter-hook-point';
 
+/** User's two moves on a hook a ticket waits on: run it again, or move the ticket past it. */
+export type HookMoveByHand = 'run-again' | 'move-past';
+
 export type BoardRefusalDetail =
   | { reason: 'unknown-task'; taskId: number }
   | { reason: 'ticket-owned-row'; taskId: number; ticketId: string; targetStatus: Exclude<TaskStatus, 'paused'> }
@@ -218,6 +221,9 @@ export type BoardRefusalDetail =
   | { reason: 'merge-update-of-a-ticket-not-waiting'; ticketId: string; status: TicketStatus }
   /** Never a wait User sees: a path that reaches a choke point while the ticket waits has missed its check. */
   | { reason: 'ticket-at-a-hook-point'; ticketId: string; hookPoint: HookPointName; move: HookPointGuardedMove }
+  /** User's run again or move past names a hook the ticket does not wait on: not of its wait, passed, running, or with no run to repeat. */
+  | { reason: 'hook-not-waiting'; ticketId: string; hookId: string; move: HookMoveByHand; hookPoint: HookPointName | null }
+  | { reason: 'hook-move-without-reason'; ticketId: string; hookId: string; move: HookMoveByHand }
   | { reason: 'airlock-held'; target: string; jobId: string }
   | { reason: 'merge-candidate-not-queued'; ticketId: string; target: string }
   | { reason: 'higher-priority-queued'; ticketId: string; queuedTicketIds: readonly string[] }
