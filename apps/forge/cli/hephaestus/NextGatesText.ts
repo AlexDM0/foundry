@@ -60,7 +60,7 @@ function nextGatesSectionOf(nextGateStep: Readonly<NextGateStep> | null, claims:
   return [
     `${GATE_STEP_TITLE[nextGateStep.gateStep]} runs next on your commits. Its gates are your definition of done: before you report, run each`,
     `gate on your last commit, in this order, and make it pass.${claimSentence} Hephaestus runs each gate again itself, and it accepts no claim`,
-    'until it did.',
+    'before it runs that gate.',
     '',
     ...agentGates.map((gate, index) => gateEntryOf(gate, index + 1)),
     ...hephaestusLines,

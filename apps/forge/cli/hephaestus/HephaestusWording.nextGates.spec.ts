@@ -3,19 +3,23 @@
  * step after its run, in that step's order: Build gates, Review gates and Airlock merge each place other gates, so a gate of another step
  * shows. The step is read from the record as the launch reads it, never from the message's own list.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { join }                      from 'node:path';
-import { describe, expect, test }    from 'bun:test';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { join }                                 from 'node:path';
+import { describe, expect, test }               from 'bun:test';
 
-import type { Job }                                 from '../../src/domain/tracker-model/@types/Job.ts';
-import type { AppliedPipeline, GateDefinition }     from '../../src/domain/tracker-model/@types/Pipeline.ts';
-import { PipelineDefinitionUtil }                   from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import type { AirlockFacts, JobLaunchFacts }        from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
-import { JobNextGateSteps, type NextGateStepBoard } from '../../src/services/hephaestus/JobNextGateSteps.ts';
-import { JobResumption }                            from '../../src/services/hephaestus/JobResumption.ts';
-import { resourceFilePathOf }                       from '../../src/shared/ResourceFilePath.ts';
-import { fakeAgentAdapter }                         from '../../src/testing/FakeAgentAdapter.ts';
-import { HephaestusWording }                        from './HephaestusWording.ts';
+import type { RedHandoffFacts }                           from '../../src/adapters/red-handoff/RedHandoffIngestion.ts';
+import type { Job }                                       from '../../src/domain/tracker-model/@types/Job.ts';
+import type { AppliedPipeline, GateDefinition }           from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import { PipelineDefinitionUtil }                         from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import type { AirlockFacts, JobLaunchFacts }              from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
+import { jobFolderIn }                                    from '../../src/services/hephaestus/HephaestusFiles.ts';
+import { JobNextGateSteps, type NextGateStepBoard }       from '../../src/services/hephaestus/JobNextGateSteps.ts';
+import { JobResumption }                                  from '../../src/services/hephaestus/JobResumption.ts';
+import { RedHandoff }                                     from '../../src/services/hephaestus/RedHandoff.ts';
+import { resourceFilePathOf }                             from '../../src/shared/ResourceFilePath.ts';
+import { fakeAgentAdapter }                               from '../../src/testing/FakeAgentAdapter.ts';
+import { createScratchDirectory, removeScratchDirectory } from '../../src/testing/ScratchWorkspace.ts';
+import { HephaestusWording }                              from './HephaestusWording.ts';
 
 const PROMPT_FILLS = fakeAgentAdapter().promptFills;
 
@@ -104,6 +108,35 @@ function resumeLineOf(board: StubBoard, job: Readonly<Job>): string {
   return line;
 }
 
+/** The line of a session resumed to fix its red handoff, read from the handoff's facts in a scratch tracker. */
+function redHandoffResumeLineOf(board: StubBoard, job: Readonly<Job>, kind: RedHandoffFacts['kind']): string {
+  const trackerDirectory = createScratchDirectory('next-gates-red-resume');
+  try {
+    const jobFolder = jobFolderIn(trackerDirectory, job.id);
+    mkdirSync(jobFolder, { recursive: true });
+    RedHandoff.writeRedHandoff(jobFolder, {
+      kind,
+      name:                kind === 'merge-conflict' ? 'main' : 'unit-tests',
+      command:             kind === 'merge-conflict' ? null : 'bun run unit-tests',
+      fixCommand:          null,
+      commit:              'example-commit',
+      exitCode:            kind === 'merge-conflict' ? null : 1,
+      gateFailureNotePath: RedHandoff.gateFailureNotePathOf(jobFolder),
+      fullLogPath:         null,
+      resume:              1,
+      resumesAllowed:      2,
+      callBudget:          30,
+      interruptedInstance: 1,
+      ...kind === 'merge-conflict' ? { mergedTip: 'example-main-tip' } : {},
+    }, 'expected 2, received 3');
+    const line = JobResumption.resumeLineOf(trackerDirectory, board, { ...job, childInstance: 2, interruption: 'handoff-red' }, RESUME_MESSAGES);
+    if (typeof line !== 'string') throw new Error('the red handoff could not be read');
+    return line;
+  } finally {
+    removeScratchDirectory(trackerDirectory);
+  }
+}
+
 const BUILD_PROMPT = readFileSync(resourceFilePathOf('prompts', 'BuildPrompt.md'), 'utf8');
 const REVIEW_PROMPT = readFileSync(resourceFilePathOf('prompts', 'ReviewPrompt.md'), 'utf8');
 
@@ -129,6 +162,14 @@ describe('the builder', () => {
     expect(JobNextGateSteps.codeChangingRunOf(board, builder, true)).toBe('builder-fixes-the-merge');
     expect(namedGatesOf(message)).toEqual(BUILD_GATES);
   });
+
+  test('resumed to fix a red gate, or a merge of the target that conflicted, is told Build gates after the handoff', () => {
+    for (const kind of ['gate', 'merge-conflict'] as const) {
+      const line = redHandoffResumeLineOf(board, builder, kind);
+      expect(line.startsWith('Example red handoff message')).toBe(true);
+      expect(namedGatesOf(line)).toEqual(BUILD_GATES);
+    }
+  });
 });
 
 describe('the reviewer', () => {
@@ -145,6 +186,10 @@ describe('the reviewer', () => {
       round: 1, itemsNotHolding: ['A1'], findings: [], resume: 1, resumesAllowed: 2
     };
     expect(namedGatesOf(firstMessageOf(reviewer, factsOf(board, reviewer, { reviewFindings })))).toEqual(REVIEW_GATES);
+  });
+
+  test('given work a gate returned after the review is told Review gates when resumed with the red handoff', () => {
+    expect(namedGatesOf(redHandoffResumeLineOf(board, reviewer, 'gate'))).toEqual(REVIEW_GATES);
   });
 
   test('on a ticket that runs no review is told that Review gates is off, and no gate', () => {
@@ -186,6 +231,7 @@ describe('an agent at the merge', () => {
     });
     const board = boardOf([mergeJob, reReviewer]);
     expect(namedGatesOf(firstMessageOf(reReviewer, factsOf(board, reReviewer, { airlock: { ...airlock, phase: 're-reviewing' } })))).toEqual(MERGE_GATES);
+    expect(namedGatesOf(resumeLineOf(board, reReviewer))).toEqual(MERGE_GATES);
   });
 
   test('that re-reviews a merge of the main line before User\'s code review is told the gates of its job\'s phase', () => {
