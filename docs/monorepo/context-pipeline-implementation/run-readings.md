@@ -1362,3 +1362,49 @@ here: the package, the question, the options, the reading built, and why.
   Built: the second: the Bouncer admits it, the run's end judges the hook's Delivers (`Board.hookRunShortfallOf`), and
   the domain's hand-over row is 4.D's (`lines/4-C-to-4-D.md` item 12). Why: the row reads 4.A's hook of the ticket's
   version and 4.D's `ArtifactStepUtil.ts`, which 4.C cannot reach.
+
+## 4.D
+
+- **The version of what a hook reads.** Options: a stored list of the files a run read; a key of the run's log record.
+  Built: `readsVersion` on the hook's `job-launched`: each delivered file its Context or Reads names at the version the
+  ticket's record holds, a name it does not hold yet as `none`, and `code <commit>` for a hook that reads code; none for
+  a hook that reads nothing of the ticket, which runs once for each pass through its hook point (its events are counted
+  after the wait's newest `hook-point-entered`). The constitution is read at the main line and counts as nothing. Why:
+  [24] keys a run by what it read and [135] keeps the meta file out; the log is the one place the passes are read from,
+  and a key on the launch needs no second record.
+- **What decides a hook's standing.** Built: the newest of its run's launch and end, User's run again and User's move
+  past, of the present version. A no of a hook that never blocks passes, and so does a run that could not run of a hook
+  that neither blocks nor delivers; any end of a run other than a yes or a no is "could not run". Why: section 3's
+  tables, and fail closed for an end with no verdict.
+- **The count of returns.** Options: since the ticket was filed; since User last unheld it. Built: `hook-point-left`
+  `returned` of that hook, counted since the ticket's newest `ticket-unheld`. Why: a park past the count is undone by
+  User's unhold, which gives the tries back as an unhold does for failed passes.
+- **Returns-the-work where a hook point cannot return.** Built: at `after-the-ticket` and `after-the-merge` a blocking no
+  halts for User whatever is stored. Why: [167] and [23]; 4.A refuses the setting, and an older stored record fails closed.
+- **The return after the spec.** Options: withdraw the spec's ready mark; leave the ticket a draft with its documents as
+  they are. Built: the second: the ticket leaves its hook point and stays a draft, and User edits, readies or approves.
+  Why: [167] returns it "to draft for User"; the documents' session file has no owner in stage 4, and 5.D builds a
+  person's edit while a ticket waits.
+- **The return after the plan.** Built: forge queues the plan's agent a message naming the hook and its findings
+  (`HookReturnWordingUtil.ts`), which starts the agent at the next pass. Why: reading 9.8 of 3A.
+- **The returns from the build on.** Built: the ticket leaves with no exit's move, so the Playbook's next launch is the
+  agent of [53]: the builder (a build of the same attempt, carrying its session) where the ticket is in progress, the
+  reviewer where it is in review and the review phase is on, else the builder after a move back in progress; after
+  Approve the code it also leaves the queue with its acceptance [36]. The message naming the findings and the next gates
+  is 4.H's (`lines/4-D-to-4-H.md`).
+- **Run again and move past.** Options: under `hook`; under `ticket`. Built: `ticket rerun-hook` and
+  `ticket move-past-hook`, each with a required `--reason`, logged with `by: USER`. Run again is open to a hook whose run
+  ended with no yes; move past to any hook of the wait that does not run. Both are relayed verbs no role may relay. Why:
+  [12], [29], [32]; `forge hook` is Claude Code's.
+- **The attention entry.** Options: a new attention kind now; an entry of an existing kind until the contracts name it.
+  Built: the second, a `ticket-held` entry keyed `hook-wait:<ticket>`, fed from `Board.hookWaitsOf`; 4.I adds the kind
+  and the feed. Why: the attention kinds are the contracts' (4.F, then 4.I).
+- **A held ticket.** Built: a hold of any reason, a question or an incident naming the ticket starts no hook's run and
+  returns nothing [182]; the merge queue's mark and the wait itself do not hold a hook's run.
+- **The forecast while a ticket waits.** Built: `at-hook-point`, then one `hook-run` step per hook still to pass;
+  `currentStepIndex` stays `null`. Why: the board document leaves both out until 4.I maps them.
+- **A script hook's job.** Built: launched after the hold by `ScriptHookRuns.launchDue` (the hook's command split into
+  words, its bound in minutes as milliseconds, a snapshot through `AgentHookSessions.placeOf` when it reads code), its
+  launch recorded in a hold of its own, its end judged in the next pass's hold before the Playbook, so the next hook
+  launches in the same hold. Its line's state joins the pass's fingerprint, since no child observation covers a line
+  child under the job's folder.

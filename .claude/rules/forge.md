@@ -155,6 +155,16 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   while the ticket waits at a hook point (`HookPointMoves.ts`): each path enters where the step before ends and leaves,
   by the move it used to make, once the hooks it entered with passed, at once with no hooks; five choke points refuse a
   waiting ticket `ticket-at-a-hook-point`, and a move by hand back out of the flow clears the state first.
+- The pipeline definition's format is 8, raised for `hookPoints`; a version or a draft of format 7 is older and set up
+  again. A version holds each hook point's hooks; an agent hook's instructions are `forge/agents/<hookId>.md` on the main
+  line, no part of a version. Which hooks of a ticket's wait passed is read from the log, never stored: each run is a job
+  whose `job-launched` names its `hookId` and the version of what it reads (`readsVersion`), so a hook runs once for each
+  version of what it reads, and its count of returns is read from `hook-point-left` `returned` (`HookRunUtil.ts`). A
+  script hook's secret is the name of a machine variable that Talos copies into the child at the spawn, never a value in
+  a frame, record, file or log, and only a hook that reads no code gets one; its program comes from the main line or the
+  machine, never the ticket's branch. A hook's agent gets no secret, its instructions from the main line, its Context
+  through `readFilesForRun`, and, when it reads code, a read-only detached checkout of the commit handed over in its
+  session folder; nothing it writes reaches the ticket's worktree.
 - The spec and the plan are artifacts of their steps on the storage port: each version an `artifact-version` entry of
   `meta.json`, each of User's approvals a `sign-off` entry, written at the file's step only. Their edit session (the
   messages, proposals, proposal mode, the version the agent called ready and the counters, by file) is

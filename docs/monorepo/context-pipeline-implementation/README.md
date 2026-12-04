@@ -282,7 +282,15 @@ D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
   progress and log frozen tables are retaken for the new kinds; the pass's wiring, the hook's hand-over row and a spec
   of the launch through the drive are 4.D's (`lines/4-C-to-4-D.md`). Took `stage-3-leftovers.md` item 6 (the run's
   context, `lines/2-I-unowned.md` items 3 to 5). Reviewed: `reviews/4-C.md`.
-- 4.D Outcomes and counts, and the stage's end to end: open; waits for 4.A, 4.B and 4.C.
+- 4.D Outcomes and counts, and the stage's end to end: built on `claude/forge-context-pipeline-eb2941-4-D`, cut after
+  4.A, 4.B and 4.C. The hooks of a wait run in order, once per version of what they read, which hooks passed read from
+  the log (`HookRunUtil.ts`, `HookRuns.ts`); a blocking no returns the work to the agent of [53] and [167], at most its
+  count, past which the ticket is parked at its hook point; could not run and a no that halts for User wait for
+  `ticket rerun-hook` or `ticket move-past-hook`, logged with who and why; a held ticket starts no run [182]; the
+  forecast's hook steps and an attention entry of a hook's wait. A script hook's job joined to 4.B's line
+  (`ScriptHookRuns.ts`), agent hook runs settled in the pass, a hook's deliveries handed over to its own row. Took
+  `lines/3-B-to-4-D.md` and the 4-A, 4-B and 4-C lines to 4-D; readings in [`run-readings.md`](run-readings.md), "4.D";
+  lines to [`4.H`](lines/4-D-to-4-H.md), [`4.I`](lines/4-D-to-4-I.md) and [unowned](lines/4-D-unowned.md).
 - 4.E The gates as each code agent's definition of done (decision 183): open; waits for 4.C.
 - 4.F Contract and Gaia's server, hooks in the record: open; waits for 4.A.
 - 4.G Gaia, hooks in edit mode: open; waits for 4.F.
