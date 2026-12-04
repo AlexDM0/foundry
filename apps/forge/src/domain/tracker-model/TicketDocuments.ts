@@ -413,8 +413,7 @@ export class TicketDocuments {
 
   /**
    * The agent calls its head ready: with review on User approves it next, with it off the pipeline approves it here, a still open proposal
-   * applying first. A spec without numbered Acceptance is refused. A plan agent's `forSpecNumber` names the spec it was given, so a ready
-   * from an agent that never saw the newer spec leaves the plan out of date. A held ticket refuses it, as its record cannot be judged.
+   * applying first. A spec without numbered Acceptance is refused, and so is a held ticket, whose record cannot be judged.
    */
   markReady(ticketId: string, document: TicketDocumentKind, judges: DocumentMoveJudges, at: string): DocumentMoved {
     const inHand     = this.editableDocumentOf(ticketId, document);
