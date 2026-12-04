@@ -1167,3 +1167,12 @@ here: the package, the question, the options, the reading built, and why.
   rows added, one per new field shape (`hook-point`, `hook-point-entry`, `hook-point-leaving`); every other row and
   sentence is unchanged. Why: each table holds one row per reason a stored file gives, and the new key and shapes give
   new reasons.
+- **Which hook points a ticket passed, for its lists.** No record is written for a hook point passed with no hooks, so a
+  list read for a hook point the ticket never waited at must know whether the ticket is past it (its list empty, 3A
+  section 2) or before it (the list it would read now). Options: the ticket's place in the flow as
+  `ArtifactStepUtil.positionOf` gives it; a record at every pass; the status alone. Built: the place, the hook points
+  before it in the run order behind it, and every one once the ticket is done on main
+  (`ArtifactStepUtil.hookPointsBehindOf`). Why: 3A reading 9.10 gives a step's position to `positionOf` and keeps the
+  log free of empty passes; the place already decides a file's standing, so the two read the same flow. A ticket in
+  review stands at its reviewer's row while it waits in the queue, so the hook points around Approve the code read as
+  ahead there (`lines/3-B-to-4-F.md`).
