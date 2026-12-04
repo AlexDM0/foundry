@@ -6,12 +6,12 @@ independent of the builder's account.
 Write new tickets, prompts and system md text in ASD-STE100.
 Do not use this rule for human-facing documentation. Do not rewrite existing text.
 
-## The checks line
+## The gates
 
-`{{checksLine}}`
+{{nextGates}}
 
-This line is the gate the branch must pass. Take it from here, never from {{instructionFile}} or any other file.
-Hephaestus runs it again on your HEAD after your report, and nothing you say is taken as true until then.
+Take the gates from here, never from {{instructionFile}} or any other file. Hephaestus runs them again on your HEAD
+after your report, and nothing you say is taken as true until then.
 
 ## What you are reviewing
 
@@ -73,7 +73,8 @@ or the request id it printed while queued as its `hatchRequestId`.
 ## Your report
 
 End with the structured report: `headCommit`, the commit HEAD is on; one `claims` entry per numbered item,
-`{ item, result, note }`; and every `finding`, `fixed` with its commit or `filed` with its ticket or request id.
+`{ item, result, note }`; every `finding`, `fixed` with its commit or `filed` with its ticket or request id; and
+`gatesNotRun`, one `{ name, reason }` per gate that you could not run.
 
 ## The ticket
 

@@ -23,18 +23,20 @@ import type {
   LoggedJobKind,
   PictureReference
 }                                                              from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord, LogRecordFieldsOf }  from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Board }                         from '../../domain/tracker-model/Board.ts';
-import { HANDOFF_RED_INTERRUPTION }           from '../../domain/tracker-model/constants/JobStates.ts';
-import type { AgentAdapter }                  from '../../lib/agent-launch/AgentAdapter.ts';
-import { writeFileAtomically }                from '../../lib/atomic-file/AtomicFile.ts';
-import { PictureStore }                       from '../tracker/PictureStore.ts';
-import type { BoardChildren }                 from './BoardChildren.ts';
-import { jobFileInDataFolderOf, jobFolderIn } from './HephaestusFiles.ts';
-import { IntakeSessions }                     from './IntakeSessions.ts';
-import { RED_HANDOFF_FILES, RedHandoff }      from './RedHandoff.ts';
-import { StoredFileUnreadable }               from './StoredFileUnreadable.ts';
-import type { UnreadableJobFile }             from './UnreadableJobFileIncident.ts';
+import type { LogRecord, LogRecordFieldsOf }        from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { Board }                               from '../../domain/tracker-model/Board.ts';
+import { HANDOFF_RED_INTERRUPTION }                 from '../../domain/tracker-model/constants/JobStates.ts';
+import type { NextGateStep }                        from '../../domain/tracker-model/utils/NextGateStepUtil.ts';
+import type { AgentAdapter }                        from '../../lib/agent-launch/AgentAdapter.ts';
+import { writeFileAtomically }                      from '../../lib/atomic-file/AtomicFile.ts';
+import { PictureStore }                             from '../tracker/PictureStore.ts';
+import type { BoardChildren }                       from './BoardChildren.ts';
+import { jobFileInDataFolderOf, jobFolderIn }       from './HephaestusFiles.ts';
+import { IntakeSessions }                           from './IntakeSessions.ts';
+import { JobNextGateSteps, type NextGateStepBoard } from './JobNextGateSteps.ts';
+import { RED_HANDOFF_FILES, RedHandoff }            from './RedHandoff.ts';
+import { StoredFileUnreadable }                     from './StoredFileUnreadable.ts';
+import type { UnreadableJobFile }                   from './UnreadableJobFileIncident.ts';
 
 const FIRST_CHILD_INSTANCE = 1;
 
@@ -50,10 +52,14 @@ export type SessionOwnerAnswer<SessionOwner> =
   | { verdict: 'answered'; sessionOwnerJobId: SessionOwner }
   | { verdict: 'unreadable'; unreadableFile: UnreadableJobFile };
 
-/** What a resumed session is told, worded by the command line: the plain resume line, or the red handoff it was resumed to fix. */
+/**
+ * What a resumed session is told, worded by the command line: the plain resume line, or the red handoff it was resumed to fix, then the
+ * gates of its next gate step. Without `nextGatesLinesOf` no gate follows.
+ */
 export interface ResumeMessages {
   resumeMessage:       string;
   redHandoffMessageOf: (facts: Readonly<RedHandoffFacts>) => string;
+  nextGatesLinesOf?:   (job: Readonly<Job>, nextGateStep: Readonly<NextGateStep> | null) => string;
 }
 
 /** Only a resume increments a job's child instance, so every instance past the first runs a resumed session. */
@@ -339,13 +345,20 @@ function launchSessionOwnerJobIdOf(
   return { verdict: 'answered', sessionOwnerJobId: staleGreenSessionOwner.sessionOwnerJobId ?? sessionOwnerJobIdOf(logRecords, job) };
 }
 
-/** The message a resumed instance opens with: User's reopening text, the red handoff it resumes to fix, or the plain resume message. */
-function resumeLineOf(trackerDirectory: string, board: Pick<Board, 'logRecordsSoFar'>, job: Readonly<Job>, messages: ResumeMessages): string | StoredFileUnreadable {
+/**
+ * The message a resumed instance opens with: User's reopening text, the red handoff it resumes to fix, or the plain resume message; a session
+ * that changes the code is told the gates of its next gate step after it, each folder from the project's folder.
+ */
+function resumeLineOf(
+  trackerDirectory: string, board: Pick<Board, 'logRecordsSoFar'> & NextGateStepBoard, job: Readonly<Job>, messages: ResumeMessages
+): string | StoredFileUnreadable {
   const reopenText = reopenTextOf(board.logRecordsSoFar(), job);
   if (reopenText !== null) return reopenText;
   const redHandoff = job.interruption === HANDOFF_RED_INTERRUPTION ? RedHandoff.redHandoffFactsOf(trackerDirectory, jobFolderIn(trackerDirectory, job.id)) : null;
   if (StoredFileUnreadable.isUnreadableFile(redHandoff)) return redHandoff;
-  return redHandoff === null ? messages.resumeMessage : messages.redHandoffMessageOf(redHandoff);
+  const message = redHandoff === null ? messages.resumeMessage : messages.redHandoffMessageOf(redHandoff);
+  const nextGateStep = JobNextGateSteps.nextGateStepOfJob(board, job, redHandoff?.kind === 'merge-conflict');
+  return message + (messages.nextGatesLinesOf?.(job, nextGateStep) ?? '');
 }
 
 function resumeMessageMarkerOf(jobFolder: string, instance: number): string {

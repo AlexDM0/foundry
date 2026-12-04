@@ -2,13 +2,11 @@ import type { RedHandoffFacts }          from '../../adapters/red-handoff/RedHan
 import type { DecisionAnswer }           from '../../domain/tracker-model/@types/Decision.ts';
 import type { Job }                      from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { PipelineGate }             from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                    from '../../domain/tracker-model/Board.ts';
 import { Playbook }                      from '../../domain/tracker-model/Playbook.ts';
-import { AppliedPipelineUtil }           from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { ArtifactStepUtil }              from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
 import { ExpectedArtifactsUtil }         from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
-import type { ShellLine }                from '../../lib/shell-line/ShellLine.ts';
+import type { NextGateStep }             from '../../domain/tracker-model/utils/NextGateStepUtil.ts';
 import { LIFECYCLE_LIMITS }              from '../../shared/constants/LifecycleLimits.ts';
 import type { UnreadableJobFileRefusal } from './@types/AgentLaunchRefusal.ts';
 import type { DrivePassRequest }         from './@types/DrivePassRequest.ts';
@@ -27,6 +25,7 @@ import { HatchInbox }                               from './HatchInbox.ts';
 import { jobFolderIn }                              from './HephaestusFiles.ts';
 import { IntakeSessions }                           from './IntakeSessions.ts';
 import { JobArtifactFolder }                        from './JobArtifactFolder.ts';
+import { JobNextGateSteps }                         from './JobNextGateSteps.ts';
 import { JobResumption }                            from './JobResumption.ts';
 import { JobTicketDocuments }                       from './JobTicketDocuments.ts';
 import { LineMerge }                                from './LineMerge.ts';
@@ -168,9 +167,9 @@ function outlivedAnswersOf(logRecords: readonly LogRecord[], job: Readonly<Job>)
   return answers;
 }
 
-/** The gates as the display line of this machine's shell grammar; `null` with no pipeline stored. */
-function checksLineOf(gates: readonly Readonly<PipelineGate>[] | null, shellLine: Pick<ShellLine, 'displayLineOf'>): string | null {
-  return gates === null ? null : shellLine.displayLineOf(gates.map((gate) => ({ line: gate.run, workingDirectory: gate.in ?? null })));
+/** The gates of the next gate step as the session reads them, each folder from where it starts. */
+function nextGateStepFromStartOf(nextGateStep: NextGateStep | null, place: SessionPlace): NextGateStep | null {
+  return nextGateStep === null ? null : { ...nextGateStep, gates: [...SessionPlaces.gatesFromStartOf(place, nextGateStep.gates)] };
 }
 
 type LaunchFactsSource = Pick<DrivePassRequest, 'workspace' | 'platformPorts' | 'branchNames' | 'mainLine' | 'agentAdapter' | 'boardChildren'>;
@@ -198,9 +197,6 @@ function launchFactsOf(
 ): JobLaunchFacts | StoredFileUnreadable {
   const { trackerDirectory } = request.workspace;
   const { instructions, airlock, place } = launch;
-  const pipeline = board.appliedPipeline();
-  const jobGates = pipeline === null ? null : AppliedPipelineUtil.runGatesOf(pipeline);
-  const gates = jobGates === null ? null : SessionPlaces.gatesFromStartOf(place, jobGates);
   const pipelineAgentLaunch = { lineGrammar: request.platformPorts.shellLine.lineGrammar, rootDirectory: request.workspace.rootDirectory, agentAdapter: request.agentAdapter };
   const targetCatchUp = targetCatchUpOf(board, trackerDirectory, job);
   if (StoredFileUnreadable.isUnreadableFile(targetCatchUp)) return targetCatchUp;
@@ -209,6 +205,7 @@ function launchFactsOf(
   if (StoredFileUnreadable.isUnreadableFile(redHandoff)) return redHandoff;
   const lineMergeConflict = lineMergeConflictOf(board, request, job);
   if (StoredFileUnreadable.isUnreadableFile(lineMergeConflict)) return lineMergeConflict;
+  const fixesAMerge = lineMergeConflict !== null || targetCatchUp?.handover?.kind === 'conflict' || redHandoff?.kind === 'merge-conflict';
   return {
     instructions,
     confinement: SessionConfinement.launchConfinementOf(request.agentAdapter.capabilities, request.platformPorts.gateConfinement),
@@ -225,8 +222,7 @@ function launchFactsOf(
           ...(documents.length === 0 ? {} : { documents }),
         };
       }),
-    checksLine:             checksLineOf(gates, request.platformPorts.shellLine),
-    gates,
+    nextGateStep:           nextGateStepFromStartOf(JobNextGateSteps.nextGateStepOfJob(board, job, fixesAMerge), place),
     ...place.projectFolderFromStart === '' ? {} : { projectFolder: place.projectFolderFromStart },
     mergeApprovalIsOn:      board.mergeApprovalAppliesTo(job.target ?? request.mainLine, request.mainLine),
     earlierSessionReplaced: JobResumption.earlierSessionWasReplaced(board.logRecordsSoFar(), job),

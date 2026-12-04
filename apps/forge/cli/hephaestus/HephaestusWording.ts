@@ -9,10 +9,11 @@ import type { DecisionAnswer }                                from '../../src/do
 import type { DocumentApprover, TicketDocumentKind }          from '../../src/domain/tracker-model/@types/EditedDocument.ts';
 import type { Incident }                                      from '../../src/domain/tracker-model/@types/Incident.ts';
 import type { Job }                                           from '../../src/domain/tracker-model/@types/Job.ts';
-import type { Pipeline, PipelineGate }                        from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { Pipeline }                                      from '../../src/domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetup, ResearchFinding, SetupQuestion } from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
 import type { DecisionDraft, DecisionWording }                from '../../src/domain/tracker-model/@types/PlaybookStep.ts';
 import { DEFAULT_CONSTITUTION_SOURCES }                       from '../../src/domain/tracker-model/constants/PipelineSetupVocabulary.ts';
+import type { NextGateStep }                                  from '../../src/domain/tracker-model/utils/NextGateStepUtil.ts';
 import type { AgentAdapter }                                  from '../../src/lib/agent-launch/AgentAdapter.ts';
 import { AgentBillingUtil }                                   from '../../src/lib/agent-launch/utils/AgentBillingUtil.ts';
 import { ALLOWED_MOVES_BY_INCIDENT_KIND }                     from '../../src/services/control/constants/AllowedMovesByIncidentKind.ts';
@@ -36,6 +37,7 @@ import { PipelineAgentWording }                                       from '../P
 import { deliveredFilesSentenceOf }                                   from './DeliveredFilesText.ts';
 import { documentLaunchTextOf }                                       from './DocumentLaunchText.ts';
 import { hookLaunchTextOf }                                           from './HookLaunchText.ts';
+import { type GateClaims, NextGatesText }                             from './NextGatesText.ts';
 import { runContextSectionOf }                                        from './RunContextText.ts';
 
 function ticketsPhraseOf(ticketIds: readonly string[]): string {
@@ -121,39 +123,21 @@ function decisionWordingOf(draft: DecisionDraft, adapter: BillingFactsOfAdapter)
   };
 }
 
-const NO_CHECKS_LINE = '(no checks line is stored)';
-
 /** The review's last step while merge approval is on, so User accepts only a branch that merges cleanly and is green. */
 function mergeApprovalStepOf(target: string, ticketBranch: string): string {
   return `- Merge approval is on. As the last step of your review, merge the target into the branch: \`git merge --no-edit ${target}\` `
-    + `on \`${ticketBranch}\`. Resolve each conflict, commit the merge, and make the checks line green on the result. User accepts the `
-    + 'merge only when the branch merges cleanly and is green.';
+    + `on \`${ticketBranch}\`. Resolve each conflict, commit the merge, and make each gate of this message pass on the result. User `
+    + 'accepts the merge only when the branch merges cleanly and is green.';
 }
 
-function gateEntryOf(gate: Readonly<PipelineGate>, position: number): string {
-  const folder = gate.in === undefined ? '' : ` (in \`${gate.in}\`)`;
-  const entry  = `${position}. \`${gate.name}\`: \`${gate.run}\`${folder}`;
-  return gate.fix === undefined ? entry : `${entry}\n   Fix: \`${gate.fix}\`. Run it before you fix anything by hand.`;
+/** Only a builder's report claims the gates it ran. */
+function gateClaimsOf(job: Readonly<Job>): GateClaims {
+  return job.kind === 'build' ? 'claims-each-gate' : 'claims-none';
 }
 
-/** The builder's gates in run order with each fix; a `forgeOnly` gate is named as Hephaestus's, never as one to run or claim. */
-function gateListOf(gates: readonly Readonly<PipelineGate>[] | null): string {
-  const agentGates    = (gates ?? []).filter((gate) => gate.forgeOnly !== true);
-  const hephaestusGates = (gates ?? []).filter((gate) => gate.forgeOnly === true);
-  const hephaestusLine  = hephaestusGates.length === 0
-    ? []
-    : ['', `Hephaestus alone runs ${hephaestusGates.map((gate) => `\`${gate.name}\``).join(', ')}: never run or claim it.`];
-  if (agentGates.length === 0) {
-    const none = hephaestusGates.length === 0 ? 'This repository has no gates' : 'No gate is yours to run';
-    return [`${none}: nothing to pass before you report, and your report's \`gates\` is empty.`, ...hephaestusLine].join('\n');
-  }
-  return [
-    'Pass every gate on your final commit before you report, in this order, and claim each in your report\'s `gates` with',
-    'the commit it passed on:',
-    '',
-    ...agentGates.map((gate, index) => gateEntryOf(gate, index + 1)),
-    ...hephaestusLine,
-  ].join('\n');
+/** What follows a resuming message: the gates of the next gate step after the job's run; nothing for a job that changes no code. */
+function nextGatesLinesOf(job: Readonly<Job>, nextGateStep: Readonly<NextGateStep> | null): string {
+  return NextGatesText.nextGatesLinesOf(nextGateStep, gateClaimsOf(job));
 }
 
 type PromptFills = AgentAdapter['promptFills'];
@@ -269,7 +253,7 @@ function handOverFillsOf(facts: JobLaunchFacts): Record<string, string> {
 
 /** A builder's instruction files, filled for its ticket and attempt, then the ticket's documents it reads. */
 function builderInstructionsOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts): string {
-  return lineMergeConflictLinesOf(ticket.id, facts) + projectFolderLinesOf(facts) + filledTemplateOf(facts.instructions, {
+  return lineMergeConflictLinesOf(ticket.id, facts) + projectFolderLinesOf(facts) + filledTemplateOf(NextGatesText.instructionsNamingTheGatesOf(facts.instructions), {
     ticketId:       ticket.id,
     ticketBranch:   ticket.branch,
     ticketTitle:    ticket.title,
@@ -277,7 +261,7 @@ function builderInstructionsOf(job: Readonly<Job>, ticket: LaunchTicket, facts: 
     jobId:          job.id,
     attempt:        String(job.attempt),
     target:         job.target ?? '',
-    gateList:       gateListOf(facts.gates),
+    nextGates:      NextGatesText.nextGatesSectionOf(facts.nextGateStep, gateClaimsOf(job)),
     callBudget:     String(DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET),
     program:        PRODUCT_NAMES.PROGRAM,
     sandboxRefusal: CONFINEMENT_WORDING[facts.confinement].sandboxRefusal,
@@ -290,14 +274,14 @@ function builderInstructionsOf(job: Readonly<Job>, ticket: LaunchTicket, facts: 
  * no approval step applies.
  */
 function reviewerInstructionsOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts, mergeApprovalStep: string): string {
-  return projectFolderLinesOf(facts) + filledTemplateOf(facts.instructions, {
+  return projectFolderLinesOf(facts) + filledTemplateOf(NextGatesText.instructionsNamingTheGatesOf(facts.instructions), {
     ticketId:       ticket.id,
     ticketBranch:   ticket.branch,
     ticketTitle:    ticket.title,
     ticketBody:     ticket.body.trim(),
     jobId:          job.id,
     round:          String(job.attempt),
-    checksLine:     facts.checksLine ?? NO_CHECKS_LINE,
+    nextGates:      NextGatesText.nextGatesSectionOf(facts.nextGateStep, gateClaimsOf(job)),
     callBudget:     String(DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET),
     program:        PRODUCT_NAMES.PROGRAM,
     mergeApprovalStep,
@@ -327,7 +311,7 @@ function airlockAgentMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: 
   const reportTemplate = readFileSync(resourceFilePathOf('prompts', 'AirlockReportMessage.md'), 'utf8');
   const report = filledTemplateOf(reportTemplate, { ...promptFills, callBudget: String(airlockCallBudgetOf(role, airlock.resumesSession)) }).trim();
   const takeoverLine = `The session of the earlier ${role} of #${ticket.id} could not be resumed, so you take over its work. Its ticket follows.`;
-  if (airlock.resumesSession) return [task, '', report].join('\n');
+  if (airlock.resumesSession) return [`${task}${nextGatesLinesOf(job, facts.nextGateStep)}`, '', report].join('\n');
   const instructions = (role === 'builder' ? builderInstructionsOf(job, ticket, facts) : reviewerInstructionsOf(job, ticket, facts, '')).trim();
   return [...(instructions === '' ? [] : [instructions, '']), takeoverLine, '', ticket.body.trim(), '', task, '', report].join('\n');
 }
@@ -552,9 +536,9 @@ function pipelineAgentTextOf(
 }
 
 /**
- * A builder's and a reviewer's first message is its role's instruction files, the constitution first, filled with its ticket and checks
- * line; an airlock role's instruction files are its role brief, beside the first message its merge prompt gives it. The instruction files
- * take the adapter's names of its tools and files before the job's own fills, so a ticket's text is never filled in turn.
+ * A builder's and a reviewer's first message is its role's instruction files, the constitution first, filled with its ticket and the gates
+ * of its next gate step; an airlock role's instruction files are its role brief, beside the first message its merge prompt gives it. The
+ * instruction files take the adapter's names of its tools and files before the job's own fills, so a ticket's text is never filled in turn.
  */
 function launchTextOf(job: Readonly<Job>, unfilledFacts: JobLaunchFacts, promptFills: PromptFills): JobLaunchText {
   const facts = { ...unfilledFacts, instructions: filledTemplateOf(unfilledFacts.instructions, promptFills) };
@@ -575,13 +559,19 @@ function launchTextOf(job: Readonly<Job>, unfilledFacts: JobLaunchFacts, promptF
   const answers = outlivedAnswersLinesOf(facts.outlivedAnswers);
   if (job.kind === 'review' && ticket !== undefined) {
     const reviewFindings = facts.reviewFindings ?? null;
-    if (reviewFindings !== null) return { firstMessage: reviewFixMessageOf(ticket.id, reviewFindings) + resumedFolderLinesOf(facts.handOver) + answers, roleBrief };
+    if (reviewFindings !== null) {
+      const gates = nextGatesLinesOf(job, facts.nextGateStep);
+      return { firstMessage: reviewFixMessageOf(ticket.id, reviewFindings) + gates + resumedFolderLinesOf(facts.handOver) + answers, roleBrief };
+    }
     const mergeApprovalStep = facts.mergeApprovalIsOn === true && job.target !== null ? mergeApprovalStepOf(job.target, ticket.branch) : '';
     return { firstMessage: reviewerInstructionsOf(job, ticket, facts, mergeApprovalStep) + answers, roleBrief };
   }
   if (job.kind !== 'build' || ticket === undefined) return { firstMessage: `Job ${job.id}: work as the ${job.role ?? job.kind} on ${subject}, attempt ${job.attempt}.`, roleBrief };
   const targetCatchUp = facts.targetCatchUp ?? null;
-  if (targetCatchUp !== null) return { firstMessage: targetCatchUpMessageOf(ticket.id, targetCatchUp) + resumedFolderLinesOf(facts.handOver) + answers, roleBrief };
+  if (targetCatchUp !== null) {
+    const gates = nextGatesLinesOf(job, facts.nextGateStep);
+    return { firstMessage: targetCatchUpMessageOf(ticket.id, targetCatchUp) + gates + resumedFolderLinesOf(facts.handOver) + answers, roleBrief };
+  }
   return { firstMessage: builderInstructionsOf(job, ticket, facts) + answers, roleBrief };
 }
 
@@ -653,4 +643,5 @@ export const HephaestusWording = Object.freeze({
   resumeMessage,
   redHandoffMessageOf,
   answerMessageOf,
+  nextGatesLinesOf,
 });
