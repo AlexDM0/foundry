@@ -104,10 +104,13 @@ describe('answerOf, on the recorded commands of the pipeline\'s draft', () => {
     expect(INGESTION.answerOf(discarded.status, discarded.body)).toMatchObject({ outcome: 'applied', pipelineRecordResult: { kind: 'pipeline-discard', draft: null } });
   });
 
-  test('names the row a refused edit falls at, and no place for a refusal that names none', async () => {
+  test('names the row a refused edit falls at, a hook\'s by its id, and no place for a refusal that names none', async () => {
     const refused = await recordedPipelineCommandAnswerOf('pipeline-draft-refused');
     const gateRow = { row: { kind: 'gate', gateId: 'gate-9' }, field: null };
     expect(INGESTION.answerOf(refused.status, refused.body)).toMatchObject({ outcome: 'refused', refusal: { code: 'unknown-gate-identifier' }, draftRefusalPlace: gateRow });
+    const hookRefused = await recordedPipelineCommandAnswerOf('pipeline-draft-hook-refused');
+    const hookRow = { row: { kind: 'hook', hookId: 'hook-2' }, field: 'codeAccess' };
+    expect(INGESTION.answerOf(hookRefused.status, hookRefused.body)).toMatchObject({ outcome: 'refused', refusal: { code: 'pipeline-draft-refused' }, draftRefusalPlace: hookRow });
     const rollbackRefused = await recordedPipelineCommandAnswerOf('pipeline-rollback-refused');
     const draftOpen = { code: 'pipeline-draft-open', fields: { changeCount: 1 } };
     expect(INGESTION.answerOf(rollbackRefused.status, rollbackRefused.body)).toMatchObject({ outcome: 'refused', refusal: draftOpen, draftRefusalPlace: null });

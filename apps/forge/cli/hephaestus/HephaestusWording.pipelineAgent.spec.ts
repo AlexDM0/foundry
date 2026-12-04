@@ -103,8 +103,7 @@ function factsWith(pipelineAgent: Partial<PipelineAgentFacts>, confinement: JobL
   return {
     confinement,
     tickets:                [],
-    checksLine:             null,
-    gates:                  null,
+    nextGateStep:           null,
     earlierSessionReplaced: false,
     intake:                 null,
     airlock:                null,

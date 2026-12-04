@@ -1,11 +1,18 @@
 /**
- * View mode's model, pure: the phases and rows a version's definition draws, read only, with each row's Details; the footer's note; the
+ * View mode's model, pure: the phases and rows a version's definition draws, read only, with each row's Details and the hook points
+ * between them with their hooks; the footer's note; the
  * earlier versions the menu offers; the strip of an earlier version and its rollback question; and the routes of an earlier version.
  */
 import { PAGE_CONTRACT_VERSIONS }    from '../../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardCommandDocument } from '../../../../@types/board/BoardCommandDocument.ts';
 import type {
+  BoardContextEntryDocument,
+  BoardDeliversEntryDocument,
   BoardGateIdDocument,
+  BoardHookDocument,
+  BoardHookIdDocument,
+  BoardHookPointNameDocument,
+  BoardNetworkReachDocument,
   BoardPipelineDraftStandingDocument,
   BoardPipelineRecordDefinitionDocument,
   BoardPipelineVersionSummaryDocument,
@@ -15,13 +22,23 @@ import type { BoardAgentEffort, BoardAgentModel } from '../../../../@types/board
 import type { BoardRoute }                        from '../../../../shared/BoardRouter.ts';
 import { MILLISECONDS_PER_MINUTE }                from '../../../../shared/constants/TimeUnits.ts';
 import { TimeUtil, type TimestampSlices }         from '../../../utils/TimeUtil.ts';
+import { HookPointModel }                         from '../hooks/HookPointModel.ts';
 import type { PipelinePhase }                     from '../parts/PhaseArea.tsx';
 import type { PipelineRowKind }                   from '../parts/PipelineRow.tsx';
 
-/** A value of a row's Details: words, or gate names as mono chips with the words shown while there is none. */
+/**
+ * A value of a row's Details: words, or machine values as mono chips with the words shown while there is none, a line of words before
+ * the chips where one leads them, and words after them where an entry is no file, such as the code.
+ */
 export type ViewRowDetailValue =
   | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'chips'; readonly chips: readonly string[]; readonly emptyText: string };
+  | {
+    readonly kind:        'chips';
+    readonly chips:       readonly string[];
+    readonly emptyText:   string;
+    readonly lead?:       string;
+    readonly afterWords?: string;
+  };
 
 export interface ViewRowDetail {
   readonly label: string;
@@ -42,14 +59,38 @@ export interface ViewRow {
   readonly details:    readonly ViewRowDetail[];
 }
 
+/** A hook's row, which carries the hook its dialog edits. */
+export interface ViewHookRow extends ViewRow {
+  readonly hookId: BoardHookIdDocument;
+  readonly hook:   BoardHookDocument;
+}
+
+/** A hook point that is drawn: live, or dormant with hooks kept. */
+export interface ViewHookPoint {
+  readonly hookPoint: BoardHookPointNameDocument;
+  /** "after the build". */
+  readonly name:      string;
+  readonly isDormant: boolean;
+  readonly hooks:     readonly ViewHookRow[];
+}
+
+export type ViewPhaseEntry = { readonly kind: 'row'; readonly row: ViewRow } | { readonly kind: 'hook-point'; readonly hookPoint: ViewHookPoint };
+
 export interface ViewPhase {
-  readonly phase:   PipelinePhase;
-  readonly name:    string;
+  readonly phase:          PipelinePhase;
+  readonly name:           string;
   /** The phase's setting as quiet text, such as "Spec, then plan"; `null` for a phase with none. */
-  readonly setting: string | null;
+  readonly setting:        string | null;
   /** A phase that is off is drawn as its one line. */
-  readonly isOff:   boolean;
-  readonly rows:    readonly ViewRow[];
+  readonly isOff:          boolean;
+  /** The steps' rows alone. */
+  readonly rows:           readonly ViewRow[];
+  /** The steps' rows with the hook points inside the phase, in run order. */
+  readonly entries:        readonly ViewPhaseEntry[];
+  /** The hook point between this phase and the next, or after the last; `null` where none is drawn. */
+  readonly hookPointAfter: ViewHookPoint | null;
+  /** The hooks a phase that is off keeps, counted on its one line. */
+  readonly keptHookCount:  number;
 }
 
 export interface EarlierVersionItem {
@@ -225,6 +266,135 @@ function viewRowOf(placedRow: PlacedRow, placedRows: readonly PlacedRow[]): View
   return { ...row, detailName: nameRepeats ? `${row.name}, ${PHASE_NAMES[phase]}` : row.name };
 }
 
+const SAYS_NO_TAGS: Readonly<Record<BoardHookDocument['whenItSaysNo']['kind'], string>> = {
+  'never-blocks':     'Never blocks',
+  'returns-the-work': 'Returns the work',
+  'halts-for-you':    'Halts for you',
+};
+
+function contextChipsOf(entries: readonly BoardContextEntryDocument[]): string[] {
+  return entries.map((entry) => (entry.kind === 'constitution' ? 'constitution.md' : entry.fileName));
+}
+
+function deliversChipsOf(delivers: readonly BoardDeliversEntryDocument[]): string[] {
+  return delivers.map((entry) => entry.fileName);
+}
+
+function networkDetailOf(network: BoardNetworkReachDocument): ViewRowDetail {
+  if (network.kind === 'does-not-reach') return textDetail('Network', 'Does not reach the network');
+  return {
+    label: 'Network',
+    value: {
+      kind: 'chips', chips: network.domains, emptyText: '', lead: 'Reaches the network'
+    }
+  };
+}
+
+/** "Returns the work, at most 2 times". */
+function saysNoTextOf(whenItSaysNo: BoardHookDocument['whenItSaysNo']): string {
+  if (whenItSaysNo.kind !== 'returns-the-work') return SAYS_NO_TAGS[whenItSaysNo.kind];
+  return `Returns the work, at most ${String(whenItSaysNo.atMostTimes)} ${whenItSaysNo.atMostTimes === 1 ? 'time' : 'times'}`;
+}
+
+function unitsOf(count: number, unit: string): string {
+  return `${String(count)} ${unit}${count === 1 ? '' : 's'}`;
+}
+
+/** Every setting of a hook's dialog, read only, in the order of a row's Details. */
+function hookDetailsOf(hook: BoardHookDocument): ViewRowDetail[] {
+  const codeWords = hook.codeAccess === 'none' ? {} : { afterWords: hook.codeAccess === 'worktree' ? 'The ticket\'s worktree' : 'A snapshot of the code' };
+  const delivers: ViewRowDetail = { label: 'Delivers', value: { kind: 'chips', chips: deliversChipsOf(hook.delivers), emptyText: 'Nothing' } };
+  const saysNo = textDetail('When it says no', saysNoTextOf(hook.whenItSaysNo));
+  if (hook.workDoneBy === 'agent') {
+    const mayChange = hook.codeAccess === 'worktree' ? [textDetail('May change the code', 'Its commits pass the gates again.')] : [];
+    return [
+      textDetail(WORK_DONE_BY, `Agent · ${MODEL_WORDS[hook.model]} · ${hook.effort}`),
+      textDetail('Instructions', `This board's, forge/agents/${hook.hookId}.md`),
+      {
+        label: 'Context',
+        value: {
+          kind: 'chips', chips: contextChipsOf(hook.context), emptyText: 'Nothing', ...codeWords
+        }
+      },
+      delivers,
+      networkDetailOf(hook.network),
+      textDetail('Bound', unitsOf(hook.boundTurns, 'turn')),
+      ...mayChange,
+      saysNo,
+    ];
+  }
+  const secrets: ViewRowDetail[] = hook.secrets.length === 0 ? [] : [{ label: 'Secrets', value: { kind: 'chips', chips: hook.secrets, emptyText: '' } }];
+  return [
+    textDetail(WORK_DONE_BY, 'Script'),
+    { label: 'Command', value: { kind: 'chips', chips: [hook.command], emptyText: '' } },
+    {
+      label: 'Reads',
+      value: {
+        kind: 'chips', chips: contextChipsOf(hook.reads), emptyText: 'Nothing', ...codeWords
+      }
+    },
+    delivers,
+    networkDetailOf(hook.network),
+    textDetail('Bound', unitsOf(hook.boundMinutes, 'minute')),
+    ...secrets,
+    saysNo,
+  ];
+}
+
+function hookRowOf(hook: BoardHookDocument): ViewHookRow {
+  return {
+    rowKey:     hook.hookId,
+    name:       hook.name,
+    detailName: hook.name,
+    kind:       hook.workDoneBy,
+    tag:        SAYS_NO_TAGS[hook.whenItSaysNo.kind],
+    isOff:      false,
+    details:    hookDetailsOf(hook),
+    hookId:     hook.hookId,
+    hook,
+  };
+}
+
+/** A hook point as drawn, `null` where none is: hidden behind a phase that is off, or dormant with no hook to keep. */
+function viewHookPointOf(hookPoint: BoardHookPointNameDocument, definition: BoardPipelineRecordDefinitionDocument): ViewHookPoint | null {
+  if (!HookPointModel.hookPointIsDrawn(hookPoint, definition)) return null;
+  return {
+    hookPoint,
+    name:      HookPointModel.hookPointNameOf(hookPoint, definition),
+    isDormant: HookPointModel.hookPointIsDormant(hookPoint, definition),
+    hooks:     definition.hookPoints[hookPoint].map(hookRowOf),
+  };
+}
+
+/** The hook point that follows each step's row inside its phase; the others stand between the phases. */
+const HOOK_POINT_AFTER_ROW: Readonly<Record<string, BoardHookPointNameDocument>> = {
+  'spec':             'after-the-spec-or-ticket-step',
+  'ticket':           'after-the-spec-or-ticket-step',
+  'plan':             'after-the-plan',
+  'approve-the-code': 'after-approve-the-code',
+};
+
+/** On "Single ticket" the hook point after the plan, dormant, stands after the ticket's approval; Approve the code's stands before Airlock merge. */
+const DORMANT_PLAN_HOOK_POINT_AFTER_ROW = 'approve-the-ticket';
+
+function entriesOf(rows: readonly ViewRow[], definition: BoardPipelineRecordDefinitionDocument): ViewPhaseEntry[] {
+  return rows.flatMap((row): ViewPhaseEntry[] => {
+    const own = Object.hasOwn(HOOK_POINT_AFTER_ROW, row.rowKey) ? HOOK_POINT_AFTER_ROW[row.rowKey] : undefined;
+    const dormant: BoardHookPointNameDocument | undefined = row.rowKey === DORMANT_PLAN_HOOK_POINT_AFTER_ROW ? 'after-the-plan' : undefined;
+    const placedAfter = [own, dormant].filter((hookPoint) => hookPoint !== undefined);
+    const codeApprovalIsOut = row.rowKey === 'airlock-merge' && definition.mergePhase.codeApprover === 'airlock-only';
+    const before = codeApprovalIsOut ? hookPointEntries(['after-approve-the-code'], definition) : [];
+    return [...before, { kind: 'row', row }, ...hookPointEntries(placedAfter, definition)];
+  });
+}
+
+function hookPointEntries(hookPoints: readonly BoardHookPointNameDocument[], definition: BoardPipelineRecordDefinitionDocument): ViewPhaseEntry[] {
+  return hookPoints.flatMap((hookPoint) => {
+    const shown = viewHookPointOf(hookPoint, definition);
+    return shown === null ? [] : [{ kind: 'hook-point', hookPoint: shown }];
+  });
+}
+
 /** The four phases of a definition in their fixed order, as view mode draws them; a phase that is off holds no row. */
 function phasesOf(definition: BoardPipelineRecordDefinitionDocument): ViewPhase[] {
   const reviewIsOn = definition.reviewPhase.enabled;
@@ -232,19 +402,18 @@ function phasesOf(definition: BoardPipelineRecordDefinitionDocument): ViewPhase[
   const rowsOf = (phase: PipelinePhase): ViewRow[] => placedRows.filter((row) => row.phase === phase).map((row) => viewRowOf(row, placedRows));
   const ticketSetting = definition.ticketPhase.route === 'single-ticket' ? 'Single ticket' : 'Spec, then plan';
   const mergeSetting = definition.mergePhase.codeApprover === 'you-approve-the-code' ? 'You approve the code' : 'Airlock only';
+  const phaseOf = (phase: PipelinePhase, setting: string | null, isOff: boolean, after: BoardHookPointNameDocument): ViewPhase => {
+    const rows = rowsOf(phase);
+    const keptHookCount = isOff ? definition.hookPoints['after-the-review'].length : 0;
+    return {
+      phase, name: PHASE_NAMES[phase], setting, isOff, rows, entries: entriesOf(rows, definition), hookPointAfter: viewHookPointOf(after, definition), keptHookCount,
+    };
+  };
   return [
-    {
-      phase: 'ticket', name: PHASE_NAMES.ticket, setting: ticketSetting, isOff: false, rows: rowsOf('ticket'),
-    },
-    {
-      phase: 'build', name: PHASE_NAMES.build, setting: null, isOff: false, rows: rowsOf('build'),
-    },
-    {
-      phase: 'review', name: PHASE_NAMES.review, setting: reviewIsOn ? 'On' : OFF_WORD, isOff: !reviewIsOn, rows: rowsOf('review'),
-    },
-    {
-      phase: 'merge', name: PHASE_NAMES.merge, setting: mergeSetting, isOff: false, rows: rowsOf('merge'),
-    },
+    phaseOf('ticket', ticketSetting, false, 'after-the-ticket'),
+    phaseOf('build', null, false, 'after-the-build'),
+    phaseOf('review', reviewIsOn ? 'On' : OFF_WORD, !reviewIsOn, 'after-the-review'),
+    phaseOf('merge', mergeSetting, false, 'after-the-merge'),
   ];
 }
 

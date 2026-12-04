@@ -1,27 +1,35 @@
 /**
  * The page's commands of the pipeline's one draft, read in: the shape of each kind, which `BoardCommandIngestion` checks a body against, and
- * the mapping of a checked body into Gaia's `BoardPipelineRecordCommand`. A gate or prepare step id that is not of the form the forge issues
- * makes the body malformed, so no such id reaches the forge.
+ * the mapping of a checked body into Gaia's `BoardPipelineRecordCommand`. A gate, prepare step or hook id that is not of the form the forge
+ * issues makes the body malformed, so no such id reaches the forge.
  */
 import type {
+  BoardAgentHookFieldsDocument,
+  BoardContextEntryDocument,
   BoardDeliversEntryDocument,
   BoardDeliversExpectationDocument,
   BoardGateFieldsDocument,
+  BoardHookFieldsDocument,
   BoardNetworkReachDocument,
   BoardPipelineDraftEditDocument,
   BoardPipelineRecordCommandDocument,
   BoardPrepareStepFieldsDocument,
+  BoardScriptHookFieldsDocument,
+  BoardWhenItSaysNoDocument,
 } from '../../../page/@types/board/BoardPipelineRecordDocuments.ts';
 import type * as Page                                from '../../../page/@types/board/BoardPipelineRecordDocuments.ts';
 import { BOARD_AGENT_EFFORTS, type BoardAgentModel } from '../../../page/@types/board/BoardVocabulary.ts';
 import type { DocumentShape, FieldRule, ShapeOf }    from '../../lib/json-value/DocumentShapeUtil.ts';
 import type {
+  BoardContextEntry,
   BoardDeliversEntry,
   BoardGateFields,
+  BoardHookFields,
   BoardNetworkReach,
   BoardPipelineDraftEdit,
   BoardPipelineRecordCommand,
   BoardPrepareStepFields,
+  BoardWhenItSaysNo,
 } from '../../shared/@types/board/BoardPipelineRecord.ts';
 
 type EditDocumentOf<Kind extends BoardPipelineDraftEditDocument['kind']> = Extract<BoardPipelineDraftEditDocument, { readonly kind: Kind }>;
@@ -44,9 +52,21 @@ const SWITCHABLE_APPROVAL_STEP_KEYS = {
   'approve-the-ticket':                 true,
 } as const satisfies Record<Page.BoardSwitchableApprovalStepKeyDocument, true>;
 const APPROVAL_STEP_KEYS = { ...SWITCHABLE_APPROVAL_STEP_KEYS, 'approve-the-code': true } as const satisfies Record<Page.BoardApprovalStepKeyDocument, true>;
+const HOOK_POINT_NAMES = {
+  'after-the-spec-or-ticket-step': true,
+  'after-the-plan':                true,
+  'after-the-ticket':              true,
+  'after-the-build':               true,
+  'after-the-review':              true,
+  'after-approve-the-code':        true,
+  'after-the-merge':               true,
+} as const satisfies Record<Page.BoardHookPointNameDocument, true>;
+const AGENT_HOOK_CODE_ACCESSES = { none: true, snapshot: true, worktree: true } as const satisfies Record<Page.BoardAgentHookCodeAccessDocument, true>;
+const SCRIPT_HOOK_CODE_ACCESSES = { none: true, snapshot: true } as const satisfies Record<Page.BoardScriptHookCodeAccessDocument, true>;
 
 const GATE_ID = /^gate-[0-9]+$/;
 const PREPARE_STEP_ID = /^prepare-[0-9]+$/;
+const HOOK_ID = /^hook-[0-9]+$/;
 
 function oneOfRecord(record: Readonly<Record<string, true>>): FieldRule {
   return { oneOf: Object.keys(record) };
@@ -92,6 +112,54 @@ const PREPARE_STEP_FIELDS_SHAPE = {
   command: 'text',
   network: NETWORK_REACH_RULE,
 } as const satisfies ShapeOf<BoardPrepareStepFieldsDocument>;
+
+type ContextEntryOf<Kind extends BoardContextEntryDocument['kind']> = Extract<BoardContextEntryDocument, { readonly kind: Kind }>;
+
+const CONTEXT_ENTRY_RULE: FieldRule = {
+  anyShapeOf: [
+    { kind: { oneOf: ['delivered-file'] }, fileName: 'text' } as const satisfies ShapeOf<ContextEntryOf<'delivered-file'>>,
+    { kind: { oneOf: ['constitution'] } } as const satisfies ShapeOf<ContextEntryOf<'constitution'>>,
+  ],
+};
+
+type WhenItSaysNoOf<Kind extends BoardWhenItSaysNoDocument['kind']> = Extract<BoardWhenItSaysNoDocument, { readonly kind: Kind }>;
+
+const WHEN_IT_SAYS_NO_RULE: FieldRule = {
+  anyShapeOf: [
+    { kind: { oneOf: ['never-blocks', 'halts-for-you'] } } as const satisfies ShapeOf<WhenItSaysNoOf<'never-blocks' | 'halts-for-you'>>,
+    { kind: { oneOf: ['returns-the-work'] }, atMostTimes: 'whole-number' } as const satisfies ShapeOf<WhenItSaysNoOf<'returns-the-work'>>,
+  ],
+};
+
+/** An agent hook's shape has no `secrets`, but the check passes a key it does not name, so the mapping in carries only the keys of its kind. */
+const HOOK_FIELDS_RULE: FieldRule = {
+  anyShapeOf: [
+    {
+      name:         'text',
+      workDoneBy:   { oneOf: ['agent'] },
+      model:        oneOfRecord(AGENT_MODELS),
+      effort:       { oneOf: BOARD_AGENT_EFFORTS },
+      context:      { eachOf: CONTEXT_ENTRY_RULE },
+      codeAccess:   oneOfRecord(AGENT_HOOK_CODE_ACCESSES),
+      delivers:     { listOf: DELIVERS_ENTRY_SHAPE },
+      network:      NETWORK_REACH_RULE,
+      boundTurns:   'whole-number',
+      whenItSaysNo: WHEN_IT_SAYS_NO_RULE,
+    } as const satisfies ShapeOf<BoardAgentHookFieldsDocument>,
+    {
+      name:         'text',
+      workDoneBy:   { oneOf: ['script'] },
+      command:      'text',
+      reads:        { eachOf: CONTEXT_ENTRY_RULE },
+      codeAccess:   oneOfRecord(SCRIPT_HOOK_CODE_ACCESSES),
+      delivers:     { listOf: DELIVERS_ENTRY_SHAPE },
+      network:      NETWORK_REACH_RULE,
+      boundMinutes: 'whole-number',
+      secrets:      'text-list',
+      whenItSaysNo: WHEN_IT_SAYS_NO_RULE,
+    } as const satisfies ShapeOf<BoardScriptHookFieldsDocument>,
+  ],
+};
 
 const DRAFT_EDIT_SHAPES: readonly DocumentShape[] = [
   { kind: { oneOf: ['set-ticket-route'] }, route: oneOfRecord(TICKET_ROUTES) } as const satisfies ShapeOf<EditDocumentOf<'set-ticket-route'>>,
@@ -141,6 +209,10 @@ const DRAFT_EDIT_SHAPES: readonly DocumentShape[] = [
   { kind: { oneOf: ['remove-prepare-step'] }, prepareStepId: 'text' } as const satisfies ShapeOf<EditDocumentOf<'remove-prepare-step'>>,
   { kind: { oneOf: ['order-prepare-steps'] }, prepareStepIds: 'text-list' } as const satisfies ShapeOf<EditDocumentOf<'order-prepare-steps'>>,
   { kind: { oneOf: ['set-ticket-artifact-storage'] }, adapterId: 'text' } as const satisfies ShapeOf<EditDocumentOf<'set-ticket-artifact-storage'>>,
+  { kind: { oneOf: ['add-hook'] }, hookPoint: oneOfRecord(HOOK_POINT_NAMES), hook: HOOK_FIELDS_RULE } as const satisfies ShapeOf<EditDocumentOf<'add-hook'>>,
+  { kind: { oneOf: ['save-hook'] }, hookId: 'text', hook: HOOK_FIELDS_RULE } as const satisfies ShapeOf<EditDocumentOf<'save-hook'>>,
+  { kind: { oneOf: ['move-hook'] }, hookId: 'text', toHookPoint: oneOfRecord(HOOK_POINT_NAMES) } as const satisfies ShapeOf<EditDocumentOf<'move-hook'>>,
+  { kind: { oneOf: ['remove-hook'] }, hookId: 'text' } as const satisfies ShapeOf<EditDocumentOf<'remove-hook'>>,
 ];
 
 const EDITS_RULE: FieldRule = { eachOf: { anyShapeOf: DRAFT_EDIT_SHAPES } };
@@ -167,6 +239,10 @@ function identifiersAreIssued(edit: BoardPipelineDraftEditDocument): boolean {
       return PREPARE_STEP_ID.test(edit.prepareStepId);
     case 'order-prepare-steps':
       return edit.prepareStepIds.every((prepareStepId) => PREPARE_STEP_ID.test(prepareStepId));
+    case 'save-hook':
+    case 'move-hook':
+    case 'remove-hook':
+      return HOOK_ID.test(edit.hookId);
     default:
       return true;
   }
@@ -197,6 +273,40 @@ function prepareStepFieldsIn(prepareStep: BoardPrepareStepFieldsDocument): Board
 function deliversEntryIn(entry: BoardDeliversEntryDocument): BoardDeliversEntry {
   const { expects } = entry;
   return { fileName: entry.fileName, expects: expects.kind === 'exactly-one' ? { kind: 'exactly-one' } : { kind: expects.kind, atMost: expects.atMost } };
+}
+
+function contextEntryIn(entry: BoardContextEntryDocument): BoardContextEntry {
+  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
+function whenItSaysNoIn(whenItSaysNo: BoardWhenItSaysNoDocument): BoardWhenItSaysNo {
+  return whenItSaysNo.kind === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: whenItSaysNo.atMostTimes } : { kind: whenItSaysNo.kind };
+}
+
+function hookFieldsIn(hook: BoardHookFieldsDocument): BoardHookFields {
+  const shared = {
+    name: hook.name, delivers: hook.delivers.map(deliversEntryIn), network: networkReachIn(hook.network), whenItSaysNo: whenItSaysNoIn(hook.whenItSaysNo),
+  };
+  if (hook.workDoneBy === 'agent') {
+    return {
+      ...shared,
+      workDoneBy: 'agent',
+      model:      hook.model,
+      effort:     hook.effort,
+      context:    hook.context.map(contextEntryIn),
+      codeAccess: hook.codeAccess,
+      boundTurns: hook.boundTurns,
+    };
+  }
+  return {
+    ...shared,
+    workDoneBy:   'script',
+    command:      hook.command,
+    reads:        hook.reads.map(contextEntryIn),
+    codeAccess:   hook.codeAccess,
+    boundMinutes: hook.boundMinutes,
+    secrets:      hook.secrets,
+  };
 }
 
 function draftEditIn(edit: BoardPipelineDraftEditDocument): BoardPipelineDraftEdit {
@@ -249,6 +359,14 @@ function draftEditIn(edit: BoardPipelineDraftEditDocument): BoardPipelineDraftEd
       return { kind: edit.kind, prepareStepIds: edit.prepareStepIds };
     case 'set-ticket-artifact-storage':
       return { kind: edit.kind, adapterId: edit.adapterId };
+    case 'add-hook':
+      return { kind: edit.kind, hookPoint: edit.hookPoint, hook: hookFieldsIn(edit.hook) };
+    case 'save-hook':
+      return { kind: edit.kind, hookId: edit.hookId, hook: hookFieldsIn(edit.hook) };
+    case 'move-hook':
+      return { kind: edit.kind, hookId: edit.hookId, toHookPoint: edit.toHookPoint };
+    case 'remove-hook':
+      return { kind: edit.kind, hookId: edit.hookId };
   }
 }
 

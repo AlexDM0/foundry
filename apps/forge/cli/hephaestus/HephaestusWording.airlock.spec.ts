@@ -5,6 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { Job }                          from '../../src/domain/tracker-model/@types/Job.ts';
+import type { NextGateStep }                 from '../../src/domain/tracker-model/utils/NextGateStepUtil.ts';
 import type { AirlockFacts, JobLaunchFacts } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
 import { DISPATCH_PROTOCOL }                 from '../../src/shared/constants/DispatchProtocol.ts';
 import { RED_HANDOFF_RESUME_CALL_BUDGET }    from '../../src/shared/constants/HephaestusLimits.ts';
@@ -46,13 +47,17 @@ const RED: AirlockFacts = {
 
 const TICKET_BODY = '## Acceptance\nA1. Example basket adds up.\n\n## Handoff\nExample handoff.\n\n## Review 1\nExample review.';
 
+/** The merge's gates run after a conflict resolved at the Airlock; the review's after one resolved before User's code review. */
+function gateStepOf(airlock: AirlockFacts): NextGateStep['gateStep'] {
+  return airlock.mergePlacement === 'airlock' ? 'airlock-merge' : 'review-gates';
+}
+
 function messageOf(airlock: AirlockFacts, role: Job['role'] = 'reviewer', instructions = '', promptFills = PROMPT_FILLS): string {
   const facts = {
     tickets: [{
       id: '012', title: 'Example basket total', body: TICKET_BODY, branch: 'ticket-012'
     }],
-    checksLine:             'bun run verify',
-    gates:                  [{ name: 'verify', run: 'bun run verify' }],
+    nextGateStep:           { gateStep: gateStepOf(airlock), switchedOff: false, gates: [{ name: 'verify', run: 'bun run verify' }] },
     earlierSessionReplaced: false,
     intake:                 null,
     airlock,

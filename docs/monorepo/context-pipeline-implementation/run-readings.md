@@ -1408,3 +1408,116 @@ here: the package, the question, the options, the reading built, and why.
   launch recorded in a hold of its own, its end judged in the next pass's hold before the Playbook, so the next hook
   launches in the same hold. Its line's state joins the pass's fingerprint, since no child observation covers a line
   child under the job's folder.
+
+## 4.E
+
+- **Which runs the function knows.** Options: the run order alone, walking forward from the agent's row; the run order
+  with the rows a run's commits enter. Built: the second (`NextGateStepUtil.ts`): each run names the row its commits
+  enter (the builder its step, "Builder fixes the merge" and the merge of the main line in the review their fixed rows,
+  a conflict at the merge Airlock merge), and the next gate step is the first gate step at or after that row; a
+  reviewer's commits enter Review gates. Why: the reviewer runs after Review gates, so a pure walk would give it Airlock
+  merge, where [147] and [183] send its fix back through the review's gates.
+- **When the review's gate step is off.** Options: the review phase's switch alone, as `stepIsDormant` reads it; whether
+  a review runs for the ticket. Built: the second (`Board.reviewIsSetFor`). Why: a track-merge ticket runs its merge
+  review while the phase is off, and Hephaestus then runs the review's placements; telling its reviewer no gate would
+  make its definition of done untrue. Build gates and Airlock merge have no switch in the record, so only Review gates
+  can be off; 6.C's gate step switches reach the same function.
+- **Which run a job makes.** Options: one per launch message; one per job, from its kind, the merge it fixes and its
+  merge job's state. Built: the second (`JobNextGateSteps.ts`): a build job is the builder, a review job the reviewer, a
+  worker sent back to fix a merge of the main line (a line merge, a catch-up before the review, a merge before the code
+  approval) fixes the merge of its phase, a conflict re-reviewer under a job in `merging-main` fixes that merge in its
+  job's phase, and every other Airlock agent works at the merge. Why: it is the phase whose gates Hephaestus runs on the
+  job's commits (`JobGateRuns.gatePhaseOfJob`, the merged tree's run), so the message and the gate run cannot differ.
+- **Instruction files without the placeholder.** Options: fill `{{nextGates}}` only where a file names it; add the gates
+  after the instruction files that do not. Built: the second (`NextGatesText.instructionsNamingTheGatesOf`). Why: a
+  board's own files, the re-reviewer's and the conflict re-reviewer's defaults name no gates, and [183] holds for every
+  agent that changes code; the gates are then named once, never twice.
+- **Folders in a resumed session's message.** Options: from where the session starts, as its first message names them;
+  from the project's folder. Built: the first message from where the session starts; a resumed instance's line, which
+  Hephaestus words without the session's place, from the project's folder, as stored. Why: the place is read from git
+  at the launch only; the two differ only on a folder tracker, whose first message names the project's folder.
+- **An answer delivered to a resumed session.** Options: the gates after the answer too; none. Built: none. Why: the
+  session was interrupted while it waited for the answer; the message it works from named the gates, and the answer
+  changes no gate.
+- **A gate the agent could not run.** Options: a required field of every report; an optional one. Built: optional
+  `gatesNotRun` (`{ name, reason }`) on the builder's, the reviewer's and the Airlock agent's report. Customs V15 takes
+  a gate named there as named, not as a missing claim, and asks claims only for the next gate step's gates (`nextGates`
+  on the subject, where it asked them for every gate of the catalogue before). Why: an agent that ran every gate has
+  nothing to name, and the recorded fake reports of `src/testing/` (4.D's, then 4.H's) need no change; Hephaestus runs
+  every gate itself, so the field changes no gate run.
+- **Only the builder claims gates.** Options: a claim in every report; the builder's only, as today. Built: the
+  builder's only; every other agent is told the gates and to run them, and names the ones it could not run. Why: V15
+  runs only for the builder, and a claim changes nothing Hephaestus runs [52].
+- **The stale-green session's resume.** `AgentChildLaunch.ts` (4.C's, no owner after it in stage 4) words a resumed
+  stale-green session's red handoff itself; one call there adds the gates through `DrivePassRequest.nextGatesLinesOf`
+  (`lines/4-E-unowned.md` item 2).
+
+## 4.F
+
+- **What a hook dialog needs from forge.** Options: Gaia copies forge's hook rules; Gaia asks `pipeline-edit-check` for
+  every choice; forge serves them. Built: the board's `pipelineRecord.hookRules`: a new agent and script hook's fields
+  but the name (from `PipelineDefinitionUtil.newHookFieldsOf`), the count a new "Returns the work" starts at, and per hook
+  point whether a new hook there may read the code, change it, return the work and halt for User, each judged by
+  `HookRulesUtil.placementProblemOf` on a new agent hook with that one choice. Why: `lines/4-A-to-4-F.md` items 4 and 5
+  ask for the defaults beside `newHookFieldsOf`; two of the four rules are written inline in `placementProblemOf`, so a
+  probe of forge's own check keeps one reference of each rule, and a later change of a rule reaches Gaia unchanged.
+- **The registry entry of an addition with no endpoint.** Options: a compatibility-path entry per addition; none. Built:
+  none; `ForgeCompatibilityRegistry.spec.ts` claims that 6.2 adds no endpoint, so a client built for 6.1 calls each at
+  the version 6.2 serves. Why: the registry holds endpoints and compatibility paths only (the contracts' README), and
+  the hooks only add keys and command kinds to documents the registry's endpoints already serve.
+- **Closed value lists under a minor.** Built: forge 6.2 and Gaia 4.10, minors, though the hook point names, a hook's
+  kinds of work, code access and "When it says no" are closed lists a client checks. Why: as 6.1 argued in
+  `hephaestus-api.md`, forge 6 is not released.
+- **A refused edit of a hook id the draft does not hold.** Built: `names-no-hook` is placed at the row of the id it
+  names, with no field, as `unknown-gate-identifier` is. Why: the dialog of that hook is the one that sent it.
+- **A secret sent to an agent hook through Gaia.** Options: Gaia refuses the body; Gaia passes it on for forge to refuse
+  as malformed; Gaia leaves it behind. Built: left behind; the page types hold none. Why: Gaia's shape check passes over
+  a key it does not name everywhere, and forge never sees the secret.
+- **The page's contract versions.** Built: `gaiaBoard`, `gaiaPipelineRecord` and `gaiaBoardCommand` stay at 5, 1 and 4.
+  Why: the keys only add, and the page and the server that reads it ship together, as 2.G added `delivers`.
+
+## 4.G
+
+- **A hook done by User in edit mode.** Options: no "You" card; the card disabled; the card offered with PD25's frame
+  alone. Built: the third: "You" is picked like the other two, its dialog holds no field yet and "Add hook" waits with
+  "Choose at least one file to sign off". Why: the cut gives 4.G PD25's frame only; the record holds no hook done by
+  User until 5.A, so nothing is sent, and 5.A adds the two lists and "Show me" into the frame that stands.
+- **An agent hook's instructions in its dialog.** Options: "Write" and "Open" now; the row with its source and path.
+  Built: the second: "<Name> instructions", "This board's", and `forge/agents/<hookId>.md`, or "No instructions yet" for
+  a new hook; no "Write", no "Open". Why: the editor is 6.F's, and a dialog offers no control that nothing runs yet; a
+  hook with no instructions is refused by "Update pipeline" at its row in forge's words.
+- **"A snapshot of the code" where no code exists.** Options: hide the checkbox before the build; show it disabled with
+  why. Built: disabled with "No code exists before the build." while the forge's offers say the hook point may not read
+  the code, and still checkable to clear where a hook already has it. Why: the design keeps the field in every hook
+  dialog, and a disabled control says why.
+- **"When it says no" where a choice is not offered.** Built: the choice disabled, with the line "After the ticket, a no
+  can only halt for you." after the ticket, the design's line after the merge, and "Not offered at this hook point."
+  elsewhere; a hook's own choice stays enabled, so a forge refusal names it. Why: [167] and [23], read from forge's
+  `offersAtHookPoint`.
+- **Where a hook may land.** Options: ask `pipeline-edit-check` for every hook point when a hook is lifted; judge from
+  forge's offers and let the forge refuse the drop. Built: the second: the hook points drawn whose offers cover the
+  hook's code access and its no, and its own; a sign-off of what it delivers is judged by the forge on the drop and
+  shown in place. Why: one probe per hook point per lift is a burst of commands, and the offers are forge's own rules.
+- **A refused move's words.** Built: the title in Gaia's words, "<Hook> can't go <hook point>", over the forge's
+  sentence verbatim. Why: the design's two-line box; rule 4 keeps forge's sentence as written.
+- **The status line of a move.** Built: for a move by keyboard only; a move by pointer shows every drop line instead.
+  Why: the design places the line under the keyboard's description, and its words name keys.
+- **"Update pipeline" refused at a row.** Built: forge's sentence in a failure box under a step's or a hook's row, the
+  row in the crimson ring, "Edit hook" in the box of a hook, and "Not updated: 1 problem, at <row>" in the footer; a
+  refusal at a gate or a phase keeps the footer's full sentence. Why: forge refuses one problem at a time; the step
+  dialogs and the Gates panel of the new view are not built yet.
+- **The Artifacts panel's "Used by".** Built: a hook's Context or Reads, by the exact text of a Delivers entry; a step's
+  file also counts every later agent step until steps have Context lists (6.C); what a hook after the merge delivers is
+  the last group, "Delivered by Changelog note", which is the After-the-merge group of the panel. Why: decision 119 and
+  `stage-2-leftovers.md` item 9.
+- **Example Storefront's hooks.** Built: version 3 holds Test criteria, Architecture check, Post to #storefront,
+  Staging smoke and Changelog note; version 2 lacks Changelog note; Plan no longer delivers `test-criteria.md` and the
+  Builder no longer delivers `architecture-report.md`. Why: `stage-2-leftovers.md` item 9: the fixture let them deliver
+  what the hooks now do.
+- **A dormant hook point in view mode.** Built: drawn as its dashed line with "Show the kept hook", as in edit mode,
+  without the edit controls. Why: a reader of the version sees what it keeps; the fold changes nothing.
+- **"Add a hook" at a dormant hook point.** Options: offer it there too, as "Every hook point shows 'Add a hook'" reads;
+  offer it only at a live hook point. Built: the second: a dormant hook point's kept hooks can be moved, edited and
+  removed, and a moved hook may land there, but it offers no "Add a hook". Why: the specification's own row for the
+  dormant fold names move, edit and remove only, and a hook added where no ticket passes would run nowhere until a
+  setting wakes it; moving one there is a deliberate keep.

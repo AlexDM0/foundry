@@ -3,15 +3,28 @@
  * copied; an optional field the document leaves out stays out.
  */
 import type {
+  ContextEntryDocument,
   DeliversEntryDocument,
   DraftEditDocument,
   GateFieldsDocument,
+  HookFieldsDocument,
   NetworkReachDocument,
-  PrepareStepFieldsDocument
+  PrepareStepFieldsDocument,
+  WhenItSaysNoDocument
 } from 'forge-contracts/PipelineRecordDocuments';
 
-import type { DeliversEntry, NetworkReach }              from '../../../domain/tracker-model/@types/Pipeline.ts';
-import type { DraftEdit, GateFields, PrepareStepFields } from '../../../domain/tracker-model/@types/PipelineDraftEdit.ts';
+import type {
+  ContextEntry,
+  DeliversEntry,
+  NetworkReach,
+  WhenItSaysNo
+} from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type {
+  DraftEdit,
+  GateFields,
+  HookFields,
+  PrepareStepFields
+} from '../../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 
 type DraftEditDocumentOf<Kind extends DraftEditDocument['kind']> = Extract<DraftEditDocument, { kind: Kind }>;
 
@@ -44,6 +57,40 @@ function forgeOnlyOf(edit: DraftEditDocumentOf<'define-gate' | 'save-gate'>): { 
 function deliversEntryOf(entry: DeliversEntryDocument): DeliversEntry {
   const { expects } = entry;
   return { fileName: entry.fileName, expects: expects.kind === 'exactly-one' ? { kind: 'exactly-one' } : { kind: expects.kind, atMost: expects.atMost } };
+}
+
+function contextEntryOf(entry: ContextEntryDocument): ContextEntry {
+  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
+function whenItSaysNoOf(whenItSaysNo: WhenItSaysNoDocument): WhenItSaysNo {
+  return whenItSaysNo.kind === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: whenItSaysNo.atMostTimes } : { kind: whenItSaysNo.kind };
+}
+
+function hookFieldsOf(hook: HookFieldsDocument): HookFields {
+  const shared = {
+    name: hook.name, delivers: hook.delivers.map(deliversEntryOf), network: networkOf(hook.network), whenItSaysNo: whenItSaysNoOf(hook.whenItSaysNo),
+  };
+  if (hook.workDoneBy === 'agent') {
+    return {
+      ...shared,
+      workDoneBy: 'agent',
+      model:      hook.model,
+      effort:     hook.effort,
+      context:    hook.context.map(contextEntryOf),
+      codeAccess: hook.codeAccess,
+      boundTurns: hook.boundTurns,
+    };
+  }
+  return {
+    ...shared,
+    workDoneBy:   'script',
+    command:      hook.command,
+    reads:        hook.reads.map(contextEntryOf),
+    codeAccess:   hook.codeAccess,
+    boundMinutes: hook.boundMinutes,
+    secrets:      [...hook.secrets],
+  };
 }
 
 function saveAgentStepOf(edit: DraftEditDocumentOf<'save-agent-step'>): DraftEdit {
@@ -104,6 +151,14 @@ function draftEditOf(edit: DraftEditDocument): DraftEdit {
       return { kind: 'order-prepare-steps', prepareStepIds: [...edit.prepareStepIds] };
     case 'set-ticket-artifact-storage':
       return { kind: 'set-ticket-artifact-storage', adapterId: edit.adapterId };
+    case 'add-hook':
+      return { kind: 'add-hook', hookPoint: edit.hookPoint, hook: hookFieldsOf(edit.hook) };
+    case 'save-hook':
+      return { kind: 'save-hook', hookId: edit.hookId, hook: hookFieldsOf(edit.hook) };
+    case 'move-hook':
+      return { kind: 'move-hook', hookId: edit.hookId, toHookPoint: edit.toHookPoint };
+    case 'remove-hook':
+      return { kind: 'remove-hook', hookId: edit.hookId };
   }
 }
 

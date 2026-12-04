@@ -35,8 +35,7 @@ function firstMessageOf(job: Readonly<Job>, promptFile: string, runContext: RunC
     tickets:     [{
       id: '004', title: 'Example basket', body: '## Report\nEmpty basket.\n', branch: 'ticket-004'
     }],
-    checksLine:             null,
-    gates:                  null,
+    nextGateStep:           null,
     earlierSessionReplaced: false,
     intake:                 null,
     airlock:                null,

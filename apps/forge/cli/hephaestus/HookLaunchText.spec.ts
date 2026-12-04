@@ -31,8 +31,7 @@ function launchFactsWith(agentHook: AgentHookFacts | null, overrides: Partial<Jo
     tickets: [{
       id: '001', title: 'Example basket', body: 'The request of Alex Example.', branch: '001'
     }],
-    checksLine:             null,
-    gates:                  null,
+    nextGateStep:           null,
     earlierSessionReplaced: false,
     intake:                 null,
     airlock:                null,

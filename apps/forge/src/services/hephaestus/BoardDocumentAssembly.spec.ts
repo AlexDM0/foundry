@@ -82,6 +82,7 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
           purpose: 'edit', baseVersionNumber: 2, revision: 1, changeCount: BOARD_STATE_FIXTURE_DRAFT.changes.length, differs: true
         },
       },
+      hookRules: PipelineRecordMappingUtil.hookRulesOf(),
     });
     expect(document.pipelineRecord.appliedVersion).toMatchObject({ version: { application: 'rollback', appliedThrough: 'api', rolledBackTo: 1 } });
   });

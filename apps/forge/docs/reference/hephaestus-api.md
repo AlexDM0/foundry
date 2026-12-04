@@ -401,7 +401,7 @@ names `state`. The contract's document is [the board document](#the-board-docume
 | `ticketForecasts` | `Board.ticketForecastsOf` | One per `committed`, `in-progress` or `in-review` ticket, none while no pipeline is set: its `steps` to the landing, its `currentStepIndex` and its `dependents`, below. Not in `status --json`. |
 | `launchSlots` | `Board.launchSlots` | `{limit, slotJobIds, inProgressTicketIdsWithoutJob}`: the jobs holding a launch slot in launch order, counted through `LaunchSlotUtil` as `concurrency.agentsInFlight` is, so there are always as many; and, in board order, the `in-progress` tickets that no live job names. A view joins on these ids and copies no rule. Not in `status --json`. |
 | `pipeline` | `pipelineFactsOf` | The stored pipeline as read: `readingVerdict` `absent`, `older` or `malformed` (with its `reason`), each but `absent` with `fileText`; or `readable` with the `pipeline`, its `contentHash`, its `fileText` and `application`. All of it is read from the applied version and the board settings, unreadable settings making it unreadable; `application` is the applied version's number as `appliedRevision`, its `appliedAt` and `appliedBy`, and `constitutionCommit`, the newest `pipeline-applied` record's only when an Apply wrote that version, else `null`. `application` is `null` only while no version is stored. Not in `status --json`. |
-| `pipelineRecord` | `pipelineFactsOf` | What every state carries of the pipeline record: `appliedVersion`, `absent`, `readable` with the `version`, or `older` or `malformed` with its `problem`; and `draft`, `absent`, `readable` with its `summary` (`purpose`, `baseVersionNumber`, `revision`, `changeCount`, `differs`), or `older` or `malformed`. The version list and the draft's definition and changes are read only at their endpoints. Not in `status --json`. |
+| `pipelineRecord` | `pipelineFactsOf` | What every state carries of the pipeline record: `appliedVersion`, `absent`, `readable` with the `version`, or `older` or `malformed` with its `problem`; and `draft`, `absent`, `readable` with its `summary` (`purpose`, `baseVersionNumber`, `revision`, `changeCount`, `differs`), or `older` or `malformed`; from forge 6.2 its `hookRules` ([The pipeline record](#the-pipeline-record)). The version list and the draft's definition and changes are read only at their endpoints. Not in `status --json`. |
 | `pipelineSetup` | `pipelineFactsOf` | `null` with no readable setup record; else the `record` and what a client reads off it, below. Not in `status --json`. |
 | `pipelineFlow` | `pipelineFactsOf`, `pipelineFlowGraphOf` | The flow the Pipeline view draws: of the record's draft (`toolbarStage` `proposal` in a first setup, `editing` in an update or advise), or of the stored pipeline with no record (`live`); `null` when there is nothing to draw. Below. Not in `status --json`. |
 | `profileRuns` | `pipelineFactsOf` | The newest [gate profile](../cli.md#gate-profiles) run of each gate and phase: `profileRunId`, `gateName`, `phase`, `state`, `elapsedMilliseconds`, `cacheReport` (`hit`, `partial`, `miss` or `null`, the gate's [report](../cli.md#gate-reports)). Empty when `gate-profiles.json` holds none or cannot be read. Not in `status --json`. |
@@ -641,7 +641,7 @@ session's last line from the board document.
 `GET /api/versions` answers `{current, minimumSupported}`, each `{major, minor}`: forge's system version, and the oldest
 forge version a client may have been built for and still be served. Both are `FORGE_SYSTEM_VERSIONS` in
 `packages/forge-contracts`. The path is never versioned and never removed, it needs no token, and it answers at every
-moment the server answers, while Hephaestus starts too. This forge answers `6.1` and `6.0`.
+moment the server answers, while Hephaestus starts too. This forge answers `6.2` and `6.0`.
 
 Forge 2.0 is the headless forge: it serves an API and no page. Against forge 1 it has no page, no browser
 session and no one-time code for one, no contract for a framed page and no record of framing origins; the monitor and
@@ -760,6 +760,12 @@ stamp word `held since` and the action label `Open`, in the board document and t
 below they would raise `monitor`, the board's path version and the major. They do not, because forge 6 is not released (see "A major
 not yet released" below). A client built for 6.0, which was never released either, cannot read the board document or the monitor of a
 6.1 forge that holds a ticket.
+
+Forge 6.2 puts hooks in the pipeline record, and only adds: each hook point's hooks in a definition (`hookPoints`), a
+change's hook rows and edit kinds, the draft edits `add-hook`, `save-hook`, `move-hook` and `remove-hook`, a refused edit's place at a
+hook's row (`{kind: 'hook', hookId}`), and the board document's `pipelineRecord.hookRules`. No endpoint changes its version and no new
+one is served, so the registry gains no entry. The hook point names, a hook's kinds of work and its other value lists are closed lists
+a client checks, which would raise the major; they do not, for the reason 6.1 gives.
 
 The system version is set by interoperability, never by a package's version:
 
@@ -980,14 +986,20 @@ readiness, a domain list) is judged only when it comes. A reader words state nam
 
 From forge 6.0 the pipeline is kept as versions, each written once, and one draft (`packages/forge-contracts`,
 `PipelineRecordDocuments`), mapped by `src/adapters/board-document/utils/PipelineRecordMappingUtil.ts`, which names every
-field. A definition holds the four phases with each step by its key, the gates defined once and placed by id, and the
-prepare steps in run order; a version also says when it was applied, by whom, how (`apply-pipeline`, `update-pipeline` or
-`rollback`, which names the version it copies) and through which channel (`command-line` or `api`, never a client's
-name). The applied version is the highest stored number.
+field. A definition holds the four phases with each step by its key, from forge 6.2 each hook point's hooks in run order
+(`hookPoints`, every one of the seven hook points, a dormant one's list kept; a hook by its `hookId`, done by an `agent` or
+a `script` with the fields of `HookDocument`), the gates defined once and placed by id, and the prepare steps in run
+order; a version also says when it was applied, by whom, how (`apply-pipeline`, `update-pipeline` or `rollback`, which
+names the version it copies) and through which channel (`command-line` or `api`, never a client's name). The applied
+version is the highest stored number.
 
 - The board document's `pipelineRecord` holds the applied version with its definition, and the draft's `purpose`,
   `baseVersionNumber`, `revision`, `changeCount` and `differs`, so a view enables Update and Discard and counts
   "Discard N changes?" without a second read. `changeCount` is zero whenever the draft no longer differs from its base.
+  From forge 6.2 it also holds `hookRules`, so a hook dialog keeps no copy of forge's rules: `newAgentHook` and `newScriptHook`,
+  a new hook's fields but its name; `returnCount`, the count "Returns the work" starts at; and `offersAtHookPoint`, for each hook point
+  whether a new hook there may read the code, change it ("May change the code"), return the work or halt for User, judged by
+  forge's own placement rules.
 - `GET /api/pipeline/versions` lists every version without its definition, `GET /api/pipeline/versions/<n>` serves one
   with its definition, and `GET /api/pipeline/draft` the draft with its definition and its changes, each change one
   saved dialog or one direct action with its edit kinds and rows.
@@ -1003,8 +1015,13 @@ client's command records the channel `api`; the same move from the command line,
 its refusal. A refusal of the draft's edits (`pipeline-draft-refused`, `draft-edit-field-not-of-its-step`,
 `unknown-gate-identifier`, `unknown-prepare-step-identifier`, `names-more-than-one-gate`,
 `names-more-than-one-prepare-step`) carries `fields.place`, a `PipelineDraftRefusalPlaceDocument`: the `row` it falls at,
-by its step key, gate id, prepare step id or phase, and the `field` under that row, each `null` where none is named, so a
-client shows it at the row or in the dialog. `pipeline-edit-check` is answered on a read: it takes no hold, wakes no
+by its step key, hook id, gate id, prepare step id or phase, and the `field` under that row, each `null` where none is named, so a
+client shows it at the row or in the dialog. From forge 6.2 the edits `add-hook` `{hookPoint, hook}` (appended under the next
+`hook-<n>`), `save-hook` `{hookId, hook}` (the whole hook, `hook` every field but `hookId`; its kind of work may change), `move-hook`
+`{hookId, toHookPoint}` (placed last there) and `remove-hook` `{hookId}` (its instructions stay under `forge/agents/`) change the
+draft's hooks. An agent hook's shape has no `secrets`, so a secret sent to one is a malformed body. A refusal of a hook is at the
+hook's row, with its field (`secrets`, `codeAccess`, `whenItSaysNo`, `boundTurns`, `context[<n>]`, `reads[<n>]`, `delivers[<n>]`) or
+none; `names-no-hook` is at the row of the id it names. `pipeline-edit-check` is answered on a read: it takes no hold, wakes no
 pass and is answered while launches are held.
 
 ## A ticket's documents

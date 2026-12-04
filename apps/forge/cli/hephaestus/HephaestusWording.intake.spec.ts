@@ -43,8 +43,7 @@ function launchFactsWith(
 ): JobLaunchFacts {
   return {
     tickets:                [],
-    checksLine:             null,
-    gates:                  null,
+    nextGateStep:           null,
     earlierSessionReplaced: false,
     intake,
     airlock:                null,

@@ -1,0 +1,224 @@
+/**
+ * A hook's dialog in a happy-dom document: the fields of each kind of work, what the forge's rules offer at each hook point ("May change
+ * the code" after the build and the review only, "Returns the work" not after the ticket, nothing blocking after the merge), every
+ * refusal it draws in place by itself with its primary's reason, and the forge's refusal drawn at the field it names.
+ */
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within
+} from '@testing-library/react';
+import {
+  afterEach,
+  describe,
+  expect,
+  test
+} from 'bun:test';
+
+import type { BoardPipelineDraftEditDocument }                                   from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
+import { ARCHITECTURE_CHECK_HOOK, CHANGELOG_NOTE_HOOK, POST_TO_STOREFRONT_HOOK } from '../../../testing/ExampleHooksFixture.ts';
+import { clickSettled }                                                          from '../../../testing/FakeControls.ts';
+import { EXAMPLE_HOOK_RULES }                                                    from '../../../testing/HookRulesFixture.ts';
+import { exampleRecordDefinition, PIPELINE_CHOICES_FIXTURE }                     from '../../../testing/PipelineFixture.ts';
+import { HookDialog, type HookDialogTarget, type HookEditAnswer }                from './HookDialog.tsx';
+
+afterEach(cleanup);
+
+interface RenderedHookDialog {
+  readonly sent:     BoardPipelineDraftEditDocument[];
+  readonly closings: () => number;
+}
+
+function renderHookDialog(target: HookDialogTarget, answer: HookEditAnswer = { verdict: 'applied' }): RenderedHookDialog {
+  const sent: BoardPipelineDraftEditDocument[] = [];
+  let closings = 0;
+  render(
+    <HookDialog
+      target={target}
+      definition={exampleRecordDefinition()}
+      rules={EXAMPLE_HOOK_RULES}
+      choices={PIPELINE_CHOICES_FIXTURE}
+      onSend={(edit) => {
+        sent.push(edit);
+        return Promise.resolve(answer);
+      }}
+      onClose={() => {
+        closings += 1;
+      }}
+    />,
+  );
+  return { sent, closings: () => closings };
+}
+
+function dialog(): HTMLElement {
+  return screen.getByRole('dialog');
+}
+
+function primary(name: string): HTMLButtonElement {
+  return within(dialog()).getByRole('button', { name }) as HTMLButtonElement;
+}
+
+function typeInto(name: string, value: string): void {
+  fireEvent.change(within(dialog()).getByRole('textbox', { name }), { target: { value } });
+}
+
+describe('a new hook', () => {
+  test('opens on an agent, its primary waiting for a name, and its code switch waiting for the code', () => {
+    renderHookDialog({ kind: 'add', hookPoint: 'after-the-build' });
+    expect(within(dialog()).getByRole('radio', { name: 'Agent' })).toHaveProperty('checked', true);
+    expect(primary('Add hook').disabled).toBe(true);
+    expect(within(dialog()).getByText('Give it a name')).toBeDefined();
+    expect(within(dialog()).getByText('No instructions yet')).toBeDefined();
+    expect(within(dialog()).queryByRole('button', { name: /Write/ })).toBeNull();
+    expect(within(dialog()).getByRole('switch', { name: 'May change the code' }).hasAttribute('disabled')).toBe(true);
+    expect(within(dialog()).getByText('Give it the code first')).toBeDefined();
+  });
+
+  test('"May change the code" on works in the ticket\'s worktree, the code checkbox checked and fixed', async () => {
+    const { sent } = renderHookDialog({ kind: 'add', hookPoint: 'after-the-review' });
+    typeInto('Name', 'Fix the lint');
+    await clickSettled(within(dialog()).getByRole('checkbox', { name: 'A snapshot of the code' }));
+    await clickSettled(within(dialog()).getByRole('switch', { name: 'May change the code' }));
+    const worktree = within(dialog()).getByRole('checkbox', { name: 'The ticket\'s worktree' });
+    expect([(worktree as HTMLInputElement).checked, worktree.hasAttribute('disabled')]).toEqual([true, true]);
+    expect(within(dialog()).getByText('Its commits pass the gates again.')).toBeDefined();
+    await clickSettled(primary('Add hook'));
+    expect(sent[0]?.kind === 'add-hook' && sent[0].hook.codeAccess).toBe('worktree');
+  });
+
+  test('"May change the code" is not offered after Approve the code, and before the build the code cannot be had', () => {
+    renderHookDialog({ kind: 'add', hookPoint: 'after-approve-the-code' });
+    expect(within(dialog()).queryByRole('switch', { name: 'May change the code' })).toBeNull();
+    cleanup();
+    renderHookDialog({ kind: 'add', hookPoint: 'after-the-plan' });
+    expect(within(dialog()).getByRole('checkbox', { name: /A snapshot of the code/ }).hasAttribute('disabled')).toBe(true);
+    expect(within(dialog()).getByText('No code exists before the build.')).toBeDefined();
+    expect(within(dialog()).queryByRole('switch', { name: 'May change the code' })).toBeNull();
+  });
+
+  test('after the ticket a no can only halt; after the merge it cannot block at all', () => {
+    renderHookDialog({ kind: 'add', hookPoint: 'after-the-ticket' });
+    expect(within(dialog()).getByRole('radio', { name: 'Returns the work' }).hasAttribute('disabled')).toBe(true);
+    expect(within(dialog()).getByRole('radio', { name: 'Halts for you' }).hasAttribute('disabled')).toBe(false);
+    expect(within(dialog()).getByText('After the ticket, a no can only halt for you.')).toBeDefined();
+    cleanup();
+    renderHookDialog({ kind: 'add', hookPoint: 'after-the-merge' });
+    expect(['Returns the work', 'Halts for you'].map((name) => within(dialog()).getByRole('radio', { name }).hasAttribute('disabled'))).toEqual([true, true]);
+    expect(within(dialog()).getByText('The ticket is on main; nothing after the merge holds it.')).toBeDefined();
+    expect(within(dialog()).queryByRole('switch', { name: 'May change the code' })).toBeNull();
+  });
+
+  test('the script\'s card reads "Command"; it asks for a name and a command, and its Secrets wait while it gets the code', async () => {
+    renderHookDialog({ kind: 'add', hookPoint: 'after-the-build' });
+    await clickSettled(within(dialog()).getByRole('radio', { name: 'Command' }));
+    expect(within(dialog()).getByText('Give it a name and a command')).toBeDefined();
+    expect(within(dialog()).getByRole('group', { name: 'Reads' })).toBeDefined();
+    expect(within(dialog()).getByRole('button', { name: 'About how the script reads them' })).toBeDefined();
+    expect(within(dialog()).getByRole('button', { name: 'Add a secret' })).toBeDefined();
+    await clickSettled(within(dialog()).getByRole('checkbox', { name: 'A snapshot of the code' }));
+    expect(within(dialog()).queryByRole('button', { name: 'Add a secret' })).toBeNull();
+    expect(within(dialog()).getByText('Not for a hook that gets the code.')).toBeDefined();
+  });
+
+  test('done by you, it holds no field yet and waits for a file to sign off', async () => {
+    renderHookDialog({ kind: 'add', hookPoint: 'after-the-build' });
+    await clickSettled(within(dialog()).getByRole('radio', { name: 'You' }));
+    typeInto('Name', 'Look at it');
+    expect(within(dialog()).getByText('Choose at least one file to sign off')).toBeDefined();
+    expect(within(dialog()).queryByRole('group', { name: 'When it says no' })).toBeNull();
+    expect(primary('Add hook').disabled).toBe(true);
+  });
+
+  test('the network on without a domain is refused in place', async () => {
+    renderHookDialog({ kind: 'add', hookPoint: 'after-the-build' });
+    typeInto('Name', 'Scan');
+    await clickSettled(within(dialog()).getByRole('switch', { name: 'Reaches the network' }));
+    expect(within(dialog()).getByRole('alert').textContent).toBe('Name at least one domain');
+    expect(within(dialog()).getByText('Name a domain to save')).toBeDefined();
+  });
+
+  test('a file name another row delivers, or one with a slash, is refused under its row', async () => {
+    renderHookDialog({ kind: 'add', hookPoint: 'after-the-build' });
+    typeInto('Name', 'Scan');
+    await clickSettled(within(dialog()).getByRole('button', { name: 'Add an artifact' }));
+    typeInto('File name', 'spec.md');
+    expect(within(dialog()).getByRole('alert').textContent).toBe('spec.md is already delivered by Spec.');
+    expect(within(dialog()).getByText('Change the refused file name to save')).toBeDefined();
+    typeInto('File name', 'reports/scan.md');
+    expect(within(dialog()).getByRole('alert').textContent).toBe('A file name holds letters, digits, ., -, _ and *, and no /.');
+  });
+
+  test('Context offers what is delivered before the hook, the constitution added by default, and shows what comes after', async () => {
+    renderHookDialog({ kind: 'add', hookPoint: 'after-the-build' });
+    await clickSettled(within(dialog()).getByRole('button', { name: 'Add context' }));
+    const earlier = screen.getByRole('group', { name: 'Delivered before this step' });
+    expect(within(earlier).getByRole('button', { name: 'constitution.md Added by default' })).toBeDefined();
+    expect(within(earlier).getByRole('button', { name: 'plan.md Plan' })).toBeDefined();
+    expect(within(earlier).queryByRole('button', { name: /^changelog-note\.md/ })).toBeNull();
+    const later = screen.getByRole('group', { name: 'Delivered after this step' });
+    expect(within(later).getByRole('button', { name: 'changelog-note.md Changelog note' })).toBeDefined();
+  });
+});
+
+describe('a placed hook', () => {
+  test('opens with its own values, its instructions named by its id, and Save sends the whole hook', async () => {
+    const { sent, closings } = renderHookDialog({ kind: 'edit', hookPoint: 'after-the-build', hook: ARCHITECTURE_CHECK_HOOK });
+    expect(within(dialog()).getByText('Runs after the build, before review')).toBeDefined();
+    expect(within(dialog()).getByText('forge/agents/hook-2.md')).toBeDefined();
+    expect(within(within(dialog()).getByRole('group', { name: 'Context' })).getByText('Delivered by Plan')).toBeDefined();
+    expect(within(dialog()).getByRole('radio', { name: 'Returns the work' })).toHaveProperty('checked', true);
+    await clickSettled(primary('Save'));
+    const { hookId, ...fields } = ARCHITECTURE_CHECK_HOOK;
+    expect(sent).toEqual([{ kind: 'save-hook', hookId, hook: fields }]);
+    expect(closings()).toBe(1);
+  });
+
+  test('a name emptied is refused under the field', () => {
+    renderHookDialog({ kind: 'edit', hookPoint: 'after-the-merge', hook: CHANGELOG_NOTE_HOOK });
+    typeInto('Name', ' ');
+    expect(within(dialog()).getByRole('alert').textContent).toBe('A name is needed.');
+    expect(primary('Save').disabled).toBe(true);
+  });
+
+  test('the forge\'s refusal at a Delivers entry stands under it until that entry changes', async () => {
+    const refusal = 'The pipeline\'s draft would not be a pipeline the board can run: delivers[0] clashes. Nothing was written.';
+    const { closings } = renderHookDialog({ kind: 'edit', hookPoint: 'after-the-merge', hook: CHANGELOG_NOTE_HOOK }, { verdict: 'refused', refusal, field: 'delivers[0]' });
+    await clickSettled(primary('Save'));
+    expect(closings()).toBe(0);
+    expect(within(dialog()).getByRole('alert').textContent).toBe(refusal);
+    expect(primary('Save').disabled).toBe(true);
+    typeInto('File name', 'changelog.md');
+    expect(within(dialog()).queryByRole('alert')).toBeNull();
+    expect(primary('Save').disabled).toBe(false);
+  });
+
+  test('an agent hook that may change the code, made a command, keeps a snapshot it can clear and then names secrets', async () => {
+    if (ARCHITECTURE_CHECK_HOOK.workDoneBy !== 'agent') throw new Error('Architecture check is an agent hook.');
+    renderHookDialog({ kind: 'edit', hookPoint: 'after-the-build', hook: { ...ARCHITECTURE_CHECK_HOOK, codeAccess: 'worktree' } });
+    await clickSettled(within(dialog()).getByRole('radio', { name: 'Command' }));
+    const snapshot = within(dialog()).getByRole('checkbox', { name: 'A snapshot of the code' });
+    expect([(snapshot as HTMLInputElement).checked, snapshot.hasAttribute('disabled')]).toEqual([true, false]);
+    await clickSettled(snapshot);
+    expect(within(dialog()).getByRole('button', { name: 'Add a secret' })).toBeDefined();
+  });
+
+  test('a forge refusal at a field the new kind of work does not draw goes with the change of work, and the primary may save', async () => {
+    const refusal = 'Architecture check reads unknown.md, which nothing earlier delivers. Nothing was written.';
+    const answer: HookEditAnswer = { verdict: 'refused', refusal, field: 'context[0]' };
+    renderHookDialog({ kind: 'edit', hookPoint: 'after-the-build', hook: ARCHITECTURE_CHECK_HOOK }, answer);
+    await clickSettled(primary('Save'));
+    expect(within(dialog()).getByText('Change the refused context to save')).toBeDefined();
+    await clickSettled(within(dialog()).getByRole('radio', { name: 'Command' }));
+    typeInto('Command', 'bun run check');
+    expect(within(dialog()).queryByText(refusal)).toBeNull();
+    expect(primary('Save').disabled).toBe(false);
+  });
+
+  test('a script hook\'s secret is a chip with its own remove button', () => {
+    renderHookDialog({ kind: 'edit', hookPoint: 'after-the-build', hook: POST_TO_STOREFRONT_HOOK });
+    expect(within(dialog()).getByRole('textbox', { name: 'Command' })).toHaveProperty('value', 'bun scripts/post-to-slack.ts');
+    expect(within(dialog()).getByRole('button', { name: 'Remove SLACK_WEBHOOK_URL' })).toBeDefined();
+  });
+});

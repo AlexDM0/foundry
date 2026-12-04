@@ -121,3 +121,16 @@ describe('the edits', () => {
     expect(EditModeModel.discardCommand).toMatchObject({ kind: 'pipeline-discard' });
   });
 });
+
+describe('the footer\'s failure line', () => {
+  test('a refused update drawn at its row names the row; any other refusal is the forge\'s sentence', () => {
+    const definition = exampleRecordDefinition();
+    expect(EditModeModel.rowNameOf({ row: { kind: 'hook', hookId: 'hook-4' }, field: null }, definition)).toBe('Changelog note');
+    expect(EditModeModel.rowNameOf({ row: { kind: 'step', stepKey: 'approve-the-code' }, field: null }, definition)).toBe('Approve the code');
+    expect(EditModeModel.rowNameOf({ row: { kind: 'gate', gateId: 'gate-1' }, field: null }, definition)).toBeNull();
+    expect(EditModeModel.footerFailureOf('update', 'No.', 'Changelog note')).toBe('Not updated: 1 problem, at Changelog note');
+    expect(EditModeModel.footerFailureOf('update', 'No.', null)).toBe('Not updated: No.');
+    expect(EditModeModel.footerFailureOf('edit', 'No.', null)).toBe('Not changed: No.');
+    expect(EditModeModel.footerFailureOf('edit', null, null)).toBeNull();
+  });
+});

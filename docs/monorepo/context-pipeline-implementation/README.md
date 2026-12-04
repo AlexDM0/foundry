@@ -297,9 +297,30 @@ D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
   agent hook's no in the end to end, a "Done when" item of 4.D carried to 4.H, waits for git recordings of its
   instructions and snapshot, and the gate verbs' [178] check (`lines/4-D-to-4-H.md` items 5 and 10). Reviewed:
   `reviews/4-D.md`.
-- 4.E The gates as each code agent's definition of done (decision 183): open; waits for 4.C.
-- 4.F Contract and Gaia's server, hooks in the record: open; waits for 4.A.
-- 4.G Gaia, hooks in edit mode: open; waits for 4.F.
+- 4.E The gates as each code agent's definition of done (decision 183): built on
+  `claude/forge-context-pipeline-eb2941-4-E`. `NextGateStepUtil.ts` answers the next gate step after a run from the run
+  order and the placements; every launch that may change the code names its gates in its first and its resuming
+  message through `{{nextGates}}`, which replaces `{{gateList}}` and `{{checksLine}}`; a report names the gates it could
+  not run (`gatesNotRun`), and Customs V15 asks claims for the next gate step only. `INSTALL_VERSION` 55 with both
+  frozen tables and the install recording retaken. Took `lines/4-C-to-4-E.md`; `lines/3-B-to-4-E.md` is 4.H's by the
+  cut. Lines to 4.H and 9.B (`lines/4-E-to-4-H.md`, `lines/4-E-unowned.md`); readings in `run-readings.md`, "4.E".
+- 4.F Contract and Gaia's server, hooks in the record: built on `claude/forge-context-pipeline-eb2941-4-F`, cut from
+  S4-A. Each hook point's hooks in a definition, a change's hook rows, the edits `add-hook`, `save-hook`, `move-hook` and
+  `remove-hook` relayed as `pipeline-edit` commands, a refused hook edit placed at the hook's row and field, and the
+  board's `pipelineRecord.hookRules` (a new hook's fields and what each hook point offers, judged by forge's own rules),
+  in the contract and forge's mappers, and Gaia's ingestion, relay and page types. Forge 6.2, Gaia 4.10, contracts
+  6.2.0; Gaia's forge recordings retaken from this checkout at 6.2, `hephaestus-fetch-pipeline-draft` with a hook added
+  and one refused. `bun run verify` green with no supported-forge warning. Took `lines/4-A-to-4-F.md` and items 1 and 4
+  of `lines/4-A-unowned.md`; readings in [`run-readings.md`](run-readings.md), "4.F"; lines in
+  [`lines/4-F-to-4-G.md`](lines/4-F-to-4-G.md), [`lines/4-F-to-4-I.md`](lines/4-F-to-4-I.md) and
+  [`lines/4-F-unowned.md`](lines/4-F-unowned.md).
+- 4.G Gaia, hooks in edit mode: built on `claude/forge-context-pipeline-eb2941-4-G`. A hook's row in view and edit mode,
+  the hook points named and drawn with their dormant ones, "Add a hook", "Edit hook" and "Remove hook" with forge's
+  offers per hook point, moving by pointer and by keyboard with the status line, a refused move in place with the
+  returned hook's orange ring, "Update pipeline" refused at a row, and the Artifacts panel's "Used by" from a hook's
+  Context and Reads; PE3, PE5, PE6, PE10, PE11, PD1 to PD3, PD25's frame and PD26 to PD29 painted in both themes.
+  `bun run verify:gaia` green. Took `lines/4-F-to-4-G.md`; readings in [`run-readings.md`](run-readings.md), "4.G";
+  lines in [`lines/4-G-to-4-J.md`](lines/4-G-to-4-J.md) and [`lines/4-G-unowned.md`](lines/4-G-unowned.md).
 - 4.H "May change the code": open; waits for 4.D and 4.E.
 - 4.I Contract and Gaia's server, hook runs and the wait: open; waits for 4.D and 4.F.
 - 4.J Gaia, a ticket's hooks and a hook that could not run: open; waits for 4.G and 4.I.
