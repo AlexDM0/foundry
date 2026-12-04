@@ -37,6 +37,7 @@ const NO_CODE_RUN: AgentHookRun = {
   context:           ['ticket.md'],
   readsConstitution: false,
   readsCode:         false,
+  changesCode:       false,
   delivers:          [],
 };
 

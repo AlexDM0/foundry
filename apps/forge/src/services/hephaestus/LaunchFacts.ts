@@ -1,12 +1,15 @@
 import type { RedHandoffFacts }          from '../../adapters/red-handoff/RedHandoffIngestion.ts';
 import type { DecisionAnswer }           from '../../domain/tracker-model/@types/Decision.ts';
+import type { HookPointName }            from '../../domain/tracker-model/@types/HookPoint.ts';
 import type { Job }                      from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { HookId }                   from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                    from '../../domain/tracker-model/Board.ts';
 import { Playbook }                      from '../../domain/tracker-model/Playbook.ts';
 import { ArtifactStepUtil }              from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
 import { ExpectedArtifactsUtil }         from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
 import type { NextGateStep }             from '../../domain/tracker-model/utils/NextGateStepUtil.ts';
+import { PipelineDefinitionUtil }        from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { LIFECYCLE_LIMITS }              from '../../shared/constants/LifecycleLimits.ts';
 import type { UnreadableJobFileRefusal } from './@types/AgentLaunchRefusal.ts';
 import type { DrivePassRequest }         from './@types/DrivePassRequest.ts';
@@ -15,6 +18,7 @@ import type {
   HandOverFacts,
   JobLaunchFacts,
   LineMergeConflictFacts,
+  ReturnedWorkFacts,
   ReviewFindingsFacts,
   TargetCatchUpFacts
 } from './@types/JobLaunchFacts.ts';
@@ -124,6 +128,36 @@ function targetCatchUpOf(board: Board, trackerDirectory: string, job: Readonly<J
   };
 }
 
+/**
+ * The return a builder's or reviewer's launch answers: the newest blocking no that took its ticket out of a hook point since the last job
+ * of its kind on the ticket ended, with that hook's newest findings; `null` when no return lies between them.
+ */
+function returnedWorkOf(board: Board, job: Readonly<Job>): ReturnedWorkFacts | null {
+  const [ticketId] = job.ticketIds;
+  if ((job.kind !== 'build' && job.kind !== 'review') || ticketId === undefined) return null;
+  const ownJobIds = new Set<string>();
+  const hookIdOfRun = new Map<string, string>();
+  const findingsOfHook = new Map<string, readonly string[]>();
+  let returned: { hookId: string; hookPoint: HookPointName } | null = null;
+  for (const record of board.logRecordsSoFar()) {
+    if (record.kind === 'job-launched' && record.jobId === job.id) break;
+    if (record.kind === 'job-launched' && record.fields.ticketIds[0] === ticketId) {
+      if (record.fields.kind === job.kind) ownJobIds.add(record.jobId);
+      if (record.fields.hookId !== undefined) hookIdOfRun.set(record.jobId, record.fields.hookId);
+    }
+    const hookId = record.kind === 'job-ended' ? hookIdOfRun.get(record.jobId) : undefined;
+    if (record.kind === 'job-ended' && hookId !== undefined && record.fields.outcome === 'said-no') findingsOfHook.set(hookId, record.fields.findings ?? []);
+    if (record.kind === 'job-ended' && ownJobIds.has(record.jobId)) returned = null;
+    if (record.kind === 'hook-point-left' && record.ticketId === ticketId && record.fields.how === 'returned' && record.fields.hookId !== undefined) {
+      returned = { hookId: record.fields.hookId, hookPoint: record.fields.hookPoint };
+    }
+  }
+  if (returned === null) return null;
+  const definition = board.appliedPipeline()?.definition;
+  const hook = definition === undefined ? null : PipelineDefinitionUtil.placedHookOf(definition, returned.hookId as HookId)?.hook ?? null;
+  return { hookName: hook?.name ?? returned.hookId, hookPoint: returned.hookPoint, findings: findingsOfHook.get(returned.hookId) ?? [] };
+}
+
 type LiveJob = { kind: string; ticketIds: readonly string[] };
 
 function sameTicketsAs(first: readonly string[], second: readonly string[]): boolean {
@@ -229,6 +263,7 @@ function launchFactsOf(
     redHandoff,
     reviewFindings:         reviewFindingsOf(board, job),
     targetCatchUp,
+    returnedWork:           returnedWorkOf(board, job),
     ...(outlivedAnswers.length === 0 ? {} : { outlivedAnswers }),
     ...(lineMergeConflict === null ? {} : { lineMergeConflict }),
     intake:                 IntakeSessions.intakeFactsOf(board, job, request.agentAdapter),
@@ -293,6 +328,7 @@ export const LaunchFacts = Object.freeze({
   airlockFactsOf,
   launchFactsOf,
   outlivedAnswersOf,
+  returnedWorkOf,
   reviewFindingsOf,
   sessionPredecessorJobIdOf,
 });

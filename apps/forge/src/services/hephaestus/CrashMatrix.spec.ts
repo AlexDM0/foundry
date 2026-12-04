@@ -1311,7 +1311,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the session rows behind the T
 
     const endedSessionId = adapter.sessionIdOf(requireProgressFile(sessionWorkspace).trackerId, endedBuildJobId);
     const nextLaunch = buildLaunches.find((launch) => launch.jobId === nextBuildJobId);
-    expect(nextLaunch).toMatchObject({ resume: true, sessionId: endedSessionId, firstMessage: 'Red handoff: checks, resume 1' });
+    expect(nextLaunch).toMatchObject({ resume: true, sessionId: endedSessionId, firstMessage: 'Red handoff: checks, resume 1\n\nExample gates: checks' });
   });
 
   test('a stale-green resume whose recorded session owner cannot be read opens system-file-unreadable on its job and launches nothing', async () => {

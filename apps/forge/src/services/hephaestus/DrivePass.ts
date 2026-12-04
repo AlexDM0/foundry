@@ -666,6 +666,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     PipelineAgentSessions.removeUnheldSnapshots(written.board, snapshotsContext, triedPipelineAgentSnapshots, request.log);
     DocumentAgentSessions.removeUnheldSnapshots(written.board, snapshotsContext, triedDocumentAgentSnapshots, request.log);
     await ScriptHookRuns.stopAndClearEndedRuns(scriptHookRunsContext, written.result.endedScriptHookRuns, scriptHookLines, stopLiveLinesUnder);
+    AgentHookSessions.restoreWorktreesAtHandedOverCode(written.board, request.workspace);
     for (const leftOver of AgentHookSessions.removeUnheldSnapshots(written.board, request.workspace, triedHookSnapshots)) {
       request.log({ kind: 'hook-agent-snapshot-left-over', snapshotPath: leftOver.snapshotPath, problem: leftOver.problem });
     }

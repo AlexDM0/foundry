@@ -79,8 +79,8 @@ export interface DrivePassRequest {
   resumeMessage:                 string;
   /** The first line of a session resumed to fix its red handoff, and the opening of a fresh one taking the handoff over. */
   redHandoffMessageOf:           (facts: Readonly<RedHandoffFacts>, handOver?: Readonly<HandOverFacts>) => string;
-  /** The gates of the job's next gate step, after every message that resumes a session that changes the code; absent names none. */
-  nextGatesLinesOf?:             (job: Readonly<Job>, nextGateStep: Readonly<NextGateStep> | null) => string;
+  /** The gates of the job's next gate step, after every message that resumes a session that changes the code. */
+  nextGatesLinesOf:              (job: Readonly<Job>, nextGateStep: Readonly<NextGateStep> | null) => string;
   /** An answer worded as a plain user message, for a resumed session that no longer holds the question's request. */
   answerMessageOf:               (answer: DecisionAnswer) => string;
   /** What the pipeline agent reads when User's check of its setup record ends. */

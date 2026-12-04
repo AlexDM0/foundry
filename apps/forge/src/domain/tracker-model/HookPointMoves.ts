@@ -133,6 +133,14 @@ export class HookPointMoves {
     return this.hooks.hooksAtHookPointOf(this.versionOfNumber(state.pipelineVersion), state.hookPoint).filter((hookId) => !passed.includes(hookId));
   }
 
+  /** A hook of the ticket's present wait may change the code, so the ticket's worktree must stand at the code it hands over. */
+  waitMayChangeTheCode(ticketId: string): boolean {
+    const state = this.hookPointOfTicket(ticketId);
+    if (state === null) return false;
+    return this.hooks.hooksAtHookPointOf(this.versionOfNumber(state.pipelineVersion), state.hookPoint)
+      .some((hookId) => enteredHookOf(this.records, state, hookId)?.codeAccess === 'worktree');
+  }
+
   /** A blocking hook's no takes the ticket out of its wait with no exit's move: the work goes back to the step before the hook point. */
   leaveReturningTheWork(ticketId: string, hookId: HookId, at: string): { state: Readonly<TicketAtHookPoint> | null; logged: readonly LogRecord[] } {
     const ticket = this.records.requireTicket(ticketId);
@@ -183,6 +191,18 @@ export class HookPointMoves {
     delete ticket.frontmatter.hookPoint;
     this.records.markChanged(ticket);
     return { logged: [this.logLeft(ticketId, state.hookPoint, clearing, at)] };
+  }
+
+  /**
+   * A hook's commits that passed the gates of its hook point again are what the ticket hands over from now on; it keeps its wait, its
+   * target and its path in. The run that made them records the commit at its end, so a ticket at no hook point is left as it is.
+   */
+  handOverHookCommits(ticketId: string, code: { commit: string; tree: string }): void {
+    const ticket = this.records.requireTicket(ticketId);
+    const state = ticket.frontmatter.hookPoint;
+    if (state?.handedOver === null || state?.handedOver === undefined) return;
+    ticket.frontmatter.hookPoint = { ...state, handedOver: { ...state.handedOver, commit: code.commit, tree: code.tree } };
+    this.records.markChanged(ticket);
   }
 
   /** A waiting ticket that a later path reaches at the same hook point keeps its wait, now leaving by that path's exit. */

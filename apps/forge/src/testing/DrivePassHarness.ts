@@ -106,6 +106,7 @@ export function createScratchDrivePass(request: ScratchDrivePassRequest): DriveP
     windDownMessage:              'Example wind-down message',
     resumeMessage:                'Example resume message',
     redHandoffMessageOf:          () => 'Example red handoff message',
+    nextGatesLinesOf:             (_job, nextGateStep) => (nextGateStep === null ? '' : `\n\nExample gates: ${nextGateStep.gates.map((gate) => gate.name).join(', ')}`),
     answerMessageOf:              (answer) => `Example answers ${JSON.stringify(answer)}`,
     setupMessageWordingOf:        (message) => JSON.stringify(message),
     homeDirectory:                request.monitorFolder,

@@ -37,6 +37,9 @@ export interface HookRunReading {
 /** What stands for the commit of a hook that reads code where none was handed over, so its version still names the code. */
 const NO_COMMIT = 'none';
 
+/** The part of a version that names the code a hook reads, before its commit. */
+const CODE_PART_PREFIX = 'code ';
+
 /** What stands for the version of a file a hook reads that the ticket does not hold yet. */
 const NO_FILE = 'none';
 
@@ -65,7 +68,7 @@ function couldNotRunPassesOn(hook: Readonly<Hook>): boolean {
  */
 function readsVersionOf(hook: Readonly<Hook>, handedOver: Readonly<HandedOverCode> | null, record: Readonly<TicketRecord> | null): string | null {
   const parts: string[] = [];
-  if (hook.codeAccess !== 'none') parts.push(`code ${handedOver?.commit ?? NO_COMMIT}`);
+  if (hook.codeAccess !== 'none') parts.push(`${CODE_PART_PREFIX}${handedOver?.commit ?? NO_COMMIT}`);
   const recordFileNames = record === null ? [] : [...new Set(record.entries.flatMap((entry) => (entry.entry === 'artifact-version' ? [entry.fileName] : [])))];
   for (const entry of readEntriesOf(hook)) {
     if (entry.kind !== 'delivered-file') continue;
@@ -79,6 +82,11 @@ function readsVersionOf(hook: Readonly<Hook>, handedOver: Readonly<HandedOverCod
   return parts.length === 0 ? null : [...new Set(parts)].toSorted().join('\n');
 }
 
+/** The version a run that changed the code reads once its own commits were handed over: the same files, the code at its ending commit. */
+function versionWithHandedOverCodeOf(readsVersion: string, commit: string): string {
+  return readsVersion.split('\n').map((part) => (part.startsWith(CODE_PART_PREFIX) ? `${CODE_PART_PREFIX}${commit}` : part)).toSorted().join('\n');
+}
+
 function endedStandingOf(hook: Readonly<Hook>, ended: Extract<LogRecord, { kind: 'job-ended' }>): HookRunStanding {
   const { outcome } = ended.fields;
   if (outcome === 'said-yes') return { standing: 'passed' };
@@ -89,7 +97,8 @@ function endedStandingOf(hook: Readonly<Hook>, ended: Extract<LogRecord, { kind:
 
 /**
  * The newest event of the hook at its present version decides: a run's launch or end, User's run again, User's move past. A hook that
- * reads something counts every event of the same version, from any earlier wait too; one that reads nothing only those of this wait.
+ * reads something counts every event of the same version, from any earlier wait too; one that reads nothing only those of this wait. A run
+ * whose own commits were handed over ends with its commit, and counts at the version it handed over too, so it is not due again on them.
  */
 function standingOf(reading: HookRunReading): HookRunStanding {
   const {
@@ -98,13 +107,19 @@ function standingOf(reading: HookRunReading): HookRunStanding {
   const waitEnteredAt = logRecords.findLastIndex((record) => record.kind === 'hook-point-entered' && record.ticketId === ticketId && record.fields.hookPoint === reading.hookPoint);
   const countsNow = (index: number, version: string | null): boolean => (readsVersion === null ? index > waitEnteredAt : version === readsVersion);
   const countedRunIds = new Set<string>();
+  const launchedVersions = new Map<string, string>();
   let standing: HookRunStanding = { standing: 'due' };
   for (const [index, record] of logRecords.entries()) {
     if (record.kind === 'job-launched' && record.fields.hookId === hook.hookId && record.fields.ticketIds[0] === ticketId) {
+      if (record.fields.readsVersion !== undefined) launchedVersions.set(record.jobId, record.fields.readsVersion);
       if (!countsNow(index, record.fields.readsVersion ?? null)) continue;
       countedRunIds.add(record.jobId);
       standing = { standing: 'running', jobId: record.jobId };
     }
+    const launchedVersion = record.kind === 'job-ended' ? launchedVersions.get(record.jobId) : undefined;
+    const handedOverItsCode = record.kind === 'job-ended' && record.fields.commit !== undefined && launchedVersion !== undefined
+      && versionWithHandedOverCodeOf(launchedVersion, record.fields.commit) === readsVersion;
+    if (handedOverItsCode) countedRunIds.add(record.jobId);
     if (record.kind === 'job-ended' && countedRunIds.has(record.jobId)) standing = endedStandingOf(hook, record);
     const byHand = (record.kind === 'hook-run-again-asked' || record.kind === 'hook-moved-past') && record.ticketId === ticketId && record.fields.hookId === hook.hookId;
     if (!byHand || !countsNow(index, record.fields.readsVersion ?? null)) continue;

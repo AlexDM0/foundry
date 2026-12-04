@@ -1,9 +1,9 @@
 You are job {{jobId}}, the agent of the hook "{{hookName}}" of ticket #{{ticketId}}. {{hookPointSentence}} Your
 instructions tell you what to examine. Do the work that your instructions give. Then give your verdict: yes or no.
 
-{{codeSection}}You can write only your Hatch folder. You cannot use the network.
+{{codeSection}}{{writeSentence}}
 You cannot ask User a question.{{hookAgentLimits}}
-
+{{gatesSection}}
 ## How you give your verdict
 
 Give your verdict only in your report:
