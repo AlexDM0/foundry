@@ -1,0 +1,130 @@
+/**
+ * The next gate step after each run that may change the code, on both routes: the gates of that one step in its own order with their
+ * command, folder and network, never a gate of a later step, and none while the step is off. Each gate step is placed differently, so a
+ * gate of the wrong step shows.
+ */
+import { describe, expect, test } from 'bun:test';
+
+import type { GateDefinition, PipelineDefinition, TicketRoute }       from '../@types/Pipeline.ts';
+import { type CodeChangingRun, CODE_CHANGING_RUNS, NextGateStepUtil } from './NextGateStepUtil.ts';
+import { PipelineDefinitionUtil }                                     from './PipelineDefinitionUtil.ts';
+
+function gateOf(gateId: GateDefinition['gateId'], name: string, fields: Partial<GateDefinition> = {}): GateDefinition {
+  return {
+    gateId,
+    name,
+    folder:                null,
+    command:               `bun run ${name}`,
+    fixCommand:            null,
+    network:               { kind: 'does-not-reach' },
+    writesOutsideWorktree: [],
+    definedBy:             [],
+    forgeOnly:             false,
+    ...fields,
+  };
+}
+
+/** Build gates run A, B and C, Review gates A, C and D, Airlock merge B, C, D and E. */
+function placedDefinitionOf(route: TicketRoute, reviewPhaseIsOn: boolean): PipelineDefinition {
+  const definition = PipelineDefinitionUtil.defaultDefinitionOf();
+  definition.ticketPhase.route = route;
+  definition.reviewPhase.enabled = reviewPhaseIsOn;
+  definition.gates = [
+    gateOf('gate-1', 'lint', { fixCommand: 'bun run lint:fix' }),
+    gateOf('gate-2', 'types', { folder: 'apps/web' }),
+    gateOf('gate-3', 'test', { network: { kind: 'reaches', domains: ['registry.example.com'] } }),
+    gateOf('gate-4', 'end-to-end'),
+    gateOf('gate-5', 'audit', { forgeOnly: true }),
+  ];
+  definition.buildPhase.buildGates.placedGateIds = ['gate-3', 'gate-1', 'gate-2'];
+  definition.reviewPhase.reviewGates.placedGateIds = ['gate-1', 'gate-4', 'gate-3'];
+  definition.mergePhase.airlockMerge.placedGateIds = ['gate-2', 'gate-3', 'gate-4', 'gate-5'];
+  return definition;
+}
+
+function gateNamesOf(definition: Readonly<PipelineDefinition>, run: CodeChangingRun, ticketRunsAReview: boolean): string[] {
+  return NextGateStepUtil.nextGateStepOf(definition, run, ticketRunsAReview).gates.map((gate) => gate.name);
+}
+
+describe.each(['single-ticket', 'spec-then-plan'] as const)('the next gate step on the route %s', (route) => {
+  const definition = placedDefinitionOf(route, true);
+
+  test('after the builder, and each round of work returned to it before the review, is Build gates in their order', () => {
+    expect(NextGateStepUtil.nextGateStepOf(definition, 'builder', true)).toMatchObject({ gateStep: 'build-gates', switchedOff: false });
+    expect(gateNamesOf(definition, 'builder', true)).toEqual(['test', 'lint', 'types']);
+  });
+
+  test('after "Builder fixes the merge" is Build gates', () => {
+    expect(gateNamesOf(definition, 'builder-fixes-the-merge', true)).toEqual(['test', 'lint', 'types']);
+  });
+
+  test('after a reviewer\'s fix is Review gates, which run before the reviewer, never Airlock merge', () => {
+    expect(NextGateStepUtil.nextGateStepOf(definition, 'reviewer', true).gateStep).toBe('review-gates');
+    expect(gateNamesOf(definition, 'reviewer', true)).toEqual(['lint', 'end-to-end', 'test']);
+  });
+
+  test('after the merge of the main line into the tree in the review is Review gates', () => {
+    expect(gateNamesOf(definition, 'merge-main-into-the-tree-in-review', true)).toEqual(['lint', 'end-to-end', 'test']);
+  });
+
+  test('after a conflict resolved at the merge is the merge\'s gates, the Hephaestus-only gate among them', () => {
+    expect(NextGateStepUtil.nextGateStepOf(definition, 'conflict-at-the-merge', true).gateStep).toBe('airlock-merge');
+    expect(gateNamesOf(definition, 'conflict-at-the-merge', true)).toEqual(['types', 'test', 'end-to-end', 'audit']);
+  });
+});
+
+describe('the key of the next gate step', () => {
+  test('is the first gate step at or after the row the run\'s commits enter, a reviewer\'s going back to Review gates', () => {
+    expect(CODE_CHANGING_RUNS.map((run) => NextGateStepUtil.nextGateStepKeyOf('single-ticket', run))).toEqual([
+      'build-gates', 'build-gates', 'review-gates', 'review-gates', 'airlock-merge',
+    ]);
+  });
+});
+
+describe('a gate of the next gate step', () => {
+  const definition = placedDefinitionOf('single-ticket', true);
+  const [testGate, lintGate, typesGate] = NextGateStepUtil.nextGateStepOf(definition, 'builder', true).gates;
+
+  test('carries its command, folder, network and fix command as a gate run executes it', () => {
+    expect(testGate).toEqual({ name: 'test', run: 'bun run test', network: ['registry.example.com'] });
+    expect(lintGate).toEqual({ name: 'lint', run: 'bun run lint', fix: 'bun run lint:fix' });
+    expect(typesGate).toEqual({ name: 'types', run: 'bun run types', in: 'apps/web' });
+  });
+
+  test('keeps the Hephaestus-only mark', () => {
+    expect(NextGateStepUtil.nextGateStepOf(definition, 'conflict-at-the-merge', true).gates.at(-1)).toEqual({ name: 'audit', run: 'bun run audit', forgeOnly: true });
+  });
+
+  test('that shares its name with an earlier gate is named as a gate run names it, with its id', () => {
+    const twoNamedAlike = placedDefinitionOf('single-ticket', true);
+    twoNamedAlike.gates.push(gateOf('gate-6', 'lint', { command: 'bun run lint:strict' }));
+    twoNamedAlike.buildPhase.buildGates.placedGateIds = ['gate-6'];
+    expect(gateNamesOf(twoNamedAlike, 'builder', true)).toEqual(['lint (gate-6)']);
+  });
+});
+
+describe('a next gate step that is switched off', () => {
+  const reviewPhaseOff = placedDefinitionOf('single-ticket', false);
+
+  test('names no gate, and no gate of a later step in its place, while the ticket runs no review', () => {
+    for (const run of ['reviewer', 'merge-main-into-the-tree-in-review'] as const) {
+      expect(NextGateStepUtil.nextGateStepOf(reviewPhaseOff, run, false)).toEqual({ gateStep: 'review-gates', switchedOff: true, gates: [] });
+    }
+  });
+
+  test('is on for a ticket that runs its merge review while the review phase is off', () => {
+    expect(gateNamesOf(reviewPhaseOff, 'reviewer', true)).toEqual(['lint', 'end-to-end', 'test']);
+  });
+
+  test('is never Build gates or Airlock merge, which no switch turns off', () => {
+    for (const run of CODE_CHANGING_RUNS.filter((candidate) => candidate !== 'reviewer' && candidate !== 'merge-main-into-the-tree-in-review')) {
+      expect(NextGateStepUtil.nextGateStepOf(reviewPhaseOff, run, false).switchedOff).toBe(false);
+    }
+  });
+});
+
+describe('a next gate step that places no gate', () => {
+  test('is on and names no gate', () => {
+    expect(NextGateStepUtil.nextGateStepOf(PipelineDefinitionUtil.defaultDefinitionOf(), 'builder', false)).toEqual({ gateStep: 'build-gates', switchedOff: false, gates: [], });
+  });
+});
