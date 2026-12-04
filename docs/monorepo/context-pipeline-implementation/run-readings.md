@@ -1221,3 +1221,45 @@ here: the package, the question, the options, the reading built, and why.
 - **The verbs that run a hook again and move a ticket past one.** Options: under `hook`; under `ticket`. Built: under
   `ticket`. Why: `forge hook` is Claude Code's entry (`hook session-start`, `hook bash-domains`) and exits 0 whatever
   happens.
+
+## 4.A
+
+- **A hook's instructions: a field or the hook's id.** Options: a field naming the document under `forge/agents/`; the
+  hook's id naming it. Built: no field; the document is `forge/agents/<hookId>.md` (`hookInstructionsPathOf`). Why:
+  [163] D8b names the instructions by the stable id forge gives the hook, so a rename keeps them; the cut's "its
+  instructions' name under `forge/agents/`" reads as that name.
+- **Which format rises.** Options: the definition's and the draft's envelope; the definition's alone. Built:
+  `PIPELINE_DEFINITION_FORMAT_VERSION` 7 to 8, which a draft carries as `definitionFormatVersion`, so a draft of format
+  7 is older too; the draft's own `formatVersion` stays 1. Why: the draft's envelope did not change, and a format names
+  the shape it guards.
+- **Where each refusal runs.** Options: every hook refusal in the stored definition's check; the ones that read the
+  whole pipeline at "Update pipeline" only. Built: a hook's own fields and its place (a secret beside the code, the code
+  before Builder, "May change the code" off the two hook points, a block after the merge, "Returns the work" after the
+  ticket) and its Delivers against another row are in `PipelineFile.definitionReadingOf`, so a dialog's check refuses
+  them in place and a stored file holds none; what it reads against earlier rows, a return its phase cannot answer and
+  two wildcard entries that clash run in `HookRulesUtil.updateProblemOf` at "Update pipeline" and at a `gate` verb that
+  applies the draft; the instructions [178] at `pipeline update` only, which reads the main line. Why: 3.13's "The
+  dialog" and "Update pipeline" columns, and an edit made before its deliverer must not be refused on the way.
+- **A secret to an agent hook.** Options: an unknown key; a refusal of its own. Built: the edit's closed shape has no
+  `secrets` for an agent hook (malformed at `hook.secrets`), and a stored one is refused `secret-to-an-agent-hook`.
+  Why: the shape is the rule (1A choice 11), and a stored file is untrusted JSON, worded by name.
+- **"Earlier" across routes [174].** Options: the route the definition has now; any route that runs the hook point.
+  Built: any route, every step and hook kept whether on or off. Why: [174] keeps a name whose only deliverer is on the
+  route not taken or off, dormant, and refuses only a name nothing delivers or delivers only later.
+- **"Its phase" for a hook that returns the work.** Options: the phase's steps only; the phase's steps and the hooks
+  before it in that phase. Built: both, with the code counted where a row before it in the phase may change the code
+  (Builder, Builder fixes the merge, Reviewer, Re-review, Approve the code, a hook with the worktree). Why: an earlier
+  hook of the phase runs again on a new version of what it reads, so returned work can change what it delivers.
+- **The sign-off a move is judged against [57].** Options: wait for 5.A's lists; the lists today's code reads. Built:
+  each approval of the Ticket phase signs off what its step delivers (as `ArtifactStepUtil` reads it), on or off, on
+  any route that runs the hook point, matched by any name both entries could hold; 5.A adds its stored lists. Why: the
+  cut has 4.A build the check and 5.A its cases; an approval switched off is kept, as a switch may wake it.
+- **An edit of a hook the draft does not hold.** Options: a Board refusal reason of its own; a problem of the edited
+  draft. Built: `pipeline-draft-refused` with `names-no-hook` at `hookId`. Why: `BoardRefusal.ts` and its wording are
+  4.D's in stage 4, and the problem is worded by the pipeline's own wording file.
+- **[178] where the main line cannot be read.** Options: let the update through; refuse it. Built: refused
+  `instructions-unreadable`, also in a control context that reads no board document. Why: fail closed.
+- **The frozen pipeline problems retaken.** Every stored definition of the table gained an empty `hookPoints`, since a
+  definition without it is malformed now, and its sentence stayed; the sentence of an unknown definition key lists
+  `hookPoints`; eleven rows were added, one per reason a stored hook gives. Taken from this build, since no earlier one
+  had hooks.
