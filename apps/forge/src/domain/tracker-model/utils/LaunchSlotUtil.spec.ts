@@ -44,6 +44,15 @@ test('an effect reading holds no launch slot', () => {
   expect(jobHoldsLaunchSlot(jobFixture({ id: 'J10', kind: 'effect-reading', role: 'effect-reader' }))).toBe(false);
 });
 
+test('a hook\'s run, by an agent or by a script, holds no launch slot', () => {
+  expect(jobHoldsLaunchSlot(jobFixture({
+    id: 'J12', kind: 'agent-hook', role: 'hook-agent', state: 'running', hookId: 'hook-1'
+  }))).toBe(false);
+  expect(jobHoldsLaunchSlot(jobFixture({
+    id: 'J13', kind: 'script-hook', role: null, state: 'running', hookId: 'hook-2'
+  }))).toBe(false);
+});
+
 test('the slot job ids are the build and review jobs, in launch order', () => {
   const jobs = [
     jobFixture({ id: 'J10', kind: 'assistant', role: 'assistant' }),

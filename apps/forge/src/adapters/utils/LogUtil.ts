@@ -551,14 +551,16 @@ function jobLaunchedTextOf(jobId: string, launch: LogRecordFieldsOf<'job-launche
   const target  = launch.target === null ? '' : ` onto ${launch.target}`;
   const parent  = launch.parentJobId === null ? '' : ` under job ${launch.parentJobId}`;
   const request = launch.intakeText === undefined ? '' : ` for User's request: ${launch.intakeText}`;
-  return `Job ${jobId} launched: ${launch.kind}${role}${tickets}${target}${parent}, attempt ${launch.attempt}${request}`;
+  const hook    = launch.hookId === undefined ? '' : ` to run ${launch.hookId}`;
+  return `Job ${jobId} launched: ${launch.kind}${role}${tickets}${target}${parent}${hook}, attempt ${launch.attempt}${request}`;
 }
 
 function jobEndedTextOf(jobId: string, ending: LogRecordFieldsOf<'job-ended'>): string {
   const cause  = ending.cause === undefined ? '' : ` (${ending.cause})`;
   const commit = ending.commit === undefined ? '' : ` at ${ending.commit}`;
   const denied = ending.deniedPermissions.length === 0 ? '' : `; denied ${ending.deniedPermissions.join(', ')}`;
-  return `Job ${jobId} ended ${ending.outcome}${cause}${commit}${denied}`;
+  const findings = ending.findings === undefined || ending.findings.length === 0 ? '' : `; findings: ${ending.findings.join('; ')}`;
+  return `Job ${jobId} ended ${ending.outcome}${cause}${commit}${denied}${findings}`;
 }
 
 function wordedEntryOf(record: LogRecord): WordedLogEntry {

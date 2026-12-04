@@ -6,11 +6,13 @@
 import type { TicketDocumentKind }  from './EditedDocument.ts';
 import type { GatePhase }           from './GatePhase.ts';
 import type { QuestionOptionNotes } from './OptionConsequences.ts';
+import type { HookId }              from './Pipeline.ts';
 
 /**
  * `pipeline-agent` proposes or advises on the pipeline and never touches a ticket; `constitution-commit` lands an Apply's `forge/constitution.md`
  * through the Airlock with no gate; `document-agent` writes one ticket document in a read-only snapshot of the main line; `effect-reading`
- * reads what a document version names in the main line's tree, outside the agent slots.
+ * reads what a document version names in the main line's tree, outside the agent slots. `agent-hook` and `script-hook` are one run of a
+ * hook while its ticket waits at a hook point, outside the agent slots: an agent's, or a script's, which runs no agent.
  */
 export type JobKind =
   | 'build'
@@ -22,7 +24,9 @@ export type JobKind =
   | 'product-owner'
   | 'pipeline-agent'
   | 'document-agent'
-  | 'effect-reading';
+  | 'effect-reading'
+  | 'agent-hook'
+  | 'script-hook';
 
 /**
  * A `merge-agent` job runs as its ticket's last worker (`builder`, `reviewer` or `re-reviewer`), resumed into the Airlock, or as a
@@ -38,7 +42,8 @@ export type JobRole =
   | 'pipeline-agent'
   | 'spec-agent'
   | 'plan-agent'
-  | 'effect-reader';
+  | 'effect-reader'
+  | 'hook-agent';
 
 export type JobState =
   | 'launching'
@@ -77,7 +82,11 @@ export type JobOutcome =
   | 'blocked'
   | 'replaced'
   | 'stopped'
-  | 'closed';
+  | 'closed'
+  /** A hook's run: it said yes, it said no, or it could not run (no verdict, its bound reached, or a run that could not start). */
+  | 'said-yes'
+  | 'said-no'
+  | 'could-not-run';
 
 export type RetiredJobKind    = 'refresh';
 export type RetiredJobOutcome = 'refreshed';
@@ -208,6 +217,8 @@ export interface Job {
   outcome?:            JobOutcome;
   /** Written only while the job's launch stands refused for its agent's program; the job keeps its state and no pass launches it. */
   notLaunched?:        JobNotLaunched;
+  /** On an `agent-hook` or `script-hook` job only: the hook of its ticket's version that the job runs. */
+  hookId?:             HookId;
 }
 
 export interface JobLaunch {
@@ -218,6 +229,7 @@ export interface JobLaunch {
   attempt:     number;
   target:      string | null;
   intake?:     JobIntake;
+  hookId?:     HookId;
 }
 
 export interface JobEnding {
@@ -227,6 +239,8 @@ export interface JobEnding {
   /** The commit the job's work ended on, when it made one. */
   commit?:            string;
   deniedPermissions?: readonly string[];
+  /** A hook agent's findings from its verdict, which the work it returns names; absent with none. */
+  findings?:          readonly string[];
 }
 
 export type HephaestusStopReason = 'stopped' | 'handed-over';

@@ -230,6 +230,7 @@ const CHECK_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, FieldShapeCheck>> = 
   'optional-cost-usd':        (value, path) => (value === undefined || costIsWellFormed(value) ? null : { code: 'field-not-a-cost', field: path }),
   'optional-pictures':        picturesProblem,
   'optional-ticket-ids':      (value, path) => (value === undefined ? null : listOfTextProblem(value, path, 'ticket-ids')),
+  'optional-findings':        (value, path) => (value === undefined ? null : listOfTextProblem(value, path, 'findings')),
   'optional-refusal-status':  (value, path) => (value === undefined ? null : vocabularyProblem(value, path, HATCH_REFUSAL_STATUSES)),
   'optional-refusal-detail':  refusalDetailProblem,
   'optional-cache-reports':   gateCacheReportsProblem,
