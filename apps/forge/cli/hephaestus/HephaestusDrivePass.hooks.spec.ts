@@ -1,7 +1,7 @@
 /**
  * A ticket's hooks end to end, behind the Talos boundary: after its build a ticket passes a script hook that says yes, waits at a script
- * hook that could not run, shown as what waits on User, until User runs it again, and then lands. Every move is a command User runs; only
- * the lines' ends and the sessions are fakes.
+ * hook that could not run until User runs it again, and then lands. Every move is a command User runs; only the lines' ends and the
+ * sessions are fakes.
  */
 import {
   afterEach,

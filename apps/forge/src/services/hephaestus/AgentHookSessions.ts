@@ -107,10 +107,11 @@ export interface AgentHookFacts {
   delivers:       readonly DeliversEntry[];
 }
 
-/** Where a run works, or why it cannot start. */
+/** Where a run works, or why it cannot start: no commit was handed over, or git could not make its snapshot of the one that was. */
 export type AgentHookPlace =
   | { verdict: 'ready'; place: SessionPlace; code: HookCode | null }
-  | { verdict: 'no-code-handed-over' };
+  | { verdict: 'no-code-handed-over' }
+  | { verdict: 'code-snapshot-unmade' };
 
 /** What a run's session did in all its instances: its top-level turns, and the report of its last `result`. */
 export interface AgentHookReading {
@@ -208,7 +209,8 @@ function placeOf(workspace: Workspace, board: Board, job: Readonly<Job>, run: Pi
   if (!run.readsCode) return { verdict: 'ready', place, code: null };
   const commit = handedOverCommitOf(board, job);
   const snapshot = commit === null ? null : prepareCodeSnapshot(workspace, worktreesRoot, job, commit);
-  if (commit === null || snapshot === null) return { verdict: 'no-code-handed-over' };
+  if (commit === null) return { verdict: 'no-code-handed-over' };
+  if (snapshot === null) return { verdict: 'code-snapshot-unmade' };
   return { verdict: 'ready', place, code: { commit, folder: snapshot } };
 }
 
@@ -330,6 +332,16 @@ function endingOf(verdict: CustomsVerdict, report: unknown): JobEnding {
 /** The states of a run with no live session, which the hold may end without leaving a child behind. */
 const STATES_WITH_NO_SESSION: readonly JobState[] = ['launching', 'interrupted', 'in-customs'];
 
+/** In the hold: a run whose snapshot git could not make could not run, so the ticket waits for User and nothing tries it again by itself. */
+function endRunsWithUnmadeSnapshots(change: Pick<BoardTransaction, 'board' | 'at'>, jobIds: readonly string[]): void {
+  for (const jobId of jobIds) {
+    const job = change.board.jobById(jobId);
+    if (job !== undefined && isAgentHookJob(job) && job.state === 'launching') {
+      change.board.endJob(jobId, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.snapshotUnmade }, change.at);
+    }
+  }
+}
+
 /**
  * In the hold: a run whose hook no version names, or whose hook reads code that was not handed over, could not run before it launched;
  * a running one past its bound in turns is stopped; one whose session ended with its report is judged by its Customs column.
@@ -404,6 +416,7 @@ export const AgentHookSessions = Object.freeze({
   factsOf,
   readingsOf,
   settleRuns,
+  endRunsWithUnmadeSnapshots,
   stoppedRunEndingOf,
   removeUnheldSnapshots,
 });

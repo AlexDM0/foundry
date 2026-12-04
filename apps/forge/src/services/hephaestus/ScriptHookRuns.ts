@@ -35,7 +35,7 @@ export interface ScriptHookRunsContext {
 /** A run's launch as the line answered it, for the hold that records it. */
 export interface ScriptHookLaunched {
   jobId:   string;
-  outcome: ScriptHookLaunchOutcome | { verdict: 'no-code-handed-over' };
+  outcome: ScriptHookLaunchOutcome | { verdict: 'no-code-handed-over' } | { verdict: 'code-snapshot-unmade' };
 }
 
 function isScriptHookJob(job: Readonly<Pick<Job, 'kind'>>): boolean {
@@ -124,8 +124,8 @@ async function launchDue(context: ScriptHookRunsContext, board: Board, lines: Re
     const mainLineTip = context.mainLineTip();
     if (hook === null || mainLineTip === null || (line.state !== 'unlaunched' && line.state !== 'due-again')) continue;
     const place = hook.codeAccess === 'none' ? null : AgentHookSessions.placeOf(context.workspace, board, job, { readsCode: true });
-    if (place?.verdict === 'no-code-handed-over') {
-      launched.push({ jobId: job.id, outcome: { verdict: 'no-code-handed-over' } });
+    if (place?.verdict === 'no-code-handed-over' || place?.verdict === 'code-snapshot-unmade') {
+      launched.push({ jobId: job.id, outcome: { verdict: place.verdict } });
       continue;
     }
     const codeSnapshot = place?.verdict === 'ready' ? place.code?.folder ?? null : null;
@@ -142,6 +142,7 @@ function recordLaunches(change: Pick<BoardTransaction, 'board' | 'at'>, launched
     if (outcome.verdict === 'launched' && job.state === 'launching') change.board.moveJob(jobId, 'running', change.at);
     if (outcome.verdict === 'could-not-run') change.board.endJob(jobId, { outcome: 'could-not-run', cause: outcome.failure.cause }, change.at);
     if (outcome.verdict === 'no-code-handed-over') change.board.endJob(jobId, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.noCodeHandedOver }, change.at);
+    if (outcome.verdict === 'code-snapshot-unmade') change.board.endJob(jobId, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.snapshotUnmade }, change.at);
   }
 }
 

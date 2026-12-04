@@ -2641,12 +2641,13 @@ A hook runs once for each version of what it reads (each delivered file of its C
 commit handed over when it reads code) and once for each pass through its hook point when it reads nothing; which hooks
 passed is read from the log, so a restart reads the same. A yes passes; so do a no of a hook that never blocks and a run
 that could not run of a hook that neither blocks nor delivers. A blocking no that halts for User, and a run that could
-not run, keep the ticket waiting, shown in what waits on User, until User runs `ticket rerun-hook` or `ticket
-move-past-hook`. A blocking no that returns the work leaves the hook point (`hook-point-left` `returned`): after the
-spec the ticket stays a draft for User, after the plan its planner is sent a message, after the build the builder takes
-it back, after the review the reviewer, and after Approve the code the ticket also leaves the merge queue with its
-acceptance; after the ticket a no can only halt for User. Past the hook's count of returns since User last unheld it,
-the ticket is held `parked:hook-returns-spent` at its hook point, with a `parked` decision. A held ticket starts no run.
+not run, keep the ticket waiting until User runs `ticket rerun-hook` or `ticket move-past-hook`; the Board answers
+each such wait with its cause or findings for what waits on User. A blocking no that returns the work leaves the hook
+point (`hook-point-left` `returned`): after the spec the ticket stays a draft for User, after the plan its planner is
+sent a message, after the build the builder takes it back, after the review the reviewer, and after Approve the code
+the ticket also leaves the merge queue with its acceptance; after the ticket a no can only halt for User. Past the
+hook's count of returns since User last unheld it, the ticket is held `parked:hook-returns-spent` at its hook point,
+with a `parked` decision. A held ticket starts no run.
 
 A script hook runs as a line child of Talos, from the main line or the machine, never the ticket's branch: a word of its
 command with a `/` names a file of the main line, read at the main line's tip and handed as the path of a read-only copy
@@ -2664,7 +2665,8 @@ exit status.
 An agent hook's run gets the ticket's files through `readFilesForRun` at its launch, exactly the names its Context
 gives, its instructions from `forge/agents/<hookId>.md` at the main line, no secret, and, when it reads code, a
 read-only detached checkout of the commit its hook point handed over in its session folder
-`<worktrees>/sessions/<job>/code`, removed once no run holds it; nothing it writes reaches the ticket's worktree. Its
+`<worktrees>/sessions/<job>/code`, removed once no run holds it; nothing it writes reaches the ticket's worktree. A run
+whose snapshot git cannot make could not run (`code-snapshot-unmade`), and is not tried again until User asks. Its
 report gives yes, or no with its findings; a run with no verdict, or past its bound in turns, could not run.
 
 #### `<data>/pipeline-draft.json`

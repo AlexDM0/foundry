@@ -243,6 +243,18 @@ describe('the verdict of a hook\'s agent', () => {
     settle(fixture, [], { ...NO_CODE_RUN, readsCode: true });
     expect(endedFieldsOf(fixture)).toEqual({ outcome: 'could-not-run', cause: 'no-code-handed-over', deniedPermissions: [] });
   });
+
+  test('a run whose snapshot git could not make could not run, so the ticket waits for User and nothing tries it again by itself', () => {
+    const fixture = worldWith([hookJob({ state: 'launching' })]);
+    AgentHookSessions.endRunsWithUnmadeSnapshots({ board: fixture.board, at: AT }, ['J7']);
+    expect(endedFieldsOf(fixture)).toEqual({ outcome: 'could-not-run', cause: 'code-snapshot-unmade', deniedPermissions: [] });
+  });
+
+  test('a run that launched since its snapshot was refused is left to its session', () => {
+    const fixture = worldWith([hookJob({ state: 'running' })]);
+    AgentHookSessions.endRunsWithUnmadeSnapshots({ board: fixture.board, at: AT }, ['J7']);
+    expect(fixture.board.jobById('J7')?.state).toBe('running');
+  });
 });
 
 describe('the bound in turns of a hook\'s agent', () => {

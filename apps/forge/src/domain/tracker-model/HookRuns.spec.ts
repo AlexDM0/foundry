@@ -4,10 +4,12 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import { versionOfTextFixture }               from '../../testing/TicketDocumentFixtures.ts';
 import type { HookPointEntry, HookPointName } from './@types/HookPoint.ts';
 import type { Hook }                          from './@types/Pipeline.ts';
 import type { PlaybookStep }                  from './@types/PlaybookStep.ts';
 import type { TicketStatus }                  from './@types/Ticket.ts';
+import type { DocumentMoveJudges }            from './TicketDocuments.ts';
 import {
   agentHookOf,
   BUILT_ONCE,
@@ -161,6 +163,43 @@ describe('a blocking no returns the work to the agent of its hook point', () => 
     expect(world.board.hookPointOfTicket('001')).toBeNull();
     expect(world.tickets[0]?.frontmatter.status).toBe('draft');
     expect(world.records.at(-1)).toMatchObject({ kind: 'hook-point-left', fields: { how: 'returned', hookId: 'hook-1' } });
+  });
+
+  test('after the plan the planner takes the work back: a message names the hook and its findings, and its agent is launched next', () => {
+    const judges: DocumentMoveJudges = {
+      bodyGapsOf:       () => [],
+      conflictNoticeOf: (proposal) => `Example notice: ${proposal.proposalId} conflicted.`,
+      versionOfText:    (text) => ({ contentHash: versionOfTextFixture(text), content: new TextEncoder().encode(text) }),
+    };
+    const version = versionWithHooks({ 'after-the-plan': [agentHookOf('hook-1', { whenItSaysNo: RETURNS_TWICE })] });
+    version.definition.ticketPhase.route = 'spec-then-plan';
+    version.definition.ticketPhase.specApproval.enabled = false;
+    version.definition.ticketPhase.planApproval.enabled = false;
+    const world = hookRunWorldOf({
+      version,
+      ticket:               { status: 'draft' },
+      ticketRecordReadings: new Map([['001', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '001', entries: [] } }]]),
+    });
+    const documents = world.board.ticketDocuments();
+    documents.open('001', AT);
+    for (const [document, jobId, lines] of [['spec', 'J4', ['# Example spec', '', 'A1. The basket shows two items.']], ['plan', 'J5', ['# Example plan']]] as const) {
+      documents.propose('001', document, jobId, {
+        baseNumber: null,
+        edits:      [{
+          fromLine: 1, toLine: 0, originalLines: [], replacementLines: [...lines]
+        }],
+        summary: `First ${document}`
+      }, judges, AT);
+      documents.markReady('001', document, judges, AT);
+    }
+    expect(world.board.hookPointOfTicket('001')?.hookPoint).toBe('after-the-plan');
+    world.follow();
+    world.endRun({ outcome: 'said-no', findings: ['The plan names no test'] });
+    expect(stepKindsOf(world.follow())).toEqual(['return-hook-work']);
+    expect(world.board.hookPointOfTicket('001')).toBeNull();
+    const plan = world.board.editedDocumentsOf('001')?.documents.find((document) => document.kind === 'plan');
+    expect(plan?.session.messages).toEqual([expect.objectContaining({ from: 'board', state: 'queued', text: 'Example agent hook-1 said no: The plan names no test' })]);
+    expect(world.follow()).toEqual([{ kind: 'launch-document-agent', ticketId: '001', document: 'plan' }]);
   });
 
   test('after the ticket a blocking no can only halt for User: nothing is returned', () => {

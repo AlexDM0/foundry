@@ -37,9 +37,11 @@ Paths are from `apps/forge/`. 4.D took `lines/3-B-to-4-D.md`, `lines/4-A-to-4-D.
 6. `HephaestusForeground.ts` sets no `agentHookRunOf`: `DrivePass.ts` and `AgentChildLaunch.ts` default to
    `RECORDED_AGENT_HOOK_RUNS` (`AgentHookSessions.ts`), the hook of the version its ticket's wait entered with. Nothing
    for 4.H to wire unless a test seam is wanted.
-7. A run whose snapshot git could not make spawns nothing and is tried at every pass, with no voice
-   (`lines/4-C-to-4-D.md` item 6): not built. Proposed with 4.H's sessions file: end it `could-not-run` after
-   `CRASH_RESUMES_BEFORE_WAITING` tries counted in the log, or an incident as `sandbox-unavailable` is.
+7. A run whose snapshot git could not make (`lines/4-C-to-4-D.md` item 6) now ends `could-not-run` with the cause
+   `code-snapshot-unmade` in the launch's hold (`AgentHookSessions.placeOf` answers `code-snapshot-unmade`,
+   `AgentChildLaunch` refuses `hookSnapshotUnmadeFor`, `DrivePass` ends it through
+   `AgentHookSessions.endRunsWithUnmadeSnapshots`; a script hook's run the same in `ScriptHookRuns.recordLaunches`), so
+   the ticket waits for User [29], [162]. Nothing for 4.H but keeping it when it takes the sessions file.
 8. A script hook's line paused by a clean quit is launched again as its next instance (`due-again`), but the job's
    `childInstance` stays 1, so `RunContextFiles` may remove the new instance's read copies as not live. Proposed: a
    `Jobs` move that records the line's instance on the job when `ScriptHookRuns.recordLaunches` sees an instance above
@@ -63,5 +65,10 @@ Paths are from `apps/forge/`. 4.D took `lines/3-B-to-4-D.md`, `lines/4-A-to-4-D.
     and 16). Proposed with 4.H's re-gate recordings: commit the hook's instructions on the recorded flow's main line in
     `src/lib/git/RecordedGitAnswers.integration.spec.ts`, add those calls and the snapshot's calls in
     `sessions/<job>/code` to `RecordedGitFlow.ts`, retake the git recording, and add the case; the Board-level spec
-    `src/domain/tracker-model/HookRuns.spec.ts` holds the return, the count and the park meanwhile.
-11. The return after the plan is held by no spec: it needs a ticket with opened documents (`TicketDocumentFixtures.ts`).
+    `src/domain/tracker-model/HookRuns.spec.ts` holds the return, the count and the park meanwhile. This case is part of
+    4.D's "Done when" (the cut, section 2 and 4.D's entry; `lines/4-C-to-4-D.md` items 7 and 16 gave its recording to
+    4.D), carried to 4.H, which owns the drive, `RecordedGitFlow.ts` and the git recording next; 4.H's "Done when" (the
+    end to end specs of stages 1 to 4) is not met until it is in. Also add the spec of item 16: a planted `agent-hook`
+    run of each kind (no code, and on a snapshot) launched through `AgentChildLaunch.launchAgentChild`.
+11. The return after the plan is held by `HookRuns.spec.ts` ("after the plan the planner takes the work back"); the end
+    to end has no case of it.

@@ -5,7 +5,10 @@ Paths are from `apps/forge/`. Each change passes with 4.D's merge; no file of `a
 1. `src/services/hephaestus/AgentHookSessions.ts` and `AgentChildLaunch.ts` (4.C's): `NO_AGENT_HOOK_RUNS`, which said no
    version names a hook, became `RECORDED_AGENT_HOOK_RUNS`, the hook of the version the ticket's wait entered with;
    `removeUnheldSnapshots` keeps the snapshot of a script hook's run too. `lines/4-C-to-4-D.md` items 5 and 11 give 4.D
-   the wiring, and `HephaestusForeground.ts` is 4.E's while 4.D runs. Proposed owner: 4.H.
+   the wiring, and `HephaestusForeground.ts` is 4.E's while 4.D runs. Its review added the verdict
+   `code-snapshot-unmade` to `AgentHookSessions.placeOf`, `endRunsWithUnmadeSnapshots` with two cases in
+   `AgentHookSessions.spec.ts`, the refusal `HookSnapshotUnmade` in `@types/AgentLaunchRefusal.ts`, and the cause in
+   `constants/HookRunCauses.ts` (`lines/4-C-to-4-D.md` item 6). Proposed owner: 4.H.
 2. `src/services/control/ArtifactControls.ts`, `src/domain/tracker-model/TicketArtifactMoves.ts`
    (`lines/4-C-unowned.md` item 1): a hook's run hands its folder over to its own row, `rowId` its `hookId` and its
    Delivers its hook's; a script hook's run identity is its job's id. Proposed owner: 5.D.

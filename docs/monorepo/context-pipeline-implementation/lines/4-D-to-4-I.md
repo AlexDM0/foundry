@@ -13,7 +13,9 @@ Paths are from `apps/forge/`. What the Board answers about a ticket's hook runs,
    `src/shared/monitor/AttentionEntries.ts` reads it as `AttentionBoard.hookWaits` and words an entry, key
    `hook-wait:<ticket>`, of the kind `ticket-held` until the contracts name the wait: give `BoardAttentionKind` and
    `MonitorAttentionKind` the kind (proposed `hook-wait`), switch `hookWaitEntryOf` to it, and fill `hookWaits` in
-   `DraftProgressReading.attentionBoardOf` from `Board.hookWaitsOf()`. Also fill `AttentionTicket.waitsAtAHookPoint`
+   `DraftProgressReading.attentionBoardOf` from `Board.hookWaitsOf()`. Until then no served document or monitor shows a
+   hook's wait: 4.D's "Done when" item "is an attention entry" holds only in `AttentionEntries.ts` and its spec, and is
+   met with this line. Also fill `AttentionTicket.waitsAtAHookPoint`
    from the ticket's state: a draft or a ticket ready for review whose hooks run is then no entry.
 3. **The two commands.** `ticket-hook-run-again` and `ticket-hook-move-past`, each
    `{ ticketReference, hookId, reason }` (`src/shared/@types/ControlCommand.ts`), applied by

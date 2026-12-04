@@ -287,14 +287,16 @@ D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
   the log (`HookRunUtil.ts`, `HookRuns.ts`); a blocking no returns the work to the agent of [53] and [167], at most its
   count, past which the ticket is parked at its hook point; could not run and a no that halts for User wait for
   `ticket rerun-hook` or `ticket move-past-hook`, logged with who and why; a held ticket starts no run [182]; the
-  forecast's hook steps and an attention entry of a hook's wait. A script hook's job joined to 4.B's line
+  forecast's hook steps and the attention entry of a hook's wait in `AttentionEntries.ts`, which 4.I feeds to the served
+  documents (`lines/4-D-to-4-I.md` item 2). A script hook's job joined to 4.B's line
   (`ScriptHookRuns.ts`), agent hook runs settled in the pass, a hook's deliveries handed over to its own row. Took
   `lines/3-B-to-4-D.md` and the 4-A, 4-B and 4-C lines to 4-D; readings in [`run-readings.md`](run-readings.md), "4.D";
   lines to [`4.H`](lines/4-D-to-4-H.md), [`4.I`](lines/4-D-to-4-I.md) and [unowned](lines/4-D-unowned.md). End to end:
   `HephaestusDrivePass.hooks.spec.ts` with its twin (script hooks: a yes, a run that could not run run again or moved
   past, the ticket delivered); the frozen route held in twenty separate runs; `bun run verify:forge` green. Open: the
-  agent hook's no in the end to end waits for git recordings of its instructions and snapshot, and the gate verbs'
-  [178] check (`lines/4-D-to-4-H.md` items 5 and 10).
+  agent hook's no in the end to end, a "Done when" item of 4.D carried to 4.H, waits for git recordings of its
+  instructions and snapshot, and the gate verbs' [178] check (`lines/4-D-to-4-H.md` items 5 and 10). Reviewed:
+  `reviews/4-D.md`.
 - 4.E The gates as each code agent's definition of done (decision 183): open; waits for 4.C.
 - 4.F Contract and Gaia's server, hooks in the record: open; waits for 4.A.
 - 4.G Gaia, hooks in edit mode: open; waits for 4.F.

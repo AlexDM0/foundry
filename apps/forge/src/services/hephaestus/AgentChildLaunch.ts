@@ -24,6 +24,7 @@ import type {
   AgentProgramRefused,
   AirlockConflictsUnknown,
   ApiBillingKeyMissing,
+  HookSnapshotUnmade,
   LaunchRefusal,
   SessionConfinementRefused,
   SetupBillingNotChosen,
@@ -140,7 +141,7 @@ async function launchAgentChild(
   effectReadings: EffectReadings,
 ): Promise<
   LaunchRefusal | AgentProgramRefused | UnmadeAirlockAgentRoot | ApiBillingKeyMissing | SetupBillingNotChosen | AirlockConflictsUnknown | TalosDidNotLaunch
-  | SessionConfinementRefused | UnreadableJobFileRefusal | TicketHeldAtLaunch | null
+  | SessionConfinementRefused | UnreadableJobFileRefusal | TicketHeldAtLaunch | HookSnapshotUnmade | null
   > {
   const { workspace, agentAdapter } = request;
   const billing = PipelineAgentSessions.launchBillingOf(board, job);
@@ -169,8 +170,9 @@ async function launchAgentChild(
   request.watchHatchFolder?.(hatchDirectory);
   const snapshotContext = { workspace, worktreesRoot: WorktreesFolder.worktreesRootOf(workspace.rootDirectory), mainLine: request.mainLine };
   const hookPlace = agentHookRun === null ? null : AgentHookSessions.placeOf(workspace, board, job, agentHookRun);
-  // Nothing spawns: the next hold ends a run whose code was not handed over, and a checkout git could not make is tried at the next pass.
+  // Nothing spawns: the next hold ends a run whose code was not handed over, and the pass's hold one whose checkout git could not make.
   if (hookPlace?.verdict === 'no-code-handed-over') return { talosDidNotLaunch: job.id };
+  if (hookPlace?.verdict === 'code-snapshot-unmade') return { hookSnapshotUnmadeFor: job.id };
   const place = hookPlace?.place ?? sessionPlaceOf(snapshotContext, board, job);
   if (WorktreeJobs.isWorktreeJob(job) && JobSandbox.deniedRootRefusalRecorded(jobLaunchContext, job, WORKER_LAUNCH_STEP)) return null;
   if (job.kind === 'merge-agent') {
