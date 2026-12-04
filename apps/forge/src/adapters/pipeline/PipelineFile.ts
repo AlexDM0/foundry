@@ -7,7 +7,10 @@ import { posix, win32 } from 'node:path';
 
 import { TICKET_DOCUMENT_KINDS, type TicketDocumentKind } from '../../domain/tracker-model/@types/EditedDocument.ts';
 import type { GatePhase }                                 from '../../domain/tracker-model/@types/GatePhase.ts';
+import type { HookPointName }                             from '../../domain/tracker-model/@types/HookPoint.ts';
 import {
+  AGENT_HOOK_CODE_ACCESSES,
+  type AgentHook,
   type AgentStep,
   type AgentStepSettings,
   type AirlockMergeStep,
@@ -16,12 +19,17 @@ import {
   type BoardSettingsRecord,
   type BuildPhase,
   CODE_APPROVERS,
+  CONTEXT_ENTRY_KINDS,
+  type ContextEntry,
   DELIVERS_EXPECTATION_KINDS,
   type DeliversEntry,
   type DeliversExpectation,
   type GateDefinition,
   type GateId,
   type GateStep,
+  HOOK_WORK_DONE_BY,
+  type Hook,
+  type HookPointLists,
   type IdentifierOfCounter,
   type IssuedIdentifiers,
   type MergePhase,
@@ -30,6 +38,8 @@ import {
   type PrepareStep,
   type ReReviewStep,
   type ReviewPhase,
+  SCRIPT_HOOK_CODE_ACCESSES,
+  type ScriptHook,
   type SwitchableApprovalStep,
   TICKET_ROUTES,
   type TicketArtifactStorageChoice,
@@ -51,9 +61,12 @@ import {
   type PipelineStep,
   type PipelineTool,
   TICKET_WRITING_ROUTES,
-  type TicketWritingRoute
+  type TicketWritingRoute,
+  WHEN_IT_SAYS_NO_KINDS,
+  type WhenItSaysNo
 } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineProblem }    from '../../domain/tracker-model/@types/PipelineProblem.ts';
+import { HOOK_POINT_NAMES }        from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
 import {
   DEFAULT_DOCUMENTS_OF_ROLE,
   type DocumentReadingRole,
@@ -62,6 +75,7 @@ import {
   RE_REVIEW_THRESHOLD_STEP_LINES
 } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import { DeliversMatchingUtil }   from '../../domain/tracker-model/utils/DeliversMatchingUtil.ts';
+import { HookRulesUtil }          from '../../domain/tracker-model/utils/HookRulesUtil.ts';
 import { PipelineDefinitionUtil } from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { VocabularyUtil }         from '../../domain/tracker-model/utils/VocabularyUtil.ts';
 import { JsonRecordUtil }         from '../../lib/json-record/JsonRecordUtil.ts';
@@ -614,8 +628,25 @@ export type BoardSettingsReading =
   | { verdict: 'malformed'; problem: PipelineProblem };
 
 const DEFINITION_KEYS          = [
-  'ticketPhase', 'buildPhase', 'reviewPhase', 'mergePhase', 'gates', 'prepareSteps', 'ticketArtifactStorage',
+  'ticketPhase', 'buildPhase', 'reviewPhase', 'mergePhase', 'hookPoints', 'gates', 'prepareSteps', 'ticketArtifactStorage',
 ] as const satisfies readonly (keyof PipelineDefinition)[];
+const AGENT_HOOK_KEYS          = [
+  'hookId', 'name', 'workDoneBy', 'model', 'effort', 'context', 'codeAccess', 'delivers', 'network', 'boundTurns', 'whenItSaysNo',
+] as const satisfies readonly (keyof AgentHook)[];
+const SCRIPT_HOOK_KEYS         = [
+  'hookId', 'name', 'workDoneBy', 'command', 'reads', 'codeAccess', 'delivers', 'network', 'boundMinutes', 'secrets', 'whenItSaysNo',
+] as const satisfies readonly (keyof ScriptHook)[];
+const CONTEXT_ENTRY_KEYS_OF_KIND = {
+  'delivered-file': ['kind', 'fileName'],
+  'constitution':   ['kind'],
+} as const satisfies Record<ContextEntry['kind'], readonly string[]>;
+const WHEN_IT_SAYS_NO_KEYS_OF_KIND = {
+  'never-blocks':     ['kind'],
+  'returns-the-work': ['kind', 'atMostTimes'],
+  'halts-for-you':    ['kind'],
+} as const satisfies Record<WhenItSaysNo['kind'], readonly string[]>;
+/** A secret names a variable of the machine's environment, never its value. */
+const VARIABLE_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const TICKET_PHASE_KEYS        = ['route', 'spec', 'specApproval', 'plan', 'planApproval', 'ticket', 'ticketApproval'] as const satisfies readonly (keyof TicketPhase)[];
 const BUILD_PHASE_KEYS         = ['builder', 'buildGates'] as const satisfies readonly (keyof BuildPhase)[];
 const REVIEW_PHASE_KEYS        = ['enabled', 'reviewGates', 'reviewer', 'reReview'] as const satisfies readonly (keyof ReviewPhase)[];
@@ -892,6 +923,138 @@ function prepareStepOf(value: unknown, path: string): Mapped<PrepareStep> {
   };
 }
 
+function contextEntryOf(value: unknown, path: string): Mapped<ContextEntry> {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) return problemOf({ code: 'not-an-object', field: path });
+  const kind = wordOf(value['kind'], `${path}.kind`, CONTEXT_ENTRY_KINDS);
+  if ('problem' in kind) return kind;
+  const record = wholeRecordOf(value, path, CONTEXT_ENTRY_KEYS_OF_KIND[kind.value]);
+  if ('problem' in record) return record;
+  if (kind.value === 'constitution') return { value: { kind: kind.value } };
+  const { fileName } = record.value;
+  if (typeof fileName !== 'string' || !DeliversMatchingUtil.fileNameIsWellFormed(fileName)) return problemOf({ code: 'not-a-file-name', field: `${path}.fileName` });
+  return { value: { kind: kind.value, fileName } };
+}
+
+function whenItSaysNoOf(value: unknown, path: string): Mapped<WhenItSaysNo> {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) return problemOf({ code: 'not-an-object', field: path });
+  const kind = wordOf(value['kind'], `${path}.kind`, WHEN_IT_SAYS_NO_KINDS);
+  if ('problem' in kind) return kind;
+  const record = wholeRecordOf(value, path, WHEN_IT_SAYS_NO_KEYS_OF_KIND[kind.value]);
+  if ('problem' in record) return record;
+  if (kind.value !== 'returns-the-work') return { value: { kind: kind.value } };
+  const atMostTimes = countOf(record.value['atMostTimes'], `${path}.atMostTimes`);
+  return 'problem' in atMostTimes ? atMostTimes : { value: { kind: kind.value, atMostTimes: atMostTimes.value } };
+}
+
+/** Each a variable name, named once. */
+function secretsOf(value: unknown, path: string): Mapped<string[]> {
+  const names = nonBlankTextsOf(value, path);
+  if ('problem' in names) return names;
+  const notAName = names.value.find((name) => !VARIABLE_NAME_PATTERN.test(name));
+  if (notAName !== undefined) return problemOf({ code: 'not-a-variable-name', field: path, name: notAName });
+  const repeated = names.value.find((name, index) => names.value.indexOf(name) !== index);
+  return repeated === undefined ? names : problemOf({ code: 'names-twice', field: path, name: repeated });
+}
+
+function agentHookOf(record: Record<string, unknown>, path: string, shared: Pick<AgentHook, 'hookId' | 'name' | 'delivers' | 'network' | 'whenItSaysNo'>): Mapped<AgentHook> {
+  const { model, effort } = record;
+  if (!(typeof model === 'string' && VocabularyUtil.agentModelIsKnown(model))) return problemOf({ code: 'not-a-known-model', field: `${path}.model` });
+  if (!(typeof effort === 'string' && VocabularyUtil.agentEffortIsKnown(effort))) return problemOf({ code: 'not-a-known-effort', field: `${path}.effort` });
+  const context = listOf(record['context'], `${path}.context`, contextEntryOf);
+  if ('problem' in context) return context;
+  const codeAccess = wordOf(record['codeAccess'], `${path}.codeAccess`, AGENT_HOOK_CODE_ACCESSES);
+  if ('problem' in codeAccess) return codeAccess;
+  const boundTurns = countOf(record['boundTurns'], `${path}.boundTurns`);
+  if ('problem' in boundTurns) return boundTurns;
+  return {
+    value: {
+      hookId:       shared.hookId,
+      name:         shared.name,
+      workDoneBy:   'agent',
+      model,
+      effort,
+      context:      context.value,
+      codeAccess:   codeAccess.value,
+      delivers:     shared.delivers,
+      network:      shared.network,
+      boundTurns:   boundTurns.value,
+      whenItSaysNo: shared.whenItSaysNo,
+    },
+  };
+}
+
+function scriptHookOf(record: Record<string, unknown>, path: string, shared: Pick<ScriptHook, 'hookId' | 'name' | 'delivers' | 'network' | 'whenItSaysNo'>): Mapped<ScriptHook> {
+  const command = commandOf(record['command'], path);
+  if ('problem' in command) return command;
+  const reads = listOf(record['reads'], `${path}.reads`, contextEntryOf);
+  if ('problem' in reads) return reads;
+  const codeAccess = wordOf(record['codeAccess'], `${path}.codeAccess`, SCRIPT_HOOK_CODE_ACCESSES);
+  if ('problem' in codeAccess) return codeAccess;
+  const boundMinutes = countOf(record['boundMinutes'], `${path}.boundMinutes`);
+  if ('problem' in boundMinutes) return boundMinutes;
+  const secrets = secretsOf(record['secrets'], `${path}.secrets`);
+  if ('problem' in secrets) return secrets;
+  return {
+    value: {
+      hookId:       shared.hookId,
+      name:         shared.name,
+      workDoneBy:   'script',
+      command:      command.value,
+      reads:        reads.value,
+      codeAccess:   codeAccess.value,
+      delivers:     shared.delivers,
+      network:      shared.network,
+      boundMinutes: boundMinutes.value,
+      secrets:      secrets.value,
+      whenItSaysNo: shared.whenItSaysNo,
+    },
+  };
+}
+
+/** A hook of its kind of work, judged where it stands; an agent hook that holds secrets is refused by name, as none ever reaches it. */
+function hookOf(value: unknown, path: string, hookPoint: HookPointName): Mapped<Hook> {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) return problemOf({ code: 'not-an-object', field: path });
+  const workDoneBy = wordOf(value['workDoneBy'], `${path}.workDoneBy`, HOOK_WORK_DONE_BY);
+  if ('problem' in workDoneBy) return workDoneBy;
+  if (workDoneBy.value === 'agent' && Object.hasOwn(value, 'secrets')) return problemOf({ code: 'secret-to-an-agent-hook', field: `${path}.secrets` });
+  const record = wholeRecordOf(value, path, workDoneBy.value === 'agent' ? AGENT_HOOK_KEYS : SCRIPT_HOOK_KEYS);
+  if ('problem' in record) return record;
+  const fields = record.value;
+  const hookId = identifierOf(fields['hookId'], `${path}.hookId`, 'hooks');
+  if ('problem' in hookId) return hookId;
+  const name = stepNameOf(fields['name'], path);
+  if ('problem' in name) return name;
+  const delivers = listOf(fields['delivers'], `${path}.delivers`, deliversEntryOf);
+  if ('problem' in delivers) return delivers;
+  const network = networkReachOf(fields['network'], `${path}.network`);
+  if ('problem' in network) return network;
+  const whenItSaysNo = whenItSaysNoOf(fields['whenItSaysNo'], `${path}.whenItSaysNo`);
+  if ('problem' in whenItSaysNo) return whenItSaysNo;
+  const shared = {
+    hookId: hookId.value, name: name.value, delivers: delivers.value, network: network.value, whenItSaysNo: whenItSaysNo.value,
+  };
+  const hook = workDoneBy.value === 'agent' ? agentHookOf(fields, path, shared) : scriptHookOf(fields, path, shared);
+  if ('problem' in hook) return hook;
+  const placementProblem = HookRulesUtil.placementProblemOf(hook.value, hookPoint, path);
+  return placementProblem === null ? hook : problemOf(placementProblem);
+}
+
+/** Every hook point's list, a dormant one's too; an identifier names one hook across all of them. */
+function hookPointsOf(value: unknown, path: string): Mapped<HookPointLists> {
+  const record = wholeRecordOf(value, path, HOOK_POINT_NAMES);
+  if ('problem' in record) return record;
+  const lists: Partial<HookPointLists> = {};
+  for (const hookPoint of HOOK_POINT_NAMES) {
+    const hooks = listOf(record.value[hookPoint], `${path}.${hookPoint}`, (item, itemPath) => hookOf(item, itemPath, hookPoint));
+    if ('problem' in hooks) return hooks;
+    lists[hookPoint] = hooks.value;
+  }
+  const complete = lists as HookPointLists;
+  const identifiers = HOOK_POINT_NAMES.flatMap((hookPoint) => complete[hookPoint].map((hook) => hook.hookId));
+  const repeated = identifiers.find((identifier, index) => identifiers.indexOf(identifier) !== index);
+  return repeated === undefined ? { value: complete } : problemOf({ code: 'holds-an-identifier-twice', field: path, identifier: repeated });
+}
+
 /** Names may repeat; an identifier names one row. */
 function identifiedListOf<Item>(value: unknown, path: string, itemOf: (item: unknown, itemPath: string) => Mapped<Item>, identifierOfItem: (item: Item) => string): Mapped<Item[]> {
   const items = listOf(value, path, itemOf);
@@ -988,19 +1151,22 @@ function definitionOf(value: unknown, path: string): Mapped<PipelineDefinition> 
   if ('problem' in reviewPhase) return reviewPhase;
   const mergePhase = mergePhaseOf(fields['mergePhase'], `${path}.mergePhase`, gateIds);
   if ('problem' in mergePhase) return mergePhase;
+  const hookPoints = hookPointsOf(fields['hookPoints'], `${path}.hookPoints`);
+  if ('problem' in hookPoints) return hookPoints;
   const ticketArtifactStorage = ticketArtifactStorageOf(fields['ticketArtifactStorage'], `${path}.ticketArtifactStorage`);
   if ('problem' in ticketArtifactStorage) return ticketArtifactStorage;
-  return {
-    value: {
-      ticketPhase:           ticketPhase.value,
-      buildPhase:            buildPhase.value,
-      reviewPhase:           reviewPhase.value,
-      mergePhase:            mergePhase.value,
-      gates:                 gates.value,
-      prepareSteps:          prepareSteps.value,
-      ticketArtifactStorage: ticketArtifactStorage.value,
-    },
+  const definition: PipelineDefinition = {
+    ticketPhase:           ticketPhase.value,
+    buildPhase:            buildPhase.value,
+    reviewPhase:           reviewPhase.value,
+    mergePhase:            mergePhase.value,
+    hookPoints:            hookPoints.value,
+    gates:                 gates.value,
+    prepareSteps:          prepareSteps.value,
+    ticketArtifactStorage: ticketArtifactStorage.value,
   };
+  const hookDeliversProblem = HookRulesUtil.deliversProblemOf(definition);
+  return hookDeliversProblem === null ? { value: definition } : problemOf(hookDeliversProblem);
 }
 
 /**
@@ -1031,6 +1197,7 @@ function identifiersIssuedOf(value: unknown, path: string, definition: Readonly<
   const held: [keyof IssuedIdentifiers, string][] = [
     ...definition.gates.map((gate): [keyof IssuedIdentifiers, string] => ['gates', gate.gateId]),
     ...definition.prepareSteps.map((step): [keyof IssuedIdentifiers, string] => ['prepareSteps', step.prepareStepId]),
+    ...HOOK_POINT_NAMES.flatMap((hookPoint) => definition.hookPoints[hookPoint].map((hook): [keyof IssuedIdentifiers, string] => ['hooks', hook.hookId])),
   ];
   const notIssued = held.find(([counter, identifier]) => (PipelineDefinitionUtil.numberOfIdentifier(identifier, counter) ?? 0) > issued[counter]);
   if (notIssued === undefined) return { value: issued };

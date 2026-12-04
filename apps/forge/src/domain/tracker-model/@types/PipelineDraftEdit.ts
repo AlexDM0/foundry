@@ -2,16 +2,20 @@
  * The kinds of edit of the pipeline's one draft, each a closed shape that carries whole values: one saved dialog or one direct action. A
  * command carries one or more and counts as one change.
  */
-import type { AgentStepKey } from '../constants/PipelineDefaults.ts';
+import type { AgentStepKey }  from '../constants/PipelineDefaults.ts';
+import type { HookPointName } from './HookPoint.ts';
 import type {
   AppliedThrough,
   CodeApprover,
   DeliversEntry,
   DraftAuthor,
+  AgentHook,
   GateDefinition,
   GateId,
+  HookId,
   PrepareStep,
   PrepareStepId,
+  ScriptHook,
   StepKey,
   TicketRoute
 } from './Pipeline.ts';
@@ -29,6 +33,9 @@ export type ApprovalStepKey = SwitchableApprovalStepKey | Extract<StepKey, 'appr
 export type GateFields = Omit<GateDefinition, 'gateId' | 'forgeOnly'>;
 
 export type PrepareStepFields = Omit<PrepareStep, 'prepareStepId'>;
+
+/** A hook's fields as its dialog shows them: the whole hook but the id forge issues. Saved, the work may pass from agent to script. */
+export type HookFields = Omit<AgentHook, 'hookId'> | Omit<ScriptHook, 'hookId'>;
 
 /**
  * A saved agent step's dialog. The Ticket step carries no model or effort, which run nothing yet and keep their stored pair; Re-review alone
@@ -73,7 +80,14 @@ export type DraftEdit =
   /** Every prepare step's id, in the new order: the `gate` verbs' reorder, which no screen offers. */
   | { kind: 'order-prepare-steps'; prepareStepIds: PrepareStepId[] }
   /** "Stored in": tickets filed after the version that holds it use it; a ticket already filed keeps its own. */
-  | { kind: 'set-ticket-artifact-storage'; adapterId: string };
+  | { kind: 'set-ticket-artifact-storage'; adapterId: string }
+  /** A new hook, appended to the hook point's list under the next id forge issues. */
+  | { kind: 'add-hook'; hookPoint: HookPointName; hook: HookFields }
+  | { kind: 'save-hook'; hookId: HookId; hook: HookFields }
+  /** Placed at the end of the hook point's list, its own hook point too. */
+  | { kind: 'move-hook'; hookId: HookId; toHookPoint: HookPointName }
+  /** Its instructions stay under the board's documents, so a rollback to a version that held it brings it back whole. */
+  | { kind: 'remove-hook'; hookId: HookId };
 
 /** One command's edits of the draft: who made them, through which channel, and the revision they were made on, `null` for a `gate` verb. */
 export interface PipelineDraftEditRequest {

@@ -38,7 +38,7 @@ const CHANGE_KEYS = ['changeNumber', 'by', 'through', 'editKinds', 'rows', 'at']
 
 const PURPOSES: readonly PipelineDraftPurpose[] = ['edit', 'setup'];
 const AUTHORS: readonly DraftAuthor[] = ['user', 'pipeline-agent'];
-const ROW_KINDS: readonly RowReference['kind'][] = ['step', 'gate', 'prepare-step', 'phase'];
+const ROW_KINDS: readonly RowReference['kind'][] = ['step', 'hook', 'gate', 'prepare-step', 'phase'];
 const PHASES_WITH_A_SWITCH: readonly PhaseWithASwitch[] = ['ticket', 'review', 'merge'];
 
 const LOWEST_VERSION_NUMBER = 1;
@@ -57,7 +57,7 @@ function closedRecordOf(value: unknown, field: string, knownKeys: readonly strin
   return missingKey === undefined ? { value } : { problem: { code: 'missing', field: `${field}.${missingKey}` } };
 }
 
-function identifierOf(value: unknown, field: string, counter: 'gates' | 'prepareSteps'): MappedField<string> {
+function identifierOf(value: unknown, field: string, counter: 'hooks' | 'gates' | 'prepareSteps'): MappedField<string> {
   if (typeof value === 'string' && PipelineDefinitionUtil.numberOfIdentifier(value, counter) !== null) return { value };
   return { problem: { code: 'not-an-identifier', field, form: PipelineDefinitionUtil.identifierFormOf(counter) } };
 }
@@ -72,6 +72,12 @@ function rowReferenceOf(value: unknown, field: string): MappedField<RowReference
       if ('problem' in record) return record;
       const stepKey = PipelineRecordFileUtil.wordOf(record.value['stepKey'], `${field}.stepKey`, STEP_KEYS);
       return 'problem' in stepKey ? stepKey : { value: { kind: 'step', stepKey: stepKey.value } };
+    }
+    case 'hook': {
+      const record = closedRecordOf(value, field, ['kind', 'hookId']);
+      if ('problem' in record) return record;
+      const hookId = identifierOf(record.value['hookId'], `${field}.hookId`, 'hooks');
+      return 'problem' in hookId ? hookId : { value: { kind: 'hook', hookId: hookId.value as `hook-${number}` } };
     }
     case 'gate': {
       const record = closedRecordOf(value, field, ['kind', 'gateId']);

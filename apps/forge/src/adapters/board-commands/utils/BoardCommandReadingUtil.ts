@@ -24,6 +24,7 @@ import type {
 } from 'forge-contracts/TicketDocumentsDocument';
 
 import { GATE_PHASES }                  from '../../../domain/tracker-model/@types/GatePhase.ts';
+import type { DraftEdit }               from '../../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import { PIPELINE_SETUP_STEPS }         from '../../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { TICKET_PRIORITIES }            from '../../../domain/tracker-model/constants/TicketFields.ts';
 import { TRACK_KINDS }                  from '../../../domain/tracker-model/constants/TrackFields.ts';
@@ -229,12 +230,21 @@ function draftEditsOf(value: unknown): PipelineDraftEditDocument[] {
   });
 }
 
+type HookEdit = Extract<DraftEdit, { kind: 'add-hook' | 'save-hook' | 'move-hook' | 'remove-hook' }>;
+
+const HOOK_EDIT_KINDS: readonly DraftEdit['kind'][] = ['add-hook', 'save-hook', 'move-hook', 'remove-hook'];
+
+/** The contract serves no hook yet, so a hook's edit is not one of its commands. */
+function editIsServed(edit: DraftEdit): edit is Exclude<DraftEdit, HookEdit> {
+  return !HOOK_EDIT_KINDS.includes(edit.kind);
+}
+
 /** Each edit of the one draft read into its closed shape, as forge's applier reads it. */
 function oneDraftEditsOf(value: unknown): DraftEditDocument[] {
   if (!Array.isArray(value) || value.length === 0) malformed();
   return value.map((edit: unknown, index) => {
     const reading = DraftEditPayloadSchemas.draftEditReadingOf(edit, index);
-    if (reading.verdict === 'malformed') malformed();
+    if (reading.verdict === 'malformed' || !editIsServed(reading.value)) malformed();
     return reading.value;
   });
 }

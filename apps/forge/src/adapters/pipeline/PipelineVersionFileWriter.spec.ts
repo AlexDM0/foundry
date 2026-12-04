@@ -14,7 +14,7 @@ describe('PipelineVersionFileWriter', () => {
     const version = pipelineVersionFixture({ versionNumber: 4, application: 'rollback', rolledBackTo: 2 });
     const text = PipelineVersionFileWriter.contentsOf(version);
     expect(PipelineVersionFileIngestion.readingOfDocument(documentOf(text), 4, 'version 4')).toEqual({ verdict: 'readable', version });
-    expect(text.startsWith('{\n  "formatVersion": 7,\n  "versionNumber": 4,')).toBe(true);
+    expect(text.startsWith('{\n  "formatVersion": 8,\n  "versionNumber": 4,')).toBe(true);
     expect(text.endsWith('}\n')).toBe(true);
   });
 

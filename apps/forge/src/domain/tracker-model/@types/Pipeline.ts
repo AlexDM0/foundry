@@ -162,7 +162,7 @@ export interface Pipeline {
 }
 
 /** The format of a pipeline version and of the definition a draft holds; a stored file of any other is refused. */
-export const PIPELINE_DEFINITION_FORMAT_VERSION = 7;
+export const PIPELINE_DEFINITION_FORMAT_VERSION = 8;
 
 export const BOARD_SETTINGS_FORMAT_VERSION = 1;
 
@@ -333,12 +333,80 @@ export interface PrepareStep {
   network:       NetworkReach;
 }
 
+/** One entry of an agent hook's Context or a script hook's Reads: a file an earlier row delivers, by the exact text of its entry. */
+export type ContextEntry =
+  | { kind: 'delivered-file'; fileName: string }
+  | { kind: 'constitution' };
+
+export type ContextEntryKind = ContextEntry['kind'];
+
+export const CONTEXT_ENTRY_KINDS: readonly ContextEntryKind[] = Object.freeze(['delivered-file', 'constitution']);
+
+/** What a hook gets of the code: none, a snapshot of the commit handed over, or, for an agent hook, the ticket's worktree. */
+export type AgentHookCodeAccess = 'none' | 'snapshot' | 'worktree';
+
+export type ScriptHookCodeAccess = Exclude<AgentHookCodeAccess, 'worktree'>;
+
+export const AGENT_HOOK_CODE_ACCESSES: readonly AgentHookCodeAccess[] = Object.freeze(['none', 'snapshot', 'worktree']);
+
+export const SCRIPT_HOOK_CODE_ACCESSES: readonly ScriptHookCodeAccess[] = Object.freeze(['none', 'snapshot']);
+
+/** What a hook's no does; a hook that returns the work does so at most its own count. */
+export type WhenItSaysNo =
+  | { kind: 'never-blocks' }
+  | { kind: 'returns-the-work'; atMostTimes: number }
+  | { kind: 'halts-for-you' };
+
+export type WhenItSaysNoKind = WhenItSaysNo['kind'];
+
+export const WHEN_IT_SAYS_NO_KINDS: readonly WhenItSaysNoKind[] = Object.freeze(['never-blocks', 'returns-the-work', 'halts-for-you']);
+
+/** Its instructions are the board's document named by its id, so a rename keeps them; no secret ever reaches it. */
+export interface AgentHook {
+  hookId:       HookId;
+  name:         string;
+  workDoneBy:   'agent';
+  model:        AgentModel;
+  effort:       AgentEffort;
+  context:      ContextEntry[];
+  codeAccess:   AgentHookCodeAccess;
+  delivers:     DeliversEntry[];
+  network:      NetworkReach;
+  boundTurns:   number;
+  whenItSaysNo: WhenItSaysNo;
+}
+
+/** Its program comes from the main line or the machine; a secret is the name of a machine variable, never its value. */
+export interface ScriptHook {
+  hookId:       HookId;
+  name:         string;
+  workDoneBy:   'script';
+  command:      string;
+  reads:        ContextEntry[];
+  codeAccess:   ScriptHookCodeAccess;
+  delivers:     DeliversEntry[];
+  network:      NetworkReach;
+  boundMinutes: number;
+  secrets:      string[];
+  whenItSaysNo: WhenItSaysNo;
+}
+
+export type Hook = AgentHook | ScriptHook;
+
+export type HookWorkDoneBy = Hook['workDoneBy'];
+
+export const HOOK_WORK_DONE_BY: readonly HookWorkDoneBy[] = Object.freeze(['agent', 'script']);
+
+/** Each hook point's hooks in the order they run; a dormant hook point keeps its list. */
+export type HookPointLists = Record<HookPointName, Hook[]>;
+
 /** The pipeline itself: the content of a version and of the draft. */
 export interface PipelineDefinition {
   ticketPhase:           TicketPhase;
   buildPhase:            BuildPhase;
   reviewPhase:           ReviewPhase;
   mergePhase:            MergePhase;
+  hookPoints:            HookPointLists;
   gates:                 GateDefinition[];
   prepareSteps:          PrepareStep[];
   ticketArtifactStorage: TicketArtifactStorageChoice;
@@ -402,7 +470,11 @@ export type DraftEditKind =
   | 'save-prepare-step'
   | 'remove-prepare-step'
   | 'order-prepare-steps'
-  | 'set-ticket-artifact-storage';
+  | 'set-ticket-artifact-storage'
+  | 'add-hook'
+  | 'save-hook'
+  | 'move-hook'
+  | 'remove-hook';
 
 export const DRAFT_EDIT_KINDS: readonly DraftEditKind[] = Object.freeze([
   'set-ticket-route',
@@ -420,12 +492,17 @@ export const DRAFT_EDIT_KINDS: readonly DraftEditKind[] = Object.freeze([
   'remove-prepare-step',
   'order-prepare-steps',
   'set-ticket-artifact-storage',
+  'add-hook',
+  'save-hook',
+  'move-hook',
+  'remove-hook',
 ]);
 
 export type PhaseWithASwitch = 'ticket' | 'review' | 'merge';
 
 export type RowReference =
   | { kind: 'step'; stepKey: StepKey }
+  | { kind: 'hook'; hookId: HookId }
   | { kind: 'gate'; gateId: GateId }
   | { kind: 'prepare-step'; prepareStepId: PrepareStepId }
   | { kind: 'phase'; phase: PhaseWithASwitch };

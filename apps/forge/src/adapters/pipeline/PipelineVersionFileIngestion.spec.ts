@@ -69,8 +69,8 @@ describe('a malformed version', () => {
   test.each<[string, string, unknown]>([
     ['text that is no JSON', 'not json', { code: 'not-json' }],
     ['a JSON list', '[]\n', { code: 'not-a-json-object' }],
-    ['a higher format', JSON.stringify({ ...STORED_VERSION, formatVersion: 8 }), {
-      code: 'newer-format', field: 'formatVersion', storedVersion: 8, readVersion: 7
+    ['a higher format', JSON.stringify({ ...STORED_VERSION, formatVersion: 9 }), {
+      code: 'newer-format', field: 'formatVersion', storedVersion: 9, readVersion: 8
     }],
     ['an unknown key', JSON.stringify({ ...STORED_VERSION, note: 'Example' }), { code: 'unknown-pipeline-key', key: 'note' }],
     ['a number under one', JSON.stringify({ ...STORED_VERSION, versionNumber: 0 }), { code: 'not-a-whole-number-of-at-least', field: 'versionNumber', lowest: 1 }],

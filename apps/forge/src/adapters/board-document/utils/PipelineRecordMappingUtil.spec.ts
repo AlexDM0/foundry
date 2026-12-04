@@ -29,7 +29,8 @@ describe('a definition', () => {
 
     const mapped = PipelineRecordMappingUtil.definitionOf(definition);
 
-    expect<unknown>(mapped).toEqual(structuredClone(definition));
+    const { hookPoints: _servedFromAContractOfHooks, ...servedDefinition } = structuredClone(definition);
+    expect<unknown>(mapped).toEqual(servedDefinition);
     expect(mapped.gates).not.toBe(definition.gates);
     expect(mapped.mergePhase.airlockMerge.placedGateIds).not.toBe(definition.mergePhase.airlockMerge.placedGateIds);
     expect(mapped.buildPhase.builder.delivers).not.toBe(definition.buildPhase.builder.delivers);

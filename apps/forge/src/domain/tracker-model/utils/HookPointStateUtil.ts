@@ -60,9 +60,10 @@ function hookPointIsDormantIn(version: Readonly<PipelineVersionRecord> | null, h
   return version === null || PipelineRunOrderUtil.hookPointIsDormant(version.definition, hookPoint);
 }
 
-/** The record holds no hooks yet, so every hook point's list is empty. */
-function hooksAtHookPointOf(_version: Readonly<PipelineVersionRecord> | null, _hookPoint: HookPointName): readonly HookId[] {
-  return [];
+/** The hooks the version lists at the hook point, in their order; none where no version was applied or the hook point is dormant in it. */
+function hooksAtHookPointOf(version: Readonly<PipelineVersionRecord> | null, hookPoint: HookPointName): readonly HookId[] {
+  if (version === null || hookPointIsDormantIn(version, hookPoint)) return [];
+  return version.definition.hookPoints[hookPoint].map((hook) => hook.hookId);
 }
 
 function hooksHavePassed(enteredWith: readonly HookId[], passed: readonly HookId[]): boolean {

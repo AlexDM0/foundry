@@ -28,6 +28,7 @@ import type {
   AgentStep,
   DeliversEntry,
   DraftChange,
+  DraftEditKind,
   GateDefinition,
   GateStep,
   NetworkReach,
@@ -166,7 +167,16 @@ function versionsOf(reading: PipelineVersionsReading): PipelineVersionsDocument 
   }
 }
 
-function rowOf(row: Readonly<RowReference>): RowReferenceDocument {
+/** The contract serves no hook yet, so a change's hook rows and hook edits are left out of it. */
+function rowsOf(rows: readonly RowReference[]): RowReferenceDocument[] {
+  return rows.flatMap((row) => (row.kind === 'hook' ? [] : [rowOf(row)]));
+}
+
+function editKindIsServed(editKind: DraftEditKind): editKind is DraftChangeDocument['editKinds'][number] {
+  return editKind !== 'add-hook' && editKind !== 'save-hook' && editKind !== 'move-hook' && editKind !== 'remove-hook';
+}
+
+function rowOf(row: Readonly<Exclude<RowReference, { kind: 'hook' }>>): RowReferenceDocument {
   switch (row.kind) {
     case 'step':
       return { kind: 'step', stepKey: row.stepKey };
@@ -184,8 +194,8 @@ function changeOf(change: Readonly<DraftChange>): DraftChangeDocument {
     changeNumber: change.changeNumber,
     by:           change.by,
     through:      change.through,
-    editKinds:    [...change.editKinds],
-    rows:         change.rows.map(rowOf),
+    editKinds:    change.editKinds.filter(editKindIsServed),
+    rows:         rowsOf(change.rows),
     at:           change.at,
   };
 }

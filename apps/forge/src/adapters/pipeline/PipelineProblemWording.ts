@@ -1,8 +1,20 @@
+import type { HookPointName }         from '../../domain/tracker-model/@types/HookPoint.ts';
 import type { PipelineProblem }       from '../../domain/tracker-model/@types/PipelineProblem.ts';
 import { PRODUCT_NAMES }              from '../../shared/constants/ProductNames.ts';
 import { StoredRecordProblemWording } from './StoredRecordProblemWording.ts';
 
 const TOP_LEVEL_GATES = 'gates';
+
+/** Each hook point as the screens name it after "a hook". */
+const HOOK_POINT_WORDS: Readonly<Record<HookPointName, string>> = Object.freeze({
+  'after-the-spec-or-ticket-step': 'after the spec or the ticket step',
+  'after-the-plan':                'after the plan',
+  'after-the-ticket':              'after the ticket',
+  'after-the-build':               'after the build',
+  'after-the-review':              'after the review',
+  'after-approve-the-code':        'after Approve the code',
+  'after-the-merge':               'after the merge',
+});
 
 /** A delivering row by its step's name; forge's own files, which no step delivers, as the screens name them. */
 function rowNameOf(rowName: string | null): string {
@@ -67,6 +79,27 @@ function sentenceOf(problem: PipelineProblem): string {
     case 'storage-not-installed':
       return `${problem.field} names the storage ${JSON.stringify(problem.adapterId)}, which is not installed on this machine; `
         + `installed: ${problem.installedAdapterIds.join(', ')}`;
+    case 'secret-to-an-agent-hook':            return `${problem.field}: an agent hook gets no secret`;
+    case 'secret-beside-code':                 return `${problem.field}: a hook that gets the code gets no secret`;
+    case 'not-a-variable-name':                return `${problem.field} names ${JSON.stringify(problem.name)}, which is not the name of an environment variable`;
+    case 'blocks-after-the-merge':             return `${problem.field}: a hook after the merge never blocks, as the ticket is on main`;
+    case 'returns-the-work-after-the-ticket':  return `${problem.field}: a hook after the ticket cannot return the work; it can halt for you`;
+    case 'changes-code-at-this-hook-point':
+      return `${problem.field}: a hook ${HOOK_POINT_WORDS[problem.hookPoint]} may not change the code; only after the build or after the review`;
+    case 'reads-the-code-before-it-exists':
+      return `${problem.field}: a hook ${HOOK_POINT_WORDS[problem.hookPoint]} cannot get the code, which exists only once Builder has run`;
+    case 'reads-what-nothing-earlier-delivers':
+      return `${problem.field}: nothing delivers ${JSON.stringify(problem.fileName)} before ${problem.hookName}`;
+    case 'returns-what-its-phase-cannot-change':
+      return `${problem.field}: ${problem.hookName} returns the work, but reads nothing its phase delivers or changes`;
+    case 'moved-after-its-sign-off':
+      return `${problem.field}: ${problem.hookName} can't go after ${problem.approvalName}, which signs off ${JSON.stringify(problem.fileName)}`;
+    case 'names-no-hook':
+      return `${problem.field} names ${JSON.stringify(problem.hookId)}, which is not a hook; the hooks are ${problem.hookIds.length === 0 ? 'none' : problem.hookIds.join(', ')}`;
+    case 'has-no-instructions':
+      return `${problem.field}: ${problem.hookName} has no instructions yet; write ${problem.documentPath} on the main line`;
+    case 'instructions-unreadable':
+      return `${problem.field}: the instructions of ${problem.hookName}, ${problem.documentPath}, cannot be read from the main line`;
     default:                                   return StoredRecordProblemWording.sentenceOf(problem);
   }
 }
