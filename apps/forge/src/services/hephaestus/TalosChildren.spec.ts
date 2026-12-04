@@ -300,7 +300,7 @@ describe('acts', () => {
     });
   });
 
-  testWhenRecorded(['local-endpoint-recording'], 'a line launch carries its bound, and each answer maps to its outcome', async () => {
+  testWhenRecorded(['local-endpoint-recording'], 'a line launch carries its bound and no variable of Talos unless it names one, and each answer maps to its outcome', async () => {
     const lineRequest = {
       childFolder:           absoluteFolderOf('jobs/J-1/install'),
       instance:              1,
@@ -320,7 +320,7 @@ describe('acts', () => {
     expect(await refused.children.launchLine(lineRequest)).toEqual({ verdict: 'refused', reason: 'folder-outside-board' });
     const [frame] = launchedLine.framesSeen;
     expect(frame?.kind === 'launch' ? frame.launch : null).toMatchObject({
-      childFolder: 'jobs/J-1/install', kind: 'line', verbatimArguments: true, timeBoundMilliseconds: 900, closingLine: null, quitAtTurnEnd: null
+      childFolder: 'jobs/J-1/install', kind: 'line', verbatimArguments: true, timeBoundMilliseconds: 900, closingLine: null, quitAtTurnEnd: null, environmentFromTalos: {}
     });
   });
 
