@@ -216,7 +216,7 @@ export class TicketMoves {
     const completeTickets = namedTickets.filter((ticket) => !incompleteTickets.some((incomplete) => incomplete.ticketId === ticket.frontmatter.id));
     const reviewedTickets = completeTickets.filter((ticket) => this.records.ticketReviewIsOn(ticket.frontmatter.id));
     const committedTickets = completeTickets.filter((ticket) => !reviewedTickets.includes(ticket));
-    // The commits go first, as they always have: the log keeps one order for a close however many tickets it names.
+    // The commits go first, so the log keeps one order for a close however many tickets it names.
     const logged = [...committedTickets, ...reviewedTickets].flatMap((ticket) => this.submitCompleteDraft(ticket, readinessGapsOf, at));
     return { logged, tickets: [...committedTickets, ...reviewedTickets], incompleteTickets };
   }

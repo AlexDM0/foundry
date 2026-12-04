@@ -1,7 +1,7 @@
 /**
  * A ticket at a hook point on the Board: the entry where the step before it ends, the leave once its hooks have passed, the clear a move by
  * hand makes first, and the exit each path makes when the ticket leaves. An entry whose list is empty leaves in the same change, so with
- * empty lists every path makes today's move. The refusal every choke point shares lives here too.
+ * empty lists every path makes its exit's move at once. The refusal every choke point shares lives here too.
  */
 import type { Logged }             from './@types/BoardChanges.ts';
 import type { TicketDocumentKind } from './@types/EditedDocument.ts';
