@@ -1161,3 +1161,9 @@ here: the package, the question, the options, the reading built, and why.
 - **A document's ready with its review off.** The session's ready shows the head approved at once, as it did; the
   pipeline's `ticket-document-approved` and the commit of a ticket whose documents are both approved are the exit, made
   when the ticket leaves. A waiting ticket's agents are not launched, so the plan's agent waits for the leave.
+- **The retakes of the two frozen tables.** `FrozenTicketStateProblems.json`: the sentence of an unknown key lists the
+  new key `hookPoint` last, and four rows are added for a stored hook point that is not an object, names a hook point
+  the format does not know, lacks its `entry`, or hands over code without its target. `FrozenLogProblems.json`: three
+  rows added, one per new field shape (`hook-point`, `hook-point-entry`, `hook-point-leaving`); every other row and
+  sentence is unchanged. Why: each table holds one row per reason a stored file gives, and the new key and shapes give
+  new reasons.
