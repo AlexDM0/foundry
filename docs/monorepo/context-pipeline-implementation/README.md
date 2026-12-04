@@ -254,7 +254,16 @@ The cut of stage 4 into packages, with their worktrees, files, lines and depende
 D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
 
 - 4.A Hooks in the record: open; depends on nothing.
-- 4.B A script hook: open; depends on nothing.
+- 4.B A script hook: built on `claude/forge-context-pipeline-eb2941-4-B`, cut from C4; not merged yet. A run of a script
+  hook as a line child of Talos from its own launch request (`ScriptHookLines.ts`): the program and every word with a
+  `/` from the main line, a bare or absolute program from the machine; its Reads through `readFilesForRun` as read-only
+  copies whose paths follow its arguments; its secrets in `environmentFromTalos` for a hook that reads no code, checked
+  again at the launch; its bound, its network, its identity and its folder for deliveries. Exit status 0 is yes, any
+  other no; the bound, a lost line and an expected file missing or over 64 MiB are "could not run"
+  (`ScriptHookEnding.ts`). No job kind, no Playbook step. `bun run verify:forge` green. Security review of the secret's
+  path in [`reviews/4-B.md`](reviews/4-B.md); readings in [`run-readings.md`](run-readings.md), "4.B"; lines to 4.D in
+  [`lines/4-B-to-4-D.md`](lines/4-B-to-4-D.md) and an unowned file in [`lines/4-B-unowned.md`](lines/4-B-unowned.md).
+  No lines were addressed to 4.B.
 - 4.C An agent hook: open; depends on nothing.
 - 4.D Outcomes and counts, and the stage's end to end: open; waits for 4.A, 4.B and 4.C.
 - 4.E The gates as each code agent's definition of done (decision 183): open; waits for 4.C.

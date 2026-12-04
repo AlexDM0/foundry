@@ -1,6 +1,7 @@
 /**
  * What a line child's child may reach, as the neutral plan the `GateConfinement` port confines it by: gates and install lines run
- * worker-written code. The board's stored cache paths are judged here, so only the allowed ones cross into the port.
+ * worker-written code, and a script hook runs a board's program on a ticket's files. The board's stored cache paths are judged here, so only
+ * the allowed ones cross into the port.
  */
 import type { ConfinementPlan, GateConfinement as PortGateConfinement } from '../../lib/gate-confinement/GateConfinement.ts';
 import { type CacheFolderStyle, GateCachePaths }                        from './GateCachePaths.ts';
