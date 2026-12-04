@@ -1091,3 +1091,25 @@ here: the package, the question, the options, the reading built, and why.
 - **An unreadable session record on the documents endpoint.** Options: keep naming it as the spec and plan; name the
   record that is in the way. Built: `artifact-session`, worded "a ticket's edit session record". Why: the refusal names
   the file a person must repair; the route recording records no unreadable case, so it is not retaken.
+- **A document agent's ready while its ticket is held** (review 2.I-D1). Options: judge V21 on the record, which reads as
+  holding nothing and fails the job; let the ready pass with nothing written; refuse the ready as held and keep the job.
+  Built: the third: V21 is not judged while the ticket is held, and `markReady` refuses `ticket-record-unusable`. Why:
+  [182] holds a ticket whose record cannot be used without failing its runs, as a worker's job waits in Customs; the
+  agent is told why and calls the document ready again once a message resumes it.
+- **The versions the session record names** (review 2.I-D4). Options: the content hashes 2A section 6.4 names
+  (`readyAtVersion`, proposals' base and applied versions); the numbers, a version's place among the file's version
+  entries. Built: the numbers (`readyAtNumber`, `baseNumber`, `appliedNumber`, `forSpecNumber`, a comment anchor's
+  `versionNumber`). Why: the record's version entries are only ever appended, so a number names one version for the
+  ticket's life, and the session, its anchors and the endpoint's numbers move over unchanged; the hash stays the
+  version wherever a sign-off or a run names it. 5.D may name versions by hash when the session serves any artifact.
+- **What a run reads until a step's Context exists** (review 2.I-D5). Options: nothing beyond the ticket's text, spec
+  and plan; every Delivers entry of the rows before the run's own in the ticket's flow. Built: the second
+  (`ArtifactStepUtil.namesReadByRowOf`). Why: the record holds no Context list before 6.B, and stage 2 already reads
+  the pipeline's order for "Used by" (`stage-2-leftovers.md` item 9). In the pipeline forge proposes the builder and the
+  reviewers deliver nothing [124], so a reviewer gets no builder's file [125]; a board that adds one to the builder's
+  Delivers gives it to its reviewers until 6.B lets each step name its own.
+- **The texts a Board that only reads holds** (review 2.I-D2). Options: no texts, so the board document's ticket shows
+  its request and a "Spec, then plan" ticket no Acceptance items; read them through the port on every read; the texts
+  the store's newest write held, as its records are. Built: the third (`StoreReadFace.documentTextsAsLastWritten`, held
+  by `BoardStateReader.ts`). Why: the read side is synchronous and reads the records the same way; Hephaestus writes on
+  every pass, so the texts are as fresh as the records beside them.

@@ -52,3 +52,10 @@ owner of the file's next change. Every change passes with 2.I's merge. No file o
     the approved version's hand-over record, and empty (`''`, number `null`) for a version that a person or the edit
     session made, since no run made it. A version's own `constitutionCommit` was already `null` for such a version. The
     contract does not change; 5.E decides whether the approval shows the version's maker or the main line at approval.
+14. `cli/hephaestus/routes/BoardStateReader.ts` (review 2.I-D2): the Board of the board state holds the document texts
+    the store's newest write held, so the board document's tickets read their own document and their spec's Acceptance.
+    Proposed owner: none in stage 3; 4.F with the page payload.
+15. **`ticket show` prints the request, not the ticket's text** (review 2.I-D6; `cli/tickets/TicketReadingSubcommands.ts`,
+    not changed). The Assistant reads a ticket through it, so on "Single ticket" after `ticket.md` is delivered it reads
+    the request; `docs/cli.md` says it shows the request. Proposed owner: 5.E, which shows a ticket's files: the verb
+    shows the ticket's text with the request, or the Assistant's brief names `ticket.md` in the ticket's folder.
