@@ -156,6 +156,9 @@ export type ControlCommand =
   | { kind: 'track-kind-switch-cancel'; epicKey: string }
   | { kind: 'ticket-hold'; ticketReference: string; reason: string }
   | { kind: 'ticket-unhold'; ticketReference: string }
+  /** User's run again of a hook the ticket waits on, whose run ended with no yes, and User's move of the ticket past one; each says why. */
+  | { kind: 'ticket-hook-run-again'; ticketReference: string; hookId: string; reason: string }
+  | { kind: 'ticket-hook-move-past'; ticketReference: string; hookId: string; reason: string }
   | { kind: 'epic-add'; key: string; title: string; bodyText: string }
   | { kind: 'draft-open'; title: string; request: string; owner: string }
   | { kind: 'draft-claim'; draftId: string; owner: string; forces: boolean }

@@ -83,6 +83,8 @@ const ARGUMENTS_OF_KIND: { readonly [Kind in RelayedControlCommandKind]: readonl
   'ticket-track-set':           ['ticket', 'track', '1', '--main-line'],
   'ticket-hold':                ['ticket', 'hold', '1', '--reason', 'waiting on Alex Example'],
   'ticket-unhold':              ['ticket', 'unhold', '1'],
+  'ticket-hook-run-again':      ['ticket', 'rerun-hook', '1', 'hook-1', '--reason', 'The network is back'],
+  'ticket-hook-move-past':      ['ticket', 'move-past-hook', '1', 'hook-1', '--reason', 'Checked by hand'],
   'epic-add':                   ['epic', 'add', 'search', 'Search'],
   'draft-open':                 ['draft', 'open', 'Another intake', '--owner', 'Alex Example'],
   'draft-claim':                ['draft', 'claim', 'D1', '--owner', 'Alex Example'],
