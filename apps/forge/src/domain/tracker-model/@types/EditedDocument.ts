@@ -52,3 +52,10 @@ export interface EditedDocuments {
   readonly documents:         readonly EditedDocument[];
   readonly textOfContentHash: Readonly<Record<string, string>>;
 }
+
+/** A version's text as read through the port, by ticket; `null` for one that could not be read, which makes the ticket's documents unreadable. */
+export interface DocumentTextReading {
+  ticketId: string;
+  version:  string;
+  text:     string | null;
+}

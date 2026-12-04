@@ -64,6 +64,7 @@ async function runContextOf(source: RunContextSource): Promise<RunContextFacts |
   const ticketId = job.ticketIds[0];
   const rowId = readingRowOf(job);
   if (ticketId === undefined || rowId === null) return NO_RUN_CONTEXT;
+  if (board.ticketIdsWithAnUnusableRecord().includes(ticketId)) return 'ticket-held';
   const namedFiles = board.namesReadByRowOf(ticketId, rowId);
   if (namedFiles.length === 0) return NO_RUN_CONTEXT;
   const reading = await source.ticketArtifacts.readFilesForRun({ ticketNumber: ticketId, namedFiles });
@@ -85,11 +86,12 @@ function runFolderNameOf(job: Readonly<Job>): string {
 }
 
 /**
- * One folder of copies per run, named by its job and instance. The copies of the ticket's runs that are no longer live go first; a failed
- * removal leaves them to the next run and does not keep this one from its copies.
+ * One folder of copies per run, named by its job and instance. The copies of the ticket's other runs that are no longer live go first, and
+ * this run's own from a launch that did not start; a failed removal leaves them to the next run and does not keep this one from its copies.
  */
 function readCopiesOf(source: RunContextSource, ticketId: string, files: readonly FileForRun[]): Pick<RunContextFacts, 'readCopies' | 'notCopied'> {
-  const liveRunFolderNames = [source.job, ...source.board.jobs().filter((job) => job.ticketIds.includes(ticketId))].map(runFolderNameOf);
+  const otherLiveJobs = source.board.jobs().filter((job) => job.ticketIds.includes(ticketId) && job.id !== source.job.id);
+  const liveRunFolderNames = otherLiveJobs.map(runFolderNameOf);
   ReadCopyFolders.removeReadCopiesOfEndedRuns(source.trackerDataFolder, ticketId, liveRunFolderNames);
   if (files.length === 0) return { readCopies: [], notCopied: [] };
   const runFolderName = runFolderNameOf(source.job);

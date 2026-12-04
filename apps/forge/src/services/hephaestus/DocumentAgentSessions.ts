@@ -410,7 +410,8 @@ function isReadyRequest(request: PendingHatchRequest): boolean {
 
 /**
  * A turn whose snapshot is untouched applies its requests; a ready ends the agent's run, so Customs then judges the files of its step with
- * the turn's own hand-over applied: short of one, the ready is refused and the job ends as a failed run.
+ * the turn's own hand-over applied: short of one, the ready is refused and the job ends as a failed run. A held ticket's record cannot be
+ * judged, so its ready is refused as held and the job keeps running.
  */
 function applyVerifiedTurn(change: BoardTransaction, turn: VerifiedTurn, job: Readonly<Job>, requests: readonly PendingHatchRequest[]): HatchReplyToWrite[] {
   const readies = requests.filter(isReadyRequest);
@@ -421,8 +422,9 @@ function applyVerifiedTurn(change: BoardTransaction, turn: VerifiedTurn, job: Re
   const document = documentOfJob(job);
   const rowId = EditedDocumentUtil.ROW_OF_DOCUMENT[document];
   const folder = JobArtifactFolder.artifactFolderOf(HatchInbox.hatchDirectoryOf(turn.context.workspace.rootDirectory, job.id));
-  const artifactShortfall = change.board.runEndShortfallOf(ticketId, rowId, JobArtifactFolder.tooLargeFileNamesIn(folder));
-  if (ExpectedArtifactsUtil.shortfallIsNone(artifactShortfall)) {
+  const ticketIsHeld = change.board.ticketIdsWithAnUnusableRecord().includes(ticketId);
+  const artifactShortfall = ticketIsHeld ? null : change.board.runEndShortfallOf(ticketId, rowId, JobArtifactFolder.tooLargeFileNamesIn(folder));
+  if (artifactShortfall === null || ExpectedArtifactsUtil.shortfallIsNone(artifactShortfall)) {
     return [...replies, ...HatchInbox.applyTurnEndRequests(change, turn.repositoryRoot, readies, turn.controlContext, turn.startCommit)];
   }
   const fileNames = [...artifactShortfall.missing, ...artifactShortfall.tooLarge];

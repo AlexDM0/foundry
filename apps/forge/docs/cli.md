@@ -1900,7 +1900,8 @@ runs Customs on its snapshot there (V16, V4, V5, V13, V14). A document agent han
 `artifact hand-over` from its job folder `<hatch>/hand-over/`, which its first message names; its document, which its
 session writes, is neither stored nor withdrawn by it. Its `document ready` ends its run: with the turn's other requests
 applied, Customs V21 judges its step's files, and while one is missing or too large the ready is refused
-`document-run-short-of-files` and the job ends `failed`. Each version the agent writes is logged `artifact-handed-over`
+`document-run-short-of-files` and the job ends `failed`; while the ticket is held the ready is refused
+`ticket-record-unusable` and the job keeps running. Each version the agent writes is logged `artifact-handed-over`
 with what it was made from. A clean snapshot applies the requests in order; a changed
 one refuses every request of the turn `document-snapshot-touched`, logs `ticket-document-snapshot-touched`, opens the
 incident `document-snapshot-touched` on the ticket and ends the job `failed`. Each move is refused

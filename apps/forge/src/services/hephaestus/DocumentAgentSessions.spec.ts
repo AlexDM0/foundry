@@ -413,6 +413,23 @@ describe('a turn end whose snapshot Customs finds untouched, at the agent\'s rea
     expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.readyAtNumber).toBeUndefined();
     expect(fixture.board.jobById('J9')).toBeUndefined();
   });
+
+  testWhenGitIsRecorded('a held ticket refuses the ready as held and keeps the job running, since its record cannot be judged', () => {
+    const job     = documentAgentJobFixture('004', 'spec');
+    const record  = ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT.replace('1. The', 'A1. The')] }]);
+    const held    = { ...record, ticketRecordReading: { verdict: 'damaged', problem: { code: 'seal-differs' } } } as const;
+    const fixture = sessionFixture(held, [job], 'draft', true);
+    const repositoryDirectory = fixture.rootDirectory;
+    untouchedSnapshotFor(fixture);
+    const reading = HatchFormatUtil.requestReadingOf(JSON.stringify(HatchFormatUtil.requestOf('R1', { kind: 'ticket-document-agent-ready' })));
+
+    const request = { jobId: 'J9', requestId: 'R1', reading };
+    const replies = DocumentAgentSessions.verifyTurnEnds(transactionOf(fixture), turnEndContextOf(fixture, repositoryDirectory), ['J9'], [request], ECHOED_CONTROL_CONTEXT);
+
+    expect(replies.map((reply) => reply.reply.outcome)).toEqual(['refused']);
+    expect(JSON.stringify(replies[0]?.reply)).toContain('ticket-record-unusable');
+    expect(fixture.board.jobById('J9')?.state).toBe('running');
+  });
 });
 
 describe('a turn end whose snapshot start cannot be read', () => {

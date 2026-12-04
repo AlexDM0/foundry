@@ -195,6 +195,30 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
     },
   },
   {
+    claim: 'the text of a ticket\'s own document a write held is in what a read without the lock opens its Board on',
+    check: async (subject) => {
+      const { store } = await subject();
+      const text = 'The basket shows its total.\n';
+      const content = new TextEncoder().encode(text);
+      const ticketId = await store.transactions.transact({
+        at:     CHANGED_AT,
+        mutate: (transaction) => {
+          const ticket = transaction.records.newTicket({
+            title: 'Example basket page', type: 'ticket', requestFor: () => 'A basket.\n', at: transaction.at
+          });
+          transaction.board.fileTicket(ticket, transaction.at);
+          const file = { version: ArtifactVersionUtil.versionOf(content), byteCount: content.byteLength, content };
+          transaction.board.editTicketArtifact({ ticketId: ticket.frontmatter.id, fileName: 'ticket.md', file }, transaction.at);
+          return ticket.frontmatter.id;
+        },
+      });
+      await store.transactions.transact({ at: LATER_AT, mutate: () => undefined });
+      const readingBoard = readingBoardOfContents(store.reads.requireBoard(), store.reads.ticketRecordsAsLastWritten());
+      readingBoard.holdDocumentTexts(store.reads.documentTextsAsLastWritten());
+      expect(readingBoard.ticketTextOf(ticketId.result)).toBe(text);
+    },
+  },
+  {
     claim: 'a new board reads as readable, with no ticket, epic or draft, no unreadable record and no unfinished write',
     check: async (subject) => {
       const { store } = await subject();

@@ -157,7 +157,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   messages, proposals, proposal mode, the version the agent called ready and the counters, by file) is
   `<data>/artifact-sessions/<number>.json` in the board store (`src/adapters/artifact-sessions/`); its being there opens
   the ticket's documents to their agents. A write reads the texts of their versions through the port before the Board
-  opens (`DocumentTextReads.ts`); the Board reads no file.
+  opens (`DocumentTextReads.ts`); the Board reads no file, and a Board that only reads without the lock takes the texts
+  and records the store's newest write held (`documentTextsAsLastWritten`, `ticketRecordsAsLastWritten`).
 - A run gets the ticket's files through `readFilesForRun` at its launch (`RunContextFiles.ts`): the files the rows
   before its own deliver, a file of text as labelled data and any other as the path of a read-only copy; a damaged file
   and a name that matches nothing are named to it, and a ticket whose record cannot be used does not start. The copies
@@ -453,9 +454,10 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   Board matches them. A resumed session's new folder gets the files of the folder it worked in at launch. The answer
   travels in the Hatch reply; a run that ends short of an expected file or with one too large fails Customs V21
   (`ExpectedArtifactsUtil.shortfallAtRunEndOf`, the function a script hook's end is to call too); a document agent's run
-  ends at its `document ready`, refused `document-run-short-of-files` and failed while a file of its step is missing.
-  While the ticket is held the job waits in Customs; once the record is usable, a run that was held hands its folder
-  over before it is judged.
+  ends at its `document ready`, refused `document-run-short-of-files` and failed while a file of its step is missing;
+  while its ticket is held the ready is refused `ticket-record-unusable` and the job keeps running. While the ticket is
+  held a worker's job waits in Customs; once the record is usable, a run that was held hands its folder over before it
+  is judged.
 - A review that does not hold stays with its reviewer: the ticket stays in review and the next review job of the round
   carries on that reviewer's session with the items and findings of its review record. Only a review whose branch could
   not be brought up to the target goes back to the builder. The two by-hand review bars take their round from the log:

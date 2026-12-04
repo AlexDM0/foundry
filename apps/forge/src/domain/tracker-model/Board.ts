@@ -60,7 +60,7 @@ import type {
   DraftState,
   DraftSummary
 }                                                           from './@types/Draft.ts';
-import type { EditedDocuments } from './@types/EditedDocument.ts';
+import type { DocumentTextReading, EditedDocuments } from './@types/EditedDocument.ts';
 import type {
   Epic,
   EpicAddition,
@@ -1834,11 +1834,16 @@ export class Board {
   }
 
   /** The texts read before a change, each by ticket and version; `null` for one that could not be read, which makes the documents unreadable. */
-  holdDocumentTexts(readings: readonly { ticketId: string; version: string; text: string | null }[]): void {
+  holdDocumentTexts(readings: readonly DocumentTextReading[]): void {
     for (const reading of readings) {
       if (reading.text === null) this.records.ticketIdsWithUnreadableDocumentTexts.add(reading.ticketId);
       else this.records.holdDocumentText(reading.ticketId, reading.version, reading.text);
     }
+  }
+
+  /** Every text this Board holds, the versions its change made among them, as `holdDocumentTexts` takes them for a Board that only reads. */
+  heldDocumentTexts(): DocumentTextReading[] {
+    return this.records.heldDocumentTexts();
   }
 
   removedDrafts(): readonly Draft[] {

@@ -114,7 +114,7 @@ export class TicketArtifactMoves {
   }
 
   /** The record of a ticket that is not held; a damaged, older, absent or unreachable record refuses every change to its files. */
-  private requireUsableRecord(ticketId: string): TicketRecord {
+  requireUsableRecord(ticketId: string): TicketRecord {
     const record = this.records.ticketRecordOf(ticketId);
     if (record !== null) return record;
     const reading = this.records.ticketRecordReadings.get(ticketId);

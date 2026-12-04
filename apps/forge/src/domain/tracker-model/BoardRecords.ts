@@ -2,15 +2,15 @@
  * The rows and tickets one Board changes in place, the logger it logs through and which tickets it changed, with the lookups and row
  * filings every rule module of the Board shares.
  */
-import type { ArtifactSessionRecord } from './@types/ArtifactSession.ts';
-import type { Decision }              from './@types/Decision.ts';
-import type { Draft }                 from './@types/Draft.ts';
-import type { EditedDocuments }       from './@types/EditedDocument.ts';
-import type { Epic }                  from './@types/Epic.ts';
-import type { GateProfilesReading }   from './@types/GateProfile.ts';
-import type { Incident }              from './@types/Incident.ts';
-import type { Job }                   from './@types/Job.ts';
-import type { LogRecord }             from './@types/LogRecord.ts';
+import type { ArtifactSessionRecord }                from './@types/ArtifactSession.ts';
+import type { Decision }                             from './@types/Decision.ts';
+import type { Draft }                                from './@types/Draft.ts';
+import type { DocumentTextReading, EditedDocuments } from './@types/EditedDocument.ts';
+import type { Epic }                                 from './@types/Epic.ts';
+import type { GateProfilesReading }                  from './@types/GateProfile.ts';
+import type { Incident }                             from './@types/Incident.ts';
+import type { Job }                                  from './@types/Job.ts';
+import type { LogRecord }                            from './@types/LogRecord.ts';
 import {
   type AppliedPipeline,
   BOARD_SETTINGS_FORMAT_VERSION,
@@ -240,6 +240,12 @@ export class BoardRecords {
   holdDocumentText(ticketId: string, contentHash: string, text: string): void {
     const texts = this.documentTextsOf(ticketId);
     Object.defineProperty(texts, contentHash, { value: text, enumerable: true, writable: true });
+  }
+
+  heldDocumentTexts(): DocumentTextReading[] {
+    const held = [...this.documentTexts].flatMap(([ticketId, texts]) => Object.entries(texts).map(([version, text]): DocumentTextReading => ({ ticketId, version, text })));
+    const unreadable = [...this.ticketIdsWithUnreadableDocumentTexts].map((ticketId): DocumentTextReading => ({ ticketId, version: '', text: null }));
+    return [...held, ...unreadable];
   }
 
   documentTextsOf(ticketId: string): Record<string, string> {

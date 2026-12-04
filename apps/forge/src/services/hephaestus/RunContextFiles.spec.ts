@@ -140,6 +140,34 @@ describe('a builder\'s context', () => {
     })).toBe('ticket-held');
   });
 
+  test('is held while the board holds the ticket\'s record as unusable, whatever its step reads', async () => {
+    const { ticketArtifacts } = await worldOf();
+    const { board } = boardWithAppliedVersions([pipelineVersionFixture()], {
+      tickets:              [ticketFixture({ id: TICKET_ID, status: 'draft', pipelineVersion: 1 })],
+      ticketRecordReadings: new Map([[TICKET_ID, { verdict: 'damaged', problem: { code: 'seal-differs' } }]]),
+    });
+    const specAgent = { ...BUILDER_JOB, kind: 'document-agent', role: 'spec-agent' } as unknown as Job;
+
+    expect(await RunContextFiles.runContextOf({
+      board, job: specAgent, ticketArtifacts, trackerDataFolder: scratchFolder()
+    })).toBe('ticket-held');
+  });
+
+  test('a launch tried again gives the run its copies anew', async () => {
+    const { board, ticketArtifacts } = await worldOf();
+    const trackerDataFolder = scratchFolder();
+    await RunContextFiles.runContextOf({
+      board, job: BUILDER_JOB, ticketArtifacts, trackerDataFolder
+    });
+
+    const context = await RunContextFiles.runContextOf({
+      board, job: BUILDER_JOB, ticketArtifacts, trackerDataFolder
+    });
+
+    if (context === 'ticket-held') throw new Error('the ticket is not held');
+    expect([context.readCopies.map((copy) => copy.fileName), context.notCopied]).toEqual([['sketch.png'], []]);
+  });
+
   test('a job of no step reads nothing', async () => {
     const { board, ticketArtifacts } = await worldOf();
     const assistant = { ...BUILDER_JOB, kind: 'assistant', role: 'assistant' } as unknown as Job;
