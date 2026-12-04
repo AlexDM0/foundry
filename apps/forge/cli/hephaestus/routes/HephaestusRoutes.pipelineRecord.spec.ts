@@ -103,7 +103,7 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
 
   test('versions forge cannot read answer their verdict at every route, a number they may hold among them', () => {
     const { routes } = routesWithVersionOne();
-    writePipelineVersionText(requireWorkspace(repositoryDirectory), 2, '{"formatVersion": 7, "versionNumber": "two"}\n');
+    writePipelineVersionText(requireWorkspace(repositoryDirectory), 2, '{"formatVersion": 8, "versionNumber": "two"}\n');
 
     const malformed = { status: 200, body: { readingVerdict: 'malformed', reason: expect.any(String) } };
     expect(routes.pipelineRecord({ kind: 'versions' })).toEqual(malformed);

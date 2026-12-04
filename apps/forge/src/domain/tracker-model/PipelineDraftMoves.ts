@@ -21,6 +21,7 @@ import type { PipelineProblem }          from './@types/PipelineProblem.ts';
 import type { BoardRecords }             from './BoardRecords.ts';
 import { BoardRefusal }                  from './BoardRefusal.ts';
 import { NO_IDENTIFIERS_ISSUED }         from './constants/PipelineDefaults.ts';
+import { HookRulesUtil }                 from './utils/HookRulesUtil.ts';
 import { PipelineDefinitionEditUtil }    from './utils/PipelineDefinitionEditUtil.ts';
 import { PipelineDefinitionUtil }        from './utils/PipelineDefinitionUtil.ts';
 
@@ -191,7 +192,8 @@ export class PipelineDraftMoves {
       by: 'user', through: 'command-line', revision: null, edits
     };
     const draftWasStored = this.draftIsStored();
-    const edited = this.editedDraftOf(request, problemOf, at, { besideAnOpenSetup: true });
+    // A verb applies the whole draft, so the hooks it holds meet what "Update pipeline" refuses of them.
+    const edited = this.editedDraftOf(request, (definition) => problemOf(definition) ?? HookRulesUtil.updateProblemOf(definition), at, { besideAnOpenSetup: true });
     const applied = this.appliedVersion();
     // A stale base is refused before the no-change shortcut, which compares with the base and would drop the draft for nothing.
     if (edited.draft.baseVersionNumber !== (applied?.versionNumber ?? null)) {

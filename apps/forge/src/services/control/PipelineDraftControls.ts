@@ -3,12 +3,22 @@
  * and the rollback. A body is untrusted JSON, so each edit is read into its closed shape before the Board is touched, and the edited
  * definition is checked as the store would read it back.
  */
-import { DraftEditPayloadSchemas }                                       from '../../adapters/pipeline-setup/DraftEditPayloadSchemas.ts';
-import type { Logged, PipelineDraftChanged, PipelineVersionApplied }     from '../../domain/tracker-model/@types/BoardChanges.ts';
-import type { AppliedThrough, PipelineDraftRecord }                      from '../../domain/tracker-model/@types/Pipeline.ts';
+import { DraftEditPayloadSchemas }                                   from '../../adapters/pipeline-setup/DraftEditPayloadSchemas.ts';
+import type { Logged, PipelineDraftChanged, PipelineVersionApplied } from '../../domain/tracker-model/@types/BoardChanges.ts';
+import type {
+  AppliedThrough,
+  HookId,
+  PipelineDefinition,
+  PipelineDraftRecord
+} from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { DraftEdit, PipelineDraftEditRequest }                      from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
+import type { PipelineProblem }                                          from '../../domain/tracker-model/@types/PipelineProblem.ts';
+import type { DefinitionProblemOf }                                      from '../../domain/tracker-model/PipelineDraftMoves.ts';
+import { HookRulesUtil }                                                 from '../../domain/tracker-model/utils/HookRulesUtil.ts';
+import { PipelineDefinitionUtil }                                        from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import type { ControlCommandKind, ControlCommandOf as CommandOf }        from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                                           from '../../shared/@types/ControlContext.ts';
+import { BOARD_DOCUMENTS_FOLDER }                                        from '../../shared/constants/BoardDocuments.ts';
 import type { BoardTransaction }                                         from '../tracker/BoardTransaction.ts';
 import { refuseMalformedSetupCommand }                                   from './PipelineSetupControls.ts';
 import { definitionProblemOf, requireReadablePipeline, updateProblemOf } from './SettingControls.ts';
@@ -61,9 +71,31 @@ function checkDraftEdits(command: CommandOf<'pipeline-edit-check'>, change: Boar
   return { logged: [], draft: change.board.pipelineDraftAfterEdits(request, definitionProblemOf, change.at) };
 }
 
+/** An agent hook's own instructions: the board's document named by the hook's id, so a rename keeps them. */
+export function hookInstructionsPathOf(hookId: HookId): string {
+  return `${BOARD_DOCUMENTS_FOLDER}/agents/${hookId}.md`;
+}
+
+/** Each agent hook's instructions must be on the main line; a main line that cannot be read refuses, as nothing is known of them. */
+function instructionsProblemOf(definition: Readonly<PipelineDefinition>, change: BoardTransaction, context: ControlContext): PipelineProblem | null {
+  for (const placed of PipelineDefinitionUtil.placedHooksOf(definition)) {
+    if (placed.hook.workDoneBy !== 'agent') continue;
+    const documentPath = hookInstructionsPathOf(placed.hook.hookId);
+    const reading = context.mainBoardDocumentOf?.(change.workspace.rootDirectory, documentPath) ?? null;
+    if (reading?.verdict === 'read') continue;
+    return {
+      code: reading?.verdict === 'absent' ? 'has-no-instructions' : 'instructions-unreadable', field: placed.field, hookName: placed.hook.name, documentPath,
+    };
+  }
+  return null;
+}
+
 function updatePipeline(_command: CommandOf<'pipeline-update'>, change: BoardTransaction, context: ControlContext): PipelineVersionApplied {
   requireReadablePipeline(change);
-  return change.board.updatePipeline({ through: commandChannelOf(context), appliesUnchangedFirstDraft: false, problemOf: updateProblemOf }, change.at);
+  const problemOf: DefinitionProblemOf = (definition) => updateProblemOf(definition)
+    ?? HookRulesUtil.updateProblemOf(definition)
+    ?? instructionsProblemOf(definition, change, context);
+  return change.board.updatePipeline({ through: commandChannelOf(context), appliesUnchangedFirstDraft: false, problemOf }, change.at);
 }
 
 /** A draft that cannot be read is dropped too: it is its one way out. */

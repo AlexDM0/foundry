@@ -1,6 +1,7 @@
 /**
  * What User reads does not change: each reason a setup record's draft gives stays the sentence its frozen table holds. A row with a
- * `record` is of the pipeline record, a stored definition or the board settings, whose rows were added when that record was.
+ * `record` is of the pipeline record, a stored definition or the board settings, whose rows were added when that record was,
+ * and those of its hooks when hooks were.
  */
 import { expect, test } from 'bun:test';
 

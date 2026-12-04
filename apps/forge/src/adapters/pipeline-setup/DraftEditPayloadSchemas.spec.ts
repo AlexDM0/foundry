@@ -18,6 +18,32 @@ const PREPARE_STEP_FIELDS = {
   name: 'Example install', folder: '/', command: 'bun install', network: { kind: 'does-not-reach' }
 } as const;
 
+const AGENT_HOOK_FIELDS = {
+  name:         'Architecture check',
+  workDoneBy:   'agent',
+  model:        'sonnet',
+  effort:       'medium',
+  context:      [{ kind: 'delivered-file', fileName: 'plan.md' }, { kind: 'constitution' }],
+  codeAccess:   'snapshot',
+  delivers:     [{ fileName: 'architecture-report.md', expects: { kind: 'exactly-one' } }],
+  network:      { kind: 'does-not-reach' },
+  boundTurns:   20,
+  whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 2 },
+} as const;
+
+const SCRIPT_HOOK_FIELDS = {
+  name:         'Post to #storefront',
+  workDoneBy:   'script',
+  command:      'bun scripts/post-to-slack.ts',
+  reads:        [],
+  codeAccess:   'none',
+  delivers:     [],
+  network:      { kind: 'reaches', domains: ['hooks.example.com'] },
+  boundMinutes: 1,
+  secrets:      ['EXAMPLE_WEBHOOK_URL'],
+  whenItSaysNo: { kind: 'never-blocks' },
+} as const;
+
 const ONE_EDIT_OF_EVERY_KIND: readonly DraftEdit[] = [
   { kind: 'set-ticket-route', route: 'spec-then-plan' },
   { kind: 'set-review-phase', enabled: true },
@@ -46,9 +72,22 @@ const ONE_EDIT_OF_EVERY_KIND: readonly DraftEdit[] = [
   { kind: 'remove-prepare-step', prepareStepId: 'prepare-1' },
   { kind: 'order-prepare-steps', prepareStepIds: ['prepare-2', 'prepare-1'] },
   { kind: 'set-ticket-artifact-storage', adapterId: 'files' },
+  { kind: 'add-hook', hookPoint: 'after-the-build', hook: structuredClone(AGENT_HOOK_FIELDS) as never },
+  { kind: 'save-hook', hookId: 'hook-1', hook: structuredClone(SCRIPT_HOOK_FIELDS) as never },
+  { kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-review' },
+  { kind: 'remove-hook', hookId: 'hook-1' },
 ];
 
 describe('a draft edit read from JSON', () => {
+  test('a hook that returns the work with no count sent returns it at most twice, a count sent is kept', () => {
+    const withoutCount = { kind: 'add-hook', hookPoint: 'after-the-build', hook: { ...AGENT_HOOK_FIELDS, whenItSaysNo: { kind: 'returns-the-work' } } };
+    expect(DraftEditPayloadSchemas.draftEditReadingOf(withoutCount, 0))
+      .toMatchObject({ verdict: 'read', value: { hook: { whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 2 } } } });
+    const withCount = { kind: 'add-hook', hookPoint: 'after-the-build', hook: { ...AGENT_HOOK_FIELDS, whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 5 } } };
+    expect(DraftEditPayloadSchemas.draftEditReadingOf(withCount, 0))
+      .toMatchObject({ verdict: 'read', value: { hook: { whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 5 } } } });
+  });
+
   test('every kind is sampled once', () => {
     expect(ONE_EDIT_OF_EVERY_KIND.map((edit) => edit.kind).sort()).toEqual([...DraftEditPayloadSchemas.DRAFT_EDIT_KINDS].sort());
   });
@@ -80,6 +119,15 @@ describe('a draft edit read from JSON', () => {
       { kind: 'add-prepare-step', prepareStep: { ...PREPARE_STEP_FIELDS, network: { kind: 'does-not-reach', domains: [] } } },
       'edits[0].prepareStep.network.domains',
     ],
+    ['a secret sent to an agent hook', { kind: 'add-hook', hookPoint: 'after-the-build', hook: { ...AGENT_HOOK_FIELDS, secrets: ['EXAMPLE_TOKEN'] } }, 'edits[0].hook.secrets'],
+    ['a script hook that may change the code', { kind: 'save-hook', hookId: 'hook-1', hook: { ...SCRIPT_HOOK_FIELDS, codeAccess: 'worktree' } }, 'edits[0].hook.codeAccess'],
+    ['a hook point it does not know', { kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-lunch' }, 'edits[0].toHookPoint'],
+    [
+      'a count on a hook that never blocks',
+      { kind: 'add-hook', hookPoint: 'after-the-build', hook: { ...AGENT_HOOK_FIELDS, whenItSaysNo: { kind: 'never-blocks', atMostTimes: 2 } } },
+      'edits[0].hook.whenItSaysNo.atMostTimes',
+    ],
+    ['a hook id not of its form', { kind: 'remove-hook', hookId: 'gate-1' }, 'edits[0].hookId'],
   ])('%s names its field', (_case, edit, field) => {
     expect(DraftEditPayloadSchemas.draftEditReadingOf(edit, 0)).toEqual({ verdict: 'malformed', field });
   });

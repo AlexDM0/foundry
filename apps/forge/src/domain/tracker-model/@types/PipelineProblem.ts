@@ -1,3 +1,4 @@
+import type { HookPointName }       from './HookPoint.ts';
 import type { InstructionEntry }    from './Pipeline.ts';
 import type { StoredRecordProblem } from './StoredRecordProblem.ts';
 
@@ -57,4 +58,24 @@ export type PipelineProblem =
     readonly otherRowName:    string | null;
     readonly exampleFileName: string;
   }
-  | { readonly code: 'storage-not-installed'; readonly field: string; readonly adapterId: string; readonly installedAdapterIds: readonly string[] };
+  | { readonly code: 'storage-not-installed'; readonly field: string; readonly adapterId: string; readonly installedAdapterIds: readonly string[] }
+  | FieldProblem<'secret-to-an-agent-hook'>
+  | FieldProblem<'secret-beside-code'>
+  | { readonly code: 'not-a-variable-name'; readonly field: string; readonly name: string }
+  | FieldProblem<'blocks-after-the-merge'>
+  | FieldProblem<'returns-the-work-after-the-ticket'>
+  | { readonly code: 'changes-code-at-this-hook-point'; readonly field: string; readonly hookPoint: HookPointName }
+  | { readonly code: 'reads-the-code-before-it-exists'; readonly field: string; readonly hookPoint: HookPointName }
+  | { readonly code: 'reads-what-nothing-earlier-delivers'; readonly field: string; readonly hookName: string; readonly fileName: string }
+  /** A hook that returns the work reads nothing the rows of its phase before it deliver or change, so the work returned changes nothing it reads. */
+  | { readonly code: 'returns-what-its-phase-cannot-change'; readonly field: string; readonly hookName: string }
+  | {
+    readonly code:         'moved-after-its-sign-off';
+    readonly field:        string;
+    readonly hookName:     string;
+    readonly fileName:     string;
+    readonly approvalName: string;
+  }
+  | { readonly code: 'names-no-hook'; readonly field: string; readonly hookId: string; readonly hookIds: readonly string[] }
+  | { readonly code: 'has-no-instructions'; readonly field: string; readonly hookName: string; readonly documentPath: string }
+  | { readonly code: 'instructions-unreadable'; readonly field: string; readonly hookName: string; readonly documentPath: string };

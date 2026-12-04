@@ -19,6 +19,7 @@ function controlContextWith(liveHephaestusOf: ControlContext['liveHephaestusOf']
   return Object.freeze<ControlContext>({
     setupMessageWordingOf:   (message) => PipelineAgentWording.setupMessageWordingOf(message, agentAdapterOfThisProcess().promptFills),
     mainConstitutionOf:      (rootDirectory: string) => InstructionFiles.mainConstitutionOf(rootDirectory, mainLineOf(rootDirectory)),
+    mainBoardDocumentOf:     (rootDirectory: string, documentPath: string) => InstructionFiles.mainConstitutionOf(rootDirectory, mainLineOf(rootDirectory), documentPath),
     liveHephaestusOf,
     offeredBillingModesOf:   (vendor: string) => AgentBillingUtil.offeredModesOf(agentAdapter, vendor),
     trackMergeTicketWording: TRACK_MERGE_TICKET_WORDS,

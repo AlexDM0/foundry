@@ -1,19 +1,30 @@
 /**
  * What a pipeline definition means beside its fields: the default a new board starts from, the gate step and gates of each gate phase,
- * the hash that says whether a green still holds, whether two definitions are the same pipeline, and the next identifier forge issues.
+ * the hash that says whether a green still holds, whether two definitions are the same pipeline, the next identifier forge issues, a new
+ * hook's fields, and where each hook of a definition stands.
  */
 import type { GatePhase, GateRunStamp } from '../@types/GatePhase.ts';
+import type { HookPointName }           from '../@types/HookPoint.ts';
 import type {
   AgentStep,
+  ContextEntry,
+  DeliversEntry,
   GateDefinition,
   GateStep,
+  Hook,
+  HookId,
+  HookPointLists,
+  HookWorkDoneBy,
   IdentifierOfCounter,
   IssuedIdentifiers,
   NetworkReach,
   PipelineDefinition,
   PrepareStep,
-  SwitchableApprovalStep
+  SwitchableApprovalStep,
+  WhenItSaysNo
 } from '../@types/Pipeline.ts';
+import type { HookFields }        from '../@types/PipelineDraftEdit.ts';
+import { HOOK_POINT_NAMES }       from '../constants/HookPointVocabulary.ts';
 import {
   type AgentStepKey,
   DEFAULT_AGENT_PAIR_OF_STEP,
@@ -22,7 +33,10 @@ import {
   DEFAULT_RE_REVIEW_THRESHOLD_LINES,
   DEFAULT_STEP_NAME_OF_STEP,
   DEFAULT_TICKET_ARTIFACT_STORAGE_ID,
-  DEFAULT_TICKET_ROUTE
+  DEFAULT_TICKET_ROUTE,
+  NEW_AGENT_HOOK_BOUND_TURNS,
+  NEW_AGENT_HOOK_PAIR,
+  NEW_SCRIPT_HOOK_BOUND_MINUTES
 } from '../constants/PipelineDefaults.ts';
 import { TicketBodyHashUtil } from './TicketBodyHashUtil.ts';
 
@@ -41,6 +55,26 @@ function switchedOnApprovalOf(stepKey: SwitchableApprovalKey): SwitchableApprova
 
 function emptyGateStepOf(stepKey: 'build-gates' | 'review-gates'): GateStep {
   return { name: DEFAULT_STEP_NAME_OF_STEP[stepKey], placedGateIds: [] };
+}
+
+/** A hook of a definition with the hook point it stands at, its place in that list, and the path of its record in a stored definition. */
+export interface PlacedHook {
+  hook:      Hook;
+  hookPoint: HookPointName;
+  index:     number;
+  field:     string;
+}
+
+function emptyHookPointsOf(): HookPointLists {
+  return {
+    'after-the-spec-or-ticket-step': [],
+    'after-the-plan':                [],
+    'after-the-ticket':              [],
+    'after-the-build':               [],
+    'after-the-review':              [],
+    'after-approve-the-code':        [],
+    'after-the-merge':               [],
+  };
 }
 
 /** Today's pipeline: a single ticket approved by User, no review, the Airlock alone approves the merge, no gate and no prepare step. */
@@ -71,10 +105,52 @@ function defaultDefinitionOf(): PipelineDefinition {
         reReviewAfterConflictThresholdLines: DEFAULT_RE_REVIEW_THRESHOLD_LINES,
       },
     },
+    hookPoints:            emptyHookPointsOf(),
     gates:                 [],
     prepareSteps:          [],
     ticketArtifactStorage: { adapterId: DEFAULT_TICKET_ARTIFACT_STORAGE_ID },
   };
+}
+
+/** A new hook as its dialog starts it: no code, nothing read or delivered, no network, never blocks, and the bound of its kind of work. */
+function newHookFieldsOf(workDoneBy: HookWorkDoneBy, name: string): HookFields {
+  if (workDoneBy === 'agent') {
+    return {
+      name,
+      workDoneBy,
+      ...NEW_AGENT_HOOK_PAIR,
+      context:      [],
+      codeAccess:   'none',
+      delivers:     [],
+      network:      { kind: 'does-not-reach' },
+      boundTurns:   NEW_AGENT_HOOK_BOUND_TURNS,
+      whenItSaysNo: { kind: 'never-blocks' },
+    };
+  }
+  return {
+    name,
+    workDoneBy,
+    command:      '',
+    reads:        [],
+    codeAccess:   'none',
+    delivers:     [],
+    network:      { kind: 'does-not-reach' },
+    boundMinutes: NEW_SCRIPT_HOOK_BOUND_MINUTES,
+    secrets:      [],
+    whenItSaysNo: { kind: 'never-blocks' },
+  };
+}
+
+/** Every hook of the definition in run order of its hook points, each list in its own order. */
+function placedHooksOf(definition: Readonly<PipelineDefinition>, pathPrefix = 'definition'): PlacedHook[] {
+  return HOOK_POINT_NAMES.flatMap((hookPoint) => definition.hookPoints[hookPoint].map((hook, index): PlacedHook => ({
+    hook, hookPoint, index, field: `${pathPrefix}.hookPoints.${hookPoint}[${index}]`,
+  })));
+}
+
+/** The hook of that id where the definition holds it; `null` for an id it does not hold. */
+function placedHookOf(definition: Readonly<PipelineDefinition>, hookId: HookId): PlacedHook | null {
+  return placedHooksOf(definition).find((placed) => placed.hook.hookId === hookId) ?? null;
 }
 
 /** Build gates, Review gates and Airlock merge run the gates of the build, review and merge phase. */
@@ -137,7 +213,40 @@ function canonicalAgentStepOf(step: Readonly<AgentStep>): object {
     name:     step.name,
     model:    step.model,
     effort:   step.effort,
-    delivers: step.delivers.map((entry) => ({ fileName: entry.fileName, expects: { kind: entry.expects.kind, atMost: 'atMost' in entry.expects ? entry.expects.atMost : null } })),
+    delivers: canonicalDeliversOf(step.delivers),
+  };
+}
+
+function canonicalEntriesOf(entries: readonly ContextEntry[]): object[] {
+  return entries.map((entry) => (entry.kind === 'delivered-file' ? { kind: entry.kind, fileName: entry.fileName } : { kind: entry.kind }));
+}
+
+function canonicalDeliversOf(delivers: readonly DeliversEntry[]): object[] {
+  return delivers.map((entry) => ({ fileName: entry.fileName, expects: { kind: entry.expects.kind, atMost: 'atMost' in entry.expects ? entry.expects.atMost : null } }));
+}
+
+function canonicalWhenItSaysNoOf(whenItSaysNo: Readonly<WhenItSaysNo>): object {
+  return { kind: whenItSaysNo.kind, atMostTimes: whenItSaysNo.kind === 'returns-the-work' ? whenItSaysNo.atMostTimes : null };
+}
+
+function canonicalHookOf(hook: Readonly<Hook>): object {
+  const shared = {
+    hookId:       hook.hookId,
+    name:         hook.name,
+    workDoneBy:   hook.workDoneBy,
+    codeAccess:   hook.codeAccess,
+    delivers:     canonicalDeliversOf(hook.delivers),
+    network:      networkDomainsOf(hook.network),
+    reaches:      hook.network.kind === 'reaches',
+    whenItSaysNo: canonicalWhenItSaysNoOf(hook.whenItSaysNo),
+  };
+  if (hook.workDoneBy === 'agent') {
+    return {
+      ...shared, model: hook.model, effort: hook.effort, context: canonicalEntriesOf(hook.context), boundTurns: hook.boundTurns
+    };
+  }
+  return {
+    ...shared, command: hook.command, reads: canonicalEntriesOf(hook.reads), boundMinutes: hook.boundMinutes, secrets: hook.secrets
   };
 }
 
@@ -172,6 +281,7 @@ function canonicalDefinitionOf(definition: Readonly<PipelineDefinition>): string
       codeApproval: { name: mergePhase.codeApproval.name },
       airlockMerge: { ...canonicalGateStepOf(mergePhase.airlockMerge), reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines },
     },
+    hookPoints:   HOOK_POINT_NAMES.map((hookPoint) => definition.hookPoints[hookPoint].map(canonicalHookOf)),
     gates:        definition.gates.map((gate) => ({ gateId: gate.gateId, ...canonicalGateOf(gate) })),
     prepareSteps: definition.prepareSteps.map((step) => ({
       prepareStepId: step.prepareStepId,
@@ -222,7 +332,10 @@ export const PipelineDefinitionUtil = Object.freeze({
   gateStepOfPhase,
   gatesOfPhase,
   identifierFormOf,
+  newHookFieldsOf,
   nextIdentifierOf,
   numberOfIdentifier,
   phaseHashOf,
+  placedHookOf,
+  placedHooksOf,
 });

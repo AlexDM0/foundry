@@ -70,7 +70,8 @@ describe('an older draft', () => {
     ['no format version', { formatVersion: undefined }],
     ['a definition of the format of pipeline.json', { definitionFormatVersion: 5 }],
     ['a definition of the format before Delivers', { definitionFormatVersion: 6 }],
-    ['a definition of a later format', { definitionFormatVersion: 8 }],
+    ['a definition of the format before hooks', { definitionFormatVersion: 7 }],
+    ['a definition of a later format', { definitionFormatVersion: 9 }],
     ['no definition format', { definitionFormatVersion: undefined }],
   ])('%s is older', (_case, overrides) => {
     expect(readingOfText(storedText(overrides))).toMatchObject({ verdict: 'older' });
