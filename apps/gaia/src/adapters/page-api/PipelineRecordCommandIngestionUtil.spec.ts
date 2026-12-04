@@ -1,7 +1,7 @@
 /**
  * The page's commands of the pipeline's one draft, read in, against their own contract: each kind's example body fits its shape and each edit
- * kind refuses a field of the wrong type; a checked body maps key by key into Gaia's command; an edit naming a gate or prepare step id the
- * forge never issues maps to nothing.
+ * kind refuses a field of the wrong type; a checked body maps key by key into Gaia's command, a hook's by its kind of work; an edit naming
+ * a gate, prepare step or hook id the forge never issues maps to nothing.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -78,10 +78,22 @@ describe('commandIn', () => {
       wireEditOf({ kind: 'remove-gate', gateId: 'gate-one' }),
       wireEditOf({ kind: 'remove-prepare-step', prepareStepId: 'install' }),
       wireEditOf({ kind: 'order-prepare-steps', prepareStepIds: ['prepare-1', 'prepare-'] }),
+      wireEditOf({ kind: 'remove-hook', hookId: 'gate-1' }),
+      wireEditOf({ kind: 'move-hook', hookId: 'hook-', toHookPoint: 'after-the-build' }),
     ];
     for (const edit of unissuedIdentifierEdits) {
       expect(commandIn(editCommandDocumentOf([{ kind: 'set-review-phase', enabled: true }, edit]))).toBeNull();
     }
     expect(commandIn(editCommandDocumentOf([{ kind: 'remove-gate', gateId: 'gate-12' }]))).not.toBeNull();
+    expect(commandIn(editCommandDocumentOf([{ kind: 'remove-hook', hookId: 'hook-12' }]))).not.toBeNull();
+  });
+
+  test('carries an agent hook\'s keys and no secret, which only a script hook holds', () => {
+    const agentHook = EXAMPLE_PIPELINE_DRAFT_EDITS.find((edit) => edit.kind === 'add-hook');
+    if (agentHook?.kind !== 'add-hook') throw new Error('The examples hold no added hook.');
+    const withASecret = wireEditOf({ ...agentHook, hook: { ...agentHook.hook, secrets: ['EXAMPLE_TOKEN'] } });
+
+    expect(DocumentShapeUtil.invalidKeysOf(editCommandOf([withASecret]), shapes['pipeline-edit'])).toEqual([]);
+    expect(commandIn(editCommandDocumentOf([withASecret]))).toStrictEqual({ kind: 'pipeline-edit', revision: 1, edits: [agentHook] });
   });
 });

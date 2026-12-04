@@ -5,9 +5,11 @@
  */
 import type { AgentEffort, AgentModel } from 'forge-contracts/BoardVocabulary';
 import type {
+  AgentHookFieldsDocument,
   AgentStepDocument,
   ApprovalStepDocument,
   BoardPipelineRecordDocument,
+  ContextEntryDocument,
   DeliversEntryDocument,
   DraftChangeDocument,
   DraftEditDocument,
@@ -15,6 +17,12 @@ import type {
   GateDefinitionDocument,
   GateFieldsDocument,
   GateStepDocument,
+  HookDocument,
+  HookFieldsDocument,
+  HookPointListsDocument,
+  HookPointNameDocument,
+  HookPointOffersDocument,
+  HookRulesDocument,
   NetworkReachDocument,
   PipelineDraftDocument,
   PipelineDraftReadingDocument,
@@ -28,17 +36,26 @@ import type {
   PrepareStepDefinitionDocument,
   PrepareStepFieldsDocument,
   RowReferenceDocument,
+  ScriptHookFieldsDocument,
   UnreadablePipelineRecordDocument,
+  WhenItSaysNoDocument,
 } from 'forge-contracts/PipelineRecordDocuments';
 
 import type {
+  BoardAgentHookFields,
   BoardAgentStep,
   BoardAppliedPipelineVersion,
   BoardApprovalStep,
+  BoardContextEntry,
   BoardDeliversEntry,
   BoardGateDefinition,
   BoardGateFields,
   BoardGateStep,
+  BoardHook,
+  BoardHookFields,
+  BoardHookPointLists,
+  BoardHookPointOffers,
+  BoardHookRules,
   BoardNetworkReach,
   BoardPipelineDraft,
   BoardPipelineDraftChange,
@@ -56,7 +73,9 @@ import type {
   BoardPrepareStepDefinition,
   BoardPrepareStepFields,
   BoardRowReference,
+  BoardScriptHookFields,
   BoardUnreadablePipelineRecord,
+  BoardWhenItSaysNo,
 } from '../../../shared/@types/board/BoardPipelineRecord.ts';
 import type * as Gaia                             from '../../../shared/@types/board/BoardPipelineRecord.ts';
 import type { BoardAgentEffort, BoardAgentModel } from '../../../shared/@types/board/BoardVocabulary.ts';
@@ -124,7 +143,35 @@ const DRAFT_EDIT_KIND = {
   'remove-prepare-step':         'remove-prepare-step',
   'order-prepare-steps':         'order-prepare-steps',
   'set-ticket-artifact-storage': 'set-ticket-artifact-storage',
+  'add-hook':                    'add-hook',
+  'save-hook':                   'save-hook',
+  'move-hook':                   'move-hook',
+  'remove-hook':                 'remove-hook',
 } as const satisfies BothWays<DraftEditDocument['kind'], Gaia.BoardPipelineDraftEditKind>;
+
+const HOOK_POINT_NAME = {
+  'after-the-spec-or-ticket-step': 'after-the-spec-or-ticket-step',
+  'after-the-plan':                'after-the-plan',
+  'after-the-ticket':              'after-the-ticket',
+  'after-the-build':               'after-the-build',
+  'after-the-review':              'after-the-review',
+  'after-approve-the-code':        'after-approve-the-code',
+  'after-the-merge':               'after-the-merge',
+} as const satisfies BothWays<HookPointNameDocument, Gaia.BoardHookPointName>;
+
+const AGENT_HOOK_CODE_ACCESS = {
+  none:     'none',
+  snapshot: 'snapshot',
+  worktree: 'worktree',
+} as const satisfies BothWays<AgentHookFieldsDocument['codeAccess'], Gaia.BoardAgentHookCodeAccess>;
+
+const SCRIPT_HOOK_CODE_ACCESS = { none: 'none', snapshot: 'snapshot' } as const satisfies BothWays<ScriptHookFieldsDocument['codeAccess'], Gaia.BoardScriptHookCodeAccess>;
+
+const WHEN_IT_SAYS_NO_KIND = {
+  'never-blocks':     'never-blocks',
+  'returns-the-work': 'returns-the-work',
+  'halts-for-you':    'halts-for-you',
+} as const satisfies BothWays<WhenItSaysNoDocument['kind'], BoardWhenItSaysNo['kind']>;
 
 const RECORD_COMMAND_KIND = {
   'pipeline-edit':       'pipeline-edit',
@@ -136,18 +183,20 @@ const RECORD_COMMAND_KIND = {
 
 /** Every value list of the record, by the name a shape's `oneOf` reads it under. */
 const RECORD_VOCABULARIES = {
-  agentModel:        AGENT_MODEL,
-  agentEffort:       AGENT_EFFORT,
-  ticketRoute:       TICKET_ROUTE,
-  codeApprover:      CODE_APPROVER,
-  stepKey:           STEP_KEY,
-  applicationKind:   APPLICATION_KIND,
-  appliedThrough:    APPLIED_THROUGH,
-  draftPurpose:      DRAFT_PURPOSE,
-  changeAuthor:      CHANGE_AUTHOR,
-  phaseWithASwitch:  PHASE_WITH_A_SWITCH,
-  draftEditKind:     DRAFT_EDIT_KIND,
-  recordCommandKind: RECORD_COMMAND_KIND,
+  agentModel:           AGENT_MODEL,
+  agentEffort:          AGENT_EFFORT,
+  ticketRoute:          TICKET_ROUTE,
+  codeApprover:         CODE_APPROVER,
+  stepKey:              STEP_KEY,
+  applicationKind:      APPLICATION_KIND,
+  appliedThrough:       APPLIED_THROUGH,
+  draftPurpose:         DRAFT_PURPOSE,
+  changeAuthor:         CHANGE_AUTHOR,
+  phaseWithASwitch:     PHASE_WITH_A_SWITCH,
+  draftEditKind:        DRAFT_EDIT_KIND,
+  recordCommandKind:    RECORD_COMMAND_KIND,
+  agentHookCodeAccess:  AGENT_HOOK_CODE_ACCESS,
+  scriptHookCodeAccess: SCRIPT_HOOK_CODE_ACCESS,
 } as const;
 
 export type PipelineRecordVocabularyName = keyof typeof RECORD_VOCABULARIES;
@@ -210,6 +259,86 @@ function prepareStepDefinitionOf(prepareStep: PrepareStepDefinitionDocument): Bo
   };
 }
 
+function contextEntryOf(entry: ContextEntryDocument): BoardContextEntry {
+  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
+function whenItSaysNoOf(whenItSaysNo: WhenItSaysNoDocument): BoardWhenItSaysNo {
+  return whenItSaysNo.kind === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: whenItSaysNo.atMostTimes } : { kind: WHEN_IT_SAYS_NO_KIND[whenItSaysNo.kind] };
+}
+
+function agentHookFieldsOf(hook: AgentHookFieldsDocument): BoardAgentHookFields {
+  return {
+    name:         hook.name,
+    workDoneBy:   'agent',
+    model:        AGENT_MODEL[hook.model],
+    effort:       AGENT_EFFORT[hook.effort],
+    context:      hook.context.map(contextEntryOf),
+    codeAccess:   AGENT_HOOK_CODE_ACCESS[hook.codeAccess],
+    delivers:     hook.delivers.map(deliversEntryOf),
+    network:      networkReachOf(hook.network),
+    boundTurns:   hook.boundTurns,
+    whenItSaysNo: whenItSaysNoOf(hook.whenItSaysNo),
+  };
+}
+
+function scriptHookFieldsOf(hook: ScriptHookFieldsDocument): BoardScriptHookFields {
+  return {
+    name:         hook.name,
+    workDoneBy:   'script',
+    command:      hook.command,
+    reads:        hook.reads.map(contextEntryOf),
+    codeAccess:   SCRIPT_HOOK_CODE_ACCESS[hook.codeAccess],
+    delivers:     hook.delivers.map(deliversEntryOf),
+    network:      networkReachOf(hook.network),
+    boundMinutes: hook.boundMinutes,
+    secrets:      hook.secrets,
+    whenItSaysNo: whenItSaysNoOf(hook.whenItSaysNo),
+  };
+}
+
+function hookOf(hook: HookDocument): BoardHook {
+  return hook.workDoneBy === 'agent' ? { hookId: hook.hookId, ...agentHookFieldsOf(hook) } : { hookId: hook.hookId, ...scriptHookFieldsOf(hook) };
+}
+
+function hookPointsOf(hookPoints: HookPointListsDocument): BoardHookPointLists {
+  return {
+    'after-the-spec-or-ticket-step': hookPoints['after-the-spec-or-ticket-step'].map(hookOf),
+    'after-the-plan':                hookPoints['after-the-plan'].map(hookOf),
+    'after-the-ticket':              hookPoints['after-the-ticket'].map(hookOf),
+    'after-the-build':               hookPoints['after-the-build'].map(hookOf),
+    'after-the-review':              hookPoints['after-the-review'].map(hookOf),
+    'after-approve-the-code':        hookPoints['after-approve-the-code'].map(hookOf),
+    'after-the-merge':               hookPoints['after-the-merge'].map(hookOf),
+  };
+}
+
+function hookPointOffersOf(offers: HookPointOffersDocument): BoardHookPointOffers {
+  return {
+    readsTheCode: offers.readsTheCode, changesTheCode: offers.changesTheCode, returnsTheWork: offers.returnsTheWork, haltsForYou: offers.haltsForYou,
+  };
+}
+
+function hookRulesOf(rules: HookRulesDocument): BoardHookRules {
+  const { offersAtHookPoint } = rules;
+  const { name: _agentHookName, ...newAgentHook } = agentHookFieldsOf({ ...rules.newAgentHook, name: '' });
+  const { name: _scriptHookName, ...newScriptHook } = scriptHookFieldsOf({ ...rules.newScriptHook, name: '' });
+  return {
+    newAgentHook,
+    newScriptHook,
+    returnCount:       rules.returnCount,
+    offersAtHookPoint: {
+      'after-the-spec-or-ticket-step': hookPointOffersOf(offersAtHookPoint['after-the-spec-or-ticket-step']),
+      'after-the-plan':                hookPointOffersOf(offersAtHookPoint['after-the-plan']),
+      'after-the-ticket':              hookPointOffersOf(offersAtHookPoint['after-the-ticket']),
+      'after-the-build':               hookPointOffersOf(offersAtHookPoint['after-the-build']),
+      'after-the-review':              hookPointOffersOf(offersAtHookPoint['after-the-review']),
+      'after-approve-the-code':        hookPointOffersOf(offersAtHookPoint['after-approve-the-code']),
+      'after-the-merge':               hookPointOffersOf(offersAtHookPoint['after-the-merge']),
+    },
+  };
+}
+
 function definitionOf(definition: PipelineRecordDefinitionDocument): BoardPipelineRecordDefinition {
   const {
     ticketPhase, buildPhase, reviewPhase, mergePhase
@@ -236,6 +365,7 @@ function definitionOf(definition: PipelineRecordDefinitionDocument): BoardPipeli
       codeApproval: approvalStepOf(mergePhase.codeApproval),
       airlockMerge: { ...gateStepOf(mergePhase.airlockMerge), reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines },
     },
+    hookPoints:            hookPointsOf(definition.hookPoints),
     gates:                 definition.gates.map(gateDefinitionOf),
     prepareSteps:          definition.prepareSteps.map(prepareStepDefinitionOf),
     ticketArtifactStorage: { adapterId: definition.ticketArtifactStorage.adapterId },
@@ -279,6 +409,8 @@ function rowReferenceOf(row: RowReferenceDocument): BoardRowReference {
   switch (row.kind) {
     case 'step':
       return { kind: 'step', stepKey: STEP_KEY[row.stepKey] };
+    case 'hook':
+      return { kind: 'hook', hookId: row.hookId };
     case 'gate':
       return { kind: 'gate', gateId: row.gateId };
     case 'prepare-step':
@@ -354,7 +486,7 @@ function draftStandingOf(draft: BoardPipelineRecordDocument['draft']): BoardPipe
 }
 
 function boardRecordOf(document: BoardPipelineRecordDocument): BoardPipelineRecord {
-  return { appliedVersion: appliedVersionOf(document.appliedVersion), draft: draftStandingOf(document.draft) };
+  return { appliedVersion: appliedVersionOf(document.appliedVersion), draft: draftStandingOf(document.draft), hookRules: hookRulesOf(document.hookRules) };
 }
 
 function refusalPlaceOf(place: PipelineDraftRefusalPlaceDocument): BoardPipelineDraftRefusalPlace {
@@ -397,6 +529,40 @@ function gateFieldsOut(gate: BoardGateFields): GateFieldsDocument {
 function prepareStepFieldsOut(prepareStep: BoardPrepareStepFields): PrepareStepFieldsDocument {
   return {
     name: prepareStep.name, folder: prepareStep.folder, command: prepareStep.command, network: networkReachOut(prepareStep.network)
+  };
+}
+
+function contextEntryOut(entry: BoardContextEntry): ContextEntryDocument {
+  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
+function whenItSaysNoOut(whenItSaysNo: BoardWhenItSaysNo): WhenItSaysNoDocument {
+  return whenItSaysNo.kind === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: whenItSaysNo.atMostTimes } : { kind: WHEN_IT_SAYS_NO_KIND[whenItSaysNo.kind] };
+}
+
+function hookFieldsOut(hook: BoardHookFields): HookFieldsDocument {
+  const shared = {
+    name: hook.name, delivers: hook.delivers.map(deliversEntryOut), network: networkReachOut(hook.network), whenItSaysNo: whenItSaysNoOut(hook.whenItSaysNo),
+  };
+  if (hook.workDoneBy === 'agent') {
+    return {
+      ...shared,
+      workDoneBy: 'agent',
+      model:      AGENT_MODEL[hook.model],
+      effort:     AGENT_EFFORT[hook.effort],
+      context:    hook.context.map(contextEntryOut),
+      codeAccess: AGENT_HOOK_CODE_ACCESS[hook.codeAccess],
+      boundTurns: hook.boundTurns,
+    };
+  }
+  return {
+    ...shared,
+    workDoneBy:   'script',
+    command:      hook.command,
+    reads:        hook.reads.map(contextEntryOut),
+    codeAccess:   SCRIPT_HOOK_CODE_ACCESS[hook.codeAccess],
+    boundMinutes: hook.boundMinutes,
+    secrets:      hook.secrets,
   };
 }
 
@@ -453,6 +619,14 @@ function draftEditOut(edit: BoardPipelineDraftEdit): DraftEditDocument {
       return { kind: edit.kind, prepareStepIds: edit.prepareStepIds };
     case 'set-ticket-artifact-storage':
       return { kind: edit.kind, adapterId: edit.adapterId };
+    case 'add-hook':
+      return { kind: edit.kind, hookPoint: HOOK_POINT_NAME[edit.hookPoint], hook: hookFieldsOut(edit.hook) };
+    case 'save-hook':
+      return { kind: edit.kind, hookId: edit.hookId, hook: hookFieldsOut(edit.hook) };
+    case 'move-hook':
+      return { kind: edit.kind, hookId: edit.hookId, toHookPoint: HOOK_POINT_NAME[edit.toHookPoint] };
+    case 'remove-hook':
+      return { kind: edit.kind, hookId: edit.hookId };
   }
 }
 

@@ -74,9 +74,10 @@ import {
   examplePageTicketFacts,
   exampleTicket
 } from './BoardStateFixture.ts';
-import { fakeControls, type FakeControls } from './FakeControls.ts';
-import { onBoard }                         from './OnBoard.ts';
-import { ARTIFACT_STORAGES_FIXTURE }       from './TicketArtifactsFixture.ts';
+import { fakeControls, type FakeControls }                from './FakeControls.ts';
+import { EXAMPLE_HOOK_RULES, NO_HOOKS_AT_ANY_HOOK_POINT } from './HookRulesFixture.ts';
+import { onBoard }                                        from './OnBoard.ts';
+import { ARTIFACT_STORAGES_FIXTURE }                      from './TicketArtifactsFixture.ts';
 
 export type PipelineFixtureName =
   | 'A0'
@@ -803,7 +804,7 @@ const MINIMAL_APPLIED_PIPELINE: BoardAppliedPipelineDocument = {
 /** The pipeline facts of a board with no pipeline, no setup and no flow, unless the changes say otherwise. */
 function pipelineFactsOf(changes: Partial<BoardPipelineFactsDocument>): BoardPipelineFactsDocument {
   return {
-    record:         { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' } },
+    record:         { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, hookRules: EXAMPLE_HOOK_RULES },
     applied:        { readingVerdict: 'absent' },
     setup:          null,
     flow:           null,
@@ -910,6 +911,7 @@ export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefi
       codeApproval: { name: 'Approve the code' },
       airlockMerge: { name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-3', 'gate-4'], reReviewAfterConflictThresholdLines: RECORD_THRESHOLD_LINES },
     },
+    hookPoints:   NO_HOOKS_AT_ANY_HOOK_POINT,
     gates:        RECORD_GATES,
     prepareSteps: [{
       prepareStepId: 'prepare-1', name: 'install', folder: null, command: 'bun install', network: { kind: 'does-not-reach' },
@@ -1091,6 +1093,8 @@ export async function renderViewMode(
 
 const DRAWN_DRAFT_CHANGE_COUNT = 4;
 
+const UNREADABLE_VERSION_THREE = { readingVerdict: 'malformed', reason: 'versions/3.json: gates[1] has no command' } as const;
+
 function pipelineRecordOf(version: BoardPipelineVersionDocument, draftChangeCount: number): BoardPipelineRecordDocument {
   return {
     appliedVersion: { readingVerdict: 'readable', version },
@@ -1102,6 +1106,7 @@ function pipelineRecordOf(version: BoardPipelineVersionDocument, draftChangeCoun
           purpose: 'edit', baseVersionNumber: version.versionNumber, revision: draftChangeCount, changeCount: draftChangeCount, differs: true,
         },
       },
+    hookRules: EXAMPLE_HOOK_RULES,
   };
 }
 
@@ -1556,7 +1561,7 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
     }),
   }, 0),
   'view-mode-unreadable': () => pipelineBoardState({
-    record:  { appliedVersion: { readingVerdict: 'malformed', reason: 'versions/3.json: gates[1] has no command' }, draft: { readingVerdict: 'absent' } },
+    record:  { appliedVersion: UNREADABLE_VERSION_THREE, draft: { readingVerdict: 'absent' }, hookRules: EXAMPLE_HOOK_RULES },
     applied: APPLIED_PIPELINE,
   }),
   'view-mode-after-setup': () => boardJustAppliedAt(JUST_APPLIED_AT),

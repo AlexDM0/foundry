@@ -99,9 +99,9 @@ export const TICKET_DOCUMENTS_SITUATIONS = [
 export type TicketDocumentsSituation = typeof TICKET_DOCUMENTS_SITUATIONS[number];
 
 /**
- * Example Catalogue's pipeline record, one recording per endpoint of it: its versions, none and then three, the last a rollback applied
- * through the API; one version, and a number with no version; and its draft, none, opened by an edit with its changes, checked, refused at a
- * gate's row, applied by Update, discarded, a rollback refused beside it and one that discards it.
+ * Example Catalogue's pipeline record, one recording per endpoint: its versions, none and then three, the last a rollback through the API;
+ * one version, and a number with none; its draft, none, opened by an edit, checked, refused at a gate's row, a hook added and one refused at
+ * its row, applied by Update, discarded, a rollback refused beside it and one that discards it.
  */
 export const PIPELINE_RECORD_SITUATIONS = [
   'pipeline-versions-absent',
@@ -112,6 +112,8 @@ export const PIPELINE_RECORD_SITUATIONS = [
   'pipeline-draft-edited',
   'pipeline-draft-checked',
   'pipeline-draft-refused',
+  'pipeline-draft-hook-added',
+  'pipeline-draft-hook-refused',
   'pipeline-draft-updated',
   'pipeline-draft-discarded',
   'pipeline-rollback-refused',

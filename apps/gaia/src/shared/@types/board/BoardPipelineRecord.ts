@@ -1,6 +1,7 @@
 /**
- * A forge's pipeline record as Gaia holds it: the definition a version and the draft hold, the applied versions, the one draft with its count
- * of changes, the typed edits and commands of that draft, and where a refused edit falls. Values only: a view words every step key and kind.
+ * A forge's pipeline record as Gaia holds it: the definition a version and the draft hold with each hook point's hooks, the applied versions,
+ * the one draft with its count of changes, the rules of a new hook, the typed edits and commands of that draft, and where a refused edit
+ * falls. Values only: a view words every step key and kind.
  */
 import type { BoardAgentEffort, BoardAgentModel } from './BoardVocabulary.ts';
 
@@ -12,6 +13,19 @@ export type BoardCodeApprover = 'you-approve-the-code' | 'airlock-only';
 export type BoardGateId = `gate-${number}`;
 
 export type BoardPrepareStepId = `prepare-${number}`;
+
+/** Issued by the forge and never given to a second hook; it names the hook's instructions, so a rename keeps them. */
+export type BoardHookId = `hook-${number}`;
+
+/** The seven places between the pipeline's rows where hooks run, in run order. */
+export type BoardHookPointName =
+  | 'after-the-spec-or-ticket-step'
+  | 'after-the-plan'
+  | 'after-the-ticket'
+  | 'after-the-build'
+  | 'after-the-review'
+  | 'after-approve-the-code'
+  | 'after-the-merge';
 
 /** Each step of the pipeline by a key no rename moves. */
 export type BoardStepKey =
@@ -125,12 +139,79 @@ export interface BoardPrepareStepDefinition {
   readonly network:       BoardNetworkReach;
 }
 
+/** One entry of an agent hook's Context or a script hook's Reads: a file an earlier row delivers, by the exact text of its entry. */
+export type BoardContextEntry = { readonly kind: 'delivered-file'; readonly fileName: string } | { readonly kind: 'constitution' };
+
+/** What a hook gets of the code: none, a snapshot of the commit handed over, or, for an agent hook, the ticket's worktree. */
+export type BoardAgentHookCodeAccess = 'none' | 'snapshot' | 'worktree';
+
+export type BoardScriptHookCodeAccess = Exclude<BoardAgentHookCodeAccess, 'worktree'>;
+
+/** What a hook's no does; a hook that returns the work does so at most its own count. */
+export type BoardWhenItSaysNo =
+  | { readonly kind: 'never-blocks' }
+  | { readonly kind: 'returns-the-work'; readonly atMostTimes: number }
+  | { readonly kind: 'halts-for-you' };
+
+export interface BoardAgentHookFields {
+  readonly name:         string;
+  readonly workDoneBy:   'agent';
+  readonly model:        BoardAgentModel;
+  readonly effort:       BoardAgentEffort;
+  readonly context:      readonly BoardContextEntry[];
+  readonly codeAccess:   BoardAgentHookCodeAccess;
+  readonly delivers:     readonly BoardDeliversEntry[];
+  readonly network:      BoardNetworkReach;
+  readonly boundTurns:   number;
+  readonly whenItSaysNo: BoardWhenItSaysNo;
+}
+
+/** A secret is the name of a machine variable, never its value. */
+export interface BoardScriptHookFields {
+  readonly name:         string;
+  readonly workDoneBy:   'script';
+  readonly command:      string;
+  readonly reads:        readonly BoardContextEntry[];
+  readonly codeAccess:   BoardScriptHookCodeAccess;
+  readonly delivers:     readonly BoardDeliversEntry[];
+  readonly network:      BoardNetworkReach;
+  readonly boundMinutes: number;
+  readonly secrets:      readonly string[];
+  readonly whenItSaysNo: BoardWhenItSaysNo;
+}
+
+/** A hook's fields as its dialog shows them: the whole hook but the id the forge issues. */
+export type BoardHookFields = BoardAgentHookFields | BoardScriptHookFields;
+
+export type BoardHook = BoardHookFields & { readonly hookId: BoardHookId };
+
+/** Each hook point's hooks in the order they run; a hook point whose step or phase is off keeps its list. */
+export type BoardHookPointLists = { readonly [HookPoint in BoardHookPointName]: readonly BoardHook[] };
+
+/** What the forge's rules let a new hook do at one hook point. */
+export interface BoardHookPointOffers {
+  readonly readsTheCode:   boolean;
+  /** "May change the code", for an agent hook. */
+  readonly changesTheCode: boolean;
+  readonly returnsTheWork: boolean;
+  readonly haltsForYou:    boolean;
+}
+
+/** A new hook's fields as its dialog starts them, the count a new "Returns the work" starts at, and what each hook point offers. */
+export interface BoardHookRules {
+  readonly newAgentHook:      Omit<BoardAgentHookFields, 'name'>;
+  readonly newScriptHook:     Omit<BoardScriptHookFields, 'name'>;
+  readonly returnCount:       number;
+  readonly offersAtHookPoint: { readonly [HookPoint in BoardHookPointName]: BoardHookPointOffers };
+}
+
 /** The pipeline itself, as a version and the draft hold it. */
 export interface BoardPipelineRecordDefinition {
   readonly ticketPhase:           BoardTicketPhase;
   readonly buildPhase:            BoardBuildPhase;
   readonly reviewPhase:           BoardReviewPhase;
   readonly mergePhase:            BoardMergePhase;
+  readonly hookPoints:            BoardHookPointLists;
   readonly gates:                 readonly BoardGateDefinition[];
   /** In run order. */
   readonly prepareSteps:          readonly BoardPrepareStepDefinition[];
@@ -172,6 +253,7 @@ export type BoardPhaseWithASwitch = 'ticket' | 'review' | 'merge';
 
 export type BoardRowReference =
   | { readonly kind: 'step'; readonly stepKey: BoardStepKey }
+  | { readonly kind: 'hook'; readonly hookId: BoardHookId }
   | { readonly kind: 'gate'; readonly gateId: BoardGateId }
   | { readonly kind: 'prepare-step'; readonly prepareStepId: BoardPrepareStepId }
   | { readonly kind: 'phase'; readonly phase: BoardPhaseWithASwitch };
@@ -230,10 +312,11 @@ export type BoardPipelineDraftStanding =
   | { readonly readingVerdict: 'readable'; readonly draft: BoardPipelineDraftSummary }
   | BoardUnreadablePipelineRecord;
 
-/** The board's part of the record: the applied version with its definition, and where the draft stands. */
+/** The board's part of the record: the applied version with its definition, where the draft stands, and the rules of a new hook. */
 export interface BoardPipelineRecord {
   readonly appliedVersion: BoardAppliedPipelineVersion;
   readonly draft:          BoardPipelineDraftStanding;
+  readonly hookRules:      BoardHookRules;
 }
 
 export type BoardGateFields = Omit<BoardGateDefinition, 'gateId' | 'forgeOnly'>;
@@ -276,7 +359,15 @@ export type BoardPipelineDraftEdit =
   /** Every prepare step's id in the new order. */
   | { readonly kind: 'order-prepare-steps'; readonly prepareStepIds: readonly BoardPrepareStepId[] }
   /** "Stored in": tickets filed after the version that holds it use it. */
-  | { readonly kind: 'set-ticket-artifact-storage'; readonly adapterId: string };
+  | { readonly kind: 'set-ticket-artifact-storage'; readonly adapterId: string }
+  /** A new hook, appended to the hook point's list under the next id the forge issues. */
+  | { readonly kind: 'add-hook'; readonly hookPoint: BoardHookPointName; readonly hook: BoardHookFields }
+  /** The whole hook; its kind of work may change. */
+  | { readonly kind: 'save-hook'; readonly hookId: BoardHookId; readonly hook: BoardHookFields }
+  /** Placed last at the hook point. */
+  | { readonly kind: 'move-hook'; readonly hookId: BoardHookId; readonly toHookPoint: BoardHookPointName }
+  /** Its instructions stay on the forge's main line. */
+  | { readonly kind: 'remove-hook'; readonly hookId: BoardHookId };
 
 export type BoardPipelineDraftEditKind = BoardPipelineDraftEdit['kind'];
 

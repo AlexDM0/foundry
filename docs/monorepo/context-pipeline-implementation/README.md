@@ -290,7 +290,16 @@ D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
   not run (`gatesNotRun`), and Customs V15 asks claims for the next gate step only. `INSTALL_VERSION` 55 with both
   frozen tables and the install recording retaken. Took `lines/4-C-to-4-E.md`; `lines/3-B-to-4-E.md` is 4.H's by the
   cut. Lines to 4.H and 9.B (`lines/4-E-to-4-H.md`, `lines/4-E-unowned.md`); readings in `run-readings.md`, "4.E".
-- 4.F Contract and Gaia's server, hooks in the record: open; waits for 4.A.
+- 4.F Contract and Gaia's server, hooks in the record: built on `claude/forge-context-pipeline-eb2941-4-F`, cut from
+  S4-A. Each hook point's hooks in a definition, a change's hook rows, the edits `add-hook`, `save-hook`, `move-hook` and
+  `remove-hook` relayed as `pipeline-edit` commands, a refused hook edit placed at the hook's row and field, and the
+  board's `pipelineRecord.hookRules` (a new hook's fields and what each hook point offers, judged by forge's own rules),
+  in the contract and forge's mappers, and Gaia's ingestion, relay and page types. Forge 6.2, Gaia 4.10, contracts
+  6.2.0; Gaia's forge recordings retaken from this checkout at 6.2, `hephaestus-fetch-pipeline-draft` with a hook added
+  and one refused. `bun run verify` green with no supported-forge warning. Took `lines/4-A-to-4-F.md` and items 1 and 4
+  of `lines/4-A-unowned.md`; readings in [`run-readings.md`](run-readings.md), "4.F"; lines in
+  [`lines/4-F-to-4-G.md`](lines/4-F-to-4-G.md), [`lines/4-F-to-4-I.md`](lines/4-F-to-4-I.md) and
+  [`lines/4-F-unowned.md`](lines/4-F-unowned.md).
 - 4.G Gaia, hooks in edit mode: open; waits for 4.F.
 - 4.H "May change the code": open; waits for 4.D and 4.E.
 - 4.I Contract and Gaia's server, hook runs and the wait: open; waits for 4.D and 4.F.

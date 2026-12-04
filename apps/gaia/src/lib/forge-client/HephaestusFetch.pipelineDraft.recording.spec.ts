@@ -1,7 +1,7 @@
 /**
  * The real-system spec of hephaestus-fetch against a pipeline's draft and its commands, run only by `GAIA_RECORDING_FORGE_PROGRAM=<program> bun
- * run record hephaestus-fetch-pipeline-draft`: Example Catalogue's draft, none, opened by an edit with the board after it, an edit checked, one
- * refused at a gate's row, Update, Discard, a rollback refused beside a draft with changes and one that discards it.
+ * run record hephaestus-fetch-pipeline-draft`: Example Catalogue's draft, none, opened by an edit with the board after it, checked, refused at
+ * a gate's row, a hook added and one refused at its row, Update, Discard, a rollback refused beside a draft and one that discards it.
  */
 import { readFileSync } from 'node:fs';
 import {
@@ -97,6 +97,19 @@ const UNIT_GATE = {
   definedBy:             [],
 } as const;
 
+const SCAN_SCRIPT_HOOK = {
+  name:         'Example scan',
+  workDoneBy:   'script',
+  command:      'bun run scan',
+  reads:        [],
+  codeAccess:   'snapshot',
+  delivers:     [],
+  network:      { kind: 'does-not-reach' },
+  boundMinutes: 1,
+  secrets:      [],
+  whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 2 },
+} as const;
+
 function bodyOf(answer: HephaestusAnswer): Record<string, unknown> {
   if (answer.verdict !== 'answered') throw new Error(`The forge answered ${JSON.stringify(answer)}`);
   return JSON.parse(answer.bodyText) as Record<string, unknown>;
@@ -166,6 +179,23 @@ describe('Example Catalogue\'s pipeline draft and its commands, read as the rela
   test('refuses an edit of a gate it never issued, at that gate\'s row', async () => {
     const refused = await keptCommand('pipeline-draft-refused', { kind: 'pipeline-edit', revision, edits: [{ kind: 'remove-gate', gateId: UNKNOWN_GATE_ID }] });
     expect(bodyOf(refused)).toMatchObject({ refusal: 'unknown-gate-identifier', fields: { place: { row: { kind: 'gate', gateId: UNKNOWN_GATE_ID } } } });
+  });
+
+  test('adds a script hook after the build, which the draft holds by its id with the hook\'s row in its change', async () => {
+    const addedAfterTheBuild = { kind: 'add-hook', hookPoint: 'after-the-build', hook: SCAN_SCRIPT_HOOK };
+    const added = await keptCommand('pipeline-draft-hook-added', { kind: 'pipeline-edit', revision, edits: [addedAfterTheBuild] });
+    expect(bodyOf(added)).toMatchObject({
+      outcome: 'done',
+      result:  { kind: 'pipeline-edit', draft: { definition: { hookPoints: { 'after-the-build': [{ hookId: 'hook-1', ...SCAN_SCRIPT_HOOK }] } } } },
+    });
+    revision = draftRevisionOf(added);
+    expect(bodyOf(await keptDraft('pipeline-draft-hook-added'))).toMatchObject({ draft: { changes: [{}, { rows: [{ kind: 'hook', hookId: 'hook-1' }] }] } });
+  });
+
+  test('refuses a hook that reads the code before it exists, at the hook\'s row and field', async () => {
+    const addedBeforeTheCode = { kind: 'add-hook', hookPoint: 'after-the-plan', hook: SCAN_SCRIPT_HOOK };
+    const refused = await keptCommand('pipeline-draft-hook-refused', { kind: 'pipeline-edit', revision, edits: [addedBeforeTheCode] });
+    expect(bodyOf(refused)).toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'hook', hookId: 'hook-2' }, field: 'codeAccess' } } });
   });
 
   test('applies the draft as the next version with Update', async () => {

@@ -1,10 +1,11 @@
 /**
- * The pipeline record mapped into the contract. What matters: a definition maps with equal fields and shares no array with the model;
- * the applied version is the highest stored one; an unreadable record maps to its verdict, a malformed one with forge's sentence; a
- * draft carries its count of changes and whether it differs as the Board judged it; a command's result names the draft or the version.
+ * The pipeline record mapped into the contract. What matters: a definition maps with equal fields, each hook of either kind among them, and
+ * shares no array with the model; the applied version is the highest; an unreadable record maps to its verdict; a draft carries its changes,
+ * hook rows among them, and whether it differs; the rules of a new hook are forge's own; a command's result names the draft or the version.
  */
 import { describe, expect, test } from 'bun:test';
 
+import type { AgentHook, PipelineDefinition, ScriptHook }                          from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineProblem }                                                    from '../../../domain/tracker-model/@types/PipelineProblem.ts';
 import { pipelineDefinitionFixture, pipelineDraftFixture, pipelineVersionFixture } from '../../../testing/BoardFixtures.ts';
 import { PipelineProblemWording }                                                  from '../../pipeline/PipelineProblemWording.ts';
@@ -16,6 +17,39 @@ const ROLLED_BACK = pipelineVersionFixture({
   versionNumber: 3, application: 'rollback', appliedThrough: 'api', rolledBackTo: 1
 });
 
+const SECURITY_AGENT_HOOK: AgentHook = {
+  hookId:       'hook-1',
+  name:         'Example security review',
+  workDoneBy:   'agent',
+  model:        'opus',
+  effort:       'high',
+  context:      [{ kind: 'delivered-file', fileName: 'summary.md' }, { kind: 'constitution' }],
+  codeAccess:   'worktree',
+  delivers:     [{ fileName: 'security-*.md', expects: { kind: 'at-least-one', atMost: 2 } }],
+  network:      { kind: 'does-not-reach' },
+  boundTurns:   20,
+  whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 3 },
+};
+
+const LICENCE_SCRIPT_HOOK: ScriptHook = {
+  hookId:       'hook-2',
+  name:         'Example licence scan',
+  workDoneBy:   'script',
+  command:      'bun run licences',
+  reads:        [],
+  codeAccess:   'none',
+  delivers:     [],
+  network:      { kind: 'reaches', domains: ['registry.example.com'] },
+  boundMinutes: 1,
+  secrets:      ['EXAMPLE_REGISTRY_TOKEN'],
+  whenItSaysNo: { kind: 'halts-for-you' },
+};
+
+function definitionWithHooks(): PipelineDefinition {
+  const definition = pipelineDefinitionFixture();
+  return { ...definition, hookPoints: { ...definition.hookPoints, 'after-the-build': [SECURITY_AGENT_HOOK], 'after-the-merge': [LICENCE_SCRIPT_HOOK] } };
+}
+
 const DRAFT = pipelineDraftFixture({
   revision: 2,
   changes:  [{
@@ -24,13 +58,20 @@ const DRAFT = pipelineDraftFixture({
 });
 
 describe('a definition', () => {
-  test('maps with equal fields, each step\'s Delivers and the storage among them, and shares no array with the model', () => {
-    const definition = pipelineDefinitionFixture();
+  test('maps with equal fields, each step\'s Delivers, each hook of either kind and the storage among them, and shares no array with the model', () => {
+    const definition = definitionWithHooks();
 
     const mapped = PipelineRecordMappingUtil.definitionOf(definition);
 
-    const { hookPoints: _servedFromAContractOfHooks, ...servedDefinition } = structuredClone(definition);
-    expect<unknown>(mapped).toEqual(servedDefinition);
+    expect<unknown>(mapped).toEqual(structuredClone(definition));
+    expect(mapped.hookPoints['after-the-build'][0]?.workDoneBy).toBe('agent');
+    expect(mapped.hookPoints['after-the-merge'][0]).toMatchObject({ workDoneBy: 'script', secrets: ['EXAMPLE_REGISTRY_TOKEN'] });
+    expect(mapped.hookPoints['after-the-plan']).toEqual([]);
+    expect(mapped.hookPoints['after-the-merge'][0]).not.toBe(LICENCE_SCRIPT_HOOK);
+    const mappedScriptHook = mapped.hookPoints['after-the-merge'][0];
+    expect(mappedScriptHook?.workDoneBy === 'script' ? mappedScriptHook.secrets : null).not.toBe(LICENCE_SCRIPT_HOOK.secrets);
+    expect(mapped.hookPoints['after-the-build'][0]?.delivers).not.toBe(SECURITY_AGENT_HOOK.delivers);
+    expect(mapped.hookPoints['after-the-build']).not.toBe(definition.hookPoints['after-the-build']);
     expect(mapped.gates).not.toBe(definition.gates);
     expect(mapped.mergePhase.airlockMerge.placedGateIds).not.toBe(definition.mergePhase.airlockMerge.placedGateIds);
     expect(mapped.buildPhase.builder.delivers).not.toBe(definition.buildPhase.builder.delivers);
@@ -80,6 +121,17 @@ describe('the draft', () => {
     });
     expect(PipelineRecordMappingUtil.draftReadingOf({ verdict: 'absent' }, () => true)).toEqual({ readingVerdict: 'absent' });
   });
+
+  test('serves a change of a hook with its edit kinds and the hook\'s row by its id', () => {
+    const change = {
+      changeNumber: 1, by: 'user', through: 'api', editKinds: ['add-hook', 'move-hook'], rows: [{ kind: 'hook', hookId: 'hook-1' }], at: '2026-12-02T10:00:00+01:00'
+    } as const;
+    const draft = pipelineDraftFixture({ revision: 2, definition: definitionWithHooks(), changes: [{ ...change, editKinds: [...change.editKinds], rows: [...change.rows] }] });
+
+    const reading = PipelineRecordMappingUtil.draftReadingOf({ verdict: 'readable', draft }, () => true);
+
+    expect(reading).toMatchObject({ readingVerdict: 'readable', draft: { changes: [change], definition: { hookPoints: { 'after-the-build': [{ hookId: 'hook-1' }] } } } });
+  });
 });
 
 describe('the board document\'s part', () => {
@@ -102,13 +154,51 @@ describe('the board document\'s part', () => {
           purpose: 'edit', baseVersionNumber: 1, revision: 2, changeCount: 1, differs: false
         },
       },
+      hookRules: PipelineRecordMappingUtil.hookRulesOf(),
     });
   });
 
   test('a draft that cannot be read is its verdict, beside no version', () => {
     const record = PipelineRecordMappingUtil.boardPipelineRecordOf({ appliedVersion: { verdict: 'absent' }, draft: { verdict: 'older' } });
 
-    expect(record).toEqual({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'older' } });
+    expect(record).toEqual({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'older' }, hookRules: PipelineRecordMappingUtil.hookRulesOf() });
+  });
+});
+
+describe('the rules of a new hook', () => {
+  const rules = PipelineRecordMappingUtil.hookRulesOf();
+
+  test('start an agent hook on forge\'s pair and 20 turns, a script hook on one minute, and a count of returns at 2', () => {
+    expect(rules.newAgentHook).toEqual({
+      workDoneBy:   'agent',
+      model:        'sonnet',
+      effort:       'medium',
+      context:      [],
+      codeAccess:   'none',
+      delivers:     [],
+      network:      { kind: 'does-not-reach' },
+      boundTurns:   20,
+      whenItSaysNo: { kind: 'never-blocks' },
+    });
+    expect(rules.newScriptHook).toMatchObject({
+      workDoneBy: 'script', command: '', boundMinutes: 1, secrets: [], codeAccess: 'none'
+    });
+    expect(rules.returnCount).toBe(2);
+  });
+
+  test('offer "May change the code" after the build and the review only, and no code before the build', () => {
+    const hookPointsOf = (offer: 'readsTheCode' | 'changesTheCode'): string[] => Object.entries(rules.offersAtHookPoint)
+      .filter(([, offers]) => offers[offer])
+      .map(([hookPoint]) => hookPoint);
+
+    expect(hookPointsOf('changesTheCode')).toEqual(['after-the-build', 'after-the-review']);
+    expect(hookPointsOf('readsTheCode')).toEqual(['after-the-build', 'after-the-review', 'after-approve-the-code', 'after-the-merge']);
+  });
+
+  test('offer "Returns the work" neither after the ticket nor after the merge, and no block at all after the merge', () => {
+    expect(rules.offersAtHookPoint['after-the-ticket']).toMatchObject({ returnsTheWork: false, haltsForYou: true });
+    expect(rules.offersAtHookPoint['after-the-merge']).toMatchObject({ returnsTheWork: false, haltsForYou: false });
+    expect(rules.offersAtHookPoint['after-the-plan']).toMatchObject({ returnsTheWork: true, haltsForYou: true });
   });
 });
 
