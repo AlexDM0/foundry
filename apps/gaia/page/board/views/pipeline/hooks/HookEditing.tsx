@@ -20,13 +20,13 @@ import type {
   BoardPipelineDraftRefusalPlaceDocument,
   BoardPipelineRecordDefinitionDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import { Button, Icon, IconButton }                               from '../../../../lib/design-system/DesignSystemInterface.ts';
-import type { PipelineHookPointParts, PipelineRowParts }          from '../PipelinePhases.tsx';
-import { usePaintedPipelineScreen }                               from '../PipelineRecordReading.ts';
-import { HookDialog, type HookDialogTarget, type HookEditAnswer } from '../dialogs/HookDialog.tsx';
-import type { ViewHookPoint, ViewHookRow, ViewRow }               from '../view/ViewModeModel.ts';
-import { HookMoveModel, type LiftedHook }                         from './HookMoveModel.ts';
-import { HookPointModel }                                         from './HookPointModel.ts';
+import { Button, Icon, IconButton }                                              from '../../../../lib/design-system/DesignSystemInterface.ts';
+import { type PipelineHookPointParts, type PipelineRowParts, ROW_KEY_ATTRIBUTE } from '../PipelinePhases.tsx';
+import { usePaintedPipelineScreen }                                              from '../PipelineRecordReading.ts';
+import { HookDialog, type HookDialogTarget, type HookEditAnswer }                from '../dialogs/HookDialog.tsx';
+import type { ViewHookPoint, ViewHookRow, ViewRow }                              from '../view/ViewModeModel.ts';
+import { HookMoveModel, type LiftedHook }                                        from './HookMoveModel.ts';
+import { HookPointModel }                                                        from './HookPointModel.ts';
 
 /** How the forge answered an edit the caller sent: applied, refused with its sentence and place, or not sent at all. */
 export type DraftEditAnswer =
@@ -38,6 +38,15 @@ export type DraftEditAnswer =
 export interface UpdateRefusalAtRow {
   readonly refusal: string;
   readonly place:   BoardPipelineDraftRefusalPlaceDocument;
+}
+
+/** How far a painted screen draws a hook lifted by the pointer from its place. */
+const PAINTED_POINTER_OFFSET_PIXELS = { x: 24, y: 64 } as const;
+
+/** A hook placed by the keyboard whose handle takes the focus back once it is drawn at the hook point it went to. */
+interface HandleToFocus {
+  readonly hookId:    string;
+  readonly hookPoint: BoardHookPointNameDocument;
 }
 
 interface RefusedMove {
@@ -126,7 +135,7 @@ export function useHookEditing({
     const hook = paintedMove === undefined ? null : HookPointModel.hookOf(paintedMove.hookId, definition);
     const from = paintedMove === undefined ? null : HookPointModel.hookPointOfHook(paintedMove.hookId, definition);
     if (paintedMove === undefined || hook === null || from === null) return null;
-    const offset = paintedMove.by === 'pointer' ? { x: 24, y: 64 } : { x: 0, y: 0 };
+    const offset = paintedMove.by === 'pointer' ? PAINTED_POINTER_OFFSET_PIXELS : { x: 0, y: 0 };
     const landing = HookPointModel.landingHookPointsOf(hook, definition, rules);
     return {
       hookId: hook.hookId, hookName: hook.name, from, landing, by: paintedMove.by, over: paintedMove.toHookPoint, offset,
@@ -137,28 +146,33 @@ export function useHookEditing({
     const hook = paintedRefusal === undefined ? null : HookPointModel.hookOf(paintedRefusal.hookId, definition);
     return paintedRefusal === undefined || hook === null ? null : { ...paintedRefusal, hookName: hook.name };
   });
-  const handleToFocus = useRef<string | null>(null);
+  const handleToFocus = useRef<HandleToFocus | null>(null);
+  const [placedByKeyboardCount, setPlacedByKeyboardCount] = useState(0);
   const [pointerStart, setPointerStart] = useState({ x: 0, y: 0 });
 
-  // A hook placed by the keyboard is drawn anew at its hook point, so its handle takes the focus back once the draft shows it there.
+  // A hook placed by the keyboard is drawn anew at its hook point, so its handle takes the focus back once the draft shows it there, which
+  // may be before or after the forge's answer arrives.
   useEffect(() => {
-    const hookName = handleToFocus.current;
-    if (hookName === null) return;
+    const placed = handleToFocus.current;
+    if (placed === null) return;
+    const handle = document.querySelector(`[data-hook-point="${placed.hookPoint}"] [${ROW_KEY_ATTRIBUTE}="${placed.hookId}"] button[aria-roledescription="drag handle"]`);
+    if (!(handle instanceof HTMLElement)) return;
     handleToFocus.current = null;
-    const handles = [...document.querySelectorAll('button[aria-roledescription="drag handle"]')];
-    const handle = handles.find((button) => button.getAttribute('aria-label') === `Move ${hookName}`);
-    if (handle instanceof HTMLElement) handle.focus();
-  }, [definition]);
+    handle.focus();
+  }, [definition, placedByKeyboardCount]);
 
   const place = (move: LiftedHook, toHookPoint: BoardHookPointNameDocument): void => {
     setLifted(null);
+    handleToFocus.current = null;
     const idsAtTarget = definition.hookPoints[toHookPoint].map((hook) => hook.hookId);
     if (!HookMoveModel.dropMoves(move, toHookPoint, idsAtTarget)) return;
     void sendEdit({ kind: 'move-hook', hookId: move.hookId, toHookPoint }, true).then((answer) => {
       if (answer.verdict === 'refused') setRefusedMove({
         hookId: move.hookId, hookName: move.hookName, toHookPoint, refusal: answer.refusal
       });
-      if (answer.verdict === 'applied' && move.by === 'keyboard') handleToFocus.current = move.hookName;
+      if (answer.verdict !== 'applied' || move.by !== 'keyboard') return;
+      handleToFocus.current = { hookId: move.hookId, hookPoint: toHookPoint };
+      setPlacedByKeyboardCount((count) => count + 1);
     });
   };
 

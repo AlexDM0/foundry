@@ -64,7 +64,8 @@ export interface ShownPipelineRow {
   readonly serial: number;
 }
 
-const ROW_KEY_ATTRIBUTE = 'data-row-key';
+/** The attribute that names a row's list item by its row key, a step's key or a hook's id. */
+export const ROW_KEY_ATTRIBUTE = 'data-row-key';
 
 function DetailValue({ value }: { readonly value: ViewRowDetailValue }) {
   if (value.kind === 'text') return value.text;

@@ -16,11 +16,11 @@ import {
   test
 } from 'bun:test';
 
-import type { BoardCommandDocument }                            from '../../../../@types/board/BoardCommandDocument.ts';
-import type { BoardDocument }                                   from '../../../../@types/board/BoardDocument.ts';
-import type { BoardHookIdDocument, BoardHookPointNameDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import { ARCHITECTURE_CHECK_HOOK }                              from '../../../testing/ExampleHooksFixture.ts';
-import { clickSettled, SENT_COMMAND_VERSION }                   from '../../../testing/FakeControls.ts';
+import type { BoardCommandDocument }                                                                   from '../../../../@types/board/BoardCommandDocument.ts';
+import type { BoardDocument }                                                                          from '../../../../@types/board/BoardDocument.ts';
+import type { BoardHookIdDocument, BoardHookPointNameDocument, BoardPipelineRecordDefinitionDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
+import { ARCHITECTURE_CHECK_HOOK, TEST_CRITERIA_HOOK }                                                 from '../../../testing/ExampleHooksFixture.ts';
+import { clickSettled, SENT_COMMAND_VERSION }                                                          from '../../../testing/FakeControls.ts';
 import {
   exampleRecordDefinition,
   fakePipelineRecordClient,
@@ -38,6 +38,17 @@ afterEach(() => {
 
 function renderEditMode(board: BoardDocument = pipelineBoardStateOf('view-mode')): Promise<RenderedViewMode> {
   return renderViewMode(board, 'edit', fakePipelineRecordClient());
+}
+
+/** The view-mode board with its applied version holding this definition. */
+function boardApplying(definition: BoardPipelineRecordDefinitionDocument): BoardDocument {
+  const board = pipelineBoardStateOf('view-mode');
+  const applied = board.pipeline.record.appliedVersion;
+  if (applied.readingVerdict !== 'readable') throw new Error('The fixture applies a version.');
+  return {
+    ...board,
+    pipeline: { ...board.pipeline, record: { ...board.pipeline.record, appliedVersion: { ...applied, version: { ...applied.version, definition } } } },
+  };
 }
 
 function moveEdit(hookId: BoardHookIdDocument, toHookPoint: BoardHookPointNameDocument): BoardCommandDocument {
@@ -179,6 +190,26 @@ describe('moving a hook', () => {
     await pressKey(handle, 'Enter');
     expect(controls.sent).toEqual([moveEdit('hook-2', 'after-the-review')]);
     expect(screen.queryByText(/^Moving Architecture check\./)).toBeNull();
+  });
+
+  test('by keyboard: once the draft shows a placed hook, its own handle takes the focus back, though another hook has its name', async () => {
+    const { hookPoints } = exampleRecordDefinition();
+    const namesake = { ...TEST_CRITERIA_HOOK, name: ARCHITECTURE_CHECK_HOOK.name };
+    const before = exampleRecordDefinition({ hookPoints: { ...hookPoints, 'after-the-spec-or-ticket-step': [namesake] } });
+    const atTheReview = [...hookPoints['after-the-review'], ARCHITECTURE_CHECK_HOOK];
+    const after = exampleRecordDefinition({ hookPoints: { ...before.hookPoints, 'after-the-build': [], 'after-the-review': atTheReview } });
+    const draftReading = pipelineDraftReadingOf(pipelineBoardStateOf('view-mode-with-draft'), after);
+    if (draftReading.readingVerdict !== 'readable') throw new Error('The fixture holds a draft.');
+    const { controls } = await renderEditMode(boardApplying(before));
+    const pipelineRecordResult = { kind: 'pipeline-edit', draft: draftReading.draft } as const;
+    controls.answerNextWith({ verdict: 'applied', outcome: 'done', result: { startedJobId: null, writtenVersionNumber: null, pipelineRecordResult } });
+    const handle = document.querySelector('[data-row-key="hook-2"] button[aria-roledescription="drag handle"]');
+    if (!(handle instanceof HTMLElement)) throw new Error('Architecture check has a handle.');
+    await pressKey(handle, ' ');
+    await pressKey(handle, 'ArrowDown');
+    await pressKey(handle, 'Enter');
+    expect(controls.sent).toEqual([moveEdit('hook-2', 'after-the-review')]);
+    expect(document.activeElement?.closest('[data-row-key]')?.getAttribute('data-row-key')).toBe('hook-2');
   });
 
   test('by keyboard: Escape puts it back and sends nothing', async () => {

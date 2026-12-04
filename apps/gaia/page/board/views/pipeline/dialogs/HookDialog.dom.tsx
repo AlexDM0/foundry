@@ -194,6 +194,28 @@ describe('a placed hook', () => {
     expect(primary('Save').disabled).toBe(false);
   });
 
+  test('an agent hook that may change the code, made a command, keeps a snapshot it can clear and then names secrets', async () => {
+    if (ARCHITECTURE_CHECK_HOOK.workDoneBy !== 'agent') throw new Error('Architecture check is an agent hook.');
+    renderHookDialog({ kind: 'edit', hookPoint: 'after-the-build', hook: { ...ARCHITECTURE_CHECK_HOOK, codeAccess: 'worktree' } });
+    await clickSettled(within(dialog()).getByRole('radio', { name: 'Command' }));
+    const snapshot = within(dialog()).getByRole('checkbox', { name: 'A snapshot of the code' });
+    expect([(snapshot as HTMLInputElement).checked, snapshot.hasAttribute('disabled')]).toEqual([true, false]);
+    await clickSettled(snapshot);
+    expect(within(dialog()).getByRole('button', { name: 'Add a secret' })).toBeDefined();
+  });
+
+  test('a forge refusal at a field the new kind of work does not draw goes with the change of work, and the primary may save', async () => {
+    const refusal = 'Architecture check reads unknown.md, which nothing earlier delivers. Nothing was written.';
+    const answer: HookEditAnswer = { verdict: 'refused', refusal, field: 'context[0]' };
+    renderHookDialog({ kind: 'edit', hookPoint: 'after-the-build', hook: ARCHITECTURE_CHECK_HOOK }, answer);
+    await clickSettled(primary('Save'));
+    expect(within(dialog()).getByText('Change the refused context to save')).toBeDefined();
+    await clickSettled(within(dialog()).getByRole('radio', { name: 'Command' }));
+    typeInto('Command', 'bun run check');
+    expect(within(dialog()).queryByText(refusal)).toBeNull();
+    expect(primary('Save').disabled).toBe(false);
+  });
+
   test('a script hook\'s secret is a chip with its own remove button', () => {
     renderHookDialog({ kind: 'edit', hookPoint: 'after-the-build', hook: POST_TO_STOREFRONT_HOOK });
     expect(within(dialog()).getByRole('textbox', { name: 'Command' })).toHaveProperty('value', 'bun scripts/post-to-slack.ts');

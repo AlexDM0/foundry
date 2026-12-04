@@ -187,12 +187,14 @@ export function HookDialog({
       </>
     );
   };
+  // Only an agent hook may change the code, so a script keeps no worktree an agent's form switched on.
+  const worksInTheWorktree = form.workDoneBy === 'agent' && form.changesTheCode;
   const codeFields = (
     <>
       <Checkbox
-        label={form.changesTheCode ? 'The ticket\'s worktree' : 'A snapshot of the code'}
+        label={worksInTheWorktree ? 'The ticket\'s worktree' : 'A snapshot of the code'}
         checked={form.getsTheCode}
-        disabled={form.changesTheCode || (!offers.readsTheCode && !form.getsTheCode)}
+        disabled={worksInTheWorktree || (!offers.readsTheCode && !form.getsTheCode)}
         {...(offers.readsTheCode ? {} : { explanation: 'No code exists before the build.' })}
         onChange={(checked) => change('codeAccess', { getsTheCode: checked, changesTheCode: checked && form.changesTheCode })}
       />
@@ -316,7 +318,7 @@ export function HookDialog({
               />
             )}
           {form.workDoneBy === 'agent' && form.boundTurns > MANY_TURNS
-            ? <Text typeRole="small" muted>Over 200 turns the context may be full, and every turn spends many tokens.</Text>
+            ? <Text typeRole="small" muted>{`Over ${String(MANY_TURNS)} turns the context may be full, and every turn spends many tokens.`}</Text>
             : null}
           <FieldRefusal refusal={refusalAt('bound')} />
         </Field>
@@ -376,7 +378,14 @@ export function HookDialog({
         />
         <FieldRefusal refusal={local.name ?? refusalAt('name')} elementId={nameRefusalId} />
         <Field label="Work done by">
-          <WorkDoneBy work={form.workDoneBy} onChoose={(workDoneBy) => change('hook', { workDoneBy })} />
+          <WorkDoneBy
+            work={form.workDoneBy}
+            onChoose={(workDoneBy) => {
+              change('hook', { workDoneBy });
+              // Another kind of work draws other fields, so a refusal at a field of the old one would stand where nothing shows it.
+              setForgeRefusal(null);
+            }}
+          />
         </Field>
         {workFields}
         {forgeRefusal?.field === 'hook'
