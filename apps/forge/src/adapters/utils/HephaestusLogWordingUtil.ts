@@ -90,6 +90,11 @@ function mergedTreeGateRunOf(run: { readonly worktreePath: string; readonly tree
 }
 
 /** One case per kind, so a kind with no words fails the typecheck. */
+/** A list of names, or `none`. */
+function namesOrNone(names: readonly string[]): string {
+  return names.length === 0 ? 'none' : names.join(', ');
+}
+
 function detailsOf(record: HephaestusLogRecord): string {
   switch (record.kind) {
     case 'hephaestus-serving':
@@ -237,6 +242,9 @@ function detailsOf(record: HephaestusLogRecord): string {
         + SeenHeadProblemWording.sentenceOf(record.problem);
     case 'document-agent-snapshot-left-over': return `The document agent snapshot ${record.snapshotPath} is a leftover: ${GitProblemWording.sentenceOf(record.problem)}`;
     case 'pipeline-agent-snapshot-left-over': return `The pipeline agent snapshot ${record.snapshotPath} is a leftover: ${GitProblemWording.sentenceOf(record.problem)}`;
+    case 'hook-agent-snapshot-left-over':     return `The hook agent snapshot ${record.snapshotPath} is a leftover: ${GitProblemWording.sentenceOf(record.problem)}`;
+    case 'script-hook-reads-left-out':        return `Job ${record.jobId}, a script hook's run, started without the damaged files ${namesOrNone(record.damaged)} `
+      + `and the names that matched nothing ${namesOrNone(record.unmatched)}`;
   }
 }
 

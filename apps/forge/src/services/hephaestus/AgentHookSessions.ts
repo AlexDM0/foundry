@@ -68,8 +68,26 @@ export interface AgentHookRun {
 /** The hook a job runs, as its ticket's version holds it; `null` when no version names it. */
 export type AgentHookRunOf = (board: Board, job: Readonly<Job>) => AgentHookRun | null;
 
-/** Until the pipeline record holds hooks, no version names one. */
-export const NO_AGENT_HOOK_RUNS: AgentHookRunOf = () => null;
+/**
+ * The hook of the version the job's ticket entered its wait with, its instructions named by its id; `null` once its ticket left that wait.
+ * An agent hook holds no secret, so its run gets none.
+ */
+export const RECORDED_AGENT_HOOK_RUNS: AgentHookRunOf = (board, job) => {
+  const hook = board.hookOfRun(job);
+  if (hook?.workDoneBy !== 'agent') return null;
+  return {
+    hookId:            hook.hookId,
+    name:              hook.name,
+    instructionsName:  hook.hookId,
+    model:             hook.model,
+    effort:            hook.effort,
+    turnBound:         hook.boundTurns,
+    context:           hook.context.flatMap((entry) => (entry.kind === 'delivered-file' ? [entry.fileName] : [])),
+    readsConstitution: hook.context.some((entry) => entry.kind === 'constitution'),
+    readsCode:         hook.codeAccess !== 'none',
+    delivers:          hook.delivers,
+  };
+};
 
 /** The code a run reads: the commit handed over, checked out read only at `folder`, the root of the repository's tree. */
 export interface HookCode {
@@ -358,7 +376,7 @@ function removeUnheldSnapshots(
   const worktreesRoot = WorktreesFolder.worktreesRootOf(workspace.rootDirectory);
   const sessionsFolder = join(worktreesRoot, SESSION_FOLDERS_FOLDER);
   if (!existsSync(sessionsFolder)) return [];
-  const heldSnapshots = new Set(board.jobs().filter(isAgentHookJob).map((job) => codeSnapshotOf(worktreesRoot, job.id)));
+  const heldSnapshots = new Set(board.jobs().filter((job) => job.hookId !== undefined).map((job) => codeSnapshotOf(worktreesRoot, job.id)));
   const { repositoryRoot } = projectLocationOf(workspace.rootDirectory);
   const leftOvers: LeftOverHookSnapshot[] = [];
   for (const name of readdirSync(sessionsFolder)) {

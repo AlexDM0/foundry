@@ -1696,9 +1696,18 @@ export class Board {
    * versions at its hand-over are those it was given at its launch.
    */
   filesReadByRowOf(ticketId: string, rowId: StepKey): { fileName: string; version: string }[] {
+    return this.currentFilesNamedOf(ticketId, this.namesReadByRowOf(ticketId, rowId));
+  }
+
+  /** Each current file a hook's run reads, by its Context or Reads, with its version, as its hand-over records what it was made from. */
+  filesReadByHookOf(ticketId: string, hook: Readonly<Hook>): { fileName: string; version: string }[] {
+    const entries = hook.workDoneBy === 'agent' ? hook.context : hook.reads;
+    return this.currentFilesNamedOf(ticketId, entries.flatMap((entry) => (entry.kind === 'delivered-file' ? [entry.fileName] : [])));
+  }
+
+  private currentFilesNamedOf(ticketId: string, names: readonly string[]): { fileName: string; version: string }[] {
     const record = this.records.ticketRecordOf(ticketId);
     if (record === null) return [];
-    const names = this.namesReadByRowOf(ticketId, rowId);
     const current = [...new Set(record.entries.flatMap((entry) => (entry.entry === 'artifact-version' ? [entry.fileName] : [])))]
       .flatMap((fileName) => {
         const version = ArtifactStepUtil.currentVersionOf(record, fileName);

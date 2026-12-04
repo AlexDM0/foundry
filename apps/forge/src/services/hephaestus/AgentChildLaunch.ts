@@ -31,31 +31,31 @@ import type {
   TicketHeldAtLaunch,
   UnreadableJobFileRefusal
 } from './@types/AgentLaunchRefusal.ts';
-import type { DrivePassRequest }                                    from './@types/DrivePassRequest.ts';
-import { type JobLaunchContext }                                    from './@types/JobLaunchContext.ts';
-import { AgentHookSessions, NO_AGENT_HOOK_RUNS, type AgentHookRun } from './AgentHookSessions.ts';
-import { AirlockSandboxIncident, type UnmadeAirlockAgentRoot }      from './AirlockSandboxIncident.ts';
-import type { BoardChildren }                                       from './BoardChildren.ts';
-import { DocumentAgentSessions }                                    from './DocumentAgentSessions.ts';
-import type { EffectReadings }                                      from './EffectReadings.ts';
-import { HatchInbox }                                               from './HatchInbox.ts';
-import { InstructionFiles }                                         from './InstructionFiles.ts';
-import { JobLaunch }                                                from './JobLaunch.ts';
-import { JobResumption }                                            from './JobResumption.ts';
-import { JobSandbox }                                               from './JobSandbox.ts';
-import { LaunchAgentPrograms }                                      from './LaunchAgentPrograms.ts';
-import { LaunchFacts }                                              from './LaunchFacts.ts';
-import { LaunchProfile }                                            from './LaunchProfile.ts';
-import { LaunchSettings, type SessionLaunchSettings }               from './LaunchSettings.ts';
-import { PipelineAgentSessions }                                    from './PipelineAgentSessions.ts';
-import { RedHandoff }                                               from './RedHandoff.ts';
-import { RunContextFiles }                                          from './RunContextFiles.ts';
-import { SessionConfinement }                                       from './SessionConfinement.ts';
-import { SessionPlaces, type SessionPlace }                         from './SessionPlace.ts';
-import { StoredFileUnreadable }                                     from './StoredFileUnreadable.ts';
-import { UnreadableJobFileIncident, type UnreadableJobFile }        from './UnreadableJobFileIncident.ts';
-import { WorkerProfiles }                                           from './WorkerProfiles.ts';
-import { WorktreeJobs }                                             from './WorktreeJobs.ts';
+import type { DrivePassRequest }                                          from './@types/DrivePassRequest.ts';
+import { type JobLaunchContext }                                          from './@types/JobLaunchContext.ts';
+import { AgentHookSessions, RECORDED_AGENT_HOOK_RUNS, type AgentHookRun } from './AgentHookSessions.ts';
+import { AirlockSandboxIncident, type UnmadeAirlockAgentRoot }            from './AirlockSandboxIncident.ts';
+import type { BoardChildren }                                             from './BoardChildren.ts';
+import { DocumentAgentSessions }                                          from './DocumentAgentSessions.ts';
+import type { EffectReadings }                                            from './EffectReadings.ts';
+import { HatchInbox }                                                     from './HatchInbox.ts';
+import { InstructionFiles }                                               from './InstructionFiles.ts';
+import { JobLaunch }                                                      from './JobLaunch.ts';
+import { JobResumption }                                                  from './JobResumption.ts';
+import { JobSandbox }                                                     from './JobSandbox.ts';
+import { LaunchAgentPrograms }                                            from './LaunchAgentPrograms.ts';
+import { LaunchFacts }                                                    from './LaunchFacts.ts';
+import { LaunchProfile }                                                  from './LaunchProfile.ts';
+import { LaunchSettings, type SessionLaunchSettings }                     from './LaunchSettings.ts';
+import { PipelineAgentSessions }                                          from './PipelineAgentSessions.ts';
+import { RedHandoff }                                                     from './RedHandoff.ts';
+import { RunContextFiles }                                                from './RunContextFiles.ts';
+import { SessionConfinement }                                             from './SessionConfinement.ts';
+import { SessionPlaces, type SessionPlace }                               from './SessionPlace.ts';
+import { StoredFileUnreadable }                                           from './StoredFileUnreadable.ts';
+import { UnreadableJobFileIncident, type UnreadableJobFile }              from './UnreadableJobFileIncident.ts';
+import { WorkerProfiles }                                                 from './WorkerProfiles.ts';
+import { WorktreeJobs }                                                   from './WorktreeJobs.ts';
 
 /** The `step` a refused worker launch names in its `sandbox-unavailable` incident. */
 const WORKER_LAUNCH_STEP = 'worker';
@@ -150,7 +150,7 @@ async function launchAgentChild(
   }
   const billingReadiness = AgentBillingUtil.launchReadinessOf(agentAdapter.billingOptions, billing.billing, request.agentVariableIsSet);
   if (billingReadiness.verdict === 'key-missing') return { apiBillingKeyMissingFor: job.id };
-  const agentHookRun = AgentHookSessions.isAgentHookJob(job) ? (request.agentHookRunOf ?? NO_AGENT_HOOK_RUNS)(board, job) : null;
+  const agentHookRun = AgentHookSessions.isAgentHookJob(job) ? (request.agentHookRunOf ?? RECORDED_AGENT_HOOK_RUNS)(board, job) : null;
   // The hold ends a run whose hook no version names before any launch, so this only keeps a run from spawning in between.
   if (AgentHookSessions.isAgentHookJob(job) && agentHookRun === null) return { talosDidNotLaunch: job.id };
   const hookDocuments = agentHookRun === null ? null : AgentHookSessions.documentsOf(workspace.rootDirectory, request.mainLine, agentHookRun);

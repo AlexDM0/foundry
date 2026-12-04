@@ -109,6 +109,11 @@ function hookPointsBehindOf(view: Readonly<TicketPipelinePhases>, position: Flow
   return behind.filter((candidate): candidate is HookPointName => (HOOK_POINT_NAMES as readonly FlowPosition[]).includes(candidate));
 }
 
+/** A row id of a hook, `hook-<n>`, which delivers by its own Delivers, never by a step's. */
+function rowIsAHook(rowId: string): rowId is HookId {
+  return /^hook-[1-9][0-9]*$/.test(rowId);
+}
+
 function deliversOfRow(view: Readonly<TicketPipelinePhases>, rowKey: FlowRowKey): readonly DeliversEntry[] {
   switch (rowKey) {
     case 'spec':      return view.ticketPhase.spec.delivers;
@@ -256,6 +261,7 @@ function namesReadByRowOf(view: Readonly<TicketPipelinePhases>, rowId: FlowRowKe
 }
 
 export const ArtifactStepUtil = Object.freeze({
+  rowIsAHook,
   namesReadByRowOf,
   currentEntryOf,
   currentVersionOf,
