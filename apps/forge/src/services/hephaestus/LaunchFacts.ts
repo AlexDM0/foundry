@@ -128,27 +128,31 @@ function targetCatchUpOf(board: Board, trackerDirectory: string, job: Readonly<J
   };
 }
 
+/** The hook points whose blocking no returns the work to the builder or reviewer the Playbook launches next. */
+const HOOK_POINTS_RETURNING_THE_CODE: readonly HookPointName[] = ['after-the-build', 'after-the-review', 'after-approve-the-code'];
+
+const CODE_WORK_JOB_KINDS: readonly string[] = ['build', 'review'];
+
 /**
- * The return a builder's or reviewer's launch answers: the newest blocking no that took its ticket out of a hook point since the last job
- * of its kind on the ticket ended, with that hook's newest findings; `null` when no return lies between them.
+ * The return a builder's or reviewer's launch answers: a blocking no that gave the code back since the ticket's last builder or reviewer
+ * launched, with that hook's newest findings; `null` when none lies between them, since the first launched after a return answers it.
  */
 function returnedWorkOf(board: Board, job: Readonly<Job>): ReturnedWorkFacts | null {
   const [ticketId] = job.ticketIds;
-  if ((job.kind !== 'build' && job.kind !== 'review') || ticketId === undefined) return null;
-  const ownJobIds = new Set<string>();
+  if (!CODE_WORK_JOB_KINDS.includes(job.kind) || ticketId === undefined) return null;
   const hookIdOfRun = new Map<string, string>();
   const findingsOfHook = new Map<string, readonly string[]>();
   let returned: { hookId: string; hookPoint: HookPointName } | null = null;
   for (const record of board.logRecordsSoFar()) {
     if (record.kind === 'job-launched' && record.jobId === job.id) break;
     if (record.kind === 'job-launched' && record.fields.ticketIds[0] === ticketId) {
-      if (record.fields.kind === job.kind) ownJobIds.add(record.jobId);
+      if (CODE_WORK_JOB_KINDS.includes(record.fields.kind)) returned = null;
       if (record.fields.hookId !== undefined) hookIdOfRun.set(record.jobId, record.fields.hookId);
     }
     const hookId = record.kind === 'job-ended' ? hookIdOfRun.get(record.jobId) : undefined;
     if (record.kind === 'job-ended' && hookId !== undefined && record.fields.outcome === 'said-no') findingsOfHook.set(hookId, record.fields.findings ?? []);
-    if (record.kind === 'job-ended' && ownJobIds.has(record.jobId)) returned = null;
-    if (record.kind === 'hook-point-left' && record.ticketId === ticketId && record.fields.how === 'returned' && record.fields.hookId !== undefined) {
+    const returnsTheCode = record.kind === 'hook-point-left' && HOOK_POINTS_RETURNING_THE_CODE.includes(record.fields.hookPoint);
+    if (returnsTheCode && record.ticketId === ticketId && record.fields.how === 'returned' && record.fields.hookId !== undefined) {
       returned = { hookId: record.fields.hookId, hookPoint: record.fields.hookPoint };
     }
   }

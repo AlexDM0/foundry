@@ -1,7 +1,7 @@
 /**
  * The agent a blocking hook's no returns the work to is resumed in its own session and told the hook and its findings: the builder before
- * the review, the reviewer after it, its review that held carried on though it did not end with a review that does not hold. A launch with
- * no return since its kind's last job answers none.
+ * the review, the reviewer after it, its review that held carried on though it did not end with a review that does not hold. Only the first
+ * builder or reviewer after a return that gave the code back answers it; every later launch, and one after a no on the plan, answers none.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -68,20 +68,37 @@ describe('work a blocking hook returned', () => {
 
   test('is no return for a builder launched again with no hook\'s no since its last build ended', () => {
     const world = hookRunWorldOf({ version: versionWithHooks({}), ticket: { status: 'in-progress' }, storedLogRecords: [...BUILT_ONCE] });
-    const build: Job = {
-      id:                 'J102',
-      kind:               'build',
-      role:               'builder',
-      ticketIds:          ['001'],
-      parentJobId:        null,
-      attempt:            1,
-      target:             'main',
-      state:              'launching',
-      childInstance:      1,
-      eventCursor:        { instance: 1, sequence: 0 },
-      answeredRequestIds: [],
-      crashResumes:       0,
+    expect(LaunchFacts.returnedWorkOf(world.board, unlaunchedJobOf('build'))).toBeNull();
+  });
+
+  test('is no return for the first reviewer after a return the builder already answered', () => {
+    const world = returnedAt('after-the-build');
+    expect(world.board.jobs().some((candidate) => candidate.kind === 'build')).toBe(true);
+    expect(LaunchFacts.returnedWorkOf(world.board, unlaunchedJobOf('review'))).toBeNull();
+  });
+
+  test('is no return for the first builder after a no that returned the plan, which gave no code back', () => {
+    const planReturned: LogRecord = {
+      at: HOOK_RUN_AT, kind: 'hook-point-left', ticketId: '001', fields: { hookPoint: 'after-the-plan', how: 'returned', hookId: 'hook-1' }
     };
-    expect(LaunchFacts.returnedWorkOf(world.board, build)).toBeNull();
+    const world = hookRunWorldOf({ version: versionWithHooks({}), ticket: { status: 'in-progress' }, storedLogRecords: [planReturned] });
+    expect(LaunchFacts.returnedWorkOf(world.board, unlaunchedJobOf('build'))).toBeNull();
   });
 });
+
+function unlaunchedJobOf(kind: 'build' | 'review'): Job {
+  return {
+    id:                 'J200',
+    kind,
+    role:               kind === 'build' ? 'builder' : 'reviewer',
+    ticketIds:          ['001'],
+    parentJobId:        null,
+    attempt:            1,
+    target:             'main',
+    state:              'launching',
+    childInstance:      1,
+    eventCursor:        { instance: 1, sequence: 0 },
+    answeredRequestIds: [],
+    crashResumes:       0,
+  };
+}
