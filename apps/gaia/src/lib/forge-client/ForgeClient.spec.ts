@@ -744,6 +744,13 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, { kind: 'example-unknown-kind' }),
     expected:  { verdict: 'answered', status: 400, body: expect.objectContaining({ refusal: 'malformed-body', fields: {} }) },
   },
+  ...(['board-hook-run-again-refused', 'board-hook-move-past-refused'] as const).map((situation) => ({
+    call:      'sendBoardCommand' as const,
+    situation,
+    callShape: 'POST /api/v3/commands with bearer',
+    answerOf:  (hephaestusFetch: RecordedHephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, EXAMPLE_COMMAND),
+    expected:  { verdict: 'answered', status: 409, body: expect.objectContaining({ refusal: 'hook-not-waiting', fields: expect.objectContaining({ hookPoint: null }) }) },
+  })),
   {
     call:      'sendBoardCommand',
     situation: 'board-install-held',

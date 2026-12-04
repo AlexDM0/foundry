@@ -68,7 +68,9 @@ async function exchangeOf(body: string, hephaestusFetch: RecordedHephaestusFetch
   return { status: answer.status, document: await answer.json() };
 }
 
-function recordedRefusalOf(situation: 'board-command-refused' | 'board-command-unknown-kind' | 'board-install-held'): RecordedRefusal {
+function recordedRefusalOf(
+  situation: 'board-command-refused' | 'board-command-unknown-kind' | 'board-install-held' | 'board-hook-run-again-refused' | 'board-hook-move-past-refused',
+): RecordedRefusal {
   const answer = recordedBoardAnswersOf(situation).find(({ callShape }) => callShape === COMMANDS_CALL_SHAPE)?.answer;
   if (answer?.verdict !== 'answered') throw new Error(`The ${situation} situation holds no answered command.`);
   return JSON.parse(answer.bodyText) as RecordedRefusal;
@@ -115,6 +117,24 @@ describe('a board command the forge answers', () => {
         },
       },
     });
+  });
+
+  test('relays a hook\'s run again and move past as the forge\'s commands, and answers the forge\'s refusal of each unchanged under 409', async () => {
+    for (const [situation, kind] of [['board-hook-run-again-refused', 'ticket-hook-run-again'], ['board-hook-move-past-refused', 'ticket-hook-move-past']] as const) {
+      const recorded = recordedRefusalOf(situation);
+      const hephaestusFetch = boardAnswering(situation);
+      const exchange = await exchangeOf(JSON.stringify(EXAMPLE_BOARD_COMMAND_DOCUMENTS[kind]), hephaestusFetch);
+      expect([exchange.status, exchange.document]).toEqual([409, expect.objectContaining({
+        outcome: 'refused',
+        refusal: {
+          refusedBy: 'forge', code: 'hook-not-waiting', fields: recorded.fields, text: recorded.text
+        },
+      })]);
+      const [call] = hephaestusFetch.callsAnswered();
+      expect(JSON.parse(call?.jsonBody ?? 'null')).toEqual({
+        kind, ticketReference: '001', hookId: 'hook-2', reason: EXAMPLE_BOARD_COMMAND_DOCUMENTS[kind].reason
+      });
+    }
   });
 
   test('answers a command the forge does not know as the forge\'s refusal too', async () => {
