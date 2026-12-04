@@ -7,10 +7,12 @@ import { describe, expect, test } from 'bun:test';
 
 import { epicFixture, taskFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
 import { EXAMPLE_GREEN_TREE }                      from '../../testing/GreenQueue.ts';
+import { versionOfTextFixture }                    from '../../testing/TicketDocumentFixtures.ts';
 import type { LogRecord }                          from './@types/LogRecord.ts';
 import type { TicketFrontmatter }                  from './@types/Ticket.ts';
 import type { Board }                              from './Board.ts';
 import type { HookPointArrival }                   from './HookPointMoves.ts';
+import type { DocumentMoveJudges }                 from './TicketDocuments.ts';
 import {
   HOOK_POINT_AT,
   hookPointWorldOf,
@@ -135,6 +137,12 @@ const EMPTY_LIST_CASES: EmptyListCase[] = [
     recordedKinds: ['merge-acceptance-set'],
   },
   {
+    name:          'a delivery by hand moves nothing further',
+    ticket:        { status: 'delivered', task: 1 },
+    enter:         (board) => board.enterHookPoint('001', { hookPoint: 'after-the-merge', entry: 'delivered-by-hand', handedOver: null }, AT),
+    recordedKinds: [],
+  },
+  {
     name:          'a landing delivers the ticket',
     ticket:        { status: 'in-review', task: 1 },
     enter:         (board) => board.releaseTickets(['001'], { branch: 'main', commit: HEAD_COMMIT }, AT),
@@ -156,5 +164,84 @@ describe.each(EMPTY_LIST_CASES)('with no hooks, $name', (emptyListCase) => {
     emptyListCase.enter(world.board);
     expect(world.records.slice(recordsBefore).map((record) => record.kind)).toEqual([...emptyListCase.recordedKinds]);
     expect(world.board.hookPointOfTicket('001')).toBeNull();
+  });
+});
+
+describe('with no hooks, a track\'s merge ticket', () => {
+  test('is filed committed with the records it always had, and waits nowhere', () => {
+    const world = hookPointWorldOf({ tickets: [], epics: [epicFixture({ key: 'shop', title: 'Shop', track: { kind: 'normal' } })] });
+    world.board.fileTrackMergeTicket('shop', 'bring-main-in', ticketFixture({ id: '001', status: 'draft' }), AT);
+    expect(world.records.map((record) => record.kind)).toEqual(['ticket-filed', 'ticket-committed', 'track-merge-filed']);
+    expect(world.board.hookPointOfTicket('001')).toBeNull();
+  });
+});
+
+describe('with no hooks, a document its agent called ready', () => {
+  const SPEC_LINES = ['# Example spec', '', '## Acceptance', '', 'A1. The basket shows two items.'];
+
+  const judges: DocumentMoveJudges = {
+    bodyGapsOf:       (body) => (/^A\d+\./mu.test(body) ? [] : ['acceptance-unnumbered']),
+    conflictNoticeOf: (proposal) => `Example notice: ${proposal.proposalId} conflicted.`,
+    versionOfText:    (text) => ({ contentHash: versionOfTextFixture(text), content: new TextEncoder().encode(text) }),
+  };
+
+  /** The records the agent's ready of its spec wrote, on draft `004` of the spec-then-plan route. */
+  function recordsOfTheSpecReady(specReviewIsOn: boolean): readonly LogRecord['kind'][] {
+    const ticket = ticketFixture({ id: '004', status: 'draft' });
+    ticket.request = '## Report\n\nThe basket is empty.\n';
+    const world = hookPointWorldOf({
+      tickets:              [ticket],
+      ticketWriting:        'spec-then-plan',
+      specReviewIsOn,
+      ticketRecordReadings: new Map([['004', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '004', entries: [] } }]]),
+    });
+    const documents = world.board.ticketDocuments();
+    documents.open('004', AT);
+    documents.propose('004', 'spec', 'J4', {
+      baseNumber: null,
+      edits:      [{
+        fromLine: 1, toLine: 0, originalLines: [], replacementLines: SPEC_LINES
+      }],
+      summary: 'First spec'
+    }, judges, AT);
+    const recordsBefore = world.records.length;
+    documents.markReady('004', 'spec', judges, AT);
+    expect(world.board.hookPointOfTicket('004')).toBeNull();
+    return world.records.slice(recordsBefore).map((record) => record.kind);
+  }
+
+  test('with the spec\'s review on waits for User\'s approval and writes nothing', () => {
+    expect(recordsOfTheSpecReady(true)).toEqual([]);
+  });
+
+  test('with the spec\'s review off is approved by the pipeline in the same change', () => {
+    expect(recordsOfTheSpecReady(false)).toEqual(['ticket-document-approved']);
+  });
+
+  test('passes the hook point after the plan too, the plan waiting for User\'s approval and writing nothing', () => {
+    const ticket = ticketFixture({ id: '004', status: 'draft' });
+    ticket.request = '## Report\n\nThe basket is empty.\n';
+    const world = hookPointWorldOf({
+      tickets:              [ticket],
+      ticketWriting:        'spec-then-plan',
+      specReviewIsOn:       false,
+      ticketRecordReadings: new Map([['004', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '004', entries: [] } }]]),
+    });
+    const documents = world.board.ticketDocuments();
+    documents.open('004', AT);
+    let recordsBefore = 0;
+    for (const [document, lines] of [['spec', SPEC_LINES], ['plan', ['# Example plan', '', 'Step 1. Show the items.']]] as const) {
+      documents.propose('004', document, 'J4', {
+        baseNumber: null,
+        edits:      [{
+          fromLine: 1, toLine: 0, originalLines: [], replacementLines: [...lines]
+        }],
+        summary: 'First version'
+      }, judges, AT);
+      recordsBefore = world.records.length;
+      documents.markReady('004', document, judges, AT);
+    }
+    expect(world.records.slice(recordsBefore).map((record) => record.kind)).toEqual([]);
+    expect(world.board.hookPointOfTicket('004')).toBeNull();
   });
 });

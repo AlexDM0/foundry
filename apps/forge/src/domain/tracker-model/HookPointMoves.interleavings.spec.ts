@@ -310,6 +310,32 @@ describe('a ticket landing on its track', () => {
   });
 });
 
+describe('a track\'s merge ticket filed by User', () => {
+  function filedWorld(): HookPointWorld {
+    const world = hookPointWorldOf({
+      tickets: [],
+      epics:   [epicFixture({ key: 'shop', title: 'Shop', track: { kind: 'normal' } })],
+      lists:   { 'after-the-ticket': ['hook-1'] },
+    });
+    world.board.fileTrackMergeTicket('shop', 'bring-main-in', ticketFixture({ id: '001', status: 'draft' }), AT);
+    return world;
+  }
+
+  test('waits after the ticket, committed, and its build launches only once it left', () => {
+    const world = filedWorld();
+    expect(world.board.hookPointOfTicket('001')).toMatchObject({ hookPoint: 'after-the-ticket', entry: 'track-merge-filed' });
+    expect(world.board.ticketByReference('001')?.frontmatter.status).toBe('committed');
+    expect(refusalOf(() => world.board.launchJob({
+      kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'track-shop'
+    }, AT))).toBe('ticket-at-a-hook-point');
+    expect(stepsNamingTheTicket(followPlaybookOnce(world.board))).toEqual([]);
+    world.passed.add('hook-1');
+    expect(stepsNamingTheTicket(followPlaybookOnce(world.board))).toEqual(['leave-hook-point']);
+    expect(world.board.hookPointOfTicket('001')).toBeNull();
+    expect(stepsNamingTheTicket(followPlaybookOnce(world.board)).filter((kind) => kind !== 'await-machine-slot')).toEqual(['launch-build']);
+  });
+});
+
 describe('a move by hand on a waiting ticket', () => {
   function committedWorld(): HookPointWorld {
     const world = hookPointWorldOf({
@@ -372,7 +398,7 @@ describe('a document its agent called ready', () => {
   };
 
   /** Draft `004` of the spec-then-plan route, its spec written by its agent and waiting after the spec with the spec's review as asked. */
-  function readySpecWorld(specReviewIsOn: boolean): HookPointWorld {
+  function readySpecWorld(specReviewIsOn: boolean, furtherLists: HookPointWorldOptions['lists'] = {}): HookPointWorld {
     const ticket = ticketFixture({ id: '004', status: 'draft' });
     ticket.request = '## Report\n\nThe basket is empty.\n\n## Wanted\n\nThe basket shows its items.\n';
     const world = hookPointWorldOf({
@@ -380,7 +406,7 @@ describe('a document its agent called ready', () => {
       ticketWriting:        'spec-then-plan',
       specReviewIsOn,
       ticketRecordReadings: new Map([['004', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '004', entries: [] } }]]),
-      lists:                { 'after-the-spec-or-ticket-step': ['hook-1'] },
+      lists:                { 'after-the-spec-or-ticket-step': ['hook-1'], ...furtherLists },
     });
     const documents = world.board.ticketDocuments();
     documents.open('004', AT);
@@ -408,6 +434,29 @@ describe('a document its agent called ready', () => {
     followPlaybookOnce(world.board);
     expect(world.board.hookPointOfTicket('004')).toBeNull();
     expect(world.board.ticketDocuments().approve('004', 'spec', 1, judges, AT).changed).toBe(true);
+  });
+
+  test('waits after the plan once its agent called the plan ready, and User\'s approval of the plan, once it left, commits the ticket', () => {
+    const world = readySpecWorld(false, { 'after-the-plan': ['hook-2'] });
+    world.passed.add('hook-1');
+    followPlaybookOnce(world.board);
+    const documents = world.board.ticketDocuments();
+    documents.propose('004', 'plan', 'J5', {
+      baseNumber: null,
+      edits:      [{
+        fromLine: 1, toLine: 0, originalLines: [], replacementLines: ['# Example plan', '', 'Step 1. Show the items.']
+      }],
+      summary: 'First plan'
+    }, judges, AT);
+    documents.markReady('004', 'plan', judges, AT);
+    expect(world.board.hookPointOfTicket('004')).toMatchObject({ hookPoint: 'after-the-plan', entry: 'document-ready' });
+    expect(refusalOf(() => documents.approve('004', 'plan', 1, judges, AT))).toBe('ticket-at-a-hook-point');
+    expect(followPlaybookOnce(world.board).filter((step) => step.kind === 'launch-document-agent')).toEqual([]);
+    world.passed.add('hook-2');
+    followPlaybookOnce(world.board);
+    expect(world.board.hookPointOfTicket('004')).toBeNull();
+    expect(documents.approve('004', 'plan', 1, judges, AT).changed).toBe(true);
+    expect(world.tickets[0]?.frontmatter.status).toBe('committed');
   });
 
   test('with the spec\'s review off is approved by the pipeline as it leaves, not at the ready', () => {
