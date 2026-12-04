@@ -27,9 +27,6 @@ function promptOf(fileName: string): string {
 
 function requestTextOf(facts: DocumentAgentFacts): string {
   if (facts.request === 'write') return `Write the first version of the ${facts.document}. Send it with baseVersion null, then send document ready.`;
-  if (facts.request === 'update') {
-    return `The spec changed after the plan was approved. Change the plan for spec version ${facts.approvedSpec?.versionNumber ?? 0}, then send document ready.`;
-  }
   return `Read the ${facts.document}. Then wait: the messages of User come as the next turns.`;
 }
 

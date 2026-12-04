@@ -74,8 +74,8 @@ export interface DocumentAgentReading {
 export interface DocumentAgentFacts {
   document:     TicketDocumentKind;
   ticket:       { id: string; title: string; body: string };
-  /** `write` a first version, `update` the plan for the newer approved spec, `read` the head and wait for the messages after it. */
-  request:      'write' | 'update' | 'read';
+  /** `write` a first version, `read` the head and wait for the messages after it. */
+  request:      'write' | 'read';
   head:         { versionNumber: number; text: string } | null;
   /** For a plan: the spec version it is written for, the one approved at the spec's head; `null` for a spec or while none is. */
   approvedSpec: { versionNumber: number; text: string } | null;
@@ -173,11 +173,10 @@ function documentAgentFactsOf(board: Board, job: Readonly<Job>): DocumentAgentFa
   const spec     = board.ticketDocuments().documentOf(ticketId, 'spec');
   const head     = versionTextOf(board, ticketId, document, held === null ? undefined : TicketDocumentVersionUtil.headOf(held)?.number);
   const approvedSpec = document === 'plan' && spec !== null ? versionTextOf(board, ticketId, 'spec', job.attempt) : null;
-  const outOfDate = document === 'plan' && board.ticketDocuments().standingOf(ticketId, 'plan') === 'out-of-date';
   return {
     document,
     ticket:  { id: ticketId, title: ticket?.frontmatter.title ?? '', body: ticket?.request ?? '' },
-    request: head === null ? 'write' : outOfDate ? 'update' : 'read',
+    request: head === null ? 'write' : 'read',
     head,
     approvedSpec,
   };

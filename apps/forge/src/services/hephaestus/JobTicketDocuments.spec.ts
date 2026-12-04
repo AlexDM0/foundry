@@ -1,6 +1,6 @@
 /**
- * What a build or a review reads of its ticket's documents: a builder the spec and plan at their approved heads, a reviewer the plan once a
- * person approved it, and Customs reads the ticket's text, the approved spec and the plan.
+ * What a build or a review reads of its ticket's documents: each the spec and plan at their approved heads, whoever approved them, and
+ * Customs reads the ticket's text, the approved spec and the plan.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -35,12 +35,12 @@ function boardWithDocuments(planApprover: 'person' | 'pipeline'): ReturnType<typ
 }
 
 describe('the documents a job reads', () => {
-  test('a builder reads both approved heads; a reviewer the plan only once a person approved it', () => {
+  test('a builder and a reviewer read both approved heads, whoever approved the plan', () => {
     const readBy = (kind: Job['kind'], planApprover: 'person' | 'pipeline'): string[] => JobTicketDocuments
       .ticketDocumentReadingsOf(boardWithDocuments(planApprover), jobOf(kind), '004')
       .map((reading) => `${reading.document} ${reading.versionNumber}`);
     expect(readBy('build', 'pipeline')).toEqual(['spec 1', 'plan 1']);
-    expect(readBy('review', 'pipeline')).toEqual(['spec 1']);
+    expect(readBy('review', 'pipeline')).toEqual(['spec 1', 'plan 1']);
     expect(readBy('review', 'person')).toEqual(['spec 1', 'plan 1']);
   });
 

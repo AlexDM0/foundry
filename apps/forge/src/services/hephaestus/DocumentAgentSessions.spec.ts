@@ -180,7 +180,7 @@ describe('the profile and the first message', () => {
     });
   });
 
-  test('an out-of-date plan asks for an update for the newer approved spec its attempt names, whose text it carries', () => {
+  test('a plan written for an older spec only reads its head, carrying the approved spec its attempt names', () => {
     const record = ticketDocumentsFixture('004', [
       { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT], approvals: [1, 2] },
       {
@@ -193,7 +193,7 @@ describe('the profile and the first message', () => {
       },
     ]);
     const facts = DocumentAgentSessions.documentAgentFactsOf(sessionFixture(record, []).board, documentAgentJobFixture('004', 'plan', { attempt: 2 }));
-    expect(facts).toMatchObject({ request: 'update', head: { versionNumber: 1, text: PLAN_TEXT }, approvedSpec: { versionNumber: 2, text: NEWER_SPEC_TEXT } });
+    expect(facts).toMatchObject({ request: 'read', head: { versionNumber: 1, text: PLAN_TEXT }, approvedSpec: { versionNumber: 2, text: NEWER_SPEC_TEXT } });
   });
 
   test('a job of another kind has no document agent facts', () => {

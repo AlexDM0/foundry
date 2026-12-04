@@ -281,18 +281,9 @@ describe('TicketDocumentsMappingUtil.ticketDocumentsOf', () => {
     expect([...new Set(askedCommits)].sort()).toEqual(['c0ffee5', 'c0ffee6']);
   });
 
-  test('a plan written for an older spec is out of date, with the spec version it was written for, the spec\'s head and the lines changed', () => {
-    expect(plan?.standing).toBe('out-of-date');
-    expect(plan?.outOfDate).toEqual({
-      approvedOnSpecNumber: 5,
-      specNumber:           6,
-      specChanges:          [{
-        originalFromLine:    5,
-        originalLines:       ['Alex Example sees the basket.'],
-        replacementFromLine: 5,
-        replacementLines:    ['Alex Example sees the basket and its total.'],
-      }],
-    });
+  test('a plan written for an older spec is not out of date, so it carries no spec change', () => {
+    expect(plan?.standing).toBe('approved');
+    expect(plan?.outOfDate).toBeNull();
     expect([plan?.reviewer, plan?.holdsAcceptance, plan?.editable, plan?.agentJobId]).toEqual(['pipeline', false, false, 'J7']);
   });
 
@@ -367,7 +358,7 @@ describe('TicketDocumentsMappingUtil.documentsSummaryOf', () => {
   test('carries each document\'s standing, its head\'s number and its newest approved number, and the hold as read', () => {
     expect(TicketDocumentsMappingUtil.documentsSummaryOf(LOADED_RECORD, true)).toEqual({
       spec:      { standing: 'approved', headNumber: 6, approvedNumber: 6 },
-      plan:      { standing: 'out-of-date', headNumber: 2, approvedNumber: 2 },
+      plan:      { standing: 'approved', headNumber: 2, approvedNumber: 2 },
       buildHeld: true,
     });
   });
