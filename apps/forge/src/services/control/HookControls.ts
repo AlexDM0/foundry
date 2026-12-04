@@ -11,22 +11,26 @@ const HOOK_ID_PREFIX = 'hook-';
 
 type HookMoveCommand = CommandOf<'ticket-hook-run-again'> | CommandOf<'ticket-hook-move-past'>;
 
-/** A hook id is outside text: one that is no `hook-<n>` names no hook the ticket could wait on. */
-function hookIdOf(command: HookMoveCommand, ticketId: string): HookId {
+/** A hook id is outside text: one that is no `hook-<n>` names no hook the ticket could wait on, wherever the ticket waits. */
+function hookIdOf(command: HookMoveCommand, change: BoardTransaction, ticketId: string): HookId {
   if (NumberedIdUtil.numberOf(command.hookId, HOOK_ID_PREFIX) !== null) return command.hookId as HookId;
   throw new BoardRefusal({
-    reason: 'hook-not-waiting', ticketId, hookId: command.hookId, move: command.kind === 'ticket-hook-run-again' ? 'run-again' : 'move-past', hookPoint: null
+    reason:    'hook-not-waiting',
+    ticketId,
+    hookId:    command.hookId,
+    move:      command.kind === 'ticket-hook-run-again' ? 'run-again' : 'move-past',
+    hookPoint: change.board.hookPointOfTicket(ticketId)?.hookPoint ?? null,
   });
 }
 
 function runHookAgain(command: CommandOf<'ticket-hook-run-again'>, change: BoardTransaction) {
   const ticketId = ticketIdOfReference(change, command.ticketReference);
-  return change.board.askToRunHookAgain(ticketId, hookIdOf(command, ticketId), command.reason, change.at);
+  return change.board.askToRunHookAgain(ticketId, hookIdOf(command, change, ticketId), command.reason, change.at);
 }
 
 function moveTicketPastHook(command: CommandOf<'ticket-hook-move-past'>, change: BoardTransaction) {
   const ticketId = ticketIdOfReference(change, command.ticketReference);
-  return change.board.moveTicketPastHook(ticketId, hookIdOf(command, ticketId), command.reason, change.at);
+  return change.board.moveTicketPastHook(ticketId, hookIdOf(command, change, ticketId), command.reason, change.at);
 }
 
 export const HOOK_CONTROLS = {

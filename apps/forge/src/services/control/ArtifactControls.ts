@@ -69,10 +69,6 @@ function answerOf(recorded: ArtifactHandOverRecorded, unread: { tooLarge: readon
   };
 }
 
-/**
- * A job's hand-over of its listed folder: only the files that match its row's Delivers are read, in the hold and before the Board's change,
- * so a working file of any size costs nothing. Hephaestus's own hand-over at a run's end, after its ticket was held, takes it too.
- */
 /** The row a job hands over for: its worker's step, or the hook its run runs with that hook's own Delivers; `null` for a job that has none. */
 function deliveringRowOf(change: BoardTransaction, job: Readonly<Job>): { rowId: StepKey | HookId; hookDelivers?: readonly DeliversEntry[] } | null {
   if (job.hookId === undefined) {
@@ -94,6 +90,10 @@ function delivererOf(job: Readonly<Job>, rowId: StepKey | HookId, runIdentity: s
   };
 }
 
+/**
+ * A job's hand-over of its listed folder: only the files that match its row's Delivers are read, in the hold and before the Board's change,
+ * so a working file of any size costs nothing. Hephaestus's own hand-over at a run's end, after its ticket was held, takes it too.
+ */
 function handOverJobFolder(change: BoardTransaction, jobId: string | undefined, folder: HandedOverFolder | undefined): ArtifactHandedOver {
   const job      = jobId === undefined ? undefined : change.board.jobById(jobId);
   const row      = job === undefined ? null : deliveringRowOf(change, job);

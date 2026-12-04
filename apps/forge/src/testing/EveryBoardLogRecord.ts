@@ -71,7 +71,7 @@ function everyHookPointRecordOf(at: string): LogRecord[] {
   return [...records.filter((record) => record.kind === 'hook-point-entered' || record.kind === 'hook-point-left'), ...everyHookMoveByHandOf(at)];
 }
 
-/** User's run again and move past, built as they are stored: each needs a run of a hook that ended, which `Board.hookRuns.spec.ts` drives. */
+/** User's run again and move past, built as they are stored: each needs a run of a hook that ended, which `HookRuns.spec.ts` drives. */
 function everyHookMoveByHandOf(at: string): LogRecord[] {
   const fields = {
     hookPoint: 'after-the-build', hookId: 'hook-1', by: 'USER', reason: 'Example reason'

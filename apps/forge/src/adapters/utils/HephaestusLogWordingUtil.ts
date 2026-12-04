@@ -89,12 +89,12 @@ function mergedTreeGateRunOf(run: { readonly worktreePath: string; readonly tree
   return `${basename(run.worktreePath)} at tree ${run.treeId.slice(0, SHORT_TREE_CHARACTERS)} in phase ${run.phase}`;
 }
 
-/** One case per kind, so a kind with no words fails the typecheck. */
 /** A list of names, or `none`. */
 function namesOrNone(names: readonly string[]): string {
   return names.length === 0 ? 'none' : names.join(', ');
 }
 
+/** One case per kind, so a kind with no words fails the typecheck. */
 function detailsOf(record: HephaestusLogRecord): string {
   switch (record.kind) {
     case 'hephaestus-serving':

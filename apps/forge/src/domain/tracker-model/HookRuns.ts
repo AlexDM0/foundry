@@ -145,7 +145,7 @@ export class HookRuns {
       if (state === undefined || next === null || hook === null) return [];
       const { standing } = next;
       if (standing.standing !== 'said-no' && standing.standing !== 'could-not-run') return [];
-      const returnsByItself = standing.standing === 'said-no' && this.noReturnsTheWork(state.hookPoint, next);
+      const returnsByItself = standing.standing === 'said-no' && HookRunUtil.noReturnsTheWorkAt(state.hookPoint, next.whenItSaysNo);
       if (returnsByItself && ticket.frontmatter.hold === undefined) return [];
       return [{
         ticketId,
@@ -158,11 +158,6 @@ export class HookRuns {
         since:     this.endStampOf(standing.jobId),
       }];
     });
-  }
-
-  /** A no that returns the work, where a hook point lets it: before any code exists, after the ticket it can only halt for User. */
-  private noReturnsTheWork(hookPoint: HookPointName, next: PlaybookNextHook): boolean {
-    return next.whenItSaysNo.kind === 'returns-the-work' && hookPoint !== 'after-the-ticket' && hookPoint !== 'after-the-merge';
   }
 
   private giveTheWorkBack(returned: ReturnedHookWork, messageOf: ReturnedWorkMessageOf, at: string): readonly LogRecord[] {

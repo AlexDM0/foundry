@@ -60,7 +60,7 @@ function hookPointLeftTextOf(ticketId: string, left: LogRecordFieldsOf<'hook-poi
   const hookPoint = HookPointPhraseUtil.hookPointTextOf(left.hookPoint);
   if (left.hookId !== undefined) return `Ticket #${ticketId} left the hook point ${hookPoint}: hook ${left.hookId} said no and returned the work`;
   const reason = left.reason === undefined || left.reason === '' ? '' : ` (${left.reason})`;
-  return `Ticket #${ticketId} left the hook point ${HookPointPhraseUtil.hookPointTextOf(left.hookPoint)}: ${HookPointPhraseUtil.leavingTextOf(left.how)}${status}${reason}`;
+  return `Ticket #${ticketId} left the hook point ${hookPoint}: ${HookPointPhraseUtil.leavingTextOf(left.how)}${status}${reason}`;
 }
 
 /** Why a ticket's record holds it, as the hold logged the record's verdict. */

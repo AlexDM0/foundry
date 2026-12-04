@@ -33,7 +33,7 @@ import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }                               
 import { ConcurrencyUtil }                                                                       from './utils/ConcurrencyUtil.ts';
 import { DocumentAgentJobUtil }                                                                  from './utils/DocumentAgentJobUtil.ts';
 import { FailedPassUtil }                                                                        from './utils/FailedPassUtil.ts';
-import type { HookRunStanding }                                                                  from './utils/HookRunUtil.ts';
+import { HookRunUtil, type HookRunStanding }                                                     from './utils/HookRunUtil.ts';
 import { TicketDefaultsUtil }                                                                    from './utils/TicketDefaultsUtil.ts';
 import type { DependencyStanding }                                                               from './utils/TicketDependencyUtil.ts';
 import { TicketDependencyUtil }                                                                  from './utils/TicketDependencyUtil.ts';
@@ -852,11 +852,6 @@ function leaveHookPointStepsOf(facts: PlaybookFacts): PlaybookStep[] {
     .map((ticket) => ({ kind: 'leave-hook-point', ticketId: ticket.id, how: 'passed' }));
 }
 
-/** Before any code exists a blocking hook after the ticket can only halt for User; after the merge no hook blocks. */
-function noReturnsTheWorkAt(hookPoint: HookPointName, nextHook: PlaybookNextHook): boolean {
-  return nextHook.whenItSaysNo.kind === 'returns-the-work' && hookPoint !== 'after-the-ticket' && hookPoint !== 'after-the-merge';
-}
-
 /**
  * The hooks of a waiting ticket run in order, each after the one before it passed: the next hook's run launches once it is due, and a
  * blocking no returns the work at most the hook's count, past which the ticket is parked at its hook point. A held ticket starts no run
@@ -869,7 +864,7 @@ function hookRunStepsOf(facts: PlaybookFacts, newWorkIsHeld: boolean): PlaybookS
     if (waitsAt === undefined || nextHook === undefined || ticketHasAHold(ticket, facts)) return [];
     const { standing } = nextHook;
     if (standing.standing === 'due') return newWorkIsHeld ? [] : [{ kind: 'launch-hook-run', ticketId: ticket.id, hookId: nextHook.hookId }];
-    if (standing.standing !== 'said-no' || !noReturnsTheWorkAt(waitsAt.hookPoint, nextHook)) return [];
+    if (standing.standing !== 'said-no' || !HookRunUtil.noReturnsTheWorkAt(waitsAt.hookPoint, nextHook.whenItSaysNo)) return [];
     const count = nextHook.whenItSaysNo.kind === 'returns-the-work' ? nextHook.whenItSaysNo.atMostTimes : 0;
     if (nextHook.returnsSoFar >= count) return [{ kind: 'park', ticketId: ticket.id, cause: 'hook-returns-spent' }];
     return [{ kind: 'return-hook-work', ticketId: ticket.id, hookId: nextHook.hookId }];

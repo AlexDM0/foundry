@@ -4,10 +4,15 @@
  */
 import type { HandedOverCode, HookPointName } from '../@types/HookPoint.ts';
 import type { LogRecord }                     from '../@types/LogRecord.ts';
-import type { ContextEntry, Hook, HookId }    from '../@types/Pipeline.ts';
-import type { TicketRecord }                  from '../@types/TicketRecord.ts';
-import { ArtifactStepUtil }                   from './ArtifactStepUtil.ts';
-import { DeliversMatchingUtil }               from './DeliversMatchingUtil.ts';
+import type {
+  ContextEntry,
+  Hook,
+  HookId,
+  WhenItSaysNo
+} from '../@types/Pipeline.ts';
+import type { TicketRecord }    from '../@types/TicketRecord.ts';
+import { ArtifactStepUtil }     from './ArtifactStepUtil.ts';
+import { DeliversMatchingUtil } from './DeliversMatchingUtil.ts';
 
 /**
  * Where a hook stands at the ticket's present wait: due to run, running, passed, or stopped on a blocking no or a run that could not run.
@@ -41,6 +46,11 @@ function readEntriesOf(hook: Readonly<Hook>): readonly ContextEntry[] {
 
 function hookBlocks(hook: Readonly<Hook>): boolean {
   return hook.whenItSaysNo.kind !== 'never-blocks';
+}
+
+/** A no returns the work where its hook point lets it: after the ticket a no only halts for User, and after the merge no hook blocks. */
+function noReturnsTheWorkAt(hookPoint: HookPointName, whenItSaysNo: WhenItSaysNo): boolean {
+  return whenItSaysNo.kind === 'returns-the-work' && hookPoint !== 'after-the-ticket' && hookPoint !== 'after-the-merge';
 }
 
 /** A hook that neither blocks nor delivers is only recorded when it could not run, and the flow goes on. */
@@ -121,6 +131,7 @@ function runsLaunchedOf(logRecords: readonly LogRecord[], ticketId: string, hook
 export const HookRunUtil = Object.freeze({
   couldNotRunPassesOn,
   hookBlocks,
+  noReturnsTheWorkAt,
   readsVersionOf,
   returnsSoFarOf,
   runsLaunchedOf,

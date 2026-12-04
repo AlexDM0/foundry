@@ -5,6 +5,8 @@
 import type { Job, JobEnding }   from '../../domain/tracker-model/@types/Job.ts';
 import type { ScriptHook }       from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }            from '../../domain/tracker-model/Board.ts';
+import { BoardRefusal }          from '../../domain/tracker-model/BoardRefusal.ts';
+import { OperationRefusal }      from '../../shared/OperationRefusal.ts';
 import { ArtifactHandOvers }     from '../control/ArtifactControls.ts';
 import type { BoardTransaction } from '../tracker/BoardTransaction.ts';
 import type { Workspace }        from '../tracker/Workspace.ts';
@@ -85,13 +87,24 @@ function endingOf(verdict: ScriptHookVerdict): JobEnding {
   }
 }
 
+/** A refused hand-over leaves the record as it is, so the run is judged on what its row holds and the hold goes on. */
+function handOverRefusalsAside(change: BoardTransaction, jobId: string, deliveriesFolder: string): void {
+  try {
+    ArtifactHandOvers.handOverJobFolder(change, jobId, JobArtifactFolder.handedOverFolderOf(deliveriesFolder));
+  } catch (thrown) {
+    if (!(thrown instanceof BoardRefusal) && !(thrown instanceof OperationRefusal)) throw thrown;
+  }
+}
+
 /**
  * In the hold: a run whose hook no wait names could not run; a run whose line ended hands its folder over when its program exited by
- * itself, then ends by its verdict. Answers the runs that ended, whose files go after the hold.
+ * itself, then ends by its verdict, but waits while its ticket's record cannot be used. Answers the runs that ended, whose files go after
+ * the hold.
  */
-function settle(change: BoardTransaction, context: ScriptHookRunsContext, lines: ReadonlyMap<string, ScriptHookLineState>): Readonly<Job>[] {
+function settle(change: BoardTransaction, context: Pick<ScriptHookRunsContext, 'lineContext'>, lines: ReadonlyMap<string, ScriptHookLineState>): Readonly<Job>[] {
   const { board, at } = change;
   const ended: Readonly<Job>[] = [];
+  const ticketIdsWithAnUnusableRecord = board.ticketIdsWithAnUnusableRecord();
   for (const job of board.jobs().filter(isScriptHookJob)) {
     const hook = scriptHookOf(board, job);
     if (hook === null) {
@@ -100,12 +113,10 @@ function settle(change: BoardTransaction, context: ScriptHookRunsContext, lines:
       continue;
     }
     const line = lines.get(job.id);
-    if (line?.state !== 'ended') continue;
-    const { deliveriesFolder } = ScriptHookLines.foldersOf(context.lineContext, job.id);
-    if (ScriptHookEnding.handsOverAt(line.end) && hook.delivers.length > 0) {
-      ArtifactHandOvers.handOverJobFolder(change, job.id, JobArtifactFolder.handedOverFolderOf(deliveriesFolder));
-    }
     const ticketId = job.ticketIds[0] ?? '';
+    if (line?.state !== 'ended' || ticketIdsWithAnUnusableRecord.includes(ticketId)) continue;
+    const { deliveriesFolder } = ScriptHookLines.foldersOf(context.lineContext, job.id);
+    if (ScriptHookEnding.handsOverAt(line.end) && hook.delivers.length > 0) handOverRefusalsAside(change, job.id, deliveriesFolder);
     const shortfall = ScriptHookEnding.handsOverAt(line.end)
       ? board.hookRunShortfallOf(ticketId, hook.hookId, hook.delivers, JobArtifactFolder.tooLargeFileNamesIn(deliveriesFolder))
       : { missing: [], tooLarge: [] };
@@ -118,11 +129,11 @@ function settle(change: BoardTransaction, context: ScriptHookRunsContext, lines:
 /** After the hold: each run whose line is due launches, a hook that reads code in a read-only snapshot of the commit handed over. */
 async function launchDue(context: ScriptHookRunsContext, board: Board, lines: ReadonlyMap<string, ScriptHookLineState>): Promise<ScriptHookLaunched[]> {
   const launched: ScriptHookLaunched[] = [];
-  for (const job of board.jobs().filter(isScriptHookJob)) {
-    const line = lines.get(job.id) ?? { state: 'unlaunched' };
+  const dueJobs = board.jobs().filter((job) => isScriptHookJob(job) && ['unlaunched', 'due-again'].includes(lines.get(job.id)?.state ?? 'unlaunched'));
+  const mainLineTip = dueJobs.length === 0 ? null : context.mainLineTip();
+  for (const job of dueJobs) {
     const hook = scriptHookOf(board, job);
-    const mainLineTip = context.mainLineTip();
-    if (hook === null || mainLineTip === null || (line.state !== 'unlaunched' && line.state !== 'due-again')) continue;
+    if (hook === null || mainLineTip === null) continue;
     const place = hook.codeAccess === 'none' ? null : AgentHookSessions.placeOf(context.workspace, board, job, { readsCode: true });
     if (place?.verdict === 'no-code-handed-over' || place?.verdict === 'code-snapshot-unmade') {
       launched.push({ jobId: job.id, outcome: { verdict: place.verdict } });
@@ -146,9 +157,20 @@ function recordLaunches(change: Pick<BoardTransaction, 'board' | 'at'>, launched
   }
 }
 
-/** After the hold: an ended run's read copies and copies of the main line go; what it delivered stays. */
-function removeEndedRunFiles(context: ScriptHookRunsContext, ended: readonly Readonly<Job>[]): void {
-  for (const job of ended) ScriptHookLines.removeRunFiles(context.lineContext, { runIdentity: job.id, ticketNumber: job.ticketIds[0] ?? '' });
+/**
+ * After the hold: the line of a run that ended before its line did, its ticket gone from the wait, is stopped first; then the run's read
+ * copies and copies of the main line go, and what it delivered stays.
+ */
+async function stopAndClearEndedRuns(
+  context: Pick<ScriptHookRunsContext, 'lineContext'>,
+  ended: readonly Readonly<Job>[],
+  lines: ReadonlyMap<string, ScriptHookLineState>,
+  stopLiveLinesUnder: (folder: string) => Promise<void>,
+): Promise<void> {
+  for (const job of ended) {
+    if (lines.get(job.id)?.state === 'running') await stopLiveLinesUnder(ScriptHookLines.foldersOf(context.lineContext, job.id).childFolder);
+    ScriptHookLines.removeRunFiles(context.lineContext, { runIdentity: job.id, ticketNumber: job.ticketIds[0] ?? '' });
+  }
 }
 
 export const ScriptHookRuns = Object.freeze({
@@ -156,7 +178,7 @@ export const ScriptHookRuns = Object.freeze({
   launchDue,
   observe,
   recordLaunches,
-  removeEndedRunFiles,
   requestOf,
   settle,
+  stopAndClearEndedRuns,
 });

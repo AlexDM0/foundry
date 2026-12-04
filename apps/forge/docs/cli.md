@@ -2660,7 +2660,9 @@ the commit handed over; `FORGE_RUN_IDENTITY` holds the job's id. A secret is the
 Talos copies into the child at the spawn, so no frame, record, file or log of forge holds it; only a hook that reads no
 code gets one. Exit status 0 is yes, any other no; a stop by the bound, a signal, a launch that failed and a lost line
 could not run, and so does an expected file still missing or over 64 MiB after its folder was handed over, whatever the
-exit status.
+exit status; a hand-over the Board refuses stores nothing, so its files count as missing. A run that ended waits while
+its ticket's record cannot be used. A run whose ticket left the wait could not run (`hook-unknown`), and its line is
+stopped before its copies are removed.
 
 An agent hook's run gets the ticket's files through `readFilesForRun` at its launch, exactly the names its Context
 gives, its instructions from `forge/agents/<hookId>.md` at the main line, no secret, and, when it reads code, a
