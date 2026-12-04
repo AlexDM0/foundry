@@ -1,7 +1,7 @@
 /**
  * The ticket's files a run is given at its launch, read through the one call that serves a run. What matters: a file of text reaches the
  * run as labelled data and any other as the path of a copy it can only read; a damaged file and a name that matches nothing are named and
- * the run still starts; a ticket whose record cannot be read holds the run; the ticket's own text is not given twice.
+ * the run still starts; a ticket whose record cannot be read holds the run; the ticket's own text is not given twice; a hook reads its Context.
  */
 import { readdirSync, statSync } from 'node:fs';
 import { join }                  from 'node:path';
@@ -22,7 +22,7 @@ import { pipelineVersionFixture, ticketFixture }          from '../../testing/Bo
 import { createInMemoryTicketArtifactStorage }            from '../../testing/InMemoryTicketArtifactStorage.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
 import { createTicketArtifacts, type TicketArtifacts }    from '../artifact-storage/TicketArtifacts.ts';
-import { RunContextFiles }                                from './RunContextFiles.ts';
+import { NO_RUN_CONTEXT, RunContextFiles }                from './RunContextFiles.ts';
 
 const AT = '2026-12-02T10:00:00.000Z';
 const TICKET_ID = '001';
@@ -195,5 +195,45 @@ describe('a builder\'s context', () => {
     expect(RunContextFiles.runContextIsEmpty(await RunContextFiles.runContextOf({
       board, job: assistant, ticketArtifacts, trackerDataFolder: scratchFolder()
     }) as Exclude<Awaited<ReturnType<typeof RunContextFiles.runContextOf>>, 'ticket-held'>)).toBe(true);
+  });
+});
+
+describe('a hook\'s agent\'s context', () => {
+  const HOOK_AGENT_JOB = {
+    id: 'J7', kind: 'agent-hook', role: 'hook-agent', ticketIds: [TICKET_ID], childInstance: 1, hookId: 'hook-1'
+  } as unknown as Job;
+
+  test('reads exactly the names its Context gives when it starts, the ticket\'s own text among them, since nothing shows it elsewhere', async () => {
+    const { board, ticketArtifacts } = await worldOf();
+
+    const context = await RunContextFiles.runContextOf({
+      board, job: HOOK_AGENT_JOB, ticketArtifacts, trackerDataFolder: scratchFolder(), hookContext: ['ticket.md', 'sketch.png']
+    });
+
+    if (context === 'ticket-held') throw new Error('the ticket is not held');
+    expect(context.textFiles.map((file) => [file.fileName, file.text])).toEqual([['ticket.md', OWN_TEXT]]);
+    expect(context.readCopies.map((copy) => copy.fileName)).toEqual(['sketch.png']);
+    expect([context.damaged, context.unmatched]).toEqual([[], []]);
+  });
+
+  test('names a damaged file and a name that matches nothing, and the run still starts', async () => {
+    const { board, ticketArtifacts } = await worldOf((fileName, content) => (fileName === 'notes.md' ? new TextEncoder().encode('Changed by hand.\n') : content));
+
+    const context = await RunContextFiles.runContextOf({
+      board, job: HOOK_AGENT_JOB, ticketArtifacts, trackerDataFolder: scratchFolder(), hookContext: ['notes.md', 'report.html']
+    });
+
+    if (context === 'ticket-held') throw new Error('the ticket is not held');
+    expect([context.textFiles, context.damaged, context.unmatched]).toEqual([[], ['notes.md'], ['report.html']]);
+  });
+
+  test('reads nothing when its Context names no file', async () => {
+    const { board, ticketArtifacts } = await worldOf();
+
+    const context = await RunContextFiles.runContextOf({
+      board, job: HOOK_AGENT_JOB, ticketArtifacts, trackerDataFolder: scratchFolder(), hookContext: []
+    });
+
+    expect(context).toEqual(NO_RUN_CONTEXT);
   });
 });

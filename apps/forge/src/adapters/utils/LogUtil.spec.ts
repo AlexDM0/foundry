@@ -257,6 +257,22 @@ describe('Hephaestus and its jobs', () => {
       'Job J4 ended failed (no report); denied WebFetch, Bash(curl:*)',
       [],
     ],
+    [
+      {
+        kind:   'job-launched',
+        jobId:  'J6',
+        fields: {
+          kind: 'agent-hook', role: 'hook-agent', ticketIds: ['001'], attempt: 1, target: null, parentJobId: null, hookId: 'hook-2'
+        },
+      },
+      'Job J6 launched: agent-hook (hook-agent) for #001 to run hook-2, attempt 1',
+      ['001'],
+    ],
+    [
+      { kind: 'job-ended', jobId: 'J6', fields: { outcome: 'said-no', deniedPermissions: [], findings: ['The page has no title.', 'The link is broken.'] } },
+      'Job J6 ended said-no; findings: The page has no title.; The link is broken.',
+      [],
+    ],
   ];
 
   test.each(SENTENCE_AND_TICKET_IDS_FOR_RECORD)('%o reads as its sentence and is claimed by its tickets', (content, sentence, ticketIds) => {

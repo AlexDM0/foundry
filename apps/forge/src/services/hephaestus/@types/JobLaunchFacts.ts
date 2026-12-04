@@ -4,6 +4,7 @@ import type { DeliversEntry, PipelineGate } from '../../../domain/tracker-model/
 import type { ReviewFinding }               from '../../../domain/tracker-model/@types/ReviewRecord.ts';
 import type { DocumentReading }             from '../../../domain/tracker-model/utils/TicketDocumentReadingUtil.ts';
 import type { AgentConfinement }            from '../../../lib/agent-launch/AgentLaunchRequest.ts';
+import type { AgentHookFacts }              from '../AgentHookSessions.ts';
 import type { AirlockAgentPhase }           from '../AirlockFactsFile.ts';
 import type { AssistantFacts }              from '../AssistantBoot.ts';
 import type { DocumentAgentFacts }          from '../DocumentAgentSessions.ts';
@@ -58,6 +59,8 @@ export interface JobLaunchFacts {
   documentAgent?:         DocumentAgentFacts | null;
   /** An effect reader's version and the main line's paths; absent or `null` for every other job. */
   effectReading?:         EffectReadingFacts | null;
+  /** A hook agent's hook, its code and its constitution; absent or `null` for every other job. */
+  agentHook?:             AgentHookFacts | null;
   /** The role's instruction files as the pipeline names them, joined in order and unfilled; empty for a job no array speaks for. */
   instructions:           string;
   /** What the session runs under on this platform, the one fact its settings and its prompt's confinement claims both come from. */

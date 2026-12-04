@@ -1,18 +1,28 @@
 /** The checks that hold the report's own claims: its schema and head, its Acceptance, its findings and its gates. */
-import { AIRLOCK_AGENT_REPORT_SCHEMA, BUILDER_REPORT_SCHEMA, REVIEWER_REPORT_SCHEMA } from '../../adapters/reports/ReportSchemas.ts';
-import { reportVerdictOf, type JsonSchema }                                           from '../../adapters/reports/ReportValidation.ts';
-import { TicketAcceptanceUtil }                                                       from '../../adapters/tickets/utils/TicketAcceptanceUtil.ts';
-import type { LogRecord }                                                             from '../../domain/tracker-model/@types/LogRecord.ts';
+import {
+  AIRLOCK_AGENT_REPORT_SCHEMA,
+  BUILDER_REPORT_SCHEMA,
+  HOOK_AGENT_REPORT_SCHEMA,
+  REVIEWER_REPORT_SCHEMA
+} from '../../adapters/reports/ReportSchemas.ts';
+import { reportVerdictOf, type JsonSchema } from '../../adapters/reports/ReportValidation.ts';
+import { TicketAcceptanceUtil }             from '../../adapters/tickets/utils/TicketAcceptanceUtil.ts';
+import type { LogRecord }                   from '../../domain/tracker-model/@types/LogRecord.ts';
 
 import type { CustomsSubject, ReportingRole } from './@types/CustomsSubject.ts';
 import type { CheckVerdict }                  from './@types/CustomsVerdict.ts';
 import { CustomsReadings, PASSED }            from './CustomsReadings.ts';
 
 const REPORT_SCHEMA_OF_ROLE: Readonly<Record<ReportingRole, JsonSchema>> = {
-  'builder':       BUILDER_REPORT_SCHEMA,
-  'reviewer':      REVIEWER_REPORT_SCHEMA,
-  'airlock-agent': AIRLOCK_AGENT_REPORT_SCHEMA,
+  'builder':                BUILDER_REPORT_SCHEMA,
+  'reviewer':               REVIEWER_REPORT_SCHEMA,
+  'airlock-agent':          AIRLOCK_AGENT_REPORT_SCHEMA,
+  'hook-agent':             HOOK_AGENT_REPORT_SCHEMA,
+  'hook-agent-on-snapshot': HOOK_AGENT_REPORT_SCHEMA,
 };
+
+/** A hook's agent commits nothing, so its report names no head. */
+const ROLES_WHOSE_REPORT_NAMES_NO_HEAD: readonly ReportingRole[] = ['hook-agent', 'hook-agent-on-snapshot'];
 
 function reportIsValidWithItsHead(subject: CustomsSubject): CheckVerdict {
   if (subject.role === 'pipeline-agent' || subject.role === 'document-agent') return CustomsReadings.refused('report-invalid', ['no report']);
@@ -20,6 +30,7 @@ function reportIsValidWithItsHead(subject: CustomsSubject): CheckVerdict {
   if (verdict.verdict === 'invalid') return {
     verdict: 'refused', reason: 'report-invalid', facts: [], reportProblems: verdict.problems
   };
+  if (ROLES_WHOSE_REPORT_NAMES_NO_HEAD.includes(subject.role)) return PASSED;
   const headCommit = CustomsReadings.worktreeCommitOf(subject.worktreePath, 'HEAD');
   if (headCommit === null) return CustomsReadings.refused('git-failed', ['HEAD']);
   const reportedHead = String(CustomsReadings.reportFieldOf(subject.report, 'headCommit'));

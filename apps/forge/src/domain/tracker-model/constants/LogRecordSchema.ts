@@ -66,6 +66,7 @@ export type LogFieldShape =
   | 'optional-cost-usd'
   | 'optional-pictures'
   | 'optional-ticket-ids'
+  | 'optional-findings'
   | 'optional-refusal-status'
   | 'optional-refusal-detail'
   | 'optional-cache-reports'
@@ -416,6 +417,8 @@ export const LOG_RECORD_SCHEMA = {
       intakeText:     'optional-text',
       // Set only when the request came with pictures.
       intakePictures: 'optional-pictures',
+      // Set only on a hook's run: the hook of the ticket's version it runs.
+      hookId:         'optional-text',
     },
   },
   'job-interrupted':       { subject: 'job', fields: { cause: 'interruption-cause', childInstance: 'child-instance' } },
@@ -446,7 +449,7 @@ export const LOG_RECORD_SCHEMA = {
   },
   // The product owner's short title for its intake; a later record replaces an earlier one.
   'intake-titled': { subject: 'job', fields: { title: 'text' } },
-  // `cause` and `commit` are set only when Hephaestus names them.
+  // `cause` and `commit` are set only when Hephaestus names them; `findings` only when a hook's agent reported some with its verdict.
   'job-ended':     {
     subject: 'job',
     fields:  {
@@ -454,6 +457,7 @@ export const LOG_RECORD_SCHEMA = {
       cause:             'optional-text',
       commit:            'optional-text',
       deniedPermissions: 'permission-names',
+      findings:          'optional-findings',
     },
   },
   'decision-opened':    { subject: 'decision', fields: { kind: 'decision-kind', ticketIds: 'ticket-ids' } },

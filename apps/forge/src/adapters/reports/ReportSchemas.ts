@@ -1,6 +1,7 @@
 /**
- * The builder, reviewer and Airlock agent report schemas, each one draft-07 document: handed to the agent's command line as
- * written and checked by `reportVerdictOf`, so the two never disagree. No report carries a round, a rework count, a verdict or a release.
+ * The builder, reviewer, Airlock agent, effect reader and hook agent report schemas, each one draft-07 document: handed to the agent's
+ * command line as written and checked by `reportVerdictOf`, so the two never disagree. No report carries a round, a rework count or a
+ * release, and only a hook's agent reports a verdict, which is the hook's own.
  */
 import type { ReviewFinding } from '../../domain/tracker-model/@types/ReviewRecord.ts';
 import {
@@ -145,4 +146,19 @@ export const EFFECT_READING_REPORT_SCHEMA: JsonSchema = {
       reference: LINE_NUMBER, path: TEXT, change: { enum: ['adds', 'changes', 'removes', 'unresolved'] }, detail: TEXT, candidates: listOf(TEXT)
     })),
   }),
+};
+
+/** A finding of a hook's agent: one sentence a later agent can act on. */
+const HOOK_FINDING: JsonSchema = { type: 'string', minLength: 1 };
+
+/** A hook's agent says yes or no; a no names at least one finding, since the work it returns is told what to change. */
+export const HOOK_AGENT_REPORT_SCHEMA: JsonSchema = {
+  $schema: DRAFT_07,
+  title:   'hook agent report',
+  ...closedObject({
+    verdict:  { enum: ['yes', 'no'] },
+    findings: listOf(HOOK_FINDING),
+  }),
+  if:   { properties: { verdict: { const: 'no' } } },
+  then: { properties: { findings: { type: 'array', minItems: 1 } } },
 };

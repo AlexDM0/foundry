@@ -18,6 +18,7 @@ import type { LineRunner }                                   from '../../lifecyc
 import type { BoardStore }                                   from '../../store/BoardStore.ts';
 import type { LockTaker }                                    from '../../tracker/GenerationLock.ts';
 import type { Workspace }                                    from '../../tracker/Workspace.ts';
+import type { AgentHookRunOf }                               from '../AgentHookSessions.ts';
 import type { AssistantChatFacts }                           from '../AssistantSession.ts';
 import type { BoardChildren }                                from '../BoardChildren.ts';
 import type { ProcessStarts }                                from '../ProcessStarts.ts';
@@ -112,4 +113,6 @@ export interface DrivePassRequest {
   agentProgramWhenNoneIsChosen?: string;
   /** What kind of start the start gate judged this serving period's; the reconcile at start reads it. */
   startClassification?:          StartClassificationVerdict;
+  /** The hook an agent hook's job runs, from its ticket's version; absent, no version names a hook. */
+  agentHookRunOf?:               AgentHookRunOf;
 }

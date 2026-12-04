@@ -6,6 +6,7 @@ import {
   AIRLOCK_AGENT_REPORT_SCHEMA,
   BUILDER_REPORT_SCHEMA,
   EFFECT_READING_REPORT_SCHEMA,
+  HOOK_AGENT_REPORT_SCHEMA,
   REVIEWER_REPORT_SCHEMA
 } from '../../adapters/reports/ReportSchemas.ts';
 import type { JsonSchema }                           from '../../adapters/reports/ReportValidation.ts';
@@ -30,30 +31,31 @@ import type {
   TicketHeldAtLaunch,
   UnreadableJobFileRefusal
 } from './@types/AgentLaunchRefusal.ts';
-import type { DrivePassRequest }                               from './@types/DrivePassRequest.ts';
-import { type JobLaunchContext }                               from './@types/JobLaunchContext.ts';
-import { AirlockSandboxIncident, type UnmadeAirlockAgentRoot } from './AirlockSandboxIncident.ts';
-import type { BoardChildren }                                  from './BoardChildren.ts';
-import { DocumentAgentSessions }                               from './DocumentAgentSessions.ts';
-import type { EffectReadings }                                 from './EffectReadings.ts';
-import { HatchInbox }                                          from './HatchInbox.ts';
-import { InstructionFiles }                                    from './InstructionFiles.ts';
-import { JobLaunch }                                           from './JobLaunch.ts';
-import { JobResumption }                                       from './JobResumption.ts';
-import { JobSandbox }                                          from './JobSandbox.ts';
-import { LaunchAgentPrograms }                                 from './LaunchAgentPrograms.ts';
-import { LaunchFacts }                                         from './LaunchFacts.ts';
-import { LaunchProfile }                                       from './LaunchProfile.ts';
-import { LaunchSettings, type SessionLaunchSettings }          from './LaunchSettings.ts';
-import { PipelineAgentSessions }                               from './PipelineAgentSessions.ts';
-import { RedHandoff }                                          from './RedHandoff.ts';
-import { RunContextFiles }                                     from './RunContextFiles.ts';
-import { SessionConfinement }                                  from './SessionConfinement.ts';
-import { SessionPlaces, type SessionPlace }                    from './SessionPlace.ts';
-import { StoredFileUnreadable }                                from './StoredFileUnreadable.ts';
-import { UnreadableJobFileIncident, type UnreadableJobFile }   from './UnreadableJobFileIncident.ts';
-import { WorkerProfiles }                                      from './WorkerProfiles.ts';
-import { WorktreeJobs }                                        from './WorktreeJobs.ts';
+import type { DrivePassRequest }                                    from './@types/DrivePassRequest.ts';
+import { type JobLaunchContext }                                    from './@types/JobLaunchContext.ts';
+import { AgentHookSessions, NO_AGENT_HOOK_RUNS, type AgentHookRun } from './AgentHookSessions.ts';
+import { AirlockSandboxIncident, type UnmadeAirlockAgentRoot }      from './AirlockSandboxIncident.ts';
+import type { BoardChildren }                                       from './BoardChildren.ts';
+import { DocumentAgentSessions }                                    from './DocumentAgentSessions.ts';
+import type { EffectReadings }                                      from './EffectReadings.ts';
+import { HatchInbox }                                               from './HatchInbox.ts';
+import { InstructionFiles }                                         from './InstructionFiles.ts';
+import { JobLaunch }                                                from './JobLaunch.ts';
+import { JobResumption }                                            from './JobResumption.ts';
+import { JobSandbox }                                               from './JobSandbox.ts';
+import { LaunchAgentPrograms }                                      from './LaunchAgentPrograms.ts';
+import { LaunchFacts }                                              from './LaunchFacts.ts';
+import { LaunchProfile }                                            from './LaunchProfile.ts';
+import { LaunchSettings, type SessionLaunchSettings }               from './LaunchSettings.ts';
+import { PipelineAgentSessions }                                    from './PipelineAgentSessions.ts';
+import { RedHandoff }                                               from './RedHandoff.ts';
+import { RunContextFiles }                                          from './RunContextFiles.ts';
+import { SessionConfinement }                                       from './SessionConfinement.ts';
+import { SessionPlaces, type SessionPlace }                         from './SessionPlace.ts';
+import { StoredFileUnreadable }                                     from './StoredFileUnreadable.ts';
+import { UnreadableJobFileIncident, type UnreadableJobFile }        from './UnreadableJobFileIncident.ts';
+import { WorkerProfiles }                                           from './WorkerProfiles.ts';
+import { WorktreeJobs }                                             from './WorktreeJobs.ts';
 
 /** The `step` a refused worker launch names in its `sandbox-unavailable` incident. */
 const WORKER_LAUNCH_STEP = 'worker';
@@ -63,6 +65,7 @@ const REPORT_SCHEMA_OF_JOB_KIND: Partial<Record<JobKind, JsonSchema>> = {
   'build':          BUILDER_REPORT_SCHEMA,
   'review':         REVIEWER_REPORT_SCHEMA,
   'merge-agent':    AIRLOCK_AGENT_REPORT_SCHEMA,
+  'agent-hook':     HOOK_AGENT_REPORT_SCHEMA,
 };
 
 /** A conflict re-reviewer reports as a reviewer while it re-reviews; resumed for a red merged tree, it reports as any Airlock agent. */
@@ -147,7 +150,14 @@ async function launchAgentChild(
   }
   const billingReadiness = AgentBillingUtil.launchReadinessOf(agentAdapter.billingOptions, billing.billing, request.agentVariableIsSet);
   if (billingReadiness.verdict === 'key-missing') return { apiBillingKeyMissingFor: job.id };
-  const instructions = InstructionFiles.readingFor(workspace.rootDirectory, request.mainLine, InstructionFiles.trackedConstitutionPathOf(board), job, board.pipelineSetup());
+  const agentHookRun = AgentHookSessions.isAgentHookJob(job) ? (request.agentHookRunOf ?? NO_AGENT_HOOK_RUNS)(board, job) : null;
+  // The hold ends a run whose hook no version names before any launch, so this only keeps a run from spawning in between.
+  if (AgentHookSessions.isAgentHookJob(job) && agentHookRun === null) return { talosDidNotLaunch: job.id };
+  const hookDocuments = agentHookRun === null ? null : AgentHookSessions.documentsOf(workspace.rootDirectory, request.mainLine, agentHookRun);
+  if (hookDocuments?.verdict === 'instructions-missing') return { kind: 'instructions-missing', jobId: job.id, path: hookDocuments.path };
+  const instructions = hookDocuments === null
+    ? InstructionFiles.readingFor(workspace.rootDirectory, request.mainLine, InstructionFiles.trackedConstitutionPathOf(board), job, board.pipelineSetup())
+    : { verdict: 'read' as const, text: hookDocuments.instructions, files: [] };
   if (instructions.verdict === 'instructions-missing') return { kind: 'instructions-missing', jobId: job.id, path: instructions.path };
   const location = projectLocationOf(workspace.rootDirectory);
   const program = LaunchAgentPrograms.agentProgramResolutionOf(request, board, job);
@@ -158,7 +168,10 @@ async function launchAgentChild(
   mkdirSync(join(hatchDirectory, 'requests'), { recursive: true });
   request.watchHatchFolder?.(hatchDirectory);
   const snapshotContext = { workspace, worktreesRoot: WorktreesFolder.worktreesRootOf(workspace.rootDirectory), mainLine: request.mainLine };
-  const place = sessionPlaceOf(snapshotContext, board, job);
+  const hookPlace = agentHookRun === null ? null : AgentHookSessions.placeOf(workspace, board, job, agentHookRun);
+  // Nothing spawns: the next hold ends a run whose code was not handed over, and a checkout git could not make is tried at the next pass.
+  if (hookPlace?.verdict === 'no-code-handed-over') return { talosDidNotLaunch: job.id };
+  const place = hookPlace?.place ?? sessionPlaceOf(snapshotContext, board, job);
   if (WorktreeJobs.isWorktreeJob(job) && JobSandbox.deniedRootRefusalRecorded(jobLaunchContext, job, WORKER_LAUNCH_STEP)) return null;
   if (job.kind === 'merge-agent') {
     const unmadeRoot = AirlockSandboxIncident.unmadeRootOf(
@@ -184,7 +197,11 @@ async function launchAgentChild(
   }
   const effectReading    = effectReadings.factsOf(board, job, location.repositoryRoot, request.mainLine);
   const runContext = await RunContextFiles.runContextOf({
-    board, job, ticketArtifacts: request.boardStore.reads.ticketArtifacts(), trackerDataFolder: workspace.trackerDirectory,
+    board,
+    job,
+    ticketArtifacts:   request.boardStore.reads.ticketArtifacts(),
+    trackerDataFolder: workspace.trackerDirectory,
+    ...(agentHookRun === null ? {} : { hookContext: agentHookRun.context }),
   });
   // A held ticket's record cannot be read, so its run does not start; dispatch holds the ticket until the record can be used again.
   if (runContext === 'ticket-held') return { ticketHeldFor: job.id };
@@ -192,7 +209,10 @@ async function launchAgentChild(
     instructions: instructions.text, airlock, place, runContext
   });
   if (StoredFileUnreadable.isUnreadableFile(factsRead)) return unreadableJobFileRefusalOf(request, job, factsRead);
-  const launchFacts      = { ...factsRead, effectReading };
+  const constitution = hookDocuments?.verdict === 'read' ? hookDocuments.constitution : null;
+  const hookLaunch = { code: hookPlace?.code ?? null, constitution, hatchDirectory };
+  const agentHook = agentHookRun === null ? null : AgentHookSessions.factsOf(board, job, agentHookRun, hookLaunch);
+  const launchFacts      = { ...factsRead, effectReading, agentHook };
   const text             = request.launchTextOf(job, launchFacts);
   const resumeLine       = JobResumption.resumeLineOf(workspace.trackerDirectory, board, job, request);
   if (StoredFileUnreadable.isUnreadableFile(resumeLine)) return unreadableJobFileRefusalOf(request, job, resumeLine);
@@ -205,7 +225,7 @@ async function launchAgentChild(
   const staleGreenSessionOwner = staleGreenSessionOwnerAnswer?.sessionOwnerJobId ?? null;
   const sessionOwnerJobId = staleGreenSessionOwner ?? JobResumption.sessionOwnerJobIdOf(board.logRecordsSoFar(), job);
   // Read before the launch writes anything, so a pair that cannot be read leaves the job as it was.
-  const launchSettings    = sessionLaunchSettingsOf(workspace.trackerDirectory, board, job, sessionOwnerJobId);
+  const launchSettings    = sessionLaunchSettingsOf(workspace.trackerDirectory, board, job, sessionOwnerJobId, agentHookRun);
   if (StoredFileUnreadable.isUnreadableFile(launchSettings)) return unreadableJobFileRefusalOf(request, job, launchSettings);
   JobResumption.recordStaleGreenSessionOwner(workspace.trackerDirectory, job, staleGreenSessionOwner);
   // A resumed stale-green session is told its red handoff as a resume of its own ladder, never its task again.
@@ -274,14 +294,15 @@ async function launchAgentChild(
 
 /**
  * The pair a launch runs its session on, so a later pipeline edit never changes a running session: the pair the job recorded at its first
- * launch, else the one recorded by the job whose session it resumes, else resolved now.
+ * launch, else the one recorded by the job whose session it resumes, else resolved now: a hook's agent from its hook.
  */
 function sessionLaunchSettingsOf(
-  trackerDirectory: string, board: Board, job: Readonly<Job>, sessionOwnerJobId: string
+  trackerDirectory: string, board: Board, job: Readonly<Job>, sessionOwnerJobId: string, agentHookRun: Pick<AgentHookRun, 'model' | 'effort'> | null,
 ): SessionLaunchSettings | StoredFileUnreadable {
   const recordedOf = (jobId: string): SessionLaunchSettings | null | StoredFileUnreadable => JobLaunch.recordedLaunchSettingsOf(trackerDirectory, jobId);
   const recorded = recordedOf(job.id) ?? (sessionOwnerJobId === job.id ? null : recordedOf(sessionOwnerJobId));
   if (recorded !== null) return recorded;
+  if (agentHookRun !== null) return { model: agentHookRun.model, effort: agentHookRun.effort };
   const lastWorkerJobId = JobResumption.lastWorkerJobIdOf(board.logRecordsSoFar(), job);
   const lastWorkers = lastWorkerJobId === null ? null : recordedOf(lastWorkerJobId);
   if (StoredFileUnreadable.isUnreadableFile(lastWorkers)) return lastWorkers;

@@ -171,6 +171,38 @@ test('a job with option notes is written back byte for byte, and one whose notes
   expect(Object.hasOwn(ProgressFileMappingUtil.storedDocumentOf(read).jobs?.[0] ?? {}, 'pendingOptionNotes')).toBe(false);
 });
 
+test('a hook\'s run is written back byte for byte with the hook it runs, read onto the job', () => {
+  const progress = emptyProgress();
+  const text     = JsonTextUtil.storedFileTextOf({
+    version:    3,
+    trackerId:  progress.trackerId,
+    project:    progress.project,
+    startedAt:  progress.startedAt,
+    view:       progress.view,
+    nextTaskId: progress.nextTaskId,
+    nextJobId:  2,
+    jobs:       [{
+      id:                 'J1',
+      kind:               'agent-hook',
+      role:               'hook-agent',
+      ticketIds:          ['001'],
+      parentJobId:        null,
+      attempt:            1,
+      target:             null,
+      state:              'running',
+      childInstance:      1,
+      eventCursor:        { instance: 1, sequence: 0 },
+      answeredRequestIds: [],
+      crashResumes:       0,
+      hookId:             'hook-7',
+    }],
+    tasks: [],
+  });
+  const read = ProgressFileMappingUtil.progressOf(storedDocumentOf(text));
+  expect(read.jobs?.[0]?.hookId).toBe('hook-7');
+  expect(JsonTextUtil.storedFileTextOf(ProgressFileMappingUtil.storedDocumentOf(read))).toBe(text);
+});
+
 function storedTextWithBuildJob(retiredKeys: Readonly<Record<string, unknown>>): string {
   const progress = emptyProgress();
   return JsonTextUtil.storedFileTextOf({

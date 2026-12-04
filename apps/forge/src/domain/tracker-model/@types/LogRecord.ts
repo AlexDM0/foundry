@@ -101,6 +101,7 @@ interface ValueOfFieldShape {
   'optional-cost-usd':        number;
   'optional-pictures':        readonly PictureReference[];
   'optional-ticket-ids':      readonly string[];
+  'optional-findings':        readonly string[];
   'optional-refusal-status':  HatchRefusalStatus;
   'optional-refusal-detail':  HatchRefusalDetail;
   'optional-cache-reports':   GateRunCacheReports;
@@ -143,6 +144,7 @@ type OptionalFieldShape =
   | 'optional-cost-usd'
   | 'optional-pictures'
   | 'optional-ticket-ids'
+  | 'optional-findings'
   | 'optional-refusal-status'
   | 'optional-refusal-detail'
   | 'optional-cache-reports'
