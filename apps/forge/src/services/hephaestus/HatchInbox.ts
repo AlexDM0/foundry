@@ -179,6 +179,13 @@ function stampedCommandOf(command: ControlCommand, snapshotCommit: string | null
   return { ...command, constitutionCommit: snapshotCommit };
 }
 
+/** A document agent's run keeps no start record: the commit of its snapshot is the main line its run started from. */
+function handedOverFolderOf(request: PendingHatchRequest, snapshotCommit: string | null): HandedOverFolder | undefined {
+  const folder = request.handedOverFolder;
+  if (folder === undefined || folder.runStartCommit !== undefined || snapshotCommit === null) return folder;
+  return { ...folder, runStartCommit: snapshotCommit };
+}
+
 function replyOf(
   change: BoardTransaction,
   job: Readonly<Job>,
@@ -204,7 +211,8 @@ function replyOf(
     return { reply: refusedReply(request.requestId, 'refused', detail), commandKind: reading.command.kind };
   }
   try {
-    const contextOfRequest = request.handedOverFolder === undefined ? context : { ...context, handedOverFolder: request.handedOverFolder };
+    const handedOverFolder = handedOverFolderOf(request, snapshotCommit);
+    const contextOfRequest = handedOverFolder === undefined ? context : { ...context, handedOverFolder };
     const applied = ControlService.apply(stampedCommandOf(verdict.command, snapshotCommit), change, contextOfRequest);
     const handOver = handOverAnswerOf(applied.result);
     return {

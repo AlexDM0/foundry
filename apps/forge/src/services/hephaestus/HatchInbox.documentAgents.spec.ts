@@ -90,4 +90,18 @@ describe('at the turn end', () => {
     expect(repeat?.reply).toEqual(first?.reply);
     expect(specApprovalsOf(fixture)).toEqual([]);
   });
+
+  test('a hand-over is logged as made from the snapshot\'s commit, since a document agent\'s run keeps no start record', () => {
+    const fixture = documentAgentBoard();
+    const emptyFolder = {
+      listed: [], tooLarge: [], unreadable: [], read: () => ({ files: [], unreadable: [] })
+    };
+    const handOver = { ...requestOf('R3', { kind: 'artifact-hand-over' }), handedOverFolder: emptyFolder };
+
+    const [applied] = HatchInbox.applyTurnEndRequests(fixture.change, REPOSITORY_ROOT, [handOver], ECHOED_CONTROL_CONTEXT, SNAPSHOT_COMMIT);
+
+    expect(applied?.reply.outcome).toBe('nothing-to-do');
+    const logged = fixture.board.logRecordsSoFar().find((record) => record.kind === 'artifact-handed-over');
+    expect(logged).toMatchObject({ fields: { jobId: 'J9', rowId: 'spec', madeFrom: { mainCommit: SNAPSHOT_COMMIT } } });
+  });
 });
