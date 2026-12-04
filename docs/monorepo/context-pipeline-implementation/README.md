@@ -212,10 +212,14 @@ The cut of stage 2 into packages, with their worktrees, files, lines and merge o
   [`lines/2-H-unowned.md`](lines/2-H-unowned.md). Took `lines/2-G-to-2-H.md`, `lines/1-H-to-2-H.md`,
   `lines/2-C-to-2-H.md`.
 
-- 2.I The move 2.D did not build: in progress on `claude/forge-context-pipeline-eb2941-2-I`, five commits on C3 (the
-  session record, the spec and plan on the port, `madeFrom`, a run's context and the document agents' hand-over, the
-  unfinished docs in `bb4a4310b`); stopped on 2 December and resumed from its branch. Depends on nothing; merged before
-  3.B is cut ([`cut-stage-3.md`](cut-stage-3.md) sections 2 and 4; `stage-2-leftovers.md` item 1).
+- 2.I The move 2.D did not build: built on `claude/forge-context-pipeline-eb2941-2-I`, ready to merge as S2-I. The
+  spec and plan on the port with their session record, a run's context through `readFilesForRun` (ended runs' read
+  copies removed at the ticket's next run), the document agents' job folder and hand-over with V21, the hand-over record
+  with `madeFrom` (`FrozenLogProblems.json` with one added row). `bun run verify` green; the frozen route spec green in
+  20 of 20 separate runs. Readings in [`run-readings.md`](run-readings.md), "2.I"; lines to 3.B in
+  [`lines/2-I-to-3-B.md`](lines/2-I-to-3-B.md), unowned files in [`lines/2-I-unowned.md`](lines/2-I-unowned.md); no
+  line to 5.D. No line addressed to 2.I existed. Merged before 3.B is cut ([`cut-stage-3.md`](cut-stage-3.md) sections
+  2 and 4).
 - The close: `verify` green, 19 of 19; `verify:integration` green after two fixes (871 pass, 1 skip); what is left is
   in [`stage-2-leftovers.md`](stage-2-leftovers.md).
 

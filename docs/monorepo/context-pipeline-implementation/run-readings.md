@@ -1067,3 +1067,27 @@ here: the package, the question, the options, the reading built, and why.
 - **The document agent while its document waits** (9.17). Options: it stays `awaiting-answer`, its own turn's resumes
   let through and a new message a return; every resume refused. Built: the first. Why: those resumes finish the turn
   that marked the document ready; refusing them would throw inside Hephaestus's hold.
+
+## 2.I
+
+- **The retake of `FrozenLogProblems.json`.** Options: leave the table, since the hand-over record moved no row; add a
+  row for the new field shape. Built: one row added, "the made-from field madeFrom of artifact-handed-over holds an
+  empty object", read as `fields.madeFrom.files is not a list`. Why: the table holds one row per field shape, and the
+  log can give that reason since `artifact-handed-over` exists; every other row and every sentence is unchanged.
+- **When a run's read-only copies go.** Options: at the end of the run, at each place a job ends; when the ticket's next
+  run reads its files, the copies of every run of the ticket that is no longer live; never, until the ticket goes.
+  Built: the second, with all of them going with the ticket (`ReadCopyFolders.removeReadCopiesOfEndedRuns`). Why: a job
+  ends at many places, and a crash ends none of them; the next run's launch is the one place every leftover passes, and
+  the live runs of the ticket keep theirs, so a plan's agent beside a spec's agent loses nothing.
+- **What a document agent's version was made from.** Options: the files its row reads by Delivers, as a worker's
+  hand-over; the spec version the plan's agent was given and its snapshot's commit. Built: the second: a plan's
+  `madeFrom.files` holds the spec version its attempt names, a spec's none, and `mainCommit` is the commit its snapshot
+  was stamped with. Why: that is what the agent read; its session writes the document, so it has no hand-over folder
+  for its document.
+- **An approval's main line on the old documents endpoint.** Options: the main line's tip at the approval, as before;
+  the `mainCommit` of the approved version's hand-over record. Built: the second, empty for a version that a person or
+  the edit session made. Why: [33] shows what a version was made from, which is the run's, and the approval keeps no
+  commit of its own since the sign-off entry has none; the contract keeps its shape (`lines/2-I-unowned.md` item 13).
+- **An unreadable session record on the documents endpoint.** Options: keep naming it as the spec and plan; name the
+  record that is in the way. Built: `artifact-session`, worded "a ticket's edit session record". Why: the refusal names
+  the file a person must repair; the route recording records no unreadable case, so it is not retaken.
