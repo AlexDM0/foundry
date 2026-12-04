@@ -41,31 +41,23 @@ test('reads a record back by the ticket its file names', () => {
   expect(listArtifactSessions(workspace)).toEqual({ records: [sessionRecordOf('004')], unreadable: [] });
 });
 
-test('lists a file whose name is no ticket number as unreadable, naming the ticket its record names, and holds no ticket', () => {
+test('lists a file whose name is no ticket number as unreadable by that name, holding no ticket, whatever its record names', () => {
   const location = join(localStoreLayoutOf(workspace).artifactSessionRecordsFolder, 'notes.json');
   writeFileSync(location, ArtifactSessionWriter.contentsOf(sessionRecordOf('004')));
 
   expect(listArtifactSessions(workspace)).toEqual({
     records:    [],
     unreadable: [{
-      record:  'artifact-session',
-      key:     null,
-      location,
-      line:    0,
-      problem: {
-        code: 'file-name-names-another-ticket', field: 'ticketNumber', numberInFileName: 'notes', storedNumber: '004'
-      },
+      record: 'artifact-session', key: null, location, line: 0, problem: { code: 'file-name-not-a-ticket-number', fileName: 'notes.json' }
     }],
   });
 });
 
-test('lists a file whose name is no ticket number and whose record names that name as unreadable, holding no ticket', () => {
-  const location = join(localStoreLayoutOf(workspace).artifactSessionRecordsFolder, 'notes.json');
-  writeFileSync(location, ArtifactSessionWriter.contentsOf(sessionRecordOf('notes')));
+test('words a file whose name is no ticket number by that name', () => {
+  writeFileSync(join(localStoreLayoutOf(workspace).artifactSessionRecordsFolder, 'notes.json'), ArtifactSessionWriter.contentsOf(sessionRecordOf('notes')));
 
   const listing = listArtifactSessions(workspace);
 
-  expect(listing.records).toEqual([]);
-  expect(listing.unreadable.map((unreadable) => [unreadable.key, UnreadableRecordProblemWording.artifactSessionSentenceOf(unreadable.problem)]))
-    .toEqual([[null, 'the file name notes is not a ticket number']]);
+  expect(listing.unreadable.map((unreadable) => UnreadableRecordProblemWording.artifactSessionSentenceOf(unreadable.problem)))
+    .toEqual(['the file name notes.json is not a ticket number']);
 });

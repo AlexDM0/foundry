@@ -14,4 +14,5 @@ export type ArtifactSessionProblem =
   | FieldProblem<'field-not-a-list'>
   | FieldProblem<'field-not-one-of'> & { readonly allowedValues: readonly string[] }
   | FieldProblem<'field-not-true'>
-  | StoredFileProblem<'file-name-names-another-ticket'> & { readonly field: 'ticketNumber'; readonly numberInFileName: string; readonly storedNumber: string };
+  | StoredFileProblem<'file-name-names-another-ticket'> & { readonly field: 'ticketNumber'; readonly numberInFileName: string; readonly storedNumber: string }
+  | StoredFileProblem<'file-name-not-a-ticket-number'> & { readonly fileName: string };

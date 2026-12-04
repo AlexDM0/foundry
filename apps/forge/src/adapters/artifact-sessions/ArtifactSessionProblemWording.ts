@@ -1,12 +1,6 @@
 import { StoredFileProblemWording }    from '../StoredFileProblemWording.ts';
 import type { ArtifactSessionProblem } from './@types/ArtifactSessionProblem.ts';
 
-/** A file name equal to the number its record holds can only have been refused for being no ticket number. */
-function fileNameSentenceOf(problem: Extract<ArtifactSessionProblem, { code: 'file-name-names-another-ticket' }>): string {
-  if (problem.numberInFileName === problem.storedNumber) return `the file name ${problem.numberInFileName} is not a ticket number`;
-  return `the file name says ${problem.numberInFileName} but its \`${problem.field}\` is ${problem.storedNumber}`;
-}
-
 function sentenceOf(problem: ArtifactSessionProblem): string {
   switch (problem.code) {
     case 'record-file-missing':            return 'the file is missing';
@@ -18,7 +12,8 @@ function sentenceOf(problem: ArtifactSessionProblem): string {
     case 'field-not-a-list':               return `${problem.field} is not a list`;
     case 'field-not-one-of':               return `${problem.field} is not one of ${problem.allowedValues.join(', ')}`;
     case 'field-not-true':                 return `${problem.field} is not true`;
-    case 'file-name-names-another-ticket': return fileNameSentenceOf(problem);
+    case 'file-name-names-another-ticket': return `the file name says ${problem.numberInFileName} but its \`${problem.field}\` is ${problem.storedNumber}`;
+    case 'file-name-not-a-ticket-number':  return `the file name ${problem.fileName} is not a ticket number`;
     default:                               return StoredFileProblemWording.sentenceOf(problem);
   }
 }
