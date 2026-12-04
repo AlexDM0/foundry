@@ -207,6 +207,12 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'ticket-at-a-hook-point':                {
     reason: 'ticket-at-a-hook-point', ticketId: '004', hookPoint: 'after-the-build', move: 'queue-for-merge'
   },
+  'hook-not-waiting': {
+    reason: 'hook-not-waiting', ticketId: '004', hookId: 'hook-2', move: 'run-again', hookPoint: 'after-the-build'
+  },
+  'hook-move-without-reason': {
+    reason: 'hook-move-without-reason', ticketId: '004', hookId: 'hook-2', move: 'move-past'
+  },
   'airlock-held':               { reason: 'airlock-held', target: 'main', jobId: 'J3' },
   'merge-candidate-not-queued': { reason: 'merge-candidate-not-queued', ticketId: '004', target: 'main' },
   'higher-priority-queued':     { reason: 'higher-priority-queued', ticketId: '004', queuedTicketIds: ['005'] },

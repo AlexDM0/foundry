@@ -221,14 +221,16 @@ export interface Job {
 }
 
 export interface JobLaunch {
-  kind:        JobKind;
-  role:        JobRole | null;
-  ticketIds:   readonly string[];
-  parentJobId: string | null;
-  attempt:     number;
-  target:      string | null;
-  intake?:     JobIntake;
-  hookId?:     HookId;
+  kind:          JobKind;
+  role:          JobRole | null;
+  ticketIds:     readonly string[];
+  parentJobId:   string | null;
+  attempt:       number;
+  target:        string | null;
+  intake?:       JobIntake;
+  hookId?:       HookId;
+  /** On a hook's run that reads something: the version of what it reads, which its log record keeps so the hook runs once per version. */
+  readsVersion?: string;
 }
 
 export interface JobEnding {

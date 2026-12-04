@@ -57,8 +57,10 @@ const TRACK_KIND_PENDING_CAUSE_TEXT: Readonly<Record<TrackKindPendingCause, stri
 
 function hookPointLeftTextOf(ticketId: string, left: LogRecordFieldsOf<'hook-point-left'>): string {
   const status = left.status === undefined ? '' : ` to ${left.status}`;
+  const hookPoint = HookPointPhraseUtil.hookPointTextOf(left.hookPoint);
+  if (left.hookId !== undefined) return `Ticket #${ticketId} left the hook point ${hookPoint}: hook ${left.hookId} said no and returned the work`;
   const reason = left.reason === undefined || left.reason === '' ? '' : ` (${left.reason})`;
-  return `Ticket #${ticketId} left the hook point ${HookPointPhraseUtil.hookPointTextOf(left.hookPoint)}: ${HookPointPhraseUtil.leavingTextOf(left.how)}${status}${reason}`;
+  return `Ticket #${ticketId} left the hook point ${hookPoint}: ${HookPointPhraseUtil.leavingTextOf(left.how)}${status}${reason}`;
 }
 
 /** Why a ticket's record holds it, as the hold logged the record's verdict. */
@@ -229,6 +231,11 @@ function sentenceOf(record: LogRecordContent): string {
         + `${HookPointPhraseUtil.entryTextOf(record.fields.entry)}`;
     case 'hook-point-left':
       return hookPointLeftTextOf(record.ticketId, record.fields);
+    case 'hook-run-again-asked':
+      return `User asked hook ${record.fields.hookId} of #${record.ticketId} to run again `
+        + `${HookPointPhraseUtil.hookPointTextOf(record.fields.hookPoint)} (${record.fields.reason})`;
+    case 'hook-moved-past':
+      return `User moved #${record.ticketId} past hook ${record.fields.hookId} ${HookPointPhraseUtil.hookPointTextOf(record.fields.hookPoint)} (${record.fields.reason})`;
     case 'artifact-handed-over': {
       const storedText = record.fields.stored.length === 0 ? 'no new version' : record.fields.stored.join(', ');
       return `Job ${record.fields.jobId} handed over the files of the ${record.fields.rowId} step of #${record.ticketId}: ${storedText}`;

@@ -243,6 +243,25 @@ describe('the verdict of a hook\'s agent', () => {
     settle(fixture, [], { ...NO_CODE_RUN, readsCode: true });
     expect(endedFieldsOf(fixture)).toEqual({ outcome: 'could-not-run', cause: 'no-code-handed-over', deniedPermissions: [] });
   });
+
+  test('a run whose snapshot git could not make could not run, so the ticket waits for User and nothing tries it again by itself', () => {
+    const fixture = worldWith([hookJob({ state: 'launching' })]);
+    AgentHookSessions.endRunsWithUnmadeSnapshots({ board: fixture.board, at: AT }, [{ jobId: 'J7', childInstance: 1 }]);
+    expect(endedFieldsOf(fixture)).toEqual({ outcome: 'could-not-run', cause: 'code-snapshot-unmade', deniedPermissions: [] });
+  });
+
+  test('a resumed run whose new instance found no snapshot could not run either, so no pass tries it again unseen', () => {
+    const fixture = worldWith([hookJob({ state: 'running', childInstance: 2 })]);
+    AgentHookSessions.endRunsWithUnmadeSnapshots({ board: fixture.board, at: AT }, [{ jobId: 'J7', childInstance: 2 }]);
+    expect(endedFieldsOf(fixture)).toEqual({ outcome: 'could-not-run', cause: 'code-snapshot-unmade', deniedPermissions: [] });
+  });
+
+  test('a run whose instance moved on since its snapshot was refused is left to that instance', () => {
+    const fixture = worldWith([hookJob({ state: 'running', childInstance: 2 })]);
+    AgentHookSessions.endRunsWithUnmadeSnapshots({ board: fixture.board, at: AT }, [{ jobId: 'J7', childInstance: 1 }]);
+    expect(fixture.board.jobById('J7')?.state).toBe('running');
+    expect(endedFieldsOf(fixture)).toBeNull();
+  });
 });
 
 describe('the bound in turns of a hook\'s agent', () => {

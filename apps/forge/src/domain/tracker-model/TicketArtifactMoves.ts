@@ -3,9 +3,14 @@
  * and the start and removal of a ticket's record. Each is judged against the pipeline the ticket runs on and its record, and queued; the
  * tracker pipeline writes the queue after the change, so a refusal writes nothing.
  */
-import type { EditedDocument }                                  from './@types/EditedDocument.ts';
-import type { HookPointName }                                   from './@types/HookPoint.ts';
-import type { PipelineDefinition, StepKey }                     from './@types/Pipeline.ts';
+import type { EditedDocument } from './@types/EditedDocument.ts';
+import type { HookPointName }  from './@types/HookPoint.ts';
+import type {
+  DeliversEntry,
+  HookId,
+  PipelineDefinition,
+  StepKey
+} from './@types/Pipeline.ts';
 import type { ArtifactStepStandingKind, QueuedArtifactVersion } from './@types/TicketArtifact.ts';
 import type {
   ArtifactDeliverer,
@@ -42,8 +47,10 @@ export interface HandedOverArtifact {
 
 export interface ArtifactHandOver {
   ticketId:         string;
-  /** The row whose run hands the files over; only its own Delivers are matched. */
-  rowId:            StepKey;
+  /** The row whose run hands the files over, a step or a hook; only its own Delivers are matched. */
+  rowId:            StepKey | HookId;
+  /** A hook's own Delivers, from the version its ticket's wait entered with; a hook's run hands over only while it runs at its hook point. */
+  hookDelivers?:    readonly DeliversEntry[];
   deliverer:        Exclude<ArtifactDeliverer, { kind: 'person' | 'kept-by-forge' }>;
   runIdentity:      string;
   files:            readonly HandedOverArtifact[];
@@ -174,7 +181,8 @@ export class TicketArtifactMoves {
     const view = this.pipelinePhasesOf(ticketId);
     const { sessionFileName } = handOver;
     const keptBySession = (fileName: string): boolean => sessionFileName !== undefined && DeliversMatchingUtil.namesAreOne(fileName, sessionFileName);
-    const delivers = ArtifactStepUtil.deliversOfRow(view, rowId).filter((entry) => !keptBySession(entry.fileName));
+    const rowDelivers = handOver.hookDelivers ?? (ArtifactStepUtil.rowIsAHook(rowId) ? [] : ArtifactStepUtil.deliversOfRow(view, rowId));
+    const delivers = rowDelivers.filter((entry) => !keptBySession(entry.fileName));
     const matching = DeliversMatchingUtil.handOverMatchingOf(delivers, handOver.files.filter((file) => !keptBySession(file.fileName)));
     const versions: QueuedArtifactVersion[] = [];
     const entries: TicketRecordEntry[] = [];
@@ -189,7 +197,7 @@ export class TicketArtifactMoves {
           reason: 'artifact-delivered-by-another-row', ticketId, fileName: file.fileName, deliveringRowId: deliveredBefore.deliveredBy.rowId
         });
       }
-      this.requireAtItsStep(ticketId, file.fileName);
+      if (handOver.hookDelivers === undefined) this.requireAtItsStep(ticketId, file.fileName);
       if (ArtifactStepUtil.currentVersionOf(record, file.fileName)?.version === file.version) continue;
       versions.push({ fileName: file.fileName, version: file.version, content: file.content });
       entries.push({

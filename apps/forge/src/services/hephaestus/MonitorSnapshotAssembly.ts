@@ -110,6 +110,8 @@ const ACTIVITY_CATEGORY_OF_KIND: Readonly<Record<LogRecordKind, ActivityCategory
   'artifact-handed-over':             null,
   'hook-point-entered':               'forge',
   'hook-point-left':                  'forge',
+  'hook-run-again-asked':             'forge',
+  'hook-moved-past':                  'forge',
   'epic-added':                       null,
   'epic-edited':                      null,
   'epic-removed':                     null,

@@ -16,6 +16,7 @@ import { EPIC_BY_HAND_CONTROLS }                                     from './Epi
 import { FILING_CONTROLS }                                           from './FilingControls.ts';
 import { GATE_PROFILE_CONTROLS }                                     from './GateProfileControls.ts';
 import { HEPHAESTUS_CONTROLS }                                       from './HephaestusControls.ts';
+import { HOOK_CONTROLS }                                             from './HookControls.ts';
 import { INCIDENT_CONTROLS }                                         from './IncidentControls.ts';
 import { JOB_CONTROLS }                                              from './JobControls.ts';
 import { PIPELINE_AGENT_CONTROLS }                                   from './PipelineAgentControls.ts';
@@ -32,6 +33,7 @@ import { TRACK_CONTROLS }                                            from './Tra
 
 const CONTROL_APPLIERS = {
   ...TICKET_CONTROLS,
+  ...HOOK_CONTROLS,
   ...ARTIFACT_CONTROLS,
   ...FILING_CONTROLS,
   ...INCIDENT_CONTROLS,

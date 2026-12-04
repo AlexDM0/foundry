@@ -163,6 +163,7 @@ export class Jobs {
         ...(job.intake === undefined ? {} : { intakeText: job.intake.text }),
         ...(job.intake?.pictures === undefined ? {} : { intakePictures: picturesCopyOf(job.intake.pictures) }),
         ...(job.hookId === undefined ? {} : { hookId: job.hookId }),
+        ...(launch.readsVersion === undefined ? {} : { readsVersion: launch.readsVersion }),
       },
     }, at);
     return { job, logged: [logged] };

@@ -380,6 +380,14 @@ never carries it.
                               open a parked decision to User; under a question incident it stops
                               the waiting job (outcome stopped) and carries the agent's questions.
 
+  ticket rerun-hook|move-past-hook <id> <hook-id> --reason <text> [--at <when>] [--json]
+                              Act on a hook a ticket waits on at its hook point. rerun-hook asks a
+                              hook whose run could not run, or whose no halts for User, to run
+                              again; move-past-hook passes the ticket past a hook that does not
+                              run. The log keeps who and why (hook-run-again-asked,
+                              hook-moved-past). Refused at exit 1 without a reason and at a ticket
+                              that does not wait on that hook.
+
   ticket abandon|reopen <id> [--branch <b>] [--commit <sha>]
       [--reason <text>] [--tokens <n>] [--at <when>]
                               Move a ticket and its Gantt row together, stamping both: abandon

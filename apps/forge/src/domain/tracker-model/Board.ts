@@ -113,6 +113,7 @@ import {
   type AppliedPipeline,
   type BoardSettingsRecord,
   type DeliversEntry,
+  type Hook,
   type HookId,
   type Pipeline,
   type PipelineAgent,
@@ -201,18 +202,19 @@ import {
   type HookPointClearing,
   type HookPointHooks,
   HookPointMoves,
-  RECORDED_HOOK_POINT_HOOKS
+  recordedHookPointHooksOf
 } from './HookPointMoves.ts';
-import { IncidentMoves }                                 from './IncidentMoves.ts';
-import type { IncidentEscalation }                       from './Incidents.ts';
-import { Incidents }                                     from './Incidents.ts';
-import { IntakeCloses }                                  from './IntakeCloses.ts';
-import { JobControls }                                   from './JobControls.ts';
-import type { JobMoveOptions, SteppedJobState }          from './Jobs.ts';
-import { Jobs }                                          from './Jobs.ts';
-import type { Logger }                                   from './Logger.ts';
-import { MergeQueueMarks }                               from './MergeQueueMarks.ts';
-import { MoveOffers, type JobOffers, type TicketOffers } from './MoveOffers.ts';
+import { HookRuns, type HookWait, type ReturnedWorkMessageOf } from './HookRuns.ts';
+import { IncidentMoves }                                       from './IncidentMoves.ts';
+import type { IncidentEscalation }                             from './Incidents.ts';
+import { Incidents }                                           from './Incidents.ts';
+import { IntakeCloses }                                        from './IntakeCloses.ts';
+import { JobControls }                                         from './JobControls.ts';
+import type { JobMoveOptions, SteppedJobState }                from './Jobs.ts';
+import { Jobs }                                                from './Jobs.ts';
+import type { Logger }                                         from './Logger.ts';
+import { MergeQueueMarks }                                     from './MergeQueueMarks.ts';
+import { MoveOffers, type JobOffers, type TicketOffers }       from './MoveOffers.ts';
 import {
   type DefinitionProblemOf,
   type DraftApplication,
@@ -375,13 +377,15 @@ export class Board {
 
   private readonly hookPointMoves: HookPointMoves;
 
+  private readonly hookRuns: HookRuns;
+
   constructor(input: BoardInput) {
     this.records            = new BoardRecords(input.progress, input.tickets, input.epics, input.drafts ?? [], input.logger, input.storedLogRecords ?? [],
       input.pipelineSetup ?? { verdict: 'absent' }, input.gateProfiles ?? { verdict: 'absent' }, input.constitutionSources ?? { verdict: 'absent' },
       input.artifactSessionRecords ?? [], input.unreadableArtifactSessionIds ?? [], input.pipelineRecords ?? noStoredPipelineRecords());
     this.records.ticketRecordReadings = input.ticketRecordReadings ?? new Map();
     this.constitutionInCheckout = input.constitutionInCheckout ?? false;
-    this.hookPointMoves     = new HookPointMoves(this.records, input.hookPointHooks ?? RECORDED_HOOK_POINT_HOOKS, {
+    this.hookPointMoves     = new HookPointMoves(this.records, input.hookPointHooks ?? recordedHookPointHooksOf(this.records), {
       commit:              (ticketId, bodyGapsOf, at) => this.ticketMoves.readyDraftTickets([ticketId], bodyGapsOf, at).logged,
       putBeforeReview:     (ticketId, at) => [this.ticketMoves.putBeforeReview(this.records.requireTicket(ticketId), at)],
       approveDocumentHead: (ticketId, document, bodyGapsOf, at) => this.ticketDocumentRules.approveHeadByThePipeline(ticketId, document, bodyGapsOf, at),
@@ -432,7 +436,7 @@ export class Board {
     this.jobControls        = new JobControls(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.agentQuestions);
     this.setupApplies       = new PipelineSetupApplies(this.records, this.setupRecord, this.trackerChanges, this.decisionRules, this.jobRules, this.jobControls);
     this.findings           = new Findings(this.records, this.jobRules, this.ticketDependencies, this.ticketMoves, this.hookPointMoves);
-    this.ticketForecasts    = new TicketForecasts(this.records, this.jobRules, this.mergeQueueMarks);
+    this.ticketForecasts    = new TicketForecasts(this.records, this.jobRules, this.mergeQueueMarks, this.hookPointMoves);
     this.moveOffers         = new MoveOffers(this.records, this.ticketMoves, this.jobRules, this.mergeQueueMarks);
     this.incidentMoves      = new IncidentMoves({
       records:        this.records,
@@ -444,6 +448,16 @@ export class Board {
       endJob:         (jobId, ending, at) => this.endJob(jobId, ending, at),
       requestFresh:   (jobId, at) => this.jobControls.requestJobStop(jobId, 'fresh', at),
       stopParkedJob:  (jobId, parkedEnding, at) => this.jobControls.stopParkedJob(jobId, parkedEnding, at),
+    });
+    this.hookRuns           = new HookRuns(this.records, this.hookPointMoves, this.jobRules, {
+      leaveTheQueue: (ticketId, at) => {
+        const cleared = this.mergeQueueMarks.setTicketMergeAccepted(ticketId, false, at).logged;
+        this.mergeQueueMarks.setTicketMergeQueued(ticketId, false, at);
+        return cleared;
+      },
+      moveBackToTheBuilder: (ticketId, at) => this.ticketMoves.moveTicket(ticketId, 'in-progress', { checksLegality: true }, at).logged,
+      queuePlannerMessage:  (ticketId, text, at) => this.ticketDocumentRules.queueBoardMessage(ticketId, 'plan', text, at).logged,
+      reviewIsSetFor:       (ticketId) => this.reviewIsSetFor(ticketId),
     });
     this.intakeCloses       = new IntakeCloses(this.records, this.jobRules, this.jobControls, this.ticketMoves, this.ticketDocumentRules);
     this.playbookMoves      = new PlaybookMoves({
@@ -458,6 +472,7 @@ export class Board {
       ticketSettings:  this.ticketSettings,
       trackerChanges:  this.trackerChanges,
       hookPointMoves:  this.hookPointMoves,
+      hookRuns:        this.hookRuns,
       endJob:          (jobId, ending, at) => this.endJob(jobId, ending, at),
     });
   }
@@ -897,8 +912,13 @@ export class Board {
     return this.incidentRules.incidents();
   }
 
-  followPlaybook(limits: LifecycleLimits, observations: PlaybookObservations, decisionWordingOf: (draft: DecisionDraft) => DecisionWording): LifecycleAdvanced {
-    return this.playbookMoves.followPlaybook(limits, observations, decisionWordingOf);
+  followPlaybook(
+    limits: LifecycleLimits,
+    observations: PlaybookObservations,
+    decisionWordingOf: (draft: DecisionDraft) => DecisionWording,
+    returnedWorkMessageOf?: ReturnedWorkMessageOf,
+  ): LifecycleAdvanced {
+    return this.playbookMoves.followPlaybook(limits, observations, decisionWordingOf, returnedWorkMessageOf);
   }
 
   incidentById(incidentId: string): Readonly<Incident> | undefined {
@@ -1352,6 +1372,26 @@ export class Board {
     return this.hookPointMoves.clearHookPoint(ticketId, clearing, at);
   }
 
+  /** Each ticket that waits on User at a hook of its hook point: a run that could not run, or a no that halts for User. */
+  hookWaitsOf(): HookWait[] {
+    return this.hookRuns.hookWaitsOf();
+  }
+
+  /** The hook a hook's job runs, from the version its ticket's wait entered with; `null` once no wait names it. */
+  hookOfRun(job: Readonly<Pick<Job, 'ticketIds' | 'hookId'>>): Readonly<Hook> | null {
+    return this.hookRuns.hookOfRun(job);
+  }
+
+  /** User's ask that a hook the ticket waits on runs again, with why. Refuses `hook-not-waiting` or `hook-move-without-reason`. */
+  askToRunHookAgain(ticketId: string, hookId: HookId, reason: string, at: string): Logged {
+    return this.hookRuns.askToRunAgain(ticketId, hookId, reason, at);
+  }
+
+  /** User's move of the ticket past a hook it waits on, with why. Refuses `hook-not-waiting` or `hook-move-without-reason`. */
+  moveTicketPastHook(ticketId: string, hookId: HookId, reason: string, at: string): Logged {
+    return this.hookRuns.moveTicketPast(ticketId, hookId, reason, at);
+  }
+
   hookPointOfTicket(ticketId: string): Readonly<TicketAtHookPoint> | null {
     return this.hookPointMoves.hookPointOfTicket(ticketId);
   }
@@ -1656,9 +1696,18 @@ export class Board {
    * versions at its hand-over are those it was given at its launch.
    */
   filesReadByRowOf(ticketId: string, rowId: StepKey): { fileName: string; version: string }[] {
+    return this.currentFilesNamedOf(ticketId, this.namesReadByRowOf(ticketId, rowId));
+  }
+
+  /** Each current file a hook's run reads, by its Context or Reads, with its version, as its hand-over records what it was made from. */
+  filesReadByHookOf(ticketId: string, hook: Readonly<Hook>): { fileName: string; version: string }[] {
+    const entries = hook.workDoneBy === 'agent' ? hook.context : hook.reads;
+    return this.currentFilesNamedOf(ticketId, entries.flatMap((entry) => (entry.kind === 'delivered-file' ? [entry.fileName] : [])));
+  }
+
+  private currentFilesNamedOf(ticketId: string, names: readonly string[]): { fileName: string; version: string }[] {
     const record = this.records.ticketRecordOf(ticketId);
     if (record === null) return [];
-    const names = this.namesReadByRowOf(ticketId, rowId);
     const current = [...new Set(record.entries.flatMap((entry) => (entry.entry === 'artifact-version' ? [entry.fileName] : [])))]
       .flatMap((fileName) => {
         const version = ArtifactStepUtil.currentVersionOf(record, fileName);

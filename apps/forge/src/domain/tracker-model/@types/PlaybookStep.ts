@@ -5,8 +5,10 @@
 import type { DecisionKind, DecisionQuestion }                              from './Decision.ts';
 import type { TicketDocumentKind }                                          from './EditedDocument.ts';
 import type { IncidentDefaultCause, IncidentDeliveryTurn, IncidentOpening } from './Incident.ts';
+import type { HookId }                                                      from './Pipeline.ts';
 
-export type ParkCause = 'failed-passes' | 'red-resumes-spent';
+/** `hook-returns-spent`: a hook's no past its count; the ticket is parked at its hook point and keeps it. */
+export type ParkCause = 'failed-passes' | 'red-resumes-spent' | 'hook-returns-spent';
 
 /** A decision code opens from the facts; its questions are worded by the caller, never by the policy. */
 export interface DecisionDraft {
@@ -48,7 +50,11 @@ export type PlaybookStep =
   // A ticket in the spec-then-plan route whose document needs its agent: a first write, an out-of-date plan, or a queued message.
   | { kind: 'launch-document-agent'; ticketId: string; document: TicketDocumentKind }
   // A ticket whose hooks at its hook point have passed leaves it, its exit's move made in the same change; it launches at the next pass.
-  | { kind: 'leave-hook-point'; ticketId: string; how: 'passed' };
+  | { kind: 'leave-hook-point'; ticketId: string; how: 'passed' }
+  // The next hook of a waiting ticket is due: its run launches, a job whose id is the run's identity.
+  | { kind: 'launch-hook-run'; ticketId: string; hookId: HookId }
+  // The next hook said no and returns the work within its count: the ticket leaves its hook point back to the step before it.
+  | { kind: 'return-hook-work'; ticketId: string; hookId: HookId };
 
 /** What Hephaestus saw outside the board, passed in as values so the policy reaches no git, process or file. */
 export interface PlaybookObservations {

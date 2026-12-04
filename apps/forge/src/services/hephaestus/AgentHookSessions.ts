@@ -68,8 +68,26 @@ export interface AgentHookRun {
 /** The hook a job runs, as its ticket's version holds it; `null` when no version names it. */
 export type AgentHookRunOf = (board: Board, job: Readonly<Job>) => AgentHookRun | null;
 
-/** Until the pipeline record holds hooks, no version names one. */
-export const NO_AGENT_HOOK_RUNS: AgentHookRunOf = () => null;
+/**
+ * The hook of the version the job's ticket entered its wait with, its instructions named by its id; `null` once its ticket left that wait.
+ * An agent hook holds no secret, so its run gets none.
+ */
+export const RECORDED_AGENT_HOOK_RUNS: AgentHookRunOf = (board, job) => {
+  const hook = board.hookOfRun(job);
+  if (hook?.workDoneBy !== 'agent') return null;
+  return {
+    hookId:            hook.hookId,
+    name:              hook.name,
+    instructionsName:  hook.hookId,
+    model:             hook.model,
+    effort:            hook.effort,
+    turnBound:         hook.boundTurns,
+    context:           hook.context.flatMap((entry) => (entry.kind === 'delivered-file' ? [entry.fileName] : [])),
+    readsConstitution: hook.context.some((entry) => entry.kind === 'constitution'),
+    readsCode:         hook.codeAccess !== 'none',
+    delivers:          hook.delivers,
+  };
+};
 
 /** The code a run reads: the commit handed over, checked out read only at `folder`, the root of the repository's tree. */
 export interface HookCode {
@@ -89,10 +107,11 @@ export interface AgentHookFacts {
   delivers:       readonly DeliversEntry[];
 }
 
-/** Where a run works, or why it cannot start. */
+/** Where a run works, or why it cannot start: no commit was handed over, or git could not make its snapshot of the one that was. */
 export type AgentHookPlace =
   | { verdict: 'ready'; place: SessionPlace; code: HookCode | null }
-  | { verdict: 'no-code-handed-over' };
+  | { verdict: 'no-code-handed-over' }
+  | { verdict: 'code-snapshot-unmade' };
 
 /** What a run's session did in all its instances: its top-level turns, and the report of its last `result`. */
 export interface AgentHookReading {
@@ -190,7 +209,8 @@ function placeOf(workspace: Workspace, board: Board, job: Readonly<Job>, run: Pi
   if (!run.readsCode) return { verdict: 'ready', place, code: null };
   const commit = handedOverCommitOf(board, job);
   const snapshot = commit === null ? null : prepareCodeSnapshot(workspace, worktreesRoot, job, commit);
-  if (commit === null || snapshot === null) return { verdict: 'no-code-handed-over' };
+  if (commit === null) return { verdict: 'no-code-handed-over' };
+  if (snapshot === null) return { verdict: 'code-snapshot-unmade' };
   return { verdict: 'ready', place, code: { commit, folder: snapshot } };
 }
 
@@ -312,6 +332,27 @@ function endingOf(verdict: CustomsVerdict, report: unknown): JobEnding {
 /** The states of a run with no live session, which the hold may end without leaving a child behind. */
 const STATES_WITH_NO_SESSION: readonly JobState[] = ['launching', 'interrupted', 'in-customs'];
 
+/** The instance of a run whose launch found no snapshot, so no session of it was spawned. */
+export interface UnmadeSnapshotInstance {
+  jobId:         string;
+  childInstance: number;
+}
+
+/** A first launch waits `launching`; a resume moves the job to `running` before its new instance spawns. */
+const STATES_OF_AN_UNSPAWNED_INSTANCE: readonly JobState[] = ['launching', 'running'];
+
+/**
+ * In the hold: a run whose snapshot git could not make could not run, so the ticket waits for User and nothing tries it again by itself.
+ * A run whose instance moved on since its launch was refused is left to that instance.
+ */
+function endRunsWithUnmadeSnapshots(change: Pick<BoardTransaction, 'board' | 'at'>, refusedInstances: readonly UnmadeSnapshotInstance[]): void {
+  for (const { jobId, childInstance } of refusedInstances) {
+    const job = change.board.jobById(jobId);
+    if (job === undefined || !isAgentHookJob(job) || job.childInstance !== childInstance || !STATES_OF_AN_UNSPAWNED_INSTANCE.includes(job.state)) continue;
+    change.board.endJob(jobId, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.snapshotUnmade }, change.at);
+  }
+}
+
 /**
  * In the hold: a run whose hook no version names, or whose hook reads code that was not handed over, could not run before it launched;
  * a running one past its bound in turns is stopped; one whose session ended with its report is judged by its Customs column.
@@ -358,7 +399,7 @@ function removeUnheldSnapshots(
   const worktreesRoot = WorktreesFolder.worktreesRootOf(workspace.rootDirectory);
   const sessionsFolder = join(worktreesRoot, SESSION_FOLDERS_FOLDER);
   if (!existsSync(sessionsFolder)) return [];
-  const heldSnapshots = new Set(board.jobs().filter(isAgentHookJob).map((job) => codeSnapshotOf(worktreesRoot, job.id)));
+  const heldSnapshots = new Set(board.jobs().filter((job) => job.hookId !== undefined).map((job) => codeSnapshotOf(worktreesRoot, job.id)));
   const { repositoryRoot } = projectLocationOf(workspace.rootDirectory);
   const leftOvers: LeftOverHookSnapshot[] = [];
   for (const name of readdirSync(sessionsFolder)) {
@@ -386,6 +427,7 @@ export const AgentHookSessions = Object.freeze({
   factsOf,
   readingsOf,
   settleRuns,
+  endRunsWithUnmadeSnapshots,
   stoppedRunEndingOf,
   removeUnheldSnapshots,
 });

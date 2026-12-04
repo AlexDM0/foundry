@@ -6,11 +6,13 @@ import { mkdirSync }               from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 import { unreadablePipelineGateOf }         from '../../adapters/gate-outcome/UnreadablePipelineGate.ts';
+import { HookReturnWordingUtil }            from '../../adapters/utils/HookReturnWordingUtil.ts';
 import type { Job }                         from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                       from '../../domain/tracker-model/Board.ts';
 import { FORCED_STOP_REFUSED_INTERRUPTION } from '../../domain/tracker-model/constants/JobStates.ts';
 import { LaunchSlotUtil }                   from '../../domain/tracker-model/utils/LaunchSlotUtil.ts';
 import { confinedLineOf }                   from '../../lib/gate-confinement/ConfinedLine.ts';
+import { GitProcess }                       from '../../lib/git/GitProcess.ts';
 import type { EffectReadingSource }         from '../../shared/@types/EffectReading.ts';
 import { WorktreesFolder }                  from '../../shared/WorktreesFolder.ts';
 import { AIRLOCK_LIMITS }                   from '../../shared/constants/AirlockLimits.ts';
@@ -37,6 +39,8 @@ import type { PresenceUpdate }                                           from '.
 import { AbandonedPassReason }                                           from './AbandonedPassReason.ts';
 import { AgentChildLaunch }                                              from './AgentChildLaunch.ts';
 import { AgentConfigHits }                                               from './AgentConfigHits.ts';
+import { AgentHookSessions, RECORDED_AGENT_HOOK_RUNS }                   from './AgentHookSessions.ts';
+import type { UnmadeSnapshotInstance }                                   from './AgentHookSessions.ts';
 import { AgentSlots }                                                    from './AgentSlots.ts';
 import { AirlockFactsFile }                                              from './AirlockFactsFile.ts';
 import { AirlockSandboxIncident, type UnmadeAirlockAgentRoot }           from './AirlockSandboxIncident.ts';
@@ -67,6 +71,7 @@ import { JobSandbox }                                                    from '.
 import { LaunchAgentPrograms }                                           from './LaunchAgentPrograms.ts';
 import { LineSandbox }                                                   from './LineSandbox.ts';
 import { MachineAgentLimit }                                             from './MachineAgentLimit.ts';
+import { MainLineReads }                                                 from './MainLineReads.ts';
 import { mergedTreeGateStampOf, runMergedTreeGates }                     from './MergedTreeGateRun.ts';
 import { createMergedTreeGateRuns }                                      from './MergedTreeGateRuns.ts';
 import { PassDecisions }                                                 from './PassDecisions.ts';
@@ -79,6 +84,7 @@ import { REAL_PROCESS_STARTS }                                           from '.
 import { ReconcileCauses }                                               from './ReconcileCauses.ts';
 import { RefusedForcedStops }                                            from './RefusedForcedStops.ts';
 import { Regrouping, type RegroupingReport }                             from './Regrouping.ts';
+import { ScriptHookRuns, type ScriptHookRunsContext }                    from './ScriptHookRuns.ts';
 import { stopLiveLinesUnder as stopLiveLinesUnderAt }                    from './TalosLines.ts';
 import { thrownNamedOf }                                                 from './ThrownNaming.ts';
 import { TrackBranches }                                                 from './TrackBranches.ts';
@@ -122,6 +128,11 @@ const GATE_PROFILE_SANDBOXES_FOLDER = 'gate-profile-sandboxes';
 
 /** The sandbox profiles of the pipeline checks' lines, in the hephaestus folder, one per setup record. */
 const PIPELINE_CHECK_SANDBOXES_FOLDER = 'pipeline-check-sandboxes';
+
+/** Each script hook's line by its state, so a line that ended is a change an unforced wake does not skip. */
+function scriptHookFingerprintOf(lines: ReadonlyMap<string, { state: string }>): string {
+  return [...lines].map(([jobId, line]) => `${jobId}:${line.state}`).join(',');
+}
 
 /** A first Apply's constitution commit runs before any pipeline is stored: its request waits, or its job holds the main line's slot. */
 function constitutionCommitIsDue(board: Board): boolean {
@@ -221,6 +232,28 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
   let endedSessionsAwaitingQuit: EndedJobSession[] = [];
   const triedPipelineAgentSnapshots = new Set<string>();
   const triedDocumentAgentSnapshots = new Set<string>();
+  const triedHookSnapshots = new Set<string>();
+  const agentHookRunOf = request.agentHookRunOf ?? RECORDED_AGENT_HOOK_RUNS;
+  const mainLineReads = new MainLineReads(request.workspace.rootDirectory);
+  const scriptHookRunsContext: ScriptHookRunsContext = {
+    lineContext:     { boardChildren: request.boardChildren, repositoryRoot: request.workspace.rootDirectory, trackerDataFolder: request.workspace.trackerDirectory },
+    workspace:       request.workspace,
+    mainLineTip:     () => GitProcess.resolvedCommitOf(projectLocation.repositoryRoot, request.mainLine),
+    launchContextOf: (board, job) => ({
+      boardChildren:      request.boardChildren,
+      board,
+      ticketArtifacts:    request.boardStore.reads.ticketArtifacts(),
+      mainLineReads,
+      executableResolver: platformPorts.executableResolver,
+      gateConfinement:    platformPorts.gateConfinement,
+      repositoryRoot:     request.workspace.rootDirectory,
+      trackerDataFolder:  request.workspace.trackerDirectory,
+      lineEnvironment:    JobSandbox.gateEnvironmentOf(jobLaunchContext, AgentTools.appliedToolNamingStepsOf(board.appliedPipeline())),
+      sandboxRequestOf:   (writableFolder) => JobSandbox.processSandboxRequestOf(
+        jobLaunchContext, JobSandbox.sandboxFactsFor(jobLaunchContext, job, writableFolder), { network: false, networkDomains: [], writes: [] },
+      ),
+    }),
+  };
 
   /** A gate step Hephaestus runs itself, under the profile a gate line child gets, its own network and `writes`, in `worktreePath`. */
   function hephaestusGateLineOf(worktreePath: string, profilePath: string, commandArguments: readonly string[], confinement: GateConfinement): ConfinedGateLine {
@@ -476,11 +509,30 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     };
   }
 
+  /** Each due script hook's line launches; a launch that started or could not start is recorded in a hold of its own. */
+  async function launchScriptHookRuns(board: Board, lines: ReturnType<typeof ScriptHookRuns.observe>): Promise<void> {
+    const launched = ApiBillingStops.launchesAreHeld(board) ? [] : await ScriptHookRuns.launchDue(scriptHookRunsContext, board, lines);
+    for (const { jobId, outcome } of launched) {
+      if (outcome.verdict === 'launched' && (outcome.damaged.length > 0 || outcome.unmatched.length > 0)) {
+        request.log({
+          kind: 'script-hook-reads-left-out', jobId, damaged: outcome.damaged, unmatched: outcome.unmatched
+        });
+      }
+    }
+    const recorded = launched.filter(({ outcome }) => outcome.verdict === 'launched' || outcome.verdict === 'could-not-run' || outcome.verdict === 'no-code-handed-over'
+      || outcome.verdict === 'code-snapshot-unmade');
+    if (recorded.length > 0) await holdTracker((hold) => ScriptHookRuns.recordLaunches(hold, recorded));
+  }
+
   async function runOnePass(forced: boolean): Promise<void> {
     // Before anything is read: a new Talos sweeps the lost one's orphans, so this pass reads their causes as settled.
     await request.ensureTalosIfLost?.();
     const observation = reconciledWithTheStart(PassObservation.observe(request, jobLaunchContext, new Set(forcedStopRetryJobIdsDue.splice(0))));
-    if (!forced && observation.fingerprint === lastFingerprint) return;
+    const jobsBeforeTheHold = request.boardStore.reads.requireProgress().jobs ?? [];
+    // A script hook's line is a child under its job's folder, which no child observation covers: its state joins the fingerprint.
+    const scriptHookLines = ScriptHookRuns.observe(scriptHookRunsContext, jobsBeforeTheHold);
+    if (!forced && `${observation.fingerprint} ${scriptHookFingerprintOf(scriptHookLines)}` === lastFingerprint) return;
+    const agentHookReadings = AgentHookSessions.readingsOf(request.boardChildren, request.agentAdapter, jobsBeforeTheHold);
     await request.installVersionsKnown?.();
     const at = request.formatStamp(request.now());
     const installVersionChanged = request.installVersionChanged();
@@ -517,6 +569,8 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           agentNaming:   request.agentAdapter,
           ...(sharedRepository === null ? {} : { sharedRepository }),
         };
+        AgentHookSessions.settleRuns(change, { context: turnEndContext, readings: agentHookReadings, agentHookRunOf });
+        const endedScriptHookRuns = ScriptHookRuns.settle(change, scriptHookRunsContext, scriptHookLines);
         PipelineAgentSessions.verifyTurnEnds(change, turnEndContext, pipelineAgentTurnEnds);
         PipelineAgentSessions.pinSnapshotCommit(change, request.mainLine);
         replies.push(...DocumentAgentSessions.verifyTurnEnds(change, turnEndContext, documentAgentTurnEnds, observation.pendingRequests, relayedControlContext));
@@ -552,7 +606,9 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           .map((job) => job.id);
         let steps: ReturnType<Board['followPlaybook']>['steps'];
         try {
-          ({ steps } = change.board.followPlaybook({ ...LIFECYCLE_LIMITS, now: at, usageResetsAt }, { ...observations, machineAgentSlotsFree }, request.decisionWordingOf));
+          ({ steps } = change.board.followPlaybook(
+            { ...LIFECYCLE_LIMITS, now: at, usageResetsAt }, { ...observations, machineAgentSlotsFree }, request.decisionWordingOf, HookReturnWordingUtil.plannerMessageOf,
+          ));
         } catch (thrown) {
           // A refused hold writes no job, so its reservations would only keep other boards' tickets waiting until this board's next pass.
           agentSlots.keepOnly(observation.trackerId, slotJobIdsBefore);
@@ -586,6 +642,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           ticketsWaitingForMachineSlot: steps.filter((step) => step.kind === 'await-machine-slot').length,
           waiverAnswersAwaitAPass,
           failedEffectReaders,
+          endedScriptHookRuns,
         };
       },
     });
@@ -608,6 +665,11 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     const snapshotsContext = { workspace: request.workspace, worktreesRoot: WorktreesFolder.worktreesRootOf(request.workspace.rootDirectory) };
     PipelineAgentSessions.removeUnheldSnapshots(written.board, snapshotsContext, triedPipelineAgentSnapshots, request.log);
     DocumentAgentSessions.removeUnheldSnapshots(written.board, snapshotsContext, triedDocumentAgentSnapshots, request.log);
+    await ScriptHookRuns.stopAndClearEndedRuns(scriptHookRunsContext, written.result.endedScriptHookRuns, scriptHookLines, stopLiveLinesUnder);
+    for (const leftOver of AgentHookSessions.removeUnheldSnapshots(written.board, request.workspace, triedHookSnapshots)) {
+      request.log({ kind: 'hook-agent-snapshot-left-over', snapshotPath: leftOver.snapshotPath, problem: leftOver.problem });
+    }
+    await launchScriptHookRuns(written.board, scriptHookLines);
     for (const endedAssistant of written.result.endedAssistantJobs) await stopSession(endedAssistant.id, endedAssistant.childInstance);
     await JobResumption.deliverFirstMessages(request.boardChildren, request.workspace.trackerDirectory, written.board, request.agentAdapter);
     await AssistantSession.deliverChats({
@@ -639,6 +701,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     const unmadeAirlockAgentRoots: UnmadeAirlockAgentRoot[] = [];
     const unreadableJobFiles: UnreadableJobFile[] = [];
     const launchedAirlockAgentJobIds: string[] = [];
+    const hookRunsWithUnmadeSnapshots: UnmadeSnapshotInstance[] = [];
     let apiBillingKeyIsMissing = false;
     const jobsToLaunch = ApiBillingStops.launchesAreHeld(written.board)
       ? []
@@ -651,6 +714,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       else if ('airlockConflictsUnknownFor' in refusal || 'talosDidNotLaunch' in refusal || 'sessionConfinementRefusedFor' in refusal) continue;
       else if ('ticketHeldFor' in refusal) continue;
       else if ('setupBillingNotChosenFor' in refusal) continue;
+      else if ('hookSnapshotUnmadeFor' in refusal) hookRunsWithUnmadeSnapshots.push({ jobId: refusal.hookSnapshotUnmadeFor, childInstance: job.childInstance });
       else if ('notLaunchedJobId' in refusal) agentProgramRefusals.push(refusal);
       else if ('unreadableJobFile' in refusal) unreadableJobFiles.push(refusal.unreadableJobFile);
       else if ('kind' in refusal) launchRefusals.push(refusal);
@@ -662,7 +726,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       && PassDecisions.openApiKeyDecisionIdsOf(written.board).length > 0;
     const notLaunchedJobIdsToRetry = LaunchAgentPrograms.notLaunchedJobIdsWhoseProgramChanged(request, written.board);
     const holdIsDue = unmadeAirlockAgentRoots.length > 0 || launchedAirlockAgentJobIds.length > 0 || apiKeyDecisionIsDue || apiKeyDecisionIsStale
-      || agentProgramRefusals.length > 0 || notLaunchedJobIdsToRetry.length > 0 || unreadableJobFiles.length > 0;
+      || agentProgramRefusals.length > 0 || notLaunchedJobIdsToRetry.length > 0 || unreadableJobFiles.length > 0 || hookRunsWithUnmadeSnapshots.length > 0;
     let refusalResolvedSinceItsLaunch = false;
     if (holdIsDue) await holdTracker((hold) => {
       for (const refused of agentProgramRefusals) {
@@ -677,6 +741,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       for (const unmadeRoot of unmadeAirlockAgentRoots) AirlockSandboxIncident.openOnce(hold.board, unmadeRoot, hold.at);
       for (const unreadableJobFile of unreadableJobFiles) UnreadableJobFileIncident.openOnce(hold.board, unreadableJobFile, hold.at);
       for (const jobId of launchedAirlockAgentJobIds) AirlockSandboxIncident.closeOnLaunch(hold.board, jobId, hold.at);
+      AgentHookSessions.endRunsWithUnmadeSnapshots(hold, hookRunsWithUnmadeSnapshots);
       if (apiKeyDecisionIsDue) PassDecisions.openApiKeyDecisionOnce(hold.board, request.decisionWordingOf, hold.at);
       if (apiKeyDecisionIsStale) PassDecisions.withdrawApiKeyDecisions(hold.board, hold.at);
     });
@@ -698,7 +763,8 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     gateProfiling.followRuns(written.board);
     pipelineChecking.followChecks(written.board);
     jobsAtTheLastPass = written.board.jobs();
-    jobWaitedOnAHeldTicketAtTheLastPass = BuildJobCustoms.someJobWaitsOnAHeldTicket(written.board);
+    jobWaitedOnAHeldTicketAtTheLastPass = BuildJobCustoms.someJobWaitsOnAHeldTicket(written.board)
+      || ScriptHookRuns.someEndedRunWaitsOnAHeldTicket(written.board, scriptHookLines);
     assistantWasOnAtTheLastPass = written.board.assistantIsOn();
     assistantsMidTurnAtTheLastPass = AssistantSession.midTurnJobIdsOf(request.workspace.trackerDirectory, written.board, observation.assistantReadings);
     state = {
@@ -718,8 +784,11 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       ticketsWaitingForMachineSlot: written.result.ticketsWaitingForMachineSlot,
     };
     const settled = PassObservation.observe(request, jobLaunchContext);
+    const settledScriptHookLines = ScriptHookRuns.observe(scriptHookRunsContext, request.boardStore.reads.requireProgress().jobs ?? []);
     // An event Talos logged after this pass read its events is unapplied work, never a settled state an unforced wake may skip.
-    lastFingerprint = settled.childObservations.some((childObservation) => childObservation.events.length > 0) ? null : settled.fingerprint;
+    lastFingerprint = settled.childObservations.some((childObservation) => childObservation.events.length > 0)
+      ? null
+      : `${settled.fingerprint} ${scriptHookFingerprintOf(settledScriptHookLines)}`;
     // A job the merge sweep launched after this pass launched children needs one more pass, which its settled fingerprint would skip.
     const jobIdsThisPassSaw = new Set(written.board.jobs().map((job) => job.id));
     const passIsDue = BuildJobPass.someBuildJobAwaitsAPass(written.board, settled.buildJobs) || written.result.waiverAnswersAwaitAPass

@@ -190,6 +190,10 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"hook-point-entered","ticketId":"006","fields":{"hookPoint":"after-the-spec-or-ticket-step","entry":"submitted","pipelineVersion":1}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"hook-point-left","ticketId":"006","fields":{"hookPoint":"after-the-spec-or-ticket-step","how":"set-by-hand",'
     + '"status":"abandoned","reason":"Example reason"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"hook-run-again-asked","ticketId":"006","fields":{"hookPoint":"after-the-build","hookId":"hook-1","by":"USER",'
+    + '"reason":"Example reason"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"hook-moved-past","ticketId":"006","fields":{"hookPoint":"after-the-build","hookId":"hook-1","by":"USER",'
+    + '"reason":"Example reason"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-track-proposal-set","ticketId":"010","fields":{"epicKey":"shop","title":"Shop","trackKind":"normal","reason":"At once"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"epic-track-marked","epicKey":"shop","fields":{"trackKind":"normal","byTicketId":"010"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-kind-pending-set","epicKey":"shop","fields":{"trackKind":"proto","afterTicketId":"010"}}',

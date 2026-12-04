@@ -143,6 +143,8 @@ export const RELAYED_VERB_OF_CONTROL_KIND: Readonly<Record<RelayedControlCommand
   'ticket-track-set':                  'ticket track',
   'ticket-hold':                       'ticket hold',
   'ticket-unhold':                     'ticket unhold',
+  'ticket-hook-run-again':             'ticket rerun-hook',
+  'ticket-hook-move-past':             'ticket move-past-hook',
   'epic-add':                          'epic add',
   'draft-open':                        'draft open',
   'draft-claim':                       'draft claim',

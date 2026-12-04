@@ -957,6 +957,29 @@
     "details": "The pipeline agent snapshot /worktrees/pipeline-agent-snapshots/S1 is a leftover: git worktree remove --force /worktrees/pipeline-agent-snapshots/S1 could not be started."
   },
   {
+    "case": "hook agent snapshot left over",
+    "record": {
+      "kind": "hook-agent-snapshot-left-over",
+      "snapshotPath": "/worktrees/sessions/J4/code",
+      "removalReason": "git worktree remove --force /worktrees/sessions/J4/code exited with 128: fatal: not a working tree"
+    },
+    "details": "The hook agent snapshot /worktrees/sessions/J4/code is a leftover: git worktree remove --force /worktrees/sessions/J4/code exited with 128: fatal: not a working tree"
+  },
+  {
+    "case": "script hook reads left out",
+    "record": {
+      "kind": "script-hook-reads-left-out",
+      "jobId": "J5",
+      "damaged": [
+        "plan.md"
+      ],
+      "unmatched": [
+        "notes-*.md"
+      ]
+    },
+    "details": "Job J5, a script hook's run, started without the damaged files plan.md and the names that matched nothing notes-*.md"
+  },
+  {
     "case": "child event log malformed",
     "record": {
       "kind": "child-event-log-malformed",

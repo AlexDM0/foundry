@@ -12,15 +12,17 @@ import type {
   HookPointName,
   TicketAtHookPoint
 } from './@types/HookPoint.ts';
-import type { LogRecord }                          from './@types/LogRecord.ts';
-import type { HookId, PipelineVersionRecord }      from './@types/Pipeline.ts';
-import type { TicketStatus }                       from './@types/Ticket.ts';
-import type { BoardRecords }                       from './BoardRecords.ts';
-import { BoardRefusal, type HookPointGuardedMove } from './BoardRefusal.ts';
-import { AppliedPipelineUtil }                     from './utils/AppliedPipelineUtil.ts';
-import type { TicketHookPointList }                from './utils/ArtifactStepUtil.ts';
-import { HookPointStateUtil }                      from './utils/HookPointStateUtil.ts';
-import type { BodyGapsOf }                         from './utils/TicketDocumentReadinessUtil.ts';
+import type { LogRecord }                           from './@types/LogRecord.ts';
+import type { Hook, HookId, PipelineVersionRecord } from './@types/Pipeline.ts';
+import type { TicketStatus }                        from './@types/Ticket.ts';
+import type { BoardRecords }                        from './BoardRecords.ts';
+import { BoardRefusal, type HookPointGuardedMove }  from './BoardRefusal.ts';
+import { AppliedPipelineUtil }                      from './utils/AppliedPipelineUtil.ts';
+import type { TicketHookPointList }                 from './utils/ArtifactStepUtil.ts';
+import { HookPointStateUtil }                       from './utils/HookPointStateUtil.ts';
+import { HookRunUtil, type HookRunStanding }        from './utils/HookRunUtil.ts';
+import { PipelineDefinitionUtil }                   from './utils/PipelineDefinitionUtil.ts';
+import type { BodyGapsOf }                          from './utils/TicketDocumentReadinessUtil.ts';
 
 /** Where the hooks of a hook point and the passed ones are read: the record and the log, or a spec's own list. */
 export interface HookPointHooks {
@@ -29,11 +31,40 @@ export interface HookPointHooks {
   hooksPassedOf:      (ticketId: string, state: Readonly<TicketAtHookPoint>) => readonly HookId[];
 }
 
-/** The record holds no hooks and the log no hook runs yet: every list is empty, and no hook has passed. */
-export const RECORDED_HOOK_POINT_HOOKS: HookPointHooks = Object.freeze({
-  hooksAtHookPointOf: HookPointStateUtil.hooksAtHookPointOf,
-  hooksPassedOf:      () => [],
-});
+/** The version that numbers it, of the versions the board holds; `null` for none. */
+function versionOfNumberIn(records: BoardRecords, versionNumber: number | null): Readonly<PipelineVersionRecord> | null {
+  return records.pipelineVersionsSoFar().find((version) => version.versionNumber === versionNumber) ?? null;
+}
+
+/** The hook of the version a ticket's wait entered with, with its fields; `null` where that version does not hold it. */
+export function enteredHookOf(records: BoardRecords, state: Readonly<TicketAtHookPoint>, hookId: HookId): Readonly<Hook> | null {
+  const version = versionOfNumberIn(records, state.pipelineVersion);
+  return version === null ? null : PipelineDefinitionUtil.placedHookOf(version.definition, hookId)?.hook ?? null;
+}
+
+/** Where a hook of the ticket's wait stands, read from the log against the version of what it reads now. */
+export function hookRunStandingOf(records: BoardRecords, ticketId: string, state: Readonly<TicketAtHookPoint>, hook: Readonly<Hook>): HookRunStanding {
+  return HookRunUtil.standingOf({
+    ticketId,
+    hook,
+    hookPoint:    state.hookPoint,
+    readsVersion: HookRunUtil.readsVersionOf(hook, state.handedOver, records.ticketRecordOf(ticketId)),
+    logRecords:   [...records.storedLogRecords, ...records.loggedRecords],
+  });
+}
+
+/** The lists of the record's versions, and the hooks the log says passed at the ticket's present wait. */
+export function recordedHookPointHooksOf(records: BoardRecords): HookPointHooks {
+  return Object.freeze({
+    hooksAtHookPointOf: HookPointStateUtil.hooksAtHookPointOf,
+    hooksPassedOf:      (ticketId: string, state: Readonly<TicketAtHookPoint>) => HookPointStateUtil
+      .hooksAtHookPointOf(versionOfNumberIn(records, state.pipelineVersion), state.hookPoint)
+      .filter((hookId) => {
+        const hook = enteredHookOf(records, state, hookId);
+        return hook !== null && hookRunStandingOf(records, ticketId, state, hook).standing === 'passed';
+      }),
+  });
+}
 
 /** The moves the exits make, each through the part of the Board that owns it. */
 export interface HookPointExitHands {
@@ -55,7 +86,7 @@ export interface HookPointArrival {
 
 /** A move by hand that takes the ticket back out of the flow: its `how`, and the status and reason of a status set by hand. */
 export interface HookPointClearing {
-  how:     Exclude<HookPointLeaving, 'passed'>;
+  how:     Exclude<HookPointLeaving, 'passed' | 'returned'>;
   status?: TicketStatus;
   reason?: string;
 }
@@ -92,6 +123,24 @@ export class HookPointMoves {
     if (state === null) return false;
     const enteredWith = this.hooks.hooksAtHookPointOf(this.versionOfNumber(state.pipelineVersion), state.hookPoint);
     return HookPointStateUtil.hooksHavePassed(enteredWith, this.hooks.hooksPassedOf(ticketId, state));
+  }
+
+  /** The hooks of the ticket's present wait that have not passed, in the order they run; none for a ticket at no hook point. */
+  pendingHooksOf(ticketId: string): readonly HookId[] {
+    const state = this.hookPointOfTicket(ticketId);
+    if (state === null) return [];
+    const passed = this.hooks.hooksPassedOf(ticketId, state);
+    return this.hooks.hooksAtHookPointOf(this.versionOfNumber(state.pipelineVersion), state.hookPoint).filter((hookId) => !passed.includes(hookId));
+  }
+
+  /** A blocking hook's no takes the ticket out of its wait with no exit's move: the work goes back to the step before the hook point. */
+  leaveReturningTheWork(ticketId: string, hookId: HookId, at: string): { state: Readonly<TicketAtHookPoint> | null; logged: readonly LogRecord[] } {
+    const ticket = this.records.requireTicket(ticketId);
+    const state = ticket.frontmatter.hookPoint;
+    if (state === undefined) return { state: null, logged: [] };
+    delete ticket.frontmatter.hookPoint;
+    this.records.markChanged(ticket);
+    return { state, logged: [this.logLeft(ticketId, state.hookPoint, { how: 'returned', hookId }, at)] };
   }
 
   /**
@@ -211,7 +260,7 @@ export class HookPointMoves {
   }
 
   private versionOfNumber(versionNumber: number | null): Readonly<PipelineVersionRecord> | null {
-    return this.records.pipelineVersionsSoFar().find((version) => version.versionNumber === versionNumber) ?? null;
+    return versionOfNumberIn(this.records, versionNumber);
   }
 
   private logRecordsSoFar(): readonly LogRecord[] {
@@ -223,14 +272,17 @@ export class HookPointMoves {
     return this.records.logger.log({ kind: 'hook-point-entered', ticketId, fields: { hookPoint: state.hookPoint, entry: state.entry, ...version } }, at);
   }
 
-  private logLeft(ticketId: string, hookPoint: HookPointName, leaving: { how: HookPointLeaving; status?: TicketStatus; reason?: string }, at: string): LogRecord {
+  private logLeft(
+    ticketId: string, hookPoint: HookPointName, leaving: { how: HookPointLeaving; status?: TicketStatus; reason?: string; hookId?: HookId }, at: string,
+  ): LogRecord {
     const status = leaving.status === undefined ? {} : { status: leaving.status };
     const reason = leaving.reason === undefined ? {} : { reason: leaving.reason };
+    const hook = leaving.hookId === undefined ? {} : { hookId: leaving.hookId };
     return this.records.logger.log({
       kind:   'hook-point-left',
       ticketId,
       fields: {
-        hookPoint, how: leaving.how, ...status, ...reason
+        hookPoint, how: leaving.how, ...status, ...reason, ...hook
       }
     }, at);
   }

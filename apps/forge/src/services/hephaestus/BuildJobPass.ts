@@ -1,6 +1,6 @@
 /**
  * A build job end to end, from the worktree and its install line through the builder, Customs and the gate to
- * the Handoff, each step a job state. Observing happens outside the lock, the moves in the hold, and the effects (git, Talos, frames) after
+ * the ticket in review, each step a job state. Observing happens outside the lock, the moves in the hold, and the effects (git, Talos, frames) after
  * it; a step's progress lives on disk in the job folder, so a restart observes it again.
  */
 import { existsSync }                                            from 'node:fs';
