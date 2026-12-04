@@ -1233,7 +1233,7 @@ here: the package, the question, the options, the reading built, and why.
   reads which hooks passed from the log, one record per run, and the run's identity is its job [34].
 - **The bound in turns.** Options: a figure in the prompt, as the call budgets were; a field of the launch Talos counts;
   Hephaestus counting the session's top-level turns and stopping it at the bound. Built: the third; the session is
-  stopped once the count reaches the bound and its run could not run (`turn-bound-reached`). Why: [148] states no
+  stopped once it starts a turn past the bound and its run could not run (`turn-bound-reached`). Why: [148] states no
   budget in a prompt; the launch's shape and its frames stay as they are, so `TALOS_PROTOCOL_VERSION` stays (2), and the
   turns are counted as a builder's calls are, from the event log.
 - **Where the run works.** Options: the snapshot as its working folder; a folder of its own with the code in it. Built:

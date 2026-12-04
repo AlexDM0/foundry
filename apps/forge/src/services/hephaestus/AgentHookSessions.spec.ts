@@ -226,6 +226,13 @@ describe('the verdict of a hook\'s agent', () => {
     expect(endedFieldsOf(fixture)).toEqual({ outcome: 'could-not-run', cause: 'hook-unknown', deniedPermissions: [] });
   });
 
+  test('a running run whose hook no version names keeps its job until its session ends, so no child runs with no job', () => {
+    const fixture = worldWith([hookJob({ state: 'running' })]);
+    settle(fixture, [], null);
+    expect(fixture.board.jobById('J7')?.state).toBe('running');
+    expect(endedFieldsOf(fixture)).toBeNull();
+  });
+
   test('a run of a hook that reads code could not run where no commit was handed over, before it launched', () => {
     const fixture = worldWith([hookJob({ state: 'launching' })], null);
     settle(fixture, [], { ...NO_CODE_RUN, readsCode: true });
@@ -234,14 +241,14 @@ describe('the verdict of a hook\'s agent', () => {
 });
 
 describe('the bound in turns of a hook\'s agent', () => {
-  test('stops a running agent at its bound, and leaves one below it running', () => {
-    const atTheBound = worldWith([hookJob({ state: 'running' })]);
-    settle(atTheBound, [{ jobId: 'J7', turns: 20, report: undefined }]);
-    expect(atTheBound.board.jobById('J7')?.state).toBe('stopping');
+  test('stops a running agent once it starts a turn past its bound, and leaves one on its last turn running', () => {
+    const pastTheBound = worldWith([hookJob({ state: 'running' })]);
+    settle(pastTheBound, [{ jobId: 'J7', turns: 21, report: undefined }]);
+    expect(pastTheBound.board.jobById('J7')?.state).toBe('stopping');
 
-    const belowTheBound = worldWith([hookJob({ state: 'running' })]);
-    settle(belowTheBound, [{ jobId: 'J7', turns: 19, report: undefined }]);
-    expect(belowTheBound.board.jobById('J7')?.state).toBe('running');
+    const onItsLastTurn = worldWith([hookJob({ state: 'running' })]);
+    settle(onItsLastTurn, [{ jobId: 'J7', turns: 20, report: undefined }]);
+    expect(onItsLastTurn.board.jobById('J7')?.state).toBe('running');
   });
 
   test('a stopped run could not run: past its bound, or stopped by User', () => {

@@ -9,7 +9,7 @@ import { dirname, join }                      from 'node:path';
 import { SnapshotStartIngestion, type SnapshotStart }                                     from '../../adapters/snapshot-start/SnapshotStartIngestion.ts';
 import { createSnapshotStartWriter }                                                      from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
 import type { HookPointName }                                                             from '../../domain/tracker-model/@types/HookPoint.ts';
-import type { Job, JobEnding }                                                            from '../../domain/tracker-model/@types/Job.ts';
+import type { Job, JobEnding, JobState }                                                  from '../../domain/tracker-model/@types/Job.ts';
 import type { DeliversEntry, HookId }                                                     from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { AgentEffort, AgentModel }                                                   from '../../domain/tracker-model/@types/Ticket.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
@@ -54,7 +54,7 @@ export interface AgentHookRun {
   instructionsName:  string;
   model:             AgentModel;
   effort:            AgentEffort;
-  /** Its bound in turns: the top-level turns its session may take before it is stopped as could not run. */
+  /** Its bound in turns: the top-level turns its session may take; once it starts one more, it is stopped as could not run. */
   turnBound:         number;
   /** The names of its Context's delivered files, `*` any run of characters, read when the run starts. */
   context:           readonly string[];
@@ -310,6 +310,9 @@ function endingOf(verdict: CustomsVerdict, report: unknown): JobEnding {
   return { outcome: reported.verdict === 'yes' ? 'said-yes' : 'said-no', ...findings };
 }
 
+/** The states of a run with no live session, which the hold may end without leaving a child behind. */
+const STATES_WITH_NO_SESSION: readonly JobState[] = ['launching', 'interrupted', 'in-customs'];
+
 /**
  * In the hold: a run whose hook no version names, or whose hook reads code that was not handed over, could not run before it launched;
  * a running one past its bound in turns is stopped; one whose session ended with its report is judged by its Customs column.
@@ -319,7 +322,8 @@ function settleRuns(change: Pick<BoardTransaction, 'board' | 'at'>, settling: Ag
   for (const job of board.jobs().filter(isAgentHookJob)) {
     const run = settling.agentHookRunOf(board, job);
     if (run === null) {
-      if (job.state !== 'stopping') board.endJob(job.id, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.hookUnknown }, at);
+      // A run with a live session ends through that session first, so no child is left running with no job.
+      if (STATES_WITH_NO_SESSION.includes(job.state)) board.endJob(job.id, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.hookUnknown }, at);
       continue;
     }
     if (job.state === 'launching' && run.readsCode && handedOverCommitOf(board, job) === null) {
@@ -327,7 +331,7 @@ function settleRuns(change: Pick<BoardTransaction, 'board' | 'at'>, settling: Ag
       continue;
     }
     const reading = settling.readings.find((candidate) => candidate.jobId === job.id);
-    if (job.state === 'running' && (reading?.turns ?? 0) >= run.turnBound) {
+    if (job.state === 'running' && (reading?.turns ?? 0) > run.turnBound) {
       board.moveJob(job.id, 'stopping', at);
       continue;
     }

@@ -43,12 +43,13 @@ Paths are from `apps/forge/`. What 4.C built for 4.D's join, and what 4.D wires,
 
 9. In the hold, after the child events: `AgentHookSessions.settleRuns(change, { context, readings, agentHookRunOf })`,
    with `readings` from `AgentHookSessions.readingsOf(children, adapter, jobs)` read outside the lock and `context` the
-   pass's `TurnEndContext`. It ends a `launching` run whose hook no version names (`could-not-run`, cause
-   `hook-unknown`) or whose hook reads code with no commit handed over (`no-code-handed-over`); moves a `running` run at
-   its bound in turns to `stopping`; and judges an `in-customs` run by its Customs column (`hook-agent` with no code:
-   V1, V21; `hook-agent-on-snapshot`: V1, V16, V4, V13, V14, V21): a verified `yes` ends `said-yes`, a verified `no`
-   `said-no` with its findings, a refusal `could-not-run` with the check's reason (a missing or too large delivered file
-   is `expected-artifact-missing`, [65], [181]).
+   pass's `TurnEndContext`. It ends a run with no live session (`launching`, `interrupted`, `in-customs`) whose hook no
+   version names (`could-not-run`, cause `hook-unknown`), and a `launching` run whose hook reads code with no commit
+   handed over (`no-code-handed-over`); moves a `running` run that started a turn past its bound to `stopping`; and
+   judges an `in-customs` run by its Customs column (`hook-agent` with no code: V1, V21; `hook-agent-on-snapshot`: V1,
+   V16, V4, V13, V14, V21): a verified `yes` ends `said-yes`, a verified `no` `said-no` with its findings, a refusal
+   `could-not-run` with the check's reason (a missing or too large delivered file is `expected-artifact-missing`, [65],
+   [181]).
 10. `ChildEvents.ts` sends a run's `result` to `in-customs`; a session that exits with no `result` ends `could-not-run`
     `no-verdict`; a `stopping` run whose child is gone ends `could-not-run`, `turn-bound-reached` or, after User's stop,
     `stopped`. A crash or a lost Talos interrupts it as any job, and the Playbook resumes it by today's crash rules.
