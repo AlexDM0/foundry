@@ -3,8 +3,13 @@
  * bound, and its secrets only as names Talos copies, for a hook that reads no code; a hook that reads code runs in its snapshot with none.
  * Yes, no and could not run come from the recorded end, and the run's own copies go at its end.
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join }                                 from 'node:path';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  writeFileSync
+} from 'node:fs';
+import { join } from 'node:path';
 import {
   afterEach,
   beforeEach,
@@ -31,6 +36,8 @@ const ONE_MINUTE_MILLISECONDS = 60_000;
 const NO_SHORTFALL = Object.freeze({ missing: [], tooLarge: [] });
 const LINE_ENVIRONMENT = Object.freeze({ PATH: '/example/machine', HOME: '/example/home' });
 const MACHINE_BUN = '/example/machine/bun';
+const READ_AND_ENTER_ONLY_MODE = 0o555;
+const OWNER_FULL_MODE = 0o755;
 
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
 
@@ -165,6 +172,13 @@ describe('the launch of a script hook\'s run', () => {
     });
   });
 
+  test('the folder for deliveries is no worktree, so no git folder its sandbox request names becomes writable', async () => {
+    const confinement = fakeGateConfinement('confined');
+    const sandboxRequestOf = (writableFolder: string): ProcessSandboxRequest => ({ ...sandboxRequestIn(writableFolder), worktreeAdminFolder: join(repositoryRoot, '.git') });
+    await ScriptHookLines.launch(contextWith({ gateConfinement: confinement, sandboxRequestOf }), postRequest());
+    expect(confinement.plans[0]?.worktreeAdminFolder).toBeNull();
+  });
+
   test('a hook that reads code runs in the snapshot of the code, writes only its own folder, never the snapshot, and gets no secret', async () => {
     const snapshot = join(repositoryRoot, 'snapshot');
     const confinement = fakeGateConfinement('confined');
@@ -272,6 +286,19 @@ describe('a script hook\'s run between passes and at its end', () => {
     expect(await ScriptHookLines.launch(context, postRequest())).toMatchObject({ verdict: 'launched', instance: 2 });
     expect(talos.launchOf(childFolderOf(RUN), 2)?.environment[SCRIPT_HOOK_VARIABLES.runIdentity]).toBe(RUN);
     expect(existsSync(join(dataFolder, 'tickets', 'read-copies', TICKET, `${RUN}-1`))).toBe(false);
+  });
+
+  test('a main-line copy that cannot be removed is left for later, and the end answers rather than throws', async () => {
+    const context = contextWith();
+    await ScriptHookLines.launch(context, postRequest());
+    const unremovableParent = join(hatchOf(RUN), 'main-line', 'scripts');
+    chmodSync(unremovableParent, READ_AND_ENTER_ONLY_MODE);
+    try {
+      expect(() => ScriptHookLines.removeRunFiles(context, postRequest())).not.toThrow();
+      expect(existsSync(join(dataFolder, 'tickets', 'read-copies', TICKET, `${RUN}-1`))).toBe(false);
+    } finally {
+      chmodSync(unremovableParent, OWNER_FULL_MODE);
+    }
   });
 
   test('the end removes the run\'s read copies and main-line copies and keeps what it delivered', async () => {

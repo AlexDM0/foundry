@@ -15,7 +15,8 @@ no Playbook step and no log record: those are 4.C's and yours. The readings are 
    `JobSandbox.gateEnvironmentOf(context, AgentTools.toolNamingStepsOf(pipeline))`. `sandboxRequestOf(writableFolder)`
    is `JobSandbox.processSandboxRequestOf(context, JobSandbox.sandboxFactsFor(context, job, writableFolder),
    { network: false, networkDomains: [], writes: [] })`; the launch passes its folder for deliveries, the one folder the
-   line writes, also when it runs in the snapshot, which stays read only, and sets the network itself.
+   line writes, also when it runs in the snapshot, which stays read only, and sets the network itself. It also names no
+   git folder: the request's `worktreeAdminFolder` is replaced by null, as the folder for deliveries is no worktree.
    `mainLineReads` is the pass's `MainLineReads`, `executableResolver` and `gateConfinement` the platform ports,
    `board` the pass's Board, read outside the hold as `RunContextFiles` reads it.
 3. **Each pass** reads `ScriptHookLines.lineStateOf(context, jobId)`: `unlaunched` and `due-again` call `launch`;

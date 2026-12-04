@@ -94,6 +94,15 @@ function instanceDueOf(boardChildren: BoardChildren, childFolder: string): numbe
   return JobLines.lineEndOf(boardChildren, childFolder) === 'rerun' ? newestInstance + 1 : null;
 }
 
+/** A copy that cannot be removed stays until the run's next launch clears the folder or its hatch folder goes, never a throw in place of a verdict. */
+function removeMainLineCopies(mainLineCopies: string): void {
+  try {
+    rmSync(mainLineCopies, { recursive: true, force: true });
+  } catch {
+    return;
+  }
+}
+
 function couldNotRun(failure: ScriptHookFailure): ScriptHookLaunchOutcome {
   return { verdict: 'could-not-run', failure };
 }
@@ -115,7 +124,7 @@ async function launch(context: ScriptHookLaunchContext, request: ScriptHookLaunc
   /** A run that could not start leaves none of the copies it made: no end of its line would remove them. */
   const couldNotRunWithoutCopies = (failure: ScriptHookFailure): ScriptHookLaunchOutcome => {
     ScriptHookReads.removeReadsOfInstance(context.trackerDataFolder, request, instance);
-    rmSync(folders.mainLineCopies, { recursive: true, force: true });
+    removeMainLineCopies(folders.mainLineCopies);
     return couldNotRun(failure);
   };
   const command = ScriptHookProgram.commandOf({
@@ -136,8 +145,9 @@ async function launch(context: ScriptHookLaunchContext, request: ScriptHookLaunc
   }
   // The snapshot is only read: the line writes its folder for deliveries alone, wherever it runs.
   const workingDirectory = request.codeSnapshot ?? folders.deliveriesFolder;
+  // The folder for deliveries is no worktree: a `.git` an earlier instance left in it must never make a repository's git folder writable.
   const planOf = () => LineSandbox.planOf(
-    { ...context.sandboxRequestOf(folders.deliveriesFolder), network: request.networkDomains.length > 0 },
+    { ...context.sandboxRequestOf(folders.deliveriesFolder), worktreeAdminFolder: null, network: request.networkDomains.length > 0 },
     join(folders.childFolder, JOB_FILES.profile),
   );
   const line = confinedLineOf(context.gateConfinement, planOf, [...command.argv, ...reads.paths]);
@@ -176,7 +186,7 @@ function removeRunFiles(
 ): void {
   const folders = foldersOf(context, request.runIdentity);
   ScriptHookReads.removeReadsOf(context.trackerDataFolder, request, context.boardChildren.newestInstanceIn(folders.childFolder) ?? FIRST_LINE_INSTANCE);
-  rmSync(folders.mainLineCopies, { recursive: true, force: true });
+  removeMainLineCopies(folders.mainLineCopies);
 }
 
 export const ScriptHookLines = Object.freeze({
