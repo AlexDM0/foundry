@@ -69,10 +69,10 @@ export class DispatchQueries {
   ticketIsHeldByItsDocuments(ticket: Readonly<Ticket>): boolean {
     if (ticket.frontmatter.status !== 'committed') return false;
     if (this.records.ticketDocumentsAreUnreadable(ticket.frontmatter.id)) return true;
-    const loadedRecord = this.records.ticketDocumentRecordOf(ticket.frontmatter.id);
-    if (loadedRecord === undefined) return false;
+    const documents = this.records.editedDocumentsOf(ticket.frontmatter.id);
+    if (documents === undefined) return false;
     const builderReadsPlan = AppliedPipelineUtil.documentReadingRuleOf('builder', 'plan') !== 'never';
-    return TicketDocumentReadinessUtil.documentGapsOf(loadedRecord, builderReadsPlan).length > 0;
+    return TicketDocumentReadinessUtil.documentGapsOf(documents, builderReadsPlan).length > 0;
   }
 
   /** The log position of each ticket's latest `ticket-committed` or `ticket-reopened` record; a clearing forgets every earlier one. */

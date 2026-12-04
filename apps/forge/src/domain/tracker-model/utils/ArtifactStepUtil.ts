@@ -109,14 +109,19 @@ function spanOf(view: Readonly<TicketPipelineView>, fileName: string): ArtifactS
   return { fileName, deliveringRowId: deliveringRow, closingApprovalRowId };
 }
 
-/** A Ticket phase row is behind the ticket once its switched-on approval signed it off, or, with that approval off, once it delivered a file. */
-function ticketPhaseRowIsClosed(view: Readonly<TicketPipelineView>, rowKey: StepKey, record: Readonly<TicketRecord> | null): boolean {
+/**
+ * A Ticket phase row is behind the ticket once its switched-on approval signed it off, or, with that approval off, once it delivered a file
+ * and its file's edit session, if it has one, called that file's current version ready.
+ */
+function ticketPhaseRowIsClosed(
+  view: Readonly<TicketPipelineView>, rowKey: StepKey, record: Readonly<TicketRecord> | null, rowsInAnOpenSession: ReadonlySet<StepKey>,
+): boolean {
   const entries = record?.entries ?? [];
   const closing = TICKET_PHASE_ROWS_OF_ROUTE[view.ticketPhase.route].find((approval) => SIGNED_OFF_ROWS_OF_APPROVAL[approval] === rowKey);
   if (closing !== undefined && approvalIsOn(view, closing)) {
     return entries.some((entry) => entry.entry === 'sign-off' && entry.approvalRowId === closing);
   }
-  return entries.some((entry) => entry.entry === 'artifact-version' && entry.deliveredBy.rowId === rowKey);
+  return !rowsInAnOpenSession.has(rowKey) && entries.some((entry) => entry.entry === 'artifact-version' && entry.deliveredBy.rowId === rowKey);
 }
 
 /**
@@ -125,11 +130,12 @@ function ticketPhaseRowIsClosed(view: Readonly<TicketPipelineView>, rowKey: Step
  */
 function positionOf(
   view: Readonly<TicketPipelineView>, status: TicketStatus, record: Readonly<TicketRecord> | null, inReReview = false,
+  rowsInAnOpenSession: ReadonlySet<StepKey> = new Set(),
 ): FlowRowKey {
   switch (status) {
     case 'draft': {
       const ticketPhaseRows = TICKET_PHASE_ROWS_OF_ROUTE[view.ticketPhase.route];
-      const open = ticketPhaseRows.find((rowKey) => deliversOfRow(view, rowKey).length > 0 && !ticketPhaseRowIsClosed(view, rowKey, record));
+      const open = ticketPhaseRows.find((rowKey) => deliversOfRow(view, rowKey).length > 0 && !ticketPhaseRowIsClosed(view, rowKey, record, rowsInAnOpenSession));
       return open ?? ticketPhaseRows[0] ?? 'builder';
     }
     case 'ready-for-review':
@@ -199,7 +205,19 @@ function standingOf(
   };
 }
 
+/**
+ * The file names a run of the row reads: every Delivers entry of the rows before it in the ticket's flow, `*` kept as a pattern, until a
+ * step's own Context list names them.
+ */
+function namesReadByRowOf(view: Readonly<TicketPipelineView>, rowId: FlowRowKey): string[] {
+  const rows = flowRowsOf(view);
+  const rowIndex = rows.indexOf(rowId);
+  const earlierRows = rowIndex === -1 ? [] : rows.slice(0, rowIndex);
+  return [...new Set(earlierRows.flatMap((rowKey) => deliversOfRow(view, rowKey).map((entry) => entry.fileName)))];
+}
+
 export const ArtifactStepUtil = Object.freeze({
+  namesReadByRowOf,
   currentEntryOf,
   currentVersionOf,
   deliversOfRow,

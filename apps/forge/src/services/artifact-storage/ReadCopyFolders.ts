@@ -1,10 +1,11 @@
 /**
  * Forge's read-only copies of a ticket's files for one run, whatever the storage holds them: one file per name in
- * `<data>/tickets/read-copies/<number>/<run identity>/`, a folder that goes when the run ends.
+ * `<data>/tickets/read-copies/<number>/<run identity>/`, a folder that goes once the run ended, at the ticket's next run or with the ticket.
  */
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   rmSync,
   writeFileSync
 } from 'node:fs';
@@ -93,9 +94,27 @@ function removeReadCopiesOfTicket(trackerDataFolder: string, ticketNumber: strin
   return removedFolder(readCopiesFolderOfTicket(trackerDataFolder, ticketNumber));
 }
 
+/** The copies of every run of the ticket that is not live, such as one a crash or an ended run left, removed as the ticket's next run starts. */
+function removeReadCopiesOfEndedRuns(trackerDataFolder: string, ticketNumber: string, liveRunIdentities: readonly string[]): ReadCopiesRemoval {
+  const unsafeName = unsafeNameIn(trackerDataFolder, ticketNumber, []);
+  if (unsafeName !== undefined) return { verdict: 'unremovable', reason: `"${unsafeName}" is not a ticket number` };
+  const ticketFolder = readCopiesFolderOfTicket(trackerDataFolder, ticketNumber);
+  if (!existsSync(ticketFolder)) return { verdict: 'removed' };
+  try {
+    for (const runIdentity of readdirSync(ticketFolder).filter((name) => !liveRunIdentities.includes(name))) {
+      const removal = removedFolder(join(ticketFolder, runIdentity));
+      if (removal.verdict === 'unremovable') return removal;
+    }
+    return { verdict: 'removed' };
+  } catch (error) {
+    return { verdict: 'unremovable', reason: reasonOf(error) };
+  }
+}
+
 export const ReadCopyFolders = Object.freeze({
   readCopyFolderOf,
   writeReadCopies,
   removeReadCopiesOfRun,
   removeReadCopiesOfTicket,
+  removeReadCopiesOfEndedRuns,
 });

@@ -27,6 +27,7 @@ import type {
   SessionConfinementRefused,
   SetupBillingNotChosen,
   TalosDidNotLaunch,
+  TicketHeldAtLaunch,
   UnreadableJobFileRefusal
 } from './@types/AgentLaunchRefusal.ts';
 import type { DrivePassRequest }                               from './@types/DrivePassRequest.ts';
@@ -46,6 +47,7 @@ import { LaunchProfile }                                       from './LaunchPro
 import { LaunchSettings, type SessionLaunchSettings }          from './LaunchSettings.ts';
 import { PipelineAgentSessions }                               from './PipelineAgentSessions.ts';
 import { RedHandoff }                                          from './RedHandoff.ts';
+import { RunContextFiles }                                     from './RunContextFiles.ts';
 import { SessionConfinement }                                  from './SessionConfinement.ts';
 import { SessionPlaces, type SessionPlace }                    from './SessionPlace.ts';
 import { StoredFileUnreadable }                                from './StoredFileUnreadable.ts';
@@ -135,7 +137,7 @@ async function launchAgentChild(
   effectReadings: EffectReadings,
 ): Promise<
   LaunchRefusal | AgentProgramRefused | UnmadeAirlockAgentRoot | ApiBillingKeyMissing | SetupBillingNotChosen | AirlockConflictsUnknown | TalosDidNotLaunch
-  | SessionConfinementRefused | UnreadableJobFileRefusal | null
+  | SessionConfinementRefused | UnreadableJobFileRefusal | TicketHeldAtLaunch | null
   > {
   const { workspace, agentAdapter } = request;
   const billing = PipelineAgentSessions.launchBillingOf(board, job);
@@ -181,7 +183,14 @@ async function launchAgentChild(
     return { airlockConflictsUnknownFor: job.id };
   }
   const effectReading    = effectReadings.factsOf(board, job, location.repositoryRoot, request.mainLine);
-  const factsRead = LaunchFacts.launchFactsOf(board, request, job, { instructions: instructions.text, airlock, place });
+  const runContext = await RunContextFiles.runContextOf({
+    board, job, ticketArtifacts: request.boardStore.reads.ticketArtifacts(), trackerDataFolder: workspace.trackerDirectory,
+  });
+  // A held ticket's record cannot be read, so its run does not start; dispatch holds the ticket until the record can be used again.
+  if (runContext === 'ticket-held') return { ticketHeldFor: job.id };
+  const factsRead = LaunchFacts.launchFactsOf(board, request, job, {
+    instructions: instructions.text, airlock, place, runContext
+  });
   if (StoredFileUnreadable.isUnreadableFile(factsRead)) return unreadableJobFileRefusalOf(request, job, factsRead);
   const launchFacts      = { ...factsRead, effectReading };
   const text             = request.launchTextOf(job, launchFacts);

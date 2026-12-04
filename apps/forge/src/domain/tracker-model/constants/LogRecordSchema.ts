@@ -87,7 +87,8 @@ export type LogFieldShape =
   | 'track-kind'
   | 'optional-track-kind'
   | 'track-merge-kind'
-  | 'track-kind-pending-cause';
+  | 'track-kind-pending-cause'
+  | 'made-from';
 
 export interface LogRecordKindSchema {
   subject: LogRecordSubject;
@@ -188,36 +189,43 @@ export const LOG_RECORD_SCHEMA = {
   // A document agent's turn changed its read-only snapshot: `checks` are the Customs checks that failed, and the job ended `failed`.
   'ticket-document-snapshot-touched': { subject: 'ticket', fields: { document: 'text', jobId: 'text', checks: 'customs-checks' } },
   'ticket-check-command-restamped':   { subject: 'ticket', fields: { command: 'check-command' } },
-  'epic-added':                       { subject: 'epic', fields: { title: 'text' } },
-  'epic-edited':                      { subject: 'epic', fields: { title: 'text' } },
-  'epic-removed':                     { subject: 'epic', fields: NO_FIELDS },
+  // A run handed its row's files over: `madeFrom` names each file of the ticket it read and the main line's commit it started from.
+  'artifact-handed-over':             {
+    subject: 'ticket',
+    fields:  {
+      jobId: 'text', runIdentity: 'text', rowId: 'text', stored: 'file-paths', withdrawn: 'file-paths', madeFrom: 'made-from'
+    },
+  },
+  'epic-added':                 { subject: 'epic', fields: { title: 'text' } },
+  'epic-edited':                { subject: 'epic', fields: { title: 'text' } },
+  'epic-removed':               { subject: 'epic', fields: NO_FIELDS },
   // The epic became a track at the move to committed of `byTicketId`, which carried its proposal.
-  'epic-track-marked':                { subject: 'epic', fields: { trackKind: 'track-kind', byTicketId: 'text' } },
+  'epic-track-marked':          { subject: 'epic', fields: { trackKind: 'track-kind', byTicketId: 'text' } },
   // `afterTicketId` is present when a waiting switch fired in the hold that landed that ticket on the track.
-  'track-kind-set':                   { subject: 'epic', fields: { trackKind: 'track-kind', afterTicketId: 'optional-text' } },
-  'track-kind-pending-set':           { subject: 'epic', fields: { trackKind: 'track-kind', afterTicketId: 'text' } },
-  'track-kind-pending-cleared':       { subject: 'epic', fields: { cause: 'track-kind-pending-cause' } },
-  'track-merge-filed':                { subject: 'epic', fields: { ticketId: 'text', trackMerge: 'track-merge-kind' } },
-  'track-merged-to-main':             { subject: 'epic', fields: { commit: 'text', ticketIds: 'ticket-ids' } },
-  'draft-opened':                     { subject: 'draft', fields: { title: 'text', owner: 'text' } },
+  'track-kind-set':             { subject: 'epic', fields: { trackKind: 'track-kind', afterTicketId: 'optional-text' } },
+  'track-kind-pending-set':     { subject: 'epic', fields: { trackKind: 'track-kind', afterTicketId: 'text' } },
+  'track-kind-pending-cleared': { subject: 'epic', fields: { cause: 'track-kind-pending-cause' } },
+  'track-merge-filed':          { subject: 'epic', fields: { ticketId: 'text', trackMerge: 'track-merge-kind' } },
+  'track-merged-to-main':       { subject: 'epic', fields: { commit: 'text', ticketIds: 'ticket-ids' } },
+  'draft-opened':               { subject: 'draft', fields: { title: 'text', owner: 'text' } },
   // `takenFrom` is set only when a forced claim took the draft from another owner.
-  'draft-claimed':                    { subject: 'draft', fields: { owner: 'text', takenFrom: 'optional-text' } },
-  'draft-released':                   { subject: 'draft', fields: { owner: 'text' } },
-  'draft-closed':                     { subject: 'draft', fields: { ticketIds: 'ticket-ids' } },
-  'draft-abandoned':                  { subject: 'draft', fields: { reason: 'text' } },
-  'draft-note-added':                 { subject: 'draft', fields: { noteId: 'text', noteKind: 'text' } },
-  'draft-question-asked':             { subject: 'draft', fields: { questionId: 'text', underQuestionId: 'optional-text' } },
+  'draft-claimed':              { subject: 'draft', fields: { owner: 'text', takenFrom: 'optional-text' } },
+  'draft-released':             { subject: 'draft', fields: { owner: 'text' } },
+  'draft-closed':               { subject: 'draft', fields: { ticketIds: 'ticket-ids' } },
+  'draft-abandoned':            { subject: 'draft', fields: { reason: 'text' } },
+  'draft-note-added':           { subject: 'draft', fields: { noteId: 'text', noteKind: 'text' } },
+  'draft-question-asked':       { subject: 'draft', fields: { questionId: 'text', underQuestionId: 'optional-text' } },
   // `answer` is the option letters joined by commas, or the free text: the log keeps every answer, the draft only the current one.
-  'draft-question-answered':          { subject: 'draft', fields: { questionId: 'text', answer: 'text' } },
+  'draft-question-answered':    { subject: 'draft', fields: { questionId: 'text', answer: 'text' } },
   // A dropped question's follow-ups are dropped too, one record each after it.
-  'draft-item-dropped':               { subject: 'draft', fields: { itemId: 'text' } },
-  'pipeline-setup-opened':            { subject: 'pipeline-setup', fields: { mode: 'setup-mode', replacesUnreadablePipeline: 'flag' } },
+  'draft-item-dropped':         { subject: 'draft', fields: { itemId: 'text' } },
+  'pipeline-setup-opened':      { subject: 'pipeline-setup', fields: { mode: 'setup-mode', replacesUnreadablePipeline: 'flag' } },
   // `maxBudgetUsd` is set only on API billing with a cap.
-  'pipeline-setup-billing-set':       { subject: 'pipeline-setup', fields: { mode: 'billing-mode', maxBudgetUsd: 'optional-cost-usd' } },
+  'pipeline-setup-billing-set': { subject: 'pipeline-setup', fields: { mode: 'billing-mode', maxBudgetUsd: 'optional-cost-usd' } },
   // `program` is `machine` for the machine's program of `vendor`, else the path this forge alone runs.
-  'pipeline-setup-agent-set':         { subject: 'pipeline-setup', fields: { vendor: 'text', program: 'text' } },
+  'pipeline-setup-agent-set':   { subject: 'pipeline-setup', fields: { vendor: 'text', program: 'text' } },
   // `step` took `state`; `currentStep` is where the setup now stands; `needsRecheck` the later steps a reopening sent back.
-  'pipeline-setup-step-moved':        {
+  'pipeline-setup-step-moved':  {
     subject: 'pipeline-setup',
     fields:  {
       step: 'setup-step', state: 'setup-step-state', currentStep: 'setup-step', needsRecheck: 'setup-steps'

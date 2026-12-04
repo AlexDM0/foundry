@@ -6,6 +6,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { boardWithAppliedVersions }                               from '../../testing/AppliedPipelineBoard.ts';
 import { pipelineVersionFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { emptyRecordReadingsOf, versionOfTextFixture }            from '../../testing/TicketDocumentFixtures.ts';
 import type { PipelineVersionRecord }                             from './@types/Pipeline.ts';
 import type { Ticket }                                            from './@types/Ticket.ts';
 import type { DocumentMoveJudges }                                from './TicketDocuments.ts';
@@ -13,7 +14,11 @@ import { AppliedPipelineUtil }                                    from './utils/
 
 const AT = '2026-12-02T10:00:00.000Z';
 
-const JUDGES: DocumentMoveJudges = { bodyGapsOf: () => [], conflictNoticeOf: () => 'Example notice.' };
+const JUDGES: DocumentMoveJudges = {
+  bodyGapsOf:       () => [],
+  conflictNoticeOf: () => 'Example notice.',
+  versionOfText:    (text) => ({ contentHash: versionOfTextFixture(text), content: new TextEncoder().encode(text) }),
+};
 
 /** Version 1 writes a spec and a plan and reviews each ticket; version 2 writes one ticket and commits it unreviewed. */
 function versionsWithChangedRoute(): PipelineVersionRecord[] {
@@ -33,7 +38,10 @@ function draftFiledUnder(id: string, pipelineVersion: number): Ticket {
 }
 
 function boardWithDraftsOfBothVersions() {
-  return boardWithAppliedVersions(versionsWithChangedRoute(), { tickets: [draftFiledUnder('001', 1), draftFiledUnder('002', 2)] }).board;
+  return boardWithAppliedVersions(versionsWithChangedRoute(), {
+    tickets:              [draftFiledUnder('001', 1), draftFiledUnder('002', 2)],
+    ticketRecordReadings: emptyRecordReadingsOf('001', '002'),
+  }).board;
 }
 
 describe('a ticket\'s own pipeline version', () => {

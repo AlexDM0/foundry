@@ -9,11 +9,13 @@ import type { TicketRecord }           from '../@types/TicketRecord.ts';
 import { ArtifactStepUtil }            from './ArtifactStepUtil.ts';
 import { DeliversMatchingUtil }        from './DeliversMatchingUtil.ts';
 
-/** The row a worker's hand-over delivers for; a role with no row of its own hands nothing over. */
+/** The row a run's hand-over delivers for: a worker's, or a document agent's beside the document its session writes. */
 const DELIVERING_ROW_OF_ROLE: Readonly<Partial<Record<JobRole, StepKey>>> = Object.freeze({
   'builder':     'builder',
   'reviewer':    'reviewer',
   're-reviewer': 're-review',
+  'spec-agent':  'spec',
+  'plan-agent':  'plan',
 });
 
 function deliveringRowOfRole(role: JobRole | null): StepKey | null {

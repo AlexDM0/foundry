@@ -3,9 +3,16 @@
  * Every value is plain JSON, so a command survives a Hatch file or an HTTP body unchanged; a body or request file is read before the
  * command is built, which carries its text. A ticket is named as it was written (`3`, `003`, `#3`), resolved inside the hold.
  */
+import type {
+  CommentAnchor,
+  LineEdit,
+  LineRange,
+  ProposalMode
+} from '../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { AgentAssignment, TaskAnnotation, TaskCorrection } from '../../domain/tracker-model/@types/BoardChanges.ts';
 import type { DecisionAnswerForm }                              from '../../domain/tracker-model/@types/Decision.ts';
 import type { DraftNoteKind, DraftQuestionAsking }              from '../../domain/tracker-model/@types/Draft.ts';
+import type { TicketDocumentKind }                              from '../../domain/tracker-model/@types/EditedDocument.ts';
 import type { GatePhase }                                       from '../../domain/tracker-model/@types/GatePhase.ts';
 import type { JobStopMode, PictureReference }                   from '../../domain/tracker-model/@types/Job.ts';
 import type { OptionNote }                                      from '../../domain/tracker-model/@types/OptionConsequences.ts';
@@ -37,13 +44,6 @@ import type {
   TicketStatus,
   TicketType
 } from '../../domain/tracker-model/@types/Ticket.ts';
-import type {
-  CommentAnchor,
-  LineEdit,
-  LineRange,
-  ProposalMode,
-  TicketDocumentKind
-} from '../../domain/tracker-model/@types/TicketDocument.ts';
 import type { TicketLineChoice, TrackKind, TrackProposal } from '../../domain/tracker-model/@types/Track.ts';
 
 export type ListEdit = 'replace' | 'add' | 'remove';

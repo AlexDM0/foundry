@@ -22,6 +22,7 @@ import {
 import { RepositoryLandings }                                 from '../../adapters/repository-landings/RepositoryLandings.ts';
 import type { LogRecord }                                     from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { ReviewClaim }                                   from '../../domain/tracker-model/@types/ReviewRecord.ts';
+import type { Ticket }                                        from '../../domain/tracker-model/@types/Ticket.ts';
 import { HELD_CHECKOUT_RETRY_TRIES }                          from '../../lib/git/HeldCheckout.ts';
 import { PRODUCT_NAMES }                                      from '../../shared/constants/ProductNames.ts';
 import { ticketFixture }                                      from '../../testing/BoardFixtures.ts';
@@ -34,7 +35,7 @@ import {
   useRecordedGit
 } from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory }     from '../../testing/ScratchWorkspace.ts';
-import { loadedRecordFixture }                                from '../../testing/TicketDocumentRecordFixtures.ts';
+import { editedDocumentsFixture }                             from '../../testing/TicketDocumentFixtures.ts';
 import { describeWhenGitIsRecorded }                          from '../../testing/ToolGuard.ts';
 import { LockGenerationSteps, type StaleLockRecordTakenOver } from '../tracker/GenerationLock.ts';
 import {
@@ -225,7 +226,19 @@ describeWhenGitIsRecorded('landing a gated commit', () => {
       .toEqual({ verdict: 'landed', commit: HELD_COMMIT, previousTip: MAIN_TIP });
   });
 
-  const NO_DOCUMENTS = { ticketDocumentRecordOf: () => null };
+  const NO_DOCUMENTS = { editedDocumentsOf: () => null };
+
+  /** The texts of the tickets a case made, each its request, as a ticket whose own document is not delivered reads. */
+  const ticketTexts = new Map<string, string>();
+
+  function known<KnownTicket extends Ticket>(ticket: KnownTicket): KnownTicket {
+    ticketTexts.set(ticket.frontmatter.id, ticket.request);
+    return ticket;
+  }
+
+  function ticketTextsOf(ticketId: string): string {
+    return ticketTexts.get(ticketId) ?? '';
+  }
 
   function reviewRecorded(ticketId: string, claims: ReadonlyArray<[item: string, result: ReviewClaim['result']]>): LogRecord {
     return {
@@ -250,14 +263,16 @@ describeWhenGitIsRecorded('landing a gated commit', () => {
   }
 
   function readingsWith(
-    logRecords: readonly LogRecord[], documents: Pick<TicketLandingReadings, 'ticketDocumentRecordOf'> = NO_DOCUMENTS, waivers: ReadonlyMap<number, string> = new Map(),
+    logRecords: readonly LogRecord[], documents: Pick<TicketLandingReadings, 'editedDocumentsOf'> = NO_DOCUMENTS, waivers: ReadonlyMap<number, string> = new Map(),
   ): TicketLandingReadings {
-    return { ...documents, logRecordsSoFar: () => logRecords, waiversOfTicket: () => waivers };
+    return {
+      ...documents, logRecordsSoFar: () => logRecords, waiversOfTicket: () => waivers, ticketTextOf: (ticketId) => ticketTextsOf(ticketId)
+    };
   }
 
   test('the ticket-level refusals hold the ticket: an Acceptance not accounted for by the newest review record', () => {
-    const unnumbered = ticketFixture({ id: '001' });
-    const accounted  = { ...ticketFixture({ id: '002' }), request: '## Acceptance\nA1. Example.\n' };
+    const unnumbered = known(ticketFixture({ id: '001' }));
+    const accounted  = known({ ...ticketFixture({ id: '002' }), request: '## Acceptance\nA1. Example.\n' });
     const readings   = readingsWith([reviewRecorded('002', [['A1', 'holds']])]);
 
     expect(Landing.ticketRefusalOf([accounted], readings)).toBeNull();
@@ -268,7 +283,7 @@ describeWhenGitIsRecorded('landing a gated commit', () => {
   });
 
   test('a reviewed ticket lands with each item accounted for, refused when one is unaccounted, and lands when its record holds the waiver', () => {
-    const ticket = { ...ticketFixture({ id: '002' }), request: '## Acceptance\nA1. Example.\nA2. Example export.\n' };
+    const ticket = known({ ...ticketFixture({ id: '002' }), request: '## Acceptance\nA1. Example.\nA2. Example export.\n' });
     const olderHeld = reviewRecorded('002', [['A1', 'holds'], ['A2', 'holds']]);
 
     expect(Landing.ticketRefusalOf([ticket], readingsWith([reviewRecorded('002', [['A1', 'holds'], ['A2', 'holds']])]))).toBeNull();
@@ -284,9 +299,9 @@ describeWhenGitIsRecorded('landing a gated commit', () => {
   });
 
   test('a ticket with documents takes its Acceptance items from its approved spec, accounted for by its review record', () => {
-    const spec      = { texts: ['## Acceptance\n\nA1. The basket shows.\nA2. The total shows.\n'], approvals: [{ number: 1, by: 'person' as const }] };
-    const documents = { ticketDocumentRecordOf: () => loadedRecordFixture('003', { spec }) };
-    const ticket    = { ...ticketFixture({ id: '003' }), request: '## Report\nEmpty basket.\n' };
+    const spec      = { kind: 'spec' as const, texts: ['## Acceptance\n\nA1. The basket shows.\nA2. The total shows.\n'], approvals: [1] };
+    const documents = { editedDocumentsOf: () => editedDocumentsFixture('003', [spec]) };
+    const ticket    = known({ ...ticketFixture({ id: '003' }), request: '## Report\nEmpty basket.\n' });
 
     expect(Landing.ticketRefusalOf([ticket], readingsWith([reviewRecorded('003', [['A1', 'holds']])], documents)))
       .toEqual({ verdict: 'refused', reason: 'acceptance-unaccounted', facts: { ticketId: '003' } });

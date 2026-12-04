@@ -3,6 +3,7 @@
  * approvals that are on, the route a ticket is written by, and the step of a re-review threshold in lines; and what a new board's
  * definition holds before any version is applied.
  */
+import type { TicketDocumentKind } from '../@types/EditedDocument.ts';
 import type {
   CodeApprover,
   DeliversEntry,
@@ -15,8 +16,7 @@ import type {
   TicketRoute,
   TicketWritingRoute
 } from '../@types/Pipeline.ts';
-import type { AgentPair }          from '../@types/Ticket.ts';
-import type { TicketDocumentKind } from '../@types/TicketDocument.ts';
+import type { AgentPair } from '../@types/Ticket.ts';
 
 /** Also the lowest threshold a pipeline may store. */
 export const RE_REVIEW_THRESHOLD_STEP_LINES = 50;

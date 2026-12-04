@@ -9,14 +9,15 @@ import { boardFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
 import {
   documentAgentJobFixture,
   documentMessageFixture,
-  ticketDocumentRecordFixture,
+  editedDocumentsFixture,
   type DocumentFixture
 } from '../../testing/TicketDocumentFixtures.ts';
-import type { Job }          from './@types/Job.ts';
-import type { LogRecord }    from './@types/LogRecord.ts';
-import type { PlaybookStep } from './@types/PlaybookStep.ts';
-import type { TicketStatus } from './@types/Ticket.ts';
-import { Playbook }          from './Playbook.ts';
+import type { DocumentProposal } from './@types/ArtifactSession.ts';
+import type { Job }              from './@types/Job.ts';
+import type { LogRecord }        from './@types/LogRecord.ts';
+import type { PlaybookStep }     from './@types/PlaybookStep.ts';
+import type { TicketStatus }     from './@types/Ticket.ts';
+import { Playbook }              from './Playbook.ts';
 import {
   factsWith,
   FIXTURE_AT,
@@ -44,7 +45,7 @@ function stepsOf(documentsCase: DocumentsCase): PlaybookStep[] {
     tickets:         [ticketOf('004', documentsCase.status ?? 'draft')],
     jobs:            [LIVE_ASSISTANT, ...documentsCase.jobs ?? []],
     logRecords:      documentsCase.log ?? [],
-    ticketDocuments: Playbook.ticketDocumentFactsOf([ticketDocumentRecordFixture('004', documentsCase.documents)]),
+    ticketDocuments: Playbook.ticketDocumentFactsOf([editedDocumentsFixture('004', documentsCase.documents)]),
   }), FIXTURE_LIMITS);
 }
 
@@ -68,7 +69,12 @@ function agentLaunched(jobId: string, role: 'spec-agent' | 'plan-agent', attempt
   ];
 }
 
-const APPROVED_SPEC: DocumentFixture = { kind: 'spec', texts: [SPEC_TEXT], approvals: [{ number: 1 }] };
+const APPROVED_SPEC: DocumentFixture = { kind: 'spec', texts: [SPEC_TEXT], approvals: [1] };
+
+/** The plan agent's first write, made for spec version 1, which applied as plan version 1. */
+const PLAN_FOR_SPEC_ONE: DocumentProposal = {
+  proposalId: 'P1', jobId: 'J5', baseNumber: null, edits: [], summary: 'Plan', forSpecNumber: 1, state: 'applied', appliedNumber: 1, at: FIXTURE_AT
+};
 
 describe('the spec agent', () => {
   test('starts once the record opens with no spec', () => {
@@ -78,7 +84,7 @@ describe('the spec agent', () => {
   test('starts once the Board\'s open move made the record, its spec and plan both unwritten', () => {
     const { board } = boardFixture({ tickets: [ticketFixture({ id: '004', status: 'draft' })] });
     board.ticketDocuments().open('004', FIXTURE_AT);
-    const openedRecord = board.ticketDocumentRecordOf('004');
+    const openedRecord = board.editedDocumentsOf('004');
     if (openedRecord === null) throw new Error('the open move made no record');
     const ticketDocuments = Playbook.ticketDocumentFactsOf([openedRecord]);
     const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('004', 'draft')], jobs: [LIVE_ASSISTANT], ticketDocuments }), FIXTURE_LIMITS);
@@ -107,8 +113,10 @@ describe('the plan agent', () => {
 
   test('starts again once a newer spec is approved and the plan is out of date', () => {
     const documents: DocumentFixture[] = [
-      { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT], approvals: [{ number: 1 }, { number: 2 }] },
-      { kind: 'plan', texts: [PLAN_TEXT], approvals: [{ number: 1, onSpecText: SPEC_TEXT }] },
+      { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT], approvals: [1, 2] },
+      {
+        kind: 'plan', texts: [PLAN_TEXT], approvals: [1], proposals: [PLAN_FOR_SPEC_ONE]
+      },
     ];
     expect(documentLaunchesOf(stepsOf({ documents, log: agentLaunched('J5', 'plan-agent', 1) })))
       .toEqual([{ kind: 'launch-document-agent', ticketId: '004', document: 'plan' }]);
@@ -116,14 +124,16 @@ describe('the plan agent', () => {
 
   test('starts once per approved spec version, and not while its edit for that spec is open', () => {
     const outOfDate: DocumentFixture[] = [
-      { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT], approvals: [{ number: 1 }, { number: 2 }] },
-      { kind: 'plan', texts: [PLAN_TEXT], approvals: [{ number: 1, onSpecText: SPEC_TEXT }] },
+      { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT], approvals: [1, 2] },
+      {
+        kind: 'plan', texts: [PLAN_TEXT], approvals: [1], proposals: [PLAN_FOR_SPEC_ONE]
+      },
     ];
     expect(documentLaunchesOf(stepsOf({ documents: outOfDate, log: [...agentLaunched('J5', 'plan-agent', 1), ...agentLaunched('J6', 'plan-agent', 2)] }))).toEqual([]);
     const withOpenEdit: DocumentFixture[] = [outOfDate[0] as DocumentFixture, {
       ...outOfDate[1] as DocumentFixture,
-      proposals: [{
-        proposalId: 'P1', jobId: 'J5', baseNumber: 1, edits: [], summary: 'For spec 2', forSpecNumber: 2, state: 'proposed', at: FIXTURE_AT
+      proposals: [PLAN_FOR_SPEC_ONE, {
+        proposalId: 'P2', jobId: 'J5', baseNumber: 1, edits: [], summary: 'For spec 2', forSpecNumber: 2, state: 'proposed', at: FIXTURE_AT
       }],
     }];
     expect(documentLaunchesOf(stepsOf({ documents: withOpenEdit, log: agentLaunched('J5', 'plan-agent', 1) }))).toEqual([]);
@@ -139,13 +149,15 @@ const PLAN_WRITTEN_FOR_SPEC_ONE: DocumentFixture = {
   }],
 };
 
-const SPEC_APPROVED_AT_TWO: DocumentFixture = { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT], approvals: [{ number: 1 }, { number: 2 }] };
+const SPEC_APPROVED_AT_TWO: DocumentFixture = { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT], approvals: [1, 2] };
 
 describe('the plan agent for a newer spec', () => {
   test('starts again when the spec\'s text went back to an approved older one, the head a newer version than any launch carried', () => {
     const documents: DocumentFixture[] = [
-      { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT, SPEC_TEXT], approvals: [{ number: 1 }, { number: 2 }] },
-      { kind: 'plan', texts: [PLAN_TEXT], approvals: [{ number: 1, onSpecText: NEWER_SPEC_TEXT }] },
+      { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT, SPEC_TEXT], approvals: [1, 2] },
+      {
+        kind: 'plan', texts: [PLAN_TEXT], approvals: [1], proposals: [{ ...PLAN_FOR_SPEC_ONE, forSpecNumber: 2 }]
+      },
     ];
     expect(documentLaunchesOf(stepsOf({ documents, log: [...agentLaunched('J5', 'plan-agent', 1), ...agentLaunched('J6', 'plan-agent', 2)] })))
       .toEqual([{ kind: 'launch-document-agent', ticketId: '004', document: 'plan' }]);
@@ -209,7 +221,7 @@ describe('an interrupted agent with its question open', () => {
           view: 'code', versionNumber: 1, lines: { from: 3, to: 3 }, sectionPath: ['Basket'], surroundingLines: { from: 1, to: 5 }
         },
       }],
-      ticketDocuments: Playbook.ticketDocumentFactsOf([ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }])]),
+      ticketDocuments: Playbook.ticketDocumentFactsOf([editedDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }])]),
     });
     expect(Playbook.nextStepsOf(facts, FIXTURE_LIMITS).filter((step) => step.kind === 'resume-job')).toEqual([{ kind: 'resume-job', jobId: 'J9', instructed: false }]);
   });
@@ -221,7 +233,7 @@ describe('the ticket and the slots', () => {
   });
 
   test('a document agent is first in line: it takes the free slot before a ready build, and waits when none is free', () => {
-    const documents = [ticketDocumentRecordFixture('004', [])];
+    const documents = [editedDocumentsFixture('004', [])];
     const facts = factsWith({
       tickets:          [ticketOf('001', 'committed'), ticketOf('004', 'draft')],
       concurrencyLimit: 1,

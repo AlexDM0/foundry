@@ -4,10 +4,10 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { DOCUMENT_FIXTURE_AT, documentAgentJobFixture, ticketDocumentRecordFixture } from '../../../testing/TicketDocumentFixtures.ts';
-import type { Decision }                                                             from '../@types/Decision.ts';
-import type { DocumentProposal }                                                     from '../@types/TicketDocument.ts';
-import { DraftProgressUtil, type DraftFacts }                                        from './DraftProgressUtil.ts';
+import { DOCUMENT_FIXTURE_AT, documentAgentJobFixture, editedDocumentsFixture } from '../../../testing/TicketDocumentFixtures.ts';
+import type { DocumentProposal }                                                from '../@types/ArtifactSession.ts';
+import type { Decision }                                                        from '../@types/Decision.ts';
+import { DraftProgressUtil, type DraftFacts }                                   from './DraftProgressUtil.ts';
 
 const UPDATED = '2026-11-25T08:00:00.000Z';
 
@@ -49,28 +49,28 @@ describe('DraftProgressUtil.progressOf', () => {
   });
 
   test('a spec its agent writes names the agent', () => {
-    const documents = ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC] }]).record;
+    const documents = editedDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC] }]);
     expect(DraftProgressUtil.progressOf(factsWith({ documents, jobs: [documentAgentJobFixture('004', 'spec')] }))?.agentJobId).toBe('J9');
   });
 
   test('a spec ready for review waits for the approval since its head was written', () => {
-    const documents = ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC], readyAtNumber: 1 }]).record;
+    const documents = editedDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC], readyAtNumber: 1 }]);
     expect(DraftProgressUtil.progressOf(factsWith({ documents }))).toEqual({
       stage: 'spec-review', waitsOnUser: 'approval', agentJobId: null, waitingSince: DOCUMENT_FIXTURE_AT
     });
   });
 
   test('an open question waits on User before an edit that waits for Apply, which waits before the approval', () => {
-    const documents = ticketDocumentRecordFixture('004', [{
+    const documents = editedDocumentsFixture('004', [{
       kind: 'spec', texts: [SPEC], readyAtNumber: 1, proposals: [OPEN_PROPOSAL]
-    }]).record;
+    }]);
     expect(DraftProgressUtil.progressOf(factsWith({ documents, decisions: [SPEC_QUESTION] }))?.waitsOnUser).toBe('answer');
     expect(DraftProgressUtil.progressOf(factsWith({ documents }))?.waitsOnUser).toBe('proposal');
   });
 
   test('the wait named is dated by its own stamp, even when an edit that waits behind it is older', () => {
     const olderProposal: DocumentProposal = { ...OPEN_PROPOSAL, at: UPDATED };
-    const documents = ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC], proposals: [olderProposal] }]).record;
+    const documents = editedDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC], proposals: [olderProposal] }]);
     expect(DraftProgressUtil.progressOf(factsWith({ documents, decisions: [SPEC_QUESTION] }))).toMatchObject({ waitsOnUser: 'answer', waitingSince: QUESTION_AT });
   });
 
@@ -80,14 +80,14 @@ describe('DraftProgressUtil.progressOf', () => {
   });
 
   test('with the spec approved the draft is at its plan, in review once the plan is ready', () => {
-    const writing = ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC], approvals: [{ number: 1 }] }, { kind: 'plan' }]).record;
+    const writing = editedDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC], approvals: [1] }, { kind: 'plan' }]);
     expect(DraftProgressUtil.progressOf(factsWith({ documents: writing, jobs: [documentAgentJobFixture('004', 'plan', { id: 'J10' })] })))
       .toEqual({
         stage: 'plan', waitsOnUser: null, agentJobId: 'J10', waitingSince: null
       });
-    const ready = ticketDocumentRecordFixture('004', [
-      { kind: 'spec', texts: [SPEC], approvals: [{ number: 1 }] }, { kind: 'plan', texts: ['# Plan\n'], readyAtNumber: 1 },
-    ]).record;
+    const ready = editedDocumentsFixture('004', [
+      { kind: 'spec', texts: [SPEC], approvals: [1] }, { kind: 'plan', texts: ['# Plan\n'], readyAtNumber: 1 },
+    ]);
     expect(DraftProgressUtil.progressOf(factsWith({ documents: ready }))?.stage).toBe('plan-review');
   });
 
@@ -108,7 +108,7 @@ describe('DraftProgressUtil.progressOf', () => {
 describe('DraftProgressUtil.stageDocumentOf', () => {
   test('is the spec until the spec is approved, then the plan', () => {
     expect(DraftProgressUtil.stageDocumentOf(null)).toBe('spec');
-    const approved = ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC], approvals: [{ number: 1 }] }]).record;
+    const approved = editedDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC], approvals: [1] }]);
     expect(DraftProgressUtil.stageDocumentOf(approved)).toBe('plan');
   });
 });

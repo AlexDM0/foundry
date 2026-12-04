@@ -2,10 +2,10 @@
  * The board's pipeline record: the applied versions of a definition, the one draft and the board settings. Beside it, the shape a setup
  * record's draft keeps, whose gates and steps are also the shape a gate run executes and records.
  */
+import type { TicketDocumentKind }      from './EditedDocument.ts';
 import type { GatePhase }               from './GatePhase.ts';
 import type { AgentEffort, AgentModel } from './Ticket.ts';
 import type { StorageAdapterId }        from './TicketArtifact.ts';
-import type { TicketDocumentKind }      from './TicketDocument.ts';
 
 /** The format of a setup record's draft; a draft of any other is refused. */
 export const PIPELINE_FORMAT_VERSION = 5;

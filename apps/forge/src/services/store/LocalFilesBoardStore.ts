@@ -9,6 +9,7 @@ import { storedFileTextOf }                                                   fr
 import { LogFileIngestion }                                                   from '../../adapters/log/LogFileIngestion.ts';
 import { LogRecordMappingUtil }                                               from '../../adapters/log/utils/LogRecordMappingUtil.ts';
 import { GateProfilesFile }                                                   from '../../adapters/pipeline/GateProfilesFile.ts';
+import type { DocumentTextReading }                                           from '../../domain/tracker-model/@types/EditedDocument.ts';
 import type { TicketRecordReading }                                           from '../../domain/tracker-model/@types/TicketRecord.ts';
 import type { ControlCommand }                                                from '../../shared/@types/ControlCommand.ts';
 import { installedArtifactStoragesFor, type InstalledTicketArtifactStorages } from '../artifact-storage/InstalledArtifactStorages.ts';
@@ -120,6 +121,7 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
   };
 
   let ticketRecordsAsLastWritten: ReadonlyMap<string, TicketRecordReading> = new Map();
+  let documentTextsAsLastWritten: readonly DocumentTextReading[] = [];
 
   async function apply<Command extends ControlCommand>(request: CommandRequest<Command>): Promise<CommandWritten<ControlResultOf<Command['kind']>>> {
     const written = await writeTracker({
@@ -128,6 +130,7 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
       mutate: (transaction) => ControlService.apply(request.command, transaction, request.context),
     });
     ticketRecordsAsLastWritten = written.board.ticketRecordReadingsAsWritten();
+    documentTextsAsLastWritten = written.board.heldDocumentTexts();
     return {
       outcome: written.result.outcome, result: written.result.result, board: written.board, unreadableRecords: written.unreadableRecords
     };
@@ -137,6 +140,7 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
   async function transact<Result>(request: TransactionRequest<Result>): Promise<TransactionWritten<Result>> {
     const written = await writeTracker({ ...writeOptions, at: request.at, mutate: request.mutate });
     ticketRecordsAsLastWritten = written.board.ticketRecordReadingsAsWritten();
+    documentTextsAsLastWritten = written.board.heldDocumentTexts();
     return { result: written.result, board: written.board, unreadableRecords: written.unreadableRecords };
   }
 
@@ -158,6 +162,7 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
     locationOf:                 (reference: RecordReference) => singleRecordFilePathOf(workspace, reference),
     ticketArtifacts:            () => ticketArtifactsOfContents(artifactStorages, requireTracker(workspace)),
     ticketRecordsAsLastWritten: () => ticketRecordsAsLastWritten,
+    documentTextsAsLastWritten: () => documentTextsAsLastWritten,
   });
 
   return Object.freeze({

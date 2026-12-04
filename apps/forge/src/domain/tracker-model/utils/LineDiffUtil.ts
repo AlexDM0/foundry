@@ -2,7 +2,7 @@
  * The changed lines between two versions of a document as replace hunks, n original lines becoming m, either side possibly empty, and an
  * anchored line range carried from the older version to the newer one. Line numbers are 1-based, and a range includes both ends.
  */
-import type { LineRange } from '../@types/TicketDocument.ts';
+import type { LineRange } from '../@types/ArtifactSession.ts';
 
 /** An empty side starts where its lines would stand: an insert's `originalFromLine` is the original line it goes before. */
 export interface LineHunk {

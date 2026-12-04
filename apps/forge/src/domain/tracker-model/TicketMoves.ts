@@ -187,11 +187,11 @@ export class TicketMoves {
     return TICKET_STATUSES_USER_READIES.includes(ticket.frontmatter.status);
   }
 
-  /** A ticket with documents is judged by them, its spec read for the Acceptance; any other by its body. */
+  /** A ticket with opened documents is judged by them, its spec read for the Acceptance; any other by its text. */
   readinessGapsOfTicket(ticket: Readonly<Ticket>, readinessGapsOf: (body: string) => readonly ReadinessGap[]): ReadinessGap[] {
-    const ticketId     = ticket.frontmatter.id;
-    const loadedRecord = this.records.ticketDocumentsAreUnreadable(ticketId) ? 'unreadable' : this.records.ticketDocumentRecordOf(ticketId);
-    return TicketDocumentReadinessUtil.readinessGapsOf(ticket, loadedRecord, readinessGapsOf);
+    const ticketId  = ticket.frontmatter.id;
+    const documents = this.records.ticketDocumentsAreUnreadable(ticketId) ? 'unreadable' : this.records.editedDocumentsOf(ticketId);
+    return TicketDocumentReadinessUtil.readinessGapsOf(this.records.ticketTextOf(ticketId), documents, readinessGapsOf);
   }
 
   /**

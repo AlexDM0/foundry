@@ -3,9 +3,9 @@
  * Hephaestus decided is stored: a child's process identity lives in the job's own folder, never on the board.
  */
 
+import type { TicketDocumentKind }  from './EditedDocument.ts';
 import type { GatePhase }           from './GatePhase.ts';
 import type { QuestionOptionNotes } from './OptionConsequences.ts';
-import type { TicketDocumentKind }  from './TicketDocument.ts';
 
 /**
  * `pipeline-agent` proposes or advises on the pipeline and never touches a ticket; `constitution-commit` lands an Apply's `forge/constitution.md`

@@ -18,34 +18,45 @@ import {
   test
 } from 'bun:test';
 
-import type { HephaestusLog, HephaestusLogRecord }                                      from '../../adapters/@types/HephaestusLogRecord.ts';
-import { HatchFormatUtil }                                                              from '../../adapters/hatch/utils/HatchFormatUtil.ts';
-import { createSnapshotStartWriter }                                                    from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
-import type { ChildInput }                                                              from '../../domain/talos/@types/TalosFrame.ts';
-import type { Job }                                                                     from '../../domain/tracker-model/@types/Job.ts';
-import type { TicketStatus }                                                            from '../../domain/tracker-model/@types/Ticket.ts';
-import type { LoadedTicketDocumentRecord }                                              from '../../domain/tracker-model/@types/TicketDocument.ts';
-import type { BoardRefusalDetail }                                                      from '../../domain/tracker-model/BoardRefusal.ts';
-import type { WorkerProfile }                                                           from '../../lib/agent-launch/WorkerProfile.ts';
-import { REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPrimitives }             from '../../lib/git/GitWorktrees.ts';
-import { boardFixture, ticketFixture, type BoardFixture }                               from '../../testing/BoardFixtures.ts';
-import { ECHOED_CONTROL_CONTEXT }                                                       from '../../testing/EchoedControlContext.ts';
-import { fakeAgentAdapter }                                                             from '../../testing/FakeAgentAdapter.ts';
-import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS }                         from '../../testing/FixtureRecordAllocation.ts';
-import { detailsLoggerOf }                                                              from '../../testing/LoggedDetails.ts';
-import { useRecordedGit }                                                               from '../../testing/RecordedGit.ts';
-import { DOCUMENT_AGENT_SNAPSHOT_FOLDER_NAME }                                          from '../../testing/RecordedGitScenarioCalls.ts';
-import { GIT_SCENARIOS }                                                                from '../../testing/RecordedGitScenarios.ts';
-import { createScratchDirectory, removeScratchDirectory }                               from '../../testing/ScratchWorkspace.ts';
-import { documentAgentJobFixture, documentMessageFixture, ticketDocumentRecordFixture } from '../../testing/TicketDocumentFixtures.ts';
-import { testWhenGitIsRecorded }                                                        from '../../testing/ToolGuard.ts';
-import { launchSnapshotOf }                                                             from '../lifecycle/CustomsLaunchSnapshot.ts';
-import type { BoardTransaction }                                                        from '../tracker/BoardTransaction.ts';
-import { workspacePathsFor }                                                            from '../tracker/Workspace.ts';
-import type { BoardChildren }                                                           from './BoardChildren.ts';
-import { DocumentAgentSessions }                                                        from './DocumentAgentSessions.ts';
-import { jobFolderIn }                                                                  from './HephaestusFiles.ts';
-import { DOCUMENT_AGENT_SNAPSHOT_FOLDER }                                               from './PipelineAgentSessions.ts';
+import type { HephaestusLog, HephaestusLogRecord }                          from '../../adapters/@types/HephaestusLogRecord.ts';
+import { HatchFormatUtil }                                                  from '../../adapters/hatch/utils/HatchFormatUtil.ts';
+import { createSnapshotStartWriter }                                        from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
+import type { ChildInput }                                                  from '../../domain/talos/@types/TalosFrame.ts';
+import type { Job }                                                         from '../../domain/tracker-model/@types/Job.ts';
+import type { TicketStatus }                                                from '../../domain/tracker-model/@types/Ticket.ts';
+import type { BoardRefusalDetail }                                          from '../../domain/tracker-model/BoardRefusal.ts';
+import type { WorkerProfile }                                               from '../../lib/agent-launch/WorkerProfile.ts';
+import { REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPrimitives } from '../../lib/git/GitWorktrees.ts';
+import { boardWithAppliedVersions }                                         from '../../testing/AppliedPipelineBoard.ts';
+import {
+  boardFixture,
+  pipelineVersionFixture,
+  ticketFixture,
+  type BoardFixture
+} from '../../testing/BoardFixtures.ts';
+import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
+import { fakeAgentAdapter }                                     from '../../testing/FakeAgentAdapter.ts';
+import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
+import { detailsLoggerOf }                                      from '../../testing/LoggedDetails.ts';
+import { useRecordedGit }                                       from '../../testing/RecordedGit.ts';
+import { DOCUMENT_AGENT_SNAPSHOT_FOLDER_NAME }                  from '../../testing/RecordedGitScenarioCalls.ts';
+import { GIT_SCENARIOS }                                        from '../../testing/RecordedGitScenarios.ts';
+import { createScratchDirectory, removeScratchDirectory }       from '../../testing/ScratchWorkspace.ts';
+import {
+  documentAgentJobFixture,
+  DOCUMENT_FIXTURE_AT,
+  documentMessageFixture,
+  ticketDocumentsFixture,
+  type TicketDocumentsFixture
+} from '../../testing/TicketDocumentFixtures.ts';
+import { testWhenGitIsRecorded }          from '../../testing/ToolGuard.ts';
+import { launchSnapshotOf }               from '../lifecycle/CustomsLaunchSnapshot.ts';
+import type { BoardTransaction }          from '../tracker/BoardTransaction.ts';
+import { workspacePathsFor }              from '../tracker/Workspace.ts';
+import type { BoardChildren }             from './BoardChildren.ts';
+import { DocumentAgentSessions }          from './DocumentAgentSessions.ts';
+import { jobFolderIn }                    from './HephaestusFiles.ts';
+import { DOCUMENT_AGENT_SNAPSHOT_FOLDER } from './PipelineAgentSessions.ts';
 
 const AT = '2026-11-24T12:00:00.000Z';
 
@@ -74,11 +85,30 @@ interface SessionFixture extends BoardFixture {
   log:              HephaestusLog;
 }
 
-function sessionFixture(record: LoadedTicketDocumentRecord, jobs: Job[], status: TicketStatus = 'draft'): SessionFixture {
+/** A board whose spec step also delivers `diagram.html`, the ticket filed under it in the spec-then-plan route. */
+function boardWhoseSpecStepDeliversADiagram(record: TicketDocumentsFixture, jobs: Job[]): BoardFixture {
+  const version = pipelineVersionFixture();
+  version.definition.ticketPhase.route = 'spec-then-plan';
+  version.definition.ticketPhase.specApproval.enabled = false;
+  version.definition.ticketPhase.spec.delivers = [
+    { fileName: 'spec.md', expects: { kind: 'exactly-one' } }, { fileName: 'diagram.html', expects: { kind: 'exactly-one' } },
+  ];
+  const ticket = ticketFixture({
+    id: '004', status: 'draft', title: 'Show the basket total', pipelineVersion: 1
+  });
+  const { board, records, progress } = boardWithAppliedVersions([version], { tickets: [ticket], ticketDocuments: [record], jobs });
+  return {
+    board, records, tickets: [ticket], progress
+  };
+}
+
+function sessionFixture(record: TicketDocumentsFixture, jobs: Job[], status: TicketStatus = 'draft', withDiagram = false): SessionFixture {
   const rootDirectory = createScratchDirectory('document-agent-sessions');
   scratchFolders.push(rootDirectory);
   const { trackerDirectory } = workspacePathsFor(rootDirectory);
-  const fixture = boardFixture({ tickets: [ticketFixture({ id: '004', status, title: 'Show the basket total' })], ticketDocumentRecords: [record] });
+  const fixture = withDiagram
+    ? boardWhoseSpecStepDeliversADiagram(record, jobs)
+    : boardFixture({ tickets: [ticketFixture({ id: '004', status, title: 'Show the basket total' })], ticketDocuments: [record] });
   fixture.progress.jobs = jobs;
   const inputs: ChildInput[] = [];
   const children = {
@@ -106,7 +136,7 @@ function launched(fixture: SessionFixture, job: Readonly<Job>): void {
 
 const CHAT_ADAPTER = { chatLineOf: (text: string) => text };
 
-const SPEC_WITH_MESSAGES = ticketDocumentRecordFixture('004', [{
+const SPEC_WITH_MESSAGES = ticketDocumentsFixture('004', [{
   kind:     'spec',
   texts:    [SPEC_TEXT],
   messages: [
@@ -140,7 +170,7 @@ describe('the profile and the first message', () => {
   });
 
   test('a spec with no version asks for the first write, with the ticket and no head', () => {
-    const fixture = sessionFixture(ticketDocumentRecordFixture('004', []), []);
+    const fixture = sessionFixture(ticketDocumentsFixture('004', []), []);
     expect(DocumentAgentSessions.documentAgentFactsOf(fixture.board, documentAgentJobFixture('004', 'spec'))).toEqual({
       document:     'spec',
       ticket:       { id: '004', title: 'Show the basket total', body: fixture.board.tickets()[0]?.request ?? '' },
@@ -151,16 +181,23 @@ describe('the profile and the first message', () => {
   });
 
   test('an out-of-date plan asks for an update for the newer approved spec its attempt names, whose text it carries', () => {
-    const record = ticketDocumentRecordFixture('004', [
-      { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT], approvals: [{ number: 1 }, { number: 2 }] },
-      { kind: 'plan', texts: [PLAN_TEXT], approvals: [{ number: 1, onSpecText: SPEC_TEXT }] },
+    const record = ticketDocumentsFixture('004', [
+      { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT], approvals: [1, 2] },
+      {
+        kind:      'plan',
+        texts:     [PLAN_TEXT],
+        approvals: [1],
+        proposals: [{
+          proposalId: 'P1', jobId: 'J5', baseNumber: null, edits: [], summary: 'Plan', forSpecNumber: 1, state: 'applied', appliedNumber: 1, at: DOCUMENT_FIXTURE_AT
+        }],
+      },
     ]);
     const facts = DocumentAgentSessions.documentAgentFactsOf(sessionFixture(record, []).board, documentAgentJobFixture('004', 'plan', { attempt: 2 }));
     expect(facts).toMatchObject({ request: 'update', head: { versionNumber: 1, text: PLAN_TEXT }, approvedSpec: { versionNumber: 2, text: NEWER_SPEC_TEXT } });
   });
 
   test('a job of another kind has no document agent facts', () => {
-    const fixture = sessionFixture(ticketDocumentRecordFixture('004', []), []);
+    const fixture = sessionFixture(ticketDocumentsFixture('004', []), []);
     expect(DocumentAgentSessions.documentAgentFactsOf(fixture.board, documentAgentJobFixture('004', 'spec', { kind: 'build', role: 'builder' }))).toBeNull();
   });
 });
@@ -175,7 +212,7 @@ describe('the messages', () => {
     DocumentAgentSessions.deliverWhenIdle(fixture.board, [{ jobId: 'J9', instance: 1, results: 1 }], fixture.trackerDirectory, [], AT);
     await DocumentAgentSessions.sendDeliveries(fixture.children, fixture.trackerDirectory, fixture.board, CHAT_ADAPTER, fixture.log);
 
-    const messages = fixture.board.ticketDocuments().documentOf('004', 'spec')?.messages ?? [];
+    const messages = fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.messages ?? [];
     expect(messages.map((message) => [message.messageId, message.state, message.deliveryNumber, message.agentTurn]))
       .toEqual([['M1', 'withdrawn', undefined, undefined], ['M2', 'sent', 1, 2], ['M3', 'queued', undefined, undefined]]);
     expect(fixture.sentLines()).toHaveLength(1);
@@ -217,7 +254,7 @@ describe('the messages', () => {
 
   test('an idle agent with nothing queued has its input closed, then waits for its next message', () => {
     const job     = documentAgentJobFixture('004', 'spec');
-    const fixture = sessionFixture(ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [job]);
+    const fixture = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [job]);
     launched(fixture, job);
 
     DocumentAgentSessions.deliverWhenIdle(fixture.board, [{ jobId: 'J9', instance: 1, results: 1 }], fixture.trackerDirectory, [], AT);
@@ -228,7 +265,7 @@ describe('the messages', () => {
   });
 
   test('an agent whose document is approved with no edit open ends closed, waiting or once its session ended', () => {
-    const approved = ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT], approvals: [{ number: 1 }] }]);
+    const approved = ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT], approvals: [1] }]);
     const waiting  = sessionFixture(approved, [documentAgentJobFixture('004', 'spec', { state: 'awaiting-answer' })]);
     DocumentAgentSessions.deliverWhenIdle(waiting.board, [], waiting.trackerDirectory, [], AT);
     expect(waiting.board.jobs()).toEqual([]);
@@ -346,7 +383,7 @@ function untouchedSnapshotFor(fixture: SessionFixture): void {
 describe('a turn end whose snapshot Customs finds untouched', () => {
   testWhenGitIsRecorded('applies the turn\'s requests', () => {
     const job     = documentAgentJobFixture('004', 'spec');
-    const fixture = sessionFixture(ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT.replace('1. The', 'A1. The')] }]), [job]);
+    const fixture = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT.replace('1. The', 'A1. The')] }]), [job]);
     const repositoryDirectory = fixture.rootDirectory;
     untouchedSnapshotFor(fixture);
     const reading = HatchFormatUtil.requestReadingOf(JSON.stringify(HatchFormatUtil.requestOf('R1', { kind: 'ticket-document-agent-ready' })));
@@ -355,8 +392,42 @@ describe('a turn end whose snapshot Customs finds untouched', () => {
     const replies = DocumentAgentSessions.verifyTurnEnds(transactionOf(fixture), turnEndContextOf(fixture, repositoryDirectory), ['J9'], [request], ECHOED_CONTROL_CONTEXT);
 
     expect(replies.map((reply) => reply.reply.outcome)).toEqual(['done']);
-    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.readyAtNumber).toBe(1);
+    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.readyAtNumber).toBe(1);
     expect(fixture.board.incidents()).toEqual([]);
+    expect(fixture.board.jobById('J9')?.state).toBe('running');
+  });
+});
+
+describe('a turn end whose snapshot Customs finds untouched, at the agent\'s ready', () => {
+  testWhenGitIsRecorded('V21 refuses the ready and ends the job as a failed run while a file of its step is missing', () => {
+    const job     = documentAgentJobFixture('004', 'spec');
+    const fixture = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT.replace('1. The', 'A1. The')] }]), [job], 'draft', true);
+    const repositoryDirectory = fixture.rootDirectory;
+    untouchedSnapshotFor(fixture);
+    const reading = HatchFormatUtil.requestReadingOf(JSON.stringify(HatchFormatUtil.requestOf('R1', { kind: 'ticket-document-agent-ready' })));
+
+    const request = { jobId: 'J9', requestId: 'R1', reading };
+    const replies = DocumentAgentSessions.verifyTurnEnds(transactionOf(fixture), turnEndContextOf(fixture, repositoryDirectory), ['J9'], [request], ECHOED_CONTROL_CONTEXT);
+
+    expect(replies.map((reply) => reply.reply.outcome)).toEqual(['refused']);
+    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.readyAtNumber).toBeUndefined();
+    expect(fixture.board.jobById('J9')).toBeUndefined();
+  });
+
+  testWhenGitIsRecorded('a held ticket refuses the ready as held and keeps the job running, since its record cannot be judged', () => {
+    const job     = documentAgentJobFixture('004', 'spec');
+    const record  = ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT.replace('1. The', 'A1. The')] }]);
+    const held    = { ...record, ticketRecordReading: { verdict: 'damaged', problem: { code: 'seal-differs' } } } as const;
+    const fixture = sessionFixture(held, [job], 'draft', true);
+    const repositoryDirectory = fixture.rootDirectory;
+    untouchedSnapshotFor(fixture);
+    const reading = HatchFormatUtil.requestReadingOf(JSON.stringify(HatchFormatUtil.requestOf('R1', { kind: 'ticket-document-agent-ready' })));
+
+    const request = { jobId: 'J9', requestId: 'R1', reading };
+    const replies = DocumentAgentSessions.verifyTurnEnds(transactionOf(fixture), turnEndContextOf(fixture, repositoryDirectory), ['J9'], [request], ECHOED_CONTROL_CONTEXT);
+
+    expect(replies.map((reply) => reply.reply.outcome)).toEqual(['refused']);
+    expect(JSON.stringify(replies[0]?.reply)).toContain('ticket-record-unusable');
     expect(fixture.board.jobById('J9')?.state).toBe('running');
   });
 });
@@ -364,7 +435,7 @@ describe('a turn end whose snapshot Customs finds untouched', () => {
 describe('a turn end whose snapshot start cannot be read', () => {
   test('opens the unreadable file\'s incident on the job, once, answers no request, and keeps the job running', () => {
     const job     = documentAgentJobFixture('004', 'spec');
-    const fixture = sessionFixture(ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [job]);
+    const fixture = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [job]);
     const jobFolder = jobFolderIn(fixture.trackerDirectory, 'J9');
     mkdirSync(jobFolder, { recursive: true });
     writeFileSync(join(jobFolder, 'document-agent-start.json'), 'not JSON');
@@ -386,7 +457,7 @@ describe('a turn end whose snapshot start cannot be read', () => {
 describe('a stopping agent whose session ended', () => {
   testWhenGitIsRecorded('settles only after its last turn\'s requests applied: a proposal on its approved spec keeps it waiting', () => {
     const job     = documentAgentJobFixture('004', 'spec', { state: 'stopping' });
-    const fixture = sessionFixture(ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT], approvals: [{ number: 1 }] }]), [job]);
+    const fixture = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT], approvals: [1] }]), [job]);
     untouchedSnapshotFor(fixture);
     const proposal = {
       kind:        'ticket-document-agent-propose',
@@ -402,7 +473,7 @@ describe('a stopping agent whose session ended', () => {
     DocumentAgentSessions.settleEndedSessions(fixture.board, fixture.trackerDirectory, ['J9'], AT);
 
     expect(replies.map((reply) => reply.reply.outcome)).toEqual(['done']);
-    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.proposals.map((open) => open.state)).toEqual(['proposed']);
+    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.proposals.map((open) => open.state)).toEqual(['proposed']);
     expect(fixture.board.jobById('J9')?.state).toBe('awaiting-answer');
   });
 });
@@ -410,7 +481,7 @@ describe('a stopping agent whose session ended', () => {
 describe('a turn end whose snapshot fails Customs', () => {
   test('refuses the turn\'s requests, logs it, opens one incident on the ticket and ends the job failed', () => {
     const job     = documentAgentJobFixture('004', 'spec');
-    const fixture = sessionFixture(ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [job]);
+    const fixture = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [job]);
     const change = transactionOf(fixture);
     mkdirSync(jobFolderIn(fixture.trackerDirectory, 'J9'), { recursive: true });
     const reading = HatchFormatUtil.requestReadingOf(JSON.stringify(HatchFormatUtil.requestOf('R1', { kind: 'ticket-document-agent-ready' })));
@@ -450,7 +521,7 @@ describe('a document\'s snapshot', () => {
 
   test('is removed once no agent of the document holds it, a waiting one included, and again after a later agent held it', () => {
     const waiting  = documentAgentJobFixture('004', 'spec', { state: 'awaiting-answer' });
-    const fixture  = sessionFixture(ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [waiting]);
+    const fixture  = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [waiting]);
     const context  = { workspace: workspacePathsFor(fixture.rootDirectory), worktreesRoot: join(fixture.rootDirectory, 'worktrees') };
     const snapshot = join(context.worktreesRoot, DOCUMENT_AGENT_SNAPSHOT_FOLDER, '004-spec');
     const removed: string[] = [];
@@ -479,7 +550,7 @@ describe('a document\'s snapshot', () => {
   test('is the document\'s own: the spec\'s and the plan\'s agents of one ticket read two, and one goes while the other is held', () => {
     const specAgent = documentAgentJobFixture('004', 'spec', { state: 'awaiting-answer' });
     const planAgent = documentAgentJobFixture('004', 'plan', { id: 'J10' });
-    const fixture   = sessionFixture(ticketDocumentRecordFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [specAgent, planAgent]);
+    const fixture   = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [specAgent, planAgent]);
     const context   = { workspace: workspacePathsFor(fixture.rootDirectory), worktreesRoot: join(fixture.rootDirectory, 'worktrees') };
     const specSnapshot = DocumentAgentSessions.snapshotDirectoryOf(context.worktreesRoot, specAgent);
     const planSnapshot = DocumentAgentSessions.snapshotDirectoryOf(context.worktreesRoot, planAgent);

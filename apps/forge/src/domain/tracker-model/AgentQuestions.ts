@@ -3,26 +3,27 @@
  * the job's way back once answered, a question outliving its job held on its ticket, and an escalation carrying exactly the agent's words.
  * An answer is kept in the log alone: nothing is written into the ticket.
  */
-import type { DecisionAnswered } from './@types/BoardChanges.ts';
+import type { CommentAnchor, DocumentAnswer } from './@types/ArtifactSession.ts';
+import type { DecisionAnswered }              from './@types/BoardChanges.ts';
 import type {
   Decision,
   DecisionAnswer,
   DecisionAnswerForm,
   DecisionQuestion
 } from './@types/Decision.ts';
-import type { Incident }                                          from './@types/Incident.ts';
-import type { Job, JobOutcome }                                   from './@types/Job.ts';
-import type { LogRecord }                                         from './@types/LogRecord.ts';
-import type { CommentAnchor, DocumentAnswer, TicketDocumentKind } from './@types/TicketDocument.ts';
-import type { BoardRecords }                                      from './BoardRecords.ts';
-import { BoardRefusal }                                           from './BoardRefusal.ts';
-import type { Decisions }                                         from './Decisions.ts';
-import type { IncidentEscalation }                                from './Incidents.ts';
-import type { Jobs }                                              from './Jobs.ts';
-import type { TicketDocuments }                                   from './TicketDocuments.ts';
-import type { TicketSettings }                                    from './TicketSettings.ts';
-import { AWAITING_ANSWER_HOLD_PREFIX, QUESTIONS_FACT }            from './constants/DecisionAndIncidentVocabulary.ts';
-import { OptionConsequencesUtil }                                 from './utils/OptionConsequencesUtil.ts';
+import type { TicketDocumentKind }                     from './@types/EditedDocument.ts';
+import type { Incident }                               from './@types/Incident.ts';
+import type { Job, JobOutcome }                        from './@types/Job.ts';
+import type { LogRecord }                              from './@types/LogRecord.ts';
+import type { BoardRecords }                           from './BoardRecords.ts';
+import { BoardRefusal }                                from './BoardRefusal.ts';
+import type { Decisions }                              from './Decisions.ts';
+import type { IncidentEscalation }                     from './Incidents.ts';
+import type { Jobs }                                   from './Jobs.ts';
+import type { TicketDocuments }                        from './TicketDocuments.ts';
+import type { TicketSettings }                         from './TicketSettings.ts';
+import { AWAITING_ANSWER_HOLD_PREFIX, QUESTIONS_FACT } from './constants/DecisionAndIncidentVocabulary.ts';
+import { OptionConsequencesUtil }                      from './utils/OptionConsequencesUtil.ts';
 
 const FIRST_OPTION_LETTER_CODE = 'a'.charCodeAt(0);
 const MULTI_SELECT_SEPARATOR   = ', ';

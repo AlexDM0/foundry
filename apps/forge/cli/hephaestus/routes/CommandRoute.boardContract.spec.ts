@@ -14,13 +14,17 @@ import type { ForgeBoardCommand, ForgeTicketDocumentCommand } from 'forge-contra
 import type { ForgePipelineRecordCommand }                    from 'forge-contracts/PipelineRecordDocuments';
 
 import type { PipelineSetup }                                                  from '../../../src/domain/tracker-model/@types/PipelineSetup.ts';
+import { PipelineUtil }                                                        from '../../../src/domain/tracker-model/utils/PipelineUtil.ts';
+import { installedArtifactStoragesFor }                                        from '../../../src/services/artifact-storage/InstalledArtifactStorages.ts';
 import { localStoreLayoutOf }                                                  from '../../../src/services/tracker/LocalStoreLayout.ts';
-import { listTicketDocuments }                                                 from '../../../src/services/tracker/TicketDocumentStore.ts';
+import { ticketArtifactsOfContents }                                           from '../../../src/services/tracker/TrackerPipeline.ts';
+import { requireTracker }                                                      from '../../../src/services/tracker/TrackerReader.ts';
 import { requireWorkspace }                                                    from '../../../src/services/tracker/Workspace.ts';
 import { BOARD_COMMAND_CONTRACT_KINDS, CONTROL_CONTRACT_KINDS }                from '../../../src/shared/constants/HephaestusApiContracts.ts';
 import { fakeAgentAdapter }                                                    from '../../../src/testing/FakeAgentAdapter.ts';
 import { useRecordedGit }                                                      from '../../../src/testing/RecordedGit.ts';
 import { removeScratchDirectory }                                              from '../../../src/testing/ScratchWorkspace.ts';
+import { pipelineVersionOf, writePipelineVersion }                             from '../../../src/testing/StoredPipelineRecords.ts';
 import { describeWhenGitIsRecorded }                                           from '../../../src/testing/ToolGuard.ts';
 import { boardStoreIn }                                                        from '../../BoardStoreOf.ts';
 import { createArgumentParser }                                                from '../../arguments/ArgumentParser.ts';
@@ -212,7 +216,7 @@ describeWhenGitIsRecorded('the board commands of the contract', () => {
     expect(progressText()).toBe(progressBefore);
   });
 
-  test('a save on a ticket with no documents record answers 409 and writes nothing; once its record is open, the save answers 200', async () => {
+  test('a save on a ticket outside the spec-then-plan route answers 409 and writes nothing; on a draft of that route it opens its documents and answers 200', async () => {
     const filed = await answerOf({
       kind: 'ticket-add', title: 'Example ticket', type: 'ticket', dependsOn: [], epics: [], network: [], introducedBy: null, foundInReview: null, bodyText: null
     });
@@ -229,16 +233,15 @@ describeWhenGitIsRecorded('the board commands of the contract', () => {
       },
     });
     expect(progressText()).toBe(progressBefore);
-    const request = routeRequest();
-    const ticketId = request.boardStore.reads.listTickets().tickets[0]?.frontmatter.id ?? '';
-    await request.boardStore.transactions.transact({
-      at:     FROZEN_NOW.toISOString(),
-      mutate: (transaction) => transaction.board.ticketDocuments().open(ticketId, FROZEN_NOW.toISOString()),
+    const workspace = requireWorkspace(repositoryDirectory);
+    writePipelineVersion(workspace, pipelineVersionOf({ ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' }));
+    await answerOf({
+      kind: 'ticket-add', title: 'Example spec ticket', type: 'ticket', dependsOn: [], epics: [], network: [], introducedBy: null, foundInReview: null, bodyText: null
     });
 
-    expect(await answerOf(save)).toEqual({ status: 200, body: { controlVersion: 3, outcome: 'done', result: expect.anything() } });
-    const [stored] = listTicketDocuments(requireWorkspace(repositoryDirectory)).records;
-    expect(stored?.record.documents.find((document) => document.kind === 'spec')?.versions.map((version) => version.number)).toEqual([1]);
-    expect(Object.values(stored?.textOfContentHash ?? {})).toEqual([SPEC_TEXT]);
+    expect(await answerOf({ ...save, ticketReference: '2' })).toEqual({ status: 200, body: { controlVersion: 3, outcome: 'done', result: expect.anything() } });
+    const contents = requireTracker(workspace);
+    const stored = await ticketArtifactsOfContents(installedArtifactStoragesFor(workspace), contents).readArtifact({ ticketNumber: '002', fileName: 'spec.md' });
+    expect(stored.verdict === 'read' ? new TextDecoder().decode(stored.content) : stored.verdict).toBe(SPEC_TEXT);
   });
 });

@@ -1,10 +1,10 @@
 import type { Ticket, TicketPriority } from '../../domain/tracker-model/@types/Ticket.ts';
 import { TicketDefaultsUtil }          from '../../domain/tracker-model/utils/TicketDefaultsUtil.ts';
 
-type TicketDocument = Ticket['frontmatter'] & { priority: TicketPriority; epics: string[] };
+type TicketAsJson = Ticket['frontmatter'] & { priority: TicketPriority; epics: string[] };
 
 /** The priority and epics are spelled out even where the file leaves them out, so a script never has to know what an absent key means. */
-function ticketDocumentOf(ticket: Ticket): TicketDocument {
+function ticketDocumentOf(ticket: Ticket): TicketAsJson {
   return {
     ...ticket.frontmatter,
     priority: TicketDefaultsUtil.ticketPriorityOf(ticket.frontmatter),

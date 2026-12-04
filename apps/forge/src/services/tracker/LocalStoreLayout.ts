@@ -25,8 +25,10 @@ export interface LocalStoreLayout {
   draftRecordsFolder:            string;
   /** Where the format before the ticket states kept a committed ticket's content; only read to refuse such a board. */
   olderCommittedContentFolder:   string;
-  /** One folder per ticket in the spec-then-plan route: `record.json` and one `<hash>.md` per version, each written before the record names it. */
-  ticketDocumentRecordsFolder:   string;
+  /** Where the format before the session records kept a ticket's spec and plan; only read to refuse such a board. */
+  olderTicketDocumentsFolder:    string;
+  /** One `<number>.json` per ticket whose documents are opened: the edit session of each of its files. */
+  artifactSessionRecordsFolder:  string;
   storeLockFolder:               string;
   holdJournalPath:               string;
 }
@@ -47,7 +49,8 @@ function localStoreLayoutIn(trackerDirectory: string): LocalStoreLayout {
     epicRecordsFolder:             join(trackerDirectory, LOCAL_STORE_FILES.EPICS_DIRECTORY_NAME),
     draftRecordsFolder:            join(trackerDirectory, LOCAL_STORE_FILES.DRAFTS_DIRECTORY_NAME),
     olderCommittedContentFolder:   join(trackerDirectory, LOCAL_STORE_FILES.OLDER_COMMITTED_CONTENT_DIRECTORY_NAME),
-    ticketDocumentRecordsFolder:   join(trackerDirectory, LOCAL_STORE_FILES.TICKET_DOCUMENTS_DIRECTORY_NAME),
+    olderTicketDocumentsFolder:    join(trackerDirectory, LOCAL_STORE_FILES.OLDER_TICKET_DOCUMENTS_DIRECTORY_NAME),
+    artifactSessionRecordsFolder:  join(trackerDirectory, LOCAL_STORE_FILES.ARTIFACT_SESSIONS_DIRECTORY_NAME),
     storeLockFolder:               join(trackerDirectory, LOCAL_STORE_FILES.LOCK_DIRECTORY_NAME),
     holdJournalPath:               join(trackerDirectory, LOCAL_STORE_FILES.HOLD_JOURNAL_FILE_NAME),
   };

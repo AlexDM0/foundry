@@ -215,6 +215,11 @@
     "sentence": "{file}, line 1: fields.line is {}, which is not one of gate, install"
   },
   {
+    "case": "the made-from field madeFrom of artifact-handed-over holds an empty object",
+    "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"artifact-handed-over\",\"ticketId\":\"004\",\"fields\":{\"jobId\":\"J4\",\"runIdentity\":\"J4/1\",\"rowId\":\"spec\",\"stored\":[\"spec.md\"],\"withdrawn\":[],\"madeFrom\":{}}}\n",
+    "sentence": "{file}, line 1: fields.madeFrom.files is not a list"
+  },
+  {
     "case": "the network-domains field domains of ticket-network-set holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"ticket-network-set\",\"ticketId\":\"003\",\"fields\":{\"domains\":{}}}\n",
     "sentence": "{file}, line 1: fields.domains is not a list of domains"

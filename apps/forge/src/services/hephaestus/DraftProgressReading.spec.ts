@@ -5,14 +5,14 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Decision }                                        from '../../domain/tracker-model/@types/Decision.ts';
-import { PipelineUtil }                                         from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import type { PageTicket }                                      from '../../shared/@types/PagePayload.ts';
-import { attentionEntriesOf }                                   from '../../shared/monitor/AttentionEntries.ts';
-import { appliedPipelineOf }                                    from '../../testing/PipelineRecordsOfPipeline.ts';
-import { documentAgentJobFixture, ticketDocumentRecordFixture } from '../../testing/TicketDocumentFixtures.ts';
-import type { BoardState }                                      from './BoardState.ts';
-import { DraftProgressReading, type DraftReadingBoard }         from './DraftProgressReading.ts';
+import type { Decision }                                   from '../../domain/tracker-model/@types/Decision.ts';
+import { PipelineUtil }                                    from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import type { PageTicket }                                 from '../../shared/@types/PagePayload.ts';
+import { attentionEntriesOf }                              from '../../shared/monitor/AttentionEntries.ts';
+import { appliedPipelineOf }                               from '../../testing/PipelineRecordsOfPipeline.ts';
+import { documentAgentJobFixture, editedDocumentsFixture } from '../../testing/TicketDocumentFixtures.ts';
+import type { BoardState }                                 from './BoardState.ts';
+import { DraftProgressReading, type DraftReadingBoard }    from './DraftProgressReading.ts';
 
 const DRAFT_TICKET = {
   id: '012', title: 'Example draft', status: 'draft', updated: '2026-11-25T08:00:00.000Z', filed: '2026-11-25T08:00:00.000Z'
@@ -43,10 +43,10 @@ function stateWith(decisions: readonly Decision[]): BoardState {
 }
 
 function boardOn(route: 'spec-then-plan' | 'one-ticket'): DraftReadingBoard {
-  const record = ticketDocumentRecordFixture('012', [{ kind: 'spec', texts: ['# Basket\n'] }]);
+  const documents = editedDocumentsFixture('012', [{ kind: 'spec', texts: ['# Basket\n'] }]);
   return {
-    pipelineOfTicket:       () => appliedPipelineOf({ ...PipelineUtil.minimalPipelineOf(), ticketWriting: route }),
-    ticketDocumentRecordOf: () => record,
+    pipelineOfTicket:  () => appliedPipelineOf({ ...PipelineUtil.minimalPipelineOf(), ticketWriting: route }),
+    editedDocumentsOf: () => documents,
   } as unknown as DraftReadingBoard;
 }
 

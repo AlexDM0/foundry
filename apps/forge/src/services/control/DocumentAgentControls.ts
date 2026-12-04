@@ -2,14 +2,16 @@
  * The moves on a ticket document's agent: the agent's own proposal, ready, effect reading and question through its Hatch, each refused
  * unless its job is the live agent of that ticket document, and User's effect reading of a version and stop of the agent's running turn.
  */
+import type { DocumentProposal, LineEdit, LineRange }                                  from '../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { DecisionOpened }                                                         from '../../domain/tracker-model/@types/BoardChanges.ts';
 import type { DecisionQuestionOption }                                                 from '../../domain/tracker-model/@types/Decision.ts';
 import type { LiveDocumentAgent }                                                      from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                                              from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { DocumentProposal, LineEdit, LineRange }                                  from '../../domain/tracker-model/@types/TicketDocument.ts';
+import type { MadeFrom }                                                               from '../../domain/tracker-model/@types/MadeFrom.ts';
 import type { ProposalSubmission }                                                     from '../../domain/tracker-model/TicketDocuments.ts';
 import { CommentAnchorUtil }                                                           from '../../domain/tracker-model/utils/CommentAnchorUtil.ts';
 import { DocumentAgentJobUtil }                                                        from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
+import { EditedDocumentUtil }                                                          from '../../domain/tracker-model/utils/EditedDocumentUtil.ts';
 import { OptionConsequencesUtil }                                                      from '../../domain/tracker-model/utils/OptionConsequencesUtil.ts';
 import type { ControlCommandKind, ControlCommandOf, DocumentQuestionOptionSubmission } from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                                                         from '../../shared/@types/ControlContext.ts';
@@ -78,22 +80,48 @@ function forSpecNumberOf(agent: LiveDocumentAgent): number | null {
   return agent.document === 'plan' ? agent.job.attempt : null;
 }
 
+/** What the agent's run read: the main line at its snapshot and, for a plan, the spec version it was given. */
+function madeFromOf(change: BoardTransaction, agent: LiveDocumentAgent, mainCommit: string): MadeFrom {
+  const forSpecNumber = forSpecNumberOf(agent);
+  const spec = forSpecNumber === null ? null : change.board.ticketDocuments().documentOf(agent.ticketId, 'spec');
+  const specVersion = spec?.versions.find((version) => version.number === forSpecNumber);
+  return { files: spec === null || specVersion === undefined ? [] : [{ fileName: spec.fileName, version: specVersion.contentHash }], mainCommit };
+}
+
+/** Each version the move wrote is the run's hand-over of its document, logged with what the run made it from. */
+function loggedHandOverOf(change: BoardTransaction, agent: LiveDocumentAgent, headBefore: number | null, mainCommit: string): readonly LogRecord[] {
+  const document = change.board.ticketDocuments().documentOf(agent.ticketId, agent.document);
+  if (document === null || (document.versions.at(-1)?.number ?? null) === headBefore) return [];
+  return [change.board.logArtifactHandOver(agent.ticketId, {
+    jobId:       agent.job.id,
+    runIdentity: `${agent.job.id}/${agent.job.childInstance}`,
+    rowId:       EditedDocumentUtil.ROW_OF_DOCUMENT[agent.document],
+    stored:      [document.fileName],
+    withdrawn:   [],
+    madeFrom:    madeFromOf(change, agent, mainCommit),
+  }, change.at)];
+}
+
+function headNumberOf(change: BoardTransaction, agent: LiveDocumentAgent): number | null {
+  return change.board.ticketDocuments().documentOf(agent.ticketId, agent.document)?.versions.at(-1)?.number ?? null;
+}
+
 function propose(command: ControlCommandOf<'ticket-document-agent-propose'>, change: BoardTransaction): { proposal: Readonly<DocumentProposal>; logged: readonly LogRecord[] } {
   const agent      = change.board.liveDocumentAgentOf(command.jobId);
   const submission = submissionOf(command, forSpecNumberOf(agent));
   const commit     = stampedCommitOf(agent, command.constitutionCommit);
   const judges     = ticketDocumentMoveJudgesOf(agent.document);
-  const { proposal, logged } = change.board.ticketDocuments().propose(agent.ticketId, agent.document, agent.job.id, submission, commit, judges, change.at);
-  return { proposal, logged };
+  const headBefore = headNumberOf(change, agent);
+  const { proposal, logged } = change.board.ticketDocuments().propose(agent.ticketId, agent.document, agent.job.id, submission, judges, change.at);
+  return { proposal, logged: [...logged, ...loggedHandOverOf(change, agent, headBefore, commit)] };
 }
 
 function markReady(command: ControlCommandOf<'ticket-document-agent-ready'>, change: BoardTransaction): { jobId: string; logged: readonly LogRecord[] } {
   const agent  = change.board.liveDocumentAgentOf(command.jobId);
   const commit = stampedCommitOf(agent, command.constitutionCommit);
-  const { logged } = change.board.ticketDocuments().markReady(
-    agent.ticketId, agent.document, commit, ticketDocumentMoveJudgesOf(agent.document), change.at, forSpecNumberOf(agent)
-  );
-  return { jobId: agent.job.id, logged };
+  const headBefore = headNumberOf(change, agent);
+  const { logged } = change.board.ticketDocuments().markReady(agent.ticketId, agent.document, ticketDocumentMoveJudgesOf(agent.document), change.at);
+  return { jobId: agent.job.id, logged: [...logged, ...loggedHandOverOf(change, agent, headBefore, commit)] };
 }
 
 function isFilledText(value: unknown): value is string {

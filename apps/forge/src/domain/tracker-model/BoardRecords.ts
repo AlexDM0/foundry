@@ -2,34 +2,43 @@
  * The rows and tickets one Board changes in place, the logger it logs through and which tickets it changed, with the lookups and row
  * filings every rule module of the Board shares.
  */
-import type { Decision }                                                                   from './@types/Decision.ts';
-import type { Draft }                                                                      from './@types/Draft.ts';
-import type { Epic }                                                                       from './@types/Epic.ts';
-import type { GateProfilesReading }                                                        from './@types/GateProfile.ts';
-import type { Incident }                                                                   from './@types/Incident.ts';
-import type { Job }                                                                        from './@types/Job.ts';
-import type { LogRecord }                                                                  from './@types/LogRecord.ts';
-import { type AppliedPipeline, BOARD_SETTINGS_FORMAT_VERSION, type PipelineVersionRecord } from './@types/Pipeline.ts';
-import type { PipelineRecordWrites, StoredPipelineRecords }                                from './@types/PipelineRecordReadings.ts';
-import type { ConstitutionSourcesReading, PipelineSetupReading }                           from './@types/PipelineSetup.ts';
-import type { Task, TaskStatus }                                                           from './@types/Task.ts';
-import type { Ticket, TicketStatus }                                                       from './@types/Ticket.ts';
-import type { ArtifactStepStandingKind, QueuedArtifactVersion, QueuedArtifactWrites }      from './@types/TicketArtifact.ts';
-import type { LoadedTicketDocumentRecord }                                                 from './@types/TicketDocument.ts';
-import type { TicketRecord, TicketRecordEntry, TicketRecordReading }                       from './@types/TicketRecord.ts';
-import type { TicketLine }                                                                 from './@types/Track.ts';
-import type { TrackerProgress }                                                            from './@types/TrackerProgress.ts';
-import { BoardRefusal }                                                                    from './BoardRefusal.ts';
-import type { Logger }                                                                     from './Logger.ts';
-import { REQUEST_ID_FACT }                                                                 from './constants/DecisionAndIncidentVocabulary.ts';
-import { SETTLED_TICKET_STATUSES }                                                         from './constants/Statuses.ts';
-import { AppliedPipelineUtil }                                                             from './utils/AppliedPipelineUtil.ts';
-import type { TaskFiling }                                                                 from './utils/TaskRecordUtil.ts';
-import { TaskRecordUtil }                                                                  from './utils/TaskRecordUtil.ts';
-import { TicketChartUtil }                                                                 from './utils/TicketChartUtil.ts';
-import type { DependencyStanding }                                                         from './utils/TicketDependencyUtil.ts';
-import { TicketIdUtil }                                                                    from './utils/TicketIdUtil.ts';
-import { TicketLineUtil }                                                                  from './utils/TicketLineUtil.ts';
+import type { ArtifactSessionRecord }                from './@types/ArtifactSession.ts';
+import type { Decision }                             from './@types/Decision.ts';
+import type { Draft }                                from './@types/Draft.ts';
+import type { DocumentTextReading, EditedDocuments } from './@types/EditedDocument.ts';
+import type { Epic }                                 from './@types/Epic.ts';
+import type { GateProfilesReading }                  from './@types/GateProfile.ts';
+import type { Incident }                             from './@types/Incident.ts';
+import type { Job }                                  from './@types/Job.ts';
+import type { LogRecord }                            from './@types/LogRecord.ts';
+import {
+  type AppliedPipeline,
+  BOARD_SETTINGS_FORMAT_VERSION,
+  type PipelineVersionRecord,
+  type TicketPhase
+} from './@types/Pipeline.ts';
+import type { PipelineRecordWrites, StoredPipelineRecords }                           from './@types/PipelineRecordReadings.ts';
+import type { ConstitutionSourcesReading, PipelineSetupReading }                      from './@types/PipelineSetup.ts';
+import type { Task, TaskStatus }                                                      from './@types/Task.ts';
+import type { Ticket, TicketStatus }                                                  from './@types/Ticket.ts';
+import type { ArtifactStepStandingKind, QueuedArtifactVersion, QueuedArtifactWrites } from './@types/TicketArtifact.ts';
+import type { TicketRecord, TicketRecordEntry, TicketRecordReading }                  from './@types/TicketRecord.ts';
+import type { TicketLine }                                                            from './@types/Track.ts';
+import type { TrackerProgress }                                                       from './@types/TrackerProgress.ts';
+import { BoardRefusal }                                                               from './BoardRefusal.ts';
+import type { Logger }                                                                from './Logger.ts';
+import { REQUEST_ID_FACT }                                                            from './constants/DecisionAndIncidentVocabulary.ts';
+import { SETTLED_TICKET_STATUSES }                                                    from './constants/Statuses.ts';
+import { AppliedPipelineUtil }                                                        from './utils/AppliedPipelineUtil.ts';
+import { ArtifactStepUtil }                                                           from './utils/ArtifactStepUtil.ts';
+import { EditedDocumentUtil }                                                         from './utils/EditedDocumentUtil.ts';
+import { PipelineDefinitionUtil }                                                     from './utils/PipelineDefinitionUtil.ts';
+import type { TaskFiling }                                                            from './utils/TaskRecordUtil.ts';
+import { TaskRecordUtil }                                                             from './utils/TaskRecordUtil.ts';
+import { TicketChartUtil }                                                            from './utils/TicketChartUtil.ts';
+import type { DependencyStanding }                                                    from './utils/TicketDependencyUtil.ts';
+import { TicketIdUtil }                                                               from './utils/TicketIdUtil.ts';
+import { TicketLineUtil }                                                             from './utils/TicketLineUtil.ts';
 
 export type QuestionRequestStanding =
   | { standing: 'answered' }
@@ -77,8 +86,16 @@ export class BoardRecords {
 
   readonly removedDraftRecords: Draft[] = [];
 
-  /** Opened or changed ticket documents records, in the order each was first changed, once each. */
-  readonly changedTicketDocumentRecords: LoadedTicketDocumentRecord[] = [];
+  /** Opened or changed session records, in the order each was first changed, once each. */
+  readonly changedArtifactSessionRecords: ArtifactSessionRecord[] = [];
+
+  /**
+   * The text of each version of the documents a change may judge, by ticket and content hash, read before the Board opened, with each
+   * version this change made; a ticket whose texts could not all be read is in `ticketIdsWithUnreadableDocumentTexts`.
+   */
+  readonly documentTexts = new Map<string, Record<string, string>>();
+
+  readonly ticketIdsWithUnreadableDocumentTexts = new Set<string>();
 
   /** What this invocation logged, in order, after `storedLogRecords`: the readiness order reads both. */
   readonly loggedRecords: LogRecord[] = [];
@@ -116,10 +133,10 @@ export class BoardRecords {
     public gateProfilesReading: GateProfilesReading,
     /** A malformed file shows no source tags, and only an Apply writes over it. */
     public constitutionSourcesReading: ConstitutionSourcesReading,
-    /** One per ticket in the spec-then-plan route, each with the text of every version it names. */
-    readonly ticketDocumentRecords: LoadedTicketDocumentRecord[],
-    /** The tickets whose documents record could not be read, which no record above stands for. */
-    readonly unreadableTicketDocumentIds: readonly string[] = [],
+    /** One per ticket whose documents are opened to their agents. */
+    readonly artifactSessionRecords: ArtifactSessionRecord[],
+    /** The tickets whose session record could not be read, which no record above stands for. */
+    readonly unreadableArtifactSessionIds: readonly string[] = [],
     /** The applied versions, the one draft and the board settings as the store read them. */
     readonly pipelineRecords: StoredPipelineRecords = noStoredPipelineRecords(),
   ) {}
@@ -170,6 +187,17 @@ export class BoardRecords {
       if (!queued.versions.some((candidate) => candidate.fileName === version.fileName && candidate.version === version.version)) queued.versions.push(version);
     }
     queued.entries.push(...entries);
+    this.holdQueuedOwnDocumentTexts(ticketId, versions);
+  }
+
+  /** The ticket's text is its own document's newest version, so a version this change queued is held as the storage will read it back. */
+  private holdQueuedOwnDocumentTexts(ticketId: string, versions: readonly QueuedArtifactVersion[]): void {
+    if (versions.length === 0) return;
+    const ownName = this.ownDocumentNameOf(ticketId);
+    const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+    for (const version of versions) {
+      if (version.fileName === ownName) this.holdDocumentText(ticketId, version.version, decoder.decode(version.content));
+    }
   }
 
   /** Everything this change queued for the storage port, in the order it was queued; only `clear --all` removes a ticket, through the store. */
@@ -194,17 +222,114 @@ export class BoardRecords {
     if (!this.changedDraftRecords.includes(draft)) this.changedDraftRecords.push(draft);
   }
 
-  markTicketDocumentsChanged(loadedRecord: LoadedTicketDocumentRecord): void {
-    if (!this.changedTicketDocumentRecords.includes(loadedRecord)) this.changedTicketDocumentRecords.push(loadedRecord);
+  markArtifactSessionChanged(ticketId: string): void {
+    const sessionRecord = this.artifactSessionRecordOf(ticketId);
+    if (sessionRecord !== undefined && !this.changedArtifactSessionRecords.includes(sessionRecord)) this.changedArtifactSessionRecords.push(sessionRecord);
   }
 
-  /** A ticket with an unreadable documents record is judged by no body: its documents exist, though they cannot be read. */
+  /** Opens a ticket's session record, to be written by this change's hold. */
+  openArtifactSessionRecord(sessionRecord: ArtifactSessionRecord): ArtifactSessionRecord {
+    this.artifactSessionRecords.push(sessionRecord);
+    this.changedArtifactSessionRecords.push(sessionRecord);
+    return sessionRecord;
+  }
+
+  artifactSessionRecordOf(ticketId: string): ArtifactSessionRecord | undefined {
+    return this.artifactSessionRecords.find((sessionRecord) => sessionRecord.ticketNumber === ticketId);
+  }
+
+  /**
+   * A ticket with documents that cannot be read is judged by no text: its session record, its record or a version's text is unreadable,
+   * though its documents are opened.
+   */
   ticketDocumentsAreUnreadable(ticketId: string): boolean {
-    return this.unreadableTicketDocumentIds.includes(ticketId);
+    if (this.unreadableArtifactSessionIds.includes(ticketId)) return true;
+    if (this.artifactSessionRecordOf(ticketId) === undefined) return false;
+    return this.ticketRecordOf(ticketId) === null || this.ticketIdsWithUnreadableDocumentTexts.has(ticketId);
   }
 
-  ticketDocumentRecordOf(ticketId: string): LoadedTicketDocumentRecord | undefined {
-    return this.ticketDocumentRecords.find((loadedRecord) => loadedRecord.record.ticketId === ticketId);
+  holdDocumentText(ticketId: string, contentHash: string, text: string): void {
+    const texts = this.documentTextsOf(ticketId);
+    Object.defineProperty(texts, contentHash, { value: text, enumerable: true, writable: true });
+  }
+
+  heldDocumentTexts(): DocumentTextReading[] {
+    const held = [...this.documentTexts].flatMap(([ticketId, texts]) => Object.entries(texts).map(([version, text]): DocumentTextReading => ({ ticketId, version, text })));
+    const unreadable = [...this.ticketIdsWithUnreadableDocumentTexts].map((ticketId): DocumentTextReading => ({ ticketId, version: '', text: null }));
+    return [...held, ...unreadable];
+  }
+
+  documentTextsOf(ticketId: string): Record<string, string> {
+    const held = this.documentTexts.get(ticketId);
+    if (held !== undefined) return held;
+    const created: Record<string, string> = {};
+    this.documentTexts.set(ticketId, created);
+    return created;
+  }
+
+  /** The ticket's spec and plan, read live from its session record, its record and the texts held; `undefined` while not opened. */
+  editedDocumentsOf(ticketId: string): EditedDocuments | undefined {
+    const sessionRecord = this.artifactSessionRecordOf(ticketId);
+    const ticket = this.ticketRecordById(ticketId);
+    if (sessionRecord === undefined || ticket === undefined) return undefined;
+    const pipeline = this.pipelineOfTicket(ticketId);
+    return EditedDocumentUtil.editedDocumentsOf({
+      ticketId,
+      sessionRecord,
+      recordOf:          () => this.ticketRecordOf(ticketId),
+      textOfContentHash: this.documentTextsOf(ticketId),
+      ticketPhase:       this.ticketPhaseOf(ticketId),
+      reviewIsOnOf:      (kind) => AppliedPipelineUtil.documentReviewIsOn(pipeline, kind),
+    });
+  }
+
+  /** Every version of each opened ticket's documents, and the current version of each open ticket's own document, for read records. */
+  documentTextsToRead(): { ticketId: string; fileName: string; version: string }[] {
+    const wanted: { ticketId: string; fileName: string; version: string }[] = [];
+    const want = (ticketId: string, fileName: string, version: string): void => {
+      if (!wanted.some((candidate) => candidate.ticketId === ticketId && candidate.version === version)) wanted.push({ ticketId, fileName, version });
+    };
+    for (const [ticketId, reading] of this.ticketRecordReadings) {
+      if (reading.verdict !== 'read' || this.ticketRecordById(ticketId) === undefined) continue;
+      const ownName = this.ownDocumentNameOf(ticketId);
+      const current = ownName === null ? null : ArtifactStepUtil.currentVersionOf(reading.record, ownName);
+      if (current !== null) want(ticketId, current.fileName, current.version);
+      for (const document of this.editedDocumentsOf(ticketId)?.documents ?? []) {
+        for (const version of document.versions) want(ticketId, document.fileName, version.contentHash);
+      }
+    }
+    return wanted;
+  }
+
+  /** Every opened ticket's spec and plan, read live. */
+  everyEditedDocuments(): EditedDocuments[] {
+    return this.artifactSessionRecords.flatMap((sessionRecord) => this.editedDocumentsOf(sessionRecord.ticketNumber) ?? []);
+  }
+
+  /**
+   * The ticket's own document's name: the first Delivers entry of its route's first step in its own version; `null` when that step
+   * delivers no file by name.
+   */
+  ownDocumentNameOf(ticketId: string): string | null {
+    const ticketPhase = this.ticketPhaseOf(ticketId);
+    const entry = (ticketPhase.route === 'single-ticket' ? ticketPhase.ticket : ticketPhase.spec).delivers[0];
+    return entry === undefined || entry.fileName.includes('*') ? null : entry.fileName;
+  }
+
+  /** The ticket's text: the current version of its own document once one is delivered and held, its request until then. */
+  ticketTextOf(ticketId: string): string {
+    const ticket = this.requireTicket(ticketId);
+    const ownName = this.ownDocumentNameOf(ticketId);
+    const record = this.ticketRecordOf(ticketId);
+    const current = ownName === null || record === null ? null : ArtifactStepUtil.currentVersionOf(record, ownName);
+    const texts = this.documentTextsOf(ticketId);
+    if (current === null || !Object.hasOwn(texts, current.version)) return ticket.request;
+    return texts[current.version] ?? ticket.request;
+  }
+
+  /** The Ticket phase of the ticket's own version; the one forge proposes while none is applied. */
+  ticketPhaseOf(ticketId: string): TicketPhase {
+    return (this.pipelineVersionOfTicket(ticketId)?.definition ?? this.appliedPipeline()?.definition ?? PipelineDefinitionUtil.defaultDefinitionOf()).ticketPhase;
   }
 
   draftRecordById(draftId: string): Draft | undefined {

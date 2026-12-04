@@ -12,11 +12,14 @@ import { SeenHeadIngestion }                                                    
 import { createSeenHeadWriter }                                                           from '../../adapters/seen-head/SeenHeadWriter.ts';
 import { SnapshotStartIngestion, type SnapshotStart }                                     from '../../adapters/snapshot-start/SnapshotStartIngestion.ts';
 import { createSnapshotStartWriter }                                                      from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
+import type { DocumentMessage }                                                           from '../../domain/tracker-model/@types/ArtifactSession.ts';
+import type { EditedDocument, TicketDocumentKind }                                        from '../../domain/tracker-model/@types/EditedDocument.ts';
 import type { Job }                                                                       from '../../domain/tracker-model/@types/Job.ts';
-import type { DocumentMessage, TicketDocument, TicketDocumentKind }                       from '../../domain/tracker-model/@types/TicketDocument.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
 import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }                                         from '../../domain/tracker-model/constants/Statuses.ts';
 import { DocumentAgentJobUtil }                                                           from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
+import { EditedDocumentUtil }                                                             from '../../domain/tracker-model/utils/EditedDocumentUtil.ts';
+import { ExpectedArtifactsUtil }                                                          from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
 import { TicketDocumentVersionUtil }                                                      from '../../domain/tracker-model/utils/TicketDocumentVersionUtil.ts';
 import type { AgentAdapter }                                                              from '../../lib/agent-launch/AgentAdapter.ts';
 import type { WorkerProfile }                                                             from '../../lib/agent-launch/WorkerProfile.ts';
@@ -32,6 +35,7 @@ import type { BoardChildren }                                                   
 import { DocumentAgentWording }                                                           from './DocumentAgentWording.ts';
 import { HatchInbox, type HatchReplyToWrite, type PendingHatchRequest }                   from './HatchInbox.ts';
 import { jobFileInDataFolderOf, jobFolderIn }                                             from './HephaestusFiles.ts';
+import { JobArtifactFolder }                                                              from './JobArtifactFolder.ts';
 import {
   DOCUMENT_AGENT_SNAPSHOT_FOLDER,
   PipelineAgentSessions,
@@ -56,6 +60,8 @@ const SNAPSHOT_TOUCHED_INCIDENT = 'document-snapshot-touched';
 const FAILED_CAUSE = 'document-snapshot-touched';
 
 const UNREADABLE_LAUNCH_FILE_CAUSE = 'system-file-unreadable';
+
+const SHORT_OF_FILES_CAUSE = 'expected-artifact-missing';
 
 /** What the agent's session printed in its current instance, read from its event log. */
 export interface DocumentAgentReading {
@@ -94,12 +100,12 @@ function snapshotIsDirty(snapshot: string): boolean {
   return status === null || !GitProcess.succeeded(status) || status.standardOutput.trim() !== '';
 }
 
-function documentOf(board: Board, job: Readonly<Job>): Readonly<TicketDocument> | null {
+function documentOf(board: Board, job: Readonly<Job>): Readonly<EditedDocument> | null {
   return board.ticketDocuments().documentOf(job.ticketIds[0] ?? '', documentOfJob(job));
 }
 
-function newestDeliveryNumberOf(document: Readonly<TicketDocument> | null): number {
-  return Math.max(0, ...(document?.messages ?? []).map((message) => message.deliveryNumber ?? 0));
+function newestDeliveryNumberOf(document: Readonly<EditedDocument> | null): number {
+  return Math.max(0, ...(document?.session.messages ?? []).map((message) => message.deliveryNumber ?? 0));
 }
 
 /**
@@ -140,7 +146,7 @@ function noteLaunch(trackerDirectory: string, board: Board, job: Readonly<Job>):
   writeSeenHead(jobFolder, document);
 }
 
-function writeSeenHead(jobFolder: string, document: Readonly<TicketDocument> | null): void {
+function writeSeenHead(jobFolder: string, document: Readonly<EditedDocument> | null): void {
   createSeenHeadWriter(join(jobFolder, SEEN_HEAD_FILE)).write(document === null ? null : TicketDocumentVersionUtil.headOf(document)?.contentHash ?? null);
 }
 
@@ -212,8 +218,8 @@ function takenDeliveriesOf(jobFolder: string): { deliveryNumber: number; instanc
 }
 
 /** The messages delivered to this job, in delivery order. */
-function deliveredMessagesOf(document: Readonly<TicketDocument> | null, deliveryBase: number): Readonly<DocumentMessage>[] {
-  return (document?.messages ?? [])
+function deliveredMessagesOf(document: Readonly<EditedDocument> | null, deliveryBase: number): Readonly<DocumentMessage>[] {
+  return (document?.session.messages ?? [])
     .filter((message) => message.deliveryNumber !== undefined && message.deliveryNumber > deliveryBase)
     .sort((a, b) => (a.deliveryNumber ?? 0) - (b.deliveryNumber ?? 0));
 }
@@ -262,7 +268,7 @@ function documentIsDone(board: Board, job: Readonly<Job>): boolean {
   const document = documentOf(board, job);
   if (document === null) return false;
   const standing = board.ticketDocuments().standingOf(ticketId, documentOfJob(job));
-  return standing === 'approved' && !document.proposals.some((proposal) => proposal.state === 'proposed');
+  return standing === 'approved' && !document.session.proposals.some((proposal) => proposal.state === 'proposed');
 }
 
 /** The k-th message delivered to the job opens its turn k + 1: its first message is turn 1. */
@@ -391,6 +397,44 @@ function turnEndVerdictOf(context: TurnEndContext, board: Board, job: Readonly<J
   });
 }
 
+interface VerifiedTurn {
+  context:        TurnEndContext;
+  repositoryRoot: string;
+  controlContext: ControlContext;
+  startCommit:    string | null;
+}
+
+function isReadyRequest(request: PendingHatchRequest): boolean {
+  return request.reading.verdict === 'read' && request.reading.command.kind === 'ticket-document-agent-ready';
+}
+
+/**
+ * A turn whose snapshot is untouched applies its requests; a ready ends the agent's run, so Customs then judges the files of its step with
+ * the turn's own hand-over applied: short of one, the ready is refused and the job ends as a failed run. A held ticket's record cannot be
+ * judged, so its ready is refused as held and the job keeps running.
+ */
+function applyVerifiedTurn(change: BoardTransaction, turn: VerifiedTurn, job: Readonly<Job>, requests: readonly PendingHatchRequest[]): HatchReplyToWrite[] {
+  const readies = requests.filter(isReadyRequest);
+  const others = requests.filter((request) => !isReadyRequest(request));
+  const replies = HatchInbox.applyTurnEndRequests(change, turn.repositoryRoot, others, turn.controlContext, turn.startCommit);
+  if (readies.length === 0) return replies;
+  const ticketId = job.ticketIds[0] ?? '';
+  const document = documentOfJob(job);
+  const rowId = EditedDocumentUtil.ROW_OF_DOCUMENT[document];
+  const folder = JobArtifactFolder.artifactFolderOf(HatchInbox.hatchDirectoryOf(turn.context.workspace.rootDirectory, job.id));
+  const ticketIsHeld = change.board.ticketIdsWithAnUnusableRecord().includes(ticketId);
+  const artifactShortfall = ticketIsHeld ? null : change.board.runEndShortfallOf(ticketId, rowId, JobArtifactFolder.tooLargeFileNamesIn(folder));
+  if (artifactShortfall === null || ExpectedArtifactsUtil.shortfallIsNone(artifactShortfall)) {
+    return [...replies, ...HatchInbox.applyTurnEndRequests(change, turn.repositoryRoot, readies, turn.controlContext, turn.startCommit)];
+  }
+  const fileNames = [...artifactShortfall.missing, ...artifactShortfall.tooLarge];
+  replies.push(...HatchInbox.refuseRequests(change, turn.repositoryRoot, readies, {
+    reason: 'document-run-short-of-files', ticketId, document, jobId: job.id, fileNames
+  }));
+  change.board.endJob(job.id, { outcome: 'failed', cause: SHORT_OF_FILES_CAUSE }, change.at);
+  return replies;
+}
+
 /**
  * In the hold, at each turn end of a document agent: Customs on its snapshot. A clean snapshot applies the turn's Hatch requests; a changed
  * one refuses them `document-snapshot-touched`, opens one incident on the ticket and ends the job `failed`. Answers the replies to write
@@ -419,7 +463,9 @@ function verifyTurnEnds(
     const requests = pending.filter((request) => request.jobId === job.id);
     const verdict  = turnEndVerdictOf(context, board, job, start);
     if (verdict.verdict === 'verified') {
-      replies.push(...HatchInbox.applyTurnEndRequests(change, repositoryRoot, requests, controlContext, start?.startCommit ?? null));
+      replies.push(...applyVerifiedTurn(change, {
+        context, repositoryRoot, controlContext, startCommit: start?.startCommit ?? null
+      }, job, requests));
       continue;
     }
     const ticketId = job.ticketIds[0] ?? '';

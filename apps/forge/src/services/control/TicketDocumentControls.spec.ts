@@ -18,6 +18,7 @@ import { GitProcess }                                   from '../../lib/git/GitP
 import type { ControlCommand }                          from '../../shared/@types/ControlCommand.ts';
 import { boardFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                       from '../../testing/EchoedControlContext.ts';
+import { emptyRecordReadingsOf, versionOfTextFixture }  from '../../testing/TicketDocumentFixtures.ts';
 import type { BoardTransaction }                        from '../tracker/BoardTransaction.ts';
 import { workspacePathsFor }                            from '../tracker/Workspace.ts';
 import { ControlService }                               from './ControlService.ts';
@@ -46,8 +47,9 @@ afterEach(() => {
 
 function routeBoard(): Board {
   return boardFixture({
-    tickets:  [ticketFixture({ id: '004', status: 'draft' })],
-    pipeline: { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' },
+    tickets:              [ticketFixture({ id: '004', status: 'draft' })],
+    pipeline:             { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' },
+    ticketRecordReadings: emptyRecordReadingsOf('004'),
   }).board;
 }
 
@@ -79,11 +81,11 @@ describe('the document moves', () => {
       kind: 'ticket-document-mode-set', ticketReference: '4', document: 'spec', mode: 'auto-apply'
     });
     const spec = board.ticketDocuments().documentOf('004', 'spec');
-    expect(spec?.messages.map((message) => message.state)).toEqual(['withdrawn']);
-    expect(spec?.proposalMode).toBe('auto-apply');
+    expect(spec?.session.messages.map((message) => message.state)).toEqual(['withdrawn']);
+    expect(spec?.session.proposalMode).toBe('auto-apply');
   });
 
-  test('an approval records the main line\'s tip, read at the repository root', () => {
+  test('an approval is User\'s sign-off entry in the ticket\'s record, and asks git nothing', () => {
     const board = routeBoard();
     apply(board, {
       kind: 'ticket-document-save', ticketReference: '4', document: 'spec', baseVersion: null, markdown: SPEC
@@ -91,8 +93,9 @@ describe('the document moves', () => {
     apply(board, {
       kind: 'ticket-document-approve', ticketReference: '4', document: 'spec', version: 1
     });
-    expect(board.ticketDocuments().documentOf('004', 'spec')?.approvals[0]).toMatchObject({ by: 'person', constitutionCommit: MAIN_TIP });
-    expect(commitReads).toEqual(['/example/repository HEAD']);
+    expect(board.ticketDocuments().documentOf('004', 'spec')?.approvals[0]).toMatchObject({ by: 'person', number: 1 });
+    expect(board.queuedArtifactWrites().tickets[0]?.entries.at(-1)).toMatchObject({ entry: 'sign-off', subject: { kind: 'artifact', fileName: 'spec.md' } });
+    expect(commitReads).toEqual([]);
   });
 
   test('a spec whose Acceptance numbers no item as the ticket format does is refused', () => {
@@ -110,7 +113,11 @@ describe('the document moves', () => {
     apply(board, {
       kind: 'ticket-document-save', ticketReference: '4', document: 'spec', baseVersion: null, markdown: 'one\ntwo'
     });
-    const judges = { bodyGapsOf: () => [], conflictNoticeOf: () => '' };
+    const judges = {
+      bodyGapsOf:       () => [],
+      conflictNoticeOf: () => '',
+      versionOfText:    (text: string) => ({ contentHash: versionOfTextFixture(text), content: new TextEncoder().encode(text) }),
+    };
     for (const replacement of ['agent two', 'agent two again']) {
       board.ticketDocuments().propose('004', 'spec', 'J4', {
         baseNumber: 1,
@@ -118,7 +125,7 @@ describe('the document moves', () => {
           fromLine: 2, toLine: 2, originalLines: ['two'], replacementLines: [replacement]
         }],
         summary: 'Edit'
-      }, 'c1', judges, AT);
+      }, judges, AT);
     }
     apply(board, {
       kind: 'ticket-document-save', ticketReference: '4', document: 'spec', baseVersion: 1, markdown: 'one\nUser two'
@@ -131,8 +138,8 @@ describe('the document moves', () => {
     });
 
     const spec = board.ticketDocuments().documentOf('004', 'spec');
-    expect(spec?.proposals.map((proposal) => proposal.state)).toEqual(['conflicted', 'discarded']);
-    expect(spec?.messages[0]?.text).toContain('Your edit P1 of the spec, made on version 1, did not apply.');
+    expect(spec?.session.proposals.map((proposal) => proposal.state)).toEqual(['conflicted', 'discarded']);
+    expect(spec?.session.messages[0]?.text).toContain('Your edit P1 of the spec, made on version 1, did not apply.');
   });
 
   test('approving the plan once the spec is approved readies the draft in the same write', () => {

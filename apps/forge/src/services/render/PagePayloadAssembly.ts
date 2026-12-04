@@ -28,8 +28,11 @@ export interface PagePayloadInput {
   boardFacts:        PagePayload['boardFacts'];
   /** Absent reads as no open draft. */
   draftRequests?:    PageDraftRequest[];
-  /** Where a ticket with documents keeps its spec, whose approved head holds its Acceptance items; absent reads as no ticket with documents. */
-  documentRecords?:  Pick<Board, 'ticketDocumentRecordOf'> & Partial<Pick<Board, 'waiversOfTicket'>>;
+  /**
+   * Where a ticket with documents keeps its spec, whose approved head holds its Acceptance items, and each ticket its text; absent reads as
+   * no ticket with documents and each ticket's request as its text.
+   */
+  documentRecords?:  Pick<Board, 'editedDocumentsOf'> & Partial<Pick<Board, 'waiversOfTicket' | 'ticketTextOf'>>;
 }
 
 export interface AssembledPagePayload {
@@ -57,17 +60,22 @@ function pageLimits(): PagePayload['limits'] {
   };
 }
 
-/** A ticket with documents takes its Acceptance items from its approved spec; any other from its body. */
+/** The ticket's own document once delivered, its request until then. */
+function ticketTextOf(ticket: Readonly<Ticket>, documentRecords: PagePayloadInput['documentRecords']): string {
+  return documentRecords?.ticketTextOf?.(ticket.frontmatter.id) ?? ticket.request;
+}
+
+/** A ticket with documents takes its Acceptance items from its approved spec; any other from its text. */
 function acceptanceSourceOf(ticket: Readonly<Ticket>, documentRecords: PagePayloadInput['documentRecords']): string {
-  const loadedRecord = documentRecords?.ticketDocumentRecordOf(ticket.frontmatter.id) ?? null;
-  return loadedRecord === null ? ticket.request : TicketDocumentReadingUtil.approvedHeadOf(loadedRecord, 'spec')?.text ?? '';
+  const loadedRecord = documentRecords?.editedDocumentsOf(ticket.frontmatter.id) ?? null;
+  return loadedRecord === null ? ticketTextOf(ticket, documentRecords) : TicketDocumentReadingUtil.approvedHeadOf(loadedRecord, 'spec')?.text ?? '';
 }
 
 function pageTicketsFor(tickets: readonly Ticket[], documentRecords: PagePayloadInput['documentRecords']): PageTicket[] {
   return tickets.map((ticket) => ({
     ...ticket.frontmatter,
-    bodyMarkdown:    TicketAcceptanceUtil.withAcceptanceItemsSeparated(ticket.request),
-    sections:        TicketAcceptanceUtil.sectionsOf(ticket.request),
+    bodyMarkdown:    TicketAcceptanceUtil.withAcceptanceItemsSeparated(ticketTextOf(ticket, documentRecords)),
+    sections:        TicketAcceptanceUtil.sectionsOf(ticketTextOf(ticket, documentRecords)),
     acceptanceItems: TicketAcceptanceUtil.acceptanceItemsOf(acceptanceSourceOf(ticket, documentRecords))
       .map(({ label, text }) => ({ label, text, waived: documentRecords?.waiversOfTicket?.(ticket.frontmatter.id).has(Number(label.slice(1))) ?? false })),
   }));

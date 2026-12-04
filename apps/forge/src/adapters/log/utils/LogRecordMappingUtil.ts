@@ -6,6 +6,7 @@ import type { ViewRange }                             from '../../../domain/trac
 import type { LogFieldShape }                         from '../../../domain/tracker-model/constants/LogRecordSchema.ts';
 import { LOG_RECORD_SCHEMA, LOG_RECORD_SUBJECT_IDS }  from '../../../domain/tracker-model/constants/LogRecordSchema.ts';
 import type { LogFileReading, StoredLogReading }      from '../@types/StoredLog.ts';
+import { MadeFromFieldsUtil }                         from './MadeFromFieldsUtil.ts';
 import { ReviewRecordFieldsUtil }                     from './ReviewRecordFieldsUtil.ts';
 
 type UnknownObject = Record<string, unknown>;
@@ -118,6 +119,7 @@ const COPY_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, (value: unknown) => u
   'flint-brain-starter':      sameValue,
   'flint-brain-ended-reason': sameValue,
   'customs-checks':           listCopyOf,
+  'made-from':                MadeFromFieldsUtil.madeFromCopyOf,
   'track-kind':               sameValue,
   'optional-track-kind':      sameValue,
   'track-merge-kind':         sameValue,

@@ -1,0 +1,92 @@
+[
+  {
+    "case": "the file is absent (built in the spec: nothing is written)",
+    "stored": null,
+    "sentence": "the file is missing"
+  },
+  {
+    "case": "a directory stands where the file belongs (built in the spec; {systemError} is the OS message)",
+    "stored": null,
+    "sentence": "it could not be read ({systemError})"
+  },
+  {
+    "case": "the bytes are not UTF-8 text (built in the spec)",
+    "stored": null,
+    "sentence": "it is not UTF-8 text"
+  },
+  {
+    "case": "the text is not JSON",
+    "stored": "{ \"formatVersion\": 1,",
+    "sentence": "it is not valid JSON ({parserError})"
+  },
+  {
+    "case": "the record is not an object",
+    "stored": "[]\n",
+    "sentence": "the record is not an object"
+  },
+  {
+    "case": "the format version is another",
+    "stored": "{\n  \"formatVersion\": 99,\n  \"ticketNumber\": \"004\",\n  \"files\": {\n    \"spec.md\": {\n      \"messages\": [\n        {\n          \"messageId\": \"M1\",\n          \"anchor\": {\n            \"view\": \"preview\",\n            \"versionNumber\": 1,\n            \"lines\": {\n              \"from\": 1,\n              \"to\": 1\n            },\n            \"sectionPath\": [\n              \"Acceptance\"\n            ],\n            \"surroundingLines\": {\n              \"from\": 1,\n              \"to\": 2\n            }\n          },\n          \"text\": \"Name the total.\",\n          \"from\": \"person\",\n          \"state\": \"queued\",\n          \"queuedAt\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposals\": [\n        {\n          \"proposalId\": \"P1\",\n          \"jobId\": \"J4\",\n          \"baseNumber\": null,\n          \"edits\": [],\n          \"summary\": \"First write\",\n          \"state\": \"applied\",\n          \"appliedNumber\": 1,\n          \"at\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposalMode\": \"ask-first\",\n      \"nextMessageNumber\": 2,\n      \"nextCommentNumber\": 1,\n      \"nextProposalNumber\": 2\n    }\n  }\n}\n",
+    "sentence": "formatVersion is not 1"
+  },
+  {
+    "case": "the ticket number is not text",
+    "stored": "{\n  \"formatVersion\": 1,\n  \"ticketNumber\": 4,\n  \"files\": {\n    \"spec.md\": {\n      \"messages\": [\n        {\n          \"messageId\": \"M1\",\n          \"anchor\": {\n            \"view\": \"preview\",\n            \"versionNumber\": 1,\n            \"lines\": {\n              \"from\": 1,\n              \"to\": 1\n            },\n            \"sectionPath\": [\n              \"Acceptance\"\n            ],\n            \"surroundingLines\": {\n              \"from\": 1,\n              \"to\": 2\n            }\n          },\n          \"text\": \"Name the total.\",\n          \"from\": \"person\",\n          \"state\": \"queued\",\n          \"queuedAt\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposals\": [\n        {\n          \"proposalId\": \"P1\",\n          \"jobId\": \"J4\",\n          \"baseNumber\": null,\n          \"edits\": [],\n          \"summary\": \"First write\",\n          \"state\": \"applied\",\n          \"appliedNumber\": 1,\n          \"at\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposalMode\": \"ask-first\",\n      \"nextMessageNumber\": 2,\n      \"nextCommentNumber\": 1,\n      \"nextProposalNumber\": 2\n    }\n  }\n}\n",
+    "sentence": "ticketNumber is not text"
+  },
+  {
+    "case": "the ticket number is not the file's",
+    "stored": "{\n  \"formatVersion\": 1,\n  \"ticketNumber\": \"005\",\n  \"files\": {\n    \"spec.md\": {\n      \"messages\": [\n        {\n          \"messageId\": \"M1\",\n          \"anchor\": {\n            \"view\": \"preview\",\n            \"versionNumber\": 1,\n            \"lines\": {\n              \"from\": 1,\n              \"to\": 1\n            },\n            \"sectionPath\": [\n              \"Acceptance\"\n            ],\n            \"surroundingLines\": {\n              \"from\": 1,\n              \"to\": 2\n            }\n          },\n          \"text\": \"Name the total.\",\n          \"from\": \"person\",\n          \"state\": \"queued\",\n          \"queuedAt\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposals\": [\n        {\n          \"proposalId\": \"P1\",\n          \"jobId\": \"J4\",\n          \"baseNumber\": null,\n          \"edits\": [],\n          \"summary\": \"First write\",\n          \"state\": \"applied\",\n          \"appliedNumber\": 1,\n          \"at\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposalMode\": \"ask-first\",\n      \"nextMessageNumber\": 2,\n      \"nextCommentNumber\": 1,\n      \"nextProposalNumber\": 2\n    }\n  }\n}\n",
+    "sentence": "the file name says 004 but its `ticketNumber` is 005"
+  },
+  {
+    "case": "files is not an object",
+    "stored": "{\n  \"formatVersion\": 1,\n  \"ticketNumber\": \"004\",\n  \"files\": []\n}\n",
+    "sentence": "files is not an object"
+  },
+  {
+    "case": "a file's session is not an object",
+    "stored": "{\n  \"formatVersion\": 1,\n  \"ticketNumber\": \"004\",\n  \"files\": {\n    \"spec.md\": \"x\"\n  }\n}\n",
+    "sentence": "files[\"spec.md\"] is not an object"
+  },
+  {
+    "case": "a file's proposal mode is not a known mode",
+    "stored": "{\n  \"formatVersion\": 1,\n  \"ticketNumber\": \"004\",\n  \"files\": {\n    \"spec.md\": {\n      \"messages\": [\n        {\n          \"messageId\": \"M1\",\n          \"anchor\": {\n            \"view\": \"preview\",\n            \"versionNumber\": 1,\n            \"lines\": {\n              \"from\": 1,\n              \"to\": 1\n            },\n            \"sectionPath\": [\n              \"Acceptance\"\n            ],\n            \"surroundingLines\": {\n              \"from\": 1,\n              \"to\": 2\n            }\n          },\n          \"text\": \"Name the total.\",\n          \"from\": \"person\",\n          \"state\": \"queued\",\n          \"queuedAt\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposals\": [\n        {\n          \"proposalId\": \"P1\",\n          \"jobId\": \"J4\",\n          \"baseNumber\": null,\n          \"edits\": [],\n          \"summary\": \"First write\",\n          \"state\": \"applied\",\n          \"appliedNumber\": 1,\n          \"at\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposalMode\": \"sometimes\",\n      \"nextMessageNumber\": 2,\n      \"nextCommentNumber\": 1,\n      \"nextProposalNumber\": 2\n    }\n  }\n}\n",
+    "sentence": "files[\"spec.md\"].proposalMode is not one of ask-first, auto-apply"
+  },
+  {
+    "case": "a counter is not a whole number",
+    "stored": "{\n  \"formatVersion\": 1,\n  \"ticketNumber\": \"004\",\n  \"files\": {\n    \"spec.md\": {\n      \"messages\": [\n        {\n          \"messageId\": \"M1\",\n          \"anchor\": {\n            \"view\": \"preview\",\n            \"versionNumber\": 1,\n            \"lines\": {\n              \"from\": 1,\n              \"to\": 1\n            },\n            \"sectionPath\": [\n              \"Acceptance\"\n            ],\n            \"surroundingLines\": {\n              \"from\": 1,\n              \"to\": 2\n            }\n          },\n          \"text\": \"Name the total.\",\n          \"from\": \"person\",\n          \"state\": \"queued\",\n          \"queuedAt\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposals\": [\n        {\n          \"proposalId\": \"P1\",\n          \"jobId\": \"J4\",\n          \"baseNumber\": null,\n          \"edits\": [],\n          \"summary\": \"First write\",\n          \"state\": \"applied\",\n          \"appliedNumber\": 1,\n          \"at\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposalMode\": \"ask-first\",\n      \"nextMessageNumber\": 1.5,\n      \"nextCommentNumber\": 1,\n      \"nextProposalNumber\": 2\n    }\n  }\n}\n",
+    "sentence": "files[\"spec.md\"].nextMessageNumber is not a whole number"
+  },
+  {
+    "case": "messages is not a list",
+    "stored": "{\n  \"formatVersion\": 1,\n  \"ticketNumber\": \"004\",\n  \"files\": {\n    \"spec.md\": {\n      \"messages\": {},\n      \"proposals\": [\n        {\n          \"proposalId\": \"P1\",\n          \"jobId\": \"J4\",\n          \"baseNumber\": null,\n          \"edits\": [],\n          \"summary\": \"First write\",\n          \"state\": \"applied\",\n          \"appliedNumber\": 1,\n          \"at\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposalMode\": \"ask-first\",\n      \"nextMessageNumber\": 2,\n      \"nextCommentNumber\": 1,\n      \"nextProposalNumber\": 2\n    }\n  }\n}\n",
+    "sentence": "files[\"spec.md\"].messages is not a list"
+  },
+  {
+    "case": "a message is orphaned other than true",
+    "stored": "{\n  \"formatVersion\": 1,\n  \"ticketNumber\": \"004\",\n  \"files\": {\n    \"spec.md\": {\n      \"messages\": [\n        {\n          \"messageId\": \"M1\",\n          \"anchor\": {\n            \"view\": \"preview\",\n            \"versionNumber\": 1,\n            \"lines\": {\n              \"from\": 1,\n              \"to\": 1\n            },\n            \"sectionPath\": [\n              \"Acceptance\"\n            ],\n            \"surroundingLines\": {\n              \"from\": 1,\n              \"to\": 2\n            }\n          },\n          \"text\": \"Name the total.\",\n          \"from\": \"person\",\n          \"state\": \"queued\",\n          \"queuedAt\": \"2026-11-24T10:00:00.000Z\",\n          \"orphaned\": false\n        }\n      ],\n      \"proposals\": [\n        {\n          \"proposalId\": \"P1\",\n          \"jobId\": \"J4\",\n          \"baseNumber\": null,\n          \"edits\": [],\n          \"summary\": \"First write\",\n          \"state\": \"applied\",\n          \"appliedNumber\": 1,\n          \"at\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposalMode\": \"ask-first\",\n      \"nextMessageNumber\": 2,\n      \"nextCommentNumber\": 1,\n      \"nextProposalNumber\": 2\n    }\n  }\n}\n",
+    "sentence": "files[\"spec.md\"].messages[0].orphaned is not true"
+  },
+  {
+    "case": "a message anchor sectionPath holds a non-text heading",
+    "stored": "{\n  \"formatVersion\": 1,\n  \"ticketNumber\": \"004\",\n  \"files\": {\n    \"spec.md\": {\n      \"messages\": [\n        {\n          \"messageId\": \"M1\",\n          \"anchor\": {\n            \"view\": \"preview\",\n            \"versionNumber\": 1,\n            \"lines\": {\n              \"from\": 1,\n              \"to\": 1\n            },\n            \"sectionPath\": [\n              1\n            ],\n            \"surroundingLines\": {\n              \"from\": 1,\n              \"to\": 2\n            }\n          },\n          \"text\": \"Name the total.\",\n          \"from\": \"person\",\n          \"state\": \"queued\",\n          \"queuedAt\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposals\": [\n        {\n          \"proposalId\": \"P1\",\n          \"jobId\": \"J4\",\n          \"baseNumber\": null,\n          \"edits\": [],\n          \"summary\": \"First write\",\n          \"state\": \"applied\",\n          \"appliedNumber\": 1,\n          \"at\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposalMode\": \"ask-first\",\n      \"nextMessageNumber\": 2,\n      \"nextCommentNumber\": 1,\n      \"nextProposalNumber\": 2\n    }\n  }\n}\n",
+    "sentence": "files[\"spec.md\"].messages[0].anchor.sectionPath[0] is not text"
+  },
+  {
+    "case": "a message is from someone unknown",
+    "stored": "{\n  \"formatVersion\": 1,\n  \"ticketNumber\": \"004\",\n  \"files\": {\n    \"spec.md\": {\n      \"messages\": [\n        {\n          \"messageId\": \"M1\",\n          \"anchor\": {\n            \"view\": \"preview\",\n            \"versionNumber\": 1,\n            \"lines\": {\n              \"from\": 1,\n              \"to\": 1\n            },\n            \"sectionPath\": [\n              \"Acceptance\"\n            ],\n            \"surroundingLines\": {\n              \"from\": 1,\n              \"to\": 2\n            }\n          },\n          \"text\": \"Name the total.\",\n          \"from\": \"agent\",\n          \"state\": \"queued\",\n          \"queuedAt\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposals\": [\n        {\n          \"proposalId\": \"P1\",\n          \"jobId\": \"J4\",\n          \"baseNumber\": null,\n          \"edits\": [],\n          \"summary\": \"First write\",\n          \"state\": \"applied\",\n          \"appliedNumber\": 1,\n          \"at\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposalMode\": \"ask-first\",\n      \"nextMessageNumber\": 2,\n      \"nextCommentNumber\": 1,\n      \"nextProposalNumber\": 2\n    }\n  }\n}\n",
+    "sentence": "files[\"spec.md\"].messages[0].from is not one of person, board"
+  },
+  {
+    "case": "a proposal edits is not a list",
+    "stored": "{\n  \"formatVersion\": 1,\n  \"ticketNumber\": \"004\",\n  \"files\": {\n    \"spec.md\": {\n      \"messages\": [\n        {\n          \"messageId\": \"M1\",\n          \"anchor\": {\n            \"view\": \"preview\",\n            \"versionNumber\": 1,\n            \"lines\": {\n              \"from\": 1,\n              \"to\": 1\n            },\n            \"sectionPath\": [\n              \"Acceptance\"\n            ],\n            \"surroundingLines\": {\n              \"from\": 1,\n              \"to\": 2\n            }\n          },\n          \"text\": \"Name the total.\",\n          \"from\": \"person\",\n          \"state\": \"queued\",\n          \"queuedAt\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposals\": [\n        {\n          \"proposalId\": \"P1\",\n          \"jobId\": \"J4\",\n          \"baseNumber\": null,\n          \"edits\": null,\n          \"summary\": \"First write\",\n          \"state\": \"applied\",\n          \"appliedNumber\": 1,\n          \"at\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposalMode\": \"ask-first\",\n      \"nextMessageNumber\": 2,\n      \"nextCommentNumber\": 1,\n      \"nextProposalNumber\": 2\n    }\n  }\n}\n",
+    "sentence": "files[\"spec.md\"].proposals[0].edits is not a list"
+  },
+  {
+    "case": "a proposal state is not a known state",
+    "stored": "{\n  \"formatVersion\": 1,\n  \"ticketNumber\": \"004\",\n  \"files\": {\n    \"spec.md\": {\n      \"messages\": [\n        {\n          \"messageId\": \"M1\",\n          \"anchor\": {\n            \"view\": \"preview\",\n            \"versionNumber\": 1,\n            \"lines\": {\n              \"from\": 1,\n              \"to\": 1\n            },\n            \"sectionPath\": [\n              \"Acceptance\"\n            ],\n            \"surroundingLines\": {\n              \"from\": 1,\n              \"to\": 2\n            }\n          },\n          \"text\": \"Name the total.\",\n          \"from\": \"person\",\n          \"state\": \"queued\",\n          \"queuedAt\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposals\": [\n        {\n          \"proposalId\": \"P1\",\n          \"jobId\": \"J4\",\n          \"baseNumber\": null,\n          \"edits\": [],\n          \"summary\": \"First write\",\n          \"state\": \"done\",\n          \"appliedNumber\": 1,\n          \"at\": \"2026-11-24T10:00:00.000Z\"\n        }\n      ],\n      \"proposalMode\": \"ask-first\",\n      \"nextMessageNumber\": 2,\n      \"nextCommentNumber\": 1,\n      \"nextProposalNumber\": 2\n    }\n  }\n}\n",
+    "sentence": "files[\"spec.md\"].proposals[0].state is not one of proposed, applied, discarded, conflicted"
+  }
+]

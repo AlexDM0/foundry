@@ -195,6 +195,29 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
     },
   },
   {
+    claim: 'the text of a ticket\'s own document a write held is in what a read without the lock opens its Board on',
+    check: async (subject) => {
+      const { store } = await subject();
+      const text = 'The basket shows its total.\n';
+      const content = new TextEncoder().encode(text);
+      const ticketId = await store.transactions.transact({
+        at:     CHANGED_AT,
+        mutate: (transaction) => {
+          const ticket = transaction.records.newTicket({
+            title: 'Example basket page', type: 'ticket', requestFor: () => 'A basket.\n', at: transaction.at
+          });
+          transaction.board.fileTicket(ticket, transaction.at);
+          const file = { version: ArtifactVersionUtil.versionOf(content), byteCount: content.byteLength, content };
+          transaction.board.editTicketArtifact({ ticketId: ticket.frontmatter.id, fileName: 'ticket.md', file }, transaction.at);
+          return ticket.frontmatter.id;
+        },
+      });
+      const readingBoard = readingBoardOfContents(store.reads.requireBoard(), store.reads.ticketRecordsAsLastWritten());
+      readingBoard.holdDocumentTexts(store.reads.documentTextsAsLastWritten());
+      expect(readingBoard.ticketTextOf(ticketId.result)).toBe(text);
+    },
+  },
+  {
     claim: 'a new board reads as readable, with no ticket, epic or draft, no unreadable record and no unfinished write',
     check: async (subject) => {
       const { store } = await subject();
@@ -210,10 +233,10 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
     },
   },
   {
-    claim: 'a ticket\'s documents a command changed are in every later read, each version with its text, and a new board holds none',
+    claim: 'a ticket\'s opened session and a file a command changed are in every later read, the session in the board, the file through the storage port',
     check: async (subject) => {
       const { store, anotherClientOfTheSameBoard } = await subject();
-      expect(store.reads.requireBoard().ticketDocumentListing).toEqual({ records: [], unreadable: [] });
+      expect(store.reads.requireBoard().artifactSessionListing).toEqual({ records: [], unreadable: [] });
       const opened = await store.transactions.transact({
         at:     CHANGED_AT,
         mutate: (transaction) => {
@@ -228,17 +251,18 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
       const specText = '## Acceptance\n\nA1. The basket shows.\n';
 
       const saved = await applyCommand(store, {
-        kind: 'ticket-document-save', ticketReference: opened.result, document: 'spec', baseVersion: null, markdown: specText
+        kind: 'artifact-edit', ticketReference: opened.result, fileName: 'ticket.md', text: specText
       });
 
       expect(saved.outcome).toBe('done');
-      const [loadedRecord] = anotherClientOfTheSameBoard().reads.requireBoard().ticketDocumentListing.records;
-      expect(loadedRecord?.record.documents[0]?.versions.map((version) => version.number)).toEqual([1]);
-      expect(Object.values(loadedRecord?.textOfContentHash ?? {})).toEqual([specText]);
+      const otherReads = anotherClientOfTheSameBoard().reads;
+      expect(otherReads.requireBoard().artifactSessionListing.records.map((sessionRecord) => sessionRecord.ticketNumber)).toEqual([opened.result]);
+      const spec = await otherReads.ticketArtifacts().readArtifact({ ticketNumber: opened.result, fileName: 'ticket.md' });
+      expect(spec.verdict === 'read' ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(spec.content) : spec.verdict).toBe(specText);
     },
   },
   {
-    claim: 'a clear of every ticket takes their documents with them, so a ticket that takes a cleared id opens documents of its own',
+    claim: 'a clear of every ticket takes their sessions and files with them, so a ticket that takes a cleared number starts its own',
     check: async (subject) => {
       const { store, anotherClientOfTheSameBoard } = await subject();
       const fileTicketWithDocuments = (): Promise<{ result: string }> => store.transactions.transact({
@@ -254,21 +278,23 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
       });
       const first = await fileTicketWithDocuments();
       await applyCommand(store, {
-        kind: 'ticket-document-save', ticketReference: first.result, document: 'spec', baseVersion: null, markdown: '## Acceptance\n\nA1. Shown.\n'
+        kind: 'artifact-edit', ticketReference: first.result, fileName: 'ticket.md', text: '## Acceptance\n\nA1. Shown.\n'
       });
 
       expect((await applyCommand(store, { kind: 'tracker-clear', scope: 'everything' })).outcome).toBe('done');
-      expect(anotherClientOfTheSameBoard().reads.requireBoard().ticketDocumentListing).toEqual({ records: [], unreadable: [] });
+      expect(anotherClientOfTheSameBoard().reads.requireBoard().artifactSessionListing).toEqual({ records: [], unreadable: [] });
 
       const second = await fileTicketWithDocuments();
       expect(second.result).toBe(first.result);
-      const listing = anotherClientOfTheSameBoard().reads.requireBoard().ticketDocumentListing;
+      const listing = anotherClientOfTheSameBoard().reads.requireBoard().artifactSessionListing;
       expect(listing.unreadable).toEqual([]);
-      expect(listing.records.map((loadedRecord) => loadedRecord.record.ticketId)).toEqual([first.result]);
+      expect(listing.records.map((sessionRecord) => sessionRecord.ticketNumber)).toEqual([first.result]);
+      const spec = await anotherClientOfTheSameBoard().reads.ticketArtifacts().readArtifact({ ticketNumber: second.result, fileName: 'ticket.md' });
+      expect(spec.verdict).toBe('not-delivered');
     },
   },
   {
-    claim: 'a document text that starts with a byte order mark is read back byte for byte, its record readable',
+    claim: 'a file\'s text that starts with a byte order mark is read back byte for byte through the storage port',
     check: async (subject) => {
       const { store, anotherClientOfTheSameBoard } = await subject();
       const opened = await store.transactions.transact({
@@ -285,12 +311,11 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
       const specText = '\uFEFF## Acceptance\n\nA1. The basket shows.\n';
 
       await applyCommand(store, {
-        kind: 'ticket-document-save', ticketReference: opened.result, document: 'spec', baseVersion: null, markdown: specText
+        kind: 'artifact-edit', ticketReference: opened.result, fileName: 'ticket.md', text: specText
       });
 
-      const listing = anotherClientOfTheSameBoard().reads.requireBoard().ticketDocumentListing;
-      expect(listing.unreadable).toEqual([]);
-      expect(Object.values(listing.records[0]?.textOfContentHash ?? {})).toEqual([specText]);
+      const spec = await anotherClientOfTheSameBoard().reads.ticketArtifacts().readArtifact({ ticketNumber: opened.result, fileName: 'ticket.md' });
+      expect(spec.verdict === 'read' ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(spec.content) : spec.verdict).toBe(specText);
     },
   },
   {

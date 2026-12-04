@@ -204,16 +204,20 @@ function sharedRepositoryLandingOf(
 }
 
 /**
- * What a landing reads a ticket's Acceptance from: its documents records, where a board without them reads every Acceptance from the body,
- * and the log, whose newest review record of the ticket accounts for each item.
+ * What a landing reads a ticket's Acceptance from: its documents, the ticket's text where a board has none, and the log, whose newest review
+ * record of the ticket accounts for each item.
  */
-export type TicketLandingReadings = Pick<Board, 'ticketDocumentRecordOf' | 'logRecordsSoFar' | 'waiversOfTicket'>;
+export type TicketLandingReadings = Pick<Board, 'editedDocumentsOf' | 'logRecordsSoFar' | 'waiversOfTicket' | 'ticketTextOf'>;
 
-/** The text whose first `## Acceptance` holds the items: a ticket with documents takes them from its approved spec, before its body. */
+/**
+ * The text whose first `## Acceptance` holds the items: a ticket with documents takes them from its approved spec, before its text; the
+ * ticket's text is its own document once delivered, its request until then.
+ */
 function acceptanceTextOf(ticket: Readonly<Ticket>, readings: TicketLandingReadings): string {
-  const loadedRecord = readings.ticketDocumentRecordOf(ticket.frontmatter.id);
-  const specText     = loadedRecord === null ? null : TicketDocumentReadingUtil.approvedHeadOf(loadedRecord, 'spec')?.text ?? '';
-  return specText === null ? ticket.request : `${specText}\n\n${ticket.request}`;
+  const ticketText = readings.ticketTextOf(ticket.frontmatter.id);
+  const documents  = readings.editedDocumentsOf(ticket.frontmatter.id);
+  const specText   = documents === null ? null : TicketDocumentReadingUtil.approvedHeadOf(documents, 'spec')?.text ?? '';
+  return specText === null ? ticketText : `${specText}\n\n${ticketText}`;
 }
 
 /** The claims of the ticket's newest review record; none for a ticket no review was recorded for. */

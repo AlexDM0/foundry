@@ -3,8 +3,8 @@
  * the hold, so a step lost to a crash is derived again on the next pass.
  */
 import type { DecisionKind, DecisionQuestion }                              from './Decision.ts';
+import type { TicketDocumentKind }                                          from './EditedDocument.ts';
 import type { IncidentDefaultCause, IncidentDeliveryTurn, IncidentOpening } from './Incident.ts';
-import type { TicketDocumentKind }                                          from './TicketDocument.ts';
 
 export type ParkCause = 'failed-passes' | 'red-resumes-spent';
 

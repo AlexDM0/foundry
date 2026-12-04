@@ -47,7 +47,21 @@ import type {
   EffectUnresolvedReason
 } from 'forge-contracts/TicketDocumentsDocument';
 
-import type { DraftState as ModelDraftState }                                 from '../../domain/tracker-model/@types/Draft.ts';
+import type {
+  CommentView as ModelCommentView,
+  DocumentMessageSender as ModelDocumentMessageSender,
+  DocumentMessageState as ModelDocumentMessageState,
+  DocumentProposalState as ModelDocumentProposalState,
+  ProposalMode as ModelProposalMode
+} from '../../domain/tracker-model/@types/ArtifactSession.ts';
+import type { DraftState as ModelDraftState }          from '../../domain/tracker-model/@types/Draft.ts';
+import {
+  TICKET_DOCUMENT_KINDS as MODEL_TICKET_DOCUMENT_KINDS,
+  type DocumentApprover as ModelDocumentApprover,
+  type DocumentAuthor as ModelDocumentAuthor,
+  type DocumentStanding as ModelDocumentStanding,
+  type TicketDocumentKind as ModelTicketDocumentKind
+} from '../../domain/tracker-model/@types/EditedDocument.ts';
 import { GATE_PHASES as MODEL_GATE_PHASES, type GatePhase as ModelGatePhase } from '../../domain/tracker-model/@types/GatePhase.ts';
 import type { JobState as ModelJobState }                                     from '../../domain/tracker-model/@types/Job.ts';
 import {
@@ -66,18 +80,6 @@ import type {
   TicketStatus as ModelTicketStatus,
   TicketType as ModelTicketType
 } from '../../domain/tracker-model/@types/Ticket.ts';
-import {
-  TICKET_DOCUMENT_KINDS as MODEL_TICKET_DOCUMENT_KINDS,
-  type CommentView as ModelCommentView,
-  type DocumentApprover as ModelDocumentApprover,
-  type DocumentAuthor as ModelDocumentAuthor,
-  type DocumentMessageSender as ModelDocumentMessageSender,
-  type DocumentMessageState as ModelDocumentMessageState,
-  type DocumentProposalState as ModelDocumentProposalState,
-  type DocumentStanding as ModelDocumentStanding,
-  type ProposalMode as ModelProposalMode,
-  type TicketDocumentKind as ModelTicketDocumentKind
-} from '../../domain/tracker-model/@types/TicketDocument.ts';
 import { AGENT_EFFORTS as MODEL_AGENT_EFFORTS }                                           from '../../domain/tracker-model/constants/AgentSettings.ts';
 import { JOB_STATES as MODEL_JOB_STATES }                                                 from '../../domain/tracker-model/constants/JobStates.ts';
 import { TASK_STATUSES as MODEL_TASK_STATUSES, TICKET_STATUSES as MODEL_TICKET_STATUSES } from '../../domain/tracker-model/constants/Statuses.ts';

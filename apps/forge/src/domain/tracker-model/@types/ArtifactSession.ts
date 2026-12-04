@@ -1,20 +1,9 @@
 /**
- * A ticket's documents in the spec-then-plan route, kept by the local store as one record per ticket beside a content file per version.
- * A version is known by its content hash; its number is for display. Line numbers are 1-based, and a range includes both ends.
+ * The edit session of a ticket's files, `<data>/artifact-sessions/<number>.json` in the board store: per file the messages to its agent,
+ * the agent's proposals, the proposal mode, the version the agent called ready and the counters. A version is named by its number, its
+ * place among the file's version entries in the ticket's record. Line numbers are 1-based, and a range includes both ends.
  */
-export type TicketDocumentKind = 'spec' | 'plan';
-
-/** In pipeline order: where two documents disagree, the later one wins. */
-export const TICKET_DOCUMENT_KINDS: readonly TicketDocumentKind[] = Object.freeze(['spec', 'plan']);
-
-export const TICKET_DOCUMENTS_FORMAT_VERSION = 1;
-
-/** The most characters one version of a document holds (`document-too-long`). */
-export const TICKET_DOCUMENT_CHARACTER_LIMIT = 200_000;
-
-export type DocumentAuthor = 'person' | 'agent';
-
-export type DocumentApprover = 'person' | 'pipeline';
+export const ARTIFACT_SESSION_FORMAT_VERSION = 1;
 
 export type ProposalMode = 'ask-first' | 'auto-apply';
 
@@ -27,8 +16,6 @@ export type DocumentProposalState = 'proposed' | 'applied' | 'discarded' | 'conf
 
 export type CommentView = 'preview' | 'code';
 
-export type DocumentStanding = 'unwritten' | 'drafting' | 'awaiting-review' | 'approved' | 'changed-since-approval' | 'out-of-date';
-
 export interface LineRange {
   from: number;
   to:   number;
@@ -37,30 +24,6 @@ export interface LineRange {
 export interface ColumnRange {
   from: number;
   to:   number;
-}
-
-export interface DocumentVersion {
-  number:              number;
-  contentHash:         string;
-  author:              DocumentAuthor;
-  jobId?:              string;
-  at:                  string;
-  /** An agent's version: the main-line commit of the agent's snapshot. */
-  constitutionCommit?: string;
-}
-
-/** Approvals are append-only: a later version never removes one. */
-export interface DocumentApproval {
-  /** The version number approved. */
-  number:             number;
-  contentHash:        string;
-  by:                 DocumentApprover;
-  at:                 string;
-  /** The main line's tip at the approval. */
-  constitutionCommit: string;
-  /** A plan's approval only: the spec version it was approved on. */
-  onSpecNumber?:      number;
-  onSpecContentHash?: string;
 }
 
 export interface DiagramAnchor {
@@ -81,7 +44,7 @@ export interface CommentAnchor {
   diagram?:         DiagramAnchor;
 }
 
-/** User's answer to the document agent's question, in parts: its question, the option User chose and User's own words. */
+/** User's answer to the agent's question, in parts: its question, the option User chose and User's own words. */
 export interface DocumentAnswer {
   question: string;
   /** The chosen option's label; `null` for an answer of free text alone. */
@@ -95,13 +58,13 @@ export interface DocumentMessage {
   messageId:       string;
   /** `C<n>`, only on an anchored message that answers no decision. */
   commentNumber?:  number;
-  /** `E<n>`, only on User's answer to the document agent's own question, anchored where the question was. */
+  /** `E<n>`, only on User's answer to the agent's own question, anchored where the question was. */
   decisionId?:     string;
   /** Written with `decisionId`. */
   answer?:         DocumentAnswer;
   /** As sent, never rewritten. */
   anchor?:         CommentAnchor;
-  /** The anchor at the head version; absent when unanchored or orphaned. */
+  /** The anchor at the current version; absent when unanchored or orphaned. */
   placement?:      LineRange;
   orphaned?:       true;
   text:            string;
@@ -126,7 +89,7 @@ export interface DocumentProposal {
   /** `P<n>`. */
   proposalId:        string;
   jobId:             string;
-  /** `null`: the document's first write. */
+  /** `null`: the file's first write. */
   baseNumber:        number | null;
   edits:             LineEdit[];
   summary:           string;
@@ -137,10 +100,8 @@ export interface DocumentProposal {
   at:                string;
 }
 
-export interface TicketDocument {
-  kind:               TicketDocumentKind;
-  versions:           DocumentVersion[];
-  approvals:          DocumentApproval[];
+/** One file's edit session. */
+export interface ArtifactSessionOfFile {
   messages:           DocumentMessage[];
   proposals:          DocumentProposal[];
   proposalMode:       ProposalMode;
@@ -151,15 +112,9 @@ export interface TicketDocument {
   nextProposalNumber: number;
 }
 
-export interface TicketDocumentRecord {
-  version:   typeof TICKET_DOCUMENTS_FORMAT_VERSION;
-  ticketId:  string;
-  openedAt:  string;
-  documents: TicketDocument[];
-}
-
-/** A record as the store loads it, with the text of every version it names keyed by content hash, so the Board judges without a file. */
-export interface LoadedTicketDocumentRecord {
-  record:            TicketDocumentRecord;
-  textOfContentHash: Record<string, string>;
+/** A ticket's edit sessions, keyed by file name; the record's being there opens the ticket's documents to their agents. */
+export interface ArtifactSessionRecord {
+  formatVersion: typeof ARTIFACT_SESSION_FORMAT_VERSION;
+  ticketNumber:  string;
+  files:         Record<string, ArtifactSessionOfFile>;
 }

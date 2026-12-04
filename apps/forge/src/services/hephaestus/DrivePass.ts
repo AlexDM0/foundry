@@ -649,6 +649,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       if (refusal === null) spawnedInstances.add(`${job.id}:${job.childInstance}`);
       else if ('apiBillingKeyMissingFor' in refusal) apiBillingKeyIsMissing = true;
       else if ('airlockConflictsUnknownFor' in refusal || 'talosDidNotLaunch' in refusal || 'sessionConfinementRefusedFor' in refusal) continue;
+      else if ('ticketHeldFor' in refusal) continue;
       else if ('setupBillingNotChosenFor' in refusal) continue;
       else if ('notLaunchedJobId' in refusal) agentProgramRefusals.push(refusal);
       else if ('unreadableJobFile' in refusal) unreadableJobFiles.push(refusal.unreadableJobFile);

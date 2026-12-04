@@ -1,42 +1,17 @@
 /**
- * A ticket's documents record as its stored JSON: every key in one fixed order and an optional key only once set, so a record read and
+ * A ticket's session record as its stored JSON: every key in one fixed order and an optional key only once set, so a record read and
  * written back stays byte for byte as it was.
  */
 import type {
+  ArtifactSessionOfFile,
+  ArtifactSessionRecord,
   CommentAnchor,
-  DocumentApproval,
   DocumentMessage,
   DocumentProposal,
-  DocumentVersion,
-  LineEdit,
-  TicketDocument,
-  TicketDocumentRecord
-} from '../../domain/tracker-model/@types/TicketDocument.ts';
+  LineEdit
+} from '../../domain/tracker-model/@types/ArtifactSession.ts';
 
 const INDENTATION_SPACES = 2;
-
-function versionOf(version: Readonly<DocumentVersion>): Record<string, unknown> {
-  return {
-    number:      version.number,
-    contentHash: version.contentHash,
-    author:      version.author,
-    ...(version.jobId === undefined ? {} : { jobId: version.jobId }),
-    at:          version.at,
-    ...(version.constitutionCommit === undefined ? {} : { constitutionCommit: version.constitutionCommit }),
-  };
-}
-
-function approvalOf(approval: Readonly<DocumentApproval>): Record<string, unknown> {
-  return {
-    number:             approval.number,
-    contentHash:        approval.contentHash,
-    by:                 approval.by,
-    at:                 approval.at,
-    constitutionCommit: approval.constitutionCommit,
-    ...(approval.onSpecNumber === undefined ? {} : { onSpecNumber: approval.onSpecNumber }),
-    ...(approval.onSpecContentHash === undefined ? {} : { onSpecContentHash: approval.onSpecContentHash }),
-  };
-}
 
 function anchorOf(anchor: Readonly<CommentAnchor>): Record<string, unknown> {
   return {
@@ -97,26 +72,22 @@ function proposalOf(proposal: Readonly<DocumentProposal>): Record<string, unknow
   };
 }
 
-function documentOf(document: Readonly<TicketDocument>): Record<string, unknown> {
+function sessionOfFileOf(session: Readonly<ArtifactSessionOfFile>): Record<string, unknown> {
   return {
-    kind:               document.kind,
-    versions:           document.versions.map(versionOf),
-    approvals:          document.approvals.map(approvalOf),
-    messages:           document.messages.map(messageOf),
-    proposals:          document.proposals.map(proposalOf),
-    proposalMode:       document.proposalMode,
-    ...(document.readyAtNumber === undefined ? {} : { readyAtNumber: document.readyAtNumber }),
-    nextMessageNumber:  document.nextMessageNumber,
-    nextCommentNumber:  document.nextCommentNumber,
-    nextProposalNumber: document.nextProposalNumber,
+    messages:           session.messages.map(messageOf),
+    proposals:          session.proposals.map(proposalOf),
+    proposalMode:       session.proposalMode,
+    ...(session.readyAtNumber === undefined ? {} : { readyAtNumber: session.readyAtNumber }),
+    nextMessageNumber:  session.nextMessageNumber,
+    nextCommentNumber:  session.nextCommentNumber,
+    nextProposalNumber: session.nextProposalNumber,
   };
 }
 
-function contentsOf(record: Readonly<TicketDocumentRecord>): string {
-  const stored = {
-    version: record.version, ticketId: record.ticketId, openedAt: record.openedAt, documents: record.documents.map(documentOf)
-  };
+function contentsOf(record: Readonly<ArtifactSessionRecord>): string {
+  const files = Object.fromEntries(Object.entries(record.files).map(([fileName, session]) => [fileName, sessionOfFileOf(session)]));
+  const stored = { formatVersion: record.formatVersion, ticketNumber: record.ticketNumber, files };
   return `${JSON.stringify(stored, null, INDENTATION_SPACES)}\n`;
 }
 
-export const TicketDocumentsFileWriter = Object.freeze({ contentsOf });
+export const ArtifactSessionWriter = Object.freeze({ contentsOf });

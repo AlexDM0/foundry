@@ -27,7 +27,9 @@ import { Bouncer, type RelayingJob }                     from '../control/Bounce
 import { ControlService }                                from '../control/ControlService.ts';
 import type { BoardTransaction }                         from '../tracker/BoardTransaction.ts';
 import { JobArtifactFolder }                             from './JobArtifactFolder.ts';
+import { JobLaunch }                                     from './JobLaunch.ts';
 import { PipelineAgentSessions }                         from './PipelineAgentSessions.ts';
+import { StoredFileUnreadable }                          from './StoredFileUnreadable.ts';
 
 export interface PendingHatchRequest {
   jobId:             string;
@@ -99,8 +101,14 @@ function replyExists(hatchDirectory: string, requestId: string): boolean {
   }
 }
 
+/** The commit a job's run started from, which its hand-over names as made from; `null` where its start record is absent or unreadable. */
+function runStartCommitOf(trackerDirectory: string, jobId: string): string | null {
+  const start = JobLaunch.jobStartOf(trackerDirectory, jobId);
+  return start === null || StoredFileUnreadable.isUnreadableFile(start) ? null : start.startCommit;
+}
+
 /** Outside the lock: every unanswered request of each job whose folder may be read, in request-id order within a job. */
-function pendingRequestsOf(repositoryRoot: string, jobs: readonly Readonly<Job>[]): PendingHatchRequest[] {
+function pendingRequestsOf(repositoryRoot: string, jobs: readonly Readonly<Job>[], trackerDirectory: string): PendingHatchRequest[] {
   return jobs.filter(hatchIsReadable).flatMap((job) => {
     const hatchDirectory = hatchDirectoryOf(repositoryRoot, job.id);
     return requestIdsIn(hatchDirectory)
@@ -110,7 +118,8 @@ function pendingRequestsOf(repositoryRoot: string, jobs: readonly Readonly<Job>[
         const stored = new HatchRequestIngestion(hatchRequestFilePathOf(hatchDirectory, requestId)).read();
         if (stored.verdict !== 'readable') return [];
         const handsOver = stored.reading.verdict === 'read' && stored.reading.command.kind === 'artifact-hand-over';
-        const handedOverFolder = handsOver ? JobArtifactFolder.handedOverFolderOf(JobArtifactFolder.artifactFolderOf(hatchDirectory)) : undefined;
+        const artifactFolder = JobArtifactFolder.artifactFolderOf(hatchDirectory);
+        const handedOverFolder = handsOver ? JobArtifactFolder.handedOverFolderOf(artifactFolder, runStartCommitOf(trackerDirectory, job.id)) : undefined;
         return [{
           jobId: job.id, requestId, reading: stored.reading, ...(handedOverFolder === undefined ? {} : { handedOverFolder })
         }];
@@ -170,6 +179,13 @@ function stampedCommandOf(command: ControlCommand, snapshotCommit: string | null
   return { ...command, constitutionCommit: snapshotCommit };
 }
 
+/** A document agent's run keeps no start record: the commit of its snapshot is the main line its run started from. */
+function handedOverFolderOf(request: PendingHatchRequest, snapshotCommit: string | null): HandedOverFolder | undefined {
+  const folder = request.handedOverFolder;
+  if (folder === undefined || folder.runStartCommit !== undefined || snapshotCommit === null) return folder;
+  return { ...folder, runStartCommit: snapshotCommit };
+}
+
 function replyOf(
   change: BoardTransaction,
   job: Readonly<Job>,
@@ -195,7 +211,8 @@ function replyOf(
     return { reply: refusedReply(request.requestId, 'refused', detail), commandKind: reading.command.kind };
   }
   try {
-    const contextOfRequest = request.handedOverFolder === undefined ? context : { ...context, handedOverFolder: request.handedOverFolder };
+    const handedOverFolder = handedOverFolderOf(request, snapshotCommit);
+    const contextOfRequest = handedOverFolder === undefined ? context : { ...context, handedOverFolder };
     const applied = ControlService.apply(stampedCommandOf(verdict.command, snapshotCommit), change, contextOfRequest);
     const handOver = handOverAnswerOf(applied.result);
     return {

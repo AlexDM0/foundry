@@ -4,13 +4,13 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { DocumentMessage }                                  from '../../domain/tracker-model/@types/TicketDocument.ts';
+import type { DocumentMessage }                                  from '../../domain/tracker-model/@types/ArtifactSession.ts';
 import { LaunchSlotUtil }                                        from '../../domain/tracker-model/utils/LaunchSlotUtil.ts';
 import type { WorkerProfile }                                    from '../../lib/agent-launch/WorkerProfile.ts';
 import type { EffectReadingRequest }                             from '../../shared/@types/EffectReading.ts';
 import { boardFixture, ticketFixture, type BoardFixture }        from '../../testing/BoardFixtures.ts';
 import { GIT_CALL_SHAPES, useRecordedGit, type RecordedGitStep } from '../../testing/RecordedGit.ts';
-import { ticketDocumentRecordFixture }                           from '../../testing/TicketDocumentFixtures.ts';
+import { ticketDocumentsFixture }                                from '../../testing/TicketDocumentFixtures.ts';
 import { describeWhenGitIsRecorded }                             from '../../testing/ToolGuard.ts';
 import { EffectReadings }                                        from './EffectReadings.ts';
 
@@ -36,8 +36,8 @@ interface ReadingsFixture extends BoardFixture {
 
 function readingsFixture(): ReadingsFixture {
   const fixture = boardFixture({
-    tickets:               [ticketFixture({ id: '004', status: 'draft' })],
-    ticketDocumentRecords: [ticketDocumentRecordFixture('004', [{ kind: 'plan', texts: [PLAN_TEXT] }])],
+    tickets:         [ticketFixture({ id: '004', status: 'draft' })],
+    ticketDocuments: [ticketDocumentsFixture('004', [{ kind: 'plan', texts: [PLAN_TEXT] }])],
   });
   fixture.progress.jobs = [];
   let now = 1_000;
@@ -45,7 +45,7 @@ function readingsFixture(): ReadingsFixture {
   const readings = EffectReadings.createEffectReadings({ wake: () => { wakeCount += 1; }, nowMilliseconds: () => now, timeoutMilliseconds: 60_000 });
   const changedTickets: string[] = [];
   readings.onChanged((ticketId) => changedTickets.push(ticketId));
-  const boardMessages = (): readonly DocumentMessage[] => (fixture.board.ticketDocuments().documentOf('004', 'plan')?.messages ?? [])
+  const boardMessages = (): readonly DocumentMessage[] => (fixture.board.ticketDocuments().documentOf('004', 'plan')?.session.messages ?? [])
     .filter((message) => message.from === 'board');
   return {
     ...fixture, readings, advance: (milliseconds) => { now += milliseconds; }, wakes: () => wakeCount, changedTickets, boardMessages
@@ -160,7 +160,7 @@ describeWhenGitIsRecorded('a settled reading', () => {
     const [message] = fixture.boardMessages();
     expect(message).toMatchObject({ messageId: 'M1', state: 'queued', queuedAt: AT });
     expect(JSON.parse(message?.text ?? '')).toMatchObject({ effectReading: { document: 'plan', version: 1, state: 'read' } });
-    expect(fixture.board.changedTicketDocumentRecords().map((loadedRecord) => loadedRecord.record.ticketId)).toEqual(['004']);
+    expect(fixture.board.changedArtifactSessionRecords().map((sessionRecord) => sessionRecord.ticketNumber)).toEqual(['004']);
   });
 });
 
@@ -208,8 +208,8 @@ describe('a failed reading', () => {
     const fixture = readingsFixture();
     fixture.readings.request(REQUEST);
     const refusedHold = boardFixture({
-      tickets:               [ticketFixture({ id: '004', status: 'draft' })],
-      ticketDocumentRecords: [ticketDocumentRecordFixture('004', [{ kind: 'plan', texts: [PLAN_TEXT] }])],
+      tickets:         [ticketFixture({ id: '004', status: 'draft' })],
+      ticketDocuments: [ticketDocumentsFixture('004', [{ kind: 'plan', texts: [PLAN_TEXT] }])],
     });
     refusedHold.progress.jobs = [];
     fixture.readings.launchDue(refusedHold.board, AT);

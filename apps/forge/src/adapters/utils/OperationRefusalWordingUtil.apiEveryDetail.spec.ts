@@ -77,6 +77,9 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'document-snapshot-touched': {
     reason: 'document-snapshot-touched', ticketId: '004', document: 'spec', jobId: 'J7', checks: ['V16']
   },
+  'document-run-short-of-files': {
+    reason: 'document-run-short-of-files', ticketId: '004', document: 'spec', jobId: 'J7', fileNames: ['diagram.html']
+  },
   'abandon-without-reason':                          { reason: 'abandon-without-reason', ticketId: '004' },
   'tokens-without-a-row':                            { reason: 'tokens-without-a-row', ticketId: '004' },
   'rereview-outside-review':                         { reason: 'rereview-outside-review', ticketId: '004', status: 'reviewed' },

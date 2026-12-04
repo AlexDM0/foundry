@@ -2,7 +2,8 @@
  * The tickets' states as a store: one `ticket-states/<number>.json` per ticket. Nothing here throws because a stored state is bad: a
  * malformed one is a listing entry, so one broken record cannot take down `status` or `render`.
  */
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join }       from 'node:path';
 
 import { ProgressFileIngestion }                                         from '../../adapters/progress/ProgressFileIngestion.ts';
 import { TicketStateFile }                                               from '../../adapters/ticket-states/TicketStateFile.ts';
@@ -130,11 +131,12 @@ export function everyTicketStateFilePathIn(workspace: Workspace): string[] {
   return ticketStateFileNamesIn(workspace).map((fileName) => join(ticketStateRecordsFolder, fileName));
 }
 
-/** A ticket file or kept content of the format before the ticket states: its board is set up again, never read half. */
+/** A ticket file, kept content or documents folder of an older format: its board is set up again, never read half. */
 export function olderTicketStoreFilePathOf(workspace: Workspace): string | null {
-  const { olderTicketFilesFolder, olderCommittedContentFolder } = localStoreLayoutOf(workspace);
+  const { olderTicketFilesFolder, olderCommittedContentFolder, olderTicketDocumentsFolder } = localStoreLayoutOf(workspace);
   const olderTicketFile = storeFolderFileNamesIn(olderTicketFilesFolder, '.md')[0];
   if (olderTicketFile !== undefined) return join(olderTicketFilesFolder, olderTicketFile);
   const olderKeptContent = storeFolderFileNamesIn(olderCommittedContentFolder, '.json')[0];
-  return olderKeptContent === undefined ? null : join(olderCommittedContentFolder, olderKeptContent);
+  if (olderKeptContent !== undefined) return join(olderCommittedContentFolder, olderKeptContent);
+  return existsSync(olderTicketDocumentsFolder) ? olderTicketDocumentsFolder : null;
 }

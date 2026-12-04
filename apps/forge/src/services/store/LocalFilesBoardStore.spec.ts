@@ -206,6 +206,15 @@ describe('a ticket\'s state and its record', () => {
 
     expect(store.reads.readBoard()).toEqual({ verdict: 'unreadable', unreadableFile: 'older-ticket-store', filePath: join(olderTicketFilesFolder, '001-example.md') });
   });
+
+  test('a board that still holds the spec and plan records of the format before the session records is refused whole, naming the folder', async () => {
+    const { store, workspace } = await initialisedStoreIn('');
+    const { olderTicketDocumentsFolder } = localStoreLayoutOf(workspace);
+    mkdirSync(join(olderTicketDocumentsFolder, '001'), { recursive: true });
+    writeFileSync(join(olderTicketDocumentsFolder, '001', 'record.json'), '{ "version": 1 }\n');
+
+    expect(store.reads.readBoard()).toEqual({ verdict: 'unreadable', unreadableFile: 'older-ticket-store', filePath: olderTicketDocumentsFolder });
+  });
 });
 
 describe('the lock', () => {

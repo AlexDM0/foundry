@@ -1067,3 +1067,49 @@ here: the package, the question, the options, the reading built, and why.
 - **The document agent while its document waits** (9.17). Options: it stays `awaiting-answer`, its own turn's resumes
   let through and a new message a return; every resume refused. Built: the first. Why: those resumes finish the turn
   that marked the document ready; refusing them would throw inside Hephaestus's hold.
+
+## 2.I
+
+- **The retake of `FrozenLogProblems.json`.** Options: leave the table, since the hand-over record moved no row; add a
+  row for the new field shape. Built: one row added, "the made-from field madeFrom of artifact-handed-over holds an
+  empty object", read as `fields.madeFrom.files is not a list`. Why: the table holds one row per field shape, and the
+  log can give that reason since `artifact-handed-over` exists; every other row and every sentence is unchanged.
+- **When a run's read-only copies go.** Options: at the end of the run, at each place a job ends; when the ticket's next
+  run reads its files, the copies of every run of the ticket that is no longer live; never, until the ticket goes.
+  Built: the second, with all of them going with the ticket (`ReadCopyFolders.removeReadCopiesOfEndedRuns`). Why: a job
+  ends at many places, and a crash ends none of them; the next run's launch is the one place every leftover passes, and
+  the live runs of the ticket keep theirs, so a plan's agent beside a spec's agent loses nothing.
+- **What a document agent's version was made from.** Options: the files its row reads by Delivers, as a worker's
+  hand-over; the spec version the plan's agent was given and its snapshot's commit. Built: the second: a plan's
+  `madeFrom.files` holds the spec version its attempt names, a spec's none, and `mainCommit` is the commit its snapshot
+  was stamped with. Why: that is what the agent read; its session writes the document, so it has no hand-over folder
+  for its document.
+- **An approval's main line on the old documents endpoint.** Options: the main line's tip at the approval, as before;
+  the `mainCommit` of the approved version's hand-over record. Built: the second, empty for a version that a person or
+  the edit session made. Why: [33] shows what a version was made from, which is the run's, and the approval keeps no
+  commit of its own since the sign-off entry has none; the contract keeps its shape (`lines/2-I-unowned.md` item 13).
+- **An unreadable session record on the documents endpoint.** Options: keep naming it as the spec and plan; name the
+  record that is in the way. Built: `artifact-session`, worded "a ticket's edit session record". Why: the refusal names
+  the file a person must repair; the route recording records no unreadable case, so it is not retaken.
+- **A document agent's ready while its ticket is held** (review 2.I-D1). Options: judge V21 on the record, which reads as
+  holding nothing and fails the job; let the ready pass with nothing written; refuse the ready as held and keep the job.
+  Built: the third: V21 is not judged while the ticket is held, and `markReady` refuses `ticket-record-unusable`. Why:
+  [182] holds a ticket whose record cannot be used without failing its runs, as a worker's job waits in Customs; the
+  agent is told why and calls the document ready again once a message resumes it.
+- **The versions the session record names** (review 2.I-D4). Options: the content hashes 2A section 6.4 names
+  (`readyAtVersion`, proposals' base and applied versions); the numbers, a version's place among the file's version
+  entries. Built: the numbers (`readyAtNumber`, `baseNumber`, `appliedNumber`, `forSpecNumber`, a comment anchor's
+  `versionNumber`). Why: the record's version entries are only ever appended, so a number names one version for the
+  ticket's life, and the session, its anchors and the endpoint's numbers move over unchanged; the hash stays the
+  version wherever a sign-off or a run names it. 5.D may name versions by hash when the session serves any artifact.
+- **What a run reads until a step's Context exists** (review 2.I-D5). Options: nothing beyond the ticket's text, spec
+  and plan; every Delivers entry of the rows before the run's own in the ticket's flow. Built: the second
+  (`ArtifactStepUtil.namesReadByRowOf`). Why: the record holds no Context list before 6.B, and stage 2 already reads
+  the pipeline's order for "Used by" (`stage-2-leftovers.md` item 9). In the pipeline forge proposes the builder and the
+  reviewers deliver nothing [124], so a reviewer gets no builder's file [125]; a board that adds one to the builder's
+  Delivers gives it to its reviewers until 6.B lets each step name its own.
+- **The texts a Board that only reads holds** (review 2.I-D2). Options: no texts, so the board document's ticket shows
+  its request and a "Spec, then plan" ticket no Acceptance items; read them through the port on every read; the texts
+  the store's newest write held, as its records are. Built: the third (`StoreReadFace.documentTextsAsLastWritten`, held
+  by `BoardStateReader.ts`). Why: the read side is synchronous and reads the records the same way; Hephaestus writes on
+  every pass, so the texts are as fresh as the records beside them.

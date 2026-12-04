@@ -17,7 +17,9 @@ export const LOCAL_STORE_FILES = {
   DRAFTS_DIRECTORY_NAME:                  'filing-cabinet',
   /** The kept content of the format before the ticket states, refused as `tickets` is. */
   OLDER_COMMITTED_CONTENT_DIRECTORY_NAME: 'committed-content',
-  TICKET_DOCUMENTS_DIRECTORY_NAME:        'ticket-documents',
+  /** The spec and plan records of the format before the session records; refused as `tickets` is. */
+  OLDER_TICKET_DOCUMENTS_DIRECTORY_NAME:  'ticket-documents',
+  ARTIFACT_SESSIONS_DIRECTORY_NAME:       'artifact-sessions',
   LOCK_DIRECTORY_NAME:                    '.lock',
   HOLD_JOURNAL_FILE_NAME:                 'hold-journal.json',
 } as const;

@@ -35,6 +35,7 @@ import { TicketDocumentsAssembly, type ConstitutionNumbers }                   f
 import type { UnreadableBoardFiles }                                           from '../../../src/services/hephaestus/UnreadableBoardFiles.ts';
 import type { StoreReadFace }                                                  from '../../../src/services/store/BoardStore.ts';
 import { readingBoardOfContents }                                              from '../../../src/services/tracker/BoardOfContents.ts';
+import { readingBoardWithTicketsOf }                                           from '../../../src/services/tracker/DocumentTextReads.ts';
 import { PictureStore, type PictureStoring }                                   from '../../../src/services/tracker/PictureStore.ts';
 import type { EffectReadingSource }                                            from '../../../src/shared/@types/EffectReading.ts';
 import { OperationRefusal, type OperationRefusalDetail }                       from '../../../src/shared/OperationRefusal.ts';
@@ -109,22 +110,23 @@ interface TicketDocumentsReads {
 
 /**
  * `GET /api/tickets/<ticket>/documents`: the document, or 404 worded for a reference that names no ticket, a ticket with no documents, or
- * one whose documents record cannot be read, which is named as unreadable, never as absent.
+ * one whose session record cannot be read, which is named as unreadable, never as absent. The ticket's record and texts are read fresh.
  */
-function ticketDocumentsAnswerOf(boardReads: StoreReadFace, reads: TicketDocumentsReads, ticketReference: string): RouteAnswer {
+async function ticketDocumentsAnswerOf(boardReads: StoreReadFace, reads: TicketDocumentsReads, ticketReference: string): Promise<RouteAnswer> {
   const contents = boardReads.requireBoard();
-  const board    = readingBoardOfContents(contents);
-  const ticket   = board.ticketByReference(ticketReference);
+  const ticket   = readingBoardOfContents(contents).ticketByReference(ticketReference);
   try {
     if (ticket === undefined) throw new OperationRefusal('refused', { kind: 'no-readable-ticket', reference: ticketReference });
     const ticketId = ticket.frontmatter.id;
-    const unreadableRecord = contents.ticketDocumentListing.unreadable.find((unreadable) => unreadable.key === ticketId);
+    const unreadableRecord = contents.artifactSessionListing.unreadable.find((unreadable) => unreadable.key === ticketId);
     if (unreadableRecord !== undefined) {
-      throw new OperationRefusal('refused', { kind: 'unreadable-file-in-the-way', filePath: unreadableRecord.location, record: 'ticket-documents' });
+      throw new OperationRefusal('refused', { kind: 'unreadable-file-in-the-way', filePath: unreadableRecord.location, record: 'artifact-session' });
     }
+    const board = await readingBoardWithTicketsOf(contents, boardReads.ticketArtifacts(), [ticketId]);
     const document = TicketDocumentsAssembly.ticketDocumentsOf({
       ticket,
-      loadedRecord:            board.ticketDocumentRecordOf(ticketId),
+      documents:               board.editedDocumentsOf(ticketId),
+      logRecords:              board.logRecordsSoFar(),
       pipeline:                board.pipelineOfTicket(ticketId),
       trackedConstitutionPath: InstructionFiles.trackedConstitutionPathOf(board),
       jobs:                    board.jobs(),

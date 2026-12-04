@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { CommentAnchor } from '../@types/TicketDocument.ts';
+import type { CommentAnchor } from '../@types/ArtifactSession.ts';
 import { CommentAnchorUtil }  from './CommentAnchorUtil.ts';
 
 const TEXT = '# Basket\n\n## Behaviour\n\n### Totals\n\nThe total shows.\n\n## Acceptance\n\n```sh\n# not a heading\n```\nA1. It holds.\n';

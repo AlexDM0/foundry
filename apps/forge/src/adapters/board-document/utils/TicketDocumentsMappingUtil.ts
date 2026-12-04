@@ -1,7 +1,7 @@
 /**
- * A ticket's documents record mapped into the contract's documents of `GET /api/v1/tickets/{ticketId}/documents` and into the summary
- * the board document carries on the ticket.
- * Every field is named, so a field the record gains reaches no reader until it is mapped here.
+ * A ticket's spec and plan mapped into the contract's documents of `GET /api/v1/tickets/{ticketId}/documents` and into the board
+ * document's summary of them; what a version was made from comes from its run's hand-over in the log. Every field is named, so a field
+ * the model gains reaches no reader until it is mapped here.
  */
 import type { BoardTicketDocumentsSummaryDocument, TicketDocumentSummaryDocument } from 'forge-contracts/BoardPageDocuments';
 import type {
@@ -21,17 +21,19 @@ import type {
 
 import type {
   CommentAnchor,
-  DocumentApproval,
   DocumentMessage,
   DocumentProposal,
+  LineRange
+} from '../../../domain/tracker-model/@types/ArtifactSession.ts';
+import type {
+  DocumentApproval,
   DocumentStanding,
   DocumentVersion,
-  LineRange,
-  LoadedTicketDocumentRecord,
-  TicketDocument,
+  EditedDocument,
+  EditedDocuments,
   TicketDocumentKind
-} from '../../../domain/tracker-model/@types/TicketDocument.ts';
-import { TICKET_DOCUMENT_KINDS }      from '../../../domain/tracker-model/@types/TicketDocument.ts';
+} from '../../../domain/tracker-model/@types/EditedDocument.ts';
+import { TICKET_DOCUMENT_KINDS }      from '../../../domain/tracker-model/@types/EditedDocument.ts';
 import { DocumentLineMergeUtil }      from '../../../domain/tracker-model/utils/DocumentLineMergeUtil.ts';
 import { LineDiffUtil }               from '../../../domain/tracker-model/utils/LineDiffUtil.ts';
 import type { LineHunk }              from '../../../domain/tracker-model/utils/LineDiffUtil.ts';
@@ -46,8 +48,16 @@ export interface TicketDocumentFacts {
   readonly agentJobId: string | null;
 }
 
+/** What a version was made from: the main line's commit its run started from, and for a plan the spec version that run read. */
+export interface VersionMadeFrom {
+  readonly constitutionCommit: string | null;
+  readonly onSpec:             { readonly number: number; readonly contentHash: string } | null;
+}
+
 export interface TicketDocumentsReading {
-  readonly loadedRecord:         Readonly<LoadedTicketDocumentRecord>;
+  readonly documents:            Readonly<EditedDocuments>;
+  /** A version a person made was made from the version before it, so the caller walks back to the run that made one. */
+  readonly madeFromOf:           (document: Readonly<EditedDocument>, version: Readonly<DocumentVersion>) => VersionMadeFrom;
   readonly factsOf:              (document: TicketDocumentKind) => TicketDocumentFacts;
   /** The newest reading of each of the ticket's documents. */
   readonly effectReadings:       readonly EffectReading[];
@@ -55,54 +65,58 @@ export interface TicketDocumentsReading {
   readonly constitutionNumberOf: (constitutionCommit: string) => number | null;
 }
 
-/** The mode a document the record does not hold yet would open in. */
-const UNWRITTEN_DOCUMENT_PROPOSAL_MODE = 'ask-first';
-
-function unwrittenDocumentOf(kind: TicketDocumentKind): TicketDocument {
+/** A document whose step names no file reads as unwritten: no version, no session. */
+function unwrittenDocumentOf(kind: TicketDocumentKind): EditedDocument {
   return {
     kind,
-    versions:           [],
-    approvals:          [],
-    messages:           [],
-    proposals:          [],
-    proposalMode:       UNWRITTEN_DOCUMENT_PROPOSAL_MODE,
-    nextMessageNumber:  1,
-    nextCommentNumber:  1,
-    nextProposalNumber: 1,
+    fileName:   '',
+    reviewIsOn: true,
+    versions:   [],
+    approvals:  [],
+    session:    {
+      messages: [], proposals: [], proposalMode: 'ask-first', nextMessageNumber: 1, nextCommentNumber: 1, nextProposalNumber: 1
+    },
   };
 }
 
-/** Each document in pipeline order; one the record does not hold yet reads as unwritten. */
-function documentsInOrderOf(loadedRecord: Readonly<LoadedTicketDocumentRecord>): Readonly<TicketDocument>[] {
-  return TICKET_DOCUMENT_KINDS.map((kind) => loadedRecord.record.documents.find((document) => document.kind === kind) ?? unwrittenDocumentOf(kind));
+/** Each document in pipeline order; one the ticket's steps name no file for reads as unwritten. */
+function documentsInOrderOf(documents: Readonly<EditedDocuments>): Readonly<EditedDocument>[] {
+  return TICKET_DOCUMENT_KINDS.map((kind) => documents.documents.find((document) => document.kind === kind) ?? unwrittenDocumentOf(kind));
 }
 
 function lineRangeOf(range: Readonly<LineRange>): LineRangeDocument {
   return { from: range.from, to: range.to };
 }
 
-function versionOf(version: Readonly<DocumentVersion>, constitutionNumberOf: TicketDocumentsReading['constitutionNumberOf']): DocumentVersionDocument {
+/** An agent's version names the commit its run started from; a person's names none. */
+function versionOf(document: Readonly<EditedDocument>, version: Readonly<DocumentVersion>, reading: TicketDocumentsReading): DocumentVersionDocument {
+  const constitutionCommit = version.author === 'agent' ? reading.madeFromOf(document, version).constitutionCommit : null;
   return {
     number:             version.number,
     contentHash:        version.contentHash,
     author:             version.author,
     jobId:              version.jobId ?? null,
     at:                 version.at,
-    constitutionCommit: version.constitutionCommit ?? null,
-    constitutionNumber: version.constitutionCommit === undefined ? null : constitutionNumberOf(version.constitutionCommit),
+    constitutionCommit,
+    constitutionNumber: constitutionCommit === null ? null : reading.constitutionNumberOf(constitutionCommit),
   };
 }
 
-function approvalOf(approval: Readonly<DocumentApproval>, constitutionNumberOf: TicketDocumentsReading['constitutionNumberOf']): DocumentApprovalDocument {
+/** An approval was made on what its version was made from: the commit, and for a plan the spec version. */
+function approvalOf(document: Readonly<EditedDocument>, approval: Readonly<DocumentApproval>, reading: TicketDocumentsReading): DocumentApprovalDocument {
+  const approved = document.versions.find((version) => version.number === approval.number);
+  const madeFrom = approved === undefined ? null : reading.madeFromOf(document, approved);
+  const constitutionCommit = madeFrom?.constitutionCommit ?? '';
+  const onSpec = document.kind === 'plan' ? madeFrom?.onSpec ?? null : null;
   return {
     number:             approval.number,
     contentHash:        approval.contentHash,
     by:                 approval.by,
     at:                 approval.at,
-    constitutionCommit: approval.constitutionCommit,
-    constitutionNumber: constitutionNumberOf(approval.constitutionCommit),
-    onSpecNumber:       approval.onSpecNumber ?? null,
-    onSpecContentHash:  approval.onSpecContentHash ?? null,
+    constitutionCommit,
+    constitutionNumber: constitutionCommit === '' ? null : reading.constitutionNumberOf(constitutionCommit),
+    onSpecNumber:       onSpec?.number ?? null,
+    onSpecContentHash:  onSpec?.contentHash ?? null,
   };
 }
 
@@ -141,9 +155,9 @@ function messageOf(message: Readonly<DocumentMessage>): DocumentMessageDocument 
   };
 }
 
-function textOfVersion(loadedRecord: Readonly<LoadedTicketDocumentRecord>, version: Readonly<DocumentVersion> | null): string | null {
+function textOfVersion(documents: Readonly<EditedDocuments>, version: Readonly<DocumentVersion> | null): string | null {
   if (version === null) return null;
-  return Object.hasOwn(loadedRecord.textOfContentHash, version.contentHash) ? loadedRecord.textOfContentHash[version.contentHash] ?? null : null;
+  return Object.hasOwn(documents.textOfContentHash, version.contentHash) ? documents.textOfContentHash[version.contentHash] ?? null : null;
 }
 
 /**
@@ -152,12 +166,12 @@ function textOfVersion(loadedRecord: Readonly<LoadedTicketDocumentRecord>, versi
  */
 function proposalHeadLinesOf(
   proposal: Readonly<DocumentProposal>,
-  document: Readonly<TicketDocument>,
-  loadedRecord: Readonly<LoadedTicketDocumentRecord>
+  document: Readonly<EditedDocument>,
+  documents: Readonly<EditedDocuments>
 ): LineRangeDocument | null {
   if (proposal.state !== 'proposed' || proposal.baseNumber === null || proposal.edits.length === 0) return null;
-  const baseText = textOfVersion(loadedRecord, TicketDocumentVersionUtil.versionOfNumber(document, proposal.baseNumber));
-  const headText = textOfVersion(loadedRecord, TicketDocumentVersionUtil.headOf(document));
+  const baseText = textOfVersion(documents, TicketDocumentVersionUtil.versionOfNumber(document, proposal.baseNumber));
+  const headText = textOfVersion(documents, TicketDocumentVersionUtil.headOf(document));
   if (baseText === null || headText === null) return null;
   const editsOnHead = DocumentLineMergeUtil.editsOnHeadOf(LineDiffUtil.linesOf(baseText), LineDiffUtil.linesOf(headText), proposal.edits);
   if (editsOnHead === null) return null;
@@ -191,16 +205,13 @@ function lineChangeOf(hunk: Readonly<LineHunk>): LineChangeDocument {
   };
 }
 
-/**
- * A plan out of date: the spec version it was approved on, or with no approval at its head the one it was written for, the spec's head now,
- * and the spec's lines changed between the two.
- */
-function outOfDateOf(plan: Readonly<TicketDocument>, spec: Readonly<TicketDocument>, loadedRecord: Readonly<LoadedTicketDocumentRecord>): DocumentOutOfDateDocument | null {
+/** A plan out of date: the spec version it was written for, the spec's head now, and the spec's lines changed between the two. */
+function outOfDateOf(plan: Readonly<EditedDocument>, spec: Readonly<EditedDocument>, documents: Readonly<EditedDocuments>): DocumentOutOfDateDocument | null {
   const specVersion = TicketDocumentStandingUtil.specVersionOfPlanHeadOf(plan, spec);
   const specHead    = TicketDocumentVersionUtil.headOf(spec);
   if (specVersion === null || specHead === null) return null;
-  const approvedOnText = Object.hasOwn(loadedRecord.textOfContentHash, specVersion.contentHash) ? loadedRecord.textOfContentHash[specVersion.contentHash] : undefined;
-  const specHeadText = textOfVersion(loadedRecord, specHead);
+  const approvedOnText = Object.hasOwn(documents.textOfContentHash, specVersion.contentHash) ? documents.textOfContentHash[specVersion.contentHash] : undefined;
+  const specHeadText = textOfVersion(documents, specHead);
   const specChanges = approvedOnText === undefined || specHeadText === null
     ? []
     : LineDiffUtil.hunksOf(LineDiffUtil.linesOf(approvedOnText), LineDiffUtil.linesOf(specHeadText)).map(lineChangeOf);
@@ -208,12 +219,12 @@ function outOfDateOf(plan: Readonly<TicketDocument>, spec: Readonly<TicketDocume
 }
 
 function documentOf(
-  document: Readonly<TicketDocument>,
+  document: Readonly<EditedDocument>,
   standing: DocumentStanding,
-  spec: Readonly<TicketDocument>,
+  spec: Readonly<EditedDocument>,
   reading: TicketDocumentsReading
 ): TicketDocumentDocument {
-  const { loadedRecord, constitutionNumberOf } = reading;
+  const { documents } = reading;
   const facts = reading.factsOf(document.kind);
   const head = TicketDocumentVersionUtil.headOf(document);
   return {
@@ -222,15 +233,15 @@ function documentOf(
     reviewer:        facts.reviewer,
     holdsAcceptance: document.kind === 'spec',
     editable:        facts.editable,
-    proposalMode:    document.proposalMode,
-    head:            head === null ? null : versionOf(head, constitutionNumberOf),
-    markdown:        textOfVersion(loadedRecord, head) ?? '',
-    versions:        document.versions.map((version) => versionOf(version, constitutionNumberOf)),
-    approvals:       document.approvals.map((approval) => approvalOf(approval, constitutionNumberOf)),
-    messages:        document.messages.map(messageOf),
-    proposals:       document.proposals.map((proposal) => proposalOf(proposal, proposalHeadLinesOf(proposal, document, loadedRecord))),
+    proposalMode:    document.session.proposalMode,
+    head:            head === null ? null : versionOf(document, head, reading),
+    markdown:        textOfVersion(documents, head) ?? '',
+    versions:        document.versions.map((version) => versionOf(document, version, reading)),
+    approvals:       document.approvals.map((approval) => approvalOf(document, approval, reading)),
+    messages:        document.session.messages.map(messageOf),
+    proposals:       document.session.proposals.map((proposal) => proposalOf(proposal, proposalHeadLinesOf(proposal, document, documents))),
     agentJobId:      facts.agentJobId,
-    outOfDate:       document.kind === 'plan' && standing === 'out-of-date' ? outOfDateOf(document, spec, loadedRecord) : null,
+    outOfDate:       document.kind === 'plan' && standing === 'out-of-date' ? outOfDateOf(document, spec, documents) : null,
   };
 }
 
@@ -253,18 +264,17 @@ function effectReadingOf(reading: Readonly<EffectReading>): EffectReadingDocumen
 }
 
 function ticketDocumentsOf(reading: TicketDocumentsReading): ForgeTicketDocumentsDocument {
-  const { record } = reading.loadedRecord;
-  const standings = TicketDocumentStandingUtil.standingsOf(record);
-  const documents = documentsInOrderOf(reading.loadedRecord);
+  const standings = TicketDocumentStandingUtil.standingsOf(reading.documents);
+  const documents = documentsInOrderOf(reading.documents);
   const spec = documents.find((document) => document.kind === 'spec') ?? unwrittenDocumentOf('spec');
   return {
-    ticketId:       record.ticketId,
+    ticketId:       reading.documents.ticketId,
     documents:      documents.map((document) => documentOf(document, standings[document.kind], spec, reading)),
     effectReadings: reading.effectReadings.map(effectReadingOf),
   };
 }
 
-function documentSummaryOf(document: Readonly<TicketDocument>, standing: DocumentStanding): TicketDocumentSummaryDocument {
+function documentSummaryOf(document: Readonly<EditedDocument>, standing: DocumentStanding): TicketDocumentSummaryDocument {
   return {
     standing,
     headNumber:     TicketDocumentVersionUtil.headOf(document)?.number ?? null,
@@ -273,9 +283,9 @@ function documentSummaryOf(document: Readonly<TicketDocument>, standing: Documen
 }
 
 /** Where the ticket's spec and plan stand on the board document; `buildHeld` while they keep a committed ticket from its build. */
-function documentsSummaryOf(loadedRecord: Readonly<LoadedTicketDocumentRecord>, buildHeld: boolean): BoardTicketDocumentsSummaryDocument {
-  const standings = TicketDocumentStandingUtil.standingsOf(loadedRecord.record);
-  const [spec = unwrittenDocumentOf('spec'), plan = unwrittenDocumentOf('plan')] = documentsInOrderOf(loadedRecord);
+function documentsSummaryOf(documents: Readonly<EditedDocuments>, buildHeld: boolean): BoardTicketDocumentsSummaryDocument {
+  const standings = TicketDocumentStandingUtil.standingsOf(documents);
+  const [spec = unwrittenDocumentOf('spec'), plan = unwrittenDocumentOf('plan')] = documentsInOrderOf(documents);
   return { spec: documentSummaryOf(spec, standings.spec), plan: documentSummaryOf(plan, standings.plan), buildHeld };
 }
 

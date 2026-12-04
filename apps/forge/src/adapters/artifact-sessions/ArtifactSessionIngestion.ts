@@ -1,41 +1,38 @@
 /**
- * One ticket's documents record read into the model: a file that cannot be read or parsed, or that breaks its shape, is a `malformed`
- * verdict with its problem, never a throw. Only the current format is read.
+ * A ticket's session record read into the model: a file that cannot be read or parsed, that breaks its shape, or that names another ticket
+ * than its file name is a `malformed` verdict with its problem, never a throw. Only the current format is read.
  */
 import type {
+  ArtifactSessionOfFile,
+  ArtifactSessionRecord,
   CommentAnchor,
   DiagramAnchor,
-  DocumentApproval,
   DocumentAnswer,
   DocumentMessage,
   DocumentProposal,
-  DocumentVersion,
   LineEdit,
-  LineRange,
-  TicketDocument,
-  TicketDocumentKind,
-  TicketDocumentRecord
-} from '../../domain/tracker-model/@types/TicketDocument.ts';
-import { TICKET_DOCUMENT_KINDS, TICKET_DOCUMENTS_FORMAT_VERSION } from '../../domain/tracker-model/@types/TicketDocument.ts';
-import { JsonRecordUtil }                                         from '../../lib/json-record/JsonRecordUtil.ts';
-import { storedFileTextOf }                                       from '../StoredFileText.ts';
-import { StoredValueUtil }                                        from '../utils/StoredValueUtil.ts';
-import type { TicketDocumentsProblem }                            from './@types/TicketDocumentsProblem.ts';
+  LineRange
+} from '../../domain/tracker-model/@types/ArtifactSession.ts';
+import { ARTIFACT_SESSION_FORMAT_VERSION } from '../../domain/tracker-model/@types/ArtifactSession.ts';
+import { JsonRecordUtil }                  from '../../lib/json-record/JsonRecordUtil.ts';
+import { storedFileTextOf }                from '../StoredFileText.ts';
+import { StoredValueUtil }                 from '../utils/StoredValueUtil.ts';
+import type { ArtifactSessionProblem }     from './@types/ArtifactSessionProblem.ts';
 
-export type TicketDocumentsFileReading =
-  | { verdict: 'parsed'; record: TicketDocumentRecord }
-  | { verdict: 'malformed'; problem: TicketDocumentsProblem };
+export type ArtifactSessionReading =
+  | { verdict: 'read'; record: ArtifactSessionRecord }
+  | { verdict: 'malformed'; problem: ArtifactSessionProblem };
 
 const RECORD_ROOT = 'the record';
 
 /** Thrown inside the parse only, and read back as the verdict's problem. */
 class RecordShapeProblem extends Error {
-  constructor(readonly problem: TicketDocumentsProblem) {
+  constructor(readonly problem: ArtifactSessionProblem) {
     super(problem.code);
   }
 }
 
-function problem(found: TicketDocumentsProblem): never {
+function problem(found: ArtifactSessionProblem): never {
   throw new RecordShapeProblem(found);
 }
 
@@ -68,31 +65,6 @@ function optional<Value>(fields: Record<string, unknown>, key: string, read: (va
 function rangeAt(value: unknown, where: string): LineRange {
   const range = objectAt(value, where);
   return { from: countAt(range['from'], `${where}.from`), to: countAt(range['to'], `${where}.to`) };
-}
-
-function versionAt(value: unknown, where: string): DocumentVersion {
-  const fields = objectAt(value, where);
-  return {
-    number:      countAt(fields['number'], `${where}.number`),
-    contentHash: textAt(fields['contentHash'], `${where}.contentHash`),
-    author:      oneOf(fields['author'], ['person', 'agent'], `${where}.author`),
-    ...optional(fields, 'jobId', (jobId) => textAt(jobId, `${where}.jobId`)),
-    at:          textAt(fields['at'], `${where}.at`),
-    ...optional(fields, 'constitutionCommit', (commit) => textAt(commit, `${where}.constitutionCommit`)),
-  };
-}
-
-function approvalAt(value: unknown, where: string): DocumentApproval {
-  const fields = objectAt(value, where);
-  return {
-    number:             countAt(fields['number'], `${where}.number`),
-    contentHash:        textAt(fields['contentHash'], `${where}.contentHash`),
-    by:                 oneOf(fields['by'], ['person', 'pipeline'], `${where}.by`),
-    at:                 textAt(fields['at'], `${where}.at`),
-    constitutionCommit: textAt(fields['constitutionCommit'], `${where}.constitutionCommit`),
-    ...optional(fields, 'onSpecNumber', (number) => countAt(number, `${where}.onSpecNumber`)),
-    ...optional(fields, 'onSpecContentHash', (hash) => textAt(hash, `${where}.onSpecContentHash`)),
-  };
 }
 
 function diagramAt(value: unknown, where: string): DiagramAnchor {
@@ -181,14 +153,11 @@ function proposalAt(value: unknown, where: string): DocumentProposal {
   };
 }
 
-function documentAt(value: unknown, where: string): TicketDocument {
+function sessionOfFileAt(value: unknown, where: string): ArtifactSessionOfFile {
   const fields = objectAt(value, where);
   const listOf = <Item>(key: string, read: (item: unknown, itemWhere: string) => Item): Item[] => listAt(fields[key], `${where}.${key}`)
     .map((item, index) => read(item, `${where}.${key}[${index}]`));
   return {
-    kind:               oneOf<TicketDocumentKind>(fields['kind'], TICKET_DOCUMENT_KINDS, `${where}.kind`),
-    versions:           listOf('versions', versionAt),
-    approvals:          listOf('approvals', approvalAt),
     messages:           listOf('messages', messageAt),
     proposals:          listOf('proposals', proposalAt),
     proposalMode:       oneOf(fields['proposalMode'], ['ask-first', 'auto-apply'], `${where}.proposalMode`),
@@ -199,42 +168,39 @@ function documentAt(value: unknown, where: string): TicketDocument {
   };
 }
 
-function recordOf(value: unknown): TicketDocumentRecord {
+function recordOf(value: unknown, numberInFileName: string): ArtifactSessionRecord {
   const fields = objectAt(value, RECORD_ROOT);
-  if (fields['version'] !== TICKET_DOCUMENTS_FORMAT_VERSION) problem({ code: 'record-version-differs', field: 'version', expectedVersion: TICKET_DOCUMENTS_FORMAT_VERSION });
-  const documents = listAt(fields['documents'], 'documents').map((document, index) => documentAt(document, `documents[${index}]`));
-  const kinds = documents.map((document) => document.kind);
-  if (new Set(kinds).size !== kinds.length) problem({ code: 'kind-held-twice', field: 'documents' });
-  return {
-    version:  TICKET_DOCUMENTS_FORMAT_VERSION,
-    ticketId: textAt(fields['ticketId'], 'ticketId'),
-    openedAt: textAt(fields['openedAt'], 'openedAt'),
-    documents,
-  };
+  if (fields['formatVersion'] !== ARTIFACT_SESSION_FORMAT_VERSION) {
+    problem({ code: 'record-version-differs', field: 'formatVersion', expectedVersion: ARTIFACT_SESSION_FORMAT_VERSION });
+  }
+  const ticketNumber = textAt(fields['ticketNumber'], 'ticketNumber');
+  if (ticketNumber !== numberInFileName) problem({
+    code: 'file-name-names-another-ticket', field: 'ticketNumber', numberInFileName, storedNumber: ticketNumber
+  });
+  const storedFiles = objectAt(fields['files'], 'files');
+  // Built from entries, so a file name such as `__proto__` stays an own key.
+  const files = Object.fromEntries(Object.entries(storedFiles).map(([fileName, session]) => [fileName, sessionOfFileAt(session, `files[${JSON.stringify(fileName)}]`)]));
+  return { formatVersion: ARTIFACT_SESSION_FORMAT_VERSION, ticketNumber, files };
 }
 
-function parsedRecordOf(text: string): TicketDocumentsFileReading {
+function parsedRecordOf(text: string, numberInFileName: string): ArtifactSessionReading {
   const parsed = StoredValueUtil.parsedJsonOf(text);
   if (parsed.verdict === 'unparseable') return { verdict: 'malformed', problem: parsed.problem };
   try {
-    return { verdict: 'parsed', record: recordOf(parsed.value) };
+    return { verdict: 'read', record: recordOf(parsed.value, numberInFileName) };
   } catch (error) {
     if (error instanceof RecordShapeProblem) return { verdict: 'malformed', problem: error.problem };
     throw error;
   }
 }
 
-export class TicketDocumentsFileIngestion {
-  constructor(private readonly recordFilePath: string) {}
+export class ArtifactSessionIngestion {
+  constructor(private readonly recordFilePath: string, private readonly numberInFileName: string) {}
 
-  read(): TicketDocumentsFileReading {
+  read(): ArtifactSessionReading {
     const stored = storedFileTextOf(this.recordFilePath);
     if (stored.verdict === 'absent') return { verdict: 'malformed', problem: { code: 'record-file-missing' } };
     if (stored.verdict === 'unreadable') return { verdict: 'malformed', problem: stored.problem };
-    return parsedRecordOf(stored.text);
-  }
-
-  static parsedRecordOf(text: string): TicketDocumentsFileReading {
-    return parsedRecordOf(text);
+    return parsedRecordOf(stored.text, this.numberInFileName);
   }
 }

@@ -1,14 +1,15 @@
 /**
  * The page ticket's text parts: each section and Acceptance item arrives as its source text, a waived item is marked, a ticket without an
- * Acceptance has no items, and a ticket with documents takes its items from its approved spec. Forge renders no HTML: no key ends in `Html`.
- * The section and item reading is pinned in `src/adapters/tickets/utils/TicketAcceptanceUtil.spec.ts`.
+ * Acceptance has no items, one with documents takes its items from its approved spec, and one whose own document is delivered reads it.
+ * Forge renders no HTML. The reading is pinned in `src/adapters/tickets/utils/TicketAcceptanceUtil.spec.ts`.
  */
 import { describe, expect, test } from 'bun:test';
 
 import type { Epic }                                from '../../domain/tracker-model/@types/Epic.ts';
 import type { Ticket }                              from '../../domain/tracker-model/@types/Ticket.ts';
+import { ArtifactVersionUtil }                      from '../../shared/utils/ArtifactVersionUtil.ts';
 import { boardFixture, epicFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
-import { loadedRecordFixture }                      from '../../testing/TicketDocumentRecordFixtures.ts';
+import { ticketDocumentsFixture }                   from '../../testing/TicketDocumentFixtures.ts';
 import { boardFactsOf }                             from './BoardFacts.ts';
 import { assemblePagePayload }                      from './PagePayloadAssembly.ts';
 import type { AssembledPagePayload }                from './PagePayloadAssembly.ts';
@@ -58,7 +59,7 @@ describe('assemblePagePayload page tickets', () => {
     const tickets = [ticketWithBody('004', EXPORT_BODY)];
     const { board, progress } = boardFixture({
       tickets,
-      ticketDocumentRecords: [loadedRecordFixture('004', { spec: { texts: ['## Acceptance\n\nA1. The basket shows.\n'], approvals: [{ number: 1, by: 'person' }] } })],
+      ticketDocuments: [ticketDocumentsFixture('004', [{ kind: 'spec', texts: ['## Acceptance\n\nA1. The basket shows.\n'], approvals: [1] }])],
     });
     const [ticket] = assemblePagePayload({
       progress,
@@ -101,6 +102,43 @@ describe('assemblePagePayload page tickets', () => {
       documentRecords:   board,
     }).tickets;
     expect(ticket?.acceptanceItems.map((item) => [item.label, item.waived])).toEqual([['A1', false], ['A2', true]]);
+  });
+
+  test('a ticket whose own document is delivered takes its body and Acceptance items from it, not from its request', () => {
+    const tickets = [ticketWithBody('004', EXPORT_BODY)];
+    const ownText = '## Acceptance\n\nA1. The basket shows its total.\n';
+    const version = ArtifactVersionUtil.versionOf(new TextEncoder().encode(ownText));
+    const { board, progress } = boardFixture({
+      tickets,
+      ticketRecordReadings: new Map([['004', {
+        verdict: 'read',
+        record:  {
+          formatVersion: 1,
+          ticketNumber:  '004',
+          entries:       [{
+            entry:       'artifact-version',
+            fileName:    'ticket.md',
+            version,
+            byteCount:   ownText.length,
+            at:          '2026-09-18T19:00:00Z',
+            deliveredBy: { kind: 'person', rowId: 'ticket', userId: 'USER' },
+          }],
+        },
+      }]]),
+    });
+    board.holdDocumentTexts([{ ticketId: '004', version, text: ownText }]);
+    const [ticket] = assemblePagePayload({
+      progress,
+      logRecords:        [],
+      tickets,
+      epics:             [],
+      pageScriptFailure: null,
+      generatedAt:       GENERATED_AT,
+      concurrency:       { limit: 2, agentsInFlight: 0 },
+      boardFacts:        boardFactsOf(board),
+      documentRecords:   board,
+    }).tickets;
+    expect([ticket?.bodyMarkdown.includes('Alex Example'), ticket?.acceptanceItems]).toEqual([false, [{ label: 'A1', text: 'The basket shows its total.', waived: false }]]);
   });
 
   test('a ticket carries its `##` sections and its Acceptance items as source text, in written order', () => {

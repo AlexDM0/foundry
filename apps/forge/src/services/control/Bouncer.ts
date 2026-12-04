@@ -89,6 +89,7 @@ const DOCUMENT_AGENT_KINDS: ReadonlySet<ControlCommandKind> = new Set([
   'ticket-document-agent-ready',
   'ticket-document-agent-effect-read',
   'ticket-document-agent-ask',
+  'artifact-hand-over',
 ]);
 
 const DOCUMENT_AGENT_ROLES: ReadonlySet<JobRole> = new Set(['spec-agent', 'plan-agent']);

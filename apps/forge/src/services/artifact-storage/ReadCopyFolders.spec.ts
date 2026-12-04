@@ -2,6 +2,7 @@
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   statSync,
   writeFileSync
@@ -69,6 +70,16 @@ test('copies go by run, and every run\'s copies go with the ticket', () => {
   expect(existsSync(join(ticketFolder, 'run-2'))).toBe(true);
   expect(ReadCopyFolders.removeReadCopiesOfTicket(dataFolder, TICKET)).toEqual({ verdict: 'removed' });
   expect(existsSync(join(dataFolder, 'tickets', 'read-copies', TICKET))).toBe(false);
+});
+
+test('the copies of every run that is not live go, and a live run\'s copies stay', () => {
+  for (const runIdentity of ['run-1', 'run-2', 'run-3']) {
+    ReadCopyFolders.writeReadCopies(dataFolder, TICKET, runIdentity, [{ fileName: 'plan.md', content: bytesOf('plan') }]);
+  }
+  expect(ReadCopyFolders.removeReadCopiesOfEndedRuns(dataFolder, TICKET, ['run-2'])).toEqual({ verdict: 'removed' });
+  expect(readdirSync(join(dataFolder, 'tickets', 'read-copies', TICKET))).toEqual(['run-2']);
+  expect(ReadCopyFolders.removeReadCopiesOfEndedRuns(dataFolder, '004', [])).toEqual({ verdict: 'removed' });
+  expect(ReadCopyFolders.removeReadCopiesOfEndedRuns(dataFolder, '..', []).verdict).toBe('unremovable');
 });
 
 test('a ticket number or a run identity that would leave the ticket\'s copies is refused, and nothing outside them is removed', () => {

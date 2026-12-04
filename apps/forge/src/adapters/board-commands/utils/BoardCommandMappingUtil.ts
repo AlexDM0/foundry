@@ -19,8 +19,9 @@ import type {
 } from 'forge-contracts/BoardPipelineDocuments';
 import type { CommentAnchorDocument, DiagramAnchorDocument, LineRangeDocument } from 'forge-contracts/TicketDocumentsDocument';
 
-import type { DecisionAnswerForm } from '../../../domain/tracker-model/@types/Decision.ts';
-import type { PictureReference }   from '../../../domain/tracker-model/@types/Job.ts';
+import type { CommentAnchor, DiagramAnchor, LineRange } from '../../../domain/tracker-model/@types/ArtifactSession.ts';
+import type { DecisionAnswerForm }                      from '../../../domain/tracker-model/@types/Decision.ts';
+import type { PictureReference }                        from '../../../domain/tracker-model/@types/Job.ts';
 import type {
   AgentStepSettings,
   InstructionEntry,
@@ -29,7 +30,6 @@ import type {
   PipelineTool
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineDraftEdit, PipelineStepsDraftEdit }                   from '../../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { CommentAnchor, DiagramAnchor, LineRange }                     from '../../../domain/tracker-model/@types/TicketDocument.ts';
 import type { TicketLineChoice }                                            from '../../../domain/tracker-model/@types/Track.ts';
 import type { ChartRangeRequest as ForgeChartRangeRequest, ControlCommand } from '../../../shared/@types/ControlCommand.ts';
 import type { BoardContractCommand }                                        from './BoardCommandReadingUtil.ts';

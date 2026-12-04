@@ -18,11 +18,13 @@ export type ReadFolderFiles = (fileNames: readonly string[]) => { files: HandedO
  */
 export interface HandedOverFolder {
   /** The folder's own regular files that forge can store, with their sizes. */
-  listed:     readonly FolderFileSize[];
-  tooLarge:   readonly FolderFileSize[];
+  listed:          readonly FolderFileSize[];
+  tooLarge:        readonly FolderFileSize[];
   /** Entries that could not be listed, and links, which are never followed. */
-  unreadable: readonly string[];
-  read:       ReadFolderFiles;
+  unreadable:      readonly string[];
+  read:            ReadFolderFiles;
+  /** The commit the job's run started from, as its start record holds it; absent where none is recorded. */
+  runStartCommit?: string;
 }
 
 /** What a hand-over did, by file name: what the worker can still repair is `missing`, `empty`, `tooLarge` and `tooMany`. */

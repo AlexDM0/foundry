@@ -321,7 +321,7 @@ export async function answerControlCommand(body: unknown, request: CommandRouteR
     const written = await boardStore.commands.apply({ command: prepared, at, context: controlContextOf(request) });
     OutputUtil.reportIgnoredTicketFiles(context, written.unreadableRecords.tickets);
     OutputUtil.reportIgnoredEpicFiles(context, written.unreadableRecords.epics);
-    OutputUtil.reportIgnoredTicketDocumentRecords(context, written.unreadableRecords.ticketDocuments);
+    OutputUtil.reportIgnoredArtifactSessionRecords(context, written.unreadableRecords.artifactSessions);
     await registerWrittenTracker(context, workspace);
     request.wake();
     return appliedAnswerOf({ outcome: written.outcome, result: resultOf(command, written.result, boardStore) });

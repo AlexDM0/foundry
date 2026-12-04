@@ -1,8 +1,9 @@
 /**
- * Every mutating command, inside the lock: read the tracker into a Board, mutate, write progress, pipeline, constitution sources, the tickets
- * each after the content its hash keeps, documents, epics, drafts, profile runs, log.jsonl and the setup record, so progress is never behind
- * the tickets and an Apply closes its record last; through the fenced hold journal, skipping every file whose bytes are unchanged.
+ * Every mutating command, inside the lock: read the tracker into a Board with the open tickets' records and document texts, mutate, write
+ * the queued artifacts through the storage port, then the board's records in `docs/cli.md`'s order through the fenced hold journal,
+ * skipping every file whose bytes are unchanged, so progress is never behind the tickets and an Apply closes its record last.
  */
+import { ArtifactSessionWriter }                                                                   from '../../adapters/artifact-sessions/ArtifactSessionWriter.ts';
 import { createDraftFileWriter }                                                                   from '../../adapters/drafts/DraftFileWriter.ts';
 import { createEpicFileWriter }                                                                    from '../../adapters/epics/EpicFileWriter.ts';
 import type { JournaledFile }                                                                      from '../../adapters/hold-journal/HoldJournalIngestion.ts';
@@ -16,7 +17,6 @@ import { PipelineSetupFile }                                                    
 import { PipelineVersionFileWriter }                                                               from '../../adapters/pipeline/PipelineVersionFileWriter.ts';
 import { createProgressFileWriter }                                                                from '../../adapters/progress/ProgressFileWriter.ts';
 import { TicketStateFile }                                                                         from '../../adapters/ticket-states/TicketStateFile.ts';
-import { TicketDocumentsFileWriter }                                                               from '../../adapters/tickets/TicketDocumentsFileWriter.ts';
 import type { PipelineRecordWrites }                                                               from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { UnreadablePipelineRecordReading }                                                    from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { ArtifactWritesOutcome }                                                              from '../../domain/tracker-model/@types/TicketArtifact.ts';
@@ -32,8 +32,10 @@ import { installedArtifactStoragesFor, type InstalledTicketArtifactStorages }   
 import { ReadCopyFolders }                                                                         from '../artifact-storage/ReadCopyFolders.ts';
 import { createTicketArtifacts, type TicketArtifacts }                                             from '../artifact-storage/TicketArtifacts.ts';
 import type { BoardContents, UnreadableRecords }                                                   from './@types/BoardRecords.ts';
+import { artifactSessionFilePathOf, everyArtifactSessionFilePathIn }                               from './ArtifactSessionStore.ts';
 import { boardOfContents }                                                                         from './BoardOfContents.ts';
 import type { BoardTransaction }                                                                   from './BoardTransaction.ts';
+import { holdDocumentTextsOf }                                                                     from './DocumentTextReads.ts';
 import { draftFilePathOf }                                                                         from './DraftStore.ts';
 import { epicFilePathOf, everyEpicFilePathIn }                                                     from './EpicStore.ts';
 import type { LockTaker }                                                                          from './GenerationLock.ts';
@@ -41,16 +43,10 @@ import { commitHold }                                                           
 import { createLocalRecordAllocation, type LocalRecordAllocation }                                 from './LocalRecordAllocation.ts';
 import { localStoreLayoutOf }                                                                      from './LocalStoreLayout.ts';
 import { everyPipelineVersionFilePathIn, highestStoredVersionNumberOf, pipelineVersionFilePathOf } from './PipelineRecordStore.ts';
-import {
-  everyTicketDocumentFilePathIn,
-  removeEmptyTicketDocumentFolders,
-  ticketDocumentRecordPathOf,
-  ticketDocumentVersionPathOf
-} from './TicketDocumentStore.ts';
-import { everyTicketStateFilePathIn } from './TicketStore.ts';
-import { withLock }                   from './TrackerLock.ts';
-import { requireLocalTracker }        from './TrackerReader.ts';
-import type { Workspace }             from './Workspace.ts';
+import { everyTicketStateFilePathIn }                                                              from './TicketStore.ts';
+import { withLock }                                                                                from './TrackerLock.ts';
+import { requireLocalTracker }                                                                     from './TrackerReader.ts';
+import type { Workspace }                                                                          from './Workspace.ts';
 
 export interface TrackerWriteRequest<MutationResult> {
   workspace:         Workspace;
@@ -89,10 +85,10 @@ function openBoard(contents: BoardContents, ticketRecordReadings: ReadonlyMap<st
 
 function unreadableRecordsOf(contents: BoardContents): UnreadableRecords {
   return {
-    tickets:         contents.listing.unreadable,
-    epics:           contents.epicListing.unreadable,
-    drafts:          contents.draftListing.unreadable,
-    ticketDocuments: contents.ticketDocumentListing.unreadable,
+    tickets:          contents.listing.unreadable,
+    epics:            contents.epicListing.unreadable,
+    drafts:           contents.draftListing.unreadable,
+    artifactSessions: contents.artifactSessionListing.unreadable,
   };
 }
 
@@ -157,18 +153,12 @@ function plannedHoldOf(
     files.push(written(location, epicFileWriter.contentsOf(epic, location)));
   }
   for (const epic of board.removedEpics()) files.push(removed(epicFilePathOf(workspace, epic.frontmatter.key)));
-  for (const loadedRecord of board.changedTicketDocumentRecords()) {
-    const { ticketId } = loadedRecord.record;
-    const recordPath   = ticketDocumentRecordPathOf(workspace, ticketId);
-    if (contents.ticketDocumentListing.unreadable.some((unreadable) => unreadable.key === ticketId)) {
-      throw new OperationRefusal('refused', { kind: 'unreadable-file-in-the-way', filePath: recordPath, record: 'ticket-documents' });
+  for (const sessionRecord of board.changedArtifactSessionRecords()) {
+    const recordPath = artifactSessionFilePathOf(workspace, sessionRecord.ticketNumber);
+    if (contents.artifactSessionListing.unreadable.some((unreadable) => unreadable.key === sessionRecord.ticketNumber)) {
+      throw new OperationRefusal('refused', { kind: 'unreadable-file-in-the-way', filePath: recordPath, record: 'artifact-session' });
     }
-    // Each version's text first: a record naming a version with no text reads as unreadable.
-    const versionHashes = new Set(loadedRecord.record.documents.flatMap((document) => document.versions.map((version) => version.contentHash)));
-    for (const contentHash of versionHashes) {
-      files.push(written(ticketDocumentVersionPathOf(workspace, ticketId, contentHash), loadedRecord.textOfContentHash[contentHash] ?? ''));
-    }
-    files.push(written(recordPath, TicketDocumentsFileWriter.contentsOf(loadedRecord.record)));
+    files.push(written(recordPath, ArtifactSessionWriter.contentsOf(sessionRecord)));
   }
   const draftFileWriter = createDraftFileWriter((draftId) => draftFilePathOf(workspace, draftId));
   for (const draft of board.changedDrafts()) files.push(written(draftFilePathOf(workspace, draft.id), draftFileWriter.contentsOf(draft)));
@@ -180,7 +170,7 @@ function plannedHoldOf(
   if (deletesEveryTicketFile) {
     files.push(
       ...everyEpicFilePathIn(workspace).map(removed),
-      ...everyTicketDocumentFilePathIn(workspace).map(removed),
+      ...everyArtifactSessionFilePathIn(workspace).map(removed),
     );
   }
 
@@ -252,6 +242,7 @@ export function writeTracker<MutationResult>(request: TrackerWriteRequest<Mutati
     const { contents }        = requireLocalTracker(workspace);
     const ticketArtifacts     = ticketArtifactsOfContents(request.artifactStorages ?? installedArtifactStoragesFor(workspace), contents);
     const openedBoard         = openBoard(contents, await openTicketRecordReadingsOf(ticketArtifacts, contents));
+    await holdDocumentTextsOf(openedBoard.board, ticketArtifacts);
     const unreadableRecords   = unreadableRecordsOf(contents);
     const records             = createLocalRecordAllocation(workspace, openedBoard.board, unreadableRecords);
     const storedTicketNumbers = everyStoredTicketNumberOf(contents);
@@ -278,7 +269,6 @@ export function writeTracker<MutationResult>(request: TrackerWriteRequest<Mutati
     });
     refuseAnUnwrittenOutcome(outcome);
     for (const ticketNumber of removedTickets) ReadCopyFolders.removeReadCopiesOfTicket(workspace.trackerDirectory, ticketNumber);
-    if (deletesEveryTicket) removeEmptyTicketDocumentFolders(workspace);
     for (const onDeleted of deletionCallbacks) onDeleted(plannedHold.deletedTicketCount);
     return { result, board: openedBoard.board, unreadableRecords };
   }, now, lockTaker);

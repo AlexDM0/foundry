@@ -3,6 +3,7 @@
  * the open tickets' records before the Board opens and writes what it queued for their storage first. A write that throws writes nothing:
  * a `BoardRefusal` leaves as `OperationRefusal('refused', board-refusal)`, a lock, tracker, storage or journal failure as `unrepaired`.
  */
+import type { DocumentTextReading } from '../../domain/tracker-model/@types/EditedDocument.ts';
 import type { GateProfilesReading } from '../../domain/tracker-model/@types/GateProfile.ts';
 import type {
   BoardSettingsFileReading,
@@ -117,4 +118,6 @@ export interface StoreReadFace {
    * store's first write; reading a record needs the storage, which a read without the lock does not wait on.
    */
   ticketRecordsAsLastWritten(): ReadonlyMap<string, TicketRecordReading>;
+  /** The texts of the open tickets' documents as this store's newest write held them, for that Board that only reads; empty before it. */
+  documentTextsAsLastWritten(): readonly DocumentTextReading[];
 }

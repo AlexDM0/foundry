@@ -1,4 +1,8 @@
-/** Every reason a ticket's documents record gives today is frozen: a row's stored text reads as its sentence, whatever moves the wording. */
+/**
+ * Every reason a ticket's session record gives is frozen: a row's stored text reads as its sentence, whatever moves the wording. The table
+ * was taken from the first ingestion of the record; to take it again, write each row's `sentence` as `ArtifactSessionProblemWording` words
+ * its `stored` text read as `004.json`.
+ */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join }                                   from 'node:path';
 import {
@@ -9,9 +13,9 @@ import {
 } from 'bun:test';
 
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
-import FROZEN_TICKET_DOCUMENTS_PROBLEMS                   from './FrozenTicketDocumentsProblems.json';
-import { TicketDocumentsFileIngestion }                   from './TicketDocumentsFileIngestion.ts';
-import { TicketDocumentsProblemWording }                  from './TicketDocumentsProblemWording.ts';
+import { ArtifactSessionIngestion }                       from './ArtifactSessionIngestion.ts';
+import { ArtifactSessionProblemWording }                  from './ArtifactSessionProblemWording.ts';
+import FROZEN_ARTIFACT_SESSION_PROBLEMS                   from './FrozenArtifactSessionProblems.json';
 
 const NOT_UTF8_BYTES = Uint8Array.of(0x63, 0x61, 0x66, 0xe9, 0x0a);
 
@@ -24,7 +28,7 @@ const UNSTORABLE_CASE_BUILDERS: Readonly<Record<string, (filePath: string) => vo
 
 let scratchDirectory = '';
 
-const filePath = (): string => join(scratchDirectory, 'documents.json');
+const filePath = (): string => join(scratchDirectory, '004.json');
 
 function systemErrorAt(storedFilePath: string): string {
   try {
@@ -35,7 +39,7 @@ function systemErrorAt(storedFilePath: string): string {
   }
 }
 
-/** The parser's own message for the first text of `stored` that is no JSON, since it is the runtime's words, not forge's. */
+/** The parser's own message for the text of `stored` that is no JSON, since it is the runtime's words, not forge's. */
 function parserErrorOf(stored: string | null): string {
   for (const text of stored === null ? [] : [stored]) {
     try {
@@ -48,19 +52,19 @@ function parserErrorOf(stored: string | null): string {
 }
 
 function sentenceAt(): string | null {
-  const reading = new TicketDocumentsFileIngestion(filePath()).read();
-  return reading.verdict === 'malformed' ? TicketDocumentsProblemWording.sentenceOf(reading.problem) : null;
+  const reading = new ArtifactSessionIngestion(filePath(), '004').read();
+  return reading.verdict === 'malformed' ? ArtifactSessionProblemWording.sentenceOf(reading.problem) : null;
 }
 
 beforeEach(() => {
-  scratchDirectory = createScratchDirectory('frozen-ticket-documents-problems');
+  scratchDirectory = createScratchDirectory('frozen-artifact-session-problems');
 });
 
 afterEach(() => {
   removeScratchDirectory(scratchDirectory);
 });
 
-test.each(FROZEN_TICKET_DOCUMENTS_PROBLEMS)('$case', (frozenProblem) => {
+test.each(FROZEN_ARTIFACT_SESSION_PROBLEMS)('$case', (frozenProblem) => {
   const unstorableCaseBuilder = UNSTORABLE_CASE_BUILDERS[frozenProblem.case];
   if (frozenProblem.stored === null) unstorableCaseBuilder?.(filePath());
   else writeFileSync(filePath(), frozenProblem.stored);

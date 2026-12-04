@@ -1,5 +1,5 @@
+import { TICKET_DOCUMENT_KINDS } from '../../domain/tracker-model/@types/EditedDocument.ts';
 import { GATE_PHASES }           from '../../domain/tracker-model/@types/GatePhase.ts';
-import { TICKET_DOCUMENT_KINDS } from '../../domain/tracker-model/@types/TicketDocument.ts';
 import {
   DECISION_KINDS,
   INCIDENT_KINDS,

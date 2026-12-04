@@ -40,10 +40,10 @@ describe('the ticket documents in the brief', () => {
   test('come after the filled brief, each with its version and approver', () => {
     const message = buildMessageWith([
       {
-        document: 'spec', versionNumber: 2, contentHash: 'a', approvedBy: 'person', text: SPEC
+        document: 'spec', fileName: 'spec.md', versionNumber: 2, contentHash: 'a', approvedBy: 'person', text: SPEC
       },
       {
-        document: 'plan', versionNumber: 1, contentHash: 'b', approvedBy: 'pipeline', text: PLAN
+        document: 'plan', fileName: 'plan.md', versionNumber: 1, contentHash: 'b', approvedBy: 'pipeline', text: PLAN
       },
     ]);
     expect(message).toContain('## The ticket documents');

@@ -12,10 +12,10 @@ import {
   taskFixture,
   ticketFixture
 } from '../../testing/BoardFixtures.ts';
-import { pipelineRecordsOf }   from '../../testing/PipelineRecordsOfPipeline.ts';
-import { loadedRecordFixture } from '../../testing/TicketDocumentRecordFixtures.ts';
-import { Board }               from './Board.ts';
-import { createLogger }        from './Logger.ts';
+import { pipelineRecordsOf }                                   from '../../testing/PipelineRecordsOfPipeline.ts';
+import { ticketDocumentsFixture, type TicketDocumentsFixture } from '../../testing/TicketDocumentFixtures.ts';
+import { Board }                                               from './Board.ts';
+import { createLogger }                                        from './Logger.ts';
 import {
   FIXTURE_AT,
   FIXTURE_LIMITS,
@@ -387,25 +387,23 @@ describe('the hold a committed ticket\'s documents put on it', () => {
   const SPEC_V2 = '## Acceptance\n\nA1. The basket shows.\nA2. The total shows.\n';
   const PLAN    = '## Files\n\nWork belongs in: apps/web/src/Basket.ts\n';
 
-  function committedTicketWith(record: ReturnType<typeof loadedRecordFixture>, pipeline = PipelineUtil.minimalPipelineOf()): Board {
+  function committedTicketWith(record: TicketDocumentsFixture, pipeline = PipelineUtil.minimalPipelineOf()): Board {
     return boardFixture({
-      tickets:               [ticketFixture({ id: '004', status: 'committed', task: 1 })],
-      tasks:                 [taskFixture({ id: 1, status: 'committed', ticket: '004' })],
-      pipeline:              { ...pipeline, ticketWriting: 'spec-then-plan' },
-      ticketDocumentRecords: [record],
+      tickets:         [ticketFixture({ id: '004', status: 'committed', task: 1 })],
+      tasks:           [taskFixture({ id: 1, status: 'committed', ticket: '004' })],
+      pipeline:        { ...pipeline, ticketWriting: 'spec-then-plan' },
+      ticketDocuments: [record],
     }).board;
   }
 
-  const changedSpec = (): ReturnType<typeof loadedRecordFixture> => loadedRecordFixture('004', {
-    spec: { texts: [SPEC_V1, SPEC_V2], approvals: [{ number: 1, by: 'person' }] },
-    plan: { texts: [PLAN], approvals: [{ number: 1, by: 'person', onSpecNumber: 1 }] },
-  });
+  const changedSpec = (): TicketDocumentsFixture => ticketDocumentsFixture('004', [
+    { kind: 'spec', texts: [SPEC_V1, SPEC_V2], approvals: [1] }, { kind: 'plan', texts: [PLAN], approvals: [1] },
+  ]);
 
   test('a ticket whose documents are in order is ready and held by nothing', () => {
-    const board = committedTicketWith(loadedRecordFixture('004', {
-      spec: { texts: [SPEC_V1], approvals: [{ number: 1, by: 'person' }] },
-      plan: { texts: [PLAN], approvals: [{ number: 1, by: 'person', onSpecNumber: 1 }] },
-    }));
+    const board = committedTicketWith(ticketDocumentsFixture('004', [
+      { kind: 'spec', texts: [SPEC_V1], approvals: [1] }, { kind: 'plan', texts: [PLAN], approvals: [1] },
+    ]));
     expect(board.readyTickets().map((ticket) => ticket.frontmatter.id)).toEqual(['004']);
     expect(board.heldTicketIds()).toEqual([]);
   });
@@ -419,10 +417,10 @@ describe('the hold a committed ticket\'s documents put on it', () => {
 
   test('a ticket whose documents record cannot be read is held and never ready, not judged by its body', () => {
     const fixture = boardFixture({
-      tickets:                     [ticketFixture({ id: '004', status: 'committed', task: 1 }), ticketFixture({ id: '005', status: 'draft' })],
-      tasks:                       [taskFixture({ id: 1, status: 'committed', ticket: '004' })],
-      pipeline:                    { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' },
-      unreadableTicketDocumentIds: ['004', '005'],
+      tickets:                      [ticketFixture({ id: '004', status: 'committed', task: 1 }), ticketFixture({ id: '005', status: 'draft' })],
+      tasks:                        [taskFixture({ id: 1, status: 'committed', ticket: '004' })],
+      pipeline:                     { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' },
+      unreadableArtifactSessionIds: ['004', '005'],
     });
     expect(fixture.board.readyTickets()).toEqual([]);
     expect(fixture.board.heldTicketIds()).toEqual(['004']);
@@ -431,7 +429,7 @@ describe('the hold a committed ticket\'s documents put on it', () => {
   });
 
   test('the Playbook launches the build of a ticket whose documents are in order, and none of one its documents hold', () => {
-    const buildLaunchesWith = (record: ReturnType<typeof loadedRecordFixture>): number => {
+    const buildLaunchesWith = (record: TicketDocumentsFixture): number => {
       const board = new Board({
         progress: {
           trackerId:       'example-tracker-id',
@@ -454,15 +452,16 @@ describe('the hold a committed ticket\'s documents put on it', () => {
           phases:        { build: ['verify'], review: ['verify'], merge: ['verify'] },
           ticketWriting: 'spec-then-plan',
         }),
-        ticketDocumentRecords: [record],
+        artifactSessionRecords: [record.sessionRecord],
+        ticketRecordReadings:   new Map([['004', record.ticketRecordReading]]),
       });
+      board.holdDocumentTexts(record.texts);
       const { steps } = board.followPlaybook(FIXTURE_LIMITS, FIXTURE_OBSERVATIONS, () => ({ questions: [], context: '' }));
       return steps.filter((step) => step.kind === 'launch-build').length;
     };
-    expect(buildLaunchesWith(loadedRecordFixture('004', {
-      spec: { texts: [SPEC_V1], approvals: [{ number: 1, by: 'person' }] },
-      plan: { texts: [PLAN], approvals: [{ number: 1, by: 'person', onSpecNumber: 1 }] },
-    }))).toBe(1);
+    expect(buildLaunchesWith(ticketDocumentsFixture('004', [
+      { kind: 'spec', texts: [SPEC_V1], approvals: [1] }, { kind: 'plan', texts: [PLAN], approvals: [1] },
+    ]))).toBe(1);
     expect(buildLaunchesWith(changedSpec())).toBe(0);
   });
 });

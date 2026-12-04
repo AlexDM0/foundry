@@ -3,6 +3,7 @@
  * over them, and which tickets it changed. It does no I/O, logs through the `Logger` and refuses with a `BoardRefusal`; it changes the
  * records it was handed in place. Each rule lives in the module beside it that the method hands it to.
  */
+import type { ArtifactSessionRecord } from './@types/ArtifactSession.ts';
 import type {
   AgentChoice,
   AgentStopRecorded,
@@ -59,6 +60,7 @@ import type {
   DraftState,
   DraftSummary
 }                                                           from './@types/Draft.ts';
+import type { DocumentTextReading, EditedDocuments } from './@types/EditedDocument.ts';
 import type {
   Epic,
   EpicAddition,
@@ -159,7 +161,6 @@ import type {
   TicketStatus
 }                                                         from './@types/Ticket.ts';
 import type { ArtifactStepStandingKind, QueuedArtifactWrites } from './@types/TicketArtifact.ts';
-import type { LoadedTicketDocumentRecord }                     from './@types/TicketDocument.ts';
 import type { TicketForecast }                                 from './@types/TicketForecast.ts';
 import type { TicketRecordReading }                            from './@types/TicketRecord.ts';
 import type {
@@ -240,35 +241,36 @@ import { TrackerChanges }                                                       
 import { Tracks }                                                               from './Tracks.ts';
 import { AppliedPipelineUtil }                                                  from './utils/AppliedPipelineUtil.ts';
 import { ArtifactStepUtil, type ArtifactStepStanding, type TicketPipelineView } from './utils/ArtifactStepUtil.ts';
+import { DeliversMatchingUtil }                                                 from './utils/DeliversMatchingUtil.ts';
 import { ExpectedArtifactsUtil, type RunEndShortfall }                          from './utils/ExpectedArtifactsUtil.ts';
 import type { MergeForecast }                                                   from './utils/MergeQueueUtil.ts';
 import { OptionConsequencesUtil }                                               from './utils/OptionConsequencesUtil.ts';
 
 export interface BoardInput {
-  progress:                     TrackerProgress;
-  tickets:                      Ticket[];
-  epics:                        Epic[];
+  progress:                      TrackerProgress;
+  tickets:                       Ticket[];
+  epics:                         Epic[];
   /** Absent for a caller that reads no drafts, which reads as none. */
-  drafts?:                      Draft[];
-  logger:                       Logger;
+  drafts?:                       Draft[];
+  logger:                        Logger;
   /** The log as stored, which orders the ready tickets by readiness; absent reads as an empty log. */
-  storedLogRecords?:            readonly LogRecord[];
+  storedLogRecords?:             readonly LogRecord[];
   /** `pipeline-setup.json` as read; absent reads as no open record. */
-  pipelineSetup?:               PipelineSetupReading;
+  pipelineSetup?:                PipelineSetupReading;
   /** `gate-profiles.json` as read; absent reads as no run. */
-  gateProfiles?:                GateProfilesReading;
+  gateProfiles?:                 GateProfilesReading;
   /** `constitution-sources.json` as read; absent reads as none stored. */
-  constitutionSources?:         ConstitutionSourcesReading;
+  constitutionSources?:          ConstitutionSourcesReading;
   /** The main checkout holds the board's constitution at the tracker's folder; absent reads as not. */
-  constitutionInCheckout?:      boolean;
-  /** The tickets' documents records, each with its version texts; absent reads as none. */
-  ticketDocumentRecords?:       LoadedTicketDocumentRecord[];
-  /** The tickets whose documents record could not be read: held and never ready, as their documents cannot be judged. */
-  unreadableTicketDocumentIds?: readonly string[];
+  constitutionInCheckout?:       boolean;
+  /** The tickets' session records, one for each ticket whose documents are opened; absent reads as none. */
+  artifactSessionRecords?:       ArtifactSessionRecord[];
+  /** The tickets whose session record could not be read: held and never ready, as their documents cannot be judged. */
+  unreadableArtifactSessionIds?: readonly string[];
   /** The applied versions, the one draft and the board settings as the store read them; absent reads as none of them. */
-  pipelineRecords?:             StoredPipelineRecords;
+  pipelineRecords?:              StoredPipelineRecords;
   /** Each open ticket's record as the hold read it through the storage port; absent reads as none read. */
-  ticketRecordReadings?:        ReadonlyMap<string, TicketRecordReading>;
+  ticketRecordReadings?:         ReadonlyMap<string, TicketRecordReading>;
 }
 
 export class Board {
@@ -359,7 +361,7 @@ export class Board {
   constructor(input: BoardInput) {
     this.records            = new BoardRecords(input.progress, input.tickets, input.epics, input.drafts ?? [], input.logger, input.storedLogRecords ?? [],
       input.pipelineSetup ?? { verdict: 'absent' }, input.gateProfiles ?? { verdict: 'absent' }, input.constitutionSources ?? { verdict: 'absent' },
-      input.ticketDocumentRecords ?? [], input.unreadableTicketDocumentIds ?? [], input.pipelineRecords ?? noStoredPipelineRecords());
+      input.artifactSessionRecords ?? [], input.unreadableArtifactSessionIds ?? [], input.pipelineRecords ?? noStoredPipelineRecords());
     this.records.ticketRecordReadings = input.ticketRecordReadings ?? new Map();
     this.constitutionInCheckout = input.constitutionInCheckout ?? false;
     this.ticketArtifactMoves = new TicketArtifactMoves(this.records);
@@ -377,7 +379,7 @@ export class Board {
     this.ticketDependencies = new TicketDependencies(this.records);
     this.ticketLinks        = new TicketLinks(this.records);
     this.ticketMoves        = new TicketMoves(this.records, this.reviewBars, this.ticketDependencies, this.tracks);
-    this.ticketDocumentRules = new TicketDocuments(this.records, (ticketId, judges, at) => this.ticketMoves.readyDraftTickets(
+    this.ticketDocumentRules = new TicketDocuments(this.records, this.ticketArtifactMoves, (ticketId, judges, at) => this.ticketMoves.readyDraftTickets(
       [ticketId], judges.bodyGapsOf, at, ['draft']
     ).logged);
     this.ticketClaims       = new TicketClaims(this.records, this.ticketMoves, this.reviewBars, this.dispatchQueries);
@@ -1574,6 +1576,32 @@ export class Board {
     return ExpectedArtifactsUtil.shortfallAtRunEndOf(delivers, this.records.ticketRecordOf(ticketId), rowId, tooLargeFileNames);
   }
 
+  /** The file names a run of the row reads from the ticket's record, by the ticket's own pipeline. */
+  namesReadByRowOf(ticketId: string, rowId: StepKey): string[] {
+    return ArtifactStepUtil.namesReadByRowOf(this.ticketArtifactMoves.ticketPipelineViewOf(ticketId), rowId);
+  }
+
+  /**
+   * Each current file a run of the row reads, with its version: every file it reads lies before its row and is past its step, so the
+   * versions at its hand-over are those it was given at its launch.
+   */
+  filesReadByRowOf(ticketId: string, rowId: StepKey): { fileName: string; version: string }[] {
+    const record = this.records.ticketRecordOf(ticketId);
+    if (record === null) return [];
+    const names = this.namesReadByRowOf(ticketId, rowId);
+    const current = [...new Set(record.entries.flatMap((entry) => (entry.entry === 'artifact-version' ? [entry.fileName] : [])))]
+      .flatMap((fileName) => {
+        const version = ArtifactStepUtil.currentVersionOf(record, fileName);
+        return version === null ? [] : [{ fileName: version.fileName, version: version.version }];
+      });
+    return current.filter((file) => names.some((name) => DeliversMatchingUtil.patternMatches(name, file.fileName)));
+  }
+
+  /** A run's hand-over of its row's files, logged with what the run made them from; the ticket's record holds the versions themselves. */
+  logArtifactHandOver(ticketId: string, fields: Extract<LogRecord, { kind: 'artifact-handed-over' }>['fields'], at: string): LogRecord {
+    return this.records.logger.log({ kind: 'artifact-handed-over', ticketId, fields }, at);
+  }
+
   /** A granted waiver is an entry of the ticket's record: nothing is written into the ticket. */
   grantTicketWaiver(waiver: GrantedWaiver, at: string): void {
     this.ticketArtifactMoves.grantWaiver(waiver, at);
@@ -1773,18 +1801,49 @@ export class Board {
     return this.jobRules.liveDocumentAgentOf(jobId);
   }
 
-  /** The ticket's documents record with its version texts; `null` for a ticket outside the spec-then-plan route. */
-  ticketDocumentRecordOf(ticketId: string): Readonly<LoadedTicketDocumentRecord> | null {
-    return this.records.ticketDocumentRecordOf(ticketId) ?? null;
+  /** The ticket's spec and plan with the texts held of their versions; `null` for a ticket whose documents are not opened. */
+  editedDocumentsOf(ticketId: string): Readonly<EditedDocuments> | null {
+    return this.records.editedDocumentsOf(ticketId) ?? null;
   }
 
-  changedTicketDocumentRecords(): readonly LoadedTicketDocumentRecord[] {
-    return this.records.changedTicketDocumentRecords;
+  /** Every opened ticket's spec and plan. */
+  everyEditedDocuments(): readonly Readonly<EditedDocuments>[] {
+    return this.records.everyEditedDocuments();
   }
 
-  /** Every ticket's documents record, each with the text of every version it names. */
-  ticketDocumentRecords(): readonly Readonly<LoadedTicketDocumentRecord>[] {
-    return this.records.ticketDocumentRecords;
+  changedArtifactSessionRecords(): readonly ArtifactSessionRecord[] {
+    return this.records.changedArtifactSessionRecords;
+  }
+
+  /** Every session record the Board holds, opened ones included. */
+  artifactSessionRecords(): readonly Readonly<ArtifactSessionRecord>[] {
+    return this.records.artifactSessionRecords;
+  }
+
+  /** The ticket's text: the current version of its own document once one is delivered, its request until then. */
+  ticketTextOf(ticketId: string): string {
+    return this.records.ticketTextOf(ticketId);
+  }
+
+  /**
+   * The versions whose texts the Board's document moves and readiness read: every version of each opened ticket's documents and the
+   * current version of each open ticket's own document, for the tickets whose record was read.
+   */
+  documentTextsToRead(): readonly { ticketId: string; fileName: string; version: string }[] {
+    return this.records.documentTextsToRead();
+  }
+
+  /** The texts read before a change, each by ticket and version; `null` for one that could not be read, which makes the documents unreadable. */
+  holdDocumentTexts(readings: readonly DocumentTextReading[]): void {
+    for (const reading of readings) {
+      if (reading.text === null) this.records.ticketIdsWithUnreadableDocumentTexts.add(reading.ticketId);
+      else this.records.holdDocumentText(reading.ticketId, reading.version, reading.text);
+    }
+  }
+
+  /** Every text this Board holds, the versions its change made among them, as `holdDocumentTexts` takes them for a Board that only reads. */
+  heldDocumentTexts(): DocumentTextReading[] {
+    return this.records.heldDocumentTexts();
   }
 
   removedDrafts(): readonly Draft[] {

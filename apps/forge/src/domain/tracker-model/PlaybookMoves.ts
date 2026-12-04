@@ -83,7 +83,7 @@ export class PlaybookMoves {
       pipelineIsSet:               this.input.records.appliedPipeline() !== null,
       assistantIsOn:               this.input.records.assistantIsOn(),
       reviewIsSet:                 AppliedPipelineUtil.reviewOf(this.input.records.appliedPipeline()) !== null,
-      ticketDocuments:             Playbook.ticketDocumentFactsOf(this.input.records.ticketDocumentRecords),
+      ticketDocuments:             Playbook.ticketDocumentFactsOf(this.input.records.everyEditedDocuments()),
       recordHeldTicketIds:         this.input.records.ticketRecords
         .map((ticket) => ticket.frontmatter.id)
         .filter((ticketId) => this.input.dispatchQueries.ticketIsHeldByItsRecord(ticketId)),

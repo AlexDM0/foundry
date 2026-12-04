@@ -30,6 +30,11 @@ export interface AirlockConflictsUnknown {
   readonly airlockConflictsUnknownFor: string;
 }
 
+/** A run whose ticket's record or storage cannot be used: nothing launches, and the next pass tries it again once the ticket is usable. */
+export interface TicketHeldAtLaunch {
+  readonly ticketHeldFor: string;
+}
+
 /** A file the launch needs that its ingestion could not read: nothing launches, and the pass's hold opens its incident on the job named. */
 export interface UnreadableJobFileRefusal {
   readonly unreadableJobFile: UnreadableJobFile;

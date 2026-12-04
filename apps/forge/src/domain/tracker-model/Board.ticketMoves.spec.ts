@@ -13,7 +13,7 @@ import {
   ticketFixture,
   ticketInStatusFixture
 } from '../../testing/BoardFixtures.ts';
-import { loadedRecordFixture }                                from '../../testing/TicketDocumentRecordFixtures.ts';
+import { ticketDocumentsFixture }                             from '../../testing/TicketDocumentFixtures.ts';
 import type { Job }                                           from './@types/Job.ts';
 import type { ReadinessGap, RowedTicketStatus, TicketStatus } from './@types/Ticket.ts';
 import type { TicketOfferKind }                               from './MoveOffers.ts';
@@ -616,7 +616,7 @@ describe('the spec-then-plan route', () => {
   test('a ticket with documents is readied by its documents, not its body', () => {
     const draft = ticketFixture({ id: '004', status: 'draft' });
     draft.request = COMPLETE_BODY;
-    const { board } = boardFixture({ tickets: [draft], ticketDocumentRecords: [loadedRecordFixture('004', { spec: { texts: [] }, plan: { texts: [] } })] });
+    const { board } = boardFixture({ tickets: [draft], ticketDocuments: [ticketDocumentsFixture('004', [{ kind: 'spec' }, { kind: 'plan' }])] });
 
     const gaps: ReadinessGap[] = ['acceptance-unnumbered', 'spec-unapproved', 'plan-unapproved'];
     expect(refusalDetailOf(() => board.readyDraftTickets(['004'], bodyGapsOf, FILED_AT))).toEqual({ reason: 'incomplete-tickets', incompleteTickets: [{ ticketId: '004', gaps }] });

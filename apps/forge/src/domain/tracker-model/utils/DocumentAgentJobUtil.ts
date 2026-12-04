@@ -2,8 +2,8 @@
  * Which ticket document a document agent job writes, read from its role, and which job is the live agent of a ticket document: the one
  * document-agent job on the board for that ticket and document.
  */
+import type { TicketDocumentKind } from '../@types/EditedDocument.ts';
 import type { Job, JobRole }       from '../@types/Job.ts';
-import type { TicketDocumentKind } from '../@types/TicketDocument.ts';
 
 const DOCUMENT_AGENT_KIND = 'document-agent';
 

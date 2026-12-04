@@ -2,6 +2,7 @@
  * What a draft pipeline changes against a base one, field by field, for the list User reads before Apply and Apply's log record. Fields
  * compare with the tracker model's defaults filled in, so writing a default out is no change.
  */
+import { TICKET_DOCUMENT_KINDS }       from '../@types/EditedDocument.ts';
 import { GATE_PHASES, type GatePhase } from '../@types/GatePhase.ts';
 import type {
   AgentStepSettings,
@@ -17,7 +18,6 @@ import type {
 } from '../@types/Pipeline.ts';
 import { PIPELINE_AGENT_ROLES }    from '../@types/Pipeline.ts';
 import type { PipelineDraftField } from '../@types/PipelineSetup.ts';
-import { TICKET_DOCUMENT_KINDS }   from '../@types/TicketDocument.ts';
 import { DEFAULT_APPROVALS }       from '../constants/PipelineDefaults.ts';
 import { PipelineUtil }            from './PipelineUtil.ts';
 import { TicketWritingUtil }       from './TicketWritingUtil.ts';

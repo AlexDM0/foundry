@@ -119,13 +119,14 @@ function filesReaderOf(folder: string): ReadFolderFiles {
 }
 
 /** The folder listed with its sizes and no file read yet; a file larger than forge stores is only ever measured. */
-function handedOverFolderOf(folder: string): HandedOverFolder {
+function handedOverFolderOf(folder: string, runStartCommit: string | null = null): HandedOverFolder {
   const { sized, unreadable } = listingOf(folder);
   return {
     listed:   sized.filter((file) => file.byteCount <= LARGEST_STORED_FILE_BYTES),
     tooLarge: sized.filter((file) => file.byteCount > LARGEST_STORED_FILE_BYTES),
     unreadable,
     read:     filesReaderOf(folder),
+    ...(runStartCommit === null ? {} : { runStartCommit }),
   };
 }
 

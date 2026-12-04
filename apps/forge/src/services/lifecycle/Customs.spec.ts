@@ -115,9 +115,9 @@ test('V8 passes an item the ticket\'s record holds a granted waiver of, with no 
   expect(refusalOf('V8', builderSubject({ acceptanceText: specWithTwoItems, report, waivedAcceptanceItems: [2] }))).toBeNull();
 });
 
-test('no column checks the ticket\'s text or documents against the launch, and a document agent runs the snapshot checks of the pipeline agent', () => {
+test('no column checks the ticket\'s text or documents against the launch, and a document agent runs the snapshot checks of the pipeline agent and V21', () => {
   expect(Object.values(CHECKS_OF_ROLE).flat().filter((check) => check === ('V6' as string) || check === ('V18' as string))).toEqual([]);
-  expect(CHECKS_OF_ROLE['document-agent']).toEqual(CHECKS_OF_ROLE['pipeline-agent']);
+  expect(CHECKS_OF_ROLE['document-agent']).toEqual([...CHECKS_OF_ROLE['pipeline-agent'], 'V21']);
 });
 
 test('a definition-file pattern reads as a git pathspec glob: a bare name at any depth, an inner / anchored, a trailing / a folder', () => {
