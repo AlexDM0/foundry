@@ -5,6 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 
+import { HookPointPhraseUtil }                from '../../src/adapters/utils/HookPointPhraseUtil.ts';
 import type { HookPointName }                 from '../../src/domain/tracker-model/@types/HookPoint.ts';
 import type { Job }                           from '../../src/domain/tracker-model/@types/Job.ts';
 import type { JobLaunchFacts, JobLaunchText } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
@@ -20,22 +21,12 @@ const HOOK_AGENT_LIMITS = {
   'unconfined-by-design': ' No sandbox runs on this machine: nothing stops a command that breaks these rules.',
 } as const satisfies Record<JobLaunchFacts['confinement'], string>;
 
-const HOOK_POINT_WORDS: Readonly<Record<HookPointName, string>> = {
-  'after-the-spec-or-ticket-step': 'after the spec or the ticket step',
-  'after-the-plan':                'after the plan',
-  'after-the-ticket':              'after the ticket step',
-  'after-the-build':               'after the build',
-  'after-the-review':              'after the review',
-  'after-approve-the-code':        'after Approve the code',
-  'after-the-merge':               'after the merge',
-};
-
 function promptOf(fileName: string): string {
   return readFileSync(resourceFilePathOf('prompts', fileName), 'utf8');
 }
 
 function hookPointSentenceOf(hookPoint: HookPointName | null): string {
-  return hookPoint === null ? 'The hook runs while the ticket waits.' : `The hook runs while the ticket waits ${HOOK_POINT_WORDS[hookPoint]}.`;
+  return hookPoint === null ? 'The hook runs while the ticket waits.' : `The hook runs while the ticket waits ${HookPointPhraseUtil.hookPointTextOf(hookPoint)}.`;
 }
 
 function codeSectionOf(facts: AgentHookFacts): string {

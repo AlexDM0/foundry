@@ -203,9 +203,8 @@ export interface HookAgentProfileFacts {
 }
 
 /**
- * It writes only its Hatch folder, so its snapshot is read only and nothing it writes reaches the worktree; it has no network, asks
- * nothing and loads no skill. Every folder from its own up to the repository root has its instruction files kept away, since its
- * instructions are its hook's document at the main line.
+ * It writes only its Hatch folder: its own folder, which an agent writes by default and which holds its snapshot, and the ticket's worktree
+ * are denied. It has no network, asks nothing and loads no skill, and no instruction file from its folder up to the root reaches it.
  */
 function hookAgentProfileOf(sessionProfile: WorkerProfile, facts: HookAgentProfileFacts): WorkerProfile {
   const foldersUpToTheRepositoryRoot: string[] = [];
@@ -216,7 +215,7 @@ function hookAgentProfileOf(sessionProfile: WorkerProfile, facts: HookAgentProfi
   return {
     ...sessionProfile,
     writableRoots:           [facts.hatchDirectory],
-    deniedWritableRoots:     [...new Set([...sessionProfile.deniedWritableRoots, facts.ticketWorktree])],
+    deniedWritableRoots:     [...new Set([...sessionProfile.deniedWritableRoots, facts.sessionFolder, facts.ticketWorktree])],
     deniedReadableRoots:     [...new Set([...sessionProfile.deniedReadableRoots, facts.ticketWorktree])],
     instructionsRoot:        facts.sessionFolder,
     nestedCheckoutAncestors: [...new Set([...sessionProfile.nestedCheckoutAncestors ?? [], ...foldersUpToTheRepositoryRoot])],

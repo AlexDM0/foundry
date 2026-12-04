@@ -1242,9 +1242,9 @@ here: the package, the question, the options, the reading built, and why.
   instructions come from the main line only [19], [87]; the sessions folder is Hephaestus's own, so Regrouping counts no
   leftover there; the readers' snapshot folders add it, so no other job's own-refs check counts its HEAD.
 - **A read-only snapshot.** Options: a writable snapshot to use and throw away ([17]); one the agent only reads, as the
-  cut says. Built: read only: the profile writes only the Hatch folder, denies the ticket's worktree, and Customs holds
-  the snapshot clean and unmoved (`hook-agent-on-snapshot`: V16, V4, V13, V14). Why: the cut's wording, and a write the
-  sandbox lets through is then caught, not thrown away unseen.
+  cut says. Built: read only: the profile writes only the Hatch folder, denies its own session folder that holds the
+  snapshot and the ticket's worktree, and Customs holds the snapshot clean and unmoved (`hook-agent-on-snapshot`: V16,
+  V4, V13, V14). Why: the cut's wording, and a write the sandbox lets through is then caught, not thrown away unseen.
 - **Two Customs columns.** Options: one column, whose git checks a run with no code cannot pass; a column per place.
   Built: `hook-agent` (V1, V21) and `hook-agent-on-snapshot` (V1, V16, V4, V13, V14, V21). Why: a run with no code has
   no checkout to ask git about, and a check that cannot answer fails closed.

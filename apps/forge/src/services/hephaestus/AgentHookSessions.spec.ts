@@ -123,10 +123,15 @@ describe('the profile of a hook\'s agent', () => {
     ticketWorktree: '/example/repository/.claude/worktrees/001',
   };
 
-  test('writes only its Hatch folder, so its snapshot is read only and the ticket\'s worktree is neither written nor read', () => {
+  test('writes only its Hatch folder: its own folder, which holds its snapshot and which an agent writes by default, is denied', () => {
     const profile = AgentHookSessions.hookAgentProfileOf(sessionProfile, facts);
     expect(profile.writableRoots).toEqual([facts.hatchDirectory]);
-    expect(profile.deniedWritableRoots).toEqual(['/example/repository/.forge', facts.ticketWorktree]);
+    expect(profile.deniedWritableRoots).toEqual(['/example/repository/.forge', facts.sessionFolder, facts.ticketWorktree]);
+  });
+
+  test('neither writes nor reads the ticket\'s worktree', () => {
+    const profile = AgentHookSessions.hookAgentProfileOf(sessionProfile, facts);
+    expect(profile.deniedWritableRoots).toContain(facts.ticketWorktree);
     expect(profile.deniedReadableRoots).toEqual(['/home/example/.ssh', facts.ticketWorktree]);
   });
 

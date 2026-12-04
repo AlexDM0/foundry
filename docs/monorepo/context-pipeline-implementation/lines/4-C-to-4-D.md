@@ -27,11 +27,15 @@ Paths are from `apps/forge/`. What 4.C built for 4.D's join, and what 4.D wires,
 6. The launch (`AgentChildLaunch.launchAgentChild`) reads `forge/agents/<name>.md` at the main line
    (`AgentHookSessions.documentsOf`; missing or unreadable is the notice `instructions-missing` naming that path), and
    the constitution at the main line when the Context names it. A run whose hook is unknown, or whose code was not
-   handed over or could not be checked out, spawns nothing (`talosDidNotLaunch`): the hold ends it first (item 9).
+   handed over, spawns nothing (`talosDidNotLaunch`) and the hold ends it (item 9). A run whose snapshot git could not
+   make also spawns nothing, but no hold ends it: the next pass tries the checkout again, with nothing said to User.
+   4.D, which owns `DrivePass.ts`, gives that refusal a voice of its own (an incident, as `sandbox-unavailable` is) or
+   ends the run `could-not-run` after a counted number of tries.
 7. Its place is `<worktrees>/sessions/<job>/` (Regrouping's `sessions`); a hook that reads code gets a detached checkout
    of `handedOver.commit` at `sessions/<job>/code` (`git worktree add --quiet --detach <code> <commit>`, then
    `rev-parse`, `status`, and `reset --hard` and `clean -f -d -x` when it is not clean at the commit), its start in
-   `hook-agent-start.json` of the job folder. Its profile writes only its Hatch, denies the ticket's worktree read and
+   `hook-agent-start.json` of the job folder. Its profile writes only its Hatch, denies writes to its own session folder
+   (an agent writes its working folder by default, and the snapshot is in it), denies the ticket's worktree read and
    write, and keeps every instruction file from its folder up to the repository root away. The git recording holds none
    of these calls in a `sessions/<job>/code` folder, nor `show <main>:forge/agents/<name>.md`: 4.D records them for its
    end to end, with the Customs calls in that folder (`CUSTOMS_SCENARIO_CALLS`).

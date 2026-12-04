@@ -169,7 +169,7 @@ async function launchAgentChild(
   request.watchHatchFolder?.(hatchDirectory);
   const snapshotContext = { workspace, worktreesRoot: WorktreesFolder.worktreesRootOf(workspace.rootDirectory), mainLine: request.mainLine };
   const hookPlace = agentHookRun === null ? null : AgentHookSessions.placeOf(workspace, board, job, agentHookRun);
-  // A run whose code was not handed over, or that git could not check out, could not run: the next hold ends it, and nothing spawns.
+  // Nothing spawns: the next hold ends a run whose code was not handed over, and a checkout git could not make is tried at the next pass.
   if (hookPlace?.verdict === 'no-code-handed-over') return { talosDidNotLaunch: job.id };
   const place = hookPlace?.place ?? sessionPlaceOf(snapshotContext, board, job);
   if (WorktreeJobs.isWorktreeJob(job) && JobSandbox.deniedRootRefusalRecorded(jobLaunchContext, job, WORKER_LAUNCH_STEP)) return null;
