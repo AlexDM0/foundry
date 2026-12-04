@@ -31,6 +31,8 @@ describe('a hook run in words', () => {
 
   test('words a known cause, and reads an unknown cause or none as a run that ended without an answer', () => {
     expect(HookRunWordsUtil.textOfParts(HookRunWordsUtil.couldNotRunPartsOf('spawn-failed', STAGING_SMOKE_HOOK))).toBe('Its command could not start.');
+    expect(HookRunWordsUtil.textOfParts(HookRunWordsUtil.couldNotRunPartsOf('program-not-on-the-main-line', STAGING_SMOKE_HOOK))).toBe('Its command is not on the main line.');
+    expect(HookRunWordsUtil.textOfParts(HookRunWordsUtil.couldNotRunPartsOf('gates-red', TEST_CRITERIA_HOOK))).toBe('Its commits stayed red at the gates of its hook point.');
     expect(HookRunWordsUtil.textOfParts(HookRunWordsUtil.couldNotRunPartsOf('toString', STAGING_SMOKE_HOOK))).toBe('Its run ended without an answer.');
     expect(HookRunWordsUtil.textOfParts(HookRunWordsUtil.couldNotRunPartsOf(null, STAGING_SMOKE_HOOK))).toBe('Its run ended without an answer.');
   });

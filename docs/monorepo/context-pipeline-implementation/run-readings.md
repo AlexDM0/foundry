@@ -1620,13 +1620,15 @@ here: the package, the question, the options, the reading built, and why.
 - **A passed hook point's list.** Options: the artifacts endpoint's `hookPoints`, which Gaia does not read yet (6.E); the applied
   version. Built: the applied version, placed by the ticket's status (`lines/3-B-to-4-F.md` item 3): a draft past the spec's and the
   plan's hook points as its documents are called ready or approved, one ready for review past both, a committed or building ticket past the ticket phase's, one in review past the
-  build's, a reviewed one past the review's and, once in `mergeQueue.queuedTicketIds`, past Approve the code's; a delivered one past
-  all. Why: outside a wait the board carries no ticket's version; 6.E's reading of the ticket's own list replaces it.
+  build's, and once in `mergeQueue.queuedTicketIds` past the review's (forge queues a ticket for merge only past that hook point), and
+  once in a target's merge `order` (accepted, or needing no accept) past Approve the code's too; a reviewed one, landed, past Approve
+  the code's; a delivered one past all. Why: outside a wait the board carries no ticket's version; 6.E's reading of the ticket's own list replaces it.
 - **A hook's files not delivered.** Options: by the artifact's `deliveringRowId`; by the names the hook delivers. Built: by name,
   "Not delivered" for a file the waiting hook delivers. Why: the artifacts contract names no hook as a deliverer yet.
 - **A cause in words.** Built: Gaia words forge's stored cause codes (`HookRunWordsUtil.ts`), "It ended without delivering ..." for
   `delivery-short`, the hook's own bound for `time-bound` and `turn-bound-reached`, and an unknown or absent cause as "Its run ended
-  without an answer." Why: the cause is a code, not forge's sentence, so the boundary words it.
+  without an answer." Every cause forge stores on a hook run's end has its sentence: `ScriptHookFailure`'s and `HOOK_RUN_CAUSES`'
+  (`apps/forge/src/services/hephaestus/`), the commit gates' among them. Why: the cause is a code, not forge's sentence, so the boundary words it.
 - **Files taken beyond the cut's list.** The hook points' names moved from 4.G's `HookPointModel.ts` to
   `page/board/utils/HookPointNameUtil.ts`, its callers in `views/pipeline/` changed to it, since a view imports no other view; the
   styles of the ticket's views in `styles/board/artifacts.css` and `detail-panel.css`; `page/Screens.visual.spec.ts` for TK8's marks

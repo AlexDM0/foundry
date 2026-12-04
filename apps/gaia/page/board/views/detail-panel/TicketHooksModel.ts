@@ -68,9 +68,17 @@ function firstPointOfDraftAhead(ticket: BoardTicketDocument): number {
 }
 
 /**
- * The index of the first hook point the ticket has not passed. A ticket queued stands at its reviewer's row though it passed the hook point
- * after the review, and one accepted also passed the one after Approve the code; a dormant hook point between them is not drawn anyway.
+ * Where a ticket in review stands: forge queues it for merge only past the hook point after the review, and a ticket in a target's merge
+ * order was accepted, or needs no accept, so it also passed the one after Approve the code.
  */
+function firstPointInReviewAhead(ticketId: string, board: BoardDocument): BoardHookPointNameDocument {
+  const { mergeQueue } = board;
+  if (!mergeQueue.queuedTicketIds.includes(ticketId)) return 'after-the-review';
+  const isInAMergeOrder = mergeQueue.targets.some((target) => target.order.some((entry) => entry.ticketId === ticketId));
+  return isInAMergeOrder ? 'after-the-merge' : 'after-approve-the-code';
+}
+
+/** The index of the first hook point the ticket has not passed; a dormant hook point between is not drawn anyway. */
 function firstPointAheadOf(ticket: BoardTicketDocument, board: BoardDocument): number | null {
   switch (ticket.status) {
     case 'draft':
@@ -81,9 +89,9 @@ function firstPointAheadOf(ticket: BoardTicketDocument, board: BoardDocument): n
     case 'in-progress':
       return HOOK_POINTS_IN_RUN_ORDER.indexOf('after-the-build');
     case 'in-review':
-      return HOOK_POINTS_IN_RUN_ORDER.indexOf('after-the-review');
+      return HOOK_POINTS_IN_RUN_ORDER.indexOf(firstPointInReviewAhead(ticket.id, board));
     case 'reviewed':
-      return HOOK_POINTS_IN_RUN_ORDER.indexOf(board.mergeQueue.queuedTicketIds.includes(ticket.id) ? 'after-the-merge' : 'after-approve-the-code');
+      return HOOK_POINTS_IN_RUN_ORDER.indexOf('after-the-merge');
     case 'delivered':
       return HOOK_POINTS_IN_RUN_ORDER.length;
     default:
@@ -160,4 +168,4 @@ function hookPointGroupsOf(ticket: BoardTicketDocument, board: BoardDocument, fo
   });
 }
 
-export const TicketHooksModel = Object.freeze({ hookPointGroupsOf });
+export const TicketHooksModel = Object.freeze({ hookPointGroupsOf, appliedDefinitionOf });

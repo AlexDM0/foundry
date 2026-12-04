@@ -1,7 +1,7 @@
 /**
- * A ticket's hook points on its form. What matters: each hook point with hooks is placed by where the ticket stands (a queued ticket past
- * the hook point after the review, an accepted one also past Approve the code's), the one it waits at shows each hook's standing, its runs
- * with how each ended and why, and User's moves by hand, a dormant or empty hook point is left out, and a closed-off ticket shows none.
+ * A ticket's hook points on its form. What matters: each is placed by where the ticket stands (queued for merge past the review's hook
+ * point, accepted or reviewed also past Approve the code's), the one it waits at shows each hook's standing, runs and why, and User's
+ * moves by hand, a dormant or empty hook point is left out, and a closed-off ticket shows none.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -13,13 +13,28 @@ import { pipelineBoardStateOf }                 from '../../testing/PipelineFixt
 import { artifactsTicket, withArtifactsTicket } from '../../testing/TicketArtifactsFixture.ts';
 import { TicketHooksModel }                     from './TicketHooksModel.ts';
 
-function boardWith(ticket: BoardTicketDocument, queuedTicketIds: readonly string[] = []): BoardDocument {
+/** Where the ticket sits in the merge queue: queued and waiting for User's accept, or accepted into its target's merge order. */
+type MergeQueuePlace = 'none' | 'queued' | 'accepted';
+
+function boardWith(ticket: BoardTicketDocument, mergeQueuePlace: MergeQueuePlace = 'none'): BoardDocument {
   const board = withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft'), ticket);
-  return { ...board, mergeQueue: { ...board.mergeQueue, queuedTicketIds } };
+  if (mergeQueuePlace === 'none') return board;
+  const candidate = {
+    ticketId: ticket.id, priority: 'normal' as const, againstTarget: 'clean' as const, conflictedFiles: [],
+  };
+  const target = {
+    target:                 'main',
+    holder:                 null,
+    order:                  mergeQueuePlace === 'accepted' ? [{ ...candidate, conflictsCaused: 0 }] : [],
+    waitingForMerge:        mergeQueuePlace === 'queued' ? [candidate] : [],
+    pairwiseConflicts:      [],
+    targetMovedDecisionIds: [],
+  };
+  return { ...board, mergeQueue: { queuedTicketIds: [ticket.id], targets: [target] } };
 }
 
-function placesOf(ticket: BoardTicketDocument, queuedTicketIds: readonly string[] = []): string[] {
-  return TicketHooksModel.hookPointGroupsOf(ticket, boardWith(ticket, queuedTicketIds), EXAMPLE_DETAIL_FORMAT)
+function placesOf(ticket: BoardTicketDocument, mergeQueuePlace: MergeQueuePlace = 'none'): string[] {
+  return TicketHooksModel.hookPointGroupsOf(ticket, boardWith(ticket, mergeQueuePlace), EXAMPLE_DETAIL_FORMAT)
     .map((group) => `${group.title} · ${group.placeText}: ${group.hooks.map((hook) => hook.name).join(', ')}`);
 }
 
@@ -67,9 +82,11 @@ describe('a ticket\'s hook points', () => {
     ]);
   });
 
-  test('a queued ticket is still before Approve the code\'s hook point, an accepted one past it', () => {
-    expect(placesOf(artifactsTicket({ status: 'reviewed' })).at(2)).toBe('After Approve the code · Ahead: Staging smoke');
-    expect(placesOf(artifactsTicket({ status: 'reviewed' }), ['142']).at(2)).toBe('After Approve the code · Passed: Staging smoke');
+  test('a ticket in review queued for merge passed the review\'s hook point, one accepted also Approve the code\'s, and a reviewed one both', () => {
+    const inReview = artifactsTicket({ status: 'in-review' });
+    expect(placesOf(inReview, 'queued').at(2)).toBe('After Approve the code · Ahead: Staging smoke');
+    expect(placesOf(inReview, 'accepted').slice(2)).toEqual(['After Approve the code · Passed: Staging smoke', 'After the merge · Ahead: Changelog note']);
+    expect(placesOf(artifactsTicket({ status: 'reviewed' })).slice(2)).toEqual(['After Approve the code · Passed: Staging smoke', 'After the merge · Ahead: Changelog note']);
   });
 
   test('a delivered ticket passed every hook point, and an abandoned one shows none', () => {

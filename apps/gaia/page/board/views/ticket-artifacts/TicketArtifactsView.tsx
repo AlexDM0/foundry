@@ -303,7 +303,7 @@ function HookWaitAlertBox({ ticketId, alert }: { readonly ticketId: string; read
       </p>
       {alert.findings.length === 0 ? null : (
         <ul className="board-artifacts-findings" aria-label={`Findings of ${alert.hookName}`}>
-          {alert.findings.map((finding) => <li key={finding}>{finding}</li>)}
+          {alert.findings.map((finding, index) => <li key={`${String(index)}:${finding}`}>{finding}</li>)}
         </ul>
       )}
       {alert.moves.length === 0 ? null : (

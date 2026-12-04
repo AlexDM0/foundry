@@ -514,7 +514,7 @@ function nextStepsOf(
   forecasts: readonly BoardTicketForecastDocument[],
   tickets: readonly BoardTicketDocument[],
   ticketId: string,
-  definition: BoardPipelineRecordDefinitionDocument | null = null
+  definition: BoardPipelineRecordDefinitionDocument | null
 ): NextStepModel[] | null {
   const forecast = forecasts.find((candidate) => candidate.ticketId === ticketId);
   if (forecast === undefined) return null;
@@ -678,11 +678,6 @@ function documentsOf(ticket: BoardTicketDocument): TicketDocumentsModel | null {
   };
 }
 
-function appliedDefinitionOf(board: BoardDocument): BoardPipelineRecordDefinitionDocument | null {
-  const { appliedVersion } = board.pipeline.record;
-  return appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.definition : null;
-}
-
 /** The newest open incident listing the ticket: incidents are numbered as they open, so it is the last. */
 function openIncidentOf(board: BoardDocument, ticketId: string): OpenIncidentLineModel | null {
   const incident = board.incidents.findLast((candidate) => candidate.ticketIds.includes(ticketId));
@@ -703,7 +698,7 @@ function overviewOf(reading: TicketOverviewReading): TicketOverviewModel {
     lead,
     jobControls:     jobControlsOf(liveJob, ticket),
     conflictedFiles: leadMove === 'merge-accept' ? controls.mergeWait?.conflictedFiles ?? [] : [],
-    nextSteps:       nextStepsOf(board.ticketForecasts, board.page.tickets, ticket.id, appliedDefinitionOf(board)),
+    nextSteps:       nextStepsOf(board.ticketForecasts, board.page.tickets, ticket.id, TicketHooksModel.appliedDefinitionOf(board)),
     hookPoints:      TicketHooksModel.hookPointGroupsOf(ticket, board, reading.format),
     otherMoves:      moves.filter((move) => move.move !== leadMove),
     documents:       documentsOf(ticket),

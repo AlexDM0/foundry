@@ -47,6 +47,13 @@ const CAUSE_SENTENCES: Readonly<Record<string, string>> = {
   'reads-unwritable':                 'Forge could not prepare its run.',
   'deliveries-folder-unmade':         'Forge could not prepare its run.',
   'launch-refused':                   'Forge could not prepare its run.',
+  'main-line-copies-unwritable':      'Forge could not prepare its run.',
+  'program-not-on-the-main-line':     'Its command is not on the main line.',
+  'program-refused':                  'Its command could not be run on this machine.',
+  'worktree-not-at-handed-over-code': 'The ticket\'s worktree was not at the code handed over to it.',
+  'worktree-unreadable':              'Forge could not read the worktree it committed in.',
+  'gates-red':                        'Its commits stayed red at the gates of its hook point.',
+  'gates-could-not-run':              'The gates of its hook point could not judge its commits.',
 };
 
 const UNKNOWN_CAUSE_SENTENCE = 'Its run ended without an answer.';

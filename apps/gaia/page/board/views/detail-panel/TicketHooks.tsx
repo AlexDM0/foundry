@@ -21,7 +21,11 @@ function HookRow({ hook }: { readonly hook: TicketHookRowModel }) {
               {` · ${run.outcomeText} · `}
               <Stamp shortText={run.launched.shortText} fullText={run.launched.fullText} />
               {run.causeText === null ? null : `: ${run.causeText}`}
-              {run.findings.length === 0 ? null : <ul className="board-detail-hook-findings">{run.findings.map((finding) => <li key={finding}>{finding}</li>)}</ul>}
+              {run.findings.length === 0 ? null : (
+                <ul className="board-detail-hook-findings">
+                  {run.findings.map((finding, index) => <li key={`${String(index)}:${finding}`}>{finding}</li>)}
+                </ul>
+              )}
             </li>
           ))}
         </ul>
