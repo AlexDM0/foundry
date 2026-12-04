@@ -8,8 +8,8 @@ import type { MONITOR_INTERRUPTION_CAUSES } from '../constants/MonitorInterrupti
 import type { BoardTarget }                 from './BoardReadingDocuments.ts';
 
 
-/** `ticket-held` from forge 6.1. */
-export type MonitorAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept' | 'ticket-held';
+/** `ticket-held` from forge 6.1; `hook-wait`, a ticket that waits on User at a hook of its hook point, from forge 6.3. */
+export type MonitorAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept' | 'ticket-held' | 'hook-wait';
 
 export type MonitorAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since';
 

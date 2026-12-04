@@ -26,6 +26,8 @@ import type {
 } from 'forge-contracts/BoardConversationDocuments';
 import type {
   BoardEndedJobDocument,
+  BoardHookMoveByHandDocument,
+  BoardHookRunDocument,
   BoardJobDocument,
   BoardJobIntakeDocument,
   BoardJobLiveFactsDocument,
@@ -37,6 +39,8 @@ import type {
   BoardTicketDependentDocument,
   BoardTicketForecastDocument,
   BoardTicketForecastStepDocument,
+  BoardTicketHookDocument,
+  BoardTicketHookPointDocument,
 } from 'forge-contracts/BoardJobDocuments';
 import type { BoardConcurrencyBoundsDocument, BoardLimitsDocument } from 'forge-contracts/BoardLimitsDocument';
 import type {
@@ -145,10 +149,10 @@ import type {
 } from 'forge-contracts/ForgeBoardDocument';
 import type { ForgeRefusalDocument } from 'forge-contracts/ForgeRefusalDocument';
 
-import type { DocumentShape, FieldRule, ShapeOf }      from '../../../lib/json-value/DocumentShapeUtil.ts';
-import { VocabularyMapUtil, type BoardVocabularyName } from '../utils/VocabularyMapUtil.ts';
-import { BOARD_PIPELINE_RECORD_SHAPE }                 from './PipelineRecordShapes.ts';
-import { COMMENT_ANCHOR_SHAPE, LINE_RANGE_SHAPE }      from './TicketDocumentsShapes.ts';
+import type { DocumentShape, FieldRule, ShapeOf }                       from '../../../lib/json-value/DocumentShapeUtil.ts';
+import { VocabularyMapUtil, type BoardVocabularyName }                  from '../utils/VocabularyMapUtil.ts';
+import { BOARD_PIPELINE_RECORD_SHAPE, HOOK_POINT_NAME_RULE, HOOK_RULE } from './PipelineRecordShapes.ts';
+import { COMMENT_ANCHOR_SHAPE, LINE_RANGE_SHAPE }                       from './TicketDocumentsShapes.ts';
 
 const TEXT_OR_NULL = { nullable: 'text' } as const;
 const WHOLE_NUMBER_OR_NULL = { nullable: 'whole-number' } as const;
@@ -350,6 +354,36 @@ const TICKET_TRACK_PROPOSAL_SHAPE = {
   reason:  OPTIONAL_TEXT,
 } as const satisfies ShapeOf<BoardTicketTrackProposalDocument>;
 
+const HOOK_RUN_SHAPE = {
+  jobId:      'text',
+  launchedAt: 'text',
+  outcome:    { nullable: vocabularyRule('hookRunOutcome') },
+  cause:      TEXT_OR_NULL,
+  findings:   'text-list',
+  endedAt:    TEXT_OR_NULL,
+} as const satisfies ShapeOf<BoardHookRunDocument>;
+
+const HOOK_MOVE_BY_HAND_SHAPE = {
+  kind: vocabularyRule('hookMoveKind'), by: 'text', reason: 'text', at: 'text'
+} as const satisfies ShapeOf<BoardHookMoveByHandDocument>;
+
+const TICKET_HOOK_SHAPE = {
+  hook:        HOOK_RULE,
+  standing:    vocabularyRule('hookStanding'),
+  cause:       TEXT_OR_NULL,
+  findings:    'text-list',
+  runs:        { listOf: HOOK_RUN_SHAPE },
+  movesByHand: { listOf: HOOK_MOVE_BY_HAND_SHAPE },
+  offers:      vocabularyListRule('hookMoveKind'),
+} as const satisfies ShapeOf<BoardTicketHookDocument>;
+
+const TICKET_HOOK_POINT_SHAPE = {
+  hookPoint:       HOOK_POINT_NAME_RULE,
+  enteredAt:       'text',
+  pipelineVersion: WHOLE_NUMBER_OR_NULL,
+  hooks:           { listOf: TICKET_HOOK_SHAPE },
+} as const satisfies ShapeOf<BoardTicketHookPointDocument>;
+
 const TICKET_SHAPE = {
   id:              'text',
   title:           'text',
@@ -384,6 +418,7 @@ const TICKET_SHAPE = {
   offers:          { object: TICKET_OFFERS_SHAPE },
   documents:       { optional: { object: TICKET_DOCUMENTS_SUMMARY_SHAPE } },
   draft:           { optional: { object: TICKET_DRAFT_SHAPE } },
+  hookPoint:       { optional: { object: TICKET_HOOK_POINT_SHAPE } },
 } as const satisfies ShapeOf<BoardTicketDocument>;
 
 const TASK_PHASE_SHAPE = { status: vocabularyRule('taskStatus'), at: 'text' } as const satisfies ShapeOf<BoardTaskPhaseDocument>;
@@ -617,6 +652,10 @@ const ENDED_JOB_SHAPE = {
 type ForecastStepOf<Kind extends BoardTicketForecastStepDocument['kind']> = Extract<BoardTicketForecastStepDocument, { kind: Kind }>;
 
 const FORECAST_STEP_SHAPES = [
+  { kind: { oneOf: ['at-hook-point'] }, hookPoint: HOOK_POINT_NAME_RULE } as const satisfies ShapeOf<ForecastStepOf<'at-hook-point'>>,
+  {
+    kind: { oneOf: ['hook-run'] }, hookPoint: HOOK_POINT_NAME_RULE, hookId: 'text', jobId: TEXT_OR_NULL
+  } as const satisfies ShapeOf<ForecastStepOf<'hook-run'>>,
   { kind: { oneOf: ['build'] }, attempt: 'whole-number', jobId: TEXT_OR_NULL } as const satisfies ShapeOf<ForecastStepOf<'build'>>,
   { kind: { oneOf: ['customs-and-gates'] }, gateNames: 'text-list', jobId: TEXT_OR_NULL } as const satisfies ShapeOf<ForecastStepOf<'customs-and-gates'>>,
   { kind: { oneOf: ['review'] }, round: 'whole-number', jobId: TEXT_OR_NULL } as const satisfies ShapeOf<ForecastStepOf<'review'>>,

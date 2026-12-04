@@ -28,8 +28,8 @@ describe('Gaia\'s compatibility registry', () => {
     }
   });
 
-  test('Gaia 4.10 only adds a pipeline record\'s hooks to what its routes carry, and supports no client of Gaia 3: the minimum supported is 4.0', () => {
-    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 10 }, minimumSupported: { major: 4, minor: 0 } });
+  test('Gaia 4.11 only adds a ticket\'s hook runs, the wait at a hook and its two commands to what its routes carry; the minimum supported is 4.0', () => {
+    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 11 }, minimumSupported: { major: 4, minor: 0 } });
   });
 
   test('holds routes only, each still needed, with no compatibility path, so nothing is removable', () => {

@@ -150,7 +150,7 @@ const SCRIPT_HOOK_FIELDS_SHAPE = {
   whenItSaysNo: WHEN_IT_SAYS_NO_RULE,
 } as const satisfies ShapeOf<Omit<ScriptHookDocument, 'hookId'>>;
 
-const HOOK_RULE: FieldRule = {
+export const HOOK_RULE: FieldRule = {
   anyShapeOf: [
     { ...AGENT_HOOK_FIELDS_SHAPE, hookId: 'text' } as const satisfies ShapeOf<AgentHookDocument>,
     { ...SCRIPT_HOOK_FIELDS_SHAPE, hookId: 'text' } as const satisfies ShapeOf<ScriptHookDocument>,
@@ -168,6 +168,8 @@ const HOOK_POINTS_SHAPE = {
   'after-approve-the-code':        HOOK_LIST_RULE,
   'after-the-merge':               HOOK_LIST_RULE,
 } as const satisfies ShapeOf<HookPointListsDocument>;
+
+export const HOOK_POINT_NAME_RULE: FieldRule = { oneOf: Object.keys(HOOK_POINTS_SHAPE) };
 
 type BuildPhaseDocument = PipelineRecordDefinitionDocument['buildPhase'];
 

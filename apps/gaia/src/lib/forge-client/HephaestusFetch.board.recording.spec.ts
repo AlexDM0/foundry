@@ -532,6 +532,16 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     expect(unknownKind).toMatchObject({ status: BAD_REQUEST_STATUS });
   });
 
+  test('refuses a hook\'s run again and move past of a ticket at no hook point with the code, fields and sentence of a hook not waiting', async () => {
+    for (const [situation, kind] of [['board-hook-run-again-refused', 'ticket-hook-run-again'], ['board-hook-move-past-refused', 'ticket-hook-move-past']] as const) {
+      const refused = await keepCommand(situation, {
+        kind, ticketReference: committedTicketId, hookId: 'hook-1', reason: 'The example service is back.'
+      });
+      expect(refused).toMatchObject({ status: CONFLICT_STATUS });
+      expect(bodyOf(refused)).toMatchObject({ refusal: 'hook-not-waiting', fields: { hookId: 'hook-1', hookPoint: null }, text: expect.any(String) });
+    }
+  });
+
   test('accepts a picture, and refuses one too large and one that is no picture', async () => {
     const accepted = bodyOf(await uploaded('picture-accepted', { bytes: EXAMPLE_PICTURE, mediaType: 'image/png' }));
     expect(accepted).toMatchObject({ pictureId: expect.any(String), mediaType: 'image/png' });

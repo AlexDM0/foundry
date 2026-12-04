@@ -3,7 +3,8 @@
  * log, the epics with their tracks, the drafts and the Board's facts of each row and ticket, then the limits, the concurrency, Hephaestus,
  * the usage windows and the notices. Every field is named, so a field the model gains reaches no reader until it is mapped here.
  */
-import type { BoardLimitsDocument } from 'forge-contracts/BoardLimitsDocument';
+import type { BoardTicketHookPointDocument } from 'forge-contracts/BoardJobDocuments';
+import type { BoardLimitsDocument }          from 'forge-contracts/BoardLimitsDocument';
 import type {
   BoardDraftQuestionDocument,
   BoardDraftSummaryDocument,
@@ -56,13 +57,14 @@ import { BoardReadingMappingUtil }     from './BoardReadingMappingUtil.ts';
 
 /**
  * What forge reads of one ticket beyond its file: its facts, the commands it accepts now, where its documents stand, if it has any, and
- * where it stands while it is written.
+ * where it stands while it is written or waits at a hook point.
  */
 export interface TicketReadings {
   readonly facts:     BoardTicketFactsDocument;
   readonly offers:    BoardTicketOffersDocument;
   readonly documents: BoardTicketDocumentsSummaryDocument | null;
   readonly draft:     BoardTicketDraftDocument | null;
+  readonly hookPoint: BoardTicketHookPointDocument | null;
 }
 
 /** A draft's progress with its live agent's job, which the board names by its id; `agent` is `null` while the job is not on the board. */
@@ -130,6 +132,7 @@ function ticketOf(ticket: PageTicket, readings: TicketReadings, trackEpicKeys: R
     offers:          readings.offers,
     ...(readings.documents === null ? {} : { documents: readings.documents }),
     ...(readings.draft === null ? {} : { draft: readings.draft }),
+    ...(readings.hookPoint === null ? {} : { hookPoint: readings.hookPoint }),
   };
 }
 

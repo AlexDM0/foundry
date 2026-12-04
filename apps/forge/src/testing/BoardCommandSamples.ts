@@ -228,7 +228,13 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
   'ticket-deliver-by-hand': {
     kind: 'ticket-deliver-by-hand', ticketReference: '7', branch: 'ticket-007', commit: 'abc1234'
   },
-  'ticket-hold':    { kind: 'ticket-hold', ticketReference: '7', reason: 'Wait for the example design.' },
+  'ticket-hold':           { kind: 'ticket-hold', ticketReference: '7', reason: 'Wait for the example design.' },
+  'ticket-hook-move-past': {
+    kind: 'ticket-hook-move-past', ticketReference: '7', hookId: 'hook-2', reason: 'The example report is not needed for this ticket.'
+  },
+  'ticket-hook-run-again': {
+    kind: 'ticket-hook-run-again', ticketReference: '7', hookId: 'hook-2', reason: 'The example service is reachable again.'
+  },
   'ticket-network': { kind: 'ticket-network', ticketReference: '7', domains: ['example.com'] },
   'ticket-park':    {
     kind: 'ticket-park', ticketReference: '7', reason: 'Blocked by the example vendor.', incidentId: 'I1'

@@ -81,6 +81,8 @@ export const BOARD_COMMAND_CONTRACT_KINDS = [
   'pipeline-rollback',
   'ticket-deliver-by-hand',
   'ticket-hold',
+  'ticket-hook-move-past',
+  'ticket-hook-run-again',
   'ticket-network',
   'ticket-park',
   'ticket-priority',

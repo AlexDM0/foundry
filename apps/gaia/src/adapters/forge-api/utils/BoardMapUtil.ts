@@ -10,6 +10,7 @@ import type {
   BoardLastToolCallDocument,
   BoardTicketForecastDocument,
   BoardTicketForecastStepDocument,
+  BoardTicketHookPointDocument,
 } from 'forge-contracts/BoardJobDocuments';
 import type { BoardLimitsDocument }                                        from 'forge-contracts/BoardLimitsDocument';
 import type { BoardMergeQueueDocument, BoardWaitingForMergeEntryDocument } from 'forge-contracts/BoardMergeQueueDocument';
@@ -46,6 +47,7 @@ import type {
   BoardMergeCandidate,
   BoardMergeQueue,
   BoardTicketForecast,
+  BoardTicketHookPoint,
 } from '../../../shared/@types/board/BoardJob.ts';
 import type { BoardAgentPair, BoardInstruction, BoardPipelineFacts } from '../../../shared/@types/board/BoardPipeline.ts';
 import type { BoardRefusal }                                         from '../../../shared/@types/board/BoardRefusal.ts';
@@ -68,6 +70,7 @@ import type {
 import type { ForgeBoard }        from '../../../shared/@types/board/ForgeBoard.ts';
 import type { ResumeWaitsOfJobs } from '../@types/ResumeWaitsOfJobs.ts';
 import { BoardAgentMapUtil }      from './BoardAgentMapUtil.ts';
+import { PipelineRecordMapUtil }  from './PipelineRecordMapUtil.ts';
 import { TicketDocumentsMapUtil } from './TicketDocumentsMapUtil.ts';
 import { VocabularyMapUtil }      from './VocabularyMapUtil.ts';
 
@@ -136,6 +139,32 @@ function trackProposalOf(proposal: BoardTicketTrackProposalDocument): BoardTrack
   };
 }
 
+function ticketHookPointOf(hookPoint: BoardTicketHookPointDocument): BoardTicketHookPoint {
+  return {
+    hookPoint:       PipelineRecordMapUtil.hookPointNameOf(hookPoint.hookPoint),
+    enteredAt:       hookPoint.enteredAt,
+    pipelineVersion: hookPoint.pipelineVersion,
+    hooks:           hookPoint.hooks.map((ticketHook) => ({
+      hook:     PipelineRecordMapUtil.hookOf(ticketHook.hook),
+      standing: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.hookStanding, ticketHook.standing),
+      cause:    ticketHook.cause,
+      findings: [...ticketHook.findings],
+      runs:     ticketHook.runs.map((run) => ({
+        jobId:      run.jobId,
+        launchedAt: run.launchedAt,
+        outcome:    VocabularyMapUtil.nullableGaiaValueOf(VOCABULARIES.hookRunOutcome, run.outcome),
+        cause:      run.cause,
+        findings:   [...run.findings],
+        endedAt:    run.endedAt,
+      })),
+      movesByHand: ticketHook.movesByHand.map((move) => ({
+        kind: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.hookMoveKind, move.kind), by: move.by, reason: move.reason, at: move.at
+      })),
+      offers: VocabularyMapUtil.gaiaValuesOf(VOCABULARIES.hookMoveKind, ticketHook.offers),
+    })),
+  };
+}
+
 function ticketOf(ticket: BoardTicketDocument): BoardTicket {
   return {
     id:              ticket.id,
@@ -182,6 +211,7 @@ function ticketOf(ticket: BoardTicketDocument): BoardTicket {
     },
     ...ticketDocumentsSummaryOf(ticket),
     ...ticket.draft === undefined ? {} : { draft: ticketDraftOf(ticket.draft) },
+    ...ticket.hookPoint === undefined ? {} : { hookPoint: ticketHookPointOf(ticket.hookPoint) },
   };
 }
 
@@ -396,6 +426,12 @@ function endedJobOf(job: BoardEndedJobDocument): BoardEndedJob {
 
 function forecastStepOf(step: BoardTicketForecastStepDocument): BoardForecastStep {
   switch (step.kind) {
+    case 'at-hook-point':
+      return { kind: 'at-hook-point', hookPoint: PipelineRecordMapUtil.hookPointNameOf(step.hookPoint) };
+    case 'hook-run':
+      return {
+        kind: 'hook-run', hookPoint: PipelineRecordMapUtil.hookPointNameOf(step.hookPoint), hookId: step.hookId, jobId: step.jobId
+      };
     case 'build':
       return { kind: 'build', attempt: step.attempt, jobId: step.jobId };
     case 'customs-and-gates':

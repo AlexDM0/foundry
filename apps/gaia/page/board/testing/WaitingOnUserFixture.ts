@@ -121,6 +121,20 @@ export const HELD_TICKET_ATTENTION: BoardAttentionEntryDocument = attentionEntry
   target:      { subject: 'ticket', id: '142' },
 });
 
+/** A ticket whose hook could not run, as the forge serves it. */
+export const HOOK_WAIT_ATTENTION: BoardAttentionEntryDocument = attentionEntryOf({
+  key:         'hook-wait:143',
+  kind:        'hook-wait',
+  idText:      '#143',
+  ticketIds:   [],
+  subject:     'Add an example changelog note',
+  metaText:    'its hook Example check could not run (time-bound), so it waits until User runs the hook again or moves it past',
+  stampWord:   'held since',
+  actionLabel: 'Open',
+  stamp:       '2026-11-09T13:20:00',
+  target:      { subject: 'ticket', id: '143' },
+});
+
 /** What waits on User on this board as the forge serves it: the escalated question first, then the rest oldest first across kinds. */
 export const WAITING_ATTENTION: readonly BoardAttentionEntryDocument[] = [
   attentionEntryOf({

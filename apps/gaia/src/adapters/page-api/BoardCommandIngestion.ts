@@ -373,7 +373,13 @@ const COMMAND_SHAPES = {
     branch:   NULLABLE_TEXT,
     commit:   NULLABLE_TEXT,
   },
-  'ticket-hold':    { ...PASSED_OVER_HEAD, ticketId: 'text', reason: 'text' },
+  'ticket-hold':           { ...PASSED_OVER_HEAD, ticketId: 'text', reason: 'text' },
+  'ticket-hook-run-again': {
+    ...PASSED_OVER_HEAD, ticketId: 'text', hookId: 'text', reason: 'text'
+  },
+  'ticket-hook-move-past': {
+    ...PASSED_OVER_HEAD, ticketId: 'text', hookId: 'text', reason: 'text'
+  },
   'ticket-network': { ...PASSED_OVER_HEAD, ticketId: 'text', domains: 'text-list' },
   'ticket-park':    {
     ...PASSED_OVER_HEAD,
@@ -701,6 +707,11 @@ function commandIn(document: Exclude<BoardCommandDocument, { readonly kind: 'int
       };
     case 'ticket-hold':
       return { kind: document.kind, ticketId: document.ticketId, reason: document.reason };
+    case 'ticket-hook-run-again':
+    case 'ticket-hook-move-past':
+      return {
+        kind: document.kind, ticketId: document.ticketId, hookId: document.hookId, reason: document.reason
+      };
     case 'ticket-network':
       return { kind: document.kind, ticketId: document.ticketId, domains: document.domains };
     case 'ticket-park':

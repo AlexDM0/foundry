@@ -107,7 +107,7 @@ describe('attentionEntriesOf', () => {
     ]);
   });
 
-  test('a ticket waiting on User at a hook is a held ticket\'s entry naming the hook; a draft whose hooks run waits on nobody', () => {
+  test('a ticket waiting on User at a hook is a hook-wait entry naming the hook; a draft whose hooks run waits on nobody', () => {
     const waiting: AttentionBoard = {
       ...BOARD,
       hookWaits: [
@@ -121,8 +121,8 @@ describe('attentionEntriesOf', () => {
     };
     const hookEntries = attentionEntriesOf(waiting).filter((entry) => entry.key.startsWith('hook-wait:'));
     expect(hookEntries.map((entry) => [entry.key, entry.kind, entry.metaText, entry.actionLabel])).toEqual([
-      ['hook-wait:006', 'ticket-held', 'its hook Smoke test could not run (time-bound), so it waits until User runs the hook again or moves it past', 'Open'],
-      ['hook-wait:009', 'ticket-held', 'its hook Plan check said no and halts for User', 'Open'],
+      ['hook-wait:006', 'hook-wait', 'its hook Smoke test could not run (time-bound), so it waits until User runs the hook again or moves it past', 'Open'],
+      ['hook-wait:009', 'hook-wait', 'its hook Plan check said no and halts for User', 'Open'],
     ]);
     const draftAtAHookPoint: AttentionBoard = {
       decisions: [],

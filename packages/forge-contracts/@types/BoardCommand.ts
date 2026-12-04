@@ -154,6 +154,9 @@ export type ForgeBoardCommand =
   | { readonly kind: 'pipeline-update-start' }
   | { readonly kind: 'ticket-deliver-by-hand'; readonly ticketReference: string; readonly branch?: string; readonly commit?: string }
   | { readonly kind: 'ticket-hold'; readonly ticketReference: string; readonly reason: string }
+  /** The user's run again of a hook the ticket waits on, whose run ended with no yes, and move past one, each with why. From forge 6.3. */
+  | { readonly kind: 'ticket-hook-move-past'; readonly ticketReference: string; readonly hookId: string; readonly reason: string }
+  | { readonly kind: 'ticket-hook-run-again'; readonly ticketReference: string; readonly hookId: string; readonly reason: string }
   | { readonly kind: 'ticket-network'; readonly ticketReference: string; readonly domains: readonly string[] }
   | { readonly kind: 'ticket-park'; readonly ticketReference: string; readonly reason: string; readonly incidentId?: string }
   | { readonly kind: 'ticket-priority'; readonly ticketReference: string; readonly priority: TicketPriority }

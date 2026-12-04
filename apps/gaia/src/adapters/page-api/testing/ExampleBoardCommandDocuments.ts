@@ -277,6 +277,12 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'ticket-hold': {
     ...VERSION, kind: 'ticket-hold', ticketId: '001', reason: 'Waits for the example provider.'
   },
+  'ticket-hook-run-again': {
+    ...VERSION, kind: 'ticket-hook-run-again', ticketId: '001', hookId: 'hook-2', reason: 'The example service is reachable again.'
+  },
+  'ticket-hook-move-past': {
+    ...VERSION, kind: 'ticket-hook-move-past', ticketId: '001', hookId: 'hook-2', reason: 'The example report is not needed.'
+  },
   'ticket-network': {
     ...VERSION, kind: 'ticket-network', ticketId: '001', domains: ['api.example.com']
   },

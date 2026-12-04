@@ -368,6 +368,7 @@ export const PipelineRecordMappingUtil = Object.freeze({
   definitionOf,
   deliversEntryOf,
   draftReadingOf,
+  hookOf,
   hookRulesOf,
   versionOf,
   versionReadingOf,

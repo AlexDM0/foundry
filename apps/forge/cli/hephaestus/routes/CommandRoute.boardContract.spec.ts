@@ -57,6 +57,8 @@ const EVERY_BOARD_KIND: Readonly<Record<BoardCommandKind, true>> = {
   'job-stop':                         true,
   'merge-accept':                     true,
   'merge-update':                     true,
+  'ticket-hook-move-past':            true,
+  'ticket-hook-run-again':            true,
   'pipeline-agent-advise':            true,
   'pipeline-agent-set':               true,
   'pipeline-apply':                   true,
@@ -168,6 +170,27 @@ describeWhenGitIsRecorded('the board commands of the contract', () => {
     const body: ForgeBoardCommand = { kind: 'ticket-priority', ticketReference: '1', priority: 'high' };
 
     expect(await answerOf(body)).toEqual({ status: 200, body: { controlVersion: 3, outcome: 'done', result: expect.anything() } });
+  });
+
+  test('a hook\'s run again and move past of a ticket at no hook point answer 409 hook-not-waiting and write nothing; one with no reason 409 too', async () => {
+    const filed = await answerOf({
+      kind: 'ticket-add', title: 'Example ticket', type: 'ticket', dependsOn: [], epics: [], network: [], introducedBy: null, foundInReview: null, bodyText: null
+    });
+    expect(filed.status).toBe(200);
+    const progressBefore = progressText();
+    for (const kind of ['ticket-hook-run-again', 'ticket-hook-move-past'] as const) {
+      const body: ForgeBoardCommand = {
+        kind, ticketReference: '1', hookId: 'hook-1', reason: 'The example service is back.'
+      };
+      expect(await answerOf(body)).toEqual({
+        status: 409,
+        body:   {
+          controlVersion: 3, refusal: 'hook-not-waiting', fields: expect.objectContaining({ hookId: 'hook-1', hookPoint: null }), text: expect.any(String)
+        },
+      });
+      expect((await answerOf({ ...body, reason: ' ' })).body).toMatchObject({ refusal: 'hook-move-without-reason' });
+    }
+    expect(progressText()).toBe(progressBefore);
   });
 
   test('a priority with no ticket answers 400 malformed-body and writes nothing', async () => {
