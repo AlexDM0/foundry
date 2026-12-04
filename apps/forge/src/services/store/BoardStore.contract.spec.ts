@@ -212,7 +212,6 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
           return ticket.frontmatter.id;
         },
       });
-      await store.transactions.transact({ at: LATER_AT, mutate: () => undefined });
       const readingBoard = readingBoardOfContents(store.reads.requireBoard(), store.reads.ticketRecordsAsLastWritten());
       readingBoard.holdDocumentTexts(store.reads.documentTextsAsLastWritten());
       expect(readingBoard.ticketTextOf(ticketId.result)).toBe(text);

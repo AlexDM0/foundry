@@ -187,6 +187,17 @@ export class BoardRecords {
       if (!queued.versions.some((candidate) => candidate.fileName === version.fileName && candidate.version === version.version)) queued.versions.push(version);
     }
     queued.entries.push(...entries);
+    this.holdQueuedOwnDocumentTexts(ticketId, versions);
+  }
+
+  /** The ticket's text is its own document's newest version, so a version this change queued is held as the storage will read it back. */
+  private holdQueuedOwnDocumentTexts(ticketId: string, versions: readonly QueuedArtifactVersion[]): void {
+    if (versions.length === 0) return;
+    const ownName = this.ownDocumentNameOf(ticketId);
+    const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+    for (const version of versions) {
+      if (version.fileName === ownName) this.holdDocumentText(ticketId, version.version, decoder.decode(version.content));
+    }
   }
 
   /** Everything this change queued for the storage port, in the order it was queued; only `clear --all` removes a ticket, through the store. */
