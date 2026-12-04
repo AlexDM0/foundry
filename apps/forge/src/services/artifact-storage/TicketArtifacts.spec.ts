@@ -81,6 +81,22 @@ function delivery(ticketNumber: string, files: Readonly<Record<string, string>>,
   };
 }
 
+const FIRST_COMMIT = 'a'.repeat(40);
+const SECOND_COMMIT = 'b'.repeat(40);
+
+function commitEntry(moment: 'start' | 'end', commit: string): TicketRecordEntry {
+  return {
+    entry:  'commit-recorded',
+    moment,
+    madeBy: {
+      kind: 'step', rowId: 'builder', runIdentity: 'run-1', round: 1, jobId: 'job-1'
+    },
+    commit,
+    returnedBy: null,
+    at:         AT,
+  };
+}
+
 function holdOf(standing: ArtifactStepStandingKind = 'at-its-step', calls: string[] = []): ArtifactWritesOfAHold {
   return { standingOfFile: () => standing, commitHold: () => { calls.push('commitHold'); } };
 }
@@ -200,6 +216,25 @@ describe('the files of a run', () => {
     });
   });
 
+  test('the record is served only when named as kept by forge, as stored at the call, with no version', async () => {
+    const scene = await sceneOf();
+    await deliver(scene, delivery(TICKET, { 'plan.md': 'plan' }, [commitEntry('start', FIRST_COMMIT)]));
+    const starred = await scene.artifacts.readFilesForRun({ ticketNumber: TICKET, namedFiles: ['*', 'meta.json'] });
+    expect(starred.files.map((file) => file.fileName)).toEqual(['plan.md']);
+    expect(starred.unmatched).toEqual(['meta.json']);
+
+    await deliver(scene, delivery(TICKET, {}, [commitEntry('end', SECOND_COMMIT)]));
+    const reading = await scene.artifacts.readFilesForRun({ ticketNumber: TICKET, namedFiles: [], keptByForge: ['meta.json'] });
+    const stored = await scene.storage.readStoredTicketRecord(TICKET);
+    expect(reading.files).toEqual([{
+      fileName: 'meta.json', version: null, content: stored.verdict === 'read' ? stored.content : new Uint8Array(), keptByForge: true
+    }]);
+    const served = JSON.parse(textOf(reading.files[0]?.content ?? new Uint8Array())) as { entries: { entry: string; commit?: string }[]; seal: string };
+    expect(served.entries.map((entry) => entry.commit ?? entry.entry)).toEqual(['artifact-version', FIRST_COMMIT, SECOND_COMMIT]);
+    expect(served.seal).toMatch(/^[0-9a-f]{64}$/u);
+    expect(await scene.artifacts.readArtifact({ ticketNumber: TICKET, fileName: 'meta.json' })).toEqual({ verdict: 'not-delivered' });
+  });
+
   test('a damaged record, or a storage not installed, holds the ticket and serves nothing', async () => {
     const scene = await sceneOf();
     await scene.storage.writeTicketRecord({ ticketNumber: TICKET, content: bytesOf('not json') });
@@ -317,6 +352,35 @@ describe('the writes of a hold', () => {
     const reading = await scene.artifacts.readTicketRecord(TICKET);
     expect(reading.verdict === 'read' ? reading.record.entries : reading).toEqual([]);
     expect(await scene.storage.listArtifacts(TICKET)).toEqual({ verdict: 'listed', files: [] });
+  });
+});
+
+describe('the kept refs of a removed record', () => {
+  function holdDropping(dropped: string[]): ArtifactWritesOfAHold {
+    return { ...holdOf(), dropKeptCommitsOf: (ticketNumber) => { dropped.push(ticketNumber); } };
+  }
+
+  test('a record that names a commit, or cannot be read, has its refs dropped before it is removed; one that names none runs no drop', async () => {
+    const scene = await sceneOf();
+    await deliver(scene, delivery(TICKET, {}, [commitEntry('end', FIRST_COMMIT)]));
+    await scene.storage.writeTicketRecord({ ticketNumber: '006', content: bytesOf('not json') });
+    const dropped: string[] = [];
+    const removal = await scene.artifacts.performArtifactWrites({ tickets: [], removedTickets: [TICKET, OTHER_TICKET, '006', UNFILED_TICKET] }, holdDropping(dropped));
+    expect(removal).toEqual({ verdict: 'written' });
+    expect(dropped).toEqual([TICKET, '006']);
+    expect(scene.calls.filter((call) => call === 'removeTicket')).toHaveLength(4);
+  });
+
+  test('a filing that takes the number of a leftover record naming a commit drops its refs before the leftover goes', async () => {
+    const scene = await sceneOf();
+    await deliver(scene, delivery(TICKET, {}, [{
+      entry: 'sign-off', subject: { kind: 'code' }, version: FIRST_COMMIT, userId: 'USER', approvalRowId: 'approve-the-code', at: AT
+    }]));
+    const dropped: string[] = [];
+    const filing = { ...delivery(TICKET, {}), startsRecord: true };
+    expect(await scene.artifacts.performArtifactWrites({ tickets: [filing, { ...delivery(OTHER_TICKET, {}), startsRecord: true }], removedTickets: [] }, holdDropping(dropped)))
+      .toEqual({ verdict: 'written' });
+    expect(dropped).toEqual([TICKET]);
   });
 });
 
