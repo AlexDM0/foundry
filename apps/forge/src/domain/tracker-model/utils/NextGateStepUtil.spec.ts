@@ -5,9 +5,13 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { GateDefinition, PipelineDefinition, TicketRoute }       from '../@types/Pipeline.ts';
-import { type CodeChangingRun, CODE_CHANGING_RUNS, NextGateStepUtil } from './NextGateStepUtil.ts';
-import { PipelineDefinitionUtil }                                     from './PipelineDefinitionUtil.ts';
+import type { GateDefinition, PipelineDefinition, TicketRoute } from '../@types/Pipeline.ts';
+import { type CodeChangingRun, NextGateStepUtil }               from './NextGateStepUtil.ts';
+import { PipelineDefinitionUtil }                               from './PipelineDefinitionUtil.ts';
+
+const CODE_CHANGING_RUNS: readonly CodeChangingRun[] = [
+  'builder', 'builder-fixes-the-merge', 'reviewer', 'merge-main-into-the-tree-in-review', 'conflict-at-the-merge',
+];
 
 function gateOf(gateId: GateDefinition['gateId'], name: string, fields: Partial<GateDefinition> = {}): GateDefinition {
   return {

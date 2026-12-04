@@ -26,10 +26,6 @@ export type CodeChangingRun =
   | 'merge-main-into-the-tree-in-review'
   | 'conflict-at-the-merge';
 
-export const CODE_CHANGING_RUNS: readonly CodeChangingRun[] = Object.freeze([
-  'builder', 'builder-fixes-the-merge', 'reviewer', 'merge-main-into-the-tree-in-review', 'conflict-at-the-merge',
-]);
-
 export interface NextGateStep {
   gateStep:    GateStepKey;
   switchedOff: boolean;
