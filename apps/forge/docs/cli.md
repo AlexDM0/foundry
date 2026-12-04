@@ -774,7 +774,7 @@ approval that signs it off has signed; before or past its step every change is r
 | command | what it does |
 |---|---|
 | `artifact edit <ticket> <file name> (--file <path\|-> \| --text <text>) [--json]` | Store User's new text of one of a ticket's files as its next version, stamped as User's at the step that delivers it, from `--file` (`-` reads standard input) or `--text`. The text of the current version stores nothing and exits 0. Refused at exit 1 with nothing written: a file before or past its step, or one the ticket's pipeline names nowhere (`artifact-not-at-its-step`), and a ticket whose record cannot be used (`ticket-record-unusable`). Never relayed from a job. |
-| `artifact hand-over [--json]` | A builder's or reviewer's session hands over every file its job folder holds; [the rules](#artifact-hand-over) are below. Under `--json` the answer follows the `done` line as JSON. Outside a job it is refused at exit 1 (`hand-over-without-job`). |
+| `artifact hand-over [--json]` | A builder's, reviewer's or document agent's session hands over every file its job folder holds; [the rules](#artifact-hand-over) are below. Under `--json` the answer follows the `done` line as JSON. Outside a job it is refused at exit 1 (`hand-over-without-job`). |
 
 #### `artifact hand-over`
 
@@ -782,10 +782,12 @@ approval that signs it off has signed; before or past its step every change is r
   so a draft is never part of a commit. Hephaestus makes it at launch, and the first message names it. Only the
   folder's own files count, never a subfolder's.
 - The command names no file. Hephaestus lists the folder before its lock hold, then matches each file against the
-  Delivers of the job's step (Builder, Reviewer or Re-review): each file goes to the first entry it matches, letter
-  case not counting. Only a file that matches an entry is read and hashed, in the hold; it is stored as a new version,
-  or not when its bytes are the current version. A file that matches none is ignored, never read, and stays a working
-  file. A link in the folder, or a folder that is a link, is never followed: the link is named unreadable.
+  Delivers of the job's step (Builder, Reviewer, Re-review, Spec or Plan): each file goes to the first entry it
+  matches, letter case not counting. A document agent's own document is its session's, never the folder's: a file of
+  that name in the folder is ignored, and the document is never withdrawn by a hand-over. Only a file that matches an
+  entry is read and hashed, in the hold; it is stored as a new version, or not when its bytes are the current version.
+  A file that matches none is ignored, never read, and stays a working file. A link in the folder, or a folder that is
+  a link, is never followed: the link is named unreadable.
 - A resumed session (a reviewer fixing its own review, a builder catching up with the target) runs under a new job
   and so a new folder: Hephaestus copies the files of the folder it worked in into the new one at launch, and the
   first message names the new folder.
@@ -797,7 +799,10 @@ approval that signs it off has signed; before or past its step every change is r
   still repair it and hand over again. A reply rebuilt after a lost one carries no answer: hand over again to read it.
 - When the run ends, Customs V21 fails the pass while an entry of the step still holds fewer of the step's files than
   it expects, or a file of the folder that matches an entry is too large (`expected-artifact-missing`, the job ends
-  `failed`). A step whose Delivers is empty, the default for the builder and the reviewers, expects nothing.
+  `failed`). A step whose Delivers is empty, the default for the builder and the reviewers, expects nothing. A document
+  agent's run ends at its `document ready`, which V21 judges the same way (`document-run-short-of-files`).
+- Each hand-over is logged `artifact-handed-over` with `madeFrom`: each file of the ticket the run read, with its
+  version, and the main line's commit the run started from.
 - While the ticket is held (its `meta.json` damaged, or its storage gone), a hand-over is refused
   (`ticket-record-unusable`) and a run that ends waits in Customs. Once the record is usable again, Hephaestus hands
   over what the folder of a run that was held holds, then judges it.
@@ -1950,9 +1955,13 @@ A readied ticket's [build job](glossary.md#build-job) moves through `launching`,
 and `gating`, one state to a [Pass](glossary.md#pass). Hephaestus adds `<worktrees>/ticket-<id>/` on branch
 `ticket-<id>`, forked off the main line, or off the track branch for a ticket on a [track](#tracks), and for a
 track-merge ticket merges the main line's tip in (the line merge). It runs the install line, and launches the
-[builder](glossary.md#builder) with the ticket and every gate it must pass, its step's Delivers and its job folder. A
-builder ends by reporting; it never writes into its ticket, and its report carries no hand-over: forge needs none. A
-file its step's Delivers names it hands over from the job folder with [`artifact hand-over`](#artifact-hand-over).
+[builder](glossary.md#builder) with the ticket and every gate it must pass, its step's Delivers and its job folder. Its
+first message, as a reviewer's, ends with the ticket's files that the steps before its own deliver, read at its launch
+through the storage port: a file of text as labelled data with its version, any other as the path of a read-only copy in
+`<data>/tickets/read-copies/<number>/<job>-<instance>/`; a file changed outside forge and a name no step delivered are
+named, not given. While the ticket's record cannot be used, the job does not launch. A builder ends by reporting; it
+never writes into its ticket, and its report carries no hand-over: forge needs none. A file its step's Delivers names it
+hands over from the job folder with [`artifact hand-over`](#artifact-hand-over).
 
 [Customs](glossary.md#customs) verifies the report, the gates run, and when they pass Hephaestus moves the ticket
 `in-review`. Nothing is written into the ticket: past its own step a ticket is frozen. User's answer to a question

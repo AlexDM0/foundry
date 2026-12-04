@@ -1154,7 +1154,8 @@ A Markdown work item, `<data>/tickets/`, known by its frontmatter `id` such as `
 
 ### ticket documents
 
-A ticket's spec and plan in the spec-then-plan route, stored in `<data>/ticket-documents/<ticketId>/`
+A ticket's spec and plan in the spec-then-plan route: the files of the Spec and Plan steps, stored through the storage
+port with their versions and sign-offs, and their edit session in `<data>/artifact-sessions/<number>.json`
 (`src/domain/tracker-model/TicketDocuments.ts`). The approved spec holds the Acceptance and the approved plan takes the
 place of the Brief; a ticket with documents is judged by them ever after. Home: [cli.md](cli.md#ticket-documents).
 

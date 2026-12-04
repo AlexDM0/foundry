@@ -236,7 +236,7 @@ reads its own through the Hatch.
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
-| `has no spec or plan: only a ticket written as a spec, then a plan, has them` | `ticket-has-no-documents` | A document command, or the documents endpoint, on a ticket with no documents record: outside the spec-then-plan route, or a draft whose documents never opened. | Set the route, then write or comment on the draft's spec. | [cli.md](../cli.md#ticket-documents) |
+| `has no spec or plan: only a ticket written as a spec, then a plan, has them` | `ticket-has-no-documents` | A document command, or the documents endpoint, on a ticket with no edit session record: outside the spec-then-plan route, or a draft whose documents never opened. | Set the route, then write or comment on the draft's spec. | [cli.md](../cli.md#ticket-documents) |
 | `cannot be changed: the ticket is` | `document-not-editable` | A save, comment, Apply or Discard once an agent picked the ticket up, or a save, Apply or Discard on a document whose review is off. | Talk to the agent; with the review off it writes the document. | [cli.md](../cli.md#ticket-documents) |
 | `read it again first` | `document-version-moved` | A save, approval or effect reading named a version that is no longer the head or that the document never held, or a comment's lines that its version does not hold. | Read the document again and act on its head. | [cli.md](../cli.md#ticket-documents) |
 | `overlaps a later change` | `document-merge-conflict` | A save made on an older version changed lines another save of User changed since. | Read it again and make the change there. | [cli.md](../cli.md#ticket-documents) |
