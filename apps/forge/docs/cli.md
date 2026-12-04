@@ -1148,7 +1148,10 @@ What a session receives:
 - A worker signs its commits through the gpg-agent and keyboxd sockets `gpgconf --list-dirs` names, with GnuPG's home
   readable and its `private-keys-v1.d` denied. With no gpgconf, or no agent socket, it commits unsigned and GnuPG's
   home is denied whole; a repository that sets `commit.gpgsign` then gets one log line per launch saying so.
-- `--fix` is named in the builder's first message, to run before fixing by hand; Hephaestus never runs it.
+- `--fix` is named in the first and resuming message of every agent that changes the code, to run before fixing by hand;
+  Hephaestus never runs it. The builder's, the reviewer's, the Airlock agent's and a hook agent's report may name
+  `gatesNotRun`, optional, `{ name, reason }`: a gate the agent could not run, which Hephaestus still runs. The
+  reviewer's brief names the gates, never a checks line.
 
 Which guarantees hold for a session, per OS. Windows has no native sandbox, so every session there, whatever its role,
 runs unconfined by design in its working directory, the same answer `GateConfinement` gives its gates:
@@ -1975,7 +1978,7 @@ message.
 | --- | --- | --- |
 | worktree creation, the install line or a gating prepare step fails, or a gating prepare step changes a tracked file | incident `setup-failed`; the job ends `stopped` | `worktree repair`, `ticket park` |
 | the session exits without a valid report, the report says `cannot-build`, a commit carries an attribution trailer, or Customs refuses for any reason the next row does not name | a [failed pass](glossary.md#failed-pass), `job-ended` `failed` with its cause; an attribution trailer also shows the `attribution-found` notice, and a V13 refusal also opens the `branch-touches-agent-config` decision | none: the next attempt is automatic, up to the bound; answer the decision where one opened |
-| a gate fails, Customs refuses V3 (no commit), V4 (a dirty worktree), V15 (missing or stale gate claims), or a session working off a red handoff spends its call budget and grace | a [red handoff](glossary.md#red-handoff): the same session resumes on `gate-failure.md`, the red-handoff note, up to `RED_HANDOFF_RESUMES_BEFORE_PARKING` (2) times, then the ticket parks `parked:red-resumes-spent` with a `parked` decision | `ticket unhold` for a fresh attempt |
+| a gate fails, Customs refuses V3 (no commit), V4 (a dirty worktree), V15 (a gate of the next gate step neither claimed on HEAD nor named in `gatesNotRun`), or a session working off a red handoff spends its call budget and grace | a [red handoff](glossary.md#red-handoff): the same session resumes on `gate-failure.md`, the red-handoff note, up to `RED_HANDOFF_RESUMES_BEFORE_PARKING` (2) times, then the ticket parks `parked:red-resumes-spent` with a `parked` decision | `ticket unhold` for a fresh attempt |
 | the report says `blocked` | incident `blocked`; the job ends `blocked` | `job fresh`, `worktree repair`, `ticket park` |
 | the report says `wound-down`, or a session not working off a red handoff spends its call budget and grace | incident `out-of-calls` | `job fresh`, `ticket park` |
 | a gate exits 126 or 127, or a signal kills it | incident `gate-cannot-run`; the job ends `stopped` | `gate retry`, `worktree repair`, `ticket park` |
@@ -2645,7 +2648,10 @@ not run, keep the ticket waiting until User runs `ticket rerun-hook` or `ticket 
 each such wait with its cause or findings for what waits on User. A blocking no that returns the work leaves the hook
 point (`hook-point-left` `returned`): after the spec the ticket stays a draft for User, after the plan its planner is
 sent a message, after the build the builder takes it back, after the review the reviewer, and after Approve the code
-the ticket also leaves the merge queue with its acceptance; after the ticket a no can only halt for User. Past the
+the ticket also leaves the merge queue with its acceptance; after the ticket a no can only halt for User. The builder
+or reviewer the work goes back to is resumed in its own session, a reviewer whose review held included, and its
+message names the hook, where the ticket waited, its findings (none for a script's exit status) and the gates of its
+next gate step. Past the
 hook's count of returns since User last unheld it, the ticket is held `parked:hook-returns-spent` at its hook point,
 with a `parked` decision. A held ticket starts no run.
 
@@ -2670,6 +2676,23 @@ read-only detached checkout of the commit its hook point handed over in its sess
 `<worktrees>/sessions/<job>/code`, removed once no run holds it; nothing it writes reaches the ticket's worktree. A run
 whose snapshot git cannot make could not run (`code-snapshot-unmade`), and is not tried again until User asks. Its
 report gives yes, or no with its findings; a run with no verdict, or past its bound in turns, could not run.
+
+An agent hook with "May change the code" (`codeAccess: worktree`), which only the hook points after the build and after
+the review take (`changes-code-at-this-hook-point` elsewhere), works in the ticket's worktree on its branch instead,
+confined as a reviewer that fixes its own findings is, and asks User nothing. Its first instance starts only where the
+worktree stands clean at the commit handed over (`worktree-not-at-handed-over-code` otherwise). Its first message and
+every resuming message name the gates of its hook point's gate step, Build gates after the build and Review gates after
+the review, as its definition of done; its report may name `gatesNotRun`. Customs judges it in its own column
+(`hook-agent-in-worktree`: V1, V2, V4, V5, V20, V7, V11, V17, V13, V14, V21). A run with no commit ends with its
+verdict. A run that committed waits in `gating` while its commits pass those gates again by the gate run outside a slot,
+the ticket still at its hook point: a green records the green on the ticket's row, hands the commits over (the hook
+point's `handedOver` takes their commit and tree) and ends the run with its verdict and that commit, so the hook is not
+due again on its own commits and every other hook of the wait that reads the code runs again; a red resumes the hook's
+agent with a red handoff, up to `RED_HANDOFF_RESUMES_BEFORE_PARKING` (2) times, then the run could not run
+(`gates-red`); a gate that cannot judge the commits makes it could not run (`gates-could-not-run`). A worktree no run of
+the wait holds is put back at the commit handed over each pass, so nothing ungated stays on the branch. A Hephaestus
+that dies between the gates' end and the hold that hands the commits over reads the outcome its gate run kept, and
+hands them over once.
 
 #### `<data>/pipeline-draft.json`
 

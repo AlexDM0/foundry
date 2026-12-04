@@ -1,6 +1,7 @@
 /**
  * Outside any slot: a queued ticket whose green went stale is gated again beside the pass, and its red goes back to the agent that made
- * it; a current green that is not queued is queued.
+ * it; a current green that is not queued is queued. A hook's commits are gated again by the same run while its ticket waits at its hook
+ * point (`HookCommitGates.ts`).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join }                     from 'node:path';
@@ -16,6 +17,7 @@ import { MergeRun }                                                   from '../l
 import type { AirlockSlots, StaleGreenRed, StaleGreenRegates }        from './@types/AirlockParts.ts';
 import type { AirlockHold, AirlocksContext }                          from './@types/Airlocks.ts';
 import { AirlockReadings }                                            from './AirlockReadings.ts';
+import { createHookCommitGates }                                      from './HookCommitGates.ts';
 import { gateRanFieldsOf, MERGE_GATE_INCIDENT_KINDS, recordStepRuns } from './MergedTreeGating.ts';
 import { RED_HANDOFF_FILES, RedHandoff }                              from './RedHandoff.ts';
 import { RED_RESUMES_SPENT_CAUSE }                                    from './constants/AirlockCauses.ts';
@@ -32,6 +34,7 @@ function regatePhaseOf(board: Board, ticketId: string): GatePhase {
 
 export function createStaleGreenRegates(context: AirlocksContext, slots: AirlockSlots): StaleGreenRegates {
   const { branchTreeOf, openDecision, targetOf } = slots;
+  const { settleHookCommits } = createHookCommitGates(context);
 
   /**
    * The newest ended job of the kind the policy launches next for a stale green outside the Airlock: its reviewer, or its builder with no
@@ -138,7 +141,9 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
    * is no merge candidate, and the mark keeps the policy from launching a reviewer and the next sweep listing the ticket for its outcome.
    */
   async function settleTicketsAwaitingGreen(target: string): Promise<boolean> {
-    if (context.dispatchIsStopped()) return false;
+    // A hook's run finishes its own work while dispatch is stopped, as a slot already open does.
+    const hookCommitsMoved = await settleHookCommits(target);
+    if (context.dispatchIsStopped()) return hookCommitsMoved;
     // With no stored pipeline only a constitution commit uses the Airlock: no ticket is gated or queued.
     const awaiting = await context.hold((hold) => (hold.board.appliedPipeline() === null ? [] : hold.board.ticketsAwaitingGreenOf(target, targetOf, branchTreeOf)));
     let moved = false;
@@ -173,7 +178,7 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
       moved = moved || unqueued || gate !== null;
       if (gate !== null && treeId !== null) context.mergedTreeGateSettled(worktree, treeId, settled.phase, gate);
     }
-    return moved;
+    return moved || hookCommitsMoved;
   }
 
   return { settleTicketsAwaitingGreen };

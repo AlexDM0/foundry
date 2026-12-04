@@ -235,6 +235,7 @@ export function createBuildJobDrive({ recordedGit, world, assistant }: BuildJobD
       mainLine:             RECORDED_FLOW_MAIN_LINE,
       decisionWordingOf:    (draft) => HephaestusWording.decisionWordingOf(draft, fakeAgentAdapter()),
       redHandoffMessageOf:  HephaestusWording.redHandoffMessageOf,
+      nextGatesLinesOf:     HephaestusWording.nextGatesLinesOf,
       log:                  detailsLoggerOf(buildCase.hephaestusLog),
       afterHoldPhase:       (phase, board) => {
         recordBuildStateChanges(phase, board);

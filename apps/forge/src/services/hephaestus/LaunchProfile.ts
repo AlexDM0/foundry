@@ -54,9 +54,20 @@ function profileOf(context: JobLaunchContext, job: Readonly<Job>, place: Session
 }
 
 /**
+ * A hook's agent that may change the code works in the ticket's worktree as a reviewer fixing its own findings does: the per-job worker
+ * profile, with the gates' network so it can run them, and no question to User, since its ticket waits at a hook point.
+ */
+function hookAgentInWorktreeProfileOf(jobLaunchContext: JobLaunchContext, board: Board, job: Readonly<Job>): WorkerProfile {
+  const ticket = board.tickets().find((candidate) => candidate.frontmatter.id === job.ticketIds[0]);
+  const toolchain = WorkerProfiles.workerToolchainOf(board.appliedPipeline(), ticket?.frontmatter.network ?? [], jobLaunchContext.platformPorts.shellLine);
+  const profile = WorkerProfiles.profileOf('reviewer', JobSandbox.sandboxFactsFor(jobLaunchContext, job), toolchain);
+  return { ...profile, askUser: false, skills: false };
+}
+
+/**
  * A builder or reviewer runs confined by the per-job confinement profile, in the Airlock's worktree too when it is resumed there;
  * a product owner, a pipeline agent, a document agent, a hook's agent and an effect reader get their own profile, and every other role the
- * session profile.
+ * session profile. A hook's agent in the ticket's worktree gets a worker's.
  */
 function launchProfileOf(jobLaunchContext: JobLaunchContext, board: Board, job: Readonly<Job>, place: SessionPlace, hatchDirectory: string): WorkerProfile {
   if (IntakeSessions.isIntakeJob(job)) return IntakeSessions.productOwnerProfileOf(profileOf(jobLaunchContext, job, place, hatchDirectory));
@@ -66,6 +77,7 @@ function launchProfileOf(jobLaunchContext: JobLaunchContext, board: Board, job: 
   if (DocumentAgentSessions.isDocumentAgentJob(job)) {
     return DocumentAgentSessions.documentAgentProfileOf(profileOf(jobLaunchContext, job, place, hatchDirectory), hatchDirectory);
   }
+  if (AgentHookSessions.isAgentHookJob(job) && place.holdsRepository) return hookAgentInWorktreeProfileOf(jobLaunchContext, board, job);
   if (AgentHookSessions.isAgentHookJob(job)) {
     const { workspace } = jobLaunchContext;
     return AgentHookSessions.hookAgentProfileOf(profileOf(jobLaunchContext, job, place, hatchDirectory), {

@@ -54,12 +54,12 @@ export type SessionOwnerAnswer<SessionOwner> =
 
 /**
  * What a resumed session is told, worded by the command line: the plain resume line, or the red handoff it was resumed to fix, then the
- * gates of its next gate step. Without `nextGatesLinesOf` no gate follows.
+ * gates of its next gate step.
  */
 export interface ResumeMessages {
   resumeMessage:       string;
   redHandoffMessageOf: (facts: Readonly<RedHandoffFacts>) => string;
-  nextGatesLinesOf?:   (job: Readonly<Job>, nextGateStep: Readonly<NextGateStep> | null) => string;
+  nextGatesLinesOf:    (job: Readonly<Job>, nextGateStep: Readonly<NextGateStep> | null) => string;
 }
 
 /** Only a resume increments a job's child instance, so every instance past the first runs a resumed session. */
@@ -177,10 +177,13 @@ type SessionOwnerSubject = Readonly<Pick<Job, 'id' | 'kind' | 'role' | 'ticketId
  */
 const SESSION_CARRYING_OUTCOME: Readonly<Partial<Record<JobKind, string>>> = { 'build': 'built', 'review': 'does-not-hold' };
 
+/** A review that held carries its session on too when a hook's no returned the work after it: the reviewer has the newest knowledge. */
+const REVIEW_ENDED_REVIEWED = 'reviewed';
+
 /**
- * The job whose session a build or review job carries on: the same attempt's job of its kind that ended with the carrying outcome. A review
- * that sent the work back to the builder, the ticket going back in progress, or an unhold since, carries no reviewer's session on. The job
- * itself for every other job.
+ * The job whose session a build or review job carries on: the same attempt's job of its kind that ended with the carrying outcome, or a
+ * review of the same round that held, when a hook's no returned the work since. A review that sent the work back to the builder, the
+ * ticket going back in progress, or an unhold since, carries no reviewer's session on. The job itself for every other job.
  */
 function sessionOwnerJobIdOf(logRecords: readonly LogRecord[], job: SessionOwnerSubject): string {
   if (job.kind === 'merge-agent') return airlockSessionOwnerJobIdOf(logRecords, job);
@@ -189,18 +192,22 @@ function sessionOwnerJobIdOf(logRecords: readonly LogRecord[], job: SessionOwner
   const sessionOwnerByJobId = new Map<string, string>();
   const attemptByJobId = new Map<string, number>();
   let newestEnded: { jobId: string; outcome: string } | null = null;
+  let workReturnedSince = false;
   for (const record of logRecords) {
     const ticketMovedOn = (record.kind === 'ticket-started' || record.kind === 'ticket-unheld') && job.ticketIds.includes(record.ticketId);
     if (job.kind === 'review' && ticketMovedOn) newestEnded = null;
+    if (record.kind === 'hook-point-left' && record.fields.how === 'returned' && job.ticketIds.includes(record.ticketId)) workReturnedSince = true;
     if (record.kind === 'job-launched' && record.fields.kind === job.kind && record.fields.ticketIds.some((ticketId) => job.ticketIds.includes(ticketId))) {
       const sameAttempt = newestEnded !== null && attemptByJobId.get(newestEnded.jobId) === record.fields.attempt;
-      const carriesOn = newestEnded !== null && sameAttempt && newestEnded.outcome === carryingOutcome
-        ? sessionOwnerByJobId.get(newestEnded.jobId)
-        : undefined;
+      const carryingEnd = newestEnded?.outcome === carryingOutcome || (workReturnedSince && newestEnded?.outcome === REVIEW_ENDED_REVIEWED);
+      const carriesOn = newestEnded !== null && sameAttempt && carryingEnd ? sessionOwnerByJobId.get(newestEnded.jobId) : undefined;
       sessionOwnerByJobId.set(record.jobId, carriesOn ?? record.jobId);
       attemptByJobId.set(record.jobId, record.fields.attempt);
     }
-    if (record.kind === 'job-ended' && sessionOwnerByJobId.has(record.jobId)) newestEnded = { jobId: record.jobId, outcome: record.fields.outcome };
+    if (record.kind === 'job-ended' && sessionOwnerByJobId.has(record.jobId)) {
+      newestEnded = { jobId: record.jobId, outcome: record.fields.outcome };
+      workReturnedSince = false;
+    }
   }
   return sessionOwnerByJobId.get(job.id) ?? job.id;
 }
@@ -358,7 +365,7 @@ function resumeLineOf(
   if (StoredFileUnreadable.isUnreadableFile(redHandoff)) return redHandoff;
   const message = redHandoff === null ? messages.resumeMessage : messages.redHandoffMessageOf(redHandoff);
   const nextGateStep = JobNextGateSteps.nextGateStepOfJob(board, job, redHandoff?.kind === 'merge-conflict');
-  return message + (messages.nextGatesLinesOf?.(job, nextGateStep) ?? '');
+  return message + (messages.nextGatesLinesOf(job, nextGateStep));
 }
 
 function resumeMessageMarkerOf(jobFolder: string, instance: number): string {

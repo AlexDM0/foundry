@@ -4,6 +4,7 @@
  */
 import { readFileSync }                                       from 'node:fs';
 import type { RedHandoffFacts }                               from '../../src/adapters/red-handoff/RedHandoffIngestion.ts';
+import { HookPointPhraseUtil }                                from '../../src/adapters/utils/HookPointPhraseUtil.ts';
 import { UnreadableFileProblemWordingUtil }                   from '../../src/adapters/utils/UnreadableFileProblemWordingUtil.ts';
 import type { DecisionAnswer }                                from '../../src/domain/tracker-model/@types/Decision.ts';
 import type { DocumentApprover, TicketDocumentKind }          from '../../src/domain/tracker-model/@types/EditedDocument.ts';
@@ -22,6 +23,7 @@ import type {
   HandOverFacts,
   JobLaunchFacts,
   JobLaunchText,
+  ReturnedWorkFacts,
   ReviewFindingsFacts,
   TargetCatchUpFacts
 } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
@@ -415,6 +417,22 @@ function targetCatchUpMessageOf(ticketId: string, facts: Readonly<TargetCatchUpF
   return `Your session on #${ticketId} is resumed (resume ${facts.resume} of ${facts.resumesAllowed}). Carry on with the work, commit, and end with your report again.`;
 }
 
+/**
+ * The first line of a builder's or reviewer's session that a blocking hook's no returned the work to: the hook, where the ticket waited and
+ * its findings. The agent corrects them and reports again; its commits pass the gates of its next gate step and every later hook point.
+ */
+function returnedWorkMessageOf(ticketId: string, job: Readonly<Job>, returned: Readonly<ReturnedWorkFacts>): string {
+  const report = job.kind === 'review' ? 'your review report' : 'your report';
+  const findings = returned.findings.length === 0
+    ? ['', 'The hook gave no findings. Its command stopped with an exit status that is not zero.']
+    : ['', 'The findings of the hook:', ...returned.findings.map((finding) => `- ${finding}`)];
+  return [
+    `The hook "${returned.hookName}" said no while #${ticketId} waited ${HookPointPhraseUtil.hookPointTextOf(returned.hookPoint)}. It returned the`
+    + ` work to you, and your session continues. Correct each finding, commit, and end with ${report} again.`,
+    ...findings,
+  ].join('\n');
+}
+
 function findingLineOfReview(finding: Readonly<ReviewFindingsFacts['findings'][number]>): string {
   const outcome = finding.outcome === 'fixed' ? `fixed in ${finding.commit}` : `filed as #${finding.filedTicketId.replace(/^#/, '')}`;
   return `- ${finding.class} in ${finding.file}: ${finding.summary} (${outcome})`;
@@ -557,6 +575,11 @@ function launchTextOf(job: Readonly<Job>, unfilledFacts: JobLaunchFacts, promptF
     return { firstMessage: airlockAgentMessageOf(job, ticket, facts, facts.airlock, promptFills), roleBrief };
   }
   const answers = outlivedAnswersLinesOf(facts.outlivedAnswers);
+  const returnedWork = facts.returnedWork ?? null;
+  if ((job.kind === 'review' || job.kind === 'build') && ticket !== undefined && returnedWork !== null) {
+    const gates = nextGatesLinesOf(job, facts.nextGateStep);
+    return { firstMessage: returnedWorkMessageOf(ticket.id, job, returnedWork) + gates + resumedFolderLinesOf(facts.handOver) + answers, roleBrief };
+  }
   if (job.kind === 'review' && ticket !== undefined) {
     const reviewFindings = facts.reviewFindings ?? null;
     if (reviewFindings !== null) {
