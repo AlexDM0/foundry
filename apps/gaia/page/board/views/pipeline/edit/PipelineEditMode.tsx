@@ -223,6 +223,7 @@ function ReadableEditMode({
     setLastSent('edit');
     refusedHere.current = null;
     setRefusalIsInPlace(false);
+    setUpdateRefusal(null);
     const wasApplied = await edits.sendCommands([EditModeModel.editCommandOf(EditModeModel.revisionOf(shown), edit)]);
     if (wasApplied) return { verdict: 'applied' };
     // A refused edit drops the draft it was made on, so the board's standing is read again.

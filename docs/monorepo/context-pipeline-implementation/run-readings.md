@@ -1427,3 +1427,8 @@ here: the package, the question, the options, the reading built, and why.
   what the hooks now do.
 - **A dormant hook point in view mode.** Built: drawn as its dashed line with "Show the kept hook", as in edit mode,
   without the edit controls. Why: a reader of the version sees what it keeps; the fold changes nothing.
+- **"Add a hook" at a dormant hook point.** Options: offer it there too, as "Every hook point shows 'Add a hook'" reads;
+  offer it only at a live hook point. Built: the second: a dormant hook point's kept hooks can be moved, edited and
+  removed, and a moved hook may land there, but it offers no "Add a hook". Why: the specification's own row for the
+  dormant fold names move, edit and remove only, and a hook added where no ticket passes would run nowhere until a
+  setting wakes it; moving one there is a deliberate keep.

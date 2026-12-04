@@ -82,6 +82,21 @@ function rowIsAt(row: ViewRow, place: BoardPipelineDraftRefusalPlaceDocument | u
   return placedRow.kind === 'step' && placedRow.stepKey === row.rowKey;
 }
 
+/**
+ * Whether a refused dialog edit falls at the dialog's own hook, so its field places the sentence; a refusal at another row stands at the
+ * hook as a whole. An added hook's row is the id the forge would have issued, which no placed hook holds.
+ */
+function refusalFallsAtDialogHook(
+  place: BoardPipelineDraftRefusalPlaceDocument | null,
+  target: HookDialogTarget,
+  definition: BoardPipelineRecordDefinitionDocument,
+): boolean {
+  const row = place?.row ?? null;
+  if (row === null) return true;
+  if (row.kind !== 'hook') return false;
+  return target.kind === 'edit' ? row.hookId === target.hook.hookId : HookPointModel.hookOf(row.hookId, definition) === null;
+}
+
 function FailureBox({ title, sentence, action }: { readonly title?: string; readonly sentence: string; readonly action?: ReactNode }) {
   return (
     <div className="board-pipeline-failure-box" role="status">
@@ -143,7 +158,7 @@ export function useHookEditing({
       if (answer.verdict === 'refused') setRefusedMove({
         hookId: move.hookId, hookName: move.hookName, toHookPoint, refusal: answer.refusal
       });
-      if (move.by === 'keyboard') handleToFocus.current = move.hookName;
+      if (answer.verdict === 'applied' && move.by === 'keyboard') handleToFocus.current = move.hookName;
     });
   };
 
@@ -303,7 +318,8 @@ export function useHookEditing({
     const answer = await sendEdit(edit, true);
     if (answer.verdict === 'applied') return { verdict: 'applied' };
     if (answer.verdict === 'not-sent') return { verdict: 'not-sent' };
-    return { verdict: 'refused', refusal: answer.refusal, field: answer.place?.field ?? null };
+    const fallsAtThisHook = dialog !== null && refusalFallsAtDialogHook(answer.place, dialog, definition);
+    return { verdict: 'refused', refusal: answer.refusal, field: fallsAtThisHook ? answer.place?.field ?? null : null };
   };
 
   const paintedForm = painted.hookDialog === undefined

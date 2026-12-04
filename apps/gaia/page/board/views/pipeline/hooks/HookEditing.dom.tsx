@@ -153,6 +153,16 @@ describe('a hook\'s dialog from edit mode', () => {
     expect(within(dialog).getByText('Change the refused secrets to save')).toBeDefined();
     expect(within(screen.getByRole('region', { name: 'The draft' })).queryByRole('status')).toBeNull();
   });
+  test('a save the forge refuses at another row stands at the hook as a whole, not under a field of this one', async () => {
+    const { controls } = await renderEditMode();
+    await clickSettled(screen.getByRole('button', { name: 'Edit Architecture check' }));
+    const refusal = 'The pipeline\'s draft would not be a pipeline the board can run: Changelog note reads a file nothing earlier delivers. Nothing was written.';
+    controls.answerNextWith({ verdict: 'refused', refusal, draftRefusalPlace: { row: { kind: 'hook', hookId: 'hook-4' }, field: 'context[0]' } });
+    await clickSettled(screen.getByRole('button', { name: 'Save' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit hook' });
+    expect(within(dialog).getByRole('alert').classList.contains('board-pipeline-failure-box')).toBe(true);
+    expect(within(dialog).getByText('Change the hook to save')).toBeDefined();
+  });
 });
 
 describe('moving a hook', () => {
@@ -195,6 +205,15 @@ describe('moving a hook', () => {
     fireEvent.pointerUp(window);
     await recordReadsSettled();
     expect(controls.sent).toEqual([moveEdit('hook-2', 'after-approve-the-code')]);
+  });
+
+  test('by pointer: Escape puts it back and sends nothing', async () => {
+    const { controls } = await renderEditMode();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Move Architecture check' }), { clientX: 10, clientY: 10 });
+    await recordReadsSettled();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await recordReadsSettled();
+    expect([controls.sent, document.querySelectorAll('[data-drop-hook-point]').length, rowOf('hook-2')?.hasAttribute('data-lifted')]).toEqual([[], 0, false]);
   });
 
   test('a refused move draws the forge\'s sentence where the hook was dropped and rings the hook it returned to, until Dismiss', async () => {
@@ -242,6 +261,17 @@ describe('"Update pipeline" refused at a hook', () => {
     expect(within(screen.getByRole('region', { name: 'The draft' })).getByRole('status').textContent).toBe('Not updated: 1 problem, at Changelog note');
     await clickSettled(within(item).getByRole('button', { name: 'Edit hook' }));
     expect(screen.getByRole('dialog', { name: 'Edit hook' })).toBeDefined();
+  });
+  test('an edit applied after the refusal takes the box and the ring away from the row, as the footer\'s line goes', async () => {
+    const board = pipelineBoardStateOf('view-mode-with-draft');
+    const { controls } = await renderViewMode(board, 'edit', fakePipelineRecordClient(undefined, pipelineDraftReadingOf(board)));
+    const atChangelogNote = { row: { kind: 'hook', hookId: 'hook-4' }, field: null } as const;
+    controls.answerNextWith({ verdict: 'refused', refusal: 'Changelog note has no instructions yet.', draftRefusalPlace: atChangelogNote });
+    await clickSettled(screen.getByRole('button', { name: 'Update pipeline' }));
+    expect(rowOf('hook-4')?.getAttribute('data-ring')).toBe('refused');
+    await clickSettled(screen.getByRole('switch', { name: 'Run the review phase' }));
+    expect(rowOf('hook-4')?.hasAttribute('data-ring')).toBe(false);
+    expect(document.querySelector('[data-row-key="hook-4"] [role="status"]')).toBeNull();
   });
 });
 
