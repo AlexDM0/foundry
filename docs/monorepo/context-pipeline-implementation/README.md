@@ -12,13 +12,14 @@ before a package changes it.
 ## Next
 
 Stage 4 is closed on 5 December: its ten packages are merged on the run's branch in the order of the cut's graph, the
-last 4.J (`689782ed0`); `bun run verify` is green, 19 of 19, and `verify:integration` green (872 pass, 1 skip) after one fix of the
-crash matrix's twin on 4.H's branch. What the stage
-left, each with its owner, is in [`stage-4-leftovers.md`](stage-4-leftovers.md); its first item, the agent hook in the
-end to end, waits for a git recording and is 9.C's unless the workflow schedules a recording step sooner. Stage 5,
-approvals and sign-offs, is cut next as `cut-stage-5.md`, as stage 4 was; 5.G, 5.H and 5.D wait for the owner's
-questions their status lines name. The state, User's standing instructions and the review loop are in
-[`continuation.md`](continuation.md).
+last 4.J (`689782ed0`); `bun run verify` is green, 19 of 19, and `verify:integration` green (872 pass, 1 skip) after one
+fix of the crash matrix's twin on 4.H's branch. What the stage left, each with its owner, is in
+[`stage-4-leftovers.md`](stage-4-leftovers.md). Stage 5, approvals and sign-offs, is cut into fifteen packages as a
+dependency graph in [`cut-stage-5.md`](cut-stage-5.md), made final from the draft of the previous stage: 5.A, 5.D, 5.G
+and 5.H start at once from the run's branch at the cut's commit, and each later package starts as soon as the packages
+it depends on are merged. 5.G and 5.H build their reviewed notes and write none first; no package of the stage is
+design only. 5.I owns the stage's "End to end" spec at the stage's end. The state, User's standing instructions and the
+review loop are in [`continuation.md`](continuation.md).
 
 ## Status
 
@@ -355,14 +356,28 @@ D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
 
 ### Stage 5. Approvals and sign-offs
 
-- 5.A Approvals in the record: open.
-- 5.B Sign-offs in the flow: open.
-- 5.G The approval of the code: waits for B15, B16 and D21 to D25.
-- 5.H The commits of a ticket: waits for B17, B19, B20, D26.
-- 5.C Halts for you, and the move by hand: open.
-- 5.D The edit session, pins and findings: waits for D11.
-- 5.E Contract and Gaia's server: open.
-- 5.F Gaia, approvals: open.
+The cut of stage 5 into packages, with their worktrees, files, lines and dependency graph, is
+[`cut-stage-5.md`](cut-stage-5.md). Its readings are in [`run-readings.md`](run-readings.md), "The cut of stage 5". The
+owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answered in
+[`owner-questions.md`](owner-questions.md), and the notes of 5.G and 5.H are written and reviewed.
+
+- 5.A Approvals in the record: open; starts at the cut.
+- 5.D The edit session, pins and findings: open; starts at the cut.
+- 5.G The bring-up, and `merging-main` gone: open; starts at the cut, on
+  [`5G-approval-of-the-code.md`](5G-approval-of-the-code.md).
+- 5.H The commits of a ticket: the record, the refs, `meta.json` served: open; starts at the cut, on
+  [`5H-commits-of-a-ticket.md`](5H-commits-of-a-ticket.md).
+- 5.E Contract and Gaia's server, approvals in the record: open; after 5.A.
+- 5.B Sign-offs in the flow, and the approval of the code's commands: open; after 5.A, 5.D and 5.G.
+- 5.F Gaia, approvals in edit mode: open; after 5.E.
+- 5.J Contract and Gaia's server, the edit session: open; after 5.D and 5.E.
+- 5.C Halts for you, the accept on a red, the move by hand: open; after 5.B.
+- 5.K Gaia, a ticket's artifact in the editor: open; after 5.F and 5.J.
+- 5.L Contract and Gaia's server, a ticket at an approval: open; after 5.B and 5.J.
+- 5.I The commits at every run, and the approval of the code at the Airlock: open; after 5.C and 5.H.
+- 5.M Gaia, a ticket at an approval: open; after 5.K and 5.L.
+- 5.N Contract and Gaia's server, the approval of the code, halts and moves by hand: open; after 5.C and 5.L.
+- 5.O Gaia, the approval of the code: open; after 5.M and 5.N.
 
 ### Stage 6. Forge's own steps, instructions and gates
 

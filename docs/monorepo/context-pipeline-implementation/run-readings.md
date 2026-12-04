@@ -1633,3 +1633,61 @@ here: the package, the question, the options, the reading built, and why.
   `page/board/utils/HookPointNameUtil.ts`, its callers in `views/pipeline/` changed to it, since a view imports no other view; the
   styles of the ticket's views in `styles/board/artifacts.css` and `detail-panel.css`; `page/Screens.visual.spec.ts` for TK8's marks
   (`lines/4-G-unowned.md` item 2); `docs/design/pipeline.md` for the deviations (item 3 there).
+
+## The cut of stage 5
+
+
+- **The approval of the code's half without wiring runs beside the domain.** Options: 5.G whole after 5.B, as its note
+  hands its commands to 5.B; 5.G's job and services at C5 and its ask again with 5.I. Built: the split. Why: the
+  bring-up, the queue and `merging-main`'s end need no command and no Playbook step, so they leave the longest chain.
+- **The commit record's sites with the Airlock's ask again, in 5.I.** Options: 5.H's sites in 5.H after 5.B; a package
+  of their own beside 5.G's Airlock work; one package. Built: one, 5.I. Why: both notes' sites are the same files, and
+  the order "the end, the ref, then the reset" spans them.
+- **5.D holds the chain's files first.** Options: 5.B first, as the handoff's table says; 5.D first. Built: 5.D. Why:
+  5.B waits for 5.A's lists anyway, and 5.D needs the files for its commands, pins and findings.
+- **5.D keeps the log kinds `ticket-document-*`.** Options: new log kinds for the session of any artifact; the old kinds
+  with `document` holding the file's name. Built: the old kinds. Why: the log's types are 5.G's at C5; renaming a kind
+  is 9.A's, and the field is text.
+- **The effect reader in three steps.** Options: 5.D alone, as the handoff says; three owners. Built: three (section 5).
+  Why: its service sits in 5.G's job-kind files and its type in the contract's mapper, which run beside 5.D.
+- **Old control kinds until 9.A.** Options: removed by the package that adds the new; kept while a mapper names them.
+  Built: kept, each refused with a sentence that names its replacement; 9.A removes them. Why: "Add beside, remove
+  last", and the mappers and `ControlCommand.ts` have owners that run side by side.
+- **The documents endpoint gone, not emptied.** Options: gone; kept serving what the artifacts endpoint serves. Built:
+  gone, in 5.J. Why: the handoff allows either, and a second route to the same data is a second contract to keep.
+- **The reference documents may lag.** Options: 5.G owns `docs/cli.md` and `refusals.md` at C5 and 5.D hands its
+  sentences; 5.D owns them and 5.G hands. Built: 5.D owns them, 5.G hands its lines to 5.B with those for the installed
+  reference, and its line for `hephaestus-api.md` to 5.L, the first contract package after it. Why: 5.D adds and removes
+  verbs, which the reference must name; no sentence of the rule file states `merging-main` (checked at stage 4's close),
+  so no rule is untrue at any merge, and the job's states in `docs/cli.md` are right again at 5.B's first commit.
+- **One raise of `INSTALL_VERSION` in the stage.** Options: each owner that changes an installed file raises it; the
+  first raises and later owners retake at the same number. Built: 5.D raises it to 56; a later owner retakes at 56 when
+  it only adds names or changes a text, and raises again only when it removes a name of 56's frozen surface. Why:
+  nothing is released between stages [46], and `InstalledSurface.spec.ts` lets a retake add names to a frozen version
+  but never remove one.
+- **The state's key `commit` until 9.A.** Options: removed in 5.I; removed in 5.L; kept unwritten until 9.A. Built: kept
+  unwritten. Why: its writer and its last reader change in packages that run side by side.
+- **`ticket show` in 5.I.** Options: the contract package, as `stage-3-leftovers.md` says; 5.I. Built: 5.I. Why: 5.I
+  owns the verb's file for the last recorded commit, and one owner changes it once.
+- **The rule file's first owner.** Options: 5.D first, with the command files, as the draft had it; 5.A first. Built:
+  5.A, then 5.B, 5.C, 5.I; `docs/cli.md` and the refusals' reference stay with 5.D first. Why: the rule file states the
+  pipeline definition's format, which 5.A raises, and a change that makes a rule untrue updates it in the same change;
+  5.D and 5.G make no sentence of it untrue, and 5.B depends on 5.A anyway.
+- **5.D beside 5.G over the job-kind files.** Options: 5.D after 5.G, owning the job-kind files next; 5.D beside 5.G,
+  building on the document agent's job as typed and handing the job's own change to 5.B. Built: beside. Why: after, the
+  longest chain is five packages deep with four of effort high; beside, the part of 5.D's "Done when" that needs the
+  job's type (a session's turn on a file that is neither the spec nor the plan, the Ticket step's agent's role) is done
+  at S5-B.
+- **A resumed session's gates on a folder tracker.** Options: leave `lines/4-E-unowned.md` item 5 for a later stage;
+  5.G, which owns `JobResumption.ts` first and launches the bring-up's resuming messages. Built: 5.G. Why: [183] binds
+  the bring-up's resuming message too, and a folder tracker would tell it a wrong folder for every gate.
+- **`artifacts.css` and `detail-panel.css`.** Options: 5.C, as `stage-4-leftovers.md` item 25 proposes; 5.M then 5.O.
+  Built: 5.M then 5.O. Why: 5.C changes forge only, and the ticket's views that show every move by hand are 5.O's.
+- **Values the contract mirrors.** Options: remove `merging-main` from forge's job states in 5.G and
+  `if-person-approved` from the reading rules in 5.B, with the contract's lists in the same change; keep both values,
+  entered or read by nothing, until 9.A. Built: kept until 9.A. Why: `BoardVocabulary.parity.spec.ts` makes a differing
+  union a compile error, and the contract's files belong to the contract packages that run beside 5.G and 5.B; so does
+  the contract's `MergePlacement` value `before-human-code-review`, which Gaia's pipeline views name.
+- **The flow graph's node with 5.G.** Options: `PipelineFlowGraph.ts` with the contract's files, its node removed in
+  5.N, as the handoff's line to 5.E says; with 5.G. Built: 5.G, then 5.N. Why: the node places itself
+  `before-human-code-review`, a value of 5.G's `MergePlacement`, so the two go in one change.
