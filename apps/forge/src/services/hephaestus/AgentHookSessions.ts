@@ -1,0 +1,388 @@
+/**
+ * Hephaestus's side of an agent hook's run: the hook it runs, where it works (a folder of its own, with a read-only snapshot of the code
+ * handed over inside it when the hook reads code), its confinement, the facts of its first message, its turns against its bound, and its
+ * verdict through its own Customs column: yes, no with its findings, or could not run.
+ */
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { dirname, join }                      from 'node:path';
+
+import { SnapshotStartIngestion, type SnapshotStart }                                     from '../../adapters/snapshot-start/SnapshotStartIngestion.ts';
+import { createSnapshotStartWriter }                                                      from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
+import type { HookPointName }                                                             from '../../domain/tracker-model/@types/HookPoint.ts';
+import type { Job, JobEnding }                                                            from '../../domain/tracker-model/@types/Job.ts';
+import type { DeliversEntry, HookId }                                                     from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { AgentEffort, AgentModel }                                                   from '../../domain/tracker-model/@types/Ticket.ts';
+import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
+import type { AgentAdapter }                                                              from '../../lib/agent-launch/AgentAdapter.ts';
+import type { WorkerProfile }                                                             from '../../lib/agent-launch/WorkerProfile.ts';
+import type { WorktreeRemovalProblem }                                                    from '../../lib/git/@types/GitProblem.ts';
+import { GitProcess }                                                                     from '../../lib/git/GitProcess.ts';
+import { GitWorktrees, REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPrimitives } from '../../lib/git/GitWorktrees.ts';
+import { WorktreesFolder }                                                                from '../../shared/WorktreesFolder.ts';
+import { BOARD_CONSTITUTION_PATH, BOARD_DOCUMENTS_FOLDER }                                from '../../shared/constants/BoardDocuments.ts';
+import type { CustomsSubject }                                                            from '../lifecycle/@types/CustomsSubject.ts';
+import type { CustomsVerdict }                                                            from '../lifecycle/@types/CustomsVerdict.ts';
+import { clearCustoms }                                                                   from '../lifecycle/Customs.ts';
+import { launchSnapshotOf }                                                               from '../lifecycle/CustomsLaunchSnapshot.ts';
+import type { BoardTransaction }                                                          from '../tracker/BoardTransaction.ts';
+import { projectLocationOf }                                                              from '../tracker/ProjectLocation.ts';
+import type { Workspace }                                                                 from '../tracker/Workspace.ts';
+import type { BoardChildren }                                                             from './BoardChildren.ts';
+import { HatchInbox }                                                                     from './HatchInbox.ts';
+import { jobFolderIn }                                                                    from './HephaestusFiles.ts';
+import { InstructionFiles }                                                               from './InstructionFiles.ts';
+import { JobArtifactFolder }                                                              from './JobArtifactFolder.ts';
+import { PipelineAgentSessions, SESSION_FOLDERS_FOLDER, type TurnEndContext }             from './PipelineAgentSessions.ts';
+import type { SessionPlace }                                                              from './SessionPlace.ts';
+import { HOOK_RUN_CAUSES }                                                                from './constants/HookRunCauses.ts';
+
+const AGENT_HOOK_KIND = 'agent-hook';
+
+/** A run works in its session folder, which Regrouping counts as Hephaestus's own; the code it reads is in this folder of it. */
+const CODE_SNAPSHOT_FOLDER = 'code';
+
+const SNAPSHOT_START_FILE = 'hook-agent-start.json';
+
+/** The board's agents' instructions: `forge/agents/<name>.md` on the main line, never a ticket's branch. */
+const AGENT_INSTRUCTIONS_FOLDER = `${BOARD_DOCUMENTS_FOLDER}/agents`;
+
+/** What an agent hook's run launches with, read from the hook of its ticket's version: no secret, since an agent hook never gets one. */
+export interface AgentHookRun {
+  hookId:            HookId;
+  name:              string;
+  /** Its instructions' name under `forge/agents/`, without `.md`. */
+  instructionsName:  string;
+  model:             AgentModel;
+  effort:            AgentEffort;
+  /** Its bound in turns: the top-level turns its session may take before it is stopped as could not run. */
+  turnBound:         number;
+  /** The names of its Context's delivered files, `*` any run of characters, read when the run starts. */
+  context:           readonly string[];
+  /** Its Context names the board's constitution, read at the main line beside the ticket's files. */
+  readsConstitution: boolean;
+  /** It gets a read-only snapshot of the commit its hook point handed over. */
+  readsCode:         boolean;
+  delivers:          readonly DeliversEntry[];
+}
+
+/** The hook a job runs, as its ticket's version holds it; `null` when no version names it. */
+export type AgentHookRunOf = (board: Board, job: Readonly<Job>) => AgentHookRun | null;
+
+/** Until the pipeline record holds hooks, no version names one. */
+export const NO_AGENT_HOOK_RUNS: AgentHookRunOf = () => null;
+
+/** The code a run reads: the commit handed over, checked out read only at `folder`, the root of the repository's tree. */
+export interface HookCode {
+  commit: string;
+  folder: string;
+}
+
+/** What an agent hook's first message is filled from; its Context's ticket files come beside it, as every run's do. */
+export interface AgentHookFacts {
+  hookName:       string;
+  ticketId:       string;
+  hookPoint:      HookPointName | null;
+  code:           HookCode | null;
+  /** The board's constitution at the main line, when its Context names it and the main line holds one. */
+  constitution:   string | null;
+  artifactFolder: string;
+  delivers:       readonly DeliversEntry[];
+}
+
+/** Where a run works, or why it cannot start. */
+export type AgentHookPlace =
+  | { verdict: 'ready'; place: SessionPlace; code: HookCode | null }
+  | { verdict: 'no-code-handed-over' };
+
+/** What a run's session did in all its instances: its top-level turns, and the report of its last `result`. */
+export interface AgentHookReading {
+  jobId:  string;
+  turns:  number;
+  report: unknown;
+}
+
+/** A snapshot whose removal failed, which the caller names as a leftover. */
+export interface LeftOverHookSnapshot {
+  snapshotPath: string;
+  problem:      WorktreeRemovalProblem;
+}
+
+function isAgentHookJob(job: Readonly<Pick<Job, 'kind'>>): boolean {
+  return job.kind === AGENT_HOOK_KIND;
+}
+
+function sessionFolderOf(worktreesRoot: string, jobId: string): string {
+  return join(worktreesRoot, SESSION_FOLDERS_FOLDER, jobId);
+}
+
+function codeSnapshotOf(worktreesRoot: string, jobId: string): string {
+  return join(sessionFolderOf(worktreesRoot, jobId), CODE_SNAPSHOT_FOLDER);
+}
+
+/** The instructions' project path: forge reads it at the main line, so a ticket or a branch can never rewrite it. */
+function instructionsPathOf(run: Pick<AgentHookRun, 'instructionsName'>): string {
+  return `${AGENT_INSTRUCTIONS_FOLDER}/${run.instructionsName}.md`;
+}
+
+/** The documents a run reads at the main line, or the one it cannot: its instructions, and the board's constitution when its Context names it. */
+export type AgentHookDocuments =
+  | { verdict: 'read'; instructions: string; constitution: string | null }
+  | { verdict: 'instructions-missing'; path: string };
+
+/** A main line git cannot read refuses the launch as a missing document does, naming the file, so no run starts on a guess. */
+function documentsOf(projectDirectory: string, mainLine: string, run: Pick<AgentHookRun, 'instructionsName' | 'readsConstitution'>): AgentHookDocuments {
+  const instructionsPath = instructionsPathOf(run);
+  const instructions = InstructionFiles.fileTextReadingOf(projectDirectory, mainLine, instructionsPath);
+  if (instructions.verdict !== 'read') return { verdict: 'instructions-missing', path: instructionsPath };
+  if (!run.readsConstitution) return { verdict: 'read', instructions: instructions.text, constitution: null };
+  const constitution = InstructionFiles.mainConstitutionOf(projectDirectory, mainLine);
+  if (constitution.verdict === 'unreadable') return { verdict: 'instructions-missing', path: BOARD_CONSTITUTION_PATH };
+  return { verdict: 'read', instructions: instructions.text, constitution: constitution.verdict === 'read' ? constitution.constitution.markdown : null };
+}
+
+function handedOverCommitOf(board: Board, job: Readonly<Job>): string | null {
+  return board.hookPointOfTicket(job.ticketIds[0] ?? '')?.handedOver?.commit ?? null;
+}
+
+/** Whether the snapshot holds a change or a file of its own; one git cannot read counts, so it is reset. */
+function snapshotIsDirty(snapshot: string): boolean {
+  const status = GitProcess.run(snapshot, ['status', '--porcelain=v1', '--untracked-files=all'], 'hooks-off', undefined, GitWorktrees.ceilingOf(snapshot));
+  return status === null || !GitProcess.succeeded(status) || status.standardOutput.trim() !== '';
+}
+
+/**
+ * Before each launch of an instance: the snapshot exists and stands clean at the commit handed over, and its HEAD and every ref are taken
+ * again for Customs. `null` when git could not put it there.
+ */
+function prepareCodeSnapshot(workspace: Workspace, worktreesRoot: string, job: Readonly<Job>, commit: string): string | null {
+  const snapshot = codeSnapshotOf(worktreesRoot, job.id);
+  const { repositoryRoot } = projectLocationOf(workspace.rootDirectory);
+  if (existsSync(snapshot)) {
+    const head = GitProcess.resolvedCommitOf(snapshot, 'HEAD', GitWorktrees.ceilingOf(snapshot));
+    if (head !== commit || snapshotIsDirty(snapshot)) {
+      GitProcess.run(snapshot, ['reset', '--hard', '--quiet', commit], 'hooks-off', undefined, GitWorktrees.ceilingOf(snapshot));
+      GitProcess.run(snapshot, ['clean', '-f', '-d', '-x', '--quiet'], 'hooks-off', undefined, GitWorktrees.ceilingOf(snapshot));
+    }
+  } else {
+    mkdirSync(dirname(snapshot), { recursive: true });
+    GitProcess.run(repositoryRoot, ['worktree', 'add', '--quiet', '--detach', snapshot, commit]);
+  }
+  const startCommit    = existsSync(snapshot) ? GitProcess.resolvedCommitOf(snapshot, 'HEAD', GitWorktrees.ceilingOf(snapshot)) : null;
+  const launchSnapshot = startCommit === commit ? launchSnapshotOf(snapshot) : null;
+  if (startCommit !== commit || launchSnapshot === null) return null;
+  const jobFolder = jobFolderIn(workspace.trackerDirectory, job.id);
+  mkdirSync(jobFolder, { recursive: true });
+  createSnapshotStartWriter(join(jobFolder, SNAPSHOT_START_FILE)).write({ startCommit, launchSnapshot });
+  return snapshot;
+}
+
+/**
+ * A folder of the run's own, which it starts in, so no instruction file of a checkout reaches it; a hook that reads code finds the commit
+ * handed over in its `code/` folder, and one that reads none gets no checkout at all.
+ */
+function placeOf(workspace: Workspace, board: Board, job: Readonly<Job>, run: Pick<AgentHookRun, 'readsCode'>): AgentHookPlace {
+  const worktreesRoot = WorktreesFolder.worktreesRootOf(workspace.rootDirectory);
+  const sessionFolder = sessionFolderOf(worktreesRoot, job.id);
+  mkdirSync(sessionFolder, { recursive: true });
+  const place: SessionPlace = {
+    checkout: sessionFolder, workingDirectory: sessionFolder, holdsRepository: false, projectFolderFromStart: ''
+  };
+  if (!run.readsCode) return { verdict: 'ready', place, code: null };
+  const commit = handedOverCommitOf(board, job);
+  const snapshot = commit === null ? null : prepareCodeSnapshot(workspace, worktreesRoot, job, commit);
+  if (commit === null || snapshot === null) return { verdict: 'no-code-handed-over' };
+  return { verdict: 'ready', place, code: { commit, folder: snapshot } };
+}
+
+export interface HookAgentProfileFacts {
+  hatchDirectory: string;
+  repositoryRoot: string;
+  sessionFolder:  string;
+  /** The ticket's own worktree, which the run never reads nor writes: what it gets of the code is its snapshot. */
+  ticketWorktree: string;
+}
+
+/**
+ * It writes only its Hatch folder, so its snapshot is read only and nothing it writes reaches the worktree; it has no network, asks
+ * nothing and loads no skill. Every folder from its own up to the repository root has its instruction files kept away, since its
+ * instructions are its hook's document at the main line.
+ */
+function hookAgentProfileOf(sessionProfile: WorkerProfile, facts: HookAgentProfileFacts): WorkerProfile {
+  const foldersUpToTheRepositoryRoot: string[] = [];
+  for (let folder = facts.sessionFolder; !foldersUpToTheRepositoryRoot.includes(folder); folder = dirname(folder)) {
+    foldersUpToTheRepositoryRoot.push(folder);
+    if (folder === facts.repositoryRoot) break;
+  }
+  return {
+    ...sessionProfile,
+    writableRoots:           [facts.hatchDirectory],
+    deniedWritableRoots:     [...new Set([...sessionProfile.deniedWritableRoots, facts.ticketWorktree])],
+    deniedReadableRoots:     [...new Set([...sessionProfile.deniedReadableRoots, facts.ticketWorktree])],
+    instructionsRoot:        facts.sessionFolder,
+    nestedCheckoutAncestors: [...new Set([...sessionProfile.nestedCheckoutAncestors ?? [], ...foldersUpToTheRepositoryRoot])],
+    shellNetworkDomains:     [],
+    webNetworkDomains:       'none',
+    askUser:                 false,
+    skills:                  false,
+    networkDomainGuard:      null,
+  };
+}
+
+function factsOf(board: Board, job: Readonly<Job>, run: AgentHookRun, launch: { code: HookCode | null; constitution: string | null; hatchDirectory: string }): AgentHookFacts {
+  const ticketId = job.ticketIds[0] ?? '';
+  return {
+    hookName:       run.name,
+    ticketId,
+    hookPoint:      board.hookPointOfTicket(ticketId)?.hookPoint ?? null,
+    code:           launch.code,
+    constitution:   launch.constitution,
+    artifactFolder: JobArtifactFolder.artifactFolderOf(launch.hatchDirectory),
+    delivers:       run.delivers,
+  };
+}
+
+/** Outside the lock: each live run's top-level turns over every instance, which its bound counts, and the report of its last `result`. */
+function readingsOf(children: Pick<BoardChildren, 'jobFolderOf' | 'eventsAfter'>, adapter: Pick<AgentAdapter, 'eventsOf'>, jobs: readonly Readonly<Job>[]): AgentHookReading[] {
+  return jobs.filter(isAgentHookJob).map((job) => {
+    const jobFolder = children.jobFolderOf(job.id);
+    const topLevelTurnIds = new Set<string>();
+    let report: unknown = undefined;
+    for (let instance = 1; instance <= job.childInstance; instance += 1) {
+      const entries = children.eventsAfter(jobFolder, instance, 0);
+      if (entries === 'malformed') continue;
+      for (const entry of entries.filter((logged) => logged.origin === 'agent')) {
+        for (const event of adapter.eventsOf(entry.line)) {
+          if (event.kind === 'assistant-turn' && event.parentToolUseId === null) topLevelTurnIds.add(event.messageId);
+          if (event.kind === 'result') report = event.structuredReport;
+        }
+      }
+    }
+    return { jobId: job.id, turns: topLevelTurnIds.size, report };
+  });
+}
+
+/** What a run's verdict is judged with in the hold: the Customs context of a turn end, and the hook of each job. */
+export interface AgentHookSettling {
+  context:        TurnEndContext;
+  readings:       readonly AgentHookReading[];
+  agentHookRunOf: AgentHookRunOf;
+}
+
+/** The report's own words, once Customs verified it against its schema. */
+function reportedVerdictOf(report: unknown): { verdict: 'yes' | 'no'; findings: string[] } {
+  const { verdict, findings } = report as { verdict: 'yes' | 'no'; findings: string[] };
+  return { verdict, findings: [...findings] };
+}
+
+function snapshotStartOf(trackerDirectory: string, jobId: string): SnapshotStart | null {
+  const reading = new SnapshotStartIngestion(join(jobFolderIn(trackerDirectory, jobId), SNAPSHOT_START_FILE)).read();
+  return reading.verdict === 'readable' ? reading.snapshotStart : null;
+}
+
+/** A run on a snapshot with no start it can read fails the head check closed, since nothing proves where it began. */
+function customsSubjectOf(change: Pick<BoardTransaction, 'board'>, settling: AgentHookSettling, job: Readonly<Job>, run: AgentHookRun, report: unknown): CustomsSubject {
+  const { context } = settling;
+  const ticketId = job.ticketIds[0] ?? '';
+  const folder = JobArtifactFolder.artifactFolderOf(HatchInbox.hatchDirectoryOf(context.workspace.rootDirectory, job.id));
+  const artifactShortfall = change.board.hookRunShortfallOf(ticketId, run.hookId, run.delivers, JobArtifactFolder.tooLargeFileNamesIn(folder));
+  const common = {
+    report, ticketBody: '', jobId: job.id, logRecords: change.board.logRecordsSoFar(), pathStyle: context.pathStyle, agentNaming: context.agentNaming, artifactShortfall,
+  };
+  if (!run.readsCode) return {
+    ...common, role: 'hook-agent', worktreePath: sessionFolderOf(context.worktreesRoot, job.id), startCommit: ''
+  };
+  const start = snapshotStartOf(context.workspace.trackerDirectory, job.id);
+  return {
+    ...common,
+    role:            'hook-agent-on-snapshot',
+    worktreePath:    codeSnapshotOf(context.worktreesRoot, job.id),
+    startCommit:     start?.startCommit ?? '',
+    ...(start === null ? {} : { launchSnapshot: start.launchSnapshot }),
+    refMovesAllowed: PipelineAgentSessions.turnEndRefMovesAllowedOf(context, change.board, job),
+  };
+}
+
+/** Yes, or no with its findings, from a report Customs verified; anything else could not run, with the check that refused it. */
+function endingOf(verdict: CustomsVerdict, report: unknown): JobEnding {
+  if (verdict.verdict === 'refused') return { outcome: 'could-not-run', cause: verdict.reason };
+  const reported = reportedVerdictOf(report);
+  const findings = reported.findings.length === 0 ? {} : { findings: reported.findings };
+  return { outcome: reported.verdict === 'yes' ? 'said-yes' : 'said-no', ...findings };
+}
+
+/**
+ * In the hold: a run whose hook no version names, or whose hook reads code that was not handed over, could not run before it launched;
+ * a running one past its bound in turns is stopped; one whose session ended with its report is judged by its Customs column.
+ */
+function settleRuns(change: Pick<BoardTransaction, 'board' | 'at'>, settling: AgentHookSettling): void {
+  const { board, at } = change;
+  for (const job of board.jobs().filter(isAgentHookJob)) {
+    const run = settling.agentHookRunOf(board, job);
+    if (run === null) {
+      if (job.state !== 'stopping') board.endJob(job.id, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.hookUnknown }, at);
+      continue;
+    }
+    if (job.state === 'launching' && run.readsCode && handedOverCommitOf(board, job) === null) {
+      board.endJob(job.id, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.noCodeHandedOver }, at);
+      continue;
+    }
+    const reading = settling.readings.find((candidate) => candidate.jobId === job.id);
+    if (job.state === 'running' && (reading?.turns ?? 0) >= run.turnBound) {
+      board.moveJob(job.id, 'stopping', at);
+      continue;
+    }
+    if (job.state !== 'in-customs') continue;
+    const report = reading?.report;
+    board.endJob(job.id, endingOf(clearCustoms(customsSubjectOf(change, settling, job, run, report)), report), at);
+  }
+}
+
+/** A stopped run ends could not run: past its bound in turns, or stopped by User, it reached no verdict. */
+function stoppedRunEndingOf(job: Readonly<Job>): JobEnding {
+  return { outcome: 'could-not-run', cause: job.stopRequest === undefined ? HOOK_RUN_CAUSES.turnBoundReached : HOOK_RUN_CAUSES.stopped };
+}
+
+/**
+ * After the hold: each code snapshot no run on the board holds is removed, a run's folder kept for its session's record. One the removal
+ * leaves is answered, so the caller names it; a snapshot is tried once each time it falls unheld.
+ */
+function removeUnheldSnapshots(
+  board: Board,
+  workspace: Workspace,
+  triedSnapshots: Set<string>,
+  removalPrimitives: WorktreeRemovalPrimitives = REAL_WORKTREE_REMOVAL_PRIMITIVES,
+): LeftOverHookSnapshot[] {
+  const worktreesRoot = WorktreesFolder.worktreesRootOf(workspace.rootDirectory);
+  const sessionsFolder = join(worktreesRoot, SESSION_FOLDERS_FOLDER);
+  if (!existsSync(sessionsFolder)) return [];
+  const heldSnapshots = new Set(board.jobs().filter(isAgentHookJob).map((job) => codeSnapshotOf(worktreesRoot, job.id)));
+  const { repositoryRoot } = projectLocationOf(workspace.rootDirectory);
+  const leftOvers: LeftOverHookSnapshot[] = [];
+  for (const name of readdirSync(sessionsFolder)) {
+    const snapshot = codeSnapshotOf(worktreesRoot, name);
+    if (!existsSync(snapshot) || heldSnapshots.has(snapshot)) {
+      triedSnapshots.delete(snapshot);
+      continue;
+    }
+    if (triedSnapshots.has(snapshot)) continue;
+    triedSnapshots.add(snapshot);
+    const removal = GitWorktrees.removeWithRetry({ repositoryDirectory: repositoryRoot, worktreePath: snapshot, force: 'force' }, removalPrimitives);
+    if (removal.verdict === 'left') leftOvers.push({ snapshotPath: snapshot, problem: removal.problem });
+  }
+  return leftOvers;
+}
+
+export const AgentHookSessions = Object.freeze({
+  isAgentHookJob,
+  sessionFolderOf,
+  codeSnapshotOf,
+  instructionsPathOf,
+  documentsOf,
+  placeOf,
+  hookAgentProfileOf,
+  factsOf,
+  readingsOf,
+  settleRuns,
+  stoppedRunEndingOf,
+  removeUnheldSnapshots,
+});

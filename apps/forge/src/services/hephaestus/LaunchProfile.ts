@@ -3,8 +3,10 @@ import { join } from 'node:path';
 import type { Job }              from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }            from '../../domain/tracker-model/Board.ts';
 import type { WorkerProfile }    from '../../lib/agent-launch/WorkerProfile.ts';
+import { WorktreesFolder }       from '../../shared/WorktreesFolder.ts';
 import { projectLocationOf }     from '../tracker/ProjectLocation.ts';
 import { type JobLaunchContext } from './@types/JobLaunchContext.ts';
+import { AgentHookSessions }     from './AgentHookSessions.ts';
 import { DocumentAgentSessions } from './DocumentAgentSessions.ts';
 import { EffectReadings }        from './EffectReadings.ts';
 import { GpgDirectories }        from './GpgDirectories.ts';
@@ -53,7 +55,8 @@ function profileOf(context: JobLaunchContext, job: Readonly<Job>, place: Session
 
 /**
  * A builder or reviewer runs confined by the per-job confinement profile, in the Airlock's worktree too when it is resumed there;
- * a product owner and a pipeline agent get their own profile, and every other role the session profile.
+ * a product owner, a pipeline agent, a document agent, a hook's agent and an effect reader get their own profile, and every other role the
+ * session profile.
  */
 function launchProfileOf(jobLaunchContext: JobLaunchContext, board: Board, job: Readonly<Job>, place: SessionPlace, hatchDirectory: string): WorkerProfile {
   if (IntakeSessions.isIntakeJob(job)) return IntakeSessions.productOwnerProfileOf(profileOf(jobLaunchContext, job, place, hatchDirectory));
@@ -62,6 +65,15 @@ function launchProfileOf(jobLaunchContext: JobLaunchContext, board: Board, job: 
   }
   if (DocumentAgentSessions.isDocumentAgentJob(job)) {
     return DocumentAgentSessions.documentAgentProfileOf(profileOf(jobLaunchContext, job, place, hatchDirectory), hatchDirectory);
+  }
+  if (AgentHookSessions.isAgentHookJob(job)) {
+    const { workspace } = jobLaunchContext;
+    return AgentHookSessions.hookAgentProfileOf(profileOf(jobLaunchContext, job, place, hatchDirectory), {
+      hatchDirectory,
+      repositoryRoot: projectLocationOf(workspace.rootDirectory).repositoryRoot,
+      sessionFolder:  place.workingDirectory,
+      ticketWorktree: WorktreesFolder.ticketWorktreeOf(workspace.rootDirectory, job.ticketIds[0] ?? ''),
+    });
   }
   if (job.kind === 'effect-reading') {
     const { repositoryRoot } = projectLocationOf(jobLaunchContext.workspace.rootDirectory);

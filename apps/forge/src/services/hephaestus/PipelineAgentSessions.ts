@@ -58,12 +58,15 @@ export const PIPELINE_AGENT_SNAPSHOT_FOLDER = 'pipeline-agent';
 /** Under the worktrees root, one detached snapshot per ticket document; Hephaestus owns it, so it is never a leftover worktree. */
 export const DOCUMENT_AGENT_SNAPSHOT_FOLDER = 'document-agent';
 
+/** Under the worktrees root, a folder per session job; an agent hook that reads code holds its detached snapshot in its own. */
+export const SESSION_FOLDERS_FOLDER = 'sessions';
+
 /**
  * The folders of the readers' detached snapshots: Hephaestus adds, resets and removes them while other jobs run, so no job's own-refs check
  * counts their HEADs.
  */
 function readerSnapshotFoldersOf(worktreesRoot: string): string[] {
-  return [join(worktreesRoot, PIPELINE_AGENT_SNAPSHOT_FOLDER), join(worktreesRoot, DOCUMENT_AGENT_SNAPSHOT_FOLDER)];
+  return [PIPELINE_AGENT_SNAPSHOT_FOLDER, DOCUMENT_AGENT_SNAPSHOT_FOLDER, SESSION_FOLDERS_FOLDER].map((folder) => join(worktreesRoot, folder));
 }
 
 const SNAPSHOT_START_FILE = 'pipeline-agent-start.json';

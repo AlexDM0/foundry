@@ -11,8 +11,7 @@ import type { HookId }              from './Pipeline.ts';
 /**
  * `pipeline-agent` proposes or advises on the pipeline and never touches a ticket; `constitution-commit` lands an Apply's `forge/constitution.md`
  * through the Airlock with no gate; `document-agent` writes one ticket document in a read-only snapshot of the main line; `effect-reading`
- * reads what a document version names in the main line's tree, outside the agent slots. `agent-hook` and `script-hook` are one run of a
- * hook while its ticket waits at a hook point, outside the agent slots: an agent's, or a script's, which runs no agent.
+ * reads what a document version names in the main line's tree; `agent-hook` and `script-hook` are one run of a hook, by an agent or a script.
  */
 export type JobKind =
   | 'build'
