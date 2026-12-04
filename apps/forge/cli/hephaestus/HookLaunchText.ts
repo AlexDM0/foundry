@@ -1,7 +1,7 @@
 /**
- * What a hook's agent is told at launch: its prompt with its hook, the code it reads, the files it delivers and the constitution when its
- * Context names it, then its Context's ticket files as every run gets them. Its hook's instructions, the board's own document, are its role
- * brief; nothing a ticket or a branch holds joins them.
+ * What a hook's agent is told at launch: its prompt with its hook, the code it reads, the files it delivers, the constitution when its
+ * Context names it, the gates a hook that may change the code passes again, then its Context's ticket files. Its role brief is its hook's
+ * instructions, the board's own document. Only a hook in the ticket's worktree also reads the instruction files its branch holds.
  */
 import { readFileSync } from 'node:fs';
 
@@ -14,6 +14,7 @@ import { filledTemplateOf }                   from '../../src/shared/FilledTempl
 import { resourceFilePathOf }                 from '../../src/shared/ResourceFilePath.ts';
 import { PRODUCT_NAMES }                      from '../../src/shared/constants/ProductNames.ts';
 import { deliveredFilesSentenceOf }           from './DeliveredFilesText.ts';
+import { NextGatesText }                      from './NextGatesText.ts';
 import { runContextSectionOf }                from './RunContextText.ts';
 
 const HOOK_AGENT_LIMITS = {
@@ -29,10 +30,30 @@ function hookPointSentenceOf(hookPoint: HookPointName | null): string {
   return hookPoint === null ? 'The hook runs while the ticket waits.' : `The hook runs while the ticket waits ${HookPointPhraseUtil.hookPointTextOf(hookPoint)}.`;
 }
 
-function codeSectionOf(facts: AgentHookFacts): string {
+function codeSectionOf(facts: AgentHookFacts, branch: string): string {
   if (facts.code === null) return 'You get no code. Use only your instructions and the files below.\n\n';
+  if (facts.code.changesCode) {
+    return [
+      `You work in the worktree of the ticket, \`${facts.code.folder}\`, on the branch \`${branch}\`, at commit ${facts.code.commit}.`,
+      'You can change the code to correct the problems that you find. Commit each change on this branch. Do not leave a change that is',
+      'not committed. Do not change the history of the branch. The gates below run again on your last commit before the ticket continues.',
+      'When your verdict is `no`, give the problems that you did not correct as findings.',
+    ].join(' ') + '\n\n';
+  }
   const removal = 'This copy is read-only, and Hephaestus removes it when your job ends.';
   return `The code of commit ${facts.code.commit} is in \`${facts.code.folder}\`. ${removal} Read it. Do not change it.\n\n`;
+}
+
+/** A hook in the worktree writes it and reaches the network its gates need; every other hook writes only its Hatch folder. */
+function writeSentenceOf(facts: AgentHookFacts): string {
+  if (facts.code?.changesCode === true) return 'You can write only the worktree and your Hatch folder. You can use only the network that the gates below name.';
+  return 'You can write only your Hatch folder. You cannot use the network.';
+}
+
+/** The gates its commits pass again, only for a hook that may change the code: it claims none, and Hephaestus runs each gate itself. */
+function gatesSectionOf(facts: AgentHookFacts, launch: Readonly<JobLaunchFacts>): string {
+  if (facts.code?.changesCode !== true) return '';
+  return `\n## The gates\n\n${NextGatesText.nextGatesSectionOf(launch.nextGateStep, 'claims-none')}\n`;
 }
 
 function deliveredSectionOf(facts: AgentHookFacts): string {
@@ -56,8 +77,10 @@ function hookAgentTextOf(job: Readonly<Job>, facts: AgentHookFacts, launch: Read
     hookName:            facts.hookName,
     ticketId:            facts.ticketId,
     hookPointSentence:   hookPointSentenceOf(facts.hookPoint),
-    codeSection:         codeSectionOf(facts),
+    codeSection:         codeSectionOf(facts, launch.tickets[0]?.branch ?? ''),
+    writeSentence:       writeSentenceOf(facts),
     hookAgentLimits:     HOOK_AGENT_LIMITS[launch.confinement],
+    gatesSection:        gatesSectionOf(facts, launch),
     deliveredSection:    deliveredSectionOf(facts),
     constitutionSection: constitutionSectionOf(facts),
   }).trimEnd() + runContextSectionOf(launch);

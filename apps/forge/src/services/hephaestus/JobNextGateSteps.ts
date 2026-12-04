@@ -1,20 +1,36 @@
 /** Which run a job's agent makes on the code, read from its kind and its merge job's state, and the next gate step after that run. */
+import type { HookPointName }                                        from '../../domain/tracker-model/@types/HookPoint.ts';
 import type { Job }                                                  from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                                                from '../../domain/tracker-model/Board.ts';
 import { type CodeChangingRun, type NextGateStep, NextGateStepUtil } from '../../domain/tracker-model/utils/NextGateStepUtil.ts';
 import { REVIEW_JOB_KIND }                                           from './WorktreeJobs.ts';
 
-export type NextGateStepBoard = Pick<Board, 'appliedPipeline' | 'jobs' | 'reviewIsSetFor'>;
+export type NextGateStepBoard = Pick<Board, 'appliedPipeline' | 'jobs' | 'reviewIsSetFor' | 'hookOfRun' | 'hookPointOfTicket'>;
 
 const MERGING_MAIN_STATE = 'merging-main';
+
+/** The hook points where a hook may change the code, each with the run its commits make. */
+const HOOK_RUN_OF_HOOK_POINT: Readonly<Partial<Record<HookPointName, CodeChangingRun>>> = Object.freeze({
+  'after-the-build':  'hook-after-the-build',
+  'after-the-review': 'hook-after-the-review',
+});
+
+/** A hook's run changes the code only with "May change the code" on, at the hook point its ticket waits at. */
+function hookRunOf(board: Pick<Board, 'hookOfRun' | 'hookPointOfTicket'>, job: Readonly<Job>): CodeChangingRun | null {
+  const hook = board.hookOfRun(job);
+  const hookPoint = board.hookPointOfTicket(job.ticketIds[0] ?? '')?.hookPoint;
+  if (hook?.workDoneBy !== 'agent' || hook.codeAccess !== 'worktree' || hookPoint === undefined) return null;
+  return HOOK_RUN_OF_HOOK_POINT[hookPoint] ?? null;
+}
 
 /**
  * `null` for a job whose agent changes no code. `fixesAMerge` is a worker sent back to resolve a merge of the main line into its tree; a
  * conflict re-reviewer under a job in `merging-main` fixes that merge in its job's phase, and every other Airlock agent works at the merge.
  */
-function codeChangingRunOf(board: Pick<Board, 'jobs'>, job: Readonly<Job>, fixesAMerge = false): CodeChangingRun | null {
+function codeChangingRunOf(board: Pick<Board, 'jobs' | 'hookOfRun' | 'hookPointOfTicket'>, job: Readonly<Job>, fixesAMerge = false): CodeChangingRun | null {
   if (job.kind === 'build') return fixesAMerge ? 'builder-fixes-the-merge' : 'builder';
   if (job.kind === REVIEW_JOB_KIND) return fixesAMerge ? 'merge-main-into-the-tree-in-review' : 'reviewer';
+  if (job.kind === 'agent-hook') return hookRunOf(board, job);
   if (job.kind !== 'merge-agent') return null;
   const parent = board.jobs().find((candidate) => candidate.id === job.parentJobId);
   if (parent?.state !== MERGING_MAIN_STATE) return 'conflict-at-the-merge';

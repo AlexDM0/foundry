@@ -19,10 +19,11 @@ const REPORT_SCHEMA_OF_ROLE: Readonly<Record<ReportingRole, JsonSchema>> = {
   'airlock-agent':          AIRLOCK_AGENT_REPORT_SCHEMA,
   'hook-agent':             HOOK_AGENT_REPORT_SCHEMA,
   'hook-agent-on-snapshot': HOOK_AGENT_REPORT_SCHEMA,
+  'hook-agent-in-worktree': HOOK_AGENT_REPORT_SCHEMA,
 };
 
-/** A hook's agent commits nothing, so its report names no head. */
-const ROLES_WHOSE_REPORT_NAMES_NO_HEAD: readonly ReportingRole[] = ['hook-agent', 'hook-agent-on-snapshot'];
+/** A hook's report gives its verdict and names no head: Hephaestus reads the head of a worktree it changed itself and gates it again. */
+const ROLES_WHOSE_REPORT_NAMES_NO_HEAD: readonly ReportingRole[] = ['hook-agent', 'hook-agent-on-snapshot', 'hook-agent-in-worktree'];
 
 function reportIsValidWithItsHead(subject: CustomsSubject): CheckVerdict {
   if (subject.role === 'pipeline-agent' || subject.role === 'document-agent') return CustomsReadings.refused('report-invalid', ['no report']);

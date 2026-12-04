@@ -261,7 +261,11 @@ describe('the earlier-session note', () => {
 
 describe('a red handoff\'s resume', () => {
   let trackerDirectory = '';
-  const messages = { resumeMessage: 'Example resume message', redHandoffMessageOf: (facts: Readonly<RedHandoffFacts>) => `Red ${facts.name}, resume ${facts.resume}` };
+  const messages = {
+    resumeMessage:       'Example resume message',
+    redHandoffMessageOf: (facts: Readonly<RedHandoffFacts>) => `Red ${facts.name}, resume ${facts.resume}`,
+    nextGatesLinesOf:    () => '',
+  };
 
   beforeEach(() => {
     trackerDirectory = createScratchDirectory('red-resume');
@@ -299,7 +303,7 @@ describe('a red handoff\'s resume', () => {
   test('opens the resumed session with the red handoff\'s message, never the plain resume line', () => {
     writeRedFacts('J2');
     const board = {
-      logRecordsSoFar: () => [], appliedPipeline: () => null, jobs: () => [], reviewIsSetFor: () => false,
+      logRecordsSoFar: () => [], appliedPipeline: () => null, jobs: () => [], reviewIsSetFor: () => false, hookOfRun: () => null, hookPointOfTicket: () => null,
     };
 
     expect(JobResumption.resumeLineOf(trackerDirectory, board, buildJob({ childInstance: 2, interruption: 'handoff-red' }), messages)).toBe('Red tests, resume 1');

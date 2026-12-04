@@ -17,14 +17,17 @@ import { PipelineRunOrderUtil }       from './PipelineRunOrderUtil.ts';
 
 /**
  * A run whose agent may change the code. `builder` is also each round of work returned to it before the review; `reviewer` is a reviewer,
- * a re-reviewer, a reviewer that fixes its own findings and work returned after the review.
+ * a re-reviewer, a reviewer that fixes its own findings and work returned after the review; a hook with "May change the code" is named by
+ * its hook point.
  */
 export type CodeChangingRun =
   | 'builder'
   | 'builder-fixes-the-merge'
   | 'reviewer'
   | 'merge-main-into-the-tree-in-review'
-  | 'conflict-at-the-merge';
+  | 'conflict-at-the-merge'
+  | 'hook-after-the-build'
+  | 'hook-after-the-review';
 
 export interface NextGateStep {
   gateStep:    GateStepKey;
@@ -40,6 +43,9 @@ const ROW_THE_COMMITS_ENTER: Readonly<Record<CodeChangingRun, RunOrderRow>> = Ob
   'reviewer':                           { kind: 'step', stepKey: 'review-gates' },
   'merge-main-into-the-tree-in-review': { kind: 'fixed-row', fixedRowKey: 'merge-main-into-the-tree-in-review' },
   'conflict-at-the-merge':              { kind: 'step', stepKey: 'airlock-merge' },
+  // A hook's commits pass the gates of its hook point's phase again while the ticket waits there, so its row is that gate step itself.
+  'hook-after-the-build':               { kind: 'step', stepKey: 'build-gates' },
+  'hook-after-the-review':              { kind: 'step', stepKey: 'review-gates' },
 });
 
 const GATE_PHASE_OF_GATE_STEP: Readonly<Record<GateStepKey, GatePhase>> = Object.freeze({

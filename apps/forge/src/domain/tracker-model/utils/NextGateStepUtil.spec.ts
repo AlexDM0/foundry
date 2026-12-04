@@ -10,7 +10,7 @@ import { type CodeChangingRun, NextGateStepUtil }               from './NextGate
 import { PipelineDefinitionUtil }                               from './PipelineDefinitionUtil.ts';
 
 const CODE_CHANGING_RUNS: readonly CodeChangingRun[] = [
-  'builder', 'builder-fixes-the-merge', 'reviewer', 'merge-main-into-the-tree-in-review', 'conflict-at-the-merge',
+  'builder', 'builder-fixes-the-merge', 'reviewer', 'merge-main-into-the-tree-in-review', 'conflict-at-the-merge', 'hook-after-the-build', 'hook-after-the-review',
 ];
 
 function gateOf(gateId: GateDefinition['gateId'], name: string, fields: Partial<GateDefinition> = {}): GateDefinition {
@@ -75,12 +75,17 @@ describe.each(['single-ticket', 'spec-then-plan'] as const)('the next gate step 
     expect(NextGateStepUtil.nextGateStepOf(definition, 'conflict-at-the-merge', true).gateStep).toBe('airlock-merge');
     expect(gateNamesOf(definition, 'conflict-at-the-merge', true)).toEqual(['types', 'test', 'end-to-end', 'audit']);
   });
+
+  test('after a hook that may change the code is the gates of its hook point\'s phase again, never a later step', () => {
+    expect(gateNamesOf(definition, 'hook-after-the-build', true)).toEqual(['test', 'lint', 'types']);
+    expect(gateNamesOf(definition, 'hook-after-the-review', true)).toEqual(['lint', 'end-to-end', 'test']);
+  });
 });
 
 describe('the key of the next gate step', () => {
   test('is the first gate step at or after the row the run\'s commits enter, a reviewer\'s going back to Review gates', () => {
     expect(CODE_CHANGING_RUNS.map((run) => NextGateStepUtil.nextGateStepKeyOf('single-ticket', run))).toEqual([
-      'build-gates', 'build-gates', 'review-gates', 'review-gates', 'airlock-merge',
+      'build-gates', 'build-gates', 'review-gates', 'review-gates', 'airlock-merge', 'build-gates', 'review-gates',
     ]);
   });
 });
@@ -111,7 +116,7 @@ describe('a next gate step that is switched off', () => {
   const reviewPhaseOff = placedDefinitionOf('single-ticket', false);
 
   test('names no gate, and no gate of a later step in its place, while the ticket runs no review', () => {
-    for (const run of ['reviewer', 'merge-main-into-the-tree-in-review'] as const) {
+    for (const run of ['reviewer', 'merge-main-into-the-tree-in-review', 'hook-after-the-review'] as const) {
       expect(NextGateStepUtil.nextGateStepOf(reviewPhaseOff, run, false)).toEqual({ gateStep: 'review-gates', switchedOff: true, gates: [] });
     }
   });
@@ -121,7 +126,7 @@ describe('a next gate step that is switched off', () => {
   });
 
   test('is never Build gates or Airlock merge, which no switch turns off', () => {
-    for (const run of CODE_CHANGING_RUNS.filter((candidate) => candidate !== 'reviewer' && candidate !== 'merge-main-into-the-tree-in-review')) {
+    for (const run of CODE_CHANGING_RUNS.filter((candidate) => !['reviewer', 'merge-main-into-the-tree-in-review', 'hook-after-the-review'].includes(candidate))) {
       expect(NextGateStepUtil.nextGateStepOf(reviewPhaseOff, run, false).switchedOff).toBe(false);
     }
   });

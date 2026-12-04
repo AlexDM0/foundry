@@ -46,6 +46,8 @@ export const CHECKS_OF_ROLE: Readonly<Record<VerifiedRole, readonly Verification
   'hook-agent':             ['V1', 'V21'],
   // Its snapshot is read only and thrown away: unmoved, clean, its agent's configuration and every ref as at the launch.
   'hook-agent-on-snapshot': ['V1', 'V16', 'V4', 'V13', 'V14', 'V21'],
+  // As a reviewer that fixes its own findings, with no Acceptance to account for and no commit required: its commits are gated again.
+  'hook-agent-in-worktree': ['V1', 'V2', 'V4', 'V5', 'V20', 'V7', 'V11', 'V17', 'V13', 'V14', 'V21'],
 };
 
 /** The first check of the role's column that refuses, so Hephaestus acts on one reason. */

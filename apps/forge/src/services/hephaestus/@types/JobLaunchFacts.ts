@@ -1,5 +1,6 @@
 import type { RedHandoffFacts }       from '../../../adapters/red-handoff/RedHandoffIngestion.ts';
 import type { DecisionAnswer }        from '../../../domain/tracker-model/@types/Decision.ts';
+import type { HookPointName }         from '../../../domain/tracker-model/@types/HookPoint.ts';
 import type { DeliversEntry }         from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { ReviewFinding }         from '../../../domain/tracker-model/@types/ReviewRecord.ts';
 import type { NextGateStep }          from '../../../domain/tracker-model/utils/NextGateStepUtil.ts';
@@ -47,6 +48,8 @@ export interface JobLaunchFacts {
   reviewFindings?:        ReviewFindingsFacts | null;
   /** What a builder is resumed with when its branch could not be brought up to the target before its review; `null` for every other job. */
   targetCatchUp?:         TargetCatchUpFacts | null;
+  /** The hook whose no returned the work to a builder or reviewer, resumed in its session; absent or `null` for every other launch. */
+  returnedWork?:          ReturnedWorkFacts | null;
   /** User's answers to the questions of the job's step that outlived the job that asked them, read from the log; absent with none. */
   outlivedAnswers?:       readonly DecisionAnswer[];
   /** A product owner's request, and what a fresh one takes over from the session it replaces; `null` for every other job. */
@@ -94,6 +97,13 @@ export interface ReviewFindingsFacts {
   findings:        readonly ReviewFinding[];
   resume:          number;
   resumesAllowed:  number;
+}
+
+/** A blocking hook's no that returned the work: the hook, where the ticket waited, and its findings, none for a script's exit status. */
+export interface ReturnedWorkFacts {
+  hookName:  string;
+  hookPoint: HookPointName;
+  findings:  readonly string[];
 }
 
 /** Why a builder is resumed after its build: the conflict or the red gate of bringing its branch up to the target, and which resume this is. */
