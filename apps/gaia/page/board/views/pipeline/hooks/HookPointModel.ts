@@ -1,6 +1,6 @@
 /**
- * The hook points of a definition, pure: each one's name in words, whether it is dormant or not drawn at all, the subtitle of a hook dialog
- * there, what a new hook there may choose, and where a placed hook may land when it is moved.
+ * The hook points of a definition, pure: whether each one is hidden or drawn, the subtitle of a hook dialog there, what a new hook there
+ * may choose, and where a placed hook may land when it is moved.
  */
 import type {
   BoardHookDocument,
@@ -10,26 +10,7 @@ import type {
   BoardHookRulesDocument,
   BoardPipelineRecordDefinitionDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-
-/** The seven hook points in the order a ticket passes them. */
-export const HOOK_POINTS_IN_RUN_ORDER: readonly BoardHookPointNameDocument[] = [
-  'after-the-spec-or-ticket-step',
-  'after-the-plan',
-  'after-the-ticket',
-  'after-the-build',
-  'after-the-review',
-  'after-approve-the-code',
-  'after-the-merge',
-];
-
-const HOOK_POINT_NAMES: Readonly<Record<Exclude<BoardHookPointNameDocument, 'after-the-spec-or-ticket-step'>, string>> = {
-  'after-the-plan':         'after the plan',
-  'after-the-ticket':       'after the ticket',
-  'after-the-build':        'after the build',
-  'after-the-review':       'after the review',
-  'after-approve-the-code': 'after Approve the code',
-  'after-the-merge':        'after the merge',
-};
+import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil } from '../../../utils/HookPointNameUtil.ts';
 
 /** Why "Returns the work" or "Halts for you" is not offered at a hook point. */
 const SAYS_NO_LINES: Readonly<Partial<Record<BoardHookPointNameDocument, string>>> = {
@@ -39,20 +20,6 @@ const SAYS_NO_LINES: Readonly<Partial<Record<BoardHookPointNameDocument, string>
 
 const SAYS_NO_LINE_ELSEWHERE = 'Not offered at this hook point.';
 
-/** "after the build"; the first hook point reads "after the spec", or "after the ticket step" on the route Single ticket. */
-function hookPointNameOf(hookPoint: BoardHookPointNameDocument, definition: BoardPipelineRecordDefinitionDocument): string {
-  if (hookPoint !== 'after-the-spec-or-ticket-step') return HOOK_POINT_NAMES[hookPoint];
-  return definition.ticketPhase.route === 'single-ticket' ? 'after the ticket step' : 'after the spec';
-}
-
-/** A hook point whose step or phase is off keeps its hooks, and a ticket passes it by. */
-function hookPointIsDormant(hookPoint: BoardHookPointNameDocument, definition: BoardPipelineRecordDefinitionDocument): boolean {
-  if (hookPoint === 'after-the-plan') return definition.ticketPhase.route === 'single-ticket';
-  if (hookPoint === 'after-the-review') return !definition.reviewPhase.enabled;
-  if (hookPoint === 'after-approve-the-code') return definition.mergePhase.codeApprover === 'airlock-only';
-  return false;
-}
-
 /** A Review phase that is off is drawn as its one line with nothing inside it, the hook point after it neither. */
 function hookPointIsHidden(hookPoint: BoardHookPointNameDocument, definition: BoardPipelineRecordDefinitionDocument): boolean {
   return hookPoint === 'after-the-review' && !definition.reviewPhase.enabled;
@@ -61,7 +28,7 @@ function hookPointIsHidden(hookPoint: BoardHookPointNameDocument, definition: Bo
 /** A hook point is drawn while it is live, or dormant with hooks kept; a hidden one never. */
 function hookPointIsDrawn(hookPoint: BoardHookPointNameDocument, definition: BoardPipelineRecordDefinitionDocument): boolean {
   if (hookPointIsHidden(hookPoint, definition)) return false;
-  return !hookPointIsDormant(hookPoint, definition) || definition.hookPoints[hookPoint].length > 0;
+  return !HookPointNameUtil.hookPointIsDormant(hookPoint, definition) || definition.hookPoints[hookPoint].length > 0;
 }
 
 function beforeTheApprovalOr(approvalIsOn: boolean, otherwise: string): string {
@@ -113,11 +80,6 @@ function hookPointOfHook(hookId: string, definition: BoardPipelineRecordDefiniti
   return HOOK_POINTS_IN_RUN_ORDER.find((hookPoint) => definition.hookPoints[hookPoint].some((hook) => hook.hookId === hookId)) ?? null;
 }
 
-/** The hook with this id, wherever it sits; `null` for an id the definition does not hold. */
-function hookOf(hookId: string, definition: BoardPipelineRecordDefinitionDocument): BoardHookDocument | null {
-  return HOOK_POINTS_IN_RUN_ORDER.flatMap((hookPoint) => definition.hookPoints[hookPoint]).find((hook) => hook.hookId === hookId) ?? null;
-}
-
 /**
  * The drawn hook points, in run order, where a hook may land: where it is, and every other whose rules offer what it chose. A sign-off of
  * what it delivers is judged by the forge on the drop.
@@ -131,14 +93,11 @@ function landingHookPointsOf(hook: BoardHookDocument, definition: BoardPipelineR
 }
 
 export const HookPointModel = Object.freeze({
-  hookPointNameOf,
-  hookPointIsDormant,
   hookPointIsHidden,
   hookPointIsDrawn,
   subtitleOf,
   offersAt,
   saysNoLineOf,
   hookPointOfHook,
-  hookOf,
   landingHookPointsOf,
 });

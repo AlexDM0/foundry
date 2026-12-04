@@ -1,7 +1,7 @@
 /**
  * The ticket form's Overview: the live job joined by `ticketIds` (build, review or merge-agent only), the state card and its cue, the lead
  * and other moves exactly as the forge offers them, Next's steps, the facts, the live job's controls worded with the ticket, branch and
- * hold, the newest open incident, and the ticket's spec and plan with their standing.
+ * hold, a wait at a hook point worded by each hook's standing, the newest open incident, and the ticket's spec and plan with their standing.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -18,9 +18,11 @@ import {
   exampleStampAt,
   exampleTicketForecast
 } from '../../testing/DetailBoardFixture.ts';
-import { exampleTrack, exampleTrackEpic } from '../../testing/TrackBoardFixture.ts';
-import { DetailControlsModelUtil }        from './DetailControlsModel.ts';
-import { DetailFactsModel }               from './DetailFactsModel.ts';
+import { ARCHITECTURE_CHECK_HOOK, POST_TO_STOREFRONT_HOOK }                       from '../../testing/ExampleHooksFixture.ts';
+import { STAGING_SMOKE_SAID_NO, TEST_CRITERIA_COULD_NOT_RUN, TEST_CRITERIA_WAIT } from '../../testing/HookWaitFixture.ts';
+import { exampleTrack, exampleTrackEpic }                                         from '../../testing/TrackBoardFixture.ts';
+import { DetailControlsModelUtil }                                                from './DetailControlsModel.ts';
+import { DetailFactsModel }                                                       from './DetailFactsModel.ts';
 import {
   TicketOverviewModelUtil,
   type NextStepModel,
@@ -397,6 +399,43 @@ describe('Next', () => {
       'It lands.',
     ]);
     expect(steps?.some((step) => step.current)).toBe(false);
+  });
+
+  test('words a wait at a hook point: each hook still to pass running, stopped for User or next, by its standing at the wait', () => {
+    const architectureCheck = {
+      ...TEST_CRITERIA_COULD_NOT_RUN, hook: ARCHITECTURE_CHECK_HOOK, standing: 'due' as const, cause: null, runs: [], offers: []
+    };
+    const postToStorefront = { ...architectureCheck, hook: POST_TO_STOREFRONT_HOOK, standing: 'running' as const };
+    const hooks = [TEST_CRITERIA_COULD_NOT_RUN, STAGING_SMOKE_SAID_NO, postToStorefront, architectureCheck];
+    const waiting = exampleDetailTicket('004', { hookPoint: { ...TEST_CRITERIA_WAIT, hooks } });
+    const forecast = exampleTicketForecast('004', {
+      steps: [
+        { kind: 'at-hook-point', hookPoint: 'after-the-plan' },
+        {
+          kind: 'hook-run', hookPoint: 'after-the-plan', hookId: 'hook-1', jobId: null
+        },
+        {
+          kind: 'hook-run', hookPoint: 'after-the-plan', hookId: 'hook-3', jobId: null
+        },
+        {
+          kind: 'hook-run', hookPoint: 'after-the-plan', hookId: 'hook-5', jobId: 'J50'
+        },
+        {
+          kind: 'hook-run', hookPoint: 'after-the-plan', hookId: 'hook-2', jobId: null
+        },
+        {
+          kind: 'hook-run', hookPoint: 'after-the-plan', hookId: 'hook-9', jobId: null
+        },
+      ],
+    });
+    expect(stepTexts(overviewOf(exampleDetailBoard({ tickets: [waiting], ticketForecasts: [forecast] }), '004').nextSteps)).toEqual([
+      'It waits after the plan while its hooks run.',
+      'Test criteria could not run: it waits for you to run it again or move past it.',
+      'Staging smoke said no: it waits for you to run it again or move past it.',
+      'J50 runs Post to #storefront.',
+      'Architecture check runs.',
+      'hook-9 runs.',
+    ]);
   });
 
   test('is absent without a forecast for the ticket', () => {

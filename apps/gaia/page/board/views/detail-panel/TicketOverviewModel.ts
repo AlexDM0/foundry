@@ -1,10 +1,12 @@
 /**
  * The ticket form's Overview, as a model: the state card, the newest open incident, the likely action, the live job's controls, Next, the
- * other moves, the spec and plan, and the facts. The live job is joined here by its `ticketIds`; nothing here decides a step: the
+ * hook points, the other moves, the spec and plan, and the facts. The live job is joined here by its `ticketIds`; nothing here decides a step: the
  * forecast, the offered moves and controls and the hold a stop leaves are the forge's, as it serves them.
  */
 import type { BoardDocument }                                                  from '../../../@types/board/BoardDocument.ts';
 import type { BoardJobDocument, BoardTicketForecastDocument }                  from '../../../@types/board/BoardJobDocuments.ts';
+import type { BoardTicketHookPointDocument }                                   from '../../../@types/board/BoardJobDocuments.ts';
+import type { BoardPipelineRecordDefinitionDocument }                          from '../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardTaskDocument, BoardTicketDocument }                         from '../../../@types/board/BoardTicketDocuments.ts';
 import type { BoardTicketDocumentSummaryDocument }                             from '../../../@types/board/BoardTicketDocuments.ts';
 import type { BoardDisplayState, BoardInterruptionCause, BoardTicketPriority } from '../../../@types/board/BoardVocabulary.ts';
@@ -14,6 +16,7 @@ import { CountTextUtil }                                                       f
 import type { FlintSlotCue }                                                   from '../../flint/FlintSlotCues.ts';
 import { DisplayStateWordingUtil }                                             from '../../utils/DisplayStateWordingUtil.ts';
 import { FlintSlotCueUtil }                                                    from '../../utils/FlintSlotCueUtil.ts';
+import { HookPointNameUtil }                                                   from '../../utils/HookPointNameUtil.ts';
 import { JobLiveFactsUtil }                                                    from '../../utils/JobLiveFactsUtil.ts';
 import { TimeUtil }                                                            from '../../utils/TimeUtil.ts';
 import type { DetailControlsModel, MergeWaitModel }                            from './DetailControlsModel.ts';
@@ -25,6 +28,7 @@ import {
   type DetailLinkModel,
   type StampModel
 } from './DetailFactsModel.ts';
+import { TicketHooksModel, type HookPointGroupModel }    from './TicketHooksModel.ts';
 import { WhereItLandsModelUtil, type WhereItLandsModel } from './WhereItLandsModel.ts';
 
 /** The jobs that work on a ticket; a session (assistant, product owner) may name a ticket and is never joined. */
@@ -183,6 +187,8 @@ export interface TicketOverviewModel {
   readonly conflictedFiles: readonly string[];
   /** `null` when the board carries no forecast for the ticket: an older Hephaestus, a closed ticket or a draft. */
   readonly nextSteps:       readonly NextStepModel[] | null;
+  /** The hook points with hooks, passed, waited at or ahead; empty where the ticket has none to show. */
+  readonly hookPoints:      readonly HookPointGroupModel[];
   readonly otherMoves:      readonly MoveModel[];
   /** `null` on a ticket with no spec and plan. */
   readonly documents:       TicketDocumentsModel | null;
@@ -453,10 +459,35 @@ function landingPartsOf(verb: string, target: string | null): TextPartModel[] {
   return target === null ? [textOf('It lands')] : [textOf(`It ${verb} `), figureOf(target)];
 }
 
+const WAITS_FOR_YOU_TEXT = 'it waits for you to run it again or move past it.';
+
+/** A hook still to pass, by where it stands at the ticket's wait: running, stopped for User, or next. */
+function hookRunPartsOf(hookId: string, jobId: string | null, wait: BoardTicketHookPointDocument | null): TextPartModel[] {
+  const hook = wait?.hooks.find((candidate) => candidate.hook.hookId === hookId) ?? null;
+  const name = hook?.hook.name ?? hookId;
+  if (hook?.standing === 'could-not-run') return [emphasisOf(name), textOf(` could not run: ${WAITS_FOR_YOU_TEXT}`)];
+  if (hook?.standing === 'said-no') return [emphasisOf(name), textOf(` said no: ${WAITS_FOR_YOU_TEXT}`)];
+  if (jobId !== null) return [textOf(`${jobId} runs `), emphasisOf(name), textOf('.')];
+  return [emphasisOf(name), textOf(' runs.')];
+}
+
+/** Where a forecast step sits among the ticket's facts: its wait at a hook point, and the pipeline that names the hook points. */
+interface StepSurroundings {
+  readonly ticketId:   string;
+  readonly buildJobId: string | null;
+  readonly wait:       BoardTicketHookPointDocument | null;
+  readonly definition: BoardPipelineRecordDefinitionDocument | null;
+}
+
 /** The forecast's step in words; a customs step with no job of its own names the build job before it, whose handoff it checks. */
-function stepPartsOf(step: BoardTicketForecastDocument['steps'][number], ticketId: string, buildJobId: string | null): TextPartModel[] {
+function stepPartsOf(step: BoardTicketForecastDocument['steps'][number], surroundings: StepSurroundings): TextPartModel[] {
+  const { ticketId, buildJobId } = surroundings;
   const id = figureOf(idTextOf(ticketId));
   switch (step.kind) {
+    case 'at-hook-point':
+      return [textOf(`It waits ${HookPointNameUtil.hookPointNameOf(step.hookPoint, surroundings.definition)} while its hooks run.`)];
+    case 'hook-run':
+      return hookRunPartsOf(step.hookId, step.jobId, surroundings.wait);
     case 'build':
       if (step.jobId === null) return [textOf('A builder takes '), id, textOf(' when a launch slot frees, attempt '), figureOf(String(step.attempt)), textOf('.')];
       return [textOf(`${step.jobId} builds `), id, textOf(', attempt '), figureOf(String(step.attempt)), textOf(', and reports its handoff.')];
@@ -479,16 +510,26 @@ function stepPartsOf(step: BoardTicketForecastDocument['steps'][number], ticketI
 }
 
 /** The forecast's steps worded, the landing followed by the tickets it lets start; `null` when the board holds no forecast for the ticket. */
-function nextStepsOf(forecasts: readonly BoardTicketForecastDocument[], tickets: readonly BoardTicketDocument[], ticketId: string): NextStepModel[] | null {
+function nextStepsOf(
+  forecasts: readonly BoardTicketForecastDocument[],
+  tickets: readonly BoardTicketDocument[],
+  ticketId: string,
+  definition: BoardPipelineRecordDefinitionDocument | null
+): NextStepModel[] | null {
   const forecast = forecasts.find((candidate) => candidate.ticketId === ticketId);
   if (forecast === undefined) return null;
-  const buildJobId = forecast.steps.find((step) => step.kind === 'build')?.jobId ?? null;
+  const surroundings: StepSurroundings = {
+    ticketId,
+    buildJobId: forecast.steps.find((step) => step.kind === 'build')?.jobId ?? null,
+    wait:       tickets.find((ticket) => ticket.id === ticketId)?.hookPoint ?? null,
+    definition,
+  };
   return forecast.steps.map((step, index) => {
     const isLanding = step.kind === 'land' || step.kind === 'integrate';
     return {
       key:     `${String(index)}:${step.kind}`,
       current: index === forecast.currentStepIndex,
-      parts:   isLanding ? [...stepPartsOf(step, ticketId, buildJobId), ...dependentPartsOf(forecast, tickets), textOf('.')] : stepPartsOf(step, ticketId, buildJobId),
+      parts:   isLanding ? [...stepPartsOf(step, surroundings), ...dependentPartsOf(forecast, tickets), textOf('.')] : stepPartsOf(step, surroundings),
     };
   });
 }
@@ -657,7 +698,8 @@ function overviewOf(reading: TicketOverviewReading): TicketOverviewModel {
     lead,
     jobControls:     jobControlsOf(liveJob, ticket),
     conflictedFiles: leadMove === 'merge-accept' ? controls.mergeWait?.conflictedFiles ?? [] : [],
-    nextSteps:       nextStepsOf(board.ticketForecasts, board.page.tickets, ticket.id),
+    nextSteps:       nextStepsOf(board.ticketForecasts, board.page.tickets, ticket.id, TicketHooksModel.appliedDefinitionOf(board)),
+    hookPoints:      TicketHooksModel.hookPointGroupsOf(ticket, board, reading.format),
     otherMoves:      moves.filter((move) => move.move !== leadMove),
     documents:       documentsOf(ticket),
     whereItLands,

@@ -926,25 +926,36 @@ const TICKET_ARTIFACTS_SCREEN_STATES: Readonly<Record<string, readonly string[]>
   'TK6':         ['test-criteria.md no longer matches its record', 'Its content was changed outside forge after version 7d02.', 'Show the ticket\'s folder', 'Damaged'],
   'TK6-meta':    ['meta.json no longer matches its record', 'No run of this ticket starts until the change is undone.', 'Show the ticket\'s folder'],
   'TK6-storage': ['The ticket\'s storage cannot be reached', 'No run of this ticket starts until the storage can be reached again.'],
+  'TK8':         ['Waiting on you',
+    'Test criteria · Ticket phase',
+    'Test criteria could not run',
+    'It ended without delivering test-criteria.md. Nothing runs it again by itself: the ticket waits here until you run it again or move the ticket past it.',
+    'Move past Test criteria',
+    'Run Test criteria again',
+    'Not delivered',
+    'Version 8c3d · Plan, today 09:05'],
+  'TK8-said-no': ['Staging smoke · Merge phase', 'Staging smoke said no', 'The checkout page answered 502 on staging.', 'Run Staging smoke again', 'Move past Staging smoke'],
 };
 
 describe('the ticket\'s artifacts screens', () => {
-  test('TK2, TK5 and TK6 are each painted once from their own artboard source, with the two held variants no artboard draws', () => {
+  test('TK2, TK5, TK6 and TK8 are each painted once from their own artboard source, with the variants no artboard draws', () => {
     expect(TICKET_ARTIFACTS_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
       ['TK2', 'colour-PA-TicketArtifacts.dc.html'],
       ['TK5', 'colour-PB-TicketNothingDelivered.dc.html'],
       ['TK6', 'colour-PC-TicketRecordDamaged.dc.html'],
       ['TK6-meta', null],
       ['TK6-storage', null],
+      ['TK8', 'colour-PC-HookCouldNotRun.dc.html'],
+      ['TK8-said-no', null],
     ]);
   });
 
-  test('each screen shows the state its artboard draws, a damaged or held one under its alert', () => {
+  test('each screen shows the state its artboard draws, a damaged, held or waiting one under its alert', () => {
     for (const screen of TICKET_ARTIFACTS_SCREENS) {
       const tree = MarkupTree.parse(ticketArtifactsScreenMarkupOf(screen, 'light'));
       const text = MarkupTree.textOf(tree);
       for (const shown of TICKET_ARTIFACTS_SCREEN_STATES[screen.mark] ?? []) expect([screen.mark, shown, text.includes(shown)]).toEqual([screen.mark, shown, true]);
-      const isAlerted = screen.mark.startsWith('TK6');
+      const isAlerted = screen.mark.startsWith('TK6') || screen.mark.startsWith('TK8');
       expect([screen.mark, MarkupTree.elementsIn(tree, MarkupTree.withRole('alert')).length]).toEqual([screen.mark, isAlerted ? 1 : 0]);
     }
   });

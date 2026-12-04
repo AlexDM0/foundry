@@ -1,19 +1,19 @@
 /**
  * A ticket's artifacts as its page shows them, pure: the files in the pipeline's order grouped by phase, each with what it delivered, its
  * earlier versions, its sign-off and the action that opens it; the alerts over the list, for a file changed outside forge or a ticket whose
- * record holds it; and how a file is shown by its name.
+ * record holds it; a file of a hook that could not run as not delivered; and how a file is shown by its name.
  */
 import type { BoardDeliversEntryDocument, BoardPipelineRecordDefinitionDocument, BoardStepKeyDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type {
   BoardArtifactDelivererDocument,
   BoardArtifactGroupDocument,
   BoardArtifactVersionDocument,
-  BoardFlowRowKeyDocument,
   BoardHeldTicketRecordDocument,
   BoardTicketArtifactDocument,
   GaiaTicketArtifactsDocument
 } from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { BoardRouter, type BoardRoute }   from '../../../shared/BoardRouter.ts';
+import { HookPointNameUtil }              from '../../utils/HookPointNameUtil.ts';
 import { TimeUtil, type TimestampSlices } from '../../utils/TimeUtil.ts';
 
 /** How many hex digits of a version's SHA-256 a view shows. */
@@ -50,7 +50,17 @@ const DEFAULT_STEP_NAMES: Readonly<Record<BoardStepKeyDocument, string>> = {
 
 const DONE_ON_MAIN_NAME = 'Done on main';
 
+const NOT_DELIVERED_TEXT = 'Not delivered';
+
 type StepNames = Readonly<Record<BoardStepKeyDocument, string>>;
+
+/** The names a row's key reads as: each step's, and each hook's of the definition read. */
+interface RowNames {
+  readonly steps:                 StepNames;
+  readonly definition:            BoardPipelineRecordDefinitionDocument | null;
+  /** The files of a hook whose run could not run, by their Delivers names: they read "Not delivered", not "Not delivered yet". */
+  readonly notDeliveredFileNames: readonly string[];
+}
 
 /** How a file is shown: a markdown document drawn by the page, HTML run in its own frame, or any other file as its text. */
 export type ArtifactShowing = 'markdown' | 'html' | 'text';
@@ -157,14 +167,20 @@ function isStepKey(rowId: string): rowId is BoardStepKeyDocument {
   return Object.hasOwn(DEFAULT_STEP_NAMES, rowId);
 }
 
-/** A row's name by its key; a row this page knows no name of, such as a hook of a later pipeline, by its key itself. */
-function rowNameOf(rowId: string, stepNames: StepNames): string {
-  if (rowId === 'done-on-main') return DONE_ON_MAIN_NAME;
-  return isStepKey(rowId) ? stepNames[rowId] : rowId;
+function rowNamesOf(definition: BoardPipelineRecordDefinitionDocument | null, notDeliveredFileNames: readonly string[] = []): RowNames {
+  return { steps: stepNamesOf(definition), definition, notDeliveredFileNames };
 }
 
-function delivererNameOf(deliverer: BoardArtifactDelivererDocument, stepNames: StepNames): string {
-  return deliverer.kind === 'person' ? 'You' : rowNameOf(deliverer.rowId, stepNames);
+/** A row's name by its key; a row this page knows no name of, such as a hook of another version, by its key itself. */
+function rowNameOf(rowId: string, rowNames: RowNames): string {
+  if (rowId === 'done-on-main') return DONE_ON_MAIN_NAME;
+  if (isStepKey(rowId)) return rowNames.steps[rowId];
+  const hook = rowNames.definition === null ? null : HookPointNameUtil.hookOf(rowId, rowNames.definition);
+  return hook?.name ?? rowId;
+}
+
+function delivererNameOf(deliverer: BoardArtifactDelivererDocument, rowNames: RowNames): string {
+  return deliverer.kind === 'person' ? 'You' : rowNameOf(deliverer.rowId, rowNames);
 }
 
 /** "today 10:27", "yesterday 15:40", or the stamp's month and day before another day's clock. */
@@ -192,25 +208,26 @@ function showingOf(fileName: string): ArtifactShowing {
 }
 
 /** "Spec, yesterday 15:40": who made a version and when. */
-function madeByTextOf(version: BoardArtifactVersionDocument, stepNames: StepNames, surroundings: ArtifactStampSurroundings): string {
-  return `${delivererNameOf(version.deliveredBy, stepNames)}, ${whenTextOf(version.at, surroundings)}`;
+function madeByTextOf(version: BoardArtifactVersionDocument, rowNames: RowNames, surroundings: ArtifactStampSurroundings): string {
+  return `${delivererNameOf(version.deliveredBy, rowNames)}, ${whenTextOf(version.at, surroundings)}`;
 }
 
-function deliveredCellOf(artifact: BoardTicketArtifactDocument, stepNames: StepNames, surroundings: ArtifactStampSurroundings): DeliveredCell {
+function deliveredCellOf(artifact: BoardTicketArtifactDocument, rowNames: RowNames, surroundings: ArtifactStampSurroundings): DeliveredCell {
   const { currentVersion } = artifact;
   if (artifact.keptByForge) {
     const writtenAt = artifact.lastWrittenAt ?? currentVersion?.at ?? null;
     return { kind: 'words', text: writtenAt === null ? 'Kept by forge' : `Kept by forge, ${whenTextOf(writtenAt, surroundings)}` };
   }
   if (artifact.standing === 'not-delivered-yet' || currentVersion === null) {
-    const deliverer = artifact.deliveringRowId === null ? '' : ` · ${rowNameOf(artifact.deliveringRowId, stepNames)}`;
+    if (rowNames.notDeliveredFileNames.includes(artifact.deliversEntry?.fileName ?? artifact.fileName)) return { kind: 'words', text: NOT_DELIVERED_TEXT };
+    const deliverer = artifact.deliveringRowId === null ? '' : ` · ${rowNameOf(artifact.deliveringRowId, rowNames)}`;
     return { kind: 'words', text: `Not delivered yet${deliverer}${expectationTextOf(artifact.deliversEntry)}` };
   }
   return {
     kind:          'version',
     lead:          artifact.standing === 'withdrawn' ? 'Withdrawn · version ' : 'Version ',
     versionDigits: versionDigitsOf(currentVersion.version),
-    trail:         ` · ${madeByTextOf(currentVersion, stepNames, surroundings)}`,
+    trail:         ` · ${madeByTextOf(currentVersion, rowNames, surroundings)}`,
   };
 }
 
@@ -236,10 +253,10 @@ function openActionOf(ticketId: string, artifact: BoardTicketArtifactDocument): 
   };
 }
 
-function earlierVersionsOf(ticketId: string, artifact: BoardTicketArtifactDocument, stepNames: StepNames, surroundings: ArtifactStampSurroundings): EarlierVersionModel[] {
+function earlierVersionsOf(ticketId: string, artifact: BoardTicketArtifactDocument, rowNames: RowNames, surroundings: ArtifactStampSurroundings): EarlierVersionModel[] {
   return [...artifact.earlierVersions].reverse().map((version) => ({
     versionDigits: versionDigitsOf(version.version),
-    text:          madeByTextOf(version, stepNames, surroundings),
+    text:          madeByTextOf(version, rowNames, surroundings),
     route:         BoardRouter.artifactsRouteOf(ticketId, { fileName: artifact.fileName, version: version.version }),
   }));
 }
@@ -249,14 +266,14 @@ function earlierVersionsTextOf(count: number): string | null {
   return count === 1 ? '1 earlier version' : `${String(count)} earlier versions`;
 }
 
-function rowOf(ticketId: string, artifact: BoardTicketArtifactDocument, stepNames: StepNames, surroundings: ArtifactStampSurroundings): ArtifactRowModel {
+function rowOf(ticketId: string, artifact: BoardTicketArtifactDocument, rowNames: RowNames, surroundings: ArtifactStampSurroundings): ArtifactRowModel {
   return {
     fileName:            artifact.fileName,
     isMuted:             artifact.standing === 'not-delivered-yet',
-    delivered:           deliveredCellOf(artifact, stepNames, surroundings),
+    delivered:           deliveredCellOf(artifact, rowNames, surroundings),
     signOff:             signOffCellOf(artifact, surroundings),
     earlierVersionsText: earlierVersionsTextOf(artifact.earlierVersions.length),
-    earlierVersions:     earlierVersionsOf(ticketId, artifact, stepNames, surroundings),
+    earlierVersions:     earlierVersionsOf(ticketId, artifact, rowNames, surroundings),
     open:                openActionOf(ticketId, artifact),
   };
 }
@@ -265,14 +282,14 @@ function rowOf(ticketId: string, artifact: BoardTicketArtifactDocument, stepName
 function groupsOf(
   ticketId: string,
   artifacts: readonly BoardTicketArtifactDocument[],
-  stepNames: StepNames,
+  rowNames: RowNames,
   surroundings: ArtifactStampSurroundings
 ): ArtifactGroupModel[] {
   return GROUP_ORDER
     .map((group) => ({
       group,
       title: GROUP_TITLES[group],
-      rows:  artifacts.filter((artifact) => artifact.group === group).map((artifact) => rowOf(ticketId, artifact, stepNames, surroundings)),
+      rows:  artifacts.filter((artifact) => artifact.group === group).map((artifact) => rowOf(ticketId, artifact, rowNames, surroundings)),
     }))
     .filter((group) => group.rows.length > 0);
 }
@@ -325,15 +342,15 @@ function heldAlertOf(record: BoardHeldTicketRecordDocument, offersFolder: boolea
 function listModelOf(
   document: GaiaTicketArtifactsDocument,
   definition: BoardPipelineRecordDefinitionDocument | null,
-  surroundings: ArtifactStampSurroundings
+  surroundings: ArtifactStampSurroundings,
+  notDeliveredFileNames: readonly string[] = []
 ): TicketArtifactsListModel {
   const offersFolder = document.folder !== null;
   if (document.listing.verdict === 'held') return { alerts: [heldAlertOf(document.listing.record, offersFolder)], groups: [] };
   const { artifacts } = document.listing;
-  const stepNames = stepNamesOf(definition);
   return {
     alerts: artifacts.filter((artifact) => artifact.standing === 'damaged').map((artifact) => damagedFileAlertOf(artifact, offersFolder)),
-    groups: groupsOf(document.ticketId, artifacts, stepNames, surroundings),
+    groups: groupsOf(document.ticketId, artifacts, rowNamesOf(definition, notDeliveredFileNames), surroundings),
   };
 }
 
@@ -356,7 +373,7 @@ function openedArtifactOf(
     showing:       showingOf(fileName),
     version:       version === null ? null : shown.version,
     versionDigits: versionDigitsOf(shown.version),
-    line:          `${openedVersionLeadOf(artifact, shown)} · ${madeByTextOf(shown, stepNamesOf(definition), surroundings)}`,
+    line:          `${openedVersionLeadOf(artifact, shown)} · ${madeByTextOf(shown, rowNamesOf(definition), surroundings)}`,
   };
 }
 
@@ -366,8 +383,8 @@ function openedVersionLeadOf(artifact: BoardTicketArtifactDocument, shown: Board
   return artifact.standing === 'withdrawn' ? 'Withdrawn · the last version' : 'The current version';
 }
 
-function rowNameIn(rowId: BoardFlowRowKeyDocument, definition: BoardPipelineRecordDefinitionDocument | null): string {
-  return rowNameOf(rowId, stepNamesOf(definition));
+function rowNameIn(rowId: string, definition: BoardPipelineRecordDefinitionDocument | null): string {
+  return rowNameOf(rowId, rowNamesOf(definition));
 }
 
 export const TicketArtifactsModel = Object.freeze({

@@ -1472,3 +1472,11 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
   and no pipeline has hooks yet. The page lists the group last once the forge lists a file in it.
 - **A markdown artifact opens read only, drawn from its text in a sandboxed frame,** as a ticket's description is; the editor that edits and
   signs off a ticket's artifact (ED3) comes with the markdown editor's later stages.
+- **"Run <hook> again" asks why, as "Move past <hook>" does,** where TK8 draws a plain button that starts the hook at once: forge keeps
+  why in its log for both moves and refuses either without it (decision 12). Each opens one row under the alert, "Why" with its
+  confirmation and "Cancel"; forge's refusal stands beside the confirmation.
+- **A hook that said no and halts for you shows the same alert as one that could not run,** titled "<Hook> said no" over its findings,
+  with the moves forge takes on it; no artboard draws it.
+- **A ticket's form lists its hook points under "Hooks",** each placed passed, waiting here or ahead, and at the one it waits at each
+  hook's standing, runs and moves by hand; no artboard draws it. A hook point it passed reads from the applied version, the one list the
+  board carries outside a wait.

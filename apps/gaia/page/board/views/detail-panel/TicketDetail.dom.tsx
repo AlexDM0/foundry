@@ -35,10 +35,13 @@ import {
   exampleStampAt,
   exampleTicketForecast
 } from '../../testing/DetailBoardFixture.ts';
-import { routedOnTab }                    from '../../testing/DetailRoutingFixture.ts';
-import { fakeControlSurroundingsOf }      from '../../testing/FakeControlSurroundings.ts';
-import { exampleTrack, exampleTrackEpic } from '../../testing/TrackBoardFixture.ts';
-import { DetailPanel }                    from './DetailPanel.tsx';
+import { routedOnTab }                        from '../../testing/DetailRoutingFixture.ts';
+import { fakeControlSurroundingsOf }          from '../../testing/FakeControlSurroundings.ts';
+import { hookWaitTicket, STAGING_SMOKE_WAIT } from '../../testing/HookWaitFixture.ts';
+import { pipelineBoardStateOf }               from '../../testing/PipelineFixture.ts';
+import { withArtifactsTicket }                from '../../testing/TicketArtifactsFixture.ts';
+import { exampleTrack, exampleTrackEpic }     from '../../testing/TrackBoardFixture.ts';
+import { DetailPanel }                        from './DetailPanel.tsx';
 
 const BOARD = exampleDetailBoard({
   tickets: [
@@ -414,6 +417,20 @@ describe('the Overview', () => {
     expect(valueOf('track')).toBe('track-accountlands there; delivered when the track merges to main');
     expect(valueOf('started')).toBe('12:41attempt 1');
     expect(valueOf('task')).toBe('#004row of this ticket');
+  });
+});
+
+describe('the Hooks block', () => {
+  test('shows the hook point the ticket waits at, each run with how it ended and User\'s move with why, and the hook points ahead', () => {
+    const ticket = hookWaitTicket(STAGING_SMOKE_WAIT);
+    renderTicket({ form: 'ticket', ticketId: ticket.id }, { board: withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft'), ticket) });
+    const waitingHere = screen.getByRole('region', { name: 'After Approve the code, waiting here' });
+    expect(within(waitingHere).getByText('Said no')).toBeDefined();
+    const runs = within(waitingHere).getByRole('list', { name: 'Runs of Staging smoke' }).textContent;
+    expect(['J40 · Could not run', 'It ran past its bound of 10 minutes.', 'J42 · Said no', 'The checkout page answered 502 on staging.'].filter((shown) => !runs?.includes(shown)))
+      .toEqual([]);
+    expect(within(waitingHere).getByRole('list', { name: 'Moves by hand on Staging smoke' }).textContent).toContain('Run again by User');
+    expect(screen.getByRole('region', { name: 'After the merge, ahead' })).toBeDefined();
   });
 });
 

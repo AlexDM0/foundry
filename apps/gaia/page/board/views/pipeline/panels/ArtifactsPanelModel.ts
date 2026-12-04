@@ -10,7 +10,7 @@ import type {
   BoardPipelineRecordDefinitionDocument,
   BoardStepKeyDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import { HookPointModel } from '../hooks/HookPointModel.ts';
+import { HookPointNameUtil } from '../../../utils/HookPointNameUtil.ts';
 
 /** A step or hook the panel names, by its row in the pipeline, which a name's link shows. */
 export interface ArtifactsPanelName {
@@ -74,7 +74,7 @@ function approval(rowKey: BoardStepKeyDocument, step: { readonly name: string; r
 }
 
 function hooksAt(hookPoint: BoardHookPointNameDocument, definition: BoardPipelineRecordDefinitionDocument): readonly OrderedRow[] {
-  if (HookPointModel.hookPointIsDormant(hookPoint, definition)) return [];
+  if (HookPointNameUtil.hookPointIsDormant(hookPoint, definition)) return [];
   const inTicketPhase = TICKET_PHASE_HOOK_POINTS.has(hookPoint);
   return definition.hookPoints[hookPoint].map((hook) => ({
     kind: 'hook', rowKey: hook.hookId, name: hook.name, delivers: hook.delivers, reads: hook.workDoneBy === 'agent' ? hook.context : hook.reads, inTicketPhase,

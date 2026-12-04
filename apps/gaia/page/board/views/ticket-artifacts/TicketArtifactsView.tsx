@@ -1,7 +1,7 @@
 /**
- * A ticket's artifacts on a page of their own at `artifacts/ticket/<id>`: the alerts over the list, then each file by phase with what it
- * delivered, its sign-off and the action that opens it; and one file at `.../file/<name>[/version/<version>]`, read only. Markdown is drawn
- * from its text in a sandboxed frame, HTML runs in the artifact frame, any other file shows as its text. A painted screen runs no read.
+ * A ticket's artifacts at `artifacts/ticket/<id>`: the alerts over the list (a hook the ticket waits on, with its moves, among them), then
+ * each file by phase with what it delivered, its sign-off and its open action; and one file at `.../file/<name>[/version/<version>]`, read
+ * only: markdown drawn in a sandboxed frame, HTML in the artifact frame, any other file as text. A painted screen runs no read.
  */
 import {
   createContext,
@@ -12,6 +12,8 @@ import {
 } from 'react';
 
 import { createMarkdownRenderer }                                         from '../../../../src/lib/markdown-render/MarkdownRenderer.ts';
+import { PAGE_CONTRACT_VERSIONS }                                         from '../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument }                                      from '../../../@types/board/BoardCommandDocument.ts';
 import type { BoardDocument }                                             from '../../../@types/board/BoardDocument.ts';
 import type { BoardPipelineRecordDefinitionDocument }                     from '../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardTicketDocument }                                       from '../../../@types/board/BoardTicketDocuments.ts';
@@ -22,18 +24,21 @@ import {
   Tag,
   Text
 } from '../../../lib/design-system/DesignSystemInterface.ts';
-import { BoardRouter, type ArtifactFileRoute }                   from '../../../shared/BoardRouter.ts';
-import type { BoardTabViewProps }                                from '../../@types/BoardTabViewProps.ts';
-import { TicketArtifactsClient, type TicketArtifactsRead }       from '../../api/TicketArtifactsClient.ts';
-import { SandboxedHtmlFrame }                                    from '../../sandboxed-html/SandboxedHtmlFrame.tsx';
-import { useBoardClock }                                         from '../../shared/BoardClock.ts';
-import { useMachinePathTextOf }                                  from '../../shared/HomeFolder.ts';
-import { BoardTrackerContext, useBoardHomeHref, useBoardHrefOf } from '../../shared/routing/BoardRouteLinks.ts';
-import { DetailRoute }                                           from '../../shared/routing/DetailRoute.ts';
-import { DisplayStateWordingUtil }                               from '../../utils/DisplayStateWordingUtil.ts';
-import { StateToneUtil }                                         from '../../utils/StateToneUtil.ts';
-import { TimeUtil }                                              from '../../utils/TimeUtil.ts';
-import { ArtifactFrame }                                         from './ArtifactFrame.tsx';
+import { BoardRouter, type ArtifactFileRoute }                            from '../../../shared/BoardRouter.ts';
+import type { BoardTabViewProps }                                         from '../../@types/BoardTabViewProps.ts';
+import { TicketArtifactsClient, type TicketArtifactsRead }                from '../../api/TicketArtifactsClient.ts';
+import { SandboxedHtmlFrame }                                             from '../../sandboxed-html/SandboxedHtmlFrame.tsx';
+import { useBoardClock }                                                  from '../../shared/BoardClock.ts';
+import { useMachinePathTextOf }                                           from '../../shared/HomeFolder.ts';
+import { CommandButton }                                                  from '../../shared/commands/CommandButton.tsx';
+import { BoardTrackerContext, useBoardHomeHref, useBoardHrefOf }          from '../../shared/routing/BoardRouteLinks.ts';
+import { DetailRoute }                                                    from '../../shared/routing/DetailRoute.ts';
+import { DisplayStateWordingUtil }                                        from '../../utils/DisplayStateWordingUtil.ts';
+import type { HookWordPart }                                              from '../../utils/HookRunWordsUtil.ts';
+import { StateToneUtil }                                                  from '../../utils/StateToneUtil.ts';
+import { TimeUtil }                                                       from '../../utils/TimeUtil.ts';
+import { ArtifactFrame }                                                  from './ArtifactFrame.tsx';
+import { HookWaitAlertModel, type HookWaitAlert, type HookWaitMoveModel } from './HookWaitAlertModel.ts';
 import {
   TicketArtifactsModel,
   type ArtifactGroupModel,
@@ -125,8 +130,24 @@ function Breadcrumb({
   );
 }
 
-function TicketHead({ board, ticket, ticketId }: { readonly board: BoardDocument; readonly ticket: BoardTicketDocument | null; readonly ticketId: string }) {
+const WAITING_ON_YOU = 'Waiting on you';
+
+/** A ticket that waits on User at a hook reads the ask, over the hook and its phase, in place of its state. */
+function TicketHead({
+  board, ticket, ticketId, hookWait
+}: { readonly board: BoardDocument; readonly ticket: BoardTicketDocument | null; readonly ticketId: string; readonly hookWait: HookWaitAlert | null }) {
   if (ticket === null) return <Text typeRole="display" element="h2">{`#${ticketId}`}</Text>;
+  if (hookWait !== null) {
+    return (
+      <div className="board-artifacts-head-stack">
+        <div className="board-artifacts-head">
+          <Text typeRole="display" element="h2">{`#${ticket.id} · ${ticket.title}`}</Text>
+          <span role="status"><StatePill label={WAITING_ON_YOU} tone="accent" /></span>
+        </div>
+        <Text muted>{hookWait.headLine}</Text>
+      </div>
+    );
+  }
   const displayState = board.page.facts.tickets.find((facts) => facts.ticketId === ticket.id)?.displayState ?? ticket.status;
   const stateLabel = DisplayStateWordingUtil.ticketStateLabelOf(displayState, ticket.facts.reviewRound ?? board.limits.firstRepeatReviewRound, ticket);
   return (
@@ -247,21 +268,81 @@ function ArtifactsTable({ groups }: { readonly groups: readonly ArtifactGroupMod
   );
 }
 
+function WordParts({ parts }: { readonly parts: readonly HookWordPart[] }) {
+  return <>{parts.map((part, index) => (part.kind === 'mono' ? <span key={index} className="board-artifacts-mono">{part.text}</span> : part.text))}</>;
+}
+
+/** The confirmation of a move: forge keeps why in its log and refuses a move without one, so the move waits until User says why. */
+function HookMoveReason({
+  ticketId, hookId, move, onClose
+}: { readonly ticketId: string; readonly hookId: string; readonly move: HookWaitMoveModel; readonly onClose: () => void }) {
+  const [reason, setReason] = useState('');
+  const trimmedReason = reason.trim();
+  const command: BoardCommandDocument | null = trimmedReason === '' ? null : {
+    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: move.kind, ticketId, hookId, reason: trimmedReason,
+  };
+  return (
+    <div className="board-artifacts-reason" role="group" aria-label={move.label}>
+      <input className="board-artifacts-input" aria-label="Why" placeholder="Why" value={reason} onChange={(event) => setReason(event.target.value)} />
+      <CommandButton label={move.confirmLabel} command={command} primary onApplied={onClose} />
+      <Button label="Cancel" onPress={onClose} />
+    </div>
+  );
+}
+
+/** The hook that stops the ticket, why, and the moves forge takes on it now, each asking why in place before it is sent. */
+function HookWaitAlertBox({ ticketId, alert }: { readonly ticketId: string; readonly alert: HookWaitAlert }) {
+  const [openMove, setOpenMove] = useState<HookWaitMoveModel['kind'] | null>(null);
+  const opened = alert.moves.find((move) => move.kind === openMove) ?? null;
+  return (
+    <div className="board-artifacts-alert" role="alert">
+      <p className="board-artifacts-alert-title">{alert.title}</p>
+      <p className="board-artifacts-alert-body">
+        <WordParts parts={alert.causeParts} />
+        {alert.causeParts.length === 0 ? alert.trail : ` ${alert.trail}`}
+      </p>
+      {alert.findings.length === 0 ? null : (
+        <ul className="board-artifacts-findings" aria-label={`Findings of ${alert.hookName}`}>
+          {alert.findings.map((finding, index) => <li key={`${String(index)}:${finding}`}>{finding}</li>)}
+        </ul>
+      )}
+      {alert.moves.length === 0 ? null : (
+        <div className="board-artifacts-alert-action">
+          {[...alert.moves].reverse().map((move) => (
+            <Button
+              key={move.kind}
+              label={move.label}
+              emphasis={move.kind === 'ticket-hook-move-past' ? 'ghost' : 'quiet'}
+              expanded={openMove === move.kind}
+              onPress={() => setOpenMove(openMove === move.kind ? null : move.kind)}
+            />
+          ))}
+        </div>
+      )}
+      {opened === null ? null : <HookMoveReason key={opened.kind} ticketId={ticketId} hookId={alert.hookId} move={opened} onClose={() => setOpenMove(null)} />}
+    </div>
+  );
+}
+
 function storageNameOf(document: GaiaTicketArtifactsDocument, storages: Reading<GaiaArtifactStoragesDocument>): string {
   if (storages.state !== 'read') return document.storageAdapterId;
   return storages.reading.storages.find((storage) => storage.adapterId === document.storageAdapterId)?.adapterName ?? document.storageAdapterId;
 }
 
-function ArtifactsList({ document, definition, surroundings }: {
+function ArtifactsList({
+  document, definition, surroundings, hookWait
+}: {
   readonly document:     GaiaTicketArtifactsDocument;
   readonly definition:   BoardPipelineRecordDefinitionDocument | null;
   readonly surroundings: ArtifactStampSurroundings;
+  readonly hookWait:     HookWaitAlert | null;
 }) {
   const painted = useContext(PaintedTicketArtifactsContext);
   const storages = useArtifactsRead('storages', painted.storages, readStorages);
-  const model = TicketArtifactsModel.listModelOf(document, definition, surroundings);
+  const model = TicketArtifactsModel.listModelOf(document, definition, surroundings, hookWait?.notDeliveredFileNames ?? []);
   return (
     <section className="board-artifacts-list" aria-label="Artifacts">
+      {hookWait === null ? null : <HookWaitAlertBox key={hookWait.hookId} ticketId={document.ticketId} alert={hookWait} />}
       {model.alerts.map((alert) => <ArtifactsAlert key={`${alert.fileName ?? ''}${alert.title}`} alert={alert} folder={document.folder} />)}
       <div className="board-artifacts-list-head">
         <Text typeRole="title" element="h3">Artifacts</Text>
@@ -316,6 +397,7 @@ function TicketArtifactsPage({ board, ticketId, file }: { readonly board: BoardD
   const artifacts = useArtifactsRead(ticketId, painted.artifacts, read);
   const ticket = board.page.tickets.find((candidate) => candidate.id === ticketId) ?? null;
   const definition = appliedDefinitionOf(board);
+  const hookWait = HookWaitAlertModel.hookWaitAlertOf(ticket);
   const surroundings: ArtifactStampSurroundings = { now: clock.now(), slices: TimeUtil.timestampSlicesOf(board) };
   const opened = file === null || artifacts.state !== 'read'
     ? null
@@ -324,11 +406,11 @@ function TicketArtifactsPage({ board, ticketId, file }: { readonly board: BoardD
     <div className="board-artifacts-page">
       <header className="board-artifacts-page-head">
         <Breadcrumb project={board.project} ticketId={ticketId} ticket={ticket} fileName={file?.fileName ?? null} />
-        <TicketHead board={board} ticket={ticket} ticketId={ticketId} />
+        <TicketHead board={board} ticket={ticket} ticketId={ticketId} hookWait={hookWait} />
       </header>
       {artifacts.state === 'reading' ? <Text muted>Reading the artifacts…</Text> : null}
       {artifacts.state === 'failed' ? <p className="board-artifacts-note" role="status">{artifacts.sentence}</p> : null}
-      {artifacts.state === 'read' && file === null ? <ArtifactsList document={artifacts.reading} definition={definition} surroundings={surroundings} /> : null}
+      {artifacts.state === 'read' && file === null ? <ArtifactsList document={artifacts.reading} definition={definition} surroundings={surroundings} hookWait={hookWait} /> : null}
       {artifacts.state === 'read' && file !== null && opened === null ? <p className="board-artifacts-note" role="status">{NOT_LISTED_SENTENCE}</p> : null}
       {opened === null ? null : <OpenedFile key={`${opened.fileName}@${opened.version ?? ''}`} ticketId={ticketId} opened={opened} />}
     </div>

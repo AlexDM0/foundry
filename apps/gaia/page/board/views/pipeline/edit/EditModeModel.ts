@@ -16,7 +16,7 @@ import type {
   BoardTicketRouteDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { SegmentOption } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { HookPointModel }     from '../hooks/HookPointModel.ts';
+import { HookPointNameUtil }  from '../../../utils/HookPointNameUtil.ts';
 import { ViewModeModel }      from '../view/ViewModeModel.ts';
 
 /** What edit mode shows: the applied version's copy, a draft to read, the draft as read, or a stored draft that cannot be read. */
@@ -153,7 +153,7 @@ const DISCARD_COMMAND: BoardCommandDocument = { boardCommandVersion: PAGE_CONTRA
 /** The name of the row a refusal falls at, as the pipeline shows it: a step's or a hook's; `null` for any other place. */
 function rowNameOf(place: BoardPipelineDraftRefusalPlaceDocument, definition: BoardPipelineRecordDefinitionDocument): string | null {
   const { row } = place;
-  if (row?.kind === 'hook') return HookPointModel.hookOf(row.hookId, definition)?.name ?? null;
+  if (row?.kind === 'hook') return HookPointNameUtil.hookOf(row.hookId, definition)?.name ?? null;
   if (row?.kind !== 'step') return null;
   const stepRow = ViewModeModel.phasesOf(definition).flatMap((phase) => phase.rows).find((candidate) => candidate.rowKey === row.stepKey);
   return stepRow?.name ?? null;

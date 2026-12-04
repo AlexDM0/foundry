@@ -12,10 +12,10 @@ import type {
   BoardPipelineRecordDefinitionDocument,
   BoardWhenItSaysNoDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardAgentEffort, BoardAgentModel }   from '../../../../@types/board/BoardVocabulary.ts';
-import { HOOK_POINTS_IN_RUN_ORDER, HookPointModel } from '../hooks/HookPointModel.ts';
-import type { DeliveredFile }                       from '../parts/DeliversField.tsx';
-import type { SaysNoChoice }                        from '../parts/WhenItSaysNo.tsx';
+import type { BoardAgentEffort, BoardAgentModel }      from '../../../../@types/board/BoardVocabulary.ts';
+import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil } from '../../../utils/HookPointNameUtil.ts';
+import type { DeliveredFile }                          from '../parts/DeliversField.tsx';
+import type { SaysNoChoice }                           from '../parts/WhenItSaysNo.tsx';
 
 /** Who does a hook's work; a hook done by User is drawn and not saved until approvals hold its lists. */
 export type HookWork = 'agent' | 'script' | 'you';
@@ -279,7 +279,7 @@ function listedFilesOf(
       continue;
     }
     const isOwn = item === hookPoint;
-    if (HookPointModel.hookPointIsDormant(item, definition) && !isOwn) continue;
+    if (HookPointNameUtil.hookPointIsDormant(item, definition) && !isOwn) continue;
     for (const hook of definition.hookPoints[item]) {
       if (hook.hookId === ownHookId) isPast = true;
       else add(hook);
