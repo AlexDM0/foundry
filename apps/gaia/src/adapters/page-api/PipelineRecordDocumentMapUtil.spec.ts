@@ -1,7 +1,7 @@
 /**
  * The pipeline record mapped out to the page's contract, on the recorded record: every value of the board's part, the versions, one version,
- * the draft and each command's result reaches its page field, a board with an open draft reads where that draft stands, the three answers
- * carry the page's contract version, and a refused edit's place keeps its row and field.
+ * the draft with a hook and each command's result reaches its page field, a board with an open draft reads where that draft stands, the
+ * three answers carry the page's contract version, and a refused edit's place keeps its row and field.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -69,14 +69,25 @@ describe('the pipeline record, out to the page', () => {
     expect(Object.fromEntries(pageLeavesOf(draftDocument.draft))).toEqual(Object.fromEntries(modelLeavesOf(draft)));
   });
 
+  test('carries every value of a draft that holds a hook, its hook point\'s list and the change naming its row among them', async () => {
+    const draftAnswer = await recordedPipelineDraftAnswerOf('pipeline-draft-hook-added');
+    const draft = readOf(INGESTION.draftOf(draftAnswer.status, draftAnswer.body));
+    const draftDocument = PipelineRecordDocumentMapUtil.draftAnswerOf(draft);
+
+    expect(draftDocument.draft).toMatchObject({ draft: { definition: { hookPoints: { 'after-the-build': [{ hookId: 'hook-1', workDoneBy: 'script' }] } } } });
+    expect(Object.fromEntries(pageLeavesOf(draftDocument.draft))).toEqual(Object.fromEntries(modelLeavesOf(draft)));
+  });
+
   test('carries every value of a command\'s draft or version', async () => {
-    for (const situation of ['pipeline-draft-edited', 'pipeline-draft-updated', 'pipeline-draft-discarded'] as const) {
+    for (const situation of ['pipeline-draft-edited', 'pipeline-draft-hook-added', 'pipeline-draft-updated', 'pipeline-draft-discarded'] as const) {
       const result = await commandResultOf(recordedPipelineCommandAnswerOf(situation));
       expect(Object.fromEntries(pageLeavesOf(PipelineRecordDocumentMapUtil.commandResultOut(result)))).toEqual(Object.fromEntries(modelLeavesOf(result)));
     }
   });
 
-  test('keeps a refused edit\'s row and field, and a field with no row', () => {
+  test('keeps a refused edit\'s row and field, a hook\'s by its id, and a field with no row', () => {
+    expect(PipelineRecordDocumentMapUtil.refusalPlaceOut({ row: { kind: 'hook', hookId: 'hook-2' }, field: 'codeAccess' }))
+      .toEqual({ row: { kind: 'hook', hookId: 'hook-2' }, field: 'codeAccess' });
     expect(PipelineRecordDocumentMapUtil.refusalPlaceOut({ row: { kind: 'prepare-step', prepareStepId: 'prepare-2' }, field: 'command' }))
       .toEqual({ row: { kind: 'prepare-step', prepareStepId: 'prepare-2' }, field: 'command' });
     expect(PipelineRecordDocumentMapUtil.refusalPlaceOut({ row: null, field: 'name' })).toEqual({ row: null, field: 'name' });

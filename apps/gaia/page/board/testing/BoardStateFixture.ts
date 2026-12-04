@@ -14,6 +14,7 @@ import type {
 } from '../../@types/board/BoardTicketDocuments.ts';
 import type { BoardTicketStatus } from '../../@types/board/BoardVocabulary.ts';
 import { exampleBoardAgent }      from './AgentFixture.ts';
+import { EXAMPLE_HOOK_RULES }     from './HookRulesFixture.ts';
 import { EXAMPLE_BOARD_LIMITS }   from './PageLimitsFixture.ts';
 
 export const FIXTURE_NOW = new Date('2026-10-29T12:00:00');
@@ -335,7 +336,7 @@ export function boardStateFixture(changes: Partial<BoardDocument> = {}): BoardDo
     questionHistory: [],
     ticketForecasts: [],
     pipeline:        {
-      record:         { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' } },
+      record:         { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, hookRules: EXAMPLE_HOOK_RULES },
       applied:        { readingVerdict: 'absent' },
       setup:          null,
       flow:           null,

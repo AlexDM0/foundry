@@ -123,6 +123,40 @@ const ONE_DRAFT_EDIT_SAMPLES: readonly DraftEditDocument[] = [
   { kind: 'remove-prepare-step', prepareStepId: 'prepare-2' },
   { kind: 'order-prepare-steps', prepareStepIds: ['prepare-1'] },
   { kind: 'set-ticket-artifact-storage', adapterId: 'files' },
+  {
+    kind:      'add-hook',
+    hookPoint: 'after-the-build',
+    hook:      {
+      name:         'Example security review',
+      workDoneBy:   'agent',
+      model:        'opus',
+      effort:       'high',
+      context:      [{ kind: 'delivered-file', fileName: 'summary.md' }, { kind: 'constitution' }],
+      codeAccess:   'worktree',
+      delivers:     [{ fileName: 'security-*.md', expects: { kind: 'at-least-one', atMost: 2 } }],
+      network:      { kind: 'does-not-reach' },
+      boundTurns:   20,
+      whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 3 },
+    },
+  },
+  {
+    kind:   'save-hook',
+    hookId: 'hook-2',
+    hook:   {
+      name:         'Example licence scan',
+      workDoneBy:   'script',
+      command:      'bun run licences',
+      reads:        [],
+      codeAccess:   'none',
+      delivers:     [],
+      network:      { kind: 'reaches', domains: ['registry.example.com'] },
+      boundMinutes: 1,
+      secrets:      ['EXAMPLE_REGISTRY_TOKEN'],
+      whenItSaysNo: { kind: 'halts-for-you' },
+    },
+  },
+  { kind: 'move-hook', hookId: 'hook-2', toHookPoint: 'after-the-merge' },
+  { kind: 'remove-hook', hookId: 'hook-1' },
 ];
 
 export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {

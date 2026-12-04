@@ -59,6 +59,16 @@ describe('a board command', () => {
 
     expect(mapped.kind === 'ticket-ready' ? mapped.ticketReferences : null).not.toBe(command.ticketReferences);
   });
+
+  test('a hook edit maps each hook field, a script hook\'s secrets copied, never shared', () => {
+    const command = BOARD_COMMAND_SAMPLES['pipeline-edit'];
+    const mapped = BoardCommandMappingUtil.controlCommandOf(command);
+    const sentHook = command.edits.find((edit) => edit.kind === 'save-hook');
+    const mappedHook = mapped.kind === 'pipeline-edit' ? mapped.edits.find((edit) => edit.kind === 'save-hook') : undefined;
+
+    expect<unknown>(mappedHook).toEqual(sentHook);
+    expect(mappedHook?.hook.workDoneBy === 'script' && sentHook?.hook.workDoneBy === 'script' && mappedHook.hook.secrets !== sentHook.hook.secrets).toBe(true);
+  });
 });
 
 describe('a typed draft edit', () => {

@@ -1,18 +1,23 @@
 /**
- * The shapes Gaia checks a forge's pipeline record with: the board's part, the versions, one version, the draft, a command's result and a
- * refused edit's place, each typed against the forge's contract, so a key the contract adds or drops is a compile error here. A document the
- * forge answers as a union of reading verdicts is checked by the shape of the verdict it names.
+ * The shapes Gaia checks a forge's pipeline record with: the board's part with the rules of a new hook, the versions, one version with its
+ * hooks, the draft, a command's result and a refused edit's place, each typed against the forge's contract, so a key the contract adds or
+ * drops is a compile error here. A document the forge answers as a union of reading verdicts is checked by the shape of the verdict it names.
  */
 import type {
+  AgentHookDocument,
   AgentStepDocument,
   AirlockMergeStepDocument,
   ApprovalStepDocument,
   BoardPipelineRecordDocument,
+  ContextEntryDocument,
   DeliversEntryDocument,
   DeliversExpectationDocument,
   DraftChangeDocument,
   GateDefinitionDocument,
   GateStepDocument,
+  HookPointListsDocument,
+  HookPointOffersDocument,
+  HookRulesDocument,
   NetworkReachDocument,
   PipelineDraftDocument,
   PipelineDraftReadingDocument,
@@ -27,8 +32,10 @@ import type {
   PrepareStepDefinitionDocument,
   ReReviewStepDocument,
   RowReferenceDocument,
+  ScriptHookDocument,
   SwitchableApprovalStepDocument,
   UnreadablePipelineRecordDocument,
+  WhenItSaysNoDocument,
 } from 'forge-contracts/PipelineRecordDocuments';
 
 import type { DocumentShape, FieldRule, ShapeOf }                   from '../../../lib/json-value/DocumentShapeUtil.ts';
@@ -99,6 +106,69 @@ const PREPARE_STEP_DEFINITION_SHAPE = {
   network:       NETWORK_REACH_RULE,
 } as const satisfies ShapeOf<PrepareStepDefinitionDocument>;
 
+type ContextEntryOf<Kind extends ContextEntryDocument['kind']> = Extract<ContextEntryDocument, { kind: Kind }>;
+
+const CONTEXT_ENTRY_RULE: FieldRule = {
+  anyShapeOf: [
+    { kind: { oneOf: ['delivered-file'] }, fileName: 'text' } as const satisfies ShapeOf<ContextEntryOf<'delivered-file'>>,
+    { kind: { oneOf: ['constitution'] } } as const satisfies ShapeOf<ContextEntryOf<'constitution'>>,
+  ],
+};
+
+type WhenItSaysNoOf<Kind extends WhenItSaysNoDocument['kind']> = Extract<WhenItSaysNoDocument, { kind: Kind }>;
+
+const WHEN_IT_SAYS_NO_RULE: FieldRule = {
+  anyShapeOf: [
+    { kind: { oneOf: ['never-blocks', 'halts-for-you'] } } as const satisfies ShapeOf<WhenItSaysNoOf<'never-blocks' | 'halts-for-you'>>,
+    { kind: { oneOf: ['returns-the-work'] }, atMostTimes: 'whole-number' } as const satisfies ShapeOf<WhenItSaysNoOf<'returns-the-work'>>,
+  ],
+};
+
+const AGENT_HOOK_FIELDS_SHAPE = {
+  name:         'text',
+  workDoneBy:   { oneOf: ['agent'] },
+  model:        vocabularyRule('agentModel'),
+  effort:       vocabularyRule('agentEffort'),
+  context:      { eachOf: CONTEXT_ENTRY_RULE },
+  codeAccess:   vocabularyRule('agentHookCodeAccess'),
+  delivers:     { listOf: DELIVERS_ENTRY_SHAPE },
+  network:      NETWORK_REACH_RULE,
+  boundTurns:   'whole-number',
+  whenItSaysNo: WHEN_IT_SAYS_NO_RULE,
+} as const satisfies ShapeOf<Omit<AgentHookDocument, 'hookId'>>;
+
+const SCRIPT_HOOK_FIELDS_SHAPE = {
+  name:         'text',
+  workDoneBy:   { oneOf: ['script'] },
+  command:      'text',
+  reads:        { eachOf: CONTEXT_ENTRY_RULE },
+  codeAccess:   vocabularyRule('scriptHookCodeAccess'),
+  delivers:     { listOf: DELIVERS_ENTRY_SHAPE },
+  network:      NETWORK_REACH_RULE,
+  boundMinutes: 'whole-number',
+  secrets:      'text-list',
+  whenItSaysNo: WHEN_IT_SAYS_NO_RULE,
+} as const satisfies ShapeOf<Omit<ScriptHookDocument, 'hookId'>>;
+
+const HOOK_RULE: FieldRule = {
+  anyShapeOf: [
+    { ...AGENT_HOOK_FIELDS_SHAPE, hookId: 'text' } as const satisfies ShapeOf<AgentHookDocument>,
+    { ...SCRIPT_HOOK_FIELDS_SHAPE, hookId: 'text' } as const satisfies ShapeOf<ScriptHookDocument>,
+  ],
+};
+
+const HOOK_LIST_RULE: FieldRule = { eachOf: HOOK_RULE };
+
+const HOOK_POINTS_SHAPE = {
+  'after-the-spec-or-ticket-step': HOOK_LIST_RULE,
+  'after-the-plan':                HOOK_LIST_RULE,
+  'after-the-ticket':              HOOK_LIST_RULE,
+  'after-the-build':               HOOK_LIST_RULE,
+  'after-the-review':              HOOK_LIST_RULE,
+  'after-approve-the-code':        HOOK_LIST_RULE,
+  'after-the-merge':               HOOK_LIST_RULE,
+} as const satisfies ShapeOf<HookPointListsDocument>;
+
 type BuildPhaseDocument = PipelineRecordDefinitionDocument['buildPhase'];
 
 const DEFINITION_SHAPE = {
@@ -129,6 +199,7 @@ const DEFINITION_SHAPE = {
       airlockMerge: { object: AIRLOCK_MERGE_STEP_SHAPE },
     } as const satisfies ShapeOf<PipelineRecordDefinitionDocument['mergePhase']>,
   },
+  hookPoints:            { object: HOOK_POINTS_SHAPE },
   gates:                 { listOf: GATE_DEFINITION_SHAPE },
   prepareSteps:          { listOf: PREPARE_STEP_DEFINITION_SHAPE },
   ticketArtifactStorage: { object: { adapterId: 'text' } as const satisfies ShapeOf<PipelineRecordDefinitionDocument['ticketArtifactStorage']> },
@@ -150,6 +221,7 @@ type RowReferenceOf<Kind extends RowReferenceDocument['kind']> = Extract<RowRefe
 const ROW_REFERENCE_RULE: FieldRule = {
   anyShapeOf: [
     { kind: { oneOf: ['step'] }, stepKey: vocabularyRule('stepKey') } as const satisfies ShapeOf<RowReferenceOf<'step'>>,
+    { kind: { oneOf: ['hook'] }, hookId: 'text' } as const satisfies ShapeOf<RowReferenceOf<'hook'>>,
     { kind: { oneOf: ['gate'] }, gateId: 'text' } as const satisfies ShapeOf<RowReferenceOf<'gate'>>,
     { kind: { oneOf: ['prepare-step'] }, prepareStepId: 'text' } as const satisfies ShapeOf<RowReferenceOf<'prepare-step'>>,
     { kind: { oneOf: ['phase'] }, phase: vocabularyRule('phaseWithASwitch') } as const satisfies ShapeOf<RowReferenceOf<'phase'>>,
@@ -220,6 +292,35 @@ export const PIPELINE_DRAFT_READING_SHAPES = {
   malformed: MALFORMED_SHAPE,
 } as const satisfies Record<PipelineDraftReadingDocument['readingVerdict'], DocumentShape>;
 
+const HOOK_POINT_OFFERS_SHAPE = {
+  readsTheCode:   'boolean',
+  changesTheCode: 'boolean',
+  returnsTheWork: 'boolean',
+  haltsForYou:    'boolean',
+} as const satisfies ShapeOf<HookPointOffersDocument>;
+
+const HOOK_POINT_OFFERS_RULE: FieldRule = { object: HOOK_POINT_OFFERS_SHAPE };
+
+const { name: _agentHookName, ...NEW_AGENT_HOOK_SHAPE } = AGENT_HOOK_FIELDS_SHAPE;
+const { name: _scriptHookName, ...NEW_SCRIPT_HOOK_SHAPE } = SCRIPT_HOOK_FIELDS_SHAPE;
+
+const HOOK_RULES_SHAPE = {
+  newAgentHook:      { object: NEW_AGENT_HOOK_SHAPE },
+  newScriptHook:     { object: NEW_SCRIPT_HOOK_SHAPE },
+  returnCount:       'whole-number',
+  offersAtHookPoint: {
+    object: {
+      'after-the-spec-or-ticket-step': HOOK_POINT_OFFERS_RULE,
+      'after-the-plan':                HOOK_POINT_OFFERS_RULE,
+      'after-the-ticket':              HOOK_POINT_OFFERS_RULE,
+      'after-the-build':               HOOK_POINT_OFFERS_RULE,
+      'after-the-review':              HOOK_POINT_OFFERS_RULE,
+      'after-approve-the-code':        HOOK_POINT_OFFERS_RULE,
+      'after-the-merge':               HOOK_POINT_OFFERS_RULE,
+    } as const satisfies ShapeOf<HookRulesDocument['offersAtHookPoint']>,
+  },
+} as const satisfies ShapeOf<HookRulesDocument>;
+
 /** The board document's `pipelineRecord`. */
 export const BOARD_PIPELINE_RECORD_SHAPE = {
   appliedVersion: {
@@ -238,6 +339,7 @@ export const BOARD_PIPELINE_RECORD_SHAPE = {
       MALFORMED_SHAPE,
     ],
   },
+  hookRules: { object: HOOK_RULES_SHAPE },
 } as const satisfies ShapeOf<BoardPipelineRecordDocument>;
 
 /** A refusal's `fields.place` of an edit of the draft. */

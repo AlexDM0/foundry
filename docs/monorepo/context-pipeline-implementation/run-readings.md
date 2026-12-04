@@ -1362,3 +1362,27 @@ here: the package, the question, the options, the reading built, and why.
   Built: the second: the Bouncer admits it, the run's end judges the hook's Delivers (`Board.hookRunShortfallOf`), and
   the domain's hand-over row is 4.D's (`lines/4-C-to-4-D.md` item 12). Why: the row reads 4.A's hook of the ticket's
   version and 4.D's `ArtifactStepUtil.ts`, which 4.C cannot reach.
+
+## 4.F
+
+- **What a hook dialog needs from forge.** Options: Gaia copies forge's hook rules; Gaia asks `pipeline-edit-check` for
+  every choice; forge serves them. Built: the board's `pipelineRecord.hookRules`: a new agent and script hook's fields
+  but the name (from `PipelineDefinitionUtil.newHookFieldsOf`), the count a new "Returns the work" starts at, and per hook
+  point whether a new hook there may read the code, change it, return the work and halt for User, each judged by
+  `HookRulesUtil.placementProblemOf` on a new agent hook with that one choice. Why: `lines/4-A-to-4-F.md` items 4 and 5
+  ask for the defaults beside `newHookFieldsOf`; two of the four rules are written inline in `placementProblemOf`, so a
+  probe of forge's own check keeps one reference of each rule, and a later change of a rule reaches Gaia unchanged.
+- **The registry entry of an addition with no endpoint.** Options: a compatibility-path entry per addition; none. Built:
+  none; `ForgeCompatibilityRegistry.spec.ts` claims that 6.2 adds no endpoint, so a client built for 6.1 calls each at
+  the version 6.2 serves. Why: the registry holds endpoints and compatibility paths only (the contracts' README), and
+  the hooks only add keys and command kinds to documents the registry's endpoints already serve.
+- **Closed value lists under a minor.** Built: forge 6.2 and Gaia 4.10, minors, though the hook point names, a hook's
+  kinds of work, code access and "When it says no" are closed lists a client checks. Why: as 6.1 argued in
+  `hephaestus-api.md`, forge 6 is not released.
+- **A refused edit of a hook id the draft does not hold.** Built: `names-no-hook` is placed at the row of the id it
+  names, with no field, as `unknown-gate-identifier` is. Why: the dialog of that hook is the one that sent it.
+- **A secret sent to an agent hook through Gaia.** Options: Gaia refuses the body; Gaia passes it on for forge to refuse
+  as malformed; Gaia leaves it behind. Built: left behind; the page types hold none. Why: Gaia's shape check passes over
+  a key it does not name everywhere, and forge never sees the secret.
+- **The page's contract versions.** Built: `gaiaBoard`, `gaiaPipelineRecord` and `gaiaBoardCommand` stay at 5, 1 and 4.
+  Why: the keys only add, and the page and the server that reads it ship together, as 2.G added `delivers`.

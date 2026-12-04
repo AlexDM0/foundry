@@ -1,6 +1,6 @@
 /**
  * The pipeline record as forge serves it from forge 6.0: its definition, the applied versions, the one draft with its count of changes, and
- * the typed edits a command sends to that draft. Values only: a view words every step key, kind and channel.
+ * the typed edits a command sends to that draft; from forge 6.2 each hook point's hooks. Values only: a view words every key, kind and channel.
  */
 import type { AgentEffort, AgentModel } from '../constants/BoardVocabulary.ts';
 
@@ -12,6 +12,19 @@ export type CodeApproverDocument = 'you-approve-the-code' | 'airlock-only';
 export type GateIdDocument = `gate-${number}`;
 
 export type PrepareStepIdDocument = `prepare-${number}`;
+
+/** Issued by forge and never given to a second hook; it names the hook's instructions, so a rename keeps them. From forge 6.2. */
+export type HookIdDocument = `hook-${number}`;
+
+/** The seven places between the pipeline's rows where hooks run, in run order. From forge 6.2. */
+export type HookPointNameDocument =
+  | 'after-the-spec-or-ticket-step'
+  | 'after-the-plan'
+  | 'after-the-ticket'
+  | 'after-the-build'
+  | 'after-the-review'
+  | 'after-approve-the-code'
+  | 'after-the-merge';
 
 /** Each step of forge by a key no rename moves. */
 export type StepKeyDocument =
@@ -130,6 +143,57 @@ export interface PrepareStepDefinitionDocument {
   readonly network:       NetworkReachDocument;
 }
 
+/** One entry of an agent hook's Context or a script hook's Reads: a file an earlier row delivers, by the exact text of its entry. */
+export type ContextEntryDocument =
+  | { readonly kind: 'delivered-file'; readonly fileName: string }
+  | { readonly kind: 'constitution' };
+
+/** What a hook gets of the code: none, a snapshot of the commit handed over, or, for an agent hook, the ticket's worktree. */
+export type AgentHookCodeAccessDocument = 'none' | 'snapshot' | 'worktree';
+
+export type ScriptHookCodeAccessDocument = Exclude<AgentHookCodeAccessDocument, 'worktree'>;
+
+/** What a hook's no does; a hook that returns the work does so at most its own count. */
+export type WhenItSaysNoDocument =
+  | { readonly kind: 'never-blocks' }
+  | { readonly kind: 'returns-the-work'; readonly atMostTimes: number }
+  | { readonly kind: 'halts-for-you' };
+
+/** Its instructions are the board's document `forge/agents/<hookId>.md` on the main line; no secret ever reaches it. */
+export interface AgentHookDocument {
+  readonly hookId:       HookIdDocument;
+  readonly name:         string;
+  readonly workDoneBy:   'agent';
+  readonly model:        AgentModel;
+  readonly effort:       AgentEffort;
+  readonly context:      readonly ContextEntryDocument[];
+  readonly codeAccess:   AgentHookCodeAccessDocument;
+  readonly delivers:     readonly DeliversEntryDocument[];
+  readonly network:      NetworkReachDocument;
+  readonly boundTurns:   number;
+  readonly whenItSaysNo: WhenItSaysNoDocument;
+}
+
+/** Its program comes from the main line or the machine; a secret is the name of a machine variable, never its value. */
+export interface ScriptHookDocument {
+  readonly hookId:       HookIdDocument;
+  readonly name:         string;
+  readonly workDoneBy:   'script';
+  readonly command:      string;
+  readonly reads:        readonly ContextEntryDocument[];
+  readonly codeAccess:   ScriptHookCodeAccessDocument;
+  readonly delivers:     readonly DeliversEntryDocument[];
+  readonly network:      NetworkReachDocument;
+  readonly boundMinutes: number;
+  readonly secrets:      readonly string[];
+  readonly whenItSaysNo: WhenItSaysNoDocument;
+}
+
+export type HookDocument = AgentHookDocument | ScriptHookDocument;
+
+/** Each hook point's hooks in the order they run; a hook point whose step or phase is off keeps its list. */
+export type HookPointListsDocument = { readonly [HookPoint in HookPointNameDocument]: readonly HookDocument[] };
+
 /** Where a ticket's artifacts are stored: an installed storage by its id; a ticket keeps the one of the version it was filed under. */
 export interface TicketArtifactStorageChoiceDocument {
   readonly adapterId: string;
@@ -141,6 +205,8 @@ export interface PipelineRecordDefinitionDocument {
   readonly buildPhase:            BuildPhaseDocument;
   readonly reviewPhase:           ReviewPhaseDocument;
   readonly mergePhase:            MergePhaseDocument;
+  /** From forge 6.2. */
+  readonly hookPoints:            HookPointListsDocument;
   readonly gates:                 readonly GateDefinitionDocument[];
   /** In run order. */
   readonly prepareSteps:          readonly PrepareStepDefinitionDocument[];
@@ -191,14 +257,16 @@ export type PhaseWithASwitchDocument = 'ticket' | 'review' | 'merge';
 
 export type RowReferenceDocument =
   | { readonly kind: 'step'; readonly stepKey: StepKeyDocument }
+  /** From forge 6.2. */
+  | { readonly kind: 'hook'; readonly hookId: HookIdDocument }
   | { readonly kind: 'gate'; readonly gateId: GateIdDocument }
   | { readonly kind: 'prepare-step'; readonly prepareStepId: PrepareStepIdDocument }
   | { readonly kind: 'phase'; readonly phase: PhaseWithASwitchDocument };
 
 /**
- * Where a refused edit of the draft falls, served as `fields.place` of the refusal: the row a client shows it at and the field under that
- * row (a Delivers entry as `delivers[<n>]`), or `null` for each that no one row or field names. From forge 6.1 the storage of the tickets'
- * files, which no row holds, is the field `ticketArtifactStorage` with no row. A refusal of no edit of the draft carries no place.
+ * Where a refused edit of the draft falls, served as `fields.place`: the row a client shows it at and the field under that row (an entry
+ * of a list as `delivers[<n>]`), or `null` for each that none names. From forge 6.1 the tickets' storage is the field
+ * `ticketArtifactStorage` with no row; from forge 6.2 a hook's refusal is at its row by its id. A refusal of no edit carries no place.
  */
 export type PipelineDraftRefusalPlaceDocument = {
   readonly row:   RowReferenceDocument | null;
@@ -249,7 +317,24 @@ export interface PipelineDraftSummaryDocument {
   readonly differs:           boolean;
 }
 
-/** The board document's part: the applied version with its definition, and where the draft stands. */
+/** What forge's rules let a hook do at one hook point, judged on a new hook there, so a dialog offers no choice forge refuses. */
+export interface HookPointOffersDocument {
+  readonly readsTheCode:   boolean;
+  /** "May change the code", for an agent hook. */
+  readonly changesTheCode: boolean;
+  readonly returnsTheWork: boolean;
+  readonly haltsForYou:    boolean;
+}
+
+/** A new hook's fields as its dialog starts them, the count a new "Returns the work" starts at, and what each hook point offers. From forge 6.2. */
+export interface HookRulesDocument {
+  readonly newAgentHook:      Omit<AgentHookFieldsDocument, 'name'>;
+  readonly newScriptHook:     Omit<ScriptHookFieldsDocument, 'name'>;
+  readonly returnCount:       number;
+  readonly offersAtHookPoint: { readonly [HookPoint in HookPointNameDocument]: HookPointOffersDocument };
+}
+
+/** The board document's part: the applied version with its definition, where the draft stands, and the rules of a new hook. */
 export interface BoardPipelineRecordDocument {
   readonly appliedVersion:
     | { readonly readingVerdict: 'absent' }
@@ -259,11 +344,20 @@ export interface BoardPipelineRecordDocument {
     | { readonly readingVerdict: 'absent' }
     | { readonly readingVerdict: 'readable'; readonly draft: PipelineDraftSummaryDocument }
     | UnreadablePipelineRecordDocument;
+  /** From forge 6.2. */
+  readonly hookRules: HookRulesDocument;
 }
 
 export type GateFieldsDocument = Omit<GateDefinitionDocument, 'gateId' | 'forgeOnly'>;
 
 export type PrepareStepFieldsDocument = Omit<PrepareStepDefinitionDocument, 'prepareStepId'>;
+
+export type AgentHookFieldsDocument = Omit<AgentHookDocument, 'hookId'>;
+
+export type ScriptHookFieldsDocument = Omit<ScriptHookDocument, 'hookId'>;
+
+/** A hook's fields as its dialog shows them: the whole hook but the id forge issues. Saved, the work may pass from agent to script. */
+export type HookFieldsDocument = AgentHookFieldsDocument | ScriptHookFieldsDocument;
 
 /** One edit of the draft, a closed shape carrying whole values; a command's edits count as one change. */
 export type DraftEditDocument =
@@ -304,7 +398,15 @@ export type DraftEditDocument =
   /** Every prepare step's id in the new order. */
   | { readonly kind: 'order-prepare-steps'; readonly prepareStepIds: readonly PrepareStepIdDocument[] }
   /** "Stored in", from forge 6.1: tickets filed after the version that holds it use it; a ticket already filed keeps its own. */
-  | { readonly kind: 'set-ticket-artifact-storage'; readonly adapterId: string };
+  | { readonly kind: 'set-ticket-artifact-storage'; readonly adapterId: string }
+  /** From forge 6.2: a new hook, appended to the hook point's list under the next id forge issues. */
+  | { readonly kind: 'add-hook'; readonly hookPoint: HookPointNameDocument; readonly hook: HookFieldsDocument }
+  /** The whole hook; its kind of work may change. */
+  | { readonly kind: 'save-hook'; readonly hookId: HookIdDocument; readonly hook: HookFieldsDocument }
+  /** Placed last at the hook point, a dormant one or its own too. */
+  | { readonly kind: 'move-hook'; readonly hookId: HookIdDocument; readonly toHookPoint: HookPointNameDocument }
+  /** Its instructions stay under `forge/agents/`. */
+  | { readonly kind: 'remove-hook'; readonly hookId: HookIdDocument };
 
 /** The commands of the one draft and its versions, from forge 6.0. */
 export type ForgePipelineRecordCommand =

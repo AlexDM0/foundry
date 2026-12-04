@@ -127,7 +127,10 @@ ticket's artifacts: the routes `forgeTicketArtifacts`, `forgeTicketArtifactFile`
 `set-ticket-artifact-storage` and a `save-agent-step`'s `delivers`, and what waits on User's kind `ticket-held`. That kind gains a value
 in the fleet's closed list of attention kinds, which would raise `fleet`; it stays 12, since its one reader is Gaia's own page, which
 the same Gaia serves: a page of Gaia 4.8 or older that stays open across the update shows a held ticket's entry without its kind's word
-until it is loaded again, and its text, forge's `metaText`, as sent.
+until it is loaded again, and its text, forge's `metaText`, as sent. Gaia 4.10 reads forge 6.2 and only adds the record's hooks: each
+hook point's hooks in a definition, a change's hook rows, the draft edits `add-hook`, `save-hook`, `move-hook` and `remove-hook`, a
+refused edit's place at a hook's row, and the board's `pipeline.record.hookRules`, a new hook's fields and what each hook point offers;
+no route and no page contract version changes.
 
 ## Versioned contracts
 
@@ -164,7 +167,7 @@ version, major.minor.
 
 The forge's requirements are in `docs/forge-requirements.md`: forge 1.0 meets V1 to V6, V8 and V9. Every fixture of a forge contract is recorded from a forge
 that serves it (`bun run record <name>`), and `bun run verify` fails on a forge recording stamped `authored`. From this repository's
-forge 6.1: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
+forge 6.2: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
 new board's Assistant is off, launched on the agent the board offers, which starts a setup record left at its billing step, since a forge with
 no agent chosen launches no job; `hephaestus-fetch-board`, Example Storefront's board as the relay reads it:
 the board document (with a draft ticket and a committed one; a pipeline applied with one gate
@@ -182,8 +185,8 @@ test setting `FORGE_VERSIONS_ANSWER`, and a forge from before system versions, s
 `hephaestus-fetch-pipeline-versions`, Example Catalogue's versions, none before one is applied and three after a `gate` verb, an edit and
 Update through the API and a rollback through the API; `hephaestus-fetch-pipeline-version`, the version a `gate` verb applied with its gate
 and the prepare step before it, and a number no version file holds; `hephaestus-fetch-pipeline-draft`, its draft, none, opened by an edit
-through the API with the board after it, an edit checked, an edit refused at a gate's row with its place, Update, Discard, a rollback
-refused beside a draft with changes and one that discards it;
+through the API with the board after it, an edit checked, an edit refused at a gate's row with its place, a script hook added after the
+build and one refused at its row, Update, Discard, a rollback refused beside a draft with changes and one that discards it;
 `hephaestus-fetch-ticket-artifacts`, Example Atelier's installed storages before and after its first version is applied, a filed ticket's
 artifacts (its own document not delivered yet and the `meta.json` forge keeps), that document asked for as bytes and refused, an unknown
 ticket, the document then handed over twice by hand (listed delivered with its versions and deliverer, its bytes served now and at the

@@ -1,14 +1,22 @@
 /**
- * The pipeline record mapped into the contract: a definition, the applied versions, the one draft with its count of changes, the board
- * document's part of them and a draft command's result. A record forge cannot read maps to its verdict, a malformed one with its sentence.
+ * The pipeline record mapped into the contract: a definition with its hooks, the applied versions, the one draft with its count of changes,
+ * the board document's part of them with the rules of a new hook, and a draft command's result. A record forge cannot read maps to its
+ * verdict, a malformed one with its sentence.
  */
 import type {
+  AgentHookFieldsDocument,
   AgentStepDocument,
   BoardPipelineRecordDocument,
+  ContextEntryDocument,
   DeliversEntryDocument,
   DraftChangeDocument,
   GateDefinitionDocument,
   GateStepDocument,
+  HookDocument,
+  HookFieldsDocument,
+  HookPointListsDocument,
+  HookPointOffersDocument,
+  HookRulesDocument,
   NetworkReachDocument,
   PipelineDraftDocument,
   PipelineDraftReadingDocument,
@@ -21,22 +29,30 @@ import type {
   PipelineVersionSummaryDocument,
   PrepareStepDefinitionDocument,
   RowReferenceDocument,
-  UnreadablePipelineRecordDocument
+  ScriptHookFieldsDocument,
+  UnreadablePipelineRecordDocument,
+  WhenItSaysNoDocument
 } from 'forge-contracts/PipelineRecordDocuments';
 
+import type { HookPointName } from '../../../domain/tracker-model/@types/HookPoint.ts';
 import type {
+  AgentHook,
   AgentStep,
+  ContextEntry,
   DeliversEntry,
   DraftChange,
-  DraftEditKind,
   GateDefinition,
   GateStep,
+  Hook,
+  HookPointLists,
   NetworkReach,
   PipelineDefinition,
   PipelineDraftRecord,
   PipelineVersionRecord,
   PrepareStep,
-  RowReference
+  RowReference,
+  ScriptHook,
+  WhenItSaysNo
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineDraftSummaryFacts, PipelineRecordFacts, UnreadablePipelineRecordFacts } from '../../../domain/tracker-model/@types/PipelineFacts.ts';
 import type {
@@ -45,7 +61,11 @@ import type {
   PipelineVersionsReading,
   UnreadablePipelineRecordReading
 } from '../../../domain/tracker-model/@types/PipelineRecordReadings.ts';
-import { PipelineProblemWording } from '../../pipeline/PipelineProblemWording.ts';
+import { DEFAULT_HOOK_RETURN_COUNT } from '../../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { HookPointStateUtil }        from '../../../domain/tracker-model/utils/HookPointStateUtil.ts';
+import { HookRulesUtil }             from '../../../domain/tracker-model/utils/HookRulesUtil.ts';
+import { PipelineDefinitionUtil }    from '../../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { PipelineProblemWording }    from '../../pipeline/PipelineProblemWording.ts';
 
 /** Whether a draft differs from its base, which only the Board can judge. */
 export type DraftDiffersOf = (draft: Readonly<PipelineDraftRecord>) => boolean;
@@ -93,6 +113,52 @@ function prepareStepOf(prepareStep: Readonly<PrepareStep>): PrepareStepDefinitio
   };
 }
 
+function contextEntryOf(entry: Readonly<ContextEntry>): ContextEntryDocument {
+  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
+function whenItSaysNoOf(whenItSaysNo: Readonly<WhenItSaysNo>): WhenItSaysNoDocument {
+  return whenItSaysNo.kind === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: whenItSaysNo.atMostTimes } : { kind: whenItSaysNo.kind };
+}
+
+function agentHookFieldsOf(hook: Readonly<Omit<AgentHook, 'hookId'>>): AgentHookFieldsDocument {
+  return {
+    name:         hook.name,
+    workDoneBy:   'agent',
+    model:        hook.model,
+    effort:       hook.effort,
+    context:      hook.context.map(contextEntryOf),
+    codeAccess:   hook.codeAccess,
+    delivers:     hook.delivers.map(deliversEntryOf),
+    network:      networkOf(hook.network),
+    boundTurns:   hook.boundTurns,
+    whenItSaysNo: whenItSaysNoOf(hook.whenItSaysNo),
+  };
+}
+
+function scriptHookFieldsOf(hook: Readonly<Omit<ScriptHook, 'hookId'>>): ScriptHookFieldsDocument {
+  return {
+    name:         hook.name,
+    workDoneBy:   'script',
+    command:      hook.command,
+    reads:        hook.reads.map(contextEntryOf),
+    codeAccess:   hook.codeAccess,
+    delivers:     hook.delivers.map(deliversEntryOf),
+    network:      networkOf(hook.network),
+    boundMinutes: hook.boundMinutes,
+    secrets:      [...hook.secrets],
+    whenItSaysNo: whenItSaysNoOf(hook.whenItSaysNo),
+  };
+}
+
+function hookOf(hook: Readonly<Hook>): HookDocument {
+  return hook.workDoneBy === 'agent' ? { hookId: hook.hookId, ...agentHookFieldsOf(hook) } : { hookId: hook.hookId, ...scriptHookFieldsOf(hook) };
+}
+
+function hookPointsOf(hookPoints: Readonly<HookPointLists>): HookPointListsDocument {
+  return HookPointStateUtil.byHookPoint((hookPoint) => hookPoints[hookPoint].map(hookOf));
+}
+
 function definitionOf(definition: Readonly<PipelineDefinition>): PipelineRecordDefinitionDocument {
   const {
     ticketPhase, buildPhase, reviewPhase, mergePhase
@@ -122,6 +188,7 @@ function definitionOf(definition: Readonly<PipelineDefinition>): PipelineRecordD
         reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines,
       },
     },
+    hookPoints:            hookPointsOf(definition.hookPoints),
     gates:                 definition.gates.map(gateOf),
     prepareSteps:          definition.prepareSteps.map(prepareStepOf),
     ticketArtifactStorage: { adapterId: definition.ticketArtifactStorage.adapterId },
@@ -167,19 +234,12 @@ function versionsOf(reading: PipelineVersionsReading): PipelineVersionsDocument 
   }
 }
 
-/** The contract serves no hook yet, so a change's hook rows and hook edits are left out of it. */
-function rowsOf(rows: readonly RowReference[]): RowReferenceDocument[] {
-  return rows.flatMap((row) => (row.kind === 'hook' ? [] : [rowOf(row)]));
-}
-
-function editKindIsServed(editKind: DraftEditKind): editKind is DraftChangeDocument['editKinds'][number] {
-  return editKind !== 'add-hook' && editKind !== 'save-hook' && editKind !== 'move-hook' && editKind !== 'remove-hook';
-}
-
-function rowOf(row: Readonly<Exclude<RowReference, { kind: 'hook' }>>): RowReferenceDocument {
+function rowOf(row: Readonly<RowReference>): RowReferenceDocument {
   switch (row.kind) {
     case 'step':
       return { kind: 'step', stepKey: row.stepKey };
+    case 'hook':
+      return { kind: 'hook', hookId: row.hookId };
     case 'gate':
       return { kind: 'gate', gateId: row.gateId };
     case 'prepare-step':
@@ -194,8 +254,8 @@ function changeOf(change: Readonly<DraftChange>): DraftChangeDocument {
     changeNumber: change.changeNumber,
     by:           change.by,
     through:      change.through,
-    editKinds:    change.editKinds.filter(editKindIsServed),
-    rows:         rowsOf(change.rows),
+    editKinds:    [...change.editKinds],
+    rows:         change.rows.map(rowOf),
     at:           change.at,
   };
 }
@@ -235,6 +295,45 @@ function draftSummaryDocumentOf(summary: Readonly<PipelineDraftSummaryFacts>): P
   };
 }
 
+/** A new hook's fields with no name, as the dialog starts them. */
+function unnamedOf<Fields extends HookFieldsDocument>(fields: Fields): Omit<Fields, 'name'> {
+  const { name: _named, ...unnamed } = fields;
+  return unnamed;
+}
+
+/** A new agent hook as forge starts one, with no name: it allows every hook point, so a probe changes one choice at a time. */
+function newAgentHookOf(): Omit<AgentHook, 'hookId'> {
+  return PipelineDefinitionUtil.newHookFieldsOf('agent', '') as Omit<AgentHook, 'hookId'>;
+}
+
+function newScriptHookOf(): Omit<ScriptHook, 'hookId'> {
+  return PipelineDefinitionUtil.newHookFieldsOf('script', '') as Omit<ScriptHook, 'hookId'>;
+}
+
+/** Whether forge's own placement rules let a new agent hook with this one choice stand at the hook point. */
+function placementIsAllowed(hookPoint: HookPointName, choice: Partial<Pick<AgentHook, 'codeAccess' | 'whenItSaysNo'>>): boolean {
+  const probe: AgentHook = { ...newAgentHookOf(), ...choice, hookId: 'hook-1' };
+  return HookRulesUtil.placementProblemOf(probe, hookPoint, 'hook') === null;
+}
+
+function offersAtOf(hookPoint: HookPointName): HookPointOffersDocument {
+  return {
+    readsTheCode:   placementIsAllowed(hookPoint, { codeAccess: 'snapshot' }),
+    changesTheCode: placementIsAllowed(hookPoint, { codeAccess: 'worktree' }),
+    returnsTheWork: placementIsAllowed(hookPoint, { whenItSaysNo: { kind: 'returns-the-work', atMostTimes: DEFAULT_HOOK_RETURN_COUNT } }),
+    haltsForYou:    placementIsAllowed(hookPoint, { whenItSaysNo: { kind: 'halts-for-you' } }),
+  };
+}
+
+function hookRulesOf(): HookRulesDocument {
+  return {
+    newAgentHook:      unnamedOf(agentHookFieldsOf(newAgentHookOf())),
+    newScriptHook:     unnamedOf(scriptHookFieldsOf(newScriptHookOf())),
+    returnCount:       DEFAULT_HOOK_RETURN_COUNT,
+    offersAtHookPoint: HookPointStateUtil.byHookPoint(offersAtOf),
+  };
+}
+
 function boardPipelineRecordOf(record: PipelineRecordFacts): BoardPipelineRecordDocument {
   const { appliedVersion, draft } = record;
   return {
@@ -244,6 +343,7 @@ function boardPipelineRecordOf(record: PipelineRecordFacts): BoardPipelineRecord
     draft: draft.verdict === 'readable'
       ? { readingVerdict: 'readable', draft: draftSummaryDocumentOf(draft.summary) }
       : draft.verdict === 'absent' ? { readingVerdict: 'absent' } : unreadableOf(draft),
+    hookRules: hookRulesOf(),
   };
 }
 
@@ -268,6 +368,7 @@ export const PipelineRecordMappingUtil = Object.freeze({
   definitionOf,
   deliversEntryOf,
   draftReadingOf,
+  hookRulesOf,
   versionOf,
   versionReadingOf,
   versionsOf,
