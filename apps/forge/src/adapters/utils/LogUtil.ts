@@ -3,7 +3,8 @@
  * the page through `identifiedEntryOf`, which also carries every task and ticket id the record concerns, so a detail panel never reads ids
  * out of the sentence.
  */
-import type { IncidentDefaultCause } from '../../domain/tracker-model/@types/Incident.ts';
+import type { BringUpAbandonCause, CodeReviewStart } from '../../domain/tracker-model/@types/CodeApproval.ts';
+import type { IncidentDefaultCause }                 from '../../domain/tracker-model/@types/Incident.ts';
 import type {
   JobStopMode,
   PipelineStepEnding,
@@ -150,6 +151,15 @@ function sentenceOf(record: LogRecordContent): string {
       return record.fields.outcome === 'merged'
         ? `Ticket #${record.ticketId} updated: ${record.fields.target} merged into its branch`
         : `Ticket #${record.ticketId} not updated: ${record.fields.target} conflicts with its branch, so its reviewer takes it back`;
+    case 'code-review-started':
+      return `Ticket #${record.ticketId}: review ${record.fields.review} of the code started ${CODE_REVIEW_START_WORDS[record.fields.how]} at ${record.fields.commit}`;
+    case 'code-bring-up-asked':
+      return `Ticket #${record.ticketId}: its branch at ${record.fields.branchCommit} is to be brought up to date with ${record.fields.mainLineCommit} before review `
+        + `${record.fields.review} of the code`;
+    case 'code-bring-up-abandoned':
+      return codeBringUpAbandonedTextOf(record.ticketId, record.fields);
+    case 'code-asked-again':
+      return codeAskedAgainTextOf(record.ticketId, record.fields);
     case 'ticket-reopened':
     case 'ticket-started':
     case 'ticket-finished':
@@ -550,6 +560,34 @@ function decisionAnsweredTextOf(decisionId: string, answer: Readonly<Record<stri
 function mergeStartedTextOf(jobId: string, started: LogRecordFieldsOf<'merge-started'>): string {
   const conflicts = started.predictedConflictFiles.length === 0 ? 'predicted clean' : `predicted to conflict in ${started.predictedConflictFiles.join(', ')}`;
   return `Job ${jobId} took the ${started.target} Airlock at ${started.target} ${started.targetTip}, branch ${started.branchTip}, ${conflicts}`;
+}
+
+/** How a review of the code started, as a phrase after "started". */
+const CODE_REVIEW_START_WORDS: Readonly<Record<CodeReviewStart, string>> = {
+  'up-to-date':         'on a branch up to date',
+  'as-it-is':           'on the branch as it is',
+  'brought-up-to-date': 'on the branch brought up to date',
+  'bring-up-abandoned': 'on the branch as it was before its bring-up',
+};
+
+const BRING_UP_ABANDON_CAUSE_WORDS: Readonly<Record<BringUpAbandonCause, string>> = {
+  'red-past-its-count':      'a gate stayed red past its count',
+  'cannot-resolve':          'its agent could not resolve the merge',
+  'review-as-it-was-before': 'User chose to review it as it was before',
+  'stopped-by-user':         'User stopped it',
+};
+
+function codeBringUpAbandonedTextOf(ticketId: string, abandoned: LogRecordFieldsOf<'code-bring-up-abandoned'>): string {
+  const dropped = abandoned.droppedPaths.length === 0 ? '' : `; dropped ${abandoned.droppedPaths.join(', ')}`;
+  return `Ticket #${ticketId}: bring-up ${abandoned.jobId} abandoned, ${BRING_UP_ABANDON_CAUSE_WORDS[abandoned.because]}; the branch goes back from `
+    + `${abandoned.leftAt} to ${abandoned.resetTo}, ${abandoned.commitsTakenOff} commits taken off and kept${dropped}`;
+}
+
+function codeAskedAgainTextOf(ticketId: string, asked: LogRecordFieldsOf<'code-asked-again'>): string {
+  const why = asked.because === 'agent-change-at-the-merge'
+    ? `an agent changed ${asked.changedLines === undefined ? 'lines git cannot count' : `${asked.changedLines} lines`} at the merge`
+    : `the branch moved after the sign-off of ${asked.signedCommit}`;
+  return `Ticket #${ticketId}: the code at ${asked.putBeforeUser} is asked again as review ${asked.review}, since ${why}`;
 }
 
 function jobLaunchedTextOf(jobId: string, launch: LogRecordFieldsOf<'job-launched'>): string {

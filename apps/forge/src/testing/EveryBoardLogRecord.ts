@@ -210,6 +210,57 @@ function everyTrackRecordOf(at: string): LogRecord[] {
   return records.filter((record, i) => TRACK_RECORD_KINDS.includes(record.kind) && records.findIndex((earlier) => earlier.kind === record.kind) === i);
 }
 
+/** The records of a ticket at Approve the code, each built as it is stored: one review started, a bring-up asked and abandoned, an ask again. */
+function everyCodeApprovalRecordOf(at: string): LogRecord[] {
+  return [
+    {
+      at,
+      kind:     'code-review-started',
+      ticketId: '001',
+      fields:   {
+        review: 1, commit: 'a1b2c3d', how: 'as-it-is', commitsBehind: 2
+      },
+    },
+    {
+      at,
+      kind:     'code-bring-up-asked',
+      ticketId: '001',
+      fields:   {
+        review: 1, branchCommit: 'a1b2c3d', commitsBehind: 2, mainLineCommit: 'b2c3d4e'
+      },
+    },
+    {
+      at,
+      kind:     'code-bring-up-abandoned',
+      ticketId: '001',
+      fields:   {
+        review:          1,
+        jobId:           'J7',
+        because:         'cannot-resolve',
+        resetTo:         'a1b2c3d',
+        leftAt:          'c3d4e5f',
+        commitsTakenOff: 1,
+        droppedPaths:    [],
+      },
+    },
+    {
+      at,
+      kind:     'code-asked-again',
+      ticketId: '001',
+      fields:   {
+        review:         2,
+        because:        'agent-change-at-the-merge',
+        signedCommit:   'a1b2c3d',
+        putBeforeUser:  'd4e5f6a',
+        mergeCommit:    'c3d4e5f',
+        changedLines:   240,
+        thresholdLines: 200,
+        jobId:          'J8',
+      },
+    },
+  ];
+}
+
 export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   const { board, records } = boardFixture({
     tickets: [
@@ -416,6 +467,7 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   records.push(...everyTicketRecordHoldOf(at));
   records.push(...everyHookPointRecordOf(at));
   records.push(...everyTrackRecordOf(at));
+  records.push(...everyCodeApprovalRecordOf(at));
   board.clearTracker({ ticketsSurvive: true }, at);
   return records;
 }

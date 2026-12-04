@@ -32,6 +32,7 @@ export const JOB_KINDS = [
   'effect-reading',
   'agent-hook',
   'script-hook',
+  'bring-up',
 ] as const satisfies readonly JobKind[];
 
 /** Kinds a `log.jsonl` from before tracks holds: read, never launched, never reopened. */
@@ -91,6 +92,8 @@ export const JOB_OUTCOMES = [
   'said-yes',
   'said-no',
   'could-not-run',
+  'brought-up-to-date',
+  'bring-up-abandoned',
 ] as const satisfies readonly JobOutcome[];
 
 /** Outcomes a `log.jsonl` from before tracks holds: read, never written. */

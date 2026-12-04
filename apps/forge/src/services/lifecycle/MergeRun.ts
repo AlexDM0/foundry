@@ -158,9 +158,9 @@ function reReviewVerdictOf(worktreePath: string, resolutionCommit: string, repor
   return acceptanceItems.length === 0 ? { verdict: 'holds' } : { verdict: 'claims-refused', acceptanceItems };
 }
 
-/** The lines the merge commit at HEAD changed against git's automatic merge of its parents; `null` when git cannot tell. */
-function resolutionLinesOf(worktreePath: string): number | null {
-  const reading = readMergeResolutionDiff(worktreePath, 'HEAD');
+/** The lines the merge commit, HEAD unless named, changed against git's automatic merge of its parents; `null` when git cannot tell. */
+function resolutionLinesOf(worktreePath: string, mergeCommit = 'HEAD'): number | null {
+  const reading = readMergeResolutionDiff(worktreePath, mergeCommit);
   if (reading.verdict !== 'read') return null;
   return reading.diffText.split('\n').filter((line) => CHANGED_LINE.test(line) && !DIFF_FILE_HEADER.test(line)).length;
 }
