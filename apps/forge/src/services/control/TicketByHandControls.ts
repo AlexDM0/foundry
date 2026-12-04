@@ -1,6 +1,7 @@
 /** The by-hand ticket kinds: the settings and moves User sets on a ticket outside a job, as the `ticket` verbs did in place. */
 import type { AgentAssignment, ReviewBarStarted } from '../../domain/tracker-model/@types/BoardChanges.ts';
 import type { Ticket, TicketStatus }              from '../../domain/tracker-model/@types/Ticket.ts';
+import type { HookPointClearing }                 from '../../domain/tracker-model/HookPointMoves.ts';
 import { Playbook }                               from '../../domain/tracker-model/Playbook.ts';
 import type { ControlCommandOf as CommandOf }     from '../../shared/@types/ControlCommand.ts';
 import type { BoardTransaction }                  from '../tracker/BoardTransaction.ts';
@@ -35,17 +36,34 @@ function rereview(command: CommandOf<'ticket-rereview'>, change: BoardTransactio
 
 type TicketMoveCommand = CommandOf<'ticket-reopen'> | CommandOf<'ticket-status-set'>;
 
+/**
+ * A move by hand back out of the flow: the hook point the ticket waits at is cleared first, with its record; a reopened ticket then enters
+ * the hook point after the ticket, as every commit does.
+ */
 function moveTicket(command: TicketMoveCommand, targetStatus: TicketStatus, checksLegality: boolean, change: BoardTransaction) {
   const {
     branch, commit, reason, tokens
   } = command;
-  return change.board.moveTicket(ticketIdOfReference(change, command.ticketReference), targetStatus, {
+  const ticketId = ticketIdOfReference(change, command.ticketReference);
+  const reopens  = command.kind === 'ticket-reopen';
+  const clearing: HookPointClearing = reopens ? { how: 'reopened' } : { how: 'set-by-hand', status: targetStatus, ...(reason === undefined ? {} : { reason }) };
+  const cleared  = change.board.clearHookPoint(ticketId, clearing, change.at).logged;
+  const moved    = change.board.moveTicket(ticketId, targetStatus, {
     checksLegality,
     ...(branch === undefined ? {} : { branch }),
     ...(commit === undefined ? {} : { commit }),
     ...(reason === undefined ? {} : { reason }),
     ...(tokens === undefined ? {} : { tokens }),
   }, change.at);
+  const entered = reopens ? change.board.enterHookPoint(ticketId, { hookPoint: 'after-the-ticket', entry: 'reopened', handedOver: null }, change.at).logged : [];
+  return { ...moved, logged: [...cleared, ...moved.logged, ...entered] };
+}
+
+function unreadyTicket(command: CommandOf<'ticket-unready'>, change: BoardTransaction) {
+  const ticketId  = ticketIdOfReference(change, command.ticketReference);
+  const cleared   = change.board.clearHookPoint(ticketId, { how: 'unreadied' }, change.at).logged;
+  const unreadied = change.board.unreadyTicket(ticketId, change.at);
+  return { ...unreadied, logged: [...cleared, ...unreadied.logged] };
 }
 
 export const TICKET_BY_HAND_CONTROLS = {
@@ -64,8 +82,5 @@ export const TICKET_BY_HAND_CONTROLS = {
   'ticket-rereview':   rereview,
   'ticket-reopen':     (command: CommandOf<'ticket-reopen'>, change: BoardTransaction) => moveTicket(command, 'committed', true, change),
   'ticket-status-set': (command: CommandOf<'ticket-status-set'>, change: BoardTransaction) => moveTicket(command, command.status, false, change),
-  'ticket-unready':    (command: CommandOf<'ticket-unready'>, change: BoardTransaction) => change.board.unreadyTicket(
-    ticketIdOfReference(change, command.ticketReference),
-    change.at,
-  ),
+  'ticket-unready':    unreadyTicket,
 } as const;

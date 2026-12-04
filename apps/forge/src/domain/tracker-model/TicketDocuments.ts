@@ -28,11 +28,13 @@ import type { Ticket }                                     from './@types/Ticket
 import type { ArtifactDeliverer }                          from './@types/TicketRecord.ts';
 import type { BoardRecords }                               from './BoardRecords.ts';
 import { BoardRefusal }                                    from './BoardRefusal.ts';
+import type { HookPointMoves }                             from './HookPointMoves.ts';
 import type { TicketArtifactMoves }                        from './TicketArtifactMoves.ts';
 import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }          from './constants/Statuses.ts';
 import { AppliedPipelineUtil }                             from './utils/AppliedPipelineUtil.ts';
 import { DocumentLineMergeUtil }                           from './utils/DocumentLineMergeUtil.ts';
 import { EditedDocumentUtil }                              from './utils/EditedDocumentUtil.ts';
+import { HookPointStateUtil }                              from './utils/HookPointStateUtil.ts';
 import { LineDiffUtil }                                    from './utils/LineDiffUtil.ts';
 import type { LineHunk }                                   from './utils/LineDiffUtil.ts';
 import type { BodyGapsOf }                                 from './utils/TicketDocumentReadinessUtil.ts';
@@ -59,7 +61,7 @@ export interface DocumentMoveJudges {
 }
 
 /** Readies a draft ticket whose documents are both approved, through the Board's one way to `committed`. */
-export type ReadyDraftTicket = (ticketId: string, judges: DocumentMoveJudges, at: string) => readonly LogRecord[];
+export type ReadyDraftTicket = (ticketId: string, bodyGapsOf: BodyGapsOf, at: string) => readonly LogRecord[];
 
 export interface DocumentMoved {
   logged: readonly LogRecord[];
@@ -148,6 +150,7 @@ export class TicketDocuments {
     private readonly records: BoardRecords,
     private readonly artifactMoves: TicketArtifactMoves,
     private readonly readyDraftTicket: ReadyDraftTicket,
+    private readonly hookPointMoves: HookPointMoves,
   ) {}
 
   /** `null` for a ticket with no documents opened, or whose step names no file for that document. */
@@ -413,7 +416,8 @@ export class TicketDocuments {
 
   /**
    * The agent calls its head ready: with review on User approves it next, with it off the pipeline approves it here, a still open proposal
-   * applying first. A spec without numbered Acceptance is refused, and so is a held ticket, whose record cannot be judged.
+   * applying first. A spec without numbered Acceptance is refused, and so is a held ticket, whose record cannot be judged. A head not yet
+   * approved enters the document's hook point, and the pipeline's approval is that hook point's exit.
    */
   markReady(ticketId: string, document: TicketDocumentKind, judges: DocumentMoveJudges, at: string): DocumentMoved {
     const inHand     = this.editableDocumentOf(ticketId, document);
@@ -427,8 +431,16 @@ export class TicketDocuments {
     const wasApproved = this.standingOfInHand(inHand) === 'approved';
     inHand.document.session.readyAtNumber = head.number;
     this.records.markArtifactSessionChanged(ticketId);
-    if (reviewIsOn || wasApproved) return { logged: settled.logged };
-    return { logged: [...settled.logged, ...this.approveHead(inHand, 'pipeline', judges, at).logged] };
+    if (wasApproved) return { logged: settled.logged };
+    const entered = this.hookPointMoves.enterHookPoint(ticketId, {
+      hookPoint: HookPointStateUtil.hookPointOfDocument(document), entry: 'document-ready', handedOver: null, bodyGapsOf: judges.bodyGapsOf
+    }, at);
+    return { logged: [...settled.logged, ...entered.logged] };
+  }
+
+  /** The exit of a ready document's hook point with its review off: the pipeline approves the head the agent called ready. */
+  approveHeadByThePipeline(ticketId: string, document: TicketDocumentKind, bodyGapsOf: BodyGapsOf, at: string): readonly LogRecord[] {
+    return this.approveHead(this.editableDocumentOf(ticketId, document), 'pipeline', bodyGapsOf, at).logged;
   }
 
   /** Each proposal still open applies in the order it came, as the agent's; `allApplied` is false once one conflicted. */
@@ -450,6 +462,9 @@ export class TicketDocuments {
   approve(ticketId: string, document: TicketDocumentKind, versionNumber: number, judges: DocumentMoveJudges, at: string): DocumentSettingChanged {
     const inHand = this.editableDocumentOf(ticketId, document);
     if (!inHand.document.reviewIsOn) throw new BoardRefusal({ reason: 'document-review-is-off', ticketId, document });
+    if (this.hookPointMoves.hookPointOfTicket(ticketId)?.hookPoint === HookPointStateUtil.hookPointOfDocument(document)) {
+      this.hookPointMoves.refuseAtAHookPoint(ticketId, 'approve-document');
+    }
     const head = TicketDocumentVersionUtil.headOf(inHand.document);
     if (head?.number !== versionNumber) {
       throw new BoardRefusal({
@@ -457,11 +472,11 @@ export class TicketDocuments {
       });
     }
     this.refuseASpecWithoutNumberedAcceptance(inHand, head.contentHash, judges);
-    return this.approveHead(inHand, 'person', judges, at);
+    return this.approveHead(inHand, 'person', judges.bodyGapsOf, at);
   }
 
   /** A person's approval is a sign-off entry of the head; the pipeline's is the agent's ready, already in the session. */
-  private approveHead(inHand: DocumentInHand, by: DocumentApprover, judges: DocumentMoveJudges, at: string): DocumentSettingChanged {
+  private approveHead(inHand: DocumentInHand, by: DocumentApprover, bodyGapsOf: BodyGapsOf, at: string): DocumentSettingChanged {
     const { ticket, documents, document } = inHand;
     const head = TicketDocumentVersionUtil.headOf(document);
     if (head === null) return { changed: false, logged: [] };
@@ -482,14 +497,14 @@ export class TicketDocuments {
         document: document.kind, number: head.number, by, ...(onSpecNumber === undefined ? {} : { onSpecNumber })
       }
     }, at);
-    return { changed: true, logged: [approved, ...this.readyWhenBothApproved(inHand, judges, at)] };
+    return { changed: true, logged: [approved, ...this.readyWhenBothApproved(inHand, bodyGapsOf, at)] };
   }
 
-  private readyWhenBothApproved(inHand: DocumentInHand, judges: DocumentMoveJudges, at: string): readonly LogRecord[] {
+  private readyWhenBothApproved(inHand: DocumentInHand, bodyGapsOf: BodyGapsOf, at: string): readonly LogRecord[] {
     if (inHand.ticket.frontmatter.status !== 'draft') return [];
     const standings = TicketDocumentStandingUtil.standingsOf(inHand.documents);
     if (!TICKET_DOCUMENT_KINDS.every((kind) => standings[kind] === 'approved')) return [];
-    return this.readyDraftTicket(inHand.ticket.frontmatter.id, judges, at);
+    return this.readyDraftTicket(inHand.ticket.frontmatter.id, bodyGapsOf, at);
   }
 
   private standingOfInHand(inHand: DocumentInHand): DocumentStanding {

@@ -65,9 +65,15 @@ export class TicketForecasts {
     const standingById    = this.records.dependencyStandingById();
     return forecastTickets.map((ticket) => ({
       ticketId:   ticket.id,
-      ...this.stepsOf(ticket, ticket.line, reading),
+      ...this.stepsAtAHookPointOf(ticket, this.stepsOf(ticket, ticket.line, reading)),
       dependents: dependentsOf(ticket.id, tickets, standingById),
     }));
+  }
+
+  /** A waiting ticket's first step is its hook point: the Playbook's first step for it is its leave, whatever follows. */
+  private stepsAtAHookPointOf(ticket: Readonly<TicketFrontmatter>, forecast: ForecastSteps): ForecastSteps {
+    if (ticket.hookPoint === undefined) return forecast;
+    return { steps: [{ kind: 'at-hook-point', hookPoint: ticket.hookPoint.hookPoint }, ...forecast.steps], currentStepIndex: null };
   }
 
   private stepsOf(ticket: Readonly<TicketFrontmatter>, line: TicketLine, reading: ForecastReading): ForecastSteps {

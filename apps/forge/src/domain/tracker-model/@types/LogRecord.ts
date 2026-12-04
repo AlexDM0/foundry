@@ -11,6 +11,7 @@ import type {
 import type { DecisionAnswer, DecisionKind }                     from './Decision.ts';
 import type { GatePhase }                                        from './GatePhase.ts';
 import type { GateProfileRunEnding }                             from './GateProfile.ts';
+import type { HookPointEntry, HookPointLeaving, HookPointName }  from './HookPoint.ts';
 import type { IncidentDefaultCause, IncidentKind, IncidentMove } from './Incident.ts';
 import type {
   GateOutcome,
@@ -119,6 +120,9 @@ interface ValueOfFieldShape {
   'flint-brain-ended-reason': FlintBrainEndedReason;
   'customs-checks':           readonly string[];
   'made-from':                MadeFrom;
+  'hook-point':               HookPointName;
+  'hook-point-entry':         HookPointEntry;
+  'hook-point-leaving':       HookPointLeaving;
   'track-kind':               TrackKind;
   'optional-track-kind':      TrackKind;
   'track-merge-kind':         TrackMergeKind;

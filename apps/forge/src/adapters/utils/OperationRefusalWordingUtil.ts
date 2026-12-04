@@ -37,6 +37,7 @@ import { MainConstitutionProblemWording }                    from '../pipeline/M
 import { PipelineProblemWording }                            from '../pipeline/PipelineProblemWording.ts';
 import { PipelineSetupProblemWording }                       from '../pipeline/PipelineSetupProblemWording.ts';
 import { ProgressFileProblemWording }                        from '../progress/ProgressFileProblemWording.ts';
+import { HookPointPhraseUtil }                               from './HookPointPhraseUtil.ts';
 import { StatusWordingUtil }                                 from './StatusWordingUtil.ts';
 import { TicketPhraseUtil }                                  from './TicketPhraseUtil.ts';
 
@@ -705,6 +706,9 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'merge-accept-of-a-ticket-not-waiting':
       return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)} and does not wait for merge: only a ticket `
         + `in review whose review passed on a green tree, with no job on it, does. ${NOTHING_WAS_WRITTEN}`;
+    case 'ticket-at-a-hook-point':
+      return `Ticket #${detail.ticketId} waits at its hook point ${HookPointPhraseUtil.hookPointTextOf(detail.hookPoint)}, so `
+        + `${HookPointPhraseUtil.guardedMoveTextOf(detail.move)}: it moves on once its hooks have passed. ${NOTHING_WAS_WRITTEN}`;
     case 'merge-update-of-a-ticket-not-waiting':
       return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)} and does not wait for merge, so its branch `
         + `was not updated. ${NOTHING_WAS_WRITTEN}`;

@@ -153,11 +153,12 @@ export class AirlockClaims {
     return this.mergeQueueMarks.greenIsCurrent(ticketId, branchTreeOf(ticketId), this.mergeQueueMarks.greenPhaseOf(ticketId));
   }
 
-  /** In review on the target, with no hold, no job and no decision that keeps it out of its slot. */
+  /** In review on the target, with no hold, no job, no decision that keeps it out of its slot, and not waiting at a hook point. */
   private queuedOrAwaitingTicketsOf(target: string, targetOf: MergeTargetOf): Ticket[] {
     const decisions = this.records.progress.decisions ?? [];
     return this.records.ticketRecords
       .filter((ticket) => ticket.frontmatter.status === 'in-review' && ticket.frontmatter.hold === undefined && targetOf(this.records.lineOfTicket(ticket)) === target)
+      .filter(({ frontmatter }) => frontmatter.hookPoint === undefined)
       .filter(({ frontmatter }) => !decisions.some((decision) => SLOT_HOLDING_DECISION_KINDS.includes(decision.kind) && decision.ticketIds.includes(frontmatter.id)))
       .filter(({ frontmatter }) => !this.jobRules.jobs().some((job) => job.ticketIds.includes(frontmatter.id)));
   }

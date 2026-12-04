@@ -29,6 +29,7 @@ import type { TrackerProgress }        from '../domain/tracker-model/@types/Trac
 import { Board }                       from '../domain/tracker-model/Board.ts';
 import type { BoardRefusalDetail }     from '../domain/tracker-model/BoardRefusal.ts';
 import { refusalIsBoardRefusal }       from '../domain/tracker-model/BoardRefusal.ts';
+import type { HookPointHooks }         from '../domain/tracker-model/HookPointMoves.ts';
 import { createLogger }                from '../domain/tracker-model/Logger.ts';
 import { PipelineDefinitionUtil }      from '../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { pipelineRecordsOf }           from './PipelineRecordsOfPipeline.ts';
@@ -101,6 +102,7 @@ export function boardFixture(contents: {
   ticketDocuments?:              readonly TicketDocumentsFixture[];
   unreadableArtifactSessionIds?: readonly string[];
   ticketRecordReadings?:         ReadonlyMap<string, TicketRecordReading>;
+  hookPointHooks?:               HookPointHooks;
 } = {}): BoardFixture {
   const tasks      = contents.tasks ?? [];
   const tickets    = contents.tickets ?? [];
@@ -127,6 +129,7 @@ export function boardFixture(contents: {
     ...(contents.constitutionSources === undefined ? {} : { constitutionSources: contents.constitutionSources }),
     artifactSessionRecords: (contents.ticketDocuments ?? []).map((fixture) => fixture.sessionRecord),
     ...(contents.unreadableArtifactSessionIds === undefined ? {} : { unreadableArtifactSessionIds: contents.unreadableArtifactSessionIds }),
+    ...(contents.hookPointHooks === undefined ? {} : { hookPointHooks: contents.hookPointHooks }),
     ticketRecordReadings:   new Map([
       ...(contents.ticketDocuments ?? []).map((fixture) => [fixture.sessionRecord.ticketNumber, fixture.ticketRecordReading] as const),
       ...(contents.ticketRecordReadings ?? new Map<string, TicketRecordReading>()),

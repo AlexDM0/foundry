@@ -59,6 +59,18 @@ function everyTicketDocumentRecordOf(at: string): LogRecord[] {
   ];
 }
 
+/** A draft that waits at the hook point after its ticket step, with the one hook a spec's list gives it there, and a status set by hand. */
+function everyHookPointRecordOf(at: string): LogRecord[] {
+  const { board, records } = boardFixture({
+    tickets:        [ticketFixture({ id: '006', status: 'draft' })],
+    pipeline:       PipelineUtil.minimalPipelineOf(),
+    hookPointHooks: { hooksAtHookPointOf: () => ['hook-1'], hooksPassedOf: () => [] },
+  });
+  board.submitDraftTickets(['006'], () => [], at);
+  board.clearHookPoint('006', { how: 'set-by-hand', status: 'abandoned', reason: 'Example reason' }, at);
+  return records.filter((record) => record.kind === 'hook-point-entered' || record.kind === 'hook-point-left');
+}
+
 /**
  * A ticket's hold by its record and its release, built as they are stored: a pass logs them only as its record's reading changes, which a
  * fixture's Board does not; `Board.ticketArtifacts.spec.ts` holds the pass that logs the hold.
@@ -387,6 +399,7 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   logEveryGateProfileRecordKind(board, at);
   records.push(...everyTicketDocumentRecordOf(at));
   records.push(...everyTicketRecordHoldOf(at));
+  records.push(...everyHookPointRecordOf(at));
   records.push(...everyTrackRecordOf(at));
   board.clearTracker({ ticketsSurvive: true }, at);
   return records;

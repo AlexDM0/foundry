@@ -124,6 +124,9 @@ const COPY_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, (value: unknown) => u
   'optional-track-kind':      sameValue,
   'track-merge-kind':         sameValue,
   'track-kind-pending-cause': sameValue,
+  'hook-point':               sameValue,
+  'hook-point-entry':         sameValue,
+  'hook-point-leaving':       sameValue,
 };
 
 const OPTIONAL_FIELD_SHAPES: readonly LogFieldShape[] = [

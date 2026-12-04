@@ -20,17 +20,21 @@ import type {
   TicketFrontmatter,
   TicketStatus
 } from './@types/Ticket.ts';
-import type { BoardRecords }                 from './BoardRecords.ts';
-import { BoardRefusal }                      from './BoardRefusal.ts';
-import type { ReviewBars, ReviewBarsClosed } from './ReviewBars.ts';
-import type { TicketDependencies }           from './TicketDependencies.ts';
-import type { Tracks }                       from './Tracks.ts';
-import { FIRST_REPEAT_REVIEW_ROUND }         from './constants/ReviewRounds.ts';
-import { TICKET_STATUSES_USER_READIES }      from './constants/Statuses.ts';
-import { TicketDocumentReadinessUtil }       from './utils/TicketDocumentReadinessUtil.ts';
-import { TicketMoveUtil }                    from './utils/TicketMoveUtil.ts';
+import type { BoardRecords }                            from './BoardRecords.ts';
+import { BoardRefusal }                                 from './BoardRefusal.ts';
+import type { HookPointArrival, HookPointMoves }        from './HookPointMoves.ts';
+import type { ReviewBars, ReviewBarsClosed }            from './ReviewBars.ts';
+import type { TicketDependencies }                      from './TicketDependencies.ts';
+import type { Tracks }                                  from './Tracks.ts';
+import { FIRST_REPEAT_REVIEW_ROUND }                    from './constants/ReviewRounds.ts';
+import { TICKET_STATUSES_USER_READIES }                 from './constants/Statuses.ts';
+import { type BodyGapsOf, TicketDocumentReadinessUtil } from './utils/TicketDocumentReadinessUtil.ts';
+import { TicketMoveUtil }                               from './utils/TicketMoveUtil.ts';
 
 type TicketMoveFields = Pick<TicketMoveRequest, 'branch' | 'commit' | 'reason' | 'byHand'>;
+
+/** The statuses a move into checks the hook point for: each is a later step, which a waiting ticket reaches only by its exit. */
+const STATUSES_PAST_A_HOOK_POINT: readonly TicketStatus[] = ['ready-for-review', 'committed', 'in-progress', 'in-review', 'reviewed', 'delivered'];
 
 export class TicketMoves {
   constructor(
@@ -38,6 +42,7 @@ export class TicketMoves {
     private readonly reviewBars: ReviewBars,
     private readonly dependencies: TicketDependencies,
     private readonly tracks: Tracks,
+    private readonly hookPointMoves: HookPointMoves,
   ) {}
 
   /** Judged against the tickets already on the board, before the new one joins, so a ticket naming its own id names no ticket. */
@@ -64,6 +69,7 @@ export class TicketMoves {
   moveTicket(ticketId: string, requestedStatus: TicketStatus, request: TicketMoveRequest, at: string): TicketMoved {
     const ticket     = this.records.requireTicket(ticketId);
     const { status } = ticket.frontmatter;
+    if (STATUSES_PAST_A_HOOK_POINT.includes(requestedStatus)) this.hookPointMoves.refuseAtAHookPoint(ticketId, 'move-status');
     const move       = TicketMoveUtil.moveVerdictOf(ticketId, status, requestedStatus, request.checksLegality);
     if (move.verdict === 'refused') throw new BoardRefusal(move.refusal);
     const { targetStatus } = move;
@@ -90,6 +96,7 @@ export class TicketMoves {
     const ticket          = this.records.requireTicket(ticketId);
     const { frontmatter } = ticket;
     if (frontmatter.status !== 'in-review') throw new BoardRefusal({ reason: 'rereview-outside-review', ticketId, status: frontmatter.status });
+    this.hookPointMoves.refuseAtAHookPoint(ticketId, 'move-status');
 
     frontmatter.updated = at;
     const task          = this.records.ensureTaskForTicket(ticket, at);
@@ -130,6 +137,7 @@ export class TicketMoves {
     readiableStatuses: readonly TicketStatus[] = ['draft'],
   ): TicketsReadied {
     const readiedTickets = [...new Set(ticketIds)].map((ticketId) => this.records.requireTicket(ticketId));
+    for (const ticket of readiedTickets) this.hookPointMoves.refuseAtAHookPoint(ticket.frontmatter.id, 'move-status');
     const notADraft      = readiedTickets.find((ticket) => !readiableStatuses.includes(ticket.frontmatter.status));
     if (notADraft !== undefined) {
       throw new BoardRefusal({ reason: 'ready-of-a-ticket-not-in-draft', ticketId: notADraft.frontmatter.id, status: notADraft.frontmatter.status });
@@ -147,9 +155,42 @@ export class TicketMoves {
       frontmatter.updated     = at;
       this.records.ensureTaskForTicket(ticket, at);
       this.records.markChanged(ticket);
-      return [...realised, this.records.logger.log({ kind: 'ticket-committed', ticketId: frontmatter.id, fields: {} }, at)];
+      const committed = this.records.logger.log({ kind: 'ticket-committed', ticketId: frontmatter.id, fields: {} }, at);
+      const entered   = this.hookPointMoves.enterHookPoint(frontmatter.id, { hookPoint: 'after-the-ticket', entry: 'committed', handedOver: null }, at).logged;
+      return [...realised, committed, ...entered];
     });
     return { logged, tickets: readiedTickets };
+  }
+
+  /**
+   * User's own `ticket ready`, judged whole as `readyDraftTickets` judges it: a draft of the single ticket route enters the hook point after
+   * its ticket step, its commit the exit; any other ticket is committed at once.
+   */
+  readyTicketsOfUser(ticketIds: readonly string[], readinessGapsOf: BodyGapsOf, at: string): TicketsReadied {
+    const readiedTickets = [...new Set(ticketIds)].map((ticketId) => this.records.requireTicket(ticketId));
+    for (const ticket of readiedTickets) this.hookPointMoves.refuseAtAHookPoint(ticket.frontmatter.id, 'move-status');
+    const notReadiable = readiedTickets.find((ticket) => !this.userReadyIsOpenTo(ticket));
+    if (notReadiable !== undefined) {
+      throw new BoardRefusal({ reason: 'ready-of-a-ticket-not-in-draft', ticketId: notReadiable.frontmatter.id, status: notReadiable.frontmatter.status });
+    }
+    const incompleteTickets = readiedTickets.flatMap((ticket) => {
+      const gaps = this.readinessGapsOfTicket(ticket, readinessGapsOf);
+      return gaps.length === 0 ? [] : [{ ticketId: ticket.frontmatter.id, gaps }];
+    });
+    if (incompleteTickets.length > 0) throw new BoardRefusal({ reason: 'incomplete-tickets', incompleteTickets });
+    const logged = readiedTickets.flatMap((ticket) => {
+      const ticketId = ticket.frontmatter.id;
+      if (!this.entersTheTicketStepHookPoint(ticket)) return this.readyDraftTickets([ticketId], readinessGapsOf, at, TICKET_STATUSES_USER_READIES).logged;
+      return this.hookPointMoves.enterHookPoint(ticketId, {
+        hookPoint: 'after-the-spec-or-ticket-step', entry: 'readied-by-user', handedOver: null, bodyGapsOf: readinessGapsOf
+      }, at).logged;
+    });
+    return { logged, tickets: readiedTickets };
+  }
+
+  /** A draft of the single ticket route ends its ticket step at its filing's close; on the other route its documents enter those hook points. */
+  entersTheTicketStepHookPoint(ticket: Readonly<Ticket>): boolean {
+    return ticket.frontmatter.status === 'draft' && this.records.ticketPhaseOf(ticket.frontmatter.id).route === 'single-ticket';
   }
 
   /**
@@ -163,6 +204,7 @@ export class TicketMoves {
     at: string,
   ): DraftsSubmitted {
     const namedTickets = [...new Set(ticketIds)].map((ticketId) => this.records.requireTicket(ticketId));
+    for (const ticket of namedTickets) this.hookPointMoves.refuseAtAHookPoint(ticket.frontmatter.id, 'move-status');
     const notADraft    = namedTickets.find((ticket) => ticket.frontmatter.status !== 'draft');
     if (notADraft !== undefined) {
       throw new BoardRefusal({ reason: 'ready-of-a-ticket-not-in-draft', ticketId: notADraft.frontmatter.id, status: notADraft.frontmatter.status });
@@ -173,10 +215,21 @@ export class TicketMoves {
     });
     const completeTickets = namedTickets.filter((ticket) => !incompleteTickets.some((incomplete) => incomplete.ticketId === ticket.frontmatter.id));
     const reviewedTickets = completeTickets.filter((ticket) => this.records.ticketReviewIsOn(ticket.frontmatter.id));
-    const committedIds    = completeTickets.filter((ticket) => !reviewedTickets.includes(ticket)).map((ticket) => ticket.frontmatter.id);
-    const readied         = committedIds.length === 0 ? { logged: [], tickets: [] } : this.readyDraftTickets(committedIds, readinessGapsOf, at);
-    const submitted       = reviewedTickets.map((ticket) => this.putBeforeReview(ticket, at));
-    return { logged: [...readied.logged, ...submitted], tickets: [...readied.tickets, ...reviewedTickets], incompleteTickets };
+    const committedTickets = completeTickets.filter((ticket) => !reviewedTickets.includes(ticket));
+    // The commits go first, as they always have: the log keeps one order for a close however many tickets it names.
+    const logged = [...committedTickets, ...reviewedTickets].flatMap((ticket) => this.submitCompleteDraft(ticket, readinessGapsOf, at));
+    return { logged, tickets: [...committedTickets, ...reviewedTickets], incompleteTickets };
+  }
+
+  /** A complete draft enters the hook point after its ticket step, whose exit commits it or puts it before User's review. */
+  private submitCompleteDraft(ticket: Ticket, readinessGapsOf: BodyGapsOf, at: string): readonly LogRecord[] {
+    const ticketId = ticket.frontmatter.id;
+    if (this.entersTheTicketStepHookPoint(ticket)) {
+      return this.hookPointMoves.enterHookPoint(ticketId, {
+        hookPoint: 'after-the-spec-or-ticket-step', entry: 'submitted', handedOver: null, bodyGapsOf: readinessGapsOf
+      }, at).logged;
+    }
+    return this.records.ticketReviewIsOn(ticketId) ? [this.putBeforeReview(ticket, at)] : this.readyDraftTickets([ticketId], readinessGapsOf, at).logged;
   }
 
   /**
@@ -200,6 +253,7 @@ export class TicketMoves {
    */
   putBeforeReview(ticket: Ticket, at: string): LogRecord {
     const { frontmatter } = ticket;
+    this.hookPointMoves.refuseAtAHookPoint(frontmatter.id, 'move-status');
     frontmatter.status    = 'ready-for-review';
     frontmatter.updated   = at;
     this.records.markChanged(ticket);
@@ -217,6 +271,7 @@ export class TicketMoves {
     if (unreleasable !== undefined) {
       throw new Error(`Ticket #${unreleasable.frontmatter.id} is ${unreleasable.frontmatter.status}; a caller refuses such a release before asking for it.`);
     }
+    for (const ticket of releasedTickets) this.hookPointMoves.refuseAtAHookPoint(ticket.frontmatter.id, 'move-status');
 
     const logged: LogRecord[] = [];
     for (const ticket of releasedTickets) {
@@ -225,7 +280,10 @@ export class TicketMoves {
     }
     // The reviewer releases as the last step of its pass, so its bar is closed here rather than left in progress until the verdict is read.
     const closed = this.reviewBars.closeInProgressReviewBars(releasedTickets.map((ticket) => ticket.frontmatter.id), at);
-    return { logged: [...logged, ...closed.logged], tickets: releasedTickets, closedReviewBars: closed.bars };
+    const handedOver = { commit: release.commit, tree: null, target: release.branch };
+    const arrival: HookPointArrival = { hookPoint: 'after-the-merge', entry: 'released', handedOver };
+    const entered = releasedTickets.flatMap((ticket) => this.hookPointMoves.enterHookPoint(ticket.frontmatter.id, arrival, at).logged);
+    return { logged: [...logged, ...closed.logged, ...entered], tickets: releasedTickets, closedReviewBars: closed.bars };
   }
 
   /** The move itself, unchecked: the status, its stamps and the fields given, and the row taking the same status. A reopen keeps the content then. */

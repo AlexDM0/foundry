@@ -108,6 +108,8 @@ const ACTIVITY_CATEGORY_OF_KIND: Readonly<Record<LogRecordKind, ActivityCategory
   'ticket-document-snapshot-touched': null,
   'ticket-check-command-restamped':   null,
   'artifact-handed-over':             null,
+  'hook-point-entered':               'forge',
+  'hook-point-left':                  'forge',
   'epic-added':                       null,
   'epic-edited':                      null,
   'epic-removed':                     null,

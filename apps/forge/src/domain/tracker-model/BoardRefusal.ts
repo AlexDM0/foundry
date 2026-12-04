@@ -3,6 +3,7 @@ import type { DocumentMessageState, DocumentProposalState } from './@types/Artif
 import type { TicketDocumentKind }                          from './@types/EditedDocument.ts';
 import type { GatePhase }                                   from './@types/GatePhase.ts';
 import type { GateProfilesProblem }                         from './@types/GateProfilesProblem.ts';
+import type { HookPointName }                               from './@types/HookPoint.ts';
 import type {
   JobKind,
   JobMoveTarget,
@@ -25,6 +26,17 @@ import type {
 } from './@types/Ticket.ts';
 import type { TrackKind }          from './@types/Track.ts';
 import type { OptionNotesProblem } from './utils/OptionConsequencesUtil.ts';
+
+/** What a choke point refused for a ticket waiting at its hook point; the move its exit makes once the hooks have passed. */
+export type HookPointGuardedMove =
+  | 'launch-job'
+  | 'run-job'
+  | 'queue-for-merge'
+  | 'move-status'
+  | 'approve-document'
+  | 'claim'
+  | 'merge-update'
+  | 'enter-hook-point';
 
 export type BoardRefusalDetail =
   | { reason: 'unknown-task'; taskId: number }
@@ -204,6 +216,8 @@ export type BoardRefusalDetail =
   | { reason: 'merge-approval-off'; ticketId: string }
   | { reason: 'merge-accept-of-a-ticket-not-waiting'; ticketId: string; status: TicketStatus }
   | { reason: 'merge-update-of-a-ticket-not-waiting'; ticketId: string; status: TicketStatus }
+  /** Never a wait User sees: a path that reaches a choke point while the ticket waits has missed its check. */
+  | { reason: 'ticket-at-a-hook-point'; ticketId: string; hookPoint: HookPointName; move: HookPointGuardedMove }
   | { reason: 'airlock-held'; target: string; jobId: string }
   | { reason: 'merge-candidate-not-queued'; ticketId: string; target: string }
   | { reason: 'higher-priority-queued'; ticketId: string; queuedTicketIds: readonly string[] }

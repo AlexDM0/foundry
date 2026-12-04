@@ -10,7 +10,8 @@ import type {
   EditedDocument,
   TicketDocumentKind
 } from './@types/EditedDocument.ts';
-import type { Incident } from './@types/Incident.ts';
+import type { HookPointName } from './@types/HookPoint.ts';
+import type { Incident }      from './@types/Incident.ts';
 import type {
   InterruptionCause,
   Job,
@@ -52,6 +53,13 @@ export interface PlaybookTicket {
   mergeQueued?: boolean;
   /** The job that filed it. */
   filedByJob?:  string;
+  /** Present while it waits at a hook point: nothing launches on it, and it leaves once the hooks it entered with have passed. */
+  waitsAt?:     PlaybookHookPoint;
+}
+
+export interface PlaybookHookPoint {
+  hookPoint:       HookPointName;
+  hooksHavePassed: boolean;
 }
 
 /** The decisions naming a ticket that hold every launch on it until User answers. */
@@ -404,12 +412,12 @@ function ticketHasAnOpenJobLostIncident(ticketId: string, facts: PlaybookFacts):
 }
 
 /**
- * A held ticket never launches: a hold of any reason, or an incident naming it that the Assistant has not settled (a `job-lost`, or a
- * build that ended on `setup-failed`, `blocked`, `out-of-calls`, `gate-cannot-run` or `sandbox-unavailable`), so no fresh job races the incident's
- * move.
+ * A held ticket never launches: a hold of any reason, a wait at a hook point, or an incident naming it that the Assistant has not settled
+ * (a `job-lost`, or a build that ended on `setup-failed`, `blocked`, `out-of-calls`, `gate-cannot-run` or `sandbox-unavailable`), so no
+ * fresh job races the incident's move.
  */
 function ticketIsHeld(ticket: PlaybookTicket, facts: PlaybookFacts): boolean {
-  if (ticket.hold !== undefined || ticket.mergeQueued === true) return true;
+  if (ticket.hold !== undefined || ticket.mergeQueued === true || ticket.waitsAt !== undefined) return true;
   if (facts.observations.ticketIdsTouchingAgentConfig.includes(ticket.id)) return true;
   if (facts.decisions.some((decision) => TICKET_HOLDING_DECISION_KINDS.includes(decision.kind) && decision.ticketIds.includes(ticket.id))) return true;
   // A question whose job ended holds its ticket until answered, whatever else holds it, so no fresh agent races the answer.
@@ -597,7 +605,8 @@ function reviewResumesAreSpent(ticket: PlaybookTicket, facts: IndexedPlaybookFac
 
 function parkStepsOf(facts: IndexedPlaybookFacts, limits: LifecycleLimits): PlaybookStep[] {
   return facts.tickets
-    .filter((ticket) => ticket.hold === undefined && (ticket.status === 'in-progress' || ticket.status === 'in-review') && !ticketHasAJob(ticket.id, facts))
+    .filter((ticket) => ticket.hold === undefined && ticket.waitsAt === undefined && (ticket.status === 'in-progress' || ticket.status === 'in-review'))
+    .filter((ticket) => !ticketHasAJob(ticket.id, facts))
     .flatMap((ticket): PlaybookStep[] => {
       if (FailedPassUtil.failedPassesOf(ticket.id, facts.logRecords) >= limits.FAILED_PASSES_BEFORE_PARKING) return [{ kind: 'park', ticketId: ticket.id, cause: 'failed-passes' }];
       return reviewResumesAreSpent(ticket, facts, limits) ? [{ kind: 'park', ticketId: ticket.id, cause: 'red-resumes-spent' }] : [];
@@ -733,6 +742,7 @@ function documentAgentCandidatesOf(facts: IndexedPlaybookFacts): PlaybookStep[] 
   return (facts.ticketDocuments ?? []).flatMap((documents) => {
     const status = facts.statusById.get(documents.ticketId);
     if (status === undefined || !TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status)) return [];
+    if (facts.ticketById.get(documents.ticketId)?.waitsAt !== undefined) return [];
     return (['spec', 'plan'] as const).flatMap((document): PlaybookStep[] => {
       const agent = DocumentAgentJobUtil.liveAgentOf(facts.jobs, documents.ticketId, document);
       if (agent !== null && agent.state !== 'awaiting-answer') return [];
@@ -815,6 +825,16 @@ function boardDecisionStepOf(kind: Decision['kind']): PlaybookStep {
   return { kind: 'open-decision', decision: { kind, ticketIds: [], jobId: null } };
 }
 
+/**
+ * A ticket that waits at a hook point leaves once every hook it entered with has passed, but while a hold of any reason holds it: a held
+ * ticket keeps its hook point until it is released, as a parked one does.
+ */
+function leaveHookPointStepsOf(facts: PlaybookFacts): PlaybookStep[] {
+  return facts.tickets
+    .filter((ticket) => ticket.waitsAt?.hooksHavePassed === true && ticket.hold === undefined)
+    .map((ticket) => ({ kind: 'leave-hook-point', ticketId: ticket.id, how: 'passed' }));
+}
+
 function ticketIdsOfStep(step: PlaybookStep): readonly string[] {
   if (step.kind === 'park') return [step.ticketId];
   return step.kind === 'open-incident' ? step.incident.ticketIds : [];
@@ -846,7 +866,7 @@ function nextStepsOf(playbookFacts: PlaybookFacts, limits: LifecycleLimits): Pla
   if (!assistantIsLive && facts.assistantIsOn && assistantMayBoot && !facts.observations.installVersionChanged) steps.push({ kind: 'boot-assistant' });
   const parkSteps    = parkStepsOf(facts, limits);
   const jobLostSteps = jobLostStepsOf(facts, limits);
-  steps.push(...parkSteps, ...jobLostSteps);
+  steps.push(...parkSteps, ...jobLostSteps, ...leaveHookPointStepsOf(facts));
   const ticketIdsSettledThisPass = new Set([...parkSteps, ...jobLostSteps].flatMap(ticketIdsOfStep));
   // Without a review phase the Airlocks queue a ticket in review once its branch HEAD's tree is gated green, so no step queues one.
   if (!newWorkIsHeld) steps.push(...launchStepsOf(facts, ticketIdsSettledThisPass));

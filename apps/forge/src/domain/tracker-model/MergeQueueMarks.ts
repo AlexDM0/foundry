@@ -4,13 +4,15 @@
  */
 import type { Logged }         from './@types/BoardChanges.ts';
 import type { GatePhase }      from './@types/GatePhase.ts';
+import type { LogRecord }      from './@types/LogRecord.ts';
 import type { Task }           from './@types/Task.ts';
 import type { BoardRecords }   from './BoardRecords.ts';
 import { BoardRefusal }        from './BoardRefusal.ts';
+import type { HookPointMoves } from './HookPointMoves.ts';
 import { AppliedPipelineUtil } from './utils/AppliedPipelineUtil.ts';
 
 export class MergeQueueMarks {
-  constructor(private readonly records: BoardRecords) {}
+  constructor(private readonly records: BoardRecords, private readonly hookPointMoves: HookPointMoves) {}
 
   /** Queuing is refused outside in-review; clearing never is, so a refused landing can always take the mark back. */
   setTicketMergeQueued(ticketId: string, queued: boolean, at: string): Readonly<Task> | null {
@@ -35,9 +37,16 @@ export class MergeQueueMarks {
    * unless the ticket's green is current in its own phase on `headTree`, the tree of its branch HEAD as git read it.
    */
   queueTicketForMerge(ticketId: string, target: string, headTree: string | null, at: string): Logged {
+    this.hookPointMoves.refuseAtAHookPoint(ticketId, 'queue-for-merge');
     if (!this.greenIsCurrent(ticketId, headTree, this.greenPhaseOf(ticketId))) throw new BoardRefusal({ reason: 'merge-queue-without-a-current-green', ticketId, headTree });
     this.setTicketMergeQueued(ticketId, true, at);
     return { logged: [this.records.logger.log({ kind: 'merge-queued', ticketId, fields: { target } }, at)] };
+  }
+
+  /** The queue's exit: the queue while the green is current on `headTree`; `null` where it is not, and the ticket waits unqueued for its next gate run. */
+  queueWhileGreen(ticketId: string, target: string, headTree: string | null, at: string): readonly LogRecord[] | null {
+    if (!this.greenIsCurrent(ticketId, headTree, this.greenPhaseOf(ticketId))) return null;
+    return this.queueTicketForMerge(ticketId, target, headTree, at).logged;
   }
 
   /**
@@ -56,7 +65,10 @@ export class MergeQueueMarks {
     if (row?.mergeQueued !== true) throw new BoardRefusal({ reason: 'merge-accept-of-a-ticket-not-waiting', ticketId, status: ticket.frontmatter.status });
     if (row.mergeAccepted === true) return { logged: [], changed: false };
     row.mergeAccepted = true;
-    return { logged: [this.records.logger.log({ kind: 'merge-acceptance-set', ticketId, fields: { state: 'accepted' } }, at)] };
+    const acceptance = this.records.logger.log({ kind: 'merge-acceptance-set', ticketId, fields: { state: 'accepted' } }, at);
+    const handedOver = { commit: null, tree: row.greenTree ?? null, target: this.queuedTargetOf(ticketId) };
+    const entered = this.hookPointMoves.enterHookPoint(ticketId, { hookPoint: 'after-approve-the-code', entry: 'accepted', handedOver }, at).logged;
+    return { logged: [acceptance, ...entered] };
   }
 
   /** `merge update` ran: a merged target leaves the queue mark for Hephaestus's gate run, a conflicted one takes the ticket out of the queue. */
@@ -94,6 +106,13 @@ export class MergeQueueMarks {
   /** `merge accept` and `merge update` are User's merge approval moves, refused while merge approval is off. */
   refuseAMergeMoveWithApprovalOff(ticketId: string): void {
     if (!this.records.mergeApprovalIsOn()) throw new BoardRefusal({ reason: 'merge-approval-off', ticketId });
+  }
+
+  /** The target the ticket's newest queue named, which the accept hands over with the green tree it accepted. */
+  private queuedTargetOf(ticketId: string): string {
+    const queued = [...this.records.storedLogRecords, ...this.records.loggedRecords]
+      .findLast((record) => record.kind === 'merge-queued' && record.ticketId === ticketId);
+    return queued?.kind === 'merge-queued' ? queued.fields.target : '';
   }
 
   private rowOf(ticketId: string): Readonly<Task> | undefined {

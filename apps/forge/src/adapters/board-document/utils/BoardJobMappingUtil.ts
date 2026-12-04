@@ -96,7 +96,12 @@ function launchSlotsOf(launchSlots: LaunchSlots): BoardLaunchSlotsDocument {
   };
 }
 
-function forecastStepOf(step: TicketForecastStep): BoardTicketForecastStepDocument {
+/** The board document names no hook point yet, so a forecast's wait at one is left out, its later steps kept. */
+function forecastStepsOf(steps: readonly TicketForecastStep[]): BoardTicketForecastStepDocument[] {
+  return steps.flatMap((step) => (step.kind === 'at-hook-point' ? [] : [forecastStepOf(step)]));
+}
+
+function forecastStepOf(step: Exclude<TicketForecastStep, { kind: 'at-hook-point' }>): BoardTicketForecastStepDocument {
   switch (step.kind) {
     case 'build':
       return { kind: 'build', attempt: step.attempt, jobId: step.jobId };
@@ -118,7 +123,7 @@ function forecastStepOf(step: TicketForecastStep): BoardTicketForecastStepDocume
 function ticketForecastOf(forecast: TicketForecast): BoardTicketForecastDocument {
   return {
     ticketId:         forecast.ticketId,
-    steps:            forecast.steps.map(forecastStepOf),
+    steps:            forecastStepsOf(forecast.steps),
     currentStepIndex: forecast.currentStepIndex,
     dependents:       forecast.dependents.map((dependent) => ({ ticketId: dependent.ticketId, stillWaitingOnTicketIds: [...dependent.stillWaitingOnTicketIds] })),
   };

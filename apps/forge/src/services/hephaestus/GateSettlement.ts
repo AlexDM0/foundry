@@ -98,14 +98,17 @@ function buildMergesMainFirst(board: Board, job: Readonly<Job>, mainLine: string
   return !board.reviewIsSetFor(WorktreeJobs.ticketIdOf(job)) && board.mergeApprovalAppliesTo(job.target ?? mainLine, mainLine);
 }
 
-/** The builder's verified work: the job ended `built` and the ticket moved `in-review`; nothing is written into the ticket. */
-function settleBuilt(hold: HoldContext, job: Readonly<Job>, headCommit: string): void {
+/**
+ * The builder's verified work: the job ended `built` and the ticket entered the hook point after the build, handing over the head commit
+ * and the gated tree. Its exit moves it `in-review`, and queues it where the review phase is off while its green is current on that tree.
+ */
+function settleBuilt(hold: HoldContext, job: Readonly<Job>, headCommit: string, treeId: string): void {
   const { board, at } = hold.change;
   BuildJobHold.endJob(hold, job, { outcome: 'built', commit: headCommit });
-  hold.logged.push(...board.moveTicket(WorktreeJobs.ticketIdOf(job), 'in-review', {
-    checksLegality: true,
-    branch:         WorktreeJobs.branchOf(hold.context, job),
-    commit:         headCommit,
+  hold.logged.push(...board.enterHookPoint(WorktreeJobs.ticketIdOf(job), {
+    hookPoint:  'after-the-build',
+    entry:      'built',
+    handedOver: { commit: headCommit, tree: treeId, target: job.target ?? hold.context.mainLine },
   }, at).logged);
 }
 
@@ -156,12 +159,9 @@ function settleGate(hold: HoldContext, job: Readonly<Job>, observation: BuildJob
     hold.logged.push(...board.moveJob(job.id, 'merging-main', at).logged);
     return;
   }
-  settleBuilt(hold, job, headCommit);
-  // A pipeline without a review phase lands a gated build directly: it waits in review only for its Airlock. A green the pipeline changed
-  // under while it ran is not current: the ticket waits unqueued, and the Airlock sweep gates it again.
-  const queuesAtOnce = !board.reviewIsSetFor(WorktreeJobs.ticketIdOf(job))
-    && board.greenIsCurrent(WorktreeJobs.ticketIdOf(job), gate.treeId, board.greenPhaseOf(WorktreeJobs.ticketIdOf(job)));
-  if (queuesAtOnce) hold.logged.push(...board.queueTicketForMerge(WorktreeJobs.ticketIdOf(job), job.target ?? hold.context.mainLine, gate.treeId, at).logged);
+  // A pipeline without a review phase lands a gated build directly, by the exit of the hook point after the build. A green the pipeline
+  // changed under while it ran is not current: the ticket waits unqueued, and the Airlock sweep gates it again.
+  settleBuilt(hold, job, headCommit, gate.treeId);
 }
 
 export const GateSettlement = Object.freeze({
