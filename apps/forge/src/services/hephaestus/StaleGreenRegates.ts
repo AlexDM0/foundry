@@ -96,7 +96,8 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
   function settleRegate(hold: AirlockHold, ticketId: string, target: string, treeId: string, gate: MergedTreeGate): void {
     const ticket = hold.board.tickets().find((candidate) => candidate.frontmatter.id === ticketId);
     const stillWaits = ticket?.frontmatter.status === 'in-review' && ticket.frontmatter.hold === undefined
-      && !hold.board.jobs().some((job) => job.ticketIds.includes(ticketId)) && branchTreeOf(ticketId) === treeId;
+      && !hold.board.jobs().some((job) => job.ticketIds.includes(ticketId)) && branchTreeOf(ticketId) === treeId
+      && !hold.board.ticketIsAtAHookPoint(ticketId);
     if (!stillWaits) return;
     recordStepRuns(hold, gate);
     if (gate.outcome !== 'setup-failed' && gate.outcome !== 'sandbox-unavailable') {
@@ -145,6 +146,8 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
       const settled = await context.hold((hold) => {
         const branchTree = branchTreeOf(ticketId);
         const phase      = regatePhaseOf(hold.board, ticketId);
+        // A ticket that entered a hook point since the listing hold waits there: neither gated nor queued until it leaves.
+        if (hold.board.ticketIsAtAHookPoint(ticketId)) return { greenIsCurrent: true, changed: false, phase };
         if (!hold.board.greenIsCurrent(ticketId, branchTree, hold.board.greenPhaseOf(ticketId))) return { greenIsCurrent: false, changed: false, phase };
         if (hold.board.ticketIsMergeQueued(ticketId)) return { greenIsCurrent: true, changed: false, phase };
         const hookPoint = HookPointStateUtil.hookPointBeforeApproveTheCode(hold.board.reviewIsSetFor(ticketId));
