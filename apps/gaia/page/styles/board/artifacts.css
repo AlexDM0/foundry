@@ -95,3 +95,18 @@
 }
 
 .board-artifact-frame-left { margin: 0; color: var(--ink-muted); }
+
+.board-artifacts-head-stack { display: flex; flex-direction: column; gap: 4px; }
+
+.board-artifacts-findings { margin: 0; padding-left: 20px; }
+
+/* Why a move on a hook is made: forge keeps it in its log and refuses a move without one. */
+.board-artifacts-reason { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.board-artifacts-input {
+  flex: 1 1 16rem; min-width: 0; height: 30px; padding: 0 10px;
+  font: var(--fs-body)/1 var(--font-ui); color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-2);
+}
+
+.board-artifacts-input:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }

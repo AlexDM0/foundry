@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { BoardRouter }                                   from '../../../shared/BoardRouter.ts';
+import { hookWaitArtifacts }                             from '../../testing/HookWaitFixture.ts';
 import { EXAMPLE_BOARD_LIMITS }                          from '../../testing/PageLimitsFixture.ts';
 import { PIPELINE_FIXTURE_NOW, exampleRecordDefinition } from '../../testing/PipelineFixture.ts';
 import {
@@ -130,6 +131,15 @@ describe('the group after the merge', () => {
     const { groups } = TicketArtifactsModel.listModelOf(document, DEFINITION, SURROUNDINGS);
     expect(groups.map((group) => group.title)).toEqual(['Ticket', 'Build', 'After the merge']);
     expect(groups.at(-1)?.rows.map((row) => [row.fileName, deliveredTextOf(row)])).toEqual([['changelog-note.md', 'Not delivered yet · Done on main']]);
+  });
+});
+
+describe('a hook that could not run', () => {
+  test('its file reads not delivered, muted, and a version a hook delivered names the hook', () => {
+    const model = TicketArtifactsModel.listModelOf(hookWaitArtifacts(), DEFINITION, SURROUNDINGS, ['test-criteria.md']);
+    const testCriteria = model.groups.flatMap((group) => group.rows).find((row) => row.fileName === 'test-criteria.md');
+    expect([testCriteria?.isMuted, testCriteria === undefined ? null : deliveredTextOf(testCriteria)]).toEqual([true, 'Not delivered']);
+    expect(TicketArtifactsModel.rowNameIn('hook-1', DEFINITION)).toBe('Test criteria');
   });
 });
 
