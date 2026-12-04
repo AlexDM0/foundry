@@ -21,24 +21,28 @@ export function artifactSessionFilePathOf(workspace: Workspace, ticketNumber: st
   return join(localStoreLayoutOf(workspace).artifactSessionRecordsFolder, `${ticketNumber}${SESSION_FILE_EXTENSION}`);
 }
 
-/** A file whose name is no ticket number is unreadable, named by no ticket; ordered by file name. */
+/**
+ * A file whose name is no ticket number is unreadable and holds no ticket, named by its record's own problem or by the ticket it names;
+ * ordered by file name.
+ */
 export function listArtifactSessions(workspace: Workspace): ArtifactSessionListing {
   const { artifactSessionRecordsFolder } = localStoreLayoutOf(workspace);
   const records: ArtifactSessionRecord[] = [];
   const unreadable: UnreadableArtifactSessionRecord[] = [];
   for (const fileName of storeFolderFileNamesIn(artifactSessionRecordsFolder, SESSION_FILE_EXTENSION)) {
     const location = join(artifactSessionRecordsFolder, fileName);
-    const numberInFileName = SESSION_FILE_NAME_PATTERN.exec(fileName)?.[1] ?? null;
-    if (numberInFileName === null) {
-      unreadable.push({
-        record: 'artifact-session', key: null, location, line: 0, problem: { code: 'field-not-text', field: 'ticketNumber' }
-      });
-      continue;
-    }
-    const reading = new ArtifactSessionIngestion(location, numberInFileName).read();
-    if (reading.verdict === 'read') records.push(reading.record);
+    const nameInFileName = fileName.slice(0, -SESSION_FILE_EXTENSION.length);
+    const reading = new ArtifactSessionIngestion(location, nameInFileName).read();
+    const key = SESSION_FILE_NAME_PATTERN.test(fileName) ? nameInFileName : null;
+    if (reading.verdict === 'read' && key !== null) records.push(reading.record);
     else unreadable.push({
-      record: 'artifact-session', key: numberInFileName, location, line: 0, problem: reading.problem
+      record:  'artifact-session',
+      key,
+      location,
+      line:    0,
+      problem: reading.verdict === 'malformed' ? reading.problem : {
+        code: 'file-name-names-another-ticket', field: 'ticketNumber', numberInFileName: nameInFileName, storedNumber: reading.record.ticketNumber
+      },
     });
   }
   return { records, unreadable };

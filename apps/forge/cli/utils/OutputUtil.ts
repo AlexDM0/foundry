@@ -43,7 +43,8 @@ function reportIgnoredDraftFiles(context: CommandContext, unreadableDrafts: read
 function reportIgnoredArtifactSessionRecords(context: CommandContext, unreadableRecords: readonly UnreadableArtifactSessionRecord[]): void {
   for (const unreadable of unreadableRecords) {
     const sentence = UnreadableRecordProblemWording.artifactSessionSentenceOf(unreadable.problem);
-    context.standardError(`Edit session record ignored: ${unreadable.location}: ${sentence}. Ticket #${unreadable.key ?? ''} is held until it reads again.`);
+    const consequence = unreadable.key === null ? 'It holds no ticket.' : `Ticket #${unreadable.key} is held until it reads again.`;
+    context.standardError(`Edit session record ignored: ${unreadable.location}: ${sentence}. ${consequence}`);
   }
 }
 
