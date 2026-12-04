@@ -367,6 +367,7 @@ function refusalPlaceOut(place: BoardPipelineDraftRefusalPlace): BoardPipelineDr
 
 export const PipelineRecordDocumentMapUtil = {
   boardRecordOut,
+  hookOut,
   versionsAnswerOf,
   versionAnswerOf,
   draftAnswerOf,

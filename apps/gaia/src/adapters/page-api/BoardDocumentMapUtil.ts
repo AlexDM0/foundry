@@ -16,6 +16,7 @@ import type {
   BoardMergeCandidateDocument,
   BoardMergeQueueDocument,
   BoardTicketForecastDocument,
+  BoardTicketHookPointDocument,
 } from '../../../page/@types/board/BoardJobDocuments.ts';
 import type { BoardForgeRefusalDocument } from '../../../page/@types/board/BoardRelayDocuments.ts';
 import type {
@@ -47,6 +48,7 @@ import type {
   BoardMergeCandidate,
   BoardMergeQueue,
   BoardTicketForecast,
+  BoardTicketHookPoint,
 } from '../../shared/@types/board/BoardJob.ts';
 import type { BoardRefusal } from '../../shared/@types/board/BoardRefusal.ts';
 import type {
@@ -68,6 +70,7 @@ import { PAGE_CONTRACT_VERSIONS }         from '../../shared/constants/PageContr
 import { BoardAgentDocumentMapUtil }      from './BoardAgentDocumentMapUtil.ts';
 import { ForgeSentenceUtil }              from './ForgeSentenceUtil.ts';
 import { PipelineDocumentMapUtil }        from './PipelineDocumentMapUtil.ts';
+import { PipelineRecordDocumentMapUtil }  from './PipelineRecordDocumentMapUtil.ts';
 import { TicketDocumentsDocumentMapUtil } from './TicketDocumentsDocumentMapUtil.ts';
 
 const BOARD_VERSION = { boardVersion: PAGE_CONTRACT_VERSIONS.gaiaBoard } as const;
@@ -281,6 +284,12 @@ function endedJobOut(job: BoardEndedJob): BoardEndedJobDocument {
 
 function forecastStepOut(step: BoardForecastStep): BoardForecastStepDocument {
   switch (step.kind) {
+    case 'at-hook-point':
+      return { kind: 'at-hook-point', hookPoint: step.hookPoint };
+    case 'hook-run':
+      return {
+        kind: 'hook-run', hookPoint: step.hookPoint, hookId: step.hookId, jobId: step.jobId
+      };
     case 'build':
       return { kind: 'build', attempt: step.attempt, jobId: step.jobId };
     case 'customs-and-gates':
@@ -356,6 +365,27 @@ function ticketDraftOut(draft: BoardTicketDraft): BoardTicketDraftDocument {
   };
 }
 
+function ticketHookPointOut(hookPoint: BoardTicketHookPoint): BoardTicketHookPointDocument {
+  return {
+    hookPoint:       hookPoint.hookPoint,
+    enteredAt:       hookPoint.enteredAt,
+    pipelineVersion: hookPoint.pipelineVersion,
+    hooks:           hookPoint.hooks.map((ticketHook) => ({
+      hook:     PipelineRecordDocumentMapUtil.hookOut(ticketHook.hook),
+      standing: ticketHook.standing,
+      cause:    ticketHook.cause,
+      findings: [...ticketHook.findings],
+      runs:     ticketHook.runs.map((run) => ({
+        jobId: run.jobId, launchedAt: run.launchedAt, outcome: run.outcome, cause: run.cause, findings: [...run.findings], endedAt: run.endedAt
+      })),
+      movesByHand: ticketHook.movesByHand.map((move) => ({
+        kind: move.kind, by: move.by, reason: move.reason, at: move.at
+      })),
+      offers: [...ticketHook.offers],
+    })),
+  };
+}
+
 function ticketOut(ticket: BoardTicket, renderMarkdown: MarkdownRendering): BoardTicketDocument {
   return {
     id:            ticket.id,
@@ -404,6 +434,7 @@ function ticketOut(ticket: BoardTicket, renderMarkdown: MarkdownRendering): Boar
     offers: { kinds: ticket.offers.kinds, priorityChoices: ticket.offers.priorityChoices },
     ...ticket.documents === undefined ? {} : { documents: ticketDocumentsSummaryOut(ticket.documents) },
     ...ticket.draft === undefined ? {} : { draft: ticketDraftOut(ticket.draft) },
+    ...ticket.hookPoint === undefined ? {} : { hookPoint: ticketHookPointOut(ticket.hookPoint) },
   };
 }
 

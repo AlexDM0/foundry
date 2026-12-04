@@ -1,11 +1,16 @@
 /**
- * The board's jobs against the contract's job documents: a job, an ended job, the launch slots and each forecast step map field by field,
- * causes in the monitor's names, an absent field reads `null`, and the job's own bookkeeping stays out.
+ * The board's jobs against the contract's job documents: a job, an ended job, the launch slots, each forecast step and a ticket's wait at a
+ * hook point map field by field, causes in the monitor's names, User's moves as their commands' kinds, an absent field reads `null`, and the
+ * job's own bookkeeping stays out.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { JobWithLiveFacts } from '../../@types/BoardStateParts.ts';
-import { BoardJobMappingUtil }   from './BoardJobMappingUtil.ts';
+import type { ScriptHook }           from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { TicketHookPointView }  from '../../../domain/tracker-model/@types/TicketHookPointView.ts';
+import { PipelineDefinitionUtil }    from '../../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import type { JobWithLiveFacts }     from '../../@types/BoardStateParts.ts';
+import { BoardJobMappingUtil }       from './BoardJobMappingUtil.ts';
+import { PipelineRecordMappingUtil } from './PipelineRecordMappingUtil.ts';
 
 const AT = '2026-11-19T10:00:00+01:00';
 
@@ -130,6 +135,10 @@ describe('BoardJobMappingUtil.ticketForecastOf', () => {
     const forecast = {
       ticketId: '001',
       steps:    [
+        { kind: 'at-hook-point', hookPoint: 'after-the-build' },
+        {
+          kind: 'hook-run', hookPoint: 'after-the-build', hookId: 'hook-2', jobId: 'J7'
+        },
         { kind: 'build', attempt: 1, jobId: 'J1' },
         { kind: 'customs-and-gates', gateNames: ['test'], jobId: null },
         { kind: 'review', round: 1, jobId: null },
@@ -151,5 +160,49 @@ describe('BoardJobMappingUtil.ticketForecastOf', () => {
   test('carries a refused launch with its cause, its program and the sentence naming the agent and the path', () => {
     const document = BoardJobMappingUtil.jobOf(jobWith({ notLaunched: { cause: 'not-there', programPath: '/opt/example/bin/agent' } }), OFFERS, AGENT_NAME);
     expect(document.notLaunched).toEqual({ cause: 'not-there', programPath: '/opt/example/bin/agent', sentence: 'the Example Agent at /opt/example/bin/agent is not there' });
+  });
+});
+
+describe('BoardJobMappingUtil.ticketHookPointOf', () => {
+  test('maps the wait and each hook with its runs field by field, the hook as the record maps it, and User\'s moves as their commands\' kinds', () => {
+    const fields = PipelineDefinitionUtil.newHookFieldsOf('script', 'Example check');
+    if (fields.workDoneBy !== 'script') throw new Error('a new script hook is done by a script');
+    const hook: ScriptHook = { hookId: 'hook-2', ...fields, command: 'scripts/example-check.sh' };
+    const view: TicketHookPointView = {
+      hookPoint:       'after-the-build',
+      enteredAt:       AT,
+      pipelineVersion: 3,
+      hooks:           [{
+        hook,
+        standing: 'could-not-run',
+        cause:    'time-bound',
+        findings: [],
+        runs:     [{
+          jobId: 'J7', launchedAt: AT, outcome: 'could-not-run', cause: 'time-bound', findings: [], endedAt: AT
+        }],
+        movesByHand: [{
+          move: 'run-again', by: 'USER', reason: 'The example service is back.', at: AT
+        }],
+        offers: ['run-again', 'move-past'],
+      }],
+    };
+    expect(BoardJobMappingUtil.ticketHookPointOf(view)).toEqual({
+      hookPoint:       'after-the-build',
+      enteredAt:       AT,
+      pipelineVersion: 3,
+      hooks:           [{
+        hook:     PipelineRecordMappingUtil.hookOf(hook),
+        standing: 'could-not-run',
+        cause:    'time-bound',
+        findings: [],
+        runs:     [{
+          jobId: 'J7', launchedAt: AT, outcome: 'could-not-run', cause: 'time-bound', findings: [], endedAt: AT
+        }],
+        movesByHand: [{
+          kind: 'ticket-hook-run-again', by: 'USER', reason: 'The example service is back.', at: AT
+        }],
+        offers: ['ticket-hook-run-again', 'ticket-hook-move-past'],
+      }],
+    });
   });
 });

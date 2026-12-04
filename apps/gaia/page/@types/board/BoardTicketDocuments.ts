@@ -3,6 +3,7 @@
  * the epics, the open filing drafts, and the facts of each row and ticket. Where the forge leaves a field out, it holds `null` or an empty
  * list.
  */
+import type { BoardTicketHookPointDocument } from './BoardJobDocuments.ts';
 import type {
   BoardDisplayState,
   BoardDocumentStanding,
@@ -135,6 +136,8 @@ export interface BoardTicketDocument {
   readonly documents?:      BoardTicketDocumentsSummaryDocument;
   /** Present only on a draft of the spec-then-plan route and a ticket in `ready-for-review`. */
   readonly draft?:          BoardTicketDraftDocument;
+  /** Present only while the ticket waits at a hook point. */
+  readonly hookPoint?:      BoardTicketHookPointDocument;
 }
 
 export interface BoardTaskPhaseDocument {

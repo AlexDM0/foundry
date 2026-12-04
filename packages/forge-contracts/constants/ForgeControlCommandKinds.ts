@@ -53,6 +53,8 @@ export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Ob
   'pipeline-update-start',
   'ticket-deliver-by-hand',
   'ticket-hold',
+  'ticket-hook-move-past',
+  'ticket-hook-run-again',
   'ticket-network',
   'ticket-park',
   'ticket-priority',

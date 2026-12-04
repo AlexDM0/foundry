@@ -411,3 +411,54 @@ describe('boardDocumentOf, on a ticket being written and a spec agent\'s questio
     expect(mapped?.questions[0]?.options.map((option) => option.letter)).toEqual(decision.questions[0]?.options.map((option) => option.letter));
   });
 });
+
+describe('boardDocumentOf, on a ticket waiting at a hook point', () => {
+  test('carries its wait, each hook with its runs, User\'s moves and the moves offered, and the forecast\'s hook steps to the page', async () => {
+    const board = await recordedBoardModel();
+    const [firstTicket, ...otherTickets] = board.page.tickets;
+    if (firstTicket === undefined) throw new Error('The recorded board holds a ticket.');
+    const hookPoint = {
+      hookPoint:       'after-the-build',
+      enteredAt:       '2026-12-04T10:00:00+01:00',
+      pipelineVersion: 3,
+      hooks:           [{
+        hook: {
+          hookId:       'hook-2',
+          name:         'Example check',
+          workDoneBy:   'script',
+          command:      'scripts/example-check.sh',
+          reads:        [],
+          codeAccess:   'none',
+          delivers:     [],
+          network:      { kind: 'does-not-reach' },
+          boundMinutes: 1,
+          secrets:      [],
+          whenItSaysNo: { kind: 'halts-for-you' },
+        },
+        standing: 'said-no',
+        cause:    null,
+        findings: ['The example check failed'],
+        runs:     [{
+          jobId: 'J7', launchedAt: '2026-12-04T10:00:00+01:00', outcome: 'said-no', cause: null, findings: ['The example check failed'], endedAt: null
+        }],
+        movesByHand: [{
+          kind: 'ticket-hook-move-past', by: 'USER', reason: 'Not needed for this ticket.', at: '2026-12-04T10:02:00+01:00'
+        }],
+        offers: ['ticket-hook-run-again', 'ticket-hook-move-past'],
+      }],
+    } as const;
+    const forecasts = [{
+      ticketId: firstTicket.id,
+      steps:    [{ kind: 'at-hook-point', hookPoint: 'after-the-build' }, {
+        kind: 'hook-run', hookPoint: 'after-the-build', hookId: 'hook-2', jobId: 'J7'
+      }],
+      currentStepIndex: null,
+      dependents:       [],
+    }] as const;
+    const waiting: ForgeBoard = { ...board, page: { ...board.page, tickets: [{ ...firstTicket, hookPoint }, ...otherTickets] }, ticketForecasts: forecasts };
+    const document = BoardDocumentMapUtil.boardDocumentOf(waiting, markdownLeftAsWritten);
+    expect(document.page.tickets[0]?.hookPoint).toEqual(hookPoint);
+    expect(document.page.tickets.slice(1).filter((ticket) => 'hookPoint' in ticket)).toEqual([]);
+    expect(document.ticketForecasts).toEqual(forecasts);
+  });
+});

@@ -261,7 +261,13 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'ticket-deliver-by-hand': (command) => ({
     kind: 'ticket-deliver-by-hand', ticketReference: command.ticketReference, ...optionalOf('branch', command.branch), ...optionalOf('commit', command.commit)
   }),
-  'ticket-hold':    (command) => ({ kind: 'ticket-hold', ticketReference: command.ticketReference, reason: command.reason }),
+  'ticket-hold':           (command) => ({ kind: 'ticket-hold', ticketReference: command.ticketReference, reason: command.reason }),
+  'ticket-hook-move-past': (command) => ({
+    kind: 'ticket-hook-move-past', ticketReference: command.ticketReference, hookId: command.hookId, reason: command.reason
+  }),
+  'ticket-hook-run-again': (command) => ({
+    kind: 'ticket-hook-run-again', ticketReference: command.ticketReference, hookId: command.hookId, reason: command.reason
+  }),
   'ticket-network': (command) => ({ kind: 'ticket-network', ticketReference: command.ticketReference, domains: [...command.domains] }),
   'ticket-park':    (command) => ({
     kind: 'ticket-park', ticketReference: command.ticketReference, reason: command.reason, ...optionalOf('incidentId', command.incidentId)

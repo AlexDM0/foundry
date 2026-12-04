@@ -322,7 +322,17 @@ D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
   `bun run verify:gaia` green. Took `lines/4-F-to-4-G.md`; readings in [`run-readings.md`](run-readings.md), "4.G";
   lines in [`lines/4-G-to-4-J.md`](lines/4-G-to-4-J.md) and [`lines/4-G-unowned.md`](lines/4-G-unowned.md).
 - 4.H "May change the code": open; waits for 4.D and 4.E.
-- 4.I Contract and Gaia's server, hook runs and the wait: open; waits for 4.D and 4.F.
+- 4.I Contract and Gaia's server, hook runs and the wait: built on `claude/forge-context-pipeline-eb2941-4-I`, cut after
+  4.D and 4.F. A waiting ticket's `hookPoint` on the board document (each hook of its wait with its standing, its runs and
+  their outcomes, User's moves with who and why, and the moves forge takes now, read by `TicketHookPointViewUtil.ts`), the
+  forecast steps `at-hook-point` and `hook-run`, the attention kind `hook-wait` in the board document and the monitor
+  (`hookWaits` fed from `Board.hookWaitsOf`), no approval offered at a ticket's hook point, and the board commands
+  `ticket-hook-run-again` and `ticket-hook-move-past`, each with its mapper and a recording (the compatibility registry
+  gains no entry, since no endpoint was added, and `ForgeCompatibilityRegistry.spec.ts` says so); Gaia's inbox and the fleet's attention name "Hook". Forge 6.3, Gaia 4.11, contracts 6.3.0, V22; Gaia's
+  forge recordings retaken at 6.3, `hephaestus-fetch-board` with both commands refused. `bun run verify` green with no
+  supported-forge warning. Took `lines/3-B-to-4-F.md`, `lines/4-D-to-4-I.md`, `lines/4-F-to-4-I.md` and items 6 and 14
+  of `lines/2-I-unowned.md`; readings in [`run-readings.md`](run-readings.md), "4.I"; lines in
+  [`lines/4-I-to-4-J.md`](lines/4-I-to-4-J.md) and [`lines/4-I-to-4-H.md`](lines/4-I-to-4-H.md).
 - 4.J Gaia, a ticket's hooks and a hook that could not run: open; waits for 4.G and 4.I.
 
 ### Stage 5. Approvals and sign-offs

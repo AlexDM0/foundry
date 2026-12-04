@@ -7,6 +7,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   AGENT_DECISION,
   HELD_TICKET_ATTENTION,
+  HOOK_WAIT_ATTENTION,
   nothingWaitingBoard,
   WAITING_ATTENTION,
   waitingOnUserBoard
@@ -113,5 +114,19 @@ describe('a held ticket', () => {
   test('is counted on Tickets and named Held in the failure colours', () => {
     expect(draftsWaitingCountOf(waitingOnUserOf(board))).toBe(draftsWaitingCountOf(waitingOnUserOf(waitingOnUserBoard())) + 1);
     expect(ATTENTION_KIND_WORDING['ticket-held']).toEqual({ text: 'Held', state: 'paused', isFailure: true });
+  });
+});
+
+describe('a ticket whose hook could not run', () => {
+  const board = waitingOnUserBoard({ attention: [...WAITING_ATTENTION, HOOK_WAIT_ATTENTION] });
+
+  test('opens on the ticket\'s artifacts, where User runs the hook again or moves the ticket past it, with the served label', () => {
+    const waiting = waitingOnUserOf(board).byAge.find((item) => item.kind === 'hook-wait');
+    expect([waiting?.action.label, waiting?.action.route, waiting?.action.primary]).toEqual(['Open', { tab: 'artifacts', item: 'ticket/143' }, false]);
+  });
+
+  test('is counted on Tickets and named Hook in the failure colours', () => {
+    expect(draftsWaitingCountOf(waitingOnUserOf(board))).toBe(draftsWaitingCountOf(waitingOnUserOf(waitingOnUserBoard())) + 1);
+    expect(ATTENTION_KIND_WORDING['hook-wait']).toEqual({ text: 'Hook', state: 'paused', isFailure: true });
   });
 });

@@ -8,13 +8,14 @@ forge never knows about it: each requirement below speaks of a client or a host,
 
 Forge 6.0 meets V1 to V5, V9, V11 to V15, V18 and V19: it answers `/api/versions` with current 6.0 and minimum 6.0, serves identity 1, summary
 3, monitor 6 and control 3 at their `/api/v<n>/` paths beside the unversioned ones, carries the system version in the monitor stream, and
-takes its documents from `forge-contracts`, every registry entry `shipped`. Forge 6.1, which answers current 6.1 and minimum 6.0, also meets V20, and forge 6.2 V21. Gaia supports forge 6.2: 4.1 adds each forge's agent and meets
+takes its documents from `forge-contracts`, every registry entry `shipped`. Forge 6.1, which answers current 6.1 and minimum 6.0, also meets V20, forge 6.2 V21, and forge 6.3 V22. Gaia supports forge 6.3: 4.1 adds each forge's agent and meets
 V11, 4.2 adds a ticket's documents and the pipeline's defaults and meets V12 and V13, 4.3 puts the agent before the billing and meets V14,
 4.4 adds the document agents' questions and where each draft stands and meets V15, 4.5 adds the header warning and the
 incident kind `system-file-unreadable`, which Gaia shows as it shows any warning and incident, 5.0 replaces groups and release
 tickets with tracks and meets V18, 6.0 runs one pipeline per board, so the board names no entity, crossing stage or proto-track
 gate set, 4.8 reads the pipeline's record and meets V19, 4.9 reads and relays a ticket's artifacts, a file's bytes and the installed
-storages and meets V20, and 4.10 reads and relays each hook point's hooks, their edits and the rules of a new hook and meets V21.
+storages and meets V20, 4.10 reads and relays each hook point's hooks, their edits and the rules of a new hook and meets V21, and 4.11 reads a ticket's hook
+runs and the wait at a hook and relays its two commands and meets V22.
 Since 2.0 forge serves no page of its own, so the
 requirements that let a host frame that page, V6 and V8, went with it, and V5 keeps only its half about the monitor stream. The numbers
 V6 to V8 are not used again.
@@ -285,9 +286,26 @@ shows a refusal at the hook's row, without a rule of forge's copied into Gaia.
 **Acceptance.** Met: forge 6.2 serves them, typed in `forge-contracts/PipelineRecordDocuments`; Gaia 4.10 reads and relays them, and the
 recording `hephaestus-fetch-pipeline-draft` holds a hook added and one refused at its row, taken from forge 6.2.
 
+### V22. Serve a ticket's hook runs and its wait at a hook, and take run again and move past (Must, met in 6.3)
+
+**Requirement.** A ticket waiting at a hook point carries `hookPoint` on the board document: the hook point, since when, the version it
+entered with, and each hook of its list with where it stands (`due`, `running`, `passed`, `said-no`, `could-not-run`) with the cause or
+the findings, its runs at this wait with their outcomes, User's moves with who and why, and the moves forge takes on it now. The
+forecast names the wait (`at-hook-point`) and each hook still to pass (`hook-run`). What waits on User, on the board document and the
+monitor, names a ticket whose hook could not run, or whose hook's no halts for User, as the kind `hook-wait`. The board commands
+`ticket-hook-run-again` and `ticket-hook-move-past` take a ticket, a hook and a reason, and a refused one answers with forge's code and
+sentence.
+
+**Reason.** Gaia shows a ticket whose hook could not run with the failure, and lets User run the hook again or move the ticket past it,
+without a rule of forge's copied into Gaia.
+
+**Acceptance.** Met: forge 6.3 serves them, typed in `forge-contracts/BoardJobDocuments`, `BoardPageDocuments`, `BoardCommand` and the
+attention kinds; Gaia 4.11 reads and relays them, and the recording `hephaestus-fetch-board` holds both commands refused, taken from
+forge 6.3.
+
 ## 3. What Gaia does with a forge that misses a requirement
 
-Gaia supports exactly one forge system version (`SUPPORTED_FORGE_VERSION`, forge 6.2) and keeps nothing for an older forge: forge 1 to 5,
+Gaia supports exactly one forge system version (`SUPPORTED_FORGE_VERSION`, forge 6.3) and keeps nothing for an older forge: forge 1 to 5,
 and a forge that serves no V1 to V3, as every forge from before system versions, read as older, and Gaia offers Update forge.
 
 | Missing | Gaia shows |
@@ -307,9 +325,10 @@ and a forge that serves no V1 to V3, as every forge from before system versions,
 | V16 | A forge with no pipeline reads "Not set up yet" in the rail, known by its open `checks-not-set` decision; only the forge shown in place says its step. |
 | V17 | A program chosen for every forge runs twice before the answer comes; Gaia's wait panel says what forge checks meanwhile. |
 | V18 | A forge before 5.0 is older than Gaia can talk to, and Gaia offers Update forge. |
-| V19 | Nothing: forge 6.2, the one version Gaia supports, serves it. |
-| V20 | Nothing: forge 6.2, the one version Gaia supports, serves it. |
-| V21 | Nothing: forge 6.2, the one version Gaia supports, serves it. |
+| V19 | Nothing: forge 6.3, the one version Gaia supports, serves it. |
+| V20 | Nothing: forge 6.3, the one version Gaia supports, serves it. |
+| V21 | Nothing: forge 6.3, the one version Gaia supports, serves it. |
+| V22 | Nothing: forge 6.3, the one version Gaia supports, serves it. |
 
 ## 4. Order for forge
 

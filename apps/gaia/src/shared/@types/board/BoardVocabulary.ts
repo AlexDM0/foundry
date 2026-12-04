@@ -64,7 +64,7 @@ export type BoardHephaestusState = 'serving' | 'held-by-install-change' | 'resta
 /** Where the user left the board: `paused` starts no new job until the user's go. */
 export type BoardHephaestusSetting = 'running' | 'paused';
 
-export type BoardAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept' | 'ticket-held';
+export type BoardAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept' | 'ticket-held' | 'hook-wait';
 
 export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since';
 
@@ -142,6 +142,8 @@ export type BoardOfferedCommandKind =
   | 'pipeline-update-start'
   | 'ticket-deliver-by-hand'
   | 'ticket-hold'
+  | 'ticket-hook-move-past'
+  | 'ticket-hook-run-again'
   | 'ticket-network'
   | 'ticket-park'
   | 'ticket-priority'
@@ -320,3 +322,11 @@ export type BoardEffectChange = 'adds' | 'changes' | 'removes' | 'unresolved';
 export type BoardEffectReadingState = 'reading' | 'read' | 'failed';
 
 export type BoardEffectUnresolvedReason = 'ambiguous' | 'no-match';
+
+/** Where a hook of a ticket's wait stands: due, its run going on, passed, or stopped on a no that halts for User or a run that could not run. */
+export type BoardHookStanding = 'due' | 'running' | 'passed' | 'said-no' | 'could-not-run';
+
+export type BoardHookRunOutcome = 'said-yes' | 'said-no' | 'could-not-run';
+
+/** User's two moves on a hook a ticket waits on, each a command of its own. */
+export type BoardHookMoveKind = 'ticket-hook-run-again' | 'ticket-hook-move-past';

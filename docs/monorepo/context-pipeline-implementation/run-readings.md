@@ -1521,3 +1521,38 @@ here: the package, the question, the options, the reading built, and why.
   removed, and a moved hook may land there, but it offers no "Add a hook". Why: the specification's own row for the
   dormant fold names move, edit and remove only, and a hook added where no ticket passes would run nowhere until a
   setting wakes it; moving one there is a deliberate keep.
+
+## 4.I
+
+- **The next versions of `board` and `monitor`.** Options: serve the board at v7 and raise `monitor` to 7 with a
+  registry entry each; raise only the system minor. Built: forge 6.3 and Gaia 4.11, `/api/v6/board` and `monitor` 6
+  kept, the registry unchanged. Why: `hephaestus-api.md`, "A major not yet released": forge 6 is not released, so a
+  change that would raise a contract number or a path version raises only the minor, as 6.1 and 6.2 did.
+- **Which stamp word and action label a hook's wait takes.** Built: `held since` and `Open`, as `ticket-held`. Why: both
+  are closed lists a client checks; the wait opens the ticket where User acts, as a held ticket does.
+- **Where a ticket's hook runs sit in the board document.** Options: a `hookId` on each job and ended job; the ticket's
+  own `hookPoint`. Built: the ticket's `hookPoint`, each hook of its wait with its runs at this wait (read from the log
+  since the ticket last entered that hook point), User's moves and the moves forge takes now. Why: a view of the ticket
+  reads one place, and the ended jobs keep only the newest few.
+- **How a hook's standing is read without a Board method.** Options: add a `Board` query (Board.ts is 4.H's while 4.I
+  runs); read it from what the Board answers. Built: the second, in a pure util (`TicketHookPointViewUtil.ts`): the
+  forecast's `hook-run` steps are the hooks still to pass, `hookWaitsOf` names the one that stops the ticket, a live
+  `jobId` is a running hook, any other pending hook is due. Why: one reference of each rule stays in the Board; a line
+  to 4.H keeps the two lists of User's moves in one constant.
+- **Approve the spec at its hook point.** Built: a ticket at its hook point serves no `approval` in its `draft`
+  (`DraftProgressReading.draftProgressOf`), so neither the board nor the inbox offers the approval forge refuses there
+  (`ticket-at-a-hook-point`, `approve-document`); a question or a proposal of its agent still shows. Why: 3A section 8.
+- **The fleet's link of a ticket's failure.** Built: `hook-wait` opens the ticket's artifacts as `ticket-held` does,
+  from the entry's `ticketIds`. Found, not changed: forge serves a ticket's own entry with no `ticketIds` (the contract
+  says so), so in the fleet both kinds open the ticket's served place, not its artifacts; the board's inbox, which reads
+  the `target`, opens the artifacts. Left for 4.J or the fleet's next owner: read the ticket from the target.
+- **The page's contract versions.** Built: `gaiaBoard`, `gaiaBoardCommand` and `fleet` stay at 5, 4 and 12. Why: the
+  keys and kinds only add, and the page and the server ship together, as 4.F and 4.9 read it.
+- **The route recording.** `cli__hephaestus__routes` was recorded again and holds no answer that moved, so it is not
+  changed.
+- **The standing of a hook of a ticket forecast for none** (review 4.I-D1). Options: read every hook as passed where the
+  forecast names none (as built first); read it from the log of the present wait; wait for a Board query. Built: the
+  log of the present wait, by `HookRunUtil.standingOf` with no `readsVersion`, with the Board's wait for the hook that
+  stops the ticket. Why: a ticket at the hook point after its spec or plan is a draft or ready for review and has no
+  forecast, so the first reading served each of its hooks as passed with no offer, also the one that could not run; the
+  Board's own query is 4.H's (`lines/4-I-to-4-H.md` item 3).
