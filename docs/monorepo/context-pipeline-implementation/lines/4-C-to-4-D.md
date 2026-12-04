@@ -81,3 +81,13 @@ Paths are from `apps/forge/`. What 4.C built for 4.D's join, and what 4.D wires,
     some with its verdict, and the outcomes `said-yes`, `said-no` and `could-not-run` with the causes of
     `HOOK_RUN_CAUSES` (`src/services/hephaestus/constants/HookRunCauses.ts`) or a Customs check's reason.
 15. `docs/reference/refusals.md`: no new refusal. `hand-over-without-job` answers a hook's hand-over until item 12.
+
+## What no spec of 4.C drives yet
+
+16. No spec launches a planted `agent-hook` job through `AgentChildLaunch.launchAgentChild`: its launch reads git (the
+    instructions at the main line, and for a hook that reads code the snapshot's checkout and Customs calls of item 7),
+    and the git recording holds none of these calls. 4.D's end to end drives the launch; with the recording it takes,
+    a spec of the drive shows for a planted run of each kind (no code, and on a snapshot): the hook's model and effort
+    and its report schema in the launch, the first message of `HookAgentPrompt.md`, the profile that writes only the
+    Hatch and denies the ticket's worktree, and a write into the snapshot refused by Customs (V4) and reset before the
+    next instance.
