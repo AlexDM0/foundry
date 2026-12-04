@@ -1,18 +1,19 @@
-import type { RedHandoffFacts }             from '../../../adapters/red-handoff/RedHandoffIngestion.ts';
-import type { DecisionAnswer }              from '../../../domain/tracker-model/@types/Decision.ts';
-import type { DeliversEntry, PipelineGate } from '../../../domain/tracker-model/@types/Pipeline.ts';
-import type { ReviewFinding }               from '../../../domain/tracker-model/@types/ReviewRecord.ts';
-import type { DocumentReading }             from '../../../domain/tracker-model/utils/TicketDocumentReadingUtil.ts';
-import type { AgentConfinement }            from '../../../lib/agent-launch/AgentLaunchRequest.ts';
-import type { AgentHookFacts }              from '../AgentHookSessions.ts';
-import type { AirlockAgentPhase }           from '../AirlockFactsFile.ts';
-import type { AssistantFacts }              from '../AssistantBoot.ts';
-import type { DocumentAgentFacts }          from '../DocumentAgentSessions.ts';
-import type { EffectReadingFacts }          from '../EffectReadings.ts';
-import type { IntakeFacts }                 from '../IntakeSessions.ts';
-import type { PipelineAgentFacts }          from '../PipelineAgentSessions.ts';
-import type { RunContextFacts }             from '../RunContextFiles.ts';
-import type { TargetCatchUpHandover }       from './BuildJobObservation.ts';
+import type { RedHandoffFacts }       from '../../../adapters/red-handoff/RedHandoffIngestion.ts';
+import type { DecisionAnswer }        from '../../../domain/tracker-model/@types/Decision.ts';
+import type { DeliversEntry }         from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { ReviewFinding }         from '../../../domain/tracker-model/@types/ReviewRecord.ts';
+import type { NextGateStep }          from '../../../domain/tracker-model/utils/NextGateStepUtil.ts';
+import type { DocumentReading }       from '../../../domain/tracker-model/utils/TicketDocumentReadingUtil.ts';
+import type { AgentConfinement }      from '../../../lib/agent-launch/AgentLaunchRequest.ts';
+import type { AgentHookFacts }        from '../AgentHookSessions.ts';
+import type { AirlockAgentPhase }     from '../AirlockFactsFile.ts';
+import type { AssistantFacts }        from '../AssistantBoot.ts';
+import type { DocumentAgentFacts }    from '../DocumentAgentSessions.ts';
+import type { EffectReadingFacts }    from '../EffectReadings.ts';
+import type { IntakeFacts }           from '../IntakeSessions.ts';
+import type { PipelineAgentFacts }    from '../PipelineAgentSessions.ts';
+import type { RunContextFacts }       from '../RunContextFiles.ts';
+import type { TargetCatchUpHandover } from './BuildJobObservation.ts';
 
 /** What a session is told at launch; worded by the command line, since services hold no words. */
 export interface JobLaunchText {
@@ -20,14 +21,15 @@ export interface JobLaunchText {
   roleBrief:    string;
 }
 
-/** What the launch text is filled from: the job's tickets as stored, and the checks line its work is gated by. */
+/** What the launch text is filled from: the job's tickets as stored, and the gates its work is gated by next. */
 export interface JobLaunchFacts {
   /** `documents`: the ticket's spec and plan as the job's role reads them, absent for a ticket without documents. */
   tickets:                readonly { id: string; title: string; body: string; branch: string; documents?: readonly DocumentReading[] }[];
-  /** The gates as the shell line's display render, which an agent reads and nothing spawns; `null` with no pipeline stored. */
-  checksLine:             string | null;
-  /** The stored gates in run order, which a builder is briefed on, each folder from where the session starts; `null` with no pipeline stored. */
-  gates:                  readonly Readonly<PipelineGate>[] | null;
+  /**
+   * The next gate step after the run, the agent's definition of done, each gate's folder from where the session starts; `null` for a job
+   * whose agent changes no code, or while no pipeline is applied.
+   */
+  nextGateStep:           NextGateStep | null;
   /** The tracker's project folder from the worktree's root where the session starts; absent when the session starts in the project's folder. */
   projectFolder?:         string;
   /**

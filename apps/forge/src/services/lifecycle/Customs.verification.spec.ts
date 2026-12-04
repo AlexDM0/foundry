@@ -381,22 +381,39 @@ describeWhenGitIsRecorded('verification by code', () => {
     const gates: PipelineGate[] = [{ name: 'tests', run: 'true' }, { name: 'lint', run: 'true' }];
     const report = { ...builderReport(), gates: [{ name: 'tests', commit: HEAD_COMMIT }, { name: 'lint', commit: START_COMMIT }] };
 
-    expect(CUSTOMS_CHECKS.V15(builderSubject({ gates, report }))).toEqual({ verdict: 'refused', reason: 'gate-unclaimed', facts: ['lint'] });
-    expect(clearCustoms(builderSubject({ gates, report }))).toEqual({
+    expect(CUSTOMS_CHECKS.V15(builderSubject({ nextGates: gates, report }))).toEqual({ verdict: 'refused', reason: 'gate-unclaimed', facts: ['lint'] });
+    expect(clearCustoms(builderSubject({ nextGates: gates, report }))).toEqual({
       verdict: 'refused', check: 'V15', reason: 'gate-unclaimed', facts: ['lint']
     });
-    expect(refusalOf('V15', builderSubject({ gates, report: { ...builderReport(), gates: [] } }))).toBe('gate-unclaimed');
-    expect(refusalOf('V15', builderSubject({ gates, report: { ...report, gates: [{ name: 'tests', commit: HEAD_COMMIT }, { name: 'lint', commit: HEAD_COMMIT }] } }))).toBeNull();
+    expect(refusalOf('V15', builderSubject({ nextGates: gates, report: { ...builderReport(), gates: [] } }))).toBe('gate-unclaimed');
+    const bothOnHead = { ...report, gates: [{ name: 'tests', commit: HEAD_COMMIT }, { name: 'lint', commit: HEAD_COMMIT }] };
+    expect(refusalOf('V15', builderSubject({ nextGates: gates, report: bothOnHead }))).toBeNull();
   });
 
   test('V15 asks no claim for an forgeOnly gate, and a builder report without gates is refused by V1', () => {
     const gates: PipelineGate[] = [{ name: 'tests', run: 'true' }, { name: 'audit', run: 'true', forgeOnly: true }];
     const report = { ...builderReport(), gates: [{ name: 'tests', commit: HEAD_COMMIT }] };
 
-    expect(refusalOf('V15', builderSubject({ gates, report }))).toBeNull();
+    expect(refusalOf('V15', builderSubject({ nextGates: gates, report }))).toBeNull();
     const { gates: _omitted, ...withoutGates } = builderReport();
 
     expect(refusalOf('V1', builderSubject({ report: withoutGates }))).toBe('report-invalid');
+  });
+
+  test('V15 takes a gate the report names as not run as named, never as a missing claim, and asks no claim for a gate of a later step', () => {
+    const gates: PipelineGate[] = [{ name: 'tests', run: 'true' }, { name: 'end-to-end', run: 'true', network: ['registry.example.com'] }];
+    const notRun = { ...builderReport(), gates: [{ name: 'tests', commit: HEAD_COMMIT }], gatesNotRun: [{ name: 'end-to-end', reason: 'It needs the network.' }] };
+
+    expect(refusalOf('V1', builderSubject({ nextGates: gates, report: notRun }))).toBeNull();
+    expect(refusalOf('V15', builderSubject({ nextGates: gates, report: notRun }))).toBeNull();
+    expect(refusalOf('V15', builderSubject({ gates: [...gates, { name: 'merge-only', run: 'true' }], nextGates: gates, report: notRun }))).toBeNull();
+  });
+
+  test('V15 holds a claim only to its commit, so a gate claimed falsely passes and is judged by Hephaestus\'s own run alone', () => {
+    const gates: PipelineGate[] = [{ name: 'tests', run: 'false' }];
+    const falseClaim = { ...builderReport(), gates: [{ name: 'tests', commit: HEAD_COMMIT }] };
+
+    expect(refusalOf('V15', builderSubject({ nextGates: gates, report: falseClaim }))).toBeNull();
   });
 
   test('V11 passes any change when no gate names a definedBy, or there are no gates', () => {

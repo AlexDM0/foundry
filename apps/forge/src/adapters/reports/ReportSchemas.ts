@@ -43,6 +43,16 @@ function listOf(items: JsonSchema): JsonSchema {
   return { type: 'array', items };
 }
 
+/** A gate the agent could not run, for the network or a tool the machine lacks, named with why: never a claim, and Hephaestus still runs it. */
+const GATES_NOT_RUN: JsonSchema = listOf(closedObject({ name: TEXT, reason: TEXT }));
+
+/** Only a report whose agent could not run a gate names one, so every report reads without the field. */
+const OPTIONAL_REPORT_PROPERTY = 'gatesNotRun';
+
+function requiredPropertiesOf(properties: Readonly<Record<string, JsonSchema>>): string[] {
+  return Object.keys(properties).filter((property) => property !== OPTIONAL_REPORT_PROPERTY);
+}
+
 const BUILDER_REPORT_PROPERTIES: Readonly<Record<string, JsonSchema>> = {
   role:       { const: 'builder' },
   outcome:    { enum: ['built', 'blocked', 'cannot-build', 'wound-down'] },
@@ -57,6 +67,7 @@ const BUILDER_REPORT_PROPERTIES: Readonly<Record<string, JsonSchema>> = {
   gates:             listOf(closedObject({ name: TEXT, commit: COMMIT_SHA })),
   blockedReason:     NULLABLE_TEXT,
   cannotBuildReason: NULLABLE_TEXT,
+  gatesNotRun:       GATES_NOT_RUN,
 };
 
 const BLOCKED_NEEDS_ITS_REASON: JsonSchema = {
@@ -72,7 +83,7 @@ const BLOCKED_NEEDS_ITS_REASON: JsonSchema = {
 export const BUILDER_REPORT_SCHEMA: JsonSchema = {
   $schema: DRAFT_07,
   title:   'builder report',
-  ...closedObject(BUILDER_REPORT_PROPERTIES),
+  ...closedObject(BUILDER_REPORT_PROPERTIES, requiredPropertiesOf(BUILDER_REPORT_PROPERTIES)),
   ...BLOCKED_NEEDS_ITS_REASON,
 };
 
@@ -98,10 +109,11 @@ const FILED_FINDING: JsonSchema = {
 };
 
 const REVIEWER_REPORT_PROPERTIES: Readonly<Record<string, JsonSchema>> = {
-  role:       { const: 'reviewer' },
-  headCommit: COMMIT_SHA,
-  claims:     listOf(closedObject({ item: ACCEPTANCE_LABEL, result: { enum: REVIEW_CLAIM_RESULTS }, note: SHORT_NOTE })),
-  findings:   listOf({ oneOf: [FIXED_FINDING, FILED_FINDING] }),
+  role:        { const: 'reviewer' },
+  headCommit:  COMMIT_SHA,
+  claims:      listOf(closedObject({ item: ACCEPTANCE_LABEL, result: { enum: REVIEW_CLAIM_RESULTS }, note: SHORT_NOTE })),
+  findings:    listOf({ oneOf: [FIXED_FINDING, FILED_FINDING] }),
+  gatesNotRun: GATES_NOT_RUN,
 };
 
 /**
@@ -111,23 +123,26 @@ const REVIEWER_REPORT_PROPERTIES: Readonly<Record<string, JsonSchema>> = {
 export const REVIEWER_REPORT_SCHEMA: JsonSchema = {
   $schema: DRAFT_07,
   title:   'reviewer report',
-  ...closedObject(REVIEWER_REPORT_PROPERTIES),
+  ...closedObject(REVIEWER_REPORT_PROPERTIES, requiredPropertiesOf(REVIEWER_REPORT_PROPERTIES)),
+};
+
+const AIRLOCK_AGENT_REPORT_PROPERTIES: Readonly<Record<string, JsonSchema>> = {
+  role:          { enum: ['builder', 'reviewer'] },
+  outcome:       { enum: ['resolved', 'cannot-resolve'] },
+  headCommit:    COMMIT_SHA,
+  resolvedFiles: listOf(TEXT),
+  notes:         TEXT,
+  reportKind:    { enum: ['malformed-ticket', 'system-blocker', null] },
+  gatesNotRun:   GATES_NOT_RUN,
 };
 
 /** A builder's or reviewer's report from the Airlock, on a conflict or a red merged tree: `reportKind` is non-null only with `cannot-resolve`. */
 export const AIRLOCK_AGENT_REPORT_SCHEMA: JsonSchema = {
   $schema: DRAFT_07,
   title:   'airlock agent report',
-  ...closedObject({
-    role:          { enum: ['builder', 'reviewer'] },
-    outcome:       { enum: ['resolved', 'cannot-resolve'] },
-    headCommit:    COMMIT_SHA,
-    resolvedFiles: listOf(TEXT),
-    notes:         TEXT,
-    reportKind:    { enum: ['malformed-ticket', 'system-blocker', null] },
-  }),
-  if:   { properties: { outcome: { const: 'resolved' } } },
-  then: { properties: { reportKind: { const: null } } },
+  ...closedObject(AIRLOCK_AGENT_REPORT_PROPERTIES, requiredPropertiesOf(AIRLOCK_AGENT_REPORT_PROPERTIES)),
+  if:      { properties: { outcome: { const: 'resolved' } } },
+  then:    { properties: { reportKind: { const: null } } },
 };
 
 /** A line or reference number; that it is at least 1 is Hephaestus's check, which the schema type has no keyword for. */

@@ -59,11 +59,13 @@ export interface CustomsSubject {
    * `mainIsMergedIn` refuses a HEAD that does not hold it.
    */
   mergedLineTip?:         string;
-  /**
-   * The gate catalogue, every gate whatever phases run it: `checksDefinitionUnchanged` reads each one's `definedBy`,
-   * `everyAgentGateClaimedOnHead` the ones an agent runs; absent or empty, both pass.
-   */
+  /** The gate catalogue, every gate whatever phases run it, whose `definedBy` `checksDefinitionUnchanged` reads; absent or empty, it passes. */
   gates?:                 readonly Readonly<PipelineGate>[];
+  /**
+   * The gates of the next gate step after the run, which the agent was told as its definition of done: `everyAgentGateClaimedOnHead`
+   * reads the ones an agent runs; absent or empty, it passes.
+   */
+  nextGates?:             readonly Readonly<PipelineGate>[];
   /**
    * For `checksDefinitionUnchanged`: the tracked files, as repository paths, each role's resolved instruction list names
    * (`InstructionFiles.trackedInstructionPathsOf`). The board's constitution among them is refused by `boardDocumentsUntouched` first,

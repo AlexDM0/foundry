@@ -10,10 +10,14 @@ gives no instruction file to the re-reviewer, so you get this basic brief.
 - Do not change the ticket.
 - {{deliveredFiles}} Write each file that you deliver into `{{artifactFolder}}`, then run
   `{{program}} artifact hand-over`. Repair the files that the answer names and run it again.
-- The checks line is `{{checksLine}}`. Hephaestus runs it on your last commit.
+- Run each gate below on your last commit. Do not take the gates from a different file.
 - You have {{callBudget}} calls. When Hephaestus tells you to stop, commit the work that passes and report.
 {{mergeApprovalStep}}
 - At the end, send the structured report. Give one claim for each Acceptance item, and give each finding.
+
+## The gates
+
+{{nextGates}}
 
 ## The ticket
 
