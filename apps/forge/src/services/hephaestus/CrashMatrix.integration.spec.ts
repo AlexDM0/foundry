@@ -124,6 +124,7 @@ interface SessionScenario {
 
 const SESSION_STAMP          = '2026-09-18T22:11:03+02:00';
 const RESUME_MESSAGE         = 'Example resume message';
+const BUILD_RESUME_MESSAGE   = `${RESUME_MESSAGE}\n\nExample gates: checks`;
 const ASSISTANT_CHAT_PREFIX  = 'Example chat';
 const EARLIER_SESSION_NOTE   = 'Example earlier-session note.';
 const ANSWER_MESSAGE_PREFIX  = 'Example answers';
@@ -763,7 +764,7 @@ describe('the session, Talos, Hephaestus and reboot rows', () => {
     });
     const [freshLaunch, resumeLaunch] = launches;
     expect(resumeLaunch).toEqual({
-      jobId: job.id, resume: true, firstMessage: RESUME_MESSAGE, workingDirectory: freshLaunch?.workingDirectory ?? '', sessionId: freshLaunch?.sessionId ?? '',
+      jobId: job.id, resume: true, firstMessage: BUILD_RESUME_MESSAGE, workingDirectory: freshLaunch?.workingDirectory ?? '', sessionId: freshLaunch?.sessionId ?? '',
     });
     await passUntil(restarted, () => eventLogTextOf(job.id, 2).includes('after-the-line'), 'the resumed session never took its first line');
     expect(existsSync(join(sessionJobFolder(job.id), 'resume-message-2.sent'))).toBe(true);
@@ -835,7 +836,7 @@ describe('the session, Talos, Hephaestus and reboot rows', () => {
     await passUntil(restarted.drivePass, () => eventLogTextOf(job.id, 2).includes('after-the-line'), 'the resumed session never took its first line');
     const [freshLaunch, resumeLaunch] = launches;
     expect(resumeLaunch).toEqual({
-      jobId: job.id, resume: true, firstMessage: RESUME_MESSAGE, workingDirectory: freshLaunch?.workingDirectory ?? '', sessionId: freshLaunch?.sessionId ?? '',
+      jobId: job.id, resume: true, firstMessage: BUILD_RESUME_MESSAGE, workingDirectory: freshLaunch?.workingDirectory ?? '', sessionId: freshLaunch?.sessionId ?? '',
     });
     expect(resumedRecordsOf(job.id).map((record) => record.fields)).toEqual([{ childInstance: 2, cause: 'forge-crashed', instructed: true }]);
   }, CHILD_PROCESS_CASE_TIMEOUT_MILLISECONDS);
