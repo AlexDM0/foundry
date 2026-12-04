@@ -21,6 +21,7 @@ import type {
   BoardPipelineRecordDefinitionDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
 import { Button, Icon, IconButton }                                              from '../../../../lib/design-system/DesignSystemInterface.ts';
+import { HookPointNameUtil }                                                     from '../../../utils/HookPointNameUtil.ts';
 import { type PipelineHookPointParts, type PipelineRowParts, ROW_KEY_ATTRIBUTE } from '../PipelinePhases.tsx';
 import { usePaintedPipelineScreen }                                              from '../PipelineRecordReading.ts';
 import { HookDialog, type HookDialogTarget, type HookEditAnswer }                from '../dialogs/HookDialog.tsx';
@@ -103,7 +104,7 @@ function refusalFallsAtDialogHook(
   const row = place?.row ?? null;
   if (row === null) return true;
   if (row.kind !== 'hook') return false;
-  return target.kind === 'edit' ? row.hookId === target.hook.hookId : HookPointModel.hookOf(row.hookId, definition) === null;
+  return target.kind === 'edit' ? row.hookId === target.hook.hookId : HookPointNameUtil.hookOf(row.hookId, definition) === null;
 }
 
 function FailureBox({ title, sentence, action }: { readonly title?: string; readonly sentence: string; readonly action?: ReactNode }) {
@@ -126,13 +127,13 @@ export function useHookEditing({
     const paintedDialog = painted.hookDialog;
     if (paintedDialog === undefined) return null;
     if (paintedDialog.kind === 'add') return { kind: 'add', hookPoint: paintedDialog.hookPoint };
-    const hook = HookPointModel.hookOf(paintedDialog.hookId, definition);
+    const hook = HookPointNameUtil.hookOf(paintedDialog.hookId, definition);
     const hookPoint = HookPointModel.hookPointOfHook(paintedDialog.hookId, definition);
     return hook === null || hookPoint === null ? null : { kind: 'edit', hook, hookPoint };
   });
   const [lifted, setLifted] = useState<LiftedHook | null>(() => {
     const paintedMove = painted.hookMove;
-    const hook = paintedMove === undefined ? null : HookPointModel.hookOf(paintedMove.hookId, definition);
+    const hook = paintedMove === undefined ? null : HookPointNameUtil.hookOf(paintedMove.hookId, definition);
     const from = paintedMove === undefined ? null : HookPointModel.hookPointOfHook(paintedMove.hookId, definition);
     if (paintedMove === undefined || hook === null || from === null) return null;
     const offset = paintedMove.by === 'pointer' ? PAINTED_POINTER_OFFSET_PIXELS : { x: 0, y: 0 };
@@ -143,7 +144,7 @@ export function useHookEditing({
   });
   const [refusedMove, setRefusedMove] = useState<RefusedMove | null>(() => {
     const paintedRefusal = painted.refusedMove;
-    const hook = paintedRefusal === undefined ? null : HookPointModel.hookOf(paintedRefusal.hookId, definition);
+    const hook = paintedRefusal === undefined ? null : HookPointNameUtil.hookOf(paintedRefusal.hookId, definition);
     return paintedRefusal === undefined || hook === null ? null : { ...paintedRefusal, hookName: hook.name };
   });
   const handleToFocus = useRef<HandleToFocus | null>(null);
@@ -239,7 +240,7 @@ export function useHookEditing({
   };
 
   const openHook = (hookId: string): boolean => {
-    const hook = HookPointModel.hookOf(hookId, definition);
+    const hook = HookPointNameUtil.hookOf(hookId, definition);
     const hookPoint = HookPointModel.hookPointOfHook(hookId, definition);
     if (!draftCanChange || hook === null || hookPoint === null) return false;
     openDialog({ kind: 'edit', hook, hookPoint });
@@ -323,7 +324,7 @@ export function useHookEditing({
       <p className="board-pipeline-edit-moving" role="status" aria-live="polite">
         {HookMoveModel.statusLineOf(keyboardMove.hookName)}
         <span className="board-pipeline-visually-hidden">
-          {` ${HookMoveModel.placeLineOf(keyboardMove, keyboardMove.over === null ? '' : HookPointModel.hookPointNameOf(keyboardMove.over, definition))}`}
+          {` ${HookMoveModel.placeLineOf(keyboardMove, keyboardMove.over === null ? '' : HookPointNameUtil.hookPointNameOf(keyboardMove.over, definition))}`}
         </span>
       </p>
     );

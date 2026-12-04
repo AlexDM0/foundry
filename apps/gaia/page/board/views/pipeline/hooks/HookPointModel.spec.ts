@@ -1,5 +1,5 @@
 /**
- * The hook points' names, dormancy and the drawn set, the dialog's subtitle per hook point, and where a hook may land: by the forge's
+ * The hook points' drawn set, the dialog's subtitle per hook point, and where a hook may land: by the forge's
  * offers, so a hook that reads the code never lands before the build and one that returns the work never after the merge.
  */
 import { describe, expect, test } from 'bun:test';
@@ -7,24 +7,15 @@ import { describe, expect, test } from 'bun:test';
 import { ARCHITECTURE_CHECK_HOOK, CHANGELOG_NOTE_HOOK }         from '../../../testing/ExampleHooksFixture.ts';
 import { EXAMPLE_HOOK_RULES }                                   from '../../../testing/HookRulesFixture.ts';
 import { exampleRecordDefinition, REVIEW_OFF_DRAFT_DEFINITION } from '../../../testing/PipelineFixture.ts';
-import { HOOK_POINTS_IN_RUN_ORDER, HookPointModel }             from './HookPointModel.ts';
+import { HOOK_POINTS_IN_RUN_ORDER }                             from '../../../utils/HookPointNameUtil.ts';
+import { HookPointModel }                                       from './HookPointModel.ts';
 
 const DEFINITION = exampleRecordDefinition();
 
 const SINGLE_TICKET = exampleRecordDefinition({ ticketPhase: { ...DEFINITION.ticketPhase, route: 'single-ticket' } });
 
 describe('the hook points', () => {
-  test('are named for what they follow, "after Approve the code" among them, and "after the ticket step" on Single ticket', () => {
-    expect(HOOK_POINTS_IN_RUN_ORDER.map((hookPoint) => HookPointModel.hookPointNameOf(hookPoint, DEFINITION))).toEqual([
-      'after the spec', 'after the plan', 'after the ticket', 'after the build', 'after the review', 'after Approve the code', 'after the merge',
-    ]);
-    expect(HookPointModel.hookPointNameOf('after-the-spec-or-ticket-step', SINGLE_TICKET)).toBe('after the ticket step');
-  });
-
-  test('turn dormant with the step or phase they follow, and a dormant one is drawn only while it keeps a hook', () => {
-    expect(HOOK_POINTS_IN_RUN_ORDER.filter((hookPoint) => HookPointModel.hookPointIsDormant(hookPoint, SINGLE_TICKET))).toEqual(['after-the-plan']);
-    expect(HOOK_POINTS_IN_RUN_ORDER.filter((hookPoint) => HookPointModel.hookPointIsDormant(hookPoint, REVIEW_OFF_DRAFT_DEFINITION)))
-      .toEqual(['after-the-review', 'after-approve-the-code']);
+  test('are drawn while live or dormant with a kept hook, and never where the Review phase is off', () => {
     expect(HookPointModel.hookPointIsDrawn('after-the-review', REVIEW_OFF_DRAFT_DEFINITION)).toBe(false);
     expect(HookPointModel.hookPointIsDrawn('after-approve-the-code', REVIEW_OFF_DRAFT_DEFINITION)).toBe(true);
     const keepsNothing = exampleRecordDefinition({ ...SINGLE_TICKET, hookPoints: { ...DEFINITION.hookPoints, 'after-the-plan': [] } });

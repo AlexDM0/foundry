@@ -21,6 +21,7 @@ import type {
 import type { BoardAgentEffort, BoardAgentModel } from '../../../../@types/board/BoardVocabulary.ts';
 import type { BoardRoute }                        from '../../../../shared/BoardRouter.ts';
 import { MILLISECONDS_PER_MINUTE }                from '../../../../shared/constants/TimeUnits.ts';
+import { HookPointNameUtil }                      from '../../../utils/HookPointNameUtil.ts';
 import { TimeUtil, type TimestampSlices }         from '../../../utils/TimeUtil.ts';
 import { HookPointModel }                         from '../hooks/HookPointModel.ts';
 import type { PipelinePhase }                     from '../parts/PhaseArea.tsx';
@@ -360,8 +361,8 @@ function viewHookPointOf(hookPoint: BoardHookPointNameDocument, definition: Boar
   if (!HookPointModel.hookPointIsDrawn(hookPoint, definition)) return null;
   return {
     hookPoint,
-    name:      HookPointModel.hookPointNameOf(hookPoint, definition),
-    isDormant: HookPointModel.hookPointIsDormant(hookPoint, definition),
+    name:      HookPointNameUtil.hookPointNameOf(hookPoint, definition),
+    isDormant: HookPointNameUtil.hookPointIsDormant(hookPoint, definition),
     hooks:     definition.hookPoints[hookPoint].map(hookRowOf),
   };
 }
