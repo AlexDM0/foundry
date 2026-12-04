@@ -148,7 +148,7 @@ conflict or a red merged tree, or a conflict re-reviewer of a large resolution),
 intake, and the one `assistant` job, the Assistant. A conflict re-reviewer can also run under a `build` or `review` job
 in `merging-main`, when merge approval is on. `{{program}} jobs` lists them with their state (`launching`, `preparing`,
 `running`, `in-customs`, `gating`, `waiting-for-answer`, `stopping`, …); `job show` and `job attach` read one. A job is
-verified by code before anything it reports counts: its report, its commits and the checks line run on its tree.
+verified by code before anything it reports counts: its report, its commits and the gates run on its tree.
 
 **A decision** is a question for User, kept on the board until answered: an agent's own question (`agent-question`),
 a parked ticket, a proposed waiver, a refused landing or merge, and the other kinds

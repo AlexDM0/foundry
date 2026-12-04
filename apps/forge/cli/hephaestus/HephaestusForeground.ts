@@ -905,6 +905,7 @@ async function serveInTheForeground(request: ForegroundRunRequest, crashPathReac
         windDownMessage:           HephaestusWording.windDownMessage(),
         resumeMessage:             HephaestusWording.resumeMessage(),
         redHandoffMessageOf:       HephaestusWording.redHandoffMessageOf,
+        nextGatesLinesOf:          HephaestusWording.nextGatesLinesOf,
         answerMessageOf:           HephaestusWording.answerMessageOf,
         setupMessageWordingOf:     (message) => PipelineAgentWording.setupMessageWordingOf(message, context.agentAdapter.promptFills),
         homeDirectory:             context.homeDirectory,

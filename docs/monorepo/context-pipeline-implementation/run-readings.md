@@ -1363,6 +1363,49 @@ here: the package, the question, the options, the reading built, and why.
   the domain's hand-over row is 4.D's (`lines/4-C-to-4-D.md` item 12). Why: the row reads 4.A's hook of the ticket's
   version and 4.D's `ArtifactStepUtil.ts`, which 4.C cannot reach.
 
+## 4.E
+
+- **Which runs the function knows.** Options: the run order alone, walking forward from the agent's row; the run order
+  with the rows a run's commits enter. Built: the second (`NextGateStepUtil.ts`): each run names the row its commits
+  enter (the builder its step, "Builder fixes the merge" and the merge of the main line in the review their fixed rows,
+  a conflict at the merge Airlock merge), and the next gate step is the first gate step at or after that row; a
+  reviewer's commits enter Review gates. Why: the reviewer runs after Review gates, so a pure walk would give it Airlock
+  merge, where [147] and [183] send its fix back through the review's gates.
+- **When the review's gate step is off.** Options: the review phase's switch alone, as `stepIsDormant` reads it; whether
+  a review runs for the ticket. Built: the second (`Board.reviewIsSetFor`). Why: a track-merge ticket runs its merge
+  review while the phase is off, and Hephaestus then runs the review's placements; telling its reviewer no gate would
+  make its definition of done untrue. Build gates and Airlock merge have no switch in the record, so only Review gates
+  can be off; 6.C's gate step switches reach the same function.
+- **Which run a job makes.** Options: one per launch message; one per job, from its kind, the merge it fixes and its
+  merge job's state. Built: the second (`JobNextGateSteps.ts`): a build job is the builder, a review job the reviewer, a
+  worker sent back to fix a merge of the main line (a line merge, a catch-up before the review, a merge before the code
+  approval) fixes the merge of its phase, a conflict re-reviewer under a job in `merging-main` fixes that merge in its
+  job's phase, and every other Airlock agent works at the merge. Why: it is the phase whose gates Hephaestus runs on the
+  job's commits (`JobGateRuns.gatePhaseOfJob`, the merged tree's run), so the message and the gate run cannot differ.
+- **Instruction files without the placeholder.** Options: fill `{{nextGates}}` only where a file names it; add the gates
+  after the instruction files that do not. Built: the second (`NextGatesText.instructionsNamingTheGatesOf`). Why: a
+  board's own files, the re-reviewer's and the conflict re-reviewer's defaults name no gates, and [183] holds for every
+  agent that changes code; the gates are then named once, never twice.
+- **Folders in a resumed session's message.** Options: from where the session starts, as its first message names them;
+  from the project's folder. Built: the first message from where the session starts; a resumed instance's line, which
+  Hephaestus words without the session's place, from the project's folder, as stored. Why: the place is read from git
+  at the launch only; the two differ only on a folder tracker, whose first message names the project's folder.
+- **An answer delivered to a resumed session.** Options: the gates after the answer too; none. Built: none. Why: the
+  session was interrupted while it waited for the answer; the message it works from named the gates, and the answer
+  changes no gate.
+- **A gate the agent could not run.** Options: a required field of every report; an optional one. Built: optional
+  `gatesNotRun` (`{ name, reason }`) on the builder's, the reviewer's and the Airlock agent's report. Customs V15 takes
+  a gate named there as named, not as a missing claim, and asks claims only for the next gate step's gates (`nextGates`
+  on the subject, where it asked them for every gate of the catalogue before). Why: an agent that ran every gate has
+  nothing to name, and the recorded fake reports of `src/testing/` (4.D's, then 4.H's) need no change; Hephaestus runs
+  every gate itself, so the field changes no gate run.
+- **Only the builder claims gates.** Options: a claim in every report; the builder's only, as today. Built: the
+  builder's only; every other agent is told the gates and to run them, and names the ones it could not run. Why: V15
+  runs only for the builder, and a claim changes nothing Hephaestus runs [52].
+- **The stale-green session's resume.** `AgentChildLaunch.ts` (4.C's, no owner after it in stage 4) words a resumed
+  stale-green session's red handoff itself; one call there adds the gates through `DrivePassRequest.nextGatesLinesOf`
+  (`lines/4-E-unowned.md` item 2).
+
 ## 4.F
 
 - **What a hook dialog needs from forge.** Options: Gaia copies forge's hook rules; Gaia asks `pipeline-edit-check` for

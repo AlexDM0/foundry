@@ -298,7 +298,9 @@ describe('a red handoff\'s resume', () => {
 
   test('opens the resumed session with the red handoff\'s message, never the plain resume line', () => {
     writeRedFacts('J2');
-    const board = { logRecordsSoFar: () => [] };
+    const board = {
+      logRecordsSoFar: () => [], appliedPipeline: () => null, jobs: () => [], reviewIsSetFor: () => false,
+    };
 
     expect(JobResumption.resumeLineOf(trackerDirectory, board, buildJob({ childInstance: 2, interruption: 'handoff-red' }), messages)).toBe('Red tests, resume 1');
     expect(JobResumption.resumeLineOf(trackerDirectory, board, buildJob({ childInstance: 2, interruption: 'talos-lost' }), messages)).toBe('Example resume message');

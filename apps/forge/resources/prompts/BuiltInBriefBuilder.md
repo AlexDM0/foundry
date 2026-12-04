@@ -14,7 +14,7 @@ gives no instruction file to the builder, so you get this basic brief.
 
 ## The gates
 
-{{gateList}}
+{{nextGates}}
 
 ## The ticket
 

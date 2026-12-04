@@ -283,7 +283,13 @@ D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
   of the launch through the drive are 4.D's (`lines/4-C-to-4-D.md`). Took `stage-3-leftovers.md` item 6 (the run's
   context, `lines/2-I-unowned.md` items 3 to 5). Reviewed: `reviews/4-C.md`.
 - 4.D Outcomes and counts, and the stage's end to end: open; waits for 4.A, 4.B and 4.C.
-- 4.E The gates as each code agent's definition of done (decision 183): open; waits for 4.C.
+- 4.E The gates as each code agent's definition of done (decision 183): built on
+  `claude/forge-context-pipeline-eb2941-4-E`. `NextGateStepUtil.ts` answers the next gate step after a run from the run
+  order and the placements; every launch that may change the code names its gates in its first and its resuming
+  message through `{{nextGates}}`, which replaces `{{gateList}}` and `{{checksLine}}`; a report names the gates it could
+  not run (`gatesNotRun`), and Customs V15 asks claims for the next gate step only. `INSTALL_VERSION` 55 with both
+  frozen tables and the install recording retaken. Took `lines/4-C-to-4-E.md`; `lines/3-B-to-4-E.md` is 4.H's by the
+  cut. Lines to 4.H and 9.B (`lines/4-E-to-4-H.md`, `lines/4-E-unowned.md`); readings in `run-readings.md`, "4.E".
 - 4.F Contract and Gaia's server, hooks in the record: built on `claude/forge-context-pipeline-eb2941-4-F`, cut from
   S4-A. Each hook point's hooks in a definition, a change's hook rows, the edits `add-hook`, `save-hook`, `move-hook` and
   `remove-hook` relayed as `pipeline-edit` commands, a refused hook edit placed at the hook's row and field, and the

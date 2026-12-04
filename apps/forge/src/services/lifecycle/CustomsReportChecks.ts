@@ -62,12 +62,17 @@ function fixedFindingsNameCommitsInRange(subject: CustomsSubject): CheckVerdict 
   return outside.length === 0 ? PASSED : CustomsReadings.refused('fixed-finding-outside-range', outside);
 }
 
-/** Every gate but a `forgeOnly` one must be claimed on HEAD itself; a claim on any other commit is stale, and an unknown name is ignored. */
+/**
+ * Every gate of the next gate step but a `forgeOnly` one must be claimed on HEAD itself, or named as one the agent could not run; a claim
+ * on any other commit is stale, and an unknown name is ignored. Neither a claim nor a gate named as not run changes what Hephaestus runs.
+ */
 function everyAgentGateClaimedOnHead(subject: CustomsSubject): CheckVerdict {
   const headCommit = CustomsReadings.worktreeCommitOf(subject.worktreePath, 'HEAD');
   if (headCommit === null) return CustomsReadings.refused('git-failed', ['HEAD']);
   const claimedOnHead = CustomsReadings.reportListOf(subject.report, 'gates').filter((claim) => claim['commit'] === headCommit).map((claim) => String(claim['name']));
-  const unclaimed = (subject.gates ?? []).filter((gate) => gate.forgeOnly !== true && !claimedOnHead.includes(gate.name)).map((gate) => gate.name);
+  const namedNotRun = CustomsReadings.reportListOf(subject.report, 'gatesNotRun').map((gate) => String(gate['name']));
+  const accountedFor = new Set([...claimedOnHead, ...namedNotRun]);
+  const unclaimed = (subject.nextGates ?? []).filter((gate) => gate.forgeOnly !== true && !accountedFor.has(gate.name)).map((gate) => gate.name);
   return unclaimed.length === 0 ? PASSED : CustomsReadings.refused('gate-unclaimed', unclaimed);
 }
 

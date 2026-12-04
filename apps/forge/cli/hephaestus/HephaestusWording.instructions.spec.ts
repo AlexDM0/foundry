@@ -98,8 +98,7 @@ function factsWith(instructions: string): JobLaunchFacts {
     tickets: [{
       id: '012', title: 'Example basket total', body: '## Acceptance\nA1. Example basket adds up.\n', branch: 'ticket-012'
     }],
-    checksLine:             null,
-    gates:                  null,
+    nextGateStep:           null,
     earlierSessionReplaced: false,
     intake:                 null,
     airlock:                null,
