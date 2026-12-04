@@ -9,6 +9,8 @@ import { type RunPosition, RunPositionsUtil }                    from './RunPosi
 
 /** A reader of files that an approval's lists make: its row's name, the path of its lists and the rows before it on each route. */
 interface ApprovalReader {
+  /** The step's key or the hook's id, which an edit never changes, unlike the path of a hook's place. */
+  readerKey:          string;
   readerName:         string;
   field:              string;
   lists:              Readonly<ApprovalLists<ApprovalEntry>>;
@@ -48,6 +50,7 @@ function listsProblemOf(lists: Readonly<ApprovalLists<ApprovalEntry>>, field: st
 /** Every approval step with the rows that run before it; a step a route does not run is judged on the other. */
 function stepReadersOf(definition: Readonly<PipelineDefinition>): ApprovalReader[] {
   return RunPositionsUtil.APPROVAL_STEP_KEYS.map((stepKey): ApprovalReader => ({
+    readerKey:          stepKey,
     readerName:         RunPositionsUtil.stepNameOf(definition, stepKey),
     field:              `definition.${APPROVAL_STEP_PATHS[stepKey]}`,
     lists:              RunPositionsUtil.approvalStepOf(definition, stepKey),
@@ -59,6 +62,7 @@ function stepReadersOf(definition: Readonly<PipelineDefinition>): ApprovalReader
 function readersOf(definition: Readonly<PipelineDefinition>): ApprovalReader[] {
   const hooks = PipelineDefinitionUtil.placedHooksOf(definition).flatMap((placed): ApprovalReader[] => (placed.hook.workDoneBy === 'you'
     ? [{
+      readerKey:          placed.hook.hookId,
       readerName:         placed.hook.name,
       field:              placed.field,
       lists:              placed.hook,
@@ -101,7 +105,7 @@ function deliveryStillReadProblemOf(before: Readonly<PipelineDefinition>, after:
   for (const reader of readersOf(after)) {
     const undelivered = undeliveredEntryOf(reader);
     if (undelivered === null) continue;
-    const earlier = readersBefore.find((candidate) => candidate.field === reader.field);
+    const earlier = readersBefore.find((candidate) => candidate.readerKey === reader.readerKey);
     if (earlier === undefined || !RunPositionsUtil.deliveredBefore(earlier.earlierOnEachRoute, undelivered.fileName)) continue;
     return {
       code: 'delivery-still-read', field: undelivered.field, fileName: undelivered.fileName, readerName: reader.readerName,
