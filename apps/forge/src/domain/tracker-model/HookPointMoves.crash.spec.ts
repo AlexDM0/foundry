@@ -1,7 +1,6 @@
 /**
- * A crash between the hold that entered a hook point with a list and the hold that leaves it: the state is stored, so a fresh Board from
- * the stored files derives `leave-hook-point` again, and the exit's move is made once, by the hold that wrote the leave. A leave lost to a
- * crash before its write is derived again; a leave written is never derived twice. The state's own stored format is held by
+ * A crash between the hold that entered a hook point with a list and the hold that leaves it: a fresh Board from the stored state derives
+ * `leave-hook-point` again, and the exit's move is made once, by the hold that wrote the leave. The state's stored format is held by
  * `TicketStateFile.spec.ts`; here a hold's writes are copies of what it changed.
  */
 import { describe, expect, test } from 'bun:test';

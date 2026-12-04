@@ -35,7 +35,7 @@ const LEAVING_TEXT: Readonly<Record<HookPointLeaving, string>> = {
   'abandoned':   'User abandoned it',
   'reopened':    'User reopened it',
   'unreadied':   'User put it back into draft',
-  'moved-back':  'forge put it back before User\'s review',
+  'moved-back':  'it went back before User\'s review',
   'set-by-hand': 'User set its status by hand',
 };
 
