@@ -39,21 +39,55 @@ merged, S2-H `59c2d3b3b`, then its two fixes and the merged design notes) differ
   `ticket-record-held`); a ticket held at its hook point keeps that state until it is released, as a parked one does
   (section 4, 3.B). [180]'s sign-off at a hook point is 5.B's; [174], [177] and [178] are 4.A's; [175] waits for 6.B;
   [179] has no case here; [181]'s size check binds 2.I's hand-over of the document agents.
+- **Decision 183 (2 December) is 4.E's, not stage 3's.** The gates of the next gate step, given to every agent that
+  changes the code as its definition of done, are built in 4.E (handoff section 7, 4.E). Neither package of stage 3
+  changes a launch message for it: 2.I adds no list of gates to a prompt it changes (`DocumentAgentPrompt.md`, the
+  document agents' first message), and `{{gateList}}` of `BuildPrompt.md` and `{{checksLine}}` of `ReviewPrompt.md`
+  stay as they are until 4.E replaces them. 3.B changes no prompt.
+- **2.I was started and stopped.** Its builder was stopped on 2 December. Its worktree `.claude/worktrees/2-I` and its
+  branch hold five commits on C3 (`8f3b23ab6`), every one through the pre-commit hook: the session record with its
+  ingestion, writer and frozen problems (`63f8e4fc9`); the spec and the plan on the storage port, the documents'
+  store gone (`8685eed84`); the log's hand-over record with `madeFrom` (`383fe8db0`); a run's context through
+  `readFilesForRun` and the document agents' job folder and hand-over (`c29689796`); and the unfinished edits of
+  `.claude/rules/forge.md`, `docs/cli.md` and `docs/reference/refusals.md` (`bb4a4310b`). No line file of 2.I exists
+  yet, and `FrozenLogProblems.json` is not retaken. 2.I goes on from that branch and is not cut again (section 4).
 
-## 2. The order
+## 2. The order: a dependency graph
 
-Stage 3 runs in two groups. Each has one package, since the two packages change the same files (`Board.ts`,
-`TicketDocuments.ts`, `Jobs.ts`, `Playbook.ts`, `DocumentAgentControls.ts`, the log's types).
+Each package starts as soon as every package it depends on is merged; packages that may run at the same time never
+own the same file. Stage 3 has two packages, and the second depends on the first, since both change the same files
+(`Board.ts`, `TicketDocuments.ts`, `Jobs.ts`, `Playbook.ts`, `DocumentAgentControls.ts`, the log's types):
 
-| Group | Package | Cut from | Merge, then verify |
+```
+2.I (no dependency; goes on from its branch) ──► 3.B (end to end)
+```
+
+| Package | Depends on | Cut from | Merge, then verify |
 | --- | --- | --- | --- |
-| 1 | 2.I | C3 | 2.I → S2-I; `bun run verify:forge`, then `bun run verify`; the frozen route spec in twenty separate runs |
-| 2 | 3.B | S2-I | 3.B → S3-B; `bun run verify`; the frozen route spec in twenty separate runs; then the question to User whether to run `cd apps/forge && bun run verify:integration`, run only on a yes |
+| 2.I | none | C3, its existing branch | 2.I → S2-I; `bun run verify:forge`, then `bun run verify`; the frozen route spec in twenty separate runs |
+| 3.B | 2.I | S2-I | 3.B → S3-B; `bun run verify`; the frozen route spec in twenty separate runs; then `cd apps/forge && bun run verify:integration`, run unasked |
 
-C3 is the run's branch after this cut and the `README.md` are committed; S2-I and S3-B name the run's branch after that
-package is merged. After every merge, `bun run typecheck` and `bun run lint` at the root are green
-(`cut-stage-0-1.md` section 1). No window of red specs is planned: each package moves the specs its change breaks, and
-`bun run verify:forge` is green after each merge.
+C3 is the run's branch at the commit of this cut, `8f3b23ab6`; S2-I and S3-B name the run's branch after that package
+is merged. 2.I brings in the run's branch before its merge, as every package does. After every merge, `bun run
+typecheck` and `bun run lint` at the root are green (`cut-stage-0-1.md` section 1). No window of red specs is planned:
+each package moves the specs its change breaks, and `bun run verify:forge` is green after each merge.
+`verify:integration` runs at the stage's end without a question to User (User, 2 December, `continuation.md` section 4);
+a red spec there is fixed before the stage closes. Where the rest of this cut says group 1 and group 2, it means the two
+steps of this chain: 2.I, then 3.B.
+
+**No more parallel work is possible in this stage**, and none is lost by it:
+
+- **3.B cannot start beside 2.I.** Its first step runs 3A's searches again at S2-I, which must hold 2.I's moves; and
+  its files are 2.I's shared files (section 3). Its two new files (`HookPointMoves.ts`, `HookPointStateUtil.ts`) are
+  disjoint from 2.I's, but they call the Board, `TicketDocuments.ts`'s members after the move and the log's types,
+  so a package of them alone would be built against names 2.I is changing.
+- **3.B is not split.** Its entries, exits and choke points change the same domain files (`Board.ts`, `Jobs.ts`,
+  `TicketMoves.ts`, `Playbook.ts`) and the same log types from the side of each path; a split by phase or by layer would
+  put two owners on each of them, and the interleavings spec must hold every path at once.
+- **2.I is not split.** It is five commits into its build; the rest of it is the docs, the lines, its "Done when" and
+  its checks, all in its own files.
+- The next stage's cut is drafted on its own branch while stage 3 builds (`continuation.md` section 5), so stage 4's
+  first packages are cut as soon as S3-B is merged.
 
 Why this order:
 
@@ -76,7 +110,7 @@ the stage's end to end is the frozen table of 0.C, `apps/forge/cli/hephaestus/He
 `FrozenOneTicketRoute.json` through `cli/testing/BuildJobDrive.ts`, run twenty separate times from `apps/forge` (never
 `--rerun-each`; `run-readings.md`, 0.C). It must pass at S3-B, the stage's end, with no amendment (section 1). With it,
 the end to end specs of the earlier stages pass there too: `HephaestusDrivePass.pipelineRecord.spec.ts` and
-`HephaestusDrivePass.ticketArtifacts.spec.ts`. Their twins run at User's yes with `verify:integration`.
+`HephaestusDrivePass.ticketArtifacts.spec.ts`. Their twins run with `verify:integration` at the stage's end, unasked.
 
 ## 3. The stage's shared forge files
 
@@ -124,7 +158,13 @@ Paths are from `apps/forge/` unless they start at the root. Effort is opus at me
 ### 2.I The move 2.D did not build
 
 - Worktree `.claude/worktrees/2-I`; branch `claude/forge-context-pipeline-eb2941-2-I`; cut from C3. Group 1, alone.
-  Effort **high** (section 5). Build, on 2A sections 6.3 to 6.5, 8 and 12, 2.D's rows.
+  Effort **high** (section 5). Build, on 2A sections 6.3 to 6.5, 8 and 12, 2.D's rows. Depends on nothing.
+- **Goes on from its branch** (section 1): the builder enters the existing worktree, brings in the run's branch, and is
+  not cut again. First it checks each item of "Done when" below against the branch as it is, item by item, and writes
+  in its report which it found met and which it finished; then it finishes what is missing: the edits of `bb4a4310b`
+  (the rule file, `docs/cli.md`, `docs/reference/refusals.md`) made true to the code, `FrozenLogProblems.json` retaken
+  with its reason if the hand-over record moved it, `lines/2-I-to-3-B.md`, `lines/2-I-unowned.md` and, only if a part of
+  the session record is left for 5.D, `lines/2-I-to-5-D.md`, the checks of section 2.
 - Owns, in group 1:
   - the stage's shared forge files (section 3);
   - the documents: `src/domain/tracker-model/@types/TicketDocument.ts`, `TicketDocuments.ts` and their utils
@@ -195,7 +235,8 @@ Paths are from `apps/forge/` unless they start at the root. Effort is opus at me
   the hand-over record. To 5.D (`lines/2-I-to-5-D.md`), only if a part of the session record is left for the edit
   session of any markdown artifact.
 - Decisions: [19], [24], [33], [46], [62], [63], [64], [65], [66], [70], [74], [77], [78], [123], [127], [140], [142],
-  [149], [150], [151], [163], [173], [176], [181], [182].
+  [149], [150], [151], [163], [173], [176], [181], [182]. Not [183], which is 4.E's: 2.I adds no list of gates to a
+  prompt it changes (section 1).
 - Done when: 2.D's open items of its "Done when" (`cut-stage-2.md` section 4, 2.D): the ticket's text, the spec and the
   plan are read and written through 2.B's port, and a search of the shipping files of `apps/forge` finds no
   `TicketDocument` type, `ticket-documents` folder or `TicketDocumentStore`; the session record has its ingestion,
@@ -214,7 +255,8 @@ Paths are from `apps/forge/` unless they start at the root. Effort is opus at me
 ### 3.B The state on every path, with empty lists
 
 - Worktree `.claude/worktrees/3-B`; branch `claude/forge-context-pipeline-eb2941-3-B`; cut from S2-I. Group 2, alone.
-  Effort **high** (handoff 7). Build, on [`3A-hook-point-state.md`](3A-hook-point-state.md).
+  Effort **high** (handoff 7). Build, on [`3A-hook-point-state.md`](3A-hook-point-state.md). Depends on 2.I: it is cut
+  from S2-I, after 2.I is merged.
 - First: run 3A's searches (its sections 5 and 6) again with `R` set to S2-I, and compare with 3A's list. A path the
   list lacks gets its check by 3A section 4's rules, and a line in 3.B's readings; a name 2.I moved is read from
   `lines/2-I-to-3-B.md`.
@@ -263,7 +305,7 @@ Paths are from `apps/forge/` unless they start at the root. Effort is opus at me
   that answer empty until 4.A (`hooksAtHookPointOf`) and 4.D (the hooks that passed), the Playbook's filters 4.D lifts
   (`documentAgentCandidatesOf`) and the state 4.F maps.
 - Decisions: [6], [10], [11], [12], [24], [25], [26], [35], [36], [37], [38], [43], [47], [50], [53], [163] (C2, C8,
-  D5, D17, D23d, D25e), [167], [169], [171], [176], [182].
+  D5, D17, D23d, D25e), [167], [169], [171], [176], [182]. Not [183], which is 4.E's: 3.B changes no launch message.
 - Done when: the handoff's 3.B "Done when": the frozen table of 0.C holds, with no amendment (section 1), and in no case
   more than added records; no ticket reaches the merge queue or a next phase on a path that does not check the state,
   held by the interleavings spec; the searches run again at S2-I find no path the list lacks;
@@ -271,7 +313,8 @@ Paths are from `apps/forge/` unless they start at the root. Effort is opus at me
   through the entry and the leave in one change and writes no record; a crash between the entry's hold and the leave
   derives `leave-hook-point` again, and the exit happens once; `FrozenTicketStateProblems.json` and
   `FrozenLogProblems.json` are retaken with their reason; the end to end of section 2 passes at S3-B in twenty separate
-  runs, with the end to end specs of stages 1 and 2; `bun run verify` is green at S3-B.
+  runs, with the end to end specs of stages 1 and 2; `bun run verify` is green at S3-B, and `cd apps/forge && bun run
+  verify:integration` is green there, run unasked.
 - Tests: 3A section 7's: an interleavings spec per hook point and per `entry`, with a list given by the spec, each path
   of 3A sections 5 and 6 refused or passing it by; the crash spec; a choke point spec per refusal with its allowed
   twin; an empty list per hook point and `entry` against today's records; a held ticket at a hook point that does not
@@ -375,4 +418,5 @@ Stage 1's leftovers keep the owners of `cut-stage-2.md` section 6; none is stage
 stages: `lines/1-H-to-6-F.md` (6.F); `lines/1-J-to-9-A.md` and `lines/1-I-unowned.md` item 4 (9.A); the specification
 points of `cut-stage-2.md` section 6 (9.B); `lines/1-H-unowned.md` item 2 (9.D). Decision [175]'s case waits for 6.B,
 the gate profiles' re-key (`lines/1-C-unowned.md` item 6) for 6.C, 1.F's exception (`lines/1-F-unowned.md` item 5) for
-8.A and 9.A.
+8.A and 9.A. Decision [183], the gates of the next gate step as each code agent's definition of done, is 4.E's, with
+5.G, 6.B and 6.C using its function (handoff section 7, 4.E).

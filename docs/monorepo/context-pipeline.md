@@ -813,6 +813,23 @@ its number there. Each answer is the owner's.
      storage is not installed or cannot be reached, is held: no run starts, its head stays as its state, the alert
      stands over its list, and it is listed in what waits on User under a kind of its own. This settles Q2A-3.
 
+### The owner's, 2 December
+
+183. Every agent that works on the code is given, in its first message and in the message that resumes it, the gates
+     that will run on its code next, as its definition of done: its work is done when each of them passes on its
+     latest commit, so it runs them itself and fixes what is red before it hands over, without a round trip through a
+     red gate. That is the gates of the next gate step that runs on its commits, as the pipeline places them (decision
+     172): Build gates after the builder, Review gates after a reviewer's fix, the merge's gates after a conflict
+     resolved at the merge, and none where that step is switched off; in their order, with their command, folder and
+     network (decision 107). It holds for the
+     builder, "Builder fixes the merge", a reviewer that fixes its own findings (decision 147), a hook with "May change
+     the code" (decision 116), the agent that brings the branch up to date (decision 129), the agent that resolves a
+     conflict at the merge (decision 130), and each round of returned work. Forge still runs every gate itself and
+     takes no claim as true until it has (decision 52); a gate the agent cannot run, for the network or a tool the
+     machine lacks, it names in its report. Today the builder gets its build gates and the reviewer one checks line;
+     this gives the same to every agent that changes code, from the record's placements. User chose the next gate step
+     only, not every later gate, on 2 December.
+
 ## 3. A hook
 
 | It declares | Meaning |
