@@ -116,8 +116,6 @@ export interface TargetCatchUpFacts {
 
 /** What an Airlock agent is sent in for: the conflict of the merge-in, the re-review of its resolution, or the red gate on the merged tree. */
 export interface AirlockFacts {
-  /** `before-human-code-review` for a conflict re-reviewer under a build or review job in `merging-main`, outside any Airlock. */
-  mergePlacement:  'airlock' | 'before-human-code-review';
   worktree:        string;
   branchTip:       string;
   targetTip:       string;

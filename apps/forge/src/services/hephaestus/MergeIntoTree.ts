@@ -1,6 +1,6 @@
 /**
- * One merge of the target into a ticket's worktree, shared by a review's catch-up and a round of `merging-main`: the tips it is checked
- * against, its line and its settlement.
+ * One merge of the target into a ticket's worktree, shared by a review's catch-up and a track-merge build's line merge: the tips it is
+ * checked against, its line and its settlement.
  */
 import { join }                                                                          from 'node:path';
 import { MergeSettlementIngestion, type SettledTargetMerge, type TargetMergeSettlement } from '../../adapters/merge-settlement/MergeSettlementIngestion.ts';
@@ -21,7 +21,7 @@ import { WorktreeJobs }                                                         
 /** The tips the catch-up merge was checked against, kept before its process starts, so every later step reads the same two. */
 export type TargetMergeRecord = MergeSides;
 
-/** Where one merge of the target into a ticket's worktree runs and settles: the catch-up before a review, or a round of `merging-main`. */
+/** Where one merge of the target into a ticket's worktree runs and settles: the catch-up before a review, or a build's line merge. */
 export interface MergeIntoTreeFiles {
   childFolder:    string;
   settlementFile: string;

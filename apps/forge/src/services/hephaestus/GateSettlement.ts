@@ -4,7 +4,7 @@
  */
 import { mkdirSync }                              from 'node:fs';
 import { join }                                   from 'node:path';
-import type { GateRunStamp }                      from '../../domain/tracker-model/@types/GatePhase.ts';
+import type { GatePhase, GateRunStamp }           from '../../domain/tracker-model/@types/GatePhase.ts';
 import type { GateOutcome, Job }                  from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecordFieldsOf }                 from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Board }                             from '../../domain/tracker-model/Board.ts';
@@ -80,22 +80,11 @@ function settleJudgedGate(hold: HoldContext, job: Readonly<Job>, gate: Extract<G
   return true;
 }
 
-/** The review job recorded its review already: its session is back from a resume that `merging-main` sent it on. */
-function reviewPassIsSettled(board: Board, job: Readonly<Job>): boolean {
-  let launched = false;
-  for (const record of board.logRecordsSoFar()) {
-    if (record.kind === 'job-launched' && record.jobId === job.id) launched = true;
-    if (launched && record.kind === 'review-recorded' && record.ticketId === WorktreeJobs.ticketIdOf(job)) return true;
-  }
-  return false;
-}
-
-/**
- * With merge approval on, a gated build with no review phase that lands on the main line merges the target into its worktree before its
- * ticket waits for User's Merge; one bound for a track queues at once.
- */
-function buildMergesMainFirst(board: Board, job: Readonly<Job>, mainLine: string): boolean {
-  return !board.reviewIsSetFor(WorktreeJobs.ticketIdOf(job)) && board.mergeApprovalAppliesTo(job.target ?? mainLine, mainLine);
+/** The stamp a judged run records: the manifest it ran under; a run that ran nothing keeps the stamp of the gates its phase runs now. */
+function judgedRunStampOf(board: Pick<Board, 'appliedPipeline'>, gate: Extract<GateProgress, { verdict: 'judged' }>, phase: GatePhase): GateRunStamp | null {
+  if (gate.ran) return gate.manifest;
+  const pipeline = board.appliedPipeline();
+  return pipeline === null ? null : AppliedPipelineUtil.gateRunStampOf(pipeline, phase);
 }
 
 /**
@@ -129,16 +118,10 @@ function settleGate(hold: HoldContext, job: Readonly<Job>, observation: BuildJob
     BuildJobHold.openUnreadableFileIncident(hold, job, start);
     return;
   }
-  // A run stamps the manifest it ran under; a review that ran nothing keeps the green the hold just found current.
-  const pipeline = board.appliedPipeline();
-  const keptStamp = pipeline === null ? null : AppliedPipelineUtil.gateRunStampOf(pipeline, phase);
-  if (!settleJudgedGate(hold, job, gate, gate.ran ? gate.manifest : keptStamp)) return;
+  // A review that ran nothing keeps the green the hold just found current.
+  if (!settleJudgedGate(hold, job, gate, judgedRunStampOf(board, gate, phase))) return;
   const headCommit = String(BuildReport.reportFieldOf(observation.report, 'headCommit'));
   if (job.kind === REVIEW_JOB_KIND) {
-    if (reviewPassIsSettled(board, job)) {
-      hold.logged.push(...board.moveJob(job.id, 'merging-main', at).logged);
-      return;
-    }
     const settled = ReviewOutcome.settleReviewPass({
       board,
       at,
@@ -150,13 +133,8 @@ function settleGate(hold: HoldContext, job: Readonly<Job>, observation: BuildJob
       jobFolder:         WorktreeJobs.jobFolderOf(hold.context.workspace, job),
       limits:            LIFECYCLE_LIMITS,
       decisionWordingOf: hold.context.decisionWordingOf,
-      mainLine:          hold.context.mainLine,
     });
     hold.logged.push(...settled.logged);
-    return;
-  }
-  if (buildMergesMainFirst(board, job, hold.context.mainLine)) {
-    hold.logged.push(...board.moveJob(job.id, 'merging-main', at).logged);
     return;
   }
   // A pipeline without a review phase lands a gated build directly, by the exit of the hook point after the build. A green the pipeline
@@ -168,6 +146,7 @@ export const GateSettlement = Object.freeze({
   gateRanFieldsOf,
   recordGateStepRuns,
   settleJudgedGate,
+  judgedRunStampOf,
   settleBuilt,
   settleGate,
 });

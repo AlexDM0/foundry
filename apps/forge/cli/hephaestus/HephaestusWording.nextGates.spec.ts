@@ -217,7 +217,6 @@ describe('an agent at the merge', () => {
     id: 'J8', kind: 'merge', role: null, state: 'merging'
   });
   const airlock: AirlockFacts = {
-    mergePlacement:  'airlock',
     worktree:        '/example-agency/storefront/.example-worktrees/airlock',
     branchTip:       '1111111111111111111111111111111111111111',
     targetTip:       '2222222222222222222222222222222222222222',
@@ -244,19 +243,6 @@ describe('an agent at the merge', () => {
     const board = boardOf([mergeJob, reReviewer]);
     expect(namedGatesOf(firstMessageOf(reReviewer, factsOf(board, reReviewer, { airlock: { ...airlock, phase: 're-reviewing' } })))).toEqual(MERGE_GATES);
     expect(namedGatesOf(resumeLineOf(board, reReviewer))).toEqual(MERGE_GATES);
-  });
-
-  test('that re-reviews a merge of the main line before User\'s code review is told the gates of its job\'s phase', () => {
-    const reviewJob = jobOf({
-      id: 'J8', kind: 'review', role: 'reviewer', state: 'merging-main'
-    });
-    const reReviewer = jobOf({
-      id: 'J9', kind: 'merge-agent', role: 'conflict-re-reviewer', parentJobId: 'J8'
-    });
-    const board = boardOf([reviewJob, reReviewer]);
-    const beforeTheCodeReview = { ...airlock, mergePlacement: 'before-human-code-review', phase: 're-reviewing' } as const;
-    expect(JobNextGateSteps.codeChangingRunOf(board, reReviewer)).toBe('merge-main-into-the-tree-in-review');
-    expect(namedGatesOf(firstMessageOf(reReviewer, factsOf(board, reReviewer, { airlock: beforeTheCodeReview })))).toEqual(REVIEW_GATES);
   });
 });
 

@@ -3046,5 +3046,50 @@
       }
     ]
   },
-  "amendments": []
+  "amendments": [
+    {
+      "package": "5.G",
+      "decision": "[129]",
+      "reason": "Nothing merges the main line into a reviewed or gated branch unasked: the check of the branch against the target's tip before User's merge goes with merging-main.",
+      "variants": [
+        "one ticket, merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "before": "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]"
+    },
+    {
+      "package": "5.G",
+      "decision": "[129]",
+      "reason": "Nothing merges the main line into a reviewed or gated branch unasked: the check of the branch against the target's tip before User's merge goes with merging-main.",
+      "variants": [
+        "one ticket, merge approval",
+        "merge update",
+        "merge update, conflicted"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "before": "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)"
+    },
+    {
+      "package": "5.G",
+      "decision": "[129]",
+      "reason": "Nothing merges the main line into a reviewed or gated branch unasked: the check of the branch against the target's tip before User's merge goes with merging-main.",
+      "variants": [
+        "one ticket, review and merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "before": "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 cccccccccccccccccccccccccccccccccccccccc [hooks-off] (ceiling <repository>/.forge-worktrees)"
+    }
+  ]
 }

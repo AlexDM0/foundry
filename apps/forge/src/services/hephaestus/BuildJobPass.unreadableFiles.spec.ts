@@ -80,18 +80,16 @@ function plantJobFile(scene: UnreadableFileScene, jobId: string, fileName: strin
 
 function observationOf(scene: UnreadableFileScene, reading: Partial<BuildJobObservation> = {}): BuildJobObservation {
   return {
-    jobId:            scene.job.id,
-    setup:            'installed',
-    installStepRuns:  [],
-    calls:            0,
-    report:           { headCommit: 'example-head-commit' },
-    agentEnd:         null,
-    gate:             { verdict: 'pending' },
-    sandboxRefusal:   null,
-    targetCatchUp:    { verdict: 'not-checked' },
-    lineMerge:        { verdict: 'not-started' },
-    mainMerge:        null,
-    conflictReReview: null,
+    jobId:           scene.job.id,
+    setup:           'installed',
+    installStepRuns: [],
+    calls:           0,
+    report:          { headCommit: 'example-head-commit' },
+    agentEnd:        null,
+    gate:            { verdict: 'pending' },
+    sandboxRefusal:  null,
+    targetCatchUp:   { verdict: 'not-checked' },
+    lineMerge:       { verdict: 'not-started' },
     ...reading,
   };
 }

@@ -33,7 +33,6 @@ import { JobNextGateSteps }                         from './JobNextGateSteps.ts'
 import { JobResumption }                            from './JobResumption.ts';
 import { JobTicketDocuments }                       from './JobTicketDocuments.ts';
 import { LineMerge }                                from './LineMerge.ts';
-import { MainMergeRounds }                          from './MainMergeRounds.ts';
 import { PipelineAgentSessions }                    from './PipelineAgentSessions.ts';
 import { RedHandoff }                               from './RedHandoff.ts';
 import { RunContextFiles, type RunContextFacts }    from './RunContextFiles.ts';
@@ -42,13 +41,9 @@ import { SessionPlaces, type SessionPlace }         from './SessionPlace.ts';
 import { StoredFileUnreadable }                     from './StoredFileUnreadable.ts';
 import { TargetCatchUps }                           from './TargetCatchUps.ts';
 
-/**
- * The Airlock phase an agent is launched or resumed in, read from its merge job's slot. Under a build or review job in `merging-main`, the
- * agent is the conflict re-reviewer of the merge before User's code review.
- */
+/** The Airlock phase an agent is launched or resumed in, read from its merge job's slot. */
 function airlockAgentPhaseOf(board: Board, job: Readonly<Job>): AirlockAgentPhase {
   const parent = board.jobs().find((candidate) => candidate.id === job.parentJobId);
-  if (parent?.state === 'merging-main') return 're-reviewing';
   const phase = parent?.airlock?.phase;
   return phase === 'fixing' || phase === 're-reviewing' ? phase : 'resolving';
 }
@@ -63,20 +58,6 @@ function airlockFactsOf(
   if (job.kind !== 'merge-agent' || job.parentJobId === null) return null;
   const mergeJob       = board.jobs().find((candidate) => candidate.id === job.parentJobId);
   const resumesSession = JobResumption.sessionOwnerJobIdOf(board.logRecordsSoFar(), job) !== job.id;
-  if (mergeJob?.state === 'merging-main') {
-    const conflict = MainMergeRounds.mainMergeConflictOf(trackerDirectory, mergeJob);
-    if (StoredFileUnreadable.isUnreadableFile(conflict)) return { unreadableJobFile: StoredFileUnreadable.unreadableJobFileOn(mergeJob.id, conflict) };
-    return {
-      mergePlacement:  'before-human-code-review',
-      worktree:        checkout,
-      branchTip:       conflict?.branchTip ?? '',
-      targetTip:       conflict?.targetTip ?? '',
-      phase:           're-reviewing',
-      conflictedFiles: conflict?.conflictedFiles ?? [],
-      redHandoff:      null,
-      resumesSession,
-    };
-  }
   const mergeJobFolder = jobFolderIn(trackerDirectory, job.parentJobId);
   const phase          = airlockAgentPhaseOf(board, job);
   const kept           = AirlockFactsFile.keptFactsOf(mergeJobFolder, job.parentJobId);
@@ -87,7 +68,6 @@ function airlockFactsOf(
   const redHandoff = RedHandoff.redHandoffFactsOf(trackerDirectory, mergeJobFolder);
   if (StoredFileUnreadable.isUnreadableFile(redHandoff)) return { unreadableJobFile: StoredFileUnreadable.unreadableJobFileOn(job.parentJobId, redHandoff) };
   return {
-    mergePlacement:  'airlock',
     worktree:        checkout,
     branchTip:       mergeJob?.airlock?.branchTip ?? '',
     targetTip:       mergeJob?.airlock?.targetTip ?? '',

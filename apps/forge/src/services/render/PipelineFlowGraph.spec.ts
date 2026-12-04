@@ -119,7 +119,7 @@ describe('the flow shapes the designs draw', () => {
     expect(graph.insertSlots).toEqual([]);
   });
 
-  test('Flow.dc.html with Human code review on: three merges of main, each with its placement and the worker its meter derives from', () => {
+  test('with Human code review on, nothing merges before it: two merges of main, each with its placement and the worker its meter derives from', () => {
     const graph = graphOf({ ...DRAWN_PIPELINE, approvals: { merge: true } });
     expect(nodeIdsOf(graph)).toEqual([
       'ticket-creation',
@@ -130,9 +130,6 @@ describe('the flow shapes the designs draw', () => {
       'review',
       'gates-review',
       're-review',
-      'merge-before-human-code-review',
-      're-review-before-human-code-review',
-      'gates-review-again',
       'human-code-review',
       'airlock',
       'merge-in-airlock',
@@ -145,17 +142,13 @@ describe('the flow shapes the designs draw', () => {
         nodeId: 'merge-before-review', mergePlacement: 'before-review', derivedFrom: 'builder', dialogTarget: null
       },
       {
-        nodeId: 'merge-before-human-code-review', mergePlacement: 'before-human-code-review', derivedFrom: 'last-worker', dialogTarget: 'merge-step'
-      },
-      {
         nodeId: 'merge-in-airlock', mergePlacement: 'airlock', derivedFrom: 'last-worker', dialogTarget: 'merge-step'
       },
     ]);
-    expect(nodeOf(graph, 'gates-review-again').phase).toBe('review');
     expect(nodeOf(graph, 'human-code-review').switchState).toBe('on');
   });
 
-  test('the three re-review nodes of Flow.dc.html carry their dialog targets: the review step for the review’s, the merge step for both others', () => {
+  test('the two re-review nodes carry their dialog targets: the review step for the review’s, the merge step for the Airlock’s', () => {
     const graph = graphOf({ ...DRAWN_PIPELINE, approvals: { merge: true } });
     const reReviews = graph.nodes.filter((node) => node.nodeKind === 're-review').map(({
       nodeId, role, dialogTarget, conditional, thresholdLines
@@ -165,9 +158,6 @@ describe('the flow shapes the designs draw', () => {
     expect(reReviews).toEqual([
       {
         nodeId: 're-review', role: 'reReviewer', dialogTarget: 'review-step-re-review', conditional: true, thresholdLines: 750
-      },
-      {
-        nodeId: 're-review-before-human-code-review', role: 'conflictReReviewer', dialogTarget: 'merge-step-re-review', conditional: true, thresholdLines: 750
       },
       {
         nodeId: 're-review-in-airlock', role: 'conflictReReviewer', dialogTarget: 'merge-step-re-review', conditional: true, thresholdLines: 750
@@ -181,10 +171,8 @@ describe('the flow shapes the designs draw', () => {
     expect(nodeIdsOf(graph)).not.toContain('merge-before-review');
     expect(nodeIdsOf(graph)).not.toContain('gates-review');
     expect(mergeNodesOf(graph).map((node) => [node.nodeId, node.derivedFrom])).toEqual([
-      ['merge-before-human-code-review', 'builder'],
       ['merge-in-airlock', 'builder'],
     ]);
-    expect(nodeOf(graph, 'gates-review-again').phase).toBe('build');
     expect(nodeOf(graph, 'merge-in-airlock').settings).toEqual(WORKER_PAIR);
   });
 
@@ -393,8 +381,6 @@ describe('the editing marks', () => {
     expect(nodeOf(graph, 'builder').settings).toEqual({ model: 'fable', effort: 'xhigh' });
     expect(nodeOf(graph, 're-review').mark).toBe('changed');
     expect(nodeOf(graph, 'human-code-review').mark).toBe('changed');
-    expect(nodeOf(graph, 'merge-before-human-code-review').mark).toBe('new');
-    expect(nodeOf(graph, 'gates-review-again').mark).toBe('new');
     expect(nodeOf(graph, 'review').mark).toBe('unchanged');
     expect(nodeOf(graph, 'ticket-creation').mark).toBe('unchanged');
   });
