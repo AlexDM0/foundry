@@ -38,7 +38,10 @@ async function ticketArtifactsOf(boardReads: StoreReadFace, ticketReference: str
   if (ticket === undefined) return null;
   const ticketId = ticket.frontmatter.id;
   const ticketArtifacts = boardReads.ticketArtifacts();
-  const listing = await listTicketArtifacts(ticketArtifacts, { ticketNumber: ticketId, status: ticket.frontmatter.status, view: board.ticketPipelineViewOf(ticketId) });
+  const { status, hookPoint } = ticket.frontmatter;
+  const listing = await listTicketArtifacts(ticketArtifacts, {
+    ticketNumber: ticketId, status, hookPoint: hookPoint?.hookPoint ?? null, view: board.ticketPipelineViewOf(ticketId),
+  });
   return TicketArtifactsMappingUtil.ticketArtifactsOf({
     ticketId,
     storageAdapterId: storageAdapterIdOf(ticket, boardReads.readPipelineVersions()),

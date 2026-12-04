@@ -386,7 +386,7 @@ export class Board {
       moveIntoReview:      (ticketId, commit, at) => this.moveIntoReviewAtItsExit(ticketId, commit, at),
       queueWhileGreen:     (ticketId, target, tree, at) => this.mergeQueueMarks.queueWhileGreen(ticketId, target, tree, at),
     });
-    this.ticketArtifactMoves = new TicketArtifactMoves(this.records);
+    this.ticketArtifactMoves = new TicketArtifactMoves(this.records, (ticketId) => this.hookPointMoves.hookPointListsOf(ticketId));
     this.pipelineDraftMoves = new PipelineDraftMoves(this.records);
     this.reviewBars         = new ReviewBars(this.records);
     this.tracks             = new Tracks(this.records, {

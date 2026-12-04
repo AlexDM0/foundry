@@ -18,6 +18,7 @@ import type { TicketStatus }                       from './@types/Ticket.ts';
 import type { BoardRecords }                       from './BoardRecords.ts';
 import { BoardRefusal, type HookPointGuardedMove } from './BoardRefusal.ts';
 import { AppliedPipelineUtil }                     from './utils/AppliedPipelineUtil.ts';
+import type { TicketHookPointList }                from './utils/ArtifactStepUtil.ts';
 import { HookPointStateUtil }                      from './utils/HookPointStateUtil.ts';
 import type { BodyGapsOf }                         from './utils/TicketDocumentReadinessUtil.ts';
 
@@ -142,6 +143,14 @@ export class HookPointMoves {
     if (state === undefined) return;
     ticket.frontmatter.hookPoint = { ...state, entry };
     this.records.markChanged(ticket);
+  }
+
+  /** Each hook point's list for the ticket, as `TicketPipelineView.hookPoints` holds it. */
+  hookPointListsOf(ticketId: string): Readonly<Record<HookPointName, TicketHookPointList>> {
+    return HookPointStateUtil.byHookPoint((hookPoint): TicketHookPointList => {
+      const hooks = this.hooksOfHookPointFor(ticketId, hookPoint);
+      return { pipelineVersion: this.hookPointVersionOf(ticketId, hookPoint), hooks };
+    });
   }
 
   /** The version of each hook point's list for the ticket: the one it passed it with, the one it waits with, or the one it would read ahead. */

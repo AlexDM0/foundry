@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { ticketPipelineViewFixture }                 from '../../../testing/BoardFixtures.ts';
 import type { TicketRecord }                         from '../@types/TicketRecord.ts';
 import { ArtifactStepUtil, type TicketPipelineView } from './ArtifactStepUtil.ts';
 import { PipelineDefinitionUtil }                    from './PipelineDefinitionUtil.ts';
@@ -9,7 +10,7 @@ const AT = '2026-12-02T10:00:00.000Z';
 function specThenPlanView(): TicketPipelineView {
   const definition = PipelineDefinitionUtil.defaultDefinitionOf();
   definition.ticketPhase.route = 'spec-then-plan';
-  return definition;
+  return ticketPipelineViewFixture(definition);
 }
 
 function recordOf(signed: boolean): TicketRecord {

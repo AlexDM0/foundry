@@ -31,6 +31,8 @@ import type { BoardRefusalDetail }     from '../domain/tracker-model/BoardRefusa
 import { refusalIsBoardRefusal }       from '../domain/tracker-model/BoardRefusal.ts';
 import type { HookPointHooks }         from '../domain/tracker-model/HookPointMoves.ts';
 import { createLogger }                from '../domain/tracker-model/Logger.ts';
+import type { TicketPipelineView }     from '../domain/tracker-model/utils/ArtifactStepUtil.ts';
+import { HookPointStateUtil }          from '../domain/tracker-model/utils/HookPointStateUtil.ts';
 import { PipelineDefinitionUtil }      from '../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { pipelineRecordsOf }           from './PipelineRecordsOfPipeline.ts';
 import type { TicketDocumentsFixture } from './TicketDocumentFixtures.ts';
@@ -86,6 +88,11 @@ export function epicFixture(overrides: Partial<EpicFrontmatter> = {}): Epic {
     ...overrides,
   };
   return { frontmatter, body: '' };
+}
+
+/** A ticket's pipeline view of one definition, with no hooks at any hook point, as every view reads until hooks are in the record. */
+export function ticketPipelineViewFixture(definition: PipelineDefinition = PipelineDefinitionUtil.defaultDefinitionOf()): TicketPipelineView {
+  return { ...definition, hookPoints: HookPointStateUtil.byHookPoint(() => ({ pipelineVersion: null, hooks: [] })) };
 }
 
 /** The next task id is one past the highest row handed in, as a tracker that filed those rows itself would hold. */

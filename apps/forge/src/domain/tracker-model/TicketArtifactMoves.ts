@@ -63,7 +63,10 @@ export interface GrantedWaiver {
 }
 
 export class TicketArtifactMoves {
-  constructor(private readonly records: BoardRecords) {}
+  constructor(
+    private readonly records: BoardRecords,
+    private readonly hookPointListsOf: (ticketId: string) => TicketPipelineView['hookPoints'],
+  ) {}
 
   /**
    * The pipeline a ticket runs on: its Ticket phase from the version it was filed under, every later phase from the applied version, or
@@ -74,7 +77,11 @@ export class TicketArtifactMoves {
     const own: PipelineDefinition = this.records.pipelineVersionOfTicket(ticketId)?.definition ?? applied;
     const laterPhases = own.ticketPhase.route === applied.ticketPhase.route ? applied : own;
     return {
-      ticketPhase: own.ticketPhase, buildPhase: laterPhases.buildPhase, reviewPhase: laterPhases.reviewPhase, mergePhase: laterPhases.mergePhase
+      ticketPhase: own.ticketPhase,
+      buildPhase:  laterPhases.buildPhase,
+      reviewPhase: laterPhases.reviewPhase,
+      mergePhase:  laterPhases.mergePhase,
+      hookPoints:  this.hookPointListsOf(ticketId),
     };
   }
 
@@ -82,8 +89,9 @@ export class TicketArtifactMoves {
   standingOfFile(ticketId: string, fileName: string): ArtifactStepStanding {
     const view = this.ticketPipelineViewOf(ticketId);
     const record = this.records.ticketRecordOf(ticketId);
-    const { status } = this.records.requireTicket(ticketId).frontmatter;
-    const position = ArtifactStepUtil.positionOf(view, status, record, status === 'in-review' && this.latestReviewIsAReReview(ticketId), this.rowsInAnOpenSessionOf(ticketId));
+    const { status, hookPoint } = this.records.requireTicket(ticketId).frontmatter;
+    const inReReview = status === 'in-review' && this.latestReviewIsAReReview(ticketId);
+    const position = ArtifactStepUtil.positionOf(view, status, record, inReReview, this.rowsInAnOpenSessionOf(ticketId), hookPoint?.hookPoint ?? null);
     return ArtifactStepUtil.standingOf(view, position, record, fileName);
   }
 

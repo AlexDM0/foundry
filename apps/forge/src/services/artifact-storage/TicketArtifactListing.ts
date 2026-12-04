@@ -2,6 +2,7 @@
  * A ticket's list of artifacts, joined from what the pipeline it runs on will deliver, what its record holds and what the storage's checks
  * find: the ticket's own document first, then the files forge keeps, then the rest by row, a file withdrawn or delivered earlier kept.
  */
+import type { HookPointName }                                         from '../../domain/tracker-model/@types/HookPoint.ts';
 import type { DeliversEntry }                                         from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { TicketStatus }                                          from '../../domain/tracker-model/@types/Ticket.ts';
 import type { ArtifactStepStandingKind, UnusableTicketRecordReading } from '../../domain/tracker-model/@types/TicketArtifact.ts';
@@ -44,6 +45,8 @@ export type TicketArtifactListing =
 export interface TicketArtifactListingRequest {
   ticketNumber: TicketNumber;
   status:       TicketStatus;
+  /** The hook point the ticket waits at; `null` between hook points. */
+  hookPoint:    HookPointName | null;
   view:         TicketPipelineView;
 }
 
@@ -112,7 +115,7 @@ export async function listTicketArtifacts(ticketArtifacts: TicketArtifacts, requ
   if (reading.verdict !== 'read') return { verdict: 'held', reading };
   const { record } = reading;
   const { view } = request;
-  const position = ArtifactStepUtil.positionOf(view, request.status, record);
+  const position = ArtifactStepUtil.positionOf(view, request.status, record, false, new Set(), request.hookPoint);
   const rows = ArtifactStepUtil.flowRowsOf(view);
   const deliveredNames = deliveredNamesOf(record);
 

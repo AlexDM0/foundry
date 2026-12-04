@@ -89,7 +89,21 @@ function newestEnteredVersionOf(logRecords: readonly LogRecord[], ticketId: stri
   return entered.fields.pipelineVersion ?? null;
 }
 
+/** A value for every hook point, in run order. */
+function byHookPoint<Value>(valueOf: (hookPoint: HookPointName) => Value): Readonly<Record<HookPointName, Value>> {
+  return {
+    'after-the-spec-or-ticket-step': valueOf('after-the-spec-or-ticket-step'),
+    'after-the-plan':                valueOf('after-the-plan'),
+    'after-the-ticket':              valueOf('after-the-ticket'),
+    'after-the-build':               valueOf('after-the-build'),
+    'after-the-review':              valueOf('after-the-review'),
+    'after-approve-the-code':        valueOf('after-approve-the-code'),
+    'after-the-merge':               valueOf('after-the-merge'),
+  };
+}
+
 export const HookPointStateUtil = Object.freeze({
+  byHookPoint,
   documentAtHookPoint,
   exitOf,
   hookPointBeforeApproveTheCode,
