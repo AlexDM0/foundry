@@ -1,6 +1,6 @@
 /**
  * The ticket form's Overview: the state card with its Flint slot, the newest open incident, the likely action, the live job's controls,
- * Next, Other moves, Facts, and the ticket's spec and plan. Watch is a link, so a stream that is down never disables it.
+ * Next, the hook points, Other moves, Facts, and the ticket's spec and plan. Watch is a link, so a stream that is down never disables it.
  */
 
 import { useState } from 'react';
@@ -25,6 +25,7 @@ import { useBoardHrefOf }                    from '../../shared/routing/BoardRou
 import { StateToneUtil }                     from '../../utils/StateToneUtil.ts';
 import { DetailFacts, TextParts }            from './DetailParts.tsx';
 import { JobStopMenu }                       from './JobStopMenu.tsx';
+import { TicketHooks }                       from './TicketHooks.tsx';
 import { TicketMoves, MoveButton }           from './TicketMoves.tsx';
 import type {
   LeadActionModel,
@@ -182,6 +183,7 @@ export function TicketOverview({ ticketId, model }: { readonly ticketId: string;
       <TitledBlock title="Artifacts" rule="above"><ArtifactsLink ticketId={ticketId} /></TitledBlock>
       {model.whereItLands === null ? null : <WhereItLands key={ticketId} ticketId={ticketId} model={model.whereItLands} />}
       {model.nextSteps === null ? null : <TitledBlock title="Next" rule="above"><NumberedSteps steps={model.nextSteps} /></TitledBlock>}
+      {model.hookPoints.length === 0 ? null : <TitledBlock title="Hooks" rule="above"><TicketHooks hookPoints={model.hookPoints} /></TitledBlock>}
       {model.otherMoves.length === 0 ? null : (
         <TitledBlock title="Other moves" rule="above">
           <TicketMoves key={ticketId} ticketId={ticketId} moves={model.otherMoves} />

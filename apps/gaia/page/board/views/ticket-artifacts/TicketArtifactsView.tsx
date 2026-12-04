@@ -1,8 +1,7 @@
 /**
- * A ticket's artifacts on a page of their own at `artifacts/ticket/<id>`: the alerts over the list, a hook the ticket waits on among them
- * with its moves, then each file by phase with what it delivered, its sign-off and the action that opens it; and one file at
- * `.../file/<name>[/version/<version>]`, read only. Markdown is drawn from its text in a sandboxed frame, HTML runs in the artifact frame,
- * any other file shows as its text. A painted screen runs no read.
+ * A ticket's artifacts at `artifacts/ticket/<id>`: the alerts over the list (a hook the ticket waits on, with its moves, among them), then
+ * each file by phase with what it delivered, its sign-off and its open action; and one file at `.../file/<name>[/version/<version>]`, read
+ * only: markdown drawn in a sandboxed frame, HTML in the artifact frame, any other file as text. A painted screen runs no read.
  */
 import {
   createContext,
