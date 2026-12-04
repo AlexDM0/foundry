@@ -261,7 +261,8 @@ D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
   `FrozenPipelineProblems.json` retaken with its reason; `bun run verify:forge` green. Readings in
   [`run-readings.md`](run-readings.md), "4.A"; lines in [`lines/4-A-to-4-D.md`](lines/4-A-to-4-D.md),
   [`lines/4-A-to-4-F.md`](lines/4-A-to-4-F.md) and [`lines/4-A-unowned.md`](lines/4-A-unowned.md). Took
-  `lines/3-B-to-4-A.md` and `lines/1-B-to-spine.md`.
+  `lines/3-B-to-4-A.md` and `lines/1-B-to-spine.md`. Open: the stage 3 interleavings specs still read the list
+  `HookPointWorld.ts` hands in, not a version's (`lines/4-A-to-4-D.md` item 9). Review: [`reviews/4-A.md`](reviews/4-A.md).
 - 4.B A script hook: open; depends on nothing.
 - 4.C An agent hook: open; depends on nothing.
 - 4.D Outcomes and counts, and the stage's end to end: open; waits for 4.A, 4.B and 4.C.
