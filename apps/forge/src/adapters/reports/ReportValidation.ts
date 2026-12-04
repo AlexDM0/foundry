@@ -87,7 +87,9 @@ function problemsOf(schema: JsonSchema, value: unknown, path: string): ReportPro
   return problems;
 }
 
+/** A session that ended with no structured output carries no report at all, which JSON cannot spell: it is a missing report. */
 export function reportVerdictOf(schema: JsonSchema, report: unknown): ReportVerdict {
+  if (report === undefined) return { verdict: 'invalid', problems: [{ code: 'required', path: '$' }] };
   const problems = problemsOf(schema, report, '$');
   return problems.length === 0 ? { verdict: 'valid' } : { verdict: 'invalid', problems };
 }

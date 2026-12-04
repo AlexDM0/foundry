@@ -7,12 +7,12 @@ import type { GitPathStyle }    from '../../../lib/git/GitPaths.ts';
 
 import type { RefMovesAllowed } from './RefMoves.ts';
 
-/** A fixer is a builder one attempt on, and is verified as one. */
 /**
  * `airlock-agent` is the ticket's last worker resumed into the Airlock for a conflict or a red merged tree; a conflict re-reviewer in the
- * Airlock is verified as a `reviewer`.
+ * Airlock is verified as a `reviewer`, and a fixer, a builder one attempt on, as a `builder`. A hook's agent is verified by where it ran:
+ * `hook-agent-on-snapshot` on its read-only snapshot of the code handed over, `hook-agent` in a folder of its own with no code.
  */
-export type VerifiedRole = 'builder' | 'reviewer' | 'airlock-agent' | 'pipeline-agent' | 'document-agent';
+export type VerifiedRole = 'builder' | 'reviewer' | 'airlock-agent' | 'pipeline-agent' | 'document-agent' | 'hook-agent' | 'hook-agent-on-snapshot';
 
 /** The roles that end with a report: the pipeline agent and a document agent are sessions, verified at each turn end with no report. */
 export type ReportingRole = Exclude<VerifiedRole, 'pipeline-agent' | 'document-agent'>;

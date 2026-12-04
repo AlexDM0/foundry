@@ -188,6 +188,12 @@ function documentAgentVerdictOf(job: RelayingJob, command: ControlCommand): Boun
   return { verdict: 'admitted', command: { ...command, jobId: job.id } as ControlCommand };
 }
 
+/** A hook's agent asks nothing and changes no board record: it hands over the files of its hook's Delivers, its own job stamped. */
+function hookAgentVerdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {
+  if (command.kind !== 'artifact-hand-over') return refused('command-not-allowed-for-role');
+  return { verdict: 'admitted', command: { ...command, jobId: job.id } };
+}
+
 function assistantVerdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {
   const incidentId = fieldOf(command, 'incidentId');
   const incident   = job.deliveredIncidents.find((delivered) => delivered.id === incidentId);
@@ -206,6 +212,7 @@ function verdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {
   if (job.role === 'assistant') return assistantVerdictOf(job, command);
   if (job.role === 'pipeline-agent') return pipelineAgentVerdictOf(job, command);
   if (DOCUMENT_AGENT_ROLES.has(job.role)) return documentAgentVerdictOf(job, command);
+  if (job.role === 'hook-agent') return hookAgentVerdictOf(job, command);
   return refused('command-not-allowed-for-role');
 }
 
