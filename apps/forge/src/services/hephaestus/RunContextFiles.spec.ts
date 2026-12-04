@@ -54,7 +54,9 @@ function versionEntryOf(fileName: string, content: Uint8Array): TicketRecordEntr
 /** The ticket step delivers its text, notes, a picture and a summary no one delivered; the storage holds the first three. */
 type StoredBytesOf = (fileName: string, content: Uint8Array) => Uint8Array;
 
-async function worldOf(storedBytesOf: StoredBytesOf = (_fileName, content) => content): Promise<{ board: Board; ticketArtifacts: TicketArtifacts }> {
+async function worldOf(
+  storedBytesOf: StoredBytesOf = (_fileName, content) => content, liveJobs: readonly Job[] = [],
+): Promise<{ board: Board; ticketArtifacts: TicketArtifacts }> {
   const version = pipelineVersionFixture();
   version.definition.ticketPhase.ticket.delivers = [
     { fileName: 'ticket.md', expects: { kind: 'exactly-one' } },
@@ -74,6 +76,7 @@ async function worldOf(storedBytesOf: StoredBytesOf = (_fileName, content) => co
   const { board } = boardWithAppliedVersions([version], {
     tickets:              [ticketFixture({ id: TICKET_ID, status: 'in-progress', pipelineVersion: 1 })],
     ticketRecordReadings: new Map([[TICKET_ID, { verdict: 'read', record: { formatVersion: 1, ticketNumber: TICKET_ID, entries } }]]),
+    jobs:                 [...liveJobs],
   });
   return { board, ticketArtifacts: createTicketArtifacts({ storages: [storage], storageIdOfTicket: () => 'files' }) };
 }
@@ -115,6 +118,23 @@ describe('a builder\'s context', () => {
     });
 
     expect(readdirSync(join(trackerDataFolder, 'tickets', 'read-copies', TICKET_ID))).toEqual(['J4-2']);
+  });
+
+  test('keeps the copies of another live run of the ticket', async () => {
+    const liveReviewer = {
+      ...BUILDER_JOB, id: 'J5', kind: 'review', role: 'reviewer', childInstance: 1
+    } as unknown as Job;
+    const { board, ticketArtifacts } = await worldOf(undefined, [liveReviewer]);
+    const trackerDataFolder = scratchFolder();
+    await RunContextFiles.runContextOf({
+      board, job: liveReviewer, ticketArtifacts, trackerDataFolder
+    });
+
+    await RunContextFiles.runContextOf({
+      board, job: BUILDER_JOB, ticketArtifacts, trackerDataFolder
+    });
+
+    expect(readdirSync(join(trackerDataFolder, 'tickets', 'read-copies', TICKET_ID)).sort()).toEqual(['J4-2', 'J5-1']);
   });
 
   test('names a damaged file and gives it not, and the run still starts', async () => {

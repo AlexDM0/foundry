@@ -1,6 +1,6 @@
 /**
  * Forge's read-only copies of a ticket's files for one run, whatever the storage holds them: one file per name in
- * `<data>/tickets/read-copies/<number>/<run identity>/`, a folder that goes when the run ends.
+ * `<data>/tickets/read-copies/<number>/<run identity>/`, a folder that goes once the run ended, at the ticket's next run or with the ticket.
  */
 import {
   existsSync,
