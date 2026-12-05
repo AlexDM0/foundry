@@ -9,6 +9,7 @@ import type {
   BoardDeliversExpectationDocument,
   BoardHookDocument,
   BoardHookFieldsDocument,
+  BoardHookIdDocument,
   BoardHookPointNameDocument,
   BoardHookRulesDocument,
   BoardKeptByForgeFileDocument,
@@ -381,8 +382,17 @@ function fileNameOfEntry(entry: BoardContextEntryDocument): string {
 }
 
 /** The edit the primary sends: a new hook appended at its hook point, or the placed hook whole. */
-function saveEditOf(fields: BoardHookFieldsDocument, hookPoint: BoardHookPointNameDocument, placed: BoardHookDocument | null) {
-  return placed === null ? { kind: 'add-hook', hookPoint, hook: fields } as const : { kind: 'save-hook', hookId: placed.hookId, hook: fields } as const;
+/** A new hook is added under the id a left "Add a hook" reserved, so the instructions written on the way belong to it. */
+function saveEditOf(
+  fields: BoardHookFieldsDocument,
+  hookPoint: BoardHookPointNameDocument,
+  placed: BoardHookDocument | null,
+  reservedHookId: BoardHookIdDocument | null = null,
+) {
+  if (placed !== null) return { kind: 'save-hook', hookId: placed.hookId, hook: fields } as const;
+  return reservedHookId === null ? { kind: 'add-hook', hookPoint, hook: fields } as const : {
+    kind: 'add-hook', hookPoint, hook: fields, reservedHookId
+  } as const;
 }
 
 export const HookDialogModel = Object.freeze({

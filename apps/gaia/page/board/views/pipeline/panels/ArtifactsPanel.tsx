@@ -1,7 +1,7 @@
 /**
  * The Artifacts panel: which files a ticket travels with and who gets them, read beside the pipeline in view and edit mode. It edits
  * nothing. Each name in an open row shows that row: its dialog in edit mode, its Details folded open in view mode. The foot says where
- * the files are stored, and in edit mode "Change" opens the storage dialog.
+ * the files are stored, and in edit mode "Change" opens the storage dialog. In setup the head leads back to the pipeline agent.
  */
 import { useState } from 'react';
 
@@ -12,11 +12,11 @@ import {
   TextButton,
   type DisclosureGroup
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { usePaintedPipelineScreen }                     from '../PipelineRecordReading.ts';
-import { PipelineSidePanel }                            from '../parts/PipelineSidePanel.tsx';
-import { storageNameOf, useArtifactStorages }           from '../storage/StorageReading.ts';
-import { ArtifactsPanelModel, type ArtifactsPanelName } from './ArtifactsPanelModel.ts';
-import type { SidePanelToggle }                         from './PipelineSidePanels.tsx';
+import { usePaintedPipelineScreen }                            from '../PipelineRecordReading.ts';
+import { PipelineSidePanel, type PipelineSidePanelBackAction } from '../parts/PipelineSidePanel.tsx';
+import { storageNameOf, useArtifactStorages }                  from '../storage/StorageReading.ts';
+import { ArtifactsPanelModel, type ArtifactsPanelName }        from './ArtifactsPanelModel.ts';
+import type { SidePanelToggle }                                from './PipelineSidePanels.tsx';
 
 function NameLinks({ names, onShowRow }: { readonly names: readonly ArtifactsPanelName[]; readonly onShowRow: (rowKey: string) => void }) {
   return (
@@ -33,12 +33,14 @@ export interface ArtifactsPanelProps {
   readonly panel:            SidePanelToggle;
   /** Shows the named row: opens its dialog in edit mode, folds its Details open in view mode. */
   readonly onShowRow:        (rowKey: string) => void;
-  /** Opens the storage dialog; absent in view mode, which changes nothing. */
+  /** Opens the storage dialog; absent in view mode, which changes nothing, and in setup, where Apply chooses the storage. */
   readonly onChangeStorage?: () => void;
+  /** In setup: the way back to the pipeline agent, in place of the ×. */
+  readonly backAction?:      PipelineSidePanelBackAction;
 }
 
 export function ArtifactsPanel({
-  definition, panel, onShowRow, onChangeStorage
+  definition, panel, onShowRow, onChangeStorage, backAction
 }: ArtifactsPanelProps) {
   const painted = usePaintedPipelineScreen().artifactsPanel;
   const [openRowId, setOpenRowId] = useState<string | null>(painted?.openRowId ?? null);
@@ -71,7 +73,7 @@ export function ArtifactsPanel({
       onOpenRow={setOpenRowId}
       isClosing={panel.state === 'closing'}
       onClosed={panel.onClosed}
-      onClose={panel.close}
+      {...(backAction === undefined ? { onClose: panel.close } : { backAction })}
       closeLabel="Close the artifacts"
       foot={(
         <span className="board-pipeline-artifacts-foot">
