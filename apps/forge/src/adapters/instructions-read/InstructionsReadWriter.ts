@@ -1,13 +1,13 @@
 /**
- * `instructions-<instance>.json`, the path and content hash of each instruction file a job's child instance was given, kept for the
- * record. Nothing in forge reads it back, so the format has a writer and no ingestion class.
+ * `instructions-<instance>.json`, the path and content hash of each instructions document and constitution a job's child instance was given,
+ * kept for the record. Nothing in forge reads it back, so the format has a writer and no ingestion class.
  */
 import { writeFileAtomically } from '../../lib/atomic-file/AtomicFile.ts';
 import { JsonTextUtil }        from '../../shared/utils/JsonTextUtil.ts';
 
 export const INSTRUCTIONS_READ_FORMAT_VERSION = 1;
 
-/** The file's path and the first hex digits of its content's SHA-256, as the session's launch read it. */
+/** The file's path and the full SHA-256 of its content, as the session's launch read it. */
 export interface InstructionFileReadRecord {
   path:        string;
   contentHash: string;

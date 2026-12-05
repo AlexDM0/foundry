@@ -3691,6 +3691,38 @@ here: the package, the question, the options, the reading built, and why.
   `-discarded`; log nothing. Built: nothing. Why: the log records what changed the draft, and a held or discarded
   proposal changed nothing.
 
+## 9.I
+
+- **Items of the cut found built (9.I).** The cut, checked at `e800d4741`, lists a copy read from the main line, one name
+  per fact and the copies' writes and removals (`stage-6-leftovers.md` items 3 to 5) as 9.I's. 6.G built item 3 and 6.M's
+  lines 1 and 3 (`fd8973042`: `boardDocumentsWereCommitted`, `INSTRUCTIONS_FILE_NAMES_OF_STEPS` alone, `CopyableAgentStep`
+  in `Pipeline.ts` alone), 6.M built item 5 (`lines/6-D-to-6-M.md` items 1 to 4: a copy on the main line written as a
+  change keeping its blob, the removal and the origin in the one commit and in `worktreeHoldsTheTexts`, the old
+  `hookInstructionsPathOf` exports gone), and the leftovers file was not corrected. 9.I checked each against the code and
+  its specs and built nothing again.
+- **Which launch asks git for a copy (9.I).** Options: a step whose version lists a copy, as the cut says; any version
+  that recorded a `boardDocumentsCommit`, as 6.G built. Built: kept 6.G's. Why: no version lists the documents it
+  committed (`PipelineVersionRecord` holds the commit alone), so "lists a copy" would need a new stored field or a git
+  read of the commit's paths at each launch; the flows of stages 1 to 8 already answer the call, so it makes no new one.
+- **A refused hook edit's definition (9.I).** Options: change `definitionAfterEdit`; hold what 6.B built. Built: specs
+  only. Why: `definitionAfterEdit` already returns the definition beside its `problem` and `CommandRoute` already reads
+  `uncheckedDefinitionAfterEdits`; `PipelineDefinitionEditUtil.hooks.spec.ts` now holds a save and a move refused
+  `delivery-still-read` inside a hook, and the route case is a line to 9.E.
+- **The author of a commit no version made (9.I).** Options: read the authors in the `rev-list` call; one `log -1` per
+  commit no version made. Built: `log -1 --no-show-signature --format=%an%x00%ae%x00%cI --end-of-options <commit> --` in a git
+  module of its own
+  (`src/lib/git/CommitAuthorship.ts`), asked only for such a commit; the applier is `{by: 'commit', commit, author:
+  {name, email}, at}`, `at` the committer's time. Why: the cut's call shape; a changed `rev-list` would move every recorded
+  answer of the documents' route. A commit whose author git cannot tell reads as an unreadable main line, never as an
+  applier with no author (fail closed). The recording of the call is 9.N's, so the specs give the author's reading by
+  hand.
+- **Two files of 9.E's taken (9.I).** `HephaestusRoutes.boardDocumentReadsOf` (one entry) and
+  `BoardDocumentsMappingUtil.spec.ts` (one fixture), since `BoardDocumentReads` and `BoardDocumentApplier` grew; 9.E
+  starts after 9.I and no other package of C9 owns them (`lines/9-I-to-9-E.md` item 2).
+- **`instructions-missing`'s wording (9.I).** Built: "job <id> is not launched: its instructions document or constitution
+  <path> is missing, or git cannot read the main line that holds it". Why: the notice carries only the path, which names
+  which document it is; the sentence names the three causes the launch refuses for.
+
 ## 9.L
 
 - **The new key of the setting of reviews and code approvals (9.L).** Options: `reviews-and-approvals`;
