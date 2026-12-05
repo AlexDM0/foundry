@@ -12,7 +12,6 @@ Paths are from `apps/forge/`. Each was taken to keep every commit green; the pro
    `mergedTip` from `@types/HoldContext.ts`; the `merge-conflict` test from `LaunchFacts.ts`; the job's kind handed to
    the message in `AgentChildLaunch.ts` and `@types/DrivePassRequest.ts`; the specs that built facts with
    `callBudget`. Proposed owner: 9.A, for a last look.
-3. **The research document** (not taken): `docs/research/compounding/data-and-improvements.md` line 228 names
-   `merge-conflict` as a `red-handoff.json` kind; it is `gate` or `customs` now. Proposed owner: 9.C (9.B runs beside).
+3. **The research document** is 9.B's by the cut's section 3, not unowned: its line is in `lines/9-K-to-9-B.md`.
 4. **`JobNextGateSteps.nextGateStepOfJob`'s `fixesAMerge`** is now set only by `LaunchFacts.ts` (a line merge's
    conflict or a target catch-up's conflict); no red handoff sets it. Nothing to change; for 9.A's last look.

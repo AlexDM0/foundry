@@ -1,7 +1,7 @@
 /**
- * A red handoff's facts both ways. What matters: what the writer stores reads back, a stored call budget left out; a missing file is
- * absent, a job that never went red; and a file not JSON, of another version, or with a field of the wrong shape, a merge conflict's kind
- * among them, is unreadable, never a job that did not go red, so no resume ladder restarts on it, and never a throw.
+ * A red handoff's facts both ways. What matters: what the writer stores reads back; a missing file is absent, a job that never went red;
+ * and a file not JSON, of another version, the format before included, or with a field of the wrong shape, is unreadable, never a job
+ * that did not go red, so no resume ladder restarts on it, and never a throw.
  */
 import { writeFileSync } from 'node:fs';
 import { join }          from 'node:path';
@@ -59,18 +59,15 @@ test.each<[string, RedHandoffFacts]>([
   expect(reading()).toEqual({ verdict: 'readable', facts });
 });
 
-test('facts stored with a call budget read back without it', () => {
-  writeFileSync(factsFilePath(), `${JSON.stringify({ version: RED_HANDOFF_FORMAT_VERSION, ...GATE_FACTS, callBudget: 30 })}\n`);
-  expect(reading()).toEqual({ verdict: 'readable', facts: GATE_FACTS });
-});
-
 test('a file that is not JSON is unreadable', () => {
   writeFileSync(factsFilePath(), '{"kind": ');
   expect(reading()).toMatchObject({ verdict: 'unreadable' });
 });
 
-test('facts of another version, or of none, are unreadable', () => {
+test('facts of another version, the format before included, or of none, are unreadable', () => {
   writeFileSync(factsFilePath(), `${JSON.stringify({ ...GATE_FACTS, version: RED_HANDOFF_FORMAT_VERSION + 1 })}\n`);
+  expect(reading()).toEqual({ verdict: 'unreadable', problem: { code: 'version-differs', field: 'version', expectedVersion: RED_HANDOFF_FORMAT_VERSION } });
+  writeFileSync(factsFilePath(), `${JSON.stringify({ ...GATE_FACTS, version: RED_HANDOFF_FORMAT_VERSION - 1 })}\n`);
   expect(reading()).toEqual({ verdict: 'unreadable', problem: { code: 'version-differs', field: 'version', expectedVersion: RED_HANDOFF_FORMAT_VERSION } });
   writeFileSync(factsFilePath(), `${JSON.stringify(GATE_FACTS)}\n`);
   expect(reading()).toEqual({ verdict: 'unreadable', problem: { code: 'version-differs', field: 'version', expectedVersion: RED_HANDOFF_FORMAT_VERSION } });
@@ -78,7 +75,6 @@ test('facts of another version, or of none, are unreadable', () => {
 
 test.each<[string, Record<string, unknown>, RedHandoffProblem]>([
   ['kind', { kind: 'lint' }, { code: 'field-is-not', field: 'kind', expected: 'a-red-handoff-kind' }],
-  ['kind of a merge conflict', { kind: 'merge-conflict' }, { code: 'field-is-not', field: 'kind', expected: 'a-red-handoff-kind' }],
   ['name', { name: null }, { code: 'field-is-not', field: 'name', expected: 'text' }],
   ['command', { command: 1 }, { code: 'field-is-not', field: 'command', expected: 'text-or-null' }],
   ['commit', { commit: null }, { code: 'field-is-not', field: 'commit', expected: 'a-commit' }],

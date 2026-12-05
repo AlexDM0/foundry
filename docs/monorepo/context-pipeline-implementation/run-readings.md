@@ -3707,10 +3707,12 @@ here: the package, the question, the options, the reading built, and why.
   stamp shows how long User has let it wait; `updated` moves with any edit, and the contract's stamp words have no word
   for an ask again or a stall, so a new word would be a contract change for one wording.
 - **The red handoff's stored format (9.K).** Options: raise the format to 2, refusing a stored file with
-  `callBudget` or `mergedTip`; keep 1 and read neither. Built: 1 kept; `merge-conflict` is no longer a kind, so a stored
-  one reads unreadable, and a stored `callBudget` is ignored as an unknown key; the frozen cases of the two fields are
-  dropped. Why: nothing writes `merge-conflict` and nothing read `callBudget`, so no stored file is misread, as the
-  board store's `mergeAccepted` was left at 3; a raise would rewrite every frozen case's stored text.
+  `callBudget` or `mergedTip`; keep 1 and read neither. Built: first 1 kept, then, at 9.K's review, raised to 2: a
+  stored file of format 1 is refused as of another version, the frozen cases store format 2 without `callBudget`, and
+  the frozen cases of the two fields are dropped. Why: the cut asks for the stored format's change, the root rule
+  refuses an older stored format before 1.0 rather than reading it leniently, and Done when names no file that still
+  names a red handoff's `callBudget`; a red handoff is a job's transient file, so a refused one only stops that job's
+  resume with its unreadable file.
 - **The job kind in the red handoff's message (9.K).** Options: store the job's kind in the facts; hand it to the
   message. Built: `redHandoffMessageOf(facts, jobKind, handOver?)`; a build, a review and a merge park the ticket, an
   agent hook's run could not run and its ticket waits at its hook point, a bring-up is abandoned. Why: every caller

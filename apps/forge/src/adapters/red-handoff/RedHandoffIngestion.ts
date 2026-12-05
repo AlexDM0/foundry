@@ -7,7 +7,7 @@ import { StoredJsonDocumentUtil } from '../utils/StoredJsonDocumentUtil.ts';
 import { StoredValueUtil }        from '../utils/StoredValueUtil.ts';
 import type { RedHandoffProblem } from './@types/RedHandoffProblem.ts';
 
-export const RED_HANDOFF_FORMAT_VERSION = 1;
+export const RED_HANDOFF_FORMAT_VERSION = 2;
 
 /** What went red, and which resume of how many fixes it: the resume message and a fresh session's first message are worded from it. */
 export interface RedHandoffFacts {
