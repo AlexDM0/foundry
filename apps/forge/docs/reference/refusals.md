@@ -86,17 +86,21 @@ These lines come from a session's relayed command or from a hook, and each exits
 
 ## Every printed refusal
 
-- [Tickets and rows](#tickets-and-rows) (44)
-- [Jobs and worktrees](#jobs-and-worktrees) (21)
-- [Epics](#epics) (4)
+- [Tickets and rows](#tickets-and-rows) (68)
+- [Jobs and worktrees](#jobs-and-worktrees) (32)
+- [Sign-offs](#sign-offs) (3)
+- [Ticket documents](#ticket-documents) (26)
+- [Epics](#epics) (5)
+- [Tracks](#tracks) (11)
 - [Filing drafts](#filing-drafts) (10)
 - [Decisions and incidents](#decisions-and-incidents) (13)
-- [Gates and pipeline](#gates-and-pipeline) (5)
-- [Pipeline setup](#pipeline-setup) (30)
-- [Airlocks and landing](#airlocks-and-landing) (12)
-- [Hephaestus and Hephaestus lock](#hephaestus-and-hephaestus-lock) (17)
-- [Hatch and roles](#hatch-and-roles) (7)
-- [Install and version](#install-and-version) (6)
+- [Gates and pipeline](#gates-and-pipeline) (14)
+- [Pipeline setup](#pipeline-setup) (66)
+- [Airlocks and landing](#airlocks-and-landing) (14)
+- [Hephaestus and Hephaestus lock](#hephaestus-and-hephaestus-lock) (23)
+- [Machine limit](#machine-limit) (5)
+- [Hatch and roles](#hatch-and-roles) (12)
+- [Install and version](#install-and-version) (5)
 - [Tracker, lock and journal](#tracker-lock-and-journal) (11)
 - [Stored files](#stored-files) (5)
 - [Refusals with no code](#refusals-with-no-code) (8)
@@ -114,7 +118,7 @@ Words here: [ticket](../glossary.md#ticket), [task](../glossary.md#task), [row](
 [review bar](../glossary.md#review-bar), [track](../glossary.md#track), [Customs](../glossary.md#customs).
 
 <details open>
-<summary>63 sentences</summary>
+<summary>68 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -181,9 +185,10 @@ Words here: [ticket](../glossary.md#ticket), [task](../glossary.md#task), [row](
 | `does not wait on hook <hook-id>`, `waits at no hook point` | `hook-not-waiting` | `ticket rerun-hook` of a hook whose run is not ended with no yes, `ticket move-past-hook` of a hook that runs, passed or said no, or `ticket accept-red` of a hook whose newest run did not say no or whose no returns the work by itself; or a hook not of the ticket's wait, or a ticket at no hook point. | Read the ticket's wait in what waits on User, and name the hook it waits on; accept a no with `ticket accept-red`. | [cli.md](../cli.md#a-tickets-hooks) |
 | `the log keeps why, and no reason was given` | `hook-move-without-reason` | `ticket rerun-hook`, `ticket move-past-hook` or `ticket accept-red` without a reason. | Pass `--reason` with why. | [cli.md](../cli.md#a-tickets-hooks) |
 | `the log keeps who moved it and why, and no reason was given` | `approval-move-without-reason` | `ticket move-past-approval` without a reason. | Pass `--reason` with why. | [cli.md](../cli.md#a-tickets-hooks) |
-| `which is passed only by its sign-off` | `approval-move-not-offered` | `ticket move-past-approval` of a ticket at Approve the spec or Approve the plan. | Sign the document off. | [cli.md](../cli.md#a-tickets-hooks) |
+| `which holds no version to move past` | `approval-move-not-offered` | Never printed: every approval a ticket waits at takes `ticket move-past-approval`, the approval of a spec or a plan only once its document holds a version. | None. | [cli.md](../cli.md#a-tickets-hooks) |
 | `still works on its branch, so the ticket was not moved past Approve the code` | `code-bring-up-running` | `ticket move-past-approval` while a bring-up of the ticket runs. | Wait for the bring-up, or stop it, then move the ticket. | [cli.md](../cli.md#a-tickets-hooks) |
 | `is ready for review, so it was not moved` | `move-of-a-ticket-ready-for-review` | A move of a `ready-for-review` ticket other than `ticket abandon`. | User reviews it and runs `ticket ready <ticket>`. | |
+| `is held, and nothing of it was changed: its record meta.json` | `ticket-record-unusable` | A change to a ticket's files, a sign-off or a document's ready while its record is missing from its storage, was changed outside the program, cannot be reached, or is of an older format: a record of format 1, before the entry of a move by hand past the approval of a spec or a plan, is older. | Undo the change in the ticket's folder, or bring its storage back; an older record is set up again with the ticket. | [cli.md](../cli.md#artifacts) |
 | `There is no readable ticket <reference>` | `no-readable-ticket` | No ticket has that id. A file that does not parse shows in `ticket list`. | Read the ids with `ticket list`. | [cli.md](../cli.md) |
 
 </details>
@@ -194,7 +199,7 @@ Words here: [job](../glossary.md#job), [worktree](../glossary.md#worktree),
 [product owner](../glossary.md#product-owner), [decision](../glossary.md#decision), [incident](../glossary.md#incident).
 
 <details open>
-<summary>26 sentences</summary>
+<summary>32 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -209,6 +214,7 @@ Words here: [job](../glossary.md#job), [worktree](../glossary.md#worktree),
 | `waits on a question for the user; a chat turn would answer it` | `job-awaits-user-answer` | `job message --incident` while the job or its ticket waits on an `agent-question`. | Answer the decision. | |
 | `is the user's product-owner session; only the user chats with it` | `job-is-product-owner` | `job message --incident` at a product-owner job. | Send it without `--incident`, as User. | |
 | `it takes messages and stops through that document only` | `job-is-document-agent` | `job message`, `job wind-down` or `job stop` at a spec or plan agent. | Comment on the document, or stop its turn there. | [cli.md](../cli.md#job-message) |
+| `it takes messages and stops through that file's session only` | `job-is-file-agent` | `job message`, `job wind-down` or `job stop` at the agent of another file of a ticket: the Ticket step's agent or the editing agent of a hook's file. | Comment on the file, or stop its turn there. | [cli.md](../cli.md#job-message) |
 | `Name the product-owner job whose intake to close` | `intake-close-without-job` | A control command with no `jobId`. The terminal refuses earlier with a usage line, so an API caller sees this. | Send `jobId`. | |
 | `Name the product-owner job whose intake to title` | `intake-title-without-job` | An `intake-title` control command with no `jobId`. The terminal refuses earlier with a usage line, so an API caller sees this. | Send `jobId`. | [cli.md](../cli.md#intake-title) |
 | `Name the job whose question the option notes are for` | `question-options-without-job` | A `question-options` control command with no `jobId`. The terminal refuses earlier with a usage line, so an API caller sees this. | Send `jobId`. | [cli.md](../cli.md#question-options) |
@@ -254,7 +260,7 @@ A client sends these as board commands and reads them in a 409, or in the docume
 reads its own through the Hatch.
 
 <details open>
-<summary>24 sentences</summary>
+<summary>26 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -274,9 +280,11 @@ reads its own through the Hatch.
 | `so it cannot be approved` | `spec-acceptance-unnumbered` | An approval, or an agent's ready with the review off, of a spec whose head has no numbered `## Acceptance` item. | Number the Acceptance items `A1.`, `A2.`, … | |
 | `is not the live agent of the` | `document-agent-not-live` | A `document` verb from a job that is not the one agent of that ticket document, or one Hephaestus did not stamp. | Never printed to User: a defect or a stale agent. | [cli.md](../cli.md#document-verbs) |
 | `changed its read-only snapshot` | `document-snapshot-touched` | A spec or plan agent's turn changed its snapshot, so Customs refused every request of that turn and ended the job. | Comment again: a fresh agent starts on a clean snapshot. | [cli.md](../cli.md#document-verbs) |
+| `is not the live agent of` … `of #` | `file-agent-not-live` | A `document` verb from a job that is not the one agent of that ticket's file, which is no spec or plan, or one Hephaestus did not stamp. | Never printed to User: a defect or a stale agent. | [cli.md](../cli.md#document-verbs) |
+| `The agent of` … `changed its read-only snapshot` | `file-snapshot-touched` | The turn of the agent of a ticket's file that is no spec or plan changed its snapshot, so Customs refused every request of that turn and ended the job. | Comment again: a fresh agent starts on a clean snapshot. | [cli.md](../cli.md#document-verbs) |
 | `called it ready without the files its step expects` | `document-run-short-of-files` | A spec or plan agent sent `document ready` while a file its step delivers beside its document was missing or too large, so Customs V21 refused the ready and ended the job as a failed run. | Comment again: a fresh agent starts, hands its files over and calls the document ready again. | [cli.md](../cli.md#document-verbs) |
 | `has no edit session: only a markdown file has one` | `artifact-not-markdown` | An `artifact-session-*` move on a file whose name does not end in `.md`. | Edit the file with `artifact edit`. | [cli.md](../cli.md#artifacts) |
-| `Read it again and repeat the change` | `artifact-version-moved` | A save or an anchored comment on a file that is no spec or plan, made on another version than its current one. | Read the file again and repeat the change. | [cli.md](../cli.md#artifacts) |
+| `Read it again and repeat the change` | `artifact-version-moved` | A save or an anchored comment on a file that is no spec or plan, made on another version than its current one; its agent's question on a version the board holds no text of. | Read the file again and repeat the change. | [cli.md](../cli.md#artifacts) |
 | `The session of` … `has no message` | `artifact-session-unknown-message` | A withdraw named a message the file's session does not hold. | Read the session again. | |
 | `so it can no longer be withdrawn` | `artifact-session-message-not-queued` | A withdraw of a message already sent. | Nothing: it was sent. | |
 | `The session of` … `has no proposal` | `artifact-session-unknown-proposal` | An Apply or Discard named a proposal the file's session does not hold. | Read the session again. | |
@@ -309,7 +317,7 @@ Words here: [track](../glossary.md#track), [proto-track](../glossary.md#proto-tr
 [Merge to main](../glossary.md#merge-to-main), [Bring main in](../glossary.md#bring-main-in).
 
 <details open>
-<summary>13 sentences</summary>
+<summary>11 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -380,7 +388,7 @@ Words here: [decision](../glossary.md#decision), [incident](../glossary.md#incid
 Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 
 <details open>
-<summary>9 sentences</summary>
+<summary>14 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -389,7 +397,7 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `must run in at least one phase` | `gate-without-phase` | A `pipeline-gate-add` command sent an empty `phases` list. `gate add --phases` refuses that as usage first. | Name at least one phase. | |
 | `There is no phase <phase>` | `unknown-gate-phase` | A gate command named a phase other than `build`, `review` or `merge`. | Name one of the three phases. | |
 | `cannot be read as a pipeline` | `malformed-pipeline` | The applied version file, or the board settings, is damaged; the sentence names the file and its problem (among them `has no name`, `has no command`, `is under one`, `reaches the network and names no domain`, `is not an identifier of the form gate-<number>`, `holds the identifier … twice`, `a number not issued yet`, `is not a board settings key`). Every `gate` verb but `gate retry` refuses, so nothing builds on it. | A version is written once: set the pipeline up again over it with `pipeline setup --replace-unreadable`, whose Apply replaces every version file. | |
-| `written by an earlier forge, in a pipeline format this one does not read` | `older-pipeline` | A `pipeline.json` is stored, or a version or the board settings is of a lower format: an earlier release wrote it, and no release converts it. `gate list` and every `gate` write refuse it, so none overwrites it. | Set the pipeline up again with `pipeline setup --replace-unreadable`, and Apply over the older files. | |
+| `written by an earlier forge, in a pipeline format this one does not read` | `older-pipeline` | A `pipeline.json` is stored, or a version or the board settings is of a lower format, such as a definition of format 9 where this build reads 10: an earlier release wrote it, and no release converts it. `gate list` and every `gate` write refuse it, so none overwrites it. | Set the pipeline up again with `pipeline setup --replace-unreadable`, and Apply over the older files. | |
 | `gates are named` | `names-more-than-one-gate` | A `gate` verb named a gate by a name more than one gate holds, which names that may repeat allow; the sentence lists their ids. | Rename one first, or edit the draft by id with `pipeline edit`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
 | `prepare steps are named` | `names-more-than-one-prepare-step` | `gate prepare` named a prepare step by a name more than one holds. | Edit the draft by id with `pipeline edit`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
 | `cannot be read as a pipeline version, so nothing is built on the versions` | `pipeline-versions-unreadable` | A move of the draft over versions of an earlier format or damaged; the commands refuse `older-pipeline` or `malformed-pipeline` before it, so it is printed only from a move the store did not guard. | Set the pipeline up again over them. | [pipeline-versions](../cli.md#datapipeline-versionsnjson) |
@@ -404,7 +412,7 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 ### Pipeline setup
 
 <details open>
-<summary>65 sentences</summary>
+<summary>66 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -454,7 +462,7 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `and a board has one draft` | `pipeline-draft-open` | A setup or an update record opened, or `pipeline rollback` ran, while the one draft has changes; a board has one draft, and a rollback drops none unwarned. | `pipeline update` or `pipeline discard` first. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `changes nothing against the version it was made on` | `pipeline-draft-unchanged` | `pipeline update` of a draft equal to its base. | Nothing to apply; `pipeline discard` drops it. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `The pipeline's draft was made on` | `pipeline-draft-base-stale` | `pipeline update`, or a `gate` verb, on a draft made on another version than the applied one. | Discard the draft and edit again. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
-| `would not be a pipeline the board can run` | `pipeline-draft-refused` | A draft edit would leave a definition the store refuses; the tail is its problem, naming the field. A hook's problems name its field `definition.hookPoints.<hook point>[<n>]`: `secret-to-an-agent-hook`, `secret-beside-code`, `not-a-variable-name`, `blocks-after-the-merge`, `returns-the-work-after-the-ticket`, `changes-code-at-this-hook-point`, `reads-the-code-before-it-exists`, `reads-what-nothing-earlier-delivers`, `returns-what-its-phase-cannot-change`, `moved-after-its-sign-off`, `names-no-hook` (at `hookId`), `has-no-instructions` and `instructions-unreadable`; the last five are refused by `pipeline update` or a move only, the rest also by a dialog's check. | Send the edits that belong together in one command, or fix the field. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
+| `would not be a pipeline the board can run` | `pipeline-draft-refused` | A draft edit would leave a definition the store refuses; the tail is its problem, naming the field. A hook's problems name its field `definition.hookPoints.<hook point>[<n>]`: `secret-to-an-agent-hook`, `secret-beside-code`, `not-a-variable-name`, `blocks-after-the-merge`, `returns-the-work-after-the-ticket`, `changes-code-at-this-hook-point`, `reads-the-code-before-it-exists`, `reads-what-nothing-earlier-delivers`, `returns-what-its-phase-cannot-change`, `moved-after-its-sign-off`, `names-no-hook` (at `hookId`), `has-no-instructions` and `instructions-unreadable`; the last five are refused by `pipeline update` or a move only, the rest also by a dialog's check. An edit that takes away the one deliverer of a file a step, an approval or a hook still reads is `delivery-still-read`, naming the reader and the file. | Send the edits that belong together in one command, or fix the field. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `are forge's default, which is read only` | `instructions-of-forge-default` | `write-board-document` or `pipeline write` of a step agent's instructions the draft and the main line hold no copy of, or `return-instructions-to-default` of a step on forge's default already. | Copy the instructions into the draft first. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `works beside the <document> already, and one works beside a document at a time` | `pipeline-agent-already-beside-a-document` | `pipeline document-agent` while the agent started beside a document is still on the board. | Stop it with `job stop`, then start one again. | [Pipeline setup](../cli.md#pipeline-setup) |
 | `No pipeline agent works beside a board document` | `no-pipeline-agent-beside-a-document` | A chat turn, a switch of its writes or a word on its proposal while the edit draft holds no agent beside a document. | Start one with `pipeline document-agent`. | [Pipeline setup](../cli.md#pipeline-setup) |
@@ -566,7 +574,7 @@ Words here: [Hatch](../glossary.md#hatch), [Bouncer](../glossary.md#bouncer), [r
 [reviewer](../glossary.md#reviewer), [Handoff](../glossary.md#handoff).
 
 <details open>
-<summary>14 sentences</summary>
+<summary>12 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -588,7 +596,7 @@ Words here: [Hatch](../glossary.md#hatch), [Bouncer](../glossary.md#bouncer), [r
 ### Install and version
 
 <details open>
-<summary>6 sentences</summary>
+<summary>5 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -606,7 +614,7 @@ Words here: [tracker](../glossary.md#tracker), [lock hold](../glossary.md#lock-h
 [hold journal](../glossary.md#hold-journal). Recipe: [Lock refusals](../operations/runbook.md#lock-refusals).
 
 <details open>
-<summary>12 sentences</summary>
+<summary>11 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -689,17 +697,17 @@ At commit e408bd50 a one-off script, not kept in the repository, matched every `
 `src/adapters/utils/OperationRefusalWordingUtil.ts`, every `reason` in `src/domain/tracker-model/BoardRefusal.ts` and every
 key of `RoleCommandRefusalReason` to a `Code` cell here, and every code here to the source. No spec keeps this page in
 step; rerun the comparison after changing a wording.
-The counts below are that commit's. The rows under [Ticket documents](#ticket-documents), `job-is-document-agent` and
-the 413 `body-too-large` came after it, by hand, and no comparison has run since.
+The counts below were taken again by hand when the agents of any file of a ticket got their moves: the code's from the
+types, the page's from its tables. The comparison of each code to a row has not run since e408bd50.
 
 | Measure | Count |
 | --- | --- |
-| `reason` values in `BoardRefusalDetail` | 147 |
-| `case` labels in the wording util: Board reasons, detail kinds, install mismatches | 200 (147, 48, 5) |
-| `RoleCommandRefusalReason` values | 8 |
-| Sentences with a code, in the families above | 206 |
-| Of those, marked "Never printed" | 22 |
-| Sentences with no code, under [Refusals with no code](#refusals-with-no-code) | 11 |
+| `reason` values in `BoardRefusalDetail` | 230 |
+| `case` labels in the wording util: Board reasons, detail kinds, install mismatches | 324 (230, 89, 5) |
+| `RoleCommandRefusalReason` values | 9 |
+| Sentences with a code, in the families above | 323 |
+| Of those, marked "Never printed" | 24 |
+| Sentences with no code, under [Refusals with no code](#refusals-with-no-code) | 8 |
 
 `board-refusal` is the wrapper around every Board reason, so it has no row of its own. `role-command-refused` has one
 row per reason.
