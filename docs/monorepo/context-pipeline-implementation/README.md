@@ -803,7 +803,14 @@ The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-
 
 The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-stage-9.md).
 
-- 9.B Forge's documents and the run's: open.
+- 9.B Forge's documents and the run's: done. The glossary (the ticket and its state, the constitution
+  at `forge/constitution.md`, instructions under `<data>/agents/` and `forge/agents/`, gate steps and the retired checks
+  line, the job kinds, states and outcomes, the turn bound, hooks, the script hook's risks, the bring-up, the setup's
+  five steps), `getting-started.md`, `running-a-board.md`, `runbook.md`, `ticket-lifecycle.md` with `happy-path` and
+  `ways-back` redrawn (`ways-back.svg` new), the compounding research, `.claude/rules/skills.md`; `context-pipeline.md`
+  sections 1 and 3 to 11 rewritten against section 2, `hephaestus-talos.md` corrected, and `design.md`, `migration.md`,
+  `entities-move.md`, the entities strategy and `concept.html` marked as background. Lines to 9.C
+  (`lines/9-B-to-9-C.md`) and unowned (`lines/9-B-unowned.md`); readings in `run-readings.md`, "9.B".
 - 9.F Gaia's documents: done. `pipeline.md` says what built each part (code, specs, forge 6.0 to 7.7 and Gaia 4.8 to 4.20),
   with no Entities step, five setup steps, nothing left open for the owner and the dark link an argued exception; `board.md`'s
   flow and old artboards withdrawn and the HTML artifact's frame named; `screens.md` A1's pills, `tickets.md` and
