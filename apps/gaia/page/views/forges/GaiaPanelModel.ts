@@ -69,7 +69,7 @@ const NOTIFY_LABEL = 'Enable notifications';
 const NOTIFICATION_KINDS: readonly { readonly kind: FleetDocumentNotificationKind; readonly label: string; readonly explanation: string }[] = [
   { kind: 'escalated-questions', label: 'Escalated questions', explanation: 'An incident the Assistant could not settle.' },
   { kind: 'questions', label: 'Questions', explanation: 'An agent or Hephaestus asks, and work waits on the answer.' },
-  { kind: 'reviews-and-merge-accepts', label: 'Reviews and approvals of the code', explanation: 'A ticket is ready for review, or its code waits for your approval.' },
+  { kind: 'reviews-and-code-approvals', label: 'Reviews and approvals of the code', explanation: 'A ticket is ready for review, or its code waits for your approval.' },
   {
     kind:        'forges-held-or-unreachable',
     label:       'A forge holds its launches or stops answering',
