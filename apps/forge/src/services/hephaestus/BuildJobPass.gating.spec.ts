@@ -69,6 +69,8 @@ const PIPELINE: Pipeline = {
 const START_COMMIT = 'example-start-commit';
 const SETTLED_AT = '2026-10-30T10:00:00+01:00';
 const EXAMPLE_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+/** A POSIX shell's exit when the line's command is not found, which the gating scene's native shell reads as could not run. */
+const COMMAND_NOT_FOUND_EXIT_CODE = 127;
 
 const recordedGit = useRecordedGit();
 const folders: string[] = [];
@@ -825,6 +827,19 @@ describe('the step run times', () => {
     const gate = await gateOf(scene, 'build', [HEAD_ON_THE_START_TREE, TRACKED_TREE_UNCHANGED], ONE_GATE_PER_PHASE);
 
     expect(gate).toMatchObject({ verdict: 'judged', stepRuns: [{ stepName: 'lint', runMilliseconds: 8000, ending: 'failed' }] });
+  });
+
+  testWhenGitIsRecorded('an install step and a gate whose command was not found record their runs as could not run, never failed', async () => {
+    const scene = gatingScene();
+    endStepLine(scene, 'install', { exitCode: COMMAND_NOT_FOUND_EXIT_CODE, runMilliseconds: 40 });
+    const installing = await observationOf(scene, { ...scene.jobOf('build'), state: 'preparing' } as Job, [], TWO_PREPARE_STEPS);
+    endStepLine(scene, 'gate-1', { exitCode: COMMAND_NOT_FOUND_EXIT_CODE, runMilliseconds: 50 });
+    const gate = await gateOf(scene, 'build', [HEAD_ON_THE_START_TREE, TRACKED_TREE_UNCHANGED], ONE_GATE_PER_PHASE);
+
+    expect(installing.installStepRuns).toEqual([{
+      stepKind: 'prepare', stepName: 'install', runMilliseconds: 40, ending: 'cannot-run'
+    }]);
+    expect(gate).toMatchObject({ verdict: 'judged', stepRuns: [{ stepName: 'lint', runMilliseconds: 50, ending: 'cannot-run' }] });
   });
 
   testWhenGitIsRecorded('a review that left the tree its build\'s gates passed ran no line and has no step run', async () => {

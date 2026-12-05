@@ -85,9 +85,9 @@ function setupReadingOf(context: JobLaunchContext, job: Readonly<Job>, prepare: 
     const folderName = JobLines.stepFolderOf(INSTALL_CHILD_FOLDER, stepIndex);
     const end = JobLines.lineEndOf(context.boardChildren, join(jobFolder, folderName));
     if (JobLines.lineIsUnjudged(end)) return { setup: 'installing', installStepRuns };
-    const passed = JobLines.stepPassed(context, end, jobFolder, folderName);
-    installStepRuns.push(...JobLines.stepRunsOfLine({ kind: 'prepare', stepName: step.name }, end, passed));
-    if (!passed) return { setup: GateRun.lineRanPastTheStop({ endReason: end.reason }) ? 'install-cannot-run' : 'install-failed', installStepRuns };
+    const exitMeaning = JobLines.stepExitMeaningOf(context, end, jobFolder, folderName);
+    installStepRuns.push(...JobLines.stepRunsOfLineWithOutcome({ kind: 'prepare', stepName: step.name }, end, exitMeaning));
+    if (exitMeaning !== 'passed') return { setup: GateRun.lineRanPastTheStop({ endReason: end.reason }) ? 'install-cannot-run' : 'install-failed', installStepRuns };
   }
   return { setup: 'installed', installStepRuns };
 }

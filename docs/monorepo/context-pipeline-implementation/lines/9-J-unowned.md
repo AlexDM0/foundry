@@ -39,3 +39,7 @@ others are lines for a file 9.J did not change.
    applied version. See `lines/9-J-to-9-E.md` item 2. Proposed owner: 9.A.
 8. **`MergedTreeGating.ts`'s `askedAgainAfterMergeThresholdLines`** (9.J's file, not changed): Approve the code's
    threshold is an approval's field, not a gate's, and stays the applied version's with the other approval readers.
+9. **`cli/testing/BuildJobDrive.ts`'s `passUntilLanded`** (not taken): `cli/hephaestus/HephaestusBuildJob.spec.ts` files
+   its ticket once the case set its gates up, so it wraps the drive's `drivePassPlaying` and keeps a copy of
+   `passUntilLanded` that calls the wrapper. The drive's own `passUntilLanded` has no reader left. Proposed owner: 9.A,
+   to remove it, or to give the drive a hook that runs before its first pass so the spec needs no copy.
