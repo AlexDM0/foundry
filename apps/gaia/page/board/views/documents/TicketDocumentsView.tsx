@@ -1,7 +1,7 @@
 /**
- * A ticket's spec and plan on a page of their own at `documents/ticket/<id>/<spec|plan>[/line/<n>]`, read through Gaia's relay and again
- * on each `documents` part of the board stream. A read that fails after a good one keeps the page as last read, so nothing User is doing
- * is lost; the page itself keeps only that: the view, the comment being written, the effect pane and the unsaved text.
+ * A ticket's markdown artifact in the editor, at `documents/ticket/<id>/<spec|plan|file/<name>>[/line/<n>]`: the ticket's artifacts read
+ * through Gaia's relay, the file's text at its listed version and at the version signed off, read again on each `board` and `documents`
+ * event. A read that fails after a good one keeps the page as last read, so nothing User is doing is lost.
  */
 import {
   createContext,
@@ -12,13 +12,14 @@ import {
   useState
 } from 'react';
 
-import { MarkdownBlocks }                                           from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
-import type { BoardDecisionDocument }                               from '../../../@types/board/BoardDecisionDocuments.ts';
-import type { BoardDocument }                                       from '../../../@types/board/BoardDocument.ts';
-import type { BoardTicketDocument }                                 from '../../../@types/board/BoardTicketDocuments.ts';
-import type { BoardTicketDocumentKind }                             from '../../../@types/board/BoardVocabulary.ts';
-import type { BoardTranscriptEntryDocument }                        from '../../../@types/board/ConversationDocument.ts';
-import type { BoardLineRangeDocument, GaiaTicketDocumentsDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
+import { MarkdownBlocks }                             from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
+import type { BoardDecisionDocument }                 from '../../../@types/board/BoardDecisionDocuments.ts';
+import type { BoardDocument }                         from '../../../@types/board/BoardDocument.ts';
+import type { BoardPipelineRecordDefinitionDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { BoardTicketDocument }                   from '../../../@types/board/BoardTicketDocuments.ts';
+import type { BoardTranscriptEntryDocument }          from '../../../@types/board/ConversationDocument.ts';
+import type { GaiaTicketArtifactsDocument }           from '../../../@types/board/TicketArtifactsDocuments.ts';
+import type { BoardLineRangeDocument }                from '../../../@types/board/TicketDocumentsDocument.ts';
 import {
   Button,
   EmptyState,
@@ -26,17 +27,23 @@ import {
   Tooltip,
   type SegmentOption
 } from '../../../lib/design-system/DesignSystemInterface.ts';
-import { BoardRouter, type BoardRoute }                       from '../../../shared/BoardRouter.ts';
+import { BoardRouter, type BoardRoute, type EditedFileRoute } from '../../../shared/BoardRouter.ts';
 import type { BoardServices }                                 from '../../@types/BoardServices.ts';
 import type { BoardTabViewProps }                             from '../../@types/BoardTabViewProps.ts';
-import { TicketDocumentsClient, type TicketDocumentsRead }    from '../../api/TicketDocumentsClient.ts';
+import { TicketArtifactsClient, type TicketArtifactsRead }    from '../../api/TicketArtifactsClient.ts';
 import { useTranscript }                                      from '../../conversation/TranscriptLog.tsx';
 import { useControlCommand }                                  from '../../shared/commands/ControlCommandSender.ts';
 import { useBoardHomeHref, useBoardHrefOf }                   from '../../shared/routing/BoardRouteLinks.ts';
 import { DetailRoute }                                        from '../../shared/routing/DetailRoute.ts';
 import { DraftRowsModel }                                     from '../../shared/tickets/DraftRowsModel.ts';
 import { TICKET_SEGMENT_LABELS, TicketSegmentUtil }           from '../../shared/tickets/TicketSegmentUtil.ts';
-import { TimeUtil }                                           from '../../utils/TimeUtil.ts';
+import {
+  ArtifactEditorModel,
+  OPEN_QUESTIONS_LOCK_REASON,
+  type ArtifactBarModel,
+  type EditedArtifact,
+  type SignOffActionModel
+} from './ArtifactEditorModel.ts';
 import type { CommentDraft }                                  from './CommentPopover.tsx';
 import { DocumentAgentStripModelUtil, type DocumentViewMode } from './DocumentAgentStripModel.ts';
 import { DocumentChat }                                       from './DocumentChat.tsx';
@@ -46,23 +53,13 @@ import { DocumentPreview }                                    from './DocumentPr
 import { questionCardIdOf }                                   from './DocumentQuestionCard.tsx';
 import { DocumentQuestionsModel }                             from './DocumentQuestionsModel.ts';
 import { DocumentSplitView }                                  from './DocumentSplitView.tsx';
-import { EffectPane }                                         from './EffectPane.tsx';
-import { EffectTreeModel }                                    from './EffectTreeModel.ts';
-import { OutOfDateNotice }                                    from './OutOfDateNotice.tsx';
 import { ProposalModel }                                      from './ProposalModel.ts';
-import type { DocumentPlace }                                 from './TicketDocumentCommands.ts';
-import {
-  OPEN_QUESTIONS_LOCK_REASON,
-  OUT_OF_DATE_SUFFIX,
-  TicketDocumentsViewModel,
-  type DocumentsHeadModel,
-  type PrimaryActionModel
-} from './TicketDocumentsViewModel.ts';
+import { LineChangesUtil }                                    from './utils/LineChangesUtil.ts';
 
-/** Reads a ticket's documents for a tracker; a DOM spec hands its own relay. */
-export type TicketDocumentsReader = (trackerId: string) => TicketDocumentsClient;
+/** What the editor reads of a tracker's ticket artifacts; a DOM spec hands its own relay. */
+export type ArtifactEditorReader = (trackerId: string) => Pick<TicketArtifactsClient, 'readArtifacts' | 'readFile'>;
 
-export const TicketDocumentsReaderContext = createContext<TicketDocumentsReader>((trackerId) => TicketDocumentsClient.create(trackerId));
+export const ArtifactEditorReaderContext = createContext<ArtifactEditorReader>((trackerId) => TicketArtifactsClient.create(trackerId));
 
 const VIEW_OPTIONS: readonly SegmentOption<DocumentViewMode>[] = [
   { value: 'preview', label: 'Preview' },
@@ -70,19 +67,23 @@ const VIEW_OPTIONS: readonly SegmentOption<DocumentViewMode>[] = [
   { value: 'split', label: 'Split' },
 ];
 
-const DOCUMENTS_PART = 'documents';
+/** The parts whose change may change a ticket's artifacts: the documents' sessions, and the board for any other file's. */
+const PARTS_READ_AGAIN_ON: ReadonlySet<string> = new Set(['documents', 'board']);
+
+const textDecoder = new TextDecoder();
 
 export interface TicketDocumentsPageProps {
   readonly project:          string;
   readonly ticket:           BoardTicketDocument;
-  readonly documents:        GaiaTicketDocumentsDocument;
-  readonly shown:            BoardTicketDocumentKind;
+  readonly artifact:         EditedArtifact;
+  /** The text of the version signed off, which the changes compare with; `null` where there is none or it is the head. */
+  readonly signedOffText:    string | null;
   readonly transcript:       readonly BoardTranscriptEntryDocument[];
-  /** Why the newest read failed while the page shows the documents as last read; `null` while they are current. */
+  /** Why the newest read failed while the page shows the file as last read; `null` while it is current. */
   readonly readFailure?:     string | null;
   /** What a screen of the visual pass shows mid-use; the page starts in Preview with nothing open. */
   readonly atMount?:         PageStateAtMount;
-  /** The board's open decisions: the page shows the ones its document's agent asked on this ticket. */
+  /** The board's open decisions: the page shows the ones its file's agent asked on this ticket. */
   readonly decisions?:       readonly BoardDecisionDocument[];
   /** Where "Next waiting on you" goes; `null` while no other draft waits on User. */
   readonly nextWaiting?:     BoardRoute | null;
@@ -98,12 +99,12 @@ interface JumpRequest {
 }
 
 const READ_FAILURE_SENTENCES = {
-  'unreadable':  'Gaia cannot read these documents. Reload the page to read them again.',
-  'unreachable': 'Gaia could not be reached. The documents are read again once it answers.',
+  'unreadable':  'Gaia cannot read this ticket\'s artifacts. Reload the page to read them again.',
+  'unreachable': 'Gaia could not be reached. The file is read again once it answers.',
   'no-session':  'This window\'s session ended. Reload the page to open a new one.',
-} as const satisfies Readonly<Record<Exclude<TicketDocumentsRead['verdict'], 'read' | 'refused'>, string>>;
+} as const satisfies Readonly<Record<Exclude<TicketArtifactsRead<unknown>['verdict'], 'read' | 'refused'>, string>>;
 
-function readFailureOf(read: Exclude<TicketDocumentsRead, { readonly verdict: 'read' }>): string {
+function readFailureOf(read: Exclude<TicketArtifactsRead<unknown>, { readonly verdict: 'read' }>): string {
   return read.verdict === 'refused' ? read.refusal : READ_FAILURE_SENTENCES[read.verdict];
 }
 
@@ -111,17 +112,17 @@ export interface PageStateAtMount {
   readonly view?:         DocumentViewMode;
   readonly draft?:        CommentDraft | null;
   readonly draftText?:    string;
-  readonly effectIsOpen?: boolean;
   readonly editedText?:   string | null;
   readonly caretLine?:    number | null;
   /** The lines the page opens scrolled to, as a press on their comment's card leaves it. */
   readonly jumpedTo?:     BoardLineRangeDocument;
+  /** The changes toggle as it opens; else pressed where the file's approval shows what changed. */
+  readonly changesShown?: boolean;
 }
 
-function PrimaryAction({ action }: { readonly action: PrimaryActionModel }) {
-  const sender = useControlCommand(action.kind === 'approve' ? action.command : null);
-  if (action.kind === 'approved-by-pipeline') return <span className="board-document-approved-by-pipeline">{action.label}</span>;
-  // A held approval names the open questions too, while an unsaved edit is the first reason it gives.
+function SignOffAction({ action }: { readonly action: SignOffActionModel }) {
+  const sender = useControlCommand(action.command);
+  // A held sign-off names the open questions too, while an unsaved edit or a waiting edit is the first reason it gives.
   const heldAlsoByQuestions = action.openQuestionsText !== null && action.lockReason !== OPEN_QUESTIONS_LOCK_REASON ? [OPEN_QUESTIONS_LOCK_REASON] : [];
   const button = (
     <Button
@@ -136,14 +137,15 @@ function PrimaryAction({ action }: { readonly action: PrimaryActionModel }) {
   return (
     <span className="board-document-primary">
       {action.openQuestionsText === null ? null : <span className="board-document-open-count">{action.openQuestionsText}</span>}
-      {action.openQuestionsText === null || action.lockReason === null ? button : <Tooltip text={action.lockReason} placement="below">{button}</Tooltip>}
+      {action.lockReason === null ? button : <Tooltip text={action.lockReason} placement="below">{button}</Tooltip>}
+      {action.lockReason === null || action.openQuestionsText !== null ? null : <span className="board-document-note">{action.lockReason}</span>}
       {sender.refusal === null ? null : <span className="board-refusal" role="status">{sender.refusal}</span>}
     </span>
   );
 }
 
-/** "Forge › Tickets › In draft › #004 Account pages dark mode": back to the segment the ticket stands in, and to its detail. */
-function Breadcrumb({ project, ticket }: { readonly project: string; readonly ticket: BoardTicketDocument }) {
+/** "Forge › Tickets › In draft › #004 Account pages dark mode › spec.md": back to the segment the ticket stands in, and to its detail. */
+function Breadcrumb({ project, ticket, fileName }: { readonly project: string; readonly ticket: BoardTicketDocument; readonly fileName: string }) {
   const hrefOf = useBoardHrefOf();
   const boardHref = useBoardHomeHref();
   const segment = TicketSegmentUtil.segmentOfStatus(ticket.status);
@@ -155,70 +157,64 @@ function Breadcrumb({ project, ticket }: { readonly project: string; readonly ti
       <span aria-hidden="true">›</span>
       <a className="board-document-link" href={hrefOf({ tab: 'tickets', item: segment })}>{TICKET_SEGMENT_LABELS[segment]}</a>
       <span aria-hidden="true">›</span>
-      <a className="board-document-link board-document-current" href={hrefOf({ tab: 'tickets', item: DetailRoute.itemTextOf({ form: 'ticket', ticketId: ticket.id }) })}>
+      <a className="board-document-link" href={hrefOf({ tab: 'tickets', item: DetailRoute.itemTextOf({ form: 'ticket', ticketId: ticket.id }) })}>
         <span className="board-document-mono">{`#${ticket.id}`}</span>
         {` ${ticket.title}`}
       </a>
+      <span aria-hidden="true">›</span>
+      <span className="board-document-current board-document-mono" aria-current="page">{fileName}</span>
     </nav>
   );
 }
 
-function DocumentsHead({
-  project, ticket, head, view, onView, onShowComments, nextWaiting
-}: {
-  readonly project:        string;
-  readonly ticket:         BoardTicketDocument;
-  readonly head:           DocumentsHeadModel;
-  readonly view:           DocumentViewMode;
-  readonly onView:         (view: DocumentViewMode) => void;
-  readonly onShowComments: () => void;
-  readonly nextWaiting:    BoardRoute | null;
-}) {
+function ArtifactState({ bar }: { readonly bar: ArtifactBarModel }) {
+  switch (bar.state.kind) {
+    case 'read-only':
+      return <span className="board-document-note">Read only</span>;
+    case 'signed-off':
+      return <span className="board-document-note">Signed off by you at <span className="board-document-mono">{bar.state.versionDigits}</span></span>;
+    case 'text':
+      return <span className="board-document-note">{bar.state.text}</span>;
+  }
+}
+
+interface ArtifactBarProps {
+  readonly project:         string;
+  readonly ticket:          BoardTicketDocument;
+  readonly bar:             ArtifactBarModel;
+  readonly view:            DocumentViewMode;
+  readonly onView:          (view: DocumentViewMode) => void;
+  readonly changesShown:    boolean;
+  readonly onToggleChanges: () => void;
+  readonly onShowComments:  () => void;
+  readonly nextWaiting:     BoardRoute | null;
+}
+
+function ArtifactBar({
+  project, ticket, bar, view, onView, changesShown, onToggleChanges, onShowComments, nextWaiting
+}: ArtifactBarProps) {
   const hrefOf = useBoardHrefOf();
   return (
     <header className="board-document-head">
-      <Breadcrumb project={project} ticket={ticket} />
-      <div className="board-document-tabs" role="tablist" aria-label="Ticket documents">
-        {head.tabs.map((tab) => (
-          <a
-            key={tab.document}
-            role="tab"
-            className="board-document-tab"
-            aria-selected={tab.selected}
-            data-muted={tab.muted ? '' : undefined}
-            href={hrefOf(BoardRouter.documentsRouteOf(ticket.id, tab.document))}
-          >
-            {tab.label}
-            {/* A flex row drops the spaces between its items, which still part the tab's name. */}
-            {tab.version === null ? null : <>{' '}<span className="board-document-mono">{tab.version}</span></>}
-            {tab.suffix === null ? null : <>{' '}<span className="board-document-tab-suffix" data-warns={tab.suffix === OUT_OF_DATE_SUFFIX ? '' : undefined}>{tab.suffix}</span></>}
-          </a>
-        ))}
-      </div>
-      <span className="board-document-build">{head.buildText}</span>
-      {head.isDraft ? <span className="board-document-draft-pill">Draft</span> : null}
-      <span className="board-document-mono board-document-note">{head.stateLine}</span>
+      <Breadcrumb project={project} ticket={ticket} fileName={bar.fileName} />
+      <span className="board-document-mono board-document-file-name">{bar.fileName}</span>
+      {bar.versionDigits === null ? null : <span className="board-document-mono board-document-note">{bar.versionDigits}</span>}
+      <ArtifactState bar={bar} />
+      {bar.changesSinceDigits === null
+        ? null
+        : (
+          <button type="button" className="board-document-changes-toggle" aria-pressed={changesShown} onClick={onToggleChanges}>
+            {'Changes since '}
+            <span className="board-document-mono">{bar.changesSinceDigits}</span>
+          </button>
+        )}
       <span className="board-document-head-gap" />
       {nextWaiting === null ? null : <a className="board-document-next" href={hrefOf(nextWaiting)}>Next waiting on you ›</a>}
       <SegmentedControl accessibleName="View" options={VIEW_OPTIONS} selected={view} onSelect={onView} size="standard" />
-      {head.commentCount === 0 ? null : <Button label={`Comments ${head.commentCount}`} compact onPress={onShowComments} />}
-      <PrimaryAction action={head.primaryAction} />
+      {bar.commentCount === 0 ? null : <Button label={`Comments ${bar.commentCount}`} compact onPress={onShowComments} />}
+      {bar.signOff === null ? null : <SignOffAction action={bar.signOff} />}
     </header>
   );
-}
-
-/**
- * "On spec v5, approved 13:40": the spec approval the plan stands on, the one its own approval names once it has one,
- * else the spec's newest.
- */
-function planContextLineOf(documents: GaiaTicketDocumentsDocument): string | null {
-  const spec = TicketDocumentsViewModel.documentOf(documents, 'spec');
-  const plan = TicketDocumentsViewModel.documentOf(documents, 'plan');
-  const onSpecNumber = TicketDocumentsViewModel.newestApprovalOf(plan)?.onSpecNumber ?? null;
-  const specApproval = spec?.approvals.findLast((approval) => onSpecNumber === null || approval.number === onSpecNumber) ?? null;
-  if (specApproval === null) return null;
-  const approvedAt = TimeUtil.epochMillisecondsOf(specApproval.at);
-  return `On spec v${specApproval.number}${approvedAt === null ? '' : `, approved ${TimeUtil.clockOf(new Date(approvedAt))}`}`;
 }
 
 /** Scrolls the innermost block that holds the lines' first to the middle of the container. */
@@ -233,35 +229,33 @@ export function scrollToLines(container: HTMLElement | null, lines: BoardLineRan
 const NO_DECISIONS: readonly BoardDecisionDocument[] = [];
 
 export function TicketDocumentsPage({
-  project, ticket, documents, shown, transcript, readFailure = null, atMount = {}, decisions = NO_DECISIONS, nextWaiting = null, focusLine = null,
+  project, ticket, artifact, signedOffText, transcript, readFailure = null, atMount = {}, decisions = NO_DECISIONS, nextWaiting = null, focusLine = null,
   focusQuestionId = null
 }: TicketDocumentsPageProps) {
   const [view, setView] = useState<DocumentViewMode>(atMount.view ?? 'preview');
   const [draft, setDraft] = useState<CommentDraft | null>(atMount.draft ?? null);
-  const [effectIsOpen, setEffectIsOpen] = useState(atMount.effectIsOpen ?? false);
   const [editedText, setEditedText] = useState<string | null>(atMount.editedText ?? null);
+  const [changesShown, setChangesShown] = useState(atMount.changesShown ?? ArtifactEditorModel.changesShownAtFirstOf(artifact));
   const linesAtMount = atMount.jumpedTo ?? (focusLine === null ? undefined : { from: focusLine, to: focusLine });
   const [jump, setJump] = useState<JumpRequest | null>(linesAtMount === undefined ? null : { lines: linesAtMount });
   const [chosenQuestionId, setChosenQuestionId] = useState<string | null>(focusQuestionId);
   const [caretLine, setCaretLine] = useState<number | null>(atMount.caretLine ?? null);
   const main = useRef<HTMLElement>(null);
-  const hrefOf = useBoardHrefOf();
-  const document = TicketDocumentsViewModel.documentOf(documents, shown);
-  const spec = TicketDocumentsViewModel.documentOf(documents, 'spec');
+  const { place, session, markdown } = artifact;
   // Only an editor that is open holds text; Preview edits nothing.
-  const editing = view !== 'preview' && document !== null && editedText !== null && editedText !== document.markdown;
-  const blocks = useMemo(() => MarkdownBlocks.blocksOf(document?.markdown ?? ''), [document?.markdown]);
+  const editing = view !== 'preview' && editedText !== null && editedText !== markdown;
+  const blocks = useMemo(() => MarkdownBlocks.blocksOf(markdown), [markdown]);
   const agentTurns = useMemo(() => DocumentChatModel.agentTurnProgressOf(transcript), [transcript]);
   const questions = useMemo(() => DocumentQuestionsModel.documentQuestionsOf({
-    decisions, messages: document?.messages ?? [], proposals: document?.proposals ?? [], agentTurns, ticketId: ticket.id, document: shown, blocks
-  }), [decisions, document?.messages, document?.proposals, agentTurns, ticket.id, shown, blocks]);
-  const head = TicketDocumentsViewModel.headOf({
-    documents, ticket, shown, editing, openQuestionCount: questions.open.length
-  });
-  const effectReading = documents.effectReadings.findLast((reading) => reading.document === shown) ?? null;
-  const chat = useMemo(() => (
-    document === null ? null : DocumentChatModel.documentChatOf(document, transcript, effectReading, questions)
-  ), [document, transcript, effectReading, questions]);
+    decisions, messages: session.messages, proposals: session.proposals, agentTurns, ticketId: ticket.id, document: place.document, blocks
+  }), [decisions, session.messages, session.proposals, agentTurns, ticket.id, place.document, blocks]);
+  const bar = ArtifactEditorModel.barOf({ artifact, editing, openQuestionCount: questions.open.length });
+  const changes = useMemo(() => (
+    signedOffText === null || bar.changesSinceDigits === null ? [] : LineChangesUtil.changesOf(signedOffText, markdown)
+  ), [signedOffText, bar.changesSinceDigits, markdown]);
+  // A text of the version signed off that could not be read offers no toggle, which would show nothing.
+  const showsChanges = changesShown && bar.changesSinceDigits !== null && signedOffText !== null;
+  const chat = useMemo(() => DocumentChatModel.documentChatOf(artifact, transcript, questions), [artifact, transcript, questions]);
   const expandedQuestionId = questions.open.some((question) => question.decisionId === chosenQuestionId)
     ? chosenQuestionId
     : DocumentQuestionsModel.questionAtLineOf(questions.open, focusLine)?.decisionId ?? null;
@@ -283,23 +277,20 @@ export function TicketDocumentsPage({
     if (jump !== null) scrollToLines(main.current, jump.lines);
   }, [jump]);
 
-  if (document === null || chat === null) return <EmptyState text={`Ticket ${ticket.id} has no ${shown}.`} />;
-  const place: DocumentPlace = { ticketId: ticket.id, document: shown, fileName: document.fileName };
   const strip = DocumentAgentStripModelUtil.stripOf({
-    document, spec: shown === 'plan' ? spec : null, chat, effectReading, view, openQuestionCount: questions.open.length
+    artifact, chat, view, openQuestionCount: questions.open.length
   });
   const showQuestion = (decisionId: string): void => {
     setChosenQuestionId(decisionId);
     globalThis.document.getElementById(questionCardIdOf(decisionId))?.scrollIntoView?.({ block: 'nearest' });
   };
-  const proposals = ProposalModel.openProposalsOf(shown, document.proposals);
-  const notice = shown === 'plan' ? TicketDocumentsViewModel.outOfDateNoticeOf(document) : null;
-  const shownUpdateLines = proposals[0]?.headLines ?? null;
-  const settled = !document.editable;
-  const versionNumber = document.head?.number ?? null;
-  const contextLine = shown === 'plan' ? planContextLineOf(documents) : null;
+  const proposals = ProposalModel.openProposalsOf(place.agentName, session.proposals);
+  const settled = artifact.readOnly;
+  // A read-only file takes no comment: no version to make one on, and none of its comments shown.
+  const versionNumber = settled ? null : artifact.head?.number ?? null;
+  const messages = settled ? [] : session.messages;
   const userEditNotice = DocumentChatModel.userEditNoticeOf({
-    document, chat, editing, caretLine: editing ? caretLine : null
+    artifact, chat, editing, caretLine: editing ? caretLine : null
   });
   const changeView = (next: DocumentViewMode): void => {
     setView(next);
@@ -318,15 +309,14 @@ export function TicketDocumentsPage({
         return (
           <DocumentPreview
             place={place}
-            markdown={document.markdown}
+            markdown={markdown}
             versionNumber={versionNumber}
-            messages={document.messages}
-            proposals={proposals}
-            referenceMarks={shown === 'plan' && effectReading?.versionNumber === versionNumber ? EffectTreeModel.referenceMarksOf(effectReading) : []}
+            messages={messages}
+            proposals={settled ? [] : proposals}
+            changes={showsChanges ? changes : []}
             draft={draft?.anchor.view === 'preview' ? draft : null}
             onDraft={setDraft}
             settled={settled}
-            lead={contextLine === null ? undefined : <p className="board-document-context">{contextLine}</p>}
             questions={questions}
             onShowQuestion={showQuestion}
             {...(atMount.draftText === undefined ? {} : { draftText: atMount.draftText })}
@@ -336,10 +326,10 @@ export function TicketDocumentsPage({
         return (
           <DocumentCodeEditor
             place={place}
-            markdown={document.markdown}
+            markdown={markdown}
             versionNumber={versionNumber}
-            messages={document.messages}
-            readOnly={head.readOnly}
+            messages={messages}
+            readOnly={settled}
             draft={draft}
             onDraft={setDraft}
             onTextChange={setEditedText}
@@ -351,10 +341,10 @@ export function TicketDocumentsPage({
         return (
           <DocumentSplitView
             place={place}
-            markdown={document.markdown}
+            markdown={markdown}
             versionNumber={versionNumber}
-            messages={document.messages}
-            readOnly={head.readOnly}
+            messages={messages}
+            readOnly={settled}
             draft={draft}
             onDraft={setDraft}
             onTextChange={setEditedText}
@@ -366,96 +356,138 @@ export function TicketDocumentsPage({
   })();
 
   return (
-    <div className="board-document-page" data-view={view} data-document={shown} data-effect-open={shown === 'plan' && effectIsOpen ? '' : undefined}>
-      <DocumentsHead
+    <div className="board-document-page" data-view={view} data-read-only={settled ? '' : undefined}>
+      <ArtifactBar
         project={project}
         ticket={ticket}
-        head={head}
+        bar={signedOffText === null ? { ...bar, changesSinceDigits: null } : bar}
         view={view}
         onView={changeView}
+        changesShown={showsChanges}
+        onToggleChanges={() => setChangesShown(!showsChanges)}
         onShowComments={() => globalThis.document.querySelector<HTMLElement>('.board-document-chat')?.scrollIntoView?.({ block: 'start' })}
         nextWaiting={nextWaiting}
       />
       <div className="board-document-body">
-        <main ref={main} className="board-document-main" aria-label={`The ${shown} of ticket ${ticket.id}`}>
+        <main ref={main} className="board-document-main" aria-label={`${place.fileName} of ticket ${ticket.id}`}>
           {readFailure === null ? null : <p className="board-refusal" role="status">{readFailure}</p>}
-          {notice === null
-            ? null
-            : (
-              <OutOfDateNotice
-                notice={notice}
-                specHref={hrefOf(BoardRouter.documentsRouteOf(ticket.id, 'spec'))}
-                onShowUpdate={proposals.length === 0 ? null : () => {
-                  if (shownUpdateLines !== null) jumpTo(shownUpdateLines);
-                }}
-              />
-            )}
+          {showsChanges ? <p className="board-document-changes-notice" role="status">{ArtifactEditorModel.changesNoticeOf(artifact, changes)}</p> : null}
           {documentView}
         </main>
-        {shown === 'plan' && effectIsOpen
-          ? <EffectPane place={place} reading={effectReading} headNumber={versionNumber} onClose={() => setEffectIsOpen(false)} />
-          : null}
-        <DocumentChat
-          place={place}
-          chat={chat}
-          strip={strip}
-          view={view}
-          draftIsOpen={draft !== null}
-          proposalMode={document.proposalMode}
-          headNumber={versionNumber}
-          settled={settled}
-          onJumpToAnchor={jumpTo}
-          onOpenEffect={null}
-          userEditNotice={userEditNotice}
-          expandedQuestionId={expandedQuestionId}
-          onExpandQuestion={setChosenQuestionId}
-        />
+        {settled
+          ? null
+          : (
+            <DocumentChat
+              place={place}
+              chat={chat}
+              strip={strip}
+              view={view}
+              draftIsOpen={draft !== null}
+              proposalMode={session.proposalMode}
+              headNumber={versionNumber}
+              settled={settled}
+              onJumpToAnchor={jumpTo}
+              contextReset={artifact.resetsContext ? { freshStart: session.freshStart } : null}
+              userEditNotice={userEditNotice}
+              expandedQuestionId={expandedQuestionId}
+              onExpandQuestion={setChosenQuestionId}
+            />
+          )}
       </div>
     </div>
   );
 }
 
-/** The newest read, and the documents of the last read that succeeded, which a failed read after it leaves standing. */
-interface DocumentsReading {
-  readonly ticketId:      string;
-  readonly read:          TicketDocumentsRead | null;
-  readonly lastDocuments: GaiaTicketDocumentsDocument | null;
+/** The file as read: the ticket's artifacts, the file's head text and the text of the version signed off. */
+interface ArtifactReading {
+  readonly artifacts:     GaiaTicketArtifactsDocument;
+  readonly fileName:      string;
+  readonly markdown:      string;
+  readonly signedOffText: string | null;
 }
 
-/** The ticket's documents, read when the page opens, on each `documents` part of the board stream and when the stream comes back. */
-function useTicketDocuments(services: BoardServices, ticketId: string): Omit<DocumentsReading, 'ticketId'> {
-  const reader = useContext(TicketDocumentsReaderContext);
+type ArtifactRead =
+  | { readonly verdict: 'read'; readonly reading: ArtifactReading }
+  | { readonly verdict: 'missing'; readonly sentence: string }
+  | { readonly verdict: 'failed'; readonly sentence: string };
+
+async function textAt(
+  client: Pick<TicketArtifactsClient, 'readFile'>,
+  ticketId: string,
+  fileName: string,
+  version: string,
+): Promise<{ readonly text: string } | { readonly sentence: string }> {
+  const read = await client.readFile(ticketId, fileName, version);
+  return read.verdict === 'read' ? { text: textDecoder.decode(read.reading) } : { sentence: readFailureOf(read) };
+}
+
+/** The ticket's artifacts, then the file's text at its listed version, so a version stored after the listing never shows under its head. */
+async function artifactReadOf(client: Pick<TicketArtifactsClient, 'readArtifacts' | 'readFile'>, ticketId: string, file: EditedFileRoute): Promise<ArtifactRead> {
+  const listed = await client.readArtifacts(ticketId);
+  if (listed.verdict === 'refused') return { verdict: 'missing', sentence: listed.refusal };
+  if (listed.verdict !== 'read') return { verdict: 'failed', sentence: readFailureOf(listed) };
+  const { listing } = listed.reading;
+  if (listing.verdict === 'held') return { verdict: 'missing', sentence: `Ticket ${ticketId}'s record cannot be read, so its files cannot be opened.` };
+  const fileName = ArtifactEditorModel.fileNameOfRoute(listing.artifacts, file);
+  const artifact = fileName === null ? undefined : listing.artifacts.find((candidate) => candidate.fileName === fileName);
+  if (fileName === null || artifact === undefined || !ArtifactEditorModel.artifactCanBeEditedOf(artifact) || artifact.currentVersion === null) {
+    return { verdict: 'missing', sentence: `Ticket ${ticketId} has no ${fileName ?? (file.form === 'document' ? file.document : file.fileName)} to open.` };
+  }
+  const head = await textAt(client, ticketId, fileName, artifact.currentVersion.version);
+  if ('sentence' in head) return { verdict: 'failed', sentence: head.sentence };
+  const signedOffVersion = artifact.signOffs.at(-1)?.version ?? null;
+  const signedOff = signedOffVersion === null || signedOffVersion === artifact.currentVersion.version
+    ? null
+    : await textAt(client, ticketId, fileName, signedOffVersion);
+  return {
+    verdict: 'read',
+    reading: {
+      artifacts: listed.reading, fileName, markdown: head.text, signedOffText: signedOff !== null && 'text' in signedOff ? signedOff.text : null
+    },
+  };
+}
+
+interface ArtifactReadingState {
+  readonly key:         string;
+  readonly read:        ArtifactRead | null;
+  readonly lastReading: ArtifactReading | null;
+}
+
+/** The file, read when the page opens, on each `board` and `documents` event and when the stream comes back. */
+function useEditedArtifact(services: BoardServices, ticketId: string, file: EditedFileRoute): Omit<ArtifactReadingState, 'key'> {
+  const reader = useContext(ArtifactEditorReaderContext);
   const client = useMemo(() => reader(services.trackerId), [reader, services.trackerId]);
-  const [reading, setReading] = useState<DocumentsReading>({ ticketId, read: null, lastDocuments: null });
+  const key = `${ticketId}/${JSON.stringify(file)}`;
+  const [state, setState] = useState<ArtifactReadingState>({ key, read: null, lastReading: null });
   useEffect(() => {
     let isMounted = true;
     let readNumber = 0;
     const readAgain = (): void => {
       readNumber += 1;
       const thisRead = readNumber;
-      void client.read(ticketId).then((read) => {
+      void artifactReadOf(client, ticketId, file).then((read) => {
         if (!isMounted || thisRead !== readNumber) return;
-        setReading((before) => {
-          const documentsBefore = before.ticketId === ticketId ? before.lastDocuments : null;
-          return { ticketId, read, lastDocuments: read.verdict === 'read' ? read.documents : documentsBefore };
+        setState((before) => {
+          const readingBefore = before.key === key ? before.lastReading : null;
+          return { key, read, lastReading: read.verdict === 'read' ? read.reading : readingBefore };
         });
       });
     };
     readAgain();
     const stream = services.openEventStream({
       onEvent: (event) => {
-        if (event.kind === 'part-changed' && event.part === DOCUMENTS_PART) readAgain();
+        if (event.kind === 'board-changed' || PARTS_READ_AGAIN_ON.has(event.part)) readAgain();
       },
-      onConnection: (state) => {
-        if (state === 'live') readAgain();
+      onConnection: (connection) => {
+        if (connection === 'live') readAgain();
       },
     });
     return () => {
       isMounted = false;
       stream.close();
     };
-  }, [client, services, ticketId]);
-  return reading.ticketId === ticketId ? reading : { read: null, lastDocuments: null };
+  }, [client, services, ticketId, key, file]);
+  return state.key === key ? state : { read: null, lastReading: null };
 }
 
 /** The route of the draft after this ticket among those that wait on User, oldest wait first, round to the first; `null` with no other. */
@@ -466,31 +498,46 @@ function nextWaitingRouteOf(board: BoardDocument, ticketId: string): BoardRoute 
   return next === undefined || next.ticketId === ticketId ? null : next.actionRoute;
 }
 
-function DocumentsOfTicket({
-  board, services, ticketId, shown, focusLine, focusQuestionId
+function appliedDefinitionOf(board: BoardDocument): BoardPipelineRecordDefinitionDocument | null {
+  const { appliedVersion } = board.pipeline.record;
+  return appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.definition : null;
+}
+
+function ArtifactOfTicket({
+  board, services, ticketId, file, focusLine, focusQuestionId
 }: {
   readonly board:           BoardDocument;
   readonly services:        BoardServices;
   readonly ticketId:        string;
-  readonly shown:           BoardTicketDocumentKind;
+  readonly file:            EditedFileRoute;
   readonly focusLine:       number | null;
   readonly focusQuestionId: string | null;
 }) {
-  const { read, lastDocuments } = useTicketDocuments(services, ticketId);
-  const agentJobId = lastDocuments === null ? null : TicketDocumentsViewModel.documentOf(lastDocuments, shown)?.agentJobId ?? null;
-  const { entries } = useTranscript(agentJobId, services.followTranscript);
+  // The page is keyed by its file, so the route's file of its first render stands for its whole life, and a new object reads nothing again.
+  const [routedFile] = useState(file);
+  const { read, lastReading } = useEditedArtifact(services, ticketId, routedFile);
+  const definition = appliedDefinitionOf(board);
+  const artifact = useMemo(() => {
+    if (lastReading === null || lastReading.artifacts.listing.verdict !== 'listed') return null;
+    const listed = lastReading.artifacts.listing.artifacts.find((candidate) => candidate.fileName === lastReading.fileName);
+    return listed === undefined ? null : ArtifactEditorModel.editedArtifactOf({
+      ticketId, artifact: listed, markdown: lastReading.markdown, definition
+    });
+  }, [lastReading, ticketId, definition]);
+  const { entries } = useTranscript(artifact?.session.agentJobId ?? null, services.followTranscript);
   const ticket = board.page.tickets.find((candidate) => candidate.id === ticketId) ?? null;
   if (ticket === null) return <EmptyState text={`The board has no ticket ${ticketId}.`} />;
-  if (read === null) return <EmptyState text={`Reading the documents of ticket ${ticketId}.`} />;
-  if (lastDocuments !== null) {
+  if (read === null) return <EmptyState text={`Reading the artifacts of ticket ${ticketId}.`} />;
+  if (artifact !== null && lastReading !== null) {
     return (
       <TicketDocumentsPage
+        key={artifact.place.fileName}
         project={board.project}
         ticket={ticket}
-        documents={lastDocuments}
-        shown={shown}
+        artifact={artifact}
+        signedOffText={lastReading.signedOffText}
         transcript={entries}
-        readFailure={read.verdict === 'read' ? null : readFailureOf(read)}
+        readFailure={read.verdict === 'read' ? null : read.sentence}
         decisions={board.decisions}
         nextWaiting={nextWaitingRouteOf(board, ticketId)}
         focusLine={focusLine}
@@ -499,19 +546,19 @@ function DocumentsOfTicket({
     );
   }
   if (read.verdict === 'read') return null;
-  return read.verdict === 'refused' ? <p className="board-refusal" role="status">{read.refusal}</p> : <EmptyState text={readFailureOf(read)} />;
+  return read.verdict === 'missing' ? <p className="board-refusal" role="status">{read.sentence}</p> : <EmptyState text={read.sentence} />;
 }
 
 export function TicketDocumentsView({ board, route, services }: BoardTabViewProps) {
   const target = BoardRouter.documentOfRoute(route);
-  if (target === null) return <EmptyState text="No ticket document is at this address." />;
+  if (target === null) return <EmptyState text="No ticket file is at this address." />;
   return (
-    <DocumentsOfTicket
-      key={`${target.ticketId}/${target.document}`}
+    <ArtifactOfTicket
+      key={`${target.ticketId}/${JSON.stringify(target.file)}`}
       board={board}
       services={services}
       ticketId={target.ticketId}
-      shown={target.document}
+      file={target.file}
       focusLine={target.line}
       focusQuestionId={target.questionId}
     />

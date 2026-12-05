@@ -4,11 +4,8 @@
  * edit; the forge lands either on the newest text, never over it.
  */
 import type { BoardCommandDocument }                                  from '../../../@types/board/BoardCommandDocument.ts';
-import type { BoardTicketDocumentKind }                               from '../../../@types/board/BoardVocabulary.ts';
 import type { BoardDocumentProposalDocument, BoardLineRangeDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
 import { TicketDocumentCommands, type DocumentPlace }                 from './TicketDocumentCommands.ts';
-
-export const AGENT_NAMES: Readonly<Record<BoardTicketDocumentKind, string>> = { spec: 'Spec agent', plan: 'Plan agent' };
 
 export interface DiffRow {
   readonly key:        string;
@@ -76,17 +73,16 @@ function diffRowsOf(proposal: BoardDocumentProposalDocument): DiffRow[] {
   ]);
 }
 
-function labelOf(document: BoardTicketDocumentKind, proposal: BoardDocumentProposalDocument): string {
-  const agent = AGENT_NAMES[document];
-  if (document === 'plan' && proposal.forSpecNumber !== null) return `${agent} proposes, for spec v${proposal.forSpecNumber}`;
-  return `${agent} proposes · ${linesTextOf(placeOf(proposal))} only`;
+function labelOf(agentName: string, proposal: BoardDocumentProposalDocument): string {
+  if (proposal.forSpecNumber !== null) return `${agentName} proposes, for spec v${proposal.forSpecNumber}`;
+  return `${agentName} proposes · ${linesTextOf(placeOf(proposal))} only`;
 }
 
-function openProposalOf(document: BoardTicketDocumentKind, proposal: BoardDocumentProposalDocument): OpenProposalModel {
+function openProposalOf(agentName: string, proposal: BoardDocumentProposalDocument): OpenProposalModel {
   return {
     proposalId:       proposal.proposalId,
     headLines:        proposal.headLines,
-    label:            labelOf(document, proposal),
+    label:            labelOf(agentName, proposal),
     summary:          proposal.summary,
     removedLines:     proposal.edits.flatMap((edit) => edit.originalLines),
     insertedLines:    proposal.edits.flatMap((edit) => edit.replacementLines),
@@ -96,8 +92,8 @@ function openProposalOf(document: BoardTicketDocumentKind, proposal: BoardDocume
   };
 }
 
-function openProposalsOf(document: BoardTicketDocumentKind, proposals: readonly BoardDocumentProposalDocument[]): OpenProposalModel[] {
-  return proposals.filter((proposal) => proposal.state === 'proposed').map((proposal) => openProposalOf(document, proposal));
+function openProposalsOf(agentName: string, proposals: readonly BoardDocumentProposalDocument[]): OpenProposalModel[] {
+  return proposals.filter((proposal) => proposal.state === 'proposed').map((proposal) => openProposalOf(agentName, proposal));
 }
 
 /** The line a settled proposal leaves in the chat: "Edited lines 20, 37–39 · applied · v4". */

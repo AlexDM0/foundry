@@ -1,14 +1,14 @@
-/** The strip above the document agent's composer: Flint's slot, the habitat of the agent's document, and what the agent does now. */
-import type { BoardTicketDocumentKind }      from '../../../@types/board/BoardVocabulary.ts';
+/** The strip above the composer of the file's agent: Flint's slot, the habitat of the agent's file, and what the agent does now. */
 import { FlintSlotHabitat }                  from '../../flint/FlintSlotHabitat.tsx';
 import { FLINT_SLOT_HABITATS }               from '../../flint/FlintSlotHabitats.ts';
 import { STRIP_FLINT_SLOT }                  from '../../flint/FlintStripSlot.ts';
 import { useCoveringPanelHoldsTheFlintSlot } from '../../shared/CoveringPanel.ts';
 import type { DocumentAgentStripModel }      from './DocumentAgentStripModel.ts';
+import type { DocumentPlace }                from './TicketDocumentCommands.ts';
 
-const HABITAT_OF_DOCUMENT = { spec: FLINT_SLOT_HABITATS.specAgent, plan: FLINT_SLOT_HABITATS.planAgent } as const;
-
-export function DocumentAgentStrip({ document, strip }: { readonly document: BoardTicketDocumentKind; readonly strip: DocumentAgentStripModel }) {
+export function DocumentAgentStrip({ place, strip }: { readonly place: DocumentPlace; readonly strip: DocumentAgentStripModel }) {
+  // The plan's habitat stands for the plan agent alone; every other file's agent takes the spec agent's.
+  const habitat = place.document === 'plan' ? FLINT_SLOT_HABITATS.planAgent : FLINT_SLOT_HABITATS.specAgent;
   const flintSlotIsCovered = useCoveringPanelHoldsTheFlintSlot();
   return (
     <div className="board-document-agent-strip" aria-label="Agent status">
@@ -16,8 +16,8 @@ export function DocumentAgentStrip({ document, strip }: { readonly document: Boa
         ? null
         : (
           <FlintSlotHabitat
-            key={document}
-            habitat={HABITAT_OF_DOCUMENT[document]}
+            key={place.fileName}
+            habitat={habitat}
             cue={strip.cue}
             label={`Flint, the ${strip.agentName.toLowerCase()}`}
             size={STRIP_FLINT_SLOT.SIZE}

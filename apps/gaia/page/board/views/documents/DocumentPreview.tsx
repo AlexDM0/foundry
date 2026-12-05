@@ -1,7 +1,7 @@
 /**
- * Preview: the document drawn from its Markdown by the page itself, with its comment and question chips, reference marks, an open proposal
- * framed with the lines it replaces, and the comment popover after the text it points at. A selection or a hovered diagram node opens the
- * popover with an anchor of source lines. Read-only text still takes comments: a comment changes no text.
+ * Preview: the document drawn from its Markdown by the page itself, with its comment and question chips, an open proposal framed with the
+ * lines it replaces, the changes since the version signed off after the lines they touched, and the comment popover after the text it
+ * points at. A selection or a hovered diagram node opens the popover with an anchor of source lines; with no version, nothing does.
  */
 import { useMemo, type MouseEvent, type ReactNode } from 'react';
 
@@ -14,26 +14,28 @@ import {
   DocumentBlocks,
   type CommentChip,
   type CommentedQuote,
-  type PlacedPart,
-  type ReferenceMark
+  type PlacedPart
 } from './DocumentBlocks.tsx';
+import { DocumentChangeMarks }                            from './DocumentChangeMarks.tsx';
 import { OpenQuestionsList }                              from './DocumentQuestionCard.tsx';
 import { DocumentQuestionsModel, type DocumentQuestions } from './DocumentQuestionsModel.ts';
 import { DocumentSelectionModel, type PreviewSelection }  from './DocumentSelectionModel.ts';
 import { InlineProposal }                                 from './ProposalCard.tsx';
 import type { OpenProposalModel }                         from './ProposalModel.ts';
 import type { DocumentPlace }                             from './TicketDocumentCommands.ts';
+import { LineChangesUtil, type LineChange }               from './utils/LineChangesUtil.ts';
 
 type DiagramBlock = Extract<MarkdownBlock, { readonly kind: 'diagram' }>;
 
 export interface DocumentPreviewProps {
   readonly place:           DocumentPlace;
   readonly markdown:        string;
-  /** The version a comment is made on: the head, `null` before the first. */
+  /** The version a comment is made on: the head; `null` before the first and on a read-only file, which take no comment. */
   readonly versionNumber:   number | null;
   readonly messages:        readonly BoardDocumentMessageDocument[];
   readonly proposals:       readonly OpenProposalModel[];
-  readonly referenceMarks:  readonly ReferenceMark[];
+  /** The changes since the version signed off, drawn while the toggle is pressed; none otherwise. */
+  readonly changes?:        readonly LineChange[];
   readonly draft:           CommentDraft | null;
   readonly onDraft:         (draft: CommentDraft | null) => void;
   /** The document can no longer change: its proposals offer nothing. */
@@ -49,6 +51,8 @@ export interface DocumentPreviewProps {
 }
 
 const NO_QUESTIONS: DocumentQuestions = { open: [], answered: [] };
+
+const NO_CHANGES: readonly LineChange[] = [];
 
 const OPEN_MESSAGE_STATES: ReadonlySet<string> = new Set(['queued', 'sent']);
 
@@ -129,7 +133,7 @@ export function previewSelectionOf(selection: Selection | null, root: Element): 
 }
 
 export function DocumentPreview({
-  place, markdown, versionNumber, messages, proposals, referenceMarks, draft, onDraft, settled, lead, draftText, questions = NO_QUESTIONS, onShowQuestion
+  place, markdown, versionNumber, messages, proposals, changes = NO_CHANGES, draft, onDraft, settled, lead, draftText, questions = NO_QUESTIONS, onShowQuestion
 }: DocumentPreviewProps) {
   const blocks = useMemo(() => MarkdownBlocks.blocksOf(markdown), [markdown]);
   const lineCount = useMemo(() => markdown.split('\n').length, [markdown]);
@@ -157,6 +161,11 @@ export function DocumentPreview({
       line: openQuestionsHeadingLine,
       part: <OpenQuestionsList items={openQuestionsItems} onShowQuestion={onShowQuestion ?? (() => undefined)} />,
     }]),
+    ...changes.map((change): PlacedPart => ({
+      key:  `change.${change.replacementFromLine}.${change.originalFromLine}`,
+      line: LineChangesUtil.lastReplacementLineOf(change),
+      part: <DocumentChangeMarks change={change} />,
+    })),
     ...placedProposals.map((proposal): PlacedPart => ({
       key:  proposal.proposalId,
       line: proposal.headLines?.to ?? 1,
@@ -191,13 +200,12 @@ export function DocumentPreview({
   };
 
   return (
-    <article className="board-document-article" aria-label={`The ${place.document}`} onMouseUp={commentOnSelection}>
+    <article className="board-document-article" aria-label={place.fileName} onMouseUp={commentOnSelection}>
       {titleLine === null ? lead : null}
       <DocumentBlocks
         blocks={blocks}
         chips={[...chipsOf(messages), ...DocumentQuestionsModel.chipsOf(questions)]}
         questionedLines={DocumentQuestionsModel.questionedLinesOf(questions)}
-        referenceMarks={referenceMarks}
         commentedLines={openPlacements}
         commentedQuotes={commentedQuotes}
         replacedLines={placedProposals.flatMap((proposal) => (proposal.headLines === null ? [] : [proposal.headLines]))}

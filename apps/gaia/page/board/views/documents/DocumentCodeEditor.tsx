@@ -79,7 +79,7 @@ export function DocumentCodeEditor({
         <span className="board-document-note">{headLine ?? (readOnly ? 'Read-only' : 'Editable · select lines, then ⌘⇧M or the gutter + to comment')}</span>
       </div>
       <MarkdownEditor
-        label={`${place.document === 'spec' ? 'Spec' : 'Plan'} markdown`}
+        label={`${place.fileName} markdown`}
         version={{ markdown, revision: versionNumber ?? NO_VERSION_REVISION }}
         saveCommandOf={(editorText) => saveCommandOf(place, editorText)}
         markerOf={markerOf}

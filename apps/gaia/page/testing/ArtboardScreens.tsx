@@ -15,9 +15,7 @@ import type { BoardDecisionDocument }                                   from '..
 import type { BoardDocument }                                           from '../@types/board/BoardDocument.ts';
 import type { BoardTicketHookPointDocument }                            from '../@types/board/BoardJobDocuments.ts';
 import type { BoardTicketDocument }                                     from '../@types/board/BoardTicketDocuments.ts';
-import type { BoardTicketDocumentKind }                                 from '../@types/board/BoardVocabulary.ts';
 import type { BoardTranscriptEntryDocument }                            from '../@types/board/ConversationDocument.ts';
-import type { GaiaTicketDocumentsDocument }                             from '../@types/board/TicketDocumentsDocument.ts';
 import { type CommandSender, CommandSenderContext, type CommandStates } from '../api/CommandSender.ts';
 import type { BoardServices }                                           from '../board/@types/BoardServices.ts';
 import { PaintedTranscriptsContext }                                    from '../board/conversation/TranscriptLog.tsx';
@@ -50,10 +48,9 @@ import {
   DOCUMENT_STATES,
   DOCUMENTS_PROJECT,
   documentsTicketOf,
+  EDITED_SPECS,
+  editedFileOf,
   lineOf,
-  PLAN_MARKDOWN,
-  PLAN_OUT_OF_DATE_TRANSCRIPT,
-  PLAN_TRANSCRIPT,
   SAVED_CHOICE_QUESTION,
   SPEC_ASKS_DOCUMENTS,
   SPEC_MARKDOWN,
@@ -62,7 +59,9 @@ import {
   SPEC_TRANSCRIPT_ASKS,
   SPEC_TRANSCRIPT_IDLE,
   SPEC_TRANSCRIPT_SPLIT,
-  SPEC_TRANSCRIPT_WORKING
+  SPEC_TRANSCRIPT_WORKING,
+  TEST_CRITERIA_STATES,
+  type EditedFileFixture
 } from '../board/testing/TicketDocumentsFixture.ts';
 import type { CommentDraft }                                                                          from '../board/views/documents/CommentPopover.tsx';
 import { bringOpenQuestionToChatTop, letChatTopFallBetweenItems }                                     from '../board/views/documents/DocumentChat.tsx';
@@ -785,15 +784,17 @@ export function splashScreenAddressOf(screen: SplashScreen, theme: ScreenTheme):
   return splashAddress.href;
 }
 
-/** The ticket document artboards, 1 to 8 and 11 of the spec and plan design, each by its file among the owner's drawings. */
-export type TicketDocumentArtboard = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 11;
+/**
+ * The ticket document artboards: 1 to 6 and 11 of the spec and plan design, and ED3 and ED7 of the pipeline's, a ticket's artifact with
+ * its changes since the version signed off shown and hidden, each by its file among the owner's drawings.
+ */
+export type TicketDocumentArtboard = 1 | 2 | 3 | 4 | 5 | 6 | 11 | 'ED3' | 'ED7';
 
 export interface TicketDocumentScreen {
   readonly artboard:     TicketDocumentArtboard;
   readonly title:        string;
   readonly designFile:   string;
-  readonly documents:    GaiaTicketDocumentsDocument;
-  readonly shown:        BoardTicketDocumentKind;
+  readonly file:         EditedFileFixture;
   readonly transcript:   readonly BoardTranscriptEntryDocument[];
   readonly ticket:       BoardTicketDocument;
   readonly atMount:      PageStateAtMount;
@@ -808,7 +809,7 @@ const SPEC_BLOCKS = MarkdownBlocks.blocksOf(SPEC_MARKDOWN);
 const SPEC_LINE_COUNT = SPEC_MARKDOWN.split('\n').length;
 
 /** The spec version the idle screens show, which their comments are made on. */
-const SPEC_HEAD_NUMBER = DOCUMENT_STATES.specIdle.documents[0]?.head?.number ?? 1;
+const SPEC_HEAD_NUMBER = EDITED_SPECS.specIdle.head?.number ?? 1;
 
 const OUTCOME_QUOTE = 'with no white flash on load.';
 
@@ -848,16 +849,12 @@ const SAVED_CHOICE_COMMENT: CommentDraft | null = THEME_FLOW === null ? null : {
   anchor:        DocumentSelectionModel.anchorOfNode(SPEC_BLOCKS, SPEC_LINE_COUNT, SPEC_HEAD_NUMBER, THEME_FLOW, { nodeId: 'Stored', label: 'Saved choice' }),
 };
 
-/** Artboard 8's step 2, which the plan agent's edit for spec v6 replaces, as the notice's See the proposed plan update jumps to it. */
-const PLAN_STEP_TWO_LINES = { from: lineOf(PLAN_MARKDOWN, '2. Resolver'), to: lineOf(PLAN_MARKDOWN, '2. Resolver') };
-
 export const TICKET_DOCUMENT_SCREENS: readonly TicketDocumentScreen[] = [
   {
     artboard:   1,
     title:      'Spec in Preview with the spec agent',
     designFile: 'Main.dc.html',
-    documents:  DOCUMENT_STATES.specWorking,
-    shown:      'spec',
+    file:       DOCUMENT_STATES.specWorking,
     transcript: SPEC_TRANSCRIPT_WORKING,
     ticket:     documentsTicketOf(),
     atMount:    {},
@@ -866,8 +863,7 @@ export const TICKET_DOCUMENT_SCREENS: readonly TicketDocumentScreen[] = [
     artboard:   2,
     title:      'Comment on a selection in Preview',
     designFile: 'Comment-preview.dc.html',
-    documents:  DOCUMENT_STATES.specIdle,
-    shown:      'spec',
+    file:       DOCUMENT_STATES.specIdle,
     transcript: SPEC_TRANSCRIPT_IDLE,
     ticket:     documentsTicketOf(),
     atMount:    { draft: OUTCOME_COMMENT, draftText: 'Measurable? Say how a reviewer sees a flash.' },
@@ -876,8 +872,7 @@ export const TICKET_DOCUMENT_SCREENS: readonly TicketDocumentScreen[] = [
     artboard:   3,
     title:      'Comment on lines in Code',
     designFile: 'Comment-code.dc.html',
-    documents:  DOCUMENT_STATES.specIdleAfterC1,
-    shown:      'spec',
+    file:       DOCUMENT_STATES.specIdleAfterC1,
     transcript: SPEC_TRANSCRIPT_AFTER_C1,
     ticket:     documentsTicketOf(),
     atMount:    { view: 'code', draft: THEME_FLOW_COMMENT, draftText: 'Server-rendered pages paint before the resolver runs. Put the server path in the flow.' },
@@ -886,8 +881,7 @@ export const TICKET_DOCUMENT_SCREENS: readonly TicketDocumentScreen[] = [
     artboard:   4,
     title:      'The agent answers on the anchor',
     designFile: 'Agent-proposal.dc.html',
-    documents:  DOCUMENT_STATES.specIdle,
-    shown:      'spec',
+    file:       DOCUMENT_STATES.specIdle,
     transcript: SPEC_TRANSCRIPT_IDLE,
     ticket:     documentsTicketOf(),
     atMount:    { jumpedTo: CONTRAST_LINES },
@@ -896,8 +890,7 @@ export const TICKET_DOCUMENT_SCREENS: readonly TicketDocumentScreen[] = [
     artboard:   5,
     title:      'Edit freely while the agent works',
     designFile: 'Split-edit.dc.html',
-    documents:  DOCUMENT_STATES.specSplit,
-    shown:      'spec',
+    file:       DOCUMENT_STATES.specSplit,
     transcript: SPEC_TRANSCRIPT_SPLIT,
     ticket:     documentsTicketOf(),
     atMount:    { view: 'split', editedText: `${SPEC_MARKDOWN_V6}\n`, caretLine: lineOf(SPEC_MARKDOWN_V6, '#011') },
@@ -906,43 +899,39 @@ export const TICKET_DOCUMENT_SCREENS: readonly TicketDocumentScreen[] = [
     artboard:   6,
     title:      'What a comment hands the agent',
     designFile: 'Anchor-payload.dc.html',
-    documents:  DOCUMENT_STATES.specIdle,
-    shown:      'spec',
+    file:       DOCUMENT_STATES.specIdle,
     transcript: SPEC_TRANSCRIPT_IDLE,
     ticket:     documentsTicketOf(),
     atMount:    { draft: SAVED_CHOICE_COMMENT, draftText: 'Drop this if C4 finds nothing.' },
   },
   {
-    artboard:   7,
-    title:      'Plan with what it names',
-    designFile: 'Plan.dc.html',
-    documents:  DOCUMENT_STATES.plan,
-    shown:      'plan',
-    transcript: PLAN_TRANSCRIPT,
-    ticket:     documentsTicketOf(),
-    atMount:    { effectIsOpen: true },
-  },
-  {
-    artboard:   8,
-    title:      'Plan out of date',
-    designFile: 'Plan-out-of-date.dc.html',
-    documents:  DOCUMENT_STATES.planOutOfDate,
-    shown:      'plan',
-    transcript: PLAN_OUT_OF_DATE_TRANSCRIPT,
-    ticket:     documentsTicketOf('committed', true),
-    atMount:    { jumpedTo: PLAN_STEP_TWO_LINES },
-  },
-  {
     artboard:    11,
     title:       'The spec agent asks you on the spec',
     designFile:  'Agent-asks.dc.html',
-    documents:   SPEC_ASKS_DOCUMENTS,
-    shown:       'spec',
+    file:        SPEC_ASKS_DOCUMENTS,
     transcript:  SPEC_TRANSCRIPT_ASKS,
     ticket:      documentsTicketOf(),
     atMount:     {},
     decisions:   [SAVED_CHOICE_QUESTION],
     nextWaiting: BoardRouter.documentsRouteOf('007', 'plan'),
+  },
+  {
+    artboard:   'ED3',
+    title:      'Test criteria in the editor',
+    designFile: 'colour-PA-ArtifactEditor.dc.html',
+    file:       TEST_CRITERIA_STATES.changed,
+    transcript: [],
+    ticket:     documentsTicketOf(),
+    atMount:    {},
+  },
+  {
+    artboard:   'ED7',
+    title:      'Test criteria in the editor, changes off',
+    designFile: 'colour-PB-ArtifactEditorChangesOff.dc.html',
+    file:       TEST_CRITERIA_STATES.proposalReady,
+    transcript: [],
+    ticket:     documentsTicketOf(),
+    atMount:    { changesShown: false },
   },
 ];
 
@@ -967,8 +956,7 @@ export function ticketDocumentScreenMarkupOf(screen: TicketDocumentScreen): stri
               <TicketDocumentsPage
                 project={DOCUMENTS_PROJECT}
                 ticket={screen.ticket}
-                documents={screen.documents}
-                shown={screen.shown}
+                {...editedFileOf(screen.file)}
                 transcript={screen.transcript}
                 atMount={screen.atMount}
                 {...(screen.decisions === undefined ? {} : { decisions: screen.decisions })}

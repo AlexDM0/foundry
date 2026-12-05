@@ -478,7 +478,15 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   in [`lines/5-C-to-5-I.md`](lines/5-C-to-5-I.md), [`lines/5-C-to-5-N.md`](lines/5-C-to-5-N.md) and
   [`lines/5-C-unowned.md`](lines/5-C-unowned.md). Open: `lines/5-B-to-5-C.md` item 4 (to 5.I) and item 5 (a session of
   any markdown file, `lines/5-C-unowned.md` item 4), and item 6's review count with an ask again (to 5.I).
-- 5.K Gaia, a ticket's artifact in the editor: open; after 5.F and 5.J.
+- 5.K Gaia, a ticket's artifact in the editor: built on `claude/forge-context-pipeline-eb2941-5-K`, cut after 5.F and 5.J.
+  The editor opens any markdown artifact of a ticket from its artifacts (`documents/ticket/<id>/file/<name>`, the spec and plan
+  by their step's first file), reads the file at its listed version and at the version signed off, shows the changes since with
+  its toggle and notice (ED3, ED7, painted in both themes), opens a file past its step read only, offers Compact and Clear to the
+  Spec, Ticket and Plan agents, and has no effect pane (`EffectPane`, `EffectTreeModel`, `OutOfDateNotice` gone). Took
+  `lines/5-F-to-5-K.md` and `lines/5-J-to-5-K.md`; readings in [`run-readings.md`](run-readings.md), "5.K"; lines in
+  [`lines/5-K-to-5-M.md`](lines/5-K-to-5-M.md) and
+  [`lines/5-K-unowned.md`](lines/5-K-unowned.md). `bun run verify:gaia` green. The sign-off of a file that is no spec or plan
+  sends 5.L's `ticket-sign-off`; moving the spec and the plan onto it too is 5.M's (`lines/5-K-to-5-M.md` item 2).
 - 5.L Contract and Gaia's server, a ticket at an approval: built on `claude/forge-context-pipeline-eb2941-5-L`, cut after 5.B and
   5.J. A ticket of the board document carries `approval` while it waits at an approval or a hook done by User (each file with its current
   and signed-off versions and its standing, and since when it waits), its `waivers` from `meta.json` and its `answeredQuestions` from the

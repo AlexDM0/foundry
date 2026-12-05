@@ -1,7 +1,7 @@
 /**
- * A ticket's documents page against a fake relay and fake controls: it reads the routed ticket's documents again on each `documents`
- * part, approves the head version it shows, keeps User's text through a failed read, and shows the agent's questions on their lines,
- * in Open questions and as cards whose Answer sends the option's letter, holding Approve while one is open.
+ * The editor against a fake relay and fake controls: it reads the artifacts and the file's text again on each `board` and `documents`
+ * event, signs the spec off at the head it shows, keeps User's text through a failed read, opens a file past its step read only, shows
+ * a hook's file with its changes since the version signed off and their toggle, and shows the agent's questions where they were asked.
  */
 import {
   act,
@@ -19,12 +19,12 @@ import {
 
 import type { BoardDocument }                               from '../../../@types/board/BoardDocument.ts';
 import type { BoardEventDocument }                          from '../../../@types/board/BoardEventDocument.ts';
-import type { GaiaTicketDocumentsDocument }                 from '../../../@types/board/TicketDocumentsDocument.ts';
+import type { GaiaTicketArtifactsDocument }                 from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { BoardRouter, type BoardRoute }                     from '../../../shared/BoardRouter.ts';
 import { silentBoardServicesOf }                            from '../../../testing/ShellSurroundingsAt.ts';
 import type { BoardServices }                               from '../../@types/BoardServices.ts';
 import type { EventStreamHandlers }                         from '../../api/BoardEventStreamClient.ts';
-import type { TicketDocumentsRead }                         from '../../api/TicketDocumentsClient.ts';
+import type { TicketArtifactsRead }                         from '../../api/TicketArtifactsClient.ts';
 import { exampleTicket, FIXTURE_TRACKER_ID }                from '../../testing/BoardStateFixture.ts';
 import { clickSettled, fakeControls, SENT_COMMAND_VERSION } from '../../testing/FakeControls.ts';
 import { onBoard }                                          from '../../testing/OnBoard.ts';
@@ -32,22 +32,27 @@ import {
   DOCUMENT_STATES,
   documentsBoardOf,
   documentsTicketOf,
+  editedFileOf,
   FALLBACK_LINE,
   lineOf,
   SAVED_CHOICE_QUESTION,
+  SPEC_AGENT_JOB_ID,
   SPEC_ASKS_DOCUMENTS,
-  SPEC_TRANSCRIPT_ASKS,
   SPEC_MARKDOWN,
+  SPEC_MARKDOWN_ASKS,
   SPEC_MARKDOWN_V6,
+  SPEC_TRANSCRIPT_ASKS,
   SPEC_TRANSCRIPT_IDLE,
   SPEC_TRANSCRIPT_SPLIT,
   SPEC_TRANSCRIPT_WORKING,
-  SPEC_AGENT_JOB_ID
+  TEST_CRITERIA_STATES,
+  versionHashOf,
+  type EditedFileFixture
 } from '../../testing/TicketDocumentsFixture.ts';
 import { DiagramFrameAddressContext } from './DiagramFrame.tsx';
 import {
+  ArtifactEditorReaderContext,
   TicketDocumentsPage,
-  TicketDocumentsReaderContext,
   TicketDocumentsView,
   type PageStateAtMount
 } from './TicketDocumentsView.tsx';
@@ -57,25 +62,28 @@ afterEach(() => {
   window.location.hash = '';
 });
 
-interface FakeDocumentsRelay {
-  readonly reads:   string[];
-  readonly answers: TicketDocumentsRead[];
+interface FakeArtifactsRelay {
+  readonly reads:     string[];
+  /** The relay's answers to a read of the list before it answers the fixture's list. */
+  readonly answers:   TicketArtifactsRead<GaiaTicketArtifactsDocument>[];
+  readonly fileReads: string[];
+  fixture:            EditedFileFixture;
 }
 
 interface RenderOptions {
-  readonly shown?:      'spec' | 'plan';
-  readonly status?:     'draft' | 'committed';
-  readonly buildHeld?:  boolean;
-  /** The relay's answers before it answers the documents themselves. */
-  readonly answers?:    readonly TicketDocumentsRead[];
+  readonly answers?:    readonly TicketArtifactsRead<GaiaTicketArtifactsDocument>[];
   readonly board?:      BoardDocument;
   readonly route?:      BoardRoute;
   readonly transcript?: typeof SPEC_TRANSCRIPT_WORKING;
 }
 
-function renderDocuments(documents: GaiaTicketDocumentsDocument, options: RenderOptions = {}) {
+const textEncoder = new TextEncoder();
+
+function renderDocuments(fixture: EditedFileFixture, options: RenderOptions = {}) {
   const controls = fakeControls();
-  const relay: FakeDocumentsRelay = { reads: [], answers: [...options.answers ?? []] };
+  const relay: FakeArtifactsRelay = {
+    reads: [], answers: [...options.answers ?? []], fileReads: [], fixture
+  };
   const streams: EventStreamHandlers[] = [];
   const followed: string[] = [];
   const services: BoardServices = {
@@ -91,18 +99,23 @@ function renderDocuments(documents: GaiaTicketDocumentsDocument, options: Render
     },
   };
   const reader = () => ({
-    read: (ticketId: string) => {
+    readArtifacts: (ticketId: string) => {
       relay.reads.push(ticketId);
-      return Promise.resolve(relay.answers.shift() ?? { verdict: 'read', documents } as const);
+      return Promise.resolve(relay.answers.shift() ?? { verdict: 'read', reading: relay.fixture.artifacts } as const);
+    },
+    readFile: (ticketId: string, fileName: string, version: string | null) => {
+      relay.fileReads.push(`${ticketId}/${fileName}@${(version ?? 'current').slice(0, 4)}`);
+      const text = version === null ? undefined : relay.fixture.texts[version];
+      return Promise.resolve(text === undefined ? { verdict: 'unreadable' } as const : { verdict: 'read', reading: textEncoder.encode(text) } as const);
     },
   });
-  const board = options.board ?? documentsBoardOf(documentsTicketOf(options.status ?? 'draft', options.buildHeld ?? false));
-  const route = options.route ?? BoardRouter.documentsRouteOf('004', options.shown ?? 'spec');
+  const board = options.board ?? documentsBoardOf();
+  const route = options.route ?? BoardRouter.documentsRouteOf('004', 'spec');
   controls.render(onBoard(
     <DiagramFrameAddressContext value={null}>
-      <TicketDocumentsReaderContext value={reader}>
+      <ArtifactEditorReaderContext value={reader}>
         <TicketDocumentsView board={board} route={route} connection="live" boardStore={{} as never} services={services} />
-      </TicketDocumentsReaderContext>
+      </ArtifactEditorReaderContext>
     </DiagramFrameAddressContext>,
   ));
   const fire = (event: BoardEventDocument): void => act(() => streams.forEach((stream) => stream.onEvent(event)));
@@ -111,13 +124,28 @@ function renderDocuments(documents: GaiaTicketDocumentsDocument, options: Render
   };
 }
 
-function renderPage(documents: GaiaTicketDocumentsDocument, transcript: typeof SPEC_TRANSCRIPT_IDLE, atMount: PageStateAtMount) {
+function renderPage(fixture: EditedFileFixture, transcript: typeof SPEC_TRANSCRIPT_IDLE, atMount: PageStateAtMount) {
   const controls = fakeControls();
+  const { artifact, signedOffText } = editedFileOf(fixture);
   controls.render(onBoard(
     <DiagramFrameAddressContext value={null}>
-      <TicketDocumentsPage project="Example Storefront" ticket={documentsTicketOf()} documents={documents} shown="spec" transcript={transcript} atMount={atMount} />
+      <TicketDocumentsPage project="Example Storefront" ticket={documentsTicketOf()} artifact={artifact} signedOffText={signedOffText} transcript={transcript} atMount={atMount} />
     </DiagramFrameAddressContext>,
   ));
+  return controls;
+}
+
+/** The fixture with a newer head of the spec, as the agent's applied edit leaves it. */
+function withNewerSpec(fixture: EditedFileFixture, markdown: string): EditedFileFixture {
+  const { listing } = fixture.artifacts;
+  if (listing.verdict !== 'listed') return fixture;
+  const newerVersion = versionHashOf('5e09');
+  const artifacts = listing.artifacts.map((artifact) => (artifact.fileName !== 'spec.md' || artifact.currentVersion === null ? artifact : {
+    ...artifact,
+    earlierVersions: [...artifact.earlierVersions, artifact.currentVersion],
+    currentVersion:  { ...artifact.currentVersion, number: artifact.currentVersion.number + 1, version: newerVersion },
+  }));
+  return { ...fixture, artifacts: { ...fixture.artifacts, listing: { verdict: 'listed', artifacts } }, texts: { ...fixture.texts, [newerVersion]: markdown } };
 }
 
 async function settled(): Promise<void> {
@@ -127,14 +155,14 @@ async function settled(): Promise<void> {
   });
 }
 
-describe('the documents page', () => {
-  test('reads the routed ticket\'s documents and follows its agent\'s transcript', async () => {
+describe('the editor of the spec', () => {
+  test('reads the ticket\'s artifacts, the spec\'s text at its listed version, and follows its agent\'s transcript', async () => {
     const { relay, followed } = renderDocuments(DOCUMENT_STATES.specWorking);
     await settled();
-    expect(relay.reads).toEqual(['004']);
+    expect([relay.reads, relay.fileReads]).toEqual([['004'], ['004/spec.md@5e04']]);
     expect(followed).toEqual([SPEC_AGENT_JOB_ID]);
-    expect(screen.getByRole('tab', { name: 'Spec' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByText('Reading package.json for C2')).toBeTruthy();
+    expect(screen.getByText('Saved 13:05')).toBeTruthy();
   });
 
   test('Flint, the spec agent, stands in the one strip slot of the page, 60 by 50 px, on the page ground', async () => {
@@ -145,20 +173,22 @@ describe('the documents page', () => {
     expect(document.querySelectorAll('.design-system-flint-slot')).toHaveLength(1);
   });
 
-  test('reads them again on the board stream\'s documents part, and not on another part', async () => {
+  test('reads them again on the board and on its documents part, and not on another part', async () => {
     const { relay, fire } = renderDocuments(DOCUMENT_STATES.specWorking);
     await settled();
     fire({ boardVersion: 5, kind: 'part-changed', part: 'job' });
+    await settled();
     fire({ boardVersion: 5, kind: 'board-changed' });
+    await settled();
     fire({ boardVersion: 5, kind: 'part-changed', part: 'documents' });
     await settled();
-    expect(relay.reads).toEqual(['004', '004']);
+    expect(relay.reads).toEqual(['004', '004', '004']);
   });
 
-  test('Approve sends the head version it shows', async () => {
+  test('Sign off sends the head version it shows', async () => {
     const { controls } = renderDocuments(DOCUMENT_STATES.specWorking);
     await settled();
-    await clickSettled(screen.getByRole('button', { name: 'Approve spec · start Plan' }));
+    await clickSettled(screen.getByRole('button', { name: 'Sign off spec.md' }));
     expect<unknown[]>(controls.sent).toEqual([{
       ...SENT_COMMAND_VERSION, kind: 'ticket-document-approve', ticketId: '004', document: 'spec', version: 4
     }]);
@@ -168,35 +198,19 @@ describe('the documents page', () => {
     const { controls } = renderDocuments(DOCUMENT_STATES.specWorking);
     await settled();
     controls.answerNextWith({ verdict: 'refused', refusal: 'The spec\'s Acceptance is not numbered yet.' });
-    await clickSettled(screen.getByRole('button', { name: 'Approve spec · start Plan' }));
+    await clickSettled(screen.getByRole('button', { name: 'Sign off spec.md' }));
     expect(screen.getByRole('status').textContent).toBe('The spec\'s Acceptance is not numbered yet.');
   });
 
-  test('the plan tab links the plan and is muted while the spec waits for its approval', async () => {
-    renderDocuments(DOCUMENT_STATES.specWorking);
+  test('past its step the spec opens read only: no comment, no agent, no sign-off, and its Code takes no edit', async () => {
+    renderDocuments(DOCUMENT_STATES.specPastItsStep);
     await settled();
-    const planTab = screen.getByRole('tab', { name: 'Plan · after spec' });
-    expect([planTab.getAttribute('href'), planTab.hasAttribute('data-muted')]).toEqual([`#forge/${FIXTURE_TRACKER_ID}/documents/ticket/004/plan`, true]);
-  });
-
-  test('a plan the spec moved under says so, holds the build and asks to be approved again', async () => {
-    renderDocuments(DOCUMENT_STATES.planOutOfDate, { shown: 'plan', status: 'committed', buildHeld: true });
-    await settled();
-    expect(screen.getByText('then Build · held')).toBeTruthy();
-    expect(screen.getByText('The spec changed after this plan was approved')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Approve plan again · start build' })).toBeTruthy();
-    expect(screen.queryByText('Draft')).toBeNull();
-  });
-
-  test('where the review is off, reads Approved by pipeline and opens its Code read-only', async () => {
-    const [spec, plan] = DOCUMENT_STATES.plan.documents;
-    if (spec === undefined || plan === undefined) throw new Error('no documents');
-    renderDocuments({ ...DOCUMENT_STATES.plan, documents: [spec, { ...plan, reviewer: 'pipeline' }] }, { shown: 'plan' });
-    await settled();
-    expect(screen.getByText('Approved by pipeline')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Approve plan/u })).toBeNull();
+    expect(screen.getByText('Read only')).toBeTruthy();
+    expect([screen.queryByRole('button', { name: /^Sign off/u }), screen.queryByRole('complementary', { name: 'Spec agent' })]).toEqual([null, null]);
+    expect(screen.queryByRole('button', { name: /^Comments/u })).toBeNull();
+    expect(document.querySelectorAll('.board-document-chip')).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Code' }));
-    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Plan markdown' }).readOnly).toBe(true);
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'spec.md markdown' }).readOnly).toBe(true);
   });
 
   test('a comment\'s card in the chat jumps to Preview', async () => {
@@ -204,11 +218,11 @@ describe('the documents page', () => {
     await settled();
     fireEvent.click(screen.getByRole('button', { name: 'Code' }));
     fireEvent.click(screen.getByRole('button', { name: 'Show C2 · § 4 Acceptance › A3 · line 29 · Preview' }));
-    expect(screen.getByRole('article', { name: 'The spec' })).toBeTruthy();
+    expect(screen.getByRole('article', { name: 'spec.md' })).toBeTruthy();
   });
 
-  test('Plan\'s composer offers no effect reading, which a forge from 7.0 no longer serves', async () => {
-    const { controls } = renderDocuments(DOCUMENT_STATES.plan, { shown: 'plan' });
+  test('offers no effect reading and no effect pane', async () => {
+    const { controls } = renderDocuments(DOCUMENT_STATES.specWorking);
     await settled();
     expect(screen.queryByRole('button', { name: 'Show effect in repo' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Effect in repo' })).toBeNull();
@@ -219,30 +233,28 @@ describe('the documents page', () => {
     const { relay, fire } = renderDocuments(DOCUMENT_STATES.specWorking);
     await settled();
     fireEvent.click(screen.getByRole('button', { name: 'Code' }));
-    const editor = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Spec markdown' });
+    const editor = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'spec.md markdown' });
     fireEvent.change(editor, { target: { value: `${editor.value}\n- Typed.` } });
     relay.answers.push({ verdict: 'unreachable' });
     fire({ boardVersion: 5, kind: 'part-changed', part: 'documents' });
     await settled();
-    expect(screen.getByRole('status').textContent).toBe('Gaia could not be reached. The documents are read again once it answers.');
-    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Spec markdown' }).value.endsWith('\n- Typed.')).toBe(true);
+    expect(screen.getByRole('status').textContent).toBe('Gaia could not be reached. The file is read again once it answers.');
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'spec.md markdown' }).value.endsWith('\n- Typed.')).toBe(true);
     fire({ boardVersion: 5, kind: 'part-changed', part: 'documents' });
     await settled();
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  test('a new version read while Preview shows leaves Approve open, though Code was opened on the version before', async () => {
-    const [spec, plan] = DOCUMENT_STATES.specWorking.documents;
-    if (spec === undefined || plan === undefined || spec.head === null) throw new Error('no documents');
+  test('a new version read while Preview shows leaves Sign off open, though Code was opened on the version before', async () => {
     const { relay, fire } = renderDocuments(DOCUMENT_STATES.specWorking);
     await settled();
     fireEvent.click(screen.getByRole('button', { name: 'Code' }));
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
-    const newer = { ...spec, markdown: `${spec.markdown}\n- Applied by the agent.`, head: { ...spec.head, number: spec.head.number + 1 } };
-    relay.answers.push({ verdict: 'read', documents: { ...DOCUMENT_STATES.specWorking, documents: [newer, plan] } });
+    relay.fixture = withNewerSpec(DOCUMENT_STATES.specWorking, `${SPEC_MARKDOWN}\n- Applied by the agent.`);
     fire({ boardVersion: 5, kind: 'part-changed', part: 'documents' });
     await settled();
-    expect((screen.getByRole<HTMLButtonElement>('button', { name: 'Approve spec · start Plan' })).disabled).toBe(false);
+    expect(screen.getByText('5e09')).toBeTruthy();
+    expect((screen.getByRole<HTMLButtonElement>('button', { name: 'Sign off spec.md' })).disabled).toBe(false);
     expect(screen.queryByText(/editing/u)).toBeNull();
   });
 
@@ -286,8 +298,8 @@ describe('the documents page', () => {
     const sentence = 'You changed line 34 while the agent works. It proposes against v6, so its edit to lines 17–23 lands on your text, not over it.';
     renderPage(DOCUMENT_STATES.specSplit, SPEC_TRANSCRIPT_SPLIT, { view: 'split' });
     const chat = screen.getByRole('log', { name: 'Chat with the spec agent' });
-    expect(within(chat).getByText(/^You changed the spec while the agent works\./u)).toBeTruthy();
-    const editor = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Spec markdown' });
+    expect(within(chat).getByText(/^You changed spec.md while the agent works\./u)).toBeTruthy();
+    const editor = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'spec.md markdown' });
     const typed = SPEC_MARKDOWN_V6.replace('(ticket #011)', '(ticket #012)');
     fireEvent.change(editor, { target: { value: typed } });
     const caret = typed.indexOf('#012');
@@ -295,14 +307,61 @@ describe('the documents page', () => {
     fireEvent.select(editor);
     expect(within(chat).getByText(sentence)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
-    expect(within(chat).getByText(/^You changed the spec while the agent works\./u)).toBeTruthy();
+    expect(within(chat).getByText(/^You changed spec.md while the agent works\./u)).toBeTruthy();
   });
 
-  test('a ticket with no documents shows the forge\'s refusal', async () => {
-    renderDocuments(DOCUMENT_STATES.specWorking, { answers: [{ verdict: 'refused', refusal: 'Ticket 004 has no spec or plan.' }] });
+  test('a refused read of the ticket\'s artifacts shows the forge\'s refusal', async () => {
+    renderDocuments(DOCUMENT_STATES.specWorking, { answers: [{ verdict: 'refused', refusal: 'No ticket 004 on this board.' }] });
     await settled();
-    expect(screen.getByRole('status').textContent).toBe('Ticket 004 has no spec or plan.');
-    expect(screen.queryByRole('tablist', { name: 'Ticket documents' })).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('No ticket 004 on this board.');
+  });
+
+  test('a route to a file the ticket has not delivered says so', async () => {
+    renderDocuments(DOCUMENT_STATES.specWorking, { route: BoardRouter.documentsRouteOf('004', 'plan') });
+    await settled();
+    expect(screen.getByRole('status').textContent).toBe('Ticket 004 has no plan.md to open.');
+  });
+});
+
+describe('a hook\'s file changed since it was signed off', () => {
+  const route = BoardRouter.artifactEditorRouteOf('004', 'test-criteria.md');
+
+  test('opens by its file name with the changes since the version signed off shown, and the notice names the hook and the counts', async () => {
+    const { relay } = renderDocuments(TEST_CRITERIA_STATES.changed, { route });
+    await settled();
+    expect(relay.fileReads).toEqual(['004/test-criteria.md@7d02', '004/test-criteria.md@51ab']);
+    const toggle = screen.getByRole('button', { name: 'Changes since 51ab' });
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Test criteria ran again · +2, ~1')).toBeTruthy();
+    expect([...document.querySelectorAll<HTMLElement>('.board-document-change-line')].map((line) => line.dataset['sign'])).toEqual(['changed', 'added', 'added']);
+  });
+
+  test('the toggle hides the changes and the notice and keeps the comments\' chips, and shows them again', async () => {
+    renderDocuments(TEST_CRITERIA_STATES.changed, { route });
+    await settled();
+    fireEvent.click(screen.getByRole('button', { name: 'Changes since 51ab' }));
+    expect([screen.queryByText('Test criteria ran again · +2, ~1'), document.querySelector('.board-document-change-line')]).toEqual([null, null]);
+    expect([...document.querySelectorAll('.board-document-chip')].map((chip) => chip.textContent)).toEqual(['C1']);
+    fireEvent.click(screen.getByRole('button', { name: 'Changes since 51ab' }));
+    expect(screen.getByText('Test criteria ran again · +2, ~1')).toBeTruthy();
+  });
+
+  test('Sign off signs the file off at its approval, at the version it shows', async () => {
+    const { controls } = renderDocuments(TEST_CRITERIA_STATES.changed, { route });
+    await settled();
+    await clickSettled(screen.getByRole('button', { name: 'Sign off test-criteria.md' }));
+    expect<unknown[]>(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION, kind: 'ticket-sign-off', ticketId: '004', signOffs: [{ file: 'test-criteria.md', version: '7d02'.padEnd(64, '0') }]
+    }]);
+  });
+
+  test('its agent is the editing agent, with neither Compact nor Clear, and the sign-off waits while the agent\'s edit does', async () => {
+    renderDocuments(TEST_CRITERIA_STATES.proposalReady, { route });
+    await settled();
+    expect(screen.getByRole('complementary', { name: 'Editing agent' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Compact the conversation' })).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Sign off test-criteria.md. Apply or discard the agent\'s edit first' }).disabled).toBe(true);
+    expect(screen.getByText('1 edit proposed')).toBeTruthy();
   });
 });
 
@@ -342,6 +401,7 @@ describe('the spec agent asks User on the spec (artboard 11)', () => {
       ['In draft', `#forge/${FIXTURE_TRACKER_ID}/tickets/in-draft`],
       ['#004 Account pages dark mode', `#forge/${FIXTURE_TRACKER_ID}/tickets/ticket/004`],
     ]);
+    expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('spec.md').getAttribute('aria-current')).toBe('page');
   });
 
   test('Next waiting on you goes to the next draft that waits, oldest wait first and round to the first, and shows none with no other', async () => {
@@ -357,10 +417,10 @@ describe('the spec agent asks User on the spec (artboard 11)', () => {
   test('the question is marked on its line with its solid chip and lists in the document\'s Open questions, and E8, settled by its turn, leaves both', async () => {
     renderDocuments(SPEC_ASKS_DOCUMENTS, { board: asksBoardOf(false) });
     await settled();
-    const article = screen.getByRole('article', { name: 'The spec' });
+    const article = screen.getByRole('article', { name: 'spec.md' });
     const chip = within(article).getByTitle('Question E7 for you');
     expect([chip.textContent, chip.hasAttribute('data-asks')]).toEqual(['E7', true]);
-    expect(chip.closest<HTMLElement>('[data-from-line]')?.dataset['fromLine']).toBe(String(lineOf(SPEC_ASKS_DOCUMENTS.documents[0]?.markdown ?? '', 'The theme resolves once')));
+    expect(chip.closest<HTMLElement>('[data-from-line]')?.dataset['fromLine']).toBe(String(lineOf(SPEC_MARKDOWN_ASKS, 'The theme resolves once')));
     expect(article.querySelector('.board-document-questioned')?.textContent).toBe('With no setting the page falls back to light.');
     const answered = within(article).getByTitle('Question E8, answered');
     expect([answered.textContent, answered.hasAttribute('data-asks'), answered.hasAttribute('data-applied')]).toEqual(['✓ E8', false, true]);
@@ -415,10 +475,10 @@ describe('the spec agent asks User on the spec (artboard 11)', () => {
     expect(within(screen.getByRole('log', { name: 'Chat with the spec agent' })).getByText(/^Keeping the images as they are/u)).toBeTruthy();
   });
 
-  test('Approve waits while the question is open, saying how many beside it, and sends nothing', async () => {
+  test('Sign off waits while the question is open, saying how many beside it, and sends nothing', async () => {
     const { controls } = renderDocuments(SPEC_ASKS_DOCUMENTS, { board: asksBoardOf(false) });
     await settled();
-    const approve = screen.getByRole<HTMLButtonElement>('button', { name: 'Approve spec · start Plan. Answer the open questions first.' });
+    const approve = screen.getByRole<HTMLButtonElement>('button', { name: 'Sign off spec.md. Answer the open questions first.' });
     expect(approve.disabled).toBe(true);
     expect(screen.getByText('1 question open')).toBeTruthy();
     expect(screen.getByRole('tooltip').textContent).toBe('Answer the open questions first.');
@@ -426,17 +486,17 @@ describe('the spec agent asks User on the spec (artboard 11)', () => {
     expect(controls.sent).toEqual([]);
   });
 
-  test('a question asked after the page read the board reads the forge\'s refusal of Approve verbatim', async () => {
+  test('a question asked after the page read the board reads the forge\'s refusal of the sign-off verbatim', async () => {
     const refusal = 'The spec of #004 waits on the answer to E7, so it cannot be approved yet: answer it first. Nothing was written.';
     const { controls } = renderDocuments(SPEC_ASKS_DOCUMENTS, { board: { ...asksBoardOf(false), decisions: [] } });
     await settled();
     controls.answerNextWith({ verdict: 'refused', refusal });
-    await clickSettled(screen.getByRole('button', { name: 'Approve spec · start Plan' }));
+    await clickSettled(screen.getByRole('button', { name: 'Sign off spec.md' }));
     expect(screen.getByRole('status').textContent).toBe(refusal);
   });
 
   test('a route naming a line opens the question there unfolded and the others folded, and a folded one unfolds on a press', async () => {
-    const imagesLine = lineOf(SPEC_ASKS_DOCUMENTS.documents[0]?.markdown ?? '', '**A4**');
+    const imagesLine = lineOf(SPEC_MARKDOWN_ASKS, '**A4**');
     const second = { ...SAVED_CHOICE_QUESTION, id: 'E9', placement: { from: imagesLine, to: imagesLine } };
     const board = { ...asksBoardOf(false), decisions: [SAVED_CHOICE_QUESTION, second] };
     renderDocuments(SPEC_ASKS_DOCUMENTS, { board, route: BoardRouter.documentsRouteOf('004', 'spec', imagesLine) });
