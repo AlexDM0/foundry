@@ -6,20 +6,20 @@ import { readFileSync }           from 'node:fs';
 import { join }                   from 'node:path';
 import { describe, expect, test } from 'bun:test';
 
-import type { Job }                                                          from '../../src/domain/tracker-model/@types/Job.ts';
-import type { PipelineDraftRecord }                                          from '../../src/domain/tracker-model/@types/Pipeline.ts';
-import { PIPELINE_DEFINITION_FORMAT_VERSION, PIPELINE_DRAFT_FORMAT_VERSION } from '../../src/domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineSetup }                                                from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
-import { NO_IDENTIFIERS_ISSUED }                                             from '../../src/domain/tracker-model/constants/PipelineDefaults.ts';
-import { PipelineDefinitionUtil }                                            from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import type { ShellLineGrammar }                                             from '../../src/lib/shell-line/ShellLine.ts';
-import type { JobLaunchFacts }                                               from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
-import type { PipelineAgentFacts }                                           from '../../src/services/hephaestus/PipelineAgentSessions.ts';
-import { filledTemplateOf, productNameTemplateValuesOf }                     from '../../src/shared/FilledTemplate.ts';
-import { PRODUCT_NAMES }                                                     from '../../src/shared/constants/ProductNames.ts';
-import { fakeAgentAdapter }                                                  from '../../src/testing/FakeAgentAdapter.ts';
-import { LINE_GRAMMAR_WORDING }                                              from '../LineGrammarWording.ts';
-import { HephaestusWording }                                                 from './HephaestusWording.ts';
+import type { Job }                                                                            from '../../src/domain/tracker-model/@types/Job.ts';
+import type { PipelineDraftRecord }                                                            from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import { PIPELINE_DEFINITION_FORMAT_VERSION, PIPELINE_DRAFT_FORMAT_VERSION }                   from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineSetup }                                                                  from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
+import { DEFAULT_GATE_RETURN_COUNT, DEFAULT_RE_REVIEW_THRESHOLD_LINES, NO_IDENTIFIERS_ISSUED } from '../../src/domain/tracker-model/constants/PipelineDefaults.ts';
+import { PipelineDefinitionUtil }                                                              from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import type { ShellLineGrammar }                                                               from '../../src/lib/shell-line/ShellLine.ts';
+import type { JobLaunchFacts }                                                                 from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
+import type { PipelineAgentFacts }                                                             from '../../src/services/hephaestus/PipelineAgentSessions.ts';
+import { filledTemplateOf, productNameTemplateValuesOf }                                       from '../../src/shared/FilledTemplate.ts';
+import { PRODUCT_NAMES }                                                                       from '../../src/shared/constants/ProductNames.ts';
+import { fakeAgentAdapter }                                                                    from '../../src/testing/FakeAgentAdapter.ts';
+import { LINE_GRAMMAR_WORDING }                                                                from '../LineGrammarWording.ts';
+import { HephaestusWording }                                                                   from './HephaestusWording.ts';
 
 const AGENT_ADAPTER = fakeAgentAdapter();
 
@@ -228,6 +228,11 @@ describe('the current step\'s block', () => {
     expect(SKILL_TEXT).toContain('- A file in the Context of the reviewer or the re-review that the builder or an earlier reviewer delivers.');
     expect(SKILL_TEXT).toContain('a hook that delivers\n  `test-criteria.md`');
     expect(SKILL_TEXT).toContain('Tell the user in the conversation why you copied');
+  });
+
+  test('the skill\'s copies of the default gate returns and re-review threshold equal forge\'s own defaults', () => {
+    expect(SKILL_TEXT).toContain(`Each gate step returns the work at most ${DEFAULT_GATE_RETURN_COUNT} times.`);
+    expect(SKILL_TEXT).toContain(`when the change is more than ${DEFAULT_RE_REVIEW_THRESHOLD_LINES} lines`);
   });
 
   test('the skill names pipeline write for a board document of the draft', () => {
