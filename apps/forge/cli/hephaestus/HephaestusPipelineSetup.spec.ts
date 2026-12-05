@@ -172,7 +172,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'one setup end to end', () => 
     await run(['pipeline', 'apply', 'S1', '--revision', String(draft.revision), '--resume']);
 
     expect(setupRecord().applyRequest).toEqual({
-      draftRevision: draft.revision, resumesBoard: true, commitJobId: null, state: 'committing', reason: null
+      draftRevision: draft.revision, resumesBoard: true, through: 'command-line', commitJobId: null, state: 'committing', reason: null
     });
     expect(existsSync(localStoreLayoutOf(requireWorkspace(repositoryDirectory)).pipelineRecordPath)).toBe(false);
     expect((storedProgressOf(repositoryDirectory).jobs ?? []).find((job) => job.id === agentJobId)?.kind).toBe('pipeline-agent');

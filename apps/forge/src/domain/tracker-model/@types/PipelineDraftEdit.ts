@@ -7,7 +7,6 @@ import type { HookPointName } from './HookPoint.ts';
 import type {
   AppliedThrough,
   BoardDocument,
-  BoardDocumentsCommitReason,
   CodeApprover,
   CopyableAgentStep,
   DeliversEntry,
@@ -175,15 +174,6 @@ export type LeftDialogMove =
   | { kind: 'leave'; dialog: LeftDialogOrigin | { kind: 'add-a-hook'; hookPoint: HookPointName }; unsavedEdit: Readonly<Record<string, unknown>> }
   | { kind: 'drop'; dialog: LeftDialogOrigin };
 
-/**
- * Forge's own moves of an update that waits for its board documents' commit, never a client's and never a change: "Update pipeline" asks
- * for it, and the main line's Airlock holds or refuses it.
- */
-export type UpdateWaitMove =
-  | { kind: 'ask' }
-  | { kind: 'hold'; reason: BoardDocumentsCommitReason; blockingFiles: readonly string[] }
-  | { kind: 'refuse'; reason: BoardDocumentsCommitReason; gitFailure: string | null };
-
 /** One command's edits of the draft: who made them, through which channel, and the revision they were made on, `null` for a `gate` verb. */
 export interface PipelineDraftEditRequest {
   by:                           DraftAuthor;
@@ -194,8 +184,4 @@ export interface PipelineDraftEditRequest {
   boardDocumentsOnTheMainLine?: readonly BoardDocumentOnTheMainLine[];
   /** Forge's default of each step the edits copy, which the caller reads, as it reads the main line's documents. */
   defaultInstructions?:         readonly DefaultInstructions[];
-  /** In place of edits, which it leaves empty: a move of the update's wait for its board documents' commit. */
-  updateWait?:                  UpdateWaitMove;
-  /** In place of edits, which it leaves empty: a dialog kept or dropped, which is no change and raises no revision. */
-  leftDialogMove?:              LeftDialogMove;
 }

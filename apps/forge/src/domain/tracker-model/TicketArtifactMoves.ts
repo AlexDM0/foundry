@@ -107,6 +107,11 @@ export class TicketArtifactMoves {
     return { ...phases, hookPoints: this.hookPointListsOf(ticketId, hookPointsBehind) };
   }
 
+  /** The row of its flow the ticket stands at, as its files' standings are judged from it. */
+  flowPositionOf(ticketId: string): FlowPosition {
+    return this.positionOfTicket(ticketId, this.pipelinePhasesOf(ticketId));
+  }
+
   /**
    * Where one file of the ticket stands against its step, read from the ticket's place in the flow and its record. A file a hook made is at
    * its step while the ticket waits at that hook's hook point, and until an approval that must sign it off signed its current version, as a

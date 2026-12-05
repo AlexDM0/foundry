@@ -532,6 +532,32 @@ test('the moved constitution Apply refusal words as its sentence on the command 
   expect(OperationRefusalWordingUtil.apiMessageOf(new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal: detail }))).toBe(message);
 });
 
+test.each<[BoardRefusalDetail, string]>([
+  [
+    {
+      reason: 'board-document-on-main', setupId: 'S1', document: { kind: 'constitution' }, baseBlob: null, mainBlob: 'b2'
+    },
+    'Pipeline setup S1 was not applied: forge/constitution.md already exists on the main line, and forge did not write it. Move or remove it on the main line, '
+      + 'then apply again. Nothing was written.',
+  ],
+  [
+    {
+      reason: 'board-document-on-main', setupId: 'S1', document: { kind: 'instructions-copy', agentStep: 'builder' }, baseBlob: 'a1', mainBlob: 'b2'
+    },
+    'Pipeline setup S1 was not applied: forge/agents/builder.md changed on the main line since the setup read it, and forge did not write it. Move or remove it '
+      + 'on the main line, then apply again. Nothing was written.',
+  ],
+  [
+    {
+      reason: 'board-document-on-main', setupId: 'S1', document: { kind: 'constitution' }, baseBlob: 'a1', mainBlob: null
+    },
+    'Pipeline setup S1 was not applied: forge/constitution.md was removed from the main line since the setup read it. Restore it, or start the setup over. '
+      + 'Nothing was written.',
+  ],
+])('the Apply refusal of a board document on main %o names its path', (detail, message) => {
+  expect(messageOf(detail)).toBe(message);
+});
+
 // A track refusal's API sentence is what a client shows on a command it cannot press; the command line adds a verb where one helps.
 test.each<[BoardRefusalDetail, string, string]>([
   [
