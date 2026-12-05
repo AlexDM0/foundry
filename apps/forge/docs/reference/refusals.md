@@ -228,6 +228,21 @@ Words here: [job](../glossary.md#job), [worktree](../glossary.md#worktree),
 
 </details>
 
+### Sign-offs
+
+A person's `ticket sign-off` of files at the approval or the hook done by User a ticket waits at.
+
+<details>
+<summary>3 sentences</summary>
+
+| Printed words | Code | Cause | What to do | Home |
+| --- | --- | --- | --- | --- |
+| `waits at no approval and at no hook done by User` | `no-approval-waits` | A sign-off of a ticket that waits at no approval and at no hook done by User. | Sign off when the ticket waits at its approval. | [cli.md](../cli.md) |
+| `is not asked for at` | `not-a-file-to-sign-off` | A sign-off of a file, or the code, that the approval's "You must sign off" does not name or the ticket does not hold. | Sign off a file the approval asks for. | [cli.md](../cli.md) |
+| `read it again before you sign it off` | `sign-off-of-an-older-version` | A sign-off named a version of the file that is no longer its current one. | Read the file again and sign off its current version. | [cli.md](../cli.md) |
+
+</details>
+
 ### Ticket documents
 
 Words here: [ticket documents](../glossary.md#ticket-documents), [spec agent, plan agent](../glossary.md#spec-agent-plan-agent).

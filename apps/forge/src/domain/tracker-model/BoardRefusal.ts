@@ -254,6 +254,11 @@ export type BoardRefusalDetail =
   | { reason: 'job-is-document-agent'; jobId: string; ticketId: string; document: TicketDocumentKind }
   | { reason: 'worktree-in-use'; ticketId: string; jobIds: readonly string[] }
   | { reason: 'ticket-has-no-documents'; ticketId: string }
+  /** A sign-off of a ticket that waits at no approval and at no hook done by User. */
+  | { reason: 'no-approval-waits'; ticketId: string }
+  /** `file` is `null` for the code. */
+  | { reason: 'not-a-file-to-sign-off'; ticketId: string; approval: string; file: string | null }
+  | { reason: 'sign-off-of-an-older-version'; ticketId: string; approval: string; file: string | null; version: string; currentVersion: string }
   /** An agent picked the ticket up, or the document's review is off, which leaves it to its agent. */
   | { reason: 'document-not-editable'; ticketId: string; document: TicketDocumentKind; status: TicketStatus }
   /** `version` is what the command named, `headNumber` the head now; either is `null` for a document with no version. */

@@ -52,7 +52,7 @@ interface AttentionHookWait {
   readonly ticketId: string;
   readonly hookId:   string;
   readonly hookName: string;
-  readonly waitsFor: 'could-not-run' | 'said-no';
+  readonly waitsFor: 'could-not-run' | 'said-no' | 'sign-off';
   readonly cause:    string | null;
   readonly since:    string;
 }
@@ -191,18 +191,22 @@ function heldTicketEntryOf(held: AttentionHeldTicket, ticket: AttentionTicket | 
   };
 }
 
+const HOOK_WAIT_TEXT_OF: Readonly<Record<AttentionHookWait['waitsFor'], (hookName: string, cause: string) => string>> = Object.freeze({
+  'could-not-run': (hookName, cause) => `its hook ${hookName} could not run${cause}, so it waits until User runs the hook again or moves it past`,
+  'said-no':       (hookName) => `its hook ${hookName} said no and halts for User`,
+  'sign-off':      (hookName) => `its hook ${hookName} is done by User and waits for User's sign-off`,
+});
+
 /** A hook's wait opens the ticket, where User runs the hook again or moves the ticket past it. */
 function hookWaitEntryOf(wait: AttentionHookWait, ticket: AttentionTicket | undefined): AttentionEntry {
   const cause = wait.cause === null ? '' : ` (${wait.cause})`;
   return {
     ...emptyEntryFields(),
-    key:      `hook-wait:${wait.ticketId}`,
-    kind:     'hook-wait',
-    idText:   `#${wait.ticketId}`,
-    subject:  ticket?.title ?? `#${wait.ticketId}`,
-    metaText: wait.waitsFor === 'could-not-run'
-      ? `its hook ${wait.hookName} could not run${cause}, so it waits until User runs the hook again or moves it past`
-      : `its hook ${wait.hookName} said no and halts for User`,
+    key:         `hook-wait:${wait.ticketId}`,
+    kind:        'hook-wait',
+    idText:      `#${wait.ticketId}`,
+    subject:     ticket?.title ?? `#${wait.ticketId}`,
+    metaText:    HOOK_WAIT_TEXT_OF[wait.waitsFor](wait.hookName, cause),
     stamp:       wait.since,
     stampWord:   'held since',
     actionLabel: 'Open',

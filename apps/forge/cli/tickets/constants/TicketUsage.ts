@@ -16,6 +16,7 @@ export const TICKET_USAGE = [
   'submit <id> [<id>...] [--at <when>] [--json]',
   'park <id> [--incident <I>] -- <reason> [--at <when>] [--json]',
   'rerun-hook|move-past-hook <id> <hook-id> --reason <text> [--at <when>] [--json]',
+  'sign-off <id> [<file>...] [--code] | --all [--at <when>] [--json]',
   'rereview <id> [--at <when>]',
   'status <id> <status> [...same options]',
   'link <ticketId> <taskId> [--force]',

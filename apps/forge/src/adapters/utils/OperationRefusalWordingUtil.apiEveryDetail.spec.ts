@@ -38,7 +38,14 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'ready-of-a-ticket-not-in-draft':    { reason: 'ready-of-a-ticket-not-in-draft', ticketId: '004', status: 'committed' },
   'incomplete-tickets':                { reason: 'incomplete-tickets', incompleteTickets: [{ ticketId: '004', gaps: ['acceptance-unnumbered', 'brief-missing'] }] },
   'ticket-has-no-documents':           { reason: 'ticket-has-no-documents', ticketId: '004' },
-  'document-not-editable':             {
+  'no-approval-waits':                 { reason: 'no-approval-waits', ticketId: '004' },
+  'not-a-file-to-sign-off':            {
+    reason: 'not-a-file-to-sign-off', ticketId: '004', approval: 'approve-the-spec', file: 'notes.md'
+  },
+  'sign-off-of-an-older-version': {
+    reason: 'sign-off-of-an-older-version', ticketId: '004', approval: 'hook-2', file: 'report.md', version: 'a1b2', currentVersion: 'c3d4'
+  },
+  'document-not-editable': {
     reason: 'document-not-editable', ticketId: '004', document: 'spec', status: 'in-progress'
   },
   'document-version-moved': {

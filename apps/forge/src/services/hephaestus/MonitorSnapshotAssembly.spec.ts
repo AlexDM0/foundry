@@ -204,6 +204,7 @@ const HEPHAESTUS: MonitorHephaestusFacts = {
 const BOARD = {
   pipelineOfTicket:    () => null,
   editedDocumentsOf:   () => null,
+  signOffWaitsOf:      () => [],
   hookWaitsOf:         () => [],
   concurrency:         () => ({ limit: 3, agentsInFlight: 2, freeSlots: 1 }),
   readyTicketEntries:  () => [{ id: '003' }, { id: '004' }],
@@ -256,7 +257,8 @@ describe('MonitorSnapshotAssembly.monitorSnapshotOf', () => {
   test('a ticket that waits on User at a hook it could not run is a hook-wait entry opening the ticket', () => {
     const board = {
       ...BOARD,
-      hookWaitsOf: () => [{
+      signOffWaitsOf: () => [],
+      hookWaitsOf:    () => [{
         ticketId: '006', hookPoint: 'after-the-build', hookId: 'hook-1', hookName: 'Example check', waitsFor: 'could-not-run', cause: 'time-bound', findings: [], since: ''
       }],
     } as unknown as MonitorSnapshotSource['board'];

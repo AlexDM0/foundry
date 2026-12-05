@@ -788,6 +788,13 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'document-not-editable':
       return `The ${detail.document} of #${detail.ticketId} cannot be changed: the ticket is ${StatusWordingUtil.statusTextFor(detail.status)}, `
         + `or its review is off and its agent writes it. ${NOTHING_WAS_WRITTEN}`;
+    case 'no-approval-waits':
+      return `Ticket #${detail.ticketId} waits at no approval and at no hook done by User, so nothing of it is signed off. ${NOTHING_WAS_WRITTEN}`;
+    case 'not-a-file-to-sign-off':
+      return `${detail.file ?? 'The code'} is not asked for at ${detail.approval} of #${detail.ticketId}. ${NOTHING_WAS_WRITTEN}`;
+    case 'sign-off-of-an-older-version':
+      return `${detail.file ?? 'The code'} of #${detail.ticketId} is at ${detail.currentVersion} now, not at ${detail.version}: `
+        + `read it again before you sign it off. ${NOTHING_WAS_WRITTEN}`;
     case 'document-version-moved':
       return `The ${detail.document} of #${detail.ticketId} is at ${documentVersionText(detail.headNumber)}, `
         + `${detail.version === null ? 'not empty' : `not ${documentVersionText(detail.version)}`}: read it again first. ${NOTHING_WAS_WRITTEN}`;

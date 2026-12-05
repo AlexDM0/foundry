@@ -133,6 +133,8 @@ export const LOG_RECORD_SCHEMA = {
   'merge-acceptance-set': { subject: 'ticket', fields: { state: 'text' } },
   // `merge update`: the target merged into the ticket's worktree (`merged`), or conflicted and was aborted (`conflicted`).
   'merge-updated':        { subject: 'ticket', fields: { target: 'text', outcome: 'text' } },
+  // User signed off `file`, or the code where it is `null`, at its `version`, at the approval or the hook done by User `approval`.
+  'sign-off':             { subject: 'ticket', fields: { approval: 'text', file: 'nullable-text', version: 'text' } },
   // A review of the code `review` started on the branch's `commit`: at once, as it is, brought up to date, or after an abandoned bring-up.
   'code-review-started':  {
     subject: 'ticket',

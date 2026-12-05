@@ -189,6 +189,12 @@ import {
   type MergeTargetOf,
   type TicketAwaitingGreen
 }                                              from './AirlockClaims.ts';
+import {
+  ApprovalSignOffs,
+  type ApprovalWait,
+  type RequestedSignOff,
+  type SignOffWait
+} from './ApprovalSignOffs.ts';
 import { ArtifactSessions }                      from './ArtifactSessions.ts';
 import { BoardRecords, noStoredPipelineRecords } from './BoardRecords.ts';
 import { type BoardRefusalDetail }               from './BoardRefusal.ts';
@@ -256,6 +262,7 @@ import { TokenCredits }                                                         
 import { TrackerChanges }                                                       from './TrackerChanges.ts';
 import { Tracks }                                                               from './Tracks.ts';
 import { AppliedPipelineUtil }                                                  from './utils/AppliedPipelineUtil.ts';
+import { ApprovalWaitUtil }                                                     from './utils/ApprovalWaitUtil.ts';
 import { ArtifactStepUtil, type ArtifactStepStanding, type TicketPipelineView } from './utils/ArtifactStepUtil.ts';
 import { DeliversMatchingUtil }                                                 from './utils/DeliversMatchingUtil.ts';
 import { DocumentAgentJobUtil }                                                 from './utils/DocumentAgentJobUtil.ts';
@@ -385,6 +392,8 @@ export class Board {
 
   private readonly hookRuns: HookRuns;
 
+  private readonly approvalSignOffs: ApprovalSignOffs;
+
   constructor(input: BoardInput) {
     this.records            = new BoardRecords(input.progress, input.tickets, input.epics, input.drafts ?? [], input.logger, input.storedLogRecords ?? [],
       input.pipelineSetup ?? { verdict: 'absent' }, input.gateProfiles ?? { verdict: 'absent' }, input.constitutionSources ?? { verdict: 'absent' },
@@ -406,6 +415,7 @@ export class Board {
         return state !== null && enteredHookOf(this.records, state, hookId) !== null;
       },
     );
+    this.approvalSignOffs   = new ApprovalSignOffs(this.records, this.hookPointMoves, this.ticketArtifactMoves);
     this.pipelineDraftMoves = new PipelineDraftMoves(this.records);
     this.reviewBars         = new ReviewBars(this.records);
     this.tracks             = new Tracks(this.records, {
@@ -1379,9 +1389,50 @@ export class Board {
     }, at).logged;
   }
 
-  /** User's own `ticket ready`: a draft of the single ticket route enters the hook point after its ticket step, any other ticket commits. */
+  /**
+   * User's own `ticket ready`: a draft of the single ticket route enters the hook point after its ticket step, any other ticket commits. At
+   * ticket review it signs off the ticket's own document, and a ticket whose review still asks for another file waits for its sign-off.
+   */
   readyTicketsOfUser(ticketIds: readonly string[], readinessGapsOf: (body: string) => readonly ReadinessGap[], at: string): TicketsReadied {
-    return this.ticketMoves.readyTicketsOfUser(ticketIds, readinessGapsOf, at);
+    const signedOff: LogRecord[] = [];
+    const waiting = ticketIds.filter((ticketId) => {
+      if (this.approvalSignOffs.approvalOfTicket(ticketId) !== 'approve-the-ticket') return false;
+      const ownName = this.ticketArtifactMoves.ownDocumentNameOf(ticketId);
+      const { files } = this.approvalSignOffs.waitOf(ticketId, 'approve-the-ticket');
+      const own = ownName === null ? undefined : files.find((file) => ApprovalWaitUtil.subjectsAreOne(file.subject, { kind: 'artifact', fileName: ownName }));
+      if (own !== undefined) signedOff.push(...this.approvalSignOffs.signOffAt(ticketId, 'approve-the-ticket', [{ subject: own.subject, version: null }], at).logged);
+      return !this.approvalSignOffs.approvalHasPassed(ticketId, 'approve-the-ticket');
+    });
+    const readied = this.ticketMoves.readyTicketsOfUser(ticketIds.filter((ticketId) => !waiting.includes(ticketId)), readinessGapsOf, at);
+    return { ...readied, logged: [...signedOff, ...readied.logged] };
+  }
+
+  /** The approval or hook done by User the ticket waits at for a sign-off, with each file it asks for; `null` where it waits at none. */
+  approvalWaitOf(ticketId: string): ApprovalWait | null {
+    const approvalRowId = this.approvalSignOffs.approvalOfTicket(ticketId);
+    return approvalRowId === null ? null : this.approvalSignOffs.waitOf(ticketId, approvalRowId);
+  }
+
+  /**
+   * User's sign-off of files at the approval the ticket waits at. The sign-off that passes the approval makes its move: a document of the
+   * Ticket phase is approved, ticket review readies the ticket; a hook done by User and Approve the code are left by the flow.
+   */
+  signOffAtApproval(
+    ticketId: string, requested: readonly RequestedSignOff[] | 'every-open-file', bodyGapsOf: (body: string) => readonly ReadinessGap[], at: string,
+  ): Logged & { changed: boolean } {
+    const signed = this.approvalSignOffs.signOff(ticketId, requested, at);
+    const changed = signed.logged.length > 0;
+    if (!signed.passed) return { logged: signed.logged, changed };
+    switch (signed.approvalRowId) {
+      case 'approve-the-spec':
+        return { logged: [...signed.logged, ...this.ticketDocumentRules.approveOnceTheApprovalPassed(ticketId, 'spec', bodyGapsOf, at)], changed };
+      case 'approve-the-plan-and-test-criteria':
+        return { logged: [...signed.logged, ...this.ticketDocumentRules.approveOnceTheApprovalPassed(ticketId, 'plan', bodyGapsOf, at)], changed };
+      case 'approve-the-ticket':
+        return { logged: [...signed.logged, ...this.ticketMoves.readyTicketsOfUser([ticketId], bodyGapsOf, at).logged], changed };
+      default:
+        return { logged: signed.logged, changed };
+    }
   }
 
   /** Where the step before a hook point ends: the ticket waits there while its list has hooks, else leaves at once by its exit. */
@@ -1402,6 +1453,11 @@ export class Board {
   /** Each ticket that waits on User at a hook of its hook point: a run that could not run, or a no that halts for User. */
   hookWaitsOf(): HookWait[] {
     return this.hookRuns.hookWaitsOf();
+  }
+
+  /** Each ticket halted at a hook done by User, waiting for User's sign-off. */
+  signOffWaitsOf(): SignOffWait[] {
+    return this.approvalSignOffs.signOffWaitsOf();
   }
 
   /**

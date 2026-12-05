@@ -380,6 +380,14 @@ never carries it.
                               open a parked decision to User; under a question incident it stops
                               the waiting job (outcome stopped) and carries the agent's questions.
 
+  ticket sign-off <id> [<file>...] [--code] | --all [--at <when>] [--json]
+                              Sign off files, or the code, at the approval or the hook done by
+                              User the ticket waits at, each at its current version (sign-off).
+                              --all signs every file not yet signed off. The ticket goes on once
+                              every file is signed off at its current version; a file changed
+                              after its sign-off is asked again. Refused at exit 1 at a ticket
+                              that waits at no approval and for a file the approval does not ask.
+
   ticket rerun-hook|move-past-hook <id> <hook-id> --reason <text> [--at <when>] [--json]
                               Act on a hook a ticket waits on at its hook point. rerun-hook asks a
                               hook whose run could not run, or whose no halts for User, to run

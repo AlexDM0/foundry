@@ -56,7 +56,7 @@ export interface MonitorMachineFacts {
 export interface MonitorSnapshotSource {
   state:      BoardState;
   project:    string;
-  board:      Pick<Board, 'concurrency' | 'readyTicketEntries' | 'ticketCountByStatus' | 'pipelineOfTicket' | 'tickets' | 'editedDocumentsOf' | 'hookWaitsOf'>;
+  board:      Pick<Board, 'concurrency' | 'readyTicketEntries' | 'ticketCountByStatus' | 'pipelineOfTicket' | 'tickets' | 'editedDocumentsOf' | 'hookWaitsOf' | 'signOffWaitsOf'>;
   logRecords: readonly LogRecord[];
   hephaestus: MonitorHephaestusFacts;
   /** Today is this moment's local calendar date; the moment is only shown, never compared. */
@@ -70,6 +70,7 @@ const ACTIVITY_CATEGORY_OF_KIND: Readonly<Record<LogRecordKind, ActivityCategory
   'merge-queued':                     'forge',
   'merge-acceptance-set':             null,
   'merge-updated':                    null,
+  'sign-off':                         'forge',
   'code-review-started':              'needs-user',
   'code-bring-up-asked':              'forge',
   'code-bring-up-abandoned':          'needs-user',

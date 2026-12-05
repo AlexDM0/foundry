@@ -90,6 +90,12 @@ export interface FilingAdmission {
  */
 export type ResumeTarget = { jobId: string } | { ticketReference: string } | 'all' | 'network-outage';
 
+/** One file User signs off, `null` for the code, at the version User saw; with none, at its current version. */
+export interface TicketSignOffRequest {
+  file:     string | null;
+  version?: string;
+}
+
 export type ControlCommand =
   | {
     kind:           'ticket-add';
@@ -158,6 +164,8 @@ export type ControlCommand =
   | { kind: 'ticket-unhold'; ticketReference: string }
   /** User's run again of a hook the ticket waits on, whose run ended with no yes, and User's move of the ticket past one; each says why. */
   | { kind: 'ticket-hook-run-again'; ticketReference: string; hookId: string; reason: string }
+  /** User's sign-off of files at the approval the ticket waits at; `every-open-file` signs each file not signed off at its current version. */
+  | { kind: 'ticket-sign-off'; ticketReference: string; signOffs: readonly TicketSignOffRequest[] | 'every-open-file' }
   | { kind: 'ticket-hook-move-past'; ticketReference: string; hookId: string; reason: string }
   | { kind: 'epic-add'; key: string; title: string; bodyText: string }
   | { kind: 'draft-open'; title: string; request: string; owner: string }

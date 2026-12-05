@@ -43,6 +43,8 @@ export const UNRELAYED_VERB_OF_CONTROL_KIND = {
   // A ticket's file changes by User's edit or by its step's hand-over, never by another session's verb.
   'artifact-edit':             'artifact edit',
   'ticket-deliver-by-hand':    'ticket deliver --by-hand',
+  // Every sign-off is User's, never a session's.
+  'ticket-sign-off':           'ticket sign-off',
   'talos-restart':             'talos-restart',
   // The agent's program and the tools are User's choice of what runs on the machine, never a session's; a setup starts with that choice.
   'machine-agent-program-set': 'machine agent',

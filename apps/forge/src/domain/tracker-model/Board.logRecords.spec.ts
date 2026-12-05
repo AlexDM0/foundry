@@ -180,6 +180,8 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-message-queued","ticketId":"004","fields":{"document":"spec","messageId":"M1"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-proposed","ticketId":"004","fields":{"document":"spec","proposalId":"P1"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-proposal-settled","ticketId":"004","fields":{"document":"spec","proposalId":"P1","state":"discarded"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"sign-off","ticketId":"004","fields":{"approval":"approve-the-spec","file":"spec.md",'
+    + '"version":"62ee7923c0f8ef233a3ce67f7595a484fc50f8c768155740cf5a4ea7ad384633"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-approved","ticketId":"004","fields":{"document":"spec","number":1,"by":"person"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"artifact-handed-over","ticketId":"004","fields":{"jobId":"J4","runIdentity":"J4/1","rowId":"spec",'
     + '"stored":["spec.md"],"withdrawn":[],"madeFrom":{"files":[],"mainCommit":"c1"}}}',

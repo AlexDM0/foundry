@@ -75,6 +75,7 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'track-kind-switch-cancel': { kind: 'track-kind-switch-cancel', epicKey: 'checkout-redesign' },
   'ticket-hold':              { kind: 'ticket-hold', ticketReference: '3', reason: '' },
   'ticket-unhold':            { kind: 'ticket-unhold', ticketReference: '3' },
+  'ticket-sign-off':          { kind: 'ticket-sign-off', ticketReference: '3', signOffs: [{ file: 'notes.md' }] },
   'ticket-hook-run-again':    {
     kind: 'ticket-hook-run-again', ticketReference: '3', hookId: 'hook-1', reason: 'The network is back'
   },

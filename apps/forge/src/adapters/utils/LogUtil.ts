@@ -151,6 +151,8 @@ function sentenceOf(record: LogRecordContent): string {
       return record.fields.outcome === 'merged'
         ? `Ticket #${record.ticketId} updated: ${record.fields.target} merged into its branch`
         : `Ticket #${record.ticketId} not updated: ${record.fields.target} conflicts with its branch, so its reviewer takes it back`;
+    case 'sign-off':
+      return `Ticket #${record.ticketId}: User signed off ${record.fields.file ?? 'the code'} at ${record.fields.version} for ${record.fields.approval}`;
     case 'code-review-started':
       return `Ticket #${record.ticketId}: review ${record.fields.review} of the code started ${CODE_REVIEW_START_WORDS[record.fields.how]} at ${record.fields.commit}`;
     case 'code-bring-up-asked':
