@@ -3852,5 +3852,6 @@ here: the package, the question, the options, the reading built, and why.
   board's gates, which the Airlock runs on every later ticket (`lines/9-J-unowned.md` item 5).
 - **Files no row gives 9.J, taken (9.J).** Options: hand lines and leave a reader of a ticket's gates on the applied
   version; take the files the "Done when" needs. Built: taken, each named in `lines/9-J-unowned.md`. Why: the cut's row
-  missed the observation, the merged tree's ask and its callers, and the track's and the forecast's readings, and no
+  missed the observation, the merged tree's ask and its callers, the track's and the forecast's readings, and a worker's
+  toolchain (`LaunchProfile.ts`, taken at the review: an agent told its version's gates must be let run them), and no
   other stage 9 package owns them.

@@ -8,7 +8,7 @@ import { type CodeChangingRun, type NextGateStep, NextGateStepUtil } from '../..
 import { type TicketGatePipelineBoard, TicketGatePipelines }         from './TicketGatePipelines.ts';
 import { REVIEW_JOB_KIND }                                           from './WorktreeJobs.ts';
 
-/** The ticket's version is read where the board answers it; a board that does not reads the applied version, as before. */
+/** The ticket's version is read where the board answers it; a board that does not reads the applied version. */
 export type NextGateStepBoard = Pick<Board, 'appliedPipeline' | 'jobs' | 'reviewIsSetFor' | 'hookOfRun' | 'hookPointOfTicket' | 'ticketPipelineViewOfJob'>
   & Partial<Pick<Board, 'pipelineOfTicket' | 'ticketByReference'>>;
 

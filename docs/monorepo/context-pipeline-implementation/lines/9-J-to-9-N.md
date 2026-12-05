@@ -14,7 +14,7 @@ Paths are from `apps/forge/`.
 3. **The integration twins.** A case that changes the gates after its ticket was filed now runs the gates of the
    version the ticket was filed under (the lowest version for a ticket filed before any). 9.J moved the default
    `cli/hephaestus/HephaestusBuildJob.spec.ts` to file its ticket once a case has set its pipeline up
-   (`fileTheTicketOnce`), and `HephaestusBuildJob.gateClaims.spec.ts` to file after its gates. Its integration twin
-   `HephaestusBuildJob.integration.spec.ts` still files in `beforeEach`; its first case adds a gate and a prepare step
-   after the filing, so it would run without the prepare step. Run `bun run verify:integration` at the stage's end and
-   move each twin whose case edits the gates after the filing the same way. 9.J ran no integration spec.
+   (`fileTheTicketOnce`), `HephaestusBuildJob.gateClaims.spec.ts` to file after its gates, and the twin
+   `HephaestusBuildJob.integration.spec.ts` to file in each case after its gate verbs (`fileTheTicket`). On 9.J's
+   branch `bun run verify:integration` passes every spec on darwin. Run it again at the stage's end and move each twin
+   whose case edits the gates after the filing the same way.

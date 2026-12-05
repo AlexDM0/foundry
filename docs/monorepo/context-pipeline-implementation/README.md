@@ -825,7 +825,7 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
   6.M. Readings in [`run-readings.md`](run-readings.md), "9.I"; lines in `lines/9-I-to-9-E.md` and `9-I-to-9-N.md`.
 - 9.J Forge: gate steps by the ticket's version: done. A ticket's gate run, its manifest, its install and prepare steps,
   the green's phase hash (`MergeQueueMarks.greenIsCurrent`), the sweep, the merged tree's and a hook's gate runs, a red
-  gate's command and each code agent's next gate step read the version the ticket was filed under
+  gate's command, each code agent's next gate step and its toolchain read the version the ticket was filed under
   (`TicketGatePipelines.ts`, `TicketPipelineVersionUtil.ts`), so a later version stales no earlier ticket's green;
   `worktreeGitFolderWithoutGit` behind the git boundary; the "gate line" comments. Lines to 9.E, 9.N, 9.A and
   `lines/9-J-unowned.md`; readings in `run-readings.md`, "9.J".

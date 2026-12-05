@@ -33,6 +33,7 @@ import type { ProjectScope }                                 from '../../lifecyc
 import type { SharedRepositoryLanding }                      from '../../lifecycle/Landing.ts';
 import type { Airlocks, DeclinedCleanup, MergeAgentReading } from '../@types/Airlocks.ts';
 import { createAirlocks }                                    from '../Airlocks.ts';
+import { TicketGatePipelines }                               from '../TicketGatePipelines.ts';
 import { TrackWorktrees }                                    from '../TrackWorktrees.ts';
 
 export const HARNESS_AT = '2026-10-28T10:00:00+01:00';
@@ -269,7 +270,7 @@ export function createRecordedAirlocksHarness(
       gatedTrees.push(treeId);
       gatedPhases.push(phase);
       if (settings.gateIsRunningIn(worktreePath)) return 'running';
-      const pipeline = board.pipelineOfTicket(ticketId);
+      const pipeline = TicketGatePipelines.pipelineOfTicketOnBoard(board, ticketId);
       const stamp = pipeline === null ? null : AppliedPipelineUtil.gateRunStampOf(pipeline, phase);
       settings.beforeGate();
       return {

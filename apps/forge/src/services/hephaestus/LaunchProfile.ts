@@ -14,6 +14,7 @@ import { IntakeSessions }                                from './IntakeSessions.
 import { JobSandbox }                                    from './JobSandbox.ts';
 import { PipelineAgentSessions }                         from './PipelineAgentSessions.ts';
 import type { SessionPlace }                             from './SessionPlace.ts';
+import { TicketGatePipelines }                           from './TicketGatePipelines.ts';
 import { WorkerProfiles }                                from './WorkerProfiles.ts';
 import { WorktreeJobs }                                  from './WorktreeJobs.ts';
 
@@ -55,11 +56,12 @@ function profileOf(context: JobLaunchContext, job: Readonly<Job>, place: Session
 
 /**
  * A hook's agent that may change the code works in the ticket's worktree as a reviewer fixing its own findings does: the per-job worker
- * profile, with the gates' network so it can run them, and no question to User, since its ticket waits at a hook point.
+ * profile, with the network of its ticket's version's gates so it can run them, and no question to User, since its ticket waits at a hook point.
  */
 function hookAgentInWorktreeProfileOf(jobLaunchContext: JobLaunchContext, board: Board, job: Readonly<Job>): WorkerProfile {
   const ticket = board.tickets().find((candidate) => candidate.frontmatter.id === job.ticketIds[0]);
-  const toolchain = WorkerProfiles.workerToolchainOf(board.appliedPipeline(), ticket?.frontmatter.network ?? [], jobLaunchContext.platformPorts.shellLine);
+  const pipeline = TicketGatePipelines.pipelineOfJobOnBoard(board, job);
+  const toolchain = WorkerProfiles.workerToolchainOf(pipeline, ticket?.frontmatter.network ?? [], jobLaunchContext.platformPorts.shellLine);
   const profile = WorkerProfiles.profileOf('reviewer', JobSandbox.sandboxFactsFor(jobLaunchContext, job), toolchain);
   return { ...profile, askUser: false, skills: false };
 }
@@ -107,7 +109,7 @@ function launchProfileOf(jobLaunchContext: JobLaunchContext, board: Board, job: 
   const isAirlockAgent = job.kind === 'merge-agent';
   if (!isAirlockAgent && !WorktreeJobs.isWorktreeJob(job)) return profileOf(jobLaunchContext, job, place, hatchDirectory);
   const ticket = board.tickets().find((candidate) => candidate.frontmatter.id === job.ticketIds[0]);
-  const pipeline = board.appliedPipeline();
+  const pipeline = TicketGatePipelines.pipelineOfJobOnBoard(board, job);
   const toolchain = WorkerProfiles.workerToolchainOf(pipeline, ticket?.frontmatter.network ?? [], jobLaunchContext.platformPorts.shellLine);
   const sandboxFacts = JobSandbox.sandboxFactsFor(jobLaunchContext, job, isAirlockAgent ? place.checkout : undefined);
   const profile = WorkerProfiles.profileOf(WorkerProfiles.workerRoleOf(job.role), sandboxFacts, toolchain);
