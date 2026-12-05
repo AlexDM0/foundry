@@ -10,3 +10,7 @@ Paths are from the repository root.
    Proposed owner: the next contract package, as 6.K took it.
 4. `apps/gaia/page/board/testing/TicketDocumentsFixture.ts`: the new keys only (`madeFrom`, `deliveringHookId`, `currentStep`,
    `pipeline`); its test criteria's hook named as its deliverer. Proposed owner: 6.J, which owns the documents' editor next.
+5. Gaia's forge recordings hold the new keys only in their empty forms: no recorded ticket waits at an approval or a hook point, has a
+   hook's file, a version a run made (`madeFrom`), a commit a run made (`madeBy`) or a bring-up's gates, since a scratch forge reaches
+   none of them without a launched agent. The mappers' and shapes' specs hold each filled form. Proposed owner: 9.C, with its retake of
+   every recording, from a scratch forge driven past a run.
