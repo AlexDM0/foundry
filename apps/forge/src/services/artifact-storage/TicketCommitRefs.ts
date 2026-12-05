@@ -1,7 +1,7 @@
 /**
  * The refs that keep a ticket's recorded commits reachable as long as its record: `refs/<program>/kept/<tracker id>/<ticket number>/<commit>`,
- * made after the hold that wrote the entries, dropped before the record is removed, and made again by a sweep for a commit a keep missed.
- * A keep or a drop that fails is returned as a problem, never thrown: the flow goes on and the next sweep repairs it.
+ * made after the hold that wrote the entries and dropped before the record is removed. A keep or a drop that fails is returned as a
+ * problem, never thrown, so the flow goes on.
  */
 import type { TicketNumber, TicketRecordEntry } from '../../domain/tracker-model/@types/TicketRecord.ts';
 import { RecordedCommitUtil }                   from '../../domain/tracker-model/utils/RecordedCommitUtil.ts';
@@ -32,8 +32,6 @@ export interface TicketCommitRefs {
   /** Keeps each commit the entries name, the commit entries and the sign-offs of the code; entries that name none run no git. */
   keepRecordedCommits(tickets: readonly RecordedEntriesOfTicket[]): CommitRefProblem[];
   dropKeptCommitsOf(ticketNumber: TicketNumber): CommitRefProblem | null;
-  /** The sweep: lists the tracker's kept refs once and keeps each commit a record names that has no ref at its own commit. */
-  keepUnkeptCommits(records: readonly RecordedEntriesOfTicket[]): CommitRefProblem[];
 }
 
 export function createTicketCommitRefs(place: TicketCommitRefsPlace): TicketCommitRefs {
@@ -63,19 +61,5 @@ export function createTicketCommitRefs(place: TicketCommitRefsPlace): TicketComm
     return outcome.verdict === 'dropped' ? null : { action: 'drop', ticketNumber, failure: outcome.problem };
   }
 
-  function keepUnkeptCommits(records: readonly RecordedEntriesOfTicket[]): CommitRefProblem[] {
-    const named = records.map((record) => ({ record, commits: RecordedCommitUtil.commitsNamedBy(record.entries) })).filter(({ commits }) => commits.length > 0);
-    if (named.length === 0) return [];
-    const listing = KeptCommitRefs.keptRefsUnder(place.repositoryDirectory, trackerPrefix);
-    if (listing.verdict === 'git-failed') {
-      return named.flatMap(({ record, commits }) => commits.map((commit): CommitRefProblem => ({
-        action: 'keep', ticketNumber: record.ticketNumber, commit, failure: listing.problem
-      })));
-    }
-    // A ref whose target differs from the commit its name names was moved, and is kept again at its commit.
-    const keptAtTheirCommit = new Set(listing.keptRefs.filter((keptRef) => keptRef.refName.endsWith(`/${keptRef.commit}`)).map((keptRef) => keptRef.refName));
-    return keep(named.flatMap(({ record, commits }) => keptRefsOf(record, commits).filter((keptRef) => !keptAtTheirCommit.has(keptRef.refName))));
-  }
-
-  return { keepRecordedCommits, dropKeptCommitsOf, keepUnkeptCommits };
+  return { keepRecordedCommits, dropKeptCommitsOf };
 }
