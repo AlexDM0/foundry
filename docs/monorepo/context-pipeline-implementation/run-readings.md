@@ -3690,3 +3690,34 @@ here: the package, the question, the options, the reading built, and why.
 - **A log record of a held or discarded proposal (the cut, 9.A).** Options: log `pipeline-draft-proposal-held` and
   `-discarded`; log nothing. Built: nothing. Why: the log records what changed the draft, and a held or discarded
   proposal changed nothing.
+
+## 9.K
+
+- **Where forge learns a ticket's standing at Approve the code for the attention list (9.K).** Options: a new Board query;
+  the attention board's assembly reading `codeApprovalStandingOf` and the log. Built: `DraftProgressReading.attentionBoardOf`
+  hands `AttentionEntries.ts` each ticket waiting at Approve the code with its stage, whether its pass started with
+  `code-asked-again`, the bring-up's stall cause and the moment it waits since. Why: `Board.ts` is 9.H's at C9, and the
+  assembly already reads the hook waits there.
+- **Which stage waits on User (9.K).** Options: every ticket waiting for its merge; the stages a move of User ends.
+  Built: `choosing` and `in-review` are the `sign-off` entry, or `code-asked-again` where the pass started with an ask
+  again; `bring-up-stalled` is its own entry; `bringing-up`, `signed-off` and `moved-by-hand` list nothing. Why: a
+  running bring-up and a signed-off ticket wait on forge, not on User.
+- **The stamp of an entry at Approve the code (9.K).** Options: the ticket's `updated`; the record that started the
+  pass, or the stalled bring-up's ending. Built: the second, worded `waiting since` for all three kinds. Why: the
+  stamp shows how long User has let it wait; `updated` moves with any edit, and the contract's stamp words have no word
+  for an ask again or a stall, so a new word would be a contract change for one wording.
+- **The red handoff's stored format (9.K).** Options: raise the format to 2, refusing a stored file with
+  `callBudget` or `mergedTip`; keep 1 and read neither. Built: 1 kept; `merge-conflict` is no longer a kind, so a stored
+  one reads unreadable, and a stored `callBudget` is ignored as an unknown key; the frozen cases of the two fields are
+  dropped. Why: nothing writes `merge-conflict` and nothing read `callBudget`, so no stored file is misread, as the
+  board store's `mergeAccepted` was left at 3; a raise would rewrite every frozen case's stored text.
+- **The job kind in the red handoff's message (9.K).** Options: store the job's kind in the facts; hand it to the
+  message. Built: `redHandoffMessageOf(facts, jobKind, handOver?)`; a build, a review and a merge park the ticket, an
+  agent hook's run could not run and its ticket waits at its hook point, a bring-up is abandoned. Why: every caller
+  knows its job, and a stored field would change every writer's format for a fact the job already holds.
+- **`KeptCommitRefs.keptRefsUnder` (9.K).** Options: remove it with `keepUnkeptCommits`; keep it. Built: kept. Why:
+  `dropKeptRefs` lists the refs it deletes through it, so a reader remains.
+- **Files no row gives 9.K, taken (9.K).** Options: hand lines and leave a commit red; take the lines the change needs.
+  Built: taken, each named in `lines/9-K-unowned.md`. Why: every commit is green, and the cut's row missed the other
+  red handoff writers and readers and the attention board's assembly; no other C9 package changes them but
+  `StaleGreenRegates.ts`, 9.J's, of which 9.K drops one line.

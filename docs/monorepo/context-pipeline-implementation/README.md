@@ -809,7 +809,11 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
 - 9.H Forge: the agents of any file, and the moves by hand: open.
 - 9.I Forge: board documents, instructions and their copies: open.
 - 9.J Forge: gate steps by the ticket's version: open.
-- 9.K Forge: attention, red handoffs and retired internals: open.
+- 9.K Forge: attention, red handoffs and retired internals: built. A ticket at Approve the code is the `sign-off` of its approval,
+  `code-asked-again` where its pass started with an ask again, or `bring-up-stalled`, never `merge-accept`; the red handoff's message
+  ends by the job's kind (a build, a review or a merge parks, a hook's run could not run, a bring-up is abandoned); the `merge-conflict`
+  kind, the stored `callBudget`, `reReviewFailed`, `keepUnkeptCommits` and `QUESTIONS_SECTION_HEADING` are gone. Readings in
+  [`run-readings.md`](run-readings.md), "9.K"; lines in `lines/9-K-to-9-E.md`, `lines/9-K-to-9-N.md` and `lines/9-K-unowned.md`.
 - 9.L Gaia: the inbox, the fleet and the settings: open.
 - 9.O Gaia: the interim documents route removed: open.
 - 9.Q Forge: the gate log, statistics, the asking job and an ended benchmark: open.

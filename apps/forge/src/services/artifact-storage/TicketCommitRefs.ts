@@ -1,7 +1,7 @@
 /**
  * The refs that keep a ticket's recorded commits reachable as long as its record: `refs/<program>/kept/<tracker id>/<ticket number>/<commit>`,
- * made after the hold that wrote the entries and dropped before the record is removed. A keep or a drop that fails is returned as a
- * problem, never thrown, so the flow goes on.
+ * made after the hold that wrote the entries, made again by the sweep for a commit a keep missed, and dropped before the record is removed.
+ * A keep or a drop that fails is returned as a problem, never thrown: the flow goes on and the next sweep repairs it.
  */
 import type { TicketNumber, TicketRecordEntry } from '../../domain/tracker-model/@types/TicketRecord.ts';
 import { RecordedCommitUtil }                   from '../../domain/tracker-model/utils/RecordedCommitUtil.ts';
