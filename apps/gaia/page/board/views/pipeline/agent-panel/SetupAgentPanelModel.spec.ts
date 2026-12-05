@@ -60,6 +60,14 @@ describe('the head', () => {
     expect(SetupAgentPanelModel.composerIsOpen(proposalReady)).toBe(true);
   });
 
+  test('on a finished step shown before the walk\'s step the head reads the walk\'s step, where the agent works', () => {
+    const closedJobs: SetupAgentJobs = { jobs: [], endedJobs: [{ id: 'J4', outcome: 'closed' }] };
+    const backAtBilling = researchSetup({ shownStep: 'billing' }, { agentJobState: null });
+    expect(SetupAgentPanelModel.headStateOf(backAtBilling, 'billing', closedJobs)).toEqual({ kind: 'questions', count: 1 });
+    const runningAtResearch = researchSetup({ shownStep: 'billing', questions: [], readyToContinue: [] });
+    expect(SetupAgentPanelModel.headStateOf(runningAtResearch, 'billing', RUNNING_JOBS)).toEqual({ kind: 'working' });
+  });
+
   test('the composer is open only while the agent works', () => {
     const kinds = ['not-started', 'working', 'proposal-ready', 'stopped', 'failed'] as const;
     expect(kinds.map((kind) => SetupAgentPanelModel.composerIsOpen({ kind }))).toEqual([false, true, true, false, false]);

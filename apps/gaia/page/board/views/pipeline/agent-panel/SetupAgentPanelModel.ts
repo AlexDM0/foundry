@@ -64,9 +64,15 @@ function endedJobFailed(agentJobId: string, endedJobs: SetupAgentJobs['endedJobs
   return ended !== undefined && !ENDINGS_THAT_ARE_NO_FAILURE.includes(ended.outcome);
 }
 
+/** The agent still owes a step its work: a step of the agent's that it has not said is done. */
+function agentWorkIsDue(record: BoardPipelineSetupDocument['record'], step: BoardSetupStep): boolean {
+  return questionStepOf(step) !== null && !record.readyToContinue.includes(step);
+}
+
 /**
- * No agent job is not started; a launch forge refused, or a job forge ended as failed, failed; then the step's open questions and the
- * agent's word that the step is done, also from an agent that closed; else it works, or stopped once it left the board.
+ * No agent job is not started; a launch forge refused, or a job forge ended as failed, failed; then the open questions and the agent's
+ * word that the work is done, also from an agent that closed; else it works, or stopped once it left the board. A finished step shown
+ * before the walk's step reads the walk's step, where the agent works.
  */
 function headStateOf(setup: Pick<BoardPipelineSetupDocument, 'record' | 'agentJobState'>, step: BoardSetupStep, boardJobs: SetupAgentJobs): SetupAgentHeadState {
   const { record } = setup;
@@ -74,9 +80,10 @@ function headStateOf(setup: Pick<BoardPipelineSetupDocument, 'record' | 'agentJo
   const sessionState = AgentSessionModel.setupSessionStateOf(setup, boardJobs.jobs);
   const hasLeftTheBoard = sessionState === 'stopped';
   if (sessionState === 'not-launched' || (hasLeftTheBoard && endedJobFailed(record.agentJobId, boardJobs.endedJobs))) return { kind: 'failed' };
-  const count = openQuestionCountOf(record.questions, step);
+  const workStep = step !== record.currentStep && record.stepStates[step] === 'done' ? record.currentStep : step;
+  const count = openQuestionCountOf(record.questions, workStep);
   if (count > 0) return { kind: 'questions', count };
-  if (record.readyToContinue.includes(step)) return { kind: 'proposal-ready' };
+  if (!agentWorkIsDue(record, workStep)) return { kind: 'proposal-ready' };
   return hasLeftTheBoard ? { kind: 'stopped' } : { kind: 'working' };
 }
 

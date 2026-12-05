@@ -3485,7 +3485,8 @@ here: the package, the question, the options, the reading built, and why.
   neither "Stopped". "Failed" and "Stopped" show the failure with "Start again" (`pipeline-setup-resume`) and close the composer. Why:
   forge ends a pipeline agent `closed` both when it waits with nothing to do and when User stops it (`PipelineAgentSessions.ts`,
   `JobControls.ts`), and a message opens a closed agent again (`SetupAgentMessages.ts`); SU5c says "Stopped" is the same as "Failed" with
-  its own word, which matches forge's `agent-stopped` hold, given only while the step's work is not done.
+  its own word, which matches forge's `agent-stopped` hold, given only while the step's work is not done. On a finished step shown before
+  the walk's step (Billing after "Back"), which owes the agent no work, the head reads the walk's step, where the agent works.
 - **The failure's words per step (8.E).** Built: "It ended before it finished the research." with "What it found so far is kept.", the
   constitution's with "What it wrote so far is kept in the draft.", and SU5c's for the proposal. Why: only the Pipeline step's are drawn.
 - **The answered question's follow-up (8.E).** Built: the group holds the question and User's answer; the agent's follow-up is its next
